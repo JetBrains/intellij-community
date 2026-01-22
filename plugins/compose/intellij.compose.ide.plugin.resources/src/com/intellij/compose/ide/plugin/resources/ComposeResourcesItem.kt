@@ -104,16 +104,20 @@ internal data class ResourceItem(
 
 
   companion object {
-    fun fromResourceDeclaration(declaration: KtElement): ResourceItem? {
-      val templateStrings = findChildrenOfType(declaration, KtStringTemplateExpression::class.java).map { it.text.removeSurrounding("\"") }
+    fun fromResourceDeclaration(declaration: KtElement, sourceModule: Module?): ResourceItem? {
+      val templateStrings = findChildrenOfType(declaration, KtStringTemplateExpression::class.java)
+        .map { it.text.removeSurrounding("\"") }
       if (templateStrings.isEmpty()) return null
+
       val type = ResourceType.fromString(templateStrings.first().substringBefore(':'))
       val paths = declaration.getPaths(type, templateStrings)
+      // Resolve Extension declarations have no module; use the source module for resource navigation.
+      val module = declaration.module ?: sourceModule
       return ResourceItem(
         type = type,
         id = templateStrings.first(),
         key = if (type.isStringType) templateStrings[1] else null,
-        module = declaration.module,
+        module = module,
         paths = paths,
       )
     }
@@ -148,10 +152,16 @@ internal data class ResourceItem(
 internal fun getResourceItem(kotlinSourceElement: KtElement): ResourceItem? {
   val internalProperty = kotlinSourceElement as? KtProperty ?: getInternalProperty(kotlinSourceElement) ?: return null
   if (!internalProperty.isComposeResourceProperty) return null
+
   val candidate = getResourceCandidate(internalProperty) ?: getMinifiedResourceCandidate(internalProperty)
+  val sourceModule = kotlinSourceElement.module
   return candidate?.let { declaration ->
-    ResourceItem.fromResourceDeclaration(declaration)
-    ?: declaration.takeIf { it is KtProperty }?.let { resolvePossibleDelegate(it as KtProperty)?.let { ResourceItem.fromResourceDeclaration(it) } }
+    ResourceItem.fromResourceDeclaration(declaration, sourceModule)
+    ?: declaration.takeIf { it is KtProperty }
+      ?.let {
+        resolvePossibleDelegate(it as KtProperty)
+          ?.let { ResourceItem.fromResourceDeclaration(it, sourceModule) }
+      }
   } ?: run {
     log.warn("Compose resource candidate not found for '${internalProperty.name}'")
     null

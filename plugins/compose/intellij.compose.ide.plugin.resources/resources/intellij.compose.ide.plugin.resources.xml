@@ -7,11 +7,14 @@
     <module name="intellij.compose.ide.plugin.gradleTooling.rt"/>
     <module name="intellij.compose.ide.plugin.shared"/>
     <module name="intellij.java.psi"/>
+    <module name="intellij.java.psi.impl"/>
+    <module name="intellij.kotlin.base.analysis"/>
     <module name="intellij.kotlin.base.analysis.utils"/>
     <module name="intellij.kotlin.base.codeInsight"/>
     <module name="intellij.kotlin.base.facet"/>
     <module name="intellij.kotlin.base.indices"/>
     <module name="intellij.kotlin.base.projectModel"/>
+    <module name="intellij.kotlin.base.projectStructure"/>
     <module name="intellij.kotlin.base.psi"/>
     <module name="intellij.kotlin.base.util"/>
     <module name="intellij.kotlin.codeInsight.api"/>
@@ -176,6 +179,11 @@
     <listener class="com.intellij.compose.ide.plugin.resources.gradle.GradleComposeResourcesManager$ComposeResourcesProjectDataImportListener"
               topic="com.intellij.openapi.externalSystem.service.project.manage.ProjectDataImportListener"/>
   </projectListeners>
+
+  <extensions defaultExtensionNs="org.jetbrains.kotlin">
+    <kaResolveExtensionProvider
+      implementation="com.intellij.compose.ide.plugin.resources.resolveExtensions.ComposeResourcesResolveExtensionProvider"/>
+  </extensions>
 
   <extensions defaultExtensionNs="org.jetbrains.plugins.gradle">
     <projectResolve implementation="com.intellij.compose.ide.plugin.resources.gradle.ComposeResourcesProjectResolver"/>

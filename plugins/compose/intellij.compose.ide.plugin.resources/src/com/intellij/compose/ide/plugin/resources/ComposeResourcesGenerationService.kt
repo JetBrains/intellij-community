@@ -4,12 +4,18 @@ package com.intellij.compose.ide.plugin.resources
 import com.intellij.compose.ide.plugin.resources.psi.ComposeResourcesPsiChangesListener
 import com.intellij.compose.ide.plugin.resources.psi.generateAccessorsFrom
 import com.intellij.compose.ide.plugin.shared.ComposeIdeBundle
+import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.readAction
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
+import com.intellij.openapi.externalSystem.service.project.manage.ExternalProjectsManager
+import com.intellij.openapi.module.ModuleManager
+import com.intellij.openapi.project.DumbService
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.startup.ProjectActivity
+import com.intellij.openapi.vfs.findVirtualFileOrDirectory
 import com.intellij.platform.util.coroutines.flow.debounceBatch
 import com.intellij.psi.PsiManager
 import kotlinx.coroutines.CoroutineScope
@@ -18,6 +24,7 @@ import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 import org.jetbrains.annotations.TestOnly
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -51,10 +58,49 @@ internal class ComposeResourcesGenerationService(private val project: Project, p
         }
         catch (e: IllegalStateException) {
           notificationService.notifyError(
-            ComposeIdeBundle.message("compose.resources.name"), e.message ?: "Unknown error. Please rebuild the project.",
+            ComposeIdeBundle.message("compose.resources.name"),
+            e.message ?: ComposeIdeBundle.message("compose.resources.unknown.error"),
           )
         }
       }
+
+  private fun scheduleComposeResourceAccessorGenerationWhenSmart() {
+    DumbService.getInstance(project).runWhenSmart {
+      ExternalProjectsManager.getInstance(project).runWhenInitialized {
+        scope.launch {
+          val allComposeResourcesData = readAction { getAllComposeResourcesData() }.ifEmpty { return@launch }
+          generateAccessorsSafe(allComposeResourcesData)
+        }
+      }
+    }
+  }
+
+  private fun getAllComposeResourcesData(): Set<ComposeResourcesData> {
+    val composeDataProvider = ComposeResourcesDataProvider.findProviderForProject(project) ?: return emptySet()
+    val psiManager = PsiManager.getInstance(project)
+    return project
+      .getAllComposeResourcesDirs()
+      .mapNotNull { composeResourcesDir ->
+        composeResourcesDir.directoryPath.findVirtualFileOrDirectory()
+          ?.let { psiManager.findDirectory(it) }
+          ?.let { composeDataProvider.getComposeDataForResourceFolder(it) }
+      }
+      .toSet()
+  }
+
+  private suspend fun generateAccessorsSafe(data: Set<ComposeResourcesData>) {
+    try {
+      project.generateAccessorsFrom(data)
+    }
+    catch (e: IllegalStateException) {
+      rethrowControlFlowException(e);
+      notificationService.notifyError(
+        ComposeIdeBundle.message("compose.resources.name"),
+        e.message ?: ComposeIdeBundle.message("compose.resources.unknown.error"),
+      )
+    }
+  }
+
 
   companion object {
     fun getInstance(project: Project): ComposeResourcesGenerationService = project.service()
@@ -65,9 +111,13 @@ internal class ComposeResourcesGenerationService(private val project: Project, p
     override suspend fun execute(project: Project) {
       // in unit test mode, activities can block project opening and cause timeouts
       if (ApplicationManager.getApplication().isUnitTestMode) return
+      if (ModuleManager.getInstance(project).modules.isEmpty()) return
       val composeResourcesGenerationService = project.service<ComposeResourcesGenerationService>()
       PsiManager.getInstance(project).addPsiTreeChangeListener(ComposeResourcesPsiChangesListener(project), composeResourcesGenerationService)
-      composeResourcesGenerationService.handleComposeResourcesPsiChanges()
+
+      composeResourcesGenerationService.scope.launch { composeResourcesGenerationService.handleComposeResourcesPsiChanges() }
+
+      composeResourcesGenerationService.scheduleComposeResourceAccessorGenerationWhenSmart()
     }
   }
 

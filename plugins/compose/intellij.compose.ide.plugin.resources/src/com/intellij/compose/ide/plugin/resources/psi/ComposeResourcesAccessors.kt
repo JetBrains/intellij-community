@@ -2,9 +2,11 @@
 package com.intellij.compose.ide.plugin.resources.psi
 
 import com.intellij.compose.ide.plugin.resources.ResourceType
-import com.intellij.openapi.application.runUndoTransparentWriteAction
+import com.intellij.compose.ide.plugin.resources.resolveExtensions.generateResolveExtensionFileContent
 import com.intellij.openapi.application.edtWriteAction
+import com.intellij.openapi.application.runUndoTransparentWriteAction
 import com.intellij.openapi.fileEditor.FileDocumentManager
+import com.intellij.openapi.project.Project
 import com.intellij.util.concurrency.annotations.RequiresWriteLock
 import java.nio.file.Path
 import java.util.TreeMap
@@ -24,17 +26,19 @@ private const val COMPOSE_RESOURCES_FQN = "org.jetbrains.compose.resources"
 internal suspend fun getAccessorsSpecs(
   //type -> id -> items
   resources: Map<ResourceType, Map<String, List<ResourceAccessorItem>>>,
+  composeResourcesDirectoryPath: Path,
   packageName: String,
   sourceSetName: String,
   moduleDir: String,
   isPublicResClass: Boolean,
   nameOfResClass: String,
+  project: Project,
 ) {
 
-
+  val sorted = sortResources(resources)
   //we need to sort it to generate the same code on different platforms
   // todo[alexandru.resiga] this can lead to "file cache conflict" while renaming
-  sortResources(resources).forEach { (type, idToResources) ->
+  sorted.forEach { (type, idToResources) ->
     val chunks = idToResources.keys.chunked(ITEMS_PER_FILE_LIMIT)
 
     chunks.forEachIndexed { index, ids ->
@@ -49,7 +53,14 @@ internal suspend fun getAccessorsSpecs(
       )
     }
   }
-
+  // ComposeResourcesResolveExtensionFile happens after Res
+  generateResolveExtensionFileContent(project,
+                                sorted,
+                                composeResourcesDirectoryPath,
+                                packageName,
+                                sourceSetName,
+                                nameOfResClass,
+                                isPublicResClass)
 }
 
 private suspend fun getChunkFileSpec(
@@ -100,6 +111,21 @@ private suspend fun getChunkFileSpec(
   }
 
   writeAccessors(moduleDir, fileName, content)
+}
+
+internal fun StringBuilder.appendSingleAccessorFileText(
+  visibilityModifier: String,
+  nameOfResClass: String,
+  type: ResourceType,
+  resourceName: String,
+  items: List<ResourceAccessorItem>,
+) {
+  append("$visibilityModifier val $nameOfResClass.${type.accessorName}.${resourceName}: ${type.resourceName} by lazy { ")
+  append("${type.resourceName}(\"${type.typeName}:${resourceName}\", ${if (type.isStringType) "\"$resourceName\", " else ""}")
+  items.joinTo(buffer = this, prefix = "setOf(", postfix = ")) }") { item ->
+    "$RESOURCE_ITEM_CLASS(setOf(${item.addQualifiers()}),\"${item.path.invariantSeparatorsPathString}\",${item.offset},${item.size})"
+  }
+  appendLine()
 }
 
 /**
@@ -162,7 +188,7 @@ private inline fun String.transformFirstCharIfNeeded(
   return this
 }
 
-private fun ResourceAccessorItem.addQualifiers(): String = buildString {
+internal fun ResourceAccessorItem.addQualifiers(): String = buildString {
   val languageRegex = Regex("[a-z]{2,3}")
   val regionRegex = Regex("r[A-Z]{2}")
 
@@ -221,3 +247,23 @@ private fun ResourceAccessorItem.addQualifiers(): String = buildString {
     append("$REGION_QUALIFIER(\"${q.takeLast(2)}\"), ")
   }
 }
+
+// language=kotlin
+/**
+ * Returns the static boilerplate header for one Resolve Extension file with the accessors of [type].
+ * Contains imports needed by the resource accessor extension properties.
+ */
+internal fun composeResourcesResolveExtensionFileImportsText(packageName: String, type: ResourceType): String = """
+        @file:OptIn($INTERNAL_RESOURCE_API::class)
+        package $packageName
+        
+        import kotlin.OptIn
+        import $COMPOSE_RESOURCES_FQN.$INTERNAL_RESOURCE_API
+        import $COMPOSE_RESOURCES_FQN.${type.resourceName}
+        import $COMPOSE_RESOURCES_FQN.$RESOURCE_ITEM_CLASS
+        import $COMPOSE_RESOURCES_FQN.$LANGUAGE_QUALIFIER
+        import $COMPOSE_RESOURCES_FQN.$REGION_QUALIFIER
+        import $COMPOSE_RESOURCES_FQN.$THEME_QUALIFIER
+        import $COMPOSE_RESOURCES_FQN.$DENSITY_QUALIFIER
+
+""".trimIndent()

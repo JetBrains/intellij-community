@@ -19,6 +19,8 @@ import kotlin.io.path.relativeTo
 internal suspend fun Project.generateAccessorsFrom(changedComposeResourcesDataSet: Set<ComposeResourcesData>) {
   for (changedComposeResourcesData in changedComposeResourcesDataSet) {
     val composeResourcesDirectoryPath = changedComposeResourcesData.directoryPath
+    if (!Files.exists(composeResourcesDirectoryPath)) continue
+
     val dirs = composeResourcesDirectoryPath.listNotHiddenFiles()
     dirs.forEach { dir ->
       if (!Files.isDirectory(dir)) {
@@ -36,21 +38,29 @@ internal suspend fun Project.generateAccessorsFrom(changedComposeResourcesDataSe
       .mapValues { (_, items) -> items.groupBy { it.name } }
 
     // android's ResourceAccessors source root isn't created by default -- in that case we temporarily store them in the ResourceCollectors one
-    val resourcesAccessorsDir = readAction { changedComposeResourcesData.accessorsDirectory } ?: return
-    val packageOfResClass = changedComposeResourcesData.packageOfResClass
-    val moduleDir = resourcesAccessorsDir.findFileByRelativePath(packageOfResClass.replace('.', '/')) ?: return
-    val isPublicResClass = changedComposeResourcesData.isPublicResClass
+    val resourcesAccessorsDir = readAction {
+      changedComposeResourcesData.accessorsDirectory
+    } ?: continue
+
+    val packageName = changedComposeResourcesData.packageOfResClass
+
     val nameOfResClass = changedComposeResourcesData.nameOfResClass
+
+    val moduleDir = resourcesAccessorsDir.findFileByRelativePath(packageName.replace('.', '/')) ?: continue
+
     getAccessorsSpecs(
       resources = resources,
-      packageName = packageOfResClass,
+      composeResourcesDirectoryPath = composeResourcesDirectoryPath,
+      packageName = packageName,
       sourceSetName = changedComposeResourcesData.accessorsQualifier,
       moduleDir = moduleDir.path,
-      isPublicResClass = isPublicResClass,
+      isPublicResClass = changedComposeResourcesData.isPublicResClass,
       nameOfResClass = nameOfResClass,
+      project = this
     )
   }
 }
+
 
 private fun getItemRecord(node: Node): ValueResourceRecord {
   val type = ResourceType.fromString(node.nodeName)
