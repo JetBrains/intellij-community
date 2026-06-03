@@ -17,6 +17,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
+import org.jetbrains.plugins.terminal.progress.TerminalProgressState
 import org.jetbrains.plugins.terminal.TerminalProcessInfo
 import org.jetbrains.plugins.terminal.block.reworked.TerminalShellIntegrationEventsListener
 import org.jetbrains.plugins.terminal.block.ui.withLock
@@ -67,6 +68,7 @@ internal fun createTerminalOutputFlow(
       isAltSendsEscape = controller.altSendsEscape,
       isBracketedPasteMode = terminalDisplay.isBracketedPasteMode,
       windowTitle = terminalDisplay.windowTitleText,
+      terminalProgressState = terminalDisplay.terminalProgressState,
       isShellIntegrationEnabled = false,
       currentDirectory = getInitialWorkingDirectory(services.startupOptions)?.toString(),
     )
@@ -208,6 +210,12 @@ internal fun createTerminalOutputFlow(
     override fun bracketedPasteModeChanged(isEnabled: Boolean) {
       textBuffer.withLock {
         stateChangesTracker.updateState { it.copy(isBracketedPasteMode = isEnabled) }
+      }
+    }
+
+    override fun terminalProgressChanged(terminalProgressState: TerminalProgressState) {
+      textBuffer.withLock {
+        stateChangesTracker.updateState { it.copy(terminalProgressState = terminalProgressState) }
       }
     }
 

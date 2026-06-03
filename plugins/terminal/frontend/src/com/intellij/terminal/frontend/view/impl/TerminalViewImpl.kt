@@ -12,6 +12,7 @@ import com.intellij.openapi.actionSystem.UiDataProvider
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.ModalityState
+import com.intellij.openapi.application.UI
 import com.intellij.openapi.application.WriteIntentReadAction
 import com.intellij.openapi.application.asContextElement
 import com.intellij.openapi.editor.Editor
@@ -94,6 +95,8 @@ import org.jetbrains.plugins.terminal.block.ui.addToLayer
 import org.jetbrains.plugins.terminal.block.ui.calculateGridGeometry
 import org.jetbrains.plugins.terminal.block.ui.calculateTerminalSize
 import org.jetbrains.plugins.terminal.fus.TerminalStartupFusInfo
+import org.jetbrains.plugins.terminal.progress.TerminalProgressState
+import org.jetbrains.plugins.terminal.progress.TerminalProgressStripe
 import org.jetbrains.plugins.terminal.hyperlinks.TerminalHyperlinkDataKeys
 import org.jetbrains.plugins.terminal.session.TerminalGridSize
 import org.jetbrains.plugins.terminal.session.TerminalStartupOptions
@@ -174,6 +177,7 @@ class TerminalViewImpl(
   private var lastSentGeometry: TerminalGridGeometryDto? = null
 
   private val terminalPanel: TerminalPanel
+  private val progressStripe: TerminalProgressStripe
 
   @VisibleForTesting
   val outputEditorKeyEventsHandler: TerminalKeyEventsHandler
@@ -182,7 +186,7 @@ class TerminalViewImpl(
   val shellIntegrationFeaturesInitJob: Job
 
   override val component: JComponent
-    get() = terminalPanel
+    get() = progressStripe
   override val preferredFocusableComponent: JComponent
     get() = terminalPanel.preferredFocusableComponent
   override val gridSize: TerminalGridSize?
@@ -334,15 +338,17 @@ class TerminalViewImpl(
       mutableSessionState.value = TerminalViewSessionState.Terminated
       // Hide the cursor on process termination
       val currentState = sessionModel.terminalState.value
-      sessionModel.updateTerminalState(currentState.copy(isCursorVisible = false))
+      sessionModel.updateTerminalState(currentState.copy(isCursorVisible = false, terminalProgressState = TerminalProgressState.NONE))
     }
 
     terminalPanel = TerminalPanel(initialContent = outputEditor)
+    progressStripe = TerminalProgressStripe(terminalPanel, coroutineScope.asDisposable())
 
     listenSearchController()
     listenPanelSizeChanges()
     listenAlternateBufferSwitch()
     listenApplicationTitleChanges()
+    listenTerminalProgressChanges()
 
     coroutineScope.launch(Dispatchers.Default) {
       refreshVfsOnFocusChange(
@@ -549,6 +555,14 @@ class TerminalViewImpl(
           @Suppress("HardCodedStringLiteral")
           applicationTitle = state.windowTitle
         }
+      }
+    }
+  }
+
+  private fun listenTerminalProgressChanges() {
+    coroutineScope.launch(Dispatchers.UI + CoroutineName("Terminal progress listener")) {
+      sessionModel.terminalState.collect { state ->
+        progressStripe.progressChanged(state.terminalProgressState)
       }
     }
   }
