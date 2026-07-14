@@ -106,4 +106,25 @@ internal class ComposeResourcesResolveExtensionFileCacheService(private val scop
     }
   }
 
+  /**
+   * Clears the module cache entirely and publishes an out-of-block modification event for every cached
+   * module.
+   */
+  fun clearAll(onCleared: suspend () -> Unit) {
+    scope.launch {
+      backgroundWriteAction {
+        val cachedModules = synchronized(moduleCacheLock) {
+          moduleCache.values.map { it.module }.also { moduleCache.clear() }
+        }
+        cachedModules.forEach { module ->
+          val openapiModule = module.openapiModule
+          if (!openapiModule.isDisposed) {
+            openapiModule.publishModuleOutOfBlockModificationEvent()
+          }
+        }
+      }
+      onCleared()
+    }
+  }
+
 }
