@@ -9,8 +9,9 @@ import java.util.concurrent.atomic.LongAdder
 
 /**
  * Counts the work of the Python code insight. For the native Python support, it counts type evaluations, type contexts,
- * type matches, type walks, overload checks, control flow builds, the reachability results that the data flow keeps,
- * the scopes visited for `global` names, completion lookup items and resolve path cache clears.
+ * the invalidations of the type contexts and the cache entries that they drop, type matches, type walks, overload checks,
+ * control flow builds, the reachability results that the data flow keeps, the scopes visited for `global` names,
+ * completion lookup items and resolve path cache clears.
  * For the Django template support of the Django plugin, it counts the scans of the tag libraries and of the `{% load %}`
  * tags of a template, and the scans for the calls that get the value of an assignment. For the constraint solver of the
  * native type inference, it counts the constraint problems built and the inference variables added to them, which tell
@@ -35,6 +36,9 @@ object PyCodeInsightCounters {
     GET_TYPE_EVALUATIONS("type.getType.evaluations"),
     CONTEXTS_CONSTRUCTED("type.context.constructed"),
     CONTEXT_LOOKUP_MISSES("type.context.lookupMisses"),
+    CONTEXT_FULL_INVALIDATIONS("type.context.fullInvalidations"),
+    CONTEXT_SCOPED_INVALIDATIONS("type.context.scopedInvalidations"),
+    CONTEXT_DROPPED_ENTRIES("type.context.droppedEntries"),
     ASSUME_TYPE_CALLS("type.assumeType.calls"),
     MATCH_STEPS("type.match.steps"),
     TYPE_TRAVERSAL_VISITS("type.traversal.visits"),
