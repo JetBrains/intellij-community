@@ -307,7 +307,7 @@ public class PyFunctionImpl extends PyBaseElementImpl<PyFunctionStub> implements
 
   @Override
   public @Nullable PyType getReturnStatementType(@NotNull TypeEvalContext context) {
-    return PyUtil.getNullableParameterizedCachedValue(this, context, (it) -> getReturnStatementTypeNoCache(it));
+    return context.query(this, () -> getReturnStatementTypeNoCache(context));
   }
 
   private @Nullable PyType getReturnStatementTypeNoCache(@NotNull TypeEvalContext context) {

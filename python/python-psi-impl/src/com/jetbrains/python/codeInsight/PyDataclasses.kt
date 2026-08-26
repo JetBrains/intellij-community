@@ -81,7 +81,7 @@ fun parseStdOrDataclassTransformDataclassParameters(cls: PyClass, context: TypeE
 
 @ApiStatus.Internal
 fun parseDataclassParameters(cls: PyClass, context: TypeEvalContext): PyDataclassParameters? =
-  PyUtil.getNullableParameterizedCachedValue(cls, context) {
+  context.query(cls) {
     StubAwareComputation.on(cls)
       .withCustomStub { stub -> stub.getCustomStub(PyDataclassStub::class.java) }
       .overStub { dataclassStub ->

@@ -41,7 +41,7 @@ interface PyCaptureContext : PyElement {
      */
     @JvmStatic
     fun getCaptureType(pattern: PyPattern, context: TypeEvalContext): PyType? {
-      return PyUtil.getNullableParameterizedCachedValue(pattern, context) {
+      return context.query(pattern) {
         pattern.findParentOfType<PyCaptureContext>()?.getCaptureTypeForChild(pattern, context)
       } ?: PyAnyType.unknown
     }

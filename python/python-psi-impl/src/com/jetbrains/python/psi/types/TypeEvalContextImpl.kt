@@ -55,6 +55,7 @@ open class TypeEvalContextImpl internal constructor(
 
   protected val myEvaluated: ConcurrentMap<PsiElement, MutableMap<PyTypedElement, PyType>> = getConcurrentMapForCaching()
   protected val myEvaluatedReturn: ConcurrentMap<PsiElement, MutableMap<PyTypedElement, PyType>> = getConcurrentMapForCaching()
+  private val myQueries: ConcurrentMap<PsiElement, MutableMap<QueryKey, Any>> = getConcurrentMapForCaching()
   protected val contextTypeCache: ConcurrentMap<Pair<PyExpression?, Any?>, PyType> = getConcurrentMapForCachingTypes()
   protected val myVarianceCache: MutableMap<PyTypeParameterType, PyVariance> = getConcurrentMapForCaching()
   protected val mySubstitutionsCache: MutableMap<SubstitutionsIdentifier, PyTypeChecker.GenericSubstitutions> = getConcurrentMapForCaching()
@@ -68,6 +69,7 @@ open class TypeEvalContextImpl internal constructor(
   fun cacheSizes(): Map<String, Int> = mapOf(
     "types" to myEvaluated.values.sumOf { it.size },
     "returnTypes" to myEvaluatedReturn.values.sumOf { it.size },
+    "queries" to myQueries.values.sumOf { it.size },
     "contextTypes" to contextTypeCache.size,
     "substitutions" to mySubstitutionsCache.size,
     "variances" to myVarianceCache.size,
@@ -77,6 +79,7 @@ open class TypeEvalContextImpl internal constructor(
   fun clearCaches() {
     myEvaluated.clear()
     myEvaluatedReturn.clear()
+    myQueries.clear()
     contextTypeCache.clear()
     mySubstitutionsCache.clear()
     myVarianceCache.clear()
@@ -292,7 +295,8 @@ open class TypeEvalContextImpl internal constructor(
   fun dropCachedValuesInside(element: PsiElement): Int {
     val scopeOwner = getCacheScopeOwner(element)
     return (myEvaluated.remove(scopeOwner)?.size ?: 0) +
-           (myEvaluatedReturn.remove(scopeOwner)?.size ?: 0)
+           (myEvaluatedReturn.remove(scopeOwner)?.size ?: 0) +
+           (myQueries.remove(scopeOwner)?.size ?: 0)
   }
 
   @ApiStatus.Internal
@@ -302,6 +306,36 @@ open class TypeEvalContextImpl internal constructor(
     myVarianceCache.clear()
     mySubstitutionsCache.clear()
     return droppedEntries
+  }
+
+  @ApiStatus.Internal
+  override fun <T> query(anchor: PsiElement, computation: () -> T): T {
+    return query(anchor, Unit, computation.javaClass) { computation() }
+  }
+
+  @ApiStatus.Internal
+  override fun <P, T> query(anchor: PsiElement, parameter: P, computation: (P) -> T): T {
+    return query(anchor, parameter, computation.javaClass) { computation(parameter) }
+  }
+
+  /**
+   * The results of [query] live in this context, in the groups of its cached types. An anchor that is a topmost function has
+   * the group of that function, so a change in its body drops the result.
+   */
+  private fun <T> query(anchor: PsiElement, parameter: Any?, computationClass: Class<*>, computation: () -> T): T {
+    val scopeOwner = if (anchor is PyFunction && getTopmostFunction(anchor) == null) anchor else getCacheScopeOwner(anchor)
+    val queries = getOrCreateScopeCache(myQueries, scopeOwner) { ConcurrentHashMap() }
+    val key = QueryKey(anchor, computationClass, parameter)
+    val cached = queries[key]
+    if (cached != null) {
+      return cached.unwrapQueryResult()
+    }
+
+    // The outer computation overwrites the result of a nested one for the same key, as PyUtil.getParameterizedCachedValue did.
+    // A recursion guard can cut the nested result short.
+    val computed = computation() ?: NullQueryResult
+    queries[key] = computed
+    return computed.unwrapQueryResult()
   }
 
   @get:ApiStatus.Experimental
@@ -555,6 +589,10 @@ open class TypeEvalContextImpl internal constructor(
 
   @ApiStatus.Internal
   companion object {
+    internal data class QueryKey(val anchor: PsiElement, val computationClass: Class<*>, val parameter: Any?)
+
+    internal object NullQueryResult
+
     /**
      * The scope of the cached types of [element]: the topmost function that holds it, else its file. A change in the body of
      * a body-local function drops the types of that scope only. An element of a code fragment, such as a debugger watch,
@@ -604,6 +642,11 @@ open class TypeEvalContextImpl internal constructor(
       create: () -> MutableMap<K, V>,
     ): MutableMap<K, V> {
       return cache[scopeOwner] ?: create().let { newCache -> cache.putIfAbsent(scopeOwner, newCache) ?: newCache }
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    internal fun <T> Any.unwrapQueryResult(): T {
+      return if (this === NullQueryResult) null as T else this as T
     }
 
     private fun <T> getConcurrentMapForCachingTypes(): ConcurrentMap<T & Any, PyType> {

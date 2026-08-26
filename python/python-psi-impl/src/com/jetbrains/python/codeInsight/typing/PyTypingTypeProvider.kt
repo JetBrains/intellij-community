@@ -1897,21 +1897,21 @@ class PyTypingTypeProvider : PyTypeProviderWithCustomContext<Context?>() {
 
     @JvmStatic
     fun <T> isFinal(owner: T, context: TypeEvalContext): Boolean where T : PyTypeCommentOwner, T : PyAnnotationOwner {
-      return PyUtil.getParameterizedCachedValue(owner, context) {
+      return context.query(owner) {
         typeHintedWithName(owner, context, FINAL, FINAL_EXT)
       }
     }
 
     @JvmStatic
     fun <T> isReadOnly(owner: T, context: TypeEvalContext): Boolean where T : PyTypeCommentOwner, T : PyAnnotationOwner {
-      return PyUtil.getParameterizedCachedValue(owner, context) {
+      return context.query(owner) {
         typeHintedWithName(owner, context, READONLY, READONLY_EXT)
       }
     }
 
     @JvmStatic
     fun <T> isClassVar(owner: T, context: TypeEvalContext): Boolean where T : PyAnnotationOwner, T : PyTypeCommentOwner {
-      return PyUtil.getParameterizedCachedValue(owner, context) {
+      return context.query(owner) {
         typeHintedWithName(owner, context, CLASS_VAR)
       }
     }

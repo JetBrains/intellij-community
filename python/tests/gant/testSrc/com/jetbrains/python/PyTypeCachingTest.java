@@ -9,6 +9,7 @@ import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.registry.Registry;
 import com.intellij.openapi.vfs.StandardFileSystems;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiManager;
 import com.intellij.testFramework.DumbModeTestUtils;
@@ -34,8 +35,10 @@ import com.jetbrains.python.psi.PyFile;
 import com.jetbrains.python.psi.PyFunction;
 import com.jetbrains.python.psi.PyReferenceExpression;
 import com.jetbrains.python.psi.PyStatement;
+import com.jetbrains.python.psi.PyStatementList;
 import com.jetbrains.python.psi.PyTargetExpression;
 import com.jetbrains.python.psi.PyUtil;
+import com.jetbrains.python.psi.impl.PyBuiltinCache;
 import com.jetbrains.python.psi.types.PyBodyLocalFunctions;
 import com.jetbrains.python.psi.types.PyTypeChecker;
 import com.jetbrains.python.psi.types.TypeEvalConstraints;
@@ -43,6 +46,8 @@ import com.jetbrains.python.psi.types.TypeEvalContext;
 import com.jetbrains.python.psi.types.TypeEvalContextCache;
 import com.jetbrains.python.psi.types.TypeEvalContextCacheImpl;
 import kotlin.Unit;
+import kotlin.jvm.functions.Function0;
+import kotlin.jvm.functions.Function1;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
 
@@ -634,6 +639,130 @@ public final class PyTypeCachingTest {
     DumbModeTestUtils.runInDumbModeSynchronously(myFixture.getProject(), () -> {});
 
     assertNotSame(context, TypeEvalContext.userInitiated(myFixture.getProject(), file));
+  }
+
+  @TestFor(issues = "PY-80103")
+  @Test
+  public void testQueryCachedValueSurvivesEditToUnrelatedFunctionButInvalidatesOnOwnAndGlobalEdits() {
+    CodeInsightTestFixture myFixture = py.get().getFixture();
+    // findElementByText finds the first match in the file, so the literals have one digit and are all different.
+    PsiFile file = myFixture.configureByText(PythonFileType.INSTANCE, """
+      top_level = 5
+
+      def f() -> int:
+          value = 7
+          return value
+
+      def g() -> int:
+          marker = 9
+          return marker
+      """);
+    PyStatementList body = ReadAction.computeBlocking(() -> myFixture.findElementByText("f", PyFunction.class).getStatementList());
+    TypeEvalContext context = TypeEvalContext.userInitiated(myFixture.getProject(), file);
+    int[] callCount = {0};
+    Function0<String> computation = () -> {
+      callCount[0]++;
+      return "result";
+    };
+
+    assertEquals("result", query(context, body, computation));
+    assertEquals(1, callCount[0]);
+    assertEquals("result", query(context, body, computation));
+    assertEquals(1, callCount[0]);
+
+    // An edit in the body of g keeps the result of f.
+    replaceExpression(file, ReadAction.computeBlocking(() -> myFixture.findElementByText("9", PyExpression.class)), "90");
+    assertSame(context, TypeEvalContext.userInitiated(myFixture.getProject(), file));
+    assertEquals("result", query(context, body, computation));
+    assertEquals(1, callCount[0]);
+
+    // An edit in the body of f drops the result of f.
+    replaceExpression(file, ReadAction.computeBlocking(() -> myFixture.findElementByText("7", PyExpression.class)), "8");
+    assertEquals("result", query(context, body, computation));
+    assertEquals(2, callCount[0]);
+
+    // An edit at the top level drops the context, and the new context computes the result again.
+    replaceExpression(file, ReadAction.computeBlocking(() -> myFixture.findElementByText("5", PyExpression.class)), "6");
+    TypeEvalContext newContext = TypeEvalContext.userInitiated(myFixture.getProject(), file);
+    assertNotSame(context, newContext);
+    assertEquals("result", query(newContext, body, computation));
+    assertEquals(3, callCount[0]);
+  }
+
+  @TestFor(issues = "PY-80103")
+  @Test
+  public void testQueryResultOfLibraryAnchorGoesWithItsContext() {
+    CodeInsightTestFixture myFixture = py.get().getFixture();
+    PsiFile file = myFixture.configureByText(PythonFileType.INSTANCE, """
+      top_level = 5
+      """);
+    PyClass intClass = ReadAction.computeBlocking(() -> PyBuiltinCache.getInstance(file).getClass("int"));
+    assertNotNull(intClass);
+    TypeEvalContext context = TypeEvalContext.userInitiated(myFixture.getProject(), file);
+    int[] callCount = {0};
+    Function0<String> computation = () -> {
+      callCount[0]++;
+      return "result";
+    };
+
+    assertEquals("result", query(context, intClass, computation));
+    assertEquals(1, callCount[0]);
+
+    // The new context is equal to the old one, but it must not see the result of the old one.
+    replaceExpression(file, ReadAction.computeBlocking(() -> myFixture.findElementByText("5", PyExpression.class)), "6");
+    TypeEvalContext newContext = TypeEvalContext.userInitiated(myFixture.getProject(), file);
+    assertNotSame(context, newContext);
+    assertEquals("result", query(newContext, intClass, computation));
+    assertEquals(2, callCount[0]);
+  }
+
+  @TestFor(issues = "PY-80103")
+  @Test
+  public void testQueryCachedValueDoesNotCollideAcrossDifferentParameters() {
+    CodeInsightTestFixture myFixture = py.get().getFixture();
+    PsiFile file = myFixture.configureByText(PythonFileType.INSTANCE, """
+      def f():
+          pass
+      """);
+    TypeEvalContext context = TypeEvalContext.userInitiated(myFixture.getProject(), file);
+    Function1<String, String> compute = p -> "computed-" + p;
+
+    ReadAction.runBlocking(() -> {
+      PyFunction f = myFixture.findElementByText("f", PyFunction.class);
+      assertEquals("computed-A", context.query(f, "A", compute));
+      assertEquals("computed-B", context.query(f, "B", compute));
+      assertEquals("computed-A", context.query(f, "A", compute));
+    });
+  }
+
+  @TestFor(issues = "PY-80103")
+  @Test
+  public void testQueryAnchoredOnBodyLocalFunctionInvalidatesOnItsBodyEdit() {
+    CodeInsightTestFixture myFixture = py.get().getFixture();
+    PsiFile file = myFixture.configureByText(PythonFileType.INSTANCE, """
+      def f() -> int:
+          value = 7
+          return value
+      """);
+    PyFunction f = ReadAction.computeBlocking(() -> myFixture.findElementByText("f", PyFunction.class));
+    TypeEvalContext context = TypeEvalContext.userInitiated(myFixture.getProject(), file);
+    int[] callCount = {0};
+    Function0<String> computation = () -> {
+      callCount[0]++;
+      return "result";
+    };
+
+    assertEquals("result", query(context, f, computation));
+    assertEquals(1, callCount[0]);
+
+    replaceExpression(file, ReadAction.computeBlocking(() -> myFixture.findElementByText("7", PyExpression.class)), "8");
+    assertSame(context, TypeEvalContext.userInitiated(myFixture.getProject(), file));
+    assertEquals("result", query(context, f, computation));
+    assertEquals(2, callCount[0]);
+  }
+
+  private static <T> T query(@NotNull TypeEvalContext context, @NotNull PsiElement anchor, @NotNull Function0<T> computation) {
+    return ReadAction.computeBlocking(() -> context.query(anchor, computation));
   }
 
   /**

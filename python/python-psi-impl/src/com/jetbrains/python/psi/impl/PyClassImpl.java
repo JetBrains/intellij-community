@@ -1615,7 +1615,7 @@ public class PyClassImpl extends PyBaseElementImpl<PyClassStub> implements PyCla
 
   @Override
   public @NotNull List<PyClassLikeType> getSuperClassTypes(final @NotNull TypeEvalContext context) {
-    return PyUtil.getParameterizedCachedValue(this, context, this::doGetSuperClassTypes);
+    return context.query(this, () -> doGetSuperClassTypes(context));
   }
 
   private @NotNull List<@Nullable PyClassLikeType> doGetSuperClassTypes(@NotNull TypeEvalContext context) {
@@ -1706,31 +1706,33 @@ public class PyClassImpl extends PyBaseElementImpl<PyClassStub> implements PyCla
   }
 
   private @NotNull List<PyClassLikeType> getAncestorTypesWithMetaClassInstances(@NotNull TypeEvalContext context) {
-    return PyUtil.getParameterizedCachedValue(this, context, contextArgument -> {
-      List<PyClassLikeType> ancestorTypes;
-      if (isNewStyleClass(contextArgument)) {
-        try {
-          ancestorTypes = getMROAncestorTypes(contextArgument);
+    return context.query(this, () -> getAncestorTypesWithMetaClassInstancesNoCache(context));
+  }
+
+  private @NotNull List<PyClassLikeType> getAncestorTypesWithMetaClassInstancesNoCache(@NotNull TypeEvalContext context) {
+    List<PyClassLikeType> ancestorTypes;
+    if (isNewStyleClass(context)) {
+      try {
+        ancestorTypes = getMROAncestorTypes(context);
+      }
+      catch (final MROException ignored) {
+        ancestorTypes = getOldStyleAncestorTypes(context);
+        boolean hasUnresolvedAncestorTypes = false;
+        for (PyClassLikeType type : ancestorTypes) {
+          if (type == null) {
+            hasUnresolvedAncestorTypes = true;
+            break;
+          }
         }
-        catch (final MROException ignored) {
-          ancestorTypes = getOldStyleAncestorTypes(contextArgument);
-          boolean hasUnresolvedAncestorTypes = false;
-          for (PyClassLikeType type : ancestorTypes) {
-            if (type == null) {
-              hasUnresolvedAncestorTypes = true;
-              break;
-            }
-          }
-          if (!hasUnresolvedAncestorTypes) {
-            ancestorTypes = Collections.singletonList(null);
-          }
+        if (!hasUnresolvedAncestorTypes) {
+          ancestorTypes = Collections.singletonList(null);
         }
       }
-      else {
-        ancestorTypes = getOldStyleAncestorTypes(contextArgument);
-      }
-      return ancestorTypes;
-    });
+    }
+    else {
+      ancestorTypes = getOldStyleAncestorTypes(context);
+    }
+    return ancestorTypes;
   }
 
   @Override

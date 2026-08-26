@@ -44,6 +44,20 @@ abstract class TypeEvalContext protected constructor() {
 
   abstract fun getReturnType(callable: PyCallable): PyType?
 
+  /**
+   * Caches the result of [computation], which depends on this context and [anchor].
+   *
+   * The context keeps the result as long as its cached types. A change in the body of a body-local function drops the
+   * result only if [anchor] is in that function or is that function. The default implementation does not cache and runs
+   * [computation].
+   */
+  @ApiStatus.Internal
+  open fun <T> query(anchor: PsiElement, computation: () -> T): T = computation()
+
+  /** Like the other [query], for a computation that also depends on [parameter]. */
+  @ApiStatus.Internal
+  open fun <P, T> query(anchor: PsiElement, parameter: P, computation: (P) -> T): T = computation(parameter)
+
   @ApiStatus.Internal
   abstract fun getContextTypeCache(): MutableMap<Pair<PyExpression?, Any?>, PyType?>
 

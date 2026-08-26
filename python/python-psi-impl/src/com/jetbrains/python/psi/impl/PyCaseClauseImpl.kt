@@ -56,6 +56,6 @@ class PyCaseClauseImpl(astNode: ASTNode?) : PyElementImpl(astNode), PyCaseClause
       return beforeType
     }
 
-    return PyUtil.getNullableParameterizedCachedValue(this, context) { getSubjectTypeAfterNoCache() }
+    return context.query(this) { getSubjectTypeAfterNoCache() }
   }
 }

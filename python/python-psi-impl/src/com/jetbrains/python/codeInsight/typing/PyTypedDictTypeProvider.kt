@@ -128,10 +128,9 @@ class PyTypedDictTypeProvider : PyTypeProviderBase() {
     }
 
     fun getTypedDictTypeForResolvedElement(resolved: PsiElement, context: TypeEvalContext): PyTypedDictType? {
-      return Ref.deref(PyUtil.getParameterizedCachedValue(resolved, context) { typeEvalContext ->
-        val type = if (resolved is PyClass) getTypedDictTypeForClass(resolved, false, typeEvalContext) else null
-        Ref.create(type)
-      })
+      return context.query(resolved) {
+        if (resolved is PyClass) getTypedDictTypeForClass(resolved, false, context) else null
+      }
     }
   }
 }
