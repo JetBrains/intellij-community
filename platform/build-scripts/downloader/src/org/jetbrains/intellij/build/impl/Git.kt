@@ -63,6 +63,13 @@ class Git(private val dir: Path) {
     return executeWithNullSeparatedOutput("git", "ls-files", "-z", "--", *pathspecs.toTypedArray()) { it.toList() }
   }
 
+  fun listStagingSymlinks(): List<String> {
+    // `--stage` puts the mode of each entry before its path, and 120000 is the mode of a symbolic link.
+    return executeWithNullSeparatedOutput("git", "ls-files", "-z", "--stage") { entries ->
+      entries.filter { it.startsWith("120000 ") }.map { it.substringAfter('\t') }.toList()
+    }
+  }
+
   fun rm(files: List<Path>) {
     execute("git", "rm", *files.map { it.pathString }.toTypedArray())
   }
