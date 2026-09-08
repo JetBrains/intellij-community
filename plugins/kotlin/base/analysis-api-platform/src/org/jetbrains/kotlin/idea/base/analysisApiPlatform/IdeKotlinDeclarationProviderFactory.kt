@@ -10,6 +10,7 @@ import com.intellij.psi.PsiManager
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.stubs.StubIndex
 import com.intellij.psi.stubs.StubIndexKey
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.kotlin.analysis.api.KaExperimentalApi
 import org.jetbrains.kotlin.analysis.api.platform.declarations.*
 import org.jetbrains.kotlin.analysis.api.platform.mergeSpecificProviders
@@ -236,19 +237,21 @@ private class IdeKotlinDeclarationProvider(
 
     companion object {
         private val log = Logger.getInstance(IdeKotlinDeclarationProvider::class.java)
-
-        private fun CallableId.asTopLevelStringForIndexes(): String {
-            require(this.classId == null) {
-                "Expecting top-level callable, but was $this"
-            }
-
-            if (packageName.isRoot) return callableName.asString()
-            return "${packageName.asString()}.${callableName.asString()}"
-        }
-
-        private fun ClassId.asStringForIndexes(): String {
-            if (packageFqName.isRoot) return relativeClassName.asString()
-            return "${packageFqName.asString()}.${relativeClassName.asString()}"
-        }
     }
+}
+
+@ApiStatus.Internal
+fun CallableId.asTopLevelStringForIndexes(): String {
+    require(this.classId == null) {
+        "Expecting top-level callable, but was $this"
+    }
+
+    if (packageName.isRoot) return callableName.asString()
+    return "${packageName.asString()}.${callableName.asString()}"
+}
+
+@ApiStatus.Internal
+fun ClassId.asStringForIndexes(): String {
+    if (packageFqName.isRoot) return relativeClassName.asString()
+    return "${packageFqName.asString()}.${relativeClassName.asString()}"
 }
