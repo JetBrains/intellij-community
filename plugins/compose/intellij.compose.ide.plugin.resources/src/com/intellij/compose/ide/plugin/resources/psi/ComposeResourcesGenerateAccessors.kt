@@ -3,6 +3,7 @@ package com.intellij.compose.ide.plugin.resources.psi
 
 import com.intellij.compose.ide.plugin.resources.ComposeResourcesData
 import com.intellij.compose.ide.plugin.resources.ResourceType
+import com.intellij.compose.ide.plugin.resources.resolveExtensions.isResolveExtensionFileGenerationEnabled
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.project.Project
 import com.intellij.util.createDocumentBuilder
@@ -37,23 +38,32 @@ internal suspend fun Project.generateAccessorsFrom(changedComposeResourcesDataSe
       .groupBy { it.type }
       .mapValues { (_, items) -> items.groupBy { it.name } }
 
-    // android's ResourceAccessors source root isn't created by default -- in that case we temporarily store them in the ResourceCollectors one
-    val resourcesAccessorsDir = readAction {
-      changedComposeResourcesData.accessorsDirectory
-    } ?: continue
-
     val packageName = changedComposeResourcesData.packageOfResClass
 
     val nameOfResClass = changedComposeResourcesData.nameOfResClass
 
-    val moduleDir = resourcesAccessorsDir.findFileByRelativePath(packageName.replace('.', '/')) ?: continue
+    // Resolve Extension files are generated in-memory and don't depend on the physical build-output directory.
+    // Only the physical-file generation path needs a resolved module directory on disk. Resolving it
+    // is both unnecessary and unreliable for Resolve Extension files right after a Gradle sync (the build-output
+    // dirs may not be indexed yet, or the directory for a freshly changed package doesn't exist on disk),
+    // which would otherwise silently skip regeneration until an unrelated PSI change.
+    val moduleDir: String? = if (isResolveExtensionFileGenerationEnabled) {
+      null
+    }
+    else {
+      // android's ResourceAccessors source root isn't created by default -- in that case we temporarily store them in the ResourceCollectors one
+      val resourcesAccessorsDir = readAction {
+        changedComposeResourcesData.accessorsDirectory
+      } ?: continue
+      resourcesAccessorsDir.findFileByRelativePath(packageName.replace('.', '/'))?.path ?: continue
+    }
 
     getAccessorsSpecs(
       resources = resources,
       composeResourcesDirectoryPath = composeResourcesDirectoryPath,
       packageName = packageName,
       sourceSetName = changedComposeResourcesData.accessorsQualifier,
-      moduleDir = moduleDir.path,
+      moduleDir = moduleDir,
       isPublicResClass = changedComposeResourcesData.isPublicResClass,
       nameOfResClass = nameOfResClass,
       project = this

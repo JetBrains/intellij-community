@@ -8,10 +8,18 @@ import com.intellij.compose.ide.plugin.resources.psi.composeResourcesResolveExte
 import com.intellij.compose.ide.plugin.resources.psi.uppercaseFirstChar
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.registry.Registry
 import org.jetbrains.kotlin.name.Name
 import java.nio.file.Path
 import java.util.TreeMap
 
+private const val COMPOSE_RESOURCES_RESOLVE_EXTENSION_REGISTRY_KEY = "compose.resources.light.class.generation.enabled"
+
+/**
+ * Checks the registry flag to see if Resolve Extension file generation is enabled.
+ */
+internal val isResolveExtensionFileGenerationEnabled: Boolean
+  get() = Registry.`is`(COMPOSE_RESOURCES_RESOLVE_EXTENSION_REGISTRY_KEY)
 
 private const val ITEMS_PER_RESOLVE_EXTENSION_FILE_LIMIT = 100
 

@@ -32,6 +32,7 @@
     <module name="intellij.platform.core.ui"/>
     <module name="intellij.platform.editor.ui"/>
     <module name="intellij.platform.externalSystem"/>
+    <module name="intellij.platform.externalSystem.impl"/>
     <module name="intellij.platform.ide.core"/>
     <module name="intellij.platform.ide.impl"/>
     <module name="intellij.platform.ide.observable"/>
@@ -106,6 +107,10 @@
     <completion.contributor language="kotlin"
                             implementationClass="com.intellij.compose.ide.plugin.resources.completion.ComposeResourcesCompletionContributor"
                             order="first, before KotlinCompletionContributor"/>
+    <registryKey key="compose.resources.light.class.generation.enabled"
+                 defaultValue="false"
+                 description="Enable Res Resolve Extension file generation for Compose Multiplatform resources"
+                 restartRequired="true"/>
     <gotoDeclarationHandler implementation="com.intellij.compose.ide.plugin.resources.ComposeResourcesGotoDeclarationHandler"/>
     <renamePsiElementProcessor id="ComposeResources"
                                implementation="com.intellij.compose.ide.plugin.resources.rename.ComposeResourcesRenameProcessor"
@@ -126,6 +131,8 @@
     <postStartupActivity
       implementation="com.intellij.compose.ide.plugin.resources.ComposeResourcesGenerationService$ComposeResourcesWatcherActivity"/>
     <externalProjectDataService implementation="com.intellij.compose.ide.plugin.resources.gradle.ComposeResourcesDataService"/>
+    <postStartupActivity
+      implementation="com.intellij.compose.ide.plugin.resources.resolveExtensions.ComposeResourcesResolveExtensionManager"/>
     <usageTypeProvider implementation="com.intellij.compose.ide.plugin.resources.ComposeResourcesUsageTypeProvider" order="first"/>
     <!-- find usages -->
     <findUsagesHandlerFactory
@@ -179,11 +186,6 @@
     <listener class="com.intellij.compose.ide.plugin.resources.gradle.GradleComposeResourcesManager$ComposeResourcesProjectDataImportListener"
               topic="com.intellij.openapi.externalSystem.service.project.manage.ProjectDataImportListener"/>
   </projectListeners>
-
-  <extensions defaultExtensionNs="org.jetbrains.kotlin">
-    <kaResolveExtensionProvider
-      implementation="com.intellij.compose.ide.plugin.resources.resolveExtensions.ComposeResourcesResolveExtensionProvider"/>
-  </extensions>
 
   <extensions defaultExtensionNs="org.jetbrains.plugins.gradle">
     <projectResolve implementation="com.intellij.compose.ide.plugin.resources.gradle.ComposeResourcesProjectResolver"/>

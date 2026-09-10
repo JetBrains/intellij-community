@@ -3,6 +3,7 @@ package com.intellij.compose.ide.plugin.resources.psi
 
 import com.intellij.compose.ide.plugin.resources.ResourceType
 import com.intellij.compose.ide.plugin.resources.resolveExtensions.generateResolveExtensionFileContent
+import com.intellij.compose.ide.plugin.resources.resolveExtensions.isResolveExtensionFileGenerationEnabled
 import com.intellij.openapi.application.edtWriteAction
 import com.intellij.openapi.application.runUndoTransparentWriteAction
 import com.intellij.openapi.fileEditor.FileDocumentManager
@@ -29,38 +30,44 @@ internal suspend fun getAccessorsSpecs(
   composeResourcesDirectoryPath: Path,
   packageName: String,
   sourceSetName: String,
-  moduleDir: String,
+  moduleDir: String?,
   isPublicResClass: Boolean,
   nameOfResClass: String,
   project: Project,
 ) {
 
   val sorted = sortResources(resources)
-  //we need to sort it to generate the same code on different platforms
-  // todo[alexandru.resiga] this can lead to "file cache conflict" while renaming
-  sorted.forEach { (type, idToResources) ->
-    val chunks = idToResources.keys.chunked(ITEMS_PER_FILE_LIMIT)
+  if (isResolveExtensionFileGenerationEnabled) {
+    generateResolveExtensionFileContent(project,
+                                  sorted,
+                                  composeResourcesDirectoryPath,
+                                  packageName,
+                                  sourceSetName,
+                                  nameOfResClass,
+                                  isPublicResClass)
+  }
+  else {
+    // the physical-file generation path always resolves a module directory on disk before calling this
+    val moduleDir = requireNotNull(moduleDir) { "moduleDir is required when Resolve Extension file generation is disabled" }
+    //we need to sort it to generate the same code on different platforms
+    // todo[alexandru.resiga] this can lead to "file cache conflict" while renaming
+    sorted.forEach { (type, idToResources) ->
+      val chunks = idToResources.keys.chunked(ITEMS_PER_FILE_LIMIT)
 
-    chunks.forEachIndexed { index, ids ->
-      getChunkFileSpec(
-        type = type,
-        fileName = type.accessorName.uppercaseFirstChar() + index + "." + sourceSetName + ".kt",
-        packageName = packageName,
-        moduleDir = moduleDir,
-        idToResources = idToResources.subMap(ids.first(), true, ids.last(), true),
-        isPublicResClass = isPublicResClass,
-        nameOfResClass = nameOfResClass,
-      )
+      chunks.forEachIndexed { index, ids ->
+        getChunkFileSpec(
+          type = type,
+          fileName = type.accessorName.uppercaseFirstChar() + index + "." + sourceSetName + ".kt",
+          packageName = packageName,
+          moduleDir = moduleDir,
+          idToResources = idToResources.subMap(ids.first(), true, ids.last(), true),
+          isPublicResClass = isPublicResClass,
+          nameOfResClass = nameOfResClass,
+        )
+      }
     }
   }
-  // ComposeResourcesResolveExtensionFile happens after Res
-  generateResolveExtensionFileContent(project,
-                                sorted,
-                                composeResourcesDirectoryPath,
-                                packageName,
-                                sourceSetName,
-                                nameOfResClass,
-                                isPublicResClass)
+
 }
 
 private suspend fun getChunkFileSpec(

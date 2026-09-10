@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.compose.ide.plugin.resources
 
+import com.intellij.compose.ide.plugin.resources.resolveExtensions.isResolveExtensionFileGenerationEnabled
 import com.intellij.compose.ide.plugin.resources.psi.ComposeResourcesPsiChangesListener
 import com.intellij.compose.ide.plugin.resources.psi.generateAccessorsFrom
 import com.intellij.compose.ide.plugin.shared.ComposeIdeBundle
@@ -64,7 +65,7 @@ internal class ComposeResourcesGenerationService(private val project: Project, p
         }
       }
 
-  private fun scheduleComposeResourceAccessorGenerationWhenSmart() {
+  internal fun scheduleComposeResourceAccessorGenerationWhenSmart() {
     DumbService.getInstance(project).runWhenSmart {
       ExternalProjectsManager.getInstance(project).runWhenInitialized {
         scope.launch {
@@ -115,9 +116,11 @@ internal class ComposeResourcesGenerationService(private val project: Project, p
       val composeResourcesGenerationService = project.service<ComposeResourcesGenerationService>()
       PsiManager.getInstance(project).addPsiTreeChangeListener(ComposeResourcesPsiChangesListener(project), composeResourcesGenerationService)
 
-      composeResourcesGenerationService.scope.launch { composeResourcesGenerationService.handleComposeResourcesPsiChanges() }
+      if (isResolveExtensionFileGenerationEnabled) {
+        composeResourcesGenerationService.scheduleComposeResourceAccessorGenerationWhenSmart()
+      }
 
-      composeResourcesGenerationService.scheduleComposeResourceAccessorGenerationWhenSmart()
+      composeResourcesGenerationService.handleComposeResourcesPsiChanges()
     }
   }
 

@@ -14,6 +14,7 @@ import org.jetbrains.kotlin.analysis.api.resolve.extensions.KaResolveExtensionPr
 internal class ComposeResourcesResolveExtensionProvider : KaResolveExtensionProvider() {
 
   override fun provideExtensionsFor(module: KaModule): List<KaResolveExtension> {
+    if (!isResolveExtensionFileGenerationEnabled) return emptyList()
     if (module !is KaSourceModule) return emptyList()
 
     return module.project
