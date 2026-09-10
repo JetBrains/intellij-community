@@ -397,6 +397,8 @@ public final class BuildTreeConsoleView
       }
     });
 
+
+
     if (firstFailureNode[0] != null) {
       showErrorIfFirst(firstFailureNode[0]);
     }
@@ -533,6 +535,9 @@ public final class BuildTreeConsoleView
     }
     if (node.getStartTime() == 0) {
       node.setStartTime(event.getEventTime());
+    }
+    if (event instanceof PresentableBuildEvent presentableEvent) {
+      node.applyFrom(presentableEvent.getPresentationData());
     }
   }
 
