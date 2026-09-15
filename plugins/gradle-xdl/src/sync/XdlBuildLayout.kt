@@ -87,6 +87,14 @@ object XdlBuildLayout {
     return findBuildRoot(base)
   }
 
+  /**
+   * The name of [buildRoot] for a progress title or a notification.
+   *
+   * A project can hold more than one XDL build, and a sync always runs for one build root. The name tells the
+   * user which build the message is about. The full path is the fallback, because a filesystem root has no name.
+   */
+  fun displayName(buildRoot: Path): String = buildRoot.fileName?.toString() ?: buildRoot.toString()
+
   /** True when [buildRoot] is an XDL build — it has a settings script Gradle would route. */
   fun isXdlBuild(buildRoot: Path): Boolean =
     buildRoot.resolve(XdlFileTypes.SETTINGS_SCRIPT_NAME).isRegularFile()

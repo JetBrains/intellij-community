@@ -67,7 +67,8 @@ class XdlSyncService(private val project: Project, private val scope: CoroutineS
   /** Schedules a sync on the service scope; safe to call from any thread, including during Gradle import. */
   fun scheduleSync(buildRoot: Path, reason: XdlSyncReason) {
     scope.launch {
-      withBackgroundProgress(project, XdlBundle.message("xdl.sync.progress.title")) {
+      val title = XdlBundle.message("xdl.sync.progress.title", XdlBuildLayout.displayName(buildRoot))
+      withBackgroundProgress(project, title) {
         syncLock.withLock { doSync(buildRoot, reason) }
       }
     }
@@ -103,7 +104,7 @@ class XdlSyncService(private val project: Project, private val scope: CoroutineS
       is XdlSyncResult.Failed -> {
         LOG.warn("XDL schema sync failed for $buildRoot: ${result.messages.joinToString(" | ")}")
         // Fire-and-forget: a caller awaiting the sync must not also wait on the EDT to show a balloon.
-        scope.launch { notifySyncFailure(result) }
+        scope.launch { notifySyncFailure(buildRoot, result) }
       }
       else -> Unit
     }
@@ -122,12 +123,12 @@ class XdlSyncService(private val project: Project, private val scope: CoroutineS
     }
   }
 
-  private suspend fun notifySyncFailure(failure: XdlSyncResult.Failed) {
+  private suspend fun notifySyncFailure(buildRoot: Path, failure: XdlSyncResult.Failed) {
     withContext(Dispatchers.EDT) {
       NotificationGroupManager.getInstance()
         .getNotificationGroup(NOTIFICATION_GROUP)
         .createNotification(
-          XdlBundle.message("xdl.sync.error.title"),
+          XdlBundle.message("xdl.sync.error.title", XdlBuildLayout.displayName(buildRoot)),
           failure.messages.joinToString("\n"),
           NotificationType.WARNING,
         )

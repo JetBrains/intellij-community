@@ -84,4 +84,18 @@ class XdlBuildLayoutTest {
     root.resolve("settings.gradle").writeText("rootProject.name = 'x'")
     assertThat(XdlBuildLayout.isXdlBuild(root)).isFalse()
   }
+
+  @Test
+  fun `the display name of a build root is its directory name`(@TempDir root: Path) {
+    val buildRoot = root.resolve("nested").resolve("my-build")
+
+    assertThat(XdlBuildLayout.displayName(buildRoot)).isEqualTo("my-build")
+  }
+
+  @Test
+  fun `the display name of a filesystem root is its path`() {
+    val filesystemRoot = Path.of(".").toAbsolutePath().root
+
+    assertThat(XdlBuildLayout.displayName(filesystemRoot)).isEqualTo(filesystemRoot.toString())
+  }
 }
