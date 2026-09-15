@@ -637,6 +637,8 @@
       <module fileurl="file://$PROJECT_DIR$/plugins/gradle/tooling-extension-impl/tests/util/intellij.gradle.toolingExtension.tests.util.iml" filepath="$PROJECT_DIR$/plugins/gradle/tooling-extension-impl/tests/util/intellij.gradle.toolingExtension.tests.util.iml" />
       <module fileurl="file://$PROJECT_DIR$/plugins/gradle/tooling-proxy/intellij.gradle.toolingProxy.iml" filepath="$PROJECT_DIR$/plugins/gradle/tooling-proxy/intellij.gradle.toolingProxy.iml" />
       <module fileurl="file://$PROJECT_DIR$/plugins/gradle/tooling-proxy/intellij.gradle.toolingProxy.tests.iml" filepath="$PROJECT_DIR$/plugins/gradle/tooling-proxy/intellij.gradle.toolingProxy.tests.iml" />
+      <module fileurl="file://$PROJECT_DIR$/plugins/gradle-xdl/intellij.gradle.xdl.iml" filepath="$PROJECT_DIR$/plugins/gradle-xdl/intellij.gradle.xdl.iml" />
+      <module fileurl="file://$PROJECT_DIR$/plugins/gradle-xdl/intellij.gradle.xdl.tests.iml" filepath="$PROJECT_DIR$/plugins/gradle-xdl/intellij.gradle.xdl.tests.iml" />
       <module fileurl="file://$PROJECT_DIR$/plugins/grazie/intellij.grazie.iml" filepath="$PROJECT_DIR$/plugins/grazie/intellij.grazie.iml" />
       <module fileurl="file://$PROJECT_DIR$/plugins/grazie/backend/intellij.grazie.backend.iml" filepath="$PROJECT_DIR$/plugins/grazie/backend/intellij.grazie.backend.iml" />
       <module fileurl="file://$PROJECT_DIR$/plugins/grazie/backend-baseline/intellij.grazie.backend.baseline.iml" filepath="$PROJECT_DIR$/plugins/grazie/backend-baseline/intellij.grazie.backend.baseline.iml" />

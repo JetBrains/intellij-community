@@ -1,0 +1,172 @@
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+package com.intellij.gradle.xdl.sync
+
+import com.intellij.gradle.xdl.settings.XdlSettings
+import com.intellij.openapi.application.ApplicationManager
+import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import java.nio.file.Files
+import java.nio.file.Path
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.TimeUnit
+import kotlin.io.path.createDirectories
+import kotlin.io.path.writeText
+
+/**
+ * Integration coverage for the sync service against a real project, with the `xdl-gradle-sync` process itself
+ * replaced by a seam. Verifies the state machine the editor notification depends on: a build is stale until a
+ * sync succeeds, and becomes stale again when a snapshotted input changes.
+ */
+class XdlSyncServiceTest : BasePlatformTestCase() {
+
+  private lateinit var buildRoot: Path
+  private lateinit var toolkitHome: Path
+
+  override fun setUp() {
+    super.setUp()
+    // The light project — and therefore the sync service and its settings — is shared across test classes.
+    XdlSettings.getInstance(project).resetForTests()
+    XdlSyncService.getInstance(project).resetForTests()
+    val tmp = Files.createTempDirectory("xdl-sync-test")
+    buildRoot = tmp.resolve("build").createDirectories()
+    buildRoot.resolve("settings.gradle.xdl").writeText("settings { include [\"app\"] }")
+
+    // A toolkit home whose bin/ holds a file named like the CLI, so resolution succeeds without PATH.
+    toolkitHome = tmp.resolve("toolkit").createDirectories()
+    val bin = toolkitHome.resolve("bin").createDirectories()
+    val executable = bin.resolve(if (isWindows()) "xdl-gradle-sync.bat" else "xdl-gradle-sync")
+    executable.writeText("")
+    executable.toFile().setExecutable(true)
+
+    XdlSettings.getInstance(project).toolkitHome = toolkitHome.toString()
+  }
+
+  private fun isWindows(): Boolean = System.getProperty("os.name").startsWith("Windows", ignoreCase = true)
+
+  private fun service() = XdlSyncService.getInstance(project)
+
+  /** Runs [block] off the EDT, because a sync must never block the UI thread. */
+  private fun <T> offEdt(block: () -> T): T {
+    var result: Result<T>? = null
+    val future = ApplicationManager.getApplication().executeOnPooledThread {
+      result = runCatching(block)
+    }
+    future.get(60, TimeUnit.SECONDS)
+    return result!!.getOrThrow()
+  }
+
+  fun `test a never-synced build is stale`() {
+    assertFalse(XdlBuildLayout.hasManifest(buildRoot))
+    assertTrue(service().isStale(buildRoot))
+  }
+
+  fun `test a successful sync clears staleness and records the fingerprint`() {
+    val runner = RecordingRunner { _, root -> writeManifest(root, generation = 1) }
+    service().setProcessRunnerForTests(runner)
+
+    val result = offEdt { service().syncAndWait(buildRoot, XdlSyncReason.MANUAL) }
+
+    assertTrue("expected success but got $result", result is XdlSyncResult.Success)
+    assertEquals(1, runner.invocations.size)
+    assertEquals(buildRoot, runner.invocations.single().buildRoot)
+    assertEquals(XdlManifestFingerprint.of(buildRoot), service().recordedFingerprint(buildRoot))
+    assertFalse(service().isStale(buildRoot))
+  }
+
+  fun `test the build root passed to the CLI is the settings script directory`() {
+    // The documented failure mode is a mis-inferred root; the service must always pass the real build root.
+    val runner = RecordingRunner { _, root -> writeManifest(root, generation = 1) }
+    service().setProcessRunnerForTests(runner)
+
+    offEdt { service().syncAndWait(buildRoot, XdlSyncReason.MANUAL) }
+
+    val passed = runner.invocations.single().buildRoot
+    assertTrue(XdlBuildLayout.isXdlBuild(passed))
+    assertEquals(buildRoot.resolve("settings.gradle.xdl"), passed.resolve("settings.gradle.xdl"))
+  }
+
+  fun `test editing the settings script makes a synced build stale again`() {
+    service().setProcessRunnerForTests(RecordingRunner { _, root -> writeManifest(root, generation = 1) })
+    offEdt { service().syncAndWait(buildRoot, XdlSyncReason.MANUAL) }
+    assertFalse(service().isStale(buildRoot))
+
+    buildRoot.resolve("settings.gradle.xdl").writeText("settings { include [\"app\", \"lib\"] }")
+
+    assertTrue(service().isStale(buildRoot))
+  }
+
+  fun `test editing a schema source leaves a synced build fresh`() {
+    service().setProcessRunnerForTests(RecordingRunner { _, root -> writeManifest(root, generation = 1) })
+    offEdt { service().syncAndWait(buildRoot, XdlSyncReason.MANUAL) }
+
+    val schema = buildRoot.resolve("src/main/xdl/demo.xdsl")
+    schema.parent.createDirectories()
+    schema.writeText("template Demo { demo { x: Int } }")
+
+    assertFalse("A schema edit is picked up by live selectors and needs no re-sync", service().isStale(buildRoot))
+  }
+
+  fun `test a failed sync does not record a fingerprint and stays stale`() {
+    service().setProcessRunnerForTests(
+      RecordingRunner { _, _ -> throw AssertionError("unused") }.failing(listOf("boom"))
+    )
+
+    val result = offEdt { service().syncAndWait(buildRoot, XdlSyncReason.MANUAL) }
+
+    assertTrue(result is XdlSyncResult.Failed)
+    assertNull(service().recordedFingerprint(buildRoot))
+    assertTrue(service().isStale(buildRoot))
+  }
+
+  fun `test a non-XDL build is skipped without invoking the CLI`() {
+    val plainBuild = Files.createTempDirectory("plain-build")
+    plainBuild.resolve("settings.gradle").writeText("rootProject.name = 'plain'")
+    val runner = RecordingRunner { _, root -> writeManifest(root, generation = 1) }
+    service().setProcessRunnerForTests(runner)
+
+    val result = offEdt { service().syncAndWait(plainBuild, XdlSyncReason.GRADLE_IMPORT) }
+
+    assertEquals(XdlSyncResult.NotAnXdlBuild, result)
+    assertTrue("The CLI must not run for a Groovy build", runner.invocations.isEmpty())
+  }
+
+  fun `test a missing toolkit is reported rather than failing`() {
+    XdlSettings.getInstance(project).toolkitHome = Files.createTempDirectory("empty-toolkit").toString()
+
+    val result = offEdt { service().syncAndWait(buildRoot, XdlSyncReason.MANUAL) }
+
+    assertEquals(XdlSyncResult.ToolkitMissing, result)
+  }
+
+  fun `test markStale forces a re-sync offer`() {
+    service().setProcessRunnerForTests(RecordingRunner { _, root -> writeManifest(root, generation = 1) })
+    offEdt { service().syncAndWait(buildRoot, XdlSyncReason.MANUAL) }
+    assertFalse(service().isStale(buildRoot))
+
+    service().markStale(buildRoot)
+
+    assertTrue(service().isStale(buildRoot))
+  }
+
+  private fun writeManifest(root: Path, generation: Int): XdlSyncResult {
+    val lspDir = XdlBuildLayout.lspDir(root).createDirectories()
+    lspDir.resolve(XdlBuildLayout.manifestFileName(generation)).writeText("0123456789abcdef\n")
+    return XdlSyncResult.Success("wrote multiverse-v$generation.manifest (1 universes across 1 builds)")
+  }
+
+  private class RecordingRunner(
+    private val behavior: (Path, Path) -> XdlSyncResult,
+  ) : XdlSyncProcessRunner {
+    data class Invocation(val executable: Path, val buildRoot: Path)
+
+    val invocations: MutableList<Invocation> = CopyOnWriteArrayList()
+    private var failure: List<String>? = null
+
+    fun failing(messages: List<String>): RecordingRunner = apply { failure = messages }
+
+    override fun run(executable: Path, buildRoot: Path): XdlSyncResult {
+      invocations.add(Invocation(executable, buildRoot))
+      failure?.let { return XdlSyncResult.Failed(it) }
+      return behavior(executable, buildRoot)
+    }
+  }
+}

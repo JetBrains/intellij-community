@@ -1,0 +1,136 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@community//build:tests-options.bzl", "jps_test")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
+
+### auto-generated section `dev intellij.gradle.xdl` start
+dist_plugin(
+    descriptor = "resources/META-INF/plugin.xml",
+    jars = {"lib/gradle-xdl.jar": ["intellij.gradle.xdl"]},
+    main_module = "intellij.gradle.xdl",
+    module_labels = {"intellij.gradle.xdl": "//plugins/gradle-xdl"},
+)
+### auto-generated section `dev intellij.gradle.xdl` end
+
+### auto-generated section `build intellij.gradle.xdl` start
+jvm_library(
+    name = "gradle-xdl",
+    srcs = glob(
+        [
+            "src/**/*.kt",
+            "src/**/*.java",
+            "src/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    module_name = "intellij.gradle.xdl",
+    resource_strip_prefix = "resources",
+    resources = glob(
+        ["resources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    runtime_deps = ["//platform/monolith"],
+    deps = [
+        # do not sort,
+        "@lib//:kotlin-stdlib",
+        "//libraries/jetbrains/annotations",
+        "//libraries/kotlinx/coroutines/core",
+        "//libraries/lsp4j",
+        "//libraries/lsp4j/jsonrpc",
+        "//libraries/gson",
+        "//platform/lsp",
+        "//platform/lsp-impl",
+        "//platform/core-api:core",
+        "//platform/core-impl",
+        "//platform/core-ui",
+        "//platform/ide-core",
+        "//platform/execution-impl",
+        "//platform/lang-api:lang",
+        "//platform/lang-impl",
+        "//platform/platform-api:ide",
+        "//platform/platform-impl:ide-impl",
+        "//platform/progress/shared:ide-progress",
+        "//platform/platform-util-io:ide-util-io",
+        "//platform/analysis-api:analysis",
+        "//platform/analysis-impl",
+        "//platform/execution",
+        "//platform/projectModel-api:projectModel",
+        "//platform/external-system-api:externalSystem",
+        "//platform/external-system-impl:externalSystem-impl",
+        "//platform/util",
+        "//platform/util:util-ui",
+        "//platform/editor-ui-api:editor-ui",
+        "//platform/util/concurrency",
+        "//plugins/gradle",
+    ],
+)
+### auto-generated section `build intellij.gradle.xdl` end
+
+### auto-generated section `iml intellij.gradle.xdl` start
+jps_module(
+    name = "intellij.gradle.xdl",
+    descriptors = ["resources/META-INF/plugin.xml"],
+    target = "gradle-xdl",
+)
+### auto-generated section `iml intellij.gradle.xdl` end
+
+### auto-generated section `build intellij.gradle.xdl.tests` start
+jvm_library(
+    name = "gradle-xdl-tests_test_lib",
+    testonly = True,
+    srcs = glob(
+        [
+            "testSrc/**/*.kt",
+            "testSrc/**/*.java",
+            "testSrc/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    module_name = "intellij.gradle.xdl.tests",
+    visibility = ["//visibility:public"],
+    runtime_deps = [
+        # do not sort,
+        "//platform/main/intellij.platform.monolith.main:monolith-main",
+        "//community-resources:customization",
+    ],
+    deps = [
+        # do not sort,
+        "@lib//:kotlin-stdlib",
+        "//plugins/gradle-xdl",
+        "//plugins/gradle",
+        "//platform/lsp",
+        "//platform/core-api:core",
+        "//platform/analysis-api:analysis",
+        "//platform/projectModel-api:projectModel",
+        "//platform/platform-util-io:ide-util-io",
+        "//platform/external-system-api:externalSystem",
+        "//platform/util",
+        "//platform/util/jdom",
+        "//libraries/lsp4j",
+        "//libraries/lsp4j/jsonrpc",
+        "//libraries/gson",
+        "//libraries/kotlinx/coroutines/core",
+        "//platform/testFramework",
+        "//platform/testFramework/common",
+        "//platform/testFramework/junit5",
+        "//libraries/junit6",
+        "//libraries/junit4",
+        "//libraries/assertj-core",
+    ],
+)
+### auto-generated section `build intellij.gradle.xdl.tests` end
+
+### auto-generated section `iml intellij.gradle.xdl.tests` start
+jps_module(
+    name = "intellij.gradle.xdl.tests",
+    resources = False,
+    target = "gradle-xdl-tests_test_lib",
+)
+### auto-generated section `iml intellij.gradle.xdl.tests` end
+
+### auto-generated section `test intellij.gradle.xdl.tests` start
+jps_test(
+    name = "gradle-xdl-tests_test",
+    runtime_deps = [":gradle-xdl-tests_test_lib"],
+)
+### auto-generated section `test intellij.gradle.xdl.tests` end

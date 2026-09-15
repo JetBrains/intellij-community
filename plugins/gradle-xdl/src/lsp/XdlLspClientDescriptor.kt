@@ -1,0 +1,115 @@
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+package com.intellij.gradle.xdl.lsp
+
+import com.intellij.execution.configurations.GeneralCommandLine
+import com.intellij.gradle.xdl.XdlFileTypes
+import com.intellij.gradle.xdl.settings.XdlSettings
+import com.intellij.gradle.xdl.toolkit.XdlToolkit
+import com.intellij.openapi.project.Project
+import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.platform.lsp.api.LspClientDescriptor
+import com.intellij.platform.lsp.api.customization.LspCodeLensCustomizer
+import com.intellij.platform.lsp.api.customization.LspCodeLensSupport
+import com.intellij.platform.lsp.api.customization.LspCustomization
+import com.intellij.platform.lsp.api.customization.LspInheritanceMarkersCustomizer
+import com.intellij.platform.lsp.api.customization.LspInheritanceMarkersDisabled
+import com.intellij.platform.lsp.api.customization.LspInlayHintCustomizer
+import com.intellij.platform.lsp.api.customization.LspInlayHintSupport
+import com.intellij.platform.lsp.api.customization.LspOptimizeImportsCustomizer
+import com.intellij.platform.lsp.api.customization.LspOptimizeImportsDisabled
+import com.intellij.platform.lsp.api.customization.LspSemanticTokensCustomizer
+import com.intellij.platform.lsp.api.customization.LspSemanticTokensDisabled
+import com.intellij.platform.lsp.api.customization.LspSemanticTokensSupport
+import com.intellij.platform.lsp.api.customization.LspSignatureHelpCustomizer
+import com.intellij.platform.lsp.api.customization.LspSignatureHelpDisabled
+import org.eclipse.lsp4j.InlayHint
+import java.nio.file.Path
+
+/**
+ * Drives one `xdl-lsp` process per XDL build root.
+ *
+ * Roots are scoped to the build root rather than the whole project on purpose: the schema manifest lives at
+ * `<build-root>/.gradle/xdl`, and a composite or monorepo checkout can hold several independent XDL builds.
+ * Scoping per root is also what makes the `--root` mis-inference that plagues the CLI impossible here — the
+ * server is told which workspace folder it owns at initialization.
+ */
+internal class XdlLspClientDescriptor(
+  project: Project,
+  private val buildRoot: VirtualFile,
+  private val serverExecutable: Path,
+) : LspClientDescriptor(project, "XDL", buildRoot) {
+
+  override fun isSupportedFile(file: VirtualFile): Boolean = XdlFileTypes.isXdlFile(file)
+
+  /**
+   * The server distinguishes the two languages by id, and routes `.gradle.xdl` scripts through the config
+   * language like any other `.xdl`.
+   */
+  override fun getLanguageId(file: VirtualFile): String = XdlFileTypes.languageIdFor(file)
+
+  override fun createCommandLine(): GeneralCommandLine =
+    GeneralCommandLine(serverExecutable.toString())
+      .withWorkDirectory(buildRoot.toNioPath().toFile())
+
+  override fun createInitializationOptions(): Any =
+    XdlInitializationOptions.from(XdlSettings.getInstance(project))
+
+  override val lspCustomization: LspCustomization = object : LspCustomization() {
+    /**
+     * Server-driven highlighting is the only highlighting there is — the plugin contributes no lexer.
+     * Colors come from Settings | Editor | Color Scheme | Language Defaults.
+     */
+    override val semanticTokensCustomizer: LspSemanticTokensCustomizer
+      get() = if (XdlSettings.getInstance(project).semanticTokens) LspSemanticTokensSupport()
+      else LspSemanticTokensDisabled
+
+    override val inlayHintCustomizer: LspInlayHintCustomizer = XdlInlayHintSupport()
+
+    /**
+     * The composition lens (`N contributions · M removed · ⚠ K conflicts — Explain`) is XDL's most
+     * distinctive affordance, so Code Vision stays on.
+     */
+    override val codeLensCustomizer: LspCodeLensCustomizer = LspCodeLensSupport()
+
+    /** XDL configs never import anything — imports are schema-side only, and there is no "organize" for them. */
+    override val optimizeImportsCustomizer: LspOptimizeImportsCustomizer = LspOptimizeImportsDisabled
+
+    /** Property assignment is `name value`; there are no call signatures to help with. */
+    override val signatureHelpCustomizer: LspSignatureHelpCustomizer = LspSignatureHelpDisabled
+
+    /** Traits are not inheritance in the override/implement sense; gutter markers would be noise. */
+    override val inheritanceMarkersCustomizer: LspInheritanceMarkersCustomizer = LspInheritanceMarkersDisabled
+  }
+
+  /**
+   * XDL provenance labels are long by design — `settings default for template greetingApp` is 44 characters,
+   * and a composition chip can carry more. The platform default cap of 42 would truncate most of them.
+   */
+  private class XdlInlayHintSupport : LspInlayHintSupport() {
+    override fun getMaxInlayHintChars(): Int = MAX_HINT_CHARS
+
+    override fun shouldAskServerForInlayHints(file: VirtualFile): Boolean = XdlFileTypes.isXdlFile(file)
+
+    override fun shouldDisplayInlayHint(file: VirtualFile, inlayHint: InlayHint): Boolean {
+      // Provenance hints only make sense for configs; a schema has no effective values to explain.
+      return XdlFileTypes.isConfig(file) || !isProvenanceHint(inlayHint)
+    }
+
+    private fun isProvenanceHint(hint: InlayHint): Boolean {
+      val text = hint.label?.left ?: hint.label?.right?.joinToString("") { it.value.orEmpty() } ?: return false
+      return text.contains('⊕') || text.contains('⊖') || text.contains("default")
+    }
+
+    companion object {
+      const val MAX_HINT_CHARS: Int = 120
+    }
+  }
+
+  companion object {
+    /**
+     * Resolves the server executable for [project], or `null` when the toolkit is not installed.
+     */
+    fun resolveServerExecutable(project: Project): Path? =
+      XdlToolkit.findExecutable(XdlToolkit.LSP_EXECUTABLE, XdlSettings.getInstance(project).toolkitHome)
+  }
+}

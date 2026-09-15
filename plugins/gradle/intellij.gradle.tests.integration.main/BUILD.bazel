@@ -34,6 +34,7 @@ jvm_library(
         "//plugins/gradle/tests/integration/service:service_test_lib",
         "//plugins/gradle/tooling-extension-impl/tests/integration:integration_test_lib",
         "//plugins/gradle/tooling-proxy:toolingProxy-tests_test_lib",
+        "//plugins/gradle-xdl:gradle-xdl-tests_test_lib",
     ],
 )
 ### auto-generated section `build intellij.gradle.tests.integration.main` end

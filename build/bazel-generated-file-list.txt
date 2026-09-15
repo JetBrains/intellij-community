@@ -1442,6 +1442,7 @@ plugins/gitlab/gitlab-yaml intellij.vcs.gitlab.yaml intellij.vcs.gitlab.yaml.tes
 plugins/gitlab/shared intellij.vcs.gitlab.shared
 plugins/gradle intellij.gradle intellij.gradle.tests intellij.gradle.tests.main
 plugins/gradle-maven intellij.gradle.java.maven intellij.gradle.java.maven.tests
+plugins/gradle-xdl intellij.gradle.xdl intellij.gradle.xdl.tests
 plugins/gradle/backend intellij.gradle.backend intellij.gradle.backend.tests
 plugins/gradle/codeInsight intellij.gradle.codeInsight
 plugins/gradle/codeInsight/backend intellij.gradle.codeInsight.backend

@@ -1,0 +1,107 @@
+<idea-plugin>
+  <id>org.jetbrains.plugins.gradle.xdl</id>
+  <name>Gradle XDL</name>
+  <vendor>JetBrains</vendor>
+  <category>Build Tools</category>
+
+  <description><![CDATA[
+    Support for <b>XDL</b>, the extensible, type-safe configuration framework for Gradle:
+    the schema language (<code>.xdsl</code>) and the configuration language (<code>.xdl</code>),
+    including <code>settings.gradle.xdl</code> and <code>build.gradle.xdl</code> build scripts.
+    <br/><br/>
+    Language support is served by the <code>xdl-lsp</code> language server from the XDL toolkit,
+    and the schema context every <code>.gradle.xdl</code> script needs is kept up to date
+    automatically as part of Gradle sync.
+    ]]></description>
+
+  <!-- region Generated dependencies - run `Generate Product Layouts` to regenerate -->
+  <dependencies>
+    <module name="intellij.gradle"/>
+    <module name="intellij.libraries.eclipse.lsp4j"/>
+    <module name="intellij.libraries.eclipse.lsp4j.jsonrpc"/>
+    <module name="intellij.libraries.gson"/>
+    <module name="intellij.libraries.jetbrains.annotations"/>
+    <module name="intellij.libraries.kotlinx.coroutines.core"/>
+    <module name="intellij.platform.analysis"/>
+    <module name="intellij.platform.analysis.impl"/>
+    <module name="intellij.platform.concurrency"/>
+    <module name="intellij.platform.core"/>
+    <module name="intellij.platform.core.impl"/>
+    <module name="intellij.platform.core.ui"/>
+    <module name="intellij.platform.editor.ui"/>
+    <module name="intellij.platform.execution"/>
+    <module name="intellij.platform.execution.impl"/>
+    <module name="intellij.platform.externalSystem"/>
+    <module name="intellij.platform.externalSystem.impl"/>
+    <module name="intellij.platform.ide"/>
+    <module name="intellij.platform.ide.core"/>
+    <module name="intellij.platform.ide.impl"/>
+    <module name="intellij.platform.ide.progress"/>
+    <module name="intellij.platform.lang"/>
+    <module name="intellij.platform.lang.impl"/>
+    <module name="intellij.platform.lsp"/>
+    <module name="intellij.platform.lsp.impl"/>
+    <module name="intellij.platform.monolith"/>
+    <module name="intellij.platform.projectModel"/>
+    <module name="intellij.platform.util.ui"/>
+  </dependencies>
+  <!-- endregion -->
+
+  <content namespace="jetbrains"/>
+
+  <resource-bundle>messages.XdlBundle</resource-bundle>
+
+  <extensions defaultExtensionNs="com.intellij">
+    <!-- Text-only file types: all language semantics come from the LSP server. -->
+    <fileType name="XDL Configuration"
+              implementationClass="com.intellij.gradle.xdl.XdlConfigFileType"
+              fieldName="INSTANCE"
+              extensions="xdl"/>
+    <fileType name="XDL Schema"
+              implementationClass="com.intellij.gradle.xdl.XdlSchemaFileType"
+              fieldName="INSTANCE"
+              extensions="xdsl"/>
+
+    <platform.lsp.integrationProvider
+      implementation="com.intellij.gradle.xdl.lsp.XdlLspIntegrationProvider"/>
+
+    <projectConfigurable id="gradle.xdl"
+                         parentId="reference.settingsdialog.project.gradle"
+                         bundle="messages.XdlBundle"
+                         key="xdl.settings.display.name"
+                         instance="com.intellij.gradle.xdl.settings.XdlConfigurable"/>
+
+    <editorNotificationProvider
+      implementation="com.intellij.gradle.xdl.sync.XdlEditorNotificationProvider"/>
+
+    <postStartupActivity implementation="com.intellij.gradle.xdl.sync.XdlStartupActivity"/>
+
+    <notificationGroup id="XDL" displayType="BALLOON" bundle="messages.XdlBundle" key="xdl.notification.group"/>
+
+    <registryKey key="gradle.xdl.sync.on.gradle.import"
+                 defaultValue="true"
+                 restartRequired="false"
+                 description="Refresh the XDL schema manifest automatically after a successful Gradle sync. Acts as a kill switch for the per-project setting."/>
+  </extensions>
+
+  <projectListeners>
+    <listener class="com.intellij.gradle.xdl.sync.XdlGradleImportListener"
+              topic="com.intellij.openapi.externalSystem.service.project.manage.ProjectDataImportListener"/>
+  </projectListeners>
+
+  <actions resource-bundle="messages.XdlBundle">
+    <group id="Xdl.EditorPopupGroup" popup="false">
+      <action id="Xdl.ExplainValue"
+              class="com.intellij.gradle.xdl.actions.XdlExplainValueAction"/>
+      <action id="Xdl.ShowEffectiveDefinition"
+              class="com.intellij.gradle.xdl.actions.XdlShowEffectiveDefinitionAction"/>
+      <separator/>
+      <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+    </group>
+
+    <action id="Xdl.SyncSchemas"
+            class="com.intellij.gradle.xdl.actions.XdlSyncSchemasAction"/>
+    <action id="Xdl.RefreshSchemas"
+            class="com.intellij.gradle.xdl.actions.XdlRefreshSchemasAction"/>
+  </actions>
+</idea-plugin>

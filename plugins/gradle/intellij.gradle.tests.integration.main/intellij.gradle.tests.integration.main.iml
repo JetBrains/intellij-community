@@ -24,5 +24,6 @@
     <orderEntry type="module" module-name="intellij.gradle.tests.integration.service" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.gradle.toolingExtension.tests.integration" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.gradle.toolingProxy.tests" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.gradle.xdl.tests" scope="RUNTIME" />
   </component>
 </module>
