@@ -55,8 +55,7 @@ public class GradleAutoImportAware implements ExternalSystemAutoImportAware {
 
   @Override
   public @Nullable String getAffectedExternalProjectPath(@NotNull String changedFileOrDirPath, @NotNull Project project) {
-    if (!changedFileOrDirPath.endsWith("." + GradleConstants.EXTENSION) &&
-        !changedFileOrDirPath.endsWith("." + GradleConstants.KOTLIN_DSL_SCRIPT_EXTENSION)) {
+    if (!isGradleScript(changedFileOrDirPath)) {
       return null;
     }
 
@@ -193,11 +192,8 @@ public class GradleAutoImportAware implements ExternalSystemAutoImportAware {
             @Override
             public FileVisitResult visitFile(Path path, BasicFileAttributes attrs) {
               String fileName = path.getFileName().toString();
-              if (fileName.endsWith('.' + GradleConstants.EXTENSION) ||
-                  fileName.endsWith('.' + GradleConstants.KOTLIN_DSL_SCRIPT_EXTENSION)) {
-                if (Files.isRegularFile(path)) {
-                  paths.add(path);
-                }
+              if (isGradleScript(fileName) && Files.isRegularFile(path)) {
+                paths.add(path);
               }
               return FileVisitResult.CONTINUE;
             }
@@ -210,6 +206,22 @@ public class GradleAutoImportAware implements ExternalSystemAutoImportAware {
 
       return paths;
     }
+  }
+
+  /**
+   * Returns {@code true} when the path names a Gradle build script in any of the supported languages: Groovy,
+   * Kotlin, DCL, or XDL.
+   * <p>
+   * Every supported extension has to be listed in one place. A missing extension makes the IDE ignore an edit to
+   * that script, so the project is never reloaded.
+   */
+  private static boolean isGradleScript(@NotNull String path) {
+    for (String extension : GradleConstants.BUILD_FILE_EXTENSIONS) {
+      if (path.endsWith('.' + extension)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   @Override
