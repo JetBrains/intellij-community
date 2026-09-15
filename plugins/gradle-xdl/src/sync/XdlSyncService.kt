@@ -1,7 +1,6 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.gradle.xdl.sync
 
-import com.intellij.execution.process.CapturingProcessHandler
 import com.intellij.gradle.xdl.XdlBundle
 import com.intellij.gradle.xdl.lsp.XdlLspCommands
 import com.intellij.gradle.xdl.settings.XdlSettings
@@ -17,6 +16,7 @@ import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.platform.ide.progress.withBackgroundProgress
 import com.intellij.util.concurrency.annotations.RequiresBackgroundThread
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -88,7 +88,7 @@ class XdlSyncService(private val project: Project, private val scope: CoroutineS
                      }
 
     LOG.info("Syncing XDL schemas for $buildRoot (reason=$reason)")
-    val result = withContext(Dispatchers.IO) { processRunner.run(executable, buildRoot) }
+    val result = processRunner.run(executable, buildRoot)
 
     when (result) {
       is XdlSyncResult.Success -> {
@@ -155,12 +155,15 @@ class XdlSyncService(private val project: Project, private val scope: CoroutineS
   fun recordedFingerprint(buildRoot: Path): String? = fingerprints[buildRoot.toString()]
 
   private object DefaultProcessRunner : XdlSyncProcessRunner {
-    override fun run(executable: Path, buildRoot: Path): XdlSyncResult {
+    override suspend fun run(executable: Path, buildRoot: Path): XdlSyncResult {
       val commandLine = XdlToolkit.createLauncherCommandLine(executable, buildRoot, "sync", buildRoot.toString())
         .withCharset(Charsets.UTF_8)
 
       val output = try {
-        CapturingProcessHandler(commandLine).runProcess(SYNC_TIMEOUT_MS)
+        XdlToolkit.runLauncher(commandLine, SYNC_TIMEOUT_MS)
+      }
+      catch (e: CancellationException) {
+        throw e
       }
       catch (e: Exception) {
         return XdlSyncResult.Failed(listOf(e.message ?: e.javaClass.simpleName))
@@ -188,9 +191,13 @@ class XdlSyncService(private val project: Project, private val scope: CoroutineS
   }
 }
 
-/** The seam between the service and the `xdl-gradle-sync` process. */
+/**
+ * The seam between the service and the `xdl-gradle-sync` process.
+ *
+ * `run` suspends, so the implementation owns its dispatcher and can react to cancellation.
+ */
 interface XdlSyncProcessRunner {
-  fun run(executable: Path, buildRoot: Path): XdlSyncResult
+  suspend fun run(executable: Path, buildRoot: Path): XdlSyncResult
 }
 
 enum class XdlSyncReason {

@@ -3,7 +3,12 @@ package com.intellij.gradle.xdl.toolkit
 
 import com.intellij.execution.configurations.GeneralCommandLine
 import com.intellij.execution.configurations.PathEnvironmentVariableUtil
+import com.intellij.execution.process.CapturingProcessHandler
+import com.intellij.execution.process.ProcessOutput
 import com.intellij.openapi.util.SystemInfo
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -50,6 +55,29 @@ object XdlToolkit {
       .withParameters(*arguments)
       .withWorkingDirectory(workingDirectory)
       .withEnvironment(JAVA_HOME, System.getProperty("java.home"))
+  }
+
+  /**
+   * Starts a toolkit launcher and waits for it, up to [timeoutMs].
+   *
+   * [CapturingProcessHandler.runProcess] blocks and ignores both a thread interrupt and cancellation. A schema
+   * sync is a whole Gradle configuration pass, so a cancelled progress or a closed project used to leave that
+   * pass alive until the timeout.
+   *
+   * The wait runs in a child coroutine. `await` reacts to cancellation at once, and the `finally` block then
+   * destroys the process. The destroy is also what lets the blocked child end.
+   */
+  suspend fun runLauncher(commandLine: GeneralCommandLine, timeoutMs: Int): ProcessOutput = coroutineScope {
+    val handler = CapturingProcessHandler(commandLine)
+    val output = async(Dispatchers.IO) { handler.runProcess(timeoutMs, true) }
+    try {
+      output.await()
+    }
+    finally {
+      if (!handler.isProcessTerminated) {
+        handler.destroyProcess()
+      }
+    }
   }
 
   /**

@@ -163,7 +163,7 @@ class XdlSyncServiceTest : BasePlatformTestCase() {
 
     fun failing(messages: List<String>): RecordingRunner = apply { failure = messages }
 
-    override fun run(executable: Path, buildRoot: Path): XdlSyncResult {
+    override suspend fun run(executable: Path, buildRoot: Path): XdlSyncResult {
       invocations.add(Invocation(executable, buildRoot))
       failure?.let { return XdlSyncResult.Failed(it) }
       return behavior(executable, buildRoot)
