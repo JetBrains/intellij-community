@@ -35,12 +35,22 @@ object XdlToolkit {
    * Every launcher is a script that starts a JVM, and it finds that JVM through `JAVA_HOME`. An IDE that
    * starts from a desktop shell often inherits no `JAVA_HOME`, so the launcher stops before it does any work.
    * The IDE always knows its own runtime, and that runtime runs the toolkit.
+   *
+   * A launcher that has no execute permission starts through `sh`. The toolkit comes as a zip, and a zip does
+   * not always keep the permission. Windows has no execute permission, and the `.bat` launcher starts directly.
    */
-  fun createLauncherCommandLine(launcher: Path, workingDirectory: Path, vararg arguments: String): GeneralCommandLine =
-    GeneralCommandLine(launcher.toString())
+  fun createLauncherCommandLine(launcher: Path, workingDirectory: Path, vararg arguments: String): GeneralCommandLine {
+    val commandLine = if (!SystemInfo.isWindows && !Files.isExecutable(launcher)) {
+      GeneralCommandLine("sh", launcher.toString())
+    }
+    else {
+      GeneralCommandLine(launcher.toString())
+    }
+    return commandLine
       .withParameters(*arguments)
       .withWorkingDirectory(workingDirectory)
       .withEnvironment(JAVA_HOME, System.getProperty("java.home"))
+  }
 
   /**
    * Resolves [name] against an optional [toolkitHome], then against `PATH`.
