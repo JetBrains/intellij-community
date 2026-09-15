@@ -48,8 +48,7 @@ internal class XdlLspClientDescriptor(
   override fun getLanguageId(file: VirtualFile): String = XdlFileTypes.languageIdFor(file)
 
   override fun createCommandLine(): GeneralCommandLine =
-    GeneralCommandLine(serverExecutable.toString())
-      .withWorkDirectory(buildRoot.toNioPath().toFile())
+    XdlToolkit.createLauncherCommandLine(serverExecutable, buildRoot.toNioPath())
 
   override fun createInitializationOptions(): Any =
     XdlInitializationOptions.from(XdlSettings.getInstance(project))

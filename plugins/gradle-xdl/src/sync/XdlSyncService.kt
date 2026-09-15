@@ -1,7 +1,6 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.gradle.xdl.sync
 
-import com.intellij.execution.configurations.GeneralCommandLine
 import com.intellij.execution.process.CapturingProcessHandler
 import com.intellij.gradle.xdl.XdlBundle
 import com.intellij.gradle.xdl.lsp.XdlLspCommands
@@ -157,8 +156,7 @@ class XdlSyncService(private val project: Project, private val scope: CoroutineS
 
   private object DefaultProcessRunner : XdlSyncProcessRunner {
     override fun run(executable: Path, buildRoot: Path): XdlSyncResult {
-      val commandLine = GeneralCommandLine(executable.toString(), "sync", buildRoot.toString())
-        .withWorkDirectory(buildRoot.toFile())
+      val commandLine = XdlToolkit.createLauncherCommandLine(executable, buildRoot, "sync", buildRoot.toString())
         .withCharset(Charsets.UTF_8)
 
       val output = try {

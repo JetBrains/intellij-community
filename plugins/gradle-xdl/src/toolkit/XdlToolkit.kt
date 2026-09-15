@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.gradle.xdl.toolkit
 
+import com.intellij.execution.configurations.GeneralCommandLine
 import com.intellij.execution.configurations.PathEnvironmentVariableUtil
 import com.intellij.openapi.util.SystemInfo
 import java.nio.file.Files
@@ -25,6 +26,21 @@ object XdlToolkit {
   const val LSP_CLIENT_EXECUTABLE: String = "xdl-lsp-client"
   const val GRADLE_SYNC_EXECUTABLE: String = "xdl-gradle-sync"
   const val FORMATTER_EXECUTABLE: String = "xdl-fmt"
+
+  private const val JAVA_HOME = "JAVA_HOME"
+
+  /**
+   * Builds the command line that starts a toolkit launcher.
+   *
+   * Every launcher is a script that starts a JVM, and it finds that JVM through `JAVA_HOME`. An IDE that
+   * starts from a desktop shell often inherits no `JAVA_HOME`, so the launcher stops before it does any work.
+   * The IDE always knows its own runtime, and that runtime runs the toolkit.
+   */
+  fun createLauncherCommandLine(launcher: Path, workingDirectory: Path, vararg arguments: String): GeneralCommandLine =
+    GeneralCommandLine(launcher.toString())
+      .withParameters(*arguments)
+      .withWorkingDirectory(workingDirectory)
+      .withEnvironment(JAVA_HOME, System.getProperty("java.home"))
 
   /**
    * Resolves [name] against an optional [toolkitHome], then against `PATH`.
