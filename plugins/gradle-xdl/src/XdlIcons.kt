@@ -2,13 +2,17 @@
 package com.intellij.gradle.xdl
 
 import com.intellij.icons.AllIcons
+import icons.GradleIcons
 import javax.swing.Icon
 
 /**
- * Reuses platform icons so the plugin needs no generated `Icons` class or `icon-robots` rules.
+ * Reuses platform and Gradle icons so the plugin needs no generated `Icons` class or `icon-robots` rules.
  * Replace with dedicated XDL artwork once the language ships officially.
  */
 object XdlIcons {
-  val FileType: Icon = AllIcons.FileTypes.Config
+  /** XDL is a Gradle language, so its files get the icon every other Gradle script has. */
+  val FileType: Icon = GradleIcons.GradleFile
+
+  /** The widget shows the language server, not a file. */
   val Widget: Icon = AllIcons.FileTypes.Config
 }
