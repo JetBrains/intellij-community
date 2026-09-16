@@ -36,16 +36,32 @@ internal abstract class XdlFileAction : AnAction(), DumbAware {
   final override fun actionPerformed(e: AnActionEvent) {
     val project = e.project ?: return
     val file = e.getData(CommonDataKeys.VIRTUAL_FILE) ?: return
-    val editor = e.getData(CommonDataKeys.EDITOR)
+    // The caret is captured here, on the EDT: the pooled task must not touch the editor, because the caret
+    // can move and the editor can be disposed before the task runs.
+    val caret = e.getData(CommonDataKeys.EDITOR)?.let(::lspCaret)
     // Commands round-trip to the server, so never block the EDT.
     ApplicationManager.getApplication().executeOnPooledThread {
-      perform(project, file, editor)
+      perform(project, file, caret)
     }
   }
 
   protected open fun isApplicable(file: VirtualFile): Boolean = XdlFileTypes.isXdlFile(file)
 
-  protected abstract fun perform(project: Project, file: VirtualFile, editor: Editor?)
+  protected abstract fun perform(project: Project, file: VirtualFile, caret: LspCaret?)
+
+  /** The caret as a zero-based LSP position: a line, and a character in UTF-16 code units. */
+  protected class LspCaret(val line: Int, val character: Int)
+
+  /**
+   * An LSP position counts UTF-16 code units, while a logical column does not: it expands a tab. The offset
+   * math below counts UTF-16 code units exactly, because a document offset is a UTF-16 offset.
+   */
+  private fun lspCaret(editor: Editor): LspCaret {
+    val document = editor.document
+    val offset = editor.caretModel.offset
+    val line = document.getLineNumber(offset)
+    return LspCaret(line, offset - document.getLineStartOffset(line))
+  }
 }
 
 /**
@@ -55,10 +71,9 @@ internal abstract class XdlFileAction : AnAction(), DumbAware {
 internal class XdlExplainValueAction : XdlFileAction() {
   override fun isApplicable(file: VirtualFile): Boolean = XdlFileTypes.isConfig(file)
 
-  override fun perform(project: Project, file: VirtualFile, editor: Editor?) {
-    val caret = editor?.caretModel?.logicalPosition ?: return
-    // The command takes zero-based LSP coordinates, which is exactly what LogicalPosition carries.
-    XdlLspCommands.explainValue(project, file, caret.line, caret.column)
+  override fun perform(project: Project, file: VirtualFile, caret: LspCaret?) {
+    if (caret == null) return
+    XdlLspCommands.explainValue(project, file, caret.line, caret.character)
   }
 }
 
@@ -66,7 +81,7 @@ internal class XdlExplainValueAction : XdlFileAction() {
 internal class XdlShowEffectiveDefinitionAction : XdlFileAction() {
   override fun isApplicable(file: VirtualFile): Boolean = XdlFileTypes.isConfig(file)
 
-  override fun perform(project: Project, file: VirtualFile, editor: Editor?) {
+  override fun perform(project: Project, file: VirtualFile, caret: LspCaret?) {
     XdlLspCommands.showEffectiveDefinition(project, file)
   }
 }
