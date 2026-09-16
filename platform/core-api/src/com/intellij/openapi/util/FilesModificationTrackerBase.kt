@@ -18,7 +18,7 @@ import com.intellij.psi.PsiTreeAnyChangeAbstractAdapter
 abstract class FilesModificationTrackerBase(val project: Project) : SimpleModificationTracker(), Disposable {
 
   init {
-    PsiManager.getInstance(project).addPsiTreeChangeListener(object : PsiTreeAnyChangeAbstractAdapter() {
+    PsiManager.getInstance(project).addPsiTreeChangeListenerBackgroundable(object : PsiTreeAnyChangeAbstractAdapter() {
       override fun onChange(file: PsiFile?) {
         val virtualFile = file?.virtualFile ?: return
         handleChange(virtualFile)

@@ -24,7 +24,7 @@ abstract class UsagesCountManagerBase<ELEMENT>(project: Project, private val con
 
   init {
     val listener = psiTreeAnyChangeAbstractAdapter()
-    PsiManager.getInstance(project).addPsiTreeChangeListener(listener, this)
+    PsiManager.getInstance(project).addPsiTreeChangeListenerBackgroundable(listener, this)
   }
 
   private fun psiTreeAnyChangeAbstractAdapter() = object : PsiTreeAnyChangeAbstractAdapter() {

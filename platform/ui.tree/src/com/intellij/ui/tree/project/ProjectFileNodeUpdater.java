@@ -88,7 +88,7 @@ public abstract class ProjectFileNodeUpdater {
         }
       }
     });
-    PsiManager.getInstance(project).addPsiTreeChangeListener(new PsiTreeChangeAdapter() {
+    PsiManager.getInstance(project).addPsiTreeChangeListenerBackgroundable(new PsiTreeChangeAdapter() {
       @Override
       public void childAdded(@NotNull PsiTreeChangeEvent event) {
         if (event.getNewChild() instanceof PsiWhiteSpace) return; // optimization

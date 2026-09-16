@@ -56,7 +56,7 @@ public class UsageModelTracker implements Disposable {
         doFire(event, true);
       }
     };
-    PsiManager.getInstance(project).addPsiTreeChangeListener(myPsiListener, this);
+    PsiManager.getInstance(project).addPsiTreeChangeListenerBackgroundable(myPsiListener, this);
   }
 
   private void doFire(@NotNull PsiTreeChangeEvent event, boolean propertyChange) {
