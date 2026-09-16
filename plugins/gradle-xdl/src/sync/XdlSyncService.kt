@@ -5,6 +5,7 @@ import com.intellij.gradle.xdl.XdlBundle
 import com.intellij.gradle.xdl.lsp.XdlLspCommands
 import com.intellij.gradle.xdl.settings.XdlSettings
 import com.intellij.gradle.xdl.toolkit.XdlToolkit
+import com.intellij.ide.trustedProjects.TrustedProjects
 import com.intellij.notification.NotificationGroupManager
 import com.intellij.notification.NotificationType
 import com.intellij.openapi.application.EDT
@@ -81,6 +82,14 @@ class XdlSyncService(private val project: Project, private val scope: CoroutineS
 
   private suspend fun doSync(buildRoot: Path, reason: XdlSyncReason): XdlSyncResult {
     if (!XdlBuildLayout.isXdlBuild(buildRoot)) return XdlSyncResult.NotAnXdlBuild
+
+    // A sync runs the build's own configuration code through Gradle. Safe Mode exists to prevent exactly that,
+    // so an untrusted project never syncs. The gate sits here to cover every caller, including the automatic
+    // missing-manifest sync that fires on a plain file open.
+    if (!TrustedProjects.isProjectTrusted(project)) {
+      LOG.info("Project is not trusted; skipping XDL schema sync for $buildRoot")
+      return XdlSyncResult.ProjectNotTrusted
+    }
 
     val settings = XdlSettings.getInstance(project)
     val executable = XdlToolkit.findExecutable(XdlToolkit.GRADLE_SYNC_EXECUTABLE, settings.toolkitHome)
@@ -213,4 +222,5 @@ sealed interface XdlSyncResult {
   data class Failed(val messages: List<String>) : XdlSyncResult
   object ToolkitMissing : XdlSyncResult
   object NotAnXdlBuild : XdlSyncResult
+  object ProjectNotTrusted : XdlSyncResult
 }

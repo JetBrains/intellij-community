@@ -2,7 +2,9 @@
 package com.intellij.gradle.xdl.sync
 
 import com.intellij.gradle.xdl.settings.XdlSettings
+import com.intellij.ide.trustedProjects.TrustedProjects
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.testFramework.TrustedProjectsTestUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import java.nio.file.Files
 import java.nio.file.Path
@@ -127,6 +129,27 @@ class XdlSyncServiceTest : BasePlatformTestCase() {
 
     assertEquals(XdlSyncResult.NotAnXdlBuild, result)
     assertTrue("The CLI must not run for a Groovy build", runner.invocations.isEmpty())
+  }
+
+  fun `test an untrusted project does not run the CLI`() {
+    val runner = RecordingRunner { _, root -> writeManifest(root, generation = 1) }
+    service().setProcessRunnerForTests(runner)
+
+    // The headless run trusts every project implicitly, which would mask the gate under test.
+    TrustedProjectsTestUtil.withTrustedProjectsCheckEnabled {
+      TrustedProjects.setProjectTrusted(project, false)
+      try {
+        val result = offEdt { service().syncAndWait(buildRoot, XdlSyncReason.MANUAL) }
+
+        assertEquals(XdlSyncResult.ProjectNotTrusted, result)
+        assertTrue("The CLI must not run for an untrusted project", runner.invocations.isEmpty())
+        assertTrue(service().isStale(buildRoot))
+      }
+      finally {
+        // An explicit `false` outlives the scope in the application-level state; record `true` back.
+        TrustedProjects.setProjectTrusted(project, true)
+      }
+    }
   }
 
   fun `test a missing toolkit is reported rather than failing`() {
