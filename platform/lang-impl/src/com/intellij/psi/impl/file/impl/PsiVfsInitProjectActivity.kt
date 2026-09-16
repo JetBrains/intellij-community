@@ -8,7 +8,7 @@ import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.components.service
 import com.intellij.openapi.components.serviceAsync
 import com.intellij.openapi.editor.Document
-import com.intellij.openapi.fileEditor.FileDocumentManagerListener
+import com.intellij.openapi.fileEditor.FileDocumentManagerListenerBackgroundable
 import com.intellij.openapi.fileEditor.impl.FileDocumentManagerImpl
 import com.intellij.openapi.fileTypes.FileTypeEvent
 import com.intellij.openapi.fileTypes.FileTypeListener
@@ -47,7 +47,7 @@ internal class PsiVfsInitProjectActivity : InitProjectActivity {
         processFileTypesChanged(project, clearViewProviders = e.removedFileType != null)
       }
     })
-    connection.subscribe(FileDocumentManagerListener.TOPIC, MyFileDocumentManagerListener(project))
+    connection.subscribe(FileDocumentManagerListenerBackgroundable.TOPIC, MyFileDocumentManagerListener(project))
 
     connection.subscribe(DynamicPluginListener.TOPIC, object : DynamicPluginListener {
       override fun pluginLoaded(pluginDescriptor: IdeaPluginDescriptor) {
@@ -94,7 +94,7 @@ internal class PsiVfsInitProjectActivity : InitProjectActivity {
   }
 }
 
-internal class MyFileDocumentManagerListener(private val project: Project) : FileDocumentManagerListener {
+internal class MyFileDocumentManagerListener(private val project: Project) : FileDocumentManagerListenerBackgroundable {
   private val fileManager = PsiManagerEx.getInstanceEx(project).fileManager as FileManagerEx
   override fun fileWithNoDocumentChanged(file: VirtualFile) {
     val viewProviders = fileManager.findCachedViewProviders(file)
