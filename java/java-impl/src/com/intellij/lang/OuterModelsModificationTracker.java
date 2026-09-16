@@ -76,7 +76,7 @@ public class OuterModelsModificationTracker extends SimpleModificationTracker {
 
   public OuterModelsModificationTracker(Project project, Disposable parent, boolean useUastBased, boolean trackConfigurationFiles) {
     myTrackConfigurationFiles = trackConfigurationFiles;
-    PsiManager.getInstance(project).addPsiTreeChangeListener(
+    PsiManager.getInstance(project).addPsiTreeChangeListenerBackgroundable(
       useUastBased ? new MyUastPsiTreeChangeAdapter(project) : new MyJavaPsiTreeChangeAdapter(),
       parent
     );

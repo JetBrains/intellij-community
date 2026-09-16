@@ -65,7 +65,7 @@ public final class OptimizeImportRestarter implements Disposable {
         onDaemonFinished();
       }
     });
-    PsiManager.getInstance(myProject).addPsiTreeChangeListener(new PsiTreeAnyChangeAbstractAdapter() {
+    PsiManager.getInstance(myProject).addPsiTreeChangeListenerBackgroundable(new PsiTreeAnyChangeAbstractAdapter() {
       @Override
       protected void onChange(@Nullable PsiFile __) {
         // something changed, cancel everything because the fix might be invalid, and the highlighting will restart anyway
