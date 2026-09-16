@@ -14,39 +14,43 @@ import org.jetbrains.annotations.TestOnly
  *
  * Defaults mirror the toolkit's recommended IntelliJ baseline, with two deviations that the platform LSP client
  * makes safe and that LSP4IJ could not: markdown hint tooltips and click-to-navigate hint label parts.
+ *
+ * The properties are `var` because the store's XML serializer binds only mutable properties. With `val` fields
+ * the class serializes to nothing, and every setting silently resets on project reopen. Treat the class as
+ * immutable anyway: change it only through [XdlSettings], which goes through `updateState` and `copy`.
  */
 data class XdlSettingsState(
   /** Toolkit root (or its `bin/`). Empty means "resolve from PATH". */
-  @JvmField val toolkitHome: String = "",
+  var toolkitHome: String = "",
 
   /** Server-driven highlighting. Strongly recommended: the plugin ships no lexer. */
-  @JvmField val semanticTokens: Boolean = true,
+  var semanticTokens: Boolean = true,
 
   /** Evaluate every covered `.gradle.xdl` at workspace startup. Off by default — it costs a full pass. */
-  @JvmField val eagerDiagnostics: Boolean = false,
+  var eagerDiagnostics: Boolean = false,
 
-  @JvmField val hintDefaults: Boolean = true,
-  @JvmField val hintRefinements: Boolean = true,
-  @JvmField val hintBranches: Boolean = true,
-  @JvmField val hintExtensions: Boolean = true,
+  var hintDefaults: Boolean = true,
+  var hintRefinements: Boolean = true,
+  var hintBranches: Boolean = true,
+  var hintExtensions: Boolean = true,
 
   /** Per-property composition chips (`⊕N`, `⊖M`, `⚠`). Verbose, so opt-in. */
-  @JvmField val hintComposition: Boolean = false,
+  var hintComposition: Boolean = false,
 
   /** `Explain` code lens above composed properties, rendered as Code Vision. */
-  @JvmField val provenanceCodeLens: Boolean = true,
+  var provenanceCodeLens: Boolean = true,
 
   /**
    * The pinned `Show Effective Definition` lens at line 1.
    * Off by default: unlike LSP4IJ, this plugin registers real actions for that, so the lens is redundant.
    */
-  @JvmField val provenanceDocumentLens: Boolean = false,
+  var provenanceDocumentLens: Boolean = false,
 
   /** Refresh the schema manifest after a successful Gradle sync. */
-  @JvmField val syncOnGradleImport: Boolean = true,
+  var syncOnGradleImport: Boolean = true,
 
   /** Refresh the schema manifest automatically after an edit stales it, following a short quiet period. */
-  @JvmField val autoSyncOnStale: Boolean = true,
+  var autoSyncOnStale: Boolean = true,
 )
 
 @Service(Service.Level.PROJECT)
