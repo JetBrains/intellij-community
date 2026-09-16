@@ -4,8 +4,10 @@ package com.intellij.gradle.xdl.lsp
 import com.intellij.execution.configurations.GeneralCommandLine
 import com.intellij.gradle.xdl.XdlFileTypes
 import com.intellij.gradle.xdl.settings.XdlSettings
+import com.intellij.gradle.xdl.sync.XdlBuildLayout
 import com.intellij.gradle.xdl.toolkit.XdlToolkit
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.lsp.api.LspClientDescriptor
 import com.intellij.platform.lsp.api.customization.LspCodeLensCustomizer
@@ -39,7 +41,20 @@ internal class XdlLspClientDescriptor(
   private val serverExecutable: Path,
 ) : LspClientDescriptor(project, "XDL", buildRoot) {
 
-  override fun isSupportedFile(file: VirtualFile): Boolean = XdlFileTypes.isXdlFile(file)
+  private val buildRootPath: Path? = runCatching { buildRoot.toNioPath() }.getOrNull()
+
+  /**
+   * Only the owning build's files belong to this client. Without the containment check, the platform routes
+   * every XDL document in the project to every running server. Each foreign document then resolves against
+   * the wrong manifest. A file of a nested build belongs to the nested build's own client, so a file whose
+   * nearest settings script is not this client's root is rejected too.
+   */
+  override fun isSupportedFile(file: VirtualFile): Boolean {
+    if (!XdlFileTypes.isXdlFile(file)) return false
+    if (!VfsUtilCore.isAncestor(buildRoot, file, false)) return false
+    val owningRoot = XdlBuildLayout.findBuildRoot(file) ?: return true
+    return owningRoot == buildRootPath
+  }
 
   /**
    * The server distinguishes the two languages by id, and routes `.gradle.xdl` scripts through the config
