@@ -4,6 +4,7 @@ package com.intellij.psi.impl
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.backgroundWriteAction
 import com.intellij.openapi.application.invokeAndWaitIfNeeded
+import com.intellij.openapi.application.readAction
 import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.command.CommandProcessor
 import com.intellij.openapi.command.WriteCommandAction
@@ -16,8 +17,14 @@ import com.intellij.openapi.fileEditor.FileDocumentManagerListenerBackgroundable
 import com.intellij.openapi.project.DumbService
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.registry.Registry
+import com.intellij.pom.PomManager
+import com.intellij.pom.event.PomModelEvent
+import com.intellij.pom.tree.TreeAspect
+import com.intellij.pom.tree.events.impl.TreeChangeEventImpl
+import com.intellij.pom.impl.PomTransactionBase
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiFile
+import com.intellij.psi.PsiFileSystemItem
 import com.intellij.psi.PsiTreeChangeAdapter
 import com.intellij.psi.PsiTreeChangeEvent
 import com.intellij.testFramework.ExtensionTestUtil
@@ -85,6 +92,27 @@ class DocumentCommitOnBackgroundTest {
     override fun childrenChanged(event: PsiTreeChangeEvent) {
       recorder.recordUsage()
     }
+  }
+
+  /**
+   * Counts only the after-events about [fileName]. An unrelated event, for example one from the end of dumb mode, must not change the
+   * counters, because the test asserts the exact thread of every counted event.
+   */
+  class FileFilteredTreeChangeListener(private val fileName: String) : PsiTreeChangeAdapter() {
+    val afterRecorder = Recorder()
+
+    private fun record(event: PsiTreeChangeEvent) {
+      val elements = listOf(event.element, event.child, event.oldChild, event.newChild, event.parent)
+      if (elements.any { it is PsiFileSystemItem && it.name == fileName }) {
+        afterRecorder.recordUsage()
+      }
+    }
+
+    override fun childAdded(event: PsiTreeChangeEvent): Unit = record(event)
+    override fun childRemoved(event: PsiTreeChangeEvent): Unit = record(event)
+    override fun childReplaced(event: PsiTreeChangeEvent): Unit = record(event)
+    override fun childMoved(event: PsiTreeChangeEvent): Unit = record(event)
+    override fun childrenChanged(event: PsiTreeChangeEvent): Unit = record(event)
   }
 
   class RecordingTreeChangePreprocessor() : PsiTreeChangePreprocessor {
@@ -390,6 +418,71 @@ class DocumentCommitOnBackgroundTest {
     assertTrue(backgroundableEpPreprocessor.recorder.invoked.get() > 0, "The backgroundable extension point preprocessor got no event")
     assertTrue(backgroundableEpPreprocessor.recorder.onEdt.get() < backgroundableEpPreprocessor.recorder.invoked.get(),
                "The backgroundable extension point preprocessor must run in place, off EDT")
+  }
+
+  /**
+   * `PsiEventWrapperAspect` no longer transfers `changeSet.fireEvents()` to the EDT, so the after-events of a background document commit
+   * come on the thread of the commit. `PomModelImpl` sends the before-events on that thread in any case, so the test counts the
+   * after-events only.
+   */
+  @Test
+  fun `a background document commit fires the tree after-events on the producer thread`(@TestDisposable testDisposable: Disposable) {
+    Registry.get("document.async.commit.with.coroutines").setValue(true, testDisposable)
+    val psiManager = PsiManagerEx.getInstanceEx(project.get())
+    val backgroundableListener = FileFilteredTreeChangeListener("A.java")
+    psiManager.addPsiTreeChangeListenerBackgroundable(backgroundableListener, testDisposable)
+
+    invokeAndWaitIfNeeded {
+      val document = PsiDocumentManager.getInstance(project.get()).getDocument(file.get())!!
+      WriteCommandAction.runWriteCommandAction(project.get()) { document.insertString(0, "mno") }
+      waitForAllDocumentsCommitted(10, TimeUnit.SECONDS)
+    }
+
+    val afterEvents = backgroundableListener.afterRecorder
+    assertTrue(afterEvents.invoked.get() > 0, "The backgroundable listener got no after-event about the file")
+    assertEquals(0, afterEvents.onEdt.get(), "A tree after-event of the commit must not reach a backgroundable listener on EDT")
+  }
+
+  @Test
+  fun `a POM transaction notifies a legacy any PSI change subscriber on EDT only`(@TestDisposable testDisposable: Disposable) {
+    val legacyListener = RecordingAnyPsiChangeListener()
+    val backgroundableListener = RecordingAnyPsiChangeListener()
+    val connection = project.get().messageBus.connect(testDisposable)
+    connection.subscribe(PsiManagerImpl.ANY_PSI_CHANGE_TOPIC, legacyListener)
+    connection.subscribe(AnyPsiChangeListenerBackgroundable.TOPIC, backgroundableListener)
+
+    runPomTransactionInBackgroundWriteAction()
+
+    assertTrue(legacyListener.recorder.invoked.get() > 0, "The legacy subscriber got no physical PSI change")
+    assertEquals(legacyListener.recorder.invoked.get(), legacyListener.recorder.onEdt.get(),
+                 "The legacy subscriber must always run on EDT")
+
+    assertTrue(backgroundableListener.recorder.invoked.get() > 0, "The backgroundable subscriber got no physical PSI change")
+    // An unrelated change, for example one from the end of dumb mode, can come from EDT, so a strict zero is not possible here.
+    assertTrue(backgroundableListener.recorder.onEdt.get() < backgroundableListener.recorder.invoked.get(),
+               "The backgroundable subscriber must run in place, off EDT")
+  }
+
+  private fun runPomTransactionInBackgroundWriteAction() {
+    timeoutRunBlocking {
+      val psiFile = readAction { file.get() }
+      withContext(Dispatchers.Default) {
+        backgroundWriteAction {
+          val model = PomManager.getModel(project.get())
+          // The transaction must run inside a command or an undo-transparent action, else `PomModelImpl` rejects the PSI change.
+          CommandProcessor.getInstance().runUndoTransparentAction {
+            model.runTransaction(object : PomTransactionBase(psiFile) {
+              override fun runInner(): PomModelEvent {
+                val treeAspect = model.getModelAspect(TreeAspect::class.java)!!
+                val changeSet = TreeChangeEventImpl(treeAspect, psiFile.node)
+                changeSet.addElementaryChange(psiFile.node)
+                return PomModelEvent(model, changeSet)
+              }
+            })
+          }
+        }
+      }
+    }
   }
 
   @Test

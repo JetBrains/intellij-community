@@ -10,7 +10,6 @@ import com.intellij.psi.PsiDocumentManager;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.impl.PsiDocumentManagerEx;
 import com.intellij.psi.impl.PsiManagerEx;
-import com.intellij.psi.impl.PsiManagerImpl;
 import org.jetbrains.annotations.NotNull;
 
 public final class PsiEventWrapperAspect implements PomModelAspect {
@@ -30,7 +29,7 @@ public final class PsiEventWrapperAspect implements PomModelAspect {
     ((PsiDocumentManagerEx)PsiDocumentManager.getInstance(file.getProject())).getSynchronizer().processEvents(changeSet, file);
 
     if (PomModelImpl.shouldFirePhysicalPsiEvents(file)) {
-      PsiManagerImpl.runWriteActionOnEdtRegardlessOfCurrentThread(() -> changeSet.fireEvents());
+      changeSet.fireEvents();
     }
     else {
       ((PsiManagerEx)file.getManager()).afterChange(false);
