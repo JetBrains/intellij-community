@@ -34,7 +34,7 @@ class PyLibraryModificationTracker(project: Project) : ModificationTracker, Disp
 
   init {
     val connection = project.getMessageBus().connect(this)
-    PsiManager.getInstance(project).addPsiTreeChangeListener(object : PsiTreeChangeAdapter() {
+    PsiManager.getInstance(project).addPsiTreeChangeListenerBackgroundable(object : PsiTreeChangeAdapter() {
       override fun childrenChanged(event: PsiTreeChangeEvent) {
         val file = event.file ?: return
         val virtualFile = file.virtualFile ?: return
