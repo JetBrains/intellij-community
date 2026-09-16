@@ -16,6 +16,7 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.platform.ide.progress.withBackgroundProgress
+import com.intellij.ui.EditorNotifications
 import com.intellij.util.concurrency.annotations.RequiresBackgroundThread
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -108,6 +109,9 @@ class XdlSyncService(private val project: Project, private val scope: CoroutineS
         // The server watches `.gradle/xdl/lsp` itself, but an explicit refresh closes the window between a
         // fresh generation landing and the watch firing.
         XdlLspCommands.refreshSchemas(project)
+        // The stale and missing-manifest banners do not clear themselves: the manifest tree is not a watched
+        // input, so no VFS listener requests an update after a sync.
+        EditorNotifications.getInstance(project).updateAllNotifications()
         LOG.info("XDL schema sync finished for $buildRoot: ${result.summary}")
       }
       is XdlSyncResult.Failed -> {

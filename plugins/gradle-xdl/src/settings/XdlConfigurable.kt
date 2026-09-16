@@ -8,6 +8,7 @@ import com.intellij.openapi.options.BoundSearchableConfigurable
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.DialogPanel
 import com.intellij.platform.lsp.api.LspClientManager
+import com.intellij.ui.EditorNotifications
 import com.intellij.ui.dsl.builder.bindSelected
 import com.intellij.ui.dsl.builder.bindText
 import com.intellij.ui.dsl.builder.panel
@@ -80,6 +81,8 @@ internal class XdlConfigurable(private val project: Project) : BoundSearchableCo
     if (changed && !project.isDefault) {
       LspClientManager.getInstance(project)
         .stopAndRestartClientsIfNeeded(XdlLspIntegrationProvider::class.java)
+      // A toolkit-home fix must also clear the toolkit-missing banner, which no listener updates on its own.
+      EditorNotifications.getInstance(project).updateAllNotifications()
     }
   }
 }
