@@ -15,6 +15,7 @@
  */
 package com.intellij.testFramework.propertyBased;
 
+import com.intellij.openapi.application.WriteAction;
 import com.intellij.openapi.roots.impl.PushedFilePropertiesUpdater;
 import com.intellij.openapi.util.Conditions;
 import com.intellij.psi.PsiFile;
@@ -29,7 +30,7 @@ public class FilePropertiesChanged extends ActionOnFile {
   @Override
   public void performCommand(@NotNull Environment env) {
     env.logMessage("FilePropertiesChanged " + getVirtualFile().getPath());
-    PushedFilePropertiesUpdater.getInstance(getProject()).filePropertiesChanged(getVirtualFile(), Conditions.alwaysTrue());
+    WriteAction.run(() -> PushedFilePropertiesUpdater.getInstance(getProject()).filePropertiesChanged(getVirtualFile(), Conditions.alwaysTrue()));
   }
 
 }

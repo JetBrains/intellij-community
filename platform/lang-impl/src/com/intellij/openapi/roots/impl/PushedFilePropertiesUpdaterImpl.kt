@@ -5,10 +5,11 @@ import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.ide.plugins.DynamicPluginListener
 import com.intellij.ide.plugins.IdeaPluginDescriptor
 import com.intellij.openapi.application.ApplicationManager
-import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.ReadAction
-import com.intellij.openapi.application.WriteAction
+import com.intellij.openapi.application.backgroundWriteAction
 import com.intellij.openapi.application.runReadActionBlocking
+import com.intellij.openapi.components.Service
+import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.Attachment
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.module.Module
@@ -36,10 +37,9 @@ import com.intellij.openapi.vfs.newvfs.events.VFileCreateEvent
 import com.intellij.openapi.vfs.newvfs.events.VFileEvent
 import com.intellij.openapi.vfs.newvfs.events.VFileMoveEvent
 import com.intellij.platform.util.coroutines.forEachConcurrent
-import com.intellij.psi.impl.PsiManagerEx
+import com.intellij.psi.impl.PsiManagerEx.getInstanceEx
 import com.intellij.psi.impl.file.impl.FileManagerEx
 import com.intellij.psi.impl.file.impl.signalBulkInvalidationNeeded
-import com.intellij.util.ModalityUiUtil
 import com.intellij.util.concurrency.annotations.RequiresReadLock
 import com.intellij.util.containers.TreeNodeProcessingResult
 import com.intellij.util.gist.GistManager
@@ -64,9 +64,11 @@ import com.intellij.util.indexing.roots.processModuleRoot
 import com.intellij.workspaceModel.core.fileIndex.WorkspaceFileSetWithCustomData
 import com.intellij.workspaceModel.core.fileIndex.impl.ModuleRelatedRootData
 import com.intellij.workspaceModel.core.fileIndex.impl.WorkspaceFileIndexEx
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.ApiStatus.Internal
 import org.jetbrains.annotations.NonNls
@@ -366,7 +368,7 @@ class PushedFilePropertiesUpdaterImpl(private val myProject: Project) : PushedFi
       }
     }
     for (project in ProjectManager.getInstance().openProjects) {
-      reloadPsi(file, project)
+      project.service<PsiReloader>().reload(file)
     }
   }
 
@@ -526,15 +528,37 @@ class PushedFilePropertiesUpdaterImpl(private val myProject: Project) : PushedFi
       }
     }
 
-    private fun reloadPsi(file: VirtualFile, project: Project) {
-      val fileManager = PsiManagerEx.getInstanceEx(project).fileManager as FileManagerEx
-      if (fileManager.findCachedViewProvider(file) != null) {
-        ModalityUiUtil.invokeLaterIfNeeded(ModalityState.defaultModalityState(), project.disposed
-        ) { WriteAction.run<RuntimeException> { fileManager.forceReload(file) } }
-      }
-    }
-
     private val filePushers: List<FilePropertyPusher<*>>
       get() = FilePropertyPusher.EP_NAME.extensionList.filter({ pusher: FilePropertyPusher<*> -> !pusher.pushDirectoriesOnly() })
   }
+}
+
+/**
+ * Reloads the cached PSI of a file after a change of a pushed property.
+ * In a write action, the reload runs in place.
+ * In other cases, a background write action runs it after the read action of the caller ends.
+ * The project scope cancels a pending reload when the project closes.
+ */
+@Service(Service.Level.PROJECT)
+private class PsiReloader(
+  private val project: Project,
+  private val coroutineScope: CoroutineScope
+) {
+  fun reload(file: VirtualFile) {
+    val fileManagerEx = getInstanceEx(project).fileManager as FileManagerEx
+    if (fileManagerEx.findCachedViewProvider(file) == null) {
+      return
+    }
+    if (ApplicationManager.getApplication().isWriteAccessAllowed) {
+      fileManagerEx.forceReload(file)
+    }
+    else {
+      coroutineScope.launch {
+        backgroundWriteAction {
+          fileManagerEx.forceReload(file)
+        }
+      }
+    }
+  }
+
 }
