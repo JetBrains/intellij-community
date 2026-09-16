@@ -82,7 +82,7 @@ final class PsiChangeHandler extends PsiTreeChangeAdapter implements Runnable {
         myFileStatusMap.addDocumentCompositeDirtyRange(event);
       }
     }), parentDisposable);
-    PsiManager.getInstance(project).addPsiTreeChangeListener(this, parentDisposable);
+    PsiManager.getInstance(project).addPsiTreeChangeListenerBackgroundable(this, parentDisposable);
   }
 
   private void updateChangesForDocumentOnCommit(@NotNull Document document) {
