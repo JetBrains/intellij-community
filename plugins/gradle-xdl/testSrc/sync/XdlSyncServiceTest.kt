@@ -4,6 +4,7 @@ package com.intellij.gradle.xdl.sync
 import com.intellij.gradle.xdl.settings.XdlSettings
 import com.intellij.ide.trustedProjects.TrustedProjects
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.TrustedProjectsTestUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import java.nio.file.Files
@@ -158,6 +159,56 @@ class XdlSyncServiceTest : BasePlatformTestCase() {
     val result = offEdt { service().syncAndWait(buildRoot, XdlSyncReason.MANUAL) }
 
     assertEquals(XdlSyncResult.ToolkitMissing, result)
+  }
+
+  fun `test an input change runs an automatic sync after the quiet period`() {
+    val runner = RecordingRunner { _, root -> writeManifest(root, generation = 1) }
+    service().setProcessRunnerForTests(runner)
+    service().setAutoSyncQuietPeriodForTests(100)
+
+    service().inputsChanged(buildRoot)
+
+    assertTrue(service().isAutoSyncScheduled(buildRoot))
+    PlatformTestUtil.waitWithEventsDispatching(
+      "The automatic sync did not finish",
+      { !service().isAutoSyncScheduled(buildRoot) },
+      15,
+    )
+    assertEquals(1, runner.invocations.size)
+    assertFalse(service().isStale(buildRoot))
+  }
+
+  fun `test a burst of input changes runs one sync`() {
+    val runner = RecordingRunner { _, root -> writeManifest(root, generation = 1) }
+    service().setProcessRunnerForTests(runner)
+    service().setAutoSyncQuietPeriodForTests(200)
+
+    repeat(5) { service().inputsChanged(buildRoot) }
+
+    PlatformTestUtil.waitWithEventsDispatching(
+      "The automatic sync did not finish",
+      { !service().isAutoSyncScheduled(buildRoot) },
+      15,
+    )
+    assertEquals("A burst inside the quiet period must coalesce into one sync", 1, runner.invocations.size)
+  }
+
+  fun `test no automatic sync when the setting is off`() {
+    XdlSettings.getInstance(project).autoSyncOnStale = false
+    val runner = RecordingRunner { _, root -> writeManifest(root, generation = 1) }
+    service().setProcessRunnerForTests(runner)
+    service().setAutoSyncQuietPeriodForTests(100)
+
+    service().inputsChanged(buildRoot)
+
+    assertFalse(service().isAutoSyncScheduled(buildRoot))
+    // Give a wrongly scheduled sync enough time to fire before checking that nothing ran.
+    repeat(6) {
+      Thread.sleep(50)
+      PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
+    }
+    assertTrue("The CLI must not run when auto-sync is off", runner.invocations.isEmpty())
+    assertTrue(service().isStale(buildRoot))
   }
 
   fun `test markStale forces a re-sync offer`() {

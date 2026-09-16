@@ -44,6 +44,9 @@ data class XdlSettingsState(
 
   /** Refresh the schema manifest after a successful Gradle sync. */
   @JvmField val syncOnGradleImport: Boolean = true,
+
+  /** Refresh the schema manifest automatically after an edit stales it, following a short quiet period. */
+  @JvmField val autoSyncOnStale: Boolean = true,
 )
 
 @Service(Service.Level.PROJECT)
@@ -93,6 +96,10 @@ class XdlSettings : SerializablePersistentStateComponent<XdlSettingsState>(XdlSe
   var syncOnGradleImport: Boolean
     get() = state.syncOnGradleImport
     set(value) { updateState { s -> s.copy(syncOnGradleImport = value) } }
+
+  var autoSyncOnStale: Boolean
+    get() = state.autoSyncOnStale
+    set(value) { updateState { s -> s.copy(autoSyncOnStale = value) } }
 
   /** Restores defaults. Tests share one project, so state has to be reset between them. */
   @TestOnly

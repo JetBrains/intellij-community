@@ -42,6 +42,9 @@ internal class XdlEditorNotificationProvider : EditorNotificationProvider {
     val buildRoot = XdlBuildLayout.findBuildRoot(file) ?: return null
     val syncService = XdlSyncService.getInstance(project)
     if (!syncService.isStale(buildRoot)) return null
+    // An automatic sync for this staleness is scheduled or running; a banner would only flicker. If that sync
+    // fails, it requests a notification update, and the banner appears then as the manual fallback.
+    if (syncService.isAutoSyncScheduled(buildRoot)) return null
 
     val hasManifest = XdlBuildLayout.hasManifest(buildRoot)
     if (!paths.isGradleSyncAvailable) {

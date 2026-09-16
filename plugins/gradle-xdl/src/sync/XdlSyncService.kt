@@ -20,7 +20,10 @@ import com.intellij.ui.EditorNotifications
 import com.intellij.util.concurrency.annotations.RequiresBackgroundThread
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
@@ -29,6 +32,7 @@ import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.TestOnly
 import java.nio.file.Path
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Keeps the XDL schema manifest for a build up to date by driving `xdl-gradle-sync`.
@@ -51,6 +55,13 @@ class XdlSyncService(private val project: Project, private val scope: CoroutineS
   /** build roots whose manifest we believe is stale; drives the editor notification. */
   private val staleRoots = ConcurrentHashMap.newKeySet<String>()
 
+  /** build root -> the delayed sync scheduled for it; a newer change replaces the older job. */
+  private val pendingAutoSyncs = ConcurrentHashMap<String, Job>()
+
+  /** Shortened in tests, which cannot wait seconds for a debounce. */
+  @Volatile
+  private var autoSyncQuietPeriodMs: Long = AUTO_SYNC_QUIET_PERIOD_MS
+
   /** Overridable in tests so the sync path can be exercised without a real toolkit or Gradle. */
   @Volatile
   private var processRunner: XdlSyncProcessRunner = DefaultProcessRunner
@@ -65,6 +76,33 @@ class XdlSyncService(private val project: Project, private val scope: CoroutineS
   fun markStale(buildRoot: Path) {
     staleRoots.add(buildRoot.toString())
   }
+
+  /**
+   * Marks the build stale and, when the auto-sync setting is on, schedules a sync after a quiet period.
+   * Every further change within the quiet period restarts it, so a burst of saves runs one sync.
+   */
+  fun inputsChanged(buildRoot: Path) {
+    markStale(buildRoot)
+    if (!XdlSettings.getInstance(project).autoSyncOnStale) return
+
+    val key = buildRoot.toString()
+    val job = scope.launch(start = CoroutineStart.LAZY) {
+      delay(autoSyncQuietPeriodMs.milliseconds)
+      val title = XdlBundle.message("xdl.sync.progress.title", XdlBuildLayout.displayName(buildRoot))
+      withBackgroundProgress(project, title) {
+        syncLock.withLock { doSync(buildRoot, XdlSyncReason.STALE_MANIFEST) }
+      }
+    }
+    pendingAutoSyncs.put(key, job)?.cancel()
+    job.invokeOnCompletion { pendingAutoSyncs.remove(key, job) }
+    job.start()
+  }
+
+  /**
+   * True while a change waits out its quiet period or its sync runs. The stale banner stays hidden then,
+   * because the sync is already on its way and a banner would only flicker.
+   */
+  fun isAutoSyncScheduled(buildRoot: Path): Boolean = pendingAutoSyncs.containsKey(buildRoot.toString())
 
   /** Schedules a sync on the service scope; safe to call from any thread, including during Gradle import. */
   fun scheduleSync(buildRoot: Path, reason: XdlSyncReason) {
@@ -109,9 +147,6 @@ class XdlSyncService(private val project: Project, private val scope: CoroutineS
         // The server watches `.gradle/xdl/lsp` itself, but an explicit refresh closes the window between a
         // fresh generation landing and the watch firing.
         XdlLspCommands.refreshSchemas(project)
-        // The stale and missing-manifest banners do not clear themselves: the manifest tree is not a watched
-        // input, so no VFS listener requests an update after a sync.
-        EditorNotifications.getInstance(project).updateAllNotifications()
         LOG.info("XDL schema sync finished for $buildRoot: ${result.summary}")
       }
       is XdlSyncResult.Failed -> {
@@ -121,6 +156,9 @@ class XdlSyncService(private val project: Project, private val scope: CoroutineS
       }
       else -> Unit
     }
+    // The banners do not update themselves: the manifest tree is not a watched input. A success clears the
+    // stale banner, and a failed automatic sync brings it back as the manual fallback.
+    EditorNotifications.getInstance(project).updateAllNotifications()
     return result
   }
 
@@ -163,6 +201,14 @@ class XdlSyncService(private val project: Project, private val scope: CoroutineS
     processRunner = DefaultProcessRunner
     fingerprints.clear()
     staleRoots.clear()
+    pendingAutoSyncs.values.forEach { it.cancel() }
+    pendingAutoSyncs.clear()
+    autoSyncQuietPeriodMs = AUTO_SYNC_QUIET_PERIOD_MS
+  }
+
+  @TestOnly
+  fun setAutoSyncQuietPeriodForTests(ms: Long) {
+    autoSyncQuietPeriodMs = ms
   }
 
   @TestOnly
@@ -198,6 +244,12 @@ class XdlSyncService(private val project: Project, private val scope: CoroutineS
   companion object {
     private val LOG = Logger.getInstance(XdlSyncService::class.java)
     private const val SYNC_TIMEOUT_MS = 5 * 60 * 1000
+
+    /**
+     * The quiet period between the last input change and the automatic sync. Long enough to absorb an autosave
+     * burst and a quick follow-up edit, short enough that the manifest is fresh by the time the user looks up.
+     */
+    private const val AUTO_SYNC_QUIET_PERIOD_MS = 3_000L
     const val NOTIFICATION_GROUP: String = "XDL"
 
     @JvmStatic

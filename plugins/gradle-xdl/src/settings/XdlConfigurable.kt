@@ -34,6 +34,11 @@ internal class XdlConfigurable(private val project: Project) : BoundSearchableCo
           .comment(XdlBundle.message("xdl.settings.sync.on.import.comment"))
           .bindSelected(settings::syncOnGradleImport)
       }
+      row {
+        checkBox(XdlBundle.message("xdl.settings.auto.sync"))
+          .comment(XdlBundle.message("xdl.settings.auto.sync.comment"))
+          .bindSelected(settings::autoSyncOnStale)
+      }
     }
 
     group(XdlBundle.message("xdl.settings.group.highlighting")) {
