@@ -133,7 +133,7 @@
                     serviceImplementation="com.intellij.core.CoreJavaCodeStyleManager" open="true"/>
     <projectService serviceInterface="com.intellij.openapi.roots.PackageIndex"
                     serviceImplementation="com.intellij.core.CorePackageIndex" open="true"/>
-    <psi.treeChangePreprocessor implementation="com.intellij.psi.impl.PsiJavaModuleTreeChangePreprocessor"/>
+    <psi.treeChangePreprocessorBackgroundable implementation="com.intellij.psi.impl.PsiJavaModuleTreeChangePreprocessor"/>
 
     <syntax.syntaxDefinition language="JAVA" implementationClass="com.intellij.java.frontback.psi.impl.syntax.JavaSyntaxDefinitionExtension"/>
     <syntax.syntaxDefinition language="JShellLanguage" implementationClass="com.intellij.java.frontback.psi.impl.syntax.JShellSyntaxDefinitionExtension"/>
