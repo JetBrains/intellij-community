@@ -9,7 +9,9 @@ import com.intellij.gradle.xdl.toolkit.XdlToolkit
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.platform.lsp.api.Lsp4jClient
 import com.intellij.platform.lsp.api.LspClientDescriptor
+import com.intellij.platform.lsp.api.LspServerNotificationsHandler
 import com.intellij.platform.lsp.api.customization.LspCodeLensCustomizer
 import com.intellij.platform.lsp.api.customization.LspCodeLensSupport
 import com.intellij.platform.lsp.api.customization.LspCustomization
@@ -25,7 +27,11 @@ import com.intellij.platform.lsp.api.customization.LspSemanticTokensSupport
 import com.intellij.platform.lsp.api.customization.LspSignatureHelpCustomizer
 import com.intellij.platform.lsp.api.customization.LspSignatureHelpDisabled
 import org.eclipse.lsp4j.InlayHint
+import org.eclipse.lsp4j.MessageActionItem
+import org.eclipse.lsp4j.MessageParams
+import org.eclipse.lsp4j.ShowMessageRequestParams
 import java.nio.file.Path
+import java.util.concurrent.CompletableFuture
 
 /**
  * Drives one `xdl-lsp` process per XDL build root.
@@ -64,6 +70,36 @@ internal class XdlLspClientDescriptor(
 
   override fun createCommandLine(): GeneralCommandLine =
     XdlToolkit.createLauncherCommandLine(serverExecutable, buildRoot.toNioPath())
+
+  /**
+   * The server shows a popup when it believes the schema universes are stale, and the popup tells the user to
+   * run `xdl-gradle-sync` by hand. This plugin runs that CLI itself, so the popup is obsolete here: staleness
+   * is covered by the editor notification and the automatic sync. Every other server message still surfaces.
+   */
+  override fun createLsp4jClient(handler: LspServerNotificationsHandler): Lsp4jClient =
+    Lsp4jClient(ManualSyncNagFilter(handler))
+
+  private class ManualSyncNagFilter(
+    private val delegate: LspServerNotificationsHandler,
+  ) : LspServerNotificationsHandler by delegate {
+
+    override fun showMessage(params: MessageParams) {
+      if (isManualSyncNag(params.message)) return
+      delegate.showMessage(params)
+    }
+
+    override fun showMessageRequest(params: ShowMessageRequestParams): CompletableFuture<MessageActionItem> {
+      if (isManualSyncNag(params.message)) {
+        // A `null` action item means the user dismissed the popup without choosing an action.
+        @Suppress("UNCHECKED_CAST")
+        return CompletableFuture.completedFuture<MessageActionItem?>(null) as CompletableFuture<MessageActionItem>
+      }
+      return delegate.showMessageRequest(params)
+    }
+
+    private fun isManualSyncNag(message: String?): Boolean =
+      message != null && (message.contains("xdl-gradle-sync") || message.contains("may be stale", ignoreCase = true))
+  }
 
   override fun createInitializationOptions(): Any =
     XdlInitializationOptions.from(XdlSettings.getInstance(project))
