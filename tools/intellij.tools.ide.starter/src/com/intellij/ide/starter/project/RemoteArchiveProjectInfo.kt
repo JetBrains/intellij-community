@@ -9,8 +9,6 @@ import com.intellij.ide.starter.utils.FileSystem.deleteRecursivelyQuietly
 import com.intellij.ide.starter.utils.FileSystem.isDirUpToDate
 import com.intellij.ide.starter.utils.HttpClient
 import com.intellij.tools.ide.util.common.logOutput
-import com.intellij.util.ThreeState
-import com.intellij.util.io.zip.JBZipFile
 import org.kodein.di.instance
 import java.nio.charset.StandardCharsets
 import java.nio.file.Path
@@ -37,8 +35,6 @@ open class RemoteArchiveProjectInfoBase(
   private val unpackInplace: Boolean = false
 ) : ProjectInfoSpec {
 
-  private fun getTopMostFoldersFromZip(zipFile: Path): List<String> = JBZipFile(zipFile, StandardCharsets.UTF_8, true, ThreeState.UNSURE).entries.map { it.name.substringBefore('/') }.distinct()
-
   @OptIn(ExperimentalPathApi::class)
   override fun downloadAndUnpackProject(): Path {
     val globalPaths by di.instance<GlobalPaths>()
@@ -64,13 +60,7 @@ open class RemoteArchiveProjectInfoBase(
       projectsUnpacked.resolve("${zipFile.fileName}.d")
     }
     val projectHome = if (stripRoot) {
-      val roots = getTopMostFoldersFromZip(zipFile)
-        .filterNot { it == "__MACOSX" || it == "README.md" }  // ignore
-      check(roots.size == 1) {
-        "Expected exactly one top-level entry in .zip file to strip, got: ${roots.joinToString()}"
-      }
-
-      targetDir.resolve(roots.single())
+      targetDir.resolve(FileSystem.singleTopLevelDirectoryName(zipFile))
     }
     else {
       targetDir

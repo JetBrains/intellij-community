@@ -4,11 +4,8 @@ import com.intellij.ide.starter.ide.IDETestContext
 import com.intellij.ide.starter.ide.InstalledIde
 import com.intellij.ide.starter.path.GlobalPaths
 import com.intellij.ide.starter.utils.FileSystem
-import com.intellij.ide.starter.utils.FileSystem.getDiskUsageDiagnostics
-import com.intellij.ide.starter.utils.FileSystem.unpackTarGz
-import com.intellij.ide.starter.utils.FileSystem.unpackZip
+import com.intellij.ide.starter.utils.FileSystem.unpack
 import com.intellij.ide.starter.utils.HttpClient
-import com.intellij.ide.starter.utils.getDiskInfo
 import com.intellij.tools.ide.util.common.logOutput
 import java.io.IOException
 import java.nio.file.Files
@@ -74,20 +71,13 @@ open class PluginConfigurator(val testContext: IDETestContext) {
     try {
       val ext = if (pluginZip.name.endsWith(".tar.gz")) "tar.gz" else pluginZip.extension
       when (ext) {
-        "zip", "ijx" -> unpackZip(zipFile = pluginZip, testContext.paths.pluginsDir)
+        "zip", "ijx", "tar.gz" -> unpack (pluginZip, testContext.paths.pluginsDir)
         "jar" -> pluginZip.copyTo(testContext.paths.pluginsDir / pluginZip.name)
-        "tar.gz" -> unpackTarGz(tarFile = pluginZip, testContext.paths.pluginsDir)
         else -> error("Archive ${pluginZip.name} is not supported")
       }
     }
     catch (e: IOException) {
-      if (e.message?.contains(other = "No space left on device") == true) {
-        throw IOException(buildString {
-          appendLine(value = "No space left while extracting $pluginZip to ${testContext.paths.pluginsDir}")
-          appendLine(Files.getFileStore(testContext.paths.pluginsDir).getDiskInfo())
-          appendLine(value = getDiskUsageDiagnostics())
-        })
-      }
+      FileSystem.addNoSpaceDiagnostics(e, pluginZip, testContext.paths.pluginsDir)
       throw e
     }
   }

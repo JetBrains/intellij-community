@@ -37,8 +37,7 @@ object IdeArchiveExtractor {
     when (ext) {
       "dmg" -> unpackDmg(ideInstallerFile, unpackDir)
       "exe" -> SevenZipWindowsArchiver.unpackWinMsi(ideInstallerFile, unpackDir)
-      "zip" -> FileSystem.unpack(ideInstallerFile, unpackDir)
-      "tar.gz" -> FileSystem.unpackTarGz(ideInstallerFile, unpackDir)
+      "zip", "tar.gz" -> FileSystem.unpack(ideInstallerFile, unpackDir)
       else -> error("Unsupported build file: $ideInstallerFile")
     }
   }

@@ -18,7 +18,7 @@ object LocalEelArchiveApiImpl : EelArchiveApi {
       val archivePath = archive.asNioPath()
       val fileName = archive.fileName.lowercase()
       val decompressor = when {
-        fileName.endsWith(".zip") -> Decompressor.Zip(archivePath)
+        fileName.endsWith(".zip") -> Decompressor.Zip(archivePath).withZipExtensions()
 
         fileName.endsWith(".tar")
         || fileName.endsWith(".tar.gz")

@@ -1,65 +1,44 @@
 package com.intellij.ide.starter.utils
 
+import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.ide.starter.path.GlobalPaths
-import com.intellij.ide.starter.process.exec.ExecOutputRedirect
-import com.intellij.ide.starter.process.exec.ProcessExecutor
-import com.intellij.platform.eel.EelDescriptor
-import com.intellij.platform.eel.fs.EelFileUtils
-import com.intellij.platform.eel.fs.createTemporaryDirectory
-import com.intellij.platform.eel.getOrThrow
-import com.intellij.platform.eel.provider.LocalEelDescriptor
-import com.intellij.platform.eel.provider.asEelPath
-import com.intellij.platform.eel.provider.asNioPath
-import com.intellij.platform.eel.provider.getEelDescriptor
-import com.intellij.platform.eel.provider.toEelApi
-import com.intellij.platform.eel.provider.utils.EelPathTransfer
-import com.intellij.platform.eel.provider.utils.EelPathUtils
+import com.intellij.platform.eel.path.EelPath
 import com.intellij.tools.ide.util.common.logError
 import com.intellij.tools.ide.util.common.logOutput
 import com.intellij.util.ThreeState
 import com.intellij.util.io.Compressor
-import com.intellij.util.io.Compressor.Tar.Compression
-import com.intellij.util.io.Decompressor
 import com.intellij.util.io.createDirectories
-import com.intellij.util.io.zip.JBZipEntry
 import com.intellij.util.io.zip.JBZipFile
-import com.intellij.util.system.OS
-import kotlinx.coroutines.runBlocking
 import java.io.IOException
-import java.io.OutputStream
 import java.nio.charset.StandardCharsets
 import java.nio.file.FileStore
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.attribute.BasicFileAttributes
-import java.nio.file.attribute.FileTime
-import java.nio.file.attribute.PosixFileAttributeView
-import java.nio.file.attribute.PosixFilePermission
-import java.time.Duration
-import java.time.Instant
-import java.util.zip.GZIPOutputStream
 import kotlin.io.path.ExperimentalPathApi
 import kotlin.io.path.deleteRecursively
-import kotlin.io.path.div
-import kotlin.io.path.exists
 import kotlin.io.path.extension
 import kotlin.io.path.fileSize
-import kotlin.io.path.inputStream
 import kotlin.io.path.isDirectory
 import kotlin.io.path.isRegularFile
 import kotlin.io.path.listDirectoryEntries
 import kotlin.io.path.name
-import kotlin.io.path.outputStream
 import kotlin.io.path.readAttributes
-import kotlin.io.path.setLastModifiedTime
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 
-// TODO: https://youtrack.jetbrains.com/issue/AT-3187/Support-archives-unpacking-on-remote-machines-in-com.intellij.ide.starter.utils.FileSystem
 object FileSystem {
+
+  /** Timeout for one extraction. */
+  private val DEFAULT_UNPACK_TIMEOUT = 30.minutes
+
   fun String.cleanPathFromSlashes(replaceWith: String = ""): String = this
     .replace("\"", replaceWith)
     .replace("/", replaceWith)
 
+  /** Compresses [sourceToCompress] into [outputArchive], both on the host machine. */
   fun compressToZip(sourceToCompress: Path, outputArchive: Path) {
     if (sourceToCompress.extension == "zip") {
       logOutput("Looks like $sourceToCompress is already a zip file")
@@ -72,129 +51,64 @@ object FileSystem {
     Compressor.Zip(outputArchive).use { it.addDirectory(sourceToCompress) }
   }
 
-  fun unpackZip(zipFile: Path, targetDir: Path, map: (name: String) -> String? = { it }) {
-    try {
-      targetDir.createDirectories()
-
-      // Data class to store symlink information
-      data class SymlinkInfo(val file: Path, val targetPath: String)
-
-      val symlinks = mutableListOf<SymlinkInfo>()
-
-      // read-only: unpacking never writes to the archive, and the archive can be a Bazel runfile on a read-only filesystem
-      JBZipFile(zipFile, StandardCharsets.UTF_8, true, ThreeState.UNSURE).use { zip ->
-        for (entry in zip.entries) {
-          if (entry.isDirectory) {
-            val dir = targetDir.resolve(entry.name)
-            dir.createDirectories()
-            continue
-          }
-          val file = targetDir.resolve((map(entry.name) ?: continue))
-          file.parent.createDirectories()
-
-          if (isSymlink(entry)) {
-            val targetPath = String(entry.data)
-            symlinks.add(SymlinkInfo(file, targetPath))
-          }
-          else {
-            file.outputStream().use {
-              entry.inputStream.use { entryStream -> entryStream.copyTo(it) }
-            }
-            file.setLastModifiedTime(FileTime.fromMillis(entry.time))
-            setFilePermissions(file, entry)
-          }
-        }
-
-        for (symlinkInfo in symlinks) {
-          try {
-            Files.deleteIfExists(symlinkInfo.file)
-            Files.createSymbolicLink(symlinkInfo.file, Path.of(symlinkInfo.targetPath))
-          }
-          catch (e: Exception) {
-            logOutput("Failed to create symbolic link at ${symlinkInfo.file}, falling back to regular file: ${e.message}")
-          }
-        }
-      }
-    }
-    catch (e: Throwable) {
-      // only the half-written target is ours to remove - the archive belongs to whoever supplied it, and a
-      // checksum-pinned Bazel runfile must survive a failure here
-      targetDir.deleteRecursivelyQuietly()
-      throw Exception("Failed to unpack $zipFile. The unpack target is removed. ${e.message}", e)
-    }
-  }
-
-  private fun setFilePermissions(file: Path, entry: JBZipEntry) {
-    try {
-      if (!Files.getFileStore(file).supportsFileAttributeView(PosixFileAttributeView::class.java)) return
-
-      val externalAttrs = entry.externalAttributes
-      val unixMode = (externalAttrs shr 16).toInt()
-      if (externalAttrs == 0L || unixMode == 0) return
-
-      // Convert Unix mode to Java PosixFilePermissions
-      val permissions = mutableSetOf<PosixFilePermission>()
-
-      // Owner permissions - ALWAYS add read/write, preserve execute
-      permissions.add(PosixFilePermission.OWNER_READ)
-      permissions.add(PosixFilePermission.OWNER_WRITE)
-      if (unixMode and 0x040 != 0) permissions.add(PosixFilePermission.OWNER_EXECUTE)
-
-      // Group permissions - ALWAYS add read/write, preserve execute
-      permissions.add(PosixFilePermission.GROUP_READ)
-      permissions.add(PosixFilePermission.GROUP_WRITE)
-      if (unixMode and 0x008 != 0) permissions.add(PosixFilePermission.GROUP_EXECUTE)
-
-      // Others permissions - ALWAYS add read/write, preserve execute
-      permissions.add(PosixFilePermission.OTHERS_READ)
-      permissions.add(PosixFilePermission.OTHERS_WRITE)
-      if (unixMode and 0x001 != 0) permissions.add(PosixFilePermission.OTHERS_EXECUTE)
-
-      Files.setPosixFilePermissions(file, permissions)
-    }
-    catch (e: Exception) {
-      logOutput("Failed to set permissions for ${file}: ${e.message}")
-    }
-  }
-
+  /**
+   * Extracts [archive] into [targetDir] if [targetDir] has no content.
+   * A work directory that an earlier extraction left behind does not count as content.
+   */
   fun unpackIfMissing(archive: Path, targetDir: Path) {
-    if (Files.isDirectory(targetDir) && Files.newDirectoryStream(targetDir).use { it.iterator().hasNext() }) {
+    val hasContent = Files.isDirectory(targetDir) && Files.newDirectoryStream(targetDir).use { entries ->
+      entries.any { !it.name.startsWith(UNPACK_WORK_DIR_PREFIX) }
+    }
+    if (hasContent) {
       return
     }
 
     unpack(archive, targetDir)
   }
 
+  /** Extracts [archive] into [targetDir] with the default timeout of 30 minutes. See the overload with a timeout. */
   fun unpack(archive: Path, targetDir: Path) {
-    logOutput("Extracting $archive to $targetDir")
-    //project archive may be empty
-    Files.createDirectories(targetDir)
+    unpack(archive, targetDir, DEFAULT_UNPACK_TIMEOUT)
+  }
 
+  /**
+   * Extracts [archive] into [targetDir] on the Eel of [targetDir], for example on the host machine, in WSL, or in a Docker container.
+   * The method extracts [archive] into a work directory and then moves the entries into [targetDir].
+   *
+   * @param timeout limits the transfer, the extraction, the permission change and the move.
+   * @throws IOException if the extraction fails. If the disk is full, the failure has a disk usage report as suppressed.
+   * @throws IllegalStateException if [targetDir] is not on the host machine and the JVM does not use `MultiRoutingFileSystemProvider`.
+   */
+  fun unpack(archive: Path, targetDir: Path, timeout: Duration) {
+    FileSystemEel.unpackOnEel(archive, targetDir, timeout)
+  }
+
+  /**
+   * Adds a disk usage report to [failure] as suppressed if [failure] or one of its causes reports a full disk.
+   */
+  internal fun addNoSpaceDiagnostics(failure: Throwable, archive: Path, targetDir: Path) {
+    if (!failure.isNoSpaceLeft()) return
     try {
-      val ext = if (archive.name.endsWith(".tar.gz")) "tar.gz" else archive.extension
-      when (ext) {
-        "zip", "ijx", "jar" -> unpackZip(archive, targetDir)
-        "tar.gz" -> unpackTarGz(archive, targetDir)
-        else -> error("Archive ${archive.name} is not supported")
-      }
+      failure.addSuppressed(IOException(buildString {
+        appendLine("No space left while extracting $archive to $targetDir")
+        appendLine(getDiskUsageDiagnostics())
+      }))
     }
-    catch (e: IOException) {
-      if (e.message?.contains("No space left on device") == true) {
-        throw IOException(buildString {
-          appendLine("No space left while extracting $archive to $targetDir")
-          appendLine(Files.getFileStore(targetDir).getDiskInfo())
-          appendLine(getDiskUsageDiagnostics())
-        })
-      }
-
-      throw e
+    catch (diagnosticError: Exception) {
+      rethrowControlFlowException(diagnosticError)
+      failure.addSuppressed(diagnosticError)
     }
   }
 
-  fun compressToTar(source: Path, outputArchive: Path, compression: Compression = Compression.NONE) {
-    outputArchive.parent.createDirectories()
-    Compressor.Tar(outputArchive, compression).use { it.addDirectory(source) }
-  }
+  /**
+   * Extracts [archive] into [targetDir] on the Eel of [targetDir].
+   *
+   * @throws IOException if the extraction fails or exceeds [timeout]. A timeout is not a cancellation,
+   * so a timeout in a child coroutine also fails its parent.
+   * @throws IllegalStateException if [targetDir] is not on the host machine and the JVM does not use `MultiRoutingFileSystemProvider`.
+   */
+  suspend fun unpackReplacingRoot(archive: Path, targetDir: EelPath, timeout: Duration = DEFAULT_UNPACK_TIMEOUT): EelPath =
+    FileSystemEel.extractReplacingRoot(archive, targetDir, timeout)
 
   /**
    * Delete [Path] recursively quietly, suppressing any exceptions that occur while attempting to read, open, or delete any entries under
@@ -215,89 +129,26 @@ object FileSystem {
 
   fun Path.listDirectoryEntriesQuietly(): List<Path>? = runCatching { listDirectoryEntries() }.getOrNull()
 
-  fun unpackTarGz(tarFile: Path, targetDir: Path) {
-    require(tarFile.name.endsWith(".tar.gz")) { "File $tarFile must be tar.gz archive" }
-
-    try {
-      Files.createDirectories(targetDir)
-      val descriptor = targetDir.getEelDescriptor()
-      if (descriptor != LocalEelDescriptor) {
-        unpackTarGzOnEel(descriptor, tarFile, targetDir)
-      }
-      else when (OS.CURRENT) {
-        OS.Windows -> Decompressor.Tar(tarFile).extract(targetDir)
-        OS.Linux, OS.macOS -> ProcessExecutor(
-          presentableName = "extract-tar",
-          workDir = targetDir,
-          timeout = 10.minutes,
-          stderrRedirect = ExecOutputRedirect.ToStdOut("tar"),
-          args = listOf("tar", "-z", "-x", "-f", tarFile.toAbsolutePath().toString(), "-C", targetDir.toAbsolutePath().toString())
-        ).start()
-        else -> error("Unsupported OS: ${System.getProperty("os.name")}")
-      }
-    }
-    catch (e: Exception) {
-      // as in `unpackZip`: the archive belongs to its supplier, only the half-written target is ours
-      targetDir.deleteRecursivelyQuietly()
-      throw Exception("Failed to unpack $tarFile. The unpack target is removed. ${e.message}", e)
-    }
-  }
-
   /**
-   * Extracts [tarFile] into [targetDir], a directory on [descriptor].
-   *
-   * The `tar` branch of [unpackTarGz] starts a process on the host machine.
-   * That process cannot serve a target on another eel, because the host cannot open the working directory.
-   * [com.intellij.platform.eel.EelArchiveApi] runs the extraction on [descriptor] instead.
-   *
-   * [tarFile] first moves to [descriptor] if the file is still on the host machine.
-   * The same rule applies in [com.intellij.openapi.projectRoots.impl.jdkDownloader.JdkInstallerEel].
+   * Returns the name of the single top-level directory in [zipFile]. The function ignores [IGNORED_ROOT_ENTRIES].
+   * The function reads `\` as a separator and ignores the empty and the `.` segments of an entry name, for example in `project/./`.
+   * The function opens [zipFile] only for reading, so [zipFile] can be on a read-only file system.
+   * @throws IllegalStateException if [zipFile] has more than one root, or if its only root is a file.
    */
-  @Suppress("RAW_RUN_BLOCKING")
-  private fun unpackTarGzOnEel(descriptor: EelDescriptor, tarFile: Path, targetDir: Path): Unit = runBlocking {
-    val eel = descriptor.toEelApi()
-    var archive = tarFile.asEelPath()
-    val tempDir = if (EelPathUtils.isPathLocal(tarFile)) {
-      val directory = eel.fs.createTemporaryDirectory().prefix("starter-unpack-").getOrThrow()
-      archive = directory.resolve(tarFile.name)
-      EelPathTransfer.walkingTransfer(tarFile, archive.asNioPath(), false, false)
-      directory
-    }
-    else null
-
-    try {
-      eel.archive.extract(archive, targetDir.asEelPath())
-    }
-    finally {
-      tempDir?.let { EelFileUtils.deleteRecursively(it.asNioPath()) }
-    }
-  }
-
-  fun Path.zippedLength(): Long {
-    if (!isRegularFile()) {
-      return 0
-    }
-
-    val output = object : OutputStream() {
-      var count = 0L
-      override fun write(b: Int) {
-        count++
-      }
-
-      override fun write(b: ByteArray) {
-        count += b.size
-      }
-
-      override fun write(b: ByteArray, off: Int, len: Int) {
-        count += len
+  fun singleTopLevelDirectoryName(zipFile: Path): String {
+    val roots = LinkedHashMap<String, Boolean>()
+    JBZipFile(zipFile, StandardCharsets.UTF_8, true, ThreeState.UNSURE).use { zip ->
+      for (entry in zip.entries) {
+        val name = entry.name.replace('\\', '/')
+        val segments = name.split('/').filter { it.isNotEmpty() && it != "." }
+        val root = segments.firstOrNull()?.takeIf { it !in IGNORED_ROOT_ENTRIES } ?: continue
+        roots[root] = roots[root] == true || segments.size > 1 || name.endsWith('/')
       }
     }
-
-    GZIPOutputStream(output).use { zipStream ->
-      this.inputStream().use { it.copyTo(zipStream, 1024 * 1024) }
-    }
-
-    return output.count
+    check(roots.size == 1) { "Expected exactly one top-level entry in $zipFile to strip, got: ${roots.keys.sorted().joinToString()}" }
+    val (name, isDirectory) = roots.entries.single()
+    check(isDirectory) { "Expected a directory as the top-level entry in $zipFile, got the file: $name" }
+    return name
   }
 
   fun Path.getFileOrDirectoryPresentableSize(): String {
@@ -360,15 +211,6 @@ object FileSystem {
     return buildString {
       appendLine("Disk usage by integration tests (home ${paths.testHomePath})")
       appendLine(Files.getFileStore(paths.testHomePath).getDiskInfo())
-      appendLine()
-      appendLine(paths.testHomePath.getDirectoryTreePresentableSizes(3))
-      if (paths.localCacheDirectory != paths.testHomePath / "cache") {
-        appendLine("Agent persistent cache directory disk usage ${paths.localCacheDirectory}")
-        appendLine(paths.localCacheDirectory.getDirectoryTreePresentableSizes(2))
-      }
-      appendLine()
-      appendLine("Directories' size from ${paths.devServerDirectory}")
-      appendLine(paths.devServerDirectory.getDirectoryTreePresentableSizes())
     }
   }
 
@@ -404,11 +246,10 @@ object FileSystem {
    * A directory is considered up to date if it was modified within the last day.
    */
   private fun Path.isUpToDate(): Boolean {
-    val lastModified = Files.getLastModifiedTime(this)
-    val timeSinceLastModified = Duration.between(lastModified.toInstant(), Instant.now())
+    val timeSinceLastModified = (System.currentTimeMillis() - Files.getLastModifiedTime(this).toMillis()).milliseconds
 
     // less then a day ago
-    val upToDate = timeSinceLastModified < Duration.ofDays(1)
+    val upToDate = timeSinceLastModified < 1.days
     if (upToDate) {
       logOutput("$this is up to date")
     }
@@ -417,12 +258,15 @@ object FileSystem {
     }
     return upToDate
   }
-
-  private fun isSymlink(entry: JBZipEntry): Boolean {
-    val fileMode = (entry.externalAttributes ushr 16) and 0xFFFF
-    return (fileMode and 0xF000).toInt() == 0xA000
-  }
 }
+
+/** Returns `true` if this failure or one of its causes reports a full disk. */
+internal fun Throwable.isNoSpaceLeft(): Boolean =
+  generateSequence(this) { failure -> failure.cause?.takeIf { it !== failure } }
+    .take(MAX_CAUSE_DEPTH)
+    .any { it.message?.contains("No space left on device") == true }
+
+private const val MAX_CAUSE_DEPTH = 32
 
 fun FileStore.getDiskInfo(): String = buildString {
   appendLine("Disk info of ${name()}")
