@@ -53,6 +53,8 @@ interface AsyncTooltipAction : TooltipAction {
    */
   fun invokeWhenLoaded(block: (TooltipAction?) -> Unit)
 
+  suspend fun await(): TooltipAction?
+
   companion object {
 
     /**
@@ -123,12 +125,17 @@ private class AsyncTooltipActionImpl(
     }
   }
 
+  override suspend fun await(): TooltipAction? {
+    loadingTooltipAction.join()
+    return if (loadingTooltipAction.isCancelled) null else loadingTooltipAction.await()
+  }
+
   /**
    * Fallback if someone is not ready to handle async loading.
    *
    * Currently, only platform `DaemonTooltipWithActionRenderer` is ready for it
    */
-  override fun getText(): @NlsActions.ActionText String {
+  override fun getText():@NlsActions.ActionText String {
     return invokeWhenLoadedBlocking { tooltipAction ->
       tooltipAction!!.text
     }

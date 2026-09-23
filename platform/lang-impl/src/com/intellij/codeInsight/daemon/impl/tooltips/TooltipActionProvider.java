@@ -3,7 +3,6 @@ package com.intellij.codeInsight.daemon.impl.tooltips;
 
 import com.intellij.codeInsight.daemon.impl.HighlightInfo;
 import com.intellij.codeInsight.multiverse.EditorContextManager;
-import com.intellij.ide.util.PropertiesComponent;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.editor.ex.TooltipAction;
 import com.intellij.openapi.extensions.ExtensionPointName;
@@ -36,13 +35,5 @@ public interface TooltipActionProvider {
     return EP_NAME.getExtensionList().stream()
       .map(extension -> extension.getTooltipAction(info, editor, psiFile))
       .filter(Objects::nonNull).findFirst().orElse(null);
-  }
-
-  static boolean isShowActions() {
-    return PropertiesComponent.getInstance().getBoolean(SHOW_FIXES_KEY, SHOW_FIXES_DEFAULT_VALUE);
-  }
-
-  static void setShowActions(boolean newValue) {
-    PropertiesComponent.getInstance().setValue(SHOW_FIXES_KEY, newValue, SHOW_FIXES_DEFAULT_VALUE);
   }
 }

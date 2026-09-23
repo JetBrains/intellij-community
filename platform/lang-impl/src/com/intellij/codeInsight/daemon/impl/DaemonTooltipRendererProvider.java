@@ -1,9 +1,11 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.codeInsight.daemon.impl;
 
+import com.intellij.codeHighlighting.HighlightDisplayLevel;
 import com.intellij.codeInsight.daemon.impl.tooltips.TooltipActionProvider;
 import com.intellij.codeInsight.hint.LineTooltipRenderer;
 import com.intellij.codeInsight.hint.TooltipRenderer;
+import com.intellij.lang.annotation.HighlightSeverity;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.editor.ex.ErrorStripTooltipRendererProvider;
 import com.intellij.openapi.editor.ex.TooltipAction;
@@ -22,6 +24,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
+import javax.swing.Icon;
 
 @ApiStatus.Internal
 public final class DaemonTooltipRendererProvider implements ErrorStripTooltipRendererProvider {
@@ -73,7 +76,7 @@ public final class DaemonTooltipRendererProvider implements ErrorStripTooltipRen
       HighlightInfo composite = HighlightInfo.createComposite(infos, myProject);
       String toolTip = composite.getToolTip();
       TooltipAction action = TooltipActionProvider.calcTooltipAction(composite, myProject, myEditor);
-      LineTooltipRenderer myRenderer = calcTooltipRenderer(toolTip, action, 0);
+      LineTooltipRenderer myRenderer = calcTooltipRenderer(toolTip, action, 0, composite.getSeverity());
       if (bigRenderer != null) {
         myRenderer.addBelow(bigRenderer.getText());
       }
@@ -94,6 +97,22 @@ public final class DaemonTooltipRendererProvider implements ErrorStripTooltipRen
 
   @Override
   public @NotNull LineTooltipRenderer calcTooltipRenderer(@NlsContexts.Tooltip String text, @Nullable TooltipAction action, int width) {
-    return new DaemonTooltipWithActionRenderer(text, action, width, action == null ? new Object[]{text} : new Object[]{text, action});
+    return createTooltipRenderer(text, action, width, null);
+  }
+
+  public @NotNull LineTooltipRenderer calcTooltipRenderer(@NlsContexts.Tooltip String text,
+                                                           @Nullable TooltipAction action,
+                                                           int width,
+                                                           @NotNull HighlightSeverity severity) {
+    HighlightDisplayLevel displayLevel = HighlightDisplayLevel.find(severity);
+    Icon severityIcon = displayLevel == null ? null : displayLevel.getIcon();
+    return createTooltipRenderer(text, action, width, severityIcon);
+  }
+
+  private static @NotNull LineTooltipRenderer createTooltipRenderer(@NlsContexts.Tooltip String text,
+                                                                     @Nullable TooltipAction action,
+                                                                     int width,
+                                                                     @Nullable Icon severityIcon) {
+    return new DaemonTooltipWithActionRenderer(text, action, width, new Object[]{text, action, severityIcon}, severityIcon);
   }
 }

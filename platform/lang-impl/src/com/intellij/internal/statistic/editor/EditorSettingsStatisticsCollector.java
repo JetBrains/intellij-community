@@ -4,7 +4,6 @@ package com.intellij.internal.statistic.editor;
 import com.intellij.codeInsight.CodeInsightSettings;
 import com.intellij.codeInsight.CodeInsightWorkspaceSettings;
 import com.intellij.codeInsight.daemon.DaemonCodeAnalyzerSettings;
-import com.intellij.codeInsight.daemon.impl.tooltips.TooltipActionProvider;
 import com.intellij.codeInsight.editorActions.SmartBackspaceMode;
 import com.intellij.ide.ui.UISettings;
 import com.intellij.internal.statistic.beans.MetricEvent;
@@ -42,7 +41,7 @@ import java.util.Set;
 import java.util.function.Function;
 
 final class EditorSettingsStatisticsCollector extends ApplicationUsagesCollector {
-  private static final EventLogGroup GROUP = new EventLogGroup("editor.settings.ide", 15);
+  private static final EventLogGroup GROUP = new EventLogGroup("editor.settings.ide", 16);
   private static final EnumEventField<Settings> SETTING_ID = EventFields.Enum("setting_id", Settings.class, it -> it.internalName);
   private static final IntEventField INT_VALUE_FIELD = EventFields.Int("value");
   private static final StringEventField TRAILING_SPACES_FIELD = EventFields.String("value", List.of("Whole", "Changed", "None"));
@@ -173,7 +172,6 @@ final class EditorSettingsStatisticsCollector extends ApplicationUsagesCollector
     addBoolIfDiffers(set, cis, cisDefault, s -> s.ADD_UNAMBIGIOUS_IMPORTS_ON_THE_FLY, Settings.AUTO_ADD_IMPORTS);
     addBoolIfDiffers(set, cis, cisDefault, s -> s.SHOW_PARAMETER_NAME_HINTS_ON_COMPLETION, Settings.COMPLETION_HINTS);
     addBoolIfDiffers(set, cis, cisDefault, s -> s.TAB_EXITS_BRACKETS_AND_QUOTES, Settings.TAB_EXITS_BRACKETS_AND_QUOTES);
-    addTooltipActionsMetricIfDiffers(set);
 
     DaemonCodeAnalyzerSettings dcas = DaemonCodeAnalyzerSettings.getInstance();
     DaemonCodeAnalyzerSettings dcasDefault = new DaemonCodeAnalyzerSettings();
@@ -255,13 +253,6 @@ final class EditorSettingsStatisticsCollector extends ApplicationUsagesCollector
     }
     else if (boundary.equals(CaretStopBoundary.BOTH)) return CaretStopBoundaries.BOTH;
     return CaretStopBoundaries.OTHER;
-  }
-
-  private static void addTooltipActionsMetricIfDiffers(@NotNull Set<? super MetricEvent> set) {
-    boolean value = TooltipActionProvider.isShowActions();
-    if (value != TooltipActionProvider.SHOW_FIXES_DEFAULT_VALUE) {
-      set.add(SETTING.metric(SETTING_ID.with(Settings.SHOW_ACTIONS_IN_TOOLTIP), EventFields.Enabled.with(value)));
-    }
   }
 
   private enum CaretStopBoundaries {
@@ -364,7 +355,6 @@ final class EditorSettingsStatisticsCollector extends ApplicationUsagesCollector
     FILE_COLORS_ENABLED("fileColorsEnabled"),
     FILE_COLORS_ENABLED_FOR_PROJECT_VIEW("fileColorsEnabledForProjectView"),
     FILE_COLORS_ENABLED_FOR_TABS("fileColorsEnabledForTabs"),
-    SHOW_ACTIONS_IN_TOOLTIP("show.actions.in.tooltip"),
     ;
 
     public final String internalName;

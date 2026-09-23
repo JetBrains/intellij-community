@@ -85,6 +85,7 @@ import javax.swing.JViewport
 import javax.swing.SwingUtilities
 import javax.swing.ToolTipManager
 import javax.swing.UIManager
+import javax.swing.border.Border
 import kotlin.concurrent.Volatile
 import kotlin.math.max
 import kotlin.time.Duration
@@ -232,9 +233,31 @@ class IdeTooltipManager(coroutineScope: CoroutineScope) : Disposable {
     @JvmStatic
     fun getInstance(): IdeTooltipManager = service()
 
+    private val CODE_FONT_SIZE_RULE = Regex("code \\{font-size:[0-9.]*pt;}")
+
     @JvmStatic
     fun initPane(text: @NlsContexts.Tooltip String?, hintHint: HintHint, layeredPane: JLayeredPane?): JEditorPane {
       return initPane(html = Html(text), hintHint = hintHint, layeredPane = layeredPane, limitWidthToScreen = true)
+    }
+
+    @Internal
+    fun tooltipPaneConfiguration(breakLinesAtPunctuation: Boolean = false): JBHtmlPaneConfiguration =
+      JBHtmlPaneConfiguration.builder()
+        .customStyleSheet("pre {white-space: pre-wrap;} code, pre {overflow-wrap: anywhere;}")
+        .breakLinesAtPunctuation(breakLinesAtPunctuation)
+        .build()
+
+    @Internal
+    @Suppress("HardCodedStringLiteral")
+    fun prepareTooltipHtml(html: @NlsContexts.Tooltip Html, hintHint: HintHint): @NlsContexts.Tooltip String {
+      // Remove <style> rule for <code> added by prepareHintText() call
+      return HintUtil.prepareHintText(html, hintHint).replaceFirst(CODE_FONT_SIZE_RULE, "")
+    }
+
+    @Internal
+    fun createTooltipBorder(): Border {
+      @Suppress("UseJBColor")
+      return BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(Color.black), JBUI.Borders.empty(0, 5))
     }
 
     @JvmStatic
@@ -245,9 +268,7 @@ class IdeTooltipManager(coroutineScope: CoroutineScope) : Disposable {
       limitWidthToScreen: Boolean,
     ): JEditorPane {
       val styleConfiguration = JBHtmlPaneStyleConfiguration()
-      val paneConfiguration = JBHtmlPaneConfiguration.builder()
-        .customStyleSheet("pre {white-space: pre-wrap;} code, pre {overflow-wrap: anywhere;}")
-        .build()
+      val paneConfiguration = tooltipPaneConfiguration()
 
       val prefSizeWasComputed = Ref(false)
       val pane = if (limitWidthToScreen) {
@@ -263,8 +284,7 @@ class IdeTooltipManager(coroutineScope: CoroutineScope) : Disposable {
         JBHtmlPane(styleConfiguration, paneConfiguration)
       }
 
-      // Remove <style> rule for <code> added by prepareHintText() call
-      val text = HintUtil.prepareHintText(html, hintHint).replaceFirst(Regex("code \\{font-size:[0-9.]*pt;}"), "")
+      val text = prepareTooltipHtml(html, hintHint)
 
       if (hintHint.isOwnBorderAllowed) {
         setBorder(pane)
@@ -298,8 +318,7 @@ class IdeTooltipManager(coroutineScope: CoroutineScope) : Disposable {
     }
 
     fun setBorder(pane: JComponent) {
-      @Suppress("UseJBColor")
-      pane.border = BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(Color.black), JBUI.Borders.empty(0, 5))
+      pane.border = createTooltipBorder()
     }
   }
 

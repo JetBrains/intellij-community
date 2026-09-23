@@ -46,6 +46,7 @@ class JBHtmlPaneConfiguration private constructor(builder: Builder) {
   internal val fontResolver: CSSFontResolver? = builder.fontResolver
   internal val underlinedHoveredHyperlink = builder.underlinedHoveredHyperlink
   internal val extensions: List<ExtendableHTMLViewFactory.Extension> = builder.extensions.toList()
+  internal val breakLinesAtPunctuation: Boolean = builder.breakLinesAtPunctuation
 
   constructor() : this(builder())
 
@@ -109,6 +110,16 @@ class JBHtmlPaneConfiguration private constructor(builder: Builder) {
      * Provide a list of additional extensions for the [ExtendableHTMLViewFactory]
      */
     val extensions: MutableList<ExtendableHTMLViewFactory.Extension> = mutableListOf()
+
+    /**
+     * Toggle whether wrapped lines can also break inside a word at punctuation, for example after a dot in a long qualified name.
+     *
+     * When `true`, the text views break lines with a locale-aware [java.text.BreakIterator] for all text.
+     * When `false`, the text views do this only for a document that contains a character above 255, and break other lines at whitespace.
+     *
+     * Default is false.
+     */
+    var breakLinesAtPunctuation: Boolean = false
 
     fun build(): JBHtmlPaneConfiguration = JBHtmlPaneConfiguration(this)
 
@@ -201,6 +212,14 @@ class JBHtmlPaneConfiguration private constructor(builder: Builder) {
      */
     fun extensions(vararg extensions: ExtendableHTMLViewFactory.Extension): Builder =
       apply { this.extensions.addAll(extensions) }
+
+    /**
+     * Toggle whether wrapped lines can also break inside a word at punctuation.
+     *
+     * @see breakLinesAtPunctuation
+     */
+    fun breakLinesAtPunctuation(breakLinesAtPunctuation: Boolean): Builder =
+      apply { this.breakLinesAtPunctuation = breakLinesAtPunctuation }
 
   }
 

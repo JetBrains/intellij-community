@@ -578,7 +578,14 @@ public class LightweightHint extends UserDataHolderBase implements Hint {
       if (adjustSize && (widthExpand != 0 || heightExpand != 0)) {
         sizeToUse = new Dimension(size.width + widthExpand, size.height + heightExpand);
       }
-      myPopup.setSize(sizeToUse);
+      if (myHintHint != null && myHintHint.getPreferredPosition() == Balloon.Position.atLeft) {
+        Point location = myPopup.getLocationOnScreen();
+        location.translate(myPopup.getSize().width - sizeToUse.width, 0);
+        myPopup.setSize(location, sizeToUse);
+      }
+      else {
+        myPopup.setSize(sizeToUse);
+      }
     }
     else if (!isAwtTooltip()) {
       myComponent.setSize(size);

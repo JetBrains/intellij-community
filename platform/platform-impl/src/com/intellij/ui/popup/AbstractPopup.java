@@ -2381,7 +2381,7 @@ public class AbstractPopup implements JBPopup, ScreenAreaConsumer, AlignedPopup,
     }
   }
 
-  public static class MyContentPanel extends JPanel implements UiCompatibleDataProvider {
+  public static class MyContentPanel extends ContentFittingPanel implements UiCompatibleDataProvider {
     private @Nullable UiDataProvider myDataProvider;
 
     public MyContentPanel(@NotNull PopupBorder border) {
@@ -2991,6 +2991,21 @@ public class AbstractPopup implements JBPopup, ScreenAreaConsumer, AlignedPopup,
 
   public Dimension getMinimumSize() {
     return myMinSize != null ? myMinSize : calcHeaderSize();
+  }
+
+  /**
+   * Makes the popup follow its content: when a layout change in the content changes its preferred size,
+   * the popup calls {@code fitter} before it lays out the content.
+   * The fitter sets the size and the location of the popup.
+   * Pass {@code null} to stop following the content.
+   *
+   * @see ContentFittingPanel
+   */
+  @ApiStatus.Internal
+  public void setContentFitter(@Nullable Runnable fitter) {
+    if (myContent != null) {
+      myContent.setContentFitter(fitter);
+    }
   }
 
   /**

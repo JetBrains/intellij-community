@@ -11,6 +11,7 @@ import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.project.Project;
 import com.intellij.profile.codeInspection.InspectionProfileManager;
 import com.intellij.psi.PsiFile;
+import com.intellij.xml.util.XmlStringUtil;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 
@@ -24,6 +25,26 @@ public final class InspectionDescriptionLinkHandler extends TooltipLinkHandler {
 
   @Override
   public String getDescription(final @NotNull String refSuffix, final @NotNull Editor editor) {
+    InspectionToolWrapper<?, ?> toolWrapper = findInspectionTool(refSuffix, editor);
+    if (toolWrapper == null) return null;
+
+    String description = toolWrapper.loadDescription();
+    if (description == null) {
+      LOG.warn("No description for inspection '" + refSuffix + "'");
+      description = InspectionsBundle.message("inspection.tool.description.under.construction.text");
+    }
+    return description;
+  }
+
+  @Override
+  public @NotNull String getDescriptionTitle(final @NotNull String refSuffix, final @NotNull Editor editor) {
+    InspectionToolWrapper<?, ?> toolWrapper = findInspectionTool(refSuffix, editor);
+    return toolWrapper == null
+           ? super.getDescriptionTitle(refSuffix, editor)
+           : InspectionsBundle.message("inspection.description.title", XmlStringUtil.escapeString(toolWrapper.getDisplayName()));
+  }
+
+  private static InspectionToolWrapper<?, ?> findInspectionTool(@NotNull String refSuffix, @NotNull Editor editor) {
     final Project project = editor.getProject();
     if (project == null) {
       LOG.error("Project is null for " + editor);
@@ -36,14 +57,6 @@ public final class InspectionDescriptionLinkHandler extends TooltipLinkHandler {
     }
 
     final InspectionProfile profile = InspectionProfileManager.getInstance(project).getCurrentProfile();
-    final InspectionToolWrapper toolWrapper = profile.getInspectionTool(refSuffix, file);
-    if (toolWrapper == null) return null;
-
-    String description = toolWrapper.loadDescription();
-    if (description == null) {
-      LOG.warn("No description for inspection '" + refSuffix + "'");
-      description = InspectionsBundle.message("inspection.tool.description.under.construction.text");
-    }
-    return description;
+    return profile.getInspectionTool(refSuffix, file);
   }
 }

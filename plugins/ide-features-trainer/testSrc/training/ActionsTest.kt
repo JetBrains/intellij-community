@@ -14,7 +14,7 @@ class ActionsTest {
     assertFalse(actionExists($$"com.intellij.ide.projectView.impl.ProjectViewImpl$ManualOrderAction"))
     assertTrue(actionExists($$"com.intellij.ui.content.tabs.TabbedContentAction$MyNextTabAction"))
     assertTrue(actionExists($$"com.intellij.ide.todo.SetTodoFilterAction$1"))
-    assertTrue(actionExists($$"com.intellij.codeInsight.daemon.impl.DaemonTooltipWithActionRenderer$addActionsRow$1"))
+    assertTrue(actionExists("com.intellij.platform.ide.hint.popups.diagnostics.RunTooltipActionShortcut"))
     assertTrue(actionExists($$"com.intellij.execution.testframework.ToolbarPanel$SortByDurationAction"))
   }
 

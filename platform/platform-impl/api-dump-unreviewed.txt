@@ -384,7 +384,6 @@ c:com.intellij.codeInsight.hint.LineTooltipRenderer
 - createHint(com.intellij.openapi.editor.Editor,java.awt.Point,Z,com.intellij.codeInsight.hint.TooltipGroup,com.intellij.ui.HintHint,Z,Z,com.intellij.codeInsight.hint.LineTooltipRenderer$TooltipReloader):com.intellij.ui.LightweightHint
 - createRenderer(java.lang.String,I):com.intellij.codeInsight.hint.LineTooltipRenderer
 - p:dressDescription(com.intellij.openapi.editor.Editor,java.lang.String,Z):java.lang.String
-- p:fillPanel(com.intellij.openapi.editor.Editor,javax.swing.JPanel,com.intellij.ui.LightweightHint,com.intellij.ui.HintHint,java.util.List,com.intellij.codeInsight.hint.LineTooltipRenderer$TooltipReloader,Z):V
 - show(com.intellij.openapi.editor.Editor,java.awt.Point,Z,com.intellij.codeInsight.hint.TooltipGroup,com.intellij.ui.HintHint):com.intellij.ui.LightweightHint
 f:com.intellij.codeInsight.hint.TooltipController
 - <init>():V

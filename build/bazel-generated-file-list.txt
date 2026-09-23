@@ -1006,6 +1006,7 @@ platform/platform-impl/eel/testFramework intellij.platform.ide.impl.wsl.testFram
 platform/platform-impl/error-tree-view intellij.platform.ide.errorTreeView
 platform/platform-impl/file-chooser-universal intellij.platform.ide.fileChooser.universal intellij.platform.ide.fileChooser.universal.tests
 platform/platform-impl/filter-field intellij.platform.ide.filterField
+platform/platform-impl/hint-popups intellij.platform.ide.hint.popups
 platform/platform-impl/hprof intellij.platform.ide.hprof intellij.platform.ide.hprof.tests
 platform/platform-impl/initial-config-import intellij.platform.ide.initialConfigImport intellij.platform.ide.initialConfigImport.tests
 platform/platform-impl/initial-config-import/testFramework intellij.platform.ide.initialConfigImport.testFramework

@@ -7,6 +7,8 @@ import com.intellij.codeInsight.hint.TooltipLinkHandlerEP;
 import com.intellij.codeInspection.ui.InspectionNodeInfo;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.util.NlsContexts.Tooltip;
+import com.intellij.openapi.util.NlsSafe;
+import com.intellij.openapi.util.text.HtmlChunk;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.ui.ColorUtil;
 import com.intellij.ui.JBColor;
@@ -39,20 +41,16 @@ class DaemonTooltipRenderer extends LineTooltipRenderer {
     for (@Tooltip String problem : problems) {
       String ref = getLinkRef(problem);
       if (ref != null) {
-        String description = TooltipLinkHandlerEP.getDescription(ref, editor);
+        @NlsSafe String description = TooltipLinkHandlerEP.getDescription(ref, editor);
         if (description != null) {
-          description =
-            InspectionNodeInfo.stripUIRefsFromInspectionDescription(UIUtil.getHtmlBody(new Html(description).setKeepFont(true)));
+          var descriptionBody = UIUtil.getHtmlBody(new Html(description).setKeepFont(true));
+          var descriptionWithoutUIRefs = InspectionNodeInfo.stripUIRefsFromInspectionDescription(descriptionBody);
+          description = CodeBlockIndents.trimCodeBlockIndents(descriptionWithoutUIRefs);
+          @NlsSafe String title = TooltipLinkHandlerEP.getDescriptionTitle(ref, editor);
           text
             .append(getHtmlForProblemWithLink(problem))
             .append(END_MARKER)
-            .append("<p>")
-            .append("<span style=\"color:")
-            .append(ColorUtil.toHex(getDescriptionTitleColor()))
-            .append("\">")
-            .append(TooltipLinkHandlerEP.getDescriptionTitle(ref, editor))
-            .append(":</span> ")
-            .append(description)
+            .append(formatDescription(title, description))
             .append(UIUtil.BORDER_LINE);
         }
       }
@@ -64,6 +62,15 @@ class DaemonTooltipRenderer extends LineTooltipRenderer {
       return XmlStringUtil.wrapInHtml(StringUtil.trimEnd(text.toString(), UIUtil.BORDER_LINE));
     }
     return super.dressDescription(editor, tooltipText, true);
+  }
+
+  private @NotNull @Tooltip String formatDescription(@NotNull @Tooltip String title, @NotNull @Tooltip String description) {
+    return HtmlChunk.div().setClass(DESCRIPTION_CLASS)
+      .child(HtmlChunk.p().setClass(DESCRIPTION_TITLE_CLASS)
+               .attr("style", "color: " + ColorUtil.toHtmlColor(getDescriptionTitleColor()))
+               .addRaw(title))
+      .addRaw(description)
+      .toString();
   }
 
   protected @Unmodifiable @NotNull List<@Tooltip String> getProblems(@NotNull @Tooltip String tooltipText) {

@@ -133,6 +133,7 @@ DIST_COMPONENT_INPUTS = {
                 "intellij.moduleSets.compose.runtime",
                 "intellij.moduleSets.ide.common",
                 "intellij.moduleSets.platform.resources.defaults",
+                "intellij.moduleSets.popups",
             ],
             packed_content_module_jars = [
                 "//community-resources/ide-customization:ide-customization_content_module_jar",
@@ -209,6 +210,7 @@ DIST_COMPONENT_INPUTS = {
                 "intellij.moduleSets.compose.runtime",
                 "intellij.moduleSets.ide.common",
                 "intellij.moduleSets.platform.resources.defaults",
+                "intellij.moduleSets.popups",
             ],
             packed_content_module_jars = [
                 "//community-resources/ide-customization:ide-customization_content_module_jar",
@@ -270,6 +272,7 @@ DIST_COMPONENT_INPUTS = {
                 "intellij.moduleSets.compose.runtime",
                 "intellij.moduleSets.ide.common",
                 "intellij.moduleSets.platform.resources.defaults",
+                "intellij.moduleSets.popups",
             ],
             packed_content_module_jars = [
                 "//libraries/sqlite:sqlite_content_module_jar",

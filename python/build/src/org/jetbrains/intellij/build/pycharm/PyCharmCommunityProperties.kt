@@ -77,6 +77,7 @@ class PyCharmCommunityProperties(private val communityHome: Path) : PyCharmPrope
     moduleSet(CommunityModuleSets.ideCommon())
     // the bundled Compose plugin needs the Compose runtime
     moduleSet(CommunityModuleSets.composeRuntime())
+    moduleSet(CommunityModuleSets.popups())
     moduleSet(CommunityModuleSets.platformResourceDefaults())
     moduleSet(CommunityModuleSets.rdCommon())
 

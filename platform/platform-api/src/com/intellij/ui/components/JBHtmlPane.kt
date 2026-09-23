@@ -347,6 +347,9 @@ open class JBHtmlPane : JEditorPane, Disposable, ExtendableHTMLViewFactory.Scale
     if (doc is StyledDocument) {
       doc.putProperty("imageCache", myPaneConfiguration.imageResolverFactory(this)
                                     ?: service.createDefaultImageResolver(this))
+      if (myPaneConfiguration.breakLinesAtPunctuation) {
+        doc.putProperty("multiByte", true)
+      }
     }
   }
 

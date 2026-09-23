@@ -634,8 +634,6 @@ com.intellij.codeInsight.daemon.impl.tooltips.TooltipActionProvider
 - sf:SHOW_FIXES_KEY:java.lang.String
 - s:calcTooltipAction(com.intellij.codeInsight.daemon.impl.HighlightInfo,com.intellij.openapi.project.Project,com.intellij.openapi.editor.Editor):com.intellij.openapi.editor.ex.TooltipAction
 - a:getTooltipAction(com.intellij.codeInsight.daemon.impl.HighlightInfo,com.intellij.openapi.editor.Editor,com.intellij.psi.PsiFile):com.intellij.openapi.editor.ex.TooltipAction
-- s:isShowActions():Z
-- s:setShowActions(Z):V
 a:com.intellij.codeInsight.daemon.quickFix.AbstractCreateFileFix
 - com.intellij.codeInspection.LocalQuickFixAndIntentionActionOnPsiElement
 - psf:CURRENT_DIRECTORY_REF:java.lang.String

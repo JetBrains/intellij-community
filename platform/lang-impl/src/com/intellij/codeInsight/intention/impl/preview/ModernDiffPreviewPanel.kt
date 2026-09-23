@@ -2,7 +2,7 @@
 package com.intellij.codeInsight.intention.impl.preview
 
 import com.intellij.codeInsight.CodeInsightBundle
-import com.intellij.codeInsight.hint.LineTooltipRenderer
+import com.intellij.codeInsight.hint.LineTooltipHintFactory
 import com.intellij.codeInsight.intention.preview.IntentionPreviewInfo
 import com.intellij.diff.DiffContentFactory
 import com.intellij.diff.contents.DocumentContent
@@ -31,7 +31,6 @@ import com.intellij.openapi.util.component1
 import com.intellij.openapi.util.component2
 import com.intellij.ui.AnimatedIcon
 import com.intellij.ui.ExperimentalUI
-import com.intellij.ui.HintHint
 import com.intellij.ui.JBColor
 import com.intellij.ui.ScreenUtil
 import com.intellij.ui.SeparatorComponent
@@ -217,24 +216,8 @@ internal class ModernDiffPreviewPanel(
   }
 
   private fun createTopCaptionComponent(@NlsSafe highlightingHtml: String?): JPanel {
-    val layeredPane = popup.content.rootPane.layeredPane
-    val hintHint = HintHint().setAwtTooltip(true).setStatus(HintHint.Status.Info)
-
-    val editorPane = LineTooltipRenderer.createEditorPane(
-      if (!highlightingHtml.isNullOrBlank())
-        highlightingHtml
-      else
-        LangBundle.message("modern.diff.dummy.preview.text"),
-      hintHint, layeredPane, false
-    )
-
-    val scrollPane = LineTooltipRenderer.createScrollPane(editorPane, hintHint)
-    val layoutingPanel = LineTooltipRenderer.createLayoutingPanel(hintHint, scrollPane, editorPane, true, false)
-
-    return WrapperPanel(layoutingPanel).apply {
-      background = hintHint.textBackground
-      isOpaque = true
-    }
+    val html = highlightingHtml?.takeIf { it.isNotBlank() } ?: LangBundle.message("modern.diff.dummy.preview.text")
+    return WrapperPanel(LineTooltipHintFactory.getInstance().createTooltipText(this, html))
   }
 
   private fun configureUiPanel(panel: JPanel, omitTopGap: Boolean = true, omitBottomGap: Boolean = false,): JPanel {

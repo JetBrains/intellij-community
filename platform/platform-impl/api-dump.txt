@@ -5312,8 +5312,8 @@ c:com.intellij.ui.popup.AbstractPopup
 - showInBestPositionFor(com.intellij.openapi.editor.Editor):V
 - showUnderneathOf(java.awt.Component):V
 c:com.intellij.ui.popup.AbstractPopup$MyContentPanel
-- javax.swing.JPanel
 - com.intellij.openapi.actionSystem.UiCompatibleDataProvider
+- javax.swing.JPanel
 f:com.intellij.ui.popup.ActionPopupOptions
 - sf:mnemonicsAndDisabled():com.intellij.ui.popup.ActionPopupOptions
 - sf:showDisabled():com.intellij.ui.popup.ActionPopupOptions

@@ -23,7 +23,7 @@ class BalloonUiComponent(data: ComponentData) : UiComponent(data) {
   val content: UiComponent = x { byClass("LimitedWidthEditorPane") }
   val contentText: String get() = content.getAllTexts().asString()
 
-  val htmlContent: UiComponent = x { byClass("LimitedWidthJBHtmlPane") }
+  val htmlContent: UiComponent = x { byType("com.intellij.ui.components.JBHtmlPane") }
   private val htmlContentComponent by lazy { driver.cast(htmlContent.component, JBHtmlPane::class) }
   val htmlContentText: String get() = htmlContent.getAllTexts().asString()
 

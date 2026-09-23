@@ -2038,6 +2038,22 @@ DIST_MODULE_SETS = {
             "intellij.platform.polySymbols.web",
         ],
     ),
+    "intellij.moduleSets.popups": struct(
+        modules = [
+            "intellij.platform.ide.hint.popups",
+        ],
+        nested = [
+        ],
+        descriptors = {
+            "intellij.platform.ide.hint.popups": "@community//platform/platform-impl/hint-popups:resources/intellij.platform.ide.hint.popups.xml",
+        },
+        packed = {
+            "intellij.platform.ide.hint.popups": "@community//platform/platform-impl/hint-popups:ide-hint-popups_content_module_jar",
+        },
+        module_system_loaded = [
+            "intellij.platform.ide.hint.popups",
+        ],
+    ),
     "intellij.moduleSets.rd.common": struct(
         modules = [
             "intellij.rd.ide.model.generated",

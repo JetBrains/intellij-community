@@ -11,12 +11,12 @@ object TooltipActionsLogger : CounterUsagesCollector() {
   override fun getGroup(): EventLogGroup = GROUP
 
   enum class Source(private val text: String) {
-    Shortcut("shortcut"), Gear("gear"), MoreLink("more.link");
+    Shortcut("shortcut"), Arrow("arrow"), MoreLink("more.link");
 
     override fun toString() = text
   }
 
-  private val GROUP = EventLogGroup("tooltip.action.events", 1)
+  private val GROUP = EventLogGroup("tooltip.action.events", 2)
 
   private val executeEvent = GROUP.registerEvent("execute", EventFields.InputEvent)
   val showAllEvent = GROUP.registerEvent("show.all")
