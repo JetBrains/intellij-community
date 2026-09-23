@@ -553,7 +553,8 @@ public abstract class AbstractValueHint {
   }
 
   protected void showTooltipPopup(JComponent component) {
-    showPopup(point -> new XDebuggerTooltipPopup(myEditor, point).show(component, myEditorMouseEvent));
+    int offset = myEditorMouseEvent == null ? calculateOffset(myEditor, myPoint) : myEditorMouseEvent.getOffset();
+    showPopup(point -> new XDebuggerTooltipPopup(myEditor, point, offset).show(component));
   }
 
   @Override

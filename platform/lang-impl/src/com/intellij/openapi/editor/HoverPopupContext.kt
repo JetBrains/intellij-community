@@ -108,7 +108,7 @@ internal class HoverPopupContext(
   }
 
   private fun documentationHoverInfo(editor: Editor): DocumentationHoverInfo? {
-    if (showDocumentation && EditorSettingsExternalizable.getInstance().isShowQuickDocOnMouseOverElement) {
+    if (showDocumentation) {
       try {
         return calcTargetDocumentationInfo(editor.getProject()!!, editor, targetOffset)
       } catch (_: IndexNotReadyException) {

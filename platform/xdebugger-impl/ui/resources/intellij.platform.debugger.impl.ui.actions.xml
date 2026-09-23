@@ -1,5 +1,8 @@
 <idea-plugin>
   <actions resource-bundle="messages.XDebuggerUiBundle">
+    <action id="XDebugger.ShowDocumentationAndProblems"
+            class="com.intellij.xdebugger.impl.evaluate.quick.common.XDebuggerTooltipPopup$ShowDocumentationAndProblemsAction"
+            use-shortcut-of="QuickJavaDoc"/>
     <group id="XDebugger.Actions">
       <group id="XDebugger.Threads.View.Popup">
         <reference ref="Debugger.PopFrame"/>

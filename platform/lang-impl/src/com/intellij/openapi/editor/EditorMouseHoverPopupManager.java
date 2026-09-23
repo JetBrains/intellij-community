@@ -112,6 +112,13 @@ public class EditorMouseHoverPopupManager implements Disposable {
     showInfoTooltip(e, true);
   }
 
+  @ApiStatus.Internal
+  public void showDocumentationAndProblems(@NotNull Editor editor, int offset) {
+    if (editor.getProject() == null || editor.isDisposed()) return;
+    cancelProcessingAndCloseHint();
+    prepareTooltip(editor, offset, true, true);
+  }
+
   public void showInfoTooltip(@NotNull Editor editor,
                               @NotNull HighlightInfo info,
                               int offset,
@@ -183,14 +190,18 @@ public class EditorMouseHoverPopupManager implements Disposable {
   }
 
   private void showInfoTooltip(@NotNull EditorMouseEvent e, boolean showImmediately) {
-    long startTimestamp = System.currentTimeMillis();
     Editor editor = e.getEditor();
     int targetOffset = getTargetOffset(e);
     if (targetOffset < 0) {
       closeHint();
       return;
     }
-    myPreparationTask = ReadAction.nonBlocking(() -> createContext(editor, targetOffset, startTimestamp, showImmediately))
+    prepareTooltip(editor, targetOffset, showImmediately, false);
+  }
+
+  private void prepareTooltip(@NotNull Editor editor, int targetOffset, boolean showImmediately, boolean forceDocumentation) {
+    long startTimestamp = System.currentTimeMillis();
+    myPreparationTask = ReadAction.nonBlocking(() -> createContext(editor, targetOffset, startTimestamp, showImmediately, forceDocumentation))
       .coalesceBy(this)
       .withDocumentsCommitted(Objects.requireNonNull(editor.getProject()))
       .expireWhen(() -> editor.isDisposed())
@@ -442,7 +453,8 @@ public class EditorMouseHoverPopupManager implements Disposable {
     @NotNull Editor editor,
     int offset,
     long startTimestamp,
-    boolean showImmediately
+    boolean showImmediately,
+    boolean forceDocumentation
   ) {
     Project project = Objects.requireNonNull(editor.getProject());
     HighlightInfo info = null;
@@ -460,17 +472,15 @@ public class EditorMouseHoverPopupManager implements Disposable {
         context
       );
     }
-    PsiElement elementForQuickDoc = findElementForQuickDoc(editor, offset, project);
+    boolean showDocumentation = forceDocumentation || EditorSettingsExternalizable.getInstance().isShowQuickDocOnMouseOverElement();
+    PsiElement elementForQuickDoc = showDocumentation ? findElementForQuickDoc(editor, offset, project) : null;
     if (info == null && elementForQuickDoc == null) {
       return null;
     }
-    return new HoverPopupContext(startTimestamp, offset, info, elementForQuickDoc, showImmediately, true, false);
+    return new HoverPopupContext(startTimestamp, offset, info, elementForQuickDoc, showImmediately, showDocumentation, false);
   }
 
   private static @Nullable PsiElement findElementForQuickDoc(@NotNull Editor editor, int offset, @NotNull Project project) {
-    if (!EditorSettingsExternalizable.getInstance().isShowQuickDocOnMouseOverElement()) {
-      return null;
-    }
     PsiFile psiFile = EditorContextManager.getPsiFileForEditor(editor, project);
     if (psiFile == null) {
       return null;

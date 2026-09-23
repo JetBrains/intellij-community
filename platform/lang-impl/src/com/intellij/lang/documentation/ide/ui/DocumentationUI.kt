@@ -122,6 +122,7 @@ internal class DocumentationUI(
       updatePopupLocation()
     }
   private var contentKind: ContentKind? = null
+  private var displayedContent: DisplayedContent? = null
   private var initialDecoratedData: PreviousDecoratedStyle? = null
   private var packedWidth: Int = -1
   private val packedHeights = HashMap<Int, Int>()
@@ -146,6 +147,7 @@ internal class DocumentationUI(
     Disposer.register(this, editorPane)
     scrollPane.addMouseWheelListener(fontSizeWheelListener)
     linkHandler = DocumentationLinkHandler.createAndRegister(editorPane, this, ::linkActivated)
+    editorPane.installBackLinkHover()
     switcher = createSwitcher()
     switcherToolbarComponent = switcher.createToolbar().component.apply {
       border = JBUI.Borders.empty(DocumentationHtmlUtil.spaceBeforeParagraph,
@@ -287,6 +289,11 @@ internal class DocumentationUI(
       editorPane.applyFontProps(localInitialDecoratedData.fontSize)
     }
     isPopup = false
+    displayedContent?.let { content ->
+      val restore = uiSnapshot()
+      editorPane.text = content.copy(showsBackLink = false).html()
+      restore()
+    }
     locationLabel.isVisible = !locationLabel.text.isNullOrEmpty()
     editorPane.setInPopup(false)
     updateSwitcherVisibility()
@@ -456,7 +463,11 @@ internal class DocumentationUI(
     decoratedStyle: DecoratedStyle? = null,
   ): Boolean {
     EDT.assertIsEdt()
-    if (editorPane.text == text &&
+    val content = DisplayedContent(
+      text,
+      showsBackLink = isPopup && newContentKind == ContentKind.DocumentationPage && browser.history.canBackward(),
+    )
+    if (displayedContent == content &&
         locationLabel.text == presentation?.locationText &&
         locationLabel.icon == presentation?.locationIcon &&
         contentKind == newContentKind) {
@@ -464,7 +475,8 @@ internal class DocumentationUI(
     }
     val oldContentKind = contentKind
     contentKind = newContentKind
-    val blocks = DocumentationHtmlUtil.parseHtml(text).body().children()
+    displayedContent = content
+    val blocks = content.blocks
     editorPane.contentLayout = DocumentationContentLayout(
       codeOnly = isPopup && newContentKind == ContentKind.DocumentationPage && blocks.isNotEmpty() && blocks.all {
         it.hasClass(CLASS_DEFINITION) || it.hasClass(CLASS_BOTTOM) || it.hasClass(CLASS_TOP)
@@ -473,7 +485,7 @@ internal class DocumentationUI(
         it.hasClass(CLASS_DEFINITION) && it.children().lastOrNull()?.hasClass("definition-toggle") == true
       } == true,
     )
-    editorPane.text = text
+    editorPane.text = content.html()
     customizePane(decoratedStyle)
     if (presentation?.locationText != null) {
       locationLabel.text = presentation.locationText
@@ -561,7 +573,10 @@ internal class DocumentationUI(
   }
 
   private fun linkActivated(href: String) {
-    if (href.startsWith("#")) {
+    if (href == DisplayedContent.BACK_LINK) {
+      if (browser.history.canBackward()) browser.history.backward()
+    }
+    else if (href.startsWith("#")) {
       UIUtil.scrollToReference(editorPane, href.removePrefix("#"))
     }
     else {
