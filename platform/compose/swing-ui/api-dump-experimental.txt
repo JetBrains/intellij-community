@@ -6,7 +6,8 @@
 - calculatePosition(java.awt.Rectangle,java.awt.Rectangle,java.awt.ComponentOrientation,java.awt.Dimension):java.awt.Point
 *f:com.intellij.platform.compose.swing.ComposeSwingPanelKt
 - *sf:composeIntrinsicSwingPanel(com.intellij.openapi.Disposable,kotlin.jvm.functions.Function3):javax.swing.JComponent
-- *sf:composeSwingPanel(com.intellij.openapi.Disposable,kotlin.jvm.functions.Function3):javax.swing.JComponent
+- *sf:composeSwingPanel(com.intellij.openapi.Disposable,com.intellij.openapi.actionSystem.UiDataProvider,kotlin.jvm.functions.Function3):javax.swing.JComponent
+- *bs:composeSwingPanel$default(com.intellij.openapi.Disposable,com.intellij.openapi.actionSystem.UiDataProvider,kotlin.jvm.functions.Function3,I,java.lang.Object):javax.swing.JComponent
 *f:com.intellij.platform.compose.swing.ComposeSwingPopupKt
 - *sf:composeSwingPopupContent(com.intellij.openapi.Disposable,com.intellij.openapi.actionSystem.UiDataProvider,kotlin.jvm.functions.Function3):javax.swing.JComponent
 - *bs:composeSwingPopupContent$default(com.intellij.openapi.Disposable,com.intellij.openapi.actionSystem.UiDataProvider,kotlin.jvm.functions.Function3,I,java.lang.Object):javax.swing.JComponent
@@ -42,6 +43,8 @@
 - setValue(java.lang.Object):V
 *f:com.intellij.platform.compose.swing.WidthBasedLayoutKt
 - *sf:widthBasedLayout(org.jetbrains.compose.swing.foundation.layout.ConstrainedScope,org.jetbrains.compose.swing.modifier.SwingModifier):org.jetbrains.compose.swing.modifier.SwingModifier
+*f:com.intellij.platform.compose.swing.components.ActionToolbarKt
+- *sf:ActionToolbar(com.intellij.openapi.actionSystem.ActionManager,com.intellij.openapi.actionSystem.ActionGroup,java.lang.String,org.jetbrains.compose.swing.modifier.SwingModifier,org.jetbrains.compose.swing.style.SwingStyle,java.lang.Object,I,androidx.compose.runtime.Composer,I,I):V
 *f:com.intellij.platform.compose.swing.components.ComboBoxKt
 - *sf:ComboBox(kotlin.reflect.KClass,java.util.List,java.lang.Object,kotlin.jvm.functions.Function1,org.jetbrains.compose.swing.modifier.SwingModifier,org.jetbrains.compose.swing.style.SwingStyle,kotlin.jvm.functions.Function4,androidx.compose.runtime.Composer,I,I):V
 *f:com.intellij.platform.compose.swing.components.CommentKt
@@ -105,6 +108,14 @@
 *f:com.intellij.platform.compose.swing.components.FormScope$ComposeDefaultImpls
 - sf:FormGroup$default(java.lang.String,Z,kotlin.jvm.functions.Function3,com.intellij.platform.compose.swing.components.FormScope,androidx.compose.runtime.Composer,I,I):V
 - sf:FormRow$default(java.lang.String,java.lang.String,Z,com.intellij.platform.compose.swing.components.FormGap,com.intellij.platform.compose.swing.components.FormGap,com.intellij.platform.compose.swing.components.FormLabelPosition,I,kotlin.jvm.functions.Function3,com.intellij.platform.compose.swing.components.FormScope,androidx.compose.runtime.Composer,I,I):V
+*f:com.intellij.platform.compose.swing.components.HtmlPaneKt
+- *sf:HtmlPane(java.lang.String,org.jetbrains.compose.swing.modifier.SwingModifier,org.jetbrains.compose.swing.style.SwingStyle,com.intellij.ui.components.JBHtmlPaneStyleConfiguration,com.intellij.ui.components.JBHtmlPaneConfiguration,androidx.compose.runtime.Composer,I,I):V
+*f:com.intellij.platform.compose.swing.components.IconButtonDefaults
+- sf:$stable:I
+- sf:INSTANCE:com.intellij.platform.compose.swing.components.IconButtonDefaults
+- sf:IconInset:I
+*f:com.intellij.platform.compose.swing.components.IconButtonKt
+- *sf:IconButton(javax.swing.Icon,java.lang.String,kotlin.jvm.functions.Function1,org.jetbrains.compose.swing.modifier.SwingModifier,org.jetbrains.compose.swing.style.SwingStyle,Z,I,I,androidx.compose.runtime.Composer,I,I):V
 *f:com.intellij.platform.compose.swing.components.LinkKt
 - *sf:ActionLink(java.lang.String,kotlin.jvm.functions.Function0,org.jetbrains.compose.swing.modifier.SwingModifier,org.jetbrains.compose.swing.style.SwingStyle,androidx.compose.runtime.Composer,I,I):V
 - *sf:BrowserLink(java.lang.String,java.lang.String,org.jetbrains.compose.swing.modifier.SwingModifier,org.jetbrains.compose.swing.style.SwingStyle,androidx.compose.runtime.Composer,I,I):V
@@ -144,14 +155,21 @@
 - *sf:getActionLinks():org.jetbrains.compose.swing.style.NestedStyleKey
 - *sf:linkIcon(com.intellij.platform.compose.swing.components.style.ActionLinkStyleScope):V
 - *sf:visited(com.intellij.platform.compose.swing.components.style.ActionLinkStyleScope,Z):V
+*:com.intellij.platform.compose.swing.components.style.ActionToolbarStyleScope
+- org.jetbrains.compose.swing.style.SwingComponentStyleScope
 *f:com.intellij.platform.compose.swing.components.style.ComponentStylesKt
+- *sf:getActionToolbars():org.jetbrains.compose.swing.style.NestedStyleKey
 - *sf:getComments():org.jetbrains.compose.swing.style.NestedStyleKey
 - *sf:getFormPanels():org.jetbrains.compose.swing.style.NestedStyleKey
+- *sf:getIconButtons():org.jetbrains.compose.swing.style.NestedStyleKey
 - *sf:getOptionButtons():org.jetbrains.compose.swing.style.NestedStyleKey
 - *sf:getSearchTextFields():org.jetbrains.compose.swing.style.NestedStyleKey
 - *sf:getSegmentedButtons():org.jetbrains.compose.swing.style.NestedStyleKey
 - *sf:getThreeStateCheckBoxes():org.jetbrains.compose.swing.style.NestedStyleKey
 - *sf:getTitledSeparators():org.jetbrains.compose.swing.style.NestedStyleKey
+- *sf:reservePlaceAutoPopupIcon(com.intellij.platform.compose.swing.components.style.ActionToolbarStyleScope,Z):V
+- *sf:textEditorBackground(com.intellij.platform.compose.swing.components.style.SearchTextFieldStyleScope,java.awt.Color):V
+- *sf:textEditorOpaque(com.intellij.platform.compose.swing.components.style.SearchTextFieldStyleScope,Z):V
 *e:com.intellij.platform.compose.swing.components.style.Outline
 - java.lang.Enum
 - sf:ERROR:com.intellij.platform.compose.swing.components.style.Outline
@@ -162,3 +180,7 @@
 *f:com.intellij.platform.compose.swing.components.style.OutlineKt
 - *sf:errorOutline(org.jetbrains.compose.swing.style.SwingComponentStyleScope,Z):V
 - *sf:outline(org.jetbrains.compose.swing.style.SwingComponentStyleScope,com.intellij.platform.compose.swing.components.style.Outline):V
+*:com.intellij.platform.compose.swing.components.style.SearchTextFieldStyleScope
+- org.jetbrains.compose.swing.style.SwingComponentStyleScope
+*f:com.intellij.platform.compose.swing.modifier.ActionShortcutsKt
+- *sf:actionShortcuts(org.jetbrains.compose.swing.modifier.SwingModifier,java.util.List):org.jetbrains.compose.swing.modifier.SwingModifier

@@ -51,9 +51,10 @@ public fun JBPopupFactory.createComposeSwingPopup(
   content: @Composable ConstrainedScope.() -> Unit,
 ): JBPopup {
   val host = ComposeSwingPopupHost(positionProvider)
+  host.dataProvider = dataProvider
   val composition = host.setContentWithOwnRecomposer(content)
   val created = try {
-    createComponentPopupBuilder(host.withData(dataProvider), null).apply(configure).createPopup()
+    createComponentPopupBuilder(host, null).apply(configure).createPopup()
   }
   catch (e: Throwable) {
     Disposer.dispose(composition)
@@ -90,8 +91,9 @@ public fun composeSwingPopupContent(
   content: @Composable ConstrainedScope.() -> Unit,
 ): JComponent {
   val host = ComposeSwingPanel()
+  host.dataProvider = dataProvider
   Disposer.register(parentDisposable, host.setContentWithOwnRecomposer(content))
-  return host.withData(dataProvider)
+  return host
 }
 
 /** Calculates where a popup of [createComposeSwingPopup] goes on the screen. */
@@ -237,8 +239,6 @@ private class AnchorTrackingPopup(
   }
 }
 
-private fun ComposeSwingPanel.withData(dataProvider: UiDataProvider?): JComponent =
-  if (dataProvider == null) this else UiDataProvider.wrapComponent(this, dataProvider)
 
 /** Gives the popup the preferred size of [host], the size of its content, and places it by [positionProvider]. */
 private fun JBPopup.followContent(host: ComposeSwingPopupHost, positionProvider: PopupPositionProvider?) {

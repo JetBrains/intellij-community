@@ -5,13 +5,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.intellij.ide.DataManager
+import com.intellij.ide.impl.HeadlessDataManager
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.actionSystem.DataKey
+import com.intellij.openapi.actionSystem.UiDataProvider
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.util.Disposer
 import com.intellij.platform.compose.swing.components.Comment
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.ui.WidthBasedLayout
 import kotlinx.coroutines.Dispatchers
 import org.jetbrains.compose.swing.components.Label
 import org.jetbrains.compose.swing.components.button.Button
@@ -43,6 +48,7 @@ import javax.swing.JLabel
 import javax.swing.JPanel
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
@@ -419,6 +425,22 @@ class ComposeSwingPanelTest {
     assertFalse(panel.awaitsAWindow)
   }
 
+  /** A data provider does not wrap the host, so an IDE layout still finds the [WidthBasedLayout] of the host. */
+  @Test
+  fun aHostWithADataProviderGivesItsDataAndKeepsWidthBasedLayout() = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val parent = Disposer.newDisposable("host")
+    try {
+      val panel = composeSwingPanel(parent, dataProvider = UiDataProvider { it[KEY] = "value" }) { Label("data") }
+      HeadlessDataManager.fallbackToProductionDataManager(parent)
+
+      assertIs<WidthBasedLayout>(panel)
+      assertEquals("value", DataManager.getInstance().getDataContext(panel).getData(KEY))
+    }
+    finally {
+      Disposer.dispose(parent)
+    }
+  }
+
   private fun withComposedPanel(content: @Composable ConstrainedScope.() -> Unit, assertions: (ComposeSwingPanel) -> Unit) {
     val panel = ComposeSwingPanel()
     val composition = panel.setContentWithOwnRecomposer(content)
@@ -445,6 +467,7 @@ class ComposeSwingPanelTest {
 
 
   private companion object {
+    val KEY: DataKey<String> = DataKey.create("compose.swing.panel.test")
     const val LONG_TEXT: String =
       "A comment long enough to wrap: it says what the option does, when it applies, and what happens to the " +
       "projects that already use it, so it takes more than one line at a narrow width."

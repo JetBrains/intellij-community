@@ -13,6 +13,7 @@ import com.intellij.openapi.util.Disposer
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.ui.WidthBasedLayout
 import com.intellij.ui.awt.RelativePoint
 import com.intellij.util.ui.UIUtil
 import kotlinx.coroutines.Dispatchers
@@ -21,6 +22,7 @@ import org.jetbrains.compose.swing.foundation.layout.Alignment
 import org.jetbrains.compose.swing.foundation.layout.height
 import org.jetbrains.compose.swing.foundation.layout.width
 import org.jetbrains.compose.swing.modifier.SwingModifier
+import org.jetbrains.compose.swing.node.SwingNode
 import org.junit.jupiter.api.Test
 import java.awt.Container
 import java.awt.Dimension
@@ -185,6 +187,27 @@ class ComposeSwingPopupTest {
 
     assertTrue(disposed, "disposing a positioned popup must dispose its composition")
     assertNull(host.anchor, "disposing a positioned popup must clear the tracked anchor")
+  }
+
+  @Test
+  fun aContentForAPlatformPopupWithDataKeepsWidthBasedLayout(
+    @TestDisposable testRootDisposable: Disposable,
+  ) = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val parent = PopupParentDisposable()
+    Disposer.register(testRootDisposable, parent)
+    try {
+      val content = composeSwingPopupContent(parent, dataProvider = UiDataProvider { it[KEY] = "value" }) {
+        SwingNode(factory = { WrappingPanel(WIDTH) { width -> WIDTH * HEIGHT / width.coerceAtLeast(1) } })
+      }
+      HeadlessDataManager.fallbackToProductionDataManager(parent)
+
+      assertEquals(WIDTH, WidthBasedLayout.getPreferredWidth(content))
+      assertEquals(HEIGHT * 2, WidthBasedLayout.getPreferredHeight(content, WIDTH / 2))
+      assertEquals("value", DataManager.getInstance().getDataContext(content).getData(KEY))
+    }
+    finally {
+      Disposer.dispose(parent)
+    }
   }
 
   /** The text of every label in this container, which is what the popup reads before it shows. */

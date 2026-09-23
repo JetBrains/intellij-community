@@ -4,6 +4,7 @@ package com.intellij.platform.compose.swing.components
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import com.intellij.platform.compose.swing.components.style.SearchTextFieldKind
+import com.intellij.platform.compose.swing.components.style.SearchTextFieldStyleScope
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.NonNls
 import org.jetbrains.compose.swing.modifier.SwingModifier
@@ -16,7 +17,6 @@ import javax.swing.event.DocumentEvent
 import javax.swing.event.DocumentListener
 import javax.swing.text.Document
 import com.intellij.ui.SearchTextField as IdeaSearchTextField
-import org.jetbrains.compose.swing.style.SwingComponentStyleScope
 import org.jetbrains.compose.swing.style.SwingStyle
 import org.jetbrains.compose.swing.style.styleable
 
@@ -44,7 +44,7 @@ public fun SearchTextField(
   text: String,
   onTextChange: (String) -> Unit,
   modifier: SwingModifier = SwingModifier,
-  style: SwingStyle<SwingComponentStyleScope> = SwingStyle,
+  style: SwingStyle<SearchTextFieldStyleScope> = SwingStyle,
   historyPropertyName: @NonNls String? = null,
 ) {
   // The field's own content, mirrored: writing [text] onto the field raises the same document events an

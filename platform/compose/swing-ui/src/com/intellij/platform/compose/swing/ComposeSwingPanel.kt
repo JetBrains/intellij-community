@@ -4,13 +4,14 @@ package com.intellij.platform.compose.swing
 import androidx.compose.runtime.Composable
 import com.intellij.internal.inspector.UiInspectorUtil
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.actionSystem.DataSink
+import com.intellij.openapi.actionSystem.UiDataProvider
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.Key
 import com.intellij.ui.ClientProperty
 import com.intellij.ui.JBColor
 import com.intellij.ui.WidthBasedLayout
-import kotlinx.coroutines.DisposableHandle
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.compose.swing.annotations.InternalSwingUiApi
 import org.jetbrains.compose.swing.core.SwingRecomposer
@@ -65,9 +66,11 @@ import javax.swing.SwingUtilities
 @ApiStatus.Experimental
 public fun composeSwingPanel(
   parentDisposable: Disposable,
+  dataProvider: UiDataProvider? = null,
   content: @Composable ConstrainedScope.() -> Unit,
 ): JComponent {
   val panel = ComposeSwingPanel()
+  panel.dataProvider = dataProvider
   val handle = panel.setContent(content = content)
   Disposer.register(parentDisposable, Disposable { handle.dispose() })
   return panel
@@ -116,7 +119,9 @@ internal fun ConstrainedPanel.setContentWithOwnRecomposer(content: @Composable C
 }
 
 @ApiStatus.Internal
-public open class ComposeSwingPanel : ConstrainedPanel, WidthBasedLayout {
+public open class ComposeSwingPanel : ConstrainedPanel, WidthBasedLayout, UiDataProvider {
+  internal var dataProvider: UiDataProvider? = null
+
   public constructor() : super()
 
   /** A host whose top-level composables [measurePolicy] measures and places. */
@@ -127,6 +132,10 @@ public open class ComposeSwingPanel : ConstrainedPanel, WidthBasedLayout {
     isOpaque = true
     background = JBColor.PanelBackground
     registerCreationStacktrace()
+  }
+
+  override fun uiDataSnapshot(sink: DataSink) {
+    dataProvider?.let { sink.uiDataSnapshot(it) }
   }
 
   override fun getPreferredWidth(): Int = maxIntrinsicWidth(Constraints.Infinity)
