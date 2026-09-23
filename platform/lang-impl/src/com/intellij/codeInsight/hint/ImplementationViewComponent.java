@@ -15,7 +15,6 @@ import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.actionSystem.CommonShortcuts;
 import com.intellij.openapi.actionSystem.CompositeShortcutSet;
 import com.intellij.openapi.actionSystem.DefaultActionGroup;
-import com.intellij.openapi.actionSystem.ex.ActionUtil;
 import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.editor.EditorFactory;
 import com.intellij.openapi.editor.EditorKind;
@@ -142,7 +141,7 @@ public final class ImplementationViewComponent extends JPanel {
       return null;
     });
     mySwitcher.setIndex(index);
-    myToolbar = mySwitcher.createToolbar(createGearActionButton());
+    myToolbar = mySwitcher.createToolbar(createToolbarActions());
 
     setPreferredSize(JBUI.size(600, 400));
 
@@ -203,29 +202,16 @@ public final class ImplementationViewComponent extends JPanel {
     });
   }
 
-  private DefaultActionGroup createGearActionButton() {
-    DefaultActionGroup gearActions = new DefaultActionGroup() {
-      @Override
-      public void update(@NotNull AnActionEvent e) {
-        super.update(e);
-        e.getPresentation().setIcon(AllIcons.Actions.More);
-        e.getPresentation().putClientProperty(ActionUtil.HIDE_DROPDOWN_ICON, Boolean.TRUE);
-      }
-
-      @Override
-      public @NotNull ActionUpdateThread getActionUpdateThread() {
-        return ActionUpdateThread.BGT;
-      }
-    };
-    gearActions.setPopup(true);
+  private DefaultActionGroup createToolbarActions() {
+    DefaultActionGroup actions = new DefaultActionGroup();
     EditSourceActionBase edit = new EditSourceAction();
     edit.registerCustomShortcutSet(new CompositeShortcutSet(CommonShortcuts.getEditSource(), CommonShortcuts.ENTER), this);
-    gearActions.add(edit);
+    actions.add(edit);
 
     ShowInFindWindowAction showInWindow = new ShowInFindWindowAction();
-    gearActions.add(showInWindow);
+    actions.add(showInWindow);
 
-    return gearActions;
+    return actions;
   }
 
   private  void updateSingleEntryLabel(VirtualFile virtualFile) {
@@ -643,4 +629,3 @@ public final class ImplementationViewComponent extends JPanel {
     return PsiUtilCore.toPsiElementArray(result);
   }
 }
-

@@ -137,6 +137,8 @@ public class HighlightInfo implements Segment, ErrorStripeTooltipObject {
   public final int startOffset;
   public final int endOffset;
 
+  private @Unmodifiable @Nullable List<HighlightInfo> parentHighlightInfos;
+
   /**
    * @deprecated use {@link #findRegisteredQuickFix(BiFunction)} instead
    */
@@ -1460,9 +1462,21 @@ public class HighlightInfo implements Segment, ErrorStripeTooltipObject {
         newStore = newStore.withHighlighter(anchorInfo.getHighlighter());
       }
       newInfo.offsetStore = newStore;
+      newInfo.parentHighlightInfos = List.copyOf(infos);
       return newInfo;
     }
   }
+
+  /**
+   * Returns the infos that {@link #createComposite} merged into this info, in their original order.
+   * Returns null if this info is not a composite.
+   */
+  @ApiStatus.Internal
+  @Contract(pure = true)
+  public @Unmodifiable @Nullable List<HighlightInfo> getParentHighlightInfos() {
+    return parentHighlightInfos;
+  }
+
   /** Joins the descriptions of {@code infos}. A repeated description appears once. */
   private static @Nullable @NlsSafe String createCompositeDescription(@NotNull List<? extends HighlightInfo> infos) {
     StringBuilder description = new StringBuilder();

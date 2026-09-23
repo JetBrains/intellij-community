@@ -5,11 +5,7 @@ package com.intellij.lang.documentation.ide.ui
 
 import com.intellij.codeInsight.documentation.CornerAwareScrollPaneLayout
 import com.intellij.codeInsight.documentation.DocumentationManager
-import com.intellij.icons.AllIcons
 import com.intellij.openapi.Disposable
-import com.intellij.openapi.actionSystem.ActionGroup
-import com.intellij.openapi.actionSystem.ActionManager
-import com.intellij.openapi.actionSystem.ActionPlaces
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.text.HtmlChunk
@@ -30,15 +26,6 @@ internal const val DEFAULT_UI_RESPONSE_TIMEOUT: Long = 300
 internal val FORCED_WIDTH: Key<Int> = Key.create("WidthBasedLayout.width")
 
 internal typealias UISnapshot = () -> Unit
-
-internal fun toolbarComponent(actions: ActionGroup, contextComponent: JComponent): JComponent {
-  val toolbar = ActionManager.getInstance().createActionToolbar(ActionPlaces.JAVADOC_TOOLBAR, actions, true).also {
-    it.setSecondaryActionsIcon(AllIcons.Actions.More, true)
-    it.setTargetComponent(contextComponent)
-    it.setReservePlaceAutoPopupIcon(false)
-  }
-  return toolbar.component
-}
 
 fun scrollPaneWithCorner(parent: Disposable, scrollPane: JScrollPane, corner: JComponent): JComponent {
   val defaultLayout = scrollPane.layout

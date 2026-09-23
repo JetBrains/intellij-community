@@ -1,6 +1,7 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.codeInsight.documentation
 
+import com.intellij.codeInsight.hint.PopupLayoutConstraints
 import com.intellij.lang.documentation.DocumentationMarkup.CLASS_BOTTOM
 import com.intellij.lang.documentation.DocumentationMarkup.CLASS_CONTENT
 import com.intellij.lang.documentation.DocumentationMarkup.CLASS_DEFINITION
@@ -11,6 +12,7 @@ import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.components.service
 import com.intellij.openapi.module.ModuleTypeManager
 import com.intellij.openapi.module.UnknownModuleType
+import com.intellij.openapi.util.TextRange
 import com.intellij.ui.ColorUtil
 import com.intellij.ui.components.JBHtmlPane
 import com.intellij.ui.components.JBHtmlPaneStyleConfiguration
@@ -32,13 +34,12 @@ import org.jsoup.parser.TagSet
 import org.jsoup.select.QueryParser
 import java.util.function.Function
 import javax.swing.Icon
+import javax.swing.text.html.HTML
+import javax.swing.text.html.HTMLDocument
 import javax.swing.text.html.StyleSheet
 
 @ApiStatus.Internal
 object DocumentationHtmlUtil {
-
-  @JvmStatic
-  val settingsButtonPadding: Int get() = 9
 
   // hand-picked padding for HTML layout
   @JvmStatic
@@ -61,13 +62,16 @@ object DocumentationHtmlUtil {
   val docPopupPreferredMaxWidth: Int get() = 500
 
   @JvmStatic
-  val docPopupMinWidth: Int get() = 300
+  val docPopupMinWidth: Int get() = PopupLayoutConstraints.MIN_WIDTH
 
   @JvmStatic
-  val docPopupMaxWidth: Int get() = 900
+  val docPopupCodeOnlyMinWidth: Int get() = PopupLayoutConstraints.CODE_ONLY_MIN_WIDTH
 
   @JvmStatic
-  val docPopupMaxHeight: Int get() = 500
+  val docPopupMaxWidth: Int get() = PopupLayoutConstraints.MAX_WIDTH
+
+  @JvmStatic
+  val docPopupMaxHeight: Int get() = PopupLayoutConstraints.DOCUMENTATION_MAX_HEIGHT
 
   @JvmStatic
   val lookupDocPopupWidth: Int get() = 450
@@ -92,6 +96,16 @@ object DocumentationHtmlUtil {
   }
 
   @JvmStatic
+  fun findLink(document: javax.swing.text.Document, href: String): TextRange? {
+    val links = (document as? HTMLDocument)?.getIterator(HTML.Tag.A) ?: return null
+    while (links.isValid) {
+      if (links.attributes.getAttribute(HTML.Attribute.HREF) == href) return TextRange(links.startOffset, links.endOffset)
+      links.next()
+    }
+    return null
+  }
+
+  @JvmStatic
   fun parseHtml(@Nls html: String): Document =
     Jsoup.parse(html, Parser.htmlParser().tagSet(ApplicationManager.getApplication().service<JBHtmlPane.ImplService>().jsoupCustomTagSet as TagSet))
 
@@ -100,12 +114,16 @@ object DocumentationHtmlUtil {
     getDocumentationPaneAdditionalCssRules { JBUIScale.scale(it) }
 
   @JvmStatic
-  fun getDocumentationPaneAdditionalCssRules(scaleFunction: Function<Int, Int>): StyleSheet {
+  fun getDocumentationPaneAdditionalCssRules(scaleFunction: Function<Int, Int>): StyleSheet =
+    getDocumentationPaneAdditionalCssRules(scaleFunction, false)
+
+  @JvmStatic
+  fun getDocumentationPaneAdditionalCssRules(scaleFunction: Function<Int, Int>, inPopup: Boolean): StyleSheet {
     val linkColor = ColorUtil.toHtmlColor(JBUI.CurrentTheme.Link.Foreground.ENABLED)
     val sectionColor = ColorUtil.toHtmlColor(JBUI.CurrentTheme.Tooltip.grayedForeground())
 
     // When updating styles here, consider updating styles in DocRenderer#getStyleSheet
-    val contentOuterPadding = scaleFunction.apply(contentOuterPadding)
+    val contentOuterPadding = scaleFunction.apply(if (inPopup) PopupLayoutConstraints.DOCUMENTATION_PADDING else contentOuterPadding)
     val beforeSpacing = scaleFunction.apply(spaceBeforeParagraph)
     val afterSpacing = scaleFunction.apply(spaceAfterParagraph)
     val contentInnerPadding = scaleFunction.apply(contentInnerPadding)
@@ -135,7 +153,8 @@ object DocumentationHtmlUtil {
       """.trimIndent() + DocumentationCssProvider.EP_NAME.extensionList.joinToString(separator = "\n", prefix = "\n") {
       it.generateCss(scaleFunction, false)
     }
-    return StyleSheetUtil.loadStyleSheet(result)
+    val popupRules = if (inPopup) "p, li p, li p-implied { line-height: ${scaleFunction.apply(PopupLayoutConstraints.DOCUMENTATION_LINE_HEIGHT)}px; }" else ""
+    return StyleSheetUtil.loadStyleSheet(result + popupRules)
   }
 
   @JvmStatic

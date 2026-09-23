@@ -3,8 +3,6 @@ package com.intellij.lang.documentation.ide.ui
 
 sealed interface PopupUpdateEvent {
 
-  data object ToolbarSizeChanged : PopupUpdateEvent
-
   data object FontChanged : PopupUpdateEvent
 
   data object RestoreSize : PopupUpdateEvent

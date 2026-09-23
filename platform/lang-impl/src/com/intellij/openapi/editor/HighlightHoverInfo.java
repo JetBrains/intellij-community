@@ -3,116 +3,35 @@ package com.intellij.openapi.editor;
 
 import com.intellij.codeInsight.daemon.impl.HighlightInfo;
 import com.intellij.codeInsight.daemon.impl.tooltips.TooltipActionProvider;
-import com.intellij.codeInsight.hint.LineTooltipRenderer;
-import com.intellij.codeInsight.hint.TooltipGroup;
-import com.intellij.codeInsight.hint.TooltipRenderer;
+import com.intellij.lang.annotation.HighlightSeverity;
 import com.intellij.openapi.application.ReadAction;
-import com.intellij.openapi.editor.ex.EditorMarkupModel;
-import com.intellij.openapi.editor.ex.ErrorStripTooltipRendererProvider;
 import com.intellij.openapi.editor.ex.TooltipAction;
 import com.intellij.openapi.progress.ProcessCanceledException;
 import com.intellij.openapi.project.IndexNotReadyException;
 import com.intellij.openapi.project.Project;
-import com.intellij.openapi.util.Key;
 import com.intellij.openapi.util.NlsContexts.Tooltip;
-import com.intellij.openapi.util.Ref;
-import com.intellij.ui.HintHint;
-import com.intellij.ui.LightweightHint;
-import com.intellij.ui.WidthBasedLayout;
-import com.intellij.ui.popup.AbstractPopup;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 
-import javax.swing.JComponent;
-import java.awt.Point;
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.ArrayList;
+import java.util.List;
 
 import static com.intellij.openapi.editor.EditorMouseHoverPopupManager.LOG;
 
-record HighlightHoverInfo(@Tooltip @NotNull String tooltip, @Nullable TooltipAction tooltipAction) {
-  private static final Key<Boolean> DISABLE_BINDING = Key.create("EditorMouseHoverPopupManager.disable.binding");
-  private static final TooltipGroup EDITOR_INFO_GROUP = new TooltipGroup("EDITOR_INFO_GROUP", 0);
-
-  @Nullable JComponent createHighlightInfoComponent(
-    @NotNull Editor editor,
-    boolean highlightActions,
-    @NotNull PopupBridge popupBridge,
-    boolean requestFocus
-  ) {
-    // the markup model of a projection is empty, so the renderer comes from the host editor
-    Editor markupEditor = editor instanceof EditorProjection projection ? projection.getHostEditor() : editor;
-    ErrorStripTooltipRendererProvider provider = ((EditorMarkupModel)markupEditor.getMarkupModel()).getErrorStripTooltipRendererProvider();
-    TooltipRenderer tooltipRenderer = provider.calcTooltipRenderer(tooltip, tooltipAction, -1);
-    if (!(tooltipRenderer instanceof LineTooltipRenderer)) return null;
-    return createHighlightInfoComponent(editor, (LineTooltipRenderer)tooltipRenderer, highlightActions, popupBridge, requestFocus);
-  }
-
-  private static @Nullable JComponent createHighlightInfoComponent(
-    @NotNull Editor editor,
-    @NotNull LineTooltipRenderer renderer,
-    boolean highlightActions,
-    @NotNull PopupBridge popupBridge,
-    boolean requestFocus
-  ) {
-    Ref<WrapperPanel> wrapperPanelRef = new Ref<>();
-    Ref<LightweightHint> mockHintRef = new Ref<>();
-    HintHint hintHint = new HintHint().setAwtTooltip(true).setRequestFocus(requestFocus).setStatus(HintHint.Status.Info);
-
-    LightweightHint hint = renderer.createHint(editor, new Point(), false, EDITOR_INFO_GROUP, hintHint, highlightActions, false, expand -> {
-      LineTooltipRenderer newRenderer = renderer.createRenderer(renderer.getText(), expand ? 1 : 0);
-      JComponent newComponent = createHighlightInfoComponent(editor, newRenderer, highlightActions, popupBridge, requestFocus);
-      AbstractPopup popup = popupBridge.getPopup();
-      WrapperPanel wrapper = wrapperPanelRef.get();
-      if (newComponent != null && popup != null && wrapper != null) {
-        LightweightHint mockHint = mockHintRef.get();
-        if (mockHint != null) closeHintIgnoreBinding(mockHint);
-        wrapper.setContent(newComponent);
-        EditorMouseHoverPopupManager.getInstance().validatePopupSize(popup);
+record HighlightHoverInfo(@Tooltip @NotNull String tooltip,
+                          @Nullable TooltipAction tooltipAction,
+                          @NotNull HighlightSeverity severity) {
+  static @Unmodifiable @NotNull List<HighlightHoverInfo> highlightHoverInfos(@NotNull Editor editor,
+                                                                            @NotNull List<? extends HighlightInfo> infos) {
+    List<HighlightHoverInfo> result = new ArrayList<>(infos.size());
+    for (HighlightInfo info : infos) {
+      HighlightHoverInfo hoverInfo = highlightHoverInfo(editor, info);
+      if (hoverInfo != null) {
+        result.add(hoverInfo);
       }
-    });
-    if (hint == null) return null;
-    mockHintRef.set(hint);
-    bindHintHiding(hint, popupBridge);
-    JComponent component = hint.getComponent();
-    LOG.assertTrue(component instanceof WidthBasedLayout, "Unexpected type of tooltip component: " + component.getClass());
-    WrapperPanel wrapper = new WrapperPanel(component);
-    wrapperPanelRef.set(wrapper);
-    // emulating LightweightHint+IdeTooltipManager+BalloonImpl - they use the same background
-    wrapper.setBackground(hintHint.getTextBackground());
-    wrapper.setOpaque(true);
-    return wrapper;
-  }
-
-  private static void bindHintHiding(@NotNull LightweightHint hint, @NotNull PopupBridge popupBridge) {
-    AtomicBoolean inProcess = new AtomicBoolean();
-    hint.addHintListener(e -> {
-      if (hint.getUserData(DISABLE_BINDING) == null && inProcess.compareAndSet(false, true)) {
-        try {
-          AbstractPopup popup = popupBridge.getPopup();
-          if (popup != null) {
-            popup.cancel();
-          }
-        }
-        finally {
-          inProcess.set(false);
-        }
-      }
-    });
-    popupBridge.performOnCancel(() -> {
-      if (hint.getUserData(DISABLE_BINDING) == null && inProcess.compareAndSet(false, true)) {
-        try {
-          hint.hide();
-        }
-        finally {
-          inProcess.set(false);
-        }
-      }
-    });
-  }
-
-  private static void closeHintIgnoreBinding(@NotNull LightweightHint hint) {
-    hint.putUserData(DISABLE_BINDING, Boolean.TRUE);
-    hint.hide();
+    }
+    return List.copyOf(result);
   }
 
   static @Nullable HighlightHoverInfo highlightHoverInfo(@NotNull Editor editor, @Nullable HighlightInfo info) {
@@ -128,7 +47,7 @@ record HighlightHoverInfo(@Tooltip @NotNull String tooltip, @Nullable TooltipAct
       TooltipAction tooltipAction = project == null ? null : ReadAction
         .nonBlocking(() -> TooltipActionProvider.calcTooltipAction(info, project, editor))
         .executeSynchronously();
-      return new HighlightHoverInfo(tooltip, tooltipAction);
+      return new HighlightHoverInfo(tooltip, tooltipAction, info.getSeverity());
     }
     catch (IndexNotReadyException ignored) {
     }
@@ -138,6 +57,6 @@ record HighlightHoverInfo(@Tooltip @NotNull String tooltip, @Nullable TooltipAct
     catch (Exception e) {
       LOG.warn(e);
     }
-    return new HighlightHoverInfo(tooltip, null);
+    return new HighlightHoverInfo(tooltip, null, info.getSeverity());
   }
 }

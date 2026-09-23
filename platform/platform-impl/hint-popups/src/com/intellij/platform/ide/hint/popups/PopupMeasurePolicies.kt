@@ -1,62 +1,83 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.platform.ide.hint.popups
 
-import org.jetbrains.compose.swing.foundation.layout.ConstrainedScope
 import org.jetbrains.compose.swing.foundation.layout.Constraints
 import org.jetbrains.compose.swing.foundation.layout.IntrinsicMeasurable
 import org.jetbrains.compose.swing.foundation.layout.IntrinsicMeasureScope
-import org.jetbrains.compose.swing.foundation.layout.LayoutModifierNode
-import org.jetbrains.compose.swing.foundation.layout.LayoutModifierNodeElement
 import org.jetbrains.compose.swing.foundation.layout.Measurable
+import org.jetbrains.compose.swing.foundation.layout.MeasurePolicy
 import org.jetbrains.compose.swing.foundation.layout.MeasureResult
 import org.jetbrains.compose.swing.foundation.layout.MeasureScope
-import org.jetbrains.compose.swing.modifier.SwingModifier
+import org.jetbrains.compose.swing.foundation.layout.constrainHeight
+import org.jetbrains.compose.swing.foundation.layout.constrainWidth
 
-context(scope: ConstrainedScope)
-internal fun SwingModifier.minimumSize(minWidth: Int? = null, minHeight: Int? = null): SwingModifier =
-  with(scope) { layout(MinimumSizeElement(minWidth, minHeight)) }
+internal class VerticalSplitMeasurePolicy(
+  private val splitHeight: (heights: List<Int>, available: Int) -> List<Int>,
+) : MeasurePolicy {
+  override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
+    val width = if (constraints.hasFixedWidth) constraints.minWidth else constraints.constrainWidth(measurables.widestMaxIntrinsicWidth())
 
-private data class MinimumSizeElement(
-  private val minWidth: Int?,
-  private val minHeight: Int?,
-) : LayoutModifierNodeElement<MinimumSizeNode>() {
-  override val name: String get() = "minimumSize"
+    val heights = measurables.map { it.maxIntrinsicHeight(width) }
+    val height = if (constraints.hasFixedHeight) constraints.minHeight else constraints.constrainHeight(heights.sum())
+    val minHeights = measurables.map { it.minIntrinsicHeight(width) }
+    val allotted = enforceMinimumHeights(splitHeight(heights, height), minHeights, height)
 
-  override val declaredValues: Map<String, Any?>
-    get() = mapOf("minWidth" to minWidth, "minHeight" to minHeight)
+    val placeables = measurables.mapIndexed { index, measurable -> measurable.measure(Constraints.fixed(width, allotted[index])) }
 
-  override fun create(): MinimumSizeNode = MinimumSizeNode(minWidth, minHeight)
-
-  override fun update(node: MinimumSizeNode) {
-    node.minWidth = minWidth
-    node.minHeight = minHeight
+    return layout(width, height) {
+      var y = 0
+      for (placeable in placeables) {
+        placeable.place(0, y)
+        y += placeable.height
+      }
+    }
   }
+
+  override fun IntrinsicMeasureScope.minIntrinsicWidth(measurables: List<IntrinsicMeasurable>, height: Int): Int =
+    measurables.widestMinIntrinsicWidth()
+
+  override fun IntrinsicMeasureScope.maxIntrinsicWidth(measurables: List<IntrinsicMeasurable>, height: Int): Int =
+    measurables.widestMaxIntrinsicWidth()
+
+  override fun IntrinsicMeasureScope.minIntrinsicHeight(measurables: List<IntrinsicMeasurable>, width: Int): Int =
+    measurables.sumOf { it.minIntrinsicHeight(width) }
+
+  override fun IntrinsicMeasureScope.maxIntrinsicHeight(measurables: List<IntrinsicMeasurable>, width: Int): Int =
+    measurables.sumOf { it.maxIntrinsicHeight(width) }
 }
 
-private class MinimumSizeNode(
-  var minWidth: Int?,
-  var minHeight: Int?,
-) : LayoutModifierNode() {
-  override fun MeasureScope.measure(measurable: Measurable, constraints: Constraints): MeasureResult {
-    val placeable = measurable.measure(constraints)
-    return layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+private fun enforceMinimumHeights(allotted: List<Int>, minHeights: List<Int>, available: Int): List<Int> {
+  if (allotted.size < 2 || allotted.indices.all { allotted[it] >= minHeights[it] }) return allotted
+  val minTotal = minHeights.sum()
+  if (minTotal >= available) {
+    if (minTotal == 0) return allotted
+    var remaining = available
+    return minHeights.mapIndexed { index, min ->
+      val share = if (index == minHeights.lastIndex) remaining else (available.toLong() * min / minTotal).toInt().coerceIn(0, remaining)
+      remaining -= share
+      share
+    }
   }
-
-  override fun IntrinsicMeasureScope.minIntrinsicWidth(measurable: IntrinsicMeasurable, height: Int): Int {
-    val natural = measurable.minIntrinsicWidth(height)
-    val bound = minWidth ?: return natural
-    return maxOf(natural, minOf(bound, measurable.maxIntrinsicWidth(height)))
+  val result = allotted.toMutableList()
+  var deficit = 0
+  for (i in result.indices) {
+    if (result[i] < minHeights[i]) {
+      deficit += minHeights[i] - result[i]
+      result[i] = minHeights[i]
+    }
   }
-
-  override fun IntrinsicMeasureScope.maxIntrinsicWidth(measurable: IntrinsicMeasurable, height: Int): Int =
-    measurable.maxIntrinsicWidth(height)
-
-  override fun IntrinsicMeasureScope.minIntrinsicHeight(measurable: IntrinsicMeasurable, width: Int): Int {
-    val natural = measurable.minIntrinsicHeight(width)
-    val bound = minHeight ?: return natural
-    return maxOf(natural, minOf(bound, measurable.maxIntrinsicHeight(width)))
+  for (i in result.indices) {
+    if (deficit <= 0) break
+    val slack = result[i] - minHeights[i]
+    if (slack > 0) {
+      val taken = minOf(slack, deficit)
+      result[i] -= taken
+      deficit -= taken
+    }
   }
-
-  override fun IntrinsicMeasureScope.maxIntrinsicHeight(measurable: IntrinsicMeasurable, width: Int): Int =
-    measurable.maxIntrinsicHeight(width)
+  return result
 }
+
+private fun List<IntrinsicMeasurable>.widestMinIntrinsicWidth(): Int = maxOfOrNull { it.minIntrinsicWidth(Int.MAX_VALUE) } ?: 0
+
+private fun List<IntrinsicMeasurable>.widestMaxIntrinsicWidth(): Int = maxOfOrNull { it.maxIntrinsicWidth(Int.MAX_VALUE) } ?: 0

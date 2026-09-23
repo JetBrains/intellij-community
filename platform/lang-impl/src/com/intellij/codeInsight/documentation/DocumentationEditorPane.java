@@ -82,7 +82,7 @@ public abstract class DocumentationEditorPane extends JBHtmlPane implements Disp
               return 0;
             }
             return (int)(pane.getContentsScaleFactor() * num);
-          });
+          }, ((DocumentationEditorPane)pane).isInPopup());
         })
         .extensions(
           CachingAdaptiveImageManagerService.isEnabled()
@@ -92,6 +92,10 @@ public abstract class DocumentationEditorPane extends JBHtmlPane implements Disp
         .build()
     );
     setBackground(BACKGROUND_COLOR);
+  }
+
+  protected boolean isInPopup() {
+    return false;
   }
 
   @Override
@@ -115,8 +119,15 @@ public abstract class DocumentationEditorPane extends JBHtmlPane implements Disp
     super.invalidate();
   }
 
-  @NotNull
-  Dimension getPackedSize(int minWidth, int maxWidth) {
+  @Internal
+  public @NotNull Dimension getPackedSize(int minWidth, int maxWidth) {
+    int width = getPackedWidth(minWidth, maxWidth);
+    int height = getPreferredHeightByWidth(width);
+    return new Dimension(width, height);
+  }
+
+  @Internal
+  public int getPackedWidth(int minWidth, int maxWidth) {
     int width = Math.min(
       Math.max(Math.max(contentsPreferredWidth(), getMinimumSize().width), minWidth),
       maxWidth
@@ -125,8 +136,7 @@ public abstract class DocumentationEditorPane extends JBHtmlPane implements Disp
     if (width < forcedMinWidth) {
       width = forcedMinWidth;
     }
-    int height = getPreferredHeightByWidth(width);
-    return new Dimension(width, height);
+    return width;
   }
 
   private int getPreferredHeightByWidth(int width) {
@@ -156,7 +166,20 @@ public abstract class DocumentationEditorPane extends JBHtmlPane implements Disp
   private int contentsPreferredWidth() {
     int elementsPreferredWidth = new DocumentationPanePreferredWidthProvider(getUI().getRootView(this)).get();
     int preferredContentWidth = getPreferredContentWidth(getDocument().getLength());
-    return Math.max(elementsPreferredWidth, preferredContentWidth);
+    return myContentLayout.contentsPreferredWidth(elementsPreferredWidth, preferredContentWidth);
+  }
+
+  private @NotNull DocumentationContentLayout myContentLayout = DocumentationContentLayout.DEFAULT;
+
+  @Internal
+  public void setContentLayout(@NotNull DocumentationContentLayout contentLayout) {
+    myContentLayout = contentLayout;
+    myCachedPreferredSize = null;
+  }
+
+  @Internal
+  public @NotNull DocumentationContentLayout getContentLayout() {
+    return myContentLayout;
   }
 
   @Internal

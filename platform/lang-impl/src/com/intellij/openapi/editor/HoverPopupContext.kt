@@ -94,12 +94,17 @@ internal class HoverPopupContext(
   }
 
   fun calcInfo(editor: Editor): EditorHoverInfo? {
-    val highlightHoverInfo = HighlightHoverInfo.highlightHoverInfo(editor, getHighlightInfo())
+    val highlightHoverInfos = HighlightHoverInfo.highlightHoverInfos(editor, getHighlightInfos())
     val documentationHoverInfo = documentationHoverInfo(editor)
-    if (highlightHoverInfo == null && documentationHoverInfo == null) {
+    if (highlightHoverInfos.isEmpty() && documentationHoverInfo == null) {
       return null
     }
-    return EditorHoverInfo(highlightHoverInfo, documentationHoverInfo)
+    return EditorHoverInfo(highlightHoverInfos, documentationHoverInfo)
+  }
+
+  private fun getHighlightInfos(): List<HighlightInfo> {
+    val info = getHighlightInfo() ?: return emptyList()
+    return info.parentHighlightInfos ?: listOf(info)
   }
 
   private fun documentationHoverInfo(editor: Editor): DocumentationHoverInfo? {

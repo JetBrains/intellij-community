@@ -77,7 +77,7 @@ class ComponentAreaPopupContextTest {
       doAnswer { popupSize = it.getArgument(0) }.whenever(popup).size = any<Dimension>()
       doAnswer { popupLocation = it.getArgument(0) }.whenever(popup).setLocation(any<Point>())
 
-      context.boundsHandler().updatePopup(popup, true, PopupUpdateEvent.ToolbarSizeChanged)
+      context.boundsHandler().updatePopup(popup, true, PopupUpdateEvent.FontChanged)
 
       assertTrue(popupSize.height < 600, "The popup must shrink to its content")
       val locations = argumentCaptor<Point>()

@@ -14,6 +14,7 @@
     <module name="intellij.platform.ide.core"/>
     <module name="intellij.platform.ide.impl"/>
     <module name="intellij.platform.lang"/>
+    <module name="intellij.platform.lang.impl"/>
     <module name="intellij.platform.projectModel"/>
     <module name="intellij.platform.statistics"/>
     <module name="intellij.platform.util.ui"/>
@@ -22,5 +23,9 @@
   <extensions defaultExtensionNs="com.intellij">
     <applicationService serviceInterface="com.intellij.codeInsight.hint.LineTooltipHintFactory"
                         serviceImplementation="com.intellij.platform.ide.hint.popups.diagnostics.LineTooltipHintFactoryImpl"/>
+    <applicationService serviceInterface="com.intellij.lang.documentation.ide.ui.DocumentationPopupComponentFactory"
+                        serviceImplementation="com.intellij.platform.ide.hint.popups.documentation.DocumentationPopupComponentFactoryImpl"/>
+    <applicationService serviceInterface="com.intellij.openapi.editor.HoverPopupComponentFactory"
+                        serviceImplementation="com.intellij.platform.ide.hint.popups.hover.HoverPopupComponentFactoryImpl"/>
   </extensions>
 </idea-plugin>

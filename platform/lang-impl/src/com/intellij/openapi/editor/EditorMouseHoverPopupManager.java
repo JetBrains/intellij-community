@@ -67,6 +67,7 @@ import javax.swing.MenuSelectionManager;
 import java.awt.AWTEvent;
 import java.awt.Component;
 import java.awt.Dimension;
+import java.awt.Insets;
 import java.awt.KeyboardFocusManager;
 import java.awt.Rectangle;
 import java.awt.Window;
@@ -153,7 +154,19 @@ public class EditorMouseHoverPopupManager implements Disposable {
 
   void validatePopupSize(@NotNull AbstractPopup popup) {
     JComponent component = popup.getComponent();
-    if (component != null) popup.setSize(component.getPreferredSize());
+    if (component != null) {
+      updateMinimumSize(popup);
+      popup.setSize(component.getPreferredSize());
+      popup.moveToFitScreen();
+    }
+  }
+
+  private static void updateMinimumSize(@NotNull AbstractPopup popup) {
+    Insets insets = popup.getContent().getInsets();
+    Dimension minimumSize = popup.getComponent().getMinimumSize();
+    int width = minimumSize.width + insets.left + insets.right;
+    int height = minimumSize.height + insets.top + insets.bottom;
+    popup.setMinimumSize(new Dimension(width, height));
   }
 
   private void handleMouseMoved(@NotNull EditorMouseEvent e) {
@@ -407,6 +420,7 @@ public class EditorMouseHoverPopupManager implements Disposable {
       .setRequestFocus(requestFocus)
       .setModalContext(false)
       .createPopup();
+    updateMinimumSize(popup);
     popupBridge.setPopup(popup);
     return popup;
   }

@@ -2,15 +2,9 @@
 package com.intellij.lang.documentation.ide.ui
 
 import com.intellij.codeInsight.CodeInsightBundle
-import com.intellij.codeInsight.documentation.DocumentationHtmlUtil
-import com.intellij.codeInsight.documentation.DocumentationHtmlUtil.contentInnerPadding
-import com.intellij.codeInsight.documentation.DocumentationHtmlUtil.contentOuterPadding
-import com.intellij.codeInsight.documentation.DocumentationHtmlUtil.settingsButtonPadding
-import com.intellij.codeInsight.documentation.DocumentationHtmlUtil.spaceBeforeParagraph
 import com.intellij.codeInsight.documentation.DocumentationManager.NEW_JAVADOC_LOCATION_AND_SIZE
 import com.intellij.codeInsight.documentation.ToggleShowDocsOnHoverAction
 import com.intellij.codeInsight.hint.HintManagerImpl.ActionToIgnore
-import com.intellij.codeInsight.hint.LineTooltipRenderer
 import com.intellij.lang.documentation.ide.actions.AdjustFontSizeAction
 import com.intellij.lang.documentation.ide.actions.DOCUMENTATION_POPUP
 import com.intellij.lang.documentation.ide.actions.EDIT_SOURCE_ACTION_ID
@@ -26,6 +20,7 @@ import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
+import com.intellij.openapi.actionSystem.DataSink
 import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.actionSystem.IdeActions
 import com.intellij.openapi.actionSystem.UiDataProvider
@@ -35,13 +30,9 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.DimensionService
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.wm.ToolWindowManager
-import com.intellij.ui.IdeBorderFactory
-import com.intellij.ui.SideBorder
 import com.intellij.ui.popup.AbstractPopup
-import com.intellij.ui.scale.JBUIScale
 import com.intellij.util.ui.EDT
 import com.intellij.util.ui.EmptyIcon
-import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.UIUtil
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -53,12 +44,10 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.launch
-import java.awt.BorderLayout
 import java.awt.event.ComponentAdapter
 import java.awt.event.ComponentEvent
 import java.util.function.Supplier
 import javax.swing.JComponent
-import javax.swing.JPanel
 
 internal class DocumentationPopupUI(
   private val project: Project,
@@ -69,7 +58,9 @@ internal class DocumentationPopupUI(
   val ui: DocumentationUI get() = requireNotNull(_ui) { "already detached" }
   val browser: DocumentationBrowser get() = ui.browser
 
-  val component: JComponent
+  val model: DocumentationPopupModel
+  private val componentFactory = DocumentationPopupComponentFactory.getInstance()
+  val component: JComponent by lazy { componentFactory.createComponent(this, model) }
   val preferableFocusComponent: JComponent get() = ui.editorPane
 
   val coroutineScope: CoroutineScope = CoroutineScope(Job())
@@ -105,36 +96,47 @@ internal class DocumentationPopupUI(
     gearActions.addAll(secondaryActions)
     gearActions.addSeparator()
     gearActions.addAll(primaryActions)
-    val corner = toolbarComponent(DefaultActionGroup(editSourceAction, gearActions), editorPane).apply {
-      border = JBUI.Borders.empty(0, 0, contentOuterPadding - 3, settingsButtonPadding - 5)
-    }
 
-    ui.trackDocumentationCustomStyleChange(this){
+    model = componentFactory.createModel(DocumentationPopupParameters(
+      editorPane = editorPane,
+      toolbarActions = DefaultActionGroup(editSourceAction, gearActions),
+      dataProvider = UiDataProvider { sink ->
+        if (this::myPopup.isInitialized) { // invoked during action update on JComponent.addNotify when myPopup is not yet initialized
+          sink[DOCUMENTATION_POPUP] = myPopup
+        }
+        DataSink.uiDataSnapshot(sink, _ui)
+      },
+      mouseWheelListener = ui.fontSizeWheelListener,
+      editorPanePreferredWidth = ui::editorPanePreferredWidth,
+      editorPanePreferredHeight = ui::editorPanePreferredHeight,
+      definitionToggleCenterY = { target -> _ui?.getLastDefinitionToggleCenterY(target) },
+      onPageChange = { _ui?.selectPage(it) },
+    ))
+    ui.popupModel = model
+
+    ui.trackDocumentationCustomStyleChange(this) {
       if (it != null) {
-        corner.isVisible = !it.customEnabled
+        model.toolbarVisible = !it.customEnabled
       }
     }
 
+    model.background = editorPane.background
     ui.trackDocumentationBackgroundChange(this) {
-      corner.background = it
-    }
-    val pane = DocumentationPopupPane(ui.scrollPane)
-    pane.add(scrollPaneWithCorner(this, ui.scrollPane, corner), BorderLayout.CENTER)
-    pane.add(ui.switcherToolbarComponent, BorderLayout.NORTH)
-    updatePaddings(corner)
-    corner.addComponentListener(object : ComponentAdapter() {
-      override fun componentResized(e: ComponentEvent?) {
-        updatePaddings(corner)
-        popupUpdateFlow.tryEmit(PopupUpdateEvent.ToolbarSizeChanged)
-      }
-    })
-    component = UiDataProvider.wrapComponent(pane) { sink ->
-      if (this::myPopup.isInitialized) { // invoked during action update on JComponent.addNotify when myPopup is not yet initialized
-        sink[DOCUMENTATION_POPUP] = myPopup
-      }
+      model.background = it
     }
 
-    openInToolwindowAction.registerCustomShortcutSet(component, this)
+    val editorPaneListener = object : ComponentAdapter() {
+      override fun componentResized(e: ComponentEvent?) {
+        model.invalidateToolbarPlacement()
+      }
+    }
+    editorPane.addComponentListener(editorPaneListener)
+    Disposer.register(this) {
+      editorPane.removeComponentListener(editorPaneListener)
+    }
+
+    openInToolwindowAction.registerCustomShortcutSet(editorPane, this)
+
     coroutineScope.launch {
       popupUpdateFlow.emitAll(ui.contentSizeUpdates)
     }
@@ -151,10 +153,9 @@ internal class DocumentationPopupUI(
 
   fun jointHover() {
     // TODO ? separate DocumentationJointHoverUI class
-    val bg = UIUtil.getToolTipActionBackground()
-    Disposer.register(this, ui.setTemporaryEditorBackground(bg))
-    component.background = bg
-    component.border = IdeBorderFactory.createBorder(UIUtil.getTooltipSeparatorColor(), SideBorder.TOP)
+    Disposer.register(this, ui.setTemporaryEditorBackground(UIUtil.getToolTipActionBackground()))
+    model.background = ui.editorPane.background
+    model.jointHover = true
   }
 
   fun setPopup(popup: AbstractPopup) {
@@ -171,28 +172,11 @@ internal class DocumentationPopupUI(
     }
   }
 
-  private fun updatePaddings(toolbar: JComponent) {
-    ui.locationLabel.border = JBUI.Borders.empty(
-      2 + spaceBeforeParagraph, LineTooltipRenderer.CONTENT_PADDING,
-      2 + contentOuterPadding, 2 + (toolbar.width / JBUIScale.scale(1f)).toInt())
-    val editorPreferredSize = ui.editorPane.preferredSize
-    val viewPanel = ui.scrollPane.viewport.view as JPanel
-    if (editorPreferredSize.height < toolbar.height * 2
-        && !ui.locationLabel.isVisible
-        && editorPreferredSize.width + toolbar.width > JBUIScale.scale(DocumentationHtmlUtil.docPopupMinWidth)
-    ) {
-      viewPanel.border = JBUI.Borders.emptyRight(
-        (toolbar.width / JBUIScale.scale(1f)).toInt() - contentOuterPadding - contentInnerPadding - 10)
-    }
-    else {
-      viewPanel.border = JBUI.Borders.empty()
-    }
-  }
-
   private fun detachUI(): DocumentationUI {
     EDT.assertIsEdt()
     browser.clearCloseTrigger()
     val ui = ui
+    ui.popupModel = null
     ui.reloadAsDetached()
     _ui = null
     return ui

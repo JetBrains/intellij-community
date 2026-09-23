@@ -37,9 +37,6 @@ import kotlinx.coroutines.launch
 import java.awt.Component
 import java.awt.Dimension
 import java.awt.Rectangle
-import javax.swing.BoundedRangeModel
-import javax.swing.event.ChangeEvent
-import javax.swing.event.ChangeListener
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.max
 import kotlin.math.min
@@ -71,25 +68,24 @@ internal class LookupPopupContext(val lookup: LookupEx) : SecondaryPopupContext(
   }
 
   private fun emitDocContentsScrolledEvents(popup: AbstractPopup, popupUI: DocumentationPopupUI) {
-    var scrollBarPos = 0
+    var scrolled = false
     val project = popupUI.ui.project
     val coroutineScope = popupUI.coroutineScope
-    val model = popupUI.ui.scrollPane.verticalScrollBar.model
-    val changeListener = object : ChangeListener {
-      override fun stateChanged(e: ChangeEvent) {
-        if ((e.source as BoundedRangeModel).value != scrollBarPos) {
-          scrollBarPos = (e.source as BoundedRangeModel).value
-          (e.source as BoundedRangeModel).removeChangeListener(this)
-          coroutineScope.launch {
-            project.messageBus.syncPublisher(DocumentationPopupListener.TOPIC).contentsScrolled()
-          }
+    val model = popupUI.model
+
+    model.onVerticalScroll = { value ->
+      if (!scrolled && value != 0) {
+        scrolled = true
+        model.onVerticalScroll = null
+        coroutineScope.launch {
+          project.messageBus.syncPublisher(DocumentationPopupListener.TOPIC).contentsScrolled()
         }
       }
     }
-    model.addChangeListener(changeListener)
+
     popup.addListener(object: JBPopupListener {
       override fun onClosed(event: LightweightWindowEvent) {
-        model.removeChangeListener(changeListener)
+        model.onVerticalScroll = null
       }
     })
   }

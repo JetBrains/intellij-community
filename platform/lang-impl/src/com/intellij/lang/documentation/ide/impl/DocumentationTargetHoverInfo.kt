@@ -8,6 +8,8 @@ import com.intellij.injected.editor.EditorWindow
 import com.intellij.lang.documentation.ide.IdeDocumentationTargetProvider
 import com.intellij.lang.documentation.ide.impl.DocumentationBrowser.Companion.waitForContent
 import com.intellij.lang.documentation.ide.ui.DEFAULT_UI_RESPONSE_TIMEOUT
+import com.intellij.lang.documentation.ide.ui.DocumentationPopupComponentFactory
+import com.intellij.lang.documentation.ide.ui.DocumentationPopupModel
 import com.intellij.lang.documentation.ide.ui.DocumentationPopupUI
 import com.intellij.lang.documentation.ide.ui.DocumentationUI
 import com.intellij.lang.injection.InjectedLanguageManager
@@ -31,7 +33,6 @@ import com.intellij.ui.popup.AbstractPopup
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import javax.swing.JComponent
 
 internal fun calcTargetDocumentationInfo(project: Project, hostEditor: Editor, hostOffset: Int): DocumentationHoverInfo? {
   ApplicationManager.getApplication().assertIsNonDispatchThread()
@@ -110,9 +111,9 @@ private class DocumentationTargetHoverInfo(
   private val browser: DocumentationBrowser,
 ) : DocumentationHoverInfo {
 
-  override fun showInPopup(project: Project): Boolean = true
+  override fun showInPopup(project: Project): Boolean = DocumentationPopupComponentFactory.getInstanceOrNull() != null
 
-  override fun createQuickDocComponent(editor: Editor, jointPopup: Boolean, bridge: PopupBridge): JComponent {
+  override fun createQuickDocModel(editor: Editor, jointPopup: Boolean, bridge: PopupBridge): DocumentationPopupModel {
     val project = editor.project!!
     val documentationUI = DocumentationUI(project, browser, isPopup = true)
     val popupUI = DocumentationPopupUI(project, documentationUI)
@@ -136,6 +137,6 @@ private class DocumentationTargetHoverInfo(
 
     }
     EditorUtil.disposeWithEditor(editor, popupUI)
-    return popupUI.component
+    return popupUI.model
   }
 }

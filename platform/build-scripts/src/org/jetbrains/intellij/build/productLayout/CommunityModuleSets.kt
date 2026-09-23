@@ -21,7 +21,7 @@ import org.jetbrains.intellij.build.productLayout.LibraryModuleSets.librariesLsp
  * - **xmlRuntime**: the cglib library, for a product that bundles the XML plugin
  * - **externalSystem**: the external system platform, for a product that bundles a build-tool plugin
  * - **composeRuntime**: Compose runtime and Compose Swing, for a product that bundles the Compose plugin
- * - **popups**: the editor hint popups, for a product that adds composeRuntime
+ * - **popups**: the editor hint popups and the documentation popups, for a product that adds composeRuntime
  * - **spellchecker/settingsSync/ml**: one feature with the library it needs
  * - **polySymbols**: the PolySymbols framework, for a product that bundles the XML or the VCS plugin
  * - **ideCommon**: Full IDE common modules
@@ -325,7 +325,7 @@ object CommunityModuleSets {
   }
 
   /**
-   * The editor hint popups, rendered with Compose Swing.
+   * The editor hint popups and the documentation popups, rendered with Compose Swing.
    * The module implements the platform services for these popups, and depends on [composeRuntime].
    * A product that adds [composeRuntime] adds this set too. Without it, the platform shows no such popup.
    */

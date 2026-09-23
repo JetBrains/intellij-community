@@ -2,16 +2,15 @@
 package com.intellij.openapi.editor;
 
 import com.intellij.openapi.project.Project;
+import com.intellij.lang.documentation.ide.ui.DocumentationPopupModel;
 import org.jetbrains.annotations.ApiStatus.Internal;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-
-import javax.swing.JComponent;
 
 @Internal
 public interface DocumentationHoverInfo {
 
   boolean showInPopup(@NotNull Project project);
 
-  @Nullable JComponent createQuickDocComponent(@NotNull Editor editor, boolean jointPopup, @NotNull PopupBridge bridge);
+  @Nullable DocumentationPopupModel createQuickDocModel(@NotNull Editor editor, boolean jointPopup, @NotNull PopupBridge bridge);
 }

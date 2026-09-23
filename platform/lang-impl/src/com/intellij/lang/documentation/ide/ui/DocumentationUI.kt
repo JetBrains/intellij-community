@@ -4,6 +4,7 @@
 package com.intellij.lang.documentation.ide.ui
 
 import com.intellij.codeInsight.CodeInsightBundle
+import com.intellij.codeInsight.documentation.DocumentationContentLayout
 import com.intellij.codeInsight.documentation.DocumentationHintEditorPane
 import com.intellij.codeInsight.documentation.DocumentationHtmlUtil
 import com.intellij.codeInsight.documentation.DocumentationHtmlUtil.lookupDocPopupWidth
@@ -13,9 +14,13 @@ import com.intellij.codeInsight.documentation.DocumentationManager.decorate
 import com.intellij.codeInsight.documentation.DocumentationScrollPane
 import com.intellij.codeInsight.hint.DefinitionSwitcher
 import com.intellij.codeInsight.hint.LineTooltipRenderer
+import com.intellij.codeInsight.hint.PopupLayoutConstraints
 import com.intellij.ide.DataManager
 import com.intellij.lang.documentation.DocumentationImageResolver
+import com.intellij.lang.documentation.DocumentationMarkup.CLASS_BOTTOM
 import com.intellij.lang.documentation.DocumentationMarkup.CLASS_CONTENT
+import com.intellij.lang.documentation.DocumentationMarkup.CLASS_DEFINITION
+import com.intellij.lang.documentation.DocumentationMarkup.CLASS_TOP
 import com.intellij.lang.documentation.ide.actions.PRIMARY_GROUP_ID
 import com.intellij.lang.documentation.ide.actions.registerBackForwardActions
 import com.intellij.lang.documentation.ide.impl.DocumentationBrowser
@@ -34,6 +39,7 @@ import com.intellij.platform.backend.documentation.impl.DocumentationRequest
 import com.intellij.platform.backend.presentation.TargetPresentation
 import com.intellij.platform.ide.documentation.DOCUMENTATION_BROWSER
 import com.intellij.platform.util.coroutines.flow.collectLatestUndispatched
+import com.intellij.ui.ComponentUtil
 import com.intellij.ui.PopupHandler
 import com.intellij.ui.scale.JBUIScale
 import com.intellij.util.ui.EDT
@@ -60,11 +66,13 @@ import org.jetbrains.annotations.Nls
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import java.awt.Color
+import java.awt.Component
 import java.awt.Font
 import java.awt.Rectangle
 import javax.swing.JComponent
 import javax.swing.JLabel
 import javax.swing.JScrollPane
+import javax.swing.SwingUtilities
 
 internal class DocumentationUI(
   val project: Project,
@@ -98,7 +106,25 @@ internal class DocumentationUI(
   private val myContentSizeUpdates = MutableSharedFlow<PopupUpdateEvent>(replay = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
   val contentSizeUpdates: SharedFlow<PopupUpdateEvent> = myContentSizeUpdates.asSharedFlow()
   private val switcher: DefinitionSwitcher<DocumentationRequest>
+  val fontSizeWheelListener: FontSizeMouseWheelListener = FontSizeMouseWheelListener(fontSize)
+  var popupModel: DocumentationPopupModel? = null
+    set(value) {
+      field = value
+
+      if (value == null) {
+        (scrollPane as DocumentationScrollPane).setViewportView(editorPane, locationLabel)
+        if (!useToolwindowBackground) {
+          setFromDocumentationBackground(editorPane.backgroundFlow.value)
+        }
+      }
+
+      updatePopupPages()
+      updatePopupLocation()
+    }
   private var contentKind: ContentKind? = null
+  private var initialDecoratedData: PreviousDecoratedStyle? = null
+  private var packedWidth: Int = -1
+  private val packedHeights = HashMap<Int, Int>()
 
   /**
    * When `true`, [DocumentationPageContent.Empty] skips all UI updates (text, scroll, images)
@@ -110,11 +136,15 @@ internal class DocumentationUI(
 
   init {
     scrollPane = DocumentationScrollPane()
-    editorPane = DocumentationHintEditorPane(project, DocumentationScrollPane.keyboardActions(scrollPane)) {
+    editorPane = DocumentationHintEditorPane(
+      project,
+      DocumentationScrollPane.keyboardActions { ComponentUtil.getParentOfType(JScrollPane::class.java, editorPane) },
+    ) {
       imageResolver?.resolveImage(it)
     }
+    editorPane.setInPopup(isPopup)
     Disposer.register(this, editorPane)
-    scrollPane.addMouseWheelListener(FontSizeMouseWheelListener(fontSize))
+    scrollPane.addMouseWheelListener(fontSizeWheelListener)
     linkHandler = DocumentationLinkHandler.createAndRegister(editorPane, this, ::linkActivated)
     switcher = createSwitcher()
     switcherToolbarComponent = switcher.createToolbar().component.apply {
@@ -168,6 +198,7 @@ internal class DocumentationUI(
     cs.launch(CoroutineName("DocumentationUI font size update"), start = CoroutineStart.UNDISPATCHED) {
       fontSize.updates.collect {
         editorPane.applyFontProps(it)
+        resetPackedSizes()
         myContentSizeUpdates.emit(PopupUpdateEvent.FontChanged)
       }
     }
@@ -179,6 +210,7 @@ internal class DocumentationUI(
   }
 
   fun setBackground(color: Color) {
+    if (popupModel != null) return
     editorPane.parent.background = color
     scrollPane.viewport.background = color
     switcherToolbarComponent.background = color
@@ -255,33 +287,76 @@ internal class DocumentationUI(
       editorPane.applyFontProps(localInitialDecoratedData.fontSize)
     }
     isPopup = false
+    locationLabel.isVisible = !locationLabel.text.isNullOrEmpty()
+    editorPane.setInPopup(false)
+    updateSwitcherVisibility()
   }
+
+  private val outerPadding: Int
+    get() = if (isPopup) PopupLayoutConstraints.DOCUMENTATION_PADDING else DocumentationHtmlUtil.contentOuterPadding
 
   private suspend fun handlePage(page: DocumentationPage) {
     val presentation = page.request.presentation
-    val i = switcher.elements.indexOf(page.request)
-    if (i < 0) {
-      switcher.elements = page.requests.toTypedArray()
-      switcher.index = 0
-    }
-    else {
-      switcher.index = i
-    }
+    switcher.elements = page.requests.toTypedArray()
+    switcher.index = page.requests.indexOf(page.request)
+    updatePopupPages()
     if (!editorPane.isCustomSettingsEnabled) {
       updateSwitcherVisibility()
     }
-    page.contentFlow.collectLatest {
+    page.contentFlow.collectLatestUndispatched {
       handleContent(presentation, it)
     }
+  }
+
+  fun selectPage(index: Int) {
+    if (index !in switcher.elements.indices) return
+
+    switcher.index = index
+    browser.selectRequest(switcher.getCurrentElement())
+  }
+
+  fun editorPanePreferredWidth(): Int {
+    val width = packedWidth
+    if (width >= 0) return width
+
+    return editorPane.getPackedWidth(editorPane.contentLayout.popupMinWidth(), JBUIScale.scale(DocumentationHtmlUtil.docPopupMaxWidth))
+      .also { packedWidth = it }
+  }
+
+  fun editorPanePreferredHeight(width: Int): Int = packedHeights.getOrPut(width) { editorPane.getPackedSize(width, width).height }
+
+  private fun resetPackedSizes() {
+    packedWidth = -1
+    packedHeights.clear()
+  }
+
+  private fun updatePopupLocation() {
+    resetPackedSizes()
+
+    val model = popupModel ?: return
+
+    model.locationText = locationLabel.text
+    model.locationIcon = locationLabel.icon
+    model.locationVisible = locationLabel.isVisible
+    model.bottomPadding = editorPane.contentLayout.bottomPadding()
+    model.contentRevision++
+  }
+
+  private fun updatePopupPages() {
+    val model = popupModel ?: return
+
+    model.pageCount = switcher.elements.size
+    model.pageIndex = switcher.index.coerceIn(0, (switcher.elements.size - 1).coerceAtLeast(0))
   }
 
   fun updateSwitcherVisibility(forceTopMarginDisabled: Boolean = false) {
     val visible = switcher.elements.count() > 1
     switcherToolbarComponent.isVisible = visible
+    val topPadding = if (isPopup) outerPadding else outerPadding - DocumentationHtmlUtil.spaceBeforeParagraph
     editorPane.border =
-      if (forceTopMarginDisabled) JBUI.Borders.emptyTop(DocumentationHtmlUtil.contentOuterPadding - DocumentationHtmlUtil.spaceBeforeParagraph)
+      if (forceTopMarginDisabled) JBUI.Borders.emptyTop(topPadding)
       else JBUI.Borders.emptyTop(
-        if (visible) 0 else DocumentationHtmlUtil.contentOuterPadding - DocumentationHtmlUtil.spaceBeforeParagraph
+        if (visible) 0 else topPadding
       )
   }
 
@@ -374,7 +449,6 @@ internal class DocumentationUI(
       .toString()
   }
 
-  private var initialDecoratedData: PreviousDecoratedStyle? = null
   private fun updateContent(
     text: @Nls String,
     presentation: TargetPresentation?,
@@ -384,12 +458,21 @@ internal class DocumentationUI(
     EDT.assertIsEdt()
     if (editorPane.text == text &&
         locationLabel.text == presentation?.locationText &&
-        locationLabel.icon == presentation?.icon &&
+        locationLabel.icon == presentation?.locationIcon &&
         contentKind == newContentKind) {
       return false
     }
     val oldContentKind = contentKind
     contentKind = newContentKind
+    val blocks = DocumentationHtmlUtil.parseHtml(text).body().children()
+    editorPane.contentLayout = DocumentationContentLayout(
+      codeOnly = isPopup && newContentKind == ContentKind.DocumentationPage && blocks.isNotEmpty() && blocks.all {
+        it.hasClass(CLASS_DEFINITION) || it.hasClass(CLASS_BOTTOM) || it.hasClass(CLASS_TOP)
+      },
+      endsWithDefinitionToggle = blocks.lastOrNull()?.let {
+        it.hasClass(CLASS_DEFINITION) && it.children().lastOrNull()?.hasClass("definition-toggle") == true
+      } == true,
+    )
     editorPane.text = text
     customizePane(decoratedStyle)
     if (presentation?.locationText != null) {
@@ -400,8 +483,11 @@ internal class DocumentationUI(
     }
     else {
       locationLabel.text = ""
-      locationLabel.isVisible = false
+      locationLabel.icon = null
+      locationLabel.toolTipText = null
+      locationLabel.isVisible = isPopup && decoratedStyle?.customEnabled != true && !editorPane.contentLayout.toolbarFitsToggleRow()
     }
+    updatePopupLocation()
     check(myContentUpdates.tryEmit(
       when (newContentKind) {
         ContentKind.InfoMessage -> ContentUpdateKind.InfoMessage
@@ -483,9 +569,16 @@ internal class DocumentationUI(
     }
   }
 
+  fun getLastDefinitionToggleCenterY(target: Component): Int? {
+    if (!editorPane.contentLayout.toolbarFitsToggleRow() || locationLabel.isVisible) return null
+    val link = DocumentationHtmlUtil.findLink(editorPane.document, TOGGLE_EXPANDABLE_DEFINITION) ?: return null
+    val bounds = editorPane.modelToView2D(link.startOffset) ?: return null
+    return SwingUtilities.convertPoint(editorPane, 0, bounds.centerY.toInt(), target).y
+  }
+
   fun uiSnapshot(): UISnapshot {
     EDT.assertIsEdt()
-    val viewRect = scrollPane.viewport.viewRect
+    val viewRect = editorPane.visibleRect
     val highlightedLink = linkHandler.highlightedLink
     return {
       EDT.assertIsEdt()
@@ -500,7 +593,7 @@ internal class DocumentationUI(
   private fun createSwitcher(): DefinitionSwitcher<DocumentationRequest> {
     val requests = browser.page.requests
     return DefinitionSwitcher(requests.toTypedArray(), scrollPane) {
-      browser.resetBrowser(it)
+      browser.selectRequest(it)
     }
   }
 

@@ -13,8 +13,8 @@ import com.intellij.openapi.actionSystem.CustomShortcutSet
 import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.actionSystem.Presentation
 import com.intellij.openapi.actionSystem.ex.ToolbarLabelAction
+import com.intellij.openapi.actionSystem.impl.ActionToolbarImpl
 import com.intellij.ui.components.JBLabel
-import com.intellij.ui.util.preferredHeight
 import com.intellij.ui.util.preferredWidth
 import com.intellij.util.ui.JBUI
 import java.awt.Dimension
@@ -39,23 +39,23 @@ internal class DefinitionSwitcher<T>(
     }
 
   private var maxLabelSize = getMaxLabelSize()
-  private fun jbEmptyBorder() = JBUI.Borders.empty(0, 2)
+  private fun jbEmptyBorder() = JBUI.Borders.empty(0, PopupLayoutConstraints.SWITCHER_LABEL_PADDING)
 
   private fun getMaxLabelSize(): Dimension {
-    val label = JBLabel().withFont(JBUI.Fonts.toolbarFont()).withBorder(jbEmptyBorder())
+    val label = JBLabel().withFont(JBUI.Fonts.label(12f)).withBorder(jbEmptyBorder())
     val maxWidth = (1..elements.size).maxOf {
       label.text = "${it}/${elements.size}"
       label.preferredWidth
     }
-    return Dimension(maxWidth, label.preferredHeight)
+    return Dimension(maxWidth, JBUI.scale(PopupLayoutConstraints.LINE_HEIGHT))
   }
 
   var index: Int = 0
-  fun getCurrentElement() = elements[index]
+  fun getCurrentElement(): T = elements[index]
 
   fun createToolbar(additionalAction: AnAction? = null): ActionToolbar {
     val group = DefaultActionGroup()
-    val back = navigationAction(CodeInsightBundle.messagePointer("quick.definition.back"), AllIcons.Actions.Play_back, -1).apply {
+    val back = navigationAction(CodeInsightBundle.messagePointer("quick.definition.back"), AllIcons.General.ArrowLeft, -1).apply {
       registerCustomShortcutSet(CustomShortcutSet(KeyStroke.getKeyStroke(KeyEvent.VK_LEFT, 0)), component)
     }
     group.add(back)
@@ -67,7 +67,8 @@ internal class DefinitionSwitcher<T>(
       ): JComponent =
         (super.createCustomComponent(presentation, place) as JBLabel).apply {
           border = jbEmptyBorder()
-          horizontalAlignment = SwingConstants.TRAILING
+          font = JBUI.Fonts.label(12f)
+          horizontalAlignment = SwingConstants.CENTER
         }
 
       override fun update(e: AnActionEvent) {
@@ -93,7 +94,7 @@ internal class DefinitionSwitcher<T>(
     })
 
     val forward = navigationAction(CodeInsightBundle.messagePointer("quick.definition.forward"),
-                                   AllIcons.Actions.Play_forward, 1).apply {
+                                   AllIcons.General.ArrowRight, 1).apply {
       registerCustomShortcutSet(CustomShortcutSet(KeyStroke.getKeyStroke(KeyEvent.VK_RIGHT, 0)), component)
     }
     group.add(forward)
@@ -104,6 +105,11 @@ internal class DefinitionSwitcher<T>(
 
     return ActionManager.getInstance().createActionToolbar(NAVIGATION_PLACE, group, true).apply {
       setReservePlaceAutoPopupIcon(false)
+      setMinimumButtonSize(JBUI.size(PopupLayoutConstraints.TOOLBAR_BUTTON_HOVER_SIZE))
+      (this as? ActionToolbarImpl)?.setActionButtonBorder(
+        PopupLayoutConstraints.TOOLBAR_BUTTON_HOVER_INSET,
+        PopupLayoutConstraints.TOOLBAR_BUTTON_HOVER_INSET,
+      )
       targetComponent = component
     }
   }

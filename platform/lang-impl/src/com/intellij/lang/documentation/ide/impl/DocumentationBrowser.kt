@@ -40,7 +40,7 @@ internal class DocumentationBrowser private constructor(
   var closeTrigger: (() -> Unit)? = null
 
   private sealed class BrowserRequest {
-    class Load(val request: DocumentationRequest, val reset: Boolean) : BrowserRequest()
+    class Load(val requests: List<DocumentationRequest>, val request: DocumentationRequest, val reset: Boolean) : BrowserRequest()
 
     object Reload : BrowserRequest()
 
@@ -79,8 +79,12 @@ internal class DocumentationBrowser private constructor(
     load(request, reset = true)
   }
 
-  private fun load(request: DocumentationRequest, reset: Boolean) {
-    check(myRequestFlow.tryEmit(BrowserRequest.Load(request, reset)))
+  fun selectRequest(request: DocumentationRequest) {
+    load(request, reset = true, requests = page.requests)
+  }
+
+  private fun load(request: DocumentationRequest, reset: Boolean, requests: List<DocumentationRequest> = listOf(request)) {
+    check(myRequestFlow.tryEmit(BrowserRequest.Load(requests, request, reset)))
   }
 
   override fun reload() {
@@ -104,13 +108,13 @@ internal class DocumentationBrowser private constructor(
   override val targetPointer: Pointer<out DocumentationTarget> get() = page.request.targetPointer
 
   private suspend fun handleBrowserRequest(request: BrowserRequest): Unit = when (request) {
-    is BrowserRequest.Load -> handleLoadRequest(request.request, request.reset)
+    is BrowserRequest.Load -> handleLoadRequest(request.requests, request.request, request.reset)
     is BrowserRequest.Reload -> page.loadPage()
     is BrowserRequest.Link -> handleLinkRequest(request.url)
     is BrowserRequest.Restore -> handleRestoreRequest(request.snapshot)
   }
 
-  private suspend fun handleLoadRequest(request: DocumentationRequest, reset: Boolean) {
+  private suspend fun handleLoadRequest(requests: List<DocumentationRequest>, request: DocumentationRequest, reset: Boolean) {
     val page = withContext(Dispatchers.EDT) {
       if (reset) {
         myHistory.clear()
@@ -118,7 +122,7 @@ internal class DocumentationBrowser private constructor(
       else {
         myHistory.nextPage()
       }
-      DocumentationPage(listOf(request), project).also {
+      DocumentationPage(requests, project, request).also {
         this@DocumentationBrowser.page = it
       }
     }

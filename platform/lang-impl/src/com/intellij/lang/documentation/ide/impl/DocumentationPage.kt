@@ -25,10 +25,17 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 
-internal class DocumentationPage(val requests: List<DocumentationRequest>, val project: Project) {
+internal class DocumentationPage(
+  val requests: List<DocumentationRequest>,
+  val project: Project,
+  val request: DocumentationRequest = requests.first(),
+) {
+
+  init {
+    require(request in requests)
+  }
 
   private val myContentFlow = MutableStateFlow<DocumentationPageContent?>(null)
-  val request = requests.first()
   val contentFlow: SharedFlow<DocumentationPageContent?> = myContentFlow.asSharedFlow()
   val currentContent: DocumentationPageContent.Content? get() = myContentFlow.value as? DocumentationPageContent.Content
   var expandableDefinition: ExpandableDefinition? = null

@@ -43,6 +43,17 @@ public final class DocumentationHintEditorPane extends DocumentationEditorPane {
   }
 
   private boolean customSettingsEnabled = false;
+  private boolean inPopup;
+
+  public void setInPopup(boolean inPopup) {
+    this.inPopup = inPopup;
+    reloadCssStylesheets();
+  }
+
+  @Override
+  protected boolean isInPopup() {
+    return inPopup;
+  }
 
   @Internal
   public boolean isCustomSettingsEnabled() {
