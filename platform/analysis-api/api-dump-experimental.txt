@@ -3,6 +3,7 @@
 - <init>():V
 - s:conditionalExpressionColonType():com.intellij.codeInsight.ModNavigatorTailType
 - s:dotType():com.intellij.codeInsight.ModNavigatorTailType
+- s:equalsType():com.intellij.codeInsight.ModNavigatorTailType
 - s:humbleSpaceBeforeWordType():com.intellij.codeInsight.ModNavigatorTailType
 - s:insertSpaceType():com.intellij.codeInsight.ModNavigatorTailType
 - f:isApplicable(com.intellij.codeInsight.completion.InsertionContext):Z

@@ -6,6 +6,7 @@ import com.intellij.codeInsight.AutoPopupController;
 import com.intellij.codeInsight.CodeInsightSettings;
 import com.intellij.codeInsight.completion.JavaClassReferenceCompletionContributor;
 import com.intellij.codeInsight.editorActions.TypedHandlerDelegate.Result;
+import com.intellij.java.completion.modcommand.javadoc.JavadocModCompletionItemProvider;
 import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.editor.highlighter.HighlighterIterator;
@@ -223,7 +224,9 @@ public final class JavaTypingSupportImpl extends JavaTypingSupport {
       if (lastElement != null) {
         String lastElementText = lastElement.getText();
         return StringUtil.endsWithChar(lastElementText, '@') ||
-               (CodeInsightSettings.getInstance().JAVADOC_STUB_ON_ENTER && StringUtil.endsWith(lastElementText, "///"));
+               (CodeInsightSettings.getInstance().JAVADOC_STUB_ON_ENTER &&
+                StringUtil.endsWith(lastElementText, "///") &&
+                JavadocModCompletionItemProvider.isStartOfMarkdownComment(lastElement, false));
       }
       return false;
     });

@@ -4,6 +4,7 @@ package com.intellij.codeInsight.completion
 import com.intellij.codeInsight.AnnotationTargetUtil
 import com.intellij.codeInsight.ExceptionUtil
 import com.intellij.codeInsight.lookup.LookupElement
+import com.intellij.java.completion.modcommand.javadoc.JavadocModCompletionItemProvider
 import com.intellij.java.syntax.parser.JavaKeywords
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.UserDataHolder
@@ -120,7 +121,7 @@ private object ExceptionPositionMatcher: LookupPositionMatcher {
   override fun match(position: PsiElement): Boolean {
     return isCatchClausePosition(position) ||
            PreferByKindWeigher.INSIDE_METHOD_THROWS_CLAUSE.accepts(position) ||
-           JavaDocCompletionContributor.THROWS_TAG_EXCEPTION.accepts(position) ||
+           JavadocModCompletionItemProvider.THROWS_TAG_EXCEPTION.accepts(position) ||
            JavaSmartCompletionContributor.AFTER_THROW_NEW.accepts(position)
   }
 

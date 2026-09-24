@@ -124,6 +124,7 @@ import com.intellij.psi.filters.getters.JavaMembersGetter;
 import com.intellij.psi.filters.types.AssignableFromFilter;
 import com.intellij.psi.impl.source.PsiJavaCodeReferenceElementImpl;
 import com.intellij.psi.impl.source.resolve.JavaResolveUtil;
+import com.intellij.psi.javadoc.PsiDocComment;
 import com.intellij.psi.scope.ElementClassFilter;
 import com.intellij.psi.search.GlobalSearchScope;
 import com.intellij.psi.util.PsiTreeUtil;
@@ -508,6 +509,8 @@ public final class JavaCompletionContributor extends CompletionContributor imple
     boolean mayCompleteReference = true;
 
     if (position instanceof PsiIdentifier) {
+      if (isInsideJavadocType(position)) return;
+
       addIdentifierVariants(parameters, position, result, session, matcher);
       if (JavaMemberNameCompletionContributor.INSIDE_TYPE_PARAMS_PATTERN.accepts(position)) {
         session.flushBatchItems();
@@ -777,6 +780,15 @@ public final class JavaCompletionContributor extends CompletionContributor imple
 
   public static boolean isInJavaContext(PsiElement position) {
     return PsiUtilCore.findLanguageFromElement(position).isKindOf(JavaLanguage.INSTANCE);
+  }
+
+  /// Some java PSI elements are used in Javadoc comment, but should not trigger legacy java-related contributor
+  ///
+  /// @return Whether we are inside the Javadoc and do not desire to run the completion contributor running said method
+  public static boolean isInsideJavadocType(PsiElement position) {
+    PsiElement typeElement = PsiTreeUtil.getParentOfType(position, PsiTypeElement.class);
+    if (typeElement == null) return false;
+    return PsiTreeUtil.getParentOfType(typeElement, PsiDocComment.class) != null;
   }
 
   public static void addAllClasses(CompletionParameters parameters, CompletionResultSet result, JavaCompletionSession session) {

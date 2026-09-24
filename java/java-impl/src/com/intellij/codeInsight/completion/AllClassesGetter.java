@@ -179,15 +179,27 @@ public final class AllClassesGetter {
     }
   }
 
+  /// @deprecated use [#processJavaClasses(BaseCompletionParameters, PrefixMatcher, boolean, java.util.function.Consumer)] instead.
+  @Deprecated
   public static void processJavaClasses(final @NotNull CompletionParameters parameters,
                                         final @NotNull PrefixMatcher prefixMatcher,
                                         final boolean filterByScope,
                                         final @NotNull Consumer<? super PsiClass> consumer) {
+    processJavaClasses((BaseCompletionParameters)parameters, prefixMatcher, filterByScope, consumer);
+  }
+
+  public static void processJavaClasses(final @NotNull BaseCompletionParameters parameters,
+                                        final @NotNull PrefixMatcher prefixMatcher,
+                                        final boolean filterByScope,
+                                        final @NotNull java.util.function.Consumer<? super PsiClass> consumer) {
     final PsiElement context = parameters.getPosition();
     final Project project = context.getProject();
     final GlobalSearchScope scope = filterByScope ? context.getContainingFile().getResolveScope() : GlobalSearchScope.allScope(project);
 
-    processJavaClasses(prefixMatcher, project, scope, new LimitedAccessibleClassPreprocessor(parameters, filterByScope, c->{consumer.consume(c); return true;}));
+    processJavaClasses(prefixMatcher, project, scope, new LimitedAccessibleClassPreprocessor(parameters, filterByScope, c -> {
+      consumer.accept(c);
+      return true;
+    }));
   }
 
   public static void processJavaClasses(final @NotNull PrefixMatcher prefixMatcher,

@@ -8,6 +8,7 @@ import com.intellij.codeInsight.lookup.LookupElement;
 import com.intellij.codeInsight.lookup.LookupElementWeigher;
 import com.intellij.codeInsight.lookup.TypedLookupItem;
 import com.intellij.java.completion.modcommand.SameSignatureCallParametersItemProvider;
+import com.intellij.java.completion.modcommand.javadoc.JavadocModCompletionItemProvider;
 import com.intellij.java.syntax.parser.JavaKeywords;
 import com.intellij.openapi.util.Key;
 import com.intellij.patterns.ElementPattern;
@@ -187,7 +188,7 @@ public class PreferByKindWeigher extends LookupElementWeigher {
   static boolean isExceptionPosition(PsiElement position) {
     return IN_CATCH_TYPE.accepts(position) || IN_MULTI_CATCH_TYPE.accepts(position) ||
            INSIDE_METHOD_THROWS_CLAUSE.accepts(position) ||
-           JavaDocCompletionContributor.THROWS_TAG_EXCEPTION.accepts(position);
+           JavadocModCompletionItemProvider.THROWS_TAG_EXCEPTION.accepts(position);
   }
 
   private static @NotNull MyResult preferClassIf(boolean condition) {

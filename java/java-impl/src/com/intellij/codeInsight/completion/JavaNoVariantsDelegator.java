@@ -54,7 +54,10 @@ import static com.intellij.patterns.PsiJavaPatterns.psiElement;
 public final class JavaNoVariantsDelegator extends CompletionContributor implements DumbAware {
   @Override
   public void fillCompletionVariants(final @NotNull CompletionParameters parameters, final @NotNull CompletionResultSet result) {
-    if (ModCompletionItemProvider.modCommandCompletionEnabled()) return;
+    if (ModCompletionItemProvider.modCommandCompletionEnabled() ||
+        JavaCompletionContributor.isInsideJavadocType(parameters.getPosition())) {
+      return;
+    }
     ResultTracker tracker = new ResultTracker(result) {
       @Override
       public void consume(CompletionResult plainResult) {

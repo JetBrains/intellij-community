@@ -17,6 +17,7 @@ import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiWhiteSpace;
 import com.intellij.psi.codeStyle.JavaCodeStyleManager;
+import com.intellij.psi.javadoc.PsiDocComment;
 import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.psi.util.PsiUtilBase;
 import org.jetbrains.annotations.NotNull;
@@ -35,6 +36,8 @@ public final class ShortenFQNamesProcessor implements ModCommandAwareTemplateOpt
     PsiDocumentManager documentManager = PsiDocumentManager.getInstance(project);
     documentManager.commitDocument(document);
     PsiFile file = PsiUtilBase.getPsiFileInModNavigator(navigator);
+    if (isInJavaDoc(file, templateRange.getStartOffset())) return templateRange.getTextRange();
+
     int annotationsBefore = countAnnotationsBefore(file, templateRange.getStartOffset());
     DumbService.getInstance(project).withAlternativeResolveEnabled(
       () -> JavaCodeStyleManager.getInstance(project).shortenClassReferences(file, templateRange.getStartOffset(),
@@ -82,6 +85,10 @@ public final class ShortenFQNamesProcessor implements ModCommandAwareTemplateOpt
     }
     PsiAnnotation annotation = PsiTreeUtil.getParentOfType(leaf, PsiAnnotation.class);
     return annotation != null && annotation.getTextRange().getEndOffset() <= offset ? annotation : null;
+  }
+
+  private static boolean isInJavaDoc(@NotNull PsiFile file, int offset) {
+    return PsiTreeUtil.getParentOfType(file.findElementAt(offset), PsiDocComment.class) != null;
   }
 
   @Override

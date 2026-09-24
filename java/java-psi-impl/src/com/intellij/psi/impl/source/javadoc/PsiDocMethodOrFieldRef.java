@@ -421,11 +421,6 @@ public class PsiDocMethodOrFieldRef extends CompositePsiElement implements PsiDo
     }
 
     @Override
-    public PsiElement @NotNull [] getVariants(){
-      throw new UnsupportedOperationException();
-    }
-
-    @Override
     public boolean isSoft(){
       return false;
     }

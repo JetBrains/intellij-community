@@ -20,8 +20,19 @@
 package com.intellij.lang.java;
 
 import com.intellij.lang.DefaultWordCompletionFilter;
+import com.intellij.psi.JavaDocTokenType;
+import com.intellij.psi.impl.source.tree.JavaDocElementType;
+import com.intellij.psi.tree.IElementType;
+import org.jetbrains.annotations.NotNull;
 
 public final class JavaWordCompletionFilter extends DefaultWordCompletionFilter {
+  @Override
+  public boolean isWordCompletionEnabledIn(@NotNull IElementType element) {
+    if (JavaDocElementType.DOC_COMMENT_TOKENS.contains(element)) return false;
+    if (JavaDocTokenType.ALL_JAVADOC_TOKENS.contains(element)) return element != JavaDocTokenType.DOC_TAG_NAME;
+    return super.isWordCompletionEnabledIn(element);
+  }
+
   @Override
   public boolean isWordCompletionInDumbModeEnabled() {
     return false;

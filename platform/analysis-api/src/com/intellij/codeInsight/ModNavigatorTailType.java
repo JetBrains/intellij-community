@@ -103,4 +103,10 @@ public abstract class ModNavigatorTailType extends TailType {
   public static @NotNull ModNavigatorTailType conditionalExpressionColonType() {
     return TailTypeFactory.getInstance().conditionalExpressionColonType();
   }
+
+  /// {@return tail type that inserts an equals sign}
+  @Contract(pure = true)
+  public static @NotNull ModNavigatorTailType equalsType() {
+    return (ModNavigatorTailType)TailTypes.equalsType();
+  }
 }
