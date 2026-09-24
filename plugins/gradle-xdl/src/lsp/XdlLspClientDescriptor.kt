@@ -29,9 +29,11 @@ import com.intellij.platform.lsp.api.customization.LspSignatureHelpDisabled
 import org.eclipse.lsp4j.InlayHint
 import org.eclipse.lsp4j.MessageActionItem
 import org.eclipse.lsp4j.MessageParams
+import org.eclipse.lsp4j.PublishDiagnosticsParams
 import org.eclipse.lsp4j.ShowMessageRequestParams
 import java.nio.file.Path
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Drives one `xdl-lsp` process per XDL build root.
@@ -77,7 +79,28 @@ internal class XdlLspClientDescriptor(
    * is covered by the editor notification and the automatic sync. Every other server message still surfaces.
    */
   override fun createLsp4jClient(handler: LspServerNotificationsHandler): Lsp4jClient =
-    Lsp4jClient(ManualSyncNagFilter(handler))
+    Lsp4jClient(ColdStartSemanticTokensRefresher(ManualSyncNagFilter(handler)))
+
+  /**
+   * On a cold start the server answers the first `textDocument/semanticTokens/full` with an empty result, because it
+   * has not analyzed the document yet. It then publishes diagnostics, but it does not send
+   * `workspace/semanticTokens/refresh`. The client caches the empty result for the unchanged document, so the editor
+   * stays without highlighting until the user types. The first diagnostics for a document tell that the analysis is
+   * complete, so the refresh is requested at that point, once per document.
+   */
+  private class ColdStartSemanticTokensRefresher(
+    private val delegate: LspServerNotificationsHandler,
+  ) : LspServerNotificationsHandler by delegate {
+
+    private val analyzedDocuments: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+    override fun publishDiagnostics(params: PublishDiagnosticsParams) {
+      delegate.publishDiagnostics(params)
+      if (analyzedDocuments.add(params.uri)) {
+        delegate.refreshSemanticTokens()
+      }
+    }
+  }
 
   private class ManualSyncNagFilter(
     private val delegate: LspServerNotificationsHandler,
