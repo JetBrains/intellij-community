@@ -19,6 +19,7 @@ open class TestingOptions {
     const val TEST_JRE_PROPERTY: String = "intellij.build.test.jre"
     const val REDIRECT_STDOUT_TO_FILE: String = "intellij.build.test.redirectStdoutToFile"
     const val USE_ARCHIVED_COMPILED_CLASSES: String = "intellij.build.test.use.compiled.classes.archives"
+    const val JCEF_NATIVE_BUNDLE_PROPERTY: String = "intellij.build.test.jcef.native.bundle"
 
     /**
      * The system property that marks a test JVM that the build scripts start, for example from `tests.cmd`.
@@ -224,6 +225,14 @@ open class TestingOptions {
    * This may be required as a workaround for the blocked TeamCity agent stdout.
    */
   val redirectStdOutToFile: Boolean = getBooleanProperty(REDIRECT_STDOUT_TO_FILE, false)
+
+  /**
+   * Downloads the standalone JCEF bundle for the current OS and arch and passes its path to the tests as `jcef.native.bundle.path`.
+   * The bundle version comes from `jcefBuild` in `community/build/dependencies/dependencies.properties`.
+   * This makes the JCEF tests run on the vanilla JBR that the product ships.
+   * An explicit `pass.jcef.native.bundle.path` property wins over the download.
+   */
+  var downloadJcefNativeBundle: Boolean = getBooleanProperty(JCEF_NATIVE_BUNDLE_PROPERTY, false)
 
   /**
    * If `true`, the class path of each test process goes to the build log.

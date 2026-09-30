@@ -31,6 +31,7 @@ import org.jetbrains.intellij.build.BuildMessages
 import org.jetbrains.intellij.build.BuildOptions
 import org.jetbrains.intellij.build.BuildPaths.Companion.ULTIMATE_HOME
 import org.jetbrains.intellij.build.CompilationContext
+import org.jetbrains.intellij.build.JvmArchitecture
 import org.jetbrains.intellij.build.LibcImpl
 import org.jetbrains.intellij.build.LinuxLibcImpl
 import org.jetbrains.intellij.build.OsFamily
@@ -748,6 +749,13 @@ internal class TestingTasksImpl(context: CompilationContext, private val options
       if (key.startsWith("org.jetbrains.jps.incremental.dependencies.resolution.")) {
         systemProperties.putIfAbsent(key, value as String)
       }
+    }
+
+    if (options.downloadJcefNativeBundle && !systemProperties.containsKey(JcefNativeBundle.PATH_PROPERTY)) {
+      val os = OsFamily.currentOs
+      val jcefNativeBundle = JcefNativeBundle.extract(os, JvmArchitecture.currentJvmArch, LibcImpl.current(os), context)
+      systemProperties.put(JcefNativeBundle.PATH_PROPERTY, jcefNativeBundle.absolutePathString())
+      context.messages.info("JCEF native bundle for tests: $jcefNativeBundle")
     }
 
     systemProperties.put(BuildOptions.USE_COMPILED_CLASSES_PROPERTY, context.options.useCompiledClassesFromProjectOutput.toString())

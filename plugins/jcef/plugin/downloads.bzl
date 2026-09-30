@@ -6,7 +6,7 @@ load("@community//build:host_platforms.bzl", "HOST_PLATFORMS", "platform_parts")
 
 _DEPENDENCIES = Label("@community//build:dependencies/dependencies.properties")
 
-# CommunityRepositoryModules.jcefDownloadUrl
+# JcefNativeBundle.downloadUrl
 def jcef_url(platform, jcef_build):
     parts = platform_parts(platform)
     return "%s/jcef-%s-%s-%s.tar.gz" % (INTELLIJ_JBR_URL, JBR_OS_SUFFIX[parts.os], parts.arch, jcef_build)

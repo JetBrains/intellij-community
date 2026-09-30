@@ -7,13 +7,13 @@ import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
 import org.jetbrains.intellij.build.dependencies.BuildDependenciesDownloader
-import org.jetbrains.intellij.build.dependencies.BuildDependenciesExtractOptions
 import org.jetbrains.intellij.build.dev.LayoutAsset
 import org.jetbrains.intellij.build.dev.LayoutAssetMapping
 import org.jetbrains.intellij.build.dev.LayoutAssetSource
 import org.jetbrains.intellij.build.dev.LayoutAssetSpec
 import org.jetbrains.intellij.build.dev.LayoutAssetTransform
 import org.jetbrains.intellij.build.impl.BundledMavenDownloader
+import org.jetbrains.intellij.build.impl.JcefNativeBundle
 import org.jetbrains.intellij.build.impl.LibraryPackMode
 import org.jetbrains.intellij.build.impl.ModuleItem
 import org.jetbrains.intellij.build.impl.PluginLayout
@@ -42,7 +42,6 @@ import org.jetbrains.intellij.build.python.withBundledPyrefly
 import org.jetbrains.intellij.build.telemetry.TraceManager.spanBuilder
 import org.jetbrains.intellij.build.telemetry.use
 import java.net.URI
-import java.nio.file.Files
 import java.nio.file.Path
 import java.util.Locale
 import kotlin.io.path.invariantSeparatorsPathString
@@ -257,7 +256,7 @@ private fun allJcefPlugins(): Sequence<PluginLayout> {
     SupportedDistribution(os = OsFamily.LINUX, arch = JvmArchitecture.x64, LinuxLibcImpl.GLIBC),
     SupportedDistribution(os = OsFamily.LINUX, arch = JvmArchitecture.aarch64, LinuxLibcImpl.GLIBC),
   )
-  return supportedOsArch.asSequence().map { (os, arch, _) -> jcefPlugin(os, arch) } +  jcefCrossPlatformEmpty()
+  return supportedOsArch.asSequence().map { (os, arch, libc) -> jcefPlugin(os, arch, libc) } + jcefCrossPlatformEmpty()
 }
 
 private fun jcefCrossPlatformEmpty(): PluginLayout {
@@ -351,19 +350,7 @@ private fun createPlatformSpecificLayouts(mainModule: String): PersistentList<Pl
   return (SUPPORTED_DISTRIBUTIONS.map { (os, arch, _) -> platformSpecificPlugin(os, arch) } + crossPlatformPlugin).toPersistentList()
 }
 
-/**
- * The JCEF archive the [jcefPlugin] resource generator downloads. Public so tests that
- * pre-provision the build-dependencies download cache can pin the same URL.
- */
-private fun jcefDownloadUrl(os: OsFamily, arch: JvmArchitecture, build: String): String {
-  val archSuffix = when (arch) {
-    JvmArchitecture.x64 -> "x64"
-    JvmArchitecture.aarch64 -> "aarch64"
-  }
-  return "https://cache-redirector.jetbrains.com/intellij-jbr/jcef-${os.jbrArchiveSuffix}-${archSuffix}-${build}.tar.gz"
-}
-
-private fun jcefPlugin(os: OsFamily, arch: JvmArchitecture): PluginLayout {
+private fun jcefPlugin(os: OsFamily, arch: JvmArchitecture, libc: LibcImpl): PluginLayout {
   return plugin("intellij.jcef.plugin") { spec ->
     spec.bundlingRestrictions.supportedOs = persistentListOf(os)
     spec.bundlingRestrictions.supportedArch = persistentListOf(arch)
@@ -374,21 +361,7 @@ private fun jcefPlugin(os: OsFamily, arch: JvmArchitecture): PluginLayout {
     spec.withCustomVersion(osArchPluginVersion(os = os, arch = arch))
 
     spec.withGeneratedResources(jcefLayoutAssetSpec(os, arch)) { targetDir, context ->
-      val communityRoot = context.paths.communityHomeDirRoot
-      val properties = BuildDependenciesDownloader.getDependencyProperties(communityRoot)
-      val jcefBuildNumber = properties.property("jcefBuild")
-
-      // extracted into the content-keyed cache rather than straight into the layout: a dev run directory is wiped
-      // on every launch (`IdeBuilder`), so an extraction that lands in it is an extraction repeated every launch
-      val extracted = resolveAndExtractToCacheLocation(
-        url = jcefDownloadUrl(os, arch, jcefBuildNumber),
-        communityRoot = communityRoot,
-        session = context.httpSession,
-        BuildDependenciesExtractOptions.STRIP_ROOT,
-      )
-
-      // Unix ZIP does not have root `jcef` directory
-      val jcefOutputDir = extracted.resolve("jcef").takeIf { Files.exists(it) } ?: extracted
+      val jcefOutputDir = JcefNativeBundle.extract(os, arch, libc, context)
       copyDir(sourceDir = jcefOutputDir, targetDir = targetDir.resolve("jcef"), overwrite = true)
     }
 

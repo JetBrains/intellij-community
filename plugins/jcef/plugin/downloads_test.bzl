@@ -9,7 +9,7 @@ load(":downloads.bzl", "jcef_url")
 
 _JBR = "https://cache-redirector.jetbrains.com/intellij-jbr"
 
-# CommunityRepositoryModules.jcefDownloadUrl, for `jcefBuild=263-b10`
+# JcefNativeBundle.downloadUrl, for `jcefBuild=263-b10`
 _JCEF_URLS = {
     "darwin_aarch64": _JBR + "/jcef-osx-aarch64-263-b10.tar.gz",
     "darwin_x64": _JBR + "/jcef-osx-x64-263-b10.tar.gz",
