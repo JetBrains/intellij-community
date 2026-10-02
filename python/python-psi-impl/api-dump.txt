@@ -1,3 +1,5 @@
+c:com.jetbrains.python.documentation.PythonDocumentationProvider
+- getDocumentationParts(com.intellij.psi.PsiElement,com.intellij.psi.PsiElement):com.intellij.lang.documentation.DocumentationProvider$DocumentationParts
 c:com.jetbrains.python.psi.impl.PyBaseElementImpl
 - <init>(com.intellij.psi.stubs.StubElement,com.intellij.psi.tree.IElementType):V
 - getElementType():com.intellij.psi.stubs.IStubElementType

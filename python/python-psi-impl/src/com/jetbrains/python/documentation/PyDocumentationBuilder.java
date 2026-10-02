@@ -3,6 +3,8 @@ package com.jetbrains.python.documentation;
 
 import com.intellij.icons.AllIcons;
 import com.intellij.lang.ASTNode;
+import com.intellij.lang.documentation.DefinitionLines;
+import com.intellij.lang.documentation.DocumentationProvider.DocumentationParts;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.util.NlsSafe;
 import com.intellij.openapi.util.text.HtmlBuilder;
@@ -35,6 +37,7 @@ import com.jetbrains.python.psi.AccessDirection;
 import com.jetbrains.python.psi.Property;
 import com.jetbrains.python.psi.PyCallable;
 import com.jetbrains.python.psi.PyClass;
+import com.jetbrains.python.psi.PyDecoratable;
 import com.jetbrains.python.psi.PyDocStringOwner;
 import com.jetbrains.python.psi.PyElement;
 import com.jetbrains.python.psi.PyExpression;
@@ -69,6 +72,7 @@ import com.jetbrains.python.psi.types.PyType;
 import com.jetbrains.python.psi.types.TypeEvalContext;
 import com.jetbrains.python.pyi.PyiUtil;
 import com.jetbrains.python.toolbox.Maybe;
+import kotlin.Pair;
 import one.util.streamex.StreamEx;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Nls;
@@ -105,6 +109,7 @@ public final class PyDocumentationBuilder {
   private final HtmlBuilder myContent;     // main part of docstring
   private final HtmlBuilder mySections;
   private final List<FormatterDocFragment> myFormatterFragments;
+  private final List<@Nls String> myDefinitionAnnotations = new ArrayList<>();
   private final Map<String, HtmlBuilder> mySectionsMap = FactoryMap.createMap(item -> new HtmlBuilder(), LinkedHashMap::new);
   private final TypeEvalContext myContext;
 
@@ -124,6 +129,15 @@ public final class PyDocumentationBuilder {
   }
 
   public @Nullable @Nls String build() {
+    final DocumentationParts parts = build(false);
+    return parts != null ? parts.doc : null;
+  }
+
+  public @Nullable DocumentationParts buildParts() {
+    return build(true);
+  }
+
+  private @Nullable DocumentationParts build(boolean splitDefinition) {
     final PsiElement outerElement = myOriginalElement != null ? myOriginalElement.getParent() : null;
 
     PsiElement elementDefinition = resolveToDocStringOwner();
@@ -134,8 +148,8 @@ public final class PyDocumentationBuilder {
       elementDefinition = propertyDefinition;
     }
 
-    if (elementDefinition instanceof PyDocStringOwner) {
-      buildFromDocstring(((PyDocStringOwner)elementDefinition), isProperty);
+    if (elementDefinition instanceof PyDocStringOwner docStringOwner) {
+      buildFromDocstring(docStringOwner, isProperty, splitDefinition);
     }
     else if (elementDefinition instanceof PyNamedParameter) {
       buildFromParameter((PyNamedParameter)elementDefinition);
@@ -198,8 +212,18 @@ public final class PyDocumentationBuilder {
       if (!myProlog.isEmpty()) {
         definitionBuilder.append(myProlog);
       }
+      String definitionDetails = null;
       if (!myBody.isEmpty()) {
-        definitionBuilder.append(myBody.wrapWith(PRE_ELEMENT).wrapWith(DEFINITION_ELEMENT));
+        HtmlChunk definition = myBody.toFragment();
+        if (splitDefinition) {
+          final Pair<String, String> definitionLines = DefinitionLines.splitDetails(definition.toString(), myDefinitionAnnotations.size());
+          // The split parts are slices of the rendered definition, so the inspection cannot trace them to localized text.
+          //noinspection HardCodedStringLiteral
+          definition = HtmlChunk.raw(definitionLines.getFirst());
+          //noinspection HardCodedStringLiteral
+          definitionDetails = definitionLines.getSecond();
+        }
+        definitionBuilder.append(definition.wrapWith(PRE_ELEMENT).wrapWith(DEFINITION_ELEMENT));
       }
       result.append(definitionBuilder);
       if (!myContent.isEmpty()) {
@@ -208,7 +232,9 @@ public final class PyDocumentationBuilder {
       if (!mySectionsMap.isEmpty()) {
         result.append(mySections.wrapWith(SECTIONS_TABLE));
       }
-      return result.wrapWithHtmlBody().toString();
+      final String baselineDoc = result.wrapWithHtmlBody().toString();
+      final String doc = DefinitionLines.joinDefinition(baselineDoc, myDefinitionAnnotations, HtmlChunk.br().toString(), definitionDetails);
+      return new DocumentationParts(doc, definitionDetails, myDefinitionAnnotations, splitDefinition ? baselineDoc : null);
     }
   }
 
@@ -427,7 +453,7 @@ public final class PyDocumentationBuilder {
     return accessorKind;
   }
 
-  private void buildFromDocstring(final @NotNull PyDocStringOwner elementDefinition, boolean isProperty) {
+  private void buildFromDocstring(final @NotNull PyDocStringOwner elementDefinition, boolean isProperty, boolean extractAnnotations) {
     final PyStringLiteralExpression ownDocstring = getEffectiveDocStringExpression(elementDefinition);
     final PyStringLiteralExpression effectiveDocstring = modifyDocStringByOwnerType(ownDocstring, elementDefinition, isProperty);
 
@@ -448,7 +474,7 @@ public final class PyDocumentationBuilder {
     }
 
     if (elementDefinition instanceof PyClass pyClass) {
-      myBody.append(PythonDocumentationProvider.describeDecorators(pyClass, HtmlChunk.br()));
+      appendDecorators(pyClass, extractAnnotations);
       myBody.append(PythonDocumentationProvider.describeClass(pyClass, myContext));
       if (effectiveDocstring != null) {
         // add class attributes described either in the init doc or class doc
@@ -464,7 +490,7 @@ public final class PyDocumentationBuilder {
       }
     }
     else if (elementDefinition instanceof PyFunction pyFunction) {
-      myBody.append(PythonDocumentationProvider.describeDecorators(pyFunction, HtmlChunk.br()));
+      appendDecorators(pyFunction, extractAnnotations);
       myBody.append(PythonDocumentationProvider.describeFunction(pyFunction, myContext, false));
 
       final PyClass pyClass = pyFunction.getContainingClass();
@@ -514,6 +540,15 @@ public final class PyDocumentationBuilder {
         myContent.append(updateLines(myElement, Strings.notNullize(formatterInput)));
       }
       fillFormattedSections(myFormatterFragments);
+    }
+  }
+
+  private void appendDecorators(@NotNull PyDecoratable decoratable, boolean extractAnnotations) {
+    if (extractAnnotations && myBody.isEmpty()) {
+      myDefinitionAnnotations.addAll(PythonDocumentationProvider.describeDecoratorLines(decoratable));
+    }
+    else {
+      myBody.append(PythonDocumentationProvider.describeDecorators(decoratable, HtmlChunk.br()));
     }
   }
 

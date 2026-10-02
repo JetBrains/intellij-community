@@ -3,6 +3,7 @@ package org.jetbrains.kotlin.idea.k2.codeinsight.quickDoc
 
 import com.intellij.codeInsight.documentation.DocumentationManagerUtil
 import com.intellij.codeInsight.navigation.targetPresentation
+import com.intellij.lang.documentation.DefinitionLines
 import com.intellij.lang.documentation.DocumentationSettings
 import com.intellij.lang.java.JavaDocumentationProvider
 import com.intellij.model.Pointer
@@ -108,20 +109,37 @@ internal class KotlinDocumentationTarget(val element: PsiElement, private val or
     }
 
     override fun computeDocumentationHint(): String? {
-        return computeLocalDocumentation(element, originalElement, true)
+        return computeLocalDocumentation(element, originalElement, true, null)
     }
 
     override val navigatable: Navigatable?
         get() = element as? Navigatable
 
     override fun computeDocumentation(): DocumentationResult? {
+        val definitionParts = DefinitionParts()
         @Suppress("HardCodedStringLiteral") val html =
-            computeLocalDocumentation(element, originalElement, false) ?: return null
-        return DocumentationResult.documentation(html)
+            computeLocalDocumentation(element, originalElement, false, definitionParts) ?: return null
+        // The details are a slice of the rendered definition, so the inspection cannot trace them to localized text.
+        @Suppress("HardCodedStringLiteral")
+        val fullHtml = DefinitionLines.joinDefinition(html, definitionParts.annotations, "\n", definitionParts.details)
+        return DocumentationResult.documentation(fullHtml)
+            .definitionAnnotations(definitionParts.annotations)
+            .definitionDetails(definitionParts.details)
+            .baselineHtml(html)
     }
 }
 
-private fun computeLocalDocumentation(element: PsiElement, originalElement: PsiElement?, quickNavigation: Boolean): String? {
+private class DefinitionParts {
+    val annotations: MutableList<String> = mutableListOf()
+    var details: String? = null
+}
+
+private fun computeLocalDocumentation(
+    element: PsiElement,
+    originalElement: PsiElement?,
+    quickNavigation: Boolean,
+    definitionParts: DefinitionParts?,
+): String? {
     when {
       element is KtScript -> return null
       element is PsiWhiteSpace -> {
@@ -132,6 +150,7 @@ private fun computeLocalDocumentation(element: PsiElement, originalElement: PsiE
                   renderKotlinDeclaration(
                       itReference.mainReference.resolve() as KtFunctionLiteral,
                       quickNavigation,
+                      definitionParts,
                       symbolFinder = { (it as? KaFunctionSymbol)?.valueParameters?.firstOrNull() })
               }
           }
@@ -142,7 +161,7 @@ private fun computeLocalDocumentation(element: PsiElement, originalElement: PsiE
               declaration.receiverTypeReference == element &&
               findElementWithText(originalElement, "this") != null
           ) {
-              return computeLocalDocumentation(declaration, originalElement, quickNavigation)
+              return computeLocalDocumentation(declaration, originalElement, quickNavigation, definitionParts)
           }
       }
 
@@ -150,9 +169,9 @@ private fun computeLocalDocumentation(element: PsiElement, originalElement: PsiE
           val typeRef = element.getTypeReference()!!
           val resolved = (typeRef.typeElement as? KtUserType)?.referenceExpression?.mainReference?.resolve()
           return buildString {
-              renderKotlinDeclaration(element, quickNavigation)
+              renderKotlinDeclaration(element, quickNavigation, definitionParts)
               val element = resolved ?: typeRef
-              computeLocalDocumentation(element, originalElement, quickNavigation)?.let {
+              computeLocalDocumentation(element, originalElement, quickNavigation, null)?.let {
                   append(it)
               }
           }
@@ -160,12 +179,12 @@ private fun computeLocalDocumentation(element: PsiElement, originalElement: PsiE
 
       element is KtClass && element.isEnum() -> {
           return buildString {
-              renderEnumSpecialFunction(originalElement, element, quickNavigation)
+              renderEnumSpecialFunction(originalElement, element, quickNavigation, definitionParts)
           }
       }
       element is KtLightMethod && element.kotlinOrigin is KtClass && (element.kotlinOrigin as KtClass).isEnum() -> {
           return buildString {
-              renderEnumSpecialFunction(originalElement, element.kotlinOrigin as KtClass, quickNavigation)
+              renderEnumSpecialFunction(originalElement, element.kotlinOrigin as KtClass, quickNavigation, definitionParts)
           }
       }
       element is KtEnumEntry && !quickNavigation -> {
@@ -173,7 +192,7 @@ private fun computeLocalDocumentation(element: PsiElement, originalElement: PsiE
 
           val project = element.project
           return buildString {
-              renderKotlinDeclaration(element, false) {
+              renderKotlinDeclaration(element, false, definitionParts) {
                   definition {
                       it.inherit()
                       ordinal?.let {
@@ -187,19 +206,19 @@ private fun computeLocalDocumentation(element: PsiElement, originalElement: PsiE
       }
       element is KtDeclaration -> {
           return buildString {
-              renderKotlinDeclaration(element, quickNavigation)
+              renderKotlinDeclaration(element, quickNavigation, definitionParts)
           }
       }
       element is KtLightDeclaration<*, *> -> {
           val origin = element.kotlinOrigin ?: return null
-          return computeLocalDocumentation(origin, element, quickNavigation)
+          return computeLocalDocumentation(origin, element, quickNavigation, definitionParts)
       }
       element is KtValueArgumentList -> {
           val referenceExpression = element.prevSibling as? KtSimpleNameExpression ?: return null
           val calledElement = referenceExpression.mainReference.resolve()
           if (calledElement is KtNamedFunction || calledElement is KtConstructor<*>) {
               // In case of Kotlin function or constructor
-              return computeLocalDocumentation(calledElement as KtExpression, element, quickNavigation)
+              return computeLocalDocumentation(calledElement as KtExpression, element, quickNavigation, definitionParts)
           }
           else if (calledElement is PsiMethod) {
               return JavaDocumentationProvider().generateDoc(calledElement, referenceExpression)
@@ -207,7 +226,7 @@ private fun computeLocalDocumentation(element: PsiElement, originalElement: PsiE
       }
       element is KtCallExpression -> {
           val calledElement = element.referenceExpression()?.mainReference?.resolve() ?: return null
-          return computeLocalDocumentation(calledElement, originalElement, quickNavigation)
+          return computeLocalDocumentation(calledElement, originalElement, quickNavigation, definitionParts)
       }
       element.isModifier() -> {
           when (element.text) {
@@ -268,7 +287,8 @@ private fun getContainerInfo(ktDeclaration: KtDeclaration): HtmlChunk {
 private fun @receiver:Nls StringBuilder.renderEnumSpecialFunction(
     originalElement: PsiElement?,
     element: KtClass,
-    quickNavigation: Boolean
+    quickNavigation: Boolean,
+    definitionParts: DefinitionParts?,
 ) {
     val referenceExpression = originalElement?.getNonStrictParentOfType<KtReferenceExpression>()
     if (referenceExpression != null) {
@@ -279,7 +299,7 @@ private fun @receiver:Nls StringBuilder.renderEnumSpecialFunction(
             val symbol = referenceExpression.resolveSuccessfulExpressionCall()?.simple?.symbol
             val name = symbol?.name?.asString()
             if (name != null) {
-                renderEnumSpecialSymbol(symbol, name, element, quickNavigation)
+                renderEnumSpecialSymbol(symbol, name, element, quickNavigation, definitionParts)
                 return
             }
         }
@@ -303,7 +323,8 @@ private fun @receiver:Nls StringBuilder.renderEnumSpecialFunction(
                             callableSymbol,
                             callableSymbol.name?.asString() ?: memberName, // it has to be a Kotlin name rather java-visible name
                             element,
-                            quickNavigation
+                            quickNavigation,
+                            definitionParts,
                         )
                         return
                     }
@@ -311,7 +332,7 @@ private fun @receiver:Nls StringBuilder.renderEnumSpecialFunction(
             }
         }
     }
-    renderKotlinDeclaration(element, quickNavigation)
+    renderKotlinDeclaration(element, quickNavigation, definitionParts)
 }
 
 context(session: KaSession)
@@ -319,7 +340,8 @@ private fun StringBuilder.renderEnumSpecialSymbol(
     symbol: KaDeclarationSymbol,
     name: String,
     element: KtClass,
-    quickNavigation: Boolean
+    quickNavigation: Boolean,
+    definitionParts: DefinitionParts?,
 ) {
     val containingClass = symbol.containingDeclaration as? KaClassSymbol
     val superClasses = containingClass?.superTypes?.mapNotNull { t -> t.expandedSymbol }
@@ -334,7 +356,7 @@ private fun StringBuilder.renderEnumSpecialSymbol(
         }
     }
 
-    renderKotlinSymbol(symbol, element, false, false) {
+    renderKotlinSymbol(symbol, element, false, definitionParts, false) {
         if (!quickNavigation && kdoc != null) {
             description {
                 renderKDoc(kdoc.getDefaultSection())
@@ -358,6 +380,7 @@ internal fun PsiElement?.isModifier() =
 private fun @receiver:Nls StringBuilder.renderKotlinDeclaration(
     declaration: KtDeclaration,
     onlyDefinition: Boolean,
+    definitionParts: DefinitionParts?,
     symbolFinder: context(KaSession) (KaSymbol) -> KaSymbol? = { it },
     preBuild: KDocTemplate.() -> Unit = {}
 ) {
@@ -378,7 +401,7 @@ private fun @receiver:Nls StringBuilder.renderKotlinDeclaration(
         val symbol = symbolFinder(declaration.symbol)
         if (symbol !is KaDeclarationSymbol) return
 
-        renderKotlinSymbol(symbol, declaration, onlyDefinition, true, preBuild)
+        renderKotlinSymbol(symbol, declaration, onlyDefinition, definitionParts, true, preBuild)
     }
 }
 
@@ -440,11 +463,17 @@ context(_: KaSession)
 private fun @receiver:Nls StringBuilder.renderKotlinSymbol(symbol: KaDeclarationSymbol,
                                                            declaration: KtDeclaration,
                                                            onlyDefinition: Boolean,
+                                                           definitionParts: DefinitionParts?,
                                                            passContainerInfo: Boolean = true,
                                                            preBuild: KDocTemplate.() -> Unit = {}) {
+    val declarationRenderer = KotlinIdeDeclarationRenderer(
+        createHighlightingManager(declaration.project),
+        definitionParts?.annotations,
+    )
+    val renderedDefinition = declarationRenderer.render(symbol)
     insert(KDocTemplate()) {
         definition {
-            append(KotlinIdeDeclarationRenderer(createHighlightingManager(declaration.project)).render(symbol))
+            append(renderedDefinition)
         }
 
         if (!onlyDefinition) {
@@ -461,5 +490,14 @@ private fun @receiver:Nls StringBuilder.renderKotlinSymbol(symbol: KaDeclaration
             }
         }
         preBuild()
+        definitionParts?.let { splitDefinition(it) }
     }
+}
+
+private fun KDocTemplate.splitDefinition(definitionParts: DefinitionParts) {
+    val [shownDefinition, details] = DefinitionLines.splitDetails(buildString { insert(definition) }, definitionParts.annotations.size)
+    definition {
+        append(shownDefinition)
+    }
+    definitionParts.details = details
 }

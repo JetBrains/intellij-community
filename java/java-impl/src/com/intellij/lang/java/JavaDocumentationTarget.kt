@@ -2,6 +2,7 @@
 package com.intellij.lang.java
 
 import com.intellij.codeInsight.navigation.targetPresentation
+import com.intellij.lang.documentation.DocumentationProvider.DocumentationParts
 import com.intellij.model.Pointer
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.util.NlsContexts
@@ -53,7 +54,12 @@ public class JavaDocumentationTarget(public val element: PsiElement, private val
       }
 
       // Fall back to locally generated doc
-      return@asyncDocumentation generated.html?.let { DocumentationResult.documentation(it) }
+      return@asyncDocumentation generated.parts?.let {
+        DocumentationResult.documentation(it.doc)
+          .definitionAnnotations(it.definitionAnnotations)
+          .definitionDetails(it.definitionDetails)
+          .baselineHtml(it.baselineDoc)
+      }
     }
   }
 
@@ -85,7 +91,7 @@ public class JavaDocumentationTarget(public val element: PsiElement, private val
           val resolvedCall = element.resolveMethod()
           if (resolvedCall != null) return generateDoc(resolvedCall, originalElement)
         }
-        return GeneratedDoc(html = JavaDocumentationProvider.getMethodCandidateInfo(element))
+        return candidatesDoc(JavaDocumentationProvider.getMethodCandidateInfo(element))
       }
       is PsiNewExpression -> {
         if (!showAllCandidates) {
@@ -95,20 +101,22 @@ public class JavaDocumentationTarget(public val element: PsiElement, private val
         val targetClass = element.classReference?.resolve() as? PsiClass ?: return GeneratedDoc()
         val constructors = targetClass.constructors
         if (constructors.size > 0) {
-          return GeneratedDoc(html = JavaDocumentationProvider.generateDocForConstructorCandidates(originalElement, constructors, targetClass))
+          return candidatesDoc(JavaDocumentationProvider.generateDocForConstructorCandidates(originalElement, constructors, targetClass))
         }
       }
     }
 
     val urls = JavaDocumentationProvider.getExternalJavaDocUrl(element)
     return GeneratedDoc(
-      html = JavaDocumentationProvider.generateExternalJavadoc(element, urls),
+      parts = JavaDocumentationProvider.generateExternalJavadocParts(element, urls),
       urls = urls,
     )
   }
 
+  private fun candidatesDoc(html: @Nls String?): GeneratedDoc = GeneratedDoc(parts = html?.let { DocumentationParts(it, null) })
+
   private data class GeneratedDoc(
-    val html: @Nls String? = null,
+    val parts: DocumentationParts? = null,
     val urls: List<String>? = null,
   )
 }

@@ -2,10 +2,12 @@
 package org.jetbrains.kotlin.idea.k2.codeinsight.quickDoc
 
 import org.jetbrains.kotlin.analysis.api.KaSession
+import org.jetbrains.kotlin.analysis.api.annotations.KaAnnotated
 import org.jetbrains.kotlin.analysis.api.annotations.KaAnnotation
 import org.jetbrains.kotlin.analysis.api.rendering.KaPiece
 import org.jetbrains.kotlin.analysis.api.rendering.KaPieceRenderer
 import org.jetbrains.kotlin.analysis.api.rendering.KaRenderer
+import org.jetbrains.kotlin.analysis.api.rendering.KaRendererBuilder
 import org.jetbrains.kotlin.analysis.api.rendering.KaRenderingContext
 import org.jetbrains.kotlin.analysis.api.rendering.KaRenderingOption
 import org.jetbrains.kotlin.analysis.api.rendering.KaRenderingOutput
@@ -60,11 +62,21 @@ import org.jetbrains.kotlin.psi.KtNameReferenceExpression
 import org.jetbrains.kotlin.psi.KtParameter
 import org.jetbrains.kotlin.psi.addRemoveModifier.sortModifiers
 
-internal class KotlinIdeDeclarationRenderer(private val highlighting: KotlinIdeDescriptorRendererHighlightingManager<Attributes>) {
+internal class KotlinIdeDeclarationRenderer(
+    private val highlighting: KotlinIdeDescriptorRendererHighlightingManager<Attributes>,
+    private val definitionAnnotations: MutableList<String>? = null,
+) {
     context(session: KaSession)
     fun render(symbol: KaDeclarationSymbol): String {
         val output = KotlinQuickDocRenderingOutput(session, highlighting)
-        kotlinQuickDocRenderer.render(symbol, output)
+        val renderer = if (definitionAnnotations == null) {
+            kotlinQuickDocRenderer
+        } else {
+            kotlinQuickDocRenderer.copy {
+                collectDefinitionAnnotations(symbol, highlighting, definitionAnnotations)
+            }
+        }
+        renderer.render(symbol, output)
         return output.toString()
     }
 
@@ -115,6 +127,54 @@ private val kotlinQuickDocRenderer: KaRenderer = KaRenderer.withShortNames.copy 
     push(FieldAnnotations)
     push(SourceAnnotation)
     push(AnonymousObjectType)
+}
+
+private fun KaRendererBuilder.collectDefinitionAnnotations(
+    rootSymbol: KaDeclarationSymbol,
+    highlighting: KotlinIdeDescriptorRendererHighlightingManager<Attributes>,
+    definitionAnnotations: MutableList<String>,
+) {
+    fun isDefinitionAnnotationOwner(owner: KaAnnotated): Boolean {
+        if (owner is KaParameterSymbol || owner is KaTypeParameterSymbol) return false
+        return owner == rootSymbol ||
+                owner is KaPropertySymbol && owner == (rootSymbol as? KaValueParameterSymbol)?.primaryConstructorProperty
+    }
+
+    context(session: KaSession, context: KaRenderingContext)
+    fun collectAnnotation(annotation: KaAnnotation, target: AnnotationUseSiteTarget?) {
+        val annotationOutput = KotlinQuickDocRenderingOutput(session, highlighting)
+        context.render(annotation to target, KaPiece.Annotation, annotationOutput)
+        definitionAnnotations.add(annotationOutput.toString())
+    }
+
+    push(object : KaPieceRenderer<Pair<KaAnnotated, AnnotationUseSiteTarget?>>(KaPiece.Annotations) {
+        context(session: KaSession, context: KaRenderingContext, output: KaRenderingOutput)
+        override fun render(value: Pair<KaAnnotated, AnnotationUseSiteTarget?>, next: () -> Unit): Boolean {
+            val [owner, target] = value
+            if (!isDefinitionAnnotationOwner(owner)) return false
+            if (!context.valueFor(KaRenderingOption.AnnotationsOnNewLine)(owner)) return false
+            for (annotation in context.valueFor(KaRenderingOption.Annotations)(owner)) {
+                collectAnnotation(annotation, target)
+            }
+            return true
+        }
+    })
+
+    push(object : KaPieceRenderer<KaPropertySymbol>(KaPiece.PropertyAnnotations) {
+        context(session: KaSession, context: KaRenderingContext, output: KaRenderingOutput)
+        override fun render(value: KaPropertySymbol, next: () -> Unit): Boolean {
+            if (!isDefinitionAnnotationOwner(value)) return false
+            if (!context.valueFor(KaRenderingOption.AnnotationsOnNewLine)(value)) return false
+            val field = value.backingFieldSymbol?.takeIf { it.isNotDefault } ?: return false
+            render(value to null, KaPiece.Annotations)
+            val target = if (value.isDelegated) AnnotationUseSiteTarget.PROPERTY_DELEGATE_FIELD else AnnotationUseSiteTarget.FIELD
+            for (annotation in context.valueFor(KaRenderingOption.Annotations)(field)) {
+                if (annotation.psi != null && value.annotations.any { it.psi === annotation.psi }) continue
+                collectAnnotation(annotation, target)
+            }
+            return true
+        }
+    })
 }
 
 /** Includes implicit visibility and modality, and preserves the source spelling of an inline class. */

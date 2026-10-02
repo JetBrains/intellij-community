@@ -23,6 +23,7 @@ import com.intellij.psi.ResolveResult;
 import com.intellij.psi.tree.IElementType;
 import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.psi.util.QualifiedName;
+import com.intellij.util.containers.ContainerUtil;
 import com.jetbrains.python.PyNames;
 import com.jetbrains.python.PyPsiBundle;
 import com.jetbrains.python.PyTokenTypes;
@@ -605,6 +606,14 @@ public class PythonDocumentationProvider implements DocumentationProvider {
     return result.toFragment();
   }
 
+  static @NotNull List<@Nls String> describeDecoratorLines(@NotNull PyDecoratable decoratable) {
+    final PyDecoratorList decoratorList = decoratable.getDecoratorList();
+    if (decoratorList == null) {
+      return List.of();
+    }
+    return ContainerUtil.map(decoratorList.getDecorators(), decorator -> describeDecorator(decorator).toString());
+  }
+
   static @NotNull HtmlChunk describeClass(@NotNull PyClass cls,
                                           @NotNull TypeEvalContext context) {
     final HtmlBuilder result = new HtmlBuilder();
@@ -727,11 +736,23 @@ public class PythonDocumentationProvider implements DocumentationProvider {
   // provides ctrl+Q doc
   @Override
   public @Nls String generateDoc(@NotNull PsiElement element, @Nullable PsiElement originalElement) {
-    final PythonRuntimeService runtimeService = PythonRuntimeService.getInstance();
-    if (runtimeService.isInPydevConsole(element) || originalElement != null && runtimeService.isInPydevConsole(originalElement)) {
-      return runtimeService.createPydevDoc(element, originalElement);
+    if (isInPydevConsole(element, originalElement)) {
+      return PythonRuntimeService.getInstance().createPydevDoc(element, originalElement);
     }
     return new PyDocumentationBuilder(element, originalElement).build();
+  }
+
+  @Override
+  public @Nullable DocumentationParts getDocumentationParts(@NotNull PsiElement element, @Nullable PsiElement originalElement) {
+    if (isInPydevConsole(element, originalElement)) {
+      return DocumentationProvider.super.getDocumentationParts(element, originalElement);
+    }
+    return new PyDocumentationBuilder(element, originalElement).buildParts();
+  }
+
+  private static boolean isInPydevConsole(@NotNull PsiElement element, @Nullable PsiElement originalElement) {
+    final PythonRuntimeService runtimeService = PythonRuntimeService.getInstance();
+    return runtimeService.isInPydevConsole(element) || originalElement != null && runtimeService.isInPydevConsole(originalElement);
   }
 
   @Override

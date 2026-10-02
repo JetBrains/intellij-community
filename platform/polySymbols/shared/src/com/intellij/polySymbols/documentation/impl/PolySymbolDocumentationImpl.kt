@@ -1,5 +1,6 @@
 package com.intellij.polySymbols.documentation.impl
 
+import com.intellij.lang.documentation.DefinitionLines
 import com.intellij.lang.documentation.DocumentationMarkup
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.platform.backend.documentation.DocumentationResult
@@ -85,8 +86,16 @@ internal data class PolySymbolDocumentationImpl(
       .appendFootnote()
       .toString()
       .loadLocalImages(iconProviders, url2ImageMap)
-    return DocumentationResult.documentation(contents).images(url2ImageMap).externalUrl(docUrl)
-      .definitionDetails(definitionDetails)
+    // The public definitionDetails property is not annotated, so the inspection cannot trace it to localized text.
+    @Suppress("HardCodedStringLiteral")
+    val details = definitionDetails
+    if (details == null) {
+      return DocumentationResult.documentation(contents).images(url2ImageMap).externalUrl(docUrl)
+    }
+    return DocumentationResult.documentation(DefinitionLines.joinDefinition(contents, emptyList(), "", details))
+      .images(url2ImageMap).externalUrl(docUrl)
+      .definitionDetails(details)
+      .baselineHtml(contents)
   }
 
   private fun StringBuilder.appendDefinition(url2ImageMap: MutableMap<String, Image>): StringBuilder =

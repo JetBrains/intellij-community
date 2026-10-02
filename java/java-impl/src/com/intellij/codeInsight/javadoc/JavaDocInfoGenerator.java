@@ -12,7 +12,9 @@ import com.intellij.java.syntax.parser.JavaKeywords;
 import com.intellij.javadoc.JavadocGeneratorRunProfile;
 import com.intellij.lang.ASTNode;
 import com.intellij.lang.Language;
+import com.intellij.lang.documentation.DefinitionLines;
 import com.intellij.lang.documentation.DocumentationMarkup;
+import com.intellij.lang.documentation.DocumentationProvider.DocumentationParts;
 import com.intellij.lang.documentation.DocumentationSettings.InlineCodeHighlightingMode;
 import com.intellij.lang.documentation.QuickDocHighlightingHelper;
 import com.intellij.lang.injection.InjectedLanguageManager;
@@ -282,6 +284,9 @@ public class JavaDocInfoGenerator {
 
   private boolean myIsSignatureGenerationInProgress;
   private final @NotNull JavaDocInfoPrinter myPrinter;
+
+  private @Nullable List<@Nls String> myDefinitionAnnotations;
+  private @Nullable @Nls String myDefinitionDetails;
 
   public JavaDocInfoGenerator(@NotNull Project project, @Nullable PsiElement element) {
     this(
@@ -766,6 +771,50 @@ public class JavaDocInfoGenerator {
     return myPrinter.postProcess(buffer, myProject, myElement);
   }
 
+  @ApiStatus.Internal
+  public @Nullable DocumentationParts generateDocumentationParts(@Nullable List<@NlsSafe String> docURLs) {
+    List<@Nls String> annotations = new ArrayList<>();
+    myDefinitionAnnotations = annotations;
+    myDefinitionDetails = null;
+    try {
+      @Nls String doc = generateDocInfo(docURLs);
+      if (doc == null) return null;
+      String html = DefinitionLines.joinDefinition(
+        doc,
+        annotations,
+        myPrinter.getEscapableChar(' ') + "\n",
+        myDefinitionDetails
+      );
+      return new DocumentationParts(html, myDefinitionDetails, annotations, doc);
+    }
+    finally {
+      myDefinitionAnnotations = null;
+      myDefinitionDetails = null;
+    }
+  }
+
+  private int startDefinition(StringBuilder buffer) {
+    myPrinter.printDefinitionStart(buffer);
+    return buffer.length();
+  }
+
+  private void endDefinition(StringBuilder buffer, int definitionStart) {
+    if (myDefinitionAnnotations != null) {
+      var definition = DefinitionLines.splitDetails(buffer.substring(definitionStart), myDefinitionAnnotations.size());
+      String details = definition.getSecond();
+      if (details != null) {
+        buffer.replace(definitionStart, buffer.length(), definition.getFirst());
+        myDefinitionDetails = postProcessDefinitionPart(details);
+      }
+    }
+    myPrinter.printDefinitionEnd(buffer);
+  }
+
+  private @Nls String postProcessDefinitionPart(@NlsSafe String html) {
+    String processed = myPrinter.postProcess(new StringBuilder(html), myProject, myElement);
+    return processed == null ? html : processed;
+  }
+
   public @Nls @Nullable String generateRenderedDocInfo() {
     StringBuilder buffer = new StringBuilder();
 
@@ -869,14 +918,14 @@ public class JavaDocInfoGenerator {
     if (generatePrologue) generatePrologue(buffer);
 
     if (!isRendered()) {
-      myPrinter.printDefinitionStart(buffer);
+      int definitionStart = startDefinition(buffer);
       myIsSignatureGenerationInProgress = true;
       if (generateClassSignature(buffer, aClass, SignaturePlace.Javadoc)) {
         myIsSignatureGenerationInProgress = false;
         return;
       }
       myIsSignatureGenerationInProgress = false;
-      myPrinter.printDefinitionEnd(buffer);
+      endDefinition(buffer, definitionStart);
     }
 
     PsiDocComment comment = preProcessDocComment(getDocComment(aClass));
@@ -898,9 +947,9 @@ public class JavaDocInfoGenerator {
     if (generatePrologue) generatePrologue(buffer);
 
     if (!isRendered()) {
-      myPrinter.printDefinitionStart(buffer);
+      int definitionStart = startDefinition(buffer);
       generateTypeParameterSignature(buffer, parameter, SignaturePlace.Javadoc);
-      myPrinter.printDefinitionEnd(buffer);
+      endDefinition(buffer, definitionStart);
     }
 
     if (parameter.getOwner() instanceof PsiJavaDocumentedElement documentedElement) {
@@ -1128,12 +1177,12 @@ public class JavaDocInfoGenerator {
     if (generatePrologue) generatePrologue(buffer);
 
     if (!isRendered()) {
-      myPrinter.printDefinitionStart(buffer);
+      int definitionStart = startDefinition(buffer);
       myIsSignatureGenerationInProgress = true;
       generateFieldSignature(buffer, field, SignaturePlace.Javadoc);
       myIsSignatureGenerationInProgress = false;
       enumConstantOrdinal(buffer, field, field.getContainingClass(), "\n", myPrinter);
-      myPrinter.printDefinitionEnd(buffer);
+      endDefinition(buffer, definitionStart);
     }
 
     PsiDocComment comment = preProcessDocComment(getDocComment(field));
@@ -1234,11 +1283,11 @@ public class JavaDocInfoGenerator {
     if (generatePrologue) generatePrologue(buffer);
 
     if (!isRendered()) {
-      myPrinter.printDefinitionStart(buffer);
+      int definitionStart = startDefinition(buffer);
       generateAnnotations(buffer, module, SignaturePlace.Javadoc, true, false, true);
       appendStyledSpan(buffer, getHighlightingManager().getKeywordAttributes(), "module ");
       appendStyledSpan(buffer, getHighlightingManager().getClassNameAttributes(), module.getName());
-      myPrinter.printDefinitionEnd(buffer);
+      endDefinition(buffer, definitionStart);
     }
 
     PsiDocComment comment = preProcessDocComment(getDocComment(module));
@@ -1482,13 +1531,21 @@ public class JavaDocInfoGenerator {
     boolean generateLink
   ) {
     AnnotationFormat format = place == SignaturePlace.Javadoc ? AnnotationFormat.JavaDocShort : AnnotationFormat.ToolTip;
+    List<@Nls String> definitionAnnotations = splitAnnotations && place == SignaturePlace.Javadoc ? myDefinitionAnnotations : null;
     for (AnnotationDocGenerator anno : annotations) {
       if (ignoreNonSourceAnnotations && (anno.isInferred() || anno.isExternal())) continue;
       if (anno.isInferredTypeUseAnnotation() && AnnotationDocGenerator.getContextType(owner) instanceof PsiArrayType) continue;
-      anno.generateAnnotation(buffer, format, generateLink, isRendered(), doHighlightSignatures(), myPrinter);
+      if (definitionAnnotations != null) {
+        StringBuilder annotation = new StringBuilder();
+        anno.generateAnnotation(annotation, format, generateLink, isRendered(), doHighlightSignatures(), myPrinter);
+        definitionAnnotations.add(postProcessDefinitionPart(annotation.toString()));
+      }
+      else {
+        anno.generateAnnotation(buffer, format, generateLink, isRendered(), doHighlightSignatures(), myPrinter);
 
-      myPrinter.printEscapableChar(buffer, ' ');
-      if (splitAnnotations) buffer.append('\n');
+        myPrinter.printEscapableChar(buffer, ' ');
+        if (splitAnnotations) buffer.append('\n');
+      }
     }
   }
 
@@ -1501,7 +1558,7 @@ public class JavaDocInfoGenerator {
   }
 
   private void generateVariableDefinition(StringBuilder buffer, PsiVariable variable, boolean annotations) {
-    myPrinter.printDefinitionStart(buffer);
+    int definitionStart = startDefinition(buffer);
 
     StringBuilder signatureBuffer = new StringBuilder();
     generateModifiers(signatureBuffer, variable, false);
@@ -1517,7 +1574,7 @@ public class JavaDocInfoGenerator {
 
     appendInitializer(buffer, variable, StringUtil.removeHtmlTags(signatureBuffer.toString()).length());
 
-    myPrinter.printDefinitionEnd(buffer);
+    endDefinition(buffer, definitionStart);
   }
 
   private void generateMethodParameterJavaDoc(StringBuilder buffer, PsiParameter parameter, boolean generatePrologue) {
@@ -1581,11 +1638,11 @@ public class JavaDocInfoGenerator {
     if (generatePrologue) generatePrologue(buffer);
 
     if (!isRendered()) {
-      myPrinter.printDefinitionStart(buffer);
+      int definitionStart = startDefinition(buffer);
       myIsSignatureGenerationInProgress = true;
       generateMethodSignature(buffer, method, SignaturePlace.Javadoc);
       myIsSignatureGenerationInProgress = false;
-      myPrinter.printDefinitionEnd(buffer);
+      endDefinition(buffer, definitionStart);
     }
 
     DocTagLocator<PsiElement[]> descriptionLocator =

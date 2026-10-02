@@ -121,6 +121,7 @@ import com.intellij.util.io.HttpRequests;
 import com.intellij.workspaceModel.ide.LibraryEntities;
 import com.intellij.workspaceModel.ide.SdkEntities;
 import com.intellij.workspaceModel.ide.impl.legacyBridge.library.LibraryBridgeImpl;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NonNls;
@@ -977,6 +978,17 @@ public class JavaDocumentationProvider implements CodeDocumentationProvider, Ext
 
   private static @Nullable @Nls String generateExternalJavadoc(@NotNull JavaDocInfoGenerator generator, @Nullable List<String> docURLs) {
     return JavaDocExternalFilter.filterInternalDocInfo(generator.generateDocInfo(docURLs));
+  }
+
+  @ApiStatus.Internal
+  public static @Nullable DocumentationParts generateExternalJavadocParts(@NotNull PsiElement element, @Nullable List<String> docURLs) {
+    JavaDocInfoGenerator generator = JavaDocInfoGeneratorFactory.create(element.getProject(), element);
+    DocumentationParts parts = generator.generateDocumentationParts(docURLs);
+    if (parts == null) return null;
+    String doc = JavaDocExternalFilter.filterInternalDocInfo(parts.doc);
+    if (doc == null) return null;
+    String baselineDoc = parts.baselineDoc == null ? null : JavaDocExternalFilter.filterInternalDocInfo(parts.baselineDoc);
+    return new DocumentationParts(doc, parts.definitionDetails, parts.definitionAnnotations, baselineDoc);
   }
 
   protected static @Nls String getMethodCandidateInfo(PsiMethodCallExpression expr) {
