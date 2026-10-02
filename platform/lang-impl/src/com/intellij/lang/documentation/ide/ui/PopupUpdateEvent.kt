@@ -14,5 +14,6 @@ sealed interface PopupUpdateEvent {
     NoDocumentation,
     DocumentationPageOpened,
     DocumentationPageNavigated,
+    DefinitionToggled,
   }
 }

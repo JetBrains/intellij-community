@@ -9,8 +9,10 @@ import com.intellij.openapi.components.service
 import com.intellij.openapi.components.serviceOrNull
 import com.intellij.openapi.util.NlsContexts
 import org.jetbrains.annotations.ApiStatus
+import org.jetbrains.annotations.Nls
 import java.awt.Color
 import java.awt.Component
+import java.awt.Rectangle
 import java.awt.event.MouseWheelListener
 import javax.swing.Icon
 import javax.swing.JComponent
@@ -24,6 +26,9 @@ class DocumentationPopupParameters(
   val editorPanePreferredWidth: () -> Int,
   val editorPanePreferredHeight: (width: Int) -> Int,
   val definitionToggleCenterY: (target: Component) -> Int?,
+  val definitionToggleBounds: () -> Rectangle?,
+  val definitionFadeBounds: () -> Rectangle?,
+  val onDefinitionToggle: () -> Unit,
   val onPageChange: (Int) -> Unit,
 )
 
@@ -40,10 +45,14 @@ interface DocumentationPopupModel {
   var locationVisible: Boolean
   var bottomPadding: Int
   var contentRevision: Int
+  var definitionToggle: DefinitionToggle?
   var onVerticalScroll: ((Int) -> Unit)?
 
-  fun invalidateToolbarPlacement()
+  fun invalidateOverlayPlacement()
 }
+
+@ApiStatus.Internal
+data class DefinitionToggle(val text: @Nls String, val icon: Icon, val expanded: Boolean)
 
 @ApiStatus.Internal
 interface DocumentationPopupComponentFactory {

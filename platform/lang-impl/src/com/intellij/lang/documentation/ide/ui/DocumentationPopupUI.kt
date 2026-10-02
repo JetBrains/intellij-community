@@ -110,6 +110,9 @@ internal class DocumentationPopupUI(
       editorPanePreferredWidth = ui::editorPanePreferredWidth,
       editorPanePreferredHeight = ui::editorPanePreferredHeight,
       definitionToggleCenterY = { target -> _ui?.getLastDefinitionToggleCenterY(target) },
+      definitionToggleBounds = { _ui?.getDefinitionToggleBounds() },
+      definitionFadeBounds = { _ui?.getDefinitionFadeBounds() },
+      onDefinitionToggle = { _ui?.toggleDefinition() },
       onPageChange = { _ui?.selectPage(it) },
     ))
     ui.popupModel = model
@@ -127,7 +130,7 @@ internal class DocumentationPopupUI(
 
     val editorPaneListener = object : ComponentAdapter() {
       override fun componentResized(e: ComponentEvent?) {
-        model.invalidateToolbarPlacement()
+        model.invalidateOverlayPlacement()
       }
     }
     editorPane.addComponentListener(editorPaneListener)

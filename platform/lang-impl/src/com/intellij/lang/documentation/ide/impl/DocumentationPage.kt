@@ -3,6 +3,7 @@
 
 package com.intellij.lang.documentation.ide.impl
 
+import com.intellij.lang.documentation.ide.ui.DefinitionExpansion
 import com.intellij.lang.documentation.ide.ui.ExpandableDefinition
 import com.intellij.lang.documentation.ide.ui.UISnapshot
 import com.intellij.lang.documentation.ide.ui.UIState
@@ -59,8 +60,7 @@ internal class DocumentationPage(
       return
     }
     val uiState = data.anchor?.let(UIState::ScrollToAnchor) ?: UIState.Reset
-    expandableDefinition = createExpandableDefinition(data.content)
-    myContentFlow.value = prepareContent(data.content.copy(html = expandableDefinition?.getDecorated() ?: data.content.html), data.links, uiState)
+    myContentFlow.value = prepareContent(data.content, data.links, uiState)
     update(data.updates, data.links)
   }
 
@@ -70,17 +70,30 @@ internal class DocumentationPage(
     val updates = contentUpdater.prepareContentUpdates(html).map {
       DocumentationContentData(it, imageResolver)
     }
-    update(updates, pageContent.links)
+    update(updates, pageContent.links, updateDefinition = contentUpdater !is ExpandableDefinition)
   }
 
-  private suspend fun update(updates: Flow<DocumentationContentData>, links: LinkData) {
+  private suspend fun update(updates: Flow<DocumentationContentData>, links: LinkData, updateDefinition: Boolean = true) {
     updates.flowOn(Dispatchers.Default).collectLatest {
-      myContentFlow.value = prepareContent(it, links, uiState = null)
+      myContentFlow.value = prepareContent(it, links, uiState = null, updateDefinition)
     }
   }
 
-  private fun prepareContent(content: DocumentationContentData, links: LinkData, uiState: UIState?): DocumentationPageContent.Content {
-    return DocumentationPageContent.Content(content, links, uiState)
+  private fun prepareContent(
+    content: DocumentationContentData,
+    links: LinkData,
+    uiState: UIState?,
+    updateDefinition: Boolean = true,
+  ): DocumentationPageContent.Content {
+    if (!updateDefinition) return DocumentationPageContent.Content(content, links, uiState, definitionToggled = true)
+    val previous = expandableDefinition
+    val definition = createExpandableDefinition(content, previous?.expansion ?: DefinitionExpansion())
+    if (previous?.isCollapsible != true && definition?.isCollapsible == true) {
+      DocumentationUsageCollector.EXPANDABLE_DEFINITION_SHOWN.log()
+    }
+    expandableDefinition = definition
+    val decorated = content.copy(html = definition?.getDecorated() ?: content.html)
+    return DocumentationPageContent.Content(decorated, links, uiState)
   }
 
   /**
@@ -112,7 +125,7 @@ internal class DocumentationPage(
         // Expected: scroll state and selected link from 2 are restored.
         // Without the following line: the doc scrolls to the anchor, computed in 1.
         // Regardless of last computed UIState, we always want to restore the snapshot.
-        myContentFlow.value = pageContent.copy(uiState = UIState.RestoreFromSnapshot(snapshot))
+        myContentFlow.value = pageContent.copy(uiState = UIState.RestoreFromSnapshot(snapshot), definitionToggled = false)
         return true
       }
     }
@@ -127,5 +140,6 @@ internal sealed class DocumentationPageContent {
     val content: DocumentationContentData,
     val links: LinkData,
     val uiState: UIState?,
+    val definitionToggled: Boolean = false,
   ) : DocumentationPageContent()
 }

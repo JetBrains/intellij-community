@@ -22,7 +22,9 @@ internal data class DocumentationContentData internal constructor(
   val html: @Nls String,
   val imageResolver: DocumentationImageResolver?,
   val definitionDetails: String? = null,
-  val targetElement: PsiElement? = null
+  val targetElement: PsiElement? = null,
+  val definitionAnnotations: List<@Nls String> = emptyList(),
+  val baselineHtml: @Nls String? = null,
 ) : DocumentationContent
 
 internal data class LinkData(

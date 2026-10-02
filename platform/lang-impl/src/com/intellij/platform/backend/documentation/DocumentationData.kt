@@ -5,6 +5,7 @@ import com.intellij.platform.backend.documentation.DocumentationResult.Documenta
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import org.jetbrains.annotations.ApiStatus.Internal
+import org.jetbrains.annotations.Nls
 import org.jetbrains.annotations.VisibleForTesting
 import java.awt.Image
 
@@ -19,6 +20,12 @@ data class DocumentationData internal constructor(
 ) : Documentation {
 
   val html: String get() = content.html
+
+  val definitionAnnotations: List<String> get() = content.definitionAnnotations
+
+  val definitionDetails: String? get() = content.definitionDetails
+
+  val baselineHtml: String? get() = content.baselineHtml
 
   override fun html(html: String): Documentation {
     return content(content.copy(html = html))
@@ -38,6 +45,14 @@ data class DocumentationData internal constructor(
 
   override fun definitionDetails(details: String?): Documentation {
     return content(content.copy(definitionDetails = details))
+  }
+
+  override fun definitionAnnotations(annotations: List<String>): Documentation {
+    return content(content.copy(definitionAnnotations = annotations.toList()))
+  }
+
+  override fun baselineHtml(html: @Nls String?): Documentation {
+    return content(content.copy(baselineHtml = html))
   }
 
   override fun externalUrl(externalUrl: String?): Documentation {

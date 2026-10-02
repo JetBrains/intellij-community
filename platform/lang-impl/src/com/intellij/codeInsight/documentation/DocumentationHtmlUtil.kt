@@ -2,6 +2,7 @@
 package com.intellij.codeInsight.documentation
 
 import com.intellij.codeInsight.hint.PopupLayoutConstraints
+import com.intellij.icons.AllIcons
 import com.intellij.lang.documentation.DocumentationMarkup.CLASS_BOTTOM
 import com.intellij.lang.documentation.DocumentationMarkup.CLASS_CONTENT
 import com.intellij.lang.documentation.DocumentationMarkup.CLASS_DEFINITION
@@ -10,13 +11,18 @@ import com.intellij.lang.documentation.DocumentationMarkup.CLASS_SECTIONS
 import com.intellij.lang.documentation.DocumentationMarkup.CLASS_TOP
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.components.service
+import com.intellij.openapi.editor.DefaultLanguageHighlighterColors
+import com.intellij.openapi.editor.colors.EditorColorsManager
+import com.intellij.openapi.editor.markup.TextAttributes
 import com.intellij.openapi.module.ModuleTypeManager
 import com.intellij.openapi.module.UnknownModuleType
 import com.intellij.openapi.util.TextRange
 import com.intellij.ui.ColorUtil
 import com.intellij.ui.components.JBHtmlPane
 import com.intellij.ui.components.JBHtmlPaneStyleConfiguration
+import com.intellij.ui.paint.useCopy
 import com.intellij.ui.scale.JBUIScale
+import com.intellij.util.IconUtil
 import com.intellij.util.SmartList
 import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.StyleSheetUtil
@@ -32,6 +38,11 @@ import org.jsoup.nodes.TextNode
 import org.jsoup.parser.Parser
 import org.jsoup.parser.TagSet
 import org.jsoup.select.QueryParser
+import java.awt.Color
+import java.awt.Component
+import java.awt.Graphics
+import java.awt.RenderingHints
+import java.awt.geom.RoundRectangle2D
 import java.util.function.Function
 import javax.swing.Icon
 import javax.swing.text.html.HTML
@@ -40,6 +51,20 @@ import javax.swing.text.html.StyleSheet
 
 @ApiStatus.Internal
 object DocumentationHtmlUtil {
+
+  const val EXPAND_DEFINITION_ICON: String = "documentation.expandDefinition"
+  const val COLLAPSE_DEFINITION_ICON: String = "documentation.collapseDefinition"
+  const val COLLAPSE_DEFINITION_FOLD_ICON: String = "documentation.collapseDefinitionFold"
+
+  const val DEFINITION_FADE_CLASS: String = "definition-fade"
+  @Suppress("CssInvalidHtmlTagReference")
+  const val DEFINITION_TOGGLE_CLASS: String = "definition-toggle"
+  @Suppress("CssInvalidHtmlTagReference")
+  const val DEFINITION_FOLD_CLASS: String = "definition-fold"
+  @Suppress("CssInvalidHtmlTagReference")
+  const val DEFINITION_FOLD_GAP_CLASS: String = "definition-fold-gap"
+
+  private const val DEFINITION_FOLD_VERTICAL_PADDING = 2
 
   // hand-picked padding for HTML layout
   @JvmStatic
@@ -96,6 +121,49 @@ object DocumentationHtmlUtil {
   }
 
   @JvmStatic
+  fun getDocumentationIconResolver(baseIconResolver: Function<in String, out Icon?>): (String) -> Icon? = { key ->
+    when (key) {
+      EXPAND_DEFINITION_ICON -> getDefinitionToggleIcon(expanded = false)
+      COLLAPSE_DEFINITION_ICON -> getDefinitionToggleIcon(expanded = true)
+      COLLAPSE_DEFINITION_FOLD_ICON -> DefinitionFoldIcon(colorize(AllIcons.General.ChevronUp, getDefinitionFoldForeground()))
+      else -> baseIconResolver.apply(key)
+    }
+  }
+
+  @JvmStatic
+  fun getDefinitionToggleIcon(expanded: Boolean): Icon =
+    colorize(if (expanded) AllIcons.General.ChevronUp else AllIcons.General.ChevronDown, JBUI.CurrentTheme.Link.Foreground.ENABLED)
+
+  private fun colorize(icon: Icon, color: Color): Icon = IconUtil.colorize(icon, color, keepGray = false, keepBrightness = false)
+
+  private val definitionFoldAttributes: TextAttributes?
+    get() = EditorColorsManager.getInstance().globalScheme.getAttributes(DefaultLanguageHighlighterColors.INLAY_DEFAULT)
+
+  @JvmStatic
+  fun getDefinitionFoldForeground(): Color =
+    definitionFoldAttributes?.foregroundColor ?: JBUI.CurrentTheme.Label.disabledForeground()
+
+  private fun getDefinitionFoldBackground(): Color =
+    definitionFoldAttributes?.backgroundColor ?: JBUI.CurrentTheme.ActionButton.hoverBackground()
+
+  private class DefinitionFoldIcon(private val icon: Icon) : Icon {
+    override fun getIconWidth(): Int = icon.iconWidth + 2 * JBUIScale.scale(2)
+
+    override fun getIconHeight(): Int = icon.iconHeight
+
+    override fun paintIcon(c: Component?, g: Graphics, x: Int, y: Int) {
+      g.useCopy { g2 ->
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+        g2.color = getDefinitionFoldBackground()
+        val inset = JBUIScale.scale(1).toFloat()
+        val arc = JBUIScale.scale(10).toFloat()
+        g2.fill(RoundRectangle2D.Float(x.toFloat(), y + inset, iconWidth.toFloat(), iconHeight - 2 * inset, arc, arc))
+        icon.paintIcon(c, g2, x + JBUIScale.scale(2), y)
+      }
+    }
+  }
+
+  @JvmStatic
   fun findLink(document: javax.swing.text.Document, href: String): TextRange? {
     val links = (document as? HTMLDocument)?.getIterator(HTML.Tag.A) ?: return null
     while (links.isValid) {
@@ -118,9 +186,11 @@ object DocumentationHtmlUtil {
     getDocumentationPaneAdditionalCssRules(scaleFunction, false)
 
   @JvmStatic
+  @Suppress("CssInvalidPropertyValue")
   fun getDocumentationPaneAdditionalCssRules(scaleFunction: Function<Int, Int>, inPopup: Boolean): StyleSheet {
     val linkColor = ColorUtil.toHtmlColor(JBUI.CurrentTheme.Link.Foreground.ENABLED)
     val sectionColor = ColorUtil.toHtmlColor(JBUI.CurrentTheme.Tooltip.grayedForeground())
+    val foldBackground = ColorUtil.toHtmlColor(getDefinitionFoldBackground())
 
     // When updating styles here, consider updating styles in DocRenderer#getStyleSheet
     val contentOuterPadding = scaleFunction.apply(if (inPopup) PopupLayoutConstraints.DOCUMENTATION_PADDING else contentOuterPadding)
@@ -140,6 +210,18 @@ object DocumentationHtmlUtil {
         }
         .$CLASS_DEFINITION pre { 
           margin: 0; padding: 0;
+        }
+        .$DEFINITION_TOGGLE_CLASS {
+          padding: ${scaleFunction.apply(PopupLayoutConstraints.DEFINITION_TOGGLE_PADDING)}px 0;
+          line-height: ${scaleFunction.apply(PopupLayoutConstraints.LINE_HEIGHT)}px;
+        }
+        .$DEFINITION_FOLD_CLASS {
+          background-color: $foldBackground;
+          border-radius: ${scaleFunction.apply(10)}px;
+          padding: ${scaleFunction.apply(DEFINITION_FOLD_VERTICAL_PADDING)}px ${scaleFunction.apply(3)}px;
+        }
+        .$DEFINITION_FOLD_GAP_CLASS {
+          padding: ${scaleFunction.apply(DEFINITION_FOLD_VERTICAL_PADDING)}px 0;
         }
         .$CLASS_CONTENT {
           padding: 0 ${contentInnerPadding}px 0px ${contentInnerPadding}px;

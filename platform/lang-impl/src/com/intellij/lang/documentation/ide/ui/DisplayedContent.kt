@@ -11,17 +11,21 @@ import org.jsoup.select.Elements
 internal data class DisplayedContent(
   private val text: @Nls String,
   private val showsBackLink: Boolean,
+  private val replacesDefinitionToggle: Boolean = false,
 ) {
   private val document: Document by lazy(LazyThreadSafetyMode.NONE) { DocumentationHtmlUtil.parseHtml(text) }
 
   val blocks: Elements get() = document.body().children()
 
+  val definitionDetailsExpanded: Boolean? by lazy(LazyThreadSafetyMode.NONE) { definitionDetailsExpanded(document) }
+
   fun html(): @Nls String {
-    if (!showsBackLink) return text
+    if (!showsBackLink && !replacesDefinitionToggle) return text
 
     val document = document.clone()
     document.outputSettings().prettyPrint(false)
-    addBackLink(document)
+    if (showsBackLink) addBackLink(document)
+    if (replacesDefinitionToggle) replaceDefinitionToggleWithPlaceholder(document)
     return document.outerHtml()
   }
 

@@ -12,7 +12,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.Snapshot
+import com.intellij.codeInsight.documentation.definitionFadeStops
 import com.intellij.codeInsight.hint.PopupLayoutConstraints
+import com.intellij.lang.documentation.ide.ui.DefinitionToggle
 import com.intellij.lang.documentation.ide.ui.DocumentationPopupComponentFactory
 import com.intellij.lang.documentation.ide.ui.DocumentationPopupModel
 import com.intellij.lang.documentation.ide.ui.DocumentationPopupParameters
@@ -23,8 +25,10 @@ import com.intellij.openapi.actionSystem.ActionPlaces
 import com.intellij.openapi.util.NlsContexts
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.platform.compose.swing.composeSwingPopupContent
+import com.intellij.platform.compose.swing.components.ActionLink
 import com.intellij.platform.compose.swing.components.ActionToolbar
 import com.intellij.platform.compose.swing.components.PageSwitcher
+import com.intellij.platform.compose.swing.components.style.actionLinkIcon
 import com.intellij.platform.compose.swing.components.style.reservePlaceAutoPopupIcon
 import com.intellij.platform.ide.hint.popups.HorizontalSeparator
 import com.intellij.platform.ide.hint.popups.WrappingScrollPane
@@ -39,6 +43,7 @@ import org.jetbrains.compose.swing.components.layout.ScrollState
 import org.jetbrains.compose.swing.components.layout.rememberScrollState
 import org.jetbrains.compose.swing.components.style.icon
 import org.jetbrains.compose.swing.components.style.iconTextGap
+import org.jetbrains.compose.swing.foundation.graphics.Brush
 import org.jetbrains.compose.swing.foundation.graphics.RectangleShape
 import org.jetbrains.compose.swing.foundation.graphics.RoundedCornerShape
 import org.jetbrains.compose.swing.foundation.graphics.background
@@ -92,8 +97,9 @@ internal class DocumentationPopupModelImpl(override val parameters: Documentatio
   override var locationVisible: Boolean by mutableStateOf(false)
   override var bottomPadding: Int by mutableIntStateOf(0)
   override var contentRevision: Int by mutableIntStateOf(0)
+  override var definitionToggle: DefinitionToggle? by mutableStateOf(null)
   override var onVerticalScroll: ((Int) -> Unit)? by mutableStateOf(null)
-  internal var toolbarPlacementRevision by mutableIntStateOf(0)
+  internal var overlayPlacementRevision by mutableIntStateOf(0)
 
   val editorPane: JComponent get() = parameters.editorPane
   val toolbarActions: ActionGroup get() = parameters.toolbarActions
@@ -101,8 +107,8 @@ internal class DocumentationPopupModelImpl(override val parameters: Documentatio
   val editorPanePreferredWidth: () -> Int get() = parameters.editorPanePreferredWidth
   val editorPanePreferredHeight: (width: Int) -> Int get() = parameters.editorPanePreferredHeight
 
-  override fun invalidateToolbarPlacement() {
-    toolbarPlacementRevision++
+  override fun invalidateOverlayPlacement() {
+    overlayPlacementRevision++
   }
 
   fun selectPage(index: Int) {
@@ -110,8 +116,22 @@ internal class DocumentationPopupModelImpl(override val parameters: Documentatio
   }
 
   fun toolbarCenterY(target: Component): Int? {
-    toolbarPlacementRevision
+    overlayPlacementRevision
     return parameters.definitionToggleCenterY(target)
+  }
+
+  fun toggleBounds(): Rectangle? {
+    overlayPlacementRevision
+    return parameters.definitionToggleBounds()
+  }
+
+  fun fadeBounds(): Rectangle? {
+    overlayPlacementRevision
+    return parameters.definitionFadeBounds()
+  }
+
+  fun toggleDefinition() {
+    parameters.onDefinitionToggle()
   }
 }
 
@@ -173,36 +193,38 @@ internal fun DocumentationPopup(model: DocumentationPopupModelImpl, modifier: Sw
         propagateSizeChanges = true,
         scrollBarsEndBefore = toolbarBounds.takeIf { model.toolbarVisible },
       ) {
-        Column {
-          key(model.editorPane) {
-            SwingNode(
-              factory = { model.editorPane },
-              modifier = SwingModifier
-                .fillMaxWidth()
-                .editorPaneSize(model.editorPanePreferredWidth, model.editorPanePreferredHeight),
-            )
-          }
+        DefinitionOverlay(model) {
+          Column {
+            key(model.editorPane) {
+              SwingNode(
+                factory = { model.editorPane },
+                modifier = SwingModifier
+                  .fillMaxWidth()
+                  .editorPaneSize(model.editorPanePreferredWidth, model.editorPanePreferredHeight),
+              )
+            }
 
-          if (hasLocation) {
-            val toolbarWidth = toolbarBounds?.width?.takeIf { model.toolbarVisible } ?: 0
+            if (hasLocation) {
+              val toolbarWidth = toolbarBounds?.width?.takeIf { model.toolbarVisible } ?: 0
 
-            Box(SwingModifier.weight(1f))
-            LocationLabel(
-              model.locationText,
-              model.locationIcon,
-              SwingModifier
-                .padding(
-                  start = JBUI.scale(PopupLayoutConstraints.POPUP_PADDING),
-                  top = JBUI.scale(2 + JBHtmlPaneStyleConfiguration.defaultSpaceBeforeParagraph),
-                  end = JBUI.scale(PopupLayoutConstraints.TOOLBAR_MARGIN + PopupLayoutConstraints.ITEM_GAP) + toolbarWidth,
-                  bottom = JBUI.scale(PopupLayoutConstraints.POPUP_PADDING),
-                )
-                .fillMaxWidth()
-                .widthIn(max = 0),
-            )
-          }
-          else if (model.bottomPadding > 0) {
-            Box(SwingModifier.height(model.bottomPadding))
+              Box(SwingModifier.weight(1f))
+              LocationLabel(
+                model.locationText,
+                model.locationIcon,
+                SwingModifier
+                  .padding(
+                    start = JBUI.scale(PopupLayoutConstraints.POPUP_PADDING),
+                    top = JBUI.scale(2 + JBHtmlPaneStyleConfiguration.defaultSpaceBeforeParagraph),
+                    end = JBUI.scale(PopupLayoutConstraints.TOOLBAR_MARGIN + PopupLayoutConstraints.ITEM_GAP) + toolbarWidth,
+                    bottom = JBUI.scale(PopupLayoutConstraints.POPUP_PADDING),
+                  )
+                  .fillMaxWidth()
+                  .widthIn(max = 0),
+              )
+            }
+            else if (model.bottomPadding > 0) {
+              Box(SwingModifier.height(model.bottomPadding))
+            }
           }
         }
       }
@@ -260,6 +282,48 @@ private fun ConstrainedScope.LocationLabel(
       toolTip { text.takeIf { trimmer.isTrimmed } }
     },
   )
+}
+
+@Composable
+private fun DefinitionOverlay(
+  model: DocumentationPopupModelImpl,
+  modifier: SwingModifier = SwingModifier,
+  content: @Composable () -> Unit,
+) {
+  val toggle = model.definitionToggle
+
+  Box(modifier, propagateMinConstraints = true) {
+    content()
+
+    if (toggle != null) {
+      Box(
+        SwingModifier
+          .matchParentSize()
+          .layout { measurable, constraints ->
+            val bounds = model.fadeBounds()
+            val fade = bounds?.let { measurable.measure(Constraints.fixed(it.width.coerceAtLeast(0), it.height.coerceAtLeast(0))) }
+            layout(constraints.maxWidth, constraints.maxHeight) {
+              if (bounds != null && fade != null) fade.place(bounds.x, bounds.y)
+            }
+          }
+          .background(Brush.verticalGradient(*definitionFadeStops(model.background).toTypedArray())),
+      )
+      ActionLink(
+        text = toggle.text,
+        onClick = { model.toggleDefinition() },
+        modifier = SwingModifier
+          .matchParentSize()
+          .layout { measurable, constraints ->
+            val bounds = model.toggleBounds()
+            val link = bounds?.let { measurable.measure(Constraints()) }
+            layout(constraints.maxWidth, constraints.maxHeight) {
+              if (bounds != null && link != null) link.place(bounds.x, bounds.y + (bounds.height - link.height) / 2)
+            }
+          },
+        style = { actionLinkIcon(toggle.icon, atRight = true) },
+      )
+    }
+  }
 }
 
 private fun toolbarPosition(

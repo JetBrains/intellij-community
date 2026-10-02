@@ -5,6 +5,7 @@ import com.intellij.codeInsight.documentation.DocumentationManagerProtocol
 import com.intellij.ide.BrowserUtil
 import com.intellij.lang.documentation.CompositeDocumentationProvider
 import com.intellij.lang.documentation.ExternalDocumentationHandler
+import com.intellij.lang.documentation.ide.ui.TOGGLE_DEFINITION_ANNOTATIONS
 import com.intellij.lang.documentation.ide.ui.TOGGLE_EXPANDABLE_DEFINITION
 import com.intellij.lang.documentation.psi.PsiElementDocumentationTarget
 import com.intellij.model.Pointer
@@ -29,6 +30,11 @@ internal suspend fun handleLink(
   url == TOGGLE_EXPANDABLE_DEFINITION -> {
     val expandableDefinition = page.expandableDefinition!!
     expandableDefinition.toggleExpanded()
+    InternalLinkResult.Updater(expandableDefinition)
+  }
+  url == TOGGLE_DEFINITION_ANNOTATIONS -> {
+    val expandableDefinition = page.expandableDefinition!!
+    expandableDefinition.toggleAnnotations()
     InternalLinkResult.Updater(expandableDefinition)
   }
   else -> handleLink(targetPointer, url)

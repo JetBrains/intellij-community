@@ -45,6 +45,10 @@ sealed interface DocumentationResult {
      */
     fun definitionDetails(details: String?): Documentation
 
+    fun definitionAnnotations(annotations: List<@Nls String>): Documentation
+
+    fun baselineHtml(html: @Nls String?): Documentation
+
     /**
      * [Updates][updates] continuously replace the browser content until the flow is fully collected.
      * Clicking another link, closing the browser, resetting the browser, going back or forward cancels the flow collection.

@@ -107,7 +107,9 @@ class PsiElementDocumentationTarget private constructor(
         html = parts.doc,
         definitionDetails = parts.definitionDetails,
         imageResolver = pointer.imageResolver,
-        targetElement = targetElement
+        targetElement = targetElement,
+        definitionAnnotations = parts.definitionAnnotations,
+        baselineHtml = parts.baselineDoc,
       ),
       anchor = pointer.anchor,
     )
@@ -124,7 +126,7 @@ class PsiElementDocumentationTarget private constructor(
         return if (doc == null)
           DocumentationParts(fileDoc, null)
         else
-          DocumentationParts(doc.doc + fileDoc, doc.definitionDetails)
+          DocumentationParts(doc.doc + fileDoc, doc.definitionDetails, doc.definitionAnnotations, doc.baselineDoc?.plus(fileDoc))
       }
     }
     return doc

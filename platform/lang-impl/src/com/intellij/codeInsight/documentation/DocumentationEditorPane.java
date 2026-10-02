@@ -43,6 +43,7 @@ import java.util.function.Function;
 
 import static com.intellij.codeInsight.documentation.DocumentationHtmlUtil.getDocPopupPreferredMaxWidth;
 import static com.intellij.codeInsight.documentation.DocumentationHtmlUtil.getDocPopupPreferredMinWidth;
+import static com.intellij.codeInsight.documentation.DocumentationHtmlUtil.getDocumentationIconResolver;
 import static com.intellij.codeInsight.documentation.DocumentationHtmlUtil.getDocumentationPaneAdditionalCssRules;
 import static com.intellij.lang.documentation.QuickDocHighlightingHelper.getDefaultDocStyleOptions;
 
@@ -75,7 +76,7 @@ public abstract class DocumentationEditorPane extends JBHtmlPane implements Disp
       JBHtmlPaneConfiguration.builder()
         .keyboardActions(keyboardActions)
         .imageResolverFactory(component -> new JBHtmlPaneImageResolver(component, it -> imageResolver.resolveImage(it)))
-        .iconResolver(name -> iconResolver.apply(name))
+        .iconResolver(getDocumentationIconResolver(iconResolver))
         .customStyleSheetProvider(pane -> {
           return getDocumentationPaneAdditionalCssRules(num -> {
             if (pane instanceof DocumentationHintEditorPane hintEditorPane && hintEditorPane.isCustomSettingsEnabled()) {
@@ -87,7 +88,8 @@ public abstract class DocumentationEditorPane extends JBHtmlPane implements Disp
         .extensions(
           CachingAdaptiveImageManagerService.isEnabled()
           ? ExtendableHTMLViewFactory.Extensions.FIT_TO_WIDTH_ADAPTIVE_IMAGE_EXTENSION
-          : ExtendableHTMLViewFactory.Extensions.FIT_TO_WIDTH_IMAGES
+          : ExtendableHTMLViewFactory.Extensions.FIT_TO_WIDTH_IMAGES,
+          DefinitionFadeExtension.INSTANCE
         )
         .build()
     );

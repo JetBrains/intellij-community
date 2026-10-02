@@ -7,6 +7,7 @@ import org.jetbrains.annotations.NotNull;
 
 import java.awt.Image;
 import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 
 import static com.intellij.platform.backend.documentation.ClassesKt.imageResolver;
@@ -25,6 +26,6 @@ public interface DocumentationContent {
     @Nls @NotNull String html,
     @NotNull Map<@NotNull String, ? extends @NotNull Image> images
   ) {
-    return new DocumentationContentData(html, imageResolver(images), null, null);
+    return new DocumentationContentData(html, imageResolver(images), null, null, List.of(), null);
   }
 }

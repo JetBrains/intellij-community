@@ -205,9 +205,22 @@ public interface DocumentationProvider {
     public final @Nls String doc;
     public final String definitionDetails;
 
+    public final @Unmodifiable @NotNull List<@Nls String> definitionAnnotations;
+
+    public final @Nls @Nullable String baselineDoc;
+
     public DocumentationParts(@Nls String doc, String definitionDetails) {
+      this(doc, definitionDetails, List.of(), null);
+    }
+
+    public DocumentationParts(@Nls String doc,
+                              String definitionDetails,
+                              @NotNull List<@Nls String> definitionAnnotations,
+                              @Nls @Nullable String baselineDoc) {
       this.doc = doc;
       this.definitionDetails = definitionDetails;
+      this.definitionAnnotations = List.copyOf(definitionAnnotations);
+      this.baselineDoc = baselineDoc;
     }
   }
 }

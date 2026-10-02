@@ -7,6 +7,7 @@ import com.intellij.codeInsight.CodeInsightBundle
 import com.intellij.codeInsight.documentation.DocumentationContentLayout
 import com.intellij.codeInsight.documentation.DocumentationHintEditorPane
 import com.intellij.codeInsight.documentation.DocumentationHtmlUtil
+import com.intellij.codeInsight.documentation.DocumentationHtmlUtil.DEFINITION_TOGGLE_CLASS
 import com.intellij.codeInsight.documentation.DocumentationHtmlUtil.lookupDocPopupWidth
 import com.intellij.codeInsight.documentation.DocumentationLinkHandler
 import com.intellij.codeInsight.documentation.DocumentationManager.SELECTED_QUICK_DOC_TEXT
@@ -16,6 +17,7 @@ import com.intellij.codeInsight.hint.DefinitionSwitcher
 import com.intellij.codeInsight.hint.LineTooltipRenderer
 import com.intellij.codeInsight.hint.PopupLayoutConstraints
 import com.intellij.ide.DataManager
+import com.intellij.lang.LangBundle
 import com.intellij.lang.documentation.DocumentationImageResolver
 import com.intellij.lang.documentation.DocumentationMarkup.CLASS_BOTTOM
 import com.intellij.lang.documentation.DocumentationMarkup.CLASS_CONTENT
@@ -73,6 +75,7 @@ import javax.swing.JComponent
 import javax.swing.JLabel
 import javax.swing.JScrollPane
 import javax.swing.SwingUtilities
+import javax.swing.text.Utilities
 
 internal class DocumentationUI(
   val project: Project,
@@ -118,6 +121,9 @@ internal class DocumentationUI(
         }
       }
 
+      displayedContent?.let { content ->
+        showContent(content.copy(replacesDefinitionToggle = value != null))
+      }
       updatePopupPages()
       updatePopupLocation()
     }
@@ -290,9 +296,7 @@ internal class DocumentationUI(
     }
     isPopup = false
     displayedContent?.let { content ->
-      val restore = uiSnapshot()
-      editorPane.text = content.copy(showsBackLink = false).html()
-      restore()
+      showContent(content.copy(showsBackLink = false, replacesDefinitionToggle = false))
     }
     locationLabel.isVisible = !locationLabel.text.isNullOrEmpty()
     editorPane.setInPopup(false)
@@ -346,7 +350,24 @@ internal class DocumentationUI(
     model.locationIcon = locationLabel.icon
     model.locationVisible = locationLabel.isVisible
     model.bottomPadding = editorPane.contentLayout.bottomPadding()
+    model.definitionToggle = displayedContent?.definitionDetailsExpanded?.let { expanded ->
+      DefinitionToggle(
+        text = LangBundle.message(if (expanded) "show.less" else "show.more"),
+        icon = DocumentationHtmlUtil.getDefinitionToggleIcon(expanded),
+        expanded = expanded,
+      )
+    }
     model.contentRevision++
+    model.invalidateOverlayPlacement()
+  }
+
+  private fun showContent(content: DisplayedContent) {
+    if (content == displayedContent) return
+
+    displayedContent = content
+    val restore = uiSnapshot()
+    editorPane.text = content.html()
+    restore()
   }
 
   private fun updatePopupPages() {
@@ -402,7 +423,7 @@ internal class DocumentationUI(
     val linkChunk = linkChunk(presentation.presentableText, pageContent.links)
     val decoratedData = extractAdditionalData(content.html)
     val decorated = decorate(decoratedData?.html ?: content.html, null, linkChunk)
-    if (!updateContent(decorated, presentation, ContentKind.DocumentationPage, decoratedData?.decoratedStyle)) {
+    if (!updateContent(decorated, presentation, ContentKind.DocumentationPage, decoratedData?.decoratedStyle, pageContent.definitionToggled)) {
       return
     }
     val uiState = pageContent.uiState
@@ -461,11 +482,13 @@ internal class DocumentationUI(
     presentation: TargetPresentation?,
     newContentKind: ContentKind,
     decoratedStyle: DecoratedStyle? = null,
+    definitionToggled: Boolean = false,
   ): Boolean {
     EDT.assertIsEdt()
     val content = DisplayedContent(
       text,
       showsBackLink = isPopup && newContentKind == ContentKind.DocumentationPage && browser.history.canBackward(),
+      replacesDefinitionToggle = popupModel != null,
     )
     if (displayedContent == content &&
         locationLabel.text == presentation?.locationText &&
@@ -477,13 +500,14 @@ internal class DocumentationUI(
     contentKind = newContentKind
     displayedContent = content
     val blocks = content.blocks
+    val lastBlock = blocks.lastOrNull()
     editorPane.contentLayout = DocumentationContentLayout(
       codeOnly = isPopup && newContentKind == ContentKind.DocumentationPage && blocks.isNotEmpty() && blocks.all {
         it.hasClass(CLASS_DEFINITION) || it.hasClass(CLASS_BOTTOM) || it.hasClass(CLASS_TOP)
       },
-      endsWithDefinitionToggle = blocks.lastOrNull()?.let {
-        it.hasClass(CLASS_DEFINITION) && it.children().lastOrNull()?.hasClass("definition-toggle") == true
-      } == true,
+      endsWithDefinitionToggle = lastBlock != null &&
+                                 lastBlock.hasClass(CLASS_DEFINITION) &&
+                                 lastBlock.children().lastOrNull()?.hasClass(DEFINITION_TOGGLE_CLASS) == true,
     )
     editorPane.text = content.html()
     customizePane(decoratedStyle)
@@ -504,10 +528,11 @@ internal class DocumentationUI(
       when (newContentKind) {
         ContentKind.InfoMessage -> ContentUpdateKind.InfoMessage
         ContentKind.NoDocumentation -> ContentUpdateKind.NoDocumentation
-        ContentKind.DocumentationPage -> if (oldContentKind != newContentKind)
-          ContentUpdateKind.DocumentationPageOpened
-        else
-          ContentUpdateKind.DocumentationPageNavigated
+        ContentKind.DocumentationPage -> when {
+          definitionToggled -> ContentUpdateKind.DefinitionToggled
+          oldContentKind != newContentKind -> ContentUpdateKind.DocumentationPageOpened
+          else -> ContentUpdateKind.DocumentationPageNavigated
+        }
       }))
     return true
   }
@@ -586,10 +611,32 @@ internal class DocumentationUI(
 
   fun getLastDefinitionToggleCenterY(target: Component): Int? {
     if (!editorPane.contentLayout.toolbarFitsToggleRow() || locationLabel.isVisible) return null
-    val link = DocumentationHtmlUtil.findLink(editorPane.document, TOGGLE_EXPANDABLE_DEFINITION) ?: return null
-    val bounds = editorPane.modelToView2D(link.startOffset) ?: return null
+    val bounds = getDefinitionToggleBounds() ?: return null
     return SwingUtilities.convertPoint(editorPane, 0, bounds.centerY.toInt(), target).y
   }
+
+  fun getDefinitionToggleBounds(): Rectangle? {
+    val offset = definitionToggleOffset() ?: return null
+    return editorPane.modelToView2D(offset)?.bounds
+  }
+
+  fun getDefinitionFadeBounds(): Rectangle? {
+    if (displayedContent?.definitionDetailsExpanded != false) return null
+
+    val lastRowEnd = (definitionToggleOffset() ?: return null) - 1
+    val rowStart = Utilities.getRowStart(editorPane, lastRowEnd).takeIf { it >= 0 } ?: return null
+    val row = editorPane.modelToView2D(lastRowEnd) ?: return null
+    val start = editorPane.modelToView2D(rowStart) ?: return null
+
+    val x = start.x.toInt()
+    return Rectangle(x, row.y.toInt(), editorPane.width - 2 * x, row.height.toInt())
+  }
+
+  fun toggleDefinition() {
+    linkActivated(TOGGLE_EXPANDABLE_DEFINITION)
+  }
+
+  private fun definitionToggleOffset(): Int? = DocumentationHtmlUtil.findLink(editorPane.document, TOGGLE_EXPANDABLE_DEFINITION)?.startOffset
 
   fun uiSnapshot(): UISnapshot {
     EDT.assertIsEdt()

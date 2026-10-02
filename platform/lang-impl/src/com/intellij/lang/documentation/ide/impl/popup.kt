@@ -80,6 +80,7 @@ internal suspend fun showDocumentationPopup(
         }
         ContentUpdateKind.DocumentationPageOpened,
         ContentUpdateKind.DocumentationPageNavigated,
+        ContentUpdateKind.DefinitionToggled,
           -> {
           if (popupHidden) {
             popupHidden = false

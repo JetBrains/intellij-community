@@ -4438,7 +4438,9 @@ f:com.intellij.platform.backend.documentation.DocumentationResult$Companion
 com.intellij.platform.backend.documentation.DocumentationResult$Documentation
 - com.intellij.platform.backend.documentation.DocumentationResult
 - a:anchor(java.lang.String):com.intellij.platform.backend.documentation.DocumentationResult$Documentation
+- a:baselineHtml(java.lang.String):com.intellij.platform.backend.documentation.DocumentationResult$Documentation
 - a:content(com.intellij.platform.backend.documentation.DocumentationContent):com.intellij.platform.backend.documentation.DocumentationResult$Documentation
+- a:definitionAnnotations(java.util.List):com.intellij.platform.backend.documentation.DocumentationResult$Documentation
 - a:definitionDetails(java.lang.String):com.intellij.platform.backend.documentation.DocumentationResult$Documentation
 - a:externalUrl(java.lang.String):com.intellij.platform.backend.documentation.DocumentationResult$Documentation
 - a:html(java.lang.String):com.intellij.platform.backend.documentation.DocumentationResult$Documentation
