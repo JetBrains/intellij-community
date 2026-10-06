@@ -461,7 +461,12 @@ public final class MarkdownDocumentationCommentsMigrationInspection extends Base
         case "i", "em" -> result.append('_');
         case "b", "strong" -> result.append("**");
         case "hr" -> appendWithNewLineIfNeeded("___\n");
-        case "p" -> appendBreaks(PARAGRAPH_BREAK);
+        case "p" -> {
+          if (node.hasAttr("id")) {
+            appendWithNewLineIfNeeded("<a id=\"" + node.attr("id") + "\"></a>");
+          }
+          appendBreaks(PARAGRAPH_BREAK);
+        }
         case "br" -> {
           if (settings.accurateBrTag) {
             result.append("  ");
@@ -809,6 +814,7 @@ public final class MarkdownDocumentationCommentsMigrationInspection extends Base
       if (node.attributesSize() > 0) {
         if (node.nameIs("a")) return !checkSupported(node, "href");
         if (node.nameIs("img")) return !checkSupported(node, "src", "alt");
+        if (node.nameIs("p")) return !checkSupported(node, "id");
         return true;
       }
       if (node.nameIs("ol") || node.nameIs("ul")) {

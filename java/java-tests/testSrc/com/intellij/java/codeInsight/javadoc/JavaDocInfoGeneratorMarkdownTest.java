@@ -139,6 +139,13 @@ public final class JavaDocInfoGeneratorMarkdownTest extends JavaDocInfoGenerator
     });
   }
 
+  public void testParagraphWithId() {
+    PsiClass psiClass = getTestClass();
+    String docInfo = generateDocInfo(psiClass);
+    assertNotNull(docInfo);
+    assertFileTextEquals(docInfo);
+  }
+
   /// @implNote diff from parent: no quick doc check 
   @Override
   protected void doTestEnumConstant() {
