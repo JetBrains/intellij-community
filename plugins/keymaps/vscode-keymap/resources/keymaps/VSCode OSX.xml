@@ -635,7 +635,6 @@
         <keyboard-shortcut first-keystroke="meta add" />
     </action>
     <action id="Uml.NodeIntentions" />
-    <action id="Uml.ShowDiff" />
     <action id="UnselectPreviousOccurrence">
         <keyboard-shortcut first-keystroke="meta u" />
     </action>

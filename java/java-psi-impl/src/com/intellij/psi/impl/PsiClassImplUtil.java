@@ -1209,7 +1209,6 @@ public final class PsiClassImplUtil {
     PsiFile file1 = getOriginalFile(aClass);
     PsiFile file2 = getOriginalFile((PsiClass)another);
 
-    //see com.intellij.openapi.vcs.changes.PsiChangeTracker
     //see com.intellij.psi.impl.PsiFileFactoryImpl#createFileFromText(CharSequence,PsiFile)
     PsiFile original1 = file1.getUserData(PsiFileFactory.ORIGINAL_FILE);
     PsiFile original2 = file2.getUserData(PsiFileFactory.ORIGINAL_FILE);
