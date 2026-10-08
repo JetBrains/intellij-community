@@ -14,6 +14,7 @@ public final class ComposeIdePluginSharedIcons {
   private static @NotNull Icon load(@NotNull String path, int cacheKey, int flags) {
     return IconManager.getInstance().loadRasterizedIcon(path, ComposeIdePluginSharedIcons.class.getClassLoader(), cacheKey, flags);
   }
+  /** 16x16 */ public static final @NotNull Icon ComposableFunction = load("icons/composable-function.svg", -1175725444, 66);
   /** 16x16 */ public static final @NotNull Icon ComposeMultiplatform = load("icons/compose-multiplatform.svg", -388692493, 64);
   /** 16x16 */ public static final @NotNull Icon ViewMode = load("icons/view-mode.svg", 1931495303, 64);
 }

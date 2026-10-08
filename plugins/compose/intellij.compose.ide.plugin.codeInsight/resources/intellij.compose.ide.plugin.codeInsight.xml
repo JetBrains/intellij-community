@@ -68,6 +68,9 @@
     <completion.contributor language="kotlin"
                             implementationClass="com.intellij.compose.ide.plugin.codeInsight.completion.ComposeModifierCompletionContributor"
                             order="first, before KotlinCompletionContributor"/>
+    <completion.contributor language="kotlin"
+                            implementationClass="com.intellij.compose.ide.plugin.codeInsight.completion.ComposableFunctionCompletionContributor"
+                            order="first, before KotlinCompletionContributor"/>
     <daemon.highlightInfoFilter implementation="com.intellij.compose.ide.plugin.codeInsight.inspections.ComposeMissingDependencyHighlightFilter"/>
     <colorSettingsPage implementation="com.intellij.compose.ide.plugin.codeInsight.ComposeColorSettingPage"/>
     <lang.inspectionSuppressor language="kotlin"
