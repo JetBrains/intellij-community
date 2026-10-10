@@ -48,7 +48,11 @@ internal class LegacyIconImageResourceHolder(
   override fun getImage(scale: ScaleContext, painted: PaintedSize?, imageModifiers: ImageModifiers?, component: Component?): Image? {
     val params = imageModifiers.toLoadParameters()
     val (source, sourceScale) = painted?.let { sizeVariant(scale, it, imageModifiers.sizeVariantPolicy()) } ?: (backingLegacyIcon to withOwnScale(scale))
-    val icon = patched(source, params, imageModifiers)
+    // A stroked icon loads the light artwork, see `toLoadParameters`.
+    val forcedDark = (imageModifiers as? DefaultImageModifiers)?.forcedDark?.takeUnless { params.isStroke }
+    val variant = if (forcedDark == null) source else IconLoader.getDarkIcon(source, forcedDark)
+    // Without a forced variant, the legacy icon keeps its own dark state.
+    val icon = patched(variant, params, imageModifiers, isDark = if (params.isStroke) false else forcedDark)
     val filtered = if (params.filters.isNotEmpty()) {
         IconLoader.filterIcon(icon = icon, filterSupplier = object : RgbImageFilterSupplier {
             override fun getFilter() = params.filters.first() as RGBImageFilter
@@ -130,13 +134,13 @@ internal fun legacySize(icon: Icon): LegacySize {
  * `RowIcon`, a `LayeredIcon` or a `LazyIcon`, is patched in each `CachedImageIcon` in it, as the legacy `toStrokeIcon` and
  * `colorPatchedIcon` do. A `RetrievableIcon` is patched in the icon it retrieves.
  */
-private fun patched(source: Icon, params: LoadIconParameters, imageModifiers: ImageModifiers?): Icon {
+private fun patched(source: Icon, params: LoadIconParameters, imageModifiers: ImageModifiers?, isDark: Boolean?): Icon {
   val svgPatcher = params.colorPatcher ?: return source
   // the global palette alone: the legacy icon applies it itself
   if (svgPatcher === SVGLoader.colorPatcherProvider) return source
   val target = if (source !is CachedImageIcon && source is RetrievableIcon) source.retrieveIcon() else source
   if (target is CachedImageIcon) {
-    return target.createWithPatcher(svgPatcher, isDark = params.isDark, useStroke = params.isStroke)
+    return target.createWithPatcher(svgPatcher, isDark = isDark, useStroke = params.isStroke)
   }
   val stroke = (imageModifiers as? DefaultImageModifiers)?.stroke
   return if (stroke != null) toStrokeIcon(target, stroke.toAwtColor()) else colorPatchedIcon(target, svgPatcher)
