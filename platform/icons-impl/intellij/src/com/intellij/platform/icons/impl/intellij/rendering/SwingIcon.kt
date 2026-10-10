@@ -10,6 +10,7 @@ import com.intellij.platform.icons.modifiers.IconModifier
 import com.intellij.platform.icons.design.sRGB
 import com.intellij.platform.icons.modifiers.stroke
 import com.intellij.ui.icons.CopyableIcon
+import com.intellij.ui.icons.MenuBarIconProvider
 import com.intellij.ui.icons.StrokeIconProvider
 import com.intellij.platform.icons.impl.rendering.ResolvedScalingContext
 import com.intellij.platform.icons.rendering.IconRendererManager
@@ -34,7 +35,7 @@ import kotlin.math.roundToInt
 internal class SwingIcon(
   val iconDescriptor: IconDescriptor,
   scale: IconScale? = null
-): Icon, ScalableSwingIcon, ScalableIcon, StrokeIconProvider, CopyableIcon {
+): Icon, ScalableSwingIcon, ScalableIcon, StrokeIconProvider, CopyableIcon, MenuBarIconProvider {
   /**
    * The identity factor scale ([IconScale.Default] == `factor(1)`) carries no size change, so normalize it to `null`.
    * This lets [com.intellij.platform.icons.impl.intellij.IntelliJIconManager.toIconDescriptor] unwrap back to the native
@@ -75,6 +76,8 @@ internal class SwingIcon(
 
   /** A new icon with [scale] after [iconScale], see [then]. */
   override fun scaled(scale: IconScale): ScalableSwingIcon = SwingIcon(iconDescriptor, iconScale.then(scale))
+
+  override fun getMenuBarIcon(isDark: Boolean): Icon = scaled(factor(1f / JBUIScale.scale(1f)))
 
   override fun paintIcon(c: Component?, g: Graphics, x: Int, y: Int) {
     if (c != null) {
