@@ -94,7 +94,7 @@ android/bleak intellij.android.bleak
 android/bleak-config intellij.android.bleak-config
 android/build-attribution intellij.android.build-attribution intellij.android.build-attribution.tests
 android/build-common intellij.android.buildCommon
-android/cli-server/command-handler intellij.android.cli-server.command-handler
+android/cli-server/command-handler intellij.android.cli-server.command-handler intellij.android.cli-server.command-handler.tests
 android/cli-server/server intellij.android.cli-server.server intellij.android.cli-server.server.tests
 android/codenavigation intellij.android.codenavigation intellij.android.codenavigation.tests
 android/completion intellij.android.completion
