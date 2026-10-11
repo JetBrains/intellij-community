@@ -178,7 +178,7 @@ android/preview-elements intellij.android.preview-elements intellij.android.prev
 android/preview-fast-compile intellij.android.preview-fast-compile
 android/profilers intellij.android.profilers intellij.android.profilers.tests
 android/profilers-android intellij.android.profilersAndroid intellij.android.profilersAndroid.tests
-android/profilers-android/gradle intellij.android.profilersAndroid.gradle
+android/profilers-android/gradle intellij.android.profilersAndroid.gradle intellij.android.profilersAndroid.gradle.tests
 android/profilers-atrace intellij.android.profilers.atrace intellij.android.profilers.atrace.tests
 android/profilers-integration intellij.android.profilers.integration
 android/profilers-ui intellij.android.profilers.ui intellij.android.profilers.ui.tests
