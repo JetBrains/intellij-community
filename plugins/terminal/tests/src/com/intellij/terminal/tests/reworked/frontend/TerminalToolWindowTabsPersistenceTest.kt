@@ -25,6 +25,7 @@ import com.intellij.terminal.frontend.view.TerminalView
 import com.intellij.terminal.frontend.view.impl.TerminalToolWindowSplitContentProvider
 import com.intellij.terminal.tests.reworked.util.TerminalSessionTestUtil.allowPersistentSessions
 import com.intellij.terminal.tests.reworked.util.TerminalTestUtil
+import com.intellij.testFramework.junit5.RegistryKey
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.disposableFixture
 import com.intellij.testFramework.junit5.fixture.projectFixture
@@ -132,6 +133,25 @@ internal class TerminalToolWindowTabsPersistenceTest {
 
     withTerminalToolWindowManager(project) {
       assertThat(toolWindow.contentManager.contents.map { it.displayName }).containsExactly("Restored 1")
+    }
+  }
+
+  @Test
+  @RegistryKey(key = "terminal.persistent.tabs", value = "false")
+  fun `stored tabs are neither restored nor overwritten when persistent tabs are disabled`(): Unit = runBlocking(Dispatchers.EDT) {
+    val toolWindow = initializeToolWindow(storedTab1, storedTab2)
+
+    withTerminalToolWindowManager(project) { manager ->
+      showToolWindow(toolWindow)
+
+      val content = toolWindow.contentManager.contents.single()
+      assertThat(content.getTerminalTab()).isNotNull()
+      assertThat(content.getPendingTerminalTab()).isNull()
+      assertThat(manager.tabs.single().processOptions.workingDirectory).isNull()
+
+      // Let a wrongly installed persistence run before the check.
+      delay(1.seconds)
+      assertThat(TerminalTabsStorage.getInstance(project).getStoredTabs()).containsExactly(storedTab1, storedTab2)
     }
   }
 

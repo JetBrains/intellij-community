@@ -18,6 +18,7 @@ import com.intellij.openapi.application.asContextElement
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.NlsSafe
+import com.intellij.openapi.util.registry.RegistryManager
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.openapi.wm.ToolWindow
 import com.intellij.openapi.wm.ToolWindowManager
@@ -403,7 +404,10 @@ class TerminalToolWindowTabsManagerImpl(
     override fun initialize(toolWindow: ToolWindow) {
       val manager = TerminalToolWindowTabsManager.getInstance(toolWindow.project) as TerminalToolWindowTabsManagerImpl
 
-      if (shouldUseReworkedTerminal() && TrustedProjects.isProjectTrusted(manager.project)) {
+      if (!RegistryManager.getInstance().`is`("terminal.persistent.tabs")) {
+        // Neither restore nor save the tabs. The stored tabs stay as they are, like in the classic terminal.
+      }
+      else if (shouldUseReworkedTerminal() && TrustedProjects.isProjectTrusted(manager.project)) {
         // Any plugin can initialize the tool window without showing it, so the tabs are restored on the first show.
         manager.isTabsRestorePending = true
       }

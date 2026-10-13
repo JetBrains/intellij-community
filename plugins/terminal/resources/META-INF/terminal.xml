@@ -25,7 +25,7 @@
     <statistics.applicationUsagesCollector implementation="org.jetbrains.plugins.terminal.fus.TerminalSettingsStateCollector"/>
 
     <registryKey key="terminal.persistent.tabs" defaultValue="true"
-                 description="Save state of terminal tabs between IDE restarts"/>
+                 description="Save and restore the terminal tabs between IDE restarts. When disabled, the terminal tool window opens with a new tab."/>
 
     <registryKey key="terminal.Ctrl-E.opens.RecentFiles.popup" defaultValue="false"
                  description="Ctrl+E in terminal opens 'Recent Files' popup on Linux/Windows"/>
