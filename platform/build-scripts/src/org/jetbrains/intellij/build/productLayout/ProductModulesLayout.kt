@@ -46,7 +46,7 @@ const val COMPOSE_PLUGIN_MODULE: String = "intellij.platform.compose.plugin"
 /**
  * The content modules of the plugin [COMPOSE_PLUGIN_MODULE], in the order of its `plugin.xml`.
  *
- * Keep this list equal to the `plugin.xml`. The shared-index generator and the Rider Android layout read it.
+ * Keep this list equal to the `plugin.xml`. The shared-index generator and the Rider Android layout test read it.
  */
 val COMPOSE_PLUGIN_CONTENT_MODULES: List<String> = listOf(
   "intellij.libraries.skiko",
