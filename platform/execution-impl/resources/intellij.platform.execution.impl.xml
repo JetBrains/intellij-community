@@ -178,6 +178,7 @@
     <applicationService serviceInterface="com.intellij.terminal.TerminalUtilsBridge"
                         serviceImplementation="com.intellij.terminal.TerminalUtilsBridgeImpl"/>
     <applicationSettings service="com.intellij.terminal.TerminalUiSettingsManager"/>
+    <terminal.osc8UriResolverProvider implementation="com.intellij.terminal.osc8.UrlFilterOsc8UriResolverProvider"/>
     <projectSettings service="com.intellij.ide.actions.runAnything.RunAnythingCache"/>
     <projectSettings service="com.intellij.ide.actions.runAnything.RunAnythingContextRecentDirectoryCache"/>
     <statistics.counterUsagesCollector implementationClass="com.intellij.ide.actions.runAnything.RunAnythingUsageCollector"/>
@@ -232,6 +233,8 @@
     <extensionPoint qualifiedName="com.intellij.runAnything.commandCustomizer" interface="com.intellij.ide.actions.runAnything.commands.RunAnythingCommandCustomizer" dynamic="true"/>
     <extensionPoint qualifiedName="com.intellij.toolsProvider" interface="com.intellij.tools.ToolsProvider" dynamic="true"/>
     <extensionPoint qualifiedName="com.intellij.toolsCustomizer" interface="com.intellij.tools.ToolsCustomizer" dynamic="true"/>
+    <extensionPoint qualifiedName="com.intellij.terminal.osc8UriResolverProvider"
+                    interface="com.intellij.terminal.osc8.Osc8UriResolverProvider" dynamic="true"/>
   </extensionPoints>
   <projectListeners>
     <listener class="com.intellij.execution.lineMarker.RunnableStatusListener"
