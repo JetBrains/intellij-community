@@ -862,7 +862,7 @@
                     serviceImplementation="com.intellij.ide.util.gotoByName.ChooseByNameFactoryImpl"/>
     <projectService serviceInterface="com.intellij.find.FindManager"
                     serviceImplementation="com.intellij.find.impl.FindManagerImpl"/>
-    <projectService serviceImplementation="com.intellij.ide.hierarchy.HierarchyBrowserManager" client="all"/>
+    <projectService serviceImplementation="com.intellij.ide.hierarchy.HierarchyBrowserManager"/>
     <projectService serviceImplementation="com.intellij.codeInsight.documentation.DocumentationManager"/>
     <projectService serviceInterface="com.intellij.ide.util.TreeFileChooserFactory"
                     serviceImplementation="com.intellij.ide.util.TreeFileChooserFactoryImpl"/>
