@@ -31,6 +31,7 @@
     <option name="INLINE_REFACTORING_SETTINGS_FOCUSED" value="393b40" />
     <option name="INLINE_REFACTORING_SETTINGS_HOVERED" value="393b40" />
     <option name="LINE_NUMBERS_COLOR" value="4b5059" />
+    <option name="DIFF_LINE_NUMBERS_COLOR" value="ffffff38" />
     <option name="LINE_NUMBER_ON_CARET_ROW_COLOR" value="a1a3ab" />
     <option name="LOOKUP_COLOR" value="2b2d30" />
     <option name="METHOD_SEPARATORS_COLOR" value="43454a" />

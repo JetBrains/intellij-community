@@ -24,6 +24,7 @@
     <option name="INDENT_GUIDE" value="ebecf0" />
     <option name="INFORMATION_HINT" value="ffffff" />
     <option name="LINE_NUMBERS_COLOR" value="aeb3c2" />
+    <option name="DIFF_LINE_NUMBERS_COLOR" value="0000004c" />
     <option name="LINE_NUMBER_ON_CARET_ROW_COLOR" value="767a8a" />
     <option name="LOOKUP_COLOR" value="ffffff" />
     <option name="MATCHED_BRACES_INDENT_GUIDE_COLOR" value="62b3b3" />

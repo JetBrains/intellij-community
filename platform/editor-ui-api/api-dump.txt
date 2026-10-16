@@ -1902,6 +1902,7 @@ com.intellij.openapi.editor.colors.EditorColors
 - sf:DELETED_LINES_COLOR:com.intellij.openapi.editor.colors.ColorKey
 - sf:DELETED_TEXT_ATTRIBUTES:com.intellij.openapi.editor.colors.TextAttributesKey
 - sf:DIFF_BLOCK_AREA_HIGHLIGHT_MARKER:com.intellij.openapi.editor.colors.ColorKey
+- sf:DIFF_LINE_NUMBERS_COLOR:com.intellij.openapi.editor.colors.ColorKey
 - sf:DOCUMENTATION_COLOR:com.intellij.openapi.editor.colors.ColorKey
 - sf:EDITOR_GUTTER_BACKGROUND:com.intellij.openapi.editor.colors.ColorKey
 - sf:FOLDED_TEXT_ATTRIBUTES:com.intellij.openapi.editor.colors.TextAttributesKey

@@ -897,7 +897,10 @@ final class EditorGutterComponentImpl extends EditorGutterComponentEx
       return;
     }
 
-    Color color = myEditor.getColorsScheme().getColor(EditorColors.LINE_NUMBERS_COLOR);
+    ColorKey lineNumbersKey = myEditor.getEditorKind() == EditorKind.DIFF
+                              ? EditorColors.DIFF_LINE_NUMBERS_COLOR
+                              : EditorColors.LINE_NUMBERS_COLOR;
+    Color color = myEditor.getColorsScheme().getColor(lineNumbersKey);
     Color colorUnderCaretRow = myEditor.getColorsScheme().getColor(EditorColors.LINE_NUMBER_ON_CARET_ROW_COLOR);
     Font font = getFontForLineNumbers();
     g.setFont(font);

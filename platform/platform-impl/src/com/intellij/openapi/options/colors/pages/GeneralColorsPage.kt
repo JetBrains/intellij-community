@@ -215,6 +215,8 @@ ${OptionsBundle.message("settings.color_scheme.general.demo.code_inspections.tit
                       EditorColors.MATCHED_BRACES_INDENT_GUIDE_COLOR, ColorDescriptor.Kind.BACKGROUND),
       ColorDescriptor(OptionsBundle.message("options.general.color.descriptor.line.number"), EditorColors.LINE_NUMBERS_COLOR,
                       ColorDescriptor.Kind.FOREGROUND),
+      ColorDescriptor(OptionsBundle.message("options.general.color.descriptor.line.number.in.diff"),
+                      EditorColors.DIFF_LINE_NUMBERS_COLOR, ColorDescriptor.Kind.FOREGROUND),
       ColorDescriptor(OptionsBundle.message("options.general.color.descriptor.line.number.on.caret.row"),
                       EditorColors.LINE_NUMBER_ON_CARET_ROW_COLOR, ColorDescriptor.Kind.FOREGROUND),
       ColorDescriptor(OptionsBundle.message("options.general.color.descriptor.tearline"), EditorColors.TEARLINE_COLOR,

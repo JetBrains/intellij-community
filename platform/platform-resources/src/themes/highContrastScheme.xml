@@ -39,6 +39,7 @@
     <option name="INDENT_GUIDE" value="666666" />
     <option name="INFORMATION_HINT" value="450073" />
     <option name="LINE_NUMBERS_COLOR" value="999999" />
+    <option name="DIFF_LINE_NUMBERS_COLOR" value="ffffff99" />
     <option name="LINE_NUMBER_ON_CARET_ROW_COLOR" value="ffffff" />
     <option name="METHOD_SEPARATORS_COLOR" value="cccccc" />
     <option name="MODIFIED_LINES_COLOR" value="1aabff" />

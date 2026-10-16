@@ -20,6 +20,8 @@ public interface EditorColors {
   ColorKey RIGHT_MARGIN_COLOR = ColorKey.createColorKey("RIGHT_MARGIN_COLOR");
   ColorKey LINE_NUMBERS_COLOR = ColorKey.createColorKey("LINE_NUMBERS_COLOR");
   ColorKey LINE_NUMBER_ON_CARET_ROW_COLOR = ColorKey.createColorKey("LINE_NUMBER_ON_CARET_ROW_COLOR");
+  /** The color of line numbers in a diff editor. A scheme without this key uses {@link #LINE_NUMBERS_COLOR}. */
+  ColorKey DIFF_LINE_NUMBERS_COLOR = ColorKey.createColorKeyWithFallback("DIFF_LINE_NUMBERS_COLOR", LINE_NUMBERS_COLOR);
   ColorKey ANNOTATIONS_COLOR = ColorKey.createColorKey("ANNOTATIONS_COLOR");
   ColorKey ANNOTATIONS_LAST_COMMIT_COLOR = ColorKey.createColorKeyWithFallback("ANNOTATIONS_LAST_COMMIT_COLOR", ANNOTATIONS_COLOR);
   ColorKey READONLY_BACKGROUND_COLOR = ColorKey.createColorKey("READONLY_BACKGROUND");

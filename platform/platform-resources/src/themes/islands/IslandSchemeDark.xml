@@ -45,6 +45,7 @@
         <option name="INLINE_REFACTORING_SETTINGS_FOCUSED" value="393B40" />
         <option name="INLINE_REFACTORING_SETTINGS_HOVERED" value="393B40" />
         <option name="LINE_NUMBERS_COLOR" value="4B5059" />
+        <option name="DIFF_LINE_NUMBERS_COLOR" value="FFFFFF3B" />
         <option name="LINE_NUMBER_ON_CARET_ROW_COLOR" value="A1A3AB" />
         <option name="LOOKUP_COLOR" value="27282B" />
         <option name="MATCHED_BRACES_INDENT_GUIDE_COLOR" value="4E5157" />
