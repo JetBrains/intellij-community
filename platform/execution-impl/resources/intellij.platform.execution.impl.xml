@@ -179,6 +179,7 @@
                         serviceImplementation="com.intellij.terminal.TerminalUtilsBridgeImpl"/>
     <applicationSettings service="com.intellij.terminal.TerminalUiSettingsManager"/>
     <terminal.osc8UriResolverProvider implementation="com.intellij.terminal.osc8.UrlFilterOsc8UriResolverProvider"/>
+    <terminal.osc8UriResolverProvider implementation="com.intellij.terminal.osc8.JbProtocolOsc8UriResolverProvider"/>
     <projectSettings service="com.intellij.ide.actions.runAnything.RunAnythingCache"/>
     <projectSettings service="com.intellij.ide.actions.runAnything.RunAnythingContextRecentDirectoryCache"/>
     <statistics.counterUsagesCollector implementationClass="com.intellij.ide.actions.runAnything.RunAnythingUsageCollector"/>
