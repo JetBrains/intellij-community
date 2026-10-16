@@ -29,6 +29,7 @@ import java.awt.image.BufferedImage
 import java.util.WeakHashMap
 import java.lang.ref.SoftReference
 import javax.swing.Icon
+import kotlin.math.hypot
 import kotlin.math.roundToInt
 
 internal class SwingIcon(
@@ -121,7 +122,7 @@ internal class SwingIcon(
 
   private fun Graphics?.getDensity(): Float {
     return if (this is Graphics2D) {
-      transform.scaleX.toFloat()
+      hypot(transform.scaleX, transform.shearY).toFloat()
     } else 1f
   }
 

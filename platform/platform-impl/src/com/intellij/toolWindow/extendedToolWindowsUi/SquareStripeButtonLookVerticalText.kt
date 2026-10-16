@@ -11,8 +11,6 @@ import com.intellij.openapi.wm.impl.ToolWindowAnchorEnum
 import com.intellij.openapi.wm.impl.isHorizontal
 import com.intellij.openapi.wm.impl.toEnum
 import com.intellij.toolWindow.StripeButtonUi
-import com.intellij.ui.icons.HoledIcon
-import com.intellij.ui.icons.toStrokeIcon
 import com.intellij.ui.paint.use
 import com.intellij.ui.paint.useCopy
 import com.intellij.ui.scale.JBUIScale
@@ -79,7 +77,7 @@ internal class SquareStripeButtonLookVerticalText(button: SquareStripeButton) :
     }
 
     val color = UIManager.getColor("ToolWindow.Button.selectedForeground")
-    val renderedIcon = if (!toolWindow.isActive || color == null) icon else toStrokeIcon(icon, color)
+    val renderedIcon = if (!toolWindow.isActive || color == null) icon else button.computeActiveIcon(icon, color)
 
     // Avoid "dancing" for icons with badges, see com.intellij.openapi.wm.impl.SquareStripeButtonLook.getIconPosition
     val labelIconSize = JBUIScale.scale(ToolWindowStripeExtension.ICON_UNSCALED_SIZE)
@@ -170,10 +168,11 @@ internal class SquareStripeButtonLookVerticalText(button: SquareStripeButton) :
    * The rotation around this point keeps a square icon in the same square.
    */
   private fun getIconCenter(icon: Icon, iconPosition: Point): Point2D.Double {
-    if (icon is HoledIcon) {
-      val badgeInsets = icon.getExtraInsets()
-      return Point2D.Double(iconPosition.x + badgeInsets.left + icon.icon.iconWidth / 2.0,
-                            iconPosition.y + badgeInsets.top + icon.icon.iconHeight / 2.0)
+    val holedIcon = holedIconOf(icon)
+    if (holedIcon != null) {
+      val badgeInsets = holedIcon.getExtraInsets()
+      return Point2D.Double(iconPosition.x + badgeInsets.left + holedIcon.icon.iconWidth / 2.0,
+                            iconPosition.y + badgeInsets.top + holedIcon.icon.iconHeight / 2.0)
     }
     return Point2D.Double(iconPosition.x + icon.iconWidth / 2.0, iconPosition.y + icon.iconHeight / 2.0)
   }

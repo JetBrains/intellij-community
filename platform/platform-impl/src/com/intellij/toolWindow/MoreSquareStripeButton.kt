@@ -85,6 +85,7 @@ internal class MoreSquareStripeButton(toolWindowToolbar: ToolWindowToolbar,
 
 private fun createPresentation(): Presentation {
   val presentation = Presentation()
+  // TODO(JEWEL-1490): use a scaled `AllIconDescriptors.Actions.MoreHorizontal` when `@WxH` size variants land (#3783)
   presentation.setIconSupplier(SynchronizedClearableLazy(::scaleIcon))
   presentation.isEnabledAndVisible = true
   return presentation

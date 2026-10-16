@@ -16,6 +16,7 @@ import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.DataSink
+import com.intellij.openapi.actionSystem.ExperimentalIconRendering
 import com.intellij.openapi.actionSystem.PlatformDataKeys
 import com.intellij.openapi.actionSystem.Presentation
 import com.intellij.openapi.actionSystem.Toggleable
@@ -24,6 +25,12 @@ import com.intellij.openapi.actionSystem.impl.ActionButton
 import com.intellij.openapi.project.DumbAwareToggleAction
 import com.intellij.openapi.util.ScalableIcon
 import com.intellij.openapi.wm.ToolWindowAnchor
+import com.intellij.platform.icons.IconDescriptor
+import com.intellij.platform.icons.design.sRGB
+import com.intellij.platform.icons.iconDescriptor
+import com.intellij.platform.icons.modifiers.IconModifier
+import com.intellij.platform.icons.modifiers.stroke
+import com.intellij.platform.icons.swing.createSwingIcon
 import com.intellij.toolWindow.ResizeStripeManager
 import com.intellij.toolWindow.StripeButtonUi
 import com.intellij.toolWindow.ToolWindowEventSource
@@ -96,6 +103,8 @@ internal class SquareStripeButton(val toolWindow: ToolWindowImpl, private var sy
 
   private var myShowName = false
 
+  private val activeIconCache = ActiveIconCache()
+
   init {
     doInit { ActionManager.getInstance().getAction(POPUP_GROUP_ID) as ActionGroup }
     MouseDragHelper.setComponentDraggable(this, true)
@@ -131,6 +140,26 @@ internal class SquareStripeButton(val toolWindow: ToolWindowImpl, private var sy
     updateToolTipText()
 
     myPresentation.icon = scaleIcon((toolWindow.icon ?: AllIcons.Toolbar.Unknown) as ScalableIcon)
+  }
+
+  /**
+   * The icon of the button while its tool window is active: the base icon with the strokes in [color]. When the experimental icons
+   * rendering flag is off, or the button has no icon descriptor, this is the legacy stroke icon of [baseIcon].
+   */
+  fun computeActiveIcon(baseIcon: Icon, color: Color): Icon {
+    val base = myPresentation.iconDescriptor
+    if (!ExperimentalIconRendering.isEnabled || base == null) return toStrokeIcon(baseIcon, color)
+    return activeIconCache.get(base, color)
+  }
+
+  /**
+   * The legacy icon behind [icon], if it has a badge and [icon] is the bridged icon of this button or its active icon. The
+   * experimental rendering paints a bridged icon, which is no [HoledIcon]. So the look reads the badge from the legacy icon.
+   */
+  internal fun bridgedHoledIcon(icon: Icon): HoledIcon? {
+    if (!ExperimentalIconRendering.isEnabled) return null
+    if (icon !== this.icon && !activeIconCache.holds(icon)) return null
+    return myPresentation.icon as? HoledIcon
   }
 
   override fun update() {
@@ -268,7 +297,7 @@ private class SquareStripeButtonLookHorizontalText(button: SquareStripeButton): 
       override fun getInsets() = actionButton!!.insets
     }
     val color = UIManager.getColor("ToolWindow.Button.selectedForeground")
-    val renderedIcon = if (!toolWindow.isActive || color == null) icon else toStrokeIcon(icon, color)
+    val renderedIcon = if (!toolWindow.isActive || color == null) icon else button.computeActiveIcon(icon, color)
     super.paintIcon(g, buttonWrapper, renderedIcon)
     val iconPosition = getIconPosition(buttonWrapper, renderedIcon)
     iconPosition.y += renderedIcon.iconHeight
@@ -468,4 +497,30 @@ internal fun ToolWindowAnchorEnum.isHorizontal(): Boolean {
 internal fun ToolWindowAnchor.toEnum(): ToolWindowAnchorEnum {
   return ToolWindowAnchorEnum.entries.find { it.toolWindowAnchor === this }
          ?: throw IllegalStateException("Unknown anchor: $this")
+}
+
+/**
+ * Keeps the last active icon of a stripe button: the base descriptor with the strokes in one color.
+ * The key is the RGB value of the color, because a [com.intellij.ui.JBColor] keeps its identity across a theme change.
+ */
+private class ActiveIconCache {
+  private var base: IconDescriptor? = null
+  private var rgb = 0
+  private var icon: Icon? = null
+
+  fun holds(icon: Icon): Boolean = icon === this.icon
+
+  fun get(base: IconDescriptor, color: Color): Icon {
+    val rgb = color.rgb
+    icon?.let { cached ->
+      if (base === this.base && rgb == this.rgb) return cached
+    }
+    val active = iconDescriptor {
+      icon(base, IconModifier.stroke(sRGB(color.red / 255f, color.green / 255f, color.blue / 255f, color.alpha / 255f)))
+    }.createSwingIcon()
+    this.base = base
+    this.rgb = rgb
+    icon = active
+    return active
+  }
 }
