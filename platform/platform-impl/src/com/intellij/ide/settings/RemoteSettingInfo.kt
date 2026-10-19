@@ -4,17 +4,16 @@ package com.intellij.ide.settings
 /**
  * Information about how some setting should be synchronized between backend and frontend.
  *
- * **Important**: [allowedInCwm] can be `true` only if the settings component
- * is registered as a per-client service and marked with `@State(perClient = true)`
- * (see [EditorSettingsExternalizable][com.intellij.openapi.editor.ex.EditorSettingsExternalizable]
- * as an example, also see [ServiceDescriptor#client][com.intellij.openapi.components.ServiceDescriptor.client])
+ * Declare the settings component as `applicationSettings` or `projectSettings` in the XML.
+ * A per-client service (`client="all"`) and `@State(perClient = true)` are deprecated for a settings component.
  */
 class RemoteSettingInfo(
   val direction: Direction,
   /**
-   * `true`, if this setting should be synchronized for a CodeWithMe guest.
-   * Only if the settings component is a per-client service, see documentation for [RemoteSettingInfo].
+   * Deprecated. CodeWithMe is not supported since 2026.2, so a guest never connects.
+   * Keep the default `false`. A `true` value requires the deprecated `@State(perClient = true)`.
    */
+  @Deprecated("CodeWithMe is not supported since 2026.2, so this property doesn't make sense anymore")
   val allowedInCwm: Boolean = false
 ) {
   enum class Direction(

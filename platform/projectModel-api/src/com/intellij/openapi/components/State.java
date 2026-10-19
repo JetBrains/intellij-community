@@ -1,7 +1,6 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.components;
 
-import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.ApiStatus.Internal;
 import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NonNls;
@@ -96,8 +95,9 @@ public @interface State {
    * must be registered as a per-client service.</p>
    * @see com.intellij.codeWithMe.ClientId
    * @see ServiceDescriptor#client
+   * @deprecated CodeWithMe is not supported since 2026.2, so this property doesn't make sense anymore
    */
-  @ApiStatus.Experimental
+  @Deprecated
   @Internal
   boolean perClient() default false;
 
