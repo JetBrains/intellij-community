@@ -37,7 +37,7 @@ import java.beans.PropertyChangeListener;
 import java.lang.reflect.Field;
 import java.util.List;
 
-@State(name = "CodeInsightSettings", storages = @Storage("editor.xml"), category = SettingsCategory.CODE, perClient = true)
+@State(name = "CodeInsightSettings", storages = @Storage("editor.xml"), category = SettingsCategory.CODE)
 public final class CodeInsightSettings implements PersistentStateComponent<Element>, Cloneable {
   private static final Logger LOG = Logger.getInstance(CodeInsightSettings.class);
   private final List<PropertyChangeListener> myListeners = ContainerUtil.createLockFreeCopyOnWriteList();

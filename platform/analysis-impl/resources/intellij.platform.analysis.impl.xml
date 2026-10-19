@@ -156,7 +156,7 @@
     <applicationService serviceInterface="com.intellij.psi.stubs.SerializationManagerEx"
                         serviceImplementation="com.intellij.psi.stubs.SerializationManagerImpl" preload="true"/>
 
-    <applicationService serviceImplementation="com.intellij.codeInsight.CodeInsightSettings" client="all"/>
+    <applicationService serviceImplementation="com.intellij.codeInsight.CodeInsightSettings"/>
     <applicationSettings service="com.intellij.codeInsight.CodeInsightSettings"/>
 
     <applicationService serviceInterface="com.intellij.codeInsight.completion.CompletionService" open="true"

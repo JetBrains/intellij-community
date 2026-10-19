@@ -22,7 +22,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 
-@State(name = "JavaIdeCodeInsightSettings", storages = @Storage("codeInsightSettings.xml"), category = SettingsCategory.CODE, perClient = true)
+@State(name = "JavaIdeCodeInsightSettings", storages = @Storage("codeInsightSettings.xml"), category = SettingsCategory.CODE)
 public class JavaIdeCodeInsightSettings implements PersistentStateComponent<JavaIdeCodeInsightSettings>, OptionContainer {
 
   @XCollection(propertyElementName = "included-static-names", elementName = "name", valueAttributeName = "")
