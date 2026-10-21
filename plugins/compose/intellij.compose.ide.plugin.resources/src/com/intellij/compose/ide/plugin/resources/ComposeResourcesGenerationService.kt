@@ -111,7 +111,6 @@ internal class ComposeResourcesGenerationService(private val project: Project, p
     override suspend fun execute(project: Project) {
       // in unit test mode, activities can block project opening and cause timeouts
       if (ApplicationManager.getApplication().isUnitTestMode) return
-      if (ModuleManager.getInstance(project).modules.isEmpty()) return
       val composeResourcesGenerationService = project.service<ComposeResourcesGenerationService>()
       PsiManager.getInstance(project).addPsiTreeChangeListener(ComposeResourcesPsiChangesListener(project), composeResourcesGenerationService)
 

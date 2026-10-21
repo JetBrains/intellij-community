@@ -52,5 +52,5 @@ internal suspend fun generateResolveExtensionFileContent(
     }
   }
 
-  project.service<ComposeResourcesResolveExtensionFileCacheService>().updateComposeResourcesDirectoryFiles(module, packageName, files)
+  project.service<ComposeResourcesResolveExtensionFileCacheService>().updateComposeResourcesDirectoryFiles(module, files)
 }
