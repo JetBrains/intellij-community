@@ -18,6 +18,7 @@ import com.intellij.testFramework.junit5.TestDisposable;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.xdebugger.XBreakpointsFixture.MyBreakpointProperties;
+import com.intellij.xdebugger.XBreakpointsFixture.MyLineBreakpointType;
 import com.intellij.xdebugger.XBreakpointsFixture.MySimpleBreakpointType;
 import com.intellij.xdebugger.breakpoints.SuspendPolicy;
 import com.intellij.xdebugger.breakpoints.XBreakpoint;
@@ -46,6 +47,7 @@ import org.junit.jupiter.api.Timeout;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -609,9 +611,9 @@ public class XBreakpointManagerTest {
       session.breakpointReached(master, null, new XSuspendContext() {});
       assertThat(calls).containsExactly("register slave");
       session.breakpointReached(slave, null, new XSuspendContext() {});
-      assertThat(calls).containsExactly("register slave", "unregister slave false");
+      assertThat(calls).containsExactly("register slave", "unregister slave true");
       dependencies.clearMasterBreakpoint(slave);
-      assertThat(calls).containsExactly("register slave", "unregister slave false", "register slave");
+      assertThat(calls).containsExactly("register slave", "unregister slave true", "register slave");
     }
     finally {
       session.stop();
@@ -643,6 +645,149 @@ public class XBreakpointManagerTest {
   private XBreakpoint<MyBreakpointProperties> getSingleBreakpoint() {
     XBreakpointManagerImpl breakpointManager = breakpointsFixture.get().getBreakpointManager();
     return Assertions.<XBreakpoint<MyBreakpointProperties>>assertThat(breakpointManager.getBreakpoints(MY_SIMPLE_BREAKPOINT_TYPE)).singleElement().actual();
+  }
+
+  @Test
+  public void testSessionRestoresDependentBreakpointAfterAnotherBreakpointTypeIsHit() throws ExecutionException {
+    var fixture = breakpointsFixture.get();
+    var master = fixture.addLineBreakpoint("file://master", 0, new MyBreakpointProperties("master"));
+    var slave = fixture.addBreakpoint(new MyBreakpointProperties("slave"));
+    master.setSuspendPolicy(SuspendPolicy.NONE);
+    slave.setSuspendPolicy(SuspendPolicy.NONE);
+    var calls = new ArrayList<String>();
+    var session = startSession(calls, new RecordingTemporaryBreakpointHandler(calls),
+                               new RecordingBreakpointHandler<>(calls, MyLineBreakpointType.class));
+    try {
+      calls.clear();
+      fixture.getBreakpointManager().getDependentBreakpointManager().setMasterBreakpoint(slave, master, false);
+      session.breakpointReached(master, null, new XSuspendContext() {});
+      session.breakpointReached(slave, null, new XSuspendContext() {});
+      session.breakpointReached(master, null, new XSuspendContext() {});
+      assertThat(calls).containsExactly("disable slave", "enable slave", "disable slave", "enable slave");
+      calls.clear();
+
+      slave.setEnabled(false);
+      slave.setEnabled(true);
+      assertThat(calls).containsExactly("unregister slave false", "register slave");
+    }
+    finally {
+      session.stop();
+    }
+  }
+
+  @Test
+  public void testSessionDefersDependentBreakpointEnableUntilUnmute() throws ExecutionException {
+    var fixture = breakpointsFixture.get();
+    var master = fixture.addBreakpoint(new MyBreakpointProperties("master"));
+    var slave = fixture.addBreakpoint(new MyBreakpointProperties("slave"));
+    var calls = new ArrayList<String>();
+    var session = startSession(calls);
+    try {
+      var dependencies = fixture.getBreakpointManager().getDependentBreakpointManager();
+      dependencies.setMasterBreakpoint(slave, master, true);
+      session.setBreakpointMuted(true);
+      calls.clear();
+      dependencies.clearMasterBreakpoint(slave);
+      assertThat(calls).isEmpty();
+      session.setBreakpointMuted(false);
+      assertThat(calls).containsExactlyInAnyOrder("register default", "register master", "register slave");
+    }
+    finally {
+      session.stop();
+    }
+  }
+
+  @Test
+  public void testSessionKeepsDependentBreakpointDisabledAfterUnmute() throws ExecutionException {
+    var fixture = breakpointsFixture.get();
+    var master = fixture.addBreakpoint(new MyBreakpointProperties("master"));
+    var slave = fixture.addBreakpoint(new MyBreakpointProperties("slave"));
+    master.setSuspendPolicy(SuspendPolicy.NONE);
+    var calls = new ArrayList<String>();
+    var session = startSession(calls);
+    try {
+      fixture.getBreakpointManager().getDependentBreakpointManager().setMasterBreakpoint(slave, master, true);
+      calls.clear();
+      session.setBreakpointMuted(true);
+      session.setBreakpointMuted(false);
+      assertThat(calls).containsExactlyInAnyOrder("unregister default true", "unregister master true",
+                                                "register default", "register master");
+      calls.clear();
+      session.breakpointReached(master, null, new XSuspendContext() {});
+      assertThat(calls).containsExactly("register slave");
+    }
+    finally {
+      session.stop();
+    }
+  }
+
+  @Test
+  public void testSessionRegistersDependentBreakpointWhenDependencyIsClearedDuringStep() throws ExecutionException {
+    var fixture = breakpointsFixture.get();
+    var master = fixture.addBreakpoint(new MyBreakpointProperties("master"));
+    var slave = fixture.addBreakpoint(new MyBreakpointProperties("slave"));
+    var calls = new ArrayList<String>();
+    var session = startSession(calls);
+    try {
+      var dependencies = fixture.getBreakpointManager().getDependentBreakpointManager();
+      dependencies.setMasterBreakpoint(slave, master, true);
+      session.stepOver(true);
+      calls.clear();
+      dependencies.clearMasterBreakpoint(slave);
+      assertThat(calls).containsExactly("register slave");
+      calls.clear();
+      session.positionReached(new XSuspendContext() {}, false);
+      assertThat(calls).containsExactlyInAnyOrder("register default", "register master");
+    }
+    finally {
+      EdtTestUtil.runInEdtAndWait(() -> PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue());
+      session.stop();
+    }
+  }
+
+  @Test
+  public void testSessionRemovesTemporarilyUnregisteredDependentBreakpointWhileMuted() throws ExecutionException {
+    var fixture = breakpointsFixture.get();
+    var master = fixture.addBreakpoint(new MyBreakpointProperties("master"));
+    var slave = fixture.addBreakpoint(new MyBreakpointProperties("slave"));
+    var calls = new ArrayList<String>();
+    var session = startSession(calls);
+    try {
+      fixture.getBreakpointManager().getDependentBreakpointManager().setMasterBreakpoint(slave, master, true);
+      session.setBreakpointMuted(true);
+      calls.clear();
+      fixture.removeBreakpoint(slave);
+      assertThat(calls).isEmpty();
+      session.setBreakpointMuted(false);
+      assertThat(calls).containsExactlyInAnyOrder("register default", "register master");
+    }
+    finally {
+      session.stop();
+    }
+  }
+
+  @Test
+  public void testSessionKeepsMutedBreakpointDisabledWhenDependencyIsSet() throws ExecutionException {
+    var fixture = breakpointsFixture.get();
+    var master = fixture.addBreakpoint(new MyBreakpointProperties("master"));
+    var slave = fixture.addBreakpoint(new MyBreakpointProperties("slave"));
+    var calls = new ArrayList<String>();
+    var session = startSession(calls);
+    try {
+      session.setBreakpointMuted(true);
+      calls.clear();
+      var dependencies = fixture.getBreakpointManager().getDependentBreakpointManager();
+      dependencies.setMasterBreakpoint(slave, master, true);
+      assertThat(calls).isEmpty();
+      session.setBreakpointMuted(false);
+      assertThat(calls).containsExactlyInAnyOrder("register default", "register master");
+      calls.clear();
+      dependencies.clearMasterBreakpoint(slave);
+      assertThat(calls).containsExactly("register slave");
+    }
+    finally {
+      session.stop();
+    }
   }
 
   private static @NotNull BreakpointState createDefaultState(@NotNull String typeId,
@@ -720,15 +865,18 @@ public class XBreakpointManagerTest {
   }
 
   private XDebugSession startSession(List<String> calls) throws ExecutionException {
-    XBreakpointsFixture fixture = breakpointsFixture.get();
-    var handler = new RecordingBreakpointHandler(calls);
+    return startSession(calls, new RecordingBreakpointHandler<>(calls, MySimpleBreakpointType.class));
+  }
+
+  private XDebugSession startSession(List<String> calls, XBreakpointHandler<?>... handlers) throws ExecutionException {
+    var fixture = breakpointsFixture.get();
     return XDebuggerManager.getInstance(fixture.getProject()).newSessionBuilder(new XDebugProcessStarter() {
       @Override
       public @NotNull XDebugProcess start(@NotNull XDebugSession session) {
         return new XDebugProcess(session) {
           @Override
           public XBreakpointHandler<?> @NotNull [] getBreakpointHandlers() {
-            return new XBreakpointHandler<?>[]{handler};
+            return handlers;
           }
 
           @Override
@@ -767,22 +915,51 @@ public class XBreakpointManagerTest {
     }).sessionName("test").showTab(true).showToolWindowOnSuspendOnly(true).startSession().getSession();
   }
 
-  private static final class RecordingBreakpointHandler extends XBreakpointHandler<XBreakpoint<MyBreakpointProperties>> {
-    private final List<String> calls;
+  private static class RecordingBreakpointHandler<B extends XBreakpoint<MyBreakpointProperties>> extends XBreakpointHandler<B> {
+    protected final List<String> calls;
 
-    private RecordingBreakpointHandler(List<String> calls) {
-      super(MySimpleBreakpointType.class);
+    private RecordingBreakpointHandler(List<String> calls, Class<? extends XBreakpointType<B, ?>> type) {
+      super(type);
       this.calls = calls;
     }
 
     @Override
-    public void registerBreakpoint(@NotNull XBreakpoint<MyBreakpointProperties> breakpoint) {
+    public void registerBreakpoint(@NotNull B breakpoint) {
       calls.add("register " + breakpoint.getProperties().myOption);
     }
 
     @Override
-    public void unregisterBreakpoint(@NotNull XBreakpoint<MyBreakpointProperties> breakpoint, boolean temporary) {
+    public void unregisterBreakpoint(@NotNull B breakpoint, boolean temporary) {
       calls.add("unregister " + breakpoint.getProperties().myOption + " " + temporary);
+    }
+  }
+
+  private static final class RecordingTemporaryBreakpointHandler extends RecordingBreakpointHandler<XBreakpoint<MyBreakpointProperties>> {
+    private final Set<XBreakpoint<MyBreakpointProperties>> installedBreakpoints = new HashSet<>();
+
+    private RecordingTemporaryBreakpointHandler(List<String> calls) {
+      super(calls, MySimpleBreakpointType.class);
+    }
+
+    @Override
+    public void registerBreakpoint(@NotNull XBreakpoint<MyBreakpointProperties> breakpoint) {
+      if (installedBreakpoints.add(breakpoint)) {
+        super.registerBreakpoint(breakpoint);
+      }
+      else {
+        calls.add("enable " + breakpoint.getProperties().myOption);
+      }
+    }
+
+    @Override
+    public void unregisterBreakpoint(@NotNull XBreakpoint<MyBreakpointProperties> breakpoint, boolean temporary) {
+      if (temporary) {
+        calls.add("disable " + breakpoint.getProperties().myOption);
+      }
+      else {
+        installedBreakpoints.remove(breakpoint);
+        super.unregisterBreakpoint(breakpoint, false);
+      }
     }
   }
 }

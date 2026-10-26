@@ -119,9 +119,9 @@ internal class XDebugSessionBreakpointManager(
     registeredBreakpoints[breakpoint]
   }
 
-  private fun processAllHandlers(breakpoint: XBreakpoint<*>, register: Boolean) {
+  private fun processAllHandlers(breakpoint: XBreakpoint<*>, register: Boolean, temporary: Boolean = false) {
     for (handler in session.debugProcess.breakpointHandlers) {
-      processBreakpoint(breakpoint, handler, register)
+      processBreakpoint(breakpoint, handler, register, temporary)
     }
   }
 
@@ -129,11 +129,12 @@ internal class XDebugSessionBreakpointManager(
     breakpoint: B,
     handler: XBreakpointHandler<*>,
     register: Boolean,
+    temporary: Boolean,
   ) {
     val type = breakpoint.type
     if (handler.breakpointTypeClass == type.javaClass) {
       @Suppress("UNCHECKED_CAST")
-      handleBreakpoint(handler as XBreakpointHandler<B>, breakpoint, register, temporary = false)
+      handleBreakpoint(handler as XBreakpointHandler<B>, breakpoint, register, temporary)
     }
   }
 
@@ -234,7 +235,7 @@ internal class XDebugSessionBreakpointManager(
     if (dependentBreakpointManager.getMasterBreakpoint(breakpoint) != null && !dependentBreakpointManager.isLeaveEnabled(breakpoint)) {
       val added = lock.withLock { inactiveSlaveBreakpoints.add(breakpoint) }
       if (added) {
-        processAllHandlers(breakpoint, register = false)
+        processAllHandlers(breakpoint, register = false, temporary = true)
       }
     }
   }
@@ -306,7 +307,7 @@ internal class XDebugSessionBreakpointManager(
     override fun dependencySet(slave: XBreakpoint<*>, master: XBreakpoint<*>) {
       val added = lock.withLock { inactiveSlaveBreakpoints.add(slave) }
       if (added) {
-        processAllHandlers(slave, register = false)
+        processAllHandlers(slave, register = false, temporary = true)
       }
     }
 
