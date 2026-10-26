@@ -96,6 +96,12 @@ public abstract class XBreakpointType<B extends XBreakpoint<P>, P extends XBreak
     return EnumSet.allOf(StandardPanels.class);
   }
 
+  /** Returns the reason that dependencies are unavailable, or {@code null} if they are supported. */
+  @ApiStatus.Internal
+  public @Nullable @Nls String getDependencyUnsupportedReason(@NotNull B breakpoint) {
+    return null;
+  }
+
   public final @NotNull String getId() {
     return myId;
   }

@@ -64,6 +64,8 @@ import com.intellij.xdebugger.XDebuggerManager
 import com.intellij.xdebugger.XSourcePosition
 import com.intellij.xdebugger.breakpoints.SuspendPolicy
 import com.intellij.xdebugger.breakpoints.XBreakpoint
+import com.intellij.xdebugger.breakpoints.XBreakpointHandler
+import com.intellij.xdebugger.breakpoints.XBreakpointType
 import com.intellij.xdebugger.breakpoints.XLineBreakpoint
 import com.intellij.xdebugger.frame.XExecutionStack
 import com.intellij.xdebugger.frame.XStackFrame
@@ -681,6 +683,18 @@ class XDebugSessionImpl @JvmOverloads constructor(
     return sessionBreakpointManager.getBreakpointPresentation(breakpoint)
   }
 
+  /**
+   * Stops breakpoints with unsupported dependencies from waiting for another breakpoint (their master) to be hit,
+   * then attempts registration through [XBreakpointHandler.registerBreakpoint].
+   * Uses [XBreakpointType.getDependencyUnsupportedReason] to check support; saved dependencies do not change.
+   * Call this when the debugger loses dependency support during the session.
+   * It skips registration before initialization, during mute or temporary disable, and for disabled or disposed breakpoints.
+   */
+  @ApiStatus.Internal
+  fun refreshBreakpointDependencies() {
+    sessionBreakpointManager.refreshBreakpointDependencies()
+  }
+
   fun isBreakpointActive(b: XBreakpoint<*>): Boolean {
     return sessionBreakpointManager.isBreakpointActive(b)
   }
@@ -1068,6 +1082,12 @@ class XDebugSessionImpl @JvmOverloads constructor(
     cancelTabScopeIfNeeded()
   }
 
+  /**
+   * Returns `true` when [breakpoint] waits for another breakpoint (its master) to be hit.
+   * The enabled flag and mute (which suppresses all breakpoints) do not affect the result.
+   * During [XBreakpointHandler.unregisterBreakpoint] with `temporary = true`,
+   * use this to distinguish a dependency wait from other temporary removals, such as mute.
+   */
   fun isInactiveSlaveBreakpoint(breakpoint: XBreakpoint<*>): Boolean {
     return sessionBreakpointManager.isInactiveSlaveBreakpoint(breakpoint)
   }

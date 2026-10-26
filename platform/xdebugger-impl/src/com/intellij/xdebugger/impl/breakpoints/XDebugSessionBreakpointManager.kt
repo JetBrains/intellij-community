@@ -22,7 +22,32 @@ import javax.swing.Icon
 import kotlin.concurrent.withLock
 
 /**
- * Owns breakpoint registration, dependencies, and presentations for one debug session.
+ * Tracks breakpoint registration, dependency waits, icons, and error messages for one debug session.
+ *
+ * The manager calls [XBreakpointHandler.registerBreakpoint] to install a breakpoint
+ * and [XBreakpointHandler.unregisterBreakpoint] to remove or disable it.
+ * It adds an entry to [registeredBreakpoints] before calling the handler's `registerBreakpoint()`
+ * and removes it before `unregisterBreakpoint()`. The entry remains if installation fails.
+ * Unregistration only calls the handler if [registeredBreakpoints] contains the breakpoint.
+ *
+ * A dependency makes one breakpoint (slave) wait until another (master) is hit.
+ * [inactiveSlaveBreakpoints] holds the waiting slaves.
+ * Mute suppresses all breakpoints; [isBreakpointActive] is `true` for an enabled breakpoint
+ * that is neither waiting nor disposed while mute is off.
+ *
+ * - Initialization adds slaves with supported dependencies to the waiting set and attempts registration of active breakpoints.
+ * - For supported dependencies, a new dependency or a slave hit adds the slave to the set and unregisters it with `temporary = true`.
+ *   A slave configured to stay enabled remains active after its hit.
+ * - A master hit removes waiting slaves with supported dependencies; clearing a dependency removes its slave.
+ *   Both paths attempt registration.
+ * - [refreshBreakpointDependencies] removes slaves with unsupported dependencies from the set and attempts registration.
+ * - Mute and temporary disable of all breakpoints unregister them with `temporary = true` and do not change the set.
+ *   When both end, the manager attempts registration again.
+ * - An edit, including enabling or disabling, unregisters the breakpoint with `temporary = false` and retries registration.
+ *   A deletion unregisters it with `temporary = false`.
+ *
+ * After `unregisterBreakpoint(temporary = true)`, this manager makes no further calls for the breakpoint until its next registration.
+ * A handler that keeps a disabled breakpoint in the debugger must subscribe to [XBreakpointListener] for edits and deletions.
  */
 internal class XDebugSessionBreakpointManager(
   private val session: XDebugSessionImpl,
@@ -72,7 +97,7 @@ internal class XDebugSessionBreakpointManager(
     for (handler in session.debugProcess.breakpointHandlers) {
       breakpointTypes.add(XDebuggerUtil.getInstance().findBreakpointType(handler.breakpointTypeClass))
     }
-    val supportedBreakpoints = slaveBreakpoints.filter { it.type in breakpointTypes }
+    val supportedBreakpoints = slaveBreakpoints.filter { it.type in breakpointTypes && isDependencySupported(it) }
     lock.withLock {
       inactiveSlaveBreakpoints.addAll(supportedBreakpoints)
     }
@@ -140,6 +165,23 @@ internal class XDebugSessionBreakpointManager(
 
   fun isBreakpointActive(b: XBreakpoint<*>): Boolean = lock.withLock {
     !session.sessionData.isBreakpointsMuted && b.isEnabled && b !in inactiveSlaveBreakpoints && !(b as XBreakpointBase<*, *, *>).isDisposed
+  }
+
+  fun refreshBreakpointDependencies() {
+    val breakpoints = lock.withLock {
+      val unsupported = inactiveSlaveBreakpoints.filter { !isDependencySupported(it) }
+      inactiveSlaveBreakpoints.removeAll(unsupported)
+      if (!breakpointsInitialized || breakpointsDisabled) emptyList() else unsupported
+    }
+    for (breakpoint in breakpoints) {
+      processAllHandlers(breakpoint, register = true)
+    }
+  }
+
+  private fun isDependencySupported(breakpoint: XBreakpoint<*>): Boolean {
+    @Suppress("UNCHECKED_CAST")
+    val type = breakpoint.type as XBreakpointType<XBreakpoint<*>, *>
+    return type.getDependencyUnsupportedReason(breakpoint) == null
   }
 
   fun areBreakpointsMuted(): Boolean = lock.withLock {
@@ -224,7 +266,7 @@ internal class XDebugSessionBreakpointManager(
     val dependentBreakpointManager = breakpointManager.dependentBreakpointManager
     if (!dependentBreakpointManager.isMasterOrSlave(breakpoint)) return
 
-    val breakpoints = dependentBreakpointManager.getSlaveBreakpoints(breakpoint)
+    val breakpoints = dependentBreakpointManager.getSlaveBreakpoints(breakpoint).filter { isDependencySupported(it) }
     lock.withLock {
       inactiveSlaveBreakpoints.removeAll(breakpoints)
     }
@@ -232,7 +274,8 @@ internal class XDebugSessionBreakpointManager(
       processAllHandlers(slaveBreakpoint, register = true)
     }
 
-    if (dependentBreakpointManager.getMasterBreakpoint(breakpoint) != null && !dependentBreakpointManager.isLeaveEnabled(breakpoint)) {
+    if (isDependencySupported(breakpoint) && dependentBreakpointManager.getMasterBreakpoint(breakpoint) != null &&
+        !dependentBreakpointManager.isLeaveEnabled(breakpoint)) {
       val added = lock.withLock { inactiveSlaveBreakpoints.add(breakpoint) }
       if (added) {
         processAllHandlers(breakpoint, register = false, temporary = true)
@@ -305,6 +348,7 @@ internal class XDebugSessionBreakpointManager(
 
   private inner class MyDependentBreakpointListener : XDependentBreakpointListener {
     override fun dependencySet(slave: XBreakpoint<*>, master: XBreakpoint<*>) {
+      if (!isDependencySupported(slave)) return
       val added = lock.withLock { inactiveSlaveBreakpoints.add(slave) }
       if (added) {
         processAllHandlers(slave, register = false, temporary = true)
