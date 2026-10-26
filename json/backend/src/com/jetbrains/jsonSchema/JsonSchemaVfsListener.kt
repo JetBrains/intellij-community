@@ -91,7 +91,7 @@ private class JsonSchemaUpdater(project: Project, scope: CoroutineScope) : Dispo
           this@JsonSchemaUpdater.onFileChange(schemaFile)
         }
       }))
-    PsiManager.getInstance(project).addPsiTreeChangeListener(object : PsiTreeAnyChangeAbstractAdapter() {
+    PsiManager.getInstance(project).addPsiTreeChangeListenerBackgroundable(object : PsiTreeAnyChangeAbstractAdapter() {
       override fun onChange(file: PsiFile?) {
         if (file != null) this@JsonSchemaUpdater.onFileChange(file.getViewProvider().getVirtualFile())
       }
