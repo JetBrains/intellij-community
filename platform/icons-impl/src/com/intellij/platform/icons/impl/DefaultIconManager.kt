@@ -42,6 +42,7 @@ import com.intellij.platform.icons.design.UnitsFactory
 import com.intellij.platform.icons.filters.ColorFilter
 import com.intellij.platform.icons.filters.ColorFilterFactory
 import com.intellij.platform.icons.impl.filters.DefaultColorFilterFactory
+import com.intellij.platform.icons.impl.filters.GrayColorFilter
 import com.intellij.platform.icons.impl.filters.TintColorFilter
 import com.intellij.platform.icons.impl.layers.AnimatedIconLayer
 import com.intellij.platform.icons.impl.layers.ImageIconLayer
@@ -155,6 +156,7 @@ abstract class DefaultIconManager : IconManager {
         polymorphic(IconAlign::class, DefaultIconAlign::class, DefaultIconAlign.serializer())
         polymorphic(IconMargin::class, DefaultIconMargin::class, DefaultIconMargin.serializer())
         polymorphic(ColorFilter::class, TintColorFilter::class, TintColorFilter.serializer())
+        polymorphic(ColorFilter::class, GrayColorFilter::class, GrayColorFilter.serializer())
 
         buildCustomSerializers()
     }
