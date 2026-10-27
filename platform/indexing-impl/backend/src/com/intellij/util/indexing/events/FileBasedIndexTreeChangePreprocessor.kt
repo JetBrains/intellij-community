@@ -3,11 +3,11 @@ package com.intellij.util.indexing.events
 
 import com.intellij.openapi.vfs.VirtualFileWithId
 import com.intellij.psi.impl.PsiTreeChangeEventImpl
-import com.intellij.psi.impl.PsiTreeChangePreprocessor
+import com.intellij.psi.impl.PsiTreeChangePreprocessorBackgroundable
 import com.intellij.util.indexing.FileBasedIndex
 import com.intellij.util.indexing.FileBasedIndexImpl
 
-internal class FileBasedIndexTreeChangePreprocessor : PsiTreeChangePreprocessor {
+internal class FileBasedIndexTreeChangePreprocessor : PsiTreeChangePreprocessorBackgroundable {
   private val vfsEventsMerger by lazy {
     val fileBasedIndex = FileBasedIndex.getInstance()
     if (fileBasedIndex !is FileBasedIndexImpl) return@lazy null
