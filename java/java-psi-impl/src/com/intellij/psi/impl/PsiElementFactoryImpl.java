@@ -109,8 +109,6 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 
-import static com.intellij.psi.impl.PsiManagerImpl.ANY_PSI_CHANGE_TOPIC;
-
 public final class PsiElementFactoryImpl extends PsiJavaParserFacadeImpl implements PsiElementFactory, Disposable {
   private final ConcurrentMap<LanguageLevel, PsiClass> myArrayClasses = new ConcurrentHashMap<>();
   private final ConcurrentMap<GlobalSearchScope, PsiClassType> myCachedObjectType = CollectionFactory.createConcurrentSoftMap();
@@ -118,7 +116,7 @@ public final class PsiElementFactoryImpl extends PsiJavaParserFacadeImpl impleme
 
   public PsiElementFactoryImpl(@NotNull Project project) {
     super(project);
-    project.getMessageBus().connect(this).subscribe(ANY_PSI_CHANGE_TOPIC, new AnyPsiChangeListener() {
+    project.getMessageBus().connect(this).subscribe(AnyPsiChangeListenerBackgroundable.TOPIC, new AnyPsiChangeListenerBackgroundable() {
       @Override
       public void beforePsiChanged(boolean isPhysical) {
         if (isPhysical) myCachedObjectType.clear();

@@ -6,8 +6,7 @@ import com.intellij.openapi.components.Service;
 import com.intellij.openapi.project.Project;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiMethod;
-import com.intellij.psi.impl.AnyPsiChangeListener;
-import com.intellij.psi.impl.PsiManagerImpl;
+import com.intellij.psi.impl.AnyPsiChangeListenerBackgroundable;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.containers.HashingStrategy;
 import org.jetbrains.annotations.NotNull;
@@ -25,7 +24,7 @@ final class HighlightingCaches {
   private final List<Map<?,?>> allCaches = ContainerUtil.createConcurrentList();
 
   HighlightingCaches(@NotNull Project project) {
-    project.getMessageBus().connect().subscribe(PsiManagerImpl.ANY_PSI_CHANGE_TOPIC, new AnyPsiChangeListener() {
+    project.getMessageBus().connect().subscribe(AnyPsiChangeListenerBackgroundable.TOPIC, new AnyPsiChangeListenerBackgroundable() {
       @Override
       public void beforePsiChanged(boolean isPhysical) {
         if (isPhysical) {

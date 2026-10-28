@@ -6,8 +6,7 @@ import com.intellij.openapi.util.Key;
 import com.intellij.psi.PsiExpression;
 import com.intellij.psi.PsiType;
 import com.intellij.psi.PsiVariable;
-import com.intellij.psi.impl.AnyPsiChangeListener;
-import com.intellij.psi.impl.PsiManagerImpl;
+import com.intellij.psi.impl.AnyPsiChangeListenerBackgroundable;
 import com.intellij.psi.impl.source.resolve.graphInference.PsiPolyExpressionUtil;
 import com.intellij.psi.infos.MethodCandidateInfo;
 import com.intellij.psi.util.CachedValuesManager;
@@ -32,7 +31,7 @@ public class JavaResolveCache {
   private static final Object NULL = Key.create("NULL");
 
   public JavaResolveCache(@NotNull Project project) {
-    project.getMessageBus().connect().subscribe(PsiManagerImpl.ANY_PSI_CHANGE_TOPIC, new AnyPsiChangeListener() {
+    project.getMessageBus().connect().subscribe(AnyPsiChangeListenerBackgroundable.TOPIC, new AnyPsiChangeListenerBackgroundable() {
       @Override
       public void beforePsiChanged(boolean isPhysical) {
         clearCaches(isPhysical);

@@ -13,13 +13,11 @@ import com.intellij.psi.PsiDirectory;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiManager;
 import com.intellij.psi.PsiPackage;
-import com.intellij.psi.impl.AnyPsiChangeListener;
+import com.intellij.psi.impl.AnyPsiChangeListenerBackgroundable;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.concurrent.ConcurrentMap;
-
-import static com.intellij.psi.impl.PsiManagerImpl.ANY_PSI_CHANGE_TOPIC;
 
 /**
  * @author Eugene Zhuravlev
@@ -35,7 +33,7 @@ public final class TreeViewUtil {
       final ConcurrentMap<PsiPackage, Boolean> newMap = ConcurrentCollectionFactory.createConcurrentWeakMap();
       map = ((UserDataHolderEx)project).putUserDataIfAbsent(SHOULD_ABBREV_PACK_KEY, newMap);
       if (map == newMap) {
-        project.getMessageBus().connect().subscribe(ANY_PSI_CHANGE_TOPIC, new AnyPsiChangeListener() {
+        project.getMessageBus().connect().subscribe(AnyPsiChangeListenerBackgroundable.TOPIC, new AnyPsiChangeListenerBackgroundable() {
           @Override
           public void beforePsiChanged(boolean isPhysical) {
             if (isPhysical) newMap.clear();
