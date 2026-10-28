@@ -30,7 +30,7 @@ import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiManager;
 import com.intellij.psi.ResolveScopeEnlarger;
 import com.intellij.psi.ResolveScopeProvider;
-import com.intellij.psi.impl.AnyPsiChangeListener;
+import com.intellij.psi.impl.AnyPsiChangeListenerBackgroundable;
 import com.intellij.psi.impl.ResolveScopeManager;
 import com.intellij.psi.search.GlobalSearchScope;
 import com.intellij.psi.search.PsiSearchScopeUtil;
@@ -43,8 +43,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Map;
-
-import static com.intellij.psi.impl.PsiManagerImpl.ANY_PSI_CHANGE_TOPIC;
 
 @ApiStatus.Internal
 public final class ResolveScopeManagerImpl extends ResolveScopeManager implements Disposable {
@@ -68,7 +66,7 @@ public final class ResolveScopeManagerImpl extends ResolveScopeManager implement
     myManager = PsiManager.getInstance(project);
     myAdditionalIndexableFileSet = new AdditionalIndexableFileSet(project);
 
-    myProject.getMessageBus().connect(this).subscribe(ANY_PSI_CHANGE_TOPIC, new AnyPsiChangeListener() {
+    myProject.getMessageBus().connect(this).subscribe(AnyPsiChangeListenerBackgroundable.TOPIC, new AnyPsiChangeListenerBackgroundable() {
       @Override
       public void beforePsiChanged(boolean isPhysical) {
         if (isPhysical) myDefaultResolveScopesCache.clear();

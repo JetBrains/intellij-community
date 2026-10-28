@@ -15,15 +15,13 @@ import com.intellij.psi.PsiDocumentManager;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiManager;
-import com.intellij.psi.impl.AnyPsiChangeListener;
+import com.intellij.psi.impl.AnyPsiChangeListenerBackgroundable;
 import com.intellij.psi.impl.PsiParameterizedCachedValue;
 import com.intellij.psi.util.CachedValueProvider;
 import com.intellij.psi.util.CachedValuesManager;
 import com.intellij.psi.util.ParameterizedCachedValue;
 import com.intellij.psi.util.PsiVersioningService;
 import org.jetbrains.annotations.NotNull;
-
-import static com.intellij.psi.impl.PsiManagerImpl.ANY_PSI_CHANGE_TOPIC;
 
 @Service(Service.Level.PROJECT)
 public final class ConcatenationInjectorManager extends SimpleModificationTracker implements Disposable {
@@ -33,7 +31,7 @@ public final class ConcatenationInjectorManager extends SimpleModificationTracke
   public ConcatenationInjectorManager(@NotNull Project project) {
     EP_NAME.addChangeListener(project, this::concatenationInjectorsChanged, null);
     // clear caches even on non-physical changes
-    project.getMessageBus().connect(this).subscribe(ANY_PSI_CHANGE_TOPIC, new AnyPsiChangeListener() {
+    project.getMessageBus().connect(this).subscribe(AnyPsiChangeListenerBackgroundable.TOPIC, new AnyPsiChangeListenerBackgroundable() {
       @Override
       public void beforePsiChanged(boolean isPhysical) {
         incModificationCount();

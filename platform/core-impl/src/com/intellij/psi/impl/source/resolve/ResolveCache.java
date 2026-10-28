@@ -17,8 +17,7 @@ import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiPolyVariantReference;
 import com.intellij.psi.PsiReference;
 import com.intellij.psi.ResolveResult;
-import com.intellij.psi.impl.AnyPsiChangeListener;
-import com.intellij.psi.impl.PsiManagerImpl;
+import com.intellij.psi.impl.AnyPsiChangeListenerBackgroundable;
 import com.intellij.psi.util.PsiUtilCore;
 import com.intellij.util.IdempotenceChecker;
 import com.intellij.util.ObjectUtils;
@@ -47,7 +46,7 @@ public class ResolveCache implements Disposable {
   }
 
   private void clearCacheOnPsiChange(@NotNull MessageBus bus) {
-    bus.connect().subscribe(PsiManagerImpl.ANY_PSI_CHANGE_TOPIC, new AnyPsiChangeListener() {
+    bus.connect().subscribe(AnyPsiChangeListenerBackgroundable.TOPIC, new AnyPsiChangeListenerBackgroundable() {
       @Override
       public void beforePsiChanged(boolean isPhysical) {
         clearCache(isPhysical);
