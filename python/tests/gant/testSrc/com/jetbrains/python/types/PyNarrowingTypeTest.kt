@@ -11,6 +11,7 @@ import com.jetbrains.python.codeInsight.typing.PyTypedDictTypeProvider
 import com.jetbrains.python.fixtures.PyCodeInsightTestCase
 import com.jetbrains.python.inspections.PyTypeCheckerInspection
 import com.jetbrains.python.inspections.PyUnreachableCodeInspection
+import com.jetbrains.python.psi.PyWithItem
 
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
@@ -2835,6 +2836,143 @@ class PyNarrowingTypeTest : PyCodeInsightTestCase() {
       def run(obj: Base) -> None:
           obj.handle()
           val: int = "s" # WARNING FIXME Expected type 'int', got 'Literal["s"]' instead
+      """.trimIndent())
+  }
+
+  /** Whether a `with` block suppresses exceptions follows the return type of the resolved `__exit__`, as the typing spec says. */
+  @Nested
+  @TestInspections(enableInspections = [PyUnreachableCodeInspection::class])
+  inner class ContextManagerExitReachability {
+    @Test
+    @TestFor(issues = ["PY-86760"], classes = [PyWithItem::class])
+    fun `exit returning bool keeps code after the with reachable when the base defaults the exit type`() = test("""
+      from contextlib import AbstractContextManager
+
+      class Raises[E: BaseException](AbstractContextManager[E]):
+          def __enter__(self) -> E: ...
+          def __exit__(self, *args: object) -> bool: ...
+
+      def raises[E: BaseException](expected: type[E]) -> Raises[E]: ...
+
+      def f():
+          with raises(KeyError) as err:
+              raise KeyError
+          print(err)
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-86760"], classes = [PyWithItem::class])
+    fun `exit returning bool keeps code after the with reachable when the manager is imported`() = test("""
+      from mod import raises
+
+      def f():
+          with raises(KeyError) as err:
+              raise KeyError
+          print(err)
+      """.trimIndent(),
+      "mod.py" to """
+        from contextlib import AbstractContextManager
+
+        class Raises[E: BaseException](AbstractContextManager[E]):
+            def __enter__(self) -> E: ...
+            def __exit__(self, *args: object) -> bool: ...
+
+        def raises[E: BaseException](expected: type[E]) -> Raises[E]: ...
+        """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-86760"], classes = [PyWithItem::class])
+    fun `async exit returning bool keeps code after the async with reachable when the base defaults the exit type`() = test("""
+      from contextlib import AbstractAsyncContextManager
+
+      class Raises(AbstractAsyncContextManager[None]):
+          async def __aenter__(self) -> None: ...
+          async def __aexit__(self, *args: object) -> bool: ...
+
+      async def f():
+          async with Raises():
+              raise KeyError
+          print(1)
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-86760"], classes = [PyWithItem::class])
+    fun `inherited exit of a base with the defaulted exit type makes code after the with unreachable`() = test("""
+      class Base[T, X = bool | None]:
+          def __enter__(self) -> T: ...
+          def __exit__(self, *args: object) -> X: ...
+
+      class Manager(Base[None]): ...
+
+      def f():
+          with Manager():
+              raise KeyError
+          print(1)
+      #   ^^^^^^^^ WARNING This code is unreachable
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-86760"], classes = [PyWithItem::class])
+    fun `bool exit type argument keeps code after the with reachable`() = test("""
+      from contextlib import AbstractContextManager
+
+      def cm() -> AbstractContextManager[None, bool]: ...
+
+      def f():
+          with cm():
+              raise KeyError
+          print(1)
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-86760"], classes = [PyWithItem::class])
+    fun `optional bool exit type argument makes code after the with unreachable`() = test("""
+      from contextlib import AbstractContextManager
+
+      def cm() -> AbstractContextManager[None, bool | None]: ...
+
+      def f():
+          with cm():
+              raise KeyError
+          print(1)
+      #   ^^^^^^^^ WARNING This code is unreachable
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-86760"], classes = [PyWithItem::class])
+    fun `union with a non-suppressing member makes code after the with unreachable`() = test("""
+      class Suppressing:
+          def __enter__(self) -> None: ...
+          def __exit__(self, *args: object) -> bool: ...
+
+      class Propagating:
+          def __enter__(self) -> None: ...
+          def __exit__(self, *args: object) -> None: ...
+
+      def f(cm: Suppressing | Propagating):
+          with cm:
+              raise KeyError
+          print(1)
+      #   ^^^^^^^^ WARNING This code is unreachable
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-86760"], classes = [PyWithItem::class])
+    fun `union of suppressing members keeps code after the with reachable`() = test("""
+      from typing import Literal
+
+      class Suppressing:
+          def __enter__(self) -> None: ...
+          def __exit__(self, *args: object) -> bool: ...
+
+      class AlwaysSuppressing:
+          def __enter__(self) -> None: ...
+          def __exit__(self, *args: object) -> Literal[True]: ...
+
+      def f(cm: Suppressing | AlwaysSuppressing):
+          with cm:
+              raise KeyError
+          print(1)
       """.trimIndent())
   }
 }
