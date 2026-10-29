@@ -126,7 +126,7 @@ public class BuildContextImpl implements BuildContext {
     Base64.Encoder base64 = Base64.getEncoder().withoutPadding();
     Function<String, String> getDigest = path -> base64.encodeToString(Objects.requireNonNull(digestsMap.remove(path)));
 
-    Map<NodeSource, String> sourcesMap = new HashMap<>();
+    Map<NodeSource, String> sourcesMap = new LinkedHashMap<>(); // preserve Bazel's source order
     for (String src : CLFlags.SRCS.getValue(flags)) {
       Path inputPath = baseDir.resolve(src).normalize();
       assert isSourceDependency(inputPath);
@@ -301,6 +301,9 @@ public class BuildContextImpl implements BuildContext {
     }
     if (JavaCompilerConfig.REPORT_DEPRECATION) {
       options.add("-deprecation");
+    }
+    if (JavaCompilerConfig.KEEP_PARAMETER_NAMES) {
+      options.add("-parameters"); // mirror rules_java standard behavior
     }
 
     String warn = CLFlags.WARN.getOptionalScalarValue(flags);

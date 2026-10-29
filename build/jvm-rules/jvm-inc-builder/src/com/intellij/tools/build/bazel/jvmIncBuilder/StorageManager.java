@@ -136,7 +136,7 @@ public class StorageManager implements CloseableExt {
     if (builder == null) {
       Path output = myContext.getOutputZip();
       Path previousOutput = DataPaths.getJarBackupStoreFile(myContext, output);
-      myOutputBuilder = builder = new ZipOutputBuilderImpl(null/*createOffHeapMap(output.getFileName().toString())*/, previousOutput, output, true);
+      myOutputBuilder = builder = new ZipOutputBuilderImpl(null/*createOffHeapMap(output.getFileName().toString())*/, previousOutput, output, false);
     }
     return builder;
   }

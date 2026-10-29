@@ -8,4 +8,5 @@ public interface JavaCompilerConfig {
   boolean USE_RELEASE_OPTION = true;
   boolean GENERATE_DEBUG_INFO = true;
   boolean REPORT_DEPRECATION = true;
+  boolean KEEP_PARAMETER_NAMES = true;
 }
