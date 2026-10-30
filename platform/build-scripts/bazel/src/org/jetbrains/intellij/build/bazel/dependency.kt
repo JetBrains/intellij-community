@@ -61,6 +61,7 @@ internal fun generateDeps(
   val packedDeps = mutableListOf<BazelLabel>()
   val provided = mutableListOf<BazelLabel>()
   val providedModuleLibraries = mutableListOf<BazelLabel>()
+  val libraryLabelByName = HashMap<String, BazelLabel>()
 
   val testModuleProperties = context.javaExtensionService.getTestModuleProperties(module.module)
 
@@ -162,6 +163,7 @@ internal fun generateDeps(
             ),
             null,
           )
+          libraryLabelByName[jpsLibrary.name] = dependencyLabel
           addDep(
             isTest = isTest,
             scope = scope,
@@ -239,6 +241,7 @@ internal fun generateDeps(
             ),
             null,
           )
+          libraryLabelByName[jpsLibrary.name] = dependencyLabel
           addDep(
             isTest = isTest,
             scope = scope,
@@ -325,6 +328,7 @@ internal fun generateDeps(
             providedModuleLibraries.add(BazelLabel(plainLabel, module = null))
           }
 
+          libraryLabelByName[jpsLibrary.name] = libLabel
           addDep(
             isTest = isTest,
             scope = scope,
@@ -371,6 +375,9 @@ internal fun generateDeps(
   // kotlinx-rpc generates the `@Rpc` service stubs at compile time
   if (module.module.dependenciesList.dependencies.any { it is JpsLibraryDependency && it.libraryReference.libraryName == "kotlinx-rpc-core-jvm" }) {
     plugins.add("@lib//:krpc-plugin")
+  }
+  if (hasSources) {
+    plugins.addAll(context.annotationProcessorPluginLabels(module = module.module, dependencies = deps + provided, libraryLabelByName = libraryLabelByName))
   }
 
   checkForDuplicates("bazel deps", deps)

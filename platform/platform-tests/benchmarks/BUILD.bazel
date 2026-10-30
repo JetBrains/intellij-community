@@ -24,6 +24,7 @@ jvm_library(
     ),
     javac_opts = ":custom-javac-options",
     module_name = "intellij.platform.benchmarks",
+    plugins = ["@lib//:jmh-benchmark-processor"],
     visibility = ["//visibility:public"],
     deps = [
         # do not sort,

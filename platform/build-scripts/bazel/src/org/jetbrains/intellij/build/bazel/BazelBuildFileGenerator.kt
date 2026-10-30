@@ -14,6 +14,7 @@ import org.jetbrains.jps.model.java.JpsJavaDependencyScope
 import org.jetbrains.jps.model.java.JpsJavaExtensionService
 import org.jetbrains.jps.model.java.LanguageLevel
 import org.jetbrains.jps.model.java.compiler.JpsCompilerExcludes
+import org.jetbrains.jps.model.java.compiler.ProcessorConfigProfile
 import org.jetbrains.jps.model.module.JpsLibraryDependency
 import org.jetbrains.jps.model.module.JpsModule
 import org.jetbrains.jps.model.module.JpsModuleDependency
@@ -192,6 +193,14 @@ internal class BazelBuildFileGenerator(
   @JvmField
   val javaExtensionService: JpsJavaExtensionService = JpsJavaExtensionService.getInstance()
   private val projectJavacSettings = javaExtensionService.getCompilerConfiguration(project)
+
+  /**
+   * The `java_plugin` target of the annotation processor that a JPS library holds, by the library name. A module with
+   * an enabled annotation processing profile gets the plugin of every such library among its dependencies.
+   */
+  private val annotationProcessorPlugins: Map<String, String> = mapOf(
+    "jmh-generator-annprocess" to "@lib//:jmh-benchmark-processor",
+  )
   private val projectCompileExcludes = computeProjectCompileExcludes(projectDir = projectDir, compilerExcludes = projectJavacSettings.compilerExcludes)
   private val projectLanguageLevel: LanguageLevel = run {
     val projectExtension = javaExtensionService.getProjectExtension(project)
@@ -841,7 +850,7 @@ internal class BazelBuildFileGenerator(
                               ?: (if (jvmTarget == kotlincDefaults.jvmTarget) null else "@community//:k$jvmTarget")
     // TODO: require kotlincOptionsLabel == null || sources.isNotEmpty()
     val pluginConfigurationLabels = computeCompilerPluginConfigurations(buildFile = this, module = moduleDescriptor)
-    val javacOptionsLabel = computeJavacOptions(moduleDescriptor, jvmTarget)
+    val javacOptionsLabel = computeJavacOptions(module = moduleDescriptor, jvmTarget = jvmTarget, moduleList = moduleList)
     // TODO: require javacOptionsLabel == null || sources.isNotEmpty()
 
     val sources = if (moduleDescriptor.isTestModule) moduleDescriptor.testSources else moduleDescriptor.sources
@@ -1261,10 +1270,14 @@ internal class BazelBuildFileGenerator(
 
   private fun Path.containsXmlDescriptors(): Boolean = exists() && walk().any { it.extension == "xml" && it.readText().contains("<idea-plugin") }
 
-  private fun BuildFile.computeJavacOptions(module: ModuleDescriptor, jvmTarget: String): String? {
+  private fun BuildFile.computeJavacOptions(module: ModuleDescriptor, jvmTarget: String, moduleList: ModuleList): String? {
     val extraJavacOptions = projectJavacSettings.currentCompilerOptions.ADDITIONAL_OPTIONS_OVERRIDE.get(module.module.name) ?: ""
     val exports = addExportsRegex.findAll(extraJavacOptions).map { it.groupValues[1] + "=ALL-UNNAMED" }.toList()
-    val noProc = !projectJavacSettings.getAnnotationProcessingProfile(module.module).isEnabled
+    val profile = projectJavacSettings.getAnnotationProcessingProfile(module.module)
+    if (profile.isEnabled) {
+      checkAnnotationProcessingProfile(module = module, profile = profile, moduleList = moduleList)
+    }
+    val noProc = !profile.isEnabled
     if (exports.isEmpty() && noProc) {
       return null
     }
@@ -1283,6 +1296,39 @@ internal class BazelBuildFileGenerator(
       option("x_ep_disable_all_checks", true)
     }
     return ":$customJavacOptionsName"
+  }
+
+  /**
+   * An enabled annotation processing profile reaches the Bazel build as the `java_plugin` targets of
+   * [annotationProcessorPlugins] in `plugins`. The profile must take its processors from the classpath, and the module
+   * must depend on a library of the table.
+   */
+  private fun checkAnnotationProcessingProfile(module: ModuleDescriptor, profile: ProcessorConfigProfile, moduleList: ModuleList) {
+    val moduleName = module.module.name
+    require(profile.isObtainProcessorsFromClasspath && profile.processors.isEmpty() && profile.processorPath.isEmpty() && profile.processorOptions.isEmpty()) {
+      "module '$moduleName': the annotation processing profile '${profile.name}' names processors, a processor path or processor options; " +
+      "the generator maps a profile that takes the processors from the classpath only"
+    }
+    val plugins = moduleList.deps.get(module)?.plugins.orEmpty() + moduleList.testDeps.get(module)?.plugins.orEmpty()
+    require(plugins.any { it in annotationProcessorPlugins.values }) {
+      "module '$moduleName': the annotation processing profile '${profile.name}' is enabled, but the module depends on none of the processor libraries " +
+      annotationProcessorPlugins.keys.sorted()
+    }
+  }
+
+  /**
+   * The `java_plugin` labels of the annotation processors that the libraries in [dependencies] bring to [module]. The
+   * list is empty when the annotation processing profile of the module is disabled.
+   */
+  internal fun annotationProcessorPluginLabels(module: JpsModule, dependencies: Collection<BazelLabel>, libraryLabelByName: Map<String, BazelLabel>): List<String> {
+    if (!projectJavacSettings.getAnnotationProcessingProfile(module).isEnabled) {
+      return emptyList()
+    }
+    val dependencyLabels = dependencies.mapTo(HashSet()) { it.label }
+    return annotationProcessorPlugins.mapNotNull { (libraryName, pluginLabel) ->
+      val libraryLabel = libraryLabelByName.get(libraryName)
+      if (libraryLabel != null && libraryLabel.label in dependencyLabels) pluginLabel else null
+    }
   }
 
   private fun getLanguageLevel(module: JpsModule): String {

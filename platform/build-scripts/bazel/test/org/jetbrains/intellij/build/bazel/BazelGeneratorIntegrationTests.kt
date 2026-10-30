@@ -615,6 +615,86 @@ class BazelGeneratorIntegrationTests {
   }
 
   @Test
+  fun `annotation processing profile maps a processor library to a java_plugin in plugins`() {
+    val projectDir = createMetadataProject()
+    enableAnnotationProcessingProfile(projectDir)
+    addProcessorLibrary(projectDir)
+    generateMetadataProject(projectDir)
+    val generatedContent = projectDir.resolve("module/BUILD.bazel").readText()
+    softly.assertThat(generatedContent)
+      .describedAs("the test library target gets the java_plugin of the processor library")
+      .contains("plugins = [\"@lib//:jmh-benchmark-processor\"]")
+    softly.assertThat(generatedContent)
+      .describedAs("the enabled profile keeps annotation processing on in the javac options")
+      .contains("no_proc = False")
+    if (softly.wasSuccess()) projectDir.deleteRecursively()
+  }
+
+  @Test
+  fun `annotation processing profile without a processor library is rejected`() {
+    val projectDir = createMetadataProject()
+    enableAnnotationProcessingProfile(projectDir)
+    val exception = assertThrows(IllegalArgumentException::class.java) {
+      generateMetadataProject(projectDir)
+    }
+    softly.assertThat(exception.message)
+      .contains("intellij.module")
+      .contains("processor libraries")
+    if (softly.wasSuccess()) projectDir.deleteRecursively()
+  }
+
+  /**
+   * Enables the `jmh` annotation processing profile for `intellij.module`. The generated javac options require the
+   * project language level 25, so the helper sets it too.
+   */
+  private fun enableAnnotationProcessingProfile(projectDir: Path) {
+    projectDir.resolve(".idea/misc.xml").writeText(
+      """
+      <?xml version="1.0" encoding="UTF-8"?>
+      <project version="4">
+        <component name="ProjectRootManager" version="2" languageLevel="JDK_25" />
+      </project>
+      """.trimIndent() + "\n"
+    )
+    projectDir.resolve(".idea/compiler.xml").writeText(
+      """
+      <?xml version="1.0" encoding="UTF-8"?>
+      <project version="4">
+        <component name="CompilerConfiguration">
+          <annotationProcessing>
+            <profile name="jmh" enabled="true">
+              <module name="intellij.module" />
+            </profile>
+          </annotationProcessing>
+        </component>
+      </project>
+      """.trimIndent() + "\n"
+    )
+  }
+
+  /** Adds the project library `jmh-generator-annprocess` with an in-tree jar, and a TEST dependency on it to the module. */
+  private fun addProcessorLibrary(projectDir: Path) {
+    projectDir.resolve("mylibs/jmh-generator-annprocess-1.37.jar").createParentDirectories().writeText("jar")
+    projectDir.resolve(".idea/libraries/jmh_generator_annprocess.xml").createParentDirectories().writeText(
+      """
+      <component name="libraryTable">
+        <library name="jmh-generator-annprocess">
+          <CLASSES>
+            <root url="jar://${'$'}PROJECT_DIR${'$'}/mylibs/jmh-generator-annprocess-1.37.jar!/" />
+          </CLASSES>
+          <JAVADOC />
+          <SOURCES />
+        </library>
+      </component>
+      """.trimIndent() + "\n"
+    )
+    val imlFile = projectDir.resolve("module/intellij.module.iml")
+    val sourceFolderEntry = """<orderEntry type="sourceFolder" forTests="false" />"""
+    val libraryEntry = """<orderEntry type="library" scope="TEST" name="jmh-generator-annprocess" level="project" />"""
+    imlFile.writeText(imlFile.readText().replace(sourceFolderEntry, "$sourceFolderEntry\n    $libraryEntry"))
+  }
+
+  @Test
   fun `BUILD cleanup retains a skipped owner from a stale manifest`() {
     val projectDir = createMetadataProject()
     val directory = "platform/build-scripts/bazel"

@@ -1,5 +1,5 @@
 load("@ij_backend_config//:defs.bzl", _USE_RULES_KOTLIN_BACKEND = "USE_RULES_KOTLIN_BACKEND")
-load("@rules_java//java:defs.bzl", "JavaInfo")
+load("@rules_java//java:defs.bzl", "JavaInfo", "JavaPluginInfo")
 load(
     "@rules_kotlin//kotlin/internal:defs.bzl",
     _JAVA_TOOLCHAIN_TYPE = "JAVA_TOOLCHAIN_TYPE",
@@ -56,9 +56,11 @@ kmp_attr = add_dicts(
             allow_files = True,
         ),
         "plugins": attr.label_list(
+            doc = """Kotlin compiler plugins, their configurations, and the java_plugin targets of annotation processors.""",
             default = [],
             cfg = "exec",
             providers = [
+                [JavaPluginInfo],
                 [_KtPluginConfiguration],
                 [_KtCompilerPluginInfo],
             ],
