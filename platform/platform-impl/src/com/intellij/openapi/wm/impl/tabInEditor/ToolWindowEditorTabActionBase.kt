@@ -87,7 +87,7 @@ abstract class ToolWindowEditorTabActionBase : DumbAwareAction() {
 
   private fun getContext(e: AnActionEvent): Context? {
     val project = e.project ?: return null
-    val file = e.getData(PlatformDataKeys.FILE_EDITOR)?.file as? ToolWindowEditorTabFile ?: return null
+    val file = e.getToolWindowEditorTabFile() ?: return null
     val toolWindow = ToolWindowManager.getInstance(project).getToolWindow(file.toolWindowId) ?: return null
 
     return Context(
@@ -103,3 +103,9 @@ abstract class ToolWindowEditorTabActionBase : DumbAwareAction() {
     val toolWindow: ToolWindow,
   )
 }
+
+/**
+ * Returns the tool window editor tab that this event is for, or `null` if the event is not for such a tab.
+ */
+internal fun AnActionEvent.getToolWindowEditorTabFile(): ToolWindowEditorTabFile? =
+  getData(PlatformDataKeys.FILE_EDITOR)?.file as? ToolWindowEditorTabFile
