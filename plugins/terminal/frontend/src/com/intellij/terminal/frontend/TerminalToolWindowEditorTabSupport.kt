@@ -103,7 +103,7 @@ internal class TerminalToolWindowEditorTabSupport : ToolWindowEditorTabSupport {
   }
 
   override fun createContentForSplit(project: Project, content: Content): Content {
-    return createTerminalContentCopy(project, content, TerminalTabOpeningWay.SPLIT_TOOLWINDOW)
+    return createTerminalContentCopy(project, content, TerminalTabOpeningWay.SPLIT_EDITOR)
   }
 
   private fun buildTabPresentation(project: Project, content: Content): ToolWindowEditorTabPresentation {
