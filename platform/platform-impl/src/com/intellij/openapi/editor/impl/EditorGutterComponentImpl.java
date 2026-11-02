@@ -887,6 +887,61 @@ final class EditorGutterComponentImpl extends EditorGutterComponentEx
     return FontLayoutService.getInstance().stringWidth(getFontMetrics(getFontForLineNumbers()), maxLineNumberText);
   }
 
+  /**
+   * Returns the line number color before the caret-row and distraction-free overrides.
+   * Transparent diff colors are blended with the gutter fill before the text is drawn.
+   */
+  @VisibleForTesting
+  @Nullable Color getLineNumberColor(int visualLine) {
+    return getLineNumberColor(visualLine, collectLineNumberBackgrounds(visualLine, visualLine));
+  }
+
+  private @Nullable Color getLineNumberColor(int visualLine, @NotNull Int2ObjectMap<Color> backgrounds) {
+    var background = backgrounds.get(visualLine);
+    if (background == null) return myEditor.getColorsScheme().getColor(EditorColors.LINE_NUMBERS_COLOR);
+
+    var color = myEditor.getColorsScheme().getColor(EditorColors.DIFF_LINE_NUMBERS_COLOR);
+    if (color == null || color.getAlpha() == 255) return color;
+    if (background.getAlpha() != 255) background = ColorUtil.alphaBlending(background, getBackground());
+    return ColorUtil.alphaBlending(color, background);
+  }
+
+  private @NotNull Int2ObjectMap<Color> collectLineNumberBackgrounds(int startVisualLine, int endVisualLine) {
+    if (myEditor.getEditorKind() != EditorKind.DIFF) return Int2ObjectMaps.emptyMap();
+    var diffColor = myEditor.getColorsScheme().getColor(EditorColors.DIFF_LINE_NUMBERS_COLOR);
+    if (Objects.equals(diffColor, myEditor.getColorsScheme().getColor(EditorColors.LINE_NUMBERS_COLOR))) {
+      return Int2ObjectMaps.emptyMap();
+    }
+
+    var highlighters = new ArrayList<RangeHighlighter>();
+    int startOffset = myEditor.visualLineStartOffset(startVisualLine);
+    int endOffset = myEditor.visualLineStartOffset(endVisualLine + 1);
+    processGutterRangeHighlighters(startOffset, endOffset, highlighter -> {
+      if (highlighter.getLineMarkerRenderer() instanceof LineMarkerRendererEx renderer &&
+          (!myEditor.isStickyLinePainting() || renderer.isSticky()) && isLineMarkerVisible(highlighter)) {
+        highlighters.add(highlighter);
+      }
+      return true;
+    });
+    ContainerUtil.sort(highlighters, Comparator.comparingInt(RangeHighlighter::getLayer));
+
+    var result = new Int2ObjectOpenHashMap<Color>();
+    for (var highlighter : highlighters) {
+      var renderer = (LineMarkerRendererEx)highlighter.getLineMarkerRenderer();
+      var background = renderer.getLineNumbersBackgroundColor(myEditor);
+      if (background != null) {
+        int start = Math.max(startVisualLine, myEditor.offsetToVisualLine(highlighter.getStartOffset()));
+        int end = Math.min(endVisualLine, myEditor.offsetToVisualLine(highlighter.getEndOffset()));
+        for (int line = start; line <= end; line++) {
+          var previous = result.get(line);
+          var blended = background.getAlpha() != 255 && previous != null ? ColorUtil.alphaBlending(background, previous) : background;
+          result.put(line, blended);
+        }
+      }
+    }
+    return result;
+  }
+
   private void doPaintLineNumbers(@NotNull Graphics2D g, int startVisualLine, int endVisualLine, int offset,
                                   @NotNull LineNumberConverter converter) {
     int lastLine = myEditor.logicalToVisualPosition(
@@ -897,10 +952,8 @@ final class EditorGutterComponentImpl extends EditorGutterComponentEx
       return;
     }
 
-    ColorKey lineNumbersKey = myEditor.getEditorKind() == EditorKind.DIFF
-                              ? EditorColors.DIFF_LINE_NUMBERS_COLOR
-                              : EditorColors.LINE_NUMBERS_COLOR;
-    Color color = myEditor.getColorsScheme().getColor(lineNumbersKey);
+    Color color = myEditor.getColorsScheme().getColor(EditorColors.LINE_NUMBERS_COLOR);
+    var lineNumberBackgrounds = collectLineNumberBackgrounds(startVisualLine, endVisualLine);
     Color colorUnderCaretRow = myEditor.getColorsScheme().getColor(EditorColors.LINE_NUMBER_ON_CARET_ROW_COLOR);
     Font font = getFontForLineNumbers();
     g.setFont(font);
@@ -930,7 +983,7 @@ final class EditorGutterComponentImpl extends EditorGutterComponentEx
               g.setColor(fgColor != null ? fgColor : color != null ? color : JBColor.blue);
             }
             else {
-              g.setColor(color);
+              g.setColor(getLineNumberColor(visualLine, lineNumberBackgrounds));
             }
 
             if (colorUnderCaretRow != null && caretLogicalLine == logicalLine) {

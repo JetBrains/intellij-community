@@ -18,7 +18,9 @@ package com.intellij.openapi.editor.markup;
 import com.intellij.openapi.editor.Editor;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
+import java.awt.Color;
 import java.awt.Graphics;
 import java.awt.Rectangle;
 
@@ -48,5 +50,14 @@ public interface LineMarkerRendererEx extends LineMarkerRenderer {
   @ApiStatus.Experimental
   default boolean isSticky() {
     return false;
+  }
+
+  /**
+   * Returns the background painted under the line numbers, or {@code null} if the renderer does not fill that area.
+   * The diff gutter uses this color to blend transparent line numbers before it draws the text.
+   */
+  @ApiStatus.Internal
+  default @Nullable Color getLineNumbersBackgroundColor(@NotNull Editor editor) {
+    return null;
   }
 }

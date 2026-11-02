@@ -113,4 +113,13 @@ open class DiffLineMarkerRenderer(
   }
 
   override fun getPosition(): LineMarkerRendererEx.Position = LineMarkerRendererEx.Position.CUSTOM
+
+  override fun getLineNumbersBackgroundColor(editor: Editor): Color? {
+    if (isEmptyRange) return null
+    return when (gutterMode.background) {
+      BackgroundType.NONE -> null
+      BackgroundType.DEFAULT -> diffType.getColor(editor)
+      BackgroundType.IGNORED -> diffType.getIgnoredColor(editor)
+    }
+  }
 }
