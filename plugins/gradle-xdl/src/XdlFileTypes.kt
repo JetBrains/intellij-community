@@ -41,7 +41,7 @@ class XdlConfigFileType private constructor() :
 class XdlSchemaFileType private constructor() :
   XdlFileTypeBase("XDL Schema", "XDL schema", EXTENSION) {
   companion object {
-    const val EXTENSION: String = "xdsl"
+    const val EXTENSION: String = "xdls"
 
     @JvmStatic
     val INSTANCE: XdlSchemaFileType = XdlSchemaFileType()
@@ -53,7 +53,7 @@ object XdlFileTypes {
   const val CONFIG_LANGUAGE_ID: String = "xdl"
 
   /** LSP language id for a schema document, per the XDL editor-setup contract. */
-  const val SCHEMA_LANGUAGE_ID: String = "xdsl"
+  const val SCHEMA_LANGUAGE_ID: String = "xdls"
 
   const val SETTINGS_SCRIPT_NAME: String = "settings.gradle.xdl"
   const val PROJECT_SCRIPT_NAME: String = "build.gradle.xdl"

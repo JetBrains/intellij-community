@@ -19,7 +19,7 @@ import java.util.function.Function
  * Explains, in the editor, the two things that silently break XDL support: a missing toolkit and a
  * missing or stale schema manifest.
  *
- * Both otherwise present as the same confusing symptom — `'settings' is not a valid template` on a script that
+ * Both otherwise present as the same confusing symptom — `'settings' is not a valid root` on a script that
  * is perfectly correct — so naming the real cause here saves the user a long detour.
  */
 internal class XdlEditorNotificationProvider : EditorNotificationProvider {
@@ -36,7 +36,7 @@ internal class XdlEditorNotificationProvider : EditorNotificationProvider {
       return Function { editor -> toolkitMissingPanel(project, editor, paths.problem) }
     }
 
-    // Only Gradle scripts need a manifest; a standalone .xdsl/.xdl pair resolves in zero-config mode.
+    // Only Gradle scripts need a manifest; a standalone .xdls/.xdl pair resolves in zero-config mode.
     if (!XdlFileTypes.isGradleScript(file)) return null
 
     val buildRoot = XdlBuildLayout.findBuildRoot(file) ?: return null

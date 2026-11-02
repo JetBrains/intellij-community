@@ -15,10 +15,10 @@ import kotlin.io.path.readBytes
  * Exactly two kinds of input are snapshotted at sync time, per the toolkit's re-sync rules:
  *  - `settings.gradle.xdl` — a change to `pluginManagement`, `plugins`, or `include` changes which plugins and
  *    builds compose the schema universe;
- *  - `<plugin-id>.xdl` descriptors — a plugin's defaults and prefabs are snapshotted into the manifest, so a
+ *  - `<plugin-id>.xdl` descriptors — a plugin's defaults and presets are snapshotted into the manifest, so a
  *    consumer build does not see a descriptor edit until it re-syncs.
  *
- * Schema sources (`.xdsl`) are excluded on purpose: universe selectors are live globs re-matched at read time,
+ * Schema sources (`.xdls`) are excluded on purpose: universe selectors are live globs re-matched at read time,
  * so adding or editing a schema takes effect immediately and does not even change a universe's content address.
  */
 object XdlManifestFingerprint {

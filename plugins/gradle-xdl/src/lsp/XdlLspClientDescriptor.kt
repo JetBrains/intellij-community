@@ -155,7 +155,7 @@ internal class XdlLspClientDescriptor(
   }
 
   /**
-   * XDL provenance labels are long by design — `settings default for template greetingApp` is 44 characters,
+   * XDL provenance labels are long by design — `settings default for root greetingApp` is 37 characters,
    * and a composition chip can carry more. The platform default cap of 42 would truncate most of them.
    */
   private class XdlInlayHintSupport : LspInlayHintSupport() {

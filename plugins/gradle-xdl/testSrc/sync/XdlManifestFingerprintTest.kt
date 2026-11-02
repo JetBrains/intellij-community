@@ -10,7 +10,7 @@ import kotlin.io.path.writeText
 
 /**
  * The fingerprint decides when the IDE offers a re-sync. Two properties matter:
- * it must react to the settings script and plugin descriptors, and it must ignore `.xdsl` schema sources —
+ * it must react to the settings script and plugin descriptors, and it must ignore `.xdls` schema sources —
  * those are matched by live globs and re-syncing for them would be pure noise on every keystroke.
  */
 class XdlManifestFingerprintTest {
@@ -73,14 +73,14 @@ class XdlManifestFingerprintTest {
   @Test
   fun `editing a schema source does not change the fingerprint`(@TempDir root: Path) {
     buildRoot(root)
-    val schema = root.resolve("build-logic/src/main/xdl/demo-plugin.xdsl")
+    val schema = root.resolve("build-logic/src/main/xdl/demo-plugin.xdls")
     schema.parent.createDirectories()
-    schema.writeText("template GreetingApp { greetingApp { recipient: String } }")
+    schema.writeText("root GreetingApp { greetingApp { recipient: String } }")
     val before = XdlManifestFingerprint.of(root)
 
     // Selectors are live globs: a schema edit is picked up by the server without a re-sync.
     schema.writeText(
-      "template GreetingApp { greetingApp { recipient: String\n greeting: String = \"Hello\" } }"
+      "root GreetingApp { greetingApp { recipient: String\n greeting: String = \"Hello\" } }"
     )
 
     assertThat(XdlManifestFingerprint.of(root)).isEqualTo(before)
@@ -92,7 +92,7 @@ class XdlManifestFingerprintTest {
     val xdlDir = root.resolve("build-logic/src/main/xdl").createDirectories()
     val before = XdlManifestFingerprint.of(root)
 
-    xdlDir.resolve("another.xdsl").writeText("record Extra { x: Int }")
+    xdlDir.resolve("another.xdls").writeText("record Extra { x: Int }")
 
     assertThat(XdlManifestFingerprint.of(root)).isEqualTo(before)
   }

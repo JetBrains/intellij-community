@@ -101,9 +101,9 @@ class XdlSyncServiceTest : BasePlatformTestCase() {
     service().setProcessRunnerForTests(RecordingRunner { _, root -> writeManifest(root, generation = 1) })
     offEdt { service().syncAndWait(buildRoot, XdlSyncReason.MANUAL) }
 
-    val schema = buildRoot.resolve("src/main/xdl/demo.xdsl")
+    val schema = buildRoot.resolve("src/main/xdl/demo.xdls")
     schema.parent.createDirectories()
-    schema.writeText("template Demo { demo { x: Int } }")
+    schema.writeText("root Demo { demo { x: Int } }")
 
     assertFalse("A schema edit is picked up by live selectors and needs no re-sync", service().isStale(buildRoot))
   }

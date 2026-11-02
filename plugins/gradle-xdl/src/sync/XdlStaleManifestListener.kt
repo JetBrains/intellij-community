@@ -18,7 +18,7 @@ import java.nio.file.Path
  *  - a change to a plugin's `<plugin-id>.xdl` descriptor, whose defaults are snapshotted at sync time.
  *
  * Schema sources are deliberately *not* watched: universe selectors are live globs re-matched at read time, so
- * adding or editing an `.xdsl` takes effect immediately and does not even change a universe's content address.
+ * adding or editing an `.xdls` takes effect immediately and does not even change a universe's content address.
  *
  * Since this plugin has no parser, a value-only settings edit is indistinguishable from a structural one and
  * will also flag. That over-triggers in the safe direction, because a re-sync is idempotent. By default the

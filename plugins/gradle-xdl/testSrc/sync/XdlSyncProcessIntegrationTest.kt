@@ -19,7 +19,7 @@ import kotlin.io.path.writeText
  *
  * This is the contract that matters: the CLI is invoked as `xdl-gradle-sync sync <build-dir>` with the build
  * root as an explicit argument. Passing the wrong directory is the documented cause of `'settings' is not a
- * valid template` on a script that is actually correct, so the assertion on the recorded argv is the point of
+ * valid root` on a script that is actually correct, so the assertion on the recorded argv is the point of
  * the test, not incidental to it.
  */
 class XdlSyncProcessIntegrationTest : BasePlatformTestCase() {

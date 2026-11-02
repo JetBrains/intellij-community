@@ -10,7 +10,7 @@ import kotlin.io.path.writeText
 
 /**
  * Covers the read-side mirror of the toolkit's `ManifestLayout`. Getting the generation order wrong here means
- * reading a superseded manifest, which presents as phantom "unknown template" errors.
+ * reading a superseded manifest, which presents as phantom "is not a valid root" errors.
  */
 class XdlBuildLayoutTest {
 
@@ -22,7 +22,7 @@ class XdlBuildLayoutTest {
     assertThat(XdlBuildLayout.bootstrapDir(root)).isEqualTo(root.resolve(".gradle/xdl/bootstrap"))
     assertThat(XdlBuildLayout.derivedDir(root)).isEqualTo(root.resolve(".gradle/xdl/derived"))
     assertThat(XdlBuildLayout.bootstrapSchema(root))
-      .isEqualTo(root.resolve(".gradle/xdl/bootstrap/settings-bootstrap.xdsl"))
+      .isEqualTo(root.resolve(".gradle/xdl/bootstrap/settings-bootstrap.xdls"))
   }
 
   @Test

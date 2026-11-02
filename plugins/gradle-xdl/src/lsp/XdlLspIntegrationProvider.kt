@@ -19,8 +19,8 @@ import java.nio.file.Path
 /**
  * Starts an `xdl-lsp` client when an XDL file is opened.
  *
- * A standalone `.xdsl`/`.xdl` pair outside any Gradle build is supported too: the server's zero-config mode
- * scans the workspace for `*.xdsl`, so we fall back to the project directory as the root. Only a
+ * A standalone `.xdls`/`.xdl` pair outside any Gradle build is supported too: the server's zero-config mode
+ * scans the workspace for `*.xdls`, so we fall back to the project directory as the root. Only a
  * `.gradle.xdl` script genuinely needs a synced manifest.
  */
 internal class XdlLspIntegrationProvider : LspIntegrationProvider {
@@ -33,7 +33,7 @@ internal class XdlLspIntegrationProvider : LspIntegrationProvider {
     val root = LocalFileSystem.getInstance().findFileByNioFile(rootPath) ?: return
 
     // A Gradle script resolves against nothing until the build has been synced at least once. Kick that off
-    // now rather than letting the user stare at `'settings' is not a valid template`.
+    // now rather than letting the user stare at `'settings' is not a valid root`.
     if (XdlFileTypes.isGradleScript(file) && XdlBuildLayout.isXdlBuild(rootPath)) {
       val syncService = XdlSyncService.getInstance(project)
       if (!XdlBuildLayout.hasManifest(rootPath)) {

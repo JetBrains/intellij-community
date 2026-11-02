@@ -6,7 +6,7 @@
 
   <description><![CDATA[
     Support for <b>XDL</b>, the extensible, type-safe configuration framework for Gradle:
-    the schema language (<code>.xdsl</code>) and the configuration language (<code>.xdl</code>),
+    the schema language (<code>.xdls</code>) and the configuration language (<code>.xdl</code>),
     including <code>settings.gradle.xdl</code> and <code>build.gradle.xdl</code> build scripts.
     <br/><br/>
     Language support is served by the <code>xdl-lsp</code> language server from the XDL toolkit,
@@ -60,7 +60,7 @@
     <fileType name="XDL Schema"
               implementationClass="com.intellij.gradle.xdl.XdlSchemaFileType"
               fieldName="INSTANCE"
-              extensions="xdsl"/>
+              extensions="xdls"/>
 
     <platform.lsp.integrationProvider
       implementation="com.intellij.gradle.xdl.lsp.XdlLspIntegrationProvider"/>

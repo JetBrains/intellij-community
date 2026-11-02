@@ -28,7 +28,7 @@ object XdlBuildLayout {
   fun derivedDir(buildRoot: Path): Path = xdlDir(buildRoot).resolve("derived")
 
   /** The materialized bootstrap settings schema a sync writes; useful for navigation and diagnostics. */
-  fun bootstrapSchema(buildRoot: Path): Path = bootstrapDir(buildRoot).resolve("settings-bootstrap.xdsl")
+  fun bootstrapSchema(buildRoot: Path): Path = bootstrapDir(buildRoot).resolve("settings-bootstrap.xdls")
 
   fun manifestFileName(generation: Int): String = "$MANIFEST_PREFIX$generation$MANIFEST_SUFFIX"
 
@@ -64,7 +64,7 @@ object XdlBuildLayout {
    *
    * `<build-dir>` in every toolkit CLI is the build *root* — the directory holding the settings script — never a
    * subproject directory. One sync at the root covers every script in the build, so getting this wrong is the
-   * documented cause of spurious `'settings' is not a valid template` errors.
+   * documented cause of spurious `'settings' is not a valid root` errors.
    */
   fun findBuildRoot(file: VirtualFile): Path? {
     var dir: VirtualFile? = if (file.isDirectory) file else file.parent
