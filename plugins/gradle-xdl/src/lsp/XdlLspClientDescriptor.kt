@@ -26,11 +26,18 @@ import com.intellij.platform.lsp.api.customization.LspSemanticTokensDisabled
 import com.intellij.platform.lsp.api.customization.LspSemanticTokensSupport
 import com.intellij.platform.lsp.api.customization.LspSignatureHelpCustomizer
 import com.intellij.platform.lsp.api.customization.LspSignatureHelpDisabled
+import org.eclipse.lsp4j.ApplyWorkspaceEditParams
+import org.eclipse.lsp4j.ApplyWorkspaceEditResponse
+import org.eclipse.lsp4j.CreateFile
 import org.eclipse.lsp4j.InlayHint
 import org.eclipse.lsp4j.MessageActionItem
 import org.eclipse.lsp4j.MessageParams
+import org.eclipse.lsp4j.Position
 import org.eclipse.lsp4j.PublishDiagnosticsParams
 import org.eclipse.lsp4j.ShowMessageRequestParams
+import org.eclipse.lsp4j.TextDocumentEdit
+import org.eclipse.lsp4j.TextEdit
+import org.jetbrains.annotations.ApiStatus
 import java.nio.file.Path
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
@@ -43,7 +50,8 @@ import java.util.concurrent.ConcurrentHashMap
  * Scoping per root is also what makes the `--root` mis-inference that plagues the CLI impossible here — the
  * server is told which workspace folder it owns at initialization.
  */
-internal class XdlLspClientDescriptor(
+@ApiStatus.Internal
+class XdlLspClientDescriptor(
   project: Project,
   private val buildRoot: VirtualFile,
   private val serverExecutable: Path,
@@ -79,7 +87,30 @@ internal class XdlLspClientDescriptor(
    * is covered by the editor notification and the automatic sync. Every other server message still surfaces.
    */
   override fun createLsp4jClient(handler: LspServerNotificationsHandler): Lsp4jClient =
-    Lsp4jClient(ColdStartSemanticTokensRefresher(ManualSyncNagFilter(handler)))
+    Lsp4jClient(EndOfDocumentMarkerAdapter(ColdStartSemanticTokensRefresher(ManualSyncNagFilter(handler))))
+
+  /**
+   * For `xdl.showEffectiveDefinition`, the server creates a file and then fills it with a text edit in the range
+   * `0:0`–`Int.MAX_VALUE:0`. The LSP specification does not define a line past the end of the document, so the
+   * platform rejects this edit. A created file is empty, so the end of the range becomes `0:0`.
+   */
+  private class EndOfDocumentMarkerAdapter(
+    private val delegate: LspServerNotificationsHandler,
+  ) : LspServerNotificationsHandler by delegate {
+
+    override fun applyEdit(params: ApplyWorkspaceEditParams): CompletableFuture<ApplyWorkspaceEditResponse> {
+      for ([previous, current] in params.edit.documentChanges.orEmpty().zipWithNext()) {
+        val createFile = previous.get() as? CreateFile ?: continue
+        val fill = current.get() as? TextDocumentEdit ?: continue
+        if (fill.textDocument.uri != createFile.uri) continue
+        for (textEdit in fill.edits) {
+          val range = (textEdit.get() as? TextEdit)?.range ?: continue
+          if (range.end.line == Int.MAX_VALUE) range.end = Position(0, 0)
+        }
+      }
+      return delegate.applyEdit(params)
+    }
+  }
 
   /**
    * On a cold start the server answers the first `textDocument/semanticTokens/full` with an empty result, because it
