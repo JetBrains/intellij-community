@@ -178,12 +178,16 @@ internal open class FakeLspServer(
   override fun destroy() {
     handlerScope.cancel()
     serverListening.cancel(true)
+    closeConnectionStreams()
+    errorOutput.close()
+    processRunningLatch.countDown()
+  }
+
+  protected fun closeConnectionStreams() {
     clientInputStream.close()
     clientOutputStream.close()
     serverInputStream.close()
     serverOutputStream.close()
-    errorOutput.close()
-    processRunningLatch.countDown()
   }
 
   private inner class FakeEndpoint : Endpoint {

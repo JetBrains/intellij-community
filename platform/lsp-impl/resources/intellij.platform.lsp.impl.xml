@@ -42,6 +42,12 @@
 
   <extensions defaultExtensionNs="com.intellij">
     <registryKey key="lsp.server.connect.timeout" defaultValue="100" description="LSP server connect timeout"/>
+    <registryKey key="lsp.server.auto.restart.delay.ms" defaultValue="1000"
+                 description="Delay before the first automatic restart of an LSP server, in milliseconds, doubled for each later restart in the window"/>
+    <registryKey key="lsp.server.auto.restart.max.count" defaultValue="4"
+                 description="Maximum number of automatic restarts of an LSP server in the time window, for all descriptors. A descriptor sets its own maximum with maxUnexpectedTerminationRestarts, and the lower value applies. 0 turns off the automatic restart for all descriptors"/>
+    <registryKey key="lsp.server.auto.restart.window.seconds" defaultValue="180"
+                 description="Time window for the automatic restarts of an LSP server, in seconds, 0 to turn off the automatic restart"/>
     <registryKey key="lsp.server.logging.maxLogFiles" defaultValue="5" description="Maximum log files count per LSP server"/>
     <registryKey key="lsp.inheritance.markers.max.symbols" defaultValue="200"
                  description="Maximum symbol count per file for the LSP inheritance gutter markers"/>

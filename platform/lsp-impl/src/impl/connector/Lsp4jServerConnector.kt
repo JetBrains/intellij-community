@@ -17,6 +17,7 @@ import com.intellij.platform.lsp.impl.serviceView.LspServiceViewSupport
 import com.intellij.util.ConcurrencyUtil
 import com.intellij.util.concurrency.annotations.RequiresBackgroundThread
 import com.intellij.util.concurrency.annotations.RequiresReadLockAbsence
+import kotlinx.coroutines.completeWith
 import org.eclipse.lsp4j.InitializeParams
 import org.eclipse.lsp4j.InitializeResult
 import org.eclipse.lsp4j.InitializedParams
@@ -64,6 +65,11 @@ internal abstract class Lsp4jServerConnector protected constructor(private val l
    * writing into an in-process Java pipe, not into the process (IJPL-250254).
    */
   protected open fun releaseServerToIdeStream() {}
+
+  /** Returns true only when the owned process has exited. A connector without an owned process returns true. */
+  @RequiresBackgroundThread
+  @RequiresReadLockAbsence
+  internal abstract fun waitForProcessTermination(timeoutMs: Long): Boolean
 
   @RequiresBackgroundThread(generateAssertion = false /* IJPL-115548 */)
   @RequiresReadLockAbsence
@@ -114,7 +120,7 @@ internal abstract class Lsp4jServerConnector protected constructor(private val l
           }
           val text = "${descriptor.lspCommunicationChannel.javaClass.simpleName} connection closed"
           // handleMaybeUnexpectedServerStop normally tires to run shutdown & exit, it's important NOT to do it in this finally block
-          manager?.handleMaybeUnexpectedServerStop(lspClient, text)
+          manager?.handleMaybeUnexpectedServerStop(lspClient, text, serverGone = true)
         }
       }
     }
@@ -186,14 +192,22 @@ internal abstract class Lsp4jServerConnector protected constructor(private val l
   }
 
   private fun disconnectAndNotifyStopped() {
-    try {
+    val release = runCatching {
       lsCommunicationLogger?.let { LanguageServiceLoggerService.getInstance().disconnect(it) }
       lsCommunicationLogger = null
       disconnect()
     }
-    finally {
+    try {
       descriptor.lspServerListener?.serverStopped(lspClient.state == LspServerState.ShutdownNormally)
     }
+    catch (e: Throwable) {
+      release.exceptionOrNull()?.let { e.addSuppressed(it) }
+      throw e
+    }
+    finally {
+      lspClient.disconnected.completeWith(release)
+    }
+    release.getOrThrow()
   }
 
   private fun createMessageJsonHandler(): MessageJsonHandler {
