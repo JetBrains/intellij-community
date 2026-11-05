@@ -9976,10 +9976,10 @@ http_file(
 )
 
 http_file(
-    name = "com_android_tools_layoutlib-layoutlib-17_0_3_http",
-    downloaded_file_path = "layoutlib-17.0.3.jar",
-    sha256 = "7f714be5627c1ae9ea1d71763acb01b062e9316c424efb0f1cdb21d9a2ccb2b8",
-    url = "https://cache-redirector.jetbrains.com/dl.google.com/dl/android/maven2/com/android/tools/layoutlib/layoutlib/17.0.3/layoutlib-17.0.3.jar",
+    name = "com_android_tools_layoutlib-layoutlib-17_0_4_http",
+    downloaded_file_path = "layoutlib-17.0.4.jar",
+    sha256 = "ea661abe6ce643f5b6c7cb467675821cfc5deefad6f2885e6893909d7434d5aa",
+    url = "https://cache-redirector.jetbrains.com/dl.google.com/dl/android/maven2/com/android/tools/layoutlib/layoutlib/17.0.4/layoutlib-17.0.4.jar",
 )
 
 http_file(
@@ -15471,31 +15471,31 @@ http_file(
 )
 
 http_file(
-    name = "org_jetbrains_intellij_deps-studio-platform-2026_2_1-486_http",
-    downloaded_file_path = "studio-platform-2026.2.1-486.jar",
-    sha256 = "117d1a0a241790637a0f29560800c4452c1b5fa81036b6e65c280881e9c4b47d",
-    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/intellij/deps/studio-platform/2026.2.1-486/studio-platform-2026.2.1-486.jar",
+    name = "org_jetbrains_intellij_deps-studio-platform-2026_2_2-490_http",
+    downloaded_file_path = "studio-platform-2026.2.2-490.jar",
+    sha256 = "695c0c1ece0db56de0d06b4b3e52c96cc35163e1db6afbdf26bc88b5bf49eb4d",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/intellij/deps/studio-platform/2026.2.2-490/studio-platform-2026.2.2-490.jar",
 )
 
 http_file(
-    name = "org_jetbrains_intellij_deps-studio-platform-2026_2_1-486-sources_http",
-    downloaded_file_path = "studio-platform-2026.2.1-486-sources.jar",
-    sha256 = "8a564bd1b65672946dc571994fe71080bcccc9dfad8a1db33ff62b44232abc21",
-    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/intellij/deps/studio-platform/2026.2.1-486/studio-platform-2026.2.1-486-sources.jar",
+    name = "org_jetbrains_intellij_deps-studio-platform-2026_2_2-490-sources_http",
+    downloaded_file_path = "studio-platform-2026.2.2-490-sources.jar",
+    sha256 = "e998e0262ebe0c009362868c39c42ac53a6033ea94cd1680f463e5eae64e3620",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/intellij/deps/studio-platform/2026.2.2-490/studio-platform-2026.2.2-490-sources.jar",
 )
 
 http_file(
-    name = "org_jetbrains_intellij_deps-studio-test-platform-2026_2_1-486_http",
-    downloaded_file_path = "studio-test-platform-2026.2.1-486.jar",
-    sha256 = "f7a9ecebe8d62e9528ad6d8c3664b14c2fbb6994ed5fc855f5ae161ad1a3b4dd",
-    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/intellij/deps/studio-test-platform/2026.2.1-486/studio-test-platform-2026.2.1-486.jar",
+    name = "org_jetbrains_intellij_deps-studio-test-platform-2026_2_2-490_http",
+    downloaded_file_path = "studio-test-platform-2026.2.2-490.jar",
+    sha256 = "0c2e35e7a6648d7921a937c00c0b03576a56b7c260c5816fd19a30ba7222a05e",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/intellij/deps/studio-test-platform/2026.2.2-490/studio-test-platform-2026.2.2-490.jar",
 )
 
 http_file(
-    name = "org_jetbrains_intellij_deps-studio-test-platform-2026_2_1-486-sources_http",
-    downloaded_file_path = "studio-test-platform-2026.2.1-486-sources.jar",
-    sha256 = "7aabe78ccfb512a5ef79a2a4999b3dfcff6a8dbc1678762ff1b8b097fa6c3a5c",
-    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/intellij/deps/studio-test-platform/2026.2.1-486/studio-test-platform-2026.2.1-486-sources.jar",
+    name = "org_jetbrains_intellij_deps-studio-test-platform-2026_2_2-490-sources_http",
+    downloaded_file_path = "studio-test-platform-2026.2.2-490-sources.jar",
+    sha256 = "c14ecf05b804f5ee020c31cbe09ff969a95654a0e919fd1b55ad9f435143045a",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/intellij/deps/studio-test-platform/2026.2.2-490/studio-test-platform-2026.2.2-490-sources.jar",
 )
 
 http_file(

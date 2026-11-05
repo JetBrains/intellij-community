@@ -1,18 +1,18 @@
 <component name="libraryTable">
   <library name="studio-test-platform" type="repository">
-    <properties include-transitive-deps="false" maven-id="org.jetbrains.intellij.deps:studio-test-platform:2026.2.1-486">
+    <properties include-transitive-deps="false" maven-id="org.jetbrains.intellij.deps:studio-test-platform:2026.2.2-490">
       <verification>
-        <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/intellij/deps/studio-test-platform/2026.2.1-486/studio-test-platform-2026.2.1-486.jar">
-          <sha256sum>f7a9ecebe8d62e9528ad6d8c3664b14c2fbb6994ed5fc855f5ae161ad1a3b4dd</sha256sum>
+        <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/intellij/deps/studio-test-platform/2026.2.2-490/studio-test-platform-2026.2.2-490.jar">
+          <sha256sum>0c2e35e7a6648d7921a937c00c0b03576a56b7c260c5816fd19a30ba7222a05e</sha256sum>
         </artifact>
       </verification>
     </properties>
     <CLASSES>
-      <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/intellij/deps/studio-test-platform/2026.2.1-486/studio-test-platform-2026.2.1-486.jar!/" />
+      <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/intellij/deps/studio-test-platform/2026.2.2-490/studio-test-platform-2026.2.2-490.jar!/" />
     </CLASSES>
     <JAVADOC />
     <SOURCES>
-      <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/intellij/deps/studio-test-platform/2026.2.1-486/studio-test-platform-2026.2.1-486-sources.jar!/" />
+      <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/intellij/deps/studio-test-platform/2026.2.2-490/studio-test-platform-2026.2.2-490-sources.jar!/" />
     </SOURCES>
   </library>
 </component>
