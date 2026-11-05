@@ -15,7 +15,6 @@ import com.jetbrains.rd.util.lifetime.Lifetime
 import org.jetbrains.annotations.Nls
 import java.awt.BorderLayout
 import java.awt.Component
-import java.awt.Image
 import java.awt.event.ActionEvent
 import javax.swing.Action
 import javax.swing.JButton
@@ -77,7 +76,13 @@ internal class OnboardingDialog(
     currentPage = page
     tracker.onEnter(page.stage)
 
-    DialogBackgroundImageProvider.getInstance().setBackgroundImageToDialog(this, page.backgroundImage)
+    val imageProvider = DialogBackgroundImageProvider.getInstance()
+    if (page.hasBackgroundImage) {
+      imageProvider.setBackgroundImageToDialog(this)
+    }
+    else {
+      imageProvider.setBackgroundImageToDialog(this, null)
+    }
   }
 
   override fun createContentPaneBorder(): Border {
@@ -126,7 +131,7 @@ internal class OnboardingDialog(
 internal interface OnboardingPage: Disposable {
   val content: JComponent
   val stage: StartupWizardStage?
-  val backgroundImage: Image? get() = null
+  val hasBackgroundImage: Boolean get() = false
 
   override fun dispose() {}
 

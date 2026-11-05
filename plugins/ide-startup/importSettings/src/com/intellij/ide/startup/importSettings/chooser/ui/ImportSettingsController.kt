@@ -9,7 +9,6 @@ import com.intellij.ide.startup.importSettings.data.DialogImportData
 import com.intellij.ide.startup.importSettings.data.Product
 import com.intellij.ide.startup.importSettings.data.SettingsService
 import com.intellij.ide.startup.importSettings.statistics.ImportSettingsEventsCollector
-import com.intellij.openapi.ui.DialogBackgroundImageProvider
 import com.intellij.openapi.util.Disposer
 import com.jetbrains.rd.util.reactive.viewNotNull
 
@@ -58,7 +57,7 @@ private class ImportSettingsControllerImpl(dialog: OnboardingDialog, override va
   }
 
   override fun goToProductChooserPage() {
-    val page = ProductChooserPage(this, DialogBackgroundImageProvider.getInstance().getImage())
+    val page = ProductChooserPage(this)
     Disposer.tryRegister(dialog.disposable, page)
     ImportSettingsEventsCollector.productPageShown()
     dialog.changePage(page)

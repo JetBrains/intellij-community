@@ -28,15 +28,15 @@ import java.awt.Dimension
 import java.awt.Graphics
 import java.awt.GridBagConstraints
 import java.awt.GridBagLayout
-import java.awt.Image
 import javax.swing.JComponent
 import javax.swing.JLabel
 import javax.swing.JPanel
 import javax.swing.SwingConstants
 import javax.swing.SwingUtilities
 
-internal class ProductChooserPage(val controller: ImportSettingsController, override val backgroundImage: Image?) : OnboardingPage {
+internal class ProductChooserPage(val controller: ImportSettingsController) : OnboardingPage {
   override val stage = StartupWizardStage.ProductChoicePage
+  override val hasBackgroundImage: Boolean = true
   override fun confirmExit(parentComponent: Component?): Boolean {
     return true
   }
