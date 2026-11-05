@@ -4,26 +4,14 @@ package com.intellij.ide.customization.java.welcomeScreen
 import com.intellij.icons.AllIcons
 import com.intellij.ide.IdeBundle
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.wm.impl.DialogBackgroundImageProviderBase
 import com.intellij.platform.ide.nonModalWelcomeScreen.rightTab.WelcomeRightTabContentProvider
 import com.intellij.platform.ide.nonModalWelcomeScreen.rightTab.WelcomeScreenFeatureApi
 import com.intellij.platform.ide.nonModalWelcomeScreen.rightTab.WelcomeScreenFeatureUI
 import com.intellij.platform.project.projectId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import java.awt.Image
-import java.net.URL
 
 internal class IdeaWelcomeRightTabContentProvider(override val coroutineScope: CoroutineScope) : WelcomeRightTabContentProvider {
-  private val bgImageLoader = object : DialogBackgroundImageProviderBase() {
-    override fun getImageUrl(isDark: Boolean, isIslands: Boolean): URL? {
-      return javaClass.getResource(if (isDark) "/images/Idea-Dark.svg" else "/images/Idea-Light.svg")
-    }
-  }
-
-  override val backgroundImageVectorLight: Image by lazy { bgImageLoader.getImage(false, false)!! }
-  override val backgroundImageVectorDark: Image by lazy { bgImageLoader.getImage(true, false)!! }
-
   override val title = IdeBundle.messagePointer("idea.non.modal.welcome.screen.right.tab.header")
   override val secondaryTitle = IdeBundle.messagePointer("idea.non.modal.welcome.screen.right.tab.secondary.header")
 

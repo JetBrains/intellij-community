@@ -12,16 +12,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.Nls
-import java.awt.Image
 import java.util.function.Supplier
 import javax.swing.Icon
 
 @ApiStatus.Internal
 interface WelcomeRightTabContentProvider {
   val coroutineScope: CoroutineScope
-
-  val backgroundImageVectorLight: Image
-  val backgroundImageVectorDark: Image
 
   val fileTypeIcon: Icon
   val title: Supplier<@Nls String>
