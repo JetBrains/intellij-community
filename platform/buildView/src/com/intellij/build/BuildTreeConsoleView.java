@@ -484,7 +484,6 @@ public final class BuildTreeConsoleView
     var existingNode = findNode(event);
     if (existingNode != null) {
       LOG.debug("Presentable event id collision found:" + event.getId() + ", was also in node: " + existingNode.getTitle());
-      runUpdateAction(event, _ -> existingNode.applyFrom(event.getPresentationData()));
       return;
     }
     var parentNode = findParentNode(event);
