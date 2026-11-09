@@ -82,8 +82,6 @@ open class StarterInitialStep(contextProvider: StarterContextProvider) : CommonS
 
     wizardContext.projectName = entityName
     wizardContext.setProjectFileDirectory(FileUtil.join(location, entityName))
-
-    moduleBuilder.moduleJdk = wizardContext.projectJdk
   }
 
   override fun getComponent(): JComponent {

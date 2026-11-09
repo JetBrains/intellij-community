@@ -171,8 +171,6 @@ open class WebStarterInitialStep(contextProvider: WebStarterContextProvider) : C
 
     wizardContext.projectName = entityName
     wizardContext.setProjectFileDirectory(FileUtil.join(location, entityName))
-
-    moduleBuilder.moduleJdk = wizardContext.projectJdk
   }
 
   override fun onStepLeaving() {

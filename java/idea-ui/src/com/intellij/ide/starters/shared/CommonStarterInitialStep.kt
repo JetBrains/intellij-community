@@ -163,7 +163,7 @@ abstract class CommonStarterInitialStep(
         locationProperty.toEelDescriptorProperty(),
         jdkIntentProperty,
         { sdk -> moduleBuilder.isSuitableSdkType(sdk.sdkType) }
-      )
+      ).onApply { moduleBuilder.moduleJdk = wizardContext.projectJdk }
 
       moduleBuilder.addListener { module ->
         module.project.service<JdkDownloadService>().scheduleDownloadSdk(wizardContext.projectJdk)
