@@ -47,6 +47,30 @@ interface ToolWindowEditorTabSupport {
    * [canBeMovedToEditor] when it was moved to the editor.
    */
   fun getTabPresentationFlow(project: Project, content: Content): Flow<ToolWindowEditorTabPresentation>
+
+  /**
+   * Returns whether [createContentForSplit] can create new content next to [content].
+   *
+   * The default forbids the split: an editor tab cannot show the same content twice.
+   *
+   * **Contract:**
+   * 1. This method is called only for [content] that was accepted by [canBeMovedToEditor] when it was moved to the editor.
+   * 2. The platform calls it on any thread, also on a background thread during an action update.
+   *    Calls can run at the same time as each other and as [createContentForSplit] on the EDT.
+   *    The implementation must be thread-safe and cheap, and must not touch the UI.
+   */
+  fun canCreateContentForSplit(content: Content): Boolean = false
+
+  /**
+   * Creates the content for a new editor tab that an editor split action opens next to the tab of [content].
+   *
+   * For example, the Terminal creates a new session with the working directory of [content].
+   * Returns `null` when the content cannot be created.
+   *
+   * **Contract:** this method is called only for [content] that [canCreateContentForSplit] accepted.
+   */
+  @RequiresEdt
+  fun createContentForSplit(project: Project, content: Content): Content? = null
 }
 
 /**

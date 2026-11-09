@@ -17,6 +17,7 @@ import com.intellij.terminal.frontend.toolwindow.impl.confirmTermination
 import com.intellij.terminal.frontend.toolwindow.impl.getPendingTerminalTab
 import com.intellij.terminal.frontend.toolwindow.impl.isTerminalTabContent
 import com.intellij.terminal.frontend.toolwindow.impl.toTerminalTabContent
+import com.intellij.terminal.frontend.view.impl.createTerminalContentCopy
 import com.intellij.ui.content.Content
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -31,6 +32,7 @@ import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.withContext
 import org.jetbrains.plugins.terminal.TerminalBundle
 import org.jetbrains.plugins.terminal.TerminalToolWindowFactory
+import org.jetbrains.plugins.terminal.fus.TerminalTabOpeningWay
 import org.jetbrains.plugins.terminal.util.TerminalTitleUtils.TITLE_UPDATE_DELAY
 import java.beans.PropertyChangeListener
 import javax.swing.Icon
@@ -94,6 +96,14 @@ internal class TerminalToolWindowEditorTabSupport : ToolWindowEditorTabSupport {
 
   override fun canBeMovedToEditor(content: Content): Boolean {
     return content.isTerminalTabContent() || content.getPendingTerminalTab() != null
+  }
+
+  override fun canCreateContentForSplit(content: Content): Boolean {
+    return content.isTerminalTabContent()
+  }
+
+  override fun createContentForSplit(project: Project, content: Content): Content {
+    return createTerminalContentCopy(project, content, TerminalTabOpeningWay.SPLIT_TOOLWINDOW)
   }
 
   private fun buildTabPresentation(project: Project, content: Content): ToolWindowEditorTabPresentation {

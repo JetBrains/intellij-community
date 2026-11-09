@@ -1,4 +1,4 @@
-// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.ide.actions;
 
 import com.intellij.openapi.actionSystem.ActionUpdateThread;
@@ -8,6 +8,7 @@ import com.intellij.openapi.actionSystem.remoting.ActionRemoteBehaviorSpecificat
 import com.intellij.openapi.fileEditor.FileEditorManagerKeys;
 import com.intellij.openapi.fileEditor.impl.EditorWindow;
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl;
+import com.intellij.openapi.fileEditor.impl.FileEditorSplitCopy;
 import com.intellij.openapi.project.DumbAware;
 import com.intellij.openapi.util.Key;
 import com.intellij.openapi.vfs.VirtualFile;
@@ -40,6 +41,19 @@ public abstract class SplitAction extends AnAction implements DumbAware, ActionR
     }
 
     VirtualFile file = window.getContextFile();
+    if (!closeSource && file != null && FileEditorManagerImpl.forbidSplitFor(file)) {
+      FileEditorSplitCopy copy = FileEditorSplitCopy.create(window.getManager().getProject(), file);
+      if (copy != null) {
+        try {
+          window.split(orientation, true, copy.getFile(), true);
+        }
+        finally {
+          copy.releaseIfUnopened();
+        }
+      }
+      return;
+    }
+
     if (closeSource && file != null) {
       Boolean previousClosingToReopen = file.getUserData(FileEditorManagerKeys.CLOSING_TO_REOPEN);
       file.putUserData(FileEditorManagerKeys.CLOSING_TO_REOPEN, true);
@@ -74,7 +88,7 @@ public abstract class SplitAction extends AnAction implements DumbAware, ActionR
     if (file == null || window == null) {
       return false;
     }
-    if (!closeSource && FileEditorManagerImpl.forbidSplitFor(file)) {
+    if (!closeSource && !FileEditorSplitCopy.isSplitAvailable(window.getManager().getProject(), file)) {
       return false;
     }
     int minimum = closeSource ? 2 : 1;
