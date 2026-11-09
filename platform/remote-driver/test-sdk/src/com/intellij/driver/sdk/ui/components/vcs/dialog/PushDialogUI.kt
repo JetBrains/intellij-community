@@ -9,9 +9,10 @@ import com.intellij.driver.sdk.ui.components.common.editor
 import com.intellij.driver.sdk.ui.components.elements.DialogUiComponent
 import com.intellij.driver.sdk.ui.components.elements.JButtonUiComponent
 import com.intellij.driver.sdk.ui.components.elements.JCheckboxTreeFixture
+import com.intellij.driver.sdk.ui.components.elements.PopupUiComponent.Companion.LUX_POPUP_CLASS
+import com.intellij.driver.sdk.ui.components.elements.PopupUiComponent.Companion.POPUP_CLASS
 import com.intellij.driver.sdk.ui.components.elements.button
 import com.intellij.driver.sdk.ui.components.elements.checkBoxTree
-import com.intellij.driver.sdk.ui.components.elements.list
 import com.intellij.driver.sdk.ui.components.elements.popup
 import com.intellij.driver.sdk.ui.shouldBe
 import com.intellij.driver.sdk.ui.ui
@@ -108,7 +109,7 @@ class PushDialogUI(data: ComponentData) : DialogUiComponent(data) {
   fun chooseAction(actionName: String) {
     step("Choose [$actionName] in the drop-down of the push button") {
       optionsArrowButton.click()
-      driver.ui.popup().list().clickItem(actionName)
+      driver.ui.popup { or(byType(POPUP_CLASS), byType(LUX_POPUP_CLASS)) }.waitOneText(actionName).click()
     }
   }
 
