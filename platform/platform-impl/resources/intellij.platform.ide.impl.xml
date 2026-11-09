@@ -233,6 +233,7 @@
     <extensionPoint qualifiedName="com.intellij.editorFileSwapper" interface="com.intellij.openapi.fileEditor.impl.EditorFileSwapper" dynamic="true"/>
     <extensionPoint qualifiedName="com.intellij.editorAutoClosingHandler" interface="com.intellij.openapi.fileEditor.impl.EditorAutoClosingHandler" dynamic="true"/>
     <extensionPoint qualifiedName="com.intellij.editorCompositeProvider" interface="com.intellij.openapi.fileEditor.impl.EditorCompositeProvider" dynamic="true"/>
+    <extensionPoint qualifiedName="com.intellij.fileEditor.splitCopyProvider" interface="com.intellij.openapi.fileEditor.impl.FileEditorSplitCopyProvider" dynamic="true"/>
     <extensionPoint qualifiedName="com.intellij.http.localFileFinder" interface="com.intellij.openapi.fileEditor.impl.http.LocalFileFinder" dynamic="true"/>
     <extensionPoint qualifiedName="com.intellij.http.fileEditorActionProvider" interface="com.intellij.openapi.fileEditor.impl.http.RemoteFileEditorActionProvider" dynamic="false"/>
     <extensionPoint qualifiedName="com.intellij.editorFloatingToolbarProvider"

@@ -11,6 +11,7 @@ import com.intellij.openapi.actionSystem.remoting.ActionRemoteBehaviorSpecificat
 import com.intellij.openapi.fileEditor.FileEditorManagerKeys
 import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx
 import com.intellij.openapi.project.DumbAware
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
 
 internal open class MoveEditorToOppositeTabGroupAction(
@@ -30,12 +31,18 @@ internal open class MoveEditorToOppositeTabGroupAction(
       return
     }
 
+    val fileEditorManager = FileEditorManagerEx.getInstanceEx(project) as FileEditorManagerImpl
+    if (!closeSource && FileEditorManagerImpl.forbidSplitFor(vFile)) {
+      openSplitCopy(fileEditorManager, project, vFile, siblings.get(0))
+      return
+    }
+
     val entry = window.selectedComposite?.currentStateAsFileEntry()
     vFile.putUserData(FileEditorManagerKeys.CLOSING_TO_REOPEN, true)
     if (closeSource) {
       window.closeFile(file = vFile, disposeIfNeeded = true, transferFocus = false)
     }
-    (FileEditorManagerEx.getInstanceEx(project) as FileEditorManagerImpl).openFileImpl(
+    fileEditorManager.openFileImpl(
       window = siblings.get(0),
       _file = vFile,
       entry = entry,
@@ -44,10 +51,25 @@ internal open class MoveEditorToOppositeTabGroupAction(
     vFile.putUserData(FileEditorManagerKeys.CLOSING_TO_REOPEN, null)
   }
 
+  /**
+   * Opens the [FileEditorSplitCopy] of [file] in [target].
+   * Does nothing if no provider creates a copy.
+   */
+  private fun openSplitCopy(fileEditorManager: FileEditorManagerImpl, project: Project, file: VirtualFile, target: EditorWindow) {
+    val copy = FileEditorSplitCopy.create(project, file) ?: return
+    try {
+      fileEditorManager.openFileImpl(window = target, _file = copy.file, entry = null, options = FileEditorOpenOptions(requestFocus = true))
+    }
+    finally {
+      copy.releaseIfUnopened()
+    }
+  }
+
   override fun update(e: AnActionEvent) {
     val presentation = e.presentation
     val dataContext = e.dataContext
     val enabled = isEnabled(
+      project = CommonDataKeys.PROJECT.getData(dataContext) ?: return,
       vFile = CommonDataKeys.VIRTUAL_FILE.getData(dataContext) ?: return,
       window = EditorWindow.DATA_KEY.getData(dataContext) ?: return,
     )
@@ -59,8 +81,8 @@ internal open class MoveEditorToOppositeTabGroupAction(
 
   override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.BGT
 
-  private fun isEnabled(vFile: VirtualFile, window: EditorWindow): Boolean {
-    if (!closeSource && FileEditorManagerImpl.forbidSplitFor(vFile)) {
+  private fun isEnabled(project: Project, vFile: VirtualFile, window: EditorWindow): Boolean {
+    if (!closeSource && !FileEditorSplitCopy.isSplitAvailable(project, vFile)) {
       return false
     }
     return window.getSiblings().size == 1

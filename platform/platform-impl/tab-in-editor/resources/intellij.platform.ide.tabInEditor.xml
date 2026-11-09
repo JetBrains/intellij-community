@@ -39,6 +39,7 @@
     <editorAutoClosingHandler implementation="com.intellij.openapi.wm.impl.tabInEditor.ToolWindowEditorTabAutoClosingHandler"/>
     <virtualFilePreCloseCheck implementation="com.intellij.openapi.wm.impl.tabInEditor.ToolWindowEditorTabPreCloseCheck"/>
     <fileIconProvider implementation="com.intellij.openapi.wm.impl.tabInEditor.ToolWindowEditorTabFileIconProvider"/>
+    <fileEditor.splitCopyProvider implementation="com.intellij.openapi.wm.impl.tabInEditor.ToolWindowEditorTabSplitCopyProvider"/>
   </extensions>
 
   <applicationListeners>
