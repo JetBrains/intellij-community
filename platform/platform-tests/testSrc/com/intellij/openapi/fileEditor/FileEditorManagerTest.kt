@@ -9,7 +9,10 @@ import com.intellij.ide.dnd.LinuxDragAndDropSupport.uriListFlavor
 import com.intellij.ide.impl.OpenProjectTask
 import com.intellij.ide.ui.UISettings
 import com.intellij.ide.ui.UISettingsState
+import com.intellij.injected.editor.DocumentWindow
+import com.intellij.injected.editor.VirtualFileWindow
 import com.intellij.mock.Mock
+import com.intellij.notebook.editor.BackedVirtualFile
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.DataContext
 import com.intellij.openapi.actionSystem.IdeActions
@@ -1761,6 +1764,32 @@ class FileEditorManagerTest {
     assertThat(secondaryWindow.tabCount).describedAs(caseName).isEqualTo(expectedTabCount)
   }
 
+  /**
+   * Checks that `findWindowToReuse` returns the window where `openFile` reuses the editor tab of the file.
+   * The file is open only in the other window of a split.
+   * The query must not change the current window.
+   */
+  @Test
+  fun testFindWindowToReuseMatchesOpenFile(): Unit = timeoutRunBlocking {
+    withContext(Dispatchers.EDT) {
+      val file = openSourceFile("1.txt", focusEditor = false)
+      val currentWindow = currentWindow()
+      val otherWindow = createVerticalSplitter(currentWindow)
+      manager.currentWindow = currentWindow
+      openSourceFile("2.txt", focusEditor = false)
+      manager.closeFile(file, currentWindow)
+      assertThat(manager.windows.single { it.isFileOpen(file) }).isSameAs(otherWindow)
+
+      val expectedComposite = assertThatNotNull(otherWindow.getComposite(file))
+      val options = FileEditorOpenOptions(reuseOpen = false, openMode = FileEditorManagerImpl.OpenMode.DEFAULT)
+      assertThat(manager.findWindowToReuse(file, options)).isSameAs(otherWindow)
+      assertThat(manager.currentWindow).isSameAs(currentWindow)
+
+      val composite = manager.openFile(file, null, options)
+      assertThat(composite).isSameAs(expectedComposite)
+    }
+  }
+
   @Test
   fun testGetPreviousWindow(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
     openSourceFile("1.txt", focusEditor = false)
@@ -2764,6 +2793,30 @@ class FileEditorManagerTest {
   }
 
   /**
+   * [FileEditorManagerImpl.findWindowToReuse] returns the window where both `openFile` overloads reuse the editor tab of a file.
+   * The query rejects a wrapper of the file.
+   * Synchronous opening of the wrapper reuses the editor tab of the file.
+   */
+  @Test
+  fun testFindWindowToReuseRequiresOriginalFile(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+    val file = openSourceFile("1.txt", focusEditor = false)
+    val window = currentWindow()
+    val composite = assertThatNotNull(window.getComposite(file))
+    val options = FileEditorOpenOptions(openMode = FileEditorManagerImpl.OpenMode.DEFAULT)
+    assertThat(manager.findWindowToReuse(file, options)).isSameAs(window)
+    assertThat(manager.openFile(file, null, options)).isSameAs(composite)
+    assertThat(manager.openFile(file, options)).isSameAs(composite)
+
+    val virtualFiles = listOf(FakeVirtualFileWindow(file), FakeBackedVirtualFile(file))
+    for (wrapper in virtualFiles) {
+      assertFailsWith<IllegalArgumentException>(wrapper.javaClass.simpleName) {
+        manager.findWindowToReuse(wrapper, options)
+      }
+      assertThat(manager.openFile(wrapper, null, options)).describedAs(wrapper.javaClass.simpleName).isSameAs(composite)
+    }
+  }
+
+  /**
    * An editor a deferred selection notification can still reference after the file has been closed:
    * unlike a real text editor, [Mock.MyFileEditor] never becomes invalid.
    */
@@ -2926,6 +2979,21 @@ class FileEditorManagerTest {
     val file: VirtualFile,
     val secondaryWindow: EditorWindow,
   )
+
+  /**
+   * A [VirtualFileWindow] of [original], as for injected code.
+   * The test reads no document of it.
+   */
+  private class FakeVirtualFileWindow(private val original: VirtualFile) : LightVirtualFile(original.name), VirtualFileWindow {
+    override fun getDelegate(): VirtualFile = original
+
+    override fun getDocumentWindow(): DocumentWindow = throw UnsupportedOperationException()
+  }
+
+  /** A [BackedVirtualFile] of [original], as for a notebook. */
+  private class FakeBackedVirtualFile(private val original: VirtualFile) : LightVirtualFile(original.name), BackedVirtualFile {
+    override fun getOriginFile(): VirtualFile = original
+  }
 
   private class MyDumbAwareProvider : MockFileEditorProvider, DumbAware {
     constructor() : super("dumbAware")
