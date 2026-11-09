@@ -1119,26 +1119,38 @@ open class EditorsSplitters internal constructor(
     }
   }
 
+  /**
+   * Sets the window of [findCurrentWindow] as the current window, and returns it.
+   * Creates the current window when [findCurrentWindow] finds no window.
+   */
   internal fun getOrCreateCurrentWindow(file: VirtualFile): EditorWindow {
-    val windowsPerFile = findWindows(file)
-    if (currentWindow == null) {
-      if (!windowsPerFile.isEmpty()) {
-        setCurrentWindow(window = windowsPerFile[0])
-      }
-      else {
-        val anyWindow = windows.firstOrNull()
-        if (anyWindow == null) {
-          createCurrentWindow()
-        }
-        else {
-          setCurrentWindow(window = anyWindow)
-        }
-      }
+    val window = findCurrentWindow(file)
+    if (window == null) {
+      createCurrentWindow()
     }
-    else if (!windowsPerFile.isEmpty() && !windowsPerFile.contains(currentWindow)) {
-      setCurrentWindow(window = windowsPerFile[0])
+    else if (window !== currentWindow) {
+      setCurrentWindow(window = window)
     }
     return currentWindow!!
+  }
+
+  /**
+   * Finds the window for [file].
+   * Returns null when there is no window.
+   * Has no side effects.
+   */
+  internal fun findCurrentWindow(file: VirtualFile): EditorWindow? {
+    val windowsPerFile = findWindows(file)
+    fun fallbackWindow(): EditorWindow? = windowsPerFile.firstOrNull() ?: windows.firstOrNull()
+
+    val current = currentWindow ?: return fallbackWindow()
+    if (windowsPerFile.isEmpty()) {
+      return current
+    }
+    if (current in windowsPerFile) {
+      return current
+    }
+    return fallbackWindow()
   }
 
   internal fun createCurrentWindow() {
