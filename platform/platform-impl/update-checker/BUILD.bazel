@@ -56,7 +56,6 @@ jvm_library(
         "//platform/editor-ui-api:editor-ui",
         "//platform/platform-api:ide",
         "//platform/productMode",
-        "//platform/buildData",
     ],
 )
 
