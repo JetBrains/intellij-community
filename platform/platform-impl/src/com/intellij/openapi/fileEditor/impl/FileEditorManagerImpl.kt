@@ -1314,16 +1314,41 @@ open class FileEditorManagerImpl(
     options: FileEditorOpenOptions,
     file: VirtualFile,
   ): EditorWindow {
+    return findExistingWindow(file, options) ?: getOrCreateCurrentWindow(file)
+  }
+
+  /**
+   * Returns the window where [openFile] with the same [options] reuses the editor tab of [file],
+   * or null when [openFile] opens a new editor tab.
+   * Requires [OpenMode.DEFAULT] and no explicit [FileEditorOpenOptions.window].
+   * The result is a snapshot and can be stale when the caller opens the file.
+   */
+  @ApiStatus.Internal
+  @RequiresEdt
+  fun findWindowToReuse(file: VirtualFile, options: FileEditorOpenOptions): EditorWindow? {
+    require(options.window == null) { "An explicit window is not supported: $options" }
+    require(options.openMode == OpenMode.DEFAULT) { "Only OpenMode.DEFAULT is supported: $options" }
+    check(ClientId.isCurrentlyUnderLocalId) { "The query requires a local client context" }
+    check(initJob.isCompleted) { "The editor manager is not initialized" }
+    val originalFile = getOriginalFile(file)
+    require(originalFile == file) { "$file wraps $originalFile. Pass the original file." }
+    val window = findExistingWindow(file, options) ?: findCurrentWindow(file)
+    return window?.takeIf { it.isFileOpen(file) }
+  }
+
+  /**
+   * Finds the window for [file] by the settings and [options].
+   * Returns null when no window fits.
+   * Does not change the current window, and does not create a window.
+   */
+  private fun findExistingWindow(file: VirtualFile, options: FileEditorOpenOptions): EditorWindow? {
     val forceUseActiveSplitter = !AdvancedSettings.getBoolean(EDITOR_OPEN_INACTIVE_SPLITTER)
     val existingWindow = when {
       forceUseActiveSplitter -> getActiveSplitterSync().currentWindow
       options.reuseOpen -> findWindowInAllSplitters(file)
       else -> null
     }
-    if (existingWindow != null && !isSingletonDockWindow(existingWindow)) {
-      return existingWindow
-    }
-    return getOrCreateCurrentWindow(file)
+    return existingWindow?.takeIf { !isSingletonDockWindow(it) }
   }
 
   private fun findWindowInAllSplitters(file: VirtualFile): EditorWindow? {
@@ -1344,6 +1369,23 @@ open class FileEditorManagerImpl(
 
   @RequiresEdt(generateAssertion = false /* IJPL-115548 */)
   private fun getOrCreateCurrentWindow(file: VirtualFile): EditorWindow {
+    return chooseCurrentWindow { it.getOrCreateCurrentWindow(file) }!!
+  }
+
+  /**
+   * Finds the window for [file].
+   * Returns null when there is no window in the target splitters.
+   * Does not change the current window, and does not create a window.
+   */
+  private fun findCurrentWindow(file: VirtualFile): EditorWindow? {
+    return chooseCurrentWindow { it.findCurrentWindow(file) }
+  }
+
+  /**
+   * Chooses the window for a file.
+   * When no rule here applies, [chooseInSplitters] chooses the window in the target splitters.
+   */
+  private inline fun chooseCurrentWindow(crossinline chooseInSplitters: (EditorsSplitters) -> EditorWindow?): EditorWindow? {
     val splitters = getActiveSplitterSync()
     val currentEditor = getSelectedEditor { splitters }
     val isSingletonEditor = isSingletonFileEditor(currentEditor)
@@ -1369,7 +1411,7 @@ open class FileEditorManagerImpl(
     if (targetWindow != null && uiSettings.editorTabPlacement == UISettings.TABS_NONE) {
       return targetWindow
     }
-    return targetSplitters.getOrCreateCurrentWindow(file)
+    return chooseInSplitters(targetSplitters)
   }
 
   @JvmOverloads
