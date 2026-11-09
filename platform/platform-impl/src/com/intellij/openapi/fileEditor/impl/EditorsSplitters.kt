@@ -30,6 +30,7 @@ import com.intellij.openapi.client.ClientSessionsManager
 import com.intellij.openapi.components.serviceAsync
 import com.intellij.openapi.components.serviceOrNull
 import com.intellij.openapi.diagnostic.debug
+import com.intellij.openapi.diagnostic.getOrLogException
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.diagnostic.runAndLogException
 import com.intellij.openapi.editor.colors.CodeInsightColors
@@ -122,17 +123,21 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.job
@@ -227,6 +232,9 @@ open class EditorsSplitters internal constructor(
     private set
 
   private var previousFocusGainedTime: Long = 0L
+
+  /** Emits after each write of [lastFocusGainedTime]. */
+  private val focusOrderChanges = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
   private val windows = CopyOnWriteArraySet<EditorWindow>()
   private val emptyStateComponentController = EditorEmptyStateComponentController(
@@ -575,6 +583,17 @@ open class EditorsSplitters internal constructor(
           // some providers depend on editor list (DiffEditorTabTitleProvider)
           composite?.waitForAvailableWithoutTriggeringInit()
           updateFrameTitle()
+        }
+    }
+
+    coroutineScope.launch(CoroutineName("EditorSplitters current window change")) {
+      val publisher = ApplicationManager.getApplication().messageBus.syncPublisher(EditorWindowListener.TOPIC)
+      merge(currentWindowFlow, currentCompositeFlow, focusOrderChanges)
+        .conflate()
+        .collect {
+          withContext(Dispatchers.EDT) {
+            runCatching { publisher.currentWindowChanged(manager) }.getOrLogException(LOG)
+          }
         }
     }
 
@@ -1307,6 +1326,7 @@ open class EditorsSplitters internal constructor(
         lastFocusGainedTime = System.currentTimeMillis()
         previousFocusGainedTime = 0L
       }
+      focusOrderChanges.tryEmit(Unit)
 
       // we must update the current selected editor composite because if an editor is split, no events like "tab changed"
       ComponentUtil.getParentOfType(EditorWindowHolder::class.java, component)?.editorWindow?.let {
@@ -1343,6 +1363,7 @@ open class EditorsSplitters internal constructor(
       if (ourWindow != newFocusedComponentWindow) return // We don't care about focus changes in other windows.
       lastFocusGainedTime = previousFocusGainedTime
       previousFocusGainedTime = 0L
+      focusOrderChanges.tryEmit(Unit)
     }
   }
 
