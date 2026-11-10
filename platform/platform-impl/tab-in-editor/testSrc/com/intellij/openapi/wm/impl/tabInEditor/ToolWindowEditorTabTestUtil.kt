@@ -44,15 +44,20 @@ import org.jdom.Element
  * [canBeMovedToEditorAction] decides per [Content] whether it may be moved to the editor and
  * defaults to accepting everything. [presentationFlowRequests] records contents passed to [getTabPresentationFlow],
  * so tests can assert that the presentation flow is requested only for accepted contents.
+ *
+ * [createContentForSplitAction] creates the content for an editor split. Without it, the support keeps the default
+ * and forbids the split. [splitRequests] records the contents passed to [createContentForSplit].
  */
 internal class FakeToolWindowEditorTabSupport(
   private val presentationFlow: Flow<ToolWindowEditorTabPresentation>,
   private val canClose: Boolean = true,
   private val filterTabsToCloseAction: ((List<Content>) -> List<Content>)? = null,
   private val canBeMovedToEditorAction: ((Content) -> Boolean)? = null,
+  private val createContentForSplitAction: ((Content) -> Content?)? = null,
 ) : ToolWindowEditorTabSupport {
   val filterTabsToCloseInvocations: MutableList<List<Content>> = mutableListOf()
   val presentationFlowRequests: MutableList<Content> = mutableListOf()
+  val splitRequests: MutableList<Content> = mutableListOf()
 
   override fun filterTabsToClose(project: Project, contents: List<Content>): List<Content> {
     filterTabsToCloseInvocations += contents
@@ -66,6 +71,13 @@ internal class FakeToolWindowEditorTabSupport(
   override fun getTabPresentationFlow(project: Project, content: Content): Flow<ToolWindowEditorTabPresentation> {
     presentationFlowRequests += content
     return presentationFlow
+  }
+
+  override fun canCreateContentForSplit(content: Content): Boolean = createContentForSplitAction != null
+
+  override fun createContentForSplit(project: Project, content: Content): Content? {
+    splitRequests += content
+    return createContentForSplitAction?.invoke(content)
   }
 }
 
