@@ -6,8 +6,11 @@ import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.openapi.vfs.impl.VirtualFileManagerImpl;
 import com.intellij.openapi.vfs.newvfs.ManagingFS;
 import com.intellij.openapi.vfs.newvfs.RefreshQueue;
+import com.intellij.openapi.vfs.newvfs.events.VFileEvent;
 import com.intellij.openapi.vfs.newvfs.persistent.FSRecords;
 import com.intellij.openapi.vfs.newvfs.persistent.FSRecordsImpl;
+import com.intellij.openapi.vfs.newvfs.persistent.PersistentFSImpl;
+import com.intellij.util.concurrency.annotations.RequiresWriteLock;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.ints.IntSet;
 import org.jetbrains.annotations.ApiStatus;
@@ -16,6 +19,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayDeque;
 import java.util.Collections;
+import java.util.List;
 import java.util.Queue;
 
 @ApiStatus.Internal
@@ -82,5 +86,16 @@ public class PlatformVirtualFileManager extends VirtualFileManagerImpl {
   @Override
   public final int storeName(@NotNull String name) {
     return FSRecords.getInstance().getNameId(name);
+  }
+
+  @Override
+  @RequiresWriteLock
+  public final void fireEvents(@NotNull List<? extends @NotNull VFileEvent> events, @NotNull Runnable applyAction) {
+    if (ManagingFS.getInstance() instanceof PersistentFSImpl persistentFS) {
+      persistentFS.fireEventsImpl(events, applyAction);
+    }
+    else {
+      super.fireEvents(events, applyAction);
+    }
   }
 }

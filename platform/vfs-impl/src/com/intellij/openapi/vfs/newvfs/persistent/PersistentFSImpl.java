@@ -1813,6 +1813,24 @@ public final class PersistentFSImpl extends PersistentFS implements Disposable {
     }
   }
 
+  @ApiStatus.Internal
+  @RequiresWriteLock
+  public void fireEventsImpl(@NotNull List<? extends @NotNull VFileEvent> events, @NotNull Runnable applyAction) {
+    if (events.isEmpty()) {
+      applyAction.run();
+      return;
+    }
+    List<Runnable> applyActions = applyAction == EmptyRunnable.getInstance() ? List.of() : List.of(applyAction);
+    applyMultipleEvents(
+      getPublisherEdt(),
+      getPublisherBackgroundable(),
+      AsyncEventSupport.ChangeAppliers.EMPTY,
+      applyActions,
+      events,
+      /*excludeAsyncListeners: */ false
+    );
+  }
+
   private static void applyMultipleEvents(@NotNull BulkFileListener publisher,
                                           @NotNull BulkFileListenerBackgroundable publisherBackgroundable,
                                           @NotNull AsyncEventSupport.ChangeAppliers earlyAfterEventChangeAppliers,
