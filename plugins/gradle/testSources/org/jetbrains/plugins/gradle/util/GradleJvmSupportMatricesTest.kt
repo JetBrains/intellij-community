@@ -18,7 +18,7 @@ class GradleJvmSupportMatricesTest : GradleJvmSupportMatricesTestCase() {
     private const val LATEST_SUPPORTED_JAVA_VERSION = 27
     private const val FUTURE_JAVA_VERSION = 100
     private const val BUNDLED_GRADLE_VERSION = "9.8.0"
-    private const val LATEST_GRADLE_VERSION = "9.8.2"
+    private const val LATEST_GRADLE_VERSION = "9.9.0"
 
     private val IDE_VERSION_PATTERN = """"ideVersion"\s*:\s*"([^"-]+)""".toRegex()
 
