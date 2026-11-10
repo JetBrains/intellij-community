@@ -247,8 +247,6 @@ jvm_library(
         "//platform/platform-api:ide",
         "//platform/platform-api:ide_test_lib",
         "//platform/platform-impl:ide-impl",
-        "//libraries/jna",
-        "//libraries/jna:jna_test_lib",
         "//libraries/skiko",
         "//libraries/skiko:skiko_test_lib",
         "//platform/core-ui",

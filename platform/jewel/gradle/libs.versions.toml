@@ -10,7 +10,6 @@ idea = "2026.3"
 intelliJPlatformBuild = "263.7307.200"
 ideaPlugin = "2.19.0"
 jbr = "1.6.0"
-jna = "5.17.0"
 junitJupiter = "5.13.4"
 junitPlatform = "1.13.4"
 kotlin = "2.3.20"
@@ -41,7 +40,6 @@ intellijPlatform-icons = { module = "com.jetbrains.intellij.platform:icons", ver
 intellijPlatform-java-rt = { module = "com.jetbrains.intellij.java:java-rt", version.ref = "intelliJPlatformBuild" }
 intellijPlatform-util-ui = { module = "com.jetbrains.intellij.platform:util-ui", version.ref = "intelliJPlatformBuild" }
 jbr-api = { module = "org.jetbrains.runtime:jbr-api", version.ref = "jbr" }
-jna-core = { module = "net.java.dev.jna:jna", version.ref = "jna" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter", version.ref = "junitJupiter" }
 junit-platform-engine = { module = "org.junit.platform:junit-platform-engine", version.ref = "junitPlatform" }
 junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher", version.ref = "junitPlatform" }

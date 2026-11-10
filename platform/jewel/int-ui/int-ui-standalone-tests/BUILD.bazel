@@ -125,8 +125,6 @@ jvm_library(
         "//platform/jewel/ui:ui_test_lib",
         "//libraries/compose-foundation-desktop",
         "//libraries/compose-foundation-desktop:compose-foundation-desktop_test_lib",
-        "//libraries/jna",
-        "//libraries/jna:jna_test_lib",
         "//platform/bazel-runfiles",
         "//platform/bazel-runfiles:bazel-runfiles_test_lib",
     ],
