@@ -94,7 +94,8 @@ private suspend fun XBreakpointBase<*, *, *>.getDtoState(): XBreakpointDtoState 
       lineBreakpointInfo = readAction { (breakpoint as? XLineBreakpointImpl<*>)?.getInfo() },
       dataBreakpointInfo = readAction { (breakpoint.properties as? XDataBreakpointProperties)?.toDataBreakpointInfo() },
       requestId = completedRequestId,
-      hasCustomCondition = XBreakpointUtil.hasCustomCondition(breakpoint)
+      hasCustomCondition = XBreakpointUtil.hasCustomCondition(breakpoint),
+      dependencyUnsupportedReason = breakpoint.dependencyUnsupportedReason,
     )
   }
 }

@@ -42,9 +42,11 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.ApiStatus
+import org.jetbrains.annotations.Nls
 import javax.swing.Icon
 
 internal open class MonolithBreakpointProxy @Deprecated("Use breakpoint.asProxy() instead") internal constructor(breakpointBase: XBreakpointBase<*, *, *>) : XBreakpointProxy {
@@ -146,6 +148,24 @@ internal open class MonolithBreakpointProxy @Deprecated("Use breakpoint.asProxy(
 
   override fun hasCustomCondition(): Boolean {
     return XBreakpointUtil.hasCustomCondition(breakpoint)
+  }
+
+  override fun getDependencyUnsupportedReason(): @Nls String? = breakpoint.dependencyUnsupportedReason
+
+  override fun subscribeOnDependencyUnsupportedReasonChanges(disposable: Disposable, listener: () -> Unit) {
+    val scope = breakpoint.coroutineScope.childScope("DependencyUnsupportedReasonChangesListener")
+    Disposer.register(disposable, Disposable { scope.cancel("disposed") })
+    scope.launch(start = CoroutineStart.UNDISPATCHED) {
+      breakpoint.breakpointChangedFlow()
+        .onStart { emit(Unit) }
+        .map { getDependencyUnsupportedReason() }
+        .distinctUntilChanged()
+        .collect {
+          withContext(Dispatchers.EDT) {
+            listener()
+          }
+        }
+    }
   }
 
   override fun getDataBreakpointInfo(): XDataBreakpointInfo? = (breakpoint.properties as? XDataBreakpointProperties)?.toDataBreakpointInfo()

@@ -49,6 +49,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.annotations.Nls
 import javax.swing.Icon
 
 internal fun createXBreakpointProxy(
@@ -193,12 +194,13 @@ internal open class FrontendXBreakpointProxy(
 
   /**
    * Returns true when this update should emit `breakpointsChanged`.
-   * Read-only changes to data-breakpoint size or registration error do not require this event.
+   * Read-only diagnostics do not require this event.
    */
   private fun shouldEmitChanged(old: XBreakpointDtoState, new: XBreakpointDtoState): Boolean {
     fun XBreakpointDtoState.withoutDiagnostics() = copy(
       requestId = 0,
       dataBreakpointInfo = dataBreakpointInfo?.copy(sizeBytes = null, registrationError = null),
+      dependencyUnsupportedReason = null,
     )
     return old.withoutDiagnostics() != new.withoutDiagnostics()
   }
@@ -394,6 +396,20 @@ internal open class FrontendXBreakpointProxy(
                                   ))
                                 }) { requestId ->
       XBreakpointApi.getInstance().setDataBreakpointHitCount(id, requestId, enabled, mode, value)
+    }
+  }
+
+  override fun getDependencyUnsupportedReason(): @Nls String? = currentState.dependencyUnsupportedReason
+
+  override fun subscribeOnDependencyUnsupportedReasonChanges(disposable: Disposable, listener: () -> Unit) {
+    val scope = cs.childScope("DependencyUnsupportedReasonChangesListener")
+    Disposer.register(disposable, Disposable { scope.cancel("disposed") })
+    scope.launch(start = CoroutineStart.UNDISPATCHED) {
+      _state.map { it.dependencyUnsupportedReason }.distinctUntilChanged().collect {
+        withContext(Dispatchers.EDT) {
+          listener()
+        }
+      }
     }
   }
 

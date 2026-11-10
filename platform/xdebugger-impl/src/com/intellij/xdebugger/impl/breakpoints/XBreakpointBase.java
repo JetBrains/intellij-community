@@ -143,6 +143,12 @@ public class XBreakpointBase<Self extends XBreakpoint<P>, P extends XBreakpointP
     return myBreakpointChangedFlow;
   }
 
+  @ApiStatus.Internal
+  @SuppressWarnings("unchecked")
+  public final @Nullable @Nls String getDependencyUnsupportedReason() {
+    return myType.getDependencyUnsupportedReason((Self)this);
+  }
+
   @Override
   public XSourcePosition getSourcePosition() {
     return getType().getSourcePosition(this);

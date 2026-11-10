@@ -23,6 +23,7 @@ import fleet.rpc.core.RpcFlow
 import fleet.rpc.remoteApiDescriptor
 import kotlinx.serialization.Serializable
 import org.jetbrains.annotations.ApiStatus
+import org.jetbrains.annotations.Nls
 
 @ApiStatus.Internal
 @Rpc
@@ -124,6 +125,7 @@ data class XBreakpointDtoState(
   val dataBreakpointInfo: XDataBreakpointInfo?,
   val requestId: Long,
   val hasCustomCondition: Boolean,
+  val dependencyUnsupportedReason: @Nls String? = null,
 )
 
 @ApiStatus.Internal

@@ -18,6 +18,7 @@ import com.intellij.xdebugger.breakpoints.XDataBreakpointLifetime
 import com.intellij.xdebugger.evaluation.XDebuggerEditorsProvider
 import com.intellij.xdebugger.impl.breakpoints.CustomizedBreakpointPresentation
 import org.jetbrains.annotations.ApiStatus
+import org.jetbrains.annotations.Nls
 import javax.swing.Icon
 
 @ApiStatus.Internal
@@ -80,6 +81,11 @@ interface XBreakpointProxy : Comparable<XBreakpointProxy> {
    * See [com.intellij.xdebugger.breakpoints.XBreakpointType.hasCustomCondition].
    */
   fun hasCustomCondition(): Boolean
+
+  fun getDependencyUnsupportedReason(): @Nls String?
+
+  /** Calls [listener] on EDT initially and when the reason changes until [disposable] is disposed. */
+  fun subscribeOnDependencyUnsupportedReasonChanges(disposable: Disposable, listener: () -> Unit)
 
   /** Non-null only for a data breakpoint (watchpoint); see [XDataBreakpointInfo]. */
   fun getDataBreakpointInfo(): XDataBreakpointInfo?
