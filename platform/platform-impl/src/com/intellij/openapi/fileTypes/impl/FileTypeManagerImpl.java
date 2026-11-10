@@ -421,6 +421,7 @@ public class FileTypeManagerImpl extends FileTypeManagerEx implements Persistent
       stdFileType.matchers.removeAll(extension.getMatchers());
       for (FileNameMatcher matcher : extension.getMatchers()) {
         patternsTable.removeAssociation(matcher, stdFileType.getDescriptor());
+        initialAssociations.removeAssociation(matcher, stdFileType.fileType);
       }
       fireFileTypesChanged(stdFileType.fileType, null);
     });
@@ -620,14 +621,27 @@ public class FileTypeManagerImpl extends FileTypeManagerEx implements Persistent
       if (type == null) {
         return getFileTypeOrUnknown(instantiateFileTypeBean(fileTypeBean));
       }
-      type.matchers.addAll(fileTypeBean.getMatchers());
-      for (FileNameMatcher matcher : fileTypeBean.getMatchers()) {
-        patternsTable.addAssociation(matcher, type.getDescriptor());
-      }
+      addBeanMatchers(type, fileTypeBean);
       return type.fileType;
     }
     finally {
       myPendingInitializationLock.writeLock().unlock();
+    }
+  }
+
+  /**
+   * Adds matchers of an extension-only {@code bean} to the registered {@code type}, except the ones the user removed from it.
+   * The caller holds the {@link #myPendingInitializationLock} write lock.
+   */
+  private void addBeanMatchers(@NotNull StandardFileType type, @NotNull FileTypeBean bean) {
+    type.matchers.addAll(bean.getMatchers());
+    List<FileNameMatcher> removedByUser = removedMappingTracker.getMappingsForFileType(type.fileType.getName());
+    for (FileNameMatcher matcher : bean.getMatchers()) {
+      if (removedByUser.contains(matcher)) {
+        continue;
+      }
+      patternsTable.addAssociation(matcher, type.getDescriptor());
+      initialAssociations.addAssociation(matcher, type.fileType);
     }
   }
 
@@ -641,10 +655,7 @@ public class FileTypeManagerImpl extends FileTypeManagerEx implements Persistent
       // DCL
       StandardFileType type = standardFileTypes.get(fileTypeName);
       if (type != null) {
-        type.matchers.addAll(bean.getMatchers());
-        for (FileNameMatcher matcher : bean.getMatchers()) {
-          patternsTable.addAssociation(matcher, type.getDescriptor());
-        }
+        addBeanMatchers(type, bean);
         return type.getDescriptor();
       }
 
@@ -865,17 +876,49 @@ public class FileTypeManagerImpl extends FileTypeManagerEx implements Persistent
     return getFileTypeOrUnknown(ftd);
   }
 
+  /**
+   * True when {@code fileName} is Plain Text now and a Plain Text matcher that accepts it comes from the user,
+   * not from a plugin or default mapping.
+   */
+  @ApiStatus.Internal
+  public boolean isPlainTextReassignedByUser(@NotNull CharSequence fileName) {
+    if (getFileTypeByFileName(fileName) != PlainTextFileType.INSTANCE) return false;
+    return !withReadLock(() -> getUserPlainTextMatchers(fileName)).isEmpty();
+  }
+
+  /**
+   * Removes the user Plain Text matchers that accept {@code fileName}; plugin and default mappings stay.
+   */
   public void removePlainTextAssociationsForFile(@NotNull CharSequence fileName) {
     ThreadingAssertions.assertEventDispatchThread();
     SideEffectGuard.checkSideEffectAllowed(SideEffectGuard.EffectType.SETTINGS);
     myPendingInitializationLock.writeLock().lock();
     try {
-      makeFileTypesChange("removePlainTextAssociationsForFile("+fileName+")", () ->
-        patternsTable.removeAssociationsForFile(fileName, FileTypeWithDescriptor.allFor(PlainTextFileType.INSTANCE)));
+      makeFileTypesChange("removePlainTextAssociationsForFile(" + fileName + ")", () -> {
+        FileTypeWithDescriptor plainText = FileTypeWithDescriptor.allFor(PlainTextFileType.INSTANCE);
+        for (FileNameMatcher matcher : getUserPlainTextMatchers(fileName)) {
+          patternsTable.removeAssociation(matcher, plainText);
+        }
+      });
     }
     finally {
       myPendingInitializationLock.writeLock().unlock();
     }
+  }
+
+  /**
+   * Plain Text matchers that accept {@code fileName} and do not come from a plugin or default mapping.
+   * The caller holds {@link #myPendingInitializationLock}.
+   */
+  private @NotNull List<FileNameMatcher> getUserPlainTextMatchers(@NotNull CharSequence fileName) {
+    List<FileNameMatcher> initial = initialAssociations.getAssociations(PlainTextFileType.INSTANCE);
+    List<FileNameMatcher> result = new ArrayList<>();
+    for (FileNameMatcher matcher : patternsTable.getAssociations(FileTypeWithDescriptor.allFor(PlainTextFileType.INSTANCE))) {
+      if (matcher.acceptsCharSequence(fileName) && !initial.contains(matcher)) {
+        result.add(matcher);
+      }
+    }
+    return result;
   }
 
   @Override

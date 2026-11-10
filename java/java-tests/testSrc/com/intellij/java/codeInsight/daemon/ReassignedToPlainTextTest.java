@@ -10,10 +10,13 @@ import com.intellij.codeInspection.LocalInspectionTool;
 import com.intellij.codeInspection.ReassignedToPlainTextInspection;
 import com.intellij.lang.annotation.HighlightSeverity;
 import com.intellij.openapi.application.WriteAction;
+import com.intellij.openapi.extensions.DefaultPluginDescriptor;
 import com.intellij.openapi.fileTypes.ExactFileNameMatcher;
 import com.intellij.openapi.fileTypes.FileTypeManager;
 import com.intellij.openapi.fileTypes.FileTypes;
 import com.intellij.openapi.fileTypes.PlainTextFileType;
+import com.intellij.openapi.fileTypes.impl.FileTypeBean;
+import com.intellij.openapi.fileTypes.impl.FileTypeManagerImpl;
 import com.intellij.openapi.vfs.VfsUtil;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.testFramework.junit5.TestApplication;
@@ -60,6 +63,27 @@ public class ReassignedToPlainTextTest {
     DaemonAnalyzerFixture fixture = daemonFixture.get();
     FileTypeManager fileTypeManager = FileTypeManager.getInstance();
     String name = "xx." + PlainTextFileType.INSTANCE.getDefaultExtension();
+    assertEquals(PlainTextFileType.INSTANCE, fileTypeManager.getFileTypeByFileName(name));
+
+    VirtualFile file = createTempFile(fixture, name, "xxx");
+    fixture.configureByExistingFile(file);
+    assertEquals(PlainTextFileType.INSTANCE, file.getFileType());
+
+    Collection<HighlightInfo> infos = fixture.doHighlighting(HighlightSeverity.WARNING);
+    assertThat(infos).isEmpty();
+  }
+
+  @Test
+  public void testMustNotReportPluginPlainTextExtension() throws Exception {
+    DaemonAnalyzerFixture fixture = daemonFixture.get();
+    String extension = "xxbundled";
+    FileTypeBean bean = new FileTypeBean();
+    bean.name = PlainTextFileType.INSTANCE.getName();
+    bean.extensions = extension;
+    bean.setPluginDescriptor(new DefaultPluginDescriptor("myPlainTextPlugin"));
+    WriteAction.runAndWait(() -> FileTypeManagerImpl.EP_NAME.getPoint().registerExtension(bean, fixture.getTestRootDisposable()));
+    FileTypeManager fileTypeManager = FileTypeManager.getInstance();
+    String name = "a." + extension;
     assertEquals(PlainTextFileType.INSTANCE, fileTypeManager.getFileTypeByFileName(name));
 
     VirtualFile file = createTempFile(fixture, name, "xxx");

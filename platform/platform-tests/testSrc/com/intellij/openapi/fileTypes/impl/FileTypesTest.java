@@ -1414,6 +1414,120 @@ public class FileTypesTest extends HeavyPlatformTestCase {
     }
   }
 
+  public void testDynamicPlainTextBeanIsNotUserReassignment() {
+    String extension = "xxdynplaintext";
+    String fileName = "a." + extension;
+    String userFileName = "b.xxdynplaintextuser";
+    assertFalse(myFileTypeManager.isPlainTextReassignedByUser(fileName));
+
+    FileTypeBean bean = new FileTypeBean();
+    bean.name = PlainTextFileType.INSTANCE.getName();
+    bean.extensions = extension;
+    Disposable disposable = registerFileType(bean, new DefaultPluginDescriptor("myPlainTextPlugin"));
+    ExactFileNameMatcher userMatcher = new ExactFileNameMatcher(userFileName);
+    try {
+      assertEquals(PlainTextFileType.INSTANCE, myFileTypeManager.getFileTypeByFileName(fileName));
+      assertFalse(myFileTypeManager.isPlainTextReassignedByUser(fileName));
+
+      WriteAction.run(() -> myFileTypeManager.associate(PlainTextFileType.INSTANCE, userMatcher));
+      assertTrue(myFileTypeManager.isPlainTextReassignedByUser(userFileName));
+    }
+    finally {
+      WriteAction.run(() -> myFileTypeManager.removeAssociation(PlainTextFileType.INSTANCE, userMatcher));
+      WriteAction.run(() -> Disposer.dispose(disposable));
+    }
+    assertNotSame(PlainTextFileType.INSTANCE, myFileTypeManager.getFileTypeByFileName(fileName));
+
+    // no stale plugin association: a user mapping of the same extension is a re-assignment now
+    WriteAction.run(() -> myFileTypeManager.associateExtension(PlainTextFileType.INSTANCE, extension));
+    try {
+      assertTrue(myFileTypeManager.isPlainTextReassignedByUser(fileName));
+    }
+    finally {
+      WriteAction.run(() -> myFileTypeManager.removeAssociatedExtension(PlainTextFileType.INSTANCE, extension));
+    }
+  }
+
+  public void testUserExactPlainTextOverUserRemappedPluginPlainTextExtensionIsUserReassignment() {
+    String extension = "xxremappedplaintext";
+    String fileName = "a." + extension;
+    String userFileName = "app." + extension;
+
+    FileTypeBean bean = new FileTypeBean();
+    bean.name = PlainTextFileType.INSTANCE.getName();
+    bean.extensions = extension;
+    Disposable disposable = registerFileType(bean, new DefaultPluginDescriptor("myPlainTextPlugin"));
+    ExactFileNameMatcher userMatcher = new ExactFileNameMatcher(userFileName);
+    ExtensionFileNameMatcher extensionMatcher = new ExtensionFileNameMatcher(extension);
+    try {
+      WriteAction.run(() -> myFileTypeManager.associateExtension(ArchiveFileType.INSTANCE, extension));
+      assertEquals(ArchiveFileType.INSTANCE, myFileTypeManager.getFileTypeByFileName(fileName));
+      assertFalse(myFileTypeManager.isPlainTextReassignedByUser(fileName));
+
+      WriteAction.run(() -> myFileTypeManager.associate(PlainTextFileType.INSTANCE, userMatcher));
+      assertEquals(PlainTextFileType.INSTANCE, myFileTypeManager.getFileTypeByFileName(userFileName));
+      assertTrue(myFileTypeManager.isPlainTextReassignedByUser(userFileName));
+    }
+    finally {
+      WriteAction.run(() -> myFileTypeManager.removeAssociation(PlainTextFileType.INSTANCE, userMatcher));
+      WriteAction.run(() -> myFileTypeManager.removeAssociatedExtension(ArchiveFileType.INSTANCE, extension));
+      myFileTypeManager.getRemovedMappingTracker().removeIf(mapping -> mapping.getFileNameMatcher().equals(extensionMatcher));
+      WriteAction.run(() -> Disposer.dispose(disposable));
+    }
+  }
+
+  public void testRemoveUserPlainTextAssociationsKeepsPluginOnes() {
+    String extension = "xxkeepplugin";
+    String userFileName = "app." + extension;
+
+    FileTypeBean bean = new FileTypeBean();
+    bean.name = PlainTextFileType.INSTANCE.getName();
+    bean.extensions = extension;
+    Disposable disposable = registerFileType(bean, new DefaultPluginDescriptor("myPlainTextPlugin"));
+    ExactFileNameMatcher userMatcher = new ExactFileNameMatcher(userFileName);
+    ExtensionFileNameMatcher pluginMatcher = new ExtensionFileNameMatcher(extension);
+    try {
+      assertEquals(PlainTextFileType.INSTANCE, myFileTypeManager.getFileTypeByFileName("a." + extension));
+      WriteAction.run(() -> myFileTypeManager.associate(PlainTextFileType.INSTANCE, userMatcher));
+      assertTrue(myFileTypeManager.isPlainTextReassignedByUser(userFileName));
+
+      WriteAction.run(() -> myFileTypeManager.removePlainTextAssociationsForFile(userFileName));
+      List<FileNameMatcher> associations = myFileTypeManager.getAssociations(PlainTextFileType.INSTANCE);
+      assertFalse(associations.contains(userMatcher));
+      assertTrue(associations.contains(pluginMatcher));
+      assertEquals(PlainTextFileType.INSTANCE, myFileTypeManager.getFileTypeByFileName("a." + extension));
+      assertFalse(myFileTypeManager.isPlainTextReassignedByUser(userFileName));
+    }
+    finally {
+      WriteAction.run(() -> myFileTypeManager.removeAssociation(PlainTextFileType.INSTANCE, userMatcher));
+      WriteAction.run(() -> Disposer.dispose(disposable));
+    }
+  }
+
+  public void testDynamicPlainTextBeanSkipsMatcherRemovedByUser() {
+    String extension = "xxremovedbyuser";
+    String fileName = "a." + extension;
+    ExtensionFileNameMatcher extensionMatcher = new ExtensionFileNameMatcher(extension);
+    myFileTypeManager.getRemovedMappingTracker().add(extensionMatcher, PlainTextFileType.INSTANCE.getName(), true);
+
+    FileTypeBean bean = new FileTypeBean();
+    bean.name = PlainTextFileType.INSTANCE.getName();
+    bean.extensions = extension;
+    Disposable disposable = null;
+    try {
+      disposable = registerFileType(bean, new DefaultPluginDescriptor("myPlainTextPlugin"));
+      assertNotSame(PlainTextFileType.INSTANCE, myFileTypeManager.getFileTypeByFileName(fileName));
+      assertFalse(myFileTypeManager.isPlainTextReassignedByUser(fileName));
+    }
+    finally {
+      myFileTypeManager.getRemovedMappingTracker().removeIf(mapping -> mapping.getFileNameMatcher().equals(extensionMatcher));
+      if (disposable != null) {
+        Disposable toDispose = disposable;
+        WriteAction.run(() -> Disposer.dispose(toDispose));
+      }
+    }
+  }
+
   private static @NotNull Disposable registerFileType(@NotNull FileTypeBean bean, @NotNull PluginDescriptor pluginDescriptor) {
     bean.setPluginDescriptor(pluginDescriptor);
     Disposable disposable = Disposer.newDisposable();

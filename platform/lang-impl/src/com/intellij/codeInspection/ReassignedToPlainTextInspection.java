@@ -46,8 +46,8 @@ public final class ReassignedToPlainTextInspection extends LocalInspectionTool i
     if (PlainTextFileType.INSTANCE.getDefaultExtension().equals(virtualFile.getExtension())) {
       return null;
     }
-    FileType assigned = FileTypeManager.getInstance().getFileTypeByFileName(virtualFile.getNameSequence());
-    if (assigned != PlainTextFileType.INSTANCE) {
+    if (!(FileTypeManager.getInstance() instanceof FileTypeManagerImpl fileTypeManager) ||
+        !fileTypeManager.isPlainTextReassignedByUser(virtualFile.getNameSequence())) {
       return null;
     }
 
