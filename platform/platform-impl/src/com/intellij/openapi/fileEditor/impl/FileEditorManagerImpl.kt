@@ -1442,7 +1442,11 @@ open class FileEditorManagerImpl(
     options: FileEditorOpenOptions,
   ): FileEditorComposite? {
     if (!isRightSplitAvailable(this, file)) {
-      // the file has one editor, so the open editor is selected in its window
+      // the file has one editor, so the right split shows its copy
+      openSplitCopyInRightSplit(file, options)?.let {
+        return it
+      }
+      // without a copy, the open editor is selected in its window
       val openWindow = windows.firstOrNull { it.isFileOpen(file) }
       if (openWindow != null) {
         return openFileImpl(window = openWindow, _file = file, entry = null, options = options)
@@ -1460,6 +1464,27 @@ open class FileEditorManagerImpl(
     // propagate the requestFocus for a split view as well
     return window.owner.openInRightSplit(file, options)
       ?.composites()?.firstOrNull { it.file == file }
+  }
+
+  /**
+   * Opens the [FileEditorSplitCopy] of [file] in the right split and returns the composite of the copy.
+   *
+   * Returns `null` if the right split already shows [file], if no provider creates a copy, or if the copy does not open.
+   */
+  @RequiresEdt
+  private fun openSplitCopyInRightSplit(file: VirtualFile, options: FileEditorOpenOptions): FileEditorComposite? {
+    val window = splitters.currentWindow ?: return null
+    if (window.inSplitter() && window.siblings().lastOrNull()?.isFileOpen(file) == true) {
+      return null
+    }
+    val copy = FileEditorSplitCopy.create(project, file) ?: return null
+    try {
+      return window.owner.openInRightSplit(copy.file, options)
+        ?.composites()?.firstOrNull { it.file == copy.file }
+    }
+    finally {
+      copy.releaseIfUnopened()
+    }
   }
 
   @Suppress("DeprecatedCallableAddReplaceWith")
