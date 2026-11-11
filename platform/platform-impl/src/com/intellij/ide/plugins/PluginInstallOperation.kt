@@ -247,6 +247,11 @@ class PluginInstallOperation(
     )
     if (prepared) {
       val descriptor = downloader.descriptor as PluginMainDescriptor
+      // A repository can omit the vendor or the dependencies of a plugin, so the policy checks the downloaded plugin, too.
+      if (!PluginManagementPolicy.getInstance().canInstallPlugin(descriptor)) {
+        LOG.warn("The downloaded plugin ${descriptor.pluginId} ${descriptor.version} is not allowed to install for the organization")
+        return false
+      }
       if (!checkMissingDependencies(descriptor, installModel)) {
         return false
       }
