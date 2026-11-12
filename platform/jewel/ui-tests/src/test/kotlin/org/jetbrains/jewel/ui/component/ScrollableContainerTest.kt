@@ -2,6 +2,7 @@
 package org.jetbrains.jewel.ui.component
 
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,6 +33,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertHeightIsEqualTo
@@ -44,6 +46,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Duration
+import kotlinx.coroutines.runBlocking
 import org.jetbrains.jewel.foundation.Stroke
 import org.jetbrains.jewel.foundation.modifier.border
 import org.jetbrains.jewel.foundation.theme.JewelTheme
@@ -154,6 +157,44 @@ class ScrollableContainerTest {
             onNodeWithTag("container").assertWidthIsEqualTo(200.dp)
             onNodeWithTag("column").assertWidthIsEqualTo(200.dp)
             onNodeWithTag("item-0").assertWidthIsEqualTo(200.dp)
+        }
+    }
+
+    @Test
+    fun `scrolling a lazy list does not measure the container on every frame`() {
+        for (alwaysVisible in listOf(false, true)) {
+            runComposeUiTest {
+                val scrollState = LazyListState()
+                var containerMeasures = 0
+                setContent {
+                    IntUiTheme {
+                        val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = alwaysVisible)
+
+                        VerticallyScrollableContainer(
+                            modifier =
+                                Modifier.size(width = 200.dp, height = 300.dp).layout { measurable, constraints ->
+                                    containerMeasures++
+                                    val placeable = measurable.measure(constraints)
+                                    layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+                                },
+                            scrollState = scrollState,
+                            style = scrollbarStyle,
+                        ) {
+                            LazyColumn(state = scrollState) { items(100) { Text("Item $it") } }
+                        }
+                    }
+                }
+                waitForIdle()
+                val before = containerMeasures
+
+                repeat(10) {
+                    runOnIdle { runBlocking { scrollState.scrollBy(10f) } }
+                    waitForIdle()
+                }
+
+                val measures = containerMeasures - before
+                assertTrue(measures <= 1, "Always visible: $alwaysVisible. The container measured $measures times")
+            }
         }
     }
 

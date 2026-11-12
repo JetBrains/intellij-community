@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.intellij.openapi.util.NlsSafe
 import org.jetbrains.jewel.foundation.ExperimentalJewelApi
 import org.jetbrains.jewel.foundation.LocalComponent
 import org.jetbrains.jewel.foundation.modifier.trackActivation
@@ -29,6 +30,7 @@ import org.jetbrains.jewel.foundation.modifier.trackComponentActivation
 import org.jetbrains.jewel.foundation.theme.JewelTheme
 import org.jetbrains.jewel.ui.Orientation
 import org.jetbrains.jewel.ui.component.Divider
+import org.jetbrains.jewel.ui.component.Scrollable2DContainer
 import org.jetbrains.jewel.ui.component.Text
 import org.jetbrains.jewel.ui.component.TextArea
 import org.jetbrains.jewel.ui.component.VerticallyScrollableContainer
@@ -73,9 +75,34 @@ internal fun ScrollbarsShowcaseTab() {
           }
         }
       }
+
+      Spacer(Modifier.width(10.dp))
+
+      Scrollable2DContainer(Modifier.width(240.dp).border(1.dp, JewelTheme.globalColors.borders.normal)) {
+        TwoDimensionalCellGrid(
+          Modifier.padding(end = scrollbarContentSafePadding(), bottom = scrollbarContentSafePadding())
+        )
+      }
     }
   }
 }
+
+/** A grid of "row:column" cells that is larger than a small pane on both axes. */
+@Composable
+internal fun TwoDimensionalCellGrid(modifier: Modifier = Modifier) {
+  Column(modifier.padding(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    for (row in 1..TWO_DIMENSIONAL_GRID_SIZE) {
+      Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        for (column in 1..TWO_DIMENSIONAL_GRID_SIZE) Text(twoDimensionalCellText(row, column), Modifier.width(40.dp))
+      }
+    }
+  }
+}
+
+@NlsSafe
+internal fun twoDimensionalCellText(row: Int, column: Int): String = "$row:$column"
+
+internal const val TWO_DIMENSIONAL_GRID_SIZE: Int = 20
 
 @Suppress("SpellCheckingInspection")
 private const val ANDROID_IPSUM =

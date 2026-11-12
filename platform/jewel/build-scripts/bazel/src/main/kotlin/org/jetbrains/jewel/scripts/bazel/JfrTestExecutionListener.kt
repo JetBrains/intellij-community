@@ -8,17 +8,16 @@ import org.junit.platform.launcher.TestExecutionListener
 import org.junit.platform.launcher.TestIdentifier
 
 /**
- * Opens one JFR recording per test method as it starts, and closes it as the test finishes -- gives one .jfr
- * file per test method from a single test run, with no test discovery/dry-run step needed at all.
+ * Opens one JFR recording per test method as it starts, and closes it as the test finishes -- gives one .jfr file per
+ * test method from a single test run, with no test discovery/dry-run step needed at all.
  *
- * Time-sampled event types (`jdk.ExecutionSample`, `jdk.CPULoad`, GC events) are tied to a shared periodic-tick
- * clock rather than to each recording's own lifetime, so a recording only a few tens of milliseconds long (typical
- * for a single test method) can easily start and stop between ticks and end up with none of them.
- * `jdk.CPULoad` specifically has a fixed 1000ms period under the "profile" template, so it will never appear
- * in a recording shorter than that. This is a JFR platform characteristic, not something fixable by recording
- * configuration: expect time/CPU/GC-sampled metrics to read as empty for most test methods in this mode.
- * Threshold-triggered events such as `jdk.ObjectAllocationSample` aren't affected the same way and remain
- * meaningful.
+ * Time-sampled event types (`jdk.ExecutionSample`, `jdk.CPULoad`, GC events) are tied to a shared periodic-tick clock
+ * rather than to each recording's own lifetime, so a recording only a few tens of milliseconds long (typical for a
+ * single test method) can easily start and stop between ticks and end up with none of them. `jdk.CPULoad` specifically
+ * has a fixed 1000ms period under the "profile" template, so it will never appear in a recording shorter than that.
+ * This is a JFR platform characteristic, not something fixable by recording configuration: expect time/CPU/GC-sampled
+ * metrics to read as empty for most test methods in this mode. Threshold-triggered events such as
+ * `jdk.ObjectAllocationSample` aren't affected the same way and remain meaningful.
  */
 internal class JfrTestExecutionListener(private val outputDir: File, private val fileNameSuffix: String = "") :
     TestExecutionListener {

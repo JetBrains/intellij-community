@@ -67,7 +67,11 @@ fun main(args: Array<String>) {
 // underlying Kotlin compiler. Without it, using an opt-in-gated API (ExperimentalJewelApi, etc.) is a
 // hard compiler error, not an unresolved reference: the API resolves fine, the compiler just refuses to
 // let anything use it without permission.
-internal fun buildDetektArgs(workspaceDir: File, scope: JewelBazelScope, passthroughArgs: Array<String>): Array<String> {
+internal fun buildDetektArgs(
+    workspaceDir: File,
+    scope: JewelBazelScope,
+    passthroughArgs: Array<String>,
+): Array<String> {
     val defaultArgs =
         arrayOf(
             "--input",
@@ -136,7 +140,9 @@ private fun resolveJewelBazelScope(workspaceDir: File): JewelBazelScope {
     val infoByKey =
         runBazelCommand(bazelCmd, workspaceDir, "info", "output_base", "execution_root")
             .lineSequence()
-            .mapNotNull { line -> line.indexOf(": ").takeIf { it != -1 }?.let { line.substring(0, it) to line.substring(it + 2) } }
+            .mapNotNull { line ->
+                line.indexOf(": ").takeIf { it != -1 }?.let { line.substring(0, it) to line.substring(it + 2) }
+            }
             .toMap()
     val outputBase = infoByKey.getValue("output_base")
     val executionRoot = infoByKey.getValue("execution_root")

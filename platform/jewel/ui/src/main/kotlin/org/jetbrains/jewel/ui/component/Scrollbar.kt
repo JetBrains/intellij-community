@@ -255,7 +255,7 @@ public fun HorizontalScrollbar(
 }
 
 @Composable
-private fun BaseScrollbar(
+internal fun BaseScrollbar(
     scrollState: ScrollableState,
     reverseLayout: Boolean,
     enabled: Boolean,
@@ -265,6 +265,9 @@ private fun BaseScrollbar(
     keepVisible: Boolean,
     modifier: Modifier = Modifier,
     userAdapter: ScrollbarAdapter? = null,
+    // When not null, handles the mouse wheel and the trackpad over the scrollbar, in place of the scroll of
+    // [scrollState] on the axis of the scrollbar.
+    trackWheel: Modifier? = null,
 ) {
     val isHovered by interactionSource.collectIsHoveredAsState()
 
@@ -376,14 +379,16 @@ private fun BaseScrollbar(
                 }
                 .roundToPx()
 
+        // The measure pass reads only the length of the thumb, and the placement pass reads its position. So a scroll
+        // places the thumb again, and does not measure the scrollbar or a parent that reads its intrinsic size.
+        val thumbLength = remember(sliderAdapter) { derivedStateOf { sliderAdapter.thumbSize.roundToInt() } }
         val measurePolicy =
-            if (isVertical) {
-                remember(sliderAdapter, thumbThicknessPx) {
-                    verticalMeasurePolicy(sliderAdapter, { containerSize = it }, thumbThicknessPx)
-                }
-            } else {
-                remember(sliderAdapter, thumbThicknessPx) {
-                    horizontalMeasurePolicy(sliderAdapter, { containerSize = it }, thumbThicknessPx)
+            remember(sliderAdapter, thumbThicknessPx, isVertical) {
+                val thumbStart = { sliderAdapter.position.roundToInt() }
+                if (isVertical) {
+                    verticalMeasurePolicy({ thumbLength.value }, thumbStart, { containerSize = it }, thumbThicknessPx)
+                } else {
+                    horizontalMeasurePolicy({ thumbLength.value }, thumbStart, { containerSize = it }, thumbThicknessPx)
                 }
             }
 
@@ -416,11 +421,14 @@ private fun BaseScrollbar(
                 modifier
                     .semantics { hideFromAccessibility() }
                     .thenIf(showScrollbar && canScroll && isExpanded) { background(trackBackground) }
-                    .scrollable(
-                        state = scrollState,
-                        orientation = orientation,
-                        enabled = enabled,
-                        reverseDirection = isTrackScrollReversed,
+                    .then(
+                        trackWheel
+                            ?: Modifier.scrollable(
+                                state = scrollState,
+                                orientation = orientation,
+                                enabled = enabled,
+                                reverseDirection = isTrackScrollReversed,
+                            )
                     )
                     .padding(trackPadding)
                     .hoverable(interactionSource = interactionSource)
@@ -600,19 +608,20 @@ private val SliderAdapter.thumbPixelRange: IntRange
         return (start until endExclusive)
     }
 
-private val IntRange.size
-    get() = last + 1 - first
-
-private fun verticalMeasurePolicy(sliderAdapter: SliderAdapter, setContainerSize: (Int) -> Unit, thumbThickness: Int) =
+private fun verticalMeasurePolicy(
+    thumbLength: () -> Int,
+    thumbStart: () -> Int,
+    setContainerSize: (Int) -> Unit,
+    thumbThickness: Int,
+) =
     object : MeasurePolicy {
         override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
             setContainerSize(constraints.maxHeight)
-            val pixelRange = sliderAdapter.thumbPixelRange
             val placeable =
                 measurables
                     .first()
-                    .measure(Constraints.fixed(constraints.constrainWidth(thumbThickness), pixelRange.size))
-            return layout(placeable.width, constraints.maxHeight) { placeable.place(0, pixelRange.first) }
+                    .measure(Constraints.fixed(constraints.constrainWidth(thumbThickness), thumbLength()))
+            return layout(placeable.width, constraints.maxHeight) { placeable.place(0, thumbStart()) }
         }
 
         // The scrollbar's cross-axis intrinsic size is simply its track thickness. Returning it
@@ -636,19 +645,19 @@ private fun verticalMeasurePolicy(sliderAdapter: SliderAdapter, setContainerSize
     }
 
 private fun horizontalMeasurePolicy(
-    sliderAdapter: SliderAdapter,
+    thumbLength: () -> Int,
+    thumbStart: () -> Int,
     setContainerSize: (Int) -> Unit,
     thumbThickness: Int,
 ) =
     object : MeasurePolicy {
         override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
             setContainerSize(constraints.maxWidth)
-            val pixelRange = sliderAdapter.thumbPixelRange
             val placeable =
                 measurables
                     .first()
-                    .measure(Constraints.fixed(pixelRange.size, constraints.constrainHeight(thumbThickness)))
-            return layout(constraints.maxWidth, placeable.height) { placeable.place(pixelRange.first, 0) }
+                    .measure(Constraints.fixed(thumbLength(), constraints.constrainHeight(thumbThickness)))
+            return layout(constraints.maxWidth, placeable.height) { placeable.place(thumbStart(), 0) }
         }
 
         // The scrollbar's cross-axis intrinsic size is simply its track thickness.

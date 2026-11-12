@@ -1,4 +1,5 @@
 @file:Suppress("SSBasedInspection")
+
 package org.jetbrains.jewel.scripts.bazel
 
 import java.io.File

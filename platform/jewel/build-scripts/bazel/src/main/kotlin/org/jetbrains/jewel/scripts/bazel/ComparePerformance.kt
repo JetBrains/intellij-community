@@ -665,7 +665,8 @@ internal class ComparePerformanceCommand(private val jfrEventReader: JfrMetricsR
         return MetaspaceSummaryStats(
             avgMetaspaceUsedMb = metaspaceUsedValues.average(),
             maxMetaspaceUsedMb = metaspaceUsedValues.maxOrNull() ?: 0L,
-            avgMetaspaceCommittedMb = if (metaspaceCommittedValues.isNotEmpty()) metaspaceCommittedValues.average() else 0.0,
+            avgMetaspaceCommittedMb =
+                if (metaspaceCommittedValues.isNotEmpty()) metaspaceCommittedValues.average() else 0.0,
         )
     }
 

@@ -47,8 +47,8 @@ fun getJewelRoot(): File? = File(getBuildWorkspaceDirectory(), "platform/jewel")
 
 /**
  * Resolves [path] against the Bazel workspace root if it's relative. `bazel run` doesn't guarantee the launched
- * process's working directory matches the directory the user invoked it from, so a bare `File(path)` can silently
- * fail to find a path that's valid from the shell.
+ * process's working directory matches the directory the user invoked it from, so a bare `File(path)` can silently fail
+ * to find a path that's valid from the shell.
  */
 fun resolvePath(path: String): File {
     val file = File(path)

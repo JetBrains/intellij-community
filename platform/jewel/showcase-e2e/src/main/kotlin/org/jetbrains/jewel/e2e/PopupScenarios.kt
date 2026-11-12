@@ -46,12 +46,14 @@ public object ShowcaseE2eTags {
     public const val SCROLLBARS_CONTAINER_LAZY_ROW: String = "showcase.scrollbars.container.lazyRow"
     public const val SCROLLBARS_CONTAINER_GRID_DEFAULT: String = "showcase.scrollbars.container.gridDefault"
     public const val SCROLLBARS_CONTAINER_GRID_SPAN_AWARE: String = "showcase.scrollbars.container.gridSpanAware"
+    public const val SCROLLBARS_CONTAINER_2D: String = "showcase.scrollbars.container.twoDimensional"
 
     public const val SCROLLBARS_MODIFIER_LAZY_COLUMN: String = "showcase.scrollbars.modifier.lazyColumn"
     public const val SCROLLBARS_MODIFIER_COLUMN: String = "showcase.scrollbars.modifier.column"
     public const val SCROLLBARS_MODIFIER_ALIGNED_COLUMN: String = "showcase.scrollbars.modifier.alignedColumn"
     public const val SCROLLBARS_MODIFIER_ROW: String = "showcase.scrollbars.modifier.row"
     public const val SCROLLBARS_MODIFIER_LAZY_ROW: String = "showcase.scrollbars.modifier.lazyRow"
+    public const val SCROLLBARS_MODIFIER_2D: String = "showcase.scrollbars.modifier.twoDimensional"
 
     public const val SCROLLBARS_LAZY_COLUMN_FIRST_ITEM: String = "showcase.scrollbars.lazyColumn.firstItem"
     public const val SCROLLBARS_LAZY_COLUMN_FOURTH_ITEM: String = "showcase.scrollbars.lazyColumn.fourthItem"
@@ -198,9 +200,7 @@ public object PopupScenarios {
         }
     }
 
-    /**
-     * Clicking an open ComboBox while it is hovered must close the popup without immediately reopening it.
-     */
+    /** Clicking an open ComboBox while it is hovered must close the popup without immediately reopening it. */
     public suspend fun clickingOpenComboBoxClosesWithoutReopening(automator: ShowcaseAutomator): String? {
         automator.click(ShowcaseE2eTags.COMBO_BOX)
         automator.waitForNode(ShowcaseE2eTags.COMBO_BOX_POPUP)
@@ -252,10 +252,7 @@ public object PopupScenarios {
 
         automator.pressKey(KeyEvent.VK_ESCAPE)
         return runCatching { automator.waitUntilGone(ShowcaseE2eTags.COMBO_BOX_POPUP) }
-            .fold(
-                onSuccess = { null },
-                onFailure = { "the MenuComboBox popup stayed open after Escape" },
-            )
+            .fold(onSuccess = { null }, onFailure = { "the MenuComboBox popup stayed open after Escape" })
     }
 
     /**
@@ -269,10 +266,7 @@ public object PopupScenarios {
 
         automator.pressKey(KeyEvent.VK_ESCAPE)
         return runCatching { automator.waitUntilGone(ShowcaseE2eTags.BASIC_MENU_POPUP) }
-            .fold(
-                onSuccess = { null },
-                onFailure = { "the basic PopupMenu stayed open after Escape" },
-            )
+            .fold(onSuccess = { null }, onFailure = { "the basic PopupMenu stayed open after Escape" })
     }
 
     /**
@@ -339,15 +333,12 @@ public object PopupScenarios {
         // Escape closes the root PopupMenu.
         automator.pressKey(KeyEvent.VK_ESCAPE)
         return runCatching { automator.waitUntilGone(ShowcaseE2eTags.SUBMENU_MENU_POPUP) }
-            .fold(
-                onSuccess = { null },
-                onFailure = { "the submenu PopupMenu stayed open after Escape" },
-            )
+            .fold(onSuccess = { null }, onFailure = { "the submenu PopupMenu stayed open after Escape" })
     }
 
     /**
-     * Nested submenus in a PopupMenu must align vertically with their parent item and open flush horizontally
-     * against the parent popup window without overlapping or gapping.
+     * Nested submenus in a PopupMenu must align vertically with their parent item and open flush horizontally against
+     * the parent popup window without overlapping or gapping.
      */
     public suspend fun submenuPopupMenuAlignsWithParentItem(automator: ShowcaseAutomator): String? {
         automator.click(ShowcaseE2eTags.SUBMENU_MENU_BUTTON)
@@ -368,12 +359,15 @@ public object PopupScenarios {
         val isFractionalScale = automator.isFractionalDisplayScale()
 
         verifySubmenuAlignment(
-            automator = automator,
-            levelName = "first submenu",
-            anchorText = "More Options",
-            subItemText = "Submenu Item 1",
-            isFractionalScale = isFractionalScale,
-        )?.let { return it }
+                automator = automator,
+                levelName = "first submenu",
+                anchorText = "More Options",
+                subItemText = "Submenu Item 1",
+                isFractionalScale = isFractionalScale,
+            )
+            ?.let {
+                return it
+            }
 
         // Navigate down to "Nested Submenu" (3rd item in first submenu) and press Right to open the nested submenu.
         automator.pressKey(KeyEvent.VK_DOWN)
@@ -389,19 +383,19 @@ public object PopupScenarios {
         automator.waitForIdle()
 
         verifySubmenuAlignment(
-            automator = automator,
-            levelName = "nested submenu",
-            anchorText = "Nested Submenu",
-            subItemText = "Nested Item 1",
-            isFractionalScale = isFractionalScale,
-        )?.let { return it }
+                automator = automator,
+                levelName = "nested submenu",
+                anchorText = "Nested Submenu",
+                subItemText = "Nested Item 1",
+                isFractionalScale = isFractionalScale,
+            )
+            ?.let {
+                return it
+            }
 
         automator.pressKey(KeyEvent.VK_ESCAPE)
         return runCatching { automator.waitUntilGone(ShowcaseE2eTags.SUBMENU_MENU_POPUP) }
-            .fold(
-                onSuccess = { null },
-                onFailure = { "the submenu PopupMenu stayed open after Escape" },
-            )
+            .fold(onSuccess = { null }, onFailure = { "the submenu PopupMenu stayed open after Escape" })
     }
 
     private suspend fun verifySubmenuAlignment(

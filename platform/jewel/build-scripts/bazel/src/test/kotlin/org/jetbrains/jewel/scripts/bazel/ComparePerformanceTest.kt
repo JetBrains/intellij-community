@@ -181,10 +181,7 @@ class ComparePerformanceTest {
     @Test
     fun `extractCpuLoadStats averages JVM and machine CPU load`() = runTest {
         val samples =
-            listOf(
-                JfrEventReader.CpuLoadSample(0.10, 0.05, 0.30),
-                JfrEventReader.CpuLoadSample(0.20, 0.05, 0.50),
-            )
+            listOf(JfrEventReader.CpuLoadSample(0.10, 0.05, 0.30), JfrEventReader.CpuLoadSample(0.20, 0.05, 0.50))
         val commandUnderTest = ComparePerformanceCommand(FakeJfrMetricsReader(cpuLoadSamples = { samples }))
 
         val result = commandUnderTest.extractCpuLoadStats(File("recording.jfr"))

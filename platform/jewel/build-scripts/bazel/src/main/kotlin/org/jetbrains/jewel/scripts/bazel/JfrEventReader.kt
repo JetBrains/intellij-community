@@ -6,9 +6,9 @@ import jdk.jfr.consumer.RecordedEvent
 import jdk.jfr.consumer.RecordingFile
 
 /**
- * Reads .jfr files in-process via jdk.jfr.consumer.RecordingFile, instead of shelling out to the `jfr` CLI
- * tool. Requires jvm_target 21+ (see the compare-performance target's kotlinc_opts) since jdk.jfr.consumer's
- * APIs don't resolve under this Bazel toolchain's default jvm_target of 1.8.
+ * Reads .jfr files in-process via jdk.jfr.consumer.RecordingFile, instead of shelling out to the `jfr` CLI tool.
+ * Requires jvm_target 21+ (see the compare-performance target's kotlinc_opts) since jdk.jfr.consumer's APIs don't
+ * resolve under this Bazel toolchain's default jvm_target of 1.8.
  */
 internal object JfrEventReader {
     fun readDurationMillis(file: Path): Long {
@@ -42,7 +42,8 @@ internal object JfrEventReader {
         return methodCounts
     }
 
-    fun readGcPauseDurationsMs(file: Path): List<Long> = readEvents(file, "jdk.GarbageCollection").map { it.duration.toMillis() }
+    fun readGcPauseDurationsMs(file: Path): List<Long> =
+        readEvents(file, "jdk.GarbageCollection").map { it.duration.toMillis() }
 
     fun readCpuLoadSamples(file: Path): List<CpuLoadSample> =
         readEvents(file, "jdk.CPULoad").map {
@@ -59,8 +60,9 @@ internal object JfrEventReader {
         readEvents(file, "jdk.GCHeapSummary").map { event ->
             val heapSpace = if (event.hasField("heapSpace")) event.getValue<Any?>("heapSpace") else null
             val committedSize =
-                (heapSpace as? jdk.jfr.consumer.RecordedObject)?.takeIf { it.hasField("committedSize") }?.getLong("committedSize")
-                    ?: 0L
+                (heapSpace as? jdk.jfr.consumer.RecordedObject)
+                    ?.takeIf { it.hasField("committedSize") }
+                    ?.getLong("committedSize") ?: 0L
             HeapSummarySample(heapUsed = event.getLong("heapUsed"), committedSize = committedSize)
         }
 
