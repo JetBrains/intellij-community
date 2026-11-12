@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -47,6 +48,7 @@ import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
@@ -67,6 +69,7 @@ import kotlinx.coroutines.launch
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.jewel.foundation.ExperimentalJewelApi
 import org.jetbrains.jewel.foundation.modifier.thenIf
+import org.jetbrains.jewel.foundation.scroll.Scroll2DState
 import org.jetbrains.jewel.foundation.theme.JewelTheme
 import org.jetbrains.jewel.ui.component.styling.ScrollbarStyle
 import org.jetbrains.jewel.ui.component.styling.ScrollbarVisibility
@@ -113,7 +116,9 @@ import org.jetbrains.skiko.hostOs
  * @param scrollState The [ScrollableState] the indicator reflects and controls.
  * @param orientation The scroll axis the indicator represents.
  * @param style The [ScrollbarStyle] to use for this indicator.
- * @param reverseLayout `true` to reverse the direction of the indicator, `false` otherwise.
+ * @param reverseLayout The `reverseLayout` value of the content: `true` when the content is laid out in reverse. Thumb
+ *   drags, track clicks and the wheel over a reserved lane then follow the content. The thumb position does not depend
+ *   on it. Keep it `false` for a right-to-left layout, because the indicator mirrors itself there.
  * @param enabled `true` to enable interacting with the indicator, `false` otherwise. When disabled the indicator is
  *   fully inert, like a disabled Swing scrollbar: it still draws, but it does not expand on hover, take clicks or
  *   drags, or forward the wheel over its reserved lane. The content itself keeps scrolling.
@@ -130,6 +135,141 @@ public fun Modifier.scrollIndicator(
     reverseLayout: Boolean = false,
     enabled: Boolean = true,
     keepVisible: Boolean = false,
+): Modifier =
+    scrollIndicatorImpl(
+        scrollState,
+        orientation,
+        style,
+        reverseLayout,
+        enabled,
+        keepVisible,
+        mainAxisEndInset = 0.dp,
+        otherAxisState = null,
+        otherAxisReverseLayout = false,
+    )
+
+/**
+ * Draws a Jewel-styled scroll indicator for each axis over content that scrolls on both axes, and handles thumb drags
+ * and track clicks on them.
+ *
+ * This is the two-axis version of [scrollIndicator], and each indicator behaves as that modifier describes. When the
+ * content can scroll on the two axes, the horizontal track stops before the vertical indicator, as in
+ * [Scrollable2DContainer]. When the indicators reserve lanes next to the content, the vertical track also stops at the
+ * horizontal lane, and the corner stays empty.
+ *
+ * Both states must report their metrics through [ScrollableState.scrollIndicatorState]. An axis whose state does not
+ * report them gets no indicator.
+ *
+ * Each indicator scrolls its axis through [ScrollableState.scroll] of that axis's state. When the two states are views
+ * of one 2D scrollable, they must scroll through one mutex, as the axis views of [Scroll2DState] do. Then a thumb drag
+ * on one axis stops a fling on both axes. Two independent states, such as those of `verticalScroll` and
+ * `horizontalScroll`, keep their own mutexes.
+ *
+ * The indicators do not scroll the content, so apply the modifier directly before the modifier that does, for example
+ * `Modifier.scrollIndicator2D(state).scroll2D(state)`. A modifier between them that changes the size, such as padding,
+ * moves the indicators away from the edges of the visible content.
+ *
+ * @param horizontalScrollState The [ScrollableState] that the horizontal indicator reflects and controls.
+ * @param verticalScrollState The [ScrollableState] that the vertical indicator reflects and controls.
+ * @param style The [ScrollbarStyle] to use for the indicators.
+ * @param horizontalReverseLayout The reverse value of the horizontal content, as for [scrollIndicator]: `true` when the
+ *   content is laid out in reverse, such as with `horizontalScroll(state, reverseScrolling = true)`. Keep it `false`
+ *   for a right-to-left layout, because the indicator mirrors itself there.
+ * @param verticalReverseLayout The reverse value of the vertical content, as for [scrollIndicator]: `true` when the
+ *   content is laid out in reverse, such as `LazyColumn(reverseLayout = true)`.
+ * @param enabled `true` to enable interacting with the indicators, `false` otherwise.
+ * @param keepVisible `true` to keep the indicators visible indefinitely, `false` to let them hide after
+ *   [ScrollbarVisibility.lingerDuration]. Has no effect under [ScrollbarVisibility.AlwaysVisible], which never hides.
+ */
+@Composable
+@ExperimentalJewelApi
+@ApiStatus.Experimental
+public fun Modifier.scrollIndicator2D(
+    horizontalScrollState: ScrollableState,
+    verticalScrollState: ScrollableState,
+    style: ScrollbarStyle = JewelTheme.scrollbarStyle,
+    horizontalReverseLayout: Boolean = false,
+    verticalReverseLayout: Boolean = false,
+    enabled: Boolean = true,
+    keepVisible: Boolean = false,
+): Modifier {
+
+    val cornerSize = style.scrollbarVisibility.trackThicknessExpanded
+    // As in Swing's JBScrollPane, an overlay vertical indicator keeps the full height, and the horizontal one stops
+    // before it. With reserved lanes, the vertical lane already ends the node of the horizontal indicator, so only the
+    // vertical track stops at the horizontal lane.
+    val hasReservedLane = scrollIndicatorReservedThickness(style, hostOs == OS.MacOS) > 0.dp
+
+    return scrollIndicatorImpl(
+            scrollState = verticalScrollState,
+            orientation = Orientation.Vertical,
+            style = style,
+            reverseLayout = verticalReverseLayout,
+            enabled = enabled,
+            keepVisible = keepVisible,
+            mainAxisEndInset = if (hasReservedLane) cornerSize else 0.dp,
+            otherAxisState = horizontalScrollState,
+            otherAxisReverseLayout = horizontalReverseLayout,
+        )
+        .scrollIndicatorImpl(
+            scrollState = horizontalScrollState,
+            orientation = Orientation.Horizontal,
+            style = style,
+            reverseLayout = horizontalReverseLayout,
+            enabled = enabled,
+            keepVisible = keepVisible,
+            mainAxisEndInset = if (hasReservedLane) 0.dp else cornerSize,
+            otherAxisState = verticalScrollState,
+            otherAxisReverseLayout = verticalReverseLayout,
+        )
+}
+
+/**
+ * Draws a Jewel-styled scroll indicator for each axis of [scrollState] over the content, and handles thumb drags and
+ * track clicks on them.
+ *
+ * See the overload that takes a horizontal and a vertical [ScrollableState] for the full contract. The content of
+ * [org.jetbrains.jewel.foundation.scroll.scroll2D] cannot be laid out in reverse, so this overload has no reverse
+ * values.
+ *
+ * **Usage example:**
+ * [`Scrollbars.kt`](https://github.com/JetBrains/intellij-community/blob/master/platform/jewel/samples/showcase/src/main/kotlin/org/jetbrains/jewel/samples/showcase/components/Scrollbars.kt)
+ *
+ * @param scrollState The [Scroll2DState] that the indicators reflect and control.
+ * @param style The [ScrollbarStyle] to use for the indicators.
+ * @param enabled `true` to enable interacting with the indicators, `false` otherwise.
+ * @param keepVisible `true` to keep the indicators visible indefinitely, `false` to let them hide after
+ *   [ScrollbarVisibility.lingerDuration]. Has no effect under [ScrollbarVisibility.AlwaysVisible], which never hides.
+ */
+@Composable
+@ExperimentalJewelApi
+@ApiStatus.Experimental
+public fun Modifier.scrollIndicator2D(
+    scrollState: Scroll2DState,
+    style: ScrollbarStyle = JewelTheme.scrollbarStyle,
+    enabled: Boolean = true,
+    keepVisible: Boolean = false,
+): Modifier =
+    scrollIndicator2D(
+        horizontalScrollState = scrollState.horizontalScrollableState,
+        verticalScrollState = scrollState.verticalScrollableState,
+        style = style,
+        enabled = enabled,
+        keepVisible = keepVisible,
+    )
+
+@Composable
+private fun Modifier.scrollIndicatorImpl(
+    scrollState: ScrollableState,
+    orientation: Orientation,
+    style: ScrollbarStyle,
+    reverseLayout: Boolean,
+    enabled: Boolean,
+    keepVisible: Boolean,
+    mainAxisEndInset: Dp,
+    // The state of the other axis, for an indicator of a 2D scrollable. Null for a one-axis indicator.
+    otherAxisState: ScrollableState?,
+    otherAxisReverseLayout: Boolean,
 ): Modifier {
     val visibility = style.scrollbarVisibility
     val isOpaque = visibility is AlwaysVisible
@@ -259,6 +399,8 @@ public fun Modifier.scrollIndicator(
             else -> visibility.trackPadding
         }
 
+    // Read when drawing and handling the pointer, so the corner follows the measure pass of the same frame.
+    val otherAxisCanScroll = remember(otherAxisState) { otherAxisState?.canScrollReader() }
     val metrics =
         ScrollIndicatorMetrics(
             thickness = animatedThickness,
@@ -266,6 +408,8 @@ public fun Modifier.scrollIndicator(
             minThumbLength = style.metrics.minThumbLength,
             reverseLayout = reverseLayout,
             orientation = orientation,
+            mainAxisEndInset = mainAxisEndInset,
+            otherAxisCanScroll = otherAxisCanScroll,
         )
     val currentMetrics = rememberUpdatedState(metrics)
     val isVisible = effectiveShowIndicator || isOpaque
@@ -284,7 +428,12 @@ public fun Modifier.scrollIndicator(
     // Resolved last so that every remembered value above is read unconditionally, keeping the
     // composition structure stable if the scrollable starts or stops exposing indicator metrics.
     val indicatorState = scrollState.scrollIndicatorState
-    val canScrollContent: () -> Boolean = remember(indicatorState) { { indicatorState?.canScroll == true } }
+    // The reservation reads this in the measure pass, where a lazy layout rewrites its metrics. The derived state
+    // notifies it only when the answer changes, so the content node does not remeasure on every frame.
+    val canScrollState = remember(indicatorState) { derivedStateOf { indicatorState?.canScroll == true } }
+    val canScrollContent: () -> Boolean = remember(canScrollState) { { canScrollState.value } }
+
+    val needsLane = rememberNeedsLane(orientation, scrollState, otherAxisState, canScrollContent)
 
     // If the content shrinks and ceases to be scrollable while hovered or pressed, clear the
     // interaction states immediately without reading canScroll during composition at rest.
@@ -302,7 +451,7 @@ public fun Modifier.scrollIndicator(
     }
 
     if (indicatorState == null) {
-        return scrollIndicatorReservation(reservedThickness, orientation, canScrollContent)
+        return scrollIndicatorReservation(reservedThickness, orientation, needsLane)
     }
 
     // No semantics modifier here: unlike VerticalScrollbar, which hides its own layout node, this
@@ -355,6 +504,8 @@ public fun Modifier.scrollIndicator(
         .thenIf(enabled) {
             reservedLaneWheel(
                 scrollState = scrollState,
+                otherAxisState = otherAxisState,
+                otherAxisReverseLayout = otherAxisReverseLayout,
                 laneThickness = reservedThickness,
                 orientation = orientation,
                 layoutDirection = layoutDirection,
@@ -365,7 +516,7 @@ public fun Modifier.scrollIndicator(
         }
         // Innermost, so the draw and pointer nodes above still measure the full node and own the
         // reserved lane; only the content below is narrowed.
-        .scrollIndicatorReservation(reservedThickness, orientation, canScrollContent)
+        .scrollIndicatorReservation(reservedThickness, orientation, needsLane)
 }
 
 /**
@@ -376,6 +527,8 @@ public fun Modifier.scrollIndicator(
  */
 private fun Modifier.reservedLaneWheel(
     scrollState: ScrollableState,
+    otherAxisState: ScrollableState?,
+    otherAxisReverseLayout: Boolean,
     laneThickness: Dp,
     orientation: Orientation,
     layoutDirection: LayoutDirection,
@@ -385,50 +538,66 @@ private fun Modifier.reservedLaneWheel(
 ): Modifier {
     if (laneThickness <= 0.dp) return this
 
-    return pointerInput(laneThickness, orientation, layoutDirection, reverseLayout, scrollState) {
+    return pointerInput(
+        laneThickness,
+        orientation,
+        layoutDirection,
+        reverseLayout,
+        scrollState,
+        otherAxisState,
+        otherAxisReverseLayout,
+    ) {
         val laneThicknessPx = laneThickness.roundToPx().toFloat()
         val isVertical = orientation == Orientation.Vertical
+        val isRtl = layoutDirection == LayoutDirection.Rtl
         // The reservation puts the lane on the left for a vertical indicator in RTL.
-        val laneAtStart = isVertical && layoutDirection == LayoutDirection.Rtl
+        val laneAtStart = isVertical && isRtl
         awaitPointerEventScope {
             while (true) {
                 val event = awaitPointerEvent()
                 if (!canScroll()) continue
-                val rawDelta =
-                    event.reservedLaneScrollDelta(
-                        size = size,
-                        laneThicknessPx = laneThicknessPx,
-                        isVertical = isVertical,
-                        laneAtStart = laneAtStart,
-                        density = this,
-                    )
-                if (rawDelta != null) {
-                    // ScrollableDefaults.reverseDirection flips again for a horizontal scrollable in RTL, so the
-                    // lane has to match or the wheel would scroll the opposite way to the content beside it.
-                    val mirrored = reverseLayout != (!isVertical && layoutDirection == LayoutDirection.Rtl)
-                    val delta = if (mirrored) -rawDelta else rawDelta
-                    var consumed = 0f
-                    scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                        scrollState.scroll(MutatePriority.UserInput) { consumed = scrollBy(delta) }
-                    }
-                    if (consumed != 0f) event.changes.forEach { it.consume() }
+                val wheel = event.reservedLaneWheelDelta(size, laneThicknessPx, isVertical, laneAtStart) ?: continue
+
+                // ScrollableDefaults.reverseDirection flips again for a horizontal scrollable in RTL, so the lane has
+                // to match or the wheel would scroll the opposite way to the content beside it.
+                fun scrollAxis(state: ScrollableState, wheelDelta: Float, vertical: Boolean, reverse: Boolean): Float {
+                    if (wheelDelta == 0f) return 0f
+                    val pixels = event.wheelDeltaToPixels(wheelDelta, if (vertical) size.height else size.width, this)
+                    return state.scrollByWheel(if (reverse != (!vertical && isRtl)) -pixels else pixels, scope)
                 }
+
+                val consumed =
+                    if (otherAxisState == null) {
+                        // A one-axis indicator also scrolls its axis with the wheel of the other axis, as a one-axis
+                        // scrollbar does.
+                        val wheelDelta = if (isVertical || wheel.x == 0f) wheel.y else wheel.x
+                        scrollAxis(scrollState, wheelDelta, isVertical, reverseLayout)
+                    } else {
+                        // In 2D the wheel picks the axis, as over the content and in Swing's JBScrollPane. A plain
+                        // wheel scrolls vertically and Shift+wheel sideways, over either lane and the corner.
+                        val verticalState = if (isVertical) scrollState else otherAxisState
+                        val horizontalState = if (isVertical) otherAxisState else scrollState
+                        val verticalReverse = if (isVertical) reverseLayout else otherAxisReverseLayout
+                        val horizontalReverse = if (isVertical) otherAxisReverseLayout else reverseLayout
+                        scrollAxis(verticalState, wheel.y, vertical = true, reverse = verticalReverse) +
+                            scrollAxis(horizontalState, wheel.x, vertical = false, reverse = horizontalReverse)
+                    }
+                if (consumed != 0f) event.changes.forEach { it.consume() }
             }
         }
     }
 }
 
 /**
- * The scroll distance, in pixels, for a wheel event over the reserved lane, or `null` when the event is not a wheel
- * scroll over that lane.
+ * The wheel delta on each axis for a wheel event over the reserved lane, in wheel units, or `null` when the event is
+ * not a wheel scroll over that lane.
  */
-private fun PointerEvent.reservedLaneScrollDelta(
+private fun PointerEvent.reservedLaneWheelDelta(
     size: IntSize,
     laneThicknessPx: Float,
     isVertical: Boolean,
     laneAtStart: Boolean,
-    density: Density,
-): Float? {
+): Offset? {
     if (type != PointerEventType.Scroll) return null
 
     val unconsumedChanges = changes.filter { !it.isConsumed }
@@ -437,17 +606,28 @@ private fun PointerEvent.reservedLaneScrollDelta(
     val crossAxisSizePx = if (isVertical) size.width else size.height
     if (!isInReservedLane(crossAxisPositionPx, crossAxisSizePx, laneThicknessPx, laneAtStart)) return null
 
-    val wheelDelta =
-        unconsumedChanges.fold(0f) { total, pointerChange ->
-            val delta = pointerChange.scrollDelta
-            total + if (isVertical || delta.x == 0f) delta.y else delta.x
-        }
-    if (wheelDelta == 0f) return null
+    val wheelDelta = unconsumedChanges.fold(Offset.Zero) { total, pointerChange -> total + pointerChange.scrollDelta }
+    return wheelDelta.takeIf { it != Offset.Zero }
+}
 
+/**
+ * Scrolls this state by [delta] pixels at the priority of user input, as a wheel does, and returns the distance that it
+ * scrolled. The scroll runs at once, so the caller can consume the event in the same pass.
+ */
+internal fun ScrollableState.scrollByWheel(delta: Float, scope: CoroutineScope): Float {
+    var consumed = 0f
+    scope.launch(start = CoroutineStart.UNDISPATCHED) {
+        scroll(MutatePriority.UserInput) { consumed = scrollBy(delta) }
+    }
+    return consumed
+}
+
+/** Converts a wheel delta on one axis to pixels, for a lane whose main axis is [mainAxisSizePx] long. */
+private fun PointerEvent.wheelDeltaToPixels(wheelDelta: Float, mainAxisSizePx: Int, density: Density): Float {
     val awtEvent = awtEventOrNull as? MouseWheelEvent
     val deltaToPixels =
         scrollIndicatorWheelDeltaToPixels(
-            mainAxisSizePx = if (isVertical) size.height else size.width,
+            mainAxisSizePx = mainAxisSizePx,
             isBlockScroll = awtEvent?.scrollType == MouseWheelEvent.WHEEL_BLOCK_SCROLL,
             density = density,
         )
@@ -461,7 +641,55 @@ internal data class ScrollIndicatorMetrics(
     val minThumbLength: Dp,
     val reverseLayout: Boolean,
     val orientation: Orientation,
+    val mainAxisEndInset: Dp,
+    // The track of a 2D indicator leaves the corner free only while the other axis can scroll. Null for a one-axis
+    // indicator, which has no inset.
+    val otherAxisCanScroll: (() -> Boolean)?,
 )
+
+/**
+ * Reads whether this state can scroll, through a derived state. A lazy layout writes its metrics in each measure pass,
+ * and the derived state notifies a reader only when the answer changes.
+ */
+private fun ScrollableState.canScrollReader(): () -> Boolean {
+    val canScroll = derivedStateOf { scrollIndicatorState?.canScroll == true }
+    return { canScroll.value }
+}
+
+/**
+ * Returns the decision of the lane reservation. A one-axis indicator reserves its lane while the content can scroll. A
+ * 2D indicator decides from the content sizes of the two axes, by [scrollIndicatorNeedsLane].
+ *
+ * The reservation reads the content sizes in the measure pass, so they come through derived states, for the same reason
+ * as in [canScrollReader].
+ */
+@Composable
+private fun rememberNeedsLane(
+    orientation: Orientation,
+    scrollState: ScrollableState,
+    otherAxisState: ScrollableState?,
+    canScroll: () -> Boolean,
+): (Constraints, Int) -> Boolean {
+    val contentSize = remember(scrollState) { derivedStateOf { scrollState.knownContentSize() } }
+    val otherContentSize = remember(otherAxisState) { otherAxisState?.let { derivedStateOf { it.knownContentSize() } } }
+    return remember(orientation, contentSize, otherContentSize, canScroll) {
+        if (otherContentSize == null) {
+            { _, _ -> canScroll() }
+        } else {
+            { constraints, lanePx ->
+                val isVertical = orientation == Orientation.Vertical
+                scrollIndicatorNeedsLane(
+                    contentPx = contentSize.value,
+                    maxPx = if (isVertical) constraints.maxHeight else constraints.maxWidth,
+                    crossContentPx = otherContentSize.value,
+                    crossMaxPx = if (isVertical) constraints.maxWidth else constraints.maxHeight,
+                    // The vertical reservation is the outer one, so its constraints still include the horizontal lane.
+                    crossLanePx = if (isVertical) lanePx else 0,
+                ) ?: canScroll()
+            }
+        }
+    }
+}
 
 private class ScrollIndicatorElement(
     private val state: ScrollIndicatorState,
@@ -637,7 +865,15 @@ private fun Density.trackBounds(
     size: Size,
 ): TrackBounds? {
     val thicknessPx = metrics.thickness.toPx()
-    val axis = scrollIndicatorAxisGeometry(size, thicknessPx, metrics.orientation, layoutDirection)
+    val leavesCornerFree = metrics.otherAxisCanScroll?.invoke() != false
+    val axis =
+        scrollIndicatorAxisGeometry(
+            size = size,
+            thicknessPx = thicknessPx,
+            orientation = metrics.orientation,
+            layoutDirection = layoutDirection,
+            mainAxisEndInsetPx = if (leavesCornerFree) metrics.mainAxisEndInset.toPx() else 0f,
+        )
     val padding = metrics.trackPadding
     val crossStartPx = padding.crossAxisStartPadding(metrics.orientation, layoutDirection).toPx()
     val crossEndPx = padding.crossAxisEndPadding(metrics.orientation, layoutDirection).toPx()

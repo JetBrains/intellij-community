@@ -129,6 +129,7 @@ public fun VerticalScrollbar(
         isVertical = true,
         style = style,
         keepVisible = keepVisible,
+        isScrollingElsewhere = false,
     )
 }
 
@@ -172,6 +173,7 @@ public fun VerticalScrollbar(
         isVertical = true,
         style = style,
         keepVisible = keepVisible,
+        isScrollingElsewhere = false,
         userAdapter = adapter,
     )
 }
@@ -207,6 +209,7 @@ public fun HorizontalScrollbar(
         isVertical = false,
         style = style,
         keepVisible = keepVisible,
+        isScrollingElsewhere = false,
     )
 }
 
@@ -250,12 +253,13 @@ public fun HorizontalScrollbar(
         isVertical = false,
         style = style,
         keepVisible = keepVisible,
+        isScrollingElsewhere = false,
         userAdapter = adapter,
     )
 }
 
 @Composable
-private fun BaseScrollbar(
+internal fun BaseScrollbar(
     scrollState: ScrollableState,
     reverseLayout: Boolean,
     enabled: Boolean,
@@ -263,6 +267,8 @@ private fun BaseScrollbar(
     isVertical: Boolean,
     style: ScrollbarStyle,
     keepVisible: Boolean,
+    // Shows the scrollbar while its content scrolls without the scroll of [scrollState], as in a 2D container.
+    isScrollingElsewhere: Boolean,
     modifier: Modifier = Modifier,
     userAdapter: ScrollbarAdapter? = null,
 ) {
@@ -285,7 +291,10 @@ private fun BaseScrollbar(
 
     val isDragging by remember { derivedStateOf { dragInteraction.value != null } }
     val isExpanded by remember { derivedStateOf { showScrollbar && (isHovered || isDragging) } }
-    val isScrolling by remember { derivedStateOf { scrollState.isScrollInProgress || isDragging } }
+    val currentIsScrollingElsewhere by rememberUpdatedState(isScrollingElsewhere)
+    val isScrolling by remember {
+        derivedStateOf { scrollState.isScrollInProgress || isDragging || currentIsScrollingElsewhere }
+    }
     val isActive by remember { derivedStateOf { isOpaque || isScrolling || (keepVisible && showScrollbar) } }
 
     LaunchedEffect(isActive, isHovered, isDragging) {

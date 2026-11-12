@@ -70,6 +70,9 @@ import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.components.BorderLayoutPanel
 import org.jetbrains.jewel.bridge.JewelComposePanel
 import org.jetbrains.jewel.bridge.retrieveEditorColorScheme
+import org.jetbrains.jewel.foundation.ExperimentalJewelApi
+import org.jetbrains.jewel.foundation.scroll.rememberScroll2DState
+import org.jetbrains.jewel.foundation.scroll.scroll2D
 import org.jetbrains.jewel.foundation.theme.JewelTheme
 import org.jetbrains.jewel.ui.component.DefaultButton
 import org.jetbrains.jewel.ui.component.DefaultInformationBanner
@@ -82,9 +85,11 @@ import org.jetbrains.jewel.ui.component.ListComboBox
 import org.jetbrains.jewel.ui.component.OutlinedButton
 import org.jetbrains.jewel.ui.component.OutlinedSplitButton
 import org.jetbrains.jewel.ui.component.PopupMenu
+import org.jetbrains.jewel.ui.component.Scrollable2DContainer
 import org.jetbrains.jewel.ui.component.Text
 import org.jetbrains.jewel.ui.component.TextArea
 import org.jetbrains.jewel.ui.component.TextField
+import org.jetbrains.jewel.ui.component.scrollIndicator2D
 import org.jetbrains.jewel.ui.component.separator
 import org.jetbrains.jewel.ui.disabledAppearance
 import org.jetbrains.jewel.ui.icons.AllIconsKeys
@@ -92,6 +97,7 @@ import org.jetbrains.jewel.ui.theme.badgeStyle
 import org.jetbrains.jewel.ui.theme.textAreaStyle
 import org.jetbrains.jewel.ui.typography
 import java.awt.Dimension
+import java.awt.GridLayout
 import java.awt.MouseInfo
 import java.net.URI
 import javax.swing.BoxLayout
@@ -121,6 +127,8 @@ internal class SwingComparisonTabPanel : BorderLayoutPanel() {
       textFieldsRow()
       separator()
       textAreasRow()
+      separator()
+      scrollPanesRow()
       separator()
       comboBoxesRow()
       separator()
@@ -690,6 +698,38 @@ internal class SwingComparisonTabPanel : BorderLayoutPanel() {
       .layout(RowLayout.PARENT_GRID)
   }
 
+  @OptIn(ExperimentalJewelApi::class)
+  private fun Panel.scrollPanesRow() {
+    row(DevkitComposeBundle.message("jewel.swing.scroll.panes")) {
+      val gap = JBUI.scale(4)
+      val swingGrid =
+        JPanel(GridLayout(TWO_DIMENSIONAL_GRID_SIZE, TWO_DIMENSIONAL_GRID_SIZE, gap, gap)).apply {
+          border = JBUI.Borders.empty(4)
+          isOpaque = false
+          for (row in 1..TWO_DIMENSIONAL_GRID_SIZE) {
+            for (column in 1..TWO_DIMENSIONAL_GRID_SIZE) add(JBLabel(twoDimensionalCellText(row, column)))
+          }
+        }
+      cell(JBScrollPane(swingGrid).apply { preferredSize = JBUI.size(SCROLL_PANE_WIDTH, SCROLL_PANE_HEIGHT) })
+        .align(AlignY.CENTER)
+        .comment(DevkitComposeBundle.message("jewel.swing.scroll.panes.swing"))
+
+      compose {
+        Scrollable2DContainer(Modifier.size(SCROLL_PANE_WIDTH.dp, SCROLL_PANE_HEIGHT.dp)) { TwoDimensionalCellGrid() }
+      }
+        .comment(DevkitComposeBundle.message("jewel.swing.scroll.panes.container"))
+
+      compose {
+        val state = rememberScroll2DState()
+        Box(Modifier.size(SCROLL_PANE_WIDTH.dp, SCROLL_PANE_HEIGHT.dp).scrollIndicator2D(state).scroll2D(state)) {
+          TwoDimensionalCellGrid()
+        }
+      }
+        .comment(DevkitComposeBundle.message("jewel.swing.scroll.panes.modifier"))
+    }
+      .layout(RowLayout.PARENT_GRID)
+  }
+
   private fun Panel.gotItTooltipRow() {
     row(DevkitComposeBundle.message("jewel.swing.gotit.label")) {
       var currentBalloonPosition = 0
@@ -952,3 +992,6 @@ internal class SwingComparisonTabPanel : BorderLayoutPanel() {
   private fun Row.compose(modifier: Modifier = Modifier.padding(8.dp), content: @Composable () -> Unit) =
     cell(JewelComposePanel { Box(modifier) { content() } }.apply { isOpaque = false })
 }
+
+private const val SCROLL_PANE_WIDTH = 240
+private const val SCROLL_PANE_HEIGHT = 160
