@@ -2,6 +2,7 @@
 package org.jetbrains.jewel.ui.component
 
 import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
@@ -167,25 +168,35 @@ internal data class ScrollIndicatorAxisGeometry(
  *
  * A vertical indicator sits at the end of the layout — the right edge in LTR and the left edge in RTL — and a
  * horizontal one along the bottom edge.
+ *
+ * [mainAxisEndInsetPx] shortens the track at the corner where the two indicators of a 2D scrollable meet: the bottom of
+ * a vertical track, and the end of a horizontal one that is next to the vertical indicator.
  */
 internal fun scrollIndicatorAxisGeometry(
     size: Size,
     thicknessPx: Float,
     orientation: Orientation,
     layoutDirection: LayoutDirection,
+    mainAxisEndInsetPx: Float = 0f,
 ): ScrollIndicatorAxisGeometry {
+    val isLtr = layoutDirection == LayoutDirection.Ltr
     val bounds =
         when (orientation) {
             Orientation.Vertical -> {
-                val left = if (layoutDirection == LayoutDirection.Ltr) size.width - thicknessPx else 0f
-                Rect(left = left, top = 0f, right = left + thicknessPx, bottom = size.height)
+                val left = if (isLtr) size.width - thicknessPx else 0f
+                val bottom = (size.height - mainAxisEndInsetPx).coerceAtLeast(0f)
+                Rect(left = left, top = 0f, right = left + thicknessPx, bottom = bottom)
             }
 
-            Orientation.Horizontal ->
-                Rect(left = 0f, top = size.height - thicknessPx, right = size.width, bottom = size.height)
+            Orientation.Horizontal -> {
+                // The vertical indicator is on the right in LTR and on the left in RTL.
+                val left = if (isLtr) 0f else mainAxisEndInsetPx.coerceAtMost(size.width)
+                val right = if (isLtr) (size.width - mainAxisEndInsetPx).coerceAtLeast(0f) else size.width
+                Rect(left = left, top = size.height - thicknessPx, right = right, bottom = size.height)
+            }
         }
     // A horizontal scrollable in RTL measures its offset from the right edge, so mirror the main axis.
-    val mirrorMainAxis = orientation == Orientation.Horizontal && layoutDirection == LayoutDirection.Rtl
+    val mirrorMainAxis = orientation == Orientation.Horizontal && !isLtr
     return ScrollIndicatorAxisGeometry(orientation = orientation, bounds = bounds, mirrorMainAxis = mirrorMainAxis)
 }
 
@@ -286,23 +297,61 @@ internal fun scrollIndicatorReservedThickness(style: ScrollbarStyle, isMacOs: Bo
 internal fun Modifier.scrollIndicatorReservation(
     thickness: Dp,
     orientation: Orientation,
-    canScroll: () -> Boolean = { true },
+    needsLane: (constraints: Constraints, lanePx: Int) -> Boolean,
 ): Modifier {
     if (thickness <= 0.dp) return this
 
-    return this.then(ScrollIndicatorReservationElement(thickness, orientation, canScroll))
+    return this.then(ScrollIndicatorReservationElement(thickness, orientation, needsLane))
+}
+
+/**
+ * Returns whether one axis of content that scrolls on both axes needs its scrollbar lane, by the rule of the Swing
+ * `ScrollPaneLayout`. The axis needs the lane when the content is larger than [maxPx]. When [maxPx] still includes the
+ * space of the other lane, pass that lane as [crossLanePx]. The axis then also needs its lane when the other axis needs
+ * its own lane and the content no longer fits beside it. Pass 0 when the other lane already took its space.
+ *
+ * Returns null when a size that the answer needs is not known.
+ */
+internal fun scrollIndicatorNeedsLane(
+    contentPx: Int?,
+    maxPx: Int,
+    crossContentPx: Int?,
+    crossMaxPx: Int,
+    crossLanePx: Int,
+): Boolean? {
+    if (contentPx == null) return null
+    if (contentPx > maxPx) return true
+    if (crossLanePx == 0) return false
+    if (crossContentPx == null) return null
+    return crossContentPx > crossMaxPx && contentPx > maxPx - crossLanePx
+}
+
+/**
+ * The content size for the lane rule: the size that this state reports when the content is larger than the viewport, 0
+ * when it is not, or null when the state reports no size or does not know it yet. Content that fits can be stretched to
+ * the viewport, and then its reported size is not its own size.
+ */
+internal fun ScrollableState.overflowingContentSize(): Int? {
+    val indicatorState = scrollIndicatorState ?: return null
+    val contentSize = indicatorState.contentSize
+    return when {
+        // A scroll indicator state reports Int.MAX_VALUE for a size that it does not know yet.
+        contentSize == Int.MAX_VALUE -> null
+        contentSize > indicatorState.viewportSize -> contentSize
+        else -> 0
+    }
 }
 
 private class ScrollIndicatorReservationElement(
     private val thickness: Dp,
     private val orientation: Orientation,
-    private val canScroll: () -> Boolean,
+    private val needsLane: (Constraints, Int) -> Boolean,
 ) : ModifierNodeElement<ScrollIndicatorReservationNode>() {
     override fun create(): ScrollIndicatorReservationNode =
-        ScrollIndicatorReservationNode(thickness, orientation, canScroll)
+        ScrollIndicatorReservationNode(thickness, orientation, needsLane)
 
     override fun update(node: ScrollIndicatorReservationNode) {
-        node.update(thickness, orientation, canScroll)
+        node.update(thickness, orientation, needsLane)
     }
 
     override fun InspectorInfo.inspectableProperties() {
@@ -315,13 +364,13 @@ private class ScrollIndicatorReservationElement(
         if (this === other) return true
         if (other !is ScrollIndicatorReservationElement) return false
 
-        return thickness == other.thickness && orientation == other.orientation && canScroll == other.canScroll
+        return thickness == other.thickness && orientation == other.orientation && needsLane == other.needsLane
     }
 
     override fun hashCode(): Int {
         var result = thickness.hashCode()
         result = 31 * result + orientation.hashCode()
-        result = 31 * result + canScroll.hashCode()
+        result = 31 * result + needsLane.hashCode()
         return result
     }
 }
@@ -329,20 +378,21 @@ private class ScrollIndicatorReservationElement(
 private class ScrollIndicatorReservationNode(
     private var thickness: Dp,
     private var orientation: Orientation,
-    private var canScroll: () -> Boolean,
+    private var needsLane: (Constraints, Int) -> Boolean,
 ) : Modifier.Node(), LayoutModifierNode {
-    fun update(thickness: Dp, orientation: Orientation, canScroll: () -> Boolean) {
-        val changed = this.thickness != thickness || this.orientation != orientation || this.canScroll != canScroll
+    fun update(thickness: Dp, orientation: Orientation, needsLane: (Constraints, Int) -> Boolean) {
+        val changed = this.thickness != thickness || this.orientation != orientation || this.needsLane != needsLane
         this.thickness = thickness
         this.orientation = orientation
-        this.canScroll = canScroll
+        this.needsLane = needsLane
         if (changed) {
             invalidateMeasurement()
         }
     }
 
     override fun MeasureScope.measure(measurable: Measurable, constraints: Constraints): MeasureResult {
-        val thicknessPx = if (canScroll()) thickness.roundToPx() else 0
+        val lanePx = thickness.roundToPx()
+        val thicknessPx = if (needsLane(constraints, lanePx)) lanePx else 0
         val isVertical = orientation == Orientation.Vertical
         val canReserve =
             thicknessPx > 0 &&

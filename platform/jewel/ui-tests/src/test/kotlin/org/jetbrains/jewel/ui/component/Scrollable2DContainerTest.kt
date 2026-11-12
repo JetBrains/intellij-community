@@ -1,9 +1,13 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.jewel.ui.component
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.ScrollScope
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
@@ -23,7 +27,11 @@ import androidx.compose.foundation.v2.ScrollbarAdapter
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -65,17 +73,22 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import kotlin.math.sign
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.yield
 import org.jetbrains.jewel.foundation.scroll.Scroll2DState
+import org.jetbrains.jewel.foundation.scroll.scroll2D
 import org.jetbrains.jewel.foundation.theme.JewelTheme
 import org.jetbrains.jewel.intui.standalone.styling.default
 import org.jetbrains.jewel.intui.standalone.theme.IntUiTheme
@@ -339,6 +352,276 @@ class Scrollable2DContainerTest {
     }
 
     @Test
+    fun `a plain wheel over the horizontal overlay scrollbar scrolls vertically`() {
+        runComposeUiTest {
+            val state = Scroll2DState()
+            setContent { OverlayContainer(state) }
+
+            assertScrolledVerticallyOnly(
+                wheelOverScrollbar(state, ScrollWheel.Vertical) { w, h -> Offset(w / 2f, h - 4f) }
+            )
+        }
+    }
+
+    @Test
+    fun `a plain wheel over the horizontal always-visible scrollbar scrolls vertically`() {
+        runComposeUiTest {
+            val state = Scroll2DState()
+            setContent { AlwaysVisibleContainer(state) }
+
+            assertScrolledVerticallyOnly(
+                wheelOverScrollbar(state, ScrollWheel.Vertical) { w, h -> Offset(w / 2f, h - 4f) }
+            )
+        }
+    }
+
+    @Test
+    fun `a sideways wheel over the vertical overlay scrollbar scrolls sideways`() {
+        runComposeUiTest {
+            val state = Scroll2DState()
+            setContent { OverlayContainer(state) }
+
+            assertScrolledSidewaysOnly(
+                wheelOverScrollbar(state, ScrollWheel.Horizontal) { w, h -> Offset(w - 4f, h / 2f) }
+            )
+        }
+    }
+
+    @Test
+    fun `a sideways wheel over the vertical always-visible scrollbar scrolls sideways`() {
+        runComposeUiTest {
+            val state = Scroll2DState()
+            setContent { AlwaysVisibleContainer(state) }
+
+            assertScrolledSidewaysOnly(
+                wheelOverScrollbar(state, ScrollWheel.Horizontal) { w, h -> Offset(w - 4f, h / 2f) }
+            )
+        }
+    }
+
+    @Test
+    fun `a sideways wheel over the vertical scrollbar scrolls as over the content in RTL`() {
+        runComposeUiTest {
+            val state = Scroll2DState()
+            setContent {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) { OverlayContainer(state) }
+            }
+            waitForIdle()
+            val middle = IntOffset(state.maxValue.x / 2, 0)
+
+            fun sidewaysWheelAt(position: (Float, Float) -> Offset): Int {
+                // The wheel scroll of the previous call holds the state for a short time after its last event, and
+                // a scroll at the default priority fails while it does.
+                waitUntil { !state.isScrollInProgress }
+                runOnIdle { runBlocking { state.scrollTo(middle) } }
+                waitForIdle()
+                onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                    moveTo(position(width.toFloat(), height.toFloat()))
+                    scroll(3f, ScrollWheel.Horizontal)
+                }
+                waitForIdle()
+                return state.value.x - middle.x
+            }
+
+            val overContent = sidewaysWheelAt { w, h -> Offset(w / 2f, h / 2f) }
+            val overScrollbar = sidewaysWheelAt { _, h -> Offset(4f, h / 2f) }
+
+            assertTrue(overContent != 0, "The wheel over the content did not scroll")
+            assertEquals(overContent.sign, overScrollbar.sign, "Content: $overContent, scrollbar: $overScrollbar")
+        }
+    }
+
+    @Test
+    fun `a sideways wheel over the vertical scrollbar shows the horizontal scrollbar`() {
+        runComposeUiTest {
+            val state = Scroll2DState()
+            setContent {
+                IntUiTheme {
+                    Scrollable2DContainer(
+                        modifier = Modifier.size(VIEWPORT).testTag(CONTAINER_TAG),
+                        scrollState = state,
+                        style = hidingStyle(),
+                    ) {
+                        Box(Modifier.size(CONTENT_WIDTH, CONTENT_HEIGHT))
+                    }
+                }
+            }
+
+            assertTrue(
+                sidewaysWheelOverVerticalScrollbarShowsHorizontalThumb(),
+                "The horizontal scrollbar did not show",
+            )
+        }
+    }
+
+    @Test
+    fun `a sideways wheel over the vertical scrollbar shows the horizontal scrollbar with two states`() {
+        runComposeUiTest {
+            setContent { TwoStateContainer(ScrollState(0), ScrollState(0), hidesScrollbars = true) }
+
+            assertTrue(
+                sidewaysWheelOverVerticalScrollbarShowsHorizontalThumb(),
+                "The horizontal scrollbar did not show",
+            )
+        }
+    }
+
+    @Test
+    fun `a plain wheel over the horizontal scrollbar stops a running vertical animation with two states`() {
+        runComposeUiTest {
+            val horizontal = ScrollState(0)
+            val vertical = ScrollState(0)
+            lateinit var scope: CoroutineScope
+            setContent {
+                scope = rememberCoroutineScope()
+                TwoStateContainer(horizontal, vertical)
+            }
+            waitForIdle()
+
+            val animation = startSlowAnimation(scope) { vertical.animateScrollTo(vertical.maxValue, SLOW_ANIMATION) }
+            plainWheelOverHorizontalScrollbar()
+
+            assertTrue(animation.isCancelled, "The wheel over the scrollbar did not stop the animation")
+        }
+    }
+
+    @Test
+    fun `a plain wheel over the horizontal scrollbar leaves a running horizontal animation alone with two states`() {
+        runComposeUiTest {
+            val horizontal = ScrollState(0)
+            val vertical = ScrollState(0)
+            lateinit var scope: CoroutineScope
+            setContent {
+                scope = rememberCoroutineScope()
+                TwoStateContainer(horizontal, vertical)
+            }
+            waitForIdle()
+
+            val animation =
+                startSlowAnimation(scope) { horizontal.animateScrollTo(horizontal.maxValue, SLOW_ANIMATION) }
+            plainWheelOverHorizontalScrollbar()
+
+            assertTrue(animation.isActive, "A vertical wheel stopped the animation of the horizontal axis")
+            assertTrue(vertical.value > 0, "Expected a vertical scroll, but the value is ${vertical.value}")
+        }
+    }
+
+    @Test
+    fun `a plain wheel over the horizontal scrollbar does not touch the horizontal state with two states`() {
+        runComposeUiTest {
+            val horizontal = ScrollState(0)
+            val vertical = ScrollState(0)
+            val recorder = RecordingScrollableState(horizontal)
+            setContent {
+                TwoStateContainer(
+                    horizontal,
+                    vertical,
+                    horizontalAdapter = rememberScrollbarAdapter(horizontal),
+                    horizontalScrollableState = recorder,
+                )
+            }
+            waitForIdle()
+
+            onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                moveTo(Offset(width / 2f, height - 4f))
+                scroll(3f, ScrollWheel.Vertical)
+            }
+            waitForIdle()
+
+            assertTrue(vertical.value > 0, "Expected a vertical scroll, but the value is ${vertical.value}")
+            assertEquals(emptyList(), recorder.calls, "The horizontal state got calls from a vertical wheel")
+        }
+    }
+
+    @Test
+    fun `a plain wheel over the horizontal scrollbar stops the animation of a shared state and scrolls`() {
+        runComposeUiTest {
+            val state = Scroll2DState()
+            lateinit var scope: CoroutineScope
+            setContent {
+                scope = rememberCoroutineScope()
+                IntUiTheme {
+                    Scrollable2DContainer(
+                        horizontalScrollState = state.horizontalScrollableState,
+                        verticalScrollState = state.verticalScrollableState,
+                        modifier = Modifier.size(VIEWPORT).testTag(CONTAINER_TAG),
+                        style = opaqueAlwaysVisibleStyle(),
+                    ) {
+                        Box(Modifier.scroll2D(state)) { Box(Modifier.size(CONTENT_WIDTH, CONTENT_HEIGHT)) }
+                    }
+                }
+            }
+            waitForIdle()
+
+            val animation =
+                startSlowAnimation(scope) { state.animateScrollTo(IntOffset(0, state.maxValue.y), SLOW_2D_ANIMATION) }
+            val valueAtWheel = state.value.y
+            plainWheelOverHorizontalScrollbar()
+
+            assertTrue(animation.isCancelled, "The wheel over the scrollbar did not stop the animation")
+            assertTrue(state.value.y > valueAtWheel, "The wheel did not scroll: ${state.value.y} at $valueAtWheel")
+        }
+    }
+
+    @Test
+    fun `a plain wheel over the horizontal scrollbar at the end of the range scrolls the parent with two states`() {
+        runComposeUiTest {
+            val horizontal = ScrollState(0)
+            val vertical = ScrollState(0)
+            val parentState = ScrollState(0)
+            setContent {
+                Column(Modifier.size(VIEWPORT).verticalScroll(parentState)) {
+                    TwoStateContainer(horizontal, vertical)
+                    Box(Modifier.size(VIEWPORT))
+                }
+            }
+            waitForIdle()
+            runBlocking { vertical.scrollTo(vertical.maxValue) }
+            waitForIdle()
+
+            onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                moveTo(Offset(width / 2f, height - 4f))
+                scroll(3f, ScrollWheel.Vertical)
+            }
+            waitForIdle()
+
+            assertTrue(parentState.value > 0, "Expected the parent to scroll, but its value is ${parentState.value}")
+        }
+    }
+
+    @Test
+    fun `a diagonal wheel over either scrollbar scrolls the two axes`() {
+        runComposeUiTest {
+            val state = Scroll2DState()
+            setContent { OverlayContainer(state) }
+
+            val overHorizontal = diagonalWheel({ w, h -> Offset(w / 2f, h - 4f) }) { state.value }
+            val overVertical = diagonalWheel({ w, h -> Offset(w - 4f, h / 2f) }) { state.value }
+
+            assertTrue(overHorizontal.x > 0 && overHorizontal.y > 0, "Over the horizontal scrollbar: $overHorizontal")
+            assertTrue(overVertical.x > 0 && overVertical.y > 0, "Over the vertical scrollbar: $overVertical")
+        }
+    }
+
+    @Test
+    fun `a diagonal wheel over either scrollbar scrolls as over the content with two states`() {
+        runComposeUiTest {
+            val horizontal = ScrollState(0)
+            val vertical = ScrollState(0)
+            setContent { TwoStateContainer(horizontal, vertical) }
+            val value = { IntOffset(horizontal.value, vertical.value) }
+
+            val overContent = diagonalWheel({ w, h -> Offset(w / 2f, h / 2f) }, value)
+            val overHorizontal = diagonalWheel({ w, h -> Offset(w / 2f, h - 4f) }, value)
+            val overVertical = diagonalWheel({ w, h -> Offset(w - 4f, h / 2f) }, value)
+
+            assertTrue(overContent != IntOffset.Zero, "The wheel over the content did not scroll")
+            assertEquals(overContent, overHorizontal, "Over the horizontal scrollbar")
+            assertEquals(overContent, overVertical, "Over the vertical scrollbar")
+        }
+    }
+
+    @Test
     fun `the container leaves the mouse wheel event to the parent at the end of its range`() {
         runComposeUiTest {
             val state = Scroll2DState()
@@ -561,6 +844,38 @@ class Scrollable2DContainerTest {
     }
 
     @Test
+    fun `scrollbars in their own lanes add no horizontal lane for fitting content while narrowing (macOS only)`() {
+        runComposeUiTest {
+            assumeTrue(hostOs == OS.MacOS, "The lanes are only reserved on macOS")
+            val state = Scroll2DState()
+            var width by mutableStateOf(VIEWPORT)
+            setContent {
+                IntUiTheme {
+                    Scrollable2DContainer(
+                        modifier = Modifier.size(width, VIEWPORT),
+                        scrollState = state,
+                        style = styleWith(ScrollbarVisibility.AlwaysVisible.default()),
+                    ) {
+                        Box(Modifier.size(100.dp, 600.dp))
+                    }
+                }
+            }
+            waitForIdle()
+            val fullHeight = with(density) { VIEWPORT.roundToPx() }
+
+            mainClock.autoAdvance = false
+            val viewports =
+                (1..10).map { step ->
+                    width = VIEWPORT - (2 * step).dp
+                    mainClock.advanceTimeByFrame()
+                    state.viewportSize
+                }
+
+            assertTrue(viewports.all { it.height == fullHeight }, "A frame reserved a horizontal lane: $viewports")
+        }
+    }
+
+    @Test
     fun `always visible scrollbars overlay the content (Win+Linux)`() {
         runComposeUiTest {
             assumeTrue(hostOs != OS.MacOS, "The lanes are reserved on macOS")
@@ -575,14 +890,41 @@ class Scrollable2DContainerTest {
     }
 
     @Test
+    fun `an overlay vertical scrollbar keeps the full height and the horizontal one stops before it`() {
+        runComposeUiTest {
+            val visibility = ScrollbarVisibility.WhenScrolling.default()
+            setContent { TaggedScrollbarsContainer(visibility) }
+            waitForIdle()
+
+            onNodeWithTag(VERTICAL_SCROLLBAR_TAG, useUnmergedTree = true).assertHeightIsEqualTo(VIEWPORT)
+            this@runComposeUiTest.onNodeWithTag(HORIZONTAL_SCROLLBAR_TAG, useUnmergedTree = true)
+                .assertWidthIsEqualTo(VIEWPORT - visibility.trackThicknessExpanded)
+        }
+    }
+
+    @Test
+    fun `scrollbars in their own lanes each stop at the lane of the other (macOS only)`() {
+        runComposeUiTest {
+            assumeTrue(hostOs == OS.MacOS, "The lanes are only reserved on macOS")
+            val visibility = ScrollbarVisibility.AlwaysVisible.default()
+            setContent { TaggedScrollbarsContainer(visibility) }
+            waitForIdle()
+
+            val lane = visibility.trackThicknessExpanded
+            onNodeWithTag(VERTICAL_SCROLLBAR_TAG, useUnmergedTree = true).assertHeightIsEqualTo(VIEWPORT - lane)
+            onNodeWithTag(HORIZONTAL_SCROLLBAR_TAG, useUnmergedTree = true).assertWidthIsEqualTo(VIEWPORT - lane)
+        }
+    }
+
+    @Test
     fun `jump to spot at the end of the vertical track reaches the end of long content`() {
         runComposeUiTest {
             val state = Scroll2DState()
             setContent { ScrollbarContainer(state, TrackClickBehavior.JumpToSpot, contentHeight = LONG_CONTENT) }
             waitForIdle()
 
-            // The last pixel of the track. The track leaves the corner free, so it is shorter than the viewport.
-            clickAt(Offset(px(VIEWPORT - 7.dp), px(VIEWPORT - 16.dp) - 1f))
+            // The last pixel of the vertical track.
+            clickAt(Offset(px(VIEWPORT - 7.dp), px(verticalTrackEnd()) - 1f))
 
             assertEquals(state.maxValue.y, state.value.y)
         }
@@ -880,6 +1222,104 @@ class Scrollable2DContainerTest {
         return state
     }
 
+    private fun ComposeUiTest.wheelOverScrollbar(
+        state: Scroll2DState,
+        wheel: ScrollWheel,
+        position: (Float, Float) -> Offset,
+    ): IntOffset {
+        waitForIdle()
+        onNodeWithTag(CONTAINER_TAG).performMouseInput {
+            moveTo(position(width.toFloat(), height.toFloat()))
+            scroll(3f, wheel)
+        }
+        waitForIdle()
+        return state.value
+    }
+
+    private fun assertScrolledVerticallyOnly(moved: IntOffset) {
+        assertTrue(moved.y > 0, "Expected a vertical scroll, but the value is $moved")
+        assertEquals(0, moved.x, "The wheel must not scroll sideways")
+    }
+
+    private fun assertScrolledSidewaysOnly(moved: IntOffset) {
+        assertTrue(moved.x > 0, "Expected a sideways scroll, but the value is $moved")
+        assertEquals(0, moved.y, "The wheel must not scroll vertically")
+    }
+
+    // The scrollbars show only while something scrolls, with no fade, so that one frame shows the change.
+    @Composable
+    private fun hidingStyle(): ScrollbarStyle =
+        styleWith(
+            ScrollbarVisibility.WhenScrolling(
+                trackThickness = 8.dp,
+                trackThicknessExpanded = 14.dp,
+                trackPadding = PaddingValues(2.dp),
+                trackPaddingWithBorder = PaddingValues(2.dp),
+                trackColorAnimationDuration = Duration.ZERO,
+                expandAnimationDuration = Duration.ZERO,
+                thumbColorAnimationDuration = Duration.ZERO,
+                lingerDuration = 1.seconds,
+            )
+        )
+
+    /**
+     * Turns a sideways wheel over the vertical scrollbar, and returns whether the bottom strip, where the horizontal
+     * thumb is, changed. The clock stops before the wheel, so the linger cannot hide the scrollbar before the capture.
+     */
+    private fun ComposeUiTest.sidewaysWheelOverVerticalScrollbarShowsHorizontalThumb(): Boolean {
+        waitForIdle()
+        val before = onNodeWithTag(CONTAINER_TAG).captureToImage().toPixelMap()
+
+        mainClock.autoAdvance = false
+        onNodeWithTag(CONTAINER_TAG).performMouseInput {
+            moveTo(Offset(width - 4f, height / 2f))
+            scroll(3f, ScrollWheel.Horizontal)
+        }
+        mainClock.advanceTimeBy(100)
+        val after = onNodeWithTag(CONTAINER_TAG).captureToImage().toPixelMap()
+
+        // Left of the vertical scrollbar, so that its own reveal on hover does not count.
+        val y = after.height - 4
+        return (0 until after.width - px(20.dp).toInt()).any { x -> after[x, y] != before[x, y] }
+    }
+
+    /**
+     * Stops the clock, starts [animation] in [scope], and lets it run for one second. The wheel that follows comes in
+     * the middle of the animation.
+     */
+    private fun ComposeUiTest.startSlowAnimation(scope: CoroutineScope, animation: suspend () -> Unit): Job {
+        mainClock.autoAdvance = false
+        lateinit var job: Job
+        runOnUiThread { job = scope.launch { animation() } }
+        mainClock.advanceTimeBy(1_000)
+        assertTrue(job.isActive, "The animation must still run when the wheel turns")
+        return job
+    }
+
+    /**
+     * Turns the wheel down and toward the end in one event at [position], as a diagonal trackpad gesture does, and
+     * returns the change of [value].
+     */
+    private fun ComposeUiTest.diagonalWheel(position: (Float, Float) -> Offset, value: () -> IntOffset): IntOffset {
+        waitForIdle()
+        val before = value()
+        onNodeWithTag(CONTAINER_TAG).performMouseInput {
+            moveTo(position(width.toFloat(), height.toFloat()))
+            scroll(Offset(3f, 3f))
+        }
+        waitForIdle()
+        return value() - before
+    }
+
+    /** Turns the wheel down over the horizontal scrollbar, and lets the scroll of the wheel run. */
+    private fun ComposeUiTest.plainWheelOverHorizontalScrollbar() {
+        onNodeWithTag(CONTAINER_TAG).performMouseInput {
+            moveTo(Offset(width / 2f, height - 4f))
+            scroll(3f, ScrollWheel.Vertical)
+        }
+        mainClock.advanceTimeBy(1_000)
+    }
+
     @Composable
     private fun OverlayContainer(
         state: Scroll2DState,
@@ -938,6 +1378,20 @@ class Scrollable2DContainerTest {
         )
 
     @Composable
+    private fun TaggedScrollbarsContainer(visibility: ScrollbarVisibility) {
+        IntUiTheme {
+            Scrollable2DContainer(
+                modifier = Modifier.size(VIEWPORT).testTag(CONTAINER_TAG),
+                horizontalScrollbarModifier = Modifier.testTag(HORIZONTAL_SCROLLBAR_TAG),
+                verticalScrollbarModifier = Modifier.testTag(VERTICAL_SCROLLBAR_TAG),
+                style = styleWith(visibility),
+            ) {
+                Box(Modifier.size(CONTENT_WIDTH, CONTENT_HEIGHT))
+            }
+        }
+    }
+
+    @Composable
     private fun ScrollbarContainer(
         state: Scroll2DState,
         clickBehavior: TrackClickBehavior = TrackClickBehavior.NextPage,
@@ -963,13 +1417,15 @@ class Scrollable2DContainerTest {
         vertical: ScrollState,
         horizontalAdapter: ScrollbarAdapter? = null,
         verticalAdapter: ScrollbarAdapter? = null,
+        hidesScrollbars: Boolean = false,
+        horizontalScrollableState: ScrollableState = horizontal,
     ) {
         IntUiTheme {
             Scrollable2DContainer(
-                horizontalScrollState = horizontal,
+                horizontalScrollState = horizontalScrollableState,
                 verticalScrollState = vertical,
                 modifier = Modifier.size(VIEWPORT).testTag(CONTAINER_TAG),
-                style = opaqueAlwaysVisibleStyle(),
+                style = if (hidesScrollbars) hidingStyle() else opaqueAlwaysVisibleStyle(),
                 horizontalAdapter = horizontalAdapter,
                 verticalAdapter = verticalAdapter,
             ) {
@@ -980,14 +1436,18 @@ class Scrollable2DContainerTest {
         }
     }
 
-    // Points on the scrollbars of a container of the VIEWPORT size. Each lane is 14 dp thick, each track has 2 dp of
-    // padding, and the corner takes 14 dp from the end of each track. At the start of the range, each thumb is at the
-    // start of its track.
+    // Points on the scrollbars of a container of the VIEWPORT size. Each lane is 14 dp thick, and each track has 2 dp
+    // of padding. The corner takes 14 dp from the end of the horizontal track. On macOS, where the always-visible
+    // scrollbars have lanes, it also takes 14 dp from the end of the vertical track. At the start of the range, each
+    // thumb is at the start of its track.
     private fun ComposeUiTest.onVerticalThumb() = Offset(px(VIEWPORT - 7.dp), px(2.dp) + 8f)
 
     private fun ComposeUiTest.onHorizontalThumb() = Offset(px(2.dp) + 8f, px(VIEWPORT - 7.dp))
 
-    private fun ComposeUiTest.nearVerticalTrackEnd() = Offset(px(VIEWPORT - 7.dp), px(VIEWPORT - 16.dp) - 6f)
+    private fun ComposeUiTest.nearVerticalTrackEnd() = Offset(px(VIEWPORT - 7.dp), px(verticalTrackEnd()) - 6f)
+
+    // The end of the vertical track of the always-visible style, inside its padding.
+    private fun verticalTrackEnd(): Dp = if (hostOs == OS.MacOS) VIEWPORT - 16.dp else VIEWPORT - 2.dp
 
     private fun ComposeUiTest.nearHorizontalTrackEnd() = Offset(px(VIEWPORT - 16.dp) - 6f, px(VIEWPORT - 7.dp))
 
@@ -1051,6 +1511,21 @@ class Scrollable2DContainerTest {
         }
     }
 
+    /** Passes every call on to [delegate], and records each call that can change the scroll position. */
+    private class RecordingScrollableState(private val delegate: ScrollableState) : ScrollableState by delegate {
+        val calls = mutableListOf<String>()
+
+        override suspend fun scroll(scrollPriority: MutatePriority, block: suspend ScrollScope.() -> Unit) {
+            calls += "scroll($scrollPriority)"
+            delegate.scroll(scrollPriority, block)
+        }
+
+        override fun dispatchRawDelta(delta: Float): Float {
+            calls += "dispatchRawDelta($delta)"
+            return delegate.dispatchRawDelta(delta)
+        }
+    }
+
     private fun Modifier.recordScrollEventConsumption(consumed: MutableList<Boolean>): Modifier =
         pointerInput(Unit) {
             awaitPointerEventScope {
@@ -1085,11 +1560,15 @@ class Scrollable2DContainerTest {
         const val CONTAINER_TAG = "container"
         const val CONTENT_TAG = "content"
         const val END_CORNER_TAG = "end corner"
+        const val HORIZONTAL_SCROLLBAR_TAG = "horizontal scrollbar"
+        const val VERTICAL_SCROLLBAR_TAG = "vertical scrollbar"
         val VIEWPORT = 200.dp
         val CONTENT_WIDTH = 600.dp
         val CONTENT_HEIGHT = 500.dp
         // Long enough that a jump that scales by the viewport instead of the track stops short of the end.
         val LONG_CONTENT = 15_000.dp
         val BACKGROUND = Color.White
+        val SLOW_ANIMATION = tween<Float>(10_000, easing = LinearEasing)
+        val SLOW_2D_ANIMATION = tween<Offset>(10_000, easing = LinearEasing)
     }
 }

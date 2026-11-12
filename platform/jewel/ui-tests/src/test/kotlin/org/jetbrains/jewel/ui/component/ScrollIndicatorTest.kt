@@ -4,10 +4,12 @@ package org.jetbrains.jewel.ui.component
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.MutatePriority
+import androidx.compose.foundation.ScrollIndicatorState
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.draggable
@@ -44,27 +46,38 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.neverEqualPolicy
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ComposeUiTest
-import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.MouseButton
 import androidx.compose.ui.test.ScrollWheel
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import kotlin.math.abs
+import kotlin.math.sign
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -75,6 +88,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import org.jetbrains.jewel.foundation.modifier.thenIf
+import org.jetbrains.jewel.foundation.scroll.Scroll2DState
+import org.jetbrains.jewel.foundation.scroll.scroll2D
 import org.jetbrains.jewel.foundation.theme.JewelTheme
 import org.jetbrains.jewel.intui.standalone.styling.macOs
 import org.jetbrains.jewel.intui.standalone.styling.tabStripWindowsAndLinuxDark
@@ -95,7 +111,6 @@ import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.Test
 
 @Suppress("LargeClass") // Big test suite is big
-@OptIn(ExperimentalTestApi::class)
 class ScrollIndicatorTest {
     @Test
     fun `draws the indicator over always-visible scrollable content`() {
@@ -262,29 +277,40 @@ class ScrollIndicatorTest {
     }
 
     @Test
-    fun `draws the indicator over a lazy list`() {
+    fun `draws the indicator over a lazy list that it is applied to`() {
         runComposeUiTest {
             lateinit var listState: LazyListState
+            var measureCount = 0
+            var stopLoop by mutableStateOf(false)
 
             setContent {
                 IntUiTheme {
                     val state = rememberLazyListState()
                     listState = state
                     val style = alwaysVisibleStyle()
-                    Box(
-                        Modifier.size(CONTAINER_SIZE)
-                            .background(CONTENT_COLOR)
-                            .testTag(CONTAINER_TAG)
-                            .scrollIndicator(state, style = style)
+                    LazyColumn(
+                        modifier =
+                            Modifier.size(CONTAINER_SIZE)
+                                .background(CONTENT_COLOR)
+                                .testTag(CONTAINER_TAG)
+                                .layout { measurable, constraints ->
+                                    measureCount++
+                                    // The limit ends a remeasure loop, so that a regression fails and does not hang the
+                                    // test.
+                                    if (measureCount >= MEASURE_LOOP_LIMIT) stopLoop = true
+                                    val placeable = measurable.measure(constraints)
+                                    layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+                                }
+                                .thenIf(!stopLoop) { scrollIndicator(state, style = style) },
+                        state = state,
                     ) {
-                        LazyColumn(Modifier.fillMaxWidth(), state = state) {
-                            items(50) { Box(Modifier.fillMaxWidth().height(20.dp).background(CONTENT_COLOR)) }
-                        }
+                        items(50) { Box(Modifier.fillMaxWidth().height(20.dp).background(CONTENT_COLOR)) }
                     }
                 }
             }
             waitForIdle()
 
+            assertTrue(measureCount < 10, "The LazyColumn was measured $measureCount times")
             assertTrue(listState.canScrollForward, "The lazy list should be scrollable")
             assertTrue(hasIndicatorPixels(), "The indicator should draw for lazy layouts too")
         }
@@ -3124,6 +3150,852 @@ class ScrollIndicatorTest {
         }
     }
 
+    @Test
+    fun `in overlay mode the vertical track of a 2D scrollable keeps the full height`() {
+        runComposeUiTest {
+            val state = Scroll2DState()
+            setContent { IntUiTheme { TwoAxisIndicators(state, style = whenScrollingStyle(), keepVisible = true) } }
+            revealIndicators()
+            scrollTo(state, IntOffset(0, Int.MAX_VALUE))
+
+            val image = captureContainer()
+            assertAbout(
+                image.height - px(TRACK_PADDING) - 1,
+                image.lastPaintedRow(image.width - 4),
+                "The end of the thumb",
+            )
+        }
+    }
+
+    @Test
+    fun `in overlay mode the horizontal track of a 2D scrollable stops before the vertical indicator`() {
+        runComposeUiTest {
+            val state = Scroll2DState()
+            setContent { IntUiTheme { TwoAxisIndicators(state, style = whenScrollingStyle(), keepVisible = true) } }
+            revealIndicators()
+            scrollTo(state, IntOffset(Int.MAX_VALUE, 0))
+
+            val image = captureContainer()
+            val expected = image.width - px(EXPANDED_THICKNESS) - px(TRACK_PADDING) - 1
+            assertAbout(expected, image.lastPaintedColumn(image.height - 4), "The end of the thumb")
+        }
+    }
+
+    @Test
+    fun `in overlay mode the horizontal 2D track uses the full width when nothing scrolls vertically`() {
+        runComposeUiTest {
+            val state = Scroll2DState()
+            setContent {
+                IntUiTheme {
+                    TwoAxisIndicators(state, contentHeight = 50.dp, style = whenScrollingStyle(), keepVisible = true)
+                }
+            }
+            revealIndicators()
+            scrollTo(state, IntOffset(Int.MAX_VALUE, 0))
+
+            val image = captureContainer()
+            val expected = image.width - px(TRACK_PADDING) - 1
+            assertAbout(expected, image.lastPaintedColumn(image.height - 4), "The end of the thumb")
+        }
+    }
+
+    @Test
+    fun `in overlay mode the horizontal track of a 2D scrollable stops before the vertical indicator in RTL`() {
+        runComposeUiTest {
+            val state = Scroll2DState()
+            setContent {
+                IntUiTheme {
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                        TwoAxisIndicators(state, style = whenScrollingStyle(), keepVisible = true)
+                    }
+                }
+            }
+            revealIndicators()
+            scrollTo(state, IntOffset(Int.MAX_VALUE, 0))
+
+            val image = captureContainer()
+            val expected = px(EXPANDED_THICKNESS) + px(TRACK_PADDING)
+            assertAbout(expected, image.firstPaintedColumn(image.height - 4), "The end of the thumb")
+        }
+    }
+
+    @Test
+    fun `the horizontal track leaves the corner free in the frame where the vertical axis becomes scrollable`() {
+        runComposeUiTest {
+            assumeTrue(hostOs != OS.MacOS, "On macOS the always-visible indicators have lanes, so no corner overlays")
+            val contentHeight = mutableIntStateOf(50)
+            val state = Scroll2DState(IntOffset(Int.MAX_VALUE, 0))
+            setContent {
+                IntUiTheme {
+                    Box(
+                        Modifier.size(CONTAINER_SIZE)
+                            .background(CONTENT_COLOR)
+                            .testTag(CONTAINER_TAG)
+                            .scrollIndicator2D(state, style = laneStyle())
+                            .scroll2D(state)
+                    ) {
+                        // The height is read only in the measure pass, so a change remeasures without a recomposition.
+                        Box(
+                            Modifier.layout { measurable, _ ->
+                                val width = 600.dp.roundToPx()
+                                val height = contentHeight.intValue.dp.roundToPx()
+                                val placeable = measurable.measure(Constraints.fixed(width, height))
+                                layout(width, height) { placeable.place(0, 0) }
+                            }
+                        )
+                    }
+                }
+            }
+            waitForIdle()
+
+            // Between the end of the horizontal track and the collapsed vertical thumb.
+            val before = captureContainer()
+            val gap = before.width - px(EXPANDED_THICKNESS) until before.width - px(8.dp)
+            assertTrue(
+                gap.all { x -> before[x, before.height - 4] != CONTENT_COLOR },
+                "While only the horizontal axis scrolls, the horizontal thumb should reach into the corner",
+            )
+
+            mainClock.autoAdvance = false
+            contentHeight.intValue = 600
+            // One frame, in which only the measure pass makes the vertical axis scrollable.
+            mainClock.advanceTimeByFrame()
+
+            val image = captureContainer()
+            assertTrue(
+                gap.all { x -> image[x, image.height - 4] == CONTENT_COLOR },
+                "The horizontal thumb should stop before the vertical indicator in the first frame",
+            )
+            assertTrue(
+                (gap.first - px(12.dp) until gap.first).any { x -> image[x, image.height - 4] != CONTENT_COLOR },
+                "The horizontal thumb should still paint just before the corner in the first frame",
+            )
+        }
+    }
+
+    @Test
+    fun `with reserved lanes each track of a 2D scrollable stops at the lane of the other`() {
+        runComposeUiTest {
+            assumeTrue(hostOs == OS.MacOS, "The lanes are only reserved on macOS")
+            val state = Scroll2DState()
+            setContent { IntUiTheme { TwoAxisIndicators(state, style = laneStyle()) } }
+            scrollTo(state, IntOffset(Int.MAX_VALUE, Int.MAX_VALUE))
+
+            val image = captureContainer()
+            val lane = px(EXPANDED_THICKNESS)
+            val padding = px(TRACK_PADDING)
+            assertAbout(
+                image.height - lane - padding - 1,
+                image.lastPaintedRow(image.width - 4),
+                "The end of the thumb",
+            )
+            assertAbout(
+                image.width - lane - padding - 1,
+                image.lastPaintedColumn(image.height - 4),
+                "The end of the thumb",
+            )
+            val cornerIsEmpty =
+                (image.width - lane until image.width).all { x ->
+                    (image.height - lane until image.height).all { y -> image[x, y] == CONTENT_COLOR }
+                }
+            assertTrue(cornerIsEmpty, "The corner between the two lanes should stay empty")
+        }
+    }
+
+    @Test
+    fun `with reserved lanes the vertical 2D track uses the full height when nothing scrolls sideways`() {
+        runComposeUiTest {
+            assumeTrue(hostOs == OS.MacOS, "The lanes are only reserved on macOS")
+            val state = Scroll2DState()
+            setContent { IntUiTheme { TwoAxisIndicators(state, contentWidth = 50.dp, style = laneStyle()) } }
+            scrollTo(state, IntOffset(0, Int.MAX_VALUE))
+
+            val image = captureContainer()
+            assertAbout(
+                image.height - px(TRACK_PADDING) - 1,
+                image.lastPaintedRow(image.width - 4),
+                "The end of the thumb",
+            )
+        }
+    }
+
+    @Test
+    fun `a click on a track of a 2D scrollable scrolls the axis of that track only`() {
+        runComposeUiTest {
+            val state = Scroll2DState()
+            setContent { IntUiTheme { TwoAxisIndicators(state) } }
+            waitForIdle()
+
+            onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                moveTo(Offset(width - 4f, height * 0.6f))
+                press()
+                release()
+            }
+            waitForIdle()
+            assertTrue(state.value.y > 0, "A click on the vertical track should scroll the vertical axis")
+            assertEquals(0, state.value.x, "A click on the vertical track must not scroll the horizontal axis")
+
+            val verticalValue = state.value.y
+            onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                moveTo(Offset(width * 0.6f, height - 4f))
+                press()
+                release()
+            }
+            waitForIdle()
+            assertTrue(state.value.x > 0, "A click on the horizontal track should scroll the horizontal axis")
+            assertEquals(
+                verticalValue,
+                state.value.y,
+                "A click on the horizontal track must not scroll the vertical axis",
+            )
+        }
+    }
+
+    @Test
+    fun `in overlay mode a click on the corner of a 2D scrollable scrolls the vertical axis`() {
+        runComposeUiTest {
+            val state = Scroll2DState()
+            setContent { IntUiTheme { TwoAxisIndicators(state, style = whenScrollingStyle(), keepVisible = true) } }
+            revealIndicators()
+            scrollTo(state, IntOffset.Zero)
+
+            // A collapsed overlay track lets clicks through, as in Swing, so the pointer hovers the corner first.
+            onNodeWithTag(CONTAINER_TAG).performMouseInput { moveTo(Offset(width - 4f, height - 4f)) }
+            waitForIdle()
+            onNodeWithTag(CONTAINER_TAG).performMouseInput { click(Offset(width - 4f, height - 4f)) }
+            waitForIdle()
+
+            assertTrue(state.value.y > 0, "The overlay vertical track covers the corner, so the click should scroll it")
+            assertEquals(0, state.value.x, "A click on the corner must not scroll the horizontal axis")
+        }
+    }
+
+    @Test
+    fun `with reserved lanes a 2D scrollable drops both lanes when the content shrinks to fit`() {
+        runComposeUiTest {
+            assumeTrue(hostOs == OS.MacOS, "The lanes are only reserved on macOS")
+            val state = Scroll2DState()
+            val contentSize = mutableStateOf(DpSize(600.dp, 600.dp))
+            setContent {
+                IntUiTheme {
+                    Box(Modifier.size(WIDE_BOX).scrollIndicator2D(state, style = laneStyle()).scroll2D(state)) {
+                        Box(Modifier.size(contentSize.value))
+                    }
+                }
+            }
+            waitForIdle()
+            val full = IntSize(px(WIDE_BOX.width), px(WIDE_BOX.height))
+            val lane = px(EXPANDED_THICKNESS)
+            val reduced = IntSize(full.width - lane, full.height - lane)
+            assertEquals(reduced, state.viewportSize, "The large content should reserve both lanes")
+
+            // The content fits the node, but not the space that the two lanes leave.
+            contentSize.value = WIDE_BOX - DpSize(4.dp, 4.dp)
+            waitForIdle()
+
+            assertEquals(full, state.viewportSize)
+            assertEquals(IntOffset.Zero, state.maxValue)
+        }
+    }
+
+    @Test
+    fun `with reserved lanes a 2D scrollable keeps the vertical lane that the horizontal lane makes necessary`() {
+        runComposeUiTest {
+            assumeTrue(hostOs == OS.MacOS, "The lanes are only reserved on macOS")
+            val state = Scroll2DState()
+            // The height fits the node, but not the height that the horizontal lane leaves.
+            setContent {
+                IntUiTheme {
+                    TwoAxisIndicators(
+                        state,
+                        contentHeight = WIDE_BOX.height - 5.dp,
+                        style = laneStyle(),
+                        size = WIDE_BOX,
+                    )
+                }
+            }
+            waitForIdle()
+
+            val lane = px(EXPANDED_THICKNESS)
+            assertEquals(IntSize(px(WIDE_BOX.width) - lane, px(WIDE_BOX.height) - lane), state.viewportSize)
+            assertTrue(state.maxValue.y > 0, "The content should scroll vertically, but maxValue is ${state.maxValue}")
+        }
+    }
+
+    @Test
+    fun `with reserved lanes a 2D scrollable that gets narrower reserves no horizontal lane for content that fits`() {
+        runComposeUiTest {
+            assumeTrue(hostOs == OS.MacOS, "The lanes are only reserved on macOS")
+            val state = Scroll2DState()
+            var width by mutableStateOf(CONTAINER_SIZE)
+            setContent {
+                IntUiTheme {
+                    Box(
+                        Modifier.size(width, CONTAINER_SIZE)
+                            .scrollIndicator2D(state, style = alwaysVisibleStyle())
+                            .scroll2D(state)
+                    ) {
+                        Box(Modifier.size(100.dp, 600.dp))
+                    }
+                }
+            }
+
+            val viewports = viewportsWhileShrinking(state) { width = CONTAINER_SIZE - it }
+
+            assertTrue(
+                viewports.all { it.height == px(CONTAINER_SIZE) },
+                "A frame reserved a horizontal lane: $viewports",
+            )
+        }
+    }
+
+    @Test
+    fun `with reserved lanes a 2D scrollable that gets lower reserves no vertical lane for content that fits`() {
+        runComposeUiTest {
+            assumeTrue(hostOs == OS.MacOS, "The lanes are only reserved on macOS")
+            val state = Scroll2DState()
+            var height by mutableStateOf(CONTAINER_SIZE)
+            setContent {
+                IntUiTheme {
+                    Box(
+                        Modifier.size(CONTAINER_SIZE, height)
+                            .scrollIndicator2D(state, style = alwaysVisibleStyle())
+                            .scroll2D(state)
+                    ) {
+                        Box(Modifier.size(600.dp, 100.dp))
+                    }
+                }
+            }
+
+            val viewports = viewportsWhileShrinking(state) { height = CONTAINER_SIZE - it }
+
+            assertTrue(viewports.all { it.width == px(CONTAINER_SIZE) }, "A frame reserved a vertical lane: $viewports")
+        }
+    }
+
+    @Test
+    fun `2D metrics that a layout writes in each measure pass do not remeasure the content in a loop`() {
+        runComposeUiTest {
+            assumeTrue(hostOs == OS.MacOS, "The lanes are only reserved on macOS")
+            // A lazy layout writes its layout info in each measure pass, and each write counts as a change.
+            val layoutInfo = mutableStateOf(0, neverEqualPolicy())
+
+            fun lazyLikeState() =
+                object : ScrollableState by ScrollableState({ 0f }) {
+                    override val scrollIndicatorState: ScrollIndicatorState =
+                        object : ScrollIndicatorState {
+                            override val scrollOffset: Int
+                                get() = layoutInfo.value
+
+                            override val contentSize: Int
+                                get() = layoutInfo.value + 1000
+
+                            override val viewportSize: Int
+                                get() = layoutInfo.value + 100
+                        }
+                }
+
+            val horizontal = lazyLikeState()
+            val vertical = lazyLikeState()
+            var measureCount = 0
+
+            setContent {
+                IntUiTheme {
+                    Box(
+                        Modifier.size(CONTAINER_SIZE)
+                            .scrollIndicator2D(horizontal, vertical, style = alwaysVisibleStyle())
+                            .layout { measurable, constraints ->
+                                measureCount++
+                                // The limit ends a loop, so that a regression fails and does not hang the test.
+                                if (measureCount < MEASURE_LOOP_LIMIT) layoutInfo.value = 0
+                                val placeable = measurable.measure(constraints)
+                                layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+                            }
+                    )
+                }
+            }
+            waitForIdle()
+
+            assertTrue(measureCount < 10, "The content was measured $measureCount times")
+        }
+    }
+
+    @Test
+    fun `with reserved lanes a diagonal wheel whose axes cancel out over a lane consumes the event`() {
+        runComposeUiTest {
+            assumeTrue(hostOs == OS.MacOS, "The lanes are only reserved on macOS")
+            val state = Scroll2DState()
+            val consumedByIndicators = mutableListOf<Boolean>()
+            setContent {
+                IntUiTheme {
+                    Box(Modifier.recordScrollEventConsumption(consumedByIndicators)) {
+                        TwoAxisIndicators(state, style = laneStyle())
+                    }
+                }
+            }
+            scrollTo(state, IntOffset(100, 100))
+            val before = state.value
+
+            onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                moveTo(Offset(width / 2f, height - 2f))
+                scroll(Offset(1f, -1f))
+            }
+            waitForIdle()
+
+            val after = state.value
+            assertTrue(after.x != before.x && after.y != before.y, "The wheel should scroll both axes: $before, $after")
+            assertEquals(listOf(true), consumedByIndicators, "The lane wheel left the event to the parent")
+        }
+    }
+
+    @Test
+    fun `with a reserved lane the wheel consumes the event while an animation holds the scroll`() {
+        runComposeUiTest {
+            assumeTrue(hostOs == OS.MacOS, "The lane is only reserved on macOS")
+            val state = ScrollState(0)
+            val consumedByIndicator = mutableListOf<Boolean>()
+            lateinit var scope: CoroutineScope
+            setContent {
+                scope = rememberCoroutineScope()
+                IntUiTheme {
+                    Box(Modifier.recordScrollEventConsumption(consumedByIndicator)) { AlwaysVisibleIndicator(state) }
+                }
+            }
+            waitForIdle()
+
+            mainClock.autoAdvance = false
+            runOnUiThread {
+                scope.launch { state.animateScrollTo(state.maxValue, tween(10_000, easing = LinearEasing)) }
+            }
+            mainClock.advanceTimeBy(1_000)
+            assertTrue(state.isScrollInProgress, "The animation must hold the scroll when the wheel turns")
+
+            onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                moveTo(Offset(width - 2f, height / 2f))
+                scroll(3f)
+            }
+            mainClock.advanceTimeBy(100)
+
+            assertEquals(listOf(true), consumedByIndicator, "The lane wheel left the event to the parent")
+        }
+    }
+
+    @Test
+    fun `with reserved lanes a plain wheel over the bottom lane of a 2D scrollable scrolls vertically`() {
+        runComposeUiTest {
+            assumeTrue(hostOs == OS.MacOS, "The lanes are only reserved on macOS")
+            val state = Scroll2DState()
+            setContent { IntUiTheme { TwoAxisIndicators(state, style = laneStyle()) } }
+            waitForIdle()
+
+            onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                moveTo(Offset(width / 2f, height - 2f))
+                scroll(3f)
+            }
+            waitForIdle()
+
+            assertTrue(state.value.y > 0, "The wheel should scroll vertically, but the value is ${state.value}")
+            assertEquals(0, state.value.x, "The wheel must not scroll sideways")
+        }
+    }
+
+    @Test
+    fun `with reserved lanes a sideways wheel over the right lane and the corner scrolls sideways`() {
+        runComposeUiTest {
+            assumeTrue(hostOs == OS.MacOS, "The lanes are only reserved on macOS")
+            val state = Scroll2DState()
+            setContent { IntUiTheme { TwoAxisIndicators(state, style = laneStyle()) } }
+            waitForIdle()
+
+            onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                moveTo(Offset(width - 2f, height / 2f))
+                scroll(3f, ScrollWheel.Horizontal)
+            }
+            waitForIdle()
+            val overLane = state.value
+            assertTrue(
+                overLane.x > 0,
+                "Over the right lane, the wheel should scroll sideways, but the value is $overLane",
+            )
+
+            onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                moveTo(Offset(width - 2f, height - 2f))
+                scroll(3f, ScrollWheel.Horizontal)
+            }
+            waitForIdle()
+            assertTrue(state.value.x > overLane.x, "Over the corner, the wheel should scroll sideways: ${state.value}")
+            assertEquals(0, state.value.y, "The wheel must not scroll vertically")
+        }
+    }
+
+    @Test
+    fun `with reserved lanes a sideways wheel over the vertical lane scrolls as over the content in RTL`() {
+        runComposeUiTest {
+            assumeTrue(hostOs == OS.MacOS, "The lanes are only reserved on macOS")
+            val state = Scroll2DState()
+            setContent {
+                IntUiTheme {
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                        TwoAxisIndicators(state, style = laneStyle())
+                    }
+                }
+            }
+            waitForIdle()
+            // From the middle of the range, so that the wheel can scroll either way.
+            val middle = IntOffset(state.maxValue.x / 2, 0)
+
+            fun sidewaysWheelAt(position: (Float, Float) -> Offset): Int {
+                scrollTo(state, middle)
+                onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                    moveTo(position(width.toFloat(), height.toFloat()))
+                    scroll(3f, ScrollWheel.Horizontal)
+                }
+                waitForIdle()
+                return state.value.x - middle.x
+            }
+
+            val overContent = sidewaysWheelAt { width, height -> Offset(width / 2f, height / 2f) }
+            val overLane = sidewaysWheelAt { _, height -> Offset(2f, height / 2f) }
+
+            assertTrue(overContent != 0, "The wheel over the content did not scroll")
+            assertEquals(overContent.sign, overLane.sign, "Over the content: $overContent, over the lane: $overLane")
+            assertEquals(0, state.value.y, "The wheel must not scroll vertically")
+        }
+    }
+
+    @Test
+    fun `a drag of the thumb follows a reversed vertical axis of a 2D scrollable`() {
+        runComposeUiTest {
+            val horizontal = ScrollState(0)
+            val vertical = ScrollState(0)
+            setContent { IntUiTheme { ReversedVerticalTwoAxisIndicators(horizontal, vertical) } }
+            waitForIdle()
+
+            // In a reversed layout, the thumb starts at the bottom, and a drag up scrolls forward.
+            onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                moveTo(Offset(width - 4f, height - 40f))
+                press()
+                moveBy(Offset(0f, -40f))
+                release()
+            }
+            waitForIdle()
+
+            assertTrue(vertical.value > 0, "A drag up should scroll forward, but the value is ${vertical.value}")
+            assertEquals(0, horizontal.value, "A drag of the vertical thumb must not scroll sideways")
+        }
+    }
+
+    @Test
+    fun `a click on the top of a reversed vertical track of a 2D scrollable jumps toward the end`() {
+        runComposeUiTest {
+            val horizontal = ScrollState(0)
+            val vertical = ScrollState(0)
+            setContent { IntUiTheme { ReversedVerticalTwoAxisIndicators(horizontal, vertical) } }
+            waitForIdle()
+
+            onNodeWithTag(CONTAINER_TAG).performMouseInput { click(Offset(width - 4f, 10f)) }
+            waitForIdle()
+
+            assertTrue(
+                vertical.value > vertical.maxValue / 2,
+                "Expected a jump near the end, but it is ${vertical.value}",
+            )
+        }
+    }
+
+    @Test
+    fun `with reserved lanes the wheel over either lane follows a reversed vertical axis`() {
+        runComposeUiTest {
+            assumeTrue(hostOs == OS.MacOS, "The lanes are only reserved on macOS")
+            val horizontal = ScrollState(0)
+            val vertical = ScrollState(0)
+            setContent { IntUiTheme { ReversedVerticalTwoAxisIndicators(horizontal, vertical) } }
+            waitForIdle()
+            // From the middle of the range, so that the wheel can scroll either way.
+            val middle = vertical.maxValue / 2
+
+            fun wheelAt(position: (Float, Float) -> Offset): Int {
+                // The wheel scroll of the previous call holds the state for a short time. See scrollTo.
+                waitUntil { !vertical.isScrollInProgress }
+                runOnIdle { runBlocking { vertical.scrollTo(middle) } }
+                waitForIdle()
+                onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                    moveTo(position(width.toFloat(), height.toFloat()))
+                    scroll(3f)
+                }
+                waitForIdle()
+                return vertical.value - middle
+            }
+
+            val overContent = wheelAt { width, height -> Offset(width / 2f, height / 2f) }
+            val overVerticalLane = wheelAt { width, height -> Offset(width - 2f, height / 2f) }
+            // The bottom lane belongs to the horizontal indicator, but a plain wheel there scrolls the vertical axis.
+            val overHorizontalLane = wheelAt { width, height -> Offset(width / 2f, height - 2f) }
+
+            assertTrue(overContent != 0, "The wheel over the content did not scroll")
+            assertEquals(overContent.sign, overVerticalLane.sign, "Content: $overContent, right: $overVerticalLane")
+            assertEquals(
+                overContent.sign,
+                overHorizontalLane.sign,
+                "Content: $overContent, bottom: $overHorizontalLane",
+            )
+        }
+    }
+
+    @Test
+    fun `a drag of the thumb follows a reversed horizontal axis of a 2D scrollable`() {
+        for (direction in LayoutDirection.entries) {
+            runComposeUiTest {
+                val horizontal = ScrollState(0)
+                val vertical = ScrollState(0)
+                setContent { IntUiTheme { ReversedHorizontalTwoAxisIndicators(horizontal, vertical, direction) } }
+                waitForIdle()
+
+                // A reversed horizontal thumb starts at the end edge: on the right in LTR, on the left in RTL. A drag
+                // toward the other edge scrolls forward.
+                val startsOnTheRight = direction == LayoutDirection.Ltr
+                onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                    moveTo(Offset(if (startsOnTheRight) width - 40f else 40f, height - 4f))
+                    press()
+                    moveBy(Offset(if (startsOnTheRight) -40f else 40f, 0f))
+                    release()
+                }
+                waitForIdle()
+
+                assertTrue(horizontal.value > 0, "$direction: a drag inward should scroll forward: ${horizontal.value}")
+                assertEquals(0, vertical.value, "$direction: a drag of the horizontal thumb must not scroll vertically")
+            }
+        }
+    }
+
+    @Test
+    fun `a click on a reversed horizontal track of a 2D scrollable away from the thumb jumps toward the end`() {
+        for (direction in LayoutDirection.entries) {
+            runComposeUiTest {
+                val horizontal = ScrollState(0)
+                val vertical = ScrollState(0)
+                setContent { IntUiTheme { ReversedHorizontalTwoAxisIndicators(horizontal, vertical, direction) } }
+                waitForIdle()
+
+                // The thumb is at the end edge, so the start edge of the track is the far end of the range.
+                val startsOnTheRight = direction == LayoutDirection.Ltr
+                onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                    click(Offset(if (startsOnTheRight) 10f else width - 10f, height - 4f))
+                }
+                waitForIdle()
+
+                assertTrue(
+                    horizontal.value > horizontal.maxValue / 2,
+                    "$direction: expected a jump near the end, but it is ${horizontal.value}",
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `with reserved lanes a sideways wheel over either lane follows a reversed horizontal axis`() {
+        for (direction in LayoutDirection.entries) {
+            runComposeUiTest {
+                assumeTrue(hostOs == OS.MacOS, "The lanes are only reserved on macOS")
+                val horizontal = ScrollState(0)
+                val vertical = ScrollState(0)
+                setContent { IntUiTheme { ReversedHorizontalTwoAxisIndicators(horizontal, vertical, direction) } }
+                waitForIdle()
+                // From the middle of the range, so that the wheel can scroll either way.
+                val middle = horizontal.maxValue / 2
+
+                fun sidewaysWheelAt(position: (Float, Float) -> Offset): Int {
+                    // The wheel scroll of the previous call holds the state for a short time. See scrollTo.
+                    waitUntil { !horizontal.isScrollInProgress }
+                    runOnIdle { runBlocking { horizontal.scrollTo(middle) } }
+                    waitForIdle()
+                    onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                        moveTo(position(width.toFloat(), height.toFloat()))
+                        scroll(3f, ScrollWheel.Horizontal)
+                    }
+                    waitForIdle()
+                    return horizontal.value - middle
+                }
+
+                val overContent = sidewaysWheelAt { width, height -> Offset(width / 2f, height / 2f) }
+                val overHorizontalLane = sidewaysWheelAt { width, height -> Offset(width / 2f, height - 2f) }
+                // The vertical lane is on the right in LTR, and on the left in RTL.
+                val overVerticalLane = sidewaysWheelAt { width, height ->
+                    Offset(if (direction == LayoutDirection.Ltr) width - 2f else 2f, height / 2f)
+                }
+
+                assertTrue(overContent != 0, "$direction: the wheel over the content did not scroll")
+                assertEquals(
+                    overContent.sign,
+                    overHorizontalLane.sign,
+                    "$direction: content $overContent, bottom lane $overHorizontalLane",
+                )
+                assertEquals(
+                    overContent.sign,
+                    overVerticalLane.sign,
+                    "$direction: content $overContent, vertical lane $overVerticalLane",
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `with reserved lanes a click on the corner of a 2D scrollable does not scroll`() {
+        runComposeUiTest {
+            assumeTrue(hostOs == OS.MacOS, "The lanes are only reserved on macOS")
+            val state = Scroll2DState()
+            setContent { IntUiTheme { TwoAxisIndicators(state, style = laneStyle()) } }
+            waitForIdle()
+
+            onNodeWithTag(CONTAINER_TAG).performMouseInput { click(Offset(width - 4f, height - 4f)) }
+            waitForIdle()
+
+            assertEquals(IntOffset.Zero, state.value)
+        }
+    }
+
+    @Test
+    fun `a drag of the vertical thumb of a 2D scrollable scrolls the vertical axis only`() {
+        runComposeUiTest {
+            val state = Scroll2DState()
+            setContent { IntUiTheme { TwoAxisIndicators(state) } }
+            waitForIdle()
+
+            onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                moveTo(Offset(width - 4f, 10f))
+                press()
+                moveBy(Offset(0f, 40f))
+                release()
+            }
+            waitForIdle()
+
+            assertTrue(state.value.y > 0, "A drag of the vertical thumb should scroll the vertical axis")
+            assertEquals(0, state.value.x, "A drag of the vertical thumb must not scroll the horizontal axis")
+        }
+    }
+
+    @Test
+    fun `a drag of the horizontal thumb of a 2D scrollable scrolls the horizontal axis only`() {
+        runComposeUiTest {
+            val state = Scroll2DState()
+            setContent { IntUiTheme { TwoAxisIndicators(state) } }
+            waitForIdle()
+
+            onNodeWithTag(CONTAINER_TAG).performMouseInput {
+                moveTo(Offset(10f, height - 4f))
+                press()
+                moveBy(Offset(40f, 0f))
+                release()
+            }
+            waitForIdle()
+
+            assertTrue(state.value.x > 0, "A drag of the horizontal thumb should scroll the horizontal axis")
+            assertEquals(0, state.value.y, "A drag of the horizontal thumb must not scroll the vertical axis")
+        }
+    }
+
+    @Test
+    fun `metrics that a layout writes in each measure pass do not remeasure the content in a loop`() {
+        runComposeUiTest {
+            assumeTrue(hostOs == OS.MacOS, "The lane is only reserved on macOS")
+            // A lazy layout writes its layout info in each measure pass, and each write counts as a change.
+            val layoutInfo = mutableStateOf(0, neverEqualPolicy())
+            val state =
+                object : ScrollableState by ScrollableState({ 0f }) {
+                    override val scrollIndicatorState: ScrollIndicatorState =
+                        object : ScrollIndicatorState {
+                            override val scrollOffset: Int
+                                get() = layoutInfo.value
+
+                            override val contentSize: Int
+                                get() = layoutInfo.value + 1000
+
+                            override val viewportSize: Int
+                                get() = layoutInfo.value + 100
+                        }
+                }
+            var measureCount = 0
+
+            setContent {
+                IntUiTheme {
+                    Box(
+                        Modifier.size(CONTAINER_SIZE).scrollIndicator(state, style = alwaysVisibleStyle()).layout {
+                            measurable,
+                            constraints ->
+                            measureCount++
+                            // The limit ends a loop, so that a regression fails and does not hang the test.
+                            if (measureCount < MEASURE_LOOP_LIMIT) layoutInfo.value = 0
+                            val placeable = measurable.measure(constraints)
+                            layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+                        }
+                    )
+                }
+            }
+            waitForIdle()
+
+            assertTrue(measureCount < 10, "The content was measured $measureCount times")
+        }
+    }
+
+    @Composable
+    private fun TwoAxisIndicators(
+        state: Scroll2DState,
+        contentWidth: Dp = 600.dp,
+        contentHeight: Dp = 600.dp,
+        style: ScrollbarStyle = alwaysVisibleStyle(),
+        keepVisible: Boolean = false,
+        size: DpSize = DpSize(CONTAINER_SIZE, CONTAINER_SIZE),
+    ) {
+        Box(
+            Modifier.size(size)
+                .background(CONTENT_COLOR)
+                .testTag(CONTAINER_TAG)
+                .scrollIndicator2D(state, style = style, keepVisible = keepVisible)
+                .scroll2D(state)
+        ) {
+            Box(Modifier.size(contentWidth, contentHeight).background(CONTENT_COLOR))
+        }
+    }
+
+    @Composable
+    private fun ReversedHorizontalTwoAxisIndicators(
+        horizontal: ScrollState,
+        vertical: ScrollState,
+        layoutDirection: LayoutDirection,
+    ) {
+        CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
+            Box(
+                Modifier.size(CONTAINER_SIZE)
+                    .background(CONTENT_COLOR)
+                    .testTag(CONTAINER_TAG)
+                    .scrollIndicator2D(
+                        horizontal,
+                        vertical,
+                        style = alwaysVisibleStyle(),
+                        horizontalReverseLayout = true,
+                    )
+                    .verticalScroll(vertical)
+                    .horizontalScroll(horizontal, reverseScrolling = true)
+            ) {
+                Box(Modifier.size(600.dp).background(CONTENT_COLOR))
+            }
+        }
+    }
+
+    @Composable
+    private fun ReversedVerticalTwoAxisIndicators(horizontal: ScrollState, vertical: ScrollState) {
+        Box(
+            Modifier.size(CONTAINER_SIZE)
+                .background(CONTENT_COLOR)
+                .testTag(CONTAINER_TAG)
+                .scrollIndicator2D(horizontal, vertical, style = alwaysVisibleStyle(), verticalReverseLayout = true)
+                .verticalScroll(vertical, reverseScrolling = true)
+                .horizontalScroll(horizontal)
+        ) {
+            Box(Modifier.size(600.dp).background(CONTENT_COLOR))
+        }
+    }
+
     @Composable
     private fun AlwaysVisibleIndicator(
         state: ScrollState,
@@ -3210,16 +4082,21 @@ class ScrollIndicatorTest {
         }
 
     @Composable
-    private fun alwaysVisibleStyle(clickBehavior: TrackClickBehavior = TrackClickBehavior.JumpToSpot): ScrollbarStyle {
+    private fun alwaysVisibleStyle(
+        clickBehavior: TrackClickBehavior = TrackClickBehavior.JumpToSpot,
+        trackThickness: Dp = 14.dp,
+        trackThicknessExpanded: Dp = trackThickness,
+    ): ScrollbarStyle {
         val base = JewelTheme.scrollbarStyle
-        return remember(base, clickBehavior) {
+        return remember(base, clickBehavior, trackThickness, trackThicknessExpanded) {
             ScrollbarStyle(
                 colors = base.colors,
                 metrics = base.metrics,
                 trackClickBehavior = clickBehavior,
                 scrollbarVisibility =
                     ScrollbarVisibility.AlwaysVisible(
-                        trackThickness = 14.dp,
+                        trackThickness = trackThickness,
+                        trackThicknessExpanded = trackThicknessExpanded,
                         trackPadding = PaddingValues(2.dp),
                         trackPaddingWithBorder = PaddingValues(2.dp),
                         thumbColorAnimationDuration = Duration.ZERO,
@@ -3229,6 +4106,79 @@ class ScrollIndicatorTest {
                     ),
             )
         }
+    }
+
+    @Composable
+    private fun laneStyle(): ScrollbarStyle =
+        alwaysVisibleStyle(trackThickness = 8.dp, trackThicknessExpanded = EXPANDED_THICKNESS)
+
+    /**
+     * Scrolls [state] to [target] once a wheel scroll of the content has ended. A wheel scroll holds the state at
+     * user-input priority for a short time after the last wheel event, and a scroll at the default priority fails while
+     * it does.
+     */
+    private fun ComposeUiTest.scrollTo(state: Scroll2DState, target: IntOffset) {
+        waitForIdle()
+        waitUntil { !state.isScrollInProgress }
+        runBlocking {
+            state.scrollTo(IntOffset(target.x.coerceAtMost(state.maxValue.x), target.y.coerceAtMost(state.maxValue.y)))
+        }
+        waitForIdle()
+    }
+
+    // An overlay indicator shows only while something scrolls, and keepVisible then holds it. The wheel turns on both
+    // axes, because one axis can have nothing to scroll forward.
+    private fun ComposeUiTest.revealIndicators() {
+        waitForIdle()
+        onNodeWithTag(CONTAINER_TAG).performMouseInput {
+            moveTo(center)
+            scroll(1f, ScrollWheel.Vertical)
+            scroll(1f, ScrollWheel.Horizontal)
+        }
+        waitForIdle()
+    }
+
+    private fun ComposeUiTest.captureContainer(): PixelMap = onNodeWithTag(CONTAINER_TAG).captureToImage().toPixelMap()
+
+    private fun PixelMap.lastPaintedRow(x: Int): Int =
+        (height - 1 downTo 0).firstOrNull { y -> this[x, y] != CONTENT_COLOR } ?: -1
+
+    private fun PixelMap.lastPaintedColumn(y: Int): Int =
+        (width - 1 downTo 0).firstOrNull { x -> this[x, y] != CONTENT_COLOR } ?: -1
+
+    private fun PixelMap.firstPaintedColumn(y: Int): Int =
+        (0 until width).firstOrNull { x -> this[x, y] != CONTENT_COLOR } ?: -1
+
+    private fun ComposeUiTest.px(value: Dp): Int = with(density) { value.roundToPx() }
+
+    /** Records, for each wheel event, whether it is consumed when it reaches this node in the Main pass. */
+    private fun Modifier.recordScrollEventConsumption(consumed: MutableList<Boolean>): Modifier =
+        pointerInput(Unit) {
+            awaitPointerEventScope {
+                while (true) {
+                    val event = awaitPointerEvent(PointerEventPass.Main)
+                    if (event.type == PointerEventType.Scroll) consumed += event.changes.first().isConsumed
+                }
+            }
+        }
+
+    /**
+     * Stops the clock and shrinks the node by 2 dp more in each of 10 frames, as a resize drag does. Returns the
+     * viewport of [state] after each frame.
+     */
+    private fun ComposeUiTest.viewportsWhileShrinking(state: Scroll2DState, shrinkBy: (Dp) -> Unit): List<IntSize> {
+        waitForIdle()
+        mainClock.autoAdvance = false
+        return (1..10).map { step ->
+            shrinkBy((2 * step).dp)
+            mainClock.advanceTimeByFrame()
+            state.viewportSize
+        }
+    }
+
+    // A thumb edge can be anti-aliased, so the check allows one pixel either way.
+    private fun assertAbout(expected: Int, actual: Int, what: String) {
+        assertTrue(abs(expected - actual) <= 1, "$what: expected about $expected, but it is $actual")
     }
 
     @Composable
@@ -3266,7 +4216,13 @@ class ScrollIndicatorTest {
         const val CONTAINER_TAG = "indicator-container"
         const val CONTENT_TAG = "indicator-content"
         val CONTAINER_SIZE = 200.dp
+
+        // Not square, so that a lane test fails when the code swaps the two axes.
+        val WIDE_BOX = DpSize(240.dp, 160.dp)
         val TRACK_THICKNESS = 14.dp
+        val EXPANDED_THICKNESS = 14.dp
+        val TRACK_PADDING = 2.dp
         val CONTENT_COLOR = Color.Red
+        const val MEASURE_LOOP_LIMIT = 50
     }
 }
