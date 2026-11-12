@@ -54,6 +54,7 @@ import org.jetbrains.jewel.ui.component.styling.TrackClickBehavior
 import org.jetbrains.jewel.ui.theme.scrollbarStyle
 import org.jetbrains.skiko.OS
 import org.jetbrains.skiko.hostOs
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -91,7 +92,7 @@ class ScrollableContainerTest {
 
     @Test
     fun `content should leave room for vScrollbar when scrollbar is always visible and content can scroll (non-lazy) (macOS only)`() {
-        if (hostOs != OS.MacOS) return
+        assumeTrue("The lanes are only reserved on macOS", hostOs == OS.MacOS)
 
         val scrollState = ScrollState(0)
         rule.setContent {
@@ -181,7 +182,7 @@ class ScrollableContainerTest {
 
     @Test
     fun `content should leave room for vScrollbar when scrollbar is always visible and content can scroll (lazy) (macOS only)`() {
-        if (hostOs != OS.MacOS) return
+        assumeTrue("The lanes are only reserved on macOS", hostOs == OS.MacOS)
 
         val scrollState = LazyListState()
         rule.setContent {
@@ -266,7 +267,7 @@ class ScrollableContainerTest {
 
     @Test
     fun `content should leave room for hScrollbar when scrollbar is always visible and content can scroll (non-lazy) (macOS only)`() {
-        if (hostOs != OS.MacOS) return
+        assumeTrue("The lanes are only reserved on macOS", hostOs == OS.MacOS)
 
         val scrollState = ScrollState(0)
         rule.setContent {
@@ -354,7 +355,7 @@ class ScrollableContainerTest {
 
     @Test
     fun `content should leave room for hScrollbar when scrollbar is always visible and content can scroll (lazy) (macOS only)`() {
-        if (hostOs != OS.MacOS) return
+        assumeTrue("The lanes are only reserved on macOS", hostOs == OS.MacOS)
 
         val scrollState = LazyListState()
         val words = loremIpsum.split(' ').filter { it.isNotBlank() }
@@ -433,7 +434,7 @@ class ScrollableContainerTest {
 
     @Test
     fun `vertical container should make room for the scrollbar when is AlwaysVisible and width is not constrained (macOS only)`() {
-        if (hostOs != OS.MacOS) return
+        assumeTrue("The lanes are only reserved on macOS", hostOs == OS.MacOS)
 
         val scrollState = ScrollState(0)
         val count = mutableIntStateOf(3)
@@ -555,7 +556,7 @@ class ScrollableContainerTest {
 
     @Test
     fun `horizontal container should make room for the scrollbar when is AlwaysVisible and height is not constrained (macOS only)`() {
-        if (hostOs != OS.MacOS) return
+        assumeTrue("The lanes are only reserved on macOS", hostOs == OS.MacOS)
 
         val scrollState = ScrollState(0)
         val count = mutableIntStateOf(3)
@@ -738,7 +739,7 @@ class ScrollableContainerTest {
 
     @Test
     fun `scrolling vertical container should respect width constraints when is AlwaysVisible (macOS only)`() {
-        if (hostOs != OS.MacOS) return
+        assumeTrue("The lanes are only reserved on macOS", hostOs == OS.MacOS)
 
         val scrollState = ScrollState(0)
         val itemWidth = mutableIntStateOf(20)
@@ -1048,7 +1049,7 @@ class ScrollableContainerTest {
 
     @Test
     fun `scrolling horizontal container should respect height constraints when is AlwaysVisible (macOS only)`() {
-        if (hostOs != OS.MacOS) return
+        assumeTrue("The lanes are only reserved on macOS", hostOs == OS.MacOS)
 
         val scrollState = ScrollState(0)
         val itemHeight = mutableIntStateOf(20)
@@ -1534,7 +1535,7 @@ class ScrollableContainerTest {
 
     @Test
     fun `IntrinsicSize Max column is wide enough to fit vertical container with AlwaysVisible scrollbar(macOs only)`() {
-        if (hostOs != OS.MacOS) return
+        assumeTrue("The lanes are only reserved on macOS", hostOs == OS.MacOS)
 
         rule.setContent {
             IntUiTheme {
@@ -1648,7 +1649,7 @@ class ScrollableContainerTest {
 
     @Test
     fun `IntrinsicSize Min column is wide enough to fit vertical container with AlwaysVisible scrollbar (macOs only)`() {
-        if (hostOs != OS.MacOS) return
+        assumeTrue("The lanes are only reserved on macOS", hostOs == OS.MacOS)
 
         rule.setContent {
             IntUiTheme {
@@ -1684,8 +1685,48 @@ class ScrollableContainerTest {
     }
 
     @Test
+    fun `horizontal container reports no intrinsic width inside IntrinsicSize Max column`() {
+        rule.setContent {
+            IntUiTheme {
+                val style by rememberScrollbarStyle(alwaysVisible = false)
+                Column(Modifier.width(IntrinsicSize.Max).testTag("column")) {
+                    Spacer(Modifier.width(50.dp).height(1.dp))
+                    HorizontallyScrollableContainer(
+                        scrollState = rememberScrollState(),
+                        modifier = Modifier.height(100.dp),
+                        style = style,
+                    ) {
+                        Spacer(Modifier.requiredWidth(300.dp).height(1.dp))
+                    }
+                }
+            }
+        }
+        rule.onNodeWithTag("column").assertWidthIsEqualTo(50.dp)
+    }
+
+    @Test
+    fun `horizontal container reports no intrinsic width inside IntrinsicSize Min column`() {
+        rule.setContent {
+            IntUiTheme {
+                val style by rememberScrollbarStyle(alwaysVisible = false)
+                Column(Modifier.width(IntrinsicSize.Min).testTag("column")) {
+                    Spacer(Modifier.width(50.dp).height(1.dp))
+                    HorizontallyScrollableContainer(
+                        scrollState = rememberScrollState(),
+                        modifier = Modifier.height(100.dp),
+                        style = style,
+                    ) {
+                        Spacer(Modifier.requiredWidth(300.dp).height(1.dp))
+                    }
+                }
+            }
+        }
+        rule.onNodeWithTag("column").assertWidthIsEqualTo(50.dp)
+    }
+
+    @Test
     fun `IntrinsicSize Min row is tall enough to fit horizontal container with AlwaysVisible scrollbar (macOs only)`() {
-        if (hostOs != OS.MacOS) return
+        assumeTrue("The lanes are only reserved on macOS", hostOs == OS.MacOS)
 
         rule.setContent {
             IntUiTheme {
