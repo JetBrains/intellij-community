@@ -35,9 +35,7 @@ import java.awt.Point;
 import java.awt.PointerInfo;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 @ApiStatus.Internal
 public abstract class ContentLabel extends BaseLabel {
@@ -147,8 +145,8 @@ public abstract class ContentLabel extends BaseLabel {
       }
       else {
         AWTEvent event = IdeEventQueue.getInstance().getTrueCurrentEvent();
-        if (event instanceof MouseEvent) {
-          point = ((MouseEvent)event).getLocationOnScreen();
+        if (event instanceof MouseEvent mouseEvent) {
+          point = mouseEvent.getLocationOnScreen();
         }
       }
     }
@@ -162,6 +160,7 @@ public abstract class ContentLabel extends BaseLabel {
     List<ContentTabAction> objects = new ArrayList<>();
     fillActions(objects);
     myAdditionalIcons.addAll(ContainerUtil.map(objects, this::createIcon));
+    revalidate();
   }
 
   protected void fillActions(@NotNull List<? super ContentTabAction> actions) {
@@ -203,21 +202,49 @@ public abstract class ContentLabel extends BaseLabel {
   }
 
   boolean hasActiveIcons() {
-    return myAdditionalIcons.stream().anyMatch(icon -> icon.getAvailable());
+    return ContainerUtil.exists(myAdditionalIcons, icon -> icon.getAvailable());
   }
 
+  private @NotNull List<AdditionalIcon> getAvailableIcons(boolean afterText) {
+    return ContainerUtil.filter(myAdditionalIcons, icon -> icon.getAvailable() && icon.getAfterText() == afterText);
+  }
+
+  private boolean isAdditionalIconsOnly() {
+    return StringUtil.isEmptyOrSpaces(getText()) && getIcon() == null;
+  }
+
+  /**
+   * @return the x of the first icon before the text
+   */
+  private int getIconsBeforeTextStart() {
+    return (myUi.getCurrentLayout() instanceof TabContentLayout tabContentLayout
+            ? JBUI.scale(tabContentLayout.getTabHOffsetUnscaled())
+            : 0) + JBUI.scale(ICONS_GAP);
+  }
+
+  /**
+   * @return the sum of the icon widths, each followed by a gap
+   */
+  private static int getIconsWidthWithGaps(@NotNull List<AdditionalIcon> icons) {
+    int iconsGap = JBUI.scale(ICONS_GAP);
+    int width = 0;
+    for (AdditionalIcon icon : icons) {
+      width += icon.getIconWidth() + iconsGap;
+    }
+    return width;
+  }
+
+  /**
+   * Computes the size and the insets only; the icons are positioned in {@link #doLayout()}.
+   */
   @Override
   public Dimension getPreferredSize() {
     final Dimension size = super.getPreferredSize();
 
-    Map<Boolean, List<AdditionalIcon>> map = new HashMap<>();
-    for (AdditionalIcon myAdditionalIcon : myAdditionalIcons) {
-      if (myAdditionalIcon.getAvailable()) {
-        map.computeIfAbsent(myAdditionalIcon.getAfterText(), k -> new SmartList<>()).add(myAdditionalIcon);
-      }
-    }
+    List<AdditionalIcon> iconsBeforeText = getAvailableIcons(false);
+    List<AdditionalIcon> iconsAfterText = getAvailableIcons(true);
 
-    boolean additionalIconsOnly = StringUtil.isEmptyOrSpaces(getText()) && getIcon() == null;
+    boolean additionalIconsOnly = isAdditionalIconsOnly();
     int left = JBUI.scale(DEFAULT_HORIZONTAL_INSET);
     int right = left;
     int iconsGap = JBUI.scale(ICONS_GAP);
@@ -226,36 +253,18 @@ public abstract class ContentLabel extends BaseLabel {
       right = iconsGap;
     }
 
-    if (map.get(false) != null) {
-      int offset = (myUi.getCurrentLayout() instanceof TabContentLayout tabContentLayout
-                    ? JBUI.scale(tabContentLayout.getTabHOffsetUnscaled())
-                    : 0) + iconsGap;
-
-      for (AdditionalIcon icon : map.get(false)) {
-        icon.setX(offset);
-        offset += icon.getIconWidth() + iconsGap;
-      }
-
-      left = offset;
+    if (!iconsBeforeText.isEmpty()) {
+      left = getIconsBeforeTextStart() + getIconsWidthWithGaps(iconsBeforeText);
     }
 
     int rightIconWidth = 0;
-    if (map.get(true) != null) {
+    if (!iconsAfterText.isEmpty()) {
+      rightIconWidth = getIconsWidthWithGaps(iconsAfterText);
       if (additionalIconsOnly) {
-        for (AdditionalIcon icon : map.get(true)) {
-          icon.setX(left + rightIconWidth);
-          rightIconWidth += icon.getIconWidth() + iconsGap;
-        }
         rightIconWidth -= iconsGap;
       }
       else {
         right = iconsGap + JBUIScale.scale(4);
-        int offset = size.width - JBUIScale.scale(4);
-
-        for (AdditionalIcon icon : map.get(true)) {
-          icon.setX(offset + rightIconWidth);
-          rightIconWidth += icon.getIconWidth() + iconsGap;
-        }
       }
     }
 
@@ -266,7 +275,7 @@ public abstract class ContentLabel extends BaseLabel {
       JBInsets insets = JBUI.CurrentTheme.ToolWindow.headerTabLeftRightInsets();
       insets.left = Math.max(left, insets.left);
       myBorder.setBorderInsets(insets);
-      myIconWithInsetsWidth = rightIconWidth + right + left;
+      myIconWithInsetsWidth = rightIconWidth + insets.left + insets.right;
     }
 
     return new Dimension(rightIconWidth + size.width, size.height);
@@ -277,6 +286,37 @@ public abstract class ContentLabel extends BaseLabel {
       if (icon.getAvailable()) {
         icon.paintIcon(this, g);
       }
+    }
+  }
+
+  @Override
+  public void doLayout() {
+    super.doLayout();
+    layoutAdditionalIcons();
+  }
+
+  /**
+   * Positions the icons: the icons before the text go from the left edge, the icons after the text follow the text.
+   */
+  private void layoutAdditionalIcons() {
+    int iconsGap = JBUI.scale(ICONS_GAP);
+
+    List<AdditionalIcon> iconsBeforeText = getAvailableIcons(false);
+    int x = iconsBeforeText.isEmpty() ? iconsGap : getIconsBeforeTextStart();
+    for (AdditionalIcon icon : iconsBeforeText) {
+      icon.setX(x);
+      x += icon.getIconWidth() + iconsGap;
+    }
+
+    List<AdditionalIcon> iconsAfterText = getAvailableIcons(true);
+    if (iconsAfterText.isEmpty()) return;
+
+    if (!isAdditionalIconsOnly()) {
+      x = super.getPreferredSize().width - JBUIScale.scale(4);
+    }
+    for (AdditionalIcon icon : iconsAfterText) {
+      icon.setX(x);
+      x += icon.getIconWidth() + iconsGap;
     }
   }
 

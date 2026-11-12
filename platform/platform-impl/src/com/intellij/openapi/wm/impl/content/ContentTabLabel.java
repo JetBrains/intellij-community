@@ -17,17 +17,25 @@ import com.intellij.openapi.keymap.KeymapUtil;
 import com.intellij.openapi.ui.popup.ActiveIcon;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.util.NlsContexts;
+import com.intellij.openapi.util.registry.Registry;
 import com.intellij.openapi.wm.ToolWindow;
 import com.intellij.openapi.wm.impl.content.tabActions.ContentTabAction;
+import com.intellij.toolWindow.ToolWindowDragHelper;
+import com.intellij.toolWindow.ToolWindowHeader;
+import com.intellij.ui.ColorUtil;
+import com.intellij.ui.ComponentUtil;
 import com.intellij.ui.EngravedTextGraphics;
 import com.intellij.ui.Gray;
 import com.intellij.ui.LayeredIcon;
 import com.intellij.ui.content.Content;
 import com.intellij.ui.content.ContentManager;
 import com.intellij.ui.scale.JBUIScale;
+import com.intellij.util.MathUtil;
 import com.intellij.util.concurrency.EdtScheduler;
 import com.intellij.util.ui.JBUI;
+import com.intellij.util.ui.UIUtil;
 import com.intellij.util.ui.UIUtilities;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 
 import javax.swing.Icon;
@@ -37,11 +45,15 @@ import java.awt.Color;
 import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.FontMetrics;
+import java.awt.GradientPaint;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.Rectangle;
 import java.awt.Toolkit;
 import java.awt.event.InputEvent;
 import java.awt.event.MouseEvent;
+import java.awt.geom.Area;
+import java.awt.image.BufferedImage;
 import java.util.List;
 
 public class ContentTabLabel extends ContentLabel {
@@ -53,6 +65,7 @@ public class ContentTabLabel extends ContentLabel {
   private final TabContentLayout myLayout;
 
   private @NlsContexts.Label String myText;
+  private boolean myPaintingDragImage;
 
   @Override
   protected void handleMouseClick(@NotNull MouseEvent e) {
@@ -136,6 +149,8 @@ public class ContentTabLabel extends ContentLabel {
     myContent.addPropertyChangeListener(event -> {
       final String property = event.getPropertyName();
       if (Content.IS_CLOSABLE.equals(property)) {
+        // the close icon availability affects the size and the icon positions
+        revalidate();
         repaint();
       }
       if (Content.PROP_PINNED.equals(property)) {
@@ -146,6 +161,89 @@ public class ContentTabLabel extends ContentLabel {
       SwingUtilities.invokeLater(this::updateCloseIcon);
     }
     setMaximumSize(new Dimension(MAX_WIDTH, getMaximumSize().height));
+  }
+
+  /**
+   * The tab can be partially scrolled out of the tabs area of the {@link TabContentLayout}:
+   * only the part inside the area is painted, and the edges cut by the area are faded out, as in the editor tabs.
+   */
+  @Override
+  public void paint(Graphics g) {
+    Rectangle visibleRect = myPaintingDragImage ? null : myLayout.getVisibleTabRect(this);
+    if (visibleRect == null) {
+      super.paint(g);
+      return;
+    }
+    if (visibleRect.isEmpty()) return;
+
+    Graphics2D g2d = (Graphics2D)g.create();
+    try {
+      g2d.clipRect(visibleRect.x, visibleRect.y, visibleRect.width, visibleRect.height);
+      super.paint(g2d);
+      paintFadeout(g2d, visibleRect);
+    }
+    finally {
+      g2d.dispose();
+    }
+  }
+
+  /**
+   * @return the image of the whole tab to show during the drag, also when the tab is partially scrolled out of the tabs area
+   */
+  @ApiStatus.Internal
+  public @NotNull BufferedImage createDragImage() {
+    myPaintingDragImage = true;
+    try {
+      return ToolWindowDragHelper.Companion.createThumbnailDragImage(this, -1);
+    }
+    finally {
+      myPaintingDragImage = false;
+    }
+  }
+
+  /**
+   * The part of the tab scrolled out of the tabs area, or covered by the tabs scroll bar, does not receive the mouse events.
+   */
+  @Override
+  public boolean contains(int x, int y) {
+    return super.contains(x, y) && myLayout.isTabAreaPoint(this, x, y);
+  }
+
+  /**
+   * Fades out the whole tab, with its background, into the header background at the edges cut by the tabs area,
+   * as the editor tabs do in the Islands theme, see {@link com.intellij.ui.tabs.impl.TabLabel#paintFadeout}.
+   * The tab background is not used: the tab painter can paint it as a shape smaller than the tab, for example, a rounded one.
+   */
+  private void paintFadeout(@NotNull Graphics2D g, @NotNull Rectangle visibleRect) {
+    int fadeoutWidth = Math.min(visibleRect.width, JBUI.scale(MathUtil.clamp(Registry.intValue("ide.editor.tabs.fadeout.width", 10), 1, 200)));
+    Color background = getFadeoutBackground();
+    Color transparent = ColorUtil.withAlpha(background, 0.0);
+    int height = getHeight();
+
+    // the scroll bar is painted under the tabs, so the fadeout must not cover it
+    Rectangle scrollBarRect = myLayout.getShownScrollBarRect(this);
+    if (scrollBarRect != null) {
+      Area fadeoutArea = new Area(visibleRect);
+      fadeoutArea.subtract(new Area(scrollBarRect));
+      g.clip(fadeoutArea);
+    }
+
+    if (visibleRect.x > 0) {
+      int x = visibleRect.x;
+      g.setPaint(new GradientPaint(x, 0, background, x + fadeoutWidth, 0, transparent));
+      g.fillRect(x, 0, fadeoutWidth, height);
+    }
+    int visibleRight = visibleRect.x + visibleRect.width;
+    if (visibleRight < getWidth()) {
+      int x = visibleRight - fadeoutWidth;
+      g.setPaint(new GradientPaint(x, 0, transparent, visibleRight, 0, background));
+      g.fillRect(x, 0, fadeoutWidth, height);
+    }
+  }
+
+  private @NotNull Color getFadeoutBackground() {
+    ToolWindowHeader header = ComponentUtil.getParentOfType(ToolWindowHeader.class, this);
+    return header != null ? header.getHeaderBackground() : UIUtil.getBgFillColor(this);
   }
 
   @Override

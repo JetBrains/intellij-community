@@ -8,6 +8,7 @@ import com.intellij.ide.ui.UISettings;
 import com.intellij.openapi.actionSystem.ActionPlaces;
 import com.intellij.openapi.actionSystem.ActionToolbar;
 import com.intellij.openapi.actionSystem.AnAction;
+import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.impl.InternalUICustomization;
 import com.intellij.openapi.ui.popup.JBPopup;
 import com.intellij.openapi.ui.popup.JBPopupFactory;
@@ -19,39 +20,45 @@ import com.intellij.ui.ExperimentalUI;
 import com.intellij.ui.MouseDragHelper;
 import com.intellij.ui.UIBundle;
 import com.intellij.ui.awt.RelativePoint;
+import com.intellij.ui.components.JBScrollPane;
+import com.intellij.ui.components.TabsScrollBar;
 import com.intellij.ui.content.Content;
 import com.intellij.ui.content.ContentManager;
 import com.intellij.ui.content.ContentManagerEvent;
 import com.intellij.ui.content.TabbedContent;
+import com.intellij.ui.hover.HoverListener;
 import com.intellij.ui.paint.PaintUtil;
 import com.intellij.ui.paint.RectanglePainter;
 import com.intellij.ui.scale.JBUIScale;
 import com.intellij.ui.tabs.JBTabPainter;
 import com.intellij.ui.tabs.JBTabsPosition;
 import com.intellij.ui.tabs.impl.MorePopupAware;
+import com.intellij.ui.tabs.impl.singleRow.ScrollableSingleRowLayout;
 import com.intellij.util.ObjectUtils;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.ui.BaseButtonBehavior;
 import com.intellij.util.ui.JBUI;
+import com.intellij.util.ui.MouseEventAdapter;
+import com.intellij.util.ui.UIUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.ScrollPaneConstants;
+import java.awt.Adjustable;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
-import java.awt.Insets;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
+import java.awt.event.InputEvent;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 
@@ -68,8 +75,25 @@ class TabContentLayout extends ContentLayout implements MorePopupAware {
 
   List<AnAction> doubleClickActions = new ArrayList<>();
 
+  // the tabs that do not fit are scrolled, as in the editor tabs, see ScrollableSingleRowLayout
+  private final TabsScrollBar scrollBar = new TabsScrollBar(Adjustable.HORIZONTAL);
+  // this scroll pane is not shown, it only handles the mouse wheel events and updates the scroll bar model
+  private final JBScrollPane fakeScrollPane =
+    new JBScrollPane(ScrollPaneConstants.VERTICAL_SCROLLBAR_ALWAYS, ScrollPaneConstants.HORIZONTAL_SCROLLBAR_ALWAYS);
+  private int scrollOffset;
+  private boolean isScrollBarUpdating;
+  private boolean isScrollBarOn;
+  private boolean isMouseInsideTabs;
+  /**
+   * The area of the tab component where the tabs are shown, or {@code null} if all the tabs fit.
+   * The parts of the tabs outside the area are not painted.
+   */
+  private @Nullable Rectangle tabsArea;
+
   TabContentLayout(@NotNull ToolWindowContentUi ui) {
     super(ui);
+
+    initScrolling(ui.getTabComponent());
 
     BaseButtonBehavior behavior = new BaseButtonBehavior(ui.getTabComponent(), (Void)null) {
       @Override
@@ -98,11 +122,23 @@ class TabContentLayout extends ContentLayout implements MorePopupAware {
     dropOverPlaceholder = new JLabel() {
       @Override
       public void paint(Graphics g) {
-        g.setColor(JBUI.CurrentTheme.DragAndDrop.Area.BACKGROUND);
-        Integer arc = getDropRoundValue();
-        int offsetTop = arc == null ? 0 : JBUI.scale(6);
-        int offsetBottom = arc == null ? 0 : offsetTop * 2 + JBUI.scale(1);
-        RectanglePainter.FILL.paint((Graphics2D)g, 0, offsetTop, getWidth(), getHeight() - offsetBottom, arc);
+        Rectangle visibleRect = getVisibleTabRect(this);
+        if (visibleRect != null && visibleRect.isEmpty()) return;
+
+        Graphics2D g2d = (Graphics2D)g.create();
+        try {
+          if (visibleRect != null) {
+            g2d.clipRect(visibleRect.x, visibleRect.y, visibleRect.width, visibleRect.height);
+          }
+          g2d.setColor(JBUI.CurrentTheme.DragAndDrop.Area.BACKGROUND);
+          Integer arc = getDropRoundValue();
+          int offsetTop = arc == null ? 0 : JBUI.scale(6);
+          int offsetBottom = arc == null ? 0 : offsetTop * 2 + JBUI.scale(1);
+          RectanglePainter.FILL.paint(g2d, 0, offsetTop, getWidth(), getHeight() - offsetBottom, arc);
+        }
+        finally {
+          g2d.dispose();
+        }
       }
 
       @Override
@@ -115,6 +151,101 @@ class TabContentLayout extends ContentLayout implements MorePopupAware {
     for (int i = 0; i < contentManager.getContentCount(); i++) {
       contentAdded(new ContentManagerEvent(this, contentManager.getContent(i), i));
     }
+  }
+
+  private void initScrolling(@NotNull JPanel tabComponent) {
+    fakeScrollPane.setVerticalScrollBar(scrollBar);
+    fakeScrollPane.setHorizontalScrollBar(scrollBar);
+    fakeScrollPane.setVisible(true);
+    fakeScrollPane.setBounds(0, 0, 0, 0);
+    // the scroll components are added to the tab component, but must not affect its preferred size
+    fakeScrollPane.setPreferredSize(new Dimension());
+    scrollBar.setPreferredSize(new Dimension());
+
+    scrollBar.getModel().addChangeListener(e -> {
+      if (isScrollBarUpdating || scrollBar.getValue() == scrollOffset) return;
+      scrollOffset = scrollBar.getValue();
+      layout();
+      tabComponent.repaint();
+    });
+
+    if (!ApplicationManager.getApplication().isHeadlessEnvironment()) {
+      tabComponent.addMouseWheelListener(event -> {
+        if (tabsArea == null || !ui.isCurrent(this)) return;
+        // the vertical wheel scrolls the tabs horizontally
+        int modifiers = UIUtil.getAllModifiers(event) | InputEvent.SHIFT_DOWN_MASK;
+        MouseEvent e = MouseEventAdapter.convert(event, fakeScrollPane, event.getID(), event.getWhen(), modifiers, event.getX(), event.getY());
+        MouseEventAdapter.redispatch(e, fakeScrollPane);
+      });
+    }
+
+    new HoverListener() {
+      @Override
+      public void mouseEntered(@NotNull Component component, int x, int y) {
+        isMouseInsideTabs = true;
+        toggleScrollBar(true);
+      }
+
+      @Override
+      public void mouseMoved(@NotNull Component component, int x, int y) {
+        toggleScrollBar(true);
+      }
+
+      @Override
+      public void mouseExited(@NotNull Component component) {
+        isMouseInsideTabs = false;
+        toggleScrollBar(scrollBar.getValueIsAdjusting());
+      }
+    }.addTo(tabComponent);
+  }
+
+  private void toggleScrollBar(boolean isOn) {
+    if (isOn == isScrollBarOn) return;
+    isScrollBarOn = isOn;
+    scrollBar.toggle(isOn);
+    if (tabsArea != null) {
+      // the fadeout of the tabs depends on the scroll bar state, see getShownScrollBarRect
+      ui.getTabComponent().repaint();
+    }
+  }
+
+  /**
+   * @return the bounds of the tabs scroll bar in the coordinates of the {@code tab}, or {@code null} if the scroll bar is not shown
+   */
+  @Nullable Rectangle getShownScrollBarRect(@NotNull Component tab) {
+    if (tabsArea == null || !isScrollBarOn || tab.getParent() != ui.getTabComponent() || !ui.isCurrent(this)) return null;
+
+    Rectangle bounds = scrollBar.getBounds();
+    bounds.translate(-tab.getX(), -tab.getY());
+    return bounds;
+  }
+
+  /**
+   * @return the part of the {@code tab} inside the tabs area in the coordinates of the tab:
+   * {@code null} if the tab is not clipped, an empty rectangle if the tab is scrolled out of the area
+   */
+  @Nullable Rectangle getVisibleTabRect(@NotNull Component tab) {
+    Rectangle area = tabsArea;
+    if (area == null || tab.getParent() != ui.getTabComponent() || !ui.isCurrent(this)) return null;
+
+    Rectangle bounds = tab.getBounds();
+    int left = Math.max(bounds.x, area.x);
+    int right = Math.min(bounds.x + bounds.width, area.x + area.width);
+    if (left == bounds.x && right == bounds.x + bounds.width) return null;
+    if (right <= left) return new Rectangle();
+    return new Rectangle(left - bounds.x, 0, right - left, bounds.height);
+  }
+
+  /**
+   * @return whether the point of the {@code tab} is inside the tabs area and is not covered by the tabs scroll bar
+   */
+  boolean isTabAreaPoint(@NotNull Component tab, int x, int y) {
+    Rectangle area = tabsArea;
+    if (area == null || tab.getParent() != ui.getTabComponent() || !ui.isCurrent(this)) return true;
+
+    int parentX = tab.getX() + x;
+    int parentY = tab.getY() + y;
+    return parentX >= area.x && parentX < area.x + area.width && !scrollBar.getBounds().contains(parentX, parentY);
   }
 
   private static @Nullable Integer getDropRoundValue() {
@@ -160,7 +291,7 @@ class TabContentLayout extends ContentLayout implements MorePopupAware {
     if (offset == null) {
       return null;
     }
-    List<? extends ContentTabLabel> hiddenTabs = ContainerUtil.filter(this.tabs, tab -> tab.getWidth() == 0);
+    List<ContentTabLabel> hiddenTabs = lastLayout.hiddenTabs;
     final List<Content> contentsToShow = ContainerUtil.map(hiddenTabs, ContentTabLabel::getContent);
     final SelectContentStep step = new SelectContentStep(contentsToShow);
     RelativePoint point = new RelativePoint(ui.getTabComponent(), offset);
@@ -189,17 +320,21 @@ class TabContentLayout extends ContentLayout implements MorePopupAware {
     int tabsStart = data.eachX;
 
     boolean toolbarUpdateNeeded = false;
+    Rectangle newTabsArea = null;
     if (manager.getContentCount() != 0) {
       Content selected = manager.getSelectedContent();
       if (selected == null) {
         selected = manager.getContents()[0];
       }
+      data.selectedContent = selected;
 
       if (lastLayout != null &&
           (idLabel == null || idLabel.isValid()) &&
           lastLayout.layoutSize.equals(bounds.getSize()) &&
           lastLayout.contentCount == manager.getContentCount() &&
           lastLayout.toolbarWidth == data.toolbarWidth &&
+          lastLayout.selectedContent == selected &&
+          lastLayout.scrollOffset == scrollOffset &&
           ContainerUtil.all(tabs, Component::isValid)) {
         for (ContentTabLabel each : tabs) {
           if (each.getContent() == selected && each.getBounds().width != 0) {
@@ -208,76 +343,56 @@ class TabContentLayout extends ContentLayout implements MorePopupAware {
         }
       }
 
-      ArrayList<JLabel> toLayout = new ArrayList<>();
-      Collection<JLabel> toDrop = new HashSet<>();
-
-      for (JLabel eachTab : tabs) {
-        final Dimension eachSize = eachTab.getPreferredSize();
-        data.requiredWidth += eachSize.width;
-        toLayout.add(eachTab);
-      }
-
+      List<JLabel> toLayout = new ArrayList<>(tabs);
       if (ui.dropOverIndex != -1 && !isSingleContentView) {
-        data.requiredWidth += ui.dropOverWidth;
         int index = Math.min(toLayout.size(), Math.max(0, ui.dropOverIndex - 1));
         toLayout.add(index, dropOverPlaceholder);
       }
 
-      data.toFitWidth = bounds.getSize().width - data.toolbarWidth - data.eachX;
-
-      final ContentTabLabel selectedTab = contentToTabs.get(selected);
-      while (true) {
-        if (data.requiredWidth <= data.toFitWidth) break;
-        if (toLayout.size() <= 1) break;
-
-        JLabel firstLabel = toLayout.get(0);
-        JLabel lastLabel = toLayout.get(toLayout.size() - 1);
-        JLabel labelToDrop;
-        if (firstLabel != selectedTab && firstLabel != dropOverPlaceholder) {
-          labelToDrop = firstLabel;
-        }
-        else if (lastLabel != selectedTab && lastLabel != dropOverPlaceholder) {
-          labelToDrop = lastLabel;
-        }
-        else {
-          break;
-        }
-        data.requiredWidth -= (labelToDrop.getPreferredSize().width + 1);
-        toDrop.add(labelToDrop);
-        toLayout.remove(labelToDrop);
-      }
-
-      boolean reachedBounds = false;
-      TabsDrawMode toDrawTabs = isToDrawTabs();
+      Map<JLabel, Integer> widths = new HashMap<>();
       for (JLabel each : toLayout) {
-        if (toDrawTabs == TabsDrawMode.HIDE) {
+        int width = each.getPreferredSize().width;
+        widths.put(each, width);
+        data.requiredWidth += width;
+      }
+      data.toFitWidth = Math.max(0, bounds.width - data.toolbarWidth - tabsStart);
+
+      if (isToDrawTabs() == TabsDrawMode.HIDE) {
+        scrollOffset = 0;
+        for (JLabel each : toLayout) {
           each.setBounds(0, 0, 0, 0);
-          continue;
         }
-        data.eachY = 0;
-        final Dimension eachSize = each.getPreferredSize();
-        if (data.eachX + eachSize.width < data.toFitWidth + tabsStart) {
-          each.setBounds(data.eachX, data.eachY, eachSize.width, bounds.height - data.eachY);
-          data.eachX += eachSize.width;
+      }
+      else {
+        if (data.requiredWidth > data.toFitWidth) {
+          newTabsArea = new Rectangle(tabsStart, 0, data.toFitWidth, bounds.height);
+          boolean isSelectionChanged = lastLayout == null || lastLayout.selectedContent != selected;
+          boolean isUserScrolling = isMouseInsideTabs || scrollBar.getValueIsAdjusting();
+          if (isSelectionChanged || !isUserScrolling) {
+            scrollToTab(toLayout, widths, contentToTabs.get(selected), data.toFitWidth);
+          }
+          scrollOffset = Math.clamp(scrollOffset, 0, data.requiredWidth - data.toFitWidth);
         }
         else {
-          if (!reachedBounds) {
-            final int width = bounds.width - data.eachX - data.toolbarWidth;
-            each.setBounds(data.eachX, data.eachY, width, bounds.height - data.eachY);
-            data.eachX += width;
-          }
-          else {
-            each.setBounds(0, 0, 0, 0);
-          }
-          reachedBounds = true;
+          scrollOffset = 0;
+        }
+
+        // the tabs keep their preferred widths, the tabs outside the tabs area are clipped
+        int x = tabsStart - scrollOffset;
+        for (JLabel each : toLayout) {
+          int width = widths.get(each);
+          each.setBounds(x, data.eachY, width, bounds.height - data.eachY);
+          x += width;
+        }
+        data.eachX = tabsStart + Math.min(data.requiredWidth, data.toFitWidth);
+
+        if (newTabsArea != null) {
+          Rectangle area = newTabsArea;
+          data.hiddenTabs = ContainerUtil.filter(tabs, tab -> isHiddenTab(tab, area));
         }
       }
 
-      for (JLabel each : toDrop) {
-        each.setBounds(0, 0, 0, 0);
-      }
-
-      if (toDrop.isEmpty()) {
+      if (data.hiddenTabs.isEmpty()) {
         toolbarUpdateNeeded = lastLayout != null && lastLayout.morePopupOffset != null;
         data.morePopupOffset = null;
       }
@@ -286,6 +401,11 @@ class TabContentLayout extends ContentLayout implements MorePopupAware {
         data.morePopupOffset = new Point(data.eachX + data.toolbarWidth + MORE_ICON_BORDER, bounds.height);
       }
     }
+    else {
+      scrollOffset = 0;
+    }
+    data.scrollOffset = scrollOffset;
+    updateScrollBar(newTabsArea, data.requiredWidth);
 
     // Tab toolbar is positioned at the end.
     ActionToolbar tabToolbar = ui.getTabToolbar();
@@ -303,15 +423,59 @@ class TabContentLayout extends ContentLayout implements MorePopupAware {
     }
   }
 
+  /**
+   * Changes the scroll offset so that the {@code tab} is visible; the left side of the tab is visible if the tab is wider than the area.
+   */
+  private void scrollToTab(@NotNull List<JLabel> labels, @NotNull Map<JLabel, Integer> widths, @Nullable JLabel tab, int areaWidth) {
+    int tabStart = 0;
+    for (JLabel each : labels) {
+      int width = widths.get(each);
+      if (each == tab) {
+        if (tabStart < scrollOffset || width > areaWidth) {
+          scrollOffset = tabStart;
+        }
+        else if (tabStart + width > scrollOffset + areaWidth) {
+          scrollOffset = tabStart + width - areaWidth;
+        }
+        return;
+      }
+      tabStart += width;
+    }
+  }
+
+  /**
+   * @return whether the tab is not entirely inside the tabs area, see {@link ScrollableSingleRowLayout#isTabHidden}
+   */
+  private static boolean isHiddenTab(@NotNull JLabel tab, @NotNull Rectangle tabsArea) {
+    int deadzone = JBUI.scale(ScrollableSingleRowLayout.DEADZONE_FOR_DECLARE_TAB_HIDDEN);
+    return tab.getX() < tabsArea.x - deadzone || tab.getX() + tab.getWidth() > tabsArea.x + tabsArea.width + deadzone;
+  }
+
+  private void updateScrollBar(@Nullable Rectangle newTabsArea, int requiredWidth) {
+    tabsArea = newTabsArea;
+    isScrollBarUpdating = true;
+    try {
+      if (newTabsArea == null) {
+        scrollBar.setBounds(0, 0, 0, 0);
+        scrollBar.getModel().setRangeProperties(0, 0, 0, 0, false);
+      }
+      else {
+        // the scroll bar is placed over the tabs, as in JBTabsImpl
+        scrollBar.setBounds(newTabsArea.x, 1, newTabsArea.width, TabsScrollBar.THICKNESS);
+        scrollBar.getModel().setRangeProperties(scrollOffset, newTabsArea.width, 0, requiredWidth, scrollBar.getValueIsAdjusting());
+      }
+    }
+    finally {
+      isScrollBarUpdating = false;
+    }
+  }
+
   @Override
   public int getMinimumWidth() {
-    int result = 0;
+    int result = getTabLayoutStart();
     if (idLabel != null && isIdVisible()) {
+      // the preferred size already includes the insets of the label
       result += idLabel.getPreferredSize().width;
-      Insets insets = idLabel.getInsets();
-      if (insets != null) {
-        result += insets.left + insets.right;
-      }
     }
 
     ContentManager contentManager = ui.getContentManager();
@@ -320,6 +484,7 @@ class TabContentLayout extends ContentLayout implements MorePopupAware {
       selected = contentManager.getContents()[0];
     }
 
+    // in the New UI, the tabs that do not fit are scrolled, so no tab must fit
     if (!ExperimentalUI.isNewUI()) {
       if (selected != null) {
         ContentTabLabel label = contentToTabs.get(selected);
@@ -345,7 +510,7 @@ class TabContentLayout extends ContentLayout implements MorePopupAware {
       return TabsDrawMode.PAINT_ALL;
     }
     else if (size == 1) {
-      ContentTabLabel tabLabel = tabs.get(0);
+      ContentTabLabel tabLabel = tabs.getFirst();
       Content content = tabLabel.getContent();
       if (!StringUtil.isEmptyOrSpaces(content.getToolwindowTitle())) {
         if (Boolean.TRUE.equals(content.getUserData(Content.SIMPLIFIED_TAB_RENDERING_KEY))) return TabsDrawMode.PAINT_SIMPLIFIED;
@@ -370,6 +535,9 @@ class TabContentLayout extends ContentLayout implements MorePopupAware {
     public int eachY;
     public int contentCount;
     public int toolbarWidth;
+    @Nullable Content selectedContent;
+    int scrollOffset;
+    @NotNull List<ContentTabLabel> hiddenTabs = List.of();
 
     LayoutData(ToolWindowContentUi ui) {
       layoutSize = ui.getTabComponent().getSize();
@@ -390,6 +558,10 @@ class TabContentLayout extends ContentLayout implements MorePopupAware {
     if (toDrawTabs == TabsDrawMode.HIDE) return;
 
     PaintUtil.useCopy(g, g2d -> {
+      Rectangle area = tabsArea;
+      if (area != null) {
+        g2d.clipRect(area.x, area.y, area.width, area.height);
+      }
       for (ContentTabLabel each : tabs) {
         //TODO set borderThickness
         int borderThickness = JBUIScale.scale(1);
@@ -440,14 +612,18 @@ class TabContentLayout extends ContentLayout implements MorePopupAware {
     }
 
     ui.connectTabToolbar();
+
+    // the scroll components go after the tabs, so the indices of the tabs in the tab component do not change
+    tabComponent.add(fakeScrollPane);
+    tabComponent.add(scrollBar);
   }
 
   @Override
   public void contentAdded(@NotNull ContentManagerEvent event) {
     Content content = event.getContent();
     ContentTabLabel tab;
-    if (content instanceof TabbedContent) {
-      tab = new TabbedContentTabLabel((TabbedContent)content, this);
+    if (content instanceof TabbedContent tabbedContent) {
+      tab = new TabbedContentTabLabel(tabbedContent, this);
     }
     else {
       tab = new ContentTabLabel(content, this);

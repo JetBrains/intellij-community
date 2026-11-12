@@ -76,8 +76,7 @@ import com.intellij.ui.SimpleColoredComponent
 import com.intellij.ui.awt.RelativePoint
 import com.intellij.ui.components.JBScrollBar
 import com.intellij.ui.components.JBScrollPane
-import com.intellij.ui.components.TabMacScrollBarUI
-import com.intellij.ui.components.TabScrollBarUI
+import com.intellij.ui.components.TabsScrollBar
 import com.intellij.ui.components.panels.NonOpaquePanel
 import com.intellij.ui.hover.HoverListener
 import com.intellij.ui.popup.list.GroupedItemsListRenderer
@@ -110,7 +109,6 @@ import com.intellij.util.ui.Animator
 import com.intellij.util.ui.EmptyIcon
 import com.intellij.util.ui.ImageUtil
 import com.intellij.util.ui.JBDimension
-import com.intellij.util.ui.JBFont
 import com.intellij.util.ui.JBInsets
 import com.intellij.util.ui.JBSwingUtilities
 import com.intellij.util.ui.JBUI
@@ -196,13 +194,12 @@ import javax.swing.event.ChangeListener
 import javax.swing.event.PopupMenuEvent
 import javax.swing.event.PopupMenuListener
 import javax.swing.plaf.ComponentUI
-import javax.swing.plaf.ScrollBarUI
 import kotlin.math.max
 import kotlin.math.min
 
 private val ABC_COMPARATOR: Comparator<TabInfo> = Comparator { o1, o2 -> NaturalComparator.INSTANCE.compare(o1.text, o2.text) }
 private val LOG = logger<JBTabsImpl>()
-private const val SCROLL_BAR_THICKNESS = 5
+private const val SCROLL_BAR_THICKNESS = TabsScrollBar.THICKNESS
 private const val LAYOUT_DONE: @NonNls String = "Layout.done"
 private const val MINIMUM_SIZE_LOG_PREFIX = "[JBTABS_MIN_SIZE]"
 
@@ -545,23 +542,7 @@ open class JBTabsImpl internal constructor(
 
     // This scroll pane won't be shown on screen, it is needed only to handle scrolling events and properly update a scrolling model
     val fakeScrollPane = JBScrollPane(ScrollPaneConstants.VERTICAL_SCROLLBAR_ALWAYS, ScrollPaneConstants.HORIZONTAL_SCROLLBAR_ALWAYS)
-    scrollBar = object : JBScrollBar(if (isHorizontalTabs) Adjustable.HORIZONTAL else Adjustable.VERTICAL) {
-      override fun updateUI() {
-        setUI(createUI())
-        val fontSize = JBFont.labelFontSize()
-        setUnitIncrement(fontSize)
-        setBlockIncrement(fontSize * 10)
-      }
-
-      private fun createUI(): ScrollBarUI {
-        return if (SystemInfo.isMac) {
-          TabMacScrollBarUI(thickness = SCROLL_BAR_THICKNESS, thicknessMax = SCROLL_BAR_THICKNESS, thicknessMin = SCROLL_BAR_THICKNESS)
-        }
-        else {
-          TabScrollBarUI(thickness = SCROLL_BAR_THICKNESS, thicknessMax = SCROLL_BAR_THICKNESS, thicknessMin = SCROLL_BAR_THICKNESS)
-        }
-      }
-    }
+    scrollBar = TabsScrollBar(if (isHorizontalTabs) Adjustable.HORIZONTAL else Adjustable.VERTICAL)
     fakeScrollPane.verticalScrollBar = scrollBar
     fakeScrollPane.horizontalScrollBar = scrollBar
     fakeScrollPane.isVisible = true

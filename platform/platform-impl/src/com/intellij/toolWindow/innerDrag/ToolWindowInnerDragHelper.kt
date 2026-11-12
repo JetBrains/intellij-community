@@ -29,7 +29,6 @@ import com.intellij.toolWindow.InternalDecoratorImpl
 import com.intellij.toolWindow.ToolWindowDragHelper
 import com.intellij.toolWindow.ToolWindowDragHelper.Companion.createDropHintHighlightComponent
 import com.intellij.toolWindow.ToolWindowDragHelper.Companion.createDropTargetHighlightComponent
-import com.intellij.toolWindow.ToolWindowDragHelper.Companion.createThumbnailDragImage
 import com.intellij.ui.ComponentUtil
 import com.intellij.ui.MouseDragHelper
 import com.intellij.ui.WindowRoundedCornersManager
@@ -134,7 +133,7 @@ internal class ToolWindowInnerDragHelper(parent: Disposable, val pane: JComponen
     if (sourceDecorator != null) {
       curDropLocation = DropLocation.ToolWindow(sourceDecorator!!)
     }
-    val tabImage = createThumbnailDragImage(contentTabLabel, -1)
+    val tabImage = contentTabLabel.createDragImage()
     dragImageView = if (StartupUiUtil.isWaylandToolkit()) {
       GlassPaneDragImageView(IdeGlassPaneUtil.find(pane)).apply {
         image = tabImage

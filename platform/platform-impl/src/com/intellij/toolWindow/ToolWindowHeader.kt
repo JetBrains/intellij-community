@@ -352,9 +352,15 @@ abstract class ToolWindowHeader internal constructor(
       }
     }
 
-    val active = !isNewUi && isActive
-    UIUtil.drawHeader(g, 0, width, height, active, true, drawTopLine, drawBottomLine)
+    UIUtil.drawHeader(g, 0, width, height, isActiveLook(), true, drawTopLine, drawBottomLine)
   }
+
+  private fun isActiveLook(): Boolean = !toolWindow.toolWindowManager.isNewUi && isActive
+
+  /**
+   * The color that [paintComponent] fills the header with, for example, to fade out the tabs scrolled out of the header.
+   */
+  fun getHeaderBackground(): Color = JBUI.CurrentTheme.ToolWindow.headerBackground(isActiveLook())
 
   @Suppress("UseJBColor")
   override fun paintChildren(g: Graphics) {

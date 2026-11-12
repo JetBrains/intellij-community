@@ -4043,7 +4043,9 @@ c:com.intellij.openapi.wm.impl.content.BaseLabel
 - s:getLabelFont():java.awt.Font
 c:com.intellij.openapi.wm.impl.content.ContentTabLabel
 - com.intellij.openapi.wm.impl.content.BaseLabel
+- contains(I,I):Z
 - getContent():com.intellij.ui.content.Content
+- paint(java.awt.Graphics):V
 f:com.intellij.openapi.wm.impl.content.ToolWindowContentUi
 - com.intellij.openapi.actionSystem.UiCompatibleDataProvider
 - com.intellij.ui.content.ContentUI
