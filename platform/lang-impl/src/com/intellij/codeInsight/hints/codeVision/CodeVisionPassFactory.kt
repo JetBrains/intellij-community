@@ -5,6 +5,7 @@ import com.intellij.codeHighlighting.TextEditorHighlightingPass
 import com.intellij.codeHighlighting.TextEditorHighlightingPassFactory
 import com.intellij.codeHighlighting.TextEditorHighlightingPassFactoryRegistrar
 import com.intellij.codeHighlighting.TextEditorHighlightingPassRegistrar
+import com.intellij.codeInsight.codeVision.CodeVisionHost
 import com.intellij.ide.TrustedFiles
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.EditorFactory
@@ -26,6 +27,10 @@ internal class CodeVisionPassFactory : TextEditorHighlightingPassFactory, TextEd
 
   override fun createHighlightingPass(psiFile: PsiFile, editor: Editor): TextEditorHighlightingPass? {
     if (!isCodeVisionEnabled) {
+      return null
+    }
+
+    if (!CodeVisionHost.isCodeVisionApplicableToEditor(editor)) {
       return null
     }
 

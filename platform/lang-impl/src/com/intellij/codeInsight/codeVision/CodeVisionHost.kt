@@ -102,6 +102,10 @@ open class CodeVisionHost(val project: Project, protected val coroutineScope: Co
     fun isCodeLensTest(): Boolean {
       return TestModeFlags.`is`(isCodeVisionTestKey)
     }
+
+    internal fun isCodeVisionApplicableToEditor(editor: Editor): Boolean {
+      return editor.editorKind == EditorKind.MAIN_EDITOR || editor.editorKind == EditorKind.UNTYPED
+    }
   }
 
   val codeVisionLifetime: Lifetime = project.createLifetime()
@@ -287,7 +291,7 @@ open class CodeVisionHost(val project: Project, protected val coroutineScope: Co
   private fun subscribeEditorCreated(enableCodeVisionLifetime: Lifetime) {
     val liveEditorList = ProjectEditorLiveList(enableCodeVisionLifetime, project)
     liveEditorList.editorList.view(enableCodeVisionLifetime) { editorLifetime, editor ->
-      if (isEditorApplicable(editor)) {
+      if (isCodeVisionApplicableToEditor(editor)) {
         onEditorCreated(editorLifetime, editor)
       }
     }
@@ -649,10 +653,6 @@ open class CodeVisionHost(val project: Project, protected val coroutineScope: Co
 
       logger.error("Exception during $name", e)
     }
-  }
-
-  private fun isEditorApplicable(editor: Editor): Boolean {
-    return editor.editorKind == EditorKind.MAIN_EDITOR || editor.editorKind == EditorKind.UNTYPED
   }
 
   private fun shouldConsiderProvider(editorOpenedTimeMark: TimeSource.Monotonic.ValueTimeMark): Boolean {
