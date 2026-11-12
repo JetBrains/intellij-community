@@ -3,6 +3,7 @@ package org.jetbrains.plugins.groovy.lang.psi.util;
 
 import com.intellij.codeInsight.AnnotationUtil;
 import com.intellij.openapi.diagnostic.Logger;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Ref;
 import com.intellij.openapi.util.io.BufferExposingByteArrayOutputStream;
 import com.intellij.openapi.util.io.ByteArraySequence;
@@ -53,6 +54,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 
 import static com.intellij.psi.PsiModifier.ABSTRACT;
 import static org.jetbrains.plugins.groovy.lang.psi.api.auxiliary.modifiers.GrModifierFlags.PRIVATE_MASK;
@@ -240,7 +242,7 @@ public final class GrTraitUtil {
     VirtualFile helperFile = traitFile.getParent().findChild(trait.getName() + GroovyTraitFieldsFileIndex.HELPER_SUFFIX);
     if (helperFile == null) return;
 
-    Collection<TraitFieldDescriptor> values = GROOVY_TRAIT_FIELDS_GIST.getFileData(trait.getProject(), helperFile);
+    Collection<TraitFieldDescriptor> values = Gists.GROOVY_TRAIT_FIELDS_GIST.getFileData(trait.getProject(), helperFile);
     if (values != null) {
       values.forEach(descriptor -> result.add(createTraitField(descriptor, trait)));
     }
@@ -259,27 +261,51 @@ public final class GrTraitUtil {
     return field;
   }
 
-  private static final VirtualFileGist<Collection<TraitFieldDescriptor>> GROOVY_TRAIT_FIELDS_GIST =
-    GistManager.getInstance().newVirtualFileGist("GROOVY_TRAIT_FIELDS", 1, new GroovyTraitFieldsFileIndex(), (project, file) -> {
-      try {
-        return GroovyTraitFieldsFileIndex.index(file.contentsToByteArray());
-      }
-      catch (IOException e) {
-        return List.of();
-      }
-    });
+  // Holder: gists are registered on first use, not when GrTraitUtil is loaded
+  private static final class Gists {
+    static final VirtualFileGist<Collection<TraitFieldDescriptor>> GROOVY_TRAIT_FIELDS_GIST =
+      GistManager.getInstance().newVirtualFileGist("GROOVY_TRAIT_FIELDS", 1, new GroovyTraitFieldsFileIndex(), (project, file) -> {
+        try {
+          return GroovyTraitFieldsFileIndex.index(file.contentsToByteArray());
+        }
+        catch (IOException e) {
+          return List.of();
+        }
+      });
 
-  public static final VirtualFileGist<ByteArraySequence> GROOVY_TRAIT_METHODS_GIST =
-    GistManager.getInstance().newVirtualFileGist("GROOVY_TRAIT_METHODS", 1, new GroovyTraitMethodsFileIndex().getValueExternalizer(), (project, file) -> {
-      try {
-        @Nullable PsiJavaFileStub stub = GroovyTraitMethodsFileIndex.index(file, file.contentsToByteArray());
-        if (stub == null) return null;
-        BufferExposingByteArrayOutputStream buffer = new BufferExposingByteArrayOutputStream();
-        new ShareableStubTreeSerializer().serialize(stub, buffer);
-        return buffer.toByteArraySequence();
-      }
-      catch (IOException e) {
-        return ByteArraySequence.EMPTY;
-      }
-    });
+    static final VirtualFileGist<ByteArraySequence> GROOVY_TRAIT_METHODS_GIST =
+      GistManager.getInstance()
+        .newVirtualFileGist("GROOVY_TRAIT_METHODS", 1, new GroovyTraitMethodsFileIndex().getValueExternalizer(), (project, file) -> {
+          try {
+            @Nullable PsiJavaFileStub stub = GroovyTraitMethodsFileIndex.index(file, file.contentsToByteArray());
+            if (stub == null) return null;
+            BufferExposingByteArrayOutputStream buffer = new BufferExposingByteArrayOutputStream();
+            new ShareableStubTreeSerializer().serialize(stub, buffer);
+            return buffer.toByteArraySequence();
+          }
+          catch (IOException e) {
+            return ByteArraySequence.EMPTY;
+          }
+        });
+  }
+
+  public static @NotNull VirtualFileGist<ByteArraySequence> getTraitMethodsGist() {
+    return Gists.GROOVY_TRAIT_METHODS_GIST;
+  }
+
+  /**
+   * @deprecated use {@link #getTraitMethodsGist()}. The field only delegates to it, so the gist is still registered on first use.
+   */
+  @Deprecated(forRemoval = true)
+  public static final VirtualFileGist<ByteArraySequence> GROOVY_TRAIT_METHODS_GIST = new VirtualFileGist<>() {
+    @Override
+    public @Nullable ByteArraySequence getFileData(@Nullable Project project, @NotNull VirtualFile file) {
+      return getTraitMethodsGist().getFileData(project, file);
+    }
+
+    @Override
+    public @Nullable Supplier<ByteArraySequence> getUpToDateOrNull(@Nullable Project project, @NotNull VirtualFile file) {
+      return getTraitMethodsGist().getUpToDateOrNull(project, file);
+    }
+  };
 }

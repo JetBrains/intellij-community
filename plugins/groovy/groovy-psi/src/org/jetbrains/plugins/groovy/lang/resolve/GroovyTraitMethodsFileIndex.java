@@ -188,7 +188,7 @@ public class GroovyTraitMethodsFileIndex extends SingleEntryFileBasedIndexExtens
     VirtualFile helperFile = traitFile.getParent().findChild(trait.getName() + HELPER_SUFFIX);
     if (helperFile == null) return Collections.emptyList();
 
-    ByteArraySequence byteSequence = GrTraitUtil.GROOVY_TRAIT_METHODS_GIST.getFileData(trait.getProject(), helperFile);
+    ByteArraySequence byteSequence = GrTraitUtil.getTraitMethodsGist().getFileData(trait.getProject(), helperFile);
     if (byteSequence == null) return Collections.emptyList();
 
     StubTreeSerializer serializer = new ShareableStubTreeSerializer();
