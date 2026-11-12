@@ -4,6 +4,7 @@ package org.jetbrains.plugins.groovy.lang.resolve;
 import com.intellij.openapi.util.Key;
 import com.intellij.psi.CommonClassNames;
 import com.intellij.psi.PsiClass;
+import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiField;
 import com.intellij.psi.PsiMethod;
 import com.intellij.psi.PsiSubstitutor;
@@ -12,10 +13,10 @@ import com.intellij.psi.infos.CandidateInfo;
 import com.intellij.psi.util.CachedValue;
 import com.intellij.psi.util.CachedValueProvider;
 import com.intellij.psi.util.CachedValuesManager;
+import com.intellij.psi.util.ParameterizedCachedValue;
 import com.intellij.psi.util.PsiModificationTracker;
 import com.intellij.psi.util.PsiUtilCore;
 import com.intellij.psi.util.TypeConversionUtil;
-import com.intellij.util.CachedValueBase;
 import com.intellij.util.containers.ContainerUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.plugins.groovy.lang.psi.api.auxiliary.modifiers.GrModifierList;
@@ -51,13 +52,14 @@ public final class CollectClassMembersUtil {
     return getCachedMembers(aClass, includeSynthetic).methods;
   }
 
+  @SuppressWarnings({"unchecked", "rawtypes"})
   private static @NotNull ClassMembers getCachedMembers(@NotNull PsiClass aClass, boolean includeSynthetic) {
-    CachedValueBase<ClassMembers> cached = (CachedValueBase<ClassMembers>)aClass.getUserData(getMemberCacheKey(includeSynthetic));
-    if (cached != null) {
-      CachedValueBase.Data<ClassMembers> data = cached.getUpToDateOrNull();
-      if (data != null) {
-        return data.getValue();
-      }
+    // for a PSI element, `CachedValuesManager.getCachedValue` stores a `ParameterizedCachedValue` under the key of a `CachedValue`
+    Key key = getMemberCacheKey(includeSynthetic);
+    Object stored = aClass.getUserData(key);
+    ParameterizedCachedValue<ClassMembers, PsiElement> cached = (ParameterizedCachedValue<ClassMembers, PsiElement>)stored;
+    if (cached != null && cached.hasUpToDateValue()) {
+      return cached.getValue(aClass);
     }
 
     return buildCache(aClass, includeSynthetic && checkClass(aClass));
