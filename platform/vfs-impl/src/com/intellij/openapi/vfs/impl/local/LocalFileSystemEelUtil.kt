@@ -77,8 +77,10 @@ fun readAttributesUsingEel(nioPath: Path): FileAttributes {
     @OptIn(EelDelicateApi::class)
     val eelPath = nioPath.asEelPath()
     val directAccessPath = (nioPath.fileSystem as? EelMountProvider)?.getMountRoot(eelPath)?.takeIf {
-      eelPath.fsBlocking {
-        it.canReadPermissionsDirectly(EelMountRoot.DirectAccessOptions.BasicAttributesAndWritable)
+      throwUnavailableOnEelFailure {
+        eelPath.fsBlocking {
+          it.canReadPermissionsDirectly(EelMountRoot.DirectAccessOptions.BasicAttributesAndWritable)
+        }
       }
     }?.transformPath(eelPath)
     if (directAccessPath != null && directAccessPath.descriptor == LocalEelDescriptor) {
@@ -86,12 +88,15 @@ fun readAttributesUsingEel(nioPath: Path): FileAttributes {
       val nioAttributes = Files.readAttributes(directAccessNioPath, BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS)
       return FileAttributes.fromNio(directAccessNioPath, nioAttributes)
     }
-    return eelPath.fsBlocking {
-      // stale persisted descriptor (machine deregistered) - surface as not-found (IJPL-245202)
-      val machine = eelPath.descriptor.getResolvedEelMachine() ?: throw NoSuchFileException(nioPath.toString())
-      val eelFsApi = connectOrThrowUnavailable { machine.toEelApi(eelPath.descriptor) }.fs
-      val fileInfo = throwUnavailableOnEelFailure { eelFsApi.stat(eelPath).eelIt() }.getOrThrowFileSystemException()
-      toVfs(eelPath, fileInfo, eelFsApi)
+    // the outer mapping covers the bridge itself: it fails fast while the transport of a live session is down
+    return throwUnavailableOnEelFailure {
+      eelPath.fsBlocking {
+        // stale persisted descriptor (machine deregistered) - surface as not-found (IJPL-245202)
+        val machine = eelPath.descriptor.getResolvedEelMachine() ?: throw NoSuchFileException(nioPath.toString())
+        val eelFsApi = connectOrThrowUnavailable { machine.toEelApi(eelPath.descriptor) }.fs
+        val fileInfo = throwUnavailableOnEelFailure { eelFsApi.stat(eelPath).eelIt() }.getOrThrowFileSystemException()
+        toVfs(eelPath, fileInfo, eelFsApi)
+      }
     }
   }
 }
@@ -106,7 +111,11 @@ fun getAttributeListingPaths(nioPath: Path): Pair<Path?, EelPath?> {
   val eelPath = nioPath.asEelPath()
   val directAccessPath = (nioPath.fileSystem as? EelMountProvider)
     ?.getMountRoot(eelPath)
-    ?.takeIf { eelPath.fsBlocking { it.canReadPermissionsDirectly(EelMountRoot.DirectAccessOptions.BasicAttributesAndWritable) } }
+    ?.takeIf {
+      throwUnavailableOnEelFailure {
+        eelPath.fsBlocking { it.canReadPermissionsDirectly(EelMountRoot.DirectAccessOptions.BasicAttributesAndWritable) }
+      }
+    }
     ?.transformPath(eelPath)
   if (directAccessPath != null && directAccessPath.descriptor === LocalEelDescriptor) {
     return directAccessPath.asNioPath() to null
@@ -318,18 +327,21 @@ private fun visitDirectory(
   if (filter != null && filter.isEmpty()) {
     return  //nothing to read
   }
-  directory.fsBlocking {
-    val eelFsApi = connectOrThrowUnavailable { directory.descriptor.toEelApi() }.fs
-    val directoryList = throwUnavailableOnEelFailure {
-      eelFsApi.listDirectoryWithAttrs(directory).symlinkPolicy(EelFileSystemApi.SymlinkPolicy.DO_NOT_RESOLVE).eelIt()
-    }.getOrThrowFileSystemException()
-    for ((childName, childStat) in directoryList) {
-      val childIjentPath = directory.getChild(childName)
-      if (filter != null && !filter.contains(childIjentPath.fileName)) {
-        continue
-      }
-      if (!consumer(childIjentPath, childStat, eelFsApi)) {
-        break
+  // the outer mapping covers the bridge itself: it fails fast while the transport of a live session is down
+  throwUnavailableOnEelFailure {
+    directory.fsBlocking {
+      val eelFsApi = connectOrThrowUnavailable { directory.descriptor.toEelApi() }.fs
+      val directoryList = throwUnavailableOnEelFailure {
+        eelFsApi.listDirectoryWithAttrs(directory).symlinkPolicy(EelFileSystemApi.SymlinkPolicy.DO_NOT_RESOLVE).eelIt()
+      }.getOrThrowFileSystemException()
+      for ((childName, childStat) in directoryList) {
+        val childIjentPath = directory.getChild(childName)
+        if (filter != null && !filter.contains(childIjentPath.fileName)) {
+          continue
+        }
+        if (!consumer(childIjentPath, childStat, eelFsApi)) {
+          break
+        }
       }
     }
   }

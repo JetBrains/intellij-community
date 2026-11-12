@@ -363,7 +363,9 @@ internal class IjentNioFileChannel private constructor(
     closeOrigin = Throwable()
     //TODO: (Auto)Closeable.close() should not (re)throw cancellation exceptions, 'cos it may interact badly with
     //      try-with-resource pattern: see IJPL-248654 for details
-    ijentOpenedFile.fsBlocking { close() }
+    // The channel is already closed for Java, so a close that fails fast while the transport is down must still reach IJent:
+    // fsBlockingRelease leaves it parked until the reconnect, and the caller is not failed for it.
+    ijentOpenedFile.path.descriptor.fsBlockingRelease { ijentOpenedFile.close() }
   }
 
   @kotlin.jvm.Throws(ClosedChannelException::class)

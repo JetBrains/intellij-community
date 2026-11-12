@@ -5,21 +5,33 @@
 package com.intellij.platform.ijent.community.impl.nio
 
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.progress.CeProcessCanceledException
 import com.intellij.openapi.progress.ProcessCanceledException
 import com.intellij.openapi.progress.prepareThreadContext
 import com.intellij.platform.eel.EelDescriptor
 import com.intellij.platform.eel.EelOwnedBuilder
 import com.intellij.platform.eel.EelResult
+import com.intellij.platform.eel.EelUnavailableException
 import com.intellij.platform.eel.fs.EelFileSystemApi
 import com.intellij.platform.eel.fs.EelFsError
 import com.intellij.platform.eel.path.EelPath
 import com.intellij.platform.eel.provider.utils.getOrThrowFileSystemException
+import com.intellij.platform.ijent.EelDescriptorWithIjentTransport
 import com.intellij.platform.ijent.IjentCallerContextElement
 import com.intellij.platform.ijent.IjentCallerContext
 import com.intellij.platform.ijent.allowCancellableNio
+import com.intellij.platform.ijent.spi.IjentThreadPool
 import com.intellij.platform.util.annotations.VisibleToClasses
 import com.intellij.util.IntelliJCoroutinesFacade
+import kotlinx.coroutines.CoroutineName
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.annotations.ApiStatus
 import java.nio.file.Path
@@ -94,6 +106,7 @@ internal fun <T, E : EelFsError, O : EelOwnedBuilder<EelResult<T, E>>> O.getOrTh
 @ApiStatus.Internal
 @VisibleToClasses(
   "com.intellij.openapi.vfs.impl.local.LocalFileSystemEelUtil",
+  "com.intellij.platform.ijent.community.impl.IjentFsBlockingTransportDownTest",
   "com.intellij.platform.ijent.community.ui.actions.dashboard.EmulateIjentFreezeAction",
   "com.intellij.platform.ijent.functional.IjentRestartTest",
   "com.intellij.platform.ijent.functional.fs.IjentNioCancellableReadTest",
@@ -109,15 +122,116 @@ fun <T> EelDescriptor.fsBlocking(body: suspend () -> T): T {
   // That is preferable to the hard freeze and is tracked in IJPL-245001.
   // Deployers that may need user interaction (SSH) fail fast when triggered from inside this call
   // instead of deadlocking: see com.intellij.platform.ijent.throwIfInsideIjentFsBlocking.
+  //
+  // A live session whose transport is down (EelDescriptorWithIjentTransport) fails fast as well, before and during the call:
+  // the reconnect layer would park the call until the transport is back, with no time limit.
+  val descriptor = this
+  val transportConnected = (descriptor as? EelDescriptorWithIjentTransport)?.ijentTransportConnected
+  if (transportConnected?.value == false) {
+    throw transportDownError(descriptor)
+  }
   return IntelliJCoroutinesFacade.runAndCompensateParallelism(500.milliseconds) {
     val callerContext = IjentCallerContext.computeCallerContext()
     fsBlockingWithoutParallelismCompensation(callerContext) {
-      showModalDialogOnTimeout(this, callerContext) {
-        body()
+      failWhenTransportDrops(descriptor, transportConnected) {
+        showModalDialogOnTimeout(descriptor, callerContext, body)
       }
     }
   }
 }
+
+/**
+ * Runs [body] in the current coroutine and cancels it when [transportConnected] turns `false`;
+ * then the call throws [transportDownError]: the watcher's failure is the root cause of the scope,
+ * whatever the cancelled body throws. With no flow, just runs [body].
+ */
+private suspend fun <T> failWhenTransportDrops(
+  descriptor: EelDescriptor,
+  transportConnected: StateFlow<Boolean>?,
+  body: suspend () -> T,
+): T {
+  if (transportConnected == null) {
+    return body()
+  }
+  return coroutineScope {
+    val watcher = launch {
+      transportConnected.first { !it }
+      throw transportDownError(descriptor)
+    }
+    try {
+      body()
+    }
+    finally {
+      watcher.cancel()
+    }
+  }
+}
+
+/**
+ * [fsBlocking] for a call that releases a remote resource, for example the close of an opened file.
+ *
+ * The Java caller has already dropped its handle (`FileChannel.close` marks the channel closed first), so nothing retries
+ * a failed release, and the remote resource would live until the session ends.
+ * So for a descriptor with a live transport state ([EelDescriptorWithIjentTransport]), [body] runs in its own coroutine
+ * from the start, and the bridge only awaits it. When the transport is down, before or during the call, the bridge fails fast
+ * as usual, but [body] is not cancelled: it stays parked like any suspending IJent call, and it finishes after the reconnect
+ * or fails when the session ends (the reconnect layer gives up the parked calls with the session).
+ * Then this function returns normally: the release is not lost, only late. Any other failure reaches the caller as before.
+ *
+ * [body] must not be cancelled in flight because a cancelled release may never be sent again:
+ * `GrpcIjentOpenedFile.close` marks the file closed before its RPC, and a second close does nothing.
+ *
+ * [body] runs with a background [IjentCallerContextElement], so a deployment that needs user interaction fails fast
+ * inside it (see [com.intellij.platform.ijent.throwIfInsideIjentFsBlocking]) instead of prompting in the background.
+ * Without the transport state, it is plain [fsBlocking].
+ */
+@ApiStatus.Internal
+@VisibleToClasses(
+  "com.intellij.platform.ijent.community.impl.IjentFsBlockingTransportDownTest",
+)
+fun EelDescriptor.fsBlockingRelease(body: suspend () -> Unit) {
+  if ((this as? EelDescriptorWithIjentTransport)?.ijentTransportConnected == null) {
+    fsBlocking(body)
+    return
+  }
+  val release = deferredReleaseScope.async(IjentCallerContextElement(backgroundCallerContext())) { body() }
+  try {
+    fsBlocking { release.await() }
+  }
+  catch (err: EelUnavailableException.CommunicationFailure) {
+    // Active: the bridge failed fast while the transport is down, and the release goes on.
+    // Completed with no error: the release won a race with the fail-fast. A failed deferred is also `isCancelled`.
+    val releaseNotLost = release.isActive || release.isCompleted && !release.isCancelled
+    if (!releaseNotLost) {
+      throw err
+    }
+    LOG.info("The release on $name is left to finish after the reconnect: ${err.message}")
+    release.invokeOnCompletion { releaseErr ->
+      if (releaseErr != null) {
+        LOG.info("The late release on $name failed", releaseErr)
+      }
+    }
+  }
+}
+
+/**
+ * The scope of [fsBlockingRelease]. It never ends: each coroutine there ends with its IJent call, and the reconnect layer
+ * ends a parked call with the session at the latest.
+ * The session scope itself is not reachable from the nio bridge: it is private to the gRPC implementation.
+ */
+private val deferredReleaseScope: CoroutineScope =
+  CoroutineScope(SupervisorJob() + IjentThreadPool.coroutineContext + CoroutineName("IJent deferred release"))
+
+private fun backgroundCallerContext(): IjentCallerContext =
+  IjentCallerContext(isRead = false, isWrite = false, isDispatchThread = false, reconnectUi = ReconnectUiHandleImpl())
+
+private val LOG = logger<IjentNioFileSystem>()
+
+private fun transportDownError(descriptor: EelDescriptor): EelUnavailableException.CommunicationFailure =
+  EelUnavailableException.CommunicationFailure(
+    "The connection to ${descriptor.name} is down and is being restored. " +
+    "A blocking file system call fails fast instead of blocking its thread until the connection is back."
+  )
 
 @VisibleToClasses(
     "com.intellij.platform.ijent.functional.IjentRestartTest",

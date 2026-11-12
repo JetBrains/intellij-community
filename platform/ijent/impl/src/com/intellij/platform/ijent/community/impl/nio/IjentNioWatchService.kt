@@ -94,13 +94,6 @@ internal class IjentNioWatchService(
     if (closed) throw ClosedWatchServiceException()
 
     val eelPath = path.toEelPath()
-    val key = IjentNioWatchKey(path, this)
-    keys[eelPath] = key
-
-    // ensureCollecting() calls watchChanges() synchronously, so the subscription is set up
-    // before addWatchRoots() is called below.
-    ensureCollecting()
-
     val watchedChangeTypes = mutableSetOf<FileChangeType>()
     for (event in events) {
       when (event) {
@@ -110,13 +103,28 @@ internal class IjentNioWatchService(
       }
     }
 
-    ijentFs.fsBlocking {
-      ijentFs.addWatchRoots(
-        WatchOptionsBuilder()
-          .changeTypes(watchedChangeTypes)
-          .paths(setOf(EelFileSystemApi.WatchedPath.from(eelPath)))
-          .build()
-      )
+    // The key goes in before the remote watch, so no change reported right after addWatchRoots() is lost.
+    // A failed registration (for example, the fail-fast while the transport is down) takes the key back out
+    // and puts back the key it replaced, so no key is left without a remote watch.
+    val key = IjentNioWatchKey(path, this)
+    val replacedKey = keys.put(eelPath, key)
+    try {
+      // ensureCollecting() calls watchChanges() synchronously, so the subscription is set up
+      // before addWatchRoots() is called below.
+      ensureCollecting()
+
+      ijentFs.fsBlocking {
+        ijentFs.addWatchRoots(
+          WatchOptionsBuilder()
+            .changeTypes(watchedChangeTypes)
+            .paths(setOf(EelFileSystemApi.WatchedPath.from(eelPath)))
+            .build()
+        )
+      }
+    }
+    catch (err: Throwable) {
+      if (replacedKey != null) keys.replace(eelPath, key, replacedKey) else keys.remove(eelPath, key)
+      throw err
     }
 
     return key
