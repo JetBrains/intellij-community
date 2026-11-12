@@ -90,6 +90,10 @@ internal fun renderCompilerOptionsBzl(defaults: KotlincProjectDefaults): String 
             x_x_language = $xxLanguage):
         if x_jvm_default != None:
             jvm_default = _normalize_legacy_jvm_default(x_jvm_default)
+        if not [level for level in x_warning_level if level.startswith("REDUNDANT_CLI_ARG:")]:
+            # REDUNDANT_CLI_ARG reports a -X flag that enables a feature the language version already
+            # has. An explicit level keeps it a warning under -Werror.
+            x_warning_level = x_warning_level + ["REDUNDANT_CLI_ARG:warning"]
 
         kt_kotlinc_options(
             name = name,
