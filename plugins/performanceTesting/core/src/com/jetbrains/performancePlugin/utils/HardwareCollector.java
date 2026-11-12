@@ -54,6 +54,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+import static com.intellij.diagnostic.ControlFlowExceptionsKt.rethrowControlFlowException;
+
 public final class HardwareCollector implements TroubleInfoCollector {
   private static final Logger logger = Logger.getInstance(HardwareCollector.class);
 
@@ -70,10 +72,18 @@ public final class HardwareCollector implements TroubleInfoCollector {
 
   public String collectHardwareInfo(Boolean skipNetworkReporting) {
     try {
-      SystemInfo si = new SystemInfo();
-
-      HardwareAbstractionLayer hal = si.getHardware();
-      OperatingSystem os = si.getOperatingSystem();
+      HardwareAbstractionLayer hal;
+      OperatingSystem os;
+      try {
+        var si = new SystemInfo();
+        hal = si.getHardware();
+        os = si.getOperatingSystem();
+      }
+      catch (Throwable e) {
+        rethrowControlFlowException(e);
+        logger.warn("Failed to collect computer system info", e);
+        return "Failed to collect computer system info: " + e.getMessage();
+      }
 
       try {
         info.add("=====OS SUMMARY=====\n");
