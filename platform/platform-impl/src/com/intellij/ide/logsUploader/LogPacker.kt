@@ -52,10 +52,15 @@ import kotlin.time.Duration.Companion.seconds
 @Suppress("UseOptimizedEelFunctions")
 @OptIn(LowLevelLocalMachineAccess::class)
 object LogPacker {
+  /**
+   * Packs the logs into a new zip file in [directory].
+   * When [directory] is `null`, the zip file goes into the temporary directory.
+   */
   @JvmStatic
+  @JvmOverloads
   @RequiresBackgroundThread(generateAssertion = false /* IJPL-115548 */)
   @Throws(IOException::class)
-  suspend fun packLogs(project: Project?): Path = withContext(Dispatchers.IO) {
+  suspend fun packLogs(project: Project?, directory: Path? = null): Path = withContext(Dispatchers.IO) {
     val logs = PathManager.getLogDir()
     val caches = PathManager.getSystemDir()
     if (Files.isSameFile(logs, caches)) {
@@ -67,7 +72,8 @@ object LogPacker {
 
     val productName = ApplicationNamesInfo.getInstance().productName.lowercase()
     val date = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").format(LocalDateTime.now())
-    val archive = Files.createTempFile("${productName}-logs-${date}", ".zip")
+    val prefix = "${productName}-logs-${date}"
+    val archive = if (directory != null) Files.createTempFile(directory, prefix, ".zip") else Files.createTempFile(prefix, ".zip")
     try {
       Compressor.Zip(archive).use { zip ->
         if (project != null) {
