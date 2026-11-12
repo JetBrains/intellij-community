@@ -68,6 +68,9 @@ public final class GroovyShortNamesCache extends PsiShortNamesCache {
   }
 
   private @Nullable TopLevelFQNames getTopLevelNames() {
+    if (!(StubIndex.getInstance() instanceof StubIndexImpl)) {
+      return null;
+    }
     return CachedValuesManager.getManager(myProject).getCachedValue(myProject, TOP_LEVEL_FQNAMES_KEY, () -> {
       TopLevelFQNames topLevelFQNames = calculateTopLevelNames();
       return CachedValueProvider.Result.create(
