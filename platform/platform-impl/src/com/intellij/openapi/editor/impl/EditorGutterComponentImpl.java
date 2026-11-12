@@ -69,6 +69,7 @@ import com.intellij.openapi.editor.TextAnnotationGutterProvider;
 import com.intellij.openapi.editor.VisualPosition;
 import com.intellij.openapi.editor.colors.ColorKey;
 import com.intellij.openapi.editor.colors.EditorColors;
+import com.intellij.openapi.editor.colors.EditorColorsScheme;
 import com.intellij.openapi.editor.colors.EditorFontType;
 import com.intellij.openapi.editor.event.CaretEvent;
 import com.intellij.openapi.editor.event.CaretListener;
@@ -298,6 +299,11 @@ final class EditorGutterComponentImpl extends EditorGutterComponentEx
   private boolean myCanCloseAnnotations = true;
   private @Nullable ActionGroup myCustomGutterPopupGroup;
   private final Int2ObjectMap<Color> myTextFgColors = new Int2ObjectOpenHashMap<>();
+  /** Gutter fills under the line numbers of diff blocks, by visual line. Filled while the line markers are painted. */
+  private final Int2ObjectMap<Color> myLineNumberBackgrounds = new Int2ObjectOpenHashMap<>();
+  /** {@link EditorColors#DIFF_LINE_NUMBERS_COLOR} pre-mixed with each fill; valid for {@link #myBlendedLineNumberColor}. */
+  private final Map<Color, Color> myBlendedLineNumberColors = new HashMap<>();
+  private @Nullable Color myBlendedLineNumberColor;
   private boolean myPaintBackground = true;
   private boolean myLeftFreePaintersAreaShown;
   private boolean myRightFreePaintersAreaShown;
@@ -582,6 +588,7 @@ final class EditorGutterComponentImpl extends EditorGutterComponentEx
 
       paintWhitespaceSeparator(g, clip.y, clip.height);
 
+      myLineNumberBackgrounds.clear();
       paintLineMarkers(g, firstVisibleOffset, lastVisibleOffset, startVisualLine, endVisualLine);
 
       if (focusModeRange != null) {
@@ -888,58 +895,63 @@ final class EditorGutterComponentImpl extends EditorGutterComponentEx
   }
 
   /**
-   * Returns the line number color before the caret-row and distraction-free overrides.
-   * Transparent diff colors are blended with the gutter fill before the text is drawn.
+   * Returns the line number color before the caret-row and distraction-free overrides, as the next paint would draw it.
    */
   @VisibleForTesting
   @Nullable Color getLineNumberColor(int visualLine) {
-    return getLineNumberColor(visualLine, collectLineNumberBackgrounds(visualLine, visualLine));
+    myLineNumberBackgrounds.clear();
+    if (isDiffLineNumberColorUsed()) {
+      int startOffset = myEditor.visualLineStartOffset(visualLine);
+      int endOffset = myEditor.visualLineStartOffset(visualLine + 1);
+      for (RangeHighlighter highlighter : collectLineMarkerHighlighters(startOffset, endOffset, myEditor.isStickyLinePainting())) {
+        recordLineNumberBackground(highlighter, visualLine, visualLine);
+      }
+    }
+    return lineNumberColor(visualLine);
   }
 
-  private @Nullable Color getLineNumberColor(int visualLine, @NotNull Int2ObjectMap<Color> backgrounds) {
-    var background = backgrounds.get(visualLine);
+  /**
+   * A diff editor draws line numbers on diff fills with {@link EditorColors#DIFF_LINE_NUMBERS_COLOR}.
+   * Other editors, and schemes where both keys give the same color, record no fills.
+   */
+  private boolean isDiffLineNumberColorUsed() {
+    if (myEditor.getEditorKind() != EditorKind.DIFF) return false;
+    EditorColorsScheme scheme = myEditor.getColorsScheme();
+    return !Objects.equals(scheme.getColor(EditorColors.DIFF_LINE_NUMBERS_COLOR), scheme.getColor(EditorColors.LINE_NUMBERS_COLOR));
+  }
+
+  /** Records the fill that the highlighter's renderer paints under the line numbers of its visible lines. */
+  private void recordLineNumberBackground(@NotNull RangeHighlighter highlighter, int firstVisibleLine, int lastVisibleLine) {
+    if (!(highlighter.getLineMarkerRenderer() instanceof LineMarkerRendererEx renderer)) return;
+    Color background = renderer.getLineNumbersBackgroundColor(myEditor);
+    if (background == null || !isLineMarkerVisible(highlighter)) return;
+    int start = Math.max(firstVisibleLine, myEditor.offsetToVisualLine(highlighter.getStartOffset()));
+    int end = Math.min(lastVisibleLine, myEditor.offsetToVisualLine(highlighter.getEndOffset()));
+    for (int line = start; line <= end; line++) {
+      Color previous = myLineNumberBackgrounds.get(line);
+      myLineNumberBackgrounds.put(line, background.getAlpha() != 255 && previous != null ? ColorUtil.alphaBlending(background, previous) : background);
+    }
+  }
+
+  /**
+   * Draws translucent diff numbers with an opaque color pre-mixed with the fill:
+   * the runtime draws text in a semi-transparent color paler on screen than the alpha math
+   * (JBR-10768 Text with opacity has less contrast in IDE than it should be).
+   */
+  private @Nullable Color lineNumberColor(int visualLine) {
+    Color background = myLineNumberBackgrounds.get(visualLine);
     if (background == null) return myEditor.getColorsScheme().getColor(EditorColors.LINE_NUMBERS_COLOR);
 
-    var color = myEditor.getColorsScheme().getColor(EditorColors.DIFF_LINE_NUMBERS_COLOR);
+    Color color = myEditor.getColorsScheme().getColor(EditorColors.DIFF_LINE_NUMBERS_COLOR);
     if (color == null || color.getAlpha() == 255) return color;
-    if (background.getAlpha() != 255) background = ColorUtil.alphaBlending(background, getBackground());
-    return ColorUtil.alphaBlending(color, background);
-  }
-
-  private @NotNull Int2ObjectMap<Color> collectLineNumberBackgrounds(int startVisualLine, int endVisualLine) {
-    if (myEditor.getEditorKind() != EditorKind.DIFF) return Int2ObjectMaps.emptyMap();
-    var diffColor = myEditor.getColorsScheme().getColor(EditorColors.DIFF_LINE_NUMBERS_COLOR);
-    if (Objects.equals(diffColor, myEditor.getColorsScheme().getColor(EditorColors.LINE_NUMBERS_COLOR))) {
-      return Int2ObjectMaps.emptyMap();
+    if (background.getAlpha() != 255) {
+      return ColorUtil.alphaBlending(color, ColorUtil.alphaBlending(background, getBackground()));
     }
-
-    var highlighters = new ArrayList<RangeHighlighter>();
-    int startOffset = myEditor.visualLineStartOffset(startVisualLine);
-    int endOffset = myEditor.visualLineStartOffset(endVisualLine + 1);
-    processGutterRangeHighlighters(startOffset, endOffset, highlighter -> {
-      if (highlighter.getLineMarkerRenderer() instanceof LineMarkerRendererEx renderer &&
-          (!myEditor.isStickyLinePainting() || renderer.isSticky()) && isLineMarkerVisible(highlighter)) {
-        highlighters.add(highlighter);
-      }
-      return true;
-    });
-    ContainerUtil.sort(highlighters, Comparator.comparingInt(RangeHighlighter::getLayer));
-
-    var result = new Int2ObjectOpenHashMap<Color>();
-    for (var highlighter : highlighters) {
-      var renderer = (LineMarkerRendererEx)highlighter.getLineMarkerRenderer();
-      var background = renderer.getLineNumbersBackgroundColor(myEditor);
-      if (background != null) {
-        int start = Math.max(startVisualLine, myEditor.offsetToVisualLine(highlighter.getStartOffset()));
-        int end = Math.min(endVisualLine, myEditor.offsetToVisualLine(highlighter.getEndOffset()));
-        for (int line = start; line <= end; line++) {
-          var previous = result.get(line);
-          var blended = background.getAlpha() != 255 && previous != null ? ColorUtil.alphaBlending(background, previous) : background;
-          result.put(line, blended);
-        }
-      }
+    if (!color.equals(myBlendedLineNumberColor)) {
+      myBlendedLineNumberColors.clear();
+      myBlendedLineNumberColor = color;
     }
-    return result;
+    return myBlendedLineNumberColors.computeIfAbsent(background, fill -> ColorUtil.alphaBlending(color, fill));
   }
 
   private void doPaintLineNumbers(@NotNull Graphics2D g, int startVisualLine, int endVisualLine, int offset,
@@ -953,7 +965,6 @@ final class EditorGutterComponentImpl extends EditorGutterComponentEx
     }
 
     Color color = myEditor.getColorsScheme().getColor(EditorColors.LINE_NUMBERS_COLOR);
-    var lineNumberBackgrounds = collectLineNumberBackgrounds(startVisualLine, endVisualLine);
     Color colorUnderCaretRow = myEditor.getColorsScheme().getColor(EditorColors.LINE_NUMBER_ON_CARET_ROW_COLOR);
     Font font = getFontForLineNumbers();
     g.setFont(font);
@@ -983,7 +994,7 @@ final class EditorGutterComponentImpl extends EditorGutterComponentEx
               g.setColor(fgColor != null ? fgColor : color != null ? color : JBColor.blue);
             }
             else {
-              g.setColor(getLineNumberColor(visualLine, lineNumberBackgrounds));
+              g.setColor(lineNumberColor(visualLine));
             }
 
             if (colorUnderCaretRow != null && caretLogicalLine == logicalLine) {
@@ -1467,22 +1478,12 @@ final class EditorGutterComponentImpl extends EditorGutterComponentEx
     g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
     boolean stickyLinePainting = myEditor.isStickyLinePainting();
     try {
-      List<RangeHighlighter> highlighters = new ArrayList<>();
-      processGutterRangeHighlighters(firstVisibleOffset, lastVisibleOffset, highlighter -> {
-        LineMarkerRenderer r = highlighter.getLineMarkerRenderer();
-        if (r != null) {
-          // suppress gutter line markers on sticky lines panel
-          if (!stickyLinePainting || (r instanceof LineMarkerRendererEx rx && rx.isSticky())) {
-            highlighters.add(highlighter);
-          }
-        }
-        return true;
-      });
-
-      ContainerUtil.sort(highlighters, Comparator.comparingInt(RangeHighlighter::getLayer));
-
-      for (RangeHighlighter highlighter : highlighters) {
+      boolean recordLineNumberBackgrounds = isDiffLineNumberColorUsed();
+      for (RangeHighlighter highlighter : collectLineMarkerHighlighters(firstVisibleOffset, lastVisibleOffset, stickyLinePainting)) {
         paintLineMarkerRenderer(g, highlighter);
+        if (recordLineNumberBackgrounds) {
+          recordLineNumberBackground(highlighter, firstVisibleLine, lastVisibleLine);
+        }
       }
     }
     finally {
@@ -1492,6 +1493,23 @@ final class EditorGutterComponentImpl extends EditorGutterComponentEx
     if (!stickyLinePainting) { // suppress gutter icons on sticky lines panel
       paintIcons(g, firstVisibleLine, lastVisibleLine);
     }
+  }
+
+  /** Line marker highlighters in the range, sorted by layer, as the gutter paints them. */
+  private @NotNull List<RangeHighlighter> collectLineMarkerHighlighters(int startOffset, int endOffset, boolean stickyLinePainting) {
+    List<RangeHighlighter> highlighters = new ArrayList<>();
+    processGutterRangeHighlighters(startOffset, endOffset, highlighter -> {
+      LineMarkerRenderer r = highlighter.getLineMarkerRenderer();
+      if (r != null) {
+        // suppress gutter line markers on sticky lines panel
+        if (!stickyLinePainting || (r instanceof LineMarkerRendererEx rx && rx.isSticky())) {
+          highlighters.add(highlighter);
+        }
+      }
+      return true;
+    });
+    ContainerUtil.sort(highlighters, Comparator.comparingInt(RangeHighlighter::getLayer));
+    return highlighters;
   }
 
   private void paintIcons(@NotNull Graphics2D g, int firstVisibleLine, int lastVisibleLine) {
