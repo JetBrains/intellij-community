@@ -12,6 +12,8 @@ import com.intellij.openapi.util.registry.RegistryManager
 import com.intellij.platform.ide.CoreUiCoroutineScopeHolder
 import com.intellij.ui.mac.foundation.Foundation
 import com.intellij.ui.mac.foundation.ID
+import com.intellij.util.system.LowLevelLocalMachineAccess
+import com.intellij.util.system.OS
 import com.intellij.util.system.WindowsRegistry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -33,10 +35,12 @@ fun isSystemThemeDark(): Boolean? = SystemDarkThemeDetector.createParametrizedDe
 sealed class SystemDarkThemeDetector {
   @ApiStatus.Internal
   companion object {
+    @OptIn(LowLevelLocalMachineAccess::class)
     fun createParametrizedDetector(syncFunction: BiConsumer<Boolean, Boolean?>?): SystemDarkThemeDetector {
       return when {
         SystemInfoRt.isMac -> MacOSDetector(syncFunction)
         SystemInfo.isWin10OrNewer -> WindowsDetector(syncFunction)
+        OS.CURRENT == OS.OHOS -> OhosDetector(syncFunction)
         SystemInfoRt.isLinux -> LinuxThemeDetector(syncFunction)
         else -> EmptyDetector
       }
@@ -165,6 +169,31 @@ private class WindowsDetector(override val syncFunction: BiConsumer<Boolean, Boo
     catch (_: Throwable) {}
     return false
   }
+}
+
+/**
+ * The OHOS toolkit (`sun.awt.oh.OHToolkit`) publishes the system color mode as a desktop property
+ * and fires a property change when it changes; the property is absent while the color mode is unknown.
+ */
+private class OhosDetector(override val syncFunction: BiConsumer<Boolean, Boolean?>?) : AsyncDetector() {
+  companion object {
+    @NonNls const val OS_THEME_IS_DARK = "awt.os.theme.isDark"
+  }
+
+  @OptIn(LowLevelLocalMachineAccess::class)
+  override val detectionSupported: Boolean
+    get() = OS.CURRENT == OS.OHOS && isDark() != null
+
+  init {
+    if (syncFunction != null) {
+      Toolkit.getDefaultToolkit().addPropertyChangeListener(OS_THEME_IS_DARK) { e: PropertyChangeEvent ->
+        val isDark = e.newValue as? Boolean ?: return@addPropertyChangeListener
+        ApplicationManager.getApplication().invokeLater({ syncFunction.accept(isDark, null) }, ModalityState.any())
+      }
+    }
+  }
+
+  override fun isDark(): Boolean? = Toolkit.getDefaultToolkit().getDesktopProperty(OS_THEME_IS_DARK) as? Boolean
 }
 
 private class LinuxThemeDetector(override val syncFunction: BiConsumer<Boolean, Boolean?>?) : AsyncDetector() {

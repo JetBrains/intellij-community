@@ -239,7 +239,10 @@ private class HeaderColorfulPanel(component: JComponent, private val isColored: 
 
     override fun paint(g: Graphics?) {
       if (g !is Graphics2D) return
-      g.color = background
+      // Read the header color on each paint. A stored color is incorrect after a theme change while the menu is expanded.
+      val color = headerContent.background
+      @Suppress("UseJBColor")
+      g.color = Color(color.red, color.green, color.blue, ALPHA)
       g.fillRect(0, 0, width, height)
     }
   }
