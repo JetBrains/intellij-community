@@ -98,7 +98,7 @@ internal class SplitProjectViewAutoscrollFromSource(
           .subscribe(ToolWindowManagerListener.TOPIC, object : ToolWindowManagerListener {
             override fun toolWindowShown(toolWindow: ToolWindow) {
               if (toolWindow.id == ToolWindowId.PROJECT_VIEW) {
-                LOG.debug { "Cancelling Select Opened File because the PV has been shown" }
+                LOG.debug { "Scheduling Select Opened File because the PV has been shown" }
                 autoscroll()
               }
             }
