@@ -99,7 +99,7 @@ config_setting(
 # backends produce the same Kotlin ABI bytes.
 #
 # Mapping (jvm-abi-gen plugin option -> source of truth here):
-#   removePrivateClasses=true                    -> experimental_remove_private_classes_in_abi_jars
+#   removePrivateClasses=false                   -> experimental_remove_private_classes_in_abi_jars
 #   removeDebugInfo=false                        -> experimental_remove_debug_info_in_abi_jars (default False)
 #   treatInternalAsPrivate (not set)             -> experimental_treat_internal_as_private_in_abi_jars (default False)
 #   removeDataClassCopyIfConstructorIsPrivate=true -> experimental_remove_data_class_copy_if_constructor_is_private
@@ -146,7 +146,12 @@ define_kt_toolchain(
     experimental_multiplex_workers = True,
     experimental_preserve_declaration_order = True,
     experimental_remove_data_class_copy_if_constructor_is_private = True,
-    experimental_remove_private_classes_in_abi_jars = True,
+    # False: with this option jvm-abi-gen copies an interface into the ABI unstripped when the same compilation has a
+    # class that implements it. The ABI class of the interface then depends on the set of the sources of the
+    # compilation, and an incremental build gives a different ABI jar than a whole-target build of the same sources.
+    # Without the option, the private classes stay in the ABI in the stripped form. The value is explicit, because it
+    # must stay in sync with the JPS backend, see the mapping above.
+    experimental_remove_private_classes_in_abi_jars = False,
     # Generate ABI jars with jvm-abi-gen. Without this switch the options above are inert and
     # the .abi.jar is a fold of the full class jar.
     experimental_use_abi_jars = True,
