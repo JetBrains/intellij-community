@@ -37,7 +37,6 @@ import com.intellij.openapi.wm.impl.content.ToolWindowContentUi
 import com.intellij.platform.ide.productMode.IdeProductMode
 import com.intellij.platform.projectView.ProjectViewPanes
 import com.intellij.platform.projectView.ProjectViewPanesImpl
-import com.intellij.platform.projectView.actions.ProjectViewActionSupport
 import com.intellij.platform.projectView.frontend.actions.ProjectViewActionSupportImpl
 import com.intellij.platform.projectView.frontend.actions.ProjectViewToolbarActionGroup
 import com.intellij.platform.projectView.frontend.actions.SplitProjectViewAutoscrollFromSource
@@ -153,7 +152,7 @@ internal class ProjectViewToolWindowServiceImpl(
    */
   private val paneSelectionListener: ContentManagerListener = object : ContentManagerListener {
     override fun selectionChanged(event: ContentManagerEvent) {
-      val pane = event.content.getUserData(PANE_KEY)
+      val pane = event.content.getUserData(PROJECT_VIEW_PANE_KEY)
       when (event.operation) {
         ContentManagerEvent.ContentOperation.add -> {
           val isSelectionRequest = internalContentChangeDepth == 0
@@ -192,7 +191,7 @@ internal class ProjectViewToolWindowServiceImpl(
     return orderedDescriptors.value.withIndex().associate { it.value to it.index }
   }
 
-  override fun getActionSupport(): ProjectViewActionSupport = optionService
+  override fun getActionSupport(): ProjectViewActionSupportImpl = optionService
 
   @RequiresEdt
   override fun setupToolWindow(toolWindow: ToolWindow) {
@@ -344,7 +343,7 @@ internal class ProjectViewToolWindowServiceImpl(
         }
       }
       launch(CoroutineName("Always select opened file")) {
-        SplitProjectViewAutoscrollFromSource.getInstance(project).manage()
+        SplitProjectViewAutoscrollFromSource.getInstance(project).manage(toolWindow)
       }
       launch(CoroutineName("File open/close updates to backend")) {
         project.messageBus.connect(this).subscribe(FileEditorManagerListener.FILE_EDITOR_MANAGER, object : FileEditorManagerListener {
@@ -381,8 +380,8 @@ internal class ProjectViewToolWindowServiceImpl(
   @RequiresEdt
   private fun publishPanes() {
     val contentManager = activePaneContentManager?.contentManager ?: return
-    val panes = contentManager.contents.mapNotNull { it.getUserData(PANE_KEY) }
-    val currentPane = contentManager.selectedContent?.getUserData(PANE_KEY)?.takeIf { it in panes }
+    val panes = contentManager.contents.mapNotNull { it.getUserData(PROJECT_VIEW_PANE_KEY) }
+    val currentPane = contentManager.selectedContent?.getUserData(PROJECT_VIEW_PANE_KEY)?.takeIf { it in panes }
     val oldSnapshot = panesSnapshot.value
     val newSnapshot = PanesSnapshot(panes, currentPane)
     if (newSnapshot == oldSnapshot) return
@@ -496,13 +495,13 @@ internal class ProjectViewToolWindowServiceImpl(
     }
     val contentManager = toolWindow.contentManager
     val content = contentManager.contents.firstOrNull { content ->
-      content.getUserData(PANE_KEY)?.id == paneId
+      content.getUserData(PROJECT_VIEW_PANE_KEY)?.id == paneId
     }
     if (content == null) {
       return null
     }
     contentManager.setSelectedContent(content)
-    return content.getUserData(PANE_KEY)
+    return content.getUserData(PROJECT_VIEW_PANE_KEY)
   }
 
   /**
@@ -808,7 +807,7 @@ internal class ProjectViewToolWindowServiceImpl(
     fun findContent(id: ProjectViewPaneId): PaneContent? {
       for (i in 0 until contentManager.contentCount) {
         val content = contentManager.getContent(i) ?: continue
-        val pane = content.getUserData(PANE_KEY) ?: continue
+        val pane = content.getUserData(PROJECT_VIEW_PANE_KEY) ?: continue
         if (pane.id == id) return PaneContent(pane, content)
       }
       return null
@@ -847,7 +846,7 @@ internal class ProjectViewToolWindowServiceImpl(
         /* isLockable = */ false
       )
       newContent.setPreferredFocusedComponent { pane.componentToFocus }
-      newContent.putUserData(PANE_KEY, pane)
+      newContent.putUserData(PROJECT_VIEW_PANE_KEY, pane)
       val index = findSuitableIndex(pane) ?: return@changeContentsInternally null
       if (firstContentAddedAt == null) {
         // Before the first real pane, the tool window can have only the cached pane.
@@ -883,13 +882,13 @@ internal class ProjectViewToolWindowServiceImpl(
         // The most likely scenario is that it's about to be removed (its job is being canceled).
         // Or it could be a content added externally.
         // In either case, we keep such contents last as we're not interested in them.
-        val existingDescriptor = existingContent?.getUserData(PANE_KEY)?.descriptor ?: return@binarySearch 1
+        val existingDescriptor = existingContent?.getUserData(PROJECT_VIEW_PANE_KEY)?.descriptor ?: return@binarySearch 1
         val existingOrder = order[existingDescriptor] ?: return@binarySearch 1
         existingOrder.compareTo(ourOrder)
       }
       val index = if (bisectIndex >= 0) {
         LOG.warn("We have two panes with the same order (=$ourOrder), shouldn't be possible: " +
-                 "$pane and ${contentManager.getContent(bisectIndex)?.getUserData(PANE_KEY)}")
+                 "$pane and ${contentManager.getContent(bisectIndex)?.getUserData(PROJECT_VIEW_PANE_KEY)}")
         bisectIndex + 1 // add after the dup pane
       }
       else {
@@ -922,7 +921,7 @@ internal class ProjectViewToolWindowServiceImpl(
         // A null safety chain because we're only interested in descriptors that are still valid and present.
         // Other stuff (contents not representing panes, descriptors that are about to be removed) is not relevant.
         contentManager.getContent(i)?.let { content ->
-          content.getUserData(PANE_KEY)?.descriptor?.let { descriptor ->
+          content.getUserData(PROJECT_VIEW_PANE_KEY)?.descriptor?.let { descriptor ->
             order[descriptor]
           }
         }
@@ -1108,6 +1107,10 @@ private fun FrontendProjectViewPane.safeSaveStateTo(element: Element): Boolean {
  */
 private val PANE_SELECTION_TIMEOUT = 5.seconds
 
-private val PANE_KEY = Key.create<FrontendProjectViewPane>("FrontendProjectViewPane")
+/**
+ * The pane that a content of the Project View tool window shows.
+ * The content of the cached pane does not have this key.
+ */
+internal val PROJECT_VIEW_PANE_KEY = Key.create<FrontendProjectViewPane>("FrontendProjectViewPane")
 private val CACHED_PANE_KEY = Key.create<CachedFrontendProjectViewPane>("CachedFrontendProjectViewPane")
 private val LOG = logger<ProjectViewToolWindowServiceImpl>()

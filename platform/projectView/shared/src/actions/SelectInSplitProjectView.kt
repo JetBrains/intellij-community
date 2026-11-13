@@ -22,7 +22,11 @@ interface SelectInSplitProjectView {
   }
 
   fun isSelectOpenedFileEnabled(): Boolean
-  fun selectOpenedFile(editorChoice: EditorChoice, invokedManually: Boolean)
+
+  /**
+   * Selects the opened file for the Select Opened File action.
+   */
+  fun selectOpenedFile(editorChoice: EditorChoice)
   fun selectIn(context: SelectInContext, target: SelectInTarget, requestFocus: Boolean)
   suspend fun selectInAndWait(context: SelectInContext, target: SelectInTarget, requestFocus: Boolean)
 }

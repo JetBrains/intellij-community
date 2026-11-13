@@ -28,6 +28,7 @@ import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.openapi.wm.IdeFocusManager
 import com.intellij.platform.projectView.actions.ProjectViewActionSupport
+import com.intellij.platform.projectView.frontend.actions.SelectInSplitProjectViewImpl
 import com.intellij.platform.projectView.frontend.pane.FrontendProjectViewPane
 import com.intellij.platform.projectView.frontend.pane.RestorePaneStateOptions
 import com.intellij.platform.projectView.frontend.pane.id
@@ -252,14 +253,10 @@ internal class TreeBasedFrontendProjectViewPane(
             tree.toggleClickCount = if (singleClick) 1 else 2
           }
       }
-      launch(CoroutineName("select node requests for the pane $id") + Dispatchers.UI) {
-        paneTreeModel.selectionRequests.consumeAsFlow().collectLatest { request ->
-          runSafelyCancellable(LOG, taskDescription = { "select node requests for the pane $id" }) {
-            selectNode(request.nodePath)
-            if (request.requestFocus) {
-              IdeFocusManager.getGlobalInstance().requestFocusInProject(tree, project)
-            }
-          }
+      launch(CoroutineName("select node requests for the pane $id")) {
+        val selectInService = SelectInSplitProjectViewImpl.getInstance(project)
+        paneTreeModel.selectionRequests.consumeAsFlow().collect { (nodePath, requestFocus) ->
+          selectInService.selectNode(this@TreeBasedFrontendProjectViewPane, nodePath, requestFocus)
         }
       }
       if (Registry.`is`("error.stripe.enabled", defaultValue = true)) {
@@ -307,6 +304,18 @@ internal class TreeBasedFrontendProjectViewPane(
       LOG.debug { "Resolved $nodePath => $treePath" }
       TreeUtil.selectPath(tree, treePath)
       LOG.debug { "Selected $treePath" }
+    }
+  }
+
+  /**
+   * Selects the node, and then focuses the tree if [requestFocus] is `true`.
+   */
+  suspend fun selectNode(nodePath: ProjectViewNodePath, requestFocus: Boolean) {
+    selectNode(nodePath)
+    if (requestFocus) {
+      withContext(Dispatchers.UI) {
+        IdeFocusManager.getGlobalInstance().requestFocusInProject(tree, project)
+      }
     }
   }
 

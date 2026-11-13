@@ -56,6 +56,7 @@ jvm_library(
         "@lib//:kotlin-stdlib",
         "//libraries/junit6",
         "//libraries/kotlinx/coroutines/core",
+        "//libraries/kotlinx/coroutines/test",
         "//platform/testFramework",
         "//platform/testFramework/junit5",
         "//libraries/assertj-core",
