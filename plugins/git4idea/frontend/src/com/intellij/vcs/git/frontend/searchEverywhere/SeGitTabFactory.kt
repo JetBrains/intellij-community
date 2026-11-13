@@ -1,4 +1,4 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.vcs.git.frontend.searchEverywhere
 
 import com.intellij.openapi.actionSystem.AnAction
@@ -19,13 +19,12 @@ class SeGitTabFactory : SeTabFactory {
   override suspend fun getTab(scope: CoroutineScope, project: Project?, session: SeSession, initEvent: AnActionEvent, registerShortcut: (AnAction) -> Unit): SeTab? {
     if (project == null) return null
 
-    val providerId = SeProviderId(SeGitProviderIdUtils.GIT_OBJECTS_ID)
-    if (!SeTabDelegate.shouldShowLegacyContributorInSeparateTab(project, providerId, initEvent, session)) return null
+    if (!SeTabDelegate.isTabAvailable(project, SeGitTab.ID)) return null
 
     val delegate = SeTabDelegate.create(project,
                                         session,
                                         "Git",
-                                        listOf(providerId),
+                                        listOf(SeProviderId(SeGitProviderIdUtils.GIT_OBJECTS_ID)),
                                         initEvent,
                                         scope)
     return SeGitTab(delegate)

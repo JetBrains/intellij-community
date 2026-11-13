@@ -1,4 +1,4 @@
-// Copyright 2000-2020 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package git4idea.search
 
 import com.intellij.ide.util.TypeVisibilityStateHolder
@@ -26,13 +26,15 @@ class GitSearchEverywhereFilterConfiguration(@Suppress("unused") private val pro
 
   override fun isVisible(type: GitSearchEverywhereItemType) = state.visibleItems.contains(type)
 
+  @Synchronized
   override fun setVisible(type: GitSearchEverywhereItemType, visible: Boolean) {
-    val visibleItems = state.visibleItems
+    val visibleItems = state.visibleItems.toMutableSet()
     if(visible) {
       visibleItems.add(type)
     } else {
       visibleItems.remove(type)
     }
+    state = FilterState(visibleItems)
   }
 }
 

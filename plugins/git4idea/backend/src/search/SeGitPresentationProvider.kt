@@ -3,17 +3,14 @@ package git4idea.search
 
 import com.intellij.icons.AllIcons
 import com.intellij.openapi.project.Project
-import com.intellij.platform.searchEverywhere.SeExtendedInfo
 import com.intellij.platform.searchEverywhere.presentations.SeBasicItemPresentationBuilder
 import com.intellij.platform.searchEverywhere.presentations.SeItemPresentation
 import com.intellij.vcs.log.VcsCommitMetadata
 import com.intellij.vcs.log.VcsRef
 import icons.DvcsImplIcons
-import org.jetbrains.annotations.ApiStatus
 
-@ApiStatus.Internal
-object SeGitPresentationProvider {
-  fun getPresentation(item: Any, extendedInfo: SeExtendedInfo?, project: Project, isMultiSelectionSupported: Boolean): SeItemPresentation {
+internal object SeGitPresentationProvider {
+  fun getPresentation(item: Any, project: Project): SeItemPresentation {
     val icon = if (item is VcsRef)
       DvcsImplIcons.BranchLabel
     else
@@ -36,8 +33,6 @@ object SeGitPresentationProvider {
       .withText(text)
       .withDescription(description)
       .withAccessibleAdditionToText(description)
-      .withExtendedInfo(extendedInfo)
-      .withMultiSelectionSupported(isMultiSelectionSupported)
       .build()
   }
 }

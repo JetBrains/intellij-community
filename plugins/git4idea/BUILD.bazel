@@ -241,6 +241,7 @@ jvm_library(
         "//libraries/junit6-params",
         "//libraries/mockk",
         "//libraries/mockk/jvm",
+        "//platform/searchEverywhere/shared:searchEverywhere",
     ],
 )
 ### auto-generated section `build intellij.vcs.git.backend.tests` end

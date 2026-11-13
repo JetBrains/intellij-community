@@ -886,6 +886,7 @@
     <editorNotificationProvider implementation="git4idea.conflicts.MergeConflictResolveUtil$NotificationProvider"/>
     <codeInsight.linkHandler prefix="#git_commit/" handlerClass="git4idea.log.GitCommitTooltipLinkHandler"/>
     <searchEverywhere.itemsProviderFactory implementation="git4idea.search.SeGitProviderFactory"/>
+    <searchEverywhere.tabBackendInfoProvider implementation="git4idea.search.SeGitTabBackendInfoProvider"/>
 
     <!-- Git ignore lang -->
     <fileType language="GitIgnore" extensions="gitignore" fieldName="INSTANCE" name="GitIgnore file"
@@ -1026,7 +1027,6 @@
     <console.folding implementation="git4idea.console.GitProgressOutputConsoleFolding"/>
 
     <advancedSetting default="false" id="git.search.everywhere.tab.enabled" groupKey="advanced.settings.git"/>
-    <searchEverywhereContributor implementation="git4idea.search.GitSearchEverywhereContributor$Factory"/>
     <projectOriginInfoProvider implementation="git4idea.repo.GitProjectOriginInfoProvider"/>
 
     <warmupConfigurator implementation="git4idea.log.GitWarmupConfigurator"/>
