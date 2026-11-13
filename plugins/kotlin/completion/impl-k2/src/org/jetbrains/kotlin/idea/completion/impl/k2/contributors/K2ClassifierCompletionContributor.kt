@@ -221,7 +221,7 @@ internal open class K2ClassifierCompletionContributor : K2CompletionContributor<
                 positionContext = sectionContext.positionContext,
                 parameters = sectionContext.parameters,
                 symbolProvider = sectionContext.symbolFromIndexProvider,
-                scopeNameFilter = sectionContext.completionContext.getIndexNameFilter(),
+                scopeNameFilter = indexNameFilterForPrefixLength(sectionContext.completionContext.getIndexNameFilter()),
                 visibilityChecker = sectionContext.visibilityChecker,
             ).filter { filterClassifiers(it) }
                 // TODO: We need to find a solution to maybe block index elements we already have available from scope if duplicates arise

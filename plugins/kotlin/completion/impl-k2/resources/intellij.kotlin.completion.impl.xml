@@ -169,6 +169,11 @@
                  defaultValue="true"
                  restartRequired="false"/>
 
+    <registryKey key="kotlin.k2.completion.index.min.prefix.length"
+                 description="The number of prefix characters from which completion without a receiver searches the index for all matching classifiers, top-level callables, object members and enum entries. A shorter prefix finds only the declarations with a name of the prefix length. A second explicit completion call ignores this key. The completion of a variable name with its type ignores this key"
+                 defaultValue="1"
+                 restartRequired="false"/>
+
     <registryKey key="kotlin.java.completion.companion.members"
                  description="Shows Kotlin companion members in Java files during completion"
                  defaultValue="true"

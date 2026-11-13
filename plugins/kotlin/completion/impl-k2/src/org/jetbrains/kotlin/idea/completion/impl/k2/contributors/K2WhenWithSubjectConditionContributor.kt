@@ -183,7 +183,9 @@ internal class K2WhenWithSubjectConditionContributor : K2SimpleCompletionContrib
                     positionContext = positionContext,
                     parameters = innerContext.parameters,
                     symbolProvider = innerContext.symbolFromIndexProvider,
-                    scopeNameFilter = getIndexNameFilter(prefixMatcher),
+                    scopeNameFilter = context(innerContext) {
+                        indexNameFilterForPrefixLength(getIndexNameFilter(prefixMatcher), prefixMatcher)
+                    },
                     visibilityChecker = innerContext.visibilityChecker,
                 ).filterNot { it in availableFromScope }
                     .filterIsInstance<KaNamedSymbol>()

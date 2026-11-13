@@ -7,6 +7,7 @@ import com.intellij.codeInsight.lookup.LookupElement
 import com.intellij.codeInsight.lookup.LookupElementBuilder
 import com.intellij.codeInsight.lookup.LookupElementPresentation
 import com.intellij.openapi.util.NlsSafe
+import com.intellij.openapi.util.registry.Registry
 import org.jetbrains.kotlin.analysis.api.KaImplementationDetail
 import org.jetbrains.kotlin.analysis.api.KaSession
 import org.jetbrains.kotlin.analysis.api.components.KaScopeKind
@@ -402,6 +403,27 @@ internal fun shouldShowElementsFromIndex(): Boolean {
     val completionType = context.completionContext.parameters.completionType
 
     return prefix.isNotEmpty() || completionType == CompletionType.SMART
+}
+
+/**
+ * Returns the name filter for the index lookup of classifiers, top-level callables, object members and enum entries without a receiver.
+ * For a prefix with fewer characters than the registry key `kotlin.k2.completion.index.min.prefix.length` says,
+ * the filter accepts only a name of the prefix length that [prefixMatcher] matches.
+ * Then the function also registers a restart of the completion on each change of the prefix.
+ * An explicit second invocation, which is not a rerun, and a long enough prefix get [nameFilter].
+ */
+context(context: K2CompletionSectionContext<*>)
+internal fun indexNameFilterForPrefixLength(
+    nameFilter: (Name) -> Boolean,
+    prefixMatcher: PrefixMatcher = context.prefixMatcher,
+): (Name) -> Boolean {
+    val prefix = prefixMatcher.prefix
+    val minPrefixLength = Registry.intValue("kotlin.k2.completion.index.min.prefix.length", 1)
+    if (prefix.isEmpty() || prefix.length >= minPrefixLength) return nameFilter
+    if (context.parameters.invocationCount >= 2 && !context.parameters.isRerun) return nameFilter
+
+    context.sink.restartCompletionOnAnyPrefixChange()
+    return { name -> !name.isSpecial && name.identifier.length == prefix.length && prefixMatcher.prefixMatches(name.identifier) }
 }
 
 /**

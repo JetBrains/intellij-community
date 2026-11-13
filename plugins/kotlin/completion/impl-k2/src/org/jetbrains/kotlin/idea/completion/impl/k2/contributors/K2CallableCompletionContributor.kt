@@ -332,7 +332,7 @@ internal abstract class K2AbstractCallableCompletionContributor<P : KotlinNameRe
      */
     context(_: KaSession, context: K2CompletionSectionContext<P>)
     private fun getAllTopLevelCallablesFromIndex(): Sequence<KaCallableSymbol> {
-        val scopeNameFilter = context.completionContext.getIndexNameFilter()
+        val scopeNameFilter = indexNameFilterForPrefixLength(context.completionContext.getIndexNameFilter())
         val kotlinCallables = context.symbolFromIndexProvider.getKotlinCallableSymbolsByNameFilter(scopeNameFilter) {
             if (!context.visibilityChecker.canBeVisible(it)) return@getKotlinCallableSymbolsByNameFilter false
             // We should not show class members when we do not have a receiver.
@@ -360,7 +360,8 @@ internal abstract class K2AbstractCallableCompletionContributor<P : KotlinNameRe
             val callablesFromIndex = if (invocationCount > 1) {
                 getAllTopLevelCallablesFromIndex()
             } else {
-                context.symbolFromIndexProvider.getTopLevelCallableSymbolsByNameFilter(context.completionContext.scopeNameFilter) {
+                val nameFilter = indexNameFilterForPrefixLength(context.completionContext.scopeNameFilter)
+                context.symbolFromIndexProvider.getTopLevelCallableSymbolsByNameFilter(nameFilter) {
                     context.visibilityChecker.canBeVisible(it)
                 }
             }
@@ -1111,6 +1112,14 @@ internal abstract class K2AbstractCallableCompletionContributor<P : KotlinNameRe
         val expectedType = context.expectedType?.takeUnless { it is KaErrorType }
             ?.withNullability(false)
             ?.takeIf { it.isEnum() }
+        val indexNameFilter by lazy {
+            val expectedEnumPsi = expectedType?.symbol?.psi
+            if (expectedType != null && expectedEnumPsi !is KtClassOrObject && expectedEnumPsi !is PsiClass) {
+                context.completionContext.scopeNameFilter
+            } else {
+                indexNameFilterForPrefixLength(context.completionContext.scopeNameFilter)
+            }
+        }
 
         val enumEntries = sequence {
             val psiFilter: (KtEnumEntry) -> Boolean = if (invocationCount > 2) { _ -> true }
@@ -1124,7 +1133,7 @@ internal abstract class K2AbstractCallableCompletionContributor<P : KotlinNameRe
             else return@sequence
 
             val enumEntries = context.symbolFromIndexProvider.getKotlinEnumEntriesByNameFilter(
-                nameFilter = context.completionContext.scopeNameFilter,
+                nameFilter = indexNameFilter,
                 psiFilter = psiFilter,
             )
             yieldAll(enumEntries)
@@ -1137,7 +1146,7 @@ internal abstract class K2AbstractCallableCompletionContributor<P : KotlinNameRe
                 && expectedType == null
             ) return@sequence
 
-            val constants = context.symbolFromIndexProvider.getJavaFieldsByNameFilter(context.completionContext.scopeNameFilter) {
+            val constants = context.symbolFromIndexProvider.getJavaFieldsByNameFilter(indexNameFilter) {
                 it is PsiEnumConstant
             }.filterIsInstance<KaEnumEntrySymbol>()
                 .filter { enumEntrySymbol ->
