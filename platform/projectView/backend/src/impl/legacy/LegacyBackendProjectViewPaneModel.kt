@@ -131,7 +131,7 @@ private class LegacyBackendProjectViewPaneService(
   private val coroutineScope: CoroutineScope,
 ) {
   suspend fun createPanes(): List<ProjectViewPaneModel> {
-    withContext(Dispatchers.UI) {
+    withContext(Dispatchers.EDT) {
       (ProjectView.getInstance(project) as ProjectViewImpl).setupBackend()
     }
     return AbstractProjectViewPane.EP.getExtensions(project).flatMap { legacyPane ->
