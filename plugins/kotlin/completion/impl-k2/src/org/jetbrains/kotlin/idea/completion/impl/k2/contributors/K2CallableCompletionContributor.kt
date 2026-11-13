@@ -360,7 +360,7 @@ internal abstract class K2AbstractCallableCompletionContributor<P : KotlinNameRe
             val callablesFromIndex = if (invocationCount > 1) {
                 getAllTopLevelCallablesFromIndex()
             } else {
-                val nameFilter = indexNameFilterForPrefixLength(context.completionContext.scopeNameFilter)
+                val nameFilter = indexNameFilterForPrefixLength(context.completionContext.getTopLevelCallableIndexNameFilter())
                 context.symbolFromIndexProvider.getTopLevelCallableSymbolsByNameFilter(nameFilter) {
                     context.visibilityChecker.canBeVisible(it)
                 }

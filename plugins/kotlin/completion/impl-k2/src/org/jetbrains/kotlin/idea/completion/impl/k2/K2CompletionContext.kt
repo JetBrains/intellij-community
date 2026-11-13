@@ -3,6 +3,7 @@ package org.jetbrains.kotlin.idea.completion.impl.k2
 
 import com.intellij.codeInsight.completion.CompletionResultSet
 import com.intellij.codeInsight.completion.impl.BetterPrefixMatcher
+import com.intellij.openapi.util.registry.Registry
 import org.jetbrains.kotlin.idea.base.facet.platform.platform
 import org.jetbrains.kotlin.idea.util.positionContext.KotlinRawPositionContext
 import org.jetbrains.kotlin.name.Name
@@ -36,6 +37,14 @@ internal class K2CompletionContext<out P: KotlinRawPositionContext>(
             startOnlyNameFilter
         }
     }
+
+    /**
+     * Returns the name filter for the index lookup of top-level callables.
+     * It is [getIndexNameFilter] with the registry key `kotlin.k2.completion.top.level.callables.index.name.filter`,
+     * and [scopeNameFilter] without it.
+     */
+    internal fun getTopLevelCallableIndexNameFilter(): (Name) -> Boolean =
+        if (Registry.`is`("kotlin.k2.completion.top.level.callables.index.name.filter", false)) getIndexNameFilter() else scopeNameFilter
 
     internal val targetPlatform = parameters.originalFile.platform
 
