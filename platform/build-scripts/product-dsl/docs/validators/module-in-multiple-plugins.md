@@ -83,7 +83,6 @@ The allowlist holds two groups, and the group of a name says which guard first s
 
 ### The names the earlier guard held
 
-- `intellij.go.utils`, packed by `intellij.go.plugin` and `intellij.go.template`
 - `intellij.javaee.jax.ws.utils`, packed by `intellij.javaee.jax.rs` and `intellij.javaee.jax.ws`
 - `intellij.javaee.jax.ws.rt`, packed by `intellij.javaee.jax.rs` and `intellij.javaee.jax.ws`
 - `intellij.marketplace.statisticsCompat`, packed by `intellij.kmm.plugin` and `intellij.marketplace`
