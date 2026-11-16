@@ -1,0 +1,40 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//build:compiler-options.bzl", "create_kotlinc_options")
+
+### auto-generated section `build intellij.libraries.kotlinc.kotlin.analysis.api.implementation.light.classes` start
+create_kotlinc_options(
+    name = "custom_libraries-kotlinc-kotlin-analysis-api-implementation-light-classes",
+    api_version = "2.4",
+    jvm_target = "8",
+    language_version = "2.4",
+)
+
+jvm_library(
+    name = "libraries-kotlinc-kotlin-analysis-api-implementation-light-classes",
+    srcs = glob(
+        [],
+        allow_empty = True,
+    ),
+    module_name = "intellij.libraries.kotlinc.kotlin.analysis.api.implementation.light.classes",
+    resource_strip_prefix = "resources",
+    resources = glob(
+        ["resources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    exports = ["@lib//:libraries-kotlinc-kotlin-analysis-api-implementation-light-classes-kotlinc-kotlin-analysis-api-implementation-light-classes"],
+    runtime_deps = [
+        # do not sort,
+        "@lib//:libraries-kotlinc-kotlin-analysis-api-implementation-light-classes-kotlinc-kotlin-analysis-api-implementation-light-classes",
+        "//libraries/kotlinc/kotlin-analysis-api-surface:libraries-kotlinc-kotlin-analysis-api-surface",
+    ],
+)
+### auto-generated section `build intellij.libraries.kotlinc.kotlin.analysis.api.implementation.light.classes` end
+
+### auto-generated section `iml intellij.libraries.kotlinc.kotlin.analysis.api.implementation.light.classes` start
+jps_module(
+    name = "intellij.libraries.kotlinc.kotlin.analysis.api.implementation.light.classes",
+    descriptors = ["resources/intellij.libraries.kotlinc.kotlin.analysis.api.implementation.light.classes.xml"],
+    target = "libraries-kotlinc-kotlin-analysis-api-implementation-light-classes",
+)
+### auto-generated section `iml intellij.libraries.kotlinc.kotlin.analysis.api.implementation.light.classes` end

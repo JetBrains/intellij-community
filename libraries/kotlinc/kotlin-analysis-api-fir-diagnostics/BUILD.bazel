@@ -1,0 +1,40 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//build:compiler-options.bzl", "create_kotlinc_options")
+
+### auto-generated section `build intellij.libraries.kotlinc.kotlin.analysis.api.fir.diagnostics` start
+create_kotlinc_options(
+    name = "custom_libraries-kotlinc-kotlin-analysis-api-fir-diagnostics",
+    api_version = "2.4",
+    jvm_target = "8",
+    language_version = "2.4",
+)
+
+jvm_library(
+    name = "libraries-kotlinc-kotlin-analysis-api-fir-diagnostics",
+    srcs = glob(
+        [],
+        allow_empty = True,
+    ),
+    module_name = "intellij.libraries.kotlinc.kotlin.analysis.api.fir.diagnostics",
+    resource_strip_prefix = "resources",
+    resources = glob(
+        ["resources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    exports = ["@lib//:libraries-kotlinc-kotlin-analysis-api-fir-diagnostics-kotlinc-kotlin-analysis-api-fir-diagnostics"],
+    runtime_deps = [
+        # do not sort,
+        "@lib//:libraries-kotlinc-kotlin-analysis-api-fir-diagnostics-kotlinc-kotlin-analysis-api-fir-diagnostics",
+        "//libraries/kotlinc/kotlin-analysis-api-surface:libraries-kotlinc-kotlin-analysis-api-surface",
+    ],
+)
+### auto-generated section `build intellij.libraries.kotlinc.kotlin.analysis.api.fir.diagnostics` end
+
+### auto-generated section `iml intellij.libraries.kotlinc.kotlin.analysis.api.fir.diagnostics` start
+jps_module(
+    name = "intellij.libraries.kotlinc.kotlin.analysis.api.fir.diagnostics",
+    descriptors = ["resources/intellij.libraries.kotlinc.kotlin.analysis.api.fir.diagnostics.xml"],
+    target = "libraries-kotlinc-kotlin-analysis-api-fir-diagnostics",
+)
+### auto-generated section `iml intellij.libraries.kotlinc.kotlin.analysis.api.fir.diagnostics` end

@@ -1,0 +1,13 @@
+<idea-plugin xmlns:xi="http://www.w3.org/2001/XInclude" visibility="public">
+  <!-- comes from the Kotlin compiler -->
+  <xi:include href="/META-INF/analysis-api/low-level-api-fir-scripting.xml"/>
+
+  <!-- region Generated dependencies - run `Generate Product Layouts` to regenerate -->
+  <dependencies>
+    <module name="intellij.libraries.kotlinc.kotlin.analysis.api.implementation"/>
+    <module name="intellij.libraries.kotlinc.kotlin.scripting.compiler.impl"/>
+    <module name="intellij.libraries.kotlinc.scripting.compiler.plugin"/>
+    <module name="intellij.libraries.kotlinc.assignment.compiler.plugin"/>
+  </dependencies>
+  <!-- endregion -->
+</idea-plugin>
