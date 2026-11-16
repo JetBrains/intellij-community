@@ -150,6 +150,11 @@ public abstract class FirQuickDocTestGenerated extends AbstractFirQuickDocTest {
             runTest("../../idea/tests/testData/editor/quickDoc/ContextParameter.kt");
         }
 
+        @TestMetadata("ContextReceiverSyntax.kt")
+        public void testContextReceiverSyntax() throws Exception {
+            runTest("../../idea/tests/testData/editor/quickDoc/ContextReceiverSyntax.kt");
+        }
+
         @TestMetadata("DataClass.kt")
         public void testDataClass() throws Exception {
             runTest("../../idea/tests/testData/editor/quickDoc/DataClass.kt");

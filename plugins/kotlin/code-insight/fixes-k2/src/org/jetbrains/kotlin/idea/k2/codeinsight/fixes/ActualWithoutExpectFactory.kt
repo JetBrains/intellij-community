@@ -116,7 +116,7 @@ internal object ActualWithoutExpectFactory {
         if (fileToCreateDeclaration != null && actualDeclaration is KtFunction) {
             context(session: KaSession)
             fun types(decl: KtFunction): List<KaType?> =
-                (decl.valueParameters.map { it.typeReference } + listOf(decl.receiverTypeReference) + decl.contextReceivers.map { it.typeReference() }).map { it?.type }
+                (decl.valueParameters.map { it.typeReference } + listOf(decl.receiverTypeReference) + decl.contextParameters.map { it.typeReference }).map { it?.type }
 
             val types = types(actualDeclaration)
             val sameSignatureFunction = (expectedContainingClass ?: fileToCreateDeclaration).findDescendantOfType<KtFunction> { decl ->
@@ -124,7 +124,7 @@ internal object ActualWithoutExpectFactory {
                 decl.name == actualDeclaration.name &&
                         decl.valueParameters.size == actualDeclaration.valueParameters.size &&
                         (decl.receiverTypeReference != null) == (actualDeclaration.receiverTypeReference != null) &&
-                        decl.contextReceivers.size == actualDeclaration.contextReceivers.size &&
+                        decl.contextParameters.size == actualDeclaration.contextParameters.size &&
                         types(decl).zip(types).all { (t1, t2) -> if (t2 == null) t1 == null else t1?.semanticallyEquals(t2) == true }
             }
             return sameSignatureFunction

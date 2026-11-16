@@ -44,7 +44,6 @@ import org.jetbrains.kotlin.psi.KtCallableReferenceExpression
 import org.jetbrains.kotlin.psi.KtCollectionLiteralExpression
 import org.jetbrains.kotlin.psi.KtConstantExpression
 import org.jetbrains.kotlin.psi.KtContextParameterList
-import org.jetbrains.kotlin.psi.KtContextReceiverList
 import org.jetbrains.kotlin.psi.KtDeclaration
 import org.jetbrains.kotlin.psi.KtDeclarationModifierList
 import org.jetbrains.kotlin.psi.KtDoubleColonExpression
@@ -251,7 +250,6 @@ private object AnalysisApiBasedKotlinEditorTextProvider : KotlinEditorTextProvid
 
     private val NOT_FORBIDDEN_CANDIDATE_PARENT_TYPES = setOf(
         KtContextParameterList::class.java, // it's located inside KtDeclarationModifierList, so should be allowed explicitly
-        KtContextReceiverList::class.java, // The list is still required to be declared since it's the implementation
     )
 
     private fun isAcceptedAsCandidate(element: PsiElement): Boolean {
@@ -269,7 +267,8 @@ private object AnalysisApiBasedKotlinEditorTextProvider : KotlinEditorTextProvid
     ): Boolean {
         for (parent in element.parents(withSelf = true)) {
             val cls = parent::class.java
-            if (cls in notForbiddenTypes) {
+            // Subclasses match too, as `KtContextParameterList` is abstract
+            if (notForbiddenTypes.any { it.isAssignableFrom(cls) }) {
                 return true
             }
             if (cls in forbiddenTypes) {

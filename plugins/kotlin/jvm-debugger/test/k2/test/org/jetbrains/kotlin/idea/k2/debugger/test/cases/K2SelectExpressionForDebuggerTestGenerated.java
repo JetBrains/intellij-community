@@ -174,6 +174,11 @@ public abstract class K2SelectExpressionForDebuggerTestGenerated extends Abstrac
             runTest("../testData/selectExpression/companionObjectCall2.kt");
         }
 
+        @TestMetadata("contextParameter.kt")
+        public void testContextParameter() throws Exception {
+            runTest("../testData/selectExpression/contextParameter.kt");
+        }
+
         @TestMetadata("elvis.kt")
         public void testElvis() throws Exception {
             runTest("../testData/selectExpression/elvis.kt");

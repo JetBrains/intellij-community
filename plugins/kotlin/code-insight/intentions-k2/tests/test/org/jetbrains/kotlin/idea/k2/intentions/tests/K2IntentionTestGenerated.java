@@ -15707,6 +15707,11 @@ public abstract class K2IntentionTestGenerated extends AbstractK2IntentionTest {
                 runTest("../../../idea/tests/testData/intentions/contextParameters/contextParameterToReceiver/doubleDispatchExtensionReceiver2.kt");
             }
 
+            @TestMetadata("inapplicableContextReceiverSyntax.kt")
+            public void testInapplicableContextReceiverSyntax() throws Exception {
+                runTest("../../../idea/tests/testData/intentions/contextParameters/contextParameterToReceiver/inapplicableContextReceiverSyntax.kt");
+            }
+
             @TestMetadata("inapplicableHasReceiver.kt")
             public void testInapplicableHasReceiver() throws Exception {
                 runTest("../../../idea/tests/testData/intentions/contextParameters/contextParameterToReceiver/inapplicableHasReceiver.kt");
@@ -15998,6 +16003,11 @@ public abstract class K2IntentionTestGenerated extends AbstractK2IntentionTest {
             @TestMetadata("genericFunction.kt")
             public void testGenericFunction() throws Exception {
                 runTest("../../../idea/tests/testData/intentions/contextParameters/contextParameterToRegularParameter/genericFunction.kt");
+            }
+
+            @TestMetadata("inapplicableContextReceiverSyntax.kt")
+            public void testInapplicableContextReceiverSyntax() throws Exception {
+                runTest("../../../idea/tests/testData/intentions/contextParameters/contextParameterToRegularParameter/inapplicableContextReceiverSyntax.kt");
             }
 
             @TestMetadata("inapplicableFeatureDisabled.kt")

@@ -9,7 +9,7 @@ import com.intellij.psi.PsiElement
 import com.intellij.psi.SmartPsiElementPointer
 import com.intellij.psi.createSmartPointer
 import com.intellij.psi.util.PsiTreeUtil
-import com.intellij.psi.util.parentOfType
+import com.intellij.psi.util.parentsOfType
 import org.jetbrains.kotlin.analysis.api.components.QualifierToShortenInfo
 import org.jetbrains.kotlin.analysis.api.components.ThisLabelToShortenInfo
 import org.jetbrains.kotlin.analysis.api.components.TypeToShortenInfo
@@ -23,12 +23,12 @@ import org.jetbrains.kotlin.idea.completion.impl.k2.doPostponedOperationsAndUnbl
 import org.jetbrains.kotlin.kdoc.psi.impl.KDocName
 import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.psi.KtContextParameterList
-import org.jetbrains.kotlin.psi.KtContextReceiver
 import org.jetbrains.kotlin.psi.KtDeclaration
 import org.jetbrains.kotlin.psi.KtDeclarationModifierList
 import org.jetbrains.kotlin.psi.KtElement
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtFunctionType
+import org.jetbrains.kotlin.psi.KtParameter
 import org.jetbrains.kotlin.psi.KtTypeReference
 
 /**
@@ -62,11 +62,11 @@ internal fun InsertionContext.insertAndShortenReferencesInStringUsingTemporarySu
 
         suffixToAffectParsingIfNecessary?.isNotEmpty() == true -> suffixToAffectParsingIfNecessary
 
-        // if a context receiver has no owner declaration, then its type reference is not resolved and therefore cannot be shortened
-        token?.isContextReceiverWithoutFunctionalTypeDeclaration() == true -> ") () -> Unit"
+        // if a context parameter list in a type has no function type after it, then its type reference is not resolved and therefore cannot be shortened
+        token?.isContextParameterWithoutFunctionalTypeDeclaration() == true -> ") () -> Unit"
 
-        // if a context receiver has no owner declaration, then its type reference is not resolved and therefore cannot be shortened
-        token?.isContextReceiverWithoutOwnerDeclaration() == true -> ") fun"
+        // if a context parameter has no owner declaration, then its type reference is not resolved and therefore cannot be shortened
+        token?.isContextParameterWithoutOwnerDeclaration() == true -> ") fun"
 
         caretInTheMiddleOfElement() -> " "
 
@@ -126,9 +126,14 @@ private fun InsertionContext.caretInTheMiddleOfElement(): Boolean {
             && caretOffset < textRange.endOffset
 }
 
-private fun PsiElement.isContextReceiverWithoutOwnerDeclaration(): Boolean {
-    val contextReceiver = parentOfType<KtContextReceiver>()
-    val contextParameterList = contextReceiver?.parent as? KtContextParameterList
+/**
+ * Returns the closest context parameter that contains this element, if the parameter has no name, as in `context(Foo)`.
+ */
+private fun PsiElement.getParentContextParameterWithoutName(): KtParameter? =
+    parentsOfType<KtParameter>().firstOrNull { it.isContextParameter }?.takeIf { it.nameIdentifier == null }
+
+private fun PsiElement.isContextParameterWithoutOwnerDeclaration(): Boolean {
+    val contextParameterList = getParentContextParameterWithoutName()?.parent as? KtContextParameterList
         ?: return false
 
     val modifierList = contextParameterList.parent
@@ -143,9 +148,8 @@ private fun PsiElement.isContextReceiverWithoutOwnerDeclaration(): Boolean {
     }
 }
 
-private fun PsiElement.isContextReceiverWithoutFunctionalTypeDeclaration(): Boolean {
-    val contextReceiver = parentOfType<KtContextReceiver>()
-    val contextParameterList = contextReceiver?.parent as? KtContextParameterList
+private fun PsiElement.isContextParameterWithoutFunctionalTypeDeclaration(): Boolean {
+    val contextParameterList = getParentContextParameterWithoutName()?.parent as? KtContextParameterList
         ?: return false
 
     return contextParameterList.parent.let { it is KtTypeReference || it?.parent is KtTypeReference }

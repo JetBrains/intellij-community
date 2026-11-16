@@ -8,7 +8,7 @@ import org.jetbrains.kotlin.analysis.api.fir.diagnostics.KaFirDiagnostic
 import org.jetbrains.kotlin.idea.base.resources.KotlinBundle
 import org.jetbrains.kotlin.idea.codeinsight.api.applicable.intentions.KotlinPsiUpdateModCommandAction
 import org.jetbrains.kotlin.idea.codeinsight.api.applicators.fixes.KotlinQuickFixFactory
-import org.jetbrains.kotlin.psi.KtContextReceiver
+import org.jetbrains.kotlin.psi.KtParameter
 import org.jetbrains.kotlin.psi.KtPsiFactory
 
 internal object ContextParameterWithoutNameFixFactory {
@@ -16,14 +16,14 @@ internal object ContextParameterWithoutNameFixFactory {
         listOf(AddUnderscoreToContextParameterFix(diagnostic.psi))
     }
 
-    class AddUnderscoreToContextParameterFix(element: KtContextReceiver) : KotlinPsiUpdateModCommandAction.ElementContextless<KtContextReceiver>(element) {
+    class AddUnderscoreToContextParameterFix(element: KtParameter) : KotlinPsiUpdateModCommandAction.ElementContextless<KtParameter>(element) {
 
         override fun getFamilyName(): @IntentionFamilyName String =
             KotlinBundle.message("add.underscore.as.context.parameter.name")
 
         override fun invoke(
             context: ActionContext,
-            element: KtContextReceiver,
+            element: KtParameter,
             updater: ModPsiUpdater,
         ) {
             val anonymousParameter = KtPsiFactory(context.project).createParameter("_: ${element.text}")

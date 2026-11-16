@@ -77,7 +77,7 @@ internal class KotlinSimilarityFeaturesExtractor(element: PsiElement, private va
     }
 
     override fun visitTypeReference(typeReference: KtTypeReference) {
-        usageSimilarityFeaturesRecorder.addAllFeatures(typeReference, "TYPE: ${typeReference.nameForReceiverLabel()}")
+        usageSimilarityFeaturesRecorder.addAllFeatures(typeReference, "TYPE: ${(typeReference.typeElement as? KtUserType)?.referencedName}")
         super.visitTypeReference(typeReference)
     }
 
