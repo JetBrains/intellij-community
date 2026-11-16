@@ -15,11 +15,13 @@ import javax.swing.Icon
  */
 sealed class XdlFileTypeBase(
   private val typeName: String,
-  private val typeDescription: String,
+  private val typeDescription: @Nls String,
   private val extension: String,
 ) : LanguageFileType(PlainTextLanguage.INSTANCE, /* secondary = */ true) {
 
   override fun getName(): String = typeName
+
+  override fun getDisplayName(): @Nls String = typeDescription
 
   override fun getDescription(): @Nls String = typeDescription
 
@@ -29,7 +31,7 @@ sealed class XdlFileTypeBase(
 }
 
 class XdlConfigFileType private constructor() :
-  XdlFileTypeBase("XDL Configuration", "XDL configuration", EXTENSION) {
+  XdlFileTypeBase("XDL Configuration", XdlBundle.message("xdl.file.type.config.description"), EXTENSION) {
   companion object {
     const val EXTENSION: String = "xdl"
 
@@ -39,7 +41,7 @@ class XdlConfigFileType private constructor() :
 }
 
 class XdlSchemaFileType private constructor() :
-  XdlFileTypeBase("XDL Schema", "XDL schema", EXTENSION) {
+  XdlFileTypeBase("XDL Schema", XdlBundle.message("xdl.file.type.schema.description"), EXTENSION) {
   companion object {
     const val EXTENSION: String = "xdls"
 

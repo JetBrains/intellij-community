@@ -71,4 +71,9 @@ class XdlFileTypesTest : BasePlatformTestCase() {
     assertEquals("xdl", XdlConfigFileType.INSTANCE.defaultExtension)
     assertEquals("xdls", XdlSchemaFileType.INSTANCE.defaultExtension)
   }
+
+  fun `test file types have distinct display names`() {
+    assertEquals("XDL configuration", XdlConfigFileType.INSTANCE.displayName)
+    assertEquals("XDL schema", XdlSchemaFileType.INSTANCE.displayName)
+  }
 }
