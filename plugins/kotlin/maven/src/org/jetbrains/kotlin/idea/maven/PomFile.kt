@@ -51,7 +51,6 @@ import org.jetbrains.kotlin.idea.projectConfiguration.KotlinProjectConfiguration
 import org.jetbrains.kotlin.idea.projectConfiguration.RepositoryDescription
 import org.jetbrains.kotlin.idea.util.application.isUnitTestMode
 import org.jetbrains.kotlin.psi.psiUtil.getChildrenOfType
-import org.jetbrains.kotlin.util.capitalizeDecapitalize.toLowerCaseAsciiOnly
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
@@ -140,7 +139,7 @@ class PomFile private constructor(private val xmlFile: XmlFile, val domModel: Ma
         dependency.classifier.stringValue = classifier
 
         if (scope != null && scope != MavenArtifactScope.COMPILE) {
-            dependency.scope.stringValue = scope.name.toLowerCaseAsciiOnly()
+            dependency.scope.stringValue = scope.name.lowercase()
         }
 
         if (optional) {
@@ -736,7 +735,7 @@ internal fun MavenDomDependencies.findDependencies(artifacts: List<MavenId>, sco
 
 private fun MavenDomDependency.matches(artifact: MavenId, scope: MavenArtifactScope?) =
     this.matches(artifact) &&
-            (this.scope.stringValue == scope?.name?.toLowerCaseAsciiOnly() || scope == null && this.scope.stringValue == "compile")
+            (this.scope.stringValue == scope?.name?.lowercase() || scope == null && this.scope.stringValue == "compile")
 
 private fun MavenDomArtifactCoordinates.matches(artifact: MavenId) =
     (artifact.groupId == null || groupId.stringValue == artifact.groupId)

@@ -2,6 +2,7 @@
 package org.jetbrains.kotlin.testGenerator.generator
 
 import org.jetbrains.kotlin.idea.base.test.TestIndexingMode
+import org.jetbrains.kotlin.idea.base.util.capitalizeAsciiOnly
 import org.jetbrains.kotlin.idea.test.kmp.KMPTestPlatform
 import org.jetbrains.kotlin.test.TestMetadata
 import org.jetbrains.kotlin.testGenerator.generator.methods.GetTestPlatformMethod
@@ -14,7 +15,6 @@ import org.jetbrains.kotlin.testGenerator.model.TModel
 import org.jetbrains.kotlin.testGenerator.model.TSuite
 import org.jetbrains.kotlin.testGenerator.model.makeJavaIdentifier
 import org.jetbrains.kotlin.testGenerator.model.toJavaIdentifier
-import org.jetbrains.kotlin.util.capitalizeDecapitalize.capitalizeAsciiOnly
 import org.junit.runner.RunWith
 import java.io.File
 import java.util.EnumSet

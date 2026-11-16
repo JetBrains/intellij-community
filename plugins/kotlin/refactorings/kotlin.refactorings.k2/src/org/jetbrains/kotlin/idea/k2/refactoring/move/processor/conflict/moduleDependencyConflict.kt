@@ -12,6 +12,7 @@ import com.intellij.refactoring.util.RefactoringUIUtil
 import com.intellij.util.containers.MultiMap
 import com.intellij.util.containers.toMultiMap
 import org.jetbrains.annotations.ApiStatus
+import org.jetbrains.kotlin.idea.base.util.capitalizeAsciiOnly
 import org.jetbrains.kotlin.idea.base.util.module
 import org.jetbrains.kotlin.idea.k2.refactoring.move.processor.isInternal
 import org.jetbrains.kotlin.idea.k2.refactoring.move.processor.tryFindConflict
@@ -21,7 +22,6 @@ import org.jetbrains.kotlin.idea.k2.refactoring.move.processor.willNotBeMoved
 import org.jetbrains.kotlin.idea.refactoring.getContainer
 import org.jetbrains.kotlin.idea.refactoring.pullUp.willBeMoved
 import org.jetbrains.kotlin.psi.KtNamedDeclaration
-import org.jetbrains.kotlin.util.capitalizeDecapitalize.capitalizeAsciiOnly
 
 private fun PsiElement.createAccessibilityConflictInternal(
     referencedDeclaration: PsiElement,

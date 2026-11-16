@@ -63,6 +63,7 @@ jvm_library(
         "//plugins/gradle/java",
         "//libraries/kotlin/reflect",
         "//libraries/junit6-params",
+        "//plugins/kotlin/base/util",
         "//platform/eel",
         "//platform/eel-provider",
     ],

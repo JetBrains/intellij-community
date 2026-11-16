@@ -76,6 +76,7 @@ jvm_library(
         "//plugins/kotlin/test-framework",
         "//plugins/gradle",
         "//plugins/kotlin/base/plugin",
+        "//plugins/kotlin/base/util",
         "//platform/testFramework",
         "//platform/testFramework/junit5",
         "//plugins/kotlin/project-wizard/gradle",

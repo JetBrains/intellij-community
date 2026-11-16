@@ -4,9 +4,9 @@ package org.jetbrains.kotlin.gradle.multiplatformTests
 import com.intellij.testFramework.TestDataPath
 import com.intellij.util.text.nullize
 import org.jetbrains.kotlin.idea.base.test.KotlinRoot
+import org.jetbrains.kotlin.idea.base.util.decapitalizeAsciiOnly
 import org.jetbrains.kotlin.test.TestMetadata
 import org.jetbrains.kotlin.tooling.core.withLinearClosure
-import org.jetbrains.kotlin.util.capitalizeDecapitalize.decapitalizeAsciiOnly
 import org.junit.runner.Description
 import java.io.File
 import java.nio.file.Path

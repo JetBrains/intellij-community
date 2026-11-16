@@ -19,7 +19,6 @@ import org.jetbrains.kotlin.psi.psiUtil.findDescendantOfType
 import org.jetbrains.kotlin.psi.psiUtil.getChildOfType
 import org.jetbrains.kotlin.psi.psiUtil.getChildrenOfType
 import org.jetbrains.kotlin.psi.psiUtil.isPropertyParameter
-import org.jetbrains.kotlin.util.capitalizeDecapitalize.toLowerCaseAsciiOnly
 
 fun KtElement.findKDocByPsi(): KDocContent? {
     return this.lookupOwnedKDoc()
@@ -60,7 +59,7 @@ private fun KtElement.lookupOwnedKDoc(): KDocContent? {
  */
 private fun KDoc.findSectionsContainingTag(tag: KDocKnownTag): List<KDocSection> {
     return getChildrenOfType<KDocSection>()
-        .filter { it.findTagByName(tag.name.toLowerCaseAsciiOnly()) != null }
+        .filter { it.findTagByName(tag.name.lowercase()) != null }
 }
 
 private fun KtElement.lookupKDocInContainer(): KDocContent? {

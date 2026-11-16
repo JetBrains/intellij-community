@@ -71,6 +71,7 @@ jvm_library(
         "//jps/model-api:model",
         "//platform/lang-core",
         "//platform/projectModel-api:projectModel",
+        "//plugins/kotlin/base/util",
         "//plugins/kotlin/base/testFramework",
         "//plugins/kotlin/base/analysis",
         "//java/testFramework",
