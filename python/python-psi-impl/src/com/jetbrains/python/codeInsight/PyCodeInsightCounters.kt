@@ -17,6 +17,9 @@ import java.util.concurrent.atomic.LongAdder
  * For the constraint solver of the native type inference, it counts the constraint problems built
  * and the inference variables added to them, which tell a larger problem from a problem built more than once.
  * For the modifier of a function, it counts the siblings visited in the search for an assignment such as `f = staticmethod(f)`.
+ * For the type parameters of a generic class, it counts the queries, the walks that answer them, and the queries that
+ * the state of the context rather than the type context decides, which together tell a query that repeats an answer
+ * from one that needs a new walk.
  * [Counter] is a closed set, so the counters of a plugin that builds on the Python support are here too.
  *
  * The counting is off by default. Then each hook costs one volatile read. A test turns the counting on with [enable],
@@ -44,6 +47,9 @@ object PyCodeInsightCounters {
     REACHABILITY_ENTRIES("cfg.reachability.entries"),
     SCOPE_GLOBALS_VISITS("scope.globals.visits"),
     PATH_CACHE_CLEARS("resolve.pathCache.clears"),
+    TYPE_PARAMETER_QUERIES("typing.typeParameterQueries"),
+    TYPE_PARAMETER_EVALUATIONS("typing.typeParameterEvaluations"),
+    TYPE_PARAMETER_BYPASSES("typing.typeParameterBypasses"),
     DJANGO_TAG_LIBRARY_SCANS("django.tagLibrary.scans"),
     DJANGO_TEMPLATE_LOAD_SCANS("django.template.loadScans"),
     DJANGO_ASSIGNMENT_CALL_SCANS("django.assignment.callScans"),
