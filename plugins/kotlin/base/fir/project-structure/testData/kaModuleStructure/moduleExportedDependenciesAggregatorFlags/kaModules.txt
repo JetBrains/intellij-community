@@ -1,0 +1,240 @@
+KaLibraryModule:
+  description: Library L
+  targetPlatform: JVM (1.8)
+  libraryName: L
+  isSdk: false
+  regularDependencies:
+    KaLibraryFallbackDependenciesModule(fallback dependencies of L)
+  friendDependencies:
+    <empty>
+  dependsOnDependencies:
+    <empty>
+
+KaLibraryModule:
+  description: SDK
+  targetPlatform: JVM (1.8)
+  libraryName: SDK
+  isSdk: true
+  regularDependencies:
+    <empty>
+  friendDependencies:
+    <empty>
+  dependsOnDependencies:
+    <empty>
+
+KaSourceModule:
+  description: Sources of A
+  targetPlatform: JVM (1.8)
+  name: A
+  sourceModuleKind: PRODUCTION
+  stableModuleName: <A>
+  regularDependencies:
+    KaLibraryModule(L)
+    KaSourceModule(M, production)
+    KaSourceModule(M, test)
+    KaSourceModule(P, production)
+    KaSourceModule(Q, production)
+    KaSourceModule(R, production)
+  friendDependencies:
+    <empty>
+  dependsOnDependencies:
+    <empty>
+
+KaSourceModule:
+  description: Sources of A
+  targetPlatform: JVM (1.8)
+  name: A
+  sourceModuleKind: TEST
+  stableModuleName: <A>
+  regularDependencies:
+    KaLibraryModule(L)
+    KaSourceModule(A, production)
+    KaSourceModule(M, production)
+    KaSourceModule(M, test)
+    KaSourceModule(P, production)
+    KaSourceModule(P, test)
+    KaSourceModule(Q, production)
+    KaSourceModule(Q, test)
+    KaSourceModule(R, production)
+    KaSourceModule(R, test)
+    KaSourceModule(T, production)
+    KaSourceModule(T, test)
+  friendDependencies:
+    KaSourceModule(A, production)
+  dependsOnDependencies:
+    <empty>
+
+KaSourceModule:
+  description: Sources of M
+  targetPlatform: JVM (1.8)
+  name: M
+  sourceModuleKind: PRODUCTION
+  stableModuleName: <M>
+  regularDependencies:
+    <empty>
+  friendDependencies:
+    <empty>
+  dependsOnDependencies:
+    <empty>
+
+KaSourceModule:
+  description: Sources of M
+  targetPlatform: JVM (1.8)
+  name: M
+  sourceModuleKind: TEST
+  stableModuleName: <M>
+  regularDependencies:
+    KaSourceModule(M, production)
+  friendDependencies:
+    KaSourceModule(M, production)
+  dependsOnDependencies:
+    <empty>
+
+KaSourceModule:
+  description: Sources of P
+  targetPlatform: JVM (1.8)
+  name: P
+  sourceModuleKind: PRODUCTION
+  stableModuleName: <P>
+  regularDependencies:
+    KaLibraryModule(L)
+    KaSourceModule(A, production)
+    KaSourceModule(Q, production)
+    KaSourceModule(R, production)
+  friendDependencies:
+    <empty>
+  dependsOnDependencies:
+    <empty>
+
+KaSourceModule:
+  description: Sources of P
+  targetPlatform: JVM (1.8)
+  name: P
+  sourceModuleKind: TEST
+  stableModuleName: <P>
+  regularDependencies:
+    KaLibraryModule(L)
+    KaSourceModule(A, production)
+    KaSourceModule(A, test)
+    KaSourceModule(M, production)
+    KaSourceModule(M, test)
+    KaSourceModule(P, production)
+    KaSourceModule(Q, production)
+    KaSourceModule(Q, test)
+    KaSourceModule(R, production)
+    KaSourceModule(R, test)
+    KaSourceModule(T, production)
+    KaSourceModule(T, test)
+  friendDependencies:
+    KaSourceModule(P, production)
+  dependsOnDependencies:
+    <empty>
+
+KaSourceModule:
+  description: Sources of Q
+  targetPlatform: JVM (1.8)
+  name: Q
+  sourceModuleKind: PRODUCTION
+  stableModuleName: <Q>
+  regularDependencies:
+    KaLibraryModule(L)
+    KaSourceModule(A, production)
+    KaSourceModule(M, production)
+    KaSourceModule(P, production)
+    KaSourceModule(R, production)
+  friendDependencies:
+    <empty>
+  dependsOnDependencies:
+    <empty>
+
+KaSourceModule:
+  description: Sources of Q
+  targetPlatform: JVM (1.8)
+  name: Q
+  sourceModuleKind: TEST
+  stableModuleName: <Q>
+  regularDependencies:
+    KaLibraryModule(L)
+    KaSourceModule(A, production)
+    KaSourceModule(A, test)
+    KaSourceModule(M, production)
+    KaSourceModule(M, test)
+    KaSourceModule(P, production)
+    KaSourceModule(P, test)
+    KaSourceModule(Q, production)
+    KaSourceModule(R, production)
+    KaSourceModule(R, test)
+    KaSourceModule(T, production)
+    KaSourceModule(T, test)
+  friendDependencies:
+    KaSourceModule(Q, production)
+  dependsOnDependencies:
+    <empty>
+
+KaSourceModule:
+  description: Sources of R
+  targetPlatform: JVM (1.8)
+  name: R
+  sourceModuleKind: PRODUCTION
+  stableModuleName: <R>
+  regularDependencies:
+    KaLibraryModule(L)
+    KaSourceModule(A, production)
+    KaSourceModule(M, production)
+    KaSourceModule(M, test)
+    KaSourceModule(P, production)
+    KaSourceModule(Q, production)
+  friendDependencies:
+    <empty>
+  dependsOnDependencies:
+    <empty>
+
+KaSourceModule:
+  description: Sources of R
+  targetPlatform: JVM (1.8)
+  name: R
+  sourceModuleKind: TEST
+  stableModuleName: <R>
+  regularDependencies:
+    KaLibraryModule(L)
+    KaSourceModule(A, production)
+    KaSourceModule(A, test)
+    KaSourceModule(M, production)
+    KaSourceModule(M, test)
+    KaSourceModule(P, production)
+    KaSourceModule(P, test)
+    KaSourceModule(Q, production)
+    KaSourceModule(Q, test)
+    KaSourceModule(R, production)
+    KaSourceModule(T, production)
+    KaSourceModule(T, test)
+  friendDependencies:
+    KaSourceModule(R, production)
+  dependsOnDependencies:
+    <empty>
+
+KaSourceModule:
+  description: Sources of T
+  targetPlatform: JVM (1.8)
+  name: T
+  sourceModuleKind: PRODUCTION
+  stableModuleName: <T>
+  regularDependencies:
+    <empty>
+  friendDependencies:
+    <empty>
+  dependsOnDependencies:
+    <empty>
+
+KaSourceModule:
+  description: Sources of T
+  targetPlatform: JVM (1.8)
+  name: T
+  sourceModuleKind: TEST
+  stableModuleName: <T>
+  regularDependencies:
+    KaSourceModule(T, production)
+  friendDependencies:
+    KaSourceModule(T, production)
+  dependsOnDependencies:
+    <empty>

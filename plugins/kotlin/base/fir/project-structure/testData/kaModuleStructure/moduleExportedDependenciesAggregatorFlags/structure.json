@@ -1,0 +1,51 @@
+{
+    "modules": [
+        {
+            "name": "A",
+            "content_roots": ["production", "tests"],
+            "dependencies": [
+                {"name": "P", "exported": true},
+                {"name": "Q", "exported": true},
+                {"name": "R", "exported": true}
+            ]
+        },
+        {
+            "name": "P",
+            "content_roots": ["production", "tests"],
+            "dependencies": [
+                {"name": "M", "scope": "TEST", "exported": true},
+                {"name": "T", "scope": "TEST", "exported": true},
+                {"name": "A", "exported": true}
+            ]
+        },
+        {
+            "name": "Q",
+            "content_roots": ["production", "tests"],
+            "dependencies": [
+                {"name": "M", "exported": true},
+                {"name": "L", "exported": true},
+                {"name": "A", "exported": true}
+            ]
+        },
+        {
+            "name": "R",
+            "content_roots": ["production", "tests"],
+            "dependencies": [
+                {"name": "M", "exported": true, "productionOnTest": true},
+                {"name": "L", "exported": true},
+                {"name": "A", "exported": true}
+            ]
+        },
+        {
+            "name": "M",
+            "content_roots": ["production", "tests"]
+        },
+        {
+            "name": "T",
+            "content_roots": ["production", "tests"]
+        }
+    ],
+    "libraries": [
+        { "name": "L" }
+    ]
+}

@@ -146,6 +146,11 @@ public abstract class KaModuleStructureTestGenerated extends AbstractKaModuleStr
             runTest("testData/kaModuleStructure/moduleExportedDependenciesAggregatorCycle/");
         }
 
+        @TestMetadata("moduleExportedDependenciesAggregatorFlags")
+        public void testModuleExportedDependenciesAggregatorFlags() throws Exception {
+            runTest("testData/kaModuleStructure/moduleExportedDependenciesAggregatorFlags/");
+        }
+
         @TestMetadata("moduleExportedDependenciesChain")
         public void testModuleExportedDependenciesChain() throws Exception {
             runTest("testData/kaModuleStructure/moduleExportedDependenciesChain/");
