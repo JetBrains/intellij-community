@@ -18,13 +18,17 @@ import com.jetbrains.python.allure.Layers;
 import com.jetbrains.python.allure.Subsystems;
 import com.jetbrains.python.codeInsight.PyCodeInsightCounters;
 import com.jetbrains.python.codeInsight.PyCodeInsightCounters.Counter;
+import com.jetbrains.python.codeInsight.typing.PyTypingTypeProvider;
 import com.jetbrains.python.documentation.PythonDocumentationProvider;
 import com.jetbrains.python.fixtures.PyTestFixture;
 import com.jetbrains.python.inspections.PyTypeCheckerInspection;
+import com.jetbrains.python.psi.PyClass;
+import com.jetbrains.python.psi.PyFile;
 import com.jetbrains.python.psi.PyFunction;
 import com.jetbrains.python.psi.PyReferenceExpression;
 import com.jetbrains.python.psi.PyTargetExpression;
 import com.jetbrains.python.psi.PyUtil;
+import com.jetbrains.python.psi.types.PyTypeChecker;
 import com.jetbrains.python.psi.types.TypeEvalConstraints;
 import com.jetbrains.python.psi.types.TypeEvalContext;
 import com.jetbrains.python.psi.types.TypeEvalContextCache;
@@ -40,6 +44,7 @@ import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestFixture;
 import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
 import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -141,5 +146,63 @@ public final class PyTypeCachingTest {
       assertSame(first, second[0]);
       assertEquals(Long.valueOf(0), counts.get(Counter.CONTEXTS_CONSTRUCTED), "A cached context is found without building a new one");
     }
+  }
+
+  @TestFor(classes = PyTypingTypeProvider.class)
+  @Test
+  public void testTypeParametersOfClassAreCollectedOncePerContext() {
+    CodeInsightTestFixture myFixture = py.get().getFixture();
+    PyFile file = (PyFile)myFixture.configureByText("a.py", """
+      from typing import Generic, TypeVar
+
+      T = TypeVar("T")
+
+      class A(Generic[T]): ...
+      """);
+    ReadAction.runBlocking(() -> {
+      PyClass cls = file.findTopLevelClass("A");
+      TypeEvalContext context = TypeEvalContext.codeAnalysis(myFixture.getProject(), file);
+      assertNotNull(PyTypeChecker.findGenericDefinitionType(cls, context));
+      Map<Counter, Long> counts = PyCodeInsightCounters.countOnCurrentThread(() -> {
+        PyTypeChecker.findGenericDefinitionType(cls, context);
+        PyTypeChecker.findGenericDefinitionType(cls, context);
+        return Unit.INSTANCE;
+      });
+      assertEquals(Long.valueOf(0), counts.get(Counter.TYPE_PARAMETER_EVALUATIONS),
+                   "A repeated query reads the type parameters from the cache");
+    });
+  }
+
+  @TestFor(classes = PyTypingTypeProvider.class)
+  @Test
+  public void testTypeParametersFollowEditOfClass() {
+    CodeInsightTestFixture myFixture = py.get().getFixture();
+    PyFile file = (PyFile)myFixture.configureByText("a.py", """
+      from typing import Generic, TypeVar
+
+      T = TypeVar("T")
+      S = TypeVar("S")
+
+      class A(Generic[T]): ...
+      """);
+    Project project = myFixture.getProject();
+    PyClass cls = ReadAction.computeBlocking(() -> {
+      PyClass originalClass = file.findTopLevelClass("A");
+      assertEquals(1, PyTypeChecker.findGenericDefinitionType(originalClass, TypeEvalContext.codeAnalysis(project, file))
+        .getTypeArguments().size());
+      return originalClass;
+    });
+    WriteCommandAction.runWriteCommandAction(project, () -> {
+      PyUtil.updateDocumentUnblockedAndCommitted(file, document -> {
+        int offset = document.getText().indexOf("Generic[T]") + "Generic[T".length();
+        document.insertString(offset, ", S");
+      });
+    });
+    ReadAction.runBlocking(() -> {
+      // Reuse the class object to check cache invalidation
+      assertTrue(cls.isValid());
+      assertEquals(2, PyTypeChecker.findGenericDefinitionType(cls, TypeEvalContext.codeAnalysis(project, file))
+        .getTypeArguments().size());
+    });
   }
 }

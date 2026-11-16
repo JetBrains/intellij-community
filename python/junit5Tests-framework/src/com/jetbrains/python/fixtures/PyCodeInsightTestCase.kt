@@ -244,6 +244,8 @@ abstract class PyCodeInsightTestCase {
     val enableInfos: Boolean = false,
     val languageLevel: LanguageLevel = LanguageLevel.PYTHON316,
     val assertRecursionPrevention: Boolean = true,
+    /** False lets a cache skip a value that a prevented recursion computed. A test with an expected cycle sets it. */
+    val assertMissedCache: Boolean = true,
     val assertSdkRootsNotParsed: Boolean = true,
     val enablePyAnyType: Boolean = true,
     val copyDirectoryToProject: Array<CopyDirectory> = [],
@@ -668,6 +670,9 @@ abstract class PyCodeInsightTestCase {
     }
     else {
       RecursionManager.disableAssertOnRecursionPrevention(testDisposable)
+    }
+    if (!myTestCaseOptions.assertMissedCache) {
+      RecursionManager.disableMissedCacheAssertions(testDisposable)
     }
     setRegistryKeys(myTestCaseOptions.enableRegistryKeys, myTestCaseOptions.disableRegistryKeys, testDisposable)
 

@@ -6537,7 +6537,8 @@ class PyTypeAnnotationTest : PyCodeInsightTestCase() {
 
   @Test
   @TestFor(issues = ["PY-87570"])
-  @TestCaseOptions(assertRecursionPrevention = false)
+  // The base names the class, so the type parameters of the class go through a cycle and are not cached
+  @TestCaseOptions(assertRecursionPrevention = false, assertMissedCache = false)
   fun `base class parameterized with quoted reference to its subclass`() = test(
     """
     from typing import TypeVar
