@@ -32,6 +32,9 @@ import org.jetbrains.plugins.groovy.lang.psi.api.auxiliary.modifiers.GrModifier.
 import org.jetbrains.plugins.groovy.lang.psi.api.auxiliary.modifiers.GrModifierFlags;
 import org.jetbrains.plugins.groovy.lang.psi.api.auxiliary.modifiers.GrModifierList;
 import org.jetbrains.plugins.groovy.lang.psi.api.auxiliary.modifiers.annotation.GrAnnotation;
+import org.jetbrains.plugins.groovy.lang.psi.api.statements.GrField;
+import org.jetbrains.plugins.groovy.lang.psi.api.statements.GrVariable;
+import org.jetbrains.plugins.groovy.lang.psi.api.statements.GrVariableDeclaration;
 import org.jetbrains.plugins.groovy.lang.psi.api.statements.params.GrParameter;
 import org.jetbrains.plugins.groovy.lang.psi.api.statements.typedef.members.GrMethod;
 import org.jetbrains.plugins.groovy.lang.psi.impl.GrStubElementBase;
@@ -186,9 +189,22 @@ public final class GrModifierListImpl extends GrStubElementBase<GrModifierListSt
     return GrModifierListUtil.hasExplicitModifier(this, name);
   }
 
+  private static boolean isExplicitVisibility(String name) {
+    return GrModifier.PUBLIC.equals(name) ||
+           GrModifier.PROTECTED.equals(name) ||
+           GrModifier.PRIVATE.equals(name);
+  }
+
+  private boolean isPropertyModifierList() {
+    if (!(getParent() instanceof GrVariableDeclaration declaration)) return false;
+    GrVariable[] variables = declaration.getVariables();
+    return variables.length > 0 && variables[0] instanceof GrField field && field.isProperty();
+  }
+
   @Override
   public void setModifierProperty(@NotNull @NonNls @GrModifierConstant String name, boolean doSet) throws IncorrectOperationException {
-    if (hasModifierProperty(name) == doSet) return;
+    if (hasModifierProperty(name) == doSet &&
+        !(doSet && isExplicitVisibility(name) && isPropertyModifierList())) return;
 
     if (doSet) {
       if (GrModifier.PRIVATE.equals(name) ||
