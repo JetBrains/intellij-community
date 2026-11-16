@@ -12,13 +12,17 @@ import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiFile;
 import com.jetbrains.python.codeInsight.PyCodeInsightCounters;
 import com.jetbrains.python.codeInsight.PyCodeInsightCounters.Counter;
+import com.jetbrains.python.codeInsight.typing.PyTypingTypeProvider;
 import com.jetbrains.python.documentation.PythonDocumentationProvider;
 import com.jetbrains.python.fixtures.PyTestCase;
 import com.jetbrains.python.inspections.PyTypeCheckerInspection;
+import com.jetbrains.python.psi.PyClass;
+import com.jetbrains.python.psi.PyFile;
 import com.jetbrains.python.psi.PyFunction;
 import com.jetbrains.python.psi.PyReferenceExpression;
 import com.jetbrains.python.psi.PyTargetExpression;
 import com.jetbrains.python.psi.PyUtil;
+import com.jetbrains.python.psi.types.PyTypeChecker;
 import com.jetbrains.python.psi.types.TypeEvalConstraints;
 import com.jetbrains.python.psi.types.TypeEvalContext;
 import com.jetbrains.python.psi.types.TypeEvalContextCache;
@@ -111,6 +115,53 @@ public final class PyTypeCachingTest extends PyTestCase {
       assertSame(first, second[0]);
       assertEquals("A cached context is found without building a new one", Long.valueOf(0), counts.get(Counter.CONTEXTS_CONSTRUCTED));
     }
+  }
+
+  @TestFor(classes = PyTypingTypeProvider.class)
+  public void testTypeParametersOfClassAreCollectedOncePerContext() {
+    PyFile file = (PyFile)myFixture.configureByText("a.py", """
+      from typing import Generic, TypeVar
+
+      T = TypeVar("T")
+
+      class A(Generic[T]): ...
+      """);
+    PyClass cls = file.findTopLevelClass("A");
+    TypeEvalContext context = TypeEvalContext.codeAnalysis(myFixture.getProject(), file);
+    assertNotNull(PyTypeChecker.findGenericDefinitionType(cls, context));
+    Map<Counter, Long> counts = PyCodeInsightCounters.countOnCurrentThread(() -> {
+      PyTypeChecker.findGenericDefinitionType(cls, context);
+      PyTypeChecker.findGenericDefinitionType(cls, context);
+      return Unit.INSTANCE;
+    });
+    assertEquals("A repeated query reads the type parameters from the cache",
+                 Long.valueOf(0), counts.get(Counter.TYPE_PARAMETER_EVALUATIONS));
+  }
+
+  @TestFor(classes = PyTypingTypeProvider.class)
+  public void testTypeParametersFollowEditOfClass() {
+    PyFile file = (PyFile)myFixture.configureByText("a.py", """
+      from typing import Generic, TypeVar
+
+      T = TypeVar("T")
+      S = TypeVar("S")
+
+      class A(Generic[T]): ...
+      """);
+    Project project = myFixture.getProject();
+    PyClass cls = file.findTopLevelClass("A");
+    assertEquals(1, PyTypeChecker.findGenericDefinitionType(cls, TypeEvalContext.codeAnalysis(project, file))
+      .getTypeArguments().size());
+    WriteCommandAction.runWriteCommandAction(project, () -> {
+      PyUtil.updateDocumentUnblockedAndCommitted(file, document -> {
+        int offset = document.getText().indexOf("Generic[T]") + "Generic[T".length();
+        document.insertString(offset, ", S");
+      });
+    });
+    // Reuse the class object to check cache invalidation
+    assertTrue(cls.isValid());
+    assertEquals(2, PyTypeChecker.findGenericDefinitionType(cls, TypeEvalContext.codeAnalysis(project, file))
+      .getTypeArguments().size());
   }
 
   @Override
