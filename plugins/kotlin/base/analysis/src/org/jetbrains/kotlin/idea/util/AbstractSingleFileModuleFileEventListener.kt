@@ -11,8 +11,8 @@ import org.jetbrains.kotlin.analysis.api.projectStructure.KaModule
 import org.jetbrains.kotlin.analysis.api.projectStructure.KaNotUnderContentRootModule
 import org.jetbrains.kotlin.analysis.api.projectStructure.KaScriptDependencyModule
 import org.jetbrains.kotlin.analysis.api.projectStructure.KaScriptModule
+import org.jetbrains.kotlin.idea.KotlinFileType
 import org.jetbrains.kotlin.idea.core.util.toPsiFile
-import org.jetbrains.kotlin.parsing.KotlinParserDefinition
 
 /**
  * [AbstractSingleFileModuleFileEventListener] listens to file events and calls [processEvent] with the single-file [KaModule] associated
@@ -56,7 +56,7 @@ sealed class AbstractSingleFileModuleFileEventListener(private val project: Proj
      *  2. The file can only belong to a not-under-content-root `KaModule` if it isn't in some module's source content.
      */
     private fun VirtualFile.mayBeFromSingleFileModule(project: Project): Boolean =
-        extension == KotlinParserDefinition.STD_SCRIPT_SUFFIX ||
+        extension == KotlinFileType.SCRIPT_EXTENSION ||
             isKotlinFileType() && !ProjectFileIndex.getInstance(project).isInSourceContent(this)
 
     private fun VirtualFile.getSingleFileModule(): KaModule? =

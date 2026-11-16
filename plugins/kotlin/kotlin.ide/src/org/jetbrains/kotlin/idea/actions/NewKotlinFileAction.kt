@@ -47,7 +47,6 @@ import org.jetbrains.kotlin.idea.base.resources.KotlinBundle
 import org.jetbrains.kotlin.idea.statistics.KotlinCreateFileFUSCollector
 import org.jetbrains.kotlin.idea.statistics.KotlinProjectSetupFUSCollector
 import org.jetbrains.kotlin.lexer.KtTokens
-import org.jetbrains.kotlin.parsing.KotlinParserDefinition.Companion.STD_SCRIPT_SUFFIX
 import org.jetbrains.kotlin.psi.KtClass
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtNamedDeclaration
@@ -217,9 +216,9 @@ private fun List<String>.cutExistentPath(targetDir: PsiDirectory): List<String> 
 }
 
 private val KOTLIN_KNOWS_SUFFIXES = arrayOf(
-    ".gradle.$STD_SCRIPT_SUFFIX",
-    ".main.$STD_SCRIPT_SUFFIX",
-    ".$STD_SCRIPT_SUFFIX",
+    ".gradle.${KotlinFileType.SCRIPT_EXTENSION}",
+    ".main.${KotlinFileType.SCRIPT_EXTENSION}",
+    ".${KotlinFileType.SCRIPT_EXTENSION}",
     ".${KotlinFileType.EXTENSION}"
 )
 

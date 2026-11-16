@@ -21,19 +21,19 @@ import kotlinx.coroutines.launch
 import org.jetbrains.kotlin.analysis.api.projectStructure.KaDanglingFileResolutionMode
 import org.jetbrains.kotlin.analysis.api.session.analyze
 import org.jetbrains.kotlin.analysis.api.session.analyzeCopy
+import org.jetbrains.kotlin.idea.KotlinFileType
 import org.jetbrains.kotlin.idea.base.resources.KotlinBundle
 import org.jetbrains.kotlin.idea.core.script.ScratchFileOptionsByFile
 import org.jetbrains.kotlin.idea.k2.codeinsight.copyPaste.KotlinReferenceRestoringHelper
 import org.jetbrains.kotlin.idea.refactoring.createTempCopy
 import org.jetbrains.kotlin.idea.statistics.KotlinCreateFileFUSCollector
-import org.jetbrains.kotlin.parsing.KotlinParserDefinition
 import org.jetbrains.kotlin.psi.KtFile
 
 class KotlinScratchFileCreationHelper : ScratchFileCreationHelper() {
 
     override fun prepareText(project: Project, context: Context, dataContext: DataContext): Boolean {
         KotlinCreateFileFUSCollector.logFileTemplate("Kotlin Scratch")
-        context.fileExtension = KotlinParserDefinition.STD_SCRIPT_SUFFIX
+        context.fileExtension = KotlinFileType.SCRIPT_EXTENSION
 
         return true
     }
@@ -43,7 +43,7 @@ class KotlinScratchFileCreationHelper : ScratchFileCreationHelper() {
         context: Context
     ) {
         KotlinCreateFileFUSCollector.logFileTemplate("Kotlin Scratch From Selection")
-        context.fileExtension = KotlinParserDefinition.STD_SCRIPT_SUFFIX
+        context.fileExtension = KotlinFileType.SCRIPT_EXTENSION
     }
 
     override fun afterCreate(

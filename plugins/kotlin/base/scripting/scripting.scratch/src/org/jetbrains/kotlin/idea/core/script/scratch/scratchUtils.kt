@@ -10,9 +10,9 @@ import com.intellij.openapi.util.NlsActions
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.openapi.vfs.VirtualFile
 import org.jetbrains.annotations.TestOnly
+import org.jetbrains.kotlin.idea.KotlinFileType
 import org.jetbrains.kotlin.idea.core.script.scratch.ui.KotlinScratchFileEditorWithPreview
 import org.jetbrains.kotlin.idea.core.script.scratch.ui.findScratchFileEditorWithPreview
-import org.jetbrains.kotlin.parsing.KotlinParserDefinition
 
 val LOG: Logger = Logger.getInstance("#org.jetbrains.kotlin.idea.scratch")
 
@@ -21,7 +21,7 @@ fun Logger.printDebugMessage(str: String) {
 }
 
 val VirtualFile.isKotlinScratch: Boolean
-    get() = KotlinParserDefinition.STD_SCRIPT_SUFFIX == this.extension && ScratchUtil.isInScratchesRoot(this)
+    get() = KotlinFileType.SCRIPT_EXTENSION == this.extension && ScratchUtil.isInScratchesRoot(this)
 
 @TestOnly
 fun getScratchEditorForSelectedFile(fileManager: FileEditorManager, virtualFile: VirtualFile): KotlinScratchFileEditorWithPreview? {
