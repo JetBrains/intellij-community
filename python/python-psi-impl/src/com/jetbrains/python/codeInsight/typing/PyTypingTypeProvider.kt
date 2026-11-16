@@ -1126,6 +1126,18 @@ class PyTypingTypeProvider : PyTypeProviderWithCustomContext<Context?>() {
     }
 
     private fun collectTypeParameters(cls: PyClass, context: Context): List<PyTypeParameterType> {
+      PyCodeInsightCounters.inc(PyCodeInsightCounters.Counter.TYPE_PARAMETER_QUERIES)
+      // A type alias on the stack or a disabled scope can change the answer, so a cache keyed by the type context
+      // alone cannot serve such a query. Counting them here says how much of the repetition is out of reach of
+      // that key, while the base still walks for every query.
+      if (!context.isTypeAliasStackEmpty || !context.isComputeTypeParameterScopeEnabled) {
+        PyCodeInsightCounters.inc(PyCodeInsightCounters.Counter.TYPE_PARAMETER_BYPASSES)
+      }
+      return computeTypeParameters(cls, context)
+    }
+
+    private fun computeTypeParameters(cls: PyClass, context: Context): List<PyTypeParameterType> {
+      PyCodeInsightCounters.inc(PyCodeInsightCounters.Counter.TYPE_PARAMETER_EVALUATIONS)
       if (!isGeneric(cls, context.typeContext)) {
         return emptyList()
       }
