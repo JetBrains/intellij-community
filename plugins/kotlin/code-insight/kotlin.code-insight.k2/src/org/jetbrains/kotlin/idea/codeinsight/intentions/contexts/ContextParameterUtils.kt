@@ -41,7 +41,6 @@ import org.jetbrains.kotlin.psi.KtSimpleNameExpression
 import org.jetbrains.kotlin.psi.psiUtil.forEachDescendantOfType
 import org.jetbrains.kotlin.psi.psiUtil.getStrictParentOfType
 import org.jetbrains.kotlin.psi.psiUtil.parameterIndex
-import org.jetbrains.kotlin.utils.addToStdlib.lastIsInstanceOrNull
 
 object ContextParameterUtils {
     /**
@@ -141,7 +140,7 @@ object ContextParameterUtils {
     fun createChangeInfo(ktCallable: KtCallableDeclaration): KotlinChangeInfo? {
         val callableWithOverridden = checkSuperMethods(ktCallable, emptyList(), RefactoringBundle.message("to.refactor"))
         if (callableWithOverridden.any { it !is KtCallableDeclaration || !it.canRefactorElement() }) return null
-        val rootOverriddenOrSelf = callableWithOverridden.lastIsInstanceOrNull<KtCallableDeclaration>() ?: return null
+        val rootOverriddenOrSelf = callableWithOverridden.filterIsInstance<KtCallableDeclaration>().lastOrNull() ?: return null
         val methodDescriptor = KotlinMethodDescriptor(rootOverriddenOrSelf)
         return KotlinChangeInfo(methodDescriptor)
     }

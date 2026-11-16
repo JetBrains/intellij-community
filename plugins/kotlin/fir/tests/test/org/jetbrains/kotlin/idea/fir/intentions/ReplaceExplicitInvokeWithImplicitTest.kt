@@ -11,7 +11,6 @@ import org.jetbrains.kotlin.psi.KtDotQualifiedExpression
 import org.jetbrains.kotlin.psi.KtProperty
 import org.jetbrains.kotlin.psi.KtPsiFactory
 import org.jetbrains.kotlin.psi.psiUtil.parentsWithSelf
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 
 class ReplaceExplicitInvokeWithImplicitTest27 : KotlinLightCodeInsightFixtureTestCase() {
 
@@ -69,7 +68,7 @@ class ReplaceExplicitInvokeWithImplicitTest27 : KotlinLightCodeInsightFixtureTes
         val expressionBefore = factory.createExpression(before)
         val expressionAfter = factory.createExpression(after)
         val qualifiedExpression = expressionBefore.descendantsOfType<KtDotQualifiedExpression>().firstOrNull {
-            it.selectorExpression?.safeAs<KtCallExpression>()?.calleeExpression?.text == "invoke"
+            (it.selectorExpression as? KtCallExpression)?.calleeExpression?.text == "invoke"
         } ?: error("Invoke call not found")
 
         val expressionAfterTransformation = OperatorToFunctionConverter.replaceExplicitInvokeCallWithImplicit(qualifiedExpression)

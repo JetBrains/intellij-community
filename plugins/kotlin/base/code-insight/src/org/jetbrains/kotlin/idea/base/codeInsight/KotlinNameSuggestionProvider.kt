@@ -21,7 +21,6 @@ import org.jetbrains.kotlin.psi.KtSimpleNameExpression
 import org.jetbrains.kotlin.psi.KtValueArgument
 import org.jetbrains.kotlin.utils.SmartList
 import org.jetbrains.kotlin.utils.addIfNotNull
-import org.jetbrains.kotlin.utils.addToStdlib.firstIsInstanceOrNull
 
 abstract class KotlinNameSuggestionProvider : NameSuggestionProvider {
 
@@ -69,7 +68,7 @@ abstract class KotlinNameSuggestionProvider : NameSuggestionProvider {
             return object : SuggestedNameInfo(names.toTypedArray()) {
                 override fun nameChosen(name: String?) {
                     val el = elementPointer.element ?: return
-                    val psiVariable = el.toLightElements().firstIsInstanceOrNull<PsiVariable>() ?: return
+                    val psiVariable = el.toLightElements().firstNotNullOfOrNull { it as? PsiVariable } ?: return
                     JavaStatisticsManager.incVariableNameUseCount(
                         name,
                         JavaCodeStyleManager.getInstance(el.project).getVariableKind(psiVariable),

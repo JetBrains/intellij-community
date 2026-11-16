@@ -1,5 +1,4 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
-@file:OptIn(UnsafeCastFunction::class)
 
 package org.jetbrains.kotlin.tools.projectWizard.wizard.ui.secondStep.modulesEditor
 
@@ -17,8 +16,6 @@ import org.jetbrains.kotlin.tools.projectWizard.settings.buildsystem.path
 import org.jetbrains.kotlin.tools.projectWizard.wizard.KotlinNewProjectWizardUIBundle
 import org.jetbrains.kotlin.tools.projectWizard.wizard.ui.borderPanel
 import org.jetbrains.kotlin.tools.projectWizard.wizard.ui.icon
-import org.jetbrains.kotlin.utils.addToStdlib.UnsafeCastFunction
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 import java.awt.Component
 import javax.swing.JComponent
 import javax.swing.JTree
@@ -62,7 +59,7 @@ class ModulesEditorTree(
     }
 
     val selectedSettingItem
-        get() = selectedNode?.userObject?.safeAs<DisplayableSettingItem>()
+        get() = selectedNode?.userObject as? DisplayableSettingItem
 
     val selectedNode
         get() = getSelectedNodes(DefaultMutableTreeNode::class.java) {
@@ -130,7 +127,7 @@ private class CellRenderer(private val context: Context, renderErrors: Boolean) 
             row: Int,
             hasFocus: Boolean
         ) {
-            if (value?.safeAs<DefaultMutableTreeNode>()?.userObject == ModulesEditorTree.PROJECT_USER_OBJECT) {
+            if ((value as? DefaultMutableTreeNode)?.userObject == ModulesEditorTree.PROJECT_USER_OBJECT) {
                 icon = AllIcons.Nodes.Project
                 append(KotlinNewProjectWizardUIBundle.message("editor.modules.project"))
                 return
@@ -149,7 +146,7 @@ private class CellRenderer(private val context: Context, renderErrors: Boolean) 
             if (renderErrors) {
                 if (setting is Module) context.read {
                     val validationResult = setting.validator.validate(this, setting)
-                    val error = validationResult.safeAs<ValidationResult.ValidationError>()
+                    val error = (validationResult as? ValidationResult.ValidationError)
                         ?.takeIf { it.target === setting }
                     setError(error)
                 } else {

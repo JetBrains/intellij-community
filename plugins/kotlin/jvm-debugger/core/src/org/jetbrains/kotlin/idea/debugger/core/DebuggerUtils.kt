@@ -52,7 +52,6 @@ import org.jetbrains.kotlin.psi.KtPsiUtil
 import org.jetbrains.kotlin.psi.KtValueArgument
 import org.jetbrains.kotlin.psi.psiUtil.parents
 import org.jetbrains.kotlin.resolve.jvm.JvmClassName
-import org.jetbrains.kotlin.utils.addToStdlib.firstIsInstanceOrNull
 import java.util.Locale
 
 object DebuggerUtils {
@@ -235,7 +234,7 @@ object DebuggerUtils {
 
         val lineStartOffset = file.getLineStartOffset(line) ?: return listOf()
         val element = file.findElementAt(lineStartOffset) ?: return listOf()
-        val ktElement = element.parents.firstIsInstanceOrNull<KtElement>() ?: return listOf()
+        val ktElement = element.parents.firstNotNullOfOrNull { it as? KtElement } ?: return listOf()
 
         val isInInline = element.parents.any { it is KtFunction && it.hasModifier(KtTokens.INLINE_KEYWORD) }
 

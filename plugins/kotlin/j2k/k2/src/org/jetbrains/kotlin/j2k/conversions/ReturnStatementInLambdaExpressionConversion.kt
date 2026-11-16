@@ -20,7 +20,6 @@ import org.jetbrains.kotlin.j2k.tree.copyTreeAndDetach
 import org.jetbrains.kotlin.j2k.tree.detached
 import org.jetbrains.kotlin.j2k.tree.parentOfType
 import org.jetbrains.kotlin.j2k.types.JKClassType
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 
 class ReturnStatementInLambdaExpressionConversion(context: ConverterContext) : RecursiveConversion(context) {
     companion object {
@@ -42,8 +41,8 @@ class ReturnStatementInLambdaExpressionConversion(context: ConverterContext) : R
                 statement.block.statements += last::expression.detached().asStatement()
             }
         }
-        val parentMethodName = element.parent?.parent?.parent.safeAs<JKCallExpression>()?.identifier?.name
-        val samTypeName = element.functionalType.type.safeAs<JKClassType>()?.classReference?.name
+        val parentMethodName = (element.parent?.parent?.parent as? JKCallExpression)?.identifier?.name
+        val samTypeName = (element.functionalType.type as? JKClassType)?.classReference?.name
         val implicitLabel = parentMethodName ?: samTypeName
         if (implicitLabel != null) {
             applyLabelToAllReturnStatements(statement, element, implicitLabel)

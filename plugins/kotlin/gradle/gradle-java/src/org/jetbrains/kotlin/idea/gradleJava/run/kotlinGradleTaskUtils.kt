@@ -43,7 +43,6 @@ import org.jetbrains.kotlin.psi.KtValueArgument
 import org.jetbrains.kotlin.psi.KtValueArgumentList
 import org.jetbrains.kotlin.psi.psiUtil.getCallNameExpression
 import org.jetbrains.kotlin.psi.psiUtil.getParentOfType
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 import org.jetbrains.plugins.gradle.execution.build.CachedModuleDataFinder
 import org.jetbrains.plugins.gradle.model.GradleExtension
 import org.jetbrains.plugins.gradle.service.execution.GradleRunConfiguration
@@ -77,16 +76,16 @@ fun findTaskNameAround(element: PsiElement): String? {
 /** Returns `true` for the first quote `"` before`taskName` in example: `tasks.register("taskName")` */
 private fun isOpenQuoteOfStringArgumentInCall(leafElement: LeafPsiElement) =
     leafElement.takeIf { it.elementType == KtTokens.OPEN_QUOTE }
-        ?.parent.safeAs<KtStringTemplateExpression>()
-        ?.parent.safeAs<KtValueArgument>()
-        ?.parent.safeAs<KtValueArgumentList>()
+        ?.parent.let { it as? KtStringTemplateExpression }
+        ?.parent.let { it as? KtValueArgument }
+        ?.parent.let { it as? KtValueArgumentList }
         ?.parent is KtCallExpression
 
 /** Returns `true` for `taskName` element in example: `val taskName by tasks.registering() { }` */
 private fun isIdentifierInPropertyWithDelegate(leafElement: LeafPsiElement): Boolean =
-    leafElement.safeAs<LeafPsiElement>()
+    (leafElement as? LeafPsiElement)
         ?.takeIf { it.elementType == KtTokens.IDENTIFIER }
-        ?.parent.safeAs<KtProperty>()?.hasDelegateExpression()
+        ?.parent.let { it as? KtProperty }?.hasDelegateExpression()
         ?: false
 
 private fun findTaskNameInSurroundingCallExpression(element: PsiElement): String? {
@@ -102,7 +101,7 @@ private fun findTaskNameInSurroundingCallExpression(element: PsiElement): String
             .keys.singleOrNull() ?: return null
         val taskName = nameArgument
             .evaluate()
-            ?.value.safeAs<String>()
+            ?.value.let { it as? String }
         taskName
     }
 }

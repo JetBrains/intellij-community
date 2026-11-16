@@ -16,7 +16,6 @@ import org.jetbrains.kotlin.psi.KtPsiFactory
 import org.jetbrains.kotlin.psi.KtTreeVisitorVoid
 import org.jetbrains.kotlin.psi.psiUtil.allChildren
 import org.jetbrains.kotlin.psi.psiUtil.nextSiblingOfSameType
-import org.jetbrains.kotlin.utils.addToStdlib.lastIsInstanceOrNull
 
 private class Visitor(var range: TextRange) : KtTreeVisitorVoid() {
     override fun visitNamedDeclaration(declaration: KtNamedDeclaration) {
@@ -40,7 +39,7 @@ private class Visitor(var range: TextRange) : KtTreeVisitorVoid() {
                 delta += comma.textLength
             }
         } else {
-            val lastEntry = klass.declarations.lastIsInstanceOrNull<KtEnumEntry>()
+            val lastEntry = klass.declarations.filterIsInstance<KtEnumEntry>().lastOrNull()
             if (lastEntry != null &&
                 (lastEntry.containsToken(KtTokens.SEMICOLON) || lastEntry.nextSibling?.node?.elementType == KtTokens.SEMICOLON)
             ) return

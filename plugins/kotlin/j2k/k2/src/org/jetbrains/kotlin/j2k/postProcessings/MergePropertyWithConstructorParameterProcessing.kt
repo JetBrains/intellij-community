@@ -58,7 +58,6 @@ import org.jetbrains.kotlin.psi.psiUtil.asAssignment
 import org.jetbrains.kotlin.psi.psiUtil.containingClass
 import org.jetbrains.kotlin.psi.psiUtil.getChildrenOfType
 import org.jetbrains.kotlin.psi.psiUtil.visibilityModifierType
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 
 /**
  * 1. Merges the triple "primary constructor parameter / property / initialization of property with parameter"
@@ -110,7 +109,7 @@ class MergePropertyWithConstructorParameterProcessing : ElementsBasedPostProcess
             it !in usedProperties && it.containingClass() == klass && it.initializer == null
         }
 
-        fun KtReferenceExpression.asParameter() = resolve()?.safeAs<KtParameter>()?.takeIf {
+        fun KtReferenceExpression.asParameter() = (resolve() as? KtParameter)?.takeIf {
             it !in usedParameters && it.containingClass() == klass && !it.hasValOrVar()
         }
 
@@ -146,7 +145,7 @@ class MergePropertyWithConstructorParameterProcessing : ElementsBasedPostProcess
         }
 
         val initializer = klass.getAnonymousInitializers().singleOrNull() ?: return emptyList()
-        val statements = initializer.body?.safeAs<KtBlockExpression>()?.statements ?: return emptyList()
+        val statements = (initializer.body as? KtBlockExpression)?.statements ?: return emptyList()
         for (statement in statements) {
             if (!collectInitialization(statement)) break
         }

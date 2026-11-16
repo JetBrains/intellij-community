@@ -1,5 +1,4 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
-@file:OptIn(UnsafeCastFunction::class)
 
 package org.jetbrains.kotlin.idea.run.gradle
 
@@ -23,8 +22,6 @@ import org.jetbrains.kotlin.idea.test.util.elementByOffset
 import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtScriptInitializer
 import org.jetbrains.kotlin.psi.psiUtil.getParentOfType
-import org.jetbrains.kotlin.utils.addToStdlib.UnsafeCastFunction
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 import org.jetbrains.plugins.gradle.execution.GradleRunnerUtil
 import org.jetbrains.plugins.gradle.service.execution.GradleRunConfiguration
 import kotlin.test.assertEquals
@@ -107,7 +104,7 @@ abstract class AbstractKotlinGradleRunConfigurationProducerBaseTest : AbstractKo
         configurationFromContext: ConfigurationFromContext,
         context: ConfigurationContext,
     ) {
-        val producer = configurationFromContext.safeAs<ConfigurationFromContextImpl>()?.configurationProducer
+        val producer = (configurationFromContext as? ConfigurationFromContextImpl)?.configurationProducer
                        ?: error("Unable to find a RunConfigurationProducer for configuration")
         assertTrue(producer.isConfigurationFromContext(configurationFromContext.configuration, context),
                    "Producer must be able to identify a configuration that was created by it")

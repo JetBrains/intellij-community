@@ -1,6 +1,5 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
-@file:OptIn(UnsafeCastFunction::class)
 
 package org.jetbrains.kotlin.idea.formatter
 
@@ -163,8 +162,6 @@ import org.jetbrains.kotlin.psi.psiUtil.leaves
 import org.jetbrains.kotlin.psi.psiUtil.parents
 import org.jetbrains.kotlin.psi.psiUtil.siblings
 import org.jetbrains.kotlin.psi.psiUtil.startOffset
-import org.jetbrains.kotlin.utils.addToStdlib.UnsafeCastFunction
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 
 private val QUALIFIED_OPERATION = TokenSet.create(DOT, SAFE_ACCESS)
 private val QUALIFIED_EXPRESSIONS = TokenSet.create(DOT_QUALIFIED_EXPRESSION, SAFE_ACCESS_EXPRESSION)
@@ -981,8 +978,7 @@ abstract class KotlinCommonBlock(
     }
 }
 
-private fun ASTNode.qualifierReceiver(): ASTNode? = unwrapQualifier()?.psi
-    ?.safeAs<KtQualifiedExpression>()
+private fun ASTNode.qualifierReceiver(): ASTNode? = (unwrapQualifier()?.psi as? KtQualifiedExpression)
     ?.receiverExpression
     ?.node
     ?.unwrapQualifier()
@@ -1009,7 +1005,7 @@ private val ASTNode.isQualifier: Boolean
         var currentNode: ASTNode? = this
         while (currentNode != null) {
             if (currentNode.elementType in QUALIFIED_EXPRESSIONS) return true
-            if (currentNode.psi?.safeAs<KtPostfixExpression>()?.operationToken != EXCLEXCL) return false
+            if ((currentNode.psi as? KtPostfixExpression)?.operationToken != EXCLEXCL) return false
 
             currentNode = currentNode.treeParent
         }

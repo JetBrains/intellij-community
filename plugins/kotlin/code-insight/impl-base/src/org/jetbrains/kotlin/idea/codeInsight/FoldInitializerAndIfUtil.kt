@@ -48,7 +48,6 @@ import org.jetbrains.kotlin.psi.createExpressionByPattern
 import org.jetbrains.kotlin.psi.psiUtil.PsiChildRange
 import org.jetbrains.kotlin.psi.psiUtil.siblings
 import org.jetbrains.kotlin.psi.psiUtil.startOffset
-import org.jetbrains.kotlin.utils.addToStdlib.firstIsInstanceOrNull
 
 data class FoldInitializerAndIfExpressionData(
     val initializer: SmartPsiElementPointer<KtExpression>,
@@ -83,7 +82,7 @@ fun prepareData(element: KtIfExpression, enforceNonNullableTypeIfPossible: Boole
     if (element.parent !is KtBlockExpression) return null
 
     val variableDeclaration = element.siblings(forward = false, withItself = false)
-        .firstIsInstanceOrNull<KtExpression>() as? KtVariableDeclaration ?: return null
+        .firstNotNullOfOrNull { it as? KtExpression } as? KtVariableDeclaration ?: return null
 
     if (variableDeclaration.nameAsName != value.getReferencedNameAsName()) return null
     val initializer = variableDeclaration.initializer ?: return null

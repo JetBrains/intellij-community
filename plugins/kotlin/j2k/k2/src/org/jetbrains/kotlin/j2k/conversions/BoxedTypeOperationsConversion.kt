@@ -14,7 +14,6 @@ import org.jetbrains.kotlin.j2k.tree.detached
 import org.jetbrains.kotlin.j2k.tree.withFormattingFrom
 import org.jetbrains.kotlin.j2k.types.primitiveTypes
 import org.jetbrains.kotlin.resolve.jvm.JvmPrimitiveType
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 import java.util.Locale
 
 /**
@@ -40,7 +39,7 @@ class BoxedTypeOperationsConversion(context: ConverterContext) : RecursiveConver
     }
 
     private fun convertBoxedTypeUnwrapping(qualifiedExpression: JKQualifiedExpression): JKExpression? {
-        val methodCallExpression = qualifiedExpression.selector.safeAs<JKCallExpression>() ?: return null
+        val methodCallExpression = qualifiedExpression.selector as? JKCallExpression ?: return null
         val (boxedJavaType, operationType) =
             primitiveTypeUnwrapRegexp.matchEntire(methodCallExpression.identifier.fqName)
                 ?.groupValues

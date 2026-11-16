@@ -47,7 +47,6 @@ import org.jetbrains.kotlin.psi.psiUtil.collectDescendantsOfType
 import org.jetbrains.kotlin.resolve.DataClassResolver
 import org.jetbrains.kotlin.types.expressions.OperatorConventions
 import org.jetbrains.kotlin.util.OperatorNameConventions
-import org.jetbrains.kotlin.utils.addToStdlib.ifTrue
 
 abstract class OperatorReferenceSearcher<TReferenceElement : KtElement>(
     protected val targetDeclaration: PsiElement,
@@ -106,9 +105,9 @@ abstract class OperatorReferenceSearcher<TReferenceElement : KtElement>(
             consumer: Processor<in PsiReference>,
             optimizer: SearchRequestCollector,
             options: KotlinReferencesSearchOptions
-        ): OperatorReferenceSearcher<*>? = declaration.isValid.ifTrue {
+        ): OperatorReferenceSearcher<*>? = if (declaration.isValid) {
             createInReadAction(declaration, searchScope, consumer, optimizer, options)
-        }
+        } else null
 
         private fun createInReadAction(
             declaration: PsiElement,

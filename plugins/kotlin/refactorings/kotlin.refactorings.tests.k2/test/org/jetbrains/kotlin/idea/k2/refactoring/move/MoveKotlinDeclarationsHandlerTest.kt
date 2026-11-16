@@ -22,7 +22,6 @@ import org.jetbrains.kotlin.psi.KtObjectDeclaration
 import org.jetbrains.kotlin.psi.KtProperty
 import org.jetbrains.kotlin.psi.KtTypeAlias
 import org.jetbrains.kotlin.psi.psiUtil.getNonStrictParentOfType
-import org.jetbrains.kotlin.utils.addToStdlib.firstIsInstance
 import org.junit.internal.runners.JUnit38ClassRunner
 import org.junit.runner.RunWith
 import java.nio.file.Path
@@ -173,14 +172,14 @@ class MoveKotlinDeclarationsHandlerTest : KotlinMultiFileTestCase() {
         val elementsToMove = arrayOf<PsiElement>(getElementAtCaret(rootDir, "test.kt").getNonStrictParentOfType<KtClass>()!!)
         val targetFile = getPsiFile(rootDir, "test2.kt") as KtFile
 
-        val topLevelTarget = targetFile.declarations.firstIsInstance<KtClass>()
+        val topLevelTarget = targetFile.declarations.firstNotNullOf { it as? KtClass }
         assert(topLevelTarget.name == "B")
         assert(handler.canMove(elementsToMove, topLevelTarget, null))
 
         val annotationTarget = targetFile.declarations.first { it.name == "Ann" } as KtClass
         assert(handler.canMove(elementsToMove, annotationTarget, null))
 
-        val nestedTarget = topLevelTarget.declarations.firstIsInstance<KtClass>()
+        val nestedTarget = topLevelTarget.declarations.firstNotNullOf { it as? KtClass }
         assert(nestedTarget.name == "C")
         assert(handler.canMove(elementsToMove, nestedTarget, null))
     }
@@ -189,14 +188,14 @@ class MoveKotlinDeclarationsHandlerTest : KotlinMultiFileTestCase() {
         val elementsToMove = arrayOf<PsiElement>(getElementAtCaret(rootDir, "test.kt").getNonStrictParentOfType<KtClass>()!!)
         val targetFile = getPsiFile(rootDir, "test2.kt") as KtFile
 
-        val topLevelTarget = targetFile.declarations.firstIsInstance<KtClass>()
+        val topLevelTarget = targetFile.declarations.firstNotNullOf { it as? KtClass }
         assert(topLevelTarget.name == "B")
         assert(handler.canMove(elementsToMove, topLevelTarget, null))
 
         val annotationTarget = targetFile.declarations.first { it.name == "Ann" } as KtClass
         assert(handler.canMove(elementsToMove, annotationTarget, null))
 
-        val nestedTarget = topLevelTarget.declarations.firstIsInstance<KtClass>()
+        val nestedTarget = topLevelTarget.declarations.firstNotNullOf { it as? KtClass }
         assert(nestedTarget.name == "C")
         assert(handler.canMove(elementsToMove, nestedTarget, null))
     }

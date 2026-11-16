@@ -1,5 +1,4 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
-@file:OptIn(UnsafeCastFunction::class)
 
 package org.jetbrains.kotlin.idea.vfilefinder
 
@@ -23,8 +22,6 @@ import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.name.parentOrNull
 import org.jetbrains.kotlin.psi.KtFile
-import org.jetbrains.kotlin.utils.addToStdlib.UnsafeCastFunction
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 import java.io.DataInput
 import java.io.DataOutput
 
@@ -87,7 +84,7 @@ class KotlinPartialPackageNamesIndex : FileBasedIndexExtension<FqName, Name?>() 
 
     private fun FileContent.toPackageFqName(): FqName? =
         when (this.fileType) {
-            KotlinFileType.INSTANCE -> this.psiFile.safeAs<KtFile>()?.packageFqName
+            KotlinFileType.INSTANCE -> (this.psiFile as? KtFile)?.packageFqName
             JavaClassFileType.INSTANCE -> ClsKotlinBinaryClassCache.getInstance()
                 .getKotlinBinaryClassHeaderData(this.file, this.content)?.packageNameWithFallback
             KotlinBuiltInFileType -> this.classIdFromKotlinMetadata()?.packageFqName

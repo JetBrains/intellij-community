@@ -13,7 +13,6 @@ import org.jetbrains.kotlin.idea.test.ProjectDescriptorWithStdlibSources
 import org.jetbrains.kotlin.psi.KtSimpleNameExpression
 import org.jetbrains.kotlin.psi.psiUtil.parents
 import org.jetbrains.kotlin.test.TestMetadata
-import org.jetbrains.kotlin.utils.addToStdlib.firstIsInstance
 
 @TestRoot("idea/tests")
 @TestDataPath("/")
@@ -40,7 +39,7 @@ class DeprecatedSymbolUsageFixSpecialTest : KotlinLightCodeInsightFixtureTestCas
 
         val offset = editor.caretModel.offset
         val element = file.findElementAt(offset)
-        val nameExpression = element!!.parents.firstIsInstance<KtSimpleNameExpression>()
+        val nameExpression = element!!.parents.firstNotNullOf { it as? KtSimpleNameExpression }
         val fix = ActionUtil.underModalProgress(project, "") {
             DeprecatedSymbolUsageFix(nameExpression,
                 ReplaceWithData(pattern, emptyList(), false))

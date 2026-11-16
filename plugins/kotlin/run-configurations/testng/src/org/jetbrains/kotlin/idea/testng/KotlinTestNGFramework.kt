@@ -1,5 +1,4 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
-@file:OptIn(UnsafeCastFunction::class)
 
 package org.jetbrains.kotlin.idea.testng
 
@@ -31,8 +30,6 @@ import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.KtSuperTypeCallEntry
 import org.jetbrains.kotlin.psi.psiUtil.getParentOfType
 import org.jetbrains.kotlin.psi.psiUtil.isPrivate
-import org.jetbrains.kotlin.utils.addToStdlib.UnsafeCastFunction
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 
 class KotlinTestNGFramework : TestNGFramework(), KotlinPsiBasedTestFramework {
     private val psiBasedDelegate = object : AbstractKotlinPsiBasedTestFramework() {
@@ -104,7 +101,7 @@ class KotlinTestNGFramework : TestNGFramework(), KotlinPsiBasedTestFramework {
                 UNSURE
             } else if (declaration.isPrivate()) {
                 NO
-            } else if (declaration.safeAs<KtClass>()?.isInner() == true) {
+            } else if ((declaration as? KtClass)?.isInner() == true) {
                 NO
             } else if (declaration.isTopLevel() && isAnnotated(declaration, TestNGUtil.TEST_ANNOTATION_FQN)) {
                 YES

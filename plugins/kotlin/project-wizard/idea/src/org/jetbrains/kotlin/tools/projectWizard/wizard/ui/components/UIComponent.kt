@@ -1,6 +1,5 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
-@file:OptIn(UnsafeCastFunction::class)
 
 package org.jetbrains.kotlin.tools.projectWizard.wizard.ui.components
 
@@ -17,8 +16,6 @@ import org.jetbrains.kotlin.tools.projectWizard.wizard.ui.FocusableComponent
 import org.jetbrains.kotlin.tools.projectWizard.wizard.ui.customPanel
 import org.jetbrains.kotlin.tools.projectWizard.wizard.ui.label
 import org.jetbrains.kotlin.tools.projectWizard.wizard.ui.setting.IdeaBasedComponentValidator
-import org.jetbrains.kotlin.utils.addToStdlib.UnsafeCastFunction
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 import java.awt.BorderLayout
 import javax.swing.JComponent
 import javax.swing.JPanel
@@ -107,7 +104,7 @@ private fun JComponent.firstNonPanelOrNull(): JComponent? {
 
     val nestedComponents = synchronized(treeLock) { components ?: return null }
     for (component in nestedComponents) {
-        return component.safeAs<JComponent>()?.firstNonPanelOrNull() ?: continue
+        return (component as? JComponent)?.firstNonPanelOrNull() ?: continue
     }
 
     return null

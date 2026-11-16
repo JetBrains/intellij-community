@@ -40,7 +40,6 @@ import org.jetbrains.kotlin.psi.KtSuperTypeListEntry
 import org.jetbrains.kotlin.psi.psiUtil.allChildren
 import org.jetbrains.kotlin.psi.psiUtil.getElementTextWithContext
 import org.jetbrains.kotlin.psi.psiUtil.getStrictParentOfType
-import org.jetbrains.kotlin.utils.addToStdlib.firstIsInstanceOrNull
 
 @OptIn(KaAllowAnalysisOnEdt::class)
 sealed class KotlinMemberInfo private constructor(
@@ -140,8 +139,8 @@ fun lightElementForMemberInfo(declaration: KtElement?): PsiMember? {
     return when (declaration) {
         is KtNamedFunction -> declaration.getRepresentativeLightMethod()
         is KtProperty, is KtParameter -> declaration.toLightElements().let { lightElements ->
-            lightElements.firstIsInstanceOrNull<PsiMethod>()
-                ?: lightElements.firstIsInstanceOrNull<PsiField>()
+            lightElements.firstNotNullOfOrNull { it as? PsiMethod }
+                ?: lightElements.firstNotNullOfOrNull { it as? PsiField }
                 // Fallback for value class properties: their accessors are not generated as regular
                 // PsiMethods, so toLightElements() returns neither a PsiMethod nor a PsiField for them.
                 // Without this, such properties resolve to null and are silently dropped from

@@ -1,5 +1,4 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
-@file:OptIn(UnsafeCastFunction::class)
 
 package org.jetbrains.kotlin.idea.search.refIndex
 
@@ -81,8 +80,6 @@ import org.jetbrains.kotlin.psi.KtParameter
 import org.jetbrains.kotlin.psi.KtProperty
 import org.jetbrains.kotlin.psi.psiUtil.containingClassOrObject
 import org.jetbrains.kotlin.psi.psiUtil.parameterIndex
-import org.jetbrains.kotlin.utils.addToStdlib.UnsafeCastFunction
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 import java.io.IOException
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
@@ -512,7 +509,7 @@ class KotlinCompilerReferenceIndexService(private val project: Project, private 
         }.orEmpty()
 
     private val compilerReferenceServiceBase: CompilerReferenceServiceBase<*>?
-        get() = CompilerReferenceService.getInstanceIfEnabled(project)?.safeAs<CompilerReferenceServiceBase<*>>()
+        get() = CompilerReferenceService.getInstanceIfEnabled(project) as? CompilerReferenceServiceBase<*>
 
     private val isInsideLibraryScopeThreadLocal = ThreadLocal.withInitial { false }
     private fun isInsideLibraryScope(): Boolean =
@@ -654,7 +651,7 @@ private fun extractFqNamesFromParameter(parameter: KtParameter): List<FqName>? {
 
 internal val KtParameter.asComponentFunctionName: String?
     get() {
-        if (containingClassOrObject?.safeAs<KtClass>()?.isData() != true) return null
+        if ((containingClassOrObject as? KtClass)?.isData() != true) return null
         val parameterIndex = parameterIndex().takeUnless { it == -1 }?.plus(1) ?: return null
         return "component$parameterIndex"
     }

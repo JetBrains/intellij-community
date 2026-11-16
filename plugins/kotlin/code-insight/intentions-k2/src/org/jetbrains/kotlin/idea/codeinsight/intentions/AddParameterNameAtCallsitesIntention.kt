@@ -25,7 +25,6 @@ import org.jetbrains.kotlin.psi.KtNamed
 import org.jetbrains.kotlin.psi.KtParameter
 import org.jetbrains.kotlin.psi.KtValueArgument
 import org.jetbrains.kotlin.psi.psiUtil.parentsWithSelf
-import org.jetbrains.kotlin.utils.addToStdlib.firstIsInstanceOrNull
 
 internal class AddParameterNameAtCallsitesIntention : PsiBasedModCommandAction<KtParameter>(KtParameter::class.java) {
     override fun getFamilyName(): @IntentionFamilyName String {
@@ -61,7 +60,7 @@ internal class AddParameterNameAtCallsitesIntention : PsiBasedModCommandAction<K
             if (reference.element !is KtElement) return@mapNotNull null
             if (reference is KtArrayAccessReference || reference is KtCollectionLiteralReference) return@mapNotNull null
 
-            val callExpression = reference.element.parentsWithSelf.firstIsInstanceOrNull<KtCallElement>()
+            val callExpression = reference.element.parentsWithSelf.firstNotNullOfOrNull { it as? KtCallElement }
                 ?: return@mapNotNull null
 
             if (!callExpression.isValid) return@mapNotNull null

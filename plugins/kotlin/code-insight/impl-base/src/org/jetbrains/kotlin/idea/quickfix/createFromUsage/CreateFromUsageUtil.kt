@@ -44,7 +44,6 @@ import org.jetbrains.kotlin.psi.psiUtil.isPublic
 import org.jetbrains.kotlin.psi.psiUtil.parentsWithSelf
 import org.jetbrains.kotlin.psi.psiUtil.siblings
 import org.jetbrains.kotlin.utils.KotlinExceptionWithAttachments
-import org.jetbrains.kotlin.utils.addToStdlib.firstIsInstanceOrNull
 import kotlin.math.max
 
 object CreateFromUsageUtil {
@@ -127,7 +126,7 @@ object CreateFromUsageUtil {
 
         when (declaration) {
             is KtEnumEntry -> {
-                val prevEnumEntry = declarationInPlace.siblings(forward = false, withItself = false).firstIsInstanceOrNull<KtEnumEntry>()
+                val prevEnumEntry = declarationInPlace.siblings(forward = false, withItself = false).firstNotNullOfOrNull { it as? KtEnumEntry }
                 if (prevEnumEntry != null) {
                     if ((prevEnumEntry.prevSibling as? PsiWhiteSpace)?.text?.contains('\n') == true) {
                         declarationInPlace.parent.addBefore(psiFactory.createNewLine(), declarationInPlace)

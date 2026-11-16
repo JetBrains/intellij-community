@@ -19,7 +19,6 @@ import org.jetbrains.kotlin.idea.core.script.scriptingWarnLog
 import org.jetbrains.kotlin.scripting.definitions.ScriptCompilationConfigurationFromLegacyTemplate
 import org.jetbrains.kotlin.scripting.definitions.ScriptDefinition
 import org.jetbrains.kotlin.scripting.definitions.ScriptEvaluationConfigurationFromHostConfiguration
-import org.jetbrains.kotlin.utils.addToStdlib.firstIsInstanceOrNull
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.Path
@@ -74,7 +73,7 @@ fun loadDefinitionsFromTemplates(
                 }
 
             when {
-                template.annotations.firstIsInstanceOrNull<KotlinScript>() != null ->
+                template.annotations.firstNotNullOfOrNull { it as? KotlinScript } != null ->
                     ScriptDefinition.FromTemplate(
                         hostConfiguration, template, ScriptDefinition::class
                     )

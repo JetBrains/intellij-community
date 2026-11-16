@@ -56,7 +56,6 @@ import org.jetbrains.kotlin.lexer.KtModifierKeywordToken
 import org.jetbrains.kotlin.parsing.KotlinParserDefinition
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtPsiFactory
-import org.jetbrains.kotlin.utils.addToStdlib.firstIsInstance
 import org.junit.Assert
 import java.io.File
 
@@ -170,7 +169,7 @@ abstract class AbstractExtractionTest : KotlinLightCodeInsightFixtureTestCase() 
             val method = Util.getContainingMethod(context) ?: throw AssertionError("No containing method found")
 
             val applyToSuper = InTextDirectivesUtils.isDirectiveDefined(file.getText(), "// APPLY_TO_SUPER")
-            val methodToSearchFor = if (applyToSuper) method.findDeepestSuperMethods().firstIsInstance<KtLightMethod>() else method
+            val methodToSearchFor = if (applyToSuper) method.findDeepestSuperMethods().firstNotNullOf { it as? KtLightMethod } else method
 
             val (initializer, occurrences) =
                 if (expr == null) {

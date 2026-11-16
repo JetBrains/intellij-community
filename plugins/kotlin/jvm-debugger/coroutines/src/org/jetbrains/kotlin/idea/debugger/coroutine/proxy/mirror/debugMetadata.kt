@@ -7,7 +7,6 @@ import com.sun.jdi.ObjectReference
 import com.sun.jdi.StringReference
 import org.jetbrains.kotlin.idea.debugger.base.util.evaluate.DefaultExecutionContext
 import org.jetbrains.kotlin.idea.debugger.coroutine.util.logger
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 
 class DebugMetadata private constructor(context: DefaultExecutionContext) :
         BaseMirror<ObjectReference, MirrorOfDebugProbesImpl>("kotlin.coroutines.jvm.internal.DebugMetadataKt", context) {
@@ -89,8 +88,8 @@ internal class BaseContinuationImpl(context: DefaultExecutionContext, private va
         val fieldVariables = mutableListOf<FieldVariable>()
         val values = getSpilledVariableFieldMappingReference.values // fetch all values at once
         for (index in 0 until values.size / 2) {
-            val fieldName = values[2 * index].safeAs<StringReference>()?.value() ?: continue
-            val variableName = values[2 * index + 1].safeAs<StringReference>()?.value() ?: continue
+            val fieldName = (values[2 * index] as? StringReference)?.value() ?: continue
+            val variableName = (values[2 * index + 1] as? StringReference)?.value() ?: continue
             fieldVariables.add(FieldVariable(fieldName, variableName))
         }
         return fieldVariables

@@ -13,7 +13,6 @@ import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.KtSimpleNameExpression
-import org.jetbrains.kotlin.utils.addToStdlib.firstIsInstance
 import org.junit.Assert
 import java.io.File
 
@@ -58,7 +57,7 @@ class CyclicDependenciesSymbolResolutionTest : AbstractMultiModuleTest() {
         }
     }
 
-    private fun KtFile.getFirstFunctionDeclaration(): KtNamedFunction = declarations.firstIsInstance<KtNamedFunction>()
+    private fun KtFile.getFirstFunctionDeclaration(): KtNamedFunction = declarations.firstNotNullOf { it as? KtNamedFunction }
 
     private fun KtNamedFunction.getBodyCallExpression(): KtCallExpression = bodyExpression!! as KtCallExpression
 

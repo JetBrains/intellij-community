@@ -26,7 +26,6 @@ import org.jetbrains.kotlin.psi.KtEnumEntry
 import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.KtObjectDeclaration
 import org.jetbrains.kotlin.psi.psiUtil.getStrictParentOfType
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 
 
 val JKSymbol.isUnresolved
@@ -57,13 +56,12 @@ val JKSymbol.containingClass
 val JKSymbol.isStaticMember
     get() = when (val target = target) {
         is PsiModifierListOwner -> target.hasModifier(JvmModifier.STATIC)
-        is KtElement -> target.getStrictParentOfType<KtClassOrObject>()
-            ?.safeAs<KtObjectDeclaration>()
+        is KtElement -> (target.getStrictParentOfType<KtClassOrObject>() as? KtObjectDeclaration)
             ?.isCompanion() == true
 
         is JKTreeElement ->
-            target.safeAs<JKOtherModifiersOwner>()?.hasOtherModifier(OtherModifier.STATIC) == true
-                    || target.parent.safeAs<JKClassBody>()?.parent.safeAs<JKClass>()?.isObjectOrCompanionObject == true
+            (target as? JKOtherModifiersOwner)?.hasOtherModifier(OtherModifier.STATIC) == true
+                    || ((target.parent as? JKClassBody)?.parent as? JKClass)?.isObjectOrCompanionObject == true
 
         else -> false
     }

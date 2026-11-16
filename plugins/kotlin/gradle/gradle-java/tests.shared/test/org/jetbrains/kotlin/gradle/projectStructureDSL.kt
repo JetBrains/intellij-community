@@ -33,7 +33,6 @@ import org.jetbrains.kotlin.idea.gradleJava.configuration.kotlinGradleProjectDat
 import org.jetbrains.kotlin.idea.gradleTooling.KotlinImportingDiagnostic
 import org.jetbrains.kotlin.idea.projectModel.KotlinPlatform
 import org.jetbrains.kotlin.platform.TargetPlatform
-import org.jetbrains.kotlin.utils.addToStdlib.filterIsInstanceWithChecker
 import org.jetbrains.plugins.gradle.util.GradleUtil
 import java.io.File
 import kotlin.test.fail
@@ -267,7 +266,7 @@ class ModuleInfo(val module: Module, val projectInfo: ProjectInfo) {
         productionOnTest: Boolean? = null, allowMultiple: Boolean = false, isOptional: Boolean = false
     ) {
         val moduleEntries = rootModel.orderEntries.asList()
-            .filterIsInstanceWithChecker<ModuleOrderEntry> { it.moduleName == moduleName && it.scope == scope }
+            .filterIsInstance<ModuleOrderEntry>().filter { it.moduleName == moduleName && it.scope == scope }
 
         // In normal conditions, 'allowMultiple' should always be 'false'. In reality, however, a lot of tests fails because of it.
         if (!allowMultiple && moduleEntries.size > 1) {
@@ -354,7 +353,7 @@ class ModuleInfo(val module: Module, val projectInfo: ProjectInfo) {
             val expectedDependencyNames = expectedDependencyNames.sorted()
             val actualDependencyNames = rootModel
                 .orderEntries.asList()
-                .filterIsInstanceWithChecker<ExportableOrderEntry> { it is ModuleOrderEntry || it is LibraryOrderEntry }
+                .filterIsInstance<ExportableOrderEntry>().filter { it is ModuleOrderEntry || it is LibraryOrderEntry }
                 .map { it.debugText }
                 .sorted()
                 .distinct()

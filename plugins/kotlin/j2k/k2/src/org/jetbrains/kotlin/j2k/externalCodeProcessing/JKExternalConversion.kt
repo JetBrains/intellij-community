@@ -17,7 +17,6 @@ import org.jetbrains.kotlin.psi.KtPsiFactory
 import org.jetbrains.kotlin.psi.KtQualifiedExpression
 import org.jetbrains.kotlin.psi.KtSimpleNameExpression
 import org.jetbrains.kotlin.psi.psiUtil.parentsWithSelf
-import org.jetbrains.kotlin.utils.addToStdlib.cast
 
 sealed class JKExternalConversion : Comparable<JKExternalConversion> {
     abstract val usage: PsiElement
@@ -97,12 +96,12 @@ class AccessorToPropertyJavaExternalConversion(
     }
 
     private fun PsiElementFactory.createReferenceExpression(qualifier: PsiExpression?): PsiReferenceExpression =
-        createExpressionFromText(qualifier?.let { "qualifier." }.orEmpty() + name, usage).cast<PsiReferenceExpression>().apply {
+        (createExpressionFromText(qualifier?.let { "qualifier." }.orEmpty() + name, usage) as PsiReferenceExpression).apply {
             qualifierExpression?.replace(qualifier ?: return@apply)
         }
 
     private fun PsiElementFactory.createAssignment(target: PsiExpression, value: PsiExpression): PsiAssignmentExpression =
-        createExpressionFromText("x = 1", usage).cast<PsiAssignmentExpression>().apply {
+        (createExpressionFromText("x = 1", usage) as PsiAssignmentExpression).apply {
             lExpression.replace(target)
             rExpression!!.replace(value)
         }

@@ -34,7 +34,6 @@ import org.jetbrains.kotlin.psi.KtNameReferenceExpression
 import org.jetbrains.kotlin.psi.psiUtil.endOffset
 import org.jetbrains.kotlin.psi.psiUtil.getParentOfType
 import org.jetbrains.kotlin.psi.psiUtil.getStrictParentOfType
-import org.jetbrains.kotlin.utils.addToStdlib.ifNotEmpty
 import kotlin.contracts.ExperimentalContracts
 import kotlin.contracts.contract
 
@@ -142,7 +141,7 @@ class KtLambdasHintsProvider(
         sink: InlayTreeSink,
         printLeadingSpace: Boolean,
     ): Boolean {
-        anonymousFunctionSymbol.contextParameters.ifNotEmpty {
+        anonymousFunctionSymbol.contextParameters.takeIf { it.isNotEmpty() }?.run {
             val contextParameters = this
             val offset = lambdaExpression.leftCurlyBrace.textRange.endOffset
             if (printLeadingSpace) printSpace(sink, offset)

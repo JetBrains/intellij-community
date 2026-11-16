@@ -12,18 +12,16 @@ import org.jetbrains.kotlin.j2k.tree.JKKtConvertedFromForLoopSyntheticWhileState
 import org.jetbrains.kotlin.j2k.tree.JKLabeledExpression
 import org.jetbrains.kotlin.j2k.tree.JKTreeElement
 import org.jetbrains.kotlin.j2k.tree.detached
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 
 class LabeledStatementConversion(context: ConverterContext) : RecursiveConversion(context) {
     override fun applyToElement(element: JKTreeElement): JKTreeElement {
         if (element !is JKExpressionStatement) return recurse(element)
         val labeledStatement = element.expression as? JKLabeledExpression ?: return recurse(element)
-        val convertedFromForLoopSyntheticWhileStatement = labeledStatement.statement
-            .safeAs<JKBlockStatement>()
+        val convertedFromForLoopSyntheticWhileStatement = (labeledStatement.statement as? JKBlockStatement)
             ?.block
             ?.statements
             ?.singleOrNull()
-            ?.safeAs<JKKtConvertedFromForLoopSyntheticWhileStatement>() ?: return recurse(element)
+            ?.let { it as? JKKtConvertedFromForLoopSyntheticWhileStatement } ?: return recurse(element)
 
         return recurse(
             JKBlockStatementWithoutBrackets(

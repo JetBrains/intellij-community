@@ -21,7 +21,6 @@ import org.jetbrains.kotlin.idea.debugger.coroutine.proxy.mirror.DebugProbesImpl
 import org.jetbrains.kotlin.idea.debugger.coroutine.proxy.mirror.StackTraceElementData
 import org.jetbrains.kotlin.idea.debugger.coroutine.util.findDebugProbesImplClass
 import org.jetbrains.kotlin.idea.debugger.coroutine.util.logger
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 import kotlin.reflect.typeOf
 
 sealed interface CoroutineInfoProvider {
@@ -44,13 +43,13 @@ internal class CoroutinesInfoFromJsonAndReferencesProvider(
             error("The result array of 'dumpCoroutinesInfoAsJSONAndReferences' should be of size 4")
         }
 
-        val coroutinesInfoAsJsonString = arrayValues[0].safeAs<StringReference>()?.value()
+        val coroutinesInfoAsJsonString = (arrayValues[0] as? StringReference)?.value()
             ?: error("The 1st element of the result array must be a string")
-        val lastObservedThreadRefs = arrayValues[1].safeAs<ArrayReference>()?.toTypedList<ThreadReference?>()
+        val lastObservedThreadRefs = (arrayValues[1] as? ArrayReference)?.toTypedList<ThreadReference?>()
             ?: error("The 2nd element of the result array must be an array")
-        val lastObservedFrameRefs = arrayValues[2].safeAs<ArrayReference>()?.toTypedList<ObjectReference?>()
+        val lastObservedFrameRefs = (arrayValues[2] as? ArrayReference)?.toTypedList<ObjectReference?>()
             ?: error("The 3rd element of the result array must be an array")
-        val coroutineInfoRefs = arrayValues[3].safeAs<ArrayReference>()?.toTypedList<ObjectReference>()
+        val coroutineInfoRefs = (arrayValues[3] as? ArrayReference)?.toTypedList<ObjectReference>()
             ?: error("The 4th element of the result array must be an array")
         val coroutinesInfo = Gson().fromJson(coroutinesInfoAsJsonString, Array<CoroutineInfoFromJson>::class.java)
 
@@ -77,17 +76,17 @@ internal class CoroutinesInfoFromJsonAndReferencesProvider(
             error("The result array of 'dumpCoroutinesWithStacktracesAsJson' should be of size 6")
         }
 
-        val coroutinesInfoAsJsonString = arrayValues[0].safeAs<StringReference>()?.value()
+        val coroutinesInfoAsJsonString = (arrayValues[0] as? StringReference)?.value()
             ?: error("The 1st element of the result array must be a string")
-        val lastObservedThreadRefs = arrayValues[1].safeAs<ArrayReference>()?.toTypedList<ThreadReference?>()
+        val lastObservedThreadRefs = (arrayValues[1] as? ArrayReference)?.toTypedList<ThreadReference?>()
             ?: error("The 2nd element of the result array must be an array")
-        val lastObservedFrameRefs = arrayValues[2].safeAs<ArrayReference>()?.toTypedList<ObjectReference?>()
+        val lastObservedFrameRefs = (arrayValues[2] as? ArrayReference)?.toTypedList<ObjectReference?>()
             ?: error("The 3rd element of the result array must be an array")
-        val coroutineInfoRefs = arrayValues[3].safeAs<ArrayReference>()?.toTypedList<ObjectReference>()
+        val coroutineInfoRefs = (arrayValues[3] as? ArrayReference)?.toTypedList<ObjectReference>()
             ?: error("The 4th element of the result array must be an array")
-        val lastObservedStackTraceJsons = arrayValues[4].safeAs<ArrayReference>()?.toTypedList<StringReference>()
+        val lastObservedStackTraceJsons = (arrayValues[4] as? ArrayReference)?.toTypedList<StringReference>()
             ?: error("The 5th element of the result array must be an array")
-        val asyncStackTraceJsons = arrayValues[5].safeAs<ArrayReference>()?.toTypedList<StringReference?>()
+        val asyncStackTraceJsons = (arrayValues[5] as? ArrayReference)?.toTypedList<StringReference?>()
 
         val coroutinesInfo = Gson().fromJson(coroutinesInfoAsJsonString, Array<CoroutineInfoFromJson>::class.java)
         val lastObservedStackTraces: List<List<Location>> = lastObservedStackTraceJsons.map {

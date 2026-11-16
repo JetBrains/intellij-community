@@ -13,7 +13,6 @@ import org.jetbrains.kotlin.idea.search.ideaExtensions.KotlinReferencesSearchOpt
 import org.jetbrains.kotlin.psi.KtElement
 import org.jetbrains.kotlin.psi.KtExpression
 import org.jetbrains.kotlin.psi.KtForExpression
-import org.jetbrains.kotlin.utils.addToStdlib.firstIsInstance
 
 class IteratorOperatorReferenceSearcher(
     targetFunction: PsiElement,
@@ -35,6 +34,6 @@ class IteratorOperatorReferenceSearcher(
     }
 
     override fun extractReference(element: KtElement): PsiReference? {
-        return (element as? KtForExpression)?.references?.firstIsInstance<KtForLoopInReference>()
+        return (element as? KtForExpression)?.references?.firstNotNullOf { it as? KtForLoopInReference }
     }
 }

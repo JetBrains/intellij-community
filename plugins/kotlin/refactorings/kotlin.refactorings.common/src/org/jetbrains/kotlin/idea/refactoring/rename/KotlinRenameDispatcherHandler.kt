@@ -11,7 +11,6 @@ import com.intellij.psi.PsiFile
 import com.intellij.refactoring.rename.RenameHandler
 import org.jetbrains.kotlin.idea.codeinsight.utils.KotlinSupportAvailability
 import org.jetbrains.kotlin.psi.KtFile
-import org.jetbrains.kotlin.utils.addToStdlib.firstIsInstanceOrNull
 
 class KotlinRenameDispatcherHandler : RenameHandler {
     companion object {
@@ -24,7 +23,7 @@ class KotlinRenameDispatcherHandler : RenameHandler {
     fun getRenameHandler(dataContext: DataContext): RenameHandler? {
         val availableHandlers = handlers.filterTo(LinkedHashSet()) { it.isRenaming(dataContext) }
         availableHandlers.singleOrNull()?.let { return it }
-        availableHandlers.firstIsInstanceOrNull<KotlinMemberInplaceRenameHandler>()?.let { availableHandlers -= it }
+        availableHandlers.firstNotNullOfOrNull { it as? KotlinMemberInplaceRenameHandler }?.let { availableHandlers -= it }
         return availableHandlers.firstOrNull()
     }
 

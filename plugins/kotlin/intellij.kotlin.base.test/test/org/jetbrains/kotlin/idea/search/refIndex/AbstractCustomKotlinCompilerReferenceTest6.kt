@@ -18,7 +18,6 @@ import org.jetbrains.kotlin.idea.base.test.KotlinRoot
 import org.jetbrains.kotlin.psi.KtClass
 import org.jetbrains.kotlin.psi.KtDeclaration
 import org.jetbrains.kotlin.psi.KtObjectDeclaration
-import org.jetbrains.kotlin.utils.addToStdlib.firstIsInstanceOrNull
 import kotlin.io.path.Path
 import kotlin.io.path.isDirectory
 import kotlin.io.path.listDirectoryEntries
@@ -255,10 +254,10 @@ abstract class AbstractCustomKotlinCompilerReferenceTest6 : KotlinCompilerRefere
         val myObject = myFixture.findClass(objectName)
         val compilerRefs = javaService.getCompilerRefsForTests(myObject) ?: error("$objectName: compiler refs is not found")
         assertEquals(objectName, 2, compilerRefs.size)
-        val classRef = compilerRefs.firstIsInstanceOrNull<CompilerRef.CompilerClassHierarchyElementDef>()
+        val classRef = compilerRefs.firstNotNullOfOrNull { it as? CompilerRef.CompilerClassHierarchyElementDef }
             ?: error("$objectName: class ref is not found")
 
-        val instanceRef = compilerRefs.firstIsInstanceOrNull<CompilerRef.CompilerMember>()
+        val instanceRef = compilerRefs.firstNotNullOfOrNull { it as? CompilerRef.CompilerMember }
             ?: error("$objectName: instance ref is not found")
 
         assertCompilerRefs(

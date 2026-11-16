@@ -46,8 +46,6 @@ import org.jetbrains.kotlin.psi.psiUtil.getNextSiblingIgnoringWhitespaceAndComme
 import org.jetbrains.kotlin.psi.psiUtil.nextLeafs
 import org.jetbrains.kotlin.psi.psiUtil.prevLeafs
 import org.jetbrains.kotlin.resolution.KtResolvable
-import org.jetbrains.kotlin.utils.addToStdlib.firstIsInstanceOrNull
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 
 internal class UnnecessaryVariableInspection : AbstractKotlinInspection() {
     private enum class Status {
@@ -148,14 +146,14 @@ internal class UnnecessaryVariableInspection : AbstractKotlinInspection() {
     }
 
     private fun LeafPsiElement.startsMultilineBlock(): Boolean =
-        node.elementType == KtTokens.LBRACE && parent.safeAs<KtExpression>()?.isMultiLine() == true
+        node.elementType == KtTokens.LBRACE && (parent as? KtExpression)?.isMultiLine() == true
 
     private fun KtExpression.hasMultiLineBlock(): Boolean =
         anyDescendantOfType<LeafPsiElement> { it.startsMultilineBlock() }
 
     private fun KtProperty.hasComment(): Boolean {
         fun Sequence<PsiElement>.firstComment() =
-          takeWhile { it is PsiWhiteSpace || it is PsiComment }.firstIsInstanceOrNull<PsiComment>()
+          takeWhile { it is PsiWhiteSpace || it is PsiComment }.firstNotNullOfOrNull { it as? PsiComment }
         return prevLeafs.firstComment() != null ||
                initializer?.nextLeafs?.firstComment()?.takeIf { it.getLineNumber() == this.getLineNumber() } != null
     }

@@ -161,7 +161,6 @@ import org.jetbrains.kotlin.psi.KtScript
 import org.jetbrains.kotlin.psi.psiUtil.parents
 import org.jetbrains.kotlin.psi.psiUtil.startOffset
 import org.jetbrains.kotlin.resolve.jvm.JvmClassName
-import org.jetbrains.kotlin.utils.addToStdlib.ifNotEmpty
 import java.util.concurrent.CompletableFuture
 import kotlin.coroutines.resume
 
@@ -686,7 +685,7 @@ class KotlinPositionManager(private val debugProcess: DebugProcess) : MultiReque
             } ?: return emptyList()
             val (classes, classesWithInlinedCode) = candidates.getReferenceTypesCandidates(sourcePosition)
 
-            val referenceTypesInKtFile = classes.ifNotEmpty { findTargetClasses(this, sourcePosition) } ?: emptyList()
+            val referenceTypesInKtFile = classes.takeIf { it.isNotEmpty() }?.run { findTargetClasses(this, sourcePosition) } ?: emptyList()
 
             val composeClassesIfNeeded = if (sourcePosition.isInsideProjectWithCompose()) {
                 getComposableSingletonsClasses(psiFile)

@@ -22,7 +22,6 @@ import org.jetbrains.kotlin.idea.base.psi.textRangeIn
 import org.jetbrains.kotlin.psi.KtAnnotated
 import org.jetbrains.kotlin.psi.KtAnnotatedExpression
 import org.jetbrains.kotlin.utils.KotlinExceptionWithAttachments
-import org.jetbrains.kotlin.utils.addToStdlib.ifNotEmpty
 
 class KotlinInspectionSuppressor : InspectionSuppressor, RedundantSuppressionDetector {
     override fun getSuppressActions(element: PsiElement?, toolId: String): Array<SuppressQuickFix> {
@@ -47,7 +46,7 @@ class KotlinInspectionSuppressor : InspectionSuppressor, RedundantSuppressionDet
     override fun isSuppressedFor(element: PsiElement, toolId: String): Boolean =
         KotlinSuppressionChecker.getInstance().isSuppressedFor(element, toolId)
 
-    override fun getSuppressionIds(element: PsiElement): String? = suppressionIds(element).ifNotEmpty { joinToString(separator = ",") }
+    override fun getSuppressionIds(element: PsiElement): String? = suppressionIds(element).takeIf { it.isNotEmpty() }?.run { joinToString(separator = ",") }
 
     fun suppressionIds(element: PsiElement): List<String> {
         if (element !is KtAnnotated) {

@@ -1,5 +1,4 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
-@file:OptIn(UnsafeCastFunction::class)
 
 package org.jetbrains.kotlin.tools.projectWizard.wizard.ui.secondStep.modulesEditor
 
@@ -18,8 +17,6 @@ import org.jetbrains.kotlin.tools.projectWizard.settings.buildsystem.ModuleKind
 import org.jetbrains.kotlin.tools.projectWizard.settings.buildsystem.Sourceset
 import org.jetbrains.kotlin.tools.projectWizard.wizard.KotlinNewProjectWizardUIBundle
 import org.jetbrains.kotlin.tools.projectWizard.wizard.ui.createPanelWithPopupHandler
-import org.jetbrains.kotlin.utils.addToStdlib.UnsafeCastFunction
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 import java.util.Locale
 import javax.swing.JComponent
 
@@ -70,7 +67,7 @@ internal class ModulesEditorToolbarDecorator(
                     null -> true
                     else -> false
                 }
-                val moduleKindTextToAdd = when (tree.selectedSettingItem?.safeAs<Module>()?.kind) {
+                val moduleKindTextToAdd = when ((tree.selectedSettingItem as? Module)?.kind) {
                     ModuleKind.multiplatform -> KotlinNewProjectWizardBundle.message("module.kind.target")
                     ModuleKind.singlePlatformJvm -> KotlinNewProjectWizardBundle.message("module.kind.module")
                     ModuleKind.singlePlatformJsBrowser -> KotlinNewProjectWizardBundle.message("module.kind.js.browser.module")
@@ -115,7 +112,7 @@ internal class ModulesEditorToolbarDecorator(
                 && allModules.none { it.configurator == configurator }
 
     private val selectedModule
-        get() = tree.selectedSettingItem.safeAs<Module>()
+        get() = tree.selectedSettingItem as? Module
 
     private val selectedModuleKindText
         get() = selectedModule?.kindText

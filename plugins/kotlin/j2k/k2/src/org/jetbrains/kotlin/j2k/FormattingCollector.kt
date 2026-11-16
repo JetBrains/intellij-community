@@ -14,7 +14,6 @@ import com.intellij.psi.javadoc.PsiDocComment
 import org.jetbrains.kotlin.idea.j2k.IdeaDocCommentConverter
 import org.jetbrains.kotlin.j2k.tree.JKComment
 import org.jetbrains.kotlin.j2k.tree.JKFormattingOwner
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 
 class FormattingCollector {
     private val commentCache = mutableMapOf<PsiElement, JKComment>()
@@ -57,7 +56,7 @@ class FormattingCollector {
     }
 
     private fun PsiComment.indent(): String? {
-        val prevWhitespace = this.takeIf { parent is PsiCodeBlock }?.prevSibling?.safeAs<PsiWhiteSpace>() ?: return null
+        val prevWhitespace = this.takeIf { parent is PsiCodeBlock }?.prevSibling as? PsiWhiteSpace ?: return null
         val text = prevWhitespace.text
         return if (prevWhitespace.prevSibling is PsiStatement) {
             text.trimStart { StringUtil.isLineBreak(it) }

@@ -1,5 +1,4 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
-@file:OptIn(UnsafeCastFunction::class)
 
 package org.jetbrains.uast.test.common.kotlin
 
@@ -38,8 +37,6 @@ import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCaseBase.
 import org.jetbrains.kotlin.idea.test.MockLibraryFacility
 import org.jetbrains.kotlin.psi.KtProperty
 import org.jetbrains.kotlin.util.OperatorNameConventions
-import org.jetbrains.kotlin.utils.addToStdlib.UnsafeCastFunction
-import org.jetbrains.kotlin.utils.addToStdlib.cast
 import org.jetbrains.uast.UAnnotation
 import org.jetbrains.uast.UArrayAccessExpression
 import org.jetbrains.uast.UastBinaryOperator
@@ -99,7 +96,7 @@ interface UastResolveApiFixtureTestBase {
         val refs = file.findUElementByTextFromPsi<UQualifiedReferenceExpression>("s.toUpperCase()")
         val receiver = refs.receiver
         TestCase.assertEquals(CommonClassNames.JAVA_LANG_STRING, (receiver.getExpressionType() as PsiClassType).resolve()!!.qualifiedName!!)
-        val resolve = receiver.cast<UReferenceExpression>().resolve()
+        val resolve = (receiver as UReferenceExpression).resolve()
 
         val variable = file.findUElementByTextFromPsi<UVariable>("val s = \"abc\"")
         TestCase.assertEquals(resolve, variable.javaPsi)
@@ -122,7 +119,7 @@ interface UastResolveApiFixtureTestBase {
         )
 
         val refs = file.toUElement()!!.findElementByTextFromPsi<UCallableReferenceExpression>("String::plus")
-        val resolved = refs.cast<UCallableReferenceExpression>().resolve()
+        val resolved = (refs as UCallableReferenceExpression).resolve()
         assertInstanceOf<PsiMethod>(resolved)
         assertEquals((resolved as PsiMethod).name, "plus")
     }
@@ -140,7 +137,7 @@ interface UastResolveApiFixtureTestBase {
         )
 
         val refs = file.toUElement()!!.findElementByTextFromPsi<UCallableReferenceExpression>("String::plus")
-        val resolved = refs.cast<UCallableReferenceExpression>().qualifierExpression?.tryResolve()
+        val resolved = (refs as UCallableReferenceExpression).qualifierExpression?.tryResolve()
         assertInstanceOf<PsiClass>(resolved)
         assertEquals((resolved as PsiClass).name, "String")
     }
@@ -275,16 +272,14 @@ interface UastResolveApiFixtureTestBase {
             """.trimIndent()
         )
         val main = myFixture.file.toUElement()!!.findElementByTextFromPsi<UElement>("foo").getContainingUMethod()!!
-        main.findElementByText<UElement>("foo = \"java superclass setter\"")
-            .cast<UBinaryExpression>().leftOperand.cast<UReferenceExpression>().let { assignment ->
+        (main.findElementByText<UElement>("foo = \"java superclass setter\"") as UBinaryExpression).leftOperand.let { it as UReferenceExpression }.let { assignment ->
                 val resolvedDeclaration = assignment.resolve()
                 KotlinLightCodeInsightFixtureTestCaseBase.assertEquals(
                     "native void setFoo(@org.jetbrains.annotations.Nls String s);",
                     resolvedDeclaration?.text
                 )
             }
-        main.findElementByText<UElement>("this.foo = \"java superclass qualified setter\"")
-            .cast<UBinaryExpression>().leftOperand.cast<UReferenceExpression>().let { assignment ->
+        (main.findElementByText<UElement>("this.foo = \"java superclass qualified setter\"") as UBinaryExpression).leftOperand.let { it as UReferenceExpression }.let { assignment ->
                 val resolvedDeclaration = assignment.resolve()
                 KotlinLightCodeInsightFixtureTestCaseBase.assertEquals(
                     "native void setFoo(@org.jetbrains.annotations.Nls String s);",

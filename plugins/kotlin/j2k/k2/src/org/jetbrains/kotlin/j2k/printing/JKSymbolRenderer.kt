@@ -35,7 +35,6 @@ import org.jetbrains.kotlin.j2k.tree.parents
 import org.jetbrains.kotlin.j2k.types.JKClassType
 import org.jetbrains.kotlin.psi.KtCallableDeclaration
 import org.jetbrains.kotlin.psi.KtFile
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 
 class JKSymbolRenderer(private val importStorage: JKImportStorage, project: Project) {
     private val canBeShortenedClassNameCache = CanBeShortenedCache(project)
@@ -178,7 +177,7 @@ class JKSymbolRenderer(private val importStorage: JKImportStorage, project: Proj
             fqName.startsWith(JAVA_LANG_FQ_PREFIX)
 
         private fun JKTreeElement.isSelectorOfQualifiedExpression(): Boolean =
-            parent?.safeAs<JKQualifiedExpression>()?.selector == this
+            (parent as? JKQualifiedExpression)?.selector == this
     }
 }
 

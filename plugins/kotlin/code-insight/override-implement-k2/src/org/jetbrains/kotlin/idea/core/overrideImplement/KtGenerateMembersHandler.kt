@@ -50,7 +50,6 @@ import org.jetbrains.kotlin.psi.KtDeclaration
 import org.jetbrains.kotlin.psi.psiUtil.endOffset
 import org.jetbrains.kotlin.psi.psiUtil.prevSiblingOfSameType
 import org.jetbrains.kotlin.psi.psiUtil.startOffset
-import org.jetbrains.kotlin.utils.addToStdlib.firstIsInstanceOrNull
 
 @ApiStatus.Internal
 abstract class KtGenerateMembersHandler(
@@ -300,7 +299,7 @@ abstract class KtGenerateMembersHandler(
         if (symbolsInPreferredOrder.isEmpty()) return emptyList()
         var firstAnchor: PsiElement? = null
         if (symbolsInPreferredOrder.first() is MemberEntry.NewEntry) {
-            val firstExistingEntry = symbolsInPreferredOrder.firstIsInstanceOrNull<MemberEntry.ExistingEntry>()
+            val firstExistingEntry = symbolsInPreferredOrder.firstNotNullOfOrNull { it as? MemberEntry.ExistingEntry }
             if (firstExistingEntry != null) {
                 firstAnchor = firstExistingEntry.psi.prevSiblingOfSameType() ?: currentClass.body?.lBrace
             }

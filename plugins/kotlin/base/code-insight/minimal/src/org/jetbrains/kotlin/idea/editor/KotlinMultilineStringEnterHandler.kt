@@ -36,7 +36,6 @@ import org.jetbrains.kotlin.psi.psiUtil.containingClass
 import org.jetbrains.kotlin.psi.psiUtil.getCallNameExpression
 import org.jetbrains.kotlin.psi.psiUtil.isSingleQuoted
 import org.jetbrains.kotlin.psi.psiUtil.parents
-import org.jetbrains.kotlin.utils.addToStdlib.firstIsInstanceOrNull
 
 class KotlinMultilineStringEnterHandler : EnterHandlerDelegate {
     private var wasInMultilineString: Boolean = false
@@ -276,7 +275,7 @@ class KotlinMultilineStringEnterHandler : EnterHandlerDelegate {
                 else -> return null
             }
 
-            return element.parents.firstIsInstanceOrNull()
+            return element.parents.firstNotNullOfOrNull { it as? KtStringTemplateExpression }
         }
 
         fun inMultilineString(element: PsiElement?, offset: Int): Boolean =

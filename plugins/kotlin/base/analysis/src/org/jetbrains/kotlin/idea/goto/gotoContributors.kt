@@ -46,7 +46,6 @@ import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.KtProperty
 import org.jetbrains.kotlin.psi.KtTypeAlias
 import org.jetbrains.kotlin.psi.KtUserType
-import org.jetbrains.kotlin.utils.addToStdlib.ifFalse
 import javax.swing.Icon
 
 @ApiStatus.Internal
@@ -70,8 +69,8 @@ abstract class AbstractKotlinGotoSymbolContributor<T : NavigatablePsiElement>(
         }
 
         val wrapProcessor = Processor<T> { element ->
-            processOriginalElement(processor, element).ifFalse { return@Processor false }
-            processAdditionalElements(element, processor).ifFalse { return@Processor false }
+            if (!processOriginalElement(processor, element)) return@Processor false
+            if (!processAdditionalElements(element, processor)) return@Processor false
             true
         }
 

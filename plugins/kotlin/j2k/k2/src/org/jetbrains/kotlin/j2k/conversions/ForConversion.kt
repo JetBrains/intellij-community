@@ -76,7 +76,6 @@ import org.jetbrains.kotlin.lexer.KtTokens.GTEQ
 import org.jetbrains.kotlin.lexer.KtTokens.LT
 import org.jetbrains.kotlin.lexer.KtTokens.LTEQ
 import org.jetbrains.kotlin.utils.NumberWithRadix
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 import org.jetbrains.kotlin.utils.extractRadix
 import kotlin.math.abs
 
@@ -118,7 +117,7 @@ private class ForToForeachConverter(
             else -> return null
         }
 
-        val conditionToken = condition.operator.safeAs<JKKtOperatorImpl>()?.token.safeAs<JKKtSingleValueOperatorToken>()?.psiToken
+        val conditionToken = ((condition.operator as? JKKtOperatorImpl)?.token as? JKKtSingleValueOperatorToken)?.psiToken
         val isInclusive = when (conditionToken) {
             LT -> if (isReversed) return null else false
             LTEQ -> if (isReversed) return null else true

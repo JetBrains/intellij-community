@@ -25,7 +25,6 @@ import org.jetbrains.kotlin.psi.psiUtil.unwrapParenthesesLabelsAndAnnotations
 import org.jetbrains.kotlin.types.expressions.OperatorConventions
 import org.jetbrains.kotlin.types.expressions.OperatorConventions.ASSIGN_METHOD
 import org.jetbrains.kotlin.util.OperatorNameConventions
-import org.jetbrains.kotlin.utils.addToStdlib.runIf
 
 @KaImplementationDetail
 @OptIn(KtImplementationDetail::class)
@@ -57,7 +56,7 @@ private fun operatorNames(expression: KtOperationReferenceExpression): Collectio
     val name = OperatorConventions.getNameForOperationSymbol(
         tokenType, parent is KtUnaryExpression, parent is KtBinaryExpression
     ) ?: (parent as? KtBinaryExpression)?.let {
-        runIf(it.operationToken == KtTokens.EQ && isAssignmentResolved(expression.project, it)) { ASSIGN_METHOD }
+        if (it.operationToken == KtTokens.EQ && isAssignmentResolved(expression.project, it)) ASSIGN_METHOD else null
     }
 
     if (name != null) {

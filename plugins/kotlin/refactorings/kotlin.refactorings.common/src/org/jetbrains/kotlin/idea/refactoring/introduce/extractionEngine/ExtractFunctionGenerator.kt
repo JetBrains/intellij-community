@@ -81,7 +81,6 @@ import org.jetbrains.kotlin.renderer.render
 import org.jetbrains.kotlin.resolve.calls.util.getCalleeExpressionIfAny
 import org.jetbrains.kotlin.resolve.checkers.OptInNames
 import org.jetbrains.kotlin.types.Variance
-import org.jetbrains.kotlin.utils.addToStdlib.firstIsInstanceOrNull
 import java.util.Collections
 
 private var KtExpression.isJumpElementToReplace: Boolean
@@ -274,7 +273,7 @@ abstract class ExtractFunctionGenerator<KotlinType, ExtractionResult : IExtracti
             arguments: List<String>
         ) {
             fun insertCall(anchor: PsiElement, wrappedCall: KtExpression): KtExpression? {
-                val firstExpression = rangeToReplace.elements.firstIsInstanceOrNull<KtExpression>()
+                val firstExpression = rangeToReplace.elements.firstNotNullOfOrNull { it as? KtExpression }
                 if (firstExpression?.isLambdaOutsideParentheses() == true) {
                     val functionLiteralArgument = firstExpression.getStrictParentOfType<KtLambdaArgument>()!!
                     val lambdaArgument = firstExpression.getContainingLambdaOutsideParentheses()

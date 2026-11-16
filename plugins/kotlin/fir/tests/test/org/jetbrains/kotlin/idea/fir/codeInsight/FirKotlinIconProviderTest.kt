@@ -10,7 +10,6 @@ import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
 import org.jetbrains.kotlin.idea.test.KotlinWithJdkAndRuntimeLightProjectDescriptor
 import org.jetbrains.kotlin.idea.test.runAll
 import org.jetbrains.kotlin.test.util.invalidateCaches
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 import javax.swing.Icon
 
 class FirKotlinIconProviderTest : KotlinLightCodeInsightFixtureTestCase() {
@@ -31,7 +30,7 @@ class FirKotlinIconProviderTest : KotlinLightCodeInsightFixtureTestCase() {
         myFixture.addFileToProject("foo.kt", "class Foo : BaseJavaClass() {}")
         val psiClass = ClassInheritorsSearch.search(aClass).findFirst()!!
         val icon = PsiIconUtil.getIconFromProviders(psiClass, Iconable.ICON_FLAG_VISIBILITY or Iconable.ICON_FLAG_READ_STATUS)
-        val iconString = (icon.safeAs<RowIcon>()?.allIcons?.joinToString(transform = Icon::toString) ?: icon)?.toString()
+        val iconString = ((icon as? RowIcon)?.allIcons?.joinToString(transform = Icon::toString) ?: icon)?.toString()
         assertEquals("org/jetbrains/kotlin/idea/icons/classKotlin.svg", iconString)
     }
 }

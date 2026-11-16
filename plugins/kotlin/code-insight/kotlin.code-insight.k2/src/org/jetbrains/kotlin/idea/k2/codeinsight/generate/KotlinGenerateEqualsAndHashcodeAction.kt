@@ -38,7 +38,6 @@ import org.jetbrains.kotlin.psi.KtNamedDeclaration
 import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.psiUtil.hasExpectModifier
 import org.jetbrains.kotlin.util.OperatorNameConventions
-import org.jetbrains.kotlin.utils.addToStdlib.lastIsInstanceOrNull
 import org.jetbrains.kotlin.utils.keysToMap
 
 class Info(
@@ -169,7 +168,7 @@ class KotlinGenerateEqualsAndHashcodeAction : KotlinGenerateMemberActionBase<Inf
             prototypes.addIfNotNull(generateHashCode(info))
         }
 
-        val anchor = with(targetClass.declarations) { lastIsInstanceOrNull<KtNamedFunction>() ?: lastOrNull() }
+        val anchor = with(targetClass.declarations) { filterIsInstance<KtNamedFunction>().lastOrNull() ?: lastOrNull() }
         return project.executeWriteCommand(commandName, null) {
             insertMembersAfterAndReformat(editor, targetClass, prototypes, anchor)
         }

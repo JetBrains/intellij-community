@@ -43,7 +43,6 @@ import org.jetbrains.kotlin.psi.psiUtil.forEachDescendantOfType
 import org.jetbrains.kotlin.psi.psiUtil.getStrictParentOfType
 import org.jetbrains.kotlin.psi.psiUtil.parents
 import org.jetbrains.kotlin.resolve.calls.util.getCalleeExpressionIfAny
-import org.jetbrains.kotlin.utils.addToStdlib.firstIsInstance
 
 object AnonymousFunctionToLambdaUtil {
 
@@ -54,7 +53,7 @@ object AnonymousFunctionToLambdaUtil {
         val callElement = argument?.getStrictParentOfType<KtCallElement>()
         val replaced = element.replaced(elementContext)
         if (callElement != null) {
-            val callExpression = replaced.parents.firstIsInstance<KtCallExpression>()
+            val callExpression = replaced.parents.firstNotNullOf { it as? KtCallExpression }
             val callee = callExpression.getCalleeExpressionIfAny() as? KtNameReferenceExpression ?: return
 
             val labeledExpression = replaced as? KtLabeledExpression

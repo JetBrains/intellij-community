@@ -8,12 +8,9 @@ import org.jetbrains.kotlin.idea.references.mainReference
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtImportDirective
 import org.jetbrains.kotlin.psi.psiUtil.getQualifiedElementSelector
-import org.jetbrains.kotlin.utils.addToStdlib.UnsafeCastFunction
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 
 class KotlinLibraryUsageImportProcessor : LibraryUsageImportProcessor<KtImportDirective> {
-    @OptIn(UnsafeCastFunction::class)
-    override fun imports(file: PsiFile): List<KtImportDirective> = file.safeAs<KtFile>()?.importDirectives.orEmpty()
+    override fun imports(file: PsiFile): List<KtImportDirective> = (file as? KtFile)?.importDirectives.orEmpty()
 
     override fun isSingleElementImport(import: KtImportDirective): Boolean = !import.isAllUnder
 

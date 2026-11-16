@@ -8,12 +8,11 @@ import org.jetbrains.kotlin.idea.quickfix.ReplaceIsEnumEntryWithComparisonFix
 import org.jetbrains.kotlin.psi.KtIsExpression
 import org.jetbrains.kotlin.psi.KtTypeReference
 import org.jetbrains.kotlin.psi.KtWhenConditionIsPattern
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 
 internal object IsEnumEntryFixFactory {
 
     val factory = KotlinQuickFixFactory.ModCommandBased { diagnostic: KaFirDiagnostic.IsEnumEntry ->
-        val element = diagnostic.psi.safeAs<KtTypeReference>()?.parent ?: return@ModCommandBased emptyList()
+        val element = (diagnostic.psi as? KtTypeReference)?.parent ?: return@ModCommandBased emptyList()
 
         listOfNotNull(
             when (element) {

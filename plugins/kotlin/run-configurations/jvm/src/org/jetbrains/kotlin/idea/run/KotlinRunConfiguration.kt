@@ -1,6 +1,5 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
-@file:OptIn(UnsafeCastFunction::class)
 
 package org.jetbrains.kotlin.idea.run
 
@@ -63,8 +62,6 @@ import org.jetbrains.kotlin.idea.stubindex.KotlinFullClassNameIndex
 import org.jetbrains.kotlin.psi.*
 import org.jetbrains.kotlin.psi.psiUtil.getParentOfType
 import org.jetbrains.kotlin.util.takeWhileInclusive
-import org.jetbrains.kotlin.utils.addToStdlib.UnsafeCastFunction
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 
 open class KotlinRunConfiguration(name: String?, runConfigurationModule: JavaRunConfigurationModule, factory: ConfigurationFactory?) :
     JavaRunConfigurationBase(name, runConfigurationModule, factory!!),
@@ -387,18 +384,18 @@ private fun KtNamedFunction.isAMainCandidate(): Boolean {
 
     // method annotated with @JvmName("main") could be a candidate as well
     val valueParameter = valueParameters.singleOrNull()
-    val valueParameterType = valueParameter?.typeReference?.typeElement?.safeAs<KtUserType>()
+    val valueParameterType = valueParameter?.typeReference?.typeElement as? KtUserType
     val argsIsStringArray =
         // `vararg String` has same semantic for main function as Array<String>
         (valueParameter?.isVarArg == true && valueParameterType?.referencedName == "String") ||
                 // Array<String>
                 valueParameter?.typeReference?.typeElement?.run {
                     // to handle `Array` or `Array?`
-                    safeAs<KtUserType>() ?: safeAs<KtNullableType>()?.innerType.safeAs<KtUserType>()
+                    this as? KtUserType ?: (this as? KtNullableType)?.innerType as? KtUserType
                 }?.run {
                     referencedName == "Array" &&
                             typeArgumentList?.arguments?.singleOrNull()?.run {
-                                typeReference?.typeElement?.safeAs<KtUserType>()?.referencedName == "String" &&
+                                (typeReference?.typeElement as? KtUserType)?.referencedName == "String" &&
                                         // <String> / <out String>
                                         projectionKind.run { this == KtProjectionKind.NONE || this == KtProjectionKind.OUT }
                             } ?: false

@@ -54,7 +54,6 @@ import org.jetbrains.kotlin.psi.KtFunction
 import org.jetbrains.kotlin.psi.KtFunctionLiteral
 import org.jetbrains.kotlin.psi.KtLambdaExpression
 import org.jetbrains.kotlin.psi.psiUtil.parentsWithSelf
-import org.jetbrains.kotlin.utils.addToStdlib.firstIsInstance
 import java.util.LinkedList
 
 interface KotlinBreakpointType
@@ -140,7 +139,7 @@ class KotlinLineBreakpointType :
         if (allLambdas.isEmpty() && condRet == null) return emptyList()
 
         val result = LinkedList<JavaLineBreakpointType.JavaBreakpointVariant>()
-        val elementAt = pos.elementAt?.parentsWithSelf?.firstIsInstance<KtElement>() ?: return emptyList()
+        val elementAt = pos.elementAt?.parentsWithSelf?.firstNotNullOf { it as? KtElement } ?: return emptyList()
         val isLambdaElement = elementAt is KtFunction && (elementAt is KtFunctionLiteral || elementAt.name == null)
         val mainMethod = elementAt.getContainingMethod(excludingElement = isLambdaElement)
         var lineBreakpointAdded = false

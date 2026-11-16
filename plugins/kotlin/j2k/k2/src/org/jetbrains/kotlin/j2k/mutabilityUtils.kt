@@ -48,7 +48,6 @@ import org.jetbrains.kotlin.j2k.tree.JKQualifiedExpression
 import org.jetbrains.kotlin.j2k.tree.JKTreeElement
 import org.jetbrains.kotlin.j2k.tree.JKUnaryExpression
 import org.jetbrains.kotlin.j2k.tree.JKVariable
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 
 internal fun getImmutableLocalVariablesInBlock(body: PsiCodeBlock?): Set<PsiVariable>? {
     if (body == null) return null
@@ -302,14 +301,14 @@ private fun checkElementDoesNotViolateImmutability(
 }
 
 private fun JKFieldAccessExpression.asAssignmentFromTarget(): JKKtAssignmentStatement? =
-    parent.safeAs<JKKtAssignmentStatement>()?.takeIf { it.field == this }
+    (parent as? JKKtAssignmentStatement)?.takeIf { it.field == this }
 
 private fun JKFieldAccessExpression.asParenthesizedAssignmentFromTarget(): JKParenthesizedExpression? =
-    parent.safeAs<JKParenthesizedExpression>()?.takeIf { it.parent is JKKtAssignmentStatement && it.expression == this }
+    (parent as? JKParenthesizedExpression)?.takeIf { it.parent is JKKtAssignmentStatement && it.expression == this }
 
 private fun JKFieldAccessExpression.asQualifiedAssignmentFromTarget(): JKQualifiedExpression? =
-    parent.safeAs<JKQualifiedExpression>()?.takeIf {
-        val operatorToken = it.parent.safeAs<JKUnaryExpression>()?.operator?.token
+    (parent as? JKQualifiedExpression)?.takeIf {
+        val operatorToken = (it.parent as? JKUnaryExpression)?.operator?.token
         it.selector == this &&
                 (it.parent is JKKtAssignmentStatement || operatorToken == PLUSPLUS || operatorToken == MINUSMINUS)
     }

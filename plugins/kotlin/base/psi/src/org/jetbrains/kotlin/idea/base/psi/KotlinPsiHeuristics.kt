@@ -1,5 +1,4 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
-@file:OptIn(UnsafeCastFunction::class)
 
 package org.jetbrains.kotlin.idea.base.psi
 
@@ -37,8 +36,6 @@ import org.jetbrains.kotlin.psi.ValueArgument
 import org.jetbrains.kotlin.psi.psiUtil.containingClassOrObject
 import org.jetbrains.kotlin.resolve.jvm.JvmClassName
 import org.jetbrains.kotlin.types.expressions.OperatorConventions
-import org.jetbrains.kotlin.utils.addToStdlib.UnsafeCastFunction
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 
 object KotlinPsiHeuristics {
     @JvmStatic
@@ -241,11 +238,10 @@ object KotlinPsiHeuristics {
 
     @JvmStatic
     fun getStringValue(argument: ValueArgument): String? {
-        return argument.getArgumentExpression()
-            ?.safeAs<KtStringTemplateExpression>()
+        return (argument.getArgumentExpression() as? KtStringTemplateExpression)
             ?.entries
             ?.singleOrNull()
-            ?.safeAs<KtLiteralStringTemplateEntry>()
+            ?.let { it as? KtLiteralStringTemplateEntry }
             ?.text
     }
 

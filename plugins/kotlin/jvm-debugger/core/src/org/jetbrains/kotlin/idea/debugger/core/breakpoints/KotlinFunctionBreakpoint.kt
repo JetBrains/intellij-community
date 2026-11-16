@@ -48,7 +48,6 @@ import org.jetbrains.kotlin.psi.KtClassOrObject
 import org.jetbrains.kotlin.psi.KtDeclaration
 import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.psiUtil.isExpectDeclaration
-import org.jetbrains.kotlin.utils.addToStdlib.firstIsInstanceOrNull
 
 // This is an enum class containing singletons for the state of the coroutine.
 // Coroutines return `CoroutineSingletons.COROUTINE_SUSPENDED` from their state machine when they suspend.
@@ -205,7 +204,7 @@ private fun getMethodDescriptorInReadActionInSmartMode(
     createMethodDescriptor(declaration, sourcePosition, document)?.let { return it }
 
     // fallback to java way signature extraction
-    val psiMethod = declaration.toLightElements().firstIsInstanceOrNull<PsiMethod>() ?: return null
+    val psiMethod = declaration.toLightElements().firstNotNullOfOrNull { it as? PsiMethod } ?: return null
     return MethodBreakpoint.getMethodDescriptor(sourcePosition, psiMethod, document)
 }
 

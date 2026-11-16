@@ -11,7 +11,6 @@ import org.jetbrains.kotlin.j2k.tree.JKParameter
 import org.jetbrains.kotlin.j2k.tree.JKQualifiedExpression
 import org.jetbrains.kotlin.j2k.tree.JKTreeElement
 import org.jetbrains.kotlin.j2k.types.JKJavaArrayType
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 
 
 class ArrayOperationsConversion(context: ConverterContext) : RecursiveConversion(context) {
@@ -31,11 +30,11 @@ class ArrayOperationsConversion(context: ConverterContext) : RecursiveConversion
     private fun JKExpression.isArrayOrVarargTypeParameter(): Boolean {
         if (calculateType(typeFactory) is JKJavaArrayType) return true
         val parameter =
-            safeAs<JKFieldAccessExpression>()
+            (this as? JKFieldAccessExpression)
                 ?.identifier
-                .safeAs<JKUniverseFieldSymbol>()
+                .let { it as? JKUniverseFieldSymbol }
                 ?.target
-                ?.safeAs<JKParameter>()
+                ?.let { it as? JKParameter }
         return parameter?.isVarArgs == true
     }
 }

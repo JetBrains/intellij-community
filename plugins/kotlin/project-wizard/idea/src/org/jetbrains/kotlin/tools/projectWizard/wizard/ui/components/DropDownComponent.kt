@@ -1,5 +1,4 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
-@file:OptIn(UnsafeCastFunction::class)
 
 package org.jetbrains.kotlin.tools.projectWizard.wizard.ui.components
 
@@ -15,8 +14,6 @@ import org.jetbrains.kotlin.tools.projectWizard.core.entity.settingValidator
 import org.jetbrains.kotlin.tools.projectWizard.core.entity.settings.SettingReference
 import org.jetbrains.kotlin.tools.projectWizard.settings.DisplayableSettingItem
 import org.jetbrains.kotlin.tools.projectWizard.wizard.ui.componentWithCommentAtBottom
-import org.jetbrains.kotlin.utils.addToStdlib.UnsafeCastFunction
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 import java.awt.event.ItemEvent
 import javax.swing.DefaultComboBoxModel
 import javax.swing.Icon
@@ -60,8 +57,7 @@ class DropDownComponent<T : DisplayableSettingItem>(
                     append(" $it", SimpleTextAttributes.GRAYED_ATTRIBUTES)
                 }
                 if (this@apply.selectedItem != value) read {
-                    validator.validate(this, value)
-                        .safeAs<ValidationResult.ValidationError>()
+                    (validator.validate(this, value) as? ValidationResult.ValidationError)
                         ?.messages
                         ?.firstOrNull()
                         ?.let { error ->

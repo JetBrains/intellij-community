@@ -8,7 +8,6 @@ import org.jetbrains.kotlin.idea.quickfix.AddEmptyArgumentListFix
 import org.jetbrains.kotlin.idea.quickfix.WrapWithParenthesesFix
 import org.jetbrains.kotlin.psi.KtBinaryExpression
 import org.jetbrains.kotlin.psi.KtCallExpression
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 
 internal object ModifierFormForNonBuiltInSuspendFixFactories {
 
@@ -34,8 +33,7 @@ internal object ModifierFormForNonBuiltInSuspendFixFactories {
         }
 
     private fun createWrapWithParenthesesFixIfAvailable(element: PsiElement): WrapWithParenthesesFix? {
-        return element
-            .safeAs<KtBinaryExpression>()
+        return (element as? KtBinaryExpression)
             ?.takeIf { it.operationReference.text == "suspend" }
             ?.right
             ?.let { WrapWithParenthesesFix(it) } ?: return null

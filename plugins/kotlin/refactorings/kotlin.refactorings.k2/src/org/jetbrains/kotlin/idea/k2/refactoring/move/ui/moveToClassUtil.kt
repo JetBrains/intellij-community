@@ -26,7 +26,6 @@ import org.jetbrains.kotlin.psi.KtClassOrObject
 import org.jetbrains.kotlin.psi.KtNamedDeclaration
 import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.KtThisExpression
-import org.jetbrains.kotlin.utils.addToStdlib.ifFalse
 
 /**
  * Runs [moveToClassWithConversion] in a command.
@@ -98,7 +97,7 @@ private fun moveToClassWithConversion(
     val topLevelFunction = if (isTopLevel) functionToMove else moveToTopLevel(functionToMove) ?: return false
 
     val functionPointer = topLevelFunction.createSmartPointer()
-    convertTargetParameterToExtensionReceiver(topLevelFunction, targetClassCandidateParameter).ifFalse { return false }
+    if (!convertTargetParameterToExtensionReceiver(topLevelFunction, targetClassCandidateParameter)) return false
     val functionAfterConversion = functionPointer.element ?: return false
 
     val movedFunction = moveToClass(functionAfterConversion, targetClass) ?: return false

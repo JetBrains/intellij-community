@@ -8,18 +8,17 @@ import com.intellij.openapi.externalSystem.model.task.ExternalSystemTaskId
 import com.intellij.openapi.externalSystem.model.task.ExternalSystemTaskNotificationListener
 import com.intellij.testFramework.ExtensionTestUtil.maskExtensions
 import org.jetbrains.kotlin.idea.configuration.GRADLE_SYSTEM_ID
-import org.jetbrains.kotlin.utils.addToStdlib.firstIsInstanceOrNull
 import kotlin.test.assertNull
 import com.intellij.openapi.externalSystem.model.task.ExternalSystemTaskNotificationListener.EP_NAME as EP
 
 interface GradleProcessOutputInterceptor {
     companion object {
-        fun getInstance(): GradleProcessOutputInterceptor? = EP.extensions.firstIsInstanceOrNull()
+        fun getInstance(): GradleProcessOutputInterceptor? = EP.extensions.firstNotNullOfOrNull { it as? GradleProcessOutputInterceptor }
 
         fun install(parentDisposable: Disposable) {
             val installedExtensions = EP.extensions
 
-            val actual = installedExtensions.firstIsInstanceOrNull<GradleProcessOutputInterceptor>()
+            val actual = installedExtensions.firstNotNullOfOrNull { it as? GradleProcessOutputInterceptor }
             if (actual is GradleProcessOutputInterceptorImpl) return
 
             assertNull(

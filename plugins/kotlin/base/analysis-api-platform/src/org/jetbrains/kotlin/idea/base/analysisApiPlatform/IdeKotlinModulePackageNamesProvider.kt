@@ -37,7 +37,6 @@ import org.jetbrains.kotlin.idea.base.indices.names.KotlinBinaryRootToPackageInd
 import org.jetbrains.kotlin.idea.base.indices.names.isSupportedByBinaryRootToPackageIndex
 import org.jetbrains.kotlin.idea.vfilefinder.KotlinPartialPackageNamesIndex
 import org.jetbrains.kotlin.name.StandardClassIds
-import org.jetbrains.kotlin.utils.addToStdlib.flattenTo
 
 interface KotlinModulePackageNamesProvider {
     companion object {
@@ -135,7 +134,7 @@ internal class IdeKotlinModulePackageNamesProvider(private val project: Project)
         return when (packageNameSets.size) {
             0 -> emptySet()
             1 -> packageNameSets.single() // Don't build another set if there's only a single result.
-            else -> packageNameSets.flattenTo(mutableSetOf())
+            else -> packageNameSets.flatMapTo(mutableSetOf()) { it }
         }
     }
 

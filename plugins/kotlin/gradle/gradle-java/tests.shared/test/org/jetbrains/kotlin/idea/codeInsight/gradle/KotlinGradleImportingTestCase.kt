@@ -35,7 +35,6 @@ import org.jetbrains.kotlin.idea.test.IDEA_TEST_DATA_DIR
 import org.jetbrains.kotlin.idea.test.KotlinTestUtils
 import org.jetbrains.kotlin.idea.test.KotlinTestUtils.getTestDataFileName
 import org.jetbrains.kotlin.idea.test.TestMetadataUtil.getTestData
-import org.jetbrains.kotlin.utils.addToStdlib.filterIsInstanceWithChecker
 import org.jetbrains.plugins.gradle.service.project.open.createLinkSettings
 import org.jetbrains.plugins.gradle.util.GradleConstants
 import org.junit.Assume
@@ -337,7 +336,7 @@ abstract class KotlinGradleImportingTestCase : GradleImportingTestCase() {
     }
 
     private inline fun <reified T : OrderEntry> collectModuleDeps(moduleName: String, depName: String): List<T> {
-        return getRootManager(moduleName).orderEntries.asList().filterIsInstanceWithChecker { it.presentableName == depName }
+        return getRootManager(moduleName).orderEntries.asList().filterIsInstance<T>().filter { it.presentableName == depName }
     }
 
     protected fun linkProject(projectFilePath: String = projectPath) {

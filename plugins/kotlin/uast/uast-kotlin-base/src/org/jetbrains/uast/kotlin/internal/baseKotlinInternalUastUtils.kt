@@ -16,6 +16,7 @@ import com.intellij.psi.PsiPrimitiveType
 import com.intellij.psi.PsiType
 import com.intellij.psi.PsiTypeParameter
 import com.intellij.psi.PsiTypes
+import com.intellij.psi.tree.TokenSet
 import com.intellij.psi.util.PsiTypesUtil
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.kotlin.analysis.api.types.KaTypeMappingMode
@@ -63,7 +64,6 @@ import org.jetbrains.kotlin.psi.psiUtil.getQualifiedExpressionForSelectorOrThis
 import org.jetbrains.kotlin.psi.psiUtil.parents
 import org.jetbrains.kotlin.resolve.ArrayFqNames
 import org.jetbrains.kotlin.resolve.references.ReferenceAccess
-import org.jetbrains.kotlin.utils.addToStdlib.constant
 import org.jetbrains.org.objectweb.asm.Type
 import org.jetbrains.org.objectweb.asm.Type.BOOLEAN_TYPE
 import org.jetbrains.org.objectweb.asm.Type.BYTE_TYPE
@@ -80,6 +80,8 @@ import org.jetbrains.uast.UElement
 import org.jetbrains.uast.ULambdaExpression
 import org.jetbrains.uast.UastErrorType
 import org.jetbrains.uast.toUElement
+
+private val INCREMENT_AND_DECREMENT_TOKENS: TokenSet = TokenSet.create(KtTokens.PLUSPLUS, KtTokens.MINUSMINUS)
 
 @Suppress("NOTHING_TO_INLINE")
 inline fun String?.orAnonymous(kind: String = ""): String = this ?: "<anonymous" + (if (kind.isNotBlank()) " $kind" else "") + ">"
@@ -133,7 +135,7 @@ fun KtExpression.readWriteAccess(): ReferenceAccess {
         }
     }
 
-    return if ((expression.parent as? KtUnaryExpression)?.operationToken in constant { setOf(KtTokens.PLUSPLUS, KtTokens.MINUSMINUS) })
+    return if ((expression.parent as? KtUnaryExpression)?.operationToken in INCREMENT_AND_DECREMENT_TOKENS)
         ReferenceAccess.READ_WRITE
     else
         ReferenceAccess.READ

@@ -24,7 +24,6 @@ import org.jetbrains.kotlin.psi.KtExpression
 import org.jetbrains.kotlin.psi.KtLiteralStringTemplateEntry
 import org.jetbrains.kotlin.psi.KtSimpleNameStringTemplateEntry
 import org.jetbrains.kotlin.psi.KtStringTemplateExpression
-import org.jetbrains.kotlin.utils.addToStdlib.firstIsInstanceOrNull
 
 private const val NO_VALUE_NAME = "missingValue"
 
@@ -38,7 +37,7 @@ abstract class KotlinLanguageInjectionPerformerBase : LanguageInjectionPerformer
         if (context !is KtElement || !isSupportedElement(context)) return false
 
         val support = InjectorUtils.getActiveInjectionSupports()
-            .firstIsInstanceOrNull<KotlinLanguageInjectionSupportBase>() ?: return false
+            .firstNotNullOfOrNull { it as? KotlinLanguageInjectionSupportBase } ?: return false
 
         val language = InjectorUtils.getLanguageByString(injection.injectedLanguageId) ?: return false
 

@@ -88,12 +88,9 @@ import org.jetbrains.kotlin.j2k.types.JKType
 import org.jetbrains.kotlin.j2k.types.JKTypeFactory
 import org.jetbrains.kotlin.j2k.types.replaceJavaClassWithKotlinClassType
 import org.jetbrains.kotlin.resolve.annotations.KOTLIN_THROWS_ANNOTATION_FQ_NAME
-import org.jetbrains.kotlin.utils.addToStdlib.cast
-import org.jetbrains.kotlin.utils.addToStdlib.firstIsInstanceOrNull
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 
 fun JKOperator.isEquals(): Boolean =
-    token.safeAs<JKKtSingleValueOperatorToken>()?.psiToken in equalsOperators
+    (token as? JKKtSingleValueOperatorToken)?.psiToken in equalsOperators
 
 private val equalsOperators: TokenSet =
     TokenSet.create(
@@ -240,7 +237,7 @@ fun JKExpression.unboxFieldReference(): JKFieldAccessExpression? = when {
 }
 
 fun JKFieldAccessExpression.isInDecrementOrIncrement(): Boolean =
-    when (parent.safeAs<JKUnaryExpression>()?.operator?.token) {
+    when ((parent as? JKUnaryExpression)?.operator?.token) {
         JKOperatorToken.PLUSPLUS, JKOperatorToken.MINUSMINUS -> true
         else -> false
     }
@@ -344,13 +341,13 @@ fun JKExpression.asLiteralTextWithPrefix(): String? = when {
     this is JKPrefixExpression
             && (operator.token == JKOperatorToken.MINUS || operator.token == JKOperatorToken.PLUS)
             && expression is JKLiteralExpression
-        -> operator.token.text + expression.cast<JKLiteralExpression>().literal
+        -> operator.token.text + (expression as JKLiteralExpression).literal
 
     this is JKLiteralExpression -> literal
     else -> null
 }
 
-fun JKClass.primaryConstructor(): JKKtPrimaryConstructor? = classBody.declarations.firstIsInstanceOrNull()
+fun JKClass.primaryConstructor(): JKKtPrimaryConstructor? = classBody.declarations.firstNotNullOfOrNull { it as? JKKtPrimaryConstructor }
 
 fun List<JKExpression>.toArgumentList(): JKArgumentList =
     JKArgumentList(map { JKArgumentImpl(it) })
@@ -454,7 +451,7 @@ val JKAnnotationListOwner.hasAnnotations: Boolean
 internal fun JKBinaryExpression.recursivelyContainsNewlineBeforeOperator(): Boolean {
     fun JKExpression.recursivelyEndsWithNewline(): Boolean {
         if (hasLineBreakAfter) return true
-        val lastChild = children.lastOrNull()?.safeAs<JKExpression>() ?: return false
+        val lastChild = children.lastOrNull() as? JKExpression ?: return false
         return lastChild.recursivelyEndsWithNewline()
     }
 

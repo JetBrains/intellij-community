@@ -46,7 +46,6 @@ import org.jetbrains.kotlin.idea.test.configureRegistryAndRun
 import org.jetbrains.kotlin.idea.test.runAll
 import org.jetbrains.kotlin.idea.test.withCustomCompilerOptions
 import org.jetbrains.kotlin.psi.KtFile
-import org.jetbrains.kotlin.utils.addToStdlib.ifFalse
 import org.junit.Assert
 import org.junit.ComparisonFailure
 import java.io.File
@@ -124,7 +123,7 @@ abstract class AbstractQuickFixTest : KotlinLightCodeInsightFixtureTestCase(), Q
                     val inspections = parseInspectionsToEnable(beforeFileName, beforeFileText).toTypedArray()
 
                     try {
-                        registerDirectiveBasedChooserOptionInterceptor(beforeFileText, myFixture.testRootDisposable).ifFalse {
+                        if (!registerDirectiveBasedChooserOptionInterceptor(beforeFileText, myFixture.testRootDisposable)) {
                             KotlinTestHelpers.registerChooserInterceptor(myFixture.testRootDisposable)
                         }
                         myFixture.enableInspections(*inspections)

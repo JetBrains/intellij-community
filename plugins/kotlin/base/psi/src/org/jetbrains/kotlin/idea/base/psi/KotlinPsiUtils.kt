@@ -1,7 +1,6 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
 @file:JvmName("KotlinPsiUtils")
-@file:OptIn(UnsafeCastFunction::class)
 
 package org.jetbrains.kotlin.idea.base.psi
 
@@ -100,9 +99,6 @@ import org.jetbrains.kotlin.psi.psiUtil.isTopLevelInFileOrScript
 import org.jetbrains.kotlin.psi.psiUtil.siblings
 import org.jetbrains.kotlin.psi.unpackFunctionLiteral
 import org.jetbrains.kotlin.util.match
-import org.jetbrains.kotlin.utils.addToStdlib.UnsafeCastFunction
-import org.jetbrains.kotlin.utils.addToStdlib.firstIsInstanceOrNull
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 import org.jetbrains.kotlin.psi.psiUtil.isExpectDeclaration as isExpectDeclaration_alias
 
 val KtClassOrObject.classIdIfNonLocal: ClassId?
@@ -341,7 +337,7 @@ fun KtModifierListOwner.hasInlineModifier(): Boolean =
 fun KtPrimaryConstructor.mustHaveValOrVar(): Boolean =
     containingClass()?.mustHaveOnlyPropertiesInPrimaryConstructor() ?: false
 
-fun KtNamedDeclaration.isAlwaysActual(): Boolean = safeAs<KtParameter>()?.parent?.parent?.safeAs<KtPrimaryConstructor>()
+fun KtNamedDeclaration.isAlwaysActual(): Boolean = ((this as? KtParameter)?.parent?.parent as? KtPrimaryConstructor)
     ?.mustHaveValOrVar() ?: false
 
 fun KtPrimaryConstructor.isRedundant(): Boolean {
@@ -367,11 +363,10 @@ fun PsiElement.childrenDfsSequence(): Sequence<PsiElement> =
     }
 
 fun ValueArgument.findSingleLiteralStringTemplateText(): String? {
-    return getArgumentExpression()
-        ?.safeAs<KtStringTemplateExpression>()
+    return (getArgumentExpression() as? KtStringTemplateExpression)
         ?.entries
         ?.singleOrNull()
-        ?.safeAs<KtLiteralStringTemplateEntry>()
+        ?.let { it as? KtLiteralStringTemplateEntry }
         ?.text
 }
 
@@ -387,7 +382,7 @@ fun KtExpression.unwrapIfLabeled(): KtExpression {
 fun KtExpression.previousStatement(): KtExpression? {
     val statement = unwrapIfLabeled()
     if (statement.parent !is KtBlockExpression) return null
-    return statement.siblings(forward = false, withItself = false).firstIsInstanceOrNull()
+    return statement.siblings(forward = false, withItself = false).firstNotNullOfOrNull { it as? KtExpression }
 }
 
 fun getCallElement(argument: KtValueArgument): KtCallElement? {

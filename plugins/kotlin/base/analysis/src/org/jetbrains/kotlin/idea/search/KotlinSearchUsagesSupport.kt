@@ -26,7 +26,6 @@ import org.jetbrains.kotlin.psi.psiUtil.getNonStrictParentOfType
 import org.jetbrains.kotlin.psi.psiUtil.parameterIndex
 import org.jetbrains.kotlin.resolve.DataClassResolver
 import org.jetbrains.kotlin.resolve.ImportPath
-import org.jetbrains.kotlin.utils.addToStdlib.ifTrue
 
 interface KotlinSearchUsagesSupport {
 
@@ -172,7 +171,6 @@ interface KotlinSearchUsagesSupport {
      * Name for companion object or for invoke located in class without constructor
      */
     fun getClassNameToSearch(namedElement : PsiNamedElement): String? =
-        (namedElement is KtObjectDeclaration && namedElement.isCompanion())
-            .ifTrue { namedElement.getNonStrictParentOfType<KtClass>()?.name }
+        if (namedElement is KtObjectDeclaration && namedElement.isCompanion()) namedElement.getNonStrictParentOfType<KtClass>()?.name else null
 
 }

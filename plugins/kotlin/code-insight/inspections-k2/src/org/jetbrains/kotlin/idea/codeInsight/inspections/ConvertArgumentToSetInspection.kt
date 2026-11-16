@@ -40,7 +40,6 @@ import org.jetbrains.kotlin.psi.KtVisitorVoid
 import org.jetbrains.kotlin.psi.createExpressionByPattern
 import org.jetbrains.kotlin.psi.psiUtil.getQualifiedExpressionForSelector
 import org.jetbrains.kotlin.psi.psiUtil.startOffset
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 
 /**
  * Detects function calls where an argument could be converted to `Set` to improve performance.
@@ -225,7 +224,7 @@ private fun getCallExpressionIfAny(element: PsiElement?): KtCallExpression? = wh
 // Check if a call expression is an immediate call to `listOf`/`arrayOf`/`sequenceOf` etc.,
 // that it has a relatively small number of arguments, and that all its arguments are constant expressions.
 context(_: KaSession) private fun KtCallExpression.isLikeConstantExpressionListOf(): Boolean {
-    val callee = calleeExpression.safeAs<KtNameReferenceExpression>() ?: return false
+    val callee = calleeExpression as? KtNameReferenceExpression ?: return false
     val candidate = callee.mainReference.resolve()
     return candidate is KtNamedFunction &&
             candidate.fqName?.asString() in constructorFunctions &&

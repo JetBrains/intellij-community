@@ -140,7 +140,6 @@ import org.jetbrains.kotlin.psi.psiUtil.nextSiblingOfSameType
 import org.jetbrains.kotlin.psi.psiUtil.parentsWithSelf
 import org.jetbrains.kotlin.resolve.ArrayFqNames
 import org.jetbrains.kotlin.resolve.constants.evaluate.canEvalOp
-import org.jetbrains.kotlin.utils.addToStdlib.plusIfNotNull
 import kotlin.reflect.KClass
 
 private val NOT_PROPERTIES = NotPropertiesService.DEFAULT.toSet()
@@ -432,8 +431,7 @@ internal abstract class K2AbstractCallableCompletionContributor<P : KotlinNameRe
      */
     context(_: KaSession, context: K2CompletionSectionContext<P>)
     protected fun collectReceiverTypesIncludingClassQualifier(explicitReceiver: KtExpression): List<KaType> {
-        return collectReceiverTypesForExplicitReceiverExpression(explicitReceiver)
-            .plusIfNotNull(context.receiverClass?.defaultType)
+        return collectReceiverTypesForExplicitReceiverExpression(explicitReceiver) + listOfNotNull(context.receiverClass?.defaultType)
     }
 
     context(_: KaSession, context: K2CompletionSectionContext<P>)

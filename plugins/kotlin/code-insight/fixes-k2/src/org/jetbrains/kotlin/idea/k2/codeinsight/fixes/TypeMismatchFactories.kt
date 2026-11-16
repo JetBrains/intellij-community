@@ -17,7 +17,6 @@ import org.jetbrains.kotlin.analysis.api.types.KaStandardTypeClassIds
 import org.jetbrains.kotlin.idea.codeinsight.api.applicators.fixes.KotlinQuickFixFactory
 import org.jetbrains.kotlin.idea.quickfix.AddEqEqTrueFix
 import org.jetbrains.kotlin.psi.KtExpression
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 
 object TypeMismatchFactories {
 
@@ -63,7 +62,7 @@ object TypeMismatchFactories {
             //   if (nullableInt == null) {
             //     val x: Int = nullableInt // No AddExclExclCallFix here
             //   }
-            if (psi.safeAs<KtExpression>()?.isDefinitelyNull == true) {
+            if ((psi as? KtExpression)?.isDefinitelyNull == true) {
                 return emptyList()
             }
             val nullableExpectedType = expectedType.withNullability(isMarkedNullable = true)

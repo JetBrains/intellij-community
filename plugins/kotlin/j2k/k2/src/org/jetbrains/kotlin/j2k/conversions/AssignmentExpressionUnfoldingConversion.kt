@@ -30,7 +30,6 @@ import org.jetbrains.kotlin.j2k.tree.JKVariable
 import org.jetbrains.kotlin.j2k.tree.copyTreeAndDetach
 import org.jetbrains.kotlin.j2k.tree.detached
 import org.jetbrains.kotlin.j2k.tree.withFormattingFrom
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 
 class AssignmentExpressionUnfoldingConversion(context: ConverterContext) : RecursiveConversion(context) {
     override fun applyToElement(element: JKTreeElement): JKTreeElement {
@@ -101,7 +100,7 @@ class AssignmentExpressionUnfoldingConversion(context: ConverterContext) : Recur
         unfoldToExpressionsChain().withFormattingFrom(this)
 
     private fun JKDeclarationStatement.containsAssignment() =
-        declaredStatements.singleOrNull()?.safeAs<JKVariable>()?.initializer is JKJavaAssignmentExpression
+        (declaredStatements.singleOrNull() as? JKVariable)?.initializer is JKJavaAssignmentExpression
 
     private fun JKStatement.containsAssignment() = when (this) {
         is JKExpressionStatement -> expression is JKJavaAssignmentExpression

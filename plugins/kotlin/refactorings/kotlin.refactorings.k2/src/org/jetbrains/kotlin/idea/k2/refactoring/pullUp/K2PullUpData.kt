@@ -26,7 +26,6 @@ import org.jetbrains.kotlin.psi.KtClass
 import org.jetbrains.kotlin.psi.KtClassOrObject
 import org.jetbrains.kotlin.psi.KtNamedDeclaration
 import org.jetbrains.kotlin.psi.KtSuperTypeListEntry
-import org.jetbrains.kotlin.utils.addToStdlib.ifNotEmpty
 
 internal class K2PullUpData(
     val sourceClass: KtClassOrObject,
@@ -53,7 +52,7 @@ internal class K2PullUpData(
     fun getSourceToTargetClassSubstitutor(): KaSubstitutor =
         buildSubstitutor {
             collectVisibleTypeParameters(sourceClass).forEach { typeParam ->
-                val upperBound = typeParam.upperBounds.ifNotEmpty { commonSupertype } ?: builtinTypes.nullableAny
+                val upperBound = typeParam.upperBounds.takeIf { it.isNotEmpty() }?.run { commonSupertype } ?: builtinTypes.nullableAny
                 substitution(typeParam, upperBound)
             }
 

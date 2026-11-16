@@ -15,7 +15,6 @@ import org.jetbrains.kotlin.psi.KtDestructuringDeclaration
 import org.jetbrains.kotlin.psi.KtElement
 import org.jetbrains.kotlin.psi.KtExpression
 import org.jetbrains.kotlin.psi.KtForExpression
-import org.jetbrains.kotlin.utils.addToStdlib.firstIsInstance
 
 class DestructuringDeclarationReferenceSearcher(
     targetDeclaration: PsiElement,
@@ -36,7 +35,7 @@ class DestructuringDeclarationReferenceSearcher(
         val destructuringDeclaration = element as? KtDestructuringDeclaration ?: return null
         val entries = destructuringDeclaration.entries
         if (entries.size < componentIndex) return null
-        return entries[componentIndex - 1].references.firstIsInstance<KtDestructuringDeclarationReference>()
+        return entries[componentIndex - 1].references.firstNotNullOf { it as? KtDestructuringDeclarationReference }
     }
 
     override fun isReferenceToCheck(ref: PsiReference) = ref is KtDestructuringDeclarationReference

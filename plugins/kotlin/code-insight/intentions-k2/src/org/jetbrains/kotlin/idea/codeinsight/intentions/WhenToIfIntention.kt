@@ -29,7 +29,6 @@ import org.jetbrains.kotlin.psi.KtWhenEntry
 import org.jetbrains.kotlin.psi.KtWhenExpression
 import org.jetbrains.kotlin.psi.buildExpression
 import org.jetbrains.kotlin.psi.createExpressionByPattern
-import org.jetbrains.kotlin.utils.addToStdlib.ifNotEmpty
 
 /**
  * An intention to change a when-expression to an if-expression. For example,
@@ -142,7 +141,7 @@ internal class WhenToIfIntention :
         val commentSaver = CommentSaver(element)
         val subject = element.subjectExpression
         val temporaryNameForWhenSubject =
-            elementContext.nameCandidatesForWhenSubject.ifNotEmpty { elementContext.nameCandidatesForWhenSubject.last() } ?: ""
+            elementContext.nameCandidatesForWhenSubject.takeIf { it.isNotEmpty() }?.run { elementContext.nameCandidatesForWhenSubject.last() } ?: ""
         val propertyForWhenSubject = if (temporaryNameForWhenSubject.isNotEmpty() && subject != null) {
             buildPropertyForWhenSubject(subject, temporaryNameForWhenSubject)
         } else {

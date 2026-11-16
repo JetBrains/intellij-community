@@ -24,7 +24,6 @@ import org.jetbrains.kotlin.psi.KtValueArgument
 import org.jetbrains.kotlin.psi.KtVisitorVoid
 import org.jetbrains.kotlin.psi.psiUtil.getStrictParentOfType
 import org.jetbrains.kotlin.psi.psiUtil.parents
-import org.jetbrains.kotlin.utils.addToStdlib.firstIsInstanceOrNull
 
 class KotlinInvalidBundleOrPropertyInspection : AbstractKotlinInspection() {
     override fun getDisplayName(): String = JavaI18nBundle.message("inspection.unresolved.property.key.reference.name")
@@ -57,7 +56,7 @@ class KotlinInvalidBundleOrPropertyInspection : AbstractKotlinInspection() {
                     return
                 }
 
-                val argument = template.parents.firstIsInstanceOrNull<KtValueArgument>() ?: return
+                val argument = template.parents.firstNotNullOfOrNull { it as? KtValueArgument } ?: return
                 if (argument.getArgumentExpression() != KtPsiUtil.deparenthesize(template)) return
 
                 val callExpression = argument.getStrictParentOfType<KtCallExpression>() ?: return

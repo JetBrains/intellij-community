@@ -22,7 +22,6 @@ import org.jetbrains.kotlin.psi.psiUtil.getPrevSiblingIgnoringWhitespaceAndComme
 import org.jetbrains.kotlin.psi.psiUtil.getStrictParentOfType
 import org.jetbrains.kotlin.psi.psiUtil.parentsWithSelf
 import org.jetbrains.kotlin.util.takeWhileIsInstance
-import org.jetbrains.kotlin.utils.addToStdlib.ifTrue
 
 class KotlinFunctionParameterUnwrapper(val key: String) : KotlinUnwrapRemoveBase(key) {
 
@@ -139,7 +138,7 @@ class KotlinFunctionParameterUnwrapper(val key: String) : KotlinUnwrapRemoveBase
             element.isComma -> {
                 // caret before comma, choose previous argument
                 val previous = element.getPrevSiblingIgnoringWhitespaceAndComments()
-                isCallArgument(previous).ifTrue { previous as KtValueArgument }
+                if (isCallArgument(previous)) previous as KtValueArgument else null
             }
             element is PsiWhiteSpace || element is PsiComment -> {
                 // caret before blank or in comment, argument could be towards the left or the right

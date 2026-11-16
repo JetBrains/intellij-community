@@ -29,7 +29,6 @@ import org.jetbrains.kotlin.analysis.utils.printer.PrettyPrinter
 import org.jetbrains.kotlin.analysis.utils.printer.prettyPrint
 import org.jetbrains.kotlin.load.java.JvmAbi
 import org.jetbrains.kotlin.load.kotlin.NON_EXISTENT_CLASS_NAME
-import org.jetbrains.kotlin.utils.addToStdlib.ifNotEmpty
 
 @OptIn(KaExperimentalApi::class)
 open class PsiClassRenderer protected constructor(
@@ -93,7 +92,7 @@ open class PsiClassRenderer protected constructor(
 
     private fun PsiType.renderType(sb: StringBuffer) {
         fun renderAnnotations(leadingAnnotations: Boolean) {
-            annotations.ifNotEmpty {
+            annotations.takeIf { it.isNotEmpty() }?.run {
                 joinTo(
                     buffer = sb,
                     separator = " ",
@@ -249,13 +248,13 @@ open class PsiClassRenderer protected constructor(
             it.renderVar() + ";"
         }
 
-        fields.ifNotEmpty { wasRendered = true }
+        fields.takeIf { it.isNotEmpty() }?.run { wasRendered = true }
         val methods = psiClass.methods.filter { membersFilter.includeMethod(it) }
         appendSorted(methods, wasRendered) {
             it.renderMethod()
         }
 
-        methods.ifNotEmpty { wasRendered = true }
+        methods.takeIf { it.isNotEmpty() }?.run { wasRendered = true }
         val classes = psiClass.innerClasses.filter { membersFilter.includeClass(it) }
         appendSorted(classes, wasRendered) {
             val name = it.name
@@ -268,7 +267,7 @@ open class PsiClassRenderer protected constructor(
             }
         }
 
-        classes.ifNotEmpty { wasRendered = true }
+        classes.takeIf { it.isNotEmpty() }?.run { wasRendered = true }
         if (wasRendered) {
             appendLine()
         }

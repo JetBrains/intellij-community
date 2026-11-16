@@ -9,7 +9,6 @@ import org.jetbrains.kotlin.j2k.types.JKTypeFactory
 import org.jetbrains.kotlin.psi.KtTypeParameter
 import org.jetbrains.kotlin.psi.KtTypeParameterListOwner
 import org.jetbrains.kotlin.psi.psiUtil.getParentOfType
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 
 sealed class JKTypeParameterSymbol : JKSymbol {
     abstract val index: Int
@@ -27,7 +26,7 @@ class JKUniverseTypeParameterSymbol(
     override val typeFactory: JKTypeFactory
 ) : JKTypeParameterSymbol(), JKUniverseSymbol<JKTypeParameter> {
     override val index: Int
-        get() = declaredIn?.safeAs<JKTypeParameterListOwner>()?.typeParameterList?.typeParameters?.indexOf(target) ?: -1
+        get() = (declaredIn as? JKTypeParameterListOwner)?.typeParameterList?.typeParameters?.indexOf(target) ?: -1
     override lateinit var target: JKTypeParameter
 }
 

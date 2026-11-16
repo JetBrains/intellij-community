@@ -91,7 +91,6 @@ import org.jetbrains.kotlin.resolve.calls.util.getCalleeExpressionIfAny
 import org.jetbrains.kotlin.types.expressions.OperatorConventions
 import org.jetbrains.kotlin.util.match
 import org.jetbrains.kotlin.utils.addIfNotNull
-import org.jetbrains.kotlin.utils.addToStdlib.firstIsInstanceOrNull
 import com.intellij.lang.injection.general.Injection as GeneralInjection
 
 @ApiStatus.Internal
@@ -183,7 +182,7 @@ abstract class KotlinLanguageInjectionContributorBase : LanguageInjectionContrib
 
         val languageInjectionHost = when (host) {
             is PsiLanguageInjectionHost -> host
-            is KtBinaryExpression -> flattenBinaryExpression(host).firstIsInstanceOrNull<PsiLanguageInjectionHost>()
+            is KtBinaryExpression -> flattenBinaryExpression(host).firstNotNullOfOrNull { it as? PsiLanguageInjectionHost }
             else -> null
         } ?: return null
 
@@ -678,9 +677,9 @@ abstract class KotlinLanguageInjectionContributorBase : LanguageInjectionContrib
                 }
                 "definedInClass" -> {
                     val psiClassNamePatternCondition =
-                        conditionPlus.valuePattern.condition.conditions.firstIsInstanceOrNull<PsiClassNamePatternCondition>() ?: return
+                        conditionPlus.valuePattern.condition.conditions.firstNotNullOfOrNull { it as? PsiClassNamePatternCondition } ?: return
                     val valuePatternCondition =
-                        psiClassNamePatternCondition.namePattern.condition.conditions.firstIsInstanceOrNull<ValuePatternCondition<String>>()
+                        psiClassNamePatternCondition.namePattern.condition.conditions.filterIsInstance<ValuePatternCondition<String>>().firstOrNull()
                             ?: return
                     valuePatternCondition.values.forEach { classNames.add(StringUtilRt.getShortName(it)) }
                 }

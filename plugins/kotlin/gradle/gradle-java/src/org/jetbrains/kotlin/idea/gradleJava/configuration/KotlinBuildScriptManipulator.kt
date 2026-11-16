@@ -85,7 +85,6 @@ import org.jetbrains.kotlin.psi.psiUtil.getChildrenOfType
 import org.jetbrains.kotlin.psi.psiUtil.getPossiblyQualifiedCallExpression
 import org.jetbrains.kotlin.psi.psiUtil.startOffset
 import org.jetbrains.kotlin.resolve.ImportPath
-import org.jetbrains.kotlin.utils.addToStdlib.cast
 
 class KotlinBuildScriptManipulator(
     override val scriptFile: KtFile,
@@ -441,7 +440,7 @@ class KotlinBuildScriptManipulator(
 
     private fun KtExpression.getOrCreateBlock(): KtBlockExpression? = when (this) {
         is KtCallExpression -> getBlock() ?: addBlock()
-        is KtReferenceExpression -> replace(KtPsiFactory(project).createExpression("$text {\n}")).cast<KtCallExpression>().getBlock()
+        is KtReferenceExpression -> (replace(KtPsiFactory(project).createExpression("$text {\n}")) as KtCallExpression).getBlock()
         is KtProperty -> delegateExpressionOrInitializer?.getOrCreateBlock()
         else -> error("Impossible create block for $this")
     }
@@ -450,8 +449,7 @@ class KotlinBuildScriptManipulator(
         KtPsiFactory(project).createEmptyBody(), this
     ) as? KtBlockExpression
 
-    private fun KtBlockExpression.createTargetSourceSet(moduleName: String) = addExpressionIfMissing("getByName(\"$moduleName\") {\n}")
-        .cast<KtCallExpression>()
+    private fun KtBlockExpression.createTargetSourceSet(moduleName: String) = (addExpressionIfMissing("getByName(\"$moduleName\") {\n}") as KtCallExpression)
         .getBlock()
 
     override fun addFoojayPlugin(changedFiles: ChangedConfiguratorFiles, foojayVersion: String) {
@@ -1141,7 +1139,7 @@ class KotlinBuildScriptManipulator(
         return psiFactory.createExpression("$name {\n}")
             .let { if (first) addAfter(it, null) else add(it) }
             ?.apply { addNewLinesIfNeeded() }
-            ?.cast<KtCallExpression>()
+            ?.let { it as KtCallExpression }
             ?.getBlock()
     }
 

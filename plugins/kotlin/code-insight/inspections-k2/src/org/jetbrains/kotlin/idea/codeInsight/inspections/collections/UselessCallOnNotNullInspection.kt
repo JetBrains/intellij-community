@@ -22,7 +22,6 @@ import org.jetbrains.kotlin.psi.KtQualifiedExpression
 import org.jetbrains.kotlin.psi.KtSafeQualifiedExpression
 import org.jetbrains.kotlin.psi.psiUtil.endOffset
 import org.jetbrains.kotlin.psi.psiUtil.startOffset
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 
 // TODO: This class is currently only registered for K2 due to bugs in the
 //  K1 implementation of the analysis API.
@@ -120,7 +119,7 @@ class UselessCallOnNotNullInspection : AbstractUselessCallInspection() {
             return null
         }
         val nonInvertedFix = RenameUselessCallFix(newFunctionName, invert = false)
-        if (expression.parent.safeAs<KtPrefixExpression>()?.operationToken != KtTokens.EXCL) {
+        if ((expression.parent as? KtPrefixExpression)?.operationToken != KtTokens.EXCL) {
             return nonInvertedFix
         }
         val copiedExpression = expression.copied().apply {

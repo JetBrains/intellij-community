@@ -91,7 +91,6 @@ import org.jetbrains.kotlin.psi.psiUtil.quoteIfNeeded
 import org.jetbrains.kotlin.psi.psiUtil.siblings
 import org.jetbrains.kotlin.psi.unpackFunctionLiteral
 import org.jetbrains.kotlin.resolution.KtResolvableCall
-import org.jetbrains.kotlin.utils.addToStdlib.firstIsInstanceOrNull
 import java.util.Collections
 import kotlin.math.min
 
@@ -428,7 +427,7 @@ fun PsiElement.getExtractionContainers(strict: Boolean = true, includeAll: Boole
              * of the [KtScript] element is a mistake.
              */
             Collections.singletonList(
-                enclosingDeclaration.children.firstIsInstanceOrNull<KtBlockExpression>() ?: enclosingDeclaration
+                enclosingDeclaration.children.firstNotNullOfOrNull { it as? KtBlockExpression } ?: enclosingDeclaration
             )
         }
         is KtClassBody -> getAllExtractionContainers(strict).filterIsInstance<KtClassBody>()

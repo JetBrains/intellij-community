@@ -8,8 +8,6 @@ import junit.framework.TestCase
 import org.jetbrains.kotlin.idea.KotlinLanguage
 import org.jetbrains.kotlin.psi.KtElement
 import org.jetbrains.kotlin.psi.KtFile
-import org.jetbrains.kotlin.utils.addToStdlib.UnsafeCastFunction
-import org.jetbrains.kotlin.utils.addToStdlib.assertedCast
 import org.jetbrains.uast.UAnchorOwner
 import org.jetbrains.uast.UElement
 import org.jetbrains.uast.UFile
@@ -94,16 +92,16 @@ interface AbstractKotlinRenderLogTest : RenderLogTestBase {
         })
     }
 
-    @OptIn(UnsafeCastFunction::class)
     private fun UFile.checkContainingFileForAllElements() {
         accept(object : UastVisitor {
             override fun visitElement(node: UElement): Boolean {
                 if (node is PsiElement) {
-                    node.containingFile.assertedCast<KtFile> { "containingFile should be KtFile for ${node.asLogString()}" }
+                    if (node.containingFile !is KtFile) throw AssertionError("containingFile should be KtFile for ${node.asLogString()}")
                 }
 
                 val anchorPsi = (node as? UAnchorOwner)?.uastAnchor?.sourcePsi
-                anchorPsi?.containingFile?.assertedCast<KtFile> { "uastAnchor.containingFile should be KtFile for ${node.asLogString()}" }
+                val anchorFile = anchorPsi?.containingFile
+                if (anchorFile != null && anchorFile !is KtFile) throw AssertionError("uastAnchor.containingFile should be KtFile for ${node.asLogString()}")
 
                 return false
             }

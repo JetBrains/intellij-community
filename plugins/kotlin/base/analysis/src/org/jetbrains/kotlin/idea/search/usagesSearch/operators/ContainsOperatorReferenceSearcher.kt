@@ -15,7 +15,6 @@ import org.jetbrains.kotlin.psi.KtElement
 import org.jetbrains.kotlin.psi.KtExpression
 import org.jetbrains.kotlin.psi.KtOperationReferenceExpression
 import org.jetbrains.kotlin.psi.KtWhenConditionInRange
-import org.jetbrains.kotlin.utils.addToStdlib.firstIsInstance
 
 class ContainsOperatorReferenceSearcher(
     targetFunction: PsiElement,
@@ -58,6 +57,6 @@ class ContainsOperatorReferenceSearcher(
     override fun extractReference(element: KtElement): PsiReference? {
         val referenceExpression = element as? KtOperationReferenceExpression ?: return null
         if (referenceExpression.getReferencedNameElementType() !in OPERATION_TOKENS) return null
-        return referenceExpression.references.firstIsInstance<KtSimpleNameReference>()
+        return referenceExpression.references.firstNotNullOf { it as? KtSimpleNameReference }
     }
 }

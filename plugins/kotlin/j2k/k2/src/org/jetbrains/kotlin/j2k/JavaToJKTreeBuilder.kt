@@ -291,7 +291,6 @@ import org.jetbrains.kotlin.psi.psiUtil.collectDescendantsOfType
 import org.jetbrains.kotlin.psi.psiUtil.getNextSiblingIgnoringWhitespaceAndComments
 import org.jetbrains.kotlin.psi.psiUtil.getStrictParentOfType
 import org.jetbrains.kotlin.psi.psiUtil.isExtensionDeclaration
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 import com.intellij.codeInsight.Nullability as PsiNullability
 
 class JavaToJKTreeBuilder internal constructor(
@@ -397,7 +396,7 @@ class JavaToJKTreeBuilder internal constructor(
             JKJavaSwitchExpression(expression.toJK(), collectSwitchCases())
 
         private fun PsiInstanceOfExpression.toJK(): JKIsExpression {
-            val pattern = pattern.safeAs<PsiTypeTestPattern>()
+            val pattern = pattern as? PsiTypeTestPattern
             val psiTypeElement = checkType ?: pattern?.checkType
             val type = psiTypeElement?.type?.toJK() ?: JKNoType
             val typeElement = with(declarationMapper) { JKTypeElement(type, psiTypeElement.annotationList()) }
@@ -587,8 +586,7 @@ class JavaToJKTreeBuilder internal constructor(
             } else if (sourceCall.typeArguments.isNotEmpty()) {
                 sourceCall.typeArgumentList
             } else {
-                inferredTypeArguments[this] ?: AddTypeArgumentsFix.addTypeArguments(sourceCall, null, false)
-                    ?.safeAs<PsiMethodCallExpression>()
+                inferredTypeArguments[this] ?: (AddTypeArgumentsFix.addTypeArguments(sourceCall, null, false) as? PsiMethodCallExpression)
                     ?.typeArgumentList
             })
                 ?.toJK()
@@ -735,7 +733,7 @@ class JavaToJKTreeBuilder internal constructor(
         private fun PsiFunctionalExpression.functionalType(): JKTypeElement =
             functionalInterfaceType
                 ?.takeUnless { type ->
-                    type.safeAs<PsiClassType>()?.parameters?.any { it is PsiCapturedWildcardType } == true
+                    (type as? PsiClassType)?.parameters?.any { it is PsiCapturedWildcardType } == true
                 }?.takeUnless { type ->
                     type.isKotlinFunctionalType(semanticResolver)
                 }?.toJK()
@@ -799,7 +797,7 @@ class JavaToJKTreeBuilder internal constructor(
 
         private fun PsiArrayInitializerExpression.toJK(): JKExpression {
             val initializer = initializers.map { it.toJK().withLineBreaksFrom(it) }
-            val type = JKTypeElement(type?.toJK().safeAs<JKJavaArrayType>()?.type ?: JKContextType)
+            val type = JKTypeElement((type?.toJK() as? JKJavaArrayType)?.type ?: JKContextType)
             val hasTrailingComma = initializers.lastOrNull()?.trailingComma() != null
             return JKJavaNewArray(initializer, type, hasTrailingComma)
         }
@@ -817,14 +815,14 @@ class JavaToJKTreeBuilder internal constructor(
                                 if (child.node.elementType == JavaTokenType.RBRACKET) {
                                     dimensions += JKStubExpression()
                                 } else {
-                                    child.safeAs<PsiExpression>()?.toJK()?.also { dimensions += it }
+                                    (child as? PsiExpression)?.toJK()?.also { dimensions += it }
                                 }
                             }
                             child = child.nextSibling
                         }
                         JKJavaNewEmptyArray(
                             dimensions,
-                            JKTypeElement(generateSequence(type?.toJK()) { it.safeAs<JKJavaArrayType>()?.type }.last())
+                            JKTypeElement(generateSequence(type?.toJK()) { (it as? JKJavaArrayType)?.type }.last())
                         ).also {
                             it.psi = this
                         }
@@ -1157,7 +1155,7 @@ class JavaToJKTreeBuilder internal constructor(
         fun PsiAnnotation.toJK(): JKAnnotation {
             val symbol = when (val reference = nameReferenceElement) {
                 null -> JKUnresolvedClassSymbol(NO_NAME_PROVIDED, typeFactory)
-                else -> symbolProvider.provideSymbolForReference<JKSymbol>(reference).safeAs<JKClassSymbol>()
+                else -> symbolProvider.provideSymbolForReference<JKSymbol>(reference) as? JKClassSymbol
                     ?: JKUnresolvedClassSymbol(nameReferenceElement?.text ?: NO_NAME_PROVIDED, typeFactory)
             }
             return JKAnnotation(
@@ -1245,8 +1243,7 @@ class JavaToJKTreeBuilder internal constructor(
                 jkMethod.psi = this
                 jkMethod.hasRedundantVisibility = isOverrideMethodWithRedundantVisibility(jkMethod.visibility)
                 symbolProvider.provideUniverseSymbol(this, jkMethod)
-                parameterList.node
-                    ?.safeAs<CompositeElement>()
+                (parameterList.node as? CompositeElement)
                     ?.also {
                         jkMethod.leftParen.withFormattingFrom(it.findChildByRoleAsPsiElement(ChildRole.LPARENTH))
                         jkMethod.rightParen.withFormattingFrom(it.findChildByRoleAsPsiElement(ChildRole.RPARENTH))
@@ -1505,10 +1502,10 @@ class JavaToJKTreeBuilder internal constructor(
             kotlinOrigin?.fqName ?: FqName(qualifiedName.orEmpty())
 
         val name =
-            target.safeAs<KtLightElement<*, *>>()?.kotlinOrigin?.kotlinFqName?.asString()
-                ?: target.safeAs<KtLightClass>()?.containingFile?.safeAs<KtFile>()?.packageFqName?.asString()?.let { "$it.*" }
-                ?: target.safeAs<KtLightClassForFacade>()?.facadeClassFqName?.parent()?.asString()?.let { "$it.*" }
-                ?: target.safeAs<KtLightClassForDecompiledDeclaration>()?.fqName()?.parent()?.asString()?.let { "$it.*" }
+            (target as? KtLightElement<*, *>)?.kotlinOrigin?.kotlinFqName?.asString()
+                ?: ((target as? KtLightClass)?.containingFile as? KtFile)?.packageFqName?.asString()?.let { "$it.*" }
+                ?: (target as? KtLightClassForFacade)?.facadeClassFqName?.parent()?.asString()?.let { "$it.*" }
+                ?: (target as? KtLightClassForDecompiledDeclaration)?.fqName()?.parent()?.asString()?.let { "$it.*" }
                 ?: rawName
 
         return JKImportStatement(JKNameIdentifier(name)).also {

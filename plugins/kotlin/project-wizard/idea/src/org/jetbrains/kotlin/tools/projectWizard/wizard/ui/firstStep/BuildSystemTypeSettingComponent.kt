@@ -1,5 +1,4 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
-@file:OptIn(UnsafeCastFunction::class)
 
 package org.jetbrains.kotlin.tools.projectWizard.wizard.ui.firstStep
 
@@ -28,8 +27,6 @@ import org.jetbrains.kotlin.tools.projectWizard.wizard.ui.TitleComponentAlignmen
 import org.jetbrains.kotlin.tools.projectWizard.wizard.ui.setting.IdeaBasedComponentValidator
 import org.jetbrains.kotlin.tools.projectWizard.wizard.ui.setting.SettingComponent
 import org.jetbrains.kotlin.tools.projectWizard.wizard.ui.setting.ValidationIndicator
-import org.jetbrains.kotlin.utils.addToStdlib.UnsafeCastFunction
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 import java.awt.Dimension
 import java.awt.Insets
 import java.util.function.Supplier
@@ -89,7 +86,7 @@ class BuildSystemTypeSettingComponent(
             super.update(e)
             val validationResult = validateBuildSystem(buildSystemType)
             e.presentation.isEnabled = validationResult.isOk
-            e.presentation.description = validationResult.safeAs<ValidationResult.ValidationError>()?.messages?.firstOrNull()
+            e.presentation.description = (validationResult as? ValidationResult.ValidationError)?.messages?.firstOrNull()
         }
 
         override fun getActionUpdateThread() = ActionUpdateThread.BGT

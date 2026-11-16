@@ -32,7 +32,6 @@ import org.jetbrains.kotlin.psi.KtVisitorVoid
 import org.jetbrains.kotlin.psi.KtWhenExpression
 import org.jetbrains.kotlin.psi.psiUtil.anyDescendantOfType
 import org.jetbrains.kotlin.psi.psiUtil.siblings
-import org.jetbrains.kotlin.utils.addToStdlib.firstIsInstanceOrNull
 
 internal class FoldInitializerAndIfToElvisInspection :
     KotlinApplicableInspectionBase.Simple<KtIfExpression, FoldInitializerAndIfExpressionData>() {
@@ -104,7 +103,7 @@ internal class FoldInitializerAndIfToElvisInspection :
         fun KtExpression.isElvisExpression(): Boolean = this is KtBinaryExpression && operationToken == KtTokens.ELVIS
 
         val prevStatement = (element.siblings(forward = false, withItself = false)
-            .firstIsInstanceOrNull<KtExpression>() ?: return false) as? KtVariableDeclaration
+            .firstNotNullOfOrNull { it as? KtExpression } ?: return false) as? KtVariableDeclaration
 
         val initializer = prevStatement?.initializer ?: return false
 

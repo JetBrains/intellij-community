@@ -21,23 +21,21 @@ import org.jetbrains.kotlin.psi.KtValueArgument
 import org.jetbrains.kotlin.psi.KtValueArgumentList
 import org.jetbrains.kotlin.psi.psiUtil.getNonStrictParentOfType
 import org.jetbrains.kotlin.psi.psiUtil.getParentOfTypeAndBranch
-import org.jetbrains.kotlin.utils.addToStdlib.firstIsInstance
-import org.jetbrains.kotlin.utils.addToStdlib.firstIsInstanceOrNull
 
 val KtSimpleNameExpression.mainReference: KtSimpleNameReference
-    get() = references.firstIsInstance()
+    get() = references.firstNotNullOf { it as? KtSimpleNameReference }
 
 val KtReferenceExpression.mainReference: KtReference
-    get() = if (this is KtSimpleNameExpression) mainReference else references.firstIsInstance()
+    get() = if (this is KtSimpleNameExpression) mainReference else references.firstNotNullOf { it as? KtReference }
 
 val KDocName.mainReference: KDocReference
-    get() = references.firstIsInstance()
+    get() = references.firstNotNullOf { it as? KDocReference }
 
 val KtElement.mainReference: KtReference?
     get() = when (this) {
         is KtReferenceExpression -> mainReference
         is KDocName -> mainReference
-        else -> references.firstIsInstanceOrNull()
+        else -> references.firstNotNullOfOrNull { it as? KtReference }
     }
 
 // Navigation element of the resolved reference

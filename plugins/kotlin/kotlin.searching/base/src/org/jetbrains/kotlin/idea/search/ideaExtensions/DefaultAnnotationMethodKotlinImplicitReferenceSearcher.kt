@@ -18,7 +18,6 @@ import org.jetbrains.kotlin.idea.references.KtSimpleNameReference
 import org.jetbrains.kotlin.psi.KtAnnotationEntry
 import org.jetbrains.kotlin.psi.KtValueArgument
 import org.jetbrains.kotlin.psi.psiUtil.getParentOfTypeAndBranch
-import org.jetbrains.kotlin.utils.addToStdlib.firstIsInstanceOrNull
 
 class DefaultAnnotationMethodKotlinImplicitReferenceSearcher :
     QueryExecutorBase<PsiReference, MethodReferencesSearch.SearchParameters>(true) {
@@ -30,7 +29,7 @@ class DefaultAnnotationMethodKotlinImplicitReferenceSearcher :
             if (reference !is KtSimpleNameReference) return true
             val annotationEntry = reference.expression.getParentOfTypeAndBranch<KtAnnotationEntry> { typeReference } ?: return true
             val argument = annotationEntry.valueArguments.singleOrNull() as? KtValueArgument ?: return true
-            val implicitRef = argument.references.firstIsInstanceOrNull<KtDefaultAnnotationArgumentReference>() ?: return true
+            val implicitRef = argument.references.firstNotNullOfOrNull { it as? KtDefaultAnnotationArgumentReference } ?: return true
             return consumer.process(implicitRef)
         }
     }

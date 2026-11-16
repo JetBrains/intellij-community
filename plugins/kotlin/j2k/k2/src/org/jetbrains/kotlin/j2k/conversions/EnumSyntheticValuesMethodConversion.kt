@@ -24,8 +24,6 @@ import org.jetbrains.kotlin.j2k.tree.parents
 import org.jetbrains.kotlin.j2k.tree.withFormattingFrom
 import org.jetbrains.kotlin.j2k.types.JKClassType
 import org.jetbrains.kotlin.j2k.types.isEnumType
-import org.jetbrains.kotlin.utils.addToStdlib.firstIsInstanceOrNull
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 
 private const val ENUM_VALUES_METHOD_NAME = "values"
 private const val ENUM_ENTRIES_PROPERTY_NAME = "entries"
@@ -50,7 +48,7 @@ class EnumSyntheticValuesMethodConversion(context: ConverterContext) : Recursive
                 receiver.identifier?.isEnumType() == true
 
             is JKCallExpression ->
-                identifier.receiverType.safeAs<JKClassType>()?.classReference?.isEnumType() == true
+                (identifier.receiverType as? JKClassType)?.classReference?.isEnumType() == true
 
             else -> false
         }
@@ -86,12 +84,12 @@ class EnumSyntheticValuesMethodConversion(context: ConverterContext) : Recursive
     }
 
     private fun JKTreeElement.isUsedAsAssignmentTarget(): Boolean {
-        val upperParent = parents().take(2).firstIsInstanceOrNull<JKKtAssignmentStatement>()
+        val upperParent = parents().take(2).firstNotNullOfOrNull { it as? JKKtAssignmentStatement }
         return upperParent?.field == parent
     }
 
     private fun JKTreeElement.getNextCall(): JKExpression? =
-        parent.safeAs<JKQualifiedExpression>()?.selector
+        (parent as? JKQualifiedExpression)?.selector
 
     // TODO remove in K2
     private fun JKExpression.isArrayGetCall(): Boolean =

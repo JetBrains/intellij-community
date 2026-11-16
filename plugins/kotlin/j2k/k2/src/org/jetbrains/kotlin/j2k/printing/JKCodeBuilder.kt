@@ -129,7 +129,6 @@ import org.jetbrains.kotlin.j2k.types.JKContextType
 import org.jetbrains.kotlin.j2k.types.isAnnotationMethod
 import org.jetbrains.kotlin.j2k.types.isInterface
 import org.jetbrains.kotlin.j2k.types.isUnit
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 
 class JKCodeBuilder(private val context: ConverterContext) {
     private val printer = JKPrinter(context.project, context.importStorage)
@@ -330,7 +329,7 @@ class JKCodeBuilder(private val context: ConverterContext) {
             inheritanceInfo.extends.singleOrNull()?.let { superTypeElement ->
                 superTypeElement.accept(this)
                 val primaryConstructor = thisClass.primaryConstructor()
-                val delegationCall = primaryConstructor?.delegationCall.safeAs<JKDelegationConstructorCall>()
+                val delegationCall = primaryConstructor?.delegationCall as? JKDelegationConstructorCall
                 if (delegationCall != null) {
                     delegationCall.arguments.accept(this)
                 } else if (!superTypeElement.type.isInterface() && (primaryConstructor != null || thisClass.isObjectOrCompanionObject)) {

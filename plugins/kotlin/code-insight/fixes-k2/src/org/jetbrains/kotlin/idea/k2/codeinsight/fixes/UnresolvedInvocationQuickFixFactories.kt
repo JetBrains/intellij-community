@@ -17,7 +17,6 @@ import org.jetbrains.kotlin.psi.KtStringTemplateEntry
 import org.jetbrains.kotlin.psi.KtStringTemplateExpression
 import org.jetbrains.kotlin.psi.psiUtil.isSingleQuoted
 import org.jetbrains.kotlin.resolution.KtResolvableCall
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 
 internal object UnresolvedInvocationQuickFixFactories {
 
@@ -43,7 +42,7 @@ internal object UnresolvedInvocationQuickFixFactories {
     }
 
     val addInterpolationPrefixFixFactory = KotlinQuickFixFactory.ModCommandBased { diagnostic: KaFirDiagnostic.UnresolvedReference ->
-        val stringTemplateExpression = diagnostic.psi.parent.safeAs<KtStringTemplateEntry>()?.parent?.safeAs<KtStringTemplateExpression>()
+        val stringTemplateExpression = (diagnostic.psi.parent as? KtStringTemplateEntry)?.parent as? KtStringTemplateExpression
             ?: return@ModCommandBased emptyList()
 
         listOfNotNull(createInterpolationPrefixFixIfApplicable(stringTemplateExpression))

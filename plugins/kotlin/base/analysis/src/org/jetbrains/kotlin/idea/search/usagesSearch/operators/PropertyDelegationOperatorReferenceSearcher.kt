@@ -12,7 +12,6 @@ import org.jetbrains.kotlin.idea.search.ideaExtensions.KotlinReferencesSearchOpt
 import org.jetbrains.kotlin.psi.KtElement
 import org.jetbrains.kotlin.psi.KtExpression
 import org.jetbrains.kotlin.psi.KtPropertyDelegate
-import org.jetbrains.kotlin.utils.addToStdlib.firstIsInstance
 
 class PropertyDelegationOperatorReferenceSearcher(
     targetFunction: PsiElement,
@@ -31,6 +30,6 @@ class PropertyDelegationOperatorReferenceSearcher(
     }
 
     override fun extractReference(element: KtElement): PsiReference? {
-        return (element as? KtPropertyDelegate)?.references?.firstIsInstance<KtPropertyDelegationMethodsReference>()
+        return (element as? KtPropertyDelegate)?.references?.firstNotNullOf { it as? KtPropertyDelegationMethodsReference }
     }
 }

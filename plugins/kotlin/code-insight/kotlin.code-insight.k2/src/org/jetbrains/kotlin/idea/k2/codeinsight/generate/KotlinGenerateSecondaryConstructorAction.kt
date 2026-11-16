@@ -54,8 +54,6 @@ import org.jetbrains.kotlin.psi.KtPsiFactory
 import org.jetbrains.kotlin.psi.KtSecondaryConstructor
 import org.jetbrains.kotlin.psi.psiUtil.quoteIfNeeded
 import org.jetbrains.kotlin.psi.psiUtil.siblings
-import org.jetbrains.kotlin.utils.addToStdlib.firstIsInstanceOrNull
-import org.jetbrains.kotlin.utils.addToStdlib.lastIsInstanceOrNull
 
 class KotlinGenerateSecondaryConstructorAction : KotlinGenerateMemberActionBase<KotlinGenerateSecondaryConstructorAction.Info>() {
     class Info(
@@ -149,12 +147,12 @@ class KotlinGenerateSecondaryConstructorAction : KotlinGenerateMemberActionBase<
         val targetClass = info.klass
 
         fun Info.findAnchor(): PsiElement? {
-            targetClass.declarations.lastIsInstanceOrNull<KtSecondaryConstructor>()?.let { return it }
+            targetClass.declarations.filterIsInstance<KtSecondaryConstructor>().lastOrNull()?.let { return it }
             val lastPropertyToInitialize = propertiesToInitialize.lastOrNull()?.psiElement
             val declarationsAfter =
                 lastPropertyToInitialize?.siblings()?.filterIsInstance<KtDeclaration>() ?: targetClass.declarations.asSequence()
             val firstNonProperty = declarationsAfter.firstOrNull { it !is KtProperty } ?: return null
-            return firstNonProperty.siblings(forward = false).firstIsInstanceOrNull<KtProperty>() ?: targetClass.getOrCreateClassBody().lBrace
+            return firstNonProperty.siblings(forward = false).firstNotNullOfOrNull { it as? KtProperty } ?: targetClass.getOrCreateClassBody().lBrace
         }
 
         with(info) {

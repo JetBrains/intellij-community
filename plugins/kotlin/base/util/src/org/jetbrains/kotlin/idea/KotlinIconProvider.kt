@@ -66,7 +66,6 @@ import org.jetbrains.kotlin.psi.psiUtil.containingClassOrObject
 import org.jetbrains.kotlin.psi.psiUtil.getStrictParentOfType
 import org.jetbrains.kotlin.psi.psiUtil.hasExpectModifier
 import org.jetbrains.kotlin.psi.psiUtil.isAbstract
-import org.jetbrains.kotlin.utils.addToStdlib.ifTrue
 import javax.swing.Icon
 
 abstract class KotlinIconProvider : IconProvider(), DumbAware {
@@ -352,19 +351,19 @@ abstract class KotlinIconProvider : IconProvider(), DumbAware {
             is KtScriptInitializer -> KotlinIcons.LAMBDA
             is KtClassInitializer -> KotlinIcons.CLASS_INITIALIZER
             is KtTypeAlias -> KotlinIcons.TYPE_ALIAS
-            is KtAnnotationEntry -> (shortName?.asString() == JvmFileClassUtil.JVM_NAME_SHORT).ifTrue {
+            is KtAnnotationEntry -> if (shortName?.asString() == JvmFileClassUtil.JVM_NAME_SHORT) {
                 val grandParent = parent.parent
                 when (grandParent) {
                     is KtPropertyAccessor -> grandParent.property.getBaseIcon()
                     else -> grandParent.getBaseIcon()
                 }
-            }
+            } else null
 
-            is PsiClass -> (this is KtClsJavaBasedLightClass).ifTrue {
+            is PsiClass -> (if (this is KtClsJavaBasedLightClass) {
                 val origin = (this as? KtLightClass)?.kotlinOrigin
                 //TODO (light classes for decompiled files): correct presentation
                 if (origin != null) origin.getBaseIcon() else KotlinIcons.CLASS
-            } ?: getBaseIconUnwrapped()
+            } else null) ?: getBaseIconUnwrapped()
 
             else -> getBaseIconUnwrapped()
         }

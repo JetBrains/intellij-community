@@ -1,6 +1,5 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 @file:Suppress("HardCodedStringLiteral", "DialogTitleCapitalization")
-@file:OptIn(UnsafeCastFunction::class)
 
 package org.jetbrains.kotlin.idea.search.refIndex
 
@@ -31,8 +30,6 @@ import org.jetbrains.kotlin.idea.KotlinFileType
 import org.jetbrains.kotlin.idea.base.util.codeUsageScope
 import org.jetbrains.kotlin.idea.base.util.useScope
 import org.jetbrains.kotlin.idea.search.toHumanReadableString
-import org.jetbrains.kotlin.utils.addToStdlib.UnsafeCastFunction
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 
 class KotlinCompilerReferenceIndexVerifierAction : AnAction(
     KotlinReferenceIndexBundle.lazyMessage("action.KotlinCompilerReferenceIndexVerifierAction.text")
@@ -55,7 +52,7 @@ class KotlinCompilerReferenceIndexVerifierAction : AnAction(
             val useScope = psiElement.useScope()
 
             CompilerReferenceData(
-                elementText = "${psiElement::class.simpleName}:${psiElement.safeAs<PsiNamedElement>()?.name}",
+                elementText = "${psiElement::class.simpleName}:${(psiElement as? PsiNamedElement)?.name}",
                 codeUsageScopeText = codeUsageScope.toHumanReadableString(),
                 numberOfKotlinFilesInCodeUsageScope = codeUsageScope.countOfFileType(KotlinFileType.INSTANCE),
                 numberOfJavaFilesInCodeUsageScope = codeUsageScope.countOfFileType(JavaFileType.INSTANCE),
@@ -110,7 +107,7 @@ class KotlinCompilerReferenceIndexVerifierAction : AnAction(
             val numberOfJavaFilesInUseScope: String,
         )
 
-        private fun SearchScope.countOfFileType(fileType: FileType): String = safeAs<GlobalSearchScope>()?.let {
+        private fun SearchScope.countOfFileType(fileType: FileType): String = (this as? GlobalSearchScope)?.let {
             FileTypeIndex.getFiles(fileType, it).size.toString()
         } ?: "Non global scope"
     }

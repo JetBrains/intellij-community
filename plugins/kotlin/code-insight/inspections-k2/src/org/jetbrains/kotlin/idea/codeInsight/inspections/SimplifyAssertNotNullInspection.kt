@@ -32,7 +32,6 @@ import org.jetbrains.kotlin.psi.createExpressionByPattern
 import org.jetbrains.kotlin.psi.psiUtil.endOffset
 import org.jetbrains.kotlin.psi.psiUtil.siblings
 import org.jetbrains.kotlin.psi.psiUtil.startOffset
-import org.jetbrains.kotlin.utils.addToStdlib.firstIsInstanceOrNull
 
 internal class SimplifyAssertNotNullInspection :
     KotlinApplicableInspectionBase.Simple<KtCallExpression, SimplifyAssertNotNullInspection.Context>() {
@@ -138,7 +137,7 @@ internal class SimplifyAssertNotNullInspection :
 
     private fun findVariableDeclaration(element: KtCallExpression): KtVariableDeclaration? {
         if (element.parent !is KtBlockExpression) return null
-        return element.siblings(forward = false, withItself = false).firstIsInstanceOrNull<KtExpression>() as? KtVariableDeclaration
+        return element.siblings(forward = false, withItself = false).firstNotNullOfOrNull { it as? KtExpression } as? KtVariableDeclaration
     }
 
     private fun extractMessage(element: KtCallExpression): KtExpression? {

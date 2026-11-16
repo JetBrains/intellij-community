@@ -69,7 +69,6 @@ import org.jetbrains.kotlin.psi.psiUtil.siblings
 import org.jetbrains.kotlin.psi.psiUtil.startOffset
 import org.jetbrains.kotlin.resolution.KtResolvable
 import org.jetbrains.kotlin.util.match
-import org.jetbrains.kotlin.utils.addToStdlib.firstIsInstanceOrNull
 
 internal class JoinDeclarationAndAssignmentInspection :
     KotlinApplicableInspectionBase.Simple<KtProperty, JoinDeclarationAndAssignmentInspection.Context>() {
@@ -243,7 +242,7 @@ internal class JoinDeclarationAndAssignmentInspection :
     }
 
     private fun KtParameter.isUsedInClassInitializer(containingClass: KtClass): Boolean {
-        val classInitializer = containingClass.body?.declarations?.firstIsInstanceOrNull<KtClassInitializer>() ?: return false
+        val classInitializer = containingClass.body?.declarations?.firstNotNullOfOrNull { it as? KtClassInitializer } ?: return false
         return hasUsages(classInitializer)
     }
 

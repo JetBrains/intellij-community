@@ -29,7 +29,6 @@ import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.KtObjectDeclaration
 import org.jetbrains.kotlin.psi.UserDataProperty
 import org.jetbrains.kotlin.psi.psiUtil.hasExpectModifier
-import org.jetbrains.kotlin.utils.addToStdlib.lastIsInstanceOrNull
 
 class KotlinGenerateToStringAction : KotlinGenerateMemberActionBase<KotlinGenerateToStringAction.Info>() {
     companion object {
@@ -101,7 +100,7 @@ class KotlinGenerateToStringAction : KotlinGenerateMemberActionBase<KotlinGenera
 
         var result: List<KtNamedFunction> = emptyList()
         project.executeWriteCommand(commandName) {
-            val anchor = with(targetClass.declarations) { lastIsInstanceOrNull<KtNamedFunction>() ?: lastOrNull() }
+            val anchor = with(targetClass.declarations) { filterIsInstance<KtNamedFunction>().lastOrNull() ?: lastOrNull() }
             result = insertMembersAfterAndReformat(editor, targetClass, listOf(prototype), anchor)
         }
         return result

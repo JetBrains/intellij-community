@@ -126,7 +126,6 @@ import org.jetbrains.kotlin.psi.psiUtil.getQualifiedExpressionForSelector
 import org.jetbrains.kotlin.resolution.KtResolvable
 import org.jetbrains.kotlin.resolution.KtResolvableCall
 import org.jetbrains.kotlin.resolve.calls.util.getCalleeExpressionIfAny
-import org.jetbrains.kotlin.utils.addToStdlib.zipWithNulls
 
 /**
  * For the K1 Mode-specific version of this functionality, see [org.jetbrains.kotlin.idea.util.psi.patternMatching.KotlinPsiUnifier].
@@ -1143,3 +1142,7 @@ object K2SemanticMatcher {
 
     private fun KtElement.getReceiverForSelector(): KtExpression? = getQualifiedExpressionForSelector()?.receiverExpression
 }
+
+/** Pairs the elements by index up to the longer list. The shorter list gives `null` for the missing elements. */
+private fun <T, R> List<T>.zipWithNulls(other: List<R>): List<Pair<T?, R?>> =
+    List(maxOf(size, other.size)) { getOrNull(it) to other.getOrNull(it) }

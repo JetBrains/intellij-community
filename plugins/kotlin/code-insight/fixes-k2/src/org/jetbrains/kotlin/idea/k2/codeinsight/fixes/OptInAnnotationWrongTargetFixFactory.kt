@@ -12,13 +12,12 @@ import org.jetbrains.kotlin.psi.KtParameter
 import org.jetbrains.kotlin.psi.KtProperty
 import org.jetbrains.kotlin.psi.KtUserType
 import org.jetbrains.kotlin.psi.psiUtil.getParentOfTypes
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 
 internal object OptInAnnotationWrongTargetFixFactory {
 
     val optInAnnotationWrongTargetFixFactory =
         KotlinQuickFixFactory.IntentionBased { diagnostic: KaFirDiagnostic.OptInMarkerOnWrongTarget ->
-            val annotationEntry = diagnostic.psi.safeAs<KtAnnotationEntry>()
+            val annotationEntry = diagnostic.psi as? KtAnnotationEntry
                 ?: return@IntentionBased emptyList()
 
             val annotatedElement = annotationEntry.getParentOfTypes(

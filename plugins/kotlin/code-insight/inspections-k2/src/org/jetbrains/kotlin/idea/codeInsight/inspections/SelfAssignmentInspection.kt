@@ -28,7 +28,6 @@ import org.jetbrains.kotlin.psi.KtProperty
 import org.jetbrains.kotlin.psi.KtThisExpression
 import org.jetbrains.kotlin.psi.KtVariableDeclaration
 import org.jetbrains.kotlin.psi.KtVisitorVoid
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 
 internal class SelfAssignmentInspection : KotlinApplicableInspectionBase.Simple<KtBinaryExpression, String>(),
                                           CleanupLocalInspectionTool {
@@ -75,7 +74,7 @@ internal class SelfAssignmentInspection : KotlinApplicableInspectionBase.Simple<
 
         if (leftCallee != rightCallee) return null
 
-        val rightDeclaration = rightCallee.psi?.safeAs<KtVariableDeclaration>() ?: return null
+        val rightDeclaration = rightCallee.psi as? KtVariableDeclaration ?: return null
 
         if (!rightDeclaration.isVar) return null
         if (rightDeclaration is KtProperty) {
@@ -123,7 +122,7 @@ internal class SelfAssignmentInspection : KotlinApplicableInspectionBase.Simple<
         return when (implicitReceiver) {
             is KaImplicitReceiverValue -> implicitReceiver.symbol
             is KaSmartCastedReceiverValue -> {
-                implicitReceiver.original.safeAs<KaImplicitReceiverValue>()?.symbol
+                (implicitReceiver.original as? KaImplicitReceiverValue)?.symbol
             }
             else -> null
         }

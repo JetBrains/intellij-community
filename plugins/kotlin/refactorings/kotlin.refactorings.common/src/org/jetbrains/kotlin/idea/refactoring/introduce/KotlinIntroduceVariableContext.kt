@@ -35,7 +35,6 @@ import org.jetbrains.kotlin.psi.KtWhenEntry
 import org.jetbrains.kotlin.psi.NotNullablePsiCopyableUserDataProperty
 import org.jetbrains.kotlin.psi.psiUtil.getStrictParentOfType
 import org.jetbrains.kotlin.psi.psiUtil.isLambdaOutsideParentheses
-import org.jetbrains.kotlin.utils.addToStdlib.firstIsInstance
 import org.jetbrains.kotlin.utils.exceptions.checkWithAttachment
 import org.jetbrains.kotlin.utils.exceptions.errorWithAttachment
 import org.jetbrains.kotlin.utils.exceptions.withPsiEntry
@@ -242,7 +241,7 @@ abstract class KotlinIntroduceVariableContext(
                 }
                 emptyBody = anchor.replace(emptyBody) as KtBlockExpression
             }
-            property = emptyBody.children.firstIsInstance<KtDeclaration>()
+            property = emptyBody.children.firstNotNullOf { it as? KtDeclaration }
 
             if (commonContainer is KtContainerNode) {
                 if (commonContainer.parent is KtIfExpression) {

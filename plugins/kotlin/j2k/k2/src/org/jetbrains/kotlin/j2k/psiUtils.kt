@@ -48,7 +48,6 @@ import org.jetbrains.kotlin.psi.KtValueArgument
 import org.jetbrains.kotlin.psi.psiUtil.collectDescendantsOfType
 import org.jetbrains.kotlin.psi.psiUtil.containingClassOrObject
 import org.jetbrains.kotlin.psi.psiUtil.parentsWithSelf
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 
 @Suppress("DuplicatedCode") // copied from old J2K
 fun canKeepEqEq(left: PsiExpression, right: PsiExpression?): Boolean {
@@ -210,7 +209,7 @@ fun PsiClass.classKind(): JKClass.ClassKind =
 
 val KtDeclaration.fqNameWithoutCompanions
     get() = generateSequence(this) { it.containingClassOrObject }
-        .filter { it.safeAs<KtObjectDeclaration>()?.isCompanion() != true && it.name != null }
+        .filter { (it as? KtObjectDeclaration)?.isCompanion() != true && it.name != null }
         .toList()
         .foldRight(containingKtFile.packageFqName) { container, acc -> acc.child(Name.identifier(container.name!!)) }
 
@@ -257,7 +256,7 @@ fun PsiElement.isInSingleLine(): Boolean {
 }
 
 fun PsiElement.getExplicitLabelComment(): PsiComment? {
-    val comment = prevSibling?.safeAs<PsiComment>()
+    val comment = prevSibling as? PsiComment
     if (comment?.text?.asExplicitLabel() != null) return comment
     if (parent is KtValueArgument || parent is KtBinaryExpression || parent is KtContainerNode) {
         return parent.getExplicitLabelComment()

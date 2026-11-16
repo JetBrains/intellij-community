@@ -12,7 +12,6 @@ import org.jetbrains.kotlin.j2k.tree.JKMethod
 import org.jetbrains.kotlin.j2k.tree.JKNewExpression
 import org.jetbrains.kotlin.j2k.tree.JKTreeElement
 import org.jetbrains.kotlin.j2k.tree.detached
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 
 class FunctionAsAnonymousObjectToLambdaConversion(context: ConverterContext) : RecursiveConversion(context) {
     override fun applyToElement(element: JKTreeElement): JKTreeElement {
@@ -20,8 +19,7 @@ class FunctionAsAnonymousObjectToLambdaConversion(context: ConverterContext) : R
         if (element.isAnonymousClass
             && element.classSymbol.isKtFunction()
         ) {
-            val invokeFunction = element.classBody.declarations.singleOrNull()
-                ?.safeAs<JKMethod>()
+            val invokeFunction = (element.classBody.declarations.singleOrNull() as? JKMethod)
                 ?.takeIf { it.name.value == "invoke" }
                 ?: return recurse(element)
             return recurse(

@@ -56,7 +56,6 @@ import org.jetbrains.kotlin.j2k.types.isNull
 import org.jetbrains.kotlin.j2k.types.isStringType
 import org.jetbrains.kotlin.j2k.types.updateNullability
 import org.jetbrains.kotlin.j2k.useExpression
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 
 /**
  * Converts Java-specific statements to Kotlin statements:
@@ -122,7 +121,7 @@ class JavaStatementConversion(context: ConverterContext) : RecursiveConversion(c
     }
 
     private fun JKStatement.occursImmediatelyAfterDeclarationInBlock(declaration: JKDeclaration): Boolean {
-        val parent = this.parent.safeAs<JKBlockImpl>() ?: return false
+        val parent = this.parent as? JKBlockImpl ?: return false
         if (parent != declaration.parent?.parent) return false
         val statements = parent.statements
         val declarationIndex =
@@ -207,7 +206,7 @@ class JavaStatementConversion(context: ConverterContext) : RecursiveConversion(c
     private fun convertCatchSection(javaCatchSection: JKJavaTryCatchSection): List<JKKtTryCatchSection> {
         javaCatchSection.block.detach(javaCatchSection)
         val typeElement = javaCatchSection.parameter.type
-        val parameterTypes = typeElement.type.safeAs<JKJavaDisjunctionType>()?.disjunctions ?: listOf(typeElement.type)
+        val parameterTypes = (typeElement.type as? JKJavaDisjunctionType)?.disjunctions ?: listOf(typeElement.type)
         return parameterTypes.map { type ->
             val parameter = JKParameter(
                 JKTypeElement(type.updateNullability(NotNull), typeElement.annotationList.copyTreeAndDetach()),
@@ -241,7 +240,7 @@ class JavaStatementConversion(context: ConverterContext) : RecursiveConversion(c
         val thenExpression = ifElseStatement.thenBranch.statements.singleOrNull() ?: return ifElseStatement
         if (thenExpression !is JKExpressionStatement) return ifElseStatement
 
-        val thrownExpression = thenExpression.expression.safeAs<JKThrowExpression>()?.exception ?: return ifElseStatement
+        val thrownExpression = (thenExpression.expression as? JKThrowExpression)?.exception ?: return ifElseStatement
         if (thrownExpression !is JKNewExpression || thrownExpression.arguments.arguments.size > 1) {
             return ifElseStatement
         }

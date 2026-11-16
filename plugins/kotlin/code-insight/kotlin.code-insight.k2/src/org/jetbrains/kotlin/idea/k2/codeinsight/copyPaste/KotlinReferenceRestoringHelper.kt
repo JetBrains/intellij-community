@@ -28,8 +28,6 @@ import org.jetbrains.kotlin.psi.KtSimpleNameExpression
 import org.jetbrains.kotlin.psi.psiUtil.getQualifiedElementSelector
 import org.jetbrains.kotlin.psi.psiUtil.getReceiverExpression
 import org.jetbrains.kotlin.resolve.ImportPath
-import org.jetbrains.kotlin.utils.addToStdlib.UnsafeCastFunction
-import org.jetbrains.kotlin.utils.addToStdlib.castAll
 import org.jetbrains.kotlin.utils.exceptions.errorWithAttachment
 
 object KotlinReferenceRestoringHelper {
@@ -104,11 +102,9 @@ object KotlinReferenceRestoringHelper {
 
         val isReferenceQualifiable = sourceSymbolsGroupedByFqName.values.singleOrNull()?.any { !it.isExtension } == true
 
-        @OptIn(UnsafeCastFunction::class)
         val sourceFqNames = sourceSymbolsGroupedByFqName
-            .filterKeys { fqName -> fqName != null }
             .filterValues { symbols -> symbols.any { symbolMightRequireRestoring(it, receiverExpression, sourceFile, sourceRanges) } }
-            .keys.castAll<FqName>().toList()
+            .keys.filterNotNull()
 
         if (sourceFqNames.isEmpty()) return@mapNotNull null
 

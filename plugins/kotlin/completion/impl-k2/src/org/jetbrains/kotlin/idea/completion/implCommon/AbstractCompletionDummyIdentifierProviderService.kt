@@ -44,7 +44,6 @@ import org.jetbrains.kotlin.psi.psiUtil.isPlain
 import org.jetbrains.kotlin.psi.psiUtil.parents
 import org.jetbrains.kotlin.psi.psiUtil.prevLeaf
 import org.jetbrains.kotlin.psi.psiUtil.startOffset
-import org.jetbrains.kotlin.utils.addToStdlib.firstIsInstanceOrNull
 import kotlin.math.max
 
 @ApiStatus.Internal
@@ -191,7 +190,7 @@ abstract class AbstractCompletionDummyIdentifierProviderService : CompletionDumm
     }
 
     private fun isInClassHeader(tokenBefore: PsiElement): Boolean {
-        val classOrObject = tokenBefore.parents.firstIsInstanceOrNull<KtClassOrObject>() ?: return false
+        val classOrObject = tokenBefore.parents.firstNotNullOfOrNull { it as? KtClassOrObject } ?: return false
 
         // Lambda parameters passed to super constructors or similar, we do not count as the class header
         val lambdaParent = tokenBefore.parents.firstOrNull { it is KtFunctionLiteral }
@@ -230,7 +229,7 @@ abstract class AbstractCompletionDummyIdentifierProviderService : CompletionDumm
     }
 
     private fun isInSimpleStringTemplate(tokenBefore: PsiElement): Boolean {
-        return tokenBefore.parents.firstIsInstanceOrNull<KtStringTemplateExpression>()?.isPlain() ?: false
+        return tokenBefore.parents.firstNotNullOfOrNull { it as? KtStringTemplateExpression }?.isPlain() ?: false
     }
 
 

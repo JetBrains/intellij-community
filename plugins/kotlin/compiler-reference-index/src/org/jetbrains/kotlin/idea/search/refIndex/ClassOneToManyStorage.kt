@@ -8,7 +8,6 @@ import com.intellij.util.io.PersistentHashMap
 import com.intellij.util.io.PersistentMapBuilder
 import com.intellij.util.io.externalizer.StringCollectionExternalizer
 import org.jetbrains.kotlin.name.FqName
-import org.jetbrains.kotlin.utils.addToStdlib.ifNotEmpty
 import java.nio.file.Path
 import kotlin.io.path.deleteIfExists
 import kotlin.io.path.listDirectoryEntries
@@ -18,7 +17,7 @@ open class ClassOneToManyStorage(storagePath: Path, clean: Boolean = true) {
     init {
         if (clean) {
             val storageName = storagePath.name
-            storagePath.parent.listDirectoryEntries("$storageName*").ifNotEmpty {
+            storagePath.parent.listDirectoryEntries("$storageName*").takeIf { it.isNotEmpty() }?.run {
                 forEach { it.deleteIfExists() }
                 LOG.warn("'$storageName' was deleted")
             }

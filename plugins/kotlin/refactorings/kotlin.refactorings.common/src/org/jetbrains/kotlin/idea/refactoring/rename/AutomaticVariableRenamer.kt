@@ -39,7 +39,6 @@ import org.jetbrains.kotlin.psi.KtProperty
 import org.jetbrains.kotlin.psi.KtTypeAlias
 import org.jetbrains.kotlin.psi.KtVariableDeclaration
 import org.jetbrains.kotlin.psi.psiUtil.containingClassOrObject
-import org.jetbrains.kotlin.utils.addToStdlib.firstIsInstanceOrNull
 
 class AutomaticVariableRenamer(
     klass: PsiNamedElement, // PsiClass or JetClass
@@ -123,7 +122,7 @@ class AutomaticVariableRenamer(
         if (ktElement.containingClassOrObject is KtObjectDeclaration) {
             return null
         }
-        val psiVariable = ktElement.toLightElements().firstIsInstanceOrNull<PsiVariable>()
+        val psiVariable = ktElement.toLightElements().firstNotNullOfOrNull { it as? PsiVariable }
         return if (psiVariable != null) codeStyleManager.getVariableKind(psiVariable) else null
     }
 

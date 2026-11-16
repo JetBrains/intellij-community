@@ -1,5 +1,4 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
-@file:OptIn(UnsafeCastFunction::class)
 
 package org.jetbrains.kotlin.tools.projectWizard.wizard.ui.secondStep.modulesEditor
 
@@ -8,8 +7,6 @@ import org.jetbrains.kotlin.idea.statistics.WizardStatsService.UiEditorUsageStat
 import org.jetbrains.kotlin.tools.projectWizard.core.Context
 import org.jetbrains.kotlin.tools.projectWizard.settings.buildsystem.Module
 import org.jetbrains.kotlin.tools.projectWizard.settings.buildsystem.ModuleKind
-import org.jetbrains.kotlin.utils.addToStdlib.UnsafeCastFunction
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 import javax.swing.tree.DefaultMutableTreeNode
 import javax.swing.tree.TreePath
 import kotlin.reflect.KMutableProperty0
@@ -33,7 +30,7 @@ class TargetsModel(
                         val indexOfLastModule = parentToAdd.children()
                             .toList()
                             .indexOfLast {
-                                it.safeAs<DefaultMutableTreeNode>()?.userObject is Module
+                                (it as? DefaultMutableTreeNode)?.userObject is Module
                             }
                         if (indexOfLastModule == -1) parentToAdd.insert(this, 0)
                         else parentToAdd.insert(this, indexOfLastModule)
@@ -92,7 +89,7 @@ class TargetsModel(
         WizardStatsService.logOnModuleRemoved(context.contextComponents.get(), module.configurator.id)
 
         uiEditorUsagesStats?.let { it.modulesRemoved++ }
-        when (val parent = selectedNode.parent.safeAs<DefaultMutableTreeNode>()?.userObject) {
+        when (val parent = (selectedNode.parent as? DefaultMutableTreeNode)?.userObject) {
             ModulesEditorTree.PROJECT_USER_OBJECT -> {
                 val index = selectedNode.parent.getIndex(selectedNode)
                 selectedNode.removeFromParent()

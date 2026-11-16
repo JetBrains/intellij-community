@@ -13,7 +13,6 @@ import org.jetbrains.kotlin.idea.search.ideaExtensions.KotlinReferencesSearchOpt
 import org.jetbrains.kotlin.psi.KtArrayAccessExpression
 import org.jetbrains.kotlin.psi.KtElement
 import org.jetbrains.kotlin.psi.KtExpression
-import org.jetbrains.kotlin.utils.addToStdlib.firstIsInstance
 
 class IndexingOperatorReferenceSearcher(
     targetFunction: PsiElement,
@@ -44,7 +43,7 @@ class IndexingOperatorReferenceSearcher(
     override fun extractReference(element: KtElement): PsiReference? {
         val accessExpression = element as? KtArrayAccessExpression ?: return null
         if (!checkAccessExpression(accessExpression)) return null
-        return accessExpression.references.firstIsInstance<KtArrayAccessReference>()
+        return accessExpression.references.firstNotNullOf { it as? KtArrayAccessReference }
     }
 
     private fun checkAccessExpression(accessExpression: KtArrayAccessExpression): Boolean {

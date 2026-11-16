@@ -19,7 +19,6 @@ import org.jetbrains.kotlin.psi.KtElement
 import org.jetbrains.kotlin.psi.KtStringTemplateExpression
 import org.jetbrains.kotlin.psi.KtVisitor
 import org.jetbrains.kotlin.psi.KtVisitorVoid
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 import kotlin.reflect.KClass
 
 internal class RedundantInterpolationPrefixInspection :
@@ -34,7 +33,7 @@ internal class RedundantInterpolationPrefixInspection :
 
     override fun getApplicableRanges(element: KtElement): List<TextRange> {
         return ApplicabilityRange.single(element) { templateExpression ->
-            templateExpression.safeAs<KtStringTemplateExpression>()?.interpolationPrefix
+            (templateExpression as? KtStringTemplateExpression)?.interpolationPrefix
         }
     }
 

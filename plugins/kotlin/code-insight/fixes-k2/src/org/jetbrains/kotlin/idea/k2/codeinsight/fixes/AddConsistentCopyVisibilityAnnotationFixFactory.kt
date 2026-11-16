@@ -8,7 +8,6 @@ import org.jetbrains.kotlin.idea.quickfix.AddAnnotationFix
 import org.jetbrains.kotlin.name.StandardClassIds
 import org.jetbrains.kotlin.psi.KtClass
 import org.jetbrains.kotlin.psi.KtPrimaryConstructor
-import org.jetbrains.kotlin.utils.addToStdlib.firstIsInstanceOrNull
 
 internal object AddConsistentCopyVisibilityAnnotationFixFactories {
 
@@ -21,7 +20,7 @@ internal object AddConsistentCopyVisibilityAnnotationFixFactories {
     }
 
     private fun createQuickFix(element: KtPrimaryConstructor): AddAnnotationFix? {
-        val containingClass = element.parents(withSelf = true).firstIsInstanceOrNull<KtClass>() ?: return null
+        val containingClass = element.parents(withSelf = true).firstNotNullOfOrNull { it as? KtClass } ?: return null
         return AddAnnotationFix(containingClass, StandardClassIds.Annotations.ConsistentCopyVisibility)
     }
 }

@@ -26,7 +26,6 @@ import org.jetbrains.kotlin.idea.quickfix.REPLACE_WITH_ARGUMENT
 import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.name.StandardClassIds
 import org.jetbrains.kotlin.name.render
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 
 internal object OverrideDeprecationFixFactories {
 
@@ -62,29 +61,29 @@ private fun renderName(symbol: KaSymbol): String? {
 }
 
 private fun prepareArgumentsData(annotation: KaAnnotation): ArgumentsData? {
-    val message = annotation.argumentValueByName(MESSAGE_ARGUMENT).safeAs<KaAnnotationValue.ConstantValue>()
+    val message = (annotation.argumentValueByName(MESSAGE_ARGUMENT) as? KaAnnotationValue.ConstantValue)
         ?.value
-        ?.safeAs<KaConstantValue.StringValue>()
+        ?.let { it as? KaConstantValue.StringValue }
         ?.render()
         ?.removeSurrounding("\"")
         ?.let { "\"${StringUtil.escapeStringCharacters(it)}\"" } ?: return null
 
     val replaceWithAnnotation = annotation
         .argumentValueByName(REPLACE_WITH_ARGUMENT)
-        .safeAs<KaAnnotationValue.NestedAnnotationValue>()
+        .let { it as? KaAnnotationValue.NestedAnnotationValue }
         ?.annotation
 
     val replaceWithData = if (replaceWithAnnotation != null) {
         val expression = replaceWithAnnotation
             .argumentValueByName(EXPRESSION_ARGUMENT)
-            .safeAs<KaAnnotationValue.ConstantValue>()
+            .let { it as? KaAnnotationValue.ConstantValue }
             ?.value
-            ?.safeAs<KaConstantValue.StringValue>()
+            ?.let { it as? KaConstantValue.StringValue }
             ?.render() ?: return null
 
         val imports = replaceWithAnnotation
             .argumentValueByName(IMPORTS_ARGUMENT)
-            .safeAs<KaAnnotationValue.ArrayValue>()
+            .let { it as? KaAnnotationValue.ArrayValue }
             ?.values
             ?.map { it.renderAsSourceCode() }
 
@@ -93,7 +92,7 @@ private fun prepareArgumentsData(annotation: KaAnnotation): ArgumentsData? {
         null
     }
 
-    val level = annotation.argumentValueByName(LEVEL_ARGUMENT)?.safeAs<KaAnnotationValue.EnumEntryValue>()?.let {
+    val level = (annotation.argumentValueByName(LEVEL_ARGUMENT) as? KaAnnotationValue.EnumEntryValue)?.let {
         it.callableId?.asSingleFqName()?.asString() ?: return null
     }
 

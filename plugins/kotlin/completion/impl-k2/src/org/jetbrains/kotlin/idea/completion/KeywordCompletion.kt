@@ -173,7 +173,6 @@ import org.jetbrains.kotlin.resolve.deprecatedParentTargetMap
 import org.jetbrains.kotlin.resolve.deprecatedTargetPredicateMap
 import org.jetbrains.kotlin.resolve.possibleParentTargetPredicateMap
 import org.jetbrains.kotlin.resolve.possibleTargetPredicateMap
-import org.jetbrains.kotlin.utils.addToStdlib.firstIsInstanceOrNull
 
 /**
  * We want all [KeywordLookupObject]s to be equal to each other.
@@ -493,8 +492,8 @@ class KeywordCompletion() {
                     if (
                         prevParent is KtScriptInitializer &&
                         parent.parent is KtScript &&
-                        parent.allChildren.firstIsInstanceOrNull<KtScriptInitializer>() === prevParent &&
-                        parent.parent.allChildren.firstIsInstanceOrNull<KtBlockExpression>() === parent
+                        parent.allChildren.firstNotNullOfOrNull { it as? KtScriptInitializer } === prevParent &&
+                        parent.parent.allChildren.firstNotNullOfOrNull { it as? KtBlockExpression } === parent
                     ) {
                         // It's the first script initializer after preamble.
                         // Possibly, user enters "import" or "package" here. So we need a global context for it.
@@ -538,7 +537,7 @@ class KeywordCompletion() {
                     } else {
                         val lastExpression = prevParent
                             .siblings(forward = false, withItself = false)
-                            .firstIsInstanceOrNull<KtExpression>()
+                            .firstNotNullOfOrNull { it as? KtExpression }
                         if (lastExpression != null) {
                             val contextAfterExpression = lastExpression
                                 .siblings(forward = true, withItself = false)

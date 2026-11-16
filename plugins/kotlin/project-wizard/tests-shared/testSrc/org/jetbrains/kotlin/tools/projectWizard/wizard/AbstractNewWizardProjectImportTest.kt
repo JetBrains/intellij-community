@@ -43,7 +43,6 @@ import org.jetbrains.kotlin.tools.projectWizard.phases.GenerationPhase
 import org.jetbrains.kotlin.tools.projectWizard.wizard.service.IdeaServices
 import org.jetbrains.kotlin.tools.projectWizard.wizard.service.IdeaWizardService
 import org.jetbrains.kotlin.tools.projectWizard.wizard.services.TestWizardServices
-import org.jetbrains.kotlin.utils.addToStdlib.firstIsInstanceOrNull
 import org.jetbrains.plugins.gradle.settings.DistributionType
 import org.jetbrains.plugins.gradle.settings.GradleProjectSettings
 import org.jetbrains.plugins.gradle.settings.GradleSettings
@@ -208,8 +207,8 @@ abstract class AbstractNewWizardProjectImportTest : HeavyPlatformTestCase() {
         fun createWizardTestServiceManager() = ServicesManager(
             IdeaServices.PROJECT_INDEPENDENT + Services.IDEA_INDEPENDENT_SERVICES
         ) { services ->
-            services.firstIsInstanceOrNull<TestWizardService>()
-                ?: services.firstIsInstanceOrNull<IdeaWizardService>()
+            services.firstNotNullOfOrNull { it as? TestWizardService }
+                ?: services.firstNotNullOfOrNull { it as? IdeaWizardService }
                 ?: services.firstOrNull()
         }
     }

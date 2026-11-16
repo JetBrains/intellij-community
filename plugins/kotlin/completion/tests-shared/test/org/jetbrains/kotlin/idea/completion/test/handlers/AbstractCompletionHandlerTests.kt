@@ -18,7 +18,6 @@ import org.jetbrains.kotlin.idea.formatter.kotlinCustomSettings
 import org.jetbrains.kotlin.idea.test.KotlinWithJdkAndRuntimeLightProjectDescriptor
 import org.jetbrains.kotlin.idea.test.withCustomCompilerOptions
 import org.jetbrains.kotlin.test.utils.withExtension
-import org.jetbrains.kotlin.utils.addToStdlib.indexOfOrNull
 
 abstract class AbstractCompletionHandlerTest(private val defaultCompletionType: CompletionType) : CompletionHandlerTestBase() {
     companion object {
@@ -80,7 +79,7 @@ abstract class AbstractCompletionHandlerTest(private val defaultCompletionType: 
                     val kotlinStyleSettings = codeStyleSettings.kotlinCustomSettings
                     val commonStyleSettings = codeStyleSettings.kotlinCommonSettings
                     for (line in InTextDirectivesUtils.findLinesWithPrefixesRemoved(fileText, CODE_STYLE_SETTING_PREFIX)) {
-                        val index = line.indexOfOrNull('=') ?: error("Invalid code style setting '$line': '=' expected")
+                        val index = line.indexOf('=').takeIf { it >= 0 } ?: error("Invalid code style setting '$line': '=' expected")
                         val settingName = line.substring(0, index).trim()
                         val settingValue = line.substring(index + 1).trim()
                         val (field, settings) = try {

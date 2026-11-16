@@ -29,8 +29,6 @@ import org.jetbrains.kotlin.idea.compiler.configuration.KotlinIdePlugin
 import org.jetbrains.kotlin.idea.configuration.BuildSystemType
 import org.jetbrains.kotlin.idea.configuration.buildSystemType
 import org.jetbrains.kotlin.psi.KtFile
-import org.jetbrains.kotlin.utils.addToStdlib.UnsafeCastFunction
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 import kotlin.math.absoluteValue
 import kotlin.random.Random
 
@@ -315,7 +313,6 @@ class KotlinProjectSetupSessionService(private val project: Project, private val
     /**
      * Caches if the project contains a Kotlin file.
      */
-    @OptIn(UnsafeCastFunction::class)
     internal suspend fun hasKotlinFiles(): Boolean {
         hasKotlinFile?.let { return it }
         return readAction {
@@ -324,7 +321,7 @@ class KotlinProjectSetupSessionService(private val project: Project, private val
                 KotlinFileType.INSTANCE,
                 {
                     val psiFile = PsiManager.getInstance(project).findFile(it)
-                    psiFile?.safeAs<KtFile>()?.isScript() != false
+                    (psiFile as? KtFile)?.isScript() != false
                 },
                 GlobalSearchScope.projectScope(project),
             )

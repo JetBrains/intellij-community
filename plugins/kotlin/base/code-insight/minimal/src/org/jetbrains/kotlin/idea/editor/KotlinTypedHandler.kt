@@ -1,5 +1,4 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
-@file:OptIn(UnsafeCastFunction::class)
 
 package org.jetbrains.kotlin.idea.editor
 
@@ -39,8 +38,6 @@ import org.jetbrains.kotlin.psi.KtParameterList
 import org.jetbrains.kotlin.psi.KtPrimaryConstructor
 import org.jetbrains.kotlin.psi.KtQualifiedExpression
 import org.jetbrains.kotlin.psi.KtSimpleNameStringTemplateEntry
-import org.jetbrains.kotlin.utils.addToStdlib.UnsafeCastFunction
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 
 internal object KotlinTypedHandlerHelper {
     internal val PREVIOUS_IN_STRING_DOLLAR_TYPED_OFFSET_KEY = Key.create<Int>("PREVIOUS_IN_STRING_DOLLAR_TYPED_OFFSET_KEY")
@@ -296,8 +293,7 @@ class KotlinTypedHandler : TypedHandlerDelegate() {
                 val offset = editor.caretModel.offset
                 val previousElement = file.findElementAt(offset - 1)
                 if (previousElement is LeafPsiElement && previousElement.elementType === KtTokens.LONG_TEMPLATE_ENTRY_START) {
-                    val identifier = file.findElementAt(offset)
-                        ?.safeAs<LeafPsiElement>()
+                    val identifier = (file.findElementAt(offset) as? LeafPsiElement)
                         ?.takeIf { it.elementType == KtTokens.IDENTIFIER }
                         ?: kotlin.run {
                             editor.document.insertString(offset, "}")

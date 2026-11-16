@@ -18,7 +18,6 @@ import org.jetbrains.kotlin.idea.base.facet.platform.platform
 import org.jetbrains.kotlin.idea.gradle.run.KotlinGradleConfigurationProducer
 import org.jetbrains.kotlin.platform.TargetPlatform
 import org.jetbrains.kotlin.psi.KtNamedFunction
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 import org.jetbrains.plugins.gradle.execution.test.runner.TestClassGradleConfigurationProducer
 import org.jetbrains.plugins.gradle.execution.test.runner.applyTestConfiguration
 import org.jetbrains.plugins.gradle.service.execution.GradleRunConfiguration
@@ -137,7 +136,7 @@ abstract class AbstractKotlinTestClassGradleConfigurationProducer
             return false
         }
 
-        context.location?.psiElement?.parent.safeAs<KtNamedFunction>()?.let {
+        (context.location?.psiElement?.parent as? KtNamedFunction)?.let {
             if (KotlinMainFunctionDetector.getInstance().isMain(it)) return false
         }
 

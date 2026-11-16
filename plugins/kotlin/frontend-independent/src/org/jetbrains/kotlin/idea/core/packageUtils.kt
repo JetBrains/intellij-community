@@ -52,7 +52,6 @@ import org.jetbrains.kotlin.platform.jvm.isJvm
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtNamedDeclaration
 import org.jetbrains.kotlin.utils.KotlinExceptionWithAttachments
-import org.jetbrains.kotlin.utils.addToStdlib.ifNotEmpty
 import java.io.File
 import java.nio.file.Path
 import kotlin.io.path.Path
@@ -198,7 +197,7 @@ fun Module.findOrConfigureKotlinSourceRoots(
     contentRootChooser: (List<ExternalSystemContentRootContributor.ExternalContentRoot>) -> Path?
 ): List<VirtualFile> {
     val nonGeneratedSourceFolders = findNonGeneratedKotlinSourceFolders().toList()
-    nonGeneratedSourceFolders.asSequence().toExistingFiles(project, pureKotlinSourceFoldersHolder).ifNotEmpty { return this }
+    nonGeneratedSourceFolders.asSequence().toExistingFiles(project, pureKotlinSourceFoldersHolder).takeIf { it.isNotEmpty() }?.run { return this }
     return listOfNotNull(createSourceRootDirectory(nonGeneratedSourceFolders, contentRootChooser))
 }
 

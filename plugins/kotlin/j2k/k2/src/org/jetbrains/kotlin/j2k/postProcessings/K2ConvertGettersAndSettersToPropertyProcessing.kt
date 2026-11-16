@@ -128,8 +128,6 @@ import org.jetbrains.kotlin.psi.psiUtil.isAncestor
 import org.jetbrains.kotlin.psi.psiUtil.isPrivate
 import org.jetbrains.kotlin.psi.psiUtil.visibilityModifierTypeOrDefault
 import org.jetbrains.kotlin.util.capitalizeDecapitalize.decapitalizeAsciiOnly
-import org.jetbrains.kotlin.utils.addToStdlib.firstIsInstanceOrNull
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 import org.jetbrains.kotlin.utils.mapToIndex
 
 /**
@@ -304,9 +302,9 @@ private object PropertiesDataCollector {
 
     context(_: KaSession)
     private fun collectPropertyData(klass: KtClassOrObject, propertyInfoGroup: List<PropertyInfo>): PropertyData? {
-        val property = propertyInfoGroup.firstIsInstanceOrNull<RealProperty>()
-        val getter = propertyInfoGroup.firstIsInstanceOrNull<RealGetter>()
-        val setter = propertyInfoGroup.firstIsInstanceOrNull<RealSetter>()?.takeIf { setterCandidate ->
+        val property = propertyInfoGroup.firstNotNullOfOrNull { it as? RealProperty }
+        val getter = propertyInfoGroup.firstNotNullOfOrNull { it as? RealGetter }
+        val setter = propertyInfoGroup.firstNotNullOfOrNull { it as? RealSetter }?.takeIf { setterCandidate ->
             if (getter == null) return@takeIf true
             val getterType = getter.function.symbol.returnType
             val setterType = setterCandidate.function.symbol.valueParameters.first().returnType
@@ -624,7 +622,7 @@ private class PropertiesDataFilter(
 
     context(_: KaSession)
     private fun KtProperty.overridesVarProperty(): Boolean =
-        symbol.directlyOverriddenSymbols.any { it.safeAs<KaVariableSymbol>()?.isVal == false }
+        symbol.directlyOverriddenSymbols.any { (it as? KaVariableSymbol)?.isVal == false }
 
     private fun KtNamedFunction.hasOverrides(): Boolean {
         val lightMethod = toLightMethods().singleOrNull() ?: return false
@@ -953,7 +951,7 @@ private class ClassConverter(
 
     private fun addSetter(setter: Setter, ktProperty: KtProperty): KtPropertyAccessor {
         val modifiers = setter.modifiersText?.takeIf { it.isNotEmpty() }
-            ?: setter.safeAs<RealSetter>()?.function?.visibilityModifierTypeOrDefault()?.value
+            ?: (setter as? RealSetter)?.function?.visibilityModifierTypeOrDefault()?.value
             ?: ktProperty.visibilityModifierTypeOrDefault().value
 
         val ktSetter = psiFactory.createSetter(setter.body, setter.parameterName, modifiers)
@@ -1058,7 +1056,7 @@ private class ClassConverter(
         fun KtPropertyAccessor.singleBodyStatementExpression(): KtExpression? =
             bodyBlockExpression?.statements
                 ?.singleOrNull()
-                ?.safeAs<KtReturnExpression>()
+                ?.let { it as? KtReturnExpression }
                 ?.takeIf { it.labeledExpression == null }
                 ?.returnedExpression
 

@@ -59,7 +59,6 @@ import org.jetbrains.kotlin.j2k.conversions.TypeMappingConversion
 import org.jetbrains.kotlin.j2k.conversions.YieldStatementConversion
 import org.jetbrains.kotlin.j2k.tree.JKLambdaExpression
 import org.jetbrains.kotlin.j2k.tree.JKParameter
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 
 @Suppress("DuplicatedCode")
 internal fun getK2J2KConversions(context: ConverterContext): List<Conversion> = listOf(
@@ -109,7 +108,7 @@ internal fun getK2J2KConversions(context: ConverterContext): List<Conversion> = 
     RemoveWrongOtherModifiersConversion(context),
     MethodReferenceToLambdaConversion(context),
     TypeMappingConversion(context) { typeElement ->
-        typeElement.parent.safeAs<JKParameter>()?.parent is JKLambdaExpression
+        (typeElement.parent as? JKParameter)?.parent is JKLambdaExpression
     },
     BuiltinMembersConversion(context),
     ImplicitCastsConversion(context),

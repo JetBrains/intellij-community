@@ -1,5 +1,4 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
-@file:OptIn(UnsafeCastFunction::class)
 
 package org.jetbrains.uast.test.common.kotlin
 
@@ -31,9 +30,6 @@ import org.jetbrains.kotlin.psi.KtStringTemplateExpression
 import org.jetbrains.kotlin.psi.KtTypeAlias
 import org.jetbrains.kotlin.psi.KtUserType
 import org.jetbrains.kotlin.psi.psiUtil.getParentOfType
-import org.jetbrains.kotlin.utils.addToStdlib.UnsafeCastFunction
-import org.jetbrains.kotlin.utils.addToStdlib.assertedCast
-import org.jetbrains.kotlin.utils.addToStdlib.cast
 import org.jetbrains.uast.UAnchorOwner
 import org.jetbrains.uast.UAnnotation
 import org.jetbrains.uast.UBlockExpression
@@ -90,7 +86,7 @@ interface UastApiTestBase {
         TestCase.assertEquals(0L, toAttribute.evaluate())
         KotlinTestUtils.assertInstanceOf(annotation.psi.toUElement(), UAnnotation::class.java)
         KotlinTestUtils.assertInstanceOf(
-            annotation.psi.cast<KtAnnotationEntry>().toLightAnnotation().toUElement(),
+            (annotation.psi as KtAnnotationEntry).toLightAnnotation().toUElement(),
             UAnnotation::class.java
         )
         KotlinTestUtils.assertInstanceOf(toAttribute.uastParent, UNamedExpression::class.java)
@@ -304,8 +300,7 @@ interface UastApiTestBase {
             .findElementByTextFromPsi<UElement>("Annotation(\"sv1\", \"sv2\")", strict = true)
             .sourcePsiElement
             .let { referenceExpression ->
-                val convertedUAnnotation = referenceExpression
-                    .cast<KtReferenceExpression>()
+                val convertedUAnnotation = (referenceExpression as KtReferenceExpression)
                     .toUElementOfType<UAnnotation>()
                     ?: throw AssertionError("haven't got annotation from $referenceExpression(${referenceExpression?.javaClass})")
 
@@ -357,12 +352,12 @@ interface UastApiTestBase {
             }
             assertEqualUast(uastAnnotationParamValue, attributeValue)
             assertEqualUast(
-                uastAnnotationParamValue.cast<UCallExpression>().valueArguments[0],
-                attributeValue.cast<PsiArrayInitializerMemberValue>().initializers[0]
+                (uastAnnotationParamValue as UCallExpression).valueArguments[0],
+                (attributeValue as PsiArrayInitializerMemberValue).initializers[0]
             )
             assertEqualUast(
-                uastAnnotationParamValue.cast<UCallExpression>().valueArguments[0],
-                attributeValue.cast<PsiArrayInitializerMemberValue>().initializers[0]
+                (uastAnnotationParamValue as UCallExpression).valueArguments[0],
+                (attributeValue as PsiArrayInitializerMemberValue).initializers[0]
             ) { it.toUElementOfType<UInjectionHost>() }
         }
         uFile.annotationAndParam("[sar]2") { annotation, paramname ->
@@ -414,7 +409,7 @@ interface UastApiTestBase {
             "kotlin.jvm.functions.Function1<? super java.lang.String,? extends java.lang.Boolean>",
             lambda.getExpressionType()?.canonicalText
         )
-        val uCallExpression = lambda.uastParent.assertedCast<UCallExpression> { "UCallExpression expected" }
+        val uCallExpression = lambda.uastParent as? UCallExpression ?: throw AssertionError("UCallExpression expected")
         TestCase.assertTrue(uCallExpression.valueArguments.contains(lambda))
     }
 
@@ -513,7 +508,7 @@ interface UastApiTestBase {
         TestCase.assertEquals("UClass (name = Local)", localClass.asLogString())
         val localPrimaryConstructor = localFunctionResolved.toUElementOfType<UMethod>() ?: kfail("constructor expected")
         TestCase.assertTrue(localPrimaryConstructor.isConstructor)
-        TestCase.assertEquals(localClass.javaPsi, localPrimaryConstructor.javaPsi.cast<PsiMethod>().containingClass)
+        TestCase.assertEquals(localClass.javaPsi, (localPrimaryConstructor.javaPsi as PsiMethod).containingClass)
     }
 
     fun checkCallbackForElvis(uFilePath: String, uFile: UFile) {

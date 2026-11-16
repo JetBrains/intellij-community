@@ -18,7 +18,6 @@ import org.jetbrains.kotlin.psi.KtFunction
 import org.jetbrains.kotlin.psi.KtReturnExpression
 import org.jetbrains.kotlin.psi.psiUtil.collectDescendantsOfType
 import org.jetbrains.kotlin.psi.psiUtil.getStrictParentOfType
-import org.jetbrains.kotlin.utils.addToStdlib.firstIsInstanceOrNull
 
 fun buildCodeToInline(
     declaration: KtDeclaration,
@@ -76,7 +75,7 @@ fun Editor.findSimpleNameReference(): PsiReference? {
     return when {
         reference.element.language != KotlinLanguage.INSTANCE -> reference
         reference is KtSimpleNameReference -> reference
-        reference is PsiMultiReference -> reference.references.firstIsInstanceOrNull<KtSimpleNameReference>()
+        reference is PsiMultiReference -> reference.references.firstNotNullOfOrNull { it as? KtSimpleNameReference }
         else -> null
     }
 }

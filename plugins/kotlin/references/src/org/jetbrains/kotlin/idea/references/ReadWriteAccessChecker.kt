@@ -3,6 +3,7 @@
 package org.jetbrains.kotlin.idea.references
 
 import com.intellij.openapi.project.Project
+import com.intellij.psi.tree.TokenSet
 import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.psi.KtAnnotatedExpression
 import org.jetbrains.kotlin.psi.KtBinaryExpression
@@ -14,7 +15,8 @@ import org.jetbrains.kotlin.psi.KtValueArgumentName
 import org.jetbrains.kotlin.psi.psiUtil.getAssignmentByLHS
 import org.jetbrains.kotlin.psi.psiUtil.getQualifiedExpressionForSelectorOrThis
 import org.jetbrains.kotlin.resolve.references.ReferenceAccess
-import org.jetbrains.kotlin.utils.addToStdlib.constant
+
+private val INCREMENT_AND_DECREMENT_TOKENS: TokenSet = TokenSet.create(KtTokens.PLUSPLUS, KtTokens.MINUSMINUS)
 
 interface ReadWriteAccessChecker {
     fun readWriteAccessWithFullExpressionByResolve(assignment: KtBinaryExpression): Pair<ReferenceAccess, KtExpression>?
@@ -48,7 +50,7 @@ interface ReadWriteAccessChecker {
             return ReferenceAccess.WRITE to expression
         }
 
-        return if (parent is KtUnaryExpression && parent.operationToken in constant { setOf(KtTokens.PLUSPLUS, KtTokens.MINUSMINUS) })
+        return if (parent is KtUnaryExpression && parent.operationToken in INCREMENT_AND_DECREMENT_TOKENS)
             ReferenceAccess.READ_WRITE to parent
         else
             ReferenceAccess.READ to expression

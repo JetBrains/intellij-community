@@ -84,8 +84,6 @@ import org.jetbrains.kotlin.psi.KtValueArgumentList
 import org.jetbrains.kotlin.psi.psiUtil.getParentOfType
 import org.jetbrains.kotlin.psi.psiUtil.siblings
 import org.jetbrains.kotlin.psi.psiUtil.startOffset
-import org.jetbrains.kotlin.utils.addToStdlib.firstIsInstanceOrNull
-import org.jetbrains.kotlin.utils.addToStdlib.ifFalse
 
 class KtParameterHintsProvider : AbstractKtInlayHintsProvider() {
     override fun collectFromElement(
@@ -114,11 +112,11 @@ class KtParameterHintsProvider : AbstractKtInlayHintsProvider() {
         if (callableFqName != null) {
             val parameterNames = valueParameters.map { it.name.asString() }
             excludeListed = isExcludeListed(callableFqName, parameterNames)
-            contextMenuPayloads = excludeListed.ifFalse {
+            contextMenuPayloads = if (!excludeListed) {
                 createAddToExcludeListActionPayloads(
                     callableFqName, callableFqName + "(" + parameterNames.joinToString(", ") + ")", KotlinLanguage.INSTANCE
                 )
-            }
+            } else null
         } else {
             excludeListed = false
             contextMenuPayloads = null
@@ -161,7 +159,7 @@ class KtParameterHintsProvider : AbstractKtInlayHintsProvider() {
         val valueParametersWithNames =
             if ((functionSymbol as? KaNamedFunctionSymbol)?.isBuiltinFunctionInvoke == true) {
                 val expressionType = callElement.calleeExpression?.expressionType as? KaFunctionType
-                    ?: callElement.siblings(false).firstIsInstanceOrNull<KtNameReferenceExpression>()?.expressionType as? KaFunctionType
+                    ?: callElement.siblings(false).firstNotNullOfOrNull { it as? KtNameReferenceExpression }?.expressionType as? KaFunctionType
                     ?: return null
 
                 /**

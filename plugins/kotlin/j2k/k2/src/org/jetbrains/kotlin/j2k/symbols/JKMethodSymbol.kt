@@ -20,7 +20,6 @@ import org.jetbrains.kotlin.j2k.types.JKTypeFactory
 import org.jetbrains.kotlin.j2k.types.asType
 import org.jetbrains.kotlin.j2k.types.toJK
 import org.jetbrains.kotlin.psi.KtFunction
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 
 sealed class JKMethodSymbol : JKSymbol {
     abstract val receiverType: JKType?
@@ -32,7 +31,7 @@ sealed class JKMethodSymbol : JKSymbol {
 
 class JKUniverseMethodSymbol(override val typeFactory: JKTypeFactory) : JKMethodSymbol(), JKUniverseSymbol<JKMethod> {
     override val receiverType: JKType?
-        get() = target.parent.safeAs<JKClass>()?.let {
+        get() = (target.parent as? JKClass)?.let {
             JKClassType(symbolProvider.provideUniverseSymbol(it))
         }
 

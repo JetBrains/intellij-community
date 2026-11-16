@@ -15,7 +15,6 @@ import org.jetbrains.kotlin.j2k.tree.Visibility.INTERNAL
 import org.jetbrains.kotlin.j2k.tree.Visibility.PRIVATE
 import org.jetbrains.kotlin.j2k.tree.Visibility.PUBLIC
 import org.jetbrains.kotlin.j2k.tree.visitors.JKVisitor
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 
 interface Modifier {
     val text: String
@@ -144,10 +143,10 @@ val JKModifierElement.modifier: Modifier
 
 
 inline fun JKModifiersListOwner.forEachModifier(action: (JKModifierElement) -> Unit) {
-    safeAs<JKVisibilityOwner>()?.visibilityElement?.let(action)
-    safeAs<JKModalityOwner>()?.modalityElement?.let(action)
-    safeAs<JKOtherModifiersOwner>()?.otherModifierElements?.forEach(action)
-    safeAs<JKMutabilityOwner>()?.mutabilityElement?.let(action)
+    (this as? JKVisibilityOwner)?.visibilityElement?.let(action)
+    (this as? JKModalityOwner)?.modalityElement?.let(action)
+    (this as? JKOtherModifiersOwner)?.otherModifierElements?.forEach(action)
+    (this as? JKMutabilityOwner)?.mutabilityElement?.let(action)
 }
 
 internal fun JKModifierElement.isRedundant(languageVersionSettings: LanguageVersionSettings): Boolean {

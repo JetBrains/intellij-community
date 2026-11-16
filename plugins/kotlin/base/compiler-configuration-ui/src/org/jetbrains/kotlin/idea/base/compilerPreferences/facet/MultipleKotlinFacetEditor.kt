@@ -8,7 +8,6 @@ import com.intellij.facet.ui.MultipleFacetSettingsEditor
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
 import org.jetbrains.kotlin.idea.base.compilerPreferences.configuration.KotlinCompilerConfigurableTab
-import org.jetbrains.kotlin.utils.addToStdlib.firstIsInstance
 import javax.swing.JComponent
 
 class MultipleKotlinFacetEditor(
@@ -18,7 +17,7 @@ class MultipleKotlinFacetEditor(
     private val helper = FacetEditorsFactory.getInstance().createMultipleFacetEditorHelper()
 
     private val FacetEditor.tabEditor: KotlinFacetEditorGeneralTab.EditorComponent
-        get() = editorTabs.firstIsInstance<KotlinFacetEditorGeneralTab>().editor
+        get() = editorTabs.firstNotNullOf { it as? KotlinFacetEditorGeneralTab }.editor
 
     private val FacetEditor.compilerConfigurable: KotlinCompilerConfigurableTab
         get() = tabEditor.compilerConfigurable

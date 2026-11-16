@@ -18,7 +18,6 @@ import org.jetbrains.kotlin.psi.KtQualifiedExpression
 import org.jetbrains.kotlin.psi.KtReturnExpression
 import org.jetbrains.kotlin.psi.KtTreeVisitor
 import org.jetbrains.kotlin.psi.createExpressionByPattern
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 
 class RenameUselessCallFix(
     private val newName: String,
@@ -65,7 +64,7 @@ class RenameUselessCallFix(
     }
 
     private fun KtQualifiedExpression.invert() {
-        val parent = parent.safeAs<KtPrefixExpression>() ?: return
+        val parent = parent as? KtPrefixExpression ?: return
         val baseExpression = parent.baseExpression ?: return
         parent.replace(baseExpression)
     }

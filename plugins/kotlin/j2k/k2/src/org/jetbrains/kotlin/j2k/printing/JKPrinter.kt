@@ -18,7 +18,6 @@ import org.jetbrains.kotlin.j2k.types.JKType
 import org.jetbrains.kotlin.j2k.types.JKTypeParameterType
 import org.jetbrains.kotlin.j2k.types.JKVarianceTypeParameterType
 import org.jetbrains.kotlin.j2k.types.JKWildCardType
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 
 open class JKPrinterBase {
     private val stringBuilder: StringBuilder = StringBuilder()
@@ -163,7 +162,7 @@ class JKPrinter(
         // we print undefined types as nullable because we need smartcast to work in nullability inference in post-processing
         if (type !is JKWildCardType
             && (type.nullability == Nullability.Default
-                    && owner?.safeAs<JKLambdaExpression>()?.functionalType?.type != type
+                    && (owner as? JKLambdaExpression)?.functionalType?.type != type
                     || type.nullability == Nullability.Nullable)
         ) {
             this.print("?")

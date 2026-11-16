@@ -17,7 +17,6 @@ import org.jetbrains.kotlin.psi.KtValueArgumentList
 import org.jetbrains.kotlin.psi.psiUtil.parentsWithSelf
 import org.jetbrains.kotlin.psi.psiUtil.siblings
 import org.jetbrains.kotlin.renderer.render
-import org.jetbrains.kotlin.utils.addToStdlib.firstIsInstanceOrNull
 
 @Serializable
 data class NamedArgumentInsertHandler(
@@ -43,7 +42,7 @@ data class NamedArgumentInsertHandler(
 
             val nextArgument = context.file.findElementAt(context.startOffset)?.siblings()
                 ?.firstOrNull { it !is PsiWhiteSpace }?.parentsWithSelf?.takeWhile { it !is KtValueArgumentList }
-                ?.firstIsInstanceOrNull<KtValueArgument>()
+                ?.firstNotNullOfOrNull { it as? KtValueArgument }
 
             if (nextArgument?.isNamed() == true) {
                 if (doNeedTrailingSpace) {

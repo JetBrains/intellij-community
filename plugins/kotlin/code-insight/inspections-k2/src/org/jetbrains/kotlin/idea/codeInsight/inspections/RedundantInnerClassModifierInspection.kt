@@ -57,7 +57,6 @@ import org.jetbrains.kotlin.psi.psiUtil.containingClass
 import org.jetbrains.kotlin.psi.psiUtil.containingClassOrObject
 import org.jetbrains.kotlin.psi.psiUtil.getQualifiedExpressionForSelector
 import org.jetbrains.kotlin.psi.psiUtil.getStrictParentOfType
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 
 class RedundantInnerClassModifierInspection : AbstractKotlinInspection(), CleanupLocalInspectionTool {
     @Suppress("MemberVisibilityCanBePrivate")
@@ -74,7 +73,7 @@ class RedundantInnerClassModifierInspection : AbstractKotlinInspection(), Cleanu
                 super.visitClass(klass)
 
                 val innerModifier = klass.modifierList?.getModifier(KtTokens.INNER_KEYWORD) ?: return
-                if (klass.containingClassOrObject.safeAs<KtObjectDeclaration>()?.isObjectLiteral() == true) return
+                if ((klass.containingClassOrObject as? KtObjectDeclaration)?.isObjectLiteral() == true) return
                 val outerClasses = klass.parentsOfType<KtClass>().dropWhile { it == klass }.toSet()
                 if (outerClasses.isEmpty() || outerClasses.any { it.isLocal || it.isInner() }) return
 

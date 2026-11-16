@@ -42,7 +42,6 @@ import org.jetbrains.kotlin.psi.propertyVisitor
 import org.jetbrains.kotlin.psi.psiUtil.allChildren
 import org.jetbrains.kotlin.psi.psiUtil.collectDescendantsOfType
 import org.jetbrains.kotlin.psi.psiUtil.containingClassOrObject
-import org.jetbrains.kotlin.utils.addToStdlib.firstIsInstanceOrNull
 
 internal class RevertExplicitBackingFieldsInspection :
     KotlinApplicableInspectionBase.Simple<KtProperty, RevertExplicitBackingFieldsInspection.Context>() {
@@ -65,7 +64,7 @@ internal class RevertExplicitBackingFieldsInspection :
     ): @InspectionMessage String = KotlinBundle.message("replace.explicit.backing.field.with.private.property")
 
     override fun isApplicableByPsi(element: KtProperty): Boolean {
-        val backingField = element.allChildren.firstIsInstanceOrNull<KtBackingField>() ?: return false
+        val backingField = element.allChildren.firstNotNullOfOrNull { it as? KtBackingField } ?: return false
         return backingField.fieldKeyword != null
     }
 
@@ -75,7 +74,7 @@ internal class RevertExplicitBackingFieldsInspection :
     context(session: KaSession)
     override fun prepareContext(element: KtProperty): Context {
         val initializerText = element.allChildren
-            .firstIsInstanceOrNull<KtBackingField>()
+            .firstNotNullOfOrNull { it as? KtBackingField }
             ?.let { computeInitializerText(it) }
 
         val containingClass = element.containingClassOrObject
@@ -96,7 +95,7 @@ internal class RevertExplicitBackingFieldsInspection :
             KotlinBundle.message("replace.explicit.backing.field.with.private.property")
 
         override fun applyFix(project: Project, element: KtProperty, updater: ModPsiUpdater) {
-            val backingField = element.allChildren.firstIsInstanceOrNull<KtBackingField>() ?: return
+            val backingField = element.allChildren.firstNotNullOfOrNull { it as? KtBackingField } ?: return
             renameOccurrences(element, context.references, updater)
             val backingProperty = createBackingProperty(element, backingField, context.backingFieldInitializerText)
             element.parent.addBefore(backingProperty, element)

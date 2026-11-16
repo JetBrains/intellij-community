@@ -3,7 +3,6 @@
 package org.jetbrains.kotlin.idea.base.test
 
 import com.intellij.openapi.Disposable
-import org.jetbrains.kotlin.utils.addToStdlib.ifNotEmpty
 import java.util.regex.Pattern
 
 private const val CHOSEN_OPTION_DIRECTIVE = "// CHOSEN_OPTION:"
@@ -22,7 +21,7 @@ fun registerDirectiveBasedChooserOptionInterceptor(fileText: String, testRootDis
     if (chosenPattern == null) return false
 
     KotlinTestHelpers.registerChooserInterceptor(testRootDisposable) { options ->
-        options.filter { forbiddenPattern?.matcher(it)?.matches() ?: false }.ifNotEmpty {
+        options.filter { forbiddenPattern?.matcher(it)?.matches() ?: false }.takeIf { it.isNotEmpty() }?.run {
             throw AssertionError("Found forbidden options: ${this.joinToString(prefix = "[", postfix = "]")} (Pattern: $forbiddenPattern)")
         }
         val matching = options.filter { chosenPattern.matcher(it).matches() }

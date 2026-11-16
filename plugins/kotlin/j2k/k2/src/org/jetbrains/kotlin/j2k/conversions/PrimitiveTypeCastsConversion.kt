@@ -37,7 +37,6 @@ import org.jetbrains.kotlin.j2k.types.isNumberType
 import org.jetbrains.kotlin.j2k.types.isStrongerThan
 import org.jetbrains.kotlin.j2k.types.kotlinName
 import org.jetbrains.kotlin.j2k.types.toLiteralType
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 
 class PrimitiveTypeCastsConversion(context: ConverterContext) : RecursiveConversion(context) {
     override fun applyToElement(element: JKTreeElement): JKTreeElement {
@@ -64,7 +63,7 @@ class PrimitiveTypeCastsConversion(context: ConverterContext) : RecursiveConvers
             }
 
             if (expression is JKQualifiedExpression) {
-                if (expression.selector.safeAs<JKCallExpression>()?.identifier?.fqName == "kotlin.Int.inv") {
+                if ((expression.selector as? JKCallExpression)?.identifier?.fqName == "kotlin.Int.inv") {
                     val casted = castToAsPrimitiveTypes(expression.receiver, toType, strict) ?: return null
                     return JKQualifiedExpression(casted, expression::selector.detached()).withFormattingFrom(expression)
                 }

@@ -1,5 +1,4 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
-@file:OptIn(UnsafeCastFunction::class)
 
 package org.jetbrains.kotlin.idea.quickfix
 
@@ -18,8 +17,6 @@ import org.jetbrains.kotlin.psi.KtTypeElement
 import org.jetbrains.kotlin.psi.KtTypeReference
 import org.jetbrains.kotlin.psi.KtUserType
 import org.jetbrains.kotlin.psi.psiUtil.getNonStrictParentOfType
-import org.jetbrains.kotlin.utils.addToStdlib.UnsafeCastFunction
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 
 object StarProjectionUtils {
     @IntentionFamilyName
@@ -49,7 +46,7 @@ object StarProjectionUtils {
         return "$name$starProjections"
     }
 
-    fun PsiElement.isOnJvm(): Boolean = safeAs<KtElement>()?.platform.isJvm()
+    fun PsiElement.isOnJvm(): Boolean = (this as? KtElement)?.platform.isJvm()
 
     fun KtSimpleNameExpression.isAsKeyword(): Boolean {
         val elementType = getReferencedNameElementType()

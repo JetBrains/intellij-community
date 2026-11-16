@@ -58,7 +58,6 @@ import org.jetbrains.kotlin.psi.KtNamedDeclaration
 import org.jetbrains.kotlin.psi.KtTypeParameterListOwner
 import org.jetbrains.kotlin.psi.psiUtil.findDescendantOfType
 import org.jetbrains.kotlin.psi.psiUtil.getChildrenOfType
-import org.jetbrains.kotlin.utils.addToStdlib.firstIsInstanceOrNull
 
 
 object KDocRenderer {
@@ -181,7 +180,7 @@ object KDocRenderer {
     }
 
     private fun KDocLink.getTargetElement(): PsiElement? {
-        return getChildrenOfType<KDocName>().last().references.firstIsInstanceOrNull<KDocReference>()
+        return getChildrenOfType<KDocName>().last().references.firstNotNullOfOrNull { it as? KDocReference }
             ?.resolveToElement()
     }
 
@@ -469,7 +468,7 @@ object KDocRenderer {
                         } else {
                             comment.findDescendantOfType<KDocName> { it.text == label }
                                 ?.references
-                                ?.firstIsInstanceOrNull<KDocReference>()
+                                ?.firstNotNullOfOrNull { it as? KDocReference }
                                 ?.resolveToElement()
                                 ?.let { resolvedLinkElement ->
                                     DocumentationManagerUtil.createHyperlink(

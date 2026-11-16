@@ -1,5 +1,4 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
-@file:OptIn(UnsafeCastFunction::class)
 
 package org.jetbrains.kotlin.tools.projectWizard.wizard
 
@@ -17,8 +16,6 @@ import com.intellij.openapi.roots.ui.configuration.ModulesProvider
 import org.jetbrains.kotlin.idea.statistics.WizardLoggingSession
 import org.jetbrains.kotlin.idea.statistics.WizardStatsService
 import org.jetbrains.kotlin.tools.projectWizard.projectTemplates.ProjectTemplate
-import org.jetbrains.kotlin.utils.addToStdlib.UnsafeCastFunction
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 
 internal object NewWizardOpener {
     fun open(template: ProjectTemplate?) {
@@ -37,7 +34,7 @@ internal object NewWizardOpener {
                 ApplicationManager.getApplication().invokeLater {
                     val step = wizard.currentStepObject as ProjectTypeStep
                     step.setSelectedTemplate(KotlinNewProjectWizardUIBundle.message("generator.title"), null)
-                    val moduleBuilder =  wizard.projectBuilder.safeAs<NewProjectWizardModuleBuilder>()
+                    val moduleBuilder =  wizard.projectBuilder as? NewProjectWizardModuleBuilder
                     if (template != null) {
                         moduleBuilder?.selectProjectTemplate(template)
                     }

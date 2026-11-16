@@ -13,7 +13,6 @@ import org.jetbrains.kotlin.psi.KtAnnotationEntry
 import org.jetbrains.kotlin.psi.KtCallElement
 import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtNameReferenceExpression
-import org.jetbrains.kotlin.utils.addToStdlib.firstIsInstanceOrNull
 import org.jetbrains.uast.DEFAULT_EXPRESSION_TYPES_LIST
 import org.jetbrains.uast.UAnchorOwner
 import org.jetbrains.uast.UAnnotation
@@ -80,7 +79,7 @@ sealed class KotlinUAnnotationBase<T : KtCallElement>(
 
         val superParent = super.convertParent() ?: return null
         if (annotationUseSiteTarget() == AnnotationUseSiteTarget.RECEIVER) {
-            (superParent.uastParent as? KotlinUMethod)?.uastParameters?.firstIsInstanceOrNull<KotlinReceiverUParameter>()?.let {
+            (superParent.uastParent as? KotlinUMethod)?.uastParameters?.firstNotNullOfOrNull { it as? KotlinReceiverUParameter }?.let {
                 return it
             }
         }

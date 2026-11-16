@@ -16,7 +16,6 @@ import org.jetbrains.kotlin.psi.KtElement
 import org.jetbrains.kotlin.psi.KtExpression
 import org.jetbrains.kotlin.psi.KtFunction
 import org.jetbrains.kotlin.psi.psiUtil.isExtensionDeclaration
-import org.jetbrains.kotlin.utils.addToStdlib.firstIsInstance
 import org.jetbrains.uast.UMethod
 import org.jetbrains.uast.UastContext
 import org.jetbrains.uast.convertOpt
@@ -76,6 +75,6 @@ class InvokeOperatorReferenceSearcher(
             return null
         }
 
-        return callExpression.references.firstIsInstance<KtInvokeFunctionReference>()
+        return callExpression.references.firstNotNullOf { it as? KtInvokeFunctionReference }
     }
 }

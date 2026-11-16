@@ -45,7 +45,6 @@ import org.jetbrains.kotlin.psi.psiUtil.collectDescendantsOfType
 import org.jetbrains.kotlin.psi.psiUtil.getPossiblyQualifiedCallExpression
 import org.jetbrains.kotlin.psi.psiUtil.getStrictParentOfType
 import org.jetbrains.kotlin.psi.psiUtil.parents
-import org.jetbrains.kotlin.utils.addToStdlib.firstIsInstanceOrNull
 
 /**
  * This inspection detects `if` statements containing only a single call to
@@ -171,7 +170,7 @@ internal class ReplaceIsEmptyWithIfEmptyInspection : KotlinApplicableInspectionB
         val label = getTargetLabel()
 
         return if (label == null) {
-            parents.firstIsInstanceOrNull<KtLoopExpression>() == loop
+            parents.firstNotNullOfOrNull { it as? KtLoopExpression } == loop
         } else if (loop.parent !is KtLabeledExpression) {
             false
         } else {

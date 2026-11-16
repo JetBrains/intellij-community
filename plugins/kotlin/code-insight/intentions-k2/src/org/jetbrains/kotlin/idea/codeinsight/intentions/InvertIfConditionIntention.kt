@@ -48,8 +48,6 @@ import org.jetbrains.kotlin.psi.psiUtil.getParentOfType
 import org.jetbrains.kotlin.psi.psiUtil.lastBlockStatementOrThis
 import org.jetbrains.kotlin.psi.psiUtil.siblings
 import org.jetbrains.kotlin.psi.psiUtil.trimWhiteSpaces
-import org.jetbrains.kotlin.utils.addToStdlib.firstIsInstance
-import org.jetbrains.kotlin.utils.addToStdlib.lastIsInstanceOrNull
 
 internal class InvertIfConditionIntention :
     KotlinApplicableModCommandAction<KtIfExpression, InvertIfConditionIntention.Context>(KtIfExpression::class) {
@@ -145,7 +143,7 @@ internal class InvertIfConditionIntention :
             if (block != null) {
                 val rBrace = block.rBrace
                 val afterIfInBlock = ifExpression.siblings(withItself = false).takeWhile { it != rBrace }.toList()
-                val lastStatementInBlock = afterIfInBlock.lastIsInstanceOrNull<KtExpression>()
+                val lastStatementInBlock = afterIfInBlock.filterIsInstance<KtExpression>().lastOrNull()
                 if (lastStatementInBlock != null) {
                     val exitStatementAfterIf = if (lastStatementInBlock.isExitStatement())
                         lastStatementInBlock
@@ -209,7 +207,7 @@ internal class InvertIfConditionIntention :
                 return if (expression == lastStatement) {
                     exitStatementExecutedAfter(parent, context)
                 } else if (lastStatement.isExitStatement() &&
-                    expression.siblings(withItself = false).firstIsInstance<KtExpression>() == lastStatement
+                    expression.siblings(withItself = false).firstNotNullOf { it as? KtExpression } == lastStatement
                 ) {
                     lastStatement
                 } else {

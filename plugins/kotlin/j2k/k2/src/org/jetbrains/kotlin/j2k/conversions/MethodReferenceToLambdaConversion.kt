@@ -44,8 +44,6 @@ import org.jetbrains.kotlin.j2k.types.JKType
 import org.jetbrains.kotlin.j2k.types.JKTypeParameterType
 import org.jetbrains.kotlin.j2k.types.applyRecursive
 import org.jetbrains.kotlin.psi.KtObjectDeclaration
-import org.jetbrains.kotlin.utils.addToStdlib.firstIsInstanceOrNull
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 
 private const val RECEIVER_NAME: String = "obj"
 
@@ -57,7 +55,7 @@ class MethodReferenceToLambdaConversion(context: ConverterContext) : RecursiveCo
         val parameterTypesByFunctionalInterface = element
             .functionalType
             .type
-            .safeAs<JKClassType>()
+            .let { it as? JKClassType }
             ?.singleFunctionParameterTypes()
 
         val receiverParameter = createReceiverParameter(element, parameterTypesByFunctionalInterface)
@@ -87,7 +85,7 @@ class MethodReferenceToLambdaConversion(context: ConverterContext) : RecursiveCo
 
         val qualifier = when {
             receiverParameter != null -> JKFieldAccessExpression(symbolProvider.provideUniverseSymbol(receiverParameter))
-            element.isConstructorCall -> element.qualifier.safeAs<JKQualifiedExpression>()?.let { it::receiver.detached() }
+            element.isConstructorCall -> (element.qualifier as? JKQualifiedExpression)?.let { it::receiver.detached() }
             else -> element::qualifier.detached().nullIfStubExpression()
         }
 
@@ -111,7 +109,7 @@ class MethodReferenceToLambdaConversion(context: ConverterContext) : RecursiveCo
         methodReference: JKMethodReferenceExpression,
         parameterTypesByFunctionalInterface: List<JKType>?
     ): JKParameter? {
-        val methodSymbol = methodReference.identifier.safeAs<JKMethodSymbol>()
+        val methodSymbol = methodReference.identifier as? JKMethodSymbol
         if (methodSymbol?.isStatic != false || methodReference.isConstructorCall) return null
 
         val type = when (val qualifierExpression = methodReference.qualifier.nullIfStubExpression()) {
@@ -151,7 +149,7 @@ class MethodReferenceToLambdaConversion(context: ConverterContext) : RecursiveCo
             }
 
             is JKUniverseClassSymbol -> {
-                val method = reference.target.classBody.declarations.firstIsInstanceOrNull<JKMethod>()
+                val method = reference.target.classBody.declarations.firstNotNullOfOrNull { it as? JKMethod }
                 method?.parameters?.map { it.type.type.substituteTypeParameters(classType = this) }
             }
 
@@ -163,7 +161,7 @@ class MethodReferenceToLambdaConversion(context: ConverterContext) : RecursiveCo
         get() = when (this) {
             is JKMultiverseFunctionSymbol -> target.parent is KtObjectDeclaration
             is JKMultiverseMethodSymbol -> target.hasModifierProperty(PsiModifier.STATIC)
-            is JKUniverseMethodSymbol -> target.parent?.parent?.safeAs<JKClass>()?.classKind == JKClass.ClassKind.COMPANION
+            is JKUniverseMethodSymbol -> (target.parent?.parent as? JKClass)?.classKind == JKClass.ClassKind.COMPANION
             is JKUnresolvedMethod -> false
             is KtClassImplicitConstructorSymbol -> false
         }

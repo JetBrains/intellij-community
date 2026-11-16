@@ -40,7 +40,6 @@ import org.jetbrains.kotlin.psi.KtClass
 import org.jetbrains.kotlin.psi.KtParameter
 import org.jetbrains.kotlin.psi.KtTypeReference
 import org.jetbrains.kotlin.resolve.jvm.JvmPrimitiveType
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 import java.util.Locale
 
 fun JKType.asTypeElement(annotationList: JKAnnotationList = JKAnnotationList()): JKTypeElement =
@@ -51,12 +50,12 @@ fun JKClassSymbol.asType(nullability: Nullability = Default): JKClassType =
 
 val PsiType.isKotlinFunctionalType: Boolean
     get() {
-        val fqName = safeAs<PsiClassType>()?.canonicalText?.substringBefore("<") ?: return false
+        val fqName = (this as? PsiClassType)?.canonicalText?.substringBefore("<") ?: return false
         return functionalTypeRegex.matches(fqName)
     }
 
 internal fun PsiType.isKotlinFunctionalType(semanticResolver: OriginalJavaSemanticResolver): Boolean {
-    val fqName = safeAs<PsiClassType>()?.let(semanticResolver::resolveClassType)?.kotlinFqName ?: return false
+    val fqName = (this as? PsiClassType)?.let(semanticResolver::resolveClassType)?.kotlinFqName ?: return false
     return functionalTypeRegex.matches(fqName.asString())
 }
 
@@ -283,7 +282,7 @@ val JKType.isCollectionType: Boolean
     get() = fqName in collectionFqNames
 
 val JKType.fqName: String?
-    get() = safeAs<JKClassType>()?.classReference?.fqName
+    get() = (this as? JKClassType)?.classReference?.fqName
 
 private val collectionFqNames = setOf(
     StandardNames.FqNames.mutableIterator.asString(),

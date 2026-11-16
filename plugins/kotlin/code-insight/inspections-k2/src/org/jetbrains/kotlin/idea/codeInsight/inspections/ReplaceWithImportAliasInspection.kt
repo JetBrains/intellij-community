@@ -22,7 +22,6 @@ import org.jetbrains.kotlin.psi.KtVisitor
 import org.jetbrains.kotlin.psi.psiUtil.getQualifiedElement
 import org.jetbrains.kotlin.psi.psiUtil.isInImportDirective
 import org.jetbrains.kotlin.psi.simpleNameExpressionVisitor
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 
 /**
  * Suggests replacing qualified reference with an import alias when available.
@@ -92,7 +91,7 @@ internal class ReplaceWithImportAliasInspection :
                     qualifiedElement.referenceExpression?.replace(element)
                     qualifiedElement.removeQualifier()
                 } else {
-                    qualifiedElement.replace(element.parent.safeAs<KtCallExpression>() ?: element)
+                    qualifiedElement.replace(element.parent as? KtCallExpression ?: element)
                 }
             }
         }

@@ -56,7 +56,6 @@ import org.jetbrains.kotlin.psi.psiUtil.getStrictParentOfType
 import org.jetbrains.kotlin.psi.psiUtil.unwrapParenthesesLabelsAndAnnotations
 import org.jetbrains.kotlin.resolution.KtResolvableCall
 import org.jetbrains.kotlin.types.expressions.OperatorConventions
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 
 object ReplaceCallFixFactories {
     val redundantCallsOfConversionMethods: KotlinQuickFixFactory.ModCommandBased<KaFirDiagnostic.RedundantCallOfConversionMethod> =
@@ -76,7 +75,7 @@ object ReplaceCallFixFactories {
                 psi
             }.unwrapParenthesesLabelsAndAnnotations()
 
-            val shouldHaveNotNullType = target.safeAs<KtExpression>()?.let { shouldHaveNotNullType(it) } ?: false
+            val shouldHaveNotNullType = (target as? KtExpression)?.let { shouldHaveNotNullType(it) } ?: false
             val safeFix = when (target) {
                 is KtDotQualifiedExpression -> ReplaceWithSafeCallFix(target, shouldHaveNotNullType)
                 is KtNameReferenceExpression, is KtCallExpression -> {

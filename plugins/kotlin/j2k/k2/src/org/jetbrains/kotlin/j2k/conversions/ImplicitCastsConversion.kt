@@ -45,7 +45,6 @@ import org.jetbrains.kotlin.j2k.types.isFloatingPoint
 import org.jetbrains.kotlin.j2k.types.isLong
 import org.jetbrains.kotlin.j2k.types.isShort
 import org.jetbrains.kotlin.j2k.types.isStrongerThan
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 
 class ImplicitCastsConversion(context: ConverterContext) : RecursiveConversion(context) {
     override fun applyToElement(element: JKTreeElement): JKTreeElement {
@@ -207,7 +206,7 @@ class ImplicitCastsConversion(context: ConverterContext) : RecursiveConversion(c
     }
 
     private fun convertNewExpression(expression: JKNewExpression) {
-        val constructor = expression.psi.safeAs<PsiNewExpression>()?.resolveConstructor() ?: return
+        val constructor = (expression.psi as? PsiNewExpression)?.resolveConstructor() ?: return
         val methodSymbol = context.symbolProvider.provideDirectSymbol(constructor) as? JKMethodSymbol ?: return
         convertArguments(methodSymbol, expression.arguments.arguments)
     }

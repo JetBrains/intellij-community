@@ -1,6 +1,5 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
-@file:OptIn(UnsafeCastFunction::class)
 
 package org.jetbrains.uast.test.kotlin
 
@@ -28,8 +27,6 @@ import org.jetbrains.kotlin.psi.KtFunction
 import org.jetbrains.kotlin.psi.KtProperty
 import org.jetbrains.kotlin.psi.KtPsiFactory
 import org.jetbrains.kotlin.psi.KtStringTemplateExpression
-import org.jetbrains.kotlin.utils.addToStdlib.UnsafeCastFunction
-import org.jetbrains.kotlin.utils.addToStdlib.cast
 import org.jetbrains.uast.UBlockExpression
 import org.jetbrains.uast.UCallExpression
 import org.jetbrains.uast.UClass
@@ -309,7 +306,7 @@ abstract class AbstractKotlinUastGenerationTest : KotlinLightCodeInsightFixtureT
         val uLambdaExpression = file.findUElementByTextFromPsi<UInjectionHost>("\"abc\"")
             .getParentOfType<ULambdaExpression>() ?: kfail("cant get lambda")
 
-        val expressions = uLambdaExpression.body.cast<UBlockExpression>().expressions
+        val expressions = (uLambdaExpression.body as UBlockExpression).expressions
         UsefulTestCase.assertSize(3, expressions)
 
         val uReturnExpression = expressions.last() as UReturnExpression
@@ -382,7 +379,7 @@ abstract class AbstractKotlinUastGenerationTest : KotlinLightCodeInsightFixtureT
             .also(aliveChecker::store)
             .getParentOfType<ULambdaExpression>() ?: kfail("cant get lambda")
 
-        val oldBlockExpression = uLambdaExpression.body.cast<UBlockExpression>()
+        val oldBlockExpression = uLambdaExpression.body as UBlockExpression
         UsefulTestCase.assertSize(3, oldBlockExpression.expressions)
 
         val conditionalExit = with(uastElementFactory) {
@@ -851,7 +848,7 @@ abstract class AbstractKotlinUastGenerationTest : KotlinLightCodeInsightFixtureT
         val ktFunction = file.declarations.single { it.name == "foo" } as KtFunction
         val uMethod = ktFunction.toUElementOfType<UMethod>()!!
         return runWriteCommand {
-            uMethod.uastBody.cast<UBlockExpression>().expressions.single().replace(this)!!
+            (uMethod.uastBody as UBlockExpression).expressions.single().replace(this)!!
         }
     }
 
@@ -1067,7 +1064,7 @@ abstract class AbstractKotlinUastGenerationTest : KotlinLightCodeInsightFixtureT
             .also { aliveChecker.store(it) }
             .getParentOfType<ULambdaExpression>() ?: kfail("cant get lambda")
 
-        val oldBlockExpression = uLambdaExpression.body.cast<UBlockExpression>()
+        val oldBlockExpression = uLambdaExpression.body as UBlockExpression
         aliveChecker.checkUserDataAlive(oldBlockExpression)
 
         val newLambda = with(uastElementFactory) {

@@ -25,7 +25,6 @@ import org.jetbrains.kotlin.load.java.JvmAnnotationNames.DOCUMENTED_ANNOTATION
 import org.jetbrains.kotlin.load.java.JvmAnnotationNames.REPEATABLE_ANNOTATION
 import org.jetbrains.kotlin.load.java.JvmAnnotationNames.RETENTION_ANNOTATION
 import org.jetbrains.kotlin.load.java.JvmAnnotationNames.TARGET_ANNOTATION
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 
 class JavaAnnotationsConversion(context: ConverterContext) : RecursiveConversion(context) {
     override fun applyToElement(element: JKTreeElement): JKTreeElement {
@@ -92,7 +91,7 @@ class JavaAnnotationsConversion(context: ConverterContext) : RecursiveConversion
     private fun JKAnnotation.convertSuppressAnnotation(): Boolean {
         val javaDiagnosticNames = arguments.singleOrNull()?.values() ?: return false
         val commonDiagnosticNames = javaDiagnosticNames.filter {
-            it.safeAs<JKLiteralExpression>()?.literal?.trim('"') in commonDiagnosticNames
+            (it as? JKLiteralExpression)?.literal?.trim('"') in commonDiagnosticNames
         }
         if (commonDiagnosticNames.isEmpty()) return false
         classSymbol = symbolProvider.provideClassSymbol("kotlin.Suppress")
@@ -107,8 +106,7 @@ class JavaAnnotationsConversion(context: ConverterContext) : RecursiveConversion
         }
 
     private fun JKAnnotationMemberValue.fieldAccessFqName(): String? =
-        (safeAs<JKQualifiedExpression>()?.selector ?: this)
-            .safeAs<JKFieldAccessExpression>()
+        (((this as? JKQualifiedExpression)?.selector ?: this) as? JKFieldAccessExpression)
             ?.identifier
             ?.fqName
 

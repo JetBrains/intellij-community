@@ -1,5 +1,4 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
-@file:OptIn(UnsafeCastFunction::class)
 
 package org.jetbrains.kotlin.idea.extensions
 
@@ -16,8 +15,6 @@ import org.jetbrains.kotlin.psi.KtDeclarationWithBody
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.psiUtil.getParentOfType
-import org.jetbrains.kotlin.utils.addToStdlib.UnsafeCastFunction
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 
 interface KotlinTestFrameworkProvider {
     companion object {
@@ -28,7 +25,7 @@ interface KotlinTestFrameworkProvider {
             var found: KtLightClass? = null
 
             for (declaration in file.declarations) {
-                val classOrObject = declaration.safeAs<KtClassOrObject>() ?: continue
+                val classOrObject = declaration as? KtClassOrObject ?: continue
                 val javaClass = classOrObject.toLightClass()
                 if (javaClass != null && predicate(javaClass)) {
                     if (found != null) {

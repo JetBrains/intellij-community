@@ -56,7 +56,6 @@ import org.jetbrains.kotlin.psi.KtTypeParameter
 import org.jetbrains.kotlin.psi.psiUtil.containingClass
 import org.jetbrains.kotlin.psi.psiUtil.isPrivate
 import org.jetbrains.kotlin.psi.psiUtil.visibilityModifierType
-import org.jetbrains.kotlin.utils.addToStdlib.safeAs
 
 internal object ChangeVisibilityFixFactories {
 
@@ -274,8 +273,7 @@ internal object ChangeVisibilityFixFactories {
     }
 
     internal fun KtExpression.containingDeclaration(): KtCallableDeclaration? {
-        val declaration = parentOfTypes(KtNamedFunction::class, KtProperty::class)
-            ?.safeAs<KtCallableDeclaration>()
+        val declaration = (parentOfTypes(KtNamedFunction::class, KtProperty::class) as? KtCallableDeclaration)
             ?.takeIf { it.hasModifier(KtTokens.INLINE_KEYWORD) }
         return declaration?.takeIf { it.name != null }
     }
