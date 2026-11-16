@@ -51,7 +51,10 @@ public class JavaAbiFilter implements ZipOutputBuilder {
         throw new RuntimeException(e);
       }
     }
-    else {
+    else { // not a class
+      if (FILTERING_MODE == JavaAbiClassFilter.Mode.IJAR_COMPLIANT) {
+        return; // only class bytecode entries are accepted in this mode
+      }
       myDelegate.putEntry(entryName, content);
     }
   }
@@ -73,6 +76,9 @@ public class JavaAbiFilter implements ZipOutputBuilder {
 
   private static byte @Nullable [] filterAbiJarContent(String entryName, byte[] content) {
     if (content == null || !entryName.endsWith(".class")) {
+      if (FILTERING_MODE == JavaAbiClassFilter.Mode.IJAR_COMPLIANT) {
+        return null; // only class bytecode entries are accepted in this mode
+      }
       if (entryName.endsWith(".java")) {
         // do not save annotation processors (AP)-produced sources in abi jar
         // AP generate sources that we must store somewhere during the compilation to give them back to javac, if it needs them.

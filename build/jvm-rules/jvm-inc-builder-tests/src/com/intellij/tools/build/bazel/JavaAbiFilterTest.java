@@ -88,8 +88,9 @@ public class JavaAbiFilterTest extends BazelIncBuildTest {
         }
         validateAbiFiltering(mode, outputNodes, toNodes(abiClasses));
       }
-      assertNestMembersPruned(outputClasses, abiClasses);
+      assertNestMembersPruned(mode, outputClasses, abiClasses);
       assertPrivateClassesAreRequired(mode, abiClasses);
+      assertEnumConstantBodiesAreRequired(mode, outputClasses, abiClasses);
     }
   }
 
@@ -119,20 +120,110 @@ public class JavaAbiFilterTest extends BazelIncBuildTest {
   private static void assertPrivateClassesAreRequired(JavaAbiClassFilter.Mode mode, Map<String, byte[]> abiClasses) throws IOException {
     assertTrue("[" + mode + "] the private class files must be in the ABI", abiClasses.keySet().containsAll(PRIVATE_LEAK_TARGETS));
 
-    String fullAbiErrors = compileConsumer(abiClasses);
+    String fullAbiErrors = compileConsumer(CONSUMER_SOURCE, abiClasses);
     assertNull("[" + mode + "] the consumer must compile against the full ABI, but got:\n" + fullAbiErrors, fullAbiErrors);
 
     Map<String, byte[]> withoutPrivate = new HashMap<>(abiClasses);
     for (String target : PRIVATE_LEAK_TARGETS) {
       withoutPrivate.remove(target);
     }
-    String errors = compileConsumer(withoutPrivate);
+    String errors = compileConsumer(CONSUMER_SOURCE, withoutPrivate);
     assertNotNull("[" + mode + "] the consumer must not compile when the ABI drops the private class files", errors);
     assertTrue("[" + mode + "] the compilation errors must name a private class:\n" + errors, errors.contains("Private"));
   }
 
+  /**
+   * Valid uses of the enums with constant bodies. Kind is abstract, so javac reads its permitted
+   * subclasses, the constant bodies, in the check that a switch over Shape is exhaustive.
+   */
+  private static final String ENUM_CONSUMER_SOURCE = """
+    package ppp;
+
+    class Consumer {
+      int switchByType(Shape shape) {
+        return switch (shape) {
+          case Kind kind -> kind.code();
+          case Dot dot -> 0;
+        };
+      }
+
+      int switchByConstant(Shape shape) {
+        return switch (shape) {
+          case Kind.A -> 1;
+          case Kind.B -> 2;
+          case Dot dot -> 0;
+        };
+      }
+
+      int switchByEnum(Kind kind, PublicClass.SampleEnum sample) {
+        int code = switch (kind) {
+          case A -> 1;
+          case B -> 2;
+        };
+        return switch (sample) {
+          case PLAIN -> code;
+          case BODY -> -code;
+        };
+      }
+
+      Object cast(Shape shape, PublicClass.SampleEnum sample) {
+        return shape instanceof Kind kind? (Comparable<Kind>)kind : (java.io.Serializable)sample;
+      }
+    }
+    """;
+
+  /**
+   * Each member is an invalid use of an enum with constant bodies. Such an enum class is sealed,
+   * so a cast between it and an unrelated interface is an error. javac reads the constant bodies
+   * in the check of the cast.
+   */
+  private static final List<String> INVALID_ENUM_USES = List.of(
+    "Object cast(Kind kind) { return (Runnable)kind; }",
+    "Object cast(PublicClass.SampleEnum sample) { return (Runnable)sample; }",
+    "boolean test(Kind kind) { return kind instanceof Runnable; }",
+    "boolean test(Runnable runnable) { return runnable instanceof Kind; }",
+    "int incompleteSwitch(Shape shape) { return switch (shape) { case Kind kind -> 1; }; }",
+    "int incompleteSwitch(Shape shape) { return switch (shape) { case Kind.A -> 1; case Dot dot -> 0; }; }",
+    "class Extended extends Kind {}"
+  );
+
+  private static final List<String> ENUM_CONSTANT_BODIES = List.of(
+    "ppp/Kind$1.class", "ppp/Kind$2.class", "ppp/PublicClass$SampleEnum$1.class");
+
+  /**
+   * Shows WHY an enum constant body stays in the ABI. An enum class with a constant body is sealed,
+   * and the bodies are its permitted subclasses. javac must give the same result against the ABI
+   * as against the output. A valid consumer does not compile when the ABI drops the class files
+   * of the bodies.
+   */
+  private static void assertEnumConstantBodiesAreRequired(
+    JavaAbiClassFilter.Mode mode, Map<String, byte[]> outputClasses, Map<String, byte[]> abiClasses
+  ) throws IOException {
+    assertTrue("[" + mode + "] the enum constant bodies must be in the ABI", abiClasses.keySet().containsAll(ENUM_CONSTANT_BODIES));
+
+    String outputErrors = compileConsumer(ENUM_CONSUMER_SOURCE, outputClasses);
+    assertNull("the consumer must compile against the output, but got:\n" + outputErrors, outputErrors);
+    String abiErrors = compileConsumer(ENUM_CONSUMER_SOURCE, abiClasses);
+    assertNull("[" + mode + "] the consumer must compile against the ABI, but got:\n" + abiErrors, abiErrors);
+
+    for (String use : INVALID_ENUM_USES) {
+      String source = "package ppp;\n\nclass Consumer {\n  " + use + "\n}\n";
+      String expectedErrors = compileConsumer(source, outputClasses);
+      assertNotNull("javac must reject the invalid use against the output: " + use, expectedErrors);
+      String actualErrors = compileConsumer(source, abiClasses);
+      assertEquals("[" + mode + "] the ABI must give the same errors as the output: " + use, expectedErrors, actualErrors);
+    }
+
+    Map<String, byte[]> withoutBodies = new HashMap<>(abiClasses);
+    for (String body : ENUM_CONSTANT_BODIES) {
+      withoutBodies.remove(body);
+    }
+    String errors = compileConsumer(ENUM_CONSUMER_SOURCE, withoutBodies);
+    assertNotNull("[" + mode + "] the consumer must not compile when the ABI drops the enum constant bodies", errors);
+  }
+
   /** Returns null when the source compiles against the given classes, or the error text otherwise. */
-  private static String compileConsumer(Map<String, byte[]> classpathClasses) throws IOException {
+  private static String compileConsumer(String sourceText, Map<String, byte[]> classpathClasses) throws IOException {
     Path dir = Files.createTempDirectory("abi-consumer");
     Path classpathJar = dir.resolve("abi.jar");
     try (ZipOutputStream zos = new ZipOutputStream(Files.newOutputStream(classpathJar))) {
@@ -152,7 +243,7 @@ public class JavaAbiFilterTest extends BazelIncBuildTest {
       JavaFileObject source = new SimpleJavaFileObject(URI.create("string:///ppp/Consumer.java"), JavaFileObject.Kind.SOURCE) {
         @Override
         public CharSequence getCharContent(boolean ignoreEncodingErrors) {
-          return CONSUMER_SOURCE;
+          return sourceText;
         }
       };
       try {
@@ -175,6 +266,12 @@ public class JavaAbiFilterTest extends BazelIncBuildTest {
     for (Difference.Change<JvmClass, JvmClass.Diff> change : diff.changed()) {
       JvmClass node = change.getPast();
       JvmClass abiNode = change.getNow();
+      if (mode == JavaAbiClassFilter.Mode.IJAR_COMPLIANT && isEnumConstantBody(node)) {
+        // in IJAR_COMPLIANT mode an enum constant body keeps no member: no source can name a member of it
+        assertABIFiltering("FIELDS", node.getFields(), abiNode.getFields(), (_, _) -> false);
+        assertABIFiltering("METHODS", node.getMethods(), abiNode.getMethods(), (_, _) -> false);
+        continue;
+      }
       // in VERIFIABLE_BYTECODE mode a visible enum keeps every method (real or stubbed) and its
       // synthetic fields, so the loaded enum class stays functional - see EnumMethodContainer
       boolean enumKeptWhole = mode == JavaAbiClassFilter.Mode.VERIFIABLE_BYTECODE && isEnum(node.getFlags().getValue());
@@ -188,6 +285,11 @@ public class JavaAbiFilterTest extends BazelIncBuildTest {
 
   private static boolean isEnum(int access) {
     return (access & Opcodes.ACC_ENUM) != 0;
+  }
+
+  /** JLS 8.9.1: the class body of an enum constant is an anonymous class. javac sets the enum flag on it. */
+  private static boolean isEnumConstantBody(JvmClass cls) {
+    return cls.isAnonymous() && isEnum(cls.getFlags().getValue());
   }
 
   private static boolean isSynthetic(int access) {
@@ -209,13 +311,39 @@ public class JavaAbiFilterTest extends BazelIncBuildTest {
   /**
    * A NestMembers name must denote a class file that stays in the ABI:
    * both modes prune the members whose class files the filter drops.
+   * The IJAR_COMPLIANT mode prunes more, like ijar: a name stays only when the kept part of the
+   * class names the member for another reason. In this test data such a member is a direct
+   * member class of the class, or a permitted subclass of it.
    */
-  private static void assertNestMembersPruned(Map<String, byte[]> classes, Map<String, byte[]> abiClasses) {
+  private static void assertNestMembersPruned(JavaAbiClassFilter.Mode mode, Map<String, byte[]> classes, Map<String, byte[]> abiClasses) {
     for (Map.Entry<String, byte[]> entry : abiClasses.entrySet()) {
       Set<String> expected = readNestMembers(classes.get(entry.getKey()));
       expected.removeIf(member -> !abiClasses.containsKey(member + ".class"));
-      assertEquals("NestMembers of " + entry.getKey() + " must list exactly the members whose class files stay in the ABI", expected, readNestMembers(entry.getValue()));
+      if (mode == JavaAbiClassFilter.Mode.IJAR_COMPLIANT) {
+        expected.retainAll(readDirectMembersAndPermittedSubclasses(classes.get(entry.getKey())));
+      }
+      assertEquals("[" + mode + "] NestMembers of " + entry.getKey() + " must list exactly the members that this mode keeps", expected, readNestMembers(entry.getValue()));
     }
+  }
+
+  private static Set<String> readDirectMembersAndPermittedSubclasses(byte[] classBytes) {
+    Set<String> names = new HashSet<>();
+    ClassReader reader = new FailSafeClassReader(classBytes);
+    String className = reader.getClassName();
+    reader.accept(new ClassVisitor(Opcodes.API_VERSION) {
+      @Override
+      public void visitInnerClass(String name, String outerName, String innerName, int access) {
+        if (className.equals(outerName)) {
+          names.add(name);
+        }
+      }
+
+      @Override
+      public void visitPermittedSubclass(String permittedSubclass) {
+        names.add(permittedSubclass);
+      }
+    }, ClassReader.SKIP_CODE | ClassReader.SKIP_FRAMES | ClassReader.SKIP_DEBUG);
+    return names;
   }
 
   private static Set<String> readNestMembers(byte[] classBytes) {
@@ -232,10 +360,14 @@ public class JavaAbiFilterTest extends BazelIncBuildTest {
   /**
    * Reflects the class file drop rules in JavaAbiClassFilter.filter: both modes drop only local
    * and anonymous classes and every class nested inside them at any depth. A named class stays
-   * regardless of its declared visibility.
+   * regardless of its declared visibility. An enum constant body is the one anonymous class that
+   * stays: it stays together with its enum class.
    * Adjust test expectations if this logic changes
    */
   private static boolean expectedClassRetained(JvmClass cls, Map<String, JvmClass> byName) {
+    if (isEnumConstantBody(cls)) {
+      return expectedClassRetained(byName.get(cls.getSuperFqName()), byName); // the enum class is the superclass of the body
+    }
     for (JvmClass c = cls; c != null; c = c.isInnerClass()? byName.get(c.getOuterFqName()) : null) {
       if (c.isLocal() || c.isAnonymous()) {
         return false;

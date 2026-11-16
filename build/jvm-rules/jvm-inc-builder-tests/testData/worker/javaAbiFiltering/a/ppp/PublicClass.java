@@ -28,6 +28,23 @@ public class PublicClass {
     return new LocalClass();
   }
 
+  public Object localEnum() {
+    enum LocalEnum {
+      BODY {
+      }
+    }
+    return LocalEnum.BODY;
+  }
+
+  public Object enumInAnonymousClass() {
+    return new Object() {
+      enum NestedEnum {
+        BODY {
+        }
+      }
+    };
+  }
+
   private interface PrivateHolder {
     final class PublicNested {
       private int hidden;
@@ -40,6 +57,8 @@ public class PublicClass {
   public enum SampleEnum {
     PLAIN,
     BODY {
+      private int hidden;
+
       void body() {
       }
     };

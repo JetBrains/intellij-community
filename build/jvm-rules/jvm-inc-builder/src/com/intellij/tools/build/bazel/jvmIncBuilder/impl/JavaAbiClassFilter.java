@@ -84,6 +84,8 @@ public class JavaAbiClassFilter extends ClassVisitor {
     // declared visibility: a kept file can still reference it through a supertype constant, a
     // PermittedSubclasses list, a member descriptor, a signature, or an annotation value, and
     // such a reference is not visible from the referenced class's own file (e.g. DateFormatUtil$CF).
+    // An enum constant body is the one anonymous class that stays, because the PermittedSubclasses
+    // list of its enum class names it. See InnerClassInfoContainer.belongsToAbi.
     if (!visitor.myAbiVisible) {
       return null;
     }
@@ -131,8 +133,25 @@ public class JavaAbiClassFilter extends ClassVisitor {
     return (access & (Opcodes.ACC_PUBLIC | Opcodes.ACC_PROTECTED | Opcodes.ACC_PRIVATE)) == 0;
   }
 
+  /**
+   * In IJAR_COMPLIANT mode an enum constant body keeps no member: the body is an anonymous class,
+   * so no source can name a member of it. In VERIFIABLE_BYTECODE mode the body follows the enum
+   * rules of that mode: the kept static initializer of its enum class calls its constructor.
+   */
+  private boolean isEnumConstantBodyWithoutMembers() {
+    if (myMode != Mode.IJAR_COMPLIANT) {
+      return false;
+    }
+    // the ClassReader visits the InnerClasses entries before the fields and the methods
+    InnerClassInfo self = myInnerClasses.find(myName);
+    return self != null && self.isEnumConstantBody();
+  }
+
   @Override
   public FieldVisitor visitField(int access, String name, String descriptor, String signature, Object value) {
+    if (isEnumConstantBodyWithoutMembers()) {
+      return null;
+    }
     // in VERIFIABLE_BYTECODE mode an enum also keeps its synthetic fields ($VALUES): the kept
     // real bodies of the default enum methods read them
     boolean keep = myMode == Mode.IJAR_COMPLIANT? isAbiVisible(access) : isAbiVisible(access) || isEnum && isSynthetic(access);
@@ -206,6 +225,9 @@ public class JavaAbiClassFilter extends ClassVisitor {
 
   @Override
   public MethodVisitor visitMethod(int access, String name, String descriptor, String signature, String[] exceptions) {
+    if (isEnumConstantBodyWithoutMembers()) {
+      return null;
+    }
     if (myMode == Mode.IJAR_COMPLIANT && "<clinit>".equals(name)) {
       // ijar always deletes the static initializer: it is never part of the compile-time API.
       // The VERIFIABLE_BYTECODE mode keeps it: as a stub for a regular class, and with the real
@@ -270,23 +292,32 @@ public class JavaAbiClassFilter extends ClassVisitor {
   }
 
   /**
-   * Emits the kept InnerClasses entries and the kept NestMembers names. The logic is shared by both modes.
+   * Emits the kept InnerClasses entries and the kept NestMembers names. The logic is shared by both modes,
+   * except that the IJAR_COMPLIANT mode prunes more NestMembers names.
    */
   private void emitInnerClassesAndNestMembers() {
     InnerClassInfo self = myInnerClasses.find(myName);
     if (self != null) {
-      myAbiVisible = myInnerClasses.isNameable(self);
+      myAbiVisible = myInnerClasses.belongsToAbi(self);
     }
 
     // A NestMembers name is a class constant, so a kept member must keep its InnerClasses entry
     // (JVMS §4.7.6). The filter drops the class files of local and anonymous members and of
     // everything nested inside them, so their NestMembers names are pruned together with the
     // files. The member's own InnerClasses entry in this class file is the evidence; a member
-    // without an entry is kept.
+    // without an entry is kept. The name of an enum constant body stays with its class file.
+    // The IJAR_COMPLIANT mode prunes more, like ijar: a name stays only when the kept part of
+    // this class names the member for another reason. Such a member is a direct member class of
+    // this class, or the reference set holds it. The VERIFIABLE_BYTECODE mode keeps the name of
+    // each member that stays, because the JVM reads the names at a private access inside a nest.
     List<String> keptNestMembers = new ArrayList<>();
     for (String member : myNestMembers) {
       InnerClassInfo cls = myInnerClasses.find(member);
-      if (cls == null || myInnerClasses.isNameable(cls)) {
+      boolean keep = cls == null || myInnerClasses.belongsToAbi(cls);
+      if (keep && myMode == Mode.IJAR_COMPLIANT) {
+        keep = myReferencedClasses.contains(member) || cls != null && Objects.equals(cls.outerName, myName);
+      }
+      if (keep) {
         keptNestMembers.add(member);
         myReferencedClasses.add(member);
       }
@@ -316,11 +347,12 @@ public class JavaAbiClassFilter extends ClassVisitor {
   }
 
   private boolean shouldKeep(@NotNull InnerClassInfo cls) {
-    if (cls.isLocal() || cls.isAnonymous()) {
+    // the entry of an anonymous class stays only together with its class file
+    if (cls.isLocal() || cls.isAnonymous() && !myInnerClasses.belongsToAbi(cls)) {
       return false;
     }
-    // a named direct child of this class stays even when unreferenced
-    return myReferencedClasses.contains(cls.name) || Objects.equals(cls.outerName, myName) || Objects.equals(cls.name, myName);
+    // a nameable direct child of this class stays even when unreferenced
+    return myReferencedClasses.contains(cls.name) || Objects.equals(cls.outerName, myName) && myInnerClasses.isNameable(cls) || Objects.equals(cls.name, myName);
   }
 
   @Override
@@ -580,6 +612,10 @@ public class JavaAbiClassFilter extends ClassVisitor {
     boolean isLocal() {
       return outerName == null && innerName != null; // JVMS 4.7.6: a local class is not a member of any class
     }
+
+    boolean isEnumConstantBody() {
+      return isAnonymous() && isEnum(access); // JLS 8.9.1: an anonymous class; javac sets the enum flag on it
+    }
   }
 
   private static final class InnerClassInfoContainer implements Iterable<InnerClassInfo> {
@@ -619,9 +655,9 @@ public class JavaAbiClassFilter extends ClassVisitor {
     /**
      * A class belongs to the ABI only when source code can name it: the class and every link of
      * its enclosing chain must be a named class. A local or an anonymous class is not nameable,
-     * cannot be extended, cannot be a permitted subclass, and cannot appear in a member's type,
+     * cannot be extended, and cannot appear in a member's type,
      * so nothing nested under it is reachable either. The chain comes from this class file's own
-     * InnerClasses entries.
+     * InnerClasses entries. The one exception is an enum constant body, see belongsToAbi.
      */
     boolean isNameable(@NotNull InnerClassInfo cls) {
       for (InnerClassInfo c = cls; c != null; c = getEnclosing(c)) {
@@ -630,6 +666,27 @@ public class JavaAbiClassFilter extends ClassVisitor {
         }
       }
       return true;
+    }
+
+    /**
+     * An enum constant body belongs to the ABI together with its enum class, although no source
+     * can name it. JLS 8.9 makes an enum class with such a body sealed, and the bodies are its
+     * permitted subclasses. A compiler that reads the PermittedSubclasses attribute of the enum
+     * class reads the class files of the bodies too. Every other class belongs to the ABI when
+     * it is nameable.
+     */
+    boolean belongsToAbi(@NotNull InnerClassInfo cls) {
+      if (!cls.isEnumConstantBody()) {
+        return isNameable(cls);
+      }
+      // JLS 13.1: the binary name of an anonymous class is the binary name of the class that
+      // immediately encloses it, then '$' and digits. The enum class encloses its constant body.
+      int enumNameEnd = cls.name.lastIndexOf('$');
+      if (enumNameEnd < 0) {
+        return false;
+      }
+      InnerClassInfo enumClass = find(cls.name.substring(0, enumNameEnd));
+      return enumClass == null || isNameable(enumClass); // an enum class without an entry is a top-level class
     }
   }
 }
