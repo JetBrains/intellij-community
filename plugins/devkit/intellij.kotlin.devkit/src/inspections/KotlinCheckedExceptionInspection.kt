@@ -20,6 +20,7 @@ import com.intellij.psi.impl.source.tree.LeafPsiElement
 import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.findParentOfType
+import com.intellij.util.containers.ContainerUtil
 import org.jetbrains.idea.devkit.kotlin.DevKitKotlinBundle
 import org.jetbrains.kotlin.analysis.api.KaExperimentalApi
 import org.jetbrains.kotlin.analysis.api.contracts.description.KaContractCallsInPlaceContractEffectDeclaration
@@ -63,7 +64,6 @@ import org.jetbrains.kotlin.psi.KtProperty
 import org.jetbrains.kotlin.psi.KtPsiFactory
 import org.jetbrains.kotlin.psi.KtTryExpression
 import org.jetbrains.kotlin.psi.KtValueArgument
-import org.jetbrains.kotlin.utils.addIfNotNull
 
 class KotlinCheckedExceptionInspection : AbstractKotlinInspection() {
   private class UncheckedExceptionsCachedValueProvider(private val element: KtCallExpression) : CachedValueProvider<Collection<AnnotationAndException>> {
@@ -397,7 +397,7 @@ private fun allSuperClasses(elementForScope: PsiElement, exceptionFqName: FqName
       .findClass(exceptionFqName.asString(), elementForScope.resolveScope)
       ?.superClass
   while (psiClass != null) {
-    superClassSet.addIfNotNull(psiClass.qualifiedName?.let(::FqName)?.maybeToKotlinFqName())
+    ContainerUtil.addIfNotNull(superClassSet, psiClass.qualifiedName?.let(::FqName)?.maybeToKotlinFqName())
     psiClass = psiClass.superClass
   }
   return superClassSet

@@ -97,7 +97,6 @@ import org.jetbrains.kotlin.psi.psiUtil.isTopLevelKtOrJavaMember
 import org.jetbrains.kotlin.psi.psiUtil.startOffset
 import org.jetbrains.kotlin.resolution.KtResolvableCall
 import org.jetbrains.kotlin.types.expressions.OperatorConventions
-import org.jetbrains.kotlin.utils.sure
 
 internal class KotlinFunctionCallUsage(
     element: KtCallElement,
@@ -469,7 +468,7 @@ internal class KotlinFunctionCallUsage(
             }
         }
 
-        val oldArgumentList = element.valueArgumentList.sure { "Argument list is expected: " + element.text }
+        val oldArgumentList = element.valueArgumentList ?: throw AssertionError("Argument list is expected: " + element.text)
         for (argument in replaceListPsiAndKeepDelimiters(changeInfo, oldArgumentList, newArgumentList) { arguments }.arguments) {
             if (argument.getArgumentExpression() == null) argument.delete()
         }

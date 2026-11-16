@@ -17,7 +17,6 @@ import org.jetbrains.kotlin.psi.KtExpression
 import org.jetbrains.kotlin.psi.KtIfExpression
 import org.jetbrains.kotlin.psi.KtPsiFactory
 import org.jetbrains.kotlin.psi.KtPsiUtil
-import org.jetbrains.kotlin.utils.sure
 
 class KotlinWithIfExpressionSurrounder(val withElse: Boolean) : KotlinExpressionSurrounder() {
     @OptIn(KaAllowAnalysisOnEdt::class)
@@ -41,9 +40,7 @@ class KotlinWithIfExpressionSurrounder(val withElse: Boolean) : KotlinExpression
         ) as KtExpression
 
         val ifExpression = KtPsiUtil.deparenthesizeOnce(replaceResult) as KtIfExpression
-        moveCaretToBlockCenter(context, updater, ifExpression.then.sure {
-            "Then branch should exist and be a block expression"
-        })
+        moveCaretToBlockCenter(context, updater, ifExpression.then ?: throw AssertionError("Then branch should exist and be a block expression"))
     }
 
     @NlsSafe

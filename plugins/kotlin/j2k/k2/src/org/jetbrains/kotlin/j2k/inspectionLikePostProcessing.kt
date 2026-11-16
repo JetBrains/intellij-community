@@ -14,7 +14,6 @@ import org.jetbrains.kotlin.j2k.InspectionLikeProcessingGroup.RangeFilterResult.
 import org.jetbrains.kotlin.j2k.InspectionLikeProcessingGroup.RangeFilterResult.SKIP
 import org.jetbrains.kotlin.psi.KtElement
 import org.jetbrains.kotlin.psi.KtFile
-import org.jetbrains.kotlin.utils.mapToIndex
 
 class InspectionLikeProcessingGroup(
     private val processings: List<InspectionLikeProcessing>
@@ -22,7 +21,7 @@ class InspectionLikeProcessingGroup(
     constructor(vararg processings: InspectionLikeProcessing) : this(processings.toList())
 
     private val processingsToPriorityMap: Map<InspectionLikeProcessing, Int> =
-        processings.mapToIndex()
+        processings.withIndex().associate { it.value to it.index }
 
     fun priority(processing: InspectionLikeProcessing): Int =
         processingsToPriorityMap.getValue(processing)

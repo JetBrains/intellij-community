@@ -4,6 +4,7 @@ package org.jetbrains.kotlin.idea.quickfix
 
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.project.Project
+import com.intellij.util.containers.ContainerUtil
 import org.jetbrains.kotlin.idea.base.resources.KotlinBundle
 import org.jetbrains.kotlin.idea.codeinsight.api.classic.quickfixes.KotlinQuickFixAction
 import org.jetbrains.kotlin.idea.refactoring.chooseContainer.chooseContainerElementIfNecessary
@@ -21,7 +22,6 @@ import org.jetbrains.kotlin.psi.KtLoopExpression
 import org.jetbrains.kotlin.psi.KtPsiFactory
 import org.jetbrains.kotlin.psi.createExpressionByPattern
 import org.jetbrains.kotlin.psi.psiUtil.parents
-import org.jetbrains.kotlin.utils.addIfNotNull
 
 sealed class CreateLabelFix(
     expression: KtLabelReferenceExpression
@@ -99,7 +99,7 @@ sealed class CreateLabelFix(
             for (expr in allExpressions) {
                 val parent = expr.parent
                 if (parent is KtLabeledExpression && parent.baseExpression == expr) {
-                    existingLabels.addIfNotNull(parent.getLabelName())
+                    ContainerUtil.addIfNotNull(existingLabels, parent.getLabelName())
                 }
             }
 

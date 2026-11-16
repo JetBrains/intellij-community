@@ -128,7 +128,6 @@ import org.jetbrains.kotlin.psi.psiUtil.isAncestor
 import org.jetbrains.kotlin.psi.psiUtil.isPrivate
 import org.jetbrains.kotlin.psi.psiUtil.visibilityModifierTypeOrDefault
 import org.jetbrains.kotlin.util.capitalizeDecapitalize.decapitalizeAsciiOnly
-import org.jetbrains.kotlin.utils.mapToIndex
 
 /**
  * This processing tries to convert functions that look like getters and setters
@@ -262,7 +261,7 @@ private object PropertiesDataCollector {
         val visited = Array(size) { false }
 
         val symbols = mapNotNull { it.symbol as? KaClassSymbol }
-        val symbolToIndex = symbols.mapToIndex()
+        val symbolToIndex = symbols.withIndex().associate { it.value to it.index }
         val outers = symbols.map { symbol ->
             symbol.superClassAndSuperInterfaces().mapNotNull { symbolToIndex[it] }
         }

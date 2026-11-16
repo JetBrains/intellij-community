@@ -10,7 +10,6 @@ import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.resolve.jvm.TopPackageNamesProvider
-import org.jetbrains.kotlin.utils.ifEmpty
 
 object KotlinPackageIndexUtils {
     private val falseValueProcessor = FileBasedIndex.ValueProcessor<Name?> { _, _ -> false }

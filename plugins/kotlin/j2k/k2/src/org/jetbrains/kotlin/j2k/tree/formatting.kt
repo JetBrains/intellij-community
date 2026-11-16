@@ -2,7 +2,8 @@
 
 package org.jetbrains.kotlin.j2k.tree
 
-import org.jetbrains.kotlin.utils.SmartList
+import com.intellij.util.SmartList
+
 
 class JKComment(val text: String, val indent: String? = null) {
     val isSingleLine: Boolean = text.isASingleLineComment()

@@ -35,6 +35,7 @@ import com.intellij.platform.workspace.storage.VersionedStorageChange
 import com.intellij.platform.workspace.storage.WorkspaceEntity
 import com.intellij.psi.PsiManager
 import com.intellij.testFramework.LightVirtualFile
+import com.intellij.util.containers.ContainerUtil
 import com.intellij.util.io.URLUtil
 import com.intellij.workspaceModel.ide.impl.legacyBridge.module.findModule
 import org.jetbrains.annotations.ApiStatus
@@ -51,8 +52,6 @@ import org.jetbrains.kotlin.idea.facet.isKotlinFacet
 import org.jetbrains.kotlin.idea.util.AbstractSingleFileModuleBeforeFileEventListener
 import org.jetbrains.kotlin.idea.workspaceModel.KotlinSettingsEntity
 import org.jetbrains.kotlin.psi.KtPlatformInterface
-import org.jetbrains.kotlin.utils.addIfNotNull
-import org.jetbrains.kotlin.utils.alwaysTrue
 import java.net.URL
 import java.util.regex.Pattern
 
@@ -99,7 +98,7 @@ class FirIdeModuleStateModificationService(val project: Project) : Disposable {
             @OptIn(KtPlatformInterface::class)
             object : BuiltinsVirtualFileProviderBaseImpl() {
                 override fun findVirtualFile(url: URL): VirtualFile {
-                    result.addIfNotNull(URLUtil.splitJarUrl(url.file)?.first)
+                    ContainerUtil.addIfNotNull(result, URLUtil.splitJarUrl(url.file)?.first)
                     return LightVirtualFile()
                 }
             }.getBuiltinVirtualFiles()
@@ -352,7 +351,7 @@ class FirIdeModuleStateModificationService(val project: Project) : Disposable {
     private fun <T : WorkspaceEntity> VersionedStorageChange.hasChangedModule(
         oldEntity: T?,
         newEntity: T?,
-        entityFilter: (T) -> Boolean = alwaysTrue(),
+        entityFilter: (T) -> Boolean = { true },
         moduleSelector: (T) -> ModuleEntity?,
     ): Boolean {
         val oldModule = oldEntity?.takeIf(entityFilter)?.let(moduleSelector)?.findModule(storageBefore)

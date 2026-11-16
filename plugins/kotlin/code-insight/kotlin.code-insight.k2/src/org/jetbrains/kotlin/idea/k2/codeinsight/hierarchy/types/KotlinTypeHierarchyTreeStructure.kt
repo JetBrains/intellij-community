@@ -4,6 +4,7 @@ package org.jetbrains.kotlin.idea.k2.codeinsight.hierarchy.types
 import com.intellij.ide.hierarchy.HierarchyNodeDescriptor
 import com.intellij.openapi.project.Project
 import com.intellij.psi.PsiElement
+import com.intellij.util.containers.ContainerUtil
 import org.jetbrains.kotlin.analysis.api.symbols.KaClassKind
 import org.jetbrains.kotlin.analysis.api.symbols.KaClassSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.namedClassSymbol
@@ -13,7 +14,6 @@ import org.jetbrains.kotlin.idea.base.resources.KotlinBundle
 import org.jetbrains.kotlin.idea.k2.codeinsight.hierarchy.types.KotlinTypeHierarchyNodeDescriptor.Companion.createTypeHierarchyDescriptor
 import org.jetbrains.kotlin.psi.KtClass
 import org.jetbrains.kotlin.psi.KtClassOrObject
-import org.jetbrains.kotlin.utils.addIfNotNull
 
 class KotlinTypeHierarchyTreeStructure(project: Project, aClass: KtClassOrObject, currentScopeType: String) :
     KotlinSubtypesHierarchyTreeStructure(project, buildHierarchyElement(project, aClass), currentScopeType) {
@@ -60,7 +60,7 @@ class KotlinTypeHierarchyTreeStructure(project: Project, aClass: KtClassOrObject
                         if (!superSymbols.add(currentClassSymbol)) {
                             break
                         }
-                        superClasses.addIfNotNull(currentClassSymbol.psi)
+                        ContainerUtil.addIfNotNull(superClasses, currentClassSymbol.psi)
                     }
                 }
                 superClasses.toTypedArray()

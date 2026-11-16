@@ -33,7 +33,6 @@ import org.jetbrains.kotlin.idea.inspections.runInspection
 import org.jetbrains.kotlin.idea.maven.inspections.KotlinMavenPluginPhaseInspection
 import org.jetbrains.kotlin.idea.test.KotlinTestUtils
 import org.jetbrains.kotlin.idea.test.TestMetadataUtil
-import org.jetbrains.kotlin.utils.keysToMap
 import org.junit.jupiter.api.Assertions
 import java.io.File
 
@@ -111,7 +110,7 @@ abstract class AbstractKotlinMavenInspectionTest(
             .orEmpty()
             .sortedBy { it.name }
 
-        val rangesToFixFiles: Map<File, IntRange> = fixFiles.keysToMap { file ->
+        val rangesToFixFiles: Map<File, IntRange> = fixFiles.associateWith { file ->
             val fixFileName = file.name
             val fixRangeStr = fixFileName.substringBeforeLast('.').substringAfterLast('.')
             val numbers = fixRangeStr.split('-').map { it.toInt() }

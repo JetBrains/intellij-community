@@ -27,7 +27,6 @@ import org.jetbrains.kotlin.idea.codeInsight.postfix.KotlinPostfixTemplatesBundl
 import org.jetbrains.kotlin.idea.imports.ImportMapper
 import org.jetbrains.kotlin.name.StandardClassIds
 import org.jetbrains.kotlin.psi.KtExpression
-import org.jetbrains.kotlin.utils.addIfNotNull
 
 @ApiStatus.Internal
 interface KotlinPostfixTemplateExpressionCondition : PostfixTemplateExpressionCondition<KtExpression> {
@@ -58,11 +57,11 @@ interface KotlinPostfixTemplateExpressionCondition : PostfixTemplateExpressionCo
             val ownSymbol = symbol
             // Add the FQN of the symbol itself
             val ownFqName = ownSymbol?.importableFqName
-            addIfNotNull(ownFqName?.asString())
+            ownFqName?.asString()?.let { add(it) }
 
             // If the symbol is a typealias, also add the FQN of the expanded symbol
             val expandedSymbol = expandedSymbol
-            addIfNotNull(expandedSymbol?.importableFqName?.asString())
+            expandedSymbol?.importableFqName?.asString()?.let { add(it) }
             if (ownFqName == null) return@buildSet
 
             // In case the symbol is a Kotlin type alias of some Java class (or vice versa),
@@ -70,11 +69,11 @@ interface KotlinPostfixTemplateExpressionCondition : PostfixTemplateExpressionCo
 
             // Java alias -> Kotlin
             val mappedFqName = ImportMapper.findCorrespondingKotlinFqName(ownFqName, apiVersion)
-            addIfNotNull(mappedFqName?.asString())
+            mappedFqName?.asString()?.let { add(it) }
 
             // Kotlin alias -> Java
             val mappedJavaFqName = JavaToKotlinClassMap.mapKotlinToJava(ownFqName.toUnsafe())
-            addIfNotNull(mappedJavaFqName?.asFqNameString())
+            mappedJavaFqName?.asFqNameString()?.let { add(it) }
         }
 
         override fun value(expr: KtExpression): Boolean {

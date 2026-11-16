@@ -60,7 +60,6 @@ import org.jetbrains.kotlin.psi.KtParameter
 import org.jetbrains.kotlin.psi.KtPrimaryConstructor
 import org.jetbrains.kotlin.psi.KtProperty
 import org.jetbrains.kotlin.psi.KtPsiFactory
-import org.jetbrains.kotlin.utils.sure
 import org.junit.internal.runners.JUnit38ClassRunner
 import org.junit.runner.RunWith
 import java.io.File
@@ -383,7 +382,7 @@ public @interface NotNull {
             configureFiles()
 
             val targetElement = TargetElementUtil.findTargetElement(editor, ELEMENT_NAME_ACCEPTED or REFERENCED_ELEMENT_ACCEPTED)
-            val targetMethod = (targetElement as? PsiMethod).sure { "<caret> is not on method name" }
+            val targetMethod = targetElement as? PsiMethod ?: throw AssertionError("<caret> is not on method name")
 
             JavaRefactoringConfiguration(targetMethod).apply { configure() }.createProcessor().run()
 

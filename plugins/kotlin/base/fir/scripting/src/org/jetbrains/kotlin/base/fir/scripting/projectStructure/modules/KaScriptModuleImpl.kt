@@ -19,7 +19,6 @@ import org.jetbrains.kotlin.idea.core.script.getVirtualFile
 import org.jetbrains.kotlin.idea.core.script.modules.KotlinScriptEntity
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.scripting.resolve.resolvedImportScripts
-import org.jetbrains.kotlin.utils.addIfNotNull
 import org.jetbrains.kotlin.utils.exceptions.errorWithAttachment
 import org.jetbrains.kotlin.utils.exceptions.withVirtualFileEntry
 import kotlin.script.experimental.api.ScriptCompilationConfiguration
@@ -57,7 +56,7 @@ internal class KaScriptModuleImpl(
     override val directFriendDependencies: List<KaModule> by lazy(LazyThreadSafetyMode.PUBLICATION) {
         buildList {
             kotlinScriptEntity?.relatedModuleIds?.forEach {
-                addIfNotNull(it.toKaSourceModuleForProduction(project))
+                it.toKaSourceModuleForProduction(project)?.let { module -> add(module) }
             }
 
             importedScriptUrls.mapNotNull { it.virtualFile }.forEach {
@@ -118,6 +117,6 @@ internal class KaScriptModuleImpl(
 
         addAll(libraryDependencies)
 
-        addIfNotNull(kotlinScriptEntity?.sdkId?.toKaLibraryModule(project))
+        kotlinScriptEntity?.sdkId?.toKaLibraryModule(project)?.let { add(it) }
     }
 }

@@ -21,7 +21,6 @@ import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.KtProperty
 import org.jetbrains.kotlin.psi.KtStringTemplateExpression
 import org.jetbrains.kotlin.resolve.calls.util.getCalleeExpressionIfAny
-import org.jetbrains.kotlin.utils.mapToSetOrEmpty
 import java.nio.file.Path
 import kotlin.io.path.name
 
@@ -187,7 +186,7 @@ internal enum class ResourceType(val typeName: String, val resourceName: String,
     fun fromAccessor(name: String): ResourceType =
       entries.firstOrNull { it.accessorName.equals(name, ignoreCase = true) } ?: error("Unknown resource type: '$name'.")
 
-    val KNOWN_RESOURCE_NAMES: Set<String> = entries.mapToSetOrEmpty { it.resourceName }
+    val KNOWN_RESOURCE_NAMES: Set<String> = entries.mapTo(mutableSetOf()) { it.resourceName }.ifEmpty { emptySet() }
 
     val stringEntries = entries.filter { it.isStringType }
   }

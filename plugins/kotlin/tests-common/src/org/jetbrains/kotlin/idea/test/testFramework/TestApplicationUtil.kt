@@ -4,7 +4,6 @@ package org.jetbrains.kotlin.idea.test.testFramework
 
 import com.intellij.openapi.application.Application
 import com.intellij.openapi.application.ApplicationManager
-import org.jetbrains.kotlin.utils.rethrow
 import java.lang.reflect.Field
 
 fun resetApplicationToNull(old: Application?) {
@@ -18,6 +17,6 @@ fun resetApplicationToNull() {
         ourApplicationField.setAccessible(true)
         ourApplicationField.set(null, null)
     } catch (e: Exception) {
-        throw rethrow(e)
+        throw e
     }
 }

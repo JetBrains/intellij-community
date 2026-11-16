@@ -40,7 +40,6 @@ import org.jetbrains.kotlin.scripting.resolve.VirtualFileScriptSource
 import org.jetbrains.kotlin.scripting.resolve.adjustByDefinition
 import org.jetbrains.kotlin.scripting.resolve.getScriptCollectedData
 import org.jetbrains.kotlin.scripting.resolve.refineScriptCompilationConfiguration
-import org.jetbrains.kotlin.utils.addIfNotNull
 import java.io.File
 import java.nio.file.Path
 import java.nio.file.Path.of
@@ -123,7 +122,7 @@ private fun getRelatedModules(
     contentRootIndex: MutablePrefixTreeMap<Path, ModuleId>
 ): Iterable<ModuleId> {
     return buildSet {
-        addIfNotNull(sourceRootIndex.getAncestorValues(model.virtualFile.toNioPath()).lastOrNull())
+        sourceRootIndex.getAncestorValues(model.virtualFile.toNioPath()).lastOrNull()?.let { add(it) }
         model.sourcePath.mapNotNullTo(this) { contentRootIndex.getAncestorValues(of(it)).lastOrNull() }
         
         if (model.classpathModel != null) {

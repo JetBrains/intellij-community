@@ -14,6 +14,7 @@ import com.intellij.platform.workspace.jps.entities.ModuleDependency
 import com.intellij.platform.workspace.jps.entities.ModuleDependencyItem
 import com.intellij.platform.workspace.jps.entities.ModuleSourceDependency
 import com.intellij.platform.workspace.jps.entities.SdkDependency
+import com.intellij.util.containers.ContainerUtil
 import org.jetbrains.kotlin.analysis.api.projectStructure.KaModule
 import org.jetbrains.kotlin.analysis.api.projectStructure.KaSourceModule
 import org.jetbrains.kotlin.caches.project.cacheByClass
@@ -30,7 +31,6 @@ import org.jetbrains.kotlin.idea.base.projectStructure.toKaLibraryModules
 import org.jetbrains.kotlin.idea.base.projectStructure.toKaSourceModule
 import org.jetbrains.kotlin.idea.base.projectStructure.toKaSourceModuleForProduction
 import org.jetbrains.kotlin.idea.base.projectStructure.toKaSourceModuleForTest
-import org.jetbrains.kotlin.utils.addIfNotNull
 import org.jetbrains.kotlin.utils.closure
 import com.intellij.openapi.module.Module as OpenapiModule
 
@@ -113,9 +113,9 @@ internal class KaSourceModuleDependenciesProvider(private val project: Project) 
                 projectStructureProviderCache.getCacheSdkAndLibrariesTracker()
             ) {
                 val result = linkedSetOf<KaModule>()
-                result.addIfNotNull(openapiModule.toKaSourceModuleForProduction())
+                ContainerUtil.addIfNotNull(result, openapiModule.toKaSourceModuleForProduction())
                 TestModuleProperties.getInstance(openapiModule).productionModule?.let {
-                    result.addIfNotNull(it.toKaSourceModuleForProduction())
+                    ContainerUtil.addIfNotNull(result, it.toKaSourceModuleForProduction())
                 }
                 result.addAll(result.closure { dependency ->
                     if (dependency is KaSourceModule) {
@@ -134,7 +134,7 @@ internal class KaSourceModuleDependenciesProvider(private val project: Project) 
                     val originalModuleHasTestRoot = openapiModule.toKaSourceModuleForTest() != null
                     if (originalModuleHasTestRoot) {
                         // we should consider `testFixture` as an additional visible module for test sources
-                        result.addIfNotNull(additionalVisibleModule.toKaSourceModuleForTest())
+                        ContainerUtil.addIfNotNull(result, additionalVisibleModule.toKaSourceModuleForTest())
                     }
                 }
                 result.ifEmpty { emptySet() }
@@ -210,7 +210,7 @@ internal class KaSourceModuleDependenciesProvider(private val project: Project) 
     private fun ModuleDependency.collectKaModuleWithoutExported(kind: KaSourceModuleKind, to: MutableCollection<KaModule>) {
         when (scope) {
             DependencyScope.COMPILE, DependencyScope.PROVIDED -> {
-                to.addIfNotNull(module.toKaSourceModule(project, KaSourceModuleKind.PRODUCTION))
+                ContainerUtil.addIfNotNull(to, module.toKaSourceModule(project, KaSourceModuleKind.PRODUCTION))
 
                 val dependsOnTest = when (kind) {
                     KaSourceModuleKind.PRODUCTION -> productionOnTest
@@ -218,14 +218,14 @@ internal class KaSourceModuleDependenciesProvider(private val project: Project) 
                 }
 
                 if (dependsOnTest) {
-                    to.addIfNotNull(module.toKaSourceModule(project, KaSourceModuleKind.TEST))
+                    ContainerUtil.addIfNotNull(to, module.toKaSourceModule(project, KaSourceModuleKind.TEST))
                 }
             }
 
             DependencyScope.TEST -> {
                 if (kind == KaSourceModuleKind.TEST) {
-                    to.addIfNotNull(module.toKaSourceModule(project, KaSourceModuleKind.PRODUCTION))
-                    to.addIfNotNull(module.toKaSourceModule(project, KaSourceModuleKind.TEST))
+                    ContainerUtil.addIfNotNull(to, module.toKaSourceModule(project, KaSourceModuleKind.PRODUCTION))
+                    ContainerUtil.addIfNotNull(to, module.toKaSourceModule(project, KaSourceModuleKind.TEST))
                 }
             }
 

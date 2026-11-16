@@ -18,7 +18,6 @@ import org.jetbrains.kotlin.psi.KtClass
 import org.jetbrains.kotlin.psi.KtElement
 import org.jetbrains.kotlin.psi.KtNamedDeclaration
 import org.jetbrains.kotlin.psi.KtProperty
-import org.jetbrains.kotlin.utils.keysToMap
 import javax.swing.JLabel
 import javax.swing.JPanel
 
@@ -36,7 +35,7 @@ open class KotlinGenerateEqualsWizard(
     needHashCode: Boolean,
     memberInfos: List<KotlinMemberInfo.Declaration> = properties.map { createMemberInfo(it) },
     membersToHashCode: HashMap<KtNamedDeclaration, out KotlinMemberInfo.Declaration> =
-        LinkedHashMap(properties.keysToMap { createMemberInfo(it) })
+        LinkedHashMap(properties.associateWith { createMemberInfo(it) })
 ) : AbstractGenerateEqualsWizard<KtClass, KtElement, KotlinMemberInfo.Declaration>(
     project, BuilderImpl(klass, needEquals, needHashCode, memberInfos, membersToHashCode),
 ) {

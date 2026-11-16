@@ -10,6 +10,7 @@ import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Key
+import com.intellij.util.SmartList
 import org.jdom.Element
 import org.jdom.Text
 import org.jetbrains.idea.maven.importing.MavenApplicableConfigurator
@@ -37,8 +38,6 @@ import org.jetbrains.kotlin.platform.impl.JsIdePlatformKind
 import org.jetbrains.kotlin.platform.impl.JvmIdePlatformKind
 import org.jetbrains.kotlin.platform.impl.isCommon
 import org.jetbrains.kotlin.platform.isCommon
-import org.jetbrains.kotlin.utils.SmartList
-import org.jetbrains.kotlin.utils.addIfNotNull
 import java.io.File
 import java.lang.ref.WeakReference
 
@@ -128,7 +127,7 @@ open class KotlinMavenImporter : MavenApplicableConfigurator(KOTLIN_PLUGIN_GROUP
 
                     is Element -> {
                         if (argElement.name == "arg") {
-                            addIfNotNull(argElement.text)
+                            argElement.text?.let { add(it) }
                         }
                     }
                 }

@@ -8,6 +8,7 @@ import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiIdentifier
 import com.intellij.psi.PsiNameValuePair
 import com.intellij.psi.PsiVariable
+import com.intellij.util.SmartList
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.NotNull
 import org.jetbrains.annotations.Nullable
@@ -28,7 +29,6 @@ import org.jetbrains.kotlin.psi.KtProperty
 import org.jetbrains.kotlin.psi.KtTypeReference
 import org.jetbrains.kotlin.psi.KtUserType
 import org.jetbrains.kotlin.psi.KtVariableDeclaration
-import org.jetbrains.kotlin.utils.SmartList
 import org.jetbrains.uast.UAnchorOwner
 import org.jetbrains.uast.UAnnotation
 import org.jetbrains.uast.UElement

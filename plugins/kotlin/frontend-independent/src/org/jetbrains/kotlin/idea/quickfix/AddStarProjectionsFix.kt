@@ -7,7 +7,6 @@ import org.jetbrains.kotlin.idea.base.resources.KotlinBundle
 import org.jetbrains.kotlin.idea.codeinsight.api.applicable.intentions.KotlinPsiUpdateModCommandAction
 import org.jetbrains.kotlin.psi.KtPsiFactory
 import org.jetbrains.kotlin.psi.KtUserType
-import org.jetbrains.kotlin.utils.sure
 
 class AddStarProjectionsFix(
     element: KtUserType,
@@ -22,7 +21,7 @@ class AddStarProjectionsFix(
         assert(element.typeArguments.isEmpty())
         val typeString = StarProjectionUtils.getTypeNameAndStarProjectionsString(element.text, argumentCount)
         val psiFactory = KtPsiFactory(context.project)
-        val replacement = psiFactory.createType(typeString).typeElement.sure { "No type element after parsing $typeString" }
+        val replacement = psiFactory.createType(typeString).typeElement ?: throw AssertionError("No type element after parsing $typeString")
         element.replace(replacement)
     }
 

@@ -3,6 +3,7 @@ package org.jetbrains.kotlin.idea.refactoring.inline.codeInliner
 
 import com.intellij.psi.SmartPsiElementPointer
 import com.intellij.psi.util.parentOfType
+import com.intellij.util.containers.ContainerUtil
 import org.jetbrains.kotlin.idea.base.psi.AddLabelUtil.getExistingLabelName
 import org.jetbrains.kotlin.idea.base.psi.AddLabelUtil.getUniqueLabelName
 import org.jetbrains.kotlin.idea.base.util.reformat
@@ -31,7 +32,6 @@ import org.jetbrains.kotlin.psi.psiUtil.forEachDescendantOfType
 import org.jetbrains.kotlin.psi.psiUtil.getParentOfType
 import org.jetbrains.kotlin.psi.psiUtil.getStrictParentOfType
 import org.jetbrains.kotlin.psi.unpackFunctionLiteral
-import org.jetbrains.kotlin.utils.addIfNotNull
 
 abstract class AbstractInlinePostProcessor {
 
@@ -153,7 +153,7 @@ abstract class AbstractInlinePostProcessor {
         })
         val groupsByToken = buildMap {
             for ((element, token) in markedElements) {
-                getOrPut(token) { mutableListOf() }.addIfNotNull(element)
+                ContainerUtil.addIfNotNull(getOrPut(token) { mutableListOf() }, element)
             }
         }
         for (labelingCandidates in groupsByToken.values) {

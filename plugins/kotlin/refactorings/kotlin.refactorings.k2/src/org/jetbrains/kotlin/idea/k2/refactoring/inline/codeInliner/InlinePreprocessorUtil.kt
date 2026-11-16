@@ -97,7 +97,6 @@ import org.jetbrains.kotlin.psi.psiUtil.isNull
 import org.jetbrains.kotlin.psi.psiUtil.parameterIndex
 import org.jetbrains.kotlin.psi.unpackFunctionLiteral
 import org.jetbrains.kotlin.resolve.ImportPath
-import org.jetbrains.kotlin.utils.sure
 
 @OptIn(KaAllowAnalysisFromWriteAction::class, KaAllowAnalysisOnEdt::class)
 fun fullyExpandCall(
@@ -211,9 +210,8 @@ internal fun specifyFunctionLiteralTypesExplicitly(codeToInline: MutableCodeToIn
         val parameterString = analyze(functionLiteralExpression) { getExplicitLambdaSignature(functionLiteralExpression) }
         if (!parameterString.isNullOrEmpty()) {
             codeToInline.addPostInsertionAction(mainExpression) { inlinedExpression ->
-                val lambdaExpr = inlinedExpression.unpackFunctionLiteral(true).sure {
-                    "can't find function literal expression for " + inlinedExpression.text
-                }
+                val lambdaExpr = inlinedExpression.unpackFunctionLiteral(true)
+                    ?: throw AssertionError("can't find function literal expression for " + inlinedExpression.text)
                 specifyExplicitLambdaSignature(lambdaExpr, parameterString)
             }
         }

@@ -10,6 +10,7 @@ import com.intellij.psi.PsiMethod
 import com.intellij.psi.PsiNameIdentifierOwner
 import com.intellij.psi.PsiParameter
 import com.intellij.psi.PsiTypes
+import com.intellij.util.containers.ContainerUtil
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.kotlin.asJava.elements.KtLightElement
 import org.jetbrains.kotlin.asJava.elements.KtLightMethod
@@ -31,7 +32,6 @@ import org.jetbrains.kotlin.psi.KtTypeReference
 import org.jetbrains.kotlin.psi.psiUtil.containingClassOrObject
 import org.jetbrains.kotlin.psi.psiUtil.getParentOfType
 import org.jetbrains.kotlin.psi.psiUtil.quoteIfNeeded
-import org.jetbrains.kotlin.utils.addIfNotNull
 import org.jetbrains.uast.UAnchorOwner
 import org.jetbrains.uast.UAnnotation
 import org.jetbrains.uast.UElement
@@ -165,7 +165,7 @@ open class KotlinUMethod(
             if (currentMethodParameter?.name == uParam.name) {
                 callArguments.add(currentMethodParameter.name)
             } else {
-                callArguments.addIfNotNull(uParam.uastInitializer?.sourcePsi?.text)
+                ContainerUtil.addIfNotNull(callArguments, uParam.uastInitializer?.sourcePsi?.text)
             }
         }
         val trampolineText =

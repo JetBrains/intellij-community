@@ -8,6 +8,7 @@ import com.intellij.psi.PsiElement
 import com.intellij.refactoring.RefactoringBundle
 import com.intellij.refactoring.memberPullUp.PullUpProcessor
 import com.intellij.refactoring.util.CommonRefactoringUtil
+import com.intellij.util.containers.ContainerUtil
 import org.jetbrains.kotlin.analysis.api.KaSession
 import org.jetbrains.kotlin.analysis.api.rendering.KaRenderer
 import org.jetbrains.kotlin.analysis.api.session.analyze
@@ -53,7 +54,6 @@ import org.jetbrains.kotlin.psi.psiUtil.getStrictParentOfType
 import org.jetbrains.kotlin.psi.psiUtil.parentsWithSelf
 import org.jetbrains.kotlin.psi.psiUtil.quoteIfNeeded
 import org.jetbrains.kotlin.psi.psiUtil.startOffset
-import org.jetbrains.kotlin.utils.addIfNotNull
 
 internal class K2ExtractSuperRefactoring : KotlinExtractSuperRefactoring {
     override fun performRefactoring(extractInfo: ExtractSuperInfo) {
@@ -151,7 +151,7 @@ private fun collectTypeParameters(
     if (into.add(refTarget)) {
         refTarget.accept(object : KtTreeVisitorVoid() {
             override fun visitSimpleNameExpression(expression: KtSimpleNameExpression) {
-                into.addIfNotNull(expression.mainReference.resolve() as? KtTypeParameter)
+                ContainerUtil.addIfNotNull(into, expression.mainReference.resolve() as? KtTypeParameter)
             }
         })
     }

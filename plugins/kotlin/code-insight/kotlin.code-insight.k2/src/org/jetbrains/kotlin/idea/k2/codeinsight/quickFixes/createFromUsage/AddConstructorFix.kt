@@ -23,7 +23,6 @@ import org.jetbrains.kotlin.psi.KtClass
 import org.jetbrains.kotlin.psi.KtPrimaryConstructor
 import org.jetbrains.kotlin.psi.KtPsiFactory
 import org.jetbrains.kotlin.psi.KtSuperTypeCallEntry
-import org.jetbrains.kotlin.utils.addIfNotNull
 
 private val EMPTY_THIS_DELEGATION_CALL: String = "${KtTokens.THIS_KEYWORD}()"
 
@@ -130,7 +129,7 @@ private fun renderDelegationCall(
 
     val availableArgNames = buildSet {
         request.expectedParameters.map { expectedParameter ->
-            addIfNotNull(expectedParameter.semanticNames.firstOrNull())
+            expectedParameter.semanticNames.firstOrNull()?.let { add(it) }
         }
     }
 

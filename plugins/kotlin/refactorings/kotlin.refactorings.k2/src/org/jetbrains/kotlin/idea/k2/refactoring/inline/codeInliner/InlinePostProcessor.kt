@@ -4,6 +4,7 @@ package org.jetbrains.kotlin.idea.k2.refactoring.inline.codeInliner
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.psi.SmartPsiElementPointer
+import com.intellij.util.containers.ContainerUtil
 import org.jetbrains.kotlin.analysis.api.resolution.function
 import org.jetbrains.kotlin.analysis.api.resolution.resolveSuccessfulCall
 import org.jetbrains.kotlin.analysis.api.resolution.resolveSuccessfulSymbol
@@ -52,7 +53,6 @@ import org.jetbrains.kotlin.psi.psiUtil.collectDescendantsOfType
 import org.jetbrains.kotlin.psi.psiUtil.forEachDescendantOfType
 import org.jetbrains.kotlin.psi.psiUtil.referenceExpression
 import org.jetbrains.kotlin.resolve.ArrayFqNames.ARRAY_CALL_FQ_NAMES
-import org.jetbrains.kotlin.utils.addIfNotNull
 
 object InlinePostProcessor: AbstractInlinePostProcessor() {
     override fun canMoveLambdaOutsideParentheses(expr: KtCallExpression): Boolean {
@@ -259,7 +259,7 @@ object InlinePostProcessor: AbstractInlinePostProcessor() {
         element.forEachDescendantOfType<KtValueArgument> {
             if (it.getCopyableUserData(MAKE_ARGUMENT_NAMED_KEY) != null && !it.isNamed()) {
                 val callExpression = (it.parent as? KtValueArgumentList)?.parent as? KtCallExpression
-                callsToProcess.addIfNotNull(callExpression)
+                ContainerUtil.addIfNotNull(callsToProcess, callExpression)
             }
         }
 

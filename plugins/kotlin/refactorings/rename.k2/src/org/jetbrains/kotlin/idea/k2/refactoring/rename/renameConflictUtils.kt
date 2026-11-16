@@ -11,6 +11,7 @@ import com.intellij.psi.search.searches.MethodReferencesSearch
 import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.usageView.UsageInfo
+import com.intellij.util.containers.ContainerUtil
 import org.jetbrains.kotlin.analysis.api.KaSession
 import org.jetbrains.kotlin.analysis.api.expressions.expressionType
 import org.jetbrains.kotlin.analysis.api.resolution.KaExplicitReceiverValue
@@ -60,7 +61,6 @@ import org.jetbrains.kotlin.psi.KtValueArgumentName
 import org.jetbrains.kotlin.psi.createExpressionByPattern
 import org.jetbrains.kotlin.psi.psiUtil.getQualifiedElementSelector
 import org.jetbrains.kotlin.psi.psiUtil.getStrictParentOfType
-import org.jetbrains.kotlin.utils.addIfNotNull
 
 fun checkClassNameShadowing(
     declaration: KtClassLikeDeclaration,
@@ -160,14 +160,14 @@ fun checkCallableShadowing(
             val resolvedSymbol = resolveCall?.symbol
             if (resolvedSymbol is KaSyntheticJavaPropertySymbol) {
                 val getter = resolvedSymbol.javaGetterSymbol.psi
-                externalDeclarations.addIfNotNull(getter)
-                externalDeclarations.addIfNotNull(resolvedSymbol.javaSetterSymbol?.psi)
+                ContainerUtil.addIfNotNull(externalDeclarations, getter)
+                ContainerUtil.addIfNotNull(externalDeclarations, resolvedSymbol.javaSetterSymbol?.psi)
                 getter
             } else {
                 val element = resolvedSymbol?.psi
                     //callable references are ignored now by resolveCallOld() in AA, thus they require separate treatment here
                     ?: (copyCallExpression as? KtCallableReferenceExpression)?.callableReference?.mainReference?.resolve()
-                externalDeclarations.addIfNotNull(element)
+                ContainerUtil.addIfNotNull(externalDeclarations, element)
                 element
             }
         }

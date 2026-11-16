@@ -19,6 +19,7 @@ import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.JavaPsiFacade
 import com.intellij.psi.search.GlobalSearchScope
+import com.intellij.util.containers.ContainerUtil
 import com.intellij.util.concurrency.AppExecutorUtil
 import org.jetbrains.kotlin.idea.core.script.definition.loadDefinitionsFromTemplates
 import org.jetbrains.kotlin.idea.core.script.scriptingDebugLog
@@ -29,7 +30,6 @@ import org.jetbrains.kotlin.idea.core.script.settings.parsedClasspath
 import org.jetbrains.kotlin.scripting.definitions.ScriptDefinitionProvider
 import org.jetbrains.kotlin.scripting.definitions.SCRIPT_DEFINITION_MARKERS_EXTENSION_WITH_DOT
 import org.jetbrains.kotlin.scripting.definitions.SCRIPT_DEFINITION_MARKERS_PATH
-import org.jetbrains.kotlin.utils.addIfNotNull
 import java.nio.file.Path
 import kotlin.io.path.absolutePathString
 import kotlin.script.experimental.api.ScriptEvaluationConfiguration
@@ -122,7 +122,7 @@ class DefinitionFromDependenciesProvider(val project: Project) : ScriptDefinitio
                 val module = projectFileIndex.getModuleForFile(classFile) ?: continue
                 for (virtualFile in OrderEnumerator.orderEntries(module).withoutSdk().productionOnly().classes().usingCache().roots) {
                     val localVirtualFile = VfsUtil.getLocalFile(virtualFile)
-                    classpath.addIfNotNull(localVirtualFile.fileSystem.getNioPath(localVirtualFile))
+                    ContainerUtil.addIfNotNull(classpath, localVirtualFile.fileSystem.getNioPath(localVirtualFile))
                 }
             }
             classpath.map { it.absolutePathString() }

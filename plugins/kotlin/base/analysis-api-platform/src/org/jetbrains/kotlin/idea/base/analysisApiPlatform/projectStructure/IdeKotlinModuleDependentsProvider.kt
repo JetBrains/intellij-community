@@ -33,7 +33,6 @@ import org.jetbrains.kotlin.idea.base.projectStructure.symbolicId
 import org.jetbrains.kotlin.idea.base.projectStructure.toKaSourceModuleForTest
 import org.jetbrains.kotlin.idea.base.projectStructure.toKaSourceModules
 import org.jetbrains.kotlin.utils.KotlinExceptionWithAttachments
-import org.jetbrains.kotlin.utils.addIfNotNull
 
 /**
  * [IdeKotlinModuleDependentsProvider] provides [KaModule] dependents by querying the workspace model and Kotlin plugin indices/caches.
@@ -59,7 +58,7 @@ abstract class IdeKotlinModuleDependentsProvider(protected val project: Project)
 
             is KaLibraryFallbackDependenciesModule -> buildSet {
                 add(module.dependentLibrary)
-                addIfNotNull(module.dependentLibrary.librarySources)
+                module.dependentLibrary.librarySources?.let { add(it) }
             }
 
             // No dependents need to be provided for builtins modules (see `KotlinModuleDependentsProvider`).
@@ -85,7 +84,7 @@ abstract class IdeKotlinModuleDependentsProvider(protected val project: Project)
         // The only friend dependency that currently exists in the IDE is the dependency of an IDEA module's test sources on its production
         // sources. Hence, a test source `KaModule` is a direct dependent of its production source `KaModule`.
         if (module.sourceModuleKind == KaSourceModuleKind.PRODUCTION) {
-            addIfNotNull(module.openapiModule.toKaSourceModuleForTest())
+            module.openapiModule.toKaSourceModuleForTest()?.let { add(it) }
         }
     }
 

@@ -11,6 +11,7 @@ import com.intellij.psi.PsiClass
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFunctionalExpression
 import com.intellij.util.ArrayUtilRt
+import com.intellij.util.containers.ContainerUtil
 import org.jetbrains.kotlin.analysis.api.session.analyze
 import org.jetbrains.kotlin.analysis.api.symbols.KaClassSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.classSymbol
@@ -23,7 +24,6 @@ import org.jetbrains.kotlin.psi.KtClass
 import org.jetbrains.kotlin.psi.KtClassOrObject
 import org.jetbrains.kotlin.psi.KtElement
 import org.jetbrains.kotlin.psi.psiUtil.getSuperNames
-import org.jetbrains.kotlin.utils.addIfNotNull
 
 class KotlinSupertypesHierarchyTreeStructure(project: Project, aClass: KtClassOrObject) :
     HierarchyTreeStructure(project, KotlinTypeHierarchyNodeDescriptor(project, null, aClass, true)) {
@@ -97,7 +97,7 @@ class KotlinSupertypesHierarchyTreeStructure(project: Project, aClass: KtClassOr
                 val elements = klassSymbol.superTypes.mapNotNull { it.symbol?.psi }
                 if (elements.isNotEmpty() && !isInterface && elements.all { it is KtClass && it.isInterface() || it is PsiClass && it.isInterface }) {
                     val superClasses = mutableListOf<PsiElement>()
-                    superClasses.addIfNotNull(builtinTypes.any.symbol?.psi)
+                    ContainerUtil.addIfNotNull(superClasses, builtinTypes.any.symbol?.psi)
                     superClasses.addAll(elements)
                     superClasses.toTypedArray()
                 } else elements.toTypedArray()

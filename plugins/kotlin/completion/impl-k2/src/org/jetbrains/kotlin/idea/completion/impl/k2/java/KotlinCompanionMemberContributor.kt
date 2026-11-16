@@ -18,6 +18,7 @@ import com.intellij.patterns.PlatformPatterns.psiElement
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiReferenceExpression
 import com.intellij.util.ProcessingContext
+import com.intellij.util.containers.ContainerUtil
 import org.jetbrains.kotlin.analysis.api.KaSession
 import org.jetbrains.kotlin.analysis.api.projectStructure.KaModule
 import org.jetbrains.kotlin.analysis.api.scopes.memberScope
@@ -42,7 +43,6 @@ import org.jetbrains.kotlin.name.StandardClassIds
 import org.jetbrains.kotlin.psi.KtClassOrObject
 import org.jetbrains.kotlin.psi.KtDeclaration
 import org.jetbrains.kotlin.psi.psiUtil.containingClassOrObject
-import org.jetbrains.kotlin.utils.addIfNotNull
 
 /**
  * A contributor responsible for providing completion of companion object members in **Java** files.
@@ -170,7 +170,7 @@ private object KotlinCompanionMemberCompletionProvider : CompletionProvider<Comp
                         }
                     }
 
-                    completedMembers.addIfNotNull(lookupElement.psiElement)
+                    ContainerUtil.addIfNotNull(completedMembers, lookupElement.psiElement)
                     result.addElement(wrappedElement)
                 }
             }

@@ -3,6 +3,7 @@ package org.jetbrains.kotlin.idea.k2.refactoring.suggested
 
 import com.intellij.refactoring.suggested.SuggestedChangeSignatureData
 import com.intellij.refactoring.suggested.SuggestedRefactoringExecution
+import com.intellij.util.containers.ContainerUtil
 import org.jetbrains.kotlin.analysis.api.symbols.KaCallableSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaFunctionSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.symbol
@@ -22,7 +23,6 @@ import org.jetbrains.kotlin.idea.refactoring.suggested.receiverType
 import org.jetbrains.kotlin.psi.KtCallableDeclaration
 import org.jetbrains.kotlin.psi.KtExpression
 import org.jetbrains.kotlin.psi.KtPsiFactory
-import org.jetbrains.kotlin.utils.addIfNotNull
 
 class KotlinSuggestedRefactoringExecution(
     refactoringSupport: KotlinSuggestedRefactoringSupport
@@ -103,7 +103,7 @@ class KotlinSuggestedRefactoringExecution(
             }
         }
 
-        parameters.addIfNotNull(receiver)
+        ContainerUtil.addIfNotNull(parameters, receiver)
 
         val psiFactory = KtPsiFactory(project)
 

@@ -13,6 +13,7 @@ import com.intellij.psi.injection.Injectable
 import com.intellij.testFramework.LightProjectDescriptor
 import com.intellij.testFramework.fixtures.InjectionTestFixture
 import com.intellij.util.Processor
+import com.intellij.util.SmartList
 import junit.framework.TestCase
 import org.intellij.lang.annotations.Language
 import org.intellij.plugins.intelliLang.Configuration
@@ -27,7 +28,6 @@ import org.jetbrains.kotlin.idea.KotlinLanguage
 import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
 import org.jetbrains.kotlin.idea.test.KotlinLightProjectDescriptor
 import org.jetbrains.kotlin.idea.test.KotlinWithJdkAndRuntimeLightProjectDescriptor
-import org.jetbrains.kotlin.utils.SmartList
 
 abstract class AbstractInjectionTest : KotlinLightCodeInsightFixtureTestCase() {
     override fun getProjectDescriptor(): LightProjectDescriptor {

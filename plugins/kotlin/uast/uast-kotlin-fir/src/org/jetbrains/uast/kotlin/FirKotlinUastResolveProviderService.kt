@@ -121,7 +121,6 @@ import org.jetbrains.kotlin.psi.psiUtil.parents
 import org.jetbrains.kotlin.resolution.KtResolvableCall
 import org.jetbrains.kotlin.utils.exceptions.errorWithAttachment
 import org.jetbrains.kotlin.utils.exceptions.withPsiEntry
-import org.jetbrains.kotlin.utils.yieldIfNotNull
 import org.jetbrains.uast.UElement
 import org.jetbrains.uast.UExpression
 import org.jetbrains.uast.ULambdaExpression
@@ -355,11 +354,11 @@ interface FirKotlinUastResolveProviderService : BaseKotlinUastResolveProviderSer
                             when (val variableSymbol = candidate.variableCall.symbol) {
                                 is KaSyntheticJavaPropertySymbol -> {
                                     add(variableSymbol.javaGetterSymbol)
-                                    addIfNotNull(variableSymbol.javaSetterSymbol)
+                                    variableSymbol.javaSetterSymbol?.let { add(it) }
                                 }
                                 is KaPropertySymbol -> {
-                                    addIfNotNull(variableSymbol.getter)
-                                    addIfNotNull(variableSymbol.setter)
+                                    variableSymbol.getter?.let { add(it) }
+                                    variableSymbol.setter?.let { add(it) }
                                 }
                                 else ->
                                     add(variableSymbol)
@@ -388,7 +387,7 @@ interface FirKotlinUastResolveProviderService : BaseKotlinUastResolveProviderSer
                         is KaFunctionSymbol -> toPsiMethod(candidate, ktExpression)
                     }
                 }
-                yieldIfNotNull(psi)
+                psi?.let { yield(it) }
             }
         }
     }

@@ -27,6 +27,7 @@ import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiTreeUtil
+import com.intellij.util.containers.ContainerUtil
 import org.intellij.plugins.intelliLang.Configuration
 import org.intellij.plugins.intelliLang.inject.LanguageInjectionSupport
 import org.intellij.plugins.intelliLang.inject.TemporaryPlacesRegistry
@@ -90,7 +91,6 @@ import org.jetbrains.kotlin.psi.psiUtil.parents
 import org.jetbrains.kotlin.resolve.calls.util.getCalleeExpressionIfAny
 import org.jetbrains.kotlin.types.expressions.OperatorConventions
 import org.jetbrains.kotlin.util.match
-import org.jetbrains.kotlin.utils.addIfNotNull
 import com.intellij.lang.injection.general.Injection as GeneralInjection
 
 @ApiStatus.Internal
@@ -670,7 +670,7 @@ abstract class KotlinLanguageInjectionContributorBase : LanguageInjectionContrib
                         for (item in namePatternCondition.valuePattern.condition.conditions) {
                             val condition = item as? ValuePatternCondition<*> ?: continue
                             condition.values.forEach {
-                                methodNames.addIfNotNull(it as? String)
+                                ContainerUtil.addIfNotNull(methodNames, it as? String)
                             }
                         }
                     }

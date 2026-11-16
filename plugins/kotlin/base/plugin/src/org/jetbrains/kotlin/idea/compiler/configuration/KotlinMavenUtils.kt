@@ -6,7 +6,6 @@ import com.intellij.openapi.application.PathManager
 import com.intellij.openapi.util.JDOMUtil
 import org.jetbrains.kotlin.idea.base.plugin.artifacts.KotlinArtifactConstants.KOTLIN_MAVEN_GROUP_ID
 import org.jetbrains.kotlin.psi.KtElement
-import org.jetbrains.kotlin.utils.yieldIfNotNull
 import java.nio.file.Path
 import java.nio.file.Paths
 import kotlin.io.path.isRegularFile
@@ -110,8 +109,8 @@ private object ProductionKotlinMavenArtifactFinder : KotlinMavenArtifactFinder()
 
 private object SourcesKotlinMavenArtifactFinder : KotlinMavenArtifactFinder() {
     override val repositories: Sequence<Path> = sequence {
-        yieldIfNotNull(repositoryForKotlinCompiler)
-        yieldIfNotNull(repositoryForLibraries)
+        repositoryForKotlinCompiler?.let { yield(it) }
+        repositoryForLibraries?.let { yield(it) }
     }
 
     private val repositoryForKotlinCompiler: Path? by lazy { findMavenRepository(KtElement::class.java, KOTLIN_MAVEN_GROUP_ID) }

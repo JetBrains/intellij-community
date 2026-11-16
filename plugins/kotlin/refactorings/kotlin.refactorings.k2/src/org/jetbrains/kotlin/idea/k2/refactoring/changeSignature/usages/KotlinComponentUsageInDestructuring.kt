@@ -20,7 +20,6 @@ import org.jetbrains.kotlin.psi.KtElement
 import org.jetbrains.kotlin.psi.KtPsiFactory
 import org.jetbrains.kotlin.psi.buildDestructuringDeclaration
 import org.jetbrains.kotlin.psi.psiUtil.PsiChildRange
-import org.jetbrains.kotlin.utils.ifEmpty
 
 internal class KotlinComponentUsageInDestructuring(element: KtDestructuringDeclarationEntry) :
   UsageInfo(element), KotlinBaseChangeSignatureUsage {

@@ -15,7 +15,6 @@ import org.jetbrains.kotlin.platform.impl.JsIdePlatformKind
 import org.jetbrains.kotlin.psi.KtFunction
 import org.jetbrains.kotlin.psi.KtNamedDeclaration
 import org.jetbrains.kotlin.utils.PathUtil
-import org.jetbrains.kotlin.utils.ifEmpty
 import javax.swing.Icon
 
 interface KotlinJSRunConfigurationDataProvider<out T : Any> {

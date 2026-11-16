@@ -41,7 +41,6 @@ import org.jetbrains.kotlin.psi.psiUtil.anyDescendantOfType
 import org.jetbrains.kotlin.psi.psiUtil.getPossiblyQualifiedCallExpression
 import org.jetbrains.kotlin.psi.psiUtil.getQualifiedExpressionForSelectorOrThis
 import org.jetbrains.kotlin.psi.psiUtil.getStartOffsetIn
-import org.jetbrains.kotlin.utils.keysToMapExceptNulls
 
 fun KaSymbolOrigin.isJavaSourceOrLibrary(): Boolean = this == KaSymbolOrigin.JAVA_SOURCE || this == KaSymbolOrigin.JAVA_LIBRARY
 
@@ -188,11 +187,11 @@ fun samConstructorCallsToBeConverted(functionCall: KtCallExpression): Collection
         return samConstructorReturnType.semanticallyEquals(originalParameterType)
     }
 
-    val argumentsWithSamConstructors = valueArguments.keysToMapExceptNulls { arg ->
+    val argumentsWithSamConstructors = valueArguments.mapNotNull { arg ->
         arg.toCallExpression()?.takeIf { call ->
             samConversionIsPossible(arg, call)
-        }
-    }
+        }?.let { arg to it }
+    }.toMap()
 
     val argumentsThatCanBeConverted = argumentsWithSamConstructors.filterValues { !containsLabeledReturnPreventingConversion(it) }
 

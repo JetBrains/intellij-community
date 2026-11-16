@@ -6,7 +6,6 @@ import org.jetbrains.kotlin.idea.base.test.IgnoreTests
 import org.jetbrains.kotlin.idea.k2.refactoring.introduceImportAlias.KotlinIntroduceImportAliasHandler
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtNameReferenceExpression
-import org.jetbrains.kotlin.utils.sure
 
 abstract class AbstractK2AddImportAliasTest53 : AbstractImportsTest() {
 
@@ -35,8 +34,7 @@ abstract class AbstractK2AddImportAliasTest53 : AbstractImportsTest() {
             if (offset !in element.textRange) break
             element = element.parent
         }
-        return (element as? KtNameReferenceExpression).sure {
-            "caret has to be placed at KtNameReferenceExpression, current position at $offset"
-        }
+        return element as? KtNameReferenceExpression
+            ?: throw AssertionError("caret has to be placed at KtNameReferenceExpression, current position at $offset")
     }
 }

@@ -14,7 +14,6 @@ import org.jetbrains.kotlin.asJava.elements.KtLightMethod
 import org.jetbrains.kotlin.psi.KtImportDirective
 import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.KtProperty
-import org.jetbrains.kotlin.utils.sure
 import org.jetbrains.uast.UAnnotation
 import org.jetbrains.uast.UBinaryExpression
 import org.jetbrains.uast.UCallExpression
@@ -163,7 +162,7 @@ interface UastResolveApiTestBase {
     fun checkCallbackForResolve(uFilePath: String, uFile: UFile) {
         fun UElement.assertResolveCall(callText: String, methodName: String = callText.substringBefore("(")) {
             this.findElementByTextFromPsi<UCallExpression>(callText).let {
-                val resolve = it.resolve().sure { "resolving '$callText'" }
+                val resolve = it.resolve() ?: throw AssertionError("resolving '$callText'")
                 TestCase.assertEquals(methodName, resolve.name)
             }
         }

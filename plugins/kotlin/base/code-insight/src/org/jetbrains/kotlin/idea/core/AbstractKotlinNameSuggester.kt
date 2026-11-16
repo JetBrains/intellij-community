@@ -11,7 +11,6 @@ import org.jetbrains.kotlin.psi.KtTypeElement
 import org.jetbrains.kotlin.psi.KtUserType
 import org.jetbrains.kotlin.util.capitalizeDecapitalize.capitalizeAsciiOnly
 import org.jetbrains.kotlin.util.capitalizeDecapitalize.decapitalizeAsciiOnly
-import org.jetbrains.kotlin.utils.addIfNotNull
 
 @Suppress("DEPRECATION")
 @ApiStatus.Internal
@@ -113,7 +112,7 @@ abstract class AbstractKotlinNameSuggester {
     }
 
     protected fun MutableCollection<String>.addName(name: String?, validator: (String) -> Boolean) {
-        addIfNotNull(KotlinNameSuggester.suggestNameByValidIdentifierName(name, validator, false))
+        KotlinNameSuggester.suggestNameByValidIdentifierName(name, validator, false)?.let { add(it) }
     }
 
     private fun String.withPrefix(prefix: String): String {

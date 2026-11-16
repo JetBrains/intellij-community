@@ -21,6 +21,7 @@ import com.intellij.refactoring.introduce.inplace.AbstractInplaceIntroducer
 import com.intellij.refactoring.util.CommonRefactoringUtil
 import com.intellij.usageView.UsageInfo
 import com.intellij.util.SmartList
+import com.intellij.util.containers.ContainerUtil
 import com.intellij.util.containers.MultiMap
 import org.jetbrains.annotations.Nls
 import org.jetbrains.kotlin.analysis.api.KaSession
@@ -133,7 +134,6 @@ import org.jetbrains.kotlin.psi.psiUtil.parameterIndex
 import org.jetbrains.kotlin.psi.psiUtil.quoteIfNeeded
 import org.jetbrains.kotlin.resolution.KtResolvableCall
 import org.jetbrains.kotlin.types.Variance
-import org.jetbrains.kotlin.utils.addIfNotNull
 import java.util.Collections
 
 private val NEW_PARAMETER_TYPE_RENDERER: KaRenderer = KaRenderer.withQualifiedDenotableSubtypes.copy {
@@ -228,7 +228,7 @@ open class KotlinFirIntroduceParameterHandler(private val helper: KotlinIntroduc
             val nameValidator = CollectingNameValidator(targetParent.getValueParameters().mapNotNull { it.name }, bodyValidator)
 
             if (physicalExpression is KtProperty && !isUnitTestMode()) {
-                suggestedNames.addIfNotNull(physicalExpression.name?.quoteIfNeeded())
+                ContainerUtil.addIfNotNull(suggestedNames, physicalExpression.name?.quoteIfNeeded())
             }
             suggestedNames.addAll(KotlinNameSuggester.suggestNamesByType(expressionType, targetParent, nameValidator, "p"))
             suggestedNames

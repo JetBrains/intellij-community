@@ -6,7 +6,6 @@ import com.intellij.openapi.util.TextRange
 import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
 import org.jetbrains.kotlin.psi.KtPsiFactory
 import org.jetbrains.kotlin.psi.KtStringTemplateExpression
-import org.jetbrains.kotlin.utils.keysToMap
 
 class StringInjectionHostTest : KotlinLightCodeInsightFixtureTestCase() {
 
@@ -98,7 +97,7 @@ class StringInjectionHostTest : KotlinLightCodeInsightFixtureTestCase() {
         assertFalse(escaper.decode(undecodableRange, decoded))
         assertEquals("""\d""", decoded.toString())
 
-        val mapping = (0..undecodableRange.length).keysToMap { escaper.getOffsetInHost(it, undecodableRange) }
+        val mapping = (0..undecodableRange.length).associateWith { escaper.getOffsetInHost(it, undecodableRange) }
         assertEquals(
             mapOf(
                 0 to 2,
@@ -139,7 +138,7 @@ class StringInjectionHostTest : KotlinLightCodeInsightFixtureTestCase() {
 
     private fun checkAllRanges(str: String) {
         with(quoted(str)) {
-            checkInjection(str, (0..str.length).keysToMap { it + 1 })
+            checkInjection(str, (0..str.length).associateWith { it + 1 })
             assertOneLine()
         }
     }

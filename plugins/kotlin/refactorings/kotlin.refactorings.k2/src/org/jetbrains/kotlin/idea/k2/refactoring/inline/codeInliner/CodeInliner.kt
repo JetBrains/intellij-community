@@ -7,6 +7,7 @@ import com.intellij.psi.createSmartPointer
 import com.intellij.psi.search.LocalSearchScope
 import com.intellij.psi.util.isAncestor
 import com.intellij.psi.util.parentsOfType
+import com.intellij.util.containers.ContainerUtil
 import org.jetbrains.kotlin.analysis.api.KaSession
 import org.jetbrains.kotlin.analysis.api.expressions.expressionType
 import org.jetbrains.kotlin.analysis.api.expressions.isUsedAsExpression
@@ -115,7 +116,6 @@ import org.jetbrains.kotlin.psi.psiUtil.quoteIfNeeded
 import org.jetbrains.kotlin.psi.psiUtil.startOffset
 import org.jetbrains.kotlin.renderer.render
 import org.jetbrains.kotlin.resolution.KtResolvableCall
-import org.jetbrains.kotlin.utils.addIfNotNull
 
 class CodeInliner(
     private val usageExpression: KtSimpleNameExpression?,
@@ -514,18 +514,18 @@ class CodeInliner(
             .takeWhile { it !is KtBlockExpression && it !is KtFunction && it !is KtClass && !(it is KtCallableDeclaration && it.parent is KtFile) }
             .last() as KtElement
         lexicalScopeElement.parent.collectDescendantsOfType<KtProperty>().forEach {
-            names.addIfNotNull(it.name)
+            ContainerUtil.addIfNotNull(names, it.name)
         }
         call.parentsOfType<KtNamedDeclaration>().forEach { decl ->
             when (decl) {
                 is KtFunction -> {
-                    decl.valueParameters.forEach { names.addIfNotNull(it.name) }
-                    decl.contextParameters.forEach { names.addIfNotNull(it.name) }
+                    decl.valueParameters.forEach { ContainerUtil.addIfNotNull(names, it.name) }
+                    decl.contextParameters.forEach { ContainerUtil.addIfNotNull(names, it.name) }
                 }
 
                 is KtClassOrObject -> {
-                    decl.primaryConstructor?.valueParameters?.filter { it.hasValOrVar() }?.forEach { names.addIfNotNull(it.name) }
-                    decl.declarations.filterIsInstance<KtProperty>().forEach { names.addIfNotNull(it.name) }
+                    decl.primaryConstructor?.valueParameters?.filter { it.hasValOrVar() }?.forEach { ContainerUtil.addIfNotNull(names, it.name) }
+                    decl.declarations.filterIsInstance<KtProperty>().forEach { ContainerUtil.addIfNotNull(names, it.name) }
                 }
             }
         }

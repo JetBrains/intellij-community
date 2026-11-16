@@ -10,7 +10,6 @@ import org.jetbrains.kotlin.idea.base.resources.KotlinBundle
 import org.jetbrains.kotlin.psi.KtClassOrObject
 import org.jetbrains.kotlin.psi.KtElement
 import org.jetbrains.kotlin.psi.KtNamedDeclaration
-import org.jetbrains.kotlin.utils.ifEmpty
 
 class KotlinInterfaceDependencyMemberInfoModel<T : KtElement, M : MemberInfoBase<T>>(
     aClass: KtClassOrObject

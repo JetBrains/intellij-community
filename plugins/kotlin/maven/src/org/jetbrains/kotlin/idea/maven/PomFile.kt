@@ -19,6 +19,7 @@ import com.intellij.psi.XmlElementFactory
 import com.intellij.psi.xml.XmlFile
 import com.intellij.psi.xml.XmlTag
 import com.intellij.psi.xml.XmlText
+import com.intellij.util.SmartList
 import com.intellij.util.xml.GenericDomValue
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.idea.maven.dom.MavenDomElement
@@ -51,7 +52,6 @@ import org.jetbrains.kotlin.idea.projectConfiguration.RepositoryDescription
 import org.jetbrains.kotlin.idea.util.application.isUnitTestMode
 import org.jetbrains.kotlin.psi.psiUtil.getChildrenOfType
 import org.jetbrains.kotlin.util.capitalizeDecapitalize.toLowerCaseAsciiOnly
-import org.jetbrains.kotlin.utils.SmartList
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths

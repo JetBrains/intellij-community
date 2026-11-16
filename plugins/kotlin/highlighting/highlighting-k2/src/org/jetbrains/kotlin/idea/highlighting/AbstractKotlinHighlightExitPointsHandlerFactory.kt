@@ -68,7 +68,6 @@ import org.jetbrains.kotlin.psi.KtVisitorVoid
 import org.jetbrains.kotlin.psi.KtWhenExpression
 import org.jetbrains.kotlin.psi.KtWhileExpression
 import org.jetbrains.kotlin.psi.psiUtil.parents
-import org.jetbrains.kotlin.utils.addIfNotNull
 
 abstract class AbstractKotlinHighlightExitPointsHandlerFactory : HighlightUsagesHandlerFactoryBase() {
     private fun getOnReturnOrThrowOrLambdaUsageHandler(editor: Editor, file: PsiFile, target: PsiElement): HighlightUsagesHandlerBase<*>? {
@@ -550,7 +549,7 @@ abstract class AbstractKotlinHighlightExitPointsHandlerFactory : HighlightUsages
     }
 
     private fun MutableSet<PsiElement>.addIfNotNullAndNotBlock(element: PsiElement?) {
-        addIfNotNull(element.takeUnless { it is KtBlockExpression })
+        element.takeUnless { it is KtBlockExpression }?.let { add(it) }
     }
 
     private fun KtBlockExpression.lastStatementOrNull(): KtExpression? {

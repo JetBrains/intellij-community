@@ -67,7 +67,6 @@ import org.jetbrains.kotlin.psi.KtDotQualifiedExpression
 import org.jetbrains.kotlin.psi.KtElement
 import org.jetbrains.kotlin.psi.KtNameReferenceExpression
 import org.jetbrains.kotlin.renderer.render
-import org.jetbrains.kotlin.utils.yieldIfNotNull
 
 internal open class K2ClassifierCompletionContributor : K2CompletionContributor<KotlinNameReferencePositionContext>(
     KotlinNameReferencePositionContext::class
@@ -303,7 +302,7 @@ internal open class K2ClassifierCompletionContributor : K2CompletionContributor<
         aliasName: Name? = null,
         importingStrategy: ImportStrategy = ImportStrategy.DoNothing,
     ): Sequence<LookupElementBuilder> = sequence {
-        yieldIfNotNull(KotlinFirLookupElementFactory.createClassifierLookupElement(classifierSymbol, importingStrategy, aliasName))
+        KotlinFirLookupElementFactory.createClassifierLookupElement(classifierSymbol, importingStrategy, aliasName)?.let { yield(it) }
     }.map { builder ->
         when (importingStrategy) {
             is ImportStrategy.InsertFqNameAndShorten -> {

@@ -40,6 +40,7 @@ import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.runInEdtAndGet
 import com.intellij.util.ThrowableRunnable
+import com.intellij.util.containers.ContainerUtil
 import com.intellij.util.containers.MultiMap
 import com.intellij.util.containers.addIfNotNull
 import com.intellij.xdebugger.XDebugSession
@@ -550,7 +551,7 @@ abstract class KotlinDescriptorTestCase : DescriptorTestCase(),
                                 else -> containingClass.classIdIfNonLocal
                             }
 
-                            candidates.addIfNotNull(candidate)
+                            ContainerUtil.addIfNotNull(candidates, candidate)
                         }
                     }
                 }

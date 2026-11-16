@@ -57,7 +57,7 @@ internal object NoReturnValueFactory {
         if (!isSuitableParent(parent)) return emptyList()
         return buildList {
             if (addReturn) {
-                addIfNotNull(createAddReturnFix(expression, parent))
+                createAddReturnFix(expression, parent)?.let { add(it) }
             }
             add(UnderscoreValueFix(expression, parent.createSmartPointer()))
         }

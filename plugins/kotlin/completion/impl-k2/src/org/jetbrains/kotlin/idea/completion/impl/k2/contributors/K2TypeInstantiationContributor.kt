@@ -5,6 +5,7 @@ import com.intellij.codeInsight.completion.CompletionType
 import com.intellij.lang.jvm.JvmModifier
 import com.intellij.psi.PsiClass
 import com.intellij.psi.PsiElement
+import com.intellij.util.containers.ContainerUtil
 import org.jetbrains.kotlin.analysis.api.KaSession
 import org.jetbrains.kotlin.analysis.api.components.KaScopeKind
 import org.jetbrains.kotlin.analysis.api.components.compositeScope
@@ -73,7 +74,6 @@ import org.jetbrains.kotlin.psi.KtClassOrObject
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtObjectDeclaration
 import org.jetbrains.kotlin.psi.psiUtil.isAbstract
-import org.jetbrains.kotlin.utils.addIfNotNull
 
 /**
  * This contributor is responsible for completing type instantiation items for Kotlin classes and objects.
@@ -556,7 +556,7 @@ internal class K2TypeInstantiationContributor : K2CompletionContributor<KotlinNa
         for (inheritor in findAllInheritors()) {
             if (!inheritor.canBeAnalysed()) continue
             yield(inheritor)
-            seenFqNames.addIfNotNull(inheritor.kotlinFqName)
+            ContainerUtil.addIfNotNull(seenFqNames, inheritor.kotlinFqName)
         }
 
         val componentPlatforms = session.useSiteModule.targetPlatform.componentPlatforms

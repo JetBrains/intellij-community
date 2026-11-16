@@ -60,7 +60,6 @@ import org.jetbrains.kotlin.psi.KtSimpleNameExpression
 import org.jetbrains.kotlin.psi.KtTreeVisitorVoid
 import org.jetbrains.kotlin.psi.psiUtil.containingClassOrObject
 import org.jetbrains.kotlin.psi.psiUtil.forEachDescendantOfType
-import org.jetbrains.kotlin.utils.keysToMap
 
 @Nls
 context(session: KaSession)
@@ -208,7 +207,7 @@ private fun checkVisibility(
 ) {
     fun reportConflictIfAny(targetSymbol: KaDeclarationSymbol) {
         if (targetSymbol.visibility == KaSymbolVisibility.PUBLIC || targetSymbol.visibility == KaSymbolVisibility.LOCAL) return
-        if (targetSymbol.psi in data.membersToMove.keysToMap { it.symbol.psi }) return
+        if (targetSymbol.psi in data.membersToMove.associateWith { it.symbol.psi }) return
         val target = targetSymbol.sourcePsi<PsiElement>() ?: return
 
         val targetElement = target as? PsiNamedElement ?: return

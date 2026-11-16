@@ -22,7 +22,6 @@ import org.jetbrains.kotlin.psi.KtIfExpression
 import org.jetbrains.kotlin.psi.KtLambdaArgument
 import org.jetbrains.kotlin.psi.KtParenthesizedExpression
 import org.jetbrains.kotlin.psi.KtStatementExpression
-import org.jetbrains.kotlin.utils.yieldIfNotNull
 
 // Note: Override of equals/hashCode is needed if we add custom properties
 @Suppress("PostfixTemplateDescriptionNotFound")
@@ -60,7 +59,7 @@ class KotlinEditablePostfixTemplate : EditablePostfixTemplateWithMultipleExpress
     private fun PsiElement.applicableElements(): Sequence<KtExpression> = sequence {
         var current = this@applicableElements
         while (true) {
-            yieldIfNotNull(current as? KtExpression)
+            (current as? KtExpression)?.let { yield(it) }
             val parent = current.parent
             val parentParent = parent?.parent
             when {

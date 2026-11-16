@@ -63,7 +63,6 @@ import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.KtParameter
 import org.jetbrains.kotlin.psi.KtParameterList
 import org.jetbrains.kotlin.resolve.DataClassResolver
-import org.jetbrains.kotlin.utils.yieldIfNotNull
 import kotlin.reflect.KClass
 
 internal sealed class K2TrailingFunctionParameterNameCompletionContributorBase<P : KotlinRawPositionContext>(
@@ -197,7 +196,7 @@ internal sealed class K2TrailingFunctionParameterNameCompletionContributorBase<P
                         parameterType to parameterName
                     }.toList()
 
-                yieldIfNotNull(createCompoundLookupElement(suggestedNames))
+                createCompoundLookupElement(suggestedNames)?.let { yield(it) }
             }
 
             is KaClassType -> sequence {

@@ -2,6 +2,7 @@
 package org.jetbrains.kotlin.idea.base.fir.analysisApiPlatform
 
 import com.intellij.openapi.project.Project
+import com.intellij.util.containers.ContainerUtil
 import org.jetbrains.kotlin.analysis.api.platform.projectStructure.KotlinAnchorModuleProvider
 import org.jetbrains.kotlin.analysis.api.projectStructure.KaLibraryModule
 import org.jetbrains.kotlin.analysis.api.projectStructure.KaModule
@@ -9,7 +10,6 @@ import org.jetbrains.kotlin.analysis.api.projectStructure.KaSourceModule
 import org.jetbrains.kotlin.idea.base.analysisApiPlatform.projectStructure.IdeKotlinAnchorModuleProvider
 import org.jetbrains.kotlin.idea.base.analysisApiPlatform.projectStructure.IdeKotlinModuleDependentsProvider
 import org.jetbrains.kotlin.idea.base.projectStructure.symbolicId
-import org.jetbrains.kotlin.utils.addIfNotNull
 
 internal class K2IdeKotlinModuleDependentsProvider(project: Project) : IdeKotlinModuleDependentsProvider(project) {
     override fun addAnchorModuleDependents(
@@ -20,7 +20,7 @@ internal class K2IdeKotlinModuleDependentsProvider(project: Project) : IdeKotlin
         val anchorLibraries = kotlinAnchorModuleProvider.getAnchorLibraries(module).ifEmpty { return }
         for (library in anchorLibraries) {
             to.add(library)
-            to.addIfNotNull(library.librarySources)
+            ContainerUtil.addIfNotNull(to, library.librarySources)
         }
     }
 

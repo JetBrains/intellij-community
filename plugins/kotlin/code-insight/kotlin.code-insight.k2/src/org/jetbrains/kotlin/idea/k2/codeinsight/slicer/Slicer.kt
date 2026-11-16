@@ -12,6 +12,7 @@ import com.intellij.slicer.JavaSliceUsage
 import com.intellij.slicer.SliceUsage
 import com.intellij.usageView.UsageInfo
 import com.intellij.util.Processor
+import com.intellij.util.containers.ContainerUtil
 import org.jetbrains.kotlin.analysis.api.resolution.KaImplicitReceiverValue
 import org.jetbrains.kotlin.analysis.api.resolution.function
 import org.jetbrains.kotlin.analysis.api.resolution.resolveSuccessfulSymbol
@@ -53,7 +54,6 @@ import org.jetbrains.kotlin.psi.KtTypeReference
 import org.jetbrains.kotlin.psi.psiUtil.forEachDescendantOfType
 import org.jetbrains.kotlin.psi.psiUtil.isExpectDeclaration
 import org.jetbrains.kotlin.psi.psiUtil.parents
-import org.jetbrains.kotlin.utils.addIfNotNull
 
 abstract class Slicer(
     protected val element: KtElement,
@@ -155,7 +155,7 @@ abstract class Slicer(
                     add(callable)
                     addAll(callableSymbol.allOverriddenSymbols.mapNotNull { it.psi })
                     if (callableSymbol.isActual) {
-                        addIfNotNull(callable.expectDeclarationIfAny())
+                        callable.expectDeclarationIfAny()?.let { add(it) }
                     }
                 }
             }
@@ -215,7 +215,7 @@ abstract class Slicer(
             val descriptor = declaration.symbol
             if (descriptor is KaCallableSymbol) {
                 if (descriptor.isActual) {
-                    allDeclarations.addIfNotNull(declaration.expectDeclarationIfAny() as? KtCallableDeclaration)
+                    ContainerUtil.addIfNotNull(allDeclarations, declaration.expectDeclarationIfAny() as? KtCallableDeclaration)
                 } else {
                     descriptor.allOverriddenSymbols.mapNotNullTo(allDeclarations) { it.psi as? KtCallableDeclaration }
                 }

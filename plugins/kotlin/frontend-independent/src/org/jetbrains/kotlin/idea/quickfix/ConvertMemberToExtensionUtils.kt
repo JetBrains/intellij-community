@@ -10,6 +10,7 @@ import com.intellij.psi.PsiReferenceExpression
 import com.intellij.psi.codeStyle.JavaCodeStyleManager
 import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.util.SmartList
+import com.intellij.util.containers.ContainerUtil
 import org.jetbrains.kotlin.asJava.toLightMethods
 import org.jetbrains.kotlin.idea.base.codeInsight.ShortenReferencesFacility
 import org.jetbrains.kotlin.idea.base.psi.addModifierKeyword
@@ -44,7 +45,6 @@ import org.jetbrains.kotlin.psi.psiUtil.visibilityModifier
 import org.jetbrains.kotlin.psi.psiUtil.visibilityModifierType
 import org.jetbrains.kotlin.types.Variance
 import org.jetbrains.kotlin.util.match
-import org.jetbrains.kotlin.utils.addIfNotNull
 
 enum class BodySelectionType {
     NOTHING, FUNCTION, SETTER, GETTER
@@ -102,7 +102,7 @@ private fun processSingleDeclaration(
                         }
                     }
 
-                    is PsiReferenceExpression -> javaCallsToFix.addIfNotNull(ref.parent as? PsiMethodCallExpression)
+                    is PsiReferenceExpression -> ContainerUtil.addIfNotNull(javaCallsToFix, ref.parent as? PsiMethodCallExpression)
                 }
             }
         }

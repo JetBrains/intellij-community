@@ -12,6 +12,7 @@ import com.intellij.openapi.util.NlsSafe
 import com.intellij.psi.PsiDocCommentOwner
 import com.intellij.psi.tree.TokenSet
 import com.intellij.ui.SimpleTextAttributes
+import com.intellij.util.containers.ContainerUtil
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.kotlin.analysis.api.KaExperimentalApi
 import org.jetbrains.kotlin.analysis.api.KaSession
@@ -91,7 +92,6 @@ import org.jetbrains.kotlin.psi.psiUtil.hasActualModifier
 import org.jetbrains.kotlin.psi.psiUtil.hasExpectModifier
 import org.jetbrains.kotlin.psi.psiUtil.hasValueModifier
 import org.jetbrains.kotlin.psi.psiUtil.isPropertyParameter
-import org.jetbrains.kotlin.utils.addIfNotNull
 import javax.swing.Icon
 
 @ApiStatus.Internal
@@ -274,7 +274,7 @@ fun generateClassWithMembers(
             val actuals = mutableSetOf<String>()
             symbol.psi?.forEachDescendantOfType<KtPrimaryConstructor> {
                 if (it.hasActualModifier()) {
-                    actuals.addIfNotNull(it.name)
+                    ContainerUtil.addIfNotNull(actuals, it.name)
                 }
             }
             newClass.forEachDescendantOfType<KtPrimaryConstructor> { primaryConstructor ->

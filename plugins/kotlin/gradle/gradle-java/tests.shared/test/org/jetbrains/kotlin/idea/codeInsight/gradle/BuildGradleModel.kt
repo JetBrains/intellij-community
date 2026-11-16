@@ -15,7 +15,6 @@ import org.gradle.tooling.model.idea.IdeaModule
 import org.gradle.tooling.model.idea.IdeaProject
 import org.gradle.util.GradleVersion
 import org.jetbrains.kotlin.idea.gradleTooling.IdeaMppProjectProvider
-import org.jetbrains.kotlin.utils.addIfNotNull
 import org.jetbrains.plugins.gradle.model.ProjectImportModelProvider
 import org.jetbrains.plugins.gradle.service.execution.createMainInitScript
 import org.jetbrains.plugins.gradle.service.execution.createTargetPathMapperInitScript
@@ -113,7 +112,7 @@ private fun fetchGradleModels(
         executionSettings.prependArguments(GradleConstants.INIT_SCRIPT_CMD_OPTION, targetPathMapperInitScript.toString())
         val kotlinToolingExtensionClasses = buildSet {
             addAll(IdeaMppProjectProvider.MODEL_CLASSPATH)
-            addIfNotNull(builderClass)
+            builderClass?.let { add(it) }
         }
         val initScript = createMainInitScript(false, kotlinToolingExtensionClasses)
         executionSettings.addInitScript(gradleVersion, initScript)

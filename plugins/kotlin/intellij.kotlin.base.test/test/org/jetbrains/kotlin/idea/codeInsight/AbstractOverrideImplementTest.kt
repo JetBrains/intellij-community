@@ -29,7 +29,6 @@ import org.jetbrains.kotlin.idea.util.application.executeWriteCommand
 import org.jetbrains.kotlin.psi.KtClassOrObject
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.test.util.trimTrailingWhitespacesAndRemoveRedundantEmptyLinesAtTheEnd
-import org.jetbrains.kotlin.utils.rethrow
 import org.junit.Assert
 import java.awt.Color
 import java.io.File
@@ -196,7 +195,7 @@ abstract class AbstractOverrideImplementTest<T : ClassMember> : KotlinLightCodeI
                 handler.generateMembers(myFixture.editor, classOrObject, selectedElements, copyDoc)
             }
         } catch (throwable: Throwable) {
-            throw rethrow(throwable)
+            throw throwable
         }
 
     }

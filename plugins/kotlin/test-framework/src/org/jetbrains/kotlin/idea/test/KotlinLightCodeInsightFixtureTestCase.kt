@@ -51,6 +51,7 @@ import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture
 import com.intellij.testFramework.runInEdtAndGet
 import com.intellij.testFramework.runInEdtAndWait
 import com.intellij.util.ThrowableRunnable
+import com.intellij.util.containers.ContainerUtil
 import org.jetbrains.kotlin.cli.common.arguments.K2JVMCompilerArguments
 import org.jetbrains.kotlin.config.ApiVersion
 import org.jetbrains.kotlin.config.CompilerSettings
@@ -87,8 +88,6 @@ import org.jetbrains.kotlin.idea.test.CompilerTestDirectives.PROJECT_LANGUAGE_VE
 import org.jetbrains.kotlin.idea.test.util.slashedPath
 import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.psi.KtFile
-import org.jetbrains.kotlin.utils.addIfNotNull
-import org.jetbrains.kotlin.utils.rethrow
 import java.io.File
 import java.io.IOException
 import java.nio.file.Path
@@ -171,7 +170,7 @@ abstract class KotlinLightCodeInsightFixtureTestCase : KotlinLightCodeInsightFix
         if (captureExceptions) {
             LoggedErrorProcessor.executeWith<RuntimeException>(object : LoggedErrorProcessor() {
                 override fun processError(category: String, message: String, details: Array<out String>, t: Throwable?): Set<Action> {
-                    exceptions.addIfNotNull(t)
+                    ContainerUtil.addIfNotNull(exceptions, t)
                     return super.processError(category, message, details, t)
                 }
             }) {
@@ -324,7 +323,7 @@ abstract class KotlinLightCodeInsightFixtureTestCase : KotlinLightCodeInsightFix
                 else -> getDefaultProjectDescriptor()
             }
         } catch (e: IOException) {
-            throw rethrow(e)
+            throw e
         }
     }
 

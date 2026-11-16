@@ -7,6 +7,7 @@ import com.intellij.openapi.application.runWriteAction
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.project.Project
 import com.intellij.psi.PsiFile
+import com.intellij.util.containers.ContainerUtil
 import com.intellij.util.containers.addIfNotNull
 import org.jetbrains.kotlin.analysis.api.KaSession
 import org.jetbrains.kotlin.analysis.api.symbols.KaClassSymbol
@@ -38,7 +39,6 @@ import org.jetbrains.kotlin.psi.KtNamedDeclaration
 import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.psiUtil.hasExpectModifier
 import org.jetbrains.kotlin.util.OperatorNameConventions
-import org.jetbrains.kotlin.utils.keysToMap
 
 class Info(
     val klass: KtClass,
@@ -109,7 +109,7 @@ class KotlinGenerateEqualsAndHashcodeAction : KotlinGenerateMemberActionBase<Inf
                 preInfo,
                 typedEqualsInClass,
                 properties.map { createMemberInfo(it) },
-                LinkedHashMap(properties.keysToMap { createMemberInfo(it) }),
+                LinkedHashMap(properties.associateWith { createMemberInfo(it) }),
             )
         } ?: return null
 
@@ -164,8 +164,8 @@ class KotlinGenerateEqualsAndHashcodeAction : KotlinGenerateMemberActionBase<Inf
         val prototypes = ArrayList<KtDeclaration>(2)
 
         analyzeInModalWindow(targetClass, KotlinBundle.message("fix.change.signature.prepare")) {
-            prototypes.addAll(generateEquals(info))
-            prototypes.addIfNotNull(generateHashCode(info))
+            ContainerUtil.addAll(prototypes, generateEquals(info))
+            ContainerUtil.addIfNotNull(prototypes, generateHashCode(info))
         }
 
         val anchor = with(targetClass.declarations) { filterIsInstance<KtNamedFunction>().lastOrNull() ?: lastOrNull() }
