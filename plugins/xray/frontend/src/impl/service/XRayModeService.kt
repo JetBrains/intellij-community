@@ -12,7 +12,7 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ProjectManager
 import com.intellij.util.application
 import com.intellij.util.concurrency.annotations.RequiresEdt
-import com.intellij.xray.frontend.api.XRayMode
+import com.intellij.xray.shared.api.XRayMode
 import com.intellij.xray.frontend.api.editorTracking.XRAY_CURRENT_LINE
 import com.intellij.xray.frontend.api.editorTracking.XRAY_CURRENT_LINE_POSITION
 import com.intellij.xray.frontend.api.editorTracking.XRAY_EDITOR_MODE

@@ -1,0 +1,13 @@
+e:com.intellij.xray.shared.api.InlayHintStage
+- java.lang.Enum
+- sf:ADDITIONAL:com.intellij.xray.shared.api.InlayHintStage
+- sf:ALWAYS:com.intellij.xray.shared.api.InlayHintStage
+- sf:DISABLED:com.intellij.xray.shared.api.InlayHintStage
+- sf:ESSENTIAL:com.intellij.xray.shared.api.InlayHintStage
+- s:getEntries():kotlin.enums.EnumEntries
+- f:getVisibilityRank():I
+- f:isEnabled():Z
+- f:isVisibleIn(com.intellij.xray.shared.api.XRayMode):Z
+- f:next():com.intellij.xray.shared.api.InlayHintStage
+- s:valueOf(java.lang.String):com.intellij.xray.shared.api.InlayHintStage
+- s:values():com.intellij.xray.shared.api.InlayHintStage[]

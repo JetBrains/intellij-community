@@ -1,7 +1,7 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 @file:ApiStatus.Internal
 
-package com.intellij.xray.frontend.impl.platform
+package com.intellij.xray.backend.impl.platform
 
 import com.intellij.codeInsight.daemon.impl.InlayHintsPassFactoryInternal
 import com.intellij.codeInsight.hints.ChangeListener
@@ -16,7 +16,6 @@ import com.intellij.codeInsight.hints.settings.InlayGroupSettingProvider
 import com.intellij.codeInsight.hints.settings.InlayProviderSettingsModel
 import com.intellij.codeInsight.hints.settings.InlaySettingsProvider
 import com.intellij.codeInsight.hints.settings.language.createEditor
-import com.intellij.ide.setToolTipText
 import com.intellij.internal.inspector.PropertyBean
 import com.intellij.internal.inspector.UiInspectorTreeRendererContextProvider
 import com.intellij.lang.IdeLanguageCustomization
@@ -25,20 +24,16 @@ import com.intellij.lang.LanguageUtil
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.ReadAction
-import com.intellij.openapi.editor.Editor
-import com.intellij.openapi.editor.colors.EditorColorsManager
 import com.intellij.openapi.fileTypes.LanguageFileType
 import com.intellij.openapi.fileTypes.PlainTextFileType
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Condition
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.registry.Registry
-import com.intellij.openapi.util.text.HtmlChunk
 import com.intellij.ui.CheckboxTree
 import com.intellij.ui.CheckedTreeNode
 import com.intellij.ui.JBSplitter
 import com.intellij.ui.ScrollPaneFactory
-import com.intellij.ui.SimpleTextAttributes
 import com.intellij.ui.TreeSpeedSearch
 import com.intellij.ui.components.JBLabel
 import com.intellij.ui.components.JBSlider
@@ -48,12 +43,10 @@ import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.SwingHelper
 import com.intellij.util.ui.UIUtil
 import com.intellij.util.ui.tree.TreeUtil
-import com.intellij.xray.frontend.api.InlayHintStage
-import com.intellij.xray.frontend.api.XRayBundle
-import com.intellij.xray.frontend.impl.action.stageName
-import com.intellij.xray.frontend.impl.service.XRayModeService
-import com.intellij.xray.frontend.impl.service.XRayStageStore
-import net.miginfocom.swing.MigLayout
+import com.intellij.xray.shared.api.InlayHintStage
+import com.intellij.xray.shared.api.XRayBundle
+import com.intellij.xray.shared.api.stageName
+import com.intellij.xray.shared.impl.service.XRayStageStore
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.Nls
 import java.awt.BorderLayout
@@ -66,11 +59,14 @@ import java.util.function.Predicate
 import javax.swing.JPanel
 import javax.swing.JTree
 import javax.swing.ScrollPaneConstants
-import javax.swing.ToolTipManager
 import javax.swing.event.TreeSelectionListener
 import javax.swing.tree.DefaultMutableTreeNode
 import javax.swing.tree.DefaultTreeModel
 import javax.swing.tree.TreeNode
+import com.intellij.openapi.editor.Editor
+import com.intellij.openapi.editor.colors.EditorColorsManager
+import com.intellij.ui.SimpleTextAttributes
+import net.miginfocom.swing.MigLayout
 
 val CASE_KEY: Key<ImmediateConfigurable.Case> = Key.create("inlay.case.key")
 
@@ -661,8 +657,8 @@ internal class XRayInlaySettingsPanel(val project: Project) : JPanel(BorderLayou
     DeclarativeInlayHintsPassFactory.resetModificationStamp()
     InlayHintsPassFactoryInternal.restartDaemonUpdatingHints(project, "InlaySettingsPanel.apply()")
 
-    val service = XRayModeService.getInstance()
-    service.refreshProjectHints(project)
+    //val service = XRayModeService.getInstance()
+    //service.refreshProjectHints(project)
   }
 
   private fun apply(node: CheckedTreeNode, settings: InlayHintsSettings) {

@@ -1,0 +1,30 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+
+### auto-generated section `build intellij.xray.idea.product.modules` start
+jvm_library(
+    name = "idea.product.modules",
+    srcs = glob(
+        [
+            "src/**/*.kt",
+            "src/**/*.java",
+            "src/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    module_name = "intellij.xray.idea.product.modules",
+    resource_strip_prefix = "resources",
+    resources = glob(
+        ["resources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+)
+### auto-generated section `build intellij.xray.idea.product.modules` end
+
+### auto-generated section `iml intellij.xray.idea.product.modules` start
+jps_module(
+    name = "intellij.xray.idea.product.modules",
+    target = "idea.product.modules",
+    exports = ["resources/META-INF/intellij.xray.idea.product.modules/product-modules.xml"],
+)
+### auto-generated section `iml intellij.xray.idea.product.modules` end

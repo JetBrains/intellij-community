@@ -27,11 +27,12 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.NlsActions
 import com.intellij.platform.ide.productMode.IdeProductMode
 import com.intellij.util.asSafely
-import com.intellij.xray.frontend.api.InlayHintStage
-import com.intellij.xray.frontend.api.XRayBundle
+import com.intellij.xray.shared.api.InlayHintStage
+import com.intellij.xray.shared.api.XRayBundle
 import com.intellij.xray.frontend.impl.platform.XRAY_OPTION_ID_PAYLOAD
 import com.intellij.xray.frontend.impl.service.XRayModeService
-import com.intellij.xray.frontend.impl.service.XRayStageStore
+import com.intellij.xray.shared.api.stageVisibilitySummary
+import com.intellij.xray.shared.impl.service.XRayStageStore
 
 internal fun showSettingsFor(project: Project, key: InlayHintSettingsKey): Boolean = when (key) {
   is ParameterHintSettingsKey ->

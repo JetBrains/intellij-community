@@ -7,7 +7,7 @@ import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.actionSystem.impl.ActionToolbarImpl
 import com.intellij.openapi.editor.ex.util.EditorUtil
 import com.intellij.openapi.project.DumbAwareToggleAction
-import com.intellij.xray.frontend.api.XRayMode
+import com.intellij.xray.shared.api.XRayMode
 import com.intellij.xray.frontend.impl.service.XRayModeService
 import java.awt.event.KeyEvent
 

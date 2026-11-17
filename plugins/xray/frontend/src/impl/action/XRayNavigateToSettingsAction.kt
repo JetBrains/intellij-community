@@ -5,7 +5,7 @@ import com.intellij.codeInsight.hints.InlayHintSettingsKey
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.project.DumbAwareAction
-import com.intellij.xray.frontend.api.XRayBundle
+import com.intellij.xray.shared.api.XRayBundle
 
 internal class XRayNavigateToSettingsAction(private val key: InlayHintSettingsKey): DumbAwareAction(XRayBundle.message("action.open.in.settings.text")) {
 

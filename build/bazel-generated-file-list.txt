@@ -2095,6 +2095,7 @@ plugins/xpath/xslt-rt intellij.xpath.rt
 plugins/xray intellij.xray
 plugins/xray/backend intellij.xray.backend
 plugins/xray/frontend intellij.xray.frontend
+plugins/xray/idea.product.modules intellij.xray.idea.product.modules
 plugins/xray/shared intellij.xray.shared
 plugins/yaml intellij.yaml intellij.yaml.tests
 plugins/yaml/backend intellij.yaml.backend intellij.yaml.backend.tests

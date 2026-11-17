@@ -1,4 +1,4 @@
-package com.intellij.xray.frontend.impl.platform
+package com.intellij.xray.backend.impl.platform
 
 import com.intellij.ide.ui.laf.darcula.DarculaUIUtil
 import com.intellij.ide.ui.laf.darcula.ui.DarculaCheckBoxUI
@@ -6,7 +6,7 @@ import com.intellij.ui.DrawUtil
 import com.intellij.ui.JBColor
 import com.intellij.ui.paint.PaintUtil
 import com.intellij.util.ui.JBUI
-import com.intellij.xray.frontend.api.InlayHintStage
+import com.intellij.xray.shared.api.InlayHintStage
 import java.awt.BasicStroke
 import java.awt.Graphics2D
 import java.awt.Rectangle

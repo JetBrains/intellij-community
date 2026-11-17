@@ -11,11 +11,11 @@ import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.util.NlsActions
 import com.intellij.platform.ide.productMode.IdeProductMode
-import com.intellij.xray.frontend.api.InlayHintStage
-import com.intellij.xray.frontend.api.XRayBundle
+import com.intellij.xray.shared.api.XRayBundle
 import com.intellij.xray.frontend.impl.service.XRayModeService
-import com.intellij.xray.frontend.impl.service.XRayStageStore
-import org.jetbrains.annotations.Nls
+import com.intellij.xray.shared.api.InlayHintStage
+import com.intellij.xray.shared.api.stageName
+import com.intellij.xray.shared.impl.service.XRayStageStore
 
 internal data class XRayStageChoice(val stage: InlayHintStage, @NlsActions.ActionText val title: String)
 
@@ -25,20 +25,6 @@ internal fun xrayStageChoices(currentStage: InlayHintStage): List<XRayStageChoic
     val key = if (promotion) "xray.inlay.menu.promote.to" else "xray.inlay.menu.demote.to"
     XRayStageChoice(stage, XRayBundle.message(key, stageName(stage)))
   }
-}
-
-internal fun stageName(stage: InlayHintStage): @Nls String = when (stage) {
-  InlayHintStage.ALWAYS -> XRayBundle.message("xray.inlay.stage.always")
-  InlayHintStage.ESSENTIAL -> XRayBundle.message("xray.inlay.stage.essential")
-  InlayHintStage.ADDITIONAL -> XRayBundle.message("xray.inlay.stage.additional")
-  InlayHintStage.DISABLED -> XRayBundle.message("xray.inlay.stage.disabled")
-}
-
-internal fun stageVisibilitySummary(stage: InlayHintStage): @Nls String = when (stage) {
-  InlayHintStage.ALWAYS -> XRayBundle.message("xray.inlay.stage.summary.always")
-  InlayHintStage.ESSENTIAL -> XRayBundle.message("xray.inlay.stage.summary.essential")
-  InlayHintStage.ADDITIONAL -> XRayBundle.message("xray.inlay.stage.summary.additional")
-  InlayHintStage.DISABLED -> XRayBundle.message("xray.inlay.stage.summary.disabled")
 }
 
 internal fun applyStageChange(

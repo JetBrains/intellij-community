@@ -10,7 +10,7 @@ import com.intellij.openapi.util.Key
 import com.intellij.util.SingleAlarm
 import com.intellij.util.concurrency.ThreadingAssertions
 import com.intellij.util.concurrency.annotations.RequiresEdt
-import com.intellij.xray.frontend.api.XRayMode
+import com.intellij.xray.shared.api.XRayMode
 import com.intellij.xray.frontend.api.editorTracking.XRayTimings
 import com.intellij.xray.frontend.impl.service.XRayModeService
 import java.awt.AWTEvent

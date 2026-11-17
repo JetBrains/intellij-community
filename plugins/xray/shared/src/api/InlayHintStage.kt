@@ -1,5 +1,8 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
-package com.intellij.xray.frontend.api
+package com.intellij.xray.shared.api
+
+import org.jetbrains.annotations.ApiStatus
+import org.jetbrains.annotations.Nls
 
 /**
  * Visibility stages for inlay hint options
@@ -8,10 +11,10 @@ enum class InlayHintStage {
   /** The inlay hint should be shown regardless of the X-Ray mode. */
   ALWAYS,
 
-  /** Shown when X-Ray mode is [XRayMode.BASIC] or [XRayMode.EXTENDED]. */
+  /** Shown when X-Ray mode is [com.intellij.xray.shared.api.XRayMode.BASIC] or [com.intellij.xray.shared.api.XRayMode.EXTENDED]. */
   ESSENTIAL,
 
-  /** Shown only when X-Ray mode is [XRayMode.EXTENDED]. */
+  /** Shown only when X-Ray mode is [com.intellij.xray.shared.api.XRayMode.EXTENDED]. */
   ADDITIONAL,
 
   /** Never shown. */
@@ -43,4 +46,20 @@ enum class InlayHintStage {
     ESSENTIAL -> ALWAYS
     ALWAYS -> DISABLED
   }
+}
+
+@ApiStatus.Internal
+fun stageName(stage: InlayHintStage): @Nls String = when (stage) {
+  InlayHintStage.ALWAYS -> XRayBundle.message("xray.inlay.stage.always")
+  InlayHintStage.ESSENTIAL -> XRayBundle.message("xray.inlay.stage.essential")
+  InlayHintStage.ADDITIONAL -> XRayBundle.message("xray.inlay.stage.additional")
+  InlayHintStage.DISABLED -> XRayBundle.message("xray.inlay.stage.disabled")
+}
+
+@ApiStatus.Internal
+fun stageVisibilitySummary(stage: InlayHintStage): @Nls String = when (stage) {
+  InlayHintStage.ALWAYS -> XRayBundle.message("xray.inlay.stage.summary.always")
+  InlayHintStage.ESSENTIAL -> XRayBundle.message("xray.inlay.stage.summary.essential")
+  InlayHintStage.ADDITIONAL -> XRayBundle.message("xray.inlay.stage.summary.additional")
+  InlayHintStage.DISABLED -> XRayBundle.message("xray.inlay.stage.summary.disabled")
 }

@@ -1,0 +1,15 @@
+*f:com.intellij.xray.shared.api.XRayBundle
+- sf:INSTANCE:com.intellij.xray.shared.api.XRayBundle
+- sf:htmlMessage(java.lang.String,java.lang.Object[]):java.lang.String
+- f:lazyMessage(java.lang.String,java.lang.Object[]):kotlin.jvm.functions.Function0
+- sf:message(java.lang.String,java.lang.Object[]):java.lang.String
+- sf:messageOrNull(java.lang.String,java.lang.Object[]):java.lang.String
+- sf:messagePointer(java.lang.String,java.lang.Object[]):java.util.function.Supplier
+*e:com.intellij.xray.shared.api.XRayMode
+- java.lang.Enum
+- sf:BASIC:com.intellij.xray.shared.api.XRayMode
+- sf:DISABLED:com.intellij.xray.shared.api.XRayMode
+- sf:EXTENDED:com.intellij.xray.shared.api.XRayMode
+- s:getEntries():kotlin.enums.EnumEntries
+- s:valueOf(java.lang.String):com.intellij.xray.shared.api.XRayMode
+- s:values():com.intellij.xray.shared.api.XRayMode[]

@@ -2,8 +2,8 @@
 package com.intellij.xray.frontend.api.editorTracking
 
 import com.intellij.openapi.util.Key
-import com.intellij.xray.frontend.api.XRayBundle
-import com.intellij.xray.frontend.api.XRayMode
+import com.intellij.xray.shared.api.XRayBundle
+import com.intellij.xray.shared.api.XRayMode
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.Nls
 import org.jetbrains.annotations.NonNls

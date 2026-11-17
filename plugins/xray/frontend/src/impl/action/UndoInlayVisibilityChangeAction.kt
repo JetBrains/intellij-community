@@ -4,9 +4,9 @@ import com.intellij.codeInsight.hints.InlayHintSettingsKey
 import com.intellij.openapi.command.undo.BasicUndoableAction
 import com.intellij.openapi.editor.Document
 import com.intellij.openapi.project.Project
-import com.intellij.xray.frontend.api.InlayHintStage
+import com.intellij.xray.shared.api.InlayHintStage
 import com.intellij.xray.frontend.impl.service.XRayModeService
-import com.intellij.xray.frontend.impl.service.XRayStageStore
+import com.intellij.xray.shared.impl.service.XRayStageStore
 
 internal class UndoInlayVisibilityChangeAction(
   document: Document,

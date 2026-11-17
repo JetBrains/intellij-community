@@ -22,8 +22,8 @@ import com.intellij.openapi.util.registry.Registry
 import com.intellij.openapi.util.text.HtmlChunk
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.util.ui.JBUI
-import com.intellij.xray.frontend.api.XRayBundle
-import com.intellij.xray.frontend.api.XRayMode
+import com.intellij.xray.shared.api.XRayBundle
+import com.intellij.xray.shared.api.XRayMode
 import com.intellij.xray.frontend.api.editorTracking.XRAY_EDITOR_TRACKING_REGISTRY_KEY
 import com.intellij.xray.frontend.api.editorTracking.XRAY_EDITOR_USE_MODE
 import com.intellij.xray.frontend.api.editorTracking.XRayEditorUseMode

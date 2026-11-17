@@ -36,8 +36,6 @@
     <!-- Platform EPs -->
     <codeInsight.inlayHintSettingsOverrider implementation="com.intellij.xray.frontend.impl.platform.XRayInlayHintSettingsOverrider"/>
     <codeInsight.inlayContextMenuContributor implementation="com.intellij.xray.frontend.impl.platform.XRayInlayContextMenuContributor"/>
-    <codeInsight.inlaySettingsConfigurableFactory
-      implementation="com.intellij.xray.frontend.impl.platform.XRayInlaySettingsConfigurableFactory"/>
     <codeInsight.declarativeInlayPayloadContributor
       implementation="com.intellij.xray.frontend.impl.platform.XRayDeclarativeInlayPayloadContributor"/>
     <codeVision.codeVisionEntryExtraActionContributor

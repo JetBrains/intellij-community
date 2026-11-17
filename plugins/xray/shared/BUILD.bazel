@@ -31,6 +31,12 @@ jvm_library(
         "//libraries/kotlinx/serialization/json",
         "//platform/platform-impl/rpc",
         "//platform/platform-api:ide",
+        "//platform/lang-api:lang",
+        "//platform/projectModel-api:projectModel",
+        "//platform/core-api:core",
+        "//platform/util",
+        "//platform/util/jdom",
+        "//platform/platform-impl:ide-impl",
     ],
 )
 ### auto-generated section `build intellij.xray.shared` end

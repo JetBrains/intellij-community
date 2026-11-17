@@ -6,13 +6,13 @@ import com.intellij.codeInsight.codeVision.ui.CodeVisionEntryExtraActionContribu
 import com.intellij.codeInsight.hints.CodeVisionInlayHintSettingsKey
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.project.Project
-import com.intellij.xray.frontend.api.InlayHintStage
-import com.intellij.xray.frontend.api.XRayBundle
 import com.intellij.xray.frontend.impl.action.applyStageChange
 import com.intellij.xray.frontend.impl.action.showSettingsFor
-import com.intellij.xray.frontend.impl.action.stageVisibilitySummary
 import com.intellij.xray.frontend.impl.action.xrayStageChoices
-import com.intellij.xray.frontend.impl.service.XRayStageStore
+import com.intellij.xray.shared.api.InlayHintStage
+import com.intellij.xray.shared.api.XRayBundle
+import com.intellij.xray.shared.api.stageVisibilitySummary
+import com.intellij.xray.shared.impl.service.XRayStageStore
 import org.jetbrains.annotations.Nls
 
 private const val OPEN_SETTINGS_ACTION_ID = "!XRayOpenSettings"

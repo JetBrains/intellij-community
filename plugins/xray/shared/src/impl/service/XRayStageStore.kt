@@ -1,5 +1,5 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
-package com.intellij.xray.frontend.impl.service
+package com.intellij.xray.shared.impl.service
 
 import com.intellij.codeInsight.hints.CodeVisionInlayHintSettingsKey
 import com.intellij.codeInsight.hints.DeclarativeInlayHintSettingsKey
@@ -17,13 +17,16 @@ import com.intellij.openapi.components.service
 import com.intellij.openapi.components.serviceOrNull
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.util.JDOMUtil
-import com.intellij.xray.frontend.api.InlayHintStage
+import com.intellij.xray.shared.api.InlayHintStage
+import org.jetbrains.annotations.ApiStatus
+import kotlin.collections.set
 
 private val LOG = logger<XRayStageStore>()
 
 @Service(Service.Level.APP)
 @State(name = "XRayStageSettings", storages = [Storage("xray_stage_settings.xml")])
-internal class XRayStageStore : SimplePersistentStateComponent<XRayStageStore.State>(State()) {
+@ApiStatus.Internal
+class XRayStageStore : SimplePersistentStateComponent<XRayStageStore.State>(State()) {
 
   private val defaultStages: Map<String, InlayHintStage> = loadDefaultStages()
   private fun loadDefaultStages(): Map<String, InlayHintStage> {
@@ -51,7 +54,8 @@ internal class XRayStageStore : SimplePersistentStateComponent<XRayStageStore.St
     return result
   }
 
-  internal class State : BaseState() {
+  @ApiStatus.Internal
+  class State : BaseState() {
     var stages: MutableMap<String, InlayHintStage> by map()
   }
 
@@ -84,7 +88,7 @@ internal class XRayStageStore : SimplePersistentStateComponent<XRayStageStore.St
   }
 
   /**
-   * Generates a key from the [InlayHintSettingsKey]
+   * Generates a key from the [com.intellij.codeInsight.hints.InlayHintSettingsKey]
    *
    * Key generation follows the format:
    * - CodeVision inlay hints: "CODE_VISION|<GROUP_ID>"

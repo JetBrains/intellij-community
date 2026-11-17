@@ -5,6 +5,25 @@
     <module name="intellij.platform.ide.rpc"/>
     <module name="intellij.platform.rpc.backend"/>
     <module name="intellij.xray.shared"/>
+    <module name="intellij.platform.lang"/>
+    <module name="intellij.platform.lang.impl"/>
+    <module name="intellij.platform.lang.core"/>
+    <module name="intellij.platform.analysis"/>
+    <module name="intellij.platform.core"/>
+    <module name="intellij.platform.core.impl"/>
+    <module name="intellij.platform.core.ui"/>
+    <module name="intellij.platform.ide"/>
+    <module name="intellij.platform.ide.impl"/>
+    <module name="intellij.platform.ide.core"/>
+    <module name="intellij.platform.projectModel"/>
+    <module name="intellij.platform.util.ui"/>
+    <module name="intellij.platform.editor.ui"/>
+    <module name="intellij.libraries.miglayout.swing"/>
     <!-- endregion -->
   </dependencies>
+
+  <extensions defaultExtensionNs="com.intellij">
+    <codeInsight.inlaySettingsConfigurableFactory
+      implementation="com.intellij.xray.backend.impl.platform.XRayInlaySettingsConfigurableFactory"/>
+  </extensions>
 </idea-plugin>

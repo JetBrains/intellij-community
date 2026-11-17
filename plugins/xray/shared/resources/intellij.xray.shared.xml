@@ -6,6 +6,9 @@
     <module name="intellij.platform.ide"/>
     <module name="intellij.platform.ide.rpc"/>
     <module name="intellij.platform.objectSerializer"/>
+    <module name="intellij.platform.core"/>
+    <module name="intellij.platform.projectModel"/>
+    <module name="intellij.platform.lang"/>
     <!-- endregion -->
   </dependencies>
 </idea-plugin>

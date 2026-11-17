@@ -4,7 +4,7 @@ package com.intellij.xray.frontend.impl.platform
 import com.intellij.codeInsight.hints.InlayHintSettingsKey
 import com.intellij.codeInsight.hints.InlayHintSettingsOverrider
 import com.intellij.xray.frontend.impl.service.XRayModeService
-import com.intellij.xray.frontend.impl.service.XRayStageStore
+import com.intellij.xray.shared.impl.service.XRayStageStore
 
 internal class XRayInlayHintSettingsOverrider : InlayHintSettingsOverrider {
   override fun isEnabled(key: InlayHintSettingsKey): Boolean? {
