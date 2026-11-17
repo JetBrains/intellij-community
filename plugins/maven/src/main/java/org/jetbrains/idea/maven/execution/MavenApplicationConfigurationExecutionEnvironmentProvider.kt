@@ -82,6 +82,8 @@ class MavenApplicationConfigurationExecutionEnvironmentProvider : MavenExecution
     val runnerParameters = mavenRunConfiguration.runnerParameters
     runnerParameters.workingDirPath = mavenProject.directory
     runnerParameters.pomFileName = mavenProject.file.getName()
+    // exec:exec runs on the module pom, outside the reactor: resolve sibling modules from the workspace, not from the local repository
+    runnerParameters.isResolveToWorkspace = true
 
     val javaParameters = JavaParameters()
     JavaParametersUtil.configureConfiguration(javaParameters, applicationConfiguration)

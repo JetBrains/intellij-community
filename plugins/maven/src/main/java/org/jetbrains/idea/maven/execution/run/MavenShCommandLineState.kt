@@ -11,6 +11,7 @@ import com.intellij.build.createFilteringActionsGroup
 import com.intellij.build.events.BuildEvent
 import com.intellij.build.events.impl.StartBuildEventImpl
 import com.intellij.debugger.impl.GenericDebuggerRunner
+import com.intellij.execution.CommandLineUtil
 import com.intellij.execution.DefaultExecutionResult
 import com.intellij.execution.ExecutionException
 import com.intellij.execution.ExecutionResult
@@ -55,8 +56,10 @@ import com.intellij.platform.eel.provider.utils.EelPathUtils.transferLocalConten
 import com.intellij.platform.eel.spawnProcess
 import com.intellij.platform.ide.progress.runWithModalProgressBlocking
 import com.intellij.psi.search.ExecutionSearchScopes
+import com.intellij.util.execution.ParametersListUtil
 import com.intellij.util.io.outputStream
 import com.intellij.util.text.nullize
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.idea.maven.artifactResolver.common.MavenModuleMap
 import org.jetbrains.idea.maven.buildtool.BuildToolConsoleProcessAdapter
 import org.jetbrains.idea.maven.buildtool.MavenBuildEventProcessor
@@ -157,7 +160,7 @@ class MavenShCommandLineState(val environment: ExecutionEnvironment, private val
     val command = parameters.parametersList.list
     if (command.isEmpty()) throw ExecutionException(RunnerBundle.message("maven.execution.empty.command"))
     val [exe, args] = if (isWindows()) command.first() to command.drop(1) else "/bin/sh" to command
-    val commandLine = (listOf(exe) + args).joinToString(" ")
+    val commandLine = presentableCommandLine(listOf(exe) + args, isWindows())
     MavenLog.LOG.debug("Running $commandLine")
     val launch = if (isWindows()) movePercentPropertiesToEnv(parameters.env, args) else MavenLaunch(parameters.env, args)
     val processOptions = eelApi.exec.spawnProcess(exe)
@@ -655,6 +658,21 @@ private fun percentPropertyValue(arg: String): String? {
   if (separatorIndex <= "-D".length) return null
   val value = arg.substring(separatorIndex + 1)
   return value.takeIf { '%' in it && '"' !in it && !it.endsWith('\\') }
+}
+
+/**
+ * Makes the command line text that the console shows for a Maven process.
+ *
+ * Each argument gets the quotes that a shell of the execution environment needs, so the user can copy the text into a terminal.
+ * On POSIX, `=` does not cause quotes, because it is a special character only in the first word of a command.
+ *
+ * @param command the executable and its arguments.
+ * @param windows true if the process runs on Windows.
+ */
+@ApiStatus.Internal
+fun presentableCommandLine(command: List<String>, windows: Boolean): String {
+  if (windows) return ParametersListUtil.join(command)
+  return command.joinToString(" ") { CommandLineUtil.posixQuote(it, listOf('=')) }
 }
 
 private class MavenProcessExecutionData(

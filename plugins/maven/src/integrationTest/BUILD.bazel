@@ -135,6 +135,7 @@ jvm_library(
         "//platform/lang-api:lang",
         "//libraries/junit6-params",
         "//platform/external-system-api/testFramework",
+        "//platform/util/concurrency",
     ],
 )
 ### auto-generated section `build intellij.maven.integration.tests` end
