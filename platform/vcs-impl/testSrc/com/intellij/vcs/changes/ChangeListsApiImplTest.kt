@@ -11,15 +11,20 @@ import com.intellij.openapi.vcs.changes.ChangeListListener
 import com.intellij.openapi.vcs.changes.ChangeListManager
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.openapi.vfs.VirtualFileManager
+import com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess
 import com.intellij.platform.project.projectId
+import com.intellij.platform.testFramework.junit5.eel.params.api.EelHolder
+import com.intellij.platform.testFramework.junit5.eel.params.api.TestApplicationWithEel
 import com.intellij.platform.vcs.impl.shared.rpc.FilePathDto
 import com.intellij.platform.vcs.impl.shared.rpc.UnversionedFilesDto
 import com.intellij.testFramework.common.timeoutRunBlocking
-import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.intellij.testFramework.registerOrReplaceServiceInstance
 import com.intellij.testFramework.vcs.MockChangeListManager
+import com.intellij.vcs.test.EelsForVcs
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -35,64 +40,71 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.io.TempDir
+import org.junit.jupiter.api.condition.OS
+import org.junit.jupiter.params.ParameterizedClass
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.invariantSeparatorsPathString
 
-@TestApplication
-internal class ChangeListsApiImplTest {
+@TestApplicationWithEel(osesMayNotHaveRemoteEels = [OS.WINDOWS, OS.LINUX, OS.MAC])
+@ParameterizedClass
+@EelsForVcs
+internal class ChangeListsApiImplTest(private val eelHolder: EelHolder) {
   companion object {
     private val projectFixture = projectFixture()
   }
 
+  private val directoryFixture = tempPathFixture()
+
   private val project get() = projectFixture.get()
+  private val directory: Path get() = directoryFixture.get()
   private val fileSystem get() = LocalFileSystem.getInstance()
   private lateinit var manager: TestChangeListManager
 
   @BeforeEach
   fun setUp(@TestDisposable disposable: Disposable) {
+    VfsRootAccess.allowRootAccess(disposable, directory.invariantSeparatorsPathString)
     manager = TestChangeListManager()
     project.registerOrReplaceServiceInstance(ChangeListManager::class.java, manager, disposable)
   }
 
   @Test
-  fun `uncached unversioned paths are sent without resolving virtual files`(@TempDir directory: Path) {
+  fun `uncached unversioned paths are sent without resolving virtual files`() {
     checkUncachedPaths(FileList.UNVERSIONED, directory)
   }
 
   @Test
-  fun `uncached ignored paths are sent without resolving virtual files`(@TempDir directory: Path) {
+  fun `uncached ignored paths are sent without resolving virtual files`() {
     checkUncachedPaths(FileList.IGNORED, directory)
   }
 
   @Test
-  fun `cached unversioned paths retain no virtual file IDs`(@TempDir directory: Path) {
+  fun `cached unversioned paths retain no virtual file IDs`() {
     checkNoVirtualFilePaths(FileList.UNVERSIONED, directory)
   }
 
   @Test
-  fun `cached ignored paths retain no virtual file IDs`(@TempDir directory: Path) {
+  fun `cached ignored paths retain no virtual file IDs`() {
     checkNoVirtualFilePaths(FileList.IGNORED, directory)
   }
 
   @Test
-  fun `nonlocal unversioned paths do not acquire a local file ID`(@TempDir directory: Path) {
+  fun `nonlocal unversioned paths do not acquire a local file ID`() {
     checkNonlocalPath(FileList.UNVERSIONED, directory)
   }
 
   @Test
-  fun `nonlocal ignored paths do not acquire a local file ID`(@TempDir directory: Path) {
+  fun `nonlocal ignored paths do not acquire a local file ID`() {
     checkNonlocalPath(FileList.IGNORED, directory)
   }
 
   @Test
-  fun `updated unversioned paths are sent without resolving virtual files`(@TempDir directory: Path) {
+  fun `updated unversioned paths are sent without resolving virtual files`() {
     checkUpdatedPaths(FileList.UNVERSIONED, directory)
   }
 
   @Test
-  fun `updated ignored paths are sent without resolving virtual files`(@TempDir directory: Path) {
+  fun `updated ignored paths are sent without resolving virtual files`() {
     checkUpdatedPaths(FileList.IGNORED, directory)
   }
 
@@ -126,7 +138,7 @@ internal class ChangeListsApiImplTest {
   }
 
   @Test
-  fun `unversioned lists at the limit still send paths`(@TempDir directory: Path): Unit = timeoutRunBlocking {
+  fun `unversioned lists at the limit still send paths`(): Unit = timeoutRunBlocking {
     val paths = listOf(unresolvedPath(directory.resolve("first.txt")), unresolvedPath(directory.resolve("second.txt")))
     manager.setPaths(FileList.UNVERSIONED, paths)
 
@@ -138,7 +150,7 @@ internal class ChangeListsApiImplTest {
   }
 
   @Test
-  fun `unversioned updates switch between counts paths and an empty list`(@TempDir directory: Path): Unit = timeoutRunBlocking {
+  fun `unversioned updates switch between counts paths and an empty list`(): Unit = timeoutRunBlocking {
     val large = listOf(countedPath(false), countedPath(true), countedPath(false))
     val small = listOf(unresolvedPath(directory.resolve("file.txt")))
     val snapshots = listOf(large, small, emptyList(), listOf(countedPath(true), countedPath(true), countedPath(true)))
@@ -203,7 +215,7 @@ internal class ChangeListsApiImplTest {
     timeoutRunBlocking {
       val file = Files.createFile(directory.resolve("file.txt"))
       val path = RemoteFilePath(file.invariantSeparatorsPathString, false)
-      assertNotNull(fileSystem.refreshAndFindFileByPath(path.path))
+      assertNotNull(VirtualFileManager.getInstance().refreshAndFindFileByNioPath(file))
       assertNotNull(fileSystem.findFileByPathIfCached(path.path))
       manager.setPaths(list, listOf(path))
 

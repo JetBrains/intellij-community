@@ -96,8 +96,8 @@ internal class GitIndexInfoStagingAreaStateManagerTest {
     val fileB = file("b").create().add()
     file("c").create().add()
 
-    val toCommitAdded = setOf(VcsUtil.getFilePath(fileA.file.path, false))
-    val toCommitRemoved = setOf(VcsUtil.getFilePath(fileB.file.path, false))
+    val toCommitAdded = setOf(VcsUtil.getFilePath(fileA.file, false))
+    val toCommitRemoved = setOf(VcsUtil.getFilePath(fileB.file, false))
 
     val remainingEntries = getPorcelainStatusLines().filter { it.endsWith("a") || it.endsWith("b") }.toSet()
 

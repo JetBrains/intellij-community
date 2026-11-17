@@ -7,11 +7,9 @@ import com.intellij.openapi.module.Module
 import com.intellij.openapi.module.ModuleManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
-import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.vcs.VcsRootChecker
 import com.intellij.openapi.vcs.changes.committed.MockAbstractVcs
-import com.intellij.openapi.vfs.StandardFileSystems
-import com.intellij.openapi.vfs.VfsUtilCore
+import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.PsiTestUtil
@@ -21,7 +19,9 @@ import com.intellij.testFramework.junit5.fixture.testFixture
 import com.intellij.testFramework.runInEdtAndWait
 import com.intellij.vcs.test.VcsPlatformTestContext
 import com.intellij.vcs.test.vcsPlatformContextFixture
-import java.io.File
+import java.nio.file.Files
+import java.nio.file.Path
+import kotlin.io.path.createDirectories
 
 internal const val DOT_MOCK = ".mock"
 
@@ -97,11 +97,12 @@ internal fun VcsRootTestContext.initProject(vcsRootConfiguration: VcsRootConfigu
 }
 
 private fun VcsRootTestContext.createProjectStructure(project: Project, paths: Collection<String>) {
+  val baseDir = PlatformTestUtil.getOrCreateProjectBaseDir(project).toNioPath()
   for (path in paths) {
-    cd(PlatformTestUtil.getOrCreateProjectBaseDir(project).path)
-    val f = File(project.basePath, path)
-    f.mkdirs()
-    StandardFileSystems.local().refreshAndFindFileByPath(f.absolutePath)
+    cd(baseDir)
+    val f = projectNioRoot.resolve(path)
+    f.createDirectories()
+    VirtualFileManager.getInstance().refreshAndFindFileByNioPath(f)
   }
   projectRoot.refresh(false, true)
 }
@@ -111,24 +112,24 @@ private fun VcsRootTestContext.createDirs(mockRoots: Collection<String>) {
     return
   }
 
-  val baseDir = VfsUtilCore.virtualToIoFile(PlatformTestUtil.getOrCreateProjectBaseDir(project))
+  val baseDir = PlatformTestUtil.getOrCreateProjectBaseDir(project).toNioPath()
   val maxDepth = findMaxDepthAboveProject(mockRoots)
   val projectDir = createChild(baseDir, maxDepth - 1)
-  cd(projectDir.path)
+  cd(projectDir)
   for (path in mockRoots) {
-    val mockDir = File(File(projectDir, path), DOT_MOCK)
-    mockDir.mkdirs()
-    StandardFileSystems.local().refreshAndFindFileByPath(mockDir.absolutePath)
+    val mockDir = projectDir.resolve(path).normalize().resolve(DOT_MOCK)
+    mockDir.createDirectories()
+    VirtualFileManager.getInstance().refreshAndFindFileByNioPath(mockDir)
   }
 }
 
-private fun createChild(base: File, depth: Int): File {
+private fun createChild(base: Path, depth: Int): Path {
   var dir = base
   if (depth < 0) {
     return dir
   }
   repeat(depth) {
-    dir = FileUtil.createTempDirectory(dir, "grdt", null)
+    dir = Files.createTempDirectory(dir, "grdt")
   }
   return dir
 }

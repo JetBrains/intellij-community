@@ -10,15 +10,19 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.vcs.VcsKey
 import com.intellij.openapi.vcs.changes.committed.MockAbstractVcs
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.platform.testFramework.junit5.eel.params.api.EelHolder
+import com.intellij.platform.testFramework.junit5.eel.params.api.TestApplicationWithEel
 import com.intellij.testFramework.ExtensionTestUtil
-import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.vcs.test.EelsForVcs
 import com.intellij.vcs.test.VcsPlatformTestContext
 import com.intellij.vcs.test.vcsPlatformContextFixture
 import com.intellij.vcsUtil.VcsUtil
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.condition.OS
+import org.junit.jupiter.params.ParameterizedClass
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
@@ -26,8 +30,10 @@ import java.util.concurrent.TimeUnit
 private const val LOCK_ERROR_TEXT = "Possible dead lock occurred!"
 private const val TIMEOUT_SECONDS = 10L
 
-@TestApplication
-class VcsRepositoryManagerTest {
+@TestApplicationWithEel(osesMayNotHaveRemoteEels = [OS.WINDOWS, OS.LINUX, OS.MAC])
+@ParameterizedClass
+@EelsForVcs
+class VcsRepositoryManagerTest(private val eelHolder: EelHolder) {
   private val fixture = vcsPlatformContextFixture()
   private val context: VcsPlatformTestContext get() = fixture.get()
 

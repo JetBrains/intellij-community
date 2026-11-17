@@ -11,12 +11,14 @@ import com.intellij.openapi.util.registry.Registry
 import com.intellij.openapi.vcs.changes.ChangeListManager
 import com.intellij.openapi.vcs.changes.shelf.ShelveChangesManager
 import com.intellij.openapi.vcs.changes.shelf.ShelvedChangeList
-import com.intellij.openapi.vfs.StandardFileSystems
 import com.intellij.openapi.vfs.VirtualFile
-import com.intellij.testFramework.runInEdtAndWait
-import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.openapi.vfs.VirtualFileManager
+import com.intellij.platform.testFramework.junit5.eel.params.api.EelHolder
+import com.intellij.platform.testFramework.junit5.eel.params.api.TestApplicationWithEel
 import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.runInEdtAndWait
 import com.intellij.util.LineSeparator
+import com.intellij.vcs.test.EelsForVcs
 import com.intellij.vcs.test.refresh
 import com.intellij.vcs.test.updateChangeListManager
 import git4idea.stash.GitShelveChangesSaver
@@ -33,13 +35,23 @@ import git4idea.test.gitSingleRepoContextFixture
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.condition.OS
 import org.junit.jupiter.params.ParameterizedClass
-import org.junit.jupiter.params.provider.ValueSource
 
-@TestApplication
-@ParameterizedClass(name = "batch optimization = {0}")
-@ValueSource(booleans = [false, true])
-class GitShelveTest(private val batchOptimization: Boolean) {
+@TestApplicationWithEel(osesMayNotHaveRemoteEels = [OS.WINDOWS, OS.LINUX, OS.MAC])
+@ParameterizedClass
+@EelsForVcs
+class GitShelveUnbatchedTest(eelHolder: EelHolder) : GitShelveTestBase(batchOptimization = false, eelHolder = eelHolder)
+
+@TestApplicationWithEel(osesMayNotHaveRemoteEels = [OS.WINDOWS, OS.LINUX, OS.MAC])
+@ParameterizedClass
+@EelsForVcs
+class GitShelveBatchedTest(eelHolder: EelHolder) : GitShelveTestBase(batchOptimization = true, eelHolder = eelHolder)
+
+abstract class GitShelveTestBase(
+  private val batchOptimization: Boolean,
+  @Suppress("unused") private val eelHolder: EelHolder,
+) {
   private val fixture = gitSingleRepoContextFixture()
   private val context: GitSingleRepoContext get() = fixture.get()
 
@@ -274,7 +286,7 @@ class GitShelveTest(private val batchOptimization: Boolean) {
     val initialText = "first line${CRLF}second line${CRLF}"
     file.create(initialText)
 
-    val vFile = StandardFileSystems.local().refreshAndFindFileByPath(file.file.absolutePath)
+    val vFile = VirtualFileManager.getInstance().refreshAndFindFileByNioPath(file.file)
     assertThat(vFile).describedAs("VirtualFile not found for file ${file.file}").isNotNull()
     val nonNullVFile = vFile!!
 

@@ -8,34 +8,41 @@ import com.intellij.openapi.vcs.changes.ChangeListManagerImpl
 import com.intellij.openapi.vcs.changes.VcsDirtyScopeManager
 import com.intellij.openapi.vcs.history.VcsFileRevision
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.platform.testFramework.junit5.eel.params.api.EelHolder
+import com.intellij.platform.testFramework.junit5.eel.params.api.TestApplicationWithEel
 import com.intellij.util.CollectConsumer
 import com.intellij.util.ExceptionUtil
-import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.vcs.test.EelsForVcs
 import com.intellij.vcs.test.updateChangeListManager
 import com.intellij.vcsUtil.VcsUtil
 import git4idea.GitFileRevision
 import git4idea.GitUtil
 import git4idea.test.GitSingleRepoContext
-import git4idea.test.gitSingleRepoContextFixture
 import git4idea.test.add
 import git4idea.test.addCommit
 import git4idea.test.checkout
 import git4idea.test.checkoutNew
 import git4idea.test.commit
+import git4idea.test.gitSingleRepoContextFixture
 import git4idea.test.last
 import git4idea.test.mv
 import org.apache.commons.lang3.RandomStringUtils
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.condition.OS
+import org.junit.jupiter.params.ParameterizedClass
 import java.io.IOException
 import java.nio.file.Path
 import kotlin.io.path.appendText
+import kotlin.io.path.invariantSeparatorsPathString
 import kotlin.io.path.name
 import kotlin.io.path.writeText
 
-@TestApplication
-class GitFileHistoryTest {
+@TestApplicationWithEel(osesMayNotHaveRemoteEels = [OS.WINDOWS, OS.LINUX, OS.MAC])
+@ParameterizedClass
+@EelsForVcs
+class GitFileHistoryTest(private val eelHolder: EelHolder) {
   private val fixture = gitSingleRepoContextFixture(makeInitialCommit = false)
   private val context: GitSingleRepoContext get() = fixture.get()
 
@@ -253,8 +260,8 @@ class GitFileHistoryTest {
 
     val repo1MovedFile = mkdir("repo1").resolve(repo1FileName)
     val repo2MovedFile = mkdir("repo2").resolve(repo2FileName)
-    repo.mv(repo1File.toString(), repo1MovedFile.toString())
-    repo.mv(repo2File.toString(), repo2MovedFile.toString())
+    repo.mv(repo1File.relativePath(), repo1MovedFile.relativePath())
+    repo.mv(repo2File.relativePath(), repo2MovedFile.relativePath())
     val monorepoMergeMessage = "monorepo merge"
     val monorepoMerge = repo.addCommit(monorepoMergeMessage)
     repo1Commits.add(TestCommit(monorepoMerge, monorepoMergeMessage, repo.root, repo1MovedFile))
@@ -310,7 +317,7 @@ class GitFileHistoryTest {
 
     git.merge(repo, "other", mutableListOf("--no-ff"))
     echo(renamedFile.toString(), RandomStringUtils.secure().nextAlphanumeric(20))
-    repo.add(renamedFile.toString())
+    repo.add(renamedFile.relativePath())
     commits.add(commit(renamedFile, "merge other branch"))
 
     assertSameHistory(commits.sortedBy { it.hash },
@@ -339,8 +346,8 @@ class GitFileHistoryTest {
 
     val repo1MovedFile = mkdir("repo1").resolve(repo1FileName)
     val repo2MovedFile = mkdir("repo2").resolve(repo2FileName)
-    repo.mv(repo1File.toString(), repo1MovedFile.toString())
-    repo.mv(repo2File.toString(), repo2MovedFile.toString())
+    repo.mv(repo1File.relativePath(), repo1MovedFile.relativePath())
+    repo.mv(repo2File.relativePath(), repo2MovedFile.relativePath())
     val monorepoMergeMessage = "monorepo merge"
     val monorepoMerge = repo.addCommit(monorepoMergeMessage)
     val monorepoMergeFile1 = TestCommit(monorepoMerge, monorepoMergeMessage, repo.root, repo1MovedFile)
@@ -450,12 +457,12 @@ class GitFileHistoryTest {
   }
 
   private fun move(file: Path, dir: Path): TestCommit = with(context) {
-    repo.mv(file.toString(), dir.toString())
+    repo.mv(file.relativePath(), dir.relativePath())
     return commit(dir.resolve(file.name), "Moved ${file.relativePath()} to ${dir.relativePath()}")
   }
 
   private fun rename(file: Path, newFile: Path): TestCommit = with(context) {
-    repo.mv(file.toString(), newFile.toString())
+    repo.mv(file.relativePath(), newFile.relativePath())
     return commit(newFile, "Renamed ${file.relativePath()} to ${newFile.relativePath()}")
   }
 
@@ -477,5 +484,5 @@ class GitFileHistoryTest {
     return TestCommit(last(), message, repo.root, file)
   }
 
-  private fun Path.relativePath(): String = context.repo.root.toNioPath().relativize(this).toString()
+  private fun Path.relativePath(): String = context.repo.root.toNioPath().relativize(this).invariantSeparatorsPathString
 }

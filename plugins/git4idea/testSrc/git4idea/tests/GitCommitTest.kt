@@ -10,7 +10,6 @@ import com.intellij.openapi.vcs.IssueNavigationConfiguration
 import com.intellij.openapi.vcs.IssueNavigationLink
 import com.intellij.openapi.vcs.VcsNotifier
 import com.intellij.platform.eel.provider.asEelPath
-import com.intellij.platform.testFramework.junit5.eel.params.api.DockerTest
 import com.intellij.platform.testFramework.junit5.eel.params.api.EelHolder
 import com.intellij.platform.testFramework.junit5.eel.params.api.TestApplicationWithEel
 import com.intellij.testFramework.junit5.RegistryKey
@@ -20,6 +19,7 @@ import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.registryKeyFixture
 import com.intellij.testFramework.junit5.fixture.testFixture
 import com.intellij.vcs.commit.CommitExceptionWithActions
+import com.intellij.vcs.test.EelsForVcs
 import com.intellij.vcs.test.updateChangeListManager
 import com.intellij.vcs.test.vcsPlatformFixture
 import com.intellij.vcs.test.vcsTestProjectPathFixture
@@ -51,8 +51,8 @@ import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.condition.OS
 import org.junit.jupiter.params.ParameterizedClass
-import java.io.File
 import kotlin.io.path.exists
+import kotlin.io.path.readText
 import kotlin.test.DefaultAsserter.assertEquals
 import kotlin.test.DefaultAsserter.assertTrue
 import kotlin.test.assertEquals
@@ -464,7 +464,7 @@ internal abstract class GitCommitTestBase(@Suppress("unused") val eelHolder: Eel
     }
 
     assertEquals(STAGED_CONTENT, git("show :c.java"))
-    assertEquals(UNSTAGED_CONTENT, FileUtil.loadFile(File(projectPath, "c.java")))
+    assertEquals(UNSTAGED_CONTENT, projectNioRoot.resolve("c.java").readText())
   }
 
   @Test
@@ -1098,7 +1098,7 @@ internal class GitCommitTest {
 
   @TestApplicationWithEel(osesMayNotHaveRemoteEels = [OS.WINDOWS, OS.LINUX, OS.MAC])
   @ParameterizedClass
-  @DockerTest(image = "alpine/git", mandatory = false)
+  @EelsForVcs
   @Nested
   inner class GitCommitWithResetAddTest(eelHolder: EelHolder) : GitCommitTestBase(eelHolder, gitCommitFixture(false)) {
     override fun `verify test commit case rename & don't commit a file which is both staged and unstaged, should reset and restore unstaged`() = with(gitCommitFixture.get()) {
@@ -1106,7 +1106,7 @@ internal class GitCommitTest {
       // so we are not doing it, at least until IDEA supports Git index
       // (which will mean that users will be able to produce such situation intentionally with a help of IDE).
       assertEquals(UNSTAGED_CONTENT, git("show :c.java"))
-      assertEquals(UNSTAGED_CONTENT, FileUtil.loadFile(File(projectPath, "c.java")))
+      assertEquals(UNSTAGED_CONTENT, projectNioRoot.resolve("c.java").readText())
     }
 
     override fun `verify test commit with excluded added-deleted and added files`() = with(gitCommitFixture.get()) {
@@ -1125,12 +1125,12 @@ internal class GitCommitTest {
 
   @TestApplicationWithEel(osesMayNotHaveRemoteEels = [OS.WINDOWS, OS.LINUX, OS.MAC])
   @ParameterizedClass
-  @DockerTest(image = "alpine/git", mandatory = false)
+  @EelsForVcs
   @Nested
   inner class GitCommitWithIndexInfoTest(eelHolder: EelHolder) : GitCommitTestBase(eelHolder, gitCommitFixture(true)) {
     override fun `verify test commit case rename & don't commit a file which is both staged and unstaged, should reset and restore unstaged`() = with(gitCommitFixture.get()) {
       assertEquals(STAGED_CONTENT, git("show :c.java"))
-      assertEquals(UNSTAGED_CONTENT, FileUtil.loadFile(File(projectPath, "c.java")))
+      assertEquals(UNSTAGED_CONTENT, projectNioRoot.resolve("c.java").readText())
     }
 
     override fun `verify test commit with excluded added-deleted and added files`() = with(gitCommitFixture.get()) {

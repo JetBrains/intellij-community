@@ -1,17 +1,15 @@
 // Copyright 2000-2022 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package git4idea.test;
 
-import com.intellij.openapi.util.io.FileUtil;
 import git4idea.repo.GitRepository;
 import org.jetbrains.annotations.NotNull;
 
-import java.io.File;
 import java.io.IOException;
 import java.util.Collection;
 
 import static com.intellij.openapi.vcs.Executor.cat;
 import static com.intellij.openapi.vcs.Executor.echo;
-import static com.intellij.openapi.vcs.Executor.pwd;
+import static com.intellij.openapi.vcs.Executor.overwrite;
 import static com.intellij.openapi.vcs.Executor.touch;
 import static git4idea.test.GitExecutor.cd;
 import static git4idea.test.GitExecutor.git;
@@ -172,7 +170,7 @@ public final class GitScenarios {
   public static void prepend(String fileName, final String content) {
     String previousContent = cat(fileName);
     try {
-      FileUtil.writeToFile(new File(pwd(), fileName), content + previousContent);
+      overwrite(fileName, content + previousContent);
     }
     catch (IOException e) {
       throw new RuntimeException(e);

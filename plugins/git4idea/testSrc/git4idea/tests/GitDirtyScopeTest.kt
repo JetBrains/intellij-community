@@ -6,7 +6,6 @@ import com.intellij.openapi.command.undo.UndoManager
 import com.intellij.openapi.components.service
 import com.intellij.openapi.editor.Document
 import com.intellij.openapi.fileEditor.FileDocumentManager
-import com.intellij.openapi.util.SystemInfo
 import com.intellij.openapi.vcs.ChangeListsTestFixture
 import com.intellij.openapi.vcs.FilePath
 import com.intellij.openapi.vcs.FileStatusManager
@@ -14,9 +13,12 @@ import com.intellij.openapi.vcs.changes.VcsDirtyScopeManager
 import com.intellij.openapi.vcs.changes.VcsDirtyScopeVfsListener
 import com.intellij.openapi.vcs.impl.FileStatusManagerImpl
 import com.intellij.openapi.vfs.VirtualFile
-import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.platform.eel.EelPlatform
+import com.intellij.platform.testFramework.junit5.eel.params.api.EelHolder
+import com.intellij.platform.testFramework.junit5.eel.params.api.TestApplicationWithEel
 import com.intellij.testFramework.runInEdtAndWait
 import com.intellij.util.DocumentUtil
+import com.intellij.vcs.test.EelsForVcs
 import com.intellij.vcsUtil.VcsUtil
 import git4idea.test.GitSingleRepoContext
 import git4idea.test.assertChanges
@@ -30,9 +32,13 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Assumptions.assumeFalse
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.condition.OS
+import org.junit.jupiter.params.ParameterizedClass
 
-@TestApplication
-internal class GitDirtyScopeTest {
+@TestApplicationWithEel(osesMayNotHaveRemoteEels = [OS.WINDOWS, OS.LINUX, OS.MAC])
+@ParameterizedClass
+@EelsForVcs
+internal class GitDirtyScopeTest(private val eelHolder: EelHolder) {
   private val contextFixture = gitSingleRepoContextFixture()
   private val context: GitSingleRepoContext get() = contextFixture.get()
 
@@ -164,7 +170,7 @@ internal class GitDirtyScopeTest {
 
   @Test
   fun `test case only rename`(): Unit = with(context) {
-    assumeFalse(SystemInfo.isFileSystemCaseSensitive)
+    assumeFalse(isTargetCaseSensitive(repo.root))
 
     val file = createFile(repo.root, "file.txt", "initial")
     git("add .")
@@ -197,7 +203,7 @@ internal class GitDirtyScopeTest {
 
   @Test
   fun `test case only directory rename`(): Unit = with(context) {
-    assumeFalse(SystemInfo.isFileSystemCaseSensitive)
+    assumeFalse(isTargetCaseSensitive(repo.root))
 
     val dir = createDir(repo.root, "dir")
     val file = createFile(dir, "file.txt", "initial")
@@ -265,6 +271,11 @@ internal class GitDirtyScopeTest {
 
   private fun isDirtyPath(filePath: FilePath): Boolean {
     return dirtyScopeManager.whatFilesDirty(listOf(filePath)).contains(filePath)
+  }
+
+  private fun isTargetCaseSensitive(root: VirtualFile): Boolean = when (eelHolder.eel.platform) {
+    is EelPlatform.Linux, is EelPlatform.FreeBSD, is EelPlatform.OHOS -> true
+    is EelPlatform.Darwin, is EelPlatform.Windows -> root.isCaseSensitive
   }
 
   private val VirtualFile.document: Document get() = fileDocumentManager.getDocument(this)!!

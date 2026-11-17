@@ -16,12 +16,15 @@ import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.project.stateStore
 import com.intellij.concurrency.JobScheduler
 import com.intellij.openapi.vfs.VirtualFileManager
+import com.intellij.platform.testFramework.junit5.eel.params.api.EelHolder
+import com.intellij.platform.testFramework.junit5.eel.params.api.TestApplicationWithEel
 import com.intellij.testFramework.LeakHunter
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.createTestOpenProjectOptions
-import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.runInEdtAndWait
 import com.intellij.util.io.createDirectories
+import com.intellij.vcs.test.EelsForVcs
+import com.intellij.vcs.test.vcsTestRootFixture
 import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
@@ -31,23 +34,25 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertNull
-import org.junit.jupiter.api.io.TempDir
+import org.junit.jupiter.api.condition.OS
+import org.junit.jupiter.params.ParameterizedClass
 import java.nio.file.Path
-import java.nio.file.Paths
 import kotlin.io.path.ExperimentalPathApi
 import kotlin.io.path.copyToRecursively
 import kotlin.io.path.readBytes
 import kotlin.io.path.writeBytes
 
-@TestApplication
+@TestApplicationWithEel(osesMayNotHaveRemoteEels = [OS.WINDOWS, OS.LINUX, OS.MAC])
+@ParameterizedClass
+@EelsForVcs
 @OptIn(ExperimentalPathApi::class)
-class ShelveChangesManagerTest {
+class ShelveChangesManagerTest(private val eelHolder: EelHolder) {
   private lateinit var shelvedChangesManager: ShelveChangesManager
 
   private lateinit var project: Project
 
-  @TempDir
-  lateinit var tempDir: Path
+  private val tempDirFixture = vcsTestRootFixture()
+  private val tempDir: Path get() = tempDirFixture.get()
 
   @BeforeEach
   fun setUp() {
@@ -55,7 +60,7 @@ class ShelveChangesManagerTest {
     val baseDir = tempDir.resolve("project").createDirectories()
     val projectFile = baseDir.resolve("p.ipr")
     val shelfDir = baseDir.resolve(".shelf")
-    val testDataFile = Paths.get("${VcsTestUtil.getTestDataPath()}/shelf/shelvedChangeLists")
+    val testDataFile = Path.of("${VcsTestUtil.getTestDataPath()}/shelf/shelvedChangeLists")
     testDataFile.copyToRecursively(shelfDir, followLinks = true)
 
     refreshProjectDir(projectFile)
@@ -194,7 +199,7 @@ class ShelveChangesManagerTest {
   @Test
   fun `shelve added binary file`() {
     val content = byteArrayOf(0, 1, 2, 3)
-    val file = Paths.get(project.basePath!!).resolve("image.bin")
+    val file = Path.of(project.basePath!!).resolve("image.bin")
     file.writeBytes(content)
 
     val change = Change(null, CurrentBinaryContentRevision(LocalFilePath(file, false)))
@@ -203,12 +208,12 @@ class ShelveChangesManagerTest {
     val binaryFile = shelvedChangeList.binaryFiles.single()
     assertNull(binaryFile.BEFORE_PATH)
     assertEquals("image.bin", binaryFile.AFTER_PATH)
-    assertArrayEquals(content, Paths.get(binaryFile.SHELVED_PATH!!).readBytes())
+    assertArrayEquals(content, Path.of(binaryFile.SHELVED_PATH!!).readBytes())
   }
 
   @Test
   fun `shelve deleted binary file`() {
-    val file = Paths.get(project.basePath!!).resolve("image.bin")
+    val file = Path.of(project.basePath!!).resolve("image.bin")
     val change = Change(CurrentBinaryContentRevision(LocalFilePath(file, false)), null)
 
     val shelvedChangeList = shelvedChangesManager.shelveChanges(listOf(change), "delete binary", false)

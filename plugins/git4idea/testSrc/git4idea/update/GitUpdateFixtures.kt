@@ -6,8 +6,9 @@ import com.intellij.testFramework.junit5.fixture.testFixture
 import git4idea.repo.GitRepository
 import git4idea.test.GitPlatformTestContext
 import git4idea.test.setupRepositories
-import java.io.File
+import java.nio.file.Files
 import java.nio.file.Path
+import kotlin.io.path.invariantSeparatorsPathString
 
 // ---------------------------------------------------------------------------------------------------------------
 // Main repository plus a nested "community" repository, each with a bro clone
@@ -25,9 +26,8 @@ internal fun TestFixture<GitPlatformTestContext>.gitMultiRepoUpdateFixture(): Te
   with(platformContext) {
     val mainRepo = setupRepositories(projectPath, "parent", "bro")
 
-    val communityDir = File(projectPath, "community")
-    check(communityDir.mkdir()) { "Couldn't create $communityDir" }
-    val enclosingRepo = setupRepositories(communityDir.path, "community_parent", "community_bro")
+    val communityDir = Files.createDirectory(projectNioRoot.resolve("community"))
+    val enclosingRepo = setupRepositories(communityDir.invariantSeparatorsPathString, "community_parent", "community_bro")
 
     mainRepo.projectRepo.update()
     enclosingRepo.projectRepo.update()

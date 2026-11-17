@@ -3,19 +3,19 @@
 package git4idea.test
 
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.openapi.vcs.Executor.append
 import com.intellij.openapi.vcs.Executor.cd
-import com.intellij.openapi.vcs.Executor.child
+import com.intellij.openapi.vcs.Executor.childNio
 import com.intellij.openapi.vcs.Executor.ourCurrentDir
 import com.intellij.openapi.vcs.Executor.overwrite
 import com.intellij.openapi.vcs.Executor.splitCommandInParameters
 import com.intellij.openapi.vcs.Executor.touch
-import com.intellij.openapi.vfs.VfsUtil
+import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.platform.eel.EelApi
 import com.intellij.platform.eel.provider.asNioPath
 import com.intellij.testFramework.vcs.ExecutableHelper
+import com.intellij.util.io.delete
 import com.intellij.vcs.log.util.VcsLogUtil
 import git4idea.commands.Git
 import git4idea.commands.GitBinaryHandler
@@ -26,6 +26,14 @@ import git4idea.repo.GitRepository
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import java.io.File
+import java.nio.charset.StandardCharsets
+import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.StandardOpenOption
+import kotlin.io.path.createDirectories
+import kotlin.io.path.exists
+import kotlin.io.path.invariantSeparatorsPathString
+import kotlin.io.path.readText
 import kotlin.test.assertNotNull
 
 fun gitExecutable() = gitExecutable(eelApi = null)
@@ -65,14 +73,14 @@ fun GitRepository.gitAsBytes(command: String): ByteArray {
   return gitAsBytes(project, command)
 }
 fun gitAsBytes(project: Project, command: String): ByteArray {
-  val workingDir = VfsUtil.findFile(ourCurrentDir(), true)!!
+  val workingDir = VirtualFileManager.getInstance().refreshAndFindFileByNioPath(ourCurrentDir())!!
   val split = splitCommandInParameters(command)
   val handler = GitBinaryHandler(project, workingDir, getGitCommandInstance(split[0]))
   handler.addParameters(split.subList(1, split.size))
   return handler.run()
 }
 
-fun cd(repository: GitRepository) = cd(repository.root.path)
+fun cd(repository: GitRepository) = cd(repository.root.toNioPath())
 
 @JvmOverloads
 fun GitRepository.add(path: String = ".") = cd { add(project, path) }
@@ -186,8 +194,13 @@ fun GitPlatformTest.mv(fromPath: String, toPath: String) = mv(project, fromPath,
 fun GitPlatformTestContext.mv(fromPath: String, toPath: String) = mv(project, fromPath, toPath)
 private fun mv(project: Project, fromPath: String, toPath: String) = git(project, "mv $fromPath $toPath")
 
+fun GitRepository.mv(from: Path, to: Path) {
+  val rootPath = root.toNioPath()
+  mv(rootPath.relativize(from).invariantSeparatorsPathString, rootPath.relativize(to).invariantSeparatorsPathString)
+}
+
 fun GitRepository.mv(from: File, to: File) {
-  mv(from.path, to.path)
+  mv(from.toPath(), to.toPath())
 }
 
 private const val DefaultInitBranch = "master"
@@ -215,7 +228,7 @@ private fun GitRepository.cd(command: () -> String): String {
 }
 
 fun GitRepository.file(fileName: String): TestFile {
-  val f = child(fileName)
+  val f = childNio(fileName)
   return TestFile(this, f)
 }
 
@@ -227,26 +240,28 @@ private class GitExecutorHolder {
   }
 }
 
-class TestFile internal constructor(val repo: GitRepository, val file: File) {
+class TestFile internal constructor(val repo: GitRepository, val file: Path) {
   fun append(content: String): TestFile {
-    FileUtil.writeToFile(file, content.toByteArray(), true)
+    file.parent?.createDirectories()
+    Files.write(file, content.toByteArray(StandardCharsets.UTF_8), StandardOpenOption.CREATE, StandardOpenOption.APPEND)
     return this
   }
 
   fun write(content: String): TestFile {
-    FileUtil.writeToFile(file, content.toByteArray(), false)
+    file.parent?.createDirectories()
+    Files.write(file, content.toByteArray(StandardCharsets.UTF_8), StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING)
     return this
   }
 
   fun create(content: String = ""): TestFile {
     assertNotExists()
-    FileUtil.writeToFile(file, content.toByteArray(), false)
+    write(content)
     return this
   }
 
   fun delete(): TestFile {
     assertTrue(file.exists())
-    FileUtil.delete(file)
+    file.delete()
     return this
   }
 
@@ -261,7 +276,10 @@ class TestFile internal constructor(val repo: GitRepository, val file: File) {
   }
 
   fun add(): TestFile {
-    repo.add(file.path)
+    val relativePath = repo.root.toNioPath().toAbsolutePath().normalize()
+      .relativize(file.toAbsolutePath().normalize())
+      .invariantSeparatorsPathString
+    repo.add(relativePath)
     return this
   }
 
@@ -277,13 +295,13 @@ class TestFile internal constructor(val repo: GitRepository, val file: File) {
 
   fun exists() = file.exists()
 
-  fun read() = FileUtil.loadFile(file)
+  fun read() = file.readText()
 
-  private fun cat(): String = FileUtil.loadFile(file)
+  private fun cat(): String = file.readText()
 
   fun prepend(content: String): TestFile {
     val previousContent = cat()
-    FileUtil.writeToFile(file, content + previousContent)
+    write(content + previousContent)
     return this
   }
 

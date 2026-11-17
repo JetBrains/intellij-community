@@ -6,6 +6,7 @@ load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_mod
 jps_test(
     name = "vcs-dvcs-impl-tests_test",
     timeout = "moderate",
+    jvm_flags = ["-Djava.nio.file.spi.DefaultFileSystemProvider=com.intellij.platform.core.nio.fs.MultiRoutingFileSystemProvider"],
     tags = ["community-aggregator"],
     runtime_deps = [":vcs-dvcs-impl-tests_test_lib"],
 )
@@ -121,6 +122,7 @@ jvm_library(
         "//platform/testFramework",
         "//libraries/mockito",
         "//platform/vcs-tests:vcs-testFramework",
+        "//platform/vcs-tests/eel:eel_test_lib",
         "//platform/core-ui",
         "//platform/kernel/rpc.backend",
         "//platform/lang-core",

@@ -1,22 +1,28 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package git4idea.crlf
 
-import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFile
-import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.openapi.vfs.VirtualFileManager
+import com.intellij.platform.testFramework.junit5.eel.params.api.EelHolder
+import com.intellij.platform.testFramework.junit5.eel.params.api.TestApplicationWithEel
+import com.intellij.vcs.test.EelsForVcs
 import git4idea.test.GitSingleRepoContext
 import git4idea.test.git
 import git4idea.test.gitSingleRepoContextFixture
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.condition.OS
+import org.junit.jupiter.params.ParameterizedClass
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardOpenOption
 import kotlin.io.path.writeText
 
-@TestApplication
-class GitCrlfProblemsDetectorTest {
+@TestApplicationWithEel(osesMayNotHaveRemoteEels = [OS.WINDOWS, OS.LINUX, OS.MAC])
+@ParameterizedClass
+@EelsForVcs
+class GitCrlfProblemsDetectorTest(private val eelHolder: EelHolder) {
   private val fixture = gitSingleRepoContextFixture()
   private val context: GitSingleRepoContext get() = fixture.get()
 
@@ -135,5 +141,5 @@ class GitCrlfProblemsDetectorTest {
   }
 
   private fun findFile(file: Path): VirtualFile =
-    checkNotNull(VfsUtil.findFile(file, true))
+    checkNotNull(VirtualFileManager.getInstance().refreshAndFindFileByNioPath(file))
 }

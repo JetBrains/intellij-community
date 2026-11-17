@@ -15,24 +15,28 @@ import com.intellij.openapi.vcs.changes.VcsIgnoreManager
 import com.intellij.openapi.vcs.changes.committed.MockAbstractVcs
 import com.intellij.openapi.vcs.changes.ignore.IgnoreConfigurationProperty.ASKED_MANAGE_IGNORE_FILES_PROPERTY
 import com.intellij.openapi.vcs.createProjectConfigDir
+import com.intellij.openapi.vcs.impl.VcsInitialization
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.newvfs.events.VFileCreateEvent
 import com.intellij.openapi.vfs.newvfs.events.VFileDeleteEvent
 import com.intellij.openapi.vfs.newvfs.events.VFileEvent
 import com.intellij.peer.impl.VcsContextFactoryImpl
+import com.intellij.platform.testFramework.junit5.eel.params.api.EelHolder
+import com.intellij.platform.testFramework.junit5.eel.params.api.TestApplicationWithEel
 import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.VfsTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.RegistryKey
-import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.fileOrDirInProjectFixture
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.registerOrReplaceServiceInstance
+import com.intellij.vcs.test.EelsForVcs
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.Timeout
+import org.junit.jupiter.api.condition.OS
+import org.junit.jupiter.params.ParameterizedClass
 
 /**
  * [IgnoreFilesProcessorImpl] keeps the path of every potentially ignored file that a VFS event reports.
@@ -47,9 +51,11 @@ import org.junit.jupiter.api.Timeout
  * [IgnoreFilesProcessorImpl.processCollectedPaths] instead. They do not call `install`, so no message bus and no VFS
  * post processor take part.
  */
-@TestApplication
-internal class IgnoreFilesProcessorImplTest {
-  private val projectFixture = projectFixture()
+@TestApplicationWithEel(osesMayNotHaveRemoteEels = [OS.WINDOWS, OS.LINUX, OS.MAC])
+@ParameterizedClass
+@EelsForVcs
+internal class IgnoreFilesProcessorImplTest(private val eelHolder: EelHolder) {
+  private val projectFixture = projectFixture(openAfterCreation = true)
   private val baseDirFixture = projectFixture.fileOrDirInProjectFixture(".")
 
   private val project: Project get() = projectFixture.get()
@@ -62,6 +68,7 @@ internal class IgnoreFilesProcessorImplTest {
 
   @BeforeEach
   fun setUp(@TestDisposable disposable: Disposable) {
+    VcsInitialization.getInstance(project).waitFinished()
     // The lightweight @TestApplication environment does not load VcsExtensions.xml here.
     ApplicationManager.getApplication()
       .registerOrReplaceServiceInstance(VcsContextFactory::class.java, VcsContextFactoryImpl(), disposable)
@@ -86,7 +93,6 @@ internal class IgnoreFilesProcessorImplTest {
   }
 
   @Test
-  @Timeout(30)
   fun `an unversioned file under the project configuration directory reaches an ignore file`(): Unit = timeoutRunBlocking {
     val underConfigDir = unversionedPath("${configDir.name}/runConfigurations/a.xml")
     changeListManager.unversionedPaths = listOf(underConfigDir)
@@ -103,7 +109,6 @@ internal class IgnoreFilesProcessorImplTest {
    * ancestor filter. A project can hold hundreds of thousands of unversioned paths, and every resolve reads the VFS.
    */
   @Test
-  @Timeout(30)
   fun `a path outside every collected path is never resolved`(): Unit = timeoutRunBlocking {
     val underConfigDir = unversionedPath("${configDir.name}/runConfigurations/a.xml")
     val outsideConfigDir = unversionedPath("src/b.txt")
@@ -121,7 +126,6 @@ internal class IgnoreFilesProcessorImplTest {
    * list manager at all.
    */
   @Test
-  @Timeout(30)
   fun `no collected path leaves the change list manager alone`() {
     changeListManager.unversionedPaths = listOf(unversionedPath("${configDir.name}/a.xml"))
 
@@ -131,7 +135,6 @@ internal class IgnoreFilesProcessorImplTest {
   }
 
   @Test
-  @Timeout(30)
   fun `an event for a file that is not potentially ignored is dropped`(): Unit = timeoutRunBlocking {
     changeListManager.unversionedPaths = listOf(unversionedPath("${configDir.name}/runConfigurations/a.xml"))
 
@@ -146,7 +149,6 @@ internal class IgnoreFilesProcessorImplTest {
    * Only a create, a move, a copy, or a rename brings a new potentially ignored file.
    */
   @Test
-  @Timeout(30)
   fun `a delete event is dropped`(): Unit = timeoutRunBlocking {
     val deletedDir = VfsTestUtil.createDir(configDir, "runConfigurations")
     ignoreManager.ignoredPaths.add(deletedDir.path)
@@ -159,7 +161,6 @@ internal class IgnoreFilesProcessorImplTest {
   }
 
   @Test
-  @Timeout(30)
   fun `a stale change list keeps every collected path for the next update`(): Unit = timeoutRunBlocking {
     val underConfigDir = unversionedPath("${configDir.name}/runConfigurations/a.xml")
     changeListManager.unversionedPaths = listOf(underConfigDir)
@@ -175,7 +176,6 @@ internal class IgnoreFilesProcessorImplTest {
   }
 
   @Test
-  @Timeout(30)
   fun `an update drops every collected path`(): Unit = timeoutRunBlocking {
     val underConfigDir = unversionedPath("${configDir.name}/runConfigurations/a.xml")
     changeListManager.unversionedPaths = listOf(underConfigDir)
@@ -193,7 +193,6 @@ internal class IgnoreFilesProcessorImplTest {
    * without any work on it.
    */
   @Test
-  @Timeout(30)
   fun `a path outside the project configuration directory waits for the registry key`(): Unit = timeoutRunBlocking {
     val outsideConfigDir = unversionedPath("src/a.txt")
     changeListManager.unversionedPaths = listOf(outsideConfigDir)
@@ -206,7 +205,6 @@ internal class IgnoreFilesProcessorImplTest {
   }
 
   @Test
-  @Timeout(30)
   @RegistryKey(key = "vcs.ignorefile.generation", value = "true")
   fun `the registry key lets a path outside the project configuration directory through`(): Unit = timeoutRunBlocking {
     val outsideConfigDir = unversionedPath("src/a.txt")

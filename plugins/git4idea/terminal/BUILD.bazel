@@ -9,6 +9,7 @@ content_module_jar(module = ":terminal")
 
 jps_test(
     name = "vcs-git-terminal-tests_test",
+    jvm_flags = ["-Djava.nio.file.spi.DefaultFileSystemProvider=com.intellij.platform.core.nio.fs.MultiRoutingFileSystemProvider"],
     tags = ["community-vcs-tests"],
     runtime_deps = [":vcs-git-terminal-tests_test_lib"],
 )
@@ -41,6 +42,8 @@ jvm_library(
         "//plugins/git4idea/backend",
         "//plugins/terminal/completion",
         "//platform/core-api:core",
+        "//platform/eel",
+        "//platform/eel-provider",
         "//platform/dvcs-impl:vcs-dvcs-impl",
         "@lib//:kotlin-stdlib",
         "//libraries/jetbrains/annotations",
@@ -77,6 +80,7 @@ jvm_library(
         "//platform/vcs/plugin",
         "//platform/main/intellij.platform.monolith.main:monolith-main",
         "//community-resources:customization",
+        "//plugins/git4idea/testFramework/plugin:plugin_test_lib",
     ],
     deps = [
         # do not sort,
@@ -89,7 +93,15 @@ jvm_library(
         "//platform/dvcs-impl:vcs-dvcs-impl",
         "@lib//:kotlin-stdlib",
         "//libraries/junit6",
+        "//libraries/junit6-params",
+        "//platform/eel",
+        "//platform/eel-provider",
+        "//platform/execution",
+        "//platform/platform-util-io:ide-util-io",
         "//platform/testFramework",
+        "//platform/testFramework/junit5",
+        "//platform/vcs-tests/eel:eel_test_lib",
+        "//plugins/git4idea/testFramework",
         "//platform/vcs-impl/shared",
         "//platform/vcs-api/shared",
         "//libraries/assertj-core",

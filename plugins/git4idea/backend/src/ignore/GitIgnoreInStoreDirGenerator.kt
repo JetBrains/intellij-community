@@ -226,7 +226,7 @@ internal class GitIgnoreInStoreDirGenerator(private val project: Project, privat
   }
 
   private fun isProjectSharedInVcs(project: Project, projectConfigDirPath: Path): Boolean {
-    val projectConfigDir = VcsUtil.getFilePath(projectConfigDirPath.toFile(), true)
+    val projectConfigDir = VcsUtil.getFilePath(projectConfigDirPath, true)
     val vcs = VcsUtil.getVcsFor(project, projectConfigDir) ?: return false
     try {
       val checker = VcsSharedChecker.EP_NAME.getExtensions(project).find { it.getSupportedVcs() == vcs.keyInstanceMethod }

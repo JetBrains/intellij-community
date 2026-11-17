@@ -59,7 +59,7 @@ class GitRevisionContentPreLoaderTest {
   private fun assertBaseContents(contents: Map<TestFile, String>, revisionNumber: GitRevisionNumber) {
     for ((file, content) in contents) {
       val cache = ProjectLevelVcsManager.getInstance(context.project).contentRevisionCache
-      val bytes = cache.getFromConstantCache(VcsUtil.getFilePath(file.file.path, false), revisionNumber, GitVcs.getKey(),
+      val bytes = cache.getFromConstantCache(VcsUtil.getFilePath(file.file, false), revisionNumber, GitVcs.getKey(),
                                              ContentRevisionCache.UniqueType.REPOSITORY_CONTENT)
       assertThat(bytes).describedAs("No content recorded for $file").isNotNull()
       assertThat(String(bytes!!)).describedAs("Incorrect content for $file").isEqualTo(content)

@@ -3,9 +3,9 @@ package git4idea.workingTrees
 
 import com.intellij.platform.eel.isWindows
 import com.intellij.platform.eel.provider.asEelPath
-import com.intellij.platform.testFramework.junit5.eel.params.api.DockerTest
 import com.intellij.platform.testFramework.junit5.eel.params.api.EelHolder
 import com.intellij.platform.testFramework.junit5.eel.params.api.TestApplicationWithEel
+import com.intellij.vcs.test.EelsForVcs
 import git4idea.test.GitSingleRepoContext
 import git4idea.test.gitSingleRepoContextFixture
 import kotlinx.coroutines.runBlocking
@@ -28,7 +28,7 @@ import java.nio.file.attribute.PosixFilePermission
  */
 @TestApplicationWithEel(osesMayNotHaveRemoteEels = [OS.WINDOWS, OS.LINUX, OS.MAC])
 @ParameterizedClass
-@DockerTest(image = "alpine/git", mandatory = false)
+@EelsForVcs
 internal class GitWorktreeSetupScriptRunnerEelTest(@Suppress("unused") val eelHolder: EelHolder) {
   private val contextFixture = gitSingleRepoContextFixture()
   private val context: GitSingleRepoContext get() = contextFixture.get()

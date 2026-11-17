@@ -21,14 +21,16 @@ import com.intellij.openapi.command.CommandProcessor
 import com.intellij.openapi.vcs.VcsConfiguration.StandardConfirmation.ADD
 import com.intellij.openapi.vcs.VcsShowConfirmationOption.Value.DO_ACTION_SILENTLY
 import com.intellij.openapi.vcs.VcsShowConfirmationOption.Value.DO_NOTHING_SILENTLY
-import com.intellij.openapi.vfs.StandardFileSystems
+import com.intellij.openapi.vfs.VirtualFileManager
+import com.intellij.platform.testFramework.junit5.eel.params.api.EelHolder
+import com.intellij.platform.testFramework.junit5.eel.params.api.TestApplicationWithEel
 import com.intellij.testFramework.common.timeoutRunBlocking
-import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.vcs.AbstractVcsTestCase
-import com.intellij.vcsUtil.VcsUtil
+import com.intellij.vcs.test.EelsForVcs
 import com.intellij.vcs.test.updateChangeListManager
-import git4idea.GitVcs
+import com.intellij.vcsUtil.VcsUtil
 import git4idea.GitUtil.getLogString
+import git4idea.GitVcs
 import git4idea.test.GitSingleRepoContext
 import git4idea.test.addCommit
 import git4idea.test.assertUnversioned
@@ -41,10 +43,13 @@ import git4idea.test.renameFile
 import kotlinx.coroutines.Dispatchers
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
-import java.io.File
+import org.junit.jupiter.api.condition.OS
+import org.junit.jupiter.params.ParameterizedClass
 
-@TestApplication
-class GitMoveTest {
+@TestApplicationWithEel(osesMayNotHaveRemoteEels = [OS.WINDOWS, OS.LINUX, OS.MAC])
+@ParameterizedClass
+@EelsForVcs
+class GitMoveTest(private val eelHolder: EelHolder) {
   private val fixture = gitSingleRepoContextFixture()
   private val context: GitSingleRepoContext get() = fixture.get()
 
@@ -55,7 +60,7 @@ class GitMoveTest {
     echo(file, "some\ncontent\nere")
     addCommit("created $file")
 
-    val vf = StandardFileSystems.local().refreshAndFindFileByPath("$projectPath/$file")!!
+    val vf = VirtualFileManager.getInstance().refreshAndFindFileByNioPath(projectNioRoot.resolve(file))!!
 
     renameFile(vf, "ver-ren.txt")
     assertThat(changeListManager.isUnversioned(vf))
@@ -76,8 +81,8 @@ class GitMoveTest {
 
     val original = createFile(originalDir, fileName, content)
     val unversioned = createFile(unversionedDir, fileName, content)
-    val originalFile = File(original.path)
-    val unversionedFile = File(unversioned.path)
+    val originalFile = original.toNioPath()
+    val unversionedFile = unversioned.toNioPath()
 
     git("add original/$fileName")
     git("commit -m msg")
@@ -98,7 +103,7 @@ class GitMoveTest {
     assertThat(originalFile).describedAs("Original file should exist").exists() // IDEA-153272 failed here: both files were deleted.
     assertThat(unversionedFile).describedAs("Unversioned file shouldn't exist").doesNotExist()
     updateChangeListManager()
-    val change = changeListManager.getChange(VcsUtil.getFilePath(originalFile.toPath(), false))
+    val change = changeListManager.getChange(VcsUtil.getFilePath(originalFile, false))
     assertThat(change)
       .describedAs("There should be no change for $originalFile. Changes: ${getLogString(projectPath, changeListManager.allChanges)}")
       .isNull()

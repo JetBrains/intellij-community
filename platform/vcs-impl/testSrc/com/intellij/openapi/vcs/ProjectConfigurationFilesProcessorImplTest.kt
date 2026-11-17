@@ -9,18 +9,23 @@ import com.intellij.openapi.vcs.actions.VcsContextFactory
 import com.intellij.openapi.vcs.changes.ChangeListManager
 import com.intellij.openapi.vcs.changes.VcsIgnoreManager
 import com.intellij.openapi.vcs.changes.committed.MockAbstractVcs
+import com.intellij.openapi.vcs.impl.VcsInitialization
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.peer.impl.VcsContextFactoryImpl
+import com.intellij.platform.testFramework.junit5.eel.params.api.EelHolder
+import com.intellij.platform.testFramework.junit5.eel.params.api.TestApplicationWithEel
 import com.intellij.testFramework.VfsTestUtil
-import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.fileOrDirInProjectFixture
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.registerOrReplaceServiceInstance
+import com.intellij.vcs.test.EelsForVcs
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
+import org.junit.jupiter.api.condition.OS
+import org.junit.jupiter.params.ParameterizedClass
 
 /**
  * [ProjectConfigurationFilesProcessorImpl] takes a project configuration file out of the "Add to VCS" dialog.
@@ -33,9 +38,11 @@ import org.junit.jupiter.api.Timeout
  * [ProjectConfigurationFilesProcessorImpl.unchangedFileStatusChanged] directly. They do not call `install`,
  * so no message bus takes part.
  */
-@TestApplication
-internal class ProjectConfigurationFilesProcessorImplTest {
-  private val projectFixture = projectFixture()
+@TestApplicationWithEel(osesMayNotHaveRemoteEels = [OS.WINDOWS, OS.LINUX, OS.MAC])
+@ParameterizedClass
+@EelsForVcs
+internal class ProjectConfigurationFilesProcessorImplTest(private val eelHolder: EelHolder) {
+  private val projectFixture = projectFixture(openAfterCreation = true)
   private val baseDirFixture = projectFixture.fileOrDirInProjectFixture(".")
 
   private val project: Project get() = projectFixture.get()
@@ -48,6 +55,7 @@ internal class ProjectConfigurationFilesProcessorImplTest {
 
   @BeforeEach
   fun setUp(@TestDisposable disposable: Disposable) {
+    VcsInitialization.getInstance(project).waitFinished()
     // The lightweight @TestApplication environment does not load VcsExtensions.xml here.
     ApplicationManager.getApplication()
       .registerOrReplaceServiceInstance(VcsContextFactory::class.java, VcsContextFactoryImpl(), disposable)

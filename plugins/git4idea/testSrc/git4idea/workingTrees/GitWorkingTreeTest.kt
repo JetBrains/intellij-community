@@ -5,13 +5,13 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.io.NioFiles
 import com.intellij.openapi.vcs.LocalFilePath
 import com.intellij.openapi.vfs.VirtualFileManager
-import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.platform.testFramework.junit5.eel.params.api.EelHolder
+import com.intellij.platform.testFramework.junit5.eel.params.api.TestApplicationWithEel
 import com.intellij.testFramework.junit5.fixture.TestFixture
+import com.intellij.vcs.test.EelsForVcs
 import git4idea.GitBranch
 import git4idea.GitLocalBranch
 import git4idea.GitWorkingTree
-import git4idea.workingTrees.dialog.GitWorktreeCreationRequest
-import git4idea.workingTrees.dialog.WorktreeBranchSpec
 import git4idea.commands.Git
 import git4idea.repo.GitRefUtil
 import git4idea.repo.GitRepository
@@ -23,19 +23,25 @@ import git4idea.test.gitPlatformContextFixture
 import git4idea.test.initRepo
 import git4idea.test.registerRepo
 import git4idea.test.tac
+import git4idea.workingTrees.dialog.GitWorktreeCreationRequest
+import git4idea.workingTrees.dialog.WorktreeBranchSpec
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.condition.OS
+import org.junit.jupiter.params.ParameterizedClass
 import java.nio.file.Files
 import java.nio.file.Path
-import kotlin.io.path.pathString
+import kotlin.io.path.invariantSeparatorsPathString
 
 private const val LINKED_WORKING_TREE_BRANCH_NAME = "feature"
 private const val MAIN_REPO_RELATIVE_PATH = "mainRepo"
 private const val PROJECT_DIR_NAME = "project"
 
-@TestApplication
-internal class GitWorkingTreeOnMainRepoTest : GitWorkingTreeTest() {
+@TestApplicationWithEel(osesMayNotHaveRemoteEels = [OS.WINDOWS, OS.LINUX, OS.MAC])
+@ParameterizedClass
+@EelsForVcs
+internal class GitWorkingTreeOnMainRepoTest(private val eelHolder: EelHolder) : GitWorkingTreeTest() {
 
   @BeforeEach
   fun setUp() {
@@ -50,12 +56,14 @@ internal class GitWorkingTreeOnMainRepoTest : GitWorkingTreeTest() {
   }
 }
 
-@TestApplication
-internal class GitWorkingTreeOnLinkedWorkingTreeTest : GitWorkingTreeTest() {
+@TestApplicationWithEel(osesMayNotHaveRemoteEels = [OS.WINDOWS, OS.LINUX, OS.MAC])
+@ParameterizedClass
+@EelsForVcs
+internal class GitWorkingTreeOnLinkedWorkingTreeTest(private val eelHolder: EelHolder) : GitWorkingTreeTest() {
 
   override fun getExpectedDefaultWorkingTrees(): List<GitWorkingTree> {
     return listOf(
-      GitWorkingTree(mainRepoPath.toString(), "refs/heads/master", true, false),
+      GitWorkingTree(mainRepoPath.invariantSeparatorsPathString, "refs/heads/master", true, false),
       GitWorkingTree(repo.root.path, GitBranch.REFS_HEADS_PREFIX + LINKED_WORKING_TREE_BRANCH_NAME, false, true),
     )
   }
@@ -166,7 +174,7 @@ internal abstract class GitWorkingTreeTest : GitWorkingTreeTestBase() {
     treeRoot: String = "treeRoot",
     branchName: String = "tree",
   ): Unit = with(context) {
-    val expectedWorkingTree = GitWorkingTree("${testNioRoot.pathString}/$treeRoot",
+    val expectedWorkingTree = GitWorkingTree("${testNioRoot.invariantSeparatorsPathString}/$treeRoot",
                                              GitRefUtil.addRefsHeadsPrefixIfNeeded("tree")!!,
                                              false, false)
     val commit = tac("a.txt")

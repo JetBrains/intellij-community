@@ -1,8 +1,10 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package git4idea.stash
 
-import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.platform.testFramework.junit5.eel.params.api.EelHolder
+import com.intellij.platform.testFramework.junit5.eel.params.api.TestApplicationWithEel
 import com.intellij.vcs.log.impl.HashImpl
+import com.intellij.vcs.test.EelsForVcs
 import git4idea.GitUtil
 import git4idea.history.GitLogUtil
 import git4idea.test.GitSingleRepoContext
@@ -17,12 +19,16 @@ import git4idea.ui.StashInfo.Companion.subject
 import org.apache.commons.lang3.RandomStringUtils
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.condition.OS
+import org.junit.jupiter.params.ParameterizedClass
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 import java.util.regex.Pattern
 
-@TestApplication
-class GitStashTest {
+@TestApplicationWithEel(osesMayNotHaveRemoteEels = [OS.WINDOWS, OS.LINUX, OS.MAC])
+@ParameterizedClass
+@EelsForVcs
+class GitStashTest(private val eelHolder: EelHolder) {
   private val fixture = gitSingleRepoContextFixture()
   private val context: GitSingleRepoContext get() = fixture.get()
 

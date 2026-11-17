@@ -4,7 +4,7 @@ package git4idea.test
 import com.intellij.openapi.vcs.Executor.append
 import com.intellij.openapi.vcs.Executor.touch
 import git4idea.repo.GitRepository
-import java.io.File
+import java.nio.file.Files
 import java.util.Random
 
 fun build(repo: GitRepository, f: RepoBuilder.() -> Unit) {
@@ -56,7 +56,7 @@ class RepoBuilder(val repo: GitRepository) {
 
   operator fun Int.invoke(file: String = "$this.txt",
                           content: String = "More content in $myCurrentBranch: ${randomHash()}",
-                          commitMessage: String = if (File(repo.root.path, file).exists()) "Created $file" else "Modified $file") {
+                          commitMessage: String = if (Files.exists(repo.root.toNioPath().resolve(file))) "Created $file" else "Modified $file") {
     modifyAndCommit(this, file, content, commitMessage)
   }
 
@@ -65,7 +65,7 @@ class RepoBuilder(val repo: GitRepository) {
   }
 
   private fun modifyAndCommit(id: Int, file: String, content: String, commitMessage: String) {
-    if (File(repo.root.path, file).exists()) {
+    if (Files.exists(repo.root.toNioPath().resolve(file))) {
       append(file, content)
     }
     else {

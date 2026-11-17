@@ -17,21 +17,27 @@ package git4idea.reset
 
 import com.intellij.openapi.progress.EmptyProgressIndicator
 import com.intellij.openapi.vcs.FileStatus
-import com.intellij.openapi.vfs.StandardFileSystems
 import com.intellij.openapi.vfs.VirtualFile
-import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.vcs.test.assertSuccessfulNotification
+import com.intellij.openapi.vfs.VirtualFileManager
+import com.intellij.platform.testFramework.junit5.eel.params.api.EelHolder
+import com.intellij.platform.testFramework.junit5.eel.params.api.TestApplicationWithEel
 import com.intellij.vcs.log.Hash
 import com.intellij.vcs.log.impl.HashImpl
+import com.intellij.vcs.test.EelsForVcs
+import com.intellij.vcs.test.assertSuccessfulNotification
 import git4idea.test.GitSingleRepoContext
 import git4idea.test.file
 import git4idea.test.gitSingleRepoContextFixture
 import git4idea.test.last
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.condition.OS
+import org.junit.jupiter.params.ParameterizedClass
 
-@TestApplication
-class GitResetTest {
+@TestApplicationWithEel(osesMayNotHaveRemoteEels = [OS.WINDOWS, OS.LINUX, OS.MAC])
+@ParameterizedClass
+@EelsForVcs
+class GitResetTest(private val eelHolder: EelHolder) {
   private val fixture = gitSingleRepoContextFixture()
   private val context: GitSingleRepoContext get() = fixture.get()
 
@@ -63,7 +69,7 @@ class GitResetTest {
     val prevHash = HashImpl.build(file.addCommit("created").hash())
     file.append("more" + System.lineSeparator())
     file.addCommit("Added more")
-    val vf = StandardFileSystems.local().refreshAndFindFileByPath(file.file.absolutePath)!!
+    val vf = VirtualFileManager.getInstance().refreshAndFindFileByNioPath(file.file)!!
     return Pair(prevHash, vf)
   }
 }

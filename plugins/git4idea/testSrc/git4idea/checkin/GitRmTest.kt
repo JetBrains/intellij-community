@@ -19,9 +19,11 @@ import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.runWriteAction
 import com.intellij.openapi.command.CommandProcessor
 import com.intellij.openapi.vcs.FileStatus
-import com.intellij.openapi.vfs.StandardFileSystems
+import com.intellij.openapi.vfs.VirtualFileManager
+import com.intellij.platform.testFramework.junit5.eel.params.api.EelHolder
+import com.intellij.platform.testFramework.junit5.eel.params.api.TestApplicationWithEel
 import com.intellij.testFramework.common.timeoutRunBlocking
-import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.vcs.test.EelsForVcs
 import com.intellij.vcs.test.updateChangeListManager
 import com.intellij.vcsUtil.VcsUtil.getFilePath
 import git4idea.test.GitSingleRepoContext
@@ -30,23 +32,26 @@ import git4idea.test.gitSingleRepoContextFixture
 import kotlinx.coroutines.Dispatchers
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
-import java.io.File
+import org.junit.jupiter.api.condition.OS
+import org.junit.jupiter.params.ParameterizedClass
+import kotlin.io.path.createDirectories
+import kotlin.io.path.createFile
 
-@TestApplication
-class GitRmTest {
+@TestApplicationWithEel(osesMayNotHaveRemoteEels = [OS.WINDOWS, OS.LINUX, OS.MAC])
+@ParameterizedClass
+@EelsForVcs
+class GitRmTest(private val eelHolder: EelHolder) {
   private val fixture = gitSingleRepoContextFixture()
   private val context: GitSingleRepoContext get() = fixture.get()
 
   // IDEA-75590
   @Test
   fun `test empty directories are not removed on git rm`(): Unit = with(context) {
-    val nestedDir = File(projectPath, "lib/subdir")
-    assertThat(nestedDir.mkdirs()).describedAs("Directory $nestedDir wasn't created").isTrue()
-    val file = File(nestedDir, "f.txt")
-    assertThat(file.createNewFile()).describedAs("File $file wasn't created").isTrue()
+    val nestedDir = projectNioRoot.resolve("lib/subdir").createDirectories()
+    val file = nestedDir.resolve("f.txt").createFile()
     git("add .")
     git("commit -m 'added file'")
-    val vf = StandardFileSystems.local().refreshAndFindFileByPath(file.absolutePath)
+    val vf = VirtualFileManager.getInstance().refreshAndFindFileByNioPath(file)
     assertThat(vf).describedAs("VirtualFile not found for file $file").isNotNull()
     vf!!
 

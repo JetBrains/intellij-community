@@ -11,21 +11,25 @@ import com.intellij.openapi.vcs.actions.VcsContextFactory
 import com.intellij.openapi.vcs.changes.ChangeListManager
 import com.intellij.openapi.vcs.changes.VcsIgnoreManager
 import com.intellij.openapi.vcs.changes.committed.MockAbstractVcs
+import com.intellij.openapi.vcs.impl.VcsInitialization
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.newvfs.events.VFileCreateEvent
 import com.intellij.openapi.vfs.newvfs.events.VFileEvent
 import com.intellij.peer.impl.VcsContextFactoryImpl
+import com.intellij.platform.testFramework.junit5.eel.params.api.EelHolder
+import com.intellij.platform.testFramework.junit5.eel.params.api.TestApplicationWithEel
 import com.intellij.testFramework.common.timeoutRunBlocking
-import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.fileOrDirInProjectFixture
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.registerOrReplaceServiceInstance
+import com.intellij.vcs.test.EelsForVcs
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.Timeout
+import org.junit.jupiter.api.condition.OS
+import org.junit.jupiter.params.ParameterizedClass
 
 /**
  * [ExternallyAddedFilesProcessorImpl] keeps the path of every file that a VFS refresh created.
@@ -34,9 +38,11 @@ import org.junit.jupiter.api.Timeout
  * The tests call [ExternallyAddedFilesProcessorImpl.filesChanged] and [ExternallyAddedFilesProcessorImpl.unchangedFileStatusChanged]
  * directly. They do not call `install`, so no message bus and no VFS post processor take part.
  */
-@TestApplication
-internal class ExternallyAddedFilesProcessorImplTest {
-  private val projectFixture = projectFixture()
+@TestApplicationWithEel(osesMayNotHaveRemoteEels = [OS.WINDOWS, OS.LINUX, OS.MAC])
+@ParameterizedClass
+@EelsForVcs
+internal class ExternallyAddedFilesProcessorImplTest(private val eelHolder: EelHolder) {
+  private val projectFixture = projectFixture(openAfterCreation = true)
   private val baseDirFixture = projectFixture.fileOrDirInProjectFixture(".")
 
   private val project: Project get() = projectFixture.get()
@@ -51,6 +57,7 @@ internal class ExternallyAddedFilesProcessorImplTest {
 
   @BeforeEach
   fun setUp(@TestDisposable disposable: Disposable) {
+    VcsInitialization.getInstance(project).waitFinished()
     // The lightweight @TestApplication environment does not load VcsExtensions.xml here.
     ApplicationManager.getApplication()
       .registerOrReplaceServiceInstance(VcsContextFactory::class.java, VcsContextFactoryImpl(), disposable)
@@ -70,7 +77,6 @@ internal class ExternallyAddedFilesProcessorImplTest {
   }
 
   @Test
-  @Timeout(30)
   fun `an unversioned file under a created directory goes to the vcs`(): Unit = timeoutRunBlocking {
     val underExternalDir = unversionedPath("external/a.txt")
     changeListManager.unversionedPaths = listOf(underExternalDir)
@@ -86,7 +92,6 @@ internal class ExternallyAddedFilesProcessorImplTest {
    * A project can hold hundreds of thousands of unversioned paths, and every resolve reads the VFS.
    */
   @Test
-  @Timeout(30)
   fun `a path outside every created directory is never resolved`(): Unit = timeoutRunBlocking {
     val underExternalDir = unversionedPath("external/a.txt")
     val outsideExternalDir = unversionedPath("other/b.txt")
@@ -104,7 +109,6 @@ internal class ExternallyAddedFilesProcessorImplTest {
    * The ignore check is cheaper than a VFS resolve, so the processor must apply it first.
    */
   @Test
-  @Timeout(30)
   fun `a potentially ignored path is never resolved`(): Unit = timeoutRunBlocking {
     val ignored = unversionedPath("external/ignored.txt")
     changeListManager.unversionedPaths = listOf(ignored)
@@ -118,7 +122,6 @@ internal class ExternallyAddedFilesProcessorImplTest {
   }
 
   @Test
-  @Timeout(30)
   fun `no kept path leaves the change list manager alone`() {
     processor.unchangedFileStatusChanged(true)
 
@@ -127,7 +130,6 @@ internal class ExternallyAddedFilesProcessorImplTest {
   }
 
   @Test
-  @Timeout(30)
   fun `a stale change list keeps every path for the next update`(): Unit = timeoutRunBlocking {
     val underExternalDir = unversionedPath("external/a.txt")
     changeListManager.unversionedPaths = listOf(underExternalDir)
@@ -143,7 +145,6 @@ internal class ExternallyAddedFilesProcessorImplTest {
   }
 
   @Test
-  @Timeout(30)
   fun `an update drops every kept path`(): Unit = timeoutRunBlocking {
     val underExternalDir = unversionedPath("external/a.txt")
     changeListManager.unversionedPaths = listOf(underExternalDir)
@@ -159,7 +160,6 @@ internal class ExternallyAddedFilesProcessorImplTest {
   }
 
   @Test
-  @Timeout(30)
   fun `the processor keeps no path when the user turned the silent add off`(): Unit = timeoutRunBlocking {
     ProjectLevelVcsManager.getInstance(project).getStandardConfirmation(ADD, vcs).value = DO_NOTHING_SILENTLY
     val underExternalDir = unversionedPath("external/a.txt")
@@ -176,7 +176,6 @@ internal class ExternallyAddedFilesProcessorImplTest {
    * The IDE writes its own configuration files, so a refresh under the project configuration directory is not an external add.
    */
   @Test
-  @Timeout(30)
   fun `a file under the project configuration directory is not external`(): Unit = timeoutRunBlocking {
     val underConfigDir = unversionedPath("${configDir.name}/runConfigurations/a.xml")
     changeListManager.unversionedPaths = listOf(underConfigDir)
@@ -192,7 +191,6 @@ internal class ExternallyAddedFilesProcessorImplTest {
    * The IDE reports its own file operation without a refresh requestor. Only a refresh brings an externally added file.
    */
   @Test
-  @Timeout(30)
   fun `a file that the ide created is not external`(): Unit = timeoutRunBlocking {
     val underExternalDir = unversionedPath("external/a.txt")
     changeListManager.unversionedPaths = listOf(underExternalDir)

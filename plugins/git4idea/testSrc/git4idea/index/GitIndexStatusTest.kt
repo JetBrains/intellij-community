@@ -1,10 +1,11 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package git4idea.index
 
-import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.vcs.Executor
 import com.intellij.openapi.vcs.FilePath
-import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.platform.testFramework.junit5.eel.params.api.EelHolder
+import com.intellij.platform.testFramework.junit5.eel.params.api.TestApplicationWithEel
+import com.intellij.vcs.test.EelsForVcs
 import com.intellij.vcs.test.refresh
 import com.intellij.vcsUtil.VcsFileUtil
 import com.intellij.vcsUtil.VcsUtil
@@ -19,9 +20,13 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.condition.OS
+import org.junit.jupiter.params.ParameterizedClass
 
-@TestApplication
-class GitIndexStatusTest {
+@TestApplicationWithEel(osesMayNotHaveRemoteEels = [OS.WINDOWS, OS.LINUX, OS.MAC])
+@ParameterizedClass
+@EelsForVcs
+class GitIndexStatusTest(private val eelHolder: EelHolder) {
   private val fixture = gitPlatformContextFixture()
   private val context: GitPlatformTestContext get() = fixture.get()
   private var _repository: GitRepository? = null
@@ -43,7 +48,7 @@ class GitIndexStatusTest {
 
     Executor.cd(projectPath)
     for (file in repositoryFiles) {
-      Executor.touch(file.relativePath().system(), RandomStringUtils.insecure().next(200))
+      Executor.touch(file.relativePath(), RandomStringUtils.insecure().next(200))
     }
     refresh()
     git("add .")
@@ -69,7 +74,7 @@ class GitIndexStatusTest {
   fun `test index changes`(): Unit = with(context) {
     for (file in repositoryFiles) {
       modify(file)
-      git("add ${file.path}")
+      git("add ${file.relativePath()}")
     }
     for (file in repositoryFiles) {
       assertThat(gitFileStatus(file)).isEqualTo(LightFileStatus.StatusRecord('M', ' ', file.relativePath()))
@@ -80,7 +85,7 @@ class GitIndexStatusTest {
   fun `test both changes`(): Unit = with(context) {
     for (file in repositoryFiles) {
       modify(file)
-      git("add ${file.path}")
+      git("add ${file.relativePath()}")
       modify(file)
     }
     for (file in repositoryFiles) {
@@ -91,7 +96,7 @@ class GitIndexStatusTest {
   @Test
   fun `test deleted in worktree`() {
     for (file in repositoryFiles) {
-      Executor.rm(file.relativePath().system())
+      Executor.rm(file.relativePath())
     }
     for (file in repositoryFiles) {
       assertThat(gitFileStatus(file)).isEqualTo(LightFileStatus.StatusRecord(' ', 'D', file.relativePath()))
@@ -101,7 +106,7 @@ class GitIndexStatusTest {
   @Test
   fun `test deleted in the index`(): Unit = with(context) {
     for (file in repositoryFiles) {
-      Executor.touch((file.parentPath!!.relativePath() + "/.keep").system()) // to keep the parent dir
+      Executor.touch(file.parentPath!!.relativePath() + "/.keep") // to keep the parent dir
       git("rm ${file.relativePath()}")
     }
     for (file in repositoryFiles) {
@@ -116,11 +121,10 @@ class GitIndexStatusTest {
   }
 
   private fun modify(file: FilePath) {
-    Executor.append(file.relativePath().system(), RandomStringUtils.insecure().next(10))
+    Executor.append(file.relativePath(), RandomStringUtils.insecure().next(10))
   }
 
   private fun gitFileStatus(file: FilePath) = getFileStatus(file.virtualFileParent!!, file, executable)
 
   private fun FilePath.relativePath() = VcsFileUtil.relativePath(repository.root, this)
-  private fun String.system() = FileUtil.toSystemDependentName(this)
 }

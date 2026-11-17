@@ -12,8 +12,10 @@ import com.intellij.openapi.vcs.changes.VcsDirtyScopeManagerImpl
 import com.intellij.openapi.vcs.changes.VcsDirtyScopeVfsListener
 import com.intellij.openapi.vcs.changes.VcsInvalidated
 import com.intellij.openapi.vfs.VirtualFile
-import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.platform.testFramework.junit5.eel.params.api.EelHolder
+import com.intellij.platform.testFramework.junit5.eel.params.api.TestApplicationWithEel
 import com.intellij.testFramework.runInEdtAndWait
+import com.intellij.vcs.test.EelsForVcs
 import com.intellij.vcs.test.VcsPlatformTestContext
 import com.intellij.vcs.test.testRoot
 import com.intellij.vcs.test.vcsPlatformContextFixture
@@ -21,12 +23,16 @@ import com.intellij.vcsUtil.VcsUtil.getFilePath
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.condition.OS
+import org.junit.jupiter.params.ParameterizedClass
 
 /**
  * @see VcsDirtyScopeTest
  */
-@TestApplication
-class VcsDirtyScopeManagerTest {
+@TestApplicationWithEel(osesMayNotHaveRemoteEels = [OS.WINDOWS, OS.LINUX, OS.MAC])
+@ParameterizedClass
+@EelsForVcs
+class VcsDirtyScopeManagerTest(private val eelHolder: EelHolder) {
   private val fixture = vcsPlatformContextFixture()
   private val context: VcsPlatformTestContext get() = fixture.get()
 

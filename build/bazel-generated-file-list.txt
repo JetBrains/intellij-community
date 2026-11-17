@@ -1263,6 +1263,7 @@ platform/vcs-log/impl/bookmarks intellij.platform.vcs.log.impl.bookmarks
 platform/vcs-log/impl/shared intellij.platform.vcs.log.impl.shared
 platform/vcs-log/impl/testFramework intellij.platform.vcs.log.impl.testFramework
 platform/vcs-tests intellij.platform.vcs.testFramework intellij.platform.vcs.tests intellij.platform.vcs.tests.main
+platform/vcs-tests/eel intellij.platform.vcs.testFramework.eel
 platform/vcs/plugin intellij.platform.vcs.plugin
 platform/versionDownloadManager intellij.platform.versionDownloadManager intellij.platform.versionDownloadManager.tests
 platform/vfs-impl intellij.platform.vfs.impl

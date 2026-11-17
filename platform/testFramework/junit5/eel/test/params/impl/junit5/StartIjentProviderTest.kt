@@ -3,6 +3,7 @@ package com.intellij.platform.testFramework.junit5.eel.params.impl.junit5
 
 import com.intellij.platform.ijent.ParentOfIjentScopes
 import com.intellij.platform.testFramework.junit5.eel.params.api.EelHolderImpl
+import com.intellij.platform.testFramework.junit5.eel.params.api.LocalEelHolder
 import com.intellij.platform.testFramework.junit5.eel.params.api.WslTest
 import com.intellij.platform.testFramework.junit5.eel.params.spi.EelIjentTestProvider
 import com.intellij.platform.testFramework.junit5.eel.params.spi.EelIjentTestProvider.StartResult
@@ -32,6 +33,18 @@ internal class StartIjentProviderTest {
       assertThrows<IllegalStateException> {
         startMandatoryWsl(AbsentWslProvider)
       }
+    }
+  }
+
+  @Test
+  fun testDisabledLocalEelHolderAbortsTest() {
+    EelFixtureFilter.replaceInstance(EelFixtureFilter(isLocalEelEnabled = false)).use {
+      assertThrows<TestAbortedException> {
+        LocalEelHolder.checkEnabledByFixtureFilter()
+      }
+    }
+    EelFixtureFilter.replaceInstance(EelFixtureFilter(isLocalEelEnabled = true)).use {
+      LocalEelHolder.checkEnabledByFixtureFilter()
     }
   }
 

@@ -24,20 +24,28 @@ import git4idea.repo.GitRepository
 import org.assertj.core.api.Assertions
 import org.junit.Assert.assertEquals
 import java.io.File
+import java.nio.file.Path
 import kotlin.io.path.invariantSeparatorsPathString
 
 fun GitRepository.assertStatus(file: VirtualFile, status: Char) {
-  assertStatus(getFilePath(file), status)
+  assertStatus(file.toNioPath(), status)
 }
 
 fun GitRepository.assertStatus(file: FilePath, status: Char) {
-  assertStatus(file.ioFile, status)
+  assertStatus(file.ioFile.toPath(), status)
+}
+
+fun GitRepository.assertStatus(file: Path, status: Char) {
+  val relativePath = root.toNioPath().toAbsolutePath().normalize()
+    .relativize(file.toAbsolutePath().normalize())
+    .invariantSeparatorsPathString
+  val actualStatus = git("status --porcelain '$relativePath'").trim()
+  assertTrue("File status is not-changed: $actualStatus", !actualStatus.isEmpty())
+  assertEquals("File status is incorrect: $actualStatus", status, actualStatus[0])
 }
 
 fun GitRepository.assertStatus(file: File, status: Char) {
-  val actualStatus = git("status --porcelain ${file.path}").trim()
-  assertTrue("File status is not-changed: $actualStatus", !actualStatus.isEmpty())
-  assertEquals("File status is incorrect: $actualStatus", status, actualStatus[0])
+  assertStatus(file.toPath(), status)
 }
 
 /**
@@ -245,4 +253,4 @@ private val FilePath?.relativePath: String
 /**
  * Convert line separators to compare file content correctly
  */
-fun String.normalizeNewLines(): String = replace(System.lineSeparator(), "\n")
+fun String.normalizeNewLines(): String = replace("\r\n", "\n")

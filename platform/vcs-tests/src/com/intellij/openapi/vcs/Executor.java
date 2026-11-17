@@ -2,19 +2,19 @@
 package com.intellij.openapi.vcs;
 
 import com.intellij.openapi.diagnostic.Logger;
-import com.intellij.openapi.util.io.FileUtil;
+import com.intellij.openapi.util.io.NioFiles;
 import com.intellij.openapi.util.text.StringUtil;
-import com.intellij.openapi.vfs.StandardFileSystems;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.openapi.vfs.VirtualFileManager;
 import com.intellij.vcsUtil.VcsUtil;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.File;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 
 public final class Executor {
@@ -34,11 +34,11 @@ public final class Executor {
   }
 
   private static void cdRel(@NotNull String relativePath) {
-    cdAbs(ourCurrentDir + "/" + relativePath);
+    cd(ourCurrentDir().resolve(relativePath));
   }
 
   public static void cd(@NotNull File dir) {
-    cdAbs(dir.getAbsolutePath());
+    cd(dir.toPath());
   }
 
   public static void cd(@NotNull Path dir) {
@@ -46,7 +46,9 @@ public final class Executor {
   }
 
   public static void cd(@NotNull String relativeOrAbsolutePath) {
-    if (relativeOrAbsolutePath.startsWith("/") || relativeOrAbsolutePath.charAt(1) == ':' || relativeOrAbsolutePath.startsWith("\\\\")) {
+    if (relativeOrAbsolutePath.startsWith("/") ||
+        relativeOrAbsolutePath.startsWith("\\\\") ||
+        (relativeOrAbsolutePath.length() > 1 && relativeOrAbsolutePath.charAt(1) == ':')) {
       cdAbs(relativeOrAbsolutePath);
     }
     else {
@@ -55,7 +57,7 @@ public final class Executor {
   }
 
   public static void cd(@NotNull VirtualFile dir) {
-    cd(dir.getPath());
+    cd(dir.toNioPath());
   }
 
   public static String pwd() {
@@ -64,14 +66,15 @@ public final class Executor {
 
   public static @NotNull File touch(String filePath) {
     try {
-      File file = child(filePath);
-      assert !file.exists() : "File " + file + " shouldn't exist yet";
-      //noinspection ResultOfMethodCallIgnored
-      new File(file.getParent()).mkdirs(); // ensure to create the directories
-      boolean fileCreated = file.createNewFile();
-      assert fileCreated;
+      var file = childNio(filePath);
+      assert !Files.exists(file) : "File " + file + " shouldn't exist yet";
+      var parent = file.getParent();
+      if (parent != null) {
+        Files.createDirectories(parent);
+      }
+      Files.createFile(file);
       debug("# touch " + filePath);
-      return file;
+      return file.toFile();
     }
     catch (IOException e) {
       throw new RuntimeException(e);
@@ -86,7 +89,7 @@ public final class Executor {
 
   public static void echo(@NotNull String fileName, @NotNull String content) {
     try {
-      FileUtil.writeToFile(child(fileName), content.getBytes(StandardCharsets.UTF_8), true);
+      appendNio(childNio(fileName), content);
     }
     catch (IOException e) {
       throw new RuntimeException(e);
@@ -94,42 +97,71 @@ public final class Executor {
   }
 
   public static void overwrite(@NotNull String fileName, @NotNull String content) throws IOException {
-    overwrite(child(fileName), content);
+    overwriteNio(childNio(fileName), content);
   }
 
   public static void overwrite(@NotNull File file, @NotNull String content) throws IOException {
-    FileUtil.writeToFile(file, content.getBytes(StandardCharsets.UTF_8), false);
+    overwriteNio(file.toPath(), content);
+  }
+
+  private static void overwriteNio(@NotNull Path file, @NotNull String content) throws IOException {
+    var parent = file.getParent();
+    if (parent != null) {
+      Files.createDirectories(parent);
+    }
+    Files.writeString(file, content, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
   }
 
   public static void append(@NotNull File file, @NotNull String content) throws IOException {
-    FileUtil.writeToFile(file, content.getBytes(StandardCharsets.UTF_8), true);
+    appendNio(file.toPath(), content);
   }
 
   public static void append(@NotNull String fileName, @NotNull String content) throws IOException {
-    append(child(fileName), content);
+    appendNio(childNio(fileName), content);
+  }
+
+  private static void appendNio(@NotNull Path file, @NotNull String content) throws IOException {
+    var parent = file.getParent();
+    if (parent != null) {
+      Files.createDirectories(parent);
+    }
+    Files.writeString(file, content, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
   }
 
   public static void rm(@NotNull String fileName) {
-    rm(child(fileName));
+    deleteRecursively(childNio(fileName));
   }
 
   public static void rm(@NotNull File file) {
-    FileUtil.delete(file);
+    deleteRecursively(file.toPath());
   }
 
+  private static void deleteRecursively(@NotNull Path path) {
+    try {
+      NioFiles.deleteRecursively(path);
+    }
+    catch (IOException e) {
+      throw new RuntimeException(e);
+    }
+  }
+
+  @SuppressWarnings("SplitModeApiUsage")
   public static @NotNull File mkdir(@NotNull String dirName) {
-    File file = child(dirName);
-    boolean dirMade = file.mkdir();
-    LOG.assertTrue(dirMade, "Directory " + dirName + " was not created on [" + file.getPath() + "]. " +
-                            "list of files in the parent dir: " + Arrays.toString(file.getParentFile().listFiles()));
+    var dir = childNio(dirName);
+    try {
+      Files.createDirectories(dir);
+    }
+    catch (IOException e) {
+      throw new RuntimeException("Directory " + dirName + " was not created on [" + dir + "]", e);
+    }
     debug("# mkdir " + dirName);
-    StandardFileSystems.local().refreshAndFindFileByPath(file.getAbsolutePath());
-    return file;
+    VirtualFileManager.getInstance().refreshAndFindFileByNioPath(dir);
+    return dir.toFile();
   }
 
   public static @NotNull String cat(@NotNull String fileName) {
     try {
-      String content = FileUtil.loadFile(child(fileName));
+      String content = Files.readString(childNio(fileName));
       debug("# cat " + fileName);
       return content;
     }
@@ -140,7 +172,12 @@ public final class Executor {
 
   public static void cp(@NotNull String fileName, @NotNull File destinationDir) {
     try {
-      FileUtil.copy(child(fileName), new File(destinationDir, fileName));
+      var target = destinationDir.toPath().resolve(fileName);
+      var parent = target.getParent();
+      if (parent != null) {
+        Files.createDirectories(parent);
+      }
+      Files.copy(childNio(fileName), target);
     }
     catch (IOException e) {
       throw new RuntimeException(e);
@@ -199,14 +236,17 @@ public final class Executor {
     return path;
   }
 
+  public static @NotNull Path childNio(@NotNull String fileName) {
+    return ourCurrentDir().resolve(fileName);
+  }
+
   public static @NotNull File child(@NotNull String fileName) {
-    assert ourCurrentDir != null : "Current dir hasn't been initialized yet. Call cd at least once before any other command.";
-    return new File(ourCurrentDir, fileName);
+    return childNio(fileName).toFile();
   }
 
   public static @NotNull FilePath childPath(@NotNull String fileName) {
-    File child = child(fileName);
-    return VcsUtil.getFilePath(child);
+    var child = childNio(fileName);
+    return VcsUtil.getFilePath(child, Files.isDirectory(child));
   }
 
   public static @NotNull Path ourCurrentDir() {

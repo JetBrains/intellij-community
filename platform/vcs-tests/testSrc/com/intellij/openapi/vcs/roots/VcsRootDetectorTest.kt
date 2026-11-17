@@ -7,21 +7,27 @@ import com.intellij.openapi.roots.ModuleRootModificationUtil
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.openapi.vcs.impl.DefaultVcsRootPolicy
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.platform.testFramework.junit5.eel.params.api.EelHolder
+import com.intellij.platform.testFramework.junit5.eel.params.api.TestApplicationWithEel
 import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.VfsTestUtil
-import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.replaceService
 import com.intellij.testFramework.utils.io.createDirectory
 import com.intellij.testFramework.utils.io.createFile
+import com.intellij.vcs.test.EelsForVcs
 import com.intellij.vcs.test.testRoot
 import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.jps.model.serialization.PathMacroUtil
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.condition.OS
+import org.junit.jupiter.params.ParameterizedClass
 import kotlin.io.path.createSymbolicLinkPointingTo
 
-@TestApplication
-class VcsRootDetectorTest {
+@TestApplicationWithEel(osesMayNotHaveRemoteEels = [OS.WINDOWS, OS.LINUX, OS.MAC])
+@ParameterizedClass
+@EelsForVcs
+class VcsRootDetectorTest(private val eelHolder: EelHolder) {
   private val fixture = vcsRootContextFixture()
   private val context: VcsRootTestContext get() = fixture.get()
 

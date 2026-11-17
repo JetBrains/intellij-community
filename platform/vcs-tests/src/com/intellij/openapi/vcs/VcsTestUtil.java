@@ -15,12 +15,15 @@ import com.intellij.util.containers.ContainerUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 
 import static junit.framework.Assert.assertTrue;
 import static org.junit.Assert.assertNotNull;
@@ -105,10 +108,12 @@ public final class VcsTestUtil {
         try {
           final long newTs = Math.max(System.currentTimeMillis(), file.getTimeStamp() + 1100);
           file.setBinaryContent(newContent.getBytes(StandardCharsets.UTF_8), -1, newTs);
-          final File file1 = new File(file.getPath());
-          FileUtil.writeToFile(file1, newContent.getBytes(StandardCharsets.UTF_8));
-          file.refresh(false, false);
-          assertTrue(file1 + " / " + newTs, file1.setLastModified(newTs));
+          if (file.isInLocalFileSystem()) {
+            var nioFile = file.toNioPath();
+            Files.writeString(nioFile, newContent);
+            file.refresh(false, false);
+            Files.setLastModifiedTime(nioFile, FileTime.fromMillis(newTs));
+          }
         }
         catch (IOException ex) {
           throw new RuntimeException(ex);
@@ -224,14 +229,23 @@ public final class VcsTestUtil {
   }
 
   public static @NotNull String toAbsolute(@NotNull String relPath, @NotNull Project project) {
-    new File(toAbsolute(Collections.singletonList(relPath), project).get(0)).mkdir();
-    return toAbsolute(Collections.singletonList(relPath), project).get(0);
+    String abs = toAbsolute(Collections.singletonList(relPath), project).get(0);
+    try {
+      Files.createDirectories(Path.of(abs));
+    }
+    catch (IOException e) {
+      throw new RuntimeException(e);
+    }
+    return abs;
   }
 
   public static @NotNull List<String> toAbsolute(@NotNull Collection<String> relPaths, final @NotNull Project project) {
+    var baseDir = Path.of(Objects.requireNonNull(project.getBasePath()));
     return ContainerUtil.map(relPaths, s -> {
+      var resolved = baseDir.resolve(s).normalize();
       try {
-        return FileUtil.toSystemIndependentName((new File(project.getBasePath() + "/" + s).getCanonicalPath()));
+        var real = Files.exists(resolved) ? resolved.toRealPath() : resolved;
+        return FileUtil.toSystemIndependentName(real.toString());
       }
       catch (IOException e) {
         e.printStackTrace();

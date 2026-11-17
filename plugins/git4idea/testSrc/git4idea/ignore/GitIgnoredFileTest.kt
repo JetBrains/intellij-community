@@ -24,22 +24,23 @@ import com.intellij.openapi.vcs.changes.ignore.psi.util.addNewElements
 import com.intellij.openapi.vcs.changes.ignore.psi.util.addNewElementsToIgnoreBlock
 import com.intellij.openapi.vcs.changes.ignore.psi.util.updateIgnoreBlock
 import com.intellij.openapi.vcs.changes.shelf.ShelveChangesManager
-import com.intellij.openapi.vfs.StandardFileSystems
 import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.openapi.vfs.encoding.EncodingProjectManager
 import com.intellij.openapi.vfs.newvfs.RefreshQueue
+import com.intellij.platform.testFramework.junit5.eel.params.api.EelHolder
+import com.intellij.platform.testFramework.junit5.eel.params.api.TestApplicationWithEel
 import com.intellij.project.stateStore
 import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.junit5.RegistryKey
-import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.runInEdtAndWait
 import com.intellij.util.TimeoutUtil
 import com.intellij.util.io.createDirectories
 import com.intellij.util.io.createParentDirectories
+import com.intellij.vcs.test.EelsForVcs
 import com.intellij.vcs.test.refresh
 import com.intellij.vcs.test.updateChangeListManager
 import com.intellij.vfs.AsyncVfsEventsPostProcessorImpl
@@ -54,8 +55,9 @@ import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.condition.OS
 import org.junit.jupiter.api.fail
-import java.io.File
+import org.junit.jupiter.params.ParameterizedClass
 import java.nio.file.DirectoryNotEmptyException
 import java.nio.file.Path
 import kotlin.io.path.createFile
@@ -63,6 +65,7 @@ import kotlin.io.path.deleteIfExists
 import kotlin.io.path.exists
 import kotlin.io.path.invariantSeparatorsPathString
 import kotlin.io.path.readText
+import kotlin.io.path.writeText
 
 const val OUT = "out"
 const val EXCLUDED = "excluded"
@@ -71,9 +74,11 @@ const val EXCLUDED_CHILD = "$EXCLUDED/$EXCLUDED_CHILD_DIR"
 const val SHELF = "shelf"
 
 
-@TestApplication
+@TestApplicationWithEel(osesMayNotHaveRemoteEels = [OS.WINDOWS, OS.LINUX, OS.MAC])
+@ParameterizedClass
+@EelsForVcs
 @RegistryKey(key = "vcs.ignorefile.generation", value = "true")
-internal class GitIgnoredFileTest {
+internal class GitIgnoredFileTest(private val eelHolder: EelHolder) {
   private val fixture = gitSingleRepoContextFixture()
   private val context: GitSingleRepoContext get() = fixture.get()
 
@@ -112,7 +117,7 @@ internal class GitIgnoredFileTest {
 
   @Test
   fun `test gitignore content in config dir`(): Unit = with(context) {
-    val gitIgnore = file("$DIRECTORY_STORE_FOLDER/$GITIGNORE").create().file.toPath()
+    val gitIgnore = file("$DIRECTORY_STORE_FOLDER/$GITIGNORE").create().file
     gitIgnore.deleteIfExists()
 
     val shelf = Path.of(ShelveChangesManager.getShelfPath(project))
@@ -130,14 +135,17 @@ internal class GitIgnoredFileTest {
       fail("Workspace file doesn't exist and cannot be created")
     }
 
-    generateGitIgnoreAndRefresh(VirtualFileManager.getInstance().refreshAndFindFileByNioPath(project.stateStore.directoryStorePath!!)!!)
+    val configDir = project.stateStore.directoryStorePath!!
+    generateGitIgnoreAndRefresh(VirtualFileManager.getInstance().refreshAndFindFileByNioPath(configDir)!!)
 
-    assertGitignoreValid(gitIgnore,
-                         """
-         # Default ignored files
-         /$SHELF/
-         /${workspaceFile.fileName}
-     """)
+    val expectedContent = """
+      # Default ignored files
+      /$SHELF/
+    """.trimIndent() + if (workspaceFile.startsWith(configDir)) "\n/${workspaceFile.fileName}" else ""
+    assertGitignoreValid(gitIgnore, expectedContent)
+    if (!workspaceFile.startsWith(configDir)) {
+      assertThat(gitIgnore.readText().lines()).doesNotContain("/${workspaceFile.fileName}")
+    }
   }
 
   @Test
@@ -151,17 +159,21 @@ internal class GitIgnoredFileTest {
       GitIgnoreInStoreDirGenerator(project, (project as ComponentManagerEx).getCoroutineScope()).run()
     }
 
-    assertGitignoreValid(gitIgnore,
-                         """
+    val workspaceLine = if (project.stateStore.workspacePath.startsWith(configDir)) "\n/workspace.xml\n" else "\n"
+    val expectedContent =
+      """
         # Default ignored files
         /shelf/
-        /workspace.xml
+      """.trimIndent() +
+      workspaceLine +
+      """
         # Datasource local storage ignored files
         /dataSources/
         /dataSources.local.xml
         # Editor-based HTTP Client requests
         /httpRequests/
-     """)
+      """.trimIndent()
+    assertGitignoreValid(gitIgnore, expectedContent)
   }
 
   private fun GitSingleRepoContext.addRequiredExtensionsIfNotInstalled(configDir: Path) {
@@ -404,7 +416,7 @@ internal class GitIgnoredFileTest {
       /file2.txt
       /file3.txt
     """
-    val gitIgnore = File("$projectPath/$GITIGNORE")
+    val gitIgnore = projectNioRoot.resolve(GITIGNORE)
     gitIgnore.writeText(
       """
     $firstBlock
@@ -641,19 +653,19 @@ internal class GitIgnoredFileTest {
 
     assertThat(file(GITIGNORE).create().file.apply {
       writeText("/subdir/shelf")
-      RefreshQueue.getInstance().refreshPaths(false, false, null, setOf(this.toPath()))
+      RefreshQueue.getInstance().refreshPaths(false, false, null, setOf(this))
     }.exists()).isTrue()
     generateGitIgnoreAndRefresh(shelfDir.parent)
 
-    val subdirGitIgnore = File("${shelfDir.parent.path}/$GITIGNORE")
+    val subdirGitIgnore = shelfDir.parent.toNioPath().resolve(GITIGNORE)
 
     assertThat(subdirGitIgnore).doesNotExist()
   }
 
   private fun VirtualFile.findOrCreateDir(dirName: String) = this.findChild(dirName) ?: VfsUtil.createDirectoryIfMissing(this, dirName)
 
-  private fun getVirtualFile(file: File): VirtualFile =
-    checkNotNull(StandardFileSystems.local().refreshAndFindFileByPath(file.absolutePath))
+  private fun getVirtualFile(file: Path): VirtualFile =
+    checkNotNull(VirtualFileManager.getInstance().refreshAndFindFileByNioPath(file))
 
   private fun GitSingleRepoContext.deleteGitDirectoryWithRetry() {
     val gitDir = projectNioRoot.resolve(DOT_GIT)
@@ -675,10 +687,6 @@ internal class GitIgnoredFileTest {
     }
     while (dirNotEmptyExceptions.isNotEmpty())
   }
-}
-
-internal fun assertGitignoreValid(ignoreFile: File, gitIgnoreExpectedContent: String) {
-  assertGitignoreValid(ignoreFile.toPath(), gitIgnoreExpectedContent)
 }
 
 internal fun assertGitignoreValid(ignoreFile: Path, gitIgnoreExpectedContent: String) {

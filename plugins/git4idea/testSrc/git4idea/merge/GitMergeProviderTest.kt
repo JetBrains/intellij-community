@@ -20,34 +20,50 @@ import com.intellij.openapi.vcs.Executor.rm
 import com.intellij.openapi.vcs.FilePath
 import com.intellij.openapi.vcs.history.VcsRevisionNumber
 import com.intellij.openapi.vcs.merge.MergeData
-import com.intellij.openapi.vfs.StandardFileSystems
 import com.intellij.openapi.vfs.VirtualFile
-import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.util.LineSeparator
+import com.intellij.openapi.vfs.VirtualFileManager
+import com.intellij.platform.testFramework.junit5.eel.params.api.EelHolder
+import com.intellij.platform.testFramework.junit5.eel.params.api.TestApplicationWithEel
+import com.intellij.vcs.test.EelsForVcs
 import com.intellij.vcsUtil.VcsFileUtil
 import git4idea.branch.GitRebaseParams
 import git4idea.repo.GitRepository
+import git4idea.test.GitPlatformTestContext
+import git4idea.test.TestGitImpl
 import git4idea.test.cd
 import git4idea.test.createRepository
 import git4idea.test.git
 import git4idea.test.gitPlatformContextFixture
-import git4idea.test.GitPlatformTestContext
 import git4idea.test.gitUsingOrtMergeAlg
 import git4idea.test.mv
-import git4idea.test.TestGitImpl
 import git4idea.util.GitFileUtils
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.condition.OS
 import org.junit.jupiter.params.ParameterizedClass
-import org.junit.jupiter.params.provider.EnumSource
-import java.io.File
 import java.io.FileNotFoundException
+import java.nio.file.Path
 
-@TestApplication
-@ParameterizedClass(name = "operation = {0}")
-@EnumSource(GitMergeProviderTest.Operation::class)
-class GitMergeProviderTest(private val operation: Operation) {
+@TestApplicationWithEel(osesMayNotHaveRemoteEels = [OS.WINDOWS, OS.LINUX, OS.MAC])
+@ParameterizedClass
+@EelsForVcs
+class GitMergeProviderMergeTest(eelHolder: EelHolder) : GitMergeProviderTestBase(Operation.MERGE, eelHolder)
+
+@TestApplicationWithEel(osesMayNotHaveRemoteEels = [OS.WINDOWS, OS.LINUX, OS.MAC])
+@ParameterizedClass
+@EelsForVcs
+class GitMergeProviderRebaseTest(eelHolder: EelHolder) : GitMergeProviderTestBase(Operation.REBASE, eelHolder)
+
+@TestApplicationWithEel(osesMayNotHaveRemoteEels = [OS.WINDOWS, OS.LINUX, OS.MAC])
+@ParameterizedClass
+@EelsForVcs
+class GitMergeProviderInteractiveRebaseTest(eelHolder: EelHolder) : GitMergeProviderTestBase(Operation.INTERACTIVE_REBASE, eelHolder)
+
+abstract class GitMergeProviderTestBase(
+  private val operation: Operation,
+  @Suppress("unused") private val eelHolder: EelHolder,
+) {
   private val fixture = gitPlatformContextFixture()
   private val context: GitPlatformTestContext get() = fixture.get()
 
@@ -125,7 +141,7 @@ class GitMergeProviderTest(private val operation: Operation) {
         it.lines().mapIndexed { i, s ->
           if (i != 0) s
           else s.replace("pick", "reword")
-        }.joinToString(LineSeparator.getSystemLineSeparator().separatorString)
+        }.joinToString("\n")
       },
       plainTextEditor = null
     ))
@@ -218,13 +234,13 @@ class GitMergeProviderTest(private val operation: Operation) {
     assertThat(mergeData.filePath(side)).isNull()
   }
 
-  private fun getConflictedFiles(): List<File> {
+  private fun getConflictedFiles(): List<Path> {
     val records = context.git("ls-files --unmerged -z").split('\u0000').filter { it.isNotBlank() }
     val files = records.map { it.split('\t').last() }.toSortedSet()
-    return files.map { File(context.projectPath, it) }.toList()
+    return files.map { context.projectNioRoot.resolve(it) }.toList()
   }
 
-  private fun getConflictFile(): File {
+  private fun getConflictFile(): Path {
     val files = getConflictedFiles()
     assertThat(files).describedAs("More than one conflict: $files").hasSize(1)
     return files.first()
@@ -234,12 +250,12 @@ class GitMergeProviderTest(private val operation: Operation) {
     return getMergeData(getConflictFile())
   }
 
-  private fun getMergeData(file: File): MergeData {
+  private fun getMergeData(file: Path): MergeData {
     return repository.vcs.mergeProvider.loadRevisions(file.toVF())
   }
 
-  private fun File.toVF(): VirtualFile {
-    return StandardFileSystems.local().refreshAndFindFileByPath(this.absolutePath) ?: throw FileNotFoundException(this.path)
+  private fun Path.toVF(): VirtualFile {
+    return VirtualFileManager.getInstance().refreshAndFindFileByNioPath(this) ?: throw FileNotFoundException(this.toString())
   }
 
   private fun MergeData.content(side: Side): ByteArray = when (side) {

@@ -4,6 +4,7 @@ load("@rules_jvm//:jvm.bzl", "jvm_library", "jvm_provided_library")
 
 jps_test(
     name = "vcs-tests_test",
+    jvm_flags = ["-Djava.nio.file.spi.DefaultFileSystemProvider=com.intellij.platform.core.nio.fs.MultiRoutingFileSystemProvider"],
     tags = ["community-vcs-tests"],
     runtime_deps = [":vcs-tests_test_lib"],
 )
@@ -114,6 +115,7 @@ jvm_library(
         "//platform/lang-core",
         "//platform/projectModel-api:projectModel",
         "//platform/util/diff",
+        "//platform/vcs-tests/eel:eel_test_lib",
         "//platform/vcs-impl",
         "//platform/vcs-impl/backend",
         "//platform/lang-impl",

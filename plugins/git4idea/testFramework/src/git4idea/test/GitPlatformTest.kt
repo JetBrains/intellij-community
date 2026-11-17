@@ -23,6 +23,8 @@ import com.intellij.openapi.vcs.changes.VcsDirtyScopeManager
 import com.intellij.openapi.vcs.ex.PartialLocalLineStatusTracker
 import com.intellij.openapi.vcs.impl.LineStatusTrackerManager
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.platform.eel.fs.EelFiles
+import com.intellij.platform.eel.provider.asEelPath
 import com.intellij.testFramework.common.runAll
 import com.intellij.testFramework.replaceService
 import com.intellij.testFramework.vcs.AbstractVcsTestCase
@@ -45,7 +47,9 @@ import git4idea.repo.GitRepository
 import git4idea.repo.GitRepositoryManager
 import git4idea.test.GitPlatformTest.ConfigScope.GLOBAL
 import git4idea.test.GitPlatformTest.ConfigScope.SYSTEM
+import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.attribute.PosixFilePermissions
 import java.util.Locale
 
 abstract class GitPlatformTest : VcsPlatformTest() {
@@ -294,9 +298,12 @@ data class ReposTrinity(val projectRepo: GitRepository, val parent: Path, val br
  * Writes an executable Git hook into `<gitDir>/hooks/<hookName>`.
  */
 fun installHook(gitDir: Path, hookName: String, hookContent: String) {
-  val hookFile = gitDir.resolve("hooks/$hookName").toFile()
-  hookFile.writeText(hookContent)
-  hookFile.setExecutable(true, false)
+  val hookFile = gitDir.resolve("hooks/$hookName")
+  Files.createDirectories(hookFile.parent)
+  EelFiles.writeString(hookFile, hookContent)
+  if ("posix" in hookFile.fileSystem.supportedFileAttributeViews()) {
+    Files.setPosixFilePermissions(hookFile, PosixFilePermissions.fromString("rwxr-xr-x"))
+  }
 }
 
 /**
@@ -309,10 +316,12 @@ fun prepareRemoteRepo(
   target: Path = testRoot.resolve("parent.git"),
   remoteName: String = "origin",
 ): Path {
+  val sourceTargetPath = source.root.toNioPath().asEelPath().toString().replace('\\', '/')
+  val remoteTargetPath = target.asEelPath().toString().replace('\\', '/')
   cd(testRoot)
-  git(project, "clone --bare '${source.root.path}' $target")
+  git(project, "clone --bare '$sourceTargetPath' '$remoteTargetPath'")
   cd(source)
-  git(project, "remote add $remoteName '$target'")
+  git(project, "remote add $remoteName '$remoteTargetPath'")
   return target
 }
 
@@ -337,7 +346,8 @@ fun setupRepositories(
 
   val repository = createRepository(project, repoRoot)
   cd(repository)
-  git(project, "remote add origin $parentRepo")
+  val parentTargetPath = parentRepo.asEelPath().toString().replace('\\', '/')
+  git(project, "remote add origin '$parentTargetPath'")
   git(project, "push --set-upstream origin master:master")
 
   cd(broRepo)

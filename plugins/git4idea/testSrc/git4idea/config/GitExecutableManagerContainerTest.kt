@@ -1,11 +1,10 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package git4idea.config
 
-import com.intellij.platform.testFramework.junit5.eel.params.api.DockerTest
 import com.intellij.platform.testFramework.junit5.eel.params.api.EelHolder
 import com.intellij.platform.testFramework.junit5.eel.params.api.EelType
 import com.intellij.platform.testFramework.junit5.eel.params.api.TestApplicationWithEel
-import com.intellij.platform.testFramework.junit5.eel.params.api.WslTest
+import com.intellij.vcs.test.EelsForVcs
 import git4idea.commands.Git
 import git4idea.test.GitSingleRepoContext
 import git4idea.test.gitSingleRepoContextFixture
@@ -24,8 +23,7 @@ import org.junit.jupiter.params.ParameterizedClass
  */
 @ParameterizedClass
 @TestApplicationWithEel(osesMayNotHaveRemoteEels = [OS.WINDOWS, OS.LINUX, OS.MAC])
-@WslTest(mandatory = false)
-@DockerTest(image = "alpine/git", mandatory = false)
+@EelsForVcs
 internal class GitExecutableManagerContainerTest(private val eelHolder: EelHolder) {
   private val contextFixture = gitSingleRepoContextFixture()
   private val context: GitSingleRepoContext get() = contextFixture.get()
@@ -37,9 +35,12 @@ internal class GitExecutableManagerContainerTest(private val eelHolder: EelHolde
 
     val executable = GitExecutableManager.getInstance().getExecutable(context.project, context.projectNioRoot)
 
-    if (eelHolder.type == EelType.Local) {
-      assertEquals(staleHostPath, executable.exePath, "On the IDE's own machine, the saved path must still apply")
-      return
+    when (eelHolder.type) {
+      EelType.Local -> {
+        assertEquals(staleHostPath, executable.exePath, "On the IDE's own machine, the saved path must still apply")
+        return
+      }
+      EelType.Docker, EelType.Wsl, EelType.Ssh -> Unit
     }
 
     assertNotEquals(staleHostPath, executable.exePath,

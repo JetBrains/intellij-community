@@ -3,6 +3,8 @@ package com.intellij.vcs.git.terminal
 
 import com.intellij.icons.AllIcons
 import com.intellij.openapi.vcs.LocalFilePath
+import com.intellij.platform.eel.path.EelPathException
+import com.intellij.platform.eel.provider.asNioPath
 import com.intellij.terminal.completion.spec.ShellCompletionSuggestion
 import com.intellij.terminal.completion.spec.ShellRuntimeContext
 import com.intellij.terminal.completion.spec.ShellRuntimeDataGenerator
@@ -10,10 +12,12 @@ import git4idea.GitRemoteBranch
 import git4idea.GitUtil
 import git4idea.repo.GitRepository
 import org.jetbrains.annotations.Nls
+import org.jetbrains.plugins.terminal.block.completion.spec.EEL_DESCRIPTOR_KEY
 import org.jetbrains.plugins.terminal.block.completion.spec.ShellCommandSpec
 import org.jetbrains.plugins.terminal.block.completion.spec.ShellCompletionSuggestion
 import org.jetbrains.plugins.terminal.block.completion.spec.ShellDataGenerators
 import org.jetbrains.plugins.terminal.block.completion.spec.ShellRuntimeDataGenerator
+import org.jetbrains.plugins.terminal.block.completion.spec.currentDirectoryPath
 import org.jetbrains.plugins.terminal.block.completion.spec.dsl.ShellArgumentContext
 import org.jetbrains.plugins.terminal.block.completion.spec.dsl.ShellCommandContext
 import org.jetbrains.plugins.terminal.block.completion.spec.project
@@ -26,7 +30,16 @@ internal const val GET_LOCAL_BRANCHES_COMMAND = "$GET_ALL_BRANCHES_COMMAND \"ref
 internal const val GET_REMOTE_BRANCHES_COMMAND = "$GET_ALL_BRANCHES_COMMAND \"refs/remotes/**\""
 
 internal val ShellRuntimeContext.repository: GitRepository?
-  get() = GitUtil.getRepositoryManager(project).getRepositoryForFileQuick(LocalFilePath(currentDirectory, true))
+  get() {
+    val filePath = try {
+      if (getUserData(EEL_DESCRIPTOR_KEY) != null) LocalFilePath(currentDirectoryPath.asNioPath(), true)
+      else LocalFilePath(currentDirectory, true)
+    }
+    catch (_: EelPathException) {
+      LocalFilePath(currentDirectory, true)
+    }
+    return GitUtil.getRepositoryManager(project).getRepositoryForFileQuick(filePath)
+  }
 
 // Find remote generators in the git.json file by searching for scripts doing:
 // remote -v

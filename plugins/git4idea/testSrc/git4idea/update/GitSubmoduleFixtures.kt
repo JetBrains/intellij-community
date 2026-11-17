@@ -1,7 +1,8 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package git4idea.update
 
-import com.intellij.openapi.util.io.FileUtil
+import com.intellij.openapi.util.io.NioFiles
+import com.intellij.platform.eel.provider.asEelPath
 import com.intellij.testFramework.junit5.fixture.TestFixture
 import com.intellij.testFramework.junit5.fixture.testFixture
 import com.intellij.vcs.test.refresh
@@ -11,6 +12,8 @@ import git4idea.test.git
 import git4idea.test.registerRepo
 import git4idea.test.setupDefaultUsername
 import java.nio.file.Path
+import kotlin.io.path.ExperimentalPathApi
+import kotlin.io.path.copyToRecursively
 
 /**
  * A project which is a clone of a repository with a `sub` submodule.
@@ -36,6 +39,7 @@ internal interface GitSubmoduleProjectContext : GitPlatformTestContext {
  * By default the submodule is left in the detached HEAD state it is cloned in. Pass [checkoutSubmoduleBranch] to check
  * out `master` in it instead.
  */
+@OptIn(ExperimentalPathApi::class)
 internal fun TestFixture<GitPlatformTestContext>.gitSubmoduleProjectFixture(
   checkoutSubmoduleBranch: Boolean = false,
   updateSubmoduleRepo: Boolean = false,
@@ -49,8 +53,11 @@ internal fun TestFixture<GitPlatformTestContext>.gitSubmoduleProjectFixture(
 
     // clone the main project with the submodule into the project directory
     cd(testNioRoot)
-    git("clone --recurse-submodules ${mainRemote.remote} maintmp")
-    FileUtil.moveDirWithContent(testNioRoot.resolve("maintmp").toFile(), projectRoot.toNioPath().toFile())
+    val mainRemoteEelUrl = mainRemote.remote.asEelPath().toString().replace('\\', '/')
+    git("clone --recurse-submodules '$mainRemoteEelUrl' maintmp")
+    val mainTmp = testNioRoot.resolve("maintmp")
+    mainTmp.copyToRecursively(projectNioRoot, followLinks = false, overwrite = true)
+    NioFiles.deleteRecursively(mainTmp)
     cd(projectRoot)
     setupDefaultUsername()
 

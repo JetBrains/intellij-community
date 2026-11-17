@@ -13,14 +13,17 @@ import com.intellij.openapi.vcs.VcsNotifier
 import com.intellij.openapi.vcs.changes.Change
 import com.intellij.openapi.vcs.changes.ChangesUtil
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.platform.testFramework.junit5.eel.params.api.EelHolder
+import com.intellij.platform.testFramework.junit5.eel.params.api.TestApplicationWithEel
 import com.intellij.project.stateStore
-import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.runInEdtAndWait
 import com.intellij.util.LineSeparator
+import com.intellij.vcs.test.EelsForVcs
 import com.intellij.vcs.test.assertErrorNotification
 import com.intellij.vcs.test.assertNoNotification
 import com.intellij.vcs.test.assertSuccessfulNotification
 import com.intellij.vcs.test.updateChangeListManager
+import com.intellij.vcsUtil.VcsUtil
 import git4idea.GitCommit
 import git4idea.GitLocalBranch
 import git4idea.GitNotificationIdsHolder
@@ -66,7 +69,8 @@ import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import java.io.File
+import org.junit.jupiter.api.condition.OS
+import org.junit.jupiter.params.ParameterizedClass
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.invariantSeparatorsPathString
@@ -74,8 +78,10 @@ import kotlin.io.path.invariantSeparatorsPathString
 private const val BRANCH_FILE_TXT = "branch_file.txt"
 private const val BRANCH_FILE_CONTENT = "branch content"
 
-@TestApplication
-class GitBranchWorkerTest {
+@TestApplicationWithEel(osesMayNotHaveRemoteEels = [OS.WINDOWS, OS.LINUX, OS.MAC])
+@ParameterizedClass
+@EelsForVcs
+class GitBranchWorkerTest(private val eelHolder: EelHolder) {
   private lateinit var first: GitRepository
   private lateinit var second: GitRepository
   private lateinit var last: GitRepository
@@ -568,9 +574,9 @@ class GitBranchWorkerTest {
     cd(last)
     git("branch feature")
 
-    val file1 = File(first.root.path, local1)
+    val file1 = first.root.toNioPath().resolve(local1)
     val file2 = local2.file
-    val expectedLocalChanges = listOf(file1, file2).map { FileUtil.toSystemIndependentName(it.path) }
+    val expectedLocalChanges = listOf(file1, file2).map { VcsUtil.getFilePath(it, false).path }
 
     updateChangeListManager()
 

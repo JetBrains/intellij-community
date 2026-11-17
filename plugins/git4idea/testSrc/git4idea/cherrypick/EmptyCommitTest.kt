@@ -1,9 +1,12 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package git4idea.cherrypick
 
+import com.intellij.platform.testFramework.junit5.eel.params.api.EelHolder
+import com.intellij.platform.testFramework.junit5.eel.params.api.TestApplicationWithEel
+import com.intellij.vcs.test.EelsForVcs
 import git4idea.GitUtil
-import com.intellij.testFramework.junit5.TestApplication
 import git4idea.i18n.GitBundle.message
+import git4idea.repo.GitRepositoryFiles
 import git4idea.test.GitSingleRepoContext
 import git4idea.test.addCommit
 import git4idea.test.file
@@ -11,9 +14,15 @@ import git4idea.test.git
 import git4idea.test.gitSingleRepoContextFixture
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.condition.OS
+import org.junit.jupiter.params.ParameterizedClass
+import kotlin.io.path.deleteIfExists
+import kotlin.io.path.writeText
 
-@TestApplication
-class EmptyCommitTest {
+@TestApplicationWithEel(osesMayNotHaveRemoteEels = [OS.WINDOWS, OS.LINUX, OS.MAC])
+@ParameterizedClass
+@EelsForVcs
+class EmptyCommitTest(private val eelHolder: EelHolder) {
   private val fixture = gitSingleRepoContextFixture()
   private val context: GitSingleRepoContext get() = fixture.get()
 
@@ -60,7 +69,7 @@ class EmptyCommitTest {
 
     // Create MERGE_MSG file
     val mergeMsg = "Cherry-picked commit message\n\n(cherry picked from commit abc123)"
-    repo.repositoryFiles.mergeMessageFile.writeText(mergeMsg)
+    repo.repositoryFiles.worktreeGitDir.toNioPath().resolve(GitRepositoryFiles.MERGE_MSG).writeText(mergeMsg)
 
     val result = createEmptyCommit()
 
@@ -74,10 +83,7 @@ class EmptyCommitTest {
     addCommit("Initial commit")
 
     // Ensure MERGE_MSG doesn't exist
-    val mergeMsgFile = repo.repositoryFiles.mergeMessageFile
-    if (mergeMsgFile.exists()) {
-      mergeMsgFile.delete()
-    }
+    repo.repositoryFiles.worktreeGitDir.toNioPath().resolve(GitRepositoryFiles.MERGE_MSG).deleteIfExists()
 
     val result = createEmptyCommit()
 

@@ -6,7 +6,9 @@ import com.intellij.dvcs.repo.Repository
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.vcs.changes.VcsDirtyScopeManager
 import com.intellij.openapi.vcs.update.UpdatedFiles
-import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.platform.testFramework.junit5.eel.params.api.EelHolder
+import com.intellij.platform.testFramework.junit5.eel.params.api.TestApplicationWithEel
+import com.intellij.vcs.test.EelsForVcs
 import git4idea.config.GitSaveChangesPolicy
 import git4idea.config.UpdateMethod.MERGE
 import git4idea.config.UpdateMethod.REBASE
@@ -23,12 +25,16 @@ import git4idea.test.last
 import git4idea.test.runUnderProgress
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.condition.OS
+import org.junit.jupiter.params.ParameterizedClass
 import java.util.Locale
 
 private val LOG = logger<GitSubmoduleTest>()
 
-@TestApplication
-internal class GitSubmoduleTest {
+@TestApplicationWithEel(osesMayNotHaveRemoteEels = [OS.WINDOWS, OS.LINUX, OS.MAC])
+@ParameterizedClass
+@EelsForVcs
+internal class GitSubmoduleTest(private val eelHolder: EelHolder) {
   private val contextFixture = gitPlatformContextFixture(saveChangesPolicy = GitSaveChangesPolicy.STASH).gitSubmoduleProjectFixture()
   private val context: GitSubmoduleProjectContext get() = contextFixture.get()
 

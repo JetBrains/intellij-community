@@ -3,10 +3,12 @@ package git4idea.tests
 
 import com.intellij.openapi.application.WriteAction
 import com.intellij.openapi.components.service
-import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.newvfs.RefreshQueue
-import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.platform.eel.provider.asEelPath
+import com.intellij.platform.testFramework.junit5.eel.params.api.EelHolder
+import com.intellij.platform.testFramework.junit5.eel.params.api.TestApplicationWithEel
+import com.intellij.vcs.test.EelsForVcs
 import com.intellij.vfs.AsyncVfsEventsPostProcessorImpl
 import git4idea.config.GitConfigUtil.COMMIT_TEMPLATE
 import git4idea.repo.GitCommitTemplateTracker
@@ -21,11 +23,15 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import java.io.File
+import org.junit.jupiter.api.condition.OS
+import org.junit.jupiter.params.ParameterizedClass
 import java.io.IOException
+import java.nio.file.Path
 
-@TestApplication
-internal class GitCommitTemplateTest {
+@TestApplicationWithEel(osesMayNotHaveRemoteEels = [OS.WINDOWS, OS.LINUX, OS.MAC])
+@ParameterizedClass
+@EelsForVcs
+internal class GitCommitTemplateTest(private val eelHolder: EelHolder) {
   private val contextFixture = gitPlatformContextFixture()
   private val context: GitPlatformTestContext get() = contextFixture.get()
 
@@ -146,7 +152,7 @@ internal class GitCommitTemplateTest {
       .assertNotExists()
       .create(templateContent)
     git.config(repository, "--local", COMMIT_TEMPLATE, "template.txt")
-    repository.repositoryFiles.configFile.refresh()
+    repository.refreshConfigFile()
 
     assertCommitTemplate(repository, templateContent)
   }
@@ -167,11 +173,11 @@ internal class GitCommitTemplateTest {
     val commitTemplateTracker = project.service<GitCommitTemplateTracker>()
 
     git.config(repository, "--local", COMMIT_TEMPLATE, "/template.txt")
-    repository.repositoryFiles.configFile.refresh()
+    repository.refreshConfigFile()
     assertThat(commitTemplateTracker.exists(repository)).describedAs("Commit template exist for $repository").isFalse()
 
     git.config(repository, "--local", COMMIT_TEMPLATE, "template.txt/")
-    repository.repositoryFiles.configFile.refresh()
+    repository.refreshConfigFile()
     assertThat(commitTemplateTracker.exists(repository)).describedAs("Commit template exist for $repository").isFalse()
   }
 
@@ -202,10 +208,10 @@ internal class GitCommitTemplateTest {
       .file(templateFileName)
       .assertNotExists()
       .create(templateContent)
-    val pathToCommitTemplatePath = FileUtil.toSystemIndependentName(commitTemplate.file.path)
+    val pathToCommitTemplatePath = commitTemplate.file.asEelPath().toString().replace('\\', '/')
     git.config(repository, if (local) "--local" else "--global", COMMIT_TEMPLATE, pathToCommitTemplatePath)
     if (local) {
-      repository.repositoryFiles.configFile.refresh()
+      repository.refreshConfigFile()
     }
     else {
       //explicit notify because of IDEA-131645
@@ -231,8 +237,12 @@ internal class GitCommitTemplateTest {
       .isNull()
   }
 
-  private fun File.refresh() {
-    RefreshQueue.getInstance().refreshPaths(false, false, null, setOf(this.toPath()))
+  private fun GitRepository.refreshConfigFile() {
+    repositoryFiles.commonGitDir.toNioPath().resolve("config").refresh()
+  }
+
+  private fun Path.refresh() {
+    RefreshQueue.getInstance().refreshPaths(false, false, null, setOf(this))
     AsyncVfsEventsPostProcessorImpl.waitEventsProcessed()
   }
 }

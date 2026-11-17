@@ -2,8 +2,10 @@
 package git4idea.rebase
 
 import com.intellij.openapi.util.text.StringUtil
-import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.platform.testFramework.junit5.eel.params.api.EelHolder
+import com.intellij.platform.testFramework.junit5.eel.params.api.TestApplicationWithEel
 import com.intellij.vcs.log.util.VcsLogUtil
+import com.intellij.vcs.test.EelsForVcs
 import com.intellij.vcs.test.refresh
 import com.intellij.vcs.test.updateChangeListManager
 import git4idea.config.GitVersionSpecialty
@@ -25,9 +27,13 @@ import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.condition.OS
+import org.junit.jupiter.params.ParameterizedClass
 
-@TestApplication
-internal class GitRewordTest {
+@TestApplicationWithEel(osesMayNotHaveRemoteEels = [OS.WINDOWS, OS.LINUX, OS.MAC])
+@ParameterizedClass
+@EelsForVcs
+internal class GitRewordTest(private val eelHolder: EelHolder) {
   private val contextFixture = gitSingleRepoContextFixture()
   private val context: GitSingleRepoContext get() = contextFixture.get()
 

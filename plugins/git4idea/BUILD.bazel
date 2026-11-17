@@ -244,6 +244,7 @@ jvm_library(
         "//platform/testFramework/junit5/eel",
         "//plugins/git4idea/rpc.backend",
         "//plugins/git4idea/testFramework",
+        "//platform/vcs-tests/eel:eel_test_lib",
         "//platform/statistics",
         "//platform/vcs-log/impl/testFramework",
         "//libraries/junit6",

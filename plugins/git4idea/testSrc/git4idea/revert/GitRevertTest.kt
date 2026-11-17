@@ -16,12 +16,14 @@
 package git4idea.revert
 
 import com.intellij.ide.IdeBundle
-import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.platform.testFramework.junit5.eel.params.api.EelHolder
+import com.intellij.platform.testFramework.junit5.eel.params.api.TestApplicationWithEel
+import com.intellij.vcs.log.VcsFullCommitDetails
+import com.intellij.vcs.test.EelsForVcs
 import com.intellij.vcs.test.assertErrorNotification
 import com.intellij.vcs.test.assertSuccessfulNotification
 import com.intellij.vcs.test.assertWarningNotification
 import com.intellij.vcs.test.updateChangeListManager
-import com.intellij.vcs.log.VcsFullCommitDetails
 import git4idea.i18n.GitBundle
 import git4idea.test.GitSingleRepoContext
 import git4idea.test.`assert commit dialog was shown`
@@ -35,6 +37,8 @@ import git4idea.test.last
 import git4idea.test.`mark as resolved on merge`
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.condition.OS
+import org.junit.jupiter.params.ParameterizedClass
 
 /**
  * Revert works in two modes: revert & commit immediately, and show the commit dialog.
@@ -43,8 +47,10 @@ import org.junit.jupiter.api.Test
  * updates the ChangeListManager and shows the commit dialog is tested in [git4idea.cherrypick.GitCherryPickAutoCommitTest],
  * except the case of reverting with conflicts when the commit dialog is shown anyway.
  */
-@TestApplication
-class GitRevertTest {
+@TestApplicationWithEel(osesMayNotHaveRemoteEels = [OS.WINDOWS, OS.LINUX, OS.MAC])
+@ParameterizedClass
+@EelsForVcs
+class GitRevertTest(private val eelHolder: EelHolder) {
   private val fixture = gitSingleRepoContextFixture()
   private val context: GitSingleRepoContext get() = fixture.get()
 

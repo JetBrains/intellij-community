@@ -56,7 +56,9 @@ interface ExecutorContext {
   }
 
   fun cd(relativeOrAbsolutePath: String) {
-    if (relativeOrAbsolutePath.startsWith("/") || relativeOrAbsolutePath.get(1) == ':') {
+    if (relativeOrAbsolutePath.startsWith("/") ||
+        relativeOrAbsolutePath.startsWith("\\\\") ||
+        (relativeOrAbsolutePath.length > 1 && relativeOrAbsolutePath[1] == ':')) {
       cdAbs(relativeOrAbsolutePath)
     }
     else {
@@ -65,7 +67,7 @@ interface ExecutorContext {
   }
 
   fun cd(dir: VirtualFile) {
-    cd(dir.getPath())
+    cd(dir.toNioPath())
   }
 
   fun pwd(): String {

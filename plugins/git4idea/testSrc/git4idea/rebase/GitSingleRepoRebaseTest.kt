@@ -9,11 +9,13 @@ import com.intellij.openapi.vcs.changes.LocalChangeList
 import com.intellij.openapi.vcs.ui.CommitMessage
 import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFileManager
+import com.intellij.platform.testFramework.junit5.eel.params.api.EelHolder
+import com.intellij.platform.testFramework.junit5.eel.params.api.TestApplicationWithEel
 import com.intellij.testFramework.TestLoggerFactory
 import com.intellij.testFramework.junit5.EnableTracingFor
-import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.disposableFixture
 import com.intellij.util.LineSeparator
+import com.intellij.vcs.test.EelsForVcs
 import com.intellij.vcs.test.assertErrorNotification
 import com.intellij.vcs.test.assertNoErrorNotification
 import com.intellij.vcs.test.assertSuccessfulNotification
@@ -51,13 +53,16 @@ import org.junit.jupiter.api.Assertions.fail
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.condition.OS
+import org.junit.jupiter.params.ParameterizedClass
 import org.mockito.Mockito
 import org.mockito.Mockito.`when`
-import java.io.File
 
-@TestApplication
+@TestApplicationWithEel(osesMayNotHaveRemoteEels = [OS.WINDOWS, OS.LINUX, OS.MAC])
+@ParameterizedClass
+@EelsForVcs
 @EnableTracingFor(categories = ["#git4idea.rebase"])
-internal class GitSingleRepoRebaseTest {
+internal class GitSingleRepoRebaseTest(private val eelHolder: EelHolder) {
   private val saveChangesPolicy = GitSaveChangesPolicy.SHELVE
   private val contextFixture = gitPlatformContextFixture(saveChangesPolicy = saveChangesPolicy)
   private val context: GitPlatformTestContext get() = contextFixture.get()
@@ -864,11 +869,11 @@ internal class GitSingleRepoRebaseTest {
 
     GitBranchWorker(project, git, uiHandler).rebase(listOf(repo), "master")
     assertNoErrorNotification()
-    assertThat(File(repo.root.path, "2.txt")).doesNotExist()
+    assertThat(repo.root.toNioPath().resolve("2.txt")).doesNotExist()
 
     GitBranchWorker(project, git, uiHandler).rebase(listOf(repo), GitBranch.REFS_HEADS_PREFIX + "master")
     assertNoErrorNotification()
-    assertThat(File(repo.root.path, "2.txt")).exists()
+    assertThat(repo.root.toNioPath().resolve("2.txt")).exists()
   }
 
   @Test

@@ -10,6 +10,7 @@ import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.progress.coroutineToIndicator
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ex.ProjectManagerEx
+import com.intellij.openapi.vcs.Executor
 import com.intellij.openapi.vcs.Executor.append
 import com.intellij.openapi.vcs.Executor.cd
 import com.intellij.openapi.vcs.Executor.touch
@@ -18,7 +19,7 @@ import com.intellij.openapi.vcs.changes.Change
 import com.intellij.openapi.vcs.impl.ProjectLevelVcsManagerImpl
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
-import com.intellij.testFramework.HeavyPlatformTestCase
+import com.intellij.platform.eel.provider.asEelPath
 import com.intellij.util.concurrency.annotations.RequiresBackgroundThread
 import com.intellij.util.io.write
 import com.intellij.vcs.log.VcsFullCommitDetails
@@ -44,7 +45,6 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assume.assumeTrue
-import java.io.File
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
@@ -128,13 +128,22 @@ fun cloneRepo(project: Project?, source: String, destination: String, bare: Bool
   cd(source)
   // `clone -c` writes the user into the configuration of the clone, so no Git command runs in a bare clone.
   val userConfig = "-c 'user.name=$USER_NAME' -c 'user.email=$USER_EMAIL'"
-  if (bare) {
-    git(project, "clone --bare $userConfig -- . $destination")
+  val destPath = if (destination.startsWith("/") ||
+                     destination.startsWith("\\\\") ||
+                     (destination.length > 1 && destination[1] == ':')) {
+    Paths.get(destination)
   }
   else {
-    git(project, "clone $userConfig -- . $destination")
+    Executor.ourCurrentDir().resolve(destination)
   }
-  cd(destination)
+  val targetDestination = destPath.asEelPath().toString()
+  if (bare) {
+    git(project, "clone --bare $userConfig -- . '$targetDestination'")
+  }
+  else {
+    git(project, "clone $userConfig -- . '$targetDestination'")
+  }
+  cd(destPath)
 }
 
 fun setupDefaultUsername(project: Project?) {
@@ -171,10 +180,10 @@ fun GitPlatformTestContext.isolateGitConfig() {
   // Git reads the global configuration from $HOME/.gitconfig and from $XDG_CONFIG_HOME/git/config.
   // An empty directory for both makes the global configuration empty.
   val configHome = Files.createDirectories(testNioRoot.resolve("gitConfigHome"))
-  val emptyConfigHome = configHome.toString()
+  val emptyConfigHome = configHome.asEelPath().toString()
   // $GIT_CONFIG_GLOBAL overrides $HOME, so the test must set it too. The file does not exist, which makes the global
   // configuration empty. It also keeps a `git config --global` call of the test away from the real home directory.
-  val absentGlobalConfig = configHome.resolve("absent-global-config").toString()
+  val absentGlobalConfig = configHome.resolve("absent-global-config").asEelPath().toString()
   git.customEnvironment = mapOf(
     "GIT_CONFIG_NOSYSTEM" to "1",
     "HOME" to emptyConfigHome,
@@ -208,20 +217,22 @@ fun VcsPlatformTestContext.createRepository(project: Project, root: Path, makeIn
 }
 
 fun GitRepository.createSubRepository(name: String, addToGitIgnore: Boolean = true): GitRepository {
-  val childRoot = File(this.root.path, name)
-  HeavyPlatformTestCase.assertTrue(childRoot.mkdirs())
-  val repo = createRepository(this.project, childRoot.path)
+  val childRoot = this.root.toNioPath().resolve(name)
+  Files.createDirectories(childRoot)
+  val repo = createRepository(this.project, childRoot, true)
   if (addToGitIgnore) {
     this.tac(".gitignore", name)
   }
   return repo
 }
 
+@Suppress("SplitModeApiUsage")
 fun registerRepo(project: Project, root: Path): GitRepository {
-  val vcsManager = ProjectLevelVcsManager.getInstance(project) as ProjectLevelVcsManagerImpl
-  vcsManager.setDirectoryMapping(root.toString(), GitVcs.NAME)
   Files.createDirectories(root)
-  val file = VirtualFileManager.getInstance().refreshAndFindFileByNioPath(root)
+  val file = VirtualFileManager.getInstance().refreshAndFindFileByNioPath(root)!!
+  VirtualFileManager.getInstance().refreshAndFindFileByNioPath(root.resolve(GitUtil.DOT_GIT))
+  val vcsManager = ProjectLevelVcsManager.getInstance(project) as ProjectLevelVcsManagerImpl
+  vcsManager.setDirectoryMapping(file.path, GitVcs.NAME)
   assertFalse("There are no VCS roots. Active VCSs: ${vcsManager.allActiveVcss}", vcsManager.allVcsRoots.isEmpty())
   val repository = GitUtil.getRepositoryManager(project).getRepositoryForRoot(file)
   assertThat(repository).describedAs("Couldn't find repository for root $root").isNotNull()

@@ -25,7 +25,8 @@ import git4idea.util.GitFileUtils
 
 internal class GitResetAddStagingAreaStateManager(val repository: GitRepository) : GitStagingAreaStateManager {
   private val excludedStagedChanges = mutableListOf<ChangedPath>()
-  private val excludedUnstagedDeletions = mutableSetOf<FilePath>()
+  private val excludedUnstagedDeletions: MutableSet<FilePath> =
+    CollectionFactory.createCustomHashingStrategySet(ChangesUtil.CASE_SENSITIVE_FILE_PATH_HASHING_STRATEGY)
 
   override fun prepareStagingArea(toAdd: Set<FilePath>, toRemove: Set<FilePath>) {
     val project = repository.project
@@ -106,8 +107,10 @@ internal class GitResetAddStagingAreaStateManager(val repository: GitRepository)
     val project = repository.project
     val root = repository.root
 
-    val toAdd = mutableSetOf<FilePath>()
-    val toRemove = mutableSetOf<FilePath>()
+    val toAdd: MutableSet<FilePath> =
+      CollectionFactory.createCustomHashingStrategySet(ChangesUtil.CASE_SENSITIVE_FILE_PATH_HASHING_STRATEGY)
+    val toRemove: MutableSet<FilePath> =
+      CollectionFactory.createCustomHashingStrategySet(ChangesUtil.CASE_SENSITIVE_FILE_PATH_HASHING_STRATEGY)
 
     for (change in excludedStagedChanges) {
       if (addAsCaseOnlyRename(project, root, change)) continue

@@ -1,10 +1,9 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package git4idea.test
 
-import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.vcs.VcsTestUtil
-import com.intellij.openapi.vfs.StandardFileSystems
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.testFramework.junit5.fixture.TestFixture
 import com.intellij.testFramework.junit5.fixture.testFixture
 import com.intellij.vcs.log.VcsFullCommitDetails
@@ -45,14 +44,13 @@ fun GitSingleRepoContext.updateUntrackedFiles() {
   updateUntrackedFiles(repo)
 }
 
+@Suppress("SplitModeApiUsage")
 fun GitSingleRepoContext.prepareUnversionedFile(filePath: String, content: String = "initial\ncontent\n"): VirtualFile {
   val path = projectNioRoot.resolve(filePath)
   Files.createDirectories(path.parent)
-  Files.createFile(path)
+  Files.writeString(path, content)
 
-  FileUtil.writeToFile(path.toFile(), content)
-
-  val file = StandardFileSystems.local().refreshAndFindFileByPath(path.toFile().absolutePath)!!
+  val file = VirtualFileManager.getInstance().refreshAndFindFileByNioPath(path)!!
   updateChangeListManager()
   updateUntrackedFiles()
   assertUnversioned(file)

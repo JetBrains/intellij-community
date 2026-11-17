@@ -84,21 +84,27 @@ internal class EelsManager private constructor(private val eelHolders: List<EelH
 
 
 
-    runBlocking {
-      for (eelHolder in eelHolders) {
-        when (eelHolder) {
-          is EelHolderImpl<*> -> {
-            val (eel, legacyTarget, closable) = eelHolder.startIjentProvider(scope)
-            closable?.let {
-              closeAfterTest.add(it)
+    try {
+      runBlocking {
+        for (eelHolder in eelHolders) {
+          when (eelHolder) {
+            is EelHolderImpl<*> -> {
+              val (eel, legacyTarget, closable) = eelHolder.startIjentProvider(scope)
+              closable?.let {
+                closeAfterTest.add(it)
+              }
+              eelHolder.eel = eel
+              eelHolder.target = if (useLegacyTargets) legacyTarget() else EelTargetEnvironmentRequest.Configuration(eel)
+              testContext.store.put(REMOTE_EEL_EXECUTED, true)
             }
-            eelHolder.eel = eel
-            eelHolder.target = if (useLegacyTargets) legacyTarget() else EelTargetEnvironmentRequest.Configuration(eel)
-            testContext.store.put(REMOTE_EEL_EXECUTED, true)
+            LocalEelHolder -> LocalEelHolder.checkEnabledByFixtureFilter()
           }
-          LocalEelHolder -> Unit
         }
       }
+    }
+    catch (t: Throwable) {
+      scope.s.cancel()
+      throw t
     }
   }
 
@@ -126,6 +132,14 @@ internal class EelsManager private constructor(private val eelHolders: List<EelH
   }
 }
 
+
+@TestOnly
+internal fun LocalEelHolder.checkEnabledByFixtureFilter() {
+  val filter = EelFixtureFilter.instance
+  if (!isEnabled(filter)) {
+    throw TestAbortedException("$this is disabled by -Deel.test.fixtures: $filter")
+  }
+}
 
 /**
  * Starts the environment of this holder. [EelFixtureFilter] has a higher priority than a mandatory annotation:

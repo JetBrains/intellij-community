@@ -4,23 +4,29 @@ package com.intellij.openapi.vcs.roots
 import com.intellij.notification.Notification
 import com.intellij.notification.NotificationType
 import com.intellij.openapi.project.guessProjectDir
-import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.vcs.ProjectLevelVcsManager
 import com.intellij.openapi.vcs.VcsNotifier
 import com.intellij.openapi.vcs.VcsRoot
 import com.intellij.openapi.vcs.VcsTestUtil
 import com.intellij.openapi.vcs.changes.committed.MockAbstractVcs
-import com.intellij.openapi.vfs.StandardFileSystems
 import com.intellij.openapi.vfs.VirtualFile
-import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.openapi.vfs.VirtualFileManager
+import com.intellij.platform.testFramework.junit5.eel.params.api.EelHolder
+import com.intellij.platform.testFramework.junit5.eel.params.api.TestApplicationWithEel
+import com.intellij.vcs.test.EelsForVcs
 import com.intellij.vcs.test.testRoot
-import com.intellij.vcsUtil.VcsUtil
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
-import java.io.File
+import org.junit.jupiter.api.condition.OS
+import org.junit.jupiter.params.ParameterizedClass
+import java.nio.file.Files
+import kotlin.io.path.createDirectories
+import kotlin.io.path.exists
 
-@TestApplication
-class VcsIntegrationEnablerTest {
+@TestApplicationWithEel(osesMayNotHaveRemoteEels = [OS.WINDOWS, OS.LINUX, OS.MAC])
+@ParameterizedClass
+@EelsForVcs
+class VcsIntegrationEnablerTest(private val eelHolder: EelHolder) {
   private val fixture = vcsRootContextFixture()
   private val context: VcsRootTestContext get() = fixture.get()
 
@@ -73,7 +79,9 @@ class VcsIntegrationEnablerTest {
                                         mock_init: String?,
                                         vararg vcs_roots: String) {
     for (vcsRoot in vcsRoots) {
-      assertThat(File(vcsRoot.path.path, DOT_MOCK).mkdirs()).isTrue()
+      val mockDir = vcsRoot.path.toNioPath().resolve(DOT_MOCK)
+      assertThat(mockDir.exists()).isFalse()
+      mockDir.createDirectories()
     }
 
     val vcsRootsList = mutableListOf(*vcs_roots)
@@ -90,8 +98,8 @@ class VcsIntegrationEnablerTest {
   }
 
   private fun VcsRootTestContext.assertMockInit(root: String) {
-    val rootFile = File(projectRoot.path, root)
-    assertThat(File(rootFile.path, DOT_MOCK)).exists()
+    val rootDir = projectNioRoot.resolve(root).normalize()
+    assertThat(rootDir.resolve(DOT_MOCK)).exists()
   }
 
   private fun VcsRootTestContext.assertVcsRoots(expectedVcsRoots: Collection<String>) {
@@ -101,9 +109,9 @@ class VcsIntegrationEnablerTest {
 
   private fun VcsRootTestContext.given(vararg roots: String): Collection<VcsRoot> {
     return roots.map { rootString ->
-      val path = VcsTestUtil.toAbsolute(rootString, project)
-      StandardFileSystems.local().refreshAndFindFileByPath(path)
-      VcsRoot(vcs, VcsUtil.getVirtualFile(path)!!)
+      val path = projectNioRoot.resolve(rootString).normalize().createDirectories()
+      val virtualFile = checkNotNull(VirtualFileManager.getInstance().refreshAndFindFileByNioPath(path))
+      VcsRoot(vcs, virtualFile)
     }
   }
 
@@ -113,15 +121,18 @@ class VcsIntegrationEnablerTest {
   }
 
   private fun VcsRootTestContext.getPresentationForRoot(root: String): String {
-    return FileUtil.toSystemDependentName(VcsTestUtil.toAbsolute(root, project))
+    val path = projectNioRoot.resolve(root).normalize().createDirectories()
+    return checkNotNull(VirtualFileManager.getInstance().refreshAndFindFileByNioPath(path)).presentableUrl
   }
 
   private class TestIntegrationEnabler(vcs: MockAbstractVcs) : VcsIntegrationEnabler(vcs, vcs.project.guessProjectDir()!!) {
 
     override fun initOrNotifyError(directory: VirtualFile): Boolean {
-      val file = File(directory.path, DOT_MOCK)
+      val dir = directory.toNioPath().resolve(DOT_MOCK)
       VcsNotifier.getInstance(myProject).notifySuccess(null, "", "Created mock repository in " + directory.presentableUrl)
-      return file.mkdir()
+      if (dir.exists()) return false
+      Files.createDirectory(dir)
+      return true
     }
   }
 }

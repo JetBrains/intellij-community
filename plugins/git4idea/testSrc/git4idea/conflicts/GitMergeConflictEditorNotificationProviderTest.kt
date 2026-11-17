@@ -11,8 +11,8 @@ import com.intellij.openapi.fileEditor.FileEditorState
 import com.intellij.openapi.util.UserDataHolderBase
 import com.intellij.openapi.vcs.merge.MergeResolveActionContext
 import com.intellij.openapi.vcs.merge.MergeResolveActionProvider
-import com.intellij.openapi.vfs.StandardFileSystems
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
@@ -90,7 +90,7 @@ internal class GitMergeConflictEditorNotificationProviderTest {
     git("checkout feature")
     git("rebase master", true)
     updateChangeListManager()
-    return StandardFileSystems.local().refreshAndFindFileByPath(file("conflict.txt").file.absolutePath)!!
+    return VirtualFileManager.getInstance().refreshAndFindFileByNioPath(file("conflict.txt").file)!!
   }
 
   private fun GitSingleRepoContext.createConflictPanel(file: VirtualFile): EditorNotificationPanel {

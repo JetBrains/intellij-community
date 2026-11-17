@@ -1,0 +1,48 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+
+### skip generation section `test intellij.platform.vcs.testFramework.eel`
+
+### auto-generated section `build intellij.platform.vcs.testFramework.eel` start
+jvm_library(
+    name = "eel_test_lib",
+    testonly = True,
+    srcs = glob(
+        [
+            "testSrc/**/*.kt",
+            "testSrc/**/*.java",
+            "testSrc/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    module_name = "intellij.platform.vcs.testFramework.eel",
+    visibility = ["//visibility:public"],
+    exports = [
+        # do not sort,
+        "//libraries/junit6-params",
+        "//platform/eel",
+        "//platform/eel-provider",
+        "//platform/testFramework/junit5/eel",
+        "//platform/vcs-tests:vcs-testFramework",
+    ],
+    deps = [
+        # do not sort,
+        "@lib//:kotlin-stdlib",
+        "//libraries/jetbrains/annotations",
+        "//libraries/junit6",
+        "//libraries/junit6-params",
+        "//platform/eel",
+        "//platform/eel-provider",
+        "//platform/testFramework/junit5/eel",
+        "//platform/vcs-tests:vcs-testFramework",
+    ],
+)
+### auto-generated section `build intellij.platform.vcs.testFramework.eel` end
+
+### auto-generated section `iml intellij.platform.vcs.testFramework.eel` start
+jps_module(
+    name = "intellij.platform.vcs.testFramework.eel",
+    resources = False,
+    target = "eel_test_lib",
+)
+### auto-generated section `iml intellij.platform.vcs.testFramework.eel` end

@@ -15,21 +15,19 @@ import com.intellij.openapi.project.ex.ProjectManagerEx
 import com.intellij.openapi.ui.Messages
 import com.intellij.openapi.ui.TestDialog
 import com.intellij.openapi.ui.TestDialogManager
-import com.intellij.openapi.vfs.LocalFileSystem
+import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.platform.eel.provider.asNioPath
-import com.intellij.platform.testFramework.junit5.eel.params.api.DockerTest
 import com.intellij.platform.testFramework.junit5.eel.params.api.EelHolder
 import com.intellij.platform.testFramework.junit5.eel.params.api.EelType
 import com.intellij.platform.testFramework.junit5.eel.params.api.TestApplicationWithEel
-import com.intellij.platform.testFramework.junit5.eel.params.api.WslTest
 import com.intellij.testFramework.LoggedErrorProcessor
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.RegistryKey
-import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.replaceService
 import com.intellij.testFramework.runInEdtAndWait
+import com.intellij.vcs.test.EelsForVcs
 import com.intellij.vcsUtil.VcsUtil
 import git4idea.GitLocalBranch
 import git4idea.GitNotificationIdsHolder
@@ -61,8 +59,10 @@ import kotlin.io.path.invariantSeparatorsPathString
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
-@TestApplication
-internal class GitCreateWorkingTreeServiceTest {
+@TestApplicationWithEel(osesMayNotHaveRemoteEels = [OS.WINDOWS, OS.LINUX, OS.MAC])
+@ParameterizedClass
+@EelsForVcs
+internal class GitCreateWorkingTreeServiceTest(private val eelHolder: EelHolder) {
   private val contextFixture = gitSingleRepoContextFixture()
   private val context: GitSingleRepoContext get() = contextFixture.get()
 
@@ -134,7 +134,7 @@ internal class GitCreateWorkingTreeServiceTest {
   @Test
   fun `test cancelling waitForReturnToDialogAction clears the pending notification state without hanging`(): Unit = with(context) {
     touch("notes.txt", "content")
-    val file = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(repo.root.toNioPath().resolve("notes.txt"))!!
+    val file = VirtualFileManager.getInstance().refreshAndFindFileByNioPath(repo.root.toNioPath().resolve("notes.txt"))!!
     val session = GitWorktreeIncludeEditingSessionService.getInstance(project)
 
     timeoutRunBlocking(timeout = 10.seconds) {
@@ -150,7 +150,7 @@ internal class GitCreateWorkingTreeServiceTest {
   @Test
   fun `test returnToDialog resumes a waiting waitForReturnToDialogAction with return to dialog result`(): Unit = with(context) {
     touch("notes.txt", "content")
-    val file = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(repo.root.toNioPath().resolve("notes.txt"))!!
+    val file = VirtualFileManager.getInstance().refreshAndFindFileByNioPath(repo.root.toNioPath().resolve("notes.txt"))!!
     val session = GitWorktreeIncludeEditingSessionService.getInstance(project)
 
     val resultDeferred = CompletableDeferred<WorktreeIncludeEditResult>()
@@ -170,7 +170,7 @@ internal class GitCreateWorkingTreeServiceTest {
   @Test
   fun `test closing editor tab resumes waitForReturnToDialogAction with aborted result and clears session`(): Unit = with(context) {
     touch("notes.txt", "content")
-    val file = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(repo.root.toNioPath().resolve("notes.txt"))!!
+    val file = VirtualFileManager.getInstance().refreshAndFindFileByNioPath(repo.root.toNioPath().resolve("notes.txt"))!!
     val session = GitWorktreeIncludeEditingSessionService.getInstance(project)
 
     val resultDeferred = CompletableDeferred<WorktreeIncludeEditResult>()
@@ -194,7 +194,7 @@ internal class GitCreateWorkingTreeServiceTest {
   fun `test doCreateWorkingTree copies a worktreeinclude match added via an unsaved editor edit`(): Unit = with(context) {
     val includeFilePath = touch(".worktreeinclude", "nonexistent/*.txt\n")
     touch("notes/todo.md", "buy milk")
-    val includeFile = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(includeFilePath)!!
+    val includeFile = VirtualFileManager.getInstance().refreshAndFindFileByNioPath(includeFilePath)!!
 
     val branch = createBranch(repo, "feature")
     val worktreeDir = testNioRoot.resolve("featureWorktree")
@@ -345,18 +345,16 @@ internal class GitCreateWorkingTreeServiceTest {
 
 @ParameterizedClass
 @TestApplicationWithEel(osesMayNotHaveRemoteEels = [OS.WINDOWS, OS.LINUX, OS.MAC])
-@WslTest(mandatory = false)
-@DockerTest(image = "alpine/git", mandatory = false)
+@EelsForVcs
 internal class GitCreateWorkingTreeServiceEelTest(private val eelHolder: EelHolder) {
 
   @Test
   fun `test getDefaultParentDir returns the IDE default project directory on the local machine and the environment's home directory otherwise`() {
     val result = GitCreateWorkingTreeService.getDefaultParentDir(eelHolder.eel)
 
-    if (eelHolder.type == EelType.Local) {
-      assertThat(result).isEqualTo(Path(ProjectUtil.getBaseDir()))
-    } else {
-      assertThat(result).isEqualTo(eelHolder.eel.userInfo.home.asNioPath())
+    when (eelHolder.type) {
+      EelType.Local -> assertThat(result).isEqualTo(Path(ProjectUtil.getBaseDir()))
+      EelType.Docker, EelType.Wsl, EelType.Ssh -> assertThat(result).isEqualTo(eelHolder.eel.userInfo.home.asNioPath())
     }
   }
 }

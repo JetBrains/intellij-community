@@ -19,6 +19,7 @@ import git4idea.rebase.GitInteractiveRebaseEditorHandler
 import git4idea.rebase.GitRebaseEditorHandler
 import git4idea.repo.GitRepository
 import java.io.File
+import java.nio.file.Files
 import java.nio.file.Path
 
 /**
@@ -165,7 +166,8 @@ class TestGitImpl : GitImpl() {
       }
 
       private fun handleEditor(file: File, editor: (String) -> String): Boolean {
-        FileUtil.writeToFile(file, editor(FileUtil.loadFile(file)))
+        val path = file.toPath()
+        Files.writeString(path, editor(Files.readString(path)))
         return true
       }
     }

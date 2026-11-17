@@ -10,11 +10,13 @@ import com.intellij.openapi.vcs.VcsRootError.Type.EXTRA_MAPPING
 import com.intellij.openapi.vcs.VcsRootErrorImpl
 import com.intellij.openapi.vcs.changes.committed.MockAbstractVcs
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.platform.testFramework.junit5.eel.params.api.EelHolder
+import com.intellij.platform.testFramework.junit5.eel.params.api.TestApplicationWithEel
 import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.VfsTestUtil
 import com.intellij.testFramework.junit5.RegistryKey
-import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.vcs.test.EelsForVcs
 import com.intellij.vcs.test.assertErrorNotification
 import com.intellij.vcs.test.assertNoNotification
 import com.intellij.vcs.test.assertSuccessfulNotification
@@ -23,10 +25,14 @@ import com.intellij.vcsUtil.VcsUtil
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.condition.OS
+import org.junit.jupiter.params.ParameterizedClass
 
-@TestApplication
+@TestApplicationWithEel(osesMayNotHaveRemoteEels = [OS.WINDOWS, OS.LINUX, OS.MAC])
+@ParameterizedClass
+@EelsForVcs
 @RegistryKey(key = "vcs.root.auto.add.nofity", value = "true")
-class VcsRootErrorsHandlerTest {
+class VcsRootErrorsHandlerTest(private val eelHolder: EelHolder) {
   private val fixture = vcsRootContextFixture { project ->
     object : MockAbstractVcs(project) {
       override fun allowsNestedRoots(): Boolean = true
