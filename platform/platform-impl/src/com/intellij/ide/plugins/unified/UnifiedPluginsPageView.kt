@@ -934,7 +934,6 @@ internal class UnifiedPluginsPageView @RequiresEdt(generateAssertion = false /* 
       val focusComponent: JComponent = toggleButton
 
       init {
-        accessibleContextProvider = toggleButton
         toggleButton.layout = BorderLayout()
         toggleButton.addActionListener { onToggle() }
         configureSectionButton(this, toggleButton, contentBorder)
