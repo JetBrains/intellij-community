@@ -12,6 +12,7 @@ import com.intellij.platform.eel.channels.sendWholeBuffer
 import com.intellij.platform.eel.impl.unwrapFromCancellationExceptions
 import com.intellij.platform.eel.provider.utils.consumeAsEelChannel
 import com.intellij.platform.eel.provider.utils.sendWholeText
+import com.intellij.platform.ijent.IJENT_LOG_FILE_NAME
 import com.intellij.platform.ijent.IjentDeploymentFailed
 import com.intellij.platform.ijent.IjentLogger
 import com.intellij.platform.ijent.IjentScope
@@ -146,12 +147,34 @@ abstract class IjentDeployingOverShellProcessStrategy(
      * to terminate in-band (the flag is mirrored into [IjentConnectionContext.noShutdownOnDisconnect]). Only a deployer
      * that supervises the transport may set it: for everyone else a lost connection is the only stop signal there is,
      * and losing it would leave an orphan behind.
+     *
+     * [logFile] makes IJent move its log from stderr to [IJENT_LOG_FILE_NAME] in the directory of its binary once it
+     * answers the first RPC of the client, so its log survives a dead stderr pipe. Only a deployer that follows the file
+     * (see [IjentSessionMediatorUtils.followIjentLogFile]) may set it, otherwise the log after the handshake is lost.
+     * POSIX targets only: on PowerShell the flag is ignored, and IJent keeps logging to stderr.
+     *
+     * [logFile] has no default value, and the old constructor and `copy` stay as they were before it: a new parameter
+     * with a default value would change their JVM signatures (see `platform/eel/docs/internal/api-compatibility.md`).
      */
     data class Tcp(
       val deployInfo: TcpDeployInfo,
       val tlsCertificates: MutualTlsCertificates,
-      val noShutdownOnDisconnect: Boolean = false,
-    ) : ExecutionStrategy
+      val noShutdownOnDisconnect: Boolean,
+      val logFile: Boolean,
+    ) : ExecutionStrategy {
+      constructor(
+        deployInfo: TcpDeployInfo,
+        tlsCertificates: MutualTlsCertificates,
+        noShutdownOnDisconnect: Boolean = false,
+      ) : this(deployInfo, tlsCertificates, noShutdownOnDisconnect, logFile = false)
+
+      @Deprecated("Binary compatibility only", level = DeprecationLevel.HIDDEN)
+      fun copy(
+        deployInfo: TcpDeployInfo = this.deployInfo,
+        tlsCertificates: MutualTlsCertificates = this.tlsCertificates,
+        noShutdownOnDisconnect: Boolean = this.noShutdownOnDisconnect,
+      ): Tcp = Tcp(deployInfo, tlsCertificates, noShutdownOnDisconnect, logFile)
+    }
   }
 
   protected open val executionStrategy: ExecutionStrategy = ExecutionStrategy.Default
@@ -289,6 +312,7 @@ abstract class IjentDeployingOverShellProcessStrategy(
         deployInfo = strategy.deployInfo,
         tlsCertificates = strategy.tlsCertificates,
         noShutdownOnDisconnect = strategy.noShutdownOnDisconnect,
+        logFile = strategy.logFile,
       )
     }
     return target.session.execCommand {
@@ -601,6 +625,7 @@ private sealed interface IjentLaunchOptions {
     val deployInfo: TcpDeployInfo,
     val tlsCertificates: MutualTlsCertificates,
     val noShutdownOnDisconnect: Boolean,
+    val logFile: Boolean,
   ) : IjentLaunchOptions
 }
 
@@ -609,7 +634,11 @@ private data class IjentLaunchCommand(
   val tlsCertificates: MutualTlsCertificates?,
 )
 
-private fun IjentLaunchOptions.command(remoteBinaryPath: String): IjentLaunchCommand =
+/**
+ * [cwdIsBinaryDir] tells that the launch line runs IJent in the directory of its binary, so the relative
+ * [IJENT_LOG_FILE_NAME] lands there. Without it the log file flag is dropped, and IJent logs only to stderr.
+ */
+private fun IjentLaunchOptions.command(remoteBinaryPath: String, cwdIsBinaryDir: Boolean): IjentLaunchCommand =
   when (this) {
     IjentLaunchOptions.Default -> IjentLaunchCommand(
       argv = getIjentGrpcArgv(remoteBinaryPath, selfDeleteOnExit = true),
@@ -622,6 +651,8 @@ private fun IjentLaunchOptions.command(remoteBinaryPath: String): IjentLaunchCom
         noShutdownOnDisconnect = noShutdownOnDisconnect,
         deployInfo = deployInfo,
         useTLS = true,
+        jsonOutput = false,
+        logFile = if (logFile && cwdIsBinaryDir) IJENT_LOG_FILE_NAME else null,
       ),
       tlsCertificates = tlsCertificates,
     )
@@ -921,7 +952,7 @@ private class PosixShellSession(
     launchOptions: IjentLaunchOptions,
     targetPlatform: EelPlatform.Posix,
   ): IjentSessionProcessMediator {
-    val launchCommand = launchOptions.command(remoteBinaryPath)
+    val launchCommand = launchOptions.command(remoteBinaryPath, cwdIsBinaryDir = true)
     val joinedCommand = launchCommand.argv.joinToString(" ")
     val tlsBootstrap =
       if (launchCommand.tlsCertificates != null) {
@@ -1035,7 +1066,8 @@ private class PowerShellSession(
     remoteBinaryPath: String,
     launchOptions: IjentLaunchOptions,
   ): IjentSessionProcessMediator {
-    val launchCommand = launchOptions.command(remoteBinaryPath)
+    // The launch line does not change the working directory, see `IjentLaunchOptions.command`.
+    val launchCommand = launchOptions.command(remoteBinaryPath, cwdIsBinaryDir = false)
     val command = launchCommand.argv.joinToString(" ") { powerShellQuote(it) }
     val tlsBootstrap = launchCommand.tlsCertificates?.let {
       val encoded = Base64.getEncoder().encodeToString(it.serverBootstrapPem().toByteArray(StandardCharsets.UTF_8))

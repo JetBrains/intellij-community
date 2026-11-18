@@ -2,14 +2,21 @@
 
 package com.intellij.platform.ijent.spi
 
+import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.openapi.diagnostic.Attachment
 import com.intellij.platform.eel.EelUnavailableException
+import com.intellij.platform.eel.ReadResult
+import com.intellij.platform.eel.channels.EelDelicateApi
 import com.intellij.platform.eel.channels.EelReceiveChannel
 import com.intellij.platform.eel.channels.EelReceiveChannelException
 import com.intellij.platform.eel.channels.PeekableEelReceiveChannel
 import com.intellij.platform.eel.channels.readLine
 import com.intellij.platform.eel.channels.readUntil
 import com.intellij.platform.eel.channels.useLines
+import com.intellij.platform.eel.fs.EelFileSystemApi
+import com.intellij.platform.eel.fs.openForReading
+import com.intellij.platform.eel.getOrThrow
+import com.intellij.platform.eel.path.EelPath
 import com.intellij.platform.ijent.IjentLog
 import com.intellij.platform.ijent.IjentLogger
 import com.intellij.platform.ijent.IjentProcessExited
@@ -21,6 +28,7 @@ import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.filterNotNull
@@ -29,11 +37,14 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.yield
 import org.jetbrains.annotations.ApiStatus
+import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.nio.ByteBuffer
 import java.nio.charset.Charset
 import java.nio.charset.StandardCharsets.US_ASCII
 import java.time.ZonedDateTime
 import java.time.format.DateTimeParseException
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.toKotlinDuration
@@ -67,6 +78,60 @@ object IjentSessionMediatorUtils {
     finally {
       foreignStderrLog.stderrEnded()
       lineConsumer.complete()
+    }
+  }
+
+  /**
+   * Follows the log file of an IJent started with `--log-file` (see [com.intellij.platform.ijent.IJENT_LOG_FILE_NAME]) and sends
+   * its lines to the same parser as [ijentProcessStderrLogger]. IJent writes its log to stderr until it answers the first RPC, and
+   * only to the file after that, so the two streams never overlap.
+   *
+   * Start it right after the session is created; it runs until cancelled. A read during an outage parks like any other call.
+   * The file is opened once, and the handle is held: IJent recognizes it and does not log the reads of its own log.
+   * Any failure logs one warning and ends the follower.
+   */
+  @OptIn(EelDelicateApi::class)
+  suspend fun followIjentLogFile(
+    fs: EelFileSystemApi,
+    path: EelPath,
+    ijentLabel: String,
+    foreignStderrLog: IjentForeignStderrLog = IjentForeignStderrLog.Default,
+  ) {
+    val logLine = LogIjentStderr(foreignStderrLog)
+    try {
+      val reader = fs.openForReading(path).autoCloseAfterEof(false).eelIt().getOrThrow { IOException("Cannot open $path: $it") }
+      try {
+        val follower = IjentLogFileFollower(
+          read = { buf, offset -> reader.read(buf, offset).getOrThrow { IOException("Cannot read $path: $it") } },
+          onLine = { line -> logLine(ijentLabel, line) },
+        )
+        var pause = IJENT_LOG_POLL_MIN_DELAY
+        while (true) {
+          pause = nextIjentLogPollDelay(pause, grew = follower.poll())
+          delay(pause)
+        }
+      }
+      finally {
+        withContext(NonCancellable) {
+          try {
+            // A dead or disconnected session may never answer, and nothing should wait for it here.
+            withTimeoutOrNull(IJENT_LOG_CLOSE_TIMEOUT) { reader.close() }
+          }
+          catch (err: Throwable) {
+            rethrowControlFlowException(err)
+            IjentLogger.OTHER_LOG.debug { "$ijentLabel: failed to close the IJent log file $path: $err" }
+          }
+        }
+      }
+    }
+    catch (err: Throwable) {
+      rethrowControlFlowException(err)
+      if (err is EelUnavailableException) {
+        IjentLogger.LIFETIME_LOG.debug { "$ijentLabel: the IJent log file follower ended with the session: $err" }
+      }
+      else {
+        IjentLogger.OTHER_LOG.warn("$ijentLabel: stopped following the IJent log file $path: $err")
+      }
     }
   }
 
@@ -339,6 +404,138 @@ object IjentSessionMediatorUtils {
       throw EelUnavailableException.CommunicationFailure(msg, err)
     }
     return line.toString()
+  }
+}
+
+private val IJENT_LOG_POLL_MIN_DELAY: Duration = 1.seconds
+private val IJENT_LOG_POLL_MAX_DELAY: Duration = 5.seconds
+private val IJENT_LOG_CLOSE_TIMEOUT: Duration = 5.seconds
+
+/** The pause before the next poll of the IJent log file: short while it grows, doubled up to a cap while it is idle. */
+internal fun nextIjentLogPollDelay(current: Duration, grew: Boolean): Duration =
+  if (grew) IJENT_LOG_POLL_MIN_DELAY else (current * 2).coerceIn(IJENT_LOG_POLL_MIN_DELAY, IJENT_LOG_POLL_MAX_DELAY)
+
+/**
+ * Reads the log file of IJent by offset, one [poll] at a time, and gives its complete lines to [onLine].
+ * A partial last line is held until its newline arrives.
+ *
+ * IJent truncates the file to 0 at its size cap. A stat by path would make IJent log, so instead each chunk read starts
+ * with the last [OVERLAP_SIZE] bytes that the follower has already seen. Fewer bytes or other bytes mean that the file
+ * was truncated, and the follower starts again from 0. This also catches a truncation followed by growth past the old
+ * offset, between two polls or between two chunks of one poll.
+ *
+ * [read] is a positional read like [com.intellij.platform.eel.fs.EelOpenedFile.Reader.read]; it throws on failure.
+ */
+internal class IjentLogFileFollower(
+  private val read: suspend (buf: ByteBuffer, offset: Long) -> ReadResult,
+  private val onLine: (String) -> Unit,
+) {
+  private val buffer = ByteBuffer.allocate(READ_BUFFER_SIZE)
+
+  /** The number of bytes consumed from the start of the file. */
+  private var offset = 0L
+
+  /** The last bytes before [offset], at most [OVERLAP_SIZE]. */
+  private var overlap = ByteArray(0)
+
+  private val partialLine = ByteArrayOutputStream()
+
+  /** Reads to the end of the file. Returns true if the file had new bytes. */
+  suspend fun poll(): Boolean {
+    var grew = false
+    while (true) {
+      when (readChunk()) {
+        Chunk.TRUNCATED -> {
+          // The rest of a partial line was cut away with the old content. Its start is better than nothing.
+          emitPartialLine()
+          offset = 0
+          overlap = ByteArray(0)
+        }
+        Chunk.MORE -> grew = true
+        Chunk.LAST -> return true
+        Chunk.NONE -> return grew
+      }
+    }
+  }
+
+  /** Reads [overlap] again before [offset], checks it, then consumes the new bytes of one read after it. */
+  private suspend fun readChunk(): Chunk {
+    val expected = overlap
+    var position = offset - expected.size
+    var matched = 0
+    while (true) {
+      buffer.clear()
+      val result = read(buffer, position)
+      buffer.flip()
+      val empty = !buffer.hasRemaining()
+      position += buffer.remaining()
+      while (matched < expected.size && buffer.hasRemaining()) {
+        if (buffer.get() != expected[matched]) return Chunk.TRUNCATED
+        matched++
+      }
+      if (buffer.hasRemaining()) {
+        consume(buffer)
+        return if (result == ReadResult.EOF) Chunk.LAST else Chunk.MORE
+      }
+      if (empty || result == ReadResult.EOF) {
+        return if (matched < expected.size) Chunk.TRUNCATED else Chunk.NONE
+      }
+    }
+  }
+
+  private fun consume(chunk: ByteBuffer) {
+    val start = chunk.position()
+    val end = chunk.limit()
+    offset += end - start
+    rememberOverlap(chunk, start, end)
+    for (i in start until end) {
+      val byte = chunk.get(i)
+      if (byte == NEWLINE) {
+        emitPartialLine()
+      }
+      else {
+        partialLine.write(byte.toInt())
+      }
+    }
+    chunk.position(end)
+  }
+
+  private fun rememberOverlap(chunk: ByteBuffer, start: Int, end: Int) {
+    val size = end - start
+    val old = overlap
+    val kept = minOf(old.size, OVERLAP_SIZE - minOf(size, OVERLAP_SIZE))
+    val fromChunk = minOf(size, OVERLAP_SIZE)
+    overlap = ByteArray(kept + fromChunk) { i ->
+      if (i < kept) old[old.size - kept + i] else chunk.get(end - fromChunk + i - kept)
+    }
+  }
+
+  private fun emitPartialLine() {
+    val line = partialLine.toString(Charsets.UTF_8).removeSuffix("\r")
+    partialLine.reset()
+    if (line.isNotEmpty()) {
+      onLine(line)
+    }
+  }
+
+  private enum class Chunk {
+    /** The file does not have [overlap] before [offset] any more. */
+    TRUNCATED,
+
+    /** New bytes, and the file may have more. */
+    MORE,
+
+    /** New bytes up to the end of the file. */
+    LAST,
+
+    /** No new bytes. */
+    NONE,
+  }
+
+  private companion object {
+    const val READ_BUFFER_SIZE = 64 * 1024
+    const val OVERLAP_SIZE = 64
+    const val NEWLINE = '\n'.code.toByte()
   }
 }
 
