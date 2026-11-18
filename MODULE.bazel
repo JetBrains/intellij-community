@@ -6,9 +6,9 @@ bazel_dep(name = "platforms", version = "1.1.0")
 bazel_dep(name = "rules_kotlin", version = "2.2.2")
 archive_override(
     module_name = "rules_kotlin",
-    sha256 = "13d7877c30ef8b33306c5ca94623d8ab2e8f2f10ab2dc2cf85e54e67bbc845a8",
-    strip_prefix = "rules_kotlin-b67b5261efc935f15b7bc3f4206930c836863d19",
-    url = "https://github.com/JetBrains/rules_kotlin/archive/b67b5261efc935f15b7bc3f4206930c836863d19.zip",
+    sha256 = "a7c5292eb40ac4d6b769c3faf4adca81302b7fd306b6fa01b71eaf720e2a0c5d",
+    strip_prefix = "rules_kotlin-24e5c7b9baa6fea1e20a018a601077c39a344562",
+    url = "https://github.com/JetBrains/rules_kotlin/archive/24e5c7b9baa6fea1e20a018a601077c39a344562.zip",
 )
 
 bazel_dep(name = "rules_java", version = "9.6.1")
