@@ -18,6 +18,7 @@ jvm_library(
         # do not sort,
         "@lib//:kotlin-stdlib",
         "//platform/remote-driver/test-sdk:driver-sdk",
+        "//platform/remote-driver/model",
     ],
 )
 ### auto-generated section `build intellij.driver.sdk.git4idea` end
