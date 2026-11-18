@@ -119,6 +119,7 @@ f:com.intellij.collaboration.api.httpclient.HttpClientUtil
 - sf:CONTENT_LENGTH_HEADER:java.lang.String
 - sf:CONTENT_TYPE_HEADER:java.lang.String
 - sf:ETAG_HEADER:java.lang.String
+- sf:HTTP_TOO_MANY_REQUESTS:I
 - sf:IF_NONE_MATCH_HEADER:java.lang.String
 - sf:INSTANCE:com.intellij.collaboration.api.httpclient.HttpClientUtil
 - sf:MIME_TYPE_APPLICATION_PREFIX:java.lang.String

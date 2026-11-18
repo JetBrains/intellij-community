@@ -285,8 +285,6 @@ sealed class GithubApiRequestExecutor {
     internal const val PLUGIN_USER_AGENT_NAME = "IntelliJ-GitHub-Plugin"
     internal val LOG = logger<GithubApiRequestExecutor>()
 
-    private const val HTTP_TOO_MANY_REQUESTS = 429
-
     private val GRAPHQL_RATE_LIMIT_ERROR_TYPES = setOf("RATE_LIMIT", "RATE_LIMITED")
     private const val GRAPHQL_RATE_LIMIT_ERROR_CODE = "graphql_rate_limit"
 
@@ -379,9 +377,9 @@ sealed class GithubApiRequestExecutor {
         return responseCode == HttpURLConnection.HTTP_UNAUTHORIZED ||
                responseCode == HttpURLConnection.HTTP_PAYMENT_REQUIRED ||
                responseCode == HttpURLConnection.HTTP_FORBIDDEN ||
-               responseCode == HTTP_TOO_MANY_REQUESTS
+               responseCode == HttpClientUtil.HTTP_TOO_MANY_REQUESTS
       }
-      return (responseCode == HttpURLConnection.HTTP_FORBIDDEN || responseCode == HTTP_TOO_MANY_REQUESTS) && headers?.remaining == 0
+      return (responseCode == HttpURLConnection.HTTP_FORBIDDEN || responseCode == HttpClientUtil.HTTP_TOO_MANY_REQUESTS) && headers?.remaining == 0
     }
 
     /**
@@ -392,7 +390,7 @@ sealed class GithubApiRequestExecutor {
      */
     private fun isSecondaryRateLimitError(responseCode: Int, jsonError: GithubErrorMessage?, headers: GHRateLimitHeaders?): Boolean =
       when (responseCode) {
-        HTTP_TOO_MANY_REQUESTS -> true
+        HttpClientUtil.HTTP_TOO_MANY_REQUESTS -> true
         HttpURLConnection.HTTP_FORBIDDEN -> headers?.retryAfter != null || jsonError?.containsReasonMessage("secondary rate limit") == true
         else -> false
       }

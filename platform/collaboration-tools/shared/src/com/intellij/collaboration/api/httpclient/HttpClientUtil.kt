@@ -66,6 +66,8 @@ object HttpClientUtil {
   const val ETAG_HEADER: String = "ETag"
   const val IF_NONE_MATCH_HEADER: String = "If-None-Match"
 
+  const val HTTP_TOO_MANY_REQUESTS: Int = 429
+
   fun getRequestName(httpMethod: String, uri: URI): String = "Request $httpMethod $uri"
   fun getRequestName(request: HttpRequest): String = getRequestName(request.method(), request.uri())
 

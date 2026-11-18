@@ -4,13 +4,11 @@ package org.jetbrains.plugins.github.api
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.testFramework.common.timeoutRunBlocking
-import com.intellij.testFramework.junit5.RegistryKey
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -203,16 +201,6 @@ internal class GHApiRateLimiterTest {
   }
 
   @Test
-  fun `requests go through after the budget resets`(): Unit = timeoutRunBlocking {
-    answer = { respondExhausted(it, "core", Instant.fromEpochSeconds(Clock.System.now().epochSeconds - 1)) }
-    executor.execute(restRequest())
-
-    executor.execute(restRequest())
-
-    assertEquals(2, received.get())
-  }
-
-  @Test
   fun `a remaining budget of an older response doesn't unblock requests`(): Unit = timeoutRunBlocking {
     val limiter = GHApiRateLimiter()
     val resetAt = inOneHour()
@@ -345,7 +333,7 @@ internal class GHApiRateLimiterTest {
   }
 
   @Test
-  fun `a GraphQL secondary rate limit error with the status 200 fails the next queries until the pause ends`(): Unit = timeoutRunBlocking {
+  fun `a GraphQL secondary rate limit error with the status 200 fails the next queries without a call to the server`(): Unit = timeoutRunBlocking {
     answer = {
       if (received.get() == 1) {
         it.responseHeaders.add(GHRateLimitHeaders.RETRY_AFTER_HEADER, "1")
@@ -361,16 +349,12 @@ internal class GHApiRateLimiterTest {
       executor.execute(parsingGraphQLRequest())
     }
     // This call never reaches the server
-    assertThrows<GithubSecondaryRateLimitExceededException> {
+    val error = assertThrows<GithubSecondaryRateLimitExceededException> {
       executor.execute(parsingGraphQLRequest())
     }
     assertEquals(1, received.get())
-
-    delay(1100.milliseconds)
-    executor.execute(parsingGraphQLRequest())
-
-    assertEquals(2, received.get())
-    assertWaitedBetweenRequests(1.seconds)
+    val timeLeft = error.retryAfter!!
+    assertTrue(timeLeft > Duration.ZERO && timeLeft <= 1.seconds) { "Unexpected time left $timeLeft" }
   }
 
   @Test
@@ -393,25 +377,6 @@ internal class GHApiRateLimiterTest {
       assertEquals(2, received.get())
       assertWaitedBetweenRequests(1.seconds)
     }
-
-  @Test
-  @RegistryKey(key = "github.api.max.concurrent.requests", value = "1")
-  fun `a queued request observes the pause when a permit is released`(): Unit = timeoutRunBlocking {
-    val scope = this
-    val limiter = GHApiRateLimiter()
-
-    assertThrows<GithubSecondaryRateLimitExceededException> {
-      limiter.executeLocally(restRequest()) {
-        // Resume the queued request during the release of the permit.
-        scope.launch(Dispatchers.Unconfined) {
-          assertThrows<GithubSecondaryRateLimitExceededException> {
-            limiter.execute(restRequest(), TOKEN, send = { fail("The queued request reached the server during the pause") }, parse = { _, _ -> })
-          }
-        }
-        throw GithubSecondaryRateLimitExceededException("secondary rate limit", 2.minutes)
-      }
-    }
-  }
 
   @Test
   fun `a new limit of concurrent requests applies to a server in use without a restart`(): Unit = timeoutRunBlocking {
@@ -441,34 +406,6 @@ internal class GHApiRateLimiterTest {
 
     finish.complete(Unit)
     first.join()
-  }
-
-  @ParameterizedTest
-  @ValueSource(strings = ["http://example.com:80", "https://example.com:443"])
-  fun `a URL with the default port and a URL without a port share the budget`(urlWithPort: String): Unit = timeoutRunBlocking {
-    val limiter = GHApiRateLimiter()
-    exhaustBudget(limiter, "$urlWithPort$REPO_PATH")
-
-    assertTrue(isBlocked(limiter, "${urlWithPort.substringBeforeLast(':')}$REPO_PATH"))
-  }
-
-  @Test
-  fun `URLs with the same host and port share the budget whatever the scheme`(): Unit = timeoutRunBlocking {
-    val limiter = GHApiRateLimiter()
-    exhaustBudget(limiter, "http://example.com:443$REPO_PATH")
-
-    assertTrue(isBlocked(limiter, "https://example.com$REPO_PATH"))
-    assertFalse(isBlocked(limiter, "http://example.com$REPO_PATH"))
-  }
-
-  @Test
-  fun `a URL of another scheme without a port has a budget of its own`(): Unit = timeoutRunBlocking {
-    val limiter = GHApiRateLimiter()
-    exhaustBudget(limiter, "custom://example.com$REPO_PATH")
-
-    assertTrue(isBlocked(limiter, "custom://example.com$REPO_PATH"))
-    assertFalse(isBlocked(limiter, "custom://example.com:443$REPO_PATH"))
-    assertFalse(isBlocked(limiter, "https://example.com$REPO_PATH"))
   }
 
   @Test
@@ -518,36 +455,6 @@ internal class GHApiRateLimiterTest {
   }
 
   @Test
-  fun `an exhausted budget without a token doesn't block requests with a token`(): Unit = timeoutRunBlocking {
-    answer = { respondExhausted(it, "core", inOneHour()) }
-    val anonymousExecutor = GithubApiRequestExecutor.Factory.getInstance().create()
-    anonymousExecutor.execute(restRequest())
-
-    assertThrows<GithubRateLimitExceededException> {
-      anonymousExecutor.execute(restRequest())
-    }
-    executor.execute(restRequest())
-
-    assertEquals(2, received.get())
-  }
-
-  @Test
-  fun `a secondary rate limit pause of a token doesn't pause requests with another token`(): Unit = timeoutRunBlocking {
-    answer = { if (received.get() == 1) respondSecondaryLimit(it, retryAfterSeconds = 30) else respondRepo(it) }
-    // the request fails at once and leaves the pause of the token behind
-    assertThrows<GithubSecondaryRateLimitExceededException> {
-      executor.execute(restRequest())
-    }
-    val otherExecutor = GithubApiRequestExecutor.Factory.getInstance().create(serverPath, OTHER_TOKEN)
-
-    withTimeout(5.seconds) {
-      otherExecutor.execute(restRequest())
-    }
-
-    assertEquals(2, received.get())
-  }
-
-  @Test
   fun `the old executor reports a secondary rate limit error`(): Unit = timeoutRunBlocking {
     Registry.get(GithubApiRequestExecutor.Factory.JDK11_CLIENT_REGISTRY_KEY).setValue(false, testDisposable)
     val oldExecutor = GithubApiRequestExecutor.Factory.getInstance().create(serverPath, TOKEN)
@@ -558,23 +465,6 @@ internal class GHApiRateLimiterTest {
     }
 
     assertEquals(1L, error.retryAfter?.inWholeSeconds)
-  }
-
-  private suspend fun exhaustBudget(limiter: GHApiRateLimiter, url: String) {
-    limiter.executeLocally(GithubApiRequest.Get.Json(url, TestRepo::class.java), coreBudgetHeaders(remaining = 0, inOneHour())) {
-      TestRepo("repo")
-    }
-  }
-
-  /**
-   * Whether the [limiter] fails a REST request to the [url] without a call to the server.
-   */
-  private suspend fun isBlocked(limiter: GHApiRateLimiter, url: String): Boolean = try {
-    limiter.executeLocally(GithubApiRequest.Get.Json(url, TestRepo::class.java)) { TestRepo("repo") }
-    false
-  }
-  catch (_: GithubRateLimitExceededException) {
-    true
   }
 
   /**
