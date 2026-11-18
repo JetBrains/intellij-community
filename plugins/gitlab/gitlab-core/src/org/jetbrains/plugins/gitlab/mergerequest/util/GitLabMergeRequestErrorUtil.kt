@@ -5,9 +5,11 @@ import com.intellij.collaboration.api.HttpStatusErrorException
 import com.intellij.collaboration.messages.CollaborationToolsBundle
 import com.intellij.collaboration.ui.codereview.list.error.ErrorStatusPresenter
 import org.jetbrains.plugins.gitlab.api.GitLabHttpStatusError.HttpStatusErrorType
+import org.jetbrains.plugins.gitlab.api.GitLabRateLimitExceededException
 import org.jetbrains.plugins.gitlab.api.asGitLabStatusError
 import org.jetbrains.plugins.gitlab.authentication.GitLabLoginSource
 import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccountViewModel
+import org.jetbrains.plugins.gitlab.exception.GitLabRateLimitErrorUtil
 import org.jetbrains.plugins.gitlab.util.GitLabBundle
 import java.net.ConnectException
 import javax.swing.Action
@@ -29,6 +31,7 @@ object GitLabMergeRequestErrorUtil {
             HttpStatusErrorType.UNKNOWN -> CollaborationToolsBundle.message("http.request.error") + "\n" + actualError.error
           }
         }
+        is GitLabRateLimitExceededException -> GitLabRateLimitErrorUtil.getPresentableMessage(error)
         else -> error.localizedMessage
       }
     },

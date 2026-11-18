@@ -9,11 +9,13 @@ import org.jetbrains.annotations.ApiStatus
 object GitLabNotificationIds {
   const val GL_NOTIFICATION_UPLOAD_FILE_ERROR: String = "gitlab.upload.file.action.error"
   const val GL_NOTIFICATION_LOGIN_FAILED: String = "gitlab.login.failed"
+  const val GL_NOTIFICATION_COMPLETION_RATE_LIMIT: String = "gitlab.completion.rate.limit"
 }
 
 class GitLabNotificationIdsHolder : NotificationIdsHolder {
   override fun getNotificationIds(): List<String> = listOf(
     GitLabNotificationIds.GL_NOTIFICATION_UPLOAD_FILE_ERROR,
     GitLabNotificationIds.GL_NOTIFICATION_LOGIN_FAILED,
+    GitLabNotificationIds.GL_NOTIFICATION_COMPLETION_RATE_LIMIT,
   )
 }

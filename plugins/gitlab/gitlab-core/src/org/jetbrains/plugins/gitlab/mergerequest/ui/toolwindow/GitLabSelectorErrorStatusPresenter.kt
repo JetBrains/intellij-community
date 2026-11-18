@@ -8,10 +8,12 @@ import com.intellij.openapi.project.Project
 import git4idea.remote.hosting.ui.RepositoryAndAccountSelectorViewModel
 import kotlinx.coroutines.CoroutineScope
 import org.jetbrains.plugins.gitlab.api.GitLabApiUtil
+import org.jetbrains.plugins.gitlab.api.GitLabRateLimitExceededException
 import org.jetbrains.plugins.gitlab.authentication.GitLabLoginSource
 import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccount
 import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccountManager
 import org.jetbrains.plugins.gitlab.exception.GitLabHttpStatusErrorAction
+import org.jetbrains.plugins.gitlab.exception.GitLabRateLimitErrorUtil
 import javax.swing.Action
 
 internal class GitLabSelectorErrorStatusPresenter(
@@ -33,19 +35,25 @@ internal class GitLabSelectorErrorStatusPresenter(
   override fun getErrorDescription(error: RepositoryAndAccountSelectorViewModel.Error): String = when (error) {
     is RepositoryAndAccountSelectorViewModel.Error.SubmissionError -> when {
       GitLabApiUtil.isInvalidCredentialsError(error.exception) -> CollaborationToolsBundle.message("account.token.invalid")
+      error.exception is GitLabRateLimitExceededException ->
+        GitLabRateLimitErrorUtil.getPresentableMessage(error.exception as GitLabRateLimitExceededException)
       else -> ExceptionUtil.getPresentableMessage(error.exception)
     }
     is RepositoryAndAccountSelectorViewModel.Error.MissingCredentials -> CollaborationToolsBundle.message("account.token.missing")
   }
 
   override fun getErrorAction(error: RepositoryAndAccountSelectorViewModel.Error): Action? = when (error) {
-    is RepositoryAndAccountSelectorViewModel.Error.SubmissionError -> GitLabHttpStatusErrorAction.LogInAgain(
-      project, parentScope,
-      account = error.account as GitLabAccount,
-      accountManager = accountManager,
-      loginSource = loginSource,
-      resetAction = resetAction
-    )
+    is RepositoryAndAccountSelectorViewModel.Error.SubmissionError -> {
+      // GitLab counts the rate limits for the user, so a new token of the same user doesn't help
+      if (error.exception is GitLabRateLimitExceededException) null
+      else GitLabHttpStatusErrorAction.LogInAgain(
+        project, parentScope,
+        account = error.account as GitLabAccount,
+        accountManager = accountManager,
+        loginSource = loginSource,
+        resetAction = resetAction
+      )
+    }
     else -> null
   }
 }

@@ -62,7 +62,7 @@ internal class GitLabMergeRequestViewModels(
 ) {
 
   private val textCompletionViewModel: GitLabViewModelWithTextCompletion by lazy {
-    GitLabViewModelWithTextCompletionImpl(cs, projectData, mergeRequest, avatarIconProvider)
+    GitLabViewModelWithTextCompletionImpl(project, cs, projectData, mergeRequest, avatarIconProvider, preferredProjectAndAccount.second)
   }
 
   private val htmlConverter: GitLabMarkdownToHtmlConverter =
