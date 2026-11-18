@@ -181,8 +181,8 @@ private fun httpHelper(server: GitLabServerPath, tokenSupplier: suspend () -> St
     }
   }
   val requestConfigurer = CompoundRequestConfigurer(RequestTimeoutConfigurer(), GitLabHeadersConfigurer(), authConfigurer)
-  return HttpApiHelper(logger = LOG,
-                       requestConfigurer = requestConfigurer)
+  return GitLabRateLimitedHttpApiHelper(HttpApiHelper(logger = LOG,
+                                                      requestConfigurer = requestConfigurer), server)
 }
 
 private fun GitLabServerPath.isAuthorizedUrl(targetUri: URI): Boolean {
