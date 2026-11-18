@@ -10,6 +10,7 @@ import com.intellij.internal.jcef.test.cases.FullscreenDemo
 import com.intellij.internal.jcef.test.cases.KeyboardEvents
 import com.intellij.internal.jcef.test.cases.MessageRouterTests
 import com.intellij.internal.jcef.test.cases.PerformanceTest
+import com.intellij.internal.jcef.test.cases.RequestContextDemo
 import com.intellij.internal.jcef.test.cases.ResourceHandler
 import com.intellij.internal.jcef.test.cases.ScrollbarsDemo
 import com.intellij.internal.jcef.test.detailed.handler.ClientSchemeHandler
@@ -111,6 +112,7 @@ internal class JBCefTestAppFrame : JFrame() {
   private val testCases: List<TestCase> = listOf(
     KeyboardEvents(),
     ContextMenu(),
+    RequestContextDemo(),
     ResourceHandler(),
     PerformanceTest(),
     DetailedFrame(),

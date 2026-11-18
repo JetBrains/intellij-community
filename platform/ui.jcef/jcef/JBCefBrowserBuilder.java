@@ -4,6 +4,7 @@ package com.intellij.ui.jcef;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.util.registry.RegistryManager;
 import org.cef.browser.CefBrowser;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -17,6 +18,7 @@ public class JBCefBrowserBuilder {
   @Nullable JBCefClient myClient;
   @Nullable String myUrl;
   @Nullable CefBrowser myCefBrowser;
+  @Nullable JBCefRequestContext myRequestContext;
   @Nullable JBCefOSRHandlerFactory myOSRHandlerFactory;
   boolean myIsOffScreenRendering = RegistryManager.getInstance().is("ide.browser.jcef.osr.enabled") || JBCefApp.getInstance()
     .isRemoteEnabled();
@@ -83,6 +85,15 @@ public class JBCefBrowserBuilder {
    */
   public @NotNull JBCefBrowserBuilder setCefBrowser(@Nullable CefBrowser browser) {
     myCefBrowser = browser;
+    return this;
+  }
+
+  /**
+   * Sets the browser profile. The profile is ignored when this builder wraps an existing CEF browser.
+   */
+  @ApiStatus.Experimental
+  public @NotNull JBCefBrowserBuilder setRequestContext(@Nullable JBCefRequestContext requestContext) {
+    myRequestContext = requestContext;
     return this;
   }
 
