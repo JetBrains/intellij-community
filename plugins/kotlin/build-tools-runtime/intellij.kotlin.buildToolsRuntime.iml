@@ -13,7 +13,8 @@
     <orderEntry type="library" scope="RUNTIME" name="kotlinc.kotlin-build-tools-impl" level="project" />
     <orderEntry type="library" scope="RUNTIME" name="kotlinc.kotlin-build-tools-cri-impl" level="project" />
     <orderEntry type="module" module-name="intellij.libraries.kotlin.tooling.core" />
-    <orderEntry type="module" module-name="intellij.libraries.kotlinc.kotlin.compiler.common" />
+    <orderEntry type="module" module-name="intellij.libraries.kotlinc.kotlin.analysis.api.surface" />
+    <orderEntry type="module" module-name="intellij.libraries.kotlinc.kotlin.analysis.api.implementation" />
     <orderEntry type="module" module-name="intellij.platform.util.classLoader" />
     <orderEntry type="module" module-name="intellij.platform.core" />
     <orderEntry type="module" module-name="intellij.platform.util" />

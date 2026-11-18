@@ -66,6 +66,17 @@ internal fun generateKotlincLibraries(preferences: GeneratorPreferences, isCommu
 
     return buildLibraryList(isCommunity) {
         kotlincForIdeWithStandardNaming("kotlinc.allopen-compiler-plugin", kotlincCoordinates, convertedToModuleLibrary = true)
+        kotlincWithStandardNaming("kotlinc.kotlin-analysis-api-syntax-surface", kotlincCoordinates, convertedToModule = true)
+        kotlincWithStandardNaming("kotlinc.kotlin-analysis-api-syntax-implementation", kotlincCoordinates, convertedToModule = true)
+        kotlincWithStandardNaming("kotlinc.kotlin-analysis-api-surface", kotlincCoordinates, convertedToModule = true)
+        kotlincWithStandardNaming("kotlinc.kotlin-analysis-api-fir-diagnostics", kotlincCoordinates, convertedToModule = true)
+        kotlincWithStandardNaming("kotlinc.kotlin-analysis-api-platform-interface", kotlincCoordinates, convertedToModule = true)
+        kotlincWithStandardNaming("kotlinc.kotlin-analysis-api-implementation", kotlincCoordinates, convertedToModule = true)
+        kotlincWithStandardNaming("kotlinc.kotlin-analysis-api-implementation-cli-options", kotlincCoordinates, convertedToModule = true)
+        kotlincWithStandardNaming("kotlinc.kotlin-analysis-api-implementation-light-classes", kotlincCoordinates, convertedToModule = true)
+        kotlincWithStandardNaming("kotlinc.kotlin-analysis-api-scripting-support", kotlincCoordinates, convertedToModule = true)
+        kotlincForIdeWithStandardNaming("kotlinc.kotlin-build-common", kotlincCoordinates, convertedToModuleLibrary = true)
+        kotlincForIdeWithStandardNaming("kotlinc.kotlin-daemon-client", kotlincCoordinates, convertedToModuleLibrary = true)
         kotlincForIdeWithStandardNaming("kotlinc.analysis-api-k2", kotlincCoordinates, convertedToModuleLibrary = true)
         kotlincForIdeWithStandardNaming("kotlinc.analysis-api", kotlincCoordinates, convertedToModuleLibrary = true)
         kotlincForIdeWithStandardNaming("kotlinc.analysis-api-platform-interface", kotlincCoordinates, convertedToModuleLibrary = true)

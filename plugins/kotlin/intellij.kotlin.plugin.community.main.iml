@@ -147,15 +147,14 @@
     <orderEntry type="module" module-name="intellij.kotlin.runConfigurations.jvm" exported="" />
     <orderEntry type="module" module-name="intellij.kotlin.compilerPlugins.lombok.gradle" exported="" />
     <orderEntry type="module" module-name="intellij.kotlin.compilerPlugins.lombok.maven" exported="" />
-    <orderEntry type="module" module-name="intellij.libraries.kotlinc.kotlin.compiler.common" exported="" />
-    <orderEntry type="module" module-name="intellij.libraries.kotlinc.kotlin.compiler.ir" exported="" />
     <orderEntry type="module" module-name="intellij.libraries.kotlinc.kotlin.scripting.common" exported="" />
     <orderEntry type="module" module-name="intellij.libraries.kotlinc.kotlin.scripting.compiler.impl" exported="" />
     <orderEntry type="module" module-name="intellij.libraries.kotlinc.kotlin.scripting.jvm" exported="" />
-    <orderEntry type="module" module-name="intellij.libraries.kotlinc.analysis.api.platform.interface" exported="" />
-    <orderEntry type="module" module-name="intellij.libraries.kotlinc.analysis.api" exported="" />
-    <orderEntry type="module" module-name="intellij.libraries.kotlinc.analysis.api.k2" exported="" />
-    <orderEntry type="module" module-name="intellij.libraries.kotlinc.kotlin.compiler.fir" exported="" />
+    <orderEntry type="module" module-name="intellij.libraries.kotlinc.kotlin.analysis.api.surface" exported="" />
+    <orderEntry type="module" module-name="intellij.libraries.kotlinc.kotlin.analysis.api.fir.diagnostics" exported="" />
+    <orderEntry type="module" module-name="intellij.libraries.kotlinc.kotlin.analysis.api.platform.interface" exported="" />
+    <orderEntry type="module" module-name="intellij.libraries.kotlinc.kotlin.analysis.api.implementation" exported="" />
+    <orderEntry type="module" module-name="intellij.libraries.kotlinc.kotlin.analysis.api.implementation.light.classes" exported="" />
     <orderEntry type="module" module-name="intellij.libraries.kotlinc.allopen.compiler.plugin" exported="" />
     <orderEntry type="module" module-name="intellij.libraries.kotlinc.kotlinx.serialization.compiler.plugin" exported="" />
     <orderEntry type="module" module-name="intellij.libraries.kotlinc.noarg.compiler.plugin" exported="" />

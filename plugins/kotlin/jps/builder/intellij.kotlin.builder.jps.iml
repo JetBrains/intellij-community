@@ -27,7 +27,11 @@
     <orderEntry type="library" name="kotlin-stdlib" level="project" />
     <orderEntry type="module" module-name="intellij.libraries.jetbrains.annotations" />
     <orderEntry type="module" module-name="intellij.libraries.asm" />
-    <orderEntry type="module" module-name="intellij.libraries.kotlinc.kotlin.compiler.common" />
+    <orderEntry type="module" module-name="intellij.libraries.kotlinc.kotlin.analysis.api.surface" />
+    <orderEntry type="module" module-name="intellij.libraries.kotlinc.kotlin.analysis.api.implementation" />
+    <orderEntry type="module" module-name="intellij.libraries.kotlinc.kotlin.analysis.api.implementation.cli.options" />
+    <orderEntry type="module" module-name="intellij.libraries.kotlinc.kotlin.build.common" />
+    <orderEntry type="module" module-name="intellij.libraries.kotlinc.kotlin.daemon.client" />
     <orderEntry type="library" name="kotlinc.kotlin-build-tools-api" level="project" />
     <orderEntry type="library" name="kotlinc.kotlin-build-tools-api-jps" level="project" />
     <orderEntry type="module" module-name="intellij.kotlin.jps.util.runtime" />
