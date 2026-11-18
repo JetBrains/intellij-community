@@ -1,3 +1,6 @@
 load(":compiler-tool-configuration-test.bzl", "compiler_tool_configuration_test")
+load(":resource-group-jars-test.bzl", "resource_group_jars_test")
 
 compiler_tool_configuration_test(name = "compiler_tool_configuration_test")
+
+resource_group_jars_test(name = "resource_group_jars_test")

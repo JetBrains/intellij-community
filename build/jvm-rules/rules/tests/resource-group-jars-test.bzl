@@ -1,0 +1,124 @@
+load("@rules_java//java:defs.bzl", "java_library")
+load("//:jvm.bzl", "ResourceGroupInfo", "jvm_library")
+
+visibility("private")
+
+def _resource_group_impl(ctx):
+    directory = ctx.actions.declare_directory(ctx.label.name + "_directory")
+    outputs = [directory]
+    default_output = directory
+    if ctx.attr.gives_jar:
+        default_output = ctx.actions.declare_file(ctx.label.name + ".jar")
+        outputs.append(default_output)
+
+    # An analysis test runs no action.
+    ctx.actions.run(executable = "false", outputs = outputs)
+    return [
+        ResourceGroupInfo(files = [directory], strip_prefix = directory.path, add_prefix = ""),
+        DefaultInfo(files = depset([default_output])),
+    ]
+
+_resource_group = rule(
+    doc = "A resource group over a directory. Its default output is that directory, or a jar with `gives_jar`.",
+    implementation = _resource_group_impl,
+    attrs = {
+        "gives_jar": attr.bool(),
+    },
+)
+
+_LibraryInfo = provider(fields = ["resource_jars"])
+
+def _library_aspect_impl(_target, ctx):
+    return [_LibraryInfo(resource_jars = ctx.rule.files.resource_jars)]
+
+_library_aspect = aspect(implementation = _library_aspect_impl)
+
+_ActionsInfo = provider(fields = ["actions"])
+
+def _actions_aspect_impl(target, _ctx):
+    return [_ActionsInfo(actions = target.actions)]
+
+_actions_aspect = aspect(implementation = _actions_aspect_impl)
+
+def _resource_group_jars_test_impl(ctx):
+    jars = ctx.attr.jars[DefaultInfo].files.to_list()
+    failures = []
+
+    jar_names = [jar.basename for jar in jars]
+    if jar_names != ctx.attr.expected_jars:
+        failures.append("The target gives %s, expected %s" % (jar_names, ctx.attr.expected_jars))
+    if ctx.attr.library[_LibraryInfo].resource_jars != jars:
+        failures.append("The library must take the jars of the target as its resource jars")
+
+    packed = [
+        (
+            action.mnemonic,
+            [file.basename for file in action.inputs.to_list() if file.is_directory],
+            [file.basename for file in action.outputs.to_list()],
+        )
+        for action in ctx.attr.jars[_ActionsInfo].actions
+    ]
+    expected_packed = [("JvmResourceJar", [ctx.attr.packed_directory], [ctx.attr.packed_jar])]
+    if packed != expected_packed:
+        failures.append("The target packs %s, expected %s" % (packed, expected_packed))
+
+    return [AnalysisTestResultInfo(
+        success = not failures,
+        message = "\n".join(failures) if failures else "The library takes each resource group as jars",
+    )]
+
+_resource_group_jars_test = rule(
+    implementation = _resource_group_jars_test_impl,
+    analysis_test = True,
+    attrs = {
+        "library": attr.label(aspects = [_library_aspect]),
+        "jars": attr.label(aspects = [_actions_aspect]),
+        "expected_jars": attr.string_list(),
+        "packed_directory": attr.string(),
+        "packed_jar": attr.string(),
+    },
+)
+
+def resource_group_jars_test(name):
+    _resource_group(
+        name = name + "_jar_group",
+        gives_jar = True,
+        testonly = True,
+        tags = ["manual"],
+    )
+    _resource_group(
+        name = name + "_directory_group",
+        testonly = True,
+        tags = ["manual"],
+    )
+    java_library(
+        name = name + "_jar",
+        resources = ["BUILD.bazel"],
+        testonly = True,
+        tags = ["manual"],
+    )
+    jvm_library(
+        name = name + "_library",
+        srcs = [],
+        resource_jars = [
+            ":" + name + "_jar_group",
+            ":" + name + "_directory_group",
+            ":" + name + "_jar",
+        ],
+        testonly = True,
+        tags = ["manual"],
+        use_rules_kotlin_backend = True,
+    )
+    _resource_group_jars_test(
+        name = name,
+        size = "small",
+        library = ":" + name + "_library",
+        jars = ":" + name + "_library_resource_group_jars",
+        expected_jars = [
+            name + "_jar_group.jar",
+            name + "_library_resource_group_jars_1.jar",
+            "lib" + name + "_jar.jar",
+        ],
+        packed_directory = name + "_directory_group_directory",
+        packed_jar = name + "_library_resource_group_jars_1.jar",
+    )

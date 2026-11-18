@@ -115,17 +115,8 @@ def _prefix_path(prefix):
 def _tree_resource_entry(file):
     return "%s:%s" % (file.path, file.tree_relative_path)
 
-def _jvm_resource_jar_impl(ctx):
-    groups = []
-    source_jars = []
-    if ctx.files.resources:
-        groups.append(struct(files = ctx.files.resources, strip_prefix = ctx.file.strip_prefix, add_prefix = ""))
-    for target in ctx.attr.resource_jars:
-        if ResourceGroupInfo in target:
-            groups.append(target[ResourceGroupInfo])
-        else:
-            source_jars.extend(target[_JavaInfo].runtime_output_jars)
-
+def _pack_resource_jar(ctx, jar, groups, source_jars):
+    """Registers the action that packs the files of `groups` by path, and the `source_jars` whole, into `jar`."""
     entries = []
     trees = []
     inputs = list(source_jars)
@@ -149,7 +140,6 @@ def _jvm_resource_jar_impl(ctx):
                 path = add_prefix + "/" + path
             entries.append("%s:%s" % (file.path, path))
 
-    jar = ctx.actions.declare_file(ctx.label.name + ".jar")
     args = ctx.actions.args()
     args.use_param_file("@%s")
 
@@ -173,6 +163,20 @@ def _jvm_resource_jar_impl(ctx):
         mnemonic = "JvmResourceJar",
         progress_message = "Packing the resources of %{label}",
     )
+
+def _jvm_resource_jar_impl(ctx):
+    groups = []
+    source_jars = []
+    if ctx.files.resources:
+        groups.append(struct(files = ctx.files.resources, strip_prefix = ctx.file.strip_prefix, add_prefix = ""))
+    for target in ctx.attr.resource_jars:
+        if ResourceGroupInfo in target:
+            groups.append(target[ResourceGroupInfo])
+        else:
+            source_jars.extend(target[_JavaInfo].runtime_output_jars)
+
+    jar = ctx.actions.declare_file(ctx.label.name + ".jar")
+    _pack_resource_jar(ctx, jar, groups, source_jars)
     return [DefaultInfo(files = depset([jar]))]
 
 _jvm_resource_jar = rule(
@@ -201,6 +205,35 @@ _jvm_resource_jar = rule(
     cfg = jvm_platform_transition,
 )
 
+def _jvm_resource_group_jars_impl(ctx):
+    jars = []
+    for index, target in enumerate(ctx.attr.resource_jars):
+        files = target[DefaultInfo].files.to_list()
+        gives_jars = len(files) > 0 and all([file.extension == "jar" for file in files])
+        if ResourceGroupInfo in target and not gives_jars:
+            jar = ctx.actions.declare_file("%s_%d.jar" % (ctx.label.name, index))
+            _pack_resource_jar(ctx, jar, [target[ResourceGroupInfo]], [])
+            files = [jar]
+        jars.extend(files)
+    return [DefaultInfo(files = depset(jars))]
+
+_jvm_resource_group_jars = rule(
+    doc = """Gives each resource group of a `jvm_library` as jars. The rules_kotlin backend merges the `resource_jars` as jar files.""",
+    implementation = _jvm_resource_group_jars_impl,
+    attrs = {
+        "resource_jars": attr.label_list(
+            doc = """The resource groups. The rule packs a `ResourceGroupInfo` group by path when its default outputs are not jars.
+            It gives the default outputs of each other target.""",
+        ),
+        "_singlejar": attr.label(
+            default = Label("@rules_java//toolchains:singlejar"),
+            cfg = "exec",
+            allow_single_file = True,
+            executable = True,
+        ),
+    },
+)
+
 def jvm_library(
         name,
         srcs = [],
@@ -227,6 +260,9 @@ def jvm_library(
 
     The macro also declares `<name>_resource_jar`. Its output `<name>_resource_jar.jar` holds the resource entries
     of the module jar and no classes. A target without resources gets a jar with only a manifest.
+
+    On the rules_kotlin backend, a target with `resource_jars` also gets `<name>_resource_group_jars`. It gives each
+    resource group as jars, because that backend merges jar files only.
 
     Args:
         name: Target name
@@ -294,6 +330,19 @@ def jvm_library(
             effective_runtime_deps = runtime_deps + [d for d in deps if d not in runtime_deps]
             effective_deps = []
 
+        # rules_kotlin merges the files of `resource_jars` as jars, and a resource group can give a directory.
+        # This target gives each resource group as jars.
+        effective_resource_jars = resource_jars
+        if resource_jars:
+            _jvm_resource_group_jars(
+                name = name + "_resource_group_jars",
+                resource_jars = resource_jars,
+                tags = ["manual"],
+                testonly = kwargs.get("testonly", False),
+                visibility = ["//visibility:private"],
+            )
+            effective_resource_jars = [":" + name + "_resource_group_jars"]
+
         kt_jvm_library(
             name = name,
             srcs = kt_srcs,
@@ -302,7 +351,7 @@ def jvm_library(
             runtime_deps = effective_runtime_deps,
             resources = resources,
             resource_strip_prefix = resource_strip_prefix,
-            resource_jars = resource_jars,
+            resource_jars = effective_resource_jars,
             neverlink = neverlink,
             plugins = effective_plugins,
             module_name = module_name,
