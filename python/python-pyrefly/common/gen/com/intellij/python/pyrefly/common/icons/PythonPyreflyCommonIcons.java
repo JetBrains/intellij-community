@@ -13,5 +13,5 @@ public final class PythonPyreflyCommonIcons {
   private static @NotNull Icon load(@NotNull String path, int cacheKey, int flags) {
     return IconManager.getInstance().loadRasterizedIcon(path, PythonPyreflyCommonIcons.class.getClassLoader(), cacheKey, flags);
   }
-  /** 16x16 */ public static final @NotNull Icon Pyrefly = load("images/intellij/python/pyrefly/common/expui/pyrefly.svg", -1308406599, 2);
+  /** 16x16 */ public static final @NotNull Icon Pyrefly = load("images/intellij/python/pyrefly/common/expui/pyrefly.svg", -1308406599, 66);
 }

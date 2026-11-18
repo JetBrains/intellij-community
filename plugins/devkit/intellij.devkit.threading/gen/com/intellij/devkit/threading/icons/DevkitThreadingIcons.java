@@ -14,5 +14,5 @@ public final class DevkitThreadingIcons {
   private static @NotNull Icon load(@NotNull String path, int cacheKey, int flags) {
     return IconManager.getInstance().loadRasterizedIcon(path, DevkitThreadingIcons.class.getClassLoader(), cacheKey, flags);
   }
-  /** 16x16 */ public static final @NotNull Icon LockRequirements = load("icons/lockRequirements.svg", 1608805900, 2);
+  /** 16x16 */ public static final @NotNull Icon LockRequirements = load("icons/lockRequirements.svg", 1608805900, 66);
 }

@@ -14,16 +14,16 @@ public final class VcsLogIcons {
   private static @NotNull Icon load(@NotNull String path, int cacheKey, int flags) {
     return IconManager.getInstance().loadRasterizedIcon(path, VcsLogIcons.class.getClassLoader(), cacheKey, flags);
   }
-  private static @NotNull Icon load(@NotNull String expUIPath, @NotNull String path, int cacheKey, int flags) {
-    return IconManager.getInstance().loadRasterizedIcon(path, expUIPath, VcsLogIcons.class.getClassLoader(), cacheKey, flags);
+  private static @NotNull Icon load(@NotNull String expUIPath, int expUICacheKey, int expUIFlags, @NotNull String path, int cacheKey, int flags) {
+    return IconManager.getInstance().loadRasterizedIcon(path, expUIPath, VcsLogIcons.class.getClassLoader(), cacheKey, flags, expUICacheKey, expUIFlags);
   }
-  /** 16x16 */ public static final @NotNull Icon IntelliSort = load("icons/new/intelliSort.svg", "icons/IntelliSort.svg", -1276475056, 2);
+  /** 16x16 */ public static final @NotNull Icon IntelliSort = load("icons/new/intelliSort.svg", -392506529, 66, "icons/IntelliSort.svg", -1276475056, 66);
 
   public static final class Process {
-    /** 16x16 */ public static final @NotNull Icon Dots_1 = load("icons/process/dots_1.svg", -2127224195, 0);
-    /** 16x16 */ public static final @NotNull Icon Dots_2 = load("icons/process/dots_2.svg", -1953249242, 0);
-    /** 16x16 */ public static final @NotNull Icon Dots_3 = load("icons/process/dots_3.svg", 1477615412, 0);
-    /** 16x16 */ public static final @NotNull Icon Dots_4 = load("icons/process/dots_4.svg", 69246839, 0);
-    /** 16x16 */ public static final @NotNull Icon Dots_5 = load("icons/process/dots_5.svg", 1356653592, 0);
+    /** 16x16 */ public static final @NotNull Icon Dots_1 = load("icons/process/dots_1.svg", -2127224195, 64);
+    /** 16x16 */ public static final @NotNull Icon Dots_2 = load("icons/process/dots_2.svg", -1953249242, 64);
+    /** 16x16 */ public static final @NotNull Icon Dots_3 = load("icons/process/dots_3.svg", 1477615412, 64);
+    /** 16x16 */ public static final @NotNull Icon Dots_4 = load("icons/process/dots_4.svg", 69246839, 64);
+    /** 16x16 */ public static final @NotNull Icon Dots_5 = load("icons/process/dots_5.svg", 1356653592, 64);
   }
 }

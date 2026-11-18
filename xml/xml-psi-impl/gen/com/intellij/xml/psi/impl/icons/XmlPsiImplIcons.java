@@ -15,7 +15,7 @@ public final class XmlPsiImplIcons {
   private static @NotNull Icon load(@NotNull String path, int cacheKey, int flags) {
     return IconManager.getInstance().loadRasterizedIcon(path, XmlPsiImplIcons.class.getClassLoader(), cacheKey, flags);
   }
-  /** 20x16 */ public static final @NotNull Icon BaselineHigh = load("icons/baseline-high.svg", -1850171986, 2);
-  /** 20x16 */ public static final @NotNull Icon BaselineLow = load("icons/baseline-low.svg", -723775788, 2);
-  /** 20x16 */ public static final @NotNull Icon BaselineNone = load("icons/baseline-none.svg", 921481460, 2);
+  /** 20x16 */ public static final @NotNull Icon BaselineHigh = load("icons/baseline-high.svg", -1850171986, 66);
+  /** 20x16 */ public static final @NotNull Icon BaselineLow = load("icons/baseline-low.svg", -723775788, 66);
+  /** 20x16 */ public static final @NotNull Icon BaselineNone = load("icons/baseline-none.svg", 921481460, 66);
 }

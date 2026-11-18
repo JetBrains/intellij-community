@@ -14,5 +14,5 @@ public final class NotebooksVisualizationIcons {
   private static @NotNull Icon load(@NotNull String path, int cacheKey, int flags) {
     return IconManager.getInstance().loadRasterizedIcon(path, NotebooksVisualizationIcons.class.getClassLoader(), cacheKey, flags);
   }
-  /** 16x16 */ public static final @NotNull Icon RunAndSelect = load("icons/actions/runAndSelect.svg", -994379967, 2);
+  /** 16x16 */ public static final @NotNull Icon RunAndSelect = load("icons/actions/runAndSelect.svg", -994379967, 66);
 }

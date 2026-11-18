@@ -14,7 +14,7 @@ public final class GitFeaturesTrainerIcons {
   private static @NotNull Icon load(@NotNull String path, int cacheKey, int flags) {
     return IconManager.getInstance().loadRasterizedIcon(path, GitFeaturesTrainerIcons.class.getClassLoader(), cacheKey, flags);
   }
-  /** 366x80 */ public static final @NotNull Icon GitFeatureBranchIllustration01 = load("illustrations/gitFeatureBranchIllustration01.svg", -1870795345, 2);
-  /** 366x98 */ public static final @NotNull Icon GitFeatureBranchIllustration02 = load("illustrations/gitFeatureBranchIllustration02.svg", 368391934, 2);
-  /** 366x80 */ public static final @NotNull Icon GitFeatureBranchIllustration03 = load("illustrations/gitFeatureBranchIllustration03.svg", -609342108, 2);
+  /** 366x80 */ public static final @NotNull Icon GitFeatureBranchIllustration01 = load("illustrations/gitFeatureBranchIllustration01.svg", -1870795345, 66);
+  /** 366x98 */ public static final @NotNull Icon GitFeatureBranchIllustration02 = load("illustrations/gitFeatureBranchIllustration02.svg", 368391934, 66);
+  /** 366x80 */ public static final @NotNull Icon GitFeatureBranchIllustration03 = load("illustrations/gitFeatureBranchIllustration03.svg", -609342108, 66);
 }

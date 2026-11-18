@@ -11,8 +11,8 @@ import javax.swing.*;
  * DO NOT EDIT IT BY HAND, run "Generate icon classes" configuration instead
  */
 public final class DebuggerStreamsSharedIcons {
-  private static @NotNull Icon load(@NotNull String expUIPath, @NotNull String path, int cacheKey, int flags) {
-    return IconManager.getInstance().loadRasterizedIcon(path, expUIPath, DebuggerStreamsSharedIcons.class.getClassLoader(), cacheKey, flags);
+  private static @NotNull Icon load(@NotNull String expUIPath, int expUICacheKey, int expUIFlags, @NotNull String path, int cacheKey, int flags) {
+    return IconManager.getInstance().loadRasterizedIcon(path, expUIPath, DebuggerStreamsSharedIcons.class.getClassLoader(), cacheKey, flags, expUICacheKey, expUIFlags);
   }
-  /** 16x16 */ public static final @NotNull Icon Stream_debugger = load("icons/expui/traceStream.svg", "icons/stream_debugger.svg", 740832238, 2);
+  /** 16x16 */ public static final @NotNull Icon Stream_debugger = load("icons/expui/traceStream.svg", 514482548, 66, "icons/stream_debugger.svg", 740832238, 66);
 }

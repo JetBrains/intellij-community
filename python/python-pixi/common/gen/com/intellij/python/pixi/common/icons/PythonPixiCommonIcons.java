@@ -14,5 +14,5 @@ public final class PythonPixiCommonIcons {
   private static @NotNull Icon load(@NotNull String path, int cacheKey, int flags) {
     return IconManager.getInstance().loadRasterizedIcon(path, PythonPixiCommonIcons.class.getClassLoader(), cacheKey, flags);
   }
-  /** 16x16 */ public static final @NotNull Icon Pixi = load("images/intellij/python/pixi/common/expui/pixi.svg", 1337841096, 2);
+  /** 16x16 */ public static final @NotNull Icon Pixi = load("images/intellij/python/pixi/common/expui/pixi.svg", 1337841096, 66);
 }

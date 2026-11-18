@@ -11,8 +11,8 @@ import javax.swing.*;
  * DO NOT EDIT IT BY HAND, run "Generate icon classes" configuration instead
  */
 public final class ExternalSystemIcons {
-  private static @NotNull Icon load(@NotNull String expUIPath, @NotNull String path, int cacheKey, int flags) {
-    return IconManager.getInstance().loadRasterizedIcon(path, expUIPath, ExternalSystemIcons.class.getClassLoader(), cacheKey, flags);
+  private static @NotNull Icon load(@NotNull String expUIPath, int expUICacheKey, int expUIFlags, @NotNull String path, int cacheKey, int flags) {
+    return IconManager.getInstance().loadRasterizedIcon(path, expUIPath, ExternalSystemIcons.class.getClassLoader(), cacheKey, flags, expUICacheKey, expUIFlags);
   }
-  /** 16x16 */ public static final @NotNull Icon Task = load("icons/newui/task.svg", "icons/task.svg", -1107166924, 0);
+  /** 16x16 */ public static final @NotNull Icon Task = load("icons/newui/task.svg", 374995429, 66, "icons/task.svg", -1107166924, 64);
 }

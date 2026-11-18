@@ -14,5 +14,5 @@ public final class PythonUvCommonIcons {
   private static @NotNull Icon load(@NotNull String path, int cacheKey, int flags) {
     return IconManager.getInstance().loadRasterizedIcon(path, PythonUvCommonIcons.class.getClassLoader(), cacheKey, flags);
   }
-  /** 16x16 */ public static final @NotNull Icon UV = load("images/intellij/python/uv/common/expui/uv.svg", -856014559, 0);
+  /** 16x16 */ public static final @NotNull Icon UV = load("images/intellij/python/uv/common/expui/uv.svg", -856014559, 64);
 }

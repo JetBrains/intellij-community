@@ -15,6 +15,6 @@ public final class PythonCommunityImplCondaCommonIcons {
   private static @NotNull Icon load(@NotNull String path, int cacheKey, int flags) {
     return IconManager.getInstance().loadRasterizedIcon(path, PythonCommunityImplCondaCommonIcons.class.getClassLoader(), cacheKey, flags);
   }
-  /** 16x16 */ public static final @NotNull Icon Anaconda = load("images/intellij/python/community/impl/conda/common/expui/anaconda.svg", 1479605221, 2);
-  /** 16x16 */ public static final @NotNull Icon Yaml = load("images/intellij/python/community/impl/conda/common/expui/yaml.svg", -1755535915, 2);
+  /** 16x16 */ public static final @NotNull Icon Anaconda = load("images/intellij/python/community/impl/conda/common/expui/anaconda.svg", 1479605221, 66);
+  /** 16x16 */ public static final @NotNull Icon Yaml = load("images/intellij/python/community/impl/conda/common/expui/yaml.svg", -1755535915, 66);
 }

@@ -17,10 +17,10 @@ public final class PycharmCommunityIdeImplIcons {
   }
 
   public static final class Backgrounds {
-    /** 770x128 */ public static final @NotNull Icon Promotion_bg = load("backgrounds/promotion_bg.svg", -823698107, 0);
+    /** 770x128 */ public static final @NotNull Icon Promotion_bg = load("backgrounds/promotion_bg.svg", -823698107, 64);
   }
 
   public static final class Icons {
-    /** 16x16 */ public static final @NotNull Icon Close = load("icons/close.svg", -540869824, 2);
+    /** 16x16 */ public static final @NotNull Icon Close = load("icons/close.svg", -540869824, 66);
   }
 }

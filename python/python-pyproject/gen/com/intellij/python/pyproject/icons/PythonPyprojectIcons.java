@@ -14,16 +14,16 @@ public final class PythonPyprojectIcons {
   private static @NotNull Icon load(@NotNull String path, int cacheKey, int flags) {
     return IconManager.getInstance().loadRasterizedIcon(path, PythonPyprojectIcons.class.getClassLoader(), cacheKey, flags);
   }
-  /** 16x16 */ public static final @NotNull Icon Logo = load("icons/com/intellij/python/pyproject/expui/logo.svg", 1524108389, 0);
+  /** 16x16 */ public static final @NotNull Icon Logo = load("icons/com/intellij/python/pyproject/expui/logo.svg", 1524108389, 64);
 
   public static final class Model {
     public static final class Preview {
-      /** 16x16 */ public static final @NotNull Icon Poetry = load("icons/com/intellij/python/pyproject/expui/model/preview/poetry.svg", -286615611, 0);
-      /** 16x16 */ public static final @NotNull Icon UV = load("icons/com/intellij/python/pyproject/expui/model/preview/uv.svg", -856014559, 0);
+      /** 16x16 */ public static final @NotNull Icon Poetry = load("icons/com/intellij/python/pyproject/expui/model/preview/poetry.svg", -286615611, 64);
+      /** 16x16 */ public static final @NotNull Icon UV = load("icons/com/intellij/python/pyproject/expui/model/preview/uv.svg", -856014559, 64);
     }
 
-    /** 16x16 */ public static final @NotNull Icon PyProjectModule = load("icons/com/intellij/python/pyproject/expui/model/pyProjectModule.svg", 623489112, 2);
+    /** 16x16 */ public static final @NotNull Icon PyProjectModule = load("icons/com/intellij/python/pyproject/expui/model/pyProjectModule.svg", 623489112, 66);
   }
 
-  /** 16x16 */ public static final @NotNull Icon Toml = load("icons/com/intellij/python/pyproject/expui/toml.svg", 945785471, 2);
+  /** 16x16 */ public static final @NotNull Icon Toml = load("icons/com/intellij/python/pyproject/expui/toml.svg", 945785471, 66);
 }

@@ -14,9 +14,9 @@ public final class JavaUIIcons {
   private static @NotNull Icon load(@NotNull String path, int cacheKey, int flags) {
     return IconManager.getInstance().loadRasterizedIcon(path, JavaUIIcons.class.getClassLoader(), cacheKey, flags);
   }
-  private static @NotNull Icon load(@NotNull String expUIPath, @NotNull String path, int cacheKey, int flags) {
-    return IconManager.getInstance().loadRasterizedIcon(path, expUIPath, JavaUIIcons.class.getClassLoader(), cacheKey, flags);
+  private static @NotNull Icon load(@NotNull String expUIPath, int expUICacheKey, int expUIFlags, @NotNull String path, int cacheKey, int flags) {
+    return IconManager.getInstance().loadRasterizedIcon(path, expUIPath, JavaUIIcons.class.getClassLoader(), cacheKey, flags, expUICacheKey, expUIFlags);
   }
-  /** 40x40 */ public static final @NotNull Icon IdeaUltimatePromo = load("icons/idea-ultimate-promo.svg", 597316087, 0);
-  /** 16x16 */ public static final @NotNull Icon SpringPromo = load("icons/newui/spring-promo.svg", "icons/spring-promo.svg", -1690195316, 0);
+  /** 40x40 */ public static final @NotNull Icon IdeaUltimatePromo = load("icons/idea-ultimate-promo.svg", 597316087, 64);
+  /** 16x16 */ public static final @NotNull Icon SpringPromo = load("icons/newui/spring-promo.svg", 977667099, 66, "icons/spring-promo.svg", -1690195316, 64);
 }

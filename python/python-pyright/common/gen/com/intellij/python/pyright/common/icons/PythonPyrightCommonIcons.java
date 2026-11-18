@@ -14,6 +14,6 @@ public final class PythonPyrightCommonIcons {
   private static @NotNull Icon load(@NotNull String path, int cacheKey, int flags) {
     return IconManager.getInstance().loadRasterizedIcon(path, PythonPyrightCommonIcons.class.getClassLoader(), cacheKey, flags);
   }
-  /** 16x16 */ public static final @NotNull Icon Basedpyright = load("images/intellij/python/pyright/common/expui/basedpyright.svg", -488066314, 2);
-  /** 16x16 */ public static final @NotNull Icon Pyright = load("images/intellij/python/pyright/common/expui/pyright.svg", 277901026, 2);
+  /** 16x16 */ public static final @NotNull Icon Basedpyright = load("images/intellij/python/pyright/common/expui/basedpyright.svg", -488066314, 66);
+  /** 16x16 */ public static final @NotNull Icon Pyright = load("images/intellij/python/pyright/common/expui/pyright.svg", 277901026, 66);
 }

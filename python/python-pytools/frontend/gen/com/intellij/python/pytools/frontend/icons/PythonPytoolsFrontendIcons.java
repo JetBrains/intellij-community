@@ -14,8 +14,8 @@ public final class PythonPytoolsFrontendIcons {
   private static @NotNull Icon load(@NotNull String path, int cacheKey, int flags) {
     return IconManager.getInstance().loadRasterizedIcon(path, PythonPytoolsFrontendIcons.class.getClassLoader(), cacheKey, flags);
   }
-  /** 16x16 */ public static final @NotNull Icon Edit = load("images/intellij/python/pytools/frontend/expui/edit.svg", 222657426, 0);
-  /** 16x16 */ public static final @NotNull Icon Install = load("images/intellij/python/pytools/frontend/expui/install.svg", -198452315, 0);
-  /** 16x16 */ public static final @NotNull Icon Settings = load("images/intellij/python/pytools/frontend/expui/settings.svg", 1980199675, 0);
-  /** 16x16 */ public static final @NotNull Icon Upgrade = load("images/intellij/python/pytools/frontend/expui/upgrade.svg", 1098395947, 0);
+  /** 16x16 */ public static final @NotNull Icon Edit = load("images/intellij/python/pytools/frontend/expui/edit.svg", 222657426, 64);
+  /** 16x16 */ public static final @NotNull Icon Install = load("images/intellij/python/pytools/frontend/expui/install.svg", -198452315, 64);
+  /** 16x16 */ public static final @NotNull Icon Settings = load("images/intellij/python/pytools/frontend/expui/settings.svg", 1980199675, 64);
+  /** 16x16 */ public static final @NotNull Icon Upgrade = load("images/intellij/python/pytools/frontend/expui/upgrade.svg", 1098395947, 64);
 }

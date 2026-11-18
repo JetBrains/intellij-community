@@ -14,5 +14,5 @@ public final class UiDesignerIcons {
   private static @NotNull Icon load(@NotNull String path, int cacheKey, int flags) {
     return IconManager.getInstance().loadRasterizedIcon(path, UiDesignerIcons.class.getClassLoader(), cacheKey, flags);
   }
-  /** 13x13 */ public static final @NotNull Icon ToolWindowUIDesigner = load("com/intellij/designer/toolWindowUIDesigner.svg", 769014876, 2);
+  /** 13x13 */ public static final @NotNull Icon ToolWindowUIDesigner = load("com/intellij/designer/toolWindowUIDesigner.svg", 769014876, 66);
 }

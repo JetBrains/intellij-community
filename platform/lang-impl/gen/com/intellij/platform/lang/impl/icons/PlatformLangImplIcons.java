@@ -15,6 +15,6 @@ public final class PlatformLangImplIcons {
   private static @NotNull Icon load(@NotNull String path, int cacheKey, int flags) {
     return IconManager.getInstance().loadRasterizedIcon(path, PlatformLangImplIcons.class.getClassLoader(), cacheKey, flags);
   }
-  /** 16x16 */ public static final @NotNull Icon Logo = load("com/intellij/util/indexing/diagnostic/presentation/res/logo.svg", -625559545, 0);
-  /** 16x16 */ public static final @NotNull Icon IndentDetection = load("icons/expui/indentDetection.svg", -766651491, 2);
+  /** 16x16 */ public static final @NotNull Icon Logo = load("com/intellij/util/indexing/diagnostic/presentation/res/logo.svg", -625559545, 64);
+  /** 16x16 */ public static final @NotNull Icon IndentDetection = load("icons/expui/indentDetection.svg", -766651491, 66);
 }

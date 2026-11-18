@@ -13,5 +13,5 @@ public final class DbtCommonIcons {
   private static @NotNull Icon load(@NotNull String path, int cacheKey, int flags) {
     return IconManager.getInstance().loadRasterizedIcon(path, DbtCommonIcons.class.getClassLoader(), cacheKey, flags);
   }
-  /** 16x16 */ public static final @NotNull Icon Dbt = load("icons/dbt/common/dbt.svg", -1817213403, 2);
+  /** 16x16 */ public static final @NotNull Icon Dbt = load("icons/dbt/common/dbt.svg", -1817213403, 66);
 }

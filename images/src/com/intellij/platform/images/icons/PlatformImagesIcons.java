@@ -16,16 +16,16 @@ public final class PlatformImagesIcons {
   private static @NotNull Icon load(@NotNull String path, int cacheKey, int flags) {
     return IconManager.getInstance().loadRasterizedIcon(path, PlatformImagesIcons.class.getClassLoader(), cacheKey, flags);
   }
-  private static @NotNull Icon load(@NotNull String expUIPath, @NotNull String path, int cacheKey, int flags) {
-    return IconManager.getInstance().loadRasterizedIcon(path, expUIPath, PlatformImagesIcons.class.getClassLoader(), cacheKey, flags);
+  private static @NotNull Icon load(@NotNull String expUIPath, int expUICacheKey, int expUIFlags, @NotNull String path, int cacheKey, int flags) {
+    return IconManager.getInstance().loadRasterizedIcon(path, expUIPath, PlatformImagesIcons.class.getClassLoader(), cacheKey, flags, expUICacheKey, expUIFlags);
   }
-  /** 16x16 */ public static final @NotNull Icon NormalizeImage = load("org/intellij/images/icons/normalizeImage.svg", 690378151, 2);
-  /** 16x16 */ public static final @NotNull Icon Rotate = load("org/intellij/images/icons/rotate.svg", 392918290, 2);
-  /** 16x16 */ public static final @NotNull Icon ToggleTransparencyChessboard = load("org/intellij/images/icons/expui/chessboard.svg", "org/intellij/images/icons/ToggleTransparencyChessboard.svg", -1782881253, 2);
+  /** 16x16 */ public static final @NotNull Icon NormalizeImage = load("org/intellij/images/icons/normalizeImage.svg", 690378151, 66);
+  /** 16x16 */ public static final @NotNull Icon Rotate = load("org/intellij/images/icons/rotate.svg", 392918290, 66);
+  /** 16x16 */ public static final @NotNull Icon ToggleTransparencyChessboard = load("org/intellij/images/icons/expui/chessboard.svg", -161056349, 66, "org/intellij/images/icons/ToggleTransparencyChessboard.svg", -1782881253, 66);
 
   /** @deprecated to be removed without replacement */
   @SuppressWarnings("unused")
   @Deprecated
   @ScheduledForRemoval
-  /** 13x13 */ public static final @NotNull Icon ThumbnailToolWindow = load("org/intellij/images/icons/ThumbnailToolWindow.svg", 32430216, 2);
+  /** 13x13 */ public static final @NotNull Icon ThumbnailToolWindow = load("org/intellij/images/icons/ThumbnailToolWindow.svg", 32430216, 66);
 }
