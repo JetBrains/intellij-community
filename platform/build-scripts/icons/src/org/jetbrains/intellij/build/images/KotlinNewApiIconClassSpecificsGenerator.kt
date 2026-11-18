@@ -62,7 +62,7 @@ internal object KotlinNewApiIconClassSpecificsGenerator : IconClassSpecificsGene
     }
   }
 
-  override fun appendIconProperty(generator: IconsClassGenerator, result: StringBuilder, topLevelClass: String, javaDoc: String, image: ImageInfo, iconName: CharSequence, key: Int, mappings: Map<String, String>?, level: Int) {
+  override fun appendIconProperty(generator: IconsClassGenerator, result: StringBuilder, topLevelClass: String, javaDoc: String, image: ImageInfo, iconName: CharSequence, key: Int, flags: Int, mappings: Map<String, String>?, expUIData: ExpUIImageData?, level: Int) {
     val imagePathCodeParameter = image.sourceCodeParameterName
     val path = mappings?.get(imagePathCodeParameter) ?: imagePathCodeParameter
     generator.append(

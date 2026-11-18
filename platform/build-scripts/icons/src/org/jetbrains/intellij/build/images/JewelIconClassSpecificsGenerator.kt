@@ -32,7 +32,7 @@ internal object JewelIconClassSpecificsGenerator : IconClassSpecificsGenerator {
                              "public static final @Deprecated @NotNull IntelliJIconKey $oldName = $iconName;", level)
   }
 
-  override fun appendIconProperty(generator: IconsClassGenerator, result: StringBuilder, topLevelClass: String, javaDoc: String, image: ImageInfo, iconName: CharSequence, key: Int, mappings: Map<String, String>?, level: Int) {
+  override fun appendIconProperty(generator: IconsClassGenerator, result: StringBuilder, topLevelClass: String, javaDoc: String, image: ImageInfo, iconName: CharSequence, key: Int, flags: Int, mappings: Map<String, String>?, expUIData: ExpUIImageData?, level: Int) {
     val imagePathCodeParameter = image.sourceCodeParameterName
     val expUiPath = mappings?.let { it[imagePathCodeParameter] } ?: imagePathCodeParameter
     generator.append(

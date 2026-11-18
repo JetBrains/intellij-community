@@ -3,6 +3,7 @@ package org.jetbrains.intellij.build.images
 
 import com.dynatrace.hash4j.hashing.Hashing
 import com.intellij.openapi.util.text.StringUtil
+import com.intellij.ui.icons.ImageDescriptor
 import com.intellij.ui.icons.iconDescriptorClassName
 import com.intellij.ui.icons.loadRasterImage
 import com.intellij.ui.svg.getSvgDocumentSize
@@ -11,7 +12,7 @@ import com.intellij.util.containers.CollectionFactory
 import com.intellij.util.diff.Diff
 import com.intellij.util.io.directoryStreamIfExists
 import com.intellij.util.xml.dom.readXmlAsModel
-import it.unimi.dsi.fastutil.ints.IntOpenHashSet
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.intellij.build.images.sync.dotnet.DotnetIconClasses
 import org.jetbrains.jps.model.java.JavaResourceRootType
@@ -26,6 +27,7 @@ import java.nio.file.Path
 import java.nio.file.Paths
 import java.time.LocalDate
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
 import javax.xml.stream.XMLStreamException
@@ -39,6 +41,9 @@ data class ModifiedClass(
     @JvmField val result: CharSequence,
 )
 
+/**
+ * [expUIImages] maps a New UI path of [mappings] to its image. It holds only the images of the module.
+ */
 @JvmRecord
 internal data class IconClassInfo(
   @JvmField val packageName: String,
@@ -47,11 +52,34 @@ internal data class IconClassInfo(
   @JvmField val jewelOutFile: Path,
   @JvmField val images: Collection<ImageInfo>,
   @JvmField val mappings: Map<String, String>? = null,
+  @JvmField val expUIImages: Map<String, ImageInfo> = emptyMap(),
   @JvmField val isInternal: Boolean = false,
   @JvmField val jewelPackageName: String? = null,
   @JvmField val kotlinOutFile: Path? = null,
   @JvmField val kotlinPackageName: String? = null,
   @JvmField val kotlinClassName: String? = null,
+) {
+  /**
+   * Returns the image of the New UI path of [image] if the generated code can pass its cache key and flags.
+   * This is so if the image is an SVG file of the module.
+   */
+  fun getExpUIImage(image: ImageInfo): ImageInfo? {
+    val expUIPath = mappings?.get(image.sourceCodeParameterName) ?: return null
+    val expUIImage = expUIImages.get(expUIPath) ?: return null
+    if (expUIImage.phantom || expUIImage.basicFile?.toString()?.endsWith(".svg") != true) {
+      return null
+    }
+    return expUIImage
+  }
+}
+
+/**
+ * The cache key and the flags of the New UI image of an icon.
+ */
+@JvmRecord
+internal data class ExpUIImageData(
+  @JvmField val cacheKey: Int,
+  @JvmField val flags: Int,
 )
 
 @ApiStatus.Internal
@@ -76,6 +104,7 @@ open class IconsClassGenerator(
   private val processedPhantom = AtomicInteger()
   private val modifiedClasses = CopyOnWriteArrayList<ModifiedClass>()
   private val obsoleteClasses = CopyOnWriteArrayList<Path>()
+  private val directoryFileNames = ConcurrentHashMap<Path, Set<String>>()
 
   private val openSourceRoot: Path? by lazy {
     val communityFolderMarkerFile = "intellij.idea.community.main.iml"
@@ -119,8 +148,8 @@ open class IconsClassGenerator(
         val images = imageCollector.collect(module = module, includePhantom = true)
         imageCollector.printUsedIconRobots()
 
-        val (allImages, mappings) = imageCollector.mergeImages(images, module)
-        return listOf(IconClassInfo(packageName = packageName, className = className, outFile = outFile, jewelOutFile = jewelOutFile, images = allImages, mappings = mappings, jewelPackageName = jewelPackageName, kotlinOutFile = kotlinOutFile, kotlinPackageName = kotlinPackageName, kotlinClassName = kotlinClassName))
+        val (allImages, mappings, expUIImages) = imageCollector.mergeImages(images, module)
+        return listOf(IconClassInfo(packageName = packageName, className = className, outFile = outFile, jewelOutFile = jewelOutFile, images = allImages, mappings = mappings, expUIImages = expUIImages, jewelPackageName = jewelPackageName, kotlinOutFile = kotlinOutFile, kotlinPackageName = kotlinPackageName, kotlinClassName = kotlinClassName))
       }
       "intellij.android.artwork" -> {
         val packageName = "icons"
@@ -140,11 +169,11 @@ open class IconsClassGenerator(
         val imagesI = imageCollector.collectSubDir(resourceRoot, "studio/illustrations", includePhantom = true)
         imageCollector.printUsedIconRobots()
 
-        val (studioImages, studioMappings) = imageCollector.mergeImages(imagesS, module)
+        val (studioImages, studioMappings, studioExpUIImages) = imageCollector.mergeImages(imagesS, module)
 
         return listOf(
           IconClassInfo(packageName, "AndroidIcons", sourceRoot.resolve("icons/AndroidIcons.java"), composeSourceRoot.resolve("icons/AndroidIconsCompose.java"), imagesA),
-          IconClassInfo(packageName, "StudioIcons", sourceRoot.resolve("icons/StudioIcons.java"), composeSourceRoot.resolve("icons/StudioIconsCompose.java"), studioImages, studioMappings),
+          IconClassInfo(packageName, "StudioIcons", sourceRoot.resolve("icons/StudioIcons.java"), composeSourceRoot.resolve("icons/StudioIconsCompose.java"), studioImages, studioMappings, studioExpUIImages),
           IconClassInfo(packageName, "StudioIllustrations", sourceRoot.resolve("icons/StudioIllustrations.java"), composeSourceRoot.resolve("icons/StudioIllustrationsCompose.java"), imagesI),
         )
       }
@@ -182,8 +211,8 @@ open class IconsClassGenerator(
         val jewelOutFile = targetRoot.resolve("${className}Keys.java")
         // the descriptor class name is derived from the icon class name (see `amendIconClassName`); it lives in the same package/root
         val kotlinOutFile = targetRoot.resolve("$kotlinClassName.kt")
-        val (allImages, mappings) = imageCollector.mergeImages(images, module)
-        val info = IconClassInfo(packageName = packageName, className = className, outFile = outFile, jewelOutFile = jewelOutFile, images = allImages, mappings = mappings, isInternal = className.contains("Impl"), kotlinOutFile = kotlinOutFile, kotlinPackageName = packageName, kotlinClassName = kotlinClassName)
+        val (allImages, mappings, expUIImages) = imageCollector.mergeImages(images, module)
+        val info = IconClassInfo(packageName = packageName, className = className, outFile = outFile, jewelOutFile = jewelOutFile, images = allImages, mappings = mappings, expUIImages = expUIImages, isInternal = className.contains("Impl"), kotlinOutFile = kotlinOutFile, kotlinPackageName = packageName, kotlinClassName = kotlinClassName)
         return transformIconClassInfo(info, module)
       }
     }
@@ -380,7 +409,7 @@ open class IconsClassGenerator(
     iconClassSpecificsGenerator.appendTopLevelStatements(this, result, info, images)
 
     val inners = StringBuilder()
-    processIcons(images, info.mappings, inners, depth = 0, iconClassSpecificsGenerator, realClassName)
+    processIcons(images, info, inners, depth = 0, iconClassSpecificsGenerator, realClassName)
     if (inners.isEmpty()) {
       return null
     }
@@ -392,7 +421,7 @@ open class IconsClassGenerator(
 
   private fun processIcons(
     images: Collection<ImageInfo>,
-    mappings: Map<String, String>?,
+    info: IconClassInfo,
     result: StringBuilder,
     depth: Int,
     iconClassSpecificsGenerator: IconClassSpecificsGenerator,
@@ -432,7 +461,7 @@ open class IconsClassGenerator(
         val oldLength = result.length
         val className = className(key)
         if (isInlineClass(className) || group.firstOrNull()?.flat == true) {
-          processIcons(group, mappings, result, depth + 1, iconClassSpecificsGenerator, topLevelClass)
+          processIcons(group, info, result, depth + 1, iconClassSpecificsGenerator, topLevelClass)
         }
         else {
           // if first in block, do not add yet another extra newline
@@ -441,7 +470,7 @@ open class IconsClassGenerator(
           }
           iconClassSpecificsGenerator.appendNestedTypeDeclaration(this, result, className, level)
           val lengthBeforeBody = result.length
-          processIcons(group, mappings, result, depth + 1, iconClassSpecificsGenerator, topLevelClass)
+          processIcons(group, info, result, depth + 1, iconClassSpecificsGenerator, topLevelClass)
           if (lengthBeforeBody == result.length) {
             result.setLength(oldLength)
           }
@@ -458,7 +487,7 @@ open class IconsClassGenerator(
           innerClassWasBefore = false
           result.append('\n')
         }
-        appendImage(image, mappings, result, level, hasher, iconClassSpecificsGenerator, topLevelClass)
+        appendImage(image, info, result, level, hasher, iconClassSpecificsGenerator, topLevelClass)
       }
     }
   }
@@ -468,7 +497,7 @@ open class IconsClassGenerator(
 
   private fun appendImage(
     image: ImageInfo,
-    mappings: Map<String, String>?,
+    info: IconClassInfo,
     result: StringBuilder,
     depth: Int,
     hasher: IconHasher,
@@ -518,12 +547,14 @@ open class IconsClassGenerator(
 
     var javaDoc: String
     var key: Int
+    var flags = image.getFlags()
     try {
       if (file.toString().endsWith(".svg")) {
         // don't mask any exception for svg file
         val data = loadAndNormalizeSvgFile(physicalImageFile).toByteArray()
         val size = getSvgDocumentSize(data = data)
         key = hasher.hash(data, file.fileName.toString())
+        flags = flags or getCustomVersionFlags(physicalImageFile)
         javaDoc = "/** ${size.width.toInt()}x${size.height.toInt()} */ "
       }
       else {
@@ -541,12 +572,53 @@ open class IconsClassGenerator(
       key = 0
     }
 
-    iconClassSpecificsGenerator.appendIconProperty(this, result, topLevelClass, javaDoc, image, iconName, key, mappings, level)
+    val expUIData = info.getExpUIImage(image)?.let { getExpUIImageData(expUIImage = it, hasher = hasher) }
+    iconClassSpecificsGenerator.appendIconProperty(this, result, topLevelClass, javaDoc, image, iconName, key, flags,
+                                                   info.mappings, expUIData, level)
 
     val oldName = deprecatedIconFieldNameMap[iconName]
     if (oldName != null) {
       iconClassSpecificsGenerator.appendDeprecatedIconPropertyMapping(this, result, javaDoc, oldName, iconName, level)
     }
+  }
+
+  private fun getExpUIImageData(expUIImage: ImageInfo, hasher: IconHasher): ExpUIImageData {
+    val file = checkNotNull(expUIImage.basicFile)
+    // don't mask any exception for svg file
+    val physicalFile = expUIImage.resolvePhysicalFile(file)
+    val data = loadAndNormalizeSvgFile(physicalFile).toByteArray()
+    return ExpUIImageData(cacheKey = hasher.hash(data, file.fileName.toString()),
+                          flags = expUIImage.getFlags() or getCustomVersionFlags(physicalFile))
+  }
+
+  /**
+   * Returns the custom version flags of the [file] SVG image, such as [ImageDescriptor.HAS_20x20] for `name@20x20.svg` next to `name.svg`.
+   * Returns 0 if the flags cannot describe a custom version, so that the runtime looks for the versions by their path.
+   */
+  private fun getCustomVersionFlags(file: Path): Int {
+    val directory = file.parent ?: return 0
+    val fileNames = directoryFileNames.computeIfAbsent(directory) {
+      Files.newDirectoryStream(it).use { stream -> stream.mapTo(HashSet()) { entry -> entry.fileName.toString() } }
+    }
+
+    val name = file.fileName.toString().removeSuffix(".svg")
+    var result = ImageDescriptor.HAS_CUSTOM_VERSION_DATA
+    for (version in CUSTOM_VERSIONS) {
+      val versionName = "$name@${version.size}x${version.size}"
+      val hasVersion = fileNames.contains("$versionName.svg")
+      val hasDarkVersion = fileNames.contains("${versionName}_dark.svg")
+      // the runtime selects only the file of a custom version and its dark twin
+      if ((hasDarkVersion && !hasVersion) || UNSUPPORTED_CUSTOM_VERSION_SUFFIXES.any { fileNames.contains("$versionName$it.svg") }) {
+        return 0
+      }
+      if (hasVersion) {
+        result = result or version.flag
+      }
+      if (hasDarkVersion) {
+        result = result or version.darkFlag
+      }
+    }
+    return result
   }
 
   internal fun appendExpUIPath(imagePathCodeParameter: String, mappings: Map<String, String>?): String {
@@ -734,7 +806,9 @@ open class IconsClassGenerator(
 
           builder.append(line, start, end)
           // if tag is not closed, space must be added to ensure that code on the next line is separated from the previous line of code
-          if (builder[end - 1] != '>') {
+          // `end - 1` is an index in the line, not in the builder, and the existing cache keys depend on it
+          val lastChar = if (end - 1 < builder.length) builder[end - 1] else builder[builder.length - 1]
+          if (lastChar != '>') {
             builder.append(' ')
           }
           break
@@ -769,16 +843,33 @@ open class IconsClassGenerator(
 
 }
 
+private class CustomVersion(@JvmField val size: Int, @JvmField val flag: Int, @JvmField val darkFlag: Int)
+
+// the sizes that have flags in ImageDescriptor
+private val CUSTOM_VERSIONS = listOf(
+  CustomVersion(size = 20, flag = ImageDescriptor.HAS_20x20, darkFlag = ImageDescriptor.HAS_20x20_DARK),
+  CustomVersion(size = 14, flag = ImageDescriptor.HAS_14x14, darkFlag = ImageDescriptor.HAS_14x14_DARK),
+)
+
+// the variants of a custom version that the flags cannot describe
+private val UNSUPPORTED_CUSTOM_VERSION_SUFFIXES = listOf("@2x", "@2x_dark", "_dark@2x", "_stroke")
+
 private class IconHasher(expectedSize: Int) {
   private val hashStream = Hashing.komihash5_0().hashStream()
-  private val uniqueGuard = IntOpenHashSet(expectedSize)
+  private val uniqueGuard = Int2ObjectOpenHashMap<HashedImage>(expectedSize)
 
   // grid-layout.svg duplicates grid-view.svg, but grid-layout_dark.svg differs from grid-view_dark.svg
   // so, add filename to image id to support such a scenario
   fun hash(data: ByteArray, fileName: String): Int {
     val hash = hashStream.reset().putByteArray(data).putString(fileName).asInt
-    check(uniqueGuard.add(hash)) { "uniqueGuard check failed: $fileName | $hash" }
+    // several icons can share one New UI image, so the same file name and data can come again
+    val previous = uniqueGuard.putIfAbsent(hash, HashedImage(fileName = fileName, data = data))
+    check(previous == null || (previous.fileName == fileName && previous.data.contentEquals(data))) {
+      "uniqueGuard check failed: $fileName | $hash"
+    }
     return hash
   }
 }
+
+private class HashedImage(@JvmField val fileName: String, @JvmField val data: ByteArray)
 

@@ -30,6 +30,17 @@ private const val COMPATIBILITY_RESOURCES_DIR_NAME = "compatibilityResources"
 
 private val EMPTY_IMAGE_FLAGS = ImageFlags(used = false, flat = false, deprecation = null)
 
+/**
+ * [expUIImages] maps a New UI path of [mappings] to its image. It holds only the images of the module.
+ */
+@ApiStatus.Internal
+@JvmRecord
+data class MergedImages(
+  @JvmField val images: Collection<ImageInfo>,
+  @JvmField val mappings: Map<String, String>,
+  @JvmField val expUIImages: Map<String, ImageInfo>,
+)
+
 @ApiStatus.Internal
 class ImageInfo(
   @JvmField val id: String,
@@ -437,7 +448,7 @@ class ImageCollector(
     }
   }
 
-  fun mergeImages(images: Collection<ImageInfo>, module: JpsModule): Pair<Collection<ImageInfo>, Map<String, String>> {
+  fun mergeImages(images: Collection<ImageInfo>, module: JpsModule): MergedImages {
     val mappings = getMappings()
 
     if (mappings.isEmpty() && mergeRoots.isNotEmpty()) {
@@ -483,9 +494,30 @@ class ImageCollector(
         }
       }
 
-      return allImages to mappings
+      return MergedImages(images = allImages, mappings = mappings, expUIImages = collectExpUIImages(images, mappings))
     }
-    return images to mappings
+    return MergedImages(images = images, mappings = mappings, expUIImages = collectExpUIImages(images, mappings))
+  }
+
+  private fun collectExpUIImages(images: Collection<ImageInfo>, mappings: Map<String, String>): Map<String, ImageInfo> {
+    if (mappings.isEmpty()) {
+      return emptyMap()
+    }
+
+    val expUIPaths = HashSet(mappings.values)
+    val result = HashMap<String, ImageInfo>()
+    for (image in images) {
+      // the code parameter of a deprecated image with a replacement is the path of another image
+      if (image.basicFile == null || image.deprecation?.replacement != null) {
+        continue
+      }
+
+      val path = image.sourceCodeParameterName
+      if (expUIPaths.contains(path)) {
+        result.put(path, image)
+      }
+    }
+    return result
   }
 
   private fun getMappings(): HashMap<String, String> {

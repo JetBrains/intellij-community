@@ -30,9 +30,16 @@ internal object SwingIconClassSpecificsGenerator : IconClassSpecificsGenerator {
       generator.append(result, "}", 1)
     }
 
-    if (!info.mappings.isNullOrEmpty() && info.images.find { info.mappings.containsKey(it.sourceCodeParameterName) } != null) {
+    if (!info.mappings.isNullOrEmpty() &&
+        info.images.find { info.mappings.containsKey(it.sourceCodeParameterName) && info.getExpUIImage(it) == null } != null) {
       generator.append(result, "private static @NotNull Icon load(@NotNull String expUIPath, @NotNull String path, int cacheKey, int flags) {", 1)
       generator.append(result, "return ${ICON_MANAGER_CODE}.loadRasterizedIcon(path, expUIPath, ${info.className}.class.getClassLoader(), cacheKey, flags);", 2)
+      generator.append(result, "}", 1)
+    }
+
+    if (info.images.find { info.getExpUIImage(it) != null } != null) {
+      generator.append(result, "private static @NotNull Icon load(@NotNull String expUIPath, int expUICacheKey, int expUIFlags, @NotNull String path, int cacheKey, int flags) {", 1)
+      generator.append(result, "return ${ICON_MANAGER_CODE}.loadRasterizedIcon(path, expUIPath, ${info.className}.class.getClassLoader(), cacheKey, flags, expUICacheKey, expUIFlags);", 2)
       generator.append(result, "}", 1)
     }
 
@@ -49,11 +56,13 @@ internal object SwingIconClassSpecificsGenerator : IconClassSpecificsGenerator {
     generator.append(result, "${javaDoc}public static final @Deprecated @NotNull Icon $oldName = $iconName;", level)
   }
 
-  override fun appendIconProperty(generator: IconsClassGenerator, result: StringBuilder, topLevelClass: String, javaDoc: String, image: ImageInfo, iconName: CharSequence, key: Int, mappings: Map<String, String>?, level: Int) {
+  override fun appendIconProperty(generator: IconsClassGenerator, result: StringBuilder, topLevelClass: String, javaDoc: String, image: ImageInfo, iconName: CharSequence, key: Int, flags: Int, mappings: Map<String, String>?, expUIData: ExpUIImageData?, level: Int) {
     val imagePathCodeParameter = image.sourceCodeParameterName
+    val expUIArguments = generator.appendExpUIPath(imagePathCodeParameter, mappings) +
+                         (if (expUIData == null) "" else "${expUIData.cacheKey}, ${expUIData.flags}, ")
     generator.append(
       result, "${javaDoc}public static final @NotNull Icon $iconName = " +
-              "load(${generator.appendExpUIPath(imagePathCodeParameter, mappings)}\"$imagePathCodeParameter\", $key, ${image.getFlags()});", level
+              "load($expUIArguments\"$imagePathCodeParameter\", $key, $flags);", level
     )
   }
 
