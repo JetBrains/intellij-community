@@ -47,7 +47,9 @@ jvm_library(
         "//platform/core-api:core",
         "//libraries/kotlin/reflect",
         "//libraries/kotlinx/collections-immutable:libraries-kotlinx-collections-immutable",
-        "//libraries/kotlinc/kotlin-compiler-common:libraries-kotlinc-kotlin-compiler-common",
+        "//libraries/kotlinc/kotlin-analysis-api-implementation:libraries-kotlinc-kotlin-analysis-api-implementation",
+        "//libraries/kotlinc/kotlin-build-common:libraries-kotlinc-kotlin-build-common",
+        "//libraries/kotlinc/kotlin-daemon-client:libraries-kotlinc-kotlin-daemon-client",
     ],
     deps = [
         # do not sort,

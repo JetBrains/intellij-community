@@ -78,7 +78,7 @@ jvm_library(
         "//platform/workspace/storage",
         "//platform/backend/workspace",
         "//platform/projectModel-impl",
-        "//libraries/kotlinc/kotlin-compiler-common:libraries-kotlinc-kotlin-compiler-common",
+        "//libraries/kotlinc/kotlin-analysis-api-syntax-surface:libraries-kotlinc-kotlin-analysis-api-syntax-surface",
     ],
 )
 ### auto-generated section `build intellij.devkit.gradle` end

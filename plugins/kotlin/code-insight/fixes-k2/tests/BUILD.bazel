@@ -36,7 +36,7 @@ jvm_library(
         "//java/testFramework",
         "//java/java-psi-api:psi",
         "@lib//:kotlinc-kotlin-compiler-tests",
-        "//libraries/kotlinc/kotlin-compiler-common:libraries-kotlinc-kotlin-compiler-common",
+        "//libraries/kotlinc/kotlin-analysis-api-syntax-surface:libraries-kotlinc-kotlin-analysis-api-syntax-surface",
         "//platform/analysis-api:analysis",
         "//platform/core-api:core",
         "//platform/lang-core",

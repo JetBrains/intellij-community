@@ -27,7 +27,6 @@ jvm_library(
         "//platform/editor-ui-api:editor-ui",
         "//platform/platform-impl:ide-impl",
         "//platform/analysis-api:analysis",
-        "//libraries/kotlinc/kotlin-compiler-common:libraries-kotlinc-kotlin-compiler-common",
         "//plugins/kotlin/formatter",
         "//platform/testFramework",
         "//plugins/kotlin/features-trainer",

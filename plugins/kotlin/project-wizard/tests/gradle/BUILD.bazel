@@ -57,7 +57,6 @@ jvm_library(
     deps = [
         # do not sort,
         "@lib//:kotlin-stdlib",
-        "//libraries/kotlinc/kotlin-compiler-common:libraries-kotlinc-kotlin-compiler-common",
         "@lib//:kotlinc-kotlin-compiler-tests",
         "//libraries/kotlin/reflect",
         "//libraries/junit4",
@@ -106,7 +105,6 @@ jvm_library(
         "//libraries/kotlinc/kotlin-scripting-compiler-impl:libraries-kotlinc-kotlin-scripting-compiler-impl",
         "//plugins/kotlin/base/scripting/scripting",
         "//platform/backend/observation",
-        "//libraries/kotlinc/analysis-api:libraries-kotlinc-analysis-api",
         "//libraries/kotlin/tooling-core:libraries-kotlin-tooling-core",
         "//platform/backend/workspace",
         "//platform/workspace/storage",

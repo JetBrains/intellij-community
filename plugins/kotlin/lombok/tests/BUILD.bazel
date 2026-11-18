@@ -59,7 +59,7 @@ jvm_library(
         "//plugins/kotlin/base/plugin",
         "//java/openapi:java",
         "//plugins/maven/testFramework",
-        "//libraries/kotlinc/kotlin-compiler-common:libraries-kotlinc-kotlin-compiler-common",
+        "//libraries/kotlinc/kotlin-analysis-api-syntax-surface:libraries-kotlinc-kotlin-analysis-api-syntax-surface",
         "@lib//:kotlinc-kotlin-compiler-tests",
         "//plugins/kotlin/project-configuration",
         "//plugins/kotlin/intellij.kotlin.base.test:base-test_test_lib",

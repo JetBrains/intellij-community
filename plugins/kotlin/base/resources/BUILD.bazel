@@ -61,8 +61,8 @@ jvm_library(
     ],
     deps = [
         # do not sort,
+        "//libraries/kotlinc/kotlin-analysis-api-syntax-surface:libraries-kotlinc-kotlin-analysis-api-syntax-surface",
         "@lib//:kotlin-stdlib",
-        "//libraries/kotlinc/kotlin-compiler-common:libraries-kotlinc-kotlin-compiler-common",
         "//platform/core-api:core",
         "//platform/util",
         "//platform/lang-impl",

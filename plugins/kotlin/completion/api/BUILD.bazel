@@ -51,7 +51,7 @@ jvm_library(
         "//platform/core-impl",
         "//platform/projectModel-impl",
         "//libraries/kotlinx/serialization/core",
-        "//libraries/kotlinc/kotlin-compiler-common:libraries-kotlinc-kotlin-compiler-common",
+        "//libraries/kotlinc/kotlin-analysis-api-syntax-surface:libraries-kotlinc-kotlin-analysis-api-syntax-surface",
         "//libraries/jetbrains/annotations",
         "//platform/util",
         "//platform/lang-impl",

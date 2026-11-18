@@ -49,7 +49,7 @@ jvm_library(
     deps = [
         # do not sort,
         "@lib//:kotlin-stdlib",
-        "//libraries/kotlinc/kotlin-compiler-common:libraries-kotlinc-kotlin-compiler-common",
+        "//libraries/kotlinc/kotlin-analysis-api-implementation:libraries-kotlinc-kotlin-analysis-api-implementation",
         "@lib//:kotlinc-kotlin-compiler-tests",
         "//java/debugger/jb-jdi:java-debugger-libraries-jb-jdi",
         "//platform/core-ui",

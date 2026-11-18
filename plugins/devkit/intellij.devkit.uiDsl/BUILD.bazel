@@ -39,7 +39,7 @@ jvm_library(
         "//platform/projectModel-api:projectModel",
         "//platform/analysis-api:analysis",
         "//java/java-psi-api:psi",
-        "//libraries/kotlinc/kotlin-compiler-common:libraries-kotlinc-kotlin-compiler-common",
+        "//libraries/kotlinc/kotlin-analysis-api-syntax-surface:libraries-kotlinc-kotlin-analysis-api-syntax-surface",
         "//platform/util:util-ui",
         "//platform/platform-impl/concurrency",
     ],

@@ -26,7 +26,6 @@ jvm_library(
     deps = [
         # do not sort,
         "@lib//:kotlin-stdlib",
-        "//libraries/kotlinc/kotlin-compiler-common:libraries-kotlinc-kotlin-compiler-common",
         "@lib//:kotlinc-kotlin-compiler-tests",
         "//plugins/kotlin/util/test-generator-api:test-generator-api_test_lib",
         "//plugins/kotlin/util/test-generator-fir:test-generator-fir_test_lib",

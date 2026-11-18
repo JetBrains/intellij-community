@@ -50,7 +50,7 @@ jvm_library(
         "//platform/util",
         "//platform/platform-util-io:ide-util-io",
         "//libraries/kotlinx/coroutines/core",
-        "//libraries/kotlinc/kotlin-compiler-common:libraries-kotlinc-kotlin-compiler-common",
+        "//libraries/kotlinc/kotlin-analysis-api-surface:libraries-kotlinc-kotlin-analysis-api-surface",
     ],
 )
 ### auto-generated section `build intellij.kotlin.ide.kotlinc` end
@@ -98,7 +98,7 @@ jvm_library(
     deps = [
         # do not sort,
         "@lib//:kotlin-stdlib",
-        "//libraries/kotlinc/kotlin-compiler-common:libraries-kotlinc-kotlin-compiler-common",
+        "//libraries/kotlinc/kotlin-analysis-api-surface:libraries-kotlinc-kotlin-analysis-api-surface",
         "//libraries/junit6",
         "//libraries/junit6-jupiter",
     ],

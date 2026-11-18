@@ -46,7 +46,6 @@ jvm_library(
         "//platform/core-api:core",
         "//platform/core-impl",
         "//libraries/junit4",
-        "//libraries/kotlinc/kotlin-compiler-common:libraries-kotlinc-kotlin-compiler-common",
         "//libraries/kotlin/test:libraries-kotlinTest",
         "//uast/uast-common:uast",
         "//uast/testFramework",

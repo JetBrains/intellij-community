@@ -36,8 +36,8 @@ jvm_library(
     runtime_deps = ["//plugins/kotlin:kotlin-plugin-community-main"],
     deps = [
         # do not sort,
-        "//libraries/kotlinc/analysis-api:libraries-kotlinc-analysis-api",
-        "//libraries/kotlinc/kotlin-compiler-common:libraries-kotlinc-kotlin-compiler-common",
+        "//libraries/kotlinc/kotlin-analysis-api-syntax-surface:libraries-kotlinc-kotlin-analysis-api-syntax-surface",
+        "//libraries/kotlinc/kotlin-analysis-api-surface:libraries-kotlinc-kotlin-analysis-api-surface",
         "//libraries/opentest4j",
         "//java/java-runtime:rt",
         "//plugins/kotlin/test-framework",

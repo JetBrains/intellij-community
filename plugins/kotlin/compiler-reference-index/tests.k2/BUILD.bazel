@@ -52,7 +52,8 @@ jvm_library(
     deps = [
         # do not sort,
         "@lib//:kotlin-stdlib",
-        "//libraries/kotlinc/kotlin-compiler-common:libraries-kotlinc-kotlin-compiler-common",
+        "//libraries/kotlinc/kotlin-analysis-api-syntax-surface:libraries-kotlinc-kotlin-analysis-api-syntax-surface",
+        "@lib//:kotlinc-kotlin-build-tools-api",
         "//plugins/kotlin/jps/util/runtime",
         "//plugins/kotlin/compiler-reference-index",
         "//plugins/kotlin/base/compiler-configuration",

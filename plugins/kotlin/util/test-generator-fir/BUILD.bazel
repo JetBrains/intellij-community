@@ -34,7 +34,6 @@ jvm_library(
         # do not sort,
         "@lib//:kotlin-stdlib",
         "//libraries/kotlin/reflect",
-        "//libraries/kotlinc/kotlin-compiler-common:libraries-kotlinc-kotlin-compiler-common",
         "@lib//:kotlinc-kotlin-compiler-tests",
         "//java/testFramework",
         "@lib//:kotlinc-kotlin-build-common-tests",

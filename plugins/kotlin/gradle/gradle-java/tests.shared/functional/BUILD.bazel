@@ -61,8 +61,6 @@ jvm_library(
         "//java/execution/impl",
         "//platform/smRunner",
         "//plugins/kotlin/references",
-        "//libraries/kotlinc/kotlin-compiler-common:libraries-kotlinc-kotlin-compiler-common",
-        "//libraries/kotlinc/analysis-api:libraries-kotlinc-analysis-api",
         "//platform/workspace/storage",
         "//plugins/kotlin/tests-common:common-testFramework",
         "//plugins/kotlin/test-framework",

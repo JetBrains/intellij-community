@@ -35,7 +35,7 @@ jvm_library(
         "//platform/core-impl",
         "//platform/projectModel-api:projectModel",
         "//java/java-psi-api:psi",
-        "//libraries/kotlinc/kotlin-compiler-common:libraries-kotlinc-kotlin-compiler-common",
+        "//libraries/kotlinc/kotlin-analysis-api-syntax-surface:libraries-kotlinc-kotlin-analysis-api-syntax-surface",
     ],
 )
 ### auto-generated section `build intellij.dotenv.kotlin` end

@@ -29,8 +29,8 @@ jvm_library(
         "//platform/platform-api:ide",
         "//platform/util:util-ui",
         "//java/java-psi-api:psi",
-        "//libraries/kotlinc/analysis-api:libraries-kotlinc-analysis-api",
-        "//libraries/kotlinc/kotlin-compiler-common:libraries-kotlinc-kotlin-compiler-common",
+        "//libraries/kotlinc/kotlin-analysis-api-surface:libraries-kotlinc-kotlin-analysis-api-surface",
+        "//libraries/kotlinc/kotlin-analysis-api-syntax-surface:libraries-kotlinc-kotlin-analysis-api-syntax-surface",
     ],
 )
 ### auto-generated section `build intellij.kotlin.dev` end

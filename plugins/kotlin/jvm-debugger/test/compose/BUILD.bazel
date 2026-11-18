@@ -73,7 +73,6 @@ jvm_library(
         "//platform/lang-core",
         "//plugins/kotlin/base/plugin",
         "//java/testFramework",
-        "//libraries/kotlinc/kotlin-compiler-common:libraries-kotlinc-kotlin-compiler-common",
         "//android/compose-ide-plugin",
         "//java/debugger/impl",
         "//libraries/kotlinc/compose-compiler-plugin:libraries-kotlinc-compose-compiler-plugin",

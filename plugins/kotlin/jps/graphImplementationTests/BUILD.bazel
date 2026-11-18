@@ -60,7 +60,6 @@ jvm_library(
         "//plugins/kotlin/test-framework",
         "//platform/testFramework",
         "//plugins/kotlin/base/plugin",
-        "//libraries/kotlinc/kotlin-compiler-common:libraries-kotlinc-kotlin-compiler-common",
         "//plugins/devkit/jps-plugin:jps",
         "//java/testFramework",
         "//jps/model-api:model",

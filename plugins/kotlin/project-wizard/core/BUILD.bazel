@@ -80,7 +80,6 @@ jvm_library(
         "//java/idea-ui:ui",
         "//platform/platform-impl:ide-impl",
         "//platform/ide-core",
-        "//libraries/kotlinc/kotlin-compiler-common:libraries-kotlinc-kotlin-compiler-common",
         "//java/java-impl:impl",
         "//plugins/kotlin/project-configuration",
         "//plugins/kotlin/base/project-structure",

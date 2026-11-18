@@ -51,7 +51,6 @@ jvm_library(
         # do not sort,
         "@lib//:kotlin-stdlib",
         "//plugins/kotlin/jps/util/runtime",
-        "//libraries/kotlinc/kotlin-compiler-common:libraries-kotlinc-kotlin-compiler-common",
         "//platform/lang-core",
         "//platform/projectModel-api:projectModel",
         "//platform/util",

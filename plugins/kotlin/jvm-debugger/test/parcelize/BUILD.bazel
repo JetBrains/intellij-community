@@ -59,7 +59,6 @@ jvm_library(
         "//plugins/kotlin/base/plugin",
         "//java/openapi:java",
         "//java/testFramework",
-        "//libraries/kotlinc/kotlin-compiler-common:libraries-kotlinc-kotlin-compiler-common",
         "//plugins/kotlin/jvm-debugger/test/parcelize/testFramework",
         "//libraries/junit4",
         "//platform/scratch/plugin",

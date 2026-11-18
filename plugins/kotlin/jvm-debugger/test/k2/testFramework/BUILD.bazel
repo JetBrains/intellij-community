@@ -16,7 +16,8 @@ jvm_library(
     visibility = ["//visibility:public"],
     deps = [
         # do not sort,
-        "//libraries/kotlinc/kotlin-compiler-common:libraries-kotlinc-kotlin-compiler-common",
+        "//libraries/kotlinc/kotlin-analysis-api-surface:libraries-kotlinc-kotlin-analysis-api-surface",
+        "//libraries/kotlinc/kotlin-analysis-api-implementation:libraries-kotlinc-kotlin-analysis-api-implementation",
         "//java/testFramework",
         "//plugins/kotlin/base/plugin",
         "//plugins/kotlin/tests-common:common-testFramework",
@@ -27,7 +28,6 @@ jvm_library(
         "//platform/testFramework",
         "//plugins/kotlin/base/testFramework",
         "//plugins/kotlin/jvm-debugger/testFramework",
-        "//libraries/kotlinc/analysis-api:libraries-kotlinc-analysis-api",
         "//libraries/junit4",
     ],
 )

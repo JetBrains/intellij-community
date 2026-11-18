@@ -59,7 +59,6 @@ jvm_library(
     deps = [
         # do not sort,
         "@lib//:kotlin-stdlib",
-        "//libraries/kotlinc/kotlin-compiler-common:libraries-kotlinc-kotlin-compiler-common",
         "//plugins/kotlin/compiler-reference-index",
         "//plugins/kotlin/compiler-reference-index/maven",
         "//plugins/maven",

@@ -65,7 +65,7 @@ jvm_library(
         "//platform/editor-ui-api:editor-ui",
         "//platform/platform-impl:ide-impl",
         "//platform/ide-core",
-        "//libraries/kotlinc/kotlin-compiler-common:libraries-kotlinc-kotlin-compiler-common",
+        "//libraries/kotlinc/kotlin-analysis-api-syntax-surface:libraries-kotlinc-kotlin-analysis-api-syntax-surface",
         "//plugins/kotlin/base/facet",
         "//plugins/kotlin/formatter",
         "//plugins/kotlin/project-configuration",

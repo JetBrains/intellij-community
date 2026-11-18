@@ -52,7 +52,6 @@ jvm_library(
         "//plugins/kotlin/tests-common:common-testFramework",
         "//plugins/kotlin/test-framework",
         "@lib//:kotlinc-kotlin-compiler-tests",
-        "//libraries/kotlinc/kotlin-compiler-common:libraries-kotlinc-kotlin-compiler-common",
         "//platform/projectModel-api:projectModel",
         "//platform/core-api:core",
         "//platform/util",

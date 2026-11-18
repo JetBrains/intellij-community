@@ -25,7 +25,6 @@ jvm_library(
         # do not sort,
         "//platform/core-api:core",
         "@lib//:kotlin-stdlib",
-        "//libraries/kotlinc/kotlin-compiler-common:libraries-kotlinc-kotlin-compiler-common",
         "//plugins/kotlin/native",
         "//plugins/kotlin/jps/util/runtime",
         "//plugins/kotlin/tests-common:common-testFramework",

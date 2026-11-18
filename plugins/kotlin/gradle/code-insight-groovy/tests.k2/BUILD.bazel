@@ -55,7 +55,6 @@ jvm_library(
         "@lib//:kotlin-stdlib",
         "//platform/core-api:core",
         "//platform/editor-ui-api:editor-ui",
-        "//libraries/kotlinc/kotlin-compiler-common:libraries-kotlinc-kotlin-compiler-common",
         "//plugins/kotlin/test-framework",
         "//plugins/kotlin/tests-common:common-testFramework",
         "//platform/testFramework",

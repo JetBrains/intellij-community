@@ -24,7 +24,7 @@ jvm_library(
     deps = [
         # do not sort,
         "//libraries/junit4",
-        "//libraries/kotlinc/kotlin-compiler-common:libraries-kotlinc-kotlin-compiler-common",
+        "//libraries/kotlinc/kotlin-analysis-api-syntax-surface:libraries-kotlinc-kotlin-analysis-api-syntax-surface",
         "//libraries/kotlin/test:libraries-kotlinTest",
         "//platform/core-api:core",
         "//platform/core-impl",

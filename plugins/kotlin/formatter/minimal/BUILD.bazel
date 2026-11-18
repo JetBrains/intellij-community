@@ -68,7 +68,7 @@ jvm_library(
         "//platform/ide-core",
         "//platform/util:util-ui",
         "//platform/projectModel-api:projectModel",
-        "//libraries/kotlinc/kotlin-compiler-common:libraries-kotlinc-kotlin-compiler-common",
+        "//libraries/kotlinc/kotlin-analysis-api-syntax-surface:libraries-kotlinc-kotlin-analysis-api-syntax-surface",
         "//platform/lang-impl",
         "//platform/util/jdom",
         "//plugins/kotlin/base/resources:kotlin-base-resources",

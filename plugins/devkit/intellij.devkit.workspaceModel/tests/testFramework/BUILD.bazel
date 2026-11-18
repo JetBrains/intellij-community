@@ -44,7 +44,8 @@ jvm_library(
         "//libraries/junit6",
         "//jps/model-serialization",
         "//plugins/kotlin/jps/util/runtime",
-        "//libraries/kotlinc/kotlin-compiler-common:libraries-kotlinc-kotlin-compiler-common",
+        "//libraries/kotlinc/kotlin-analysis-api-surface:libraries-kotlinc-kotlin-analysis-api-surface",
+        "//libraries/kotlinc/kotlin-analysis-api-implementation:libraries-kotlinc-kotlin-analysis-api-implementation",
         "@lib//:studio-platform-provided",
     ],
 )

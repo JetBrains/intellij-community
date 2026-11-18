@@ -18,8 +18,7 @@ jvm_library(
     runtime_deps = [
         # do not sort,
         "@lib//:libraries-kotlinc-kotlinx-serialization-compiler-plugin-kotlinc-kotlinx-serialization-compiler-plugin",
-        "//libraries/kotlinc/kotlin-compiler-common:libraries-kotlinc-kotlin-compiler-common",
-        "//libraries/kotlinc/kotlin-compiler-fir:libraries-kotlinc-kotlin-compiler-fir",
+        "//libraries/kotlinc/kotlin-analysis-api-implementation:libraries-kotlinc-kotlin-analysis-api-implementation",
     ],
 )
 ### auto-generated section `build intellij.libraries.kotlinc.kotlinx.serialization.compiler.plugin` end

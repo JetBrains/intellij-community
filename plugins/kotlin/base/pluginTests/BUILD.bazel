@@ -58,7 +58,6 @@ jvm_library(
         "//jps/model-api:model",
         "//jps/model-serialization",
         "//plugins/kotlin/jps/util/runtime",
-        "//libraries/kotlinc/kotlin-compiler-common:libraries-kotlinc-kotlin-compiler-common",
         "//platform/projectModel-api:projectModel",
     ],
 )
