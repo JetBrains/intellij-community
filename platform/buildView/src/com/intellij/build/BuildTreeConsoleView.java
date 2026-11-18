@@ -397,8 +397,6 @@ public final class BuildTreeConsoleView
       }
     });
 
-
-
     if (firstFailureNode[0] != null) {
       showErrorIfFirst(firstFailureNode[0]);
     }
