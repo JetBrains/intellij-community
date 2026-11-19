@@ -87,7 +87,6 @@ jvm_library(
         "//java/testFramework",
         "//platform/testFramework/junit5",
         "//libraries/junit6",
-        "@lib//:kotlinc-kotlin-compiler-cli",
         "@lib//:kotlinc-kotlin-compiler-tests",
         "//plugins/kotlin/base/util",
         "//plugins/kotlin/base/psi",

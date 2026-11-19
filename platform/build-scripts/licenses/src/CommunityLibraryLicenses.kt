@@ -1572,7 +1572,6 @@ val COMMUNITY_LICENSES_LIST: List<LibraryLicense> = listOf(
     jetbrainsLibrary("kotlinc.kotlin-build-tools-api-jps"),
     jetbrainsLibrary("kotlinc.kotlin-build-tools-cri-impl"),
     jetbrainsLibrary("kotlinc.kotlin-build-tools-impl"),
-    jetbrainsLibrary("kotlinc.kotlin-compiler-cli"),
     jetbrainsLibrary("kotlinc.kotlin-compiler-common"),
     jetbrainsLibrary("kotlinc.kotlin-compiler-fir"),
     jetbrainsLibrary("kotlinc.kotlin-compiler-ir"),

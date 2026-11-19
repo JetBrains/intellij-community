@@ -4159,20 +4159,6 @@ http_file(
 )
 
 http_file(
-    name = "org_jetbrains_kotlin-kotlin-compiler-cli-for-ide-2_5_20-dev-6958_http",
-    downloaded_file_path = "kotlin-compiler-cli-for-ide-2.5.20-dev-6958.jar",
-    sha256 = "f0eec635ec0728f049042a28aaa8340b278878d0754edae8669605a22a9d7180",
-    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-compiler-cli-for-ide/2.5.20-dev-6958/kotlin-compiler-cli-for-ide-2.5.20-dev-6958.jar",
-)
-
-http_file(
-    name = "org_jetbrains_kotlin-kotlin-compiler-cli-for-ide-2_5_20-dev-6958-sources_http",
-    downloaded_file_path = "kotlin-compiler-cli-for-ide-2.5.20-dev-6958-sources.jar",
-    sha256 = "2b5ba582cfe6160ad8e69a7679c80bb6691495d89b974f2de08de7f96621a483",
-    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-compiler-cli-for-ide/2.5.20-dev-6958/kotlin-compiler-cli-for-ide-2.5.20-dev-6958-sources.jar",
-)
-
-http_file(
     name = "org_jetbrains_kotlin-kotlin-compiler-tests-for-ide-2_5_20-dev-6958_http",
     downloaded_file_path = "kotlin-compiler-tests-for-ide-2.5.20-dev-6958.jar",
     sha256 = "6bf5a83ab6789f3b7fda0505a573e561e30c804261a2eb5d81065d3dfa6414e7",

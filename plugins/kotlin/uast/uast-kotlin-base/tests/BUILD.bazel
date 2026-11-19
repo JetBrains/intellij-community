@@ -41,7 +41,6 @@ jvm_library(
         "//uast/testFramework",
         "//plugins/kotlin/tests-common:common-testFramework",
         "//plugins/kotlin/test-framework",
-        "@lib//:kotlinc-kotlin-compiler-cli",
         "@lib//:kotlinc-kotlin-compiler-tests",
         "//plugins/kotlin/base/plugin",
         "//uast/uast-java:java-uast",

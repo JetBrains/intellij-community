@@ -5353,28 +5353,6 @@ java_library(
 )
 
 copy_file(
-    name = "org.jetbrains.kotlin/kotlin-compiler-cli-for-ide-2.5.20-dev-6958.jar_copy",
-    src = "@org_jetbrains_kotlin-kotlin-compiler-cli-for-ide-2_5_20-dev-6958_http//file",
-    out = "org.jetbrains.kotlin/kotlin-compiler-cli-for-ide-2.5.20-dev-6958.jar",
-    allow_symlink = True,
-    visibility = ["//visibility:public"],
-)
-
-jvm_import(
-    name = "kotlinc-kotlin-compiler-cli",
-    jar = "@org_jetbrains_kotlin-kotlin-compiler-cli-for-ide-2_5_20-dev-6958_http//file",
-    source_jar = "@org_jetbrains_kotlin-kotlin-compiler-cli-for-ide-2_5_20-dev-6958-sources_http//file",
-    visibility = ["//visibility:public"],
-)
-
-java_library(
-    name = "kotlinc-kotlin-compiler-cli-provided",
-    neverlink = True,
-    visibility = ["//visibility:public"],
-    exports = [":kotlinc-kotlin-compiler-cli"],
-)
-
-copy_file(
     name = "org.jetbrains.kotlin/kotlin-compiler-tests-for-ide-2.5.20-dev-6958.jar_copy",
     src = "@org_jetbrains_kotlin-kotlin-compiler-tests-for-ide-2_5_20-dev-6958_http//file",
     out = "org.jetbrains.kotlin/kotlin-compiler-tests-for-ide-2.5.20-dev-6958.jar",
