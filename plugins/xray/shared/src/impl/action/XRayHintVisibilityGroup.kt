@@ -1,19 +1,15 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
-package com.intellij.xray.frontend.impl.action
+package com.intellij.xray.shared.impl.action
 
 import com.intellij.codeInsight.hints.CodeVisionInlayHintSettingsKey
 import com.intellij.codeInsight.hints.DeclarativeInlayHintSettingsKey
-import com.intellij.codeInsight.hints.InlayGroup
 import com.intellij.codeInsight.hints.InlayHintSettingsKey
+import com.intellij.codeInsight.hints.InlayHintsRefresher
 import com.intellij.codeInsight.hints.LegacyInlayHintSettingsKey
 import com.intellij.codeInsight.hints.ParameterHintSettingsKey
 import com.intellij.codeInsight.hints.declarative.InlayHintsProvider.Companion.INLAY_PAYLOADS
 import com.intellij.codeInsight.hints.declarative.InlayHintsProvider.Companion.PROVIDER_ID
-import com.intellij.codeInsight.hints.declarative.InlayHintsProviderExtensionBean
 import com.intellij.codeInsight.hints.declarative.StringInlayActionPayload
-import com.intellij.codeInsight.hints.settings.language.ParameterInlayProviderSettingsModel
-import com.intellij.codeInsight.hints.settings.showInlaySettings
-import com.intellij.lang.Language
 import com.intellij.openapi.actionSystem.ActionGroup
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnAction
@@ -23,36 +19,18 @@ import com.intellij.openapi.actionSystem.Separator
 import com.intellij.openapi.actionSystem.ex.ActionUtil
 import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.DumbAwareAction
-import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.NlsActions
-import com.intellij.platform.ide.productMode.IdeProductMode
 import com.intellij.util.asSafely
 import com.intellij.xray.shared.api.InlayHintStage
 import com.intellij.xray.shared.api.XRayBundle
-import com.intellij.xray.frontend.impl.platform.XRAY_OPTION_ID_PAYLOAD
-import com.intellij.xray.frontend.impl.service.XRayModeService
 import com.intellij.xray.shared.api.stageVisibilitySummary
+import com.intellij.xray.shared.impl.platform.XRAY_OPTION_ID_PAYLOAD
+import com.intellij.xray.shared.impl.platform.hasOptions
 import com.intellij.xray.shared.impl.service.XRayStageStore
+import org.jetbrains.annotations.ApiStatus
 
-internal fun showSettingsFor(project: Project, key: InlayHintSettingsKey): Boolean = when (key) {
-  is ParameterHintSettingsKey ->
-    showInlaySettings(project, key.language) { it.id == ParameterInlayProviderSettingsModel.ID }
-  is LegacyInlayHintSettingsKey ->
-    key.language?.let { lang ->
-      showInlaySettings(project, lang) { it.id == key.providerId }
-    } ?: false
-  is DeclarativeInlayHintSettingsKey -> {
-    val language = InlayHintsProviderExtensionBean.EP.extensionList
-      .firstOrNull { it.requiredProviderId() == key.providerId }
-      ?.language?.let { Language.findLanguageByID(it) }
-    language?.let { showInlaySettings(project, it) { m -> m.id == key.providerId } } ?: false
-  }
-  is CodeVisionInlayHintSettingsKey -> showInlaySettings(project, Language.ANY) {
-    it.group == InlayGroup.CODE_VISION_GROUP_NEW && it.id == key.groupId
-  }
-}
-
-internal class XRayHintVisibilityGroup(
+@ApiStatus.Internal
+class XRayHintVisibilityGroup(
   private val key: InlayHintSettingsKey? = null
 ) : ActionGroup(), DumbAware {
 
@@ -72,16 +50,14 @@ internal class XRayHintVisibilityGroup(
     override fun actionPerformed(e: AnActionEvent) {
       val project = e.project ?: return
       val store = XRayStageStore.getInstanceOrNull() ?: return
-      val service = XRayModeService.getInstance()
 
       val previousStage = store.getStage(key)
 
       val editor = e.getData(CommonDataKeys.EDITOR)
 
       if (editor == null) {
-        if (IdeProductMode.isFrontend) return
         store.setStage(key, stage)
-        service.refreshAllHints()
+        InlayHintsRefresher.refreshAll(project, "X-Ray mode: stages changed")
         return
       }
 
@@ -101,9 +77,10 @@ internal class XRayHintVisibilityGroup(
       null -> {
         val providerId = event.getData(PROVIDER_ID) ?: return null
         val optionId = event.getData(INLAY_PAYLOADS)?.get(XRAY_OPTION_ID_PAYLOAD).asSafely<StringInlayActionPayload>()?.text
+        if (optionId == null && hasOptions(providerId)) return null
         DeclarativeInlayHintSettingsKey(providerId, optionId)
       }
-      is DeclarativeInlayHintSettingsKey -> key
+      is DeclarativeInlayHintSettingsKey -> key.takeUnless { (val providerId, val optionId) -> optionId == null && hasOptions(providerId) }
       is LegacyInlayHintSettingsKey -> key.copy(language = key.language ?: language)
       is CodeVisionInlayHintSettingsKey -> key
       is ParameterHintSettingsKey -> if (key.optionId == null) null else key
