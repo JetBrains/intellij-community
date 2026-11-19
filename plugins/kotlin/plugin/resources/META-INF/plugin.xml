@@ -177,7 +177,7 @@
     <module name="intellij.kotlin.base.compilerConfiguration.ui" required-if-available="intellij.platform.backend"/>
     <module name="intellij.kotlin.native" required-if-available="intellij.platform.backend"/>
     <module name="intellij.kotlin.base.platforms" required-if-available="intellij.platform.backend"/>
-    <module name="intellij.kotlin.jps.util.runtime" loading="embedded"/>
+    <module name="intellij.kotlin.jps.util.runtime" required-if-available="intellij.platform.backend"/>
     <module name="intellij.kotlin.builder.jps" required-if-available="intellij.platform.backend"/>
     <module name="intellij.kotlin.base.jps" required-if-available="intellij.platform.backend"/>
     <module name="intellij.kotlin.base.kdoc" required-if-available="intellij.platform.backend"/>
@@ -206,21 +206,21 @@
     <module name="intellij.libraries.kotlinc.kotlin.analysis.api.scripting.support" required-if-available="intellij.platform.backend"/>
     <module name="intellij.libraries.kotlinc.kotlin.build.common" required-if-available="intellij.platform.backend"/>
     <module name="intellij.libraries.kotlinc.kotlin.daemon.client" required-if-available="intellij.platform.backend"/>
-    <module name="intellij.libraries.kotlinc.kotlinx.serialization.compiler.plugin" loading="embedded"/>
-    <module name="intellij.libraries.kotlinc.scripting.compiler.plugin" loading="embedded"/>
-    <module name="intellij.libraries.kotlinc.assignment.compiler.plugin" loading="embedded"/>
-    <module name="intellij.libraries.kotlinc.allopen.compiler.plugin" loading="embedded"/>
-    <module name="intellij.libraries.kotlinc.noarg.compiler.plugin" loading="embedded"/>
-    <module name="intellij.libraries.kotlinc.sam.with.receiver.compiler.plugin" loading="embedded"/>
-    <module name="intellij.libraries.kotlinc.lombok.compiler.plugin" loading="embedded"/>
-    <module name="intellij.libraries.kotlinc.compose.compiler.plugin" loading="embedded"/>
-    <module name="intellij.libraries.kotlinc.js.plain.objects.compiler.plugin" loading="embedded"/>
-    <module name="intellij.libraries.kotlinc.kotlin.dataframe.compiler.plugin" loading="embedded"/>
-    <module name="intellij.libraries.kotlinc.parcelize.compiler.plugin" loading="embedded"/>
+    <module name="intellij.libraries.kotlinc.kotlinx.serialization.compiler.plugin" required-if-available="intellij.platform.backend"/>
+    <module name="intellij.libraries.kotlinc.scripting.compiler.plugin" required-if-available="intellij.platform.backend"/>
+    <module name="intellij.libraries.kotlinc.assignment.compiler.plugin" required-if-available="intellij.platform.backend"/>
+    <module name="intellij.libraries.kotlinc.allopen.compiler.plugin" required-if-available="intellij.platform.backend"/>
+    <module name="intellij.libraries.kotlinc.noarg.compiler.plugin" required-if-available="intellij.platform.backend"/>
+    <module name="intellij.libraries.kotlinc.sam.with.receiver.compiler.plugin" required-if-available="intellij.platform.backend"/>
+    <module name="intellij.libraries.kotlinc.lombok.compiler.plugin" required-if-available="intellij.platform.backend"/>
+    <module name="intellij.libraries.kotlinc.compose.compiler.plugin" required-if-available="intellij.platform.backend"/>
+    <module name="intellij.libraries.kotlinc.js.plain.objects.compiler.plugin" required-if-available="intellij.platform.backend"/>
+    <module name="intellij.libraries.kotlinc.kotlin.dataframe.compiler.plugin" required-if-available="intellij.platform.backend"/>
+    <module name="intellij.libraries.kotlinc.parcelize.compiler.plugin" required-if-available="intellij.platform.backend"/>
     <module name="intellij.libraries.kotlinc.kotlin.scripting.dependencies" loading="embedded"/>
     <!-- The Kotlin Scripting Support plugin declares the same public module. That plugin is incompatible with this one,
          so only one of the two copies can load. Any plugin can then depend on this module id, with or without Kotlin. -->
-    <module name="intellij.kotlin.buildToolsRuntime" loading="embedded"/>
+    <module name="intellij.kotlin.buildToolsRuntime" required-if-available="intellij.platform.backend"/>
     <module name="intellij.libraries.kotlin.tooling.core" loading="embedded"/>
 
     <!-- ultimate part -->
@@ -241,9 +241,9 @@
     <module name="intellij.platform.commercial.verifier" loading="optional"/>
     <module name="intellij.libraries.completion.ranking.kotlin" required-if-available="intellij.platform.backend"/>
     <!-- kotlin.jsr223 is included in kotlin plugin as well. To avoid conflicts, it's private and is not included in the common namespace -->
-    <module name="intellij.kotlin.jsr223" loading="embedded"/>
-    <module name="intellij.kotlin.ide.kotlinc" loading="embedded"/>
-    <module name="intellij.libraries.kotlinc.kotlin.scripting.compiler.impl" loading="embedded"/>
+    <module name="intellij.kotlin.jsr223" required-if-available="intellij.platform.backend"/>
+    <module name="intellij.kotlin.ide.kotlinc" required-if-available="intellij.platform.backend"/>
+    <module name="intellij.libraries.kotlinc.kotlin.scripting.compiler.impl" required-if-available="intellij.platform.backend"/>
     <module name="intellij.libraries.kotlinc.kotlin.scripting.common" loading="embedded"/>
     <module name="intellij.libraries.kotlinc.kotlin.scripting.jvm" loading="embedded"/>
     <module name="intellij.libraries.kotlinc.kotlin.script.runtime" loading="embedded"/>

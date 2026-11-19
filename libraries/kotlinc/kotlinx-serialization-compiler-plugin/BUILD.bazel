@@ -1,5 +1,13 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
+
+### auto-generated section `dev intellij.libraries.kotlinc.kotlinx.serialization.compiler.plugin` start
+content_module_jar(
+    libraries = ["@lib//:libraries-kotlinc-kotlinx-serialization-compiler-plugin-kotlinc-kotlinx-serialization-compiler-plugin"],
+    module = ":libraries-kotlinc-kotlinx-serialization-compiler-plugin",
+)
+### auto-generated section `dev intellij.libraries.kotlinc.kotlinx.serialization.compiler.plugin` end
 
 ### auto-generated section `build intellij.libraries.kotlinc.kotlinx.serialization.compiler.plugin` start
 jvm_library(

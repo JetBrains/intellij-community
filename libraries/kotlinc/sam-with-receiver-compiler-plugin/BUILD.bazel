@@ -1,5 +1,13 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
+
+### auto-generated section `dev intellij.libraries.kotlinc.sam.with.receiver.compiler.plugin` start
+content_module_jar(
+    libraries = ["@lib//:libraries-kotlinc-sam-with-receiver-compiler-plugin-kotlinc-sam-with-receiver-compiler-plugin"],
+    module = ":libraries-kotlinc-sam-with-receiver-compiler-plugin",
+)
+### auto-generated section `dev intellij.libraries.kotlinc.sam.with.receiver.compiler.plugin` end
 
 ### auto-generated section `build intellij.libraries.kotlinc.sam.with.receiver.compiler.plugin` start
 jvm_library(

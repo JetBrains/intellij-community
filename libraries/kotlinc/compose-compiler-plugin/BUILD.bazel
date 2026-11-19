@@ -1,5 +1,13 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
+
+### auto-generated section `dev intellij.libraries.kotlinc.compose.compiler.plugin` start
+content_module_jar(
+    libraries = ["@lib//:libraries-kotlinc-compose-compiler-plugin-kotlinc-compose-compiler-plugin"],
+    module = ":libraries-kotlinc-compose-compiler-plugin",
+)
+### auto-generated section `dev intellij.libraries.kotlinc.compose.compiler.plugin` end
 
 ### auto-generated section `build intellij.libraries.kotlinc.compose.compiler.plugin` start
 jvm_library(
