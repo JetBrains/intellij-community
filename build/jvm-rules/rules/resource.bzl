@@ -1,5 +1,4 @@
 load("@rules_java//java:defs.bzl", "JavaInfo", "java_library")
-load("//:rules/common-attrs.bzl", "USE_RULES_KOTLIN_BACKEND")
 load("//:rules/impl/transitions.bzl", "jvm_platform_transition")
 
 visibility("private")
@@ -50,27 +49,21 @@ def resourcegroup(name, srcs, strip_prefix, visibility = ["//visibility:private"
     package_name = native.package_name()
     if package_name:
         package_name = package_name + "/"
-    if USE_RULES_KOTLIN_BACKEND:
-        java_library(
-            name = name,
-            resources = srcs,
-            resource_strip_prefix = package_name + strip_prefix,
-            visibility = visibility,
-        )
-    else:
-        # forward the actual providers for Java resources from java_library to support Bazel plugin
-        java_library(
-            name = name + "_lib",
-            resources = srcs,
-            resource_strip_prefix = package_name + strip_prefix,
-            visibility = ["//visibility:private"],
-            tags = ["manual"],
-        )
-        _resourcegroup_jps(
-            name = name,
-            resources = srcs,
-            strip_prefix = strip_prefix,
-            resource_strip_prefix = package_name + strip_prefix,
-            resource_jar = name + "_lib",
-            visibility = visibility,
-        )
+
+    # forward the actual providers for Java resources from java_library to support Bazel plugin
+    # The rules_kotlin backend also merges the jar of this library into the module jar.
+    java_library(
+        name = name + "_lib",
+        resources = srcs,
+        resource_strip_prefix = package_name + strip_prefix,
+        visibility = ["//visibility:private"],
+        tags = ["manual"],
+    )
+    _resourcegroup_jps(
+        name = name,
+        resources = srcs,
+        strip_prefix = strip_prefix,
+        resource_strip_prefix = package_name + strip_prefix,
+        resource_jar = name + "_lib",
+        visibility = visibility,
+    )
