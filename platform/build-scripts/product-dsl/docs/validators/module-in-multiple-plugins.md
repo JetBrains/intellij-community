@@ -98,6 +98,14 @@ entry, so an entry drains as the deprecation proceeds. The issue closes when the
 `intellij.python.wsl` names a Windows-only plugin and a module of `intellij.python.plugin`, and each plugin packs the
 module.
 
+`intellij.kotlin.jsr223.plugin` and `intellij.kotlin.plugin` each pack `intellij.libraries.kotlinc.kotlin.analysis.api.implementation`,
+`intellij.libraries.kotlinc.kotlin.analysis.api.platform.interface`,
+`intellij.libraries.kotlinc.kotlin.analysis.api.scripting.support`,
+`intellij.libraries.kotlinc.kotlin.analysis.api.syntax.implementation` and
+`intellij.libraries.kotlinc.kotlin.analysis.api.syntax.surface`. The library jar of each module holds a descriptor
+file that an `xi:include` reads. The packager reads a library jar only for a module in the plugin layout. The two
+plugins are incompatible, so they never load together.
+
 ## Output
 
 - `ModuleInMultiplePluginsError`, at most two per run. The duplicate report carries the context `plugin-layouts` and

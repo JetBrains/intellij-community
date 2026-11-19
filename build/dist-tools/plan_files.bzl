@@ -14,6 +14,7 @@ DIST_PLAN_FILES = [
     "//plugins/jcef/plugin:intellij.jcef.plugin.dev-plan",
     "//plugins/jna/plugin:intellij.jna.plugin.dev-plan",
     "//plugins/kotlin/plugin:intellij.kotlin.plugin.dev-plan",
+    "//plugins/kotlin/scripting-plugin:intellij.kotlin.jsr223.plugin.dev-plan",
     "//plugins/laf/macos:intellij.laf.macos.dev-plan",
     "//plugins/laf/win10:intellij.laf.win10.dev-plan",
     "//plugins/maven/plugin:intellij.maven.plugin.dev-plan",

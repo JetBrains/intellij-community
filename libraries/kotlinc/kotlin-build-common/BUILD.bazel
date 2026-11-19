@@ -1,5 +1,13 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
+
+### auto-generated section `dev intellij.libraries.kotlinc.kotlin.build.common` start
+content_module_jar(
+    libraries = ["@lib//:libraries-kotlinc-kotlin-build-common-kotlinc-kotlin-build-common"],
+    module = ":libraries-kotlinc-kotlin-build-common",
+)
+### auto-generated section `dev intellij.libraries.kotlinc.kotlin.build.common` end
 
 ### auto-generated section `build intellij.libraries.kotlinc.kotlin.build.common` start
 jvm_library(

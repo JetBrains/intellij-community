@@ -1,6 +1,111 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@rules_jvm//:jvm.bzl", "jvm_library", "jvm_provided_library")
 load("//build:compiler-options.bzl", "create_kotlinc_options")
+load("//platform/build-scripts/bazel-rules:dev_plugin_remainder.bzl", "dist_complex_plugin")
+load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
+
+### auto-generated section `dev intellij.kotlin.jsr223.plugin` start
+dist_plugin(
+    content_modules = {
+        "intellij.kotlin.jsr223": "//plugins/kotlin/jsr223",
+        "intellij.kotlin.ide.kotlinc": "//plugins/kotlin/ide-kotlinc",
+        "intellij.libraries.kotlinc.kotlin.script.runtime": "//libraries/kotlinc/kotlin-script-runtime:libraries-kotlinc-kotlin-script-runtime",
+        "intellij.libraries.kotlinc.kotlin.scripting.common": "//libraries/kotlinc/kotlin-scripting-common:libraries-kotlinc-kotlin-scripting-common",
+        "intellij.libraries.kotlinc.kotlin.scripting.compiler.impl": "//libraries/kotlinc/kotlin-scripting-compiler-impl:libraries-kotlinc-kotlin-scripting-compiler-impl",
+        "intellij.libraries.kotlinc.kotlin.scripting.jvm": "//libraries/kotlinc/kotlin-scripting-jvm:libraries-kotlinc-kotlin-scripting-jvm",
+        "intellij.kotlin.buildToolsRuntime": "//plugins/kotlin/build-tools-runtime",
+        "intellij.libraries.kotlinc.kotlin.analysis.api.syntax.surface": "//libraries/kotlinc/kotlin-analysis-api-syntax-surface:libraries-kotlinc-kotlin-analysis-api-syntax-surface",
+        "intellij.libraries.kotlinc.kotlin.analysis.api.syntax.implementation": "//libraries/kotlinc/kotlin-analysis-api-syntax-implementation:libraries-kotlinc-kotlin-analysis-api-syntax-implementation",
+        "intellij.libraries.kotlinc.kotlin.analysis.api.platform.interface": "//libraries/kotlinc/kotlin-analysis-api-platform-interface:libraries-kotlinc-kotlin-analysis-api-platform-interface",
+        "intellij.libraries.kotlinc.kotlin.analysis.api.implementation.cli.options": "//libraries/kotlinc/kotlin-analysis-api-implementation-cli-options:libraries-kotlinc-kotlin-analysis-api-implementation-cli-options",
+        "intellij.libraries.kotlinc.kotlin.analysis.api.implementation.light.classes": "//libraries/kotlinc/kotlin-analysis-api-implementation-light-classes:libraries-kotlinc-kotlin-analysis-api-implementation-light-classes",
+        "intellij.libraries.kotlinc.kotlin.analysis.api.implementation": "//libraries/kotlinc/kotlin-analysis-api-implementation:libraries-kotlinc-kotlin-analysis-api-implementation",
+        "intellij.libraries.kotlinc.kotlin.analysis.api.scripting.support": "//libraries/kotlinc/kotlin-analysis-api-scripting-support:libraries-kotlinc-kotlin-analysis-api-scripting-support",
+        "intellij.libraries.kotlinc.scripting.compiler.plugin": "//libraries/kotlinc/scripting-compiler-plugin:libraries-kotlinc-scripting-compiler-plugin",
+        "intellij.libraries.kotlin.tooling.core": "//libraries/kotlin/tooling-core:libraries-kotlin-tooling-core",
+    },
+    descriptor = "resources/META-INF/plugin.xml",
+    directory_name = "KotlinScripting",
+    library_descriptors = {
+        "@lib//:libraries-kotlinc-kotlin-analysis-api-implementation-kotlinc-kotlin-analysis-api-implementation": "META-INF/analysis-api/analysis-api-fir.xml META-INF/analysis-api/low-level-api-fir.xml META-INF/analysis-api/symbol-light-classes.xml",
+        "@lib//:libraries-kotlinc-kotlin-analysis-api-syntax-implementation-kotlinc-kotlin-analysis-api-syntax-implementation": "META-INF/analysis-api/analysis-api-syntax-implementation.xml",
+        "@lib//:libraries-kotlinc-kotlin-analysis-api-syntax-surface-kotlinc-kotlin-analysis-api-syntax-surface": "META-INF/analysis-api/analysis-api-syntax-surface.xml",
+        "@lib//:libraries-kotlinc-kotlin-analysis-api-platform-interface-kotlinc-kotlin-analysis-api-platform-interface": "META-INF/analysis-api/analysis-api-platform-interface.xml",
+        "@lib//:libraries-kotlinc-kotlin-analysis-api-scripting-support-kotlinc-kotlin-analysis-api-scripting-support": "META-INF/analysis-api/low-level-api-fir-scripting.xml",
+    },
+    main_module = "intellij.kotlin.jsr223.plugin",
+    module_labels = {"intellij.kotlin.jsr223.plugin": "//plugins/kotlin/scripting-plugin:jsr223-plugin"},
+)
+
+dist_complex_plugin(
+    artifact_inputs = {
+        "//libraries/kotlinc/kotlin-script-runtime:libraries-kotlinc-kotlin-script-runtime.jar": "intellij.libraries.kotlinc.kotlin.script.runtime",
+        "//libraries/kotlinc/kotlin-scripting-common:libraries-kotlinc-kotlin-scripting-common.jar": "intellij.libraries.kotlinc.kotlin.scripting.common",
+        "//libraries/kotlinc/kotlin-scripting-compiler-impl:libraries-kotlinc-kotlin-scripting-compiler-impl.jar": "intellij.libraries.kotlinc.kotlin.scripting.compiler.impl",
+        "//libraries/kotlinc/kotlin-scripting-jvm:libraries-kotlinc-kotlin-scripting-jvm.jar": "intellij.libraries.kotlinc.kotlin.scripting.jvm",
+        "//libraries/kotlinc/kotlin-analysis-api-syntax-surface:libraries-kotlinc-kotlin-analysis-api-syntax-surface.jar": "intellij.libraries.kotlinc.kotlin.analysis.api.syntax.surface",
+        "//libraries/kotlinc/kotlin-analysis-api-syntax-implementation:libraries-kotlinc-kotlin-analysis-api-syntax-implementation.jar": "intellij.libraries.kotlinc.kotlin.analysis.api.syntax.implementation",
+        "//libraries/kotlinc/kotlin-analysis-api-platform-interface:libraries-kotlinc-kotlin-analysis-api-platform-interface.jar": "intellij.libraries.kotlinc.kotlin.analysis.api.platform.interface",
+        "//libraries/kotlinc/kotlin-analysis-api-implementation-cli-options:libraries-kotlinc-kotlin-analysis-api-implementation-cli-options.jar": "intellij.libraries.kotlinc.kotlin.analysis.api.implementation.cli.options",
+        "//libraries/kotlinc/kotlin-analysis-api-implementation-light-classes:libraries-kotlinc-kotlin-analysis-api-implementation-light-classes.jar": "intellij.libraries.kotlinc.kotlin.analysis.api.implementation.light.classes",
+        "//libraries/kotlinc/kotlin-analysis-api-implementation:libraries-kotlinc-kotlin-analysis-api-implementation.jar": "intellij.libraries.kotlinc.kotlin.analysis.api.implementation",
+        "//libraries/kotlinc/kotlin-analysis-api-scripting-support:libraries-kotlinc-kotlin-analysis-api-scripting-support.jar": "intellij.libraries.kotlinc.kotlin.analysis.api.scripting.support",
+        "//libraries/kotlinc/scripting-compiler-plugin:libraries-kotlinc-scripting-compiler-plugin.jar": "intellij.libraries.kotlinc.scripting.compiler.plugin",
+        "//libraries/kotlin/tooling-core:libraries-kotlin-tooling-core.jar": "intellij.libraries.kotlin.tooling.core",
+        "//plugins/kotlin/scripting-plugin:jsr223-plugin.jar": "intellij.kotlin.jsr223.plugin",
+    },
+    descriptor = "//plugins/kotlin/scripting-plugin:intellij.kotlin.jsr223.plugin_dev_descriptor",
+    directory_name = "KotlinScripting",
+    execution_version = 2,
+    independent_artifacts = [
+        "//plugins/kotlin/jsr223:jsr223_content_module_jar",
+        "//plugins/kotlin/ide-kotlinc:ide-kotlinc_content_module_jar",
+        "//plugins/kotlin/build-tools-runtime:build-tools-runtime_content_module_jar",
+    ],
+    independent_destinations = {
+        "intellij.kotlin.jsr223": "lib/intellij.kotlin.jsr223.jar",
+        "intellij.kotlin.ide.kotlinc": "lib/intellij.kotlin.ide.kotlinc.jar",
+        "intellij.kotlin.buildToolsRuntime": "lib/intellij.kotlin.buildToolsRuntime.jar",
+    },
+    libraries = {
+        "@lib//:libraries-kotlinc-kotlin-script-runtime-kotlinc-kotlin-script-runtime": "@lib//:libraries-kotlinc-kotlin-script-runtime-kotlinc-kotlin-script-runtime",
+        "@lib//:libraries-kotlinc-kotlin-scripting-common-kotlinc-kotlin-scripting-common": "@lib//:libraries-kotlinc-kotlin-scripting-common-kotlinc-kotlin-scripting-common",
+        "@lib//:libraries-kotlinc-kotlin-scripting-compiler-impl-kotlinc-kotlin-scripting-compiler-impl": "@lib//:libraries-kotlinc-kotlin-scripting-compiler-impl-kotlinc-kotlin-scripting-compiler-impl",
+        "@lib//:libraries-kotlinc-kotlin-scripting-jvm-kotlinc-kotlin-scripting-jvm": "@lib//:libraries-kotlinc-kotlin-scripting-jvm-kotlinc-kotlin-scripting-jvm",
+        "@lib//:libraries-kotlinc-kotlin-analysis-api-syntax-surface-kotlinc-kotlin-analysis-api-syntax-surface": "@lib//:libraries-kotlinc-kotlin-analysis-api-syntax-surface-kotlinc-kotlin-analysis-api-syntax-surface",
+        "@lib//:libraries-kotlinc-kotlin-analysis-api-syntax-implementation-kotlinc-kotlin-analysis-api-syntax-implementation": "@lib//:libraries-kotlinc-kotlin-analysis-api-syntax-implementation-kotlinc-kotlin-analysis-api-syntax-implementation",
+        "@lib//:libraries-kotlinc-kotlin-analysis-api-platform-interface-kotlinc-kotlin-analysis-api-platform-interface": "@lib//:libraries-kotlinc-kotlin-analysis-api-platform-interface-kotlinc-kotlin-analysis-api-platform-interface",
+        "@lib//:libraries-kotlinc-kotlin-analysis-api-implementation-cli-options-kotlinc-kotlin-analysis-api-implementation-cli-options": "@lib//:libraries-kotlinc-kotlin-analysis-api-implementation-cli-options-kotlinc-kotlin-analysis-api-implementation-cli-options",
+        "@lib//:libraries-kotlinc-kotlin-analysis-api-implementation-light-classes-kotlinc-kotlin-analysis-api-implementation-light-classes": "@lib//:libraries-kotlinc-kotlin-analysis-api-implementation-light-classes-kotlinc-kotlin-analysis-api-implementation-light-classes",
+        "@lib//:libraries-kotlinc-kotlin-analysis-api-implementation-kotlinc-kotlin-analysis-api-implementation": "@lib//:libraries-kotlinc-kotlin-analysis-api-implementation-kotlinc-kotlin-analysis-api-implementation",
+        "@lib//:libraries-kotlinc-kotlin-analysis-api-scripting-support-kotlinc-kotlin-analysis-api-scripting-support": "@lib//:libraries-kotlinc-kotlin-analysis-api-scripting-support-kotlinc-kotlin-analysis-api-scripting-support",
+        "@lib//:libraries-kotlinc-scripting-compiler-plugin-kotlinc-scripting-compiler-plugin": "@lib//:libraries-kotlinc-scripting-compiler-plugin-kotlinc-scripting-compiler-plugin",
+        "@lib//:libraries-kotlin-tooling-core-kotlin-tooling-core": "@lib//:libraries-kotlin-tooling-core-kotlin-tooling-core",
+        "@lib//:kotlinc-kotlin-build-tools-api": "@lib//:kotlinc-kotlin-build-tools-api",
+        "@lib//:kotlinc-kotlin-build-tools-cri-impl": "@lib//:kotlinc-kotlin-build-tools-cri-impl",
+        "@lib//:kotlinc-kotlin-build-tools-impl": "@lib//:kotlinc-kotlin-build-tools-impl",
+        "@lib//:kotlinc-kotlin-dist": "@lib//:kotlinc-kotlin-dist",
+    },
+    main_module = "intellij.kotlin.jsr223.plugin",
+    remainder_files = {
+        "lib/intellij.libraries.kotlinc.kotlin.script.runtime.jar": ["intellij.libraries.kotlinc.kotlin.script.runtime"],
+        "lib/intellij.libraries.kotlinc.kotlin.scripting.common.jar": ["intellij.libraries.kotlinc.kotlin.scripting.common"],
+        "lib/intellij.libraries.kotlinc.kotlin.scripting.compiler.impl.jar": ["intellij.libraries.kotlinc.kotlin.scripting.compiler.impl"],
+        "lib/intellij.libraries.kotlinc.kotlin.scripting.jvm.jar": ["intellij.libraries.kotlinc.kotlin.scripting.jvm"],
+        "lib/intellij.libraries.kotlinc.kotlin.analysis.api.syntax.surface.jar": ["intellij.libraries.kotlinc.kotlin.analysis.api.syntax.surface"],
+        "lib/intellij.libraries.kotlinc.kotlin.analysis.api.syntax.implementation.jar": ["intellij.libraries.kotlinc.kotlin.analysis.api.syntax.implementation"],
+        "lib/intellij.libraries.kotlinc.kotlin.analysis.api.platform.interface.jar": ["intellij.libraries.kotlinc.kotlin.analysis.api.platform.interface"],
+        "lib/intellij.libraries.kotlinc.kotlin.analysis.api.implementation.cli.options.jar": ["intellij.libraries.kotlinc.kotlin.analysis.api.implementation.cli.options"],
+        "lib/intellij.libraries.kotlinc.kotlin.analysis.api.implementation.light.classes.jar": ["intellij.libraries.kotlinc.kotlin.analysis.api.implementation.light.classes"],
+        "lib/intellij.libraries.kotlinc.kotlin.analysis.api.implementation.jar": ["intellij.libraries.kotlinc.kotlin.analysis.api.implementation"],
+        "lib/intellij.libraries.kotlinc.kotlin.analysis.api.scripting.support.jar": ["intellij.libraries.kotlinc.kotlin.analysis.api.scripting.support"],
+        "lib/intellij.libraries.kotlinc.scripting.compiler.plugin.jar": ["intellij.libraries.kotlinc.scripting.compiler.plugin"],
+        "lib/intellij.libraries.kotlin.tooling.core.jar": ["intellij.libraries.kotlin.tooling.core"],
+        "lib/kotlin-scripting-plugin.jar": ["intellij.kotlin.jsr223.plugin"],
+    },
+    remainder_trees = ["kotlinc"],
+)
+### auto-generated section `dev intellij.kotlin.jsr223.plugin` end
 
 ### auto-generated section `build intellij.kotlin.jsr223.plugin` start
 create_kotlinc_options(

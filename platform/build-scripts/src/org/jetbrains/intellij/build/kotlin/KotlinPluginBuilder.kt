@@ -26,12 +26,11 @@ abstract class KotlinPluginBuilder(val kind: KotlinPluginKind = System.getProper
     const val MAIN_KOTLIN_PLUGIN_MODULE: String = "intellij.kotlin.plugin"
 
     private val KOTLINC_LIBRARY_MODULES = java.util.List.of(
-      "intellij.libraries.kotlinc.analysis.api",
-      "intellij.libraries.kotlinc.analysis.api.k2",
-      "intellij.libraries.kotlinc.analysis.api.platform.interface",
-      "intellij.libraries.kotlinc.kotlin.compiler.common",
-      "intellij.libraries.kotlinc.kotlin.compiler.fir",
-      "intellij.libraries.kotlinc.kotlin.compiler.ir",
+      "intellij.libraries.kotlinc.kotlin.analysis.api.implementation",
+      "intellij.libraries.kotlinc.kotlin.analysis.api.platform.interface",
+      "intellij.libraries.kotlinc.kotlin.analysis.api.scripting.support",
+      "intellij.libraries.kotlinc.kotlin.analysis.api.syntax.implementation",
+      "intellij.libraries.kotlinc.kotlin.analysis.api.syntax.surface",
       "intellij.libraries.kotlinc.kotlin.script.runtime",
       "intellij.libraries.kotlinc.kotlin.scripting.common",
       "intellij.libraries.kotlinc.kotlin.scripting.compiler.impl",
@@ -135,6 +134,11 @@ abstract class KotlinPluginBuilder(val kind: KotlinPluginKind = System.getProper
 
       spec.withModule("intellij.kotlin.jsr223")
       spec.withModule("intellij.kotlin.ide.kotlinc")
+      spec.withModule("intellij.libraries.kotlinc.kotlin.analysis.api.implementation")
+      spec.withModule("intellij.libraries.kotlinc.kotlin.analysis.api.platform.interface")
+      spec.withModule("intellij.libraries.kotlinc.kotlin.analysis.api.scripting.support")
+      spec.withModule("intellij.libraries.kotlinc.kotlin.analysis.api.syntax.implementation")
+      spec.withModule("intellij.libraries.kotlinc.kotlin.analysis.api.syntax.surface")
 
       withKotlincInPluginDirectory(spec = spec)
 
