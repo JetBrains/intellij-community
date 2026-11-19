@@ -22,17 +22,25 @@ internal object KotlinJpsBuilderClasspath {
     /** One class per jar. The class only locates the jar on disk. */
     private val jarMarkers: List<Class<*>> = listOf(
         KotlinFacetSettings::class.java, // intellij.kotlin.jps.util.runtime
-        K2JVMCompilerArguments::class.java, // kotlin-compiler-common-for-ide, which also holds the Build Tools API
+        K2JVMCompilerArguments::class.java, // kotlin-analysis-api-implementation-cli-options
         kotlin.reflect.full.NoSuchPropertyException::class.java, // kotlin-reflect, which the facet settings serialization uses
         com.intellij.util.PathUtil::class.java, // intellij.platform.util, as the legacy JPS plugin gets it
     )
 
-    /** One class per jar that this module does not depend on. The class loader of [BUILDER_MODULE] sees them all. */
+    /**
+     * One class per jar that this module does not depend on. The class loader of [BUILDER_MODULE] sees them all.
+     *
+     * The legacy plugin-classpath artifact carries many of the same classes. A class loader can see both, so each class
+     * here is absent from the legacy artifact. Thus the class locates the jar of the builder, not the legacy plugin.
+     */
     private val jarMarkerNames: List<String> = listOf(
-        // Not `KotlinBuilderService`: the legacy plugin-classpath artifact carries the same class, and a class loader
-        // that sees both must locate the builder, not the legacy plugin
         "org.jetbrains.kotlin.jps.buildtools.JvmCompilationRunner", // intellij.kotlin.builder.jps
         "org.jetbrains.kotlin.buildtools.api.jps.jvm.JvmJpsManagedIncrementalCompilationConfiguration", // kotlin-build-tools-api-jps
+        "org.jetbrains.kotlin.buildtools.api.UnsupportedToolchainException", // kotlin-build-tools-api
+        "org.jetbrains.kotlin.analysis.api.KaSession", // kotlin-analysis-api-surface
+        "org.jetbrains.kotlin.lexer.KtTokens", // kotlin-analysis-api-syntax-surface, which kotlin-analysis-api-surface needs
+        "org.jetbrains.kotlin.analysis.api.fir.KaFirSession", // kotlin-analysis-api-implementation
+        "org.jetbrains.kotlin.build.report.CompositeICReporter", // kotlin-build-common-for-ide
     )
 
     /**

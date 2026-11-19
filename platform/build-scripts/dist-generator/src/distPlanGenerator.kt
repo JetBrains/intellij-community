@@ -2667,7 +2667,7 @@ internal class PluginDescriptorClosure(
 /**
  * A descriptor no production source root holds, which a module library's jar answers instead.
  *
- * `intellij.libraries.kotlinc.analysis.api.k2` is the one case in this product: its own descriptor includes
+ * `intellij.libraries.kotlinc.kotlin.analysis.api.implementation` is an example: its own descriptor includes
  * `/META-INF/analysis-api/analysis-api-fir.xml`, which the Kotlin compiler ships inside the library jar. The plan
  * declares that jar and states the entry, and both producers read the entry out of the declared jar. The library and
  * the jar name travel here so the plan can name the jar's Bazel label; the load path is the entry name, because

@@ -6,7 +6,7 @@ Public reference API for Kotlin PSI — `KtReference` and its subtypes (`KtSimpl
 
 ## Why this module exists
 
-`KtReference` historically lived in the Kotlin Analysis API (shipped via `kotlinc.kotlin-compiler-common`). That
+`KtReference` historically lived in the Kotlin Analysis API (shipped via `kotlinc.kotlin-analysis-api-syntax-surface`). That
 coupling forced every consumer of Kotlin references to depend on the full Analysis API even when they only needed the
 reference shape. As part of [KT-84925](https://youtrack.jetbrains.com/issue/KT-84925) the public reference hierarchy is
 being moved out of the Analysis API and into the IntelliJ Kotlin plugin — this module is its new home.
@@ -29,7 +29,7 @@ the Analysis API declaration.
 ## Consumer guidance
 
 - Depend on `intellij.kotlin.references` (Bazel: `//plugins/kotlin/references`) instead of pulling references in
-  through `kotlinc.kotlin-compiler-common`.
+  through `kotlinc.kotlin-analysis-api-syntax-surface`.
 - Treat the Analysis API `KtReference` as deprecated-on-arrival: new code should reference the type from this module.
 - Implementations of `KtReference` are not part of the public surface — they live in
   `intellij.kotlin.base.analysis.platform` under `org.jetbrains.kotlin.idea.references.impl` and are wired through
