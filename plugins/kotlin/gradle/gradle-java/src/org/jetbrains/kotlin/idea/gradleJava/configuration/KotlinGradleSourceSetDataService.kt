@@ -278,11 +278,11 @@ fun configureFacetByGradleModule(
         ?: detectPlatformKindByCompilerArguments(kotlinGradleSourceSetDataNode)
         ?: detectPlatformByLibrary(moduleNode)
 
-    val compilerVersion = kotlinGradleSourceSetDataNode.data?.kotlinPluginVersion?.let(IdeKotlinVersion::opt)
+    val kotlinCompilerVersion = kotlinGradleProjectData?.kotlinCompilerVersion?.let(IdeKotlinVersion::opt)
     // required for GradleFacetImportTest.{testCommonImportByPlatformPlugin, testKotlinAndroidPluginDetection}
         ?: KotlinGradleFacade.getInstance()?.findKotlinPluginVersion(moduleNode)
 
-    if (compilerVersion == null) {
+    if (kotlinCompilerVersion == null) {
         logger.error("[Kotlin Facet]: cannot create facet for module '${ideModule.name}' due to unknown compiler version. " +
                              "Some functionality might become unavailable!")
         return null
@@ -293,7 +293,7 @@ fun configureFacetByGradleModule(
 
     val kotlinFacet = ideModule.getOrCreateFacet(modelsProvider, false, GradleConstants.SYSTEM_ID.id)
     kotlinFacet.configureFacet(
-        compilerVersion = compilerVersion,
+        compilerVersion = kotlinCompilerVersion,
         platform = platform,
         modelsProvider = modelsProvider,
         //TODO ychernyshev: compute additionalVisibleModuleNames for all modules at once to avoid square complexity

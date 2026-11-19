@@ -24,6 +24,7 @@ interface ImplementedModulesAware : Serializable {
 
 class KotlinGradleProjectData : AbstractExternalEntityData(GradleConstants.SYSTEM_ID), ImplementedModulesAware {
     var kotlinGradlePluginVersion: KotlinGradlePluginVersion? = null
+    var kotlinCompilerVersion: String? = null
     var isResolved: Boolean = false
     var kotlinTarget: String? = null
     var hasKotlinPlugin: Boolean = false

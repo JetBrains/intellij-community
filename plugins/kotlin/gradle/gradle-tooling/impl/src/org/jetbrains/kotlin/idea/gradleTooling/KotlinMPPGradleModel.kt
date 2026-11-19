@@ -28,6 +28,7 @@ interface KotlinMPPGradleModel : KotlinSourceSetContainer, Serializable {
 
     val kotlinImportingDiagnostics: KotlinImportingDiagnosticsContainer
     val kotlinGradlePluginVersion: KotlinGradlePluginVersion?
+    val kotlinCompilerVersion: String?
 
     /**
      * Swift Export configuration if enabled in the project, or null if not configured.

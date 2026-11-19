@@ -3,6 +3,7 @@ package org.jetbrains.kotlin.idea.gradleTooling.reflect
 
 import org.gradle.api.Named
 import org.gradle.api.Project
+import org.gradle.api.provider.Provider
 import org.jetbrains.kotlin.idea.gradleTooling.getMethodOrNull
 
 class KotlinExtensionReflection(
@@ -11,6 +12,14 @@ class KotlinExtensionReflection(
     val kotlinGradlePluginVersion: String? by lazy {
         Static(KOTLIN_PLUGIN_WRAPPER_FILE_CLASS_NAME, kotlinExtension.javaClass.classLoader, logger)
             ?.callReflective("getKotlinPluginVersion", parameters(parameter(project)), returnType<String>(), logger)
+    }
+
+    // KGP without compilerVersion, or no value: fall back to KGP version.
+    val kotlinCompilerVersion: String? by lazy {
+        val compilerVersionGetter = "getCompilerVersion"
+        val hasGetter = kotlinExtension.javaClass.getMethodOrNull(compilerVersionGetter) != null
+        val compilerVersion = if (hasGetter) kotlinExtension.callReflectiveGetter<Provider<*>>(compilerVersionGetter, logger)?.orNull as? String else null
+        return@lazy compilerVersion ?: kotlinGradlePluginVersion
     }
 
     val targets: List<KotlinTargetReflection> by lazy {

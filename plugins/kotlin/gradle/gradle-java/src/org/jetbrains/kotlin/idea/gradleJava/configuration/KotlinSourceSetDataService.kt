@@ -26,6 +26,7 @@ import org.jetbrains.kotlin.config.SourceKotlinRootType
 import org.jetbrains.kotlin.config.TestSourceKotlinRootType
 import org.jetbrains.kotlin.idea.base.codeInsight.tooling.tooling
 import org.jetbrains.kotlin.idea.base.externalSystem.KotlinGradleFacade
+import org.jetbrains.kotlin.idea.compiler.configuration.IdeKotlinVersion
 import org.jetbrains.kotlin.idea.facet.KotlinFacet
 import org.jetbrains.kotlin.idea.facet.applyCompilerArgumentsToFacetSettings
 import org.jetbrains.kotlin.idea.facet.configureFacet
@@ -215,7 +216,10 @@ class KotlinSourceSetDataService : AbstractProjectDataService<GradleSourceSetDat
             projectPlatforms: List<KotlinPlatform>,
             additionalRunTasks: Collection<ExternalSystemRunTask>? = null
         ): KotlinFacet {
-            val compilerVersion = KotlinGradleFacade.getInstance()?.findKotlinPluginVersion(mainModuleNode)
+            val kotlinGradleProjectData = mainModuleNode.kotlinGradleProjectDataOrFail
+            val compilerVersion = kotlinGradleProjectData.kotlinCompilerVersion
+                ?.let(IdeKotlinVersion::opt)
+                ?: KotlinGradleFacade.getInstance()?.findKotlinPluginVersion(mainModuleNode)
 
             val platformKinds = kotlinSourceSet.actualPlatforms.platforms //TODO(auskov): fix calculation of jvm target
                 .map { kotlinPlatform -> kotlinPlatform.tooling.kind }
@@ -238,7 +242,6 @@ class KotlinSourceSetDataService : AbstractProjectDataService<GradleSourceSetDat
             // because this DataService was separated from KotlinGradleSourceSetDataService for MPP projects only
             val id = if (compilerArguments?.multiPlatform == true) GradleConstants.SYSTEM_ID.id else null
             val kotlinFacet = ideModule.getOrCreateFacet(modelsProvider, false, id)
-            val kotlinGradleProjectData = mainModuleNode.kotlinGradleProjectDataOrFail
             kotlinFacet.configureFacet(
                 compilerVersion = compilerVersion,
                 platform = platform,

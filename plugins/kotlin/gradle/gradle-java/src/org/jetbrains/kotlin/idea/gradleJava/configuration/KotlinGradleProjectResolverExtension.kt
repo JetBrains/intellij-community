@@ -142,6 +142,7 @@ class KotlinGradleProjectResolverExtension : AbstractProjectResolverExtension() 
                 gradleModel.kotlinTaskProperties.flatMap { it.value.pureKotlinSourceFolders ?: emptyList() }.map { it.absolutePath }
             )
             kotlinGradlePluginVersion = gradleModel.kotlinGradlePluginVersion
+            kotlinCompilerVersion = gradleModel.kotlinCompilerVersion
             mainModuleNode.createChild(KotlinGradleProjectData.KEY, this)
         }
         if (gradleModel.hasKotlinPlugin) {

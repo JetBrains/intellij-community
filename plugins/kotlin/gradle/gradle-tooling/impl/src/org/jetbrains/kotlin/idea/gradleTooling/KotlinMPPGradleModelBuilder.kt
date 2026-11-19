@@ -90,6 +90,7 @@ class KotlinMPPGradleModelBuilder : AbstractModelBuilderService() {
                 dependencyMap = importingContext.dependencyMapper.toDependencyMap(),
                 dependencies = dependenciesContainer,
                 kotlinGradlePluginVersion = importingContext.kotlinGradlePluginVersion,
+                kotlinCompilerVersion = kotlinExtensionReflection.kotlinCompilerVersion,
                 swiftExport = swiftExportModel,
                 swiftPMImportModel = swiftPMImportModel,
             ).apply {

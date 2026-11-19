@@ -47,7 +47,8 @@ internal fun createKotlinMPPGradleModel(
         targets = targets.toList(),
         extraFeatures = extraFeatures,
         kotlinNativeHome = kotlinNativeHome,
-        kotlinGradlePluginVersion = kotlinGradlePluginVersion
+        kotlinGradlePluginVersion = kotlinGradlePluginVersion,
+        kotlinCompilerVersion = null,
     )
 }
 

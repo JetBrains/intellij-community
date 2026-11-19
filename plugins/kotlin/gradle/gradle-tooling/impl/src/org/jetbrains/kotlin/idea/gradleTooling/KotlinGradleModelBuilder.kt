@@ -48,6 +48,7 @@ interface KotlinGradleModel : Serializable {
     val gradleUserHome: String
     val kotlinGradlePluginVersion: KotlinGradlePluginVersion?
     val generatedSourcesRoots: List<String>
+    val kotlinCompilerVersion: String?
 }
 
 data class KotlinGradleModelImpl(
@@ -62,6 +63,7 @@ data class KotlinGradleModelImpl(
     override val gradleUserHome: String,
     override val kotlinGradlePluginVersion: KotlinGradlePluginVersion?,
     override val generatedSourcesRoots: List<String>,
+    override val kotlinCompilerVersion: String?,
 ) : KotlinGradleModel
 
 abstract class AbstractKotlinGradleModelBuilder : ModelBuilderService {
@@ -275,6 +277,7 @@ class KotlinGradleModelBuilder : AbstractKotlinGradleModelBuilder(), ModelBuilde
             gradleUserHome = project.gradle.gradleUserHomeDir.absolutePath,
             kotlinGradlePluginVersion = project.kotlinGradlePluginVersion(),
             generatedSourcesRoots = generatedSources.toList(),
+            kotlinCompilerVersion = project.kotlinCompilerVersion(),
         )
     }
 
@@ -360,5 +363,10 @@ class KotlinGradleModelBuilder : AbstractKotlinGradleModelBuilder(), ModelBuilde
         val extension = project.extensions.findByName("kotlin") ?: return null
         val kotlinGradlePluginVersionString = KotlinExtensionReflection(project, extension).kotlinGradlePluginVersion ?: return null
         return KotlinGradlePluginVersion.parse(kotlinGradlePluginVersionString)
+    }
+
+    private fun Project.kotlinCompilerVersion(): String? {
+        val extension = project.extensions.findByName("kotlin") ?: return null
+        return KotlinExtensionReflection(project, extension).kotlinCompilerVersion
     }
 }

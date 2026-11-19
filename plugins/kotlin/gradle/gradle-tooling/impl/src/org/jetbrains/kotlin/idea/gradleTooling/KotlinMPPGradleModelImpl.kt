@@ -388,6 +388,7 @@ data class KotlinMPPGradleModelImpl @OptIn(KotlinGradlePluginVersionDependentApi
     override val dependencies: IdeaKotlinDependenciesContainer?,
     override val kotlinImportingDiagnostics: KotlinImportingDiagnosticsContainer = mutableSetOf(),
     override val kotlinGradlePluginVersion: KotlinGradlePluginVersion?,
+    override val kotlinCompilerVersion: String?,
     override val swiftExport: KotlinSwiftExportModel? = null,
     override val swiftPMImportModel: KotlinSwiftPMImportModel? = null,
 ) : KotlinMPPGradleModel {
@@ -412,6 +413,7 @@ data class KotlinMPPGradleModelImpl @OptIn(KotlinGradlePluginVersionDependentApi
         dependencies = mppModel.dependencies,
         kotlinImportingDiagnostics = mppModel.kotlinImportingDiagnostics.mapTo(mutableSetOf()) { it.deepCopy(cloningCache) },
         kotlinGradlePluginVersion = mppModel.kotlinGradlePluginVersion?.reparse(),
+        kotlinCompilerVersion = mppModel.kotlinCompilerVersion,
         swiftExport = mppModel.swiftExport?.let { KotlinSwiftExportModelImpl(it) },
         swiftPMImportModel = mppModel.swiftPMImportModel?.let { KotlinSwiftPMImportModelImpl(it) },
     )
