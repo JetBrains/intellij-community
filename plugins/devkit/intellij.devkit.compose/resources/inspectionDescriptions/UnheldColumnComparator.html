@@ -1,0 +1,22 @@
+<html>
+<body>
+<p>Giving a sorted column a different comparator instance makes the table sort its rows again. The rule flags comparators built inline and calls that may return a new comparator. Hold one instance in a top-level or member value. If the ordering depends on a changing option, use <code>remember</code> keyed on that option so the table sorts again when the order changes.</p>
+<p>Reported:</p>
+<pre><code>@Composable
+fun StatusTable(rows: SnapshotStateList&lt;String&gt;, modifier: SwingModifier = SwingModifier) {
+    Table(rows = rows.toList(), columns = {
+        // A fresh comparator can sort the rows again.
+        column(&quot;Status&quot;, comparator = compareBy&lt;Any?&gt; { it.toString() }) { it }
+    }, modifier = modifier, sortable = true)
+}</code></pre>
+<p>Instead:</p>
+<pre><code>private val statusOrder: Comparator&lt;Any?&gt; = compareBy&lt;Any?&gt; { it.toString() }
+
+@Composable
+fun StatusTable(rows: SnapshotStateList&lt;String&gt;, modifier: SwingModifier = SwingModifier) {
+    Table(rows = rows.toList(), columns = {
+        column(&quot;Status&quot;, comparator = statusOrder) { it }
+    }, modifier = modifier, sortable = true)
+}</code></pre>
+</body>
+</html>

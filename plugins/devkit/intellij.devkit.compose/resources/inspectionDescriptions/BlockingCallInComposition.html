@@ -1,0 +1,17 @@
+<html>
+<body>
+<p>Reports <code>Thread.sleep</code>, <code>Thread.join</code>, potentially blocking <code>Future.get</code> calls, <code>CountDownLatch.await</code>, semaphore acquires that can wait, <code>runBlocking</code>, <code>SwingUtilities.invokeAndWait</code>, and <code>EventQueue.invokeAndWait</code> in composable code and in the <code>update</code> block of a node. Composition, applying changes, and effects run on the event dispatch thread. A <code>@Composable</code> function declares the UI for the current state. Every recomposition that reaches a blocking call freezes painting and input for as long as it waits.</p>
+<p>Use a suspending wait such as <code>delay</code> in <code>LaunchedEffect</code> or <code>produceState</code>. Compose cancels the effect when its key changes or it leaves the composition. If a library only offers blocking I/O, call it in <code>withContext(Dispatchers.IO)</code>. Calling <code>invokeAndWait</code> on the event dispatch thread throws. Run the UI action directly in the effect that owns it.</p>
+<p>Reported:</p>
+<pre><code>// The window freezes until load returns.
+val message = runBlocking {
+    withContext(Dispatchers.IO) { load() }
+}
+Label(message, modifier = modifier)</code></pre>
+<p>Instead:</p>
+<pre><code>val message by produceState(&quot;Loading&quot;, load) {
+    value = withContext(Dispatchers.IO) { load() }
+}
+Label(message, modifier = modifier)</code></pre>
+</body>
+</html>

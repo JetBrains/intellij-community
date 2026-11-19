@@ -1,0 +1,21 @@
+<html>
+<body>
+<p>By default, this rule reports public <code>Unit</code> composables that emit Swing content and take no modifier. A component implements its internal behavior and appearance; the modifier is how a caller sets the external ones, such as placement or event handling. The empty default keeps every caller who passes none working unchanged. Add <code>modifier: SwingModifier = SwingModifier</code> and pass it to the root component.</p>
+<p>Reported:</p>
+<pre><code>@Composable
+fun SyncStatus(message: String) {
+    Column {
+        Label(&quot;Sync status&quot;)
+        Label(message)
+    }
+}</code></pre>
+<p>Instead:</p>
+<pre><code>@Composable
+fun SyncStatus(message: String, modifier: SwingModifier = SwingModifier) {
+    Column(modifier) {
+        Label(&quot;Sync status&quot;)
+        Label(message)
+    }
+}</code></pre>
+</body>
+</html>

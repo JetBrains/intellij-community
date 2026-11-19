@@ -1,0 +1,35 @@
+<html>
+<body>
+<p>Create a fresh component each time a <code>SwingNode</code> or <code>MenuNode</code> factory runs. A Swing component can have only one parent. Reusing a component after a node is recreated can also carry widget state into the new node. The rebuilt node can receive a component that the old node still controls. The rule reports direct references returned by factory lambdas when the component is declared outside the lambda. The rule also reports when a container built in the factory adds an outside component by reference, such as a variable, a property or <code>this</code>. <code>Container.add</code> moves the component out of its previous parent, so the earlier node loses that child. The rule also reports assigning a component built in the factory to an outside variable or property when the assigned value is a name or <code>this</code>. After release, an outside reference can still point to the old widget. A helper that creates a fresh component on each call is safe. To show a component that the caller builds and keeps, use <code>movableComponentOf</code>, the component counterpart of <code>movableContentOf</code>: it moves the component between places without creating it again. See <a href="https://github.com/JetBrains/compose-swing-ui/blob/480a577b6/docs/CUSTOM-COMPONENTS.md#showing-a-component-the-caller-owns">Showing a component the caller owns</a>. If the parent already owns the part you want to configure, use <code>ExistingSwingNode</code>. See <a href="https://github.com/JetBrains/compose-swing-ui/blob/480a577b6/docs/CUSTOM-COMPONENTS.md#configuring-a-component-its-parent-owns">Configuring a component its parent owns</a>.</p>
+<p>Reported:</p>
+<pre><code>private val statusBadge = BadgeView()
+
+@Composable
+fun StatusBanner(modifier: SwingModifier = SwingModifier) {
+    // Two nodes can try to attach this same badge to different parents.
+    SwingNode(factory = { statusBadge }, modifier = modifier)
+}</code></pre>
+<p>Instead:</p>
+<pre><code>@Composable
+fun StatusBanner(modifier: SwingModifier = SwingModifier) {
+    SwingNode(factory = { BadgeView() }, modifier = modifier)
+}</code></pre>
+<p>Reported:</p>
+<pre><code>class Editor(private val editor: JTextArea) {
+    @Composable
+    fun Frame(modifier: SwingModifier = SwingModifier) {
+        // Each new node moves the caller&#x27;s editor into its own view.
+        SwingNode(factory = { FrameView().apply { add(editor, BorderLayout.CENTER) } }, modifier = modifier)
+    }
+}</code></pre>
+<p>Instead:</p>
+<pre><code>class Editor(editor: JTextArea) {
+    private val movableEditor = movableComponentOf(editor)
+
+    @Composable
+    fun Frame(modifier: SwingModifier = SwingModifier) {
+        Panel(PanelLayout.Border(), modifier = modifier) { movableEditor() }
+    }
+}</code></pre>
+</body>
+</html>

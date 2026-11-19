@@ -1,0 +1,16 @@
+<html>
+<body>
+<p>The rule reports mutable parameter types such as <code>MutableList</code>. Editing an ordinary list in place does not schedule recomposition. Pass the value the component displays and report edits through a callback so the caller owns updates. The caller can observe in-place edits with a <code>SnapshotStateList</code> or publish a replacement list through snapshot state.</p>
+<p>Reported:</p>
+<pre><code>@Composable
+fun MessageCount(messages: MutableList&lt;String&gt;, modifier: SwingModifier = SwingModifier) {
+    // Adding a message can leave the displayed count stale.
+    Label(&quot;Messages: ${messages.size}&quot;, modifier)
+}</code></pre>
+<p>Instead:</p>
+<pre><code>@Composable
+fun MessageCount(count: Int, modifier: SwingModifier = SwingModifier) {
+    Label(&quot;Messages: $count&quot;, modifier)
+}</code></pre>
+</body>
+</html>

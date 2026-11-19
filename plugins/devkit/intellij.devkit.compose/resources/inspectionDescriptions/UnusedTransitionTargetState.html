@@ -1,0 +1,12 @@
+<html>
+<body>
+<p>A transition asks its value lambda what value belongs to each state, including states other than the current one, as when it seeks or previews an animation. Capturing the outer target can give both endpoints the same value. The rule reports a transition value lambda that ignores its state parameter. Map that parameter to the value. Keep constant values outside the transition.</p>
+<p>Reported:</p>
+<pre><code>val transition = updateTransition(visible)
+// Both ends of the transition read the same visibility.
+return transition.animateFloat { if (visible) 1f else 0f }</code></pre>
+<p>Instead:</p>
+<pre><code>val transition = updateTransition(visible)
+return transition.animateFloat { if (it) 1f else 0f }</code></pre>
+</body>
+</html>

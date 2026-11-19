@@ -1,0 +1,21 @@
+<html>
+<body>
+<p>Reports callback parameters invoked or passed to other calls inside <code>LaunchedEffect</code>, <code>DisposableEffect</code>, <code>produceState</code>, <code>LifecycleStartEffect</code>, or <code>LifecycleResumeEffect</code> unless they are keys. An effect whose keys stay the same can keep invoking an earlier callback after the caller replaces it. For a subscription, key the effect by the source so switching sources ends the old subscription. Read the callback through <code>rememberUpdatedState</code> when events arrive to keep the subscription alive across handler changes. Use the callback as a key when replacing it should restart the work.</p>
+<p>Reported:</p>
+<pre><code>@Composable
+fun ObserveStatus(statuses: Flow&lt;String&gt;, onStatus: (String) -&gt; Unit) {
+    LaunchedEffect(statuses) {
+        // Changing only onStatus leaves this collector using the previous handler.
+        statuses.collect { onStatus(it) }
+    }
+}</code></pre>
+<p>Instead:</p>
+<pre><code>@Composable
+fun ObserveStatus(statuses: Flow&lt;String&gt;, onStatus: (String) -&gt; Unit) {
+    val currentOnStatus by rememberUpdatedState(onStatus)
+    LaunchedEffect(statuses) {
+        statuses.collect { currentOnStatus(it) }
+    }
+}</code></pre>
+</body>
+</html>

@@ -1,0 +1,15 @@
+<html>
+<body>
+<p>Use a keyed <code>SideEffect</code> to publish a value with a synchronous call. It runs after a successful composition when the effect enters or a key changes. For a synchronous call, <code>LaunchedEffect</code> adds a coroutine launch and leaves the call's timing to the coroutine scheduler. The rule reports a <code>LaunchedEffect</code> whose work needs no coroutine when the runtime provides a keyed <code>SideEffect</code> overload.</p>
+<p>Keep <code>LaunchedEffect</code> for work that suspends or needs cancellation, such as collecting a flow. Some synchronous APIs depend on coroutine scheduling. Use <code>allowedCallReceiverTypes</code> or <code>allowedCallNames</code> to keep those calls in <code>LaunchedEffect</code>.</p>
+<p>Reported:</p>
+<pre><code>LaunchedEffect(status, publish) {
+    publish(status)
+}</code></pre>
+<p>Instead:</p>
+<pre><code>// Publish after a successful composition on entry or when either key changes.
+SideEffect(status, publish) {
+    publish(status)
+}</code></pre>
+</body>
+</html>

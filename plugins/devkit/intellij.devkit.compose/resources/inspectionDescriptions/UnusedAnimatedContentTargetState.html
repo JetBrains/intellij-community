@@ -1,0 +1,10 @@
+<html>
+<body>
+<p>The <code>content</code> lambda of <code>AnimatedContent</code> and <code>Crossfade</code> is a lookup from a state to the content for that state. During a transition, the outgoing and incoming content both need their own state. Reading the outer target can make outgoing content display the incoming state. An <code>AnimatedContent</code> key that ignores the state can also treat distinct states as the same content and skip the transition. The rule reports a content or content key lambda that ignores its state parameter. Use the parameter to render the content and compute its key.</p>
+<p>Reported:</p>
+<pre><code>// The outgoing label also reads the new state.
+AnimatedContent(state, modifier = modifier) { Label(state.text) }</code></pre>
+<p>Instead:</p>
+<pre><code>AnimatedContent(state, modifier = modifier) { Label(it.text) }</code></pre>
+</body>
+</html>

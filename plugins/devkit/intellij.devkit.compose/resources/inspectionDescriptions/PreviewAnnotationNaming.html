@@ -1,0 +1,12 @@
+<html>
+<body>
+<p>Use a name beginning with <code>Preview</code> for a reusable Swing preview annotation. At the use site, the prefix identifies the annotation as a rendering configuration. A configuration can set a width or bundle several rendering variants.</p>
+<p>Reported:</p>
+<pre><code>@Preview(width = 280)
+annotation class CompactStatus</code></pre>
+<p>Instead:</p>
+<pre><code>// The annotation reads as a preview configuration at the use site.
+@Preview(width = 280)
+annotation class PreviewCompactStatus</code></pre>
+</body>
+</html>

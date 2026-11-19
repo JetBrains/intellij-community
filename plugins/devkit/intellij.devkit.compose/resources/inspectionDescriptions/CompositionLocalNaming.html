@@ -1,0 +1,9 @@
+<html>
+<body>
+<p>Start a composition local's name with <code>Local</code> and name the value it provides. The prefix makes reads from an enclosing provider recognizable at the call site.</p>
+<p>Reported:</p>
+<pre><code>val CurrentWindow: CompositionLocal&lt;Window?&gt; = window</code></pre>
+<p>Instead:</p>
+<pre><code>val LocalWindow: CompositionLocal&lt;Window?&gt; = window</code></pre>
+</body>
+</html>

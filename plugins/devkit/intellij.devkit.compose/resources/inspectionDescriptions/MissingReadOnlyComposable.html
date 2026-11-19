@@ -1,0 +1,13 @@
+<html>
+<body>
+<p>Reports non-overriding composable functions and getters that can be marked <code>@ReadOnlyComposable</code>, such as a helper that only reads a composition local. The annotation lets other read-only composables call the helper and lets the compiler omit its composition group. The helper and the functions it calls must only read from the composition.</p>
+<p>Reported:</p>
+<pre><code>@Composable
+fun hasOwnerWindow() = LocalWindow.current != null</code></pre>
+<p>Instead:</p>
+<pre><code>// Read-only composables can call this helper.
+@ReadOnlyComposable
+@Composable
+fun hasOwnerWindow() = LocalWindow.current != null</code></pre>
+</body>
+</html>

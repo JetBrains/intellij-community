@@ -1,0 +1,18 @@
+<html>
+<body>
+<p>A <code>CompositionLocal</code> lets an ancestor supply a value that any descendant may need, such as the window hosting the composition. Intermediate composables can pass their content through without taking that value as a parameter. A composable's signature does not show that it reads the local. To find the value it sees, follow its ancestors to the nearest provider. If only a few children need a value, pass it to them directly. If they need to ask their caller to do something, pass a callback.</p>
+<p>The rule reports declarations whose names are absent from <code>allowedCompositionLocals</code>. Add a name when the value belongs to the subtree and has a useful default for callers, previews and tests. If there is no sensible default, the ancestor that owns the subtree must reliably install a provider wherever that content can run.</p>
+<p>Reported:</p>
+<pre><code>private val LocalStatusText = compositionLocalOf { &quot;&quot; }
+
+@Composable
+fun StatusBanner(modifier: SwingModifier = SwingModifier) {
+    Label(&quot;Status: ${LocalStatusText.current}&quot;, modifier = modifier)
+}</code></pre>
+<p>Instead:</p>
+<pre><code>@Composable
+fun StatusBanner(text: String, modifier: SwingModifier = SwingModifier) {
+    Label(&quot;Status: $text&quot;, modifier = modifier)
+}</code></pre>
+</body>
+</html>

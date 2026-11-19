@@ -1,0 +1,24 @@
+<html>
+<body>
+<p>A composable that calls <code>SwingNode</code>, <code>MenuNode</code> or <code>ExistingSwingNode</code> should emit nothing else. The rule reports another component emitted by the same wrapper, including a surrounding layout, a sibling or an alternative branch. A content slot invoked alongside the node also counts. A container can declare its children inside the node's own content block. Placing a raw Swing widget directly in a layout leaves the widget's own layout, state, and listeners outside the composable API. A dedicated wrapper gives callers a modifier that targets the widget itself. Use the library's composable when it already wraps the widget. When you implement a new wrapper, give it responsibility for creating and updating one widget, and let a layout arrange the widget composables.</p>
+<p>Reported:</p>
+<pre><code>@Composable
+fun MyPanel(modifier: SwingModifier = SwingModifier) {
+    Panel(modifier) {
+        SwingNode(factory = { MySwingComponent() })
+    }
+}</code></pre>
+<p>Instead:</p>
+<pre><code>@Composable
+private fun MyComponent(modifier: SwingModifier = SwingModifier) {
+    SwingNode(factory = { MySwingComponent() }, modifier = modifier)
+}
+
+@Composable
+fun MyPanel(modifier: SwingModifier = SwingModifier) {
+    Panel(modifier) {
+        MyComponent()
+    }
+}</code></pre>
+</body>
+</html>

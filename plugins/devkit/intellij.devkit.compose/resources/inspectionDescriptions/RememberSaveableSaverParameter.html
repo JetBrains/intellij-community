@@ -1,0 +1,18 @@
+<html>
+<body>
+<p>Reports a <code>Saver</code> passed to <code>rememberSaveable</code> as the only input. Inputs reset the remembered value when they change. With a positional saver argument, Compose still uses the default saver, which may reject a value that requires conversion. Name the <code>saver</code> argument to use the custom conversion.</p>
+<p>Reported:</p>
+<pre><code>class Status(val message: String)
+private val statusSaver = Saver&lt;Status, String&gt;(save = { it.message }, restore = ::Status)
+
+// This passes statusSaver as a reset key and leaves the default saver active.
+@Composable
+fun rememberStatus() = rememberSaveable(statusSaver) { Status(&quot;Ready&quot;) }</code></pre>
+<p>Instead:</p>
+<pre><code>class Status(val message: String)
+private val statusSaver = Saver&lt;Status, String&gt;(save = { it.message }, restore = ::Status)
+
+@Composable
+fun rememberStatus() = rememberSaveable(saver = statusSaver) { Status(&quot;Ready&quot;) }</code></pre>
+</body>
+</html>

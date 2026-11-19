@@ -1,0 +1,11 @@
+<html>
+<body>
+<p>Start names of <code>Unit</code> composables with an uppercase letter. A <code>Unit</code> composable is content or an effect that enters the composition when the caller's control flow reaches it and leaves when it no longer does. That gives it an identity and a lifecycle. Start names of value-returning composables with a lowercase letter so the call reads as a computation: a capitalized name reads like a constructor call and hides that the function may remember its result or read a <code>CompositionLocal</code>.</p>
+<p>Reported:</p>
+<pre><code>@Composable
+fun RememberCount() = remember { mutableIntStateOf(0) }</code></pre>
+<p>Instead:</p>
+<pre><code>@Composable
+fun rememberCount() = remember { mutableIntStateOf(0) }</code></pre>
+</body>
+</html>

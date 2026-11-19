@@ -1,0 +1,28 @@
+<html>
+<body>
+<p>The rule reports calls such as <code>SwingUtilities.invokeLater</code> from a node. Posted work can run repeatedly or after the component has left the composition. The rule also reports construction of a zero-delay Swing timer. Its callbacks begin when the timer starts. Manage a node-owned timer in a modifier node and stop it on detach.</p>
+<p>Apply ordinary property changes directly in the updater's <code>set</code>, <code>update</code> or <code>reconcile</code> block. For work that depends on a new component size, use the <code>onComponentResized</code> callback of <code>SwingModifier.componentListener</code>.</p>
+<p>When a callback must leave an active validation pass, call <code>requestAfterValidation</code> on an attached modifier or component node on the event dispatch thread. While the component tree lock is held, repeated requests with the same node and callback run once on the next event-queue turn. Outside the lock the callback runs immediately, even when layout is pending, and cancels a matching queued request. Node detachment or composition disposal cancels pending requests. See <a href="https://github.com/JetBrains/compose-swing-ui/blob/480a577b6/docs/MODIFIERS.md">Modifiers</a>.</p>
+<p>Reported:</p>
+<pre><code>SwingNode(
+    factory = { MyLabel() },
+    modifier = modifier,
+    update = {
+        set(message) {
+            // The deferred write can run after the node has left the composition.
+            SwingUtilities.invokeLater { text = it }
+        }
+    },
+)</code></pre>
+<p>Instead:</p>
+<pre><code>SwingNode(
+    factory = { MyLabel() },
+    modifier = modifier,
+    update = {
+        set(message) {
+            text = it
+        }
+    },
+)</code></pre>
+</body>
+</html>

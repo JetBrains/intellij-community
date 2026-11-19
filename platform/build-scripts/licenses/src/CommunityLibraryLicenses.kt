@@ -289,6 +289,10 @@ val COMMUNITY_LICENSES_LIST: List<LibraryLicense> = listOf(
     )
     .suppliedByOrganizations(Suppliers.JETBRAINS),
 
+  LibraryLicense("Compose Rules", libraryName = "compose-rules-common", url = "https://github.com/mrmans0n/compose-rules")
+    .apache("https://github.com/mrmans0n/compose-rules/blob/main/LICENSE.md")
+    .suppliedByPersons("Nacho Lopez"),
+
   LibraryLicense("Compose Runtime", libraryName = "androidx.compose.runtime.desktop", url = "https://source.android.com/")
     .apache("https://cs.android.com/androidx/platform/frameworks/support/+/androidx-main:LICENSE.txt")
     .suppliedByOrganizations(Suppliers.GOOGLE),
@@ -303,6 +307,7 @@ val COMMUNITY_LICENSES_LIST: List<LibraryLicense> = listOf(
 
   LibraryLicense("Compose Swing UI", libraryName = "org.jetbrains.compose.swing.swing-ui", url = "https://github.com/JetBrains/compose-swing-ui")
     .apache("https://github.com/JetBrains/compose-swing-ui/blob/master/LICENSE")
+    .additionalLibraryNames("org.jetbrains.compose.swing.swing-ui-test", "compose-swing-rules")
     .suppliedByOrganizations(Suppliers.JETBRAINS),
 
   LibraryLicense("Compose Swing UI Animation", libraryName = "org.jetbrains.compose.swing.swing-ui-animation", url = "https://github.com/JetBrains/compose-swing-ui")

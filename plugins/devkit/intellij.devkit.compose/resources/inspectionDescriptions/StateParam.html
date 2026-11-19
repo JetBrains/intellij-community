@@ -1,0 +1,23 @@
+<html>
+<body>
+<p>A <code>State</code> parameter couples a composable's API to how its input is stored. Take the value directly when the component uses it during composition. If only drawing needs it, accept a function such as <code>() -&gt; Float</code> and invoke it inside <code>Canvas</code>'s draw block. A change to snapshot state read there can repaint the canvas without recomposing the caller.</p>
+<p>When a component edits caller-owned state, give it a callback that reports the requested change. The caller still decides how to apply it and remains the owner of the state.</p>
+<p>Reported:</p>
+<pre><code>@Composable
+fun StatusBanner(message: State&lt;String&gt;, modifier: SwingModifier = SwingModifier) {
+    Column(modifier) {
+        Label(&quot;Sync status&quot;)
+        Label(message.value)
+    }
+}</code></pre>
+<p>Instead:</p>
+<pre><code>// Callers can pass a constant or read state before calling the banner.
+@Composable
+fun StatusBanner(message: String, modifier: SwingModifier = SwingModifier) {
+    Column(modifier) {
+        Label(&quot;Sync status&quot;)
+        Label(message)
+    }
+}</code></pre>
+</body>
+</html>

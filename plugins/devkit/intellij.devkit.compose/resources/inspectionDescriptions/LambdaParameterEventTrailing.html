@@ -1,0 +1,22 @@
+<html>
+<body>
+<p>A trailing lambda on a composable conventionally declares child content. A required event handler in that position makes the two uses hard to distinguish at the call site. The rule reports a required trailing event lambda named <code>on...</code> when the composable emits Swing content and accepts a modifier. Move a required event callback before the modifier, with the other required parameters, which state the component's contract. Give an optional callback a default when the component can work without it. Place it after the modifier and before the main content slot when there is one.</p>
+<p>Reported:</p>
+<pre><code>// DismissibleNotice(&quot;Sync failed&quot;) { ... } supplies a click handler.
+@Composable
+fun DismissibleNotice(message: String, modifier: SwingModifier = SwingModifier, onDismiss: () -&gt; Unit) {
+    Row(modifier) {
+        Label(message)
+        Button(&quot;Dismiss&quot;, onClick = onDismiss)
+    }
+}</code></pre>
+<p>Instead:</p>
+<pre><code>@Composable
+fun DismissibleNotice(message: String, onDismiss: () -&gt; Unit, modifier: SwingModifier = SwingModifier) {
+    Row(modifier) {
+        Label(message)
+        Button(&quot;Dismiss&quot;, onClick = onDismiss)
+    }
+}</code></pre>
+</body>
+</html>

@@ -1,0 +1,20 @@
+<html>
+<body>
+<p>For a custom cell, declare the display content on the list, combo box, table or tree. The cell scope supplies selection and focus state. Swing reuses the renderer to paint different items, so a composable cell is display-only and its remembered state does not belong to an individual row. The rule reports Swing cell renderer declarations and direct renderer installation. To keep an existing list or combo box renderer, pass it through <code>SwingModifier.listItemRenderer</code>.</p>
+<p>Reported:</p>
+<pre><code>class NameRenderer : DefaultListCellRenderer() {
+    override fun setText(text: String?) = super.setText(text?.uppercase())
+}
+
+@Composable
+fun Names(names: ListModel&lt;String&gt;, modifier: SwingModifier = SwingModifier) {
+    // The list uses the Swing renderer supplied by the factory.
+    ListBox(factory = { JList&lt;String&gt;().apply { cellRenderer = NameRenderer() } }, model = names, state = null, modifier = modifier)
+}</code></pre>
+<p>Instead:</p>
+<pre><code>@Composable
+fun Names(names: ListModel&lt;String&gt;, modifier: SwingModifier = SwingModifier) {
+    ListBox(model = names, modifier = modifier, itemContent = { Label(it.uppercase()) })
+}</code></pre>
+</body>
+</html>

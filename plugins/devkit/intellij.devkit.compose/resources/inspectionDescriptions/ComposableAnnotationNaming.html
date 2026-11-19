@@ -1,0 +1,12 @@
+<html>
+<body>
+<p>Mark a custom composable target annotation with a name ending in <code>Composable</code>. A target identifies the kind of tree a composable can emit into. For example, <code>@SwingComposable</code> marks component content and <code>@SwingMenuComposable</code> marks menu content. The suffix makes that role visible at the use site. The rule reports a <code>@ComposableTargetMarker</code> annotation without that suffix.</p>
+<p>Reported:</p>
+<pre><code>@ComposableTargetMarker(description = &quot;Status Banner&quot;)
+// At the use site, @StatusBanner can look like a component annotation.
+annotation class StatusBanner</code></pre>
+<p>Instead:</p>
+<pre><code>@ComposableTargetMarker(description = &quot;Status Banner&quot;)
+annotation class StatusBannerComposable</code></pre>
+</body>
+</html>

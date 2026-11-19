@@ -90,6 +90,7 @@ intellij.dev.frontend.tests
 intellij.dev.leakDetection.tests
 intellij.dev.pluginLoading.tests
 intellij.devkit.apiDump.lang.tests
+intellij.devkit.compose.tests
 intellij.devkit.debugger.tests
 intellij.devkit.gradle.tests
 intellij.devkit.i18n.tests

@@ -1,0 +1,16 @@
+<html>
+<body>
+<p>Use the <code>set</code> block to apply its value. This inspection reports a <code>set(value) { ... }</code> block in a <code>SwingNode</code> or <code>MenuNode</code> updater that never reads <code>value</code>.</p>
+<p>The value then only signals a change, so the state update bypasses Compose. Apply the value in the block or read the state where the work runs.</p>
+<p>Reported:</p>
+<pre><code>SwingNode(
+    factory = { Gauge() },
+    update = { set(level) { refresh() } },
+)</code></pre>
+<p>Instead:</p>
+<pre><code>SwingNode(
+    factory = { Gauge() },
+    update = { set(level) { this.level = it } },
+)</code></pre>
+</body>
+</html>

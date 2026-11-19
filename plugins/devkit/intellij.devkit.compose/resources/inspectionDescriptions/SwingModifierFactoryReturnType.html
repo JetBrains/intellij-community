@@ -1,0 +1,15 @@
+<html>
+<body>
+<p>Expose the resulting chain as <code>SwingModifier</code> so you can change the concrete modifier type without breaking callers. The rule reports a factory whose return type is a non-null subtype more specific than <code>SwingModifier</code>. Keep the implementation private and return <code>SwingModifier</code>.</p>
+<p>Reported:</p>
+<pre><code>class PreviewModifier(base: SwingModifier, showPreview: () -&gt; Unit) :
+    SwingModifier by base.onHover(onEnter = showPreview).onFocus(onGained = showPreview)
+
+// Returning PreviewModifier makes the concrete modifier type part of the public API.
+fun SwingModifier.previewOnHoverOrFocus(showPreview: () -&gt; Unit): PreviewModifier =
+    PreviewModifier(this, showPreview)</code></pre>
+<p>Instead:</p>
+<pre><code>fun SwingModifier.previewOnHoverOrFocus(showPreview: () -&gt; Unit): SwingModifier =
+    onHover(onEnter = showPreview).onFocus(onGained = showPreview)</code></pre>
+</body>
+</html>

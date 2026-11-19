@@ -1,0 +1,28 @@
+<html>
+<body>
+<p>Reports reads of properties or calls to functions marked <code>@FrequentlyChangingValue</code> during composition. A direct read subscribes the composable to every change, even when the value it displays changes less often. Use <code>derivedStateOf</code> when the UI depends on a result that changes less often. To observe snapshot state outside composition, collect <code>snapshotFlow</code> in an effect. For a value needed only during painting, read it in the <a href="https://github.com/JetBrains/compose-swing-ui/blob/480a577b6/docs/FOUNDATION.md#drawing-with-canvas-and-drawscope">draw block</a>.</p>
+<p>Reported:</p>
+<pre><code>class StatusModel {
+    @get:FrequentlyChangingValue
+    var progress by mutableIntStateOf(0)
+}
+
+@Composable
+fun StatusBanner(model: StatusModel, modifier: SwingModifier = SwingModifier) {
+    // Changing progress from 50 to 51 can recompose the same &quot;Working&quot; label.
+    val isDone = model.progress &gt;= 100
+    Label(if (isDone) &quot;Complete&quot; else &quot;Working&quot;, modifier = modifier)
+}</code></pre>
+<p>Instead:</p>
+<pre><code>class StatusModel {
+    @get:FrequentlyChangingValue
+    var progress by mutableIntStateOf(0)
+}
+
+@Composable
+fun StatusBanner(model: StatusModel, modifier: SwingModifier = SwingModifier) {
+    val isDone by remember(model) { derivedStateOf { model.progress &gt;= 100 } }
+    Label(if (isDone) &quot;Complete&quot; else &quot;Working&quot;, modifier = modifier)
+}</code></pre>
+</body>
+</html>

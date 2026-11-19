@@ -1,0 +1,18 @@
+<html>
+<body>
+<p>The preview renderer calls a top-level function without arguments. This rule reports previews nested inside other declarations, extension receivers, context parameters, and any value parameters, including ones with defaults. A component takes its inputs as parameters, and its caller owns the values. Put the annotation on a parameterless top-level composable and supply sample values to the component from there.</p>
+<p>Reported:</p>
+<pre><code>@Preview
+@Composable
+private fun ConnectionStatusPreview(status: String = &quot;Connected&quot;) {
+    Label(status)
+}</code></pre>
+<p>Instead:</p>
+<pre><code>@Preview
+@Composable
+private fun ConnectionStatusPreview() {
+    // Supply the sample value inside the zero-argument entry point.
+    Label(&quot;Connected&quot;)
+}</code></pre>
+</body>
+</html>

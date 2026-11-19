@@ -1,0 +1,15 @@
+<html>
+<body>
+<p>An expression that returns <code>Unit</code> gives <code>remember</code> the same key every time, even when the expression's inputs change. The cached result can then become stale. The rule reports these implicit <code>Unit</code> keys. Use the inputs that determine the result as keys. Pass <code>Unit</code> explicitly only for work that should run once per entry to the composition.</p>
+<p>Reported:</p>
+<pre><code>// require returns Unit, so a change to the text leaves the key unchanged.
+remember(require(text.isNotBlank())) {
+    text.lines().sorted()
+}</code></pre>
+<p>Instead:</p>
+<pre><code>remember(text) {
+    require(text.isNotBlank())
+    text.lines().sorted()
+}</code></pre>
+</body>
+</html>

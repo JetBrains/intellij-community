@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<module type="JAVA_MODULE" version="4">
+  <component name="NewModuleRootManager" inherit-compiler-output="true">
+    <exclude-output />
+    <content url="file://$MODULE_DIR$">
+      <sourceFolder url="file://$MODULE_DIR$/resources" type="java-resource" />
+    </content>
+    <orderEntry type="inheritedJdk" />
+    <orderEntry type="sourceFolder" forTests="false" />
+    <orderEntry type="module-library" exported="">
+      <library name="compose-swing-rules" type="repository">
+        <properties include-transitive-deps="false" maven-id="org.jetbrains.compose.swing:swing-ui-detekt:0.1.0-alpha08">
+          <verification>
+            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/compose/swing/swing-ui-detekt/0.1.0-alpha08/swing-ui-detekt-0.1.0-alpha08.jar">
+              <sha256sum>73d72d96a5cde02db79614397f896efb1551529787f5e5d2f8fcd1db746c6470</sha256sum>
+            </artifact>
+          </verification>
+        </properties>
+        <CLASSES>
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/compose/swing/swing-ui-detekt/0.1.0-alpha08/swing-ui-detekt-0.1.0-alpha08.jar!/" />
+        </CLASSES>
+        <JAVADOC />
+        <SOURCES>
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/compose/swing/swing-ui-detekt/0.1.0-alpha08/swing-ui-detekt-0.1.0-alpha08-sources.jar!/" />
+        </SOURCES>
+      </library>
+    </orderEntry>
+    <orderEntry type="module-library" exported="">
+      <library name="compose-rules-common" type="repository">
+        <properties include-transitive-deps="false" maven-id="io.nlopez.compose.rules:common-detekt:0.6.10">
+          <verification>
+            <artifact url="file://$MAVEN_REPOSITORY$/io/nlopez/compose/rules/common-detekt/0.6.10/common-detekt-0.6.10.jar">
+              <sha256sum>1cbf63e37b675405feed539ed11de031bdef021f21d88aea2c9c400f33140b4d</sha256sum>
+            </artifact>
+          </verification>
+        </properties>
+        <CLASSES>
+          <root url="jar://$MAVEN_REPOSITORY$/io/nlopez/compose/rules/common-detekt/0.6.10/common-detekt-0.6.10.jar!/" />
+        </CLASSES>
+        <JAVADOC />
+        <SOURCES>
+          <root url="jar://$MAVEN_REPOSITORY$/io/nlopez/compose/rules/common-detekt/0.6.10/common-detekt-0.6.10-sources.jar!/" />
+        </SOURCES>
+      </library>
+    </orderEntry>
+    <orderEntry type="module" module-name="intellij.libraries.kotlinc.kotlin.build.common" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.libraries.kotlinc.kotlin.analysis.api.surface" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.libraries.kotlinc.kotlin.analysis.api.implementation" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.kotlin.references" scope="RUNTIME" />
+  </component>
+</module>

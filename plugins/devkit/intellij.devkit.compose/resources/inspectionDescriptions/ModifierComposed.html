@@ -1,0 +1,12 @@
+<html>
+<body>
+<p>This rule reports a <code>composed</code> result in a regular modifier factory. Each call creates an unequal element, which prevents a composable that receives it from skipping. The builder also runs separately for every component it reaches. Chain existing builders directly when they already express the behavior. A custom <code>ComponentNode</code> can hold per-component state and read composition locals. Reserve <code>composed</code> for a modifier whose construction requires a composable call at each component where it is applied.</p>
+<p>Reported:</p>
+<pre><code>fun SwingModifier.previewOnHoverOrFocus(showPreview: () -&gt; Unit) = composed {
+    onHover(onEnter = showPreview).onFocus(onGained = showPreview)
+}</code></pre>
+<p>Instead:</p>
+<pre><code>fun SwingModifier.previewOnHoverOrFocus(showPreview: () -&gt; Unit) =
+    onHover(onEnter = showPreview).onFocus(onGained = showPreview)</code></pre>
+</body>
+</html>

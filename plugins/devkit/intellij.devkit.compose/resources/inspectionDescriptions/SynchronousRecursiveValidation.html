@@ -1,0 +1,27 @@
+<html>
+<body>
+<p>Request layout where the change happens. When a custom Swing component changes its preferred size, it calls <code>revalidate()</code> on itself. When code adds or removes children, it calls <code>revalidate()</code> on their container. Swing can then combine pending changes in its next layout pass.</p>
+<p>When a state change leaves the layout stale, walking the tree can hide the missing request and spend time on unchanged components on the event dispatch thread. Fix the request at the point of change. The rule reports walks that call <code>invalidate()</code>, <code>revalidate()</code>, <code>validate()</code> or <code>doLayout()</code> on visited components. It also reports configured subtree validation helpers and direct calls to <code>validateTree()</code>, apart from <code>super.validateTree()</code> in an override. In Compose, declare the UI from state. A wrapper applies changed inputs through the Swing widget's setters in its node updater. See <a href="https://github.com/JetBrains/compose-swing-ui/blob/480a577b6/docs/CUSTOM-COMPONENTS.md">Writing components</a>.</p>
+<p>Reported:</p>
+<pre><code>fun replaceContent(panel: JPanel, content: Component) {
+    panel.removeAll()
+    panel.add(content)
+    invalidateTree(panel)
+}
+
+private fun invalidateTree(component: Component) {
+    component.invalidate()
+    if (component is Container) {
+        for (child in component.components) {
+            invalidateTree(child)
+        }
+    }
+}</code></pre>
+<p>Instead:</p>
+<pre><code>fun replaceContent(panel: JPanel, content: Component) {
+    panel.removeAll()
+    panel.add(content)
+    panel.revalidate()
+}</code></pre>
+</body>
+</html>

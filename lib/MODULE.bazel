@@ -6273,6 +6273,34 @@ http_file(
 )
 
 http_file(
+    name = "io_nlopez_compose_rules-common-detekt-0_6_10_http",
+    downloaded_file_path = "common-detekt-0.6.10.jar",
+    sha256 = "1cbf63e37b675405feed539ed11de031bdef021f21d88aea2c9c400f33140b4d",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/nlopez/compose/rules/common-detekt/0.6.10/common-detekt-0.6.10.jar",
+)
+
+http_file(
+    name = "io_nlopez_compose_rules-common-detekt-0_6_10-sources_http",
+    downloaded_file_path = "common-detekt-0.6.10-sources.jar",
+    sha256 = "4eefd31f461e23772f8473301bf91a487142575037db01b6652878131b607037",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/nlopez/compose/rules/common-detekt/0.6.10/common-detekt-0.6.10-sources.jar",
+)
+
+http_file(
+    name = "org_jetbrains_compose_swing-swing-ui-detekt-0_1_0-alpha08_http",
+    downloaded_file_path = "swing-ui-detekt-0.1.0-alpha08.jar",
+    sha256 = "73d72d96a5cde02db79614397f896efb1551529787f5e5d2f8fcd1db746c6470",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/compose/swing/swing-ui-detekt/0.1.0-alpha08/swing-ui-detekt-0.1.0-alpha08.jar",
+)
+
+http_file(
+    name = "org_jetbrains_compose_swing-swing-ui-detekt-0_1_0-alpha08-sources_http",
+    downloaded_file_path = "swing-ui-detekt-0.1.0-alpha08-sources.jar",
+    sha256 = "0e628b61afe16967086739af5fc7f4b821b0932bb18c20a69f591829f6e4faf3",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/compose/swing/swing-ui-detekt/0.1.0-alpha08/swing-ui-detekt-0.1.0-alpha08-sources.jar",
+)
+
+http_file(
     name = "org_jetbrains_intellij_deps_cucumber-cucumber-core-1_2_6-amn-patched_http",
     downloaded_file_path = "cucumber-core-1.2.6-amn-patched.jar",
     sha256 = "7ea83d3d0debdf9e966172419b6aa90ac0cc76ee7e25857a1087c275854edcde",

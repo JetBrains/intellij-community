@@ -1,0 +1,19 @@
+<html>
+<body>
+<p>Use the widget's state holder for selection, scroll position, document text or window geometry. A direct Swing read in composition does not subscribe to later changes, and a setter can overwrite the user's change. The rule also reports listeners that copy selection or document state into a second observable value, and a separate <code>UndoManager</code> created in composable code. Pass the holder as <code>state</code> and read or change the value there.</p>
+<p>Reported:</p>
+<pre><code>Column(modifier) {
+    var selected by remember { mutableStateOf(IntArray(0)) }
+    // The listener keeps a second copy of the selection.
+    ListBox(model = names, modifier = SwingModifier.listSelectionListener&lt;JList&lt;String&gt;&gt; { selected = selectedIndices })
+    Label(&quot;${selected.size} selected&quot;)
+}</code></pre>
+<p>Instead:</p>
+<pre><code>Column(modifier) {
+    val state = rememberListState()
+    ListBox(model = names, state = state)
+    val selected = state.selectedIndices
+    Label(&quot;${selected.size} selected&quot;)
+}</code></pre>
+</body>
+</html>

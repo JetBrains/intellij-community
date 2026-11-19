@@ -1,0 +1,10 @@
+<html>
+<body>
+<p>Reports a <code>remember</code> block that returns <code>Unit</code>. Publishing from that block can update an external object even if composition is abandoned. Without keys, <code>remember</code> reuses its first result, so later input changes can go unpublished. Publish the current value in <code>SideEffect</code> to update the object after each successful recomposition. Use <code>remember</code> when you need the calculation's result on later recompositions.</p>
+<p>Reported:</p>
+<pre><code>// An abandoned composition can still write to the sink.
+remember { sink.value = status }</code></pre>
+<p>Instead:</p>
+<pre><code>SideEffect { sink.value = status }</code></pre>
+</body>
+</html>

@@ -63,6 +63,7 @@
 
     <module name="intellij.platform.jewel.samples.showcase"/>
     <module name="intellij.devkit.updateFromSources"/>
+    <module name="intellij.libraries.compose.swing.rules"/>
   </content>
 
   <!-- Not embedded: intellij.devkit.workspaceModel is a regular content module, and CodegenJarLoader gives the

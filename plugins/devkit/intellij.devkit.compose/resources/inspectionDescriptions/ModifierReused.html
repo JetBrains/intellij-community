@@ -1,0 +1,20 @@
+<html>
+<body>
+<p>The rule reports the same modifier parameter applied more than once along one execution path. A modifier parameter carries the caller's placement, listeners and decoration for the one component the caller places, so applying it to a second component repeats them there. A listener in that chain can be installed on both the root and a child. Appending a child-specific modifier still carries the caller's chain. Pass it once to the root. Children may share a separate chain when every child should receive all of its behavior.</p>
+<p>Reported:</p>
+<pre><code>@Composable
+fun RowScope.AmountWithUnit(amount: String, unit: String, modifier: SwingModifier = SwingModifier) {
+    // A click listener in the caller&#x27;s chain attaches to both labels.
+    Label(amount, modifier = modifier.weight(1f))
+    Label(unit, modifier = modifier)
+}</code></pre>
+<p>Instead:</p>
+<pre><code>@Composable
+fun AmountWithUnit(amount: String, unit: String, modifier: SwingModifier = SwingModifier) {
+    Row(modifier) {
+        Label(amount, modifier = SwingModifier.weight(1f))
+        Label(unit)
+    }
+}</code></pre>
+</body>
+</html>

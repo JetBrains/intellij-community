@@ -14,6 +14,7 @@
     <module name="intellij.kotlin.base.jps"/>
     <module name="intellij.kotlin.jps.util.runtime"/>
     <module name="intellij.libraries.coil"/>
+    <module name="intellij.libraries.compose.swing.rules"/>
     <module name="intellij.libraries.kotlinc.kotlin.analysis.api.syntax.surface"/>
     <module name="intellij.libraries.kotlinc.kotlin.analysis.api.surface"/>
     <module name="intellij.libraries.kotlinx.datetime"/>
@@ -52,6 +53,491 @@
   <resource-bundle>messages.DevkitComposeBundle</resource-bundle>
 
   <extensions defaultExtensionNs="com.intellij">
+    <localInspection language="kotlin" shortName="AutoboxingStateValueProperty"
+                     groupKey="inspection.group.compose.runtime"
+                     enabledByDefault="true" level="WARNING"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingAutoboxingStateValuePropertyInspection"
+                     key="inspection.compose.swing.autoboxingstatevalueproperty"/>
+    <localInspection language="kotlin" shortName="BlockingCallInComposition"
+                     groupKey="inspection.group.compose.swing.core"
+                     enabledByDefault="true" level="ERROR"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingBlockingCallInCompositionInspection"
+                     key="inspection.compose.swing.blockingcallincomposition"/>
+    <localInspection language="kotlin" shortName="ComponentBoundCallInDrawScope"
+                     groupKey="inspection.group.compose.swing.foundation"
+                     enabledByDefault="true" level="WARNING"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingComponentBoundCallInDrawScopeInspection"
+                     key="inspection.compose.swing.componentboundcallindrawscope"/>
+    <localInspection language="kotlin" shortName="ComposableAnnotationNaming"
+                     groupKey="inspection.group.compose.runtime"
+                     enabledByDefault="true" level="INFORMATION"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingComposableAnnotationNamingInspection"
+                     key="inspection.compose.swing.composableannotationnaming"/>
+    <localInspection language="kotlin" shortName="ComposableLambdaParameterNaming"
+                     groupKey="inspection.group.compose.runtime"
+                     enabledByDefault="false" level="WARNING"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingComposableLambdaParameterNamingInspection"
+                     key="inspection.compose.swing.composablelambdaparameternaming"/>
+    <localInspection language="kotlin" shortName="ComposableLambdaParameterPosition"
+                     groupKey="inspection.group.compose.runtime"
+                     enabledByDefault="false" level="WARNING"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingComposableLambdaParameterPositionInspection"
+                     key="inspection.compose.swing.composablelambdaparameterposition"/>
+    <localInspection language="kotlin" shortName="ComposableNaming"
+                     groupKey="inspection.group.compose.runtime"
+                     enabledByDefault="true" level="WARNING"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingComposableNamingInspection"
+                     key="inspection.compose.swing.composablenaming"/>
+    <localInspection language="kotlin" shortName="ComposableNestingDepth"
+                     groupKey="inspection.group.compose.swing.core"
+                     enabledByDefault="false" level="INFORMATION"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingComposableNestingDepthInspection"
+                     key="inspection.compose.swing.composablenestingdepth"/>
+    <localInspection language="kotlin" shortName="ComposableParamOrder"
+                     groupKey="inspection.group.compose.swing.core"
+                     enabledByDefault="true" level="WARNING"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingComposableParamOrderInspection"
+                     key="inspection.compose.swing.composableparamorder"/>
+    <localInspection language="kotlin" shortName="ComposableSwingModifierFactory"
+                     groupKey="inspection.group.compose.swing.core"
+                     enabledByDefault="true" level="WARNING"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingComposableSwingModifierFactoryInspection"
+                     key="inspection.compose.swing.composableswingmodifierfactory"/>
+    <localInspection language="kotlin" shortName="CompositionLocalAllowlist"
+                     groupKey="inspection.group.compose.runtime"
+                     enabledByDefault="true" level="INFORMATION"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingCompositionLocalAllowlistInspection"
+                     key="inspection.compose.swing.compositionlocalallowlist"/>
+    <localInspection language="kotlin" shortName="CompositionLocalNaming"
+                     groupKey="inspection.group.compose.runtime"
+                     enabledByDefault="true" level="WARNING"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingCompositionLocalNamingInspection"
+                     key="inspection.compose.swing.compositionlocalnaming"/>
+    <localInspection language="kotlin" shortName="ComputedStateNeverEqualPolicy"
+                     groupKey="inspection.group.compose.runtime"
+                     enabledByDefault="true" level="WARNING"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingComputedStateNeverEqualPolicyInspection"
+                     key="inspection.compose.swing.computedstateneverequalpolicy"/>
+    <localInspection language="kotlin" shortName="ComputedStateWrite"
+                     groupKey="inspection.group.compose.runtime"
+                     enabledByDefault="true" level="WARNING"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingComputedStateWriteInspection"
+                     key="inspection.compose.swing.computedstatewrite"/>
+    <localInspection language="kotlin" shortName="ConditionHoist"
+                     groupKey="inspection.group.compose.swing.core"
+                     enabledByDefault="true" level="INFORMATION"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingConditionHoistInspection"
+                     key="inspection.compose.swing.conditionhoist"/>
+    <localInspection language="kotlin" shortName="ContentEmitterReturningValues"
+                     groupKey="inspection.group.compose.swing.core"
+                     enabledByDefault="true" level="WARNING"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingContentEmitterReturningValuesInspection"
+                     key="inspection.compose.swing.contentemitterreturningvalues"/>
+    <localInspection language="kotlin" shortName="ContentLambdaTakesModifier"
+                     groupKey="inspection.group.compose.swing.core"
+                     enabledByDefault="true" level="INFORMATION"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingContentLambdaTakesModifierInspection"
+                     key="inspection.compose.swing.contentlambdatakesmodifier"/>
+    <localInspection language="kotlin" shortName="ContentSlotReused"
+                     groupKey="inspection.group.compose.runtime"
+                     enabledByDefault="true" level="INFORMATION"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingContentSlotReusedInspection"
+                     key="inspection.compose.swing.contentslotreused"/>
+    <localInspection language="kotlin" shortName="ContentTrailingLambda"
+                     groupKey="inspection.group.compose.runtime"
+                     enabledByDefault="true" level="WARNING"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingContentTrailingLambdaInspection"
+                     key="inspection.compose.swing.contenttrailinglambda"/>
+    <localInspection language="kotlin" shortName="CoroutineCreationDuringComposition"
+                     groupKey="inspection.group.compose.runtime"
+                     enabledByDefault="true" level="ERROR"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingCoroutineCreationDuringCompositionInspection"
+                     key="inspection.compose.swing.coroutinecreationduringcomposition"/>
+    <localInspection language="kotlin" shortName="DefaultsVisibility"
+                     groupKey="inspection.group.compose.runtime"
+                     enabledByDefault="true" level="WARNING"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingDefaultsVisibilityInspection"
+                     key="inspection.compose.swing.defaultsvisibility"/>
+    <localInspection language="kotlin" shortName="DirectSchedulingInSwingNode"
+                     groupKey="inspection.group.compose.swing.core"
+                     enabledByDefault="true" level="INFORMATION"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingDirectSchedulingInSwingNodeInspection"
+                     key="inspection.compose.swing.directschedulinginswingnode"/>
+    <localInspection language="kotlin" shortName="FlowOperatorInvokedInComposition"
+                     groupKey="inspection.group.compose.runtime"
+                     enabledByDefault="true" level="ERROR"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingFlowOperatorInvokedInCompositionInspection"
+                     key="inspection.compose.swing.flowoperatorinvokedincomposition"/>
+    <localInspection language="kotlin" shortName="FrequentlyChangingValue"
+                     groupKey="inspection.group.compose.runtime"
+                     enabledByDefault="true" level="WARNING"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingFrequentlyChangingValueInspection"
+                     key="inspection.compose.swing.frequentlychangingvalue"/>
+    <localInspection language="kotlin" shortName="InvalidReadOnlyComposable"
+                     groupKey="inspection.group.compose.runtime"
+                     enabledByDefault="true" level="ERROR"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingInvalidReadOnlyComposableInspection"
+                     key="inspection.compose.swing.invalidreadonlycomposable"/>
+    <localInspection language="kotlin" shortName="LambdaParameterEventTrailing"
+                     groupKey="inspection.group.compose.swing.core"
+                     enabledByDefault="true" level="INFORMATION"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingLambdaParameterEventTrailingInspection"
+                     key="inspection.compose.swing.lambdaparametereventtrailing"/>
+    <localInspection language="kotlin" shortName="LambdaParameterInRestartableEffect"
+                     groupKey="inspection.group.compose.runtime"
+                     enabledByDefault="true" level="WARNING"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingLambdaParameterInRestartableEffectInspection"
+                     key="inspection.compose.swing.lambdaparameterinrestartableeffect"/>
+    <localInspection language="kotlin" shortName="ListenerAddedInComposition"
+                     groupKey="inspection.group.compose.swing.core"
+                     enabledByDefault="true" level="WARNING"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingListenerAddedInCompositionInspection"
+                     key="inspection.compose.swing.listeneraddedincomposition"/>
+    <localInspection language="kotlin" shortName="MirrorStateBypassed"
+                     groupKey="inspection.group.compose.swing.core"
+                     enabledByDefault="true" level="WARNING"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingMirrorStateBypassedInspection"
+                     key="inspection.compose.swing.mirrorstatebypassed"/>
+    <localInspection language="kotlin" shortName="MissingNonRestartableComposable"
+                     groupKey="inspection.group.compose.runtime"
+                     enabledByDefault="true" level="INFORMATION"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingMissingNonRestartableComposableInspection"
+                     key="inspection.compose.swing.missingnonrestartablecomposable"/>
+    <localInspection language="kotlin" shortName="MissingReadOnlyComposable"
+                     groupKey="inspection.group.compose.runtime"
+                     enabledByDefault="true" level="INFORMATION"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingMissingReadOnlyComposableInspection"
+                     key="inspection.compose.swing.missingreadonlycomposable"/>
+    <localInspection language="kotlin" shortName="ModifierComposed"
+                     groupKey="inspection.group.compose.swing.core"
+                     enabledByDefault="true" level="WARNING"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingModifierComposedInspection"
+                     key="inspection.compose.swing.modifiercomposed"/>
+    <localInspection language="kotlin" shortName="ModifierMissing"
+                     groupKey="inspection.group.compose.swing.core"
+                     enabledByDefault="true" level="WARNING"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingModifierMissingInspection"
+                     key="inspection.compose.swing.modifiermissing"/>
+    <localInspection language="kotlin" shortName="ModifierNaming"
+                     groupKey="inspection.group.compose.swing.core"
+                     enabledByDefault="true" level="WARNING"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingModifierNamingInspection"
+                     key="inspection.compose.swing.modifiernaming"/>
+    <localInspection language="kotlin" shortName="ModifierNodeInspectableProperties"
+                     groupKey="inspection.group.compose.swing.core"
+                     enabledByDefault="true" level="INFORMATION"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingModifierNodeInspectablePropertiesInspection"
+                     key="inspection.compose.swing.modifiernodeinspectableproperties"/>
+    <localInspection language="kotlin" shortName="ModifierNotUsedAtRoot"
+                     groupKey="inspection.group.compose.swing.core"
+                     enabledByDefault="true" level="WARNING"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingModifierNotUsedAtRootInspection"
+                     key="inspection.compose.swing.modifiernotusedatroot"/>
+    <localInspection language="kotlin" shortName="ModifierReused"
+                     groupKey="inspection.group.compose.swing.core"
+                     enabledByDefault="true" level="WARNING"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingModifierReusedInspection"
+                     key="inspection.compose.swing.modifierreused"/>
+    <localInspection language="kotlin" shortName="ModifierShouldBeForwardedToEveryBranch"
+                     groupKey="inspection.group.compose.swing.core"
+                     enabledByDefault="true" level="WARNING"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingModifierShouldBeForwardedToEveryBranchInspection"
+                     key="inspection.compose.swing.modifiershouldbeforwardedtoeverybranch"/>
+    <localInspection language="kotlin" shortName="MultipleEmitters"
+                     groupKey="inspection.group.compose.swing.core"
+                     enabledByDefault="true" level="WARNING"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingMultipleEmittersInspection"
+                     key="inspection.compose.swing.multipleemitters"/>
+    <localInspection language="kotlin" shortName="MultipleSwingModifierParameters"
+                     groupKey="inspection.group.compose.swing.core"
+                     enabledByDefault="true" level="INFORMATION"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingMultipleSwingModifierParametersInspection"
+                     key="inspection.compose.swing.multipleswingmodifierparameters"/>
+    <localInspection language="kotlin" shortName="MutableCollectionMutableState"
+                     groupKey="inspection.group.compose.runtime"
+                     enabledByDefault="true" level="WARNING"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingMutableCollectionMutableStateInspection"
+                     key="inspection.compose.swing.mutablecollectionmutablestate"/>
+    <localInspection language="kotlin" shortName="MutableParams"
+                     groupKey="inspection.group.compose.runtime"
+                     enabledByDefault="true" level="INFORMATION"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingMutableParamsInspection"
+                     key="inspection.compose.swing.mutableparams"/>
+    <localInspection language="kotlin" shortName="MutableStateAutoboxing"
+                     groupKey="inspection.group.compose.runtime"
+                     enabledByDefault="true" level="INFORMATION"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingMutableStateAutoboxingInspection"
+                     key="inspection.compose.swing.mutablestateautoboxing"/>
+    <localInspection language="kotlin" shortName="MutableStateParam"
+                     groupKey="inspection.group.compose.runtime"
+                     enabledByDefault="true" level="INFORMATION"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingMutableStateParamInspection"
+                     key="inspection.compose.swing.mutablestateparam"/>
+    <localInspection language="kotlin" shortName="OpaqueUnitKey"
+                     groupKey="inspection.group.compose.runtime"
+                     enabledByDefault="true" level="WARNING"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingOpaqueUnitKeyInspection"
+                     key="inspection.compose.swing.opaqueunitkey"/>
+    <localInspection language="kotlin" shortName="ParameterNaming"
+                     groupKey="inspection.group.compose.runtime"
+                     enabledByDefault="true" level="INFORMATION"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingParameterNamingInspection"
+                     key="inspection.compose.swing.parameternaming"/>
+    <localInspection language="kotlin" shortName="PreferCanvasDrawing"
+                     groupKey="inspection.group.compose.swing.foundation"
+                     enabledByDefault="true" level="INFORMATION"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingPreferCanvasDrawingInspection"
+                     key="inspection.compose.swing.prefercanvasdrawing"/>
+    <localInspection language="kotlin" shortName="PreferComposableCells"
+                     groupKey="inspection.group.compose.swing.components"
+                     enabledByDefault="true" level="INFORMATION"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingPreferComposableCellsInspection"
+                     key="inspection.compose.swing.prefercomposablecells"/>
+    <localInspection language="kotlin" shortName="PreferFoundationLayout"
+                     groupKey="inspection.group.compose.swing.foundation"
+                     enabledByDefault="true" level="INFORMATION"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingPreferFoundationLayoutInspection"
+                     key="inspection.compose.swing.preferfoundationlayout"/>
+    <localInspection language="kotlin" shortName="PreviewAnnotationNaming"
+                     groupKey="inspection.group.compose.swing.core"
+                     enabledByDefault="true" level="INFORMATION"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingPreviewAnnotationNamingInspection"
+                     key="inspection.compose.swing.previewannotationnaming"/>
+    <localInspection language="kotlin" shortName="PreviewNaming"
+                     groupKey="inspection.group.compose.swing.core"
+                     enabledByDefault="false" level="INFORMATION"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingPreviewNamingInspection"
+                     key="inspection.compose.swing.previewnaming"/>
+    <localInspection language="kotlin" shortName="PreviewPublic"
+                     groupKey="inspection.group.compose.swing.core"
+                     enabledByDefault="true" level="WARNING"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingPreviewPublicInspection"
+                     key="inspection.compose.swing.previewpublic"/>
+    <localInspection language="kotlin" shortName="PreviewSignature"
+                     groupKey="inspection.group.compose.swing.core"
+                     enabledByDefault="true" level="ERROR"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingPreviewSignatureInspection"
+                     key="inspection.compose.swing.previewsignature"/>
+    <localInspection language="kotlin" shortName="ProduceStateDoesNotAssignValue"
+                     groupKey="inspection.group.compose.runtime"
+                     enabledByDefault="true" level="ERROR"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingProduceStateDoesNotAssignValueInspection"
+                     key="inspection.compose.swing.producestatedoesnotassignvalue"/>
+    <localInspection language="kotlin" shortName="RememberContentMissing"
+                     groupKey="inspection.group.compose.runtime"
+                     enabledByDefault="true" level="WARNING"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingRememberContentMissingInspection"
+                     key="inspection.compose.swing.remembercontentmissing"/>
+    <localInspection language="kotlin" shortName="RememberInComposition"
+                     groupKey="inspection.group.compose.runtime"
+                     enabledByDefault="true" level="ERROR"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingRememberInCompositionInspection"
+                     key="inspection.compose.swing.rememberincomposition"/>
+    <localInspection language="kotlin" shortName="RememberMissing"
+                     groupKey="inspection.group.compose.runtime"
+                     enabledByDefault="true" level="ERROR"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingRememberMissingInspection"
+                     key="inspection.compose.swing.remembermissing"/>
+    <localInspection language="kotlin" shortName="RememberReturnType"
+                     groupKey="inspection.group.compose.runtime"
+                     enabledByDefault="true" level="ERROR"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingRememberReturnTypeInspection"
+                     key="inspection.compose.swing.rememberreturntype"/>
+    <localInspection language="kotlin" shortName="RememberSaveableSaverParameter"
+                     groupKey="inspection.group.compose.runtime"
+                     enabledByDefault="true" level="ERROR"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingRememberSaveableSaverParameterInspection"
+                     key="inspection.compose.swing.remembersaveablesaverparameter"/>
+    <localInspection language="kotlin" shortName="RememberedSwingModifier"
+                     groupKey="inspection.group.compose.swing.core"
+                     enabledByDefault="true" level="WARNING"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingRememberedSwingModifierInspection"
+                     key="inspection.compose.swing.rememberedswingmodifier"/>
+    <localInspection language="kotlin" shortName="RetainRememberObserver"
+                     groupKey="inspection.group.compose.runtime"
+                     enabledByDefault="true" level="ERROR"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingRetainRememberObserverInspection"
+                     key="inspection.compose.swing.retainrememberobserver"/>
+    <localInspection language="kotlin" shortName="RetainUnitType"
+                     groupKey="inspection.group.compose.runtime"
+                     enabledByDefault="true" level="ERROR"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingRetainUnitTypeInspection"
+                     key="inspection.compose.swing.retainunittype"/>
+    <localInspection language="kotlin" shortName="RetainingDoNotRetainType"
+                     groupKey="inspection.group.compose.runtime"
+                     enabledByDefault="true" level="ERROR"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingRetainingDoNotRetainTypeInspection"
+                     key="inspection.compose.swing.retainingdonotretaintype"/>
+    <localInspection language="kotlin" shortName="RevealApiBypassed"
+                     groupKey="inspection.group.compose.swing.components"
+                     enabledByDefault="true" level="INFORMATION"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingRevealApiBypassedInspection"
+                     key="inspection.compose.swing.revealapibypassed"/>
+    <localInspection language="kotlin" shortName="StaleRememberUpdatedStateInRemember"
+                     groupKey="inspection.group.compose.runtime"
+                     enabledByDefault="true" level="ERROR"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingStaleRememberUpdatedStateInRememberInspection"
+                     key="inspection.compose.swing.stalerememberupdatedstateinremember"/>
+    <localInspection language="kotlin" shortName="StateFlowValueCalledInComposition"
+                     groupKey="inspection.group.compose.runtime"
+                     enabledByDefault="true" level="ERROR"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingStateFlowValueCalledInCompositionInspection"
+                     key="inspection.compose.swing.stateflowvaluecalledincomposition"/>
+    <localInspection language="kotlin" shortName="StateHolderApiBypassed"
+                     groupKey="inspection.group.compose.swing.core"
+                     enabledByDefault="true" level="INFORMATION"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingStateHolderApiBypassedInspection"
+                     key="inspection.compose.swing.stateholderapibypassed"/>
+    <localInspection language="kotlin" shortName="StateParam"
+                     groupKey="inspection.group.compose.runtime"
+                     enabledByDefault="true" level="INFORMATION"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingStateParamInspection"
+                     key="inspection.compose.swing.stateparam"/>
+    <localInspection language="kotlin" shortName="SwingComponentInComposableSignature"
+                     groupKey="inspection.group.compose.swing.core"
+                     enabledByDefault="true" level="ERROR"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingSwingComponentInComposableSignatureInspection"
+                     key="inspection.compose.swing.swingcomponentincomposablesignature"/>
+    <localInspection language="kotlin" shortName="SwingComponentTreeChangedInComposition"
+                     groupKey="inspection.group.compose.swing.core"
+                     enabledByDefault="true" level="ERROR"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingSwingComponentTreeChangedInCompositionInspection"
+                     key="inspection.compose.swing.swingcomponenttreechangedincomposition"/>
+    <localInspection language="kotlin" shortName="SwingInvalidationInComposition"
+                     groupKey="inspection.group.compose.swing.core"
+                     enabledByDefault="true" level="ERROR"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingSwingInvalidationInCompositionInspection"
+                     key="inspection.compose.swing.swinginvalidationincomposition"/>
+    <localInspection language="kotlin" shortName="SwingModifierFactoryExtensionFunction"
+                     groupKey="inspection.group.compose.swing.core"
+                     enabledByDefault="true" level="WARNING"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingSwingModifierFactoryExtensionFunctionInspection"
+                     key="inspection.compose.swing.swingmodifierfactoryextensionfunction"/>
+    <localInspection language="kotlin" shortName="SwingModifierFactoryReturnType"
+                     groupKey="inspection.group.compose.swing.core"
+                     enabledByDefault="true" level="WARNING"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingSwingModifierFactoryReturnTypeInspection"
+                     key="inspection.compose.swing.swingmodifierfactoryreturntype"/>
+    <localInspection language="kotlin" shortName="SwingModifierThen"
+                     groupKey="inspection.group.compose.swing.core"
+                     enabledByDefault="true" level="ERROR"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingSwingModifierThenInspection"
+                     key="inspection.compose.swing.swingmodifierthen"/>
+    <localInspection language="kotlin" shortName="SwingModifierUnreferencedReceiver"
+                     groupKey="inspection.group.compose.swing.core"
+                     enabledByDefault="true" level="ERROR"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingSwingModifierUnreferencedReceiverInspection"
+                     key="inspection.compose.swing.swingmodifierunreferencedreceiver"/>
+    <localInspection language="kotlin" shortName="SwingModifierWithoutDefault"
+                     groupKey="inspection.group.compose.swing.core"
+                     enabledByDefault="true" level="WARNING"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingSwingModifierWithoutDefaultInspection"
+                     key="inspection.compose.swing.swingmodifierwithoutdefault"/>
+    <localInspection language="kotlin" shortName="SwingNodeFactoryBuildsWrappedComponent"
+                     groupKey="inspection.group.compose.swing.components"
+                     enabledByDefault="true" level="INFORMATION"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingSwingNodeFactoryBuildsWrappedComponentInspection"
+                     key="inspection.compose.swing.swingnodefactorybuildswrappedcomponent"/>
+    <localInspection language="kotlin" shortName="SwingNodeFactoryReadsDeclaredValue"
+                     groupKey="inspection.group.compose.swing.core"
+                     enabledByDefault="true" level="ERROR"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingSwingNodeFactoryReadsDeclaredValueInspection"
+                     key="inspection.compose.swing.swingnodefactoryreadsdeclaredvalue"/>
+    <localInspection language="kotlin" shortName="SwingNodeFactoryReusesComponent"
+                     groupKey="inspection.group.compose.swing.core"
+                     enabledByDefault="true" level="ERROR"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingSwingNodeFactoryReusesComponentInspection"
+                     key="inspection.compose.swing.swingnodefactoryreusescomponent"/>
+    <localInspection language="kotlin" shortName="SwingNodeMixedWithContent"
+                     groupKey="inspection.group.compose.swing.core"
+                     enabledByDefault="true" level="ERROR"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingSwingNodeMixedWithContentInspection"
+                     key="inspection.compose.swing.swingnodemixedwithcontent"/>
+    <localInspection language="kotlin" shortName="SwingNodeUpdateConditionalCall"
+                     groupKey="inspection.group.compose.swing.core"
+                     enabledByDefault="true" level="ERROR"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingSwingNodeUpdateConditionalCallInspection"
+                     key="inspection.compose.swing.swingnodeupdateconditionalcall"/>
+    <localInspection language="kotlin" shortName="SwingNodeUpdateIgnoresValue"
+                     groupKey="inspection.group.compose.swing.core"
+                     enabledByDefault="true" level="WARNING"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingSwingNodeUpdateIgnoresValueInspection"
+                     key="inspection.compose.swing.swingnodeupdateignoresvalue"/>
+    <localInspection language="kotlin" shortName="SwingNodeUpdateRepeatsInvalidation"
+                     groupKey="inspection.group.compose.swing.core"
+                     enabledByDefault="true" level="INFORMATION"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingSwingNodeUpdateRepeatsInvalidationInspection"
+                     key="inspection.compose.swing.swingnodeupdaterepeatsinvalidation"/>
+    <localInspection language="kotlin" shortName="SwingNodeUpdateStoresCallback"
+                     groupKey="inspection.group.compose.swing.core"
+                     enabledByDefault="true" level="ERROR"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingSwingNodeUpdateStoresCallbackInspection"
+                     key="inspection.compose.swing.swingnodeupdatestorescallback"/>
+    <localInspection language="kotlin" shortName="SwingNodeUpdateWritesComponentPart"
+                     groupKey="inspection.group.compose.swing.core"
+                     enabledByDefault="true" level="WARNING"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingSwingNodeUpdateWritesComponentPartInspection"
+                     key="inspection.compose.swing.swingnodeupdatewritescomponentpart"/>
+    <localInspection language="kotlin" shortName="SwingStyleWithoutDefault"
+                     groupKey="inspection.group.compose.swing.core"
+                     enabledByDefault="true" level="WARNING"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingSwingStyleWithoutDefaultInspection"
+                     key="inspection.compose.swing.swingstylewithoutdefault"/>
+    <localInspection language="kotlin" shortName="SynchronousRecursiveValidation"
+                     groupKey="inspection.group.compose.swing.core"
+                     enabledByDefault="true" level="WARNING"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingSynchronousRecursiveValidationInspection"
+                     key="inspection.compose.swing.synchronousrecursivevalidation"/>
+    <localInspection language="kotlin" shortName="ThrowawayComponent"
+                     groupKey="inspection.group.compose.swing.core"
+                     enabledByDefault="true" level="WARNING"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingThrowawayComponentInspection"
+                     key="inspection.compose.swing.throwawaycomponent"/>
+    <localInspection language="kotlin" shortName="UnheldColumnComparator"
+                     groupKey="inspection.group.compose.swing.components"
+                     enabledByDefault="true" level="WARNING"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingUnheldColumnComparatorInspection"
+                     key="inspection.compose.swing.unheldcolumncomparator"/>
+    <localInspection language="kotlin" shortName="UnnecessaryComposable"
+                     groupKey="inspection.group.compose.runtime"
+                     enabledByDefault="true" level="WARNING"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingUnnecessaryComposableInspection"
+                     key="inspection.compose.swing.unnecessarycomposable"/>
+    <localInspection language="kotlin" shortName="UnnecessaryLaunchedEffect"
+                     groupKey="inspection.group.compose.runtime"
+                     enabledByDefault="true" level="INFORMATION"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingUnnecessaryLaunchedEffectInspection"
+                     key="inspection.compose.swing.unnecessarylaunchedeffect"/>
+    <localInspection language="kotlin" shortName="UnstableCollections"
+                     groupKey="inspection.group.compose.runtime"
+                     enabledByDefault="false" level="INFORMATION"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingUnstableCollectionsInspection"
+                     key="inspection.compose.swing.unstablecollections"/>
+    <localInspection language="kotlin" shortName="UnusedAnimatedContentTargetState"
+                     groupKey="inspection.group.compose.swing.animation"
+                     enabledByDefault="true" level="ERROR"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingUnusedAnimatedContentTargetStateInspection"
+                     key="inspection.compose.swing.unusedanimatedcontenttargetstate"/>
+    <localInspection language="kotlin" shortName="UnusedTransitionTargetState"
+                     groupKey="inspection.group.compose.swing.animation"
+                     enabledByDefault="true" level="ERROR"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingUnusedTransitionTargetStateInspection"
+                     key="inspection.compose.swing.unusedtransitiontargetstate"/>
+    <localInspection language="kotlin" shortName="ValidateRootOverride"
+                     groupKey="inspection.group.compose.swing.core"
+                     enabledByDefault="true" level="WARNING"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingValidateRootOverrideInspection"
+                     key="inspection.compose.swing.validaterootoverride"/>
+    <localInspection language="kotlin" shortName="VarsWithoutStateBacking"
+                     groupKey="inspection.group.compose.runtime"
+                     enabledByDefault="true" level="INFORMATION"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingVarsWithoutStateBackingInspection"
+                     key="inspection.compose.swing.varswithoutstatebacking"/>
+    <localInspection language="kotlin" shortName="WorkScheduledDuringComposition"
+                     groupKey="inspection.group.compose.swing.core"
+                     enabledByDefault="true" level="WARNING"
+                     implementationClass="com.intellij.devkit.compose.inspections.ComposeSwingWorkScheduledDuringCompositionInspection"
+                     key="inspection.compose.swing.workscheduledduringcomposition"/>
     <fileEditorProvider id="compose-sandbox-editor" implementation="com.intellij.devkit.compose.sandbox.ComposeSandboxFileEditorProvider"/>
     <postStartupActivity implementation="com.intellij.devkit.compose.sandbox.ComposeSandboxStartupActivity"/>
     <fileIconProvider implementation="com.intellij.devkit.compose.sandbox.ComposeSandboxFileIconProvider"/>

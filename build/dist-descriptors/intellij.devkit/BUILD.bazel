@@ -45,9 +45,11 @@ dist_plugin_descriptor(
             "intellij.devkit.jps",
             "intellij.devkit.ide",
             "intellij.devkit.updateFromSources",
+            "intellij.libraries.compose.swing.rules",
         ],
     },
     module_descriptors = [
+        "@community//libraries/compose-swing-ui/rules:resources/intellij.libraries.compose.swing.rules.xml",
         "@community//libraries/workspace-model-codegen:resources/intellij.libraries.workspace.model.codegen.xml",
         "@community//platform/jewel/samples/showcase:src/main/resources/intellij.platform.jewel.samples.showcase.xml",
         "@community//plugins/devkit/api-dump-lang:resources/intellij.devkit.apiDump.lang.xml",
@@ -87,6 +89,7 @@ dist_plugin_descriptor(
 dev_plugin(
     name = "intellij.devkit_dev_plugin",
     content_module_jars = [
+        "//libraries/compose-swing-ui/rules:rules_content_module_jar",
         "//libraries/workspace-model-codegen:workspace-model-codegen_content_module_jar",
         "//platform/jewel/samples/showcase:showcase_content_module_jar",
         "//plugins/devkit/api-dump-lang:apiDump-lang_content_module_jar",

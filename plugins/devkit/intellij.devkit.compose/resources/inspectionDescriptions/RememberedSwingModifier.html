@@ -1,0 +1,18 @@
+<html>
+<body>
+<p>The rule reports a <code>SwingModifier</code> that is kept across recompositions, held in a property, or applied to more than one component. A modifier can depend on the lifecycle of the component it is applied to, so a kept or shared one can end up on a component it was not built for. A kept modifier also holds the callbacks and values of the recomposition that built it, while a modifier built in place reads the newest ones and writes nothing when equal to the last pass. Remember the state the modifier needs and build the modifier in place from it. To reuse a combination of modifiers, write a function that returns it.</p>
+<p>Reported:</p>
+<pre><code>@Composable
+fun SelectableStatus(text: String, onSelect: () -&gt; Unit, modifier: SwingModifier = SwingModifier) {
+    // The remembered modifier keeps the first onSelect it saw.
+    val clicks = remember { modifier.mouseListener(onMouseClicked = { onSelect() }) }
+    Label(text, modifier = clicks)
+}</code></pre>
+<p>Instead:</p>
+<pre><code>@Composable
+fun SelectableStatus(text: String, onSelect: () -&gt; Unit, modifier: SwingModifier = SwingModifier) {
+    // After recomposition, a click invokes the current onSelect.
+    Label(text, modifier = modifier.mouseListener(onMouseClicked = { onSelect() }))
+}</code></pre>
+</body>
+</html>

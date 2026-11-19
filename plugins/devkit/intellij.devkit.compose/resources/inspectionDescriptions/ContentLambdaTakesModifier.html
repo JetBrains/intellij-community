@@ -1,0 +1,31 @@
+<html>
+<body>
+<p>The rule reports a content lambda that receives a <code>SwingModifier</code>. When a component hands a modifier to caller code, the caller decides where it lands, and a listener in it can attach to every component it reaches. Give the content a scope receiver. Expose a custom modifier as an extension on <code>SwingModifier</code> in that scope, so the caller can apply it to the child that needs it. <code>BoxScope.align</code> is one example. See <a href="https://github.com/JetBrains/compose-swing-ui/blob/480a577b6/docs/CUSTOM-CONTAINERS.md#placing-children-under-constraints">how to define a scope and its modifier builders</a>.</p>
+<p>Reported:</p>
+<pre><code>@Composable
+fun Highlighted(
+    modifier: SwingModifier = SwingModifier,
+    content: @Composable (SwingModifier) -&gt; Unit,
+) {
+    Box(modifier) { content(SwingModifier.align(Alignment.Center)) }
+}
+
+@Composable
+fun SavedNotice(modifier: SwingModifier = SwingModifier) {
+    Highlighted(modifier = modifier) { childModifier -&gt; Label(&quot;Saved&quot;, modifier = childModifier) }
+}</code></pre>
+<p>Instead:</p>
+<pre><code>@Composable
+fun Highlighted(
+    modifier: SwingModifier = SwingModifier,
+    content: @Composable BoxScope.() -&gt; Unit,
+) {
+    Box(modifier) { content() }
+}
+
+@Composable
+fun SavedNotice(modifier: SwingModifier = SwingModifier) {
+    Highlighted(modifier = modifier) { Label(&quot;Saved&quot;, modifier = SwingModifier.align(Alignment.Center)) }
+}</code></pre>
+</body>
+</html>

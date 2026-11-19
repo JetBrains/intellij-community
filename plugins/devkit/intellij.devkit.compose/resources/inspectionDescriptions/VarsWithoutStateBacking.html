@@ -1,0 +1,13 @@
+<html>
+<body>
+<p>Compose tracks reads of snapshot state during composition. Changing a plain Kotlin local from a callback does not trigger recomposition, and the next execution of its declaration reinitializes it. The rule reports mutable locals in composable scopes that lack observable state backing.</p>
+<p>For state the composable owns, remember a snapshot state object so the value survives recomposition and writes invalidate the scopes that read it. For caller-owned state, read the supplied value and report changes through a callback. Move temporary mutation for a calculation into a regular function.</p>
+<p>Reported:</p>
+<pre><code>// A click can change this counter without refreshing the button text.
+var count = 0
+Button(count.toString(), onClick = { count++ }, modifier = modifier)</code></pre>
+<p>Instead:</p>
+<pre><code>var count by remember { mutableIntStateOf(0) }
+Button(count.toString(), onClick = { count++ }, modifier = modifier)</code></pre>
+</body>
+</html>

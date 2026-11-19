@@ -1,0 +1,16 @@
+<html>
+<body>
+<p>In a module that uses Compose, the rule suggests a Foundation layout for a direct implementation of <code>LayoutManager</code> or <code>LayoutManager2</code>. A <code>Row</code>, <code>Column</code> or <code>Box</code> lets callers declare each child's placement alongside its content. Use <code>Layout</code> with a measure policy for a custom arrangement. When snapshot state changes, <code>Layout</code> remeasures if the policy read that state during measurement, or repeats placement if it read the state only while placing children. See <a href="https://github.com/JetBrains/compose-swing-ui/blob/480a577b6/docs/CUSTOM-CONTAINERS.md#a-layout-of-your-own">A layout of your own</a>.</p>
+<p>The rule also reports a <code>getPreferredSize</code>, <code>getMinimumSize</code> or <code>getMaximumSize</code> override that reads the component's own <code>width</code>, <code>height</code>, <code>size</code>, <code>bounds</code>, <code>x</code> or <code>y</code>. Those bounds come from an earlier layout pass, so the answer follows the previous pass and the layout may need another pass to settle. Size the content with <code>Layout</code> and a measure policy, or an existing Foundation layout. The rule allows <code>Constrainable</code> components, which can measure at the extent the parent offers.</p>
+<p>Reported:</p>
+<pre><code>interface StackLayoutManager : LayoutManager</code></pre>
+<p>Instead:</p>
+<pre><code>Column(modifier = modifier, content = content)</code></pre>
+<p>Reported:</p>
+<pre><code>class Banner : JLabel(&quot;Banner&quot;) {
+    override fun getPreferredSize() = Dimension(width, width * 9 / 16)
+}</code></pre>
+<p>Instead:</p>
+<pre><code>Label(&quot;Banner&quot;, modifier = modifier.aspectRatio(16f / 9f))</code></pre>
+</body>
+</html>

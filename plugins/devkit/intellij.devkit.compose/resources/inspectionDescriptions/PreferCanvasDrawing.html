@@ -1,0 +1,26 @@
+<html>
+<body>
+<p>Use <code>Canvas</code> for a component whose purpose is custom drawing. Its draw scope starts inside the border and participates in the Foundation decoration order. Reading snapshot state in the <code>Canvas</code> draw block makes the canvas repaint when that state changes, while a plain Swing component that reads it in <code>paintComponent</code> must arrange its own repaint. A Swing <code>paintComponent(Graphics)</code> override receives the component's full drawing area, including its insets. The rule reports such custom drawing in a component built by <code>SwingNode</code> or <code>MenuNode</code>. Keep a custom widget that needs its own look-and-feel delegate. For drawing around existing content, use <code>drawBehind</code> or <code>drawWithContent</code> on a component that implements <code>Decoratable</code>, such as <code>Box</code>. See <a href="https://github.com/JetBrains/compose-swing-ui/blob/480a577b6/docs/FOUNDATION.md#drawing-with-canvas-and-drawscope">Drawing with <code>Canvas</code> and <code>DrawScope</code></a>.</p>
+<p>Reported:</p>
+<pre><code>private class Dot : JComponent() {
+    override fun paintComponent(graphics: Graphics) {
+        graphics.color = Color.BLUE
+        graphics.fillOval(0, 0, width, height)
+    }
+}
+
+@Composable
+fun BlueDot(modifier: SwingModifier = SwingModifier) {
+    // The component draws itself, outside the library&#x27;s drawing order.
+    SwingNode(factory = { Dot() }, modifier = modifier)
+}</code></pre>
+<p>Instead:</p>
+<pre><code>@Composable
+fun BlueDot(modifier: SwingModifier = SwingModifier) {
+    // The drawing runs inside the component&#x27;s border and the decoration order.
+    Canvas(modifier = modifier) {
+        drawOval(Color.BLUE)
+    }
+}</code></pre>
+</body>
+</html>

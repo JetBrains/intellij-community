@@ -1,0 +1,11 @@
+<html>
+<body>
+<p>The rule reports <code>@Composable</code> functions and getters that can run without composition. <code>@Composable</code> lets only composable code call the function, a restriction that a function computing only from its arguments does not need. Remove the annotation so the helper can also be called outside composition. Keep it when a composable slot or an overridden declaration requires it.</p>
+<p>Reported:</p>
+<pre><code>@Composable
+fun buildWindowTitle(project: String) = &quot;$project - Build status&quot;</code></pre>
+<p>Instead:</p>
+<pre><code>// A Swing listener can call the formatter directly.
+fun buildWindowTitle(project: String) = &quot;$project - Build status&quot;</code></pre>
+</body>
+</html>

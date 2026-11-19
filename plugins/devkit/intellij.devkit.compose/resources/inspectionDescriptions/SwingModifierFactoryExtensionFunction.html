@@ -1,0 +1,16 @@
+<html>
+<body>
+<p>A modifier factory should extend the chain the caller already built. A standalone factory starts a fresh chain and makes the caller combine it manually. The rule reports a factory that returns a <code>SwingModifier</code> and is not an extension on it. Declare an extension and append its behavior to the receiver.</p>
+<p>Reported:</p>
+<pre><code>// Callers must append this result to any modifier chain they already have.
+fun previewOnHoverOrFocus(showPreview: () -&gt; Unit) =
+    SwingModifier.onHover(onEnter = showPreview).onFocus(onGained = showPreview)</code></pre>
+<p>Instead:</p>
+<pre><code>fun SwingModifier.previewOnHoverOrFocus(showPreview: () -&gt; Unit) =
+    onHover(onEnter = showPreview).onFocus(onGained = showPreview)</code></pre>
+<p>Reported:</p>
+<pre><code>val primaryAction: SwingModifier get() = SwingModifier.defaultButton().focusTraversalIndex(0)</code></pre>
+<p>Instead:</p>
+<pre><code>val SwingModifier.primaryAction: SwingModifier get() = defaultButton().focusTraversalIndex(0)</code></pre>
+</body>
+</html>

@@ -1,0 +1,37 @@
+<html>
+<body>
+<p>Separate calls to <code>content()</code> have separate remembered state, because remembered state belongs to the call site. Moving a slot between distinct call sites disposes its remembered state at the old site and creates fresh state at the new one. A composable that accepts a slot keeps it composed for as long as it shows it. The rule reports repeated calls to the content slot. When only placement changes, a custom <code>Layout</code> can measure and place the child differently while keeping a single slot invocation. When the parent layout changes, remember a movable slot. Pass the current content lambda to the movable slot so it can also display updated content.</p>
+<p>Reported:</p>
+<pre><code>@Composable
+fun SearchPanel(compact: Boolean, modifier: SwingModifier = SwingModifier, content: @Composable () -&gt; Unit) {
+    if (compact) {
+        Column(modifier) {
+            Label(&quot;Search&quot;)
+            content()
+        }
+    } else {
+        Row(modifier) {
+            Label(&quot;Search&quot;)
+            content()
+        }
+    }
+}</code></pre>
+<p>Instead:</p>
+<pre><code>@Composable
+fun SearchPanel(compact: Boolean, modifier: SwingModifier = SwingModifier, content: @Composable () -&gt; Unit) {
+    // The slot&#x27;s remembered state moves with its content.
+    val movableSlot = remember { movableContentOf&lt;@Composable () -&gt; Unit&gt; { slot -&gt; slot() } }
+    if (compact) {
+        Column(modifier) {
+            Label(&quot;Search&quot;)
+            movableSlot(content)
+        }
+    } else {
+        Row(modifier) {
+            Label(&quot;Search&quot;)
+            movableSlot(content)
+        }
+    }
+}</code></pre>
+</body>
+</html>

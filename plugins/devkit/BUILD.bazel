@@ -35,6 +35,7 @@ dist_plugin(
         "intellij.devkit.ide": "//plugins/devkit/intellij.devkit.ide:ide",
         "intellij.platform.jewel.samples.showcase": "//platform/jewel/samples/showcase",
         "intellij.devkit.updateFromSources": "//plugins/devkit/updateFromSources",
+        "intellij.libraries.compose.swing.rules": "//libraries/compose-swing-ui/rules",
         "intellij.libraries.workspace.model.codegen": "//libraries/workspace-model-codegen",
     },
     main_module = "intellij.devkit",
@@ -94,6 +95,7 @@ ij_plugin(
         "//plugins/devkit/intellij.devkit.ide:ide",
         "//platform/jewel/samples/showcase",
         "//plugins/devkit/updateFromSources",
+        "//libraries/compose-swing-ui/rules:rules_plugin_module",
         "//libraries/workspace-model-codegen:workspace-model-codegen_plugin_module",
     ] + select({
         "@community//build:is_inside_ultimate": [

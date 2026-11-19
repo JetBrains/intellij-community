@@ -1,0 +1,25 @@
+<html>
+<body>
+<p>When state changes, Compose can call the same composable again with different arguments. The composable must update the Swing component to reflect the new value of each parameter that changed. A <code>SwingNode</code> or <code>MenuNode</code> factory runs only when it creates the widget, so a property set only there keeps its initial value.</p>
+<p>Call the widget's setter in the node's <code>update</code> block. Use <code>set(value)</code> to apply the initial value and each change to the same widget. If the constructor already applied the initial value, use <code>update(value)</code> for later changes. See <a href="https://github.com/JetBrains/compose-swing-ui/blob/480a577b6/docs/CUSTOM-COMPONENTS.md#updatevalue------for-what-the-constructor-already-applied">Updating a value the constructor applied</a>.</p>
+<p>For an event callback, pass the current callback to its listener modifier when one exists. If the constructor must keep a callback, have it read the latest one through <code>rememberUpdatedState</code> when invoked. Reserve an enclosing <code>key</code> for inputs the widget cannot change after construction. Changing the key replaces the widget and discards its local state.</p>
+<p>Reported:</p>
+<pre><code>@Composable
+fun StatusBanner(text: String, modifier: SwingModifier = SwingModifier) {
+    // Changing text later leaves this view showing its initial value.
+    SwingNode(
+        factory = { StatusView(text) },
+        modifier = modifier,
+    )
+}</code></pre>
+<p>Instead:</p>
+<pre><code>@Composable
+fun StatusBanner(text: String, modifier: SwingModifier = SwingModifier) {
+    SwingNode(
+        factory = { StatusView() },
+        modifier = modifier,
+        update = { set(text) { this.text = it } },
+    )
+}</code></pre>
+</body>
+</html>

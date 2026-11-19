@@ -1,0 +1,12 @@
+<html>
+<body>
+<p>A caller expects earlier elements to survive a factory call. If the factory starts from the empty <code>SwingModifier</code>, the chain it returns drops earlier elements such as a layout constraint or a listener. The rule reports a modifier factory that starts its chain from <code>SwingModifier</code> and leaves out the receiver. Inside a <code>SwingModifier</code> extension, calling another builder as <code>mouseListener(...)</code> already appends to <code>this</code>. See <a href="https://github.com/JetBrains/compose-swing-ui/blob/480a577b6/docs/MODIFIERS.md#writing-a-builder">Writing a modifier builder</a>.</p>
+<p>Reported:</p>
+<pre><code>fun SwingModifier.previewOnHoverOrFocus(showPreview: () -&gt; Unit): SwingModifier =
+    // Starting with the empty chain drops listeners and layout data from the receiver.
+    SwingModifier.onHover(onEnter = showPreview).onFocus(onGained = showPreview)</code></pre>
+<p>Instead:</p>
+<pre><code>fun SwingModifier.previewOnHoverOrFocus(showPreview: () -&gt; Unit): SwingModifier =
+    this.onHover(onEnter = showPreview).onFocus(onGained = showPreview)</code></pre>
+</body>
+</html>

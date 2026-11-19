@@ -1,0 +1,19 @@
+<html>
+<body>
+<p>The rule reports posting work with <code>SwingUtilities.invokeLater</code> or <code>EventQueue.invokeLater</code>, starting a Swing timer, and calls to schedulers listed in <code>additionalReportedFunctions</code> during composition. Compose can run the body again or discard a pass before applying its changes. An event already on the queue can therefore run for a UI change that never took effect, and recomposition can enqueue it again.</p>
+<p>Start work tied to the composable in an effect keyed on the inputs that should restart it. For a timer, use <code>DisposableEffect</code> to start it and stop it in <code>onDispose</code>. Schedule work triggered by user input from the event handler.</p>
+<p>Reported:</p>
+<pre><code>var seconds by remember { mutableIntStateOf(0) }
+// Every pass of the composition starts another timer.
+Timer(1000) { seconds++ }.start()
+Label(&quot;$seconds s&quot;, modifier = modifier)</code></pre>
+<p>Instead:</p>
+<pre><code>var seconds by remember { mutableIntStateOf(0) }
+DisposableEffect(Unit) {
+    val timer = Timer(1000) { seconds++ }
+    timer.start()
+    onDispose { timer.stop() }
+}
+Label(&quot;$seconds s&quot;, modifier = modifier)</code></pre>
+</body>
+</html>

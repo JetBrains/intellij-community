@@ -1,0 +1,34 @@
+<html>
+<body>
+<p>A composable receives state from its caller and reports user events back through callbacks. Recomposition can supply a new callback while the same Swing component stays on screen. The rule reports a callback assigned in a node updater and read by a listener the component registers on itself at construction. Swing components publish events to registered listeners. Subscribe to those events from the composable with a listener modifier. It calls the latest callback and removes the listener on detach. See <a href="https://github.com/JetBrains/compose-swing-ui/blob/480a577b6/docs/MODIFIERS.md#attaching-a-listener">Attaching a listener</a>.</p>
+<p>Reported:</p>
+<pre><code>private class ClickAreaPeer : JComponent() {
+    var onClick: () -&gt; Unit = {}
+
+    override fun getPreferredSize() = Dimension(120, 40)
+
+    // This listener can still call onClick after the component leaves the composition.
+    init {
+        addMouseListener(object : MouseAdapter() {
+            override fun mouseClicked(event: MouseEvent) {
+                onClick()
+            }
+        })
+    }
+}
+
+@Composable
+fun ClickArea(onClick: () -&gt; Unit, modifier: SwingModifier = SwingModifier) {
+    SwingNode(factory = { ClickAreaPeer() }, modifier = modifier, update = { set(onClick) { this.onClick = it } })
+}</code></pre>
+<p>Instead:</p>
+<pre><code>private class ClickAreaPeer : JComponent() {
+    override fun getPreferredSize() = Dimension(120, 40)
+}
+
+@Composable
+fun ClickArea(onClick: () -&gt; Unit, modifier: SwingModifier = SwingModifier) {
+    SwingNode(factory = { ClickAreaPeer() }, modifier = modifier.mouseListener(onMouseClicked = { onClick() }))
+}</code></pre>
+</body>
+</html>

@@ -1,0 +1,22 @@
+<html>
+<body>
+<p>Name a component's only modifier parameter <code>modifier</code> so callers can use the same named argument across components. If a signature also exposes a modifier for a particular part, name that target, as in <code>iconModifier</code>. <a href="https://github.com/JetBrains/compose-swing-ui/blob/480a577b6/docs/STATIC-ANALYSIS.md#multipleswingmodifierparameters"><code>MultipleSwingModifierParameters</code></a> checks how many <code>SwingModifier</code> parameters a signature accepts.</p>
+<p>Reported:</p>
+<pre><code>@Composable
+fun SyncStatus(message: String, statusModifier: SwingModifier = SwingModifier) {
+    Column(statusModifier) {
+        Label(&quot;Sync status&quot;)
+        Label(message)
+    }
+}</code></pre>
+<p>Instead:</p>
+<pre><code>// Callers use modifier = ... here and on the library&#x27;s components.
+@Composable
+fun SyncStatus(message: String, modifier: SwingModifier = SwingModifier) {
+    Column(modifier) {
+        Label(&quot;Sync status&quot;)
+        Label(message)
+    }
+}</code></pre>
+</body>
+</html>

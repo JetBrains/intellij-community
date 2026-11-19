@@ -1,0 +1,17 @@
+<html>
+<body>
+<p>Reports a read-only composable that calls a composable function or getter without <code>@ReadOnlyComposable</code>. The annotation promises that a function only reads from the composition, which lets other read-only functions call it. The compiler omits the group around its body and rejects a direct call to a composable that can emit or remember. It fits helpers that read a composition local. A function that declares a component such as <code>Label</code> needs ordinary <code>@Composable</code>.</p>
+<p>Reported:</p>
+<pre><code>@ReadOnlyComposable
+@Composable
+fun SyncStatus(syncing: Boolean, modifier: SwingModifier = SwingModifier) {
+    // Emitting a label requires a composable that can write to the composition.
+    Label(if (syncing) &quot;Syncing&quot; else &quot;Ready&quot;, modifier)
+}</code></pre>
+<p>Instead:</p>
+<pre><code>@Composable
+fun SyncStatus(syncing: Boolean, modifier: SwingModifier = SwingModifier) {
+    Label(if (syncing) &quot;Syncing&quot; else &quot;Ready&quot;, modifier)
+}</code></pre>
+</body>
+</html>

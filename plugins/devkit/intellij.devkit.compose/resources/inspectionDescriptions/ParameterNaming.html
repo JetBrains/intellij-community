@@ -1,0 +1,22 @@
+<html>
+<body>
+<p>Name event callbacks with <code>on</code> followed by a present-tense verb so they read consistently at the call site, as in <code>onClick</code> and <code>onValueChange</code>. The rule reports past-tense event names such as <code>onDismissed</code>. A past-tense name implies the action has already happened when the callback runs. Use <code>onDismiss</code>, or allow a name your API needs to retain through <code>allowedLambdaParameterNames</code>.</p>
+<p>Reported:</p>
+<pre><code>@Composable
+fun DismissibleNotice(message: String, onDismissed: () -&gt; Unit, modifier: SwingModifier = SwingModifier) {
+    Row(modifier) {
+        Label(message)
+        Button(&quot;Dismiss&quot;, onClick = onDismissed)
+    }
+}</code></pre>
+<p>Instead:</p>
+<pre><code>@Composable
+fun DismissibleNotice(message: String, onDismiss: () -&gt; Unit, modifier: SwingModifier = SwingModifier) {
+    Row(modifier) {
+        Label(message)
+        // The caller decides whether to remove the notice.
+        Button(&quot;Dismiss&quot;, onClick = onDismiss)
+    }
+}</code></pre>
+</body>
+</html>

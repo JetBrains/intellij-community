@@ -1,0 +1,24 @@
+<html>
+<body>
+<p>Callers should be able to omit the style and still get the component's own appearance. A nonempty parameter default disappears as soon as a caller supplies an unrelated property such as a font. The rule checks externally reachable composables for a missing or nonempty <code>SwingStyle</code> default. Use the empty <code>SwingStyle</code> for the parameter and combine the component's own style before the caller's. The caller then overrides the properties they set. See <a href="https://github.com/JetBrains/compose-swing-ui/blob/480a577b6/docs/STYLES.md#reusing-a-style">Reusing a style</a>.</p>
+<p>Reported:</p>
+<pre><code>@Composable
+fun StatusBanner(
+    modifier: SwingModifier = SwingModifier,
+    // Supplying a style that only sets the font also drops the blue foreground.
+    style: SwingStyle&lt;LabelStyleScope&gt; = SwingStyle { foreground(Color.BLUE) },
+) {
+    Label(text = &quot;Connected&quot;, modifier = modifier, style = style)
+}</code></pre>
+<p>Instead:</p>
+<pre><code>@Composable
+fun StatusBanner(
+    modifier: SwingModifier = SwingModifier,
+    style: SwingStyle&lt;LabelStyleScope&gt; = SwingStyle,
+) {
+    Label(text = &quot;Connected&quot;, modifier = modifier, style = connectionStyle then style)
+}
+
+private val connectionStyle = SwingStyle&lt;LabelStyleScope&gt; { foreground(Color.BLUE) }</code></pre>
+</body>
+</html>

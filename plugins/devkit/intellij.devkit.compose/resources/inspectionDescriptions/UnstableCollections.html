@@ -1,0 +1,15 @@
+<html>
+<body>
+<p>Kotlin's <code>List</code> type allows a mutable implementation. With strong skipping, Compose compares an unstable parameter by identity, so a fresh list of the same items can prevent skipping. This opt-in rule reports collection parameters such as <code>List</code>. If the component needs the items, declare an immutable collection type such as <code>kotlinx.collections.immutable.ImmutableList</code>. When the component uses only a value derived from the collection, accept that value directly.</p>
+<p>Reported:</p>
+<pre><code>@Composable
+fun RecipientSummary(recipients: List&lt;String&gt;, modifier: SwingModifier = SwingModifier) {
+    Label(&quot;To: ${recipients.joinToString()}&quot;, modifier)
+}</code></pre>
+<p>Instead:</p>
+<pre><code>@Composable
+fun RecipientSummary(names: String, modifier: SwingModifier = SwingModifier) {
+    Label(&quot;To: $names&quot;, modifier)
+}</code></pre>
+</body>
+</html>

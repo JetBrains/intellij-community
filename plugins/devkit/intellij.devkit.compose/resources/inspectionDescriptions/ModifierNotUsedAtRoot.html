@@ -1,0 +1,16 @@
+<html>
+<body>
+<p>This rule reports a caller modifier applied inside another component. A caller's modifier describes the component from outside, so it belongs on the outermost element, and parent layout data belongs on the direct child. Applying the chain to a nested child hides the placement from the caller's layout and directs listeners and decoration to the child. Pass the caller's chain to the root component and append any modifiers the wrapper adds.</p>
+<p>Reported:</p>
+<pre><code>Column {
+    Label(&quot;Sync status&quot;)
+    // The column&#x27;s parent cannot see layout constraints on this label.
+    Label(message, modifier = modifier)
+}</code></pre>
+<p>Instead:</p>
+<pre><code>Column(modifier) {
+    Label(&quot;Sync status&quot;)
+    Label(message)
+}</code></pre>
+</body>
+</html>

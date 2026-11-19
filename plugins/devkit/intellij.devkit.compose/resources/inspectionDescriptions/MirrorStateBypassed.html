@@ -1,0 +1,26 @@
+<html>
+<body>
+<p>A Swing widget the user can change is a second writer of its own property: the user ticks a box, drags a slider or picks a row, and the widget no longer holds what the composition last declared. A node that listens for the change, copies it into state and writes the property back from its update or from an effect such as <code>SideEffect</code> rebuilds the library's mirror, without the part that tells the composition's write from the user's. A guard such as comparing before assigning does not supply it. Mirror the property: report the user's change through the mirror from the listener and declare the value through it in the update. See <a href="https://github.com/JetBrains/compose-swing-ui/blob/480a577b6/docs/COMPONENT-STATE.md#taking-a-value-in-and-reporting-a-change-out">Taking a value in and reporting a change out</a>.</p>
+<p>If the caller declines a change, the declared value stays the same. A node updater can skip the write and leave the widget showing the value the caller declined. For a discrete change, <code>report</code> calls the caller's callback first and then settles the composition on its answer. When the composition can run inside the event, the widget settles before repaint.</p>
+<p>Reported:</p>
+<pre><code>SwingNode(
+    factory = { MyCheckBox() },
+    modifier = modifier.itemListener&lt;JCheckBox&gt; {
+        onCheckedChange(isSelected)
+    },
+    // The guard cannot tell this write from the user&#x27;s.
+    update = { set(checked) { if (isSelected != it) isSelected = it } },
+)</code></pre>
+<p>Instead:</p>
+<pre><code>val mirror = rememberMirrorState(checked)
+SwingNode(
+    factory = { MyCheckBox() },
+    modifier = modifier.itemListener&lt;JCheckBox&gt; {
+        mirror.report(isSelected, onCheckedChange)
+    },
+    update = {
+        declare(checked, mirror, { isSelected }, { isSelected = it })
+    },
+)</code></pre>
+</body>
+</html>

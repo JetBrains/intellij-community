@@ -1,0 +1,50 @@
+<html>
+<body>
+<p>The rule reports additional <code>SwingModifier</code> parameters in a composable or composable function type. A modifier applies to the root the caller places in its layout. Exposing child modifiers on the same signature makes the caller depend on which children the component currently owns. Expose a slot to let callers declare and modify the child directly, or split the component into separately reusable composables. When migrating a call to a slot, move the same child, callback, and modifier into the slot.</p>
+<p>Reported:</p>
+<pre><code>@Composable
+fun StatusBanner(
+    message: String,
+    onRetry: () -&gt; Unit,
+    modifier: SwingModifier = SwingModifier,
+    retryButtonModifier: SwingModifier = SwingModifier,
+) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(8)) {
+        Label(message)
+        Button(&quot;Retry&quot;, onClick = onRetry, modifier = retryButtonModifier)
+    }
+}
+
+@Composable
+fun SyncStatus(message: String, onRetry: () -&gt; Unit, modifier: SwingModifier = SwingModifier) {
+    StatusBanner(
+        message = message,
+        onRetry = onRetry,
+        modifier = modifier,
+        retryButtonModifier = SwingModifier.defaultButton(),
+    )
+}</code></pre>
+<p>Instead:</p>
+<pre><code>@Composable
+fun StatusBanner(
+    message: String,
+    modifier: SwingModifier = SwingModifier,
+    content: @Composable () -&gt; Unit,
+) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(8)) {
+        Label(message)
+        content()
+    }
+}
+
+@Composable
+fun SyncStatus(message: String, onRetry: () -&gt; Unit, modifier: SwingModifier = SwingModifier) {
+    StatusBanner(
+        message = message,
+        modifier = modifier,
+    ) {
+        Button(&quot;Retry&quot;, onClick = onRetry, modifier = SwingModifier.defaultButton())
+    }
+}</code></pre>
+</body>
+</html>

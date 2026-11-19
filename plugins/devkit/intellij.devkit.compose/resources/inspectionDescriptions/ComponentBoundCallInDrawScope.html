@@ -1,0 +1,24 @@
+<html>
+<body>
+<p>Drawing should update when the data it displays changes. Compose observes snapshot state read during drawing. A Swing image can finish loading or advance to its next frame while the <code>Image</code> instance stays the same. Use <code>DrawScope.drawImage</code> so those updates request a repaint of the surface displaying the image. A <code>BufferedImage</code> or <code>VolatileImage</code> needs no image observer.</p>
+<p>Icons, borders, UI delegates and text drawing can also depend on the appearance of the component being drawn. Use the scope's <code>drawIcon</code> or <code>drawText</code> where applicable. A draw modifier node can pass its own <code>component</code> to a Swing API that needs it.</p>
+<p>Reported:</p>
+<pre><code>Canvas(modifier = modifier) {
+    // The image does not redraw when it finishes loading or advances to the next frame.
+    graphics.drawImage(image, 0, 0, width, height, null)
+}</code></pre>
+<p>Instead:</p>
+<pre><code>Canvas(modifier = modifier) {
+    drawImage(image, 0f, 0f, width.toFloat(), height.toFloat())
+}</code></pre>
+<p>Reported:</p>
+<pre><code>Canvas(modifier = modifier) {
+    // The icon gets no component, so it cannot ask for its next frame.
+    icon.paintIcon(null, graphics, (width - icon.iconWidth) / 2, (height - icon.iconHeight) / 2)
+}</code></pre>
+<p>Instead:</p>
+<pre><code>Canvas(modifier = modifier) {
+    drawIcon(icon, (width - icon.iconWidth) / 2, (height - icon.iconHeight) / 2)
+}</code></pre>
+</body>
+</html>

@@ -1,0 +1,25 @@
+<html>
+<body>
+<p>The rule reports <code>add*Listener</code> calls on a component in composable code, effects, and node updates. In a node factory, it reports registration on the returned component when a matching listener modifier exists. For example, replace <code>addMouseListener(listener)</code> with <code>modifier.mouseListener(listener)</code> to attach the same listener. The modifier removes it on detach. Its callback overloads use the latest handler after recomposition.</p>
+<p>Adding a listener in the composition body or a repeating node update can make one event call the handler several times. Some listener modifiers, including <code>actionListener</code>, come from <code>swing-ui-components</code>. When your dependencies have no modifier for the event, Core provides <code>SwingModifier.listener</code>. Pass a <code>ListenerRegistration</code> for a listener instance or a <code>CallbackRegistration</code> for a callback. See <a href="https://github.com/JetBrains/compose-swing-ui/blob/480a577b6/docs/MODIFIERS.md#attaching-a-listener">Attaching a listener</a>.</p>
+<p>Reported:</p>
+<pre><code>val currentOnPress by rememberUpdatedState(onPress)
+SwingNode(
+    factory = {
+        MyLabel().apply {
+            addMouseListener(
+                object : MouseAdapter() {
+                    override fun mousePressed(event: MouseEvent) = currentOnPress()
+                },
+            )
+        }
+    },
+    modifier = modifier,
+)</code></pre>
+<p>Instead:</p>
+<pre><code>SwingNode(
+    factory = { MyLabel() },
+    modifier = modifier.mouseListener(onMousePressed = { onPress() }),
+)</code></pre>
+</body>
+</html>

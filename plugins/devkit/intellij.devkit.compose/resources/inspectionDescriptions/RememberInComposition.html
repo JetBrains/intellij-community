@@ -1,0 +1,12 @@
+<html>
+<body>
+<p>Recreating an object on an unrelated recomposition can discard the state it holds. A <code>remember</code> prefix tells callers that the factory remembers the object itself, so they need no <code>remember</code> of their own. The rule reports calls to a constructor, function, or getter marked <code>@RememberInComposition</code> when they occur outside a remembering scope during composition. Use a remembering factory such as <code>rememberListState</code>, construct the value inside <code>remember</code>, or pass an existing value from the caller.</p>
+<p>Reported:</p>
+<pre><code>// Recomposition can reset the selection to the first filter.
+val selection = ListState(setOf(0))
+ListBox(filters, modifier = modifier, state = selection)</code></pre>
+<p>Instead:</p>
+<pre><code>val selection = rememberListState(initialSelectedIndices = setOf(0))
+ListBox(filters, modifier = modifier, state = selection)</code></pre>
+</body>
+</html>

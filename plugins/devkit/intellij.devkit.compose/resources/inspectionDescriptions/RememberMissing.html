@@ -1,0 +1,12 @@
+<html>
+<body>
+<p>Recreating state on recomposition can discard the change that triggered it. The rule reports Compose state created during composition without <code>remember</code>. A remembered value belongs to a call site and is forgotten when that call leaves the composition. If an edit must survive closing and reopening a component, keep the state in a caller that outlives it and pass the current value with an edit callback.</p>
+<p>Reported:</p>
+<pre><code>// The edit can be replaced with &quot;Saved&quot; on the next recomposition.
+var message by mutableStateOf(&quot;Saved&quot;)
+TextField(value = message, onValueChange = { message = it }, modifier = modifier)</code></pre>
+<p>Instead:</p>
+<pre><code>var message by remember { mutableStateOf(&quot;Saved&quot;) }
+TextField(value = message, onValueChange = { message = it }, modifier = modifier)</code></pre>
+</body>
+</html>

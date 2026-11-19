@@ -1,0 +1,13 @@
+<html>
+<body>
+<p>Calling a modifier factory already appends its elements to the receiver. Passing that result back to the same chain's <code>then</code> duplicates the receiver's existing elements in the resulting chain and can install each existing listener twice. The rule reports a factory called on that implicit receiver inside <code>then</code>. With type resolution it recognizes imported factories too. Call the factory directly. When you need a separate chain to pass to <code>then</code>, start that chain from <code>SwingModifier</code>. See <a href="https://github.com/JetBrains/compose-swing-ui/blob/480a577b6/docs/MODIFIERS.md#order-and-merge">Order and merge</a>.</p>
+<p>Reported:</p>
+<pre><code>fun SwingModifier.defaultIfPrimary() = if (primary) this then defaultButton() else this
+
+Button(&quot;Save&quot;, onSave, modifier.onFocus(onGained = onFocus).defaultIfPrimary())</code></pre>
+<p>Instead:</p>
+<pre><code>fun SwingModifier.defaultIfPrimary() = if (primary) defaultButton() else this
+
+Button(&quot;Save&quot;, onSave, modifier.onFocus(onGained = onFocus).defaultIfPrimary())</code></pre>
+</body>
+</html>

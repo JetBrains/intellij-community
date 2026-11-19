@@ -1,0 +1,27 @@
+<html>
+<body>
+<p>The library has a composable for the JDK components it wraps. A <code>SwingNode</code> or <code>MenuNode</code> factory that builds one of them itself lacks the composable's style kind. Call the composable named in the report. <code>ScrollPane</code>, <code>ListBox</code>, <code>Table</code> and <code>Tree</code> accept a <code>factory</code> when you need a subclass.</p>
+<p>Reported:</p>
+<pre><code>// The library already has a composable for JLabel.
+SwingNode(factory = { JLabel() }, modifier = modifier, update = { set(text) { this.text = it } })</code></pre>
+<p>Instead:</p>
+<pre><code>Label(text, modifier = modifier)</code></pre>
+<p>Reported:</p>
+<pre><code>// Stands for a library&#x27;s own audit table.
+private class AuditTable : JTable()
+
+@Composable
+fun AuditLog(modifier: SwingModifier = SwingModifier) {
+    // The library already has a composable for JTable, and it takes a factory for a subclass.
+    SwingNode(factory = { AuditTable() }, modifier = modifier)
+}</code></pre>
+<p>Instead:</p>
+<pre><code>// Stands for a library&#x27;s own audit table.
+private class AuditTable : JTable()
+
+@Composable
+fun AuditLog(modifier: SwingModifier = SwingModifier) {
+    Table(factory = { AuditTable() }, rows = emptyList&lt;String&gt;(), columns = {}, state = null, modifier = modifier)
+}</code></pre>
+</body>
+</html>

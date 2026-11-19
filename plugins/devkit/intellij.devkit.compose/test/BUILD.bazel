@@ -1,0 +1,77 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@community//build:tests-options.bzl", "jps_test")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+
+jps_test(
+    name = "devkit-compose-tests_test",
+    data = [
+        "@kotlin_test_deps//:annotations-java5-24.0.0.jar",
+        "@kotlin_test_deps//:junit.jar",
+        "@kotlin_test_deps//:kotlin-dist-for-ide.jar",
+        "@kotlin_test_deps//:kotlin-reflect.jar",
+        "@kotlin_test_deps//:kotlin-script-runtime.jar",
+        "@kotlin_test_deps//:kotlin-stdlib.jar",
+        "@kotlin_test_deps//:kotlin-stdlib-jdk8.jar",
+        "@kotlin_test_deps//:kotlin-stdlib-jdk8-sources.jar",
+        "@kotlin_test_deps//:kotlin-stdlib-sources.jar",
+        "@kotlin_test_deps//:kotlin-test.jar",
+        "@kotlin_test_deps//:kotlin-test-junit.jar",
+    ],
+    tags = ["community-aggregator"],
+    runtime_deps = [":devkit-compose-tests_test_lib"],
+)
+### skip generation section `test intellij.devkit.compose.tests`
+
+### auto-generated section `build intellij.devkit.compose.tests` start
+jvm_library(
+    name = "devkit-compose-tests_test_lib",
+    testonly = True,
+    srcs = glob(
+        [
+            "testSrc/**/*.kt",
+            "testSrc/**/*.java",
+            "testSrc/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    associates = ["//plugins/devkit/intellij.devkit.compose:compose"],
+    visibility = ["//visibility:public"],
+    runtime_deps = [
+        # do not sort,
+        "//plugins/kotlin:kotlin-plugin-community-main",
+        "//plugins/gradle/plugin",
+        "//platform/compose",
+        "//platform/compose/plugin",
+        "//platform/jewel/markdown/extensions/images",
+        "//platform/jewel/samples/showcase",
+        "//platform/main/intellij.platform.monolith.main:monolith-main",
+        "//xml/plugin",
+        "//plugins/properties/plugin",
+    ],
+    deps = [
+        # do not sort,
+        "@lib//:kotlin-stdlib",
+        "//plugins/devkit/devkit-tests:testFramework_test_lib",
+        "//platform/testFramework",
+        "//platform/testFramework/junit5",
+        "//java/testFramework",
+        "//plugins/kotlin/test-framework",
+        "//plugins/kotlin/base/testFramework",
+        "//platform/testRunner",
+        "//libraries/junit6",
+        "//platform/core-api:core",
+        "//platform/lang-api:lang",
+        "//platform/analysis-api:analysis",
+        "//platform/projectModel-api:projectModel",
+        "//java/java-psi-api:psi",
+    ],
+)
+### auto-generated section `build intellij.devkit.compose.tests` end
+
+### auto-generated section `iml intellij.devkit.compose.tests` start
+jps_module(
+    name = "intellij.devkit.compose.tests",
+    resources = False,
+    target = "devkit-compose-tests_test_lib",
+)
+### auto-generated section `iml intellij.devkit.compose.tests` end

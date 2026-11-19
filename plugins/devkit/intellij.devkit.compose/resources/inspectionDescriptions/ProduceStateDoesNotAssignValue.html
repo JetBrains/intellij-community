@@ -1,0 +1,14 @@
+<html>
+<body>
+<p>A <code>produceState</code> block publishes a result by assigning to <code>value</code>. Returning a result from the block leaves observers with the initial or last published value. Changing a key restarts the producer, and observers see a new value when the producer assigns it. Use <code>LaunchedEffect</code> when the work produces no state to display.</p>
+<p>Reported:</p>
+<pre><code>produceState(&quot;Loading&quot;, documentId, loadTitle) {
+    // The title is discarded, so the state stays at &quot;Loading&quot;.
+    loadTitle(documentId)
+}</code></pre>
+<p>Instead:</p>
+<pre><code>produceState(&quot;Loading&quot;, documentId, loadTitle) {
+    value = loadTitle(documentId)
+}</code></pre>
+</body>
+</html>

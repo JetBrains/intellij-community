@@ -1,0 +1,10 @@
+<html>
+<body>
+<p>Reports a <code>retain</code> block that returns <code>Unit</code>. Running an action inside the calculation can make it happen before composition succeeds, and a composition can be abandoned and started over without undoing it. Use <code>SideEffect(Unit)</code> for a one-time notification on successful entry, or <code>RetainedEffect</code> for work with cleanup tied to the lifetime of a retained value.</p>
+<p>Reported:</p>
+<pre><code>// The beep can run before composition commits.
+retain { Toolkit.getDefaultToolkit().beep() }</code></pre>
+<p>Instead:</p>
+<pre><code>SideEffect(Unit) { Toolkit.getDefaultToolkit().beep() }</code></pre>
+</body>
+</html>

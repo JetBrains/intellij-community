@@ -1,0 +1,30 @@
+<html>
+<body>
+<p>Put the main content slot last so callers can write children in a trailing lambda after the component arguments. When there are several slots, give the secondary slots descriptive names and leave the trailing position for the main content. The rule reports a composable lambda named <code>content</code> followed by another parameter.</p>
+<p>Reported:</p>
+<pre><code>@Composable
+fun StatusBanner(
+    content: @Composable () -&gt; Unit,
+    modifier: SwingModifier = SwingModifier,
+    footer: @Composable () -&gt; Unit,
+) {
+    Column(modifier) {
+        content()
+        footer()
+    }
+}</code></pre>
+<p>Instead:</p>
+<pre><code>@Composable
+// Callers can write StatusBanner(footer = { Label(&quot;Saved&quot;) }) { ... }.
+fun StatusBanner(
+    footer: @Composable () -&gt; Unit,
+    modifier: SwingModifier = SwingModifier,
+    content: @Composable () -&gt; Unit,
+) {
+    Column(modifier) {
+        content()
+        footer()
+    }
+}</code></pre>
+</body>
+</html>

@@ -1,0 +1,16 @@
+<html>
+<body>
+<p>A component composable should emit a single component or nothing, so that its caller can place and decorate it as one child. A Swing layout receives each top-level component as a separate child. Their arrangement then depends on whether the caller happens to use a <code>Row</code>, a <code>Column</code>, or another layout. The rule reports multiple top-level emitters on the same path. Put the content in one root container and let the caller customize that root, or expose the pieces separately for callers to arrange.</p>
+<p>A helper deliberately tied to a layout can take its scope as an extension receiver, such as <code>ColumnScope</code>, and contribute children directly to that layout. A function marked <code>@SwingMenuComposable</code> can contribute several sibling entries to its parent menu.</p>
+<p>Reported:</p>
+<pre><code>// The parent has to place each label separately.
+Label(&quot;Saved&quot;, modifier = modifier)
+Label(&quot;Autosave on&quot;)</code></pre>
+<p>Instead:</p>
+<pre><code>// The caller can place the whole banner with one modifier.
+Column(modifier) {
+    Label(&quot;Saved&quot;)
+    Label(&quot;Autosave on&quot;)
+}</code></pre>
+</body>
+</html>

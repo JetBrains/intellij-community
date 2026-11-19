@@ -1,0 +1,21 @@
+<html>
+<body>
+<p>A composable describes which children belong in a container for the current inputs. Compose applies the changes to the Swing tree. Adding or removing children by hand puts the Swing tree out of step with the composition, so later updates can affect the wrong child or fail. Changing the layout by hand can interfere with how the composable measures and places its children. Declare children in the node's content block. When wrapping a Swing widget that owns its internal children, configure the widget through its API and leave those children to the widget.</p>
+<p>Reported:</p>
+<pre><code>SwingNode(
+    factory = { createHorizontalBox() },
+    modifier = modifier,
+    update = { set(message) { add(JLabel(it)) } },
+) {
+    Label(&quot;Status&quot;)
+}</code></pre>
+<p>Instead:</p>
+<pre><code>SwingNode(
+    factory = { createHorizontalBox() },
+    modifier = modifier,
+) {
+    Label(&quot;Status&quot;)
+    Label(message)
+}</code></pre>
+</body>
+</html>

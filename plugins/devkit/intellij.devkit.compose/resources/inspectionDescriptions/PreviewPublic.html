@@ -1,0 +1,18 @@
+<html>
+<body>
+<p>The rule reports a public Swing preview composable. A public preview becomes part of the module API. Keeping that API available to callers can keep preview code in the production binary. Make the preview private. If application code calls the function, move its preview annotation to a separate private composable that calls it with sample data.</p>
+<p>Reported:</p>
+<pre><code>@Preview
+@Composable
+fun StatusBannerPreview() {
+    Label(text = &quot;Connected&quot;)
+}</code></pre>
+<p>Instead:</p>
+<pre><code>// Sample data stays in a tooling entry point outside the public API.
+@Preview
+@Composable
+private fun StatusBannerPreview() {
+    Label(text = &quot;Connected&quot;)
+}</code></pre>
+</body>
+</html>

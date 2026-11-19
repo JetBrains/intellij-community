@@ -1,0 +1,26 @@
+<html>
+<body>
+<p>When state changes, Compose can call the composable again with different arguments. To apply every changed parameter to the right property, keep <code>set</code>, <code>update</code>, and <code>declare</code> in the same order on every pass. If a call disappears, the next call can compare its input against the previous value for a different property. If the values compare equal, the updater skips a required write.</p>
+<p>The rule reports updater calls that a branch, loop, or early return can skip. Use direct statements in the node's <code>update</code> block and put the condition into the value each call receives. When a property can be cleared, pass its empty or null value through the same updater call.</p>
+<p>Reported:</p>
+<pre><code>SwingNode(
+    factory = { StatusView() },
+    modifier = modifier,
+    update = {
+        // Skipping this call can leave the old text on screen.
+        if (details != null) set(details) { toolTipText = it }
+        set(message) { text = it }
+    },
+)</code></pre>
+<p>Instead:</p>
+<pre><code>SwingNode(
+    factory = { StatusView() },
+    modifier = modifier,
+    update = {
+        // Clearing the tooltip keeps the text update in the same position.
+        set(details) { toolTipText = it }
+        set(message) { text = it }
+    },
+)</code></pre>
+</body>
+</html>

@@ -1,0 +1,17 @@
+<html>
+<body>
+<p>Reports a <code>Unit</code> composable function or getter that only forwards constants or existing values to another <code>Unit</code> composable. A separate restart and skip boundary adds work for a forwarding wrapper that reads no state of its own. Use <code>@NonRestartableComposable</code> for this shape to remove the wrapper's separate restart and skip boundary. Reconsider the annotation if the wrapper gains its own state reads or other substantial work. Preview functions are exempt by default. Set <code>ignoresPreviews</code> to <code>false</code> to check them.</p>
+<p>Reported:</p>
+<pre><code>@Composable
+fun StatusBanner(text: String, modifier: SwingModifier = SwingModifier) {
+    Label(text, modifier)
+}</code></pre>
+<p>Instead:</p>
+<pre><code>// Reconsider this annotation if the wrapper starts reading its own state.
+@Composable
+@NonRestartableComposable
+fun StatusBanner(text: String, modifier: SwingModifier = SwingModifier) {
+    Label(text, modifier)
+}</code></pre>
+</body>
+</html>

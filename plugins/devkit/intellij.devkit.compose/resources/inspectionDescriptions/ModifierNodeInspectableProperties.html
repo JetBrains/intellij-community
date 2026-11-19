@@ -1,0 +1,18 @@
+<html>
+<body>
+<p>A concrete <code>SwingModifier.InspectableElement</code> carrying non-callback constructor values must describe itself. By default the inspector shows only the class name, hiding the values the caller supplied. Override <code>declaredValues</code> with the values a reader can use to diagnose the component. Override <code>name</code> if the class name is unclear. Either override satisfies the rule, including an inherited override. See <a href="https://github.com/JetBrains/compose-swing-ui/blob/480a577b6/docs/INSPECTING-COMPOSITIONS.md#reading-the-chain-a-component-carries">Reading the chain a component carries</a>.</p>
+<p>Reported:</p>
+<pre><code>internal data class StatusBadge(
+    val text: String,
+) : SwingModifier.Element,
+    SwingModifier.InspectableElement</code></pre>
+<p>Instead:</p>
+<pre><code>internal data class StatusBadge(
+    val text: String,
+) : SwingModifier.Element,
+    SwingModifier.InspectableElement {
+    // Show the badge text alongside the element in the inspector.
+    override val declaredValues: Map&lt;String, Any?&gt; get() = mapOf(&quot;text&quot; to text)
+}</code></pre>
+</body>
+</html>

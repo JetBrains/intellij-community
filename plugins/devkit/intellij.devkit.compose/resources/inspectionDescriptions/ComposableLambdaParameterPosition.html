@@ -1,0 +1,28 @@
+<html>
+<body>
+<p>Put the sole composable slot last in a <code>Unit</code> composable. That lets callers write the child declarations in a trailing lambda so they can read the layout in the order it appears. This check is off by default.</p>
+<p>Reported:</p>
+<pre><code>@Composable
+fun StatusBanner(
+    status: @Composable (String) -&gt; Unit,
+    modifier: SwingModifier = SwingModifier,
+    message: String = &quot;Saved&quot;,
+) {
+    Panel(modifier = modifier) {
+        status(message)
+    }
+}</code></pre>
+<p>Instead:</p>
+<pre><code>// Callers can write StatusBanner(message = &quot;Ready&quot;) { Label(it) }.
+@Composable
+fun StatusBanner(
+    modifier: SwingModifier = SwingModifier,
+    message: String = &quot;Saved&quot;,
+    status: @Composable (String) -&gt; Unit,
+) {
+    Panel(modifier = modifier) {
+        status(message)
+    }
+}</code></pre>
+</body>
+</html>

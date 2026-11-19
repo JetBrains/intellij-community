@@ -1,0 +1,19 @@
+<html>
+<body>
+<p>Pass the same state holder to the widget and to code that reveals an item. Call <code>revealIndex</code>, <code>revealRow</code> or <code>revealPath</code> after the widget has received the data. A list must already contain the requested index. A table translates a model row to its sorted view position and returns <code>false</code> for a filtered row. A bound scroll pane can accept a <code>revealRect</code> request before it has content. The rule reports direct Swing reveal calls on lists, tables, trees and viewports in composable code or effects, and direct writes to a viewport's scroll position. Use <code>scroll { scrollTo(x, y) }</code> for a position and <code>revealRect</code> for a region.</p>
+<p>Reported:</p>
+<pre><code>class Inbox(private val list: JList&lt;String&gt;) {
+    @Composable
+    fun RevealNewest(newest: Int) {
+        SideEffect(newest) { list.ensureIndexIsVisible(newest) }
+    }
+}</code></pre>
+<p>Instead:</p>
+<pre><code>class Inbox(private val state: ListState) {
+    @Composable
+    fun RevealNewest(newest: Int) {
+        SideEffect(newest) { state.revealIndex(newest) }
+    }
+}</code></pre>
+</body>
+</html>

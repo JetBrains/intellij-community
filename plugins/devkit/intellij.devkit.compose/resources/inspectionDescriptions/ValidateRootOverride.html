@@ -1,0 +1,13 @@
+<html>
+<body>
+<p>This inspection reports overrides of <code>Container.isValidateRoot()</code> when Compose runtime is present. The override changes where Swing stops revalidation.</p>
+<p>Turning this property off can make changes lay out ancestor containers. Turning it on can stop size changes from reaching the parent.</p>
+<p>Remove the override and let layout carry size changes. A container that follows its content should request its size during validation.</p>
+<p>Reported:</p>
+<pre><code>class Host : JPanel() {
+    override fun isValidateRoot() = true
+}</code></pre>
+<p>Instead:</p>
+<pre><code>class Host : JPanel()</code></pre>
+</body>
+</html>

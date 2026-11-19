@@ -1,0 +1,24 @@
+<html>
+<body>
+<p>Callers who want to reuse a component's default, such as its text, need access to the declaration that supplies it. A wrapper can then forward the same default, or use it as the fallback in a condition, instead of copying the value. The rule reports an <code>XDefaults</code> class or object that is less visible than a corresponding composable <code>X</code> that uses it in a parameter default. Match the visibility of the most visible overload that exposes those defaults.</p>
+<p>Reported:</p>
+<pre><code>// Callers can use the banner but cannot reuse its default text.
+private object StatusBannerDefaults {
+    val text = &quot;Saved&quot;
+}
+
+@Composable
+fun StatusBanner(modifier: SwingModifier = SwingModifier, text: String = StatusBannerDefaults.text) {
+    Label(text, modifier)
+}</code></pre>
+<p>Instead:</p>
+<pre><code>object StatusBannerDefaults {
+    val text = &quot;Saved&quot;
+}
+
+@Composable
+fun StatusBanner(modifier: SwingModifier = SwingModifier, text: String = StatusBannerDefaults.text) {
+    Label(text, modifier)
+}</code></pre>
+</body>
+</html>

@@ -1,0 +1,10 @@
+<html>
+<body>
+<p>This inspection reports a Swing component that code builds only to read a property, metric, or size. Its look-and-feel defaults may differ from the displayed component.</p>
+<p>Read defaults from the component that will display them. Measure the displayed component during layout.</p>
+<p>Reported:</p>
+<pre><code>val background = JButton().background</code></pre>
+<p>Instead:</p>
+<pre><code>val background = button.background</code></pre>
+</body>
+</html>

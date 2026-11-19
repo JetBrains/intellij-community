@@ -1,0 +1,22 @@
+<html>
+<body>
+<p>Name a sole composable slot with no value parameters <code>content</code> in a <code>Unit</code> composable. The shared name makes the main slot recognizable at a named call site. This check is off by default.</p>
+<p>Reported:</p>
+<pre><code>@Composable
+fun StatusBanner(modifier: SwingModifier = SwingModifier, details: @Composable () -&gt; Unit) {
+    Column(modifier) {
+        Label(&quot;Sync status&quot;)
+        details()
+    }
+}</code></pre>
+<p>Instead:</p>
+<pre><code>// A named call reads as StatusBanner(content = { ... }).
+@Composable
+fun StatusBanner(modifier: SwingModifier = SwingModifier, content: @Composable () -&gt; Unit) {
+    Column(modifier) {
+        Label(&quot;Sync status&quot;)
+        content()
+    }
+}</code></pre>
+</body>
+</html>

@@ -1,0 +1,26 @@
+<html>
+<body>
+<p>Reports a <code>retain</code> value or key of a type marked <code>@DoNotRetain</code>. Keys stay alive along with the retained value, so either can keep a shorter-lived resource alive after it should be released. Use <code>remember</code> when the object belongs to the current composition. For retained state, use a stable identifier as the key and keep references to shorter-lived resources out of the retained value.</p>
+<p>Reported:</p>
+<pre><code>@DoNotRetain(&quot;The editor owns this session.&quot;)
+class EditorSession(val documentId: String)
+
+class PreviewCache(val documentId: String)
+
+@Composable
+fun retainPreviewCache(session: EditorSession) =
+    // Retaining this key can keep the editor session alive.
+    retain(session) { PreviewCache(session.documentId) }</code></pre>
+<p>Instead:</p>
+<pre><code>@DoNotRetain(&quot;The editor owns this session.&quot;)
+class EditorSession(val documentId: String)
+
+class PreviewCache(val documentId: String)
+
+@Composable
+fun retainPreviewCache(session: EditorSession): PreviewCache {
+    val documentId = session.documentId
+    return retain(documentId) { PreviewCache(documentId) }
+}</code></pre>
+</body>
+</html>

@@ -1,0 +1,132 @@
+baseProfile: idea.fatal.errors
+include:
+  - "default_ignores.yml"
+inspections:
+  - group: ALL
+    enabled: false
+  - inspection: AutoboxingStateValueProperty
+    enabled: true
+  - inspection: BlockingCallInComposition
+    enabled: true
+  - inspection: ComponentBoundCallInDrawScope
+    enabled: true
+  - inspection: ComposableLambdaParameterNaming
+    enabled: true
+  - inspection: ComposableLambdaParameterPosition
+    enabled: true
+  - inspection: ComposableNaming
+    enabled: true
+  - inspection: ComposableParamOrder
+    enabled: true
+  - inspection: ComposableSwingModifierFactory
+    enabled: true
+  - inspection: CompositionLocalNaming
+    enabled: true
+  - inspection: ContentEmitterReturningValues
+    enabled: true
+  - inspection: ContentTrailingLambda
+    enabled: true
+  - inspection: CoroutineCreationDuringComposition
+    enabled: true
+  - inspection: DefaultsVisibility
+    enabled: true
+  - inspection: FlowOperatorInvokedInComposition
+    enabled: true
+  - inspection: FrequentlyChangingValue
+    enabled: true
+  - inspection: InvalidReadOnlyComposable
+    enabled: true
+  - inspection: LambdaParameterInRestartableEffect
+    enabled: true
+  - inspection: ListenerAddedInComposition
+    enabled: true
+  - inspection: MirrorStateBypassed
+    enabled: true
+  - inspection: ModifierComposed
+    enabled: true
+  - inspection: ModifierMissing
+    enabled: true
+  - inspection: ModifierNaming
+    enabled: true
+  - inspection: ModifierNotUsedAtRoot
+    enabled: true
+  - inspection: ModifierReused
+    enabled: true
+  - inspection: ModifierShouldBeForwardedToEveryBranch
+    enabled: true
+  - inspection: MultipleEmitters
+    enabled: true
+  - inspection: MutableCollectionMutableState
+    enabled: true
+  - inspection: OpaqueUnitKey
+    enabled: true
+  - inspection: PreviewPublic
+    enabled: true
+  - inspection: PreviewSignature
+    enabled: true
+  - inspection: ProduceStateDoesNotAssignValue
+    enabled: true
+  - inspection: RememberContentMissing
+    enabled: true
+  - inspection: RememberInComposition
+    enabled: true
+  - inspection: RememberMissing
+    enabled: true
+  - inspection: RememberReturnType
+    enabled: true
+  - inspection: RememberSaveableSaverParameter
+    enabled: true
+  - inspection: RememberedSwingModifier
+    enabled: true
+  - inspection: RetainRememberObserver
+    enabled: true
+  - inspection: RetainUnitType
+    enabled: true
+  - inspection: RetainingDoNotRetainType
+    enabled: true
+  - inspection: StaleRememberUpdatedStateInRemember
+    enabled: true
+  - inspection: StateFlowValueCalledInComposition
+    enabled: true
+  - inspection: SwingComponentInComposableSignature
+    enabled: true
+  - inspection: SwingComponentTreeChangedInComposition
+    enabled: true
+  - inspection: SwingInvalidationInComposition
+    enabled: true
+  - inspection: SwingModifierFactoryExtensionFunction
+    enabled: true
+  - inspection: SwingModifierFactoryReturnType
+    enabled: true
+  - inspection: SwingModifierThen
+    enabled: true
+  - inspection: SwingModifierUnreferencedReceiver
+    enabled: true
+  - inspection: SwingModifierWithoutDefault
+    enabled: true
+  - inspection: SwingNodeFactoryReadsDeclaredValue
+    enabled: true
+  - inspection: SwingNodeFactoryReusesComponent
+    enabled: true
+  - inspection: SwingNodeMixedWithContent
+    enabled: true
+  - inspection: SwingNodeUpdateConditionalCall
+    enabled: true
+  - inspection: SwingNodeUpdateStoresCallback
+    enabled: true
+  - inspection: SwingNodeUpdateWritesComponentPart
+    enabled: true
+  - inspection: SwingStyleWithoutDefault
+    enabled: true
+  - inspection: SynchronousRecursiveValidation
+    enabled: true
+  - inspection: UnheldColumnComparator
+    enabled: true
+  - inspection: UnnecessaryComposable
+    enabled: true
+  - inspection: UnusedAnimatedContentTargetState
+    enabled: true
+  - inspection: UnusedTransitionTargetState
+    enabled: true
+  - inspection: WorkScheduledDuringComposition
+    enabled: true

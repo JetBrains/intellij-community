@@ -1,0 +1,24 @@
+<html>
+<body>
+<p>Callers should be able to pass the required arguments and then a <code>SwingModifier</code> by position across components. Put required parameters first. On a composable that emits an element, make the defaulted modifier the first optional parameter, including when the component takes an optional event callback. Reserve the trailing lambda for content. On other composables, an optional callback can keep its position among the optional parameters when reordering would make it trailing.</p>
+<p>Reported:</p>
+<pre><code>@Composable
+fun StatusBanner(
+    title: String,
+    // This option pushes the modifier out of its usual argument position.
+    withPrefix: Boolean = false,
+    modifier: SwingModifier = SwingModifier,
+) {
+    Label(text = if (withPrefix) &quot;Status: $title&quot; else title, modifier = modifier)
+}</code></pre>
+<p>Instead:</p>
+<pre><code>@Composable
+fun StatusBanner(
+    title: String,
+    modifier: SwingModifier = SwingModifier,
+    withPrefix: Boolean = false,
+) {
+    Label(text = if (withPrefix) &quot;Status: $title&quot; else title, modifier = modifier)
+}</code></pre>
+</body>
+</html>

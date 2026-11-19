@@ -1,0 +1,29 @@
+<html>
+<body>
+<p>A composable that receives <code>MutableState</code> can overwrite the caller's value directly. The rule also covers specialized state such as <code>MutableIntState</code> and mutable primitive collections such as <code>MutableIntList</code>. Pass the current value and an edit callback so the caller can accept, transform, or reject an edit. A controlled <code>TextField</code> displays the value the caller supplies on the next pass. For operations such as sharing a document or undoing an edit, expose a state holder with those operations. See <a href="https://github.com/JetBrains/compose-swing-ui/blob/480a577b6/docs/COMPONENT-STATE.md">component state</a>.</p>
+<p>Reported:</p>
+<pre><code>@Composable
+fun ProfileNameField(
+    name: MutableState&lt;String&gt;,
+    modifier: SwingModifier = SwingModifier,
+) {
+    Column(modifier) {
+        Label(&quot;Display name&quot;)
+        // Each edit writes directly to the caller&#x27;s state.
+        TextField(value = name.value, onValueChange = { name.value = it }, columns = 24)
+    }
+}</code></pre>
+<p>Instead:</p>
+<pre><code>@Composable
+fun ProfileNameField(
+    name: String,
+    onNameChange: (String) -&gt; Unit,
+    modifier: SwingModifier = SwingModifier,
+) {
+    Column(modifier) {
+        Label(&quot;Display name&quot;)
+        TextField(value = name, onValueChange = onNameChange, columns = 24)
+    }
+}</code></pre>
+</body>
+</html>

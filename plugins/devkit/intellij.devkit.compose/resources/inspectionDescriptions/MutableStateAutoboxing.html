@@ -1,0 +1,15 @@
+<html>
+<body>
+<p>Reports <code>mutableStateOf</code> with structural equality for a non-null <code>Int</code>, <code>Long</code>, <code>Float</code>, or <code>Double</code>. Use the matching factory, such as <code>mutableIntStateOf</code>, to avoid boxing values when state is read and written. Use generic state when the value can be null or needs a custom equality policy.</p>
+<p>The rule also covers collections of boxed primitives stored in state. Where the API accepts a primitive-backed collection, a type such as <code>IntList</code> avoids boxing its elements. The same approach applies to lists, sets, and maps of non-null <code>Int</code>, <code>Long</code>, or <code>Float</code> values, including map keys. Assign a replacement collection to <code>state.value</code> to publish changes.</p>
+<p>Reported:</p>
+<pre><code>class InboxState {
+    // Generic state stores this Int as a boxed value.
+    val unreadCount = mutableStateOf(0)
+}</code></pre>
+<p>Instead:</p>
+<pre><code>class InboxState {
+    val unreadCount = mutableIntStateOf(0)
+}</code></pre>
+</body>
+</html>

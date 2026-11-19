@@ -1,0 +1,34 @@
+<html>
+<body>
+<p>The rule reports node updates that write to children built by the Swing container in source. With only the container in the composition, <code>update</code> must set child values by hand, and Compose test tags can target only the container. Declare ordinary children as composables in a library container so the composition updates and releases each child, and each child can receive its own modifier and style. When wrapping an existing Swing widget that owns its internal children, update it through the widget's API and let it manage those children. See <a href="https://github.com/JetBrains/compose-swing-ui/blob/480a577b6/docs/CUSTOM-COMPONENTS.md#what-the-composition-owns">What the composition owns</a>.</p>
+<p>Reported:</p>
+<pre><code>@Composable
+fun StatusBanner(text: String, modifier: SwingModifier = SwingModifier) {
+    SwingNode(
+        factory = { StatusPanel() },
+        modifier = modifier,
+        update = {
+            // The message label has no composition node.
+            set(text) { messageLabel.text = it }
+        },
+    )
+}
+
+private class StatusPanel : JPanel() {
+    val messageLabel = JLabel()
+
+    init {
+        add(JLabel(&quot;Sync status&quot;))
+        add(messageLabel)
+    }
+}</code></pre>
+<p>Instead:</p>
+<pre><code>@Composable
+fun StatusBanner(text: String, modifier: SwingModifier = SwingModifier) {
+    Panel(modifier = modifier) {
+        Label(&quot;Sync status&quot;)
+        Label(text)
+    }
+}</code></pre>
+</body>
+</html>

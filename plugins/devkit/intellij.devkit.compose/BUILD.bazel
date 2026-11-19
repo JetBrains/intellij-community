@@ -73,6 +73,7 @@ jvm_library(
         "//platform/projectModel-api:projectModel",
         "//platform/compose",
         "//platform/compose/swing-ui:swing",
+        "//libraries/compose-swing-ui/rules",
         "//platform/jewel/samples/showcase",
         "//platform/compose/markdown",
         "//plugins/devkit/devkit-core:core",

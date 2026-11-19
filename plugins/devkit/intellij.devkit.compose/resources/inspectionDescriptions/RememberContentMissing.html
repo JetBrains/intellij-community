@@ -1,0 +1,28 @@
+<html>
+<body>
+<p>Recreating movable content loses its identity and can discard its remembered state on recomposition. Only the same instance carries the state and nodes it rendered at one position to the next, and <code>remember</code> keeps that instance for as long as its call stays in the composition. The rule reports movable content created during composition without <code>remember</code>. Remember the movable content once and pass any changing inputs when you invoke it. The runtime also marks <code>movableContentOf</code> with <code>@RememberInComposition</code>, so the same call triggers <a href="https://github.com/JetBrains/compose-swing-ui/blob/480a577b6/docs/STATIC-ANALYSIS.md#rememberincomposition">RememberInComposition</a>.</p>
+<p>Reported:</p>
+<pre><code>// Recomposition creates a new slot and can discard the draft.
+val editor = movableContentOf {
+    var draft by remember { mutableStateOf(&quot;&quot;) }
+    TextField(value = draft, onValueChange = { draft = it })
+}
+if (horizontal) {
+    Row(modifier) { editor() }
+} else {
+    Column(modifier) { editor() }
+}</code></pre>
+<p>Instead:</p>
+<pre><code>val editor = remember {
+    movableContentOf {
+        var draft by remember { mutableStateOf(&quot;&quot;) }
+        TextField(value = draft, onValueChange = { draft = it })
+    }
+}
+if (horizontal) {
+    Row(modifier) { editor() }
+} else {
+    Column(modifier) { editor() }
+}</code></pre>
+</body>
+</html>

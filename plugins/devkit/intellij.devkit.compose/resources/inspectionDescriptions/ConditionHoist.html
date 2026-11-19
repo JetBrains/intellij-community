@@ -1,0 +1,24 @@
+<html>
+<body>
+<p>A layout with a single conditional child can stay in its parent when the child is absent. An empty Swing container can still take up space. A composable appears in the UI only while it is in the composition. Put the condition around the layout if both should appear and disappear together. Keep the condition inside when it needs a value from the layout’s content scope. The rule reports this pattern on plain layouts such as <code>Column</code> and <code>Row</code> with no other content or layout arguments.</p>
+<p>Reported:</p>
+<pre><code>Column(modifier) {
+    Label(&quot;Profile&quot;)
+    // The row stays in the column when the greeting is hidden.
+    Row {
+        if (showGreeting) {
+            Label(&quot;Hello&quot;)
+        }
+    }
+}</code></pre>
+<p>Instead:</p>
+<pre><code>Column(modifier) {
+    Label(&quot;Profile&quot;)
+    if (showGreeting) {
+        Row {
+            Label(&quot;Hello&quot;)
+        }
+    }
+}</code></pre>
+</body>
+</html>

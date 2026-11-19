@@ -488,6 +488,7 @@ libraries/compose-foundation-desktop intellij.libraries.compose.foundation.deskt
 libraries/compose-foundation-desktop-junit intellij.libraries.compose.foundation.desktop.junit
 libraries/compose-runtime-desktop intellij.libraries.compose.runtime.desktop
 libraries/compose-swing-ui intellij.libraries.compose.swing
+libraries/compose-swing-ui/rules intellij.libraries.compose.swing.rules
 libraries/compose-swing-ui/test intellij.libraries.compose.swing.test
 libraries/cucumber-core1 intellij.libraries.cucumber.core1
 libraries/dokka intellij.libraries.dokka
@@ -1381,6 +1382,7 @@ plugins/devkit/devkit-kotlin-fir-tests intellij.devkit.kotlin.fir.tests
 plugins/devkit/devkit-kotlin-tests intellij.devkit.kotlin.tests
 plugins/devkit/devkit-tests intellij.devkit.testFramework
 plugins/devkit/intellij.devkit.compose intellij.devkit.compose
+plugins/devkit/intellij.devkit.compose/test intellij.devkit.compose.tests
 plugins/devkit/intellij.devkit.debugger intellij.devkit.debugger intellij.devkit.debugger.tests
 plugins/devkit/intellij.devkit.experiments intellij.devkit.experiments
 plugins/devkit/intellij.devkit.gradle intellij.devkit.gradle intellij.devkit.gradle.tests

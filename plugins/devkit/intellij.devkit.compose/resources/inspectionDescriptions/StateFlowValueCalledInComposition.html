@@ -1,0 +1,17 @@
+<html>
+<body>
+<p>Compose recomposes a composable when snapshot state it read changes. <code>StateFlow.value</code> is not snapshot state, so a later emission does not trigger recomposition. The rule reports these reads during composition. Use <code>collectAsState()</code> to collect the flow while the composable is in the composition and expose the latest value as Compose state.</p>
+<p>Reported:</p>
+<pre><code>@Composable
+fun StatusBanner(status: StateFlow&lt;String&gt;, modifier: SwingModifier = SwingModifier) {
+    // A later flow emission alone leaves the label unchanged.
+    Label(text = status.value, modifier = modifier)
+}</code></pre>
+<p>Instead:</p>
+<pre><code>@Composable
+fun StatusBanner(status: StateFlow&lt;String&gt;, modifier: SwingModifier = SwingModifier) {
+    val message by status.collectAsState()
+    Label(text = message, modifier = modifier)
+}</code></pre>
+</body>
+</html>

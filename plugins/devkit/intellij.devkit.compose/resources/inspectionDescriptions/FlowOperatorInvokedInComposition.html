@@ -1,0 +1,13 @@
+<html>
+<body>
+<p>Reports Flow transformations such as <code>map</code> during composition. Recreating the transformed flow on recomposition can restart collection even if the source stays the same. A cold flow may repeat the upstream work. Remember the transformed flow with the source and any inputs that change the transformation as keys. If an effect owns collection, create the transformation inside that effect.</p>
+<p>Reported:</p>
+<pre><code>// A new transformed flow can make the collector repeat upstream work.
+val label by statuses.map { it.uppercase() }.collectAsState(initial = &quot;&quot;)
+Label(label, modifier = modifier)</code></pre>
+<p>Instead:</p>
+<pre><code>val upper = remember(statuses) { statuses.map { it.uppercase() } }
+val label by upper.collectAsState(initial = &quot;&quot;)
+Label(label, modifier = modifier)</code></pre>
+</body>
+</html>

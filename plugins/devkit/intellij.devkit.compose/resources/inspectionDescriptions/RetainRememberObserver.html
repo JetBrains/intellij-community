@@ -1,0 +1,11 @@
+<html>
+<body>
+<p>Reports a call to <code>retain</code> whose declared result type implements <code>RememberObserver</code> without <code>RetainObserver</code>. Retaining such an object throws. A retained object can outlive the composition that created it. Keep an object that depends on remember callbacks in the composition that owns it. For an object you own that needs to survive between compositions, implement <code>RetainObserver</code> to manage its retained lifetime.</p>
+<p>Reported:</p>
+<pre><code>val document = rememberDocumentState()
+TextField(state = retain { document }, modifier = modifier)</code></pre>
+<p>Instead:</p>
+<pre><code>val document = rememberDocumentState()
+TextField(state = document, modifier = modifier)</code></pre>
+</body>
+</html>

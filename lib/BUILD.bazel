@@ -7887,6 +7887,36 @@ jvm_import(
     source_jar = "@org_jetbrains_kotlinx-kotlinx-coroutines-test-jvm-1_11_0-sources_http//file",
 )
 
+copy_file(
+    name = "io.nlopez.compose.rules/common-detekt-0.6.10.jar_copy",
+    src = "@io_nlopez_compose_rules-common-detekt-0_6_10_http//file",
+    out = "io.nlopez.compose.rules/common-detekt-0.6.10.jar",
+    allow_symlink = True,
+    visibility = ["//visibility:public"],
+)
+
+jvm_import(
+    name = "libraries-compose-swing-rules-compose-rules-common",
+    jar = "@io_nlopez_compose_rules-common-detekt-0_6_10_http//file",
+    source_jar = "@io_nlopez_compose_rules-common-detekt-0_6_10-sources_http//file",
+    visibility = ["//visibility:public"],
+)
+
+copy_file(
+    name = "org.jetbrains.compose.swing/swing-ui-detekt-0.1.0-alpha08.jar_copy",
+    src = "@org_jetbrains_compose_swing-swing-ui-detekt-0_1_0-alpha08_http//file",
+    out = "org.jetbrains.compose.swing/swing-ui-detekt-0.1.0-alpha08.jar",
+    allow_symlink = True,
+    visibility = ["//visibility:public"],
+)
+
+jvm_import(
+    name = "libraries-compose-swing-rules-compose-swing-rules",
+    jar = "@org_jetbrains_compose_swing-swing-ui-detekt-0_1_0-alpha08_http//file",
+    source_jar = "@org_jetbrains_compose_swing-swing-ui-detekt-0_1_0-alpha08-sources_http//file",
+    visibility = ["//visibility:public"],
+)
+
 java_library(
     name = "libraries-compose-swing-test-org-jetbrains-compose-swing-swing-ui-test",
     visibility = ["//visibility:public"],

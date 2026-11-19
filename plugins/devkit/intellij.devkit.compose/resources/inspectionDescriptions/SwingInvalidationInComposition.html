@@ -1,0 +1,16 @@
+<html>
+<body>
+<p>The rule reports <code>revalidate</code>, <code>repaint</code>, <code>invalidate</code>, <code>validate</code>, <code>doLayout</code> and <code>paintImmediately</code> during composition. They reach Swing before Compose applies the pass. In particular, <code>validate</code>, <code>doLayout</code> and <code>paintImmediately</code> can lay out or paint the old tree immediately. Apply component changes through their composable, a modifier or a node updater.</p>
+<p>The rule also checks effects, where a call can repeat a setter's request or hide a missing one. For example, changing <code>JLabel.text</code> already requests layout and repaint. If a custom property changes the preferred size, have its setter call <code>revalidate()</code>. If it changes only the pixels, call <code>repaint()</code>. An effect may call <code>repaint()</code> when a component draws from state outside its Swing properties. See <a href="https://github.com/JetBrains/compose-swing-ui/blob/480a577b6/docs/CUSTOM-COMPONENTS.md">Writing components</a>.</p>
+<p>Reported:</p>
+<pre><code>val title = remember { JLabel() }
+val titleContent = remember(title) { movableComponentOf(title) }
+titleContent(modifier = modifier)
+SideEffect {
+    title.text = text
+    title.revalidate()
+}</code></pre>
+<p>Instead:</p>
+<pre><code>Label(text, modifier = modifier)</code></pre>
+</body>
+</html>

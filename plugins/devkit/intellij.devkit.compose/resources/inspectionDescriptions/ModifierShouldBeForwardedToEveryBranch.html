@@ -1,0 +1,18 @@
+<html>
+<body>
+<p>When branches render alternate roots, they should honor the same placement and listeners. This rule reports a branch that drops a modifier another branch forwards, when that branch's component can accept it. Pass the chain to each applicable root so customizations persist when the displayed component changes.</p>
+<p>Reported:</p>
+<pre><code>if (failed) {
+    // The retry button loses any placement the caller set.
+    Button(&quot;Retry&quot;, onClick = onRetry)
+} else {
+    Label(&quot;Saved&quot;, modifier = modifier)
+}</code></pre>
+<p>Instead:</p>
+<pre><code>if (failed) {
+    Button(&quot;Retry&quot;, onClick = onRetry, modifier = modifier)
+} else {
+    Label(&quot;Saved&quot;, modifier = modifier)
+}</code></pre>
+</body>
+</html>

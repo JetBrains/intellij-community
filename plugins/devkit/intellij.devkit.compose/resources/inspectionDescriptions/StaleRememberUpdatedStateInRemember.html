@@ -1,0 +1,19 @@
+<html>
+<body>
+<p>Reading the value from <code>rememberUpdatedState</code> while creating a remembered action can capture the original callback. Later compositions update the state while the action keeps calling the original callback. The rule reports eager reads in <code>remember</code>, <code>rememberSaveable</code>, and <code>retain</code> when the result stays cached as the source changes.</p>
+<p>If the result must keep its identity, read the current callback when the action runs. A long-lived lambda then sees newer values without being recreated. If the result represents a calculation that should change with an input, use that input as a key.</p>
+<p>Reported:</p>
+<pre><code>@Composable
+fun rememberDismissAction(onDismiss: () -&gt; Unit): () -&gt; Unit {
+    val latestOnDismiss by rememberUpdatedState(onDismiss)
+    return remember { latestOnDismiss }
+}</code></pre>
+<p>Instead:</p>
+<pre><code>@Composable
+fun rememberDismissAction(onDismiss: () -&gt; Unit): () -&gt; Unit {
+    val latestOnDismiss by rememberUpdatedState(onDismiss)
+    // Read the current callback when the stable action runs.
+    return remember { { latestOnDismiss() } }
+}</code></pre>
+</body>
+</html>

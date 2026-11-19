@@ -1,0 +1,39 @@
+<html>
+<body>
+<p>Layout code gets harder to scan when several levels of containers hide the parts a caller cares about. Extract a nested region into a composable named for what it displays. A restartable composable function is also the unit the runtime can skip, so an extracted region can be skipped when its own inputs are unchanged. This rule is off by default. It reports nested Swing content emitters when their depth exceeds <code>composableNestingDepthThreshold</code>.</p>
+<p>Reported:</p>
+<pre><code>@Composable
+fun SettingsSummary(message: String, modifier: SwingModifier = SwingModifier) {
+    Column(modifier = modifier) {
+        Label(&quot;Settings&quot;)
+        Row {
+            Label(&quot;Sync&quot;)
+            Column {
+                Label(&quot;Current status&quot;)
+                Row { Label(message) }
+            }
+        }
+    }
+}</code></pre>
+<p>Instead:</p>
+<pre><code>@Composable
+fun SettingsSummary(message: String, modifier: SwingModifier = SwingModifier) {
+    Column(modifier = modifier) {
+        Label(&quot;Settings&quot;)
+        Row {
+            Label(&quot;Sync&quot;)
+            // The sync region keeps its own layout when extracted.
+            SyncDetails(message)
+        }
+    }
+}
+
+@Composable
+private fun SyncDetails(message: String) {
+    Column {
+        Label(&quot;Current status&quot;)
+        Row { Label(message) }
+    }
+}</code></pre>
+</body>
+</html>

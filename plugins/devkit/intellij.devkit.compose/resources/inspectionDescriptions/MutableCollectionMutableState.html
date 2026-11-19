@@ -1,0 +1,22 @@
+<html>
+<body>
+<p>The rule reports mutable collections stored in <code>MutableState</code> because in-place edits leave the state value unchanged. Replace the value with a new read-only list, or use a snapshot-aware collection such as <code>SnapshotStateList</code> for in-place edits.</p>
+<p>Reported:</p>
+<pre><code>class ConnectionLog {
+    val messages = mutableStateOf(mutableListOf(&quot;Connecting&quot;))
+
+    fun onConnected() {
+        // The list changes in place, so no state write triggers recomposition.
+        messages.value.add(&quot;Connected&quot;)
+    }
+}</code></pre>
+<p>Instead:</p>
+<pre><code>class ConnectionLog {
+    val messages = mutableStateOf(listOf(&quot;Connecting&quot;))
+
+    fun onConnected() {
+        messages.value = messages.value + &quot;Connected&quot;
+    }
+}</code></pre>
+</body>
+</html>

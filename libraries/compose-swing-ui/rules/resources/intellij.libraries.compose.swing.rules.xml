@@ -1,0 +1,8 @@
+<idea-plugin visibility="internal">
+  <dependencies>
+    <module name="intellij.kotlin.references"/>
+    <module name="intellij.libraries.kotlinc.kotlin.analysis.api.surface"/>
+    <module name="intellij.libraries.kotlinc.kotlin.analysis.api.implementation"/>
+    <module name="intellij.libraries.kotlinc.kotlin.build.common"/>
+  </dependencies>
+</idea-plugin>

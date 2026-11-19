@@ -1,0 +1,22 @@
+<html>
+<body>
+<p>A composable describes the UI for its current inputs. Its body should be free of side effects because Compose can repeat it or discard the result. Calling <code>launch</code>, <code>async</code>, or <code>launchIn</code> in the body starts work even if that pass never applies. If the body runs again, two coroutines can write to the same state.</p>
+<p>Start work tied to the composable in <code>LaunchedEffect</code> after composition applies. Key it on the inputs that should restart the work. Compose cancels it when a key changes or the effect leaves composition. For work triggered by user input, launch from the event handler using a scope from <code>rememberCoroutineScope</code>.</p>
+<p>Reported:</p>
+<pre><code>val currentOnTimeout by rememberUpdatedState(onTimeout)
+val scope = rememberCoroutineScope()
+// An unrelated recomposition can start another timer for the same message.
+scope.launch {
+    delay(5_000L)
+    currentOnTimeout()
+}
+Label(message, modifier = modifier)</code></pre>
+<p>Instead:</p>
+<pre><code>val currentOnTimeout by rememberUpdatedState(onTimeout)
+LaunchedEffect(message) {
+    delay(5_000L)
+    currentOnTimeout()
+}
+Label(message, modifier = modifier)</code></pre>
+</body>
+</html>

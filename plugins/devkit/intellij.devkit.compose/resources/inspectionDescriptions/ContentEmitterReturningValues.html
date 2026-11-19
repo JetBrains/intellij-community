@@ -1,0 +1,20 @@
+<html>
+<body>
+<p>A function that emits Swing content and returns a result forces callers to add a component just to get the result. The rule reports that mixed contract. Return <code>Unit</code> from the component and expose the value independently, so callers can place the content and use the result where each is needed. Emission follows call order, and a returned value ties the caller's code to that position. If the caller needs to control the component or observe its changes, accept a state holder or an event callback as a parameter.</p>
+<p>Reported:</p>
+<pre><code>@Composable
+fun searchHint(query: String): Boolean {
+    val canSearch = query.length &gt;= 3
+    Label(if (canSearch) &quot;Ready to search&quot; else &quot;Enter at least 3 characters&quot;)
+    // Getting this result also adds a label to the parent.
+    return canSearch
+}</code></pre>
+<p>Instead:</p>
+<pre><code>fun canSearch(query: String) = query.length &gt;= 3
+
+@Composable
+fun SearchHint(query: String, modifier: SwingModifier = SwingModifier) {
+    Label(if (canSearch(query)) &quot;Ready to search&quot; else &quot;Enter at least 3 characters&quot;, modifier = modifier)
+}</code></pre>
+</body>
+</html>

@@ -1,0 +1,27 @@
+<html>
+<body>
+<p>The rule reports extra <code>revalidate</code>, <code>invalidate</code> or <code>repaint</code> calls in a node updater when the setters in that block already request the same work. Changing a <code>JComponent</code>'s font requests both layout and repaint. Changing a <code>JTextField</code>'s column count only invalidates the field, so keep the <code>revalidate()</code> call that schedules layout. See <a href="https://github.com/JetBrains/compose-swing-ui/blob/480a577b6/docs/CUSTOM-COMPONENTS.md#updatevalue------for-what-the-constructor-already-applied">Updating a value the constructor applied</a>.</p>
+<p>Reported:</p>
+<pre><code>SwingNode(
+    factory = { StatusView() },
+    modifier = modifier,
+    update = {
+        set(textFont) {
+            font = it
+            // The font setter already requests layout.
+            revalidate()
+        }
+    },
+)</code></pre>
+<p>Instead:</p>
+<pre><code>SwingNode(
+    factory = { StatusView() },
+    modifier = modifier,
+    update = {
+        set(textFont) {
+            font = it
+        }
+    },
+)</code></pre>
+</body>
+</html>

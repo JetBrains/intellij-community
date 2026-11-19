@@ -1,0 +1,9 @@
+<html>
+<body>
+<p>Reports access through the generic <code>value</code> property on specialized state such as <code>IntState</code>. On the JVM, that access boxes the primitive even though the state stores it unboxed. Keep the specialized type at the call site and read or write its primitive property, such as <code>intValue</code>. Property delegation with <code>by</code> also uses the specialized accessor when the delegate has that type.</p>
+<p>Reported:</p>
+<pre><code>fun hasUnread(count: IntState) = count.value &gt; 0</code></pre>
+<p>Instead:</p>
+<pre><code>fun hasUnread(count: IntState) = count.intValue &gt; 0</code></pre>
+</body>
+</html>

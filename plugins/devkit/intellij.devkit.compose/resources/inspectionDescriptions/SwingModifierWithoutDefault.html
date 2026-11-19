@@ -1,0 +1,22 @@
+<html>
+<body>
+<p>A caller should be able to omit the modifier or supply a chain of their own. With a nonempty parameter default, supplying a modifier also replaces the default chain. The rule checks externally reachable composables for a missing or nonempty <code>SwingModifier</code> default. Default to <code>SwingModifier</code> and add the component's own behavior after the caller's modifier inside the composable, so a supplied modifier never removes it.</p>
+<p>Reported:</p>
+<pre><code>@Composable
+fun StatusBanner(
+    onEnter: () -&gt; Unit,
+    // A supplied modifier replaces this hover handler.
+    modifier: SwingModifier = SwingModifier.onHover(onEnter = onEnter),
+) {
+    Label(text = &quot;Connected&quot;, modifier = modifier)
+}</code></pre>
+<p>Instead:</p>
+<pre><code>@Composable
+fun StatusBanner(
+    onEnter: () -&gt; Unit,
+    modifier: SwingModifier = SwingModifier,
+) {
+    Label(text = &quot;Connected&quot;, modifier = modifier.onHover(onEnter = onEnter))
+}</code></pre>
+</body>
+</html>

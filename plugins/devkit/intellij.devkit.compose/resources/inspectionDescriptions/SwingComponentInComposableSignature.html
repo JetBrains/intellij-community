@@ -1,0 +1,17 @@
+<html>
+<body>
+<p>A composable describes the UI for its current inputs and reports user actions through callbacks. Requiring a Swing widget makes callers supply and manage a particular instance. Handing out a widget the composition creates lets callers overwrite a property it declares, move a child it manages, or keep the widget after its node is released.</p>
+<p>Accept values or models for data and composable slots for content. For an imperative operation such as requesting focus, expose a handle scoped to that operation.</p>
+<p>The rule reports <code>java.awt.Component</code> and its subclasses in composable signatures, including in generic arguments and callback parameters. Reserve <code>@SwingComponentLibraryApi</code> for APIs meant for component authors. The rule exempts annotated declarations and members of annotated classes. See <a href="https://github.com/JetBrains/compose-swing-ui/blob/480a577b6/docs/CUSTOM-COMPONENTS.md#what-the-composition-owns">What the composition owns</a>.</p>
+<p>Reported:</p>
+<pre><code>@Composable
+fun FocusSearchButton(field: JTextField, modifier: SwingModifier = SwingModifier) {
+    Button(&quot;Focus search&quot;, onClick = { field.requestFocusInWindow() }, modifier = modifier)
+}</code></pre>
+<p>Instead:</p>
+<pre><code>@Composable
+fun FocusSearchButton(requester: FocusRequester, modifier: SwingModifier = SwingModifier) {
+    Button(&quot;Focus search&quot;, onClick = { requester.requestFocus() }, modifier = modifier)
+}</code></pre>
+</body>
+</html>

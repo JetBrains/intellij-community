@@ -1,0 +1,25 @@
+<html>
+<body>
+<p>This rule reports <code>@Composable</code> factories with an explicit <code>SwingModifier</code> return type. Callers can use a plain modifier builder outside composition. Pass values the caller owns to the builder as parameters. State remembered at the factory call site is shared if the same chain reaches several components. Keep state that belongs to each attachment in its <code>SwingModifier.ComponentNode</code>. A node that implements <code>CompositionLocalConsumerModifierNode</code> can call <code>currentValueOf(local)</code> to read the value provided where its component is declared. See <a href="https://github.com/JetBrains/compose-swing-ui/blob/480a577b6/docs/MODIFIERS.md#writing-a-builder">Writing a builder</a>.</p>
+<p>Reported:</p>
+<pre><code>@Composable
+private fun SwingModifier.previewOnHover(load: suspend () -&gt; Unit): SwingModifier {
+    val scope = rememberCoroutineScope()
+    return onHover(onEnter = { scope.launch { load() } })
+}
+
+@Composable
+fun FileName(name: String, loadPreview: suspend () -&gt; Unit, modifier: SwingModifier = SwingModifier) {
+    Label(name, modifier = modifier.previewOnHover(loadPreview))
+}</code></pre>
+<p>Instead:</p>
+<pre><code>private fun SwingModifier.previewOnHover(scope: CoroutineScope, load: suspend () -&gt; Unit) =
+    onHover(onEnter = { scope.launch { load() } })
+
+@Composable
+fun FileName(name: String, loadPreview: suspend () -&gt; Unit, modifier: SwingModifier = SwingModifier) {
+    val scope = rememberCoroutineScope()
+    Label(name, modifier = modifier.previewOnHover(scope, loadPreview))
+}</code></pre>
+</body>
+</html>

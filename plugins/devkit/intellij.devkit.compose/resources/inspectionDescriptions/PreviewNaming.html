@@ -1,0 +1,18 @@
+<html>
+<body>
+<p>This optional rule is off by default. Enable it for a consistent way to recognize preview entry points when browsing composables. It reports names that fail the configured <code>previewNamingStrategy</code>. The default strategy is <code>suffix</code>, which requires names ending in <code>Preview</code>. Use <code>prefix</code> to require it at the start or <code>anywhere</code> to allow it anywhere in the name.</p>
+<p>Reported:</p>
+<pre><code>@Preview
+@Composable
+private fun StatusBanner() {
+    Label(&quot;Connected&quot;)
+}</code></pre>
+<p>Instead:</p>
+<pre><code>// The default naming strategy looks for the Preview suffix.
+@Preview
+@Composable
+private fun StatusBannerPreview() {
+    Label(&quot;Connected&quot;)
+}</code></pre>
+</body>
+</html>
