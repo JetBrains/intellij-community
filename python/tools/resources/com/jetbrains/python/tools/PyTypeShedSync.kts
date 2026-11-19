@@ -2,8 +2,6 @@
 package com.jetbrains.python.tools
 
 import com.intellij.util.io.delete
-import com.intellij.util.text.nullize
-import com.jetbrains.python.psi.LanguageLevel
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
@@ -33,9 +31,6 @@ val blacklist = sequenceOf(
 
 println("Cleaning")
 cleanTopLevelPackages(bundled, blacklist)
-
-println("Processing stdlib/VERSIONS")
-printStdlibNamesAvailableOnlyInSubsetOfSupportedLanguageLevels(bundled, blacklist)
 
 fun sync(repo: Path, bundled: Path) {
   if (!Files.exists(repo)) throw IllegalArgumentException("Not found: ${repo.abs()}")
@@ -75,29 +70,6 @@ fun cleanTopLevelPackages(typeshed: Path, blackList: Set<String>) {
 
   println("White list size: ${whiteList.size}")
   println("Black list size: ${blackList.size}")
-}
-
-fun printStdlibNamesAvailableOnlyInSubsetOfSupportedLanguageLevels(repo: Path, blackList: Set<String>) {
-  val lowestPython3 = LanguageLevel.SUPPORTED_LEVELS.filter { it.isPy3K }.minOrNull()!!
-  val latestPython = LanguageLevel.SUPPORTED_LEVELS.maxOrNull()!!
-
-  val lines = Files
-    .readAllLines(repo.resolve("stdlib/VERSIONS"))
-    .map { it.substringBefore('#') }
-    .filterNot { it.isBlank() }
-    .map { it.split(": ", limit = 2) }
-
-  lines.filter { it.size == 2 }
-    .filter { it.first() !in blackList }
-    .filter {
-      val bounds = it.last()
-      val lowerBound = LanguageLevel.fromPythonVersion(bounds.substringBefore('-'))!!
-      val upperBound = LanguageLevel.fromPythonVersion(bounds.substringAfter('-').nullize(true)) ?: latestPython
-      lowestPython3.isOlderThan(lowerBound) || upperBound.isOlderThan(latestPython)
-    }
-    .forEach { println("${it.first()}, ${it.last()}") }
-
-  lines.filter { it.size != 2 }.forEach { println("WARN: malformed line: ${it.first()}") }
 }
 
 fun Path.abs() = toAbsolutePath()

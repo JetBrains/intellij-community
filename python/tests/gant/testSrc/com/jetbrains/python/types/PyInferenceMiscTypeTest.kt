@@ -2365,7 +2365,7 @@ class PyInferenceMiscTypeTest : PyCodeInsightTestCase() {
       """.trimIndent())
 
     @Test
-    @TestCaseOptions(languageLevel = LanguageLevel.PYTHON34)
+    @TestCaseOptions(languageLevel = LanguageLevel.PYTHON35)
     fun `type annotation on parameter`() = test("""
       def foo(x: str) -> list:
       #                  ^^^^ WARNING Expected type 'List[Unknown]', got 'None' instead

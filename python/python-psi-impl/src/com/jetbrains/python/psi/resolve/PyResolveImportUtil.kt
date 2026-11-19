@@ -118,7 +118,7 @@ private fun PythonPathCache?.getOrPut(key: QualifiedName, compute: () -> List<Ps
 private fun resolveModuleFromRoots(name: QualifiedName, context: PyQualifiedNameResolveContext): List<PsiElement> {
   val head = name.removeTail(name.componentCount - 1)
   val nameNoHead = name.removeHead(1)
-  return nameNoHead.components.fold(resultsFromRoots(head, context).distinct()) { results, component ->
+  return nameNoHead.components.fold(resultsFromRoots(head, context, name).distinct()) { results, component ->
     filterTopPriorityResults(results, context.module, component)
       .asSequence()
       .filterIsInstance<PsiFileSystemItem>()
@@ -261,12 +261,15 @@ private fun resolveWithRelativeLevel(name: QualifiedName, context: PyQualifiedNa
 }
 
 /**
- * Collects resolve results from all roots available.
+ * Collects the resolve results from all available roots.
  *
- * The retuning {@code List<PsiElement>} contains all elements {@code name} references
- * and does not take into account root order.
+ * The result contains all elements that [name] references. It does not take the root order into account.
+ *
+ * @param completeName the complete qualified name when [name] is a prefix of a longer qualified name.
  */
-private fun resultsFromRoots(name: QualifiedName, context: PyQualifiedNameResolveContext): List<PsiElement> {
+private fun resultsFromRoots(name: QualifiedName, context: PyQualifiedNameResolveContext, completeName: QualifiedName = name): List<PsiElement> {
+  require(completeName.matchesPrefix(name)) { "$name must be a prefix of $completeName" }
+
   if (context.withoutRoots) {
     return emptyList()
   }
@@ -288,7 +291,7 @@ private fun resultsFromRoots(name: QualifiedName, context: PyQualifiedNameResolv
   val visitor = RootVisitor { root, _, isModuleSource ->
     val results = if (isModuleSource) moduleResults else sdkResults
     if (!root.isValid ||
-        languageLevel != null && PyTypeShed.isInside(root) && !PyTypeShed.maySearchForStubInRoot(name, root, languageLevel)
+        languageLevel != null && PyTypeShed.isInside(root) && !PyTypeShed.maySearchForStubInRoot(completeName, root, languageLevel)
     ) {
       return@RootVisitor true
     }

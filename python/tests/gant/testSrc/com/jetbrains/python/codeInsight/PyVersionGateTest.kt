@@ -39,7 +39,21 @@ class PyVersionGateTest : PyCodeInsightTestCase() {
   @Test
   @TestCaseOptions(languageLevel = LanguageLevel.PYTHON312)
   fun `string templatelib is not available on 3_12`() = test("""
-    import string.templatelib # ERROR FIXME Cannot find reference 'templatelib' in 'string.pyi'
+    import string.templatelib # ERROR No module named 'templatelib'
+    """)
+
+  @TestFor(issues = ["PY-62799"])
+  @Test
+  @TestCaseOptions(languageLevel = LanguageLevel.PYTHON310)
+  fun `submodule of 3_11 asyncio taskgroups is not available on 3_10`() = test("""
+    import asyncio.taskgroups # ERROR No module named 'taskgroups'
+    """)
+
+  @TestFor(issues = ["PY-62799"])
+  @Test
+  @TestCaseOptions(languageLevel = LanguageLevel.PYTHON311)
+  fun `submodule of 3_11 asyncio taskgroups is available on 3_11`() = test("""
+    import asyncio.taskgroups
     """)
 
   @TestFor(issues = ["PY-62799"])
@@ -53,10 +67,10 @@ class PyVersionGateTest : PyCodeInsightTestCase() {
   @Test
   @TestCaseOptions(languageLevel = LanguageLevel.PYTHON312)
   fun `removed module asyncore is not available on 3_12`() = test("""
-    import asyncore # ISSUES *
+    import asyncore # ERROR No module named 'asyncore'
     """)
 
-  @TestFor(issues = ["PY-91446"])
+  @TestFor(issues = ["PY-62799"])
   @Test
   @TestCaseOptions(languageLevel = LanguageLevel.PYTHON312)
   fun `copy replace is not available on 3_12 in a from import`() = test("""
@@ -145,5 +159,33 @@ class PyVersionGateTest : PyCodeInsightTestCase() {
         def new_func() -> int: ...
 
     new_func() # ISSUES *
+    """)
+
+  @TestFor(issues = ["PY-62799"])
+  @Test
+  @TestCaseOptions(languageLevel = LanguageLevel.PYTHON27)
+  fun `removed module aifc is available on 2_7`() = test("""
+    import aifc
+    """)
+
+  @TestFor(issues = ["PY-62799"])
+  @Test
+  @TestCaseOptions(languageLevel = LanguageLevel.PYTHON27)
+  fun `module of python 3 only asyncio is not available on 2_7`() = test("""
+    import asyncio # ERROR No module named 'asyncio'
+    """)
+
+  @TestFor(issues = ["PY-62799"])
+  @Test
+  @TestCaseOptions(languageLevel = LanguageLevel.PYTHON27)
+  fun `module of 3_7 contextvars is not available on 2_7`() = test("""
+    import contextvars # ERROR No module named 'contextvars'
+    """)
+
+  @TestFor(issues = ["PY-62799"])
+  @Test
+  @TestCaseOptions(languageLevel = LanguageLevel.PYTHON27)
+  fun `stub of the python 2 stdlib typing is available on 2_7`() = test("""
+    import typing
     """)
 }
