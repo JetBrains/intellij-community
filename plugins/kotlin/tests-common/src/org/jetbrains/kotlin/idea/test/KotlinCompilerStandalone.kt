@@ -6,11 +6,9 @@ import com.intellij.openapi.util.io.FileUtil
 import com.intellij.util.io.createDirectories
 import org.jetbrains.kotlin.cli.common.CLICompiler
 import org.jetbrains.kotlin.cli.common.ExitCode
-import org.jetbrains.kotlin.cli.js.K2JSCompiler
 import org.jetbrains.kotlin.cli.jvm.K2JVMCompiler
 import org.jetbrains.kotlin.config.JvmTarget
 import org.jetbrains.kotlin.idea.artifacts.TestKotlinArtifacts
-import org.jetbrains.kotlin.idea.test.KotlinCompilerStandalone.Platform.JavaScript
 import org.jetbrains.kotlin.idea.test.KotlinCompilerStandalone.Platform.Jvm
 import org.junit.Assert.assertEquals
 import java.io.ByteArrayOutputStream
@@ -38,13 +36,6 @@ class KotlinCompilerStandalone @JvmOverloads constructor(
     private val jarWithSources: Boolean = false,
 ) {
     sealed class Platform {
-        class JavaScript(val moduleName: String, val packageName: String) : Platform() {
-            init {
-                assert(moduleName.isNotEmpty())
-                assert(packageName.isNotEmpty())
-            }
-        }
-
         class Jvm(val target: JvmTarget = JvmTarget.DEFAULT) : Platform()
     }
 
@@ -91,21 +82,17 @@ class KotlinCompilerStandalone @JvmOverloads constructor(
 
     private val classpath: List<File>
     private val targetForJava: File?
+    private val jvmTarget: JvmTarget = when (platform) {
+        is Jvm -> platform.target
+    }
 
     init {
         val completeClasspath = classpath.toMutableList()
         var targetForJava: File? = null
 
         if (includeKotlinStdlib) {
-            when (platform) {
-                is Jvm -> {
-                    targetForJava = KotlinTestUtils.tmpDirForReusableFolder("java-lib")
-                    completeClasspath += listOf(TestKotlinArtifacts.kotlinStdlib.toFile(), TestKotlinArtifacts.jetbrainsAnnotations.toFile(), targetForJava)
-                }
-                is JavaScript -> {
-                    completeClasspath += TestKotlinArtifacts.kotlinStdlibJs.toFile()
-                }
-            }
+            targetForJava = KotlinTestUtils.tmpDirForReusableFolder("java-lib")
+            completeClasspath += listOf(TestKotlinArtifacts.kotlinStdlib.toFile(), TestKotlinArtifacts.jetbrainsAnnotations.toFile(), targetForJava)
         }
 
         this.classpath = completeClasspath
@@ -128,13 +115,12 @@ class KotlinCompilerStandalone @JvmOverloads constructor(
         }
 
         assert(ktFiles.isNotEmpty() || javaFiles.isNotEmpty()) { "Sources not found" }
-        assert(platform is Jvm || javaFiles.isEmpty()) { "Java source compilation is only available in JVM target" }
 
         val compilerTargets = mutableListOf<File>()
 
         fun compileJava() {
-            if (javaFiles.isNotEmpty() && platform is Jvm) {
-                compileJava(javaFiles, compilerTargets, targetForJava!!, useJava9 = platform.target >= JvmTarget.JVM_9)
+            if (javaFiles.isNotEmpty()) {
+                compileJava(javaFiles, compilerTargets, targetForJava!!, useJava9 = jvmTarget >= JvmTarget.JVM_9)
                 compilerTargets += targetForJava
             }
         }
@@ -150,14 +136,7 @@ class KotlinCompilerStandalone @JvmOverloads constructor(
                     }
                 }
 
-                when (platform) {
-                    is Jvm -> compileKotlin(ktFiles, javaFiles.isNotEmpty(), targetForKotlin)
-                    is JavaScript -> {
-                        val targetJsDir = File(targetForKotlin, platform.moduleName)
-                        val targetJsFile = File(targetJsDir, platform.packageName.substringAfterLast('.') + ".js")
-                        compileKotlin(ktFiles, javaFiles.isNotEmpty(), targetJsFile)
-                    }
-                }
+                compileKotlin(ktFiles, javaFiles.isNotEmpty(), targetForKotlin)
                 compilerTargets += targetForKotlin
             }
         }
@@ -183,11 +162,7 @@ class KotlinCompilerStandalone @JvmOverloads constructor(
 
         args += files.map { it.absolutePath }
         if (classpath.isNotEmpty()) {
-            when (platform) {
-                is Jvm -> args += "-classpath"
-                is JavaScript -> args += "-libraries"
-            }
-
+            args += "-classpath"
             args += classpath.joinToString(File.pathSeparator) { it.absolutePath }
         }
 
@@ -199,21 +174,12 @@ class KotlinCompilerStandalone @JvmOverloads constructor(
 
         args += options
 
-        val kotlincFun = when (platform) {
-            is Jvm -> {
-                args += listOf("-d", target.absolutePath)
-                if (hasJavaFiles) {
-                    args += "-Xjava-source-roots=" + sources.joinToString(File.pathSeparator) { it.absolutePath }
-                }
-                KotlinCliCompilerFacade::runJvmCompiler
-            }
-            is JavaScript -> {
-                args += listOf("-meta-info", "-output", target.absolutePath)
-                KotlinCliCompilerFacade::runJsCompiler
-            }
+        args += listOf("-d", target.absolutePath)
+        if (hasJavaFiles) {
+            args += "-Xjava-source-roots=" + sources.joinToString(File.pathSeparator) { it.absolutePath }
         }
 
-        kotlincFun(args)
+        KotlinCliCompilerFacade.runJvmCompiler(args)
     }
 
     private fun compileJava(files: List<File>, existingCompilerTargets: List<File>, target: File, useJava9: Boolean) {
@@ -236,15 +202,8 @@ object KotlinCliCompilerFacade {
     private val jvmCompilerClass: Class<*>
         @Synchronized get() = loadCompilerClass(K2JVMCompiler::class)
 
-    private val jsCompilerClass: Class<*>
-        @Synchronized get() = loadCompilerClass(K2JSCompiler::class)
-
     fun runJvmCompiler(args: List<String>) {
         runCompiler(jvmCompilerClass, args)
-    }
-
-    fun runJsCompiler(args: List<String>) {
-        runCompiler(jsCompilerClass, args)
     }
 
     // Runs compiler in custom class loader to avoid effects caused by replacing Application with another one created in compiler.

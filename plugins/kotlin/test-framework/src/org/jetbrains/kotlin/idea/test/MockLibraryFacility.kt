@@ -7,8 +7,6 @@ import com.intellij.openapi.roots.ModifiableRootModel
 import com.intellij.openapi.roots.OrderRootType
 import com.intellij.testFramework.IdeaTestUtil
 import org.jetbrains.kotlin.config.LanguageVersion
-import org.jetbrains.kotlin.idea.base.platforms.KotlinJavaScriptLibraryKind
-import org.jetbrains.kotlin.idea.framework.KotlinSdkType
 import java.io.File
 
 class MockLibraryFacility(
@@ -79,8 +77,7 @@ class MockLibraryFacility(
             target = target,
         ).compile()
 
-        val kind = if (platform is KotlinCompilerStandalone.Platform.JavaScript) KotlinJavaScriptLibraryKind else null
-        ConfigLibraryUtil.addLibrary(module, libraryName, kind) {
+        ConfigLibraryUtil.addLibrary(module, libraryName) {
             addRoot(libraryJar, OrderRootType.CLASSES)
 
             if (attachSources) {
@@ -97,10 +94,7 @@ class MockLibraryFacility(
         get() = object : KotlinLightProjectDescriptor() {
             override fun configureModule(module: Module, model: ModifiableRootModel) = this@MockLibraryFacility.setUp(module)
 
-            override fun getSdk(): Sdk = if (this@MockLibraryFacility.platform is KotlinCompilerStandalone.Platform.JavaScript)
-                KotlinSdkType.INSTANCE.createSdkWithUniqueName(emptyList())
-            else
-                IdeaTestUtil.getMockJdk18()
+            override fun getSdk(): Sdk = IdeaTestUtil.getMockJdk18()
         }
 
     enum class KotlinCompilerFrontend {
