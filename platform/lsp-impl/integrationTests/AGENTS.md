@@ -8,7 +8,7 @@ These tests start a real IDE and drive it with the Driver SDK. The LSP client, t
 - `testSrc/.../fakeServer/`: the fake server and the scenario API (`FakeLspIntegration.scenario { }`).
 - `testSrc/.../util/`: the shared IDE (`SharedLspIde`), the editor helpers, and the choice of the product (`LspIntegrationTestEnvironment`).
 - `idePlugin/`: the test-only plugin that the tests add to the IDE. It has the LSP integration that starts the fake server, the test language, and `LspIntegrationTestService`, which a test calls through a `@Remote` interface.
-- The ultimate checkout has `platform/lsp-impl/integrationTests`, which runs the same tests in JetBrains Light and in Docker.
+- The ultimate checkout has `platform/lsp-impl/integrationTests`, which runs the same tests in JetBrains Light.
 
 ## How a scenario test reaches the server
 
@@ -58,16 +58,22 @@ IDEA Community, on this machine. The IDE takes the screen, the keyboard and the 
   --test 'com.intellij.platform.lsp.integrationTests.fakeScenario.*'
 ```
 
-In the ultimate checkout, JetBrains Light in a Docker container. Nothing shows up on the screen, and the IDE is visible at http://127.0.0.1:6080/vnc.html:
+IDEA Community in a Docker container. Nothing shows up on the screen, and the IDE is visible at http://127.0.0.1:6080/vnc.html.
+The dependency on `intellij.ide.starter.dockerized` is what makes Starter use the container:
 
 ```
-USE_DOCKER_CONTAINER=true ./tests.cmd --module intellij.platform.lsp.impl.integrationTests.ultimate \
+USE_DOCKER_CONTAINER=true ./tests.cmd --module intellij.platform.lsp.impl.integrationTests \
+  --test 'com.intellij.platform.lsp.integrationTests.fakeScenario.*'
+```
+
+In the ultimate checkout, JetBrains Light. `USE_DOCKER_CONTAINER=true` works here the same way:
+
+```
+./tests.cmd --module intellij.platform.lsp.impl.integrationTests.ultimate \
   --test com.intellij.platform.lsp.integrationTests.ultimate.LspIntegrationUltimateTestSuite
 ```
 
 - The suite class selects the tests by package. A new directory for another kind of server needs an entry in `LspIntegrationUltimateTestSuite`.
 - JetBrains Light runs with `ijlight.workspace.memberProjects=false`. With member projects on, two projects are open in one frame, and the Driver SDK calls that look for the single open project fail.
-- Add `-Dpass.lsp.integrationTests.ide=idea-community` to run IDEA Community in the container.
-- Without `USE_DOCKER_CONTAINER` the same command runs JetBrains Light on this machine.
 - The logs of a run are in `out/ide-tests/tests/<IDE>/<class in kebab case>/<test>/log/`: `idea.log`, screenshots and a screen recording.
 - A killed run can leave its container behind. Stop the `ide-image-for-tests` container before the next run.

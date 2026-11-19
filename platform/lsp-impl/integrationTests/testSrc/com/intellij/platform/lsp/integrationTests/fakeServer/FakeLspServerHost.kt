@@ -1,8 +1,10 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.platform.lsp.integrationTests.fakeServer
 
+import com.intellij.ide.starter.config.ConfigurationStorage
+import com.intellij.ide.starter.config.useDockerContainer
+import com.intellij.ide.starter.dockerized.exposeHostPortsToContainers
 import com.intellij.ide.starter.path.GlobalPaths
-import com.intellij.platform.lsp.integrationTests.util.LspIntegrationTestEnvironment
 import com.intellij.tools.ide.util.common.logOutput
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.DelicateCoroutinesApi
@@ -43,7 +45,8 @@ internal class FakeLspServerHost : AutoCloseable {
     configureBlocking(false)
   }
   private val port: Int = (serverChannel.localAddress as InetSocketAddress).port
-  private val exposedPort: LspIntegrationTestEnvironment.ExposedPort? = LspIntegrationTestEnvironment.current.exposeTestProcessPort(port)
+  // A relay in a container can't reach the loopback interface of this machine. The forwarding has to exist before the container is created.
+  private val portForwarding: AutoCloseable? = if (ConfigurationStorage.useDockerContainer()) exposeHostPortsToContainers(port) else null
   private val activeScenario = AtomicReference<FakeLspScenarioState?>()
 
   init {
@@ -55,7 +58,7 @@ internal class FakeLspServerHost : AutoCloseable {
 
   /** The command line of the server process, for a `java` executable of the machine where the IDE runs. */
   fun relayCommand(javaExecutable: String): List<String> {
-    val hostName = exposedPort?.hostName ?: InetAddress.getLoopbackAddress().hostAddress
+    val hostName = if (portForwarding != null) "host.testcontainers.internal" else InetAddress.getLoopbackAddress().hostAddress
     return listOf(javaExecutable, "-cp", relayClassesDir.toString(), FakeLspServerRelay::class.java.name, hostName, port.toString())
   }
 
@@ -105,7 +108,7 @@ internal class FakeLspServerHost : AutoCloseable {
 
   override fun close() {
     serverChannel.close()
-    exposedPort?.close()
+    portForwarding?.close()
   }
 }
 
