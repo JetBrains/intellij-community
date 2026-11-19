@@ -47,7 +47,10 @@ def _resource_group_jars_test_impl(ctx):
     jar_names = [jar.basename for jar in jars]
     if jar_names != ctx.attr.expected_jars:
         failures.append("The target gives %s, expected %s" % (jar_names, ctx.attr.expected_jars))
-    if ctx.attr.library[_LibraryInfo].resource_jars != jars:
+
+    # The library is on the jvm platform, so its resource jars and `jars` are files of two configurations.
+    # The paths below the output root are equal.
+    if [jar.short_path for jar in ctx.attr.library[_LibraryInfo].resource_jars] != [jar.short_path for jar in jars]:
         failures.append("The library must take the jars of the target as its resource jars")
 
     packed = [

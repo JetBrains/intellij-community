@@ -1,6 +1,17 @@
 load(":compiler-tool-configuration-test.bzl", "compiler_tool_configuration_test")
+load(":module-target-test.bzl", "module_target_test")
 load(":resource-group-jars-test.bzl", "resource_group_jars_test")
 
 compiler_tool_configuration_test(name = "compiler_tool_configuration_test")
+
+module_target_test(
+    name = "module_target_jps_test",
+    use_rules_kotlin_backend = False,
+)
+
+module_target_test(
+    name = "module_target_bta_test",
+    use_rules_kotlin_backend = True,
+)
 
 resource_group_jars_test(name = "resource_group_jars_test")

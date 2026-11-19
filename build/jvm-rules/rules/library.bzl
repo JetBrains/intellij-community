@@ -1,5 +1,5 @@
 load("@rules_java//java:defs.bzl", _JavaInfo = "JavaInfo")
-load("@rules_kotlin//kotlin:jvm.bzl", "kt_jvm_library")
+load("@rules_kotlin//kotlin:jvm.bzl", _kt_jvm_library = "kt_jvm_library")
 load("@rules_kotlin//kotlin/internal:defs.bzl", "KtPluginConfiguration", _KtCompilerPluginInfo = "KtCompilerPluginInfo", _KtJvmInfo = "KtJvmInfo")
 load("//:rules/common-attrs.bzl", "USE_RULES_KOTLIN_BACKEND", "add_dicts", "common_attr", "common_outputs", "common_toolchains")
 load("//:rules/impl/compile.bzl", "kt_jvm_produce_jar_actions")
@@ -234,6 +234,18 @@ _jvm_resource_group_jars = rule(
     },
 )
 
+def _kt_jvm_library_impl(ctx):
+    return ctx.super()
+
+kt_jvm_library = rule(
+    doc = """rules_kotlin-based implementation: a child rule of the `kt_jvm_library` of rules_kotlin with the jvm platform
+    transition. A module is then on the jvm platform for each dependent, as on the JPS backend.
+    The rule has the name of its parent, so the rule kind of a module stays `kt_jvm_library` for a tool that reads it.""",
+    implementation = _kt_jvm_library_impl,
+    parent = _kt_jvm_library,
+    cfg = jvm_platform_transition,
+)
+
 def jvm_library(
         name,
         srcs = [],
@@ -263,6 +275,8 @@ def jvm_library(
 
     On the rules_kotlin backend, a target with `resource_jars` also gets `<name>_resource_group_jars`. It gives each
     resource group as jars, because that backend merges jar files only.
+
+    On both backends, `<name>` has the jvm platform transition. So a module is on the jvm platform for each dependent.
 
     Args:
         name: Target name
