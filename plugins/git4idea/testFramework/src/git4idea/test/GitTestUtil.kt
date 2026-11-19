@@ -94,10 +94,19 @@ fun createFileStructure(rootDir: VirtualFile, vararg paths: String) {
   rootDir.refresh(false, true)
 }
 
-fun initRepo(project: Project?, repoRoot: Path, makeInitialCommit: Boolean, objectFormat: GitObjectFormat = GitObjectFormat.SHA1) {
+/**
+ * Creates a Git repository in [repoRoot] with the hash algorithm [objectFormat].
+ * When [objectFormat] is `null`, Git uses its default: `GIT_DEFAULT_HASH`, then `init.defaultObjectFormat`, then SHA-1.
+ */
+fun initRepo(project: Project?, repoRoot: Path, makeInitialCommit: Boolean, objectFormat: GitObjectFormat? = null) {
   Files.createDirectories(repoRoot)
   cd(repoRoot.toString())
-  gitInit(project, "--object-format=${objectFormat.value}")
+  if (objectFormat == null) {
+    gitInit(project)
+  }
+  else {
+    gitInit(project, "--object-format=${objectFormat.value}")
+  }
   setupDefaultUsername(project)
   setupLocalIgnore(repoRoot)
   if (makeInitialCommit) {
@@ -185,7 +194,7 @@ fun GitPlatformTestContext.isolateGitConfig() {
 @JvmOverloads
 fun createRepository(project: Project, root: String, makeInitialCommit: Boolean = true) = createRepository(project, Paths.get(root), makeInitialCommit)
 
-fun createRepository(project: Project, root: Path, makeInitialCommit: Boolean, objectFormat: GitObjectFormat = GitObjectFormat.SHA1): GitRepository {
+fun createRepository(project: Project, root: Path, makeInitialCommit: Boolean, objectFormat: GitObjectFormat? = null): GitRepository {
   initRepo(project, root, makeInitialCommit, objectFormat)
   VirtualFileManager.getInstance().refreshAndFindFileByNioPath(root.resolve(GitUtil.DOT_GIT))!!
   return registerRepo(project, root)

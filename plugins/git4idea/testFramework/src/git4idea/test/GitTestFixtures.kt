@@ -37,7 +37,7 @@ fun gitSingleRepoContextFixture(
   saveChangesPolicy: GitSaveChangesPolicy = GitSaveChangesPolicy.SHELVE,
   hasRemoteGitOperation: Boolean = false,
   makeInitialCommit: Boolean = true,
-  objectFormat: GitObjectFormat = GitObjectFormat.SHA1,
+  objectFormat: GitObjectFormat? = null,
   initCommitContext: CommitContext.() -> Unit = {},
 ): TestFixture<GitSingleRepoContext> =
   gitPlatformContextFixture(projectPathFixture, saveChangesPolicy, hasRemoteGitOperation, initCommitContext)

@@ -23,7 +23,7 @@ interface GitSingleRepoContext : GitPlatformTestContext {
 
 fun TestFixture<GitPlatformTestContext>.gitSingleRepoFixture(
   makeInitialCommit: Boolean,
-  objectFormat: GitObjectFormat = GitObjectFormat.SHA1,
+  objectFormat: GitObjectFormat? = null,
 ): TestFixture<GitSingleRepoContext> = testFixture {
   val gitPlatformContext = init()
   val repo = createRepository(gitPlatformContext.project, gitPlatformContext.projectNioRoot, makeInitialCommit, objectFormat)
