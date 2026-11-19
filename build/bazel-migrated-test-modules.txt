@@ -127,6 +127,7 @@ intellij.groovy.structuralSearch.tests
 intellij.groovy.tests
 intellij.groovy.uast.tests
 intellij.html.tools.tests.refactoring
+intellij.ide.starter.dockerized.tests
 intellij.ide.starter.extended.uiAgent.tests
 intellij.ide.startup.importSettings.tests
 intellij.idea.community.build.tasks.tests
