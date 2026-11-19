@@ -290,8 +290,9 @@ def pack_jar(ctx, output, spans, module_jars, library_jars, merged_module_names,
     ctx.actions.run(
         # The mnemonic selects a strategy or an execution-info override for every pack action that carries it. Three
         # producers share `PackContentModuleJar`: the content-module jar, the platform jar and the unsigned native tree of
-        # the native files tool. So one override reaches all three. `common.bazelrc` adds `no-remote-cache` to `PackContentModuleJar` and to
-        # `PackDevPluginJar`, so their outputs stay in the disk cache only. `build/openspec/specs/cache/spec.md` states the policy.
+        # the native files tool. So one override reaches all three. `common.bazelrc` keeps `PackContentModuleJar` and
+        # `PackDevPluginJar` out of the remote cache in a local build, and CI reads and writes them there.
+        # `build/openspec/specs/cache/spec.md` states the policy.
         mnemonic = mnemonic,
         inputs = depset(library_jars + overlay_files + module_jars + [patch.file for patch in patch_files] + merge_inputs),
         outputs = outputs,
