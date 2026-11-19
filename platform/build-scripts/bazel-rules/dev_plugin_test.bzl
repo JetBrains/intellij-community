@@ -151,7 +151,7 @@ def _dev_plugin_test_impl(ctx):
 
     # The component packs no jar. The descriptor jars target packs the jar of the main module, see
     # `_dev_plugin_descriptor_jars_test`, and the inputs target packs the two other jars, see `_dev_plugin_inputs_test`.
-    asserts.equals(env, [], [action for action in actions if action.mnemonic == "PackDevPluginJar"])
+    asserts.equals(env, [], [action for action in actions if action.mnemonic == "PackPluginJar"])
     collects = [action for action in actions if action.mnemonic == "CollectDevPluginComponent"]
     asserts.equals(env, 1, len(collects))
 
@@ -238,7 +238,7 @@ def _dev_plugin_test_impl(ctx):
     asserts.equals(env, copied_helper[0].path, spec["files"][0]["source"])
     asserts.true(env, spec["files"][1]["source"].endswith("/" + resources["first.txt"].short_path.removeprefix("../")), spec["files"][1]["source"])
     asserts.true(env, spec["files"][2]["source"].endswith("/" + resources["second.txt"].short_path.removeprefix("../")), spec["files"][2]["source"])
-    asserts.equals(env, [], [action for action in actions if action.mnemonic not in ["PackDevPluginJar", "CollectDevPluginComponent", "FileWrite"]])
+    asserts.equals(env, [], [action for action in actions if action.mnemonic not in ["PackPluginJar", "CollectDevPluginComponent", "FileWrite"]])
 
     # The layout part states the jars in `classpath_jars` order and keeps the merge order of their members. So the reused
     # jar comes first here, marked, with the members its own target merged.
@@ -286,7 +286,7 @@ def _dev_plugin_descriptor_jars_test_impl(ctx):
     orders the jar.
     """
     env = analysistest.begin(ctx)
-    packs = [action for action in analysistest.target_actions(env) if action.mnemonic == "PackDevPluginJar"]
+    packs = [action for action in analysistest.target_actions(env) if action.mnemonic == "PackPluginJar"]
     asserts.equals(env, ["dev-plugin.jar"], [file.basename for action in packs for file in action.outputs.to_list() if file.extension == "jar"])
     main = _pack_action(packs, "dev-plugin.jar")
     module_jars = [module[_KtJvmInfo].all_output_jars[0] for module in ctx.attr.modules]
@@ -330,7 +330,7 @@ def _dev_plugin_inputs_test_impl(ctx):
     It declares each jar below the name of the component, so a jar keeps the path the component gave it before.
     """
     env = analysistest.begin(ctx)
-    packs = [action for action in analysistest.target_actions(env) if action.mnemonic == "PackDevPluginJar"]
+    packs = [action for action in analysistest.target_actions(env) if action.mnemonic == "PackPluginJar"]
     asserts.equals(env, ["foo.jar", "tests.jar"], sorted([file.basename for action in packs for file in action.outputs.to_list() if file.extension == "jar"]))
     for action in packs:
         jar = [file for file in action.outputs.to_list() if file.extension == "jar"][0]
@@ -368,7 +368,7 @@ def _overlay_inputs_test_impl(ctx):
     and its check is a validation output."""
     env = analysistest.begin(ctx)
     target = analysistest.target_under_test(env)
-    packs = [action for action in analysistest.target_actions(env) if action.mnemonic == "PackDevPluginJar"]
+    packs = [action for action in analysistest.target_actions(env) if action.mnemonic == "PackPluginJar"]
     asserts.equals(env, 1, len(packs))
     argv = packs[0].argv[1:]
     inputs = [file.path for file in packs[0].inputs.to_list()]

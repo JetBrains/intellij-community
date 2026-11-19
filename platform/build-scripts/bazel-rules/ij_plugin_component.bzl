@@ -223,7 +223,7 @@ def _pack_plugin_jar(ctx, stem, destination, members, **kwargs):
         output = jar.jar,
         spans = jar.spans,
         metadata = jar.metadata,
-        mnemonic = "PackDevPluginJar",
+        mnemonic = "PackPluginJar",
         progress_message = "Packing %s of %%{label}" % destination,
         extra_flags = ["merge-entities=true"],
         **kwargs

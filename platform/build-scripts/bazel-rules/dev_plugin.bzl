@@ -101,7 +101,7 @@ def _pack_plugin_jar(ctx, stem, destination, resolved, overlays, descriptor = No
         module_jars = resolved.module_jars,
         library_jars = library_jars,
         merged_module_names = resolved.module_names,
-        mnemonic = "PackDevPluginJar",
+        mnemonic = "PackPluginJar",
         progress_message = "Packing %s of %%{label}" % destination,
         extra_flags = ["merge-entities=true"],
         descriptor = descriptor,
