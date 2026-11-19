@@ -72,6 +72,11 @@ common:bta --javacopt=-XDcompilePolicy=bytodo
 common:jps --repo_env=IJ_JVM_USE_RULES_KOTLIN_BACKEND=0
 common:bta --repo_env=IJ_JVM_USE_RULES_KOTLIN_BACKEND=1
 
+# The outputs of a --config=bta build have their own directories, bazel-out/jvm-fastbuild-bta for the modules and
+# bazel-out/local-fastbuild-bta for the other targets of the host platform. The two backends then share no directory of
+# the target configuration, so each backend keeps its own copy of every output.
+common:bta --platform_suffix=bta
+
 # The threading model assertions of the Kotlin output come from the tmh-assertions kotlin plugin of rules_jvm, on both
 # backends. The rules_jvm flag adds the plugin to every jvm_library. The flag stays out of
 # --experimental_propagate_custom_flag below: a tool of the build compiles without the plugin.
