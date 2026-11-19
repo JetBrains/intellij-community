@@ -151,7 +151,7 @@ def _graph_resolution_test_impl(ctx):
     for slot, value in ctx.attr.platform_values.items():
         substitutions['"{platform:%s}"' % slot] = '"%s"' % value
     asserts.equals(env, substitutions, actions[0].substitutions)
-    consumers = [action for action in ctx.attr.consumer[0].actions if action.mnemonic == "PackDevPluginRemainder"]
+    consumers = [action for action in ctx.attr.consumer[0].actions if action.mnemonic == "PackPluginRemainder"]
     asserts.equals(env, 1, len(consumers))
     projections = [file for file in consumers[0].inputs.to_list() if file.short_path == resolved.short_path]
     asserts.equals(env, 1, len(projections))
@@ -536,7 +536,7 @@ def _remainder_from_plan_test_impl(ctx):
     asserts.equals(env, ["true" if ctx.attr.separate_classpath_descriptor else "false"], classpath_reserialize)
     asserts.equals(env, [] if ctx.attr.separate_classpath_descriptor else [classpath_descriptor], reserialized_output)
     actions = analysistest.target_actions(env)
-    asserts.equals(env, ["PackDevPluginRemainder", "DistRuntimeLayoutPart", "FileWrite"], [action.mnemonic for action in actions])
+    asserts.equals(env, ["PackPluginRemainder", "DistRuntimeLayoutPart", "FileWrite"], [action.mnemonic for action in actions])
     action = actions[0]
     asserts.equals(env, ctx.attr.graph[0].label, remainder.graph.label)
     asserts.equals(env, ["lib/test.jar"], remainder.outputs.keys())
@@ -654,7 +654,7 @@ def _split_part_test_impl(ctx):
     own file assets. The neutral part reads no descriptor and writes no asset rows. The descriptor part writes the rows
     of each mode in `rows`, with the refusals in `refusals`."""
     env = analysistest.begin(ctx)
-    packs = [action for action in analysistest.target_actions(env) if action.mnemonic == "PackDevPluginRemainder"]
+    packs = [action for action in analysistest.target_actions(env) if action.mnemonic == "PackPluginRemainder"]
     asserts.equals(env, 1, len(packs))
     argv = packs[0].argv
     asserts.true(env, "--part=" + ctx.attr.part in argv, str(argv))
@@ -835,7 +835,7 @@ def _reused_remainder_test_impl(ctx):
     content = ctx.attr.content_jar[ContentModuleJarInfo]
     remainder = target[DevPluginRemainderInfo]
     asserts.equals(env, [content.jar.short_path], [file.short_path for file in remainder.independent_artifacts.to_list()])
-    actions = [action for action in analysistest.target_actions(env) if action.mnemonic == "PackDevPluginRemainder"]
+    actions = [action for action in analysistest.target_actions(env) if action.mnemonic == "PackPluginRemainder"]
     asserts.equals(env, 1, len(actions))
     asserts.equals(env, ["--independent-module=" + content.module_name], [argument for argument in actions[0].argv if argument.startswith("--independent-module=")])
     asserts.false(env, content.jar.short_path in [file.short_path for file in actions[0].inputs.to_list()])
@@ -862,7 +862,7 @@ def _remainder_outputs_test_impl(ctx):
     asserts.equals(env, ctx.attr.executables, remainder.executables)
     for key, file in remainder.outputs.items():
         asserts.equals(env, remainder.root + ("/" + key if key else ""), file.path)
-    actions = [action for action in analysistest.target_actions(env) if action.mnemonic == "PackDevPluginRemainder"]
+    actions = [action for action in analysistest.target_actions(env) if action.mnemonic == "PackPluginRemainder"]
     asserts.equals(env, 1, len(actions))
     asserts.equals(env, remainder.outputs.values() + [remainder.metadata, remainder.assets], actions[0].outputs.to_list())
     return analysistest.end(env)

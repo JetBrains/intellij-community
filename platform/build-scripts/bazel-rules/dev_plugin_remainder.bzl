@@ -875,7 +875,7 @@ def _pack_whole_remainder(ctx, projection, binding, packed, metadata, assets, re
     arguments.add(assets, format = "--assets=%s")
     arguments.add_all(refused_modules, format_each = "--refused-module=%s")
     ctx.actions.run(
-        mnemonic = "PackDevPluginRemainder",
+        mnemonic = "PackPluginRemainder",
         executable = ctx.executable._packer,
         tools = dist_tool_inputs(ctx.attr._packer),
         inputs = inputs,
@@ -1096,7 +1096,7 @@ def _dev_plugin_neutral_remainder_impl(ctx):
     arguments.add_all(ctx.attr.omitted_assets, format_each = "--omitted-asset=%s")
     arguments.add_all(descriptor_files, format_each = "--descriptor-asset=%s")
     ctx.actions.run(
-        mnemonic = "PackDevPluginRemainder",
+        mnemonic = "PackPluginRemainder",
         executable = ctx.executable._packer,
         tools = dist_tool_inputs(ctx.attr._packer),
         inputs = inputs,
@@ -1200,7 +1200,7 @@ def _dev_plugin_descriptor_remainder_impl(ctx):
         arguments.add("--rows=%s:%s" % (mode, assets.path))
         arguments.add_all(modes[mode], format_each = "--mode-refused-module=" + mode + ":%s")
     ctx.actions.run(
-        mnemonic = "PackDevPluginRemainder",
+        mnemonic = "PackPluginRemainder",
         executable = ctx.executable._packer,
         tools = dist_tool_inputs(ctx.attr._packer),
         inputs = inputs,
