@@ -8,8 +8,10 @@ import com.intellij.driver.sdk.ui.components.UiComponent
 import com.intellij.driver.sdk.ui.components.elements.checkBox
 import com.intellij.driver.sdk.ui.components.elements.comboBox
 import com.intellij.driver.sdk.ui.components.elements.textField
+import com.intellij.driver.sdk.ui.should
 import com.intellij.driver.sdk.ui.ui
 import javax.swing.JTextField
+import kotlin.time.Duration.Companion.seconds
 
 fun Finder.newProjectDialog(action: NewProjectDialogUI.() -> Unit) {
   x("//div[@title='New Project' or @title='New Module']", NewProjectDialogUI::class.java).action()
@@ -41,8 +43,11 @@ open class NewProjectDialogUI(data: ComponentData) : UiComponent(data) {
     step("Pick JDK version") {
       this.comboBox { byClass("ProjectWizardJdkComboBox") }
         .apply {
-          val expectedItem = listValues().first { it.contains(jdkVersion) }
+          val items = listValues()
+          val expectedItem = findJdkItem(items, jdkVersion)
+                             ?: error("No JDK item matches '$jdkVersion' by SDK name or by version; items: $items")
           selectItemContains(expectedItem)
+          should("JDK '$expectedItem' is selected", timeout = 5.seconds) { findJdkItem(listOf(getSelectedItem()), jdkVersion) != null }
         }
     }
   }
@@ -78,3 +83,13 @@ open class NewProjectDialogUI(data: ComponentData) : UiComponent(data) {
   val compactStructureLabel = checkBox { byText("Use compact project structure") }
 }
 
+/**
+ * An item of the JDK combo box is `<sdk name> <version string>`, e.g. `17 Amazon Corretto 17.0.21`.
+ * Picks the item whose SDK name is [jdk] as a whole word first, else the item with [jdk] as a whole (feature) version,
+ * so that `21` never matches `17.0.21` and `8` never matches `21.0.8`.
+ */
+internal fun findJdkItem(items: List<String>, jdk: String): String? {
+  val name = Regex("(?<!\\S)" + Regex.escape(jdk) + "(?!\\S)")
+  val version = Regex("(?<![\\w.])" + Regex.escape(jdk) + "(?:\\.\\d[\\w.]*)?(?![\\w.])")
+  return items.firstOrNull { name.containsMatchIn(it) } ?: items.firstOrNull { version.containsMatchIn(it) }
+}
