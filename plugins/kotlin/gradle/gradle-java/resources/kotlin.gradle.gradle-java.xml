@@ -42,10 +42,12 @@
     <module name="intellij.libraries.kotlin.gradle.plugin.idea.proto"/>
     <module name="intellij.libraries.kotlin.tooling.core"/>
     <module name="intellij.libraries.kotlinc.allopen.compiler.plugin"/>
-    <module name="intellij.libraries.kotlinc.analysis.api"/>
-    <module name="intellij.libraries.kotlinc.kotlin.compiler.common"/>
+    <module name="intellij.libraries.kotlinc.kotlin.analysis.api.syntax.surface"/>
+    <module name="intellij.libraries.kotlinc.kotlin.analysis.api.surface"/>
+    <module name="intellij.libraries.kotlinc.kotlin.analysis.api.implementation"/>
+    <module name="intellij.libraries.kotlinc.kotlin.analysis.api.implementation.cli.options"/>
+    <module name="intellij.libraries.kotlinc.kotlin.analysis.api.implementation.light.classes"/>
     <module name="intellij.kotlin.jps.util.runtime"/>
-    <module name="intellij.libraries.kotlinc.symbol.light.classes"/>
     <module name="intellij.libraries.kotlinx.coroutines.core"/>
     <module name="intellij.libraries.opentelemetry"/>
     <module name="intellij.platform.analysis"/>

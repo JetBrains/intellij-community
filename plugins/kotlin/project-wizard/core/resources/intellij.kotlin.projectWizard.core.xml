@@ -11,7 +11,6 @@
     <module name="intellij.kotlin.projectConfiguration"/>
     <module name="intellij.libraries.gson"/>
     <module name="intellij.libraries.kotlin.reflect"/>
-    <module name="intellij.libraries.kotlinc.kotlin.compiler.common"/>
     <module name="intellij.libraries.kotlinx.collections.immutable"/>
     <module name="intellij.libraries.velocity"/>
     <module name="intellij.platform.core"/>

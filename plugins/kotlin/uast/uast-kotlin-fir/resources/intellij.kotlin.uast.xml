@@ -7,12 +7,11 @@
     <module name="intellij.java.uast"/>
     <module name="intellij.kotlin.references"/>
     <module name="intellij.kotlin.uast.base"/>
-    <module name="intellij.libraries.kotlinc.analysis.api"/>
-    <module name="intellij.libraries.kotlinc.analysis.api.k2"/>
-    <module name="intellij.libraries.kotlinc.analysis.api.platform.interface"/>
-    <module name="intellij.libraries.kotlinc.kotlin.compiler.common"/>
-    <module name="intellij.libraries.kotlinc.low.level.api.fir"/>
-    <module name="intellij.libraries.kotlinc.symbol.light.classes"/>
+    <module name="intellij.libraries.kotlinc.kotlin.analysis.api.syntax.surface"/>
+    <module name="intellij.libraries.kotlinc.kotlin.analysis.api.surface"/>
+    <module name="intellij.libraries.kotlinc.kotlin.analysis.api.implementation"/>
+    <module name="intellij.libraries.kotlinc.kotlin.analysis.api.implementation.light.classes"/>
+    <module name="intellij.libraries.kotlinc.kotlin.analysis.api.scripting.support"/>
     <module name="intellij.libraries.asm"/>
     <module name="intellij.platform.core"/>
     <module name="intellij.platform.core.impl"/>

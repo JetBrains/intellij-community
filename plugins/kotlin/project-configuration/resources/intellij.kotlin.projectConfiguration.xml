@@ -23,9 +23,11 @@
     <module name="intellij.libraries.asm"/>
     <module name="intellij.libraries.gson"/>
     <module name="intellij.libraries.guava"/>
-    <module name="intellij.libraries.kotlinc.analysis.api"/>
-    <module name="intellij.libraries.kotlinc.analysis.api.platform.interface"/>
-    <module name="intellij.libraries.kotlinc.kotlin.compiler.common"/>
+    <module name="intellij.libraries.kotlinc.kotlin.analysis.api.syntax.surface"/>
+    <module name="intellij.libraries.kotlinc.kotlin.analysis.api.surface"/>
+    <module name="intellij.libraries.kotlinc.kotlin.analysis.api.implementation"/>
+    <module name="intellij.libraries.kotlinc.kotlin.analysis.api.implementation.cli.options"/>
+    <module name="intellij.libraries.kotlinc.kotlin.analysis.api.platform.interface"/>
     <module name="intellij.kotlin.jps.util.runtime"/>
     <module name="intellij.libraries.maven.resolver.provider"/>
     <module name="intellij.platform.analysis"/>

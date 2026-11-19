@@ -1,6 +1,5 @@
 <idea-plugin visibility="internal">
   <dependencies>
-    <module name="intellij.libraries.kotlinc.kotlin.compiler.common"/>
-    <module name="intellij.libraries.kotlinc.kotlin.compiler.fir"/>
+    <module name="intellij.libraries.kotlinc.kotlin.analysis.api.implementation"/>
   </dependencies>
 </idea-plugin>

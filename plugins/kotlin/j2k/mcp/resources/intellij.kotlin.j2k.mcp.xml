@@ -4,7 +4,9 @@
     <module name="intellij.java.psi"/>
     <module name="intellij.kotlin.base.statistics"/>
     <module name="intellij.kotlin.j2k"/>
-    <module name="intellij.libraries.kotlinc.kotlin.compiler.common"/>
+    <module name="intellij.libraries.kotlinc.kotlin.analysis.api.implementation"/>
+    <module name="intellij.libraries.kotlinc.kotlin.build.common"/>
+    <module name="intellij.libraries.kotlinc.kotlin.daemon.client"/>
     <module name="intellij.libraries.kotlinx.serialization.core"/>
     <module name="intellij.libraries.kotlinx.serialization.json"/>
     <module name="intellij.mcpserver"/>

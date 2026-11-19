@@ -3,7 +3,8 @@
   <dependencies>
     <module name="intellij.kotlin.ide.kotlinc"/>
     <module name="intellij.libraries.kotlin.tooling.core"/>
-    <module name="intellij.libraries.kotlinc.kotlin.compiler.common"/>
+    <module name="intellij.libraries.kotlinc.kotlin.analysis.api.surface"/>
+    <module name="intellij.libraries.kotlinc.kotlin.analysis.api.implementation"/>
     <module name="intellij.platform.core"/>
   </dependencies>
   <!-- endregion -->
