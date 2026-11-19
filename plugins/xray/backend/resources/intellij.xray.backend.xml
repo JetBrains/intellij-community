@@ -1,29 +1,35 @@
 <idea-plugin>
+  <!-- region Generated dependencies - run `Generate Product Layouts` to regenerate -->
   <dependencies>
-    <!-- region Generated dependencies - run `Generate Product Layouts` to regenerate -->
-    <module name="intellij.platform.backend"/>
-    <module name="intellij.platform.ide.rpc"/>
-    <module name="intellij.platform.rpc.backend"/>
-    <module name="intellij.xray.shared"/>
-    <module name="intellij.platform.lang"/>
-    <module name="intellij.platform.lang.impl"/>
-    <module name="intellij.platform.lang.core"/>
+    <module name="intellij.libraries.miglayout.swing"/>
     <module name="intellij.platform.analysis"/>
+    <module name="intellij.platform.backend"/>
     <module name="intellij.platform.core"/>
     <module name="intellij.platform.core.impl"/>
     <module name="intellij.platform.core.ui"/>
-    <module name="intellij.platform.ide"/>
-    <module name="intellij.platform.ide.impl"/>
-    <module name="intellij.platform.ide.core"/>
-    <module name="intellij.platform.projectModel"/>
-    <module name="intellij.platform.util.ui"/>
     <module name="intellij.platform.editor.ui"/>
-    <module name="intellij.libraries.miglayout.swing"/>
-    <!-- endregion -->
+    <module name="intellij.platform.ide"/>
+    <module name="intellij.platform.ide.core"/>
+    <module name="intellij.platform.ide.impl"/>
+    <module name="intellij.platform.lang"/>
+    <module name="intellij.platform.lang.core"/>
+    <module name="intellij.platform.lang.impl"/>
+    <module name="intellij.platform.projectModel"/>
+    <module name="intellij.platform.rpc.backend"/>
+    <module name="intellij.platform.util.ui"/>
+    <module name="intellij.xray.shared"/>
   </dependencies>
+  <!-- endregion -->
 
   <extensions defaultExtensionNs="com.intellij">
     <codeInsight.inlaySettingsConfigurableFactory
       implementation="com.intellij.xray.backend.impl.platform.XRayInlaySettingsConfigurableFactory"/>
+
+    <platform.rpc.backend.remoteApi apiInterface="com.intellij.xray.shared.api.XRayModeRemoteApi"
+                                    implementationClass="com.intellij.xray.backend.impl.XRayModeRemoteApiImpl"/>
   </extensions>
+
+  <applicationListeners>
+    <listener class="com.intellij.xray.backend.impl.XRayStageUpdateBackendListener" topic="com.intellij.xray.shared.api.XRayStageListener" />
+  </applicationListeners>
 </idea-plugin>

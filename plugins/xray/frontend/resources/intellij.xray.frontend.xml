@@ -18,26 +18,21 @@
     <module name="intellij.platform.lang.impl"/>
     <module name="intellij.platform.projectModel"/>
     <module name="intellij.platform.util.ui"/>
+    <module name="intellij.xray.shared"/>
+    <module name="intellij.platform.rpc"/>
   </dependencies>
   <!-- endregion -->
-
-  <resource-bundle>messages.XRayBundle</resource-bundle>
 
   <extensions defaultExtensionNs="com.intellij">
     <editorFactoryListener implementation="com.intellij.xray.frontend.impl.editorTracking.XRayModeTracker"/>
     <editorFactoryListener implementation="com.intellij.xray.frontend.impl.XRayEditorMouseWheelPatcher"/>
 
     <iw.actionProvider implementation="com.intellij.xray.frontend.impl.action.XRayModeActionProvider"/>
-    <notificationGroup displayType="BALLOON" id="X-Ray Inlay Visibility" bundle="messages.XRayBundle" key="xray.inlay.notification.group"/>
 
     <registryKey defaultValue="false" description="Editor tracking feature: track caret, typing and debugger state to adapt X-Ray mode"
                  key="com.intellij.xray.editorTracking" restartRequired="true"/>
-
+    
     <!-- Platform EPs -->
-    <codeInsight.inlayHintSettingsOverrider implementation="com.intellij.xray.frontend.impl.platform.XRayInlayHintSettingsOverrider"/>
-    <codeInsight.inlayContextMenuContributor implementation="com.intellij.xray.frontend.impl.platform.XRayInlayContextMenuContributor"/>
-    <codeInsight.declarativeInlayPayloadContributor
-      implementation="com.intellij.xray.frontend.impl.platform.XRayDeclarativeInlayPayloadContributor"/>
     <codeVision.codeVisionEntryExtraActionContributor
       implementation="com.intellij.xray.frontend.impl.platform.XRayCodeVisionEntryExtraActionContributor"/>
   </extensions>
@@ -53,12 +48,10 @@
     <action id="ToggleXRayMode" class="com.intellij.xray.frontend.impl.action.ToggleXRayModeAction" icon="AllIcons.General.InspectionsEye">
       <keyboard-shortcut first-keystroke="ctrl shift X" keymap="$default"/>
     </action>
-    <group id="XRayHintVisibility" class="com.intellij.xray.frontend.impl.action.XRayHintVisibilityGroup">
-      <add-to-group group-id="InlayMenu" anchor="first"/>
-    </group>
   </actions>
 
   <applicationListeners>
     <listener class="com.intellij.xray.frontend.impl.XRayDynamicPluginListener" topic="com.intellij.ide.plugins.DynamicPluginListener"/>
+    <listener class="com.intellij.xray.frontend.impl.XRayStageUpdateFrontendListener" topic="com.intellij.xray.shared.api.XRayStageListener" />
   </applicationListeners>
 </idea-plugin>

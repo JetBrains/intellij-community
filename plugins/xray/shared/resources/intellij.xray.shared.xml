@@ -1,14 +1,42 @@
 <idea-plugin>
+  <!-- region Generated dependencies - run `Generate Product Layouts` to regenerate -->
   <dependencies>
-    <!-- region Generated dependencies - run `Generate Product Layouts` to regenerate -->
     <module name="intellij.libraries.kotlinx.serialization.core"/>
     <module name="intellij.libraries.kotlinx.serialization.json"/>
-    <module name="intellij.platform.ide"/>
-    <module name="intellij.platform.ide.rpc"/>
-    <module name="intellij.platform.objectSerializer"/>
+    <module name="intellij.platform.analysis"/>
     <module name="intellij.platform.core"/>
-    <module name="intellij.platform.projectModel"/>
+    <module name="intellij.platform.core.ui"/>
+    <module name="intellij.platform.editor.ui"/>
+    <module name="intellij.platform.ide"/>
+    <module name="intellij.platform.ide.core"/>
+    <module name="intellij.platform.ide.impl"/>
+    <module name="intellij.platform.ide.rpc"/>
     <module name="intellij.platform.lang"/>
-    <!-- endregion -->
+    <module name="intellij.platform.lang.impl"/>
+    <module name="intellij.platform.objectSerializer"/>
+    <module name="intellij.platform.projectModel"/>
+    <module name="intellij.platform.rpc"/>
   </dependencies>
+  <!-- endregion -->
+
+  <resource-bundle>messages.XRayBundle</resource-bundle>
+
+  <extensions defaultExtensionNs="com.intellij">
+    <rdct.remoteSettingProvider implementation="com.intellij.xray.shared.impl.settings.XRayRemoteSettingInfoProvider"/>
+    <applicationSettings service="com.intellij.xray.shared.impl.service.XRayStageStore"/>
+
+    <notificationGroup displayType="BALLOON" id="X-Ray Inlay Visibility" bundle="messages.XRayBundle" key="xray.inlay.notification.group"/>
+
+    <!-- Platform EPs -->
+    <codeInsight.inlayHintSettingsOverrider implementation="com.intellij.xray.shared.impl.platform.XRayInlayHintSettingsOverrider"/>
+    <codeInsight.declarativeInlayPayloadContributor
+      implementation="com.intellij.xray.shared.impl.platform.XRayDeclarativeInlayPayloadContributor"/>
+    <codeInsight.inlayContextMenuContributor implementation="com.intellij.xray.shared.impl.platform.XRayInlayContextMenuContributor"/>
+  </extensions>
+
+  <actions resource-bundle="messages.XRayBundle">
+    <group id="XRayHintVisibility" class="com.intellij.xray.shared.impl.action.XRayHintVisibilityGroup">
+      <add-to-group group-id="InlayMenu" anchor="first"/>
+    </group>
+  </actions>
 </idea-plugin>

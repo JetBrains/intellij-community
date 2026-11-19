@@ -1,12 +1,14 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.xray.shared.api
 
+import kotlinx.serialization.Serializable
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.Nls
 
 /**
  * Visibility stages for inlay hint options
  */
+@Serializable
 enum class InlayHintStage {
   /** The inlay hint should be shown regardless of the X-Ray mode. */
   ALWAYS,

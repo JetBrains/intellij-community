@@ -45,6 +45,7 @@ jvm_library(
         "//platform/lang-core",
         "//libraries/miglayout-swing",
         "//plugins/xray/shared",
+        "//platform/kernel/rpc",
     ],
 )
 ### auto-generated section `build intellij.xray.frontend` end

@@ -49,5 +49,6 @@
     <orderEntry type="module" module-name="intellij.platform.lang.core" />
     <orderEntry type="module" module-name="intellij.libraries.miglayout.swing" />
     <orderEntry type="module" module-name="intellij.xray.shared" />
+    <orderEntry type="module" module-name="intellij.platform.rpc" />
   </component>
 </module>

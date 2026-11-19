@@ -12,6 +12,7 @@ import java.awt.Graphics2D
 import java.awt.Rectangle
 import java.awt.geom.Arc2D
 import java.awt.geom.Ellipse2D
+import java.awt.geom.Path2D
 import javax.swing.AbstractButton
 import javax.swing.JComponent
 
@@ -53,17 +54,19 @@ internal class XRayStageCheckBoxUI : DarculaCheckBoxUI() {
       // Filling the inner part if not "Disabled"
       val partOfArcToFill = stage.visibilityRank * 360 / (InlayHintStage.entries.size.toDouble() - 1)
       if (stage.visibilityRank > 0) {
-        val arcToFill = Arc2D.Double(x, y, diameter.toDouble(), diameter.toDouble(), 90.0, -partOfArcToFill, Arc2D.PIE)
+        // Split mode sends an Arc2D without its type, so the client fills a chord. A path keeps the pie shape. See IJPL-262373.
+        val arcToFill = Path2D.Double(Arc2D.Double(x, y, diameter.toDouble(), diameter.toDouble(), 90.0, -partOfArcToFill, Arc2D.PIE))
         graphics2D.color = ACCENT
         if (isInconsistent) {
           graphics2D.stroke = BasicStroke(borderWidth)
+          val oldClip = graphics2D.clip
           (graphics2D as Graphics2D).clip(arcToFill)
           var fillX = x - diameter / 2
           while (fillX < x + diameter) {
             graphics2D.drawLine(fillX.toInt(), y.toInt() + diameter, fillX.toInt() + diameter / 2, y.toInt())
             fillX += step
           }
-          graphics2D.setClip(null)
+          graphics2D.setClip(oldClip)
         } else {
           graphics2D.fill(arcToFill)
         }

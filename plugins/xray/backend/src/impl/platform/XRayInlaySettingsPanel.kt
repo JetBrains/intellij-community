@@ -302,7 +302,7 @@ internal class XRayInlaySettingsPanel(val project: Project) : JPanel(BorderLayou
         val store = XRayStageStore.getInstanceOrNull()
         if (store != null) {
           addStageControl(treeNode,
-                          { pendingGroupStages[key] ?: store.getGroupStage(key) },
+                          { pendingGroupStages[key] ?: store.getStageByKey(key) },
                           { stage -> propagateStage(treeNode, stage) },
                           { })
         }
@@ -314,7 +314,7 @@ internal class XRayInlaySettingsPanel(val project: Project) : JPanel(BorderLayou
         val store = XRayStageStore.getInstanceOrNull()
         if (store != null) {
           addStageControl(treeNode,
-                          { pendingGroupStages[key] ?: store.getGroupStage(key) },
+                          { pendingGroupStages[key] ?: store.getStageByKey(key) },
                           { stage -> propagateStage(treeNode, stage) },
                           { })
         }
@@ -327,7 +327,7 @@ internal class XRayInlaySettingsPanel(val project: Project) : JPanel(BorderLayou
         val store = XRayStageStore.getInstanceOrNull()
         if (store != null) {
           addStageControl(treeNode,
-                          { pendingGroupStages[key] ?: store.getGroupStage(key) },
+                          { pendingGroupStages[key] ?: store.getStageByKey(key) },
                           { stage -> propagateStage(treeNode, stage) },
                           { })
         }
@@ -574,7 +574,7 @@ internal class XRayInlaySettingsPanel(val project: Project) : JPanel(BorderLayou
         (xRayNode.stageKey)?.let { key ->
           xRayNode.stage = when (key) {
             is StageKey.LeafSettingsKey -> store.getStage(key.key)
-            is StageKey.GroupSettingsKey -> store.getGroupStage(key.key)
+            is StageKey.GroupSettingsKey -> store.getStageByKey(key.key)
           }
         }
       }
@@ -646,7 +646,7 @@ internal class XRayInlaySettingsPanel(val project: Project) : JPanel(BorderLayou
         store.setStage(key, stage)
       }
       for ((key, stage) in pendingGroupStages) {
-        store.setGroupStage(key, stage)
+        store.setStageByKey(key, stage)
       }
     }
     pendingStages.clear()
@@ -656,9 +656,6 @@ internal class XRayInlaySettingsPanel(val project: Project) : JPanel(BorderLayou
     ParameterHintsPassFactory.forceHintsUpdateOnNextPass()
     DeclarativeInlayHintsPassFactory.resetModificationStamp()
     InlayHintsPassFactoryInternal.restartDaemonUpdatingHints(project, "InlaySettingsPanel.apply()")
-
-    //val service = XRayModeService.getInstance()
-    //service.refreshProjectHints(project)
   }
 
   private fun apply(node: CheckedTreeNode, settings: InlayHintsSettings) {
@@ -739,7 +736,7 @@ internal class XRayInlaySettingsPanel(val project: Project) : JPanel(BorderLayou
   fun isModified(): Boolean {
     val store = XRayStageStore.getInstanceOrNull()
     if (store != null && (pendingStages.any { (key, stage) -> store.getStage(key) != stage } ||
-                          pendingGroupStages.any { (key, stage) -> store.getGroupStage(key) != stage })) {
+                          pendingGroupStages.any { (key, stage) -> store.getStageByKey(key) != stage })) {
       return true
     }
     return isModified(tree.model.root as CheckedTreeNode, InlayHintsSettings.instance())
@@ -819,10 +816,9 @@ internal class XRayInlaySettingsPanel(val project: Project) : JPanel(BorderLayou
       textRenderer.appendHTML(name, SimpleTextAttributes.REGULAR_ATTRIBUTES)
 
       if (ui.stage != null && row == TreeHoverListener.getHoveredRow(tree)) {
-        textRenderer.append(" ${
-          stageName(ui.stage!!)
-        }${if (ui.isInconsistent) " (" + XRayBundle.message("xray.inlay.stage.settings.tree.mixed") + ")" else ""}",
-                            SimpleTextAttributes.GRAYED_SMALL_ATTRIBUTES)
+        val hint = if (ui.isInconsistent) XRayBundle.message("xray.inlay.stage.settings.tree.varies")
+        else stageName(ui.stage!!)
+        textRenderer.append("  $hint", SimpleTextAttributes.GRAYED_SMALL_ATTRIBUTES)
       }
     }
 

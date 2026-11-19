@@ -25,6 +25,7 @@ jvm_library(
     visibility = ["//visibility:public"],
     deps = [
         # do not sort,
+        "//platform/core-ui",
         "@lib//:kotlin-stdlib",
         "//platform/object-serializer",
         "//libraries/kotlinx/serialization/core",
@@ -37,6 +38,11 @@ jvm_library(
         "//platform/util",
         "//platform/util/jdom",
         "//platform/platform-impl:ide-impl",
+        "//platform/kernel/rpc",
+        "//platform/lang-impl",
+        "//platform/editor-ui-api:editor-ui",
+        "//platform/analysis-api:analysis",
+        "//platform/ide-core",
     ],
 )
 ### auto-generated section `build intellij.xray.shared` end
@@ -46,5 +52,20 @@ jps_module(
     name = "intellij.xray.shared",
     descriptors = ["resources/intellij.xray.shared.xml"],
     target = "shared",
+    exports = [
+        "resources/xray/defaults/codeVision/defaults.xml",
+        "resources/xray/defaults/declarative/defaults_Gradle.xml",
+        "resources/xray/defaults/declarative/defaults_JS.xml",
+        "resources/xray/defaults/declarative/defaults_Java.xml",
+        "resources/xray/defaults/declarative/defaults_Kotlin.xml",
+        "resources/xray/defaults/declarative/defaults_TS.xml",
+        "resources/xray/defaults/index.xml",
+        "resources/xray/defaults/parameterNames/defaults_Angular.xml",
+        "resources/xray/defaults/parameterNames/defaults_JS.xml",
+        "resources/xray/defaults/parameterNames/defaults_Java.xml",
+        "resources/xray/defaults/parameterNames/defaults_Kotlin.xml",
+        "resources/xray/defaults/parameterNames/defaults_TS.xml",
+        "resources/xray/defaults/parameterNames/defaults_Vue.xml",
+    ],
 )
 ### auto-generated section `iml intellij.xray.shared` end

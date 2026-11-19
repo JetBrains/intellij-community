@@ -1,5 +1,5 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
-package com.intellij.xray.frontend.impl.action
+package com.intellij.xray.shared.impl.action
 
 import com.intellij.codeInsight.hints.InlayHintSettingsKey
 import com.intellij.notification.NotificationAction
@@ -10,16 +10,17 @@ import com.intellij.openapi.command.undo.UndoManager
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.util.NlsActions
-import com.intellij.platform.ide.productMode.IdeProductMode
-import com.intellij.xray.shared.api.XRayBundle
-import com.intellij.xray.frontend.impl.service.XRayModeService
 import com.intellij.xray.shared.api.InlayHintStage
+import com.intellij.xray.shared.api.XRayBundle
 import com.intellij.xray.shared.api.stageName
 import com.intellij.xray.shared.impl.service.XRayStageStore
+import org.jetbrains.annotations.ApiStatus
 
-internal data class XRayStageChoice(val stage: InlayHintStage, @NlsActions.ActionText val title: String)
+@ApiStatus.Internal
+data class XRayStageChoice(val stage: InlayHintStage, @NlsActions.ActionText val title: String)
 
-internal fun xrayStageChoices(currentStage: InlayHintStage): List<XRayStageChoice> {
+@ApiStatus.Internal
+fun xrayStageChoices(currentStage: InlayHintStage): List<XRayStageChoice> {
   return InlayHintStage.entries.filter { it != currentStage }.map { stage ->
     val promotion = stage.visibilityRank > currentStage.visibilityRank
     val key = if (promotion) "xray.inlay.menu.promote.to" else "xray.inlay.menu.demote.to"
@@ -27,7 +28,8 @@ internal fun xrayStageChoices(currentStage: InlayHintStage): List<XRayStageChoic
   }
 }
 
-internal fun applyStageChange(
+@ApiStatus.Internal
+fun applyStageChange(
   editor: Editor,
   key: InlayHintSettingsKey,
   stage: InlayHintStage,
@@ -36,14 +38,10 @@ internal fun applyStageChange(
 ): Boolean {
 
   val project = editor.project ?: return false
-  val service = XRayModeService.getInstance()
   val store = XRayStageStore.getInstanceOrNull() ?: return false
-
-  if (IdeProductMode.isFrontend) return true
 
   CommandProcessor.getInstance().executeCommand(project, {
     store.setStage(key, stage)
-    service.refreshAllHints()
 
     UndoManager.getInstance(project).undoableActionPerformed(
       UndoInlayVisibilityChangeAction(editor.document, project, key, stage, previousStage)
@@ -59,7 +57,7 @@ internal fun applyStageChange(
           if (fileEditor != null && undo.isUndoAvailable(fileEditor)) undo.undo(fileEditor)
         })
         .addAction(NotificationAction.createSimpleExpiring(XRayBundle.message("xray.inlay.undo.open_settings")) {
-          inlaySettingsDisplay()
+          val _ = inlaySettingsDisplay()
         })
         .notify(project)
     }

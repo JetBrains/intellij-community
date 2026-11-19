@@ -18,10 +18,30 @@ import com.intellij.openapi.components.serviceOrNull
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.util.JDOMUtil
 import com.intellij.xray.shared.api.InlayHintStage
+import com.intellij.xray.shared.api.XRayStageListener
 import org.jetbrains.annotations.ApiStatus
 import kotlin.collections.set
 
 private val LOG = logger<XRayStageStore>()
+
+/**
+ * Generates a key from the [com.intellij.codeInsight.hints.InlayHintSettingsKey]
+ *
+ * Key generation follows the format:
+ * - CodeVision inlay hints: "CODE_VISION|<GROUP_ID>"
+ * - Legacy inlay hints: "LEGACY|<LANGUAGE_ID>|<PROVIDER_ID>"
+ * - Declarative inlay hints: "DECLARATIVE|<PROVIDER_ID>|<OPTION_ID>"
+ * - Parameter inlay hints: "PARAMETER_HINT|<LANGUAGE>|<OPTION_ID>"
+ */
+@ApiStatus.Internal
+fun keyOf(key: InlayHintSettingsKey): String {
+  return when (key) {
+    is CodeVisionInlayHintSettingsKey -> "CODE_VISION|${key.groupId}"
+    is LegacyInlayHintSettingsKey -> "LEGACY|${key.language?.id.orEmpty()}|${key.providerId}"
+    is DeclarativeInlayHintSettingsKey -> "DECLARATIVE|${key.providerId}|${key.optionId.orEmpty()}"
+    is ParameterHintSettingsKey -> "PARAMETER_HINT|${key.language.id}|${key.optionId.orEmpty()}"
+  }
+}
 
 @Service(Service.Level.APP)
 @State(name = "XRayStageSettings", storages = [Storage("xray_stage_settings.xml")])
@@ -29,6 +49,7 @@ private val LOG = logger<XRayStageStore>()
 class XRayStageStore : SimplePersistentStateComponent<XRayStageStore.State>(State()) {
 
   private val defaultStages: Map<String, InlayHintStage> = loadDefaultStages()
+
   private fun loadDefaultStages(): Map<String, InlayHintStage> {
     val classLoader = XRayStageStore::class.java.classLoader ?: return emptyMap()
     val result = mutableMapOf<String, InlayHintStage>()
@@ -59,14 +80,30 @@ class XRayStageStore : SimplePersistentStateComponent<XRayStageStore.State>(Stat
     var stages: MutableMap<String, InlayHintStage> by map()
   }
 
+  private fun reportStagesChanged(key: String, stage: InlayHintStage) {
+    ApplicationManager.getApplication().messageBus.syncPublisher(XRayStageListener.TOPIC).stagesChanged(key, stage)
+  }
+
+  private fun reportStagesReloaded() {
+    ApplicationManager.getApplication().messageBus.syncPublisher(XRayStageListener.TOPIC).stagesReloaded()
+  }
+
+  override fun loadState(state: XRayStageStore.State) {
+    super.loadState(state)
+    reportStagesReloaded()
+  }
+
   fun getStage(key: InlayHintSettingsKey): InlayHintStage {
     val k = keyOf(key)
     return state.stages[k] ?: defaultStages[k] ?: InlayHintStage.ALWAYS
   }
 
-  fun setStage(key: InlayHintSettingsKey, stage: InlayHintStage) {
-    state.stages[keyOf(key)] = stage
+  fun setStage(key: InlayHintSettingsKey, stage: InlayHintStage): Unit = setStageByKey(keyOf(key), stage)
+
+  fun setStageByKey(key: String, stage: InlayHintStage) {
+    state.stages[key] = stage
     state.intIncrementModificationCount()
+    reportStagesChanged(key, stage)
   }
 
   fun findStage(key: InlayHintSettingsKey): InlayHintStage? {
@@ -74,35 +111,16 @@ class XRayStageStore : SimplePersistentStateComponent<XRayStageStore.State>(Stat
     return state.stages[k] ?: defaultStages[k]
   }
 
-  fun getGroupStage(key: String): InlayHintStage {
+  fun getStageByKey(key: String): InlayHintStage {
     return state.stages[key] ?: defaultStages[key] ?: InlayHintStage.ALWAYS
   }
 
-  fun setGroupStage(key: String, stage: InlayHintStage) {
-    state.stages[key] = stage
-    state.intIncrementModificationCount()
-  }
-
-  fun findGroupStage(key: String): InlayHintStage? {
+  fun findStageByKey(key: String): InlayHintStage? {
     return state.stages[key] ?: defaultStages[key]
   }
 
-  /**
-   * Generates a key from the [com.intellij.codeInsight.hints.InlayHintSettingsKey]
-   *
-   * Key generation follows the format:
-   * - CodeVision inlay hints: "CODE_VISION|<GROUP_ID>"
-   * - Legacy inlay hints: "LEGACY|<LANGUAGE_ID>|<PROVIDER_ID>"
-   * - Declarative inlay hints: "DECLARATIVE|<PROVIDER_ID>|<OPTION_ID>"
-   * - Parameter inlay hints: "PARAMETER_HINT|<LANGUAGE>|<OPTION_ID>"
-   */
-  private fun keyOf(key: InlayHintSettingsKey): String {
-    return when (key) {
-      is CodeVisionInlayHintSettingsKey -> "CODE_VISION|${key.groupId}"
-      is LegacyInlayHintSettingsKey -> "LEGACY|${key.language?.id.orEmpty()}|${key.providerId}"
-      is DeclarativeInlayHintSettingsKey -> "DECLARATIVE|${key.providerId}|${key.optionId.orEmpty()}"
-      is ParameterHintSettingsKey -> "PARAMETER_HINT|${key.language.id}|${key.optionId.orEmpty()}"
-    }
+  override fun noStateLoaded() {
+    loadState(State())
   }
 
   companion object {

@@ -8,8 +8,11 @@
 *e:com.intellij.xray.shared.api.XRayMode
 - java.lang.Enum
 - sf:BASIC:com.intellij.xray.shared.api.XRayMode
+- *sf:Companion:com.intellij.xray.shared.api.XRayMode$Companion
 - sf:DISABLED:com.intellij.xray.shared.api.XRayMode
 - sf:EXTENDED:com.intellij.xray.shared.api.XRayMode
 - s:getEntries():kotlin.enums.EnumEntries
 - s:valueOf(java.lang.String):com.intellij.xray.shared.api.XRayMode
 - s:values():com.intellij.xray.shared.api.XRayMode[]
+*f:com.intellij.xray.shared.api.XRayMode$Companion
+- f:serializer():kotlinx.serialization.KSerializer
