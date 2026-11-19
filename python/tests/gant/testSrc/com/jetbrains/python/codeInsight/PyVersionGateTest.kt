@@ -25,14 +25,14 @@ class PyVersionGateTest : PyCodeInsightTestCase() {
   @Test
   @TestCaseOptions(languageLevel = LanguageLevel.PYTHON312)
   fun `annotationlib is not available on 3_12`() = test("""
-    import annotationlib # ERROR FIXME No module named 'annotationlib'
+    import annotationlib # ERROR No module named 'annotationlib'
     """)
 
   @TestFor(issues = ["PY-62799"])
   @Test
   @TestCaseOptions(languageLevel = LanguageLevel.PYTHON312)
   fun `compression zstd is not available on 3_12`() = test("""
-    import compression.zstd # ERROR FIXME No module named 'compression'
+    import compression.zstd # ERROR No module named 'compression'
     """)
 
   @TestFor(issues = ["PY-62799"])
