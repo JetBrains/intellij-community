@@ -28,6 +28,11 @@ jvm_library(
         "@lib//:kotlin-stdlib",
         "//libraries/junit6",
         "//libraries/assertj-core",
+        "//platform/testFramework",
+        "//platform/vcs-log/api:vcs-log",
+        "//platform/vcs-api/shared",
+        "//platform/vcs-impl/shared",
+        "//platform/core-api:core",
     ],
 )
 ### auto-generated section `build intellij.terminal.backend.vcs.tests` end

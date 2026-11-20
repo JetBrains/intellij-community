@@ -41,6 +41,10 @@ jvm_library(
         "//libraries/jetbrains/annotations",
         "@lib//:kotlin-stdlib",
         "//platform/ide-core",
+        "//platform/eel",
+        "//platform/eel-provider",
+        "//platform/vcs-api:vcs",
+        "//platform/editor-ui-api:editor-ui",
     ],
 )
 ### auto-generated section `build intellij.terminal.backend.vcs` end

@@ -207,7 +207,7 @@ internal class TerminalInvisibleHyperlinksProcessingTest : TerminalHyperlinksPro
       return InvisibleHyperlinkFilterProvider.EP_NAME.extensionList.flatMap { it.getFilters(project, TerminalFilterScope(project, null)) }
     }
     assertThat(hoverFilters(invisibleHyperlinksOnHover = true)).anyMatch { it is TerminalGenericFileFilter }
-    assertThat(hoverFilters(invisibleHyperlinksOnHover = false)).isEmpty()
+    assertThat(hoverFilters(invisibleHyperlinksOnHover = false)).noneMatch { it is TerminalGenericFileFilter }
   }
 
   @Test

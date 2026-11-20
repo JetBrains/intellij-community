@@ -11,6 +11,11 @@
     <orderEntry type="library" scope="TEST" name="kotlin-stdlib" level="project" />
     <orderEntry type="module" module-name="intellij.libraries.junit6" scope="TEST" />
     <orderEntry type="module" module-name="intellij.libraries.assertj.core" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.platform.testFramework" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.platform.vcs.log" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.platform.vcs.shared" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.platform.vcs.impl.shared" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.platform.core" scope="TEST" />
   </component>
   <component name="TestModuleProperties" production-module="intellij.terminal.backend.vcs" />
 </module>

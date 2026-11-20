@@ -7,8 +7,11 @@
     <module name="intellij.platform.backend"/>
     <module name="intellij.platform.consoleView"/>
     <module name="intellij.platform.core"/>
+    <module name="intellij.platform.editor.ui"/>
+    <module name="intellij.platform.eel.provider"/>
     <module name="intellij.platform.ide.core"/>
     <module name="intellij.platform.projectModel"/>
+    <module name="intellij.platform.vcs"/>
     <module name="intellij.platform.vcs.core"/>
     <module name="intellij.platform.vcs.impl.shared"/>
     <module name="intellij.platform.vcs.log"/>
@@ -17,4 +20,7 @@
     <module name="intellij.terminal.backend"/>
   </dependencies>
   <!-- endregion -->
+  <extensions defaultExtensionNs="com.intellij">
+    <invisibleHyperlinkFilterProvider implementation="com.intellij.terminal.backend.vcs.TerminalCommitHashFilterProvider"/>
+  </extensions>
 </idea-plugin>
