@@ -46,7 +46,7 @@ internal abstract class GhosttyTerminalSessionTestCase {
    * The collector subscribes once for the whole test, so [test] can await events without losing earlier ones.
    * The session scope deliberately runs on [Dispatchers.Default] rather than the dispatcher inherited from
    * [timeoutRunBlocking]: a test that parks the test thread (on a latch, say) would otherwise starve the
-   * session's own coroutines, including its synchronized-output watchdog.
+   * session's own coroutines, including its input loop.
    *
    * [isLowLevelSession] is `true` by default because a test using this method asserts the order or content of
    * specific output events, and the low-level session reports them in their natural order (see

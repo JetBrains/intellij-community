@@ -26,7 +26,7 @@ import kotlin.time.Duration.Companion.milliseconds
  * stops projecting output events until the block closes, and then emits the finished frame in one go instead
  * of a half-drawn one. The risk that buys is a permanent freeze, since nothing forces a program to close its
  * block and no further output arrives to re-check the flag, so a watchdog forces a paint shortly after
- * `GhosttyTerminalSession.SYNC_OUTPUT_TIMEOUT` (1000 ms plus one projection tick). That timeout is a fixed
+ * `GhosttyTerminalEmulatorHolder.SYNC_OUTPUT_TIMEOUT` (1000 ms plus one projection tick). That timeout is a fixed
  * constant with no setting behind it, so these tests run against the production value: the two that need it
  * wait it out, and the one that must not trip it keeps its window short (see [EVENT_SETTLE_MS]).
  *

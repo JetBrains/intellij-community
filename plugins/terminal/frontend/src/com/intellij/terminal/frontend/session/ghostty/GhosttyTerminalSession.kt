@@ -10,11 +10,6 @@ import com.intellij.platform.eel.provider.LocalEelDescriptor
 import com.intellij.platform.util.coroutines.childScope
 import com.intellij.terminal.JBTerminalSystemSettingsProviderBase
 import com.intellij.terminal.emulator.CellPixelSize
-import com.intellij.terminal.emulator.ColorScheme
-import com.intellij.terminal.emulator.CursorShape
-import com.intellij.terminal.emulator.ScreenChange
-import com.intellij.terminal.emulator.TerminalColor
-import com.intellij.terminal.emulator.TerminalCustomCommandListener
 import com.intellij.terminal.emulator.TerminalEmulator
 import com.intellij.terminal.emulator.TerminalGridGeometry
 import com.intellij.terminal.emulator.TerminalListener
@@ -31,7 +26,6 @@ import com.intellij.util.awaitCancellationAndInvoke
 import com.jediterm.terminal.TtyConnector
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
@@ -50,10 +44,8 @@ import org.jetbrains.plugins.terminal.TerminalEmulatorType
 import org.jetbrains.plugins.terminal.TerminalUtil
 import org.jetbrains.plugins.terminal.block.ui.TerminalUiUtils
 import org.jetbrains.plugins.terminal.original
-import org.jetbrains.plugins.terminal.session.impl.TerminalBeepEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalClearBufferEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalCloseEvent
-import org.jetbrains.plugins.terminal.session.impl.TerminalCursorPositionChangedEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalInputEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalOutputEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalResizeEvent
@@ -61,14 +53,9 @@ import org.jetbrains.plugins.terminal.session.impl.TerminalSession
 import org.jetbrains.plugins.terminal.session.impl.TerminalSessionTerminatedEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalSetColorSchemeEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalSetDefaultCursorShapeEvent
-import org.jetbrains.plugins.terminal.session.impl.TerminalStateChangedEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalWriteBytesEvent
-import org.jetbrains.plugins.terminal.session.impl.dto.CursorShapeDto
 import org.jetbrains.plugins.terminal.session.impl.dto.KeyEventProcessingResultDto
 import org.jetbrains.plugins.terminal.session.impl.dto.TerminalColorSchemeDto
-import org.jetbrains.plugins.terminal.session.impl.dto.TerminalRgbColorDto
-import org.jetbrains.plugins.terminal.session.impl.dto.TerminalStateDto
-import org.jetbrains.plugins.terminal.session.impl.dto.toCursorShape
 import org.jetbrains.plugins.terminal.session.toTermSize
 import org.jetbrains.plugins.terminal.startup.TerminalProcessType
 import java.awt.event.KeyEvent
@@ -83,6 +70,7 @@ import kotlin.time.Duration.Companion.milliseconds
  * Experimental [TerminalSession] driven by the common [TerminalEmulator] API
  * (Ghostty-backed) instead of JediTerm. Selected by `createTerminalSession` when the
  * session's emulator is [TerminalEmulatorType.Ghostty].
+ * The [GhosttyTerminalEmulatorHolder] owns the emulator, its projection and its encoders.
  *
  * - a read loop feeds PTY output ([TtyConnector.read]) to [TerminalEmulator.write];
  * - the emulator's grid + scrollback + modes are projected into the
@@ -121,40 +109,15 @@ import kotlin.time.Duration.Companion.milliseconds
 @VisibleForTesting
 class GhosttyTerminalSession internal constructor(
   private val ttyConnector: TtyConnector,
-  initialGeometry: TerminalGridGeometry,
+  initialConfiguration: GhosttyEmulatorConfiguration,
   initialWorkingDirectory: EelPath?,
-  /** The `TERM` of the started process, which the emulator reports for the `XTGETTCAP` query `TN`; null if not set. */
-  private val terminfoName: String?,
   private val shellIntegrationController: TerminalShellIntegrationController,
   settings: JBTerminalSystemSettingsProviderBase,
   override val coroutineScope: CoroutineScope,
 ) : TerminalSession {
 
-  private val emulator: TerminalEmulator = createTerminalEmulator(
-    initialGeometry,
-    // Ghostty's scrollback is measured in bytes, not characters.
-    // Taking into account that a single cell is ~9 bytes, then, to occupy `defaultMaxOutputLength` chars,
-    // we need `9 x defaultMaxOutputLength`, in the case of very dense output.
-    // Let's use 10 as a multiplier to have a bit more.
-    // But in the case of sparse output, such bytes budget may include even fewer characters.
-    maxScrollbackBytes = 10 * TerminalUiUtils.getDefaultMaxOutputLength(),
-  )
-
-  // Projects emulator state into the output-event DTOs and owns the
-  // incremental-emission bookkeeping. Created with the emulator; closed on teardown.
-  private val projector = TerminalEmulatorOutputProjector(emulator)
-
-  // Encode AWT key/mouse events into PTY bytes through the emulator; call only under
-  // [emulatorLock].
-  private val keyEncoder = TerminalEmulatorKeyEventEncoder(
-    emulator,
-    settings,
-    isWinConPty = localTtyConnector?.isWinConPty() == true,
-  )
-  private val mouseEncoder = TerminalEmulatorMouseEventEncoder(emulator, settings)
-
   /**
-   * The emulator is not thread-safe: serialize the read loop and the resize/input
+   * The [holder] is not thread-safe: serialize the read loop and the resize/input
    * handler. The EDT takes it to encode key and mouse events, so nothing may wait for
    * the output collector while holding it (see [emitLock]).
    */
@@ -166,6 +129,13 @@ class GhosttyTerminalSession internal constructor(
    * before [emulatorLock]; the EDT never does.
    */
   private val emitLock = ReentrantLock()
+
+  private val holder = GhosttyTerminalEmulatorHolder(
+    createTerminalEmulator(initialConfiguration.geometry, initialConfiguration.maxScrollbackBytes),
+    initialConfiguration,
+    shellIntegrationController,
+    settings,
+  )
 
   private val inputChannel = Channel<TerminalInputEvent>(Channel.UNLIMITED)
 
@@ -184,43 +154,6 @@ class GhosttyTerminalSession internal constructor(
     extraBufferCapacity = 0,
     onBufferOverflow = BufferOverflow.SUSPEND,
   )
-
-  // Diffing state (guarded by emulatorLock).
-  private var lastScrollbackRows = -1
-  private var lastCursorLine = -1L
-  private var lastCursorColumn = -1
-  private var lastState: TerminalStateDto? = null
-
-  // Whether anything projection reads (emulator content, modes, the working
-  // directory) may have changed since the last projection; guarded by emulatorLock. Lets the
-  // polling job skip idle ticks outright — otherwise every tick of an idle session
-  // pays the FFI dirty poll, state snapshot, and cursor row reads. Starts true so the
-  // first tick after a collector appears emits the initial frame.
-  private var changedSinceLastProjection = true
-
-  // Synchronized-output (DEC 2026) deferral state, guarded by emulatorLock: the watchdog
-  // bounding the currently open block (null when none is armed), and the force-paint
-  // it requests when the block overstays — consumed by the next projection. See
-  // isDeferringForSyncOutputLocked().
-  private var syncWatchdogJob: Job? = null
-  private var syncOutputForcePaint = false
-
-  // One-shot output events (shell integration, bell) collected during a write and
-  // flushed by syncLocked().
-  private val pendingEvents = ArrayList<TerminalOutputEvent>()
-
-  // Projections not emitted yet, in projection order; guarded by emulatorLock. Queued under
-  // [emulatorLock] and emitted after it is released, under [emitLock] (see takeBatchesLocked).
-  private val pendingBatches = ArrayList<List<TerminalOutputEvent>>()
-
-  // Emulator replies to host queries (DSR, DA, OSC reports) and color scheme reports, collected during a write
-  // or a color scheme change and written to the PTY by [flushResponses] *after* [emulatorLock] is released. They must
-  // not be written inline: the write-pty effect fires synchronously inside
-  // emulator.write, so a full PTY buffer would park the read thread both inside
-  // ghostty's vt_write (see terminal.h: effects "must not block for too long ... they
-  // are blocking further IO processing") and while holding [emulatorLock] — freezing resize
-  // along with it.
-  private val pendingResponses = ArrayList<ByteArray>()
 
   // The working directory reported in the session state: starts at getInitialWorkingDirectory
   // and is kept fresh by the working-directory tracker (see
@@ -276,49 +209,13 @@ class GhosttyTerminalSession internal constructor(
   fun updateCurrentDirectory(directory: EelPath?) {
     emulatorLock.withLock {
       currentDirectory = directory
-      changedSinceLastProjection = true
     }
   }
 
   @OptIn(AwaitCancellationAndInvoke::class)
   fun start() {
-    emulator.listener = object : TerminalListener {
-      // Fires synchronously inside emulator.write (or emulator.setColorScheme), i.e. under [emulatorLock].
-      // Queue only: the actual pty write happens in flushResponses(), once the lock is
-      // released. See [pendingResponses].
-      override fun onRespondToHost(data: ByteArray) {
-        pendingResponses.add(data)
-      }
-
-      // Fires synchronously inside emulator.write, i.e. under [emulatorLock] on the read thread.
-      override fun onBell() {
-        pendingEvents.add(TerminalBeepEvent)
-      }
-    }
-
-    // OSC 1341 (JetBrains shell integration): the emulator's custom-command listener fires
-    // synchronously inside emulator.write, i.e. under [emulatorLock] on the read thread, and the controller
-    // delivers the parsed events on the same thread.
-    // Commands force a projection to ensure that the event is delivered in order with other emulator changes.
-    shellIntegrationController.addEventSink { event ->
-      pendingEvents.add(event)
-      // Bypass the synchronized-output deferral on purpose.
-      // A half-drawn frame costs less than an OSC 1341 command boundary that lands at the wrong offset.
-      projectLocked(bypassSyncOutputDeferral = true)
-    }
-    emulator.customCommandListener = TerminalCustomCommandListener(shellIntegrationController::processCustomCommand)
-
-    // Windows host is using ConPTY that has its own buffer: it stores screen lines only,
-    // and when terminal size grows, it can't pull scrollback lines to the screen.
-    // So, we have to disable the scrollback pull in the Windows case to ensure
-    // that emulator and ConPTY buffers are in sync after resize.
-    emulator.setResizePullScrollback(localTtyConnector?.isWinConPty() != true)
-
-    terminfoName?.let { name ->
-      // TERM comes from the user environment, so a name that the emulator rejects must not stop the session.
-      runCatching { emulator.setTerminfoName(name) }
-        .onFailure { LOG.warn("Failed to set the terminfo name '$name'", it) }
-    }
+    // The controller calls the sink synchronously inside emulator.write, i.e. under [emulatorLock] on the read thread.
+    shellIntegrationController.addEventSink { event -> holder.onShellIntegrationEvent(event, currentDirectory) }
 
     // Read the PTY on a dedicated daemon thread rather than a coroutine in the session
     // scope (production uses a plain executor for the same reason): the blocking read()
@@ -339,12 +236,11 @@ class GhosttyTerminalSession internal constructor(
               if (disposed) break
               val input = String(buffer, 0, count)
               LOG.trace { "Writing to emulator: ${input.escapeControlCharactersForLog()}" }
-              emulator.write(input)
-              changedSinceLastProjection = true
+              holder.write(input)
               // Take batches that may have been added by the shell integration event force projection.
               // It is empty in the regular case.
-              batches = takeBatchesLocked()
-              responses = takeResponsesLocked()
+              batches = holder.takeBatches()
+              responses = holder.takeResponses()
             }
             emitBatches(batches)
           }
@@ -367,8 +263,8 @@ class GhosttyTerminalSession internal constructor(
               if (disposed) emptyList()
               else {
                 // Also takes the batches that a failed write queued: the final frame is a delta after them.
-                projectLocked(bypassSyncOutputDeferral = true)
-                takeBatchesLocked()
+                holder.projectFinalFrame(currentDirectory)
+                holder.takeBatches()
               }
             }
           }.getOrDefault(emptyList())
@@ -410,14 +306,9 @@ class GhosttyTerminalSession internal constructor(
             if (disposed) return@launch
             // An idle tick (nothing changed, no force paint pending) costs two lock
             // acquisitions and nothing else — no FFI reads.
-            val forcePaint = consumeSyncOutputForcePaintLocked()
-            // isHistoryReplaced is scoped only to the primary screen buffer.
-            if (changedSinceLastProjection || forcePaint ||
-                (projector.isHistoryReplaced && !emulator.usingAlternateScreen)) {
-              projectLocked(bypassSyncOutputDeferral = forcePaint)
-            }
-            batches = takeBatchesLocked()
-            responses = takeResponsesLocked()
+            holder.projectIfChanged(currentDirectory)
+            batches = holder.takeBatches()
+            responses = holder.takeResponses()
           }
           emitBatches(batches)
         }
@@ -429,23 +320,22 @@ class GhosttyTerminalSession internal constructor(
       disposed = true
       runCatching { ttyConnector.close() }
       emulatorLock.withLock {
-        runCatching { projector.close() }
-        runCatching { emulator.close() }
+        runCatching { holder.close() }
       }
     }
   }
 
   override fun processMouseEvent(e: MouseEvent, x: Int, y: Int): ByteArray? = emulatorLock.withLock {
-    if (disposed) null else mouseEncoder.encodeMouseEvent(e, x, y)
+    if (disposed) null else holder.encodeMouseEvent(e, x, y)
   }
 
   override fun processKeyEvent(e: KeyEvent): KeyEventProcessingResultDto = emulatorLock.withLock {
-    if (disposed) KeyEventProcessingResultDto.Unhandled else keyEncoder.encodeKeyEvent(e)
+    if (disposed) KeyEventProcessingResultDto.Unhandled else holder.encodeKeyEvent(e)
   }
 
   override fun focusLost() {
     emulatorLock.withLock {
-      if (!disposed) keyEncoder.focusLost()
+      if (!disposed) holder.focusLost()
     }
   }
 
@@ -478,9 +368,8 @@ class GhosttyTerminalSession internal constructor(
         var responses: List<ByteArray> = emptyList()
         emulatorLock.withLock {
           if (disposed) return
-          emulator.resize(event.newGeometry.toTerminalGridGeometry())
-          changedSinceLastProjection = true
-          responses = takeResponsesLocked()
+          holder.resize(event.newGeometry.toTerminalGridGeometry())
+          responses = holder.takeResponses()
         }
         flushResponses(responses)
         // PTY resize must be called outside the lock: it is a blocking operation.
@@ -495,9 +384,7 @@ class GhosttyTerminalSession internal constructor(
       is TerminalSetColorSchemeEvent -> handleSetColorScheme(event.colorScheme)
       is TerminalSetDefaultCursorShapeEvent -> emulatorLock.withLock {
         if (disposed) return
-        emulator.setDefaultCursorShape(event.cursorShape.toEmulatorCursorShape())
-        emulator.setDefaultCursorBlinking(event.cursorShape.toCursorShape().isBlinking)
-        changedSinceLastProjection = true
+        holder.setDefaultCursorShape(event.cursorShape)
       }
     }
   }
@@ -506,12 +393,8 @@ class GhosttyTerminalSession internal constructor(
     var responses: List<ByteArray> = emptyList()
     emulatorLock.withLock {
       if (disposed) return
-      emulator.setDefaultForegroundColor(colorScheme.foreground.toEmulatorColor())
-      emulator.setDefaultBackgroundColor(colorScheme.background.toEmulatorColor())
-      emulator.setDefaultAnsiColors(colorScheme.ansiColors.map { it.toEmulatorColor() })
-      // Last, because it can send the color scheme report (mode 2031), after which the program queries the new colors.
-      emulator.setColorScheme(if (colorScheme.isDark) ColorScheme.DARK else ColorScheme.LIGHT)
-      responses = takeResponsesLocked()
+      holder.setColorScheme(colorScheme)
+      responses = holder.takeResponses()
     }
     flushResponses(responses)
   }
@@ -521,14 +404,8 @@ class GhosttyTerminalSession internal constructor(
     var wipedPrimaryScreen = false
     emulatorLock.withLock {
       if (disposed) return
-      // Emit VT sequence to clear both the screen and scrollback.
-      // But skip the alternate buffer case: neither JediTerm's nor real Ghostty's own Cmd+K touches it.
-      if (!emulator.usingAlternateScreen) {
-        emulator.write(CLEAR_BUFFER_SEQUENCE)
-        changedSinceLastProjection = true
-        wipedPrimaryScreen = true
-      }
-      responses = takeResponsesLocked()
+      wipedPrimaryScreen = holder.clearBuffer()
+      responses = holder.takeResponses()
     }
     flushResponses(responses)
     if (wipedPrimaryScreen) {
@@ -536,29 +413,6 @@ class GhosttyTerminalSession internal constructor(
       runCatching { ttyConnector.write(CTRL_L_BYTE) }
         .onFailure { if (!disposed) LOG.warn("Failed to write Ctrl-L to the pty after Terminal.ClearBuffer", it) }
     }
-  }
-
-  /**
-   * Must be called under [emulatorLock]: hands over the emulator replies queued by the write-pty
-   * effect since the last call, leaving [pendingResponses] empty. Allocates nothing on
-   * the common path, where no query was answered.
-   */
-  private fun takeResponsesLocked(): List<ByteArray> {
-    if (pendingResponses.isEmpty()) return emptyList()
-    val taken = ArrayList(pendingResponses)
-    pendingResponses.clear()
-    return taken
-  }
-
-  /**
-   * Must be called under [emulatorLock]: hands over the projections queued since the last
-   * call, leaving [pendingBatches] empty. The caller emits them with [emitBatches].
-   */
-  private fun takeBatchesLocked(): List<List<TerminalOutputEvent>> {
-    if (pendingBatches.isEmpty()) return emptyList()
-    val taken = ArrayList(pendingBatches)
-    pendingBatches.clear()
-    return taken
   }
 
   /**
@@ -617,172 +471,9 @@ class GhosttyTerminalSession internal constructor(
       Thread.sleep(1)
     }
   }
-
-  /**
-   * Must be called under [emulatorLock]. Projects the current emulator state into output events.
-   *
-   * [bypassSyncOutputDeferral] paints the mid-block state that
-   * [isDeferringForSyncOutputLocked] would otherwise keep holding back. It is set for
-   * the watchdog's force-paint request, the read loop's history-eviction flush, and
-   * the final frame at EOF — the cases where waiting for the block to close is worse
-   * than a mid-block frame.
-   */
-  private fun syncLocked(bypassSyncOutputDeferral: Boolean = false): List<TerminalOutputEvent> {
-    if (!bypassSyncOutputDeferral && isDeferringForSyncOutputLocked()) return emptyList()
-
-    // Cleared only past the deferral gate: a deferred frame leaves the flag set, so
-    // the polling job keeps attempting (and keeps the sync-output watchdog armed)
-    // until the block closes or the watchdog paints.
-    changedSinceLastProjection = false
-
-    val events = ArrayList<TerminalOutputEvent>(2)
-
-    val previousState = lastState
-    val state = projector.buildState(shellIntegrationController.isShellIntegrationEnabled, currentDirectory)
-    val stateEvent = if (state != previousState) TerminalStateChangedEvent(state) else null
-    lastState = state
-    // The consumer routes content and cursor updates to the primary or alternate
-    // buffer model depending on what buffer is active now.
-    // So, when it changes, we need to emit the state event first, and only then new content updates.
-    // In every other case the state event stays after the content it accompanies.
-    val bufferSwitched = state.isAlternateScreenBuffer != previousState?.isAlternateScreenBuffer
-    if (stateEvent != null && bufferSwitched) {
-      events.add(stateEvent)
-    }
-
-    val change = emulator.takeChanges()
-    val scrollbackRows = emulator.scrollbackRows
-    // isHistoryReplaced: the projector replaced the history with the screen alone and restores it on the
-    // first projection that finalizes nothing, so it has to run even when nothing changed.
-    // Actual only for the primary buffer.
-    // bufferSwitched: ensure that a newly activated buffer reports its pending changes.
-    val contentChanged = change != ScreenChange.None ||
-                         scrollbackRows != lastScrollbackRows ||
-                         bufferSwitched ||
-                         (projector.isHistoryReplaced && !emulator.usingAlternateScreen)
-    lastScrollbackRows = scrollbackRows
-
-    if (contentChanged) {
-      val content = projector.buildContentUpdate(change)
-      events.add(content)
-      lastCursorLine = content.cursorLogicalLineIndex
-      lastCursorColumn = content.cursorColumnIndex
-    }
-    else if (emulator.cursor.visible) {
-      val (line, column) = projector.computeCursor()
-      if (line != lastCursorLine || column != lastCursorColumn) {
-        events.add(TerminalCursorPositionChangedEvent(line, column))
-        lastCursorLine = line
-        lastCursorColumn = column
-      }
-    }
-
-    if (stateEvent != null && !bufferSwitched) {
-      events.add(stateEvent)
-    }
-
-    // One-shot events queued during this write (shell integration, bell) are reported
-    // last, after the content/cursor/state updates they relate to.
-    if (pendingEvents.isNotEmpty()) {
-      events.addAll(pendingEvents)
-      pendingEvents.clear()
-    }
-
-    return events
-  }
-
-  /**
-   * Must be called under [emulatorLock]. Projects the emulator state now and queues it together with the events queued so far.
-   * The caller emits the queue after releasing [emulatorLock] (see [takeBatchesLocked]).
-   */
-  private fun projectLocked(bypassSyncOutputDeferral: Boolean) {
-    val events = syncLocked(bypassSyncOutputDeferral)
-    if (events.isNotEmpty()) {
-      pendingBatches.add(events)
-    }
-  }
-
-  /**
-   * Must be called under [emulatorLock]. Whether this frame has to be held back because the
-   * program is inside a synchronized-output block (DEC 2026), and maintains the
-   * watchdog that bounds how long that can last.
-   *
-   * Mode 2026 is a presentation hint only: the emulator keeps applying input to its
-   * grid throughout the block, so deferring here just leaves the change set
-   * unconsumed until the block ends, and the frame the program was building is then
-   * emitted whole instead of half-drawn.
-   *
-   * The catch is that nothing forces a program to close its block — it may crash,
-   * hang, or simply be buggy mid-frame — and once that happens no further output
-   * arrives to re-check the flag, so the view would stay frozen for good. So each
-   * deferred frame keeps [syncWatchdogJob] armed; if the block is still open
-   * [SYNC_OUTPUT_TIMEOUT] after arming, the watchdog requests a force paint (performed
-   * by the next projection tick), and the next deferred frame arms it again — a
-   * wedged-but-active block repaints at that cadence instead of freezing. Ghostty's
-   * own app layer bounds a block with the same 1000 ms timer (`sync_reset_ms` in
-   * `termio/Thread.zig`), which is where the value comes from.
-   *
-   * Deliberately not a per-block state machine: two blocks whose boundary arrives
-   * inside one PTY chunk are indistinguishable from here (the mode reads as "on"
-   * before and after the write), so deferral tracks only the currently observed mode.
-   */
-  private fun isDeferringForSyncOutputLocked(): Boolean {
-    if (!emulator.synchronizedOutput) {
-      // No block open (or it just closed): the pending force-paint is obsolete, this
-      // sync paints instead.
-      cancelSyncWatchdogLocked()
-      return false
-    }
-    armSyncWatchdogLocked()
-    return true
-  }
-
-  /**
-   * Must be called under [emulatorLock]. Schedules the force-paint request that bounds an
-   * over-long synchronized-output block, unless one is already pending: the deadline
-   * is measured from the first deferred frame since the previous paint, so a program
-   * that keeps writing inside a block cannot push the deadline back indefinitely.
-   */
-  private fun armSyncWatchdogLocked() {
-    if (syncWatchdogJob != null) return
-    syncWatchdogJob = coroutineScope.launch {
-      delay(SYNC_OUTPUT_TIMEOUT)
-      emulatorLock.withLock {
-        if (disposed) return@launch
-        // Clear first, so the next deferred frame arms a fresh watchdog.
-        syncWatchdogJob = null
-        LOG.debug("Synchronized output (DEC 2026) held repaints for $SYNC_OUTPUT_TIMEOUT; painting anyway")
-        syncOutputForcePaint = true
-      }
-    }
-  }
-
-  /**
-   * Must be called under [emulatorLock]. Whether the watchdog requested a force paint;
-   * consuming resets it, so one request paints one frame and cannot leak into
-   * deferring the frames after it.
-   */
-  private fun consumeSyncOutputForcePaintLocked(): Boolean {
-    val requested = syncOutputForcePaint
-    syncOutputForcePaint = false
-    return requested
-  }
-
-  /** Must be called under [emulatorLock]. */
-  private fun cancelSyncWatchdogLocked() {
-    syncWatchdogJob?.cancel()
-    syncWatchdogJob = null
-    syncOutputForcePaint = false
-  }
 }
 
 private val LOG = logger<GhosttyTerminalSession>()
-
-/**
- * How long a DEC 2026 synchronized-output block may hold repaints back before the
- * session paints anyway.
- */
-private val SYNC_OUTPUT_TIMEOUT: Duration = 1000.milliseconds
 
 /**
  * How often emulator changes are projected into output events — the same cadence
@@ -790,18 +481,7 @@ private val SYNC_OUTPUT_TIMEOUT: Duration = 1000.milliseconds
  */
 private val OUTPUT_POLL_INTERVAL: Duration = 20.milliseconds
 
-/** The VT sequence `clear` sends (ED2 + the E3 extension) but without the cursor-home. */
-private val CLEAR_BUFFER_SEQUENCE: ByteArray = "\u001B[2J\u001B[3J".encodeToByteArray()
-
 private val CTRL_L_BYTE: ByteArray = byteArrayOf(0x0C)
-
-private fun TerminalRgbColorDto.toEmulatorColor(): TerminalColor.Rgb = TerminalColor.Rgb(red, green, blue)
-
-private fun CursorShapeDto.toEmulatorCursorShape(): CursorShape = when (this) {
-  CursorShapeDto.BLINK_BLOCK, CursorShapeDto.STEADY_BLOCK -> CursorShape.BLOCK
-  CursorShapeDto.BLINK_UNDERLINE, CursorShapeDto.STEADY_UNDERLINE -> CursorShape.UNDERLINE
-  CursorShapeDto.BLINK_VERTICAL_BAR, CursorShapeDto.STEADY_VERTICAL_BAR -> CursorShape.BAR
-}
 
 /** Escapes control characters (e.g. `\e` for ESC) so raw PTY output is readable in the log. */
 private fun String.escapeControlCharactersForLog(): String {
@@ -840,12 +520,23 @@ internal fun createGhosttyTerminalSession(
   val observableTtyConnector = ttyConnector as? ObservableTtyConnector ?: ObservableTtyConnector(ttyConnector)
   val session = GhosttyTerminalSession(
     ttyConnector = observableTtyConnector,
-    initialGeometry = TerminalGridGeometry(
-      gridSize = initialTermSize.toTerminalSize(),
-      cellSize = options.initialCellPixelSize?.toCellPixelSize() ?: CellPixelSize.UNKNOWN,
+    initialConfiguration = GhosttyEmulatorConfiguration(
+      geometry = TerminalGridGeometry(
+        gridSize = initialTermSize.toTerminalSize(),
+        cellSize = options.initialCellPixelSize?.toCellPixelSize() ?: CellPixelSize.UNKNOWN,
+      ),
+      // Ghostty's scrollback is measured in bytes, not characters.
+      // Taking into account that a single cell is ~9 bytes, then, to occupy `defaultMaxOutputLength` chars,
+      // we need `9 x defaultMaxOutputLength`, in the case of very dense output.
+      // Let's use 10 as a multiplier to have a bit more.
+      // But in the case of sparse output, such bytes budget may include even fewer characters.
+      maxScrollbackBytes = 10 * TerminalUiUtils.getDefaultMaxOutputLength(),
+      terminfoName = options.envVariables["TERM"],
+      isWinConPty = (observableTtyConnector.original as? LocalTerminalTtyConnector)?.isWinConPty() == true,
+      colorScheme = null,
+      defaultCursorShape = null,
     ),
     initialWorkingDirectory = getInitialWorkingDirectory(options),
-    terminfoName = options.envVariables["TERM"],
     shellIntegrationController = shellIntegrationController,
     settings = settings,
     coroutineScope = coroutineScope,
