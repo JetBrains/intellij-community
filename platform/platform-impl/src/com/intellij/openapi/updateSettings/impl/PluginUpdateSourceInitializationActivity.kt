@@ -160,10 +160,8 @@ object PluginUpdateSourceInitializer {
       if (!handledRepos.add(host)) continue
       val updateSourceId = service.createCustomRepositoryPluginUpdateSourceId(host)
 
-      if (host.isEmpty()) {
-        thisLogger().info("No plugins in $host")
-        continue
-      }
+      if (host.isEmpty()) continue
+
       val pluginResult = runCatching { RepositoryHelper.loadPluginModels(host, null, null) }
       val pluginModels = pluginResult.getOrHandleException {
         thisLogger().warn("Failed to get the plugin list from repository $host. Plugin update sources will be initialized next time.", it)
