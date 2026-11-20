@@ -5,12 +5,12 @@ import com.intellij.openapi.project.Project
 import com.intellij.vcs.git.repo.GitRepositoriesHolder
 import fleet.util.logging.logger
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -44,14 +44,14 @@ private suspend fun expectEvent(
   operation: suspend () -> Unit,
   condition: (GitRepositoriesHolder.UpdateType, List<GitRepositoriesHolder.UpdateType>) -> Boolean,
 ): GitRepositoriesHolder.UpdateType {
-  val updates = updatesFlow.shareIn(scope, SharingStarted.Eagerly, replay = 100)
-  operation()
   val collected = mutableListOf<GitRepositoriesHolder.UpdateType>()
-  return withTimeout(5.seconds) {
-    updates.first {
+  val matched = scope.async(start = CoroutineStart.UNDISPATCHED) {
+    updatesFlow.first {
       logger<GitRepositoriesHolder>().info("Received update: $it")
       collected.add(it)
       condition(it, collected)
     }
   }
+  operation()
+  return withTimeout(5.seconds) { matched.await() }
 }
