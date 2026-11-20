@@ -924,7 +924,7 @@ public final class DuplicateBranchesInSwitchInspection extends LocalInspectionTo
         return hashExpression(expression);
       }
       if (element instanceof PsiBlockStatement blockStatement) {
-        return hashStatements(blockStatement.getCodeBlock().getStatements()) * 31 + JavaElementType.BLOCK_STATEMENT.getIndex();
+        return hashStatements(blockStatement.getCodeBlock().getStatements()) * 31 + JavaElementType.BLOCK_STATEMENT.getRegistryIndex();
       }
       int hash = 0;
       if (depth > 0) {
@@ -937,7 +937,7 @@ public final class DuplicateBranchesInSwitchInspection extends LocalInspectionTo
       }
       IElementType type = PsiUtilCore.getElementType(element);
       if (type != null) {
-        hash = hash * 31 + type.getIndex();
+        hash = hash * 31 + type.getRegistryIndex();
       }
       return hash;
     }
@@ -949,7 +949,7 @@ public final class DuplicateBranchesInSwitchInspection extends LocalInspectionTo
       if (expression instanceof PsiParenthesizedExpression parenthesizedExpression) {
         return hashExpression(parenthesizedExpression.getExpression());
       }
-      short index = expression.getNode().getElementType().getIndex();
+      int index = expression.getNode().getElementType().getRegistryIndex();
       if (expression instanceof PsiMethodReferenceExpression methodReferenceExpression) {
         return hashReference(methodReferenceExpression, index) * 31 + hashElement(methodReferenceExpression.getQualifier(), 1);
       }
@@ -973,7 +973,7 @@ public final class DuplicateBranchesInSwitchInspection extends LocalInspectionTo
       return index;
     }
 
-    private static int hashReference(@Nullable PsiJavaCodeReferenceElement reference, short index) {
+    private static int hashReference(@Nullable PsiJavaCodeReferenceElement reference, int index) {
       return reference == null ? 0 : Objects.hashCode(reference.getReferenceName()) * 31 + index;
     }
 

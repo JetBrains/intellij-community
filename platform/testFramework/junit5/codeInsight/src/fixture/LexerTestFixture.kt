@@ -130,7 +130,7 @@ class LexerTestFixture internal constructor(
     while (true) {
       val type = auxLexer.tokenType ?: break
       val state = auxLexer.state
-      if (storage != null && type.index >= 0) {
+      if (storage != null && type.registryIndex >= 0) {
         val isRestartable = (auxLexer as RestartableLexer).isRestartableState(state)
         val storedState = storage.unpackStateFromData(storage.packData(type, state, isRestartable))
         if (state != storedState) {

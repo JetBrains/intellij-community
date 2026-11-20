@@ -51,8 +51,8 @@ public abstract class StubList extends AbstractList<StubBase<?>> {
     return IElementType.find(getStubTypeIndex(id));
   }
 
-  short getStubTypeIndex(int id) {
-    return (short)myStubData.get(id * 3);
+  int getStubTypeIndex(int id) {
+    return myStubData.get(id * 3);
   }
 
   private static int childrenStartIndex(int id) {
@@ -80,14 +80,14 @@ public abstract class StubList extends AbstractList<StubBase<?>> {
       Objects.requireNonNull(myTempState).switchChildrenToTempMap(parentId);
     }
 
-    addStub(stubId, parentId, type == null ? 0 : type.getIndex());
+    addStub(stubId, parentId, type == null ? 0 : type.getRegistryIndex());
   }
 
   private boolean nonDfsOrderDetected(int parentId, int childId) {
     return parentId >= 0 && childId != parentId + 1 && getChildrenCount(parentId) == 0;
   }
 
-  public void addStub(int childId, int parentId, short elementTypeIndex) {
+  public void addStub(int childId, int parentId, int elementTypeIndex) {
     assert myTempState != null;
 
     myStubData.add(elementTypeIndex); myStubData.add(0); myStubData.add(0);
@@ -192,7 +192,7 @@ public abstract class StubList extends AbstractList<StubBase<?>> {
                                                                                            int start, int end) {
     for (int i = start; i < end; ++i) {
       int id = idList.applyAsInt(i);
-      if (elementType.getIndex() == getStubTypeIndex(id)) {
+      if (elementType.getRegistryIndex() == getStubTypeIndex(id)) {
         //noinspection unchecked
         return (S)get(id);
       }

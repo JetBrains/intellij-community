@@ -114,12 +114,12 @@ public abstract class Identikit {
    */
   public static final class ByType extends Identikit {
     private final String myElementClassName;
-    private final short myElementTypeId;
+    private final int myElementTypeId;
     private final String myFileLanguageId;
 
     private ByType(@NotNull Class<? extends PsiElement> elementClass, @Nullable IElementType elementType, @NotNull Language fileLanguage) {
       myElementClassName = elementClass.getName();
-      myElementTypeId = elementType != null ? elementType.getIndex() : -1;
+      myElementTypeId = elementType != null ? elementType.getRegistryIndex() : -1;
       myFileLanguageId = fileLanguage.getID();
     }
 
@@ -225,7 +225,7 @@ public abstract class Identikit {
       IElementType type = PsiUtilCore.getElementType(element);
       return myElementClassName.equals(element.getClass().getName()) &&
              type != null &&
-             myElementTypeId == type.getIndex();
+             myElementTypeId == type.getRegistryIndex();
     }
   }
 

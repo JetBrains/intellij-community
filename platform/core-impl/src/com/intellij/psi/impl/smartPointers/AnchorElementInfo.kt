@@ -48,7 +48,7 @@ internal class AnchorElementInfo : SelfElementInfo {
   }
 
   private fun pack(stubId: Int, stubElementType: IElementType?): Long {
-    val index = stubElementType?.index ?: 0
+    val index = stubElementType?.registryIndex ?: 0
     assert(index >= 0) { "Unregistered token types not allowed here: $stubElementType" }
     return (stubId.toLong()) or (index.toLong() shl 32)
   }
@@ -72,7 +72,7 @@ internal class AnchorElementInfo : SelfElementInfo {
     }
 
     val file = restoreFile(manager, insideVersioning = false) as? PsiFileWithStubSupport ?: return null
-    val index = (typeAndId shr 32).toShort()
+    val index = (typeAndId shr 32).toInt()
     val stubElementType = IElementType.find(index)
     return PsiAnchor.restoreFromStubIndex(file, stubId, stubElementType, false)
   }

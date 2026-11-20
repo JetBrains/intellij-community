@@ -15,7 +15,7 @@ internal class IElementTypeUsageCollector : ApplicationUsagesCollector() {
 
     val elementTypes = IElementType.enumerate(IElementType.TRUE)
 
-    result += ELEMENT_TYPES.metric(value1 = IElementType.getAllocatedTypesCount().toInt(),
+    result += ELEMENT_TYPES.metric(value1 = IElementType.getAllocatedTypesCount(),
                                    value2 = elementTypes.count { IElementType.isTombstone(it) })
 
     val byLanguage = elementTypes

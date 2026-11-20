@@ -129,7 +129,7 @@ public class ClsFileImpl extends PsiBinaryFileImpl
     super((PsiManagerEx)viewProvider.getManager(), viewProvider);
     myIsForDecompiling = forDecompiling;
     //noinspection ResultOfMethodCallIgnored
-    JavaElementType.CLASS.getIndex();  // initialize Java stubs
+    JavaElementType.CLASS.getRegistryIndex();  // initialize Java stubs
   }
 
   @Override

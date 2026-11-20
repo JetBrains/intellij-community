@@ -20,17 +20,17 @@ import static com.intellij.util.ObjectUtils.objectInfo;
  * A set of element types.
  */
 public final class TokenSet {
-  public static final TokenSet EMPTY = new TokenSet(Short.MAX_VALUE, (short)0, null);
+  public static final TokenSet EMPTY = new TokenSet(Short.MAX_VALUE, 0, null);
   public static final TokenSet ANY = forAllMatching(IElementType.TRUE);
   public static final TokenSet WHITE_SPACE = doCreate(TokenType.WHITE_SPACE);
 
-  private final short myShift;
-  private final short myMax;
+  private final int myShift;
+  private final int myMax;
   private final long[] myWords;
   private final @Nullable IElementType.Predicate myOrCondition;
   private volatile IElementType[] myTypes;
 
-  private TokenSet(short shift, short max, @Nullable IElementType.Predicate orCondition) {
+  private TokenSet(int shift, int max, @Nullable IElementType.Predicate orCondition) {
     myShift = shift;
     myMax = max;
     final int size = (max >> 6) + 1 - shift;
@@ -52,7 +52,7 @@ public final class TokenSet {
   @Contract(value = "null -> false", pure = true)
   public boolean contains(@Nullable IElementType t) {
     if (t == null) return false;
-    final short i = t.getIndex();
+    final int i = t.getRegistryIndex();
     return 0 <= i && i <= myMax && get(i) || myOrCondition != null && myOrCondition.matches(t);
   }
 
@@ -75,7 +75,7 @@ public final class TokenSet {
       }
       else {
         List<IElementType> list = new ArrayList<>();
-        for (short i = (short)Math.max(1, myShift << 6); i <= myMax; i++) {
+        for (int i = Math.max(1, myShift << 6); i <= myMax; i++) {
           if (get(i)) {
             list.add(IElementType.find(i));
           }
@@ -108,22 +108,22 @@ public final class TokenSet {
   }
 
   private static @NotNull TokenSet doCreate(IElementType @NotNull ... types) {
-    short min = Short.MAX_VALUE;
-    short max = 0;
+    int min = Integer.MAX_VALUE;
+    int max = 0;
     for (IElementType type : types) {
       if (type != null) {
-        final short index = type.getIndex();
+        final int index = type.getRegistryIndex();
         assert index >= 0 : "Unregistered elements are not allowed here: " + objectInfo(type);
         if (min > index) min = index;
         if (max < index) max = index;
       }
     }
 
-    short shift = (short)(min >> 6);
+    int shift = min >> 6;
     TokenSet set = new TokenSet(shift, max, null);
     for (IElementType type : types) {
       if (type != null) {
-        final short index = type.getIndex();
+        final int index = type.getRegistryIndex();
         final int wordIndex = (index >> 6) - shift;
         set.myWords[wordIndex] |= 1L << index;
       }
@@ -135,7 +135,7 @@ public final class TokenSet {
    * @return a token set containing all element types satisfying the given condition, including ones registered after this set creation
    */
   public static TokenSet forAllMatching(@NotNull IElementType.Predicate condition) {
-    return new TokenSet(Short.MAX_VALUE, (short)0, condition);
+    return new TokenSet(Short.MAX_VALUE, 0, condition);
   }
 
   /**
@@ -150,8 +150,8 @@ public final class TokenSet {
     List<IElementType.Predicate> orConditions = new ArrayList<>();
     ContainerUtil.addIfNotNull(orConditions, sets[0].myOrCondition);
 
-    short shift = sets[0].myShift;
-    short max = sets[0].myMax;
+    int shift = sets[0].myShift;
+    int max = sets[0].myMax;
     for (int i = 1; i < sets.length; i++) {
       if (shift > sets[i].myShift) shift = sets[i].myShift;
       if (max < sets[i].myMax) max = sets[i].myMax;
@@ -188,7 +188,7 @@ public final class TokenSet {
       orConditions.isEmpty() ? null :
       orConditions.size() == 1 ? orConditions.get(0) :
       t -> Objects.requireNonNull(a.myOrCondition).matches(t) && Objects.requireNonNull(b.myOrCondition).matches(t);
-    TokenSet newSet = new TokenSet((short)Math.min(a.myShift, b.myShift), (short)Math.max(a.myMax, b.myMax), conjunction);
+    TokenSet newSet = new TokenSet(Math.min(a.myShift, b.myShift), Math.max(a.myMax, b.myMax), conjunction);
     for (int i = 0; i < newSet.myWords.length; i++) {
       final int ai = newSet.myShift - a.myShift + i;
       final int bi = newSet.myShift - b.myShift + i;
@@ -206,7 +206,7 @@ public final class TokenSet {
    */
   public static @NotNull TokenSet andNot(@NotNull TokenSet a, @NotNull TokenSet b) {
     IElementType.Predicate difference = a.myOrCondition == null ? null : e -> !b.contains(e) && a.myOrCondition.matches(e);
-    TokenSet newSet = new TokenSet((short)Math.min(a.myShift, b.myShift), (short)Math.max(a.myMax, b.myMax), difference);
+    TokenSet newSet = new TokenSet(Math.min(a.myShift, b.myShift), Math.max(a.myMax, b.myMax), difference);
     for (int i = 0; i < newSet.myWords.length; i++) {
       final int ai = newSet.myShift - a.myShift + i;
       final int bi = newSet.myShift - b.myShift + i;

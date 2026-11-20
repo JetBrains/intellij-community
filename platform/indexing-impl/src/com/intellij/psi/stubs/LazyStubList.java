@@ -41,7 +41,7 @@ final class LazyStubList extends StubList {
   }
 
   public void addLazyStub(IElementType type, int childIndex, int parentIndex) {
-    addStub(childIndex, parentIndex, type.getIndex());
+    addStub(childIndex, parentIndex, type.getRegistryIndex());
     mySize++;
   }
 

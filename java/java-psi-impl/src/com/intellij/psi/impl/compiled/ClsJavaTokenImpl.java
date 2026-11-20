@@ -25,12 +25,12 @@ import org.jetbrains.annotations.NotNull;
 
 class ClsJavaTokenImpl extends ClsElementImpl implements PsiJavaToken {
   private final ClsElementImpl myParent;
-  private final short myTokenTypeIndex;
+  private final int myTokenTypeIndex;
   private final String myTokenText;
 
   ClsJavaTokenImpl(ClsElementImpl parent, @NotNull IElementType tokenType, @NotNull String tokenText) {
     myParent = parent;
-    myTokenTypeIndex = tokenType.getIndex();
+    myTokenTypeIndex = tokenType.getRegistryIndex();
     myTokenText = tokenText;
   }
 

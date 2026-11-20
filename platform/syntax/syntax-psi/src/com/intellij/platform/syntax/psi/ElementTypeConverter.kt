@@ -67,12 +67,12 @@ internal class ElementTypeConverterImpl(
   }
   private val oldToSyntax = Int2ObjectOpenHashMap<SyntaxElementType>(syntaxToOld.size).apply {
     for ((new, old) in syntaxToOld) {
-      this[old.index.toInt()] = new
+      this[old.registryIndex] = new
     }
   }
 
   override fun convert(type: IElementType): SyntaxElementType? =
-    oldToSyntax[type.index.toInt()]
+    oldToSyntax[type.registryIndex]
 
   override fun convert(type: SyntaxElementType): IElementType? =
     syntaxToOld[type.index]

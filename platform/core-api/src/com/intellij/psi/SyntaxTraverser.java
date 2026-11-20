@@ -283,7 +283,7 @@ public class SyntaxTraverser<T> extends FilteredTraverserBase<T, SyntaxTraverser
     @Override
     public @NotNull IElementType typeOf(@NotNull PsiElement node) {
       IElementType type = PsiUtilCore.getElementType(node);
-      return type != null ? type : IElementType.find((short)0);
+      return type != null ? type : IElementType.find(0);
     }
 
     @Override

@@ -107,7 +107,7 @@ public abstract class LexerTestCase extends UsefulTestCase {
         break;
       }
       int state = auxLexer.getState();
-      if (storage != null && type.getIndex() >= 0) {
+      if (storage != null && type.getRegistryIndex() >= 0) {
         boolean isRestartable = ((RestartableLexer)auxLexer).isRestartableState(state);
         int storedState = storage.unpackStateFromData(storage.packData(type, state, isRestartable));
         if (state != storedState) {
