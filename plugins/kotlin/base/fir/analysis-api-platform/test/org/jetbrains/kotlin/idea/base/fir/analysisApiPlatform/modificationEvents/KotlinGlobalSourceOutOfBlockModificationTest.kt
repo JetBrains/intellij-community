@@ -1,14 +1,77 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.base.fir.analysisApiPlatform.modificationEvents
 
+import com.intellij.lang.injection.InjectedLanguageManager
+import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.application.runWriteAction
+import com.intellij.openapi.command.WriteCommandAction.runWriteCommandAction
+import com.intellij.psi.PsiComment
+import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.PsiTestUtil
+import org.jetbrains.kotlin.analysis.api.analyze
+import org.jetbrains.kotlin.analysis.api.permissions.KaAllowAnalysisOnEdt
+import org.jetbrains.kotlin.analysis.api.permissions.allowAnalysisOnEdt
 import org.jetbrains.kotlin.analysis.api.platform.modification.KotlinModificationEventKind
 import org.jetbrains.kotlin.idea.util.sourceRoots
+import org.jetbrains.kotlin.kdoc.psi.impl.KDocSection
+import org.jetbrains.kotlin.psi.KtConstantExpression
+import org.jetbrains.kotlin.psi.KtFile
+import org.jetbrains.kotlin.psi.KtPsiFactory
 
 class KotlinGlobalSourceOutOfBlockModificationTest : AbstractKotlinGlobalModificationEventTest() {
     override val expectedEventKind: KotlinModificationEventKind
         get() = KotlinModificationEventKind.GLOBAL_SOURCE_OUT_OF_BLOCK_MODIFICATION
+
+    fun `test KDoc section replacement invalidates injected FIR`() {
+        testKDocInjectionReplacement { section, replacement ->
+            section.replace(PsiTreeUtil.findChildOfType(replacement, KDocSection::class.java)!!)
+        }
+    }
+
+    fun `test KDoc replacement invalidates injected FIR`() {
+        testKDocInjectionReplacement { section, replacement ->
+            section.parent.replace(replacement)
+        }
+    }
+
+    private fun testKDocInjectionReplacement(replace: (KDocSection, PsiComment) -> Unit) {
+        val commentText = """
+            /**
+             * ```kotlin
+             * fun sample(value: Int) = 42
+             * ```
+             */
+        """.trimIndent()
+        val file = createNotUnderContentRootFile("injection", "$commentText\nfun usage() {}")
+        assertInjectedConstant(file, 42)
+        val section = PsiTreeUtil.findChildOfType(file, KDocSection::class.java)!!
+        val replacement = KtPsiFactory(project).createComment(commentText.replace("Int", "String").replace("42", "43"))
+        val tracker = createTracker(
+            "the project after a KDoc injection is replaced",
+            additionalAllowedEventKind = KotlinModificationEventKind.MODULE_OUT_OF_BLOCK_MODIFICATION
+        )
+
+        runWriteCommandAction(project) {
+            replace(section, replacement)
+        }
+
+        tracker.assertModified()
+        assertInjectedConstant(file, 43)
+    }
+
+    @OptIn(KaAllowAnalysisOnEdt::class)
+    private fun assertInjectedConstant(file: KtFile, expectedValue: Int) {
+        runReadAction {
+            val section = PsiTreeUtil.findChildOfType(file, KDocSection::class.java)!!
+            val injectedFile = InjectedLanguageManager.getInstance(project).getInjectedPsiFiles(section)!!.single().first
+            val constant = PsiTreeUtil.findChildOfType(injectedFile, KtConstantExpression::class.java)!!
+            allowAnalysisOnEdt {
+                analyze(constant) {
+                    assertEquals(expectedValue, constant.evaluate()?.value)
+                }
+            }
+        }
+    }
 
     fun `test that global source out-of-block modification occurs after a file is added to a module content root`() {
         val moduleA = createModuleInTmpDir("a")

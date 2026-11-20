@@ -20,6 +20,7 @@ import com.intellij.psi.impl.PsiTreeChangeEventImpl
 import com.intellij.psi.impl.PsiTreeChangeEventImpl.PsiEventType
 import com.intellij.psi.impl.PsiTreeChangePreprocessor
 import com.intellij.psi.impl.source.tree.injected.InjectedLanguageUtilBase
+import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.psi.util.parentOfType
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.kotlin.analysis.api.platform.KotlinAnalysisInWriteActionListener
@@ -173,7 +174,8 @@ class FirIdeOutOfBlockModificationService(private val project: Project) : Dispos
 
         // No reasons to invalidate injected documents before an actual replacement.
         if (eventCode != PsiEventType.BEFORE_CHILD_REPLACEMENT) {
-            if (isInjectionChange(rootElement)) {
+            val el = event.child?.takeUnless { eventCode == PsiEventType.CHILD_REMOVED } ?: rootElement
+            if (isInjectionChange(el)) {
                 // Finding the exact `KtFile` for the injection is expensive and can lead to freezes (see KTIJ-36275). A global modification
                 // event can be published without a `KtFile`/`KaModule`. Since changes in injected files should be rare, such an event
                 // should be fine performance-wise.
@@ -228,14 +230,18 @@ class FirIdeOutOfBlockModificationService(private val project: Project) : Dispos
     }
 
     private fun isInjectionChange(rootElement: PsiElement): Boolean {
+        if (rootElement is PsiFile) return false
         // check if the change is inside some possibly injected file, e.g., inside a string literal
-        val injectionHost = rootElement.parentOfType<PsiLanguageInjectionHost>()
+        val injectionHost = rootElement.parentOfType<PsiLanguageInjectionHost>(withSelf = true)
+            ?: PsiTreeUtil.getChildOfType(rootElement, PsiLanguageInjectionHost::class.java)
         if (injectionHost == null) {
             return false
         }
 
+        val hostPsiFile = rootElement.containingFile ?: return false
+
         @Suppress("DEPRECATION") // there is no other injection API to do this
-        val injectedDocuments = InjectedLanguageUtilBase.getCachedInjectedDocuments(rootElement.containingFile)
+        val injectedDocuments = InjectedLanguageUtilBase.getCachedInjectedDocuments(hostPsiFile)
         if (injectedDocuments.isEmpty()) return false
 
         // Compute the text range once since it's not necessarily cached and can cause performance issues if repeatedly accessed (see
