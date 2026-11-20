@@ -9,6 +9,7 @@ import com.intellij.debugger.actions.DebuggerAction;
 import com.intellij.debugger.engine.DebugProcess;
 import com.intellij.debugger.engine.DebugProcessImpl;
 import com.intellij.debugger.engine.DebuggerManagerThreadImpl;
+import com.intellij.debugger.engine.InstrumentedTechnicalBreakpointHit;
 import com.intellij.debugger.engine.MethodInvokeUtils;
 import com.intellij.debugger.engine.RemoteConnectionStub;
 import com.intellij.debugger.engine.StackFrameContext;
@@ -791,7 +792,10 @@ public final class DebuggerUtilsImpl extends DebuggerUtilsEx {
       debuggerManager.getBreakpointManager().fireBreakpointError(xBreakpoint, xDebugSession, errorData);
     }
     if (DapMode.isDap()) {
-      process.printToConsole(JavaDebuggerBundle.message("error.failed.evaluating.breakpoint.condition", displayName, exceptionMessage));
+      // The hit of an instrumented request stands for the user breakpoint: name that one, as DebugProcessEvents does.
+      Requestor userRequestor = requestor instanceof InstrumentedTechnicalBreakpointHit hit ? hit.getOriginalRequestor() : requestor;
+      String userDisplayName = getRequestorStringForUser(userRequestor);
+      process.printToConsole(JavaDebuggerBundle.message("error.failed.evaluating.breakpoint.condition", userDisplayName, exceptionMessage) + "\n");
     }
     return pause;
   }
