@@ -3,12 +3,12 @@ package org.jetbrains.kotlin.idea.k2.codeinsight.fixes
 
 import com.intellij.modcommand.ModCommandAction
 import org.jetbrains.kotlin.analysis.api.KaSession
+import org.jetbrains.kotlin.analysis.api.fir.diagnostics.KaExpectActualAnnotationsIncompatibilityType
 import org.jetbrains.kotlin.analysis.api.fir.diagnostics.KaFirDiagnostic
 import org.jetbrains.kotlin.analysis.api.resolution.constructor
 import org.jetbrains.kotlin.analysis.api.resolution.single
 import org.jetbrains.kotlin.analysis.api.resolution.symbol
 import org.jetbrains.kotlin.analysis.api.resolution.tryResolveCall
-import org.jetbrains.kotlin.fir.psi
 import org.jetbrains.kotlin.idea.codeinsight.api.applicators.fixes.KotlinQuickFixFactory
 import org.jetbrains.kotlin.idea.quickfix.ActualAnnotationsNotMatchExpectFixFactoryCommon
 import org.jetbrains.kotlin.name.ClassId
@@ -37,15 +37,16 @@ internal object ActualAnnotationsNotMatchExpectFixFactory {
     ): List<ModCommandAction> {
         val expectDeclaration = diagnostic.expectSymbol.psi as? KtNamedDeclaration ?: return emptyList()
         val actualDeclaration = diagnostic.actualSymbol.psi as? KtNamedDeclaration ?: return emptyList()
-        val mappedIncompatibilityType = diagnostic.incompatibilityType.mapAnnotationType {
-            it.psi as? KtAnnotationEntry
+        val actualAnnotationEntry = when (val incompatibilityType = diagnostic.incompatibilityType) {
+            is KaExpectActualAnnotationsIncompatibilityType.MissingOnActual -> null
+            is KaExpectActualAnnotationsIncompatibilityType.DifferentOnActual -> incompatibilityType.actualAnnotation.psi as? KtAnnotationEntry
         }
         return ActualAnnotationsNotMatchExpectFixFactoryCommon.createCopyAndReplaceAnnotationFixes(
             expectDeclaration,
             actualDeclaration,
             expectAnnotationEntry,
             diagnostic.actualAnnotationTargetSourceElement,
-            mappedIncompatibilityType,
+            actualAnnotationEntry,
             annotationClassIdProvider = { expectAnnotationEntry.getAnnotationClassId() }
         )
     }

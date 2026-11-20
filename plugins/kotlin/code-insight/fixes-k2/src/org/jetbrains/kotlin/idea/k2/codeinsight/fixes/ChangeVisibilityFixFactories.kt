@@ -16,6 +16,7 @@ import org.jetbrains.kotlin.analysis.api.symbols.KaClassSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaDeclarationSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaNamedClassSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaSymbol
+import org.jetbrains.kotlin.analysis.api.symbols.KaSymbolVisibility
 import org.jetbrains.kotlin.analysis.api.symbols.containingSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.markers.KaNamedSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.name
@@ -23,9 +24,6 @@ import org.jetbrains.kotlin.analysis.api.symbols.symbol
 import org.jetbrains.kotlin.analysis.api.types.allSupertypes
 import org.jetbrains.kotlin.analysis.api.types.defaultType
 import org.jetbrains.kotlin.analysis.api.types.symbol
-import org.jetbrains.kotlin.descriptors.EffectiveVisibility
-import org.jetbrains.kotlin.descriptors.Visibilities
-import org.jetbrains.kotlin.descriptors.Visibility
 import org.jetbrains.kotlin.idea.base.psi.addModifierKeyword
 import org.jetbrains.kotlin.idea.base.psi.removeModifierKeyword
 import org.jetbrains.kotlin.idea.base.resources.KotlinBundle
@@ -38,7 +36,7 @@ import org.jetbrains.kotlin.idea.codeinsight.utils.canBeProtected
 import org.jetbrains.kotlin.idea.codeinsight.utils.canBePublic
 import org.jetbrains.kotlin.idea.codeinsight.utils.isRedundantSetter
 import org.jetbrains.kotlin.idea.codeinsight.utils.removeRedundantSetter
-import org.jetbrains.kotlin.idea.codeinsight.utils.toCompilerVisibility
+import org.jetbrains.kotlin.idea.codeinsight.utils.toVisibility
 import org.jetbrains.kotlin.lexer.KtModifierKeywordToken
 import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.name.SpecialNames
@@ -223,9 +221,9 @@ internal object ChangeVisibilityFixFactories {
             val property = diagnostic.psi
             val propertySymbol = property.symbol
             listOfNotNull(
-                createFixToTargetVisibility(propertySymbol, property, Visibilities.Protected),
-                createFixToTargetVisibility(propertySymbol, property, Visibilities.Internal),
-                createFixToTargetVisibility(propertySymbol, property, Visibilities.Public),
+                createFixToTargetVisibility(propertySymbol, property, KaSymbolVisibility.PROTECTED),
+                createFixToTargetVisibility(propertySymbol, property, KaSymbolVisibility.INTERNAL),
+                createFixToTargetVisibility(propertySymbol, property, KaSymbolVisibility.PUBLIC),
             )
         }
 
@@ -247,8 +245,8 @@ internal object ChangeVisibilityFixFactories {
     ): List<ChangeVisibilityModCommandAction> {
         val declaration = (element as? KtExpression)?.containingDeclaration() ?: return emptyList()
         return listOfNotNull(
-            createFixToTargetVisibility(referencedDeclaration, declaration, Visibilities.Internal),
-            createFixToTargetVisibility(referencedDeclaration, declaration, Visibilities.Private),
+            createFixToTargetVisibility(referencedDeclaration, declaration, KaSymbolVisibility.INTERNAL),
+            createFixToTargetVisibility(referencedDeclaration, declaration, KaSymbolVisibility.PRIVATE),
         )
     }
 
@@ -260,16 +258,16 @@ internal object ChangeVisibilityFixFactories {
         val referencedDeclaration = referencedSymbol.psi as? KtDeclaration
         return buildList {
             if (referencedDeclaration != null) {
-                addIfNotNull(createFixToTargetVisibility(referencedSymbol, referencedDeclaration, Visibilities.Private))
-                addIfNotNull(createFixToTargetVisibility(referencedSymbol, referencedDeclaration, Visibilities.Internal))
+                addIfNotNull(createFixToTargetVisibility(referencedSymbol, referencedDeclaration, KaSymbolVisibility.PRIVATE))
+                addIfNotNull(createFixToTargetVisibility(referencedSymbol, referencedDeclaration, KaSymbolVisibility.INTERNAL))
                 val visibilityModifierType = referencedDeclaration.visibilityModifierType() ?: KtTokens.PUBLIC_KEYWORD
                 if (inlineDeclaration is KtPropertyAccessor) {
-                    addIfNotNull(createFixToTargetVisibility(inlineSymbol, inlineDeclaration.property, visibilityModifierType.toCompilerVisibility()))
+                    addIfNotNull(createFixToTargetVisibility(inlineSymbol, inlineDeclaration.property, visibilityModifierType.toVisibility()))
                 } else {
-                    addIfNotNull(createFixToTargetVisibility(inlineSymbol, inlineDeclaration, visibilityModifierType.toCompilerVisibility()))
+                    addIfNotNull(createFixToTargetVisibility(inlineSymbol, inlineDeclaration, visibilityModifierType.toVisibility()))
                 }
                 if (visibilityModifierType != KtTokens.PUBLIC_KEYWORD) {
-                    addIfNotNull(createFixToTargetVisibility(referencedSymbol, referencedDeclaration, Visibilities.Public))
+                    addIfNotNull(createFixToTargetVisibility(referencedSymbol, referencedDeclaration, KaSymbolVisibility.PUBLIC))
                 }
             }
         }
@@ -284,7 +282,7 @@ internal object ChangeVisibilityFixFactories {
 
     private fun createChangeVisibilityFixOnInvisibleReference(
         element: PsiElement,
-        visibility: Visibility,
+        visibility: KaSymbolVisibility,
         reference: KaSymbol,
         declaration: KtDeclaration? = reference.psi as? KtDeclaration
     ): List<ChangeVisibilityModCommandAction> {
@@ -293,9 +291,9 @@ internal object ChangeVisibilityFixFactories {
         if (declaration.hasModifier(KtTokens.SEALED_KEYWORD) && reference is KaClassSymbol) return emptyList()
 
         val targetVisibilities = when (visibility) {
-            Visibilities.Private, Visibilities.InvisibleFake -> buildList<Visibility> {
-                this += Visibilities.Public
-                if (declaration.module == element.module) this += Visibilities.Internal
+            KaSymbolVisibility.PRIVATE, KaSymbolVisibility.UNKNOWN -> buildList {
+                this += KaSymbolVisibility.PUBLIC
+                if (declaration.module == element.module) this += KaSymbolVisibility.INTERNAL
                 (element as? KtElement)?.containingClass()?.let { containingClass ->
                     val protectedAllowed = analyze(containingClass) {
                         val classId =
@@ -305,10 +303,10 @@ internal object ChangeVisibilityFixFactories {
                             ?.filter { it != StandardClassIds.Any }
                             ?.any { classId == it } == true
                     }
-                    if (protectedAllowed) this += Visibilities.Protected
+                    if (protectedAllowed) this += KaSymbolVisibility.PROTECTED
                 }
             }
-            else -> listOf(Visibilities.Public)
+            else -> listOf(KaSymbolVisibility.PUBLIC)
         }
 
         return targetVisibilities.mapNotNull { createFixToTargetVisibility(reference, declaration, it) }
@@ -317,17 +315,15 @@ internal object ChangeVisibilityFixFactories {
     context(session: KaSession)
     private fun createChangeVisibilityFixOnExposure(
         element: PsiElement,
-        elementVisibility: EffectiveVisibility,
+        elementVisibility: KaSymbolVisibility,
         restrictingSymbol: KaSymbol,
-        restrictingVisibility: EffectiveVisibility,
+        restrictingVisibility: KaSymbolVisibility,
     ): List<ChangeVisibilityModCommandAction> {
-        val exposedVisibility = restrictingVisibility.toVisibility()
-        val userVisibility = elementVisibility.toVisibility()
         val (targetUserVisibility, targetExposedVisibility) =
-            if (exposedVisibility.compareTo(userVisibility)?.let { it < 0 } == true) {
-                exposedVisibility to userVisibility
+            if (restrictingVisibility.isLessPermissiveThan(elementVisibility)) {
+                restrictingVisibility to elementVisibility
             } else {
-                Visibilities.Private to Visibilities.Public
+                KaSymbolVisibility.PRIVATE to KaSymbolVisibility.PUBLIC
             }
 
         val userDeclaration = element.parentsOfType<KtDeclaration>(withSelf = true)
@@ -347,7 +343,7 @@ internal object ChangeVisibilityFixFactories {
                     symbol = restrictingSymbol,
                     declaration = userDeclaration,
                     targetVisibility = targetUserVisibility,
-                    boundVisibility = Visibilities.Private,
+                    boundVisibility = KaSymbolVisibility.PRIVATE,
                     protectedAllowed = protectedAllowed,
                     modCommandActions = modCommandActions,
                 )
@@ -359,7 +355,7 @@ internal object ChangeVisibilityFixFactories {
                 restrictingSymbol,
                 declaration = it,
                 targetVisibility = targetExposedVisibility,
-                boundVisibility = Visibilities.Public,
+                boundVisibility = KaSymbolVisibility.PUBLIC,
                 protectedAllowed = protectedAllowed,
                 modCommandActions = modCommandActions,
             )
@@ -368,17 +364,37 @@ internal object ChangeVisibilityFixFactories {
         return modCommandActions
     }
 
+    /**
+     * Returns `true` if this visibility is less permissive than [other].
+     * Returns `false` if the visibilities are equal, or if they cannot be compared, such as `protected` and `internal`.
+     */
+    private fun KaSymbolVisibility.isLessPermissiveThan(other: KaSymbolVisibility): Boolean {
+        if (this == other) return false
+        if (this == KaSymbolVisibility.PACKAGE_PRIVATE) return other != KaSymbolVisibility.PRIVATE
+        val thisRank = permissivenessRank ?: return false
+        val otherRank = other.permissivenessRank ?: return false
+        return thisRank < otherRank
+    }
+
+    private val KaSymbolVisibility.permissivenessRank: Int?
+        get() = when (this) {
+            KaSymbolVisibility.PRIVATE -> 0
+            KaSymbolVisibility.INTERNAL, KaSymbolVisibility.PROTECTED -> 1
+            KaSymbolVisibility.PUBLIC -> 2
+            else -> null
+        }
+
     private fun addFixToTargetVisibility(
         symbol: KaSymbol,
         declaration: KtDeclaration,
-        targetVisibility: Visibility,
-        boundVisibility: Visibility,
+        targetVisibility: KaSymbolVisibility,
+        boundVisibility: KaSymbolVisibility,
         protectedAllowed: Boolean,
         modCommandActions: MutableList<ChangeVisibilityModCommandAction>
     ) {
         val possibleVisibilities = when (targetVisibility) {
-            Visibilities.Protected -> if (protectedAllowed) listOf(boundVisibility, Visibilities.Protected) else listOf(boundVisibility)
-            Visibilities.Internal -> listOf(boundVisibility, Visibilities.Internal)
+            KaSymbolVisibility.PROTECTED -> if (protectedAllowed) listOf(boundVisibility, KaSymbolVisibility.PROTECTED) else listOf(boundVisibility)
+            KaSymbolVisibility.INTERNAL -> listOf(boundVisibility, KaSymbolVisibility.INTERNAL)
             boundVisibility -> listOf(boundVisibility)
             else -> listOf()
         }
@@ -391,13 +407,13 @@ internal object ChangeVisibilityFixFactories {
     private fun createFixToTargetVisibility(
         symbol: KaSymbol,
         declaration: KtDeclaration,
-        visibility: Visibility
+        visibility: KaSymbolVisibility
     ): ChangeVisibilityModCommandAction? {
         val available: Boolean = when (visibility) {
-            Visibilities.Private -> declaration.canBePrivate()
-            Visibilities.Internal -> declaration.canBeInternal()
-            Visibilities.Protected -> declaration.canBeProtected()
-            Visibilities.Public -> declaration.canBePublic() && declaration.visibilityModifierType() != KtTokens.DEFAULT_VISIBILITY_KEYWORD
+            KaSymbolVisibility.PRIVATE -> declaration.canBePrivate()
+            KaSymbolVisibility.INTERNAL -> declaration.canBeInternal()
+            KaSymbolVisibility.PROTECTED -> declaration.canBeProtected()
+            KaSymbolVisibility.PUBLIC -> declaration.canBePublic() && declaration.visibilityModifierType() != KtTokens.DEFAULT_VISIBILITY_KEYWORD
             else -> false
         }
 
@@ -405,10 +421,10 @@ internal object ChangeVisibilityFixFactories {
         val name = declaration.asDisplayableName(symbol) ?: return null
 
         return when (visibility) {
-            Visibilities.Private -> ChangeToPrivateModCommandAction(declaration, name)
-            Visibilities.Internal -> ChangeToInternalModCommandAction(declaration, name)
-            Visibilities.Protected -> ChangeToProtectedModCommandAction(declaration, name)
-            Visibilities.Public -> ChangeToPublicModCommandAction(
+            KaSymbolVisibility.PRIVATE -> ChangeToPrivateModCommandAction(declaration, name)
+            KaSymbolVisibility.INTERNAL -> ChangeToInternalModCommandAction(declaration, name)
+            KaSymbolVisibility.PROTECTED -> ChangeToProtectedModCommandAction(declaration, name)
+            KaSymbolVisibility.PUBLIC -> ChangeToPublicModCommandAction(
                 declaration,
                 name,
                 forceUsingExplicitModifier = (declaration as? KtNamedDeclaration)?.hasModifier(KtTokens.OVERRIDE_KEYWORD) == true
