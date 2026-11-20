@@ -26,10 +26,12 @@ dist_plugin_descriptor(
         "frontend": [
             "intellij.terminal.backend",
             "intellij.terminal.completion.ml",
+            "intellij.terminal.backend.vcs",
         ],
     },
     module_descriptors = [
         "@community//libraries/completion-ranking-sh:resources/intellij.libraries.completion.ranking.sh.xml",
+        "@community//plugins/terminal/backend/vcs:resources/intellij.terminal.backend.vcs.xml",
         "@community//plugins/terminal/backend:resources/intellij.terminal.backend.xml",
         "@community//plugins/terminal/cloud:resources/intellij.terminal.cloud.xml",
         "@community//plugins/terminal/completion-ml:resources/intellij.terminal.completion.ml.xml",

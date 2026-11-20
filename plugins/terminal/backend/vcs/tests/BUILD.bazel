@@ -1,0 +1,41 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@community//build:tests-options.bzl", "jps_test")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+
+jps_test(
+    name = "tests_test",
+    tags = ["community-aggregator"],
+    runtime_deps = [":tests_test_lib"],
+)
+### skip generation section `test intellij.terminal.backend.vcs.tests`
+
+### auto-generated section `build intellij.terminal.backend.vcs.tests` start
+jvm_library(
+    name = "tests_test_lib",
+    testonly = True,
+    srcs = glob(
+        [
+            "testSrc/**/*.kt",
+            "testSrc/**/*.java",
+            "testSrc/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    associates = ["//plugins/terminal/backend/vcs"],
+    visibility = ["//visibility:public"],
+    deps = [
+        # do not sort,
+        "@lib//:kotlin-stdlib",
+        "//libraries/junit6",
+        "//libraries/assertj-core",
+    ],
+)
+### auto-generated section `build intellij.terminal.backend.vcs.tests` end
+
+### auto-generated section `iml intellij.terminal.backend.vcs.tests` start
+jps_module(
+    name = "intellij.terminal.backend.vcs.tests",
+    resources = False,
+    target = "tests_test_lib",
+)
+### auto-generated section `iml intellij.terminal.backend.vcs.tests` end

@@ -1,0 +1,54 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
+
+### auto-generated section `dev intellij.terminal.backend.vcs` start
+content_module_jar(module = ":vcs")
+### auto-generated section `dev intellij.terminal.backend.vcs` end
+
+### auto-generated section `build intellij.terminal.backend.vcs` start
+jvm_library(
+    name = "vcs",
+    srcs = glob(
+        [
+            "src/**/*.kt",
+            "src/**/*.java",
+            "src/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    module_name = "intellij.terminal.backend.vcs",
+    resource_strip_prefix = "resources",
+    resources = glob(
+        ["resources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    runtime_deps = ["//platform/backend"],
+    deps = [
+        # do not sort,
+        "//plugins/terminal",
+        "//plugins/terminal/backend",
+        "//platform/core-api:core",
+        "//platform/util",
+        "//platform/projectModel-api:projectModel",
+        "//platform/consoleView",
+        "//platform/vcs-api/vcs-api-core:vcs-core",
+        "//platform/vcs-api/shared",
+        "//platform/vcs-impl/shared",
+        "//platform/vcs-log/api:vcs-log",
+        "//platform/vcs-log/impl",
+        "//libraries/kotlinx/coroutines/core",
+        "//libraries/jetbrains/annotations",
+        "@lib//:kotlin-stdlib",
+        "//platform/ide-core",
+    ],
+)
+### auto-generated section `build intellij.terminal.backend.vcs` end
+
+### auto-generated section `iml intellij.terminal.backend.vcs` start
+jps_module(
+    name = "intellij.terminal.backend.vcs",
+    descriptors = ["resources/intellij.terminal.backend.vcs.xml"],
+    target = "vcs",
+)
+### auto-generated section `iml intellij.terminal.backend.vcs` end

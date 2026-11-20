@@ -420,6 +420,7 @@ intellij.statisticsIdeTests.aggregator
 intellij.statisticsIdeTests.schemeGenerationDevServer
 intellij.statsCollector.tests
 intellij.tasks.tests
+intellij.terminal.backend.vcs.tests
 intellij.terminal.completion.tests
 intellij.terminal.emulator.tests
 intellij.terminal.tests

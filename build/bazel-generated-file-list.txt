@@ -2029,6 +2029,8 @@ plugins/tasks/tests/live intellij.tasks.tests.live
 plugins/tasks/tests/vcs intellij.tasks.tests.vcs
 plugins/terminal intellij.terminal
 plugins/terminal/backend intellij.terminal.backend
+plugins/terminal/backend/vcs intellij.terminal.backend.vcs
+plugins/terminal/backend/vcs/tests intellij.terminal.backend.vcs.tests
 plugins/terminal/cloud intellij.terminal.cloud
 plugins/terminal/completion intellij.terminal.completion intellij.terminal.completion.tests
 plugins/terminal/completion-ml intellij.terminal.completion.ml

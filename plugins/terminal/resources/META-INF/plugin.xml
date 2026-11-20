@@ -107,6 +107,7 @@
     <module name="intellij.terminal.completion" loading="embedded"/>
     <module name="intellij.terminal.completion.ml"/>
     <module name="intellij.terminal.agentsProvider"/>
+    <module name="intellij.terminal.backend.vcs"/>
   </content>
   <content>
     <module name="intellij.libraries.completion.ranking.sh"/>

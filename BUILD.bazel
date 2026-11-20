@@ -547,6 +547,7 @@ jvm_library(
         "//tools/intellij.tools.ide.starter.junit5:ide-starter-junit5",
         "//platform/build-scripts/product-dsl",
         "//plugins/terminal/tests:tests_test_lib",
+        "//plugins/terminal/backend/vcs/tests:tests_test_lib",
         "//plugins/git4idea/terminal",
         "//plugins/editor-tab-grouping:editorTabGrouping-tests_test_lib",
         "//platform/instanceContainer:instanceContainer-tests_test_lib",

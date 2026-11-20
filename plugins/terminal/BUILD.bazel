@@ -23,6 +23,7 @@ dist_plugin(
         "intellij.terminal.sh": "//plugins/terminal/sh",
         "intellij.terminal.completion": "//plugins/terminal/completion",
         "intellij.terminal.completion.ml": "//plugins/terminal/completion-ml",
+        "intellij.terminal.backend.vcs": "//plugins/terminal/backend/vcs",
         "intellij.libraries.completion.ranking.sh": "//libraries/completion-ranking-sh",
         "intellij.terminal.libraries.completionDbWithExtensions": "//plugins/terminal/libraries:libraries-completionDbWithExtensions",
     },
@@ -47,6 +48,7 @@ dist_complex_plugin(
         "//plugins/terminal/cloud:cloud_content_module_jar",
         "//plugins/terminal/sh:sh_content_module_jar",
         "//plugins/terminal/completion-ml:completion-ml_content_module_jar",
+        "//plugins/terminal/backend/vcs:vcs_content_module_jar",
     ],
     libraries = {
         "@lib//:terminal-completion-terminal-completion-spec": "@lib//:terminal-completion-terminal-completion-spec",

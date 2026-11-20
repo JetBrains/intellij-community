@@ -45,6 +45,9 @@
             "module": "intellij.terminal.completion.ml"
         },
         {
+            "module": "intellij.terminal.backend.vcs"
+        },
+        {
             "destination": "lib/modules/intellij.libraries.completion.ranking.sh.jar",
             "recipe": {
                 "sources": [
