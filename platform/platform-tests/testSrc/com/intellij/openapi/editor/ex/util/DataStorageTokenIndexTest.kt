@@ -22,6 +22,16 @@ internal class DataStorageTokenIndexTest {
   }
 
   @Test
+  fun `the plain tier gives the index of the token type in the data`() {
+    assertIndexOfTokenTypeInTier(PlainTokenStorage())
+  }
+
+  @Test
+  fun `the stateful tier gives the index of the token type in the data`() {
+    assertIndexOfTokenTypeInTier(StatefulTokenStorage())
+  }
+
+  @Test
   fun `a subclass of a storage does not know the index`() {
     for (storage in listOf(object : ShortBasedStorage() {}, object : IntBasedStorage() {})) {
       val data = storage.packData(TOKEN_TYPE, 0, true)
@@ -68,6 +78,15 @@ internal class DataStorageTokenIndexTest {
       val tokenData = storage.packTokenData(TOKEN_TYPE, 0, restartable)
       assertThat(storage.unpackTokenIndex(tokenData)).isEqualTo(TOKEN_TYPE.registryIndex)
       assertThat(storage.unpackToken(tokenData)).isSameAs(TOKEN_TYPE)
+    }
+  }
+
+  private fun assertIndexOfTokenTypeInTier(storage: DataStorage) {
+    for (restartable in listOf(true, false)) {
+      val tokenData = storage.packTokenData(TOKEN_TYPE, 0, restartable)
+      assertThat(storage.unpackTokenIndex(tokenData)).isEqualTo(TOKEN_TYPE.registryIndex)
+      assertThat(storage.unpackToken(tokenData)).isSameAs(TOKEN_TYPE)
+      assertThat(storage.unpackTokenFromData(storage.packData(TOKEN_TYPE, 0, restartable))).isSameAs(TOKEN_TYPE)
     }
   }
 

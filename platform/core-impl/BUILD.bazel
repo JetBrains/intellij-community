@@ -108,6 +108,8 @@ jvm_library(
         "//platform/testFramework/junit5",
         "//platform/testFramework/common",
         "//libraries/kotlinx/coroutines/core",
+        "//libraries/assertj-core",
+        "//platform/testFramework/core",
     ],
 )
 ### auto-generated section `build intellij.platform.core.impl.tests` end
