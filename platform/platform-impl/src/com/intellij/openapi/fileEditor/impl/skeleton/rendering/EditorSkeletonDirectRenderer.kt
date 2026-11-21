@@ -5,6 +5,7 @@ import com.intellij.openapi.components.service
 import com.intellij.ui.paint.use
 import com.intellij.ui.scale.JBUIScale
 import com.intellij.util.ui.EDT
+import com.intellij.util.ui.GraphicsUtil
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.awaitCancellation
@@ -155,7 +156,7 @@ internal class EditorSkeletonDirectRenderer(private val frames: EditorSkeletonFr
     if (buffer.contentsLost()) {
       return
     }
-    val windowGraphics = target.window.graphics as? Graphics2D ?: return
+    val windowGraphics = GraphicsUtil.safelyGetGraphics(target.window) as? Graphics2D ?: return
     val drawn = windowGraphics.use { g ->
       g.clipRect(target.clip.x, target.clip.y, target.clip.width, target.clip.height)
       if (target.excluded.isNotEmpty()) {
