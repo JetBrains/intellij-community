@@ -5,6 +5,7 @@ import com.intellij.lang.Language
 import com.intellij.testFramework.junit5.TestApplication
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 
 /**
  * Checks the `int` index of [IElementType] and the deprecated `short` pair beside it.
@@ -29,6 +30,15 @@ internal class ElementTypeRegistryIndexTest {
       @Suppress("DEPRECATION")
       assertThat(IElementType.find(type.registryIndex.toShort())).isSameAs(type)
     }
+  }
+
+  @Test
+  fun findShortReadsItsArgumentUnsigned() {
+    val e = assertThrows<IndexOutOfBoundsException> {
+      @Suppress("DEPRECATION")
+      IElementType.find((-1).toShort())
+    }
+    assertThat(e.message).contains("65535")
   }
 
   @Test

@@ -165,6 +165,7 @@ public class IElementType {
    * @return the element type index.
    * @deprecated Use {@link #getRegistryIndex()}.
    * This method returns the low 16 bits of the index, so a type at index 32 768 or above gives a negative value.
+   * {@link #find(short)} reads such a value as unsigned, so the pair round-trips up to index 65 535.
    */
   @Deprecated
   public final short getIndex() {
@@ -234,10 +235,13 @@ public class IElementType {
    * @return the element type at the specified index.
    * @throws IndexOutOfBoundsException if the index is out of registered elements' range.
    * @deprecated Use {@link #find(int)}.
+   * This method reads {@code idx} as an unsigned 16-bit value,
+   * so the value that {@link #getIndex()} gives for a type up to index 65 535 finds that type.
+   * For a higher index use {@link #find(int)}.
    */
   @Deprecated
   public static @NotNull IElementType find(short idx) {
-    return find((int)idx);
+    return find(idx & 0xFFFF);
   }
 
   /**
