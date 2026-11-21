@@ -51,7 +51,12 @@ public class IElementType {
   public static final Predicate TRUE = type -> true;
 
   public static final int FIRST_TOKEN_INDEX = 1;
-  private static final short MAX_INDEXED_TYPES = 15000;
+  /**
+   * The count at which the registry logs one error with the counts by language.
+   * No plugin set reaches it.
+   * It catches a registration leak, such as a plugin that creates element types in a loop.
+   */
+  private static final int MAX_INDEXED_TYPES = 200_000;
 
   private static int size; // guarded by lock
   private static volatile IElementType @NotNull [] ourRegistry = EMPTY_ARRAY; // writes are guarded by lock
@@ -73,6 +78,19 @@ public class IElementType {
       ourRegistry = types;
       size = ContainerUtil.skipNulls(Arrays.asList(ourRegistry)).size();
       return oldRegistry;
+    }
+  }
+
+  /**
+   * Runs {@code action} under the lock of the registry.
+   * The calling thread can register types in {@code action}.
+   * Another thread that registers a type waits until {@code action} ends.
+   */
+  @ApiStatus.Internal
+  @VisibleForTesting
+  public static void withRegistryLock(@NotNull Runnable action) {
+    synchronized (lock) {
+      action.run();
     }
   }
 
@@ -127,10 +145,6 @@ public class IElementType {
     myLanguage = language == null ? Language.ANY : language;
     if (register) {
       synchronized (lock) {
-        if (size == Short.MAX_VALUE) {
-          throw TooManyElementTypesException.outOfShortRange();
-        }
-
         //noinspection AssignmentToStaticFieldFromInstanceMethod
         myIndex = size++;
 
@@ -238,6 +252,7 @@ public class IElementType {
    * This method reads {@code idx} as an unsigned 16-bit value,
    * so the value that {@link #getIndex()} gives for a type up to index 65 535 finds that type.
    * For a higher index use {@link #find(int)}.
+   * With more than 65 535 types, {@code (short)-1} finds the type at 65 535, so {@code -1} does not mean "no type" here.
    */
   @Deprecated
   public static @NotNull IElementType find(short idx) {
@@ -358,11 +373,6 @@ public class IElementType {
       myAttachments = attachments;
     }
 
-    private TooManyElementTypesException(@NotNull String message) {
-      super(message, null, false, false);
-      myAttachments = Attachment.EMPTY_ARRAY;
-    }
-
     @Override
     public @NotNull Attachment @NotNull [] getAttachments() {
       return myAttachments;
@@ -380,8 +390,10 @@ public class IElementType {
       String first300ElementTypes = StringUtil.first(StringUtil.join(maxTypes, ", "), 300, true);
       String allElementTypes = StringUtil.join(maxTypes, ", ");
 
-      String errorMessage = "Too many element types registered. Out of (short) range. Most of element types (" + maxTypes.size() + ")" +
-                            " were registered for '" + maxLanguage + "': " + first300ElementTypes;
+      String errorMessage = "The registry holds " + MAX_INDEXED_TYPES + " element types. " +
+                            "This is a registration leak: a plugin creates element types in a loop, " +
+                            "or a language registers its types more than once. " +
+                            "Most of them (" + maxTypes.size() + ") belong to '" + maxLanguage + "': " + first300ElementTypes;
 
       String langDistributionText = byLang.entrySet().stream()
         .map(e -> e.getKey() + ": " + e.getValue().size())
@@ -392,10 +404,6 @@ public class IElementType {
       Attachment[] attachments = {langDistributionAttachment, allElementTypesAttachment};
 
       return new TooManyElementTypesException(errorMessage, cause, attachments);
-    }
-
-    static TooManyElementTypesException outOfShortRange() {
-      return new TooManyElementTypesException("Too many element types registered. Out of (short) range.");
     }
   }
 }

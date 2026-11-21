@@ -1,20 +1,33 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.psi.stubs
 
+import com.intellij.testFramework.common.ElementTypeRegistryTestUtil
+import com.intellij.testFramework.junit5.TestApplication
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
 /**
  * Checks that [StubList] keeps an element type index that does not fit 16 bits.
- * The tests use a raw index and no registered type.
  */
 @Suppress("SuspiciousPackagePrivateAccess")
+@TestApplication
 class StubListTypeIndexTest {
   @Test
   fun stubListKeepsAnIndexAbove65535() {
     val list = MaterialStubList(2)
     list.addStub(0, -1, 70_000)
     assertThat(list.getStubTypeIndex(0)).isEqualTo(70_000)
+  }
+
+  @Test
+  fun stubListResolvesAnIndexAbove65535() {
+    ElementTypeRegistryTestUtil.inRegistryWindow {
+      val type = ElementTypeRegistryTestUtil.registerUpTo(70_000)
+      val list = MaterialStubList(2)
+      list.addStub(0, -1, type.registryIndex)
+      assertThat(list.getStubElementType(0)).isSameAs(type)
+      assertThat(list.getStubTypeIndex(0)).isEqualTo(70_000)
+    }
   }
 
   @Test
