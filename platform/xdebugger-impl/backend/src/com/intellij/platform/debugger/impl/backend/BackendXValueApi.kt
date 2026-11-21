@@ -70,10 +70,9 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.future.await
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.jetbrains.concurrency.asCompletableFuture
+import org.jetbrains.concurrency.await
 import java.awt.Font
 import java.awt.event.MouseEvent
 import javax.swing.Icon
@@ -142,7 +141,8 @@ internal class BackendXValueApi : XValueApi {
 
   override suspend fun computeExpression(xValueId: XValueId): XExpressionDto? {
     val xValueModel = BackendXValueModel.findById(xValueId) ?: return null
-    val xExpression = xValueModel.xValue.calculateEvaluationExpression().asCompletableFuture().await() ?: return null
+    // `await` attaches an error handler, so a refused expression (e.g. Kotlin `<set-?>`) is not logged as an unhandled error
+    val xExpression = xValueModel.xValue.calculateEvaluationExpression().await() ?: return null
     return xExpression.toRpc()
   }
 
