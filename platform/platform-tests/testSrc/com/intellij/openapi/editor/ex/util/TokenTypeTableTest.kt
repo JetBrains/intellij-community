@@ -18,6 +18,12 @@ internal class TokenTypeTableTest {
   }
 
   @Test
+  fun `an index above the pages gives no value`() {
+    assertThat(TokenTypeTable.empty<String>().getByIndex(40_000)).isNull()
+    assertThat(TokenTypeTable.empty<String>().with(INDEXED, "value").getByIndex(40_000)).isNull()
+  }
+
+  @Test
   fun `a table with a value keeps the values of the old table`() {
     for (tokenType in listOf(INDEXED, WITHOUT_INDEX)) {
       val old = TokenTypeTable.empty<String>().with(OTHER_INDEXED, "other")

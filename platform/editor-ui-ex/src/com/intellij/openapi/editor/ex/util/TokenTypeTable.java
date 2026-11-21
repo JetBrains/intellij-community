@@ -4,18 +4,20 @@ package com.intellij.openapi.editor.ex.util;
 import com.intellij.psi.tree.IElementType;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Arrays;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * A table of one value for each token type. Any thread can call its methods without a lock.
  * A table keeps the values of the token types with an index that it had at its creation.
  * The tables that come from one {@link #empty()} table share the values of the token types without an index.
+ * <p>
+ * A table keeps one page of values for each 128 indices. The page array grows to the largest index that the table has a value for.
  */
 final class TokenTypeTable<T> {
   private static final int PAGE_SHIFT = 7;
   private static final int PAGE_SIZE = 1 << PAGE_SHIFT;
-  private static final int PAGE_COUNT = (Short.MAX_VALUE + 1) >> PAGE_SHIFT;
-  private static final Object[][] NO_PAGES = new Object[PAGE_COUNT][];
+  private static final Object[][] NO_PAGES = new Object[0][];
 
   private final Object[][] pages;
   private final ConcurrentHashMap<IElementType, Object> valuesOfTypesWithoutIndex;
@@ -47,10 +49,15 @@ final class TokenTypeTable<T> {
   /**
    * Returns the value of the token type with {@code index}, or {@code null} when the table has no value for it.
    * The {@code index} is not negative, see {@link IElementType#getRegistryIndex()}.
+   * An index above the pages of the table gives {@code null}.
    */
   @SuppressWarnings("unchecked")
   @Nullable T getByIndex(int index) {
-    Object[] page = pages[index >> PAGE_SHIFT];
+    int pageIndex = index >> PAGE_SHIFT;
+    if (pageIndex >= pages.length) {
+      return null;
+    }
+    Object[] page = pages[pageIndex];
     if (page == null) {
       return null;
     }
@@ -66,11 +73,12 @@ final class TokenTypeTable<T> {
       valuesOfTypesWithoutIndex.put(tokenType, value);
       return this;
     }
-    Object[][] newPages = pages.clone();
-    Object[] page = newPages[index >> PAGE_SHIFT];
+    int pageIndex = index >> PAGE_SHIFT;
+    Object[][] newPages = pageIndex < pages.length ? pages.clone() : Arrays.copyOf(pages, pageIndex + 1);
+    Object[] page = newPages[pageIndex];
     Object[] newPage = page == null ? new Object[PAGE_SIZE] : page.clone();
     newPage[index & (PAGE_SIZE - 1)] = value;
-    newPages[index >> PAGE_SHIFT] = newPage;
+    newPages[pageIndex] = newPage;
     return new TokenTypeTable<>(newPages, valuesOfTypesWithoutIndex);
   }
 }
