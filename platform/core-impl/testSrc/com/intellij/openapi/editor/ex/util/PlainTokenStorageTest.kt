@@ -5,6 +5,7 @@ import com.intellij.lang.Language
 import com.intellij.psi.TokenType
 import com.intellij.psi.tree.IElementType
 import com.intellij.testFramework.LoggedErrorProcessor
+import com.intellij.testFramework.common.ElementTypeRegistryTestUtil
 import com.intellij.testFramework.junit5.TestApplication
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -79,6 +80,18 @@ internal class PlainTokenStorageTest {
       assertThat(storage.unpackToken(data)).isSameAs(TOKEN_TYPE)
       assertThat(storage.unpackTokenIndex(data)).isEqualTo(TOKEN_TYPE.registryIndex)
       assertThat(storage.unpackRestartable(data)).isEqualTo(restartable)
+    }
+  }
+
+  @Test
+  fun `a type above 32 767 comes back`() {
+    ElementTypeRegistryTestUtil.inRegistryWindow {
+      val tokenType = ElementTypeRegistryTestUtil.registerUpTo(40_000)
+      for (restartable in listOf(true, false)) {
+        val data = storage.packTokenData(tokenType, 0, restartable)
+        assertThat(storage.unpackToken(data)).isSameAs(tokenType)
+        assertThat(storage.unpackTokenIndex(data)).isEqualTo(40_000)
+      }
     }
   }
 

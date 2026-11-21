@@ -3,6 +3,9 @@ package com.intellij.openapi.editor.ex.util
 
 import com.intellij.lang.Language
 import com.intellij.psi.tree.IElementType
+import com.intellij.testFramework.LoggedErrorProcessor
+import com.intellij.testFramework.common.ElementTypeRegistryTestUtil
+import com.intellij.testFramework.junit5.TestApplication
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
@@ -10,6 +13,7 @@ import org.junit.jupiter.api.Test
  * Checks [DataStorage.unpackTokenIndex] and [DataStorage.unpackRestartable].
  */
 @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
+@TestApplication
 internal class DataStorageTokenIndexTest {
   @Test
   fun `the short storage gives the index of the token type in the data`() {
@@ -68,6 +72,24 @@ internal class DataStorageTokenIndexTest {
     val storage = ShortBasedStorage()
     assertThat(storage.unpackRestartable(storage.packData(TOKEN_TYPE, 0, false).toLong())).isFalse()
     assertThat(storage.unpackRestartable(storage.packData(TOKEN_TYPE, 0, true).toLong())).isTrue()
+  }
+
+  @Test
+  fun `the short storage logs no error for a type above 32 767`() {
+    ElementTypeRegistryTestUtil.inRegistryWindow {
+      val tokenType = ElementTypeRegistryTestUtil.registerUpTo(40_000)
+      val errors = mutableListOf<String>()
+      val processor = object : LoggedErrorProcessor() {
+        override fun processError(category: String, message: String, details: Array<String>, t: Throwable?): Set<Action> {
+          errors.add(t?.message ?: message)
+          return Action.NONE
+        }
+      }
+      LoggedErrorProcessor.executeWith(processor).use {
+        ShortBasedStorage().packData(tokenType, 0, true)
+      }
+      assertThat(errors).isEmpty()
+    }
   }
 
   private fun assertIndexOfTokenType(storage: DataStorage) {
