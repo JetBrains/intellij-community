@@ -119,7 +119,7 @@ class FileToolset : McpToolset {
     val fileEditorManager = project.serviceAsync<FileEditorManager>()
     val openFiles = fileEditorManager.openFiles
     val filePaths = openFiles.mapNotNull { projectDir.relativizeIfPossible(it) }
-    val activeFilePath = fileEditorManager.selectedEditor?.file?.toNioPathOrNull()?.let { projectDir.relativize(it).pathString }
+    val activeFilePath = fileEditorManager.selectedEditor?.file?.toNioPathOrNull()?.let { projectDir.relativizeIfPossible(it) }
     return OpenFilesInfo(activeFilePath = activeFilePath, openFiles = filePaths)
   }
 
