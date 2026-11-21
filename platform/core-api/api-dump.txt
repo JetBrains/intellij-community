@@ -3384,11 +3384,14 @@ com.intellij.psi.tree.ICompositeElementType
 com.intellij.psi.tree.ICustomParsingType
 - a:parse(java.lang.CharSequence,com.intellij.util.CharTable):com.intellij.lang.ASTNode
 c:com.intellij.psi.tree.IElementType
+- sf:FIRST_TOKEN_INDEX:I
 - sf:NULL_ELEMENT_TYPE:com.intellij.psi.tree.IElementType
 - s:enumerate(com.intellij.psi.tree.IElementType$Predicate):com.intellij.psi.tree.IElementType[]
+- s:find(I):com.intellij.psi.tree.IElementType
 - s:find(S):com.intellij.psi.tree.IElementType
 - f:getIndex():S
 - getLanguage():com.intellij.lang.Language
+- f:getRegistryIndex():I
 - hashCode():I
 - isLeftBound():Z
 com.intellij.psi.tree.IElementType$Predicate

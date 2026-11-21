@@ -2070,7 +2070,6 @@ a:com.intellij.psi.tree.CustomParsingType
 c:com.intellij.psi.tree.IElementType
 - sf:ARRAY_FACTORY:com.intellij.util.ArrayFactory
 - sf:EMPTY_ARRAY:com.intellij.psi.tree.IElementType[]
-- sf:FIRST_TOKEN_INDEX:S
 - sf:TRUE:com.intellij.psi.tree.IElementType$Predicate
 - <init>(java.lang.String,com.intellij.lang.Language):V
 - p:<init>(java.lang.String,com.intellij.lang.Language,Z):V

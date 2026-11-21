@@ -35,6 +35,7 @@ import java.util.stream.Stream;
  * Interface for token types returned from lexical analysis and for types
  * of nodes in the AST tree. All used element types are added to a registry which
  * can be enumerated or accessed by index.
+ * The registry gives each type an {@code int} index, see {@link #getRegistryIndex()}.
  *
  * @see com.intellij.lexer.Lexer#getTokenType()
  * @see com.intellij.lang.ASTNode#getElementType()
@@ -49,10 +50,10 @@ public class IElementType {
    */
   public static final Predicate TRUE = type -> true;
 
-  public static final short FIRST_TOKEN_INDEX = 1;
+  public static final int FIRST_TOKEN_INDEX = 1;
   private static final short MAX_INDEXED_TYPES = 15000;
 
-  private static short size; // guarded by lock
+  private static int size; // guarded by lock
   private static volatile IElementType @NotNull [] ourRegistry = EMPTY_ARRAY; // writes are guarded by lock
   private static final @NonNls Object lock = ObjectUtils.sentinel("registry lock");
   public static final IElementType NULL_ELEMENT_TYPE = new IElementType("NULL_ELEMENT_TYPE", Language.ANY, false);
@@ -70,7 +71,7 @@ public class IElementType {
     synchronized (lock) {
       IElementType[] oldRegistry = ourRegistry;
       ourRegistry = types;
-      size = (short)ContainerUtil.skipNulls(Arrays.asList(ourRegistry)).size();
+      size = ContainerUtil.skipNulls(Arrays.asList(ourRegistry)).size();
       return oldRegistry;
     }
   }
@@ -98,7 +99,7 @@ public class IElementType {
     }
   }
 
-  private final short myIndex;
+  private final int myIndex;
   private final @NonNls @NotNull String myDebugName;
   private final @NotNull Language myLanguage;
 
@@ -162,8 +163,22 @@ public class IElementType {
    * types.
    *
    * @return the element type index.
+   * @deprecated Use {@link #getRegistryIndex()}.
+   * This method returns the low 16 bits of the index, so a type at index 32 768 or above gives a negative value.
    */
+  @Deprecated
   public final short getIndex() {
+    return (short)myIndex;
+  }
+
+  /**
+   * Returns the index of this type in the registry of all registered element types.
+   * The index is an {@code int}.
+   * It is {@code -1} for a type that was created without registration,
+   * see {@link #IElementType(String, Language, boolean)}.
+   * The index is stable for the life of the JVM and differs between two JVMs, so do not persist it.
+   */
+  public final int getRegistryIndex() {
     return myIndex;
   }
 
@@ -218,8 +233,22 @@ public class IElementType {
    * @param idx the index for which the element type should be returned.
    * @return the element type at the specified index.
    * @throws IndexOutOfBoundsException if the index is out of registered elements' range.
+   * @deprecated Use {@link #find(int)}.
    */
+  @Deprecated
   public static @NotNull IElementType find(short idx) {
+    return find((int)idx);
+  }
+
+  /**
+   * Returns the element type registered at the specified index.
+   * Use {@link #getRegistryIndex()} to get the index of a type.
+   *
+   * @param idx the index for which the element type should be returned.
+   * @return the element type at the specified index.
+   * @throws IndexOutOfBoundsException if the index is out of registered elements' range.
+   */
+  public static @NotNull IElementType find(int idx) {
     // volatile read; array always grows, never shrinks, never overwritten
     IElementType type = ourRegistry[idx];
     if (type instanceof TombstoneElementType) {
@@ -242,7 +271,7 @@ public class IElementType {
   }
 
   @ApiStatus.Internal
-  public static short getAllocatedTypesCount() {
+  public static int getAllocatedTypesCount() {
     synchronized (lock) {
       return size;
     }
