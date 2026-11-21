@@ -30,6 +30,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.assertj.core.api.Assertions.assertThat
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.plugins.terminal.JBTerminalSystemSettingsProvider
 import org.jetbrains.plugins.terminal.TerminalEmulatorType
 import org.jetbrains.plugins.terminal.session.impl.TerminalSession
@@ -55,8 +56,11 @@ import kotlin.time.Duration.Companion.seconds
  *
  * [emulatorType] selects the VT emulator ([TerminalEmulatorType.JediTerm] or [TerminalEmulatorType.Ghostty])
  * driving the session.
+ *
+ * Other terminal test modules use the fixture too, so it is public.
  */
-internal class TerminalViewFixture(private val project: Project, emulatorType: TerminalEmulatorType) : AutoCloseable {
+@ApiStatus.Internal
+class TerminalViewFixture(private val project: Project, emulatorType: TerminalEmulatorType) : AutoCloseable {
   private val scope = terminalProjectScope(project).childScope("TerminalViewFixture")
 
   val session: TerminalSession
@@ -278,7 +282,7 @@ internal class TerminalViewFixture(private val project: Project, emulatorType: T
 
   /** Like [awaitOutputModelState], but the condition is that [model] renders as [pattern]. */
   @Suppress("unused") // part of the fixture's contract; no current caller needs a styled/hyperlink pattern yet.
-  suspend fun awaitOutputModelMatches(
+  internal suspend fun awaitOutputModelMatches(
     pattern: TerminalOutputPattern,
     model: TerminalOutputModel = view.activeOutputModel(),
     timeout: Duration = 10.seconds,
