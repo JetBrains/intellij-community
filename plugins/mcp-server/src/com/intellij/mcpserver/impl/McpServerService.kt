@@ -27,6 +27,7 @@ import com.intellij.mcpserver.stdio.IJ_MCP_SERVER_PROJECT_PATH
 import com.intellij.mcpserver.toolsets.general.ROUTER_TOOL_NAME
 import com.intellij.mcpserver.toolwindow.TransportType
 import com.intellij.mcpserver.util.enableIfNotExplicitlyDisabled
+import com.intellij.mcpserver.util.notifyUnauthorizedMcpRequest
 import com.intellij.notification.NotificationGroupManager
 import com.intellij.notification.NotificationType
 import com.intellij.openapi.application.ApplicationInfo
@@ -46,12 +47,14 @@ import com.intellij.util.asDisposable
 import com.intellij.util.concurrency.ThreadingAssertions
 import com.intellij.util.concurrency.annotations.RequiresBackgroundThread
 import com.intellij.util.io.delete
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.call
 import io.ktor.server.cio.CIO
 import io.ktor.server.cio.CIOApplicationEngine
 import io.ktor.server.engine.EmbeddedServer
 import io.ktor.server.engine.embeddedServer
+import io.ktor.server.request.uri
 import io.ktor.server.response.respond
 import io.modelcontextprotocol.kotlin.sdk.server.Server
 import io.modelcontextprotocol.kotlin.sdk.server.ServerOptions
@@ -259,7 +262,11 @@ open class McpServerService(val cs: CoroutineScope) {
   // Declared before [server]: the start of the global server reads the token file.
   @get:ApiStatus.Internal
   val globalAuthTokenFile: Path = PathManager.getConfigDir().resolve("global_mcp_server_token.txt")
-  internal val globalToken: String by lazy { getGlobalToken() }
+
+  // Every request compares its header against this value, so [updateGlobalAuthToken] takes effect without a restart.
+  @Volatile
+  internal var globalToken: String = getGlobalToken()
+    private set
 
   private val server = MutableStateFlow(startGlobalServerIfEnabled())
 
@@ -325,6 +332,26 @@ open class McpServerService(val cs: CoroutineScope) {
   fun getGlobalAuthToken(): Pair<String, String> {
     return IJ_MCP_AUTH_TOKEN to globalToken
   }
+
+  /**
+   * Replaces the token of the global server and stores it in [globalAuthTokenFile]. Requests that arrive after this
+   * call are checked against the new value, so no server restart is needed. Clients configured before the change
+   * keep the old token and have to be reconfigured.
+   */
+  @ApiStatus.Internal
+  fun updateGlobalAuthToken(newToken: String) {
+    // The token travels in HTTP headers and JSON client configs, so anything outside printable ASCII breaks clients.
+    require(newToken.isNotEmpty() && newToken.all { it.code in 33..126 }) {
+      "The MCP server token must be printable ASCII characters without spaces"
+    }
+    val path = globalAuthTokenFile
+    path.parent.createDirectories()
+    path.writeText(newToken)
+    setPermissionsToOwnerOnly(path)
+    globalToken = newToken
+    logger.trace("Global MCP server token updated in ${path}")
+  }
+
   /**
    * Starts an isolated MCP on a separate port that doesn't interfere with the main MCP server,
    * thus it can be used even if the main MCP server is enabled by a user.
@@ -560,6 +587,11 @@ open class McpServerService(val cs: CoroutineScope) {
           // normal string comparison
           if (!MessageDigest.isEqual(authToken?.toByteArray(), globalToken.toByteArray())) {
             call.respond(HttpStatusCode.Unauthorized, McpServerBundle.message("mcp.server.global.auth.token.invalid", IJ_MCP_AUTH_TOKEN))
+            logger.warn("Rejected an unauthorized MCP request to ${call.request.uri} " +
+                        "(user agent: ${call.request.headers[HttpHeaders.UserAgent]})")
+            cs.launch {
+              notifyUnauthorizedMcpRequest(resolvedPort)
+            }
             finish()
             return@prePhase
           }
