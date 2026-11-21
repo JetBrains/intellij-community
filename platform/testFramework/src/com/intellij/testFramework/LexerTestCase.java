@@ -6,7 +6,7 @@ import com.intellij.lexer.Lexer;
 import com.intellij.lexer.LexerPosition;
 import com.intellij.lexer.RestartableLexer;
 import com.intellij.openapi.editor.ex.util.DataStorage;
-import com.intellij.openapi.editor.ex.util.IntBasedStorage;
+import com.intellij.openapi.editor.ex.util.StatefulTokenStorage;
 import com.intellij.openapi.editor.highlighter.HighlighterIterator;
 import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.openapi.util.text.StringUtil;
@@ -133,13 +133,12 @@ public abstract class LexerTestCase extends UsefulTestCase {
 
   /**
    * Returns the storage in which the editor highlighter keeps the states of the lexer.
-   * The default is {@link IntBasedStorage}, the storage of {@code LexerEditorHighlighter} for a {@link RestartableLexer}.
+   * The default is {@link StatefulTokenStorage}, the storage of {@code LexerEditorHighlighter} for a {@link RestartableLexer}.
    * Override this function when the highlighter of the lexer has its own storage.
    * Return {@code null} to skip the check of the states in {@link #checkCorrectRestart(String)}.
    */
-  @SuppressWarnings("deprecation")
   protected @Nullable DataStorage createHighlighterStorage() {
-    return new IntBasedStorage();
+    return new StatefulTokenStorage();
   }
 
   /**

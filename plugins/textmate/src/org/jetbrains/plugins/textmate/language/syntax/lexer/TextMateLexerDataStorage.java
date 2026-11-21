@@ -14,9 +14,8 @@ import java.util.List;
  * Stores one int per segment: the interned {@link TextMateElementType} in the low 16 bits and the lexer
  * state in the high 16 bits.
  * <p>
- * {@link com.intellij.openapi.editor.ex.util.IntBasedStorage} has the same layout, and the array itself is
- * shared through {@link IntArrayDataStorage}, but the packing cannot be shared. The platform storage packs
- * {@link IElementType#getRegistryIndex()}, which is -1 for the unregistered {@link TextMateElementType}. The state
+ * The array is shared through {@link IntArrayDataStorage}, but the packing of the platform storages cannot be
+ * shared. They pack {@link IElementType#getRegistryIndex()}, which is -1 for the unregistered {@link TextMateElementType}. The state
  * must be stored, because {@link TextMateHighlightingLexer} is a {@link com.intellij.lexer.RestartableLexer}:
  * the state names the rule stack to restart the line with.
  * <p>

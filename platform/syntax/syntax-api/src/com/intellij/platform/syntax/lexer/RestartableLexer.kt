@@ -11,9 +11,9 @@ import org.jetbrains.annotations.ApiStatus
  * When a lexer needs more data than the state to restart, it can read the preceding tokens with the [TokenIterator]
  * of the extended [start].
  *
- * The default storage of the editor highlighter keeps only 16 bits of a state, so a state must be in the `Short` range,
- * `-32768..32767`. The highlighter truncates a state out of this range and then restarts the lexer in a wrong state.
- * A highlighter with its own data storage can have a different range.
+ * The default storage of the editor highlighter keeps the full `Int` state.
+ * A highlighter with its own data storage can keep fewer bits.
+ * Then the highlighter truncates a state out of its range and restarts the lexer in a wrong state.
  *
  * This is the analogue of `com.intellij.lexer.RestartableLexer`.
  */

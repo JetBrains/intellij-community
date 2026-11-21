@@ -22,6 +22,10 @@ class LexerTestFixtureTest {
   private val absoluteFixture by lexerFixture(IdeaTestExecutionPolicy.getHomePathWithPolicy() + "/lexer/data") { WordLexer() }
   private val negativeStateFixture by lexerFixture("lexer/data") { WordLexer(state = -1) }
   private val wideStateFixture by lexerFixture("lexer/data") { WordLexer(state = 0x8000) }
+  @Suppress("DEPRECATION")
+  private val intStorageFixture by lexerFixture("lexer/data", highlighterStorageFactory = { IntBasedStorage() }) {
+    WordLexer(state = 0x8000)
+  }
   private val customStorageFixture by lexerFixture("lexer/data", highlighterStorageFactory = { UnsignedStateStorage() }) {
     WordLexer(state = 0x8000)
   }
@@ -70,9 +74,14 @@ class LexerTestFixtureTest {
   }
 
   @Test
+  fun testStateOutOfShortRangeInDefaultStorage() {
+    wideStateFixture.doTest("ab cd", WORD_SPACE_WORD)
+  }
+
+  @Test
   fun testStateOutOfShortRange() {
     val error = assertThrows<AssertionError> {
-      wideStateFixture.doTest("ab cd", WORD_SPACE_WORD)
+      intStorageFixture.doTest("ab cd", WORD_SPACE_WORD)
     }
     assertTrue(error.message!!.startsWith("The state 0x00008000 (32768) at offset 0 changes to 0xFFFF8000 (-32768)")) { error.message }
     assertTrue(error.message!!.contains("highlighterStorageFactory")) { error.message }

@@ -10313,7 +10313,7 @@ kotlin.jvm.internal.ArrayIteratorsKt
 kotlin.text.CharsKt
 kotlinx.serialization.json.JsonElement
 com.intellij.platform.syntax.util.lexer.FlexLexer
-com.intellij.openapi.editor.ex.util.ShortBasedStorage
+com.intellij.openapi.editor.ex.util.PlainTokenStorage
 com.intellij.workspaceModel.core.fileIndex.impl.ModuleContentOrSourceRootData
 com.intellij.workspaceModel.core.fileIndex.impl.MultipleWorkspaceFileSets
 kotlin.sequences.SequencesKt___SequencesKt$flatMap$2

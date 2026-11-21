@@ -34,7 +34,7 @@ internal class TokenProcessorLegacyBridgeTest {
 
     val (data, tokenType) = calls.single()
     @Suppress("DEPRECATION")
-    val expected = SegmentArrayWithData(ShortBasedStorage()).packData(tokenType, 0, true)
+    val expected = SegmentArrayWithData(PlainTokenStorage()).packData(tokenType, 0, true)
     assertThat(data).isEqualTo(expected)
     assertThat(highlighter.createIterator(0).tokenType).isSameAs(tokenType)
   }
@@ -55,8 +55,7 @@ internal class TokenProcessorLegacyBridgeTest {
     highlighter.setText("text")
 
     val (data, tokenType) = calls.single()
-    @Suppress("DEPRECATION")
-    val expected = SegmentArrayWithData(ShortBasedStorage()).packTokenData(tokenType, 0, true)
+    val expected = SegmentArrayWithData(PlainTokenStorage()).packTokenData(tokenType, 0, true)
     assertThat(data).isEqualTo(expected)
     assertThat(highlighter.createIterator(0).tokenType).isSameAs(tokenType)
   }
@@ -68,8 +67,7 @@ internal class TokenProcessorLegacyBridgeTest {
     highlighter.setText("text")
 
     val (data, tokenType) = calls.single()
-    @Suppress("DEPRECATION")
-    val expected = SegmentArrayWithData(ShortBasedStorage()).packTokenData(tokenType, 0, true)
+    val expected = SegmentArrayWithData(PlainTokenStorage()).packTokenData(tokenType, 0, true)
     assertThat(data).isEqualTo(expected)
     assertThat(highlighter.createIterator(0).tokenType).isSameAs(tokenType)
   }

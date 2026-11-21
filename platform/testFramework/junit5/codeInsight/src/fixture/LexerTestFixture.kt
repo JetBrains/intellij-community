@@ -6,7 +6,7 @@ import com.intellij.lexer.Lexer
 import com.intellij.lexer.LexerPosition
 import com.intellij.lexer.RestartableLexer
 import com.intellij.openapi.editor.ex.util.DataStorage
-import com.intellij.openapi.editor.ex.util.IntBasedStorage
+import com.intellij.openapi.editor.ex.util.StatefulTokenStorage
 import com.intellij.openapi.editor.highlighter.HighlighterIterator
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.psi.tree.IElementType
@@ -276,7 +276,7 @@ internal const val PASS_STORAGE_HINT: String = "pass its factory as the highligh
  * The trim is the same as Java `String.trim`. It removes each char up to U+0020 at both ends.
  * When [checkRestart] is `false`, [LexerTestFixture.doTest] does not call [LexerTestFixture.checkCorrectRestart].
  * [highlighterStorageFactory] creates the storage in which the editor highlighter keeps the states of a [RestartableLexer].
- * The default is [IntBasedStorage], the storage of `LexerEditorHighlighter` for a [RestartableLexer].
+ * The default is [StatefulTokenStorage], the storage of `LexerEditorHighlighter` for a [RestartableLexer].
  * Pass the factory of its own storage when the highlighter of the lexer has one.
  * Pass `null` to skip the check of the states in [LexerTestFixture.checkCorrectRestart].
  *
@@ -286,13 +286,12 @@ internal const val PASS_STORAGE_HINT: String = "pass its factory as the highligh
  */
 @TestOnly
 @JvmOverloads
-@Suppress("DEPRECATION")
 fun lexerFixture(
   dirPath: String,
   expectedFileExtension: String = ".txt",
   trimTestData: Boolean = true,
   checkRestart: Boolean = true,
-  highlighterStorageFactory: Supplier<out DataStorage>? = Supplier { IntBasedStorage() },
+  highlighterStorageFactory: Supplier<out DataStorage>? = Supplier { StatefulTokenStorage() },
   lexerFactory: Supplier<out Lexer>,
 ): TestFixture<LexerTestFixture> = testFixture("lexerFixture") { context ->
   val fixture = LexerTestFixture(

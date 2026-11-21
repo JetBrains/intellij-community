@@ -251,12 +251,13 @@ public class LexerEditorHighlighter implements EditorHighlighter, PrioritizedDoc
   /**
    * Defines how to pack/unpack and store highlighting states.
    * <p>
-   * By default a editor highlighter uses {@link ShortBasedStorage} implementation which
-   * serializes information about element type to be highlighted with elements' indices ({@link IElementType#getIndex()})
-   * and deserializes ids back to {@link IElementType} using element types registry {@link IElementType#find(short)}.
+   * By default an editor highlighter uses {@link StatefulTokenStorage} for a {@link RestartableLexer} and {@link PlainTokenStorage}
+   * for every other lexer. Both storages keep the index of the token type ({@link IElementType#getRegistryIndex()}) and restore
+   * the type from the element type registry with {@link IElementType#find(int)}.
+   * {@link StatefulTokenStorage} also keeps the full lexer state.
    * <p>
    * If you need to store more information during syntax highlighting or
-   * if your element types cannot be restored from {@link IElementType#getIndex()},
+   * if your element types cannot be restored from {@link IElementType#getRegistryIndex()},
    * you can implement you own storage and override this method.
    * <p>
    * As an example, see {@link org.jetbrains.plugins.textmate.language.syntax.lexer.TextMateHighlightingLexer},
@@ -266,9 +267,8 @@ public class LexerEditorHighlighter implements EditorHighlighter, PrioritizedDoc
    *
    * @return data storage for highlighter states
    */
-  @SuppressWarnings("deprecation")
   protected @NotNull DataStorage createStorage() {
-    return myLexer instanceof RestartableLexer ? new IntBasedStorage() : new ShortBasedStorage();
+    return myLexer instanceof RestartableLexer ? new StatefulTokenStorage() : new PlainTokenStorage();
   }
 
   protected @NotNull SegmentArrayWithData createSegments() {
