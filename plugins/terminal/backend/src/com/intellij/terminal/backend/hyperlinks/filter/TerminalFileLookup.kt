@@ -91,7 +91,8 @@ class TerminalNioFileLookup : TerminalFileLookup {
 }
 
 /** Returns the NIO path, or `null` if the environment has no NIO file system. */
-private fun EelPath.asNioPathOrNull(): Path? {
+@ApiStatus.Internal
+fun EelPath.asNioPathOrNull(): Path? {
   return try {
     asNioPath()
   }
