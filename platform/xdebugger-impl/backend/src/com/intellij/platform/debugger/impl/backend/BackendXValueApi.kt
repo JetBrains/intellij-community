@@ -72,6 +72,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.concurrency.await
 import java.awt.Font
 import java.awt.event.MouseEvent
@@ -393,6 +394,15 @@ private sealed interface RawComputeChildrenEvent {
       return XValueComputeChildrenEvent.TooManyChildren(remaining, addNextChildrenCallbackHandler.setAddNextChildrenCallback(addNextChildren))
     }
   }
+}
+
+/**
+ * Computes the children of [container] in the scope of this value, so the value APIs know their ids. Used for a part of
+ * this value's children, e.g. array elements from an index.
+ */
+@ApiStatus.Internal
+fun BackendXValueModel.computeChildrenOf(container: XValueContainer): Flow<XValueComputeChildrenEvent> {
+  return computeContainerChildren(cs, container, session)
 }
 
 private fun computeChildrenInternal(containerId: XContainerId): Flow<XValueComputeChildrenEvent> {

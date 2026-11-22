@@ -202,6 +202,10 @@ public class ArrayRenderer extends NodeRendererImpl {
           if (!myForced) {
             builder.initChildrenArrayRenderer(this, arrayLength);
           }
+          if (START_INDEX >= arrayLength) {
+            builder.addChildren(Collections.emptyList(), true);
+            return;
+          }
 
           if (ENTRIES_LIMIT <= 0) {
             ENTRIES_LIMIT = 1;
@@ -211,6 +215,9 @@ public class ArrayRenderer extends NodeRendererImpl {
           AtomicBoolean hiddenNulls = new AtomicBoolean();
 
           addChunk(array, START_INDEX, Math.min(arrayLength - 1, END_INDEX), arrayLength, builder, evaluationContext, added, hiddenNulls);
+        }
+        else {
+          builder.addChildren(Collections.emptyList(), true);
         }
       });
   }

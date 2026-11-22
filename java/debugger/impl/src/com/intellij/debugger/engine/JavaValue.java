@@ -363,10 +363,21 @@ public class JavaValue extends XNamedValue implements NodeDescriptorProvider, XV
 
   @Override
   public void computeChildren(final @NotNull XCompositeNode node) {
-    computeChildren(-1, node);
+    computeChildren(-1, 0, node);
   }
 
-  private void computeChildren(int remainingElements, final @NotNull XCompositeNode node) {
+  /**
+   * Computes the children like {@link #computeChildren(XCompositeNode)}, but from the element {@code startIndex} when an
+   * {@link ArrayRenderer} builds them (an array, or a collection shown as its {@code toArray()}): one page, then
+   * {@link XCompositeNode#tooManyChildren}. A start at or past the end gives no children. Any other value computes its
+   * children from the first.
+   */
+  @ApiStatus.Internal
+  public void computeChildrenFrom(int startIndex, @NotNull XCompositeNode node) {
+    computeChildren(-1, Math.max(0, startIndex), node);
+  }
+
+  private void computeChildren(int remainingElements, int startIndex, final @NotNull XCompositeNode node) {
     myValueDescriptor.getInitFuture().thenRun(() -> {
       scheduleCommand(myEvaluationContext, node, new SuspendContextCommandImpl(myEvaluationContext.getSuspendContext()) {
         @Override
@@ -378,7 +389,7 @@ public class JavaValue extends XNamedValue implements NodeDescriptorProvider, XV
         public void contextAction(@NotNull SuspendContextImpl suspendContext) {
           myValueDescriptor.getChildrenRenderer(myEvaluationContext.getDebugProcess())
             .thenAccept(r -> {
-              r.buildChildren(myValueDescriptor.getValue(), new MyChildrenBuilder(remainingElements, node), myEvaluationContext);
+              r.buildChildren(myValueDescriptor.getValue(), new MyChildrenBuilder(remainingElements, startIndex, node), myEvaluationContext);
             });
         }
       });
@@ -387,10 +398,12 @@ public class JavaValue extends XNamedValue implements NodeDescriptorProvider, XV
 
   private class MyChildrenBuilder implements ChildrenBuilder {
     private final int remainingElements;
+    private final int startIndex;
     private final @NotNull XCompositeNode node;
 
-    MyChildrenBuilder(int remainingElements, @NotNull XCompositeNode node) {
+    MyChildrenBuilder(int remainingElements, int startIndex, @NotNull XCompositeNode node) {
       this.remainingElements = remainingElements;
+      this.startIndex = startIndex;
       this.node = node;
     }
 
@@ -411,7 +424,7 @@ public class JavaValue extends XNamedValue implements NodeDescriptorProvider, XV
 
     @Override
     public void initChildrenArrayRenderer(ArrayRenderer renderer, int arrayLength) {
-      renderer.START_INDEX = 0;
+      renderer.START_INDEX = startIndex;
       if (remainingElements >= 0) {
         renderer.START_INDEX = Math.max(0, arrayLength - remainingElements);
       }
@@ -458,7 +471,7 @@ public class JavaValue extends XNamedValue implements NodeDescriptorProvider, XV
 
     @Override
     public void tooManyChildren(int remaining) {
-      node.tooManyChildren(remaining, () -> computeChildren(remaining, node));
+      node.tooManyChildren(remaining, () -> computeChildren(remaining, 0, node));
     }
 
     @Override
