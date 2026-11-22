@@ -50,6 +50,7 @@ jvm_library(
     deps = [
         # do not sort,
         "//java/compiler/impl",
+        "//java/compiler/fragments",
         "//java/compiler/openapi:java-compiler",
         "//java/testFramework",
         "//java/openapi:java",

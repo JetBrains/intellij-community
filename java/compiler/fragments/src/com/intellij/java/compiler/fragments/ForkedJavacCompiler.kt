@@ -46,7 +46,12 @@ private val LOG = logger<ForkedJavacCompiler>()
  * The manager starts on the first [compile] call, in [workingDir], and lives until [stop]. The owner must call [stop] on dispose.
  */
 @ApiStatus.Internal
-class ForkedJavacCompiler(private val project: Project, private val workingDir: Supplier<File?>) {
+class ForkedJavacCompiler @JvmOverloads constructor(
+  private val project: Project,
+  // do not keep process alive in tests since every test expects all spawned processes to terminate in teardown
+  private val keepProcessAlive: Boolean = keepJavacAliveInTests || !ApplicationManager.getApplication().isUnitTestMode,
+  private val workingDir: Supplier<File?>,
+) {
   private val lock = Any()
 
   @Volatile
@@ -80,11 +85,16 @@ class ForkedJavacCompiler(private val project: Project, private val workingDir: 
 
     val javacManager = getOrStartManager()
     val paths = CompilationPaths.create(platformCp, classpath, upgradeModulePath, ModulePath.create(modulePath), sourcePath)
-    // do not keep process alive in tests since every test expects all spawned processes to terminate in teardown
-    val compiledOk = javacManager != null && javacManager.forkJavac(
-      javaHome, -1, emptyList(), options, paths, files, outs, diagnostic, outputCollector,
-      JavacCompilerTool(), CanceledStatus.NULL, !ApplicationManager.getApplication().isUnitTestMode
-    ).get()
+    // the javac process belongs to the manager, so its output readers must not become children of the first caller's job (e.g. the debugger's)
+    val result = javacManager?.let { m ->
+      resetThreadContext {
+        m.forkJavac(
+          javaHome, -1, emptyList(), options, paths, files, outs, diagnostic, outputCollector,
+          JavacCompilerTool(), CanceledStatus.NULL, keepProcessAlive
+        )
+      }
+    }
+    val compiledOk = result != null && result.get()
 
     if (!compiledOk) {
       val messages = diagnostic.diagnostics.map { d ->
@@ -101,12 +111,23 @@ class ForkedJavacCompiler(private val project: Project, private val workingDir: 
   }
 
   fun stop() {
-    val manager = synchronized(lock) {
+    detachManager()?.stop()
+  }
+
+  /** Stops like [stop], then waits for the javac processes of the stopped manager; returns `true` if all of them terminated. */
+  @TestOnly
+  fun stop(time: Long, unit: TimeUnit): Boolean {
+    val stopped = detachManager() ?: return true
+    stopped.stop()
+    return stopped.waitForAllProcessHandlers(time, unit)
+  }
+
+  private fun detachManager(): ExternalJavacManager? {
+    return synchronized(lock) {
       val current = manager
       manager = null
       current
     }
-    manager?.stop()
   }
 
   /** Returns `true` if all javac processes terminated. */
@@ -131,6 +152,14 @@ class ForkedJavacCompiler(private val project: Project, private val workingDir: 
       manager = started
       return started
     }
+  }
+
+  companion object {
+    /** Keeps the javac process alive in unit test mode too, as in production; read when a compiler is created. */
+    @TestOnly
+    @Volatile
+    @JvmStatic
+    var keepJavacAliveInTests: Boolean = false
   }
 }
 
