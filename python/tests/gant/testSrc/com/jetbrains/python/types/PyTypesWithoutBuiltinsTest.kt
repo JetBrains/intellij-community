@@ -19,6 +19,7 @@ import com.jetbrains.python.fixtures.findPythonInterpreterForTests
 import com.jetbrains.python.fixtures.setPythonInterpreterForTests
 import com.jetbrains.python.psi.PyStringLiteralExpression
 import com.jetbrains.python.psi.impl.PyBuiltinCache
+import com.jetbrains.python.psi.impl.PyGeneratorExpressionImpl
 import com.jetbrains.python.psi.impl.PyKeyValueExpressionImpl
 import com.jetbrains.python.psi.impl.PyMappingPatternImpl
 import com.jetbrains.python.psi.impl.PyNamedParameterImpl
@@ -211,6 +212,18 @@ class PyTypesWithoutBuiltinsTest : PyCodeInsightTestCase() {
       assertFalse(PyPostfixTemplateExpressionCondition.PyNumberExpression().value(literal))
     }
   }
+
+  @Test
+  @TestFor(issues = ["PY-92877"], classes = [PyGeneratorExpressionImpl::class])
+  fun `generator expression`() = test("""
+    def f(xs):
+        expr = (x for x in xs)
+    #   └ TYPE Generator[Unknown, Unknown, Unknown]
+    """.trimIndent(),
+    "typing.py" to """
+    class Generator: ...
+    """.trimIndent(),
+  )
 
   @Test
   @TestFor(classes = [PyTypeAliasStatementImpl::class])

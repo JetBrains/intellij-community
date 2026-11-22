@@ -30,8 +30,8 @@ public class PyGeneratorExpressionImpl extends PyComprehensionElementImpl implem
     final PyExpression resultExpr = getResultExpression();
     if (resultExpr != null) {
       return PyTypingTypeProvider.wrapInGeneratorType(getResultElementType(resultExpr, context), PyAnyType.getUnknown(),
-                                                             PyBuiltinCache.getInstance(this).getNoneType(),
-                                                             this);
+                                                      PyBuiltinCache.getInstance(this).getNoneTypeOrUnknown(),
+                                                      this);
     }
     return PyAnyType.getUnknown();
   }
