@@ -340,6 +340,10 @@ f:git4idea.push.GitSpecialRefRemoteBranch
 - getFullName():java.lang.String
 - getNameForLocalOperations():java.lang.String
 - getNameForRemoteOperations():java.lang.String
+f:git4idea.remote.GitRemoteUrlUtil
+- sf:getUriFromRemoteUrl(java.lang.String):java.net.URI
+- sf:isSshUrl(java.lang.String):Z
+- sf:removeProtocolPrefix(java.lang.String):java.lang.String
 f:git4idea.repo.GitRemote
 - java.lang.Comparable
 - sf:Companion:git4idea.repo.GitRemote$Companion

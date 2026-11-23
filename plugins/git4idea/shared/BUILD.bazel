@@ -45,6 +45,7 @@ jvm_library(
         "//platform/util/text-matching",
         "//platform/platform-impl/ui",
         "//platform/ide-core",
+        "//platform/ide-core-impl",
         "//platform/diagnostic/telemetry",
         "//libraries/opentelemetry",
         "//platform/vcs-api/shared",

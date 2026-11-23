@@ -258,10 +258,6 @@ f:git4idea.rebase.GitSquashedCommitsMessage
 - f:getSubject(java.lang.String):java.lang.String
 git4idea.remote.GitHttpAuthDataProvider
 - getPresentableErrorMessage(java.util.List):java.lang.String
-f:git4idea.remote.GitRemoteUrlUtil
-- sf:getUriFromRemoteUrl(java.lang.String):java.net.URI
-- sf:isSshUrl(java.lang.String):Z
-- sf:removeProtocolPrefix(java.lang.String):java.lang.String
 e:git4idea.repo.GitObjectFormat
 - java.lang.Enum
 - sf:Companion:git4idea.repo.GitObjectFormat$Companion

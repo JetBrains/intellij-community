@@ -3919,10 +3919,6 @@ f:git4idea.remote.GitRemoteUrlCoordinates
 - f:getRepository():git4idea.repo.GitRepository
 - getUrl():java.lang.String
 - hashCode():I
-f:git4idea.remote.GitRemoteUrlUtil
-- sf:INSTANCE:git4idea.remote.GitRemoteUrlUtil
-- sf:match(java.net.URI,java.lang.String):Z
-- sf:matchHost(java.net.URI,java.lang.String):Z
 a:git4idea.remote.GitRepositoryHostingService
 - com.intellij.dvcs.hosting.RepositoryHostingService
 - sf:EP_NAME:com.intellij.openapi.extensions.ExtensionPointName
