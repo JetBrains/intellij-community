@@ -17,7 +17,6 @@ import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
-import java.io.IOException
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.nio.file.Path
@@ -53,7 +52,7 @@ class EelLocalHttpApiTest {
         exchange.close()
       }
       val target = dir.resolve("missing.bin")
-      assertFailsWith<IOException> {
+      assertFailsWith<EelHttpApi.DownloadError> {
         localEel.http.download(target.asEelPath(), "${server.url}/missing").eelIt()
       }
     }
@@ -114,12 +113,25 @@ class EelLocalHttpApiTest {
     val target = dir.resolve("file.bin")
     // curl reads each of these as an `http` proxy, and the native implementation refuses them.
     for (url in listOf("127.0.0.1:3128", "socks://127.0.0.1:1080")) {
-      val error = assertFailsWith<IOException> {
+      val error = assertFailsWith<EelHttpApi.DownloadError> {
         localEel.http.download(target.asEelPath(), UNRESOLVED_ORIGIN_URL).proxy(EelHttpApi.Proxy.Custom(url)).eelIt()
       }
       // The target host does not resolve, so the download fails also without the scheme check.
       // The message proves that the check refused the URL before curl started.
       assertEquals(true, "must have one of the schemes" in error.message.orEmpty(), "Unexpected message: ${error.message}")
+    }
+  }
+
+  @Test
+  fun `the error of a bad proxy url holds no secret`(@TempDir dir: Path): Unit = timeoutRunBlocking {
+    val target = dir.resolve("file.bin")
+    // The port is not a number, so curl prints the whole proxy URL in its message.
+    val url = "http://user:topsecret@127.0.0.1:not-a-port/?token=alsosecret"
+    val error = assertFailsWith<EelHttpApi.DownloadError> {
+      localEel.http.download(target.asEelPath(), UNRESOLVED_ORIGIN_URL).proxy(EelHttpApi.Proxy.Custom(url)).eelIt()
+    }
+    for (secret in listOf("topsecret", "alsosecret")) {
+      assertEquals(false, secret in error.message.orEmpty(), "The message holds a secret: ${error.message}")
     }
   }
 

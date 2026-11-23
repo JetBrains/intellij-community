@@ -28,10 +28,11 @@ interface EelHttpApi {
    *
    * The download uses [DownloadOptions.proxy]. The default is the proxy of the environment, see [Proxy.System].
    *
-   * @throws IOException when the environment has no HTTP client, the host is unreachable, the server answers with an error status,
-   *  or the target cannot be written.
+   * @throws DownloadError with the typed cause. A failed connection also implements [EelNetworkError], see [DownloadError].
+   *  Any other failure is [DownloadError.Other], for example a timeout. An implementation that cannot find the cause also throws it.
    */
-  @Throws(IOException::class)
+  @Throws(DownloadError::class)
+  @ThrowsChecked(DownloadError::class)
   suspend fun download(@GeneratedBuilder options: DownloadOptions)
 
   @ApiStatus.Internal
@@ -88,6 +89,44 @@ interface EelHttpApi {
         this.username = username
         this.password = password
       }
+    }
+  }
+
+  /**
+   * A typed download failure. The caller can match the cause.
+   *
+   * [HostUnresolved], [ConnectionRefused], [NetworkUnreachable] and [Tls] also implement [EelNetworkError],
+   * the common type of the Eel network errors.
+   *
+   * The message does not hold the URL, because a URL can hold a secret.
+   */
+  @ApiStatus.Internal
+  sealed class DownloadError : IOException {
+    constructor(message: String) : super(message)
+    constructor(message: String, cause: Throwable) : super(message, cause)
+
+    /** The host name did not resolve. */
+    class HostUnresolved(message: String) : DownloadError(message), EelNetworkError
+
+    /** The connection was refused. */
+    class ConnectionRefused(message: String) : DownloadError(message), EelNetworkError
+
+    /** The network was unreachable. */
+    class NetworkUnreachable(message: String) : DownloadError(message), EelNetworkError
+
+    /** A TLS error occurred. */
+    class Tls(message: String) : DownloadError(message), EelNetworkError
+
+    /** The server answered with a status that is not a success. */
+    class HttpStatus(val status: Int, message: String) : DownloadError(message)
+
+    /** The target file cannot be written inside the environment. */
+    class WriteError(message: String) : DownloadError(message)
+
+    /** Any other failure. */
+    class Other : DownloadError {
+      constructor(message: String) : super(message)
+      constructor(message: String, cause: Throwable) : super(message, cause)
     }
   }
 }

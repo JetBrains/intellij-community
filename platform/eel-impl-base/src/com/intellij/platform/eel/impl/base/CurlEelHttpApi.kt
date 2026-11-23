@@ -12,18 +12,19 @@ import com.intellij.platform.eel.provider.utils.stderrString
 import com.intellij.platform.eel.spawnProcess
 import kotlinx.coroutines.coroutineScope
 import org.jetbrains.annotations.ApiStatus
-import java.io.IOException
 
 /**
  * [EelHttpApi] that runs the `curl` executable of the environment through [exec].
  *
  * It needs `curl` in the `PATH` of the environment. A native implementation replaces it when the agent learns HTTP.
+ *
+ * `curl` does not report a typed cause, so every failure is [EelHttpApi.DownloadError.Other].
  */
 @ApiStatus.Internal
 class CurlEelHttpApi(private val exec: EelExecApi) : EelHttpApi {
   override val descriptor: EelDescriptor get() = exec.descriptor
 
-  @Throws(IOException::class)
+  @Throws(EelHttpApi.DownloadError::class)
   override suspend fun download(options: EelHttpApi.DownloadOptions): Unit = coroutineScope {
     val proxy = curlProxy(options.proxy)
     val args = listOf("--fail", "--silent", "--show-error", "--location") +
@@ -36,7 +37,7 @@ class CurlEelHttpApi(private val exec: EelExecApi) : EelHttpApi {
         .eelIt()
     }
     catch (e: ExecuteProcessException) {
-      throw IOException("Cannot start curl in ${descriptor.name}: ${e.message}", e)
+      throw EelHttpApi.DownloadError.Other("Cannot start curl in ${descriptor.name}: ${e.message}", e)
     }
     if (proxy.stdinConfig != null) {
       try {
@@ -49,7 +50,7 @@ class CurlEelHttpApi(private val exec: EelExecApi) : EelHttpApi {
     }
     val result = process.awaitProcessResult()
     if (result.exitCode != 0) {
-      throw IOException("curl exited with code ${result.exitCode} for ${options.url}: ${result.stderrString.trim()}")
+      throw EelHttpApi.DownloadError.Other("curl exited with code ${result.exitCode}: ${redactUrls(result.stderrString.trim())}")
     }
   }
 }
@@ -71,7 +72,7 @@ private fun curlProxy(proxy: EelHttpApi.Proxy): CurlProxy = when (proxy) {
     // refuses both, so this check keeps one rule for the two implementations.
     val scheme = proxy.url.substringBefore("://", missingDelimiterValue = "")
     if (scheme.lowercase() !in PROXY_SCHEMES) {
-      throw IOException("the proxy URL must have one of the schemes ${PROXY_SCHEMES.joinToString(", ")}")
+      throw EelHttpApi.DownloadError.Other("the proxy URL must have one of the schemes ${PROXY_SCHEMES.joinToString(", ")}")
     }
     // The proxy settings go through the standard input, so the process list shows no proxy URL and no credentials.
     val config = buildString {
@@ -87,6 +88,17 @@ private fun curlProxy(proxy: EelHttpApi.Proxy): CurlProxy = when (proxy) {
     CurlProxy(listOf("--config", "-"), config)
   }
 }
+
+/**
+ * Replaces each URL of [text] with its scheme and `***`.
+ *
+ * `curl` prints the proxy URL in some messages, for example when it cannot parse the URL.
+ * Each part of a URL can hold a secret, and the message of an exception reaches a log.
+ * The native implementation keeps the URL out of each message, so this keeps one rule for the two.
+ */
+private fun redactUrls(text: String): String = URL_IN_TEXT.replace(text, "\$1***")
+
+private val URL_IN_TEXT = Regex("""([a-zA-Z][a-zA-Z0-9+.-]*://)[^\s'"]+""")
 
 /** Escapes a value for a quoted parameter of a `curl` configuration file. */
 private fun escapeCurlConfigValue(value: String): String = buildString {

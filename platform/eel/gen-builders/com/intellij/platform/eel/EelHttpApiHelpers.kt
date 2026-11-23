@@ -4,11 +4,11 @@
  */
 package com.intellij.platform.eel
 
+import com.intellij.platform.eel.EelHttpApi.DownloadError
 import com.intellij.platform.eel.EelHttpApi.DownloadOptions
 import com.intellij.platform.eel.EelHttpApi.Proxy
 import com.intellij.platform.eel.path.EelPath
 import org.jetbrains.annotations.ApiStatus
-import java.io.IOException
 
 
 /**
@@ -20,8 +20,8 @@ import java.io.IOException
  *
  * The download uses [DownloadOptions.proxy]. The default is the proxy of the environment, see [Proxy.System].
  *
- * @throws IOException when the environment has no HTTP client, the host is unreachable, the server answers with an error status,
- *  or the target cannot be written.
+ * @throws DownloadError with the typed cause. A failed connection also implements [EelNetworkError], see [DownloadError].
+ *  Any other failure is [DownloadError.Other], for example a timeout. An implementation that cannot find the cause also throws it.
  *
  * @param target The file to write inside the environment.
  * @param url An absolute `http` or `https` URL.
@@ -77,7 +77,8 @@ object EelHttpApiHelpers {
      * Complete the builder and call [com.intellij.platform.eel.EelHttpApi.download]
      * with an instance of [com.intellij.platform.eel.EelHttpApi.DownloadOptions].
      */
-    @Throws(IOException::class)
+    @Throws(DownloadError::class)
+    @ThrowsChecked(DownloadError::class)
     override suspend fun eelIt(): Unit =
       owner.download(
         DownloadOptionsImpl(
