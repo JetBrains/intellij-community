@@ -19,6 +19,15 @@ public interface VMFlags {
   }
 
   /**
+   * Tells whether zip entries in the output jar use fixed 'normalized' timestamps set to some fixed time.
+   * Tests might want to switch off normalization to track what is changed in the output.
+   * @return true if fixed timestamps are used (default value)
+   */
+  static boolean isNormalizeZipEntryTimestamps() {
+    return Boolean.parseBoolean(System.getProperty("jvm-inc-builder.normalize.zip.entry.timestamps", "true"));
+  }
+
+  /**
    * Enable logging of build process stages. This data is required primarily for incremental tests that track the process of incremental builds.
    * To make test checks run in deterministic way, these logs follow strict output structure and are different from regular or diagnostic logs that builder collects in 'normal' operation.
    * @return true if build process logs should be collected

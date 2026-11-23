@@ -13,6 +13,8 @@ import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.FileTime;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -41,11 +43,13 @@ public class ZipOutputBuilderImpl implements ZipOutputBuilder {
   private final Map<String, EntryData> myEntries = new TreeMap<>();
   private final Map<String, ZipEntry> myExistingDirectories = new HashMap<>();
   private final CRC32 myCrc = new CRC32();
+  private final FileTime myEntryModificationTime = FileTime.from(Instant.now());
 
   private final @NotNull Path myWriteZipPath;
   private final @NotNull Path myReadZipPath;
   private final @Nullable ZipFile myReadZipFile;
   private final boolean myCreateIndex;
+  private final boolean myNormalizeEntryTimestamps;
 
   private final @Nullable Map<String, byte[]> mySwap;
   private final Map<String, Set<String>> myDirIndex = new HashMap<>();
@@ -56,15 +60,16 @@ public class ZipOutputBuilderImpl implements ZipOutputBuilder {
   }
   
   public ZipOutputBuilderImpl(@NotNull Path readZipPath, @NotNull Path writeZipPath) throws IOException {
-    this(null, readZipPath, writeZipPath, false);
+    this(null, readZipPath, writeZipPath, false, true);
   }
   
-  public ZipOutputBuilderImpl(@Nullable Map<String, byte[]> dataSwap, @NotNull Path readZipPath, @NotNull Path writeZipPath, boolean createIndex) throws IOException {
+  public ZipOutputBuilderImpl(@Nullable Map<String, byte[]> dataSwap, @NotNull Path readZipPath, @NotNull Path writeZipPath, boolean createIndex, boolean normalizeEntryTimestamps) throws IOException {
     myReadZipPath = readZipPath;
     myWriteZipPath = writeZipPath;
     mySwap = dataSwap;
     myReadZipFile = openZipFile(readZipPath);
     myCreateIndex = createIndex;
+    myNormalizeEntryTimestamps = normalizeEntryTimestamps;
     if (myReadZipFile != null) {
       // load existing entries
       Enumeration<? extends ZipEntry> entries = myReadZipFile.entries();
@@ -439,9 +444,14 @@ public class ZipOutputBuilderImpl implements ZipOutputBuilder {
     myCrc.update(content);
     entry.setCrc(myCrc.getValue());
     
-    // ensure zip content is not considered 'changed' because of changed timestamps
-    // calling 'setTimeLocal()' ensures the passed value will be stored as-is and will not be further converted  
-    entry.setTimeLocal(ZERO_TIME);
+    if (myNormalizeEntryTimestamps) {
+      // ensure zip content is not considered 'changed' because of changed timestamps
+      // calling 'setTimeLocal()' ensures the passed value will be stored as-is and will not be further converted
+      entry.setTimeLocal(ZERO_TIME);
+    }
+    else {
+      entry.setLastModifiedTime(myEntryModificationTime);
+    }
     return entry;
   }
 

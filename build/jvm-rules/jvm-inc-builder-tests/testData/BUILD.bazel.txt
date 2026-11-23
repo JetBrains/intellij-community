@@ -7,6 +7,9 @@ _TEST_WORKER_FLAGS = [
         # Ensure changes are always processed incrementally
         "-Djvm-inc-builder.rebuild.changes.percent=100",
 
+        # Ensure real timestamps for classes in output jars in order to track changes
+        "-Djvm-inc-builder.normalize.zip.entry.timestamps=false",
+
         # Enable build process logging
         "-Djvm-inc-builder.log.build.process=true",
 
