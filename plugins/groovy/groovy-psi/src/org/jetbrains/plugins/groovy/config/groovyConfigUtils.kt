@@ -5,12 +5,14 @@ import com.intellij.openapi.module.Module
 import com.intellij.openapi.roots.ProjectRootManager
 import com.intellij.openapi.roots.libraries.JarVersionDetectionUtil
 import com.intellij.openapi.util.NlsSafe
-import com.intellij.openapi.vfs.JarFileSystem
+import com.intellij.openapi.vfs.StandardFileSystems
+import com.intellij.openapi.vfs.VfsUtilCore
+import com.intellij.psi.JavaPsiFacade
+import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.util.CachedValueProvider.Result
 import com.intellij.psi.util.CachedValuesManager
 import org.jetbrains.plugins.groovy.util.LibrariesUtil
 import org.jetbrains.plugins.groovy.util.LibrariesUtil.SOME_GROOVY_CLASS
-import org.jetbrains.plugins.groovy.util.LibrariesUtil.findJarWithClass
 import org.jetbrains.plugins.groovy.util.LibrariesUtil.getFilesInDirectoryByPattern
 import java.util.jar.Attributes
 import java.util.regex.Pattern
@@ -27,9 +29,14 @@ private fun doGetSdkVersion(module: Module): String? {
 }
 
 private fun fromJar(module: Module): String? {
-  val jar = findJarWithClass(module, SOME_GROOVY_CLASS) ?: return null
-  val jarRoot = JarFileSystem.getInstance().getJarRootForLocalFile(jar) ?: return null
-  return JarVersionDetectionUtil.getMainAttribute(jarRoot, Attributes.Name.IMPLEMENTATION_VERSION)
+  val scope = GlobalSearchScope.moduleWithDependenciesAndLibrariesScope(module)
+  for (psiClass in JavaPsiFacade.getInstance(module.getProject()).findClasses(SOME_GROOVY_CLASS, scope)) {
+    val file = psiClass.containingFile?.virtualFile ?: continue
+    if (file.fileSystem.protocol != StandardFileSystems.JAR_PROTOCOL) continue
+    val jarRoot = VfsUtilCore.getRootFile(file)
+    return JarVersionDetectionUtil.getMainAttribute(jarRoot, Attributes.Name.IMPLEMENTATION_VERSION)
+  }
+  return null
 }
 
 private fun getSdkVersionFromHome(module: Module): String? {
