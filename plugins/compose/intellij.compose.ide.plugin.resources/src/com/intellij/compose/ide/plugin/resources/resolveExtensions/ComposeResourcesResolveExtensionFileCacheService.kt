@@ -2,8 +2,10 @@
 package com.intellij.compose.ide.plugin.resources.resolveExtensions
 
 import com.intellij.compose.ide.plugin.resources.ComposeResourcesDataProvider
+import com.intellij.compose.ide.plugin.resources.composeResourcesTracer
 import com.intellij.openapi.application.backgroundWriteAction
 import com.intellij.openapi.components.Service
+import com.intellij.platform.diagnostic.telemetry.helpers.use
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.jetbrains.kotlin.analysis.api.projectStructure.KaSourceModule
@@ -80,7 +82,7 @@ internal class ComposeResourcesResolveExtensionFileCacheService(private val scop
     composeResourcesDirectoryPath: Path,
     packageName: String,
     contents: List<ComposeResourcesResolveExtensionFileCacheEntry>,
-  ) {
+  ): Unit = composeResourcesTracer.spanBuilder("compose.resources.updateLightClassCache").use {
     val updatedEntries = synchronized(moduleCacheLock) {
       moduleCache.values
         .filter { it.composeResourcesDirectoryPath == composeResourcesDirectoryPath }

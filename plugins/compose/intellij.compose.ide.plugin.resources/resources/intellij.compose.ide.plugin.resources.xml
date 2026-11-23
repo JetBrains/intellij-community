@@ -25,11 +25,13 @@
     <module name="intellij.libraries.kotlinc.kotlin.analysis.api.syntax.surface"/>
     <module name="intellij.libraries.kotlinc.kotlin.analysis.api.surface"/>
     <module name="intellij.libraries.kotlinc.kotlin.analysis.api.implementation"/>
+    <module name="intellij.libraries.opentelemetry"/>
     <module name="intellij.platform.analysis"/>
     <module name="intellij.platform.codeStyle"/>
     <module name="intellij.platform.core"/>
     <module name="intellij.platform.core.impl"/>
     <module name="intellij.platform.core.ui"/>
+    <module name="intellij.platform.diagnostic.telemetry"/>
     <module name="intellij.platform.editor.ui"/>
     <module name="intellij.platform.externalSystem"/>
     <module name="intellij.platform.externalSystem.impl"/>

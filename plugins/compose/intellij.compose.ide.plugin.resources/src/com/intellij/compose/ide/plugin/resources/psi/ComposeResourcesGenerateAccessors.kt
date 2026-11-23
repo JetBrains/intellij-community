@@ -3,9 +3,11 @@ package com.intellij.compose.ide.plugin.resources.psi
 
 import com.intellij.compose.ide.plugin.resources.ComposeResourcesData
 import com.intellij.compose.ide.plugin.resources.ResourceType
+import com.intellij.compose.ide.plugin.resources.composeResourcesTracer
 import com.intellij.compose.ide.plugin.resources.resolveExtensions.isResolveExtensionFileGenerationEnabled
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.project.Project
+import com.intellij.platform.diagnostic.telemetry.helpers.useWithScope
 import com.intellij.util.createDocumentBuilder
 import org.w3c.dom.Node
 import org.xml.sax.InputSource
@@ -17,59 +19,60 @@ import kotlin.io.path.name
 import kotlin.io.path.nameWithoutExtension
 import kotlin.io.path.relativeTo
 
-internal suspend fun Project.generateAccessorsFrom(changedComposeResourcesDataSet: Set<ComposeResourcesData>) {
-  for (changedComposeResourcesData in changedComposeResourcesDataSet) {
-    val composeResourcesDirectoryPath = changedComposeResourcesData.directoryPath
-    if (!Files.exists(composeResourcesDirectoryPath)) continue
+internal suspend fun Project.generateAccessorsFrom(changedComposeResourcesDataSet: Set<ComposeResourcesData>): Unit =
+  composeResourcesTracer.spanBuilder("compose.resources.generateAccessors").useWithScope {
+    for (changedComposeResourcesData in changedComposeResourcesDataSet) {
+      val composeResourcesDirectoryPath = changedComposeResourcesData.directoryPath
+      if (!Files.exists(composeResourcesDirectoryPath)) continue
 
-    val dirs = composeResourcesDirectoryPath.listNotHiddenFiles()
-    dirs.forEach { dir ->
-      if (!Files.isDirectory(dir)) {
-        error("${dir.name} is not a directory! Raw files should be placed in the '${composeResourcesDirectoryPath.name}/files' directory.")
+      val dirs = composeResourcesDirectoryPath.listNotHiddenFiles()
+      dirs.forEach { dir ->
+        if (!Files.isDirectory(dir)) {
+          error("${dir.name} is not a directory! Raw files should be placed in the '${composeResourcesDirectoryPath.name}/files' directory.")
+        }
       }
-    }
 
-    val resources = dirs
-      .flatMap { dir ->
-        dir.listNotHiddenFiles()
-          .mapNotNull { file -> file.toResourceItems(this, composeResourcesDirectoryPath) }
-          .flatten()
+      val resources = dirs
+        .flatMap { dir ->
+          dir.listNotHiddenFiles()
+            .mapNotNull { file -> file.toResourceItems(this@generateAccessorsFrom, composeResourcesDirectoryPath) }
+            .flatten()
+        }
+        .groupBy { it.type }
+        .mapValues { (_, items) -> items.groupBy { it.name } }
+
+      val packageName = changedComposeResourcesData.packageOfResClass
+
+      val nameOfResClass = changedComposeResourcesData.nameOfResClass
+
+      // Resolve Extension files are generated in-memory and don't depend on the physical build-output directory.
+      // Only the physical-file generation path needs a resolved module directory on disk. Resolving it
+      // is both unnecessary and unreliable for Resolve Extension files right after a Gradle sync (the build-output
+      // dirs may not be indexed yet, or the directory for a freshly changed package doesn't exist on disk),
+      // which would otherwise silently skip regeneration until an unrelated PSI change.
+      val moduleDir: String? = if (isResolveExtensionFileGenerationEnabled) {
+        null
       }
-      .groupBy { it.type }
-      .mapValues { (_, items) -> items.groupBy { it.name } }
+      else {
+        // android's ResourceAccessors source root isn't created by default -- in that case we temporarily store them in the ResourceCollectors one
+        val resourcesAccessorsDir = readAction {
+          changedComposeResourcesData.accessorsDirectory
+        } ?: continue
+        resourcesAccessorsDir.findFileByRelativePath(packageName.replace('.', '/'))?.path ?: continue
+      }
 
-    val packageName = changedComposeResourcesData.packageOfResClass
-
-    val nameOfResClass = changedComposeResourcesData.nameOfResClass
-
-    // Resolve Extension files are generated in-memory and don't depend on the physical build-output directory.
-    // Only the physical-file generation path needs a resolved module directory on disk. Resolving it
-    // is both unnecessary and unreliable for Resolve Extension files right after a Gradle sync (the build-output
-    // dirs may not be indexed yet, or the directory for a freshly changed package doesn't exist on disk),
-    // which would otherwise silently skip regeneration until an unrelated PSI change.
-    val moduleDir: String? = if (isResolveExtensionFileGenerationEnabled) {
-      null
+      getAccessorsSpecs(
+        resources = resources,
+        composeResourcesDirectoryPath = composeResourcesDirectoryPath,
+        packageName = packageName,
+        sourceSetName = changedComposeResourcesData.accessorsQualifier,
+        moduleDir = moduleDir,
+        isPublicResClass = changedComposeResourcesData.isPublicResClass,
+        nameOfResClass = nameOfResClass,
+        project = this@generateAccessorsFrom
+      )
     }
-    else {
-      // android's ResourceAccessors source root isn't created by default -- in that case we temporarily store them in the ResourceCollectors one
-      val resourcesAccessorsDir = readAction {
-        changedComposeResourcesData.accessorsDirectory
-      } ?: continue
-      resourcesAccessorsDir.findFileByRelativePath(packageName.replace('.', '/'))?.path ?: continue
-    }
-
-    getAccessorsSpecs(
-      resources = resources,
-      composeResourcesDirectoryPath = composeResourcesDirectoryPath,
-      packageName = packageName,
-      sourceSetName = changedComposeResourcesData.accessorsQualifier,
-      moduleDir = moduleDir,
-      isPublicResClass = changedComposeResourcesData.isPublicResClass,
-      nameOfResClass = nameOfResClass,
-      project = this
-    )
   }
-}
 
 
 private fun getItemRecord(node: Node): ValueResourceRecord {

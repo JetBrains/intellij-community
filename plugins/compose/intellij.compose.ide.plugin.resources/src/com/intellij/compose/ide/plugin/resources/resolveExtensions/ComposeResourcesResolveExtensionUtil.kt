@@ -2,6 +2,7 @@
 package com.intellij.compose.ide.plugin.resources.resolveExtensions
 
 import com.intellij.compose.ide.plugin.resources.ResourceType
+import com.intellij.compose.ide.plugin.resources.composeResourcesTracer
 import com.intellij.compose.ide.plugin.resources.psi.ResourceAccessorItem
 import com.intellij.compose.ide.plugin.resources.psi.appendSingleAccessorFileText
 import com.intellij.compose.ide.plugin.resources.psi.composeResourcesResolveExtensionFileImportsText
@@ -9,6 +10,7 @@ import com.intellij.compose.ide.plugin.resources.psi.uppercaseFirstChar
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.registry.Registry
+import com.intellij.platform.diagnostic.telemetry.helpers.use
 import org.jetbrains.kotlin.name.Name
 import java.nio.file.Path
 import java.util.TreeMap
@@ -41,17 +43,19 @@ internal fun generateResolveExtensionFileContent(
 
   val contents = sortedResources.flatMap { (type, idToResources) ->
     idToResources.keys.chunked(ITEMS_PER_RESOLVE_EXTENSION_FILE_LIMIT).mapIndexed { index, resourceNames ->
-      val fileText = buildString {
-        appendLine(composeResourcesResolveExtensionFileImportsText(packageName, type))
-        appendLine()
-        resourceNames.forEach { resourceName ->
-          appendSingleAccessorFileText(
-            visibilityModifier,
-            nameOfResClass,
-            type,
-            resourceName,
-            idToResources.getValue(resourceName)
-          )
+      val fileText = composeResourcesTracer.spanBuilder("compose.resources.buildLightClassText").use {
+        buildString {
+          appendLine(composeResourcesResolveExtensionFileImportsText(packageName, type))
+          appendLine()
+          resourceNames.forEach { resourceName ->
+            appendSingleAccessorFileText(
+              visibilityModifier,
+              nameOfResClass,
+              type,
+              resourceName,
+              idToResources.getValue(resourceName)
+            )
+          }
         }
       }
       ComposeResourcesResolveExtensionFileCacheService.ComposeResourcesResolveExtensionFileCacheEntry(
