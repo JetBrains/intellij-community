@@ -277,7 +277,10 @@ class GhosttyTerminalSession internal constructor(
       }
     }
 
-    coroutineScope.launch {
+    // A PTY write or resize can block with no bound: the process does not read its input, or the IJent connection is lost.
+    // So, like the read loop, the input loop must not hold a permit of the shared Dispatchers.IO limit.
+    val inputDispatcher = Dispatchers.IO.limitedParallelism(1, "GhosttyTerminalSession input loop")
+    coroutineScope.launch(inputDispatcher + CoroutineName("GhosttyTerminalSession input loop")) {
       for (event in inputChannel) {
         try {
           handleInput(event)
