@@ -9,10 +9,10 @@ import java.io.File
 class DefaultDataUpToDateTest : BasePlatformTestCase() {
     fun testDefaultDataUpToDate() {
         val applicationVersion = ApplicationInfo.getInstance().fullVersion
-        val generatedFolder = File(KotlinRoot.DIR, "project-wizard/core/generated")
 
         WizardDefaultDataGeneratorSettings.getGenerators().forEach { generator ->
             val generatedOutput = generator.generateDefaultData(applicationVersion)
+            val generatedFolder = KotlinRoot.DIR.resolve(generator.outputFolder)
             val existingFile = File(generatedFolder, generator.ktFileName)
 
             assertTrue(

@@ -157,3 +157,78 @@ internal fun KotlinGradleCompatibilityState.provideDefaultDataContext(context: V
     context.put("KOTLIN_VERSIONS", kotlinVersions)
     context.put("COMPATIBILITY_ENTRIES", compatibility)
 }
+
+internal fun KotlinGradleCompatibilityState.provideMaxJvmTargetDataContext(context: VelocityContext) {
+    val newestKotlinVersion = kotlinVersions.maxBy(IdeKotlinVersion::get)
+    val kotlinRanges = compatibility.flatMap { it.toMaxJvmTargetRanges() }
+    validateMaxJvmTargetRanges(kotlinRanges, newestKotlinVersion)
+    context.put("NEWEST_KOTLIN_VERSION", newestKotlinVersion)
+    context.put("MAX_JVM_TARGET_RANGES", kotlinRanges.map(MaxJvmTargetKotlinRange::toCode))
+}
+
+private data class MaxJvmTargetKotlinRange(
+    val source: String,
+    val maxJvmTarget: Int,
+    val from: IdeKotlinVersion?,
+    val to: IdeKotlinVersion?
+) {
+    fun toCode(): String = "KotlinMaxJvmTargetRange(" +
+            "fromVersion = ${from.toVersionCode()}, " +
+            "toVersion = ${to.toVersionCode()}, " +
+            "maxJvmTarget = $maxJvmTarget)"
+}
+
+private fun IdeKotlinVersion?.toVersionCode(): String = this?.rawVersion?.let { "\"$it\"" } ?: "null"
+
+private fun KotlinGradleVersionMapping.toMaxJvmTargetRanges(): List<MaxJvmTargetKotlinRange> {
+    val kotlinRanges = requireNotNull(kotlin) { "Kotlin version mapping is missing" }
+    return kotlinRanges.split(',').map { rawRange ->
+        val source = rawRange.trim()
+        val bounds = source.split('-').map(String::trim)
+        require(bounds.size == 2 && bounds.all(String::isNotEmpty)) {
+            "Invalid Kotlin version range '$source'. Bounds must be valid Kotlin versions without suffixes such as '-Beta1'."
+        }
+
+        fun String.toVersionOrNull(): IdeKotlinVersion? {
+            if (this == "INF") return null
+            return try {
+                IdeKotlinVersion.get(this)
+            } catch (e: IllegalArgumentException) {
+                throw IllegalArgumentException(
+                    "Invalid Kotlin version range '$source': '$this' is not a valid Kotlin version",
+                    e
+                )
+            }
+        }
+
+        val fromVersion = bounds[0].toVersionOrNull()
+        val toVersion = bounds[1].toVersionOrNull()
+        require(fromVersion == null || toVersion == null || fromVersion.kotlinVersion < toVersion.kotlinVersion) {
+            "Invalid Kotlin version range '$source': the start must be before the end"
+        }
+        MaxJvmTargetKotlinRange(source, maxJvmTarget, fromVersion, toVersion)
+    }
+}
+
+private fun validateMaxJvmTargetRanges(
+    ranges: List<MaxJvmTargetKotlinRange>,
+    newestKotlinVersion: String
+) {
+    val newestVersion = IdeKotlinVersion.get(newestKotlinVersion).kotlinVersion
+
+    ranges.forEachIndexed { index, range ->
+        ranges.drop(index + 1).firstOrNull { otherRange ->
+            (range.to == null || otherRange.from == null || range.to.kotlinVersion > otherRange.from.kotlinVersion) &&
+                    (otherRange.to == null || range.from == null || otherRange.to.kotlinVersion > range.from.kotlinVersion)
+        }?.let { overlappingRange ->
+            throw IllegalArgumentException("Kotlin version ranges '${range.source}' and '${overlappingRange.source}' overlap")
+        }
+    }
+
+    require(ranges.any { range ->
+        (range.from == null || newestVersion >= range.from.kotlinVersion) &&
+                (range.to == null || newestVersion < range.to.kotlinVersion)
+    }) {
+        "Kotlin version ranges do not include the newest Kotlin version $newestKotlinVersion"
+    }
+}

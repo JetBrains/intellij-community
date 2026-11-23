@@ -32,6 +32,8 @@ jvm_library(
             "src/**/*.kt",
             "src/**/*.java",
             "src/**/*.form",
+            "generated/**/*.kt",
+            "generated/**/*.java",
         ],
         allow_empty = True,
     ),

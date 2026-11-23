@@ -12,6 +12,8 @@ import java.io.StringWriter
 import java.nio.charset.Charset
 import java.nio.file.Paths
 import java.time.LocalDate
+import kotlin.io.path.createDirectories
+import kotlin.io.path.writeText
 
 
 class WizardDefaultDataGeneratorSettings<T : IdeVersionedDataState>(
@@ -19,7 +21,8 @@ class WizardDefaultDataGeneratorSettings<T : IdeVersionedDataState>(
     val ktFileName: String,
     val parser: IdeVersionedDataParser<T>,
     val templatePath: String,
-    val contextProvider: (T).(context: VelocityContext) -> Unit
+    val contextProvider: (T).(context: VelocityContext) -> Unit,
+    val outputFolder: String = "project-wizard/core/generated"
 ) {
     companion object {
         fun getGenerators(): List<WizardDefaultDataGeneratorSettings<out IdeVersionedDataState>> = listOf(
@@ -36,6 +39,14 @@ class WizardDefaultDataGeneratorSettings<T : IdeVersionedDataState>(
                 parser = KotlinGradleCompatibilityParser,
                 templatePath = "compatibility/templates/KotlinGradleCompatibilityDefaultData.kt.vm",
                 contextProvider = KotlinGradleCompatibilityState::provideDefaultDataContext
+            ),
+            WizardDefaultDataGeneratorSettings(
+                jsonPath = "/compatibility/kotlin_gradle_compatibility.json",
+                ktFileName = "KotlinMaxJvmTargetDefaultData.kt",
+                parser = KotlinGradleCompatibilityParser,
+                templatePath = "compatibility/templates/KotlinMaxJvmTargetDefaultData.kt.vm",
+                contextProvider = KotlinGradleCompatibilityState::provideMaxJvmTargetDataContext,
+                outputFolder = "maven/generated"
             ),
             WizardDefaultDataGeneratorSettings(
                 jsonPath = "/compatibility/wizard_versions.json",
@@ -88,13 +99,13 @@ class WizardDefaultDataGeneratorSettings<T : IdeVersionedDataState>(
 internal fun main(args: Array<String>) {
     assert(args.size == 1) { "Should be 1 arg: Path to project" }
     val applicationInfo = Paths.get(args[0], "ultimate/ultimate-resources/resources/idea/ApplicationInfo.xml")
-    val generatedFolder = Paths.get(args[0], "community/plugins/kotlin/project-wizard/core/generated")
+    val kotlinPluginFolder = Paths.get(args[0], "community/plugins/kotlin")
     val applicationVersion = readAppVersion(applicationInfo)
 
     WizardDefaultDataGeneratorSettings.getGenerators().forEach { settings ->
         val generatedData = settings.generateDefaultData(applicationVersion)
-        val outputFile = generatedFolder.resolve(settings.ktFileName).toFile()
-        outputFile.parentFile.mkdirs()
+        val outputFile = kotlinPluginFolder.resolve(settings.outputFolder).resolve(settings.ktFileName)
+        outputFile.parent.createDirectories()
         outputFile.writeText(generatedData, Charsets.UTF_8)
     }
 }
