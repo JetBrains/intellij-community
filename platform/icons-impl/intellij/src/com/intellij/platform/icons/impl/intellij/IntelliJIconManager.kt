@@ -15,6 +15,7 @@ import com.intellij.platform.icons.impl.DefaultDeferredIconDescriptor
 import com.intellij.platform.icons.impl.DefaultIconManager
 import com.intellij.platform.icons.impl.DeferredIconResolver
 import com.intellij.platform.icons.impl.DeferredIconResolverService
+import com.intellij.platform.icons.impl.design.ScaledIconScale
 import com.intellij.platform.icons.impl.iconLayer
 import com.intellij.platform.icons.impl.intellij.custom.CustomLegacyIconSerializer
 import com.intellij.platform.icons.impl.intellij.design.IntelliJIconDesigner
@@ -26,6 +27,7 @@ import com.intellij.platform.icons.modifiers.scale
 import com.intellij.platform.icons.rendering.IconRendererManager
 import com.intellij.platform.icons.scale.FactorScale
 import com.intellij.platform.icons.scale.IconScale
+import com.intellij.platform.icons.scale.factor
 import com.intellij.platform.icons.swing.ScalableSwingIcon
 import com.intellij.ui.AnimatedIcon
 import com.intellij.util.messages.Topic
@@ -79,7 +81,7 @@ class IntelliJIconManager : DefaultIconManager() {
 
   override fun toIconDescriptor(swingIcon: Icon): IconDescriptor {
     // the identity scale is no scale: an update() that sets the icon of Presentation.getIcon() back keeps its descriptor
-    if (swingIcon is SwingIcon && swingIcon.scale.isIdentity()) return swingIcon.iconDescriptor
+    if (swingIcon is SwingIcon && swingIcon.iconScale.isIdentity()) return swingIcon.iconDescriptor
     return if (swingIcon is SwingIcon) {
       unpackSwingIcon(swingIcon)
     } else {
@@ -102,16 +104,21 @@ class IntelliJIconManager : DefaultIconManager() {
     }
   }
 
+  /**
+   * The descriptor of [swingIcon] with its scale on a layer. A factor of the whole icon becomes a [ScaledIconScale] of
+   * the factor 1: a factor on a layer keeps the scale of the whole icon at 1, so a nested layer with `relative = false`
+   * would lose the factor.
+   */
   private fun unpackSwingIcon(swingIcon: SwingIcon): IconDescriptor {
-    return if (swingIcon.scale != null) {
-      iconDescriptor {
-        addSwingLayer(
-          this,
-          swingIcon,
-          IconModifier.scale(swingIcon.scale)
-        )
-      }
-    } else swingIcon.iconDescriptor
+    val iconScale = swingIcon.iconScale ?: return swingIcon.iconDescriptor
+    val layerScale = if (iconScale is FactorScale) ScaledIconScale(factor(1f), iconScale.factor) else iconScale
+    return iconDescriptor {
+      addSwingLayer(
+        this,
+        swingIcon,
+        IconModifier.scale(layerScale)
+      )
+    }
   }
 
   override fun markDeferredIconUnused(id: IconIdentifier) {

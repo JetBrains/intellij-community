@@ -18,6 +18,7 @@ import com.intellij.platform.icons.impl.rendering.DefaultIconRendererManager
 import com.intellij.platform.icons.impl.rendering.DefaultImageModifiers
 import com.intellij.platform.icons.impl.rendering.DefaultRenderingContext
 import com.intellij.platform.icons.impl.rendering.DefaultScalingContext
+import com.intellij.platform.icons.impl.rendering.nested
 import com.intellij.platform.icons.impl.rendering.resolve
 import com.intellij.platform.icons.rendering.Dimensions
 import com.intellij.platform.icons.rendering.DrawMode
@@ -42,9 +43,14 @@ class IconTester {
     return TestImageResourceLocation(width, height)
   }
 
-  fun pretendToRender(iconDescriptor: IconDescriptor, scale: IconScale = factor(1f), density: Float = 1f): TestRenderResult {
+  fun pretendToRender(
+    iconDescriptor: IconDescriptor,
+    scale: IconScale = factor(1f),
+    density: Float = 1f,
+    zoom: Float = 1f,
+  ): TestRenderResult {
     val run = createTestRun(iconDescriptor)
-    return run.performRender(scale, density)
+    return run.performRender(scale, density, zoom)
   }
 
   fun createTestRun(iconDescriptor: IconDescriptor, defaultScale: IconScale = factor(1f), defaultDensity: Float = 1f): IconTestRun {
@@ -61,8 +67,9 @@ class IconTestRun(
   val defaultScale: IconScale = factor(1f),
   val defaultDensity: Float = 1f
 ) {
-  fun performRender(scale: IconScale = defaultScale, density: Float = defaultDensity): TestRenderResult {
-    val scaling = renderer.resolve(density, scale)
+  /** Renders the icon at [density] with [scale]. [zoom] scales every unit of the icon, as the IDE zoom does. */
+  fun performRender(scale: IconScale = defaultScale, density: Float = defaultDensity, zoom: Float = 1f): TestRenderResult {
+    val scaling = renderer.resolve(density, scale, zoom)
     val used = renderer.calculateUsedDimensions(scaling.context)
     val result = TestRenderResult(used)
     val context = TestPaintingContext(scaling.context, result)
@@ -92,7 +99,7 @@ class TestIconManager: DefaultIconManager() {
 
 }
 
-class TestIconRendererManager: DefaultIconRendererManager() {
+open class TestIconRendererManager: DefaultIconRendererManager() {
   override fun createUpdateFlow(
     scope: CoroutineScope?,
     onUpdate: (suspend (Int) -> Unit)?,
@@ -136,6 +143,7 @@ class TestRenderResult(
   val expectedSize: Dimensions
 ) {
   private val images = mutableMapOf<ImageResourceLocation, MutableList<ImageReport>>()
+  private val clips = mutableListOf<ImageReport>()
 
   internal fun reportImage(image: ImageResource, x: Int, y: Int, width: Int?, height: Int?) {
     val location = (image as TestImageResource).location
@@ -158,8 +166,26 @@ class TestRenderResult(
     )
   }
 
+  internal fun reportClip(x: Int, y: Int, width: Int, height: Int) {
+    clips.add(ImageReport(x, y, width, height))
+  }
+
+  fun assertClip(x: Int, y: Int, width: Int, height: Int) {
+    Assertions.assertTrue(
+      clips.any { it.x == x && it.y == y && it.width == width && it.height == height },
+      "A clip should be at ($x, $y) with size ($width, $height), but the clips were: ${describeClips()}"
+    )
+  }
+
+  fun assertNoClip() {
+    Assertions.assertTrue(clips.isEmpty(), "No clip was expected, but the clips were: ${describeClips()}")
+  }
+
+  private fun describeClips(): String = clips.joinToString { "(${it.x}, ${it.y}, ${it.width}, ${it.height})" }
+
   fun clear() {
     images.clear()
+    clips.clear()
   }
 
   class ImageReport(
@@ -226,9 +252,20 @@ class TestPaintingContext(
     scale: Float,
     alpha: Float,
     overrideColorFilter: ColorFilter?,
+  ): LayerPaintingContext = createNestedLayer(x, y, slotWidth, slotHeight, scale, 1f, alpha, overrideColorFilter)
+
+  override fun createNestedLayer(
+    x: Int?,
+    y: Int?,
+    slotWidth: Int?,
+    slotHeight: Int?,
+    scale: Float,
+    wholeIconScale: Float,
+    alpha: Float,
+    overrideColorFilter: ColorFilter?,
   ): LayerPaintingContext {
     return TestPaintingContext(
-      DefaultScalingContext(scaling.displayDensity, scaling.contextScale * scale),
+      scaling.nested(scale, wholeIconScale),
       result,
       x ?: offsetX,
       y ?: offsetY,
@@ -236,6 +273,11 @@ class TestPaintingContext(
       slotHeight,
       alpha
     )
+  }
+
+  override fun withClip(x: Int, y: Int, width: Int, height: Int, block: () -> Unit) {
+    result.reportClip(x, y, width, height)
+    block()
   }
 
 }

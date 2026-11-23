@@ -1,13 +1,15 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.platform.icons.impl.rendering.layers
 
-import com.intellij.platform.icons.design.dp
 import com.intellij.platform.icons.impl.IconAnimationFrame
 import com.intellij.platform.icons.impl.layers.AnimatedIconLayer
 import com.intellij.platform.icons.impl.rendering.DefaultRenderingContext
+import com.intellij.platform.icons.rendering.Dimensions
 import com.intellij.platform.icons.rendering.LayerPaintingContext
 import com.intellij.platform.icons.rendering.RenderingContext
+import com.intellij.platform.icons.rendering.ScalingContext
 import kotlin.math.cos
+import org.jetbrains.annotations.ApiStatus
 
 class AnimatedIconLayerRenderer(
   private val layer: AnimatedIconLayer,
@@ -17,7 +19,14 @@ class AnimatedIconLayerRenderer(
   private val frameRenderers = createFrameRenderers()
   private var lastFrame = FrameData(-1, 0, 0, 0)
 
-  override val layout: LayerLayout = applyLayout()
+  /** The content of the layer: the largest frame, measured in each pass. */
+  private val content = object : LayerContent {
+    override fun measure(scaling: ScalingContext, pass: MeasurePass): Dimensions = frameRenderers.maxSize { it.measure(scaling, pass) }
+
+    override fun hasNonRelativeScale(pass: MeasurePass): Boolean = frameRenderers.any { it.layout.hasNonRelativeScale(pass) }
+  }
+
+  override val layout: LayerLayout = applyLayout(layer.modifier, content)
 
   private fun createFrameRenderers(): List<AnimatedIconFrameRenderer> {
     val renderers = mutableListOf<AnimatedIconFrameRenderer>()
@@ -36,24 +45,24 @@ class AnimatedIconLayerRenderer(
     return renderers
   }
 
-  private fun applyLayout(): LayerLayout {
-    val dimensions = frameRenderers.maxCompoundSize { it.layout.consumedSpace() }
-    return applyLayout(layer.modifier, dimensions.width, dimensions.height)
+  override fun render(paintingContext: LayerPaintingContext) {
+    render(paintingContext, MeasurePass())
   }
 
-  override fun render(paintingContext: LayerPaintingContext) {
-    val placement = layout.placement(paintingContext)
+  @ApiStatus.Internal
+  override fun render(paintingContext: LayerPaintingContext, pass: MeasurePass) {
+    val placement = layout.placement(paintingContext, pass)
     val nestedLayerApi =
       paintingContext.createNestedLayer(
         placement.bounds.x,
         placement.bounds.y,
         placement.bounds.width,
         placement.bounds.height,
-        scale = placement.scale,
+        placement,
       )
     val currentFrameData = calculateAndSetNewFrameData()
     val elapsedTime = System.currentTimeMillis() - currentFrameData.timestamp
-    frameRenderers[currentFrameData.frame].render(nestedLayerApi, elapsedTime)
+    paintingContext.withClip(placement.clip) { frameRenderers[currentFrameData.frame].render(nestedLayerApi, elapsedTime, pass) }
     if (currentFrameData.refreshDuration > 0L) {
       renderingContext.updateFlow.triggerDelayedUpdate(currentFrameData.refreshDuration)
     }
@@ -92,10 +101,18 @@ interface AnimatedIconFrameRenderer {
   fun getRefreshDuration(): Long
   val layout: LayerLayout
   fun render(paintingContext: LayerPaintingContext, elapsedMillis: Long)
+
+  /** The space of the frame in [scaling], in [pass]. */
+  @ApiStatus.Internal
+  fun measure(scaling: ScalingContext, pass: MeasurePass): Dimensions = layout.measure(scaling, pass).consumed
+
+  /** Renders the frame in [pass]. A frame that does not override it renders as [render] without a pass. */
+  @ApiStatus.Internal
+  fun render(paintingContext: LayerPaintingContext, elapsedMillis: Long, pass: MeasurePass): Unit = render(paintingContext, elapsedMillis)
 }
 
 private class FadingAnimatedIconFrameRenderer(val base: BaseAnimatedIconFrameRenderer, private val duration: Long, val fadeType: FadeType) : AnimatedIconFrameRenderer {
-  override val layout: LayerLayout = base.layout
+  override val layout: LayerLayout get() = base.layout
 
   override fun getDuration(): Long {
     return duration
@@ -106,12 +123,16 @@ private class FadingAnimatedIconFrameRenderer(val base: BaseAnimatedIconFrameRen
   }
 
   override fun render(paintingContext: LayerPaintingContext, elapsedMillis: Long) {
+    render(paintingContext, elapsedMillis, MeasurePass())
+  }
+
+  override fun render(paintingContext: LayerPaintingContext, elapsedMillis: Long, pass: MeasurePass) {
     val alpha = when (fadeType) {
       FadeType.FadeIn -> fadeInAlpha(elapsedMillis, duration)
       FadeType.FadeOut -> fadeOutAlpha(elapsedMillis, duration)
     }
     val nested = paintingContext.createNestedLayer(alpha = alpha)
-    base.render(nested, elapsedMillis)
+    base.render(nested, elapsedMillis, pass)
   }
 
   private fun fadeInAlpha(elapsedMillis: Long, durationMillis: Long): Float {
@@ -131,7 +152,8 @@ private class FadingAnimatedIconFrameRenderer(val base: BaseAnimatedIconFrameRen
   enum class FadeType { FadeIn, FadeOut }
 }
 
-private class BaseAnimatedIconFrameRenderer(val frame: IconAnimationFrame, renderingContext: RenderingContext) : AnimatedIconFrameRenderer {
+private class BaseAnimatedIconFrameRenderer(val frame: IconAnimationFrame, renderingContext: RenderingContext) :
+  AnimatedIconFrameRenderer, LayerContent {
   private val renderers = IconLayerManager.createRenderers(frame.layers, renderingContext)
 
   override fun getDuration(): Long {
@@ -142,23 +164,33 @@ private class BaseAnimatedIconFrameRenderer(val frame: IconAnimationFrame, rende
     return frame.duration
   }
 
-  override val layout: LayerLayout = applyLayout()
+  /** The layout of the frame. Its content is the largest layer, measured in each pass. */
+  override val layout: LayerLayout = contentLayout(this)
 
-  private fun applyLayout(): LayerLayout {
-    val dimensions = renderers.maxCompoundSize { it.layout.consumedSpace() }
-    return LayerLayout(
-      0.dp.compoundSize(),
-      0.dp.compoundSize(),
-      0.dp.compoundSize(),
-      0.dp.compoundSize(),
-      dimensions.width,
-      dimensions.height,
-    )
-  }
+  override fun measure(scaling: ScalingContext, pass: MeasurePass): Dimensions =
+    renderers.maxSize { it.layout.measure(scaling, pass).consumed }
+
+  override fun hasNonRelativeScale(pass: MeasurePass): Boolean = renderers.any { it.layout.hasNonRelativeScale(pass) }
 
   override fun render(paintingContext: LayerPaintingContext, elapsedMillis: Long) {
+    render(paintingContext, elapsedMillis, MeasurePass())
+  }
+
+  override fun render(paintingContext: LayerPaintingContext, elapsedMillis: Long, pass: MeasurePass) {
     for (layer in renderers) {
-      layer.render(paintingContext)
+      layer.render(paintingContext, pass)
     }
   }
+}
+
+/** The largest width and the largest height of [size] of the items. */
+private fun <T> List<T>.maxSize(size: (T) -> Dimensions): Dimensions {
+  var width = 0
+  var height = 0
+  for (item in this) {
+    val dimensions = size(item)
+    width = maxOf(width, dimensions.width)
+    height = maxOf(height, dimensions.height)
+  }
+  return Dimensions(width, height)
 }

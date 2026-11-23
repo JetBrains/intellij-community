@@ -3,10 +3,9 @@ package com.intellij.platform.icons.impl.rendering
 
 import com.intellij.platform.icons.IconDescriptor
 import com.intellij.platform.icons.impl.DefaultLayeredIconDescriptor
-import com.intellij.platform.icons.impl.rendering.layers.CompoundDimensions
 import com.intellij.platform.icons.impl.rendering.layers.IconLayerManager
 import com.intellij.platform.icons.impl.rendering.layers.IconLayerRenderer
-import com.intellij.platform.icons.impl.rendering.layers.maxCompoundSize
+import com.intellij.platform.icons.impl.rendering.layers.MeasurePass
 import com.intellij.platform.icons.rendering.Dimensions
 import com.intellij.platform.icons.rendering.IconRenderer
 import com.intellij.platform.icons.rendering.LayerPaintingContext
@@ -24,12 +23,17 @@ class DefaultIconRenderer(val iconInstance: DefaultLayeredIconDescriptor, privat
     }
 
     override fun render(paintingContext: LayerPaintingContext) {
+        render(paintingContext, MeasurePass())
+    }
+
+    /** Renders the layers in [pass], so they paint the sizes that the pass measures. */
+    internal fun render(paintingContext: LayerPaintingContext, pass: MeasurePass) {
         val renderers = layers()
-        val usedDimensions = usedDimensions(renderers, paintingContext.scaling)
+        val usedDimensions = usedDimensions(renderers, paintingContext.scaling, pass)
         for (layer in renderers) {
             val nested =
                 paintingContext.createNestedLayer(slotWidth = usedDimensions.width, slotHeight = usedDimensions.height)
-            layer.render(nested)
+            layer.render(nested, pass)
         }
     }
 
@@ -42,15 +46,19 @@ class DefaultIconRenderer(val iconInstance: DefaultLayeredIconDescriptor, privat
     return layerRenderers
   }
 
-    internal fun consumedSpace(): CompoundDimensions = layers().maxCompoundSize { it.layout.consumedSpace() }
+    override fun calculateUsedDimensions(scaling: ScalingContext): Dimensions = measure(scaling, MeasurePass())
 
-    override fun calculateUsedDimensions(scaling: ScalingContext): Dimensions = usedDimensions(layers(), scaling)
+    /** The size of the icon in [scaling], in [pass]: the largest space that a layer takes. */
+    internal fun measure(scaling: ScalingContext, pass: MeasurePass): Dimensions = usedDimensions(layers(), scaling, pass)
 
-    private fun usedDimensions(renderers: List<IconLayerRenderer>, scaling: ScalingContext): Dimensions {
+    /** Whether a layer has a scale with `relative = false`, at any depth. */
+    internal fun hasNonRelativeScale(pass: MeasurePass): Boolean = layers().any { it.layout.hasNonRelativeScale(pass) }
+
+    private fun usedDimensions(renderers: List<IconLayerRenderer>, scaling: ScalingContext, pass: MeasurePass): Dimensions {
         var width = 0
         var height = 0
         for (layer in renderers) {
-            val dimensions = layer.layout.consumedSpace(scaling)
+            val dimensions = layer.layout.measure(scaling, pass).consumed
             if (dimensions.width > width) {
                 width = dimensions.width
             }
