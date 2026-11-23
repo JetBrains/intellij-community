@@ -6,6 +6,19 @@ import git4idea.remote.hosting.GitHostingUrlUtil.getUriFromRemoteUrl
 import org.jetbrains.annotations.ApiStatus
 import java.net.URI
 
+data class HostedGitRepositoryRemote(
+  val name: String,
+  val serverUri: URI,
+  val path: String,
+  val httpUrl: String?,
+  val sshUrl: String?,
+)
+
+data class HostedGitRepositoryRemoteBranch(
+  val remote: HostedGitRepositoryRemote,
+  val branchName: String,
+)
+
 /**
  * Creates the descriptor of the remote for the hosted repository at [path].
  * The descriptor uses the host of [defaultCoordinates], so it also matches a remote with an SSH alias.

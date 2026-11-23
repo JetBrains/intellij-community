@@ -38,21 +38,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.VisibleForTesting
-import java.net.URI
 import java.nio.file.Path
-
-data class HostedGitRepositoryRemote(
-  val name: String,
-  val serverUri: URI,
-  val path: String,
-  val httpUrl: String?,
-  val sshUrl: String?,
-)
-
-data class HostedGitRepositoryRemoteBranch(
-  val remote: HostedGitRepositoryRemote,
-  val branchName: String,
-)
 
 object GitRemoteBranchesUtil {
 
