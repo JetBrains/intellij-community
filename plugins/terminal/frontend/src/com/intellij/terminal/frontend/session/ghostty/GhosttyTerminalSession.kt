@@ -1,6 +1,7 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.terminal.frontend.session.ghostty
 
+import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.diagnostic.trace
 import com.intellij.openapi.project.Project
@@ -24,7 +25,9 @@ import com.intellij.terminal.frontend.session.toTerminalSize
 import com.intellij.util.AwaitCancellationAndInvoke
 import com.intellij.util.awaitCancellationAndInvoke
 import com.jediterm.terminal.TtyConnector
+import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.BufferOverflow
@@ -61,7 +64,6 @@ import org.jetbrains.plugins.terminal.startup.TerminalProcessType
 import java.awt.event.KeyEvent
 import java.awt.event.MouseEvent
 import java.util.concurrent.locks.ReentrantLock
-import kotlin.concurrent.thread
 import kotlin.concurrent.withLock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -214,15 +216,14 @@ class GhosttyTerminalSession internal constructor(
 
   @OptIn(AwaitCancellationAndInvoke::class)
   fun start() {
-    // The controller calls the sink synchronously inside emulator.write, i.e. under [emulatorLock] on the read thread.
+    // The controller calls the sink synchronously inside emulator.write, i.e. under [emulatorLock] in the read loop.
     shellIntegrationController.addEventSink { event -> holder.onShellIntegrationEvent(event, currentDirectory) }
 
-    // Read the PTY on a dedicated daemon thread rather than a coroutine in the session
-    // scope (production uses a plain executor for the same reason): the blocking read()
-    // is not a cancellation point, so keeping it off the structured scope lets teardown
-    // finish promptly once awaitCancellationAndInvoke closes the connector and thereby
-    // unblocks the read.
-    thread(name = "GhosttyTerminalSession read loop", isDaemon = true) {
+    // The read blocks its thread for the whole session, so it must not hold a permit of the shared Dispatchers.IO limit.
+    // Otherwise, if a lot of terminals are created, it may cause starvation of Dispatchers.IO.
+    val readDispatcher = Dispatchers.IO.limitedParallelism(1, "GhosttyTerminalSession read loop")
+    // ATOMIC: the loop also runs in a scope that is canceled before the start, so the finally block reports the end.
+    coroutineScope.launch(readDispatcher + CoroutineName("GhosttyTerminalSession read loop"), start = CoroutineStart.ATOMIC) {
       val buffer = CharArray(4096)
       try {
         while (true) {
@@ -248,6 +249,7 @@ class GhosttyTerminalSession internal constructor(
         }
       }
       catch (t: Throwable) {
+        rethrowControlFlowException(t)
         if (!disposed) LOG.warn("Terminal emulator read loop failed", t)
       }
       finally {
@@ -318,6 +320,7 @@ class GhosttyTerminalSession internal constructor(
 
     coroutineScope.awaitCancellationAndInvoke {
       disposed = true
+      // A cancellation does not stop a blocked read. close() makes the process exit, and then the read returns.
       runCatching { ttyConnector.close() }
       emulatorLock.withLock {
         runCatching { holder.close() }
@@ -455,8 +458,7 @@ class GhosttyTerminalSession internal constructor(
    * Emits [events] on [outputFlow], retrying with a short sleep until accepted and
    * bailing out only once torn down. Blocking rather than suspending is deliberate:
    * the emitters hold [emitLock] — a plain lock, which a coroutine must not
-   * suspend under — and the read loop is not a coroutine to begin with. See the
-   * [outputFlow] declaration for why dropping is not an option here.
+   * suspend under. See the [outputFlow] declaration for why dropping is not an option here.
    *
    * Never called under [emulatorLock]: the EDT waits for that lock,
    * and the collector may wait for the EDT.
