@@ -7,7 +7,6 @@ import com.intellij.openapi.diagnostic.trace
 import com.intellij.openapi.project.Project
 import com.intellij.platform.eel.EelDescriptor
 import com.intellij.platform.eel.path.EelPath
-import com.intellij.platform.eel.provider.LocalEelDescriptor
 import com.intellij.platform.util.coroutines.childScope
 import com.intellij.terminal.JBTerminalSystemSettingsProviderBase
 import com.intellij.terminal.emulator.CellPixelSize
@@ -38,15 +37,14 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.VisibleForTesting
-import org.jetbrains.plugins.terminal.LocalTerminalTtyConnector
 import org.jetbrains.plugins.terminal.ShellStartupOptions
+import org.jetbrains.plugins.terminal.TerminalEelProcessConnector
 import org.jetbrains.plugins.terminal.TerminalEmulatorType
-import org.jetbrains.plugins.terminal.TerminalUtil
+import org.jetbrains.plugins.terminal.TerminalProcessConnector
+import org.jetbrains.plugins.terminal.TerminalProcessOutput
 import org.jetbrains.plugins.terminal.block.ui.TerminalUiUtils
-import org.jetbrains.plugins.terminal.original
 import org.jetbrains.plugins.terminal.session.impl.TerminalClearBufferEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalCloseEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalInputEvent
@@ -59,7 +57,6 @@ import org.jetbrains.plugins.terminal.session.impl.TerminalSetDefaultCursorShape
 import org.jetbrains.plugins.terminal.session.impl.TerminalWriteBytesEvent
 import org.jetbrains.plugins.terminal.session.impl.dto.KeyEventProcessingResultDto
 import org.jetbrains.plugins.terminal.session.impl.dto.TerminalColorSchemeDto
-import org.jetbrains.plugins.terminal.session.toTermSize
 import org.jetbrains.plugins.terminal.startup.TerminalProcessType
 import java.awt.event.KeyEvent
 import java.awt.event.MouseEvent
@@ -74,7 +71,7 @@ import kotlin.time.Duration.Companion.milliseconds
  * session's emulator is [TerminalEmulatorType.Ghostty].
  * The [GhosttyTerminalEmulatorHolder] owns the emulator, its projection and its encoders.
  *
- * - a read loop feeds PTY output ([TtyConnector.read]) to [TerminalEmulator.write];
+ * - a read loop feeds the process output ([TerminalProcessConnector.output]) to [TerminalEmulator.write];
  * - the emulator's grid + scrollback + modes are projected into the
  *   [TerminalOutputEvent] model (content / cursor / state) by
  *   [TerminalEmulatorOutputProjector] and pushed to [getOutputFlow] on a fixed cadence
@@ -110,7 +107,7 @@ import kotlin.time.Duration.Companion.milliseconds
 @ApiStatus.Internal
 @VisibleForTesting
 class GhosttyTerminalSession internal constructor(
-  private val ttyConnector: TtyConnector,
+  private val connector: TerminalProcessConnector,
   initialConfiguration: GhosttyEmulatorConfiguration,
   initialWorkingDirectory: EelPath?,
   private val shellIntegrationController: TerminalShellIntegrationController,
@@ -174,35 +171,11 @@ class GhosttyTerminalSession internal constructor(
   @Volatile
   private var disposed: Boolean = false
 
-  private val localTtyConnector: LocalTerminalTtyConnector?
-    get() = ttyConnector.original as? LocalTerminalTtyConnector
-
   override val eelDescriptor: EelDescriptor
-    /**
-     * Falls back to [LocalEelDescriptor] when [ttyConnector] isn't a [LocalTerminalTtyConnector].
-     * In production, [ttyConnector] is always a [LocalTerminalTtyConnector].
-     * The fallback is test-only, exercised by tests driving the session through a fake connector.
-     */
-    get() = localTtyConnector?.eelDescriptor ?: LocalEelDescriptor
-
-  private var missingLocalTtyConnectorLogged = false
+    get() = connector.processInfo.eelDescriptor
 
   override val processId: Long
-    /**
-     * In production, [ttyConnector] is always a [LocalTerminalTtyConnector].
-     * Miss can happen only in tests where a fake connector is used, so `LOG.error` to fail the test.
-     */
-    get() {
-      val connector = localTtyConnector
-      if (connector == null) {
-        if (!missingLocalTtyConnectorLogged) {
-          missingLocalTtyConnectorLogged = true
-          LOG.error("Unable to find LocalTerminalTtyConnector in $ttyConnector")
-        }
-        return -1
-      }
-      return connector.shellEelProcess.eelProcess.pid.value
-    }
+    get() = connector.processInfo.processId
 
   /**
    * Invoked by the working-directory tracker; the new value is reported by the next
@@ -224,28 +197,11 @@ class GhosttyTerminalSession internal constructor(
     val readDispatcher = Dispatchers.IO.limitedParallelism(1, "GhosttyTerminalSession read loop")
     // ATOMIC: the loop also runs in a scope that is canceled before the start, so the finally block reports the end.
     coroutineScope.launch(readDispatcher + CoroutineName("GhosttyTerminalSession read loop"), start = CoroutineStart.ATOMIC) {
-      val buffer = CharArray(4096)
       try {
-        while (true) {
-          val count = ttyConnector.read(buffer, 0, buffer.size)
-          if (count <= 0) break // EOF
-          var responses: List<ByteArray> = emptyList()
-          // emitLock first: while an emission waits for the collector, the read loop stops reading the PTY.
-          emitLock.withLock {
-            var batches: List<List<TerminalOutputEvent>> = emptyList()
-            emulatorLock.withLock {
-              if (disposed) break
-              val input = String(buffer, 0, count)
-              LOG.trace { "Writing to emulator: ${input.escapeControlCharactersForLog()}" }
-              holder.write(input)
-              // Take batches that may have been added by the shell integration event force projection.
-              // It is empty in the regular case.
-              batches = holder.takeBatches()
-              responses = holder.takeResponses()
-            }
-            emitBatches(batches)
+        connector.output.collect { output ->
+          when (output) {
+            is TerminalProcessOutput.Text -> onText(output.text)
           }
-          flushResponses(responses)
         }
       }
       catch (t: Throwable) {
@@ -324,11 +280,31 @@ class GhosttyTerminalSession internal constructor(
     coroutineScope.awaitCancellationAndInvoke {
       disposed = true
       // A cancellation does not stop a blocked read. close() makes the process exit, and then the read returns.
-      runCatching { ttyConnector.close() }
+      if (!connector.processInfo.isStateful) runCatching { connector.close() }
       emulatorLock.withLock {
         runCatching { holder.close() }
       }
     }
+  }
+
+  private fun onText(text: String) {
+    var responses: List<ByteArray> = emptyList()
+    // emitLock first: while an emission waits for the collector, the read loop stops reading the PTY.
+    emitLock.withLock {
+      var batches: List<List<TerminalOutputEvent>> = emptyList()
+      emulatorLock.withLock {
+        // The session scope is cancelled already, so the next emit ends the read loop.
+        if (disposed) return
+        LOG.trace { "Writing to emulator: ${text.escapeControlCharactersForLog()}" }
+        holder.write(text)
+        // Take batches that may have been added by the shell integration event force projection.
+        // It is empty in the regular case.
+        batches = holder.takeBatches()
+        responses = holder.takeResponses()
+      }
+      emitBatches(batches)
+    }
+    flushResponses(responses)
   }
 
   override fun processMouseEvent(e: MouseEvent, x: Int, y: Int): ByteArray? = emulatorLock.withLock {
@@ -360,15 +336,13 @@ class GhosttyTerminalSession internal constructor(
   }
 
   override suspend fun hasRunningCommands(): Boolean {
-    return !isClosed && withContext(Dispatchers.IO) {
-      TerminalUtil.hasRunningCommands(ttyConnector)
-    }
+    return !isClosed && connector.processInfo.hasRunningCommands()
   }
 
   private fun handleInput(event: TerminalInputEvent) {
     when (event) {
       // Do not log the bytes themselves: they are the user's keystrokes.
-      is TerminalWriteBytesEvent -> runCatching { ttyConnector.write(event.bytes) }
+      is TerminalWriteBytesEvent -> runCatching { connector.write(event.bytes) }
         .onFailure { if (!disposed) LOG.warn("Failed to write ${event.bytes.size} bytes to the PTY", it) }
       is TerminalResizeEvent -> {
         var responses: List<ByteArray> = emptyList()
@@ -380,13 +354,12 @@ class GhosttyTerminalSession internal constructor(
         flushResponses(responses)
         // PTY resize must be called outside the lock: it is a blocking operation.
         // Especially in the case of remote connection to IJent - it can be stuck indefinitely if the connection is lost.
-        val newSize = event.newGeometry.gridSize
-        runCatching { ttyConnector.resize(newSize.toTermSize()) }
-          .onFailure { if (!disposed) LOG.warn("Failed to resize the PTY to $newSize", it) }
+        runCatching { connector.resize(event.newGeometry) }
+          .onFailure { if (!disposed) LOG.warn("Failed to resize the PTY to ${event.newGeometry.gridSize}", it) }
         // The reflowed frame is picked up by the next projection tick.
       }
       is TerminalClearBufferEvent -> handleClearBuffer()
-      is TerminalCloseEvent -> runCatching { ttyConnector.close() }
+      is TerminalCloseEvent -> runCatching { connector.close() }
       is TerminalSetColorSchemeEvent -> handleSetColorScheme(event.colorScheme)
       is TerminalSetDefaultCursorShapeEvent -> emulatorLock.withLock {
         if (disposed) return
@@ -415,8 +388,9 @@ class GhosttyTerminalSession internal constructor(
     }
     flushResponses(responses)
     if (wipedPrimaryScreen) {
+      connector.clearBuffer()
       // Send Ctrl+L to the shell, so it redraws the prompt
-      runCatching { ttyConnector.write(CTRL_L_BYTE) }
+      runCatching { connector.write(CTRL_L_BYTE) }
         .onFailure { if (!disposed) LOG.warn("Failed to write Ctrl-L to the pty after Terminal.ClearBuffer", it) }
     }
   }
@@ -439,7 +413,7 @@ class GhosttyTerminalSession internal constructor(
    */
   private fun flushResponses(responses: List<ByteArray>) {
     for (response in responses) {
-      runCatching { ttyConnector.write(response) }
+      runCatching { connector.write(response) }
         .onFailure { if (!disposed) LOG.warn("Failed to write an emulator reply (${response.size} bytes) to the PTY", it) }
     }
   }
@@ -523,8 +497,9 @@ internal fun createGhosttyTerminalSession(
   // The observable wrapper is what the session writes through, so the heuristic
   // working-directory tracker below can watch for Enter presses in the written bytes.
   val observableTtyConnector = ttyConnector as? ObservableTtyConnector ?: ObservableTtyConnector(ttyConnector)
+  val connector = TerminalEelProcessConnector(observableTtyConnector)
   val session = GhosttyTerminalSession(
-    ttyConnector = observableTtyConnector,
+    connector = connector,
     initialConfiguration = GhosttyEmulatorConfiguration(
       geometry = TerminalGridGeometry(
         gridSize = initialTermSize.toTerminalSize(),
@@ -537,7 +512,7 @@ internal fun createGhosttyTerminalSession(
       // But in the case of sparse output, such bytes budget may include even fewer characters.
       maxScrollbackBytes = 10 * TerminalUiUtils.getDefaultMaxOutputLength(),
       terminfoName = options.envVariables["TERM"],
-      isWinConPty = (observableTtyConnector.original as? LocalTerminalTtyConnector)?.isWinConPty() == true,
+      isWinConPty = connector.processInfo.isWinConPty,
       colorScheme = null,
       defaultCursorShape = null,
     ),
@@ -548,7 +523,12 @@ internal fun createGhosttyTerminalSession(
   )
   if (options.processType == TerminalProcessType.SHELL) {
     val workingDirectoryTrackingScope = coroutineScope.childScope("Working directory tracking")
-    addWorkingDirectoryListener(observableTtyConnector, shellIntegrationController, workingDirectoryTrackingScope) { directory ->
+    addWorkingDirectoryListener(
+      observableTtyConnector,
+      connector.processInfo,
+      shellIntegrationController,
+      workingDirectoryTrackingScope,
+    ) { directory ->
       session.updateCurrentDirectory(directory)
     }
   }

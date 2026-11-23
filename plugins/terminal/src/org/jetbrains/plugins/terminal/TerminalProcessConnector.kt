@@ -1,0 +1,60 @@
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+package org.jetbrains.plugins.terminal
+
+import com.intellij.platform.eel.EelDescriptor
+import kotlinx.coroutines.flow.Flow
+import org.jetbrains.annotations.ApiStatus
+import org.jetbrains.plugins.terminal.session.impl.dto.TerminalGridGeometryDto
+
+/**
+ * The connection of a terminal session to its process: the output, the input and the process facts.
+ */
+@ApiStatus.Internal
+interface TerminalProcessConnector {
+  val processInfo: TerminalProcessInfo
+
+  /**
+   * The output of the process. Cold: each collection starts to read the process.
+   * Collect it in one coroutine at a time, on a dispatcher that allows blocking calls.
+   */
+  val output: Flow<TerminalProcessOutput>
+
+  /** Can block. */
+  fun write(bytes: ByteArray)
+
+  /** Can block. */
+  fun resize(geometry: TerminalGridGeometryDto)
+
+  /** Tells the process side that the user cleared the history. */
+  fun clearBuffer()
+
+  /** Ends the process. Does not wait for the exit of the process. */
+  fun close()
+}
+
+/** An item of [TerminalProcessConnector.output]. */
+@ApiStatus.Internal
+sealed interface TerminalProcessOutput {
+  data class Text(val text: String) : TerminalProcessOutput
+}
+
+@ApiStatus.Internal
+interface TerminalProcessInfo {
+  /** The Eel environment where the process runs. */
+  val eelDescriptor: EelDescriptor
+
+  val processId: Long
+
+  val isWinConPty: Boolean
+
+  /**
+   * True when the process stores the state of the terminal emulation itself
+   * and can emit a content snapshot on a new [TerminalProcessConnector.output] collection.
+   */
+  val isStateful: Boolean
+
+  suspend fun hasRunningCommands(): Boolean
+
+  /** The working directory from the OS, for the tracker without shell integration. */
+  suspend fun currentWorkingDirectory(): String?
+}
