@@ -23,6 +23,7 @@
     <module name="intellij.libraries.miglayout.swing"/>
     <module name="intellij.libraries.test.discovery"/>
     <module name="intellij.platform.analysis"/>
+    <module name="intellij.platform.backend.workspace"/>
     <module name="intellij.platform.buildView"/>
     <module name="intellij.platform.concurrency"/>
     <module name="intellij.platform.consoleView"/>
@@ -56,6 +57,8 @@
     <module name="intellij.platform.util.coroutines"/>
     <module name="intellij.platform.util.ex"/>
     <module name="intellij.platform.util.ui"/>
+    <module name="intellij.platform.workspace.jps"/>
+    <module name="intellij.platform.workspace.storage"/>
   </dependencies>
   <!-- endregion -->
 
@@ -121,7 +124,7 @@
                             order="first" id="VmOptionsCompletionContributor"/>
     <applicationService serviceInterface="com.intellij.execution.vmOptions.VMOptionsService"
                         serviceImplementation="com.intellij.execution.vmOptions.VMOptionsServiceImpl"/>
-    <additionalLibraryRootsProvider implementation="com.intellij.execution.AlternativeSdkRootsProvider"/>
+    <postStartupActivity implementation="com.intellij.execution.AlternativeJreSdksStartupActivity"/>
     <jdkUpdateCheckContributor implementation="com.intellij.execution.AlternativeSdkRootsProviderForJdkUpdate"/>
     <programRunner implementation="com.intellij.execution.jar.JarApplicationDebuggerRunner"/>
     <programRunner implementation="com.intellij.openapi.externalSystem.service.execution.ExternalSystemTaskDebugRunner"/>

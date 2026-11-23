@@ -10,11 +10,8 @@ import com.intellij.openapi.module.Module;
 import com.intellij.openapi.module.ModuleType;
 import com.intellij.openapi.module.ModuleUtilCore;
 import com.intellij.openapi.project.Project;
-import com.intellij.openapi.projectRoots.ProjectJdkTable;
-import com.intellij.openapi.projectRoots.Sdk;
 import com.intellij.openapi.roots.AdditionalLibraryRootsProvider;
 import com.intellij.openapi.roots.OrderEntry;
-import com.intellij.openapi.roots.OrderRootType;
 import com.intellij.openapi.roots.ProjectFileIndex;
 import com.intellij.openapi.roots.ProjectRootManager;
 import com.intellij.openapi.roots.SyntheticLibrary;
@@ -22,7 +19,6 @@ import com.intellij.openapi.util.Condition;
 import com.intellij.openapi.util.registry.Registry;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.openapi.vfs.JarFileSystem;
-import com.intellij.openapi.vfs.VfsUtilCore;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.platform.workspace.jps.entities.LibraryEntity;
 import com.intellij.platform.workspace.jps.entities.SdkEntity;
@@ -39,10 +35,6 @@ import org.jetbrains.annotations.Nullable;
 
 import javax.swing.Icon;
 import java.io.File;
-import java.util.Arrays;
-import java.util.Set;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 import static com.intellij.util.ObjectUtils.coalesce;
 
@@ -105,18 +97,6 @@ public class DefaultModuleRendererFactory extends ModuleRendererFactory {
   public @NotNull TextWithIcon libraryLocation(@NotNull Project project, @NotNull ProjectFileIndex fileIndex, @NotNull VirtualFile vFile) {
     String text = entityText(fileIndex, vFile);
     Icon icon = AllIcons.Nodes.PpLibFolder;
-
-    if (StringUtil.isEmpty(text) && Registry.is("index.run.configuration.jre")) {
-      for (Sdk sdk : ProjectJdkTable.getInstance().getAllJdks()) {
-        Set<VirtualFile> roots = Stream.concat(Arrays.stream(sdk.getRootProvider().getFiles(OrderRootType.CLASSES)),
-                                               Arrays.stream(sdk.getRootProvider().getFiles(OrderRootType.SOURCES)))
-          .collect(Collectors.toSet());
-        if (VfsUtilCore.isUnder(vFile, roots)) {
-          text = "< " + sdk.getName() + " >";
-          break;
-        }
-      }
-    }
 
     if (StringUtil.isEmpty(text)) {
       SyntheticLibrary library = syntheticLibrary(project, fileIndex, vFile);

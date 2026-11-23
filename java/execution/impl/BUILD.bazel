@@ -14,6 +14,8 @@ jvm_library(
             "src/**/*.kt",
             "src/**/*.java",
             "src/**/*.form",
+            "gen/**/*.kt",
+            "gen/**/*.java",
         ],
         allow_empty = True,
     ),
@@ -92,6 +94,9 @@ jvm_library(
         "//java/java-frontback-impl:frontback-impl",
         "//java/java-frontback-psi-api:frontback-psi",
         "//platform/eel-nioFs",
+        "//platform/workspace/storage",
+        "//platform/workspace/jps",
+        "//platform/backend/workspace",
     ],
 )
 ### auto-generated section `build intellij.java.execution.impl` end
