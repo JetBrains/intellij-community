@@ -101,7 +101,7 @@ class App<caret>
     <properties>
         <mapstruct.version>1.6.3</mapstruct.version>
         <kotlin.version>2.4.0</kotlin.version>
-        <maven.compiler.release>8</maven.compiler.release>
+        <maven.compiler.release>17</maven.compiler.release>
     </properties>
 
     <dependencyManagement>
@@ -152,7 +152,7 @@ class App<caret>
                     </execution>
                 </executions>
                 <configuration>
-                    <jvmTarget>1.8</jvmTarget>
+                    <jvmTarget>17</jvmTarget>
                 </configuration>
             </plugin>
         </plugins>
