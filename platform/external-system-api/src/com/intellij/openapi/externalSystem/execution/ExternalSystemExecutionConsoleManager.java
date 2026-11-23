@@ -26,6 +26,7 @@ import org.jetbrains.annotations.Nullable;
  * to create console, what entities are in process output and how to highlight
  * them, which console actions it should contain, etc.
  */
+@ApiStatus.OverrideOnly
 public interface ExternalSystemExecutionConsoleManager<EC extends ExecutionConsole, PH extends ProcessHandler> {
   ExtensionPointName<ExternalSystemExecutionConsoleManager<?, ?>> EP_NAME
     = ExtensionPointName.create("com.intellij.externalSystemExecutionConsoleManager");
@@ -65,7 +66,7 @@ public interface ExternalSystemExecutionConsoleManager<EC extends ExecutionConso
     @NotNull EC executionConsole,
     @NotNull PH processHandler,
     @NotNull String text,
-    @NotNull Key processOutputType
+    @NotNull Key<?> processOutputType
   );
 
   /**

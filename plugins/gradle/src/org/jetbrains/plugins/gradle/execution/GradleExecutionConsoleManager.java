@@ -8,12 +8,13 @@ import com.intellij.execution.ui.ConsoleView;
 import com.intellij.openapi.actionSystem.AnAction;
 import com.intellij.openapi.externalSystem.model.ProjectSystemId;
 import com.intellij.openapi.externalSystem.model.task.ExternalSystemTask;
-import com.intellij.openapi.externalSystem.service.execution.DefaultExternalSystemExecutionConsoleManager;
+import com.intellij.openapi.externalSystem.service.execution.AbstractExternalSystemExecutionConsoleManager;
 import com.intellij.openapi.externalSystem.service.internal.ExternalSystemExecuteTaskTask;
 import com.intellij.openapi.externalSystem.service.internal.ExternalSystemResolveProjectTask;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Ref;
 import com.intellij.util.containers.ContainerUtil;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.plugins.gradle.execution.build.GradleBuildViewSettingsProvider;
@@ -26,7 +27,8 @@ import java.util.ArrayList;
 /**
  * @author Vladislav.Soroka
  */
-public class GradleExecutionConsoleManager extends DefaultExternalSystemExecutionConsoleManager {
+@ApiStatus.Internal
+public final class GradleExecutionConsoleManager extends AbstractExternalSystemExecutionConsoleManager {
 
   @Override
   public @NotNull ProjectSystemId getExternalSystemId() {
@@ -34,24 +36,8 @@ public class GradleExecutionConsoleManager extends DefaultExternalSystemExecutio
   }
 
   @Override
-  protected @NotNull ConsoleView createConsoleView(@NotNull Project project,
-                                                   @NotNull ExternalSystemTask task,
-                                                   @Nullable ExecutionEnvironment env) {
-    var executionConsole = super.createConsoleView(project, task, env);
-    for (var filter : getConsoleFilters(project, task, env)) {
-      executionConsole.addMessageFilter(filter);
-    }
-    return decorateConsole(project, task, env, executionConsole);
-  }
-
-  @Override
   public @NotNull BuildViewSettingsProvider getExecutionConsoleSettings() {
     return GradleBuildViewSettingsProvider.INSTANCE;
-  }
-
-  @Override
-  public boolean isApplicableFor(@NotNull ExternalSystemTask task) {
-    return GradleConstants.SYSTEM_ID.equals(task.getId().getProjectSystemId());
   }
 
   @Override
@@ -86,10 +72,11 @@ public class GradleExecutionConsoleManager extends DefaultExternalSystemExecutio
     return actions.toArray(AnAction.EMPTY_ARRAY);
   }
 
-  private static @NotNull ConsoleView decorateConsole(@NotNull Project project,
-                                                      @NotNull ExternalSystemTask task,
-                                                      @Nullable ExecutionEnvironment env,
-                                                      @NotNull ConsoleView console) {
+  @Override
+  protected @NotNull ConsoleView decorateConsole(@NotNull Project project,
+                                                 @NotNull ExternalSystemTask task,
+                                                 @Nullable ExecutionEnvironment env,
+                                                 @NotNull ConsoleView console) {
     var decoratedConsole = new Ref<>(console);
     GradleExecutionConsoleContributor.EP_NAME.forEachExtensionSafe(contributor -> {
       decoratedConsole.set(contributor.decorateConsole(project, task, env, decoratedConsole.get()));
