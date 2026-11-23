@@ -19,6 +19,9 @@ import org.jetbrains.annotations.ApiStatus
  * It needs `curl` in the `PATH` of the environment. The local Eel uses it. An IJent environment downloads through the native agent.
  *
  * `curl` does not report a typed cause, so every failure is [EelHttpApi.DownloadError.Other].
+ *
+ * `curl` has no limit for one wait for more data. It limits the average speed instead. So a transfer
+ * of less than one byte in a second fails here, and the native implementation keeps it.
  */
 @ApiStatus.Internal
 class CurlEelHttpApi(private val exec: EelExecApi) : EelHttpApi {
@@ -28,6 +31,12 @@ class CurlEelHttpApi(private val exec: EelExecApi) : EelHttpApi {
   override suspend fun download(options: EelHttpApi.DownloadOptions): Unit = coroutineScope {
     val proxy = curlProxy(options.proxy)
     val args = listOf("--fail", "--silent", "--show-error", "--location") +
+               // The native implementation accepts only these schemes. Without the limit, curl also reads `file` and `ftp`.
+               listOf("--proto", "=http,https", "--proto-redir", "=http,https") +
+               // Without this option, curl reads `[]` and `{}` in the URL as a pattern of several URLs.
+               listOf("--globoff") +
+               // curl stops a transfer that gets less than one byte in a second for the full stall time.
+               listOf("--connect-timeout", "$CONNECT_TIMEOUT_SECONDS", "--speed-limit", "1", "--speed-time", "$STALL_TIMEOUT_SECONDS") +
                proxy.args +
                listOf("--output", options.target.toString(), "--", options.url)
     val process = try {
@@ -54,6 +63,10 @@ class CurlEelHttpApi(private val exec: EelExecApi) : EelHttpApi {
     }
   }
 }
+
+// The two time limits have the values of the native implementation, which chose them at random. You can change them freely.
+private const val CONNECT_TIMEOUT_SECONDS = 30
+private const val STALL_TIMEOUT_SECONDS = 60
 
 /**
  * The `curl` arguments for a proxy, and the configuration that `curl` reads from the standard input.

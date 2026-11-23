@@ -14,7 +14,8 @@ import org.jetbrains.annotations.ApiStatus
 /**
  * Downloads [DownloadOptions.url] into the file [DownloadOptions.target] inside the environment.
  *
- * Redirects are followed. An HTTP status of 400 or above is a failure.
+ * The download follows a redirect to an `http` or an `https` URL. A redirect to another scheme fails.
+ * An HTTP status that is not a success is a failure.
  * The parent directory of the target must exist. An existing target is overwritten.
  * A failed download can leave a partial file at the target.
  *

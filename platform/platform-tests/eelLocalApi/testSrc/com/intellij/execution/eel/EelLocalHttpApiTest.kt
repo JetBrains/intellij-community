@@ -22,10 +22,13 @@ import java.net.ServerSocket
 import java.nio.file.Path
 import java.util.Base64
 import java.util.concurrent.atomic.AtomicReference
+import kotlin.io.path.exists
 import kotlin.io.path.readBytes
+import kotlin.io.path.writeText
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 
 @TestApplication
 class EelLocalHttpApiTest {
@@ -45,6 +48,39 @@ class EelLocalHttpApiTest {
   }
 
   @Test
+  fun `download follows a redirect`(@TempDir dir: Path): Unit = timeoutRunBlocking {
+    withServer { server ->
+      server.serveBody("/file")
+      server.createContext("/moved") { exchange ->
+        exchange.responseHeaders.add("Location", "/file")
+        exchange.sendResponseHeaders(302, -1)
+        exchange.close()
+      }
+      val target = dir.resolve("file.bin")
+      localEel.http.download(target.asEelPath(), "${server.url}/moved").eelIt()
+      assertContentEquals(body, target.readBytes())
+    }
+  }
+
+  @Test
+  fun `download rejects a redirect to another scheme`(@TempDir dir: Path): Unit = timeoutRunBlocking {
+    withServer { server ->
+      val source = dir.resolve("source.txt")
+      source.writeText("curl must not read this file")
+      server.createContext("/moved") { exchange ->
+        exchange.responseHeaders.add("Location", source.toUri().toString())
+        exchange.sendResponseHeaders(302, -1)
+        exchange.close()
+      }
+      val target = dir.resolve("file.bin")
+      assertFailsWith<EelHttpApi.DownloadError> {
+        localEel.http.download(target.asEelPath(), "${server.url}/moved").eelIt()
+      }
+      assertFalse(target.exists(), "A rejected redirect must not create the target")
+    }
+  }
+
+  @Test
   fun `download throws on an http error`(@TempDir dir: Path): Unit = timeoutRunBlocking {
     withServer { server ->
       server.createContext("/missing") { exchange ->
@@ -56,6 +92,17 @@ class EelLocalHttpApiTest {
         localEel.http.download(target.asEelPath(), "${server.url}/missing").eelIt()
       }
     }
+  }
+
+  @Test
+  fun `download rejects a url that is not http or https`(@TempDir dir: Path): Unit = timeoutRunBlocking {
+    val source = dir.resolve("source.txt")
+    source.writeText("curl must not read this file")
+    val target = dir.resolve("file.bin")
+    assertFailsWith<EelHttpApi.DownloadError> {
+      localEel.http.download(target.asEelPath(), source.toUri().toString()).eelIt()
+    }
+    assertFalse(target.exists(), "A rejected url must not create the target")
   }
 
   @Test
