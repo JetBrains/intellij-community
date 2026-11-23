@@ -294,6 +294,11 @@ public final class GradleTestsExecutionConsoleManager
   }
 
   @Override
+  public boolean isTestConsoleManager() {
+    return true;
+  }
+
+  @Override
   public @NotNull BuildViewSettingsProvider getExecutionConsoleSettings() {
     return new BuildViewSettingsProvider() {
       @Override

@@ -141,4 +141,14 @@ public interface ExternalSystemExecutionConsoleManager<EC extends ExecutionConso
   default @NotNull BuildViewSettingsProvider getExecutionConsoleSettings() {
     return BuildViewSettingsProvider.EMPTY;
   }
+
+  /**
+   * Checks that this console manager shows the test results of the executed task.
+   *
+   * @see com.intellij.openapi.externalSystem.util.ExternalSystemUtil#isTestTask
+   */
+  @ApiStatus.Internal
+  default boolean isTestConsoleManager() {
+    return false;
+  }
 }

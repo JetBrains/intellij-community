@@ -1036,6 +1036,16 @@ public final class ExternalSystemUtil {
   }
 
   /**
+   * Checks that the console manager of the given task shows the test results.
+   *
+   * @see ExternalSystemExecutionConsoleManager#isTestConsoleManager
+   */
+  @ApiStatus.Internal
+  public static boolean isTestTask(@NotNull ExternalSystemTask task) {
+    return getConsoleManagerFor(task).isTestConsoleManager();
+  }
+
+  /**
    * Resolves the build view settings for the execution console.
    * The build view settings belong to the console manager, see {@link ExternalSystemExecutionConsoleManager#getExecutionConsoleSettings()}.
    * An execution console that implements {@link BuildViewSettingsProvider} still takes precedence for compatibility, but it is reported:
