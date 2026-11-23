@@ -1,12 +1,15 @@
 package org.jetbrains.jewel.ui.component
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.ZeroCornerSize
 import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ProvidableCompositionLocal
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.focus.FocusDirection
@@ -18,6 +21,8 @@ import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
@@ -30,7 +35,13 @@ import androidx.compose.ui.window.Popup as ComposePopup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import java.awt.Shape
+import org.jetbrains.jewel.foundation.InternalJewelApi
 import org.jetbrains.jewel.foundation.JewelFlags
+import org.jetbrains.jewel.foundation.shortcut.LocalJewelShortcutHost
+
+private val LocalPopupOwnerWindowInfo = staticCompositionLocalOf<WindowInfo?> { null }
+
+internal val LocalPopupFocusable: ProvidableCompositionLocal<Boolean> = compositionLocalOf { true }
 
 /**
  * Displays a popup with the provided content at a position determined by the given [PopupPositionProvider].
@@ -201,6 +212,8 @@ public fun Popup(
  *   the platform supports it.
  * @param content The composable content to be displayed inside the popup.
  */
+@OptIn(InternalJewelApi::class)
+@Suppress("ModifierMissing")
 @Composable
 public fun Popup(
     popupPositionProvider: PopupPositionProvider,
@@ -212,26 +225,59 @@ public fun Popup(
     windowShape: ((IntSize) -> Shape)? = null,
     content: @Composable () -> Unit,
 ) {
+    val shortcutHost = LocalJewelShortcutHost.current
+    val ownerWindowInfo = LocalPopupOwnerWindowInfo.current ?: LocalWindowInfo.current
+    val combinedOnPreviewKeyEvent: ((KeyEvent) -> Boolean)? =
+        if (shortcutHost == null || !properties.focusable) {
+            onPreviewKeyEvent
+        } else {
+            { event -> shortcutHost.onPopupPreviewKeyEvent(event) || (onPreviewKeyEvent?.invoke(event) == true) }
+        }
+    val combinedOnKeyEvent: ((KeyEvent) -> Boolean)? =
+        if (shortcutHost == null || !properties.focusable) {
+            onKeyEvent
+        } else {
+            { event -> (onKeyEvent?.invoke(event) == true) || shortcutHost.onPopupUnhandledKeyEvent(event) }
+        }
+    val rootContent: @Composable () -> Unit =
+        if (shortcutHost == null || !properties.focusable) {
+            content
+        } else {
+            {
+                CompositionLocalProvider(LocalPopupOwnerWindowInfo provides ownerWindowInfo) {
+                    Box(
+                        modifier = shortcutHost.popupResolverRootModifier(ownerWindowInfo),
+                        propagateMinConstraints = true,
+                    ) {
+                        content()
+                    }
+                }
+            }
+        }
+    val wrappedContent: @Composable () -> Unit = {
+        CompositionLocalProvider(LocalPopupFocusable provides properties.focusable, content = rootContent)
+    }
+
     DisableSelection {
         if (JewelFlags.useCustomPopupRenderer) {
             LocalPopupRenderer.current.Popup(
                 popupPositionProvider = popupPositionProvider,
                 properties = properties,
                 onDismissRequest = onDismissRequest,
-                onPreviewKeyEvent = onPreviewKeyEvent,
-                onKeyEvent = onKeyEvent,
+                onPreviewKeyEvent = combinedOnPreviewKeyEvent,
+                onKeyEvent = combinedOnKeyEvent,
                 cornerSize = cornerSize,
                 windowShape = windowShape,
-                content = content,
+                content = wrappedContent,
             )
         } else {
             ComposePopup(
                 popupPositionProvider = popupPositionProvider,
                 onDismissRequest = onDismissRequest?.let { dismiss -> { dismiss(InputMode.Touch) } },
                 properties = properties,
-                onPreviewKeyEvent = onPreviewKeyEvent,
-                onKeyEvent = onKeyEvent,
-                content = content,
+                onPreviewKeyEvent = combinedOnPreviewKeyEvent,
+                onKeyEvent = combinedOnKeyEvent,
+                content = wrappedContent,
             )
         }
     }
@@ -499,6 +545,12 @@ internal fun handlePopupMenuOnKeyEvent(
     inputModeManager: InputModeManager,
     menuController: MenuController,
 ): Boolean {
+    // When a shortcut host is installed, MenuContent registers only unrepresentable strokes (e.g. key-release
+    // or AltGraph) in menuController while representable press strokes live in the host menu scope, so this
+    // lookup is strictly disjoint and never races with host dispatch.
+    menuController.findAndExecuteShortcut(composeKeyEventToSwingKeyStroke(keyEvent))?.let {
+        return it
+    }
     return keyEvent.type == KeyEventType.KeyDown &&
         when (keyEvent.key) {
             Key.DirectionDown -> {
