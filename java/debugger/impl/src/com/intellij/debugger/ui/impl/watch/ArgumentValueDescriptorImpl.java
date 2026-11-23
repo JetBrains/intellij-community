@@ -7,10 +7,12 @@ import com.intellij.debugger.JavaDebuggerBundle;
 import com.intellij.debugger.engine.JavaValue;
 import com.intellij.debugger.engine.JavaValueModifier;
 import com.intellij.debugger.engine.evaluation.EvaluateException;
+import com.intellij.debugger.engine.evaluation.EvaluateExceptionUtil;
 import com.intellij.debugger.engine.evaluation.EvaluationContextImpl;
 import com.intellij.debugger.impl.DebuggerContextImpl;
 import com.intellij.debugger.jdi.DecompiledLocalVariable;
 import com.intellij.debugger.jdi.LocalVariablesUtil;
+import com.intellij.debugger.jdi.StackFrameProxyImpl;
 import com.intellij.openapi.project.Project;
 import com.intellij.psi.JavaPsiFacade;
 import com.intellij.psi.PsiElementFactory;
@@ -87,7 +89,10 @@ public class ArgumentValueDescriptorImpl extends ValueDescriptorImpl {
             public void setValue(EvaluationContextImpl evaluationContext, Value newValue) throws ClassNotLoadedException,
                                                                                                  InvalidTypeException,
                                                                                                  EvaluateException {
-              LocalVariablesUtil.setValue(debuggerContext.getFrameProxy().getStackFrame(), local, newValue);
+              // the frame of the value, not the selected one: a client may set a variable of any frame
+              StackFrameProxyImpl frame = evaluationContext.getFrameProxy();
+              if (frame == null) throw EvaluateExceptionUtil.NULL_STACK_FRAME;
+              LocalVariablesUtil.setValue(frame.getStackFrame(), local, newValue);
               update(debuggerContext);
             }
 

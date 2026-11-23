@@ -121,7 +121,8 @@ public class LocalVariableDescriptorImpl extends ValueDescriptorImpl implements 
             public void setValue(EvaluationContextImpl evaluationContext, Value newValue) throws ClassNotLoadedException,
                                                                                                  InvalidTypeException,
                                                                                                  EvaluateException {
-              debuggerContext.getFrameProxy().setValue(local, preprocessValue(evaluationContext, newValue, getLType()));
+              // the frame of the variable, not the selected one: a client may set a variable of any frame
+              local.getFrame().setValue(local, preprocessValue(evaluationContext, newValue, getLType()));
               update(debuggerContext);
             }
 
