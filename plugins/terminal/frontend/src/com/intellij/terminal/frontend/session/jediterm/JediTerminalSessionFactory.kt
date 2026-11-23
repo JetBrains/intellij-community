@@ -24,6 +24,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 import org.jetbrains.plugins.terminal.ShellStartupOptions
+import org.jetbrains.plugins.terminal.TerminalProcessInfo
 import org.jetbrains.plugins.terminal.session.impl.TerminalSession
 import org.jetbrains.plugins.terminal.session.impl.TerminalSessionTerminatedEvent
 import org.jetbrains.plugins.terminal.util.closeConnectorAndStopEmulation
@@ -32,6 +33,7 @@ import org.jetbrains.plugins.terminal.util.closeConnectorAndStopEmulation
 internal fun createJediTerminalSession(
   project: Project?,
   ttyConnector: TtyConnector,
+  processInfo: TerminalProcessInfo,
   options: ShellStartupOptions,
   settings: JBTerminalSystemSettingsProviderBase,
   coroutineScope: CoroutineScope,
@@ -46,6 +48,7 @@ internal fun createJediTerminalSession(
   services.controller.addCustomCommandListener { shellIntegrationController.processCustomCommand(it) }
   val outputFlow = createTerminalOutputFlow(
     services,
+    processInfo,
     shellIntegrationController,
     outputScope,
   )
@@ -78,7 +81,7 @@ internal fun createJediTerminalSession(
     inputChannel = inputChannel,
     outputFlow = outputFlow.asSharedFlow(),
     coroutineScope = coroutineScope,
-    ttyConnector = ttyConnector,
+    processInfo = processInfo,
     terminalDisplay = services.terminalDisplay,
     terminal = services.controller,
   )

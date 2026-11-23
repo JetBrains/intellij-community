@@ -13,11 +13,9 @@ import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.launch
-import org.jetbrains.plugins.terminal.LocalTerminalTtyConnector
 import org.jetbrains.plugins.terminal.ShellStartupOptions
 import org.jetbrains.plugins.terminal.TerminalProcessInfo
 import org.jetbrains.plugins.terminal.block.reworked.TerminalShellIntegrationEventsListener
-import org.jetbrains.plugins.terminal.original
 import org.jetbrains.plugins.terminal.startup.TerminalProcessType
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -40,7 +38,6 @@ internal fun getInitialWorkingDirectory(options: ShellStartupOptions): EelPath? 
 /**
  * Reports the working directory of the process to [listener] as a path in the Eel environment of the process.
  * Reports null if we fail to parse the directory path, so that no feature uses a stale directory.
- * Reports nothing if [ttyConnector] does not wrap a [LocalTerminalTtyConnector]: a fake connector of a test has no process.
  *
  * [ttyConnector] gives the written bytes, and [processInfo] gives the facts of its process.
  */
@@ -51,10 +48,6 @@ internal fun addWorkingDirectoryListener(
   coroutineScope: CoroutineScope,
   listener: (EelPath?) -> Unit,
 ) {
-  if (ttyConnector.original !is LocalTerminalTtyConnector) {
-    LOG.info("Failed to get local TTY connector: $ttyConnector. Working directory won't be updated.")
-    return
-  }
   val eelDescriptor = processInfo.eelDescriptor
   val reportDirectory = { directory: String? ->
     val path = try {

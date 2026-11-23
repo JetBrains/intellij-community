@@ -8,18 +8,20 @@ import com.intellij.terminal.frontend.session.jediterm.createJediTerminalSession
 import com.jediterm.terminal.TtyConnector
 import kotlinx.coroutines.CoroutineScope
 import org.jetbrains.annotations.ApiStatus
+import org.jetbrains.plugins.terminal.LocalTerminalTtyConnector
 import org.jetbrains.plugins.terminal.ShellStartupOptions
 import org.jetbrains.plugins.terminal.TerminalEmulatorType
+import org.jetbrains.plugins.terminal.TerminalProcessInfo
 import org.jetbrains.plugins.terminal.session.impl.TerminalSession
 
 @ApiStatus.Internal
 fun startTerminalProcess(
   project: Project,
   options: ShellStartupOptions,
-): Pair<TtyConnector, ShellStartupOptions> {
+): Pair<LocalTerminalTtyConnector, ShellStartupOptions> {
   val runner = ReworkedLocalTerminalRunner(project)
   val configuredOptions = runner.configureStartupOptions(options)
-  val connector = runner.createTtyConnector(configuredOptions)
+  val connector = runner.createTtyConnector(configuredOptions) as LocalTerminalTtyConnector
 
   return connector to configuredOptions
 }
@@ -29,11 +31,14 @@ fun startTerminalProcess(
  * If it cancels, then the process will be terminated.
  * And if the process is terminated on its own, for example, if user executes `exit` or press Ctrl+D,
  * then the [coroutineScope] will be canceled as well.
+ *
+ * The session reads and writes the process through [ttyConnector], and takes the facts of the process from [processInfo].
  */
 @ApiStatus.Internal
 fun createTerminalSession(
   project: Project?,
   ttyConnector: TtyConnector,
+  processInfo: TerminalProcessInfo,
   options: ShellStartupOptions,
   settings: JBTerminalSystemSettingsProviderBase,
   coroutineScope: CoroutineScope,
@@ -41,10 +46,10 @@ fun createTerminalSession(
   val emulatorType = options.emulatorType ?: TerminalEmulatorType.default
   return when (emulatorType) {
     TerminalEmulatorType.JediTerm -> {
-      createJediTerminalSession(project, ttyConnector, options, settings, coroutineScope)
+      createJediTerminalSession(project, ttyConnector, processInfo, options, settings, coroutineScope)
     }
     TerminalEmulatorType.Ghostty -> {
-      createGhosttyTerminalSession(project, ttyConnector, options, settings, coroutineScope)
+      createGhosttyTerminalSession(project, ttyConnector, processInfo, options, settings, coroutineScope)
     }
   }
 }
