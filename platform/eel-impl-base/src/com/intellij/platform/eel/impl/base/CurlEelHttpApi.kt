@@ -16,7 +16,7 @@ import org.jetbrains.annotations.ApiStatus
 /**
  * [EelHttpApi] that runs the `curl` executable of the environment through [exec].
  *
- * It needs `curl` in the `PATH` of the environment. A native implementation replaces it when the agent learns HTTP.
+ * It needs `curl` in the `PATH` of the environment. The local Eel uses it. An IJent environment downloads through the native agent.
  *
  * `curl` does not report a typed cause, so every failure is [EelHttpApi.DownloadError.Other].
  */
