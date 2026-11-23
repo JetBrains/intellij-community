@@ -35,12 +35,14 @@ import com.intellij.util.ui.UIUtil
 import org.jetbrains.annotations.Nls
 import org.jetbrains.annotations.PropertyKey
 import org.jetbrains.idea.devkit.DevKitBundle
+import org.jetbrains.idea.devkit.inspections.remotedev.analysis.DependencyInfo
 import org.jetbrains.idea.devkit.inspections.remotedev.analysis.DependencyTraceStep
 import org.jetbrains.idea.devkit.inspections.remotedev.analysis.KindEvidence
 import org.jetbrains.idea.devkit.inspections.remotedev.analysis.ModuleKindReason
 import org.jetbrains.idea.devkit.inspections.remotedev.analysis.RPC_MODULE_NAME
 import org.jetbrains.idea.devkit.inspections.remotedev.analysis.SplitModeApiRestrictionsService.ModuleKind
 import org.jetbrains.idea.devkit.inspections.remotedev.analysis.SplitModeModuleKindIcons
+import org.jetbrains.idea.devkit.inspections.remotedev.analysis.getEvidenceKindName
 import java.awt.event.MouseEvent
 import javax.swing.Icon
 import javax.swing.JEditorPane
@@ -269,14 +271,24 @@ private class ReasonHtmlBuilder(
     val title = HtmlBuilder()
       .appendRaw(DevKitBundle.message(
         "inlay.split.mode.reason.popup.evidence",
-        HtmlChunk.text(getPresentableModuleKind(evidence.kind)).bold().toString(),
+        HtmlChunk.text(getEvidenceKindName(evidence.kind)).bold().toString(),
       ))
       .toFragment()
-    return HtmlBuilder().append(title).append(chain(buildChainRows(evidence))).toFragment()
+    val builder = HtmlBuilder().append(title).append(chain(buildChainRows(evidence.dependency, evidence.kind)))
+    evidence.rpc?.let { rpc ->
+      builder
+        .append(HtmlChunk.div().addRaw(DevKitBundle.message("inlay.split.mode.reason.popup.marker.rpc", code(RPC_MODULE_NAME))))
+        .append(chain(buildChainRows(rpc, kind = null)))
+    }
+    return builder.toFragment()
   }
 
-  private fun buildChainRows(evidence: KindEvidence): List<ChainRow> {
-    val steps = evidence.dependency.trace.steps
+  /**
+   * The rows of the path to the [dependency].
+   * The node of a dependency with a [kind] shows the kind icon, and the node of a dependency without a kind shows the module icon.
+   */
+  private fun buildChainRows(dependency: DependencyInfo, kind: ModuleKind?): List<ChainRow> {
+    val steps = dependency.trace.steps
     val rows = mutableListOf<ChainRow>()
     if (steps.firstOrNull() !is DependencyTraceStep.Descriptor) {
       rows.add(ChainRow.Node(descriptorIcon(analyzedDescriptor.descriptorName, analyzedDescriptor.moduleName),
@@ -304,7 +316,7 @@ private class ReasonHtmlBuilder(
         is DependencyTraceStep.ContentModule -> rows.add(ChainRow.Edge(edgeLabel("inlay.split.mode.reason.popup.edge.content.module",
                                                                                  text(step.loadingRule.value))))
         // The kind icon shows the kind that the configuration predefines, so the node does not use the file icon.
-        is DependencyTraceStep.Predefined -> rows.add(ChainRow.Node(kindIcon(evidence.kind), HtmlBuilder()
+        is DependencyTraceStep.Predefined -> rows.add(ChainRow.Node(dependencyIcon(kind), HtmlBuilder()
           .append(descriptorNode(step.descriptorName, step.moduleName, step.pluginId))
           .append(" ")
           .append(secondary(DevKitBundle.message("inlay.split.mode.reason.popup.predefined.dependency")))
@@ -319,9 +331,9 @@ private class ReasonHtmlBuilder(
     when (steps.lastOrNull()) {
       is DependencyTraceStep.Descriptor, null -> {
         rows.add(ChainRow.Edge(edgeLabel("inlay.split.mode.reason.popup.edge.depends.on", HtmlChunk.empty())))
-        rows.add(ChainRow.Node(kindIcon(evidence.kind), code(evidence.dependency.name)))
+        rows.add(ChainRow.Node(dependencyIcon(kind), code(dependency.name)))
       }
-      is DependencyTraceStep.ImpliedRpc -> rows.add(ChainRow.Node(moduleIcon(), code(evidence.dependency.name)))
+      is DependencyTraceStep.ImpliedRpc -> rows.add(ChainRow.Node(moduleIcon(), code(dependency.name)))
       is DependencyTraceStep.Predefined,
       is DependencyTraceStep.ViaDependency,
       is DependencyTraceStep.ContentModule,
@@ -400,6 +412,8 @@ private class ReasonHtmlBuilder(
         -> moduleIcon()
     }
   }
+
+  private fun dependencyIcon(kind: ModuleKind?): HtmlChunk = if (kind != null) kindIcon(kind) else moduleIcon()
 
   private fun moduleIcon(): HtmlChunk = icon("module", AllIcons.Nodes.Module)
 

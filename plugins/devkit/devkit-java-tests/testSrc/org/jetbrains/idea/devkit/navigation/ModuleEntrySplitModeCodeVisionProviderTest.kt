@@ -65,6 +65,19 @@ internal class ModuleEntrySplitModeCodeVisionProviderTest {
   }
 
   @Test
+  fun testBackendBaselineEntry() {
+    createContentModule("baseline.module", "intellij.platform.backend.baseline")
+
+    testCodeVision("root.plugin", "plugin.xml", """
+      <idea-plugin>
+        <content>
+          <module name="baseline.module"/>/*<# [BackendBaseline] #>*/
+        </content>
+      </idea-plugin>
+      """.trimIndent())
+  }
+
+  @Test
   fun testNoEntriesOutsideOfPluginDescriptor() {
     createKindModules()
 

@@ -46,8 +46,9 @@ class DevKitMcpToolset : McpToolset {
       |Recognizes the effective Split Mode module kind for a plugin.xml or content-module descriptor
       |using the same DevKit analysis as the remdev inspections.
       |Returns the effective kind and the reasoning used to compute it.
-      |Possible kinds include `shared`, `frontend`, `liteFrontend`, `backend`, `monolith`, and `mixed`.
+      |Possible kinds include `shared`, `frontend`, `liteFrontend`, `backend`, `backendBaseline`, `monolith`, and `mixed`.
       |`liteFrontend` means a frontend module without a dependency on `intellij.platform.rpc`.
+      |`backendBaseline` means a module behind `intellij.platform.backend.baseline`: it loads in a backend, in a monolith, and in the local JetBrains Light.
     """
   )
   @Suppress("unused", "FunctionName")
@@ -261,7 +262,7 @@ class DevKitMcpToolset : McpToolset {
     @property:McpDescription("Descriptor path that was analyzed, relative to the project root when provided that way.")
     val descriptorPath: String,
     @property:McpDescription(
-      "Effective Split Mode module kind. One of: `shared`, `frontend`, `liteFrontend`, `backend`, `monolith`, `mixed`."
+      "Effective Split Mode module kind. One of: `shared`, `frontend`, `liteFrontend`, `backend`, `backendBaseline`, `monolith`, `mixed`."
     )
     val kindId: String,
     @property:McpDescription("Reasoning produced by the same DevKit module-kind analysis used by the remdev inspections.")

@@ -84,6 +84,26 @@ internal class DescriptorSplitModeCodeVisionProviderTest {
   }
 
   @Test
+  fun testBackendBaselineContentModule() {
+    createDeclaringModule()
+
+    testCodeVision(
+      "test.module", "test.module.xml", """
+      <idea-plugin>/*<# [BackendBaseline content module] #>*/
+        <dependencies>
+          <module name="intellij.platform.backend.baseline"/>
+        </dependencies>
+      </idea-plugin>
+      """.trimIndent(),
+      expectedTooltip = expectedTooltip(
+        descriptorKind = "content module",
+        compatibilityTarget = "backend IDE, monolith IDE, and local JetBrains Light",
+        reason = "Backend baseline dependency 'intellij.platform.backend.baseline' from descriptor 'test.module.xml' in module 'test.module'",
+      ),
+    )
+  }
+
+  @Test
   fun testSharedContentModule() {
     createDeclaringModule()
 
@@ -304,6 +324,61 @@ internal class DescriptorSplitModeCodeVisionProviderTest {
       "No dependency on intellij.platform.rpc was found. The module can be installed only into a lite frontend.",
       toPlainText(computeReasonHtml().html),
     )
+  }
+
+  @Test
+  fun testReasonPopupShowsBackendBaselineDependency() {
+    createDeclaringModule()
+    createModuleWithModuleDescriptor("test.module", "test.module.xml", """
+      <idea-plugin>
+        <dependencies>
+          <module name="intellij.platform.backend.baseline"/>
+        </dependencies>
+      </idea-plugin>
+      """.trimIndent()
+    )
+    codeInsightFixture.configureFromTempProjectFile("test.module/test.module.xml")
+
+    val reasonHtml = computeReasonHtml()
+    assertEquals(
+      "BackendBaseline content module Can be installed into: backend IDE, monolith IDE, and local JetBrains Light " +
+      "Backend baseline dependency: " +
+      "test.module (current) " +
+      "↓ depends on " +
+      "intellij.platform.backend.baseline",
+      toPlainText(reasonHtml.html),
+    )
+    assertEquals(setOf("descriptor", "backend"), reasonHtml.icons.keys)
+  }
+
+  @Test
+  fun testReasonPopupShowsRpcOfBackendMarkerModule() {
+    createDeclaringModule()
+    createModuleWithModuleDescriptor("test.module", "test.module.xml", """
+      <idea-plugin>
+        <dependencies>
+          <module name="intellij.platform.backend.baseline"/>
+          <module name="intellij.platform.rpc"/>
+        </dependencies>
+      </idea-plugin>
+      """.trimIndent()
+    )
+    codeInsightFixture.configureFromTempProjectFile("test.module/test.module.xml")
+
+    val reasonHtml = computeReasonHtml()
+    assertEquals(
+      "Backend content module Can be installed into: backend IDE " +
+      "Backend baseline dependency: " +
+      "test.module (current) " +
+      "↓ depends on " +
+      "intellij.platform.backend.baseline " +
+      "The dependency on intellij.platform.rpc excludes JetBrains Light, so this is a backend module: " +
+      "test.module (current) " +
+      "↓ depends on " +
+      "intellij.platform.rpc",
+      toPlainText(reasonHtml.html),
+    )
+    assertEquals(setOf("descriptor", "backend", "module"), reasonHtml.icons.keys)
   }
 
   @Test

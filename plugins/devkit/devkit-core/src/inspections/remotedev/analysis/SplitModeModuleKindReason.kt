@@ -109,7 +109,10 @@ private fun KindEvidence.toPlainText(): String {
   return "$text\nThe dependency on '${rpc.name}' from ${rpc.trace.toPlainText()} excludes JetBrains Light"
 }
 
-private fun getEvidenceKindName(kind: ModuleKind): String {
+/**
+ * The name of the [kind] of a [KindEvidence] in a reason text.
+ */
+internal fun getEvidenceKindName(kind: ModuleKind): @NlsSafe String {
   return when (kind) {
     ModuleKind.FRONTEND -> "Frontend"
     ModuleKind.BACKEND -> "Backend"

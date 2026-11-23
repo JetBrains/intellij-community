@@ -55,6 +55,9 @@ internal class PluginDescriptorSplitModeIconsTest {
       assertFileIcon("transitive.consumer/resources/META-INF/plugin.xml", Plugin)
       assertDirectoryIcon("frontend.plugin", DevkitCoreIcons.FrontendModule)
       assertDirectoryIcon("transitive.consumer", Plugin)
+      assertFileIcon("my.feature.backend.baseline/resources/my.feature.backend.baseline.xml", DevkitCoreIcons.BackendModule)
+      assertFileIcon("intellij.transitive.baseline/resources/intellij.transitive.baseline.xml", DevkitCoreIcons.BackendModule)
+      assertFileIcon("baseline.consumer/resources/META-INF/plugin.xml", Plugin)
     }
     finally {
       IntelliJProjectUtil.markAsIntelliJPlatformProject(project, false)
@@ -71,6 +74,7 @@ internal class PluginDescriptorSplitModeIconsTest {
 
       assertFileIcon("transitive.consumer/resources/META-INF/plugin.xml", DevkitCoreIcons.FrontendModule)
       assertDirectoryIcon("transitive.consumer", DevkitCoreIcons.FrontendModule)
+      assertFileIcon("baseline.consumer/resources/META-INF/plugin.xml", DevkitCoreIcons.BackendModule)
     }
     finally {
       IntelliJProjectUtil.markAsIntelliJPlatformProject(project, false)
@@ -113,6 +117,24 @@ internal class PluginDescriptorSplitModeIconsTest {
       <idea-plugin>
         <dependencies>
           <module name="intellij.transitive.frontend"/>
+        </dependencies>
+      </idea-plugin>
+    """.trimIndent())
+    createModuleDescriptor("my.feature.backend.baseline", "my.feature.backend.baseline.xml", """
+      <idea-plugin>
+      </idea-plugin>
+    """.trimIndent())
+    createModuleDescriptor("intellij.transitive.baseline", "intellij.transitive.baseline.xml", """
+      <idea-plugin>
+        <dependencies>
+          <module name="intellij.platform.backend.baseline"/>
+        </dependencies>
+      </idea-plugin>
+    """.trimIndent())
+    createPluginDescriptor("baseline.consumer", """
+      <idea-plugin>
+        <dependencies>
+          <module name="intellij.transitive.baseline"/>
         </dependencies>
       </idea-plugin>
     """.trimIndent())

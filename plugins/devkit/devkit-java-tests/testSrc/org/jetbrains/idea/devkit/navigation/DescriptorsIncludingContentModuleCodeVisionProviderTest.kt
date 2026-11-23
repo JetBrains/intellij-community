@@ -255,6 +255,28 @@ internal class DescriptorsIncludingContentModuleCodeVisionProviderTest {
   }
 
   @Test
+  fun testBackendBaselineContentModule() {
+    createModuleWithModuleDescriptor("declaring.module", "declaring.module.xml", """
+      <idea-plugin>
+        <content>
+          <module name="test.module"/>
+        </content>
+      </idea-plugin>
+      """.trimIndent()
+    )
+
+    testCodeVision("""
+      <idea-plugin>/*<# [Included in 1 descriptor] #>*/
+        <dependencies>
+          <module name="intellij.platform.backend.baseline"/>
+        </dependencies>
+      </idea-plugin>
+      """.trimIndent(),
+      expectedTooltip = "Content module test.module is included in 1 plugin XML descriptor",
+    )
+  }
+
+  @Test
   fun testNoCodeVisionWhenNoContentModuleReferences() {
     createModuleWithModuleDescriptor("declaring.module.1", "declaring.module.1.xml", """
       <idea-plugin>
