@@ -108,6 +108,7 @@ private fun getEvidenceKindName(kind: ModuleKind): String {
   return when (kind) {
     ModuleKind.FRONTEND -> "Frontend"
     ModuleKind.BACKEND -> "Backend"
+    ModuleKind.BACKEND_BASELINE -> "Backend baseline"
     ModuleKind.MONOLITH -> "Monolith"
     ModuleKind.LITE_FRONTEND,
     ModuleKind.MIXED,

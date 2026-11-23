@@ -5,6 +5,7 @@ internal const val FRONTEND_PLATFORM_MODULE_BASE_NAME = "intellij.platform.front
 internal const val BACKEND_PLATFORM_MODULE_BASE_NAME = "intellij.platform.backend"
 internal const val MONOLITH_PLATFORM_MODULE_BASE_NAME = "intellij.platform.monolith"
 internal const val RPC_MODULE_NAME = "intellij.platform.rpc"
+internal const val BACKEND_BASELINE_MODULE_NAME = "intellij.platform.backend.baseline"
 
 private val frontendPlatformModuleNames = moduleNameVariants(FRONTEND_PLATFORM_MODULE_BASE_NAME)
 private val backendPlatformModuleNames = moduleNameVariants(BACKEND_PLATFORM_MODULE_BASE_NAME)
@@ -14,6 +15,7 @@ internal fun getExplicitPlatformDependencyName(moduleKind: SplitModeApiRestricti
     SplitModeApiRestrictionsService.ModuleKind.FRONTEND -> FRONTEND_PLATFORM_MODULE_BASE_NAME
     SplitModeApiRestrictionsService.ModuleKind.BACKEND -> BACKEND_PLATFORM_MODULE_BASE_NAME
     SplitModeApiRestrictionsService.ModuleKind.MONOLITH -> MONOLITH_PLATFORM_MODULE_BASE_NAME
+    SplitModeApiRestrictionsService.ModuleKind.BACKEND_BASELINE,
     SplitModeApiRestrictionsService.ModuleKind.LITE_FRONTEND,
     SplitModeApiRestrictionsService.ModuleKind.MIXED,
     SplitModeApiRestrictionsService.ModuleKind.SHARED,
@@ -59,6 +61,10 @@ internal fun isRpcDependency(dependencyName: String): Boolean {
   return dependencyName == RPC_MODULE_NAME
 }
 
+internal fun isBackendBaselineDependency(dependencyName: String): Boolean {
+  return dependencyName == BACKEND_BASELINE_MODULE_NAME
+}
+
 /**
  * A dependency on a predefined frontend module counts as a dependency on `intellij.platform.rpc`.
  * The analysis does not walk into a predefined module, so the module kind stands for its dependencies.
@@ -74,6 +80,7 @@ internal fun isRpcImpliedByPredefinedDependency(
   return when (predefinedModuleKind) {
     SplitModeApiRestrictionsService.ModuleKind.FRONTEND -> true
     SplitModeApiRestrictionsService.ModuleKind.BACKEND,
+    SplitModeApiRestrictionsService.ModuleKind.BACKEND_BASELINE,
     SplitModeApiRestrictionsService.ModuleKind.LITE_FRONTEND,
     SplitModeApiRestrictionsService.ModuleKind.MONOLITH,
     SplitModeApiRestrictionsService.ModuleKind.MIXED,
@@ -88,6 +95,7 @@ internal fun isLiteModuleKind(moduleKind: SplitModeApiRestrictionsService.Module
     SplitModeApiRestrictionsService.ModuleKind.LITE_FRONTEND -> true
     SplitModeApiRestrictionsService.ModuleKind.FRONTEND,
     SplitModeApiRestrictionsService.ModuleKind.BACKEND,
+    SplitModeApiRestrictionsService.ModuleKind.BACKEND_BASELINE,
     SplitModeApiRestrictionsService.ModuleKind.MONOLITH,
     SplitModeApiRestrictionsService.ModuleKind.MIXED,
     SplitModeApiRestrictionsService.ModuleKind.SHARED,

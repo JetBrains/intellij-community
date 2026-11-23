@@ -108,6 +108,22 @@ internal class SplitModeApiRestrictionsSourceModeTest {
     }
   }
 
+  fun testBackendBaselineTargetAcceptsBackendAndBackendBaseline() {
+    withApiRestrictionsSourceMode(
+      "project",
+      """
+        [
+          {"apiName": "custom.split.mode.api", "targetModules": ["backend", "backendBaseline"]}
+        ]
+      """.trimIndent(),
+    ) { service ->
+      val targetKind = service.getCodeApiKind("custom.split.mode.api", null)!!
+      Assert.assertTrue(targetKind.accepts(SplitModeApiRestrictionsService.ModuleKind.BACKEND))
+      Assert.assertTrue(targetKind.accepts(SplitModeApiRestrictionsService.ModuleKind.BACKEND_BASELINE))
+      Assert.assertFalse(targetKind.accepts(SplitModeApiRestrictionsService.ModuleKind.FRONTEND))
+    }
+  }
+
   fun testUnknownTargetIdIsDroppedFromTargetModules() {
     withApiRestrictionsSourceMode(
       "project",

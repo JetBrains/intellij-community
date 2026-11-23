@@ -71,6 +71,15 @@ class SplitModeApiRestrictionsService(
     object BACKEND : ModuleKind("backend")
 
     /**
+     * The kind of a module behind the marker module `intellij.platform.backend.baseline`.
+     * The module loads where a backend module loads, and also in the local JetBrains Light (`LIGHT_MONOLITH`).
+     * The local JetBrains Light has no IDE indexes.
+     * An API restriction allows the kind only when its `targetModules` list `backendBaseline`.
+     * An API that reads or registers an IDE index never lists it.
+     */
+    object BACKEND_BASELINE : ModuleKind("backendBaseline")
+
+    /**
      * A frontend module that does not depend on `intellij.platform.rpc`.
      * It can work in any frontend, including a frontend without the regular RPC.
      */
@@ -398,6 +407,9 @@ class SplitModeApiRestrictionsService(
         LOG.warn("Skipped the API restriction for '${restriction.apiName}': no known target module kind in ${restriction.targetModules}")
         continue
       }
+      check(targetModuleKind != ModuleKind.BACKEND_BASELINE) {
+        "'backendBaseline' must not be the only target of '${restriction.apiName}'"
+      }
       val apiRestriction = ApiRestrictionMatch(targetModuleKind, parseApiRestrictionKind(restriction.restrictionKind))
       val existingCodeRestriction = codeRestrictions.putIfAbsent(restriction.apiName, apiRestriction)
       check(existingCodeRestriction == null) {
@@ -533,6 +545,7 @@ class SplitModeApiRestrictionsService(
   private fun parsePredefinedModuleKind(moduleKindId: String): ModuleKind {
     val moduleKind = parseModuleKindId(moduleKindId)
     check(moduleKind != ModuleKind.MIXED) { "'mixed' is not supported in predefined module kinds" }
+    check(moduleKind != ModuleKind.BACKEND_BASELINE) { "'backendBaseline' is not supported in predefined module kinds" }
     return moduleKind
   }
 
@@ -544,6 +557,7 @@ class SplitModeApiRestrictionsService(
     return when (moduleKindId) {
       ModuleKind.FRONTEND.id -> ModuleKind.FRONTEND
       ModuleKind.BACKEND.id -> ModuleKind.BACKEND
+      ModuleKind.BACKEND_BASELINE.id -> ModuleKind.BACKEND_BASELINE
       ModuleKind.MONOLITH.id -> ModuleKind.MONOLITH
       ModuleKind.SHARED.id -> ModuleKind.SHARED
       ModuleKind.MIXED.id -> ModuleKind.MIXED

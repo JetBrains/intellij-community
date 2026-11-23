@@ -390,7 +390,9 @@ private class ReasonHtmlBuilder(
       ModuleKind.FRONTEND,
       ModuleKind.LITE_FRONTEND,
         -> icon("frontend", DevkitCoreIcons.FrontendModule)
-      ModuleKind.BACKEND -> icon("backend", DevkitCoreIcons.BackendModule)
+      ModuleKind.BACKEND,
+      ModuleKind.BACKEND_BASELINE,
+        -> icon("backend", DevkitCoreIcons.BackendModule)
       ModuleKind.SHARED -> icon("shared", DevkitCoreIcons.SharedModule)
       ModuleKind.MONOLITH,
       ModuleKind.MIXED,
