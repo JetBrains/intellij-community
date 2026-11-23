@@ -49,7 +49,6 @@ class PyClassVarInspection : PyInspection() {
     override fun visitPyTargetExpression(node: PyTargetExpression) {
       checkClassVarReassignment(node)
       checkClassVarDeclaration(node)
-      checkAssignedValue(node)
     }
 
     override fun visitPyReferenceExpression(node: PyReferenceExpression) {
@@ -112,25 +111,6 @@ class PyClassVarInspection : PyInspection() {
                                 PyPsiBundle.message("INSP.class.var.can.not.include.type.variables"))
               }
             }
-          }
-        }
-      }
-    }
-
-    private fun checkAssignedValue(node: PyTargetExpression) {
-      if (!node.hasAssignedValue()) return
-      node.annotation?.value?.let { annotationValue ->
-        if (annotationValue is PySubscriptionExpression && resolvesToClassVar(annotationValue.operand)) {
-          val expectedType = myTypeEvalContext.getType(node)
-          val actualType = node.findAssignedValue()?.let { myTypeEvalContext.getType(it) }
-          if (expectedType != null && actualType != null &&
-              !PyTypeChecker.match(expectedType, actualType, myTypeEvalContext)
-          ) {
-            val expectedName = PythonDocumentationProvider.getTypeName(expectedType, myTypeEvalContext)
-            val actualName = PythonDocumentationProvider.getTypeName(actualType, myTypeEvalContext)
-            registerProblem(node.findAssignedValue(),
-                            PyPsiBundle.problemMessage("INSP.type.checker.expected.type.got.type.instead",
-                                                       expectedName, actualName))
           }
         }
       }

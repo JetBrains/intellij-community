@@ -406,6 +406,24 @@ class PyClassesTypeTest : PyCodeInsightTestCase() {
       """.trimIndent())
 
     @Test
+    @TestFor(issues=["PY-94371"])
+    fun `ClassVar value matches type`() = test("""
+      from typing import ClassVar
+
+      class A:
+        a: ClassVar[int] = "abc"
+      #                    ^^^^^ WARNING Expected type 'int', got 'Literal["abc"]' instead
+        b: ClassVar[int] = 1.0
+      #                    ^^^ WARNING Expected type 'int', got 'float' instead
+        d: ClassVar[list[str]] = [1, 2]
+      #                          ^^^^^^ WARNING Expected type 'list[str]', got 'list[int]' instead
+        e: ClassVar[dict[str, int]] = {"a": "b"}
+      #                               ^^^^^^^^^^ WARNING Expected type 'dict[str, int]', got 'dict[str, str]' instead
+        f: ClassVar[int] = True
+        g: ClassVar[dict[str, object]] = {'a': 1, 'b': "s"}
+      """.trimIndent())
+
+    @Test
     fun `covariant attribute overrides allow a subtype but still reject an unrelated type`() = testWithInspection(
       PyTypeCheckerInspection().also { it.allowCovariantAttributeOverrides = true },
       """
