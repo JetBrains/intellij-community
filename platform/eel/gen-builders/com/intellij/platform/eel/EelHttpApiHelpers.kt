@@ -5,6 +5,7 @@
 package com.intellij.platform.eel
 
 import com.intellij.platform.eel.EelHttpApi.DownloadOptions
+import com.intellij.platform.eel.EelHttpApi.Proxy
 import com.intellij.platform.eel.path.EelPath
 import org.jetbrains.annotations.ApiStatus
 import java.io.IOException
@@ -16,6 +17,8 @@ import java.io.IOException
  * Redirects are followed. An HTTP status of 400 or above is a failure.
  * The parent directory of the target must exist. An existing target is overwritten.
  * A failed download can leave a partial file at the target.
+ *
+ * The download uses [DownloadOptions.proxy]. The default is the proxy of the environment, see [Proxy.System].
  *
  * @throws IOException when the environment has no HTTP client, the host is unreachable, the server answers with an error status,
  *  or the target cannot be written.
@@ -47,7 +50,14 @@ object EelHttpApiHelpers {
     private var target: EelPath,
     private var url: String,
   ) : EelOwnedBuilder<Unit> {
+    private var proxy: Proxy = Proxy.System
 
+    /**
+     * The proxy that the download uses. The default is [Proxy.System].
+     */
+    fun proxy(arg: Proxy): Download = apply {
+      this.proxy = arg
+    }
 
     /**
      * The file to write inside the environment.
@@ -71,6 +81,7 @@ object EelHttpApiHelpers {
     override suspend fun eelIt(): Unit =
       owner.download(
         DownloadOptionsImpl(
+          proxy = proxy,
           target = target,
           url = url,
         )

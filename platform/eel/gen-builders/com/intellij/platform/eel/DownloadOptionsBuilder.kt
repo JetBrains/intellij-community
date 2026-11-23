@@ -21,7 +21,14 @@ class DownloadOptionsBuilder(
    */
   private var url: String,
 ) {
+  private var proxy: EelHttpApi.Proxy = EelHttpApi.Proxy.System
 
+  /**
+   * The proxy that the download uses. The default is [Proxy.System].
+   */
+  fun proxy(arg: EelHttpApi.Proxy): DownloadOptionsBuilder = apply {
+    this.proxy = arg
+  }
 
   /**
    * The file to write inside the environment.
@@ -39,6 +46,7 @@ class DownloadOptionsBuilder(
 
   fun build(): DownloadOptions =
     DownloadOptionsImpl(
+      proxy = proxy,
       target = target,
       url = url,
     )
@@ -46,6 +54,7 @@ class DownloadOptionsBuilder(
 
 @GeneratedBuilder.Result
 internal class DownloadOptionsImpl(
+  override val proxy: EelHttpApi.Proxy,
   override val target: EelPath,
   override val url: String,
 ) : DownloadOptions

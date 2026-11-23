@@ -26,6 +26,8 @@ interface EelHttpApi {
    * The parent directory of the target must exist. An existing target is overwritten.
    * A failed download can leave a partial file at the target.
    *
+   * The download uses [DownloadOptions.proxy]. The default is the proxy of the environment, see [Proxy.System].
+   *
    * @throws IOException when the environment has no HTTP client, the host is unreachable, the server answers with an error status,
    *  or the target cannot be written.
    */
@@ -39,5 +41,53 @@ interface EelHttpApi {
 
     /** The file to write inside the environment. */
     val target: EelPath
+
+    /** The proxy that the download uses. The default is [Proxy.System]. */
+    val proxy: Proxy get() = Proxy.System
+  }
+
+  /**
+   * The proxy for a download. The source is the machine where the environment runs.
+   */
+  @ApiStatus.Internal
+  sealed interface Proxy {
+    /** No proxy. The download uses a direct connection. */
+    object None : Proxy
+
+    /**
+     * The proxy from the environment variables of the process that makes the download, for example `HTTPS_PROXY`.
+     * A variable that only a login shell sets does not apply.
+     */
+    object System : Proxy
+
+    /** An explicit proxy. The download ignores the proxy environment variables. */
+    class Custom : Proxy {
+      /**
+       * A full proxy URL, for example `http://host:3128` or `socks5://host:1080`.
+       * The scheme is `http`, `https`, `socks4`, `socks4a`, `socks5` or `socks5h`.
+       * Give the credentials to the constructor, not in the URL.
+       */
+      val url: String
+
+      /** The user name, or `null` for a proxy without authentication. */
+      val username: String?
+
+      /** The password, or `null` for a proxy without authentication. */
+      val password: String?
+
+      /** A proxy without authentication. */
+      constructor(url: String) {
+        this.url = url
+        this.username = null
+        this.password = null
+      }
+
+      /** A proxy with authentication. */
+      constructor(url: String, username: String, password: String) {
+        this.url = url
+        this.username = username
+        this.password = password
+      }
+    }
   }
 }
