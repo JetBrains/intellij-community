@@ -43,6 +43,8 @@ public class GroovyOptimizeImportsTest extends LightGroovyTestCase {
   public void testPreserveImportAnnotations() { doTest(); }
   public void testModuleImports1() { doTest(); }
   public void testModuleImports2() { doTest(); }
+  public void testFoldStaticImports() { doTest(); }
+  public void testKeepStaticOnDemandImport() { doTest(); }
 
   public void testUtilListMasked() {
     myFixture.addClass("package java.awt; public class List {}");
