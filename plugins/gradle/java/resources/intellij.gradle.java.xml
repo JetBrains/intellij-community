@@ -93,6 +93,7 @@
 
   <extensions defaultExtensionNs="org.jetbrains.plugins.gradle">
     <taskManager implementation="org.jetbrains.plugins.gradle.service.task.JavaGradleTaskManagerExtension"/>
+    <executionConsoleContributor implementation="org.jetbrains.plugins.gradle.execution.GradleJavaExecutionConsoleContributor"/>
 
     <syncContributor implementation="org.jetbrains.plugins.gradle.service.syncContributor.GradleSourceRootSyncContributor"/>
 
@@ -139,8 +140,6 @@
 
     <externalSystemExecutionConsoleManager
         implementation="org.jetbrains.plugins.gradle.execution.test.runner.GradleTestsExecutionConsoleManager" id="gradleTest" order="before gradle"/>
-    <externalSystemExecutionConsoleManager
-        implementation="org.jetbrains.plugins.gradle.execution.GradleJavaExecutionConsoleManager" id="gradleJava" order="before gradle"/>
     <runConfigurationProducer id="allInPackageGradleConfigurationProducer"
                               implementation="org.jetbrains.plugins.gradle.execution.test.runner.AllInPackageGradleConfigurationProducer"
                               order="last"/>

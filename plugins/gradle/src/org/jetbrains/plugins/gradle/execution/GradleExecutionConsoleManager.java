@@ -5,18 +5,23 @@ import com.intellij.build.BuildViewSettingsProvider;
 import com.intellij.execution.filters.Filter;
 import com.intellij.execution.runners.ExecutionEnvironment;
 import com.intellij.execution.ui.ConsoleView;
+import com.intellij.openapi.actionSystem.AnAction;
 import com.intellij.openapi.externalSystem.model.ProjectSystemId;
 import com.intellij.openapi.externalSystem.model.task.ExternalSystemTask;
 import com.intellij.openapi.externalSystem.service.execution.DefaultExternalSystemExecutionConsoleManager;
 import com.intellij.openapi.externalSystem.service.internal.ExternalSystemExecuteTaskTask;
 import com.intellij.openapi.externalSystem.service.internal.ExternalSystemResolveProjectTask;
 import com.intellij.openapi.project.Project;
+import com.intellij.openapi.util.Ref;
+import com.intellij.util.containers.ContainerUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.plugins.gradle.execution.build.GradleBuildViewSettingsProvider;
 import org.jetbrains.plugins.gradle.execution.filters.ReRunSyncFilter;
 import org.jetbrains.plugins.gradle.execution.filters.ReRunTaskFilter;
 import org.jetbrains.plugins.gradle.util.GradleConstants;
+
+import java.util.ArrayList;
 
 /**
  * @author Vladislav.Soroka
@@ -32,12 +37,11 @@ public class GradleExecutionConsoleManager extends DefaultExternalSystemExecutio
   protected @NotNull ConsoleView createConsoleView(@NotNull Project project,
                                                    @NotNull ExternalSystemTask task,
                                                    @Nullable ExecutionEnvironment env) {
-    ConsoleView executionConsole = super.createConsoleView(project, task, env);
-    Filter[] filters = getCustomExecutionFilters(project, task, env);
-    for (Filter filter : filters) {
+    var executionConsole = super.createConsoleView(project, task, env);
+    for (var filter : getConsoleFilters(project, task, env)) {
       executionConsole.addMessageFilter(filter);
     }
-    return executionConsole;
+    return decorateConsole(project, task, env, executionConsole);
   }
 
   @Override
@@ -54,12 +58,42 @@ public class GradleExecutionConsoleManager extends DefaultExternalSystemExecutio
   public Filter[] getCustomExecutionFilters(@NotNull Project project,
                                             @NotNull ExternalSystemTask task,
                                             @Nullable ExecutionEnvironment env) {
-    if (task instanceof ExternalSystemExecuteTaskTask) {
-      return new Filter[]{new ReRunTaskFilter((ExternalSystemExecuteTaskTask)task, env)};
+    var filters = new ArrayList<Filter>();
+    GradleExecutionConsoleContributor.EP_NAME.forEachExtensionSafe(contributor -> {
+      ContainerUtil.addAll(filters, contributor.getConsoleFilters(project, task, env));
+    });
+    ContainerUtil.addAll(filters, super.getCustomExecutionFilters(project, task, env));
+
+    if (task instanceof ExternalSystemExecuteTaskTask executeTaskTask) {
+      filters.add(new ReRunTaskFilter(executeTaskTask, env));
     }
-    else if (task instanceof ExternalSystemResolveProjectTask) {
-      return new Filter[]{new ReRunSyncFilter((ExternalSystemResolveProjectTask)task, project)};
+    if (task instanceof ExternalSystemResolveProjectTask resolveProjectTask) {
+      filters.add(new ReRunSyncFilter(resolveProjectTask, project));
     }
-    return Filter.EMPTY_ARRAY;
+
+    return filters.toArray(Filter.EMPTY_ARRAY);
+  }
+
+  @Override
+  public AnAction[] getCustomContextActions(@NotNull Project project,
+                                            @NotNull ExternalSystemTask task,
+                                            @Nullable ExecutionEnvironment env) {
+    var actions = new ArrayList<AnAction>();
+    GradleExecutionConsoleContributor.EP_NAME.forEachExtensionSafe(contributor -> {
+      ContainerUtil.addAll(actions, contributor.getContextActions(project, task, env));
+    });
+    ContainerUtil.addAll(actions, super.getCustomContextActions(project, task, env));
+    return actions.toArray(AnAction.EMPTY_ARRAY);
+  }
+
+  private static @NotNull ConsoleView decorateConsole(@NotNull Project project,
+                                                      @NotNull ExternalSystemTask task,
+                                                      @Nullable ExecutionEnvironment env,
+                                                      @NotNull ConsoleView console) {
+    var decoratedConsole = new Ref<>(console);
+    GradleExecutionConsoleContributor.EP_NAME.forEachExtensionSafe(contributor -> {
+      decoratedConsole.set(contributor.decorateConsole(project, task, env, decoratedConsole.get()));
+    });
+    return decoratedConsole.get();
   }
 }
