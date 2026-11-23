@@ -5,11 +5,11 @@ import com.intellij.platform.icons.design.Circle
 import com.intellij.platform.icons.design.Rectangle
 import com.intellij.platform.icons.impl.layers.ShapeIconLayer
 import com.intellij.platform.icons.impl.modifiers.asFractionalPixels
-import com.intellij.platform.icons.impl.modifiers.asPixels
 import com.intellij.platform.icons.rendering.DrawMode
 import com.intellij.platform.icons.rendering.LayerPaintingContext
 import com.intellij.platform.icons.rendering.RenderingContext
 import kotlin.math.roundToInt
+import org.jetbrains.annotations.ApiStatus
 
 class ShapeIconLayerRenderer(val layer: ShapeIconLayer, val renderingContext: RenderingContext) : IconLayerRenderer {
     override val layout: LayerLayout = applyLayout()
@@ -28,46 +28,52 @@ class ShapeIconLayerRenderer(val layer: ShapeIconLayer, val renderingContext: Re
     }
 
     override fun render(paintingContext: LayerPaintingContext) {
-        val placement = layout.placement(paintingContext)
+        render(paintingContext, MeasurePass())
+    }
+
+    /**
+     * Draws the shape at its draw bounds. The cutout is drawn first, outside the clip of the layer. Then the shape is
+     * drawn inside the clip.
+     */
+    @ApiStatus.Internal
+    override fun render(paintingContext: LayerPaintingContext, pass: MeasurePass) {
+        val placement = layout.placement(paintingContext, pass)
+        val bounds = placement.bounds
         val cutoutMargin = layout.cutoutMargin?.asFractionalPixels(paintingContext.scaling) ?: 0f
         when (layer.shape) {
             is Circle -> {
-                val radius = layer.shape.radius.asFractionalPixels(paintingContext.scaling)
+                val radius = layer.shape.radius.asFractionalPixels(paintingContext.scaling) * placement.scale
                 val roundRadius = radius.roundToInt()
                 if (cutoutMargin != 0f) {
                     paintingContext.drawCircle(
                         layer.color,
-                        placement.bounds.x + roundRadius,
-                        placement.bounds.y + roundRadius,
+                        bounds.x + roundRadius,
+                        bounds.y + roundRadius,
                         radius + cutoutMargin.roundToInt(),
                         1f,
                         DrawMode.Clear,
                     )
                 }
-                paintingContext.drawCircle(
-                    layer.color,
-                    placement.bounds.x + roundRadius,
-                    placement.bounds.y + roundRadius,
-                    radius,
-                    1f,
-                )
+                paintingContext.withClip(placement.clip) {
+                    paintingContext.drawCircle(layer.color, bounds.x + roundRadius, bounds.y + roundRadius, radius, 1f)
+                }
             }
             is Rectangle -> {
-                val width = layer.shape.width.asPixels(paintingContext.scaling)
-                val height = layer.shape.height.asPixels(paintingContext.scaling)
                 if (cutoutMargin > 0f) {
                     val cutoutMargin2 = cutoutMargin + cutoutMargin
                     paintingContext.drawRect(
                         layer.color,
-                        placement.bounds.x - cutoutMargin.roundToInt(),
-                        placement.bounds.y - cutoutMargin.roundToInt(),
-                        width + cutoutMargin2.roundToInt(),
-                        height + cutoutMargin2.roundToInt(),
+                        bounds.x - cutoutMargin.roundToInt(),
+                        bounds.y - cutoutMargin.roundToInt(),
+                        bounds.width + cutoutMargin2.roundToInt(),
+                        bounds.height + cutoutMargin2.roundToInt(),
                         1f,
                         DrawMode.Clear,
                     )
                 }
-                paintingContext.drawRect(layer.color, placement.bounds.x, placement.bounds.y, width, height, 1f)
+                paintingContext.withClip(placement.clip) {
+                    paintingContext.drawRect(layer.color, bounds.x, bounds.y, bounds.width, bounds.height, 1f)
+                }
             }
         }
     }

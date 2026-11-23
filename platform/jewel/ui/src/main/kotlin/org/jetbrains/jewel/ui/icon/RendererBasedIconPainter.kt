@@ -7,6 +7,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.withSaveLayer
 import androidx.compose.ui.layout.Measurable
@@ -16,6 +17,7 @@ import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.LayoutModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.invalidateDraw
+import androidx.compose.ui.node.invalidateMeasurement
 import androidx.compose.ui.unit.Constraints
 import com.intellij.platform.icons.impl.rendering.resolve
 import com.intellij.platform.icons.rendering.IconRenderer
@@ -57,7 +59,16 @@ private class IconRenderNode(
     private var job: Job? = null
 
     override fun onAttach() {
-        job = coroutineScope.launch { updateFlow.collect { invalidateDraw() } }
+        job = coroutineScope.launch { updateFlow.collect { onIconUpdate() } }
+    }
+
+    /**
+     * An update can change the size of the icon at any depth, for example a theme change or a resolved deferred icon.
+     * So the node measures and draws again on each update.
+     */
+    private fun onIconUpdate() {
+        invalidateMeasurement()
+        invalidateDraw()
     }
 
     override fun onDetach() {
@@ -76,11 +87,22 @@ private class IconRenderNode(
         return target
     }
 
+    /** Draws the icon clipped to its size, as the image of a Swing icon clips it. A fill centers its content. */
     override fun ContentDrawScope.draw() {
         val resolvedScaling = renderer.resolve(density, scale)
-        val paintingContext = ComposeLayerPaintingContext(this, scaling = resolvedScaling.context)
+        val paintingContext =
+            ComposeLayerPaintingContext(
+                this,
+                offsetX = resolvedScaling.drawOffsetX,
+                offsetY = resolvedScaling.drawOffsetY,
+                scaling = resolvedScaling.context,
+            )
         val layerRect = Rect(Offset.Zero, Size(size.width, size.height))
-        drawIntoCanvas { canvas -> canvas.withSaveLayer(layerRect, obtainPaint()) { renderer.render(paintingContext) } }
+        clipRect(0f, 0f, size.width, size.height) {
+            drawIntoCanvas { canvas ->
+                canvas.withSaveLayer(layerRect, obtainPaint()) { renderer.render(paintingContext) }
+            }
+        }
     }
 
     override fun MeasureScope.measure(measurable: Measurable, constraints: Constraints): MeasureResult {

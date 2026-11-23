@@ -53,6 +53,30 @@ interface LayerPaintingContext {
         alpha: Float = 1f,
         overrideColorFilter: ColorFilter? = null,
     ): LayerPaintingContext
+
+    /**
+     * A nested layer whose context is scaled by [scale]. [wholeIconScale] also scales the whole icon in it, for example
+     * for a scale of the whole icon that is a layer. An ordinary layer factor gives 1. A context that does not know the
+     * scale of the whole icon ignores [wholeIconScale].
+     */
+    fun createNestedLayer(
+        x: Int?,
+        y: Int?,
+        slotWidth: Int?,
+        slotHeight: Int?,
+        scale: Float,
+        wholeIconScale: Float,
+        alpha: Float,
+        overrideColorFilter: ColorFilter?,
+    ): LayerPaintingContext = createNestedLayer(x, y, slotWidth, slotHeight, scale, alpha, overrideColorFilter)
+
+    /**
+     * Runs [block] with the drawing clipped to the rectangle at ([x], [y]) of [width] x [height]. A context that cannot
+     * clip runs [block] without a clip.
+     */
+    fun withClip(x: Int, y: Int, width: Int, height: Int, block: () -> Unit) {
+        block()
+    }
 }
 
 @ApiStatus.Internal

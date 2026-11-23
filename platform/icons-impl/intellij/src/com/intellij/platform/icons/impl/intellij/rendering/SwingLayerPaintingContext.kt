@@ -4,8 +4,11 @@ package com.intellij.platform.icons.impl.intellij.rendering
 import com.intellij.platform.icons.design.Color
 import com.intellij.platform.icons.design.px
 import com.intellij.platform.icons.filters.ColorFilter
+import com.intellij.platform.icons.impl.intellij.rendering.images.IntelliJImageResource
 import com.intellij.platform.icons.impl.intellij.rendering.images.awtImage
 import com.intellij.platform.icons.impl.rendering.DefaultScalingContext
+import com.intellij.platform.icons.impl.rendering.nested
+import com.intellij.platform.icons.impl.rendering.SizeVariants
 import com.intellij.platform.icons.rendering.BitmapImageResource
 import com.intellij.platform.icons.rendering.DrawMode
 import com.intellij.platform.icons.rendering.ImageResource
@@ -14,6 +17,7 @@ import com.intellij.platform.icons.rendering.RescalableImageResource
 import com.intellij.platform.icons.rendering.ScalingContext
 import com.intellij.platform.icons.scale.fitArea
 import com.intellij.platform.icons.swing.toAwtColor
+import org.jetbrains.annotations.ApiStatus
 import java.awt.AlphaComposite
 import java.awt.Component
 import java.awt.Graphics
@@ -48,6 +52,18 @@ class SwingLayerPaintingContext(
     scale: Float,
     alpha: Float,
     overrideColorFilter: ColorFilter?
+  ): LayerPaintingContext = createNestedLayer(x, y, slotWidth, slotHeight, scale, 1f, alpha, overrideColorFilter)
+
+  @ApiStatus.Internal
+  override fun createNestedLayer(
+    x: Int?,
+    y: Int?,
+    slotWidth: Int?,
+    slotHeight: Int?,
+    scale: Float,
+    wholeIconScale: Float,
+    alpha: Float,
+    overrideColorFilter: ColorFilter?,
   ): LayerPaintingContext {
     return SwingLayerPaintingContext(
         c,
@@ -60,8 +76,21 @@ class SwingLayerPaintingContext(
         slotWidth,
         overrideColorFilter ?: this.overrideColorFilter,
         alpha * this.alpha,
-        DefaultScalingContext(scaling.displayDensity, scaling.contextScale * scale)
+        scaling.nested(scale, wholeIconScale)
     )
+  }
+
+  /** Clips the graphics to the rectangle while [block] runs, and restores the clip after it. */
+  @ApiStatus.Internal
+  override fun withClip(x: Int, y: Int, width: Int, height: Int, block: () -> Unit) {
+    val previous = g.clip
+    try {
+      g.clipRect(x, y, width, height)
+      block()
+    }
+    finally {
+      g.clip = previous
+    }
   }
 
   override fun drawCircle(color: Color, x: Int, y: Int, radius: Float, alpha: Float, mode: DrawMode) {
@@ -147,7 +176,13 @@ class SwingLayerPaintingContext(
     val realWidth = (width ?: image.width)
     val realHeight = (height ?: image.height)
     if (realWidth == null || realHeight == null) return
-    val swingImage = image.scale(scaling.displayDensity, fitArea(realWidth.px, realHeight.px))
+    val fit = fitArea(realWidth.px, realHeight.px)
+    val swingImage = if (image is IntelliJImageResource) {
+      image.scale(scaling.displayDensity, fit, c, SizeVariants.paintedSize(image.width, image.height, realWidth, realHeight, scaling))
+    }
+    else {
+      image.scale(scaling.displayDensity, fit)
+    }
     drawImage(swingImage, x, y, width, height, srcX, srcY, srcWidth, srcHeight, alpha, colorFilter)
   }
 

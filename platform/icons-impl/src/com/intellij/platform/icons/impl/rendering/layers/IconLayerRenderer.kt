@@ -5,6 +5,7 @@ import com.intellij.platform.icons.design.dp
 import com.intellij.platform.icons.impl.modifiers.applyTo
 import com.intellij.platform.icons.modifiers.IconModifier
 import com.intellij.platform.icons.rendering.LayerPaintingContext
+import org.jetbrains.annotations.ApiStatus
 
 interface IconLayerRenderer {
     /**
@@ -13,6 +14,13 @@ interface IconLayerRenderer {
      * information to calculate the layout of the next layer.
      */
     fun render(paintingContext: LayerPaintingContext)
+
+    /**
+     * Renders the icon layer in [pass], so it paints the sizes that the pass measures. A renderer that does not override
+     * it renders as [render] without a pass.
+     */
+    @ApiStatus.Internal
+    fun render(paintingContext: LayerPaintingContext, pass: MeasurePass): Unit = render(paintingContext)
 
     val layout: LayerLayout
 
@@ -28,4 +36,8 @@ interface IconLayerRenderer {
             )
         return modifier.applyTo(layout)
     }
+
+    /** The layout of a layer with [modifier], whose [content] is measured in each context. */
+    @ApiStatus.Internal
+    fun applyLayout(modifier: IconModifier, content: LayerContent): LayerLayout = modifier.applyTo(contentLayout(content))
 }

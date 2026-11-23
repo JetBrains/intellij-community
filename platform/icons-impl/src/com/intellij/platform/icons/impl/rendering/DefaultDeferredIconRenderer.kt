@@ -6,6 +6,7 @@ import com.intellij.platform.icons.IconDescriptor
 import com.intellij.platform.icons.impl.DefaultDeferredIconDescriptor
 import com.intellij.platform.icons.impl.DefaultIconManager
 import com.intellij.platform.icons.impl.DeferredIconEventHandler
+import com.intellij.platform.icons.impl.rendering.layers.MeasurePass
 import com.intellij.platform.icons.rendering.Dimensions
 import com.intellij.platform.icons.rendering.IconRenderer
 import com.intellij.platform.icons.rendering.LayerPaintingContext
@@ -19,7 +20,12 @@ internal class DefaultDeferredIconRenderer(
   val renderingContext: RenderingContext,
 ) : IconRenderer, DeferredIconEventHandler {
     private var isDone = false
+    @Volatile
     private var renderer = iconDescriptor.placeholder?.createRenderer(renderingContext)
+
+    /** The renderer of the placeholder, or of the resolved icon when it is done. */
+    internal val currentRenderer: IconRenderer?
+        get() = renderer
 
     override fun whenDone(deferredIcon: DeferredIconDescriptor, resolvedIconDescriptor: IconDescriptor) {
         renderer = resolvedIconDescriptor.createRenderer(renderingContext)
@@ -29,13 +35,21 @@ internal class DefaultDeferredIconRenderer(
 
     @ApiStatus.Internal
     override fun render(paintingContext: LayerPaintingContext) {
+        render(paintingContext, MeasurePass())
+    }
+
+    /** Renders the renderer that [pass] reads, so the paint and the measure of one pass use the same renderer. */
+    internal fun render(paintingContext: LayerPaintingContext, pass: MeasurePass) {
         if (!isDone) {
             DefaultIconManager.getDefaultManagerInstance().scheduleEvaluation(iconDescriptor)
         }
-        renderer?.render(paintingContext)
+        pass.renderIcon(pass.currentRenderer(this), paintingContext)
     }
 
     @ApiStatus.Internal
-    override fun calculateUsedDimensions(scaling: ScalingContext): Dimensions =
-        renderer?.calculateUsedDimensions(scaling) ?: Dimensions(0, 0)
+    override fun calculateUsedDimensions(scaling: ScalingContext): Dimensions = measure(scaling, MeasurePass())
+
+    /** The size of the renderer that [pass] reads. */
+    internal fun measure(scaling: ScalingContext, pass: MeasurePass): Dimensions =
+        pass.measureIcon(pass.currentRenderer(this), scaling)
 }
