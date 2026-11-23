@@ -108,6 +108,41 @@ internal class SplitModeApiRestrictionsSourceModeTest {
     }
   }
 
+  fun testUnknownTargetIdIsDroppedFromTargetModules() {
+    withApiRestrictionsSourceMode(
+      "project",
+      """
+        [
+          {"apiName": "custom.split.mode.api", "targetModules": ["backend", "nextKind"]}
+        ]
+      """.trimIndent(),
+    ) { service ->
+      Assert.assertEquals(
+        SplitModeApiRestrictionsService.ModuleKind.BACKEND,
+        service.getCodeApiKind("custom.split.mode.api", null),
+      )
+    }
+  }
+
+  fun testEntryWithOnlyUnknownTargetIdsIsSkipped() {
+    withApiRestrictionsSourceMode(
+      "project",
+      """
+        [
+          {"apiName": "custom.split.mode.api.unknown", "targetModules": ["nextKind"]},
+          {"apiName": "custom.split.mode.api.known", "targetModules": ["frontend"]}
+        ]
+      """.trimIndent(),
+    ) { service ->
+      Assert.assertTrue(service.ensureLoadedBlocking())
+      Assert.assertNull(service.getCodeApiKind("custom.split.mode.api.unknown", null))
+      Assert.assertEquals(
+        SplitModeApiRestrictionsService.ModuleKind.FRONTEND,
+        service.getCodeApiKind("custom.split.mode.api.known", null),
+      )
+    }
+  }
+
   private fun withApiRestrictionsSourceMode(
     sourceMode: String,
     projectFileContent: String?,

@@ -261,7 +261,7 @@ class SplitModeApiRestrictionsService(
 
   @TestOnly
   fun assertApiRestrictionsCanBeReadForTest() {
-    createApiRestrictionsResource(SplitModeAnalysisFlags.getApiRestrictionsReadMode()).getValue()
+    createApiRestrictionsResource(SplitModeAnalysisFlags.getApiRestrictionsReadMode(), strictTargetModules = true).getValue()
     createPredefinedModuleKindsResource(SplitModeAnalysisFlags.getPredefinedModuleKindsReadMode()).getValue()
   }
 
@@ -345,7 +345,13 @@ class SplitModeApiRestrictionsService(
     loaded = true
   }
 
-  private fun createApiRestrictionsResource(readMode: SplitModeInspectionResourceReadMode): SplitModeInspectionReloadableResource<RestrictionsLookup> {
+  /**
+   * @param strictTargetModules fail on an unknown id in `targetModules` instead of dropping it with a warning.
+   */
+  private fun createApiRestrictionsResource(
+    readMode: SplitModeInspectionResourceReadMode,
+    strictTargetModules: Boolean = false,
+  ): SplitModeInspectionReloadableResource<RestrictionsLookup> {
     return object : SplitModeInspectionReloadableResource<RestrictionsLookup>(
       resourceReader = resourceReader,
       resourcePath = API_RESTRICTIONS_RESOURCE_PATH,
@@ -353,7 +359,7 @@ class SplitModeApiRestrictionsService(
     ) {
       override fun parse(text: String): RestrictionsLookup {
         val normalizedJson = json5.readTree(text).toString()
-        return buildApiRestrictionsLookup(json.decodeFromString<List<ApiRestriction>>(normalizedJson))
+        return buildApiRestrictionsLookup(json.decodeFromString<List<ApiRestriction>>(normalizedJson), strictTargetModules)
       }
 
       override fun getDefaultValue(): RestrictionsLookup {
@@ -381,13 +387,17 @@ class SplitModeApiRestrictionsService(
     }
   }
 
-  private fun buildApiRestrictionsLookup(data: List<ApiRestriction>): RestrictionsLookup {
+  private fun buildApiRestrictionsLookup(data: List<ApiRestriction>, strictTargetModules: Boolean): RestrictionsLookup {
     val codeRestrictions = mutableMapOf<String, ApiRestrictionMatch>()
     val extensionPointToApiName = mutableMapOf<String, String>()
     val apiHints = mutableMapOf<String, String>()
 
     for (restriction in data) {
-      val targetModuleKind = toTargetModuleKind(restriction)
+      val targetModuleKind = toTargetModuleKind(restriction, strictTargetModules)
+      if (targetModuleKind == null) {
+        LOG.warn("Skipped the API restriction for '${restriction.apiName}': no known target module kind in ${restriction.targetModules}")
+        continue
+      }
       val apiRestriction = ApiRestrictionMatch(targetModuleKind, parseApiRestrictionKind(restriction.restrictionKind))
       val existingCodeRestriction = codeRestrictions.putIfAbsent(restriction.apiName, apiRestriction)
       check(existingCodeRestriction == null) {
@@ -475,12 +485,26 @@ class SplitModeApiRestrictionsService(
     }
   }
 
-  private fun toTargetModuleKind(apiRestriction: ApiRestriction): ModuleKind {
-    return ModuleKind.compositeOf(apiRestriction.targetModules.map(::parseApiTargetModuleKind))
+  /**
+   * Returns null when [ApiRestriction.targetModules] holds only unknown ids.
+   * An empty [ApiRestriction.targetModules] fails.
+   */
+  private fun toTargetModuleKind(apiRestriction: ApiRestriction, strict: Boolean): ModuleKind? {
+    check(apiRestriction.targetModules.isNotEmpty()) { "targetModules must not be empty" }
+    val moduleKinds = apiRestriction.targetModules.mapNotNull { parseApiTargetModuleKind(it, apiRestriction.apiName, strict) }
+    return if (moduleKinds.isEmpty()) null else ModuleKind.compositeOf(moduleKinds)
   }
 
-  private fun parseApiTargetModuleKind(moduleKindId: String): ModuleKind {
-    val moduleKind = parseModuleKindId(moduleKindId)
+  /**
+   * Returns null for an unknown id, so that an older reader keeps working with newer data.
+   * With [strict], an unknown id fails.
+   */
+  private fun parseApiTargetModuleKind(moduleKindId: String, apiName: String, strict: Boolean): ModuleKind? {
+    val moduleKind = if (strict) parseModuleKindId(moduleKindId) else findModuleKindById(moduleKindId)
+    if (moduleKind == null) {
+      LOG.warn("Unknown split-mode module kind '$moduleKindId' in targetModules of '$apiName'")
+      return null
+    }
     check(moduleKind != ModuleKind.MIXED) { "'mixed' is not supported in targetModules" }
     return moduleKind
   }
@@ -513,13 +537,17 @@ class SplitModeApiRestrictionsService(
   }
 
   private fun parseModuleKindId(moduleKindId: String): ModuleKind {
+    return findModuleKindById(moduleKindId) ?: error("Unknown split-mode module kind '$moduleKindId'")
+  }
+
+  private fun findModuleKindById(moduleKindId: String): ModuleKind? {
     return when (moduleKindId) {
       ModuleKind.FRONTEND.id -> ModuleKind.FRONTEND
       ModuleKind.BACKEND.id -> ModuleKind.BACKEND
       ModuleKind.MONOLITH.id -> ModuleKind.MONOLITH
       ModuleKind.SHARED.id -> ModuleKind.SHARED
       ModuleKind.MIXED.id -> ModuleKind.MIXED
-      else -> error("Unknown split-mode module kind '$moduleKindId'")
+      else -> null
     }
   }
 
