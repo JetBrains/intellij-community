@@ -1,49 +1,16 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.idea.devkit.inspections
 
-import com.intellij.openapi.application.PathManager
 import com.intellij.openapi.application.runReadActionBlocking
-import com.intellij.openapi.project.IntelliJProjectUtil
-import com.intellij.openapi.util.registry.RegistryManager
-import com.intellij.psi.PsiFile
 import com.intellij.psi.xml.XmlFile
-import com.intellij.testFramework.PsiTestUtil
-import com.intellij.testFramework.common.timeoutRunBlocking
-import com.intellij.testFramework.common.waitUntil
-import com.intellij.testFramework.javaModuleCodeInsightFixture
 import com.intellij.testFramework.junit5.TestApplication
-import org.jetbrains.idea.devkit.inspections.remotedev.SplitModeMixedDependenciesInspection
-import org.jetbrains.idea.devkit.inspections.remotedev.SplitModeXmlApiUsageInspection
-import org.jetbrains.idea.devkit.inspections.remotedev.analysis.SplitModeApiRestrictionsService
 import org.jetbrains.idea.devkit.inspections.remotedev.analysis.SplitModeApiRestrictionsService.ModuleKind
 import org.jetbrains.idea.devkit.inspections.remotedev.analysis.SplitModeModuleKindResolver
-import org.jetbrains.idea.devkit.module.PluginModuleType
-import org.jetbrains.jps.model.java.JavaResourceRootType
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import kotlin.time.Duration.Companion.seconds
 
 @TestApplication
-internal class SplitModeLiteModuleKindTest {
-  private val myFixture by javaModuleCodeInsightFixture(PathManager.getHomePath())
-  private val project get() = myFixture.project
-
-  @BeforeEach
-  fun setUp() {
-    IntelliJProjectUtil.markAsIntelliJPlatformProject(project, true)
-    RegistryManager.getInstance().get("devkit.split.mode.inspections.enable.in.implicit.module.kind")
-      .setValue(true, myFixture.testRootDisposable)
-
-    val service = SplitModeApiRestrictionsService.getInstance(project)
-    service.scheduleLoadRestrictions()
-    timeoutRunBlocking {
-      waitUntil("API restrictions failed to load", 2.seconds) { service.isLoaded() }
-    }
-
-    myFixture.enableInspections(SplitModeXmlApiUsageInspection(), SplitModeMixedDependenciesInspection())
-  }
-
+internal class SplitModeLiteModuleKindTest : SplitModeModuleKindTestBase() {
   @Test
   fun testFrontendModuleWithoutRpcIsLiteFrontendAndNotInspected() {
     val descriptor = addContentModule(
@@ -233,19 +200,5 @@ internal class SplitModeLiteModuleKindTest {
     )
 
     assertModuleKind(ModuleKind.SHARED, descriptor)
-  }
-
-  private fun assertModuleKind(expectedModuleKind: ModuleKind, descriptor: PsiFile) {
-    val resolvedModuleKind = runReadActionBlocking {
-      SplitModeModuleKindResolver.getOrComputeDescriptorAnalysis(descriptor as XmlFile).resolvedModuleKind
-    }
-    assertEquals(expectedModuleKind, resolvedModuleKind.kind, "Reasoning: ${resolvedModuleKind.reasoning}")
-  }
-
-  private fun addContentModule(moduleName: String, descriptorContent: String): PsiFile {
-    val addedModule =
-      PsiTestUtil.addModule(project, PluginModuleType.getInstance(), moduleName, myFixture.tempDirFixture.findOrCreateDir(moduleName))
-    PsiTestUtil.addSourceRoot(addedModule, myFixture.tempDirFixture.findOrCreateDir("$moduleName/resources"), JavaResourceRootType.RESOURCE)
-    return myFixture.addFileToProject("$moduleName/resources/$moduleName.xml", descriptorContent)
   }
 }

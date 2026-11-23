@@ -35,11 +35,14 @@ internal sealed interface ModuleKindReason {
 
 /**
  * A dependency of the [kind] side and the path to it.
- * The [kind] is [ModuleKind.FRONTEND], [ModuleKind.BACKEND], or [ModuleKind.MONOLITH].
+ * The [kind] is [ModuleKind.FRONTEND], [ModuleKind.BACKEND], [ModuleKind.BACKEND_BASELINE], or [ModuleKind.MONOLITH].
+ *
+ * @property rpc the path to `intellij.platform.rpc` that turns a [ModuleKind.BACKEND_BASELINE] dependency into backend evidence.
  */
 internal data class KindEvidence(
   val kind: ModuleKind,
   val dependency: DependencyInfo,
+  val rpc: DependencyInfo? = null,
 )
 
 internal data class AnalysisTarget(
@@ -101,7 +104,9 @@ internal fun ModuleKindReason.toPlainText(): @NlsSafe String {
 }
 
 private fun KindEvidence.toPlainText(): String {
-  return "${getEvidenceKindName(kind)} dependency '${dependency.name}' from ${dependency.trace.toPlainText()}"
+  val text = "${getEvidenceKindName(kind)} dependency '${dependency.name}' from ${dependency.trace.toPlainText()}"
+  val rpc = rpc ?: return text
+  return "$text\nThe dependency on '${rpc.name}' from ${rpc.trace.toPlainText()} excludes JetBrains Light"
 }
 
 private fun getEvidenceKindName(kind: ModuleKind): String {

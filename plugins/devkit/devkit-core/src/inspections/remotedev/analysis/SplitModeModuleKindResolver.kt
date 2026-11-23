@@ -133,6 +133,10 @@ internal object SplitModeModuleKindResolver {
         SplitModeApiRestrictionsService.ModuleKind.MIXED,
         dependencyAnalysis.buildMixedReasoning(),
       )
+      dependencyAnalysis.hasOwnBackendBaselineKind -> ResolvedModuleKind(
+        SplitModeApiRestrictionsService.ModuleKind.BACKEND_BASELINE,
+        dependencyAnalysis.buildOwnReasoning(SplitModeApiRestrictionsService.ModuleKind.BACKEND_BASELINE),
+      )
       dependencyAnalysis.hasOwnFrontendEvidence -> dependencyAnalysis.resolveFrontendKind()
       dependencyAnalysis.hasOwnBackendEvidence -> ResolvedModuleKind(
         SplitModeApiRestrictionsService.ModuleKind.BACKEND,
@@ -154,8 +158,6 @@ private class DependencyAnalysis(
 ) {
   val hasOwnFrontendEvidence: Boolean = ownFacts.frontendEvidence != null
 
-  val hasOwnBackendEvidence: Boolean = ownFacts.backendEvidence != null
-
   /**
    * True when a dependency path leads to a module that loads only in a monolith IDE.
    * The path can be direct, transitive, or end in a predefined monolith module.
@@ -164,6 +166,15 @@ private class DependencyAnalysis(
   val hasOwnMonolithEvidence: Boolean = ownFacts.monolithEvidence != null
 
   private val hasOwnRpcEvidence: Boolean = ownFacts.rpcEvidence != null
+
+  private val ownBackendBaselineEvidence: DependencyInfo? = ownFacts.backendBaselineEvidence
+
+  /** RPC is off in each Light mode. So the marker with RPC loads only where `intellij.platform.backend` loads. */
+  private val isOwnMarkerBackendOnly: Boolean = ownBackendBaselineEvidence != null && hasOwnRpcEvidence
+
+  val hasOwnBackendEvidence: Boolean = ownFacts.backendEvidence != null || isOwnMarkerBackendOnly
+
+  val hasOwnBackendBaselineKind: Boolean = ownBackendBaselineEvidence != null && !hasOwnBackendEvidence
 
   val hasMixedDependencies: Boolean = hasOwnFrontendEvidence && hasOwnBackendEvidence
 
@@ -202,6 +213,15 @@ private class DependencyAnalysis(
   }
 
   private fun findOwnEvidence(kind: SplitModeApiRestrictionsService.ModuleKind): KindEvidence? {
-    return ownFacts.evidence(kind)?.let { KindEvidence(kind, it) }
+    return ownFacts.evidence(kind)?.let { KindEvidence(kind, it) } ?: findOwnMarkerBackendEvidence(kind)
+  }
+
+  /** The marker with RPC as the backend evidence, when the descriptor has no own backend dependency. */
+  private fun findOwnMarkerBackendEvidence(kind: SplitModeApiRestrictionsService.ModuleKind): KindEvidence? {
+    if (kind != SplitModeApiRestrictionsService.ModuleKind.BACKEND || !isOwnMarkerBackendOnly) {
+      return null
+    }
+    val markerEvidence = ownBackendBaselineEvidence ?: return null
+    return KindEvidence(SplitModeApiRestrictionsService.ModuleKind.BACKEND_BASELINE, markerEvidence, rpc = ownFacts.rpcEvidence)
   }
 }

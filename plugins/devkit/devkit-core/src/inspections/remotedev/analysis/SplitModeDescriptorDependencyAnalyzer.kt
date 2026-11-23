@@ -335,10 +335,15 @@ private class DependencyFactsAccumulator(
   private var backendEvidence: DependencyInfo? = null
   private var monolithEvidence: DependencyInfo? = null
   private var rpcEvidence: DependencyInfo? = null
+  private var backendBaselineEvidence: DependencyInfo? = null
 
   fun record(dependencyInfo: DependencyInfo) {
     if (isRpcDependency(dependencyInfo.name)) {
       recordRpc(dependencyInfo)
+      return
+    }
+    if (isBackendBaselineDependency(dependencyInfo.name)) {
+      recordBackendBaseline(dependencyInfo)
       return
     }
     val dependencyKind = when {
@@ -355,6 +360,7 @@ private class DependencyFactsAccumulator(
     dependencyFacts.backendEvidence?.let { record(it, SplitModeApiRestrictionsService.ModuleKind.BACKEND) }
     dependencyFacts.monolithEvidence?.let { record(it, SplitModeApiRestrictionsService.ModuleKind.MONOLITH) }
     dependencyFacts.rpcEvidence?.let(::recordRpc)
+    dependencyFacts.backendBaselineEvidence?.let(::recordBackendBaseline)
   }
 
   private fun recordRpc(dependencyInfo: DependencyInfo) {
@@ -362,6 +368,13 @@ private class DependencyFactsAccumulator(
       return
     }
     rpcEvidence = dependencyInfo
+  }
+
+  private fun recordBackendBaseline(dependencyInfo: DependencyInfo) {
+    if (!seenDependencyNames.add(dependencyInfo.name)) {
+      return
+    }
+    backendBaselineEvidence = dependencyInfo
   }
 
   private fun record(
@@ -425,7 +438,7 @@ private class DependencyFactsAccumulator(
   }
 
   fun toDependencyFacts(): DependencyFacts {
-    return DependencyFacts(frontendEvidence, backendEvidence, monolithEvidence, rpcEvidence)
+    return DependencyFacts(frontendEvidence, backendEvidence, monolithEvidence, rpcEvidence, backendBaselineEvidence)
   }
 
   private fun pickPreferredEvidence(
