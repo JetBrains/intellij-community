@@ -86,6 +86,19 @@ internal class MissingFrontendOrBackendRuntimeDependencyInspectionTest {
     testHighlighting(testedFile)
   }
 
+  @Test
+  fun testShouldNotReportInBackendBaselineModuleWithOnlyMarker() {
+    val testedFile = myFixture.addXmlFile("intellij.test.feature.backend.baseline.xml", """
+      <idea-plugin>
+        <dependencies>
+          <module name="intellij.platform.backend.baseline"/>
+        </dependencies>
+      </idea-plugin>
+      """.trimIndent()
+    )
+    testHighlighting(testedFile)
+  }
+
   private fun testReportDependency(frontendOrBackend: String) {
     val testedFile = myFixture.addXmlFile("intellij.test.feature.$frontendOrBackend.xml", """
       <idea-plugin>

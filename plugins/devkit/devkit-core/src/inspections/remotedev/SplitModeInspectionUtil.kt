@@ -76,7 +76,7 @@ internal object SplitModeInspectionUtil {
     hint: @Nls String? = null,
   ): String {
     val shortMessage = buildModuleKindMismatchShortMessage(apiName, expectedModuleKind, actualModuleKind)
-    return buildDetailedPlainTextMessage(shortMessage, hint, actualModuleKind.reasoning)
+    return buildDetailedPlainTextMessage(shortMessage, withModuleKindHint(hint, actualModuleKind), actualModuleKind.reasoning)
   }
 
   fun buildModuleKindMismatchTooltipMessage(
@@ -86,7 +86,19 @@ internal object SplitModeInspectionUtil {
     hint: @Nls String? = null,
   ): String {
     val shortMessage = buildModuleKindMismatchShortMessage(apiName, expectedModuleKind, actualModuleKind)
-    return buildDetailedHtmlMessage(shortMessage, hint, actualModuleKind.reasoning)
+    return buildDetailedHtmlMessage(shortMessage, withModuleKindHint(hint, actualModuleKind), actualModuleKind.reasoning)
+  }
+
+  /**
+   * Adds the hint of the actual module kind after the [hint] of the API entry, with an empty line between them.
+   * Only [SplitModeApiRestrictionsService.ModuleKind.BACKEND_BASELINE] has a hint of its own.
+   */
+  private fun withModuleKindHint(hint: @Nls String?, actualModuleKind: ResolvedModuleKind): @Nls String? {
+    if (actualModuleKind.kind != SplitModeApiRestrictionsService.ModuleKind.BACKEND_BASELINE) {
+      return hint
+    }
+    val moduleKindHint = DevKitBundle.message("inspection.remote.dev.backend.baseline.hint")
+    return if (hint.isNullOrBlank()) moduleKindHint else "$hint\n\n$moduleKindHint"
   }
 
   private fun buildDetailedPlainTextMessage(
@@ -122,7 +134,7 @@ internal object SplitModeInspectionUtil {
   ): String {
     val escapedShortMessage = XmlStringUtil.escapeString(shortMessage)
     val nonBlankHint = if (hint.isNullOrBlank()) null else hint
-    val escapedHint = if (nonBlankHint == null) null else XmlStringUtil.escapeString(nonBlankHint)
+    val escapedHint = if (nonBlankHint == null) null else XmlStringUtil.escapeString(nonBlankHint).replace("\n", "<br>")
     val hasReasoning = reasoning.isNotBlank()
 
     return XmlStringUtil.wrapInHtml(buildString {

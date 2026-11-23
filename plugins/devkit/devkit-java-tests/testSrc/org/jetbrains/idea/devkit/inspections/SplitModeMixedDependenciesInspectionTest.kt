@@ -146,6 +146,52 @@ Backend dependency 'intellij.platform.backend' from descriptor 'unique.module.na
   }
 
   @Test
+  fun testNoMixedErrorForBackendBaselineMarkerWithBackendDependency() {
+    val contentModuleDescriptor = addModuleWithXmlDescriptor(
+      moduleName = "unique.module.name.101",
+      descriptorRelativePathToResourcesDirectory = "unique.module.name.101.xml",
+      pluginXmlContent = """
+        <idea-plugin>
+          <dependencies>
+            <module name="intellij.platform.backend.baseline"/>
+            <module name="intellij.platform.backend"/>
+          </dependencies>
+        </idea-plugin>
+      """.trimIndent()
+    )
+    myFixture.configureFromExistingVirtualFile(contentModuleDescriptor.virtualFile)
+
+    myFixture.checkHighlighting()
+  }
+
+  @Test
+  fun testMixedDependenciesForBackendBaselineMarkerWithFrontendDependencyAndRpc() {
+    val contentModuleDescriptor = addModuleWithXmlDescriptor(
+      moduleName = "unique.module.name.102",
+      descriptorRelativePathToResourcesDirectory = "unique.module.name.102.xml",
+      pluginXmlContent = """
+        <<error descr="This module effectively depends on frontend-only and backend-only modules simultaneously. It will not get loaded in Split Mode.
+
+Computed module kind reasoning:
+
+Frontend dependency 'intellij.platform.frontend' from descriptor 'unique.module.name.102.xml' in module 'unique.module.name.102'
+
+Backend baseline dependency 'intellij.platform.backend.baseline' from descriptor 'unique.module.name.102.xml' in module 'unique.module.name.102'
+The dependency on 'intellij.platform.rpc' from descriptor 'unique.module.name.102.xml' in module 'unique.module.name.102' excludes JetBrains Light">idea-plugin</error>>
+          <dependencies>
+            <module name="intellij.platform.backend.baseline"/>
+            <module name="intellij.platform.frontend"/>
+            <module name="intellij.platform.rpc"/>
+          </dependencies>
+        </idea-plugin>
+      """.trimIndent()
+    )
+    myFixture.configureFromExistingVirtualFile(contentModuleDescriptor.virtualFile)
+
+    myFixture.checkHighlighting()
+  }
+
+  @Test
   fun testOnlyFrontendDependenciesAreAllowed() {
     val pluginXml = addModuleWithXmlDescriptor(
       moduleName = "unique.module.name.20",

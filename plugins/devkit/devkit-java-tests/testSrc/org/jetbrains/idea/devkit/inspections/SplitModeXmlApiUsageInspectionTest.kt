@@ -992,6 +992,87 @@ No frontend or backend dependencies were found for descriptor 'plugin.xml' in mo
     }
   }
 
+  @Test
+  fun testIndexExtensionInBackendBaselineModule() {
+    val pluginXml = addModuleWithXmlDescriptor(
+      moduleName = "unique.module.name.101",
+      descriptorRelativePathToResourcesDirectory = "META-INF/plugin.xml",
+      """
+        <idea-plugin>
+          <dependencies>
+            <module name="intellij.platform.backend.baseline"/>
+          </dependencies>
+          <extensions defaultExtensionNs="com.intellij">
+            <<warning descr="'com.intellij.fileBasedIndex' should be used in 'backend' module type. Actual module type is 'backendBaseline'.
+
+$BACKEND_BASELINE_HINT
+
+Computed module kind reasoning:
+
+Backend baseline dependency 'intellij.platform.backend.baseline' from descriptor 'plugin.xml' in module 'unique.module.name.101'">fileBasedIndex</warning>/>
+          </extensions>
+        </idea-plugin>
+      """.trimIndent()
+    )
+    myFixture.configureFromExistingVirtualFile(pluginXml.virtualFile)
+
+    myFixture.checkHighlighting()
+  }
+
+  @Test
+  fun testSharedExtensionInBackendBaselineModule() {
+    val pluginXml = addModuleWithXmlDescriptor(
+      moduleName = "unique.module.name.102",
+      descriptorRelativePathToResourcesDirectory = "META-INF/plugin.xml",
+      """
+        <idea-plugin>
+          <dependencies>
+            <module name="intellij.platform.backend.baseline"/>
+          </dependencies>
+          <extensions defaultExtensionNs="com.intellij">
+            <<warning descr="'com.intellij.lang.parserDefinition' should be used in 'shared' module type. Actual module type is 'backendBaseline'.
+
+$BACKEND_BASELINE_HINT
+
+Computed module kind reasoning:
+
+Backend baseline dependency 'intellij.platform.backend.baseline' from descriptor 'plugin.xml' in module 'unique.module.name.102'">lang.parserDefinition</warning>/>
+          </extensions>
+        </idea-plugin>
+      """.trimIndent()
+    )
+    myFixture.configureFromExistingVirtualFile(pluginXml.virtualFile)
+
+    myFixture.checkHighlighting()
+  }
+
+  @Test
+  fun testFrontendExtensionInBackendBaselineModule() {
+    val pluginXml = addModuleWithXmlDescriptor(
+      moduleName = "unique.module.name.103",
+      descriptorRelativePathToResourcesDirectory = "META-INF/plugin.xml",
+      """
+        <idea-plugin>
+          <dependencies>
+            <module name="intellij.platform.backend.baseline"/>
+          </dependencies>
+          <extensions defaultExtensionNs="com.intellij">
+            <<warning descr="'com.intellij.toolWindow' should be used in 'frontend' module type. Actual module type is 'backendBaseline'.
+
+$BACKEND_BASELINE_HINT
+
+Computed module kind reasoning:
+
+Backend baseline dependency 'intellij.platform.backend.baseline' from descriptor 'plugin.xml' in module 'unique.module.name.103'">toolWindow</warning>/>
+          </extensions>
+        </idea-plugin>
+      """.trimIndent()
+    )
+    myFixture.configureFromExistingVirtualFile(pluginXml.virtualFile)
+
+    myFixture.checkHighlighting()
+  }
+
   private fun addModuleWithXmlDescriptor(
     moduleName: String,
     descriptorRelativePathToResourcesDirectory: String,
@@ -1021,3 +1102,8 @@ No frontend or backend dependencies were found for descriptor 'plugin.xml' in mo
     return createdDescriptorFile!!
   }
 }
+
+private const val BACKEND_BASELINE_HINT: String =
+  "The module depends on intellij.platform.backend.baseline, so it also loads in JetBrains Light. " +
+  "An API is allowed in such a module only when its entry in ApiRestrictions.json5 lists backendBaseline. " +
+  "An API that reads or registers an IDE index never lists it."
