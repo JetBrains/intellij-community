@@ -11,6 +11,7 @@ import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.plugins.terminal.JBTerminalSystemSettingsProvider
 import org.jetbrains.plugins.terminal.ShellStartupOptions
 import org.jetbrains.plugins.terminal.ShellTerminalWidget
+import org.jetbrains.plugins.terminal.TerminalEelProcessInfo
 import org.jetbrains.plugins.terminal.session.TerminalStartupOptions
 import org.jetbrains.plugins.terminal.session.impl.TerminalSession
 import org.jetbrains.plugins.terminal.session.impl.TerminalStartupOptionsImpl
@@ -41,6 +42,7 @@ fun startStandardTerminalSession(
     createTerminalSession(
       project = statisticsProject,
       ttyConnector = observableTtyConnector,
+      processInfo = TerminalEelProcessInfo(ttyConnector),
       options = configuredOptions,
       settings = JBTerminalSystemSettingsProvider(),
       coroutineScope = originalSession,

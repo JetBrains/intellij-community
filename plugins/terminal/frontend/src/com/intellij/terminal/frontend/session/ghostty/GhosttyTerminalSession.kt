@@ -43,6 +43,7 @@ import org.jetbrains.plugins.terminal.ShellStartupOptions
 import org.jetbrains.plugins.terminal.TerminalEelProcessConnector
 import org.jetbrains.plugins.terminal.TerminalEmulatorType
 import org.jetbrains.plugins.terminal.TerminalProcessConnector
+import org.jetbrains.plugins.terminal.TerminalProcessInfo
 import org.jetbrains.plugins.terminal.TerminalProcessOutput
 import org.jetbrains.plugins.terminal.block.ui.TerminalUiUtils
 import org.jetbrains.plugins.terminal.session.impl.TerminalClearBufferEvent
@@ -488,6 +489,7 @@ private fun String.escapeControlCharactersForLog(): String {
 internal fun createGhosttyTerminalSession(
   project: Project?,
   ttyConnector: TtyConnector,
+  processInfo: TerminalProcessInfo,
   options: ShellStartupOptions,
   settings: JBTerminalSystemSettingsProviderBase,
   coroutineScope: CoroutineScope,
@@ -497,7 +499,7 @@ internal fun createGhosttyTerminalSession(
   // The observable wrapper is what the session writes through, so the heuristic
   // working-directory tracker below can watch for Enter presses in the written bytes.
   val observableTtyConnector = ttyConnector as? ObservableTtyConnector ?: ObservableTtyConnector(ttyConnector)
-  val connector = TerminalEelProcessConnector(observableTtyConnector)
+  val connector = TerminalEelProcessConnector(observableTtyConnector, processInfo)
   val session = GhosttyTerminalSession(
     connector = connector,
     initialConfiguration = GhosttyEmulatorConfiguration(

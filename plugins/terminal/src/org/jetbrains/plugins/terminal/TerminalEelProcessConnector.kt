@@ -1,9 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.terminal
 
-import com.intellij.openapi.diagnostic.logger
 import com.intellij.platform.eel.EelDescriptor
-import com.intellij.platform.eel.provider.LocalEelDescriptor
 import com.jediterm.terminal.TtyConnector
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -19,9 +17,10 @@ import org.jetbrains.plugins.terminal.session.toTermSize
  * It reads and writes the process through [ttyConnector]. The process does not survive the exit of the client.
  */
 @ApiStatus.Internal
-class TerminalEelProcessConnector(private val ttyConnector: TtyConnector) : TerminalProcessConnector {
-  override val processInfo: TerminalProcessInfo = TerminalEelProcessInfo(ttyConnector)
-
+class TerminalEelProcessConnector(
+  private val ttyConnector: TtyConnector,
+  override val processInfo: TerminalProcessInfo,
+) : TerminalProcessConnector {
   override val output: Flow<TerminalProcessOutput> = flow {
     val buffer = CharArray(4096)
     while (true) {
@@ -54,53 +53,31 @@ class TerminalEelProcessConnector(private val ttyConnector: TtyConnector) : Term
 }
 
 @ApiStatus.Internal
-class TerminalEelProcessInfo(private val ttyConnector: TtyConnector) : TerminalProcessInfo {
-  /**
-   * In production, [ttyConnector] is always a [LocalTerminalTtyConnector].
-   * Null only in tests that drive the session through a fake connector.
-   */
-  private val localTtyConnector: LocalTerminalTtyConnector? = ttyConnector.original as? LocalTerminalTtyConnector
-
-  /** Falls back to [LocalEelDescriptor] for a fake connector of a test. */
+class TerminalEelProcessInfo(private val ttyConnector: LocalTerminalTtyConnector) : TerminalProcessInfo {
   override val eelDescriptor: EelDescriptor
-    get() = localTtyConnector?.eelDescriptor ?: LocalEelDescriptor
+    get() = ttyConnector.eelDescriptor
 
-  private var missingLocalTtyConnectorLogged = false
-
-  /** A miss can happen only in tests where a fake connector is used, so `LOG.error` to fail the test. */
   override val processId: Long
-    get() {
-      val connector = localTtyConnector
-      if (connector == null) {
-        if (!missingLocalTtyConnectorLogged) {
-          missingLocalTtyConnectorLogged = true
-          LOG.error("Unable to find LocalTerminalTtyConnector in $ttyConnector")
-        }
-        return -1
-      }
-      return connector.shellEelProcess.eelProcess.pid.value
-    }
+    get() = ttyConnector.shellEelProcess.eelProcess.pid.value
 
   override val isWinConPty: Boolean
-    get() = localTtyConnector?.isWinConPty() == true
+    get() = ttyConnector.isWinConPty()
 
   override val isStateful: Boolean
     get() = false
 
   override suspend fun hasRunningCommands(): Boolean {
     return withContext(Dispatchers.IO) {
-      TerminalUtil.hasRunningCommands(ttyConnector)
+      // The cast selects the overload that is not deprecated.
+      TerminalUtil.hasRunningCommands(ttyConnector as TtyConnector)
     }
   }
 
   override suspend fun currentWorkingDirectory(): String? {
-    val connector = localTtyConnector ?: return null
-    return ProcessInfoUtil.getInstance().getCurrentWorkingDirectory(connector.process)
+    return ProcessInfoUtil.getInstance().getCurrentWorkingDirectory(ttyConnector.process)
   }
 
   override fun toString(): String {
     return "TerminalEelProcessInfo(ttyConnector=$ttyConnector)"
   }
 }
-
-private val LOG = logger<TerminalEelProcessConnector>()

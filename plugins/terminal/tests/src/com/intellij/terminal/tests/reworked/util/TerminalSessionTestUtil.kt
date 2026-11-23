@@ -35,6 +35,7 @@ import kotlinx.coroutines.launch
 import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.plugins.terminal.JBTerminalSystemSettingsProvider
 import org.jetbrains.plugins.terminal.ShellStartupOptions
+import org.jetbrains.plugins.terminal.TerminalEelProcessInfo
 import org.jetbrains.plugins.terminal.TerminalEmulatorType
 import org.jetbrains.plugins.terminal.TerminalEngine
 import org.jetbrains.plugins.terminal.TerminalOptionsProvider
@@ -103,7 +104,14 @@ object TerminalSessionTestUtil {
 
     return if (isLowLevelSession) {
       val (ttyConnector, configuredOptions) = startTerminalProcess(project, allOptions)
-      val session = createTerminalSession(project, ttyConnector, configuredOptions, JBTerminalSystemSettingsProvider(), coroutineScope)
+      val session = createTerminalSession(
+        project = project,
+        ttyConnector = ttyConnector,
+        processInfo = TerminalEelProcessInfo(ttyConnector),
+        options = configuredOptions,
+        settings = JBTerminalSystemSettingsProvider(),
+        coroutineScope = coroutineScope
+      )
       TestTerminalSessionResult(session, ttyConnector)
     }
     else {
@@ -163,7 +171,14 @@ object TerminalSessionTestUtil {
       .envVariables(envVariables)
       .build()
     val delegateScope = coroutineScope.childScope("original session")
-    val delegate = createTerminalSession(project, connector, options, JBTerminalSystemSettingsProvider(), delegateScope)
+    val delegate = createTerminalSession(
+      project = project,
+      ttyConnector = connector,
+      processInfo = LoopbackProcessInfo(connector),
+      options = options,
+      settings = JBTerminalSystemSettingsProvider(),
+      coroutineScope = delegateScope
+    )
     if (isLowLevelSession) {
       return delegate to connector
     }

@@ -1,8 +1,11 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.terminal.tests.reworked.util
 
+import com.intellij.platform.eel.EelDescriptor
+import com.intellij.platform.eel.provider.LocalEelDescriptor
 import com.jediterm.core.util.TermSize
 import com.jediterm.terminal.TtyConnector
+import org.jetbrains.plugins.terminal.TerminalProcessInfo
 import java.util.concurrent.BlockingQueue
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.LinkedBlockingQueue
@@ -71,6 +74,28 @@ class LoopbackTtyConnector : TtyConnector {
     // Stops the emulation: once the pipe is drained, [read] returns -1.
     pipe.close()
   }
+}
+
+/**
+ * The [TerminalProcessInfo] of a [LoopbackTtyConnector]: a local process that runs until [connector] closes.
+ * The process has no process ID and no working directory.
+ */
+class LoopbackProcessInfo(private val connector: LoopbackTtyConnector) : TerminalProcessInfo {
+  override val eelDescriptor: EelDescriptor
+    get() = LocalEelDescriptor
+
+  override val processId: Long
+    get() = throw UnsupportedOperationException("The loopback connector has no process")
+
+  override val isWinConPty: Boolean
+    get() = false
+
+  override val isStateful: Boolean
+    get() = false
+
+  override suspend fun hasRunningCommands(): Boolean = connector.isConnected
+
+  override suspend fun currentWorkingDirectory(): String? = null
 }
 
 /**
