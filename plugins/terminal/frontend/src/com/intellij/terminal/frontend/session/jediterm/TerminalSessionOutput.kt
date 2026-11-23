@@ -17,6 +17,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
+import org.jetbrains.plugins.terminal.TerminalEelProcessInfo
 import org.jetbrains.plugins.terminal.block.reworked.TerminalShellIntegrationEventsListener
 import org.jetbrains.plugins.terminal.block.ui.withLock
 import org.jetbrains.plugins.terminal.session.impl.TerminalBeepEvent
@@ -232,6 +233,7 @@ internal fun createTerminalOutputFlow(
     val workingDirectoryTrackingScope = coroutineScope.childScope("Working directory tracking")
     addWorkingDirectoryListener(
       services.ttyConnector,
+      TerminalEelProcessInfo(services.ttyConnector),
       shellIntegrationController,
       workingDirectoryTrackingScope
     ) { directory ->
