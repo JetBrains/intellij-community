@@ -54,12 +54,12 @@
 - sf:INSTANCE:git4idea.remote.hosting.ui.ResolveConflictsLocallyDialogComponentFactory
 - f:showBranchUpdateDialog(java.lang.String,java.lang.String):git4idea.remote.hosting.ui.ResolveConflictsMethod
 *:git4idea.remote.hosting.ui.ResolveConflictsLocallyViewModel
-- *sf:Companion:git4idea.remote.hosting.ui.ResolveConflictsLocallyViewModel$Companion
 - a:getHasConflicts():kotlinx.coroutines.flow.StateFlow
 - a:getRequestOrError():kotlinx.coroutines.flow.StateFlow
 - a:isBusy():kotlinx.coroutines.flow.StateFlow
 - a:performResolveConflicts(kotlin.jvm.functions.Function1):V
-*f:git4idea.remote.hosting.ui.ResolveConflictsLocallyViewModel$Companion
+*f:git4idea.remote.hosting.ui.ResolveConflictsLocallyViewModelUtil
+- sf:INSTANCE:git4idea.remote.hosting.ui.ResolveConflictsLocallyViewModelUtil
 - f:createIn(kotlinx.coroutines.CoroutineScope,com.intellij.openapi.project.Project,git4idea.repo.GitRepository,kotlinx.coroutines.flow.Flow,kotlinx.coroutines.flow.Flow,com.intellij.collaboration.ui.Either):git4idea.remote.hosting.ui.ResolveConflictsLocallyViewModel
 *e:git4idea.remote.hosting.ui.ResolveConflictsMethod
 - java.lang.Enum

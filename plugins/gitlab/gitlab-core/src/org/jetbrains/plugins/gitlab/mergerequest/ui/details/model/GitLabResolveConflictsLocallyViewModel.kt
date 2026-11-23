@@ -12,6 +12,7 @@ import git4idea.remote.hosting.infoFlow
 import git4idea.remote.hosting.isInCurrentHistory
 import git4idea.remote.hosting.ui.ResolveConflictsLocallyCoordinates
 import git4idea.remote.hosting.ui.ResolveConflictsLocallyViewModel
+import git4idea.remote.hosting.ui.ResolveConflictsLocallyViewModelUtil
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
@@ -33,7 +34,7 @@ fun GitLabResolveConflictsLocallyViewModel(
   project: Project,
   gitRemote: GitRemoteUrlCoordinates,
   mergeRequest: GitLabMergeRequest,
-): GitLabResolveConflictsLocallyViewModel = ResolveConflictsLocallyViewModel.createIn(
+): GitLabResolveConflictsLocallyViewModel = ResolveConflictsLocallyViewModelUtil.createIn(
   parentCs, project, gitRemote.repository,
   hasConflicts =
     mergeRequest.details.map {

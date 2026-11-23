@@ -16,6 +16,7 @@ import git4idea.remote.hosting.ui.BaseOrHead.Base
 import git4idea.remote.hosting.ui.BaseOrHead.Head
 import git4idea.remote.hosting.ui.ResolveConflictsLocallyCoordinates
 import git4idea.remote.hosting.ui.ResolveConflictsLocallyViewModel
+import git4idea.remote.hosting.ui.ResolveConflictsLocallyViewModelUtil
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filter
@@ -41,7 +42,7 @@ fun GHPRResolveConflictsLocallyViewModel(
   project: Project,
   remoteUrlCoordinates: GitRemoteUrlCoordinates,
   detailsData: GHPRDetailsDataProvider,
-): GHPRResolveConflictsLocallyViewModel = ResolveConflictsLocallyViewModel.createIn(
+): GHPRResolveConflictsLocallyViewModel = ResolveConflictsLocallyViewModelUtil.createIn(
   parentCs, project, remoteUrlCoordinates.repository,
   hasConflicts =
     detailsData.mergeabilityStateComputationFlow
