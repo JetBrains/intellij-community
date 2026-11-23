@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.transform
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-interface HostedGitRepositoryConnectionFactory<M : HostedGitRepositoryMapping, A : ServerAccount, C : HostedGitRepositoryConnection<M, A>> {
+interface HostedGitRepositoryConnectionFactory<M : HostedGitRemoteMapping, A : ServerAccount, C : HostedGitRepositoryConnection<M, A>> {
   suspend fun connect(parentScope: CoroutineScope, repo: M, account: A): C
 }
 
@@ -23,7 +23,7 @@ interface HostedGitRepositoryConnectionFactory<M : HostedGitRepositoryMapping, A
  * Creates a self-validating connection which is automatically closed when repo, account ort credentials are missing
  */
 class ValidatingHostedGitRepositoryConnectionFactory<
-  M : HostedGitRepositoryMapping,
+  M : HostedGitRemoteMapping,
   A : ServerAccount,
   C : HostedGitRepositoryConnection<M, A>,
   Cred : Any

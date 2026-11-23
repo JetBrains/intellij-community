@@ -35,6 +35,12 @@ f:git4idea.changes.GitBranchComparisonResultKt
 - f:isCumulative():Z
 - f:mapLine(java.lang.String,I,com.intellij.diff.util.Side):kotlin.Pair
 *f:git4idea.changes.GitTextFilePatchWithHistory$Companion
+*:git4idea.remote.hosting.GitRemoteUrl
+- a:getRemote():git4idea.repo.GitRemote
+- a:getUrl():java.lang.String
+*:git4idea.remote.hosting.HostedGitRemoteMapping
+- a:getRemoteUrl():git4idea.remote.hosting.GitRemoteUrl
+- a:getRepository():git4idea.remote.hosting.HostedRepositoryCoordinates
 *:git4idea.remote.hosting.HostedRepositoryCoordinates
 - a:getServerPath():com.intellij.collaboration.api.ServerPath
 - a:getWebURI():java.net.URI

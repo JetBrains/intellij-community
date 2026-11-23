@@ -2,12 +2,12 @@
 package git4idea.remote.hosting.ui
 
 import com.intellij.collaboration.auth.ServerAccount
-import git4idea.remote.hosting.HostedGitRepositoryMapping
+import git4idea.remote.hosting.HostedGitRemoteMapping
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-interface RepositoryAndAccountSelectorViewModel<M : HostedGitRepositoryMapping, A : ServerAccount> {
+interface RepositoryAndAccountSelectorViewModel<M : HostedGitRemoteMapping, A : ServerAccount> {
   val repositoriesState: StateFlow<Set<M>>
   val repoSelectionState: MutableStateFlow<M?>
 
@@ -27,7 +27,7 @@ interface RepositoryAndAccountSelectorViewModel<M : HostedGitRepositoryMapping, 
   fun selectRepoAndAccount(projectMapping: M, account: A)
 
   sealed interface Error {
-    class SubmissionError(val repo: HostedGitRepositoryMapping, val account: ServerAccount, val exception: Throwable) : Error
+    class SubmissionError(val repo: HostedGitRemoteMapping, val account: ServerAccount, val exception: Throwable) : Error
     object MissingCredentials : Error
   }
 }

@@ -9,7 +9,7 @@ import com.intellij.collaboration.auth.Account
  * @param M - repository
  * @param A - account
  */
-interface HostedGitRepositoryConnection<M : HostedGitRepositoryMapping, A : Account> {
+interface HostedGitRepositoryConnection<M : HostedGitRemoteMapping, A : Account> {
   val repo: M
   val account: A
 

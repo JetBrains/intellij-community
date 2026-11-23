@@ -6,8 +6,9 @@
 - f:testIsAncestor(git4idea.repo.GitRepository,java.lang.String,java.lang.String,kotlin.coroutines.Continuation):java.lang.Object
 - f:testRevisionsExist(git4idea.repo.GitRepository,java.util.List,kotlin.coroutines.Continuation):java.lang.Object
 *:git4idea.remote.hosting.HostedGitRepositoryMapping
+- git4idea.remote.hosting.HostedGitRemoteMapping
 - a:getRemote():git4idea.remote.GitRemoteUrlCoordinates
-- a:getRepository():git4idea.remote.hosting.HostedRepositoryCoordinates
+- getRemoteUrl():git4idea.remote.hosting.GitRemoteUrl
 *a:git4idea.remote.hosting.http.HostedGitAuthenticationFailureManager
 - com.intellij.openapi.Disposable
 - <init>(kotlin.jvm.functions.Function0,kotlinx.coroutines.CoroutineScope):V

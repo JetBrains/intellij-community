@@ -5,7 +5,6 @@ import com.intellij.collaboration.api.ServerPath
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.util.io.URLUtil
-import git4idea.remote.GitRemoteUrlCoordinates
 import git4idea.remote.GitRemoteUrlUtil
 import org.jetbrains.annotations.ApiStatus
 import java.net.URI
@@ -28,7 +27,7 @@ object GitHostingUrlUtil {
   fun matchHost(serverUri: URI, gitRemoteUrl: String): Boolean = GitRemoteUrlUtil.matchHost(serverUri, gitRemoteUrl)
 
   @ApiStatus.Internal
-  suspend fun <S : ServerPath> findServerAt(log: Logger, coordinates: GitRemoteUrlCoordinates, serverCheck: suspend (URI) -> S?): S? {
+  suspend fun <S : ServerPath> findServerAt(log: Logger, coordinates: GitRemoteUrl, serverCheck: suspend (URI) -> S?): S? {
     val uri = getUriFromRemoteUrl(coordinates.url)
     log.debug("Extracted URI $uri from remote ${coordinates.url}")
     if (uri == null) return null

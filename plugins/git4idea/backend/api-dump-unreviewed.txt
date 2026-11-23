@@ -3907,6 +3907,7 @@ c:git4idea.remote.GitRememberedInputs
 - <init>():V
 - s:getInstance():com.intellij.dvcs.DvcsRememberedInputs
 f:git4idea.remote.GitRemoteUrlCoordinates
+- git4idea.remote.hosting.GitRemoteUrl
 - <init>(java.lang.String,git4idea.repo.GitRemote,git4idea.repo.GitRepository):V
 - f:component1():java.lang.String
 - f:component2():git4idea.repo.GitRemote
@@ -3914,9 +3915,9 @@ f:git4idea.remote.GitRemoteUrlCoordinates
 - f:copy(java.lang.String,git4idea.repo.GitRemote,git4idea.repo.GitRepository):git4idea.remote.GitRemoteUrlCoordinates
 - bs:copy$default(git4idea.remote.GitRemoteUrlCoordinates,java.lang.String,git4idea.repo.GitRemote,git4idea.repo.GitRepository,I,java.lang.Object):git4idea.remote.GitRemoteUrlCoordinates
 - equals(java.lang.Object):Z
-- f:getRemote():git4idea.repo.GitRemote
+- getRemote():git4idea.repo.GitRemote
 - f:getRepository():git4idea.repo.GitRepository
-- f:getUrl():java.lang.String
+- getUrl():java.lang.String
 - hashCode():I
 f:git4idea.remote.GitRemoteUrlUtil
 - sf:INSTANCE:git4idea.remote.GitRemoteUrlUtil

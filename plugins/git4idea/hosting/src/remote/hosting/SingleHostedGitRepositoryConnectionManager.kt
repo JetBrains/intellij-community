@@ -17,7 +17,7 @@ import kotlinx.coroutines.withContext
  * If a new connection is requested the old one should be closed first
  */
 interface SingleHostedGitRepositoryConnectionManager<
-  M : HostedGitRepositoryMapping,
+  M : HostedGitRemoteMapping,
   A : ServerAccount,
   C : HostedGitRepositoryConnection<M, A>> {
 
@@ -35,7 +35,7 @@ interface SingleHostedGitRepositoryConnectionManager<
 }
 
 class SingleHostedGitRepositoryConnectionManagerImpl<
-  M : HostedGitRepositoryMapping,
+  M : HostedGitRemoteMapping,
   A : ServerAccount,
   C : HostedGitRepositoryConnection<M, A>>(
   parentCs: CoroutineScope,

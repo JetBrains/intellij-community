@@ -41,9 +41,9 @@ git4idea.remote.hosting.HostedGitRepositoryConnection
 - a:awaitClose(kotlin.coroutines.Continuation):java.lang.Object
 - a:close(kotlin.coroutines.Continuation):java.lang.Object
 - a:getAccount():com.intellij.collaboration.auth.Account
-- a:getRepo():git4idea.remote.hosting.HostedGitRepositoryMapping
+- a:getRepo():git4idea.remote.hosting.HostedGitRemoteMapping
 git4idea.remote.hosting.HostedGitRepositoryConnectionFactory
-- a:connect(kotlinx.coroutines.CoroutineScope,git4idea.remote.hosting.HostedGitRepositoryMapping,com.intellij.collaboration.auth.ServerAccount,kotlin.coroutines.Continuation):java.lang.Object
+- a:connect(kotlinx.coroutines.CoroutineScope,git4idea.remote.hosting.HostedGitRemoteMapping,com.intellij.collaboration.auth.ServerAccount,kotlin.coroutines.Continuation):java.lang.Object
 f:git4idea.remote.hosting.HostedGitRepositoryRemote
 - <init>(java.lang.String,java.net.URI,java.lang.String,java.lang.String,java.lang.String):V
 - f:component1():java.lang.String
@@ -73,16 +73,16 @@ f:git4idea.remote.hosting.HostedGitRepositoryRemoteBranch
 git4idea.remote.hosting.SingleHostedGitRepositoryConnectionManager
 - a:closeConnection(kotlin.coroutines.Continuation):java.lang.Object
 - a:getConnectionState():kotlinx.coroutines.flow.StateFlow
-- a:openConnection(git4idea.remote.hosting.HostedGitRepositoryMapping,com.intellij.collaboration.auth.ServerAccount,kotlin.coroutines.Continuation):java.lang.Object
+- a:openConnection(git4idea.remote.hosting.HostedGitRemoteMapping,com.intellij.collaboration.auth.ServerAccount,kotlin.coroutines.Continuation):java.lang.Object
 f:git4idea.remote.hosting.SingleHostedGitRepositoryConnectionManagerImpl
 - git4idea.remote.hosting.SingleHostedGitRepositoryConnectionManager
 - <init>(kotlinx.coroutines.CoroutineScope,git4idea.remote.hosting.HostedGitRepositoryConnectionFactory):V
 - getConnectionState():kotlinx.coroutines.flow.StateFlow
-- openConnection(git4idea.remote.hosting.HostedGitRepositoryMapping,com.intellij.collaboration.auth.ServerAccount,kotlin.coroutines.Continuation):java.lang.Object
+- openConnection(git4idea.remote.hosting.HostedGitRemoteMapping,com.intellij.collaboration.auth.ServerAccount,kotlin.coroutines.Continuation):java.lang.Object
 f:git4idea.remote.hosting.ValidatingHostedGitRepositoryConnectionFactory
 - git4idea.remote.hosting.HostedGitRepositoryConnectionFactory
 - <init>(kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function5):V
-- connect(kotlinx.coroutines.CoroutineScope,git4idea.remote.hosting.HostedGitRepositoryMapping,com.intellij.collaboration.auth.ServerAccount,kotlin.coroutines.Continuation):java.lang.Object
+- connect(kotlinx.coroutines.CoroutineScope,git4idea.remote.hosting.HostedGitRemoteMapping,com.intellij.collaboration.auth.ServerAccount,kotlin.coroutines.Continuation):java.lang.Object
 a:git4idea.remote.hosting.action.GlobalHostedGitRepositoryReferenceActionGroup
 - git4idea.remote.hosting.action.HostedGitRepositoryReferenceActionGroup
 - <init>():V
@@ -145,17 +145,17 @@ git4idea.remote.hosting.ui.RepositoryAndAccountSelectorViewModel
 - a:getRepoSelectionState():kotlinx.coroutines.flow.MutableStateFlow
 - a:getRepositoriesState():kotlinx.coroutines.flow.StateFlow
 - a:getSubmitAvailableState():kotlinx.coroutines.flow.StateFlow
-- a:selectRepoAndAccount(git4idea.remote.hosting.HostedGitRepositoryMapping,com.intellij.collaboration.auth.ServerAccount):V
+- a:selectRepoAndAccount(git4idea.remote.hosting.HostedGitRemoteMapping,com.intellij.collaboration.auth.ServerAccount):V
 - a:submitSelection():V
 f:git4idea.remote.hosting.ui.RepositoryAndAccountSelectorViewModel$Error$MissingCredentials
 - git4idea.remote.hosting.ui.RepositoryAndAccountSelectorViewModel$Error
 - sf:INSTANCE:git4idea.remote.hosting.ui.RepositoryAndAccountSelectorViewModel$Error$MissingCredentials
 f:git4idea.remote.hosting.ui.RepositoryAndAccountSelectorViewModel$Error$SubmissionError
 - git4idea.remote.hosting.ui.RepositoryAndAccountSelectorViewModel$Error
-- <init>(git4idea.remote.hosting.HostedGitRepositoryMapping,com.intellij.collaboration.auth.ServerAccount,java.lang.Throwable):V
+- <init>(git4idea.remote.hosting.HostedGitRemoteMapping,com.intellij.collaboration.auth.ServerAccount,java.lang.Throwable):V
 - f:getAccount():com.intellij.collaboration.auth.ServerAccount
 - f:getException():java.lang.Throwable
-- f:getRepo():git4idea.remote.hosting.HostedGitRepositoryMapping
+- f:getRepo():git4idea.remote.hosting.HostedGitRemoteMapping
 a:git4idea.remote.hosting.ui.RepositoryAndAccountSelectorViewModelBase
 - git4idea.remote.hosting.ui.RepositoryAndAccountSelectorViewModel
 - <init>(kotlinx.coroutines.CoroutineScope,git4idea.remote.hosting.HostedGitRepositoriesManager,com.intellij.collaboration.auth.AccountManager,kotlin.jvm.functions.Function3):V
@@ -168,5 +168,5 @@ a:git4idea.remote.hosting.ui.RepositoryAndAccountSelectorViewModelBase
 - f:getRepoSelectionState():kotlinx.coroutines.flow.MutableStateFlow
 - f:getRepositoriesState():kotlinx.coroutines.flow.StateFlow
 - f:getSubmitAvailableState():kotlinx.coroutines.flow.StateFlow
-- selectRepoAndAccount(git4idea.remote.hosting.HostedGitRepositoryMapping,com.intellij.collaboration.auth.ServerAccount):V
+- selectRepoAndAccount(git4idea.remote.hosting.HostedGitRemoteMapping,com.intellij.collaboration.auth.ServerAccount):V
 - submitSelection():V

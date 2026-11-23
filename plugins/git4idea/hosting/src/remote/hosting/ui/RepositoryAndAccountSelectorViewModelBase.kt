@@ -8,7 +8,7 @@ import com.intellij.collaboration.auth.ServerAccount
 import com.intellij.collaboration.util.URIUtil
 import com.intellij.platform.util.coroutines.childScope
 import git4idea.remote.hosting.HostedGitRepositoriesManager
-import git4idea.remote.hosting.HostedGitRepositoryMapping
+import git4idea.remote.hosting.HostedGitRemoteMapping
 import git4idea.remote.hosting.ui.RepositoryAndAccountSelectorViewModel.Error
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -24,7 +24,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
 
-abstract class RepositoryAndAccountSelectorViewModelBase<M : HostedGitRepositoryMapping, A : ServerAccount>(
+abstract class RepositoryAndAccountSelectorViewModelBase<M : HostedGitRemoteMapping, A : ServerAccount>(
   parentCs: CoroutineScope,
   repositoriesManager: HostedGitRepositoriesManager<M>,
   accountManager: AccountManager<A, *>,

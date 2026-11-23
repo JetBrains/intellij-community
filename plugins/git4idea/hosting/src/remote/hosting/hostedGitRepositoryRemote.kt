@@ -2,7 +2,6 @@
 package git4idea.remote.hosting
 
 import com.intellij.util.io.URLUtil
-import git4idea.remote.GitRemoteUrlCoordinates
 import git4idea.remote.hosting.GitHostingUrlUtil.getUriFromRemoteUrl
 import org.jetbrains.annotations.ApiStatus
 import java.net.URI
@@ -18,7 +17,7 @@ fun createHostedGitRepositoryRemote(
   path: String,
   httpUrl: String?,
   sshUrl: String?,
-  defaultCoordinates: GitRemoteUrlCoordinates,
+  defaultCoordinates: GitRemoteUrl,
 ): HostedGitRepositoryRemote =
   HostedGitRepositoryRemote(
     name,
@@ -32,7 +31,7 @@ fun createHostedGitRepositoryRemote(
  * Gets the server URI with the host of [defaultCoordinates].
  * HTTP remotes keep the web path from [httpUrl]. SSH remotes use the root path.
  */
-private fun getServerUri(path: String, httpUrl: String?, defaultCoordinates: GitRemoteUrlCoordinates): URI {
+private fun getServerUri(path: String, httpUrl: String?, defaultCoordinates: GitRemoteUrl): URI {
   val remoteUri = getUriFromRemoteUrl(defaultCoordinates.url) ?: throw IllegalArgumentException("Invalid remote URL: ${defaultCoordinates.url}")
   if (GitHostingUrlUtil.isSshUrl(defaultCoordinates.url)) return remoteUri.resolve("/")
 
@@ -48,7 +47,7 @@ private fun getServerUri(path: String, httpUrl: String?, defaultCoordinates: Git
  * Without such a port, the URL keeps the port of [sshUrl] only when the host does not change.
  * With another host, such as an SSH alias, the SSH config gives the port, so the URL has no port.
  */
-private fun getSshUrl(sshUrl: String, defaultCoordinates: GitRemoteUrlCoordinates): String {
+private fun getSshUrl(sshUrl: String, defaultCoordinates: GitRemoteUrl): String {
   if (!GitHostingUrlUtil.isSshUrl(defaultCoordinates.url) || !GitHostingUrlUtil.isSshUrl(sshUrl)) return sshUrl
   val remoteUri = getUriFromRemoteUrl(defaultCoordinates.url) ?: return sshUrl
   val sshUri = getUriFromRemoteUrl(sshUrl) ?: return sshUrl

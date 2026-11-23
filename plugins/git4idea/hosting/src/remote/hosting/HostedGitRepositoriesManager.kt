@@ -11,16 +11,16 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
-interface HostedGitRepositoriesManager<M : HostedGitRepositoryMapping> {
+interface HostedGitRepositoriesManager<M : HostedGitRemoteMapping> {
   val knownRepositoriesState: StateFlow<Set<M>>
 }
 
-val <M : HostedGitRepositoryMapping> HostedGitRepositoriesManager<M>.knownRepositories: Set<M>
+val <M : HostedGitRemoteMapping> HostedGitRepositoriesManager<M>.knownRepositories: Set<M>
   get() = knownRepositoriesState.value
 
-fun <M : HostedGitRepositoryMapping> HostedGitRepositoriesManager<M>.findKnownRepositories(repository: GitRepository): List<M> =
+fun <M : HostedGitRemoteMapping> HostedGitRepositoriesManager<M>.findKnownRepositories(repository: GitRepository): List<M> =
   knownRepositories.filter {
-    it.remote.repository == repository
+    it is HostedGitRepositoryMapping && it.remote.repository == repository
   }
 
 /**

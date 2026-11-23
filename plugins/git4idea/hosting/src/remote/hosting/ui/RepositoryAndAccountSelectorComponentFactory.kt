@@ -30,7 +30,7 @@ import com.intellij.ui.dsl.gridLayout.UnscaledGaps
 import com.intellij.ui.scale.JBUIScale
 import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.UIUtil
-import git4idea.remote.hosting.HostedGitRepositoryMapping
+import git4idea.remote.hosting.HostedGitRemoteMapping
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.map
 import net.miginfocom.layout.CC
@@ -45,7 +45,7 @@ import javax.swing.JComponent
 import javax.swing.JLabel
 import javax.swing.JPanel
 
-class RepositoryAndAccountSelectorComponentFactory<M : HostedGitRepositoryMapping, A : ServerAccount>(
+class RepositoryAndAccountSelectorComponentFactory<M : HostedGitRemoteMapping, A : ServerAccount>(
   private val vm: RepositoryAndAccountSelectorViewModel<M, A>
 ) {
   fun create(
@@ -71,7 +71,7 @@ class RepositoryAndAccountSelectorComponentFactory<M : HostedGitRepositoryMappin
     val repoCombo = SimpleComboboxWithActionsFactory(vm.repositoriesState, vm.repoSelectionState).create(scope, { mapping ->
       SimpleComboboxWithActionsFactory.Presentation(
         repoNamer(mapping),
-        mapping.remote.remote.name
+        mapping.remoteUrl.remote.name
       )
     }).apply {
       putClientProperty(PlatformDefaults.VISUAL_PADDING_PROPERTY, insets)
