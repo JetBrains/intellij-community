@@ -21,9 +21,12 @@ data class GitLabNoteRestDTO(
   @SinceGitLab("10.8")
   val resolved: Boolean,
   val system: Boolean,
+  //The type of the note: "DiffNote", "DiscussionNote", or `null` for a system note.
+  @JsonProperty("type")
+  private val _type: String?,
 ) {
   @JsonIgnore
-  val id: GitLabRestId = GitLabRestIdData(_id, "DiffNote")
+  val id: GitLabRestId = GitLabRestIdData(_id, _type)
 
   data class Position(
     val baseSha: String?,

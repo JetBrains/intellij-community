@@ -61,8 +61,6 @@
                  description="Load the project details purely with REST API"/>
     <registryKey defaultValue="true" description="Enable file uploading action for review notes"
                  key="gitlab.merge.requests.file.upload.enabled"/>
-    <registryKey defaultValue="false" description="Disable loading emojis for notes in merge requests"
-                 key="gitlab.merge.requests.disable.emojis.fetching"/>
   </extensions>
 
   <actions>

@@ -15,6 +15,8 @@ enum class GitLabGQLQuery(val filePath: String) {
   FIND_MERGE_REQUESTS("graphql/query/findProjectMergeRequests.graphql"),
   @SinceGitLab("14.7")
   GET_MERGE_REQUEST_COMMITS("graphql/query/getMergeRequestCommits.graphql"),
+  @SinceGitLab("16.1")
+  GET_MERGE_REQUEST_NOTES_AWARD_EMOJI("graphql/query/getMergeRequestNotesAwardEmoji.graphql"),
   @SinceGitLab("12.0")
   GET_PROJECT("graphql/query/getProject.graphql"),
 
@@ -48,4 +50,6 @@ enum class GitLabGQLQuery(val filePath: String) {
   MERGE_REQUEST_UPDATE("graphql/query/mergeRequestUpdate.graphql"),
   @SinceGitLab("13.9")
   MERGE_REQUEST_REVIEWER_REREVIEW("graphql/query/mergeRequestReviewerRereview.graphql"),
+  @SinceGitLab("13.6", note = "No exact version for the AwardableID type")
+  AWARD_EMOJI_TOGGLE("graphql/query/awardEmojiToggle.graphql"),
 }

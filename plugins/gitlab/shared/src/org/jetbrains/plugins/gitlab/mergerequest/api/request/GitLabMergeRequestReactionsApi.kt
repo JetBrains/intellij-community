@@ -1,66 +1,54 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gitlab.mergerequest.api.request
 
-import com.intellij.collaboration.api.json.loadJsonList
+import com.intellij.collaboration.api.data.asParameters
+import com.intellij.collaboration.api.dto.GraphQLConnectionDTO
+import com.intellij.collaboration.api.dto.GraphQLCursorPageInfoDTO
 import com.intellij.collaboration.api.page.ApiPageUtil
 import com.intellij.collaboration.api.page.foldToList
-import com.intellij.collaboration.api.sendAndAwait
-import com.intellij.collaboration.util.resolveRelative
 import kotlinx.coroutines.flow.map
 import org.jetbrains.plugins.gitlab.api.GitLabApi
+import org.jetbrains.plugins.gitlab.api.GitLabGQLQuery
 import org.jetbrains.plugins.gitlab.api.SinceGitLab
-import org.jetbrains.plugins.gitlab.api.dto.GitLabAwardEmojiRestDTO
-import org.jetbrains.plugins.gitlab.api.loadValue
-import org.jetbrains.plugins.gitlab.api.projectApiUrl
-import org.jetbrains.plugins.gitlab.api.withErrorStats
-import org.jetbrains.plugins.gitlab.api.withQuery
-import org.jetbrains.plugins.gitlab.util.GitLabApiRequestName
-import java.net.URI
-import java.net.http.HttpRequest
+import org.jetbrains.plugins.gitlab.api.dto.GitLabAwardEmojiDTO
+import org.jetbrains.plugins.gitlab.api.dto.GitLabGraphQLMutationResultDTO
+import org.jetbrains.plugins.gitlab.api.dto.GitLabNoteAwardEmojiDTO
+import org.jetbrains.plugins.gitlab.api.runQuery
+import org.jetbrains.plugins.gitlab.util.GitLabProjectPath
 
-@SinceGitLab("8.9")
-fun GitLabApi.Rest.getMRNotesAwardEmojiUri(projectId: String, mrIid: String, noteId: String): URI =
-  projectApiUrl(projectId)
-    .resolveRelative("merge_requests")
-    .resolveRelative(mrIid)
-    .resolveRelative("notes")
-    .resolveRelative(noteId)
-    .resolveRelative("award_emoji")
-
-@SinceGitLab("8.9")
-suspend fun GitLabApi.Rest.getMergeRequestNoteAwardEmoji(projectId: String, mrIid: String, noteId: String): List<GitLabAwardEmojiRestDTO> =
-  ApiPageUtil.createPagesFlowByLinkHeader(getMRNotesAwardEmojiUri(projectId, mrIid, noteId)) { uri ->
-    withErrorStats(GitLabApiRequestName.REST_GET_NOTE_AWARD_EMOJI) {
-      request(uri).GET().build()
-        .loadJsonList<GitLabAwardEmojiRestDTO>()
-    }
-  }.map { it.body() }.foldToList()
-
-@SinceGitLab("8.9")
-suspend fun GitLabApi.Rest.addAwardEmoji(
-  projectId: String,
+@SinceGitLab("16.1")
+suspend fun GitLabApi.GraphQL.loadMergeRequestNotesAwardEmoji(
+  projectPath: GitLabProjectPath,
   mrIid: String,
-  noteId: String,
+): List<GitLabNoteAwardEmojiDTO> =
+  ApiPageUtil.createGQLPagesFlow { page ->
+    val parameters = page.asParameters() + mapOf(
+      "projectId" to projectPath.fullPath(),
+      "mriid" to mrIid,
+    )
+    runQuery<NoteAwardEmojiConnection>(GitLabGQLQuery.GET_MERGE_REQUEST_NOTES_AWARD_EMOJI, parameters,
+                                       "project", "mergeRequest", "notes")
+  }.map { it.nodes }.foldToList()
+
+private class NoteAwardEmojiConnection(pageInfo: GraphQLCursorPageInfoDTO, nodes: List<GitLabNoteAwardEmojiDTO>) :
+  GraphQLConnectionDTO<GitLabNoteAwardEmojiDTO>(pageInfo, nodes)
+
+@SinceGitLab("13.2")
+suspend fun GitLabApi.GraphQL.toggleAwardEmoji(
+  noteGid: String,
   name: String,
-): GitLabAwardEmojiRestDTO {
-  val uri = getMRNotesAwardEmojiUri(projectId, mrIid, noteId).withQuery {
-    "name" eq name
-  }
-  return request(uri).POST(HttpRequest.BodyPublishers.noBody()).build()
-    .loadValue(GitLabApiRequestName.REST_CREATE_NOTE_AWARD_EMOJI)
+): AwardEmojiTogglePayload? {
+  val parameters = mapOf(
+    "noteId" to noteGid,
+    "name" to name,
+  )
+  return runQuery<AwardEmojiTogglePayload>(GitLabGQLQuery.AWARD_EMOJI_TOGGLE, parameters, "awardEmojiToggle")
 }
 
-@SinceGitLab("8.9")
-suspend fun GitLabApi.Rest.deleteAwardEmoji(
-  projectId: String,
-  mrIid: String,
-  noteId: String,
-  awardId: String,
-) {
-  val uri = getMRNotesAwardEmojiUri(projectId, mrIid, noteId)
-    .resolveRelative(awardId)
-  val request = request(uri).DELETE().build()
-  withErrorStats(GitLabApiRequestName.REST_DELETE_NOTE_AWARD_EMOJI) {
-    sendAndAwait(request)
-  }
+class AwardEmojiTogglePayload(
+  awardEmoji: GitLabAwardEmojiDTO?,
+  val toggledOn: Boolean,
+  errors: List<String>?,
+) : GitLabGraphQLMutationResultDTO<GitLabAwardEmojiDTO>(errors) {
+  override val value: GitLabAwardEmojiDTO? = awardEmoji
 }

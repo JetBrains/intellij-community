@@ -9,9 +9,6 @@ import com.intellij.collaboration.util.CodeReviewDomainEntity
 import com.intellij.collaboration.util.ComputedResult
 import com.intellij.collaboration.util.map
 import com.intellij.openapi.components.service
-import com.intellij.openapi.diagnostic.getOrHandleException
-import com.intellij.openapi.diagnostic.logger
-import com.intellij.openapi.util.registry.Registry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -24,7 +21,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combineTransform
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -34,17 +30,14 @@ import org.jetbrains.plugins.gitlab.api.GitLabRestId
 import org.jetbrains.plugins.gitlab.api.GitLabServerMetadata
 import org.jetbrains.plugins.gitlab.api.GitLabVersion
 import org.jetbrains.plugins.gitlab.api.SinceGitLab
-import org.jetbrains.plugins.gitlab.api.dto.GitLabAwardEmojiRestDTO
 import org.jetbrains.plugins.gitlab.api.dto.GitLabMergeRequestDraftNoteRestDTO
 import org.jetbrains.plugins.gitlab.api.dto.GitLabNoteRestDTO
 import org.jetbrains.plugins.gitlab.api.dto.GitLabUserDTO
 import org.jetbrains.plugins.gitlab.data.GitLabAwardEmojiDetails
-import org.jetbrains.plugins.gitlab.mergerequest.api.request.addAwardEmoji
-import org.jetbrains.plugins.gitlab.mergerequest.api.request.deleteAwardEmoji
 import org.jetbrains.plugins.gitlab.mergerequest.api.request.deleteDraftNote
 import org.jetbrains.plugins.gitlab.mergerequest.api.request.deleteNote
-import org.jetbrains.plugins.gitlab.mergerequest.api.request.getMergeRequestNoteAwardEmoji
 import org.jetbrains.plugins.gitlab.mergerequest.api.request.submitSingleDraftNote
+import org.jetbrains.plugins.gitlab.mergerequest.api.request.toggleAwardEmoji
 import org.jetbrains.plugins.gitlab.mergerequest.api.request.updateDraftNote
 import org.jetbrains.plugins.gitlab.mergerequest.api.request.updateNote
 import java.util.Date
@@ -112,6 +105,7 @@ class MutableGitLabMergeRequestNote(
   private val currentUser: GitLabUserDTO,
   private val eventSink: suspend (GitLabNoteEvent<GitLabNoteRestDTO>) -> Unit,
   noteData: GitLabNoteRestDTO,
+  private val mrAwardEmojis: GitLabMergeRequestAwardEmojis,
 ) : GitLabMergeRequestNote, MutableGitLabNote {
 
   private val cs = parentCs.childScope(this::class)
@@ -131,20 +125,11 @@ class MutableGitLabMergeRequestNote(
   }
   override val positionMapping: StateFlow<ComputedResult<GitLabMergeRequestNotePositionMapping?>> =
     position.mapPosition(mr).stateIn(cs, SharingStarted.Eagerly, ComputedResult.loading())
-  private val _awardEmojis = MutableStateFlow<List<GitLabAwardEmojiDetails>>(emptyList())
-  override val awardEmojis: StateFlow<List<GitLabAwardEmojiDetails>> = _awardEmojis.asStateFlow()
+  override val awardEmojis: StateFlow<List<GitLabAwardEmojiDetails>> = mrAwardEmojis.getNoteAwardEmojis(id)
   private val emojiMapDeferred = service<GitLabEmojiService>().emojiMap
 
   override fun canEdit(): Boolean = true
   override fun canSubmit(): Boolean = false
-
-  init {
-    if (!Registry.`is`("gitlab.merge.requests.disable.emojis.fetching")) {
-      cs.launch {
-        data.collect { loadEmojis() }
-      }
-    }
-  }
 
   override suspend fun setBody(newText: String) {
     withContext(cs.coroutineContext) {
@@ -175,21 +160,13 @@ class MutableGitLabMergeRequestNote(
   override suspend fun toggleReaction(reaction: GitLabReaction) {
     withContext(cs.coroutineContext) {
       val emojiMap = emojiMapDeferred.await()
-      val noteEmoji = awardEmojis.value.firstOrNull {
-        it.name == reaction.name && it.user.id == currentUser.id
-      }
-      withContext(Dispatchers.IO) {
-        if (noteEmoji == null) {
-          val awardedEmojiDTO = api.rest.addAwardEmoji(projectId, mr.iid, id.restId, reaction.name)
-          val awardEmoji = GitLabAwardEmojiDetails.fromDto(awardedEmojiDTO, emojiMap)
-          updateEmojisLocally(awardEmoji)
-        }
-        else {
-          val awardId = noteEmoji.id.restId ?: return@withContext
-          api.rest.deleteAwardEmoji(projectId, mr.iid, id.restId, awardId)
-          updateEmojisLocally(noteEmoji)
-        }
-      }
+      val noteGid = id.guessGid() ?: return@withContext
+      val payload = withContext(Dispatchers.IO) {
+        api.graphQL.toggleAwardEmoji(noteGid, reaction.name)
+      } ?: return@withContext
+      // The payload has no award when the toggle removed it.
+      val awardedEmoji = payload.value?.takeIf { payload.toggledOn }?.let { GitLabAwardEmojiDetails.fromDto(it, emojiMap) }
+      mrAwardEmojis.updateNoteAwardEmoji(id, reaction.name, currentUser.id, awardedEmoji)
     }
   }
 
@@ -197,34 +174,8 @@ class MutableGitLabMergeRequestNote(
     data.value = item
   }
 
-  private fun updateEmojisLocally(toggledEmoji: GitLabAwardEmojiDetails) {
-    _awardEmojis.update { currentEmojis ->
-      val updatedEmojis = currentEmojis.toMutableList()
-      if (!updatedEmojis.remove(toggledEmoji)) {
-        updatedEmojis.add(toggledEmoji)
-      }
-      updatedEmojis
-    }
-  }
-
-  private suspend fun loadEmojis() {
-    runCatching {
-      val emojiMap = emojiMapDeferred.await()
-      val emojis: List<GitLabAwardEmojiRestDTO> = withContext(Dispatchers.IO) {
-        api.rest.getMergeRequestNoteAwardEmoji(projectId, mr.iid, id.restId)
-      }
-      _awardEmojis.value = emojis.map { emoji -> GitLabAwardEmojiDetails.fromDto(emoji, emojiMap) }
-    }.getOrHandleException {
-      LOG.warn("Failed to load award emojis", it)
-    }
-  }
-
   override fun toString(): String =
     "MutableGitLabNote(id='$id', author=$author, createdAt=$createdAt, canAdmin=$canAdmin, body=${body.value}, resolved=${resolved.value}, position=${position.value})"
-
-  companion object {
-    internal val LOG = logger<GitLabNote>()
-  }
 }
 
 @CodeReviewDomainEntity

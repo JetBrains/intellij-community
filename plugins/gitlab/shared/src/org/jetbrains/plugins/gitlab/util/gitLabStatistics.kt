@@ -1,17 +1,10 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gitlab.util
 
-import com.intellij.diagnostic.rethrowControlFlowException
-import com.intellij.internal.statistic.beans.MetricEvent
 import com.intellij.internal.statistic.eventLog.EventLogGroup
 import com.intellij.internal.statistic.eventLog.events.EventFields
 import com.intellij.internal.statistic.eventLog.events.EventPair
 import com.intellij.internal.statistic.service.fus.collectors.CounterUsagesCollector
-import com.intellij.internal.statistic.service.fus.collectors.ProjectUsagesCollector
-import com.intellij.openapi.components.Service
-import com.intellij.openapi.components.service
-import com.intellij.openapi.components.serviceAsync
-import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.project.Project
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.plugins.gitlab.api.GitLabEdition
@@ -22,7 +15,7 @@ import org.jetbrains.plugins.gitlab.api.GitLabVersion
 @ApiStatus.Internal
 object GitLabStatistics {
   //region Counters
-  private val COUNTERS_GROUP = EventLogGroup("vcs.gitlab.counters", version = 34)
+  private val COUNTERS_GROUP = EventLogGroup("vcs.gitlab.counters", version = 35)
 
   /**
    * Server metadata was fetched
@@ -325,9 +318,6 @@ enum class GitLabApiRequestName {
   REST_UPDATE_MERGE_REQUEST_DISCUSSION,
   REST_CREATE_MERGE_REQUEST_DIFF_NOTE,
   REST_CREATE_MERGE_REQUEST_NOTE,
-  REST_GET_NOTE_AWARD_EMOJI,
-  REST_CREATE_NOTE_AWARD_EMOJI,
-  REST_DELETE_NOTE_AWARD_EMOJI,
 
   GQL_GET_METADATA,
   GQL_GET_CURRENT_USER,
@@ -335,6 +325,7 @@ enum class GitLabApiRequestName {
   GQL_FIND_MERGE_REQUEST,
   GQL_GET_MERGE_REQUEST_METRICS,
   GQL_GET_MERGE_REQUEST_COMMITS,
+  GQL_GET_MERGE_REQUEST_NOTES_AWARD_EMOJI,
   GQL_GET_PROJECT,
   GQL_GET_PROJECT_LABELS,
   GQL_GET_PROJECT_WORK_ITEMS,
@@ -349,7 +340,8 @@ enum class GitLabApiRequestName {
   GQL_MERGE_REQUEST_SET_DRAFT,
   GQL_MERGE_REQUEST_SET_REVIEWERS,
   GQL_MERGE_REQUEST_UPDATE,
-  GQL_MERGE_REQUEST_REVIEWER_REREVIEW;
+  GQL_MERGE_REQUEST_REVIEWER_REREVIEW,
+  GQL_AWARD_EMOJI_TOGGLE;
 
   companion object {
     fun of(gqlQuery: GitLabGQLQuery): GitLabApiRequestName = when (gqlQuery) {
@@ -359,6 +351,7 @@ enum class GitLabApiRequestName {
       GitLabGQLQuery.FIND_MERGE_REQUESTS -> GQL_FIND_MERGE_REQUEST
       GitLabGQLQuery.GET_MERGE_REQUEST_METRICS -> GQL_GET_MERGE_REQUEST_METRICS
       GitLabGQLQuery.GET_MERGE_REQUEST_COMMITS -> GQL_GET_MERGE_REQUEST_COMMITS
+      GitLabGQLQuery.GET_MERGE_REQUEST_NOTES_AWARD_EMOJI -> GQL_GET_MERGE_REQUEST_NOTES_AWARD_EMOJI
       GitLabGQLQuery.GET_PROJECT -> GQL_GET_PROJECT
       GitLabGQLQuery.GET_PROJECT_LABELS -> GQL_GET_PROJECT_LABELS
       GitLabGQLQuery.GET_PROJECT_WORK_ITEMS -> GQL_GET_PROJECT_WORK_ITEMS
@@ -374,6 +367,7 @@ enum class GitLabApiRequestName {
       GitLabGQLQuery.MERGE_REQUEST_SET_REVIEWERS -> GQL_MERGE_REQUEST_SET_REVIEWERS
       GitLabGQLQuery.MERGE_REQUEST_UPDATE -> GQL_MERGE_REQUEST_UPDATE
       GitLabGQLQuery.MERGE_REQUEST_REVIEWER_REREVIEW -> GQL_MERGE_REQUEST_REVIEWER_REREVIEW
+      GitLabGQLQuery.AWARD_EMOJI_TOGGLE -> GQL_AWARD_EMOJI_TOGGLE
     }
   }
 }

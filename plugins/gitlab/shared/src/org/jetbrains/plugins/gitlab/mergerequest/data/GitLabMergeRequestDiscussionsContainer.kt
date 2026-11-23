@@ -46,6 +46,7 @@ import org.jetbrains.plugins.gitlab.mergerequest.api.request.addNote
 import org.jetbrains.plugins.gitlab.mergerequest.api.request.getMergeRequestDiscussionsSequence
 import org.jetbrains.plugins.gitlab.mergerequest.api.request.getMergeRequestDraftNotesSequence
 import org.jetbrains.plugins.gitlab.mergerequest.api.request.submitDraftNotes
+import org.jetbrains.plugins.gitlab.util.GitLabProjectPath
 import org.jetbrains.plugins.gitlab.util.GitLabStatistics
 
 interface GitLabMergeRequestDiscussionsContainer {
@@ -85,6 +86,7 @@ class GitLabMergeRequestDiscussionsContainerImpl(
   private val api: GitLabApi,
   private val glMetadata: GitLabServerMetadata?,
   private val projectId: String,
+  private val projectPath: GitLabProjectPath,
   private val currentUser: GitLabUserDTO,
   private val mr: GitLabMergeRequest,
 ) : GitLabMergeRequestDiscussionsContainer {
@@ -139,7 +141,8 @@ class GitLabMergeRequestDiscussionsContainerImpl(
                                      api, glMetadata, projectId, currentUser,
                                      { discussionEvents.emit(it) }, { draftNotesEvents.emit(it) },
                                      mr, disc,
-                                     getDiscussionDraftNotes(disc.id))
+                                     getDiscussionDraftNotes(disc.id),
+                                     awardEmojis)
             },
             LoadedGitLabDiscussion::update
           )
@@ -185,6 +188,11 @@ class GitLabMergeRequestDiscussionsContainerImpl(
         draftNotesLoader?.clearCache()
       }
     }
+  }
+
+  // loading emojis separately is done to reduce complexity of query that loads notes
+  private val awardEmojis by lazy {
+    GitLabMergeRequestAwardEmojis(cs, api, glMetadata, projectPath, mr.iid, merge(reloadRequests, refreshRequests))
   }
 
   private val draftNotesData: Flow<Result<List<GitLabMergeRequestDraftNoteRestDTO>>> by lazy {

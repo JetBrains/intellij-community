@@ -2,8 +2,8 @@
 package org.jetbrains.plugins.gitlab.mergerequest.data
 
 import com.intellij.collaboration.async.AddedLast
-import com.intellij.collaboration.async.ListChange
 import com.intellij.collaboration.async.Deleted
+import com.intellij.collaboration.async.ListChange
 import com.intellij.collaboration.async.childScope
 import com.intellij.collaboration.async.mapDataToModel
 import com.intellij.collaboration.async.mapState
@@ -83,6 +83,7 @@ class LoadedGitLabDiscussion(
   private val mr: GitLabMergeRequest,
   discussionData: GitLabDiscussionRestDTO,
   draftNotes: Flow<Result<List<GitLabMergeRequestDraftNote>>>,
+  private val awardEmojis: GitLabMergeRequestAwardEmojis,
 ) : GitLabMergeRequestDiscussion {
   init {
     require(discussionData.notes.isNotEmpty()) { "Discussion with empty notes" }
@@ -130,7 +131,7 @@ class LoadedGitLabDiscussion(
       .mapDataToModel(
         GitLabNoteRestDTO::id,
         { note ->
-          MutableGitLabMergeRequestNote(this, api, projectId, mr, id, currentUser, noteEvents::emit, note)
+          MutableGitLabMergeRequestNote(this, api, projectId, mr, id, currentUser, noteEvents::emit, note, awardEmojis)
         },
         MutableGitLabMergeRequestNote::update
       ).combine(draftNotes) { notes, draftNotes ->

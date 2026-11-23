@@ -1,0 +1,22 @@
+query($projectId: ID!, $mriid: String!, $pageSize: Int = 50, $cursor: String) {
+  project(fullPath: $projectId) {
+    mergeRequest(iid: $mriid) {
+      notes(first: $pageSize, after: $cursor, filter: ONLY_COMMENTS) {
+        pageInfo {
+          ...pageInfo
+        }
+        nodes {
+          id
+          awardEmoji(first: 100) {
+            pageInfo {
+              ...pageInfo
+            }
+            nodes {
+              ...awardEmoji
+            }
+          }
+        }
+      }
+    }
+  }
+}
