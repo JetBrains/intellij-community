@@ -5,6 +5,7 @@ import com.intellij.codeInspection.LocalInspectionTool
 import com.intellij.idea.TestFor
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.psi.util.PsiTreeUtil
+import com.intellij.python.community.testFramework.performance.PyPerfProbe
 import com.intellij.testFramework.PerformanceUnitTest
 import com.jetbrains.python.allure.Components
 import com.jetbrains.python.allure.Layers
@@ -26,6 +27,7 @@ import com.jetbrains.python.psi.PyFunction
 import com.jetbrains.python.psi.PyReferenceExpression
 import com.jetbrains.python.psi.PyTargetExpression
 import com.jetbrains.python.psi.PyTypedElement
+import com.jetbrains.python.psi.impl.PyFunctionImpl
 import com.jetbrains.python.psi.types.TypeEvalContext
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
@@ -304,6 +306,34 @@ class PyCodeInsightScalingPerformanceTest : PyCodeInsightTestCase() {
     }
   }
 
+  @Test
+  @TestFor(classes = [PyFunctionImpl::class])
+  fun `the modifiers of the methods of a class grow linearly with the methods`() {
+    assertGrowth("method_modifiers_ast/sibling visits", METHOD_SIZES, PyGrowth.LINEAR) { methods ->
+      val file = myFixture.configureByText("methods_ast_$methods.py", classWithMethods(methods)) as PyFile
+      runReadActionBlocking { file.node }
+      methodModifiersWork(file)[Counter.FUNCTION_MODIFIER_SIBLING_VISITS]
+    }
+    assertGrowth("method_modifiers_stub/sibling visits", METHOD_SIZES, PyGrowth.LINEAR) { methods ->
+      val file = myFixture.addFileToProject("methods_stub_$methods.py", classWithMethods(methods)) as PyFile
+      val work = methodModifiersWork(file)
+      assertEquals(0, work.astLoads.projectFiles, "The stub gives the methods")
+      work[Counter.FUNCTION_MODIFIER_SIBLING_VISITS]
+    }
+  }
+
+  private fun methodModifiersWork(file: PyFile): PyPerfProbe.Work = perf.probe.work {
+    runReadActionBlocking {
+      val methods = file.findTopLevelClass("A")!!.methods
+      repeat(2) { methods.forEach { it.modifier } }
+    }
+  }
+
+  private fun classWithMethods(methods: Int): String = buildString {
+    appendLine("class A:")
+    for (i in 0 until methods) appendLine("    def m$i(self): ...")
+  }
+
   private fun narrowingWork(blocks: Int) = configureNarrowing(blocks).let { file ->
     val references = narrowedReads(file)
     perf.probe.work { inferAll(file, references) }
@@ -468,6 +498,7 @@ class PyCodeInsightScalingPerformanceTest : PyCodeInsightTestCase() {
     val UNION_SIZES = listOf(10, 20, 40)
     val TYPE_PARAMETER_SIZES = listOf(10, 20, 40)
     val NESTED_GLOBALS_SIZES = listOf(25, 50, 100)
+    val METHOD_SIZES = listOf(50, 100, 200)
     const val SITES = 20
     const val SITES_UNION = 50
 
