@@ -8,6 +8,7 @@
     <module name="intellij.platform.core"/>
     <module name="intellij.platform.core.impl"/>
     <module name="intellij.platform.core.ui"/>
+    <module name="intellij.platform.editor.ui"/>
     <module name="intellij.platform.icons.api"/>
     <module name="intellij.platform.icons.api.rendering"/>
     <module name="intellij.platform.icons.impl"/>

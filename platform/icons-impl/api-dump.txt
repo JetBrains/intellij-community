@@ -871,6 +871,7 @@ c:com.intellij.platform.icons.impl.rendering.DefaultImageModifiers
 a:com.intellij.platform.icons.impl.rendering.DefaultImageResourceProvider
 - <init>():V
 - a:fromSwingIcon(javax.swing.Icon,com.intellij.platform.icons.rendering.ImageModifiers):com.intellij.platform.icons.rendering.ImageResource
+- fromSwingIcon(javax.swing.Icon,com.intellij.platform.icons.rendering.ImageModifiers,com.intellij.platform.icons.rendering.ThemeContext):com.intellij.platform.icons.rendering.ImageResource
 - bs:fromSwingIcon$default(com.intellij.platform.icons.impl.rendering.DefaultImageResourceProvider,javax.swing.Icon,com.intellij.platform.icons.rendering.ImageModifiers,I,java.lang.Object):com.intellij.platform.icons.rendering.ImageResource
 f:com.intellij.platform.icons.impl.rendering.DefaultRenderingContext
 - com.intellij.platform.icons.rendering.RenderingContext

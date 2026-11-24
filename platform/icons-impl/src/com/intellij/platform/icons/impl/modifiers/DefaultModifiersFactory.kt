@@ -38,6 +38,7 @@ object DefaultModifiersFactory : ModifiersFactory {
 
     override fun sizeVariants(policy: SizeVariantPolicy): IconModifier = SizeVariantModifier(policy)
 
+
     override fun patchSvg(svgPatcher: SvgPatcher): IconModifier =
         SvgPatcherModifier(svgPatcher as? DefaultSvgPatcher ?: error("Unsupported svgPatcher: $svgPatcher"))
 }
