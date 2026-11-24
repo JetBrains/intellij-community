@@ -337,13 +337,14 @@ class ToolWindowEditorTabSplitTest {
 
       assertThat(FileEditorSplitCopy.isSplitAvailable(project, LightVirtualFile("plain.txt"))).isTrue()
       assertThat(FileEditorSplitCopy.isSplitAvailable(project, file)).isTrue()
-      assertThat(FileEditorSplitCopy.create(project, LightVirtualFile("plain.txt"))).isNull()
-      assertThat(FileEditorSplitCopy.create(project, file)).isNull()
+      assertThat(FileEditorSplitCopy.open(project, LightVirtualFile("plain.txt")) { it }).isNull()
+      assertThat(FileEditorSplitCopy.open(project, file) { it }).isNull()
 
       splitContent = true
-      val copy = requireNotNull(FileEditorSplitCopy.create(project, file))
-      tabFiles += copy.file as ToolWindowEditorTabFile
-      assertThat(copy.file).isInstanceOf(ToolWindowEditorTabFile::class.java).isNotSameAs(file)
+      val copy = requireNotNull(FileEditorSplitCopy.open(project, file) { it })
+      assertThat(copy).isInstanceOf(ToolWindowEditorTabFile::class.java).isNotSameAs(file)
+      // No editor showed the copy, so the open released it.
+      assertThat(copy.isValid).isFalse()
     }
 
   @Test
@@ -357,15 +358,15 @@ class ToolWindowEditorTabSplitTest {
         assertThat(FileEditorSplitCopy.isSplitAvailable(project, file)).isFalse()
       }
       assertThat(checkError).hasMessage("check")
-      val createCheckError = assertErrorLogged<IllegalStateException> {
-        assertThat(FileEditorSplitCopy.create(project, file)).isNull()
+      val openCheckError = assertErrorLogged<IllegalStateException> {
+        assertThat(FileEditorSplitCopy.open(project, file) { it }).isNull()
       }
-      assertThat(createCheckError).hasMessage("check")
+      assertThat(openCheckError).hasMessage("check")
       assertThat(support.splitRequests).isEmpty()
 
       checkThrows = false
       val createError = assertErrorLogged<IllegalStateException> {
-        assertThat(FileEditorSplitCopy.create(project, file)).isNull()
+        assertThat(FileEditorSplitCopy.open(project, file) { it }).isNull()
       }
       assertThat(createError).hasMessage("create")
     }

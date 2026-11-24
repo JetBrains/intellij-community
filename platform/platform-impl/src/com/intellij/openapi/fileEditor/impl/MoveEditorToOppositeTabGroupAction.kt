@@ -33,7 +33,9 @@ internal open class MoveEditorToOppositeTabGroupAction(
 
     val fileEditorManager = FileEditorManagerEx.getInstanceEx(project) as FileEditorManagerImpl
     if (!closeSource && FileEditorManagerImpl.forbidSplitFor(vFile)) {
-      openSplitCopy(fileEditorManager, project, vFile, siblings.get(0))
+      FileEditorSplitCopy.open(project, vFile) { copy ->
+        fileEditorManager.openFileImpl(window = siblings.get(0), _file = copy, entry = null, options = FileEditorOpenOptions(requestFocus = true))
+      }
       return
     }
 
@@ -49,20 +51,6 @@ internal open class MoveEditorToOppositeTabGroupAction(
       options = FileEditorOpenOptions(requestFocus = true),
     )
     vFile.putUserData(FileEditorManagerKeys.CLOSING_TO_REOPEN, null)
-  }
-
-  /**
-   * Opens the [FileEditorSplitCopy] of [file] in [target].
-   * Does nothing if no provider creates a copy.
-   */
-  private fun openSplitCopy(fileEditorManager: FileEditorManagerImpl, project: Project, file: VirtualFile, target: EditorWindow) {
-    val copy = FileEditorSplitCopy.create(project, file) ?: return
-    try {
-      fileEditorManager.openFileImpl(window = target, _file = copy.file, entry = null, options = FileEditorOpenOptions(requestFocus = true))
-    }
-    finally {
-      copy.releaseIfUnopened()
-    }
   }
 
   override fun update(e: AnActionEvent) {

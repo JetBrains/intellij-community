@@ -1469,7 +1469,7 @@ open class FileEditorManagerImpl(
   /**
    * Opens the [FileEditorSplitCopy] of [file] in the right split and returns the composite of the copy.
    *
-   * Returns `null` if the right split already shows [file], if no provider creates a copy, or if the copy does not open.
+   * Returns `null` if the right split already shows [file], if [file] has no split copy, or if the copy does not open.
    */
   @RequiresEdt
   private fun openSplitCopyInRightSplit(file: VirtualFile, options: FileEditorOpenOptions): FileEditorComposite? {
@@ -1477,13 +1477,8 @@ open class FileEditorManagerImpl(
     if (window.inSplitter() && window.siblings().lastOrNull()?.isFileOpen(file) == true) {
       return null
     }
-    val copy = FileEditorSplitCopy.create(project, file) ?: return null
-    try {
-      return window.owner.openInRightSplit(copy.file, options)
-        ?.composites()?.firstOrNull { it.file == copy.file }
-    }
-    finally {
-      copy.releaseIfUnopened()
+    return FileEditorSplitCopy.open(project, file) { copy ->
+      window.owner.openInRightSplit(copy, options)?.composites()?.firstOrNull { it.file == copy }
     }
   }
 
