@@ -9,14 +9,11 @@ import com.intellij.openapi.vfs.AsyncFileListener
 import com.intellij.openapi.vfs.StandardFileSystems
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.openapi.vfs.WatchRoots
-import com.intellij.util.SlowOperations
-import com.intellij.util.concurrency.annotations.RequiresBackgroundThread
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import org.jetbrains.annotations.ApiStatus
-import org.jetbrains.idea.maven.aether.ArtifactRepositoryManager
 import org.jetbrains.jps.model.serialization.JpsMavenSettings
 import kotlin.io.path.invariantSeparatorsPathString
 
@@ -24,39 +21,23 @@ import kotlin.io.path.invariantSeparatorsPathString
  * Extension point that provides credentials for Maven repositories that require authorization
  */
 @ApiStatus.Experimental
-interface JarRepositoryAuthenticationDataProvider {
+public interface JarRepositoryAuthenticationDataProvider {
   /**
    * @param remote Maven repository description
    * @return credentials that allow downloading libraries from the specified Maven repository; `null` if authorization is not needed.
    */
-  fun provideAuthenticationData(remote: RemoteRepositoryDescription): AuthenticationData?
+  public fun provideAuthenticationData(remote: RemoteRepositoryDescription): AuthenticationData?
 
-  data class AuthenticationData(val userName: String, val password: String) {
+  public data class AuthenticationData(val userName: String, val password: String) {
     override fun toString(): String =
       "AuthenticationData(userName='${userName}', password='${if (password.isEmpty()) "" else "[REDACTED]"}')"
   }
 
-  companion object {
+  public companion object {
     @JvmField
-    val KEY: ExtensionPointName<JarRepositoryAuthenticationDataProvider> =
+    public val KEY: ExtensionPointName<JarRepositoryAuthenticationDataProvider> =
       ExtensionPointName("com.intellij.jarRepositoryAuthenticationDataProvider")
   }
-}
-
-@RequiresBackgroundThread(generateAssertion = false /* IJPL-115548 */)
-internal fun obtainAuthenticationData(description: RemoteRepositoryDescription): ArtifactRepositoryManager.ArtifactAuthenticationData? {
-  // Unfortunately, right now @RequiresBackgroundThread does not trigger exceptions
-  // Sync call of resolver on EDT is not allowed
-  SlowOperations.assertSlowOperationsAreAllowed()
-
-  for (extension in JarRepositoryAuthenticationDataProvider.KEY.extensionList) {
-    val authData = extension.provideAuthenticationData(description)
-    if (authData != null) {
-      return ArtifactRepositoryManager.ArtifactAuthenticationData(authData.userName, authData.password)
-    }
-  }
-
-  return null
 }
 
 internal class MavenSettingsXmlRepositoryAuthenticationDataProvider: JarRepositoryAuthenticationDataProvider {

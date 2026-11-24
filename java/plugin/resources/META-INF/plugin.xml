@@ -53,6 +53,7 @@
     <module name="intellij.jvm.analysis.quickFix" required-if-available="intellij.platform.backend"/>
     <module name="intellij.uiDesigner" required-if-available="intellij.platform.backend"/>
     <module name="intellij.java.manifest" required-if-available="intellij.platform.backend"/>
+    <module name="intellij.java.jarRepository" required-if-available="intellij.platform.backend"/>
     <module name="intellij.java.ui" required-if-available="intellij.platform.backend"/>
     <module name="intellij.java.execution.impl"/>
     <module name="intellij.java.debugger.impl"/>

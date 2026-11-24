@@ -71,5 +71,6 @@
     <orderEntry type="module" module-name="intellij.platform.jps.build" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.platform.lang" />
     <orderEntry type="module" module-name="intellij.platform.execution.impl" />
+    <orderEntry type="module" module-name="intellij.java.jarRepository" />
   </component>
 </module>

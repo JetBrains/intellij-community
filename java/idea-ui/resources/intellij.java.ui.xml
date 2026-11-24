@@ -10,6 +10,7 @@
     <module name="intellij.java.compiler.impl"/>
     <module name="intellij.java.impl"/>
     <module name="intellij.java.impl.refactorings"/>
+    <module name="intellij.java.jarRepository"/>
     <module name="intellij.java.psi"/>
     <module name="intellij.java.syntax"/>
     <module name="intellij.libraries.asm"/>
@@ -103,8 +104,6 @@
                     dynamic="true"/>
     <extensionPoint qualifiedName="com.intellij.newProjectWizard.java.buildSystem"
                     interface="com.intellij.ide.projectWizard.generators.BuildSystemJavaNewProjectWizard" dynamic="true"/>
-    <extensionPoint qualifiedName="com.intellij.jarRepositoryAuthenticationDataProvider"
-                    interface="com.intellij.jarRepository.JarRepositoryAuthenticationDataProvider" dynamic="true"/>
 
     <extensionPoint qualifiedName="com.intellij.librarySourcesMismatchSuppressor"
                     interface="com.intellij.codeInsight.daemon.impl.LibrarySourcesMismatchSuppressor" dynamic="true"/>

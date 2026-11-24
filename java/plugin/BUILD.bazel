@@ -37,6 +37,7 @@ dist_plugin(
         "intellij.jvm.analysis.quickFix": "//jvm/jvm-analysis-quickFix:analysis-quickFix",
         "intellij.uiDesigner": "//plugins/ui-designer-core:uiDesigner",
         "intellij.java.manifest": "//java/manifest",
+        "intellij.java.jarRepository": "//java/java-jar-repository:jarRepository",
         "intellij.java.ui": "//java/idea-ui:ui",
         "intellij.java.execution.impl": "//java/execution/impl",
         "intellij.java.debugger.impl": "//java/debugger/impl",

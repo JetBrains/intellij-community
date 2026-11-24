@@ -1,0 +1,53 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
+
+### auto-generated section `dev intellij.java.jarRepository` start
+content_module_jar(module = ":jarRepository")
+### auto-generated section `dev intellij.java.jarRepository` end
+
+### auto-generated section `build intellij.java.jarRepository` start
+jvm_library(
+    name = "jarRepository",
+    srcs = glob(
+        [
+            "src/**/*.kt",
+            "src/**/*.java",
+            "src/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    module_name = "intellij.java.jarRepository",
+    resource_strip_prefix = "resources",
+    resources = glob(
+        ["resources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    deps = [
+        # do not sort,
+        "@lib//:slf4j-api",
+        "//java/openapi:java",
+        "//aether-dependency-resolver",
+        "//java/java-impl:impl",
+        "//libraries/maven-resolver-provider",
+        "//platform/analysis-api:analysis",
+        "//platform/core-api:core",
+        "//platform/eel",
+        "//platform/eel-provider",
+        "//jps/model-api:model",
+        "//platform/lang-impl",
+        "//platform/projectModel-api:projectModel",
+        "//platform/projectModel-impl",
+        "//platform/util",
+        "//platform/vfs-impl",
+    ],
+)
+### auto-generated section `build intellij.java.jarRepository` end
+
+### auto-generated section `iml intellij.java.jarRepository` start
+jps_module(
+    name = "intellij.java.jarRepository",
+    descriptors = ["resources/intellij.java.jarRepository.xml"],
+    target = "jarRepository",
+)
+### auto-generated section `iml intellij.java.jarRepository` end

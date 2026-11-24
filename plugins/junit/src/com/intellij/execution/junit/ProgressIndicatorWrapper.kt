@@ -1,4 +1,4 @@
-// Copyright 2000-2021 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.execution.junit
 
 import com.intellij.execution.target.TargetProgressIndicator
@@ -8,10 +8,10 @@ import com.intellij.openapi.progress.ProgressIndicator
 
 /**
  * This a temporary solution to be used to adapt [TargetProgressIndicator] as [ProgressIndicator] to pass it to
- * [com.intellij.jarRepository.JarRepositoryManager.loadDependenciesSync].
+ * [com.intellij.java.jarRepository.RepositoryLibraryResolver.loadDependenciesSync].
  *
  * @see TestObject.downloadDependenciesWhenRequired
- * @see com.intellij.jarRepository.JarRepositoryManager.loadDependenciesSync
+ * @see com.intellij.java.jarRepository.RepositoryLibraryResolver.loadDependenciesSync
  */
 internal class ProgressIndicatorWrapper(private val targetProgressIndicator: TargetProgressIndicator) : ProgressIndicator {
   private var indeterminate: Boolean = true

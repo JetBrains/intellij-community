@@ -110,6 +110,7 @@ jvm_library(
         "//java/java-frontback-psi-api:frontback-psi",
         "//platform/lang-api:lang",
         "//platform/execution-impl",
+        "//java/java-jar-repository:jarRepository",
     ],
 )
 ### auto-generated section `build intellij.java.ui` end

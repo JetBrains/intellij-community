@@ -22,10 +22,9 @@ import com.intellij.execution.testframework.SourceScope;
 import com.intellij.execution.testframework.TestSearchScope;
 import com.intellij.execution.util.JavaParametersUtil;
 import com.intellij.execution.util.ProgramParametersUtil;
-import com.intellij.ide.JavaUiBundle;
 import com.intellij.ide.plugins.cl.PluginAwareClassLoader;
-import com.intellij.jarRepository.JarRepositoryManager;
 import com.intellij.java.JavaBundle;
+import com.intellij.java.jarRepository.RepositoryLibraryResolver;
 import com.intellij.junit4.JUnit4IdeaTestRunner;
 import com.intellij.openapi.application.Application;
 import com.intellij.openapi.application.ApplicationManager;
@@ -508,10 +507,10 @@ public abstract class TestObject extends JavaTestFrameworkRunnableState<JUnitCon
       ThreadingAssertions.assertNoOwnReadAccess();
       TargetProgressIndicator targetProgressIndicator = getTargetProgressIndicator();
       if (targetProgressIndicator != null) {
-        String title = JavaUiBundle.message("jar.repository.manager.dialog.resolving.dependencies.title", 1);
+        String title = JUnitBundle.message("progress.text.resolving.maven.dependencies");
         targetProgressIndicator.addSystemLine(title);
       }
-      roots = JarRepositoryManager.loadDependenciesSync(
+      roots = RepositoryLibraryResolver.loadDependenciesSync(
         project, properties, false, false, null, null,
         targetProgressIndicator != null
         ? new ProgressIndicatorWrapper(targetProgressIndicator)

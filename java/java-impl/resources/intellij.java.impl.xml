@@ -123,6 +123,8 @@
                     area="IDEA_PROJECT" dynamic="true"/>
     <extensionPoint qualifiedName="com.intellij.library.dependencyScopeSuggester"
                     interface="com.intellij.openapi.roots.LibraryDependencyScopeSuggester" dynamic="true"/>
+    <extensionPoint qualifiedName="com.intellij.jarRepositoryAuthenticationDataProvider"
+                    interface="com.intellij.jarRepository.JarRepositoryAuthenticationDataProvider" dynamic="true"/>
     <extensionPoint qualifiedName="com.intellij.getterSetterProvider"
                     interface="com.intellij.codeInsight.generation.GetterSetterPrototypeProvider" dynamic="true"/>
     <extensionPoint qualifiedName="com.intellij.generation.toStringClassFilter"

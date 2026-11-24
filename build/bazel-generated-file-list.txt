@@ -359,6 +359,7 @@ java/java-impl/testFramework intellij.java.impl.testFramework
 java/java-indexing-api intellij.java.indexing
 java/java-indexing-impl intellij.java.indexing.impl
 java/java-indexing-serializers intellij.java.indexing.serializers
+java/java-jar-repository intellij.java.jarRepository
 java/java-promo intellij.java.promo
 java/java-property-tests intellij.java.propertyBased.tests
 java/java-psi-api intellij.java.psi
