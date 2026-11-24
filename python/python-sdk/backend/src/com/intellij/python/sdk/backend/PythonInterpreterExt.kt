@@ -479,8 +479,8 @@ suspend fun PythonInterpreter.activationEnvironment(): PyResult<Map<String, Stri
 }
 
 /**
- * [activationEnvironment] for a Java caller that cannot suspend. Call it off the EDT. The assertion is off, as for the
- * SDK variant before it: a run configuration test builds its command line on the EDT.
+ * [activationEnvironment] for a Java caller that cannot suspend. Call it off the EDT. The assertion is off: a run
+ * configuration test builds its command line on the EDT.
  */
 @Internal
 @RequiresBackgroundThread(generateAssertion = false)

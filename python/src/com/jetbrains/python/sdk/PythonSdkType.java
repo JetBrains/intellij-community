@@ -1,7 +1,6 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.sdk;
 
-import com.intellij.execution.configurations.GeneralCommandLine;
 import com.intellij.notification.Notification;
 import com.intellij.notification.NotificationListener;
 import com.intellij.notification.NotificationType;
@@ -239,18 +238,6 @@ public final class PythonSdkType extends SdkType {
   @Override
   public boolean allowCreationByUser() {
     return false;
-  }
-
-  /**
-   * Alters PATH so that a virtualenv is activated, if present.
-   *
-   * @param commandLine what to patch
-   * @param sdk         SDK we're using
-   */
-  @ApiStatus.Internal
-  public static void patchCommandLineForVirtualenv(@NotNull GeneralCommandLine commandLine,
-                                                   @NotNull Sdk sdk) {
-    patchEnvironmentVariablesForVirtualenv(commandLine.getEnvironment(), sdk);
   }
 
   /**

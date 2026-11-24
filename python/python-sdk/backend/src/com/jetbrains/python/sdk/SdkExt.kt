@@ -182,7 +182,7 @@ suspend fun Sdk.activationEnvironment(): PyResult<Map<String, String>> {
 
 /**
  * Blocking bridge to [activationEnvironment] for Java callers that cannot suspend; must be called off the EDT.
- * Kotlin callers should call [activationEnvironment] inside `runBlockingMaybeCancellable` at the call site instead.
+ * It is for code that has only an [Sdk]. Code that has an interpreter uses `PythonInterpreter.activationEnvironmentBlocking`.
  */
 @Deprecated("Blocking bridge for Java callers that cannot suspend; from Kotlin call the suspend activationEnvironment() instead")
 @Internal
