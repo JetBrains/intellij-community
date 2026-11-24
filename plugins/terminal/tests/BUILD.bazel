@@ -95,6 +95,8 @@ jvm_library(
         "//platform/util/jdom",
         "//platform/configuration-store-impl/testFramework",
         "//platform/runtime/product",
+        "//platform/project/shared:project",
+        "//fleet/rpc",
     ],
 )
 ### auto-generated section `build intellij.terminal.tests` end

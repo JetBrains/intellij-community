@@ -50,6 +50,9 @@ jvm_library(
         "//platform/consoleView",
         "//platform/consoleView/impl",
         "//platform/util/annotations",
+        "//plugins/terminal/emulator",
+        "//platform/platform-util-io:ide-util-io",
+        "//platform/progress/shared:ide-progress",
     ],
 )
 ### auto-generated section `build intellij.terminal.backend` end

@@ -1,0 +1,100 @@
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+package org.jetbrains.plugins.terminal.persistentSessions
+
+import com.intellij.platform.project.ProjectId
+import com.intellij.platform.rpc.lite.LiteRemoteApiProviderService
+import fleet.rpc.RemoteApi
+import fleet.rpc.Rpc
+import fleet.rpc.core.Blob
+import fleet.rpc.remoteApiDescriptor
+import kotlinx.coroutines.channels.SendChannel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.serialization.Serializable
+import org.jetbrains.annotations.ApiStatus
+import org.jetbrains.plugins.terminal.session.impl.dto.TerminalGridGeometryDto
+
+/**
+ * The output, the input and the queries of one persistent session (see [TerminalPersistentSessionsManagerApi]).
+ *
+ * For an unknown id, the calls answer as for a session whose process exited.
+ */
+@ApiStatus.Internal
+@Rpc
+interface TerminalPersistentSessionApi : RemoteApi<Unit> {
+  /**
+   * Attaches to the session when the collection of the flow starts.
+   *
+   * The flow starts with one [TerminalPersistentSessionOutputEvent.Snapshot] of the session state at the size of [options].
+   * Then it carries the output of the process after the snapshot. [TerminalPersistentSessionOutputEvent.Exited] is the last item.
+   * A new attach ends the flow of the previous attach with it too.
+   * A flow can end with only [TerminalPersistentSessionOutputEvent.Exited], for example for an unknown id.
+   * The end of the collection detaches the client, and the process continues to run.
+   */
+  suspend fun getOutputFlow(
+    projectId: ProjectId,
+    id: TerminalPersistentSessionId,
+    options: TerminalPersistentAttachOptions,
+  ): Flow<TerminalPersistentSessionOutputEvent>
+
+  /**
+   * Returns a new channel for each call, because the RPC closes the channel when the client disconnects.
+   * The session handles the items of one channel in their order.
+   * For an unknown id, the channel drops its items.
+   */
+  suspend fun getInputChannel(
+    projectId: ProjectId,
+    id: TerminalPersistentSessionId,
+  ): SendChannel<TerminalPersistentSessionInputEvent>
+
+  /** Returns false for an unknown id. */
+  suspend fun hasRunningCommands(projectId: ProjectId, id: TerminalPersistentSessionId): Boolean
+
+  /** The working directory of the process from the OS. Returns null for an unknown id. */
+  suspend fun getCurrentWorkingDirectory(projectId: ProjectId, id: TerminalPersistentSessionId): String?
+
+  companion object {
+    suspend fun getInstance(): TerminalPersistentSessionApi {
+      // TODO: IJPL-252054
+      return LiteRemoteApiProviderService.awaitConnectionAndResolve(remoteApiDescriptor<TerminalPersistentSessionApi>())
+    }
+  }
+}
+
+/** The options of one attach to a persistent session. */
+@ApiStatus.Internal
+@Serializable
+data class TerminalPersistentAttachOptions(
+  /** The size of the emulator of the client. The session resizes its emulator and the PTY to it before the snapshot. */
+  val geometry: TerminalGridGeometryDto,
+)
+
+@ApiStatus.Internal
+@Serializable
+sealed interface TerminalPersistentSessionOutputEvent {
+  /** The whole state of the emulator of the session, from `TerminalEmulator.encodeSnapshot`. One item, with no chunks. */
+  @Serializable
+  data class Snapshot(val bytes: Blob) : TerminalPersistentSessionOutputEvent
+
+  @Serializable
+  data class Output(val text: String) : TerminalPersistentSessionOutputEvent
+
+  /** The last item: the process exited with [exitCode], or [exitCode] is null and the session has no process for this client. */
+  @Serializable
+  data class Exited(val exitCode: Int?) : TerminalPersistentSessionOutputEvent
+}
+
+@ApiStatus.Internal
+@Serializable
+sealed interface TerminalPersistentSessionInputEvent {
+  /** Writes [bytes] to the PTY. */
+  @Serializable
+  data class Write(val bytes: Blob) : TerminalPersistentSessionInputEvent
+
+  /** Resizes the emulator of the session and the PTY. */
+  @Serializable
+  data class Resize(val geometry: TerminalGridGeometryDto) : TerminalPersistentSessionInputEvent
+
+  /** Clears the screen and the history of the emulator of the session, but only on the primary screen. The PTY gets nothing. */
+  @Serializable
+  data object ClearBuffer : TerminalPersistentSessionInputEvent
+}
