@@ -332,6 +332,7 @@ jvm_library(
         "//libraries/junit6-params",
         "//platform/bazel-runfiles",
         "//platform/testFramework/junit5/codeInsight",
+        "//platform/execution/testFramework",
     ],
 )
 ### auto-generated section `build intellij.platform.lang.tests` end

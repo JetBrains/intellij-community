@@ -28,11 +28,7 @@ jvm_library(
         ["testResources/**/*"],
     ),
     visibility = ["//visibility:public"],
-    runtime_deps = [
-        # do not sort,
-        "//python/python-pixi/plugin",
-        "//python/python-pixi/tests:tests_test_lib",
-    ],
+    runtime_deps = ["//python/python-pixi/plugin"],
     deps = [
         # do not sort,
         "@lib//:kotlin-stdlib",

@@ -60,11 +60,9 @@ jvm_library(
         "//platform/projectModel-api:projectModel",
         "//platform/testFramework",
         "//platform/testFramework/junit5",
-        "//platform/external-system-impl:externalSystem-tests_test_lib",
         "//platform/external-system-api/testFramework",
         "//java/testFramework",
         "//plugins/gradle/tooling-extension-impl:toolingExtension-impl",
-        "//plugins/gradle/tooling-extension-impl:toolingExtension-tests_test_lib",
         "//java/execution/impl",
         "//libraries/assertj-core",
         "//libraries/groovy/json",
@@ -102,8 +100,8 @@ jvm_library(
         "//plugins/groovy/testFramework",
         "//platform/statistics",
         "//libraries/junit6",
+        "//plugins/gradle/tooling-extension-impl/testFramework",
         "//libraries/junit6-params",
-        "//plugins/gradle:gradle-tests_test_lib",
     ],
 )
 ### auto-generated section `build intellij.gradle.tests.quarantine` end

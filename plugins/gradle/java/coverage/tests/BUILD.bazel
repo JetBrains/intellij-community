@@ -32,9 +32,7 @@ jvm_library(
     deps = [
         # do not sort,
         "//plugins/gradle/java",
-        "//plugins/gradle/java:java-tests_test_lib",
         "//plugins/gradle/testFramework",
-        "//plugins/gradle/tooling-extension-impl:toolingExtension-tests_test_lib",
         "//plugins/coverage",
         "//plugins/coverage-common:coverage",
         "//platform/execution",
@@ -48,9 +46,10 @@ jvm_library(
         "//platform/util:util-ui",
         "//platform/testFramework",
         "//platform/testFramework/junit5",
-        "//platform/external-system-impl:externalSystem-tests_test_lib",
         "//libraries/assertj-core",
         "//libraries/junit6",
+        "@lib//:kotlin-stdlib",
+        "//plugins/gradle/java/testFramework",
         "//libraries/junit6-params",
     ],
 )

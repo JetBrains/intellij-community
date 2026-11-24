@@ -40,7 +40,6 @@ jvm_library(
         "//platform/projectModel-api:projectModel",
         "//platform/lang-api:lang",
         "//plugins/tasks/tasks-api:tasks",
-        "//plugins/tasks/tests/base:tasks-tests_test_lib",
         "//plugins/tasks/tasks-core:core",
         "//plugins/tasks/tasks-java:java",
         "//java/debugger/impl",
@@ -81,7 +80,7 @@ jvm_library(
         "//platform/util/concurrency",
         "//platform/lang-core",
         "//plugins/git4idea/testFramework",
-        "//plugins/hg4idea:vcs-hg-tests_test_lib",
+        "//plugins/tasks/tests/base/testFramework",
     ],
 )
 ### auto-generated section `build intellij.tasks.tests.integration` end

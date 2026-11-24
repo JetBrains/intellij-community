@@ -1,0 +1,70 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+
+### auto-generated section `build intellij.java.coverage.testFramework` start
+jvm_library(
+    name = "testFramework",
+    srcs = glob(
+        [
+            "src/**/*.kt",
+            "src/**/*.java",
+            "src/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    module_name = "intellij.java.coverage.testFramework",
+    visibility = ["//visibility:public"],
+    deps = [
+        # do not sort,
+        "@lib//:kotlin-stdlib",
+        "//platform/analysis-api:analysis",
+        "//platform/code-style-api:codeStyle",
+        "//platform/util/concurrency",
+        "//platform/core-api:core",
+        "//plugins/coverage-common:coverage",
+        "//java/execution/openapi:java-execution",
+        "//java/openapi:java",
+        "//java/execution/impl",
+        "//java/java-syntax:syntax",
+        "//java/java-psi-api:psi",
+        "//platform/editor-ui-api:editor-ui",
+        "//platform/execution-impl",
+        "//platform/lang-core",
+        "//platform/projectModel-api:projectModel",
+        "//platform/ide-core-impl",
+        "//platform/ide-core",
+        "//java/java-psi-impl:psi-impl",
+        "//platform/lang-impl",
+        "//java/java-impl:impl",
+        "//platform/platform-impl/concurrency",
+        "//platform/testFramework",
+        "//java/testFramework",
+        "//platform/core-ui",
+        "//platform/core-impl",
+        "//platform/platform-util-io:ide-util-io",
+        "//platform/util/jdom",
+        "//platform/util:util-ui",
+        "//platform/platform-impl:ide-impl",
+        "//plugins/coverage-common/intellij.platform.coverage.agent:coverage-agent",
+        "//java/java-runtime:rt",
+        "//platform/execution",
+        "//plugins/coverage",
+        "//libraries/junit4",
+        "//libraries/junit6",
+        "//java/compiler/openapi:java-compiler",
+        "//platform/testFramework/junit5",
+        "//platform/extensions",
+        "//platform/testFramework/core",
+        "//platform/util",
+        "//platform/util/base",
+    ],
+)
+### auto-generated section `build intellij.java.coverage.testFramework` end
+
+### auto-generated section `iml intellij.java.coverage.testFramework` start
+jps_module(
+    name = "intellij.java.coverage.testFramework",
+    resources = False,
+    target = "testFramework",
+)
+### auto-generated section `iml intellij.java.coverage.testFramework` end

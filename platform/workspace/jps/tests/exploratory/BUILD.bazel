@@ -44,8 +44,6 @@ jvm_library(
         "//platform/smRunner",
         "//platform/testFramework",
         "//libraries/fastutil",
-        "//platform/lang-impl:lang-tests_test_lib",
-        "//platform/workspace/storage/tests:tests_test_lib",
         "//libraries/assertj-core",
         "//platform/core-ui",
         "//platform/core-impl",
@@ -70,7 +68,7 @@ jvm_library(
         "//libraries/junit4",
         "//libraries/junit6",
         "//libraries/junit6-params",
-        "//platform/workspace/jps/tests:tests_test_lib",
+        "//platform/workspace/jps/tests/testFramework",
     ],
 )
 ### auto-generated section `build intellij.platform.workspace.jps.tests.exploratory` end

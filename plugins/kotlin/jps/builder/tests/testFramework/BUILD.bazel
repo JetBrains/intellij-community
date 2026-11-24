@@ -1,0 +1,45 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+
+### auto-generated section `build intellij.kotlin.builder.jps.testFramework` start
+jvm_library(
+    name = "testFramework",
+    srcs = glob(
+        [
+            "src/**/*.kt",
+            "src/**/*.java",
+            "src/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    module_name = "intellij.kotlin.builder.jps.testFramework",
+    visibility = ["//visibility:public"],
+    deps = [
+        # do not sort,
+        "@lib//:kotlin-stdlib",
+        "//libraries/junit4",
+        "//libraries/junit6",
+        "//plugins/kotlin/jps/util/runtime",
+        "//jps/jps-builders:build",
+        "//jps/model-api:model",
+        "//jps/model-serialization",
+        "//platform/testFramework",
+        "//platform/util",
+        "//platform/testFramework/core",
+        "//platform/testFramework/common",
+        "//platform/bazel-runfiles",
+        "//plugins/kotlin/base/pluginTestFramework:kotlin-base-plugin-testFramework",
+        "//libraries/kotlinc/kotlin-compiler-common:libraries-kotlinc-kotlin-compiler-common",
+        "//libraries/asm",
+        "@community//build:build-javac-rt",
+    ],
+)
+### auto-generated section `build intellij.kotlin.builder.jps.testFramework` end
+
+### auto-generated section `iml intellij.kotlin.builder.jps.testFramework` start
+jps_module(
+    name = "intellij.kotlin.builder.jps.testFramework",
+    resources = False,
+    target = "testFramework",
+)
+### auto-generated section `iml intellij.kotlin.builder.jps.testFramework` end

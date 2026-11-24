@@ -26,7 +26,6 @@
     <module name="intellij.platform.util.ex"/>
     <module name="intellij.platform.workspace.jps"/>
     <module name="intellij.platform.workspace.storage"/>
-    <module name="intellij.python.pyproject.tests"/>
     <module name="intellij.python.pytools.common"/>
     <module name="intellij.python.requirements.common"/>
     <module name="intellij.python.sdk.common"/>

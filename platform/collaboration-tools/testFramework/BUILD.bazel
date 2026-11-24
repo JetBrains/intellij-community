@@ -1,0 +1,68 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+
+### auto-generated section `build intellij.platform.collaborationTools.testFramework` start
+jvm_library(
+    name = "testFramework",
+    srcs = glob(
+        [
+            "src/**/*.kt",
+            "src/**/*.java",
+            "src/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    module_name = "intellij.platform.collaborationTools.testFramework",
+    visibility = ["//visibility:public"],
+    deps = [
+        # do not sort,
+        "@lib//:kotlin-stdlib",
+        "//platform/analysis-api:analysis",
+        "//platform/code-style-api:codeStyle",
+        "//platform/util/concurrency",
+        "//platform/credential-store",
+        "//platform/lang-api:lang",
+        "//platform/editor-ui-api:editor-ui",
+        "//platform/util-ex",
+        "//platform/core-impl",
+        "//platform/platform-api:ide",
+        "//platform/projectModel-api:projectModel",
+        "//platform/util/diff",
+        "//platform/platform-impl:ide-impl",
+        "//platform/ide-core-impl",
+        "//platform/ide-core",
+        "//platform/core-api:core",
+        "//platform/core-ui",
+        "//platform/editor-ui-ex:editor-ex",
+        "//platform/lang-impl",
+        "//platform/diff-api:diff",
+        "//platform/diff-impl",
+        "//libraries/junit4",
+        "//platform/testFramework",
+        "//platform/platform-util-io:ide-util-io",
+        "//libraries/kotlinx/coroutines/core",
+        "//platform/util/coroutines",
+        "//libraries/junit6",
+        "//platform/testFramework/junit5",
+        "//libraries/jackson3/jackson:libraries-jackson3",
+        "//libraries/jackson3/databind",
+        "//libraries/jackson3/module-kotlin:libraries-jackson3-module-kotlin",
+        "//platform/testFramework/common",
+        "//libraries/kotlin/test:libraries-kotlinTest",
+        "//libraries/kotlinx/coroutines/test",
+        "//libraries/mockk",
+        "//libraries/mockk/jvm",
+        "//libraries/mockito",
+        "@lib//:app-cash-turbine-jvm",
+        "//libraries/assertj-core",
+    ],
+)
+### auto-generated section `build intellij.platform.collaborationTools.testFramework` end
+
+### auto-generated section `iml intellij.platform.collaborationTools.testFramework` start
+jps_module(
+    name = "intellij.platform.collaborationTools.testFramework",
+    resources = False,
+    target = "testFramework",
+)
+### auto-generated section `iml intellij.platform.collaborationTools.testFramework` end

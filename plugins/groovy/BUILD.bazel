@@ -238,6 +238,11 @@ jvm_library(
         "//plugins/properties/plugin",
         "//platform/main/intellij.platform.monolith.main:monolith-main",
         "//community-resources:customization",
+        "//aether-dependency-resolver/plugin",
+        "//platform/structure-view-impl/plugin",
+        "//platform/testRunner/plugin",
+        "//xml/plugin",
+        "//platform/todo/plugin",
     ],
     deps = [
         # do not sort,
@@ -277,7 +282,6 @@ jvm_library(
         "//java/java-indexing-api:indexing",
         "//plugins/groovy/groovy-psi:psi",
         "//platform/external-system-impl:externalSystem-impl",
-        "//platform/lang-impl:lang-tests_test_lib",
         "//platform/core-ui",
         "//libraries/fastutil",
         "//platform/code-style-impl:codeStyle-impl",
@@ -338,7 +342,6 @@ jvm_library(
         "//platform/bootstrap/coroutine",
         "//plugins/groovy:groovy-tests_test_lib",
         "//plugins/groovy/groovy-uast-tests:uast-tests_test_lib",
-        "//plugins/groovy/compiler-tests:compiler-tests_test_lib",
     ],
 )
 ### auto-generated section `build intellij.groovy.tests.main` end

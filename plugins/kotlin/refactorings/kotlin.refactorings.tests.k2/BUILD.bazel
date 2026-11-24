@@ -84,7 +84,6 @@ jvm_library(
         "//plugins/kotlin/code-insight/utils",
         "//plugins/kotlin/fir/tests:tests_test_lib",
         "//plugins/kotlin/base/psi",
-        "//java/java-tests:tests_test_lib",
         "//plugins/kotlin/base/code-insight",
         "//platform/core-api:core",
         "//platform/core-impl",

@@ -135,6 +135,7 @@ jvm_library(
         "//libraries/junit6",
         "//libraries/assertj-core",
         "//libraries/hamcrest",
+        "//platform/smRunner/testFramework",
     ],
 )
 ### auto-generated section `build intellij.platform.smRunner.tests` end

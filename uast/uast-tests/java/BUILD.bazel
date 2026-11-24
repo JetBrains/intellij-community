@@ -62,7 +62,6 @@ jvm_library(
         "//platform/testFramework/junit5",
         "//libraries/junit6",
         "//libraries/assertj-core",
-        "//uast/uast-tests:tests_test_lib",
     ],
 )
 ### auto-generated section `build intellij.platform.uast.tests.java` end

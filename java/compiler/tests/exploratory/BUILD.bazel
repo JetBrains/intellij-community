@@ -82,7 +82,6 @@ jvm_library(
         "//platform/execution",
         "//platform/testFramework/junit5",
         "//platform/testFramework/junit5/eel",
-        "//platform/testFramework/junit5/eel:testFramework-junit5-eel-tests_test_lib",
         "//libraries/junit6",
         "//libraries/junit6-params",
         "//platform/bazel-runfiles",

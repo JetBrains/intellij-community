@@ -97,6 +97,8 @@ jvm_library(
         "//jps/model-serialization:model-serialization-tests_test_lib",
         "//jps/jps-builders:build-tests_test_lib",
         "//libraries/junit6",
+        "//jps/jps-builders/testFramework",
+        "//jps/model-test-framework:model-testFramework",
         "//plugins/maven/jps",
     ],
 )

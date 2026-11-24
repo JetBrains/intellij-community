@@ -59,7 +59,6 @@ jvm_library(
         "//plugins/kotlin/jps/builder:kotlin-builder-jps",
         "//plugins/kotlin/jps/util/runtime",
         "//jps/jps-builders:build",
-        "//jps/jps-builders:build-tests_test_lib",
         "//jps/model-api:model",
         "//jps/model-serialization",
         "//platform/testFramework",
@@ -71,6 +70,8 @@ jvm_library(
         "//libraries/kotlinc/kotlin-compiler-common:libraries-kotlinc-kotlin-compiler-common",
         "//libraries/asm",
         "@community//build:build-javac-rt",
+        "//jps/jps-builders/testFramework",
+        "//plugins/kotlin/jps/builder/tests/testFramework",
         "@lib//:kotlinc-kotlin-build-tools-api",
     ],
 )

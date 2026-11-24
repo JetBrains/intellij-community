@@ -1,0 +1,59 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+
+### auto-generated section `build intellij.platform.jps.build.testFramework` start
+jvm_library(
+    name = "testFramework",
+    srcs = glob(
+        [
+            "src/**/*.kt",
+            "src/**/*.java",
+            "src/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    module_name = "intellij.platform.jps.build.testFramework",
+    resource_strip_prefix = "resources",
+    resources = glob(
+        ["resources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    deps = [
+        # do not sort,
+        "@lib//:kotlin-stdlib",
+        "//platform/core-api:core",
+        "//jps/jps-builders:build",
+        "@community//build:dependency-graph",
+        "//java/testFramework",
+        "//jps/model-api:model",
+        "//jps/model-serialization",
+        "//platform/testFramework",
+        "//platform/bazel-runfiles",
+        "//java/compiler/instrumentation-util",
+        "//libraries/asm",
+        "//jps/model-impl",
+        "//libraries/fastutil",
+        "//libraries/gson",
+        "@community//build:build-javac-rt",
+        "//platform/platform-util-io:ide-util-io",
+        "//libraries/assertj-core",
+        "//libraries/hash4j",
+        "//platform/util-ex",
+        "//platform/editor-ui-api:editor-ui",
+        "//platform/lang-api:lang",
+        "//libraries/junit4",
+        "//libraries/junit6",
+        "//platform/testFramework/common",
+        "//platform/util",
+        "//platform/util/base",
+        "//platform/util-rt",
+    ],
+)
+### auto-generated section `build intellij.platform.jps.build.testFramework` end
+
+### auto-generated section `iml intellij.platform.jps.build.testFramework` start
+jps_module(
+    name = "intellij.platform.jps.build.testFramework",
+    target = "testFramework",
+)
+### auto-generated section `iml intellij.platform.jps.build.testFramework` end

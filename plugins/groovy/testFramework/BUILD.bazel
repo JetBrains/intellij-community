@@ -28,6 +28,10 @@ jvm_library(
         "//plugins/groovy/groovy-psi:psi",
         "//platform/testFramework",
         "//java/testFramework",
+        "//java/idea-ui:ui",
+        "//jps/model-api:model",
+        "//platform/projectModel-api:projectModel",
+        "//platform/lang-core",
         ":libraries_junit6_provided",
     ],
 )

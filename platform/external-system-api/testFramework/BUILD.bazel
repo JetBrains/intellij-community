@@ -50,6 +50,8 @@ jvm_library(
         "//libraries/fastutil",
         "//platform/editor-ui-api:editor-ui",
         "//platform/lang-api:lang",
+        "//libraries/mockito",
+        "//libraries/mockito-kotlin",
         ":libraries_junit4_provided",
         ":libraries_junit6_provided",
     ],

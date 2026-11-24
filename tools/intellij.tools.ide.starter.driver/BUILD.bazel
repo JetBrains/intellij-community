@@ -112,9 +112,10 @@ jvm_library(
         "//platform/testFramework/common",
         "//platform/testFramework/teamCity",
         "//platform/build-scripts",
-        "//tools/intellij.tools.ide.starter/testSrc:tools-ide-starter-tests_test_lib",
         "@lib//:mockito-junit-jupiter",
         "//tools/intellij.tools.ide.starter.product.idea.ultimate:ide-starter-product-idea-ultimate",
+        "//tools/intellij.tools.ide.starter/testSrc/testFramework",
+        "//tools/intellij.tools.ide.starter.driver/testFramework",
         "//libraries/kotlin/test-assertions-core-jvm:libraries-kotlinTestAssertionsCoreJvm",
     ],
 )

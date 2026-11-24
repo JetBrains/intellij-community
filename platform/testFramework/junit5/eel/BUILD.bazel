@@ -23,12 +23,15 @@ jvm_library(
         allow_empty = True,
     ),
     module_name = "intellij.platform.testFramework.junit5.eel",
+    resource_strip_prefix = "resources",
+    resources = glob(
+        ["resources/**/*"],
+    ),
     visibility = ["//visibility:public"],
     runtime_deps = [
         # do not sort,
         "//libraries/junit6-jupiter",
         "//platform/ide-core-impl",
-        "//platform/util/coroutines",
     ],
     deps = [
         # do not sort,
@@ -44,10 +47,14 @@ jvm_library(
         "//platform/ijent",
         "//platform/testFramework/junit5",
         "//platform/util",
+        "//platform/util/coroutines",
         "//platform/util-ex",
         "//platform/projectModel-api:projectModel",
         "//platform/eel-nioFs-impl",
         "//platform/eel-impl-base",
+        "//platform/execution",
+        "//libraries/junit6-params",
+        "//libraries/junit5-pioneer",
         "//platform/util/annotations",
     ],
 )
@@ -56,7 +63,7 @@ jvm_library(
 ### auto-generated section `iml intellij.platform.testFramework.junit5.eel` start
 jps_module(
     name = "intellij.platform.testFramework.junit5.eel",
-    resources = False,
+    descriptors = ["resources/intellij.platform.testFramework.junit5.eel.xml"],
     target = "eel",
 )
 ### auto-generated section `iml intellij.platform.testFramework.junit5.eel` end
@@ -73,7 +80,7 @@ jvm_library(
         ],
         allow_empty = True,
     ),
-    module_name = "intellij.platform.testFramework.junit5.eel.tests",
+    associates = ["//platform/testFramework/junit5/eel"],
     resource_strip_prefix = "testResources",
     resources = glob(
         ["testResources/**/*"],
@@ -105,7 +112,6 @@ jvm_library(
         "//platform/util-ex",
         "//platform/execution",
         "//platform/projectModel-api:projectModel",
-        "//platform/testFramework/junit5/eel",
     ],
 )
 ### auto-generated section `build intellij.platform.testFramework.junit5.eel.tests` end

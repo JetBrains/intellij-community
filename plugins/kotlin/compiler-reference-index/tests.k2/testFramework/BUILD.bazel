@@ -1,0 +1,38 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+
+### auto-generated section `build intellij.kotlin.compilerReferenceIndex.testFramework` start
+jvm_library(
+    name = "testFramework",
+    srcs = glob(
+        [
+            "src/**/*.kt",
+            "src/**/*.java",
+            "src/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    module_name = "intellij.kotlin.compilerReferenceIndex.testFramework",
+    visibility = ["//visibility:public"],
+    deps = [
+        # do not sort,
+        "@lib//:kotlin-stdlib",
+        "//plugins/kotlin/compiler-reference-index",
+        "//plugins/maven",
+        "//plugins/maven/testFramework",
+        "//platform/core-api:core",
+        "//platform/testFramework",
+        "//platform/testFramework/junit5",
+        "//libraries/junit6",
+        "//libraries/junit6-params",
+    ],
+)
+### auto-generated section `build intellij.kotlin.compilerReferenceIndex.testFramework` end
+
+### auto-generated section `iml intellij.kotlin.compilerReferenceIndex.testFramework` start
+jps_module(
+    name = "intellij.kotlin.compilerReferenceIndex.testFramework",
+    resources = False,
+    target = "testFramework",
+)
+### auto-generated section `iml intellij.kotlin.compilerReferenceIndex.testFramework` end

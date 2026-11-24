@@ -42,7 +42,11 @@ jvm_library(
         ["testResources/**/*"],
     ),
     visibility = ["//visibility:public"],
-    runtime_deps = ["//platform/util/trove"],
+    runtime_deps = [
+        # do not sort,
+        "//platform/util/trove",
+        "//jps/jps-builders/testFramework",
+    ],
     deps = [
         # do not sort,
         "@lib//:kotlin-stdlib",
@@ -59,7 +63,6 @@ jvm_library(
         "//libraries/kotlinc/kotlin-compiler-common:libraries-kotlinc-kotlin-compiler-common",
         "//plugins/devkit/jps-plugin:jps",
         "//java/testFramework",
-        "//jps/jps-builders:build-tests_test_lib",
         "//jps/model-api:model",
         "//platform/core-api:core",
         "//libraries/kotlin/reflect",

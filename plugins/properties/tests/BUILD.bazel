@@ -98,6 +98,8 @@ jvm_library(
         "//platform/bazel-runfiles",
         "//platform/testFramework/junit5",
         "//platform/testFramework/junit5/codeInsight",
+        "//platform/structuralsearch/testFramework",
+        "//platform/platform-tests/testFramework",
         "//libraries/junit6",
         "//libraries/junit6-params",
     ],

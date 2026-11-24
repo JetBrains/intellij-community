@@ -110,6 +110,7 @@ jvm_library(
         "//plugins/groovy/structuralsearch-groovy:structuralSearch",
         "//libraries/junit6",
         "//platform/testFramework/junit5",
+        "//platform/structuralsearch/testFramework",
     ],
 )
 ### auto-generated section `build intellij.groovy.structuralSearch.tests` end

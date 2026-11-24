@@ -1,0 +1,63 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+
+### auto-generated section `build intellij.platform.configurationStore.testFramework` start
+jvm_library(
+    name = "testFramework",
+    srcs = glob(
+        [
+            "src/**/*.kt",
+            "src/**/*.java",
+            "src/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    module_name = "intellij.platform.configurationStore.testFramework",
+    visibility = ["//visibility:public"],
+    deps = [
+        # do not sort,
+        "@lib//:kotlin-stdlib",
+        "//platform/analysis-api:analysis",
+        "//platform/code-style-api:codeStyle",
+        "//platform/core-api:core",
+        "//platform/core-impl",
+        "//platform/ide-core/plugins",
+        "//libraries/assertj-core",
+        "//jps/model-api:model",
+        "//jps/model-serialization",
+        "//platform/projectModel-api:projectModel",
+        "//platform/testFramework/extensions:testExtensions",
+        "//platform/testFramework",
+        "//platform/configuration-store-impl:configurationStore-impl",
+        "//platform/backend/observation",
+        "//platform/object-serializer",
+        "//platform/service-container",
+        "//platform/ide-core-impl",
+        "//platform/platform-impl:ide-impl",
+        "//platform/ide-core",
+        "//libraries/kotlinx/coroutines/core",
+        "//platform/statistics",
+        "//libraries/fastutil",
+        "//platform/util/jdom",
+        "//platform/util-ex",
+        "//platform/settings",
+        "//platform/testFramework/junit5",
+        "//java/java-impl:impl",
+        "//platform/lang-api:lang",
+        "//platform/lang-core",
+        "//libraries/junit4",
+        "//libraries/junit6",
+        "//libraries/kotlinx/serialization/json",
+        "//libraries/kotlinx/serialization/core",
+        "//platform/util",
+    ],
+)
+### auto-generated section `build intellij.platform.configurationStore.testFramework` end
+
+### auto-generated section `iml intellij.platform.configurationStore.testFramework` start
+jps_module(
+    name = "intellij.platform.configurationStore.testFramework",
+    resources = False,
+    target = "testFramework",
+)
+### auto-generated section `iml intellij.platform.configurationStore.testFramework` end

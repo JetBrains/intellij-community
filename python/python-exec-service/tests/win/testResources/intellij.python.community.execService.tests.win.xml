@@ -15,10 +15,9 @@
     <module name="intellij.platform.remoteServers.impl"/>
     <module name="intellij.platform.testFramework.common"/>
     <module name="intellij.platform.testFramework.junit5"/>
-    <module name="intellij.platform.testFramework.junit5.eel.tests"/>
+    <module name="intellij.platform.testFramework.junit5.eel"/>
     <module name="intellij.python.community"/>
     <module name="intellij.python.community.execService"/>
-    <module name="intellij.python.community.execService.tests"/>
     <module name="intellij.python.community.junit5Tests.framework"/>
     <module name="intellij.python.community.services.systemPython"/>
     <module name="intellij.python.processOutput.common"/>

@@ -122,6 +122,7 @@ jvm_library(
         "//libraries/junit6",
         "//libraries/junit6-params",
         "//plugins/gradle/codeInsight/backend",
+        "//plugins/gradle/java/testFramework",
         "//plugins/gradle/java:java-tests_test_lib",
     ],
 )

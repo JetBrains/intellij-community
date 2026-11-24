@@ -130,7 +130,15 @@ jvm_library(
         ["src/test/resources/**/*"],
     ),
     visibility = ["//visibility:public"],
-    runtime_deps = ["//platform/main/intellij.platform.monolith.main:monolith-main"],
+    runtime_deps = [
+        # do not sort,
+        "//platform/main/intellij.platform.monolith.main:monolith-main",
+        "//aether-dependency-resolver/plugin",
+        "//platform/structure-view-impl/plugin",
+        "//xml/plugin",
+        "//platform/testRunner/plugin",
+        "//community-resources:customization",
+    ],
     deps = [
         # do not sort,
         "@lib//:kotlin-stdlib",
@@ -161,7 +169,6 @@ jvm_library(
         "//libraries/mockito",
         "//java/java-impl-refactorings:impl-refactorings",
         "//tools/intellij.tools.ide.metrics.benchmark:ide-metrics-benchmark",
-        "//java/java-tests:tests_test_lib",
         "//java/java-frontback-psi-api:frontback-psi",
         "//platform/code-style-api:codeStyle",
         "//platform/util:util-ui",
@@ -176,6 +183,7 @@ jvm_library(
         "//java/java-impl-inspections:impl-inspections",
         "//platform/bazel-runfiles",
         "//platform/testFramework/junit5",
+        "//plugins/lombok/testFramework",
         "//libraries/assertj-core",
     ],
 )

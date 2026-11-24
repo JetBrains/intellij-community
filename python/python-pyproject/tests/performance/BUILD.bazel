@@ -35,7 +35,6 @@ jvm_library(
         "//json/plugin",
         "//plugins/yaml/plugin",
         "//xml/plugin",
-        "//python/python-pyproject:pyproject-tests_test_lib",
     ],
     deps = [
         # do not sort,

@@ -105,6 +105,10 @@ jvm_library(
         "//spellchecker/xml/backend",
         "//platform/main/intellij.platform.monolith.main:monolith-main",
         "//community-resources:customization",
+        "//plugins/grazie",
+        "//aether-dependency-resolver/plugin",
+        "//xml/relaxng",
+        "//xml/plugin",
     ],
     deps = [
         # do not sort,
@@ -120,7 +124,6 @@ jvm_library(
         "//spellchecker/xml",
         "//plugins/grazie/src:core",
         "//xml/xml-psi-api:psi",
-        "//xml/tests:tests_test_lib",
         "//platform/core-ui",
         "//tools/intellij.tools.ide.metrics.benchmark:ide-metrics-benchmark",
         "//platform/analysis-impl",

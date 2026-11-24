@@ -124,6 +124,10 @@ jvm_library(
         allow_empty = True,
     ),
     associates = ["//plugins/compose/intellij.compose.ide.plugin.resources:ide-plugin-resources"],
+    resource_strip_prefix = "testResources",
+    resources = glob(
+        ["testResources/**/*"],
+    ),
     visibility = ["//visibility:public"],
     runtime_deps = [
         # do not sort,
@@ -155,7 +159,6 @@ jvm_library(
         "//libraries/kotlin/test-junit:libraries-kotlin-test-junit",
         "//libraries/junit4",
         "//platform/testFramework",
-        "//platform/util:util-tests_test_lib",
         "//platform/platform-util-io:ide-util-io",
         "//plugins/compose/intellij.compose.ide.plugin.gradleTooling:ide-plugin-gradleTooling-rt",
         "//plugins/compose/intellij.compose.ide.plugin.shared:ide-plugin-shared",
@@ -166,7 +169,6 @@ jvm_library(
         "//plugins/kotlin/base/testFramework",
         "//plugins/kotlin/gradle/gradle-java/tests.shared:tests.shared_test_lib",
         "//plugins/gradle/testFramework",
-        "//platform/external-system-impl:externalSystem-tests_test_lib",
         "//platform/external-system-api/testFramework",
         "@lib//:kotlinc-kotlin-compiler-tests",
         "//libraries/kotlinx/coroutines/test",
@@ -190,7 +192,6 @@ jvm_library(
 ### auto-generated section `iml intellij.compose.ide.plugin.resources.tests` start
 jps_module(
     name = "intellij.compose.ide.plugin.resources.tests",
-    resources = False,
     target = "ide-plugin-resources-tests_test_lib",
 )
 ### auto-generated section `iml intellij.compose.ide.plugin.resources.tests` end

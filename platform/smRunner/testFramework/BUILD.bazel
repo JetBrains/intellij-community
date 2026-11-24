@@ -1,0 +1,60 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+
+### auto-generated section `build intellij.platform.smRunner.testFramework` start
+jvm_library(
+    name = "testFramework",
+    srcs = glob(
+        [
+            "src/**/*.kt",
+            "src/**/*.java",
+            "src/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    module_name = "intellij.platform.smRunner.testFramework",
+    visibility = ["//visibility:public"],
+    deps = [
+        # do not sort,
+        "//platform/analysis-api:analysis",
+        "//platform/util/concurrency",
+        "//platform/core-api:core",
+        "//platform/core-impl",
+        "//platform/editor-ui-api:editor-ui",
+        "//platform/execution-impl",
+        "//jps/model-api:model",
+        "//platform/projectModel-api:projectModel",
+        "//platform/testRunner",
+        "//platform/xdebugger-api:debugger",
+        "//platform/platform-impl:ide-impl",
+        "//platform/testFramework",
+        "//platform/lang-api:lang",
+        "//platform/core-ui",
+        "//platform/ide-core-impl",
+        "//platform/ide-core",
+        "//platform/platform-util-io:ide-util-io",
+        "//platform/util/jdom",
+        "//platform/util:util-ui",
+        "//platform/diff-api:diff",
+        "//platform/execution",
+        "//platform/consoleView",
+        "//platform/consoleView/impl",
+        "//platform/smRunner",
+        "//platform/testFramework/junit5",
+        "//libraries/junit6",
+        "//libraries/assertj-core",
+        "//libraries/hamcrest",
+        "//platform/platform-api:ide",
+        "//platform/util",
+        "//platform/util-rt",
+    ],
+)
+### auto-generated section `build intellij.platform.smRunner.testFramework` end
+
+### auto-generated section `iml intellij.platform.smRunner.testFramework` start
+jps_module(
+    name = "intellij.platform.smRunner.testFramework",
+    resources = False,
+    target = "testFramework",
+)
+### auto-generated section `iml intellij.platform.smRunner.testFramework` end

@@ -20,7 +20,6 @@ jvm_library(
         ["testResources/**/*"],
     ),
     visibility = ["//visibility:public"],
-    runtime_deps = ["//python/python-ruff/tests:tests_test_lib"],
     deps = [
         # do not sort,
         "@lib//:kotlin-stdlib",

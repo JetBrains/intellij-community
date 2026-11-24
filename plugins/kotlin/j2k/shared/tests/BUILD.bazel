@@ -75,7 +75,7 @@ jvm_library(
         "//libraries/junit4",
         "//plugins/kotlin/j2k/k2:kotlin-j2k",
         "//plugins/kotlin/base/psi",
-        "//plugins/lombok:lombok-tests_test_lib",
+        "//plugins/lombok/testFramework",
     ],
 )
 ### auto-generated section `build kotlin.j2k.shared.tests` end

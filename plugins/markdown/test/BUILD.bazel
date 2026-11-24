@@ -147,6 +147,8 @@ jvm_library(
         "//plugins/git4idea:vcs-git-backend-tests_test_lib",
         "//platform/productMode",
         "//plugins/markdown/test/testFramework",
+        "//plugins/grazie/src/test/testFramework",
+        "//platform/platform-tests/testFramework",
         "//platform/kernel/rpc.lite",
         "//platform/vcs-log/api:vcs-log",
     ],

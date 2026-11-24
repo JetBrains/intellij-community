@@ -1,0 +1,46 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+
+### auto-generated section `build intellij.gradle.tests.integration.main` start
+jvm_library(
+    name = "tests-integration-main_test_lib",
+    testonly = True,
+    srcs = glob(
+        [],
+        allow_empty = True,
+    ),
+    module_name = "intellij.gradle.tests.integration.main",
+    resource_strip_prefix = "testResources",
+    resources = glob(
+        ["testResources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    runtime_deps = [
+        # do not sort,
+        "//platform/bootstrap/coroutine",
+        "//plugins/gradle/codeInsight/groovy/backend/tests.integration:tests.integration_test_lib",
+        "//plugins/gradle/codeInsight/properties/backend/tests.integration:tests.integration_test_lib",
+        "//plugins/gradle/codeInsight/toml/backend/tests.integration:tests.integration_test_lib",
+        "//plugins/gradle/completion:completion-tests_test_lib",
+        "//plugins/gradle/completion/toml:gradle-completion-toml-tests_test_lib",
+        "//plugins/gradle/java/coverage/tests:tests_test_lib",
+        "//plugins/gradle/java/tests/integration:integration_test_lib",
+        "//plugins/gradle/java/tests/integration/eel:eel_test_lib",
+        "//plugins/gradle/java/tests/integration/service:service_test_lib",
+        "//plugins/gradle/jps-plugin:jps-tests_test_lib",
+        "//plugins/gradle/properties/tests/integration:integration_test_lib",
+        "//plugins/gradle/tests/integration:integration_test_lib",
+        "//plugins/gradle/tests/integration/eel:eel_test_lib",
+        "//plugins/gradle/tests/integration/service:service_test_lib",
+        "//plugins/gradle/tooling-extension-impl/tests/integration:integration_test_lib",
+        "//plugins/gradle/tooling-proxy:toolingProxy-tests_test_lib",
+    ],
+)
+### auto-generated section `build intellij.gradle.tests.integration.main` end
+
+### auto-generated section `iml intellij.gradle.tests.integration.main` start
+jps_module(
+    name = "intellij.gradle.tests.integration.main",
+    target = "tests-integration-main_test_lib",
+)
+### auto-generated section `iml intellij.gradle.tests.integration.main` end

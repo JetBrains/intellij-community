@@ -1,0 +1,37 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+
+### auto-generated section `build intellij.platform.ide.initialConfigImport.testFramework` start
+jvm_library(
+    name = "testFramework",
+    srcs = glob(
+        [
+            "src/**/*.kt",
+            "src/**/*.java",
+            "src/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    module_name = "intellij.platform.ide.initialConfigImport.testFramework",
+    visibility = ["//visibility:public"],
+    deps = [
+        # do not sort,
+        "@lib//:kotlin-stdlib",
+        "//libraries/junit4",
+        "//platform/core-api:core",
+        "//platform/platform-impl/initial-config-import",
+        "//platform/projectModel-api:projectModel",
+        "//platform/testFramework/extensions:testExtensions",
+        "//platform/testFramework",
+        "//platform/util",
+    ],
+)
+### auto-generated section `build intellij.platform.ide.initialConfigImport.testFramework` end
+
+### auto-generated section `iml intellij.platform.ide.initialConfigImport.testFramework` start
+jps_module(
+    name = "intellij.platform.ide.initialConfigImport.testFramework",
+    resources = False,
+    target = "testFramework",
+)
+### auto-generated section `iml intellij.platform.ide.initialConfigImport.testFramework` end

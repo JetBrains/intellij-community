@@ -209,6 +209,7 @@ jvm_library(
         "//platform/execution",
         "//libraries/junit4",
         "//libraries/junit6",
+        "//plugins/ide-features-trainer/testFramework",
         "//platform/scratch/plugin",
     ],
 )

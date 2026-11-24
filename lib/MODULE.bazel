@@ -2899,6 +2899,55 @@ http_file(
 )
 
 http_file(
+    name = "org_jetbrains_intellij_deps_languagetool-language-de-6_8_28_http",
+    downloaded_file_path = "language-de-6.8.28.jar",
+    sha256 = "ee051208d099b22bcea6557dcfd42e1b9a4c36e59c12eee5b84ba1800796561a",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/intellij/deps/languagetool/language-de/6.8.28/language-de-6.8.28.jar",
+)
+
+http_file(
+    name = "de_danielnaber-german-pos-dict-1_2_4_http",
+    downloaded_file_path = "german-pos-dict-1.2.4.jar",
+    sha256 = "56f0b00adb704cbc1e86776b45f6890efe90685ab370a34b5b299593cdcaae22",
+    url = "https://cache-redirector.jetbrains.com/maven-central/de/danielnaber/german-pos-dict/1.2.4/german-pos-dict-1.2.4.jar",
+)
+
+http_file(
+    name = "de_danielnaber-jwordsplitter-4_7_http",
+    downloaded_file_path = "jwordsplitter-4.7.jar",
+    sha256 = "0435e604abe8b4a0b27f568db9349fbe0546df286bbe62f667c9fd9663df71b2",
+    url = "https://cache-redirector.jetbrains.com/maven-central/de/danielnaber/jwordsplitter/4.7/jwordsplitter-4.7.jar",
+)
+
+http_file(
+    name = "org_jetbrains_intellij_deps_languagetool-language-de-6_8_28-sources_http",
+    downloaded_file_path = "language-de-6.8.28-sources.jar",
+    sha256 = "3cc46b7bd5ea3a8e53b7ec09cf5cba2006597a9ff452f18e299cca3518c1dae8",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/intellij/deps/languagetool/language-de/6.8.28/language-de-6.8.28-sources.jar",
+)
+
+http_file(
+    name = "de_danielnaber-jwordsplitter-4_7-sources_http",
+    downloaded_file_path = "jwordsplitter-4.7-sources.jar",
+    sha256 = "27c2e8977666a7e756eab1362e4ea080591e32fefb29887eee5128baf1479beb",
+    url = "https://cache-redirector.jetbrains.com/maven-central/de/danielnaber/jwordsplitter/4.7/jwordsplitter-4.7-sources.jar",
+)
+
+http_file(
+    name = "org_jetbrains_intellij_deps_languagetool-language-ru-6_8_28_http",
+    downloaded_file_path = "language-ru-6.8.28.jar",
+    sha256 = "345da3e518c89b9f875577fa85cb1f83d4bc218fe6d435dc6fdce89fbcfeef1f",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/intellij/deps/languagetool/language-ru/6.8.28/language-ru-6.8.28.jar",
+)
+
+http_file(
+    name = "org_jetbrains_intellij_deps_languagetool-language-ru-6_8_28-sources_http",
+    downloaded_file_path = "language-ru-6.8.28-sources.jar",
+    sha256 = "b0c71b8316331e0b7f90ea137948389d2993d0312dad3ae8d36095e268e684a5",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/intellij/deps/languagetool/language-ru/6.8.28/language-ru-6.8.28-sources.jar",
+)
+
+http_file(
     name = "ai_grazie_spell-hunspell-uk-0_9_9_http",
     downloaded_file_path = "hunspell-uk-0.9.9.jar",
     sha256 = "5fe6f2df75189e6d8d637c49774dd1de3efb5a34bc27d15c402de275654353a5",
@@ -2990,41 +3039,6 @@ http_file(
 )
 
 http_file(
-    name = "org_jetbrains_intellij_deps_languagetool-language-de-6_8_28_http",
-    downloaded_file_path = "language-de-6.8.28.jar",
-    sha256 = "ee051208d099b22bcea6557dcfd42e1b9a4c36e59c12eee5b84ba1800796561a",
-    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/intellij/deps/languagetool/language-de/6.8.28/language-de-6.8.28.jar",
-)
-
-http_file(
-    name = "de_danielnaber-german-pos-dict-1_2_4_http",
-    downloaded_file_path = "german-pos-dict-1.2.4.jar",
-    sha256 = "56f0b00adb704cbc1e86776b45f6890efe90685ab370a34b5b299593cdcaae22",
-    url = "https://cache-redirector.jetbrains.com/maven-central/de/danielnaber/german-pos-dict/1.2.4/german-pos-dict-1.2.4.jar",
-)
-
-http_file(
-    name = "de_danielnaber-jwordsplitter-4_7_http",
-    downloaded_file_path = "jwordsplitter-4.7.jar",
-    sha256 = "0435e604abe8b4a0b27f568db9349fbe0546df286bbe62f667c9fd9663df71b2",
-    url = "https://cache-redirector.jetbrains.com/maven-central/de/danielnaber/jwordsplitter/4.7/jwordsplitter-4.7.jar",
-)
-
-http_file(
-    name = "org_jetbrains_intellij_deps_languagetool-language-de-6_8_28-sources_http",
-    downloaded_file_path = "language-de-6.8.28-sources.jar",
-    sha256 = "3cc46b7bd5ea3a8e53b7ec09cf5cba2006597a9ff452f18e299cca3518c1dae8",
-    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/intellij/deps/languagetool/language-de/6.8.28/language-de-6.8.28-sources.jar",
-)
-
-http_file(
-    name = "de_danielnaber-jwordsplitter-4_7-sources_http",
-    downloaded_file_path = "jwordsplitter-4.7-sources.jar",
-    sha256 = "27c2e8977666a7e756eab1362e4ea080591e32fefb29887eee5128baf1479beb",
-    url = "https://cache-redirector.jetbrains.com/maven-central/de/danielnaber/jwordsplitter/4.7/jwordsplitter-4.7-sources.jar",
-)
-
-http_file(
     name = "org_jetbrains_intellij_deps_languagetool-language-it-6_8_28_http",
     downloaded_file_path = "language-it-6.8.28.jar",
     sha256 = "2b0a95d5e518e4d03936431405333a7d42bb11b1cee32d6aaab38a020eb5d580",
@@ -3050,20 +3064,6 @@ http_file(
     downloaded_file_path = "language-pt-6.8.28-sources.jar",
     sha256 = "570e0a2d6b1a00a5ddba9d80c24cfecf06d4d5526e8dcdb2a525e953eb8dd809",
     url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/intellij/deps/languagetool/language-pt/6.8.28/language-pt-6.8.28-sources.jar",
-)
-
-http_file(
-    name = "org_jetbrains_intellij_deps_languagetool-language-ru-6_8_28_http",
-    downloaded_file_path = "language-ru-6.8.28.jar",
-    sha256 = "345da3e518c89b9f875577fa85cb1f83d4bc218fe6d435dc6fdce89fbcfeef1f",
-    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/intellij/deps/languagetool/language-ru/6.8.28/language-ru-6.8.28.jar",
-)
-
-http_file(
-    name = "org_jetbrains_intellij_deps_languagetool-language-ru-6_8_28-sources_http",
-    downloaded_file_path = "language-ru-6.8.28-sources.jar",
-    sha256 = "b0c71b8316331e0b7f90ea137948389d2993d0312dad3ae8d36095e268e684a5",
-    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/intellij/deps/languagetool/language-ru/6.8.28/language-ru-6.8.28-sources.jar",
 )
 
 http_file(

@@ -36,7 +36,12 @@ jvm_library(
     ),
     module_name = "intellij.kotlin.codeInsight.inspections.tests",
     visibility = ["//visibility:public"],
-    runtime_deps = ["//plugins/kotlin:kotlin-plugin-community-main"],
+    runtime_deps = [
+        # do not sort,
+        "//plugins/kotlin:kotlin-plugin-community-main",
+        "//plugins/grazie",
+        "//platform/todo/plugin",
+    ],
     deps = [
         # do not sort,
         "//platform/core-api:core",

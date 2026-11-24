@@ -35,7 +35,6 @@ jvm_library(
         "//xml/plugin",
         "//json/plugin",
         "//plugins/yaml/plugin",
-        "//plugins/IntelliLang/tests:tests_test_lib",
     ],
     deps = [
         # do not sort,

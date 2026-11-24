@@ -31,7 +31,6 @@ jvm_library(
         "//libraries/kotlin/test:libraries-kotlinTest",
         "//platform/testFramework",
         "//platform/testFramework/junit5",
-        "//platform/platform-tests:tests_test_lib",
     ],
     deps = [
         # do not sort,
@@ -54,7 +53,6 @@ jvm_library(
         "//platform/testFramework/junit5",
         "//platform/backend/workspace",
         "//java/java-frontback-impl:frontback-impl",
-        "//platform/platform-tests:tests_test_lib",
         "//tools/intellij.tools.ide.metrics.benchmark:ide-metrics-benchmark",
         "//java/testFramework/shared",
         "//platform/syntax/syntax-psi:psi",
@@ -69,6 +67,7 @@ jvm_library(
         "//jps/model-api:model",
         "//libraries/junit4",
         "//platform/testFramework/junit5/codeInsight",
+        "//platform/platform-tests/testFramework",
         "//libraries/junit6",
     ],
 )

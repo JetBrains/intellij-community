@@ -89,6 +89,7 @@ jvm_library(
         "//platform/statistics",
         "//json/networknt.wrapper",
         "//libraries/junit6",
+        "//json/backend/tests/testFramework",
     ],
 )
 ### auto-generated section `build intellij.json.tests` end

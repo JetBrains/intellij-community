@@ -1,0 +1,37 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+
+### auto-generated section `build intellij.gradle.toolingExtension.testFramework` start
+jvm_library(
+    name = "testFramework",
+    srcs = glob(
+        [
+            "src/**/*.kt",
+            "src/**/*.java",
+            "src/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    kotlinc_opts = "@community//:k8",
+    module_name = "intellij.gradle.toolingExtension.testFramework",
+    resource_strip_prefix = "resources",
+    resources = glob(
+        ["resources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    deps = [
+        # do not sort,
+        "@lib//:kotlin-stdlib",
+        "//libraries/jetbrains/annotations",
+        "//plugins/gradle/tooling-extension-api:toolingExtension",
+        "//libraries/gradle",
+    ],
+)
+### auto-generated section `build intellij.gradle.toolingExtension.testFramework` end
+
+### auto-generated section `iml intellij.gradle.toolingExtension.testFramework` start
+jps_module(
+    name = "intellij.gradle.toolingExtension.testFramework",
+    target = "testFramework",
+)
+### auto-generated section `iml intellij.gradle.toolingExtension.testFramework` end

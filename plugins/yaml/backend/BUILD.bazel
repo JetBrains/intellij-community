@@ -173,6 +173,7 @@ jvm_library(
         "//platform/testFramework/junit5",
         "//platform/testFramework/junit5/codeInsight",
         "//libraries/junit6",
+        "//json/backend/tests/testFramework",
     ],
 )
 ### auto-generated section `build intellij.yaml.backend.tests` end

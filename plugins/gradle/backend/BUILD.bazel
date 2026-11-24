@@ -102,6 +102,7 @@ jvm_library(
         "//libraries/kotlinx/coroutines/core",
         "//libraries/mockito",
         "//libraries/mockito-kotlin",
+        "//plugins/gradle/testFramework",
         "//libraries/junit6",
     ],
 )

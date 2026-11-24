@@ -7,6 +7,11 @@ jvm_provided_library(
     lib = "//libraries/junit4",
 )
 
+jvm_provided_library(
+    name = "libraries_junit6_provided",
+    lib = "//libraries/junit6",
+)
+
 jvm_library(
     name = "testFramework",
     srcs = glob(
@@ -39,8 +44,13 @@ jvm_library(
         "//platform/testFramework",
         "//platform/util",
         "//platform/util-rt",
+        "//platform/platform-util-io:ide-util-io",
+        "//platform/consoleView",
+        "//platform/consoleView/impl",
+        "//platform/testFramework/junit5",
         "//platform/util:util-ui",
         ":libraries_junit4_provided",
+        ":libraries_junit6_provided",
     ],
 )
 ### auto-generated section `build intellij.platform.execution.testFramework` end

@@ -103,6 +103,9 @@ jvm_library(
         "//java/java-backend:backend",
         "//platform/main/intellij.platform.monolith.main:monolith-main",
         "//community-resources:customization",
+        "//platform/testRunner/plugin",
+        "//platform/vcs/plugin",
+        "//xml/plugin",
     ],
     deps = [
         # do not sort,
@@ -111,11 +114,11 @@ jvm_library(
         "//platform/core-api:core",
         "//plugins/ide-features-trainer:featuresTrainer",
         "//platform/testFramework",
-        "//plugins/ide-features-trainer:featuresTrainer-tests_test_lib",
         "//platform/testFramework/junit5/codeInsight",
         "//platform/testFramework/junit5",
         "//libraries/junit6",
         "//platform/bazel-runfiles",
+        "//plugins/ide-features-trainer/testFramework",
         "//platform/scratch/plugin",
     ],
 )

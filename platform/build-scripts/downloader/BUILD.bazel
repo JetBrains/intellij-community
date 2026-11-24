@@ -84,6 +84,7 @@ jvm_library(
         "//libraries/junit6",
         "//libraries/assertj-core",
         "//libraries/zstd-jni",
+        "//platform/build-scripts/testFramework",
         "@lib//:slf4j-api",
     ],
 )

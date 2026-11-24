@@ -53,6 +53,7 @@ jvm_library(
         "//platform/testFramework/teamCity",
         "//platform/platform-impl:ide-impl",
         "//platform/util/jdom",
+        "//tools/intellij.tools.ide.starter/testSrc/testFramework",
         "//platform/projectModel-api:projectModel",
     ],
 )

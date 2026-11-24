@@ -3671,7 +3671,7 @@ copy_file(
 )
 
 jvm_import(
-    name = "grazie-tests-ai-grazie-spell-hunspell-de",
+    name = "grazie-test_framework-ai-grazie-spell-hunspell-de",
     jar = "@ai_grazie_spell-hunspell-de-0_9_9_http//file",
     visibility = ["//visibility:public"],
 )
@@ -3685,8 +3685,75 @@ copy_file(
 )
 
 jvm_import(
-    name = "grazie-tests-ai-grazie-spell-hunspell-ru",
+    name = "grazie-test_framework-ai-grazie-spell-hunspell-ru",
     jar = "@ai_grazie_spell-hunspell-ru-0_9_9_http//file",
+    visibility = ["//visibility:public"],
+)
+
+copy_file(
+    name = "org.jetbrains.intellij.deps.languagetool/language-de-6.8.28.jar_copy",
+    src = "@org_jetbrains_intellij_deps_languagetool-language-de-6_8_28_http//file",
+    out = "org.jetbrains.intellij.deps.languagetool/language-de-6.8.28.jar",
+    allow_symlink = True,
+    visibility = ["//visibility:public"],
+)
+
+copy_file(
+    name = "de.danielnaber/german-pos-dict-1.2.4.jar_copy",
+    src = "@de_danielnaber-german-pos-dict-1_2_4_http//file",
+    out = "de.danielnaber/german-pos-dict-1.2.4.jar",
+    allow_symlink = True,
+    visibility = ["//visibility:public"],
+)
+
+copy_file(
+    name = "de.danielnaber/jwordsplitter-4.7.jar_copy",
+    src = "@de_danielnaber-jwordsplitter-4_7_http//file",
+    out = "de.danielnaber/jwordsplitter-4.7.jar",
+    allow_symlink = True,
+    visibility = ["//visibility:public"],
+)
+
+java_library(
+    name = "grazie-test_framework-org-jetbrains-intellij-deps-languagetool-language-de",
+    visibility = ["//visibility:public"],
+    exports = [
+        # do not sort,
+        ":org_jetbrains_intellij_deps_languagetool-language-de-6_8_28_http_import",
+        ":de_danielnaber-german-pos-dict-1_2_4_http_import",
+        ":de_danielnaber-jwordsplitter-4_7_http_import",
+    ],
+)
+
+jvm_import(
+    name = "org_jetbrains_intellij_deps_languagetool-language-de-6_8_28_http_import",
+    jar = "@org_jetbrains_intellij_deps_languagetool-language-de-6_8_28_http//file",
+    source_jar = "@org_jetbrains_intellij_deps_languagetool-language-de-6_8_28-sources_http//file",
+)
+
+jvm_import(
+    name = "de_danielnaber-german-pos-dict-1_2_4_http_import",
+    jar = "@de_danielnaber-german-pos-dict-1_2_4_http//file",
+)
+
+jvm_import(
+    name = "de_danielnaber-jwordsplitter-4_7_http_import",
+    jar = "@de_danielnaber-jwordsplitter-4_7_http//file",
+    source_jar = "@de_danielnaber-jwordsplitter-4_7-sources_http//file",
+)
+
+copy_file(
+    name = "org.jetbrains.intellij.deps.languagetool/language-ru-6.8.28.jar_copy",
+    src = "@org_jetbrains_intellij_deps_languagetool-language-ru-6_8_28_http//file",
+    out = "org.jetbrains.intellij.deps.languagetool/language-ru-6.8.28.jar",
+    allow_symlink = True,
+    visibility = ["//visibility:public"],
+)
+
+jvm_import(
+    name = "grazie-test_framework-org-jetbrains-intellij-deps-languagetool-language-ru",
+    jar = "@org_jetbrains_intellij_deps_languagetool-language-ru-6_8_28_http//file",
+    source_jar = "@org_jetbrains_intellij_deps_languagetool-language-ru-6_8_28-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
@@ -3832,58 +3899,6 @@ jvm_import(
 )
 
 copy_file(
-    name = "org.jetbrains.intellij.deps.languagetool/language-de-6.8.28.jar_copy",
-    src = "@org_jetbrains_intellij_deps_languagetool-language-de-6_8_28_http//file",
-    out = "org.jetbrains.intellij.deps.languagetool/language-de-6.8.28.jar",
-    allow_symlink = True,
-    visibility = ["//visibility:public"],
-)
-
-copy_file(
-    name = "de.danielnaber/german-pos-dict-1.2.4.jar_copy",
-    src = "@de_danielnaber-german-pos-dict-1_2_4_http//file",
-    out = "de.danielnaber/german-pos-dict-1.2.4.jar",
-    allow_symlink = True,
-    visibility = ["//visibility:public"],
-)
-
-copy_file(
-    name = "de.danielnaber/jwordsplitter-4.7.jar_copy",
-    src = "@de_danielnaber-jwordsplitter-4_7_http//file",
-    out = "de.danielnaber/jwordsplitter-4.7.jar",
-    allow_symlink = True,
-    visibility = ["//visibility:public"],
-)
-
-java_library(
-    name = "grazie-tests-org-jetbrains-intellij-deps-languagetool-language-de",
-    visibility = ["//visibility:public"],
-    exports = [
-        # do not sort,
-        ":org_jetbrains_intellij_deps_languagetool-language-de-6_8_28_http_import",
-        ":de_danielnaber-german-pos-dict-1_2_4_http_import",
-        ":de_danielnaber-jwordsplitter-4_7_http_import",
-    ],
-)
-
-jvm_import(
-    name = "org_jetbrains_intellij_deps_languagetool-language-de-6_8_28_http_import",
-    jar = "@org_jetbrains_intellij_deps_languagetool-language-de-6_8_28_http//file",
-    source_jar = "@org_jetbrains_intellij_deps_languagetool-language-de-6_8_28-sources_http//file",
-)
-
-jvm_import(
-    name = "de_danielnaber-german-pos-dict-1_2_4_http_import",
-    jar = "@de_danielnaber-german-pos-dict-1_2_4_http//file",
-)
-
-jvm_import(
-    name = "de_danielnaber-jwordsplitter-4_7_http_import",
-    jar = "@de_danielnaber-jwordsplitter-4_7_http//file",
-    source_jar = "@de_danielnaber-jwordsplitter-4_7-sources_http//file",
-)
-
-copy_file(
     name = "org.jetbrains.intellij.deps.languagetool/language-it-6.8.28.jar_copy",
     src = "@org_jetbrains_intellij_deps_languagetool-language-it-6_8_28_http//file",
     out = "org.jetbrains.intellij.deps.languagetool/language-it-6.8.28.jar",
@@ -3910,21 +3925,6 @@ jvm_import(
     name = "grazie-tests-org-jetbrains-intellij-deps-languagetool-language-pt",
     jar = "@org_jetbrains_intellij_deps_languagetool-language-pt-6_8_28_http//file",
     source_jar = "@org_jetbrains_intellij_deps_languagetool-language-pt-6_8_28-sources_http//file",
-    visibility = ["//visibility:public"],
-)
-
-copy_file(
-    name = "org.jetbrains.intellij.deps.languagetool/language-ru-6.8.28.jar_copy",
-    src = "@org_jetbrains_intellij_deps_languagetool-language-ru-6_8_28_http//file",
-    out = "org.jetbrains.intellij.deps.languagetool/language-ru-6.8.28.jar",
-    allow_symlink = True,
-    visibility = ["//visibility:public"],
-)
-
-jvm_import(
-    name = "grazie-tests-org-jetbrains-intellij-deps-languagetool-language-ru",
-    jar = "@org_jetbrains_intellij_deps_languagetool-language-ru-6_8_28_http//file",
-    source_jar = "@org_jetbrains_intellij_deps_languagetool-language-ru-6_8_28-sources_http//file",
     visibility = ["//visibility:public"],
 )
 

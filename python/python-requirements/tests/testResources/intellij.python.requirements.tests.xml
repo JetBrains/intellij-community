@@ -12,7 +12,6 @@
     <module name="intellij.python.community.junit5Tests.framework"/>
     <module name="intellij.python.requirements.backend"/>
     <module name="intellij.python.requirements.common"/>
-    <module name="intellij.python.test.env.junit5"/>
   </dependencies>
   <!-- endregion -->
 </idea-plugin>

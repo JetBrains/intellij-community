@@ -28,6 +28,10 @@ jvm_library(
         # do not sort,
         "//platform/main/intellij.platform.monolith.main:monolith-main",
         "//community-resources:customization",
+        "//aether-dependency-resolver/plugin",
+        "//platform/structure-view-impl/plugin",
+        "//platform/testRunner/plugin",
+        "//xml/plugin",
     ],
     deps = [
         # do not sort,
@@ -35,7 +39,6 @@ jvm_library(
         "//java/testFramework",
         "//java/terminal/backend",
         "//platform/core-api:core",
-        "//platform/platform-tests:tests_test_lib",
         "//platform/testFramework",
         "//java/execution/impl",
         "//plugins/terminal/completion",

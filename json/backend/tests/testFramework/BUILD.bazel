@@ -1,0 +1,69 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+
+### auto-generated section `build intellij.json.testFramework` start
+jvm_library(
+    name = "testFramework",
+    srcs = glob(
+        [
+            "src/**/*.kt",
+            "src/**/*.java",
+            "src/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    module_name = "intellij.json.testFramework",
+    visibility = ["//visibility:public"],
+    deps = [
+        # do not sort,
+        "@lib//:kotlin-stdlib",
+        "//platform/analysis-api:analysis",
+        "//platform/code-style-api:codeStyle",
+        "//platform/core-api:core",
+        "//platform/lang-api:lang",
+        "//platform/core-ui",
+        "//platform/editor-ui-api:editor-ui",
+        "//platform/indexing-api:indexing",
+        "//jps/model-api:model",
+        "//platform/projectModel-api:projectModel",
+        "//platform/testFramework",
+        "//json/backend",
+        "//platform/lang-impl",
+        "//libraries/kotlinx/coroutines/core",
+        "//libraries/assertj-core",
+        "//platform/ide-core-impl",
+        "//platform/ide-core",
+        "//libraries/kotlin/reflect",
+        "//platform/syntax/syntax-psi:psi",
+        "//json/syntax",
+        "//platform/syntax/syntax-util:util",
+        "//platform/core-impl",
+        "//platform/testFramework/junit5",
+        "//platform/util/jdom",
+        "//platform/util:util-ui",
+        "//platform/structure-view-impl:structureView",
+        "//libraries/fastutil",
+        "//libraries/kotlinx/collections-immutable:libraries-kotlinx-collections-immutable",
+        "//platform/statistics",
+        "//json/networknt.wrapper",
+        "//libraries/junit6",
+        "//json",
+        "//platform/extensions",
+        "//platform/platform-api:ide",
+        "//platform/platform-impl:ide-impl",
+        "//platform/testFramework/common",
+        "//platform/util",
+        "//platform/util/base",
+        "//platform/util/base/multiplatform",
+        "//platform/util-rt",
+    ],
+)
+### auto-generated section `build intellij.json.testFramework` end
+
+### auto-generated section `iml intellij.json.testFramework` start
+jps_module(
+    name = "intellij.json.testFramework",
+    resources = False,
+    target = "testFramework",
+)
+### auto-generated section `iml intellij.json.testFramework` end

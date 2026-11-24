@@ -20,7 +20,6 @@ jvm_library(
         ["testResources/**/*"],
     ),
     visibility = ["//visibility:public"],
-    runtime_deps = ["//python/python-features-trainer:featuresTrainer-tests_test_lib"],
     deps = [
         # do not sort,
         "@lib//:kotlin-stdlib",
@@ -45,7 +44,6 @@ jvm_library(
         "//python/pluginCore:community-plugin",
         "//python/python-test-env/junit5:junit5_test_lib",
         "//python/python-test-env/common:common_test_lib",
-        "//plugins/ide-features-trainer:featuresTrainer-tests_test_lib",
         "//platform/testFramework/junit5/codeInsight",
         "//libraries/junit6",
         "//libraries/junit6-params",

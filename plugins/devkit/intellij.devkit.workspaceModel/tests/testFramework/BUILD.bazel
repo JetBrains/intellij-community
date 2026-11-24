@@ -1,0 +1,59 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+
+### auto-generated section `build intellij.devkit.workspaceModel.testFramework` start
+jvm_library(
+    name = "testFramework",
+    srcs = glob(
+        [
+            "src/**/*.kt",
+            "src/**/*.java",
+            "src/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    module_name = "intellij.devkit.workspaceModel.testFramework",
+    visibility = ["//visibility:public"],
+    deps = [
+        # do not sort,
+        "@lib//:kotlin-stdlib",
+        "//platform/analysis-api:analysis",
+        "//platform/core-api:core",
+        "//platform/projectModel-api:projectModel",
+        "//platform/testFramework",
+        "//java/testFramework",
+        "//plugins/devkit/intellij.devkit.workspaceModel:workspaceModel",
+        "//platform/workspace/storage",
+        "//plugins/kotlin/test-framework",
+        "//platform/workspace/jps",
+        "//platform/backend/workspace",
+        "//plugins/kotlin/base/facet",
+        "//platform/testFramework/junit5",
+        "//plugins/kotlin/tests-common:common-testFramework",
+        "//platform/ide-core",
+        "//plugins/editorconfig/backend",
+        "//plugins/copyright",
+        "//platform/workspace/jps/tests/testFramework",
+        "//platform/core-impl",
+        "//libraries/kotlinx/coroutines/core",
+        "//libraries/rd/core",
+        "//libraries/rd/framework",
+        "//libraries/kotlinc/kotlin-scripting-common:libraries-kotlinc-kotlin-scripting-common",
+        "//libraries/junit4",
+        "//libraries/junit6-params",
+        "//libraries/junit6",
+        "//jps/model-serialization",
+        "//plugins/kotlin/jps/util/runtime",
+        "//libraries/kotlinc/kotlin-compiler-common:libraries-kotlinc-kotlin-compiler-common",
+        "@lib//:studio-platform-provided",
+    ],
+)
+### auto-generated section `build intellij.devkit.workspaceModel.testFramework` end
+
+### auto-generated section `iml intellij.devkit.workspaceModel.testFramework` start
+jps_module(
+    name = "intellij.devkit.workspaceModel.testFramework",
+    resources = False,
+    target = "testFramework",
+)
+### auto-generated section `iml intellij.devkit.workspaceModel.testFramework` end

@@ -1,0 +1,92 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@community//build:tests-options.bzl", "jps_test")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//build:bazel_targets_json.bzl", "BAZEL_TARGETS_JSON_COMMUNITY")
+load("//build:compiler-options.bzl", "create_kotlinc_options")
+
+jps_test(
+    name = "tests_test",
+    timeout = "moderate",
+    data = [BAZEL_TARGETS_JSON_COMMUNITY],
+    jvm_flags = ["-Dintellij.build.bazel.targets.json.file=$(rlocationpath %s)" % BAZEL_TARGETS_JSON_COMMUNITY],
+    tags = ["community-aggregator"],
+    runtime_deps = [":tests_test_lib"],
+)
+
+### skip generation section `test intellij.python.test.env.junit5.tests`
+
+### auto-generated section `build intellij.python.test.env.junit5.tests` start
+create_kotlinc_options(
+    name = "custom_tests",
+    warn = "error",
+    x_warning_level = ["DEPRECATION:warning"],
+)
+
+jvm_library(
+    name = "tests_test_lib",
+    testonly = True,
+    srcs = glob(
+        [
+            "testSrc/**/*.kt",
+            "testSrc/**/*.java",
+            "testSrc/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    associates = ["//python:python-community-impl"],
+    kotlinc_opts = ":custom_tests",
+    visibility = ["//visibility:public"],
+    exports = ["//python/python-test-env/core:core_test_lib"],
+    runtime_deps = ["//xml/plugin"],
+    deps = [
+        # do not sort,
+        "//libraries/jetbrains/annotations",
+        "//libraries/assertj-core",
+        "//python/python-test-env/core:core_test_lib",
+        "@lib//:kotlin-stdlib",
+        "//platform/util",
+        "//libraries/kotlinx/coroutines/core",
+        "//python/python-test-env/common:common_test_lib",
+        "//platform/testFramework/junit5",
+        "//python/openapi:community",
+        "//platform/projectModel-api:projectModel",
+        "//python/python-test-env/plain:plain_test_lib",
+        "//platform/core-api:core",
+        "//python/python-poetry/common",
+        "//python/python-poetry/backend",
+        "//python/pipenv",
+        "//python/conda",
+        "//python/python-uv/backend",
+        "//platform/eel",
+        "//platform/eel-provider",
+        "//python/python-sdk/backend",
+        "//python/python-pyproject:pyproject",
+        "//python/junit5Tests-framework:community-junit5Tests-framework_test_lib",
+        "//platform/execution",
+        "//python/python-test-env/conda:conda_test_lib",
+        "//python/python-venv:venv",
+        "//python/python-test-env/uv:uv_test_lib",
+        "//python/testFramework",
+        "//libraries/junit6",
+        "//platform/testFramework/common",
+        "//python/services/system-python",
+        "//python/python-pytools/backend",
+        "//plugins/jcef/plugin",
+        "//platform/testRunner/plugin",
+        "//platform/structure-view-impl/plugin",
+        "//platform/testFramework",
+        "//python/python-requirements/backend",
+        "//platform/testFramework/junit5/eel:testFramework-junit5-eel-tests_test_lib",
+        "//python/python-test-env/junit5:junit5_test_lib",
+        "//python/python-exec-service:community-execService",
+    ],
+)
+### auto-generated section `build intellij.python.test.env.junit5.tests` end
+
+### auto-generated section `iml intellij.python.test.env.junit5.tests` start
+jps_module(
+    name = "intellij.python.test.env.junit5.tests",
+    resources = False,
+    target = "tests_test_lib",
+)
+### auto-generated section `iml intellij.python.test.env.junit5.tests` end

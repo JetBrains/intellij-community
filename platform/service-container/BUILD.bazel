@@ -90,6 +90,7 @@ jvm_library(
         "//libraries/kotlinx/coroutines/core",
         "//platform/instanceContainer",
         "//libraries/junit6",
+        "//platform/service-container/testFramework",
     ],
 )
 ### auto-generated section `build intellij.platform.serviceContainer.tests` end

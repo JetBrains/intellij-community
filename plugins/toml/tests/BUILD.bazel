@@ -62,6 +62,7 @@ jvm_library(
         "//platform/testFramework/junit5/codeInsight",
         "//libraries/junit6",
         "//libraries/junit4",
+        "//plugins/grazie/src/test/testFramework",
         "//platform/bazel-runfiles",
     ],
 )

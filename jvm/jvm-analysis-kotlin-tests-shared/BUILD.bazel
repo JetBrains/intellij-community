@@ -25,7 +25,6 @@ jvm_library(
     exports = [
         # do not sort,
         "//jvm/jvm-analysis-internal-testFramework:analysis-internal-testFramework",
-        "//java/java-tests:tests_test_lib",
         "//java/java-impl-inspections:impl-inspections",
         "//platform/testFramework/junit5",
         "//plugins/kotlin/base/plugin",
@@ -41,7 +40,6 @@ jvm_library(
         "//jps/model-api:model",
         "//platform/projectModel-api:projectModel",
         "//jvm/jvm-analysis-internal-testFramework:analysis-internal-testFramework",
-        "//java/java-tests:tests_test_lib",
         "//java/java-impl-inspections:impl-inspections",
         "//platform/testFramework/junit5",
         "//plugins/kotlin/base/plugin",

@@ -3,17 +3,6 @@ load("@community//build:tests-options.bzl", "jps_test")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 load("//build:compiler-options.bzl", "create_kotlinc_options")
 
-jps_test(
-    name = "community-junit5Tests-framework_test",
-    timeout = "moderate",
-    tags = [
-        "community-aggregator",
-        "community-aggregator-dirty",
-    ],
-    runtime_deps = [":community-junit5Tests-framework_test_lib"],
-)
-### skip generation section `test intellij.python.community.junit5Tests.framework`
-
 ### auto-generated section `build intellij.python.community.junit5Tests.framework` start
 create_kotlinc_options(
     name = "custom_community-junit5Tests-framework",
@@ -103,9 +92,24 @@ jvm_library(
         "//libraries/kotlin/reflect",
         "//platform/external-system-api:externalSystem",
         "//python/testFramework",
-        "//platform/testFramework/junit5/eel:testFramework-junit5-eel-tests_test_lib",
         "//python/common",
         "//python/python-pytools/common",
+        "//platform/testFramework/junit5/eel",
+        "//platform/lang-impl",
+        "//platform/foldings",
+        "//python/python-syntax:syntax",
+        "//python/classic",
+        "//platform/code-style-api:codeStyle",
+        "//platform/indexing-api:indexing",
+        "//platform/refactoring",
+        "//platform/usageView",
+        "//python/python-source-roots:sourceRoots",
+        "//python/testAssertions",
+        "//libraries/guava",
+        "//platform/lang-api:lang",
+        "//python/python-code-insight:codeInsight",
+        "//python/python-refactoring:refactoring",
+        "@lib//:easymock",
         "//python/python-sdk/common",
     ],
 )
@@ -117,3 +121,10 @@ jps_module(
     target = "community-junit5Tests-framework_test_lib",
 )
 ### auto-generated section `iml intellij.python.community.junit5Tests.framework` end
+
+### auto-generated section `test intellij.python.community.junit5Tests.framework` start
+jps_test(
+    name = "community-junit5Tests-framework_test",
+    runtime_deps = [":community-junit5Tests-framework_test_lib"],
+)
+### auto-generated section `test intellij.python.community.junit5Tests.framework` end

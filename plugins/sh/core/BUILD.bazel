@@ -112,6 +112,9 @@ jvm_library(
         "//plugins/sh/plugin:plugin-main",
         "//platform/main/intellij.platform.monolith.main:monolith-main",
         "//community-resources:customization",
+        "//plugins/grazie",
+        "//plugins/markdown/fenceInjection",
+        "//plugins/markdown/plugin",
         "//plugins/sh/terminal/frontend:sh-terminal-frontend-tests_test_lib",
     ],
     deps = [
@@ -126,7 +129,6 @@ jvm_library(
         "//plugins/sh/backend",
         "//spellchecker",
         "//plugins/grazie/src:core",
-        "//plugins/grazie/src/test:grazie-tests_test_lib",
         "//platform/testFramework",
         "//platform/testFramework/junit5",
         "//platform/testFramework/junit5/codeInsight",

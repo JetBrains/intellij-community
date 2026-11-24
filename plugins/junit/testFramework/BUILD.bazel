@@ -3,6 +3,11 @@ load("@rules_jvm//:jvm.bzl", "jvm_library", "jvm_provided_library")
 
 ### auto-generated section `build intellij.junit.testFramework` start
 jvm_provided_library(
+    name = "libraries_junit6_provided",
+    lib = "//libraries/junit6",
+)
+
+jvm_provided_library(
     name = "libraries_junit4_provided",
     lib = "//libraries/junit4",
 )
@@ -35,6 +40,21 @@ jvm_library(
         "//platform/testFramework",
         "//platform/projectModel-api:projectModel",
         "//platform/testFramework/junit5",
+        "//platform/execution",
+        "//platform/execution-impl",
+        "//java/execution/impl",
+        "//platform/platform-util-io:ide-util-io",
+        "//platform/ide-core",
+        "//platform/smRunner",
+        "//aether-dependency-resolver",
+        "//jps/model-serialization",
+        "//java/compiler/openapi:java-compiler",
+        "//platform/testRunner",
+        "//libraries/maven-resolver-provider",
+        "//platform/statistics",
+        "//platform/editor-ui-api:editor-ui",
+        "//platform/core-ui",
+        ":libraries_junit6_provided",
         ":libraries_junit4_provided",
     ],
 )

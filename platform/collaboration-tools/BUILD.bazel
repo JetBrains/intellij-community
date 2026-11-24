@@ -154,6 +154,7 @@ jvm_library(
         "//platform/testFramework/junit5",
         "//libraries/jackson3/jackson:libraries-jackson3",
         "//libraries/jackson3/databind",
+        "//platform/collaboration-tools/testFramework",
         "//libraries/jackson3/module-kotlin:libraries-jackson3-module-kotlin",
     ],
 )

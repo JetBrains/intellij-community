@@ -198,6 +198,7 @@ jvm_library(
         "//platform/testFramework/junit5",
         "//platform/testFramework/junit5/codeInsight",
         "//libraries/opentelemetry",
+        "//plugins/performanceTesting/core/testFramework",
     ],
 )
 ### auto-generated section `build intellij.performanceTesting.tests` end

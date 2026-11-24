@@ -33,7 +33,6 @@ jvm_library(
         "//RegExpSupport:regexp",
         "//xml/dom-impl",
         "//xml/plugin",
-        "//platform/testFramework:testFramework-tests_test_lib",
     ],
     deps = [
         # do not sort,

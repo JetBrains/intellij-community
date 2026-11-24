@@ -57,9 +57,9 @@ jvm_library(
         "//platform/lang-core",
         "//platform/projectModel-impl",
         "//platform/service-container",
-        "//platform/service-container:serviceContainer-tests_test_lib",
         "//platform/backend/observation",
         "//platform/testFramework",
+        "//platform/service-container/testFramework",
         "//platform/testFramework/junit5",
     ],
 )

@@ -1,0 +1,38 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+
+### auto-generated section `build intellij.kotlin.gradle.tests.main` start
+jvm_library(
+    name = "gradle-tests-main_test_lib",
+    testonly = True,
+    srcs = glob(
+        [],
+        allow_empty = True,
+    ),
+    module_name = "intellij.kotlin.gradle.tests.main",
+    resource_strip_prefix = "testResources",
+    resources = glob(
+        ["testResources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    runtime_deps = [
+        # do not sort,
+        "//platform/bootstrap/coroutine",
+        "//plugins/kotlin/compiler-reference-index/tests.k2/gradle:gradle_test_lib",
+        "//plugins/kotlin/gradle/gradle-java/k2:kotlin-gradle-java-tests_test_lib",
+        "//plugins/kotlin/gradle/scripting:kotlin-gradle-scripting-tests_test_lib",
+        "//plugins/kotlin/lombok/tests/gradle:gradle_test_lib",
+        "//plugins/kotlin/maven/tests:tests_test_lib",
+        "//plugins/kotlin/fir/tests/gradle:gradle_test_lib",
+        "//plugins/kotlin/gradle/gradle-java/tests.shared:kotlin-gradle-gradle-java-tests-shared-tests_test_lib",
+        "//plugins/kotlin/project-wizard/tests/gradle:gradle_test_lib",
+    ],
+)
+### auto-generated section `build intellij.kotlin.gradle.tests.main` end
+
+### auto-generated section `iml intellij.kotlin.gradle.tests.main` start
+jps_module(
+    name = "intellij.kotlin.gradle.tests.main",
+    target = "gradle-tests-main_test_lib",
+)
+### auto-generated section `iml intellij.kotlin.gradle.tests.main` end

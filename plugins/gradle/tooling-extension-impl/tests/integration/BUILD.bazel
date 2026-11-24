@@ -71,7 +71,6 @@ jvm_library(
         "//community-resources:customization",
         "//platform/main/intellij.platform.monolith.main:monolith-main",
         "//xml/plugin",
-        "//plugins/gradle/tooling-extension-impl:toolingExtension-tests_test_lib",
         "@lib//:gradle-tooling_extension-tests-integration-org-jeasy-easy-random-core-4-2-0",
     ],
 )

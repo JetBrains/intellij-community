@@ -10,6 +10,11 @@ create_kotlinc_options(
 )
 
 jvm_provided_library(
+    name = "libraries_junit6_provided",
+    lib = "//libraries/junit6",
+)
+
+jvm_provided_library(
     name = "libraries_junit4_provided",
     lib = "//libraries/junit4",
 )
@@ -62,6 +67,28 @@ jvm_library(
         "//python/python-requirements/backend",
         "//python/impl.helperLocator:community-helpersLocator",
         "//platform/util/jdom",
+        "//platform/code-style-api:codeStyle",
+        "//platform/util/concurrency",
+        "//platform/indexing-api:indexing",
+        "//platform/refactoring",
+        "//platform/usageView",
+        "//python/python-sdk/common",
+        "//python/python-source-roots:sourceRoots",
+        "//python/testAssertions",
+        "//plugins/toml/core",
+        "//libraries/guava",
+        "//platform/lang-api:lang",
+        "//python/python-code-insight:codeInsight",
+        "//python/python-testing-code-insight:testing-codeInsight",
+        "//libraries/mockito",
+        "//platform/testRunner",
+        "//platform/testFramework/junit5",
+        "//libraries/stream",
+        "//platform/progress/shared:ide-progress",
+        "//python/python-refactoring:refactoring",
+        "@lib//:easymock",
+        "//python/python-pytools/common",
+        ":libraries_junit6_provided",
         ":libraries_junit4_provided",
     ],
 )

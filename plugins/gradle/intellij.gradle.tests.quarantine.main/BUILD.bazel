@@ -1,0 +1,32 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+
+### auto-generated section `build intellij.gradle.tests.quarantine.main` start
+jvm_library(
+    name = "tests-quarantine-main_test_lib",
+    testonly = True,
+    srcs = glob(
+        [],
+        allow_empty = True,
+    ),
+    module_name = "intellij.gradle.tests.quarantine.main",
+    resource_strip_prefix = "testResources",
+    resources = glob(
+        ["testResources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    runtime_deps = [
+        # do not sort,
+        "//platform/bootstrap/coroutine",
+        "//plugins/gradle/java/tests/quarantine:quarantine_test_lib",
+        "//plugins/gradle/tests/quarantine:quarantine_test_lib",
+    ],
+)
+### auto-generated section `build intellij.gradle.tests.quarantine.main` end
+
+### auto-generated section `iml intellij.gradle.tests.quarantine.main` start
+jps_module(
+    name = "intellij.gradle.tests.quarantine.main",
+    target = "tests-quarantine-main_test_lib",
+)
+### auto-generated section `iml intellij.gradle.tests.quarantine.main` end

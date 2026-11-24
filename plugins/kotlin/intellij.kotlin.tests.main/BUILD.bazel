@@ -1,0 +1,70 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+
+### auto-generated section `build intellij.kotlin.tests.main` start
+jvm_library(
+    name = "tests-main_test_lib",
+    testonly = True,
+    srcs = glob(
+        [],
+        allow_empty = True,
+    ),
+    module_name = "intellij.kotlin.tests.main",
+    resource_strip_prefix = "testResources",
+    resources = glob(
+        ["testResources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    runtime_deps = [
+        # do not sort,
+        "//platform/bootstrap/coroutine",
+        "//plugins/kotlin/base/fir/analysis-api-platform:kotlin-analysis-platform-tests_test_lib",
+        "//plugins/kotlin/base/code-insight:kotlin-base-codeInsight-tests_test_lib",
+        "//plugins/kotlin/base/facet/tests:tests_test_lib",
+        "//plugins/kotlin/base/indices/tests:tests_test_lib",
+        "//plugins/kotlin/base/pluginTests:kotlin-base-plugin-tests_test_lib",
+        "//plugins/kotlin/base/scripting/scripting.main.kts:kotlin-base-scripting-main-kts-tests_test_lib",
+        "//plugins/kotlin/base/scripting/scripting.scratch:kotlin-base-scripting-scratch-tests_test_lib",
+        "//plugins/kotlin/base/scripting/scripting:kotlin-base-scripting-tests_test_lib",
+        "//plugins/kotlin/code-insight/fixes-k2/tests:tests_test_lib",
+        "//plugins/kotlin/code-insight/inspections-k2/tests:tests_test_lib",
+        "//plugins/kotlin/code-insight/intentions-k2/tests:tests_test_lib",
+        "//plugins/kotlin/code-insight/line-markers:kotlin-codeInsight-lineMarkers-tests_test_lib",
+        "//plugins/kotlin/code-insight/live-templates-k2:kotlin-codeInsight-liveTemplates-tests_test_lib",
+        "//plugins/kotlin/code-insight/postfix-templates:kotlin-codeInsight-postfixTemplates-tests_test_lib",
+        "//plugins/kotlin/code-insight/structural-search-k2/tests:tests_test_lib",
+        "//plugins/kotlin/code-insight/kotlin.code-insight.k2:kotlin-codeInsight-tests_test_lib",
+        "//plugins/kotlin/compiler-plugins/parcelize/tests/k2:kotlin-compilerPlugins-parcelize-tests_test_lib",
+        "//plugins/kotlin/compiler-plugins/compiler-plugin-support/tests:tests_test_lib",
+        "//plugins/kotlin/compiler-reference-index/tests.k2:kotlin-compilerReferenceIndex-tests_test_lib",
+        "//plugins/kotlin/ml-completion/tests:tests_test_lib",
+        "//plugins/kotlin/copyright/fir-tests:kotlin-copyright-tests_test_lib",
+        "//plugins/kotlin/coverage/tests:tests_test_lib",
+        "//plugins/kotlin/gradle/code-insight-groovy/tests.k2:kotlin-gradle-codeInsight-groovy-tests_test_lib",
+        "//plugins/kotlin/grazie/intellij.kotlin.grazie.tests:kotlin-grazie-tests_test_lib",
+        "//plugins/kotlin/highlighting/highlighting-k2:kotlin-highlighting-tests_test_lib",
+        "//plugins/kotlin/i18n/tests:tests_test_lib",
+        "//plugins/kotlin/injection/k2/tests:tests_test_lib",
+        "//plugins/kotlin/j2k/k2/tests:tests_test_lib",
+        "//plugins/kotlin/lombok/tests:tests_test_lib",
+        "//plugins/kotlin/navigation/tests:tests_test_lib",
+        "//plugins/kotlin/base/fir/project-structure:kotlin-projectStructure-tests_test_lib",
+        "//plugins/kotlin/project-wizard/core:kotlin-projectWizard-core-tests_test_lib",
+        "//plugins/kotlin/refactorings/rename.k2:kotlin-refactorings-rename-tests_test_lib",
+        "//plugins/kotlin/refactorings/kotlin.refactorings.tests.k2:kotlin-refactorings-tests_test_lib",
+        "//plugins/kotlin/kotlin.searching/kotlin.searching.test.k2:test_test_lib",
+        "//plugins/kotlin/uast/uast-kotlin-idea-fir/tests:tests_test_lib",
+        "//plugins/kotlin/uast/uast-kotlin-fir/tests:tests_test_lib",
+        "//plugins/kotlin/fir/tests:tests_test_lib",
+        "//plugins/kotlin/project-wizard/tests:tests_test_lib",
+        "//plugins/kotlin/util/test-generator-fir:test-generator-fir_test_lib",
+    ],
+)
+### auto-generated section `build intellij.kotlin.tests.main` end
+
+### auto-generated section `iml intellij.kotlin.tests.main` start
+jps_module(
+    name = "intellij.kotlin.tests.main",
+    target = "tests-main_test_lib",
+)
+### auto-generated section `iml intellij.kotlin.tests.main` end

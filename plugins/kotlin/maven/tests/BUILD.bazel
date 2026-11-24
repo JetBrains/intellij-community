@@ -27,6 +27,8 @@ jvm_library(
         "//plugins/kotlin/compiler-plugins/kotlinx-serialization/maven",
         "//plugins/kotlin/compiler-plugins/kotlin-dataframe/maven",
         "//platform/main/intellij.platform.monolith.main:monolith-main",
+        "//community-resources:customization",
+        "//platform/structuralsearch/plugin",
     ],
     deps = [
         # do not sort,
@@ -78,6 +80,7 @@ jvm_library(
         "//platform/testFramework/junit5",
         "//plugins/kotlin/code-insight/inspections-k2:kotlin-codeInsight-inspections",
         "//plugins/kotlin/code-insight/api",
+        "//plugins/kotlin/maven/tests-shared:kotlin-maven-tests-shared_test_lib",
         "//platform/scratch/plugin",
     ],
 )

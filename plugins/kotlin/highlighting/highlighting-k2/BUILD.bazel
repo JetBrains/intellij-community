@@ -157,6 +157,8 @@ jvm_library(
         "//plugins/kotlin:kotlin-plugin-community-main",
         "//plugins/gradle/plugin",
         "//platform/main/intellij.platform.monolith.main:monolith-main",
+        "//community-resources:customization",
+        "//platform/todo/plugin",
     ],
     deps = [
         # do not sort,

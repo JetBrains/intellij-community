@@ -44,7 +44,8 @@ jvm_library(
         "//platform/testRunner/plugin",
         "//platform/todo/plugin",
         "//plugins/properties/plugin",
-        "//java/compiler/tests/exploratory:exploratory_test_lib",
+        "//platform/main/intellij.platform.monolith.main:monolith-main",
+        "//community-resources:customization",
     ],
     deps = [
         # do not sort,
@@ -89,7 +90,6 @@ jvm_library(
         "//platform/execution",
         "//platform/testFramework/junit5",
         "//platform/testFramework/junit5/eel",
-        "//platform/testFramework/junit5/eel:testFramework-junit5-eel-tests_test_lib",
         "//libraries/junit6",
         "//libraries/junit6-params",
         "//platform/bazel-runfiles",
@@ -137,7 +137,6 @@ jvm_library(
         "//jps/model-serialization:model-serialization-tests_test_lib",
         "//jps/model-impl:model-tests_test_lib",
         "//plugins/IntelliLang/tests/compiler:compiler_test_lib",
-        "//plugins/IntelliLang/tests:tests_test_lib",
     ],
 )
 ### auto-generated section `build intellij.java.compiler.tests.main` end

@@ -99,6 +99,8 @@ jvm_library(
         "//libraries/junit6",
         "//build/tasks:tasks-tests_test_lib",
         "@lib//:platform-images-build-tests-pngencoder",
+        "//build/tasks/testFramework",
+        "//platform/build-scripts/icons/testFramework",
     ],
 )
 ### auto-generated section `build intellij.platform.images.build.tests` end

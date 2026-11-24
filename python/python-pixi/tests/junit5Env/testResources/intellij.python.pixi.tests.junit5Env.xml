@@ -33,7 +33,6 @@
     <module name="intellij.python.pixi.common"/>
     <module name="intellij.python.pixi.frontend"/>
     <module name="intellij.python.pixi.test.env"/>
-    <module name="intellij.python.pixi.tests"/>
     <module name="intellij.python.pyproject"/>
     <module name="intellij.python.pytools.backend"/>
     <module name="intellij.python.pytools.common"/>

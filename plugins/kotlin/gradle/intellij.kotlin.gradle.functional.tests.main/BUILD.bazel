@@ -1,0 +1,33 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+
+### auto-generated section `build intellij.kotlin.gradle.functional.tests.main` start
+jvm_library(
+    name = "kotlin-gradle-functional-tests-main_test_lib",
+    testonly = True,
+    srcs = glob(
+        [],
+        allow_empty = True,
+    ),
+    module_name = "intellij.kotlin.gradle.functional.tests.main",
+    resource_strip_prefix = "testResources",
+    resources = glob(
+        ["testResources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    runtime_deps = [
+        # do not sort,
+        "//platform/bootstrap/coroutine",
+        "//plugins/kotlin/gradle/gradle/tests:tests_test_lib",
+        "//plugins/kotlin/gradle/gradle-tooling/tests:tests_test_lib",
+        "//plugins/kotlin/gradle/gradle-java/tests.shared/functional:functional_test_lib",
+    ],
+)
+### auto-generated section `build intellij.kotlin.gradle.functional.tests.main` end
+
+### auto-generated section `iml intellij.kotlin.gradle.functional.tests.main` start
+jps_module(
+    name = "intellij.kotlin.gradle.functional.tests.main",
+    target = "kotlin-gradle-functional-tests-main_test_lib",
+)
+### auto-generated section `iml intellij.kotlin.gradle.functional.tests.main` end

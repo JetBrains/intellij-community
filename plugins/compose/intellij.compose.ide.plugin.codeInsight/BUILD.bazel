@@ -154,6 +154,10 @@ jvm_library(
     ),
     associates = ["//plugins/compose/intellij.compose.ide.plugin.codeInsight:ide-plugin-codeInsight"],
     kotlinc_opts = ":custom_ide-plugin-codeInsight-tests",
+    resource_strip_prefix = "testResources",
+    resources = glob(
+        ["testResources/**/*"],
+    ),
     visibility = ["//visibility:public"],
     runtime_deps = ["//plugins/kotlin:kotlin-plugin-community-main"],
     deps = [
@@ -181,7 +185,6 @@ jvm_library(
         "//libraries/kotlin/test-assertions-core-jvm:libraries-kotlinTestAssertionsCoreJvm",
         "//plugins/kotlin/gradle/gradle-java/tests.shared:tests.shared_test_lib",
         "//plugins/gradle/testFramework",
-        "//platform/external-system-impl:externalSystem-tests_test_lib",
         "//platform/analysis-api:analysis",
         "//platform/projectModel-api:projectModel",
         "//platform/util/jdom",
@@ -203,6 +206,7 @@ jvm_library(
         "//platform/analysis-impl",
         "//libraries/kotlin/test:libraries-kotlinTest",
         "//libraries/kotlinc/compose-compiler-plugin:libraries-kotlinc-compose-compiler-plugin",
+        "//platform/lang-api:lang",
         "//platform/scratch/plugin",
     ],
 )
@@ -211,7 +215,6 @@ jvm_library(
 ### auto-generated section `iml intellij.compose.ide.plugin.codeInsight.tests` start
 jps_module(
     name = "intellij.compose.ide.plugin.codeInsight.tests",
-    resources = False,
     target = "ide-plugin-codeInsight-tests_test_lib",
 )
 ### auto-generated section `iml intellij.compose.ide.plugin.codeInsight.tests` end

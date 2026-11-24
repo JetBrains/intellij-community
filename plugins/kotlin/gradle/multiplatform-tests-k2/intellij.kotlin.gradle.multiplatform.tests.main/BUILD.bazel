@@ -1,0 +1,32 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+
+### auto-generated section `build intellij.kotlin.gradle.multiplatform.tests.main` start
+jvm_library(
+    name = "kotlin-gradle-multiplatform-tests-main_test_lib",
+    testonly = True,
+    srcs = glob(
+        [],
+        allow_empty = True,
+    ),
+    module_name = "intellij.kotlin.gradle.multiplatform.tests.main",
+    resource_strip_prefix = "testResources",
+    resources = glob(
+        ["testResources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    runtime_deps = [
+        # do not sort,
+        "//platform/bootstrap/coroutine",
+        "//plugins/kotlin/gradle/multiplatform-tests-k2:kotlin-gradle-multiplatform-tests_test_lib",
+        "//plugins/kotlin/gradle/multiplatform-tests-k2/k2:k2_test_lib",
+    ],
+)
+### auto-generated section `build intellij.kotlin.gradle.multiplatform.tests.main` end
+
+### auto-generated section `iml intellij.kotlin.gradle.multiplatform.tests.main` start
+jps_module(
+    name = "intellij.kotlin.gradle.multiplatform.tests.main",
+    target = "kotlin-gradle-multiplatform-tests-main_test_lib",
+)
+### auto-generated section `iml intellij.kotlin.gradle.multiplatform.tests.main` end

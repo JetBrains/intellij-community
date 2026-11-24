@@ -35,7 +35,6 @@ jvm_library(
         "//platform/testFramework",
         "//plugins/kotlin/fir/tests:tests_test_lib",
         "//plugins/kotlin/base/plugin",
-        "//plugins/grazie/src/test:grazie-tests_test_lib",
         "//plugins/kotlin/base/testFramework",
         "//platform/core-api:core",
         "//platform/core-impl",
@@ -45,6 +44,8 @@ jvm_library(
         "//platform/testFramework/junit5/codeInsight",
         "//libraries/junit6",
         "//platform/projectModel-api:projectModel",
+        "//plugins/grazie/src/test/testFramework",
+        "//plugins/grazie/src:core",
         "//platform/scratch/plugin",
     ],
 )

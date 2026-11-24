@@ -1,0 +1,36 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+
+### auto-generated section `build intellij.platform.ide.impl.wsl.testFramework` start
+jvm_library(
+    name = "testFramework",
+    srcs = glob(
+        [
+            "src/**/*.kt",
+            "src/**/*.java",
+            "src/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    module_name = "intellij.platform.ide.impl.wsl.testFramework",
+    visibility = ["//visibility:public"],
+    deps = [
+        # do not sort,
+        "@lib//:kotlin-stdlib",
+        "//libraries/junit4",
+        "//libraries/kotlinx/coroutines/core",
+        "//platform/platform-impl:ide-impl",
+        "//platform/platform-impl/eel:ide-impl-wsl",
+        "//platform/testFramework",
+        "//platform/util",
+    ],
+)
+### auto-generated section `build intellij.platform.ide.impl.wsl.testFramework` end
+
+### auto-generated section `iml intellij.platform.ide.impl.wsl.testFramework` start
+jps_module(
+    name = "intellij.platform.ide.impl.wsl.testFramework",
+    resources = False,
+    target = "testFramework",
+)
+### auto-generated section `iml intellij.platform.ide.impl.wsl.testFramework` end

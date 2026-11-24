@@ -29,6 +29,7 @@ jvm_library(
         "//xml/plugin",
         "//platform/main/intellij.platform.monolith.main:monolith-main",
         "//community-resources:customization",
+        "//xml/relaxng",
     ],
     deps = [
         # do not sort,
@@ -61,7 +62,6 @@ jvm_library(
         "//plugins/ant",
         "//plugins/xpath",
         "//xml/dom-impl",
-        "//platform/platform-tests:tests_test_lib",
         "//platform/ide-core-impl",
         "//platform/ide-core",
         "//libraries/xml-resolver",
@@ -108,7 +108,6 @@ jvm_library(
         "//plugins/IntelliLang/backend",
         "//platform/testFramework/junit5",
         "//platform/testFramework/junit5/codeInsight",
-        "//xml/tests:tests_test_lib",
     ],
 )
 ### auto-generated section `build intellij.xml.tests.js` end

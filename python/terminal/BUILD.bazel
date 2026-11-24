@@ -52,7 +52,6 @@ jvm_library(
         "//python/python-test-env/junit5:junit5_test_lib",
         "//python/python-pyproject:pyproject",
         "//platform/testFramework/junit5/eel",
-        "//platform/testFramework/junit5/eel:testFramework-junit5-eel-tests_test_lib",
         "//python/services/system-python",
     ],
 )

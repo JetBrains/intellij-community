@@ -20,7 +20,6 @@ jvm_library(
         # do not sort,
         "//plugins/junit/testFramework",
         "//platform/testFramework/junit5",
-        "//plugins/junit/java-tests:java-tests_test_lib",
     ],
     runtime_deps = ["//plugins/kotlin:kotlin-plugin-community-main"],
     deps = [
@@ -41,7 +40,6 @@ jvm_library(
         "//jvm/jvm-analysis-testFramework:analysis-testFramework",
         "//plugins/kotlin/test-framework",
         "//plugins/kotlin/base/testFramework",
-        "//plugins/junit/java-tests:java-tests_test_lib",
         "//plugins/kotlin/base/plugin",
         "//plugins/kotlin/base/pluginTestFramework:kotlin-base-plugin-testFramework",
         "//java/java-syntax:syntax",

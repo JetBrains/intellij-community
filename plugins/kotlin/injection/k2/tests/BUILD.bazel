@@ -61,6 +61,7 @@ jvm_library(
         "//plugins/markdown/fenceInjection",
         "//plugins/markdown/core/frontend",
         "//json/plugin",
+        "//xml/relaxng",
         "//plugins/yaml/plugin",
     ],
     deps = [

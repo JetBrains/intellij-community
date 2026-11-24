@@ -1,0 +1,73 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+
+### auto-generated section `build intellij.xml.dom.testFramework` start
+jvm_library(
+    name = "testFramework",
+    srcs = glob(
+        [
+            "src/**/*.kt",
+            "src/**/*.java",
+            "src/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    module_name = "intellij.xml.dom.testFramework",
+    resource_strip_prefix = "resources",
+    resources = glob(
+        ["resources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    deps = [
+        # do not sort,
+        "@lib//:kotlin-stdlib",
+        "//platform/analysis-api:analysis",
+        "//platform/core-api:core",
+        "//platform/lang-core",
+        "//platform/lang-api:lang",
+        "//platform/core-ui",
+        "//platform/core-impl",
+        "//platform/editor-ui-api:editor-ui",
+        "//platform/indexing-api:indexing",
+        "//platform/structure-view-impl:structureView",
+        "//xml/dom-impl",
+        "//xml/impl",
+        "//java/testFramework",
+        "//java/java-psi-impl:psi-impl",
+        "//java/java-psi-api:psi",
+        "//platform/testFramework",
+        "//java/java-impl:impl",
+        "//libraries/assertj-core",
+        "//java/openapi:java",
+        "//xml/xml-psi-api:psi",
+        "//xml/xml-parser:parser",
+        "//platform/libraries/cglib",
+        "//xml/xml-analysis-api:analysis",
+        "//libraries/kotlinx/collections-immutable:libraries-kotlinx-collections-immutable",
+        "//platform/code-style-api:codeStyle",
+        "//platform/util-ex",
+        "//platform/util/xmlDom",
+        "//platform/statistics",
+        "//platform/testFramework/junit5",
+        "//platform/testFramework/junit5/codeInsight",
+        "//libraries/junit6",
+        "//java/java-syntax:syntax",
+        "//libraries/kotlinx/coroutines/core",
+        "//platform/projectModel-api:projectModel",
+        "//platform/util:util-ui",
+        "//platform/ide-core-impl",
+        "//platform/util",
+        "//platform/util/base",
+        "//platform/util-rt",
+        "//xml/dom-openapi:dom",
+    ],
+)
+### auto-generated section `build intellij.xml.dom.testFramework` end
+
+### auto-generated section `iml intellij.xml.dom.testFramework` start
+jps_module(
+    name = "intellij.xml.dom.testFramework",
+    descriptors = ["resources/intellij.xml.dom.testFramework.xml"],
+    target = "testFramework",
+)
+### auto-generated section `iml intellij.xml.dom.testFramework` end

@@ -29,7 +29,13 @@ jvm_library(
     ),
     module_name = "intellij.kotlin.compilerPlugins.parcelize.tests",
     visibility = ["//visibility:public"],
-    runtime_deps = ["//plugins/kotlin:kotlin-plugin-community-main"],
+    runtime_deps = [
+        # do not sort,
+        "//plugins/kotlin:kotlin-plugin-community-main",
+        "//community-resources:customization",
+        "//platform/main/intellij.platform.monolith.main:monolith-main",
+        "//platform/structuralsearch/plugin",
+    ],
     deps = [
         # do not sort,
         "//libraries/kotlinc/kotlin-compiler-common:libraries-kotlinc-kotlin-compiler-common",
@@ -39,7 +45,6 @@ jvm_library(
         "//libraries/kotlinc/parcelize-compiler-plugin:libraries-kotlinc-parcelize-compiler-plugin",
         "//platform/core-api:core",
         "//platform/core-impl",
-        "//plugins/kotlin/code-insight/inspections-k2/tests:tests_test_lib",
         "//platform/testFramework",
         "//plugins/kotlin/compiler-plugins/parcelize/k2:kotlin-compilerPlugins-parcelize",
         "//plugins/kotlin/test-framework",

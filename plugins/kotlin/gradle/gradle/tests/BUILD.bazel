@@ -21,6 +21,11 @@ jvm_library(
     ),
     visibility = ["//visibility:public"],
     exports = ["//libraries/kotlin/tooling-core:libraries-kotlin-tooling-core"],
+    runtime_deps = [
+        # do not sort,
+        "//community-resources:customization",
+        "//platform/main/intellij.platform.monolith.main:monolith-main",
+    ],
     deps = [
         # do not sort,
         "@lib//:kotlin-stdlib",
@@ -55,7 +60,6 @@ jvm_library(
         "//plugins/kotlin/test-framework",
         "//plugins/gradle/java",
         "//libraries/kotlin/reflect",
-        "//plugins/gradle/java:java-tests_test_lib",
         "//plugins/kotlin/native",
         "//plugins/gradle/tooling-extension-impl:toolingExtension-impl",
         "//libraries/kotlinx/coroutines/core",

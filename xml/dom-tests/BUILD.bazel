@@ -84,6 +84,7 @@ jvm_library(
         "//java/java-syntax:syntax",
         "//libraries/kotlinx/coroutines/core",
         "//platform/projectModel-api:projectModel",
+        "//xml/dom-tests/testFramework",
         "//platform/util:util-ui",
     ],
 )

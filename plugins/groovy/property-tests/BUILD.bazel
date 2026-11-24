@@ -39,7 +39,6 @@ jvm_library(
     ],
     deps = [
         # do not sort,
-        "//plugins/groovy:groovy-tests_test_lib",
         "//platform/analysis-api:analysis",
         "//platform/code-style-api:codeStyle",
         "//platform/util/concurrency",
@@ -97,7 +96,6 @@ jvm_library(
         "//platform/external-system-api:externalSystem",
         "//RegExpSupport:regexp",
         "//platform/external-system-impl:externalSystem-impl",
-        "//platform/lang-impl:lang-tests_test_lib",
         "//libraries/protobuf",
         "//platform/core-ui",
         "//libraries/fastutil",
@@ -127,6 +125,7 @@ jvm_library(
         "//plugins/groovy-live-templates",
         "//platform/statistics",
         "//libraries/junit6",
+        "//plugins/groovy/testFramework",
         "//platform/testFramework/junit5",
     ],
 )

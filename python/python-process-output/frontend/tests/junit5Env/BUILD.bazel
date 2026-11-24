@@ -41,7 +41,6 @@ jvm_library(
         "//json/plugin",
         "//plugins/yaml/plugin",
         "//xml/plugin",
-        "//python/python-process-output/frontend:python-processOutput-frontend-tests_test_lib",
     ],
     deps = [
         # do not sort,

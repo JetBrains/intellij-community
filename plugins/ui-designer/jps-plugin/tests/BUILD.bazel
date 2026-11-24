@@ -52,6 +52,8 @@ jvm_library(
         "//platform/bazel-runfiles",
         "//jps/model-serialization:model-serialization-tests_test_lib",
         "//platform/util/base",
+        "//jps/jps-builders/testFramework",
+        "//jps/model-test-framework:model-testFramework",
         "//libraries/junit6",
     ],
 )

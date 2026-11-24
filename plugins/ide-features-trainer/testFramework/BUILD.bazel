@@ -1,0 +1,40 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+
+### auto-generated section `build intellij.featuresTrainer.testFramework` start
+jvm_library(
+    name = "testFramework",
+    srcs = glob(
+        [
+            "src/**/*.kt",
+            "src/**/*.java",
+            "src/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    module_name = "intellij.featuresTrainer.testFramework",
+    resource_strip_prefix = "resources",
+    resources = glob(
+        ["resources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    deps = [
+        # do not sort,
+        "@lib//:kotlin-stdlib",
+        "//platform/core-api:core",
+        "//platform/lang-api:lang",
+        "//platform/testFramework",
+        "//platform/testFramework/junit5",
+        "//plugins/ide-features-trainer:featuresTrainer",
+        "//libraries/junit6",
+    ],
+)
+### auto-generated section `build intellij.featuresTrainer.testFramework` end
+
+### auto-generated section `iml intellij.featuresTrainer.testFramework` start
+jps_module(
+    name = "intellij.featuresTrainer.testFramework",
+    descriptors = ["resources/intellij.featuresTrainer.testFramework.xml"],
+    target = "testFramework",
+)
+### auto-generated section `iml intellij.featuresTrainer.testFramework` end

@@ -82,8 +82,8 @@ jvm_library(
         "//jps/model-api:model",
         "@lib//:gradle-jps-tests-ant",
         "//platform/testFramework",
-        "//jps/jps-builders:build-tests_test_lib",
         "//plugins/gradle/jps-plugin:jps",
+        "//jps/jps-builders/testFramework",
         "//libraries/junit6",
     ],
 )

@@ -1,4 +1,5 @@
 load("@community//build:jps_module.bzl", "jps_module")
+load("@community//build:tests-options.bzl", "jps_test")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 
 ### auto-generated section `build intellij.kotlin.tests` start
@@ -6,14 +7,14 @@ jvm_library(
     name = "tests_test_lib",
     testonly = True,
     srcs = glob(
-        [],
+        [
+            "testSrc/**/*.kt",
+            "testSrc/**/*.java",
+            "testSrc/**/*.form",
+        ],
         allow_empty = True,
     ),
     module_name = "intellij.kotlin.tests",
-    resource_strip_prefix = "testResources",
-    resources = glob(
-        ["testResources/**/*"],
-    ),
     visibility = ["//visibility:public"],
     runtime_deps = [
         # do not sort,
@@ -131,6 +132,8 @@ jvm_library(
         "//plugins/kotlin/fir/tests/gradle:gradle_test_lib",
         "//plugins/kotlin/gradle/gradle-java/tests.shared/functional:functional_test_lib",
         "//plugins/kotlin/project-wizard/tests/gradle:gradle_test_lib",
+        "//plugins/kotlin/maven/tests-shared:kotlin-maven-tests-shared_test_lib",
+        "//plugins/kotlin/project-wizard/tests-shared:kotlin-project-wizard-tests-shared_test_lib",
         "//plugins/kotlin/jvm-debugger/testFramework",
     ],
 )
@@ -139,6 +142,14 @@ jvm_library(
 ### auto-generated section `iml intellij.kotlin.tests` start
 jps_module(
     name = "intellij.kotlin.tests",
+    resources = False,
     target = "tests_test_lib",
 )
 ### auto-generated section `iml intellij.kotlin.tests` end
+
+### auto-generated section `test intellij.kotlin.tests` start
+jps_test(
+    name = "tests_test",
+    runtime_deps = [":tests_test_lib"],
+)
+### auto-generated section `test intellij.kotlin.tests` end

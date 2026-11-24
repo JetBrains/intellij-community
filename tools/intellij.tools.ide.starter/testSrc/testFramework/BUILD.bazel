@@ -1,0 +1,47 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+
+### auto-generated section `build intellij.tools.ide.starter.testFramework` start
+jvm_library(
+    name = "testFramework",
+    srcs = glob(
+        [
+            "src/**/*.kt",
+            "src/**/*.java",
+            "src/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    module_name = "intellij.tools.ide.starter.testFramework",
+    visibility = ["//visibility:public"],
+    deps = [
+        # do not sort,
+        "@lib//:kotlin-stdlib",
+        "//libraries/kotlinx/coroutines/core",
+        "//libraries/kotlin/reflect",
+        "//libraries/kodein-di-jvm",
+        "//libraries/junit6",
+        "//tools/intellij.tools.ide.starter:ide-starter",
+        "//platform/core-api:core",
+        "//platform/util",
+        "//platform/testFramework/common",
+        "//tools/intellij.tools.ide.util.common:ide-util-common",
+        "//tools/intellij.tools.ide.starter.product.idea.ultimate:ide-starter-product-idea-ultimate",
+        "//tools/intellij.tools.ide.starter.product.goland:ide-starter-product-goland",
+        "//libraries/kotlin/test-assertions-core-jvm:libraries-kotlinTestAssertionsCoreJvm",
+        "//platform/testFramework/teamCity",
+        "//platform/platform-impl:ide-impl",
+        "//platform/util/jdom",
+        "//platform/projectModel-api:projectModel",
+        "//plugins/performanceTesting/commands-model:tools-ide-performanceTesting-commands",
+    ],
+)
+### auto-generated section `build intellij.tools.ide.starter.testFramework` end
+
+### auto-generated section `iml intellij.tools.ide.starter.testFramework` start
+jps_module(
+    name = "intellij.tools.ide.starter.testFramework",
+    resources = False,
+    target = "testFramework",
+)
+### auto-generated section `iml intellij.tools.ide.starter.testFramework` end

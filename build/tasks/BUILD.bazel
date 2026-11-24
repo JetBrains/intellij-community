@@ -110,6 +110,7 @@ jvm_library(
         "//platform/util/base",
         "//libraries/hash4j",
         "@community//build:zip",
+        "//build/tasks/testFramework",
         "//libraries/junit6-params",
     ],
 )

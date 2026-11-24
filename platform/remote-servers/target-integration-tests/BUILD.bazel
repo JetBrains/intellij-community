@@ -41,12 +41,12 @@ jvm_library(
         "//java/java-psi-api:psi",
         "//platform/smRunner",
         "//plugins/junit",
-        "//java/java-tests:tests_test_lib",
         "//platform/util/jdom",
         "//platform/util-ex",
         "//platform/execution",
         "//platform/consoleView",
         "//platform/ide-core",
+        "//plugins/junit/testFramework",
         "//platform/testRunner",
     ],
 )

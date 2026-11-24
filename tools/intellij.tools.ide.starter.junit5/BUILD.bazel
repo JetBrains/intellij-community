@@ -112,7 +112,7 @@ jvm_library(
         "//platform/testFramework/teamCity",
         "//platform/testFramework/teamCity/bazelReporter",
         "//libraries/teamcity/service-messages:libraries-teamcity-service-messages",
-        "//tools/intellij.tools.ide.starter/testSrc:tools-ide-starter-tests_test_lib",
+        "//tools/intellij.tools.ide.starter/testSrc/testFramework",
     ],
 )
 ### auto-generated section `build intellij.tools.ide.starter.junit5.tests` end

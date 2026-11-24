@@ -37,8 +37,7 @@ jvm_library(
         "//libraries/junit4",
         "//platform/util/xmlDom",
         "//libraries/junit6",
-        "//build/tasks:tasks-tests_test_lib",
-        "//platform/build-scripts/icons:images-build-tests_test_lib",
+        "//platform/build-scripts/icons/testFramework",
         "@lib//:platform-images-build-tests-smoke-pngencoder",
     ],
 )

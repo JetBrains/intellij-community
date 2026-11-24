@@ -162,6 +162,7 @@ jvm_library(
         "//platform/structure-view-impl/plugin",
         "//xml/plugin",
         "//aether-dependency-resolver/plugin",
+        "//platform/configuration-store-impl/testFramework",
         "//platform/testRunner/plugin",
         "//libraries/byte-buddy",
     ],

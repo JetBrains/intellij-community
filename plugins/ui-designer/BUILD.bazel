@@ -244,6 +244,8 @@ jvm_library(
         "//platform/structuralsearch/plugin",
         "//xml/plugin",
         "//aether-dependency-resolver/plugin",
+        "//java/compiler/testFramework",
+        "//jps/jps-builders/testFramework",
         "//platform/vcs/plugin",
     ],
 )

@@ -136,6 +136,8 @@ jvm_library(
         "//plugins/kotlin/refactorings/rename.k2:kotlin-refactorings-rename",
         "//plugins/groovy-scripting",
         "//platform/main/intellij.platform.monolith.main:monolith-main",
+        "//plugins/groovy",
+        "//community-resources:customization",
     ],
     deps = [
         # do not sort,

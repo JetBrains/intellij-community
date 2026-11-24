@@ -13,7 +13,6 @@
     <module name="intellij.platform.projectModel"/>
     <module name="intellij.platform.util.ui"/>
     <module name="intellij.python.processOutput.frontend"/>
-    <module name="intellij.python.processOutput.frontend.tests"/>
     <module name="intellij.python.test.env.junit5"/>
   </dependencies>
   <!-- endregion -->

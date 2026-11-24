@@ -35,7 +35,6 @@ jvm_library(
         "//community-resources:customization",
         "//json/plugin",
         "//plugins/yaml/plugin",
-        "//plugins/yaml/backend:backend-tests_test_lib",
     ],
     deps = [
         # do not sort,
@@ -56,7 +55,6 @@ jvm_library(
         "//plugins/grazie/src:core",
         "//platform/platform-impl:ide-impl",
         "//json/backend",
-        "//json/backend/tests:tests_test_lib",
         "//platform/indexing-impl",
         "//platform/editor-ui-ex:editor-ex",
         "//platform/ide-core-impl",

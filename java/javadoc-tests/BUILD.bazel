@@ -43,7 +43,6 @@ jvm_library(
         "//java/testFramework",
         "//java/java-impl:impl",
         "//platform/platform-api:ide",
-        "//platform/platform-tests:tests_test_lib",
         "//java/java-indexing-api:indexing",
         "@lib//:easymock",
         "@lib//:kotlin-stdlib",

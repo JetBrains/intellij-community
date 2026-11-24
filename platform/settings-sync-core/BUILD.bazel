@@ -138,7 +138,6 @@ jvm_library(
         "//platform/vcs-impl",
         "//libraries/assertj-core",
         "//platform/pluginSystem/testFramework",
-        "//platform/platform-tests:tests_test_lib",
         "//platform/lang-api:lang",
         "//libraries/junit4",
         "//libraries/junit6",

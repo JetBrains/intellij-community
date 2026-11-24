@@ -126,6 +126,7 @@ jvm_library(
         "//platform/testRunner/plugin",
         "//plugins/IntelliLang/backend",
         "//platform/testFramework/junit5",
+        "//platform/platform-tests/testFramework",
         "//platform/testFramework/junit5/codeInsight",
     ],
 )

@@ -269,6 +269,7 @@ jvm_library(
         "//python/python-sdk/backend",
         "//platform/testFramework/core",
         "//libraries/kotlinx/collections-immutable:libraries-kotlinx-collections-immutable",
+        "//python/testFramework",
         "//platform/testFramework/common",
     ],
 )
@@ -598,10 +599,6 @@ jvm_library(
     ),
     associates = ["//python:python-community-impl"],
     kotlinc_opts = ":custom_python-community-tests",
-    resource_strip_prefix = "testResources",
-    resources = glob(
-        ["testResources/**/*"],
-    ),
     visibility = ["//visibility:public"],
     runtime_deps = [
         # do not sort,
@@ -771,6 +768,7 @@ jvm_library(
         "//python/python-poetry/backend",
         "//python/python-requirements/backend",
         "//platform/scratch/plugin",
+        "//platform/smRunner/testFramework",
         "//python/python-packaging:packaging",
     ],
 )
@@ -779,6 +777,7 @@ jvm_library(
 ### auto-generated section `iml intellij.python.community.tests` start
 jps_module(
     name = "intellij.python.community.tests",
+    resources = False,
     target = "python-community-tests_test_lib",
 )
 ### auto-generated section `iml intellij.python.community.tests` end

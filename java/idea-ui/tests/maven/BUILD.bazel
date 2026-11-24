@@ -23,6 +23,7 @@ jvm_library(
         "//spellchecker/xml/backend",
         "//platform/main/intellij.platform.monolith.main:monolith-main",
         "//community-resources:customization",
+        "//xml/plugin",
     ],
     deps = [
         # do not sort,
@@ -42,7 +43,6 @@ jvm_library(
         "//platform/lang-core",
         "//platform/lang-api:lang",
         "//platform/projectModel-api:projectModel",
-        "//platform/platform-tests:tests_test_lib",
         "//platform/core-ui",
         "//platform/core-impl",
         "//java/compiler/openapi:java-compiler",
@@ -80,7 +80,6 @@ jvm_library(
         "//spellchecker/xml",
         "//platform/vcs/plugin",
         "//plugins/maven/jps",
-        "//java/idea-ui:ui-tests_test_lib",
     ],
 )
 ### auto-generated section `build intellij.java.ui.tests.maven` end

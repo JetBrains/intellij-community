@@ -21,6 +21,8 @@ jvm_library(
         "//plugins/kotlin:kotlin-plugin-community-main",
         "//platform/execution.serviceView/plugin",
         "//platform/main/intellij.platform.monolith.main:monolith-main",
+        "//community-resources:customization",
+        "//platform/structuralsearch/plugin",
     ],
     deps = [
         # do not sort,
@@ -41,7 +43,6 @@ jvm_library(
         "//platform/projectModel-api:projectModel",
         "//plugins/kotlin/base/testFramework",
         "//plugins/kotlin/base/analysis",
-        "//platform/external-system-impl:externalSystem-tests_test_lib",
         "//java/testFramework",
         "//plugins/gradle/testFramework",
         "//plugins/kotlin/frontend-independent",
@@ -56,7 +57,6 @@ jvm_library(
         "//plugins/kotlin/test-framework",
         "//plugins/gradle",
         "//plugins/kotlin/base/plugin",
-        "//plugins/gradle/java:java-tests_test_lib",
         "//platform/testFramework",
         "//platform/testFramework/junit5",
         "//plugins/kotlin/project-wizard/gradle",
@@ -69,7 +69,6 @@ jvm_library(
         "//plugins/kotlin/project-wizard/maven",
         "//plugins/maven/model",
         "//plugins/maven",
-        "//plugins/maven/src/test:maven-tests_test_lib",
         "//plugins/kotlin/gradle/gradle-java/tests.shared:tests.shared_test_lib",
         "//plugins/kotlin/project-configuration",
         "//plugins/kotlin/base/project-structure",
@@ -92,7 +91,8 @@ jvm_library(
         "//libraries/junit6",
         "//libraries/junit6-params",
         "//platform/scratch/plugin",
-        "//plugins/kotlin/project-wizard/tests:tests_test_lib",
+        "//plugins/gradle/java/testFramework",
+        "//plugins/kotlin/project-wizard/tests-shared:kotlin-project-wizard-tests-shared_test_lib",
     ],
 )
 ### auto-generated section `build kotlin.project-wizard.tests.gradle` end

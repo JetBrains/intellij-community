@@ -26,7 +26,6 @@
     <module name="intellij.python.pytools.common"/>
     <module name="intellij.python.sdk.common"/>
     <module name="intellij.python.sdk.frontend"/>
-    <module name="intellij.python.test.env.junit5"/>
   </dependencies>
   <!-- endregion -->
 </idea-plugin>

@@ -15,7 +15,7 @@
     <module name="intellij.platform.projectModel"/>
     <module name="intellij.platform.testFramework.common"/>
     <module name="intellij.platform.testFramework.junit5"/>
-    <module name="intellij.platform.testFramework.junit5.eel.tests"/>
+    <module name="intellij.platform.testFramework.junit5.eel"/>
     <module name="intellij.platform.util.ex"/>
     <module name="intellij.python.community"/>
     <module name="intellij.python.community.common"/>

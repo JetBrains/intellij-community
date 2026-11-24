@@ -77,7 +77,6 @@ jvm_library(
         "//platform/editor-ui-api:editor-ui",
         "//platform/core-ui",
         "//python/python-requirements/common",
-        "//python/python-pyproject:pyproject-tests_test_lib",
     ],
 )
 ### auto-generated section `build intellij.python.pyproject.tests.junit5Env` end

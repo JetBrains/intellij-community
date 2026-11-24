@@ -24,7 +24,10 @@ jvm_library(
         # do not sort,
         "//platform/testRunner/plugin",
         "//platform/main/intellij.platform.monolith.main:monolith-main",
-        "//plugins/junit_rt_tests:junit-rt-tests_test_lib",
+        "//community-resources:customization",
+        "//aether-dependency-resolver/plugin",
+        "//platform/structure-view-impl/plugin",
+        "//xml/plugin",
     ],
     deps = [
         # do not sort,
@@ -32,7 +35,6 @@ jvm_library(
         "//java/testFramework",
         "//java/execution/impl",
         "//plugins/junit",
-        "//java/java-tests:tests_test_lib",
         "//java/java-syntax:syntax",
         "//java/java-psi-api:psi",
         "//aether-dependency-resolver",
@@ -62,6 +64,7 @@ jvm_library(
         "//platform/code-style-api:codeStyle",
         "//platform/testRunner",
         "//platform/statistics",
+        "//plugins/junit/testFramework",
         "//libraries/junit6-params",
     ],
 )

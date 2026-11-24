@@ -48,6 +48,10 @@ jvm_library(
         "//platform/testRunner/plugin",
         "//platform/main/intellij.platform.monolith.main:monolith-main",
         "//plugins/junit6_rt:junit-v6-rt",
+        "//aether-dependency-resolver/plugin",
+        "//platform/structure-view-impl/plugin",
+        "//xml/plugin",
+        "//community-resources:customization",
         "//plugins/ui-designer/jps-plugin:java-guiForms-jps",
     ],
     deps = [
@@ -57,7 +61,6 @@ jvm_library(
         "//java/testFramework",
         "//java/execution/impl",
         "//plugins/junit",
-        "//java/java-tests:tests_test_lib",
         "//java/java-syntax:syntax",
         "//java/java-psi-api:psi",
         "//aether-dependency-resolver",
@@ -88,6 +91,7 @@ jvm_library(
         "//platform/statistics",
         "//libraries/junit4",
         "//platform/bazel-runfiles",
+        "//plugins/junit/testFramework",
         "//libraries/junit6-params",
     ],
 )

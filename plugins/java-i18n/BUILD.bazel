@@ -179,6 +179,7 @@ jvm_library(
         "//libraries/junit4",
         "//platform/testFramework/junit5",
         "//libraries/junit6",
+        "//plugins/grazie/src/test/testFramework",
         "//libraries/assertj-core",
     ],
 )

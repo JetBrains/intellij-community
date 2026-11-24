@@ -20,6 +20,8 @@ jvm_library(
         # do not sort,
         "//plugins/kotlin:kotlin-plugin-community-main",
         "//platform/main/intellij.platform.monolith.main:monolith-main",
+        "//community-resources:customization",
+        "//plugins/lombok/plugin",
     ],
     deps = [
         # do not sort,
@@ -37,7 +39,6 @@ jvm_library(
         "//plugins/kotlin/base/testFramework",
         "//plugins/kotlin/base/plugin",
         "//java/openapi:java",
-        "//plugins/lombok:lombok-tests_test_lib",
         "//plugins/kotlin/maven/tests:tests_test_lib",
         "//plugins/maven/testFramework",
         "//libraries/kotlinc/kotlin-compiler-common:libraries-kotlinc-kotlin-compiler-common",
@@ -49,10 +50,10 @@ jvm_library(
         "//libraries/junit4",
         "//plugins/kotlin/gradle/gradle-java/tests.shared:tests.shared_test_lib",
         "//plugins/gradle/testFramework",
-        "//platform/external-system-impl:externalSystem-tests_test_lib",
         "//libraries/junit6",
         "//libraries/junit6-params",
         "//platform/testFramework/junit5",
+        "//plugins/kotlin/maven/tests-shared:kotlin-maven-tests-shared_test_lib",
         "//platform/scratch/plugin",
     ],
 )

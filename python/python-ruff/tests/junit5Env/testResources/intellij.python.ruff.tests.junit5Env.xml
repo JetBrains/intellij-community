@@ -15,7 +15,6 @@
     <module name="intellij.python.lsp.core"/>
     <module name="intellij.python.pytools.backend"/>
     <module name="intellij.python.ruff"/>
-    <module name="intellij.python.ruff.tests"/>
     <module name="intellij.python.sdk.backend"/>
     <module name="intellij.python.test.env.junit5"/>
   </dependencies>

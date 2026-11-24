@@ -48,7 +48,11 @@ jvm_library(
     kotlinc_opts = ":custom_tests",
     module_name = "intellij.kotlin.j2k.tests",
     visibility = ["//visibility:public"],
-    runtime_deps = ["//plugins/kotlin:kotlin-plugin-community-main"],
+    runtime_deps = [
+        # do not sort,
+        "//plugins/kotlin:kotlin-plugin-community-main",
+        "//plugins/lombok/plugin",
+    ],
     deps = [
         # do not sort,
         "//java/testFramework",

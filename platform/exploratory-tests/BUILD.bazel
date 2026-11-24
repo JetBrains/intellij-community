@@ -18,15 +18,10 @@ jvm_library(
     runtime_deps = [
         # do not sort,
         "//platform/bootstrap/coroutine",
-        "//java/compiler:compiler-tests_test_lib",
-        "//java/java-tests:tests_test_lib",
-        "//platform/workspace/jps/tests:tests_test_lib",
-        "//platform/workspace/storage/tests:tests_test_lib",
         "//platform/workspace/jps/tests/exploratory:exploratory_test_lib",
         "//platform/workspace/storage/tests/exploratory:exploratory_test_lib",
         "//plugins/yaml/backend/tests/exploratory:exploratory_test_lib",
         "//java/compiler/tests/exploratory:exploratory_test_lib",
-        "//plugins/yaml/backend:backend-tests_test_lib",
     ],
 )
 ### auto-generated section `build intellij.platform.exploratory.tests.main` end

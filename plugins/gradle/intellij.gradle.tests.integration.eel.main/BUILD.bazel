@@ -1,0 +1,32 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+
+### auto-generated section `build intellij.gradle.tests.integration.eel.main` start
+jvm_library(
+    name = "tests-integration-eel-main_test_lib",
+    testonly = True,
+    srcs = glob(
+        [],
+        allow_empty = True,
+    ),
+    module_name = "intellij.gradle.tests.integration.eel.main",
+    resource_strip_prefix = "testResources",
+    resources = glob(
+        ["testResources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    runtime_deps = [
+        # do not sort,
+        "//platform/bootstrap/coroutine",
+        "//plugins/gradle/java/tests/integration/eel:eel_test_lib",
+        "//plugins/gradle/tests/integration/eel:eel_test_lib",
+    ],
+)
+### auto-generated section `build intellij.gradle.tests.integration.eel.main` end
+
+### auto-generated section `iml intellij.gradle.tests.integration.eel.main` start
+jps_module(
+    name = "intellij.gradle.tests.integration.eel.main",
+    target = "tests-integration-eel-main_test_lib",
+)
+### auto-generated section `iml intellij.gradle.tests.integration.eel.main` end

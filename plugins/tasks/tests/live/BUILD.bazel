@@ -75,6 +75,7 @@ jvm_library(
         "//platform/lang-core",
         "//plugins/git4idea/testFramework",
         "//plugins/hg4idea:vcs-hg-tests_test_lib",
+        "//plugins/tasks/tests/base/testFramework",
     ],
 )
 ### auto-generated section `build intellij.tasks.tests.live` end

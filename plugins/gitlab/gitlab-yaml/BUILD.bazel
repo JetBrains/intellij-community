@@ -97,7 +97,6 @@ jvm_library(
         "//plugins/yaml/backend",
         "@lib//:kotlin-stdlib",
         "//platform/testFramework",
-        "//json/backend/tests:tests_test_lib",
         "//platform/testFramework/junit5",
         "//platform/statistics",
         "//libraries/junit4",
@@ -112,6 +111,7 @@ jvm_library(
         "//spellchecker",
         "//platform/vcs/plugin",
         "//plugins/git4idea:vcs-git",
+        "//json/backend/tests/testFramework",
     ],
 )
 ### auto-generated section `build intellij.vcs.gitlab.yaml.tests` end
