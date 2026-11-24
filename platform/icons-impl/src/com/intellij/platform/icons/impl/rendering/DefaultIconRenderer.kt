@@ -3,6 +3,7 @@ package com.intellij.platform.icons.impl.rendering
 
 import com.intellij.platform.icons.IconDescriptor
 import com.intellij.platform.icons.impl.DefaultLayeredIconDescriptor
+import com.intellij.platform.icons.impl.rendering.debug.IconRenderDebugger
 import com.intellij.platform.icons.impl.rendering.layers.IconLayerManager
 import com.intellij.platform.icons.impl.rendering.layers.IconLayerRenderer
 import com.intellij.platform.icons.impl.rendering.layers.MeasurePass
@@ -36,10 +37,32 @@ class DefaultIconRenderer(val iconInstance: DefaultLayeredIconDescriptor, privat
     internal fun render(paintingContext: LayerPaintingContext, pass: MeasurePass) {
         val renderers = layers()
         val usedDimensions = usedDimensions(renderers, paintingContext.scaling, pass)
-        for (layer in renderers) {
+        if (IconRenderDebugger.isActive) {
+            IconRenderDebugger.traceRender(this, paintingContext, usedDimensions) {
+                renderLayers(renderers, paintingContext, usedDimensions, pass)
+            }
+        }
+        else {
+            renderLayers(renderers, paintingContext, usedDimensions, pass)
+        }
+    }
+
+    private fun renderLayers(
+        renderers: List<IconLayerRenderer>,
+        paintingContext: LayerPaintingContext,
+        usedDimensions: Dimensions,
+        pass: MeasurePass,
+    ) {
+        for (index in renderers.indices) {
+            val layer = renderers[index]
             val nested =
                 paintingContext.createNestedLayer(slotWidth = usedDimensions.width, slotHeight = usedDimensions.height)
-            layer.render(nested, pass)
+            if (IconRenderDebugger.isActive) {
+                IconRenderDebugger.traceLayer(layer, iconInstance.layers.getOrNull(index), nested, pass)
+            }
+            else {
+                layer.render(nested, pass)
+            }
         }
     }
 

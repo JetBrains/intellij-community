@@ -6,6 +6,7 @@ import com.intellij.platform.icons.IconDescriptor
 import com.intellij.platform.icons.impl.DefaultDeferredIconDescriptor
 import com.intellij.platform.icons.impl.DefaultIconManager
 import com.intellij.platform.icons.impl.DeferredIconEventHandler
+import com.intellij.platform.icons.impl.rendering.debug.IconRenderDebugger
 import com.intellij.platform.icons.impl.rendering.layers.MeasurePass
 import com.intellij.platform.icons.rendering.Dimensions
 import com.intellij.platform.icons.rendering.IconRenderer
@@ -43,7 +44,16 @@ internal class DefaultDeferredIconRenderer(
         if (!isDone) {
             DefaultIconManager.getDefaultManagerInstance().scheduleEvaluation(iconDescriptor)
         }
-        pass.renderIcon(pass.currentRenderer(this), paintingContext)
+        val delegate = pass.currentRenderer(this)
+        if (IconRenderDebugger.isActive) {
+            // the delegate (the placeholder or the resolved icon renderer) is traced as a child of this renderer
+            IconRenderDebugger.traceRender(this, paintingContext, measure(paintingContext.scaling, pass)) {
+                pass.renderIcon(delegate, paintingContext)
+            }
+        }
+        else {
+            pass.renderIcon(delegate, paintingContext)
+        }
     }
 
     @ApiStatus.Internal
