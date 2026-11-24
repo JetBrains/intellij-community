@@ -112,16 +112,12 @@ private class UvLowLevelImpl<P : PathHolder>(
       }
     }
 
-    val resolvedVenvPath = venvPath?.let { fileSystem.resolvePythonBinary(it) }
-    if (resolvedVenvPath != null) {
-      return PyResult.success(resolvedVenvPath)
-    }
+    val resolved = withContext(Dispatchers.IO) {
+      venvPath?.let { fileSystem.resolvePythonBinary(it) }
+      ?: fileSystem.resolveInWorkingDir(cwd, VirtualEnvReader.DEFAULT_VIRTUALENV_DIRNAME)?.let { fileSystem.resolvePythonBinary(it) }
+    } ?: return PyResult.localizedError(PyUvBundle.message("python.sdk.uv.failed.to.initialize.uv.environment"))
 
-    val resolvedFallback = fileSystem.resolveInWorkingDir(cwd, VirtualEnvReader.DEFAULT_VIRTUALENV_DIRNAME)
-                             ?.let { fileSystem.resolvePythonBinary(it) }
-                           ?: return PyResult.localizedError(PyUvBundle.message("python.sdk.uv.failed.to.initialize.uv.environment"))
-
-    return PyResult.success(resolvedFallback)
+    return PyResult.success(resolved)
   }
 
   /** The `--python major.minor` pair for [version], or nothing when uv chooses the interpreter itself. */

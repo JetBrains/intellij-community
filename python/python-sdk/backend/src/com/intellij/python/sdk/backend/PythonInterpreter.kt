@@ -181,9 +181,8 @@ class TargetPythonInterpreter internal constructor(
  *
  * @param forceRefresh re-detect even if a cached result already exists.
  */
-@RequiresBackgroundThread(generateAssertion = false)
-// Off until PY-93940.
-@RequiresReadLockAbsence(generateAssertion = false)
+@RequiresBackgroundThread
+@RequiresReadLockAbsence
 @RequiresBlockingContext
 internal fun Sdk.pythonInterpreterResult(project: Project, forceRefresh: Boolean = false): PyResult<PythonInterpreter> =
   buildPythonInterpreter(project, forceRefresh)
@@ -284,9 +283,8 @@ suspend fun PythonInterpreter.createMapper(console: PathMappingSettings): PyRemo
  * [Sdk.pythonInterpreterResult] for a Java caller that reports a broken SDK as an [InvalidSdkException], with the message
  * of the failure.
  */
-@RequiresBackgroundThread(generateAssertion = false)
-// Off until PY-93940.
-@RequiresReadLockAbsence(generateAssertion = false)
+@RequiresBackgroundThread
+@RequiresReadLockAbsence
 @RequiresBlockingContext
 @Throws(InvalidSdkException::class)
 internal fun Sdk.pythonInterpreterOrThrow(project: Project, forceRefresh: Boolean = false): PythonInterpreter =

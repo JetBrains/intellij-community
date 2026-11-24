@@ -131,8 +131,10 @@ import kotlin.io.path.listDirectoryEntries
 
 private val LOG: Logger = fileLogger()
 
+/** [venvName] is the name of the environment directory, see [FileSystem.getVenvName]. */
 internal class VenvAlreadyExistsError<P : PathHolder>(
   val detectedSelectableInterpreter: DetectedSelectableInterpreter<P>,
+  val venvName: String?,
 ) : MessageError(message("python.add.sdk.already.contains.python.with.version", detectedSelectableInterpreter.pythonInfo.languageLevel))
 
 data class EelFileSystem(
@@ -292,7 +294,7 @@ data class EelFileSystem(
           PyResult.localizedError(message("sdk.create.custom.venv.folder.not.empty"))
         }
         else {
-          PyResult.failure(VenvAlreadyExistsError(existingPython))
+          PyResult.failure(VenvAlreadyExistsError(existingPython, getVenvName(existingPython.homePath)))
         }
       }
       else -> PyResult.success(Unit)
@@ -658,7 +660,7 @@ internal data class TargetFileSystem(
       }
     }
     else {
-      PyResult.failure(VenvAlreadyExistsError(existingPython))
+      PyResult.failure(VenvAlreadyExistsError(existingPython, getVenvName(existingPython.homePath)))
     }
 
     validationResult

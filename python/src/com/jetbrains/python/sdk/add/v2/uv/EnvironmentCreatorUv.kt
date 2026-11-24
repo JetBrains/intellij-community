@@ -151,8 +151,7 @@ internal class EnvironmentCreatorUv<P : PathHolder>(
         venvExistenceValidationState.set(VenvExistenceValidationState.Invisible)
       }
       else {
-        val venvName = model.fileSystem.getVenvName(it.detectedSelectableInterpreter.homePath)
-                       ?: VirtualEnvReader.DEFAULT_VIRTUALENV_DIRNAME
+        val venvName = it.venvName ?: VirtualEnvReader.DEFAULT_VIRTUALENV_DIRNAME
         venvExistenceValidationState.set(VenvExistenceValidationState.Error(venvName))
       }
     }

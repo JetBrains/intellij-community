@@ -187,8 +187,7 @@ suspend fun Sdk.activationEnvironment(): PyResult<Map<String, String>> {
 @Deprecated("Blocking bridge for Java callers that cannot suspend; from Kotlin call the suspend activationEnvironment() instead")
 @Internal
 @RequiresBackgroundThread(generateAssertion = false /* IJPL-115548 */)
-// Off until PY-93940.
-@RequiresReadLockAbsence(generateAssertion = false)
+@RequiresReadLockAbsence
 @RequiresBlockingContext
 fun Sdk.activationEnvironmentBlocking(): PyResult<Map<String, String>> {
   val binaryPath = pythonBinaryPath().getOr { return it }

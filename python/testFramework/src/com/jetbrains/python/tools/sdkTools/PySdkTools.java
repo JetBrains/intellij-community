@@ -9,6 +9,7 @@ import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.PathManager;
 import com.intellij.openapi.application.WriteAction;
 import com.intellij.openapi.module.Module;
+import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.project.ProjectManager;
 import com.intellij.openapi.projectRoots.Sdk;
@@ -17,6 +18,7 @@ import com.intellij.openapi.projectRoots.impl.SdkConfigurationUtil;
 import com.intellij.openapi.roots.OrderRootType;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.util.Ref;
+import com.intellij.openapi.util.ThrowableComputable;
 import com.intellij.openapi.vfs.StandardFileSystems;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.util.concurrency.annotations.RequiresBackgroundThread;
@@ -85,16 +87,34 @@ public final class PySdkTools {
       }
     }
     if (sdkCreationType != SdkCreationType.EMPTY_SDK) {
-      try {
-        generateTempSkeletonsOrPackages(sdk, sdkCreationType == SdkCreationType.SDK_PACKAGES_AND_SKELETONS, module);
-      }
-      catch (ExecutionException e) {
-        throw new InvalidSdkException("Can't generate skeleton packages", e);
-      }
+      generateTempSkeletonsOrPackagesOffEdt(sdk, sdkCreationType == SdkCreationType.SDK_PACKAGES_AND_SKELETONS, module);
     }
     return sdk;
   }
 
+  /**
+   * Runs {@link #generateTempSkeletonsOrPackages} on a background thread, and reports a failed generation as an
+   * {@link InvalidSdkException}. On the EDT, it waits under a modal progress, which keeps the EDT running for the commits
+   * of the roots.
+   */
+  private static void generateTempSkeletonsOrPackagesOffEdt(@NotNull Sdk sdk, boolean addSkeletons, @Nullable Module module)
+    throws InvalidSdkException {
+    final ThrowableComputable<Void, InvalidSdkException> generation = () -> {
+      try {
+        generateTempSkeletonsOrPackages(sdk, addSkeletons, module);
+      }
+      catch (ExecutionException e) {
+        throw new InvalidSdkException("Can't generate skeleton packages", e);
+      }
+      return null;
+    };
+    if (ApplicationManager.getApplication().isDispatchThread()) {
+      ProgressManager.getInstance().runProcessWithProgressSynchronously(generation, "", false, module != null ? module.getProject() : null);
+    }
+    else {
+      generation.compute();
+    }
+  }
 
   /**
    * Adds installed eggs to SDK and generates skeletons (optionally).

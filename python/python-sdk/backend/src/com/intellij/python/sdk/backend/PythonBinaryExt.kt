@@ -13,8 +13,7 @@ import kotlin.io.path.isExecutable
 
 
 @RequiresBackgroundThread(generateAssertion = false /* IJPL-115548 */)
-// Off until PY-93940.
-@RequiresReadLockAbsence(generateAssertion = false)
+@RequiresReadLockAbsence
 fun PythonHomePath.resolvePythonBinary(): PythonBinary? {
   return VirtualEnvReader().findPythonInPythonRoot(this)
 }

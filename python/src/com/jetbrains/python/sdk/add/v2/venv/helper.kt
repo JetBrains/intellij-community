@@ -20,6 +20,8 @@ import com.jetbrains.python.sdk.add.v2.PythonSelectableInterpreter
 import com.jetbrains.python.sdk.add.v2.PythonInterpreterWrapper
 import com.jetbrains.python.sdk.add.v2.installBasePython
 import com.jetbrains.python.sdk.add.v2.setupSdk
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlin.io.path.pathString
 
 /**
@@ -80,7 +82,7 @@ private suspend fun <P : PathHolder> PythonAddInterpreterModel<P>.createSdkFromB
   val prompt = venvViewModel.prompt.get().trim().ifEmpty { null }
   createVenv(basePython, pathToVenvHome.toStringOnRemoteMachine(), inheritSitePackages, prompt).getOr(message("project.error.cant.venv")) { return it }
 
-  val venvPythonBinaryPath = fileSystem.resolvePythonBinary(pathToVenvHome)
+  val venvPythonBinaryPath = withContext(Dispatchers.IO) { fileSystem.resolvePythonBinary(pathToVenvHome) }
                              ?: return PyResult.localizedError(message("commandLine.directoryCantBeAccessed", pathToVenvHome.toStringPossiblyMRFS()))
 
   val detectedSelectableInterpreter = fileSystem.getSystemPythonFromSelection(venvPythonBinaryPath, requireSystemPython = false).getOr { return it }

@@ -96,7 +96,7 @@ suspend fun <P : PathHolder> validateAndCreateUvCli(
   dispatcher: CoroutineDispatcher = Dispatchers.IO,
 ): PyResult<UvCli<P>> {
   val path = uv ?: UvPyTool.getInstance().resolveExecutable(fileSystem, null)
-  val error = validateUvExecutable(path, fileSystem.platformAndRoot)
+  val error = withContext(Dispatchers.IO) { validateUvExecutable(path, fileSystem.platformAndRoot) }
   return if (error != null) {
     PyResult.localizedError(error.message)
   }

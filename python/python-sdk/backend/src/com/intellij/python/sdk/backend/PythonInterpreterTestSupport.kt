@@ -28,6 +28,8 @@ import com.jetbrains.python.sdk.PythonSdkAdditionalData
 import com.jetbrains.python.sdk.add.v2.PathHolder
 import com.jetbrains.python.sdk.legacy.PythonSdkUtil
 import com.jetbrains.python.sdk.writePythonSdk
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.TestOnly
 import java.nio.file.Path
@@ -143,7 +145,8 @@ suspend fun removeTestInterpreterFromOpenProjects(interpreter: PythonInterpreter
 
 /**
  * Makes [sdk] the interpreter of this module, for a test that makes its SDK itself, such as a mock SDK or an SDK of a
- * real environment. Every other caller uses `PyProject.setPythonInterpreter`.
+ * real environment. Every other caller uses `PyProject.setPythonInterpreter`. PY-94971 moves these tests off this `Sdk`
+ * variant.
  *
  * In the interpreter library flow, see [isInterpreterLibraryFlowEnabled], the registry holds [sdk] itself, owned by the
  * first content root of the module, see [putTestSdk], and the SDK is in no SDK table. The
@@ -151,10 +154,11 @@ suspend fun removeTestInterpreterFromOpenProjects(interpreter: PythonInterpreter
  * edits the roots of [sdk] edits the SDK of the interpreter. Remove it with [removeTestSdk].
  *
  * In the legacy flow the module refers to [sdk] by name.
+ *
+ * A test can call it on any thread, the EDT included.
  */
 @TestOnly
 @ApiStatus.Internal
-@RequiresBackgroundThread(generateAssertion = false)
 fun Module.setPythonSdkForTests(sdk: Sdk?) {
   val prevSdk = PythonSdkUtil.readStoredPythonSdk(this)
   if (isInterpreterLibraryFlowEnabled()) {
@@ -163,15 +167,17 @@ fun Module.setPythonSdkForTests(sdk: Sdk?) {
     writeInterpreterLibraryEntryForTests(key)
   }
   else {
-    writePythonSdk(sdk)
+    blockingForTests { withContext(Dispatchers.IO) { writePythonSdk(sdk) } }
   }
-  notifyPythonInterpreterChanged(prevSdk?.pythonInterpreterResult(project)?.successOrNull, sdk?.pythonInterpreterResult(project)?.successOrNull)
+  val (previous, current) = blockingForTests {
+    prevSdk?.pythonInterpreterResultAsync(project)?.successOrNull to sdk?.pythonInterpreterResultAsync(project)?.successOrNull
+  }
+  notifyPythonInterpreterChanged(previous, current)
 }
 
 /** [setPythonSdkForTests] for a test that holds the interpreter, such as one that a fixture built. */
 @TestOnly
 @ApiStatus.Internal
-@RequiresBackgroundThread(generateAssertion = false)
 fun Module.setPythonSdkForTests(interpreter: PythonInterpreter?) {
   setPythonSdkForTests(interpreter?.sdk)
 }

@@ -62,8 +62,7 @@ class ValidationRequest(@NonNls internal val path: String?,
  * Ensure file is executable
  */
 @RequiresBackgroundThread(generateAssertion = false /* IJPL-115548 */)
-// Off until PY-93940.
-@RequiresReadLockAbsence(generateAssertion = false)
+@RequiresReadLockAbsence
 fun validateExecutableFile(
   request: ValidationRequest
 ): ValidationInfo? = request.validate {
