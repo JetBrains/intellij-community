@@ -36,17 +36,25 @@ class TerminalSessionsManager(private val project: Project) {
   private val connectors = Collections.synchronizedList<TerminalEelProcessConnector>(ArrayList())
   private val persistentSessions: MutableSet<TerminalSession> = ConcurrentHashMap.newKeySet()
 
-  /** Set at the close of the project, before the scopes of the sessions end. */
+  /**
+   * Set before the save of a project close, so before the close of the editors and the end of the session scopes.
+   * A close that stops after the save leaves it set.
+   */
   @Volatile
   private var isProjectClosing: Boolean = false
 
   init {
     project.messageBus.connect().subscribe(ProjectManager.TOPIC, object : ProjectManagerListener {
+      override fun projectClosingBeforeSave(project: Project) {
+        if (project == this@TerminalSessionsManager.project) {
+          isProjectClosing = true
+        }
+      }
+
       override fun projectClosing(project: Project) {
         if (project != this@TerminalSessionsManager.project) {
           return
         }
-        isProjectClosing = true
         runWithModalProgressBlocking(project, TerminalBundle.message("closing.terminal.processes.progress")) {
           closeTerminalProcesses()
         }
