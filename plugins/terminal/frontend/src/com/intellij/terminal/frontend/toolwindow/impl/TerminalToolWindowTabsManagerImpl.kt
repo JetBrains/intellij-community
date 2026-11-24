@@ -59,12 +59,14 @@ import org.jetbrains.plugins.terminal.fus.ReworkedTerminalUsageCollector
 import org.jetbrains.plugins.terminal.fus.TerminalStartupFusInfo
 import org.jetbrains.plugins.terminal.fus.TerminalTabOpeningWay
 import org.jetbrains.plugins.terminal.hyperlinks.TerminalSourceNavigationProjectResolver
+import org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentSessionId
 import org.jetbrains.plugins.terminal.settings.impl.TerminalSessionPersistedTab
 import org.jetbrains.plugins.terminal.settings.impl.TerminalTabsStorage
 import org.jetbrains.plugins.terminal.startup.TerminalProcessType
 import org.jetbrains.plugins.terminal.util.TerminalTitleUtils.buildSettingsAwareFullTitle
 import org.jetbrains.plugins.terminal.util.TerminalTitleUtils.buildSettingsAwareTitle
 import org.jetbrains.plugins.terminal.util.TerminalTitleUtils.createDefaultTabName
+import java.util.UUID
 
 @ApiStatus.Internal
 class TerminalToolWindowTabsManagerImpl(
@@ -437,6 +439,8 @@ class TerminalToolWindowTabsManagerImpl(
       private set
     var pendingContent: Content? = null
       private set
+    // Made once, because getRequestedProcessOptions runs twice for one tab.
+    private var persistentSessionId: TerminalPersistentSessionId = TerminalPersistentSessionId(UUID.randomUUID().toString())
 
     override fun workingDirectory(directory: String?): TerminalToolWindowTabBuilder {
       workingDirectory = directory
@@ -498,6 +502,11 @@ class TerminalToolWindowTabsManagerImpl(
       return this
     }
 
+    override fun persistentSessionId(id: TerminalPersistentSessionId): TerminalToolWindowTabBuilder {
+      persistentSessionId = id
+      return this
+    }
+
     override fun shouldAddToToolWindow(addToToolWindow: Boolean): TerminalToolWindowTabBuilder {
       shouldAddToToolWindow = addToToolWindow
       return this
@@ -529,6 +538,7 @@ class TerminalToolWindowTabsManagerImpl(
         envVariables = envVariables,
         processType = processType,
         emulatorType = emulatorType,
+        persistentSessionId = persistentSessionId.takeIf { restoreOnProjectReopen },
       )
     }
   }

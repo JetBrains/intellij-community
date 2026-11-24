@@ -8,6 +8,7 @@ import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.plugins.terminal.TerminalEmulatorType
 import org.jetbrains.plugins.terminal.fus.TerminalStartupFusInfo
 import org.jetbrains.plugins.terminal.hyperlinks.TerminalSourceNavigationProjectResolver
+import org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentSessionId
 import org.jetbrains.plugins.terminal.startup.TerminalProcessType
 
 /**
@@ -111,6 +112,13 @@ interface TerminalToolWindowTabBuilder {
    * Such a tab is restored as a command re-run with nothing waiting for its result.
    */
   fun restoreOnProjectReopen(restore: Boolean): TerminalToolWindowTabBuilder
+
+  /**
+   * The id of the persistent session of a restored tab, from its stored state.
+   * Without it, the builder makes a new id. A tab with [restoreOnProjectReopen] `false` gets no id.
+   */
+  @ApiStatus.Internal
+  fun persistentSessionId(id: TerminalPersistentSessionId): TerminalToolWindowTabBuilder
 
   /**
    * Whether to add the tab to the Terminal tool window or create the detached tab.

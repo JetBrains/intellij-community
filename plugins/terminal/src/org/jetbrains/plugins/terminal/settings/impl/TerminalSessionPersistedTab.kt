@@ -19,6 +19,12 @@ data class TerminalSessionPersistedTab(
   val envVariables: Map<String, String>?,
   @Attribute
   val processType: TerminalProcessType?,
+  /**
+   * The [org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentSessionId.uid] of the persistent session of the tab.
+   * The state of an older version has no id. Then the restored tab gets a new id.
+   */
+  @Attribute
+  val persistentSessionId: String? = null,
 ) {
   @Suppress("unused")  // It is used in deserialization
   constructor() : this(null, false, null, null, null, null)
