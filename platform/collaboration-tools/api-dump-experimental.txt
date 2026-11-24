@@ -8,14 +8,6 @@
 - f:submitIOTask(com.intellij.openapi.progress.ProgressManager,com.intellij.openapi.progress.ProgressIndicator,kotlin.jvm.functions.Function1):java.util.concurrent.CompletableFuture
 - f:successOnEdt(java.util.concurrent.CompletableFuture,com.intellij.openapi.application.ModalityState,kotlin.jvm.functions.Function1):java.util.concurrent.CompletableFuture
 - bs:successOnEdt$default(com.intellij.collaboration.async.CompletableFutureUtil,java.util.concurrent.CompletableFuture,com.intellij.openapi.application.ModalityState,kotlin.jvm.functions.Function1,I,java.lang.Object):java.util.concurrent.CompletableFuture
-*f:com.intellij.collaboration.ui.AccountSelectorComponentFactory
-- <init>(kotlinx.coroutines.flow.StateFlow,kotlinx.coroutines.flow.MutableStateFlow):V
-- f:create(kotlinx.coroutines.CoroutineScope,com.intellij.collaboration.auth.DefaultAccountHolder,com.intellij.collaboration.ui.icon.IconsProvider,I,I,java.lang.String,kotlinx.coroutines.flow.StateFlow):javax.swing.JComponent
-- bs:create$default(com.intellij.collaboration.ui.AccountSelectorComponentFactory,kotlinx.coroutines.CoroutineScope,com.intellij.collaboration.auth.DefaultAccountHolder,com.intellij.collaboration.ui.icon.IconsProvider,I,I,java.lang.String,kotlinx.coroutines.flow.StateFlow,I,java.lang.Object):javax.swing.JComponent
-*c:com.intellij.collaboration.ui.codereview.BaseHtmlEditorPane
-- javax.swing.JEditorPane
-- <init>():V
-- f:setBody(java.lang.String):V
 *f:com.intellij.collaboration.ui.codereview.ReturnToListComponent
 - sf:INSTANCE:com.intellij.collaboration.ui.codereview.ReturnToListComponent
 - f:createReturnToListSideComponent(java.lang.String,kotlin.jvm.functions.Function0):javax.swing.JComponent

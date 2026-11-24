@@ -256,6 +256,10 @@ f:com.intellij.collaboration.api.json.JsonHttpApiHelperKt
 - a:getPresentableName():java.lang.String
 - a:getPresentablePath():java.lang.String
 - a:isValid():Z
+*f:com.intellij.collaboration.ui.AccountSelectorComponentFactory
+- <init>(kotlinx.coroutines.flow.StateFlow,kotlinx.coroutines.flow.MutableStateFlow):V
+- f:create(kotlinx.coroutines.CoroutineScope,com.intellij.collaboration.auth.DefaultAccountHolder,com.intellij.collaboration.ui.icon.IconsProvider,I,I,java.lang.String,kotlinx.coroutines.flow.StateFlow):javax.swing.JComponent
+- bs:create$default(com.intellij.collaboration.ui.AccountSelectorComponentFactory,kotlinx.coroutines.CoroutineScope,com.intellij.collaboration.auth.DefaultAccountHolder,com.intellij.collaboration.ui.icon.IconsProvider,I,I,java.lang.String,kotlinx.coroutines.flow.StateFlow,I,java.lang.Object):javax.swing.JComponent
 *f:com.intellij.collaboration.ui.CollaborationToolsUIUtil
 - sf:INSTANCE:com.intellij.collaboration.ui.CollaborationToolsUIUtil
 - f:asObservableIn(kotlinx.coroutines.flow.StateFlow,kotlinx.coroutines.CoroutineScope):com.intellij.openapi.observable.properties.AbstractObservableProperty
@@ -398,6 +402,10 @@ f:com.intellij.collaboration.api.json.JsonHttpApiHelperKt
 *f:com.intellij.collaboration.ui.SingleValueModelKt
 - sf:asStateFlow(com.intellij.collaboration.ui.SingleValueModel):kotlinx.coroutines.flow.StateFlow
 - sf:bindValueIn(com.intellij.collaboration.ui.SingleValueModel,kotlinx.coroutines.CoroutineScope,kotlinx.coroutines.flow.Flow):V
+*c:com.intellij.collaboration.ui.codereview.BaseHtmlEditorPane
+- javax.swing.JEditorPane
+- <init>():V
+- f:setBody(java.lang.String):V
 *f:com.intellij.collaboration.ui.codereview.CodeReviewAdvancedSettings
 - sf:INSTANCE:com.intellij.collaboration.ui.codereview.CodeReviewAdvancedSettings
 - f:getCodeReviewCombinedDiffToggle():com.intellij.diff.util.CombinedDiffToggle
