@@ -65,6 +65,7 @@ import com.jetbrains.python.psi.PyTypeParameter;
 import com.jetbrains.python.psi.PyTypeParameterListOwner;
 import com.jetbrains.python.psi.impl.PyBuiltinCache;
 import com.jetbrains.python.psi.impl.PyFileImpl;
+import com.jetbrains.python.psi.impl.PyFunctionImpl;
 import com.jetbrains.python.psi.impl.PythonLanguageLevelPusher;
 import com.jetbrains.python.psi.impl.stubs.PyTypingAliasStubType;
 import com.jetbrains.python.psi.stubs.PyClassNameIndex;
@@ -104,6 +105,7 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BiConsumer;
@@ -625,6 +627,71 @@ public class PyStubsTest extends PyTestCase {
     final PyFunction.Modifier modifier = methods[0].getModifier();
     assertEquals(PyAstFunction.Modifier.STATICMETHOD, modifier);
     assertNotParsed(file);
+  }
+
+  @TestFor(classes = PyFunctionImpl.class)
+  public void testWrappedModifiersOfSiblings() {
+    PyFileImpl file = (PyFileImpl)getTestFile();
+    assertWrappedModifiersOfSiblings(file);
+    assertNotParsed(file);
+    assertNotNull(file.getNode());
+    assertWrappedModifiersOfSiblings(file);
+  }
+
+  private static void assertWrappedModifiersOfSiblings(@NotNull PyFile file) {
+    Map<String, PyAstFunction.Modifier> modifiers = new LinkedHashMap<>();
+    for (PyFunction method : file.getTopLevelClasses().get(0).getMethods()) {
+      modifiers.put(method.getName(), method.getModifier());
+    }
+    Map<String, PyAstFunction.Modifier> expected = new LinkedHashMap<>();
+    expected.put("plain", null);
+    expected.put("static_wrapped", PyAstFunction.Modifier.STATICMETHOD);
+    expected.put("class_wrapped", PyAstFunction.Modifier.CLASSMETHOD);
+    expected.put("wrapped_twice", PyAstFunction.Modifier.STATICMETHOD);
+    expected.put("defined_later", null);
+    assertEquals(expected, modifiers);
+  }
+
+  @TestFor(classes = PyFunctionImpl.class)
+  public void testWrappedModifierFollowsFileChange() throws IOException {
+    VirtualFile vFile = myFixture.copyFileToProject(getTestName(false) + ".py");
+    assertEquals(Collections.singletonList(null), stubModifiersOfMethods(vFile));
+    WriteAction.run(() -> VfsUtil.saveText(vFile, """
+      class A:
+          def foo(x): pass
+          foo = staticmethod(foo)
+      """));
+    assertEquals(List.of(PyAstFunction.Modifier.STATICMETHOD), stubModifiersOfMethods(vFile));
+  }
+
+  private @NotNull List<PyAstFunction.Modifier> stubModifiersOfMethods(@NotNull VirtualFile vFile) {
+    PyFile file = (PyFile)myFixture.getPsiManager().findFile(vFile);
+    assertNotNull(file);
+    List<PyAstFunction.Modifier> modifiers = ContainerUtil.map(file.getTopLevelClasses().get(0).getMethods(), PyFunction::getModifier);
+    assertNotParsed(file);
+    return modifiers;
+  }
+
+  @TestFor(classes = PyFunctionImpl.class)
+  public void testWrappedModifierFollowsEditOfSibling() {
+    myFixture.configureByText("a.py", """
+      class A:
+          def foo(x): pass
+      """);
+    assertNotNull(myFixture.getFile().getNode());
+    PyClass cls = ((PyFile)myFixture.getFile()).findTopLevelClass("A");
+    assertNotNull(cls);
+    PyFunction foo = cls.findMethodByName("foo", false, null);
+    assertNotNull(foo);
+    assertNull(foo.getModifier());
+    Document document = myFixture.getEditor().getDocument();
+    WriteCommandAction.runWriteCommandAction(myFixture.getProject(), () -> {
+      document.insertString(document.getTextLength(), "    foo = staticmethod(foo)\n");
+      PsiDocumentManager.getInstance(myFixture.getProject()).commitDocument(document);
+    });
+    // The same function object, so the modifier comes from the cache of its parent
+    assertTrue(foo.isValid());
+    assertEquals(PyAstFunction.Modifier.STATICMETHOD, foo.getModifier());
   }
 
   public void testBuiltinAncestor() {

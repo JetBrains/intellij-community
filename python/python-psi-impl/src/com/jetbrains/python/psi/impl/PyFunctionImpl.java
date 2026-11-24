@@ -8,6 +8,7 @@ import com.intellij.navigation.ItemPresentation;
 import com.intellij.openapi.util.Key;
 import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.util.Ref;
+import com.intellij.openapi.util.UserDataHolderEx;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiReference;
@@ -20,12 +21,14 @@ import com.intellij.psi.util.CachedValueProvider;
 import com.intellij.psi.util.CachedValuesManager;
 import com.intellij.psi.util.PsiModificationTracker;
 import com.intellij.psi.util.PsiTreeUtil;
+import com.intellij.psi.util.QualifiedName;
 import com.intellij.ui.IconManager;
 import com.intellij.util.IncorrectOperationException;
 import com.intellij.util.PlatformIcons;
-import com.intellij.util.containers.JBIterable;
+import com.intellij.util.containers.ContainerUtil;
 import com.jetbrains.python.PyNames;
 import com.jetbrains.python.PyStubElementTypes;
+import com.jetbrains.python.codeInsight.PyCodeInsightCounters;
 import com.jetbrains.python.codeInsight.controlflow.CallInstruction;
 import com.jetbrains.python.codeInsight.controlflow.ControlFlowCache;
 import com.jetbrains.python.codeInsight.controlflow.FlowContext;
@@ -92,15 +95,18 @@ import org.jetbrains.annotations.Nullable;
 import javax.swing.Icon;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
-import java.util.Objects;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import static com.intellij.openapi.util.text.StringUtil.notNullize;
 import static com.intellij.util.containers.ContainerUtil.map;
 import static com.jetbrains.python.ast.PyAstFunction.Modifier.CLASSMETHOD;
 import static com.jetbrains.python.ast.PyAstFunction.Modifier.STATICMETHOD;
-import static com.jetbrains.python.psi.PyUtil.as;
 import static com.jetbrains.python.psi.impl.PyCallExpressionHelper.interpretAsModifierWrappingCall;
 import static com.jetbrains.python.psi.impl.PyDeprecationUtilKt.extractDeprecationMessageFromDecorator;
 
@@ -108,6 +114,8 @@ public class PyFunctionImpl extends PyBaseElementImpl<PyFunctionStub> implements
 
   private static final Key<CachedValue<List<PyAssignmentStatement>>>
     ATTRIBUTES_KEY = Key.create("attributes");
+  private static final Key<Map<PyFunctionStub, Modifier>>
+    WRAPPING_MODIFIERS_OF_STUB_CHILDREN = Key.create("wrappingModifiersOfStubChildren");
 
   public PyFunctionImpl(ASTNode astNode) {
     super(astNode);
@@ -552,43 +560,96 @@ public class PyFunctionImpl extends PyBaseElementImpl<PyFunctionStub> implements
 
     final PyFunctionStub stub = getStub();
     if (stub != null) {
-      return getModifierFromStub(stub);
+      return getWrappingModifiersOfStubChildren(stub.getParentStub()).get(stub);
     }
 
-    if (funcName != null) {
-      PyAssignmentStatement currentAssignment = PsiTreeUtil.getNextSiblingOfType(this, PyAssignmentStatement.class);
-      while (currentAssignment != null) {
-        if (assignsName(currentAssignment, funcName)) {
-          final String modifier = currentAssignment
-            .getTargetsToValuesMapping()
-            .stream()
-            .filter(pair -> pair.getFirst() instanceof PyTargetExpression && funcName.equals(pair.getFirst().getName()))
-            .filter(pair -> pair.getSecond() instanceof PyCallExpression)
-            .map(pair -> interpretAsModifierWrappingCall((PyCallExpression)pair.getSecond()))
-            .filter(interpreted -> interpreted != null && interpreted.getSecond() == this)
-            .map(interpreted -> interpreted.getFirst())
-            .filter(wrapperName -> PyNames.CLASSMETHOD.equals(wrapperName) || PyNames.STATICMETHOD.equals(wrapperName))
-            .findAny()
-            .orElse(null);
+    PsiElement parent = getParent();
+    return parent != null ? getWrappingModifiersOfChildren(parent).get(this) : null;
+  }
 
-          if (PyNames.CLASSMETHOD.equals(modifier)) {
-            return CLASSMETHOD;
-          }
-          else if (PyNames.STATICMETHOD.equals(modifier)) {
-            return STATICMETHOD;
-          }
-        }
+  /** The modifiers from wrapping assignments such as {@code f = staticmethod(f)}. A file change gives a new stub. */
+  private static @NotNull Map<PyFunctionStub, Modifier> getWrappingModifiersOfStubChildren(@NotNull StubElement<?> parent) {
+    if (!(parent instanceof UserDataHolderEx holder)) return findWrappingModifiersOfStubChildren(parent);
+    Map<PyFunctionStub, Modifier> cached = holder.getUserData(WRAPPING_MODIFIERS_OF_STUB_CHILDREN);
+    return cached != null ? cached : holder.putUserDataIfAbsent(WRAPPING_MODIFIERS_OF_STUB_CHILDREN, findWrappingModifiersOfStubChildren(parent));
+  }
 
-        currentAssignment = PsiTreeUtil.getNextSiblingOfType(currentAssignment, PyAssignmentStatement.class);
+  private static @NotNull Map<PyFunctionStub, Modifier> findWrappingModifiersOfStubChildren(@NotNull StubElement<?> parent) {
+    List<StubElement<?>> children = parent.getChildrenStubs();
+    PyCodeInsightCounters.add(PyCodeInsightCounters.Counter.FUNCTION_MODIFIER_SIBLING_VISITS, children.size());
+    Map<String, Modifier> laterWrappers = new HashMap<>();
+    Map<PyFunctionStub, Modifier> result = new HashMap<>();
+    // Backwards, so that a function gets the nearest wrapping assignment after it
+    for (StubElement<?> child : ContainerUtil.iterateBackward(children)) {
+      if (child instanceof PyTargetExpressionStub target) {
+        Modifier modifier = getWrappingModifier(target);
+        if (modifier != null) laterWrappers.put(target.getName(), modifier);
+      }
+      else if (child instanceof PyFunctionStub function) {
+        Modifier modifier = laterWrappers.get(function.getName());
+        if (modifier != null) result.put(function, modifier);
       }
     }
+    return result.isEmpty() ? Collections.emptyMap() : result;
+  }
 
+  private static @Nullable Modifier getWrappingModifier(@NotNull PyTargetExpressionStub target) {
+    if (target.getInitializerType() != PyTargetExpressionStub.InitializerType.CallExpression) return null;
+    QualifiedName initializer = target.getInitializer();
+    if (initializer == null) return null;
+    if (initializer.matches(PyNames.CLASSMETHOD)) return CLASSMETHOD;
+    if (initializer.matches(PyNames.STATICMETHOD)) return STATICMETHOD;
     return null;
   }
 
-  private static boolean assignsName(@NotNull PyAssignmentStatement assignment, @NotNull String name) {
+  /** The AST variant. It resolves the wrapper, so any PSI change drops the answer. */
+  private static @NotNull Map<PyFunction, Modifier> getWrappingModifiersOfChildren(@NotNull PsiElement parent) {
+    return CachedValuesManager.getCachedValue(parent, () ->
+      CachedValueProvider.Result.create(findWrappingModifiersOfChildren(parent), PsiModificationTracker.MODIFICATION_COUNT));
+  }
+
+  private static @NotNull Map<PyFunction, Modifier> findWrappingModifiersOfChildren(@NotNull PsiElement parent) {
+    Set<PyFunction> earlierFunctions = new HashSet<>();
+    Set<String> earlierNames = new HashSet<>();
+    Map<PyFunction, Modifier> result = new HashMap<>();
+    long visited = 0;
+    for (PsiElement child = parent.getFirstChild(); child != null; child = child.getNextSibling()) {
+      visited++;
+      if (child instanceof PyFunction function) {
+        earlierFunctions.add(function);
+        ContainerUtil.addIfNotNull(earlierNames, function.getName());
+      }
+      else if (child instanceof PyAssignmentStatement assignment && assignsAnyName(assignment, earlierNames)) {
+        for (Pair<PyExpression, PyExpression> targetToValue : assignment.getTargetsToValuesMapping()) {
+          Pair<PyFunction, Modifier> wrapped = getWrappedEarlierFunction(targetToValue, earlierNames, earlierFunctions);
+          if (wrapped != null) result.putIfAbsent(wrapped.getFirst(), wrapped.getSecond());
+        }
+      }
+    }
+    PyCodeInsightCounters.add(PyCodeInsightCounters.Counter.FUNCTION_MODIFIER_SIBLING_VISITS, visited);
+    return result.isEmpty() ? Collections.emptyMap() : result;
+  }
+
+  /** The earlier function that a target and its value such as {@code f = staticmethod(f)} wrap, with its modifier. */
+  private static @Nullable Pair<PyFunction, Modifier> getWrappedEarlierFunction(@NotNull Pair<PyExpression, PyExpression> targetToValue,
+                                                                               @NotNull Set<String> earlierNames,
+                                                                               @NotNull Set<PyFunction> earlierFunctions) {
+    if (!(targetToValue.getFirst() instanceof PyTargetExpression target)) return null;
+    if (!(targetToValue.getSecond() instanceof PyCallExpression call)) return null;
+    String name = target.getName();
+    // The name first: the interpretation resolves the argument of the call
+    if (name == null || !earlierNames.contains(name)) return null;
+    Pair<String, PyFunction> wrapperToFunction = interpretAsModifierWrappingCall(call);
+    if (wrapperToFunction == null) return null;
+    PyFunction function = wrapperToFunction.getSecond();
+    if (!name.equals(function.getName()) || !earlierFunctions.contains(function)) return null;
+    return Pair.create(function, PyNames.CLASSMETHOD.equals(wrapperToFunction.getFirst()) ? CLASSMETHOD : STATICMETHOD);
+  }
+
+  // A cheap check before getTargetsToValuesMapping, which walks the statement
+  private static boolean assignsAnyName(@NotNull PyAssignmentStatement assignment, @NotNull Set<String> names) {
     for (PyExpression target : assignment.getTargets()) {
-      if (target instanceof PyTargetExpression targetExpression && name.equals(targetExpression.getName())) {
+      if (target instanceof PyTargetExpression targetExpression && names.contains(targetExpression.getName())) {
         return true;
       }
     }
@@ -655,35 +716,6 @@ public class PyFunctionImpl extends PyBaseElementImpl<PyFunctionStub> implements
     }
 
     return PyFunction.super.onlyRaisesNotImplementedError();
-  }
-
-  private static @Nullable Modifier getModifierFromStub(@NotNull PyFunctionStub stub) {
-    return JBIterable
-      .of(stub.getParentStub())
-      .flatMap((StubElement<?> element) -> element.getChildrenStubs())
-      .skipWhile(siblingStub -> !stub.equals(siblingStub))
-      .transform(nextSiblingStub -> as(nextSiblingStub, PyTargetExpressionStub.class))
-      .filter(Objects::nonNull)
-      .filter(nextSiblingStub -> nextSiblingStub.getInitializerType() == PyTargetExpressionStub.InitializerType.CallExpression &&
-                                 Objects.equals(stub.getName(), nextSiblingStub.getName()))
-      .transform(PyTargetExpressionStub::getInitializer)
-      .transform(
-        initializerName -> {
-          if (initializerName == null) {
-            return null;
-          }
-          else if (initializerName.matches(PyNames.CLASSMETHOD)) {
-            return CLASSMETHOD;
-          }
-          else if (initializerName.matches(PyNames.STATICMETHOD)) {
-            return STATICMETHOD;
-          }
-          else {
-            return null;
-          }
-        }
-      )
-      .find(Objects::nonNull);
   }
 
   /**
