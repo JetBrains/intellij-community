@@ -8,6 +8,7 @@ import com.intellij.terminal.emulator.TerminalGridGeometry
 import com.intellij.terminal.emulator.TerminalRow
 import com.intellij.terminal.emulator.TerminalSize
 import com.intellij.terminal.emulator.createTerminalEmulator
+import com.intellij.terminal.emulator.restoreTerminalEmulator
 import com.intellij.terminal.frontend.session.ghostty.TerminalEmulatorOutputProjector
 import com.intellij.terminal.tests.reworked.util.ESC
 import com.intellij.terminal.tests.reworked.util.promptStartedOsc
@@ -31,8 +32,8 @@ import org.junit.Test
  * where the read thread races the poll.
  *
  * Covers what the projector alone decides: text and line separators, soft wrap, the absolute logical index and
- * its advance, the cursor, styles and colors, OSC 8 links, the state snapshot, and the reset that ends exact
- * tracking.
+ * its advance, the cursor, styles and colors, OSC 8 links, the state snapshot, the reset that ends exact
+ * tracking, and the first update over an emulator from a snapshot.
  */
 internal class TerminalEmulatorOutputProjectorTest {
 
@@ -1456,6 +1457,51 @@ internal class TerminalEmulatorOutputProjectorTest {
     }
 
   // ---------------------------------------------------------------------------
+  // An emulator from a snapshot
+  // ---------------------------------------------------------------------------
+
+  @Test
+  fun `the first update over a restored emulator reads the history from row 0`() =
+    withProjector(rows = 3, restoredFrom = "a\r\nb\r\nc\r\nd\r\ne") {
+      // The history mark of the projector counts none of the restored history rows.
+      val event = collectUpdate()
+      assertThat(event.text).isEqualTo("a\nb\nc\nd\ne")
+      assertThat(event.startLineLogicalIndex).isEqualTo(0L)
+      assertThat(event.screenTopLogicalLineIndex).isEqualTo(2L)
+      assertThat(event.cursorLogicalLineIndex).isEqualTo(4L)
+      assertThat(event.cursorColumnIndex).isEqualTo(1)
+    }
+
+  @Test
+  fun `the first update over a restored emulator with a long history reports the screen, then the history`() {
+    val lines = numberedLines(1500, length = 5)
+    withProjector(rows = 5, maxScrollbackBytes = DEFERRING_SCROLLBACK_BYTES, restoredFrom = lines.joinToString("\r\n")) {
+      val first = collectUpdate()
+      assertThat(projector.isHistoryReplaced).isTrue()
+      assertThat(first.startLineLogicalIndex).isEqualTo(0L)
+      assertThat(first.text).isEqualTo("L1495\nL1496\nL1497\nL1498\nL1499")
+
+      // Nothing was written since, so this update finalizes nothing and reads the history.
+      val second = collectUpdate()
+      assertThat(projector.isHistoryReplaced).isFalse()
+      assertThat(second.startLineLogicalIndex).isEqualTo(0L)
+      assertThat(second.text).isEqualTo(lines.joinToString("\n"))
+    }
+  }
+
+  @Test
+  fun `a restored emulator on the alternate screen reads the history at the first update of the primary screen`() =
+    withProjector(rows = 3, restoredFrom = "p1\r\np2\r\np3\r\np4" + csi("?1049h") + csi("H") + "alt") {
+      assertThat(collectUpdate().text).isEqualTo("alt")
+
+      write(csi("?1049l"))
+      val event = collectUpdate()
+      assertThat(event.text).isEqualTo("p1\np2\np3\np4")
+      assertThat(event.startLineLogicalIndex).isEqualTo(0L)
+      assertThat(event.screenTopLogicalLineIndex).isEqualTo(1L)
+    }
+
+  // ---------------------------------------------------------------------------
   // Harness
   // ---------------------------------------------------------------------------
 
@@ -1490,13 +1536,24 @@ internal class TerminalEmulatorOutputProjectorTest {
       projector.buildState(isShellIntegrationEnabled, currentDirectory = null)
   }
 
+  /** [restoredFrom]: the VT text of a new emulator, whose snapshot gives the emulator of the projector. Null for a new emulator. */
   private fun withProjector(
     columns: Int = 80,
     rows: Int = 24,
     maxScrollbackBytes: Int = 1024 * 1024,
+    restoredFrom: String? = null,
     body: Fixture.() -> Unit,
   ) {
-    val emulator = RowReadCounter(createTerminalEmulator(TerminalGridGeometry(TerminalSize(columns, rows)), maxScrollbackBytes))
+    val geometry = TerminalGridGeometry(TerminalSize(columns, rows))
+    val emulator = RowReadCounter(
+      if (restoredFrom == null)  {
+        createTerminalEmulator(geometry, maxScrollbackBytes)
+      }
+      else createTerminalEmulator(geometry, maxScrollbackBytes).use { source ->
+        source.write(restoredFrom)
+        restoreTerminalEmulator(source.encodeSnapshot(), geometry.cellSize)
+      }
+    )
     val projector = TerminalEmulatorOutputProjector(emulator)
     try {
       Fixture(emulator, projector).body()

@@ -36,6 +36,12 @@ interface TerminalProcessConnector {
 @ApiStatus.Internal
 sealed interface TerminalProcessOutput {
   data class Text(val text: String) : TerminalProcessOutput
+
+  /**
+   * Replaces the whole terminal state. The [bytes] come from `TerminalEmulator.encodeSnapshot`.
+   * Only a connector with a stateful process emits it (see [TerminalProcessInfo.isStateful]).
+   */
+  class Snapshot(val bytes: ByteArray) : TerminalProcessOutput
 }
 
 @ApiStatus.Internal
@@ -49,7 +55,7 @@ interface TerminalProcessInfo {
 
   /**
    * True when the process stores the state of the terminal emulation itself
-   * and can emit a content snapshot on a new [TerminalProcessConnector.output] collection.
+   * and can emit a [TerminalProcessOutput.Snapshot] on a new [TerminalProcessConnector.output] collection.
    */
   val isStateful: Boolean
 
