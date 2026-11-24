@@ -38,6 +38,6 @@ class ActionLinkListener(
 
   companion object {
     private const val ACTION_EVENT_LINK_COMMAND = "perform"
-    const val ERROR_ACTION_HREF = "ERROR_ACTION"
+    const val ERROR_ACTION_HREF: String = "ERROR_ACTION"
   }
 }
