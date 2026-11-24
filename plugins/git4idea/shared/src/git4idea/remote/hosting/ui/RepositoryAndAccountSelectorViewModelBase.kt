@@ -33,11 +33,11 @@ abstract class RepositoryAndAccountSelectorViewModelBase<M : HostedGitRemoteMapp
 
   private val cs = parentCs.childScope(Dispatchers.Main)
 
-  final override val repositoriesState = repositoriesManager.knownRepositoriesState
+  final override val repositoriesState: StateFlow<Set<M>> = repositoriesManager.knownRepositoriesState
 
-  final override val repoSelectionState = MutableStateFlow<M?>(null)
+  final override val repoSelectionState: MutableStateFlow<M?> = MutableStateFlow(null)
 
-  final override val accountsState = combineState(cs, accountManager.accountsState, repoSelectionState) { accounts, repo ->
+  final override val accountsState: StateFlow<List<A>> = combineState(cs, accountManager.accountsState, repoSelectionState) { accounts, repo ->
     if (repo == null) {
       emptyList()
     }
@@ -46,7 +46,7 @@ abstract class RepositoryAndAccountSelectorViewModelBase<M : HostedGitRemoteMapp
     }
   }
 
-  final override val accountSelectionState = MutableStateFlow<A?>(null)
+  final override val accountSelectionState: MutableStateFlow<A?> = MutableStateFlow(null)
 
   override val canPersistCredentials: StateFlow<Boolean> = accountManager.canPersistCredentials
     .stateIn(cs, SharingStarted.Eagerly, true)

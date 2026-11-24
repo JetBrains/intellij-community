@@ -60,7 +60,7 @@ class SingleHostedGitRepositoryConnectionManagerImpl<
       }
     }
 
-  override suspend fun closeConnection() =
+  override suspend fun closeConnection(): Unit =
     withContext(cs.coroutineContext) {
       connectionStateGuard.withLock {
         _connectionState.value?.close()
