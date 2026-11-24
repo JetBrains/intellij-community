@@ -34,10 +34,12 @@ import com.intellij.util.system.LowLevelLocalMachineAccess
 import com.intellij.util.system.OS
 import com.jediterm.core.util.TermSize
 import com.jediterm.terminal.TtyConnector
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.plugins.terminal.startup.ShellExecCommand
 import org.jetbrains.plugins.terminal.startup.ShellExecCommandImpl
 import org.jetbrains.plugins.terminal.startup.TerminalWorkingDirectoryCustomizer
 import org.jetbrains.plugins.terminal.startup.WslShellExecCommand
+import org.jetbrains.plugins.terminal.util.ShellEelProcess
 import org.jetbrains.plugins.terminal.util.ShellNameUtil
 import java.nio.file.Path
 import java.time.Duration
@@ -68,8 +70,9 @@ internal fun logCommonStartupInfo(
            ", time to process created: ${durationBetweenStartupAndConnectorCreated.toMillis()} ms")
 }
 
+@ApiStatus.Internal
 @Throws(ExecuteProcessException::class)
-internal fun startProcess(
+fun startProcess(
   eelDescriptor: EelDescriptor,
   command: List<String>,
   envs: Map<String, String>,
@@ -271,13 +274,16 @@ internal fun getContextualStartWorkingDirectoryBlocking(project: Project): Strin
   }
 }
 
-internal class ShellProcessHolder(
+@ApiStatus.Internal
+class ShellProcessHolder internal constructor(
   val eelProcess: EelProcess,
   val eelApi: EelApi,
 ) {
   val isPosix: Boolean get() = eelApi.platform.isPosix
 
   val ptyProcess: Process = eelProcess.convertToJVMProcess()
+
+  val shellEelProcess: ShellEelProcess = ShellEelProcess(eelProcess, eelApi, ptyProcess)
 
   val descriptor: EelDescriptor get() = eelApi.descriptor
 }
