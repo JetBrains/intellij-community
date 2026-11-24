@@ -32,12 +32,10 @@ internal fun session(
  * the resulting screen + scrollback back through the public emulator API only. The high-level methods
  * mirror the VT operations to keep tests readable.
  */
-internal class EmulatorTestSession(
-  initialGridGeometry: TerminalGridGeometry,
-  maxScrollbackBytes: Int,
-) : AutoCloseable {
+internal class EmulatorTestSession(val emulator: TerminalEmulator) : AutoCloseable {
 
-  val emulator: TerminalEmulator = createTerminalEmulator(initialGridGeometry, maxScrollbackBytes)
+  constructor(initialGridGeometry: TerminalGridGeometry, maxScrollbackBytes: Int) :
+    this(createTerminalEmulator(initialGridGeometry, maxScrollbackBytes))
 
   // Records everything the terminal writes back to the host (query replies such as DSR / DA, OSC
   // reports, etc.), decoded as UTF-8, so tests can assert them via assertResponses().
@@ -229,7 +227,7 @@ internal class EmulatorTestSession(
   val backgroundColor: TerminalColor.Rgb? get() = emulator.backgroundColor
   fun setDefaultForegroundColor(color: TerminalColor.Rgb): Unit = emulator.setDefaultForegroundColor(color)
   fun setDefaultBackgroundColor(color: TerminalColor.Rgb): Unit = emulator.setDefaultBackgroundColor(color)
-  fun setColorScheme(scheme: ColorScheme): Unit = emulator.setColorScheme(scheme)
+  fun setColorScheme(scheme: ColorScheme, sendReport: Boolean = true): Unit = emulator.setColorScheme(scheme, sendReport)
   val usingAlternateScreen: Boolean get() = emulator.usingAlternateScreen
   val bracketedPaste: Boolean get() = emulator.bracketedPaste
   val synchronizedOutput: Boolean get() = emulator.synchronizedOutput
@@ -257,6 +255,10 @@ internal class EmulatorTestSession(
 
   /** Consumes and returns the screen damage since the previous call. */
   fun takeChanges(): ScreenChange = emulator.takeChanges()
+
+  /** A new session over the emulator that the snapshot of this one restores. The caller closes it. */
+  fun restore(cellSize: CellPixelSize = CellPixelSize.UNKNOWN): EmulatorTestSession =
+    EmulatorTestSession(restoreTerminalEmulator(emulator.encodeSnapshot(), cellSize))
 
   fun assertCursorPosition(expectedOneBasedX: Int, expectedOneBasedY: Int) {
     val cursor = emulator.cursor

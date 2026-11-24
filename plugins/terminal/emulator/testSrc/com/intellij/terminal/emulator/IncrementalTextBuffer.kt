@@ -26,7 +26,9 @@ internal class IncrementalTextBuffer(private val emulator: TerminalEmulator) {
   // scrollback cap (where the raw scrollbackRows delta plateaus). This is the "append the scrolled-off lines to a
   // growing document" model an editor-backed renderer uses.
   private val historyMark: HistoryMark = emulator.markHistoryBoundary()
-  private val fullScrollback: MutableList<String> = ArrayList()
+  // A restored emulator starts with history that the mark does not count as finalized.
+  private val fullScrollback: MutableList<String> =
+    (0 until emulator.scrollbackRows).mapTo(ArrayList()) { emulator.scrollbackLine(it).toStyledText().text }
 
   /** Reflow can move content between the screen and scrollback, so a resize forces a full rebuild. */
   fun onResize() {

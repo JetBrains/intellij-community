@@ -193,6 +193,8 @@ internal enum class GhosttyTerminalOption(val code: Int) {
   GLYPH_PROTOCOL(25),
   SCROLLBACK_MAX_BYTES(28),
   PROGRESS_REPORT(31),
+  /** Takes a `size_t*`; the largest unfinished input that a snapshot carries. Zero turns the tracking off. */
+  CONTINUATION_MAX_BYTES(32),
   TERMINFO_NAME(38),
   RESIZE_PULL_SCROLLBACK(41),
 }
