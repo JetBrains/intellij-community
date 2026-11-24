@@ -54,8 +54,7 @@ internal class XRayStageCheckBoxUI : DarculaCheckBoxUI() {
       // Filling the inner part if not "Disabled"
       val partOfArcToFill = stage.visibilityRank * 360 / (InlayHintStage.entries.size.toDouble() - 1)
       if (stage.visibilityRank > 0) {
-        // Split mode sends an Arc2D without its type, so the client fills a chord. A path keeps the pie shape. See IJPL-262373.
-        val arcToFill = Path2D.Double(Arc2D.Double(x, y, diameter.toDouble(), diameter.toDouble(), 90.0, -partOfArcToFill, Arc2D.PIE))
+        val arcToFill = Arc2D.Double(x, y, diameter.toDouble(), diameter.toDouble(), 90.0, -partOfArcToFill, Arc2D.PIE)
         graphics2D.color = ACCENT
         if (isInconsistent) {
           graphics2D.stroke = BasicStroke(borderWidth)
