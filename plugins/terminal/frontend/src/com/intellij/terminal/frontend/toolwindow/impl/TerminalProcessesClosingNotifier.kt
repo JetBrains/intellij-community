@@ -18,6 +18,7 @@ import com.intellij.openapi.wm.ToolWindowManager
 import com.intellij.openapi.wm.impl.tabInEditor.ToolWindowEditorTabFile
 import com.intellij.openapi.wm.impl.tabInEditor.ToolWindowEditorTabManager
 import com.intellij.platform.ide.progress.runWithModalProgressBlocking
+import com.intellij.terminal.frontend.session.TerminalSessionsManager
 import com.intellij.ui.content.Content
 import com.intellij.util.asDisposable
 import kotlinx.coroutines.CancellationException
@@ -29,6 +30,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import org.jetbrains.plugins.terminal.TerminalBundle
 import org.jetbrains.plugins.terminal.TerminalToolWindowFactory
+import org.jetbrains.plugins.terminal.util.getNow
 import java.time.LocalDateTime
 
 /**
@@ -113,7 +115,27 @@ internal object TerminalProcessesClosingNotifier : VetoableProjectManagerListene
 
   private fun collectTerminalTabs(project: Project): List<TerminalTabContent> {
     val contents = getTerminalToolWindowContents(project) + getTerminalEditorTabContents(project)
-    return contents.mapNotNull { it.toTerminalTabContentOrNull() }
+    val tabs = contents.mapNotNull { it.toTerminalTabContentOrNull() }
+    // The process of a persistent session ends only with the backend project.
+    return if (isBackendProjectClosing()) tabs else tabs.filter { !it.hasPersistentSession(project) }
+  }
+
+  /**
+   * True when the close of a client project closes the backend project too: outside an exit, while another client project stays open.
+   * It is the rule of the client in `UnattendedHostClientApplicationListener.canClose` (GTW-6701).
+   */
+  private fun isBackendProjectClosing(): Boolean {
+    return !ApplicationManager.getApplication().isExitInProgress && ProjectManager.getInstance().openProjects.size > 1
+  }
+
+  private fun TerminalTabContent.hasPersistentSession(project: Project): Boolean {
+    return when (this) {
+      is TerminalTabContent.Reworked -> {
+        val session = view.sessionDeferred.getNow() ?: return false
+        TerminalSessionsManager.getInstance(project).isPersistentSession(session)
+      }
+      is TerminalTabContent.Classic -> false
+    }
   }
 
   private fun getTerminalToolWindowContents(project: Project): List<Content> {
