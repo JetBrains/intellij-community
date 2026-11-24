@@ -6,14 +6,9 @@ import git4idea.GitStandardLocalBranch
 import git4idea.repo.GitRepoInfo
 import git4idea.repo.GitRepository
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-
-interface HostedGitRepositoriesManager<M : HostedGitRemoteMapping> {
-  val knownRepositoriesState: StateFlow<Set<M>>
-}
 
 val <M : HostedGitRemoteMapping> HostedGitRepositoriesManager<M>.knownRepositories: Set<M>
   get() = knownRepositoriesState.value
