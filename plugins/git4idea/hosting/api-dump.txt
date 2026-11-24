@@ -16,5 +16,3 @@ f:git4idea.remote.hosting.GitRemoteBranchesUtil
 f:git4idea.remote.hosting.HostedGitRepositoriesManagerKt
 - sf:findHostedRemoteBranchTrackedBy(git4idea.remote.hosting.HostedGitRepositoriesManager,git4idea.repo.GitRepository,git4idea.GitStandardLocalBranch):kotlinx.coroutines.flow.Flow
 - sf:getKnownRepositories(git4idea.remote.hosting.HostedGitRepositoriesManager):java.util.Set
-f:git4idea.remote.hosting.ui.RepositoryAndAccountSelectorComponentFactory
-- <init>(git4idea.remote.hosting.ui.RepositoryAndAccountSelectorViewModel):V

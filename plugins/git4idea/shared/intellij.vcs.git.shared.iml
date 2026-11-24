@@ -57,5 +57,6 @@
     <orderEntry type="module" module-name="intellij.platform.util.ui" />
     <orderEntry type="module" module-name="intellij.platform.collaborationTools.shared" />
     <orderEntry type="module" module-name="intellij.platform.util.diff" />
+    <orderEntry type="module" module-name="intellij.libraries.miglayout.swing" />
   </component>
 </module>

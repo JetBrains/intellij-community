@@ -53,6 +53,7 @@ jvm_library(
         "//platform/util:util-ui",
         "//platform/collaboration-tools/shared",
         "//platform/util/diff",
+        "//libraries/miglayout-swing",
     ],
 )
 ### auto-generated section `build intellij.vcs.git.shared` end
