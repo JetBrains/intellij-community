@@ -137,12 +137,12 @@ internal class TerminalPersistentSessionStartTest {
     first.awaitReady()
     // 30 lines on 24 rows: 6 lines go to the history. Then the cursor goes to the first row.
     first.write((1..30).joinToString("\r\n") { "line%02d".format(it) } + csi("H") + "X")
-    first.collector.awaitEvent<TerminalContentUpdatedEvent> { it.text.contains("Xine07") }
+    first.collector.awaitText((1..30).joinToString("\n") { if (it == 7) "Xine07" else "line%02d".format(it) }) { documentText() }
 
     first.session.getInputChannel().send(TerminalClearBufferEvent())
     // The session writes Ctrl+L after the clear, and `cat` writes it back. Ctrl+L moves the cursor one row down.
     first.write("\rafter")
-    first.collector.awaitEvent<TerminalContentUpdatedEvent> { it.text.contains("after") }
+    first.collector.awaitText("\nafter") { documentText() }
     first.detach()
 
     val second = attach(id)
@@ -185,9 +185,10 @@ internal class TerminalPersistentSessionStartTest {
       start.cancelAndJoin()
 
       val info = checkNotNull(probe.await()) { "The backend started no session" }
-      process = ProcessHandle.of(info.processId).orElse(null)
-      withTimeoutOrNull(10.seconds) { process?.onExit()?.await() }
-      assertThat(process?.isAlive ?: false).describedAs("The process ${info.processId} is alive").isFalse()
+      val handle = ProcessHandle.of(info.processId).orElse(null)
+      process = handle
+      val exited = handle == null || withTimeoutOrNull(10.seconds) { handle.onExit().await() } != null
+      assertThat(exited).describedAs("The process ${info.processId} is alive").isTrue()
       assertThat(api.getSession(projectId, id)).isNull()
     }
     finally {
@@ -290,6 +291,8 @@ internal class TerminalPersistentSessionStartTest {
       // Not in the session scope: the session cancels its scope at its end, and a test waits for the end.
       val collectorScope = scope.childScope("TerminalOutputEventCollector")
       val collector = TerminalOutputEventCollector(session, collectorScope)
+      // A late subscriber gets an end of the session only in its initial state, not as `TerminalSessionTerminatedEvent`.
+      collector.awaitEvent<TerminalOutputEvent>()
       val started = StartedSession(options.persistentSessionId!!, session, ready, sessionScope, collector, collectorScope)
       sessions += started
       return started
@@ -303,7 +306,8 @@ internal class TerminalPersistentSessionStartTest {
     ): StartedSession {
       val ready = tempDir.resolve("ready-${UUID.randomUUID()}")
       val options = startupOptions(id)
-        .shellCommand(listOf("/bin/sh", "-c", "stty raw -echo; touch '$ready'; $main"))
+        // The shell creates the marker itself: a `touch` child would count as a running command.
+        .shellCommand(listOf("/bin/sh", "-c", "stty raw -echo; : > '$ready'; $main"))
         .envVariables(mapOf("PATH" to "/usr/bin:/bin"))
         .processType(TerminalProcessType.NON_SHELL)
         .build()
@@ -359,8 +363,9 @@ internal class TerminalPersistentSessionStartTest {
     }
 
     suspend fun assertExited() {
-      withTimeoutOrNull(10.seconds) { process.onExit().await() }
-      assertThat(process.isAlive).describedAs("The process $processId is alive").isFalse()
+      // Not `isAlive`: it stays true for an exited process until the PTY library reaps it.
+      val exited = withTimeoutOrNull(10.seconds) { process.onExit().await() } != null
+      assertThat(exited).describedAs("The process $processId is alive").isTrue()
     }
   }
 

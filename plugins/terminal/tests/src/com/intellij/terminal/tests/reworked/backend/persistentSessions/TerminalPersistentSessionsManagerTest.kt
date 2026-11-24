@@ -351,7 +351,8 @@ internal class TerminalPersistentSessionsManagerTest {
 
   private suspend fun CoroutineScope.startTestSession(main: String = "exec cat -u", beforeReady: String = ""): TestSession {
     val ready = tempDir.resolve("ready-${UUID.randomUUID()}")
-    val script = "stty raw -echo; $beforeReady touch '$ready'; $main"
+    // The shell creates the marker itself: a `touch` child would count as a running command.
+    val script = "stty raw -echo; $beforeReady : > '$ready'; $main"
     val projectId = project.projectId()
     val info = managerApi().startSession(projectId, TerminalPersistentSessionId(UUID.randomUUID().toString()), startOptions(script))
     return TestSession(projectId, info, ready, childScope("TestSession attaches"))
