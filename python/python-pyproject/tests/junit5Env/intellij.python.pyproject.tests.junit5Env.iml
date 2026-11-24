@@ -69,7 +69,6 @@
     <orderEntry type="module" module-name="intellij.json.plugin" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.yaml.plugin" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.xml.plugin" scope="RUNTIME" />
-    <orderEntry type="module" module-name="intellij.python.pyproject.tests" scope="TEST" />
   </component>
   <component name="TestModuleProperties" production-module="intellij.python.pyproject" />
 </module>

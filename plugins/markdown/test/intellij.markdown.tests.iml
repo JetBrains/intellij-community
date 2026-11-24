@@ -121,6 +121,8 @@
     <orderEntry type="module" module-name="intellij.json.plugin" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.markdown.tests.jcef" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.markdown.testFramework" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.grazie.testFramework" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.platform.editor.testFramework" scope="TEST" />
     <orderEntry type="module" module-name="intellij.yaml.plugin" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.platform.rpc.lite" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.vcs.log" scope="TEST" />

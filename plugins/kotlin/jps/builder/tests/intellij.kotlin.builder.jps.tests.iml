@@ -14,7 +14,6 @@
     <orderEntry type="module" module-name="intellij.kotlin.builder.jps" scope="TEST" />
     <orderEntry type="module" module-name="intellij.kotlin.jps.util.runtime" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.jps.build" scope="TEST" />
-    <orderEntry type="module" module-name="intellij.platform.jps.build.tests" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.jps.model" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.jps.model.serialization" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.testFramework" scope="TEST" />
@@ -26,6 +25,8 @@
     <orderEntry type="module" module-name="intellij.libraries.kotlinc.kotlin.compiler.common" scope="TEST" />
     <orderEntry type="module" module-name="intellij.libraries.asm" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.jps.build.javac.rt" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.platform.jps.build.testFramework" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.kotlin.builder.jps.testFramework" scope="TEST" />
     <orderEntry type="library" scope="TEST" name="kotlinc.kotlin-build-tools-api" level="project" />
   </component>
 </module>

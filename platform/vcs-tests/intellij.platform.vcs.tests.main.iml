@@ -12,7 +12,6 @@
     <orderEntry type="module" module-name="intellij.platform.vcs.log.graph.impl.tests" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.platform.vcs.log.impl.tests" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.platform.vcs.tests" scope="RUNTIME" />
-    <orderEntry type="module" module-name="intellij.tasks.tests" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.tasks.tests.vcs" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.vcs.git.coverage.tests" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.vcs.git.terminal.tests" scope="RUNTIME" />

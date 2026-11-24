@@ -31,12 +31,10 @@
     <orderEntry type="module" module-name="intellij.python.test.env.junit5" scope="TEST" />
     <orderEntry type="module" module-name="intellij.python.test.env.common" scope="TEST" />
     <orderEntry type="module" module-name="intellij.python.featuresTrainer" scope="TEST" />
-    <orderEntry type="module" module-name="intellij.featuresTrainer.tests" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.testFramework.junit5.codeInsight" scope="TEST" />
     <orderEntry type="module" module-name="intellij.libraries.junit6" scope="TEST" />
     <orderEntry type="module" module-name="intellij.libraries.junit6.params" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.scratch.plugin" scope="TEST" />
-    <orderEntry type="module" module-name="intellij.python.featuresTrainer.tests" scope="RUNTIME" />
   </component>
   <component name="TestModuleProperties" production-module="intellij.python.featuresTrainer" />
 </module>

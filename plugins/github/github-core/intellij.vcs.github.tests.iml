@@ -112,13 +112,13 @@
     <orderEntry type="module" module-name="intellij.vcs.github.plugin" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.vcs.github" scope="TEST" />
     <orderEntry type="module" module-name="intellij.vcs.git.testFramework" scope="TEST" />
-    <orderEntry type="module" module-name="intellij.platform.collaborationTools.tests" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.testFramework.junit5.codeInsight" scope="TEST" />
     <orderEntry type="library" scope="TEST" name="app.cash.turbine.jvm" level="project" />
     <orderEntry type="module" module-name="intellij.libraries.junit6" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.monolith.main" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.idea.community.customization" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.libraries.junit6.params" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.platform.collaborationTools.testFramework" scope="TEST" />
     <orderEntry type="module" module-name="intellij.vcs.git.testFramework.plugin" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.platform.vcs.impl.shared" scope="TEST" />
   </component>

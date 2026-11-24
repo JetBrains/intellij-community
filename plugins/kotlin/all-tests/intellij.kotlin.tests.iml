@@ -3,7 +3,7 @@
   <component name="NewModuleRootManager" inherit-compiler-output="true">
     <exclude-output />
     <content url="file://$MODULE_DIR$">
-      <sourceFolder url="file://$MODULE_DIR$/testResources" type="java-test-resource" />
+      <sourceFolder url="file://$MODULE_DIR$/testSrc" isTestSource="true" />
     </content>
     <orderEntry type="inheritedJdk" />
     <orderEntry type="sourceFolder" forTests="false" />
@@ -121,6 +121,8 @@
     <orderEntry type="module" module-name="kotlin.fir.tests.gradle" scope="RUNTIME" />
     <orderEntry type="module" module-name="kotlin.gradle.gradle-java.tests.shared.tests.functional" scope="RUNTIME" />
     <orderEntry type="module" module-name="kotlin.project-wizard.tests.gradle" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.kotlin.maven.tests.shared" scope="RUNTIME" />
+    <orderEntry type="module" module-name="kotlin.project-wizard.tests.shared" scope="RUNTIME" />
     <orderEntry type="module" module-name="kotlin.jvm-debugger.testFramework" scope="RUNTIME" />
   </component>
 </module>

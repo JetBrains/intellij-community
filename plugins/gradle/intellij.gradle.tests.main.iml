@@ -8,31 +8,13 @@
     <orderEntry type="inheritedJdk" />
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module" module-name="intellij.platform.bootstrap.coroutine" scope="RUNTIME" />
-    <orderEntry type="module" module-name="intellij.gradle.backend.tests" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.gradle.java.tests.unit" scope="RUNTIME" />
-    <orderEntry type="module" module-name="intellij.gradle.java.toml.tests" scope="RUNTIME" />
-    <orderEntry type="module" module-name="intellij.gradle.java.coverage.tests" scope="RUNTIME" />
-    <orderEntry type="module" module-name="intellij.gradle.jps.tests" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.gradle.properties.tests" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.gradle.tests.unit" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.gradle.testFramework.tests" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.gradle.toolingExtension.tests" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.gradle.native.tooling.tests" scope="RUNTIME" />
-    <orderEntry type="module" module-name="intellij.gradle.completion.tests" scope="RUNTIME" />
-    <orderEntry type="module" module-name="intellij.gradle.completion.toml.tests" scope="RUNTIME" />
-    <orderEntry type="module" module-name="intellij.gradle.toolingProxy.tests" scope="RUNTIME" />
-    <orderEntry type="module" module-name="intellij.gradle.codeInsight.groovy.backend.tests.integration" scope="RUNTIME" />
-    <orderEntry type="module" module-name="intellij.gradle.codeInsight.properties.backend.tests.integration" scope="RUNTIME" />
-    <orderEntry type="module" module-name="intellij.gradle.java.tests.integration" scope="RUNTIME" />
-    <orderEntry type="module" module-name="intellij.gradle.java.tests.integration.eel" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.gradle.java.tests.integration.service" scope="RUNTIME" />
-    <orderEntry type="module" module-name="intellij.gradle.java.tests.quarantine" scope="RUNTIME" />
-    <orderEntry type="module" module-name="intellij.gradle.properties.tests.integration" scope="RUNTIME" />
-    <orderEntry type="module" module-name="intellij.gradle.tests.integration" scope="RUNTIME" />
-    <orderEntry type="module" module-name="intellij.gradle.tests.integration.eel" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.gradle.tests.integration.service" scope="RUNTIME" />
-    <orderEntry type="module" module-name="intellij.gradle.tests.quarantine" scope="RUNTIME" />
-    <orderEntry type="module" module-name="intellij.gradle.toolingExtension.tests.integration" scope="RUNTIME" />
-    <orderEntry type="module" module-name="intellij.gradle.codeInsight.toml.backend.tests.integration" scope="RUNTIME" />
   </component>
 </module>

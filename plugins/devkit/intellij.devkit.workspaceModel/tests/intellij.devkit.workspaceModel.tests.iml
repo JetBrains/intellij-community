@@ -69,6 +69,8 @@
     <orderEntry type="library" scope="TEST" name="studio-platform" level="project" />
     <orderEntry type="module" module-name="intellij.copyright" scope="TEST" />
     <orderEntry type="module" module-name="intellij.libraries.junit4" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.platform.workspace.jps.testFramework" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.devkit.workspaceModel.testFramework" scope="TEST" />
     <orderEntry type="module" module-name="intellij.libraries.junit6.params" scope="TEST" />
   </component>
 </module>

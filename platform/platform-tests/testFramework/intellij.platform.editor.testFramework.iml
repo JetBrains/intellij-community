@@ -23,6 +23,18 @@
     <orderEntry type="module" module-name="intellij.platform.core.ui" />
     <orderEntry type="module" module-name="intellij.platform.util.ui" />
     <orderEntry type="module" module-name="intellij.libraries.junit4" />
+    <orderEntry type="module" module-name="intellij.platform.projectModel.impl" />
+    <orderEntry type="module" module-name="intellij.platform.testFramework.junit5.codeInsight" />
+    <orderEntry type="module" module-name="intellij.platform.projectModel" />
+    <orderEntry type="library" name="jmock" level="project" />
+    <orderEntry type="library" name="jmock.junit4" level="project" />
+    <orderEntry type="library" name="jmock.legacy" level="project" />
+    <orderEntry type="module" module-name="intellij.platform.analysis" />
+    <orderEntry type="module" module-name="intellij.platform.codeStyle.impl" />
+    <orderEntry type="module" module-name="intellij.platform.lang" />
+    <orderEntry type="module" module-name="intellij.platform.lang.impl" />
+    <orderEntry type="module" module-name="intellij.platform.serviceContainer" />
+    <orderEntry type="module" module-name="intellij.platform.util.jdom" />
     <orderEntry type="library" name="kotlin-stdlib" level="project" />
   </component>
 </module>

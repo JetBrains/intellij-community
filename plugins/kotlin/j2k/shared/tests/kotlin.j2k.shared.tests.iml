@@ -55,6 +55,6 @@
     <orderEntry type="module" module-name="intellij.libraries.junit4" scope="TEST" />
     <orderEntry type="module" module-name="intellij.kotlin.j2k" scope="TEST" />
     <orderEntry type="module" module-name="intellij.kotlin.base.psi" scope="TEST" />
-    <orderEntry type="module" module-name="intellij.lombok.tests" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.lombok.testFramework" scope="TEST" />
   </component>
 </module>

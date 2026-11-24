@@ -34,7 +34,6 @@
     <orderEntry type="module" module-name="intellij.libraries.kotlinx.coroutines.core" scope="TEST" />
     <orderEntry type="module" module-name="intellij.python.community.junit5Tests.framework" scope="TEST" />
     <orderEntry type="module" module-name="intellij.python.community.services.internal.impl" scope="TEST" />
-    <orderEntry type="module" module-name="intellij.python.community.services.internal.impl.tests" scope="RUNTIME" />
   </component>
   <component name="TestModuleProperties" production-module="intellij.python.community.services.internal.impl" />
 </module>

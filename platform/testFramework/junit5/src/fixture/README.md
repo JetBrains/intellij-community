@@ -240,7 +240,7 @@ Use this when the test will set up modules and roots manually after opening the 
 
 Representative usage:
 
-- `community/plugins/devkit/intellij.devkit.workspaceModel/tests/testSrc/AbstractEntityCodeGenTest.kt`
+- `community/plugins/devkit/intellij.devkit.workspaceModel/tests/testFramework/src/com/intellij/devkit/workspaceModel/AbstractEntityCodeGenTest.kt`
 
 ### Run Configurators During Open
 
@@ -441,7 +441,7 @@ Confirmed patterns:
 Representative usages:
 
 - community-root-relative path:
-  `community/plugins/devkit/intellij.devkit.workspaceModel/tests/testSrc/AbstractEntityCodeGenTest.kt`
+  `community/plugins/devkit/intellij.devkit.workspaceModel/tests/testFramework/src/com/intellij/devkit/workspaceModel/AbstractEntityCodeGenTest.kt`
 
 Typical examples:
 
@@ -1019,7 +1019,7 @@ Representative references:
 
 - `community/platform/testFramework/junit5/eel/src/fixture/fixtures.kt`
 - `community/platform/testFramework/junit5/eel/test/showcase/EelProjectShowcase.kt`
-- `community/platform/testFramework/junit5/eel/test/params/api/TestApplicationWithEel.kt`
+- `community/platform/testFramework/junit5/eel/src/params/api/TestApplicationWithEel.kt`
 
 ## How To Choose The Right Setup
 

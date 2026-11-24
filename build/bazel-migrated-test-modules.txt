@@ -30,6 +30,7 @@ intellij.platform.vcs.impl.shared.tests
 intellij.platform.vcs.impl.tests
 intellij.platform.vcs.tests
 intellij.python.community.junit5Tests.framework
+intellij.python.community.junit5Tests.framework.tests
 intellij.python.community.services.internal.impl.tests
 intellij.python.community.tests.env
 intellij.python.community.tests.junit5
@@ -360,6 +361,7 @@ intellij.python.pytools.tests
 intellij.python.requirements.tests
 intellij.python.ruff.tests
 intellij.python.test.env.junit5
+intellij.python.test.env.junit5.tests
 intellij.python.venv.tests
 intellij.rdct.lambdaTestsUi
 intellij.regexp.tests

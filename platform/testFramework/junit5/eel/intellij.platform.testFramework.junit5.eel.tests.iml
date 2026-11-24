@@ -33,4 +33,5 @@
     <orderEntry type="module" module-name="intellij.idea.community.customization" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.platform.testFramework.junit5.eel" scope="TEST" />
   </component>
+  <component name="TestModuleProperties" production-module="intellij.platform.testFramework.junit5.eel" />
 </module>

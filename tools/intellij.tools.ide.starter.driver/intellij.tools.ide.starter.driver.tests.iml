@@ -49,10 +49,11 @@
     <orderEntry type="module" module-name="intellij.platform.testFramework.common" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.testFramework.teamCity" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.buildScripts" scope="TEST" />
-    <orderEntry type="module" module-name="intellij.tools.ide.starter.tests" scope="TEST" />
     <orderEntry type="library" scope="TEST" name="mockito-junit-jupiter" level="project" />
     <orderEntry type="module" module-name="intellij.tools.ide.starter.product.idea.ultimate" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.testFramework.junit5" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.tools.ide.starter.testFramework" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.tools.ide.starter.driver.testFramework" scope="TEST" />
     <orderEntry type="module" module-name="intellij.libraries.kotlinTestAssertionsCoreJvm" scope="TEST" />
   </component>
   <component name="TestModuleProperties" production-module="intellij.tools.ide.starter.driver" />

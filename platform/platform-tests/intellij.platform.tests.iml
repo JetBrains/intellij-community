@@ -216,6 +216,11 @@
     <orderEntry type="module" module-name="intellij.platform.editor.testFramework" exported="" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.scratch.plugin" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.tests.jcef" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.platform.vcs.testFramework" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.platform.serviceContainer.testFramework" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.platform.ide.impl.wsl.testFramework" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.platform.ide.codeinsight.inline.testFramework" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.platform.ide.initialConfigImport.testFramework" scope="TEST" />
     <orderEntry type="module" module-name="intellij.libraries.kotlinx.coroutines.test" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.settings.v2" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.settings.v2.shared" scope="TEST" />
