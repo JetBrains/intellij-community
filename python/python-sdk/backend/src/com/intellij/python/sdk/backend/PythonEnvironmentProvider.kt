@@ -32,7 +32,7 @@ interface PythonEnvironmentProvider {
    * layout is mine and it is broken", which stops the search.
    */
   @RequiresBackgroundThread(generateAssertion = false /* IJPL-115548 */)
-  // Off until PY-93940.
+  // Off until PY-94386.
   @RequiresReadLockAbsence(generateAssertion = false)
   fun detect(pythonBinary: PythonBinary): PyResult<PythonEnvironment>?
 

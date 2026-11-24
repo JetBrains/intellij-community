@@ -73,7 +73,7 @@ private fun EelOsFamily.executableName(binaryName: String): String = when (this)
  * environment, not of the tool. Only a native interpreter is supported: `null` for a target.
  */
 @RequiresBackgroundThread
-// Off until PY-93940.
+// Off until PY-94387.
 @RequiresReadLockAbsence(generateAssertion = false)
 fun PythonInterpreter.findToolExecutable(tool: PyTool, executableName: String = tool.packageName.name): Path? =
   when (this) {

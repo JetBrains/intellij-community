@@ -251,7 +251,7 @@ public abstract class PythonSdkFlavor<D extends PyFlavorData> {
   //No warning yet as there are usages: to be fixed
   @Deprecated(forRemoval = true)
   @RequiresBackgroundThread(generateAssertion = false)
-  // Off until PY-93940.
+  // Off until PY-94386.
   @RequiresReadLockAbsence(generateAssertion = false)
   public static @Nullable PythonSdkFlavor<?> getFlavor(@Nullable String sdkPath) {
     if (sdkPath == null || CustomSdkHomePattern.isCustomPythonSdkHomePath(sdkPath)) return null;
@@ -263,7 +263,7 @@ public abstract class PythonSdkFlavor<D extends PyFlavorData> {
    */
   @ApiStatus.Internal
   @RequiresBackgroundThread(generateAssertion = false) //No warning yet as there are usages: to be fixed
-  // Off until PY-93940.
+  // Off until PY-94386.
   @RequiresReadLockAbsence(generateAssertion = false)
   public static @Nullable PythonSdkFlavor<?> tryDetectFlavorByLocalPath(@NotNull Path pythonBinaryPath) {
     // Iterate over all flavors starting with platform-independent (like venv): see `getApplicableFlavors` doc.
@@ -281,7 +281,7 @@ public abstract class PythonSdkFlavor<D extends PyFlavorData> {
    */
   @ApiStatus.Internal
   @RequiresBackgroundThread(generateAssertion = false)
-  // Off until PY-93940.
+  // Off until PY-94386.
   @RequiresReadLockAbsence(generateAssertion = false)
   public boolean isValidSdkPath(@NotNull Path pythonBinaryPath) {
     return Files.exists(pythonBinaryPath) && Files.isExecutable(pythonBinaryPath);
@@ -294,7 +294,7 @@ public abstract class PythonSdkFlavor<D extends PyFlavorData> {
   @Deprecated(forRemoval = true)
   //because of process output
   @RequiresBackgroundThread(generateAssertion = false)
-  // Off until PY-93940.
+  // Off: the platform calls it through SdkType.getVersionString on the EDT and under a write action. See PY-94386.
   @RequiresReadLockAbsence(generateAssertion = false)
   public static @Nullable String getVersionStringStatic(@Nullable String sdkHome) {
     if (sdkHome == null) {

@@ -253,7 +253,7 @@ public final class PythonSdkUtil {
    * @return
    */
   @RequiresBackgroundThread(generateAssertion = false)
-  // Off until PY-93940.
+  // Off until PY-94386.
   @RequiresReadLockAbsence(generateAssertion = false)
   @Deprecated(forRemoval = true)
   public static @Nullable Path getExecutablePath(@NotNull Path homeDirectory, @NotNull String name) {
