@@ -60,7 +60,14 @@ internal suspend fun startPersistentTerminalSession(
     val shellCommand = checkNotNull(startupOptions.shellCommand) { "Shell command must not be null, $startupOptions" }
     ReworkedTerminalUsageCollector.logLocalShellStarted(project, ParametersListUtil.join(shellCommand))
     val startOptions = startupOptions.toPersistentStartOptions(shellCommand, geometry)
-    info = durable { TerminalPersistentSessionsManagerApi.getInstance().startSession(projectId, id, startOptions) }
+    info = try {
+      durable { TerminalPersistentSessionsManagerApi.getInstance().startSession(projectId, id, startOptions) }
+    }
+    catch (e: Throwable) {
+      // The backend can continue the start after a cancellation or a failure of the call. Nothing else ends that session.
+      terminatePersistentSession(projectId, id)
+      throw e
+    }
   }
 
   val connector = TerminalPersistentProcessConnector(projectId, info, eelDescriptor, geometry)
