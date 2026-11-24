@@ -34,6 +34,7 @@ import java.util.concurrent.atomic.AtomicInteger
 class TerminalSessionsManager(private val project: Project) {
   private val sessionsMap = ConcurrentHashMap<TerminalSessionId, TerminalSession>()
   private val connectors = Collections.synchronizedList<TerminalEelProcessConnector>(ArrayList())
+  private val persistentSessions: MutableSet<TerminalSession> = ConcurrentHashMap.newKeySet()
 
   /** Set at the close of the project, before the scopes of the sessions end. */
   @Volatile
@@ -71,7 +72,7 @@ class TerminalSessionsManager(private val project: Project) {
     else {
       startStandardTerminalSession(project = project, options = options, scope = scope)
     }
-    storeConnector(started.processConnector, scope)
+    storeConnector(started.processConnector, started.session, scope)
     val sessionId = storeSession(started.session, scope)
 
     return TerminalSessionStartResult(
@@ -86,6 +87,11 @@ class TerminalSessionsManager(private val project: Project) {
     return sessionsMap[id]
   }
 
+  /** True when the backend owns the process of [session], so the process can outlive the client. */
+  fun isPersistentSession(session: TerminalSession): Boolean {
+    return session in persistentSessions
+  }
+
   private fun storeSession(session: TerminalSession, scope: CoroutineScope): TerminalSessionId {
     val sessionId = TerminalSessionId(sessionIdCounter.getAndIncrement())
     sessionsMap[sessionId] = session
@@ -95,7 +101,7 @@ class TerminalSessionsManager(private val project: Project) {
     return sessionId
   }
 
-  private fun storeConnector(connector: TerminalProcessConnector, scope: CoroutineScope) {
+  private fun storeConnector(connector: TerminalProcessConnector, session: TerminalSession, scope: CoroutineScope) {
     when (connector) {
       // At the project close, the frontend ends only the processes that it started through Eel.
       is TerminalEelProcessConnector -> {
@@ -105,8 +111,12 @@ class TerminalSessionsManager(private val project: Project) {
         }
       }
       // The process outlives the scope, and the backend project ends it at the project close. Any other cancellation is a close of the tab.
-      is TerminalPersistentProcessConnector -> scope.awaitCancellationAndInvoke {
-        if (!isProjectClosing) connector.close()
+      is TerminalPersistentProcessConnector -> {
+        persistentSessions.add(session)
+        scope.awaitCancellationAndInvoke {
+          persistentSessions.remove(session)
+          if (!isProjectClosing) connector.close()
+        }
       }
     }
   }

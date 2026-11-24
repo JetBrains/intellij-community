@@ -153,11 +153,14 @@ internal class TerminalPersistentSessionStartTest {
   fun `the close of a tab through the manager ends the persistent session and its process`() = runTest {
     val started = startLoopback(withManager = true)
     started.awaitReady()
+    val manager = TerminalSessionsManager.getInstance(project)
+    assertThat(manager.isPersistentSession(started.session)).isTrue()
 
     started.scope.coroutineContext.job.cancelAndJoin()
 
     started.assertExited()
     assertThat(managerApi().getSession(project.projectId(), started.id)).isNull()
+    assertThat(manager.isPersistentSession(started.session)).isFalse()
   }
 
   @Test
