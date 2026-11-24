@@ -56,7 +56,14 @@ abstract class BaseKotlinCompilerSettings<T : Freezable> protected constructor(p
         }
     }
 
+    /**
+     * Serializes the writers: [update] and the deprecated [settings] setter run on the Gradle import
+     * thread and on the EDT, and a lost update would leave one of the two writes invisible.
+     */
+    private val updateLock = Any()
+
     @Suppress("LeakingThis")
+    @Volatile
     private var _settings: T = createSettings().frozen()
         private set(value) {
             field = value.frozen()
@@ -66,21 +73,25 @@ abstract class BaseKotlinCompilerSettings<T : Freezable> protected constructor(p
         get() = _settings
         @Deprecated("use update()")
         set(value) {
-            val oldSettings = _settings
-            validateNewSettings(value)
-            _settings = value
+            synchronized(updateLock) {
+                val oldSettings = _settings
+                validateNewSettings(value)
+                _settings = value
 
-            KotlinCompilerSettingsTracker.getInstance(project).incModificationCount()
+                KotlinCompilerSettingsTracker.getInstance(project).incModificationCount()
 
-            project.messageBus.syncPublisher(KotlinCompilerSettingsListener.TOPIC).settingsChanged(
-                oldSettings = oldSettings,
-                newSettings = _settings,
-            )
+                project.messageBus.syncPublisher(KotlinCompilerSettingsListener.TOPIC).settingsChanged(
+                    oldSettings = oldSettings,
+                    newSettings = _settings,
+                )
+            }
         }
 
     fun update(changer: T.() -> Unit) {
-        @Suppress("DEPRECATION")
-        settings = settings.unfrozen().apply { changer() }
+        synchronized(updateLock) {
+            @Suppress("DEPRECATION")
+            settings = settings.unfrozen().apply { changer() }
+        }
     }
 
     protected fun validateInheritedFieldsUnchanged(settings: CommonCompilerArguments) {
@@ -110,13 +121,15 @@ abstract class BaseKotlinCompilerSettings<T : Freezable> protected constructor(p
     }
 
     override fun loadState(state: Element) {
-        _settings = ReflectionUtil.newInstance(_settings.javaClass).apply {
-            if (this is CommonCompilerArguments) {
-                freeArgs = mutableListOf()
-                internalArguments = mutableListOf()
+        synchronized(updateLock) {
+            _settings = ReflectionUtil.newInstance(_settings.javaClass).apply {
+                if (this is CommonCompilerArguments) {
+                    freeArgs = mutableListOf()
+                    internalArguments = mutableListOf()
+                }
+                XmlSerializer.deserializeInto(this, state)
+                onStateDeserialized(this)
             }
-            XmlSerializer.deserializeInto(this, state)
-            onStateDeserialized(this)
         }
 
         runReadAction {
