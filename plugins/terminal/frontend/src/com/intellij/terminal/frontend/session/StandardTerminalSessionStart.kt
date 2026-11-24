@@ -29,12 +29,7 @@ fun startStandardTerminalSession(
   scope: CoroutineScope,
   statisticsProject: Project? = project,
 ): StandardTerminalSessionStartResult {
-  val termSize = options.initialTermSize ?: run {
-    LOG.warn("No initial terminal size provided, using default 80x24. $options")
-    TermSize(80, 24)
-  }
-  val optionsWithSize = options.builder().initialTermSize(termSize).build()
-  val (connector, configuredOptions) = startTerminalProcess(project, optionsWithSize)
+  val (connector, configuredOptions) = startTerminalProcess(project, options.withDefaultInitialTermSize())
 
   val originalSession = scope.childScope("original session")
   val delegate = try {
@@ -63,6 +58,13 @@ fun startStandardTerminalSession(
     session = createStandardStateAwareTerminalSession(delegate, startupOptions, scope),
     processConnector = connector,
   )
+}
+
+/** Returns [this] with an initial term size. Without one, logs a warning and uses 80x24. */
+internal fun ShellStartupOptions.withDefaultInitialTermSize(): ShellStartupOptions {
+  if (initialTermSize != null) return this
+  LOG.warn("No initial terminal size provided, using default 80x24. $this")
+  return builder().initialTermSize(TermSize(80, 24)).build()
 }
 
 @ApiStatus.Internal

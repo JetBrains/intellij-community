@@ -1,0 +1,353 @@
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+package com.intellij.terminal.tests.reworked.frontend.session.persistentSessions
+
+import com.intellij.platform.eel.provider.LocalEelDescriptor
+import com.intellij.platform.project.projectId
+import com.intellij.platform.util.coroutines.childScope
+import com.intellij.terminal.frontend.session.TerminalSessionsManager
+import com.intellij.terminal.frontend.session.persistentSessions.startPersistentTerminalSession
+import com.intellij.terminal.tests.reworked.util.ESC
+import com.intellij.terminal.tests.reworked.util.TerminalOutputEventCollector
+import com.intellij.terminal.tests.reworked.util.TerminalSessionTestUtil
+import com.intellij.terminal.tests.reworked.util.TerminalTestUtil
+import com.intellij.terminal.tests.reworked.util.awaitEvent
+import com.intellij.terminal.tests.reworked.util.awaitEventAfter
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
+import com.intellij.util.PathUtil
+import com.intellij.util.asDisposable
+import com.jediterm.core.util.TermSize
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.future.await
+import kotlinx.coroutines.job
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import org.assertj.core.api.Assertions.assertThat
+import org.jetbrains.plugins.terminal.ShellStartupOptions
+import org.jetbrains.plugins.terminal.TerminalEmulatorType
+import org.jetbrains.plugins.terminal.TerminalEngine
+import org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentSessionId
+import org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentSessionsManagerApi
+import org.jetbrains.plugins.terminal.runner.LocalShellIntegrationInjector
+import org.jetbrains.plugins.terminal.session.impl.TerminalClearBufferEvent
+import org.jetbrains.plugins.terminal.session.impl.TerminalCloseEvent
+import org.jetbrains.plugins.terminal.session.impl.TerminalCommandFinishedEvent
+import org.jetbrains.plugins.terminal.session.impl.TerminalCommandStartedEvent
+import org.jetbrains.plugins.terminal.session.impl.TerminalContentUpdatedEvent
+import org.jetbrains.plugins.terminal.session.impl.TerminalOutputEvent
+import org.jetbrains.plugins.terminal.session.impl.TerminalPromptFinishedEvent
+import org.jetbrains.plugins.terminal.session.impl.TerminalSession
+import org.jetbrains.plugins.terminal.session.impl.TerminalSessionTerminatedEvent
+import org.jetbrains.plugins.terminal.session.impl.TerminalWriteBytesEvent
+import org.jetbrains.plugins.terminal.startup.TerminalProcessType
+import org.junit.jupiter.api.Assumptions
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.condition.DisabledOnOs
+import org.junit.jupiter.api.condition.OS
+import java.nio.file.Path
+import java.util.UUID
+import kotlin.io.path.exists
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+
+/**
+ * The start of a frontend session with a persistent session, end to end: the frontend session, the RPC API, which runs in-process in
+ * monolith, the backend manager, a real PTY and the mirror. Most cases run `cat` over a real PTY in the raw mode, so the process writes
+ * back the bytes that a test writes.
+ */
+@TestApplication
+@DisabledOnOs(OS.WINDOWS)
+internal class TerminalPersistentSessionStartTest {
+  // Opened, because the backend manager answers only for an open project.
+  private val project by projectFixture(openAfterCreation = true)
+  private val tempDir by tempPathFixture()
+
+  // ---- a new session ----
+
+  @Test
+  fun `a new session with a real shell gets the first prompt, runs a command, and Ctrl+C discards the typed text`() = runTest(60.seconds) {
+    val shellPath = TerminalSessionTestUtil.getShellPaths().firstOrNull {
+      LocalShellIntegrationInjector.supportsBlocksShellIntegration(PathUtil.getFileName(it.toString()), LocalEelDescriptor)
+    }
+    Assumptions.assumeTrue(shellPath != null, "No shell with command blocks")
+    val shellCommand = TerminalSessionTestUtil.createShellCommand(shellPath.toString())
+    TerminalSessionTestUtil.assumeCommandBlockShellIntegration(shellCommand)
+    TerminalTestUtil.setTerminalEngineForTest(TerminalEngine.REWORKED, scope.asDisposable())
+    val options = startupOptions(newId())
+      .shellCommand(shellCommand)
+      .envVariables(mapOf("DISABLE_AUTO_UPDATE" to "true", "HISTFILE" to "/dev/null"))
+      .processType(TerminalProcessType.SHELL)
+      .build()
+
+    val started = start(options)
+
+    // The first attach gets all output since the start of the process, also the shell integration sequences of the first prompt.
+    started.collector.awaitEvent<TerminalPromptFinishedEvent>()
+    started.write("abcdef")
+    started.collector.awaitEvent<TerminalContentUpdatedEvent> { it.text.contains("abcdef") }
+    val beforeCtrlC = started.collector.currentEventCount()
+    started.write(CTRL_C)
+    started.collector.awaitEventAfter<TerminalPromptFinishedEvent>(beforeCtrlC)
+    val beforeCommand = started.collector.currentEventCount()
+    started.write("pwd\r")
+
+    assertThat(started.collector.awaitEventAfter<TerminalCommandStartedEvent>(beforeCommand).command).isEqualTo("pwd")
+    val finished = started.collector.awaitEventAfter<TerminalCommandFinishedEvent>(beforeCommand)
+    assertThat(finished.command).isEqualTo("pwd")
+    assertThat(finished.exitCode).isEqualTo(0)
+  }
+
+  // ---- the restore ----
+
+  @Test
+  fun `a start with the id of a running session restores the screens of the process`() = runTest {
+    val id = newId()
+    val first = startLoopback(id)
+    first.awaitReady()
+    first.write("${csi("31m")}red${csi("0m")} plain\r\nline2" + csi("?1049h") + csi("H") + "alt")
+    first.collector.awaitText("alt") { alternateBufferText() }
+
+    first.detach()
+
+    // The teardown does not close a stateful connector, so the process runs without a client.
+    assertThat(managerApi().getSession(project.projectId(), id)?.processId).isEqualTo(first.processId)
+    assertThat(first.process.isAlive).isTrue()
+
+    val second = attach(id)
+
+    assertThat(second.processId).isEqualTo(first.processId)
+    second.collector.awaitText("alt") { alternateBufferText() }
+    second.write(csi("?1049l") + "\r\nnext")
+    second.collector.awaitText("red plain\nline2\nnext") { documentText() }
+  }
+
+  @Test
+  fun `a clear of the buffer clears the history of the next attach`() = runTest {
+    val id = newId()
+    val first = startLoopback(id)
+    first.awaitReady()
+    // 30 lines on 24 rows: 6 lines go to the history. Then the cursor goes to the first row.
+    first.write((1..30).joinToString("\r\n") { "line%02d".format(it) } + csi("H") + "X")
+    first.collector.awaitEvent<TerminalContentUpdatedEvent> { it.text.contains("Xine07") }
+
+    first.session.getInputChannel().send(TerminalClearBufferEvent())
+    // The session writes Ctrl+L after the clear, and `cat` writes it back. Ctrl+L moves the cursor one row down.
+    first.write("\rafter")
+    first.collector.awaitEvent<TerminalContentUpdatedEvent> { it.text.contains("after") }
+    first.detach()
+
+    val second = attach(id)
+
+    second.collector.awaitText("\nafter") { documentText() }
+  }
+
+  // ---- the end of a session ----
+
+  @Test
+  fun `the close of a tab through the manager ends the persistent session and its process`() = runTest {
+    val started = startLoopback(withManager = true)
+    started.awaitReady()
+
+    started.scope.coroutineContext.job.cancelAndJoin()
+
+    started.assertExited()
+    assertThat(managerApi().getSession(project.projectId(), started.id)).isNull()
+  }
+
+  @Test
+  fun `TerminalCloseEvent ends the session, the persistent session and its process`() = runTest {
+    val started = startLoopback()
+    started.awaitReady()
+
+    started.session.getInputChannel().send(TerminalCloseEvent())
+
+    started.collector.awaitEvent<TerminalSessionTerminatedEvent>()
+    started.assertExited()
+    assertThat(managerApi().getSession(project.projectId(), started.id)).isNull()
+  }
+
+  @Test
+  fun `the exit of the process ends the session`() = runTest {
+    val started = startLoopback(main = EXIT_AFTER_ONE_BYTE)
+    started.awaitReady()
+
+    started.write("q")
+
+    started.collector.awaitEvent<TerminalSessionTerminatedEvent>()
+    started.assertExited()
+    assertThat(managerApi().getSession(project.projectId(), started.id)).isNull()
+  }
+
+  @Test
+  fun `a start with the id of an exited session starts a new process`() = runTest {
+    val id = newId()
+    val first = startLoopback(id, main = EXIT_AFTER_ONE_BYTE)
+    first.awaitReady()
+    first.write("q")
+    first.collector.awaitEvent<TerminalSessionTerminatedEvent>()
+    first.assertExited()
+
+    val second = startLoopback(id)
+    second.awaitReady()
+
+    assertThat(second.processId).isNotEqualTo(first.processId)
+    second.write("ping")
+    second.collector.awaitText("ping") { documentText() }
+  }
+
+  // ---- the queries ----
+
+  @Test
+  fun `hasRunningCommands is true while the process runs a command, and false after it`() = runTest {
+    // The shell reports the end of `sleep` on its stderr.
+    val started = startLoopback(main = "exec 2>/dev/null; sleep 100; exec cat -u")
+    started.awaitReady()
+
+    // The ready marker comes before the start of `sleep`.
+    while (!started.session.hasRunningCommands()) {
+      delay(10.milliseconds)
+    }
+    started.process.children().forEach { it.destroy() }
+    // `cat` replaces the shell after `sleep`, so its echo comes after the end of the command.
+    started.write("ping")
+    started.collector.awaitText("ping") { documentText() }
+
+    assertThat(started.session.hasRunningCommands()).isFalse()
+  }
+
+  /**
+   * Runs [test], and then ends every process that it started and waits for its exit.
+   * A cancellation alone leaks the reaper thread of the PTY.
+   */
+  private fun runTest(timeout: Duration = 30.seconds, test: suspend TestContext.() -> Unit): Unit = timeoutRunBlocking(timeout) {
+    val context = TestContext(this)
+    try {
+      context.test()
+    }
+    finally {
+      withContext(NonCancellable) {
+        context.endAll()
+      }
+    }
+  }
+
+  private inner class TestContext(val scope: CoroutineScope) {
+    private val sessions = mutableListOf<StartedSession>()
+
+    suspend fun start(options: ShellStartupOptions, ready: Path? = null, withManager: Boolean = false): StartedSession {
+      val sessionScope = scope.childScope("TerminalSession")
+      val session = if (withManager) {
+        TerminalSessionsManager.getInstance(project).startSession(options, sessionScope).session
+      }
+      else {
+        startPersistentTerminalSession(project, options, sessionScope).session
+      }
+      // Not in the session scope: the session cancels its scope at its end, and a test waits for the end.
+      val collectorScope = scope.childScope("TerminalOutputEventCollector")
+      val collector = TerminalOutputEventCollector(session, collectorScope)
+      val started = StartedSession(options.persistentSessionId!!, session, ready, sessionScope, collector, collectorScope)
+      sessions += started
+      return started
+    }
+
+    /** Starts `cat` over a raw PTY, or attaches to the session with [id]. */
+    suspend fun startLoopback(
+      id: TerminalPersistentSessionId = newId(),
+      main: String = "exec cat -u",
+      withManager: Boolean = false,
+    ): StartedSession {
+      val ready = tempDir.resolve("ready-${UUID.randomUUID()}")
+      val options = startupOptions(id)
+        .shellCommand(listOf("/bin/sh", "-c", "stty raw -echo; touch '$ready'; $main"))
+        .envVariables(mapOf("PATH" to "/usr/bin:/bin"))
+        .processType(TerminalProcessType.NON_SHELL)
+        .build()
+      return start(options, ready, withManager)
+    }
+
+    /** Starts a session with the id of a running session. The start attaches to it, so the command of the options does not run. */
+    suspend fun attach(id: TerminalPersistentSessionId): StartedSession = startLoopback(id)
+
+    suspend fun endAll() {
+      for (started in sessions) {
+        managerApi().terminateSession(project.projectId(), started.id)
+        // After a failed test, the process can run with no persistent session.
+        started.process.destroyForcibly()
+        started.process.onExit().await()
+        started.scope.coroutineContext.job.cancelAndJoin()
+        started.collectorScope.coroutineContext.job.cancelAndJoin()
+      }
+    }
+  }
+
+  private class StartedSession(
+    val id: TerminalPersistentSessionId,
+    val session: TerminalSession,
+    /** The process creates this file when its PTY is raw. */
+    private val ready: Path?,
+    /** The scope of the session. Its cancellation is the close of the tab. */
+    val scope: CoroutineScope,
+    val collector: TerminalOutputEventCollector,
+    val collectorScope: CoroutineScope,
+  ) {
+    val processId: Long = session.processId
+
+    /** The handle keeps the start time of the process, so a later process with the same pid is not this process. */
+    val process: ProcessHandle = ProcessHandle.of(processId).orElseThrow()
+
+    /** Waits until the PTY is raw. Then `cat` writes back exactly the bytes of a write. */
+    suspend fun awaitReady() {
+      val ready = checkNotNull(ready) { "No ready marker" }
+      while (!ready.exists()) {
+        delay(10.milliseconds)
+      }
+    }
+
+    suspend fun write(text: String) {
+      session.getInputChannel().send(TerminalWriteBytesEvent(text.encodeToByteArray()))
+    }
+
+    /** Ends the frontend session, as the close of the client does. The persistent session continues to run. */
+    suspend fun detach() {
+      scope.coroutineContext.job.cancelAndJoin()
+      collectorScope.coroutineContext.job.cancelAndJoin()
+    }
+
+    suspend fun assertExited() {
+      withTimeoutOrNull(10.seconds) { process.onExit().await() }
+      assertThat(process.isAlive).describedAs("The process $processId is alive").isFalse()
+    }
+  }
+
+  private fun startupOptions(id: TerminalPersistentSessionId): ShellStartupOptions.Builder {
+    return ShellStartupOptions.Builder()
+      .workingDirectory(tempDir.toString())
+      .initialTermSize(TermSize(80, 24))
+      .emulatorType(TerminalEmulatorType.Ghostty)
+      .persistentSessionId(id)
+  }
+}
+
+private const val EXIT_AFTER_ONE_BYTE: String = "head -c 1 >/dev/null; exit 3"
+
+private const val CTRL_C: String = "\u0003"
+
+private fun newId(): TerminalPersistentSessionId = TerminalPersistentSessionId(UUID.randomUUID().toString())
+
+private suspend fun managerApi(): TerminalPersistentSessionsManagerApi = TerminalPersistentSessionsManagerApi.getInstance()
+
+private fun csi(body: String): String = "$ESC[$body"
+
+/** Waits until [text] gives [expected]. On a timeout, the assertion shows the last text. */
+private suspend fun TerminalOutputEventCollector.awaitText(expected: String, text: TerminalOutputEventCollector.() -> String) {
+  withTimeoutOrNull(10.seconds) {
+    awaitEvent<TerminalOutputEvent> { text() == expected }
+  }
+  assertThat(text()).isEqualTo(expected)
+}

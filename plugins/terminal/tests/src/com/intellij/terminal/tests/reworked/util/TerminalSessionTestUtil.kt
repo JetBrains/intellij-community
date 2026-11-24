@@ -63,7 +63,7 @@ import kotlin.concurrent.withLock
 
 object TerminalSessionTestUtil {
   /** Starts the same terminal session used in production */
-  fun startTestTerminalSession(
+  suspend fun startTestTerminalSession(
     project: Project,
     shellPath: String,
     workingDirectory: String?,
@@ -87,7 +87,7 @@ object TerminalSessionTestUtil {
    * Prefer low-level session in exceptional cases only when you need to test the exact sequences of events.
    * Use production session (specify `false`) in all other cases.
    */
-  fun startTestTerminalSession(
+  suspend fun startTestTerminalSession(
     project: Project,
     options: ShellStartupOptions,
     isLowLevelSession: Boolean,
