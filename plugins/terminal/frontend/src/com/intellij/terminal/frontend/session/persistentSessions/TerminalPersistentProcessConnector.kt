@@ -63,6 +63,8 @@ internal class TerminalPersistentProcessConnector(
   override val output: Flow<TerminalProcessOutput> = flow {
     // durable attaches again after a lost connection.
     durable {
+      // After `Exited`, an attach again would take the session from its new owner.
+      if (exited) return@durable
       val api = TerminalPersistentSessionApi.getInstance()
       val remoteInput = api.getInputChannel(projectId, id)
       // Not on the read dispatcher: an emission below can block its only thread, and the input must still go out.
