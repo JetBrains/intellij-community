@@ -151,11 +151,12 @@ interface TerminalEmulator : AutoCloseable {
    * Sets whether the embedder colors are dark or light. The reply to the color scheme query (`CSI ? 996 n`) reports it.
    * Until the first call, the query gets no reply.
    *
-   * While the program enables the color scheme reports (mode 2031), each call also sends a report (`CSI ? 997 ; Ps n`)
+   * While the program enables the color scheme reports (mode 2031), each call with [sendReport] also sends a report (`CSI ? 997 ; Ps n`)
    * through [TerminalListener.onRespondToHost]. The report tells the program to query the embedder colors again.
    * So call this function for each change of the embedder colors, after the calls that set them.
+   * Set [sendReport] to false when the colors do not change, for example for an emulator from [restoreTerminalEmulator].
    */
-  fun setColorScheme(scheme: ColorScheme)
+  fun setColorScheme(scheme: ColorScheme, sendReport: Boolean = true)
 
   /**
    * The current RGB of palette slot [index] (`0..255`), reflecting any program `OSC 4` overrides (and
@@ -271,6 +272,30 @@ interface TerminalEmulator : AutoCloseable {
    * disable sniffing entirely. See [TerminalCustomCommandListener].
    */
   var customCommandListener: TerminalCustomCommandListener?
+
+  /**
+   * Encodes the state of the emulator into a snapshot. [restoreTerminalEmulator] decodes it into a new emulator.
+   *
+   * The snapshot keeps both screens with the history, the cursor and the saved cursor, the modes and the Kitty keyboard flags.
+   * It also keeps the title, the colors with the program overrides, the default cursor style and the scrollback limit.
+   * Input that the last [write] did not finish goes into the snapshot when `maxContinuationBytes` of [createTerminalEmulator] permits.
+   *
+   * A snapshot does not keep this state:
+   * - [listener] and [customCommandListener];
+   * - an OSC 1341 custom command that the last [write] did not finish;
+   * - the color scheme of [setColorScheme];
+   * - [progress];
+   * - the cell pixel size, which [restoreTerminalEmulator] gets;
+   * - the value of [setResizePullScrollback];
+   * - the name of [setTerminfoName];
+   * - the value of [setOptionAsAlt].
+   *
+   * The snapshot format belongs to the engine build. So restore a snapshot only with the same build.
+   *
+   * @throws IllegalStateException if the last [write] did not finish an escape sequence or a UTF-8 character,
+   *   and `maxContinuationBytes` is zero or less than the length of that input.
+   */
+  fun encodeSnapshot(): ByteArray
 
   /**
    * Releases the backend's resources (for the Ghostty backend, the native terminal and its FFM

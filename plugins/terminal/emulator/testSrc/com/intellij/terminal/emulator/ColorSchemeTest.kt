@@ -44,6 +44,16 @@ class ColorSchemeTest {
   }
 
   @Test
+  fun callWithoutReportSetsColorSchemeAndSendsNothing() = session(10, 3) { session ->
+    session.write(csi("?2031h"))
+    session.setColorScheme(ColorScheme.DARK, sendReport = false)
+    session.assertResponses()
+
+    session.write(csi("?996n"))
+    session.assertResponses(csi("?997;1n"))
+  }
+
+  @Test
   fun modeQueryReportsColorSchemeReportsAsSupported() = session(10, 3) { session ->
     session.write(csi($$"?2031$p"))  // DECRQM
     session.write(csi("?2031h"))

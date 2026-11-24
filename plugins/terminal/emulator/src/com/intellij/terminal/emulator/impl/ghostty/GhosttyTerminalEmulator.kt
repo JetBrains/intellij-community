@@ -4,6 +4,7 @@ package com.intellij.terminal.emulator.impl.ghostty
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.terminal.emulator.Cell
+import com.intellij.terminal.emulator.CellPixelSize
 import com.intellij.terminal.emulator.CellStyle
 import com.intellij.terminal.emulator.CellWidth
 import com.intellij.terminal.emulator.ColorScheme
@@ -106,35 +107,50 @@ import java.nio.charset.StandardCharsets
  *
  * Not thread-safe: serialize all calls externally (it uses a shared Arena but reusable scratch
  * buffers).
- *
- * @param maxScrollbackBytes Maximum size, in bytes, of Ghostty's own scrollback pages.
- *   This is a page budget, not a text budget. It does not count characters,
- *   and it does not directly bound the retained text.
- *
- *   Ghostty stores every row in a fixed-size page. It evicts one whole page at a time, oldest
- *   first, and never evicts the page under the active viewport. Two pages is the enforced
- *   minimum, so a smaller budget silently becomes two pages.
- *
- *   One page holds a fixed byte size, about 400 KB, rounded up to the host's memory-page size. So
- *   the exact page size depends on the OS and the CPU architecture: about 400 KB on a 16 KB-page
- *   host (Apple Silicon macOS), about 392 KB on a typical 4 KB-page host (most x86_64 Linux).
- *
- *   Inside a page, every cell costs a fixed 8 bytes, whether it holds a character or is blank. A
- *   row of `cols` columns costs `8 * (cols + 1)` bytes; the `+1` is the row header. So:
- *   ```
- *   rowsPerPage = floor(pageGridBytes / (8 * (cols + 1)))
- *   ```
- *   `pageGridBytes` is the page's byte budget left after its style, grapheme, and hyperlink
- *   tables, about 383 KB on a 16 KB-page host. That gives about 591 rows per page at 80 columns,
- *   and about 317 rows per page at 150 columns.
- *
- *   A blank cell costs the same as a printed one. Sparse output (short lines) therefore retains
- *   far fewer real characters per byte than dense output (lines that fill the width).
  */
-internal class GhosttyTerminalEmulator(
-  initialGeometry: TerminalGridGeometry,
-  maxScrollbackBytes: Long,
+internal class GhosttyTerminalEmulator private constructor(
+  initialCellSize: CellPixelSize,
+  origin: Origin,
 ) : TerminalEmulator {
+
+  /**
+   * Creates a new native terminal.
+   *
+   * @param maxScrollbackBytes Maximum size, in bytes, of Ghostty's own scrollback pages.
+   *   This is a page budget, not a text budget. It does not count characters,
+   *   and it does not directly bound the retained text.
+   *
+   *   Ghostty stores every row in a fixed-size page. It evicts one whole page at a time, oldest
+   *   first, and never evicts the page under the active viewport. Two pages is the enforced
+   *   minimum, so a smaller budget silently becomes two pages.
+   *
+   *   One page holds a fixed byte size, about 400 KB, rounded up to the host's memory-page size. So
+   *   the exact page size depends on the OS and the CPU architecture: about 400 KB on a 16 KB-page
+   *   host (Apple Silicon macOS), about 392 KB on a typical 4 KB-page host (most x86_64 Linux).
+   *
+   *   Inside a page, every cell costs a fixed 8 bytes, whether it holds a character or is blank. A
+   *   row of `cols` columns costs `8 * (cols + 1)` bytes; the `+1` is the row header. So:
+   *   ```
+   *   rowsPerPage = floor(pageGridBytes / (8 * (cols + 1)))
+   *   ```
+   *   `pageGridBytes` is the page's byte budget left after its style, grapheme, and hyperlink
+   *   tables, about 383 KB on a 16 KB-page host. That gives about 591 rows per page at 80 columns,
+   *   and about 317 rows per page at 150 columns.
+   *
+   *   A blank cell costs the same as a printed one. Sparse output (short lines) therefore retains
+   *   far fewer real characters per byte than dense output (lines that fill the width).
+   * @param maxContinuationBytes see [com.intellij.terminal.emulator.createTerminalEmulator].
+   */
+  constructor(initialGeometry: TerminalGridGeometry, maxScrollbackBytes: Long, maxContinuationBytes: Long = 0L) :
+    this(initialGeometry.cellSize, Origin.New(initialGeometry.gridSize, maxScrollbackBytes, maxContinuationBytes))
+
+  /** Where the native terminal comes from. */
+  private sealed interface Origin {
+    class New(val gridSize: TerminalSize, val maxScrollbackBytes: Long, val maxContinuationBytes: Long) : Origin
+
+    /** The terminal has the grid and the scrollback limit of the snapshot. */
+    class Snapshot(val snapshot: ByteArray) : Origin
+  }
 
   // Shared (not confined): the embedding touches ghostty from more than one thread (the VT read
   // loop and the resize executor). Callers MUST serialize access externally. Holds what close() frees.
@@ -168,7 +184,7 @@ internal class GhosttyTerminalEmulator(
   // The color scheme that the color-scheme callback reports (see [setColorScheme]); null leaves the query unanswered.
   private var colorScheme: ColorScheme? = null
 
-  private val sizeHandler: GhosttySizeHandler = GhosttySizeHandler(initialGeometry.cellSize, ::terminalGetU16)
+  private val sizeHandler: GhosttySizeHandler = GhosttySizeHandler(initialCellSize, ::terminalGetU16)
   private val xtversion: GhosttyXtversion = GhosttyXtversion()
 
   // One instance for each place that makes a native call with callbacks. See [GhosttyWindowsCallbackStackCommitter].
@@ -268,32 +284,49 @@ internal class GhosttyTerminalEmulator(
     var mouseEncoderHandle: MemorySegment? = null
     var mouseEventHandle: MemorySegment? = null
     try {
-      val outTerminal = arena.allocate(C_PTR)
-      val result = try {
-        val (columns, rows) = initialGeometry.gridSize
-        LibGhosttyVt.terminalNew(MemorySegment.NULL, outTerminal, columns.toShort(), rows.toShort())
-      } catch (t: Throwable) {
-        throw RuntimeException("ghostty_terminal_new failed", t)
-      }
-      if (result != GhosttyResult.SUCCESS) {
-        throw IllegalStateException("ghostty_terminal_new returned $result")
-      }
-      terminalHandle = outTerminal.get(C_PTR, 0L)
+      when (origin) {
+        is Origin.New -> {
+          val outTerminal = arena.allocate(C_PTR)
+          val result = try {
+            val (columns, rows) = origin.gridSize
+            LibGhosttyVt.terminalNew(MemorySegment.NULL, outTerminal, columns.toShort(), rows.toShort())
+          } catch (t: Throwable) {
+            throw RuntimeException("ghostty_terminal_new failed", t)
+          }
+          if (result != GhosttyResult.SUCCESS) {
+            throw IllegalStateException("ghostty_terminal_new returned $result")
+          }
+          terminalHandle = outTerminal.get(C_PTR, 0L)
 
-      // The scrollback budget is not a creation-time option: a fresh terminal starts at ghostty's own
-      // default, so override it here, before any output can reach the engine. A limit of 0 disables
-      // scrollback entirely.
-      try {
-        val maxScrollback = arena.allocate(C_LONG) // size_t*
-        maxScrollback.set(C_LONG, 0L, maxScrollbackBytes)
-        val r = LibGhosttyVt.terminalSet(terminalHandle, GhosttyTerminalOption.SCROLLBACK_MAX_BYTES.code, maxScrollback)
-        if (r != GhosttyResult.SUCCESS) {
-          throw IllegalStateException("ghostty_terminal_set(SCROLLBACK_MAX_BYTES) returned $r")
+          // The scrollback budget is not a creation-time option: a fresh terminal starts at ghostty's own
+          // default, so override it here, before any output can reach the engine. A limit of 0 disables
+          // scrollback entirely.
+          try {
+            val maxScrollback = arena.allocate(C_LONG) // size_t*
+            maxScrollback.set(C_LONG, 0L, origin.maxScrollbackBytes)
+            val r = LibGhosttyVt.terminalSet(terminalHandle, GhosttyTerminalOption.SCROLLBACK_MAX_BYTES.code, maxScrollback)
+            if (r != GhosttyResult.SUCCESS) {
+              throw IllegalStateException("ghostty_terminal_set(SCROLLBACK_MAX_BYTES) returned $r")
+            }
+          } catch (t: Throwable) {
+            throw RuntimeException("setting the scrollback byte limit failed", t)
+          }
+
+          // The tracking keeps only the sequences that start after it is on, so set it before any output.
+          if (origin.maxContinuationBytes > 0L) {
+            try {
+              scratchOut.set(C_LONG, 0L, origin.maxContinuationBytes) // size_t*
+              LibGhosttyVt.terminalSet(terminalHandle, GhosttyTerminalOption.CONTINUATION_MAX_BYTES.code, scratchOut)
+                .requireSuccess("ghostty_terminal_set(CONTINUATION_MAX_BYTES)")
+            } catch (t: Throwable) {
+              throw RuntimeException("setting the continuation byte limit failed", t)
+            }
+          }
         }
-      } catch (t: Throwable) {
-        throw RuntimeException("setting the scrollback byte limit failed", t)
+        is Origin.Snapshot -> terminalHandle = GhosttySnapshot.decode(origin.snapshot)
       }
 
+      // The decoder applies the default image storage limit, so a decoded terminal needs this call too.
       GhosttyKittyGraphics.disable(terminalHandle)
       GhosttyGlyphProtocol.disable(terminalHandle)
 
@@ -538,10 +571,10 @@ internal class GhosttyTerminalEmulator(
     terminalSetRgb(GhosttyTerminalOption.COLOR_BACKGROUND, color)
   }
 
-  override fun setColorScheme(scheme: ColorScheme) {
+  override fun setColorScheme(scheme: ColorScheme, sendReport: Boolean) {
     ensureOpen()
     colorScheme = scheme
-    if (!modeEnabled(GhosttyMode.COLOR_SCHEME_REPORT)) {
+    if (!sendReport || !modeEnabled(GhosttyMode.COLOR_SCHEME_REPORT)) {
       return
     }
     val report = try {
@@ -909,6 +942,11 @@ internal class GhosttyTerminalEmulator(
   override fun markHistoryBoundary(): HistoryMark {
     ensureOpen()
     return GhosttyHistoryMark()
+  }
+
+  override fun encodeSnapshot(): ByteArray {
+    ensureOpen()
+    return GhosttySnapshot.encode(terminal)
   }
 
   override fun close() {
@@ -1620,6 +1658,12 @@ internal class GhosttyTerminalEmulator(
       hyperlink = null
       style = CellStyle.Default
     }
+  }
+
+  companion object {
+    /** See [com.intellij.terminal.emulator.restoreTerminalEmulator]. */
+    fun restore(snapshot: ByteArray, cellSize: CellPixelSize): GhosttyTerminalEmulator =
+      GhosttyTerminalEmulator(cellSize, Origin.Snapshot(snapshot))
   }
 }
 
