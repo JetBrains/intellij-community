@@ -11,15 +11,13 @@ import com.intellij.openapi.actionSystem.CustomShortcutSet
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.diagnostic.thisLogger
-import com.intellij.openapi.fileChooser.FileChooser
-import com.intellij.openapi.fileChooser.FileChooserDescriptorFactory
+import com.intellij.openapi.fileChooser.NioFileChooserBuilder
 import com.intellij.openapi.keymap.KeymapUtil
 import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.ui.ComboBox
 import com.intellij.openapi.ui.ComponentValidator
 import com.intellij.openapi.ui.ValidationInfo
 import com.intellij.openapi.util.text.StringUtil
-import com.intellij.openapi.vfs.StandardFileSystems
 import com.intellij.ui.ColoredListCellRenderer
 import com.intellij.ui.ComboboxSpeedSearch
 import com.intellij.ui.IconManager
@@ -37,6 +35,7 @@ import java.awt.event.InputEvent
 import java.awt.event.KeyEvent
 import java.io.FileNotFoundException
 import java.nio.file.NoSuchFileException
+import java.nio.file.Path
 import java.util.LinkedList
 import java.util.Objects
 import java.util.concurrent.Callable
@@ -55,6 +54,8 @@ import javax.swing.KeyStroke
 import javax.swing.ListCellRenderer
 import javax.swing.plaf.basic.BasicComboBoxEditor
 import javax.swing.tree.DefaultMutableTreeNode
+import kotlin.io.path.invariantSeparatorsPathString
+import kotlin.io.path.name
 
 internal class BrowseIconsComboBox(private val customActionsSchema: CustomActionsSchema,
                                    private val parentDisposable: Disposable,
@@ -211,25 +212,26 @@ internal class BrowseIconsComboBox(private val customActionsSchema: CustomAction
   }
 
   private fun browseIconAndSelect() {
-    val descriptor = FileChooserDescriptorFactory.createSingleFileNoJarsDescriptor()
-      .withExtensionFilter(IdeBundle.message("icon.file.filter.label"), "svg", "png")
-      .withEnvironmentRestricted(true)
-    descriptor.title = IdeBundle.message("title.browse.icon")
-    descriptor.description = IdeBundle.message("prompt.browse.icon.for.selected.action")
     val currentIconPath = (selectedItem as? ActionIconInfo)?.iconPath
     val toSelect = currentIconPath?.let { path ->
-      runCatching { StandardFileSystems.local().findFileByPath(path) }.getOrNull()
+      runCatching { Path.of(path) }.getOrNull()?.takeIf { it.isAbsolute }
     }
-    val iconFile = FileChooser.chooseFile(descriptor, null, toSelect)
+    val iconFile = NioFileChooserBuilder()
+      .withExtensionFilter(IdeBundle.message("icon.file.filter.label"), "svg", "png")
+      .withEnvironmentRestricted(true)
+      .withTitle(IdeBundle.message("title.browse.icon"))
+      .withDescription(IdeBundle.message("prompt.browse.icon.for.selected.action"))
+      .chooseFile(null, toSelect)
     if (iconFile != null) {
+      val iconPath = iconFile.invariantSeparatorsPathString
       val icon = try {
-        loadCustomIcon(iconFile.path)
+        loadCustomIcon(iconPath)
       }
       catch (t: Throwable) {
-        thisLogger().warn("Failed to load icon from disk, path: ${iconFile.path}", t)
+        thisLogger().warn("Failed to load icon from disk, path: $iconPath", t)
         IconManager.getInstance().getPlatformIcon(PlatformIcons.Stub)
       }
-      val info = ActionIconInfo(icon, iconFile.name, null, iconFile.path)
+      val info = ActionIconInfo(icon, iconFile.name, null, iconPath)
       val separatorInd = model.getIndexOf(SEPARATOR)
       model.insertElementAt(info, separatorInd + 1)
       selectedIndex = separatorInd + 1
