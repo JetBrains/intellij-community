@@ -72,6 +72,7 @@ import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.ApplicationNamesInfo;
 import com.intellij.openapi.application.ModalityState;
 import com.intellij.openapi.diagnostic.Attachment;
+import com.intellij.openapi.diagnostic.ControlFlowException;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.project.DumbService;
 import com.intellij.openapi.project.Project;
@@ -253,7 +254,9 @@ public abstract class DebugProcessImpl extends UserDataHolderBase implements Deb
 
   private final Semaphore myWaitFor = new Semaphore();
   private final AtomicBoolean myIsFailed = new AtomicBoolean(false);
+  private volatile @Nullable ExecutionException myAttachException;
   private final AtomicBoolean myIsStopped = new AtomicBoolean(false);
+  private final AtomicBoolean myIsTerminateRequested = new AtomicBoolean(false);
   private final AtomicBoolean myRootProcessClosed = new AtomicBoolean(false);
   protected volatile DebuggerSession mySession;
   protected @Nullable ReturnValueWatcher myReturnValueWatcher;
@@ -1053,6 +1056,15 @@ public abstract class DebugProcessImpl extends UserDataHolderBase implements Deb
     return myVirtualMachineAdopted;
   }
 
+  /**
+   * The failure of the last connect attempt of this process, set before the process stops for it; {@code null} if no
+   * attempt failed. A failed attach that polls no more stops the process with no other trace of the reason.
+   */
+  @ApiStatus.Internal
+  public @Nullable ExecutionException getAttachException() {
+    return myAttachException;
+  }
+
   @Override
   public boolean isDetached() {
     return myState.get() == State.DETACHED;
@@ -1206,7 +1218,16 @@ public abstract class DebugProcessImpl extends UserDataHolderBase implements Deb
   }
 
   private record Release(@NotNull VirtualMachine vm, @NotNull Runnable beforeDetach,
-                         @NotNull CompletableFuture<@NotNull VirtualMachine> future) {
+                         @NotNull CompletableFuture<@NotNull ReleasedVirtualMachine> future) {
+  }
+
+  /**
+   * The VM a {@link #releaseVirtualMachine(Runnable) release} handed over. {@code clean} is false when a step after
+   * {@code beforeDetach} threw (a resume of a suspend context, the detach): the VM may still hold a suspend of the released
+   * process, so the caller disposes it instead of adopting it.
+   */
+  @ApiStatus.Internal
+  public record ReleasedVirtualMachine(@NotNull VirtualMachine vm, boolean clean) {
   }
 
   /**
@@ -1217,12 +1238,15 @@ public abstract class DebugProcessImpl extends UserDataHolderBase implements Deb
    * detaches: the VM comes out suspended exactly once, by this release. Requests are left to {@code beforeDetach}. A throw from it
    * resumes the VM and fails the future with it; the process goes on. A detach or stop before that fails the future.
    * <p>
+   * Once {@code beforeDetach} returned, the release cannot be undone: each context gets its own resume, and the detach runs even
+   * if a resume threw. Such a throw is logged and completes the future with an unclean {@link ReleasedVirtualMachine}.
+   * <p>
    * Throws {@link IllegalStateException}, changing nothing, for a process that is not attached, a read-only VM, stashed VMs and
    * another release in progress. A call with the {@code beforeDetach} of the pending release wakes the event reader again and returns
    * the pending future.
    */
   @ApiStatus.Internal
-  public @NotNull CompletableFuture<@NotNull VirtualMachine> releaseVirtualMachine(@NotNull Runnable beforeDetach) {
+  public @NotNull CompletableFuture<@NotNull ReleasedVirtualMachine> releaseVirtualMachine(@NotNull Runnable beforeDetach) {
     DebuggerManagerThreadImpl.assertIsManagerThread();
     VirtualMachineProxyImpl vmProxy = myDebuggerManagerThread.getVmProxy();
     if (!isAttached() || vmProxy == null) {
@@ -1266,23 +1290,49 @@ public abstract class DebugProcessImpl extends UserDataHolderBase implements Deb
         release.vm.resume();
         throw e;
       }
-      // Every listed context still holds its suspend, as a resume pops it first; one going to resume too: its queued resume
-      // dies with the manager thread the detach closes.
-      for (SuspendContextImpl context : mySuspendManager.getEventContextsAsItIs()) {
-        mySuspendManager.resume(context);
-      }
-      // the detach of closeCurrentProcess, minus the dispose of the VM
-      detachProcess(true, false, vmData -> {
-        DebuggerManagerThreadImpl.getCurrentThread().setVmProxy(null);
-        closeRootProcess();
-      });
-      release.future.complete(release.vm);
-      return true;
     }
     catch (Throwable e) {
       release.future.completeExceptionally(e);
       rethrowControlFlowException(e);
       return false;
+    }
+    // From here on the release cannot be undone: each step runs even if one before it threw; a throw makes the VM unclean.
+    Throwable failure = null;
+    // Every listed context still holds its suspend, as a resume pops it first; one going to resume too: its queued resume
+    // dies with the manager thread the detach closes.
+    for (SuspendContextImpl context : mySuspendManager.getEventContextsAsItIs()) {
+      // A fixed label: the context's toString reads JDI, which may throw outside the step's guard.
+      failure = firstFailure(failure, runReleaseStep(() -> mySuspendManager.resume(context), "resume a suspend context"));
+    }
+    // the detach of closeCurrentProcess, minus the dispose of the VM
+    failure = firstFailure(failure, runReleaseStep(() -> detachProcess(true, false, vmData -> {
+      DebuggerManagerThreadImpl.getCurrentThread().setVmProxy(null);
+      closeRootProcess();
+    }), "detach"));
+    release.future.complete(new ReleasedVirtualMachine(release.vm, failure == null));
+    // Only after the release finished: a control-flow exception goes on, any other failure is in the unclean result.
+    if (failure != null) rethrowControlFlowException(failure);
+    return true;
+  }
+
+  private static @Nullable Throwable firstFailure(@Nullable Throwable first, @Nullable Throwable next) {
+    return first != null ? first : next;
+  }
+
+  /** A step of a release after {@code beforeDetach}: logs a throw and returns it instead of passing it on; null if none. */
+  private static @Nullable Throwable runReleaseStep(@NotNull Runnable step, @NotNull String name) {
+    try {
+      step.run();
+      return null;
+    }
+    catch (Throwable e) {
+      if (e instanceof ControlFlowException) {
+        LOG.warn("The VM release could not " + name + ": " + e);
+      }
+      else {
+        LOG.warn("The VM release could not " + name, e);
+      }
+      return e;
     }
   }
 
@@ -2136,6 +2186,9 @@ public abstract class DebugProcessImpl extends UserDataHolderBase implements Deb
 
   @Override
   public void stop(boolean forceTerminate) {
+    if (forceTerminate) {
+      myIsTerminateRequested.set(true); // a VM that connects after this stop is killed, not let go
+    }
     myIsStopped.set(true);
     stopConnecting(); // does this first place in case debugger manager hanged accepting debugger connection (forever)
     getManagerThread().terminateAndInvoke(createStopCommand(forceTerminate), ApplicationManager.getApplication().isUnitTestMode() ? 0 : DebuggerManagerThreadImpl.COMMAND_TIMEOUT);
@@ -3043,11 +3096,16 @@ public abstract class DebugProcessImpl extends UserDataHolderBase implements Deb
         try {
           final long time = System.currentTimeMillis();
           do {
+            // a stop ends the poll: stopConnecting() covers only a listening connector
+            if (myIsStopped.get()) {
+              break;
+            }
             try {
               vm = createVirtualMachineInt();
               break;
             }
             catch (final ExecutionException e) {
+              myAttachException = e;
               if (pollTimeout > 0 && !myConnection.isServerMode() && e.getCause() instanceof IOException) {
                 synchronized (this) {
                   try {
@@ -3099,6 +3157,30 @@ public abstract class DebugProcessImpl extends UserDataHolderBase implements Deb
               }
               catch (VMDisconnectedException e) {
                 fail();
+              }
+            }
+
+            // A stop closed the manager thread first, so nobody commits the VM, and the stop decides its end: a terminate
+            // kills it, else it is let go, so the debuggee runs and its agent listens again. It may run on the thread
+            // that scheduled the command, so it touches no manager thread state.
+            @Override
+            protected void commandCancelled() {
+              try {
+                if (myIsTerminateRequested.get()) {
+                  vm1.exit(-1);
+                }
+                else {
+                  try {
+                    vm1.resume();
+                  }
+                  finally {
+                    vm1.dispose();
+                  }
+                }
+              }
+              catch (Throwable e) {
+                rethrowControlFlowException(e);
+                LOG.debug(e);
               }
             }
           }));
