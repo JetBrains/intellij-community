@@ -1,11 +1,11 @@
 load("@rules_jvm//:jvm.bzl", "jvm_library", "jvm_provided_library")
+load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
+
+### auto-generated section `dev intellij.groovy.spock.rt` start
+content_module_jar(module = ":spock-rt")
+### auto-generated section `dev intellij.groovy.spock.rt` end
 
 ### auto-generated section `build intellij.groovy.spock.rt` start
-jvm_provided_library(
-    name = "plugins_junit-rt_provided",
-    lib = "//plugins/junit_rt:junit-rt",
-)
-
 jvm_provided_library(
     name = "libraries_junit4_provided",
     lib = "//libraries/junit4",
@@ -28,11 +28,15 @@ jvm_library(
     ),
     kotlinc_opts = "@community//:k8",
     module_name = "intellij.groovy.spock.rt",
+    resource_strip_prefix = "resources",
+    resources = glob(
+        ["resources/**/*"],
+    ),
     visibility = ["//visibility:public"],
     deps = [
         # do not sort,
+        "//plugins/junit_rt:junit-rt",
         "@lib//:groovy-spock-rt-spockframework-spock-core-provided",
-        ":plugins_junit-rt_provided",
         ":libraries_junit4_provided",
         ":libraries_opentest4j_provided",
     ],
@@ -51,7 +55,6 @@ jvm_library(
     runtime_deps = [
         # do not sort,
         ":spock-rt",
-        "//plugins/junit_rt:junit-rt",
         "//plugins/junit_rt:junit-rt_test_lib",
         "//libraries/junit4",
         "//libraries/junit4:junit4_test_lib",
@@ -66,6 +69,7 @@ jvm_library(
 exports_files(
     [
         "intellij.groovy.spock.rt.iml",
+        "resources/intellij.groovy.spock.rt.xml",
     ],
     visibility = ["//visibility:public"],
 )

@@ -1,0 +1,5 @@
+<idea-plugin>
+  <dependencies>
+    <plugin id="JUnit"/>
+  </dependencies>
+</idea-plugin>

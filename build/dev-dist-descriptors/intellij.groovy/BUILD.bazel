@@ -25,6 +25,7 @@ dev_dist_plugin_descriptor(
         "intellij.groovy.git",
         "intellij.groovy.langInjection",
         "intellij.groovy.spock",
+        "intellij.groovy.spock.rt",
         "intellij.groovy.structuralSearch",
         "intellij.libraries.hamcrest",
         "intellij.libraries.junit4",
@@ -69,6 +70,7 @@ dev_plugin(
         "//plugins/groovy/byteCodeViewer:byteCodeViewer_content_module_jar",
         "//plugins/groovy/intellij.groovy.copyright:copyright_content_module_jar",
         "//plugins/groovy/langInjection:langInjection_content_module_jar",
+        "//plugins/groovy/spock-rt:spock-rt_content_module_jar",
         "//plugins/groovy/spock:spock_content_module_jar",
         "//plugins/groovy/structuralsearch-groovy:structuralSearch_content_module_jar",
     ],
@@ -97,9 +99,6 @@ dev_plugin(
         "lib/groovy-rt.jar": [
             "intellij.groovy.rt",
         ],
-        "lib/groovy-spock-rt.jar": [
-            "intellij.groovy.spock.rt",
-        ],
         "lib/groovy-rt-class-loader.jar": [
             "intellij.groovy.rt.classLoader",
         ],
@@ -121,7 +120,6 @@ dev_plugin(
         "//plugins/groovy/rt": "intellij.groovy.rt",
         "//plugins/groovy/rt-constants:constants-rt": "intellij.groovy.constants.rt",
         "//plugins/groovy/rt/classLoader": "intellij.groovy.rt.classLoader",
-        "//plugins/groovy/spock-rt": "intellij.groovy.spock.rt",
     },
     plugin_directory = "plugins/Groovy",
 )
