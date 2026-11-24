@@ -21,6 +21,7 @@
     <module name="intellij.platform.ide.core.impl"/>
     <module name="intellij.platform.ide.impl"/>
     <module name="intellij.platform.ide.impl.wsl"/>
+    <module name="intellij.platform.ide.progress"/>
     <module name="intellij.platform.kernel.backend"/>
     <module name="intellij.platform.lang"/>
     <module name="intellij.platform.project"/>
@@ -29,6 +30,7 @@
     <module name="intellij.platform.statistics"/>
     <module name="intellij.platform.util.annotations"/>
     <module name="intellij.platform.util.coroutines"/>
+    <module name="intellij.terminal.emulator"/>
   </dependencies>
   <!-- endregion -->
 
@@ -38,7 +40,9 @@
                                                            org.jetbrains.plugins.terminal.settings.impl.TerminalTabsStorageRemoteApi,
                                                            org.jetbrains.plugins.terminal.hyperlinks.rpc.TerminalHyperlinksRemoteApi,
                                                            org.jetbrains.plugins.terminal.hyperlinks.rpc.TerminalHyperlinksSessionRemoteApi,
-                                                           org.jetbrains.plugins.terminal.startup.TerminalExecOptionsCustomizationRemoteApi"/>
+                                                           org.jetbrains.plugins.terminal.startup.TerminalExecOptionsCustomizationRemoteApi,
+                                                           org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentSessionsManagerApi,
+                                                           org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentSessionApi"/>
     <applicationService
       serviceInterface="org.jetbrains.plugins.terminal.hyperlinks.menu.BackendHyperlinkInfoService"
       serviceImplementation="com.intellij.terminal.backend.hyperlinks.BackendHyperlinkInfoServiceImpl"/>

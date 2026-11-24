@@ -91,6 +91,8 @@
     <orderEntry type="module" module-name="intellij.libraries.junit6.params" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.util.jdom" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.runtime.product" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.platform.project" scope="TEST" />
+    <orderEntry type="module" module-name="fleet.rpc" scope="TEST" />
   </component>
   <component name="TestModuleProperties" production-module="intellij.terminal.frontend" />
 </module>

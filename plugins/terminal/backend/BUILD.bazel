@@ -53,6 +53,9 @@ jvm_library(
         "//platform/platform-impl/eel:ide-impl-wsl",
         "//fleet/rhizomedb",
         "//platform/util/annotations",
+        "//plugins/terminal/emulator",
+        "//platform/platform-util-io:ide-util-io",
+        "//platform/progress/shared:ide-progress",
     ],
 )
 
@@ -97,6 +100,9 @@ jvm_library(
         "//platform/platform-impl/eel:ide-impl-wsl_test_lib",
         "//fleet/rhizomedb:rhizomedb_test_lib",
         "//platform/util/annotations:annotations_test_lib",
+        "//plugins/terminal/emulator:emulator_test_lib",
+        "//platform/platform-util-io:ide-util-io_test_lib",
+        "//platform/progress/shared:ide-progress_test_lib",
     ],
 )
 ### auto-generated section `build intellij.terminal.backend` end
