@@ -7,11 +7,8 @@ import com.intellij.execution.Location;
 import com.intellij.execution.PsiLocation;
 import com.intellij.execution.RunnerAndConfigurationSettings;
 import com.intellij.execution.actions.ConfigurationContext;
-import com.intellij.execution.actions.ConfigurationFromContext;
-import com.intellij.execution.actions.RunConfigurationProducer;
 import com.intellij.execution.configurations.RunConfiguration;
 import com.intellij.execution.junit.JUnitUtil;
-import com.intellij.execution.testframework.AbstractJavaTestConfigurationProducer;
 import com.intellij.openapi.actionSystem.ActionPlaces;
 import com.intellij.openapi.actionSystem.CommonDataKeys;
 import com.intellij.openapi.actionSystem.PlatformCoreDataKeys;
@@ -46,7 +43,6 @@ import com.intellij.testFramework.RunAll;
 import com.intellij.testFramework.TemporaryDirectory;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.ThrowableConsumer;
-import com.theoryinpractice.testng.configuration.TestNGConfiguration;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.TestOnly;
@@ -63,7 +59,6 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -382,16 +377,6 @@ public class ConfigurationTestFixture extends HeavyJavaCodeInsightFixture {
 
   public PsiClass findClass(@NotNull String qualifiedName, @NotNull GlobalSearchScope scope) {
     return ReadAction.computeBlocking(() -> JavaPsiFacade.getInstance(getProject()).findClass(qualifiedName, scope));
-  }
-
-  public TestNGConfiguration createTestNGConfiguration(@NotNull PsiElement psiElement,
-                                                       @NotNull Class<? extends AbstractJavaTestConfigurationProducer<?>> producerClass,
-                                                       @NotNull MapDataContext dataContext) {
-    ConfigurationContext context = createContext(psiElement, dataContext);
-    RunConfigurationProducer<?> producer = RunConfigurationProducer.getInstance(producerClass);
-    ConfigurationFromContext fromContext = ReadAction.computeBlocking(() -> producer.createConfigurationFromContext(context));
-    assertThat(fromContext).isNotNull();
-    return (TestNGConfiguration)fromContext.getConfiguration();
   }
 
   public <T extends RunConfiguration> T createConfiguration(@NotNull PsiElement psiElement) {

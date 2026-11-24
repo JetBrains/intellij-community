@@ -157,7 +157,7 @@ public class DataFlowInspection8Test {
   @Test
   public void testLambdaParametersWithDefaultNullability() {
     LightJavaCodeInsightTestFixture myFixture = dataFlow.get().getFixture();
-    DataFlowInspectionTest.addJavaxNullabilityAnnotations(myFixture);
+    DataFlowInspectionTestUtil.addJavaxNullabilityAnnotations(myFixture);
     DataFlowInspectionTest.addJavaxDefaultNullabilityAnnotations(myFixture);
     dataFlow.get().doTest();
   }
@@ -165,7 +165,7 @@ public class DataFlowInspection8Test {
   @Test
   public void testNonNullWhenUnknown() {
     LightJavaCodeInsightTestFixture myFixture = dataFlow.get().getFixture();
-    DataFlowInspectionTest.addJavaxNullabilityAnnotations(myFixture);
+    DataFlowInspectionTestUtil.addJavaxNullabilityAnnotations(myFixture);
     DataFlowInspectionTest.addJavaxDefaultNullabilityAnnotations(myFixture);
     dataFlow.get().doTest();
   }
@@ -457,7 +457,7 @@ public class DataFlowInspection8Test {
   public void testGuavaFunction() {
     LightJavaCodeInsightTestFixture myFixture = dataFlow.get().getFixture();
     setupTypeUseAnnotations("typeUse", myFixture);
-    DataFlowInspectionTest.addJavaxNullabilityAnnotations(myFixture);
+    DataFlowInspectionTestUtil.addJavaxNullabilityAnnotations(myFixture);
     dataFlow.get().doTest();
   }
   @Test
@@ -493,7 +493,7 @@ public class DataFlowInspection8Test {
   @Test
   public void testJsr305TypeUseNoLocal() {
     LightJavaCodeInsightTestFixture myFixture = dataFlow.get().getFixture();
-    DataFlowInspectionTest.addJavaxNullabilityAnnotations(myFixture);
+    DataFlowInspectionTestUtil.addJavaxNullabilityAnnotations(myFixture);
     DataFlowInspectionTest.addJavaxDefaultNullabilityAnnotations(myFixture);
     dataFlow.get().doTest();
   }
@@ -501,7 +501,7 @@ public class DataFlowInspection8Test {
   public void testDefaultAnnotationForLoopParameter() {
     LightJavaCodeInsightTestFixture myFixture = dataFlow.get().getFixture();
     setupTypeUseAnnotations("typeUse", myFixture);
-    DataFlowInspectionTest.addJavaxNullabilityAnnotations(myFixture);
+    DataFlowInspectionTestUtil.addJavaxNullabilityAnnotations(myFixture);
     dataFlow.get().doTest();
   }
   @Test

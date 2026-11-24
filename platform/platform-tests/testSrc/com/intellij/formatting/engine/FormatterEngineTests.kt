@@ -16,11 +16,8 @@
 package com.intellij.formatting.engine
 
 import com.intellij.application.options.CodeStyle
-import com.intellij.formatting.Block
 import com.intellij.formatting.FormatterEx
 import com.intellij.formatting.engine.testModel.TestFormattingModel
-import com.intellij.formatting.engine.testModel.getRoot
-import com.intellij.formatting.toFormattingBlock
 import com.intellij.openapi.editor.EditorFactory
 import com.intellij.psi.codeStyle.CodeStyleSettings
 import com.intellij.testFramework.LightPlatformTestCase
@@ -58,8 +55,6 @@ go     boo
 
 }
 
-class TestData(val rootBlock: Block, val textToFormat: String, val markerPosition: Int?)
-
 fun doReformatTest(before: String, expectedText: String, settings: CodeStyleSettings = CodeStyle.createTestSettings()) {
   val data = extractFormattingTestData(before)
 
@@ -74,18 +69,4 @@ fun doReformatTest(before: String, expectedText: String, settings: CodeStyleSett
   FormatterEx.getInstanceEx().format(model, settings, settings.indentOptions, null)
 
   TestCase.assertEquals(expectedText.trimStart(), document.text)
-}
-
-fun extractFormattingTestData(before: String) : TestData {
-  var root = getRoot(before.trimStart())
-  var beforeText = root.text
-
-  val marker = beforeText.indexOf('|')
-  if (marker > 0) {
-    root = getRoot(before.trimStart().replace("|", ""))
-    beforeText = root.text
-  }
-
-  val rootBlock = root.toFormattingBlock(0)
-  return TestData(rootBlock, beforeText, if (marker > 0) marker else null)
 }

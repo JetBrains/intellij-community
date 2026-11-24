@@ -23,6 +23,7 @@ import com.intellij.psi.impl.source.tree.injected.MyTestInjector;
 import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.refactoring.InplaceIntroduceTestUtil;
 import com.intellij.refactoring.introduce.inplace.AbstractInplaceIntroducer;
+import com.intellij.refactoring.introduceVariable.IntroduceVariableHandler;
 import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.IdeaTestUtil;
 import com.intellij.testFramework.PlatformTestUtil;
@@ -185,5 +186,17 @@ public abstract class AbstractJavaInplaceIntroduceTest {
     boolean invokeImpl(Project project, @NotNull PsiExpression selectedExpr, Editor editor);
     boolean invokeImpl(Project project, PsiLocalVariable localVariable, Editor editor);
     AbstractInplaceIntroducer getInplaceIntroducer();
+  }
+
+  public static class MyIntroduceVariableHandler extends IntroduceVariableHandler implements MyIntroduceHandler {
+    @Override
+    public boolean invokeImpl(Project project, @NotNull PsiExpression selectedExpr, Editor editor) {
+      return super.invokeImpl(project, selectedExpr, editor);
+    }
+
+    @Override
+    public boolean invokeImpl(Project project, PsiLocalVariable localVariable, Editor editor) {
+      return super.invokeImpl(project, localVariable, editor);
+    }
   }
 }

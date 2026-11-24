@@ -15,8 +15,8 @@
  */
 package com.intellij.java.psi.codeStyle.autodetect;
 
-import com.intellij.formatting.engine.FormatterEngineTestsKt;
 import com.intellij.formatting.engine.TestData;
+import com.intellij.formatting.engine.TestDataKt;
 import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.editor.EditorFactory;
 import com.intellij.psi.codeStyle.autodetect.FormatterBasedLineIndentInfoBuilder;
@@ -60,7 +60,7 @@ public class FormatterBasedLineInfoBuilderTest {
   }
 
   private static List<LineIndentInfo> getLineInfos(String text) {
-    TestData data = FormatterEngineTestsKt.extractFormattingTestData(text);
+    TestData data = TestDataKt.extractFormattingTestData(text);
     Document document = EditorFactory.getInstance().createDocument(data.getTextToFormat());
     FormatterBasedLineIndentInfoBuilder builder = new FormatterBasedLineIndentInfoBuilder(document, data.getRootBlock(), null);
     return builder.build();

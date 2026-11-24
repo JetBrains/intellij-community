@@ -106,7 +106,7 @@ public class DataFlowInspectionHeavyTest {
   public void testTypeQualifierNicknameWithoutDeclarations() throws IOException {
     JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.addClass("package javax.annotation.meta; public @interface TypeQualifierNickname {}");
-    DataFlowInspectionTest.addJavaxNullabilityAnnotations(myFixture);
+    DataFlowInspectionTestUtil.addJavaxNullabilityAnnotations(myFixture);
 
     String noJsr305dep = "noJsr305dep";
     Module anotherModule =

@@ -1,17 +1,10 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.java.refactoring.inline;
 
-import com.intellij.codeInsight.TargetElementUtil;
 import com.intellij.openapi.application.impl.NonBlockingReadActionImpl;
-import com.intellij.openapi.editor.Editor;
-import com.intellij.openapi.project.Project;
 import com.intellij.pom.java.LanguageLevel;
-import com.intellij.psi.PsiElement;
-import com.intellij.psi.PsiLocalVariable;
 import com.intellij.refactoring.JavaRefactoringSettings;
-import com.intellij.refactoring.inline.InlineLocalHandler;
 import com.intellij.testFramework.IdeaTestUtil;
-import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.TestLoggerKt;
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightTestFixture;
 import com.intellij.testFramework.fixtures.LightJavaProject;
@@ -27,7 +20,6 @@ import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaC
 import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaProjectFixture;
 import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaTestDescriptor;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.fail;
 
 @TestApplication
@@ -499,7 +491,7 @@ public class InlineLocalTest {
     LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     String fileName = prepareTest(languageLevel);
     myFixture.runInCommand(() -> {
-      performInline(myFixture.getProject(), myFixture.getEditor());
+      InlineLocalTestUtil.performInline(myFixture.getProject(), myFixture.getEditor());
       NonBlockingReadActionImpl.waitForAsyncTaskCompletion();
       myFixture.checkResultByFile(fileName + ".after");
     });
@@ -512,19 +504,5 @@ public class InlineLocalTest {
     String fileName = "/refactoring/inlineLocal/" + name + ".java";
     myFixture.configureByFile(fileName);
     return fileName;
-  }
-
-  private static PsiLocalVariable getTarget(Editor editor) {
-    PsiElement element = TargetElementUtil
-      .findTargetElement(editor, TargetElementUtil.ELEMENT_NAME_ACCEPTED | TargetElementUtil.REFERENCED_ELEMENT_ACCEPTED);
-    assertInstanceOf(PsiLocalVariable.class, element);
-
-    return (PsiLocalVariable)element;
-  }
-
-  public static void performInline(Project project, Editor editor) {
-    PsiLocalVariable element = getTarget(editor);
-    new InlineLocalHandler().inlineElement(project, editor, element);
-    PlatformTestUtil.dispatchAllEventsInIdeEventQueue();
   }
 }

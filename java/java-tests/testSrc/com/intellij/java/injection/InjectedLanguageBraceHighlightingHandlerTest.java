@@ -1,7 +1,7 @@
 package com.intellij.java.injection;
 
 import com.intellij.codeInsight.daemon.LightDaemonAnalyzerFixture;
-import com.intellij.codeInsight.highlighting.BraceHighlightingHandlerTest;
+import com.intellij.codeInsight.highlighting.BraceHighlightingHandlerTestUtil;
 import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightTestFixture;
@@ -29,7 +29,7 @@ public class InjectedLanguageBraceHighlightingHandlerTest {
     LightJavaCodeInsightTestFixture myFixture = daemon.getFixture();
     daemon.configureByFile(BASE_PATH + myFixture.getTestName(true) + ".java");
     String result = EdtTestUtil.runInEdtAndGet(
-      () -> BraceHighlightingHandlerTest.getEditorTextWithHighlightedBraces(myFixture.getEditor(), myFixture.getFile()));
+      () -> BraceHighlightingHandlerTestUtil.getEditorTextWithHighlightedBraces(myFixture.getEditor(), myFixture.getFile()));
     PlatformTestUtil.assertSameLinesWithFile(myFixture.getTestDataPath() + BASE_PATH + myFixture.getTestName(true) + ".java.txt", result);
   }
 }

@@ -42,7 +42,7 @@ public class NotNullParameterReceivesNullInspectionTest {
   @Test
   public void testNullableCalledWithNullUnderNotNullByDefault() {
     LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
-    DataFlowInspectionTest.addJavaxNullabilityAnnotations(myFixture);
+    DataFlowInspectionTestUtil.addJavaxNullabilityAnnotations(myFixture);
     DataFlowInspectionTest.addJavaxDefaultNullabilityAnnotations(myFixture);
     doTest();
   }

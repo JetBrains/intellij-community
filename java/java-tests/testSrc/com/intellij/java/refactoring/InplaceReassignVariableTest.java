@@ -78,6 +78,6 @@ public class InplaceReassignVariableTest extends AbstractJavaInplaceIntroduceTes
 
   @Override
   protected MyIntroduceHandler createIntroduceHandler() {
-    return new InplaceIntroduceVariableTest.MyIntroduceVariableHandler();
+    return new MyIntroduceVariableHandler();
   }
 }

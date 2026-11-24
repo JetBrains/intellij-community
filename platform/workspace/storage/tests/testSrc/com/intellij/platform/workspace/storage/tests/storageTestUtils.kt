@@ -5,9 +5,11 @@ package com.intellij.platform.workspace.storage.tests
 import com.intellij.platform.workspace.storage.EntityStorage
 import com.intellij.platform.workspace.storage.ImmutableEntityStorage
 import com.intellij.platform.workspace.storage.MutableEntityStorage
+import com.intellij.platform.workspace.storage.WorkspaceEntity
 import com.intellij.platform.workspace.storage.impl.ImmutableEntityStorageImpl
 import com.intellij.platform.workspace.storage.impl.MutableEntityStorageImpl
 import com.intellij.platform.workspace.storage.impl.assertConsistency
+import org.jetbrains.annotations.ApiStatus
 
 fun EntityStorage.checkConsistency() {
   if (this is ImmutableEntityStorageImpl) {
@@ -34,13 +36,16 @@ fun createBuilderFrom(storage: EntityStorage): MutableEntityStorageImpl {
   return MutableEntityStorageImpl(immutable as ImmutableEntityStorageImpl)
 }
 
-internal inline fun makeBuilder(from: EntityStorage? = null, action: MutableEntityStorage.() -> Unit): MutableEntityStorageImpl {
-  val builder = if (from == null) {
-    createEmptyBuilder()
+@ApiStatus.Obsolete
+/**
+ * This function was created to simplify IJPL-583 refactoring. It should not be used in code anymore
+ */
+fun <T: WorkspaceEntity.Builder<M>, M: WorkspaceEntity> M.builderFrom(from: MutableEntityStorage): T {
+  val pointer = this.createPointer<M>()
+  val entityFromBuilder = pointer.resolve(from)!!
+  var thief: T? = null
+  from.modifyEntity(WorkspaceEntity.Builder::class.java, entityFromBuilder) {
+    thief = this as T
   }
-  else {
-    createBuilderFrom(from)
-  }
-  builder.action()
-  return builder
+  return thief!!
 }

@@ -4,7 +4,7 @@ package com.intellij.java.propertyBased;
 import com.intellij.codeInsight.CodeInsightFrontbackUtil;
 import com.intellij.codeInsight.template.impl.TemplateManagerImpl;
 import com.intellij.codeInsight.template.impl.TemplateState;
-import com.intellij.java.refactoring.InplaceIntroduceVariableTest;
+import com.intellij.java.refactoring.AbstractJavaInplaceIntroduceTest;
 import com.intellij.openapi.Disposable;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.fileEditor.FileEditorManager;
@@ -105,7 +105,7 @@ public class IntroduceVariableActionOnFile extends ActionOnFile {
   }
 
   private static void introduceVariableInline(Environment env, Project project, Editor editor, PsiExpression expression) {
-    var handler = new InplaceIntroduceVariableTest.MyIntroduceVariableHandler();
+    var handler = new AbstractJavaInplaceIntroduceTest.MyIntroduceVariableHandler();
     Disposable disposable = Disposer.newDisposable();
     env.logMessage(String.format("Introduce variable using inline introducer; expression: %s at %d",
                                  expression.getText(), expression.getTextRange().getStartOffset()));

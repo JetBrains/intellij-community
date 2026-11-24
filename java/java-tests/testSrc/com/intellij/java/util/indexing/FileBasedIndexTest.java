@@ -17,8 +17,8 @@ import com.intellij.testFramework.fixtures.LightJavaCodeInsightTestFixture;
 import com.intellij.testFramework.fixtures.LightJavaProject;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
+import com.intellij.util.indexing.FakeFileTypeTestUtil;
 import com.intellij.util.indexing.FileBasedIndex;
-import com.intellij.util.indexing.FileTypeIndexTest;
 import com.intellij.util.indexing.IndexingStamp;
 import org.junit.jupiter.api.Test;
 
@@ -43,7 +43,7 @@ public class FileBasedIndexTest {
     myFixture.testHighlighting();
     EdtTestUtil.runInEdtAndWait(() -> {
       Disposable disposable = Disposer.newDisposable();
-      FileType foo = FileTypeIndexTest.registerFakeFileType(myFixture.getTestName(false), "test", disposable);
+      FileType foo = FakeFileTypeTestUtil.registerFakeFileType(myFixture.getTestName(false), "test", disposable);
       String fooName = foo.getName();
       Disposer.dispose(disposable);
       assertNull(FileTypeManager.getInstance().findFileTypeByName(fooName));

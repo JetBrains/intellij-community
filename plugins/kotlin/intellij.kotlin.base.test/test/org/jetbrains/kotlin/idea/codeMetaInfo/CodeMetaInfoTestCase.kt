@@ -55,7 +55,7 @@ import kotlin.io.path.exists
  * @property focusMode should be cleared explicitly by caller
  */
 @Ignore
-open class CodeMetaInfoTestCase(
+abstract class CodeMetaInfoTestCase(
     val codeMetaInfoTypes: Collection<AbstractCodeMetaInfoRenderConfiguration>,
     val dumbMode: Boolean = false,
     protected val filterMetaInfo: (CodeMetaInfo) -> Boolean = { true },
@@ -285,8 +285,11 @@ abstract class AbstractCodeMetaInfoTest : AbstractMultiModuleTest() {
         }
     }
 
-    open fun createChecker(): CodeMetaInfoTestCase = CodeMetaInfoTestCase(getConfigurations(), checkNoDiagnosticError,)
+    open fun createChecker(): CodeMetaInfoTestCase = CodeMetaInfoChecker(getConfigurations(), checkNoDiagnosticError)
 }
+
+private class CodeMetaInfoChecker(codeMetaInfoTypes: Collection<AbstractCodeMetaInfoRenderConfiguration>, dumbMode: Boolean) :
+    CodeMetaInfoTestCase(codeMetaInfoTypes, dumbMode)
 
 fun VirtualFile.findCorrespondingFileInTestDir(containingRoot: VirtualFile, testDir: File): File {
     val tempRootPath = Paths.get(containingRoot.path)

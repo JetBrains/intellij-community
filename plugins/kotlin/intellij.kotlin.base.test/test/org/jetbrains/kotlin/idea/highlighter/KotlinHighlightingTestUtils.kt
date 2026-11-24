@@ -9,6 +9,7 @@ import com.intellij.psi.PsiFile
 import it.unimi.dsi.fastutil.Hash
 import it.unimi.dsi.fastutil.objects.ObjectOpenCustomHashSet
 import org.jetbrains.kotlin.codeMetaInfo.model.CodeMetaInfo
+import org.jetbrains.kotlin.codeMetaInfo.renderConfigurations.AbstractCodeMetaInfoRenderConfiguration
 import org.jetbrains.kotlin.idea.codeMetaInfo.CodeMetaInfoTestCase
 import org.jetbrains.kotlin.idea.codeMetaInfo.models.AbstractHighlightingCodeMetaInfo
 import org.jetbrains.kotlin.idea.codeMetaInfo.renderConfigurations.FileLevelHighlightingConfiguration
@@ -44,7 +45,7 @@ fun checkHighlighting(
         severityLevel = highlightSeverity
     )
 
-    val codeMetaInfoTestCase = CodeMetaInfoTestCase(
+    val codeMetaInfoTestCase = HighlightingCodeMetaInfoChecker(
         codeMetaInfoTypes = listOf(highlightingRenderConfiguration, FileLevelHighlightingConfiguration(severityLevel = highlightSeverity)),
         filterMetaInfo = createMetaInfoFilter(
             allowErrorHighlighting = ALLOW_ERRORS in globalDirectives,
@@ -127,3 +128,9 @@ private fun createMetaInfoFilter(allowErrorHighlighting: Boolean, highlightWarni
         seenMetaInfos.add(metaInfo)
     }
 }
+
+private class HighlightingCodeMetaInfoChecker(
+    codeMetaInfoTypes: Collection<AbstractCodeMetaInfoRenderConfiguration>,
+    filterMetaInfo: (CodeMetaInfo) -> Boolean,
+    dumbMode: Boolean,
+) : CodeMetaInfoTestCase(codeMetaInfoTypes = codeMetaInfoTypes, filterMetaInfo = filterMetaInfo, dumbMode = dumbMode)

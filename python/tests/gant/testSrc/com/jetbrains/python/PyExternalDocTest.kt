@@ -25,46 +25,6 @@ import org.junit.jupiter.api.Test
 
 
 
-private fun getDocUrl(element: PsiElement, originalElement: PsiElement): String? {
-  val provider = DocumentationManager.getProviderFromElement(element)
-
-  val urls = provider.getUrlFor(element, originalElement)
-
-  assertEquals(1, urls!!.size)
-  return urls[0]
-}
-
-private fun configureByText(text: String, fixture: CodeInsightTestFixture): Pair<PsiElement?, PsiElement?> {
-  fixture.configureByText("doc_url_test.py", text)
-
-  val originalElement = fixture.file.findElementAt(fixture.caretOffset)
-
-  var element: PsiElement?
-  val ref = fixture.getReferenceAtCaretPosition()
-  if (ref != null) {
-    element = ref.resolve()
-
-    if (element == null) {
-      element = ref.element
-    }
-  }
-  else {
-    element = originalElement
-  }
-  return Pair(originalElement, element)
-}
-
-fun doTestDocumentationUrl(text: String,
-                           expectedUrl: String,
-                           fixture: CodeInsightTestFixture) {
-  val pair = configureByText(text, fixture)
-
-  val originalElement = pair.first
-  val element: PsiElement? = pair.second
-
-  assertEquals(expectedUrl, getDocUrl(element!!, originalElement!!))
-}
-
 private fun doQuickDocTest(text: String, expectedHtml: String, fixture: CodeInsightTestFixture) {
   val pair = configureByText(text, fixture)
 

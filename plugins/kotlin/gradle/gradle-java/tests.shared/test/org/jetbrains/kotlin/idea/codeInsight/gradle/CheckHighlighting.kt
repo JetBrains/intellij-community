@@ -16,6 +16,7 @@ import com.intellij.testFramework.runInEdtAndWait
 import org.jetbrains.kotlin.analysis.api.permissions.KaAllowAnalysisOnEdt
 import org.jetbrains.kotlin.analysis.api.permissions.allowAnalysisOnEdt
 import org.jetbrains.kotlin.gradle.multiplatformTests.testFeatures.checkers.highlighting.LibrarySourceRoot
+import org.jetbrains.kotlin.codeMetaInfo.renderConfigurations.AbstractCodeMetaInfoRenderConfiguration
 import org.jetbrains.kotlin.idea.codeMetaInfo.CodeMetaInfoTestCase
 import org.jetbrains.kotlin.idea.codeMetaInfo.findCorrespondingFileInTestDir
 import org.jetbrains.kotlin.idea.codeMetaInfo.renderConfigurations.HighlightingConfiguration
@@ -36,7 +37,7 @@ data class HighlightingCheck(
     private val postprocessActualTestData: (String, Editor) -> String = { s, _ -> s }
 ) {
 
-    private val checker = CodeMetaInfoTestCase(
+    private val checker = HighlightingChecker(
         codeMetaInfoTypes = listOfNotNull(
             HighlightingConfiguration(
                 renderTextAttributesKey = false,
@@ -129,3 +130,8 @@ data class HighlightingCheck(
         return isDirectory || extension != "kt" && extension != "java" || path.contains("build/generated")
     }
 }
+
+private class HighlightingChecker(
+    codeMetaInfoTypes: Collection<AbstractCodeMetaInfoRenderConfiguration>,
+    checkNoDiagnosticError: Boolean,
+) : CodeMetaInfoTestCase(codeMetaInfoTypes = codeMetaInfoTypes, checkNoDiagnosticError = checkNoDiagnosticError)

@@ -4,19 +4,12 @@ package com.intellij.coverage.view
 import com.intellij.coverage.CoverageEditorAnnotatorImpl
 import com.intellij.coverage.CoverageIntegrationBaseTest
 import com.intellij.openapi.application.EDT
-import com.intellij.openapi.application.edtWriteAction
-import com.intellij.openapi.application.readAction
 import com.intellij.openapi.application.writeIntentReadAction
 import com.intellij.openapi.editor.colors.CodeInsightColors
-import com.intellij.openapi.editor.impl.EditorImpl
 import com.intellij.openapi.editor.markup.FillingLineMarkerRenderer
 import com.intellij.openapi.editor.markup.RangeHighlighter
 import com.intellij.openapi.fileEditor.FileEditorManager
-import com.intellij.openapi.fileEditor.TextEditor
 import com.intellij.openapi.project.Project
-import com.intellij.psi.JavaPsiFacade
-import com.intellij.psi.PsiClass
-import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.rt.coverage.data.LineCoverage
 import com.intellij.util.concurrency.ThreadingAssertions
 import kotlinx.coroutines.Dispatchers
@@ -183,11 +176,6 @@ class CoverageGutterTest : CoverageIntegrationBaseTest() {
 
 }
 
-internal suspend fun findEditor(project: Project, className: String): EditorImpl {
-  val psiClass = getPsiClass(project, className)
-  return readAction { findEditor(psiClass) }
-}
-
 internal suspend fun closeEditor(project: Project, className: String) {
   val psiClass = getPsiClass(project, className)
   withContext(Dispatchers.EDT) {
@@ -195,21 +183,4 @@ internal suspend fun closeEditor(project: Project, className: String) {
       FileEditorManager.getInstance(project).closeFile(psiClass.containingFile.virtualFile)
     }
   }
-}
-
-private fun findEditor(psiClass: PsiClass): EditorImpl {
-  val virtualFile = psiClass.containingFile.virtualFile
-  return FileEditorManager.getInstance(psiClass.project).allEditors.asSequence()
-    .filterIsInstance<TextEditor>()
-    .map { it.editor }.filterIsInstance<EditorImpl>()
-    .filter { it.virtualFile == virtualFile }.first()
-}
-
-internal suspend fun openClass(project: Project, className: String) {
-  val psiClass = getPsiClass(project, className)
-  edtWriteAction { psiClass.navigate(true) }
-}
-
-private suspend fun getPsiClass(project: Project, className: String) = readAction {
-  JavaPsiFacade.getInstance(project).findClass(className, GlobalSearchScope.projectScope(project))!!
 }

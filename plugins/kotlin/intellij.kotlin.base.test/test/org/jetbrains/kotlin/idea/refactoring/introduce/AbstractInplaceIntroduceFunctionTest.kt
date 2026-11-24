@@ -2,8 +2,8 @@
 package org.jetbrains.kotlin.idea.refactoring.introduce
 
 import com.intellij.codeInsight.template.impl.TemplateManagerImpl
-import com.intellij.java.refactoring.ExtractMethodAndDuplicatesInplaceTest
-import com.intellij.java.refactoring.ExtractMethodAndDuplicatesInplaceTest.Companion.nextTemplateVariable
+import com.intellij.java.refactoring.ExtractMethodInplaceTestUtil
+import com.intellij.java.refactoring.ExtractMethodInplaceTestUtil.nextTemplateVariable
 import com.intellij.openapi.application.impl.NonBlockingReadActionImpl
 import com.intellij.util.ui.UIUtil
 import org.jetbrains.kotlin.idea.base.test.IgnoreTests
@@ -52,7 +52,7 @@ abstract class AbstractInplaceIntroduceFunctionTest : KotlinLightCodeInsightFixt
         val changedName: String? = InTextDirectivesUtils.findListWithPrefixes(fileText, "// CHANGED_NAME: ").firstOrNull()
         val checkResult: Boolean = !InTextDirectivesUtils.isDirectiveDefined(fileText, "// IGNORE_RESULT")
         if (changedName != null) {
-            ExtractMethodAndDuplicatesInplaceTest.renameTemplate(template, changedName)
+            ExtractMethodInplaceTestUtil.renameTemplate(template, changedName)
         }
         nextTemplateVariable(template)
         UIUtil.dispatchAllInvocationEvents()

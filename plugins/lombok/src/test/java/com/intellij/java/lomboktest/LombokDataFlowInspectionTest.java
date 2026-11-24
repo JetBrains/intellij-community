@@ -1,7 +1,7 @@
 package com.intellij.java.lomboktest;
 
 import com.intellij.java.codeInspection.DataFlowInspectionFixture;
-import com.intellij.java.codeInspection.DataFlowInspectionTest;
+import com.intellij.java.codeInspection.DataFlowInspectionTestUtil;
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightTestFixture;
 import com.intellij.testFramework.fixtures.LightJavaProject;
 import com.intellij.testFramework.junit5.TestApplication;
@@ -21,7 +21,7 @@ public class LombokDataFlowInspectionTest {
   @Test
   public void testSpringNonNullApiOnPackage () {
     LightJavaCodeInsightTestFixture myFixture = dataFlow.get().getFixture();
-    DataFlowInspectionTest.addJavaxNullabilityAnnotations(myFixture);
+    DataFlowInspectionTestUtil.addJavaxNullabilityAnnotations(myFixture);
     myFixture.addClass("""
                          package org.springframework.lang;
 

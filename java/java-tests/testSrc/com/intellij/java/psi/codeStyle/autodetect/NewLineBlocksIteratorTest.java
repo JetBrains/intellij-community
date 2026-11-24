@@ -22,8 +22,8 @@ import com.intellij.formatting.Block;
 import com.intellij.formatting.FormattingContext;
 import com.intellij.formatting.FormattingModel;
 import com.intellij.formatting.FormattingModelBuilder;
-import com.intellij.formatting.engine.FormatterEngineTestsKt;
 import com.intellij.formatting.engine.TestData;
+import com.intellij.formatting.engine.TestDataKt;
 import com.intellij.lang.LanguageFormatting;
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.editor.Document;
@@ -84,7 +84,7 @@ public class NewLineBlocksIteratorTest {
     String text = "[]varx []=r'''\n" +
                   "'''";
 
-    TestData data = FormatterEngineTestsKt.extractFormattingTestData(text);
+    TestData data = TestDataKt.extractFormattingTestData(text);
     Document document = EditorFactory.getInstance().createDocument(data.getTextToFormat());
     NewLineBlocksIterator iterator = new NewLineBlocksIterator(data.getRootBlock(), document);
 

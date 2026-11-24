@@ -15,11 +15,9 @@ import com.intellij.openapi.application.ex.ApplicationManagerEx
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.fileTypes.PlainTextFileType
 import com.intellij.openapi.module.Module
-import com.intellij.openapi.project.rootManager
 import com.intellij.openapi.roots.ModuleRootModificationUtil
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.testFramework.junit5.projectStructure.fixture.withSharedSourceEnabled
-import com.intellij.psi.PsiDirectory
 import com.intellij.psi.PsiFile
 import com.intellij.psi.impl.PsiManagerEx
 import com.intellij.psi.impl.source.tree.mvcc.InternalPsiVersioning.PsiVersioningLockingListener
@@ -33,8 +31,6 @@ import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.TestFixture
 import com.intellij.testFramework.junit5.fixture.moduleFixture
 import com.intellij.testFramework.junit5.fixture.projectFixture
-import com.intellij.testFramework.junit5.fixture.sourceRootFixture
-import com.intellij.testFramework.junit5.fixture.testFixture
 import com.intellij.testFramework.junit5.fixture.virtualFileFixture
 import com.intellij.util.concurrency.ThreadingAssertions
 import kotlinx.coroutines.Dispatchers
@@ -291,49 +287,6 @@ private fun CodeInsightContext.asText() = when (this) {
   anyContext() -> "AnyContext"
   is ModuleContext -> "ModuleContext(${this.getModule()!!.name})"
   else -> this.toString()
-}
-
-fun sharedSourceRootFixture(vararg moduleFixtures: TestFixture<Module>): TestFixture<PsiDirectory> = testFixture("shared-source-root-fixture") {
-  require(moduleFixtures.isNotEmpty())
-
-  for (fixture in moduleFixtures) {
-    fixture.init()
-  }
-
-  val firstFixture = moduleFixtures.first()
-  val sharedSourceRoot = firstFixture.sourceRootFixture()
-  val root = sharedSourceRoot.init().virtualFile
-
-  // make sharedSourceRoot also the root of module 2
-  edtWriteAction {
-    for (fixture in moduleFixtures) {
-      if (fixture === firstFixture) continue
-
-      val module = fixture.get()
-      val modifiableModel = module.rootManager.modifiableModel
-      val contentRoot = modifiableModel.addContentEntry(root)
-      contentRoot.addSourceFolder(root, false)
-      modifiableModel.commit()
-    }
-  }
-
-  initialized(sharedSourceRoot.init()) {
-    edtWriteAction {
-      for (fixture in moduleFixtures) {
-        if (fixture === firstFixture) continue
-
-        val module = fixture.get()
-        if (!module.isDisposed) {
-          ModuleRootModificationUtil.updateModel(module) { model ->
-            val contentRoot = model.contentEntries.firstOrNull { it.file == root }
-            if (contentRoot != null) {
-              model.removeContentEntry(contentRoot)
-            }
-          }
-        }
-      }
-    }
-  }
 }
 
 internal suspend fun TestFixture<Module>.moduleContext(): CodeInsightContext {

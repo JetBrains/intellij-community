@@ -8,7 +8,7 @@ import com.intellij.codeInsight.generation.ClassMember;
 import com.intellij.codeInsight.generation.GenerateConstructorHandler;
 import com.intellij.codeInsight.generation.RecordConstructorMember;
 import com.intellij.codeInsight.generation.actions.GenerateConstructorAction;
-import com.intellij.java.codeInspection.DataFlowInspectionTest;
+import com.intellij.java.codeInspection.DataFlowInspectionTestUtil;
 import com.intellij.lang.java.JavaLanguage;
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.editor.Editor;
@@ -146,7 +146,7 @@ public class GenerateConstructorTest {
   @Test
   public void testParametersForFieldsNotNullByDefaultShouldNotGetExplicitAnnotation() {
     LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
-    DataFlowInspectionTest.addJavaxNullabilityAnnotations(myFixture);
+    DataFlowInspectionTestUtil.addJavaxNullabilityAnnotations(myFixture);
     myFixture.addClass("package foo;" +
                        "import static java.lang.annotation.ElementType.*;" +
                        "@javax.annotation.meta.TypeQualifierDefault({PARAMETER, FIELD, METHOD, LOCAL_VARIABLE}) " +

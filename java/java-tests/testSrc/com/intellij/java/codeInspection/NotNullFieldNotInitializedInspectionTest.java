@@ -47,13 +47,13 @@ public class NotNullFieldNotInitializedInspectionTest {
   @Test
   public void testSuppressNullAwayInit() {
     LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
-    DataFlowInspectionTest.addJavaxNullabilityAnnotations(myFixture);
+    DataFlowInspectionTestUtil.addJavaxNullabilityAnnotations(myFixture);
     doTest();
   }
   @Test
   public void testNotNullByDefaultFieldNotInitialized() {
     LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
-    DataFlowInspectionTest.addJavaxNullabilityAnnotations(myFixture);
+    DataFlowInspectionTestUtil.addJavaxNullabilityAnnotations(myFixture);
     doTest();
   }
   @Test

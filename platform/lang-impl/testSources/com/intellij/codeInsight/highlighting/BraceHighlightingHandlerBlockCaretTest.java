@@ -35,7 +35,7 @@ public class BraceHighlightingHandlerBlockCaretTest extends LightPlatformCodeIns
     configureByFile(myFileSuffix);
     Editor editor = getEditor();
     editor.getSettings().setBlockCursor(true);
-    String result = BraceHighlightingHandlerTest.getEditorTextWithHighlightedBraces(getEditor(), getFile());
+    String result = BraceHighlightingHandlerTestUtil.getEditorTextWithHighlightedBraces(getEditor(), getFile());
     UsefulTestCase.assertSameLinesWithFile(getAnswerFilePath(), result);
   }
 

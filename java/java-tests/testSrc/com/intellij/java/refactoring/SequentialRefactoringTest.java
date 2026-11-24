@@ -73,7 +73,7 @@ public class SequentialRefactoringTest {
       int start = currentText.indexOf("String[] args");
       int end = currentText.indexOf("\n", currentText.indexOf("int k"));
       myFixture.getEditor().getSelectionModel().setSelection(start, end);
-      ExtractMethodTest.performExtractMethod(true, true, myFixture.getEditor(), myFixture.getFile(), myFixture.getProject());
+      ExtractMethodTestUtil.performExtractMethod(true, true, myFixture.getEditor(), myFixture.getFile(), myFixture.getProject());
 
       myFixture.checkResult(text.replace("getData", "newMethod"));
     });

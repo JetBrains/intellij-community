@@ -33,7 +33,7 @@ import java.io.File;
 import java.io.IOException;
 import java.util.Collections;
 
-import static com.intellij.java.codeInspection.DataFlowInspectionTest.addJavaxNullabilityAnnotations;
+import static com.intellij.java.codeInspection.DataFlowInspectionTestUtil.addJavaxNullabilityAnnotations;
 import static com.intellij.java.codeInspection.DataFlowInspectionFixture.addJSpecifyNonNull;
 import static com.intellij.java.codeInspection.DataFlowInspectionFixture.addJSpecifyNullMarked;
 import static com.intellij.java.codeInspection.DataFlowInspectionFixture.setupTypeUseAnnotations;

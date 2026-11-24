@@ -84,6 +84,8 @@ val Editor.inlineDeclarativeHintInlays: List<Inlay<out DeclarativeInlayRenderer>
 val Editor.blockDeclarativeHintInlays: List<Inlay<out DeclarativeIndentedBlockInlayRenderer>> get() =
   inlayModel.getBlockElementsInRange(0, document.textLength - 1, DeclarativeIndentedBlockInlayRenderer::class.java)
 
+fun Editor.inlineInlayTexts() = inlineDeclarativeHintInlays.map { it.toText() }
+
 class StoredHintsProvider(var hintAdder: (InlayTreeSink.() -> Unit)? = null) : InlayHintsProvider {
   override fun createCollector(file: PsiFile, editor: Editor): InlayHintsCollector {
     return object : SharedBypassCollector {

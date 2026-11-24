@@ -7,15 +7,12 @@ import com.intellij.java.JavaBundle;
 import com.intellij.lang.injection.InjectedLanguageManager;
 import com.intellij.openapi.actionSystem.IdeActions;
 import com.intellij.openapi.application.impl.NonBlockingReadActionImpl;
-import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.editor.SelectionModel;
 import com.intellij.openapi.editor.actionSystem.EditorActionManager;
-import com.intellij.openapi.project.Project;
 import com.intellij.pom.java.LanguageLevel;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiExpression;
 import com.intellij.psi.PsiLiteralExpression;
-import com.intellij.psi.PsiLocalVariable;
 import com.intellij.psi.codeStyle.JavaCodeStyleSettings;
 import com.intellij.psi.impl.source.tree.injected.InjectedLanguageUtil;
 import com.intellij.psi.util.PsiTreeUtil;
@@ -23,14 +20,12 @@ import com.intellij.refactoring.InplaceIntroduceTestUtil;
 import com.intellij.refactoring.IntroduceVariableUtil;
 import com.intellij.refactoring.JavaRefactoringSettings;
 import com.intellij.refactoring.introduce.inplace.AbstractInplaceIntroducer;
-import com.intellij.refactoring.introduceVariable.IntroduceVariableHandler;
 import com.intellij.refactoring.util.CommonRefactoringUtil;
 import com.intellij.testFramework.IdeaTestUtil;
 import com.intellij.testFramework.MapDataContext;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.ui.ChooserInterceptor;
 import com.intellij.ui.UiInterceptors;
-import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
@@ -567,17 +562,5 @@ public class InplaceIntroduceVariableTest extends AbstractJavaInplaceIntroduceTe
   @Override
   protected MyIntroduceHandler createIntroduceHandler() {
     return new MyIntroduceVariableHandler();
-  }
-
-  public static class MyIntroduceVariableHandler extends IntroduceVariableHandler implements MyIntroduceHandler {
-    @Override
-    public boolean invokeImpl(Project project, @NotNull PsiExpression selectedExpr, Editor editor) {
-      return super.invokeImpl(project, selectedExpr, editor);
-    }
-
-    @Override
-    public boolean invokeImpl(Project project, PsiLocalVariable localVariable, Editor editor) {
-      return super.invokeImpl(project, localVariable, editor);
-    }
   }
 }

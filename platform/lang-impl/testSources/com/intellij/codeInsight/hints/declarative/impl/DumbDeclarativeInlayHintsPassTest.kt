@@ -4,7 +4,6 @@ package com.intellij.codeInsight.hints.declarative.impl
 import com.intellij.codeInsight.hints.declarative.HintFormat
 import com.intellij.codeInsight.hints.declarative.InlineInlayPosition
 import com.intellij.openapi.application.EDT
-import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.project.DumbService
 import com.intellij.openapi.project.runInDumbMode
 import com.intellij.openapi.project.waitForSmartMode
@@ -59,8 +58,6 @@ class DumbDeclarativeInlayHintsPassTest {
     assertEquals(listOf("dumb-aware#2", "smart#2"), editor.inlineInlayTexts())
   }
 }
-
-fun Editor.inlineInlayTexts() = inlineDeclarativeHintInlays.map { it.toText() }
 
 fun <T : Any> assertEquals(a: List<T>, b: List<T>) {
   assertEquals(a.size, b.size)

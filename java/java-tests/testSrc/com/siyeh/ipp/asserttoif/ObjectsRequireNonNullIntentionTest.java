@@ -16,6 +16,7 @@
 package com.siyeh.ipp.asserttoif;
 
 import com.intellij.java.codeInspection.DataFlowInspectionTest;
+import com.intellij.java.codeInspection.DataFlowInspectionTestUtil;
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase;
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightTestFixture;
 import com.intellij.testFramework.fixtures.LightJavaProject;
@@ -42,7 +43,7 @@ public class ObjectsRequireNonNullIntentionTest {
   @BeforeEach
   void setUp() {
     LightJavaCodeInsightTestFixture myFixture = ipp.get().getFixture();
-    DataFlowInspectionTest.addJavaxNullabilityAnnotations(myFixture);
+    DataFlowInspectionTestUtil.addJavaxNullabilityAnnotations(myFixture);
     DataFlowInspectionTest.addJavaxDefaultNullabilityAnnotations(myFixture);
   }
 

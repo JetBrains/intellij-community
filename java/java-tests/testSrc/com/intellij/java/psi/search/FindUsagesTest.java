@@ -25,7 +25,6 @@ import com.intellij.openapi.progress.EmptyProgressIndicator;
 import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.openapi.project.IndexNotReadyException;
 import com.intellij.openapi.project.Project;
-import com.intellij.openapi.util.TextRange;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.patterns.PlatformPatterns;
 import com.intellij.psi.PsiClass;
@@ -49,7 +48,6 @@ import com.intellij.psi.impl.source.resolve.reference.PsiReferenceRegistrarImpl;
 import com.intellij.psi.impl.source.resolve.reference.ReferenceProvidersRegistry;
 import com.intellij.psi.search.GlobalSearchScope;
 import com.intellij.psi.search.LocalSearchScope;
-import com.intellij.psi.search.PsiReferenceProcessorAdapter;
 import com.intellij.psi.search.PsiSearchHelper;
 import com.intellij.psi.search.SearchRequestCollector;
 import com.intellij.psi.search.SearchScope;
@@ -80,7 +78,6 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.ExecutionException;
@@ -130,9 +127,9 @@ public class FindUsagesTest {
       PsiReference[] refs =
         MethodReferencesSearch.search((PsiMethod)superExpr.resolve(), GlobalSearchScope.projectScope(myProject), false).toArray(PsiReference.EMPTY_ARRAY);
       for (PsiReference ref : refs) {
-        addReference(ref, filesList, startsList, endsList);
+        FindUsagesTestUtil.addReference(ref, filesList, startsList, endsList);
       }
-      checkResult(fileNames, filesList, starts, startsList, ends, endsList);
+      FindUsagesTestUtil.checkResult(fileNames, filesList, starts, startsList, ends, endsList);
     });
   }
 
@@ -269,21 +266,12 @@ public class FindUsagesTest {
     });
   }
 
-  private static void addReference(@NotNull PsiReference ref, @NotNull List<? super PsiFile> filesList, @NotNull IntList startsList, @NotNull IntList endsList) {
-    PsiElement element = ref.getElement();
-    filesList.add(element.getContainingFile());
-    TextRange range = element.getTextRange();
-    TextRange rangeInElement = ref.getRangeInElement();
-    startsList.add(range.getStartOffset() + rangeInElement.getStartOffset());
-    endsList.add(range.getStartOffset() + rangeInElement.getEndOffset());
-  }
-
   @Test
   public void testFieldInJavadoc() {
     ReadAction.runBlocking(() -> {
       PsiClass aClass = myJavaFacade.findClass("A", GlobalSearchScope.allScope(myProject));
       PsiField field = aClass.findFieldByName("FIELD", false);
-      doTest(field, new String[]{"A.java"}, new int[]{}, new int[]{});
+      FindUsagesTestUtil.doTest(field, new String[]{"A.java"}, new int[]{}, new int[]{});
     });
   }
 
@@ -291,7 +279,7 @@ public class FindUsagesTest {
   public void testXml() {
     ReadAction.runBlocking(() -> {
       PsiClass aClass = myJavaFacade.findClass("com.Foo", GlobalSearchScope.allScope(myProject));
-      doTest(aClass, new String[]{"Test.xml"}, new int[]{32}, new int[]{35});
+      FindUsagesTestUtil.doTest(aClass, new String[]{"Test.xml"}, new int[]{32}, new int[]{35});
 
       final PsiFile nonCodeUsage = PsiFileFactory.getInstance(myProject).createFileFromText("a.xml", XmlFileType.INSTANCE, "<root action='com.Foo'/>", 0, true);
       assertTrue(new UsageInfo(nonCodeUsage, 14, 21, true).getNavigationOffset() > 0);
@@ -366,82 +354,6 @@ public class FindUsagesTest {
       }, factory.getFindMethodOptions());
       assertEquals(1, count[0]);
     });
-  }
-
-  public static void doTest(PsiElement element, String[] fileNames, int[] starts, int[] ends) {
-    final ArrayList<PsiFile> filesList = new ArrayList<>();
-    final IntList startsList = new IntArrayList();
-    final IntList endsList = new IntArrayList();
-    ReferencesSearch.search(element, GlobalSearchScope.projectScope(element.getProject()), false).forEach(new PsiReferenceProcessorAdapter(
-      ref -> {
-        addReference(ref, filesList, startsList, endsList);
-        return true;
-      }));
-
-    checkResult(fileNames, filesList, starts, startsList, ends, endsList);
-
-  }
-
-  private static final class SearchResult implements Comparable<SearchResult> {
-    String fileName;
-    int startOffset;
-    int endOffset;
-
-    private SearchResult(final String fileName, final int startOffset, final int endOffset) {
-      this.fileName = fileName;
-      this.startOffset = startOffset;
-      this.endOffset = endOffset;
-    }
-
-    @Override
-    public int compareTo(final SearchResult o) {
-      int rc = fileName.compareTo(o.fileName);
-      if (rc != 0) return rc;
-
-      rc = startOffset - o.startOffset;
-      if (rc != 0) return rc;
-
-      return endOffset - o.endOffset;
-    }
-
-    @Override
-    public String toString() {
-      return fileName + "[" + startOffset + ":" + endOffset + "]";
-    }
-
-    @Override
-    public boolean equals(final Object o) {
-      if (this == o) return true;
-      if (o == null || getClass() != o.getClass()) return false;
-
-      final SearchResult that = (SearchResult)o;
-
-      if (endOffset != that.endOffset) return false;
-      if (startOffset != that.startOffset) return false;
-      if (fileName != null ? !fileName.equals(that.fileName) : that.fileName != null) return false;
-
-      return true;
-    }
-  }
-
-  private static void checkResult(String @NotNull [] fileNames, final List<? extends PsiFile> filesList, int[] starts, final IntList startsList, int[] ends, final IntList endsList) {
-    List<SearchResult> expected = new ArrayList<>();
-    for (int i = 0; i < fileNames.length; i++) {
-      String fileName = fileNames[i];
-      expected.add(new SearchResult(fileName, i < starts.length ? starts[i] : -1, i < ends.length ? ends[i] : -1));
-    }
-
-    List<SearchResult> actual = new ArrayList<>();
-    for (int i = 0; i < filesList.size(); i++) {
-      PsiFile psiFile = filesList.get(i);
-      actual.add(
-        new SearchResult(psiFile.getName(), i < starts.length ? startsList.getInt(i) : -1, i < ends.length ? endsList.getInt(i) : -1));
-    }
-
-    Collections.sort(expected);
-    Collections.sort(actual);
-
-    assertEquals(expected, actual, "Usages don't match");
   }
 
   @Test

@@ -2,21 +2,11 @@
 package com.intellij.java.navigation;
 
 import com.intellij.codeInsight.JavaProjectCodeInsightSettings;
-import com.intellij.ide.actions.searcheverywhere.FileSearchEverywhereContributor;
-import com.intellij.ide.actions.searcheverywhere.SearchEverywhereContributor;
 import com.intellij.ide.util.gotoByName.DefaultChooseByNameItemProvider;
-import com.intellij.ide.util.scopeChooser.ScopeDescriptor;
 import com.intellij.lang.java.JavaLanguage;
-import com.intellij.mock.MockProgressIndicator;
 import com.intellij.openapi.Disposable;
-import com.intellij.openapi.actionSystem.ActionPlaces;
-import com.intellij.openapi.actionSystem.AnActionEvent;
-import com.intellij.openapi.actionSystem.CommonDataKeys;
-import com.intellij.openapi.actionSystem.DataContext;
-import com.intellij.openapi.actionSystem.impl.SimpleDataContext;
 import com.intellij.openapi.application.WriteAction;
 import com.intellij.openapi.project.DumbService;
-import com.intellij.openapi.project.Project;
 import com.intellij.openapi.roots.ModuleRootManager;
 import com.intellij.openapi.roots.libraries.Library;
 import com.intellij.openapi.util.Disposer;
@@ -50,8 +40,6 @@ import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.ObjectUtils;
 import com.intellij.util.ThrowableRunnable;
 import com.intellij.util.containers.ContainerUtil;
-import com.intellij.util.indexing.FindSymbolParameters;
-import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.plugins.groovy.lang.psi.GroovyFile;
 import org.junit.jupiter.api.BeforeEach;
@@ -1098,7 +1086,7 @@ public class ChooseByNameTest {
 
   /** @return the best weight of the item */
   private static int weightOf(SeProvidersTestFixture fixture, String providerId, String text, Object item) {
-    for (SeItem each : fixture.searchBlocking(providerId, text, false, false, ELEMENTS_LIMIT)) {
+    for (SeItem each : fixture.searchBlocking(providerId, text, false, false, ChooseByNameTestUtil.ELEMENTS_LIMIT)) {
       if (item.equals(SeProvidersTestFixture.elementOf(each))) return each.weight();
     }
     throw new AssertionError("The search for '" + text + "' did not return " + item);
@@ -1114,7 +1102,7 @@ public class ChooseByNameTest {
   }
 
   private static List<?> findElements(SeProvidersTestFixture fixture, String providerId, String text, boolean everywhere) {
-    return fixture.findElementsBlocking(providerId, text, everywhere, false, ELEMENTS_LIMIT);
+    return fixture.findElementsBlocking(providerId, text, everywhere, false, ChooseByNameTestUtil.ELEMENTS_LIMIT);
   }
 
   private static List<?> findFiles(SeProvidersTestFixture fixture, String text) {
@@ -1174,56 +1162,5 @@ public class ChooseByNameTest {
 
   private List<PsiFile> gotoFile(String text) {
     return gotoFile(text, false, null);
-  }
-
-  public static List<?> calcContributorElements(SearchEverywhereContributor<?> contributor, String text) {
-    return contributor.search(text, new MockProgressIndicator(), ELEMENTS_LIMIT).getItems();
-  }
-
-  public static SearchEverywhereContributor<Object> createFileContributor(Project project,
-                                                                          Disposable parentDisposable,
-                                                                          PsiElement context,
-                                                                          boolean everywhere) {
-    TestFileContributor res = new TestFileContributor(createEvent(project, context));
-    res.setEverywhere(everywhere);
-    Disposer.register(parentDisposable, res);
-    return res;
-  }
-
-  public static SearchEverywhereContributor<Object> createFileContributor(Project project, Disposable parentDisposable) {
-    return ChooseByNameTest.createFileContributor(project, parentDisposable, null, false);
-  }
-
-  public static AnActionEvent createEvent(Project project, PsiElement context) {
-    assert project != null;
-    DataContext dataContext = SimpleDataContext.getProjectContext(project);
-    PsiFile file = ObjectUtils.tryCast(context, PsiFile.class);
-    if (file != null) {
-      dataContext = SimpleDataContext.getSimpleContext(CommonDataKeys.PSI_FILE, file, dataContext);
-    }
-
-    return AnActionEvent.createFromDataContext(ActionPlaces.UNKNOWN, null, dataContext);
-  }
-
-  public static AnActionEvent createEvent(Project project) {
-    return ChooseByNameTest.createEvent(project, null);
-  }
-
-  private static final Integer ELEMENTS_LIMIT = 30;
-
-  private static class TestFileContributor extends FileSearchEverywhereContributor {
-    private TestFileContributor(@NotNull AnActionEvent event) {
-      super(event);
-    }
-
-    public void setEverywhere(boolean state) {
-      myScopeDescriptor = new ScopeDescriptor(FindSymbolParameters.searchScopeFor(myProject, state));
-    }
-
-    @NotNull
-    @Override
-    public String getSearchProviderId() {
-      return "FileSearchEverywhereContributor";
-    }
   }
 }

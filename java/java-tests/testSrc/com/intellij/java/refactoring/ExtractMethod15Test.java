@@ -40,7 +40,7 @@ public class ExtractMethod15Test {
     LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.configureByFile(BASE_PATH + myFixture.getTestName(false) + ".java");
     myFixture.runInCommand(() -> {
-      boolean success = ExtractMethodTest.performExtractMethod(true, true, myFixture.getEditor(), myFixture.getFile(), myFixture.getProject());
+      boolean success = ExtractMethodTestUtil.performExtractMethod(true, true, myFixture.getEditor(), myFixture.getFile(), myFixture.getProject());
       assertTrue(success);
       myFixture.checkResultByFile(BASE_PATH + myFixture.getTestName(false) + "_after.java");
     });

@@ -30,6 +30,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 import java.util.Objects;
 
+import static com.intellij.java.codeInspection.DataFlowInspectionTestUtil.addJavaxNullabilityAnnotations;
 import static com.intellij.java.codeInspection.DataFlowInspectionFixtureKt.dataFlowInspectionFixture;
 import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaProjectFixture;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -622,33 +623,6 @@ public class DataFlowInspectionTest {
                      "public @interface ParametersAreNullableByDefault {}");
   }
 
-  public static void addJavaxNullabilityAnnotations(final JavaCodeInsightTestFixture fixture) {
-    fixture.addClass("package javax.annotation.meta; public @interface TypeQualifierNickname {}");
-    fixture.addClass("package javax.annotation.meta;" +
-                     "public @interface TypeQualifierDefault { java.lang.annotation.ElementType[] value() default {};}");
-    fixture.addClass("package javax.annotation.meta;" +
-                     "public enum When { ALWAYS, UNKNOWN, MAYBE, NEVER }");
-
-    fixture.addClass("""
-                       package javax.annotation;
-                       import javax.annotation.meta.*;
-                       public @interface Nonnull {
-                         When when() default When.ALWAYS;
-                       }""");
-    fixture.addClass("""
-                       package javax.annotation;
-                       import javax.annotation.meta.*;
-                       @TypeQualifierNickname
-                       @Nonnull(when = When.MAYBE)
-                       public @interface CheckForNull {}""");
-    fixture.addClass("""
-                       package javax.annotation;
-                       import javax.annotation.meta.*;
-                       @TypeQualifierNickname
-                       @Nonnull(when = When.UNKNOWN)
-                       public @interface Nullable {}""");
-  }
-
   @Test
   public void testCustomTypeQualifierDefault() {
     LightJavaCodeInsightTestFixture myFixture = dataFlow.get().getFixture();
@@ -667,7 +641,7 @@ public class DataFlowInspectionTest {
   @Test
   public void testCustomDefaultInEnums() {
     LightJavaCodeInsightTestFixture myFixture = dataFlow.get().getFixture();
-    DataFlowInspectionTest.addJavaxNullabilityAnnotations(myFixture);
+    DataFlowInspectionTestUtil.addJavaxNullabilityAnnotations(myFixture);
     myFixture.addClass("package foo;" +
                        "import static java.lang.annotation.ElementType.*;" +
                        "@javax.annotation.meta.TypeQualifierDefault({PARAMETER, FIELD, METHOD, LOCAL_VARIABLE}) " +

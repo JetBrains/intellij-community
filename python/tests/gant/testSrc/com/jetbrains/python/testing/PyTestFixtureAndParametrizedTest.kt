@@ -4,7 +4,6 @@ package com.jetbrains.python.testing
 import com.intellij.idea.TestFor
 import com.intellij.openapi.application.EDT
 import com.intellij.testFramework.common.timeoutRunBlocking
-import com.intellij.testFramework.fixtures.CodeInsightTestFixture
 import com.intellij.testFramework.junit5.TestApplication
 import com.jetbrains.python.PythonTestUtil
 import com.jetbrains.python.allure.Components
@@ -13,8 +12,6 @@ import com.jetbrains.python.allure.Subsystems
 import com.jetbrains.python.fixtures.pyTestFixture
 import com.jetbrains.python.fixtures.pyTestModuleFixture
 import com.jetbrains.python.fixtures.pyTestProjectFixture
-import com.jetbrains.python.inspections.unusedLocal.PyUnusedLocalVariableInspection
-import com.jetbrains.python.inspections.unusedLocal.PyUnusedParameterInspection
 import com.jetbrains.python.testing.pyTestParametrized.PyTestParametrizedInspection
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -32,18 +29,11 @@ import org.junit.jupiter.api.Test
 @Components.Pytest
 @Layers.Functional
 class PyTestFixtureAndParametrizedTest {
-  private val py by pyTestFixture(moduleFixture, PythonTestUtil.getTestDataPath() + testSubfolder)
+  private val py by pyTestFixture(moduleFixture, PythonTestUtil.getTestDataPath() + PyTestFixtureAndParametrizedTestUtil.testSubfolder)
 
   companion object {
     private val projectFixture = pyTestProjectFixture()
     private val moduleFixture = projectFixture.pyTestModuleFixture()
-    const val testSubfolder = "/testCompletion"
-    fun testInspectionStatic(fixture: CodeInsightTestFixture) {
-      fixture.configureByFile("test_for_inspection_test.py")
-      fixture.enableInspections(PyUnusedLocalVariableInspection::class.java, PyUnusedParameterInspection::class.java,
-                                PyTestParametrizedInspection::class.java)
-      fixture.checkHighlighting(true, false, true)
-    }
   }
   @BeforeEach
   fun setUp() {
@@ -54,7 +44,7 @@ class PyTestFixtureAndParametrizedTest {
   @Test
   fun testInspection() {
     py.fixture.copyDirectoryToProject(".", ".")
-    testInspectionStatic(py.fixture)
+    PyTestFixtureAndParametrizedTestUtil.testInspectionStatic(py.fixture)
   }
 
   @Test

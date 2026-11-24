@@ -17,7 +17,7 @@ import org.jetbrains.kotlin.psi.KtNamedFunction
 /**
  * @see KtSearchEverywhereEqualityProvider
  */
-open class NativePsiAndKtLightElementEqualityProviderTest : KotlinSearchEverywhereTestCase() {
+abstract class NativePsiAndKtLightElementEqualityProviderTest : KotlinSearchEverywhereTestCase() {
     @OptIn(KaAllowAnalysisOnEdt::class)
     fun `test only class presented`() {
         val file = myFixture.configureByText("MyKotlinClassWithStrangeName.kt", "class MyKotlinClassWithStrangeName")

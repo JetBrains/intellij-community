@@ -2,19 +2,15 @@
 package com.intellij.openapi.fileEditor.impl
 
 import com.intellij.diagnostic.ThreadDumper
-import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.writeIntentReadAction
-import com.intellij.openapi.components.ComponentManagerEx
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.OpenFileDescriptor
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ex.ProjectManagerEx
-import com.intellij.openapi.project.impl.ProjectServiceContainerCustomizer
 import com.intellij.openapi.vfs.StandardFileSystems
 import com.intellij.project.stateStore
-import com.intellij.serviceContainer.ComponentManagerImpl
 import com.intellij.testFramework.ApplicationRule
 import com.intellij.testFramework.DisposableRule
 import com.intellij.testFramework.EditorTestUtil
@@ -90,19 +86,6 @@ class EditorHistoryManagerTest {
       }
     }
   }
-}
-
-fun overrideFileEditorManagerImplementation(implementation: Class<out FileEditorManager>, disposable: Disposable) {
-  ProjectServiceContainerCustomizer.getEp().maskAll(listOf(object : ProjectServiceContainerCustomizer {
-    override fun serviceRegistered(project: Project) {
-      (project as ComponentManagerEx).registerService(
-        serviceInterface = FileEditorManager::class.java,
-        implementation = implementation,
-        pluginDescriptor = ComponentManagerImpl.fakeCorePluginDescriptor,
-        override = true
-      )
-    }
-  }), disposable, false)
 }
 
 private suspend fun openProjectPerformTaskCloseProject(projectDir: Path, task: (Project) -> Unit) {

@@ -241,7 +241,7 @@ public class DataFlowInspection21Test {
   public void testJSpecifyVarFromGenericMethodWithDeclarationNullable() {
     LightJavaCodeInsightTestFixture myFixture = dataFlow.get().getFixture();
     addJSpecifyNullMarked(myFixture);
-    DataFlowInspectionTest.addJavaxNullabilityAnnotations(myFixture);
+    DataFlowInspectionTestUtil.addJavaxNullabilityAnnotations(myFixture);
     myFixture.addClass(DataFlowInspectionTest.barNullableNick());
     myFixture.addClass("""
                          package lib;
@@ -279,7 +279,7 @@ public class DataFlowInspection21Test {
   @Test
   public void testJsr305NicknameAsTypeAnnotation() {
     LightJavaCodeInsightTestFixture myFixture = dataFlow.get().getFixture();
-    DataFlowInspectionTest.addJavaxNullabilityAnnotations(myFixture);
+    DataFlowInspectionTestUtil.addJavaxNullabilityAnnotations(myFixture);
     dataFlow.get().doTest();
   }
   

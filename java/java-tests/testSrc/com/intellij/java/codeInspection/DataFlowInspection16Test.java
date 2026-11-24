@@ -44,7 +44,7 @@ public class DataFlowInspection16Test {
   @Test
   public void testRecordAccessorContainerAnnotation() {
     LightJavaCodeInsightTestFixture myFixture = dataFlow.get().getFixture();
-    DataFlowInspectionTest.addJavaxNullabilityAnnotations(myFixture);
+    DataFlowInspectionTestUtil.addJavaxNullabilityAnnotations(myFixture);
     myFixture.addClass("package foo;" +
                        "import static java.lang.annotation.ElementType.*;" +
                        "@javax.annotation.meta.TypeQualifierDefault({PARAMETER, METHOD}) " +

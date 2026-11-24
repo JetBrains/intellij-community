@@ -47,7 +47,7 @@ import com.jetbrains.python.testing.PyAbstractTestConfiguration;
 import com.jetbrains.python.testing.PyAbstractTestFactory;
 import com.jetbrains.python.testing.PyTestConfiguration;
 import com.jetbrains.python.testing.PyTestFactory;
-import com.jetbrains.python.testing.PyTestFixtureAndParametrizedTest;
+import com.jetbrains.python.testing.PyTestFixtureAndParametrizedTestUtil;
 import com.jetbrains.python.testing.PyTestTargetChooserFragment;
 import com.jetbrains.python.testing.PythonTestConfigurationType;
 import com.jetbrains.python.testing.TestRunnerService;
@@ -926,14 +926,14 @@ public final class PythonPyTestingTest extends PyEnvTestCase {
    */
   @Test
   public void testFixturePyTestAutoDetected() {
-    runPythonTest(new PyExecutionFixtureTestTask(PyTestFixtureAndParametrizedTest.testSubfolder) {
+    runPythonTest(new PyExecutionFixtureTestTask(PyTestFixtureAndParametrizedTestUtil.testSubfolder) {
       @Override
       public void runTestOn(@NotNull String sdkHome, @Nullable PythonInterpreter interpreter) throws InvalidSdkException, ExecutionException {
         Sdk sdk = createTempSdk(sdkHome, SdkCreationType.SDK_PACKAGES_ONLY);
         PyEnvTestPackages.reloadInstalledPackages(myFixture.getProject(), PythonInterpreterTestSupportKt.buildInterpreterOrThrowForTests(sdk, myFixture.getProject()));
         var runnerService = TestRunnerService.getInstance(myFixture.getModule());
         runnerService.setSelectedFactory(PythonTestConfigurationType.getInstance().getAutoDetectFactory());
-        ApplicationManager.getApplication().invokeAndWait(() -> PyTestFixtureAndParametrizedTest.Companion.testInspectionStatic(myFixture));
+        ApplicationManager.getApplication().invokeAndWait(() -> PyTestFixtureAndParametrizedTestUtil.INSTANCE.testInspectionStatic(myFixture));
       }
     });
   }

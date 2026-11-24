@@ -8,17 +8,10 @@ import com.intellij.codeInsight.lookup.LookupManager
 import com.intellij.codeInsight.lookup.impl.LookupImpl
 import com.intellij.codeInsight.template.impl.TemplateManagerImpl
 import com.intellij.codeInsight.template.impl.TemplateState
-import com.intellij.ide.DataManager
 import com.intellij.ide.IdeEventQueue
 import com.intellij.ide.IdePopupManager
-import com.intellij.openapi.actionSystem.ActionManager
-import com.intellij.openapi.actionSystem.ActionPlaces
-import com.intellij.openapi.actionSystem.AnActionEvent
-import com.intellij.openapi.actionSystem.IdeActions
-import com.intellij.openapi.actionSystem.Presentation
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.EDT
-import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.TextRange
@@ -27,7 +20,6 @@ import com.intellij.psi.PsiClass
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.refactoring.JavaRefactoringSettings
 import com.intellij.refactoring.RefactoringBundle
-import com.intellij.refactoring.extractMethod.newImpl.ExtractMethodHelper
 import com.intellij.refactoring.extractMethod.newImpl.ExtractMethodService
 import com.intellij.refactoring.extractMethod.newImpl.MethodExtractor
 import com.intellij.refactoring.extractMethod.newImpl.inplace.DuplicatesMethodExtractor
@@ -64,24 +56,6 @@ class ExtractMethodAndDuplicatesInplaceTest {
   companion object {
     private val DESCRIPTOR = lightJavaTestDescriptor()
     private val projectFixture = lightJavaProjectFixture(DESCRIPTOR)
-
-    fun nextTemplateVariable(templateState: TemplateState?): Boolean {
-      if (templateState == null) return false
-      val previousRange = templateState.currentVariableRange
-      LookupManager.getActiveLookup(templateState.editor)?.hideLookup(true)
-      val dataContext = DataManager.getInstance().getDataContext(templateState.editor.component)
-      val event = AnActionEvent.createFromDataContext(ActionPlaces.UNKNOWN, Presentation(), dataContext)
-      ActionManager.getInstance().getAction(IdeActions.ACTION_EDITOR_NEXT_TEMPLATE_VARIABLE).actionPerformed(event)
-      UIUtil.dispatchAllInvocationEvents()
-      return templateState.isFinished || templateState.currentVariableRange != previousRange
-    }
-
-    fun renameTemplate(templateState: TemplateState?, name: String) {
-      if (templateState == null) return
-      WriteCommandAction.runWriteCommandAction(templateState.project) {
-        ExtractMethodHelper.renameTemplate(templateState, name)
-      }
-    }
   }
 
   private val myFixture by lightJavaCodeInsightFixture(projectFixture, lightJavaDescriptorOfTestName(DESCRIPTOR), "/java/java-tests/testData")
@@ -763,12 +737,12 @@ class ExtractMethodAndDuplicatesInplaceTest {
   private fun getActiveTemplate() = TemplateManagerImpl.getTemplateState(myFixture.editor)
 
   private fun nextTemplateVariable(): Boolean {
-    return nextTemplateVariable(getActiveTemplate()).also {
+    return ExtractMethodInplaceTestUtil.nextTemplateVariable(getActiveTemplate()).also {
       waitCoroutinesBlocking(ExtractMethodService.getInstance(myFixture.project).scope)
     }
   }
 
-  private fun renameTemplate(name: String) = renameTemplate(getActiveTemplate(), name)
+  private fun renameTemplate(name: String) = ExtractMethodInplaceTestUtil.renameTemplate(getActiveTemplate(), name)
 
   private fun templateTest(test: () -> Unit) {
     myFixture.runInCommand {

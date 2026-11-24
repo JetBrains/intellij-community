@@ -2,6 +2,10 @@
 package com.intellij.testng.integration;
 
 import com.intellij.execution.ExecutionException;
+import com.intellij.execution.actions.ConfigurationContext;
+import com.intellij.execution.actions.ConfigurationFromContext;
+import com.intellij.execution.actions.RunConfigurationProducer;
+import com.intellij.execution.testframework.AbstractJavaTestConfigurationProducer;
 import com.intellij.java.execution.ConfigurationTestFixture;
 import com.intellij.java.execution.TestFrameworkIntegrationUtil.ProcessOutput;
 import com.intellij.openapi.application.ReadAction;
@@ -11,6 +15,7 @@ import com.intellij.openapi.roots.ModuleRootModificationUtil;
 import com.intellij.openapi.vfs.VfsUtilCore;
 import com.intellij.pom.java.LanguageLevel;
 import com.intellij.psi.JavaPsiFacade;
+import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiPackage;
 import com.intellij.testFramework.MapDataContext;
 import com.intellij.testFramework.PlatformTestUtil;
@@ -23,6 +28,7 @@ import com.theoryinpractice.testng.model.TestData;
 import com.theoryinpractice.testng.model.TestType;
 import jetbrains.buildServer.messages.serviceMessages.ServiceMessage;
 import jetbrains.buildServer.messages.serviceMessages.TestStarted;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.idea.maven.aether.ArtifactRepositoryManager;
 import org.jetbrains.jps.model.library.JpsMavenRepositoryLibraryDescriptor;
 import org.junit.jupiter.api.BeforeEach;
@@ -35,6 +41,7 @@ import static com.intellij.java.execution.ConfigurationTestFixture.configuration
 import static com.intellij.java.execution.TestFrameworkIntegrationUtil.addMavenLibs;
 import static com.intellij.java.execution.TestFrameworkIntegrationUtil.doStartTestsProcess;
 import static com.intellij.java.execution.TestFrameworkIntegrationUtil.getRepoManager;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -74,7 +81,7 @@ public class TestNGModuleInfoIntegrationTest {
     final MapDataContext dataContext = new MapDataContext();
     dataContext.put("myModule", myFixture.getModule());
     TestNGConfiguration configuration =
-      myFixture.createTestNGConfiguration(defaultPackage, AbstractTestNGPackageConfigurationProducer.class, dataContext);
+      createTestNGConfiguration(defaultPackage, AbstractTestNGPackageConfigurationProducer.class, dataContext);
     configuration.setUseModulePath(true);
     configuration.setWorkingDirectory("$MODULE_WORKING_DIR$");
     configuration.setSearchScope(SINGLE_MODULE);
@@ -85,5 +92,15 @@ public class TestNGModuleInfoIntegrationTest {
     List<ServiceMessage> started = ContainerUtil.filter(output.messages, TestStarted.class::isInstance);
     assertEquals(2, started.size(), started.toString());
     assertEquals(List.of(), output.err);
+  }
+
+  public TestNGConfiguration createTestNGConfiguration(@NotNull PsiElement psiElement,
+                                                       @NotNull Class<? extends AbstractJavaTestConfigurationProducer<?>> producerClass,
+                                                       @NotNull MapDataContext dataContext) {
+    ConfigurationContext context = myFixture.createContext(psiElement, dataContext);
+    RunConfigurationProducer<?> producer = RunConfigurationProducer.getInstance(producerClass);
+    ConfigurationFromContext fromContext = ReadAction.computeBlocking(() -> producer.createConfigurationFromContext(context));
+    assertThat(fromContext).isNotNull();
+    return (TestNGConfiguration)fromContext.getConfiguration();
   }
 }
