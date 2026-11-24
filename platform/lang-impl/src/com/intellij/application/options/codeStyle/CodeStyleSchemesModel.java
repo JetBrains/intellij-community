@@ -20,6 +20,7 @@ import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.TestOnly;
 import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.ArrayList;
@@ -36,34 +37,97 @@ import java.util.concurrent.locks.ReentrantLock;
 public final class CodeStyleSchemesModel implements SchemesModel<CodeStyleScheme> {
   private static final Logger LOG = Logger.getInstance(CodeStyleSchemesModel.class);
 
-  private final List<CodeStyleScheme> mySchemes = new ArrayList<>();
-  private CodeStyleScheme mySelectedScheme;
-  private final CodeStyleScheme myProjectScheme;
-  private final CodeStyleScheme myDefault;
-  private final Map<CodeStyleScheme, CodeStyleSettings> mySettingsToClone = new HashMap<>();
-
   private final EventDispatcher<CodeStyleSchemesModelListener> myDispatcher = EventDispatcher.create(CodeStyleSchemesModelListener.class);
   private final Project myProject;
   private boolean myUiEventsEnabled = true;
+  private final Object myStateLock = new Object();
+  private volatile @Nullable State myState;
 
   private final @NotNull OverridingStatus myOverridingStatus = new OverridingStatus();
 
+  /**
+   * Creates a model that loads the schemes and clones their settings at its first use.
+   * Each build of the Settings tree creates a model, and most Settings sessions show no code style page.
+   */
   public CodeStyleSchemesModel(@NotNull Project project) {
     myProject = project;
-    myProjectScheme = new ProjectScheme(project);
-    myDefault = CodeStyleSchemes.getInstance().getDefaultScheme();
-    reset();
+  }
+
+  private @NotNull State state() {
+    State state = myState;
+    if (state != null) return state;
+
+    boolean justInitialized = false;
+    synchronized (myStateLock) {
+      state = myState;
+      if (state == null) {
+        state = new State(myProject);
+        myState = state;
+        justInitialized = true;
+      }
+    }
+    if (justInitialized) {
+      updateOverridingStatus();
+    }
+    return state;
+  }
+
+  private static final class State {
+    private final List<CodeStyleScheme> mySchemes = new ArrayList<>();
+    private CodeStyleScheme mySelectedScheme;
+    private final CodeStyleScheme myProjectScheme;
+    private final CodeStyleScheme myDefault;
+    private final Map<CodeStyleScheme, CodeStyleSettings> mySettingsToClone = new HashMap<>();
+
+    private State(@NotNull Project project) {
+      myProjectScheme = new ProjectScheme(project);
+      myDefault = CodeStyleSchemes.getInstance().getDefaultScheme();
+      loadSchemes(project);
+    }
+
+    private void loadSchemes(@NotNull Project project) {
+      mySchemes.clear();
+      mySchemes.addAll(CodeStyleSchemesImpl.getSchemeManager().getAllSchemes());
+      mySchemes.add(myProjectScheme);
+      cloneSchemeSettings();
+
+      CodeStyleSettingsManager projectSettings = CodeStyleSettingsManager.getInstance(project);
+      mySelectedScheme = projectSettings.USE_PER_PROJECT_SETTINGS ? myProjectScheme : CodeStyleSchemes.getInstance().findPreferredScheme(projectSettings.PREFERRED_PROJECT_CODE_STYLE);
+    }
+
+    private @NotNull CodeStyleSettings getOrCreateCloneSettings(@NotNull CodeStyleScheme scheme) {
+      if (!mySettingsToClone.containsKey(scheme)) {
+        mySettingsToClone.put(scheme, ModelSettings.createFrom(scheme.getCodeStyleSettings()));
+      }
+      return mySettingsToClone.get(scheme);
+    }
+
+    private void cloneSchemeSettings() {
+      for (Iterator<CodeStyleScheme> schemeIterator = mySettingsToClone.keySet().iterator(); schemeIterator.hasNext();) {
+        CodeStyleScheme scheme = schemeIterator.next();
+        if (!mySchemes.contains(scheme)) {
+          schemeIterator.remove();
+        }
+      }
+      for (CodeStyleScheme scheme : mySchemes) {
+        CodeStyleSettings current = scheme.getCodeStyleSettings();
+        CodeStyleSettings clonedSettings = getOrCreateCloneSettings(scheme);
+        clonedSettings.copyFrom(current);
+      }
+    }
   }
 
   public void selectScheme(CodeStyleScheme selected, @Nullable Object source) {
-    if (mySelectedScheme != selected) {
-      mySelectedScheme = selected;
+    State state = state();
+    if (state.mySelectedScheme != selected) {
+      state.mySelectedScheme = selected;
       myDispatcher.getMulticaster().currentSchemeChanged(source);
     }
   }
 
   public void addScheme(final CodeStyleScheme newScheme, boolean changeSelection) {
-    mySchemes.add(newScheme);
+    State state = state();
+    state.mySchemes.add(newScheme);
     myDispatcher.getMulticaster().schemeListChanged();
     if (changeSelection) {
       selectScheme(newScheme, this);
@@ -72,22 +136,20 @@ public final class CodeStyleSchemesModel implements SchemesModel<CodeStyleScheme
 
   @Override
   public void removeScheme(final @NotNull CodeStyleScheme scheme) {
-    mySchemes.remove(scheme);
+    State state = state();
+    state.mySchemes.remove(scheme);
     myDispatcher.getMulticaster().schemeListChanged();
-    if (mySelectedScheme == scheme) {
-      selectScheme(myDefault, this);
+    if (state.mySelectedScheme == scheme) {
+      selectScheme(state.myDefault, this);
     }
   }
 
   public @NotNull CodeStyleSettings getCloneSettings(final CodeStyleScheme scheme) {
-    if (!mySettingsToClone.containsKey(scheme)) {
-      mySettingsToClone.put(scheme, ModelSettings.createFrom(scheme.getCodeStyleSettings()));
-    }
-    return mySettingsToClone.get(scheme);
+    return state().getOrCreateCloneSettings(scheme);
   }
 
   public CodeStyleScheme getSelectedScheme(){
-    return mySelectedScheme;
+    return state().mySelectedScheme;
   }
 
   @ApiStatus.Internal
@@ -95,85 +157,94 @@ public final class CodeStyleSchemesModel implements SchemesModel<CodeStyleScheme
     myDispatcher.addListener(listener);
   }
 
+  /**
+   * Returns whether the model has loaded its schemes.
+   */
+  @TestOnly
+  @ApiStatus.Internal
+  public boolean isLoaded() {
+    return myState != null;
+  }
+
   public List<CodeStyleScheme> getSchemes() {
-    return Collections.unmodifiableList(mySchemes);
+    return Collections.unmodifiableList(state().mySchemes);
   }
 
   public void reset() {
-    mySchemes.clear();
-    mySchemes.addAll(CodeStyleSchemesImpl.getSchemeManager().getAllSchemes());
-    mySchemes.add(myProjectScheme);
-    updateClonedSettings();
-
-    CodeStyleSettingsManager projectSettings = CodeStyleSettingsManager.getInstance(myProject);
-    mySelectedScheme = projectSettings.USE_PER_PROJECT_SETTINGS ? myProjectScheme : CodeStyleSchemes.getInstance().findPreferredScheme(projectSettings.PREFERRED_PROJECT_CODE_STYLE);
+    State state = myState;
+    boolean justInitialized = state == null;
+    if (justInitialized) {
+      state = state();
+    }
+    if (!justInitialized) {
+      state.loadSchemes(myProject);
+    }
 
     myDispatcher.getMulticaster().schemeListChanged();
     myDispatcher.getMulticaster().currentSchemeChanged(this);
 
-    updateOverridingStatus();
+    if (!justInitialized) {
+      updateOverridingStatus();
+    }
   }
 
   public void updateClonedSettings() {
-    for (Iterator<CodeStyleScheme> schemeIterator = mySettingsToClone.keySet().iterator(); schemeIterator.hasNext();) {
-      CodeStyleScheme scheme = schemeIterator.next();
-      if (!mySchemes.contains(scheme)) {
-        schemeIterator.remove();
-      }
-    }
-    for (CodeStyleScheme scheme : mySchemes) {
-      CodeStyleSettings current = scheme.getCodeStyleSettings();
-      CodeStyleSettings clonedSettings = getCloneSettings(scheme);
-      clonedSettings.copyFrom(current);
-    }
+    state().cloneSchemeSettings();
   }
 
   public boolean isUsePerProjectSettings() {
-    return mySelectedScheme instanceof ProjectScheme;
+    State state = myState;
+    if (state == null) {
+      return CodeStyleSettingsManager.getInstance(myProject).USE_PER_PROJECT_SETTINGS;
+    }
+    return state.mySelectedScheme instanceof ProjectScheme;
   }
 
   public boolean isSchemeListModified() {
+    State state = myState;
+    if (state == null) return false;
     CodeStyleSchemes schemes = CodeStyleSchemes.getInstance();
     CodeStyleSettingsManager projectSettings = CodeStyleSettingsManager.getInstance(myProject);
-    if (projectSettings.USE_PER_PROJECT_SETTINGS != isProjectScheme(mySelectedScheme)) {
+    if (projectSettings.USE_PER_PROJECT_SETTINGS != isProjectScheme(state.mySelectedScheme)) {
       return true;
     }
-    if (!isProjectScheme(mySelectedScheme) &&
-        getSelectedScheme() != schemes.findPreferredScheme(projectSettings.PREFERRED_PROJECT_CODE_STYLE)) {
+    if (!isProjectScheme(state.mySelectedScheme) &&
+        state.mySelectedScheme != schemes.findPreferredScheme(projectSettings.PREFERRED_PROJECT_CODE_STYLE)) {
       return true;
     }
-    Set<CodeStyleScheme> configuredSchemesSet = new HashSet<>(getIdeSchemes());
+    Set<CodeStyleScheme> configuredSchemesSet = new HashSet<>(getIdeSchemes(state));
     return !configuredSchemesSet.equals(new HashSet<>(CodeStyleSchemesImpl.getSchemeManager().getAllSchemes()));
   }
 
   public void apply() {
-    commitClonedSettings();
-    commitProjectSettings();
-    CodeStyleSchemesImpl.getSchemeManager().setSchemes(getIdeSchemes(), mySelectedScheme instanceof ProjectScheme ? null : mySelectedScheme, null);
+    State state = state();
+    commitClonedSettings(state);
+    commitProjectSettings(state);
+    CodeStyleSchemesImpl.getSchemeManager().setSchemes(getIdeSchemes(state), state.mySelectedScheme instanceof ProjectScheme ? null : state.mySelectedScheme, null);
     updateOverridingStatus();
   }
 
-  private void commitProjectSettings() {
+  private void commitProjectSettings(@NotNull State state) {
     CodeStyleSettingsManager projectSettingsManager = CodeStyleSettingsManager.getInstance(myProject);
-    projectSettingsManager.USE_PER_PROJECT_SETTINGS = isProjectScheme(mySelectedScheme);
-    projectSettingsManager.PREFERRED_PROJECT_CODE_STYLE = mySelectedScheme instanceof ProjectScheme ? null : mySelectedScheme.getName();
-    CodeStyleSettings projectSettings = myProjectScheme.getCodeStyleSettings();
+    projectSettingsManager.USE_PER_PROJECT_SETTINGS = isProjectScheme(state.mySelectedScheme);
+    projectSettingsManager.PREFERRED_PROJECT_CODE_STYLE = state.mySelectedScheme instanceof ProjectScheme ? null : state.mySelectedScheme.getName();
+    CodeStyleSettings projectSettings = state.myProjectScheme.getCodeStyleSettings();
     projectSettings.getModificationTracker().incModificationCount();
     projectSettingsManager.setMainProjectCodeStyle(projectSettings);
   }
 
-  private void commitClonedSettings() {
-    for (CodeStyleScheme scheme : mySettingsToClone.keySet()) {
+  private static void commitClonedSettings(@NotNull State state) {
+    for (CodeStyleScheme scheme : state.mySettingsToClone.keySet()) {
       if (!(scheme instanceof ProjectScheme)) {
         CodeStyleSettings settings = scheme.getCodeStyleSettings();
-        settings.copyFrom(mySettingsToClone.get(scheme));
+        settings.copyFrom(state.mySettingsToClone.get(scheme));
         settings.getModificationTracker().incModificationCount();
       }
     }
   }
 
-  private @Unmodifiable @NotNull List<CodeStyleScheme> getIdeSchemes() {
-    return ContainerUtil.filter(mySchemes, scheme -> !(scheme instanceof ProjectScheme));
+  private static @Unmodifiable @NotNull List<CodeStyleScheme> getIdeSchemes(@NotNull State state) {
+    return ContainerUtil.filter(state.mySchemes, scheme -> !(scheme instanceof ProjectScheme));
   }
 
   public void fireBeforeCurrentSettingsChanged() {
@@ -195,16 +266,18 @@ public final class CodeStyleSchemesModel implements SchemesModel<CodeStyleScheme
   }
 
   public void copyToProject(final CodeStyleScheme selectedScheme) {
-    myProjectScheme.getCodeStyleSettings().copyFrom(selectedScheme.getCodeStyleSettings());
-    myDispatcher.getMulticaster().schemeChanged(myProjectScheme);
-    commitProjectSettings();
-    selectScheme(myProjectScheme, this);
+    State state = state();
+    state.myProjectScheme.getCodeStyleSettings().copyFrom(selectedScheme.getCodeStyleSettings());
+    myDispatcher.getMulticaster().schemeChanged(state.myProjectScheme);
+    commitProjectSettings(state);
+    selectScheme(state.myProjectScheme, this);
   }
 
   public CodeStyleScheme exportProjectScheme(@NotNull String name) {
-    CodeStyleScheme newScheme = createNewScheme(name, myProjectScheme);
+    State state = state();
+    CodeStyleScheme newScheme = createNewScheme(name, state.myProjectScheme);
     ((CodeStyleSchemeImpl)newScheme).setCodeStyleSettings(
-      CodeStyleSettingsManager.getInstance().cloneSettings(getCloneSettings(myProjectScheme)));
+      CodeStyleSettingsManager.getInstance().cloneSettings(state.getOrCreateCloneSettings(state.myProjectScheme)));
     addScheme(newScheme, false);
 
     return newScheme;
@@ -217,15 +290,15 @@ public final class CodeStyleSchemesModel implements SchemesModel<CodeStyleScheme
                                    parentScheme);
   }
 
-  private @Nullable CodeStyleScheme findSchemeByName(final String name, boolean isProjectScheme) {
-    for (CodeStyleScheme scheme : mySchemes) {
+  private @Nullable CodeStyleScheme findSchemeByName(@NotNull State state, final String name, boolean isProjectScheme) {
+    for (CodeStyleScheme scheme : state.mySchemes) {
       if (isProjectScheme == isProjectScheme(scheme) && name.equals(scheme.getName())) return scheme;
     }
     return null;
   }
 
   public CodeStyleScheme getProjectScheme() {
-    return myProjectScheme;
+    return state().myProjectScheme;
   }
 
   @Override
@@ -255,7 +328,8 @@ public final class CodeStyleSchemesModel implements SchemesModel<CodeStyleScheme
 
   @Override
   public boolean containsScheme(@NotNull String name, boolean isProjectScheme) {
-    return findSchemeByName(name, isProjectScheme) != null;
+    State state = state();
+    return findSchemeByName(state, name, isProjectScheme) != null;
   }
 
   @Override
@@ -316,9 +390,11 @@ public final class CodeStyleSchemesModel implements SchemesModel<CodeStyleScheme
   }
 
   public boolean containsModifiedCodeStyleSettings() {
-    for (CodeStyleScheme scheme : mySchemes) {
+    State state = myState;
+    if (state == null) return false;
+    for (CodeStyleScheme scheme : state.mySchemes) {
       CodeStyleSettings originalSettings = scheme.getCodeStyleSettings();
-      CodeStyleSettings currentSettings = mySettingsToClone.get(scheme);
+      CodeStyleSettings currentSettings = state.mySettingsToClone.get(scheme);
       if (currentSettings != null && !originalSettings.equals(currentSettings)) {
         return true;
       }
@@ -347,6 +423,7 @@ public final class CodeStyleSchemesModel implements SchemesModel<CodeStyleScheme
 
   @ApiStatus.Internal
   public @Nullable OverridingStatus getOverridingStatus() {
+    state();
     if (myOverridingStatus.getLock().tryLock()) {
       try {
         return !myOverridingStatus.isEmpty()? myOverridingStatus : null;
