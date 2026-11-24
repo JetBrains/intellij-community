@@ -8,7 +8,7 @@ import com.intellij.ide.starter.testContextCache.CachedProjectConfiguration
 import java.nio.file.Path
 import kotlin.io.path.createDirectories
 
-internal val reusedDriverTestIdeInfo = IdeInfo(
+val reusedDriverTestIdeInfo = IdeInfo(
   productCode = "IU",
   platformPrefix = "idea",
   executableFileName = "idea",

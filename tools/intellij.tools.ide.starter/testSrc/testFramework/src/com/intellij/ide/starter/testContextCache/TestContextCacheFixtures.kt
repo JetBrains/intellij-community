@@ -100,7 +100,7 @@ internal class DummyInstalledIde(private val home: Path) : InstalledIde {
  * [CachedTestContext.createCurrentTestContext] requires the cached context to sit under the local cache directory.
  */
 @OptIn(ExperimentalPathApi::class)
-internal fun withTestHomes(
+fun withTestHomes(
   ownerName: String,
   testCaseId: String,
   block: (cachedTestHome: Path, currentTestHomeA: Path, currentTestHomeB: Path) -> Unit,

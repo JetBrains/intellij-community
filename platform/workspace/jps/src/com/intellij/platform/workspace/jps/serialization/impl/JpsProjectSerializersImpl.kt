@@ -74,11 +74,11 @@ class JpsProjectSerializersImpl(
 ) : JpsProjectSerializers {
   private val lock = Mutex()
   val moduleSerializers: BidirectionalMap<JpsFileEntitiesSerializer<*>, JpsModuleListSerializer> = BidirectionalMap()
-  internal val serializerToDirectoryFactory = BidirectionalMap<JpsFileEntitiesSerializer<*>, JpsDirectoryEntitiesSerializerFactory<*>>()
+  val serializerToDirectoryFactory = BidirectionalMap<JpsFileEntitiesSerializer<*>, JpsDirectoryEntitiesSerializerFactory<*>>()
   private val internalSourceToExternal = HashMap<JpsFileEntitySource, JpsFileEntitySource>()
-  internal val fileSerializersByUrl = BidirectionalMultiMap<String, JpsFileEntitiesSerializer<*>>()
+  val fileSerializersByUrl = BidirectionalMultiMap<String, JpsFileEntitiesSerializer<*>>()
   private val virtualFileManager: VirtualFileUrlManager = context.virtualFileUrlManager
-  internal val fileIdToFileName = Int2ObjectOpenHashMap<String>()
+  val fileIdToFileName = Int2ObjectOpenHashMap<String>()
 
   // Map of module serializer to boolean that defines whenever modules.xml is external or not
   private val moduleSerializerToExternalSourceBool = HashMap<JpsFileEntitiesSerializer<*>, Boolean>()
@@ -116,7 +116,7 @@ class JpsProjectSerializersImpl(
     additionalModuleRelatedEntities = context.customFacetRelatedEntitySerializers.map { it.rootEntityType }
   }
 
-  internal val directorySerializerFactoriesByUrl = directorySerializersFactories.associateBy { it.directoryUrl }
+  val directorySerializerFactoriesByUrl = directorySerializersFactories.associateBy { it.directoryUrl }
   val moduleListSerializersByUrl: Map<String, JpsModuleListSerializer> = moduleListSerializers.associateBy { it.fileUrl }
 
   private fun createFileInDirectorySource(directoryUrl: VirtualFileUrl, fileName: String): JpsProjectFileEntitySource.FileInDirectory {
@@ -541,7 +541,7 @@ class JpsProjectSerializersImpl(
     saveEntities(storage, ImmutableEntityStorage.empty(), affectedEntitySources, writer)
   }
 
-  internal fun getActualFileUrl(source: EntitySource): String? {
+  fun getActualFileUrl(source: EntitySource): String? {
     val actualFileSource = getActualFileSource(source) ?: return null
     return when (actualFileSource) {
       is JpsGlobalFileEntitySource -> actualFileSource.file.url

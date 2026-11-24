@@ -2,6 +2,7 @@
 package org.jetbrains.intellij.build.images
 
 import com.intellij.util.containers.ContainerUtil
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.intellij.build.images.ImageExtension.GIF
 import org.jetbrains.intellij.build.images.ImageExtension.PNG
 import org.jetbrains.intellij.build.images.ImageExtension.SVG
@@ -151,7 +152,8 @@ abstract class ImageSanityCheckerBase(private val projectHome: Path, private val
     log(severity = severity, message = message, module = module, images = result)
   }
 
-  internal abstract fun log(severity: Severity, message: String, module: JpsModule, images: Collection<ImageInfo>)
+  @ApiStatus.Internal
+  protected abstract fun log(severity: Severity, message: String, module: JpsModule, images: Collection<ImageInfo>)
 
   enum class Severity { INFO, WARNING, ERROR }
 }

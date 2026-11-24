@@ -22,7 +22,7 @@ import kotlinx.coroutines.yield
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
-internal class GradualMultiSuggestInlineCompletionProvider(
+class GradualMultiSuggestInlineCompletionProvider(
   private val suggestionBuilder: suspend InlineCompletionSuggestionBuilder.() -> Unit
 ) : InlineCompletionProvider {
 
@@ -100,7 +100,7 @@ open class SimpleInlineCompletionProvider(val suggestion: List<InlineCompletionE
   }
 }
 
-internal class ExceptionInlineCompletionProvider : InlineCompletionProvider {
+class ExceptionInlineCompletionProvider : InlineCompletionProvider {
   override val id: InlineCompletionProviderID = InlineCompletionProviderID("ExceptionInlineCompletionProvider")
 
   override fun isEnabled(event: InlineCompletionEvent): Boolean = true
@@ -114,7 +114,7 @@ internal class ExceptionInlineCompletionProvider : InlineCompletionProvider {
   }
 }
 
-internal class ExceptionInComputationInlineCompletionProvider : InlineCompletionProvider {
+class ExceptionInComputationInlineCompletionProvider : InlineCompletionProvider {
   override val id: InlineCompletionProviderID = InlineCompletionProviderID("ExceptionInVariantInlineCompletionProvider")
 
   override fun isEnabled(event: InlineCompletionEvent): Boolean = true

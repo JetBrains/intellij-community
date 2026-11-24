@@ -11,7 +11,7 @@ import java.io.File
  * The line `MUTED` mutes the case. The module flag `jvm` and the dependency flags `compile`, `test`, `runtime`,
  * `provided` and `exported` are supported. The multiplatform flags are not, because the builder compiles Kotlin/JVM only.
  */
-internal class KotlinJpsTestProject(val muted: Boolean, val modules: List<String>, val dependencies: List<Dependency>) {
+class KotlinJpsTestProject(val muted: Boolean, val modules: List<String>, val dependencies: List<Dependency>) {
   class Dependency(val from: String, val to: String, val scope: JpsJavaDependencyScope, val exported: Boolean)
 
   /** @return `true` when the dependencies form a cycle, which the builder cannot compile. */

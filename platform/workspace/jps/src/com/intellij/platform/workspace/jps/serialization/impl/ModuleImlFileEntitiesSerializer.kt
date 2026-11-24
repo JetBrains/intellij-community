@@ -130,7 +130,7 @@ import kotlin.io.path.Path
 import kotlin.io.path.deleteIfExists
 import kotlin.io.path.exists
 
-internal const val DEPRECATED_MODULE_MANAGER_COMPONENT_NAME = "DeprecatedModuleOptionManager"
+const val DEPRECATED_MODULE_MANAGER_COMPONENT_NAME = "DeprecatedModuleOptionManager"
 internal const val TEST_MODULE_PROPERTIES_COMPONENT_NAME = "TestModuleProperties"
 private const val MODULE_ROOT_MANAGER_COMPONENT_NAME = "NewModuleRootManager"
 private const val ADDITIONAL_MODULE_ELEMENTS_COMPONENT_NAME = "AdditionalModuleElements"
@@ -148,12 +148,12 @@ private val MODULE_OPTIONS_TO_CHECK = setOf(
 
 internal val LOG = logger<ModuleImlFileEntitiesSerializer>()
 
-internal open class ModuleImlFileEntitiesSerializer(internal val modulePath: ModulePath,
-                                                    override val fileUrl: VirtualFileUrl,
-                                                    override val internalEntitySource: JpsFileEntitySource,
-                                                    protected val context: SerializationContext,
-                                                    internal val internalModuleListSerializer: JpsModuleListSerializer? = null,
-                                                    internal val externalModuleListSerializer: JpsModuleListSerializer? = null)
+open class ModuleImlFileEntitiesSerializer(val modulePath: ModulePath,
+                                           override val fileUrl: VirtualFileUrl,
+                                           override val internalEntitySource: JpsFileEntitySource,
+                                           protected val context: SerializationContext,
+                                           internal val internalModuleListSerializer: JpsModuleListSerializer? = null,
+                                           internal val externalModuleListSerializer: JpsModuleListSerializer? = null)
   : JpsFileEntitiesSerializer<ModuleEntity> {
   private val moduleTypes = ConcurrentFactoryMap.createMap<String, ModuleTypeId> { ModuleTypeId(it) }
   private val sourceRootTypes = ConcurrentFactoryMap.createMap<String, SourceRootTypeId> { SourceRootTypeId(it) }
@@ -167,7 +167,7 @@ internal open class ModuleImlFileEntitiesSerializer(internal val modulePath: Mod
 
   override fun hashCode() = modulePath.hashCode()
 
-  internal class JpsFileContent private constructor(
+  class JpsFileContent private constructor(
     components: Map<String, Element>?,
     private val debugFileUrl: String,
     private val debugCustomModuleFilePath: String?,

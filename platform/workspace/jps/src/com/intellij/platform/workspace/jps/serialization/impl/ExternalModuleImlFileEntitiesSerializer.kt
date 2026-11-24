@@ -25,11 +25,11 @@ private val MODULE_OPTIONS_TO_CHECK = setOf(
   "externalSystemModuleType"
 )
 
-internal class ExternalModuleImlFileEntitiesSerializer(modulePath: ModulePath,
-                                                       fileUrl: VirtualFileUrl,
-                                                       context: SerializationContext,
-                                                       internalEntitySource: JpsFileEntitySource,
-                                                       internalModuleListSerializer: JpsModuleListSerializer)
+class ExternalModuleImlFileEntitiesSerializer(modulePath: ModulePath,
+                                              fileUrl: VirtualFileUrl,
+                                              context: SerializationContext,
+                                              internalEntitySource: JpsFileEntitySource,
+                                              internalModuleListSerializer: JpsModuleListSerializer)
   : ModuleImlFileEntitiesSerializer(modulePath, fileUrl, internalEntitySource, context, internalModuleListSerializer) {
 
   override val externalStorage: Boolean = true

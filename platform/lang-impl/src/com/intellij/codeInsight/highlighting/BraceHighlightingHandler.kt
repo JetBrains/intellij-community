@@ -64,7 +64,7 @@ private val BRACE_HIGHLIGHTERS_IN_EDITOR_VIEW_KEY = Key.create<MutableList<Range
 private val LINE_MARKER_IN_EDITOR_KEY = Key.create<RangeHighlighter>("BraceHighlighter.LINE_MARKER_IN_EDITOR_KEY")
 private val HINT_IN_EDITOR_KEY = Key.create<LightweightHint>("BraceHighlighter.HINT_IN_EDITOR_KEY")
 
-class BraceHighlightingHandler internal constructor(
+class BraceHighlightingHandler @ApiStatus.Internal constructor(
   private val project: Project,
   private val editor: Editor,
   private val alarm: Alarm,

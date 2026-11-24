@@ -84,12 +84,12 @@ object ProjectFileIndexScopes {
   }
 }
 
-internal fun assertIteratedContent(module: Module, mustContain: List<VirtualFile>?, mustNotContain: List<VirtualFile>?) {
+fun assertIteratedContent(module: Module, mustContain: List<VirtualFile>?, mustNotContain: List<VirtualFile>?) {
   assertIteratedContent(ModuleRootManager.getInstance(module).fileIndex, mustContain, mustNotContain)
   assertIteratedContent(ProjectFileIndex.getInstance(module.project), mustContain, mustNotContain)
 }
 
-internal fun assertIteratedContent(project: Project, mustContain: List<VirtualFile>? = null, mustNotContain: List<VirtualFile>? = null) {
+fun assertIteratedContent(project: Project, mustContain: List<VirtualFile>? = null, mustNotContain: List<VirtualFile>? = null) {
   assertIteratedContent(ProjectFileIndex.getInstance(project), mustContain, mustNotContain)
 }
 
@@ -105,7 +105,7 @@ private fun assertIteratedContent(fileIndex: FileIndex, mustContain: List<Virtua
   if (mustNotContain != null) UsefulTestCase.assertDoesntContain(collected, mustNotContain)
 }
 
-internal fun assertIteratedContent(fileIndex: FileIndex,
+fun assertIteratedContent(fileIndex: FileIndex,
                           root: VirtualFile,
                           mustContain: List<VirtualFile>?,
                           mustNotContain: List<VirtualFile>?) {

@@ -11,6 +11,7 @@ import com.intellij.util.diff.Diff
 import com.intellij.util.io.directoryStreamIfExists
 import com.intellij.util.xml.dom.readXmlAsModel
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.intellij.build.images.sync.dotnet.DotnetIconClasses
 import org.jetbrains.jps.model.java.JavaResourceRootType
 import org.jetbrains.jps.model.java.JavaSourceRootProperties
@@ -29,8 +30,9 @@ import java.util.concurrent.atomic.AtomicInteger
 import javax.xml.stream.XMLStreamException
 import kotlin.io.path.exists
 
+@ApiStatus.Internal
 @JvmRecord
-internal data class ModifiedClass(
+data class ModifiedClass(
   @JvmField val module: JpsModule,
   @JvmField val file: Path,
     @JvmField val result: CharSequence,
@@ -51,7 +53,8 @@ internal data class IconClassInfo(
   @JvmField val kotlinClassName: String? = null,
 )
 
-internal open class IconsClassGenerator(
+@ApiStatus.Internal
+open class IconsClassGenerator(
   private val projectHome: Path,
   @JvmField val modules: List<JpsModule>,
   private val writeChangesToDisk: Boolean = true,

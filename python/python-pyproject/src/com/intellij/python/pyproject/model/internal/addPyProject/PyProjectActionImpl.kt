@@ -19,6 +19,7 @@ import com.jetbrains.python.Result
 import com.jetbrains.python.errorProcessing.ErrorSink
 import com.jetbrains.python.errorProcessing.PyErrorDetail
 import kotlinx.coroutines.launch
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.VisibleForTesting
 
 /**
@@ -29,7 +30,8 @@ import org.jetbrains.annotations.VisibleForTesting
  * The action is hidden until the first [com.intellij.python.pyproject.model.evolution.EvoPyProjectModel] snapshot is
  * ready, because the tool it offers comes from the interpreter the snapshot holds.
  */
-internal abstract class PyProjectActionImpl protected constructor(private val forNewProject: Boolean) : AnAction() {
+@ApiStatus.Internal
+abstract class PyProjectActionImpl protected constructor(private val forNewProject: Boolean) : AnAction() {
   init {
     templatePresentation.isRWLockRequired = true
     templatePresentation.icon = PythonPyprojectIcons.Model.PyProjectModule
@@ -65,7 +67,8 @@ internal abstract class PyProjectActionImpl protected constructor(private val fo
 
 @RequiresReadLock(generateAssertion = false /* IJPL-115548 */)
 @VisibleForTesting
-internal fun AnActionEvent.projectCreationPresenter(forNewProject: Boolean): PyProjectPresenter? {
+@ApiStatus.Internal
+fun AnActionEvent.projectCreationPresenter(forNewProject: Boolean): PyProjectPresenter? {
   if (project == null) {
     return null // Without project, no need to bother with model
   }

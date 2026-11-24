@@ -15,6 +15,7 @@ import com.jetbrains.python.isSuccess
 import com.jetbrains.python.venvReader.Directory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.CheckReturnValue
 
 /**
@@ -24,7 +25,8 @@ import org.jetbrains.annotations.CheckReturnValue
  * It supports two modes: [forNewProject] ([createProject] creates new subproject named [projectName] in [where])
  * and convert existing dir ([where]) into pyproject ([projectName] is ignored)
  */
-internal class PyProjectPresenter
+@ApiStatus.Internal
+class PyProjectPresenter
 private constructor(
   private val projectCreator: PyProjectCreator,
   private val where: Directory,

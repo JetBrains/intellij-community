@@ -5,6 +5,7 @@ import com.google.gson.GsonBuilder
 import com.google.gson.JsonObject
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.ui.icons.ImageDescriptor
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.jps.model.JpsSimpleElement
 import org.jetbrains.jps.model.java.JavaResourceRootType
 import org.jetbrains.jps.model.java.JavaSourceRootProperties
@@ -29,7 +30,8 @@ private const val COMPATIBILITY_RESOURCES_DIR_NAME = "compatibilityResources"
 
 private val EMPTY_IMAGE_FLAGS = ImageFlags(used = false, flat = false, deprecation = null)
 
-internal class ImageInfo(
+@ApiStatus.Internal
+class ImageInfo(
   @JvmField val id: String,
   @JvmField val sourceRoot: JpsModuleSourceRoot,
   @JvmField val phantom: Boolean,
@@ -152,18 +154,21 @@ internal class ImageInfo(
   }
 }
 
-internal data class ImageFlags(@JvmField val used: Boolean, @JvmField val flat: Boolean, @JvmField val deprecation: DeprecationData?)
+@ApiStatus.Internal
+data class ImageFlags(@JvmField val used: Boolean, @JvmField val flat: Boolean, @JvmField val deprecation: DeprecationData?)
 
 internal data class ImageSyncFlags(@JvmField val skipSync: Boolean, @JvmField val forceSync: Boolean)
 
-internal data class DeprecationData(
+@ApiStatus.Internal
+data class DeprecationData(
   @JvmField val comment: String?,
   @JvmField val replacement: String?,
   @JvmField val replacementContextClazz: String?,
   @JvmField val replacementReference: String?,
 )
 
-internal class ImageCollector(
+@ApiStatus.Internal
+class ImageCollector(
   private val projectHome: Path,
   private val iconsOnly: Boolean = true,
   private val ignoreSkipTag: Boolean = false,

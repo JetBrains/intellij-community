@@ -78,11 +78,11 @@ import java.nio.file.Paths
 import java.util.function.Supplier
 import kotlin.coroutines.EmptyCoroutineContext
 
-internal val sampleDirBasedProjectFile = File(PathManagerEx.getCommunityHomePath(), "jps/model-serialization/testData/sampleProject")
-internal val sampleFileBasedProjectFile = File(PathManagerEx.getCommunityHomePath(),
+val sampleDirBasedProjectFile = File(PathManagerEx.getCommunityHomePath(), "jps/model-serialization/testData/sampleProject")
+val sampleFileBasedProjectFile = File(PathManagerEx.getCommunityHomePath(),
                                                "jps/model-serialization/testData/sampleProject-ipr/sampleProject.ipr")
 
-internal data class LoadedProjectData(
+data class LoadedProjectData(
   val storage: ImmutableEntityStorage,
   val orphanage: ImmutableEntityStorage,
   val unloadedEntitiesStorage: ImmutableEntityStorage,
@@ -96,7 +96,7 @@ internal data class LoadedProjectData(
     get() = File(VfsUtilCore.urlToPath(configLocation.baseDirectoryUrlString))
 }
 
-internal fun copyAndLoadProject(originalProjectFile: File,
+fun copyAndLoadProject(originalProjectFile: File,
                                 virtualFileManager: VirtualFileUrlManager,
                                 unloadedModuleNameHolder: UnloadedModulesNameHolder = UnloadedModulesNameHolder.DUMMY,
                                 checkConsistencyAfterLoading: Boolean = true,
@@ -121,14 +121,14 @@ internal fun copyAndLoadProject(originalProjectFile: File,
   return loadedProjectData
 }
 
-internal fun copyProjectFiles(originalProjectFile: File): Pair<File, File> {
+fun copyProjectFiles(originalProjectFile: File): Pair<File, File> {
   val projectDir = Files.createTempDirectory("jpsProjectTest").toFile()
   val originalProjectDir = if (originalProjectFile.isFile) originalProjectFile.parentFile else originalProjectFile
   FileUtil.copyDir(originalProjectDir, projectDir)
   return projectDir to originalProjectDir
 }
 
-internal fun loadProject(configLocation: JpsProjectConfigLocation,
+fun loadProject(configLocation: JpsProjectConfigLocation,
                          originalBuilder: MutableEntityStorage,
                          orphanage: MutableEntityStorage,
                          virtualFileManager: VirtualFileUrlManager,
@@ -171,7 +171,7 @@ suspend fun JpsProjectSerializersImpl.saveAffectedEntities(storage: EntityStorag
   writer.writeFiles(modulePathMapping)
 }
 
-internal fun assertDirectoryMatches(actualDir: File, expectedDir: File, filesToIgnore: Set<String>, componentsToIgnore: List<String>) {
+fun assertDirectoryMatches(actualDir: File, expectedDir: File, filesToIgnore: Set<String>, componentsToIgnore: List<String>) {
   val actualFiles = actualDir.walk().filter { it.isFile }.associateBy {
     FileUtil.toSystemIndependentName(FileUtil.getRelativePath(actualDir, it)!!)
   }
@@ -297,7 +297,7 @@ fun JpsProjectSerializersImpl.checkConsistency(configLocation: JpsProjectConfigL
              staleIds.isEmpty())
 }
 
-internal fun File.asConfigLocation(virtualFileManager: VirtualFileUrlManager): JpsProjectConfigLocation = toConfigLocation(toPath(),
+fun File.asConfigLocation(virtualFileManager: VirtualFileUrlManager): JpsProjectConfigLocation = toConfigLocation(toPath(),
                                                                                                                            virtualFileManager)
 
 internal class JpsFileContentWriterImpl(private val configLocation: JpsProjectConfigLocation) : JpsFileContentWriter {
@@ -384,7 +384,7 @@ internal class JpsFileContentWriterImpl(private val configLocation: JpsProjectCo
                                           || file.parentFile.name == "modules" && file.parentFile.parentFile.name != ".idea")
 }
 
-internal object TestErrorReporter : ErrorReporter {
+object TestErrorReporter : ErrorReporter {
   override fun reportError(message: String, file: VirtualFileUrl) {
     throw AssertionFailedError("Failed to load ${file.url}: $message")
   }
@@ -396,7 +396,7 @@ internal object SilentErrorReporter : ErrorReporter {
   }
 }
 
-internal class CollectingErrorReporter : ErrorReporter {
+class CollectingErrorReporter : ErrorReporter {
   val messages = ArrayList<String>()
   override fun reportError(message: String, file: VirtualFileUrl) {
     RuntimeException(message).printStackTrace()
@@ -404,7 +404,7 @@ internal class CollectingErrorReporter : ErrorReporter {
   }
 }
 
-internal fun checkSaveProjectAfterChange(originalProjectFile: File,
+fun checkSaveProjectAfterChange(originalProjectFile: File,
                                          changedFilesDirectoryName: String?,
                                          change: (MutableEntityStorage, MutableEntityStorage, MutableEntityStorage, JpsProjectConfigLocation) -> Unit,
                                          unloadedModuleNameHolder: UnloadedModulesNameHolder = UnloadedModulesNameHolder.DUMMY,
@@ -455,7 +455,7 @@ internal fun checkSaveProjectAfterChange(originalProjectFile: File,
   assertDirectoryMatches(projectData.projectDir, expectedDir, emptySet(), emptyList())
 }
 
-internal fun copyAndLoadGlobalEntities(originalFile: String? = null,
+fun copyAndLoadGlobalEntities(originalFile: String? = null,
                                        expectedFile: String? = null,
                                        testDir: File,
                                        parentDisposable: Disposable,
@@ -517,12 +517,12 @@ internal fun copyAndLoadGlobalEntities(originalFile: String? = null,
   }
 }
 
-internal fun unloadedHolder(unloaded: String): UnloadedModulesNameHolder {
+fun unloadedHolder(unloaded: String): UnloadedModulesNameHolder {
   val unloadedModuleNames = StringUtil.split(unloaded, ",").toSet()
   return UnloadedModulesNameHolderImpl(unloadedModuleNames)
 }
 
-internal fun ensureAnnotationAndJavadocOrderRootTypes(disposable: Disposable) {
+fun ensureAnnotationAndJavadocOrderRootTypes(disposable: Disposable) {
   ensurePersistentOrderRootType(disposable) { AnnotationOrderRootType() }
   ensurePersistentOrderRootType(disposable) { JavadocOrderRootType() }
 }

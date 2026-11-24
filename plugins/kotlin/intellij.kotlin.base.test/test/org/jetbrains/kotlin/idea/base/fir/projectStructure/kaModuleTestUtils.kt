@@ -18,7 +18,7 @@ import org.jetbrains.kotlin.idea.base.projectStructure.toKaLibraryModule
 import org.jetbrains.kotlin.idea.base.projectStructure.toKaLibraryModules
 import org.jetbrains.kotlin.idea.base.projectStructure.toKaSourceModules
 
-internal fun Project.getAllKaModules(): List<KaModule> = buildSet {
+fun Project.getAllKaModules(): List<KaModule> = buildSet {
     addAll(getAllKaModules(modules.toList()))
 
     val libraryTablesRegistrar = LibraryTablesRegistrar.getInstance()

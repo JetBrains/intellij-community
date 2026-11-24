@@ -55,7 +55,7 @@ abstract class SdkTestCase : LightPlatformTestCase() {
     return withProjectSdk(project, sdk, action)
   }
 
-  internal val Sdk.parent: Sdk
+  protected val Sdk.parent: Sdk
     get() {
       if (sdkType != DependentTestSdkType) error("Unexpected state")
       val parentSdkName = (sdkAdditionalData as DependentTestSdkAdditionalData).patentSdkName

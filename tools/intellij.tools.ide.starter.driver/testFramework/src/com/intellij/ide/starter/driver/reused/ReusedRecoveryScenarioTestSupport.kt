@@ -18,7 +18,7 @@ fun executeReusedIdeRecoveryScenario(testClass: Class<*>): TestExecutionSummary 
   return executeJUnitClass(testClass)
 }
 
-internal fun assertInitialAndRestartedIdeaLogsSaved(testHome: Path) {
+fun assertInitialAndRestartedIdeaLogsSaved(testHome: Path) {
   val ideaLogs = collectIdeaLogs(testHome)
   assertTrue(
     ideaLogs.size >= 2,
@@ -75,7 +75,7 @@ private const val JUNIT_CONDITIONS_DEACTIVATE_PROPERTY = "junit.jupiter.conditio
 private const val JUNIT_DISABLED_CONDITION_PATTERN = "org.junit.*DisabledCondition"
 
 @Remote("com.intellij.openapi.application.PathManager")
-internal interface PathManagerRemote {
+interface PathManagerRemote {
   fun getConfigPath(): String
   fun getSystemPath(): String
 }

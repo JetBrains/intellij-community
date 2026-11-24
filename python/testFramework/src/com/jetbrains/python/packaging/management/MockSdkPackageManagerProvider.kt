@@ -14,7 +14,7 @@ import org.jetbrains.annotations.TestOnly
  * manager of the providers after this one.
  */
 @TestOnly
-internal class MockSdkPackageManagerProvider : PythonPackageManagerProvider {
+class MockSdkPackageManagerProvider : PythonPackageManagerProvider {
   override fun createPackageManager(interpreter: PythonInterpreter): PythonPackageManager? =
     if (interpreter.isMockForTests()) TestPythonPackageManager(interpreter) else null
 

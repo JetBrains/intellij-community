@@ -1027,7 +1027,7 @@ abstract class ComponentManagerImpl(
     }
   }
 
-  internal open val isGetComponentAdapterOfTypeCheckEnabled: Boolean
+  open val isGetComponentAdapterOfTypeCheckEnabled: Boolean
     get() = true
 
   final override fun <T : Any> instantiateClass(className: String, pluginDescriptor: PluginDescriptor): T {
@@ -1526,7 +1526,7 @@ abstract class ComponentManagerImpl(
     return intersectionScope
   }
 
-  internal open val useProxiesForOpenServices: Boolean = com.intellij.serviceContainer.useProxiesForOpenServices
+  open val useProxiesForOpenServices: Boolean = com.intellij.serviceContainer.useProxiesForOpenServices
 }
 
 private class PluginServicesStore {

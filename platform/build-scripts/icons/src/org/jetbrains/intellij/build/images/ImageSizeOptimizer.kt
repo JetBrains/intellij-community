@@ -3,6 +3,7 @@ package org.jetbrains.intellij.build.images
 
 import com.intellij.openapi.util.io.BufferExposingByteArrayOutputStream
 import com.pngencoder.PngEncoder
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.jps.model.module.JpsModule
 import java.io.IOException
 import java.nio.file.Files
@@ -65,7 +66,8 @@ class ImageSizeOptimizer(private val projectHome: Path) {
   }
 }
 
-internal fun optimizeImage(file: Path): OptimizedImage? {
+@ApiStatus.Internal
+fun optimizeImage(file: Path): OptimizedImage? {
   if (!file.fileName.toString().endsWith(".png")) {
     return null
   }
@@ -86,7 +88,8 @@ internal fun optimizeImage(file: Path): OptimizedImage? {
   return OptimizedImage(file = file, optimizedArray = byteArrayOutputStream)
 }
 
-internal class OptimizedImage(@JvmField val file: Path, @JvmField val optimizedArray: BufferExposingByteArrayOutputStream) {
+@ApiStatus.Internal
+class OptimizedImage(@JvmField val file: Path, @JvmField val optimizedArray: BufferExposingByteArrayOutputStream) {
   val sizeBefore: Long = Files.size(file)
   val sizeAfter: Int = optimizedArray.size()
 

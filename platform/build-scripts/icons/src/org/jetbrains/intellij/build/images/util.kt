@@ -4,6 +4,7 @@ package org.jetbrains.intellij.build.images
 import com.intellij.openapi.application.PathManager
 import com.intellij.openapi.util.io.FileUtilRt
 import com.intellij.ui.svg.getSvgDocumentSize
+import org.jetbrains.annotations.ApiStatus
 import java.awt.Dimension
 import java.awt.image.BufferedImage
 import java.io.File
@@ -84,7 +85,8 @@ internal fun imageSize(file: Path, failOnMalformedImage: Boolean = false): Dimen
   }
 }
 
-internal enum class ImageType(private val suffix: String) {
+@ApiStatus.Internal
+enum class ImageType(private val suffix: String) {
   BASIC(""), RETINA("@2x"), DARCULA("_dark"), RETINA_DARCULA("@2x_dark"), STROKE("_stroke");
 
   companion object {

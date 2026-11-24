@@ -125,9 +125,10 @@ public open class ImmutableEntityStorageImpl internal constructor(
     return inserted as T
   }
 
-  internal companion object {
+  public companion object {
     private val NULL_ENTITY = ObjectUtils.sentinel("null entity", WorkspaceEntity::class.java)
-    val EMPTY = ImmutableEntityStorageImpl(ImmutableEntitiesBarrel.EMPTY, RefsTable(), ImmutableStorageIndexes.EMPTY)
+    public val EMPTY: ImmutableEntityStorageImpl =
+      ImmutableEntityStorageImpl(ImmutableEntitiesBarrel.EMPTY, RefsTable(), ImmutableStorageIndexes.EMPTY)
 
     private fun setupOpenTelemetryReporting(meter: Meter) {
       val instancesCountCounter = meter.counterBuilder("workspaceModel.entityStorageSnapshotImpl.instances.count").buildObserver()
@@ -147,7 +148,7 @@ public open class ImmutableEntityStorageImpl internal constructor(
 }
 
 @ApiStatus.Internal
-public class MutableEntityStorageImpl internal constructor(
+public class MutableEntityStorageImpl(
   private val originalSnapshot: ImmutableEntityStorageImpl,
 ) : MutableEntityStorageInstrumentation, AbstractEntityStorage() {
 
