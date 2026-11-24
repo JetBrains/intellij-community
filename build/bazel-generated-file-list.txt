@@ -54,6 +54,7 @@ android/android/lang intellij.android.core.lang
 android/android/model intellij.android.core.model
 android/android/modularize intellij.android.core.modularize
 android/android/navigator intellij.android.core.navigator
+android/android/plugin.idea intellij.android.core.plugin.idea
 android/android/project intellij.android.core.project
 android/android/rendering intellij.android.core.rendering
 android/android/res intellij.android.core.res

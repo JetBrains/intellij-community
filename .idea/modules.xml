@@ -162,6 +162,7 @@
       <module fileurl="file://$PROJECT_DIR$/android/android/model/intellij.android.core.model.iml" filepath="$PROJECT_DIR$/android/android/model/intellij.android.core.model.iml" />
       <module fileurl="file://$PROJECT_DIR$/android/android/modularize/intellij.android.core.modularize.iml" filepath="$PROJECT_DIR$/android/android/modularize/intellij.android.core.modularize.iml" />
       <module fileurl="file://$PROJECT_DIR$/android/android/navigator/intellij.android.core.navigator.iml" filepath="$PROJECT_DIR$/android/android/navigator/intellij.android.core.navigator.iml" />
+      <module fileurl="file://$PROJECT_DIR$/android/android/plugin.idea/intellij.android.core.plugin.idea.iml" filepath="$PROJECT_DIR$/android/android/plugin.idea/intellij.android.core.plugin.idea.iml" />
       <module fileurl="file://$PROJECT_DIR$/android/android/project/intellij.android.core.project.iml" filepath="$PROJECT_DIR$/android/android/project/intellij.android.core.project.iml" />
       <module fileurl="file://$PROJECT_DIR$/android/android/rendering/intellij.android.core.rendering.iml" filepath="$PROJECT_DIR$/android/android/rendering/intellij.android.core.rendering.iml" />
       <module fileurl="file://$PROJECT_DIR$/android/android/res/intellij.android.core.res.iml" filepath="$PROJECT_DIR$/android/android/res/intellij.android.core.res.iml" />
