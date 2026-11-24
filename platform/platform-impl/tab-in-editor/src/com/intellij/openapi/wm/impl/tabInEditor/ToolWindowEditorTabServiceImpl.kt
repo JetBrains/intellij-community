@@ -3,6 +3,7 @@ package com.intellij.openapi.wm.impl.tabInEditor
 
 import com.intellij.openapi.fileEditor.impl.EditorWindow
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.wm.ToolWindow
 import com.intellij.openapi.wm.impl.InternalDecorator
 import com.intellij.openapi.wm.impl.ToolWindowEditorTabService
@@ -30,5 +31,20 @@ internal class ToolWindowEditorTabServiceImpl : ToolWindowEditorTabService {
   ): Boolean {
     val controller = ToolWindowEditorTabTransferController.getInstance(toolWindow.project)
     return controller.moveContentToEditor(toolWindow, content, window, sourceDecorator)
+  }
+
+  override fun canCreateSplitCopy(project: Project, file: VirtualFile): Boolean {
+    if (file !is ToolWindowEditorTabFile) return false
+    return ToolWindowEditorTabManager.getInstance(project).canCreateSplitCopy(file)
+  }
+
+  override fun createSplitCopy(project: Project, file: VirtualFile): VirtualFile? {
+    if (file !is ToolWindowEditorTabFile) return null
+    return ToolWindowEditorTabManager.getInstance(project).createSplitCopy(file)
+  }
+
+  override fun releaseSplitCopy(project: Project, copy: VirtualFile) {
+    if (copy !is ToolWindowEditorTabFile) return
+    ToolWindowEditorTabManager.getInstance(project).releaseUnopenedSplitCopy(copy)
   }
 }

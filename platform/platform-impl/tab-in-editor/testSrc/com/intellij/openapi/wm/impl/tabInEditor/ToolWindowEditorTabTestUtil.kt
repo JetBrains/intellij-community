@@ -47,6 +47,7 @@ import org.jdom.Element
  *
  * [createContentForSplitAction] creates the content for an editor split. Without it, the support keeps the default
  * and forbids the split. [splitRequests] records the contents passed to [createContentForSplit].
+ * [canCreateContentForSplitAction] replaces the answer of [canCreateContentForSplit].
  */
 internal class FakeToolWindowEditorTabSupport(
   private val presentationFlow: Flow<ToolWindowEditorTabPresentation>,
@@ -54,6 +55,7 @@ internal class FakeToolWindowEditorTabSupport(
   private val filterTabsToCloseAction: ((List<Content>) -> List<Content>)? = null,
   private val canBeMovedToEditorAction: ((Content) -> Boolean)? = null,
   private val createContentForSplitAction: ((Content) -> Content?)? = null,
+  private val canCreateContentForSplitAction: ((Content) -> Boolean)? = null,
 ) : ToolWindowEditorTabSupport {
   val filterTabsToCloseInvocations: MutableList<List<Content>> = mutableListOf()
   val presentationFlowRequests: MutableList<Content> = mutableListOf()
@@ -73,7 +75,9 @@ internal class FakeToolWindowEditorTabSupport(
     return presentationFlow
   }
 
-  override fun canCreateContentForSplit(content: Content): Boolean = createContentForSplitAction != null
+  override fun canCreateContentForSplit(content: Content): Boolean {
+    return canCreateContentForSplitAction?.invoke(content) ?: (createContentForSplitAction != null)
+  }
 
   override fun createContentForSplit(project: Project, content: Content): Content? {
     splitRequests += content

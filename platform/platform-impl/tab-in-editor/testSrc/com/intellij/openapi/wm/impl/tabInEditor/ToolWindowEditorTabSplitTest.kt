@@ -20,7 +20,6 @@ import com.intellij.openapi.fileEditor.impl.EditorWindow
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
 import com.intellij.openapi.fileEditor.impl.FileEditorOpenOptions
 import com.intellij.openapi.fileEditor.impl.FileEditorSplitCopy
-import com.intellij.openapi.fileEditor.impl.FileEditorSplitCopyProvider
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.registry.Registry
@@ -31,6 +30,7 @@ import com.intellij.openapi.wm.impl.content.tabActions.ContentTabActionProvider
 import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.testFramework.TestActionEvent
+import com.intellij.testFramework.assertErrorLogged
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
@@ -50,7 +50,7 @@ import org.junit.jupiter.api.Test
  * Tests the split copy of a tool window editor tab.
  * [ToolWindowEditorTabManager.createSplitCopy] asks [ToolWindowEditorTabSupport.createContentForSplit] for new content.
  * [ToolWindowEditorTabManager.releaseUnopenedSplitCopy] releases a copy that the editor did not open.
- * [ToolWindowEditorTabSplitCopyProvider] gives the copy to the platform.
+ * [ToolWindowEditorTabServiceImpl] gives the copy to the platform.
  * The platform "Split Right" action and the right split of [FileEditorManagerImpl] open the copy in the new editor group.
  * "Open in Right Split" and "Open in Opposite Group" accept a tab with a split copy.
  * A right split batch opens the copy of its first tab next to the other files of the batch.
@@ -88,7 +88,6 @@ class ToolWindowEditorTabSplitTest {
     registryFixture.get()
     manager.closeAllFiles()
     ExtensionTestUtil.maskExtensions(ContentTabActionProvider.EP_NAME, emptyList(), disposable)
-    ExtensionTestUtil.maskExtensions(FileEditorSplitCopyProvider.EP_NAME, listOf(ToolWindowEditorTabSplitCopyProvider()), disposable)
     // The action base resolves the tool window of the tab by its id.
     ToolWindowManager.getInstance(project).registerToolWindow(RegisterToolWindowTask(id = toolWindowId))
   }
@@ -104,10 +103,14 @@ class ToolWindowEditorTabSplitTest {
     tabFiles.clear()
   }
 
-  private fun registerSupport(createContentForSplit: ((Content) -> Content?)? = null): FakeToolWindowEditorTabSupport {
+  private fun registerSupport(
+    canCreateContentForSplit: ((Content) -> Boolean)? = null,
+    createContentForSplit: ((Content) -> Content?)? = null,
+  ): FakeToolWindowEditorTabSupport {
     val support = FakeToolWindowEditorTabSupport(
       presentationFlow = flowOf(ToolWindowEditorTabPresentation("Tab")),
       createContentForSplitAction = createContentForSplit,
+      canCreateContentForSplitAction = canCreateContentForSplit,
     )
     registerFakeToolWindowEditorTabSupport(toolWindowId, support, disposable)
     return support
@@ -341,6 +344,30 @@ class ToolWindowEditorTabSplitTest {
       val copy = requireNotNull(FileEditorSplitCopy.create(project, file))
       tabFiles += copy.file as ToolWindowEditorTabFile
       assertThat(copy.file).isInstanceOf(ToolWindowEditorTabFile::class.java).isNotSameAs(file)
+    }
+
+  @Test
+  fun `a support that throws gives no split copy, and the platform logs the exception`(): Unit =
+    timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+      var checkThrows = true
+      val support = registerSupport(canCreateContentForSplit = { if (checkThrows) error("check") else true }) { error("create") }
+      val file = createTabFile(project, toolWindowId).also { tabFiles += it }
+
+      val checkError = assertErrorLogged<IllegalStateException> {
+        assertThat(FileEditorSplitCopy.isSplitAvailable(project, file)).isFalse()
+      }
+      assertThat(checkError).hasMessage("check")
+      val createCheckError = assertErrorLogged<IllegalStateException> {
+        assertThat(FileEditorSplitCopy.create(project, file)).isNull()
+      }
+      assertThat(createCheckError).hasMessage("check")
+      assertThat(support.splitRequests).isEmpty()
+
+      checkThrows = false
+      val createError = assertErrorLogged<IllegalStateException> {
+        assertThat(FileEditorSplitCopy.create(project, file)).isNull()
+      }
+      assertThat(createError).hasMessage("create")
     }
 
   @Test
