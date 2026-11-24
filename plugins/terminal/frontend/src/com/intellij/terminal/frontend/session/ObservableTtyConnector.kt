@@ -22,6 +22,13 @@ class ObservableTtyConnector(delegate: TtyConnector) : ProxyTtyConnector {
     TerminalUtil.addItem(listeners, listener, parentDisposable)
   }
 
+  /** Calls [listener] after each write of a byte array, until [parentDisposable] ends. */
+  fun addBytesWrittenListener(parentDisposable: Disposable, listener: (ByteArray) -> Unit) {
+    addListener(parentDisposable, object : TtyConnectorListener {
+      override fun bytesWritten(bytes: ByteArray) = listener(bytes)
+    })
+  }
+
   override fun read(buf: CharArray, offset: Int, length: Int): Int {
     val charsReadCount = connector.read(buf, offset, length)
     if (charsReadCount > 0) {

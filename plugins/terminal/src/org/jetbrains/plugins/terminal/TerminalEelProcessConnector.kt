@@ -18,7 +18,7 @@ import org.jetbrains.plugins.terminal.session.toTermSize
  */
 @ApiStatus.Internal
 class TerminalEelProcessConnector(
-  private val ttyConnector: TtyConnector,
+  val ttyConnector: TtyConnector,
   override val processInfo: TerminalProcessInfo,
 ) : TerminalProcessConnector {
   override val output: Flow<TerminalProcessOutput> = flow {

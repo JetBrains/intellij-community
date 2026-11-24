@@ -35,7 +35,7 @@ import kotlinx.coroutines.launch
 import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.plugins.terminal.JBTerminalSystemSettingsProvider
 import org.jetbrains.plugins.terminal.ShellStartupOptions
-import org.jetbrains.plugins.terminal.TerminalEelProcessInfo
+import org.jetbrains.plugins.terminal.TerminalEelProcessConnector
 import org.jetbrains.plugins.terminal.TerminalEmulatorType
 import org.jetbrains.plugins.terminal.TerminalEngine
 import org.jetbrains.plugins.terminal.TerminalOptionsProvider
@@ -103,22 +103,21 @@ object TerminalSessionTestUtil {
       .build()
 
     return if (isLowLevelSession) {
-      val (ttyConnector, configuredOptions) = startTerminalProcess(project, allOptions)
+      val (connector, configuredOptions) = startTerminalProcess(project, allOptions)
       val session = createTerminalSession(
         project = project,
-        ttyConnector = ttyConnector,
-        processInfo = TerminalEelProcessInfo(ttyConnector),
+        connector = connector,
         options = configuredOptions,
         settings = JBTerminalSystemSettingsProvider(),
         coroutineScope = coroutineScope
       )
-      TestTerminalSessionResult(session, ttyConnector)
+      TestTerminalSessionResult(session, connector.ttyConnector)
     }
     else {
       val manager = TerminalSessionsManager.getInstance(project)
       val sessionStartResult = manager.startSession(allOptions, coroutineScope)
       val session = manager.getSession(sessionStartResult.sessionId)!!
-      TestTerminalSessionResult(session, sessionStartResult.ttyConnector)
+      TestTerminalSessionResult(session, (sessionStartResult.processConnector as TerminalEelProcessConnector).ttyConnector)
     }
   }
 
@@ -173,8 +172,7 @@ object TerminalSessionTestUtil {
     val delegateScope = coroutineScope.childScope("original session")
     val delegate = createTerminalSession(
       project = project,
-      ttyConnector = connector,
-      processInfo = LoopbackProcessInfo(connector),
+      connector = TerminalEelProcessConnector(connector, LoopbackProcessInfo(connector)),
       options = options,
       settings = JBTerminalSystemSettingsProvider(),
       coroutineScope = delegateScope
