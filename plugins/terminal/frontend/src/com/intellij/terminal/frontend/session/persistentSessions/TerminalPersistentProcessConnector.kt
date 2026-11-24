@@ -75,10 +75,16 @@ internal class TerminalPersistentProcessConnector(
           remoteInput.close()
         }
       }
+      val attachGeometry = geometry
       try {
-        api.getOutputFlow(projectId, id, TerminalPersistentAttachOptions(geometry)).collect { event ->
+        api.getOutputFlow(projectId, id, TerminalPersistentAttachOptions(attachGeometry)).collect { event ->
           when (event) {
-            is TerminalPersistentSessionOutputEvent.Snapshot -> emit(TerminalProcessOutput.Snapshot(event.bytes.bytes))
+            is TerminalPersistentSessionOutputEvent.Snapshot -> {
+              // A resize after the read of the attach size can reach the backend before the attach, and the attach sets the old size.
+              val currentGeometry = geometry
+              if (currentGeometry != attachGeometry) input.trySend(TerminalPersistentSessionInputEvent.Resize(currentGeometry))
+              emit(TerminalProcessOutput.Snapshot(event.bytes.bytes))
+            }
             is TerminalPersistentSessionOutputEvent.Output -> emit(TerminalProcessOutput.Text(event.text))
             is TerminalPersistentSessionOutputEvent.Exited -> exited = true
           }
