@@ -73,7 +73,10 @@ class TodoToolWindowUi(data: ComponentData) : ToolWindowUiComponent(data) {
 
   /** Selects the scope in the Scope Based tab and waits until it is selected. */
   fun selectScope(name: String) {
-    scopeComboBox.selectItemContains(name)
+    val scopes = scopeComboBox.listValues()
+    val renderedName = scopes.singleOrNull { scopeName(it) == name }
+                       ?: error("TODO scope $name is absent or ambiguous; available scopes: $scopes")
+    scopeComboBox.selectItem(renderedName)
     should("TODO scope $name is selected") { selectedScope == name }
   }
 
@@ -133,6 +136,10 @@ class TodoToolWindowUi(data: ComponentData) : ToolWindowUiComponent(data) {
   val nextTodoButton: ActionButtonUi get() = toolbarButton("Next TODO")
   val previousTodoButton: ActionButtonUi get() = toolbarButton("Previous TODO")
   val filterButton: ActionButtonUi get() = toolbarButton("Filter TODO Items")
+
+  /** The entries in the filter popup. The popup stays open for a selection. */
+  val availableFilters: List<String>
+    get() = openFilterPopup().rawItems
 
   /** The checked entry of the filter popup, `Show All` when no filter is set. Opens the popup and closes it again. */
   val selectedFilter: String
