@@ -1,5 +1,6 @@
 package com.intellij.terminal.frontend.session
 
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.diagnostic.fileLogger
 import com.intellij.platform.eel.path.EelPath
 import com.intellij.platform.eel.path.EelPathException
@@ -39,10 +40,10 @@ internal fun getInitialWorkingDirectory(options: ShellStartupOptions): EelPath? 
  * Reports the working directory of the process to [listener] as a path in the Eel environment of the process.
  * Reports null if we fail to parse the directory path, so that no feature uses a stale directory.
  *
- * [ttyConnector] gives the written bytes, and [processInfo] gives the facts of its process.
+ * [addBytesWrittenListener] gives the bytes that the session writes to the process, and [processInfo] gives the facts of the process.
  */
 internal fun addWorkingDirectoryListener(
-  ttyConnector: ObservableTtyConnector,
+  addBytesWrittenListener: (parentDisposable: Disposable, listener: (ByteArray) -> Unit) -> Unit,
   processInfo: TerminalProcessInfo,
   shellIntegrationController: TerminalShellIntegrationController,
   coroutineScope: CoroutineScope,
@@ -61,7 +62,7 @@ internal fun addWorkingDirectoryListener(
   }
 
   val heuristicBasedTrackerScope = coroutineScope.childScope("Heuristic based working directory tracker")
-  addHeuristicBasedCwdListener(ttyConnector, processInfo, heuristicBasedTrackerScope, reportDirectory)
+  addHeuristicBasedCwdListener(addBytesWrittenListener, processInfo, heuristicBasedTrackerScope, reportDirectory)
 
   shellIntegrationController.addListener(object : TerminalShellIntegrationEventsListener {
     override fun initialized(currentDirectory: String?, historyPath: String?) {
@@ -84,21 +85,19 @@ internal fun addWorkingDirectoryListener(
  */
 @OptIn(FlowPreview::class)
 private fun addHeuristicBasedCwdListener(
-  ttyConnector: ObservableTtyConnector,
+  addBytesWrittenListener: (parentDisposable: Disposable, listener: (ByteArray) -> Unit) -> Unit,
   processInfo: TerminalProcessInfo,
   coroutineScope: CoroutineScope,
   listener: (String?) -> Unit,
 ) {
   val workingDirectoryUpdateRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
-  ttyConnector.addListener(coroutineScope.asDisposable(), object : TtyConnectorListener {
-    override fun bytesWritten(bytes: ByteArray) {
-      // Trigger working directory updating after pressing user press Enter.
-      if (bytes.firstOrNull()?.toInt() == '\r'.code) {
-        workingDirectoryUpdateRequests.tryEmit(Unit)
-      }
+  addBytesWrittenListener(coroutineScope.asDisposable()) { bytes ->
+    // Trigger working directory updating after pressing user press Enter.
+    if (bytes.firstOrNull()?.toInt() == '\r'.code) {
+      workingDirectoryUpdateRequests.tryEmit(Unit)
     }
-  })
+  }
 
   coroutineScope.launch {
     workingDirectoryUpdateRequests

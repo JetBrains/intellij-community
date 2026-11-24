@@ -2,6 +2,7 @@
 package com.intellij.terminal.frontend.session.ghostty
 
 import com.intellij.diagnostic.rethrowControlFlowException
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.diagnostic.trace
 import com.intellij.openapi.project.Project
@@ -15,7 +16,6 @@ import com.intellij.terminal.emulator.TerminalGridGeometry
 import com.intellij.terminal.emulator.TerminalListener
 import com.intellij.terminal.emulator.createTerminalEmulator
 import com.intellij.terminal.emulator.restoreTerminalEmulator
-import com.intellij.terminal.frontend.session.ObservableTtyConnector
 import com.intellij.terminal.frontend.session.TerminalShellIntegrationController
 import com.intellij.terminal.frontend.session.addWorkingDirectoryListener
 import com.intellij.terminal.frontend.session.getInitialWorkingDirectory
@@ -24,7 +24,6 @@ import com.intellij.terminal.frontend.session.toTerminalGridGeometry
 import com.intellij.terminal.frontend.session.toTerminalSize
 import com.intellij.util.AwaitCancellationAndInvoke
 import com.intellij.util.awaitCancellationAndInvoke
-import com.jediterm.terminal.TtyConnector
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -41,11 +40,10 @@ import kotlinx.coroutines.launch
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.VisibleForTesting
 import org.jetbrains.plugins.terminal.ShellStartupOptions
-import org.jetbrains.plugins.terminal.TerminalEelProcessConnector
 import org.jetbrains.plugins.terminal.TerminalEmulatorType
 import org.jetbrains.plugins.terminal.TerminalProcessConnector
-import org.jetbrains.plugins.terminal.TerminalProcessInfo
 import org.jetbrains.plugins.terminal.TerminalProcessOutput
+import org.jetbrains.plugins.terminal.TerminalUtil
 import org.jetbrains.plugins.terminal.block.ui.TerminalUiUtils
 import org.jetbrains.plugins.terminal.session.impl.TerminalClearBufferEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalCloseEvent
@@ -62,6 +60,7 @@ import org.jetbrains.plugins.terminal.session.impl.dto.TerminalColorSchemeDto
 import org.jetbrains.plugins.terminal.startup.TerminalProcessType
 import java.awt.event.KeyEvent
 import java.awt.event.MouseEvent
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 import kotlin.time.Duration
@@ -164,6 +163,8 @@ class GhosttyTerminalSession internal constructor(
   // new value.
   private var currentDirectory: EelPath? = initialWorkingDirectory
 
+  private val bytesWrittenListeners = CopyOnWriteArrayList<(ByteArray) -> Unit>()
+
   @Volatile
   override var isClosed: Boolean = false
     private set
@@ -189,6 +190,11 @@ class GhosttyTerminalSession internal constructor(
     emulatorLock.withLock {
       currentDirectory = directory
     }
+  }
+
+  /** Calls [listener] after each write to the process, until [parentDisposable] ends. */
+  internal fun addBytesWrittenListener(parentDisposable: Disposable, listener: (ByteArray) -> Unit) {
+    TerminalUtil.addItem(bytesWrittenListeners, listener, parentDisposable)
   }
 
   @OptIn(AwaitCancellationAndInvoke::class)
@@ -383,7 +389,7 @@ class GhosttyTerminalSession internal constructor(
   private fun handleInput(event: TerminalInputEvent) {
     when (event) {
       // Do not log the bytes themselves: they are the user's keystrokes.
-      is TerminalWriteBytesEvent -> runCatching { connector.write(event.bytes) }
+      is TerminalWriteBytesEvent -> runCatching { writeToProcess(event.bytes) }
         .onFailure { if (!disposed) LOG.warn("Failed to write ${event.bytes.size} bytes to the PTY", it) }
       is TerminalResizeEvent -> {
         var responses: List<ByteArray> = emptyList()
@@ -431,7 +437,7 @@ class GhosttyTerminalSession internal constructor(
     if (wipedPrimaryScreen) {
       connector.clearBuffer()
       // Send Ctrl+L to the shell, so it redraws the prompt
-      runCatching { connector.write(CTRL_L_BYTE) }
+      runCatching { writeToProcess(CTRL_L_BYTE) }
         .onFailure { if (!disposed) LOG.warn("Failed to write Ctrl-L to the pty after Terminal.ClearBuffer", it) }
     }
   }
@@ -454,8 +460,22 @@ class GhosttyTerminalSession internal constructor(
    */
   private fun flushResponses(responses: List<ByteArray>) {
     for (response in responses) {
-      runCatching { connector.write(response) }
+      runCatching { writeToProcess(response) }
         .onFailure { if (!disposed) LOG.warn("Failed to write an emulator reply (${response.size} bytes) to the PTY", it) }
+    }
+  }
+
+  /** Every write of the session goes through this function, so the listeners of [addBytesWrittenListener] get all written bytes. */
+  private fun writeToProcess(bytes: ByteArray) {
+    connector.write(bytes)
+    for (listener in bytesWrittenListeners) {
+      try {
+        listener(bytes)
+      }
+      catch (t: Throwable) {
+        rethrowControlFlowException(t)
+        LOG.error(t)
+      }
     }
   }
 
@@ -528,18 +548,13 @@ private fun String.escapeControlCharactersForLog(): String {
 
 internal fun createGhosttyTerminalSession(
   project: Project?,
-  ttyConnector: TtyConnector,
-  processInfo: TerminalProcessInfo,
+  connector: TerminalProcessConnector,
   options: ShellStartupOptions,
   settings: JBTerminalSystemSettingsProviderBase,
   coroutineScope: CoroutineScope,
 ): TerminalSession {
   val initialTermSize = options.initialTermSize ?: error("Initial term size must be set")
   val shellIntegrationController = TerminalShellIntegrationController()
-  // The observable wrapper is what the session writes through, so the heuristic
-  // working-directory tracker below can watch for Enter presses in the written bytes.
-  val observableTtyConnector = ttyConnector as? ObservableTtyConnector ?: ObservableTtyConnector(ttyConnector)
-  val connector = TerminalEelProcessConnector(observableTtyConnector, processInfo)
   val session = GhosttyTerminalSession(
     connector = connector,
     initialConfiguration = GhosttyEmulatorConfiguration(
@@ -566,7 +581,7 @@ internal fun createGhosttyTerminalSession(
   if (options.processType == TerminalProcessType.SHELL) {
     val workingDirectoryTrackingScope = coroutineScope.childScope("Working directory tracking")
     addWorkingDirectoryListener(
-      observableTtyConnector,
+      session::addBytesWrittenListener,
       connector.processInfo,
       shellIntegrationController,
       workingDirectoryTrackingScope,

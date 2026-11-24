@@ -233,7 +233,7 @@ internal fun createTerminalOutputFlow(
   if (services.startupOptions.processType == TerminalProcessType.SHELL) {
     val workingDirectoryTrackingScope = coroutineScope.childScope("Working directory tracking")
     addWorkingDirectoryListener(
-      services.ttyConnector,
+      services.ttyConnector::addBytesWrittenListener,
       processInfo,
       shellIntegrationController,
       workingDirectoryTrackingScope

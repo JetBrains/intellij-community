@@ -15,7 +15,6 @@ import com.jediterm.terminal.TerminalExecutorServiceManager
 import com.jediterm.terminal.TerminalMode
 import com.jediterm.terminal.TerminalStarter
 import com.jediterm.terminal.TtyBasedArrayDataStream
-import com.jediterm.terminal.TtyConnector
 import com.jediterm.terminal.model.JediTermTypeAheadModel
 import com.jediterm.terminal.model.StyleState
 import com.jediterm.terminal.model.TerminalTextBuffer
@@ -24,7 +23,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 import org.jetbrains.plugins.terminal.ShellStartupOptions
-import org.jetbrains.plugins.terminal.TerminalProcessInfo
+import org.jetbrains.plugins.terminal.TerminalEelProcessConnector
 import org.jetbrains.plugins.terminal.session.impl.TerminalSession
 import org.jetbrains.plugins.terminal.session.impl.TerminalSessionTerminatedEvent
 import org.jetbrains.plugins.terminal.util.closeConnectorAndStopEmulation
@@ -32,12 +31,12 @@ import org.jetbrains.plugins.terminal.util.closeConnectorAndStopEmulation
 @OptIn(AwaitCancellationAndInvoke::class)
 internal fun createJediTerminalSession(
   project: Project?,
-  ttyConnector: TtyConnector,
-  processInfo: TerminalProcessInfo,
+  connector: TerminalEelProcessConnector,
   options: ShellStartupOptions,
   settings: JBTerminalSystemSettingsProviderBase,
   coroutineScope: CoroutineScope,
 ): TerminalSession {
+  val ttyConnector = connector.ttyConnector
   val observableTtyConnector = ttyConnector as? ObservableTtyConnector ?: ObservableTtyConnector(ttyConnector)
 
   val maxHistoryLinesCount = AdvancedSettings.getInt("terminal.buffer.max.lines.count")
@@ -48,7 +47,7 @@ internal fun createJediTerminalSession(
   services.controller.addCustomCommandListener { shellIntegrationController.processCustomCommand(it) }
   val outputFlow = createTerminalOutputFlow(
     services,
-    processInfo,
+    connector.processInfo,
     shellIntegrationController,
     outputScope,
   )
@@ -81,7 +80,7 @@ internal fun createJediTerminalSession(
     inputChannel = inputChannel,
     outputFlow = outputFlow.asSharedFlow(),
     coroutineScope = coroutineScope,
-    processInfo = processInfo,
+    processInfo = connector.processInfo,
     terminalDisplay = services.terminalDisplay,
     terminal = services.controller,
   )

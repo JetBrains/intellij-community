@@ -11,7 +11,7 @@ import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.plugins.terminal.JBTerminalSystemSettingsProvider
 import org.jetbrains.plugins.terminal.ShellStartupOptions
 import org.jetbrains.plugins.terminal.ShellTerminalWidget
-import org.jetbrains.plugins.terminal.TerminalEelProcessInfo
+import org.jetbrains.plugins.terminal.TerminalProcessConnector
 import org.jetbrains.plugins.terminal.session.TerminalStartupOptions
 import org.jetbrains.plugins.terminal.session.impl.TerminalSession
 import org.jetbrains.plugins.terminal.session.impl.TerminalStartupOptionsImpl
@@ -34,22 +34,20 @@ fun startStandardTerminalSession(
     TermSize(80, 24)
   }
   val optionsWithSize = options.builder().initialTermSize(termSize).build()
-  val (ttyConnector, configuredOptions) = startTerminalProcess(project, optionsWithSize)
-  val observableTtyConnector = ObservableTtyConnector(ttyConnector)
+  val (connector, configuredOptions) = startTerminalProcess(project, optionsWithSize)
 
   val originalSession = scope.childScope("original session")
   val delegate = try {
     createTerminalSession(
       project = statisticsProject,
-      ttyConnector = observableTtyConnector,
-      processInfo = TerminalEelProcessInfo(ttyConnector),
+      connector = connector,
       options = configuredOptions,
       settings = JBTerminalSystemSettingsProvider(),
       coroutineScope = originalSession,
     )
   }
   catch (e: Throwable) {
-    runCatching { observableTtyConnector.close() }.onFailure(e::addSuppressed)
+    runCatching { connector.close() }.onFailure(e::addSuppressed)
     originalSession.cancel()
     throw e
   }
@@ -58,12 +56,12 @@ fun startStandardTerminalSession(
     workingDirectory = configuredOptions.workingDirectory!!,
     envVariables = configuredOptions.envVariables,
     processType = configuredOptions.processType,
-    pid = getLocalPid(ttyConnector),
+    pid = getLocalPid(connector.ttyConnector),
   )
   return StandardTerminalSessionStartResult(
     configuredOptions = configuredOptions,
     session = createStandardStateAwareTerminalSession(delegate, startupOptions, scope),
-    ttyConnector = observableTtyConnector,
+    processConnector = connector,
   )
 }
 
@@ -71,7 +69,7 @@ fun startStandardTerminalSession(
 data class StandardTerminalSessionStartResult(
   val configuredOptions: ShellStartupOptions,
   val session: TerminalSession,
-  val ttyConnector: ObservableTtyConnector,
+  val processConnector: TerminalProcessConnector,
 )
 
 @ApiStatus.Internal

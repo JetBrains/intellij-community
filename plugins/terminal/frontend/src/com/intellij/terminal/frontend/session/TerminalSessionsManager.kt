@@ -8,7 +8,6 @@ import com.intellij.openapi.project.ProjectManagerListener
 import com.intellij.platform.ide.progress.runWithModalProgressBlocking
 import com.intellij.util.AwaitCancellationAndInvoke
 import com.intellij.util.awaitCancellationAndInvoke
-import com.jediterm.terminal.TtyConnector
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -17,6 +16,8 @@ import kotlinx.coroutines.job
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.plugins.terminal.ShellStartupOptions
 import org.jetbrains.plugins.terminal.TerminalBundle
+import org.jetbrains.plugins.terminal.TerminalEelProcessConnector
+import org.jetbrains.plugins.terminal.TerminalProcessConnector
 import org.jetbrains.plugins.terminal.block.reworked.session.rpc.TerminalSessionId
 import org.jetbrains.plugins.terminal.session.impl.TerminalSession
 import org.jetbrains.plugins.terminal.util.CONNECTOR_CLOSING_TIMEOUT
@@ -30,7 +31,7 @@ import java.util.concurrent.atomic.AtomicInteger
 @Service(Service.Level.PROJECT)
 class TerminalSessionsManager(private val project: Project) {
   private val sessionsMap = ConcurrentHashMap<TerminalSessionId, TerminalSession>()
-  private val connectors = Collections.synchronizedList<TtyConnector>(ArrayList())
+  private val connectors = Collections.synchronizedList<TerminalEelProcessConnector>(ArrayList())
 
   init {
     project.messageBus.connect().subscribe(ProjectManager.TOPIC, object : ProjectManagerListener {
@@ -55,14 +56,14 @@ class TerminalSessionsManager(private val project: Project) {
    */
   fun startSession(options: ShellStartupOptions, scope: CoroutineScope): TerminalSessionStartResult {
     val started = startStandardTerminalSession(project = project, options = options, scope = scope)
-    storeConnector(started.ttyConnector, scope)
+    storeConnector(started.processConnector, scope)
     val sessionId = storeSession(started.session, scope)
 
     return TerminalSessionStartResult(
       started.session,
       started.configuredOptions,
       sessionId,
-      started.ttyConnector,
+      started.processConnector,
     )
   }
 
@@ -79,10 +80,12 @@ class TerminalSessionsManager(private val project: Project) {
     return sessionId
   }
 
-  private fun storeConnector(ttyConnector: TtyConnector, scope: CoroutineScope) {
-    connectors.add(ttyConnector)
+  private fun storeConnector(connector: TerminalProcessConnector, scope: CoroutineScope) {
+    // At the project close, the frontend ends only the processes that it started through Eel.
+    if (connector !is TerminalEelProcessConnector) return
+    connectors.add(connector)
     scope.coroutineContext.job.invokeOnCompletion {
-      connectors.remove(ttyConnector)
+      connectors.remove(connector)
     }
   }
 
@@ -90,7 +93,7 @@ class TerminalSessionsManager(private val project: Project) {
     // Perform closing activities asynchronously for every process
     // because closing sequentially may take much more time
     val tasks = connectors.map {
-      async { it.closeAndWaitFor(CONNECTOR_CLOSING_TIMEOUT) }
+      async { it.ttyConnector.closeAndWaitFor(CONNECTOR_CLOSING_TIMEOUT) }
     }
     tasks.awaitAll()
   }
@@ -108,5 +111,5 @@ data class TerminalSessionStartResult(
   val session: TerminalSession,
   val configuredOptions: ShellStartupOptions,
   val sessionId: TerminalSessionId,
-  val ttyConnector: ObservableTtyConnector,
+  val processConnector: TerminalProcessConnector,
 )
