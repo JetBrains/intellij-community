@@ -228,7 +228,6 @@
     <extensionPoint qualifiedName="com.intellij.editorFileSwapper" interface="com.intellij.openapi.fileEditor.impl.EditorFileSwapper" dynamic="true"/>
     <extensionPoint qualifiedName="com.intellij.editorAutoClosingHandler" interface="com.intellij.openapi.fileEditor.impl.EditorAutoClosingHandler" dynamic="true"/>
     <extensionPoint qualifiedName="com.intellij.editorCompositeProvider" interface="com.intellij.openapi.fileEditor.impl.EditorCompositeProvider" dynamic="true"/>
-    <extensionPoint qualifiedName="com.intellij.fileEditor.splitCopyProvider" interface="com.intellij.openapi.fileEditor.impl.FileEditorSplitCopyProvider" dynamic="true"/>
     <extensionPoint qualifiedName="com.intellij.http.localFileFinder" interface="com.intellij.openapi.fileEditor.impl.http.LocalFileFinder" dynamic="true"/>
     <extensionPoint qualifiedName="com.intellij.http.fileEditorActionProvider" interface="com.intellij.openapi.fileEditor.impl.http.RemoteFileEditorActionProvider" dynamic="false"/>
     <extensionPoint qualifiedName="com.intellij.editorFloatingToolbarProvider"
@@ -1313,7 +1312,6 @@
     <editorTabTitleProvider implementation="com.intellij.openapi.wm.impl.tabInEditor.ToolWindowEditorTabTitleProvider"/>
     <editorAutoClosingHandler implementation="com.intellij.openapi.wm.impl.tabInEditor.ToolWindowEditorTabAutoClosingHandler"/>
     <virtualFilePreCloseCheck implementation="com.intellij.openapi.wm.impl.tabInEditor.ToolWindowEditorTabPreCloseCheck"/>
-    <fileEditor.splitCopyProvider implementation="com.intellij.openapi.wm.impl.tabInEditor.ToolWindowEditorTabSplitCopyProvider"/>
     <editorNotificationProvider implementation="com.intellij.openapi.fileEditor.impl.text.LargeFileNotificationProvider"/>
     <fileDocumentSynchronizationVetoer implementation="com.intellij.openapi.fileEditor.impl.LargeFileSavingVetoer"/>
     <editorNotificationProvider implementation="com.intellij.openapi.editor.impl.BidiContentNotificationProvider"/>
