@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.terminal.backend.persistentSessions
 
+import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
@@ -9,17 +10,24 @@ import com.intellij.openapi.project.ProjectManagerListener
 import com.intellij.platform.ide.progress.runWithModalProgressBlocking
 import com.intellij.platform.project.ProjectId
 import com.intellij.platform.project.findProjectOrNull
+import com.intellij.platform.util.coroutines.childScope
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.plugins.terminal.TerminalBundle
 import org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentSessionId
 import org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentSessionInfo
 import org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentSessionStartOptions
 import org.jetbrains.plugins.terminal.util.CONNECTOR_CLOSING_TIMEOUT
+import org.jetbrains.plugins.terminal.util.getNow
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.toKotlinDuration
 
@@ -31,7 +39,8 @@ import kotlin.time.toKotlinDuration
  */
 @Service(Service.Level.PROJECT)
 internal class TerminalPersistentSessionsManager(private val project: Project, private val coroutineScope: CoroutineScope) {
-  private val sessions = ConcurrentHashMap<TerminalPersistentSessionId, TerminalPersistentSession>()
+  /** The start of each session. A failed start and the exit of the process remove the entry. */
+  private val sessions = ConcurrentHashMap<TerminalPersistentSessionId, Deferred<TerminalPersistentSession>>()
 
   /** Guards the get-or-start of [startSession] and the end of all sessions at the project close. */
   private val mutex = Mutex()
@@ -52,24 +61,54 @@ internal class TerminalPersistentSessionsManager(private val project: Project, p
     })
   }
 
-  /** Idempotent: for an id that runs, returns its session and starts nothing. */
+  /**
+   * Idempotent: for an id that runs or starts, returns its session and starts nothing.
+   * The start runs in the scope of the manager, so the cancellation of a call does not stop it.
+   */
   suspend fun startSession(id: TerminalPersistentSessionId, options: TerminalPersistentSessionStartOptions): TerminalPersistentSessionInfo {
-    return mutex.withLock {
-      sessions[id]?.let { return@withLock it.info }
-      check(!isProjectClosing) { "The project closes: $project" }
-      val session = TerminalPersistentSession.start(id, options, coroutineScope, onTerminated = { sessions.remove(id, it) })
-      sessions[id] = session
-      session.info
+    val start = mutex.withLock {
+      sessions[id] ?: launchStart(id, options)
+    }
+    return start.await().info
+  }
+
+  /** Waits for a start in progress. Returns null for an unknown id and after a failed start. */
+  suspend fun getSession(id: TerminalPersistentSessionId): TerminalPersistentSession? {
+    return sessions[id]?.awaitStarted()
+  }
+
+  /** Idempotent. Removes the session at once. Waits for a start in progress, and returns after the kill sequence of its process. */
+  suspend fun terminateSession(id: TerminalPersistentSessionId) {
+    val start = sessions.remove(id) ?: return
+    // Nothing else ends the process of a start in progress, so a cancellation of the call must not stop the wait.
+    withContext(NonCancellable) {
+      start.awaitStarted()?.terminate()
     }
   }
 
-  fun getSession(id: TerminalPersistentSessionId): TerminalPersistentSession? {
-    return sessions[id]
-  }
-
-  /** Idempotent. Removes the session at once, and returns after the kill sequence of its process. */
-  suspend fun terminateSession(id: TerminalPersistentSessionId) {
-    sessions.remove(id)?.terminate()
+  /** Call under [mutex]. */
+  private fun launchStart(
+    id: TerminalPersistentSessionId,
+    options: TerminalPersistentSessionStartOptions,
+  ): Deferred<TerminalPersistentSession> {
+    check(!isProjectClosing) { "The project closes: $project" }
+    val start = CompletableDeferred<TerminalPersistentSession>()
+    sessions[id] = start
+    // ATOMIC: the body must complete the start, also when the scope is cancelled before the body runs.
+    coroutineScope.launch(start = CoroutineStart.ATOMIC) {
+      try {
+        val scope = coroutineScope.childScope("TerminalPersistentSession#${id.uid}")
+        start.complete(TerminalPersistentSession.start(id, options, scope, onTerminated = { sessions.remove(id, start) }))
+      }
+      catch (e: Throwable) {
+        // Then a later start with this id starts a new process.
+        sessions.remove(id, start)
+        // The callers of startSession get the failure.
+        start.completeExceptionally(e)
+        rethrowControlFlowException(e)
+      }
+    }
+    return start
   }
 
   private suspend fun terminateAllSessions() {
@@ -79,8 +118,9 @@ internal class TerminalPersistentSessionsManager(private val project: Project, p
     }
     // Each session ends in parallel, because one at a time can take much more time.
     coroutineScope {
-      for (session in toTerminate) {
+      for (start in toTerminate) {
         launch {
+          val session = start.awaitStarted() ?: return@launch
           session.terminate()
           withTimeoutOrNull(CONNECTOR_CLOSING_TIMEOUT.toKotlinDuration()) {
             session.awaitTermination()
@@ -100,4 +140,10 @@ internal class TerminalPersistentSessionsManager(private val project: Project, p
       return getInstance(project)
     }
   }
+}
+
+/** Waits for the start. Returns null when the start failed. */
+private suspend fun Deferred<TerminalPersistentSession>.awaitStarted(): TerminalPersistentSession? {
+  join()
+  return getNow()
 }

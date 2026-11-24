@@ -16,8 +16,11 @@ import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import fleet.rpc.core.Blob
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.channels.SendChannel
@@ -71,6 +74,35 @@ internal class TerminalPersistentSessionsManagerTest {
     assertThat(again).isEqualTo(session.info)
     assertThat(managerApi().getSession(session.projectId, session.id)).isEqualTo(session.info)
   }
+
+  @Test
+  fun `a cancelled startSession call does not stop the start, and a second call with the id gets the same process`(): Unit =
+    timeoutRunBlocking(30.seconds) {
+      val api = managerApi()
+      val projectId = project.projectId()
+      val id = TerminalPersistentSessionId(UUID.randomUUID().toString())
+      val options = startOptions("exec cat -u")
+      var started: TerminalPersistentSessionInfo? = null
+      try {
+        // UNDISPATCHED: each call runs to its first suspension, the wait for the start of the process.
+        val call = launch(start = CoroutineStart.UNDISPATCHED) { api.startSession(projectId, id, options) }
+        val probe = async(start = CoroutineStart.UNDISPATCHED) { api.getSession(projectId, id) }
+        call.cancelAndJoin()
+
+        started = checkNotNull(probe.await()) { "No session after the cancelled call" }
+        assertThat(api.startSession(projectId, id, options).processId).isEqualTo(started.processId)
+
+        api.terminateSession(projectId, id)
+        assertThat(api.getSession(projectId, id)).isNull()
+        awaitExit(started.processId)
+      }
+      finally {
+        withContext(NonCancellable) {
+          api.terminateSession(projectId, id)
+          started?.let { ProcessHandle.of(it.processId).orElse(null)?.destroyForcibly() }
+        }
+      }
+    }
 
   @Test
   fun `getSession returns null for an unknown id`() = timeoutRunBlocking {

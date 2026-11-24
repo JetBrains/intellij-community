@@ -23,7 +23,8 @@ import org.jetbrains.plugins.terminal.startup.TerminalProcessType
 @Rpc
 interface TerminalPersistentSessionsManagerApi : RemoteApi<Unit> {
   /**
-   * Starts the process of a new session with [id]. If a session with [id] runs already, returns it and starts nothing.
+   * Starts the process of a new session with [id]. If a session with [id] runs or starts already, returns it and starts nothing.
+   * The cancellation of the call does not stop the start.
    *
    * @throws IllegalStateException if the project is not open.
    */
@@ -33,10 +34,13 @@ interface TerminalPersistentSessionsManagerApi : RemoteApi<Unit> {
     options: TerminalPersistentSessionStartOptions,
   ): TerminalPersistentSessionInfo
 
-  /** Returns null when no session with [id] runs in the project. */
+  /** Waits for a start in progress. Returns null when no session with [id] runs in the project. */
   suspend fun getSession(projectId: ProjectId, id: TerminalPersistentSessionId): TerminalPersistentSessionInfo?
 
-  /** Ends the process of the session with [id], and removes the session at once. Does nothing for an unknown [id]. */
+  /**
+   * Ends the process of the session with [id], and removes the session at once. Does nothing for an unknown [id].
+   * For a start in progress, ends the process after the start.
+   */
   suspend fun terminateSession(projectId: ProjectId, id: TerminalPersistentSessionId)
 
   companion object {
