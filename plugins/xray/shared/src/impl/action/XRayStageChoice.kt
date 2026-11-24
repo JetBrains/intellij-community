@@ -8,7 +8,6 @@ import com.intellij.notification.NotificationType
 import com.intellij.openapi.command.CommandProcessor
 import com.intellij.openapi.command.undo.UndoManager
 import com.intellij.openapi.editor.Editor
-import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.util.NlsActions
 import com.intellij.xray.shared.api.InlayHintStage
 import com.intellij.xray.shared.api.XRayBundle
@@ -49,20 +48,16 @@ fun applyStageChange(
       UndoInlayVisibilityChangeAction(editor.document, project, writes, previousStages)
     )
 
-    if (stage == InlayHintStage.DISABLED) {
-      NotificationGroupManager.getInstance().getNotificationGroup("X-Ray Inlay Visibility")
-        .createNotification(XRayBundle.message("xray.inlay.undo.balloon", stageName(stage)),
-                            NotificationType.INFORMATION)
-        .addAction(NotificationAction.createSimpleExpiring(XRayBundle.message("xray.inlay.undo.action")) {
-          val fileEditor = FileEditorManager.getInstance(project).selectedEditor
-          val undo = UndoManager.getInstance(project)
-          if (fileEditor != null && undo.isUndoAvailable(fileEditor)) undo.undo(fileEditor)
-        })
-        .addAction(NotificationAction.createSimpleExpiring(XRayBundle.message("xray.inlay.undo.open_settings")) {
-          val _ = inlaySettingsDisplay()
-        })
-        .notify(project)
-    }
+    NotificationGroupManager.getInstance().getNotificationGroup("X-Ray Inlay Visibility")
+      .createNotification(XRayBundle.message("xray.inlay.undo.balloon", stageName(stage)),
+                          NotificationType.INFORMATION)
+      .addAction(NotificationAction.createSimpleExpiring(XRayBundle.message("xray.inlay.undo.action")) {
+        previousStages.forEach { (writtenKey, previousStage) -> store.setStage(writtenKey, previousStage) }
+      })
+      .addAction(NotificationAction.createSimpleExpiring(XRayBundle.message("xray.inlay.undo.open_settings")) {
+        val _ = inlaySettingsDisplay()
+      })
+      .notify(project)
   }, "", null, editor.document)
 
   return true
