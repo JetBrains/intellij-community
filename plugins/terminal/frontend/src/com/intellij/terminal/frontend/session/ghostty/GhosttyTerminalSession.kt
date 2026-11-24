@@ -546,6 +546,16 @@ private fun String.escapeControlCharactersForLog(): String {
   }
 }
 
+/** The scrollback limit in bytes of the Ghostty emulator of a session. The mirror of a persistent session uses the same limit. */
+internal fun getGhosttyMaxScrollbackBytes(): Int {
+  // Ghostty's scrollback is measured in bytes, not characters.
+  // Taking into account that a single cell is ~9 bytes, then, to occupy `defaultMaxOutputLength` chars,
+  // we need `9 x defaultMaxOutputLength`, in the case of very dense output.
+  // Let's use 10 as a multiplier to have a bit more.
+  // But in the case of sparse output, such bytes budget may include even fewer characters.
+  return 10 * TerminalUiUtils.getDefaultMaxOutputLength()
+}
+
 internal fun createGhosttyTerminalSession(
   project: Project?,
   connector: TerminalProcessConnector,
@@ -562,12 +572,7 @@ internal fun createGhosttyTerminalSession(
         gridSize = initialTermSize.toTerminalSize(),
         cellSize = options.initialCellPixelSize?.toCellPixelSize() ?: CellPixelSize.UNKNOWN,
       ),
-      // Ghostty's scrollback is measured in bytes, not characters.
-      // Taking into account that a single cell is ~9 bytes, then, to occupy `defaultMaxOutputLength` chars,
-      // we need `9 x defaultMaxOutputLength`, in the case of very dense output.
-      // Let's use 10 as a multiplier to have a bit more.
-      // But in the case of sparse output, such bytes budget may include even fewer characters.
-      maxScrollbackBytes = 10 * TerminalUiUtils.getDefaultMaxOutputLength(),
+      maxScrollbackBytes = getGhosttyMaxScrollbackBytes(),
       terminfoName = options.envVariables["TERM"],
       isWinConPty = connector.processInfo.isWinConPty,
       colorScheme = null,

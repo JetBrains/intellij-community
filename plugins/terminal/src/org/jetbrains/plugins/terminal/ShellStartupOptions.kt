@@ -11,6 +11,7 @@ import com.intellij.terminal.ui.TerminalWidget
 import com.intellij.util.containers.CollectionFactory
 import com.jediterm.core.util.TermSize
 import org.jetbrains.annotations.ApiStatus
+import org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentSessionId
 import org.jetbrains.plugins.terminal.runner.InitialShellCommand
 import org.jetbrains.plugins.terminal.session.impl.dto.CellPixelSizeDto
 import org.jetbrains.plugins.terminal.startup.ShellExecCommandImpl
@@ -39,6 +40,15 @@ class ShellStartupOptions private constructor(builder: Builder) {
   val envVariables: Map<String, String> = builder.envVariables
   @ApiStatus.Internal
   val emulatorType: TerminalEmulatorType? = builder.emulatorType
+
+  /**
+   * The id of the persistent session of this start.
+   * If set to `null`: the frontend starts the process through Eel.
+   * If not null: the backend owns the process. The start attaches to the existing session with this id, or starts it.
+   */
+  @ApiStatus.Internal
+  val persistentSessionId: TerminalPersistentSessionId? = builder.persistentSessionId
+
   internal val startupMoment: TerminalStartupMoment? = builder.startupMoment
 
   @get:ApiStatus.Internal
@@ -66,6 +76,7 @@ class ShellStartupOptions private constructor(builder: Builder) {
       envVariables,
       startupMoment,
       this@ShellStartupOptions.emulatorType,
+      persistentSessionId,
     )
   }
 
@@ -79,7 +90,8 @@ class ShellStartupOptions private constructor(builder: Builder) {
            ", envVariables=$envVariables" +
            ", processType=$processType" +
            ", widget=${widget != null}" +
-           ", emulatorType=$emulatorType"
+           ", emulatorType=$emulatorType" +
+           ", persistentSessionId=$persistentSessionId"
   }
 
   @ApiStatus.Internal
@@ -108,6 +120,8 @@ class ShellStartupOptions private constructor(builder: Builder) {
     internal var startupMoment: TerminalStartupMoment? = null,
     @get:ApiStatus.Internal
     var emulatorType: TerminalEmulatorType? = null,
+    @get:ApiStatus.Internal
+    var persistentSessionId: TerminalPersistentSessionId? = null,
   ) {
 
     var workingDirectory: @NioPath String?
@@ -151,6 +165,10 @@ class ShellStartupOptions private constructor(builder: Builder) {
 
     @ApiStatus.Internal
     fun emulatorType(emulatorType: TerminalEmulatorType?): Builder = also { this.emulatorType = emulatorType }
+
+    @ApiStatus.Internal
+    fun persistentSessionId(persistentSessionId: TerminalPersistentSessionId?): Builder =
+      also { this.persistentSessionId = persistentSessionId }
 
     fun modify(modifier: (Builder) -> Unit): Builder = also {
       modifier(this)

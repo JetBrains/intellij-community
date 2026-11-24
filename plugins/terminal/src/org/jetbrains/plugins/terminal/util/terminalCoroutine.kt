@@ -34,7 +34,8 @@ fun terminalProjectScopeBoundToDisposable(project: Project, disposable: Disposab
 @Service(Service.Level.PROJECT)
 private class TerminalProjectScopeProvider(val coroutineScope: CoroutineScope)
 
-internal fun terminalApplicationScope(): CoroutineScope {
+@ApiStatus.Internal
+fun terminalApplicationScope(): CoroutineScope {
   return service<TerminalApplicationScopeProvider>().coroutineScope
 }
 

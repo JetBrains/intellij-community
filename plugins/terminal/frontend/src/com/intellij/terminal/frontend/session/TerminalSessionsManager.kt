@@ -6,6 +6,8 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ProjectManager
 import com.intellij.openapi.project.ProjectManagerListener
 import com.intellij.platform.ide.progress.runWithModalProgressBlocking
+import com.intellij.terminal.frontend.session.persistentSessions.TerminalPersistentProcessConnector
+import com.intellij.terminal.frontend.session.persistentSessions.startPersistentTerminalSession
 import com.intellij.util.AwaitCancellationAndInvoke
 import com.intellij.util.awaitCancellationAndInvoke
 import kotlinx.coroutines.CoroutineScope
@@ -33,12 +35,17 @@ class TerminalSessionsManager(private val project: Project) {
   private val sessionsMap = ConcurrentHashMap<TerminalSessionId, TerminalSession>()
   private val connectors = Collections.synchronizedList<TerminalEelProcessConnector>(ArrayList())
 
+  /** Set at the close of the project, before the scopes of the sessions end. */
+  @Volatile
+  private var isProjectClosing: Boolean = false
+
   init {
     project.messageBus.connect().subscribe(ProjectManager.TOPIC, object : ProjectManagerListener {
       override fun projectClosing(project: Project) {
         if (project != this@TerminalSessionsManager.project) {
           return
         }
+        isProjectClosing = true
         runWithModalProgressBlocking(project, TerminalBundle.message("closing.terminal.processes.progress")) {
           closeTerminalProcesses()
         }
@@ -53,9 +60,17 @@ class TerminalSessionsManager(private val project: Project) {
    * The created session lifecycle is bound to the [scope]. If it cancels, then the process will be terminated.
    * And if the process is terminated on its own, for example, if user executes `exit` or press Ctrl+D,
    * then the [scope] will be canceled as well.
+   *
+   * With [ShellStartupOptions.persistentSessionId], the backend owns the process.
+   * Then a cancellation of the [scope] at the project close does not end the process. The backend project ends it.
    */
-  fun startSession(options: ShellStartupOptions, scope: CoroutineScope): TerminalSessionStartResult {
-    val started = startStandardTerminalSession(project = project, options = options, scope = scope)
+  suspend fun startSession(options: ShellStartupOptions, scope: CoroutineScope): TerminalSessionStartResult {
+    val started = if (options.persistentSessionId != null) {
+      startPersistentTerminalSession(project = project, options = options, scope = scope)
+    }
+    else {
+      startStandardTerminalSession(project = project, options = options, scope = scope)
+    }
     storeConnector(started.processConnector, scope)
     val sessionId = storeSession(started.session, scope)
 
@@ -81,11 +96,18 @@ class TerminalSessionsManager(private val project: Project) {
   }
 
   private fun storeConnector(connector: TerminalProcessConnector, scope: CoroutineScope) {
-    // At the project close, the frontend ends only the processes that it started through Eel.
-    if (connector !is TerminalEelProcessConnector) return
-    connectors.add(connector)
-    scope.coroutineContext.job.invokeOnCompletion {
-      connectors.remove(connector)
+    when (connector) {
+      // At the project close, the frontend ends only the processes that it started through Eel.
+      is TerminalEelProcessConnector -> {
+        connectors.add(connector)
+        scope.coroutineContext.job.invokeOnCompletion {
+          connectors.remove(connector)
+        }
+      }
+      // The process outlives the scope, and the backend project ends it at the project close. Any other cancellation is a close of the tab.
+      is TerminalPersistentProcessConnector -> scope.awaitCancellationAndInvoke {
+        if (!isProjectClosing) connector.close()
+      }
     }
   }
 

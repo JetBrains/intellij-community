@@ -1,0 +1,168 @@
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+package com.intellij.terminal.frontend.session.persistentSessions
+
+import com.intellij.diagnostic.rethrowControlFlowException
+import com.intellij.openapi.diagnostic.logger
+import com.intellij.platform.eel.EelDescriptor
+import com.intellij.platform.project.ProjectId
+import fleet.rpc.client.durable
+import fleet.rpc.core.Blob
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
+import org.jetbrains.plugins.terminal.TerminalProcessConnector
+import org.jetbrains.plugins.terminal.TerminalProcessInfo
+import org.jetbrains.plugins.terminal.TerminalProcessOutput
+import org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentAttachOptions
+import org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentSessionApi
+import org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentSessionId
+import org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentSessionInfo
+import org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentSessionInputEvent
+import org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentSessionOutputEvent
+import org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentSessionsManagerApi
+import org.jetbrains.plugins.terminal.session.impl.dto.TerminalGridGeometryDto
+import org.jetbrains.plugins.terminal.util.terminalApplicationScope
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * The [TerminalProcessConnector] of a persistent session. The backend owns the process, and the connector reads and writes it over RPC.
+ *
+ * Each collection of [output] attaches to the persistent session, and each attach starts with a snapshot.
+ * The end of a collection detaches the client, and the process continues to run. [close] ends the process.
+ */
+internal class TerminalPersistentProcessConnector(
+  private val projectId: ProjectId,
+  info: TerminalPersistentSessionInfo,
+  eelDescriptor: EelDescriptor,
+  initialGeometry: TerminalGridGeometryDto,
+) : TerminalProcessConnector {
+  private val id: TerminalPersistentSessionId = info.id
+
+  override val processInfo: TerminalProcessInfo = PersistentProcessInfo(projectId, info, eelDescriptor)
+
+  /**
+   * The input of all attaches. The forwarder of the current attach sends it to the backend.
+   * Uses a limited capacity as a buffer for cases when connection drops.
+   */
+  private val input = Channel<TerminalPersistentSessionInputEvent>(1000)
+
+  /** The size for the next attach. */
+  @Volatile
+  private var geometry: TerminalGridGeometryDto = initialGeometry
+
+  /** True after `Exited`: the process exited, or another attach took the session. */
+  @Volatile
+  private var exited: Boolean = false
+
+  private val closeRequested = AtomicBoolean(false)
+
+  override val output: Flow<TerminalProcessOutput> = flow {
+    // durable attaches again after a lost connection.
+    durable {
+      val api = TerminalPersistentSessionApi.getInstance()
+      val remoteInput = api.getInputChannel(projectId, id)
+      // Not on the read dispatcher: an emission below can block its only thread, and the input must still go out.
+      // ATOMIC: the backend forwards the channel until the client closes it, so the finally block must run.
+      val forwarding = launch(Dispatchers.Default, start = CoroutineStart.ATOMIC) {
+        try {
+          for (event in input) remoteInput.send(event)
+        }
+        finally {
+          remoteInput.close()
+        }
+      }
+      try {
+        api.getOutputFlow(projectId, id, TerminalPersistentAttachOptions(geometry)).collect { event ->
+          when (event) {
+            is TerminalPersistentSessionOutputEvent.Snapshot -> emit(TerminalProcessOutput.Snapshot(event.bytes.bytes))
+            is TerminalPersistentSessionOutputEvent.Output -> emit(TerminalProcessOutput.Text(event.text))
+            is TerminalPersistentSessionOutputEvent.Exited -> exited = true
+          }
+        }
+      }
+      finally {
+        forwarding.cancel()
+      }
+    }
+  }
+
+  override fun write(bytes: ByteArray) {
+    input.trySend(TerminalPersistentSessionInputEvent.Write(Blob(bytes)))
+  }
+
+  override fun resize(geometry: TerminalGridGeometryDto) {
+    this.geometry = geometry
+    input.trySend(TerminalPersistentSessionInputEvent.Resize(geometry))
+  }
+
+  override fun clearBuffer() {
+    input.trySend(TerminalPersistentSessionInputEvent.ClearBuffer)
+  }
+
+  /**
+   * Ends the persistent session, and does not wait for the end. Does nothing after `Exited`, so that the close of a tab
+   * does not end the process of another attach. Does nothing at a second call.
+   */
+  override fun close() {
+    if (exited || !closeRequested.compareAndSet(false, true)) return
+    terminalApplicationScope().launch {
+      try {
+        // The application scope outlives the tab, so the call can wait for a lost connection.
+        durable { TerminalPersistentSessionsManagerApi.getInstance().terminateSession(projectId, id) }
+      }
+      catch (e: Exception) {
+        rethrowControlFlowException(e)
+        LOG.warn("Failed to end the persistent session $id", e)
+      }
+    }
+  }
+
+  override fun toString(): String {
+    return "TerminalPersistentProcessConnector(id=$id)"
+  }
+}
+
+private class PersistentProcessInfo(
+  private val projectId: ProjectId,
+  private val info: TerminalPersistentSessionInfo,
+  override val eelDescriptor: EelDescriptor,
+) : TerminalProcessInfo {
+  override val processId: Long
+    get() = info.processId
+
+  override val isWinConPty: Boolean
+    get() = info.isWinConPty
+
+  override val isStateful: Boolean = true
+
+  override suspend fun hasRunningCommands(): Boolean {
+    return try {
+      TerminalPersistentSessionApi.getInstance().hasRunningCommands(projectId, info.id)
+    }
+    catch (e: Exception) {
+      rethrowControlFlowException(e)
+      LOG.warn("Failed to check the running commands of the persistent session ${info.id}", e)
+      false
+    }
+  }
+
+  override suspend fun currentWorkingDirectory(): String? {
+    return try {
+      TerminalPersistentSessionApi.getInstance().getCurrentWorkingDirectory(projectId, info.id)
+    }
+    catch (e: Exception) {
+      rethrowControlFlowException(e)
+      LOG.warn("Failed to get the working directory of the persistent session ${info.id}", e)
+      null
+    }
+  }
+
+  override fun toString(): String {
+    return "PersistentProcessInfo(id=${info.id}, processId=${info.processId})"
+  }
+}
+
+private val LOG = logger<TerminalPersistentProcessConnector>()
