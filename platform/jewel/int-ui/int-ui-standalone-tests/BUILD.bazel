@@ -47,6 +47,17 @@ standalone_e2e_test(
     ],
 )
 
+jps_test(
+    name = "jewel-intUi-standalone-tests_test",
+    data = [
+        "//platform/jewel/int-ui/int-ui-standalone:generated_themes",
+        "@community//:build.txt",
+    ],
+    runtime_deps = [":jewel-intUi-standalone-tests_test_lib"],
+)
+
+### skip generation section `test intellij.platform.jewel.intUi.standalone.tests`
+
 ### auto-generated section `build intellij.platform.jewel.intUi.standalone.tests` start
 create_kotlinc_options(
     name = "custom_jewel-intUi-standalone-tests",
@@ -116,6 +127,8 @@ jvm_library(
         "//libraries/compose-foundation-desktop:compose-foundation-desktop_test_lib",
         "//libraries/jna",
         "//libraries/jna:jna_test_lib",
+        "//platform/bazel-runfiles",
+        "//platform/bazel-runfiles:bazel-runfiles_test_lib",
     ],
 )
 ### auto-generated section `build intellij.platform.jewel.intUi.standalone.tests` end
@@ -128,10 +141,3 @@ exports_files(
     visibility = ["//visibility:public"],
 )
 ### auto-generated section `iml intellij.platform.jewel.intUi.standalone.tests` end
-
-### auto-generated section `test intellij.platform.jewel.intUi.standalone.tests` start
-jps_test(
-    name = "jewel-intUi-standalone-tests_test",
-    runtime_deps = [":jewel-intUi-standalone-tests_test_lib"],
-)
-### auto-generated section `test intellij.platform.jewel.intUi.standalone.tests` end
