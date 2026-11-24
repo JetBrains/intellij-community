@@ -179,6 +179,7 @@ abstract class SettingsFilter @ApiStatus.Internal protected constructor(
     job = coroutineScope.launch {
       delay(100.milliseconds)
       val registrar = searchableOptionRegistrar.await()
+      (registrar as? SearchableOptionsRegistrarImpl)?.initialize()
       withContext(Dispatchers.EDT + ModalityState.any().asContextElement()) {
         update(optionRegistrar = registrar, type = type, adjustSelection = adjustSelection, now = now)
       }
