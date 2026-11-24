@@ -20,11 +20,14 @@ import com.intellij.util.PathUtil
 import com.intellij.util.asDisposable
 import com.jediterm.core.util.TermSize
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.future.await
 import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.assertj.core.api.Assertions.assertThat
@@ -161,6 +164,39 @@ internal class TerminalPersistentSessionStartTest {
     started.assertExited()
     assertThat(managerApi().getSession(project.projectId(), started.id)).isNull()
     assertThat(manager.isPersistentSession(started.session)).isFalse()
+  }
+
+  @Test
+  fun `a start that is cancelled during startSession ends the new persistent session and its process`() = runTest {
+    val id = newId()
+    val projectId = project.projectId()
+    val api = managerApi()
+    val options = startupOptions(id)
+      .shellCommand(listOf("/bin/sh", "-c", "exec cat -u"))
+      .envVariables(mapOf("PATH" to "/usr/bin:/bin"))
+      .processType(TerminalProcessType.NON_SHELL)
+      .build()
+    val sessionScope = scope.childScope("TerminalSession")
+    var process: ProcessHandle? = null
+    try {
+      // UNDISPATCHED: each call runs to its first suspension. The start waits for `startSession`, and the probe waits for the same start.
+      val start = scope.launch(start = CoroutineStart.UNDISPATCHED) { startPersistentTerminalSession(project, options, sessionScope) }
+      val probe = scope.async(start = CoroutineStart.UNDISPATCHED) { api.getSession(projectId, id) }
+      start.cancelAndJoin()
+
+      val info = checkNotNull(probe.await()) { "The backend started no session" }
+      process = ProcessHandle.of(info.processId).orElse(null)
+      withTimeoutOrNull(10.seconds) { process?.onExit()?.await() }
+      assertThat(process?.isAlive ?: false).describedAs("The process ${info.processId} is alive").isFalse()
+      assertThat(api.getSession(projectId, id)).isNull()
+    }
+    finally {
+      withContext(NonCancellable) {
+        api.terminateSession(projectId, id)
+        process?.destroyForcibly()
+        sessionScope.coroutineContext.job.cancelAndJoin()
+      }
+    }
   }
 
   @Test

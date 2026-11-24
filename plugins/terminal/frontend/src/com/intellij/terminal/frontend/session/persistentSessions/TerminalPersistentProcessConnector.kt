@@ -3,6 +3,7 @@ package com.intellij.terminal.frontend.session.persistentSessions
 
 import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.openapi.diagnostic.logger
+import com.intellij.openapi.progress.Cancellation
 import com.intellij.platform.eel.EelDescriptor
 import com.intellij.platform.project.ProjectId
 import fleet.rpc.client.durable
@@ -108,20 +109,27 @@ internal class TerminalPersistentProcessConnector(
    */
   override fun close() {
     if (exited || !closeRequested.compareAndSet(false, true)) return
-    terminalApplicationScope().launch {
-      try {
-        // The application scope outlives the tab, so the call can wait for a lost connection.
-        durable { TerminalPersistentSessionsManagerApi.getInstance().terminateSession(projectId, id) }
-      }
-      catch (e: Exception) {
-        rethrowControlFlowException(e)
-        LOG.warn("Failed to end the persistent session $id", e)
-      }
-    }
+    terminatePersistentSession(projectId, id)
   }
 
   override fun toString(): String {
     return "TerminalPersistentProcessConnector(id=$id)"
+  }
+}
+
+/** Ends the persistent session with [id] in the terminal application scope, and does not wait for the end. */
+internal fun terminatePersistentSession(projectId: ProjectId, id: TerminalPersistentSessionId) {
+  // The first call creates the service of the scope, and that creation fails in the context of a cancelled caller.
+  val scope = Cancellation.withNonCancelableSection().use { terminalApplicationScope() }
+  scope.launch {
+    try {
+      // The application scope outlives the tab, so the call can wait for a lost connection.
+      durable { TerminalPersistentSessionsManagerApi.getInstance().terminateSession(projectId, id) }
+    }
+    catch (e: Exception) {
+      rethrowControlFlowException(e)
+      LOG.warn("Failed to end the persistent session $id", e)
+    }
   }
 }
 
