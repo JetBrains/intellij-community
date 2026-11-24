@@ -56,6 +56,7 @@ jvm_library(
         "//platform/editor-ui-api:editor-ui",
         "//platform/platform-api:ide",
         "//platform/productMode",
+        "//platform/util-ex",
     ],
 )
 
@@ -97,6 +98,7 @@ jvm_library(
         "//platform/editor-ui-api:editor-ui_test_lib",
         "//platform/platform-api:ide_test_lib",
         "//platform/productMode:productMode_test_lib",
+        "//platform/util-ex:util-ex_test_lib",
     ],
 )
 ### auto-generated section `build intellij.platform.ide.updateChecker` end
