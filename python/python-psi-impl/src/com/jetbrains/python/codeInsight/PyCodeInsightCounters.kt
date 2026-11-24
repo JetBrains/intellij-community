@@ -16,6 +16,7 @@ import java.util.concurrent.atomic.LongAdder
  * For the constraint solver of the native type inference, it counts the constraint problems built
  * and the inference variables added to them, which tell a larger problem from a problem built more than once.
  * For the pytest support, it counts the stub index scans for the fixture decorators.
+ * For the modifier of a function, it counts the siblings visited in the search for an assignment such as `f = staticmethod(f)`.
  * [Counter] is a closed set, so the counters of a plugin that builds on the Python support are here too.
  *
  * The counting is off by default. Then each hook costs one volatile read. A test turns the counting on with [enable],
@@ -49,6 +50,7 @@ object PyCodeInsightCounters {
     FIXTURE_INDEX_SCANS("pytest.fixture.indexScans"),
     /** The parses of the default and the bound of a PEP 695 type parameter from their text. */
     TYPE_PARAMETER_FRAGMENT_PARSES("type.typeParameter.fragmentParses"),
+    FUNCTION_MODIFIER_SIBLING_VISITS("psi.function.modifier.siblingVisits"),
   }
 
   /** The counter values at one moment. */
