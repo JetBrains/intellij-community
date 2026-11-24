@@ -35,6 +35,9 @@
 
     <psi.treeChangePreprocessor
             implementation="org.jetbrains.kotlin.idea.base.fir.analysisApiPlatform.FirIdeOutOfBlockModificationService$OutOfBlockTreeChangePreprocessor"/>
+
+    <statistics.counterUsagesCollector
+            implementationClass="org.jetbrains.kotlin.idea.base.fir.analysisApiPlatform.statistics.KotlinLowMemoryCacheCleanupCollector"/>
   </extensions>
 
   <projectListeners>
@@ -62,6 +65,9 @@
 
     <listener class="org.jetbrains.kotlin.idea.base.fir.analysisApiPlatform.FirIdeDumbModeInvalidationListener"
               topic="com.intellij.openapi.project.DumbModeListenerBackgroundable"/>
+
+    <listener class="org.jetbrains.kotlin.idea.base.fir.analysisApiPlatform.statistics.KotlinLowMemoryCacheCleanupStatisticsListener"
+              topic="org.jetbrains.kotlin.analysis.api.platform.KotlinLowMemoryCacheCleanupListener"/>
   </projectListeners>
 
   <!-- region Generated dependencies - run `Generate Product Layouts` to regenerate -->
@@ -90,6 +96,7 @@
     <module name="intellij.platform.indexing"/>
     <module name="intellij.platform.projectModel"/>
     <module name="intellij.platform.projectModel.impl"/>
+    <module name="intellij.platform.statistics"/>
     <module name="intellij.platform.workspace.jps"/>
     <module name="intellij.platform.workspace.storage"/>
   </dependencies>
