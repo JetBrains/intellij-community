@@ -6,9 +6,7 @@ load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 ### auto-generated section `dev intellij.toml` start
 dist_plugin(
     content_modules = {
-        "intellij.toml.core": "//plugins/toml/core",
         "intellij.toml.backend": "//plugins/toml/backend",
-        "intellij.toml.frontend": "//plugins/toml/frontend",
         "intellij.toml.json": "//plugins/toml/json",
         "intellij.toml.grazie": "//plugins/toml/grazie",
     },
@@ -30,6 +28,7 @@ jvm_library(
         ["resources/**/*"],
     ),
     visibility = ["//visibility:public"],
+    runtime_deps = ["//plugins/toml/basic-plugin"],
 )
 ### auto-generated section `build intellij.toml` end
 
@@ -39,9 +38,7 @@ ij_plugin(
     descriptor_module = ":toml",
     content_modules = [
         # do not sort,
-        "//plugins/toml/core",
         "//plugins/toml/backend",
-        "//plugins/toml/frontend",
         "//plugins/toml/json",
         "//plugins/toml/grazie",
     ] + select({

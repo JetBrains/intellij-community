@@ -2027,6 +2027,7 @@ plugins/tips-of-the-day intellij.tips
 plugins/tips-of-the-day/plugin intellij.tipsOfTheDay.plugin
 plugins/toml intellij.toml
 plugins/toml/backend intellij.toml.backend
+plugins/toml/basic-plugin intellij.toml.basic.plugin
 plugins/toml/core intellij.toml.core
 plugins/toml/frontend intellij.toml.frontend
 plugins/toml/grazie intellij.toml.grazie

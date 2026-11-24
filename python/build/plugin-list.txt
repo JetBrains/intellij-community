@@ -18,6 +18,7 @@ intellij.tasks.core
 intellij.terminal
 intellij.textmate.plugin
 intellij.toml
+intellij.toml.basic.plugin
 intellij.vcs.git
 intellij.json.plugin
 intellij.yaml.plugin

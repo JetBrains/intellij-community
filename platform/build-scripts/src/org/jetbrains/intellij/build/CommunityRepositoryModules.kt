@@ -194,6 +194,7 @@ fun getCommunityRepositoryPlugins(): PersistentList<PluginLayout> {
       spec.withBundledPyrefly()
       spec.withBundledPydevdNativeDeps()
     }.toTypedArray(),
+    TomlPluginLayout.tomlBasicPlugin(),
     androidDesignPlugin(),
     pluginAuto("intellij.completionMlRankingModels") { spec ->
       spec.bundlingRestrictions.includeInDistribution = PluginDistribution.NOT_FOR_RELEASE

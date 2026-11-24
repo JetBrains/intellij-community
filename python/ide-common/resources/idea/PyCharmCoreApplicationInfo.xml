@@ -15,6 +15,7 @@
 
   <!-- Required for PythonCore plugin -->
   <essential-plugin>org.toml.lang</essential-plugin>
+  <essential-plugin>org.toml.lang.basic</essential-plugin>
   <essential-plugin>com.intellij.modules.json</essential-plugin>
   <keymap reassignAltClickToMultipleCarets="true"/>
 </component>

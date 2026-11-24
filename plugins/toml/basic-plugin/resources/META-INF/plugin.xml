@@ -1,0 +1,20 @@
+<idea-plugin allow-bundled-update="true">
+  <id>org.toml.lang.basic</id>
+  <name>TOML Basic Syntax Highlighting</name>
+  <description><![CDATA[
+    Adds basic support for <a href="https://toml.io/en/">TOML</a> files: lexer-based syntax highlighting, the TOML parser and PSI, formatting, folding, brace matching, and commenting.
+    The TOML plugin adds references, inspections, intentions, and JSON schema support.
+  ]]></description>
+
+  <vendor>JetBrains</vendor>
+  <category>Languages</category>
+
+  <dependencies>
+    <plugin id="com.intellij.modules.lang"/>
+  </dependencies>
+
+  <content namespace="jetbrains">
+    <module name="intellij.toml.core" loading="embedded"/>
+    <module name="intellij.toml.frontend"/>
+  </content>
+</idea-plugin>

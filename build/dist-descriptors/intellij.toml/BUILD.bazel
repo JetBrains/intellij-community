@@ -29,8 +29,6 @@ dist_plugin_descriptor(
     },
     module_descriptors = [
         "@community//plugins/toml/backend:resources/intellij.toml.backend.xml",
-        "@community//plugins/toml/core:src/main/resources/intellij.toml.core.xml",
-        "@community//plugins/toml/frontend:resources/intellij.toml.frontend.xml",
         "@community//plugins/toml/grazie:src/main/resources/intellij.toml.grazie.xml",
         "@community//plugins/toml/json:src/main/resources/intellij.toml.json.xml",
     ],
@@ -43,8 +41,6 @@ dev_plugin(
     name = "intellij.toml_dev_plugin",
     content_module_jars = [
         "//plugins/toml/backend:backend_content_module_jar",
-        "//plugins/toml/core:core_content_module_jar",
-        "//plugins/toml/frontend:frontend_content_module_jar",
         "//plugins/toml/grazie:grazie_content_module_jar",
         "//plugins/toml/json:json_content_module_jar",
     ],
@@ -55,9 +51,6 @@ dev_plugin(
         ],
     },
     main_module = "intellij.toml",
-    module_jar_paths = {
-        "intellij.toml.core": "lib/intellij.toml.core.jar",
-    },
     modules = {
         "//plugins/toml": "intellij.toml",
     },
