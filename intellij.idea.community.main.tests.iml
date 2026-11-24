@@ -398,7 +398,15 @@
     <orderEntry type="module" module-name="intellij.platform.tests.wslPyEnv" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.platform.tests.wsl" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.gradle.backend.tests" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.gradle.java.tests.integration" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.gradle.java.tests.integration.eel" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.gradle.java.tests.quarantine" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.gradle.java.toml.tests" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.gradle.properties.tests.integration" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.gradle.tests.integration" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.gradle.tests.integration.eel" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.gradle.tests.quarantine" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.gradle.toolingExtension.tests.integration" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.platform.terminal.tests" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.python.test.env.junit5.tests" scope="TEST" />
     <orderEntry type="module" module-name="intellij.xml.tests.js" scope="RUNTIME" />
