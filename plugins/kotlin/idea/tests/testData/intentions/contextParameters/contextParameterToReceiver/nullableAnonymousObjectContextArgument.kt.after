@@ -1,0 +1,11 @@
+// COMPILER_ARGUMENTS: -Xcontext-parameters
+
+interface B
+
+<caret>fun B?.action() {}
+
+fun usage(flag: Boolean) {
+    context(if (flag) object : B {} else null) {
+        contextOf<B?>().action()
+    }
+}

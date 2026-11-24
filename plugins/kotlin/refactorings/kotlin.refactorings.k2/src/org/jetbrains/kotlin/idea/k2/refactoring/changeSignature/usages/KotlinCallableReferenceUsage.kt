@@ -298,12 +298,8 @@ private fun boundReceiverText(
     if (!isResolvable(expression)) return null
 
     val receiverInfo = changeInfo.receiverParameterInfo ?: return null
-    val contextArgument = expression.resolveSuccessfulCall()
-        ?.contextArguments
-        ?.getOrNull(receiverInfo.oldIndex)
-        ?: return null
-
-    return createReplacementForContextArgument(contextArgument)
+    val resolvedCall = expression.resolveSuccessfulCall() ?: return null
+    return createReplacementForContextArgument(resolvedCall, receiverInfo.oldIndex)
 }
 
 /**

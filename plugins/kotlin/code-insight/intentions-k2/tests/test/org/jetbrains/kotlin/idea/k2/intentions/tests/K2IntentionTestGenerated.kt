@@ -17975,6 +17975,12 @@ abstract class K2IntentionTestGenerated {
             }
 
             @Test
+            @TestMetadata("anonymousObjectContextArgument.kt")
+            fun testAnonymousObjectContextArgument() {
+                runTest("../../../idea/tests/testData/intentions/contextParameters/contextParameterToReceiver/anonymousObjectContextArgument.kt")
+            }
+
+            @Test
             @TestMetadata("boundMemberReferenceOutsideClassConflict.kt")
             fun testBoundMemberReferenceOutsideClassConflict() {
                 runTest("../../../idea/tests/testData/intentions/contextParameters/contextParameterToReceiver/boundMemberReferenceOutsideClassConflict.kt")
@@ -18014,6 +18020,12 @@ abstract class K2IntentionTestGenerated {
             @TestMetadata("classHierarchy6.kt")
             fun testClassHierarchy6() {
                 runTest("../../../idea/tests/testData/intentions/contextParameters/contextParameterToReceiver/classHierarchy6.kt")
+            }
+
+            @Test
+            @TestMetadata("contextExpectedType.kt")
+            fun testContextExpectedType() {
+                runTest("../../../idea/tests/testData/intentions/contextParameters/contextParameterToReceiver/contextExpectedType.kt")
             }
 
             @Test
@@ -18089,6 +18101,18 @@ abstract class K2IntentionTestGenerated {
             }
 
             @Test
+            @TestMetadata("functionTypeContextFromStdlibContext.kt")
+            fun testFunctionTypeContextFromStdlibContext() {
+                runTest("../../../idea/tests/testData/intentions/contextParameters/contextParameterToReceiver/functionTypeContextFromStdlibContext.kt")
+            }
+
+            @Test
+            @TestMetadata("genericTypeContext.kt")
+            fun testGenericTypeContext() {
+                runTest("../../../idea/tests/testData/intentions/contextParameters/contextParameterToReceiver/genericTypeContext.kt")
+            }
+
+            @Test
             @TestMetadata("inapplicableContextReceiverSyntax.kt")
             fun testInapplicableContextReceiverSyntax() {
                 runTest("../../../idea/tests/testData/intentions/contextParameters/contextParameterToReceiver/inapplicableContextReceiverSyntax.kt")
@@ -18098,6 +18122,12 @@ abstract class K2IntentionTestGenerated {
             @TestMetadata("inapplicableHasReceiver.kt")
             fun testInapplicableHasReceiver() {
                 runTest("../../../idea/tests/testData/intentions/contextParameters/contextParameterToReceiver/inapplicableHasReceiver.kt")
+            }
+
+            @Test
+            @TestMetadata("inferrableGenericContextExpectedType.kt")
+            fun testInferrableGenericContextExpectedType() {
+                runTest("../../../idea/tests/testData/intentions/contextParameters/contextParameterToReceiver/inferrableGenericContextExpectedType.kt")
             }
 
             @Test
@@ -18122,6 +18152,18 @@ abstract class K2IntentionTestGenerated {
             @TestMetadata("multipleContextParameters.kt")
             fun testMultipleContextParameters() {
                 runTest("../../../idea/tests/testData/intentions/contextParameters/contextParameterToReceiver/multipleContextParameters.kt")
+            }
+
+            @Test
+            @TestMetadata("nullableAnonymousObjectContextArgument.kt")
+            fun testNullableAnonymousObjectContextArgument() {
+                runTest("../../../idea/tests/testData/intentions/contextParameters/contextParameterToReceiver/nullableAnonymousObjectContextArgument.kt")
+            }
+
+            @Test
+            @TestMetadata("nullableTypeContext.kt")
+            fun testNullableTypeContext() {
+                runTest("../../../idea/tests/testData/intentions/contextParameters/contextParameterToReceiver/nullableTypeContext.kt")
             }
 
             @Test
@@ -18194,6 +18236,18 @@ abstract class K2IntentionTestGenerated {
             @TestMetadata("subtypeContextArgument.kt")
             fun testSubtypeContextArgument() {
                 runTest("../../../idea/tests/testData/intentions/contextParameters/contextParameterToReceiver/subtypeContextArgument.kt")
+            }
+
+            @Test
+            @TestMetadata("subtypeContextArgumentUnnamedParameter.kt")
+            fun testSubtypeContextArgumentUnnamedParameter() {
+                runTest("../../../idea/tests/testData/intentions/contextParameters/contextParameterToReceiver/subtypeContextArgumentUnnamedParameter.kt")
+            }
+
+            @Test
+            @TestMetadata("uninferrableGenericContextExpectedType.kt")
+            fun testUninferrableGenericContextExpectedType() {
+                runTest("../../../idea/tests/testData/intentions/contextParameters/contextParameterToReceiver/uninferrableGenericContextExpectedType.kt")
             }
 
             @Test

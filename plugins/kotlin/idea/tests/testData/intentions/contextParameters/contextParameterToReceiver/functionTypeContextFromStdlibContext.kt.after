@@ -1,0 +1,9 @@
+// COMPILER_ARGUMENTS: -Xcontext-parameters -Xcallable-references-to-contextual
+
+fun (() -> Unit).action() {}
+
+fun usage() {
+    context({}) {
+        val reference: () -> Unit = contextOf<() -> Unit>()::action
+    }
+}

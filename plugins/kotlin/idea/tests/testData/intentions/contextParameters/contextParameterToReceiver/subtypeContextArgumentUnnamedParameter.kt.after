@@ -1,0 +1,14 @@
+// COMPILER_ARGUMENTS: -Xcontext-parameters
+
+open class Base
+class Sub : Base()
+
+<caret>fun Base.action() {}
+
+fun Sub.action() {}
+
+fun usage() {
+    context(Sub()) {
+        contextOf<Base>().action()
+    }
+}

@@ -1,0 +1,12 @@
+// COMPILER_ARGUMENTS: -Xcontext-parameters
+
+interface A
+interface B
+
+<caret>fun B.action() {}
+
+fun usage() {
+    context(object : A, B {}) {
+        contextOf<B>().action()
+    }
+}

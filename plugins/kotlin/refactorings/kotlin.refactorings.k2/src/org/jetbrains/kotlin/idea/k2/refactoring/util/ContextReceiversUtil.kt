@@ -5,10 +5,11 @@ import com.intellij.psi.SmartPsiElementPointer
 import com.intellij.psi.createSmartPointer
 import com.intellij.psi.util.PsiTreeUtil
 import org.jetbrains.kotlin.analysis.api.KaSession
+import org.jetbrains.kotlin.analysis.api.renderer.render
+import org.jetbrains.kotlin.analysis.api.renderer.types.impl.KaTypeRendererForSource.WITH_SHORT_NAMES_WITHOUT_PARAMETER_NAMES
 import org.jetbrains.kotlin.analysis.api.resolution.KaExplicitReceiverValue
 import org.jetbrains.kotlin.analysis.api.resolution.KaFunctionCall
 import org.jetbrains.kotlin.analysis.api.resolution.KaImplicitReceiverValue
-import org.jetbrains.kotlin.analysis.api.resolution.KaReceiverValue
 import org.jetbrains.kotlin.analysis.api.resolution.KaSimpleCall
 import org.jetbrains.kotlin.analysis.api.resolution.KaVariableAccessCall
 import org.jetbrains.kotlin.analysis.api.resolution.resolveSuccessfulCall
@@ -21,6 +22,7 @@ import org.jetbrains.kotlin.analysis.api.symbols.KaNamedClassSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaReceiverParameterSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.containingSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.name
+import org.jetbrains.kotlin.analysis.api.types.isDenotable
 import org.jetbrains.kotlin.analysis.api.types.symbol
 import org.jetbrains.kotlin.idea.base.analysis.api.utils.allowAnalysisFromWriteActionInEdt
 import org.jetbrains.kotlin.idea.base.analysis.api.utils.unwrapSmartCasts
@@ -45,10 +47,16 @@ import org.jetbrains.kotlin.psi.KtTypeReference
 import org.jetbrains.kotlin.psi.psiUtil.getParentOfType
 import org.jetbrains.kotlin.psi.psiUtil.quoteIfNeeded
 import org.jetbrains.kotlin.resolution.KtResolvableCall
+import org.jetbrains.kotlin.types.Variance
 
 context(session: KaSession)
-internal fun createReplacementForContextArgument(receiverValue: KaReceiverValue, qualifyThis: Boolean = false): String? {
-    val withUnwrappedSmartCasts = receiverValue.unwrapSmartCasts()
+internal fun createReplacementForContextArgument(
+    resolvedCall: KaSimpleCall<*, *>,
+    contextArgumentIndex: Int,
+    qualifyThis: Boolean = false,
+): String? {
+    val contextArgumentReceiverValue = resolvedCall.contextArguments.getOrNull(contextArgumentIndex) ?: return null
+    val withUnwrappedSmartCasts = contextArgumentReceiverValue.unwrapSmartCasts()
     if (withUnwrappedSmartCasts is KaExplicitReceiverValue) {
         if (qualifyThis) {
             val expression = withUnwrappedSmartCasts.expression
@@ -80,18 +88,46 @@ internal fun createReplacementForContextArgument(receiverValue: KaReceiverValue,
             if (!name.isSpecial) {
                 name.asString()
             } else {
-                val returnTypeSymbol = symbol.returnType.symbol
-                val superOfAnonymous = (returnTypeSymbol as? KaAnonymousObjectSymbol)?.superTypes?.firstOrNull()?.symbol
-                val className =
-                    ((superOfAnonymous ?: returnTypeSymbol) as? KaNamedClassSymbol)?.name
-                        ?.takeUnless { it.isSpecial }?.asString()
-                if (className != null) "contextOf<$className>()" else "contextOf()"
+                prepareContextOf(symbol, resolvedCall, contextArgumentIndex)
             }
         }
 
         else -> {
             null
         }
+    }
+}
+
+
+/**
+ * Creates a `kotlin.contextOf` call to materialize an anonymous context parameter passed as a context argument to [resolvedCall].
+ * [contextArgumentIndex] is an index in the resolved call, not in the [anonymousContextParameterSymbol]'s declaration.
+ *
+ * There's no guarantee that a denotable type for the context argument can be found.
+ * If the type is not found, an empty `contextOf()` is returned and the user will have to provide a type argument manually.
+ */
+context(session: KaSession)
+private fun prepareContextOf(
+    anonymousContextParameterSymbol: KaContextParameterSymbol,
+    resolvedCall: KaSimpleCall<*, *>,
+    contextArgumentIndex: Int,
+): String {
+    val returnType = anonymousContextParameterSymbol.returnType
+    val returnTypeSymbol = returnType.symbol
+    val substitutedDenotableExpectedType =
+        resolvedCall.signature.contextParameters.getOrNull(contextArgumentIndex)?.returnType?.takeIf { it.isDenotable }
+    val typeToRender = when {
+        substitutedDenotableExpectedType != null -> substitutedDenotableExpectedType
+        returnType.isDenotable -> returnType
+        returnTypeSymbol is KaAnonymousObjectSymbol -> returnTypeSymbol.superTypes.firstOrNull()
+        else -> null
+    }
+    val hasSpecialClassName = (typeToRender?.symbol as? KaNamedClassSymbol)?.name?.isSpecial == true
+    return if (typeToRender != null && !hasSpecialClassName) {
+        val renderedType = typeToRender.render(WITH_SHORT_NAMES_WITHOUT_PARAMETER_NAMES, Variance.INVARIANT)
+        "contextOf<$renderedType>()"
+    } else {
+        "contextOf()"
     }
 }
 
@@ -114,8 +150,8 @@ private inline fun <reified T : KaSimpleCall<*, *>> createContextArgumentReplace
     val singleCall = (callElement as? KtResolvableCall)?.tryResolveCall()?.single?.simple as? T ?: return null
     val psiFactory = KtPsiFactory.contextual(callElement)
     val map = mutableMapOf<Int, SmartPsiElementPointer<KtExpression>>()
-    singleCall.contextArguments.forEachIndexed { idx, receiverValue ->
-        val replacement = createReplacementForContextArgument(receiverValue) ?: return@forEachIndexed
+    singleCall.contextArguments.indices.forEach { idx ->
+        val replacement = createReplacementForContextArgument(singleCall, idx) ?: return@forEach
         map[idx] = psiFactory.createExpression(replacement).createSmartPointer()
     }
     return map
