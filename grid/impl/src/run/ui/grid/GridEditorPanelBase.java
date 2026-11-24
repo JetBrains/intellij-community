@@ -11,6 +11,7 @@ import com.intellij.database.datagrid.GridHelper;
 import com.intellij.database.datagrid.GridRequestSource;
 import com.intellij.database.datagrid.GridRow;
 import com.intellij.database.datagrid.GridUtil;
+import com.intellij.database.datagrid.GridUtilCore;
 import com.intellij.icons.AllIcons;
 import com.intellij.ide.HelpTooltip;
 import com.intellij.openapi.actionSystem.ActionUpdateThread;
@@ -46,7 +47,6 @@ import com.intellij.openapi.ui.popup.JBPopupFactory;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.util.NlsActions;
 import com.intellij.openapi.util.NlsContexts;
-import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.openapi.wm.IdeFocusManager;
 import com.intellij.openapi.wm.impl.IdeBackgroundUtil;
 import com.intellij.psi.PsiDocumentManager;
@@ -228,15 +228,10 @@ public abstract class GridEditorPanelBase extends JPanel
     TextAttributes attributes = scheme.getAttributes(DefaultLanguageHighlighterColors.INLINE_PARAMETER_HINT).clone();
     TextAttributes keywordAttributes = scheme.getAttributes(KEYWORD).clone();
     DocumentEx document = myEditor.getDocument();
-    if (document.getTextLength() == 0 || myDefaultText.equals(document.getText()) || isComment(document.getText())) {
+    if (document.getTextLength() == 0 || myDefaultText.equals(document.getText()) || GridUtilCore.isComment(document.getText())) {
       keywordAttributes.setForegroundColor(attributes.getForegroundColor());
     }
     myEditor.setPrefixTextAndAttributes(myPrefix + " ", keywordAttributes);
-  }
-
-  protected static boolean isComment(@NotNull String text) {
-    return text.startsWith("--") || text.startsWith("#") ||
-           text.startsWith("//") || text.startsWith("/*");
   }
 
   private static void setScheme(@NotNull EditorEx editor, @NotNull EditorColorsScheme scheme) {
@@ -370,7 +365,7 @@ public abstract class GridEditorPanelBase extends JPanel
     private static boolean isValidTextEntered(@NotNull Document document, @NotNull Project project) {
       return ReadAction.computeBlocking(() -> {
         String filter = document.getText();
-        if (StringUtil.isEmptyOrSpaces(filter) || isComment(filter)) {
+        if (GridUtilCore.isFilterEmpty(filter)) {
           return true;
         }
         PsiFile psi = PsiDocumentManager.getInstance(project).getPsiFile(document);

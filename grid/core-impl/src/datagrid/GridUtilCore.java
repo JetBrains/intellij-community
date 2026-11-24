@@ -160,6 +160,22 @@ public class GridUtilCore {
   }
 
   /**
+   * Returns {@code true} if the text starts with a comment: {@code --}, {@code #}, {@code //}, or {@code /*}.
+   */
+  public static boolean isComment(@NotNull String text) {
+    return text.startsWith("--") || text.startsWith("#") ||
+           text.startsWith("//") || text.startsWith("/*");
+  }
+
+  /**
+   * Returns {@code true} if the filter text adds no condition to the query.
+   * A blank text and a {@linkplain #isComment(String) comment} add no condition.
+   */
+  public static boolean isFilterEmpty(@NotNull String filterText) {
+    return StringUtil.isEmptyOrSpaces(filterText) || isComment(filterText);
+  }
+
+  /**
    * Name for a column the source did not name: the 1-based convention CSV-backed grids already show.
    * Callers that must guarantee unique, non-blank names share this so their generated names cannot drift apart.
    */
