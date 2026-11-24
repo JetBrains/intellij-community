@@ -425,6 +425,7 @@ object UpdateChecker {
       }
     }
 
+    updateable.keys.removeAll(categorizedDownloaders.getAllPluginIds())
     val incompatible = findPluginsWillBecomeIncompatible(buildNumber, updateable)
 
     val updates = PluginUpdates(categorizedDownloaders.getDownloadersForAllEnabledPlugins(),
