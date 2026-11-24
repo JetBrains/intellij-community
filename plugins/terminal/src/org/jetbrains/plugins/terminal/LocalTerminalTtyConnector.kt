@@ -46,11 +46,7 @@ class LocalTerminalTtyConnector internal constructor(
     get() = shellProcessHolder.descriptor
 
   val shellEelProcess: ShellEelProcess
-    get() = ShellEelProcess(
-      eelProcess = shellProcessHolder.eelProcess,
-      eelApi = shellProcessHolder.eelApi,
-      ptyProcess = ptyProcess
-    )
+    get() = shellProcessHolder.shellEelProcess
 
   /**
    * Indicates whether the underlying process is Windows ConPTY (either local or remote).
@@ -82,15 +78,8 @@ class LocalTerminalTtyConnector internal constructor(
   }
 
   /**
-   * Terminates the underlying [ptyProcess].
-   * It executes the closing activities depending on the process type and usually performs it in several steps:
-   * 1. Try to terminate the process gracefully
-   * 2. Wait for the process to exit some meaningful time
-   * 3. Destroys the process forcefully if it is still alive
-   *
-   * Note that there is no guarantee that the process will be terminated after this function returns.
-   *
-   * Uses [NonCancellable] to avoid being canceled in the middle in case of IDE closing.
+   * Terminates the underlying [ptyProcess] with [ShellProcessHolder.terminate].
+   * It does nothing at a second call or when the process has already exited.
    *
    * @throws LocalTtyConnectorClosingException if failed to perform the closing activities.
    */
@@ -102,114 +91,129 @@ class LocalTerminalTtyConnector internal constructor(
 
     if (!ptyProcess.isAlive) return@withContext
 
-    when {
-      ptyProcess is UnixPtyProcess -> {
-        terminateLocalPosixProcess(shellEelProcess, ptyProcess)
-      }
-      ptyProcess is IjentChildPtyProcessAdapter && shellProcessHolder.isPosix -> {
-        terminateRemotePosixProcess(shellEelProcess)
-      }
-      else -> {
-        if (ptyProcess is WinConPtyProcess && !ptyProcess.isBundledConPtyLibrary) {
-          sendInterruptToWinConPtyProcess()
-        }
-        ptyProcess.destroy()
-      }
-    }
-  }
-
-  private suspend fun terminateLocalPosixProcess(process: ShellEelProcess, ptyProcess: UnixPtyProcess) {
-    LOG.debug { "Sending SIGHUP to ${processInfo(process)}" }
-
-    ptyProcess.hangup()
-    if (ptyProcess.awaitExit(1.seconds) == null) {
-      LOG.info("${processInfo(process)} hasn't been terminated by SIGHUP, performing default termination (SIGTERM)")
-      ptyProcess.destroy()
-      if (ptyProcess.awaitExit(1.seconds) == null) {
-        LOG.warn("${processInfo(process)} hasn't been terminated by SIGTERM, performing forceful termination (SIGKILL!!!)")
-        ptyProcess.destroyForcibly()
-      }
-    }
-  }
-
-  private suspend fun terminateRemotePosixProcess(process: ShellEelProcess) {
-    check(process.eelApi.platform.isPosix) { "Thin function is expected to be called only for posix process, but was: $process" }
-    val ptyProcess = process.ptyProcess
-
-    val shellPid = process.eelProcess.pid.value
-    LOG.debug { "Sending SIGHUP to ${processInfo(process)}" }
-    val killProcess = try {
-      withTimeout(2.seconds) {
-        process.eelApi.exec.spawnProcess("kill").args("-HUP", shellPid.toString()).eelIt()
-      }
-    }
-    catch (e: ExecuteProcessException) {
-      throw LocalTtyConnectorClosingException("Failed to send SIGHUP to ${processInfo(process)}", e)
-    }
-    catch (_: TimeoutCancellationException) {
-      throw LocalTtyConnectorClosingException("Failed to send SIGHUP to ${processInfo(process)}: timeout exceeded")
-    }
-
-    if (ptyProcess.awaitExit(5.seconds) == null) {
-      val killProcessResult = withTimeoutOrNull(1.seconds) {
-        killProcess.awaitProcessResult()
-      }
-      if (ptyProcess.isAlive) {
-        LOG.warn("${processInfo(process)} hasn't been terminated by SIGHUP, performing forceful termination (SIGKILL!!!)\n" +
-                 "\"kill -HUP $shellPid\" => ${killProcessResult?.stringify()}")
-        ptyProcess.destroyForcibly()
-      }
-    }
-  }
-
-  /**
-   * Workaround for the ConPTY issue [#15373](https://github.com/microsoft/terminal/issues/15373)
-   * which was fixed in Windows Terminal 1.22.
-   * Even though this version is bundled with IDE, ConPTY can be loaded from the OS.
-   *
-   * See also [workaround discussion](https://github.com/microsoft/terminal/discussions/19030).
-   */
-  private fun sendInterruptToWinConPtyProcess() {
-    val outputStream = ptyProcess.outputStream
-    if (outputStream != null && ptyProcess.isAlive) {
-      try {
-        // ConPTY will process `0x03` and raise `CTRL_C_EVENT`.
-        // This will hopefully terminate the whole process hierarchy of running user command,
-        // which is a must for commands like `npm run dev`.
-        outputStream.write(Ascii.ETX.toInt())
-        outputStream.flush()
-      }
-      catch (e: IOException) {
-        LOG.warn("Failed to send Ctrl+C to ${ptyProcess.javaClass.getSimpleName()}, alive:${ptyProcess.isAlive}", e)
-      }
-    }
-  }
-
-  /**
-   * @return The exit value of the process if it exits within the timeout or null otherwise.
-   */
-  private suspend fun Process.awaitExit(timeout: Duration): Int? {
-    return withTimeoutOrNull(timeout) {
-      this@awaitExit.awaitExit()
-    }
-  }
-
-  private fun processInfo(process: ShellEelProcess): String {
-    return "${process.ptyProcess::class.java.name}(${process.eelProcess.pid.value})"
-  }
-
-  private fun EelProcessExecutionResult.stringify(): String {
-    return "(exitCode=$exitCode, stdout=$stdoutString, stderr=$stderrString)"
+    shellProcessHolder.terminate()
   }
 
   override fun resize(termSize: TermSize) {
     LOG.debug { "resize to $termSize" }
     super.resize(termSize)
   }
+}
 
-  companion object {
-    private val LOG = Logger.getInstance(LocalTerminalTtyConnector::class.java)
+/**
+ * Terminates the underlying [ptyProcess].
+ * It executes the closing activities depending on the process type and usually performs it in several steps:
+ * 1. Try to terminate the process gracefully
+ * 2. Wait for the process to exit some meaningful time
+ * 3. Destroys the process forcefully if it is still alive
+ *
+ * Note that there is no guarantee that the process will be terminated after this function returns.
+ *
+ * Uses [NonCancellable] to avoid being canceled in the middle in case of IDE closing.
+ *
+ * @throws LocalTtyConnectorClosingException if failed to perform the closing activities.
+ */
+@ApiStatus.Internal
+@Throws(LocalTtyConnectorClosingException::class)
+suspend fun ShellProcessHolder.terminate(): Unit = withContext(Dispatchers.IO + NonCancellable) {
+  when {
+    ptyProcess is UnixPtyProcess -> {
+      terminateLocalPosixProcess(shellEelProcess, ptyProcess)
+    }
+    ptyProcess is IjentChildPtyProcessAdapter && isPosix -> {
+      terminateRemotePosixProcess(shellEelProcess)
+    }
+    else -> {
+      if (ptyProcess is WinConPtyProcess && !ptyProcess.isBundledConPtyLibrary) {
+        sendInterruptToWinConPtyProcess()
+      }
+      ptyProcess.destroy()
+    }
   }
+}
+
+private suspend fun terminateLocalPosixProcess(process: ShellEelProcess, ptyProcess: UnixPtyProcess) {
+  LOG.debug { "Sending SIGHUP to ${processInfo(process)}" }
+
+  ptyProcess.hangup()
+  if (ptyProcess.awaitExit(1.seconds) == null) {
+    LOG.info("${processInfo(process)} hasn't been terminated by SIGHUP, performing default termination (SIGTERM)")
+    ptyProcess.destroy()
+    if (ptyProcess.awaitExit(1.seconds) == null) {
+      LOG.warn("${processInfo(process)} hasn't been terminated by SIGTERM, performing forceful termination (SIGKILL!!!)")
+      ptyProcess.destroyForcibly()
+    }
+  }
+}
+
+private suspend fun terminateRemotePosixProcess(process: ShellEelProcess) {
+  check(process.eelApi.platform.isPosix) { "Thin function is expected to be called only for posix process, but was: $process" }
+  val ptyProcess = process.ptyProcess
+
+  val shellPid = process.eelProcess.pid.value
+  LOG.debug { "Sending SIGHUP to ${processInfo(process)}" }
+  val killProcess = try {
+    withTimeout(2.seconds) {
+      process.eelApi.exec.spawnProcess("kill").args("-HUP", shellPid.toString()).eelIt()
+    }
+  }
+  catch (e: ExecuteProcessException) {
+    throw LocalTtyConnectorClosingException("Failed to send SIGHUP to ${processInfo(process)}", e)
+  }
+  catch (_: TimeoutCancellationException) {
+    throw LocalTtyConnectorClosingException("Failed to send SIGHUP to ${processInfo(process)}: timeout exceeded")
+  }
+
+  if (ptyProcess.awaitExit(5.seconds) == null) {
+    val killProcessResult = withTimeoutOrNull(1.seconds) {
+      killProcess.awaitProcessResult()
+    }
+    if (ptyProcess.isAlive) {
+      LOG.warn("${processInfo(process)} hasn't been terminated by SIGHUP, performing forceful termination (SIGKILL!!!)\n" +
+               "\"kill -HUP $shellPid\" => ${killProcessResult?.stringify()}")
+      ptyProcess.destroyForcibly()
+    }
+  }
+}
+
+/**
+ * Workaround for the ConPTY issue [#15373](https://github.com/microsoft/terminal/issues/15373)
+ * which was fixed in Windows Terminal 1.22.
+ * Even though this version is bundled with IDE, ConPTY can be loaded from the OS.
+ *
+ * See also [workaround discussion](https://github.com/microsoft/terminal/discussions/19030).
+ */
+private fun ShellProcessHolder.sendInterruptToWinConPtyProcess() {
+  val outputStream = ptyProcess.outputStream
+  if (outputStream != null && ptyProcess.isAlive) {
+    try {
+      // ConPTY will process `0x03` and raise `CTRL_C_EVENT`.
+      // This will hopefully terminate the whole process hierarchy of running user command,
+      // which is a must for commands like `npm run dev`.
+      outputStream.write(Ascii.ETX.toInt())
+      outputStream.flush()
+    }
+    catch (e: IOException) {
+      LOG.warn("Failed to send Ctrl+C to ${ptyProcess.javaClass.getSimpleName()}, alive:${ptyProcess.isAlive}", e)
+    }
+  }
+}
+
+/**
+ * @return The exit value of the process if it exits within the timeout or null otherwise.
+ */
+private suspend fun Process.awaitExit(timeout: Duration): Int? {
+  return withTimeoutOrNull(timeout) {
+    this@awaitExit.awaitExit()
+  }
+}
+
+private fun processInfo(process: ShellEelProcess): String {
+  return "${process.ptyProcess::class.java.name}(${process.eelProcess.pid.value})"
+}
+
+private fun EelProcessExecutionResult.stringify(): String {
+  return "(exitCode=$exitCode, stdout=$stdoutString, stderr=$stderrString)"
 }
 
 @ApiStatus.Internal
@@ -217,3 +221,5 @@ class LocalTtyConnectorClosingException(
   message: String,
   cause: Throwable? = null,
 ) : IllegalStateException(message, cause)
+
+private val LOG: Logger = Logger.getInstance(LocalTerminalTtyConnector::class.java)

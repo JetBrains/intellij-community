@@ -21,8 +21,10 @@ import com.jediterm.terminal.TtyConnector;
 import com.pty4j.unix.UnixPtyProcess;
 import com.pty4j.windows.conpty.WinConPtyProcess;
 import com.pty4j.windows.winpty.WinPtyProcess;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.plugins.terminal.util.ShellEelProcess;
 import org.jetbrains.plugins.terminal.util.TerminalEelProcessesKt;
 
 import java.io.IOException;
@@ -53,12 +55,12 @@ public final class TerminalUtil {
     if (!connector.isConnected()) return false;
     ProcessTtyConnector processTtyConnector = ShellTerminalWidget.getProcessTtyConnector(connector);
     if (processTtyConnector == null) return true;
+    if (processTtyConnector instanceof LocalTerminalTtyConnector localConnector) {
+      return hasRunningCommands(localConnector.getShellEelProcess());
+    }
     Process javaProcess = processTtyConnector.getProcess();
     Boolean localResult = localProcessHasRunningCommands(javaProcess);
     if (localResult != null) return localResult;
-    if (processTtyConnector instanceof LocalTerminalTtyConnector localConnector) {
-      return TerminalEelProcessesKt.hasRunningCommandsBlocking(localConnector.getShellEelProcess());
-    }
     if (javaProcess instanceof RemoteSshProcess) {
       // No way to determine if `RemoteSshProcess` has child processes.
       // However, SSH processes spawned via EelApi are covered by
@@ -67,6 +69,17 @@ public final class TerminalUtil {
     }
     LOG.warn("Cannot determine if there are running processes: " + SystemInfoRt.OS_NAME + ", " + javaProcess.getClass().getName());
     return false;
+  }
+
+  /// Determines if any command is running in the shell process, as [#hasRunningCommands(TtyConnector)] does.
+  /// That method calls this one after its soft thread assertions, so the annotations generate no assertion.
+  @ApiStatus.Internal
+  @RequiresReadLockAbsence(generateAssertion = false)
+  @RequiresBackgroundThread(generateAssertion = false)
+  public static boolean hasRunningCommands(@NotNull ShellEelProcess shellProcess) throws IllegalStateException {
+    var localResult = localProcessHasRunningCommands(shellProcess.getPtyProcess());
+    if (localResult != null) return localResult;
+    return TerminalEelProcessesKt.hasRunningCommandsBlocking(shellProcess);
   }
 
   /**
