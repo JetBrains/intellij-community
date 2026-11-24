@@ -39,7 +39,7 @@ internal class TerminalPersistentSessionApiImpl : TerminalPersistentSessionApi {
     return findSession(projectId, id)?.getCurrentWorkingDirectory()
   }
 
-  private fun findSession(projectId: ProjectId, id: TerminalPersistentSessionId): TerminalPersistentSession? {
+  private suspend fun findSession(projectId: ProjectId, id: TerminalPersistentSessionId): TerminalPersistentSession? {
     return TerminalPersistentSessionsManager.findInstance(projectId)?.getSession(id)
   }
 }
