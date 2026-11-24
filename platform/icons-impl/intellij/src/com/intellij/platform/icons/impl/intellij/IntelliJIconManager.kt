@@ -15,7 +15,6 @@ import com.intellij.platform.icons.impl.DefaultDeferredIconDescriptor
 import com.intellij.platform.icons.impl.DefaultIconManager
 import com.intellij.platform.icons.impl.DeferredIconResolver
 import com.intellij.platform.icons.impl.DeferredIconResolverService
-import com.intellij.platform.icons.impl.design.ScaledIconScale
 import com.intellij.platform.icons.impl.iconLayer
 import com.intellij.platform.icons.impl.intellij.custom.CustomLegacyIconSerializer
 import com.intellij.platform.icons.impl.intellij.design.IntelliJIconDesigner
@@ -23,11 +22,8 @@ import com.intellij.platform.icons.impl.intellij.rendering.IntelliJIconRendererM
 import com.intellij.platform.icons.impl.intellij.rendering.SwingIcon
 import com.intellij.platform.icons.impl.layers.SwingIconLayer
 import com.intellij.platform.icons.modifiers.IconModifier
-import com.intellij.platform.icons.modifiers.scale
 import com.intellij.platform.icons.rendering.IconRendererManager
-import com.intellij.platform.icons.scale.FactorScale
 import com.intellij.platform.icons.scale.IconScale
-import com.intellij.platform.icons.scale.factor
 import com.intellij.platform.icons.swing.ScalableSwingIcon
 import com.intellij.ui.AnimatedIcon
 import com.intellij.util.messages.Topic
@@ -69,9 +65,17 @@ class IntelliJIconManager : DefaultIconManager() {
     return SwingIcon(iconDescriptor, scale)
   }
 
+  /**
+   * Adds [swingIcon] as a layer with [modifier]. A [SwingIcon] adds its descriptor, with its scale and its dark state (see
+   * [SwingIcon.stateModifier]). Without a [modifier], they are the modifier of the one layer. Else the icon is nested
+   * in the layer of [modifier], so the dark state of the icon stays inside and wins over a dark state that [modifier]
+   * forces, and [modifier] applies to the whole scaled icon.
+   */
   override fun addSwingLayer(designer: IconDesigner, swingIcon: Icon, modifier: IconModifier) {
     if (swingIcon is SwingIcon) {
-      return designer.icon(swingIcon.iconDescriptor, modifier)
+      val state = swingIcon.stateModifier() ?: return designer.icon(swingIcon.iconDescriptor, modifier)
+      if (modifier == IconModifier) return designer.icon(swingIcon.iconDescriptor, state)
+      return designer.icon(swingIcon.toDescriptor(), modifier)
     }
     if (designer !is IntelliJIconDesigner) {
       error("Only IntelliJIconDesigner can handle swing icons.")
@@ -79,19 +83,20 @@ class IntelliJIconManager : DefaultIconManager() {
     designer.addSwingLayer(swingIcon, modifier)
   }
 
+  /**
+   * The descriptor of [swingIcon]. A [SwingIcon] gives its descriptor with its scale and its dark state, see
+   * [SwingIcon.toDescriptor]. Its constructor reads them back, so a round trip gives an equal icon and does not nest the
+   * descriptor deeper. An icon without a scale and a dark state gives its descriptor itself: an update that sets the icon
+   * of `Presentation.getIcon()` back keeps its descriptor.
+   */
   override fun toIconDescriptor(swingIcon: Icon): IconDescriptor {
-    // the identity scale is no scale: an update() that sets the icon of Presentation.getIcon() back keeps its descriptor
-    if (swingIcon is SwingIcon && swingIcon.iconScale.isIdentity()) return swingIcon.iconDescriptor
-    return if (swingIcon is SwingIcon) {
-      unpackSwingIcon(swingIcon)
-    } else {
-      convertLegacyIcon(swingIcon) ?: iconDescriptor {
-        addSwingLayer(
-          this,
-          swingIcon,
-          IconModifier
-        )
-      }
+    if (swingIcon is SwingIcon) return swingIcon.toDescriptor()
+    return convertLegacyIcon(swingIcon) ?: iconDescriptor {
+      addSwingLayer(
+        this,
+        swingIcon,
+        IconModifier
+      )
     }
   }
 
@@ -101,23 +106,6 @@ class IntelliJIconManager : DefaultIconManager() {
           swingIcon.extractAsNewIcon()
         }
       else -> null
-    }
-  }
-
-  /**
-   * The descriptor of [swingIcon] with its scale on a layer. A factor of the whole icon becomes a [ScaledIconScale] of
-   * the factor 1: a factor on a layer keeps the scale of the whole icon at 1, so a nested layer with `relative = false`
-   * would lose the factor.
-   */
-  private fun unpackSwingIcon(swingIcon: SwingIcon): IconDescriptor {
-    val iconScale = swingIcon.iconScale ?: return swingIcon.iconDescriptor
-    val layerScale = if (iconScale is FactorScale) ScaledIconScale(factor(1f), iconScale.factor) else iconScale
-    return iconDescriptor {
-      addSwingLayer(
-        this,
-        swingIcon,
-        IconModifier.scale(layerScale)
-      )
     }
   }
 
@@ -177,5 +165,3 @@ interface DeferredIconListener {
     val TOPIC: Topic<DeferredIconListener> = Topic(DeferredIconListener::class.java, BroadcastDirection.NONE)
   }
 }
-
-private fun IconScale?.isIdentity(): Boolean = this == null || (this is FactorScale && factor == 1.0)
