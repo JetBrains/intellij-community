@@ -5,6 +5,7 @@ import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.diagnostic.RuntimeExceptionWithAttachments
 import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import kotlinx.coroutines.runBlocking
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
@@ -39,7 +40,7 @@ class JsonSchemaFileCacheTest : BasePlatformTestCase() {
     }
   }
 
-  fun testRoundTripUsesNormalizedUrlKey() {
+  fun testRoundTripUsesNormalizedUrlKey(): Unit = runBlocking {
     val cache = JsonSchemaFileCache()
     val writtenUrl = SchemaUrl.parse("HTTPS://Example.COM:443/a/../schema.json#definition")
     val readUrl = SchemaUrl.parse("https://example.com/schema.json")
@@ -66,7 +67,7 @@ class JsonSchemaFileCacheTest : BasePlatformTestCase() {
     assertEquals("https://example.com/%C3%A4.json", SchemaUrl.parse("https://example.com/ä.json").value)
   }
 
-  fun testMetadataUrlMismatchIsRejected() {
+  fun testMetadataUrlMismatchIsRejected(): Unit = runBlocking {
     val cache = JsonSchemaFileCache()
     val url = SchemaUrl.parse("https://example.com/schema.json")
     cache.write(url, DownloadResult.Success(SchemaContent("schema".toByteArray()), null, null, url.value))
@@ -77,7 +78,7 @@ class JsonSchemaFileCacheTest : BasePlatformTestCase() {
     assertEquals(0, Files.list(root).use { it.count() })
   }
 
-  fun testCorruptMetadataDeletesContentPair() {
+  fun testCorruptMetadataDeletesContentPair(): Unit = runBlocking {
     val cache = JsonSchemaFileCache()
     val url = SchemaUrl.parse("https://example.com/schema.json")
     cache.write(url, DownloadResult.Success(SchemaContent("schema".toByteArray()), null, null, url.value))
@@ -88,7 +89,7 @@ class JsonSchemaFileCacheTest : BasePlatformTestCase() {
     assertEquals(0, Files.list(root).use { it.count() })
   }
 
-  fun testWritePublishesContentAndMetadataAtomically() {
+  fun testWritePublishesContentAndMetadataAtomically(): Unit = runBlocking {
     val cache = JsonSchemaFileCache()
     val url = SchemaUrl.parse("https://example.com/schema.json")
 
@@ -98,7 +99,7 @@ class JsonSchemaFileCacheTest : BasePlatformTestCase() {
     assertFalse(Files.list(root).use { files -> files.anyMatch { it.fileName.toString().endsWith(".tmp") } })
   }
 
-  fun testCachedErrorExpiresAfterFourHours() {
+  fun testCachedErrorExpiresAfterFourHours(): Unit = runBlocking {
     val cache = JsonSchemaFileCache()
     val url = SchemaUrl.parse("https://example.com/missing.json")
     cache.write(url, DownloadResult.Error(404, "Not Found"))
@@ -110,7 +111,7 @@ class JsonSchemaFileCacheTest : BasePlatformTestCase() {
     assertEquals(0, Files.list(root).use { it.count() })
   }
 
-  fun testStaleContentRemainsAvailableForRefreshFallback() {
+  fun testStaleContentRemainsAvailableForRefreshFallback(): Unit = runBlocking {
     val cache = JsonSchemaFileCache()
     val url = SchemaUrl.parse("https://example.com/schema.json")
     cache.write(url, DownloadResult.Success(SchemaContent("schema".toByteArray()), null, null, url.value))
@@ -122,7 +123,7 @@ class JsonSchemaFileCacheTest : BasePlatformTestCase() {
     assertEquals("schema", String(cached.content.bytes))
   }
 
-  fun testNotModifiedRefreshUpdatesTimestampWithoutReplacingContent() {
+  fun testNotModifiedRefreshUpdatesTimestampWithoutReplacingContent(): Unit = runBlocking {
     val cache = JsonSchemaFileCache()
     val url = SchemaUrl.parse("https://example.com/schema.json")
     cache.write(url, DownloadResult.Success(SchemaContent("schema".toByteArray()), "etag", "yesterday", url.value))
@@ -140,7 +141,7 @@ class JsonSchemaFileCacheTest : BasePlatformTestCase() {
     assertEquals("yesterday", cached.lastModified)
   }
 
-  fun testRetrievalUrlSurvivesTimestampRefresh() {
+  fun testRetrievalUrlSurvivesTimestampRefresh(): Unit = runBlocking {
     val cache = JsonSchemaFileCache()
     val url = SchemaUrl.parse("https://example.com/root.json")
     cache.write(url, DownloadResult.Success(SchemaContent("{}".toByteArray()), "etag", null,
@@ -152,7 +153,7 @@ class JsonSchemaFileCacheTest : BasePlatformTestCase() {
     assertEquals(SchemaUrl.parse("https://cdn.example.com/schemas/root.yaml").value, reloaded(url).getRetrievalUrl(url))
   }
 
-  fun testAdoptedFileKeepsRequestAndRetrievalUrls() {
+  fun testAdoptedFileKeepsRequestAndRetrievalUrls(): Unit = runBlocking {
     val cache = JsonSchemaFileCache()
     val url = SchemaUrl.parse("HTTPS://Example.com:443/root.json")
     val retrievalUrl = SchemaUrl.parse("https://cdn.example.com/schemas/root.json").value
@@ -173,7 +174,7 @@ class JsonSchemaFileCacheTest : BasePlatformTestCase() {
     assertNull(cache.read(SchemaUrl.parse("https://example.com/unknown.json")))
   }
 
-  fun testLookupFileReturnsTheFileAndStaleness() {
+  fun testLookupFileReturnsTheFileAndStaleness(): Unit = runBlocking {
     val cache = JsonSchemaFileCache()
     val url = SchemaUrl.parse("https://example.com/schema.json")
     cache.write(url, DownloadResult.Success(SchemaContent("{}".toByteArray()), null, null, url.value))
@@ -184,7 +185,7 @@ class JsonSchemaFileCacheTest : BasePlatformTestCase() {
     assertEquals("{}", String(found.file.contentsToByteArray()))
   }
 
-  fun testColdCacheMissesWithoutTouchingTheDiskUntilLoad() {
+  fun testColdCacheMissesWithoutTouchingTheDiskUntilLoad(): Unit = runBlocking {
     val url = SchemaUrl.parse("https://example.com/schema.json")
     JsonSchemaFileCache().write(url, DownloadResult.Success(SchemaContent("schema".toByteArray()), "etag", null, url.value))
     val cold = JsonSchemaFileCache()
@@ -210,13 +211,13 @@ class JsonSchemaFileCacheTest : BasePlatformTestCase() {
     val url = SchemaUrl.parse("https://example.com/schema.json")
     val success = DownloadResult.Success(SchemaContent("{}".toByteArray()), null, null, url.value)
 
-    assertThrows(RuntimeExceptionWithAttachments::class.java) { runReadActionBlocking { cache.write(url, success) } }
-    assertThrows(RuntimeExceptionWithAttachments::class.java) { runReadActionBlocking { cache.load(url) } }
-    assertThrows(RuntimeExceptionWithAttachments::class.java) { runReadActionBlocking { cache.refreshTimestamp(url) } }
+    assertThrows(RuntimeExceptionWithAttachments::class.java) { runReadActionBlocking { runBlocking { cache.write(url, success) } } }
+    assertThrows(RuntimeExceptionWithAttachments::class.java) { runReadActionBlocking { runBlocking { cache.load(url) } } }
+    assertThrows(RuntimeExceptionWithAttachments::class.java) { runReadActionBlocking { runBlocking { cache.refreshTimestamp(url) } } }
     assertEquals(0, Files.list(root).use { it.count() })
   }
 
-  fun testLookupFileMissesAfterTheAdoptedFileBecomesInvalid() {
+  fun testLookupFileMissesAfterTheAdoptedFileBecomesInvalid(): Unit = runBlocking {
     val cache = JsonSchemaFileCache()
     val url = SchemaUrl.parse("https://example.com/schema.json")
     cache.write(url, DownloadResult.Success(SchemaContent("{}".toByteArray()), null, null, url.value))
@@ -230,7 +231,7 @@ class JsonSchemaFileCacheTest : BasePlatformTestCase() {
     assertNull(cache.read(url))
   }
 
-  fun testExtensionFollowsTheRetrievalUrlNotTheRequestUrl() {
+  fun testExtensionFollowsTheRetrievalUrlNotTheRequestUrl(): Unit = runBlocking {
     val cache = JsonSchemaFileCache()
     val url = SchemaUrl.parse("https://example.com/schemas/config")
     cache.write(url, DownloadResult.Success(SchemaContent("type: object".toByteArray()), null, null,
@@ -242,7 +243,7 @@ class JsonSchemaFileCacheTest : BasePlatformTestCase() {
     assertEquals("type: object", String((cache.read(url) as CachedSchema.Content).content.bytes))
   }
 
-  fun testJsonRetrievalUrlKeepsJsonExtension() {
+  fun testJsonRetrievalUrlKeepsJsonExtension(): Unit = runBlocking {
     val cache = JsonSchemaFileCache()
     val url = SchemaUrl.parse("https://example.com/schemas/config.json")
     cache.write(url, DownloadResult.Success(SchemaContent("{}".toByteArray()), null, null, url.value))
@@ -251,7 +252,7 @@ class JsonSchemaFileCacheTest : BasePlatformTestCase() {
     assertTrue(content.fileName.toString().endsWith(".json"))
   }
 
-  fun testExtensionlessRetrievalUrlFallsBackToJson() {
+  fun testExtensionlessRetrievalUrlFallsBackToJson(): Unit = runBlocking {
     val cache = JsonSchemaFileCache()
     val url = SchemaUrl.parse("https://example.com/schemas/config")
     cache.write(url, DownloadResult.Success(SchemaContent("{}".toByteArray()), null, null, url.value))
@@ -260,7 +261,7 @@ class JsonSchemaFileCacheTest : BasePlatformTestCase() {
     assertTrue(content.fileName.toString().endsWith(".json"))
   }
 
-  fun testLegacyEntryWithoutARetrievalUrlIsRejectedEvenWhenTheNameStillMatches() {
+  fun testLegacyEntryWithoutARetrievalUrlIsRejectedEvenWhenTheNameStillMatches(): Unit = runBlocking {
     val url = SchemaUrl.parse("https://example.com/schemas/root.json")
     val key = sha256Hex(url.value)
     Files.writeString(root.resolve("$key.json"), "type: object")
@@ -273,7 +274,7 @@ class JsonSchemaFileCacheTest : BasePlatformTestCase() {
     assertEquals("no legacy file may be left behind", 0, Files.list(root).use { it.count() })
   }
 
-  fun testChangingExtensionOnRefreshLeavesNoOrphan() {
+  fun testChangingExtensionOnRefreshLeavesNoOrphan(): Unit = runBlocking {
     val cache = JsonSchemaFileCache()
     val url = SchemaUrl.parse("https://example.com/schemas/config")
     cache.write(url, DownloadResult.Success(SchemaContent("{}".toByteArray()), null, null, url.value))
@@ -288,7 +289,7 @@ class JsonSchemaFileCacheTest : BasePlatformTestCase() {
     assertEquals("type: object", String((cache.read(url) as CachedSchema.Content).content.bytes))
   }
 
-  fun testOriginalUrlIsRecoveredFromSidecar() {
+  fun testOriginalUrlIsRecoveredFromSidecar(): Unit = runBlocking {
     val cache = JsonSchemaFileCache()
     val url = SchemaUrl.parse("https://example.com/schemas/config.yaml")
     cache.write(url, DownloadResult.Success(SchemaContent("type: object".toByteArray()), null, null,
@@ -302,7 +303,7 @@ class JsonSchemaFileCacheTest : BasePlatformTestCase() {
                  "https://cdn.example.com/schemas/config.yaml", JsonSchemaFileCache().getOriginalUrl(file))
   }
 
-  fun testLookupFileReportsStaleAfterTtl() {
+  fun testLookupFileReportsStaleAfterTtl(): Unit = runBlocking {
     val cache = JsonSchemaFileCache()
     val url = SchemaUrl.parse("https://example.com/schema.json")
     cache.write(url, DownloadResult.Success(SchemaContent("{}".toByteArray()), null, null, url.value))
@@ -312,7 +313,7 @@ class JsonSchemaFileCacheTest : BasePlatformTestCase() {
     assertTrue((reloaded(url).lookupFile(url) as CachedFile.Available).isStale)
   }
 
-  fun testLookupFileDistinguishesAnUnavailableEntryFromAMiss() {
+  fun testLookupFileDistinguishesAnUnavailableEntryFromAMiss(): Unit = runBlocking {
     val cache = JsonSchemaFileCache()
     val cached = SchemaUrl.parse("https://example.com/gone.json")
     val never = SchemaUrl.parse("https://example.com/never-fetched.json")
@@ -322,7 +323,7 @@ class JsonSchemaFileCacheTest : BasePlatformTestCase() {
     assertNull(cache.lookupFile(never))
   }
 
-  fun testLookupFileRejectsAndReportsAMissWhenTheContentIsGone() {
+  fun testLookupFileRejectsAndReportsAMissWhenTheContentIsGone(): Unit = runBlocking {
     val cache = JsonSchemaFileCache()
     val url = SchemaUrl.parse("https://example.com/schema.json")
     cache.write(url, DownloadResult.Success(SchemaContent("{}".toByteArray()), null, null, url.value))
@@ -334,7 +335,7 @@ class JsonSchemaFileCacheTest : BasePlatformTestCase() {
     assertEquals("the orphan metadata must be cleaned up", 0, Files.list(root).use { it.count() })
   }
 
-  fun testReadStatusReportsValidators() {
+  fun testReadStatusReportsValidators(): Unit = runBlocking {
     val cache = JsonSchemaFileCache()
     val url = SchemaUrl.parse("https://example.com/schema.json")
     cache.write(url, DownloadResult.Success(SchemaContent("{}".toByteArray()), "etag-1", "yesterday", url.value))
@@ -345,7 +346,7 @@ class JsonSchemaFileCacheTest : BasePlatformTestCase() {
     assertEquals("yesterday", status.lastModified)
   }
 
-  fun testMissingContentFileWithValidMetadataIsRejectedAndCleaned() {
+  fun testMissingContentFileWithValidMetadataIsRejectedAndCleaned(): Unit = runBlocking {
     val cache = JsonSchemaFileCache()
     val url = SchemaUrl.parse("https://example.com/schema.json")
     cache.write(url, DownloadResult.Success(SchemaContent("schema".toByteArray()), null, null, url.value))
@@ -357,7 +358,7 @@ class JsonSchemaFileCacheTest : BasePlatformTestCase() {
     assertEquals(0, Files.list(root).use { it.count() })
   }
 
-  fun testDifferentUrlsProduceIndependentCacheEntries() {
+  fun testDifferentUrlsProduceIndependentCacheEntries(): Unit = runBlocking {
     val cache = JsonSchemaFileCache()
     val url1 = SchemaUrl.parse("https://example.com/alpha.json")
     val url2 = SchemaUrl.parse("https://example.com/beta.json")
@@ -368,7 +369,7 @@ class JsonSchemaFileCacheTest : BasePlatformTestCase() {
     assertEquals("beta", String((cache.read(url2) as CachedSchema.Content).content.bytes))
   }
 
-  fun testConcurrentWritesToSameUrlNeverExposeTornContent() {
+  fun testConcurrentWritesToSameUrlNeverExposeTornContent(): Unit = runBlocking {
     val cache = JsonSchemaFileCache()
     val url = SchemaUrl.parse("https://example.com/schema.json")
     val threadCount = 8
@@ -383,7 +384,7 @@ class JsonSchemaFileCacheTest : BasePlatformTestCase() {
           barrier.await()
           for (i in 0 until iterations) {
             val tag = "t$t-i$i"
-            cache.write(url, DownloadResult.Success(SchemaContent(tag.toByteArray()), tag, null, url.value))
+            runBlocking { cache.write(url, DownloadResult.Success(SchemaContent(tag.toByteArray()), tag, null, url.value)) }
             val cached = cache.read(url) as? CachedSchema.Content ?: continue
             if (!tagPattern.matches(String(cached.content.bytes))) torn.incrementAndGet()
           }
@@ -401,7 +402,7 @@ class JsonSchemaFileCacheTest : BasePlatformTestCase() {
   }
 
   /** Builds a new cache with an empty memory and loads [url] from the disk, as after a restart. */
-  private fun reloaded(url: SchemaUrl): JsonSchemaFileCache = JsonSchemaFileCache().also { it.load(url) }
+  private suspend fun reloaded(url: SchemaUrl): JsonSchemaFileCache = JsonSchemaFileCache().also { it.load(url) }
 
   private fun sha256Hex(value: String): String =
     MessageDigest.getInstance("SHA-256").digest(value.toByteArray(StandardCharsets.UTF_8)).joinToString("") { "%02x".format(it) }
