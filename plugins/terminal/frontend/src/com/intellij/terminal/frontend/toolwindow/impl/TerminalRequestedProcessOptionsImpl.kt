@@ -12,5 +12,5 @@ internal data class TerminalRequestedProcessOptionsImpl(
   override val envVariables: Map<String, String>,
   override val processType: TerminalProcessType,
   override val emulatorType: TerminalEmulatorType?,
-  override val persistentSessionId: TerminalPersistentSessionId? = null,
+  override val persistentSessionId: TerminalPersistentSessionId?,
 ) : TerminalRequestedProcessOptions

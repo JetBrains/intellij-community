@@ -28,6 +28,7 @@ import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import org.jetbrains.plugins.terminal.fus.TerminalStartupFusInfo
 import org.jetbrains.plugins.terminal.fus.TerminalTabOpeningWay
+import org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentSessionId
 import org.jetbrains.plugins.terminal.settings.impl.TerminalSessionPersistedTab
 import org.jetbrains.plugins.terminal.settings.impl.TerminalTabsStorage
 import org.jetbrains.plugins.terminal.startup.TerminalProcessType
@@ -103,6 +104,7 @@ internal fun computePersistedTab(tab: TerminalToolWindowTab): TerminalSessionPer
     workingDirectory = workingDirectory,
     envVariables = requestedProcessOptions.envVariables,
     processType = requestedProcessOptions.processType,
+    persistentSessionId = requestedProcessOptions.persistentSessionId?.uid,
   )
 }
 
@@ -110,6 +112,7 @@ internal fun computePersistedTab(tab: TerminalToolWindowTab): TerminalSessionPer
  * Applies the options of a tab restored from [TerminalTabsStorage]. It is the reverse of [computePersistedTab].
  */
 internal fun TerminalToolWindowTabBuilder.applyPersistedTab(tab: TerminalSessionPersistedTab): TerminalToolWindowTabBuilder {
+  tab.persistentSessionId?.let { persistentSessionId(TerminalPersistentSessionId(it)) }
   return shellCommand(tab.shellCommand)
     .workingDirectory(tab.workingDirectory)
     .envVariables(tab.envVariables ?: emptyMap())

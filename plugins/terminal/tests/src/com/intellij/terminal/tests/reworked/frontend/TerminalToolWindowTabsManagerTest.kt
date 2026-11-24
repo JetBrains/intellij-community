@@ -11,6 +11,7 @@ import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.wm.RegisterToolWindowTask
 import com.intellij.openapi.wm.ToolWindow
 import com.intellij.openapi.wm.ToolWindowManager
+import com.intellij.terminal.frontend.session.TerminalSessionsManager
 import com.intellij.terminal.frontend.toolwindow.TerminalTabsManagerListener
 import com.intellij.terminal.frontend.toolwindow.TerminalToolWindowTab
 import com.intellij.terminal.frontend.toolwindow.TerminalToolWindowTabBuilder
@@ -20,8 +21,10 @@ import com.intellij.terminal.frontend.toolwindow.impl.TerminalToolWindowTabsMana
 import com.intellij.terminal.frontend.toolwindow.impl.createTerminalTab
 import com.intellij.terminal.frontend.toolwindow.impl.shouldUseReworkedTerminal
 import com.intellij.terminal.frontend.view.TerminalView
+import com.intellij.terminal.frontend.view.TerminalViewSessionState
 import com.intellij.terminal.tests.reworked.util.TerminalTestUtil.setTerminalEngineForTest
 import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.RegistryKey
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.disposableFixture
 import com.intellij.testFramework.junit5.fixture.projectFixture
@@ -29,6 +32,7 @@ import com.intellij.testFramework.replaceService
 import com.intellij.ui.content.ContentFactory
 import com.intellij.ui.content.ContentManager
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.future.await
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.job
@@ -37,8 +41,13 @@ import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.plugins.terminal.TerminalEmulatorType
 import org.jetbrains.plugins.terminal.TerminalEngine
 import org.jetbrains.plugins.terminal.TerminalToolWindowFactory
+import org.jetbrains.plugins.terminal.session.impl.TerminalWriteBytesEvent
+import org.jetbrains.plugins.terminal.startup.TerminalProcessType
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.condition.DisabledOnOs
+import org.junit.jupiter.api.condition.OS
 import org.junit.jupiter.api.assertThrows
+import kotlin.time.Duration.Companion.seconds
 import org.mockito.Answers
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
@@ -48,11 +57,10 @@ import org.mockito.kotlin.whenever
  * Tests the tool-window tab management behavior of [TerminalToolWindowTabsManager]:
  * tab creation, adding to the content manager, attach/detach, listeners and closing.
  *
- * The terminal session is never started here: with the
+ * Only the test of the Eel connector starts a terminal session. The other tests use the
  * [com.intellij.terminal.frontend.toolwindow.TerminalToolWindowTabBuilder.deferSessionStartUntilUiShown]
- * option the shell process is started only after the terminal component becomes showing, which never
- * happens in a headless test. So no real PTY process is spawned and mocking of the session manager
- * is not required for these scenarios.
+ * option: the shell process is started only after the terminal component becomes showing, which never
+ * happens in a headless test. So they spawn no real PTY process and need no mock of the session manager.
  */
 @TestApplication
 @Suppress("DEPRECATION")  // the deprecated Disposer.isDisposed is the simplest fit for these assertions
@@ -262,6 +270,40 @@ internal class TerminalToolWindowTabsManagerTest {
 
       // Null means "unspecified": the session then uses TerminalEmulatorType.default.
       assertThat(tab.processOptions.emulatorType).isNull()
+    }
+  }
+
+  @Test
+  fun `each new tab gets its own id of a persistent session`() = timeoutRunBlocking(context = Dispatchers.EDT) {
+    withTerminalToolWindow { _, manager, _ ->
+      val tabs = listOf(manager.createTestTab(name = "One"), manager.createTestTab(name = "Two"))
+
+      assertThat(tabs.map { it.processOptions.persistentSessionId }).doesNotContainNull().doesNotHaveDuplicates()
+    }
+  }
+
+  @Test
+  @DisabledOnOs(OS.WINDOWS)
+  @RegistryKey(key = "terminal.persistent.sessions", value = "true")
+  fun `in monolith, a started Ghostty tab with an id uses the Eel connector`() = timeoutRunBlocking(30.seconds, context = Dispatchers.EDT) {
+    withTerminalToolWindow { _, manager, _ ->
+      val tab = manager.createTabBuilder()
+        .shellCommand(listOf("/bin/sh", "-c", "read -r line"))
+        .processType(TerminalProcessType.NON_SHELL)
+        .emulatorType(TerminalEmulatorType.Ghostty)
+        .closeOnProcessTermination(false)
+        .requestFocus(false)
+        .deferSessionStartUntilUiShown(false)
+        .createTab()
+      val session = tab.view.sessionDeferred.await()
+
+      assertThat(tab.processOptions.persistentSessionId).isNotNull()
+      assertThat(TerminalSessionsManager.getInstance(project).isPersistentSession(session)).isFalse()
+
+      // Enter ends the process, so the test leaves no process.
+      session.getInputChannel().send(TerminalWriteBytesEvent("\r".encodeToByteArray()))
+      tab.view.sessionState.first { it == TerminalViewSessionState.Terminated }
+      manager.closeTab(tab)
     }
   }
 
