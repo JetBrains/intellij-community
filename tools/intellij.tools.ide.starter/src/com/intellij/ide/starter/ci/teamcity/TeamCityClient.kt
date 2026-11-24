@@ -18,6 +18,7 @@ import org.apache.http.HttpRequest
 import org.apache.http.auth.UsernamePasswordCredentials
 import org.apache.http.client.config.RequestConfig
 import org.apache.http.client.methods.HttpGet
+import org.apache.http.client.methods.HttpRequestBase
 import org.apache.http.impl.auth.BasicScheme
 import org.kodein.di.direct
 import org.kodein.di.instance
@@ -36,6 +37,10 @@ import kotlin.time.Duration.Companion.seconds
 fun <T : HttpRequest> T.withAuth(): T = this.apply {
   val teamCityCI by lazy { CIServer.instance.asTeamCity() }
 
+  if (this is HttpRequestBase) {
+    val builder = config?.let(RequestConfig::copy) ?: RequestConfig.custom()
+    config = builder.setRedirectsEnabled(false).build()
+  }
   addHeader(BasicScheme().authenticate(UsernamePasswordCredentials(teamCityCI.userName, teamCityCI.password), this, null))
 }
 
