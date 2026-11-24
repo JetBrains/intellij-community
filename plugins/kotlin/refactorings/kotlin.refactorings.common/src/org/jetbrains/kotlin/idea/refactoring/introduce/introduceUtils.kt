@@ -19,9 +19,9 @@ import org.jetbrains.kotlin.idea.base.psi.dropCurlyBracketsIfPossible
 import org.jetbrains.kotlin.idea.base.psi.unifier.KotlinPsiRange
 import org.jetbrains.kotlin.idea.base.resources.KotlinBundle
 import org.jetbrains.kotlin.idea.refactoring.chooseContainer.chooseContainerElementIfNecessary
+import org.jetbrains.kotlin.idea.refactoring.findElementsToExtract
 import org.jetbrains.kotlin.idea.refactoring.selectElement
 import org.jetbrains.kotlin.idea.util.ElementKind
-import org.jetbrains.kotlin.idea.util.findElements
 import org.jetbrains.kotlin.psi.KtBinaryExpression
 import org.jetbrains.kotlin.psi.KtBlockStringTemplateEntry
 import org.jetbrains.kotlin.psi.KtCallExpression
@@ -56,7 +56,6 @@ import org.jetbrains.kotlin.psi.psiUtil.getContentRange
 import org.jetbrains.kotlin.psi.psiUtil.getElementTextWithContext
 import org.jetbrains.kotlin.psi.psiUtil.getNonStrictParentOfType
 import org.jetbrains.kotlin.psi.psiUtil.getOutermostParentContainedIn
-import org.jetbrains.kotlin.psi.psiUtil.getParentOfTypeAndBranch
 import org.jetbrains.kotlin.psi.psiUtil.parentsWithSelf
 import org.jetbrains.kotlin.psi.psiUtil.siblings
 import org.jetbrains.kotlin.psi.psiUtil.startOffset
@@ -165,6 +164,18 @@ fun validateExpressionElements(elements: List<PsiElement>): String? {
     return null
 }
 
+/**
+ * The sibling of [targetContainer] to extract [elements] next to, or `null` when they are not contained in it.
+ *
+ * The editor-free part of [selectElementsWithTargetSibling], which reports `cannot.refactor.no.container` for `null`.
+ */
+fun targetSiblingInContainer(elements: List<PsiElement>, targetContainer: PsiElement): PsiElement? {
+    val physicalElements = elements.map { it.substringContextOrThis }
+    val parent = PsiTreeUtil.findCommonParent(physicalElements) ?: return null
+    if (parent == targetContainer) return physicalElements.first()
+    return parent.getOutermostParentContainedIn(targetContainer)
+}
+
 fun selectElementsWithTargetSibling(
     @NlsContexts.DialogTitle operationName: String,
     editor: Editor,
@@ -177,22 +188,13 @@ fun selectElementsWithTargetSibling(
     selection: ((elements: List<PsiElement>, commonParent: PsiElement) -> PsiElement?)? = null
 ) {
     fun onSelectionComplete(elements: List<PsiElement>, targetContainer: PsiElement) {
-        val physicalElements = elements.map { it.substringContextOrThis }
-        val parent = PsiTreeUtil.findCommonParent(physicalElements)
-            ?: throw AssertionError("Should have at least one parent: ${physicalElements.joinToString("\n")}")
-
-        if (parent == targetContainer) {
-            continuation(elements, physicalElements.first())
-            return
-        }
-
-        val outermostParent = parent.getOutermostParentContainedIn(targetContainer)
-        if (outermostParent == null) {
+        val targetSibling = targetSiblingInContainer(elements, targetContainer)
+        if (targetSibling == null) {
             showErrorHintByKey(file.project, editor, "cannot.refactor.no.container", operationName)
             return
         }
 
-        continuation(elements, outermostParent)
+        continuation(elements, targetSibling)
     }
 
     selectElementsWithTargetParent(
@@ -250,49 +252,44 @@ fun selectElementsWithTargetParent(
         }
     }
 
-    fun selectMultipleElements() {
-        val startOffset = editor.selectionModel.selectionStart
-        val endOffset = editor.selectionModel.selectionEnd
-
-        val elements = elementKinds.flatMap { findElements(file, startOffset, endOffset, it).toList() }
-        if (elements.isEmpty()) {
-            return when (elementKinds.singleOrNull()) {
-                ElementKind.EXPRESSION -> showErrorHintByKey("cannot.refactor.no.expression")
-                ElementKind.TYPE_ELEMENT -> showErrorHintByKey("cannot.refactor.no.type")
-                else -> showErrorHint(
-                    file.project,
-                    editor,
-                    KotlinBundle.message("text.refactoring.can.t.be.performed.on.the.selected.code.element"),
-                    title
-                )
-            }
-        }
-
-        selectTargetContainer(elements)
-    }
-
-    fun selectSingleElement() {
+    fun selectElements() {
         selectElement(editor, file, false, elementKinds) { expr ->
             if (expr != null) {
                 selectTargetContainer(listOf(expr))
-            } else {
-                if (!editor.selectionModel.hasSelection()) {
-                    if (elementKinds.singleOrNull() == ElementKind.EXPRESSION) {
-                        val elementAtCaret = file.findElementAt(editor.caretModel.offset)
-                        elementAtCaret?.getParentOfTypeAndBranch<KtProperty> { nameIdentifier }?.let {
-                            return@selectElement selectTargetContainer(listOf(it))
-                        }
-                    }
-
-                    editor.selectionModel.selectLineAtCaret()
-                }
-                selectMultipleElements()
+                return@selectElement
             }
+
+            val hadSelection = editor.selectionModel.hasSelection()
+            val range = when {
+                hadSelection -> TextRange(editor.selectionModel.selectionStart, editor.selectionModel.selectionEnd)
+                else -> TextRange.from(/* offset = */ editor.caretModel.offset, /* length = */ 0)
+            }
+
+            val elements = findElementsToExtract(file, range, elementKinds)
+            if (elements.isEmpty()) {
+                return@selectElement when (elementKinds.singleOrNull()) {
+                    ElementKind.EXPRESSION -> showErrorHintByKey("cannot.refactor.no.expression")
+                    ElementKind.TYPE_ELEMENT -> showErrorHintByKey("cannot.refactor.no.type")
+                    else -> showErrorHint(
+                        file.project,
+                        editor,
+                        KotlinBundle.message("text.refactoring.can.t.be.performed.on.the.selected.code.element"),
+                        title
+                    )
+                }
+            }
+
+            // the extraction reads the selection back - the warning balloon of the engine anchors on its start
+            if (!hadSelection) {
+                editor.selectionModel.setSelection(elements.first().startOffset, elements.last().endOffset)
+            }
+
+            selectTargetContainer(elements)
         }
     }
 
     editor.scrollingModel.scrollToCaret(ScrollType.MAKE_VISIBLE)
-    selectSingleElement()
+    selectElements()
 }
 
 fun KotlinPsiRange.getPhysicalTextRange(): TextRange {

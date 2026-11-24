@@ -10,6 +10,7 @@ import com.intellij.openapi.components.service
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.ui.popup.JBPopupListener
 import com.intellij.openapi.ui.popup.LightweightWindowEvent
+import com.intellij.openapi.util.TextRange
 import com.intellij.platform.backend.presentation.TargetPresentation
 import com.intellij.psi.PsiComment
 import com.intellij.psi.PsiElement
@@ -24,6 +25,7 @@ import org.jetbrains.kotlin.idea.codeinsight.utils.getExpressionShortText
 import org.jetbrains.kotlin.idea.refactoring.introduce.IntroduceRefactoringException
 import org.jetbrains.kotlin.idea.refactoring.introduce.KotlinIntroduceVariableService
 import org.jetbrains.kotlin.idea.util.ElementKind
+import org.jetbrains.kotlin.idea.util.findElements
 import org.jetbrains.kotlin.idea.util.application.isUnitTestMode
 import org.jetbrains.kotlin.kdoc.psi.api.KDoc
 import org.jetbrains.kotlin.lexer.KtTokens
@@ -40,6 +42,7 @@ import org.jetbrains.kotlin.psi.KtLiteralStringTemplateEntry
 import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.KtOperationExpression
 import org.jetbrains.kotlin.psi.KtParenthesizedExpression
+import org.jetbrains.kotlin.psi.KtProperty
 import org.jetbrains.kotlin.psi.KtPsiUtil
 import org.jetbrains.kotlin.psi.KtQualifiedExpression
 import org.jetbrains.kotlin.psi.KtStatementExpression
@@ -93,7 +96,7 @@ fun selectElement(
     }
 }
 
-fun findElementAtRange(
+private fun findElementAtRange(
     file: KtFile,
     selectionStart: Int,
     selectionEnd: Int,
@@ -127,6 +130,45 @@ fun findElementAtRange(
     return elementKinds.asSequence()
         .mapNotNull { service.findElement(file, adjustedStart, adjustedEnd, failOnEmptySuggestion, it) }
         .firstOrNull()
+}
+
+/**
+ * The single element [range] denotes, or `null`.
+ */
+fun findSingleElementToExtract(file: KtFile, range: TextRange, elementKinds: Collection<ElementKind>): PsiElement? = try {
+    when {
+        range.endOffset > file.textLength -> null
+        range.isEmpty -> elementKinds.firstNotNullOfOrNull { getSmartSelectSuggestions(file, range.startOffset, it).firstOrNull() }
+        else -> findElementAtRange(file, range.startOffset, range.endOffset, elementKinds, failOnEmptySuggestion = false)
+    }
+} catch (_: IntroduceRefactoringException) {
+    null
+}
+
+/**
+ * The elements to refactor when [findSingleElementToExtract] gave nothing
+ */
+fun findElementsToExtract(file: KtFile, range: TextRange, elementKinds: Collection<ElementKind>): List<PsiElement> {
+    if (range.endOffset > file.textLength) return emptyList()
+
+    fun elementsInRange(
+        file: KtFile,
+        startOffset: Int,
+        endOffset: Int,
+        elementKinds: Collection<ElementKind>
+    ): List<PsiElement> = elementKinds.flatMap { findElements(file, startOffset, endOffset, it).toList() }
+
+    if (!range.isEmpty) return elementsInRange(file, range.startOffset, range.endOffset, elementKinds)
+
+    if (elementKinds.singleOrNull() == ElementKind.EXPRESSION) {
+        file.findElementAt(range.startOffset)
+            ?.getParentOfTypeAndBranch<KtProperty> { nameIdentifier }
+            ?.let { return listOf(it) }
+    }
+
+    val document = file.fileDocument
+    val line = document.getLineNumber(range.startOffset)
+    return elementsInRange(file, document.getLineStartOffset(line), document.getLineEndOffset(line), elementKinds)
 }
 
 fun getSmartSelectSuggestions(

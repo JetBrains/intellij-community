@@ -19,6 +19,7 @@ import org.jetbrains.kotlin.idea.k2.refactoring.introduce.AbstractK2IntroduceFun
 import org.jetbrains.kotlin.idea.k2.refactoring.introduce.AbstractK2IntroduceParameterTest
 import org.jetbrains.kotlin.idea.k2.refactoring.introduce.AbstractK2IntroducePropertyTest
 import org.jetbrains.kotlin.idea.k2.refactoring.introduce.AbstractK2IntroduceTypeAliasTest
+import org.jetbrains.kotlin.idea.k2.refactoring.introduce.AbstractK2NonInteractiveExtractionTest
 import org.jetbrains.kotlin.idea.k2.refactoring.introduce.AbstractK2PsiUnifierTest
 import org.jetbrains.kotlin.idea.k2.refactoring.introduce.introduceVariable.AbstractK2IntroduceVariableTest
 import org.jetbrains.kotlin.idea.k2.refactoring.move.AbstractK2ChangePackageTest
@@ -186,6 +187,10 @@ internal fun MutableTWorkspace.generateK2RefactoringsTests() {
     testGroup("refactorings/kotlin.refactorings.tests.k2", category = EXTRACT_REFACTORING) {
         testClass<AbstractK2IntroduceFunctionTest>(junit5 = Junit5Suite()) {
             model("extractFunction", pattern = Patterns.KT_OR_KTS)
+        }
+
+        testClass<AbstractK2NonInteractiveExtractionTest>(junit5 = Junit5Suite()) {
+            model("nonInteractiveExtraction")
         }
 
         testClass<AbstractK2IntroduceTypeAliasTest>(junit5 = Junit5Suite()) {
