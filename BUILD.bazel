@@ -406,6 +406,9 @@ jvm_library(
         "//platform/platform-tests/debugger:debugger_test_lib",
         "//platform/platform-tests/wslPyEnv:wslPyEnv_test_lib",
         "//platform/platform-tests/wsl:wsl_test_lib",
+        "//plugins/gradle/backend:backend-tests_test_lib",
+        "//plugins/gradle/java/toml/tests:tests_test_lib",
+        "//platform/terminal/tests:tests_test_lib",
         "//xml/tests/js:js_test_lib",
     ],
     deps = [
