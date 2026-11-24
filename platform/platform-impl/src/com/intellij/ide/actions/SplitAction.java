@@ -42,15 +42,7 @@ public abstract class SplitAction extends AnAction implements DumbAware, ActionR
 
     VirtualFile file = window.getContextFile();
     if (!closeSource && file != null && FileEditorManagerImpl.forbidSplitFor(file)) {
-      FileEditorSplitCopy copy = FileEditorSplitCopy.create(window.getManager().getProject(), file);
-      if (copy != null) {
-        try {
-          window.split(orientation, true, copy.getFile(), true);
-        }
-        finally {
-          copy.releaseIfUnopened();
-        }
-      }
+      FileEditorSplitCopy.open(window.getManager().getProject(), file, copy -> window.split(orientation, true, copy, true));
       return;
     }
 
