@@ -268,6 +268,17 @@ internal class GitConfigTest {
   }
 
   @Test
+  fun `test remote with name that starts with dash is ignored`(): Unit = with(context) {
+    addRemote("git@github.com:foo/bar.git")
+    Executor.append(".git/config", """
+      [remote "--upload-pack=touch pwned"]
+      	url = git@github.com:foo/evil.git
+    """.trimIndent())
+
+    assertSingleRemoteInConfig()
+  }
+
+  @Test
   fun `test empty url section`(): Unit = with(context) {
     addRemote("test:group/bar.git")
     Executor.append(".git/config", """

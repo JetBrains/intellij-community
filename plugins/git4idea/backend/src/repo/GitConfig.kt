@@ -72,7 +72,16 @@ class GitConfig private constructor(
     GitRemote(remote.name, urls, pushUrls, remote.fetchSpecs, remote.pushSpec)
 
   private fun mapConfiguredRemotes(transform: (Remote) -> GitRemote) =
-    remotes.asSequence().filter { it.urls.isNotEmpty() }.map(transform).toSet()
+    remotes.asSequence().filter { it.urls.isNotEmpty() && isSafeRemoteName(it.name) }.map(transform).toSet()
+
+  /**
+   * Git can read a remote name that starts with `-` as an option, such as `--upload-pack=<command>`.
+   */
+  private fun isSafeRemoteName(name: String): Boolean {
+    if (!name.startsWith('-')) return true
+    LOG.warn("Ignoring remote with the name that starts with '-': $name")
+    return false
+  }
 
   private fun List<UrlSubstitution>.convertToSortedList(): List<UrlSubstitution> =
     asSequence().distinctBy { it.prefix }.sortedByDescending { it.prefix.length }.toList()
