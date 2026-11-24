@@ -37,7 +37,7 @@ import kotlin.time.TimeSource
  * Not thread-safe.
  */
 internal class GhosttyTerminalEmulatorHolder(
-  /** The holder owns the emulator and closes it. */
+  /** A new emulator, or an emulator from a snapshot. The holder owns it and closes it. */
   private val emulator: TerminalEmulator,
   configuration: GhosttyEmulatorConfiguration,
   private val shellIntegrationController: TerminalShellIntegrationController,
@@ -118,9 +118,14 @@ internal class GhosttyTerminalEmulatorHolder(
         .onFailure { LOG.warn("Failed to set the terminfo name '$name'", it) }
     }
 
-    // No resize: the emulator got the geometry at its creation.
+    // A new emulator has the grid of the configuration, and an emulator from a snapshot has the grid of the snapshot.
+    // A resize to the same grid ends a synchronized-output block, so resize only to another grid.
+    if (emulator.size != configuration.geometry.gridSize) {
+      emulator.resize(configuration.geometry)
+    }
     configuration.defaultCursorShape?.let(::applyDefaultCursorShape)
-    configuration.colorScheme?.let(::applyColorScheme)
+    // No mode 2031 report: a new emulator cannot have the mode on, and the program of a restored emulator has the colors.
+    configuration.colorScheme?.let { applyColorScheme(it, sendReport = false) }
   }
 
   fun write(text: String) {
@@ -135,7 +140,7 @@ internal class GhosttyTerminalEmulatorHolder(
   }
 
   fun setColorScheme(colorScheme: TerminalColorSchemeDto) {
-    applyColorScheme(colorScheme)
+    applyColorScheme(colorScheme, sendReport = true)
     configuration = configuration.copy(colorScheme = colorScheme)
   }
 
@@ -215,12 +220,12 @@ internal class GhosttyTerminalEmulatorHolder(
     emulator.close()
   }
 
-  private fun applyColorScheme(colorScheme: TerminalColorSchemeDto) {
+  private fun applyColorScheme(colorScheme: TerminalColorSchemeDto, sendReport: Boolean) {
     emulator.setDefaultForegroundColor(colorScheme.foreground.toEmulatorColor())
     emulator.setDefaultBackgroundColor(colorScheme.background.toEmulatorColor())
     emulator.setDefaultAnsiColors(colorScheme.ansiColors.map { it.toEmulatorColor() })
     // Last, because it can send the color scheme report (mode 2031), after which the program queries the new colors.
-    emulator.setColorScheme(if (colorScheme.isDark) ColorScheme.DARK else ColorScheme.LIGHT)
+    emulator.setColorScheme(if (colorScheme.isDark) ColorScheme.DARK else ColorScheme.LIGHT, sendReport)
   }
 
   private fun applyDefaultCursorShape(cursorShape: CursorShapeDto) {

@@ -62,6 +62,9 @@ class TerminalEmulatorOutputProjector(private val emulator: TerminalEmulator) {
   // The active screen as the last buildContentUpdate call reported it; null before the first call.
   private var lastScreen: ScreenSnapshot? = null
 
+  // False until the first update of the primary screen, which reads the whole history (see rangeAfterHistory).
+  private var primaryScreenReported = false
+
   /**
    * True, while the history is replaced by the active screen alone: exact tracking was lost, and reading the
    * retained scrollback is deferred until the output stops. See [rangeAfterHistory].
@@ -120,7 +123,8 @@ class TerminalEmulatorOutputProjector(private val emulator: TerminalEmulator) {
    *
    * [historyMark] returns `null` when the history it counts from was evicted or erased (`CSI 3 J`, what `clear`
    * sends). Every retained row is then new to the model, so the update reads them all from row 0 and resets
-   * [screenTop] to zero.
+   * [screenTop] to zero. The first update of the primary screen does the same: an emulator from a snapshot starts
+   * with history that [historyMark] does not count. For a new emulator, this reads the rows that the mark counts.
    *
    * One rule limits the cost of both reads: more than [HISTORY_REPLACE_LINES] rows cost more to read than the content
    * is worth. Then [isHistoryReplaced] defers the scrollback read until the output stops, and the update reports the
@@ -135,8 +139,9 @@ class TerminalEmulatorOutputProjector(private val emulator: TerminalEmulator) {
   private fun rangeAfterHistory(scrollbackRows: Int, size: TerminalSize): UpdateRange {
     val endRow = scrollbackRows + size.rows
     // finalizedLineCount() also picks up rows a resize (reflow) finalized, or un-finalized, without a write;
-    // null means the history it counts from was evicted or erased.
-    val finalizedSinceLastEmit = historyMark.finalizedLineCount()
+    // null means the history it counts from was evicted or erased. The first update reads as null too.
+    val finalizedSinceLastEmit = if (primaryScreenReported) historyMark.finalizedLineCount() else null
+    primaryScreenReported = true
     historyMark.reset()
 
     // Nothing at all scrolled since the last update.
@@ -155,7 +160,7 @@ class TerminalEmulatorOutputProjector(private val emulator: TerminalEmulator) {
         isHistoryReplaced = true
         UpdateRange(scrollbackRows, endRow, 0L)
       }
-      // The mark lost track: every retained row is new to the model.
+      // The first update, or the mark lost track: every retained row is new to the model.
       finalizedSinceLastEmit == null -> UpdateRange(0, endRow, 0L)
       // A resize recovered rows from scrollback onto the screen instead of finalizing new ones: nothing new
       // to read from scrollback, but the anchor has to move back by however many logical lines that was.

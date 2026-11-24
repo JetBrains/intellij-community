@@ -14,6 +14,7 @@ import com.intellij.terminal.emulator.TerminalEmulator
 import com.intellij.terminal.emulator.TerminalGridGeometry
 import com.intellij.terminal.emulator.TerminalListener
 import com.intellij.terminal.emulator.createTerminalEmulator
+import com.intellij.terminal.emulator.restoreTerminalEmulator
 import com.intellij.terminal.frontend.session.ObservableTtyConnector
 import com.intellij.terminal.frontend.session.TerminalShellIntegrationController
 import com.intellij.terminal.frontend.session.addWorkingDirectoryListener
@@ -72,7 +73,8 @@ import kotlin.time.Duration.Companion.milliseconds
  * session's emulator is [TerminalEmulatorType.Ghostty].
  * The [GhosttyTerminalEmulatorHolder] owns the emulator, its projection and its encoders.
  *
- * - a read loop feeds the process output ([TerminalProcessConnector.output]) to [TerminalEmulator.write];
+ * - a read loop feeds the process output ([TerminalProcessConnector.output]) to [TerminalEmulator.write].
+ *   A [TerminalProcessOutput.Snapshot] replaces the holder with a holder over the restored emulator;
  * - the emulator's grid + scrollback + modes are projected into the
  *   [TerminalOutputEvent] model (content / cursor / state) by
  *   [TerminalEmulatorOutputProjector] and pushed to [getOutputFlow] on a fixed cadence
@@ -112,7 +114,7 @@ class GhosttyTerminalSession internal constructor(
   initialConfiguration: GhosttyEmulatorConfiguration,
   initialWorkingDirectory: EelPath?,
   private val shellIntegrationController: TerminalShellIntegrationController,
-  settings: JBTerminalSystemSettingsProviderBase,
+  private val settings: JBTerminalSystemSettingsProviderBase,
   override val coroutineScope: CoroutineScope,
 ) : TerminalSession {
 
@@ -130,7 +132,8 @@ class GhosttyTerminalSession internal constructor(
    */
   private val emitLock = ReentrantLock()
 
-  private val holder = GhosttyTerminalEmulatorHolder(
+  // Guarded by emulatorLock. A snapshot replaces it (see onSnapshot).
+  private var holder = GhosttyTerminalEmulatorHolder(
     createTerminalEmulator(initialConfiguration.geometry, initialConfiguration.maxScrollbackBytes),
     initialConfiguration,
     shellIntegrationController,
@@ -202,6 +205,7 @@ class GhosttyTerminalSession internal constructor(
         connector.output.collect { output ->
           when (output) {
             is TerminalProcessOutput.Text -> onText(output.text)
+            is TerminalProcessOutput.Snapshot -> onSnapshot(output.bytes)
           }
         }
       }
@@ -302,6 +306,42 @@ class GhosttyTerminalSession internal constructor(
         // It is empty in the regular case.
         batches = holder.takeBatches()
         responses = holder.takeResponses()
+      }
+      emitBatches(batches)
+    }
+    flushResponses(responses)
+  }
+
+  /**
+   * Replaces [holder] with a holder over the emulator that [snapshot] restores, with the configuration of the previous holder.
+   * The first projection of the new holder replaces the whole output. If the decode fails, the previous holder stays.
+   */
+  private fun onSnapshot(snapshot: ByteArray) {
+    val cellSize = emulatorLock.withLock { holder.configuration.geometry.cellSize }
+    // Outside the locks: the decode of a long history takes some milliseconds, and the EDT waits for emulatorLock.
+    val restored = try {
+      restoreTerminalEmulator(snapshot, cellSize)
+    }
+    catch (t: Throwable) {
+      rethrowControlFlowException(t)
+      LOG.warn("Failed to restore the terminal emulator from a snapshot of ${snapshot.size} bytes", t)
+      return
+    }
+    var responses: List<ByteArray> = emptyList()
+    emitLock.withLock {
+      var batches: List<List<TerminalOutputEvent>> = emptyList()
+      emulatorLock.withLock {
+        if (disposed) {
+          restored.close()
+          return
+        }
+        val previous = holder
+        holder = GhosttyTerminalEmulatorHolder(restored, previous.configuration, shellIntegrationController, settings)
+        // The batches of the previous holder are earlier deltas. The first projection of the new holder follows them.
+        batches = previous.takeBatches()
+        // The new holder can have the size report of its resize.
+        responses = previous.takeResponses() + holder.takeResponses()
+        previous.close()
       }
       emitBatches(batches)
     }
