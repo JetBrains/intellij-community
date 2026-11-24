@@ -23,8 +23,10 @@ Do not use `com.intellij.openapi.projectRoots.Sdk` to represent a Python interpr
 `com.intellij.python.sdk.backend.PythonInterpreter`. Do not use `Sdk` as a parameter, a property, a return type or
 a local value. `Sdk` is a legacy API, and it will be removed from PyCharm.
 
-* If platform code gives you an `Sdk`, convert it immediately with `Sdk.pythonInterpreterResult`. Then use only the
-  `PythonInterpreter`.
+* Take the interpreter from the Python project, with `PyProject.getInterpreter`. A caller that cannot suspend uses
+  `PyProject.getInterpreterIfReady`.
+* Only where platform code gives you an `Sdk`, convert it immediately with `Project.findPythonInterpreter(Sdk)`. A
+  caller that cannot suspend uses `Project.findPythonInterpreterIfReady(Sdk)`. Then use only the `PythonInterpreter`.
 * `PythonInterpreter` is a sealed class. To check the kind (`NativePythonInterpreter` or `TargetPythonInterpreter`),
   use an exhaustive `when`.
 * If you change code that takes an `Sdk`, change it to take a `PythonInterpreter`.

@@ -6,10 +6,8 @@ import com.intellij.openapi.application.WriteAction
 import com.intellij.openapi.diagnostic.fileLogger
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.projectRoots.Sdk
-import com.intellij.util.concurrency.annotations.RequiresBackgroundThread
 import com.jetbrains.python.module.PyModuleService
 import org.jetbrains.annotations.ApiStatus
-import com.intellij.python.sdk.backend.pythonInterpreterResult
 
 /**
  * Writes the SDK of [interpreter] to this module as an older build reads it. This build never reads the value back: it reads the
@@ -21,17 +19,13 @@ import com.intellij.python.sdk.backend.pythonInterpreterResult
  * Must be called under [withSdkConfigurationLock] to prevent concurrent Module/SDK changes.
  */
 @ApiStatus.Internal
-@RequiresBackgroundThread(generateAssertion = false)
 fun Module.writePythonInterpreter(interpreter: PythonInterpreter?) {
   writePythonSdk(interpreter?.sdk)
 }
 
 /** [writePythonInterpreter] with the SDK of the interpreter, for the test support that holds only an SDK. */
-@RequiresBackgroundThread(generateAssertion = false)
 internal fun Module.writePythonSdk(newSdk: Sdk?) {
   thisLogger.info("Setting PythonSDK $newSdk to module $this")
-  // Detects the environment again, so the interpreter of the new SDK shows its current version.
-  newSdk?.pythonInterpreterResult(project, forceRefresh = true)
   // The daemon restarts when the snapshot holds the new interpreter. See EvoPyProjectModel.
   ApplicationManager.getApplication().invokeAndWait {
     WriteAction.runAndWait<Throwable> {

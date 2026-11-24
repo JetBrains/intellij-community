@@ -28,8 +28,6 @@ import com.jetbrains.python.sdk.PythonSdkAdditionalData
 import com.jetbrains.python.sdk.add.v2.PathHolder
 import com.jetbrains.python.sdk.legacy.PythonSdkUtil
 import com.jetbrains.python.sdk.writePythonSdk
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.TestOnly
 import java.nio.file.Path
@@ -163,13 +161,13 @@ fun Module.setPythonSdkForTests(sdk: Sdk?) {
   val prevSdk = PythonSdkUtil.readStoredPythonSdk(this)
   if (isInterpreterLibraryFlowEnabled()) {
     val ownerDir = asPyProjectCandidate()?.contentRoots?.minByOrNull { it.url }?.toNioPathOrNull()
-    val key = if (sdk != null && ownerDir != null) blockingForTests { PythonInterpreterRegistry.getInstance(project).putTestSdk(sdk, ownerDir) } else null
+    val key = if (sdk != null && ownerDir != null) project.blockingForTests { PythonInterpreterRegistry.getInstance(project).putTestSdk(sdk, ownerDir) } else null
     writeInterpreterLibraryEntryForTests(key)
   }
   else {
-    blockingForTests { withContext(Dispatchers.IO) { writePythonSdk(sdk) } }
+    writePythonSdk(sdk)
   }
-  val (previous, current) = blockingForTests {
+  val (previous, current) = project.blockingForTests {
     prevSdk?.pythonInterpreterResultAsync(project)?.successOrNull to sdk?.pythonInterpreterResultAsync(project)?.successOrNull
   }
   notifyPythonInterpreterChanged(previous, current)
@@ -205,7 +203,7 @@ fun Module.writeInterpreterEntryForTests(key: PythonInterpreterKey, version: Str
 /** Writes the interpreter library entry of [key] to this module, or removes the entry for a `null` [key]. */
 private fun Module.writeInterpreterLibraryEntryForTests(key: PythonInterpreterKey?) {
   val name = key?.let { PyInterpreterLibraryName.of(checkNotNull(project.interpreterOwnerProjectDir), it) }
-  blockingForTests {
+  project.blockingForTests {
     project.workspaceModel.update("Set the Python interpreter of $name for a test") { storage ->
       val module = findModuleEntity(storage) ?: return@update
       if (module.dependencies.pyInterpreterDependency == null && name == null) return@update
@@ -219,16 +217,16 @@ private fun Module.writeInterpreterLibraryEntryForTests(key: PythonInterpreterKe
 @ApiStatus.Internal
 fun Module.removeTestSdk(sdk: Sdk) {
   if (isDisposed || project.isDisposed) return
-  blockingForTests { PythonInterpreterRegistry.getInstance(project).store.removeSdkForTests(sdk) }
+  project.blockingForTests { PythonInterpreterRegistry.getInstance(project).store.removeSdkForTests(sdk) }
 }
 
 /**
  * Runs [action] and waits for it, on any thread. On the EDT it waits under a modal progress, which keeps the EDT
  * running, so [action] can take a write action there.
  */
-private fun <T> Module.blockingForTests(action: suspend () -> T): T =
+private fun <T> Project.blockingForTests(action: suspend () -> T): T =
   if (ApplicationManager.getApplication().isDispatchThread) {
-    runWithModalProgressBlocking(project, "") { action() }
+    runWithModalProgressBlocking(this, "") { action() }
   }
   else {
     runBlockingMaybeCancellable { action() }
@@ -247,13 +245,13 @@ fun PythonInterpreterRegistry.describeForTests(): String = store.describeForTest
 suspend fun Sdk.buildInterpreterForTests(project: Project, forceRefresh: Boolean = false): PyResult<PythonInterpreter> =
   pythonInterpreterResultAsync(project, forceRefresh)
 
-/** [buildInterpreterForTests] for a test that cannot suspend. */
+/** [buildInterpreterForTests] for a test that cannot suspend, on any thread. */
 @TestOnly
-@RequiresBackgroundThread(generateAssertion = false)
-fun Sdk.buildInterpreterForTestsBlocking(project: Project): PyResult<PythonInterpreter> = pythonInterpreterResult(project)
+fun Sdk.buildInterpreterForTestsBlocking(project: Project): PyResult<PythonInterpreter> =
+  project.blockingForTests { buildInterpreterForTests(project) }
 
 /** [buildInterpreterForTestsBlocking] for a Java test. It throws [InvalidSdkException] when the SDK names no interpreter. */
 @TestOnly
-@RequiresBackgroundThread(generateAssertion = false)
 @Throws(InvalidSdkException::class)
-fun Sdk.buildInterpreterOrThrowForTests(project: Project): PythonInterpreter = pythonInterpreterOrThrow(project)
+fun Sdk.buildInterpreterOrThrowForTests(project: Project): PythonInterpreter =
+  buildInterpreterForTestsBlocking(project).getOr { throw InvalidSdkException(it.error.message) }

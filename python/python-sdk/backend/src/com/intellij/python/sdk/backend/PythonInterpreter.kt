@@ -9,15 +9,12 @@ import com.intellij.python.sdk.backend.impl.cachedPythonEnvironmentResult
 import com.intellij.python.sdk.backend.impl.enrichLocalPythonSdkWithHomeInfo
 import com.intellij.python.sdk.common.PyEnvId
 import com.intellij.python.sdk.common.PyInterpreterRef
-import com.intellij.util.concurrency.annotations.RequiresReadLockAbsence
 import com.intellij.util.PathMappingSettings
 import com.intellij.util.concurrency.annotations.RequiresBackgroundThread
-import com.intellij.util.concurrency.annotations.RequiresBlockingContext
 import com.jetbrains.python.PythonBinary
 import com.jetbrains.python.PythonHomePath
 import com.jetbrains.python.errorProcessing.PyResult
 import com.jetbrains.python.remote.PyRemotePathMapper
-import com.jetbrains.python.sdk.InvalidSdkException
 import com.jetbrains.python.sdk.PythonSdkAdditionalData
 import com.jetbrains.python.sdk.add.v2.FileSystem
 import com.jetbrains.python.sdk.add.v2.FileSystemFactory
@@ -47,7 +44,7 @@ import java.nio.file.Path
  *
  * Only a native interpreter has a detected [PythonEnvironment], see [NativePythonInterpreter.environmentResult].
  *
- * Only this module builds one, with [Sdk.pythonInterpreterResult]: the registry, see [PythonInterpreterRegistry], and the
+ * Only this module builds one, with [Sdk.pythonInterpreterResultAsync]: the registry, see [PythonInterpreterRegistry], and the
  * test support, see `buildInterpreterForTests`. Ask [getPythonInfo] what the interpreter is, and why it cannot be used
  * when it cannot.
  */
@@ -169,25 +166,7 @@ class TargetPythonInterpreter internal constructor(
   override val ref: PyInterpreterRef = PyInterpreterRef(PyInterpreterRef.Mode.Target(targetId), env)
 }
 
-/**
- * The interpreter of this SDK in [project]. The SDK data gives its ref and the PyProject directory it belongs to, see
- * [interpreterRefOf] and [projectDirOf]. A native interpreter also gets its [PythonEnvironment] detected.
- *
- * A failure when this SDK names no interpreter: it is not a Python SDK, it has no home path, it has no owner directory,
- * or it is a target SDK without a target configuration. The registry adopts an SDK without an owner directory, see
- * [PythonInterpreterRegistry.register]. The user can only recreate any other such SDK.
- *
- * Triggers file I/O on the calling thread via the underlying detector; must not be called on EDT.
- *
- * @param forceRefresh re-detect even if a cached result already exists.
- */
-@RequiresBackgroundThread
-@RequiresReadLockAbsence
-@RequiresBlockingContext
-internal fun Sdk.pythonInterpreterResult(project: Project, forceRefresh: Boolean = false): PyResult<PythonInterpreter> =
-  buildPythonInterpreter(project, forceRefresh)
-
-/** The body of [pythonInterpreterResult]. It does file I/O, so it runs on a background thread. */
+/** The body of [pythonInterpreterResultAsync]. It does file I/O, so it runs on a background thread. */
 @RequiresBackgroundThread(generateAssertion = false)
 private fun Sdk.buildPythonInterpreter(project: Project, forceRefresh: Boolean): PyResult<PythonInterpreter> {
   val data = sdkAdditionalData as? PythonSdkAdditionalData
@@ -249,7 +228,12 @@ internal suspend fun Sdk.pythonInterpreterOfKey(
 }
 
 /**
- * [Sdk.pythonInterpreterResult] for a caller that can suspend.
+ * The interpreter of this SDK in [project]. The SDK data gives its ref and the PyProject directory it belongs to, see
+ * [interpreterRefOf] and [projectDirOf]. A native interpreter also gets its [PythonEnvironment] detected.
+ *
+ * A failure when this SDK names no interpreter: it is not a Python SDK, it has no home path, it has no owner directory,
+ * or it is a target SDK without a target configuration. The registry adopts an SDK without an owner directory, see
+ * [PythonInterpreterRegistry.register]. The user can only recreate any other such SDK.
  *
  * The detection runs on [Dispatchers.IO] and caches its result per SDK, so only the first call pays for the file
  * reads. It takes no lock and never touches the EDT.
@@ -278,15 +262,3 @@ suspend fun PythonInterpreter.toFileSystem(): FileSystem<*> = when (this) {
 @ApiStatus.Internal
 suspend fun PythonInterpreter.createMapper(console: PathMappingSettings): PyRemotePathMapper =
   withContext(Dispatchers.IO) { toFileSystem().createMapper(project, console, sdk) }
-
-/**
- * [Sdk.pythonInterpreterResult] for a Java caller that reports a broken SDK as an [InvalidSdkException], with the message
- * of the failure.
- */
-@RequiresBackgroundThread
-@RequiresReadLockAbsence
-@RequiresBlockingContext
-@Throws(InvalidSdkException::class)
-internal fun Sdk.pythonInterpreterOrThrow(project: Project, forceRefresh: Boolean = false): PythonInterpreter =
-  pythonInterpreterResult(project, forceRefresh).getOr { throw InvalidSdkException(it.error.message) }
-
