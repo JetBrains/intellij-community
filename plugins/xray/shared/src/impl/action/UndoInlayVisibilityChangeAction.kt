@@ -11,18 +11,17 @@ import com.intellij.xray.shared.impl.service.XRayStageStore
 internal class UndoInlayVisibilityChangeAction(
   document: Document,
   val project: Project,
-  val key: InlayHintSettingsKey,
-  val stage: InlayHintStage,
-  val previousStage: InlayHintStage,
+  val stages: Map<InlayHintSettingsKey, InlayHintStage>,
+  val previousStages: Map<InlayHintSettingsKey, InlayHintStage>,
 ) :
   BasicUndoableAction(document) {
   override fun undo() {
     val store = XRayStageStore.getInstanceOrNull() ?: return
-    store.setStage(key, previousStage)
+    previousStages.forEach { (key, stage) -> store.setStage(key, stage) }
   }
 
   override fun redo() {
     val store = XRayStageStore.getInstanceOrNull() ?: return
-    store.setStage(key, stage)
+    stages.forEach { (key, stage) -> store.setStage(key, stage) }
   }
 }

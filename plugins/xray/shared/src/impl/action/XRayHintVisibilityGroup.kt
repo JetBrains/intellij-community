@@ -25,8 +25,8 @@ import com.intellij.xray.shared.api.InlayHintStage
 import com.intellij.xray.shared.api.XRayBundle
 import com.intellij.xray.shared.api.stageVisibilitySummary
 import com.intellij.xray.shared.impl.platform.XRAY_OPTION_ID_PAYLOAD
-import com.intellij.xray.shared.impl.platform.hasOptions
 import com.intellij.xray.shared.impl.service.XRayStageStore
+import com.intellij.xray.shared.impl.service.stageWrites
 import org.jetbrains.annotations.ApiStatus
 
 @ApiStatus.Internal
@@ -51,17 +51,15 @@ class XRayHintVisibilityGroup(
       val project = e.project ?: return
       val store = XRayStageStore.getInstanceOrNull() ?: return
 
-      val previousStage = store.getStage(key)
-
       val editor = e.getData(CommonDataKeys.EDITOR)
 
       if (editor == null) {
-        store.setStage(key, stage)
+        stageWrites(key, stage, store::findStage).forEach { (writtenKey, writtenStage) -> store.setStage(writtenKey, writtenStage) }
         InlayHintsRefresher.refreshAll(project, "X-Ray mode: stages changed")
         return
       }
 
-      applyStageChange(editor, key, stage, previousStage) {
+      applyStageChange(editor, key, stage) {
         showSettingsFor(project, key)
       }
     }
@@ -77,10 +75,9 @@ class XRayHintVisibilityGroup(
       null -> {
         val providerId = event.getData(PROVIDER_ID) ?: return null
         val optionId = event.getData(INLAY_PAYLOADS)?.get(XRAY_OPTION_ID_PAYLOAD).asSafely<StringInlayActionPayload>()?.text
-        if (optionId == null && hasOptions(providerId)) return null
         DeclarativeInlayHintSettingsKey(providerId, optionId)
       }
-      is DeclarativeInlayHintSettingsKey -> key.takeUnless { (val providerId, val optionId) -> optionId == null && hasOptions(providerId) }
+      is DeclarativeInlayHintSettingsKey -> key
       is LegacyInlayHintSettingsKey -> key.copy(language = key.language ?: language)
       is CodeVisionInlayHintSettingsKey -> key
       is ParameterHintSettingsKey -> if (key.optionId == null) null else key

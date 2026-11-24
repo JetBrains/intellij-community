@@ -44,14 +44,11 @@ internal class XRayCodeVisionEntryExtraActionContributor : CodeVisionEntryExtraA
   ): Boolean {
 
     val project = editor.project ?: return false
-    val store = XRayStageStore.getInstanceOrNull() ?: return false
     val key = CodeVisionInlayHintSettingsKey(groupId = groupId)
 
     if (actionId.startsWith(XRAY_STAGE_PREFIX)) {
       val stage = InlayHintStage.valueOf(actionId.removePrefix(XRAY_STAGE_PREFIX))
-      val previousStage = store.getStage(key)
-
-      return applyStageChange(editor, key, stage, previousStage) {
+      return applyStageChange(editor, key, stage) {
         showSettingsFor(project, key)
       }
     }

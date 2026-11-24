@@ -14,6 +14,7 @@ import com.intellij.xray.shared.api.InlayHintStage
 import com.intellij.xray.shared.api.XRayBundle
 import com.intellij.xray.shared.api.stageName
 import com.intellij.xray.shared.impl.service.XRayStageStore
+import com.intellij.xray.shared.impl.service.stageWrites
 import org.jetbrains.annotations.ApiStatus
 
 @ApiStatus.Internal
@@ -33,7 +34,6 @@ fun applyStageChange(
   editor: Editor,
   key: InlayHintSettingsKey,
   stage: InlayHintStage,
-  previousStage: InlayHintStage,
   inlaySettingsDisplay: () -> Boolean,
 ): Boolean {
 
@@ -41,10 +41,12 @@ fun applyStageChange(
   val store = XRayStageStore.getInstanceOrNull() ?: return false
 
   CommandProcessor.getInstance().executeCommand(project, {
-    store.setStage(key, stage)
+    val writes = stageWrites(key, stage, store::findStage)
+    val previousStages = writes.mapValues { (writtenKey, _) -> store.getStage(writtenKey) }
+    writes.forEach { (writtenKey, writtenStage) -> store.setStage(writtenKey, writtenStage) }
 
     UndoManager.getInstance(project).undoableActionPerformed(
-      UndoInlayVisibilityChangeAction(editor.document, project, key, stage, previousStage)
+      UndoInlayVisibilityChangeAction(editor.document, project, writes, previousStages)
     )
 
     if (stage == InlayHintStage.DISABLED) {

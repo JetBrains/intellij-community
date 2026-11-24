@@ -47,6 +47,7 @@ import com.intellij.xray.shared.api.InlayHintStage
 import com.intellij.xray.shared.api.XRayBundle
 import com.intellij.xray.shared.api.stageName
 import com.intellij.xray.shared.impl.service.XRayStageStore
+import com.intellij.xray.shared.impl.service.stageWrites
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.Nls
 import java.awt.BorderLayout
@@ -245,6 +246,22 @@ internal class XRayInlaySettingsPanel(val project: Project) : JPanel(BorderLayou
     }
   }
 
+  private fun setPendingStage(key: InlayHintSettingsKey, stage: InlayHintStage) {
+    val store = XRayStageStore.getInstanceOrNull()
+    val writes = if (store == null) mapOf(key to stage) else stageWrites(key, stage) { pendingStages[it] ?: store.findStage(it) }
+    pendingStages.putAll(writes)
+
+    val model = tree.model as DefaultTreeModel
+    for (node in (model.root as DefaultMutableTreeNode).depthFirstEnumeration()) {
+      val xRayNode = node as? XRayTreeNode ?: continue
+      val writtenKey = (xRayNode.stageKey as? StageKey.LeafSettingsKey)?.key ?: continue
+      if (writtenKey == key) continue
+      val writtenStage = writes[writtenKey] ?: continue
+      xRayNode.stage = writtenStage
+      model.nodeChanged(xRayNode)
+    }
+  }
+
   private fun propagateStage(treeNode: CheckedTreeNode, stage: InlayHintStage) {
 
     (treeNode as? XRayTreeNode)?.let {
@@ -263,7 +280,7 @@ internal class XRayInlaySettingsPanel(val project: Project) : JPanel(BorderLayou
       is InlayProviderSettingsModel -> {
         val key = item.settingsKey(null)
         if (key != null) {
-          pendingStages[key] = stage
+          setPendingStage(key, stage)
         }
         (tree.model as DefaultTreeModel).nodeChanged(treeNode)
       }
@@ -272,7 +289,7 @@ internal class XRayInlaySettingsPanel(val project: Project) : JPanel(BorderLayou
         val model = parent.userObject as InlayProviderSettingsModel
         val key = model.settingsKey(item)
         if (key != null) {
-          pendingStages[key] = stage
+          setPendingStage(key, stage)
         }
         (tree.model as DefaultTreeModel).nodeChanged(treeNode)
       }
@@ -349,7 +366,7 @@ internal class XRayInlaySettingsPanel(val project: Project) : JPanel(BorderLayou
         if (key != null && store != null) {
           val storeStage: (InlayHintStage) -> Unit =
             if (item.isMergedNode) { stage -> propagateStage(treeNode, stage) }
-            else { stage -> pendingStages[key] = stage }
+            else { stage -> setPendingStage(key, stage) }
           val onChanged: () -> Unit = if (item.isMergedNode) ({ }) else ({ item.onChangeListener?.settingsChanged() })
           addStageControl(treeNode, { pendingStages[key] ?: store.getStage(key) }, storeStage, onChanged)
         }
@@ -376,7 +393,7 @@ internal class XRayInlaySettingsPanel(val project: Project) : JPanel(BorderLayou
         if (key != null && store != null) {
           addStageControl(treeNode,
                           { pendingStages[key] ?: store.getStage(key) },
-                          { stage -> pendingStages[key] = stage },
+                          { stage -> setPendingStage(key, stage) },
                           { model.onChangeListener?.settingsChanged() })
         }
 

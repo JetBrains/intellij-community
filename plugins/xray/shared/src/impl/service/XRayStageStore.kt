@@ -19,6 +19,7 @@ import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.util.JDOMUtil
 import com.intellij.xray.shared.api.InlayHintStage
 import com.intellij.xray.shared.api.XRayStageListener
+import com.intellij.xray.shared.impl.platform.optionIdsOf
 import org.jetbrains.annotations.ApiStatus
 import kotlin.collections.set
 
@@ -41,6 +42,34 @@ fun keyOf(key: InlayHintSettingsKey): String {
     is DeclarativeInlayHintSettingsKey -> "DECLARATIVE|${key.providerId}|${key.optionId.orEmpty()}"
     is ParameterHintSettingsKey -> "PARAMETER_HINT|${key.language.id}|${key.optionId.orEmpty()}"
   }
+}
+
+@ApiStatus.Internal
+fun stageWrites(
+  key: InlayHintSettingsKey,
+  stage: InlayHintStage,
+  currentStage: (InlayHintSettingsKey) -> InlayHintStage?,
+): Map<InlayHintSettingsKey, InlayHintStage> {
+  if (key !is DeclarativeInlayHintSettingsKey) return mapOf(key to stage)
+
+  val writes = linkedMapOf<InlayHintSettingsKey, InlayHintStage>(key to stage)
+  if (key.optionId != null) {
+    val providerKey = DeclarativeInlayHintSettingsKey(key.providerId, null)
+    val providerStage = currentStage(providerKey)
+    if (providerStage != null && providerStage.visibilityRank < stage.visibilityRank) {
+      writes[providerKey] = stage
+    }
+  }
+  else {
+    for (optionId in optionIdsOf(key.providerId)) {
+      val optionKey = DeclarativeInlayHintSettingsKey(key.providerId, optionId)
+      val optionStage = currentStage(optionKey) ?: continue
+      if (optionStage.visibilityRank > stage.visibilityRank) {
+        writes[optionKey] = stage
+      }
+    }
+  }
+  return writes
 }
 
 @Service(Service.Level.APP)
