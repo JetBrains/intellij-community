@@ -54,7 +54,7 @@ import kotlin.time.Duration.Companion.seconds
 
 @Suppress("IO_FILE_USAGE")
 object KotlinArtifactsDownloader {
-    internal const val USE_BUILD_TOOLS_API_REGISTRY_KEY: String = "kotlin.jps.use.build.tools.api"
+    const val USE_BUILD_TOOLS_API_REGISTRY_KEY: String = "kotlin.jps.use.build.tools.api"
 
     /**
      * @return whether JPS builds use the Kotlin JPS builder that the IDE bundles. It compiles through the Build Tools API

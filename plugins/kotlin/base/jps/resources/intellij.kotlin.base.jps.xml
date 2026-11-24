@@ -29,6 +29,7 @@
             key="kotlin.jps.plugin.group.name"
     />
     <buildProcess.parametersProvider implementation="org.jetbrains.kotlin.idea.jps.KotlinJpsBuildProcessParametersProvider"/>
+    <postStartupActivity implementation="org.jetbrains.kotlin.idea.jps.KotlinJpsBuildProcessParametersRegistryListener"/>
     <compiler.task execute="BEFORE" implementation="org.jetbrains.kotlin.idea.jps.SetupKotlinJpsPluginBeforeCompileTask"/>
     <!-- Workspace Model -->
     <registryKey key="kotlin.jps.instrument.bytecode"

@@ -105,8 +105,8 @@ class KotlinJpsBuildProcessParametersProvider(private val project: Project) : Bu
     }
 
     override fun getVMArguments(): List<String> =
-        if (Registry.`is`("kotlin.jps.instrument.bytecode", false))
-            listOf("-Dkotlin.jps.instrument.bytecode=true")
+        if (Registry.`is`(INSTRUMENT_BYTECODE_REGISTRY_KEY, false))
+            listOf("-D$INSTRUMENT_BYTECODE_REGISTRY_KEY=true")
         else
             emptyList()
 
@@ -154,5 +154,9 @@ class KotlinJpsBuildProcessParametersProvider(private val project: Project) : Bu
             val cause = e.cause
             error("Unable to download required Kotlin JPS plugin version $version: ${cause?.message ?: "unknown error"}")
         }
+    }
+
+    companion object {
+        const val INSTRUMENT_BYTECODE_REGISTRY_KEY: String = "kotlin.jps.instrument.bytecode"
     }
 }
