@@ -742,8 +742,6 @@
                  description="Use 'GIT_OPTIONAL_LOCKS' env variable to avoid taking unnecessary locks in git. Ex: to avoid 'git status' to interfere with 'git rebase' process in terminal."/>
     <registryKey key="git.stop.fsmonitor.on.project.close" defaultValue="true"
                  description="Stop Git fsmonitor daemons when a project closes." restartRequired="false"/>
-    <registryKey key="git.merge.conflicts.toolwindow" defaultValue="false"
-                 description="Show dedicated toolwindow for git merge conflicts"/>
     <registryKey key="git.update.project.info.as.log" defaultValue="true"
                  description="If enabled, Update Project for Git is followed by the list of commits, instead of the list of updated files."/>
     <registryKey key="git.enable.stage.line.status.tracker" defaultValue="true"
@@ -1046,13 +1044,6 @@
     <postStartupActivity implementation="git4idea.commit.GitMergeCommitMessageActivity"/>
     <vcs.defaultCommitMessagePolicy implementation="git4idea.commit.GitMergeCommitMessagePolicy"/>
 
-    <changesViewContent tabName="Git Conflicts"
-                        className="git4idea.conflicts.GitConflictsToolWindowManager$ContentProvider"
-                        predicateClassName="git4idea.conflicts.GitConflictsToolWindowManager$ContentPredicate"
-                        preloaderClassName="git4idea.conflicts.GitConflictsToolWindowManager$ContentPreloader"
-                        displayNameSupplierClassName="git4idea.conflicts.GitConflictsToolWindowManager$DisplayNameSupplier"
-                        isInCommitToolWindow="true"/>
-
     <registryKey os="windows" key="git.version.check.minutes" defaultValue="1"
                  restartRequired="true"
                  description="Amount of time in minutes to check new Git version after IDE inactivity.\n
@@ -1147,14 +1138,8 @@
     <listener class="git4idea.repo.GitFsMonitorProjectCloseListener"
               topic="com.intellij.openapi.project.ProjectCloseListener"
               activeInHeadlessMode="false" activeInTestMode="false"/>
-    <listener class="git4idea.conflicts.GitConflictsToolWindowManager$MyStagingAreaListener"
-              topic="git4idea.status.GitStagingAreaHolder$StagingAreaListener"
-              activeInHeadlessMode="false"/>
     <listener class="git4idea.conflicts.MergeConflictResolveUtil$MyStagingAreaListener"
               topic="git4idea.status.GitStagingAreaHolder$StagingAreaListener"
-              activeInHeadlessMode="false"/>
-    <listener class="git4idea.conflicts.GitConflictsToolWindowManager$MyRepositoryListener"
-              topic="com.intellij.dvcs.repo.VcsRepositoryMappingListener"
               activeInHeadlessMode="false"/>
     <listener class="git4idea.ui.branch.GitBranchWidget$Listener"
               topic="com.intellij.dvcs.repo.VcsRepositoryMappingListener"

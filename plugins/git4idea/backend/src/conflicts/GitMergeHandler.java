@@ -24,7 +24,6 @@ import git4idea.repo.GitConflict.Status;
 import git4idea.repo.GitRepository;
 import git4idea.repo.GitRepositoryManager;
 import git4idea.status.GitStagingAreaHolder;
-import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -32,7 +31,6 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 
-import static java.util.Collections.emptyList;
 import static java.util.Collections.singletonList;
 
 public class GitMergeHandler {
@@ -44,10 +42,6 @@ public class GitMergeHandler {
   public GitMergeHandler(@NotNull Project project, @NotNull MergeDialogCustomizer mergeDialogCustomizer) {
     myProject = project;
     myDialogCustomizer = mergeDialogCustomizer;
-  }
-
-  public @Nls @NotNull String loadMergeDescription() {
-    return myDialogCustomizer.getMultipleFileMergeDescription(emptyList());
   }
 
   public boolean canResolveConflict(@NotNull GitConflict conflict) {

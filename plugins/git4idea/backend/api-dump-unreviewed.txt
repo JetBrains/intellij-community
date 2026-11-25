@@ -1987,23 +1987,13 @@ a:git4idea.config.gpg.Value
 - f:reload(kotlin.coroutines.Continuation):java.lang.Object
 - f:tryLoad(kotlin.coroutines.Continuation):java.lang.Object
 - f:tryReload(kotlin.coroutines.Continuation):java.lang.Object
-f:git4idea.conflicts.GitConflictsToolWindowManager
-- sf:CONFLICTS:java.lang.String
-- <init>():V
 f:git4idea.conflicts.GitConflictsUtil
 - sf:INSTANCE:git4idea.conflicts.GitConflictsUtil
-f:git4idea.conflicts.GitConflictsView
-- com.intellij.openapi.Disposable
-- <init>(com.intellij.openapi.project.Project,com.intellij.openapi.vcs.merge.MergeDialogCustomizer):V
-- dispose():V
-- f:getComponent():javax.swing.JComponent
-- f:getPreferredFocusableComponent():javax.swing.JComponent
 c:git4idea.conflicts.GitMergeHandler
 - <init>(com.intellij.openapi.project.Project,com.intellij.openapi.vcs.merge.MergeDialogCustomizer):V
 - acceptOneVersion(java.util.Collection,java.util.Collection,Z):V
 - canResolveConflict(git4idea.repo.GitConflict):Z
 - s:groupConflictsByRoot(java.util.Collection):com.intellij.util.containers.MultiMap
-- loadMergeDescription():java.lang.String
 - resolveConflict(git4idea.repo.GitConflict,com.intellij.openapi.vfs.VirtualFile,Z):git4idea.conflicts.GitMergeHandler$Resolver
 f:git4idea.conflicts.GitMergeHandler$Resolver
 - addListener(com.intellij.diff.merge.MergeCallback$Listener,com.intellij.openapi.Disposable):V
