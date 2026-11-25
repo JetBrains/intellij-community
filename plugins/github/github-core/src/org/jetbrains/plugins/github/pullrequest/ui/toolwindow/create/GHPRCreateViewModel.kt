@@ -4,7 +4,6 @@ package org.jetbrains.plugins.github.pullrequest.ui.toolwindow.create
 import com.intellij.collaboration.async.collectScoped
 import com.intellij.collaboration.async.computationStateFlow
 import com.intellij.collaboration.async.extensionListFlow
-import com.intellij.collaboration.async.launchNow
 import com.intellij.collaboration.async.mapNullableScoped
 import com.intellij.collaboration.async.mapState
 import com.intellij.collaboration.async.stateInNow
@@ -274,12 +273,12 @@ internal class GHPRCreateViewModelImpl(
   override var remoteBranchNameCallback: NewBranchNameCallback? = null
 
   init {
-    cs.launchNow {
+    cs.launch {
       val template = templateLoadingState.mapNotNull { it.result }.map { it.getOrNull() }.first()
       descriptionText.value = template.orEmpty()
     }
 
-    autoTitleJob = cs.launchNow {
+    autoTitleJob = cs.launch {
       branchesWithProgress.collectScoped {
         val headBranch = it.branches.headBranch ?: return@collectScoped
         it.commitsRequest.collectScoped { commitsRequest ->
@@ -288,7 +287,7 @@ internal class GHPRCreateViewModelImpl(
       }
     }
 
-    cs.launchNow {
+    cs.launch {
       changesVm.flatMapLatest {
         it?.getOrNull()?.commitChangesVm ?: flowOf(null)
       }.flatMapLatest {
@@ -304,7 +303,7 @@ internal class GHPRCreateViewModelImpl(
       }
     }
 
-    cs.launchNow {
+    cs.launch {
       diffVm.handleSelection {
         val change = it?.selectedItem ?: return@handleSelection
         val changesVm = changesVm.value?.getOrNull()
@@ -534,7 +533,7 @@ internal class GHPRCreateViewModelImpl(
       val baseBranch = branches.baseBranch ?: return
       val headBranch = branches.headBranch ?: return
 
-      cs.launchNow {
+      cs.launch {
         repository.infoStateIn(this).distinctUntilChangedBy {
           it.remoteBranchesWithHashes[baseBranch] to
             when (headBranch) {

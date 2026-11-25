@@ -3,7 +3,6 @@ package org.jetbrains.plugins.github.pullrequest.ui.diff
 
 import com.intellij.collaboration.async.MappingScopedItemsContainer
 import com.intellij.collaboration.async.flatMapLatestEach
-import com.intellij.collaboration.async.launchNow
 import com.intellij.collaboration.async.mapState
 import com.intellij.collaboration.async.stateInNow
 import com.intellij.collaboration.ui.codereview.diff.DiffLineLocation
@@ -20,6 +19,7 @@ import com.intellij.vcsUtil.VcsFileUtil.relativePath
 import git4idea.changes.GitTextFilePatchWithHistory
 import git4idea.repo.GitRepository
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
@@ -104,7 +104,7 @@ internal class GHPRDiffReviewViewModelImpl(
     newCommentsContainer.mappedState
 
   init {
-    cs.launchNow {
+    cs.launch {
       threadsVms.newComments.collect {
         val commentForChange = it.filter { it.position.value.change == change }
         newCommentsContainer.update(commentForChange)
@@ -116,7 +116,7 @@ internal class GHPRDiffReviewViewModelImpl(
     val position = GHPRReviewCommentPosition(change, location)
     val sharedVm = threadsVms.requestNewComment(position)
     if (focus) {
-      cs.launchNow {
+      cs.launch(start = CoroutineStart.UNDISPATCHED) {
         newCommentsContainer.addIfAbsent(sharedVm).requestFocus()
       }
     }

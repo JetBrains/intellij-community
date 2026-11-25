@@ -1,7 +1,6 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.github.pullrequest.ui.emoji
 
-import com.intellij.collaboration.async.launchNow
 import com.intellij.collaboration.async.stateInNow
 import com.intellij.collaboration.ui.icon.IconsProvider
 import com.intellij.platform.util.coroutines.childScope
@@ -36,7 +35,7 @@ internal class GHReactionViewModelImpl(
   private val reactionsState = MutableStateFlow(reactionsFlow.value)
 
   init {
-    cs.launchNow {
+    cs.launch {
       reactionsFlow.collect(reactionsState)
     }
   }

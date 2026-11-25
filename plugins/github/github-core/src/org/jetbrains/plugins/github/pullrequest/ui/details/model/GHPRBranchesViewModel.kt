@@ -2,7 +2,6 @@
 package org.jetbrains.plugins.github.pullrequest.ui.details.model
 
 import com.intellij.collaboration.async.childScope
-import com.intellij.collaboration.async.launchNow
 import com.intellij.collaboration.async.mapState
 import com.intellij.collaboration.async.withInitial
 import com.intellij.collaboration.ui.codereview.details.model.CodeReviewBranches
@@ -128,7 +127,7 @@ class GHPRBranchesViewModel internal constructor(
   }
 
   override fun showBranches() {
-    cs.launchNow {
+    cs.launch {
       val source = sourceBranch.value
       val target = targetBranch.value
       _showBranchesRequests.emit(CodeReviewBranches(source, target))

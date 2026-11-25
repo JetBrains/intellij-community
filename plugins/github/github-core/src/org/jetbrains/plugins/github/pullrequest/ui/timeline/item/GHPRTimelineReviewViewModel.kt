@@ -1,7 +1,6 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.github.pullrequest.ui.timeline.item
 
-import com.intellij.collaboration.async.launchNow
 import com.intellij.collaboration.async.mapDataToModel
 import com.intellij.collaboration.async.mapState
 import com.intellij.collaboration.async.transformConsecutiveSuccesses
@@ -25,6 +24,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import org.jetbrains.plugins.github.api.data.GHActor
 import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReview
 import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewState
@@ -120,7 +120,7 @@ internal class UpdateableGHPRTimelineReviewViewModel internal constructor(
 
   private fun CoroutineScope.createThread(data: GHPRReviewThread): UpdateableGHPRTimelineThreadViewModel {
     val threadVm = UpdateableGHPRTimelineThreadViewModel(project, this, dataContext, dataProvider, viewModelWithTextCompletion, data)
-    launchNow {
+    launch {
       threadVm.showDiffRequests.collect(showDiffRequests)
     }
     return threadVm

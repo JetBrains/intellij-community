@@ -2,7 +2,6 @@
 package org.jetbrains.plugins.github.pullrequest.ui.details.model
 
 import com.intellij.collaboration.async.childScope
-import com.intellij.collaboration.async.launchNow
 import com.intellij.collaboration.async.mapState
 import com.intellij.collaboration.async.modelFlow
 import com.intellij.collaboration.async.modelState
@@ -20,6 +19,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.launch
 import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequest
 import org.jetbrains.plugins.github.pullrequest.GHPRStatisticsCollector
 import org.jetbrains.plugins.github.pullrequest.data.GHPRMergeabilityState
@@ -77,7 +77,7 @@ class GHPRStatusViewModelImpl(
   override val showJobsDetailsRequests: SharedFlow<List<CodeReviewCIJob>> = _showJobsDetailsRequests
 
   override fun showJobsDetails() {
-    cs.launchNow {
+    cs.launch {
       val jobs = mergeabilityState.filterNotNull().first().ciJobs
       _showJobsDetailsRequests.emit(jobs)
       GHPRStatisticsCollector.logDetailsChecksOpened(project)

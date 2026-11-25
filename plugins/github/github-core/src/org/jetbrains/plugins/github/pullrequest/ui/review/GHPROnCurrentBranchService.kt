@@ -1,7 +1,6 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.github.pullrequest.ui.review
 
-import com.intellij.collaboration.async.launchNow
 import com.intellij.collaboration.ui.CollaborationToolsUIUtil
 import com.intellij.icons.AllIcons
 import com.intellij.openapi.actionSystem.ActionUpdateThread
@@ -33,6 +32,7 @@ import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withContext
 import org.jetbrains.plugins.github.GithubIcons
@@ -161,7 +161,7 @@ class GHPROnCurrentBranchService(private val project: Project, parentCs: Corouti
   }
 
   private fun GHPRBranchWidgetViewModel.showUpdateErrorsIn(cs: CoroutineScope) {
-    cs.launchNow {
+    cs.launch {
       updateErrors.collect {
         withContext(Dispatchers.EDT) {
           GithubNotifications.showError(project,

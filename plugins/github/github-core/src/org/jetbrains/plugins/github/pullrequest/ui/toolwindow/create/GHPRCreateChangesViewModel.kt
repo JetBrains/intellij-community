@@ -2,7 +2,6 @@
 package org.jetbrains.plugins.github.pullrequest.ui.toolwindow.create
 
 import com.intellij.collaboration.async.computationStateFlow
-import com.intellij.collaboration.async.launchNow
 import com.intellij.collaboration.async.mapScoped
 import com.intellij.collaboration.async.mapState
 import com.intellij.collaboration.async.stateInNow
@@ -20,6 +19,7 @@ import com.intellij.vcs.log.VcsCommitMetadata
 import git4idea.GitBranch
 import git4idea.GitRemoteBranch
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -83,7 +83,7 @@ class GHPRCreateChangesViewModel internal constructor(
 
     private fun CoroutineScope.createChangesVm(commit: VcsCommitMetadata?, changes: Collection<RefComparisonChange>) =
       GHPRCreateChangeListViewModel(this, commit, changes.toList()).also { vm ->
-        launchNow {
+        launch(start = CoroutineStart.UNDISPATCHED) {
           changeSelectionRequests.collect {
             vm.selectChange(it)
           }

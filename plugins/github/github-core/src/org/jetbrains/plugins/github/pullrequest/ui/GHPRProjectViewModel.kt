@@ -3,7 +3,6 @@ package org.jetbrains.plugins.github.pullrequest.ui
 
 import com.intellij.collaboration.async.childScope
 import com.intellij.collaboration.async.combineState
-import com.intellij.collaboration.async.launchNow
 import com.intellij.collaboration.async.mapScoped
 import com.intellij.collaboration.async.mapState
 import com.intellij.collaboration.util.URIUtil
@@ -72,7 +71,7 @@ class GHPRProjectViewModel(private val project: Project, parentCs: CoroutineScop
 
   val selectorVm: GHRepositoryAndAccountSelectorViewModel by lazy {
     val vm = GHRepositoryAndAccountSelectorViewModel(cs, repositoriesManager, accountManager, project.service(), ::connect)
-    cs.launchNow {
+    cs.launch {
       combine(repositoriesManager.knownRepositoriesState, connectionManager.connectionState, ::Pair).collectLatest { (repos, connection) ->
         if (connection != null) {
           return@collectLatest
@@ -89,7 +88,7 @@ class GHPRProjectViewModel(private val project: Project, parentCs: CoroutineScop
     }
 
     //TODO: only do when UI is showing
-    cs.launchNow {
+    cs.launch {
       combine(singleRepoAndAccountState, connectionManager.connectionState, ::Pair).collect { (repoAndAccount, connection) ->
         // Skip once connected, else a later re-emission would reconnect and cancel in-flight work.
         if (repoAndAccount != null && connection == null) {

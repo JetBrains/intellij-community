@@ -1,7 +1,6 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.github.pullrequest
 
-import com.intellij.collaboration.async.launchNow
 import com.intellij.collaboration.async.mapScoped
 import com.intellij.collaboration.async.withInitial
 import com.intellij.collaboration.ui.codereview.list.ReviewListViewModel
@@ -31,6 +30,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.plugins.github.api.data.GHUser
 import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestShort
@@ -98,13 +98,13 @@ class GHPRListViewModel internal constructor(
   val hasUpdates: StateFlow<Boolean?> = hasUpdatesState.asStateFlow()
 
   init {
-    cs.launchNow {
+    cs.launch {
       interactionStateService.updateSignal.collectLatest {
         checkIsSeenMarkers(loadedData.value)
       }
     }
 
-    cs.launchNow {
+    cs.launch {
       loadedData.combine(isLoading) { l, r -> l to r }.collectLatest { (items, isLoading) ->
         if (!isLoading) {
           checkIsSeenMarkers(items)
