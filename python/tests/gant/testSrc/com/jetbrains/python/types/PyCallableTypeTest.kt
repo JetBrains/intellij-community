@@ -4446,6 +4446,49 @@ class PyCallableTypeTest : PyCodeInsightTestCase() {
       """.trimIndent())
 
     @Test
+    @TestFor(issues = ["PY-94475"])
+    fun `concatenate with an ellipsis against parameters`() = test("""
+      from typing import Callable, Concatenate, Protocol
+
+      class PositionalFirst(Protocol):
+          def __call__(self, a: int, /, *args, **kwargs) -> None: ...
+
+      class KeywordFirst(Protocol):
+          def __call__(self, a: int, *args, **kwargs) -> None: ...
+
+      class StrFirst(Protocol):
+          def __call__(self, a: str, /, *args, **kwargs) -> None: ...
+
+      class NoParameters(Protocol):
+          def __call__(self) -> None: ...
+
+      def f(c: Callable[Concatenate[int, ...], None]) -> None:
+          p1: PositionalFirst = c
+          p2: KeywordFirst = c # WARNING Expected type 'KeywordFirst', got '(Concatenate(int, ...)) -> None' instead
+          p3: StrFirst = c # WARNING Expected type 'StrFirst', got '(Concatenate(int, ...)) -> None' instead
+          p4: NoParameters = c # WARNING Expected type 'NoParameters', got '(Concatenate(int, ...)) -> None' instead
+          p5: Callable[[int, str], None] = c
+          p6: Callable[[str], None] = c # WARNING Expected type '(str) -> None', got '(Concatenate(int, ...)) -> None' instead
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-94475"])
+    fun `concatenate alias specialized with an ellipsis keeps its prefix`() = test("""
+      from typing import Callable, Concatenate, ParamSpec, TypeAlias
+
+      P = ParamSpec("P")
+
+      CallbackWithInt: TypeAlias = Callable[Concatenate[int, P], str]
+
+      def g(takes_str: Callable[[str], str], takes_int_str: Callable[[int, str], str], takes_nothing: Callable[[], str]) -> None:
+          f1: CallbackWithInt[...] = takes_str # WARNING Expected type '(Concatenate(int, ...)) -> str', got '(str) -> str' instead
+          f2: CallbackWithInt[...] = takes_int_str
+          f3: CallbackWithInt[...] = takes_nothing # WARNING Expected type '(Concatenate(int, ...)) -> str', got '() -> str' instead
+          expr = f2
+      #   └ TYPE (Concatenate(int, ...)) -> str
+      """.trimIndent())
+
+    @Test
     @TestFor(issues = ["PY-50405"])
     fun `concatenate prefix of an assigned callable`() = test("""
       from typing import Callable, Concatenate

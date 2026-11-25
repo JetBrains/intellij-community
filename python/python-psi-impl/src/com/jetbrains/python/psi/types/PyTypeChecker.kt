@@ -1119,8 +1119,49 @@ object PyTypeChecker {
     context: MatchContext,
   ): Boolean {
     if (actual == null) return true
+    if (actual is PyConcatenateType) return matchConcatenateAgainstParameters(expectedParameters.parameters, actual, context)
     if (actual !is PyCallableParameterListType) return false
     return match(expectedParameters, actual, context)
+  }
+
+  /**
+   * Matches the actual parameters `Concatenate[X1, ..., Xn, ...]` against [expectedParameters].
+   * A call through the expected callable must pass the first n arguments by position, so each one needs a positional-only
+   * parameter of [expectedParameters], or `*args`, of a type that the prefix type accepts. The `...` takes the other
+   * arguments. A `ParamSpec` in place of the `...` is not matched against a parameter list.
+   */
+  private fun matchConcatenateAgainstParameters(
+    expectedParameters: List<PyCallableParameter>,
+    actual: PyConcatenateType,
+    context: MatchContext,
+  ): Boolean {
+    if (actual.paramSpec != null) return false
+    val parameters = ParamHelper.unpackPositionalContainerParameters(expectedParameters, context.context)
+    val positionOnlySeparatorIndex = parameters.indexOfFirst { it.isPositionOnlySeparator }
+    var index = 0
+    for (prefixType in actual.firstTypes) {
+      while (parameters.getOrNull(index)?.isPositionOnlySeparator == true) {
+        index++
+      }
+      val parameter = parameters.getOrNull(index) ?: return false
+      val parameterType = parameter.getArgumentType(context.context)
+      if (parameter.isPositionalContainer && parameterType is PyPositionalVariadicType) {
+        // A `*args: *Ts` takes positional arguments of the types that solve `Ts`
+        continue
+      }
+      if (!parameter.isPositionalContainer) {
+        val isPositionOnly = index < positionOnlySeparatorIndex || parameter.name == null ||
+                             parameter.protectionLevel == ProtectionLevel.PRIVATE
+        if (!isPositionOnly || parameter.isKeywordOnlySeparator || parameter.isKeywordContainer) {
+          return false
+        }
+        index++
+      }
+      if (!matchParameterType(parameterType, prefixType, context).getOrDefault(true)) {
+        return false
+      }
+    }
+    return true
   }
 
   /** Whether [composite] is too wide for a per-member breakdown. See [maxBreakdownMembers]. */
@@ -3226,7 +3267,7 @@ object PyTypeChecker {
         val firstParamTypeSubs = concatenateType.firstTypes.flatMap {
           flattenUnpackedTuple(clone(it))
         }
-        if (concatenateType.paramSpec == null) return PyAnyType.unknown
+        if (concatenateType.paramSpec == null) return PyConcatenateType(firstParamTypeSubs, null)
         val paramSpecSubs = when (val it = clone<PyType?>(concatenateType.paramSpec)) {
           is PyCallableParameterVariadicType -> it
           else if it.isUnknown -> null
@@ -3246,6 +3287,8 @@ object PyTypeChecker {
               paramSpecSubs.paramSpec
             )
           }
+          // An unknown `ParamSpec`, such as the `...` of `Alias[...]`, keeps the prefix
+          null -> PyConcatenateType(firstParamTypeSubs, null)
           else -> PyAnyType.unknown
         }
       }
