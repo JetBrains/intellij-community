@@ -70,7 +70,7 @@ internal open class MoveEditorToOppositeTabGroupAction(
   override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.BGT
 
   private fun isEnabled(project: Project, vFile: VirtualFile, window: EditorWindow): Boolean {
-    if (!closeSource && !FileEditorSplitCopy.isSplitAvailable(project, vFile)) {
+    if (!closeSource && !FileEditorManagerImpl.canOpenInSplit(FileEditorManagerEx.getInstanceEx(project), vFile, allowSplitCopy = true)) {
       return false
     }
     return window.getSiblings().size == 1
