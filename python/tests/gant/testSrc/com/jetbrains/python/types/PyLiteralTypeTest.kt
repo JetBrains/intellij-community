@@ -307,6 +307,18 @@ class PyLiteralTypeTest : PyCodeInsightTestCase() {
       #│     ^^^^^^^^^ ERROR Unresolved reference 'undefined'
       #└ TYPE Literal[1, 2, "foo", 5] | None
       """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-94473"])
+    fun `bool is assignable to the union of its two literals`() = test("""
+      from typing import Literal
+
+      def f(b: bool, o: bool | None) -> None:
+          x: Literal[True, False] = b
+          y: Literal[True, False] | None = o
+          z: Literal[True] = b # WARNING Expected type 'Literal[True]', got 'bool' instead
+          w: Literal[True, 1] = b # WARNING Expected type 'Literal[True, 1]', got 'bool' instead
+      """.trimIndent())
   }
 
   @Nested
@@ -545,6 +557,15 @@ class PyLiteralTypeTest : PyCodeInsightTestCase() {
 
   @Nested
   inner class LiteralNarrowingViaMembership {
+    @Test
+    @TestFor(issues = ["PY-94473"])
+    fun `optional bool outside both bool literals is None`() = test("""
+      def f(a: bool | None):
+          if a not in (True, False):
+              expr = a
+      #       └ TYPE None
+      """.trimIndent())
+
     @Test
     fun `narrow int by membership in tuple`() = test("""
       def f(a: int):
