@@ -7,6 +7,7 @@ package com.intellij.openapi.fileEditor.impl
 
 import com.intellij.codeInsight.intention.preview.IntentionPreviewUtils
 import com.intellij.codeWithMe.ClientId
+import com.intellij.codeWithMe.ClientId.Companion.isLocal
 import com.intellij.codeWithMe.asContextElement
 import com.intellij.diagnostic.PerformanceWatcher
 import com.intellij.featureStatistics.fusCollectors.FileEditorCollector
@@ -2432,21 +2433,15 @@ open class FileEditorManagerImpl(
     return scope
   }
 
-  override fun disposeComposite(composite: EditorComposite) {
-    if (!ClientId.isCurrentlyUnderLocalId) {
+  /** Closes the tabs of [composite] when its loading ended with no editors. */
+  @RequiresEdt
+  internal fun closeUnavailableComposite(composite: EditorComposite) {
+    if (!composite.clientId.isLocal) {
       clientFileEditorManager?.removeComposite(composite)
       return
     }
 
-    openedCompositeEntries.removeIf { it.composite == composite }
-    composite.selectedEditorWithProvider.value?.fileEditor?.deselectNotify()
-    splitters.onDisposeComposite(composite)
-
-    for ((fileEditor, provider) in composite.allEditorsWithProviders.asReversed()) {
-      fileEditor.removePropertyChangeListener(editorPropertyChangeListener)
-      provider.disposeEditor(fileEditor)
-    }
-    Disposer.dispose(composite)
+    closeBlocking(EditorCloseRequest.Composites(listOf(composite), EditorClosePurpose.UNAVAILABLE, moveFocus = false))
   }
 
   /**

@@ -305,10 +305,12 @@ open class EditorComposite internal constructor(
     coroutineScope.launch {
       // listen for preview status change to update file tooltip, skip the first value as it is the initial value
       isPreviewFlow.drop(1).collect {
-        FileEditorManagerEx.getInstanceEx(project).updateFileName(file)
+        projectManager()?.updateFileName(file)
       }
     }
   }
+
+  private fun projectManager(): FileEditorManagerImpl? = FileEditorManager.getInstance(project) as? FileEditorManagerImpl
 
   private suspend fun collectModelUntilEditorsPublished(model: Flow<EditorCompositeModel>, visibleInStatusBar: Boolean) = supervisorScope {
     val pipe = if (model is DocumentPreparedEditorModel) {
@@ -351,14 +353,7 @@ open class EditorComposite internal constructor(
       if (isAvailable() || isDisposed() || project.isDisposed) {
         return@withContext
       }
-      if (clientId.isLocal) {
-        val manager = FileEditorManagerEx.getInstanceEx(project)
-        val window = manager.windows.firstOrNull { it.getComposite(file) === this@EditorComposite } ?: return@withContext
-        manager.closeFile(file, window)
-      }
-      else {
-        ClientFileEditorManager.getCurrentInstance(project).removeComposite(this@EditorComposite)
-      }
+      projectManager()?.closeUnavailableComposite(this@EditorComposite)
     }
   }
 
