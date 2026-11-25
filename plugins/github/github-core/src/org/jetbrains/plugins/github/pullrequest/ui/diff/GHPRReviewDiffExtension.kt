@@ -5,7 +5,6 @@ import com.intellij.collaboration.async.collectScoped
 import com.intellij.collaboration.async.combineStateIn
 import com.intellij.collaboration.async.flatMapLatestEach
 import com.intellij.collaboration.async.mapState
-import com.intellij.collaboration.async.mapStateInNow
 import com.intellij.collaboration.async.mapStatefulToStateful
 import com.intellij.collaboration.async.stateInNow
 import com.intellij.collaboration.ui.codereview.diff.DiffLineLocation
@@ -265,7 +264,7 @@ private class DiffEditorModel(
     override val range: StateFlow<LineRange?> = vm.position.mapState { it.location.toLineRange(locationToLine) }
     override val line: StateFlow<Int?> = range.mapState { it?.end }
     override val isVisible: StateFlow<Boolean> = MutableStateFlow(true)
-    override val adjustmentDisabledReason = vm.text.mapStateInNow(cs) {
+    override val adjustmentDisabledReason = vm.text.mapState(cs) {
       if (GHSuggestedChange.containsSuggestedChange(it)) {
         AdjustmentDisabledReason.SUGGESTED_CHANGE
       }

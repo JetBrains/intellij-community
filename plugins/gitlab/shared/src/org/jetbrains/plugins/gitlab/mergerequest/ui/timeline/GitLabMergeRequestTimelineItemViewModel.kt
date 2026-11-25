@@ -2,7 +2,7 @@
 package org.jetbrains.plugins.gitlab.mergerequest.ui.timeline
 
 import com.intellij.collaboration.async.childScope
-import com.intellij.collaboration.async.mapStateInNow
+import com.intellij.collaboration.async.mapState
 import com.intellij.collaboration.async.modelState
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.project.Project
@@ -136,7 +136,7 @@ sealed interface GitLabMergeRequestTimelineItemViewModel {
     override val reactionsVm: GitLabReactionsViewModel? = null
 
     override val body: StateFlow<String> = note.body
-    override val bodyHtml: StateFlow<String> = body.mapStateInNow(cs) {
+    override val bodyHtml: StateFlow<String> = body.mapState(cs) {
       htmlConverter.convertToHtml(it)
     }
 

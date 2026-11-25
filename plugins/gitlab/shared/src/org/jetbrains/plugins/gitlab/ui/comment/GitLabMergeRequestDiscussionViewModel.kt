@@ -5,7 +5,6 @@ import com.intellij.collaboration.async.childScope
 import com.intellij.collaboration.async.combineStateIn
 import com.intellij.collaboration.async.mapScoped
 import com.intellij.collaboration.async.mapState
-import com.intellij.collaboration.async.mapStateInNow
 import com.intellij.collaboration.async.mapStatefulToStateful
 import com.intellij.collaboration.async.stateInNow
 import com.intellij.collaboration.ui.FocusableViewModel
@@ -155,7 +154,7 @@ class GitLabMergeRequestStandaloneDraftNoteViewModelBase internal constructor(
   override val reactionsVm: GitLabReactionsViewModel? = null
 
   override val body: StateFlow<String> = note.body
-  override val bodyHtml: StateFlow<String> = body.mapStateInNow(cs) {
+  override val bodyHtml: StateFlow<String> = body.mapState(cs) {
     htmlConverter.convertToHtml(it)
   }
 

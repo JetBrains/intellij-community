@@ -2,7 +2,6 @@
 package org.jetbrains.plugins.gitlab.ui.comment
 
 import com.intellij.collaboration.async.mapState
-import com.intellij.collaboration.async.mapStateInNow
 import com.intellij.collaboration.async.stateFlowOf
 import com.intellij.collaboration.async.stateInNow
 import com.intellij.collaboration.ui.FocusableViewModel
@@ -76,7 +75,7 @@ class GitLabNoteViewModelImpl(
     if (note is GitLabMergeRequestNote && note.canReact) GitLabReactionsViewModelImpl(cs, projectData, note, currentUser) else null
 
   override val body: StateFlow<String> = note.body
-  override val bodyHtml: StateFlow<String> = body.mapStateInNow(cs) {
+  override val bodyHtml: StateFlow<String> = body.mapState(cs) {
     htmlConverter.convertToHtml(it)
   }
 
