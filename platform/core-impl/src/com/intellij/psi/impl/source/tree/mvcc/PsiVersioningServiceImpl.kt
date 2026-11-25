@@ -4,15 +4,39 @@ package com.intellij.psi.impl.source.tree.mvcc
 import com.intellij.lang.ASTNode
 import com.intellij.openapi.application.WriteIntentReadAction
 import com.intellij.openapi.application.allowUsingFrozenPsi
+import com.intellij.openapi.application.readAction
 import com.intellij.openapi.application.runReadActionBlocking
+import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.Key
+import com.intellij.openapi.util.UserDataHolder
 import com.intellij.psi.PsiElement
 import com.intellij.psi.impl.source.tree.CompositePsiElement
 import com.intellij.psi.impl.source.tree.LeafPsiElement
 import com.intellij.psi.impl.source.tree.TreeElement
+import com.intellij.psi.util.CachedValue
+import com.intellij.psi.util.CachedValueProvider
+import com.intellij.psi.util.CachedValuesManager
+import com.intellij.psi.util.ParameterizedCachedValue
+import com.intellij.psi.util.ParameterizedCachedValueProvider
 import com.intellij.psi.util.PsiVersioningService
+import com.intellij.psi.util.PsiVersioningService.Caches.CachedValueResult
+import com.intellij.psi.util.PsiVersioningService.Caches.CachedValueResult.Available
+import com.intellij.psi.util.PsiVersioningService.Caches.CachedValueResult.Refused
+import com.intellij.util.CachedValueBase
 import com.intellij.util.asSafely
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+import java.util.concurrent.ConcurrentHashMap
+import java.util.function.Supplier
 
-internal class PsiVersioningServiceImpl : PsiVersioningService {
+internal class PsiVersioningServiceImpl(private val coroutineScope: CoroutineScope) : PsiVersioningService {
+
+  /**
+   * The cached values that a background read action computes now.
+   * They prevent a second computation of the same cached value.
+   */
+  private val scheduledComputations: MutableSet<ScheduledComputation> = ConcurrentHashMap.newKeySet()
+
   override fun <T> runInVersionedEnvironment(node: ASTNode, action: () -> T): T {
     val versioned = node.asSafely<TreeElement>()?.isVersioned ?: return action()
     return InternalPsiVersioning.inVersionedEnvironment(versioned, action::invoke)
@@ -133,4 +157,117 @@ internal class PsiVersioningServiceImpl : PsiVersioningService {
   }
 
   override fun checkIsInsideVersioningButNotLocks(): Boolean = InternalPsiVersioning.isInsideVersioningButNotLocks()
+
+  override fun <T> doGetCachedValueMaybeCompute(
+    context: PsiElement,
+    provider: CachedValueProvider<T>,
+  ): CachedValueResult<T> {
+    if (!InternalPsiVersioning.isInsideVersioningButNotLocks()) {
+      return Available(CachedValuesManager.getCachedValue(context, provider))
+    }
+    val key: Key<out CachedValue<T>> = CachedValuesManager.getGlobalKeyForClass(provider.javaClass)
+    val upToDate = getUpToDateOrNull<T, PsiElement>(context.getUserData(key as Key<*>), context)
+    if (upToDate == null) {
+      scheduleComputation(context, key) {
+        CachedValuesManager.getCachedValue(context, provider)
+      }
+      return Refused
+    }
+    return Available(upToDate.get())
+  }
+
+  override fun <T> doGetCachedValueMaybeCompute(
+    project: Project,
+    dataHolder: UserDataHolder,
+    key: Key<CachedValue<T>>,
+    provider: CachedValueProvider<T>,
+    trackValue: Boolean,
+  ): CachedValueResult<T> {
+    if (!InternalPsiVersioning.isInsideVersioningButNotLocks()) {
+      return Available(CachedValuesManager.getManager(project).getCachedValue(dataHolder, key, provider, trackValue))
+    }
+    val upToDate = getUpToDateOrNull<T, Nothing?>(dataHolder.getUserData(key), null)
+    if (upToDate == null) {
+      scheduleComputation(dataHolder, key) {
+        CachedValuesManager.getManager(project).getCachedValue(dataHolder, key, provider, trackValue)
+      }
+      return Refused
+    }
+    return Available(upToDate.get())
+  }
+
+  override fun <T, P> doGetParameterizedCachedValueMaybeCompute(
+    project: Project,
+    dataHolder: UserDataHolder,
+    key: Key<ParameterizedCachedValue<T, P>>,
+    provider: ParameterizedCachedValueProvider<T, P>,
+    trackValue: Boolean,
+    parameter: P,
+  ): CachedValueResult<T> {
+    if (!InternalPsiVersioning.isInsideVersioningButNotLocks()) {
+      return Available(CachedValuesManager.getManager(project).getParameterizedCachedValue(dataHolder, key, provider, trackValue, parameter))
+    }
+    val upToDate = getUpToDateOrNull<T, P>(dataHolder.getUserData(key), parameter)
+    if (upToDate == null) {
+      scheduleComputation(dataHolder, key) {
+        CachedValuesManager.getManager(project).getParameterizedCachedValue(dataHolder, key, provider, trackValue, parameter)
+      }
+      return Refused
+    }
+    return Available(upToDate.get())
+  }
+
+  /**
+   * Returns a supplier of the up-to-date value in [stored], or `null` when [stored] has no up-to-date value.
+   * The supplier returns `null` when the cached value is `null`. Such a value is present, so it needs no computation.
+   */
+  private fun <T, P> getUpToDateOrNull(stored: Any?, parameter: P): Supplier<T>? {
+    @Suppress("UNCHECKED_CAST")
+    return when (stored) {
+      null -> null
+      is CachedValueBase<*> -> stored.upToDateOrNull as Supplier<T>?
+      is CachedValue<*> -> (stored as CachedValue<T>).upToDateOrNull
+      is ParameterizedCachedValue<*, *> -> {
+        stored as ParameterizedCachedValue<T, P>
+        if (stored.hasUpToDateValue()) Supplier { stored.getValue(parameter) } else null
+      }
+      else -> error("Unknown stored value: $stored")
+    }
+  }
+
+  /**
+   * Runs [computation] in a background read action, so that the next access in a versioned environment can find the value.
+   * It does nothing when the same cached value is already scheduled.
+   * It skips [computation] when [dataHolder] is a PSI element that became invalid.
+   */
+  private fun scheduleComputation(dataHolder: UserDataHolder, key: Key<*>, computation: () -> Unit) {
+    val scheduled = ScheduledComputation(dataHolder, key)
+    if (!scheduledComputations.add(scheduled)) {
+      return
+    }
+    val job = coroutineScope.launch {
+      readAction {
+        if (dataHolder !is PsiElement || dataHolder.isValid) {
+          computation()
+        }
+      }
+    }
+    job.invokeOnCompletion {
+      scheduledComputations.remove(scheduled)
+    }
+  }
+
+  /**
+   * Identifies a cached value by the identity of its holder and its key.
+   * Some PSI elements override [equals], so the holder is compared by identity.
+   */
+  private class ScheduledComputation(val dataHolder: UserDataHolder, val key: Key<*>) {
+    override fun equals(other: Any?): Boolean {
+      return other is ScheduledComputation && dataHolder === other.dataHolder && key === other.key
+    }
+
+    override fun hashCode(): Int {
+      return 31 * System.identityHashCode(dataHolder) + key.hashCode()
+    }
+  }
 }

@@ -144,7 +144,7 @@ public abstract class CachedValuesManager {
    * @return The cached value
    */
   public static <T> T getCachedValue(final @NotNull PsiElement context, final @NotNull CachedValueProvider<T> provider) {
-    return getCachedValue(context, getKeyForClass(provider.getClass(), globalKeyForProvider), provider);
+    return getCachedValue(context, getGlobalKeyForClass(provider.getClass()), provider);
   }
 
   /**
@@ -157,7 +157,7 @@ public abstract class CachedValuesManager {
    */
   @SuppressWarnings({"unchecked", "rawtypes"})
   public static <E extends PsiElement, T> T getProjectPsiDependentCache(@NotNull E context, @NotNull Function<? super E, ? extends T> provider) {
-    Key<? extends CachedValue<? extends T>> key = getKeyForClass(provider.getClass(), globalKeyForProvider);
+    Key<? extends CachedValue<? extends T>> key = getGlobalKeyForClass(provider.getClass());
     ParameterizedCachedValue<T, PsiElement> value = (ParameterizedCachedValue<T, PsiElement>)context.getUserData((Key)key);
     if (value != null) {
       return value.getValue(context);
@@ -263,6 +263,11 @@ public abstract class CachedValuesManager {
 
   private static final ConcurrentMap<String, Key<CachedValue<?>>> globalKeyForProvider = new ConcurrentHashMap<>();
   private final ConcurrentMap<String, Key<CachedValue<?>>> keyForProvider = new ConcurrentHashMap<>();
+
+  @ApiStatus.Experimental
+  public static @NotNull <T> Key<CachedValue<T>> getGlobalKeyForClass(@NotNull Class<?> providerClass) {
+    return getKeyForClass(providerClass, globalKeyForProvider);
+  }
 
   public @NotNull <T> Key<CachedValue<T>> getKeyForClass(@NotNull Class<?> providerClass) {
     return getKeyForClass(providerClass, keyForProvider);

@@ -7,14 +7,11 @@ import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.UserDataHolder
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
-import com.intellij.psi.stubs.StubBuildCachedValuesManager.finishBuildingStubs
-import com.intellij.psi.stubs.StubBuildCachedValuesManager.getCachedValueIfBuildingStubs
-import com.intellij.psi.stubs.StubBuildCachedValuesManager.getCachedValueStubBuildOptimized
-import com.intellij.psi.stubs.StubBuildCachedValuesManager.startBuildingStubs
 import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.ParameterizedCachedValue
 import com.intellij.psi.util.ParameterizedCachedValueProvider
+import com.intellij.psi.util.PsiVersioningService
 import com.intellij.util.ArrayUtil
 import org.jetbrains.annotations.ApiStatus
 import java.util.Objects
@@ -125,6 +122,34 @@ object StubBuildCachedValuesManager {
         )
       }
     )
+
+  /**
+   * The variant of [getCachedValueStubBuildOptimized] that can refuse the computation.
+   * It returns [PsiVersioningService.Caches.CachedValueResult.Refused] when the current environment cannot compute caches
+   * and [psiElement] has no up-to-date value.
+   * Then it also schedules the computation in a background read action.
+   * Otherwise, it returns the value as [PsiVersioningService.Caches.CachedValueResult.Available].
+   *
+   * @see PsiVersioningService.doGetParameterizedCachedValueMaybeCompute
+   */
+  @JvmStatic
+  @ApiStatus.Experimental
+  fun <T, P : PsiElement> getCachedValueStubBuildOptimizedMaybeCompute(
+    psiElement: P,
+    provider: StubBuildCachedValueProvider<T, P>,
+  ): PsiVersioningService.Caches.CachedValueResult<T> {
+    if (stubBuildId != null) {
+      return PsiVersioningService.Caches.CachedValueResult.Available(getCachedValueStubBuildOptimized(psiElement, provider))
+    }
+    return PsiVersioningService.Caches.getParameterizedCachedValueMaybeCompute(
+      psiElement.getProject(),
+      psiElement,
+      provider.parametrizedCacheKey,
+      provider.parametrizedCachedValueProvider.wrapWithNonPhysicalPsiHandlerProviderIfNeeded(psiElement),
+      false,
+      psiElement
+    )
+  }
 
   /**
    * This overload is provided for convenience. Consider

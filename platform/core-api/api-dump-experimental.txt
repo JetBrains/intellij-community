@@ -509,9 +509,13 @@ f:com.intellij.psi.search.PsiSearchScopeUtil
 - hashCode():I
 com.intellij.psi.stubs.BinaryFileStubBuilder
 - *:getFileFilter():com.intellij.openapi.vfs.VirtualFileFilter
+f:com.intellij.psi.stubs.StubBuildCachedValuesManager
+- *sf:getCachedValueStubBuildOptimizedMaybeCompute(com.intellij.psi.PsiElement,com.intellij.psi.stubs.StubBuildCachedValuesManager$StubBuildCachedValueProvider):com.intellij.psi.util.PsiVersioningService$Caches$CachedValueResult
 com.intellij.psi.templateLanguages.TemplateLanguageFileViewProvider
 - com.intellij.psi.FileViewProvider
 - *:getContentElementType(com.intellij.lang.Language):com.intellij.psi.tree.IElementType
+a:com.intellij.psi.util.CachedValuesManager
+- *s:getGlobalKeyForClass(java.lang.Class):com.intellij.openapi.util.Key
 f:com.intellij.psi.util.PsiTreeUtilKt
 - *sf:elementsAroundOffsetUp(com.intellij.psi.PsiFile,I):java.util.Iterator
 - *sf:elementsAtOffsetUp(com.intellij.psi.PsiFile,I):java.util.Iterator
@@ -528,6 +532,20 @@ f:com.intellij.psi.util.PsiTreeUtilKt
 - *s:forgetForkedTimeline(com.intellij.psi.util.PsiVersioningService$OpaquePsiVersion):V
 - *s:forkTimeline():com.intellij.psi.util.PsiVersioningService$OpaquePsiVersion
 - *s:freezePsiVersion(kotlin.jvm.functions.Function0):java.lang.Object
+*f:com.intellij.psi.util.PsiVersioningService$Caches
+- sf:INSTANCE:com.intellij.psi.util.PsiVersioningService$Caches
+- sf:getCachedValueMaybeCompute(com.intellij.openapi.project.Project,com.intellij.openapi.util.UserDataHolder,com.intellij.openapi.util.Key,com.intellij.psi.util.CachedValueProvider,Z):com.intellij.psi.util.PsiVersioningService$Caches$CachedValueResult
+- sf:getCachedValueMaybeCompute(com.intellij.psi.PsiElement,com.intellij.psi.util.CachedValueProvider):com.intellij.psi.util.PsiVersioningService$Caches$CachedValueResult
+- sf:getParameterizedCachedValueMaybeCompute(com.intellij.openapi.project.Project,com.intellij.openapi.util.UserDataHolder,com.intellij.openapi.util.Key,com.intellij.psi.util.ParameterizedCachedValueProvider,Z,java.lang.Object):com.intellij.psi.util.PsiVersioningService$Caches$CachedValueResult
+- sf:orElse(com.intellij.psi.util.PsiVersioningService$Caches$CachedValueResult,kotlin.jvm.functions.Function0):java.lang.Object
+*:com.intellij.psi.util.PsiVersioningService$Caches$CachedValueResult
+*f:com.intellij.psi.util.PsiVersioningService$Caches$CachedValueResult$Available
+- com.intellij.psi.util.PsiVersioningService$Caches$CachedValueResult
+- <init>(java.lang.Object):V
+- f:getValue():java.lang.Object
+*f:com.intellij.psi.util.PsiVersioningService$Caches$CachedValueResult$Refused
+- com.intellij.psi.util.PsiVersioningService$Caches$CachedValueResult
+- sf:INSTANCE:com.intellij.psi.util.PsiVersioningService$Caches$CachedValueResult$Refused
 *f:com.intellij.psi.util.PsiVersioningService$Companion
 - f:createVersionedPsiElements(com.intellij.lang.ASTNode,kotlin.jvm.functions.Function0):java.lang.Object
 - f:createVersionedPsiElements(com.intellij.psi.PsiElement,kotlin.jvm.functions.Function0):java.lang.Object

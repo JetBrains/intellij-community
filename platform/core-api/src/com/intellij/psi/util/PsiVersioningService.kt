@@ -4,7 +4,12 @@ package com.intellij.psi.util
 import com.intellij.lang.ASTNode
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.components.serviceOrNull
+import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.Key
+import com.intellij.openapi.util.UserDataHolder
 import com.intellij.psi.PsiElement
+import com.intellij.psi.util.PsiVersioningService.Caches.CachedValueResult.Available
+import com.intellij.psi.util.PsiVersioningService.Caches.CachedValueResult.Refused
 import org.jetbrains.annotations.ApiStatus
 
 @ApiStatus.Experimental
@@ -40,7 +45,8 @@ interface PsiVersioningService {
      * With [createVersionedPsiElements], the created `whitespaceElement` will be compatible with [contextNode], and it can be safely attached to `element`.
      */
     @JvmStatic
-    fun <T> createVersionedPsiElements(contextNode: ASTNode, action: () -> T): T = getInstance().runInVersionedEnvironment(contextNode, action)
+    fun <T> createVersionedPsiElements(contextNode: ASTNode, action: () -> T): T =
+      getInstance().runInVersionedEnvironment(contextNode, action)
 
     /**
      * Overload of [createVersionedPsiElements] with [PsiElement] instead of [ASTNode]
@@ -129,14 +135,80 @@ interface PsiVersioningService {
      * It is possible to perform a [lightweight document commit][com.intellij.psi.PsiDocumentManager.commitDocument] inside this block.
      */
     @JvmStatic
-    fun <T> executeWithTimeline(opaqueVersion: OpaquePsiVersion, action: () -> T): T = getInstance().doExecuteWithTimeline(opaqueVersion, action)
-
+    fun <T> executeWithTimeline(opaqueVersion: OpaquePsiVersion, action: () -> T): T =
+      getInstance().doExecuteWithTimeline(opaqueVersion, action)
 
     private fun getInstance(): PsiVersioningService {
       return ApplicationManager.getApplication().serviceOrNull<PsiVersioningService>() ?: Fallback
     }
 
-    private object Fallback: PsiVersioningService
+    private object Fallback : PsiVersioningService
+  }
+
+  object Caches {
+
+    sealed interface CachedValueResult<out T> {
+      /**
+       * Returned when the cached value is available.
+       */
+      class Available<T>(val value: T): CachedValueResult<T>
+      /**
+       * Returned when the cached value is not available and the computation is not possible
+       */
+      object Refused : CachedValueResult<Nothing>
+    }
+
+    @JvmStatic
+    fun <T> CachedValueResult<T>.orElse(action: () -> T): T = when (this) {
+      is Available<T> -> value
+      Refused -> action()
+    }
+
+    /**
+     * @see getCachedValueMaybeCompute
+     * @see CachedValuesManager.getCachedValue
+     */
+    @JvmStatic
+    fun <T> getCachedValueMaybeCompute(
+      project: Project,
+      dataHolder: UserDataHolder,
+      key: Key<CachedValue<T>>,
+      provider: CachedValueProvider<T>,
+      trackValue: Boolean,
+    ): CachedValueResult<T> = getInstance().doGetCachedValueMaybeCompute(project, dataHolder, key, provider, trackValue)
+
+    /**
+     * Returns the result of a cached value.
+     * If this function runs in environment which does not allow to compute caches (i.e. frozen PSI version), returns [CachedValueResult.Refused].
+     *
+     * When it returns [CachedValueResult.Refused] in such an environment, it also schedules the computation in a background read action.
+     * Thus, a later call can find the up-to-date value.
+     * The same cached value is scheduled only one time until its computation ends.
+     *
+     * This is useful for caches on the UI thread which can use the result of computations, but cannot compute the computations itself.
+     *
+     * @see CachedValuesManager.getCachedValue
+     */
+    @JvmStatic
+    fun <T> getCachedValueMaybeCompute(
+      context: PsiElement, provider: CachedValueProvider<T>
+    ): CachedValueResult<T> = getInstance().doGetCachedValueMaybeCompute(context, provider)
+
+    /**
+     * The parameterized variant of [getCachedValueMaybeCompute].
+     *
+     * @see CachedValuesManager.getParameterizedCachedValue
+     * @see getCachedValueMaybeCompute
+     */
+    @JvmStatic
+    fun <T, P> getParameterizedCachedValueMaybeCompute(
+      project: Project,
+      dataHolder: UserDataHolder,
+      key: Key<ParameterizedCachedValue<T, P>>,
+      provider: ParameterizedCachedValueProvider<T, P>,
+      trackValue: Boolean,
+      parameter: P,
+    ): CachedValueResult<T> = getInstance().doGetParameterizedCachedValueMaybeCompute(project, dataHolder, key, provider, trackValue, parameter)
   }
 
   @ApiStatus.Internal
@@ -145,7 +217,7 @@ interface PsiVersioningService {
   @ApiStatus.Internal
   fun <T> runAndFreezePsiVersion(action: () -> T): T = action()
 
-  private object IgnoredOpaquePsiVersion: OpaquePsiVersion
+  private object IgnoredOpaquePsiVersion : OpaquePsiVersion
 
   @ApiStatus.Internal
   fun doForkTimeline(): OpaquePsiVersion = IgnoredOpaquePsiVersion
@@ -176,4 +248,35 @@ interface PsiVersioningService {
 
   @ApiStatus.Internal
   fun checkIsInsideVersioningButNotLocks(): Boolean = false
+
+  @ApiStatus.Internal
+  fun <T> doGetCachedValueMaybeCompute(
+    context: PsiElement,
+    provider: CachedValueProvider<T>
+  ): Caches.CachedValueResult<T> {
+    return Available(CachedValuesManager.getCachedValue(context, provider))
+  }
+
+  @ApiStatus.Internal
+  fun <T> doGetCachedValueMaybeCompute(
+    project: Project,
+    dataHolder: UserDataHolder,
+    key: Key<CachedValue<T>>,
+    provider: CachedValueProvider<T>,
+    trackValue: Boolean,
+  ): Caches.CachedValueResult<T> {
+    return Available(CachedValuesManager.getManager(project).getCachedValue(dataHolder, key, provider, trackValue))
+  }
+
+  @ApiStatus.Internal
+  fun <T, P> doGetParameterizedCachedValueMaybeCompute(
+    project: Project,
+    dataHolder: UserDataHolder,
+    key: Key<ParameterizedCachedValue<T, P>>,
+    provider: ParameterizedCachedValueProvider<T, P>,
+    trackValue: Boolean,
+    parameter: P,
+  ): Caches.CachedValueResult<T> {
+    return Available(CachedValuesManager.getManager(project).getParameterizedCachedValue(dataHolder, key, provider, trackValue, parameter))
+  }
 }
