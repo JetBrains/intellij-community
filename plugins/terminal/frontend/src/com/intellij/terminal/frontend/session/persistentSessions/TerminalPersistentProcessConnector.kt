@@ -33,6 +33,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  *
  * Each collection of [output] attaches to the persistent session, and each attach starts with a snapshot.
  * The end of a collection detaches the client, and the process continues to run. [close] ends the process.
+ * A null flow or channel of the API means that the backend has no such session. Then the connector ends as at `Exited`.
  */
 internal class TerminalPersistentProcessConnector(
   private val projectId: ProjectId,
@@ -54,7 +55,7 @@ internal class TerminalPersistentProcessConnector(
   @Volatile
   private var geometry: TerminalGridGeometryDto = initialGeometry
 
-  /** True after `Exited`: the process exited, or another attach took the session. */
+  /** True after `Exited` or a null flow or channel: the process exited, or another attach took the session. */
   @Volatile
   private var exited: Boolean = false
 
@@ -67,6 +68,10 @@ internal class TerminalPersistentProcessConnector(
       if (exited) return@durable
       val api = TerminalPersistentSessionApi.getInstance()
       val remoteInput = api.getInputChannel(projectId, id)
+      if (remoteInput == null) {
+        exited = true
+        return@durable
+      }
       // Not on the read dispatcher: an emission below can block its only thread, and the input must still go out.
       // ATOMIC: the backend forwards the channel until the client closes it, so the finally block must run.
       val forwarding = launch(Dispatchers.Default, start = CoroutineStart.ATOMIC) {
@@ -79,7 +84,12 @@ internal class TerminalPersistentProcessConnector(
       }
       val attachGeometry = geometry
       try {
-        api.getOutputFlow(projectId, id, TerminalPersistentAttachOptions(attachGeometry)).collect { event ->
+        val remoteOutput = api.getOutputFlow(projectId, id, TerminalPersistentAttachOptions(attachGeometry))
+        if (remoteOutput == null) {
+          exited = true
+          return@durable
+        }
+        remoteOutput.collect { event ->
           when (event) {
             is TerminalPersistentSessionOutputEvent.Snapshot -> {
               // A resize after the read of the attach size can reach the backend before the attach, and the attach sets the old size.

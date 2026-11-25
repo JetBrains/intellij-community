@@ -5,6 +5,7 @@ import com.intellij.platform.eel.provider.LocalEelDescriptor
 import com.intellij.platform.project.projectId
 import com.intellij.platform.util.coroutines.childScope
 import com.intellij.terminal.frontend.session.TerminalSessionsManager
+import com.intellij.terminal.frontend.session.persistentSessions.TerminalPersistentProcessConnector
 import com.intellij.terminal.frontend.session.persistentSessions.startPersistentTerminalSession
 import com.intellij.terminal.tests.reworked.util.ESC
 import com.intellij.terminal.tests.reworked.util.TerminalOutputEventCollector
@@ -25,6 +26,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.future.await
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
@@ -37,6 +39,7 @@ import org.jetbrains.plugins.terminal.TerminalEngine
 import org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentSessionId
 import org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentSessionsManagerApi
 import org.jetbrains.plugins.terminal.runner.LocalShellIntegrationInjector
+import org.jetbrains.plugins.terminal.session.TerminalGridSize
 import org.jetbrains.plugins.terminal.session.impl.TerminalClearBufferEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalCloseEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalCommandFinishedEvent
@@ -47,6 +50,8 @@ import org.jetbrains.plugins.terminal.session.impl.TerminalPromptFinishedEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalSession
 import org.jetbrains.plugins.terminal.session.impl.TerminalSessionTerminatedEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalWriteBytesEvent
+import org.jetbrains.plugins.terminal.session.impl.dto.CellPixelSizeDto
+import org.jetbrains.plugins.terminal.session.impl.dto.TerminalGridGeometryDto
 import org.jetbrains.plugins.terminal.startup.TerminalProcessType
 import org.junit.jupiter.api.Assumptions
 import org.junit.jupiter.api.Test
@@ -241,6 +246,21 @@ internal class TerminalPersistentSessionStartTest {
     second.collector.awaitText("ping") { documentText() }
   }
 
+  @Test
+  fun `the connector of a session that exited before the attach ends its output with no items`() = runTest {
+    val id = newId()
+    val first = startLoopback(id, main = EXIT_AFTER_ONE_BYTE)
+    first.awaitReady()
+    val info = checkNotNull(managerApi().getSession(project.projectId(), id))
+    first.write("q")
+    first.collector.awaitEvent<TerminalSessionTerminatedEvent>()
+
+    // As a start whose `getSession` finds the session, and the session exits before the attach.
+    val connector = TerminalPersistentProcessConnector(project.projectId(), info, LocalEelDescriptor, GEOMETRY)
+
+    assertThat(connector.output.toList()).isEmpty()
+  }
+
   // ---- the queries ----
 
   @Test
@@ -381,6 +401,8 @@ internal class TerminalPersistentSessionStartTest {
 private const val EXIT_AFTER_ONE_BYTE: String = "head -c 1 >/dev/null; exit 3"
 
 private const val CTRL_C: String = "\u0003"
+
+private val GEOMETRY: TerminalGridGeometryDto = TerminalGridGeometryDto(TerminalGridSize(80, 24), CellPixelSizeDto(0, 0))
 
 private fun newId(): TerminalPersistentSessionId = TerminalPersistentSessionId(UUID.randomUUID().toString())
 
