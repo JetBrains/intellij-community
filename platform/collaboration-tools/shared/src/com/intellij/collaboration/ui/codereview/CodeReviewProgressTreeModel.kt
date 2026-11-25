@@ -2,8 +2,7 @@
 package com.intellij.collaboration.ui.codereview
 
 import com.intellij.collaboration.async.launchNow
-import com.intellij.collaboration.async.mapState
-import com.intellij.collaboration.async.stateInNow
+import com.intellij.collaboration.async.stateFlowOf
 import com.intellij.collaboration.ui.codereview.details.model.CodeReviewChangeListViewModel
 import com.intellij.collaboration.util.RefComparisonChange
 import com.intellij.openapi.Disposable
@@ -202,9 +201,8 @@ abstract class CodeReviewProgressTreeModel<T> {
 class CodeReviewProgressTreeModelFromDetails(cs: CoroutineScope, vm: CodeReviewChangeListViewModel.WithDetails) :
   CodeReviewProgressTreeModel<RefComparisonChange>() {
   private val details = vm.detailsByChange
-    .stateInNow(cs, null)
 
-  override val isLoading: StateFlow<Boolean> = details.mapState { it == null }
+  override val isLoading: StateFlow<Boolean> = stateFlowOf(false)
 
   init {
     cs.launchNow {
@@ -216,9 +214,9 @@ class CodeReviewProgressTreeModelFromDetails(cs: CoroutineScope, vm: CodeReviewC
 
   override fun asLeaf(node: ChangesBrowserNode<*>): RefComparisonChange? = node.userObject as? RefComparisonChange
 
-  override fun isLoading(leafValue: RefComparisonChange): Boolean = details.value?.get(leafValue) == null
+  override fun isLoading(leafValue: RefComparisonChange): Boolean = details.value[leafValue] == null
 
-  override fun isRead(leafValue: RefComparisonChange): Boolean = details.value?.get(leafValue)?.isRead ?: true
+  override fun isRead(leafValue: RefComparisonChange): Boolean = details.value[leafValue]?.isRead ?: true
 
-  override fun getUnresolvedDiscussionsCount(leafValue: RefComparisonChange): Int = details.value?.get(leafValue)?.discussions ?: 0
+  override fun getUnresolvedDiscussionsCount(leafValue: RefComparisonChange): Int = details.value[leafValue]?.discussions ?: 0
 }
