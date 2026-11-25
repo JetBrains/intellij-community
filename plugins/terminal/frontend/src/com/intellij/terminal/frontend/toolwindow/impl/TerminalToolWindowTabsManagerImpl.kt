@@ -24,6 +24,7 @@ import com.intellij.terminal.TerminalTitle
 import com.intellij.terminal.frontend.action.TerminalEmulatorBadgeAction
 import com.intellij.terminal.frontend.action.TerminalRenameTabAction
 import com.intellij.terminal.frontend.fus.TerminalFocusFusService
+import com.intellij.terminal.frontend.session.persistentSessions.TerminalPersistentSessionsPolicy
 import com.intellij.terminal.frontend.toolwindow.TerminalRequestedProcessOptions
 import com.intellij.terminal.frontend.toolwindow.TerminalTabsManagerListener
 import com.intellij.terminal.frontend.toolwindow.TerminalToolWindowTab
@@ -199,8 +200,9 @@ class TerminalToolWindowTabsManagerImpl(
   }
 
   private fun createTab(builder: TerminalToolWindowTabBuilderImpl): TerminalToolWindowTab {
+    val processOptions = builder.getRequestedProcessOptions()
     val tabScope = coroutineScope.childScope("TerminalToolWindowTab")
-    val terminal = createTerminalViewAndStartSession(builder, tabScope.childScope("TerminalView"))
+    val terminal = createTerminalViewAndStartSession(builder, processOptions, tabScope.childScope("TerminalView"))
     project.messageBus.syncPublisher(TerminalTabsManagerListener.TOPIC).terminalViewCreated(terminal)
 
     val pendingContent = builder.pendingContent
@@ -210,7 +212,7 @@ class TerminalToolWindowTabsManagerImpl(
       content = pendingContent ?: createTabContent(),
       closeOnProcessTermination = builder.closeOnProcessTermination,
       restoreOnProjectReopen = builder.restoreOnProjectReopen,
-      processOptions = builder.getRequestedProcessOptions(),
+      processOptions = processOptions,
       coroutineScope = tabScope,
     )
     if (pendingContent != null) {
@@ -300,10 +302,11 @@ class TerminalToolWindowTabsManagerImpl(
 
   private fun createTerminalViewAndStartSession(
     builder: TerminalToolWindowTabBuilderImpl,
+    processOptions: TerminalRequestedProcessOptions,
     coroutineScope: CoroutineScope,
   ): TerminalView {
     val viewOptions = TerminalViewBuilderOptions(
-      processOptions = builder.getRequestedProcessOptions(),
+      processOptions = processOptions,
       deferSessionStartUntilUiShown = builder.deferSessionStartUntilUiShown,
       startupFusInfo = builder.startupFusInfo,
     )
@@ -447,8 +450,8 @@ class TerminalToolWindowTabsManagerImpl(
       private set
     var pendingContent: Content? = null
       private set
-    // Made once, because getRequestedProcessOptions runs twice for one tab.
-    private var persistentSessionId: TerminalPersistentSessionId = TerminalPersistentSessionId(UUID.randomUUID().toString())
+    // The stored id of a restored tab.
+    private var persistentSessionId: TerminalPersistentSessionId? = null
 
     override fun workingDirectory(directory: String?): TerminalToolWindowTabBuilder {
       workingDirectory = directory
@@ -549,6 +552,7 @@ class TerminalToolWindowTabsManagerImpl(
       }
     }
 
+    /** Each call makes a new id of a persistent session for a tab without a stored id. So call it once for each tab. */
     fun getRequestedProcessOptions(): TerminalRequestedProcessOptions {
       return TerminalRequestedProcessOptionsImpl(
         shellCommand = shellCommand,
@@ -556,8 +560,15 @@ class TerminalToolWindowTabsManagerImpl(
         envVariables = envVariables,
         processType = processType,
         emulatorType = emulatorType,
-        persistentSessionId = persistentSessionId.takeIf { restoreOnProjectReopen },
+        persistentSessionId = getPersistentSessionId(),
       )
+    }
+
+    private fun getPersistentSessionId(): TerminalPersistentSessionId? {
+      if (!restoreOnProjectReopen || !TerminalPersistentSessionsPolicy.getInstance().shouldUsePersistentSessions(emulatorType)) {
+        return null
+      }
+      return persistentSessionId ?: TerminalPersistentSessionId(UUID.randomUUID().toString())
     }
   }
 }

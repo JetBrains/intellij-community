@@ -8,8 +8,6 @@ import com.intellij.openapi.components.serviceAsync
 import com.intellij.openapi.editor.EditorFactory
 import com.intellij.openapi.editor.impl.EditorFactoryImpl
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.util.registry.RegistryManager
-import com.intellij.platform.ide.productMode.IdeProductMode
 import com.intellij.platform.util.coroutines.childScope
 import com.intellij.terminal.frontend.session.TerminalSessionsManager
 import com.intellij.terminal.frontend.toolwindow.TerminalRequestedProcessOptions
@@ -26,9 +24,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.plugins.terminal.JBTerminalSystemSettingsProvider
 import org.jetbrains.plugins.terminal.ShellStartupOptions
-import org.jetbrains.plugins.terminal.TerminalEmulatorType
 import org.jetbrains.plugins.terminal.block.ui.TerminalUiUtils
-import org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentSessionId
 import org.jetbrains.plugins.terminal.session.impl.dto.TerminalGridGeometryDto
 import org.jetbrains.plugins.terminal.session.toTermSize
 
@@ -106,7 +102,7 @@ private suspend fun prepareStartupOptions(
     .envVariables(processOptions.envVariables)
     .processType(processOptions.processType)
     .emulatorType(processOptions.emulatorType)
-    .persistentSessionId(getPersistentSessionId(processOptions))
+    .persistentSessionId(processOptions.persistentSessionId)
 
   return if (calculateSizeFromComponent) {
     baseOptions.initialGridGeometry(terminal.awaitLaidOutGridGeometry()).build()
@@ -114,21 +110,6 @@ private suspend fun prepareStartupOptions(
   else {
     baseOptions.initialTermSize(TermSize(80, 20)).build()
   }
-}
-
-/**
- * Returns the requested id of the persistent session when the backend can own the process.
- * That is RemDev with a backend and the Ghostty emulator. In IJ Light mode, the frontend has no backend.
- */
-private suspend fun getPersistentSessionId(processOptions: TerminalRequestedProcessOptions): TerminalPersistentSessionId? {
-  val id = processOptions.persistentSessionId ?: return null
-  if (!IdeProductMode.isFrontend || IdeProductMode.isLight) return null
-  val isGhostty = when (processOptions.emulatorType ?: TerminalEmulatorType.default) {
-    TerminalEmulatorType.Ghostty -> true
-    TerminalEmulatorType.JediTerm -> false
-  }
-  if (!isGhostty || !RegistryManager.getInstanceAsync().`is`("terminal.persistent.sessions")) return null
-  return id
 }
 
 /**

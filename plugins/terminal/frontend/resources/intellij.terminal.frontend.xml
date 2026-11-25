@@ -68,6 +68,8 @@
   <extensions defaultExtensionNs="com.intellij">
     <projectService serviceInterface="com.intellij.terminal.frontend.toolwindow.TerminalToolWindowTabsManager"
                     serviceImplementation="com.intellij.terminal.frontend.toolwindow.impl.TerminalToolWindowTabsManagerImpl"/>
+    <applicationService serviceInterface="com.intellij.terminal.frontend.session.persistentSessions.TerminalPersistentSessionsPolicy"
+                        serviceImplementation="com.intellij.terminal.frontend.session.persistentSessions.TerminalPersistentSessionsPolicyImpl"/>
     <toolWindowEditorTabSupport key="Terminal"
                                 implementationClass="com.intellij.terminal.frontend.TerminalToolWindowEditorTabSupport"/>
     <toolWindowEditorTabPersistenceProvider key="Terminal"

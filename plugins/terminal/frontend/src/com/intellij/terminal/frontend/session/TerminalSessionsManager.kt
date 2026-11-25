@@ -2,11 +2,13 @@ package com.intellij.terminal.frontend.session
 
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
+import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ProjectManager
 import com.intellij.openapi.project.ProjectManagerListener
 import com.intellij.platform.ide.progress.runWithModalProgressBlocking
 import com.intellij.terminal.frontend.session.persistentSessions.TerminalPersistentProcessConnector
+import com.intellij.terminal.frontend.session.persistentSessions.TerminalPersistentSessionsPolicy
 import com.intellij.terminal.frontend.session.persistentSessions.startPersistentTerminalSession
 import com.intellij.util.AwaitCancellationAndInvoke
 import com.intellij.util.awaitCancellationAndInvoke
@@ -72,13 +74,20 @@ class TerminalSessionsManager(private val project: Project) {
    *
    * With [ShellStartupOptions.persistentSessionId], the backend owns the process.
    * Then a cancellation of the [scope] at the project close does not end the process. The backend project ends it.
+   * Set the id only when [TerminalPersistentSessionsPolicy] allows it. Otherwise, the start logs an error and ignores the id.
    */
   suspend fun startSession(options: ShellStartupOptions, scope: CoroutineScope): TerminalSessionStartResult {
-    val started = if (options.persistentSessionId != null) {
-      startPersistentTerminalSession(project = project, options = options, scope = scope)
-    }
-    else {
-      startStandardTerminalSession(project = project, options = options, scope = scope)
+    val started = when {
+      options.persistentSessionId == null -> startStandardTerminalSession(project = project, options = options, scope = scope)
+      TerminalPersistentSessionsPolicy.getInstance().shouldUsePersistentSessions(options.emulatorType) -> {
+        startPersistentTerminalSession(project = project, options = options, scope = scope)
+      }
+      else -> {
+        LOG.error("The start options have the id of a persistent session, but TerminalPersistentSessionsPolicy does not allow it " +
+                  "for the emulator ${options.emulatorType}. The process starts through Eel.")
+        val eelOptions = options.builder().persistentSessionId(null).build()
+        startStandardTerminalSession(project = project, options = eelOptions, scope = scope)
+      }
     }
     storeConnector(started.processConnector, started.session, scope)
     val sessionId = storeSession(started.session, scope)
@@ -139,6 +148,7 @@ class TerminalSessionsManager(private val project: Project) {
   }
 
   companion object {
+    private val LOG = logger<TerminalSessionsManager>()
     private val sessionIdCounter = AtomicInteger(0)
 
     @JvmStatic

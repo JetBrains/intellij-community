@@ -23,6 +23,7 @@ import com.intellij.terminal.frontend.toolwindow.impl.TerminalToolWindowTabsMana
 import com.intellij.terminal.frontend.toolwindow.impl.getPendingTerminalTab
 import com.intellij.terminal.frontend.view.TerminalView
 import com.intellij.terminal.frontend.view.impl.TerminalToolWindowSplitContentProvider
+import com.intellij.terminal.tests.reworked.util.TerminalSessionTestUtil.allowPersistentSessions
 import com.intellij.terminal.tests.reworked.util.TerminalTestUtil
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.disposableFixture
@@ -71,7 +72,6 @@ internal class TerminalToolWindowTabsPersistenceTest {
     workingDirectory = "/tmp/one",
     envVariables = mapOf("FOO" to "bar"),
     processType = TerminalProcessType.SHELL,
-    persistentSessionId = "session-1",
   )
 
   private val storedTab2 = TerminalSessionPersistedTab(
@@ -81,7 +81,6 @@ internal class TerminalToolWindowTabsPersistenceTest {
     workingDirectory = "/tmp/two",
     envVariables = emptyMap(),
     processType = TerminalProcessType.NON_SHELL,
-    persistentSessionId = "session-2",
   )
 
   private val storedTab3 = TerminalSessionPersistedTab(
@@ -91,7 +90,6 @@ internal class TerminalToolWindowTabsPersistenceTest {
     workingDirectory = "/tmp/three",
     envVariables = emptyMap(),
     processType = TerminalProcessType.SHELL,
-    persistentSessionId = "session-3",
   )
 
   @Test
@@ -423,6 +421,7 @@ internal class TerminalToolWindowTabsPersistenceTest {
 
   @Test
   fun `a new tab stores the id of its persistent session`() = runBlocking(Dispatchers.EDT) {
+    allowPersistentSessions(disposable)
     val storage = TerminalTabsStorage.getInstance(project)
     val toolWindow = initializeToolWindow()
 
@@ -439,7 +438,11 @@ internal class TerminalToolWindowTabsPersistenceTest {
 
   @Test
   fun `a restored tab gets the stored id of its persistent session`(): Unit = runBlocking(Dispatchers.EDT) {
-    val toolWindow = restoreStoredTabs(storedTab1, storedTab2)
+    allowPersistentSessions(disposable)
+    val toolWindow = restoreStoredTabs(
+      storedTab1.copy(persistentSessionId = "session-1"),
+      storedTab2.copy(persistentSessionId = "session-2"),
+    )
 
     withTerminalToolWindowManager(project) {
       val contents = toolWindow.contentManager.contents
@@ -452,6 +455,7 @@ internal class TerminalToolWindowTabsPersistenceTest {
 
   @Test
   fun `a tab that opted out of restoring has no id of a persistent session`() = runBlocking(Dispatchers.EDT) {
+    allowPersistentSessions(disposable)
     initializeToolWindow()
 
     withTerminalToolWindowManager(project) { manager ->
@@ -463,7 +467,8 @@ internal class TerminalToolWindowTabsPersistenceTest {
 
   @Test
   fun `a split of a restored tab gets a new id of a persistent session`(): Unit = runBlocking(Dispatchers.EDT) {
-    val toolWindow = restoreStoredTabs(storedTab1)
+    allowPersistentSessions(disposable)
+    val toolWindow = restoreStoredTabs(storedTab1.copy(persistentSessionId = "session-1"))
 
     withTerminalToolWindowManager(project) {
       val split = TerminalToolWindowSplitContentProvider().createContentCopy(project, toolWindow.contentManager.contents.single())
@@ -480,7 +485,8 @@ internal class TerminalToolWindowTabsPersistenceTest {
 
   @Test
   fun `an editor tab keeps the id of its persistent session`(): Unit = runBlocking(Dispatchers.EDT) {
-    val toolWindow = restoreStoredTabs(storedTab1)
+    allowPersistentSessions(disposable)
+    val toolWindow = restoreStoredTabs(storedTab1.copy(persistentSessionId = "session-1"))
     val provider = TerminalToolWindowEditorTabPersistenceProvider()
 
     withTerminalToolWindowManager(project) {
@@ -499,6 +505,7 @@ internal class TerminalToolWindowTabsPersistenceTest {
 
   @Test
   fun `an editor tab of an older state without an id gets a new id of a persistent session`(): Unit = runBlocking(Dispatchers.EDT) {
+    allowPersistentSessions(disposable)
     initializeToolWindow()
     val element = JDOMUtil.load("""<TerminalSessionPersistedTab name="Old" workingDirectory="/tmp/old" />""")
 
@@ -512,6 +519,34 @@ internal class TerminalToolWindowTabsPersistenceTest {
       finally {
         Disposer.dispose(restored)
       }
+    }
+  }
+
+  @Test
+  fun `in monolith, a new tab has no id of a persistent session, and the storage has none`() = runBlocking(Dispatchers.EDT) {
+    val storage = TerminalTabsStorage.getInstance(project)
+    val toolWindow = initializeToolWindow()
+
+    withTerminalToolWindowManager(project) { manager ->
+      // The first show creates the default tab, because there are no stored tabs.
+      showToolWindow(toolWindow)
+      val tab = manager.createTabBuilder().tabName("New").requestFocus(false).createTab()
+
+      awaitCondition("the new tab should be persisted") { storage.getStoredTabs().size == 2 }
+      assertThat(tab.processOptions.persistentSessionId).isNull()
+      assertThat(storage.getStoredTabs().map { it.persistentSessionId }).containsExactly(null, null)
+    }
+  }
+
+  @Test
+  fun `in monolith, a restored tab does not get the stored id of its persistent session`(): Unit = runBlocking(Dispatchers.EDT) {
+    val storage = TerminalTabsStorage.getInstance(project)
+    val toolWindow = restoreStoredTabs(storedTab1.copy(persistentSessionId = "session-1"))
+
+    withTerminalToolWindowManager(project) {
+      val tab = requireNotNull(toolWindow.contentManager.contents.single().getTerminalTab())
+      assertThat(tab.processOptions.persistentSessionId).isNull()
+      awaitCondition("the restored tab should be persisted without the id") { storage.getStoredTabs() == listOf(storedTab1) }
     }
   }
 

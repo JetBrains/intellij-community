@@ -1,18 +1,26 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.terminal.tests.reworked.frontend.session.persistentSessions
 
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.wm.RegisterToolWindowTask
+import com.intellij.openapi.wm.ToolWindowManager
 import com.intellij.platform.eel.provider.LocalEelDescriptor
 import com.intellij.platform.project.projectId
 import com.intellij.platform.util.coroutines.childScope
 import com.intellij.terminal.frontend.session.TerminalSessionsManager
 import com.intellij.terminal.frontend.session.persistentSessions.TerminalPersistentProcessConnector
+import com.intellij.terminal.frontend.session.persistentSessions.TerminalPersistentSessionsPolicy
 import com.intellij.terminal.frontend.session.persistentSessions.startPersistentTerminalSession
+import com.intellij.terminal.frontend.view.TerminalViewSessionState
+import com.intellij.terminal.tests.reworked.frontend.withTerminalToolWindowManager
 import com.intellij.terminal.tests.reworked.util.ESC
 import com.intellij.terminal.tests.reworked.util.TerminalOutputEventCollector
 import com.intellij.terminal.tests.reworked.util.TerminalSessionTestUtil
+import com.intellij.terminal.tests.reworked.util.TerminalSessionTestUtil.allowPersistentSessions
 import com.intellij.terminal.tests.reworked.util.TerminalTestUtil
 import com.intellij.terminal.tests.reworked.util.awaitEvent
 import com.intellij.terminal.tests.reworked.util.awaitEventAfter
+import com.intellij.testFramework.LoggedErrorProcessor
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.projectFixture
@@ -22,10 +30,12 @@ import com.intellij.util.asDisposable
 import com.jediterm.core.util.TermSize
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.future.await
 import kotlinx.coroutines.job
@@ -36,6 +46,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.plugins.terminal.ShellStartupOptions
 import org.jetbrains.plugins.terminal.TerminalEmulatorType
 import org.jetbrains.plugins.terminal.TerminalEngine
+import org.jetbrains.plugins.terminal.TerminalToolWindowFactory
 import org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentSessionId
 import org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentSessionsManagerApi
 import org.jetbrains.plugins.terminal.runner.LocalShellIntegrationInjector
@@ -59,6 +70,7 @@ import org.junit.jupiter.api.condition.DisabledOnOs
 import org.junit.jupiter.api.condition.OS
 import java.nio.file.Path
 import java.util.UUID
+import java.util.concurrent.ConcurrentLinkedQueue
 import kotlin.io.path.exists
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -111,6 +123,65 @@ internal class TerminalPersistentSessionStartTest {
     assertThat(finished.exitCode).isEqualTo(0)
   }
 
+  @Test
+  fun `a start through the manager with an id that the policy does not allow logs an error and starts the process through Eel`() = runTest {
+    val errors = ConcurrentLinkedQueue<String>()
+    val errorProcessor = object : LoggedErrorProcessor() {
+      override fun processError(category: String, message: String, details: Array<String>, t: Throwable?): Set<Action> {
+        errors += message
+        return Action.NONE
+      }
+    }
+
+    val started = LoggedErrorProcessor.executeWith(errorProcessor).use { startLoopback(withManager = true) }
+    started.awaitReady()
+
+    assertThat(errors).containsExactly("The start options have the id of a persistent session, " +
+                                       "but TerminalPersistentSessionsPolicy does not allow it for the emulator Ghostty. " +
+                                       "The process starts through Eel.")
+    assertThat(TerminalSessionsManager.getInstance(project).isPersistentSession(started.session)).isFalse()
+    assertThat(managerApi().getSession(project.projectId(), started.id)).isNull()
+    started.write("ping")
+    started.collector.awaitText("ping") { documentText() }
+  }
+
+  @Test
+  fun `a started tab of the tool window runs on the persistent session with the id of the tab`() = runTest {
+    allowPersistentSessions(scope.asDisposable())
+    ToolWindowManager.getInstance(project).registerToolWindow(RegisterToolWindowTask(id = TerminalToolWindowFactory.TOOL_WINDOW_ID))
+
+    withContext(Dispatchers.EDT) {
+      withTerminalToolWindowManager(project) { manager ->
+        val tab = manager.createTabBuilder()
+          .shellCommand(listOf("/bin/sh", "-c", "exec cat -u"))
+          .envVariables(mapOf("PATH" to "/usr/bin:/bin"))
+          .workingDirectory(tempDir.toString())
+          .processType(TerminalProcessType.NON_SHELL)
+          .emulatorType(TerminalEmulatorType.Ghostty)
+          .closeOnProcessTermination(false)
+          .requestFocus(false)
+          .deferSessionStartUntilUiShown(false)
+          .createTab()
+        val id = requireNotNull(tab.processOptions.persistentSessionId) { "A new tab should have an id" }
+        val session = tab.view.sessionDeferred.await()
+        val process = ProcessHandle.of(session.processId).orElseThrow()
+        try {
+          assertThat(managerApi().getSession(project.projectId(), id)?.processId).isEqualTo(session.processId)
+        }
+        finally {
+          withContext(NonCancellable) {
+            managerApi().terminateSession(project.projectId(), id)
+            process.destroyForcibly()
+            process.onExit().await()
+          }
+        }
+        // The close of a running tab asks for a confirmation.
+        tab.view.sessionState.first { it == TerminalViewSessionState.Terminated }
+        manager.closeTab(tab)
+      }
+    }
+  }
+
   // ---- the restore ----
 
   @Test
@@ -159,6 +230,7 @@ internal class TerminalPersistentSessionStartTest {
 
   @Test
   fun `the close of a tab through the manager ends the persistent session and its process`() = runTest {
+    allowPersistentSessions(scope.asDisposable())
     val started = startLoopback(withManager = true)
     started.awaitReady()
     val manager = TerminalSessionsManager.getInstance(project)
