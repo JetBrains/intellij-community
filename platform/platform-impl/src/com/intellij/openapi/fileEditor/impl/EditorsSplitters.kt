@@ -54,6 +54,7 @@ import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
 import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
 import com.intellij.openapi.fileEditor.workspace.EditorTabPlace
 import com.intellij.openapi.fileEditor.workspace.EditorTabPreview
+import com.intellij.openapi.fileEditor.workspace.compositeScopeFor
 import com.intellij.openapi.keymap.Keymap
 import com.intellij.openapi.keymap.KeymapManagerListener
 import com.intellij.openapi.keymap.KeymapUtil
@@ -1985,7 +1986,7 @@ private suspend fun computeFileEntry(
   val notFullyPreparedFile = span("editor file resolve") {
     resolveFileOrLogError(fileEntry, virtualFileManager, fileEditorManager.project)
   } ?: return null
-  val compositeCoroutineScope = splitters.coroutineScope.childScope("EditorComposite(file=${fileEntry.url})")
+  val compositeCoroutineScope = compositeScopeFor(fileEditorManager.project, splitters, "EditorComposite(file=${fileEntry.url})")
   compositeScopes.add(compositeCoroutineScope)
 
   // https://youtrack.jetbrains.com/issue/IJPL-157845/Incorrect-encoding-of-file-during-project-opening

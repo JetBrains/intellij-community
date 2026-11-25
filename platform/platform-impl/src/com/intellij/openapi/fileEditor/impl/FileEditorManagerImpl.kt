@@ -93,6 +93,9 @@ import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
 import com.intellij.openapi.fileEditor.workspace.EditorTabPlace
 import com.intellij.openapi.fileEditor.workspace.EditorTabPreview
 import com.intellij.openapi.fileEditor.workspace.EditorWindowTabPlace
+import com.intellij.openapi.fileEditor.workspace.compositeScopeFor
+import com.intellij.openapi.fileEditor.workspace.impl.createEditorsSplitters
+import com.intellij.openapi.fileEditor.workspace.impl.registerEditorDockFactory
 import com.intellij.openapi.fileEditor.workspace.inputEventTabPlace
 import com.intellij.openapi.fileTypes.FileTypeEvent
 import com.intellij.openapi.fileTypes.FileTypeListener
@@ -144,6 +147,7 @@ import com.intellij.pom.Navigatable
 import com.intellij.ui.docking.DockContainer
 import com.intellij.ui.docking.DockManager
 import com.intellij.ui.docking.impl.DockManagerImpl
+import com.intellij.ui.docking.impl.dockManagerIfCreated
 import com.intellij.ui.tabs.TabInfo
 import com.intellij.util.ExceptionUtil
 import com.intellij.util.ObjectUtils
@@ -427,7 +431,7 @@ open class FileEditorManagerImpl(
 
     if (ApplicationManager.getApplication().isUnitTestMode || forceUseUiInHeadlessMode()) {
       initJob = CompletableDeferred(value = Unit)
-      mainSplitters = EditorsSplitters(manager = this, coroutineScope = coroutineScope)
+      mainSplitters = createEditorsSplitters(manager = this, coroutineScope = coroutineScope)
       check(splitterFlow.tryEmit(mainSplitters))
 
       project.messageBus.connect(coroutineScope).subscribe(DumbService.DUMB_MODE, object : DumbService.DumbModeListener {
@@ -442,7 +446,7 @@ open class FileEditorManagerImpl(
         (serviceAsync<EditorFactory>() as? EditorFactoryImpl)?.startEditorClassesPreparation()
       }
       initJob = coroutineScope.launch(Dispatchers.UI + ModalityState.any().asContextElement()) {
-        val component = EditorsSplitters(manager = this@FileEditorManagerImpl, coroutineScope = coroutineScope)
+        val component = createEditorsSplitters(manager = this@FileEditorManagerImpl, coroutineScope = coroutineScope)
         component.isFocusable = false
         InternalUICustomization.getInstance()?.configureEditorsSplitters(component)
         // prepare for toolwindow manager
@@ -745,8 +749,7 @@ open class FileEditorManagerImpl(
     if (contentFactory != null) {
       return
     }
-    contentFactory = DockableEditorContainerFactory(fileEditorManager = this, coroutineScope = coroutineScope.childScope("DockableEditorContainerFactory"))
-    DockManager.getInstance(project).register(DockableEditorContainerFactory.TYPE, contentFactory!!, this)
+    contentFactory = registerEditorDockFactory(this, coroutineScope.childScope("DockableEditorContainerFactory"), this)
   }
 
   override val component: JComponent?
@@ -757,7 +760,7 @@ open class FileEditorManagerImpl(
       return emptySet()
     }
 
-    val dockContainers = project.serviceIfCreated<DockManager>()?.containers ?: emptyList()
+    val dockContainers = dockManagerIfCreated(project)?.containers ?: emptyList()
     if (dockContainers.isEmpty() || (dockContainers.singleOrNull() as? DockableEditorTabbedContainer)?.splitters === mainSplitters) {
       return setOf(mainSplitters)
     }
@@ -1197,7 +1200,7 @@ open class FileEditorManagerImpl(
     }
     val file = request.file
 
-    val existingWindow = (project.serviceIfCreated<DockManager>()?.containers?.asSequence() ?: emptySequence())
+    val existingWindow = (dockManagerIfCreated(project)?.containers?.asSequence() ?: emptySequence())
       .filterIsInstance<DockableEditorTabbedContainer>()
       .map { it.splitters }
       .filter { it != mainSplitters }
@@ -1806,7 +1809,7 @@ open class FileEditorManagerImpl(
       return CompositeCreation(providerComposite, null)
     }
 
-    val compositeCoroutineScope = window.owner.coroutineScope.childScope("EditorComposite(file=${file.name})")
+    val compositeCoroutineScope = compositeScopeFor(project, window.owner, "EditorComposite(file=${file.name})")
     var composite: EditorComposite? = null
     var created = false
     try {

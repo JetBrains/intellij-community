@@ -51,6 +51,7 @@ import com.intellij.openapi.fileEditor.history.IdeDocumentHistory
 import com.intellij.openapi.fileEditor.impl.tabActions.CloseTab
 import com.intellij.openapi.fileEditor.workspace.impl.EditorTabKeyImpl
 import com.intellij.openapi.options.advanced.AdvancedSettings
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.ActionCallback
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.Pair
@@ -350,6 +351,8 @@ class DockableEditor(
   @JvmField internal val dragStartIndex: Int = -1,
   /** The identity hash of the source tabs, or `null` when no tab is the source. */
   @JvmField internal val dragSourceTabsHash: Int? = null,
+  /** The project of the dragged tab, when it has one. */
+  @JvmField internal val project: Project? = tabKey?.project,
 ) : DockableContent<VirtualFile?> {
   override fun getKey(): VirtualFile = file
 
@@ -510,6 +513,7 @@ internal class EditorTabbedContainerDragOutDelegate(private val window: EditorWi
         tabKey = info.editorTabKey,
         dragStartIndex = dragStartIndex,
         dragSourceTabsHash = System.identityHashCode(editorTabs),
+        project = window.manager.project,
       ),
     )
   }

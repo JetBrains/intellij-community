@@ -63,6 +63,7 @@ import com.intellij.testFramework.replaceService
 import com.intellij.ui.EditorNotifications
 import com.intellij.ui.EditorNotificationsImpl
 import com.intellij.ui.docking.DockManager
+import com.intellij.ui.docking.impl.dockManagerIfCreated
 import com.intellij.util.application
 import com.intellij.util.io.createDirectories
 import kotlinx.coroutines.Dispatchers
@@ -543,7 +544,7 @@ fun TestFixture<Project>.fileEditorManagerFixture(initDockableContentFactory: Bo
         {
           runBlocking {
             withContext(Dispatchers.UiWithModelAccess) {
-              val dockContainers = project.serviceIfCreated<DockManager>()?.containers.orEmpty()
+              val dockContainers = dockManagerIfCreated(project)?.containers.orEmpty()
               val dockContainerCount = dockContainers.size
               check(dockContainerCount <= 1) {
                 "The previous test didn't clear the state (containers: $dockContainerCount)"
