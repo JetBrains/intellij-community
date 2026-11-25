@@ -19,6 +19,7 @@ import com.intellij.collaboration.util.IncrementallyComputedValue
 import com.intellij.collaboration.util.SingleCoroutineLauncher
 import com.intellij.collaboration.util.collectIncrementallyTo
 import com.intellij.collaboration.util.getOrNull
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.project.Project
@@ -169,7 +170,7 @@ class GHPRReviewFlowViewModelImpl internal constructor(
 
   override fun mergeReview() = runAction {
     val details = detailsState.value
-    val message = withContext(Dispatchers.Main) {
+    val message = withContext(Dispatchers.EDT) {
       val dialog = ReviewMergeCommitMessageDialog(project,
                                                   CollaborationToolsBundle.message("dialog.review.merge.commit.title"),
                                                   GithubBundle.message("pull.request.merge.pull.request", details.number),
@@ -188,7 +189,7 @@ class GHPRReviewFlowViewModelImpl internal constructor(
     val details = detailsState.value
     val commits = changesData.loadCommits()
     val body = "* " + StringUtil.join(commits, { it.messageHeadline }, "\n\n* ")
-    val message = withContext(Dispatchers.Main) {
+    val message = withContext(Dispatchers.EDT) {
       val dialog = ReviewMergeCommitMessageDialog(project,
                                                   CollaborationToolsBundle.message("dialog.review.merge.commit.title.with.squash"),
                                                   GithubBundle.message("pull.request.merge.pull.request", details.number),

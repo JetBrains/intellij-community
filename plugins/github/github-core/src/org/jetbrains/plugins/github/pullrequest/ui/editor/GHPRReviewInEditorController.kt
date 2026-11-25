@@ -17,6 +17,7 @@ import com.intellij.collaboration.ui.codereview.editor.renderInlays
 import com.intellij.collaboration.util.HashingUtil
 import com.intellij.collaboration.util.getOrNull
 import com.intellij.openapi.actionSystem.ActionManager
+import com.intellij.openapi.application.EdtImmediate
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.components.serviceAsync
@@ -124,7 +125,7 @@ private suspend fun showReview(
   editor: EditorEx,
   commentNavigator: CodeReviewCommentNavigator,
 ): Nothing {
-  withContext(Dispatchers.Main.immediate) {
+  withContext(Dispatchers.EdtImmediate) {
     val reviewHeadContent = fileVm.originalContent.mapNotNull { it?.result?.getOrThrow() }.first()
     val cs = this
     val model = createReviewModel(cs, commentNavigator, project, settings, fileVm, editor)

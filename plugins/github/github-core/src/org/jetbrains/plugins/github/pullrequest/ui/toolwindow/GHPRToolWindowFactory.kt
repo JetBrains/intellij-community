@@ -59,7 +59,7 @@ internal class GHPRToolWindowFactory : ToolWindowFactory, DumbAware {
 
 @Service(Service.Level.PROJECT)
 private class GHPRToolWindowController(private val project: Project, parentCs: CoroutineScope) {
-  private val cs = parentCs.childScope(javaClass.name, Dispatchers.Main)
+  private val cs = parentCs.childScope(javaClass.name, Dispatchers.EDT)
 
   @OptIn(ExperimentalCoroutinesApi::class)
   suspend fun manageIconInToolbar(toolWindow: ToolWindow) {
