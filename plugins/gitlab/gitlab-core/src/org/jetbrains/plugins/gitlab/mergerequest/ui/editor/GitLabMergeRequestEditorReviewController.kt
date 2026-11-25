@@ -76,7 +76,7 @@ internal class GitLabMergeRequestEditorReviewController(private val project: Pro
       EditorUtil.disposeWithEditor(editor, it)
     }
 
-    cs.launchNow(Dispatchers.Main) {
+    cs.launchNow(Dispatchers.EDT) {
       project.service<GitLabProjectViewModel>().connectedProjectVm
         .flatMapLatest {
           it?.currentMergeRequestReviewVm ?: flowOf(null)
