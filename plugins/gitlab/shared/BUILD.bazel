@@ -61,6 +61,11 @@ jvm_library(
         "//platform/ide-core",
         "//libraries/markdown",
         "//platform/markdown-utils",
+        "//platform/vcs-api/vcs-api-core:vcs-core",
+        "//platform/vcs-api/shared",
+        "//platform/vcs-impl/shared",
+        "//libraries/caffeine",
+        "//platform/util/coroutines",
     ],
 )
 ### auto-generated section `build intellij.vcs.gitlab.shared` end
