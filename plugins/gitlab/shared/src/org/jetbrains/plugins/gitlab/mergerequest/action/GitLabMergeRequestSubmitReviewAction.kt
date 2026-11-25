@@ -3,12 +3,12 @@ package org.jetbrains.plugins.gitlab.mergerequest.action
 
 import com.intellij.collaboration.async.childScope
 import com.intellij.collaboration.async.combineAndCollect
-import com.intellij.collaboration.async.launchNow
 import com.intellij.collaboration.messages.CollaborationToolsBundle
 import com.intellij.collaboration.ui.util.name
 import com.intellij.openapi.application.UI
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import org.jetbrains.plugins.gitlab.mergerequest.ui.details.model.GitLabMergeRequestReviewFlowViewModel
 import java.awt.event.ActionEvent
 import javax.swing.AbstractAction
@@ -20,7 +20,7 @@ internal class GitLabMergeRequestSubmitReviewAction(
   private val cs = parentCs.childScope(this::class, Dispatchers.UI)
 
   init {
-    cs.launchNow {
+    cs.launch {
       combineAndCollect(
         vm.isBusy,
         vm.submittableReview

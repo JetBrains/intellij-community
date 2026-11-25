@@ -2,7 +2,6 @@
 package org.jetbrains.plugins.gitlab.mergerequest.ui.editor
 
 import com.intellij.collaboration.async.collectScoped
-import com.intellij.collaboration.async.launchNow
 import com.intellij.collaboration.ui.codereview.diff.DiscussionsViewOption
 import com.intellij.collaboration.ui.codereview.editor.CodeReviewActiveRangesTracker
 import com.intellij.collaboration.ui.codereview.editor.CodeReviewCommentNavigator
@@ -102,7 +101,7 @@ class GitLabMergeRequestEditorReviewController(private val project: Project, pri
   ): Nothing {
     supervisorScope {
       val actionManager = serviceAsync<ActionManager>()
-      launchNow {
+      launch {
         ReviewInEditorUtil.showReviewToolbarWithActions(
           reviewVm, editor,
           actionManager.getAction("CodeReview.PreviousComment"),

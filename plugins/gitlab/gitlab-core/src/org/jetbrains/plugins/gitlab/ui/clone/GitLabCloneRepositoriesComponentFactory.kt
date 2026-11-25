@@ -1,7 +1,6 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gitlab.ui.clone
 
-import com.intellij.collaboration.async.launchNow
 import com.intellij.collaboration.auth.ui.AccountsPanelFactory.Companion.addWarningForEnabledCredentialHelper
 import com.intellij.collaboration.auth.ui.CompactAccountsPanelFactory
 import com.intellij.collaboration.messages.CollaborationToolsBundle
@@ -125,7 +124,7 @@ internal object GitLabCloneRepositoriesComponentFactory {
       addMouseListener(mouseAdapter)
       addMouseMotionListener(mouseAdapter)
 
-      cs.launchNow {
+      cs.launch {
         repositoriesVm.searchValue.collectLatest { searchValue ->
           emptyText.text = when (searchValue) {
             is SearchModel.Text -> StatusText.getDefaultEmptyText()
@@ -231,7 +230,7 @@ internal object GitLabCloneRepositoriesComponentFactory {
       ClonePathProvider.defaultParentDirectoryPath(project, GitRememberedInputs.getInstance())
     )
 
-    cs.launchNow {
+    cs.launch {
       repositoriesVm.selectedUrl.filterNotNull().collectLatest { selectedUrl ->
         val path = ClonePathProvider.relativeDirectoryPathForVcsUrl(project, selectedUrl).removeSuffix(GitUtil.DOT_GIT)
         cloneDirectoryChildHandle.trySetChildPath(path)

@@ -2,7 +2,6 @@
 package org.jetbrains.plugins.gitlab.mergerequest.ui.details
 
 import com.intellij.collaboration.async.awaitCancelling
-import com.intellij.collaboration.async.launchNow
 import com.intellij.collaboration.async.mapState
 import com.intellij.collaboration.ui.HorizontalListPanel
 import com.intellij.collaboration.ui.LoadingLabel
@@ -16,6 +15,7 @@ import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.ui.components.panels.Wrapper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.plugins.gitlab.mergerequest.action.GitLabMergeRequestCloseAction
 import org.jetbrains.plugins.gitlab.mergerequest.action.GitLabMergeRequestMergeAction
@@ -93,7 +93,7 @@ object GitLabMergeRequestDetailsActionsComponentFactory {
     }
     val moreActionsGroup = createMoreActionGroup()
     val moreActionsButton = CodeReviewDetailsActionsComponentFactory.createMoreButton(moreActionsGroup)
-    cs.launchNow {
+    cs.launch {
       reviewState.collect { reviewState ->
         moreActionsGroup.removeAll()
         when (reviewState) {

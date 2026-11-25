@@ -3,7 +3,6 @@ package org.jetbrains.plugins.gitlab.mergerequest.diff
 
 import com.intellij.collaboration.async.collectScoped
 import com.intellij.collaboration.async.combineState
-import com.intellij.collaboration.async.launchNow
 import com.intellij.collaboration.async.mapState
 import com.intellij.collaboration.async.mapStatefulToStateful
 import com.intellij.collaboration.async.stateInNow
@@ -118,7 +117,7 @@ class GitLabMergeRequestDiffExtension : DiffExtension() {
                                changeVm.avatarIconsProvider,
                                changeVm.imageLoader,
                                activeRangesTracker).also { inlayRenderer ->
-                  launchNow {
+                  launch {
                     CodeReviewEditorInlayRangeOutlineUtils.showInlayOutline(editor, model, inlayModel, inlayRenderer, activeRangesTracker)
                   }
                 }

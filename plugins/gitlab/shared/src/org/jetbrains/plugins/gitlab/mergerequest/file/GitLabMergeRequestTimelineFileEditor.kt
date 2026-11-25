@@ -3,7 +3,6 @@ package org.jetbrains.plugins.gitlab.mergerequest.file
 
 import com.intellij.collaboration.async.cancelledWith
 import com.intellij.collaboration.async.collectScoped
-import com.intellij.collaboration.async.launchNow
 import com.intellij.collaboration.ui.CollaborationToolsUIUtil
 import com.intellij.collaboration.ui.LoadingLabel
 import com.intellij.collaboration.ui.codereview.CodeReviewChatItemUIUtil
@@ -28,6 +27,7 @@ import com.intellij.util.ui.JBUI
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.plugins.gitlab.authentication.GitLabLoginSource
@@ -93,7 +93,7 @@ class GitLabMergeRequestTimelineEditorFactory(private val project: Project, pare
         border = JBUI.Borders.empty(CodeReviewChatItemUIUtil.ComponentType.FULL.paddingInsets)
       })
 
-      cs.launchNow {
+      cs.launch {
         project.serviceAsync<GitLabProjectViewModel>().connectedProjectVm.collectScoped { projectVm ->
           projectVm?.getTimelineViewModel(mergeRequestId)?.collectScoped {
             showTimelineOrError(project, projectVm, it, mergeRequestId, wrapper)

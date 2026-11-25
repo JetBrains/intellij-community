@@ -1,7 +1,6 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gitlab.ui.clone
 
-import com.intellij.collaboration.async.launchNow
 import com.intellij.collaboration.async.nestedDisposable
 import com.intellij.collaboration.ui.CollaborationToolsUIUtil
 import com.intellij.collaboration.ui.VerticalListPanel
@@ -65,14 +64,14 @@ internal class GitLabCloneComponent(
         ).also { panel ->
           panel.registerValidators(innerCs.nestedDisposable())
 
-          innerCs.launchNow {
+          innerCs.launch {
             panelVm.selectedUrl.collectLatest { selectedUrl ->
               val isUrlSelected = selectedUrl != null
               dialogStateListener.onOkActionEnabled(isUrlSelected)
             }
           }
 
-          innerCs.launchNow {
+          innerCs.launch {
             panelVm.listVm.allItems.collectLatest {
               dialogStateListener.onListItemChanged()
             }

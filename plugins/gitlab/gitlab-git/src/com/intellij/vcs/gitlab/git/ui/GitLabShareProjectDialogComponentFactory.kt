@@ -1,7 +1,6 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.vcs.gitlab.git.ui
 
-import com.intellij.collaboration.async.launchNow
 import com.intellij.collaboration.async.mapState
 import com.intellij.collaboration.ui.CollaborationToolsUIUtil.asObservableIn
 import com.intellij.collaboration.ui.util.DialogWrapperAsync
@@ -29,6 +28,7 @@ import git4idea.DialogManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.plugins.gitlab.api.dto.GitLabGroupDTO
 import org.jetbrains.plugins.gitlab.api.dto.GitLabNamespaceDTO
@@ -126,7 +126,7 @@ internal object GitLabShareProjectDialogComponentFactory {
               .contextHelp(GitLabBundle.message("share.dialog.namespace.contextHelp"))
               .applyToComponent {
                 ClientProperty.put(this, AnimatedIcon.ANIMATION_IN_RENDERER_ALLOWED, true)
-                cs.launchNow {
+                cs.launch {
                   vm.hasValidAccount.collectLatest { hasValidAccount ->
                     presentation.disabledIcon = if (hasValidAccount) AnimatedIcon.Default.INSTANCE else AllIcons.General.Refresh
                   }
