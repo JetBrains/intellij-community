@@ -119,4 +119,21 @@ class PyProtocolBasesTest : PyCodeInsightTestCase() {
     #     ^^^^^ WARNING All bases of a protocol must be protocols
         def meth(self, item: T) -> T: ...
     """.trimIndent())
+
+  @Test
+  @TestFor(issues = ["PY-75477"])
+  fun `Generic next to the Protocol shorthand is reported`() = test("""
+    from typing import Generic, Protocol, TypeVar
+    from typing_extensions import Protocol as ProtocolExt
+
+    T = TypeVar("T")
+
+    class Proto(Protocol[T], Generic[T]):
+    #                        ^^^^^^^^^^ WARNING Cannot combine 'Protocol[...]' with 'Generic[...]'
+        def meth(self, item: T) -> T: ...
+
+    class ProtoExt(Generic[T], ProtocolExt[T]):
+    #              ^^^^^^^^^^ WARNING Cannot combine 'Protocol[...]' with 'Generic[...]'
+        def meth(self, item: T) -> T: ...
+    """.trimIndent())
 }

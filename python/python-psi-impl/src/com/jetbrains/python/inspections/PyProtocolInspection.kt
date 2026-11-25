@@ -22,6 +22,7 @@ import com.jetbrains.python.psi.PyExpression
 import com.jetbrains.python.psi.PyFunction
 import com.jetbrains.python.psi.PyQualifiedNameOwner
 import com.jetbrains.python.psi.PyReferenceExpression
+import com.jetbrains.python.psi.PySubscriptionExpression
 import com.jetbrains.python.psi.resolve.PyResolveUtil
 import com.jetbrains.python.psi.types.PyClassLikeType
 import com.jetbrains.python.psi.types.PyClassType
@@ -96,7 +97,25 @@ class PyProtocolInspection : PyInspection() {
 
       if (!superClassTypes.all(::isValidProtocolBase)) {
         registerProblem(type.pyClass.nameIdentifier, PyPsiBundle.message("INSP.protocol.all.bases.protocol.must.be.protocols"))
+        return
       }
+      checkShorthandWithGeneric(type.pyClass)
+    }
+
+    /** The typing spec forbids listing `Generic[...]` next to the `Protocol[...]` shorthand, which already declares the type parameters. */
+    private fun checkShorthandWithGeneric(cls: PyClass) {
+      val bases = cls.superClassExpressions
+      if (bases.none { subscribedClassQName(it).let { qName -> qName == PyTypingTypeProvider.PROTOCOL || qName == PyTypingTypeProvider.PROTOCOL_EXT } }) {
+        return
+      }
+      bases
+        .filter { subscribedClassQName(it) == PyTypingTypeProvider.GENERIC }
+        .forEach { registerProblem(it, PyPsiBundle.message("INSP.protocol.shorthand.cannot.be.combined.with.generic")) }
+    }
+
+    private fun subscribedClassQName(base: PyExpression): String? {
+      val operand = (base as? PySubscriptionExpression)?.operand ?: return null
+      return (myTypeEvalContext.getType(operand) as? PyClassLikeType)?.classQName
     }
 
     /** Whether a protocol may list [base]: a protocol, `typing.Generic` or `object`, the bases that `typing.Protocol` accepts at runtime. */
