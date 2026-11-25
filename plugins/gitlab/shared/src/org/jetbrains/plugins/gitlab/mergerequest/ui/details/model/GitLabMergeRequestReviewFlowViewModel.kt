@@ -5,7 +5,6 @@ import com.intellij.collaboration.async.childScope
 import com.intellij.collaboration.async.combineStates
 import com.intellij.collaboration.async.mapState
 import com.intellij.collaboration.async.modelFlow
-import com.intellij.collaboration.async.stateInNow
 import com.intellij.collaboration.async.withInitial
 import com.intellij.collaboration.ui.codereview.details.data.ReviewRequestState
 import com.intellij.collaboration.ui.codereview.details.data.ReviewRole
@@ -206,8 +205,8 @@ internal class GitLabMergeRequestReviewFlowViewModelImpl(
       projectData.getMembersBatches().collectIncrementallyTo(this)
     }.stateIn(scope, SharingStarted.Lazily, IncrementallyComputedValue.loading())
 
-  override val mergeDetails = mergeRequest.details.map { details ->
-    if (!details.userPermissions.canMerge) return@map null
+  override val mergeDetails = mergeRequest.details.mapState(scope) { details ->
+    if (!details.userPermissions.canMerge) return@mapState null
     MergeDetails(
       canMerge = details.isMergeable && !details.isMergeBlockedByPipeline,
       ffOnlyMerge = details.ffOnlyMerge,
@@ -219,7 +218,7 @@ internal class GitLabMergeRequestReviewFlowViewModelImpl(
       squashCommitsReadonly = details.shouldSquashReadOnly ?: projectData.squashMergeRequestBeforeMergeReadOnly,
       squashCommitMessageDefault = details.defaultSquashCommitMessage
     )
-  }.stateInNow(scope, null)
+  }
 
   override fun submitReview() {
     scope.launch {
