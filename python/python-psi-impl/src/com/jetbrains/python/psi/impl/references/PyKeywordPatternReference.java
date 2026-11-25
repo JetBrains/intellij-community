@@ -4,6 +4,7 @@ import com.intellij.codeInsight.completion.InsertionContext;
 import com.intellij.codeInsight.lookup.LookupElement;
 import com.intellij.codeInsight.lookup.LookupElementDecorator;
 import com.intellij.codeInsight.lookup.LookupElementPresentation;
+import com.intellij.codeInsight.lookup.LookupElementRenderer;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiReferenceBase;
 import com.intellij.psi.ResolveResult;
@@ -24,6 +25,7 @@ import com.jetbrains.python.psi.types.PyInstantiableType;
 import com.jetbrains.python.psi.types.TypeEvalContext;
 import one.util.streamex.StreamEx;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.Collections;
 import java.util.List;
@@ -123,6 +125,21 @@ public final class PyKeywordPatternReference extends PsiReferenceBase.Poly<PyKey
     public void renderElement(@NotNull LookupElementPresentation presentation) {
       super.renderElement(presentation);
       presentation.setItemText(getLookupString());
+    }
+
+    /** The expensive renderer of the wrapped item gives the name without the equals sign, as its plain renderer does. */
+    @Override
+    public @Nullable LookupElementRenderer<? extends LookupElement> getExpensiveRenderer() {
+      LookupElementRenderer<? extends LookupElement> renderer = super.getExpensiveRenderer();
+      if (renderer == null) return null;
+      return new LookupElementRenderer<KeywordAttributeLookupDecorator>() {
+        @Override
+        public void renderElement(KeywordAttributeLookupDecorator element, @NotNull LookupElementPresentation presentation) {
+          //noinspection unchecked
+          ((LookupElementRenderer<LookupElement>)renderer).renderElement(element, presentation);
+          presentation.setItemText(element.getLookupString());
+        }
+      };
     }
 
     @Override
