@@ -102,7 +102,7 @@ class GitLabDiffEmptyReasonTest {
     assertThat(added.needsLocalPatch).isFalse()
     assertThat(deleted.needsLocalPatch).isFalse()
 
-    val patches = GitLabMergeRequestChangesImpl.processDiffs(listOf(added, deleted), emptyMap(), LOCATION)
+    val patches = GitLabMergeRequestChanges.processDiffs(listOf(added, deleted), emptyMap(), LOCATION)
 
     assertThat(patches.map { it.emptyReason }).containsExactly(EmptyPatchReason.TOO_LARGE, EmptyPatchReason.TOO_LARGE)
   }
@@ -121,7 +121,7 @@ class GitLabDiffEmptyReasonTest {
 
     assertThat(diffs.filter { it.needsLocalPatch }).containsExactly(rebuilt, notLocal)
 
-    val patches = GitLabMergeRequestChangesImpl.processDiffs(diffs, mapOf(rebuilt to rebuiltPatch), LOCATION)
+    val patches = GitLabMergeRequestChanges.processDiffs(diffs, mapOf(rebuilt to rebuiltPatch), LOCATION)
 
     assertThat(patches[1].patch).isSameAs(rebuiltPatch)
     assertThat(patches.map { it.emptyReason }).containsExactly(null, null, EmptyPatchReason.COLLAPSED_NO_LOCAL)

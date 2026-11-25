@@ -75,6 +75,39 @@ interface GitLabMergeRequestChanges {
       mergeRequestDetails: GitLabMergeRequestFullDetails,
     ): GitLabMergeRequestChanges =
       GitLabMergeRequestChangesImpl(parentCs, projectId, projectPath, localRepository, api, glMetadata, mergeRequestDetails)
+
+    /**
+     * Parses the server [diffs]. An empty diff takes its patch from [localPatches] when it has one there.
+     * A file that still has no diff body gets the reason for it.
+     *
+     * @param localPatches the local patch per server diff, with the names and the status of the server
+     * @param location names the diff in the log
+     */
+    @VisibleForTesting
+    internal fun processDiffs(
+      diffs: List<GitLabDiffDTO>,
+      localPatches: Map<GitLabDiffDTO, TextFilePatch>,
+      location: String,
+    ): List<PatchWithEmptyReason> {
+      return diffs.map { diffDto ->
+        if (diffDto.diff.isNotEmpty()) {
+          return@map PatchWithEmptyReason(diffDto.toPatch())
+        }
+
+        val localPatch = localPatches[diffDto]
+        if (localPatch != null) {
+          return@map PatchWithEmptyReason(localPatch)
+        }
+
+        val emptyPatchReason = when {
+          diffDto.tooLarge == true -> GitLabMergeRequestParsedChanges.EmptyPatchReason.TOO_LARGE
+          diffDto.collapsed == true -> GitLabMergeRequestParsedChanges.EmptyPatchReason.COLLAPSED_NO_LOCAL
+          else -> GitLabMergeRequestParsedChanges.EmptyPatchReason.UNKNOWN
+        }
+        LOG.warn("The GitLab server sent no diff body for [${diffDto.oldPath} -> ${diffDto.newPath}] in $location. The reason is $emptyPatchReason.")
+        PatchWithEmptyReason(diffDto.toPatch(), emptyPatchReason)
+      }
+    }
   }
 }
 
@@ -224,7 +257,7 @@ internal class GitLabMergeRequestChangesImpl(
     val location = "MR ${mergeRequestDetails.iid}"
     // repair the repairable (not too large) unexpected empty diffs with the local ones
     val localPatches = loadLocalPatches(mergeBaseSha, headSha, headDiffs.filter { it.needsLocalPatch }, location)
-    val headPatches = processDiffs(headDiffs, localPatches, location)
+    val headPatches = GitLabMergeRequestChanges.processDiffs(headDiffs, localPatches, location)
     val comparisonResult = GitBranchComparisonResult.create(baseSha, mergeBaseSha, commitsWithPatches, headPatches.map { it.patch },
                                                             localRepository::revisionNumber, localRepository::filePath)
     return GitLabMergeRequestParsedChangesImpl(comparisonResult, headPatches)
@@ -277,41 +310,6 @@ internal class GitLabMergeRequestChangesImpl(
     }
 
     localRepository.ensureRevisionsFetched(mergeRequestDetails, revsToCheck)
-  }
-
-  companion object {
-    /**
-     * Parses the server [diffs]. An empty diff takes its patch from [localPatches] when it has one there.
-     * A file that still has no diff body gets the reason for it.
-     *
-     * @param localPatches the local patch per server diff, with the names and the status of the server
-     * @param location names the diff in the log
-     */
-    @VisibleForTesting
-    internal fun processDiffs(
-      diffs: List<GitLabDiffDTO>,
-      localPatches: Map<GitLabDiffDTO, TextFilePatch>,
-      location: String,
-    ): List<PatchWithEmptyReason> {
-      return diffs.map { diffDto ->
-        if (diffDto.diff.isNotEmpty()) {
-          return@map PatchWithEmptyReason(diffDto.toPatch())
-        }
-
-        val localPatch = localPatches[diffDto]
-        if (localPatch != null) {
-          return@map PatchWithEmptyReason(localPatch)
-        }
-
-        val emptyPatchReason = when {
-          diffDto.tooLarge == true -> GitLabMergeRequestParsedChanges.EmptyPatchReason.TOO_LARGE
-          diffDto.collapsed == true -> GitLabMergeRequestParsedChanges.EmptyPatchReason.COLLAPSED_NO_LOCAL
-          else -> GitLabMergeRequestParsedChanges.EmptyPatchReason.UNKNOWN
-        }
-        LOG.warn("The GitLab server sent no diff body for [${diffDto.oldPath} -> ${diffDto.newPath}] in $location. The reason is $emptyPatchReason.")
-        PatchWithEmptyReason(diffDto.toPatch(), emptyPatchReason)
-      }
-    }
   }
 }
 
