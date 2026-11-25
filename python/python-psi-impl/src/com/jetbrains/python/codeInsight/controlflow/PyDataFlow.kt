@@ -8,11 +8,11 @@ import com.intellij.psi.SyntaxTraverser
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.psi.util.findParentOfType
 import com.intellij.util.ThreeState
+import com.jetbrains.python.codeInsight.PyCodeInsightCounters
 import com.jetbrains.python.codeInsight.dataflow.scope.ScopeUtil
 import com.jetbrains.python.psi.PyAnnotationOwner
 import com.jetbrains.python.psi.PyAssertStatement
 import com.jetbrains.python.psi.PyCallExpression
-import com.jetbrains.python.psi.PyElement
 import com.jetbrains.python.psi.PyExpression
 import com.jetbrains.python.psi.PyExpressionStatement
 import com.jetbrains.python.psi.PyNamedParameter
@@ -22,7 +22,6 @@ import com.jetbrains.python.psi.PyStatement
 import com.jetbrains.python.psi.PyStatementList
 import com.jetbrains.python.psi.PyTargetExpression
 import com.jetbrains.python.psi.PyTypeCommentOwner
-import com.jetbrains.python.psi.PyUtil
 import com.jetbrains.python.psi.impl.PyEvaluator
 import com.jetbrains.python.psi.impl.PyPsiUtils
 import com.jetbrains.python.psi.resolve.PyResolveContext
@@ -31,6 +30,7 @@ import com.jetbrains.python.psi.types.PyTypeUtil
 import com.jetbrains.python.psi.types.TypeEvalContext
 import org.jetbrains.annotations.ApiStatus
 import java.util.ArrayDeque
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * @param evaluateConditionTypes whether to treat a branch as unreachable when the static type of its condition
@@ -55,6 +55,9 @@ enum class Reachability {
 @ApiStatus.Internal
 class PyDataFlow(private val controlFlow: PyControlFlow, context: FlowContext) : ControlFlow by controlFlow {
   private val reachability: Array<Reachability>
+
+  /** The reachability for the inspections of the statements and statement lists that this scope owns. */
+  private val statementReachability = ConcurrentHashMap<PsiElement, Reachability>()
 
   init {
     val reachabilityStrict = computeReachability(instructions, false, context)
@@ -179,6 +182,16 @@ class PyDataFlow(private val controlFlow: PyControlFlow, context: FlowContext) :
   fun getInstruction(element: PsiElement): Int {
     return controlFlow.getInstruction(element)
   }
+
+  internal fun getOrComputeStatementReachability(statement: PsiElement, compute: () -> Reachability): Reachability {
+    statementReachability[statement]?.let { return it }
+    // Not computeIfAbsent: the computation reads the entry of an enclosing statement of the same scope
+    val result = compute()
+    if (statementReachability.putIfAbsent(statement, result) == null) {
+      PyCodeInsightCounters.inc(PyCodeInsightCounters.Counter.REACHABILITY_ENTRIES)
+    }
+    return result
+  }
 }
 
 /**
@@ -193,18 +206,46 @@ class PyDataFlow(private val controlFlow: PyControlFlow, context: FlowContext) :
  * - `raise` statements
  * - `assert False`
  * - calls to functions annotated with `NoReturn`
+ *
+ * An element that is not a statement or a statement list has the reachability of its nearest statement.
  */
 fun PsiElement.getReachabilityForInspection(context: TypeEvalContext): Reachability {
-  return getReachabilityForInspection(FlowContext(context, checkNoReturnCalls = true, evaluateConditionTypes = true))
+  val statement = getStatementOrStatementList(strict = false) ?: return Reachability.REACHABLE
+  return statement.getStatementReachability(FlowContext(context, checkNoReturnCalls = true, evaluateConditionTypes = true))
 }
 
-private fun PsiElement.getReachabilityForInspection(context: FlowContext): Reachability {
-  return PyUtil.getParameterizedCachedValue(this, context) { getReachabilityForInspectionNoCache(it) }
+/**
+ * Returns the nearest [PyStatement] or [PyStatementList] in the file that contains this element.
+ * When [strict] is false, a statement or a statement list returns itself.
+ * Each other element has the reachability of this statement.
+ */
+private fun PsiElement.getStatementOrStatementList(strict: Boolean): PsiElement? {
+  return PsiTreeUtil.getParentOfType(this, strict, PyStatement::class.java, PyStatementList::class.java)
 }
 
-private fun PsiElement.getReachabilityForInspectionNoCache(context: FlowContext): Reachability {
-  if (parent is PyElement) {
-    val reachability = parent.getReachabilityForInspection(context)
+/**
+ * The data flow of the scope of the statement keeps the result.
+ * A statement in a function or a class that an unreachable statement defines gets the result of the definition, with no data flow of its own.
+ */
+private fun PsiElement.getStatementReachability(context: FlowContext): Reachability {
+  assert(this is PyStatement || this is PyStatementList) { this }
+  val scope = ScopeUtil.getScopeOwner(this) ?: return getStatementReachabilityNoCache(context)
+  if (scope is PyStatement) {
+    val reachability = scope.getStatementReachability(context)
+    if (reachability != Reachability.REACHABLE) {
+      return reachability
+    }
+  }
+  return ControlFlowCache.getDataFlow(scope, context).getOrComputeStatementReachability(this) {
+    getStatementReachabilityNoCache(context)
+  }
+}
+
+private fun PsiElement.getStatementReachabilityNoCache(context: FlowContext): Reachability {
+  assert(this is PyStatement || this is PyStatementList) { this }
+  val enclosingStatement = getStatementOrStatementList(strict = true)
+  if (enclosingStatement != null) {
+    val reachability = enclosingStatement.getStatementReachability(context)
     if (reachability != Reachability.REACHABLE) {
       return reachability
     }
@@ -230,25 +271,17 @@ fun PsiElement.isUnreachableByControlFlow(context: TypeEvalContext): Boolean {
 }
 
 private fun PsiElement.getReachabilityByControlFlow(context: FlowContext): Reachability {
-  return PyUtil.getParameterizedCachedValue(this, context) { this.getReachabilityByControlFlowNoCache(it) }
-}
-
-private fun PsiElement.getReachabilityByControlFlowNoCache(context: FlowContext): Reachability {
-  val scope = ScopeUtil.getScopeOwner(this)
-  if (scope != null) {
+  var element = this
+  while (true) {
+    val scope = ScopeUtil.getScopeOwner(element) ?: return Reachability.REACHABLE
     val flow = ControlFlowCache.getDataFlow(scope, context)
     val instructions = flow.instructions
-    val idx = flow.getInstruction(this)
-    if (idx < 0 || instructions[idx].isAuxiliary()) {
-      val parent = this.parent
-      if (parent == null) {
-        return Reachability.REACHABLE
-      }
-      return parent.getReachabilityByControlFlow(context)
+    val idx = flow.getInstruction(element)
+    if (idx >= 0 && !instructions[idx].isAuxiliary()) {
+      return flow.getReachability(instructions[idx])
     }
-    return flow.getReachability(instructions[idx])
+    element = element.parent ?: return Reachability.REACHABLE
   }
-  return Reachability.REACHABLE
 }
 
 private fun PyStatement.isIgnoredUnreachableStatement(context: FlowContext): Boolean {
