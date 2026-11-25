@@ -1,11 +1,13 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.refactoring.modplan;
 
+import com.intellij.lang.injection.InjectedLanguageManager;
 import com.intellij.openapi.util.NlsContexts;
 import com.intellij.openapi.util.Segment;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiCompiledElement;
 import com.intellij.psi.PsiElement;
+import com.intellij.psi.PsiFile;
 import com.intellij.psi.SmartPointerManager;
 import com.intellij.psi.SmartPsiElementPointer;
 import com.intellij.psi.SmartPsiFileRange;
@@ -113,12 +115,16 @@ public interface ModPlanRefactoring {
   }
 
   /**
-   * @return true if the element is compiled, binary or lies in a file system that cannot be written, such as a jar
+   * @return true if the element is compiled, binary or lies in a file system that cannot be written, such as a jar. An element of an
+   * injected fragment lies in the file of its host.
    */
   static boolean isInReadOnlyContainer(@Nullable PsiElement element) {
     if (element == null) return false;
     if (element instanceof PsiCompiledElement) return true;
-    VirtualFile file = element.getContainingFile() == null ? null : element.getContainingFile().getVirtualFile();
+    PsiFile psiFile = element.getContainingFile();
+    if (psiFile == null) return false;
+    PsiFile topLevelFile = InjectedLanguageManager.getInstance(psiFile.getProject()).getTopLevelFile(psiFile);
+    VirtualFile file = topLevelFile == null ? null : topLevelFile.getVirtualFile();
     return file != null && (file.getFileSystem().isReadOnly() || file.getFileType().isBinary());
   }
 

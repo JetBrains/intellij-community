@@ -191,7 +191,8 @@ public class AutomaticGetterSetterRenamer extends AutomaticRenamer {
       final PsiParameter[] parameters = methodPrototype.getParameterList().getParameters();
       LOG.assertTrue(parameters.length > 0, methodPrototype.getName());
       PsiParameter parameter = parameters[0];
-      if (shouldRenameSetterParameter(manager, oldParameterName , methodPrototype)) {
+      // The parameter of a generated setter, such as a setter of Lombok, has no file: its generator gives it the name.
+      if (parameter.getContainingFile() != null && shouldRenameSetterParameter(manager, oldParameterName , methodPrototype)) {
         allRenames.put(parameter, manager.propertyNameToVariableName(newPropertyName, VariableKind.PARAMETER));
       }
     }

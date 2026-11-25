@@ -8,6 +8,9 @@ import com.intellij.lang.injection.InjectedLanguageManager
 import com.intellij.lang.injection.MultiHostInjector
 import com.intellij.lang.injection.MultiHostRegistrar
 import com.intellij.lang.injection.MultiHostRegistrarPlaceholderHelper
+import com.intellij.modcommand.ActionContext
+import com.intellij.modcommand.ModCommand
+import com.intellij.modcommand.ModCommandExecutor
 import com.intellij.openapi.actionSystem.IdeActions
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.command.CommandProcessor
@@ -25,6 +28,7 @@ import com.intellij.psi.ElementManipulators
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
+import com.intellij.psi.PsiFileFactory
 import com.intellij.psi.PsiLanguageInjectionHost
 import com.intellij.psi.PsiLiteralExpression
 import com.intellij.psi.PsiVariable
@@ -82,6 +86,40 @@ class JavaInjectedFileChangesHandlerTest : JavaCodeInsightFixtureTestCase() {
       """.trimIndent())
     }
 
+  }
+
+  fun `test ModCommand edit within one line keeps the spaces around the host`() {
+    with(myFixture) {
+
+      configureByText("classA.java", """
+          class A {
+            void foo() {
+              String a="{\"bca\":<caret> 1}";
+            }
+          }
+      """.trimIndent())
+
+      InjectLanguageAction.invokeImpl(project,
+                                      myFixture.editor,
+                                      myFixture.file,
+                                      Injectable.fromLanguage(Language.findLanguageByID("JSON")))
+      val number = InjectedLanguageManager.getInstance(project).findInjectedElementAt(file, file.text.indexOf("1"))!!.parent
+      val command = ModCommand.psiUpdate(number) { copy ->
+        val json = PsiFileFactory.getInstance(project).createFileFromText("a.json", Language.findLanguageByID("JSON")!!, "2")
+        copy.replace(json.firstChild)
+      }
+      CommandProcessor.getInstance().executeCommand(project, {
+        ModCommandExecutor.getInstance().executeInteractively(ActionContext.from(editor, file), command, editor)
+      }, null, null)
+      checkResult("""
+          class A {
+            void foo() {
+              String a="{\"bca\": 2}";
+            }
+          }
+      """.trimIndent())
+      UnInjectLanguageAction.invokeImpl(project, injectionTestFixture.topLevelEditor, injectionTestFixture.topLevelFile)
+    }
   }
 
   fun `test temp injection survive on host death and no edit in uninjected`() {

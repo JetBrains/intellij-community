@@ -9,9 +9,11 @@ import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.event.DocumentEvent
 import com.intellij.openapi.editor.event.DocumentListener
 import com.intellij.openapi.editor.ex.DocumentEx
+import com.intellij.openapi.editor.impl.ImaginaryEditor
 import com.intellij.openapi.util.TextRange
 import com.intellij.openapi.util.component1
 import com.intellij.openapi.util.component2
+import com.intellij.openapi.util.text.StringUtil
 import com.intellij.psi.ElementManipulators
 import com.intellij.psi.JavaTokenType
 import com.intellij.psi.PsiDocumentManager
@@ -72,6 +74,7 @@ internal class JavaInjectedFileChangesHandler(shreds: List<Shred>, editor: Edito
 
     var workingRange: TextRange? = null
     val markersToRemove = SmartList<MarkersMapping>()
+    var lineBreaksChanged = false
     for ((affectedMarker, markerText) in distributeTextToMarkers(affectedMarkers, affectedRange, e.offset + e.newLength)
       .let(this::promoteLinesEnds)) {
       val rangeInHost = affectedMarker.hostMarker.textRange
@@ -86,6 +89,10 @@ internal class JavaInjectedFileChangesHandler(shreds: List<Shred>, editor: Edito
         markersToRemove.add(affectedMarker)
       }
 
+      val oldText = myHostDocument.immutableCharSequence.subSequence(rangeInHost.startOffset, rangeInHost.endOffset)
+      if (StringUtil.containsLineBreak(newText) || StringUtil.containsLineBreak(oldText)) {
+        lineBreaksChanged = true
+      }
       myHostDocument.replaceString(rangeInHost.startOffset, rangeInHost.endOffset, newText)
       workingRange = workingRange union TextRange.from(rangeInHost.startOffset, newText.length)
     }
@@ -107,8 +114,12 @@ internal class JavaInjectedFileChangesHandler(shreds: List<Shred>, editor: Edito
 
     val wholeRange = (markersWholeRange(affectedMarkers) union workingRange) ?: failAndReport("no wholeRange", e)
 
-    CodeStyleManager.getInstance(myProject).reformatRange(
-      hostPsiFile, wholeRange.startOffset, wholeRange.endOffset, true)
+    // A copy of a ModCommand has no real editor. There a change of the text within one line keeps the code around the host as it is,
+    // as an edit of the host itself does.
+    if (myHostEditor !is ImaginaryEditor || lineBreaksChanged || markersToRemove.isNotEmpty()) {
+      CodeStyleManager.getInstance(myProject).reformatRange(
+        hostPsiFile, wholeRange.startOffset, wholeRange.endOffset, true)
+    }
 
     rebuildMarkers(workingRange)
 

@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package de.plushnikov.intellij.plugin.extension;
 
+import com.intellij.model.SymbolPointer;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.psi.PsiAnnotation;
 import com.intellij.psi.PsiClass;
@@ -12,7 +13,8 @@ import com.intellij.psi.PsiRecordComponent;
 import com.intellij.psi.PsiTypes;
 import com.intellij.psi.PsiVariable;
 import com.intellij.psi.impl.light.LightRecordField;
-import com.intellij.refactoring.rename.DelegatingHeadlessRenamePsiElementProcessor;
+import com.intellij.refactoring.modplan.ModPlanOptionValues;
+import com.intellij.refactoring.modplan.rename.ModPlanBridgeRenameProvider;
 import com.intellij.refactoring.rename.RenameJavaVariableProcessor;
 import com.intellij.util.containers.ContainerUtil;
 import de.plushnikov.intellij.plugin.LombokClassNames;
@@ -26,17 +28,26 @@ import de.plushnikov.intellij.plugin.psi.LombokLightMethodBuilder;
 import de.plushnikov.intellij.plugin.thirdparty.LombokUtils;
 import de.plushnikov.intellij.plugin.util.PsiAnnotationSearchUtil;
 import de.plushnikov.intellij.plugin.util.PsiAnnotationUtil;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
-public final class LombokRenameFieldReferenceProcessor extends RenameJavaVariableProcessor
-  implements DelegatingHeadlessRenamePsiElementProcessor {
+public final class LombokRenameFieldReferenceProcessor extends RenameJavaVariableProcessor {
 
   @Override
   public boolean canProcessElement(@NotNull PsiElement element) {
+    return hasLombokAccessors(element);
+  }
+
+  @Override
+  public void prepareRenaming(@NotNull PsiElement element, @NotNull String newFieldName, @NotNull Map<PsiElement, String> allRenames) {
+    prepareAccessorRenames(element, newFieldName, allRenames);
+  }
+
+  private static boolean hasLombokAccessors(@NotNull PsiElement element) {
     if ((element instanceof PsiField || element instanceof PsiRecordComponent) && !(element instanceof LombokLightFieldBuilder)
         && !(element instanceof LightRecordField)) {
       final PsiClass containingClass = ((PsiMember)element).getContainingClass();
@@ -48,8 +59,9 @@ public final class LombokRenameFieldReferenceProcessor extends RenameJavaVariabl
     return false;
   }
 
-  @Override
-  public void prepareRenaming(@NotNull PsiElement element, @NotNull String newFieldName, @NotNull Map<PsiElement, String> allRenames) {
+  private static void prepareAccessorRenames(@NotNull PsiElement element,
+                                             @NotNull String newFieldName,
+                                             @NotNull Map<PsiElement, String> allRenames) {
     // element is a PsiField or PsiRecordComponent
     if (!(element instanceof PsiMember psiElementAsMember)) return;
     if (!(element instanceof PsiVariable psiElementAsVariable)) return;
@@ -158,6 +170,34 @@ public final class LombokRenameFieldReferenceProcessor extends RenameJavaVariabl
             allRenames.put(psiMethod, witherName);
           });
       }
+    }
+  }
+
+  /**
+   * Adds the Lombok accessors of a field to its rename on the ModPlan engine, see {@link ModPlanBridgeRenameProvider}. The provider of
+   * Java variables owns the field, as the legacy rename gives it to {@code RenameJavaVariableProcessor}, so this provider prepares the
+   * rename of an element that it does not own, as the legacy rename lets every processor of an element add to its rename.
+   * The hooks of the base class do not fit: its {@code shouldPrepareWith} is {@code isOwner}, and its {@code prepareRenaming} runs the
+   * processor that {@code forElement} gives, which is the one of the owner. So the hooks call the static helpers of this processor.
+   */
+  @ApiStatus.Internal
+  public static final class ModPlanLombokRenameFieldReferenceProvider extends ModPlanBridgeRenameProvider {
+    public ModPlanLombokRenameFieldReferenceProvider() {
+      super(new LombokRenameFieldReferenceProcessor());
+    }
+
+    @Override
+    protected boolean shouldPrepareWith(@NotNull SymbolPointer subject) {
+      PsiElement element = subject.element();
+      return element != null && hasLombokAccessors(element);
+    }
+
+    @Override
+    protected void prepareRenaming(@NotNull PsiElement element,
+                                   @NotNull String newName,
+                                   @NotNull Map<PsiElement, String> renamed,
+                                   @NotNull ModPlanOptionValues answers) {
+      prepareAccessorRenames(element, newName, renamed);
     }
   }
 }

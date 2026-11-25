@@ -99,12 +99,12 @@
                    order="first"/>
     <renamePsiElementProcessor implementation="de.plushnikov.intellij.plugin.extension.LombokRenameMethodProcessor"
                                order="first"/>
-    <headlessRenamePsiElementProcessor implementation="de.plushnikov.intellij.plugin.extension.LombokRenameMethodProcessor"
-                                       order="first"/>
+    <refactoring.modPlanRenameProvider
+      implementation="de.plushnikov.intellij.plugin.extension.LombokRenameMethodProcessor$ModPlanLombokRenameMethodProvider"/>
     <renamePsiElementProcessor
       implementation="de.plushnikov.intellij.plugin.extension.LombokRenameFieldReferenceProcessor"/>
-    <headlessRenamePsiElementProcessor
-      implementation="de.plushnikov.intellij.plugin.extension.LombokRenameFieldReferenceProcessor"/>
+    <refactoring.modPlanRenameProvider
+      implementation="de.plushnikov.intellij.plugin.extension.LombokRenameFieldReferenceProcessor$ModPlanLombokRenameFieldReferenceProvider"/>
 
     <java.elementFinder implementation="de.plushnikov.intellij.plugin.extension.LombokElementFinder" order="last"/>
 

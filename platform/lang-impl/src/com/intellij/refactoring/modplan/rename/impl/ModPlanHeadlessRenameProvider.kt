@@ -61,8 +61,8 @@ class ModPlanHeadlessRenameProvider : ModPlanBridgeRenameProvider(RenamePsiEleme
     if (!isHeadlessRenameSupported(element.language)) return false
     val owner = headlessProcessorsOf(element).firstOrNull() ?: return false
     if (!ModPlanRenameLanguages.isJvmLanguage(element.language)) return false
-    //todo the preparation writes nothing, so every headless processor must prepare, as legacy `allForElement`; remove the exception then
-    return WRITES_AS_DEFAULT.get(owner.processorCore().javaClass) || owner.javaClass.name in PREPARING_PROCESSORS
+    //todo the preparation writes nothing, so every headless processor must prepare, as legacy `allForElement`
+    return WRITES_AS_DEFAULT.get(owner.processorCore().javaClass)
   }
 
   override fun prepareRenaming(element: PsiElement, newName: String, renamed: MutableMap<PsiElement, String>, answers: ModPlanOptionValues) {
@@ -113,15 +113,6 @@ private val WRITES_AS_DEFAULT = object : ClassValue<Boolean>() {
   private fun isDefault(method: Method): Boolean =
     method.declaringClass == RenamePsiElementProcessorBase::class.java || method.declaringClass == RenamePsiElementProcessorCore::class.java
 }
-
-/**
- * Temporary: the class names of the headless processors that prepare the rename, but do not write as the default write, see
- * [ModPlanHeadlessRenameProvider.shouldPrepareWith].
- */
-private val PREPARING_PROCESSORS: Set<String> = setOf(
-  // Adds the Lombok accessors to the rename of a field.
-  "de.plushnikov.intellij.plugin.extension.LombokRenameFieldReferenceProcessor",
-)
 
 private fun headlessProcessorsOf(element: PsiElement): List<HeadlessRenamePsiElementProcessor> =
   buildList {

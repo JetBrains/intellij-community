@@ -2,11 +2,16 @@
 package com.intellij.java.lomboktest;
 
 import com.intellij.ide.highlighter.JavaFileType;
+import com.intellij.openapi.Disposable;
+import com.intellij.openapi.util.Disposer;
+import com.intellij.openapi.util.registry.Registry;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiMethod;
 import com.intellij.refactoring.modplan.ModPlanOptionValues;
+import com.intellij.refactoring.rename.inplace.MemberInplaceRenameHandler;
 import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.ModPlanRenameTestSupport;
+import com.intellij.testFramework.fixtures.CodeInsightTestUtil;
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightTestFixture;
 import com.intellij.testFramework.fixtures.LightJavaProject;
 import com.intellij.testFramework.junit5.TestApplication;
@@ -24,40 +29,84 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 public class LombokRenameTest {
   private static final TestFixture<LightJavaProject> projectFixture = lightJavaProjectFixture(LombokTestUtil.LOMBOK_JAVA21_DESCRIPTOR);
   private final TestFixture<LightJavaCodeInsightTestFixture> codeInsightFixture = lightJavaCodeInsightFixture(projectFixture);
+  private static final @Language("JAVA") String BUILDER_WITH_PREFIX = """
+    import lombok.Builder;
+    import lombok.Data;
+    import lombok.Singular;
+
+    import java.util.List;
+
+     @Data
+     @Builder(setterPrefix = "with")
+     public class App {
+
+         private String firmPartyGfcId<caret>;
+
+         @Singular
+         private List<String> someStrValues;
+
+         public static App doSomething() {
+             return App.builder()
+                     .withFirmPartyGfcId("firm_party_gfcid")
+                     .withSomeStrValue("someValue")
+                     .withSomeStrValues(List.of("xyz"))
+                     .clearSomeStrValues()
+                     .build();
+         }
+     }""";
+
+  private static final @Language("JAVA") String BUILDER_WITHOUT_PREFIX = """
+    import lombok.Builder;
+    import lombok.Data;
+    import lombok.Singular;
+
+    import java.util.List;
+
+     @Data
+     @Builder
+     public class App {
+
+         private String firmPartyGfcId<caret>;
+
+         @Singular
+         private List<String> someStrValues;
+
+         public static App doSomething() {
+             return App.builder()
+                     .firmPartyGfcId("firm_party_gfcid")
+                     .someStrValue("someValue")
+                     .someStrValues(List.of("xyz"))
+                     .clearSomeStrValues()
+                     .build();
+         }
+     }""";
 
   @Test
   public void testLombokRenameFieldInBuilderWithPrefix() {
     LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
 
-    final @Language("JAVA") String testFileData = """
-      import lombok.Builder;
-      import lombok.Data;
-      import lombok.Singular;
-
-      import java.util.List;
-
-       @Data
-       @Builder(setterPrefix = "with")
-       public class App {
-
-           private String firmPartyGfcId<caret>;
-
-           @Singular
-           private List<String> someStrValues;
-
-           public static App doSomething() {
-               return App.builder()
-                       .withFirmPartyGfcId("firm_party_gfcid")
-                       .withSomeStrValue("someValue")
-                       .withSomeStrValues(List.of("xyz"))
-                       .clearSomeStrValues()
-                       .build();
-           }
-       }""";
-    myFixture.configureByText(JavaFileType.INSTANCE, testFileData);
+    myFixture.configureByText(JavaFileType.INSTANCE, BUILDER_WITH_PREFIX);
 
     EdtTestUtil.runInEdtAndWait(() -> {
       myFixture.renameElementAtCaret("firmPartyGfcId_NewName");
+
+      final PsiClass appBuilderClass = myFixture.findClass("App.AppBuilder");
+      assertEquals(1, appBuilderClass.findMethodsByName("withFirmPartyGfcId_NewName", false).length);
+
+      final PsiMethod doSomethingMethod = appBuilderClass.getContainingClass().findMethodsByName("doSomething", false)[0];
+      assertTrue(doSomethingMethod.getBody().getText().contains("withFirmPartyGfcId_NewName(\"firm_party_gfcid\")"));
+    });
+  }
+
+  @Test
+  public void testLombokRenameFieldInBuilderWithPrefixOnModPlan() {
+    LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+
+    myFixture.configureByText(JavaFileType.INSTANCE, BUILDER_WITH_PREFIX);
+
+    EdtTestUtil.runInEdtAndWait(() -> {
+      ModPlanRenameTestSupport.renameOnModPlan(myFixture.getProject(), myFixture.getElementAtCaret(), "firmPartyGfcId_NewName",
+                                               ModPlanOptionValues.EMPTY);
 
       final PsiClass appBuilderClass = myFixture.findClass("App.AppBuilder");
       assertEquals(1, appBuilderClass.findMethodsByName("withFirmPartyGfcId_NewName", false).length);
@@ -89,6 +138,44 @@ public class LombokRenameTest {
     });
   }
 
+  @Test
+  public void testLombokRenameGetterRenamesFieldOnModPlan() {
+    LightJavaCodeInsightTestFixture myFixture = configureGetterCaller();
+
+    EdtTestUtil.runInEdtAndWait(() -> {
+      PsiMethod getter = myFixture.findClass("Person").findMethodsByName("getName", false)[0];
+      ModPlanRenameTestSupport.renameOnModPlan(myFixture.getProject(), getter, "title", ModPlanOptionValues.EMPTY);
+
+      assertGetterCallRenamed(myFixture);
+    });
+  }
+
+  @Test
+  public void testLombokInplaceRenameFieldRenamesGetterCallInOtherClass() {
+    inplaceRenameField(false);
+  }
+
+  @Test
+  public void testLombokInplaceRenameFieldRenamesGetterCallInOtherClassOnModPlan() {
+    inplaceRenameField(true);
+  }
+
+  private void inplaceRenameField(boolean onModPlan) {
+    LightJavaCodeInsightTestFixture myFixture = configureGetterCaller();
+    Disposable disposable = Disposer.newDisposable();
+    try {
+      Registry.get("refactoring.rename.modPlan").setValue(onModPlan, disposable);
+      EdtTestUtil.runInEdtAndWait(() -> {
+        CodeInsightTestUtil.doInlineRename(new MemberInplaceRenameHandler(), "title", myFixture);
+
+        assertGetterCallRenamed(myFixture);
+      });
+    }
+    finally {
+      Disposer.dispose(disposable);
+    }
+  }
+
   private LightJavaCodeInsightTestFixture configureGetterCaller() {
     LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.addClass("""
@@ -99,8 +186,10 @@ public class LombokRenameTest {
       }""");
     myFixture.configureByText(JavaFileType.INSTANCE, """
       import lombok.Getter;
+      import lombok.Setter;
 
       @Getter
+      @Setter
       public class Person {
         private String na<caret>me;
       }""");
@@ -116,35 +205,28 @@ public class LombokRenameTest {
   public void testLombokRenameFieldInBuilderWithoutPrefix() {
     LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
 
-    final @Language("JAVA") String testFileData = """
-      import lombok.Builder;
-      import lombok.Data;
-      import lombok.Singular;
-
-      import java.util.List;
-
-       @Data
-       @Builder
-       public class App {
-
-           private String firmPartyGfcId<caret>;
-
-           @Singular
-           private List<String> someStrValues;
-
-           public static App doSomething() {
-               return App.builder()
-                       .firmPartyGfcId("firm_party_gfcid")
-                       .someStrValue("someValue")
-                       .someStrValues(List.of("xyz"))
-                       .clearSomeStrValues()
-                       .build();
-           }
-       }""";
-    myFixture.configureByText(JavaFileType.INSTANCE, testFileData);
+    myFixture.configureByText(JavaFileType.INSTANCE, BUILDER_WITHOUT_PREFIX);
 
     EdtTestUtil.runInEdtAndWait(() -> {
       myFixture.renameElementAtCaret("firmPartyGfcId_NewName");
+
+      final PsiClass appBuilderClass = myFixture.findClass("App.AppBuilder");
+      assertEquals(1, appBuilderClass.findMethodsByName("firmPartyGfcId_NewName", false).length);
+
+      final PsiMethod doSomethingMethod = appBuilderClass.getContainingClass().findMethodsByName("doSomething", false)[0];
+      assertTrue(doSomethingMethod.getBody().getText().contains("firmPartyGfcId_NewName(\"firm_party_gfcid\")"));
+    });
+  }
+
+  @Test
+  public void testLombokRenameFieldInBuilderWithoutPrefixOnModPlan() {
+    LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+
+    myFixture.configureByText(JavaFileType.INSTANCE, BUILDER_WITHOUT_PREFIX);
+
+    EdtTestUtil.runInEdtAndWait(() -> {
+      ModPlanRenameTestSupport.renameOnModPlan(myFixture.getProject(), myFixture.getElementAtCaret(), "firmPartyGfcId_NewName",
+                                               ModPlanOptionValues.EMPTY);
 
       final PsiClass appBuilderClass = myFixture.findClass("App.AppBuilder");
       assertEquals(1, appBuilderClass.findMethodsByName("firmPartyGfcId_NewName", false).length);

@@ -4,6 +4,7 @@ package com.intellij.refactoring.modplan.rename;
 import com.intellij.model.SymbolPointer;
 import com.intellij.openapi.util.NlsContexts.DialogMessage;
 import com.intellij.pom.PomTargetPsiElement;
+import com.intellij.pom.PsiDeclaredTarget;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiNamedElement;
 import com.intellij.psi.SmartPointersKt;
@@ -319,9 +320,14 @@ public abstract class ModPlanRenameProviderBase implements ModPlanRenameProvider
   /**
    * @return the edits that rename the declaration of {@code element}. An element with no text of its own gets no edit, and its usages
    * get the new name. Such an element is a fake element of no file, such as a path variable. It is also a light element whose source has
-   * another name, such as a Lombok getter. The subject of the source renames the source.
+   * another name, such as a Lombok getter. The subject of the source renames the source. A model target that declares its name range,
+   * such as a DOM element, gets the edit of {@link ModPlanRenameUtil#declaredTargetEdit}.
    */
   protected @NotNull List<ModPlanEdit> declarationEdits(@NotNull PsiElement element, @NotNull String newName) {
+    if (element instanceof PomTargetPsiElement pomElement && pomElement.getTarget() instanceof PsiDeclaredTarget declaredTarget) {
+      ModPlanEdit edit = ModPlanRenameUtil.declaredTargetEdit(declaredTarget, newName);
+      if (edit != null) return List.of(edit);
+    }
     if (element instanceof PomTargetPsiElement && element.getContainingFile() == null) return List.of();
     PsiElement source = element.getNavigationElement();
     if (!element.isPhysical() && source != element && source instanceof PsiNamedElement namedSource &&

@@ -7,6 +7,8 @@ import com.intellij.openapi.project.DumbService;
 import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.util.TextRange;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.pom.PsiDeclaredTarget;
+import com.intellij.psi.ElementManipulators;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiFileSystemItem;
@@ -110,6 +112,20 @@ public final class ModPlanRenameUtil {
     PsiElement source = element.getNavigationElement();
     PsiElement written = !element.isPhysical() && source != element && source.isPhysical() && source instanceof PsiNamedElement ? source : element;
     return ModPlanEdit.update(written, copy -> ((PsiNamedElement)copy).setName(newName));
+  }
+
+  /**
+   * A model target, such as a DOM element, writes its name through its model in the legacy rename. A copy has no model, so the edit
+   * replaces the name range of the target in its navigation element, with the manipulator of that element.
+   *
+   * @return the edit that renames {@code target}, or null if its navigation element has no name range or no manipulator
+   */
+  @RequiresReadLock
+  public static @Nullable ModPlanEdit declaredTargetEdit(@NotNull PsiDeclaredTarget target, @NotNull String newName) {
+    PsiElement navigationElement = target.getNavigationElement();
+    TextRange range = target.getNameIdentifierRange();
+    if (range == null || !navigationElement.isPhysical() || ElementManipulators.getManipulator(navigationElement) == null) return null;
+    return ModPlanEdit.update(navigationElement, copy -> ElementManipulators.getManipulator(copy).handleContentChange(copy, range, newName));
   }
 
   /**

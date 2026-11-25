@@ -222,8 +222,10 @@ sealed interface ModPlan {
       return ModCommand.psiUpdate(ActionContext.from(null, anchor)) { updater ->
         // The copy of an injected fragment shares the copy of its host only if the host has one already, so the hosts get theirs first.
         val injectionManager = InjectedLanguageManager.getInstance(anchor.project)
-        writes.flatMap { it.elements }.mapNotNull { it.containingFile?.let { file -> injectionManager.getInjectionHost(file)?.containingFile } }
-          .distinct().forEach { updater.getWritable(it) }
+        val hostsOfWrites = writes.map { write ->
+          write.elements.mapNotNull { it.containingFile?.let { file -> injectionManager.getInjectionHost(file)?.containingFile } }.distinct()
+        }
+        val hostCopies = hostsOfWrites.flatten().distinct().associateWith { updater.getWritable(it) }
         val copies = writes.map { write -> write.elements.map { updater.getWritable(it) } }
         val textCopies = textWrites.map { updater.getWritable(it.file) }
         fun createMarker(copy: PsiFile, range: TextRange): RangeMarker {
@@ -245,6 +247,10 @@ sealed interface ModPlan {
           // Another edit may already have removed the element, such as a usage that deletes its parent or an edit that replaces the
           // deleted element: there is nothing left to write.
           if (copies[index].all { it.isValid }) {
+            // The copy of an injected fragment writes through to the copy of its host, which an earlier write can leave blocked.
+            for (host in hostsOfWrites[index]) {
+              hostCopies[host]?.viewProvider?.document?.let { documentManager.doPostponedOperationsAndUnblockDocument(it) }
+            }
             when (write) {
               is PsiWrite -> write.write.accept(copies[index])
               is RangeWrite -> {
