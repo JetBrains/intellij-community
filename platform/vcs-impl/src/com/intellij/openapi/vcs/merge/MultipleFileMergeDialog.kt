@@ -93,9 +93,9 @@ open class MultipleFileMergeDialog(
   private val mergeDialogCustomizer: MergeDialogCustomizer,
 ) : DialogWrapper(project) {
   private val unresolvedFiles = files.toMutableList()
-  private val _processedFiles = mutableListOf<VirtualFile>()
   private val mergeSession = (mergeProvider as? MergeProvider2)?.createMergeSession(files)
-  val processedFiles: List<VirtualFile> get() = _processedFiles
+  val processedFiles: List<VirtualFile>
+    field = mutableListOf()
   private val columns = CustomColumns.createColumns(mergeDialogCustomizer, mergeSession)
   private val tableModel = ListTreeTableModelOnColumns(DefaultMutableTreeNode(), columns)
 
@@ -406,7 +406,7 @@ open class MultipleFileMergeDialog(
         mergeProvider.conflictResolvedForFile(it)
       }
     }
-    _processedFiles.addAll(files)
+    processedFiles.addAll(files)
 
     VcsDirtyScopeManager.getInstance(project).filesDirty(files, emptyList())
   }
@@ -535,7 +535,11 @@ open class MultipleFileMergeDialog(
       .sortedWith(comparator)
 
     // Combine and remove duplicates while preserving the order
-    return (selected + unresolved + resolvedNotReviewed).distinct()
+    return buildList {
+      addAll(selected)
+      addAll(unresolved)
+      addAll(resolvedNotReviewed)
+    }.distinct()
   }
 
   private fun getUnresolvedFiles(): List<VirtualFile> = unresolvedFiles - getResolvedFiles()
@@ -570,7 +574,7 @@ open class MultipleFileMergeDialog(
     }
   }
 
-  private suspend fun mergeRequestBuilder(file: VirtualFile): MultipleFileMergeDialog.MergeRequestBuilder {
+  private suspend fun mergeRequestBuilder(file: VirtualFile): MergeRequestBuilder {
     val mergeData = withContext(Dispatchers.IO) { mergeProvider.loadRevisions(file) }
     return MergeRequestBuilder(file, mergeData)
   }
@@ -651,7 +655,7 @@ private fun checkMarkModifiedProject(project: Project, file: VirtualFile) {
 private fun saveDocument(file: VirtualFile): Boolean {
   val fileDocumentManager = FileDocumentManager.getInstance()
   // FileDocumentManager keeps a strong reference to each unsaved document, so the GC cannot remove it from the cache.
-  // Thus a file without a cached document has no unsaved changes, and the disk already holds its content.
+  // Thus, a file without a cached document has no unsaved changes, and the disk already holds its content.
   val document = fileDocumentManager.getCachedDocument(file) ?: return true
   fileDocumentManager.saveDocument(document)
   return !fileDocumentManager.isDocumentUnsaved(document)
@@ -686,7 +690,7 @@ private object CustomColumns {
     if (mergeInfoColumns != null) {
       var customColumnNames = customizer.getColumnNames()
       if (customColumnNames != null && customColumnNames.size != mergeInfoColumns.size) {
-        LOG.error("Custom column names ($customColumnNames) don't match default columns ($mergeInfoColumns)")
+        LOG.error("Custom column names ($customColumnNames) don't match default columns (${mergeInfoColumns.contentToString()})")
         customColumnNames = null
       }
       mergeInfoColumns.mapIndexedTo(columns) { index, columnInfo ->
@@ -695,7 +699,6 @@ private object CustomColumns {
     }
     return columns.toTypedArray()
   }
-
 
   private class ColumnInfoAdapter(
     private val base: ColumnInfo<Any, Any>,
