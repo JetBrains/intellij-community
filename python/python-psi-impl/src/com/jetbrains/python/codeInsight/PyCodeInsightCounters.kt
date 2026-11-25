@@ -51,6 +51,7 @@ object PyCodeInsightCounters {
     /** The parses of the default and the bound of a PEP 695 type parameter from their text. */
     TYPE_PARAMETER_FRAGMENT_PARSES("type.typeParameter.fragmentParses"),
     FUNCTION_MODIFIER_SIBLING_VISITS("psi.function.modifier.siblingVisits"),
+    DEFINED_BEFORE_INSTRUCTION_VISITS("flow.definedBefore.instructionVisits"),
   }
 
   /** The counter values at one moment. */
