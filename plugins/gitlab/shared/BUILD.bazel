@@ -67,6 +67,7 @@ jvm_library(
         "//libraries/caffeine",
         "//platform/util/coroutines",
         "//platform/platform-api:ide",
+        "//platform/projectModel-api:projectModel",
     ],
 )
 ### auto-generated section `build intellij.vcs.gitlab.shared` end
