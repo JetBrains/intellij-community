@@ -12,6 +12,7 @@ import com.intellij.diff.tools.combined.CombinedDiffComponentProcessor
 import com.intellij.diff.util.DiffUserDataKeys
 import com.intellij.diff.util.DiffUserDataKeysEx
 import com.intellij.openapi.actionSystem.ActionManager
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.serviceIfCreated
 import com.intellij.openapi.diff.impl.GenericDataProvider
@@ -42,7 +43,7 @@ import org.jetbrains.plugins.github.pullrequest.ui.toolwindow.create.GHPRCreateD
 @ApiStatus.Internal
 @Service(Service.Level.PROJECT)
 class GHPRDiffService(private val project: Project, parentCs: CoroutineScope) {
-  private val cs = parentCs.childScope(javaClass.name, Dispatchers.Main)
+  private val cs = parentCs.childScope(javaClass.name, Dispatchers.EDT)
 
   fun createGHPRDiffProcessor(repository: GHRepositoryCoordinates, pullRequest: GHPRIdentifier): DiffEditorViewer {
     val processor = if (CodeReviewAdvancedSettings.isCombinedDiffEnabled()) {

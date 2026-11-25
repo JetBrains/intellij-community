@@ -2,6 +2,7 @@
 package org.jetbrains.plugins.github.pullrequest
 
 import com.intellij.collaboration.async.childScope
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.fileEditor.FileEditor
@@ -30,7 +31,7 @@ internal class GHPREditorProvider : FileEditorProvider, DumbAware {
 
 @Service(Service.Level.PROJECT)
 private class GHPREditorProviderService(parentCs: CoroutineScope) {
-  private val cs = parentCs.childScope(this::class, Dispatchers.Main)
+  private val cs = parentCs.childScope(this::class, Dispatchers.EDT)
 
   fun createTimelineEditor(file: GHPRTimelineVirtualFile): FileEditor {
     val projectVm = file.findProjectVm() ?: throw ProcessCanceledException()
