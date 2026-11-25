@@ -17,10 +17,10 @@ fun main() {
 // EVAL_EXPRESSION: a
 
 // VARIABLE_PATH: a.0
-// EVAL_EXPRESSION: (a as int[])[0]
+// EVAL_EXPRESSION: (a as IntArray)[0]
 
 // VARIABLE_PATH: b
 // EVAL_EXPRESSION: b
 
 // VARIABLE_PATH: b.0
-// EVAL_EXPRESSION: (b as Integer[])[0]
+// EVAL_EXPRESSION: (b as Array<java.lang.Integer>)[0]

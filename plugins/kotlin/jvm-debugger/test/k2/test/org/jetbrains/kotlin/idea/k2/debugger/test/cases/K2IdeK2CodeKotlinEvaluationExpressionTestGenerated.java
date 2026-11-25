@@ -147,4 +147,9 @@ public class K2IdeK2CodeKotlinEvaluationExpressionTestGenerated extends Abstract
     public void testStrictSubtypeKeepsCast() throws Exception {
         runTest("../testData/evaluationExpression/strictSubtypeKeepsCast.kt");
     }
+
+    @TestMetadata("watchChild.kt")
+    public void testWatchChild() throws Exception {
+        runTest("../testData/evaluationExpression/watchChild.kt");
+    }
 }

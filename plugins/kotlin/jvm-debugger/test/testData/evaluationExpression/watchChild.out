@@ -1,0 +1,21 @@
+LineBreakpoint created at watchChild.kt:20
+Run Java
+Connected to the target VM
+watchChild.kt:20
+Compile bytecode for captured
+Compile bytecode for ((captured) as KBox).slow
+Compile bytecode for any as KBox
+Compile bytecode for ((any as KBox) as KBox).slow
+Compile bytecode for nullable!!
+Compile bytecode for ((nullable!!) as KBox).slow
+Compile bytecode for holder?.box
+Compile bytecode for ints
+Compile bytecode for ((ints) as IntArray)[0]
+Compile bytecode for strings
+Compile bytecode for ((strings) as Array<java.lang.String>)[0]
+Compile bytecode for nested
+Compile bytecode for ((nested) as Array<IntArray>)[0][0]
+Compile bytecode for (x as IntArray)[0]
+Disconnected from the target VM
+
+Process finished with exit code 0

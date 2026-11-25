@@ -10,12 +10,15 @@ import com.intellij.openapi.util.text.StringUtil
 import com.intellij.psi.CommonClassNames
 import com.intellij.psi.JavaPsiFacade
 import com.intellij.psi.PsiArrayAccessExpression
+import com.intellij.psi.PsiArrayType
 import com.intellij.psi.PsiClass
 import com.intellij.psi.PsiClassType
+import com.intellij.psi.PsiCodeFragment
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiExpression
 import com.intellij.psi.PsiMethodCallExpression
 import com.intellij.psi.PsiParenthesizedExpression
+import com.intellij.psi.PsiPrimitiveType
 import com.intellij.psi.PsiReferenceExpression
 import com.intellij.psi.PsiTypeCastExpression
 import com.intellij.psi.PsiTypeElement
@@ -23,7 +26,16 @@ import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.util.InheritanceUtil
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.psi.util.PsiUtil
+import org.jetbrains.kotlin.analysis.api.expressions.expressionType
+import org.jetbrains.kotlin.analysis.api.session.analyze
+import org.jetbrains.kotlin.analysis.api.types.isMarkedNullable
 import org.jetbrains.kotlin.idea.KotlinFileType
+import org.jetbrains.kotlin.lexer.KtTokens
+import org.jetbrains.kotlin.psi.KtBinaryExpression
+import org.jetbrains.kotlin.psi.KtBlockExpression
+import org.jetbrains.kotlin.psi.KtCodeFragment
+import org.jetbrains.kotlin.psi.KtDeclaration
+import org.jetbrains.kotlin.psi.KtExpression
 
 /**
  * Creates a Kotlin [TextWithImports] from a Java [PsiElement] produced by the debugger tree evaluation chain,
@@ -31,19 +43,43 @@ import org.jetbrains.kotlin.idea.KotlinFileType
  * It also replaces the Java collection calls of the Collection and Map renderers that Kotlin cannot evaluate.
  */
 internal class KotlinEvaluationExpressionConverter : DebuggerEvaluationExpressionConverter {
-    override fun convert(psiExpression: PsiElement): TextWithImports {
-        val text = convertToKotlin(psiExpression)
+    override fun convert(psiExpression: PsiElement): TextWithImports? {
+        val watchRoot = psiExpression.getUserData(DebuggerTreeNodeExpression.WATCH_ROOT_KEY)?.text
+        if (watchRoot == null && PsiTreeUtil.findChildrenOfAnyType(psiExpression, false, PsiReferenceExpression::class.java).any(::isWatchRoot)) {
+            return null
+        }
+        val text = convertToKotlin(psiExpression, watchRoot)
         val imports = psiExpression.getUserData(DebuggerTreeNodeExpression.ADDITIONAL_IMPORTS_KEY)?.let {
             StringUtil.join(it, ",")
         } ?: ""
         return TextWithImportsImpl(CodeFragmentKind.EXPRESSION, text, imports, KotlinFileType.INSTANCE)
     }
 
-    private fun convertToKotlin(element: PsiElement): String = when (element) {
+    /**
+     * Names the value of a watch that is one expression: `(<expression>)`, so that its children read `(<expression>).field`.
+     * A block with statements, a declaration or an assignment has no value to name.
+     * A nullable value gets no name: `(a?.b).field` does not compile when the engine adds no runtime cast.
+     */
+    override fun watchRootText(fragment: PsiCodeFragment): String? {
+        val expression = when (val content = (fragment as? KtCodeFragment)?.getContentElement()) {
+            is KtBlockExpression -> content.statements.singleOrNull()
+            is KtExpression -> content
+            else -> null
+        } ?: return null
+        if (expression is KtDeclaration) return null
+        if (expression is KtBinaryExpression && expression.operationToken in KtTokens.ALL_ASSIGNMENTS) return null
+        val isNullable = analyze(expression) { expression.expressionType?.isMarkedNullable } ?: return null
+        return if (isNullable) null else "(${expression.text})"
+    }
+
+    private fun isWatchRoot(element: PsiReferenceExpression): Boolean =
+        element.qualifierExpression == null && element.referenceName == DebuggerTreeNodeExpression.WATCH_ROOT_NAME
+
+    private fun convertToKotlin(element: PsiElement, watchRoot: String?): String = when (element) {
         is PsiTypeCastExpression -> {
             val castType = element.castType ?: return element.text
             val operand = element.operand ?: return element.text
-            "${convertToKotlin(operand)} as ${renderCastType(castType)}"
+            "${convertToKotlin(operand, watchRoot)} as ${renderCastType(castType)}"
         }
 
         is PsiParenthesizedExpression -> {
@@ -51,57 +87,58 @@ internal class KotlinEvaluationExpressionConverter : DebuggerEvaluationExpressio
             val castOperand = (inner as? PsiTypeCastExpression)?.operand
             if (castOperand != null && isMapEntryElement(castOperand)) {
                 // No need to cast a map entry
-                return convertToKotlin(castOperand)
+                return convertToKotlin(castOperand, watchRoot)
             }
-            "(${convertToKotlin(inner)})"
+            "(${convertToKotlin(inner, watchRoot)})"
         }
 
-        is PsiArrayAccessExpression -> convertCollectionElement(element) ?: convertChildren(element)
-        is PsiMethodCallExpression -> convertMapEntryProperty(element) ?: convertChildren(element)
+        is PsiArrayAccessExpression -> convertCollectionElement(element, watchRoot) ?: convertChildren(element, watchRoot)
+        is PsiMethodCallExpression -> convertMapEntryProperty(element, watchRoot) ?: convertChildren(element, watchRoot)
         is PsiReferenceExpression -> {
+            if (watchRoot != null && isWatchRoot(element)) return watchRoot
             // A plugin may rename the field (atomicfu: `_state` to `_state$volatile`); prefill the source name.
             val name = element.referenceName
             val displayName = name?.let { KotlinMangledMemberContributor.getDisplayName(it) }
             val qualifier = element.qualifierExpression
             if (displayName != null && qualifier != null) {
-                "${convertToKotlin(qualifier)}.$displayName"
+                "${convertToKotlin(qualifier, watchRoot)}.$displayName"
             } else {
-                convertChildren(element)
+                convertChildren(element, watchRoot)
             }
         }
 
-        else -> convertChildren(element)
+        else -> convertChildren(element, watchRoot)
     }
 
-    private fun convertChildren(element: PsiElement): String {
+    private fun convertChildren(element: PsiElement, watchRoot: String?): String {
         val children = element.children
         if (children.isEmpty()) {
             return element.text
         }
-        return children.joinToString("") { convertToKotlin(it) }
+        return children.joinToString("") { convertToKotlin(it, watchRoot) }
     }
 
     /**
      * From the Java side, we get `collection.toArray()[i]` and similar calls.
      * This function converts them to the respective idiomatic Kotlin alternatives, using `elementAt(i)`.
      */
-    private fun convertCollectionElement(access: PsiArrayAccessExpression): String? {
+    private fun convertCollectionElement(access: PsiArrayAccessExpression, watchRoot: String?): String? {
         val collection = toArrayCollection(access) ?: return null
         val index = access.indexExpression ?: return null
         val entrySetMap = entrySetMap(collection)
         val kotlinCollection = if (entrySetMap != null) {
-            "${convertToKotlin(entrySetMap)}.entries"
+            "${convertToKotlin(entrySetMap, watchRoot)}.entries"
         } else {
-            convertToKotlin(collection)
+            convertToKotlin(collection, watchRoot)
         }
-        return "$kotlinCollection.elementAt(${convertToKotlin(index)})"
+        return "$kotlinCollection.elementAt(${convertToKotlin(index, watchRoot)})"
     }
 
     /**
      * Given the getter/setter usage in [call] of a Map entry, returns an expression using the Kotlin properties instead.
      * Also converts runtime casts to the class of entries to the Kotlin type `Map.Entry<*, *>`.
      */
-    private fun convertMapEntryProperty(call: PsiMethodCallExpression): String? {
+    private fun convertMapEntryProperty(call: PsiMethodCallExpression, watchRoot: String?): String? {
         val getterName = call.methodExpression.referenceName ?: return null
         val propertyName = when (getterName) {
             "getKey" -> "key"
@@ -116,9 +153,9 @@ internal class KotlinEvaluationExpressionConverter : DebuggerEvaluationExpressio
         // We need to change the cast to use the Kotlin Map.Entry class.
         // Internal Map entry classes might be inaccessible.
         if (castOperand != null && !isMapEntryElement(castOperand) && castClass.isMapEntryInheritor()) {
-            return "(${convertToKotlin(castOperand)} as Map.Entry<*, *>).$propertyName"
+            return "(${convertToKotlin(castOperand, watchRoot)} as Map.Entry<*, *>).$propertyName"
         }
-        return "${convertToKotlin(entry)}.$propertyName"
+        return "${convertToKotlin(entry, watchRoot)}.$propertyName"
     }
 
     /**
@@ -174,9 +211,31 @@ internal class KotlinEvaluationExpressionConverter : DebuggerEvaluationExpressio
      * appending `*`s in a PSI to text step.
      */
     private fun renderCastType(castType: PsiTypeElement): String {
+        val type = castType.type
+        if (type is PsiArrayType) return renderArrayType(type, castType) ?: "Array<*>"
         val text = castType.text
         if ('<' in text) return text
         val psiClass = resolveCastClass(castType) ?: return text
+        return renderClass(psiClass, text) ?: text
+    }
+
+    /**
+     * Renders a Java array type as Kotlin: `int[]` as `IntArray`, `Foo[]` as `Array<a.Foo>`, `int[][]` as `Array<IntArray>`.
+     * The element class gets its qualified name: the imports of a runtime cast name the array type, not its element class.
+     */
+    private fun renderArrayType(type: PsiArrayType, context: PsiTypeElement): String? =
+        when (val component = type.componentType) {
+            is PsiPrimitiveType -> component.name.replaceFirstChar { it.uppercaseChar() } + "Array"
+            is PsiArrayType -> renderArrayType(component, context)?.let { "Array<$it>" }
+            is PsiClassType -> {
+                val psiClass = component.resolve() ?: findImportedClass(component.className, context)
+                psiClass?.qualifiedName?.let { renderClass(psiClass, it) }?.let { "Array<$it>" }
+            }
+            else -> null
+        }
+
+    /** Adds the star projections of the generic [psiClass] (or of its generic outer classes) to its name [text]. */
+    private fun renderClass(psiClass: PsiClass, text: String): String? {
         // The class first, then each outer class of an inner class.
         val classes = generateSequence(psiClass) { if (PsiUtil.isInnerClass(it)) it.containingClass else null }.toList()
         return when (val outermostGeneric = classes.indexOfLast { it.typeParameters.isNotEmpty() }) {
@@ -184,7 +243,7 @@ internal class KotlinEvaluationExpressionConverter : DebuggerEvaluationExpressio
             0 -> text + starProjections(psiClass)
             else -> classes.take(outermostGeneric + 1).asReversed().mapIndexed { i, segmentClass ->
                 val name = if (i == 0) segmentClass.qualifiedName else segmentClass.name
-                (name ?: return text) + starProjections(segmentClass)
+                (name ?: return null) + starProjections(segmentClass)
             }.joinToString(".")
         }
     }
@@ -195,18 +254,17 @@ internal class KotlinEvaluationExpressionConverter : DebuggerEvaluationExpressio
     }
 
     private fun resolveCastClass(castType: PsiTypeElement): PsiClass? =
-        (castType.type as? PsiClassType)?.resolve() ?: findImportedClass(castType)
+        (castType.type as? PsiClassType)?.resolve() ?: findImportedClass(castType.text, castType)
 
     /**
-     * Finds the class of a cast type that does not resolve in the Java PSI.
+     * Finds the class [text] of a cast type that does not resolve in the Java PSI.
      * The platform writes a runtime cast type by its short name.
-     * It adds the qualified name to [DebuggerTreeNodeExpression.ADDITIONAL_IMPORTS_KEY].
+     * It adds the qualified name to [DebuggerTreeNodeExpression.ADDITIONAL_IMPORTS_KEY]; that of an array type ends with `[]`.
      */
-    private fun findImportedClass(castType: PsiTypeElement): PsiClass? {
-        val text = castType.text
+    private fun findImportedClass(text: String, castType: PsiTypeElement): PsiClass? {
         val root = PsiTreeUtil.getTopmostParentOfType(castType, PsiExpression::class.java) ?: return null
         val imports = root.getUserData(DebuggerTreeNodeExpression.ADDITIONAL_IMPORTS_KEY) ?: return null
-        val qualifiedName = imports.firstOrNull { it == text || it.endsWith(".$text") } ?: return null
+        val qualifiedName = imports.map { it.substringBefore('[') }.firstOrNull { it == text || it.endsWith(".$text") } ?: return null
         val project = castType.project
         return JavaPsiFacade.getInstance(project).findClass(qualifiedName, GlobalSearchScope.allScope(project))
     }
