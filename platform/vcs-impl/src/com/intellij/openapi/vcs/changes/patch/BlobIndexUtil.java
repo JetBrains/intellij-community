@@ -2,12 +2,7 @@
 package com.intellij.openapi.vcs.changes.patch;
 
 import com.google.common.io.Files;
-import com.intellij.openapi.util.Couple;
 import com.intellij.openapi.util.text.StringUtil;
-import com.intellij.openapi.vcs.VcsException;
-import com.intellij.openapi.vcs.changes.Change;
-import com.intellij.openapi.vcs.changes.ChangesUtil;
-import com.intellij.openapi.vcs.changes.ContentRevision;
 import com.intellij.util.io.DigestUtil;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -42,18 +37,5 @@ public final class BlobIndexUtil {
     digest.update(prefix.getBytes(StandardCharsets.UTF_8));
     digest.update(bytes);
     return DigestUtil.digestToHash(digest);
-  }
-
-  public static @NotNull Couple<String> getBeforeAfterSha1(@NotNull Change change) throws VcsException {
-    ContentRevision beforeRevision = change.getBeforeRevision();
-    ContentRevision afterRevision = change.getAfterRevision();
-
-    String before = beforeRevision == null ? NOT_COMMITTED_HASH : getSha1(getContentBytes(beforeRevision));
-    String after = afterRevision == null ? NOT_COMMITTED_HASH : getSha1(getContentBytes(afterRevision));
-    return new Couple<>(before, after);
-  }
-
-  private static byte @NotNull [] getContentBytes(@NotNull ContentRevision revision) throws VcsException {
-    return ChangesUtil.loadContentRevision(revision);
   }
 }

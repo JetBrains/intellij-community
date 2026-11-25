@@ -1488,7 +1488,6 @@ e:com.intellij.openapi.vcs.changes.patch.ApplyPatchMode
 f:com.intellij.openapi.vcs.changes.patch.BlobIndexUtil
 - sf:NOT_COMMITTED_HASH:java.lang.String
 - <init>():V
-- s:getBeforeAfterSha1(com.intellij.openapi.vcs.changes.Change):com.intellij.openapi.util.Couple
 - s:getSha1(java.io.File):java.lang.String
 - s:getSha1(B[]):java.lang.String
 f:com.intellij.openapi.vcs.changes.patch.CreatePatchCommitExecutor
