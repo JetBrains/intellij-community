@@ -33,6 +33,7 @@ import com.intellij.diff.tools.util.DiffNotifications
 import com.intellij.diff.tools.util.base.DiffViewerBase
 import com.intellij.diff.util.DiffUtil
 import com.intellij.diff.util.LineRange
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.editor.Editor
@@ -94,7 +95,7 @@ class GitLabMergeRequestDiffExtension : DiffExtension() {
     fun installInlays(reviewVm: GitLabMergeRequestDiffViewModel, change: RefComparisonChange, viewer: DiffViewerBase) {
       val glSettings = GitLabSettings.getInstance()
       cs.launchNow {
-        withContext(Dispatchers.Main) {
+        withContext(Dispatchers.EDT) {
           reviewVm.getViewModelFor(change).collectScoped { changeVm ->
             if (changeVm == null) return@collectScoped
             GitLabStatistics.logMrDiffOpened(project, changeVm.isCumulativeChange)
