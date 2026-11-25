@@ -6,7 +6,7 @@ import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.psi.xml.XmlAttributeValue;
-import com.intellij.refactoring.rename.HeadlessRenamePsiElementProcessor;
+import com.intellij.refactoring.rename.RenamePsiElementProcessor;
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightTestFixture;
 import com.intellij.testFramework.fixtures.LightJavaProject;
 import com.intellij.testFramework.junit5.TestApplication;
@@ -44,11 +44,11 @@ public class JavaFxHeadlessRenameTest {
     ReadAction.runBlocking(() -> {
       XmlAttributeValue fxId = PsiTreeUtil.getParentOfType(myFixture.getFile().findElementAt(myFixture.getCaretOffset()), XmlAttributeValue.class);
       assertNotNull(fxId);
-      HeadlessRenamePsiElementProcessor processor = (HeadlessRenamePsiElementProcessor)HeadlessRenamePsiElementProcessor.processorOf(fxId);
+      RenamePsiElementProcessor processor = RenamePsiElementProcessor.forElement(fxId);
       assertInstanceOf(JavaFxRenameAttributeProcessor.class, processor);
 
       Map<PsiElement, String> allRenames = new LinkedHashMap<>();
-      processor.prepareRenamingHeadless(fxId, "secret", allRenames);
+      processor.prepareRenaming(fxId, "secret", allRenames);
 
       assertEquals("secret", allRenames.get(controller.findFieldByName("passwordField", false)));
     });

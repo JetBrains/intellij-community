@@ -14,8 +14,9 @@ import com.intellij.psi.PsiType;
 import com.intellij.psi.XmlRecursiveElementVisitor;
 import com.intellij.psi.search.SearchScope;
 import com.intellij.psi.xml.XmlTag;
-import com.intellij.refactoring.rename.DelegatingHeadlessRenamePsiElementProcessor;
+import com.intellij.refactoring.modplan.rename.ModPlanBridgeRenameProvider;
 import com.intellij.refactoring.rename.RenamePsiElementProcessor;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.plugins.javaFX.fxml.FxmlConstants;
@@ -25,8 +26,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.Map;
 
-public final class JavaFxRenameFxIdFieldProcessor extends RenamePsiElementProcessor
-  implements DelegatingHeadlessRenamePsiElementProcessor {
+public final class JavaFxRenameFxIdFieldProcessor extends RenamePsiElementProcessor {
   @Override
   public boolean canProcessElement(@NotNull PsiElement element) {
     final NestedControllerCandidate nestedControllerCandidate = findNestedControllerCandidate(element);
@@ -106,6 +106,14 @@ public final class JavaFxRenameFxIdFieldProcessor extends RenamePsiElementProces
       this.fxId = fxId;
       this.nestedControllerField = nestedControllerField;
       this.controllerClass = controllerClass;
+    }
+  }
+
+  /** Renames an fx:id field on the ModPlan engine with this processor, see {@link ModPlanBridgeRenameProvider}. */
+  @ApiStatus.Internal
+  public static final class ModPlanJavaFxRenameFxIdFieldProvider extends ModPlanBridgeRenameProvider {
+    public ModPlanJavaFxRenameFxIdFieldProvider() {
+      super(new JavaFxRenameFxIdFieldProcessor());
     }
   }
 }
