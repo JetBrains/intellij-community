@@ -56,6 +56,7 @@ object PyCodeInsightCounters {
     DEFINED_BEFORE_INSTRUCTION_VISITS("flow.definedBefore.instructionVisits"),
     CLASS_DECORATOR_METACLASS_RESOLVES("psi.class.decoratorMetaclass.resolves"),
     PYTEST_FIXTURE_SCANS("testing.pytest.fixtureScans"),
+    FIXTURE_INDEX_SCANS("pytest.fixture.indexScans"),
   }
 
   /** The counter values at one moment. */
