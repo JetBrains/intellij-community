@@ -1206,7 +1206,8 @@ open class EditorsSplitters internal constructor(
     }
   }
 
-  internal val splitCount: Int
+  @get:Internal
+  val splitCount: Int
     get() = editorRootComponent()?.let(::getSplitCount) ?: 0
 
   internal open val isSingletonEditorInWindow: Boolean
@@ -1462,6 +1463,27 @@ open class EditorsSplitters internal constructor(
     }
     LOG.assertTrue(result.size == windows.size)
     return result
+  }
+
+  /** The window after [window] in the order of [getOrderedWindows]. The last window gives the first. `null`: [window] is not here. */
+  @Internal
+  @RequiresEdt
+  fun getNextWindow(window: EditorWindow): EditorWindow? = getNextWindowImpl(window = window, ascending = true)
+
+  /** The window before [window] in the order of [getOrderedWindows]. The first window gives the last. `null`: [window] is not here. */
+  @Internal
+  @RequiresEdt
+  fun getPrevWindow(window: EditorWindow): EditorWindow? = getNextWindowImpl(window = window, ascending = false)
+
+  private fun getNextWindowImpl(window: EditorWindow, ascending: Boolean): EditorWindow? {
+    val windows = getOrderedWindows()
+    val windowIndex = windows.indexOf(window)
+    if (windowIndex == -1) {
+      LOG.error("No window found")
+      return null
+    }
+    val nextWindowIndex = windowIndex + (if (ascending) 1 else -1)
+    return windows[(nextWindowIndex + windows.size) % windows.size]
   }
 
   internal fun addEditorComponent(component: JComponent) {

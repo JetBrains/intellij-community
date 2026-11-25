@@ -318,6 +318,12 @@ open class FileEditorManagerImpl(
   /** The tree of this manager. The first access creates it. Each `W` member of this class delegates to it. */
   internal val editorTree: ProjectEditorTree by lazy { ProjectEditorTree(this, coroutineScope) }
 
+  // FIXME[khb]: per-project workaround, will be removed
+  //  The tree asks its project manager for the dock container.
+  //  The future form: the tree reads the dock manager of the host project, and this member goes.
+  /** The editor dock container of [focusOwner], for the tree. */
+  internal fun dockContainerFor(focusOwner: Component?): DockableEditorTabbedContainer? = getDockContainer(focusOwner)
+
   // temporarily used during initialization
   private val state: AtomicReference<LoadedEditorState?>
     get() = editorTree.state
@@ -589,7 +595,7 @@ open class FileEditorManagerImpl(
     private val COMPOSITE_PROVIDER_EP: ExtensionPointName<EditorCompositeProvider> =
       ExtensionPointName.create("com.intellij.editorCompositeProvider")
 
-    private fun isFileOpenInWindow(file: VirtualFile, window: EditorWindow): Boolean {
+    internal fun isFileOpenInWindow(file: VirtualFile, window: EditorWindow): Boolean {
       val shouldFileBeSelected = UISettings.getInstance().editorTabPlacement == UISettings.TABS_NONE
       return if (shouldFileBeSelected) file == window.selectedFile else window.isFileOpen(file)
     }
@@ -781,52 +787,12 @@ open class FileEditorManagerImpl(
   }
 
   override val component: JComponent?
-    get() = mainSplitters
+    get() = editorTree.component
 
-  fun getAllSplitters(): Set<EditorsSplitters> {
-    if (!initJob.isCompleted) {
-      return emptySet()
-    }
-
-    val dockContainers = dockManagerIfCreated(project)?.containers ?: emptyList()
-    if (dockContainers.isEmpty() || (dockContainers.singleOrNull() as? DockableEditorTabbedContainer)?.splitters === mainSplitters) {
-      return setOf(mainSplitters)
-    }
-
-    // ordered
-    val result = LinkedHashSet<EditorsSplitters>(dockContainers.size + 1)
-    result.add(mainSplitters)
-    for (container in dockContainers) {
-      if (container is DockableEditorTabbedContainer) {
-        result.add(container.splitters)
-      }
-    }
-    return result
-  }
-
-  private fun getActiveSplittersAsync(): Deferred<EditorsSplitters?> {
-    val result = CompletableDeferred<EditorsSplitters?>()
-    val focusManager = IdeFocusManager.getGlobalInstance()
-    focusManager.doWhenFocusSettlesDown {
-      result.complete(if (project.isDisposed) null else getDockContainer(focusManager.focusOwner)?.splitters ?: mainSplitters)
-    }
-    return result
-  }
+  fun getAllSplitters(): Set<EditorsSplitters> = editorTree.getAllSplitters()
 
   @RequiresEdt(generateAssertion = false /* IJPL-115548 */)
-  private fun getActiveSplitterSync(): EditorsSplitters {
-    if (Registry.`is`("ide.navigate.to.recently.focused.editor", false)) {
-      getLastFocusedSplitters()?.let { return it }
-    }
-
-    val focusManager = IdeFocusManager.getGlobalInstance()
-    val focusOwner = focusManager.focusOwner
-                     ?: KeyboardFocusManager.getCurrentKeyboardFocusManager().focusOwner
-                     ?: focusManager.getLastFocusedFor(focusManager.lastFocusedIdeWindow)
-    val container = getDockContainer(focusOwner)
-                    ?: getDockContainer(KeyboardFocusManager.getCurrentKeyboardFocusManager().activeWindow)
-    return container?.splitters ?: mainSplitters
-  }
+  private fun getActiveSplitterSync(): EditorsSplitters = editorTree.getActiveSplitterSync()
 
   private fun getDockContainer(focusOwner: Component?): DockableEditorTabbedContainer? {
     return DockManager.getInstance(project)
@@ -869,17 +835,11 @@ open class FileEditorManagerImpl(
   }
 
   @RequiresEdt
-  override fun hasPinnedEditorTab(file: VirtualFile): Boolean {
-    return windows.any { window -> window.isFileOpen(file) && window.isFilePinned(file) }
-  }
+  override fun hasPinnedEditorTab(file: VirtualFile): Boolean = editorTree.hasPinnedEditorTab(file)
 
   @RequiresEdt
   override fun setPinnedEditorTab(file: VirtualFile, pinned: Boolean) {
-    windows.forEach { window ->
-      if (window.isFileOpen(file)) {
-        window.setFilePinned(file, pinned)
-      }
-    }
+    editorTree.setPinnedEditorTab(file, pinned)
   }
 
   override fun updateFileName(file: VirtualFile) {
@@ -924,34 +884,26 @@ open class FileEditorManagerImpl(
     fileTitleUpdateChannel.queue(file)
   }
 
+  /** Queues a refresh of the title of each open tab of this manager on the title channel. */
+  internal fun scheduleUpdateAllFileNames() {
+    scheduleUpdateFileName(file = null)
+  }
+
   override fun unsplitAllWindow() {
     getActiveSplitterSync().currentWindow?.unsplitAll()
   }
 
   override val windowSplitCount: Int
-    get() = getActiveSplitterSync().splitCount
+    get() = editorTree.windowSplitCount
 
-  override fun hasSplitOrUndockedWindows(): Boolean = getAllSplitters().size > 1 || windowSplitCount > 1
+  override fun hasSplitOrUndockedWindows(): Boolean = editorTree.hasSplitOrUndockedWindows()
 
   override val windows: Array<EditorWindow>
-    get() = getAllSplitters().flatMap(EditorsSplitters::windows).toTypedArray()
+    get() = editorTree.windows
 
-  override fun getNextWindow(window: EditorWindow): EditorWindow? = getNextWindowImpl(currentWindow = window, ascending = true)
+  override fun getNextWindow(window: EditorWindow): EditorWindow? = splitters.getNextWindow(window)
 
-  override fun getPrevWindow(window: EditorWindow): EditorWindow? = getNextWindowImpl(currentWindow = window, ascending = false)
-
-  private fun getNextWindowImpl(currentWindow: EditorWindow, ascending: Boolean): EditorWindow? {
-    val windows = splitters.getOrderedWindows()
-    val currentWindowIndex = windows.indexOf(currentWindow)
-    if (currentWindowIndex != -1) {
-      val nextWindowIndex = currentWindowIndex + (if (ascending) 1 else -1)
-      return windows.get((nextWindowIndex + windows.size) % windows.size)
-    }
-    else {
-      LOG.error("No window found")
-      return null
-    }
-  }
+  override fun getPrevWindow(window: EditorWindow): EditorWindow? = splitters.getPrevWindow(window)
 
   override fun createSplitter(orientation: Int, window: EditorWindow?) {
     // the window was available from action event, for example, when invoked from the tab menu of an editor that is not the 'current'
@@ -963,10 +915,7 @@ open class FileEditorManagerImpl(
   }
 
   override val isInSplitter: Boolean
-    get() {
-      val currentWindow = splitters.currentWindow
-      return currentWindow != null && currentWindow.inSplitter()
-    }
+    get() = splitters.currentWindow?.inSplitter() == true
 
   override fun canOpenFile(file: VirtualFile): Boolean {
     return super.canOpenFile(file) ||
@@ -992,87 +941,45 @@ open class FileEditorManagerImpl(
     }
 
   override val activeWindow: CompletableFuture<EditorWindow?>
-    get() = getActiveSplittersAsync().asCompletableFuture().thenApply { it?.currentWindow }
+    get() = editorTree.activeWindow
 
   override var currentWindow: EditorWindow?
-    get() {
-      if (!ClientId.isCurrentlyUnderLocalId || !initJob.isCompleted) {
-        return null
-      }
-      if (!ApplicationManager.getApplication().isDispatchThread) {
-        LOG.warn("Requesting getCurrentWindow() on BGT, returning null", Throwable())
-        return null
-      }
-      return getActiveSplitterSync().currentWindow
-    }
+    get() = editorTree.currentWindow
     set(window) {
-      if (ClientId.isCurrentlyUnderLocalId) {
-        getActiveSplitterSync().setCurrentWindow(window = window, requestFocus = true)
-      }
+      editorTree.currentWindow = window
     }
-
-  /**
-   * This method runs pre-close checks (e.g., confirmation dialogs) before closing the window
-   * @return true if the window was closed; false otherwise
-   */
-  @RequiresEdt
-  internal fun closeFile(window: EditorWindow, composite: EditorComposite, runChecks: Boolean): Boolean {
-    if (runChecks && EditorTabPreCloseCheck.filterClosableTabs(listOf(composite)).isEmpty()) {
-      return false
-    }
-
-    openFileSetModificationCount.increment()
-    WriteIntentReadAction.run {
-      window.closeFile(file = composite.file, composite = composite)
-    }
-    return true
-  }
 
   @RequiresEdt
   override fun closeFileWithChecks(file: VirtualFile, window: EditorWindow): Boolean {
-    return closeFile(window = window, composite = window.getComposite(file) ?: return false, runChecks = true)
+    return window.closeTabs(listOf(window.getComposite(file) ?: return false), EditorClosePurpose.USER)
   }
 
   /**
-   * Closes the requested files that pass pre-close checks.
+   * Closes the requested tabs that pass one pre-close check for all of them.
    *
-   * @return `true` if every requested file was closed, or was already closed
+   * @return `true` if every requested tab was closed, or was already closed
    */
   @RequiresEdt
   override fun closeFilesWithChecks(filesWithWindows: List<Pair<EditorComposite, EditorWindow>>): Boolean {
-    val tabsToClose = filesWithWindows.mapNotNull { fileWithWindow ->
-      fileWithWindow.second.getComposite(fileWithWindow.first.file)?.let { Pair.create(it, fileWithWindow.second) }
-    }
-    if (tabsToClose.isEmpty()) {
+    val tabs = filesWithWindows.mapNotNull { tab -> tab.second.getComposite(tab.first.file)?.let { Pair.create(it, tab.second) } }
+    if (tabs.isEmpty()) {
       return true
     }
-    val closableTabs = EditorTabPreCloseCheck.filterClosableTabs(tabsToClose.map { it.first }).toHashSet()
-    if (closableTabs.isEmpty()) {
+    val closable = EditorWindow.closableTabs(tabs.map { it.first }).toHashSet()
+    if (closable.isEmpty()) {
       return false
     }
-
-    openFileSetModificationCount.increment()
-    WriteIntentReadAction.run {
-      for (tabToClose in tabsToClose) {
-        if (tabToClose.first !in closableTabs) {
-          continue
-        }
-
-        val window = tabToClose.second
-        val currentComposite = window.getComposite(tabToClose.first.file)
-        if (currentComposite != null) {
-          window.closeFile(file = currentComposite.file, composite = currentComposite)
-        }
-      }
+    // the check ran here, so a window runs it no more
+    val compositesByWindow = tabs.filter { it.first in closable }.groupBy(keySelector = { it.second }, valueTransform = { it.first })
+    for ((window, composites) in compositesByWindow) {
+      window.closeTabs(composites, EditorClosePurpose.PROGRAM)
     }
-
-    // Return true only if each requested tab was approved for closing.
-    return closableTabs.size == tabsToClose.size
+    return closable.size == tabs.size
   }
 
   @RequiresEdt
   override fun closeFile(file: VirtualFile, window: EditorWindow) {
-    closeFile(window = window, composite = window.getComposite(file) ?: return, runChecks = false)
+    window.closeTabs(listOf(window.getComposite(file) ?: return), EditorClosePurpose.PROGRAM)
   }
 
   override fun closeFile(file: VirtualFile) {
@@ -1180,7 +1087,7 @@ open class FileEditorManagerImpl(
               blockingWaitForCompositeFileOpen(composite)
               if (composite.providerSequence.none()) {
                 windows.firstOrNull { it.getComposite(composite.file) === composite }?.let {
-                  closeFile(window = it, composite = composite, runChecks = false)
+                  it.closeTabs(listOf(composite), EditorClosePurpose.UNAVAILABLE)
                 }
                 return FileEditorComposite.EMPTY
               }
@@ -1404,54 +1311,25 @@ open class FileEditorManagerImpl(
     val forceUseActiveSplitter = !AdvancedSettings.getBoolean(EDITOR_OPEN_INACTIVE_SPLITTER)
     val existingWindow = when {
       forceUseActiveSplitter -> getActiveSplitterSync().currentWindow
-      request.reuseOpen -> findWindowInAllSplitters(request.file)
+      request.reuseOpen -> editorTree.findWindowInAllSplitters(request.file)
       else -> null
     }
     return existingWindow?.takeIf { !isSingletonDockWindow(it) }
   }
 
-  private fun findWindowInAllSplitters(file: VirtualFile): EditorWindow? {
-    val activeCurrentWindow = getActiveSplitterSync().currentWindow
-    if (activeCurrentWindow != null && isFileOpenInWindow(file, activeCurrentWindow)) {
-      return activeCurrentWindow
-    }
-
-    for (splitters in getAllSplitters()) {
-      for (window in splitters.windows()) {
-        if (isFileOpenInWindow(file, window)) {
-          return window
-        }
-      }
-    }
-    return null
-  }
-
   @RequiresEdt(generateAssertion = false /* IJPL-115548 */)
-  private fun getOrCreateCurrentWindow(file: VirtualFile): EditorWindow {
-    return chooseCurrentWindow { it.getOrCreateCurrentWindow(file) }!!
-  }
+  internal fun getOrCreateCurrentWindow(file: VirtualFile): EditorWindow = editorTree.getOrCreateCurrentWindow(file) { s -> getSelectedEditor { s } }
 
   /**
-   * Finds the window for [file].
+   * Finds the window for [file], as [getOrCreateCurrentWindow] chooses it.
    * Returns null when there is no window in the target splitters.
    * Does not change the current window, and does not create a window.
    */
   private fun findCurrentWindow(file: VirtualFile): EditorWindow? {
-    return chooseCurrentWindow { it.findCurrentWindow(file) }
-  }
-
-  /**
-   * Chooses the window for a file.
-   * When no rule here applies, [chooseInSplitters] chooses the window in the target splitters.
-   */
-  private inline fun chooseCurrentWindow(crossinline chooseInSplitters: (EditorsSplitters) -> EditorWindow?): EditorWindow? {
     val splitters = getActiveSplitterSync()
     val currentEditor = getSelectedEditor { splitters }
     val isSingletonEditor = isSingletonFileEditor(currentEditor)
 
-    // If the selected editor is a singleton in a split window, prefer the sibling of that split window.
-    // When navigating from a diff view, opened in a vertical split,
-    // this makes a new tab open below/above the diff view, still keeping the diff in sight.
     if (isSingletonEditor) {
       val currentWindow = splitters.currentWindow
       if (currentWindow != null && currentWindow.inSplitter() &&
@@ -1470,7 +1348,7 @@ open class FileEditorManagerImpl(
     if (targetWindow != null && uiSettings.editorTabPlacement == UISettings.TABS_NONE) {
       return targetWindow
     }
-    return chooseInSplitters(targetSplitters)
+    return targetSplitters.findCurrentWindow(file)
   }
 
   @JvmOverloads
@@ -2205,24 +2083,13 @@ open class FileEditorManagerImpl(
   }
 
   override val splitters: EditorsSplitters
-    get() = if (ApplicationManager.getApplication().isDispatchThread) getActiveSplitterSync() else mainSplitters
+    get() = editorTree.splitters
 
   @get:RequiresEdt(generateAssertion = false /* IJPL-115548 */)
   override val activeSplittersComposites: List<EditorComposite>
     get() = if (initJob.isCompleted) getActiveSplitterSync().getAllComposites() else emptyList()
 
-  fun getLastFocusedSplitters(): EditorsSplitters? {
-    if (ApplicationManager.getApplication().isDispatchThread) {
-      val splitters = getAllSplitters().toMutableList()
-      if (!splitters.isEmpty()) {
-        splitters.sortWith { o1, o2 ->
-          o2.lastFocusGainedTime.compareTo(o1.lastFocusGainedTime)
-        }
-        return splitters[0]
-      }
-    }
-    return null
-  }
+  fun getLastFocusedSplitters(): EditorsSplitters? = editorTree.getLastFocusedSplitters()
 
   override val selectedEditor: FileEditor?
     get() = getSelectedEditor { splitters }
@@ -2292,9 +2159,9 @@ open class FileEditorManagerImpl(
     return splitters.currentWindow?.getComposite(originalFile) ?: openedComposites.firstOrNull { it.file == originalFile }
   }
 
-  fun getAllComposites(file: VirtualFile): List<EditorComposite> {
+  override fun getAllComposites(file: VirtualFile): List<EditorComposite> {
     if (ClientId.isCurrentlyUnderLocalId) {
-      return getAllSplitters().flatMap { it.getAllComposites(file) }
+      return openedComposites.filter { it.file == file }.toList()
     }
     else {
       return clientFileEditorManager?.getAllComposites(file) ?: emptyList()
@@ -2751,18 +2618,15 @@ open class FileEditorManagerImpl(
     fileUpdateChannel.queue(file)
   }
 
-  override fun getSplittersFor(component: Component): EditorsSplitters {
-    val dockContainer = DockManager.getInstance(project).getContainerFor(component) { it is DockableEditorTabbedContainer }
-    return if (dockContainer is DockableEditorTabbedContainer) dockContainer.splitters else mainSplitters
-  }
+  override fun getSplittersFor(component: Component): EditorsSplitters = editorTree.getSplittersFor(component)
 
-  fun getSelectionHistory(): List<Pair<VirtualFile, EditorWindow>> = selectionHistory.getHistory().map { Pair(it.first, it.second) }
+  fun getSelectionHistory(): List<Pair<VirtualFile, EditorWindow>> = editorTree.getSelectionHistory()
 
   @ApiStatus.Internal
-  fun getSelectionHistoryList(): Collection<kotlin.Pair<VirtualFile, EditorWindow>> = selectionHistory.getHistory()
+  fun getSelectionHistoryList(): Collection<kotlin.Pair<VirtualFile, EditorWindow>> = editorTree.getSelectionHistoryList()
 
   internal fun removeSelectionRecord(file: VirtualFile, window: EditorWindow) {
-    selectionHistory.removeRecord(file, window)
+    editorTree.removeSelectionRecord(file, window)
   }
 
   override fun refreshIcons() {
@@ -2977,33 +2841,24 @@ open class FileEditorManagerImpl(
       is EditorCloseRequest.Composites -> request.composites
     }
 
-    val tabs = requested.flatMap { composite ->
+    val tabs = requested.filter { it.project === project }.flatMap { composite ->
       windows.filter { it.findTabByComposite(composite) != null }.map { composite to it }
     }
-    val ownTabs = tabs.filter { it.first.project === project }
-    val files = ownTabs.mapTo(LinkedHashSet()) { it.first.file }
-    val reopen = request.purpose == EditorClosePurpose.REOPEN
-    if (reopen) {
-      for (each in files) {
-        each.putUserData(FileEditorManagerKeys.CLOSING_TO_REOPEN, true)
-      }
-    }
-    try {
-      if (request.purpose == EditorClosePurpose.USER) {
-        return closeFilesWithChecks(ownTabs.map { Pair.create(it.first, it.second) })
-      }
-      for ((composite, window) in ownTabs) {
-        closeFile(window = window, composite = composite, runChecks = false)
-      }
+    if (tabs.isEmpty()) {
       return true
     }
-    finally {
-      if (reopen) {
-        for (each in files) {
-          each.putUserData(FileEditorManagerKeys.CLOSING_TO_REOPEN, null)
-        }
-      }
+    val shown = tabs.mapTo(LinkedHashSet()) { it.first }.toList()
+    val closable = (if (request.purpose == EditorClosePurpose.USER) EditorWindow.closableTabs(shown) else shown).toHashSet()
+    if (closable.isEmpty()) {
+      return false
     }
+    // the check ran here, so a window runs it no more
+    val windowPurpose = if (request.purpose == EditorClosePurpose.USER) EditorClosePurpose.PROGRAM else request.purpose
+    val compositesByWindow = tabs.filter { it.first in closable }.groupBy(keySelector = { it.second }, valueTransform = { it.first })
+    for ((window, composites) in compositesByWindow) {
+      window.closeTabs(composites, windowPurpose, transferFocus = request.moveFocus)
+    }
+    return closable.size == shown.size
   }
 
   override suspend fun closeEditorTabs(file: VirtualFile) {

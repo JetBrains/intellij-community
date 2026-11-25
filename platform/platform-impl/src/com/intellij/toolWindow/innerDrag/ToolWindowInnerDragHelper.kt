@@ -14,6 +14,7 @@ import com.intellij.openapi.fileEditor.impl.EditorWindow
 import com.intellij.openapi.fileEditor.impl.EditorsSplitters
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
 import com.intellij.openapi.fileEditor.impl.isSingletonEditorInWindow
+import com.intellij.openapi.fileEditor.workspace.EditorClosePurpose
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.popup.PopupCornerType
 import com.intellij.openapi.util.registry.Registry
@@ -330,7 +331,7 @@ internal class ToolWindowInnerDragHelper(parent: Disposable, val pane: JComponen
     )
     file.putUserData(FileEditorManagerKeys.CLOSING_TO_REOPEN, true)
     try {
-      editorManager.closeFile(window = editorWindow, composite = composite, runChecks = false)
+      editorWindow.closeTabs(listOf(composite), EditorClosePurpose.PROGRAM)
       (DockManager.getInstance(project) as DockManagerImpl).createNewDockContainerFor(dockableEditor, RelativePoint(screenPoint))
     }
     finally {
