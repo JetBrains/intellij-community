@@ -9,11 +9,8 @@ import com.intellij.collaboration.ui.codereview.editor.CodeReviewEditorGutterCon
 import com.intellij.collaboration.ui.codereview.editor.CodeReviewEditorModel
 import com.intellij.collaboration.ui.codereview.editor.CodeReviewInlayModel
 import com.intellij.collaboration.ui.codereview.editor.CodeReviewNavigableEditorViewModel
-import com.intellij.collaboration.ui.codereview.editor.CodeReviewRendererFactory
-import com.intellij.collaboration.ui.codereview.editor.EditorMapped
 import com.intellij.collaboration.ui.codereview.editor.RendererFactory
 import com.intellij.collaboration.ui.codereview.editor.ReviewInEditorUtil
-import com.intellij.collaboration.ui.codereview.editor.controlInlaysIn
 import com.intellij.collaboration.ui.codereview.editor.renderInlays
 import com.intellij.collaboration.util.HashingUtil
 import com.intellij.diff.tools.fragmented.UnifiedDiffViewer
@@ -38,105 +35,12 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.ApiStatus
 import javax.swing.JComponent
-
-/**
- * Subscribe to [vmsFlow] and show inlays with renderers from [rendererFactory] on proper lines in viewer editors
- *
- * @param VM - inlay viemodel
- */
-@ApiStatus.Experimental
-fun <VM : DiffMapped> DiffViewerBase.controlInlaysIn(
-  cs: CoroutineScope,
-  vmsFlow: Flow<Collection<VM>>,
-  vmKeyExtractor: (VM) -> Any,
-  rendererFactory: CodeReviewRendererFactory<VM>,
-) {
-  when (this) {
-    is SimpleOnesideDiffViewer -> controlInlaysIn(cs, vmsFlow, vmKeyExtractor, rendererFactory)
-    is UnifiedDiffViewer -> controlInlaysIn(cs, vmsFlow, vmKeyExtractor, rendererFactory)
-    is TwosideTextDiffViewer -> controlInlaysIn(cs, vmsFlow, vmKeyExtractor, rendererFactory)
-    else -> return
-  }
-}
-
-
-@ApiStatus.Experimental
-private fun <VM : DiffMapped> SimpleOnesideDiffViewer.controlInlaysIn(
-  cs: CoroutineScope,
-  vmsFlow: Flow<Collection<VM>>,
-  vmKeyExtractor: (VM) -> Any,
-  rendererFactory: CodeReviewRendererFactory<VM>,
-) {
-  val viewerReady = viewerReadyFlow()
-  val vmsForEditor = combine(viewerReady, vmsFlow) { ready, vms ->
-    if (ready) vms else emptyList()
-  }.map { vms ->
-    vms.map { vm ->
-      Wrapper(vm) { loc ->
-        loc.takeIf { it.first == side }?.second
-      }
-    }
-  }
-  editor.controlInlaysIn(cs, vmsForEditor, { vmKeyExtractor(it.vm) }, { rendererFactory(it.vm) })
-}
-
-private fun <VM : DiffMapped> UnifiedDiffViewer.controlInlaysIn(
-  cs: CoroutineScope,
-  vmsFlow: Flow<Collection<VM>>,
-  vmKeyExtractor: (VM) -> Any,
-  rendererFactory: CodeReviewRendererFactory<VM>,
-) {
-  val viewerReady = viewerReadyFlow()
-  val vmsForEditor = combine(viewerReady, vmsFlow) { ready, vms ->
-    if (ready) vms else emptyList()
-  }.map { vms ->
-    vms.map { vm ->
-      Wrapper(vm) { loc ->
-        transferLineToOneside(loc.first, loc.second).takeIf { it >= 0 }
-      }
-    }
-  }
-  editor.controlInlaysIn(cs, vmsForEditor, { vmKeyExtractor(it.vm) }, { rendererFactory(it.vm) })
-}
-
-private fun <VM : DiffMapped> TwosideTextDiffViewer.controlInlaysIn(
-  cs: CoroutineScope,
-  vmsFlow: Flow<Collection<VM>>,
-  vmKeyExtractor: (VM) -> Any,
-  rendererFactory: CodeReviewRendererFactory<VM>,
-) {
-  val viewerReady = viewerReadyFlow()
-
-  val vmsForEditor1 = combine(viewerReady, vmsFlow) { ready, vms ->
-    if (ready) vms else emptyList()
-  }.map { vms ->
-    vms.map { vm ->
-      Wrapper(vm) { loc ->
-        loc.takeIf { it.first == Side.LEFT }?.second
-      }
-    }
-  }
-  editor1.controlInlaysIn(cs, vmsForEditor1, { vmKeyExtractor(it.vm) }, { rendererFactory(it.vm) })
-
-  val vmsForEditor2 = combine(viewerReady, vmsFlow) { ready, vms ->
-    if (ready) vms else emptyList()
-  }.map { vms ->
-    vms.map { vm ->
-      Wrapper(vm) { loc ->
-        loc.takeIf { it.first == Side.RIGHT }?.second
-      }
-    }
-  }
-  editor2.controlInlaysIn(cs, vmsForEditor2, { vmKeyExtractor(it.vm) }, { rendererFactory(it.vm) })
-}
 
 /**
  * Create editor models for diff editors via [modelFactory] and show inlays and gutter controls
@@ -328,14 +232,4 @@ fun <V : DiffViewerBase> V.viewerReadyFlow(): Flow<Boolean> {
       removeListener(listener)
     }
   }.withInitial(isViewerGood()).flowOn(Dispatchers.EDT).distinctUntilChanged()
-}
-
-interface DiffMapped {
-  val location: Flow<DiffLineLocation?>
-  val isVisible: Flow<Boolean>
-}
-
-private class Wrapper<VM : DiffMapped>(val vm: VM, val mapper: (DiffLineLocation) -> Int?) : EditorMapped {
-  override val line: Flow<Int?> = vm.location.map { it?.let(mapper) }
-  override val isVisible: Flow<Boolean> = vm.isVisible
 }
