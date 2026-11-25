@@ -1,7 +1,6 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gitlab.mergerequest.ui.create
 
-import com.intellij.collaboration.async.launchNow
 import com.intellij.collaboration.async.mapState
 import com.intellij.collaboration.ui.CollaborationToolsUIUtil
 import com.intellij.collaboration.ui.LabeledListComponentsFactory
@@ -25,6 +24,7 @@ import git4idea.GitRemoteBranch
 import git4idea.ui.branch.MergeDirectionComponentFactory
 import git4idea.ui.branch.MergeDirectionModel
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -40,7 +40,7 @@ import javax.swing.JComponent
 internal object GitLabMergeRequestCreateComponentFactory {
   fun create(project: Project, cs: CoroutineScope, createVm: GitLabMergeRequestCreateViewModel): JComponent {
     val directionModel = GitLabMergeRequestCreateDirectionModel(createVm)
-    cs.launchNow {
+    cs.launch(start = CoroutineStart.UNDISPATCHED) {
       createVm.branchState.filterNotNull().collect { branchState ->
         directionModel.baseBranch = branchState.baseBranch
         directionModel.setHead(branchState.baseRepo, branchState.headBranch)
