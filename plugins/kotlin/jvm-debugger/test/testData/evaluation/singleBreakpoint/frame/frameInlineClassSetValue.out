@@ -2,18 +2,28 @@ LineBreakpoint created at frameInlineClassSetValue.kt:18
 Run Java
 Connected to the target VM
 frameInlineClassSetValue.kt:18
-Compile bytecode for IntHolder(2) as Any
-Compile bytecode for StringHolder("x") as Any
-Compile bytecode for NullableHolder(null) as Any
+Compile bytecode for (IntHolder(2)) as Any?
+Compile bytecode for (StringHolder("x")) as Any?
+Compile bytecode for (NullableHolder(null)) as Any?
 Compile bytecode for null
-Compile bytecode for 7u as Any
-Compile bytecode for ubyteArrayOf(2u, 255u) as Any
+Compile bytecode for (7u) as Any?
+Compile bytecode for (255u) as Any?
+Compile bytecode for (18446744073709551615u) as Any?
+Compile bytecode for (ubyteArrayOf(2u, 255u)) as Any?
+Compile bytecode for 200
+Compile bytecode for (255u) as Any?
+Compile bytecode for (18446744073709551615u) as Any?
 Compile bytecode for i.i
 Compile bytecode for s.s
 Compile bytecode for n.s
 Compile bytecode for (ns) as Any?
 Compile bytecode for u.toInt()
+Compile bytecode for ub.toInt()
+Compile bytecode for ul == ULong.MAX_VALUE
 Compile bytecode for bytes[1].toInt()
+Compile bytecode for elements[0].toInt()
+Compile bytecode for elements[1].toInt()
+Compile bytecode for longs[0] == ULong.MAX_VALUE
 KotlinStackFrame (frameInlineClassSetValue.kt:18)
     JavaValue[local] i: frameInlineClassSetValue.IntHolder = IntHolder(i=2) (frameInlineClassSetValue.kt:16)
         JavaValue[field] i: int = 2 (frameInlineClassSetValue.kt:8)
@@ -22,10 +32,17 @@ KotlinStackFrame (frameInlineClassSetValue.kt:18)
     JavaValue[local] ns: frameInlineClassSetValue.StringHolder = null (frameInlineClassSetValue.kt:16)
     JavaValue[local] s: frameInlineClassSetValue.StringHolder = StringHolder(s=x) (frameInlineClassSetValue.kt:16)
         JavaValue[field] s: java.lang.String = x (frameInlineClassSetValue.kt:11)
+    JavaValue[local] ub: kotlin.UByte = 255 (frameInlineClassSetValue.kt:16)
     JavaValue[local] bytes: kotlin.UByteArray = [2, 255] (frameInlineClassSetValue.kt:16)
         JavaValue[element] 0: kotlin.UByte = 2
         JavaValue[element] 1: kotlin.UByte = 255
+    JavaValue[local] elements: kotlin.UByteArray = [200, 255] (frameInlineClassSetValue.kt:16)
+        JavaValue[element] 0: kotlin.UByte = 200
+        JavaValue[element] 1: kotlin.UByte = 255
     JavaValue[local] u: kotlin.UInt = 7 (frameInlineClassSetValue.kt:16)
+    JavaValue[local] ul: kotlin.ULong = 18446744073709551615 (frameInlineClassSetValue.kt:16)
+    JavaValue[local] longs: kotlin.ULongArray = [18446744073709551615] (frameInlineClassSetValue.kt:16)
+        JavaValue[element] 0: kotlin.ULong = 18446744073709551615
 Disconnected from the target VM
 
 Process finished with exit code 0

@@ -1064,6 +1064,11 @@ public abstract class InlineScopesAndK2IdeK2CodeEvaluateExpressionTestGenerated 
                 runTest("../testData/evaluation/singleBreakpoint/frame/frameThis0This0.kt");
             }
 
+            @TestMetadata("frameUnsignedArrayLocals.kt")
+            public void testFrameUnsignedArrayLocals() throws Exception {
+                runTest("../testData/evaluation/singleBreakpoint/frame/frameUnsignedArrayLocals.kt");
+            }
+
             @TestMetadata("frameUnsignedArrayParameters.kt")
             public void testFrameUnsignedArrayParameters() throws Exception {
                 runTest("../testData/evaluation/singleBreakpoint/frame/frameUnsignedArrayParameters.kt");

@@ -18,10 +18,12 @@ import com.intellij.xdebugger.frame.XValueModifier
 import com.sun.jdi.ClassType
 import com.sun.jdi.Field
 import com.sun.jdi.ObjectReference
+import com.sun.jdi.PrimitiveType
 import com.sun.jdi.Type
 import com.sun.jdi.Value
 import org.jetbrains.kotlin.idea.debugger.base.util.decodeValueClassVariableName
 import org.jetbrains.kotlin.idea.debugger.core.UnsignedArrayKind
+import org.jetbrains.kotlin.idea.debugger.core.UnsignedArrayKind.Companion.toUnsignedUnderlyingValue
 import org.jetbrains.kotlin.idea.debugger.core.ValueClassRef
 import org.jetbrains.kotlin.idea.debugger.core.boxValueClassValue
 import org.jetbrains.kotlin.idea.debugger.core.findValueClassRef
@@ -83,13 +85,16 @@ internal class ValueClassParameterDescriptorImpl(
             val debuggerContext = DebuggerManagerEx.getInstanceEx(project).context
             set(expression, callback, debuggerContext, object : SetValueRunnable {
                 override fun setValue(evaluationContext: EvaluationContextImpl, newValue: Value?) {
-                    // The slot holds the underlying value, so a new instance of the inline class needs unboxing
-                    val underlyingValue = unboxValueClassValue(evaluationContext, classFqName, newValue)
+                    // The slot holds the underlying value, so a new instance of the inline class needs unboxing.
+                    // An unsigned slot accepts any integer, for example 255u, which has the type UInt, for a UByte.
                     val ref = valueClassRef
+                    val slotType = ref?.element?.type() ?: variable.type
+                    val unsignedValue = if (slotType is PrimitiveType) toUnsignedUnderlyingValue(evaluationContext, classFqName, newValue) else null
+                    val underlyingValue = unsignedValue ?: unboxValueClassValue(evaluationContext, classFqName, newValue)
                     if (ref != null) {
-                        ref.setValue(preprocessValue(evaluationContext, underlyingValue, ref.element.type()))
+                        ref.setValue(preprocessValue(evaluationContext, underlyingValue, slotType))
                     } else {
-                        debuggerContext.frameProxy?.setValue(variable, preprocessValue(evaluationContext, underlyingValue, variable.type))
+                        debuggerContext.frameProxy?.setValue(variable, preprocessValue(evaluationContext, underlyingValue, slotType))
                     }
                     update(debuggerContext)
                 }

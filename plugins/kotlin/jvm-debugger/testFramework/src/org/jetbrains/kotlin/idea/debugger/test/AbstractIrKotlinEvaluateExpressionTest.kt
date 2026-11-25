@@ -24,6 +24,7 @@ import com.intellij.openapi.util.registry.Registry
 import com.intellij.psi.PsiElement
 import com.intellij.ui.treeStructure.Tree
 import com.intellij.xdebugger.XDebuggerTestUtil
+import com.intellij.xdebugger.frame.XValue
 import com.intellij.xdebugger.frame.XValueModifier.XModificationCallback
 import com.intellij.xdebugger.impl.breakpoints.XExpressionImpl
 import com.intellij.xdebugger.impl.ui.tree.ValueMarkup
@@ -207,7 +208,7 @@ abstract class AbstractIrKotlinEvaluateExpressionTest : KotlinDescriptorTestCase
             val variables = XDebuggerTestUtil.collectChildren(first())
             for ((variableName, expression) in assignments) {
                 mayThrow("$variableName = $expression") {
-                    val variable = XDebuggerTestUtil.findVar(variables, variableName)
+                    val variable = findVariable(variables, variableName)
                     // The variables view allows Set Value only after it shows the value
                     XDebuggerTestUtil.computePresentation(variable)
                     val modifier = variable.modifier ?: error("The value of $variableName cannot be set")
@@ -232,6 +233,17 @@ abstract class AbstractIrKotlinEvaluateExpressionTest : KotlinDescriptorTestCase
                 override fun commandCancelled() = error(message = "Test was cancelled")
             })
         }
+    }
+
+    /**
+     * Finds a variable by [path], for example `x`, or `x[1]` for an element of the array `x`.
+     */
+    private fun findVariable(variables: List<XValue>, path: String): XValue {
+        val element = Regex("""(.+)\[(\d+)]""").matchEntire(path) ?: return XDebuggerTestUtil.findVar(variables, path)
+        val (arrayName, index) = element.destructured
+        val array = XDebuggerTestUtil.findVar(variables, arrayName)
+        XDebuggerTestUtil.computePresentation(array)
+        return XDebuggerTestUtil.findVar(XDebuggerTestUtil.collectChildren(array), index)
     }
 
     private fun performMultipleBreakpointTest(data: EvaluationTestData) {

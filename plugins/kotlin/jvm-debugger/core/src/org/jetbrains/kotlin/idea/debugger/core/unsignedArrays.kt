@@ -3,13 +3,20 @@
 package org.jetbrains.kotlin.idea.debugger.core
 
 import com.intellij.debugger.DebuggerContext
+import com.intellij.debugger.DebuggerManagerEx
 import com.intellij.debugger.JavaDebuggerBundle
 import com.intellij.debugger.engine.DebugProcess
 import com.intellij.debugger.engine.DebugProcessImpl
+import com.intellij.debugger.engine.JavaValue
+import com.intellij.debugger.engine.JavaValueModifier
 import com.intellij.debugger.engine.evaluation.EvaluationContext
+import com.intellij.debugger.engine.evaluation.EvaluateException
+import com.intellij.debugger.engine.evaluation.EvaluateExceptionUtil
+import com.intellij.debugger.engine.evaluation.EvaluationContextImpl
 import com.intellij.debugger.impl.descriptors.data.DescriptorData
 import com.intellij.debugger.impl.descriptors.data.DisplayKey
 import com.intellij.debugger.impl.descriptors.data.SimpleDisplayKey
+import com.intellij.debugger.jdi.VirtualMachineProxyImpl
 import com.intellij.debugger.settings.NodeRendererSettings
 import com.intellij.debugger.ui.impl.watch.ArrayElementDescriptorImpl
 import com.intellij.debugger.ui.impl.watch.NodeManagerImpl
@@ -28,9 +35,18 @@ import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.psi.PsiElement
+import com.intellij.xdebugger.XExpression
+import com.intellij.xdebugger.frame.XValueModifier
 import com.sun.jdi.ArrayReference
+import com.sun.jdi.ArrayType
+import com.sun.jdi.ByteValue
+import com.sun.jdi.ClassLoaderReference
+import com.sun.jdi.IntegerValue
+import com.sun.jdi.LongValue
+import com.sun.jdi.ObjectReference
 import com.sun.jdi.PrimitiveType
 import com.sun.jdi.PrimitiveValue
+import com.sun.jdi.ShortValue
 import com.sun.jdi.Type
 import com.sun.jdi.Value
 import java.util.concurrent.CompletableFuture
@@ -48,11 +64,23 @@ enum class UnsignedArrayKind(val arrayClassFqName: String, val elementClassFqNam
     /**
      * Returns the unsigned value of an element of the underlying array.
      */
-    fun toUnsignedString(element: PrimitiveValue): String = when (this) {
-        UBYTE -> element.byteValue().toUByte().toString()
-        USHORT -> element.shortValue().toUShort().toString()
-        UINT -> element.intValue().toUInt().toString()
-        ULONG -> element.longValue().toULong().toString()
+    fun toUnsignedString(element: PrimitiveValue): String = toULong(element).toString()
+
+    private fun toULong(element: PrimitiveValue): ULong = when (this) {
+        UBYTE -> element.byteValue().toUByte().toULong()
+        USHORT -> element.shortValue().toUShort().toULong()
+        UINT -> element.intValue().toUInt().toULong()
+        ULONG -> element.longValue().toULong()
+    }
+
+    /**
+     * Returns the element of the underlying array for [number], or `null` if the element type cannot hold [number].
+     */
+    private fun toElement(vm: VirtualMachineProxyImpl, number: ULong): PrimitiveValue? = when (this) {
+        UBYTE -> if (number <= UByte.MAX_VALUE) vm.mirrorOf(number.toByte()) else null
+        USHORT -> if (number <= UShort.MAX_VALUE) vm.mirrorOf(number.toShort()) else null
+        UINT -> if (number <= UInt.MAX_VALUE) vm.mirrorOf(number.toInt()) else null
+        ULONG -> vm.mirrorOf(number.toLong())
     }
 
     companion object {
@@ -63,6 +91,37 @@ enum class UnsignedArrayKind(val arrayClassFqName: String, val elementClassFqNam
          * The variables view shows a value of such a class like a value of a primitive type, with no type label.
          */
         fun isUnsignedNumber(classFqName: String): Boolean = entries.any { it.elementClassFqName == classFqName }
+
+        /**
+         * Converts an integer [value] to the underlying value of the unsigned type [classFqName], such as `kotlin.UByte`.
+         * The [value] can have any unsigned or signed integer type.
+         * For example, both `255u` and `255` give the byte `-1` for `kotlin.UByte`.
+         * Returns `null` if [classFqName] is not an unsigned type or [value] is not an integer.
+         * Throws [EvaluateException] if the unsigned type cannot hold [value].
+         */
+        fun toUnsignedUnderlyingValue(evaluationContext: EvaluationContextImpl, classFqName: String, value: Value?): PrimitiveValue? {
+            val kind = entries.find { it.elementClassFqName == classFqName } ?: return null
+            val text: String
+            val number: ULong?
+            when (value) {
+                is ByteValue, is ShortValue, is IntegerValue, is LongValue -> {
+                    val signed = (value as PrimitiveValue).longValue()
+                    text = signed.toString()
+                    number = if (signed >= 0) signed.toULong() else null
+                }
+                is ObjectReference -> {
+                    val valueKind = entries.find { it.elementClassFqName == value.referenceType().name() } ?: return null
+                    val underlyingValue = unboxValueClassValue(evaluationContext, valueKind.elementClassFqName, value) as? PrimitiveValue ?: return null
+                    number = valueKind.toULong(underlyingValue)
+                    text = number.toString()
+                }
+                else -> return null
+            }
+            return number?.let { kind.toElement(evaluationContext.virtualMachineProxy, it) }
+                ?: throw EvaluateExceptionUtil.createEvaluateException(
+                    KotlinDebuggerCoreBundle.message("error.unsigned.value.out.of.range", text, classFqName)
+                )
+        }
     }
 }
 
@@ -155,6 +214,32 @@ private class UnsignedArrayElementDescriptorImpl(
 
     override fun getRenderer(debugProcess: DebugProcessImpl): CompletableFuture<NodeRenderer> =
         CompletableFuture.completedFuture(UnsignedElementRenderer(kind))
+
+    /**
+     * Accepts a new value as an unsigned number, for example `255u`, and stores its underlying value in the array.
+     */
+    override fun getModifier(value: JavaValue): XValueModifier = object : JavaValueModifier(value) {
+        override fun calculateInitialValueEditorText(callback: XInitialValueCallback) {
+            val element = this@UnsignedArrayElementDescriptorImpl.value as? PrimitiveValue
+            callback.setValue(element?.let { kind.toUnsignedString(it) + "u" })
+        }
+
+        override fun setValueImpl(expression: XExpression, callback: XModificationCallback) {
+            val arrayType = array.referenceType() as ArrayType
+            val debuggerContext = DebuggerManagerEx.getInstanceEx(project).context
+            set(expression, callback, debuggerContext, object : SetValueRunnable {
+                override fun setValue(evaluationContext: EvaluationContextImpl, newValue: Value?) {
+                    val element = UnsignedArrayKind.toUnsignedUnderlyingValue(evaluationContext, kind.elementClassFqName, newValue)
+                    array.setValue(index, element ?: preprocessValue(evaluationContext, newValue, lType))
+                    update(debuggerContext)
+                }
+
+                override fun getClassLoader(evaluationContext: EvaluationContextImpl): ClassLoaderReference? = arrayType.classLoader()
+
+                override fun getLType(): Type = arrayType.componentType()
+            })
+        }
+    }
 }
 
 private class UnsignedElementRenderer(private val kind: UnsignedArrayKind) : NodeRendererImpl() {
