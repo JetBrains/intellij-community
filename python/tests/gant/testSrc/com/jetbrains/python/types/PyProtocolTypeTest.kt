@@ -469,7 +469,7 @@ class PyProtocolTypeTest : PyCodeInsightTestCase() {
       """.trimIndent())
 
     @Test
-    @TestFor(issues = ["PY-26628"])
+    @TestFor(issues = ["PY-26628", "PY-75477"])
     fun `against generic typing protocol`() = test("""
       from typing import Generic, Protocol, TypeVar
 
@@ -479,7 +479,6 @@ class PyProtocolTypeTest : PyCodeInsightTestCase() {
           attr: T
 
       class Box2(Protocol, Generic[T]):
-      #     ^^^^ WARNING All bases of a protocol must be protocols FIXME
           attr: T
 
       class BoxImpl(Generic[T]):
