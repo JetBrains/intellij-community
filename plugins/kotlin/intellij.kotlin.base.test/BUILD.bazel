@@ -148,7 +148,6 @@ jvm_library(
         "//platform/testFramework/junit5/codeInsight",
         "//libraries/junit6-jupiter",
         "//libraries/kotlinx/coroutines/core",
-        "//java/testFramework",
     ],
 )
 ### auto-generated section `build intellij.kotlin.base.test` end
