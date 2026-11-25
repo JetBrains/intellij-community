@@ -1,7 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.github
 
-import com.intellij.openapi.application.UiWithModelAccess
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.writeIntentReadAction
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.EditorFactory
@@ -40,12 +40,12 @@ class GithubCreateGistContentTest {
   @AfterEach
   fun tearDown() {
     editor?.let { e ->
-      timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) { EditorFactory.getInstance().releaseEditor(e) }
+      timeoutRunBlocking(context = Dispatchers.EDT) { EditorFactory.getInstance().releaseEditor(e) }
     }
   }
 
   @Test
-  fun testCreateFromFile() = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+  fun testCreateFromFile() = timeoutRunBlocking(context = Dispatchers.EDT) {
     writeIntentReadAction {
       val expected = listOf(FileContent("file.txt", "file.txt content"))
 
@@ -59,7 +59,7 @@ class GithubCreateGistContentTest {
   }
 
   @Test
-  fun testCreateFromDirectory() = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+  fun testCreateFromDirectory() = timeoutRunBlocking(context = Dispatchers.EDT) {
     writeIntentReadAction {
       val expected = listOf(
         FileContent("folder_file1", "file1 content"),
@@ -77,7 +77,7 @@ class GithubCreateGistContentTest {
   }
 
   @Test
-  fun testCreateFromEmptyDirectory() = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+  fun testCreateFromEmptyDirectory() = timeoutRunBlocking(context = Dispatchers.EDT) {
     writeIntentReadAction {
       val expected = emptyList<FileContent>()
 
@@ -91,7 +91,7 @@ class GithubCreateGistContentTest {
   }
 
   @Test
-  fun testCreateFromEmptyFile() = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+  fun testCreateFromEmptyFile() = timeoutRunBlocking(context = Dispatchers.EDT) {
     writeIntentReadAction {
       val expected = emptyList<FileContent>()
 
@@ -105,7 +105,7 @@ class GithubCreateGistContentTest {
   }
 
   @Test
-  fun testCreateFromFiles() = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+  fun testCreateFromFiles() = timeoutRunBlocking(context = Dispatchers.EDT) {
     writeIntentReadAction {
       val expected = listOf(
         FileContent("file.txt", "file.txt content"),
@@ -126,7 +126,7 @@ class GithubCreateGistContentTest {
   }
 
   @Test
-  fun testCreateFromEmptyFiles() = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+  fun testCreateFromEmptyFiles() = timeoutRunBlocking(context = Dispatchers.EDT) {
     writeIntentReadAction {
       val expected = emptyList<FileContent>()
 
@@ -139,7 +139,7 @@ class GithubCreateGistContentTest {
   }
 
   @Test
-  fun testCreateFromEditor() = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+  fun testCreateFromEditor() = timeoutRunBlocking(context = Dispatchers.EDT) {
     writeIntentReadAction {
       val file = projectRoot.findFileByRelativePath("file.txt")
       assertNotNull(file)
@@ -159,7 +159,7 @@ class GithubCreateGistContentTest {
   }
 
   @Test
-  fun testCreateFromEditorWithoutFile() = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+  fun testCreateFromEditorWithoutFile() = timeoutRunBlocking(context = Dispatchers.EDT) {
     writeIntentReadAction {
       val file = projectRoot.findFileByRelativePath("file.txt")
       assertNotNull(file)
