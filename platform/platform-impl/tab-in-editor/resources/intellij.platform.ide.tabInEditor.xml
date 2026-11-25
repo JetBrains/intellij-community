@@ -46,6 +46,11 @@
               topic="com.intellij.openapi.project.ProjectCloseListener"/>
   </applicationListeners>
 
+  <projectListeners>
+    <listener class="com.intellij.openapi.wm.impl.tabInEditor.ToolWindowEditorTabSplitCopyCloseListener"
+              topic="com.intellij.openapi.fileEditor.FileEditorManagerListener"/>
+  </projectListeners>
+
   <actions resource-bundle="messages.ActionsBundle">
     <action id="MoveToolWindowTabToEditorAction" class="com.intellij.openapi.wm.impl.tabInEditor.MoveToolWindowTabToEditorAction"
             icon="AllIcons.Actions.OpenNewTab">

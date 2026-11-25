@@ -12,9 +12,13 @@ import com.intellij.openapi.actionSystem.IdeActions
 import com.intellij.openapi.actionSystem.PlatformDataKeys
 import com.intellij.openapi.actionSystem.impl.SimpleDataContext
 import com.intellij.openapi.application.UiWithModelAccess
+import com.intellij.openapi.editor.Document
+import com.intellij.openapi.fileEditor.AsyncFileEditorProvider
 import com.intellij.openapi.fileEditor.FileEditor
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.FileEditorManagerListener
+import com.intellij.openapi.fileEditor.FileEditorPolicy
+import com.intellij.openapi.fileEditor.FileEditorProviderBean
 import com.intellij.openapi.fileEditor.FileEditorManagerKeys
 import com.intellij.openapi.fileEditor.impl.EditorWindow
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
@@ -38,7 +42,9 @@ import com.intellij.testFramework.junit5.fixture.fileEditorManagerFixture
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.registryKeyFixture
 import com.intellij.ui.content.Content
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.future.await
 import org.assertj.core.api.Assertions.assertThat
@@ -602,6 +608,38 @@ class ToolWindowEditorTabSplitTest {
     }
 
   @Test
+  @Suppress("DEPRECATION") // Disposer.isDisposed is the clearest check that the content was released.
+  fun `a split copy that is closed before its file editor is created is released`(): Unit =
+    timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+      val copyContent = createTabContent(displayName = "copy")
+      registerSupport { copyContent }
+      val content = createTabContent(displayName = "original")
+      val (file, window) = openTab(content)
+      // The provider of the copy never returns a file editor, so the composite of the copy stays without one.
+      val provider = PendingFileEditorProvider { it is ToolWindowEditorTabFile && it !== file }
+      FileEditorProviderBean.EP_NAME.point.registerExtension(FileEditorProviderBean(provider), disposable)
+
+      manager.openFile(file, FileEditorOpenOptions(
+        requestFocus = true,
+        openMode = FileEditorManagerImpl.OpenMode.RIGHT_SPLIT,
+        waitForCompositeOpen = false,
+      ))
+      val copyWindow = manager.windows.single { it !== window }
+      val copy = (copyWindow.fileList.single() as ToolWindowEditorTabFile).also { tabFiles += it }
+      // The composite of the copy is open, so the open of the split copy did not release the copy.
+      assertThat(copy.attachedContent(project)).isSameAs(copyContent)
+
+      manager.closeFile(copy, copyWindow)
+
+      assertThat(copy.isValid).isFalse()
+      assertThat(copy.attachedContent(project)).isNull()
+      assertThat(Disposer.isDisposed(copyContent)).isTrue()
+      assertThat(manager.windows).containsExactly(window)
+      assertThat(window.fileList).containsExactly(file)
+      assertThat(file.attachedContent(project)).isSameAs(content)
+    }
+
+  @Test
   fun `a right split batch opens the split copy of an open tab next to a plain file`(): Unit =
     timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
       val copyContent = createTabContent(displayName = "copy")
@@ -636,4 +674,26 @@ class ToolWindowEditorTabSplitTest {
       assertThat(manager.windows.single { it !== window }.fileList).containsExactly(plainFile)
       assertThat(file.attachedContent(project)).isSameAs(content)
     }
+}
+
+/**
+ * A provider that hides the other providers of an accepted file and never returns its file editor.
+ */
+private class PendingFileEditorProvider(private val accepts: (VirtualFile) -> Boolean) : AsyncFileEditorProvider {
+  override fun accept(project: Project, file: VirtualFile): Boolean = accepts(file)
+
+  override fun acceptRequiresReadAction(): Boolean = false
+
+  override suspend fun createFileEditor(
+    project: Project,
+    file: VirtualFile,
+    document: Document?,
+    editorCoroutineScope: CoroutineScope,
+  ): FileEditor = awaitCancellation()
+
+  override fun createEditor(project: Project, file: VirtualFile): FileEditor = throw UnsupportedOperationException()
+
+  override fun getEditorTypeId(): String = "PendingFileEditorProvider"
+
+  override fun getPolicy(): FileEditorPolicy = FileEditorPolicy.HIDE_OTHER_EDITORS
 }
