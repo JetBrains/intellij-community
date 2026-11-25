@@ -455,7 +455,7 @@ fun <T, R> Flow<Result<T>>.transformConsecutiveSuccesses(
   channelFlow {
     val successFlows = MutableStateFlow(ReferentiallyComparedValue(MutableSharedFlow<T>(1)))
 
-    launchNow {
+    launch {
       successFlows
         .collectLatest { successes ->
           successes.value
@@ -492,7 +492,7 @@ fun <T, R> Flow<ComputedResult<T>>.transformConsecutiveSuccesses(
   channelFlow {
     val successFlows = MutableStateFlow(ReferentiallyComparedValue(MutableSharedFlow<T>(1)))
 
-    launchNow {
+    launch {
       successFlows
         .collectLatest { successes ->
           successes.value
