@@ -29,8 +29,12 @@ import com.intellij.testFramework.junit5.fixture.fileEditorManagerFixture
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.twoProjectWorkspaceFixture
 import com.intellij.ui.awt.RelativePoint
+import com.intellij.ui.awt.RelativeRectangle
+import com.intellij.ui.docking.DockContainer
 import com.intellij.ui.docking.DockContainer.ContentResponse
+import com.intellij.ui.docking.DockContainerFactory
 import com.intellij.ui.docking.DockManager
+import com.intellij.ui.docking.DockableContent
 import kotlinx.coroutines.Dispatchers
 import org.assertj.core.api.Assertions.assertThat
 import org.jdom.Element
@@ -69,12 +73,44 @@ internal class DockManagerWorkspaceTest {
     FileEditorProviderBean.EP_NAME.point.registerExtension(FileEditorProviderBean(LabelEditorProvider(file)), disposable)
     manager.openFileInNewWindow(file)
     try {
+      // the pending window of the type with no factory stays in the state, after the live window
       val ids = dockManager.state.getChildren("window").map { it.getAttributeValue("id") }
-      assertThat(ids).containsExactly("6")
+      assertThat(ids).containsExactly("6", "5")
     }
     finally {
       manager.closeFile(file)
     }
+  }
+
+  // A restored window needs the frame of the project, and this fixture has none. So the factory stops the restore at its first load
+  @Test
+  fun `a member restores only the windows of its key`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    managerFixture.get()
+    val project = projectFixture.get()
+    val dockManager = DockManager.getInstance(project) as DockManagerImpl
+    val factory = LoadRecordingFactory()
+    dockManager.register(LoadRecordingFactory.TYPE, factory, disposable)
+    val otherWindow = recordingWindow(id = "9", name = "other")
+    otherWindow.getChild("content").setAttribute("project", "/other")
+    val state = Element("state").addContent(otherWindow).addContent(recordingWindow(id = "8", name = "own"))
+
+    val error = runCatching { dockManager.restoreWindowsOf(project, state, false) }.exceptionOrNull()
+
+    assertThat(error).isInstanceOf(StopRestoreException::class.java)
+    assertThat(factory.loadedNames).containsExactly("own")
+  }
+
+  @Test
+  fun `a pending window of another key stays in the state`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    managerFixture.get()
+    val dockManager = DockManager.getInstance(projectFixture.get()) as DockManagerImpl
+    val window = Element("window").setAttribute("id", "3")
+      .addContent(Element("content").setAttribute("type", "file-editors").setAttribute("project", "/other"))
+    dockManager.loadState(Element("state").addContent(window))
+
+    val windows = dockManager.state.getChildren("window")
+    assertThat(windows.map { it.getAttributeValue("id") }).containsExactly("3")
+    assertThat(windows.single().getChild("content").getAttributeValue("project")).isEqualTo("/other")
   }
 
   @Test
@@ -92,6 +128,41 @@ internal class DockManagerWorkspaceTest {
     val otherProject = ProjectManager.getInstance().defaultProject
     assertThat(container.getContentResponse(dockableEditor(file, otherProject), point)).isEqualTo(ContentResponse.DENY)
     assertThat(container.getContentResponse(dockableEditor(file, projectFixture.get()), point)).isEqualTo(ContentResponse.ACCEPT_MOVE)
+  }
+
+  private class LoadRecordingFactory : DockContainerFactory.Persistent {
+    companion object {
+      const val TYPE: String = "dock-workspace-test-recording"
+    }
+
+    val loadedNames = ArrayList<String?>()
+
+    override fun createContainer(content: DockableContent<*>?): DockContainer = throw UnsupportedOperationException()
+
+    override fun loadContainerFrom(element: Element): DockContainer {
+      loadedNames.add(element.getAttributeValue("name"))
+      throw StopRestoreException()
+    }
+  }
+
+  private class StopRestoreException : RuntimeException()
+
+  /** A container of a tool window, as the Terminal container. */
+  private class LabelContainer(name: String) : DockContainer {
+    private val component = JLabel(name)
+
+    override fun getAcceptArea(): RelativeRectangle = RelativeRectangle(component)
+
+    override fun getContentResponse(content: DockableContent<*>, point: RelativePoint?): ContentResponse = ContentResponse.DENY
+
+    override fun getContainerComponent(): JComponent = component
+
+    override fun add(content: DockableContent<*>, dropTarget: RelativePoint?) {
+    }
+
+    override fun isEmpty(): Boolean = true
+
+    override fun isDisposeWhenEmpty(): Boolean = false
   }
 
   // A text editor of a new window leaks a composite in this fixture, so the window gets an editor with no `Editor`
@@ -134,6 +205,11 @@ internal class DockManagerWorkspaceTest {
     override fun dispose() {
     }
   }
+}
+
+private fun recordingWindow(id: String, name: String): Element {
+  return Element("window").setAttribute("id", id)
+    .addContent(Element("content").setAttribute("type", "dock-workspace-test-recording").setAttribute("name", name))
 }
 
 private fun dockableEditor(file: VirtualFile, project: Project): DockableEditor {

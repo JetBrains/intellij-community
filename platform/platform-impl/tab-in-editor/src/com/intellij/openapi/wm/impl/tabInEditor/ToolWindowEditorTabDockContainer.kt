@@ -251,11 +251,12 @@ internal class ToolWindowEditorTabDockContainer internal constructor(
           val container = ToolWindowEditorTabDockContainer(project, toolWindowId, decorator)
           val disposable = Disposer.newDisposable("ToolWindowDockContainer")
           val dockManager = DockManager.getInstance(project)
-          dockManager.register(container, disposable)
           if (dockManager is DockManagerImpl) {
+            dockManager.register(container, project, disposable)
             dockManager.addDragSessionListener(container, disposable)
           }
           else {
+            dockManager.register(container, disposable)
             logger<ToolWindowEditorTabDockContainer>().error("Unexpected DockManager: ${dockManager.javaClass.name}")
           }
           Disposer.register(disposable) { container.clearAllHighlighting() }

@@ -39,8 +39,7 @@ internal class OpenEditorsContextProvider : WorkingContextProvider() {
     val dockState = element.getChild("state")
     if (dockState != null) {
       val dockManager = DockManager.getInstance(project) as DockManagerImpl
-      dockManager.loadState(dockState)
-      dockManager.readState(requestFocus = requestFocus)
+      dockManager.restoreWindowsOf(project, dockState, requestFocus)
     }
   }
 
@@ -62,7 +61,7 @@ internal class OpenEditorsContextProvider : WorkingContextProvider() {
       projectEditorSplitters(project).clear()
     }
     val dockManager = DockManager.getInstance(project) as DockManagerImpl
-    for (container in dockManager.containers) {
+    for (container in dockManager.containersOf(project)) {
       (container as? DockableEditorTabbedContainer)?.closeAll()
     }
   }

@@ -10,9 +10,9 @@ import com.intellij.ui.awt.RelativePoint
 import com.intellij.ui.awt.RelativeRectangle
 import com.intellij.ui.content.ContentManager
 import com.intellij.ui.docking.DockContainer
-import com.intellij.ui.docking.DockManager
 import com.intellij.ui.docking.DockableContent
 import com.intellij.ui.docking.impl.isDockContentOfOtherProject
+import com.intellij.ui.docking.impl.registerDockContainer
 import com.intellij.util.ui.UIUtil
 import com.intellij.util.ui.launchOnShow
 import kotlinx.coroutines.awaitCancellation
@@ -101,7 +101,7 @@ internal class TerminalDockContainer private constructor(
       component.launchOnShow("TerminalDockContainer") {
         val container = TerminalDockContainer(project, component)
         val disposable = Disposer.newDisposable("TerminalDockContainer")
-        DockManager.getInstance(project).register(container, disposable)
+        registerDockContainer(project, container, disposable)
 
         try {
           awaitCancellation()

@@ -5,6 +5,7 @@ import com.intellij.openapi.Disposable
 import com.intellij.openapi.fileEditor.impl.DockableEditorContainerFactory
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
 import com.intellij.ui.docking.DockManager
+import com.intellij.ui.docking.impl.DockManagerImpl
 import kotlinx.coroutines.CoroutineScope
 
 // FIXME[khb]: per-project workaround, will be removed
@@ -23,6 +24,9 @@ internal fun registerEditorDockFactory(
   parentDisposable: Disposable,
 ): DockableEditorContainerFactory {
   val factory = DockableEditorContainerFactory(fileEditorManager = manager, coroutineScope = coroutineScope)
-  DockManager.getInstance(manager.project).register(DockableEditorContainerFactory.TYPE, factory, parentDisposable)
+  when (val dockManager = DockManager.getInstance(manager.project)) {
+    is DockManagerImpl -> dockManager.registerEditorFactory(manager.project, factory, parentDisposable)
+    else -> dockManager.register(DockableEditorContainerFactory.TYPE, factory, parentDisposable)
+  }
   return factory
 }
