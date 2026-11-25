@@ -11,6 +11,7 @@ import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.actionSystem.Separator
 import com.intellij.openapi.application.ModalityState
+import com.intellij.openapi.application.UiImmediate
 import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.project.DumbAwareAction
@@ -166,7 +167,7 @@ object GHAccountsUtil {
       override suspend fun saveLogin(server: GithubServerPath, login: String, token: String) {
         val account = GHAccountManager.createAccount(login, server)
         accountManager.updateAccount(account, token)
-        withContext(Dispatchers.Main.immediate) {
+        withContext(Dispatchers.UiImmediate) {
           accountSelectionModel.add(account)
           accountSelectionModel.selectedItem = account
         }

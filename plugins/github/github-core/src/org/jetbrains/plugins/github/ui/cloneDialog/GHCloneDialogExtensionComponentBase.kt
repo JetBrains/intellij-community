@@ -12,6 +12,8 @@ import com.intellij.dvcs.ui.CloneDvcsValidationUtils
 import com.intellij.dvcs.ui.DvcsBundle.message
 import com.intellij.dvcs.ui.FilePathDocumentChildPathHandle
 import com.intellij.openapi.actionSystem.IdeActions
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.UiImmediate
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.fileChooser.FileChooserDescriptorFactory
 import com.intellij.openapi.keymap.KeymapUtil
@@ -83,7 +85,7 @@ internal abstract class GHCloneDialogExtensionComponentBase(
 
   private val githubGitHelper: GithubGitHelper = GithubGitHelper.getInstance()
 
-  private val cs = parentCs.childScope(javaClass.name, Dispatchers.Main)
+  private val cs = parentCs.childScope(javaClass.name, Dispatchers.EDT)
 
   // UI
   private val wrapper: Wrapper = Wrapper()
@@ -352,7 +354,7 @@ internal abstract class GHCloneDialogExtensionComponentBase(
 
   private fun createAccountsModel(): ListModel<GithubAccount> {
     val model = CollectionListModel<GithubAccount>()
-    cs.launch(Dispatchers.Main.immediate) {
+    cs.launch(Dispatchers.UiImmediate) {
       accountManager.accountsState
         .map { it.filter(::isAccountHandled).toSet() }
         .collectLatest { accounts ->

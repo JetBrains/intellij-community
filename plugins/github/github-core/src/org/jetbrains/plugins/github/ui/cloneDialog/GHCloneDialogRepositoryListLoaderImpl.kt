@@ -4,6 +4,7 @@ package org.jetbrains.plugins.github.ui.cloneDialog
 import com.intellij.collaboration.api.page.foldToList
 import com.intellij.collaboration.async.launchNow
 import com.intellij.collaboration.ui.SimpleEventListener
+import com.intellij.openapi.application.UI
 import com.intellij.openapi.components.serviceAsync
 import com.intellij.openapi.progress.checkCanceled
 import com.intellij.platform.util.coroutines.childScope
@@ -30,7 +31,7 @@ import kotlin.properties.Delegates
 
 internal class GHCloneDialogRepositoryListLoaderImpl(parentCs: CoroutineScope) : GHCloneDialogRepositoryListLoader {
 
-  private val cs = parentCs.childScope(javaClass.name, Dispatchers.Main)
+  private val cs = parentCs.childScope(javaClass.name, Dispatchers.UI)
 
   private var loaderCount by Delegates.observable(0) { _, _, _ ->
     loadingEventDispatcher.multicaster.eventOccurred()
@@ -80,7 +81,7 @@ internal class GHCloneDialogRepositoryListLoaderImpl(parentCs: CoroutineScope) :
 
 
       val repoCollector = FlowCollector<List<GithubRepo>> {
-        withContext(Dispatchers.Main) {
+        withContext(Dispatchers.UI) {
           checkCanceled()
           preservingSelection(listModel, listSelectionModel) {
             listModel.addRepositories(account, details, it)

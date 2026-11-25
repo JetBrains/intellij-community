@@ -3,6 +3,7 @@ package org.jetbrains.plugins.github.authentication.ui
 
 import com.intellij.collaboration.auth.ui.AccountsPanelActionsController
 import com.intellij.ide.DataManager
+import com.intellij.openapi.application.UI
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.popup.JBPopupFactory
 import com.intellij.ui.awt.RelativePoint
@@ -53,7 +54,7 @@ internal class GHAccountsPanelActionsController(private val project: Project, pr
       }
 
     override suspend fun saveLogin(server: GithubServerPath, login: String, token: String) {
-      withContext(Dispatchers.Main) {
+      withContext(Dispatchers.UI) {
         if (account == null) {
           val account = GHAccountManager.createAccount(login, server)
           model.add(account, token)
