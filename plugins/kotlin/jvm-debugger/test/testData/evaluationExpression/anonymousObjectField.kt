@@ -14,6 +14,8 @@ interface Second {
 
 open class NamedBase(val inherited: String)
 
+interface Holder<T> { val v: T }
+
 fun main() {
     val iface: Iface = object : Iface {
         override val name = "anon"
@@ -40,8 +42,13 @@ fun main() {
     }
     open class LocalBase : NamedBase("base")
     val viaLocalBase: Any = object : LocalBase() {}
+    val generic: Second = object : Holder<String>, Second {
+        override val v = "vee"
+        override val b = "bee"
+        override val shared = "shared"
+    }
     //Breakpoint!
-    println(listOf(iface, two, reversed, any, anyReversed, viaLocalBase))
+    println(listOf(iface, two, reversed, any, anyReversed, viaLocalBase, generic))
 }
 
 // VARIABLE_PATH: iface.name
@@ -87,3 +94,7 @@ fun main() {
 // VARIABLE_PATH: viaLocalBase.inherited
 // EVAL_EXPRESSION: (viaLocalBase as NamedBase).inherited
 // EVAL_RESULT: base
+
+// VARIABLE_PATH: generic.v
+// EVAL_EXPRESSION: (generic as Holder<*>).v
+// EVAL_RESULT: vee
