@@ -1,7 +1,6 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gitlab.mergerequest.ui.toolwindow.model
 
-import com.intellij.collaboration.async.launchNow
 import com.intellij.collaboration.ui.toolwindow.ReviewToolwindowProjectViewModel
 import com.intellij.collaboration.ui.toolwindow.ReviewToolwindowTabs
 import com.intellij.collaboration.ui.toolwindow.ReviewToolwindowTabsStateHolder
@@ -10,6 +9,7 @@ import com.intellij.openapi.application.asContextElement
 import com.intellij.openapi.project.Project
 import com.intellij.util.concurrency.annotations.RequiresEdt
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.StateFlow
@@ -68,7 +68,7 @@ internal class GitLabToolWindowConnectedProjectViewModel(
         })
       },
       onReviewCreated = {
-        cs.launchNow {
+        cs.launch {
           mergeRequestCreatedSignal.emit(Unit)
         }
       }
@@ -108,7 +108,7 @@ internal class GitLabToolWindowConnectedProjectViewModel(
   }
 
   init {
-    cs.launchNow {
+    cs.launch(start = CoroutineStart.UNDISPATCHED) {
       try {
         awaitCancellation()
       }
