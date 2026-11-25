@@ -3,6 +3,8 @@ package com.intellij.xray.frontend.impl.action
 
 import com.intellij.ide.IdeEventQueue
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.actionSystem.ActionManager
+import com.intellij.openapi.actionSystem.ActionPlaces
 import com.intellij.openapi.actionSystem.impl.ActionToolbarImpl
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.util.Disposer
@@ -48,6 +50,7 @@ internal class XRayPeekGesture private constructor(
     object Listening : State
     data class Peeking(val originalMode: XRayMode) : State
   }
+
   private val gestureDisposable = Disposer.newDisposable("XRayPeekGesture")
 
   private var state: State = State.Listening
@@ -122,6 +125,9 @@ internal class XRayPeekGesture private constructor(
 
     service.beginPeek()
 
+    ActionManager.getInstance()
+      .tryToExecute(ActionManager.getInstance().getAction("XRayPeekBasic"), null, null, ActionPlaces.UNKNOWN, true)
+
     setMode(XRayMode.BASIC)
     state = State.Peeking(original)
   }
@@ -173,7 +179,6 @@ internal class XRayPeekGesture private constructor(
 
   private fun setMode(mode: XRayMode) {
     val service = XRayModeService.getInstance()
-
     service.setXRayMode(mode, editor)
     refreshToolbars()
   }
@@ -182,8 +187,16 @@ internal class XRayPeekGesture private constructor(
     val service = XRayModeService.getInstance()
 
     when (service.getXRayModeState()) {
-      XRayMode.BASIC -> setMode(XRayMode.EXTENDED)
-      XRayMode.EXTENDED, XRayMode.DISABLED -> setMode(XRayMode.BASIC)
+      XRayMode.BASIC -> {
+        setMode(XRayMode.EXTENDED)
+        ActionManager.getInstance()
+          .tryToExecute(ActionManager.getInstance().getAction("XRayPeekExtended"), null, null, ActionPlaces.UNKNOWN, true)
+      }
+      XRayMode.EXTENDED, XRayMode.DISABLED -> {
+        setMode(XRayMode.BASIC)
+        ActionManager.getInstance()
+          .tryToExecute(ActionManager.getInstance().getAction("XRayPeekBasic"), null, null, ActionPlaces.UNKNOWN, true)
+      }
     }
   }
 

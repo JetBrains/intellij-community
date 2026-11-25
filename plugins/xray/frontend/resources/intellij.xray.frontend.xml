@@ -48,6 +48,8 @@
     <action id="ToggleXRayMode" class="com.intellij.xray.frontend.impl.action.ToggleXRayModeAction" icon="AllIcons.General.InspectionsEye">
       <keyboard-shortcut first-keystroke="ctrl shift X" keymap="$default"/>
     </action>
+    <action id="XRayPeekBasic" class="com.intellij.xray.frontend.impl.action.XRayPeekBasic"/>
+    <action id="XRayPeekExtended" class="com.intellij.xray.frontend.impl.action.XRayPeekExtended"/>
   </actions>
 
   <applicationListeners>
