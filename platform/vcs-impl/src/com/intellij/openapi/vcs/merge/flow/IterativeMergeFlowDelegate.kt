@@ -78,7 +78,6 @@ import java.awt.event.ComponentEvent
 import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
 import javax.swing.AbstractAction
-import javax.swing.Action
 import javax.swing.JButton
 import javax.swing.JComponent
 import javax.swing.JLabel
@@ -112,7 +111,7 @@ internal class IterativeMergeFlowDelegate(
   private val resolveAutomatically: () -> Unit,
   private val getGroupByDirectory: () -> Boolean,
   private val updateTable: () -> Unit,
-) : MergeFlowDelegate {
+) {
 
   private lateinit var descriptionLabel: JLabel
   private lateinit var resolveAutomaticallyButton: JButton
@@ -132,7 +131,7 @@ internal class IterativeMergeFlowDelegate(
     clearAutoResolveStatus()
   }
 
-  override fun createCenterPanel(): JComponent {
+  fun createCenterPanel(): JComponent {
     table.changeHeaderColor()
     table.installDoubleClickListener { _ ->
       clearAutoResolveStatus()
@@ -221,7 +220,7 @@ internal class IterativeMergeFlowDelegate(
     }
   }
 
-  override fun createSouthPanel(): JComponent = panel {
+  fun createSouthPanel(): JComponent = panel {
     val defaultSpacingConfiguration = IntelliJSpacingConfiguration()
     row {
       cell(JPanel()).resizableColumn()
@@ -281,11 +280,8 @@ internal class IterativeMergeFlowDelegate(
       }
   }
 
-  // Our buttons are dynamic, cannot use the built-in action system
-  override fun createActions(): List<Action> = emptyList()
-
   private lateinit var state: IterativeMergeDialogState
-  override fun onTreeChanged(
+  fun onTreeChanged(
     selectedFiles: List<VirtualFile>,
     processedFiles: List<VirtualFile>,
     unmergeableFileSelected: Boolean,
@@ -362,7 +358,7 @@ internal class IterativeMergeFlowDelegate(
     }
   }
 
-  override fun buildTreeModel(
+  fun buildTreeModel(
     grouping: ChangesGroupingPolicyFactory,
     unresolvedFiles: List<VirtualFile>,
   ): DefaultTreeModel {
@@ -383,7 +379,10 @@ internal class IterativeMergeFlowDelegate(
     }.build()
   }
 
-  override fun confirmClose(): Boolean {
+  /**
+   * Returns false when the user keeps the dialog open. The dialog calls it for each close by Close, Esc, or the window close button.
+   */
+  fun confirmClose(): Boolean {
     val hasPartiallyResolvedFiles = files.any {
       val model = iterativeDataHolder.getMergeConflictModel(it) ?: return@any false
       model.getResolvedChanges().isNotEmpty() && model.getUnresolvedChanges().isNotEmpty()

@@ -48,7 +48,6 @@ import com.intellij.openapi.vcs.changes.ui.ChangesTree
 import com.intellij.openapi.vcs.changes.ui.NoneChangesGroupingFactory
 import com.intellij.openapi.vcs.changes.ui.VcsTreeModelData
 import com.intellij.openapi.vcs.merge.flow.IterativeMergeFlowDelegate
-import com.intellij.openapi.vcs.merge.flow.MergeFlowDelegate
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.wm.IdeFocusManager
 import com.intellij.platform.ide.progress.ModalTaskOwner
@@ -135,7 +134,7 @@ open class MultipleFileMergeDialog(
 
   private val columnNames = columns.map { it.name }
 
-  private val mergeFlowDelegate: MergeFlowDelegate = IterativeMergeFlowDelegate(
+  private val mergeFlowDelegate = IterativeMergeFlowDelegate(
     project = project,
     iterativeDataHolder = iterativeDataHolder,
     table = table,
@@ -167,7 +166,7 @@ open class MultipleFileMergeDialog(
   }
 
   override fun createSouthPanel(): JComponent? {
-    return mergeFlowDelegate.createSouthPanel() ?: super.createSouthPanel()
+    return mergeFlowDelegate.createSouthPanel()
   }
 
   private fun updateButtonState() {
@@ -203,7 +202,8 @@ open class MultipleFileMergeDialog(
     TableUtil.scrollSelectionToVisible(table)
   }
 
-  override fun createActions(): Array<Action> = mergeFlowDelegate.createActions().toTypedArray()
+  // The south panel holds the buttons, because their state changes with the table
+  override fun createActions(): Array<Action> = emptyArray()
 
   override fun dispose() {
     StoreReloadManager.getInstance(project).unblockReloadingProjectOnExternalChanges()
