@@ -57,7 +57,6 @@ import kotlin.io.path.writeText
  */
 @TestApplication
 @RegistryKey(key = "vcs.merge.conflict.iterative.resolution", value = "true")
-@RegistryKey(key = "vcs.merge.conflict.file.suggestion", value = "true")
 internal class MultipleFileMergeDialogTest {
   companion object {
     private val projectFixture = projectFixture()

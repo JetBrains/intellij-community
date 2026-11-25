@@ -50,7 +50,6 @@ import com.intellij.openapi.vcs.changes.ui.VcsTreeModelData
 import com.intellij.openapi.vcs.merge.flow.IterativeMergeFlowDelegate
 import com.intellij.openapi.vcs.merge.flow.MergeFlowDelegate
 import com.intellij.openapi.vcs.merge.flow.OneShotMergeFlowDelegate
-import com.intellij.openapi.vcs.merge.registry.MergeConflictFileSuggestion
 import com.intellij.openapi.vcs.merge.registry.MergeConflictIterativeResolution
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.wm.IdeFocusManager
@@ -558,8 +557,6 @@ open class MultipleFileMergeDialog(
   }
 
   private fun getFilesToOpen(): List<VirtualFile> {
-    if (!MergeConflictFileSuggestion.isEnabled()) return table.selectedFiles
-
     val comparator = fileComparator
     // 1. Selected files (sorted)
     val selected = table.selectedFiles.sortedWith(comparator)
