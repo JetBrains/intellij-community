@@ -8,7 +8,6 @@ import com.intellij.collaboration.async.extensionListFlow
 import com.intellij.collaboration.async.mapNullableScoped
 import com.intellij.collaboration.async.mapState
 import com.intellij.collaboration.async.modelFlow
-import com.intellij.collaboration.async.stateInNow
 import com.intellij.collaboration.async.withInitial
 import com.intellij.collaboration.ui.codereview.commits.CodeReviewCommit
 import com.intellij.collaboration.ui.codereview.create.CodeReviewTitleDescriptionViewModel
@@ -269,7 +268,7 @@ internal class GitLabMergeRequestCreateViewModelImpl(
     }
     emit(result)
   }.modelFlow(cs, thisLogger())
-    .stateInNow(cs, null)
+    .stateIn(cs, SharingStarted.Eagerly, null)
 
   override val reviewRequirementsErrorState: StateFlow<MergeRequestRequirementsErrorType?> =
     combine(branchState, commits) { branchState, commits ->

@@ -45,8 +45,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.jetbrains.annotations.Nls
 import org.jetbrains.plugins.gitlab.GitLabSettings
@@ -163,17 +165,17 @@ private class DiffEditorModel(
 ) : GitLabReviewDiffEditorModel {
   private val discussions = diffReviewVm.discussions
     .transformConsecutiveSuccesses { mapStatefulToStateful { MappedDiscussion(it) } }
-    .stateInNow(cs, ComputedResult.loading())
+    .stateIn(cs, SharingStarted.Eagerly, ComputedResult.loading())
   private val drafts = diffReviewVm.draftDiscussions
     .transformConsecutiveSuccesses { mapStatefulToStateful { MappedDraftNote(it) } }
-    .stateInNow(cs, ComputedResult.loading())
+    .stateIn(cs, SharingStarted.Eagerly, ComputedResult.loading())
   private val newDiscussions = diffReviewVm.newDiscussions
     .mapStatefulToStateful { MappedNewDiscussion(it) }
     .stateInNow(cs, emptyList())
 
   override val inlays: StateFlow<Collection<GitLabMergeRequestEditorMappedComponentModel>> = combine(discussions, drafts, newDiscussions) { discussionsResult, draftsResult, new ->
     (discussionsResult.getOrNull() ?: emptyList()) + (draftsResult.getOrNull() ?: emptyList()) + new
-  }.stateInNow(cs, emptyList())
+  }.stateIn(cs, SharingStarted.Eagerly, emptyList())
 
   @OptIn(ExperimentalCoroutinesApi::class)
   override val gutterControlsState: StateFlow<CodeReviewEditorGutterControlsModel.ControlsState?> =
@@ -184,7 +186,7 @@ private class DiffEditorModel(
       val linesWithDiscussions = locationsWithDiscussions.mapNotNullTo(mutableSetOf(), { locationToLine(it.first to it.second) })
       val linesWithNewDiscussions = locationsWithNewDiscussions.mapNotNullTo(mutableSetOf(), { locationToLine(it.first to it.second) })
       GutterState(linesWithDiscussions, linesWithNewDiscussions, lineToLocation)
-    }.stateInNow(cs, null)
+    }.stateIn(cs, SharingStarted.Eagerly, null)
 
   override fun requestNewComment(lineIdx: Int) {
     val loc = lineToLocation(lineIdx)?.let {

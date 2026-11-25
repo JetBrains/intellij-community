@@ -33,8 +33,10 @@ import com.intellij.util.concurrency.annotations.RequiresEdt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.plugins.gitlab.mergerequest.GitLabReviewSettings
@@ -86,21 +88,21 @@ class GitLabMergeRequestEditorReviewUIModel(
         GutterState(shiftedLinesWithDiscussions, shiftedLinesWithNewDiscussions, canComment, nonCommentableRanges)
       }
       else null
-    }.stateInNow(cs, null)
+    }.stateIn(cs, SharingStarted.Eagerly, null)
 
   private val discussions = fileVm.discussions
     .transformConsecutiveSuccesses { mapStatefulToStateful { ShiftedDiscussion(it) } }
-    .stateInNow(cs, ComputedResult.loading())
+    .stateIn(cs, SharingStarted.Eagerly, ComputedResult.loading())
   private val drafts = fileVm.draftNotes
     .transformConsecutiveSuccesses { mapStatefulToStateful { ShiftedDraftNote(it) } }
-    .stateInNow(cs, ComputedResult.loading())
+    .stateIn(cs, SharingStarted.Eagerly, ComputedResult.loading())
   private val newDiscussions = fileVm.newDiscussions
     .mapStatefulToStateful { ShiftedNewDiscussion(it) }
     .stateInNow(cs, emptyList())
 
   override val inlays: StateFlow<Collection<GitLabMergeRequestEditorMappedComponentModel>> = combine(discussions, drafts, newDiscussions) { discussionsResult, draftsResult, new ->
     (discussionsResult.getOrNull() ?: emptyList()) + (draftsResult.getOrNull() ?: emptyList()) + new
-  }.stateInNow(cs, emptyList())
+  }.stateIn(cs, SharingStarted.Eagerly, emptyList())
 
   override fun requestNewComment(lineIdx: Int) {
     val ranges = postReviewRanges.value ?: return

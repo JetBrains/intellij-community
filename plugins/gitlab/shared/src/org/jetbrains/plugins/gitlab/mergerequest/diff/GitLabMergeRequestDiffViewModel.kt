@@ -143,7 +143,7 @@ internal class GitLabMergeRequestDiffProcessorViewModelImpl(
           GitLabMergeRequestDiffDiscussionViewModel(vm, diffDataFlow, discussionsViewOption)
         }
       }
-    }.stateInNow(cs, ComputedResult.loading())
+    }.stateIn(cs, SharingStarted.Eagerly, ComputedResult.loading())
   override val draftDiscussions: DraftDiscussionsFlow =
     discussionsContainer.draftNotes.transformConsecutiveSuccesses {
       map { list ->
@@ -152,7 +152,7 @@ internal class GitLabMergeRequestDiffProcessorViewModelImpl(
           GitLabMergeRequestDiffDraftNoteViewModel(vm, diffDataFlow, discussionsViewOption)
         }
       }
-    }.stateInNow(cs, ComputedResult.loading())
+    }.stateIn(cs, SharingStarted.Eagerly, ComputedResult.loading())
 
   override val newDiscussions: NewDiscussionsFlow =
     discussionsContainer.newDiscussions.map { newDiscussions ->
@@ -172,7 +172,7 @@ internal class GitLabMergeRequestDiffProcessorViewModelImpl(
         addAll(draftNotes)
         addAll(newDiscussions)
       }.associateBy { it.trackingId }
-    }.stateInNow(cs, emptyMap())
+    }.stateIn(cs, SharingStarted.Eagerly, emptyMap())
 
   override fun showChange(change: GitLabMergeRequestDiffChangeViewModel, scrollRequest: DiffViewerScrollRequest?) =
     delegate.showChange(change.change, scrollRequest)

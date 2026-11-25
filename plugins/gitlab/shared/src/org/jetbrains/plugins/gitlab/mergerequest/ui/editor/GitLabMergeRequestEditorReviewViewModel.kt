@@ -90,7 +90,7 @@ class GitLabMergeRequestEditorReviewViewModel(
     (it as? ChangesState.Loaded)?.changes
   }.distinctUntilChangedBy {
     it.baseSha + it.headSha + it.mergeBaseSha
-  }.stateInNow(cs, null)
+  }.stateIn(cs, SharingStarted.Eagerly, null)
   private val patchesByChangeFlow = actualChanges.mapState { changesOrNull ->
     val changes = changesOrNull ?: return@mapState null
     val allChanges = changes.changes.toSet()
@@ -109,7 +109,7 @@ class GitLabMergeRequestEditorReviewViewModel(
           GitLabMergeRequestEditorDiscussionViewModel(discussion, diffDataFlow, discussionsViewOption)
         }
       }
-    }.stateInNow(cs, ComputedResult.loading())
+    }.stateIn(cs, SharingStarted.Eagerly, ComputedResult.loading())
   internal val draftNotes: StateFlow<ComputedResult<Collection<GitLabMergeRequestEditorDraftNoteViewModel>>> =
     discussionsVms.draftNotes.transformConsecutiveSuccesses {
       map { draftNotes ->
@@ -118,7 +118,7 @@ class GitLabMergeRequestEditorReviewViewModel(
           GitLabMergeRequestEditorDraftNoteViewModel(draftNote, diffDataFlow, discussionsViewOption)
         }
       }
-    }.stateInNow(cs, ComputedResult.loading())
+    }.stateIn(cs, SharingStarted.Eagerly, ComputedResult.loading())
   internal val newDiscussions: StateFlow<Collection<GitLabMergeRequestEditorNewDiscussionViewModel>> =
     discussionsVms.newDiscussions.map { newDiscussions ->
       newDiscussions.map { vm ->

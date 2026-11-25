@@ -7,7 +7,6 @@ import com.intellij.collaboration.async.ListChange
 import com.intellij.collaboration.async.childScope
 import com.intellij.collaboration.async.mapDataToModel
 import com.intellij.collaboration.async.mapState
-import com.intellij.collaboration.async.stateInNow
 import com.intellij.collaboration.util.CodeReviewDomainEntity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -136,7 +135,7 @@ class LoadedGitLabDiscussion(
         MutableGitLabMergeRequestNote::update
       ).combine(draftNotes) { notes, draftNotes ->
         notes + draftNotes.getOrNull().orEmpty()
-      }.stateInNow(cs, emptyList())
+      }.stateIn(cs, SharingStarted.Eagerly, emptyList())
 
   override val canAddNotes: StateFlow<Boolean> = draftNotes
     .map { (it.getOrNull()?.isEmpty() ?: false) && mr.details.value.userPermissions.createNote }

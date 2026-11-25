@@ -3,7 +3,6 @@ package org.jetbrains.plugins.gitlab.mergerequest.ui.details.model
 
 import com.intellij.collaboration.async.childScope
 import com.intellij.collaboration.async.mapState
-import com.intellij.collaboration.async.stateInNow
 import com.intellij.collaboration.ui.codereview.details.data.CodeReviewCIJob
 import com.intellij.collaboration.ui.codereview.details.data.CodeReviewCIJobState
 import com.intellij.collaboration.ui.codereview.details.model.CodeReviewStatusViewModel
@@ -13,12 +12,14 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.jetbrains.plugins.gitlab.api.GitLabServerPath
 import org.jetbrains.plugins.gitlab.api.dto.GitLabCiJobDTO
@@ -60,11 +61,11 @@ class GitLabMergeRequestStatusViewModelImpl(
       else {
         flowOf(false)
       }
-    }.stateInNow(cs, false)
+    }.stateIn(cs, SharingStarted.Eagerly, false)
 
-  override val shouldBeRebasedBeforeMerging: StateFlow<Boolean> = mergeRequest.details.map {
+  override val shouldBeRebasedBeforeMerging: StateFlow<Boolean> = mergeRequest.details.mapState(cs) {
     it.state == GitLabMergeRequestState.OPENED && it.userPermissions.canMerge && it.ffOnlyMerge && it.shouldBeRebased
-  }.stateInNow(cs, false)
+  }
 
   override val ciJobs: StateFlow<List<CodeReviewCIJob>> = pipeline.mapState {
     it?.jobs?.mapNotNull { job -> job.convert() } ?: emptyList()

@@ -5,7 +5,6 @@ import com.intellij.collaboration.async.cancelAndJoin
 import com.intellij.collaboration.async.mapFiltered
 import com.intellij.collaboration.async.mapState
 import com.intellij.collaboration.async.mapStatefulToStateful
-import com.intellij.collaboration.async.stateInNow
 import com.intellij.collaboration.async.transformConsecutiveSuccesses
 import com.intellij.collaboration.ui.codereview.diff.UnifiedCodeReviewItemPosition
 import com.intellij.collaboration.util.ComputedResult
@@ -22,6 +21,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
@@ -126,7 +127,7 @@ internal class GitLabMergeRequestDiscussionsViewModelsImpl(
         GitLabMergeRequestDiscussionViewModelBase(project, this, projectData, currentUser, it, htmlConverter, textCompletionViewModel)
       }
     }
-    .stateInNow(cs, ComputedResult.loading())
+    .stateIn(cs, SharingStarted.Eagerly, ComputedResult.loading())
 
   override val draftNotes: DraftNotesFlow = mergeRequest.draftNotes
     .map { ComputedResult.fromResult(it) }
@@ -136,7 +137,7 @@ internal class GitLabMergeRequestDiscussionsViewModelsImpl(
           GitLabMergeRequestStandaloneDraftNoteViewModelBase(project, this, it, mergeRequest, projectData, htmlConverter, textCompletionViewModel)
         }
     }
-    .stateInNow(cs, ComputedResult.loading())
+    .stateIn(cs, SharingStarted.Eagerly, ComputedResult.loading())
 
   private val _newDiscussions = MutableStateFlow<List<NewGitLabNoteViewModelWithAdjustablePosition>>(emptyList())
   override val newDiscussions: NewDiscussionsFlow = _newDiscussions.asStateFlow()
@@ -169,7 +170,7 @@ internal class GitLabMergeRequestDiscussionsViewModelsImpl(
 
     val allChanges = mergeRequest.changes
       .map { ComputedResult.fromResult(runCatchingUser { it.getParsedChanges() }) }
-      .stateInNow(cs, ComputedResult.loading())
+      .stateIn(cs, SharingStarted.Eagerly, ComputedResult.loading())
 
     combine(allDiscussions, allChanges) { discussions, changesResult ->
       val allChanges = changesResult.getOrNull() ?: return@combine null
@@ -177,7 +178,7 @@ internal class GitLabMergeRequestDiscussionsViewModelsImpl(
       discussions to allChanges
     }.filterNotNull().flatMapLatest { (discussions, allChanges) ->
       createSortedDiscussionPositionsAndIds(allChanges, discussions)
-    }.stateInNow(cs, null)
+    }.stateIn(cs, SharingStarted.Eagerly, null)
   }
 
   private val discussionPositionsById = allDiscussionsOrder.mapState { allDiscussions ->

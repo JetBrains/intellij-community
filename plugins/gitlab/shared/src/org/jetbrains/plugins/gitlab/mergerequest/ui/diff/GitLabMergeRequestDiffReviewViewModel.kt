@@ -2,7 +2,6 @@
 package org.jetbrains.plugins.gitlab.mergerequest.ui.diff
 
 import com.intellij.collaboration.async.flatMapLatestEach
-import com.intellij.collaboration.async.stateInNow
 import com.intellij.collaboration.async.transformConsecutiveSuccesses
 import com.intellij.collaboration.ui.codereview.diff.DiffLineLocation
 import com.intellij.collaboration.ui.codereview.diff.DiscussionsViewOption
@@ -16,8 +15,10 @@ import com.intellij.platform.util.coroutines.childScope
 import git4idea.changes.GitBranchComparisonResult
 import git4idea.changes.GitTextFilePatchWithHistory
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.VisibleForTesting
 import org.jetbrains.plugins.gitlab.api.dto.GitLabUserDTO
@@ -108,25 +109,25 @@ internal class GitLabMergeRequestDiffReviewViewModelImpl(
   override val discussions: StateFlow<ComputedResult<Collection<GitLabMergeRequestDiffDiscussionViewModel>>> =
     diffVm.discussions
       .transformConsecutiveSuccesses { GitLabInlayDiffDataUtil.filterInFile(this, change) }
-      .stateInNow(cs, ComputedResult.loading())
+      .stateIn(cs, SharingStarted.Eagerly, ComputedResult.loading())
   override val draftDiscussions: StateFlow<ComputedResult<Collection<GitLabMergeRequestDiffDraftNoteViewModel>>> =
     diffVm.draftDiscussions
       .transformConsecutiveSuccesses { GitLabInlayDiffDataUtil.filterInFile(this, change) }
-      .stateInNow(cs, ComputedResult.loading())
+      .stateIn(cs, SharingStarted.Eagerly, ComputedResult.loading())
   override val newDiscussions: StateFlow<Collection<GitLabMergeRequestDiffNewDiscussionViewModel>> =
-    GitLabInlayDiffDataUtil.filterInFile(diffVm.newDiscussions, change).stateInNow(cs, emptyList())
+    GitLabInlayDiffDataUtil.filterInFile(diffVm.newDiscussions, change).stateIn(cs, SharingStarted.Eagerly, emptyList())
 
   override val locationsWithDiscussions: StateFlow<Set<DiffLineLocation>> = GitLabMergeRequestDiscussionUtil
     .createDiscussionsPositionsFlow(mergeRequest, discussionsViewOption)
     .toLocations { it.mapToDiffLineLocation(diffData) }
-    .stateInNow(cs, emptySet())
+    .stateIn(cs, SharingStarted.Eagerly, emptySet())
 
   override val locationsWithNewDiscussions: StateFlow<Set<DiffLineLocation>> =
     discussionsContainer.newDiscussions
       .flatMapLatestEach { noteVm ->
         noteVm.position.map { it.position.mapToDiffLineLocation(diffData) }
       }.map { locations -> locations.filterNotNullTo(mutableSetOf()) }
-      .stateInNow(cs, emptySet())
+      .stateIn(cs, SharingStarted.Eagerly, emptySet())
 
   override fun requestNewDiscussion(location: GitLabNoteLocation, focus: Boolean) {
     val position = GitLabNewDiscussionPositionFactory.calcFor(diffData, location).let {

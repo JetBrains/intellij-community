@@ -3,7 +3,6 @@ package org.jetbrains.plugins.gitlab.mergerequest.ui.editor
 
 import com.intellij.collaboration.async.flatMapLatestEach
 import com.intellij.collaboration.async.mapState
-import com.intellij.collaboration.async.stateInNow
 import com.intellij.collaboration.async.transformConsecutiveSuccesses
 import com.intellij.collaboration.ui.codereview.diff.DiffLineLocation
 import com.intellij.collaboration.ui.codereview.diff.DiscussionsViewOption
@@ -104,19 +103,19 @@ internal class GitLabMergeRequestEditorReviewFileViewModelImpl(
   override val discussions: StateFlow<ComputedResult<Collection<GitLabMergeRequestEditorDiscussionViewModel>>> =
     reviewVm.discussions
       .transformConsecutiveSuccesses { GitLabInlayDiffDataUtil.filterInFile(this, change) }
-      .stateInNow(cs, ComputedResult.loading())
+      .stateIn(cs, SharingStarted.Eagerly, ComputedResult.loading())
   override val draftNotes: StateFlow<ComputedResult<Collection<GitLabMergeRequestEditorDraftNoteViewModel>>> =
     reviewVm.draftNotes
       .transformConsecutiveSuccesses { GitLabInlayDiffDataUtil.filterInFile(this, change) }
-      .stateInNow(cs, ComputedResult.loading())
+      .stateIn(cs, SharingStarted.Eagerly, ComputedResult.loading())
   override val newDiscussions: StateFlow<Collection<GitLabMergeRequestEditorNewDiscussionViewModel>> =
-    GitLabInlayDiffDataUtil.filterInFile(reviewVm.newDiscussions, change).stateInNow(cs, emptyList())
+    GitLabInlayDiffDataUtil.filterInFile(reviewVm.newDiscussions, change).stateIn(cs, SharingStarted.Eagerly, emptyList())
 
   override val linesWithDiscussions: StateFlow<Set<Int>> =
     GitLabMergeRequestDiscussionUtil
       .createDiscussionsPositionsFlow(mergeRequest, discussionsViewOption)
       .toLines { it.mapToEditorLine(diffData) }
-      .stateInNow(cs, emptySet())
+      .stateIn(cs, SharingStarted.Eagerly, emptySet())
 
   override val canNavigate: Boolean = diffData.isCumulative
 
@@ -126,7 +125,7 @@ internal class GitLabMergeRequestEditorReviewFileViewModelImpl(
   override val linesWithNewDiscussions: StateFlow<Set<Int>> =
     discussionsContainer.newDiscussions.flatMapLatestEach {
       it.position.map { pos -> pos.position.mapToEditorLine(diffData) }
-    }.map { lines -> lines.filterNotNullTo(mutableSetOf()) }.stateInNow(cs, emptySet())
+    }.map { lines -> lines.filterNotNullTo(mutableSetOf()) }.stateIn(cs, SharingStarted.Eagerly, emptySet())
 
   override fun requestNewDiscussion(location: GitLabNoteLocation, focus: Boolean) {
     val position = GitLabNewDiscussionPositionFactory.calcFor(diffData, location).let {
