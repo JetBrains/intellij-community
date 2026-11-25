@@ -8,10 +8,15 @@ import com.intellij.psi.PsiDirectory
 import com.intellij.psi.PsiFile
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.stubs.StubIndex
+import com.intellij.psi.util.CachedValueProvider
+import com.intellij.psi.util.CachedValuesManager
+import com.intellij.psi.util.PsiModificationTracker
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.util.PathUtil
 import com.intellij.util.Processor
 import com.intellij.util.ThreeState
+import com.jetbrains.python.codeInsight.PyCodeInsightCounters
+import com.jetbrains.python.codeInsight.PyCodeInsightCounters.Counter
 import com.jetbrains.python.psi.PyAssignmentStatement
 import com.jetbrains.python.psi.PyDecorator
 import com.jetbrains.python.psi.PyDecoratorList
@@ -39,6 +44,7 @@ import com.jetbrains.python.testing.PyTestFactory
 import com.jetbrains.python.testing.TestRunnerService
 import com.jetbrains.python.testing.autoDetectTests.PyAutoDetectionConfigurationFactory
 import com.jetbrains.python.testing.isTestElement
+import java.util.concurrent.ConcurrentHashMap
 
 private val PyFunction.asFixture: PyTestFixture?
   get() = decoratorList?.decorators?.firstOrNull { it.name in TEST_FIXTURE_DECORATOR_NAMES }?.let { createFixture(it) }
@@ -382,12 +388,37 @@ internal fun PyFunction.isFixture() = decoratorList?.hasDecorator(TEST_FIXTURE_D
 data class PyTestFixture(val function: PyFunction? = null, val resolveTarget: PyElement? = function, val name: String)
 
 
-fun findDecoratorsByName(module: Module, names: Iterable<String>): Iterable<PyDecorator> =
-  names.flatMap { name ->
+/**
+ * The decorators of [names] in the content and in the libraries of [module].
+ * The result stays on [module] until the PSI changes.
+ */
+fun findDecoratorsByName(module: Module, names: Iterable<String>): Iterable<PyDecorator> {
+  val key = names.toList()
+  val byNames = CachedValuesManager.getManager(module.project).getCachedValue(module) {
+    CachedValueProvider.Result.create(ConcurrentHashMap<List<String>, List<PyDecorator>>(),
+                                     PsiModificationTracker.MODIFICATION_COUNT)
+  }
+  return byNames.getOrPut(key) { computeDecoratorsByName(module, key) }
+}
+
+private fun computeDecoratorsByName(module: Module, names: List<String>): List<PyDecorator> {
+  PyCodeInsightCounters.inc(Counter.FIXTURE_INDEX_SCANS)
+  return names.flatMap { name ->
     StubIndex.getElements(PyDecoratorStubIndex.KEY, name, module.project,
                           GlobalSearchScope.union(
                             arrayOf(module.moduleContentScope, GlobalSearchScope.moduleRuntimeScope(module, true))),
                           PyDecorator::class.java)
+  }
+}
+
+/** The top level fixtures of the module. Class based fixtures are found per class, so they are not here. */
+private fun topLevelModuleFixtures(module: Module): List<PyTestFixture> =
+  CachedValuesManager.getManager(module.project).getCachedValue(module) {
+    CachedValueProvider.Result.create(
+      findDecoratorsByName(module, TEST_FIXTURE_DECORATOR_NAMES)
+        .filter { it.target?.containingClass == null }
+        .mapNotNull { createFixture(it) },
+      PsiModificationTracker.MODIFICATION_COUNT)
   }
 
 
@@ -431,9 +462,7 @@ internal fun getFixtures(module: Module, forWhat: PyFunction, typeEvalContext: T
     forWhat.isSubjectForFixture()
   ) {
     //Fixtures
-    (findDecoratorsByName(module, TEST_FIXTURE_DECORATOR_NAMES)
-       .filter { it.target?.containingClass == null } //We need only top-level functions, class-based fixtures processed above
-       .mapNotNull { createFixture(it) }
+    (topLevelModuleFixtures(module)
      + getCustomFixtures(typeEvalContext, forWhat)
      + PyTestFixture(name = REQUEST_FIXTURE)) // pytest provides `request` without a fixture function
       .filterNot { fixture && it.name == forWhat.name }.toList()  // Do not suggest fixture for itself
@@ -454,7 +483,11 @@ internal fun getFixtures(module: Module, forWhat: PyFunction, typeEvalContext: T
 
 private fun getModuleFixtures(module: Module): List<PyTestFixture> {
   return if (isPyTestEnabled(module)) {
-    findDecoratorsByName(module, TEST_FIXTURE_DECORATOR_NAMES).mapNotNull { createFixture(it) }
+    CachedValuesManager.getManager(module.project).getCachedValue(module) {
+      CachedValueProvider.Result.create(
+        findDecoratorsByName(module, TEST_FIXTURE_DECORATOR_NAMES).mapNotNull { createFixture(it) },
+        PsiModificationTracker.MODIFICATION_COUNT)
+    }
   }
   else emptyList()
 }

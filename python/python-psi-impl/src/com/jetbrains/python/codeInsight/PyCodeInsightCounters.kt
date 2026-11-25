@@ -15,6 +15,7 @@ import java.util.concurrent.atomic.LongAdder
  * For the Django template support of the Django plugin, it counts the scans for the calls that get the value of an assignment.
  * For the constraint solver of the native type inference, it counts the constraint problems built
  * and the inference variables added to them, which tell a larger problem from a problem built more than once.
+ * For the pytest support, it counts the stub index scans for the fixture decorators.
  * [Counter] is a closed set, so the counters of a plugin that builds on the Python support are here too.
  *
  * The counting is off by default. Then each hook costs one volatile read. A test turns the counting on with [enable],
@@ -45,6 +46,7 @@ object PyCodeInsightCounters {
     DJANGO_ASSIGNMENT_CALL_SCANS("django.assignment.callScans"),
     CSP_PROBLEMS_BUILT("csp.problemsBuilt"),
     CSP_INFERENCE_VARIABLES("csp.inferenceVariables"),
+    FIXTURE_INDEX_SCANS("pytest.fixture.indexScans"),
     /** The parses of the default and the bound of a PEP 695 type parameter from their text. */
     TYPE_PARAMETER_FRAGMENT_PARSES("type.typeParameter.fragmentParses"),
   }
