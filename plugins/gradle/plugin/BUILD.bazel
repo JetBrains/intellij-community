@@ -13,6 +13,7 @@ dist_plugin(
         "intellij.gradle.toolingExtension": "//plugins/gradle/tooling-extension-api:toolingExtension",
         "intellij.gradle.toolingExtension.impl": "//plugins/gradle/tooling-extension-impl:toolingExtension-impl",
         "intellij.gradle.toolingProxy": "//plugins/gradle/tooling-proxy",
+        "intellij.gradle.java.testRepeat.rt": "//plugins/gradle/java/testRepeat-rt:gradle-java-testRepeat-rt",
         "intellij.gradle.completion": "//plugins/gradle/completion",
         "intellij.gradle.completion.kotlin": "//plugins/gradle/completion/kotlin",
         "intellij.gradle.completion.toml": "//plugins/gradle/completion/toml",

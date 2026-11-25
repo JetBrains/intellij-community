@@ -53,11 +53,13 @@ import org.jetbrains.plugins.gradle.execution.filters.ReRunTaskFilter;
 import org.jetbrains.plugins.gradle.execution.test.runner.events.GradleTestEventsProcessor;
 import org.jetbrains.plugins.gradle.execution.test.runner.events.GradleTestsExecutionConsoleOutputProcessor;
 import org.jetbrains.plugins.gradle.service.execution.GradleCommandLineUtil;
+import org.jetbrains.plugins.gradle.service.execution.GradleTestRepeatMode;
 import org.jetbrains.plugins.gradle.service.project.GradleTasksIndices;
 import org.jetbrains.plugins.gradle.util.GradleBundle;
 import org.jetbrains.plugins.gradle.util.GradleConstants;
 
 import static org.jetbrains.plugins.gradle.settings.GradleExecutionSettings.RUN_AS_TEST_KEY;
+import static org.jetbrains.plugins.gradle.settings.GradleExecutionSettings.TEST_REPEAT_MODE_KEY;
 
 /**
  * @author Vladislav.Soroka
@@ -252,13 +254,18 @@ public final class GradleTestsExecutionConsoleManager
         if (Boolean.TRUE.equals(taskTask.getUserData(RUN_AS_TEST_KEY))) {
           return true;
         }
-        if (hasTestTasks(taskTask)) {
+        if (isTestRepeatEnabled(taskTask) || hasTestTasks(taskTask)) {
           taskTask.putUserData(RUN_AS_TEST_KEY, true);
           return true;
         }
       }
     }
     return false;
+  }
+
+  private static boolean isTestRepeatEnabled(@NotNull ExternalSystemExecuteTaskTask taskTask) {
+    var repeatMode = taskTask.getUserData(TEST_REPEAT_MODE_KEY);
+    return repeatMode != null && repeatMode != GradleTestRepeatMode.ONCE;
   }
 
   /**

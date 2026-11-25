@@ -9,10 +9,12 @@ import com.intellij.util.ObjectUtils;
 import com.intellij.util.SystemProperties;
 import com.intellij.util.execution.ParametersListUtil;
 import org.gradle.util.GradleVersion;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.plugins.gradle.service.execution.GradleCommandLineUtil;
 import org.jetbrains.plugins.gradle.service.execution.GradleInitScriptUtil;
+import org.jetbrains.plugins.gradle.service.execution.GradleTestRepeatMode;
 import org.jetbrains.plugins.gradle.service.task.VersionSpecificInitScript;
 import org.jetbrains.plugins.gradle.util.GradleConstants;
 import org.jetbrains.plugins.gradle.util.cmd.node.GradleCommandLine;
@@ -30,6 +32,10 @@ public class GradleExecutionSettings extends ExternalSystemExecutionSettings {
   public static final Key<Boolean> DEBUG_ALL_KEY = Key.create("DEBUG_ALL_TASKS");
   public static final Key<Boolean> RUN_AS_TEST_KEY = Key.create("RUN_AS_TEST");
   public static final Key<Boolean> IS_TEST_TASK_RERUN_KEY = Key.create("IS_TEST_TASK_RERUN");
+  @ApiStatus.Internal
+  public static final Key<GradleTestRepeatMode> TEST_REPEAT_MODE_KEY = Key.create("TEST_REPEAT_MODE");
+  @ApiStatus.Internal
+  public static final Key<Integer> TEST_REPEAT_COUNT_KEY = Key.create("TEST_REPEAT_COUNT");
 
   private static final @NotNull String USE_VERBOSE_GRADLE_API_KEY = "gradle.api.verbose";
   private static final boolean USE_VERBOSE_GRADLE_API_DEFAULT = false;

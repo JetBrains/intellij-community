@@ -60,6 +60,12 @@ class GradleInitScriptIsolatedProjectsTest {
     assertUsesGradleLifecycle(script)
   }
 
+  @Test
+  fun `the test repeat init script configures each project through the Gradle lifecycle`() {
+    val script = loadTestRepeatInitScript(GradleTestRepeatMode.N_TIMES, repeatCount = 3, jarPath = null)
+    assertUsesGradleLifecycle(script)
+  }
+
   private fun assertUsesGradleLifecycle(script: String) {
     assertTrue(script.contains("GradleLifecycleUtil.")) { "The init script must call GradleLifecycleUtil:\n$script" }
     assertFalse(script.contains("allprojects")) { "Isolated Projects rejects 'allprojects' in an init script:\n$script" }
