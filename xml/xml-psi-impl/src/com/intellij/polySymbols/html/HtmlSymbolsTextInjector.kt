@@ -17,8 +17,8 @@ import com.intellij.psi.PsiLanguageInjectionHost
 import com.intellij.psi.html.HtmlTag
 import com.intellij.psi.impl.source.xml.XmlTextImpl
 import com.intellij.psi.util.CachedValueProvider
-import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiModificationTracker
+import com.intellij.psi.util.PsiVersioningService
 import com.intellij.psi.xml.XmlAttribute
 import com.intellij.psi.xml.XmlAttributeValue
 import com.intellij.psi.xml.XmlText
@@ -32,7 +32,7 @@ class HtmlSymbolsTextInjector : MultiHostInjector {
       (context as? XmlText)
         ?.parent?.asSafely<HtmlTag>()
         ?.let { tag ->
-          CachedValuesManager.getCachedValue(tag) {
+          PsiVersioningService.Caches.getCachedValueMaybeCompute(tag) {
             val queryExecutor = PolySymbolQueryExecutorFactory.create(tag, false)
             CachedValueProvider.Result.create(
               queryExecutor.nameMatchQuery(HTML_ELEMENTS, tag.name)
@@ -48,7 +48,7 @@ class HtmlSymbolsTextInjector : MultiHostInjector {
         ?.parent?.asSafely<XmlAttribute>()
         ?.takeIf { it.parent is HtmlTag }
         ?.let { attr ->
-          CachedValuesManager.getCachedValue(attr) {
+          PsiVersioningService.Caches.getCachedValueMaybeCompute(attr) {
             val tag = attr.parent as HtmlTag
             val queryExecutor = PolySymbolQueryExecutorFactory.create(tag, false)
             CachedValueProvider.Result.create(
@@ -66,14 +66,20 @@ class HtmlSymbolsTextInjector : MultiHostInjector {
           }
         }
       ?: return
-    findLanguages(languageToInject)
-      .firstOrNull { LanguageUtil.isInjectableLanguage(it) }
-      ?.let {
-        registrar.startInjecting(it)
-          .addPlace(null, null, context as PsiLanguageInjectionHost,
-                    ElementManipulators.getValueTextRange(context))
-          .doneInjecting()
+    when (languageToInject) {
+      PsiVersioningService.Caches.CachedValueResult.Refused -> return
+      is PsiVersioningService.Caches.CachedValueResult.Available<String?> -> {
+        val value = languageToInject.value ?: return
+        findLanguages(value)
+          .firstOrNull { LanguageUtil.isInjectableLanguage(it) }
+          ?.let {
+            registrar.startInjecting(it)
+              .addPlace(null, null, context as PsiLanguageInjectionHost,
+                        ElementManipulators.getValueTextRange(context))
+              .doneInjecting()
+          }
       }
+    }
   }
 
   override fun elementsToInjectIn(): List<Class<out PsiElement>> =
