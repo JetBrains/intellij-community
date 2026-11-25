@@ -3,7 +3,6 @@ package org.jetbrains.plugins.gitlab.mergerequest.ui.timeline
 
 import com.intellij.collaboration.async.childScope
 import com.intellij.collaboration.async.combineStates
-import com.intellij.collaboration.async.launchNow
 import com.intellij.collaboration.async.mapScoped
 import com.intellij.collaboration.async.mapState
 import com.intellij.collaboration.async.mapStatefulToStateful
@@ -29,6 +28,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import org.jetbrains.plugins.gitlab.api.dto.GitLabUserDTO
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabMergeRequest
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabMergeRequestDiscussion
@@ -116,7 +116,7 @@ class GitLabMergeRequestTimelineDiscussionViewModelImpl(
 
   override val collapsible: StateFlow<Boolean> = isResolved
 
-  private val _collapsed: MutableStateFlow<Boolean> = MutableStateFlow(true)
+  private val _collapsed: MutableStateFlow<Boolean> = MutableStateFlow(discussion.resolved.value)
   override val collapsed: StateFlow<Boolean> = combineStates(collapsible, _collapsed) { collapsible, collapsed -> collapsible && collapsed }
 
   override val canCreateReplies: StateFlow<Boolean> = discussion.canAddNotes.stateIn(cs, SharingStarted.Eagerly, false)
@@ -133,7 +133,7 @@ class GitLabMergeRequestTimelineDiscussionViewModelImpl(
       .modelState(cs, LOG, null)
 
   init {
-    cs.launchNow {
+    cs.launch {
       discussion.resolved.collect {
         setCollapsed(it)
       }
