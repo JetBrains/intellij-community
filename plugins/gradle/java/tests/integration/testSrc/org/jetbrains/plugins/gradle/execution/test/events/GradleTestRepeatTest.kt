@@ -13,7 +13,6 @@ import com.intellij.openapi.externalSystem.model.task.ExternalSystemTaskId
 import com.intellij.openapi.externalSystem.model.task.ExternalSystemTaskNotificationListener
 import com.intellij.openapi.externalSystem.service.notification.ExternalSystemProgressNotificationManager
 import com.intellij.openapi.util.Disposer
-import com.intellij.openapi.util.UserDataHolder
 import com.intellij.openapi.util.use
 import org.assertj.core.api.Assertions.assertThat
 import org.gradle.util.GradleVersion
@@ -1044,10 +1043,9 @@ class GradleTestRepeatTest : GradleTestExecutionTestCase() {
     Disposer.newDisposable().use { disposable ->
       ExternalSystemProgressNotificationManager.getInstance().addNotificationListener(listener, disposable)
       val runnerSettings = executionFixture.createRunnerSettings(commandLine, isRunAsTest)
-      // GradleRunConfiguration inherits a raw LocatableConfigurationBase, so Kotlin erases the generic putUserData.
-      val runConfiguration: UserDataHolder = runnerSettings.configuration as GradleRunConfiguration
-      runConfiguration.putUserData(GradleExecutionSettings.TEST_REPEAT_MODE_KEY, repeatMode)
-      runConfiguration.putUserData(GradleExecutionSettings.TEST_REPEAT_COUNT_KEY, repeatCount)
+      val runConfiguration = runnerSettings.configuration as GradleRunConfiguration
+      runConfiguration.repeatMode = repeatMode
+      runConfiguration.repeatCount = repeatCount
       val environment = executionFixture.createExecutionEnvironment(runnerSettings, isDebug = false)
       executionFixture.execute(environment)
     }
