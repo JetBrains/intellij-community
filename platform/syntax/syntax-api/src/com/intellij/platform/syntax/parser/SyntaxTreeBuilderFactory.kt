@@ -9,6 +9,7 @@ import com.intellij.platform.syntax.impl.builder.SyntaxTreeBuilderImpl
 import com.intellij.platform.syntax.lexer.TokenList
 import com.intellij.platform.syntax.logger.noopLogger
 import com.intellij.platform.syntax.parser.SyntaxTreeBuilderFactory.Builder
+import org.jetbrains.annotations.ApiStatus
 import kotlin.jvm.JvmStatic
 
 /**
@@ -66,6 +67,15 @@ object SyntaxTreeBuilderFactory {
     fun withLogger(logger: Logger?): Builder
 
     /**
+     * Install the stop of a reparse of children, see [SyntaxTreeBuilder.markSafePoint].
+     * A builder without the stop never ends the text early.
+     *
+     * The default implementation ignores the stop.
+     */
+    @ApiStatus.Internal
+    fun withSafePointStop(stop: SafePointStop?): Builder = this
+
+    /**
      * Builds a [SyntaxTreeBuilder] with all installed properties
      */
     fun build(): SyntaxTreeBuilder
@@ -86,6 +96,7 @@ private class BuilderImpl(
   private var logger: Logger? = null
   private var whitespaceOrCommentBindingPolicy: WhitespaceOrCommentBindingPolicy? = null
   private var opaquePolicy: OpaqueElementPolicy? = null
+  private var safePointStop: SafePointStop? = null
 
   override fun withStartOffset(startOffset: Int): Builder {
     this.startOffset = startOffset
@@ -127,6 +138,11 @@ private class BuilderImpl(
     return this
   }
 
+  override fun withSafePointStop(stop: SafePointStop?): Builder {
+    this.safePointStop = stop
+    return this
+  }
+
   override fun build(): SyntaxTreeBuilder {
     val builder = SyntaxTreeBuilderImpl(
       text = text,
@@ -141,6 +157,7 @@ private class BuilderImpl(
       logger = logger ?: noopLogger(),
       whitespaceOrCommentBindingPolicy = whitespaceOrCommentBindingPolicy ?: WhitespaceOrCommentBindingPolicy { false },
       opaquePolicy = opaquePolicy ?: OpaqueElementPolicy { null },
+      safePointStop = safePointStop,
     )
     return builder as SyntaxTreeBuilder
   }

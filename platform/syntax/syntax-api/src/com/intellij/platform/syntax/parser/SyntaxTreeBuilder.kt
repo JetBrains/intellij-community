@@ -151,6 +151,27 @@ interface SyntaxTreeBuilder {
   fun error(messageText: @Nls String)
 
   /**
+   * Marks the current position as a safe point of the enclosing node.
+   * The position is the start of the next token that is not a whitespace or a comment.
+   *
+   * A safe point is a position where the item rule of the enclosing node can start, with no state from the tokens before it.
+   * A typical safe point is the start of each item of a list.
+   * Examples are a statement in a block, a member in a class and a property in an object.
+   * Declare the point at the top of the item loop, after the previous item is complete with its look-ahead.
+   *
+   * The tree does not keep a safe point. In a reparse of the children of a node of
+   * `com.intellij.psi.tree.IReparseableChildrenElementType`, the builder asks its [SafePointStop] at each safe point.
+   * Install the stop with [SyntaxTreeBuilderFactory.Builder.withSafePointStop].
+   * When the stop answers yes, the builder ends the text at the safe point: [eof] is true and [tokenType] is null from there on.
+   * The parser then takes its normal exit at the end of the text. A rollback does not undo the end.
+   *
+   * The default implementation does nothing.
+   */
+  @ApiStatus.Experimental
+  fun markSafePoint() {
+  }
+
+  /**
    * Checks if the lexer has reached the end of file.
    *
    * @return `true` if the lexer is at end of file, `false` otherwise.
@@ -326,4 +347,13 @@ interface SyntaxTreeBuilder {
      */
     fun setCustomEdgeTokenBinders(left: WhitespacesAndCommentsBinder?, right: WhitespacesAndCommentsBinder?)
   }
+}
+
+/**
+ * The stop of a reparse of children, see [SyntaxTreeBuilder.markSafePoint].
+ */
+@ApiStatus.Internal
+fun interface SafePointStop {
+  /** Returns true if the parse must end at the safe point at [offset] in the text of the builder. */
+  fun isStopAt(offset: Int): Boolean
 }

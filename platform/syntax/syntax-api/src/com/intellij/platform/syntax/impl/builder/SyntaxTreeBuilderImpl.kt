@@ -11,6 +11,7 @@ import com.intellij.platform.syntax.lexer.TokenListImpl
 import com.intellij.platform.syntax.parser.OpaqueElementPolicy
 import com.intellij.platform.syntax.parser.ProductionMarkerList
 import com.intellij.platform.syntax.parser.ProductionResult
+import com.intellij.platform.syntax.parser.SafePointStop
 import com.intellij.platform.syntax.parser.SyntaxElementTypeRemapper
 import com.intellij.platform.syntax.parser.SyntaxTreeBuilder
 import com.intellij.platform.syntax.parser.SyntaxTreeBuilder.Production
@@ -36,13 +37,18 @@ internal class SyntaxTreeBuilderImpl(
   val cancellationProvider: CancellationProvider?,
   private val whitespaceOrCommentBindingPolicy: WhitespaceOrCommentBindingPolicy,
   private val opaquePolicy: OpaqueElementPolicy,
+  /** The stop of a reparse of children, see [markSafePoint]. Null after the stop, and in a full parse. */
+  private var safePointStop: SafePointStop?,
 ) : SyntaxTreeBuilder {
 
   private val lexStartIndex = (tokens as? TokenListImpl)?.startIndex ?: 0
   private val myLexStarts: IntArray? = (tokens as? TokenListImpl)?.lexStarts
   private val myLexTypes: Array<SyntaxElementType>? = (tokens as? TokenListImpl)?.lexTypes
 
-  private val lexemeCount: Int = tokens.tokenCount
+  /** The number of tokens that the parser sees. A stop of [markSafePoint] lowers it, see [stopAt]. */
+  private var lexemeCount: Int = tokens.tokenCount
+  /** The offset of the end of the tokens that the parser sees. */
+  private var textEnd: Int = text.length
 
   internal val pool: MarkerPool = MarkerPool(this)
   internal val myOptionalData: MarkerOptionalData = MarkerOptionalData()
@@ -170,7 +176,7 @@ internal class SyntaxTreeBuilderImpl(
   override fun rawTokenTypeStart(steps: Int): Int {
     val cur = myCurrentLexeme + steps
     if (cur < 0) return -1
-    if (cur >= lexemeCount) return text.length
+    if (cur >= lexemeCount) return textEnd
     return lexStart(cur)
   }
 
@@ -232,7 +238,7 @@ internal class SyntaxTreeBuilderImpl(
     while (myCurrentLexeme < lexemeCount && isWhitespaceOrComment(remapCurrentToken())) {
       val type = lexType(myCurrentLexeme)
       val start = lexStart(myCurrentLexeme)
-      val end = if (myCurrentLexeme + 1 < lexemeCount) lexStart(myCurrentLexeme + 1) else text.length
+      val end = if (myCurrentLexeme + 1 < tokens.tokenCount) lexStart(myCurrentLexeme + 1) else text.length
       onSkip(type, start, end)
       myCurrentLexeme++
       clearCachedTokenType()
@@ -245,7 +251,7 @@ internal class SyntaxTreeBuilderImpl(
 
   override val currentOffset: Int
     get() {
-      if (eof()) return text.length
+      if (eof()) return textEnd
       return lexStart(myCurrentLexeme)
     }
 
@@ -302,6 +308,26 @@ internal class SyntaxTreeBuilderImpl(
     myCurrentLexeme = marker.getStartTokenIndex()
     myTokenTypeChecked = true
     myProduction.rollbackTo(marker)
+    clearCachedTokenType()
+  }
+
+  override fun markSafePoint() {
+    skipWhitespace()
+    val stop = safePointStop ?: return
+    if (myCurrentLexeme < lexemeCount && stop.isStopAt(lexStart(myCurrentLexeme))) {
+      stopAt(myCurrentLexeme)
+    }
+  }
+
+  /**
+   * Ends the text at the token [lexeme]: the parser sees no token from there on.
+   * A rollback keeps the end.
+   * So a failed item rule at the end cannot run the leftover rule of the parser on the tokens after it.
+   */
+  private fun stopAt(lexeme: Int) {
+    lexemeCount = lexeme
+    textEnd = lexStart(lexeme)
+    safePointStop = null
     clearCachedTokenType()
   }
 

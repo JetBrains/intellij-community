@@ -83,6 +83,7 @@ import java.util.List;
 import java.util.NavigableMap;
 import java.util.Objects;
 import java.util.TreeMap;
+import java.util.function.IntPredicate;
 
 import static com.intellij.lang.WhitespacesBinders.DEFAULT_RIGHT_BINDER;
 
@@ -120,7 +121,12 @@ public class PsiBuilderImpl extends UnprotectedUserDataHolder implements PsiBuil
   private final CharSequence myLastCommittedText;
   private final char[] myTextArray;
   private boolean myDebugMode;
-  private final int myLexemeCount;
+  /** The number of tokens of the text. */
+  private final int myTokenCount;
+  /** The number of tokens that the parser sees. A stop of {@link #markSafePoint()} lowers it, see {@link #stopAt}. */
+  private int myLexemeCount;
+  /** The offset of the end of the tokens that the parser sees. Negative until a stop of {@link #markSafePoint()}. */
+  private int myStopOffset = -1;
   private boolean myTokenTypeChecked;
   private ITokenTypeRemapper myRemapper;
   private WhitespaceSkippedCallback myWhitespaceSkippedCallback;
@@ -132,6 +138,9 @@ public class PsiBuilderImpl extends UnprotectedUserDataHolder implements PsiBuil
   private final Interner<String> myErrorInterner = Interner.createStringInterner();
 
   private IElementType myCachedTokenType;
+
+  /** The stop of a reparse of children, see {@link #markSafePoint()}. Null after the stop, and in a full parse. */
+  private IntPredicate mySafePointStop;
 
   private final Int2ObjectMap<LazyParseableToken> myChameleonCache = new Int2ObjectOpenHashMap<>();
   private final MarkerPool pool = new MarkerPool(this);
@@ -209,6 +218,7 @@ public class PsiBuilderImpl extends UnprotectedUserDataHolder implements PsiBuil
     myLexStarts = tokens.lexStarts;
     myLexTypes = tokens.lexTypes;
     myLexemeCount = tokens.lexemeCount;
+    myTokenCount = myLexemeCount;
     if (DIAGNOSTICS != null) {
       DIAGNOSTICS.registerPass(text.length(), myLexemeCount);
     }
@@ -846,7 +856,7 @@ public class PsiBuilderImpl extends UnprotectedUserDataHolder implements PsiBuil
   public int rawTokenTypeStart(int steps) {
     int cur = myCurrentLexeme + steps;
     if (cur < 0) return -1;
-    if (cur >= myLexemeCount) return getOriginalText().length();
+    if (cur >= myLexemeCount) return getTextEnd();
     return myLexStarts[cur];
   }
 
@@ -904,7 +914,7 @@ public class PsiBuilderImpl extends UnprotectedUserDataHolder implements PsiBuil
 
   private void skipWhitespace() {
     while (myCurrentLexeme < myLexemeCount && isWhitespaceOrComment(remapCurrentToken())) {
-      onSkip(myLexTypes[myCurrentLexeme], myLexStarts[myCurrentLexeme], myCurrentLexeme + 1 < myLexemeCount ? myLexStarts[myCurrentLexeme + 1] : myText.length());
+      onSkip(myLexTypes[myCurrentLexeme], myLexStarts[myCurrentLexeme], myCurrentLexeme + 1 < myTokenCount ? myLexStarts[myCurrentLexeme + 1] : myText.length());
       myCurrentLexeme++;
       clearCachedTokenType();
     }
@@ -918,7 +928,7 @@ public class PsiBuilderImpl extends UnprotectedUserDataHolder implements PsiBuil
 
   @Override
   public int getCurrentOffset() {
-    if (eof()) return getOriginalText().length();
+    if (eof()) return getTextEnd();
     return myLexStarts[myCurrentLexeme];
   }
 
@@ -1041,6 +1051,43 @@ public class PsiBuilderImpl extends UnprotectedUserDataHolder implements PsiBuil
     myProduction.addMarker(marker);
   }
 
+  @ApiStatus.Experimental
+  @Override
+  public void markSafePoint() {
+    skipWhitespace();
+    IntPredicate stop = mySafePointStop;
+    if (stop != null && myCurrentLexeme < myLexemeCount && stop.test(myLexStarts[myCurrentLexeme])) {
+      stopAt(myCurrentLexeme);
+    }
+  }
+
+  /**
+   * Sets the stop of a reparse of children, see {@link #markSafePoint()}. Null removes it.
+   * The stop gets the offset of the safe point in the text of the builder.
+   * Set it before the parse starts. The factory of the builder calls it.
+   */
+  @ApiStatus.Internal
+  public void setSafePointStop(@Nullable IntPredicate stop) {
+    mySafePointStop = stop;
+  }
+
+  /**
+   * Ends the text at the token {@code lexeme}: the parser sees no token from there on.
+   * A rollback keeps the end.
+   * So a failed item rule at the end cannot run the leftover rule of the parser on the tokens after it.
+   */
+  private void stopAt(int lexeme) {
+    myLexemeCount = lexeme;
+    myStopOffset = myLexStarts[lexeme];
+    mySafePointStop = null;
+    clearCachedTokenType();
+  }
+
+  /** The offset of the end of the tokens that the parser sees. */
+  private int getTextEnd() {
+    return myStopOffset >= 0 ? myStopOffset : getOriginalText().length();
+  }
+
   @Override
   public @NotNull ASTNode getTreeBuilt() {
     return buildTree();
@@ -1066,10 +1113,10 @@ public class PsiBuilderImpl extends UnprotectedUserDataHolder implements PsiBuil
       }
     }
 
-    if (LOG.isDebugEnabled() && rootNode.getTextLength() != myText.length()) {
+    if (LOG.isDebugEnabled() && rootNode.getTextLength() != getTextEnd()) {
       LOG.error("Inconsistent root node. " +
                 "; node type: " + rootNode.getElementType() +
-                "; text length: " + myText.length() +
+                "; text length: " + getTextEnd() +
                 "; node length: " + rootNode.getTextLength() +
                 "; partial text: " + StringUtil.shortenTextWithEllipsis(myText.toString(), 512, 256) +
                 "; partial node text: " + StringUtil.shortenTextWithEllipsis(rootNode.getText(), 512, 256)

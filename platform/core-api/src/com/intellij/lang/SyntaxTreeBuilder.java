@@ -4,6 +4,7 @@ package com.intellij.lang;
 import com.intellij.openapi.util.NlsContexts;
 import com.intellij.psi.tree.IElementType;
 import com.intellij.psi.tree.TokenSet;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -165,6 +166,26 @@ public interface SyntaxTreeBuilder {
    * @param messageText the text of the error message displayed to the user.
    */
   void error(@NotNull @NlsContexts.ParsingError String messageText);
+
+  /**
+   * Marks the current position as a safe point of the enclosing node.
+   * The position is the start of the next token that is not a whitespace or a comment.
+   * <p>
+   * A safe point is a position where the item rule of the enclosing node can start, with no state from the tokens before it.
+   * A typical safe point is the start of each item of a list.
+   * Examples are a statement in a block, a member in a class and a property in an object.
+   * Declare the point at the top of the item loop, after the previous item is complete with its look-ahead.
+   * <p>
+   * The tree does not keep a safe point. In a reparse of the children of a node of {@link com.intellij.psi.tree.IReparseableChildrenElementType},
+   * the builder asks its stop at each safe point. The factory of the builder installs the stop.
+   * When the stop answers yes, the builder ends the text at the safe point: {@link #eof()} is true and {@link #getTokenType()} is null from there on.
+   * The parser then takes its normal exit at the end of the text. A rollback does not undo the end.
+   * <p>
+   * The default implementation does nothing. {@code PsiBuilderImpl} supports the stop.
+   */
+  @ApiStatus.Experimental
+  default void markSafePoint() {
+  }
 
   /**
    * Checks if the lexer has reached the end of file.

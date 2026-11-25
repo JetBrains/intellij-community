@@ -10,3 +10,5 @@
 - a:getTokenCount():I
 - a:getType(I):com.intellij.platform.syntax.SyntaxElementType
 - a:initialTokenIndex():I
+com.intellij.platform.syntax.parser.SyntaxTreeBuilder
+- *:markSafePoint():V

@@ -20,6 +20,7 @@ import com.intellij.platform.syntax.SyntaxElementType
 import com.intellij.platform.syntax.lexer.TokenList
 import com.intellij.platform.syntax.parser.OpaqueElementPolicy
 import com.intellij.platform.syntax.parser.ProductionResult
+import com.intellij.platform.syntax.parser.SafePointStop
 import com.intellij.platform.syntax.parser.SyntaxTreeBuilder
 import com.intellij.platform.syntax.parser.SyntaxTreeBuilderFactory.builder
 import com.intellij.platform.syntax.parser.WhitespaceOrCommentBindingPolicy
@@ -63,6 +64,7 @@ internal class PsiSyntaxBuilderImpl(
   private val tokenConverter: ElementTypeConverter,
   opaquePolicy: OpaqueElementPolicy?,
   whitespaceOrCommentBindingPolicy: WhitespaceOrCommentBindingPolicy?,
+  safePointStop: SafePointStop? = null,
 ) : UnprotectedUserDataHolder(), PsiSyntaxBuilder {
 
   internal val builder: SyntaxTreeBuilder = builder(
@@ -78,6 +80,7 @@ internal class PsiSyntaxBuilderImpl(
     .withWhitespaceOrCommentBindingPolicy(whitespaceOrCommentBindingPolicy)
     .withOpaquePolicy(opaquePolicy)
     .withLogger(syntaxTreeBuilderLogger)
+    .withSafePointStop(safePointStop)
     .build()
 
   internal val textArray: CharArray? = CharArrayUtil.fromSequenceWithoutCopying(text)
@@ -119,10 +122,12 @@ internal class PsiSyntaxBuilderImpl(
     }
 
     val text = originalText
-    if (LOG.isDebugEnabled() && rootNode.getTextLength() != text.length) {
+    // A stop of SyntaxTreeBuilder.markSafePoint ends the text early. Then the builder is at the end of the text at the stop offset.
+    val textEnd = if (builder.eof()) builder.currentOffset else text.length
+    if (LOG.isDebugEnabled() && rootNode.getTextLength() != textEnd) {
       LOG.error("Inconsistent root node. " +
                 "; node type: " + rootNode.elementType +
-                "; text length: " + text.length +
+                "; text length: " + textEnd +
                 "; node length: " + rootNode.getTextLength() +
                 "; partial text: " + StringUtil.shortenTextWithEllipsis(text.toString(), 512, 256) +
                 "; partial node text: " + StringUtil.shortenTextWithEllipsis(rootNode.getText(), 512, 256)

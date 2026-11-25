@@ -25,11 +25,13 @@ import com.intellij.util.diff.ShallowNodeComparator;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
@@ -199,6 +201,32 @@ public class PsiBuilderQuickTest {
              digit.precede().errorBefore("something lost", digit);
            }
     );
+  }
+
+  /** A stop of the safe points ends the text at the safe point after the whitespace, and a rollback keeps the end. */
+  @Test
+  public void testSafePointStopEndsTheTextAndSurvivesRollback() {
+    PsiBuilderImpl builder = createBuilder("a b c");
+    List<Integer> asked = new ArrayList<>();
+    builder.setSafePointStop(offset -> {
+      asked.add(offset);
+      return offset == 2;
+    });
+    PsiBuilder.Marker root = builder.mark();
+    builder.markSafePoint();
+    builder.advanceLexer();
+    PsiBuilder.Marker attempt = builder.mark();
+    builder.markSafePoint();
+    assertTrue(builder.eof());
+    assertNull(builder.getTokenType());
+    assertEquals(2, builder.getCurrentOffset());
+    attempt.rollbackTo();
+    assertTrue(builder.eof(), "a rollback keeps the end");
+    builder.markSafePoint();
+    root.done(ROOT);
+    assertEquals(List.of(0, 2), asked, "the builder asks after the whitespace, and not after the stop");
+    assertEquals("ROOT\n  PsiElement(LETTER)('a')\n  PsiWhiteSpace(' ')\n",
+                 DebugUtil.treeToString(builder.getTreeBuilt(), true));
   }
 
   @Test

@@ -91,6 +91,8 @@ c:com.intellij.lang.LanguageExtension
 - a:matchesLanguage(com.intellij.lang.Language):Z
 com.intellij.lang.ParserDefinition
 - *:reparseSpace(com.intellij.lang.ASTNode,java.lang.CharSequence):com.intellij.lang.ASTNode
+com.intellij.lang.SyntaxTreeBuilder
+- *:markSafePoint():V
 com.intellij.lexer.RestartableLexer
 - *a:isRestartableState(I):Z
 - *a:start(java.lang.CharSequence,I,I,I,com.intellij.lexer.TokenIterator):V

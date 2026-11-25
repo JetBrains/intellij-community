@@ -11,6 +11,7 @@ import com.intellij.openapi.util.Key;
 import com.intellij.psi.tree.IElementType;
 import com.intellij.psi.tree.TokenSet;
 import com.intellij.util.diff.FlyweightCapableTreeStructure;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -41,6 +42,12 @@ public class PsiBuilderAdapter implements PsiBuilder {
   @Override
   public void advanceLexer() {
     myDelegate.advanceLexer();
+  }
+
+  @ApiStatus.Experimental
+  @Override
+  public void markSafePoint() {
+    myDelegate.markSafePoint();
   }
 
   @Override
