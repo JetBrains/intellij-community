@@ -82,6 +82,11 @@ public abstract class K2CodeFragmentCompletionTestGenerated extends AbstractK2Co
                 runTest("../../completion/testData/basic/codeFragments/runtimeType/k2/overrideInGenericClass.kt");
             }
 
+            @TestMetadata("overrideOfSuperMember.kt")
+            public void testOverrideOfSuperMember() throws Exception {
+                runTest("../../completion/testData/basic/codeFragments/runtimeType/k2/overrideOfSuperMember.kt");
+            }
+
             @TestMetadata("runtimeCast.kt")
             public void testRuntimeCast() throws Exception {
                 runTest("../../completion/testData/basic/codeFragments/runtimeType/k2/runtimeCast.kt");
