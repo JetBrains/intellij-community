@@ -4,7 +4,6 @@ package org.jetbrains.plugins.github.pullrequest.ui.diff
 import com.intellij.collaboration.async.collectScoped
 import com.intellij.collaboration.async.combineStateIn
 import com.intellij.collaboration.async.flatMapLatestEach
-import com.intellij.collaboration.async.launchNow
 import com.intellij.collaboration.async.mapState
 import com.intellij.collaboration.async.mapStateInNow
 import com.intellij.collaboration.async.mapStatefulToStateful
@@ -96,7 +95,7 @@ internal class GHPRReviewDiffExtension : DiffExtension() {
               val activeRangesTracker = CodeReviewActiveRangesTracker()
               editor.showCodeReview(model) { inlayModel ->
                 createRenderer(editor, inlayModel, activeRangesTracker).also { inlayRenderer ->
-                  launchNow {
+                  launch {
                     CodeReviewEditorInlayRangeOutlineUtils.showInlayOutline(editor, model, inlayModel, inlayRenderer, activeRangesTracker)
                   }
                 }

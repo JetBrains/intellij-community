@@ -2,7 +2,6 @@
 package org.jetbrains.plugins.github.pullrequest.ui.list
 
 import com.intellij.collaboration.async.combineAndCollect
-import com.intellij.collaboration.async.launchNow
 import com.intellij.collaboration.messages.CollaborationToolsBundle
 import com.intellij.collaboration.ui.CollaborationToolsUIUtil
 import com.intellij.collaboration.ui.codereview.list.error.ErrorStatusPanelFactory
@@ -49,7 +48,7 @@ internal class GHPRListPanelController(
       }
     }
 
-    scope.launchNow {
+    scope.launch {
       listVm.focusRequests.collect {
         yield()
         CollaborationToolsUIUtil.focusPanel(mainPanel)

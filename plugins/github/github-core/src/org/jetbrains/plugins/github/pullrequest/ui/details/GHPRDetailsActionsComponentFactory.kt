@@ -3,7 +3,6 @@ package org.jetbrains.plugins.github.pullrequest.ui.details
 
 import com.intellij.collaboration.async.awaitCancelling
 import com.intellij.collaboration.async.combineStates
-import com.intellij.collaboration.async.launchNow
 import com.intellij.collaboration.async.mapState
 import com.intellij.collaboration.messages.CollaborationToolsBundle
 import com.intellij.collaboration.ui.HorizontalListPanel
@@ -141,7 +140,7 @@ object GHPRDetailsActionsComponentFactory {
         reviewFlowVm.submitReview()
       }
     }
-    cs.launchNow {
+    cs.launch {
       reviewFlowVm.submitReviewInputHandler = {
         cs.async {
           GHPRSubmitReviewPopup.show(it, submitReviewButton, true)

@@ -2,7 +2,6 @@
 package org.jetbrains.plugins.github.pullrequest.ui.editor
 
 import com.intellij.collaboration.async.collectScoped
-import com.intellij.collaboration.async.launchNow
 import com.intellij.collaboration.async.mapScoped
 import com.intellij.collaboration.ui.codereview.diff.DiscussionsViewOption
 import com.intellij.collaboration.ui.codereview.editor.CodeReviewActiveRangesTracker
@@ -85,7 +84,7 @@ internal class GHPRReviewInEditorController(private val project: Project, privat
         }.collectLatest { reviewVm ->
           reviewVm?.getViewModelFor(file)?.collectScoped { fileVm ->
             if (fileVm != null) supervisorScope {
-              launchNow {
+              launch {
                 ReviewInEditorUtil.showReviewToolbarWithActions(
                   reviewVm, editor,
                   actionManager.getAction("CodeReview.PreviousComment"),
@@ -93,7 +92,7 @@ internal class GHPRReviewInEditorController(private val project: Project, privat
                 )
               }
 
-              launchNow {
+              launch {
                 try {
                   editor.putUserData(GHPRReviewFileEditorViewModel.KEY, fileVm)
                   awaitCancellation()

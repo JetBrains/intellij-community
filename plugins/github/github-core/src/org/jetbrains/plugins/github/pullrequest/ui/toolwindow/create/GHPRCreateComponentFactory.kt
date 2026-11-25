@@ -5,7 +5,6 @@ import com.intellij.collaboration.async.awaitCancelling
 import com.intellij.collaboration.async.collectScoped
 import com.intellij.collaboration.async.combineState
 import com.intellij.collaboration.async.extensionListIn
-import com.intellij.collaboration.async.launchNow
 import com.intellij.collaboration.async.mapState
 import com.intellij.collaboration.ui.CollaborationToolsUIUtil
 import com.intellij.collaboration.ui.CollaborationToolsUIUtil.defaultButton
@@ -156,7 +155,7 @@ internal object GHPRCreateComponentFactory {
       }
     }
 
-    launchNow {
+    launch {
       val uiCs = this
       try {
         vm.remoteBranchNameCallback = { suggestedName ->
@@ -229,7 +228,7 @@ internal object GHPRCreateComponentFactory {
           }
         }
 
-        cs.launchNow {
+        cs.launch {
           vm.titleAndDescriptionGenerationVm.flatMapLatest { it?.generationFeedbackActivity ?: flowOf() }.collect {
             extension.onGenerationDone(vm.project, descriptionEditor, it)
           }
@@ -274,7 +273,7 @@ internal object GHPRCreateComponentFactory {
     val wrapper = Wrapper()
     val errorStatusPresenter = ErrorStatusPresenter.simpleHTML(message("pull.request.create.failed.to.load.commits"),
                                                                descriptionProvider = GHAPIExceptionUtil::getPresentableMessage)
-    launchNow {
+    launch {
       vm.changesVm.debounce(50).collectScoped { changesResult ->
         val content = changesResult?.fold({ moveToCenter(LoadingTextLabel()) },
                                           { createChangesPanel(it) },
@@ -321,7 +320,7 @@ internal object GHPRCreateComponentFactory {
 
     val errorStatusPresenter = ErrorStatusPresenter.simpleHTML(message("pull.request.create.failed.to.load.changes"),
                                                                descriptionProvider = GHAPIExceptionUtil::getPresentableMessage)
-    cs.launchNow {
+    cs.launch {
       changesVm.commitChangesVm.collectScoped { commitChangesVm ->
         commitChangesVm.changeListVm.debounce(50).collectScoped { changeListVmResult ->
           val content = changeListVmResult.fold({ moveToCenter(LoadingTextLabel()) },

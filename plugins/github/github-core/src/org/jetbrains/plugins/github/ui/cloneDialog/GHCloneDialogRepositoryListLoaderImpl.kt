@@ -2,7 +2,6 @@
 package org.jetbrains.plugins.github.ui.cloneDialog
 
 import com.intellij.collaboration.api.page.foldToList
-import com.intellij.collaboration.async.launchNow
 import com.intellij.collaboration.ui.SimpleEventListener
 import com.intellij.openapi.application.UI
 import com.intellij.openapi.components.serviceAsync
@@ -16,6 +15,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.FlowCollector
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.plugins.github.api.GithubApiRequestExecutor
 import org.jetbrains.plugins.github.api.GithubApiRequests
@@ -49,7 +49,7 @@ internal class GHCloneDialogRepositoryListLoaderImpl(parentCs: CoroutineScope) :
     val currentJob = jobsMap[account]
     if (currentJob != null && !currentJob.isCancelled && !currentJob.isCompleted) return
 
-    jobsMap[account] = cs.launchNow {
+    jobsMap[account] = cs.launch {
       loaderCount++
       try {
         doLoadRepositories(account)
