@@ -1202,6 +1202,10 @@ private fun swapComponents(parent: JPanel, toAdd: JComponent, toRemove: JCompone
 internal val TabInfo.composite: EditorComposite
   get() = (component as EditorCompositePanel).composite
 
+/** The key of an editor tab. `null` for a tab that is not an editor tab. */
+internal val TabInfo.editorTabKey: EditorTabKeyImpl?
+  get() = `object` as? EditorTabKeyImpl
+
 /**
  * Removes the closed tabs of the [classLoaders] from the closed-tab history of each editor window of the [project].
  * A closed tab belongs to a class loader when the class of its file or of its file system comes from that class loader.

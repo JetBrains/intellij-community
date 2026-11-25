@@ -842,6 +842,7 @@ f:com.intellij.ide.actions.ShowContentAction
 f:com.intellij.ide.actions.ShowFilePathAction
 - com.intellij.openapi.project.DumbAwareAction
 - s:openFile(java.io.File):V
+- s:show(com.intellij.openapi.vfs.VirtualFile,com.intellij.ui.awt.RelativePoint):V
 f:com.intellij.ide.actions.ShowLogAction
 - com.intellij.openapi.actionSystem.AnAction
 - com.intellij.openapi.project.DumbAware

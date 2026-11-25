@@ -77,9 +77,16 @@ public final class ShowFilePathAction extends DumbAwareAction implements ActionR
   }
 
   public static void show(@NotNull VirtualFile file, @NotNull MouseEvent e) {
+    show(file, new RelativePoint(e));
+  }
+
+  /**
+   * Shows the popup with the path of the file at the point.
+   */
+  public static void show(@NotNull VirtualFile file, @NotNull RelativePoint point) {
     show(file, popup -> {
-      if (e.getComponent().isShowing()) {
-        popup.show(new RelativePoint(e));
+      if (point.getComponent().isShowing()) {
+        popup.show(point);
       }
     });
   }
