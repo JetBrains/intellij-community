@@ -215,7 +215,13 @@ public final class PyStdlibTypeProvider extends PyTypeProviderBase {
         return Ref.create(nameType != null ? nameType : ObjectUtils.chooseNotNull(PyBuiltinCache.getInstance(referenceTarget).getStrType(), PyAnyType.getUnknown()));
       }
       else if ((PyNames.TYPE_ENUM_FLAG + ".name").equals(name)) {
-        return Ref.create(ObjectUtils.chooseNotNull(PyBuiltinCache.getInstance(referenceTarget).getStrType(), PyAnyType.getUnknown()));
+        var nameType = getEnumNameType(referenceTarget, context, anchor);
+        if (nameType != null) {
+          return Ref.create(nameType);
+        }
+        var builtinCache = PyBuiltinCache.getInstance(referenceTarget);
+        return Ref.create(PyUnionType.unionOrUnknown(ObjectUtils.chooseNotNull(builtinCache.getStrType(), PyAnyType.getUnknown()),
+                                                     ObjectUtils.chooseNotNull(builtinCache.getNoneType(), PyAnyType.getUnknown())));
       }
       else if ("enum.IntEnum.value".equals(name) && anchor instanceof PyReferenceExpression) {
         PyType memberValueType = getEnumValueTypeFromQualifier(anchor, context);
