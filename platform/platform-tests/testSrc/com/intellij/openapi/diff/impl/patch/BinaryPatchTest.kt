@@ -1,4 +1,4 @@
-// Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.diff.impl.patch
 
 import com.intellij.openapi.util.io.FileUtil
@@ -58,7 +58,7 @@ class BinaryPatchTest : HeavyPlatformTestCase() {
     val binaryPatch = if (reverse) BinaryFilePatch(decodedContentBytes, null) else BinaryFilePatch(null, decodedContentBytes)
     binaryPatch.beforeName = dataFileName
     binaryPatch.afterName = dataFileName
-    writeBinaries(testDataPath, listOf(binaryPatch), stringWriter)
+    writeBinaries(project, testDataPath, listOf(binaryPatch), stringWriter)
     assertEquals(FileUtil.loadFile(encodedFile.toFile(), true), stringWriter.toString())
     val reader = PatchReader(encodedFile)
     reader.parseAllPatches()

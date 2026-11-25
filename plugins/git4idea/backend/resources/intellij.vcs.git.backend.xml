@@ -995,6 +995,7 @@
       implementation="git4idea.index.actions.GitStageCreatePatchActionProvider$Dialog"/>
     <openapi.vcs.changes.actions.CreatePatchFromChangesAction.Clipboard.ExtensionProvider
       implementation="git4idea.index.actions.GitStageCreatePatchActionProvider$Clipboard"/>
+    <vcs.patchHashCalculator implementation="git4idea.changes.GitPatchHashCalculator"/>
 
     <actionPromoter implementation="git4idea.index.actions.GitIndexActionPromoter"/>
     <actionPromoter implementation="git4idea.ui.branch.dashboard.GitBranchesTreeActionPromoter"/>

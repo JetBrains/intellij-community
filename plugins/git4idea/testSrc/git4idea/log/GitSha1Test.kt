@@ -8,6 +8,7 @@ import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.vcs.test.updateChangeListManager
+import git4idea.repo.GitObjectFormat
 import git4idea.test.GitSingleRepoContext
 import git4idea.test.add
 import git4idea.test.addCommit
@@ -24,7 +25,7 @@ private const val A_FILE = "a.txt"
 
 @TestApplication
 internal class GitSha1Test {
-  private val contextFixture = gitSingleRepoContextFixture()
+  private val contextFixture = gitSingleRepoContextFixture(objectFormat = GitObjectFormat.SHA1)
   private val context: GitSingleRepoContext get() = contextFixture.get()
 
   @BeforeEach

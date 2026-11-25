@@ -1,4 +1,4 @@
-// Copyright 2000-2020 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.vcs.changes.patch;
 
 import com.intellij.application.options.CodeStyle;
@@ -74,7 +74,7 @@ public final class PatchWriter {
     String lineSeparator = CodeStyle.getSettings(project).getLineSeparator();
     UnifiedDiffWriter.writeCommitMessageHeader(project, writer, lineSeparator, commitMessage);
     UnifiedDiffWriter.write(project, basePath, patches, writer, lineSeparator, commitContext, null);
-    BinaryPatchWriter.writeBinaries(basePath, ContainerUtil.findAll(patches, BinaryFilePatch.class), writer);
+    BinaryPatchWriter.writeBinaries(project, basePath, ContainerUtil.findAll(patches, BinaryFilePatch.class), writer);
   }
 
   /**

@@ -111,6 +111,9 @@
     <extensionPoint qualifiedName="com.intellij.patch.extension"
                     interface="com.intellij.openapi.diff.impl.patch.PatchEP"
                     dynamic="true"/>
+    <extensionPoint qualifiedName="com.intellij.vcs.patchHashCalculator"
+                    interface="com.intellij.openapi.vcs.changes.patch.PatchHashCalculator"
+                    dynamic="true"/>
     <extensionPoint qualifiedName="com.intellij.vcsChangesViewRefresher"
                     interface="com.intellij.openapi.vcs.changes.ChangesViewRefresher"
                     area="IDEA_PROJECT"
