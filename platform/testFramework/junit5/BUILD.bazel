@@ -71,6 +71,7 @@ jvm_library(
         "//platform/util",
         "//platform/util/coroutines",
         "//platform/util-ex",
+        "//platform/service-container",
         ":libraries_junit6-jupiter_provided",
         ":libraries_junit6_provided",
         ":libraries_junit6-launcher_provided",
