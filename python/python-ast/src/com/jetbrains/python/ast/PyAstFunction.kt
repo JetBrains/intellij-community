@@ -141,7 +141,8 @@ interface PyAstFunction : PsiNameIdentifierOwner, PyAstCompoundStatement,
     }
 
     val statements = statementList
-    if (statements.statements.isNotEmpty()) {
+    // statements.isNotEmpty() without building the array
+    if (statements.node.findChildByType(PythonDialectsTokenSetProvider.getInstance().statementTokens) != null) {
       val comment = statements.firstChild as? PsiComment
       if (comment != null && PyUtilCore.getTypeCommentValue(comment.text) != null) {
         return comment

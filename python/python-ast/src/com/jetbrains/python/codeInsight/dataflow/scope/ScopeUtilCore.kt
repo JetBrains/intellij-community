@@ -1,6 +1,7 @@
 package com.jetbrains.python.codeInsight.dataflow.scope
 
 import com.intellij.extapi.psi.StubBasedPsiElementBase
+import com.intellij.psi.PsiComment
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.StubBasedPsiElement
@@ -123,9 +124,10 @@ object ScopeUtilCore {
     // Function return annotations and type comments are resolved outside of the function if the function doesn't have type parameters list
     if (firstOwner is PyAstFunction) {
       val typeParameterList = firstOwner.typeParameterList
-      if ((typeParameterList == null && PsiTreeUtil.isAncestor(firstOwner.annotation, element!!, false)
-           || PsiTreeUtil.isAncestor(firstOwner.typeComment, element!!, false))
-      ) {
+      val inReturnAnnotation = typeParameterList == null && PsiTreeUtil.isAncestor(firstOwner.annotation, element!!, false)
+      // Only a comment can be the type comment
+      val isTypeComment = element is PsiComment && firstOwner.typeComment === element
+      if (inReturnAnnotation || isTypeComment) {
         return nextOwner
       }
     }
