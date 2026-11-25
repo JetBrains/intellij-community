@@ -1547,7 +1547,7 @@
         {
           "name": "split-statements-mode",
           "type": "Enum",
-          "javaType": "com.intellij.database.settings.DatabaseSettings$SplitScriptMode",
+          "javaType": "com.intellij.database.script.SplitScriptMode",
           "variants": [
             {
               "value": "combined",
