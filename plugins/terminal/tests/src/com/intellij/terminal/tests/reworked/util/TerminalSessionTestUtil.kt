@@ -39,6 +39,7 @@ import org.jetbrains.plugins.terminal.TerminalEelProcessConnector
 import org.jetbrains.plugins.terminal.TerminalEmulatorType
 import org.jetbrains.plugins.terminal.TerminalEngine
 import org.jetbrains.plugins.terminal.TerminalOptionsProvider
+import org.jetbrains.plugins.terminal.TerminalProcessHolder
 import org.jetbrains.plugins.terminal.runner.LocalShellIntegrationInjector
 import org.jetbrains.plugins.terminal.runner.LocalTerminalStartCommandBuilder
 import org.jetbrains.plugins.terminal.session.impl.TerminalContentUpdatedEvent
@@ -50,7 +51,6 @@ import org.jetbrains.plugins.terminal.session.impl.TerminalStartupOptionsImpl
 import org.jetbrains.plugins.terminal.session.impl.TerminalStateChangedEvent
 import org.jetbrains.plugins.terminal.session.impl.dto.toState
 import org.jetbrains.plugins.terminal.startup.TerminalProcessType
-import org.jetbrains.plugins.terminal.util.ShellEelProcess
 import org.jetbrains.plugins.terminal.view.impl.MutableTerminalOutputModel
 import org.jetbrains.plugins.terminal.view.impl.updateContent
 import org.junit.Assert
@@ -248,13 +248,13 @@ object TerminalSessionTestUtil {
    * Windows: let's restrict different Windows PTY-emulators to
    * require the bundled ConPTY library only.
    */
-  fun assumeTestableProcess(shellEelProcess: ShellEelProcess) {
-    val descriptor = shellEelProcess.eelApi.descriptor
+  fun assumeTestableProcess(processHolder: TerminalProcessHolder) {
+    val descriptor = processHolder.eelApi.descriptor
     Assumptions.assumeFalse(
       descriptor.osFamily.isWindows && descriptor != LocalEelDescriptor,
       "Remote Windows may not support shell integration (latest ConPTY is required)"
     )
-    val javaProcess = shellEelProcess.ptyProcess
+    val javaProcess = processHolder.ptyProcess
     if (javaProcess is WinPtyProcess || javaProcess is CygwinPtyProcess) {
       Assert.fail("Shell integration on Windows requires ConPTY, but ${javaProcess::class.java} was supplied")
     }

@@ -27,7 +27,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.annotations.ApiStatus
-import org.jetbrains.plugins.terminal.util.ShellEelProcess
 import org.jetbrains.plugins.terminal.util.terminalApplicationScope
 import java.io.IOException
 import java.nio.charset.Charset
@@ -37,16 +36,13 @@ import kotlin.time.Duration.Companion.seconds
 
 @ApiStatus.Internal
 class LocalTerminalTtyConnector internal constructor(
-  private val shellProcessHolder: ShellProcessHolder,
+  val processHolder: TerminalProcessHolder,
   charset: Charset,
-) : PtyProcessTtyConnector(shellProcessHolder.ptyProcess, charset) {
-  private val ptyProcess: Process = shellProcessHolder.ptyProcess
+) : PtyProcessTtyConnector(processHolder.ptyProcess, charset) {
+  private val ptyProcess: Process = processHolder.ptyProcess
 
   val eelDescriptor: EelDescriptor
-    get() = shellProcessHolder.descriptor
-
-  val shellEelProcess: ShellEelProcess
-    get() = shellProcessHolder.shellEelProcess
+    get() = processHolder.descriptor
 
   /**
    * Indicates whether the underlying process is Windows ConPTY (either local or remote).
@@ -78,7 +74,7 @@ class LocalTerminalTtyConnector internal constructor(
   }
 
   /**
-   * Terminates the underlying [ptyProcess] with [ShellProcessHolder.terminate].
+   * Terminates the underlying [ptyProcess] with [TerminalProcessHolder.terminate].
    * It does nothing at a second call or when the process has already exited.
    *
    * @throws LocalTtyConnectorClosingException if failed to perform the closing activities.
@@ -91,7 +87,7 @@ class LocalTerminalTtyConnector internal constructor(
 
     if (!ptyProcess.isAlive) return@withContext
 
-    shellProcessHolder.terminate()
+    processHolder.terminate()
   }
 
   override fun resize(termSize: TermSize) {
@@ -115,13 +111,13 @@ class LocalTerminalTtyConnector internal constructor(
  */
 @ApiStatus.Internal
 @Throws(LocalTtyConnectorClosingException::class)
-suspend fun ShellProcessHolder.terminate(): Unit = withContext(Dispatchers.IO + NonCancellable) {
+suspend fun TerminalProcessHolder.terminate(): Unit = withContext(Dispatchers.IO + NonCancellable) {
   when {
     ptyProcess is UnixPtyProcess -> {
-      terminateLocalPosixProcess(shellEelProcess, ptyProcess)
+      terminateLocalPosixProcess(this@terminate, ptyProcess)
     }
     ptyProcess is IjentChildPtyProcessAdapter && isPosix -> {
-      terminateRemotePosixProcess(shellEelProcess)
+      terminateRemotePosixProcess(this@terminate)
     }
     else -> {
       if (ptyProcess is WinConPtyProcess && !ptyProcess.isBundledConPtyLibrary) {
@@ -132,7 +128,7 @@ suspend fun ShellProcessHolder.terminate(): Unit = withContext(Dispatchers.IO + 
   }
 }
 
-private suspend fun terminateLocalPosixProcess(process: ShellEelProcess, ptyProcess: UnixPtyProcess) {
+private suspend fun terminateLocalPosixProcess(process: TerminalProcessHolder, ptyProcess: UnixPtyProcess) {
   LOG.debug { "Sending SIGHUP to ${processInfo(process)}" }
 
   ptyProcess.hangup()
@@ -146,7 +142,7 @@ private suspend fun terminateLocalPosixProcess(process: ShellEelProcess, ptyProc
   }
 }
 
-private suspend fun terminateRemotePosixProcess(process: ShellEelProcess) {
+private suspend fun terminateRemotePosixProcess(process: TerminalProcessHolder) {
   check(process.eelApi.platform.isPosix) { "Thin function is expected to be called only for posix process, but was: $process" }
   val ptyProcess = process.ptyProcess
 
@@ -183,7 +179,7 @@ private suspend fun terminateRemotePosixProcess(process: ShellEelProcess) {
  *
  * See also [workaround discussion](https://github.com/microsoft/terminal/discussions/19030).
  */
-private fun ShellProcessHolder.sendInterruptToWinConPtyProcess() {
+private fun TerminalProcessHolder.sendInterruptToWinConPtyProcess() {
   val outputStream = ptyProcess.outputStream
   if (outputStream != null && ptyProcess.isAlive) {
     try {
@@ -208,7 +204,7 @@ private suspend fun Process.awaitExit(timeout: Duration): Int? {
   }
 }
 
-private fun processInfo(process: ShellEelProcess): String {
+private fun processInfo(process: TerminalProcessHolder): String {
   return "${process.ptyProcess::class.java.name}(${process.eelProcess.pid.value})"
 }
 
