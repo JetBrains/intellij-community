@@ -74,14 +74,14 @@ internal fun openEditorForFile(
         else if (value.editorWindow != null) {
           val editorWindow = findAppropriateWindow(value.editorWindow)
           if (editorWindow != null) {
-            manager.openFileBlocking(EditorOpenRequest(file, EditorTabActivation.FOCUS, editorWindow.tabPlace(), waitForAvailability = false))
+            manager.openBlocking(EditorOpenRequest(file, EditorTabActivation.FOCUS, editorWindow.tabPlace(), waitForAvailability = false))
           }
         }
         else {
           val settings = UISettings.getInstance().state
           val oldValue = settings.reuseNotModifiedTabs
           settings.reuseNotModifiedTabs = false
-          manager.openFileBlocking(EditorOpenRequest(file, EditorTabActivation.FOCUS, inputEventTabPlace(), reuseOpen = true, waitForAvailability = false))
+          manager.openBlocking(EditorOpenRequest(file, EditorTabActivation.FOCUS, inputEventTabPlace(), reuseOpen = true, waitForAvailability = false))
           if (LightEdit.owns(project)) {
             LightEditFeatureUsagesUtil.logFileOpen(project, file, OpenPlace.RecentFiles)
           }

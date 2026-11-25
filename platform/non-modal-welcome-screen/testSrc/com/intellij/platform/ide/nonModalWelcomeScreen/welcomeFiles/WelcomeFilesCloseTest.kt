@@ -36,6 +36,7 @@ import com.intellij.openapi.fileEditor.FileEditorOpenRequest
 import com.intellij.openapi.fileEditor.impl.EditorWindow
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
 import com.intellij.openapi.fileEditor.impl.tabActions.ALWAYS_SHOW_MODIFIED_MARKER
+import com.intellij.openapi.fileEditor.workspace.EditorClosePurpose
 import com.intellij.openapi.fileTypes.FileTypeManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ex.ProjectManagerEx
@@ -182,7 +183,7 @@ internal class WelcomeFilesCloseTest {
     val closedAll = withContext(Dispatchers.UiWithModelAccess) {
       val window = manager.currentWindow!!
       val filesToClose = listOf(discardedFile, cancelledFile, notAskedFile, regularFile)
-      manager.closeFilesWithChecks(filesToClose.map { Pair.create(window.getComposite(it)!!, window) })
+      window.closeTabs(filesToClose.map { window.getComposite(it)!! }, EditorClosePurpose.USER)
     }
 
     assertFalse(closedAll)
@@ -254,7 +255,7 @@ internal class WelcomeFilesCloseTest {
     LoggedErrorProcessor.executeWith(errorProcessor).use {
       withContext(Dispatchers.UiWithModelAccess) {
         val window = manager.currentWindow!!
-        manager.closeFilesWithChecks(listOf(failedFile, nextFile).map { Pair.create(window.getComposite(it)!!, window) })
+        window.closeTabs(listOf(failedFile, nextFile).map { window.getComposite(it)!! }, EditorClosePurpose.USER)
       }
 
       waitUntil("The save of the next file does not start", timeout = 5.seconds) {

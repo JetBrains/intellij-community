@@ -73,7 +73,7 @@ class FileEditorManagerActiveProjectTest {
   fun `an open with the focus makes the project active`(): Unit = timeoutRunBlocking {
     val file = createFile("focused.txt")
 
-    manager.openFile(EditorOpenRequest(file, EditorTabActivation.FOCUS))
+    manager.open(EditorOpenRequest(file, EditorTabActivation.FOCUS))
 
     assertSame(project, windowManager.getActiveProject(project), "The frame shows the project whose editor takes the focus")
   }
@@ -81,10 +81,10 @@ class FileEditorManagerActiveProjectTest {
   @Test
   fun `a second open of an open tab with the focus makes the project active again`(): Unit = timeoutRunBlocking {
     val file = createFile("reopened.txt")
-    manager.openFile(EditorOpenRequest(file, EditorTabActivation.FOCUS))
+    manager.open(EditorOpenRequest(file, EditorTabActivation.FOCUS))
     windowManager.setActiveProject(guest)
 
-    manager.openFile(EditorOpenRequest(file, EditorTabActivation.FOCUS))
+    manager.open(EditorOpenRequest(file, EditorTabActivation.FOCUS))
 
     assertSame(project, windowManager.getActiveProject(project), "The frame shows the project of the tab that takes the focus")
   }
@@ -93,7 +93,7 @@ class FileEditorManagerActiveProjectTest {
   fun `an open without the focus leaves the active project alone`(): Unit = timeoutRunBlocking {
     val file = createFile("background.txt")
 
-    manager.openFile(EditorOpenRequest(file, EditorTabActivation.SELECT))
+    manager.open(EditorOpenRequest(file, EditorTabActivation.SELECT))
 
     assertSame(guest, windowManager.getActiveProject(project), "A background open shows no other project")
   }

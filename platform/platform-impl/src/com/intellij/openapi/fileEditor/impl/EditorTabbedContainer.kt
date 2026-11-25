@@ -49,6 +49,7 @@ import com.intellij.openapi.fileEditor.FileEditorManagerListener
 import com.intellij.openapi.fileEditor.editorTabKey
 import com.intellij.openapi.fileEditor.history.IdeDocumentHistory
 import com.intellij.openapi.fileEditor.impl.tabActions.CloseTab
+import com.intellij.openapi.fileEditor.workspace.EditorClosePurpose
 import com.intellij.openapi.fileEditor.workspace.impl.EditorTabKeyImpl
 import com.intellij.openapi.options.advanced.AdvancedSettings
 import com.intellij.openapi.project.Project
@@ -563,7 +564,7 @@ internal class EditorTabbedContainerDragOutDelegate(private val window: EditorWi
       }
       val file = file!!
       file.putUserData(FileEditorManagerImpl.CLOSING_TO_REOPEN, true)
-      window.manager.closeFile(window = window, composite = source.composite, runChecks = false)
+      window.closeTabs(listOf(source.composite), EditorClosePurpose.PROGRAM)
     }
     session!!.process(event)
     if (!copy) {

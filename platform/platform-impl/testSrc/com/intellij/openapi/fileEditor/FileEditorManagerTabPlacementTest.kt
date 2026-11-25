@@ -81,7 +81,7 @@ class FileEditorManagerTabPlacementTest : FileEditorManagerTestBase() {
     openFiles(getXMLText())
     // note that foo.xml is pinned
     assertOpenFiles("foo.xml")
-    manager.openFileBlocking(EditorOpenRequest(getSourceFile("3.txt"), EditorTabActivation.FOCUS))
+    manager.openBlocking(EditorOpenRequest(getSourceFile("3.txt"), EditorTabActivation.FOCUS))
     // the limit is still 1, but a pinned flag prevents closing the tab, and the actual tab number may exceed the limit
     assertOpenFiles("foo.xml", "3.txt")
 

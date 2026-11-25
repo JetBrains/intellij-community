@@ -711,14 +711,14 @@ object Switcher : BaseSwitcherAction(null) {
                 else if (value.window != null) {
                   val editorWindow = findAppropriateWindow(value.window)
                   if (editorWindow != null) {
-                    manager.openFileBlocking(EditorOpenRequest(file, EditorTabActivation.FOCUS, editorWindow.tabPlace()))
+                    manager.openBlocking(EditorOpenRequest(file, EditorTabActivation.FOCUS, editorWindow.tabPlace()))
                   }
                 }
                 else {
                   val settings = UISettings.getInstance().state
                   val oldValue = settings.reuseNotModifiedTabs
                   settings.reuseNotModifiedTabs = false
-                  manager.openFileBlocking(EditorOpenRequest(file, EditorTabActivation.FOCUS, inputEventTabPlace(), reuseOpen = true))
+                  manager.openBlocking(EditorOpenRequest(file, EditorTabActivation.FOCUS, inputEventTabPlace(), reuseOpen = true))
                   if (LightEdit.owns(project)) {
                     LightEditFeatureUsagesUtil.logFileOpen(project, file, OpenPlace.RecentFiles)
                   }

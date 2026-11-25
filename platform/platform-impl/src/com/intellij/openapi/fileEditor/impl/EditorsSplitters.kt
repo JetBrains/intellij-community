@@ -1606,7 +1606,7 @@ open class EditorsSplitters internal constructor(
     val window = currentWindow ?: return null
     findRightSplitWindow(window)?.let { rightSplitWindow ->
       val windowRequest = request.copy(place = rightSplitWindow.tabPlace())
-      manager.openFileBlocking(windowRequest)
+      manager.openBlocking(windowRequest)
       return rightSplitWindow
     }
     return window.split(orientation = JSplitPane.HORIZONTAL_SPLIT,

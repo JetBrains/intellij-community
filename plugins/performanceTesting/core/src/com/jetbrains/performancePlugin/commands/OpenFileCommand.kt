@@ -97,7 +97,7 @@ class OpenFileCommand(text: String, line: Int) : PerformanceCommandCoroutineAdap
     }
 
     val fileEditor = (project.serviceAsync<FileEditorManager>() as FileEditorManagerEx)
-      .openFile(EditorOpenRequest(file, EditorTabActivation.FOCUS))
+      .open(EditorOpenRequest(file, EditorTabActivation.FOCUS))
 
     if (useWaitForCodeAnalysisCode(options)) {
       HighlightingTestUtil.waitForAnalysisWithNewApproach(project, spanRef, timeout, suppressErrors)

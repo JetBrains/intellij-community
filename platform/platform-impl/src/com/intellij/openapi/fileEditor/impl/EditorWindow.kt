@@ -25,6 +25,7 @@ import com.intellij.openapi.fileEditor.CompositeTabIconHolderCreator
 import com.intellij.openapi.fileEditor.FileEditorManagerKeys
 import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx
 import com.intellij.openapi.fileEditor.history.EditorHistoryManager
+import com.intellij.openapi.fileEditor.workspace.EditorClosePurpose
 import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
 import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
 import com.intellij.openapi.fileEditor.workspace.EditorTabPlace
@@ -112,6 +113,14 @@ class EditorWindow internal constructor(
           return UISettings.getInstance().editorTabLimit
         }
       }
+
+    /** The pre-close check: the tabs of [composites] that each [EditorTabPreCloseCheck] lets close. One dialog for all. */
+    @Internal
+    @RequiresEdt
+    @JvmStatic
+    fun closableTabs(composites: List<EditorComposite>): List<EditorComposite> {
+      return if (composites.isEmpty()) emptyList() else EditorTabPreCloseCheck.filterClosableTabs(composites)
+    }
   }
 
   @get:Internal
@@ -679,6 +688,55 @@ class EditorWindow internal constructor(
       request = EditorOpenRequest(file, EditorTabActivation.FOCUS, pin = info.pinned, waitForAvailability = false),
       index = info.index,
     )
+  }
+
+  /**
+   * Closes the tabs of [composites] in this window. With [EditorClosePurpose.USER] one pre-close check runs for the tabs,
+   * and a refused tab stays open. With [EditorClosePurpose.REOPEN] `CLOSING_TO_REOPEN` is on each file
+   * during the close. An empty window leaves its splitter, unless [keepEmptyWindow] is set. `false`: a check kept a tab.
+   *
+   * @param transferFocus whether the next selected tab takes the focus when the closed tab has it
+   */
+  @Internal
+  @RequiresEdt
+  @JvmOverloads
+  fun closeTabs(
+    composites: Collection<EditorComposite>,
+    purpose: EditorClosePurpose,
+    keepEmptyWindow: Boolean = false,
+    transferFocus: Boolean = true,
+  ): Boolean {
+    val shown = composites.filter { findTabByComposite(it) != null }
+    if (shown.isEmpty()) {
+      return true
+    }
+    val closable = (if (purpose == EditorClosePurpose.USER) closableTabs(shown) else shown).toHashSet()
+    if (closable.isEmpty()) {
+      return false
+    }
+    val closableFiles = shown.filter { it in closable }.mapTo(LinkedHashSet()) { it.file }
+    val reopen = purpose == EditorClosePurpose.REOPEN
+    if (reopen) {
+      for (file in closableFiles) {
+        file.putUserData(FileEditorManagerKeys.CLOSING_TO_REOPEN, true)
+      }
+    }
+    try {
+      for (composite in shown) {
+        // a close of an earlier tab can close this tab too
+        if (composite in closable && findTabByComposite(composite) != null) {
+          closeFile(file = composite.file, composite = composite, disposeIfNeeded = !keepEmptyWindow, transferFocus = transferFocus)
+        }
+      }
+    }
+    finally {
+      if (reopen) {
+        for (file in closableFiles) {
+          file.putUserData(FileEditorManagerKeys.CLOSING_TO_REOPEN, null)
+        }
+      }
+    }
+    return closable.size == shown.toSet().size
   }
 
   /**

@@ -90,15 +90,17 @@ import com.intellij.openapi.fileEditor.history.EditorHistoryManager
 import com.intellij.openapi.fileEditor.impl.text.AsyncEditorLoader
 import com.intellij.openapi.fileEditor.impl.text.TEXT_EDITOR_PROVIDER_TYPE_ID
 import com.intellij.openapi.fileEditor.impl.text.TextEditorProvider
+import com.intellij.openapi.fileEditor.workspace.EditorClosePurpose
+import com.intellij.openapi.fileEditor.workspace.EditorCloseRequest
 import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
 import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
 import com.intellij.openapi.fileEditor.workspace.EditorTabPlace
 import com.intellij.openapi.fileEditor.workspace.EditorTabPreview
 import com.intellij.openapi.fileEditor.workspace.EditorWindowTabPlace
-import com.intellij.openapi.fileEditor.workspace.ProjectFileEditorManager
 import com.intellij.openapi.fileEditor.workspace.compositeScopeFor
 import com.intellij.openapi.fileEditor.workspace.impl.EditorTabPresentation
 import com.intellij.openapi.fileEditor.workspace.impl.EditorTabSelectionEvent
+import com.intellij.openapi.fileEditor.workspace.impl.EditorTabUiListener
 import com.intellij.openapi.fileEditor.workspace.impl.createEditorsSplitters
 import com.intellij.openapi.fileEditor.workspace.impl.registerEditorDockFactory
 import com.intellij.openapi.fileEditor.workspace.inputEventTabPlace
@@ -150,6 +152,7 @@ import com.intellij.platform.util.coroutines.childScope
 import com.intellij.platform.util.coroutines.flow.zipWithNext
 import com.intellij.platform.util.progress.ProgressPipe
 import com.intellij.pom.Navigatable
+import com.intellij.ui.DeferredIconImpl
 import com.intellij.ui.docking.DockContainer
 import com.intellij.ui.docking.DockManager
 import com.intellij.ui.docking.impl.DockManagerImpl
@@ -161,6 +164,7 @@ import com.intellij.util.ObjectUtils
 import com.intellij.util.StartupUiGate
 import com.intellij.util.application
 import com.intellij.util.concurrency.ThreadingAssertions
+import com.intellij.util.concurrency.annotations.RequiresBlockingContext
 import com.intellij.util.concurrency.annotations.RequiresEdt
 import com.intellij.util.concurrency.annotations.RequiresReadLock
 import com.intellij.util.containers.SmartHashSet
@@ -241,7 +245,7 @@ private val TECH_AWARE_PROVIDERS = TechnologyAwareExtensionPointName(FileEditorP
 open class FileEditorManagerImpl(
   override val project: Project,
   @JvmField protected val coroutineScope: CoroutineScope,
-) : FileEditorManagerEx(), ProjectFileEditorManager, PersistentStateComponent<Element>, Disposable {
+) : FileEditorManagerEx(), PersistentStateComponent<Element>, Disposable {
   /**
    * A change of the providers applicable to the open files: the techs of the project changed, see [com.intellij.openapi.extensions.TechnologyFilter], a plugin got loaded
    * or unloaded, the roots changed, an open file got renamed, or the dumb mode ended. The editors of the open files follow it, see
@@ -250,6 +254,59 @@ open class FileEditorManagerImpl(
    */
   private val providersChanged = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_LATEST)
   private val providersChangedEventCount = AtomicInteger()
+
+  /** The listener of the tab UI events of this project. The workspace manager reads it from the manager of the project. */
+  internal val tabUiListener: EditorTabUiListener = object : EditorTabUiListener {
+    @RequiresEdt(generateAssertion = false /* IJPL-115548 */)
+    override fun beforeTabClosed(composite: EditorComposite) {
+      openFileSetModificationCount.increment()
+      WriteIntentReadAction.run {
+        project.messageBus.syncPublisher(FileEditorManagerListener.Before.FILE_EDITOR_MANAGER)
+          .beforeFileClosed(this@FileEditorManagerImpl, composite.file)
+      }
+    }
+
+    @RequiresEdt(generateAssertion = false /* IJPL-115548 */)
+    override fun compositeReleased(composite: EditorComposite) {
+      if (!ClientId.isCurrentlyUnderLocalId) {
+        clientFileEditorManager?.removeComposite(composite)
+        return
+      }
+
+      openedCompositeEntries.removeIf { it.composite == composite }
+      composite.selectedEditorWithProvider.value?.fileEditor?.deselectNotify()
+      splitters.onDisposeComposite(composite)
+
+      for ((fileEditor, provider) in composite.allEditorsWithProviders.asReversed()) {
+        fileEditor.removePropertyChangeListener(editorPropertyChangeListener)
+        provider.disposeEditor(fileEditor)
+      }
+      Disposer.dispose(composite)
+    }
+
+    @RequiresEdt(generateAssertion = false /* IJPL-115548 */)
+    override fun tabClosed(composite: EditorComposite) {
+      if (!project.isDisposed) {
+        project.messageBus.syncPublisher(FileEditorManagerListener.FILE_EDITOR_MANAGER).fileClosed(this@FileEditorManagerImpl, composite.file)
+      }
+    }
+
+    @RequiresEdt
+    override fun tabPinStateChanged(composite: EditorComposite) {
+      project.messageBus.syncPublisher(FileEditorManagerListener.FILE_EDITOR_MANAGER)
+        .filePinStateChanged(this@FileEditorManagerImpl, composite.file)
+    }
+
+    override suspend fun selectionChanged(event: EditorTabSelectionEvent) {
+      withContext(Dispatchers.EDT) {
+        project.messageBus.syncPublisher(FileEditorManagerListener.FILE_EDITOR_MANAGER).selectionChanged(FileEditorManagerEvent(
+          manager = this@FileEditorManagerImpl,
+          oldEditorWithProvider = event.oldEditorWithProvider,
+          newEditorWithProvider = event.newEditorWithProvider,
+        ))
+      }
+    }
+  }
 
   @ApiStatus.Internal
   enum class OpenMode {
@@ -1062,8 +1119,8 @@ open class FileEditorManagerImpl(
   fun closeUnusedPhantomComposite(composite: EditorComposite) {
     require(!composite.isDisposed())
     require(windows.none { it.composites().any { it == composite } })
-    beforeTabClosed(composite)
-    disposeComposite(composite)
+    countAndPublishBeforeClose(composite)
+    releaseComposite(composite)
     WriteIntentReadAction.run {
       project.messageBus.syncPublisher(FileEditorManagerListener.FILE_EDITOR_MANAGER)
         .fileClosed(this, composite.file)
@@ -1116,10 +1173,6 @@ open class FileEditorManagerImpl(
   final override fun isFileOpenWithRemotes(file: VirtualFile): Boolean {
     return isFileOpen(file) || allClientFileEditorManagers.any { it.isFileOpen(file) }
   }
-
-  override suspend fun openFile(request: EditorOpenRequest): FileEditorComposite = open(request)
-
-  override fun openFileBlocking(request: EditorOpenRequest): FileEditorComposite = openBlocking(request)
 
   override fun openBlocking(request: EditorOpenRequest): FileEditorComposite = openInBlockingContext(request)
 
@@ -1310,7 +1363,7 @@ open class FileEditorManagerImpl(
               withContext(Dispatchers.EDT) {
                 val window = windows.firstOrNull { it.getComposite(composite.file) === composite }
                 if (window != null && !window.isDisposed) {
-                  closeFile(window = window, composite = composite, runChecks = false)
+                  window.closeTabs(listOf(composite), EditorClosePurpose.UNAVAILABLE)
                 }
               }
               return FileEditorComposite.EMPTY
@@ -1342,7 +1395,7 @@ open class FileEditorManagerImpl(
         composite.waitForAvailable()
         if (composite.providerSequence.none()) {
           withContext(Dispatchers.EDT) {
-            closeFile(window = window, composite = composite, runChecks = false)
+            window.closeTabs(listOf(composite), EditorClosePurpose.UNAVAILABLE)
           }
           return FileEditorComposite.EMPTY
         }
@@ -1458,7 +1511,7 @@ open class FileEditorManagerImpl(
 
   @JvmOverloads
   fun openFileInNewWindow(file: VirtualFile, reuseOpen: Boolean = false): Pair<Array<FileEditor>, Array<FileEditorProvider>> {
-    return openFileBlocking(EditorOpenRequest(
+    return openBlocking(EditorOpenRequest(
       file = file,
       activation = EditorTabActivation.FOCUS,
       place = EditorTabPlace.NewWindow(singleEditor = false),
@@ -1532,7 +1585,7 @@ open class FileEditorManagerImpl(
   @Deprecated("Use public API.", level = DeprecationLevel.ERROR)
   fun openFileImpl2(window: EditorWindow, file: VirtualFile, focusEditor: Boolean): Pair<Array<FileEditor>, Array<FileEditorProvider>> {
     val activation = if (focusEditor) EditorTabActivation.FOCUS else EditorTabActivation.SELECT
-    return openFileBlocking(EditorOpenRequest(file, activation, window.tabPlace())).retrofit()
+    return openBlocking(EditorOpenRequest(file, activation, window.tabPlace())).retrofit()
   }
 
   /** Opens the tab of [request] in [window], at [index]. `-1`: the window chooses the index. It does not wait for the editors. */
@@ -1618,7 +1671,7 @@ open class FileEditorManagerImpl(
         if (request.waitForAvailability) {
           blockingWaitForCompositeFileOpen(composite)
           if (composite.providerSequence.none()) {
-            closeFile(window = window, composite = composite, runChecks = false)
+            window.closeTabs(listOf(composite), EditorClosePurpose.UNAVAILABLE)
             return FileEditorComposite.EMPTY
           }
         }
@@ -1638,7 +1691,7 @@ open class FileEditorManagerImpl(
             composite.waitForAvailable()
             if (composite.providerSequence.none()) {
               withContext(Dispatchers.EDT) {
-                closeFile(window = window, composite = composite, runChecks = false)
+                window.closeTabs(listOf(composite), EditorClosePurpose.UNAVAILABLE)
               }
               return@runBlockingCancellable FileEditorComposite.EMPTY
             }
@@ -1652,7 +1705,7 @@ open class FileEditorManagerImpl(
     }
   }
 
-  private fun scheduleCloseIfEmpty(
+  internal fun scheduleCloseIfEmpty(
     window: EditorWindow,
     composite: EditorComposite,
   ) {
@@ -1663,7 +1716,7 @@ open class FileEditorManagerImpl(
         LOG.warn("Composite is closed because empty (composite=$composite)")
         withContext(Dispatchers.EDT) {
           if (composite.providerSequence.none()) {
-            closeFile(window = window, composite = composite, runChecks = false)
+            window.closeTabs(listOf(composite), EditorClosePurpose.UNAVAILABLE)
           }
         }
       }
@@ -1741,7 +1794,7 @@ open class FileEditorManagerImpl(
       if (!mounted && documentPreparation != null) {
         try {
           if (window.getComposite(file) === composite) {
-            closeFile(window = window, composite = composite, runChecks = false)
+            window.closeTabs(listOf(composite), EditorClosePurpose.PROGRAM)
           }
         }
         finally {
@@ -1858,7 +1911,7 @@ open class FileEditorManagerImpl(
    * @param startupProgress when not null, the model is prepared before the composite collects it, and the preparation reports to
    * this pipe; when null, the model is built only when the composite collects it
    */
-  override fun createEditorCompositeModelOnStartup(
+  internal fun createEditorCompositeModelOnStartup(
     compositeCoroutineScope: CoroutineScope,
     fileProvider: suspend () -> VirtualFile,
     fileEntry: FileEntry?,
@@ -1895,8 +1948,7 @@ open class FileEditorManagerImpl(
   }
 
   @RequiresEdt
-  @ApiStatus.Internal
-  override fun createCompositeInstance(
+  internal fun createCompositeInstance(
     file: VirtualFile,
     model: Flow<EditorCompositeModel>,
     coroutineScope: CoroutineScope,
@@ -1996,7 +2048,7 @@ open class FileEditorManagerImpl(
   private fun openEditorImpl(descriptor: FileEditorNavigatable, focusEditor: Boolean): kotlin.Pair<List<FileEditor>, FileEditor?> {
     val effectiveDescriptor = runReadActionBlocking { normalizeFileEditorDescriptor(descriptor) }
     val file = effectiveDescriptor.file
-    val composite: FileEditorComposite = openFileBlocking(EditorOpenRequest(
+    val composite: FileEditorComposite = openBlocking(EditorOpenRequest(
       file = file,
       activation = if (focusEditor) EditorTabActivation.FOCUS else EditorTabActivation.SELECT,
       place = inputEventTabPlace(),
@@ -2097,6 +2149,14 @@ open class FileEditorManagerImpl(
     }
     return openedComposites.any { it.file == file }
   }
+
+  override val openComposites: List<EditorComposite>
+    get() {
+      if (!ClientId.isCurrentlyUnderLocalId) {
+        return clientFileEditorManager?.getAllComposites() ?: emptyList()
+      }
+      return openedComposites.toList()
+    }
 
   override val openFiles: Array<VirtualFile>
     get() = VfsUtilCore.toVirtualFileArray(openedFiles)
@@ -2360,7 +2420,7 @@ open class FileEditorManagerImpl(
     this.state.set(splitterState?.let { LoadedEditorState(splitterState = it, element = state) })
   }
 
-  open fun getComposite(editor: FileEditor): EditorComposite? {
+  override fun getComposite(editor: FileEditor): EditorComposite? {
     return openedComposites.lastOrNull { it.containsFileEditor(editor) }
            ?: allClientFileEditorManagers.firstNotNullOfOrNull { it.getComposite(editor) }
   }
@@ -2625,7 +2685,7 @@ open class FileEditorManagerImpl(
             continue
           }
 
-          val openResult = fileEditorManager.openFileBlocking(EditorOpenRequest(
+          val openResult = fileEditorManager.openBlocking(EditorOpenRequest(
             file = newFile,
             activation = if (composite === selected) EditorTabActivation.FOCUS else EditorTabActivation.SELECT,
             place = window.tabPlace(index),
@@ -2638,7 +2698,7 @@ open class FileEditorManagerImpl(
               openedEditor.scrollingModel.scrollToCaret(ScrollType.CENTER)
             }
           }
-          fileEditorManager.closeFile(window = window, composite = composite, runChecks = false)
+          window.closeTabs(listOf(composite), EditorClosePurpose.PROGRAM)
         }
       }
     }
@@ -2696,7 +2756,7 @@ open class FileEditorManagerImpl(
   }
 
   @RequiresEdt
-  private fun closeAllFiles(repaint: Boolean) {
+  internal fun closeAllFiles(repaint: Boolean) {
     openFileSetModificationCount.increment()
     val splitters = getActiveSplitterSync()
     if (repaint) {
@@ -2837,7 +2897,7 @@ open class FileEditorManagerImpl(
       withContext(NonCancellable + Dispatchers.EDT) {
         for (composite in createdComposites) {
           if (!composite.isDisposeStarted) {
-            disposeComposite(composite)
+            releaseComposite(composite)
           }
         }
       }
@@ -2913,51 +2973,99 @@ open class FileEditorManagerImpl(
     }
   }
 
+  override suspend fun close(request: EditorCloseRequest): Boolean {
+    return withContext(Dispatchers.EDT) {
+      closeInEdt(request)
+    }
+  }
+
+  @RequiresBlockingContext
+  override fun closeBlocking(request: EditorCloseRequest): Boolean {
+    if (!EDT.isCurrentThreadEdt()) {
+      return runBlockingCancellable { close(request) }
+    }
+    return closeInEdt(request)
+  }
+
+  /** Closes the tabs of this project that [request] names. `false`: a pre-close check kept a tab. */
   @RequiresEdt
-  override fun createComposite(request: EditorOpenRequest, window: EditorWindow): EditorComposite? {
-    return createCompositeAndModel(
-      file = request.file,
-      window = window,
-      fileEntry = request.fileEntry,
-      source = request.hint,
-    )
-  }
+  private fun closeInEdt(request: EditorCloseRequest): Boolean {
+    val requested = when (request) {
+      is EditorCloseRequest.File -> {
+        closeFile(file = request.file, moveFocus = request.moveFocus, closeAllCopies = true)
+        return true
+      }
+      is EditorCloseRequest.All -> {
+        if (request.purpose == EditorClosePurpose.PROJECT_CLOSED) {
+          closeAllFiles(repaint = false)
+        }
+        else {
+          closeOpenedEditors()
+        }
+        return true
+      }
+      is EditorCloseRequest.Composites -> request.composites
+    }
 
-  @RequiresEdt(generateAssertion = false /* IJPL-115548 */)
-  override fun beforeTabClosed(composite: EditorComposite) {
-    WriteIntentReadAction.run {
-      project.messageBus.syncPublisher(FileEditorManagerListener.Before.FILE_EDITOR_MANAGER)
-        .beforeFileClosed(this, composite.file)
+    val tabs = requested.flatMap { composite ->
+      windows.filter { it.findTabByComposite(composite) != null }.map { composite to it }
+    }
+    val ownTabs = tabs.filter { it.first.project === project }
+    val files = ownTabs.mapTo(LinkedHashSet()) { it.first.file }
+    val reopen = request.purpose == EditorClosePurpose.REOPEN
+    if (reopen) {
+      for (each in files) {
+        each.putUserData(FileEditorManagerKeys.CLOSING_TO_REOPEN, true)
+      }
+    }
+    try {
+      if (request.purpose == EditorClosePurpose.USER) {
+        return closeFilesWithChecks(ownTabs.map { Pair.create(it.first, it.second) })
+      }
+      for ((composite, window) in ownTabs) {
+        closeFile(window = window, composite = composite, runChecks = false)
+      }
+      return true
+    }
+    finally {
+      if (reopen) {
+        for (each in files) {
+          each.putUserData(FileEditorManagerKeys.CLOSING_TO_REOPEN, null)
+        }
+      }
     }
   }
 
-  @RequiresEdt(generateAssertion = false /* IJPL-115548 */)
-  override fun tabClosed(composite: EditorComposite) {
-    if (!project.isDisposed) {
-      project.messageBus.syncPublisher(FileEditorManagerListener.FILE_EDITOR_MANAGER).fileClosed(this, composite.file)
-    }
+  override suspend fun closeEditorTabs(file: VirtualFile) {
+    close(EditorCloseRequest.File(file, EditorClosePurpose.PROGRAM))
   }
 
+  /** Opens the tab of [request] in the window of its place, or in the window of the default open mode. No wait. */
   @RequiresEdt
-  override fun tabPinStateChanged(composite: EditorComposite) {
-    project.messageBus.syncPublisher(FileEditorManagerListener.FILE_EDITOR_MANAGER).filePinStateChanged(this, composite.file)
+  internal fun openTabInEdt(request: EditorOpenRequest): kotlin.Pair<EditorWindow, EditorComposite>? {
+    val windowPlace = request.liveWindowPlace()
+    val target = windowPlace?.window ?: getWindowToOpen(request)
+    val composite = runBulkTabChangeInEdt(target.owner) {
+      doOpenInEdt(
+        window = target,
+        file = request.file,
+        fileEntry = request.fileEntry,
+        request = request,
+        index = windowPlace?.index ?: -1,
+      )
+    } ?: return null
+    return target to composite
   }
 
-  override suspend fun workspaceSelectionChanged(event: EditorTabSelectionEvent) {
-    withContext(Dispatchers.EDT) {
-      project.messageBus.syncPublisher(FileEditorManagerListener.FILE_EDITOR_MANAGER).selectionChanged(FileEditorManagerEvent(
-        manager = this@FileEditorManagerImpl,
-        oldEditorWithProvider = event.oldEditorWithProvider,
-        newEditorWithProvider = event.newEditorWithProvider,
-      ))
-    }
-  }
-
-  override suspend fun computeTabPresentation(composite: EditorComposite): EditorTabPresentation {
+  /** The presentation of the tab of [composite]. [awaitIcon]: the icon is evaluated, so a new tab shows no placeholder icon. */
+  internal suspend fun computeTabPresentation(composite: EditorComposite, awaitIcon: Boolean = false): EditorTabPresentation {
     val file = composite.file
     val title = EditorTabPresentationUtil.getEditorTabTitleAsync(project, file)
     val baseIcon = readAction {
       IconUtil.computeFileIcon(file = file, flags = Iconable.ICON_FLAG_READ_STATUS, project = project)
+    }
+    if (awaitIcon && baseIcon is DeferredIconImpl<*>) {
+      baseIcon.awaitEvaluation()
     }
     val backgroundColor = readAction {
       EditorTabPresentationUtil.getEditorTabBackgroundColor(project, file)
@@ -3185,7 +3293,7 @@ private fun reopenVirtualFileInEditor(
   if (isSingletonEditor) {
     window.closeFile(oldFile)
     // the close disposes the singleton window, so the new tab gets a new window
-    editorManager.openFileBlocking(
+    editorManager.openBlocking(
       EditorOpenRequest(
         newFile, activation, EditorTabPlace.NewWindow(singleEditor = true), pin = pinned
       )
@@ -3194,7 +3302,7 @@ private fun reopenVirtualFileInEditor(
   else if (oldFile == newFile) {
     val index = window.files().indexOf(oldFile)
     window.closeFile(oldFile, disposeIfNeeded = false)
-    editorManager.openFileBlocking(EditorOpenRequest(newFile, activation, window.tabPlace(index), pin = pinned))
+    editorManager.openBlocking(EditorOpenRequest(newFile, activation, window.tabPlace(index), pin = pinned))
   }
   else {
     var index = -1
@@ -3202,7 +3310,7 @@ private fun reopenVirtualFileInEditor(
       index = window.files().indexOf(oldFile)
       window.closeFile(oldFile, disposeIfNeeded = false)
     }
-    val composite = editorManager.openFileBlocking(EditorOpenRequest(newFile, activation, window.tabPlace(index), pin = pinned))
+    val composite = editorManager.openBlocking(EditorOpenRequest(newFile, activation, window.tabPlace(index), pin = pinned))
     if (composite.allEditors.any { it.file == newFile } && !fullReplacement) {
       window.closeFile(oldFile)
     }

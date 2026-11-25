@@ -50,7 +50,7 @@ internal class ToolWindowEditorTabTransferController(private val project: Projec
     val place = window?.takeIf { !it.isDisposed }?.tabPlace() ?: inputEventTabPlace()
     // The open waits for the editors, so the `isFileOpen` check below sees the final result and does not race an asynchronous open.
     val request = EditorOpenRequest(file, EditorTabActivation.FOCUS, place)
-    FileEditorManagerEx.getInstanceEx(project).openFileBlocking(request)
+    FileEditorManagerEx.getInstanceEx(project).openBlocking(request)
 
     // Restore the content to the tool window if opening the editor tab failed. This is unexpected, but still possible.
     if (!FileEditorManager.getInstance(project).isFileOpen(file)) {

@@ -153,7 +153,7 @@ internal class StructuralChangesPreviewHighlighterTest {
       val (_, markup) = withContext(Dispatchers.EDT) {
         highlight(fixture).also { (handle, _) -> Disposer.register(handle) { cleared.complete(Unit) } }
       }
-      fixture.manager.openFile(
+      fixture.manager.open(
         EditorOpenRequest(
           LightVirtualFile("other.txt", "other"), EditorTabActivation.SELECT
         )
@@ -204,7 +204,7 @@ internal class StructuralChangesPreviewHighlighterTest {
     val file = LightVirtualFile("selected.txt", "before selected after")
     try {
       val tabPreview = if (preview) EditorTabPreview.FORCED_PREVIEW else EditorTabPreview.SETTINGS
-      val composite = manager.openFile(
+      val composite = manager.open(
         EditorOpenRequest(
           file, EditorTabActivation.SELECT, preview = tabPreview
         )

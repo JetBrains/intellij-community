@@ -33,7 +33,7 @@ internal class TerminalInEditorSupport : ToolWindowInEditorSupport {
     try {
       val manager = editorWindow.manager
       val place = editorWindow.takeIf { !it.isDisposed }?.tabPlace() ?: inputEventTabPlace()
-      manager.openFileBlocking(EditorOpenRequest(file, EditorTabActivation.FOCUS, place))
+      manager.openBlocking(EditorOpenRequest(file, EditorTabActivation.FOCUS, place))
     }
     finally {
       file.putUserData(FileEditorManagerKeys.CLOSING_TO_REOPEN, null)

@@ -43,7 +43,7 @@ class OpenEditorCommand(text: String, line: Int) : PlaybackCommandCoroutineAdapt
         ProjectUtil.focusProjectWindow(project, stealFocusIfAppInactive = true)
       }
       measureOpen(path) {
-        manager.openFile(EditorOpenRequest(file, EditorTabActivation.FOCUS))
+        manager.open(EditorOpenRequest(file, EditorTabActivation.FOCUS))
       }
     }
 

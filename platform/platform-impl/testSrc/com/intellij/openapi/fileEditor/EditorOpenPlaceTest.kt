@@ -263,10 +263,10 @@ class EditorOpenPlaceTest : FileEditorManagerTestBase() {
 
   private suspend fun open(form: OpenForm, request: EditorOpenRequest): FileEditorComposite {
     val composite = when (form) {
-      OpenForm.OPEN -> manager.openFile(request)
-      OpenForm.OPEN_NO_WAIT -> manager.openFile(request.copy(waitForAvailability = false))
-      OpenForm.OPEN_BLOCKING -> manager.openFileBlocking(request)
-      OpenForm.OPEN_BLOCKING_NO_WAIT -> manager.openFileBlocking(
+      OpenForm.OPEN -> manager.open(request)
+      OpenForm.OPEN_NO_WAIT -> manager.open(request.copy(waitForAvailability = false))
+      OpenForm.OPEN_BLOCKING -> manager.openBlocking(request)
+      OpenForm.OPEN_BLOCKING_NO_WAIT -> manager.openBlocking(
         request.copy(
           waitForAvailability = false
         )
@@ -292,7 +292,7 @@ class EditorOpenPlaceTest : FileEditorManagerTestBase() {
     val first = currentWindow()
     manager.createSplitter(SwingConstants.VERTICAL, first)
     val second = assertThatNotNull(manager.getNextWindow(first))
-    manager.openFileBlocking(EditorOpenRequest(getSourceFile("2.txt"), EditorTabActivation.FOCUS, second.tabPlace()))
+    manager.openBlocking(EditorOpenRequest(getSourceFile("2.txt"), EditorTabActivation.FOCUS, second.tabPlace()))
     manager.closeFile(file, second)
     assertThat(currentWindow()).isSameAs(second)
     assertThat(first.fileList).containsExactly(file)

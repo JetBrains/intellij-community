@@ -65,7 +65,7 @@ class VcsEditorTabFilesManager :
       place = if (shouldOpenInNewWindow) EditorTabPlace.NewWindow(singleEditor = true) else EditorTabPlace.Default,
       reuseOpen = true,
     )
-    return editorManager.openFileBlocking(request).allEditors
+    return editorManager.openBlocking(request).allEditors
   }
 
   override fun dispose() {}

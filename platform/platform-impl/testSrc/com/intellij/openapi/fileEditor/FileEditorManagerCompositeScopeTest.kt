@@ -83,7 +83,7 @@ class FileEditorManagerCompositeScopeTest : FileEditorManagerTestBase() {
       withContext(Dispatchers.EDT) {
         assertThat(manager.getComposite(selectedFile)?.isRestoredOnStartup).isTrue()
       }
-      manager.openFile(EditorOpenRequest(opened, EditorTabActivation.SELECT))
+      manager.open(EditorOpenRequest(opened, EditorTabActivation.SELECT))
       withContext(Dispatchers.EDT) {
         assertThat(manager.getComposite(opened)?.isRestoredOnStartup).isFalse()
       }

@@ -161,7 +161,7 @@ internal class EditorCompositeInitializationTest {
     )
 
     val result = runCatching {
-      manager.openFile(
+      manager.open(
         EditorOpenRequest(
           file, EditorTabActivation.SELECT
         )

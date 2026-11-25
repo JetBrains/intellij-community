@@ -78,7 +78,7 @@ final class OpenHtmlInEmbeddedBrowserAction extends DumbAwareAction {
           }
           else {
             FileEditorManagerEx.getInstanceEx(project)
-              .openFileBlocking(EditorOpenRequests.of(file, EditorTabActivation.SELECT, EditorTabPlaces.inputEventTabPlace(), true));
+              .openBlocking(EditorOpenRequests.of(file, EditorTabActivation.SELECT, EditorTabPlaces.inputEventTabPlace(), true));
           }
         });
       }

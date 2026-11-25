@@ -260,7 +260,7 @@ internal class WorkspaceDocumentHistoryTest {
   }
 
   private inner class RecordingEditorManager(private val opens: MutableList<VirtualFile>) : Mock.MyFileEditorManager() {
-    override fun openFileBlocking(request: EditorOpenRequest): FileEditorComposite {
+    override fun openBlocking(request: EditorOpenRequest): FileEditorComposite {
       opens.add(request.file)
       return FileEditorComposite.fromPair(Pair(arrayOf<FileEditor>(editor), arrayOf<FileEditorProvider>(provider)))
     }

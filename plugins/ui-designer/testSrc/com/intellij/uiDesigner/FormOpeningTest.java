@@ -59,7 +59,7 @@ public class FormOpeningTest {
     FileEditorManagerEx editorManager = managerFixture.get();
     VirtualFile file = myFixture.copyFileToProject("TestBorder.form");
     GuiEditor editorComponent = DumbModeTestUtils.computeInDumbModeSynchronously(project, () -> EdtTestUtil.runInEdtAndGet(() -> {
-      List<FileEditor> editors = editorManager.openFileBlocking(
+      List<FileEditor> editors = editorManager.openBlocking(
         EditorOpenRequests.of(
           file, EditorTabActivation.FOCUS
         )

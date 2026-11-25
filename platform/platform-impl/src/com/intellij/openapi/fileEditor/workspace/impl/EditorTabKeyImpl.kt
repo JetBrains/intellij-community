@@ -7,6 +7,7 @@ import com.intellij.openapi.actionSystem.DataSink
 import com.intellij.openapi.fileEditor.EditorTabKey
 import com.intellij.openapi.fileEditor.impl.EditorComposite
 import com.intellij.openapi.fileEditor.impl.EditorWindow
+import com.intellij.openapi.fileEditor.workspace.EditorClosePurpose
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.ui.awt.RelativePoint
 
@@ -25,7 +26,7 @@ internal class EditorTabKeyImpl(
     get() = composite.isPreview
 
   override fun close() {
-    window.manager.closeFileWithChecks(composite.file, window)
+    window.closeTabs(listOf(composite), EditorClosePurpose.USER)
   }
 
   override fun showFinder(point: RelativePoint) {

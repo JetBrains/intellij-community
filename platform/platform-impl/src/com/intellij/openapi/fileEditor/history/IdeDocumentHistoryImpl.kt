@@ -190,7 +190,7 @@ open class IdeDocumentHistoryImpl @ApiStatus.Internal @VisibleForTesting constru
     val editorManager = getFileEditorManager() ?: return
     val openMode = info.getOpenMode()
     val window = if (openMode != FileEditorManagerImpl.OpenMode.NEW_WINDOW) info.window else null
-    val editorsWithProviders = editorManager.openFileBlocking(EditorOpenRequest(
+    val editorsWithProviders = editorManager.openBlocking(EditorOpenRequest(
       file = info.file,
       activation = if (requestFocus) EditorTabActivation.FOCUS else EditorTabActivation.SELECT,
       place = window?.takeUnless { it.isDisposed }?.tabPlace() ?: openMode?.toTabPlace() ?: inputEventTabPlace(),

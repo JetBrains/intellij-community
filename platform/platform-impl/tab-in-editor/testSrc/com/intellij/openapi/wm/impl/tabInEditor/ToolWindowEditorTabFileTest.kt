@@ -191,7 +191,7 @@ class ToolWindowEditorTabFileTest {
       Triple(file, window, requireNotNull(window.getComposite(file)))
     }
 
-    val result = manager.openFile(
+    val result = manager.open(
       EditorOpenRequest(
         file, EditorTabActivation.FOCUS, EditorTabPlace.RightSplit
       )

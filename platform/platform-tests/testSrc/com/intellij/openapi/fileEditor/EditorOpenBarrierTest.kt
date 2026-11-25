@@ -524,7 +524,7 @@ class EditorOpenBarrierTest {
     // a window must exist before the non-waiting open below
     manager.openFile(createFile("2.txt"), false)
     val window = checkNotNull(manager.currentWindow)
-    manager.openFileBlocking(EditorOpenRequest(file, EditorTabActivation.SELECT, window.tabPlace(), waitForAvailability = false))
+    manager.openBlocking(EditorOpenRequest(file, EditorTabActivation.SELECT, window.tabPlace(), waitForAvailability = false))
 
     creationStarted.await()
     assertThat(EditorOpenTracker.getInstance(project).pendingEditorOpen().isCompleted).isFalse()

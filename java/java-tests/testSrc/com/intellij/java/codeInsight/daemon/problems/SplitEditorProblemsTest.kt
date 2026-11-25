@@ -127,7 +127,7 @@ internal class SplitEditorProblemsTest {
       editorManager.createSplitter(SwingConstants.HORIZONTAL, currentWindow)
       val nextWindow = editorManager.getNextWindow(currentWindow)!!
       val childFile = childClass.containingFile.virtualFile
-      editorManager.openFileBlocking(EditorOpenRequest(childFile, EditorTabActivation.SELECT, nextWindow.tabPlace())).allEditors.first()
+      editorManager.openBlocking(EditorOpenRequest(childFile, EditorTabActivation.SELECT, nextWindow.tabPlace())).allEditors.first()
     }
 
     // rename parent, check for errors

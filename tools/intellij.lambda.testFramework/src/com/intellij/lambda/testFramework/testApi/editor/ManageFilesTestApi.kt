@@ -150,7 +150,7 @@ suspend fun openFileAndWaitEditorSelected(
   expectedEditorName: String? = null,
   timeout: Duration = 20.seconds,
 ): FileEditor {
-  FileEditorManagerEx.getInstanceEx(project).openFile(
+  FileEditorManagerEx.getInstanceEx(project).open(
     EditorOpenRequest(
       file, EditorTabActivation.FOCUS
     )

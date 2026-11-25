@@ -518,7 +518,7 @@ private suspend fun openFile(
   }
   // the manager selects a file without an available right split in its window
   val modePlace = if (options.openInRightSplit) EditorTabPlace.RightSplit else EditorTabPlace.Default
-  val composite = fileEditorManager.openFile(EditorOpenRequest(
+  val composite = fileEditorManager.open(EditorOpenRequest(
     file = file,
     activation = activation,
     place = targetWindow?.tabPlace() ?: modePlace,

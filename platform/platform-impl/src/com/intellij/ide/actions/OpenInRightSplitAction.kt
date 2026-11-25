@@ -126,7 +126,7 @@ class OpenInRightSplitAction : AnAction(), DumbAware, ActionRemoteBehaviorSpecif
 
       val editorWindow = fileEditorManager.splitters.openInRightSplit(file, requestFocus)
       if (editorWindow == null) {
-        element?.navigate(requestFocus) ?: fileEditorManager.openFileBlocking(EditorOpenRequest(
+        element?.navigate(requestFocus) ?: fileEditorManager.openBlocking(EditorOpenRequest(
           file = file,
           activation = if (requestFocus) EditorTabActivation.FOCUS else EditorTabActivation.SELECT,
           place = inputEventTabPlace(),

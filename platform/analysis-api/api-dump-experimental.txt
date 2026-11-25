@@ -477,6 +477,7 @@ com.intellij.modcommand.ModTemplateBuilder
 Fa:com.intellij.openapi.fileEditor.FileEditorManager
 - *a:awaitLoaded(com.intellij.openapi.editor.Editor,kotlin.coroutines.Continuation):java.lang.Object
 - *a:canOpenFile(com.intellij.openapi.vfs.VirtualFile):Z
+- *:closeEditorTabs(com.intellij.openapi.vfs.VirtualFile,kotlin.coroutines.Continuation):java.lang.Object
 - *a:getCurrentFile():com.intellij.openapi.vfs.VirtualFile
 - *a:getOpenFilesWithRemotes():java.util.List
 - *a:getSelectedEditorFlow():kotlinx.coroutines.flow.StateFlow

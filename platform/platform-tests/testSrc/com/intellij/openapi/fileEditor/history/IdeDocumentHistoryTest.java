@@ -312,7 +312,7 @@ public class IdeDocumentHistoryTest {
 
   private final class EditorManager extends Mock.MyFileEditorManager {
     @Override
-    public @NotNull FileEditorComposite openFileBlocking(@NotNull EditorOpenRequest request) {
+    public @NotNull FileEditorComposite openBlocking(@NotNull EditorOpenRequest request) {
       return FileEditorComposite.Companion.fromPair(new Pair<>(new FileEditor[]{mySelectedEditor}, new FileEditorProvider[]{myProvider}));
     }
 

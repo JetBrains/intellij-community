@@ -60,7 +60,7 @@ class NewDocumentHistoryTest {
     val file = getFile("/src/1.txt")!!
     val manager = FileEditorManagerEx.getInstanceEx(project)
     withContext(Dispatchers.EDT) {
-      val editors = manager.openFileBlocking(
+      val editors = manager.openBlocking(
         EditorOpenRequest(
           file, EditorTabActivation.FOCUS
         )

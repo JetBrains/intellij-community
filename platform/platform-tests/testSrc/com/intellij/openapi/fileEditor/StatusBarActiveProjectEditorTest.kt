@@ -107,7 +107,7 @@ class StatusBarActiveProjectEditorTest {
 
   private suspend fun openEditor(manager: FileEditorManagerImpl, file: VirtualFile): FileEditor {
     // no focus: an open with the focus would make its project active, and the test sets the active project itself
-    manager.openFile(EditorOpenRequest(file, EditorTabActivation.SELECT))
+    manager.open(EditorOpenRequest(file, EditorTabActivation.SELECT))
     return manager.selectedEditorFlow.first { it?.file == file }!!
   }
 

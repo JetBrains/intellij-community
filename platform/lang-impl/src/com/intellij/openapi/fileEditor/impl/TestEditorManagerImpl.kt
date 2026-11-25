@@ -40,6 +40,7 @@ import com.intellij.openapi.fileEditor.ex.FileEditorWithProvider
 import com.intellij.openapi.fileEditor.ex.toEditorOpenRequest
 import com.intellij.openapi.fileEditor.impl.text.TextEditorImpl
 import com.intellij.openapi.fileEditor.impl.text.TextEditorProvider
+import com.intellij.openapi.fileEditor.workspace.EditorCloseRequest
 import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
 import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
 import com.intellij.openapi.fileTypes.BinaryFileTypeDecompilers
@@ -127,18 +128,29 @@ internal class TestEditorManagerImpl(override val project: Project) : FileEditor
     })
   }
 
-  override fun openFileBlocking(request: EditorOpenRequest): FileEditorComposite {
+  override fun openBlocking(request: EditorOpenRequest): FileEditorComposite {
     return doOpenFile(descriptor = OpenFileDescriptor(project, request.file), request = request)
   }
 
   // the editors of a light test are ready when the open returns
   // editor creation is EDT-confined, while the suspending API contract allows calls from any thread
-  override suspend fun openFile(request: EditorOpenRequest): FileEditorComposite =
+  override suspend fun open(request: EditorOpenRequest): FileEditorComposite =
     EditorOpenTracker.getInstance(project).runWithTracking {
       withContext(Dispatchers.EDT) {
         doOpenFile(descriptor = OpenFileDescriptor(project, request.file), request = request)
       }
     }
+
+  override suspend fun close(request: EditorCloseRequest): Boolean = withContext(Dispatchers.EDT) { closeBlocking(request) }
+
+  override fun closeBlocking(request: EditorCloseRequest): Boolean {
+    when (request) {
+      is EditorCloseRequest.File -> closeFile(request.file)
+      is EditorCloseRequest.Composites -> request.composites.forEach { closeFile(it.file) }
+      is EditorCloseRequest.All -> closeAllFiles()
+    }
+    return true
+  }
 
   override suspend fun openInEditor(
     descriptor: FileEditorNavigatable,

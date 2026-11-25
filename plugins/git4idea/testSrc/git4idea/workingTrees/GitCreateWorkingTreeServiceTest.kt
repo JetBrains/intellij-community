@@ -206,7 +206,7 @@ internal class GitCreateWorkingTreeServiceTest(private val eelHolder: EelHolder)
     )
 
     timeoutRunBlocking(timeout = 120.seconds) {
-      FileEditorManagerEx.getInstanceEx(project).openFile(
+      FileEditorManagerEx.getInstanceEx(project).open(
         EditorOpenRequest(
           includeFile, EditorTabActivation.SELECT
         )

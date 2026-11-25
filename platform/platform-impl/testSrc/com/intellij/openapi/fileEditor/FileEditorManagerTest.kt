@@ -49,6 +49,7 @@ import com.intellij.openapi.fileEditor.impl.FileEditorOpenOptionsHint
 import com.intellij.openapi.fileEditor.impl.blockingWaitForCompositeFileOpen
 import com.intellij.openapi.fileEditor.impl.getOrLoadDocumentUnderProgress
 import com.intellij.openapi.fileEditor.impl.text.AsyncEditorLoader
+import com.intellij.openapi.fileEditor.workspace.EditorClosePurpose
 import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
 import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
 import com.intellij.openapi.fileEditor.workspace.EditorTabPlace
@@ -172,7 +173,7 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
         NavigationService.getInstance(project).navigate(request)
       }
       else {
-        manager.openFile(EditorOpenRequest(file, EditorTabActivation.SELECT))
+        manager.open(EditorOpenRequest(file, EditorTabActivation.SELECT))
       }
     }
     try {
@@ -215,7 +216,7 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
         NavigationService.getInstance(project).navigate(request)
       }
       else {
-        manager.openFile(EditorOpenRequest(file, EditorTabActivation.SELECT))
+        manager.open(EditorOpenRequest(file, EditorTabActivation.SELECT))
       }
     }
     try {
@@ -237,7 +238,7 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
       }
       assertThat(FileDocumentManager.getInstance().getCachedDocument(file)).isNull()
 
-      val reopened = manager.openFile(EditorOpenRequest(file, EditorTabActivation.SELECT))
+      val reopened = manager.open(EditorOpenRequest(file, EditorTabActivation.SELECT))
       assertThat(reopened.allEditors).isNotEmpty()
     }
     finally {
@@ -268,7 +269,7 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
       }
       release.countDown()
       assertThat(
-        manager.openFile(
+        manager.open(
           EditorOpenRequest(file, EditorTabActivation.SELECT)
         ).allEditors
       ).isNotEmpty()
@@ -283,13 +284,13 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
   @Test
   fun testCancellingEditorPreparationPreservesOtherCopy(): Unit = timeoutRunBlocking {
     val file = getSourceFile("1.txt")
-    val loaded = manager.openFile(
+    val loaded = manager.open(
       EditorOpenRequest(
         file, EditorTabActivation.SELECT
       )
     ) as EditorComposite
     val primaryWindow = withContext(Dispatchers.EDT) { currentWindow() }
-    manager.openFile(EditorOpenRequest(getSourceFile("2.txt"), EditorTabActivation.SELECT, EditorTabPlace.RightSplit))
+    manager.open(EditorOpenRequest(getSourceFile("2.txt"), EditorTabActivation.SELECT, EditorTabPlace.RightSplit))
     val secondaryWindow = withContext(Dispatchers.EDT) { nextWindow(primaryWindow) }
     val progress = captureFilePreparation(file)
     val targetFile = file
@@ -311,7 +312,7 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
       }
     })
     assertFailsWith<CancellationException> {
-      manager.openFile(EditorOpenRequest(file, EditorTabActivation.SELECT, secondaryWindow.tabPlace()))
+      manager.open(EditorOpenRequest(file, EditorTabActivation.SELECT, secondaryWindow.tabPlace()))
     }
     withContext(Dispatchers.EDT) {
       assertThat(primaryWindow.getComposite(file)).isSameAs(loaded)
@@ -477,7 +478,7 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
   @ParameterizedTest
   @ValueSource(booleans = [false, true])
   fun testRightSplitShowsSkeletonBeforeProviderLookup(accepted: Boolean): Unit = timeoutRunBlocking {
-    manager.openFile(EditorOpenRequest(getSourceFile("1.txt"), EditorTabActivation.SELECT))
+    manager.open(EditorOpenRequest(getSourceFile("1.txt"), EditorTabActivation.SELECT))
     val file = BinaryLightVirtualFile("provider.bin", object : UserBinaryFileType() {}, byteArrayOf(0))
     val started = CompletableDeferred<Unit>()
     val release = CountDownLatch(1)
@@ -492,7 +493,7 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
     })
     val progress = captureFilePreparation(file)
     val opening = async {
-      manager.openFile(
+      manager.open(
         EditorOpenRequest(
           file, EditorTabActivation.SELECT, EditorTabPlace.RightSplit
         )
@@ -550,7 +551,7 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
     })
     try {
       assertFailsWith<CancellationException> {
-        manager.openFile(
+        manager.open(
           EditorOpenRequest(
             file, EditorTabActivation.SELECT
           )
@@ -751,8 +752,8 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
     val target = LightVirtualFile("target.txt", PlainTextFileType.INSTANCE, "target")
     val other = LightVirtualFile("other.txt", PlainTextFileType.INSTANCE, "other")
     try {
-      val composite = manager.openFile(EditorOpenRequest(target, EditorTabActivation.SELECT))
-      manager.openFile(EditorOpenRequest(other, EditorTabActivation.SELECT))
+      val composite = manager.open(EditorOpenRequest(target, EditorTabActivation.SELECT))
+      manager.open(EditorOpenRequest(other, EditorTabActivation.SELECT))
       val editor = withContext(Dispatchers.EDT) {
         composite.allEditors.filterIsInstance<TextEditor>().single().editor.also { EditorTestUtil.waitForLoading(it) }
       }
@@ -924,7 +925,7 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
     }
 
     assertThat(
-      manager.openFile(
+      manager.open(
         EditorOpenRequest(wrapper, EditorTabActivation.SELECT)
       ).allEditors
     ).isNotEmpty()
@@ -1179,7 +1180,7 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
       }
     })
 
-    assertThat(manager.closeFilesWithChecks(window.allComposites.map { Pair.create(it, window) })).isFalse()
+    assertThat(window.closeTabs(window.allComposites, EditorClosePurpose.USER)).isFalse()
 
     assertThat(singleChecks).isZero()
     assertThat(batchFiles.map { it.name }).containsExactly("1.txt", "2.txt")
@@ -1200,7 +1201,7 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
       }
     })
 
-    assertThat(manager.closeFilesWithChecks(window.allComposites.map { Pair.create(it, window) })).isTrue()
+    assertThat(window.closeTabs(window.allComposites, EditorClosePurpose.USER)).isTrue()
 
     assertThat(batchChecks).isEqualTo(1)
     assertOpenFiles()
@@ -1372,7 +1373,7 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
     blockingWaitForCompositeFileOpen(secondaryFile2Composite)
     UISettings.getInstance().editorTabPlacement = UISettings.TABS_NONE
     // here we have to ignore 'searchForSplitter'
-    manager.openFileBlocking(EditorOpenRequest(file1, EditorTabActivation.FOCUS, reuseOpen = true))
+    manager.openBlocking(EditorOpenRequest(file1, EditorTabActivation.FOCUS, reuseOpen = true))
     assertThat(primaryWindow.tabCount).isEqualTo(2)
     assertThat(secondaryWindow.tabCount).isEqualTo(2)
     assertThat(primaryWindow.fileList).containsExactly(file1, file2)
@@ -1508,7 +1509,7 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
   @Test
   fun testProviderUpdateSkipsCompositeClosedDuringLookup(): Unit = timeoutRunBlocking {
     val targetFile = getSourceFile("1.txt")
-    val composite = manager.openFile(
+    val composite = manager.open(
       EditorOpenRequest(
         targetFile, EditorTabActivation.SELECT
       )
@@ -1682,7 +1683,7 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
   }
 
   /**
-   * Checks that `findWindowToReuse` returns the window where `openFileBlocking` reuses the editor tab of the file.
+   * Checks that `findWindowToReuse` returns the window where `openBlocking` reuses the editor tab of the file.
    * The file is open only in the other window of a split.
    * The query must not change the current window.
    */
@@ -1702,7 +1703,7 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
       assertThat(manager.findWindowToReuse(request)).isSameAs(otherWindow)
       assertThat(manager.currentWindow).isSameAs(currentWindow)
 
-      val composite = manager.openFileBlocking(request)
+      val composite = manager.openBlocking(request)
       assertThat(composite).isSameAs(expectedComposite)
     }
   }
@@ -1787,7 +1788,7 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
       val file = LightVirtualFile("preview.txt", "text")
       file.putUserData(FileEditorManagerKeys.FORBID_PREVIEW_TAB, forbidPreview)
       val preview = if (forcePreview) EditorTabPreview.FORCED_PREVIEW else EditorTabPreview.PREVIEW
-      manager.openFile(EditorOpenRequest(file, EditorTabActivation.SELECT, preview = preview))
+      manager.open(EditorOpenRequest(file, EditorTabActivation.SELECT, preview = preview))
       val isPreview = withContext(Dispatchers.EDT) { manager.getComposite(file)!!.isPreview }
       assertThat(isPreview).isEqualTo(expectedPreview)
       assertThat(withContext(Dispatchers.UI) { settings.openInPreviewTabIfPossible }).isEqualTo(automaticPreview)
@@ -2087,7 +2088,7 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
         checkNotNull(currentWindow().getComposite(file))
       }
 
-      val composite = manager.openFile(
+      val composite = manager.open(
         EditorOpenRequest(
           file, EditorTabActivation.FOCUS, EditorTabPlace.RightSplit, reuseOpen = true
         )
@@ -2122,7 +2123,7 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
         primaryWindow to checkNotNull(primaryWindow.getComposite(forbidden))
       }
 
-      val composite = manager.openFile(
+      val composite = manager.open(
         EditorOpenRequest(forbidden, EditorTabActivation.FOCUS, EditorTabPlace.RightSplit, reuseOpen = reuseOpen),
       )
 
@@ -2150,7 +2151,7 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
         openRegularFileTwoWindowsAway(primaryWindow, regular)
         val originalComposite = checkNotNull(primaryWindow.getComposite(forbidden))
 
-        val composite = manager.openFileBlocking(
+        val composite = manager.openBlocking(
           EditorOpenRequest(
             forbidden, EditorTabActivation.FOCUS, EditorTabPlace.RightSplit
           )
@@ -2187,7 +2188,7 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
         primaryWindow to checkNotNull(primaryWindow.getComposite(forbidden))
       }
 
-      val composite = manager.openFile(
+      val composite = manager.open(
         EditorOpenRequest(
           forbidden, EditorTabActivation.FOCUS, EditorTabPlace.RightSplit
         )
@@ -2212,7 +2213,7 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
       }
       val initialWindow = manager.windows.single()
 
-      val composite = manager.openFile(
+      val composite = manager.open(
         EditorOpenRequest(
           file, EditorTabActivation.FOCUS, EditorTabPlace.RightSplit, reuseOpen = true
         )
@@ -2445,7 +2446,7 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
     // the window must exist before the non-waiting open below
     openSourceFile("2.txt", focusEditor = false)
     val window = currentWindow()
-    manager.openFileBlocking(EditorOpenRequest(file, EditorTabActivation.SELECT, window.tabPlace(), waitForAvailability = false))
+    manager.openBlocking(EditorOpenRequest(file, EditorTabActivation.SELECT, window.tabPlace(), waitForAvailability = false))
     creationStarted.await()
     manager.closeFile(file, window)
     proceedWithCreation.complete(Unit)
@@ -2492,7 +2493,7 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
     // the window must exist before the non-waiting open below
     openSourceFile("2.txt", focusEditor = false)
     val window = currentWindow()
-    manager.openFileBlocking(EditorOpenRequest(file, EditorTabActivation.SELECT, window.tabPlace(), waitForAvailability = false))
+    manager.openBlocking(EditorOpenRequest(file, EditorTabActivation.SELECT, window.tabPlace(), waitForAvailability = false))
     previewCreationStarted.await()
 
     val document = readAction { checkNotNull(FileDocumentManager.getInstance().getDocument(file)) }
@@ -2551,7 +2552,7 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
     // the window must exist before the non-waiting open below
     openSourceFile("2.txt", focusEditor = false)
     val window = currentWindow()
-    manager.openFileBlocking(EditorOpenRequest(file, EditorTabActivation.SELECT, window.tabPlace(), waitForAvailability = false))
+    manager.openBlocking(EditorOpenRequest(file, EditorTabActivation.SELECT, window.tabPlace(), waitForAvailability = false))
 
     val editor = blockingEditorCreated.await()
     manager.closeFile(file, window)
@@ -2675,7 +2676,7 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
     }
     assertThat(manager.canOpenFile(fileWithoutProviders)).isFalse()
 
-    val composite = manager.openFile(
+    val composite = manager.open(
       EditorOpenRequest(
         fileWithoutProviders, EditorTabActivation.FOCUS, EditorTabPlace.RightSplit
       )
@@ -2695,7 +2696,7 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
     }
     assertThat(secondaryWindow.fileList).doesNotContain(file)
 
-    manager.openFile(EditorOpenRequest(file, EditorTabActivation.SELECT, secondaryWindow.tabPlace(), reuseOpen = true))
+    manager.open(EditorOpenRequest(file, EditorTabActivation.SELECT, secondaryWindow.tabPlace(), reuseOpen = true))
     assertThat(secondaryWindow.fileList).contains(file)
   }
 
@@ -2709,12 +2710,12 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
       createSecondaryWindowWithSecondFileSelected()
     }
 
-    manager.openFile(EditorOpenRequest(file, EditorTabActivation.SELECT, reuseOpen = true))
+    manager.open(EditorOpenRequest(file, EditorTabActivation.SELECT, reuseOpen = true))
     assertThat(secondaryWindow.fileList).doesNotContain(file)
   }
 
   /**
-   * [FileEditorManagerImpl.findWindowToReuse] returns the window where `openFileBlocking` and `openFile` reuse the editor tab of a file.
+   * [FileEditorManagerImpl.findWindowToReuse] returns the window where `openBlocking` and `openFile` reuse the editor tab of a file.
    * The query rejects a wrapper of the file.
    * Synchronous opening of the wrapper reuses the editor tab of the file.
    */
@@ -2725,8 +2726,8 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
     val composite = assertThatNotNull(window.getComposite(file))
     val request = EditorOpenRequest(file, EditorTabActivation.SELECT)
     assertThat(manager.findWindowToReuse(request)).isSameAs(window)
-    assertThat(manager.openFileBlocking(request)).isSameAs(composite)
-    assertThat(manager.openFile(request)).isSameAs(composite)
+    assertThat(manager.openBlocking(request)).isSameAs(composite)
+    assertThat(manager.open(request)).isSameAs(composite)
 
     val virtualFiles = listOf(FakeVirtualFileWindow(file), FakeBackedVirtualFile(file))
     for (wrapper in virtualFiles) {
@@ -2734,7 +2735,7 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
       assertFailsWith<IllegalArgumentException>(wrapper.javaClass.simpleName) {
         manager.findWindowToReuse(wrapperRequest)
       }
-      assertThat(manager.openFileBlocking(wrapperRequest)).describedAs(wrapper.javaClass.simpleName).isSameAs(composite)
+      assertThat(manager.openBlocking(wrapperRequest)).describedAs(wrapper.javaClass.simpleName).isSameAs(composite)
     }
   }
 
@@ -2783,7 +2784,7 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
   private fun openRegularFileTwoWindowsAway(window: EditorWindow, file: VirtualFile) {
     val secondaryWindow = createVerticalSplitter(window)
     val tertiaryWindow = createVerticalSplitter(secondaryWindow)
-    manager.openFileBlocking(EditorOpenRequest(file, EditorTabActivation.FOCUS, tertiaryWindow.tabPlace()))
+    manager.openBlocking(EditorOpenRequest(file, EditorTabActivation.FOCUS, tertiaryWindow.tabPlace()))
     assertThat(currentWindow()).isSameAs(tertiaryWindow)
   }
 
@@ -2796,7 +2797,7 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
     val file = openSourceFile("1.txt", focusEditor = false)
     val primaryWindow = currentWindow()
     val secondaryWindow = createVerticalSplitter(primaryWindow)
-    manager.openFileBlocking(EditorOpenRequest(getSourceFile("2.txt"), EditorTabActivation.FOCUS, secondaryWindow.tabPlace()))
+    manager.openBlocking(EditorOpenRequest(getSourceFile("2.txt"), EditorTabActivation.FOCUS, secondaryWindow.tabPlace()))
     manager.closeFile(file, secondaryWindow)
     return SecondaryWindowFixture(file, secondaryWindow)
   }

@@ -41,7 +41,7 @@ internal class DiffEditorTabFilesManagerImpl(
   override fun showDiffFile(diffFile: VirtualFile, focusEditor: Boolean, openInEditor: Boolean): Array<out FileEditor> {
     val editorManager = FileEditorManager.getInstance(project) as FileEditorManagerImpl
     val openMode = if (openInEditor) FileEditorManagerImpl.OpenMode.DEFAULT else FileEditorManagerImpl.OpenMode.NEW_WINDOW
-    val newTab = editorManager.openFileBlocking(EditorOpenRequest(
+    val newTab = editorManager.openBlocking(EditorOpenRequest(
       file = diffFile,
       activation = if (focusEditor) EditorTabActivation.FOCUS else EditorTabActivation.SELECT,
       place = openMode.toTabPlace(singleEditor = true),
@@ -93,7 +93,7 @@ internal class DiffEditorTabFilesManagerImpl(
     val editorManager = FileEditorManager.getInstanceAsync(project) as FileEditorManagerImpl
     val requestPlace = request.tabPlace()
     val place = if (requestPlace is EditorTabPlace.NewWindow) EditorTabPlace.NewWindow(singleEditor = true) else requestPlace
-    return editorManager.openFile(request.toEditorOpenRequest(diffFile, place)).allEditors
+    return editorManager.open(request.toEditorOpenRequest(diffFile, place)).allEditors
   }
 
   override fun isDiffOpenedInWindow(file: VirtualFile): Boolean {

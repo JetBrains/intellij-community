@@ -21,7 +21,7 @@ object LearnIdeEditorTab {
       withContext(Dispatchers.EDT) {
         val settingsFile = LearnIdeVirtualFile(LearnTabPanel(project), project)
         val fileEditorManager = FileEditorManager.getInstance(project) as FileEditorManagerEx
-        fileEditorManager.openFile(
+        fileEditorManager.open(
           EditorOpenRequest(
             settingsFile, EditorTabActivation.SELECT, reuseOpen = true
           )

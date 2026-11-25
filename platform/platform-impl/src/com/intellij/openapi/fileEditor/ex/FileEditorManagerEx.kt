@@ -24,14 +24,15 @@ import com.intellij.openapi.fileEditor.impl.launchEditorOpenFuture
 import com.intellij.openapi.fileEditor.impl.selectPreferredTextEditor
 import com.intellij.openapi.fileEditor.impl.text.AsyncEditorLoader
 import com.intellij.openapi.fileEditor.impl.text.AsyncEditorLoader.Companion.performWhenLoaded
+import com.intellij.openapi.fileEditor.workspace.EditorCloseRequest
 import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
 import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
+import com.intellij.openapi.fileEditor.workspace.ProjectFileEditorManager
 import com.intellij.openapi.fileEditor.workspace.inputEventTabPlace
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Pair
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.ui.docking.DockContainer
-import com.intellij.util.concurrency.annotations.RequiresBlockingContext
 import com.intellij.util.concurrency.annotations.RequiresEdt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -42,7 +43,7 @@ import java.awt.Component
 import javax.swing.JComponent
 
 @Suppress("OVERRIDE_DEPRECATION")
-abstract class FileEditorManagerEx : FileEditorManager() {
+abstract class FileEditorManagerEx : FileEditorManager(), ProjectFileEditorManager {
   companion object {
     @JvmStatic
     fun getInstanceEx(project: Project): FileEditorManagerEx = getInstance(project) as FileEditorManagerEx
@@ -163,6 +164,34 @@ abstract class FileEditorManagerEx : FileEditorManager() {
     closeAllFiles()
   }
 
+  /** Closes the tabs of this project that [request] names. `false`: a pre-close check kept a tab. */
+  @Internal
+  override suspend fun close(request: EditorCloseRequest): Boolean {
+    return withContext(Dispatchers.EDT) {
+      when (request) {
+        is EditorCloseRequest.Composites -> for (composite in request.composites) {
+          closeFile(composite.file)
+        }
+        is EditorCloseRequest.File -> closeFile(request.file)
+        is EditorCloseRequest.All -> closeOpenedEditors()
+      }
+      true
+    }
+  }
+
+  /** A manager with no [EditorComposite] gives an empty list. */
+  @get:Internal
+  override val openComposites: List<EditorComposite>
+    get() = emptyList()
+
+  /** A manager with no [EditorComposite] gives an empty list. */
+  @Internal
+  override fun getAllComposites(file: VirtualFile): List<EditorComposite> = emptyList()
+
+  /** A manager with no [EditorComposite] gives `null`. */
+  @Internal
+  override fun getComposite(editor: FileEditor): EditorComposite? = null
+
   abstract val splitters: EditorsSplitters
 
   @get:RequiresEdt(generateAssertion = false /* IJPL-115548 */)
@@ -170,7 +199,7 @@ abstract class FileEditorManagerEx : FileEditorManager() {
     get() = splitters.getAllComposites()
 
   override fun openFile(file: VirtualFile, focusEditor: Boolean): Array<FileEditor> {
-    return openFileBlocking(inputEventRequest(file, focusEditor)).allEditors.toTypedArray()
+    return openBlocking(inputEventRequest(file, focusEditor)).allEditors.toTypedArray()
   }
 
   /** The request of an old blocking open of [file]: the current input event names the place. */
@@ -220,12 +249,12 @@ abstract class FileEditorManagerEx : FileEditorManager() {
       "An explicit window requires MANAGED or DEFAULT placement"
     }
     require(window.manager === this) { "The window belongs to another editor manager" }
-    return openFile(request.toEditorOpenRequest(file, window.tabPlace()))
+    return open(request.toEditorOpenRequest(file, window.tabPlace()))
   }
 
   @ApiStatus.Experimental
   override suspend fun openFile(file: VirtualFile, request: FileEditorOpenRequest): FileEditorComposite =
-    openFile(request.toEditorOpenRequest(file))
+    open(request.toEditorOpenRequest(file))
 
   @ApiStatus.Experimental
   override suspend fun openTextEditor(descriptor: OpenFileDescriptor, request: FileEditorOpenRequest): Editor? {
@@ -238,7 +267,7 @@ abstract class FileEditorManagerEx : FileEditorManager() {
   private fun requestOpen(request: EditorOpenRequest): CompletableFuture<FileEditorComposite> {
     return EditorOpenTracker.getInstance(project).launchEditorOpenFuture(submitContext()) {
       val composite = withContext(Dispatchers.EDT) {
-        openFileBlocking(request.copy(waitForAvailability = false))
+        openBlocking(request.copy(waitForAvailability = false))
       }
       if (composite is EditorComposite) {
         composite.waitForAvailable()
@@ -286,55 +315,38 @@ abstract class FileEditorManagerEx : FileEditorManager() {
   }
 
   /**
-   * Opens the tab of [request] and waits for its editors. `EMPTY`: no editor.
-   * It preloads the document before the open, with the current progress or with a cancellable background task.
-   *
-   * For external plugins use [requestOpenFile] or [openFile] with [FileEditorOpenRequest] parameter.
-   *
-   * Implementations must keep this member and [openFileBlocking] semantically aligned;
-   * the synchronous variant is planned to become a facade over the suspending one (IJPL-247133).
-   */
-  @Internal
-  abstract suspend fun openFile(request: EditorOpenRequest): FileEditorComposite
-
-  /** The same open for a caller that cannot suspend. */
-  @Internal
-  @RequiresBlockingContext
-  abstract fun openFileBlocking(request: EditorOpenRequest): FileEditorComposite
-
-  /**
    * Legacy synchronous API.
    * Prefer [requestOpenFile] if editor instances are not needed immediately,
    * or [openFile] from coroutine code.
    */
   final override fun openFile(file: VirtualFile): List<FileEditor> {
-    return openFileBlocking(inputEventRequest(file, focusEditor = false)).allEditors
+    return openBlocking(inputEventRequest(file, focusEditor = false)).allEditors
   }
 
   final override fun openFile(file: VirtualFile, focusEditor: Boolean, searchForOpen: Boolean): Array<FileEditor> {
-    return openFileBlocking(
+    return openBlocking(
       inputEventRequest(
         file, focusEditor, reuseOpen = searchForOpen
       )
     ).allEditors.toTypedArray()
   }
 
-  @Deprecated(message = "Use openFileBlocking()", ReplaceWith("openFileBlocking(request)"), level = DeprecationLevel.ERROR)
+  @Deprecated(message = "Use openBlocking()", ReplaceWith("openBlocking(request)"), level = DeprecationLevel.ERROR)
   fun openFileWithProviders(file: VirtualFile,
                             focusEditor: Boolean,
                             searchForSplitter: Boolean): Pair<Array<FileEditor>, Array<FileEditorProvider>> {
-    return openFileBlocking(
+    return openBlocking(
       inputEventRequest(
         file, focusEditor, reuseOpen = searchForSplitter
       )
     ).retrofit()
   }
 
-  @Deprecated(message = "Use openFileBlocking()", ReplaceWith("openFileBlocking(request)"), level = DeprecationLevel.ERROR)
+  @Deprecated(message = "Use openBlocking()", ReplaceWith("openBlocking(request)"), level = DeprecationLevel.ERROR)
   fun openFileWithProviders(file: VirtualFile,
                             focusEditor: Boolean,
                             window: EditorWindow): Pair<Array<FileEditor>, Array<FileEditorProvider>> {
-    return openFileBlocking(EditorOpenRequest(
+    return openBlocking(EditorOpenRequest(
       file = file,
       activation = if (focusEditor) EditorTabActivation.FOCUS else EditorTabActivation.SELECT,
       place = window.takeUnless { it.isDisposed }?.tabPlace() ?: inputEventTabPlace(),
