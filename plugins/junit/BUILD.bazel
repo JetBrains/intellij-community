@@ -19,7 +19,11 @@ jvm_library(
         ["resources/**/*"],
     ),
     visibility = ["//visibility:public"],
-    exports = ["//jvm/jvm-analysis-api:analysis"],
+    exports = [
+        # do not sort,
+        "//jvm/jvm-analysis-api:analysis",
+        "//plugins/junit/core",
+    ],
     runtime_deps = [
         # do not sort,
         "//platform/lang-core",
@@ -72,6 +76,7 @@ jvm_library(
         "//platform/statistics",
         "//java/java-frontback-psi-api:frontback-psi",
         "//java/java-jar-repository:jarRepository",
+        "//plugins/junit/core",
     ],
 )
 ### auto-generated section `build intellij.junit` end
@@ -85,6 +90,7 @@ ij_plugin(
         "//plugins/junit/properties",
         "//plugins/junit/vcs",
         "//plugins/junit/dashboard",
+        "//plugins/junit/core",
         "//plugins/junit_rt:junit-rt",
         "//plugins/junit5_rt:junit-v5-rt",
         "//plugins/junit6_rt:junit-v6-rt",
@@ -101,6 +107,5 @@ jps_module(
     descriptors = ["resources/META-INF/plugin.xml"],
     plugin = True,
     target = "junit",
-    exports = ["resources/com/intellij/execution/junit2/refactoring/JUnit4__5.xml"],
 )
 ### auto-generated section `iml intellij.junit` end

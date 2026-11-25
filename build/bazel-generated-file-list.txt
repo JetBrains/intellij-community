@@ -1571,6 +1571,7 @@ plugins/jshell/protocol intellij.java.jshell.protocol intellij.java.jshell.proto
 plugins/jsonpath intellij.jsonpath intellij.jsonpath.tests
 plugins/jsonpath/scratch intellij.jsonpath.scratch
 plugins/junit intellij.junit
+plugins/junit/core intellij.junit.core
 plugins/junit/dashboard intellij.junit.dashboard
 plugins/junit/groovy-tests intellij.junit.groovy.tests
 plugins/junit/java-tests intellij.junit.java.tests

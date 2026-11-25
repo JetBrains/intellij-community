@@ -22,13 +22,10 @@ import com.intellij.execution.testframework.SourceScope;
 import com.intellij.execution.testframework.TestSearchScope;
 import com.intellij.execution.util.JavaParametersUtil;
 import com.intellij.execution.util.ProgramParametersUtil;
-import com.intellij.ide.plugins.cl.PluginAwareClassLoader;
 import com.intellij.java.JavaBundle;
 import com.intellij.java.jarRepository.RepositoryLibraryResolver;
-import com.intellij.junit4.JUnit4IdeaTestRunner;
 import com.intellij.openapi.application.Application;
 import com.intellij.openapi.application.ApplicationManager;
-import com.intellij.openapi.application.ArchivedCompilationContextUtil;
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.module.Module;
@@ -51,9 +48,6 @@ import com.intellij.openapi.util.NlsSafe;
 import com.intellij.openapi.util.ThrowableComputable;
 import com.intellij.openapi.util.registry.Registry;
 import com.intellij.openapi.util.text.StringUtil;
-import com.intellij.openapi.vfs.StandardFileSystems;
-import com.intellij.openapi.vfs.VfsUtil;
-import com.intellij.openapi.vfs.VirtualFileManager;
 import com.intellij.psi.JavaPsiFacade;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiDirectory;
@@ -121,13 +115,6 @@ public abstract class TestObject extends JavaTestFrameworkRunnableState<JUnitCon
   protected Path myListenersFile;
 
   private final Map<Module, JavaParameters> myAdditionalJarsForModuleFork = new HashMap<>();
-
-  static final Map<String, String> RUNNER_VERSIONS = Map.of(
-    JUnitStarter.JUNIT3_PARAMETER, "3",
-    JUnitStarter.JUNIT4_PARAMETER, "4",
-    JUnitStarter.JUNIT5_PARAMETER, "5",
-    JUnitStarter.JUNIT6_PARAMETER, "6"
-  );
 
   protected static final Set<String> JUPITER_RUNNERS = Set.of(JUnitStarter.JUNIT5_PARAMETER, JUnitStarter.JUNIT6_PARAMETER);
 
@@ -300,65 +287,11 @@ public abstract class TestObject extends JavaTestFrameworkRunnableState<JUnitCon
   }
 
   public static File getJUnitRtFile(@NotNull String runner) throws CantRunException {
-    String version = RUNNER_VERSIONS.getOrDefault(runner, "5");
-    File junit4Rt = getJUnitRtPath();
-    if (version.equals("3") || version.equals("4")) {
-      return junit4Rt;
-    }
-
-    // guess by module name, flat classloaders
-    String junitCurrentModuleName = "intellij.junit.v" + version + ".rt";
-    if (junit4Rt.isDirectory()) {
-      return new File(junit4Rt.getParent(), junitCurrentModuleName);
-    }
-    else {
-      var relevantJarsRoot = ArchivedCompilationContextUtil.getArchivedCompiledClassesLocation();
-      Map<String, String> mapping = ArchivedCompilationContextUtil.getArchivedCompiledClassesMapping();
-      if (relevantJarsRoot != null && junit4Rt.toPath().startsWith(relevantJarsRoot) && mapping != null) {
-        return new File(mapping.get("production/" + junitCurrentModuleName));
-      }
-    }
-
-    // production-like classloaders: the IDE does not load the runtime modules of JUnit 5 and 6, so it takes the JAR of a content module
-    if (TestObject.class.getClassLoader() instanceof PluginAwareClassLoader pluginClassLoader) {
-      Path pluginPath = pluginClassLoader.getPluginDescriptor().getPluginPath();
-      if (pluginPath != null) {
-        Path moduleJar = pluginPath.resolve("lib/modules/" + junitCurrentModuleName + ".jar");
-        if (Files.isRegularFile(moduleJar)) {
-          return moduleJar.toFile();
-        }
-      }
-    }
-
-    // fallback to idea test runner jar location, flat classloaders with JARs
-    String junitCurrentIdeaTestRunnerClassName = "com.intellij.junit" + version + ".JUnit" + version + "IdeaTestRunner";
-    Class<?> junitCurrentIdeaTestRunnerClass;
-    try {
-      junitCurrentIdeaTestRunnerClass = Class.forName(junitCurrentIdeaTestRunnerClassName, false, TestObject.class.getClassLoader());
-    }
-    catch (ClassNotFoundException e) {
-      throw new CantRunException(JUnitBundle.message("dialog.message.failed.to.resolve.junit.rt.jar.class.0.not.found", junitCurrentIdeaTestRunnerClassName), e);
-    }
-
-    return new File(PathUtil.getJarPathForClass(junitCurrentIdeaTestRunnerClass));
+    return JUnitRtJars.getJUnitRtFile(runner);
   }
 
   public static File getJUnitRtPath() {
-    String currentPath = PathUtil.getJarPathForClass(TestObject.class);
-    String currentUrl = VfsUtil.getUrlForLibraryRoot(new File(currentPath));
-    if (StandardFileSystems.FILE_PROTOCOL.equals(VirtualFileManager.extractProtocol(currentUrl))) {  // JPS compilation
-      File rtDir = new File(new File(currentPath).getParentFile(), "intellij.junit.rt");
-      if (rtDir.isDirectory()) {
-        return rtDir;
-      }
-    }
-    else if (StandardFileSystems.JAR_PROTOCOL.equals(VirtualFileManager.extractProtocol(currentUrl))) {  // Bazel compilation
-      File rtJar = new File(new File(new File(currentPath).getParentFile().getParentFile(), "junit_rt"), "junit-rt.jar");
-      if (rtJar.isFile()) {
-        return rtJar;
-      }
-    }
-    return new File(PathUtil.getJarPathForClass(JUnit4IdeaTestRunner.class));
+    return JUnitRtJars.getJUnitRtPath();
   }
 
   /**

@@ -99,7 +99,7 @@ public final class JUnitLauncherDependencies {
                                                            @NotNull ModulePathUse modulePathUse) {
     String launcherVersion = getLibraryVersion("org.junit.platform.commons.JUnitException", scope, project);
     if (launcherVersion == null) {
-      LOG.info("Failed to detect junit " + TestObject.RUNNER_VERSIONS.getOrDefault(runnerName, "5") +
+      LOG.info("Failed to detect junit " + JUnitRtJars.RUNNER_VERSIONS.getOrDefault(runnerName, "5") +
                " launcher version, please configure explicit dependency");
       return null;
     }
