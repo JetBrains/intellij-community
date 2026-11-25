@@ -2,7 +2,6 @@
 package com.intellij.collaboration.ui.codereview.diff
 
 import com.intellij.collaboration.async.collectScoped
-import com.intellij.collaboration.async.launchNow
 import com.intellij.collaboration.ui.codereview.diff.model.AsyncDiffViewModel
 import com.intellij.collaboration.ui.codereview.diff.model.CodeReviewDiffProcessorViewModel
 import com.intellij.collaboration.ui.codereview.diff.model.DiffViewerScrollRequest
@@ -47,6 +46,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 object AsyncDiffRequestProcessorFactory {
@@ -60,7 +60,7 @@ object AsyncDiffRequestProcessorFactory {
     where VM : CodeReviewDiffProcessorViewModel<C>,
           C : AsyncDiffViewModel {
     val processor = MutableDiffRequestProcessor(project)
-    cs.launchNow(CoroutineName("Code Review Diff UI")) {
+    cs.launch(CoroutineName("Code Review Diff UI")) {
       diffVmFlow.collectScoped { vm ->
         if (vm != null) {
           withContext(Dispatchers.EdtImmediate) {
@@ -179,7 +179,7 @@ object AsyncDiffRequestProcessorFactory {
     where VM : CodeReviewDiffProcessorViewModel<C>,
           C : AsyncDiffViewModel {
     val processor = CombinedDiffManager.getInstance(project).createProcessor()
-    cs.launchNow(CoroutineName("Code Review Combined Diff UI")) {
+    cs.launch(CoroutineName("Code Review Combined Diff UI")) {
       reviewDiffVm.collectLatest { diffVm ->
         if (diffVm != null) {
           withContext(Dispatchers.EdtImmediate) {

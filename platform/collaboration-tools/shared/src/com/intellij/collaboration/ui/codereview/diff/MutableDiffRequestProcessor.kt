@@ -2,7 +2,6 @@
 package com.intellij.collaboration.ui.codereview.diff
 
 import com.intellij.collaboration.async.collectScoped
-import com.intellij.collaboration.async.launchNow
 import com.intellij.collaboration.ui.codereview.diff.model.AsyncDiffViewModel
 import com.intellij.collaboration.ui.codereview.diff.model.DiffViewerScrollRequest
 import com.intellij.collaboration.ui.codereview.diff.model.DiffViewerScrollRequestProducer
@@ -35,6 +34,7 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withContext
 import java.util.EventListener
@@ -141,7 +141,7 @@ private suspend fun MutableDiffRequestProcessor.applyRequestUpdateable(
         IdeFocusManager.getInstance(project).awaitFocusSettlesDown()
         checkCanceled()
         applyRequest(request)
-        val sideJob = launchNow {
+        val sideJob = launch {
           inRequestScope()
         }
         awaitUpdateSignal().also {

@@ -1,7 +1,6 @@
 // Copyright 2000-2021 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.collaboration.ui.codereview
 
-import com.intellij.collaboration.async.launchNow
 import com.intellij.collaboration.async.stateFlowOf
 import com.intellij.collaboration.ui.codereview.details.model.CodeReviewChangeListViewModel
 import com.intellij.collaboration.util.RefComparisonChange
@@ -22,6 +21,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.launch
 import java.awt.Dimension
 import java.awt.Point
 import java.awt.Rectangle
@@ -205,7 +205,7 @@ class CodeReviewProgressTreeModelFromDetails(cs: CoroutineScope, vm: CodeReviewC
   override val isLoading: StateFlow<Boolean> = stateFlowOf(false)
 
   init {
-    cs.launchNow {
+    cs.launch {
       details.debounce(100).collect {
         fireModelChanged()
       }

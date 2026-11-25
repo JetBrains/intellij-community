@@ -3,7 +3,6 @@ package com.intellij.collaboration.ui.toolwindow
 
 import com.intellij.collaboration.async.cancelledWith
 import com.intellij.collaboration.async.childScope
-import com.intellij.collaboration.async.launchNow
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.Key
@@ -21,6 +20,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.Nls
@@ -67,7 +67,7 @@ private class ReviewToolwindowTabsManager<
       sink[ReviewToolwindowDataKeys.REVIEW_TOOLWINDOW_VM] = reviewToolwindowViewModel
     }
 
-    cs.launchNow {
+    cs.launch {
       projectVm.collectLatest { vm ->
         try {
           if (vm == null) {

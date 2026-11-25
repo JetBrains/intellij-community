@@ -1,10 +1,11 @@
 // Copyright 2000-2022 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.collaboration.auth.ui.login
 
-import com.intellij.collaboration.async.launchNow
+import com.intellij.collaboration.async.mapState
 import com.intellij.collaboration.messages.CollaborationToolsBundle
 import com.intellij.collaboration.ui.CollaborationToolsUIUtil.asObservableIn
 import com.intellij.collaboration.ui.SingleValueModel
+import com.intellij.collaboration.ui.bindValueIn
 import com.intellij.collaboration.ui.codereview.list.error.ErrorStatusPanelFactory
 import com.intellij.collaboration.ui.codereview.list.error.ErrorStatusPresenter
 import com.intellij.collaboration.util.URIUtil
@@ -26,7 +27,6 @@ import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.components.BorderLayoutPanel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import javax.swing.JLabel
@@ -71,14 +71,10 @@ class TokenLoginInputPanelFactory(
         if (inProgress) serverTextField.addExtension(progressExtension)
         else serverTextField.removeExtension(progressExtension)
       }
+    }.apply {
+      bindValueIn(cs, model.loginState.mapState { it is LoginModel.LoginState.Connecting })
     }
     val hasError = model.errorFlow.map { it != null }.stateIn(cs, SharingStarted.Eagerly, false)
-
-    cs.launchNow {
-      model.loginState.collectLatest { state ->
-        progressModel.value = state is LoginModel.LoginState.Connecting
-      }
-    }
 
     return panel {
       row(CollaborationToolsBundle.message("login.field.server")) {

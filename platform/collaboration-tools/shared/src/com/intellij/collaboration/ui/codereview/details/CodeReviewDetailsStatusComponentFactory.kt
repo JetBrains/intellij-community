@@ -3,7 +3,6 @@ package com.intellij.collaboration.ui.codereview.details
 
 import com.intellij.collaboration.async.combineState
 import com.intellij.collaboration.async.combineStates
-import com.intellij.collaboration.async.launchNow
 import com.intellij.collaboration.async.mapState
 import com.intellij.collaboration.async.stateFlowOf
 import com.intellij.collaboration.messages.CollaborationToolsBundle
@@ -25,6 +24,7 @@ import com.intellij.collaboration.ui.util.bindEnabledIn
 import com.intellij.collaboration.ui.util.bindIconIn
 import com.intellij.collaboration.ui.util.bindTextIn
 import com.intellij.collaboration.ui.util.bindVisibilityIn
+import com.intellij.collaboration.ui.util.launchUiBinding
 import com.intellij.collaboration.ui.util.popup.PopupItemPresentation
 import com.intellij.ide.BrowserUtil
 import com.intellij.openapi.actionSystem.ActionGroup
@@ -113,16 +113,14 @@ object CodeReviewDetailsStatusComponentFactory {
 
       autoHideOnDisable = false
 
-      scope.launchNow {
-        resolveActionFlow.collect { resolveActionOrText ->
-          toolTipText = null
-          actionListeners.forEach { removeActionListener(it) }
+      scope.launchUiBinding(resolveActionFlow) { resolveActionOrText ->
+        toolTipText = null
+        actionListeners.forEach { removeActionListener(it) }
 
-          resolveActionOrText.fold(
-            ifLeft = { toolTipText = it },
-            ifRight = { addActionListener(it) }
-          )
-        }
+        resolveActionOrText.fold(
+          ifLeft = { toolTipText = it },
+          ifRight = { addActionListener(it) }
+        )
       }
     }
 
@@ -208,7 +206,7 @@ object CodeReviewDetailsStatusComponentFactory {
       statusVm.showJobsDetails()
     }
 
-    scope.launchNow {
+    scope.launch {
       statusVm.showJobsDetailsRequests.collectLatest { jobs ->
         val selectedJob = ChooserPopupUtil.showChooserPopup(
           point = RelativePoint(detailsLink, Point()),
