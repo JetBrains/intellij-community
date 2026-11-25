@@ -4,7 +4,6 @@ package com.intellij.vcs.gitlab.git.ui
 import com.intellij.collaboration.api.HttpStatusErrorException
 import com.intellij.collaboration.async.combineState
 import com.intellij.collaboration.async.combineStates
-import com.intellij.collaboration.async.launchNow
 import com.intellij.collaboration.async.mapState
 import com.intellij.collaboration.async.withInitial
 import com.intellij.collaboration.ui.util.ListWithSelection
@@ -36,6 +35,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.flow.transformLatest
+import kotlinx.coroutines.launch
 import org.jetbrains.plugins.gitlab.GitLabServersManager
 import org.jetbrains.plugins.gitlab.api.GitLabApi
 import org.jetbrains.plugins.gitlab.api.GitLabApiManager
@@ -145,7 +145,7 @@ internal class GitLabShareProjectDialogViewModel(
     .stateIn(cs, SharingStarted.Eagerly, ComputedResult.loading())
 
   fun reloadNamespaces() {
-    cs.launchNow {
+    cs.launch {
       if (namespacesCache.remove(_account.value!!.id) != null) {
         namespacesReloadRequests.emit(Unit)
       }
@@ -235,7 +235,7 @@ internal class GitLabShareProjectDialogViewModel(
     }
 
   init {
-    cs.launchNow {
+    cs.launch {
       namespaces.collect { namespacesResult ->
         val namespaces = namespacesResult.getOrNull().orEmpty()
         if (_namespace.value == null || _namespace.value !in namespaces) {
@@ -244,7 +244,7 @@ internal class GitLabShareProjectDialogViewModel(
       }
     }
 
-    cs.launchNow {
+    cs.launch {
       accounts.collect { accounts ->
         if (_account.value == null || _account.value !in accounts) {
           _account.value = accounts.firstOrNull()
@@ -278,7 +278,7 @@ internal class GitLabShareProjectDialogViewModel(
   }
 
   fun updateAccount(account: GitLabAccount, credentials: GitLabCredentials) {
-    cs.launchNow {
+    cs.launch {
       accountManager.updateAccount(account, credentials)
     }
   }

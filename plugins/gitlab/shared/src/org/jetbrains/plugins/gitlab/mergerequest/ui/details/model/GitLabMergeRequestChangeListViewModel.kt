@@ -1,7 +1,6 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gitlab.mergerequest.ui.details.model
 
-import com.intellij.collaboration.async.launchNow
 import com.intellij.collaboration.async.withInitial
 import com.intellij.collaboration.ui.codereview.details.model.CodeReviewChangeDetails
 import com.intellij.collaboration.ui.codereview.details.model.CodeReviewChangeList
@@ -148,7 +147,7 @@ private fun createUnresolvedDiscussionsPositionsFlow(mergeRequest: GitLabMergeRe
           send(emptyList())
         }
         for (disc in discussions) {
-          launchNow {
+          launch {
             val positionFlow = disc.firstNote.filterNotNull().flatMapLatest { it.position }
             combine(disc.resolved, positionFlow) { resolved, position ->
               if (resolved) null else position
@@ -174,7 +173,7 @@ private fun createUnresolvedDraftsPositionsFlow(mergeRequest: GitLabMergeRequest
           send(emptyList())
         }
         for (note in notes) {
-          launchNow {
+          launch {
             note.position.collectLatest {
               if (it != null) draftNotesCache[note.id] = it else draftNotesCache.remove(note.id)
               send(draftNotesCache.values.toList())

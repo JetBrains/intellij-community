@@ -2,7 +2,6 @@
 package org.jetbrains.plugins.gitlab.mergerequest.ui
 
 import com.intellij.collaboration.async.collectScoped
-import com.intellij.collaboration.async.launchNow
 import com.intellij.collaboration.ui.icon.IconsProvider
 import com.intellij.collaboration.ui.util.selectedItem
 import com.intellij.collaboration.util.ResultUtil.runCatchingUser
@@ -19,6 +18,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.launch
 import org.jetbrains.plugins.gitlab.api.GitLabProjectCoordinates
 import org.jetbrains.plugins.gitlab.api.dto.GitLabUserDTO
 import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccount
@@ -141,14 +141,14 @@ internal class GitLabMergeRequestViewModels(
   }
 
   private fun setupDetailsVm(vm: GitLabMergeRequestDetailsViewModelImpl) {
-    cs.launchNow {
+    cs.launch {
       vm.showTimelineRequests.collect {
         openMergeRequestTimeline(mergeRequest.iid, true)
       }
     }
 
     val changeListVms = vm.changesVm.changeListVm.mapNotNull { it.result?.getOrNull() }
-    cs.launchNow {
+    cs.launch {
       vm.changesVm.changeListVm.map { it.getOrNull() }.collectScoped { vm ->
         vm?.handleSelection {
           if (it != null) {
@@ -158,7 +158,7 @@ internal class GitLabMergeRequestViewModels(
       }
     }
 
-    cs.launchNow {
+    cs.launch {
       changeListVms.collectLatest {
         it.showDiffRequests.collectLatest {
           openMergeRequestDiff(mergeRequest.iid, true)
@@ -168,7 +168,7 @@ internal class GitLabMergeRequestViewModels(
   }
 
   private fun setupTimelineVm(vm: GitLabMergeRequestTimelineViewModel) {
-    cs.launchNow {
+    cs.launch {
       vm.diffRequests.collect {
         _diffVm.showChanges(ListSelection.createAt(it.changes, it.selectedIdx), it.location)
         openMergeRequestDiff(mergeRequest.iid, true)
@@ -177,7 +177,7 @@ internal class GitLabMergeRequestViewModels(
   }
 
   private fun GitLabMergeRequestDiffProcessorViewModelImpl.setup() {
-    cs.launchNow {
+    cs.launch {
       handleSelection {
         val change = it?.selectedItem
         if (lazyDetailsVm.isInitialized() && change != null) {
@@ -188,7 +188,7 @@ internal class GitLabMergeRequestViewModels(
   }
 
   private fun GitLabMergeRequestEditorReviewViewModel.setup() {
-    cs.launchNow {
+    cs.launch {
       handleDiffRequests { listWithSelection, location ->
         _diffVm.showChanges(listWithSelection, location)
       }

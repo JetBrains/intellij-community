@@ -2,7 +2,6 @@
 package org.jetbrains.plugins.gitlab.mergerequest.ui.editor
 
 import com.intellij.collaboration.async.combineStates
-import com.intellij.collaboration.async.launchNow
 import com.intellij.collaboration.async.mapScoped
 import com.intellij.collaboration.async.mapState
 import com.intellij.collaboration.async.stateInNow
@@ -156,7 +155,7 @@ class GitLabMergeRequestEditorReviewViewModel(
   override val updateRequired: StateFlow<Boolean> = hasIncomingCommits.mapState { it?.getOrNull() == true }
 
   init {
-    cs.launchNow {
+    cs.launch {
       mergeRequest.changes.collectLatest { changes ->
         _actualChangesState.value = ChangesState.NotLoaded
         changesRequest.distinctUntilChanged().collectLatest {
@@ -285,7 +284,7 @@ class GitLabMergeRequestEditorReviewViewModel(
       discussionsVms, this@GitLabMergeRequestEditorReviewViewModel,
       discussionsViewOption, avatarIconsProvider, imageLoader
     ).also { vm ->
-      launchNow {
+      launch {
         vm.showDiffRequests.collect { line ->
           diffRequestsMulticaster.multicaster.onChangesSelectionChanged(changes, line?.let { DiffLineLocation(Side.RIGHT, it) })
           openMergeRequestDiff(mergeRequestIid, true)
