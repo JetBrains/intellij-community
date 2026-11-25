@@ -13,6 +13,7 @@ import com.intellij.openapi.vcs.merge.MergeConflictsTreeTable
 import com.intellij.openapi.vcs.merge.MergeDialogCustomizer
 import com.intellij.openapi.vcs.merge.MergeResolveActionContext
 import com.intellij.openapi.vcs.merge.MergeResolveActionProvider
+import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.testFramework.junit5.RunInEdt
@@ -47,23 +48,7 @@ internal class IterativeMergeFlowDelegateTest {
     val action = TestResolveAction("Resolve with Agent")
     ExtensionTestUtil.maskExtensions(MergeResolveActionProvider.EP_NAME, listOf(TestProvider(action)), disposable)
     var acceptAndFinishRequested = false
-    val delegate = IterativeMergeFlowDelegate(
-      project = project,
-      iterativeDataHolder = MergeConflictIterativeDataHolder(project, disposable),
-      table = createTable(),
-      columnNames = listOf("Name", "Yours", "Theirs"),
-      mergeDialogCustomizer = MergeDialogCustomizer(),
-      rootPane = JRootPane(),
-      files = listOf(file),
-      onClose = {},
-      onAcceptAndFinish = { acceptAndFinishRequested = true },
-      acceptForResolution = { _, _ -> },
-      showMergeDialog = {},
-      toggleGroupByDirectory = {},
-      resolveAutomatically = {},
-      getGroupByDirectory = { false },
-      updateTable = {},
-    )
+    val delegate = createDelegate(disposable, file, onAcceptAndFinish = { acceptAndFinishRequested = true })
 
     val panel = delegate.createCenterPanel()
     delegate.createSouthPanel()
@@ -94,23 +79,7 @@ internal class IterativeMergeFlowDelegateTest {
     val file = LightVirtualFile("conflicts/sample.txt", "text")
     val action = TestResolveAction("Resolve Selected", visibleWhenSelectionExists = true)
     ExtensionTestUtil.maskExtensions(MergeResolveActionProvider.EP_NAME, listOf(TestProvider(action)), disposable)
-    val delegate = IterativeMergeFlowDelegate(
-      project = project,
-      iterativeDataHolder = MergeConflictIterativeDataHolder(project, disposable),
-      table = createTable(),
-      columnNames = listOf("Name", "Yours", "Theirs"),
-      mergeDialogCustomizer = MergeDialogCustomizer(),
-      rootPane = JRootPane(),
-      files = listOf(file),
-      onClose = {},
-      onAcceptAndFinish = {},
-      acceptForResolution = { _, _ -> },
-      showMergeDialog = {},
-      toggleGroupByDirectory = {},
-      resolveAutomatically = {},
-      getGroupByDirectory = { false },
-      updateTable = {},
-    )
+    val delegate = createDelegate(disposable, file)
 
     val panel = delegate.createCenterPanel()
     delegate.createSouthPanel()
@@ -131,23 +100,7 @@ internal class IterativeMergeFlowDelegateTest {
   @RunMethodInEdt
   fun magicWandButtonLogsPressedAndSessionEvents(@TestDisposable disposable: Disposable) {
     val file = LightVirtualFile("conflicts/sample.txt", "text")
-    val delegate = IterativeMergeFlowDelegate(
-      project = project,
-      iterativeDataHolder = MergeConflictIterativeDataHolder(project, disposable),
-      table = createTable(),
-      columnNames = listOf("Name", "Yours", "Theirs"),
-      mergeDialogCustomizer = MergeDialogCustomizer(),
-      rootPane = JRootPane(),
-      files = listOf(file),
-      onClose = {},
-      onAcceptAndFinish = {},
-      acceptForResolution = { _, _ -> },
-      showMergeDialog = {},
-      toggleGroupByDirectory = {},
-      resolveAutomatically = {},
-      getGroupByDirectory = { false },
-      updateTable = {},
-    )
+    val delegate = createDelegate(disposable, file)
 
     val panel = delegate.createCenterPanel()
     delegate.createSouthPanel()
@@ -176,23 +129,7 @@ internal class IterativeMergeFlowDelegateTest {
   fun acceptAndFinishButtonLogsDialogAcceptEvent(@TestDisposable disposable: Disposable) {
     val file = LightVirtualFile("conflicts/sample.txt", "text")
     var acceptAndFinishRequested = false
-    val delegate = IterativeMergeFlowDelegate(
-      project = project,
-      iterativeDataHolder = MergeConflictIterativeDataHolder(project, disposable),
-      table = createTable(),
-      columnNames = listOf("Name", "Yours", "Theirs"),
-      mergeDialogCustomizer = MergeDialogCustomizer(),
-      rootPane = JRootPane(),
-      files = listOf(file),
-      onClose = {},
-      onAcceptAndFinish = { acceptAndFinishRequested = true },
-      acceptForResolution = { _, _ -> },
-      showMergeDialog = {},
-      toggleGroupByDirectory = {},
-      resolveAutomatically = {},
-      getGroupByDirectory = { false },
-      updateTable = {},
-    )
+    val delegate = createDelegate(disposable, file, onAcceptAndFinish = { acceptAndFinishRequested = true })
 
     delegate.createCenterPanel()
     val south = delegate.createSouthPanel()
@@ -212,6 +149,28 @@ internal class IterativeMergeFlowDelegateTest {
     assertEquals("ITERATIVE", accept.event.data["flow"])
     assertTrue(acceptAndFinishRequested)
   }
+
+  private fun createDelegate(
+    disposable: Disposable,
+    file: VirtualFile,
+    onAcceptAndFinish: () -> Unit = {},
+  ): IterativeMergeFlowDelegate = IterativeMergeFlowDelegate(
+    project = project,
+    iterativeDataHolder = MergeConflictIterativeDataHolder(project, disposable),
+    table = createTable(),
+    columnNames = listOf("Name", "Yours", "Theirs"),
+    mergeDialogCustomizer = MergeDialogCustomizer(),
+    rootPane = JRootPane(),
+    files = listOf(file),
+    onClose = {},
+    onAcceptAndFinish = onAcceptAndFinish,
+    acceptForResolution = { _, _ -> },
+    showMergeDialog = {},
+    toggleGroupByDirectory = {},
+    resolveAutomatically = {},
+    getGroupByDirectory = { false },
+    updateTable = {},
+  )
 
   private fun createTable(): MergeConflictsTreeTable {
     val columns = arrayOf(
@@ -252,4 +211,5 @@ internal class IterativeMergeFlowDelegateTest {
       performedContext = e.getData(MergeResolveActionContext.KEY)
     }
   }
+
 }

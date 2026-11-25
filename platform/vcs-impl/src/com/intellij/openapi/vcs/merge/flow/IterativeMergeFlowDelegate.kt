@@ -363,7 +363,6 @@ internal class IterativeMergeFlowDelegate(
   }
 
   override fun buildTreeModel(
-    project: Project?,
     grouping: ChangesGroupingPolicyFactory,
     unresolvedFiles: List<VirtualFile>,
   ): DefaultTreeModel {
@@ -606,7 +605,7 @@ private val BADGE_MODIFIED_BACKGROUND = JBColor.namedColor("VersionControl.Merge
                                                                    ColorUtil.withAlpha(Color(0x35538F), 0.8)))
 
 private fun TreeTable.createCellRenderer(
-  project: Project?,
+  project: Project,
   showFlattenGetter: () -> Boolean,
   nameDecorator: (VirtualFile) -> ColoredString?,
 ) {

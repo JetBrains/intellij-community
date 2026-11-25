@@ -29,7 +29,7 @@ import org.jetbrains.annotations.ApiStatus
 
 @ApiStatus.Internal
 class MergeConflictIterativeDataHolder(
-  private val project: Project?,
+  private val project: Project,
   parentDisposable: Disposable,
 ) : Disposable {
   private val mergeConflictModels = mutableMapOf<VirtualFile, MergeConflictModel>()

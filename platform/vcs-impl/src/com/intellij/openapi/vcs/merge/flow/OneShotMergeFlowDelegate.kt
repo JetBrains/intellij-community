@@ -154,7 +154,6 @@ internal class OneShotMergeFlowDelegate(
   }
 
   override fun buildTreeModel(
-    project: Project?,
     grouping: ChangesGroupingPolicyFactory,
     unresolvedFiles: List<VirtualFile>,
   ): DefaultTreeModel = TreeModelBuilder.buildFromVirtualFiles(project, grouping, unresolvedFiles)

@@ -91,7 +91,7 @@ import javax.swing.tree.DefaultMutableTreeNode
 import javax.swing.tree.TreeNode
 
 open class MultipleFileMergeDialog(
-  private val project: Project?,
+  private val project: Project,
   files: List<VirtualFile>,
   private val mergeProvider: MergeProvider,
   private val mergeDialogCustomizer: MergeDialogCustomizer,
@@ -123,14 +123,10 @@ open class MultipleFileMergeDialog(
     TableSpeedSearch.installOn(this, Convertor { (it as? VirtualFile)?.name })
   }
 
-  private var groupByDirectory: Boolean = false
-    get() = when {
-      project != null -> VcsConfiguration.getInstance(project).GROUP_MULTIFILE_MERGE_BY_DIRECTORY
-      else -> field
-    }
-    set(value) = when {
-      project != null -> VcsConfiguration.getInstance(project).GROUP_MULTIFILE_MERGE_BY_DIRECTORY = value
-      else -> field = value
+  private var groupByDirectory: Boolean
+    get() = VcsConfiguration.getInstance(project).GROUP_MULTIFILE_MERGE_BY_DIRECTORY
+    set(value) {
+      VcsConfiguration.getInstance(project).GROUP_MULTIFILE_MERGE_BY_DIRECTORY = value
     }
 
   private val iterativeDataHolder =
@@ -146,7 +142,7 @@ open class MultipleFileMergeDialog(
 
   private val columnNames = columns.map { it.name }
 
-  private val mergeFlowDelegate: MergeFlowDelegate = if (project != null && iterativeDataHolder != null) IterativeMergeFlowDelegate(
+  private val mergeFlowDelegate: MergeFlowDelegate = if (iterativeDataHolder != null) IterativeMergeFlowDelegate(
     project = project,
     iterativeDataHolder = iterativeDataHolder,
     table = table,
@@ -176,7 +172,7 @@ open class MultipleFileMergeDialog(
     getGroupByDirectory = { groupByDirectory })
 
   init {
-    project?.blockReloadingProjectOnExternalChanges()
+    StoreReloadManager.getInstance(project).blockReloadingProjectOnExternalChanges()
     title = mergeDialogCustomizer.getMultipleFileDialogTitle()
     init()
 
@@ -211,11 +207,10 @@ open class MultipleFileMergeDialog(
 
   private fun <State> updateTree(treeStateStrategy: TreeTableStateStrategy<State>) {
     val factory = when {
-      project != null && groupByDirectory -> ChangesGroupingSupport.findFactory(ChangesGroupingSupport.DIRECTORY_GROUPING)
-                                             ?: NoneChangesGroupingFactory
+      groupByDirectory -> ChangesGroupingSupport.findFactory(ChangesGroupingSupport.DIRECTORY_GROUPING) ?: NoneChangesGroupingFactory
       else -> NoneChangesGroupingFactory
     }
-    val model = mergeFlowDelegate.buildTreeModel(project, factory, unresolvedFiles)
+    val model = mergeFlowDelegate.buildTreeModel(factory, unresolvedFiles)
 
     val savedState = treeStateStrategy.saveState(table)
     tableModel.setRoot(model.root as TreeNode)
@@ -229,7 +224,7 @@ open class MultipleFileMergeDialog(
   override fun createActions(): Array<Action> = mergeFlowDelegate.createActions().toTypedArray()
 
   override fun dispose() {
-    project?.unblockReloadingProjectOnExternalChanges()
+    StoreReloadManager.getInstance(project).unblockReloadingProjectOnExternalChanges()
     SwingUtilities.getWindowAncestor(rootPane)?.removeComponentListener(popupCloseListener)
     super.dispose()
     revertAbandonedDocuments()
@@ -258,9 +253,7 @@ open class MultipleFileMergeDialog(
   private fun getModalTaskOwner(): ModalTaskOwner {
     val pane = rootPane
     if (pane != null) return ModalTaskOwner.component(pane)
-    val proj = project
-    if (proj != null) return ModalTaskOwner.project(proj)
-    return ModalTaskOwner.guess()
+    return ModalTaskOwner.project(project)
   }
 
   @NonNls
@@ -448,7 +441,7 @@ open class MultipleFileMergeDialog(
     }
     _processedFiles.addAll(files)
 
-    if (project != null) VcsDirtyScopeManager.getInstance(project).filesDirty(files, emptyList())
+    VcsDirtyScopeManager.getInstance(project).filesDirty(files, emptyList())
   }
 
   @RequiresBackgroundThread(generateAssertion = false /* IJPL-115548 */)
@@ -684,17 +677,7 @@ private fun <T> tryCompute(task: () -> T): T? {
 
 private val LOG = Logger.getInstance(MultipleFileMergeDialog::class.java)
 
-private fun Project?.blockReloadingProjectOnExternalChanges() {
-  this ?: return
-  StoreReloadManager.getInstance(this).blockReloadingProjectOnExternalChanges()
-}
-
-private fun Project?.unblockReloadingProjectOnExternalChanges() {
-  this ?: return
-  StoreReloadManager.getInstance(this).unblockReloadingProjectOnExternalChanges()
-}
-
-private fun checkMarkModifiedProject(project: Project?, file: VirtualFile) {
+private fun checkMarkModifiedProject(project: Project, file: VirtualFile) {
   MergeUtil.reportProjectFileChangeIfNeeded(project, file)
 }
 
