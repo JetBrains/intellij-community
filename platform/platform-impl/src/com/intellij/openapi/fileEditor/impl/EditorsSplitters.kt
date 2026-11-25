@@ -1946,7 +1946,7 @@ private class UiBuilder(private val splitters: EditorsSplitters, private val isL
     val fileEditorManager = splitters.manager
     for (composite in composites) {
       if (!composite.isDisposeStarted) {
-        fileEditorManager.disposeComposite(composite)
+        fileEditorManager.tabUiListener.compositeReleased(composite)
       }
     }
     if (window == null) {
@@ -2387,6 +2387,24 @@ private fun applyTabColor(
   colorScheme: EditorColorsScheme,
   foregroundFileColor: ColorKey?,
 ) {
+  tab.setDefaultForegroundAndAttributes(
+    foregroundColor = fileColor,
+    attributes = computeTabTextAttributes(
+      composite = composite,
+      attributes = attributes,
+      colorScheme = colorScheme,
+      foregroundFileColor = foregroundFileColor,
+    ),
+  )
+}
+
+/** The text attributes of the tab of [composite]: the problem mark in [attributes], the preview italic, and the file color. */
+internal fun computeTabTextAttributes(
+  composite: EditorComposite,
+  attributes: TextAttributes?,
+  colorScheme: EditorColorsScheme,
+  foregroundFileColor: ColorKey?,
+): TextAttributes {
   val effectiveAttributes = if (composite.isPreview) {
     val italic = TextAttributes(null, null, null, null, Font.ITALIC)
     if (attributes == null) italic else TextAttributes.merge(italic, attributes)
@@ -2394,13 +2412,9 @@ private fun applyTabColor(
   else {
     attributes
   }
-
-  tab.setDefaultForegroundAndAttributes(
-    foregroundColor = fileColor,
-    attributes = TextAttributes.merge(TextAttributes(), effectiveAttributes).apply {
-      this.foregroundColor = colorScheme.getColor(foregroundFileColor)
-    },
-  )
+  return TextAttributes.merge(TextAttributes(), effectiveAttributes).apply {
+    this.foregroundColor = colorScheme.getColor(foregroundFileColor)
+  }
 }
 
 /** Starts `editor restoring till paint`, the startup activity of a text editor, see [StartupContent]. */

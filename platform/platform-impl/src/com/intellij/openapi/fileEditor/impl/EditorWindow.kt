@@ -17,14 +17,12 @@ import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.UI
 import com.intellij.openapi.application.UiWithModelAccess
-import com.intellij.openapi.application.WriteIntentReadAction
 import com.intellij.openapi.application.asContextElement
 import com.intellij.openapi.application.impl.InternalUICustomization
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.editor.markup.TextAttributes
 import com.intellij.openapi.fileEditor.CompositeTabIconHolderCreator
 import com.intellij.openapi.fileEditor.FileEditorManagerKeys
-import com.intellij.openapi.fileEditor.FileEditorManagerListener
 import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx
 import com.intellij.openapi.fileEditor.history.EditorHistoryManager
 import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
@@ -722,10 +720,7 @@ class EditorWindow internal constructor(
     runBulkTabChange(owner) {
       val fileEditorManager = manager
       try {
-        WriteIntentReadAction.run {
-          fileEditorManager.project.messageBus.syncPublisher(FileEditorManagerListener.Before.FILE_EDITOR_MANAGER)
-            .beforeFileClosed(fileEditorManager, file)
-        }
+        fileEditorManager.tabUiListener.beforeTabClosed(composite)
         val componentIndex = findComponentIndex(composite)
         val editorTabs = tabbedPane.editorTabs
         // composite could close itself on decomposition
@@ -747,7 +742,7 @@ class EditorWindow internal constructor(
             val toSelect = getTabToSelect(tabBeingClosed = info, fileBeingClosed = file, componentIndex = componentIndex)
             editorTabs.removeTab(info = info, forcedSelectionTransfer = toSelect, transferFocus = transferFocus)
           }
-          fileEditorManager.disposeComposite(composite)
+          fileEditorManager.tabUiListener.compositeReleased(composite)
         }
 
         if (!(disposeIfNeeded && removeIfEmpty(cause = EmptyStateCause.ALL_TABS_CLOSED))) {
@@ -768,10 +763,7 @@ class EditorWindow internal constructor(
         }
 
         fileEditorManager.removeSelectionRecord(file = file, window = this)
-        val project = fileEditorManager.project
-        if (!project.isDisposed) {
-          project.messageBus.syncPublisher(FileEditorManagerListener.FILE_EDITOR_MANAGER).fileClosed(fileEditorManager, file)
-        }
+        fileEditorManager.tabUiListener.tabClosed(composite)
         owner.afterFileClosed(file)
       }
     }
@@ -918,7 +910,7 @@ class EditorWindow internal constructor(
           )
         }
         else {
-          manager.disposeComposite(siblingComposite)
+          manager.tabUiListener.compositeReleased(siblingComposite)
         }
       }
       siblingWindow.dispose()
@@ -997,8 +989,7 @@ class EditorWindow internal constructor(
       owner.scheduleUpdateFileColor(composite.file)
     }
     if (wasPinned != pinned && EDT.isCurrentThreadEdt()) {
-      owner.manager.project.messageBus.syncPublisher(FileEditorManagerListener.FILE_EDITOR_MANAGER)
-        .filePinStateChanged(owner.manager, composite.file)
+      owner.manager.tabUiListener.tabPinStateChanged(composite)
       (tabbedPane.tabs as? JBTabsImpl)?.doLayout()
       (tabbedPane.tabs as? EditorTabs)?.tabsChanged()
     }

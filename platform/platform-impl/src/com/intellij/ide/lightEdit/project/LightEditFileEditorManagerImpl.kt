@@ -38,7 +38,7 @@ internal class LightEditFileEditorManagerImpl(
 
   override fun getState(): Element? = null
 
-  override fun openFileBlocking(request: EditorOpenRequest): FileEditorComposite {
+  override fun openBlocking(request: EditorOpenRequest): FileEditorComposite {
     val file = request.file
     LightEditService.getInstance().openFile(file)
     val data = getSelectedEditorWithProvider(file) ?: return EMPTY

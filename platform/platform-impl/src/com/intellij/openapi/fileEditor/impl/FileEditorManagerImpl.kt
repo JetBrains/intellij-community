@@ -53,7 +53,9 @@ import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.EditorBundle
 import com.intellij.openapi.editor.EditorFactory
 import com.intellij.openapi.editor.ScrollType
+import com.intellij.openapi.editor.colors.CodeInsightColors
 import com.intellij.openapi.editor.colors.ColorKey
+import com.intellij.openapi.editor.colors.EditorColorsManager
 import com.intellij.openapi.editor.impl.EditorFactoryImpl
 import com.intellij.openapi.extensions.ExtensionPointListener
 import com.intellij.openapi.extensions.ExtensionPointName
@@ -93,7 +95,10 @@ import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
 import com.intellij.openapi.fileEditor.workspace.EditorTabPlace
 import com.intellij.openapi.fileEditor.workspace.EditorTabPreview
 import com.intellij.openapi.fileEditor.workspace.EditorWindowTabPlace
+import com.intellij.openapi.fileEditor.workspace.ProjectFileEditorManager
 import com.intellij.openapi.fileEditor.workspace.compositeScopeFor
+import com.intellij.openapi.fileEditor.workspace.impl.EditorTabPresentation
+import com.intellij.openapi.fileEditor.workspace.impl.EditorTabSelectionEvent
 import com.intellij.openapi.fileEditor.workspace.impl.createEditorsSplitters
 import com.intellij.openapi.fileEditor.workspace.impl.registerEditorDockFactory
 import com.intellij.openapi.fileEditor.workspace.inputEventTabPlace
@@ -114,6 +119,7 @@ import com.intellij.openapi.roots.ModuleRootEvent
 import com.intellij.openapi.roots.ModuleRootListener
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.EmptyRunnable
+import com.intellij.openapi.util.Iconable
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.ModificationTracker
 import com.intellij.openapi.util.Pair
@@ -150,6 +156,7 @@ import com.intellij.ui.docking.impl.DockManagerImpl
 import com.intellij.ui.docking.impl.dockManagerIfCreated
 import com.intellij.ui.tabs.TabInfo
 import com.intellij.util.ExceptionUtil
+import com.intellij.util.IconUtil
 import com.intellij.util.ObjectUtils
 import com.intellij.util.StartupUiGate
 import com.intellij.util.application
@@ -234,7 +241,7 @@ private val TECH_AWARE_PROVIDERS = TechnologyAwareExtensionPointName(FileEditorP
 open class FileEditorManagerImpl(
   override val project: Project,
   @JvmField protected val coroutineScope: CoroutineScope,
-) : FileEditorManagerEx(), PersistentStateComponent<Element>, Disposable {
+) : FileEditorManagerEx(), ProjectFileEditorManager, PersistentStateComponent<Element>, Disposable {
   /**
    * A change of the providers applicable to the open files: the techs of the project changed, see [com.intellij.openapi.extensions.TechnologyFilter], a plugin got loaded
    * or unloaded, the roots changed, an open file got renamed, or the dumb mode ended. The editors of the open files follow it, see
@@ -1055,10 +1062,7 @@ open class FileEditorManagerImpl(
   fun closeUnusedPhantomComposite(composite: EditorComposite) {
     require(!composite.isDisposed())
     require(windows.none { it.composites().any { it == composite } })
-    WriteIntentReadAction.run {
-      project.messageBus.syncPublisher(FileEditorManagerListener.Before.FILE_EDITOR_MANAGER)
-        .beforeFileClosed(this, composite.file)
-    }
+    beforeTabClosed(composite)
     disposeComposite(composite)
     WriteIntentReadAction.run {
       project.messageBus.syncPublisher(FileEditorManagerListener.FILE_EDITOR_MANAGER)
@@ -1113,9 +1117,13 @@ open class FileEditorManagerImpl(
     return isFileOpen(file) || allClientFileEditorManagers.any { it.isFileOpen(file) }
   }
 
-  override fun openFileBlocking(request: EditorOpenRequest): FileEditorComposite = openInBlockingContext(request)
+  override suspend fun openFile(request: EditorOpenRequest): FileEditorComposite = open(request)
 
-  /** The body of [openFileBlocking]. */
+  override fun openFileBlocking(request: EditorOpenRequest): FileEditorComposite = openBlocking(request)
+
+  override fun openBlocking(request: EditorOpenRequest): FileEditorComposite = openInBlockingContext(request)
+
+  /** The body of [openBlocking]. */
   private fun openInBlockingContext(request: EditorOpenRequest): FileEditorComposite {
     val file = request.file
     require(file.isValid) { "file is not valid: $file" }
@@ -1214,13 +1222,13 @@ open class FileEditorManagerImpl(
     return result
   }
 
-  override suspend fun openFile(request: EditorOpenRequest): FileEditorComposite {
+  override suspend fun open(request: EditorOpenRequest): FileEditorComposite {
     return EditorOpenTracker.getInstance(project).runWithTracking {
       openFileSuspending(request)
     }
   }
 
-  /** The body of [openFile]. */
+  /** The body of [open]. */
   private suspend fun openFileSuspending(requestedOpen: EditorOpenRequest): FileEditorComposite {
     val requestedFile = requestedOpen.file
     val request = requestedOpen.copy(file = getOriginalFile(requestedFile))
@@ -1352,8 +1360,8 @@ open class FileEditorManagerImpl(
   }
 
   /**
-   * Returns the window where [openFile] with the same [request] reuses the editor tab of the file,
-   * or null when [openFile] opens a new editor tab.
+   * Returns the window where [open] with the same [request] reuses the editor tab of the file,
+   * or null when [open] opens a new editor tab.
    * Requires the [EditorTabPlace.Default] place and an original file.
    * The result is a snapshot and can be stale when the caller opens the file.
    */
@@ -1850,7 +1858,7 @@ open class FileEditorManagerImpl(
    * @param startupProgress when not null, the model is prepared before the composite collects it, and the preparation reports to
    * this pipe; when null, the model is built only when the composite collects it
    */
-  internal fun createEditorCompositeModelOnStartup(
+  override fun createEditorCompositeModelOnStartup(
     compositeCoroutineScope: CoroutineScope,
     fileProvider: suspend () -> VirtualFile,
     fileEntry: FileEntry?,
@@ -1888,7 +1896,7 @@ open class FileEditorManagerImpl(
 
   @RequiresEdt
   @ApiStatus.Internal
-  fun createCompositeInstance(
+  override fun createCompositeInstance(
     file: VirtualFile,
     model: Flow<EditorCompositeModel>,
     coroutineScope: CoroutineScope,
@@ -2389,7 +2397,7 @@ open class FileEditorManagerImpl(
     return status !== FileStatus.UNKNOWN && status !== FileStatus.NOT_CHANGED
   }
 
-  internal fun disposeComposite(composite: EditorComposite) {
+  override fun disposeComposite(composite: EditorComposite) {
     if (!ClientId.isCurrentlyUnderLocalId) {
       clientFileEditorManager?.removeComposite(composite)
       return
@@ -2902,6 +2910,78 @@ open class FileEditorManagerImpl(
 
     tabToSelect?.let {
       selectionHistory.addRecord(it.composite.file to window)
+    }
+  }
+
+  @RequiresEdt
+  override fun createComposite(request: EditorOpenRequest, window: EditorWindow): EditorComposite? {
+    return createCompositeAndModel(
+      file = request.file,
+      window = window,
+      fileEntry = request.fileEntry,
+      source = request.hint,
+    )
+  }
+
+  @RequiresEdt(generateAssertion = false /* IJPL-115548 */)
+  override fun beforeTabClosed(composite: EditorComposite) {
+    WriteIntentReadAction.run {
+      project.messageBus.syncPublisher(FileEditorManagerListener.Before.FILE_EDITOR_MANAGER)
+        .beforeFileClosed(this, composite.file)
+    }
+  }
+
+  @RequiresEdt(generateAssertion = false /* IJPL-115548 */)
+  override fun tabClosed(composite: EditorComposite) {
+    if (!project.isDisposed) {
+      project.messageBus.syncPublisher(FileEditorManagerListener.FILE_EDITOR_MANAGER).fileClosed(this, composite.file)
+    }
+  }
+
+  @RequiresEdt
+  override fun tabPinStateChanged(composite: EditorComposite) {
+    project.messageBus.syncPublisher(FileEditorManagerListener.FILE_EDITOR_MANAGER).filePinStateChanged(this, composite.file)
+  }
+
+  override suspend fun workspaceSelectionChanged(event: EditorTabSelectionEvent) {
+    withContext(Dispatchers.EDT) {
+      project.messageBus.syncPublisher(FileEditorManagerListener.FILE_EDITOR_MANAGER).selectionChanged(FileEditorManagerEvent(
+        manager = this@FileEditorManagerImpl,
+        oldEditorWithProvider = event.oldEditorWithProvider,
+        newEditorWithProvider = event.newEditorWithProvider,
+      ))
+    }
+  }
+
+  override suspend fun computeTabPresentation(composite: EditorComposite): EditorTabPresentation {
+    val file = composite.file
+    val title = EditorTabPresentationUtil.getEditorTabTitleAsync(project, file)
+    val baseIcon = readAction {
+      IconUtil.computeFileIcon(file = file, flags = Iconable.ICON_FLAG_READ_STATUS, project = project)
+    }
+    val backgroundColor = readAction {
+      EditorTabPresentationUtil.getEditorTabBackgroundColor(project, file)
+    }
+    val (foregroundColor, foregroundFileColor) = readAction {
+      getFileColor(file) to getForegroundColorForFile(project, file)
+    }
+    val colorScheme = serviceAsync<EditorColorsManager>().schemeForCurrentUITheme
+    val attributes = if (isProblem(file)) colorScheme.getAttributes(CodeInsightColors.ERRORS_ATTRIBUTES) else null
+    return withContext(Dispatchers.EDT) {
+      val uiSettings = UISettings.getInstance()
+      EditorTabPresentation(
+        title = title,
+        icon = decorateFileIcon(composite = composite, baseIcon = baseIcon, uiSettings = uiSettings),
+        tooltip = if (uiSettings.showTabsTooltips) getFileTooltipText(file, composite) else null,
+        backgroundColor = backgroundColor,
+        foregroundColor = foregroundColor,
+        textAttributes = computeTabTextAttributes(
+          composite = composite,
+          attributes = attributes,
+          colorScheme = colorScheme,
+          foregroundFileColor = foregroundFileColor,
+        ),
+      )
     }
   }
 
