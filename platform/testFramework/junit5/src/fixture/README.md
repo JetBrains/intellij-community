@@ -632,6 +632,16 @@ Representative usage:
 
 - `community/platform/testFramework/junit5/test/fixture/FileEditorManagerFixtureTest.kt`
 
+### `twoProjectWorkspaceFixture()`
+
+It opens two projects of one workspace in one frame record, each with a real `FileEditorManagerImpl`. The `WorkspaceFileEditorManager` of the workspace answers from these managers.
+The host project is the active project at the start of a test.
+A test opens a file without the focus and calls `activate(project)` to change the active project.
+
+Representative usage:
+
+- `community/platform/platform-tests/testSrc/com/intellij/openapi/fileEditor/WorkspaceFileEditorManagerTwoProjectTest.kt`
+
 ## Code Insight Fixtures
 
 `codeInsightFixture(projectFixture, tempDirFixture)` wraps the classic `CodeInsightTestFixture` into the JUnit 5 fixture model.

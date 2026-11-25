@@ -2,12 +2,24 @@
 package com.intellij.openapi.fileEditor
 
 import com.intellij.openapi.application.UiWithModelAccess
+import com.intellij.openapi.fileEditor.impl.EditorComposite
+import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
+import com.intellij.openapi.fileEditor.workspace.EditorClosePurpose
+import com.intellij.openapi.fileEditor.workspace.EditorCloseRequest
+import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
+import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
+import com.intellij.openapi.fileEditor.workspace.ProjectFileEditorManager
 import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
+import com.intellij.openapi.fileEditor.workspace.impl.WorkspaceFileEditorManagerImpl
+import com.intellij.openapi.project.Project
+import com.intellij.openapi.project.ex.ProjectManagerEx
+import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.wm.impl.IdeFrameGuests
 import com.intellij.openapi.workspace.LegacyWorkspaceHostApi
 import com.intellij.openapi.workspace.workspace
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.TwoProjectWorkspace
 import com.intellij.testFramework.junit5.fixture.twoProjectWorkspaceFixture
 import kotlinx.coroutines.Dispatchers
 import org.assertj.core.api.Assertions.assertThat
@@ -45,5 +57,109 @@ internal class WorkspaceFileEditorManagerTwoProjectTest {
     setup.activate(member)
     assertThat(setup.workspaceManager.getAllSplitters()).isEqualTo(memberSplitters)
     assertThat(hostSplitters).doesNotContainAnyElementsOf(memberSplitters) // one tree per project
+  }
+
+  @Test
+  fun `group 1 answers for the tree of the active project`(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+    val setup = fixture.get()
+    val (a, b) = openOneFileInEachProject(setup)
+    val workspaceManager = setup.workspaceManager
+
+    setup.activate(setup.hostProject)
+    assertThat(workspaceManager.windows).containsExactly(*setup.hostManager.windows)
+    assertThat(workspaceManager.currentWindow).isSameAs(setup.hostManager.currentWindow)
+    assertThat(projectOf(workspaceManager.selectedComposite)).isSameAs(setup.hostProject)
+    assertThat(ProjectFileEditorManager.getInstance(setup.hostProject).getAllComposites(b)).isEmpty()
+
+    setup.activate(setup.memberProject)
+    assertThat(workspaceManager.windows).containsExactly(*setup.memberManager.windows)
+    assertThat(workspaceManager.currentWindow).isSameAs(setup.memberManager.currentWindow)
+    assertThat(projectOf(workspaceManager.selectedComposite)).isSameAs(setup.memberProject)
+    assertThat(ProjectFileEditorManager.getInstance(setup.memberProject).getAllComposites(a)).isEmpty()
+  }
+
+  @Test
+  fun `a manager answers for its own tree`(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+    val setup = fixture.get()
+    val (a, b) = openOneFileInEachProject(setup)
+
+    for (active in listOf(setup.hostProject, setup.memberProject)) {
+      setup.activate(active)
+      assertOwnTree(setup.hostManager, setup.hostProject, otherFile = b)
+      assertOwnTree(setup.memberManager, setup.memberProject, otherFile = a)
+    }
+  }
+
+  @Test
+  fun `a file open in both projects gives two composites`(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+    val setup = fixture.get()
+    val file = setup.createFile(setup.hostProject, "shared.txt")
+    setup.hostManager.open(EditorOpenRequest(file, EditorTabActivation.SELECT))
+    setup.memberManager.open(EditorOpenRequest(file, EditorTabActivation.SELECT))
+    setup.activate(setup.hostProject)
+
+    val hostComposite = checkNotNull(setup.hostManager.getComposite(file))
+    val memberComposite = checkNotNull(setup.memberManager.getComposite(file))
+    assertThat(hostComposite).isNotSameAs(memberComposite)
+    assertThat(projectOf(hostComposite)).isSameAs(setup.hostProject)
+    assertThat(projectOf(memberComposite)).isSameAs(setup.memberProject)
+    val hostWindow = setup.workspaceManager.windowOf(hostComposite)
+    val memberWindow = setup.workspaceManager.windowOf(memberComposite)
+    assertThat(hostWindow).isNotNull()
+    assertThat(memberWindow).isNotNull()
+    assertThat(hostWindow).isNotSameAs(memberWindow) // one tree per project
+    assertThat(ProjectFileEditorManager.getInstance(setup.hostProject).getAllComposites(file)).containsExactly(hostComposite)
+    assertThat(ProjectFileEditorManager.getInstance(setup.memberProject).getAllComposites(file)).containsExactly(memberComposite)
+  }
+
+  @Test
+  fun `a closed member leaves the other tabs alone`(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+    val setup = fixture.get()
+    val (a, _) = openOneFileInEachProject(setup)
+    val workspaceManager = setup.workspaceManager
+
+    val memberComposites = setup.memberManager.windows.flatMap { it.allComposites }
+    assertThat(memberComposites).isNotEmpty()
+    setup.memberManager.closeBlocking(EditorCloseRequest.Composites(memberComposites, EditorClosePurpose.PROJECT_CLOSED))
+    assertThat(setup.memberManager.hasOpenedFile()).isFalse()
+    assertThat(setup.hostManager.getComposite(a)).isNotNull()
+
+    setup.activate(setup.hostProject)
+    assertThat(workspaceManager.windows).containsExactly(*setup.hostManager.windows)
+    assertThat(workspaceManager.currentWindow).isSameAs(setup.hostManager.currentWindow)
+    assertThat(ProjectFileEditorManager.getInstance(setup.hostProject).getAllComposites(a))
+      .containsExactlyElementsOf(setup.hostManager.windows.mapNotNull { it.getComposite(a) })
+  }
+
+  @Test
+  fun `a closed member leaves the host tree alone`(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+    val setup = fixture.get()
+    val (a, _) = openOneFileInEachProject(setup)
+
+    ProjectManagerEx.getInstanceEx().forceCloseProjectAsync(setup.memberProject, save = false)
+
+    assertThat(IdeFrameGuests.activeProjectOf(setup.hostProject)).isSameAs(setup.hostProject)
+    assertThat(setup.hostManager.getComposite(a)).isNotNull()
+    assertThat(setup.workspaceManager.windows).containsExactly(*setup.hostManager.windows)
+  }
+
+  private suspend fun openOneFileInEachProject(setup: TwoProjectWorkspace): kotlin.Pair<VirtualFile, VirtualFile> {
+    val a = setup.createFile(setup.hostProject, "a.txt")
+    val b = setup.createFile(setup.memberProject, "b.txt")
+    setup.hostManager.open(EditorOpenRequest(a, EditorTabActivation.SELECT))
+    setup.memberManager.open(EditorOpenRequest(b, EditorTabActivation.SELECT))
+    return a to b
+  }
+
+  private fun assertOwnTree(manager: FileEditorManagerImpl, project: Project, otherFile: VirtualFile) {
+    val composites = manager.windows.flatMap { it.allComposites }
+    assertThat(composites).isNotEmpty()
+    assertThat(composites).allSatisfy { assertThat(projectOf(it)).isSameAs(project) }
+    assertThat(manager.getComposite(otherFile)).isNull() // one tree per project
+  }
+
+  /** `EditorComposite.project` is `internal`, so the test reads the project of the text editor of the composite. */
+  private fun projectOf(composite: EditorComposite?): Project? {
+    return composite?.allEditors?.filterIsInstance<TextEditor>()?.firstOrNull()?.editor?.project
   }
 }
