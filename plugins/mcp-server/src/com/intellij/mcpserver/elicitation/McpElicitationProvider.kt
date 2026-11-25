@@ -12,6 +12,7 @@ import io.modelcontextprotocol.kotlin.sdk.shared.RequestOptions
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.serializer
+import org.jetbrains.annotations.ApiStatus
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
 import kotlin.time.Duration
@@ -27,6 +28,11 @@ suspend fun elicitationProvider(): McpElicitationProvider? {
   val kind = context[McpSessionElement]?.elicitationKind ?: return null
   return McpElicitationProvider.EP.extensionList.firstOrNull { it.isApplicable(kind) }
 }
+
+/** Returns true if elicitation is supported for the current session. */
+@ApiStatus.Internal
+suspend fun currentClientSupportsElicitation(): Boolean =
+  currentCoroutineContext()[McpSessionElement]?.session?.clientCapabilities?.elicitation != null
 
 /**
  * Strategy for satisfying an elicitation request for a given [McpElicitationKind].
