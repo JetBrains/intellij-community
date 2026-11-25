@@ -6,6 +6,7 @@ import com.intellij.collaboration.ui.CollaborationToolsUIUtil
 import com.intellij.icons.AllIcons
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnActionEvent
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.DumbAwareAction
@@ -162,7 +163,7 @@ class GHPROnCurrentBranchService(private val project: Project, parentCs: Corouti
   private fun GHPRBranchWidgetViewModel.showUpdateErrorsIn(cs: CoroutineScope) {
     cs.launchNow {
       updateErrors.collect {
-        withContext(Dispatchers.Main) {
+        withContext(Dispatchers.EDT) {
           GithubNotifications.showError(project,
                                         GithubNotificationIdsHolder.PULL_REQUEST_BRANCH_UPDATE_FAILED,
                                         GithubBundle.message("pull.request.on.branch.update.failed.title"),

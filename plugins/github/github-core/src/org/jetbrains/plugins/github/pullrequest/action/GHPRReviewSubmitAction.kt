@@ -9,6 +9,7 @@ import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.PlatformDataKeys
 import com.intellij.openapi.actionSystem.Presentation
 import com.intellij.openapi.actionSystem.ex.CustomComponentAction
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.components.serviceIfCreated
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.util.text.StringUtil
@@ -80,7 +81,7 @@ class GHPRReviewSubmitAction
     val component = e.presentation.getClientProperty(CustomComponentAction.COMPONENT_KEY) ?: e.getData(PlatformDataKeys.CONTEXT_COMPONENT)
 
     vm.submitReviewInputHandler = {
-      withContext(Dispatchers.Main) {
+      withContext(Dispatchers.EDT) {
         when {
           component != null -> GHPRSubmitReviewPopup.show(it, component)
           project != null -> GHPRSubmitReviewPopup.show(it, project)
