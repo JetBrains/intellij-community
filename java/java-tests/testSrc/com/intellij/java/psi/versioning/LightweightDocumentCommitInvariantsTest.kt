@@ -33,6 +33,7 @@ import com.intellij.psi.impl.IsolatedTimelineWatcher
 import com.intellij.psi.impl.PsiDocumentManagerBase
 import com.intellij.psi.impl.PsiDocumentManagerEx
 import com.intellij.psi.impl.smartPointers.SmartPsiElementPointerImpl
+import com.intellij.psi.impl.source.PsiFileImpl
 import com.intellij.psi.impl.source.tree.mvcc.InternalPsiVersioning
 import com.intellij.psi.impl.source.tree.mvcc.PsiVersioningGarbageCollector
 import com.intellij.psi.util.PsiTreeUtil
@@ -910,6 +911,56 @@ internal class LightweightDocumentCommitInvariantsTest {
 
     Assertions.assertEquals(0, beforeEvents.get(), "a lightweight commit must fire no before-change PSI event")
     Assertions.assertEquals(0, afterEvents.get(), "a lightweight commit must fire no PSI change event")
+  }
+
+  /**
+   * A lightweight commit must not clear the stubbed spine of the main timeline.
+   *
+   * The PSI of the main timeline can use a `SpineRef`. Such a reference finds its AST node through the cached spine of the file.
+   * A lightweight commit skips `switchToStrongRefs` and `clearStub`, so the main PSI keeps its `SpineRef`s.
+   * If the commit also cleared the shared spine, the next normal commit rebuilt it inside `switchToStrongRefs`.
+   * A stub factory that reads PSI in `shouldCreateStub` then recursed into the spine and got `StackOverflowPreventedException`.
+   *
+   * ```
+   * mainSpine = fileElement.stubbedSpine
+   * document.setText(UPDATED_TEXT)
+   * allowIsolatedCommits(document) {
+   *   commitDocument(document)
+   *   assert the forked spine is another one, and it has the stub of the added method
+   * }
+   * assert fileElement.stubbedSpine is still mainSpine
+   * ```
+   */
+  @Test
+  fun `a lightweight commit keeps the stubbed spine of the main timeline`() = runVersionedTest {
+    val document = editor.document
+    resetToBaseText(document)
+    val documentManager = PsiDocumentManager.getInstance(project)
+
+    val fileElement = readAction { (currentPsiFile(document) as PsiFileImpl).treeElement } ?: error("The file must have an AST")
+    val mainSpine = readAction { fileElement.stubbedSpine }
+    val mainStubCount = mainSpine.stubCount
+
+    withContext(Dispatchers.UiWithModelAccess) {
+      WriteCommandAction.runWriteCommandAction(project) {
+        document.setText(UPDATED_TEXT)
+      }
+      documentManager.allowIsolatedCommits(document) {
+        documentManager.commitDocument(document)
+        Assertions.assertSame(fileElement, (currentPsiFile(document) as PsiFileImpl).treeElement,
+                              "A lightweight commit must reparse the AST of the main timeline, not replace it")
+        val forkedSpine = fileElement.stubbedSpine
+        Assertions.assertNotSame(mainSpine, forkedSpine, "The fork must compute the spine of its own AST")
+        Assertions.assertTrue(forkedSpine.stubCount > mainStubCount,
+                              "The forked spine must have the stub of the added method")
+      }
+    }
+
+    readAction {
+      Assertions.assertSame(mainSpine, fileElement.stubbedSpine,
+                            "A lightweight commit must not clear or replace the stubbed spine of the main timeline")
+      Assertions.assertEquals(mainStubCount, fileElement.stubbedSpine.stubCount)
+    }
   }
 
   /**

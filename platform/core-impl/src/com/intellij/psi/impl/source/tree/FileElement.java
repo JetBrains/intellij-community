@@ -17,6 +17,7 @@ import com.intellij.psi.StubBuilder;
 import com.intellij.psi.impl.PsiManagerEx;
 import com.intellij.psi.impl.source.CharTableImpl;
 import com.intellij.psi.impl.source.PsiFileImpl;
+import com.intellij.psi.impl.source.tree.mvcc.PsiVersionedField;
 import com.intellij.psi.stubs.LanguageStubDefinition;
 import com.intellij.psi.stubs.LanguageStubDescriptor;
 import com.intellij.psi.stubs.LightLanguageStubDefinition;
@@ -24,6 +25,7 @@ import com.intellij.psi.stubs.StubElementFactory;
 import com.intellij.psi.stubs.StubElementRegistryService;
 import com.intellij.psi.tree.IElementType;
 import com.intellij.util.CharTable;
+import com.intellij.util.containers.VarHandleWrapper;
 import com.intellij.util.diff.FlyweightCapableTreeStructure;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -34,9 +36,15 @@ import java.util.List;
 
 public class FileElement extends LazyParseableElement implements FileASTNode {
   public static final FileElement[] EMPTY_ARRAY = new FileElement[0];
+  private static final VarHandleWrapper myStubbedSpineAccessor = VarHandleWrapper.getFactory().create(FileElement.class, "myStubbedSpine", Object.class);
   private volatile CharTable myCharTable = new CharTableImpl();
   private volatile boolean myDetached;
-  private volatile AstSpine myStubbedSpine;
+  /**
+   * A versioned reference to {@link AstSpine}.
+   * @see #doSetMyStubbedSpine
+   * @see #doGetMyStubbedSpine
+   */
+  private volatile @Nullable Object myStubbedSpine = null;
 
   @Override
   protected PsiElement createPsiNoLock() {
@@ -105,14 +113,47 @@ public class FileElement extends LazyParseableElement implements FileASTNode {
   }
 
   @Override
+  @ApiStatus.Internal
+  protected void postClone(@NotNull CompositeElement origin) {
+    super.postClone(origin);
+    myStubbedSpineAccessor.setVolatile(this, null);
+  }
+
+  private void doSetMyStubbedSpine(long version, @Nullable AstSpine spine) {
+    if (version == -1) {
+      this.myStubbedSpine = spine;
+    }
+    else {
+      PsiVersionedField.set(myStubbedSpineAccessor, this, creationVersion, version, spine);
+    }
+  }
+
+  private @Nullable AstSpine doGetMyStubbedSpine(long version) {
+    if (version == -1) {
+      return (AstSpine)this.myStubbedSpine;
+    }
+    else {
+      return (AstSpine)getVersionedField(this.myStubbedSpine, version);
+    }
+  }
+
+  @Override
+  @ApiStatus.Internal
+  public void liveVersionChanged(long minVersion) {
+    super.liveVersionChanged(minVersion);
+    cleanUpVersionedField(myStubbedSpineAccessor, myStubbedSpine, minVersion);
+  }
+
+  @Override
   public void clearCaches() {
     super.clearCaches();
-    myStubbedSpine = null;
+    doSetMyStubbedSpine(getVersionForReading(), null);
   }
 
   @ApiStatus.Internal
   public final @NotNull AstSpine getStubbedSpine() {
-    AstSpine result = myStubbedSpine;
+    long version = getVersionForReading();
+    AstSpine result = doGetMyStubbedSpine(version);
     if (result == null) {
       PsiFileImpl file = (PsiFileImpl)getPsi();
       LanguageStubDescriptor descriptor = file.getStubDescriptor();
@@ -125,7 +166,7 @@ public class FileElement extends LazyParseableElement implements FileASTNode {
       if (result == null) {
         throw new StackOverflowPreventedException("Endless recursion prevented");
       }
-      myStubbedSpine = result;
+      doSetMyStubbedSpine(version, result);
     }
     return result;
   }
