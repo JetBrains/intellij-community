@@ -6,7 +6,6 @@ import com.intellij.openapi.vcs.FilePath
 import com.intellij.openapi.vcs.VcsBundle
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.ui.treeStructure.treetable.TreeTable
-import com.intellij.util.ui.ColumnInfo
 import java.awt.event.ComponentAdapter
 import java.awt.event.ComponentEvent
 import javax.swing.JComponent
@@ -42,21 +41,14 @@ internal object MergeUIUtil {
     else -> null
   }
 
-  private const val ITERATIVE_MERGE_COLUMNS_NUMBER = 3
+  /** The file column, then the yours column and the theirs column of the merge session. */
+  private const val FILE_YOURS_THEIRS_COLUMN_COUNT = 3
 
   /**
    * Returns a Pair of columns labels or `Yours` and `Theirs` as a fallback.
    */
-  internal fun getYoursAndTheirsLabes(columns: Array<ColumnInfo<*, *>>): Pair<String, String> {
-    val columnNames = columns.mapIndexed { index, _ -> columns[index].name }
-    return getYoursAndTheirsLabes(columnNames)
-  }
-
-  /**
-   * Returns a Pair of columns labels or `Yours` and `Theirs` as a fallback.
-   */
-  internal fun getYoursAndTheirsLabes(columnNames: List<String>) =
-    if (columnNames.size == ITERATIVE_MERGE_COLUMNS_NUMBER) {
+  internal fun getYoursAndTheirsLabels(columnNames: List<String>) =
+    if (columnNames.size == FILE_YOURS_THEIRS_COLUMN_COUNT) {
       Pair(columnNames[1], columnNames[2])
     }
     else {

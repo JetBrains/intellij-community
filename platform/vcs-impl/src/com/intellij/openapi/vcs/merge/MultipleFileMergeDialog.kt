@@ -144,11 +144,13 @@ open class MultipleFileMergeDialog(
   /** How many times each file has been opened in the three-side viewer (1 on the first open). */
   private val fileOpenCounts = mutableMapOf<VirtualFile, Int>()
 
+  private val columnNames = columns.map { it.name }
+
   private val mergeFlowDelegate: MergeFlowDelegate = if (project != null && iterativeDataHolder != null) IterativeMergeFlowDelegate(
     project = project,
     iterativeDataHolder = iterativeDataHolder,
     table = table,
-    columnNames = columns.map { it.name },
+    columnNames = columnNames,
     mergeDialogCustomizer = mergeDialogCustomizer,
     rootPane = rootPane,
     files = files,
@@ -333,7 +335,7 @@ open class MultipleFileMergeDialog(
             }
           }
 
-          val [yoursLabel, theirsLabel] = MergeUIUtil.getYoursAndTheirsLabes(columns)
+          val [yoursLabel, theirsLabel] = MergeUIUtil.getYoursAndTheirsLabels(columnNames)
           withContext(Dispatchers.EDT) {
             acceptRevisionForIterativeResolution(iterativeModels, resolution, yoursLabel, theirsLabel)
           }
