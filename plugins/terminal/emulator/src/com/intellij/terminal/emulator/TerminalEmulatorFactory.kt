@@ -11,7 +11,7 @@ import org.jetbrains.annotations.ApiStatus
  *
  * @param initialGeometry the grid size and the cell pixel size at start.
  *   Each [TerminalEmulator.resize] replaces it.
- * @param maxScrollbackBytes see [GhosttyTerminalEmulator] docs.
+ * @param maxScrollbackBytes see [GhosttyTerminalEmulator.create].
  * @param maxContinuationBytes the largest input, in bytes, that [TerminalEmulator.encodeSnapshot] keeps when the last
  *   [TerminalEmulator.write] did not finish it. Such input is an escape sequence or a UTF-8 character.
  *   Zero, the default, turns this tracking off. Set it for an emulator that you encode between two writes of a program.
@@ -24,7 +24,7 @@ fun createTerminalEmulator(
 ): TerminalEmulator {
   require(maxScrollbackBytes >= 0) { "maxScrollbackBytes must be non-negative, was $maxScrollbackBytes" }
   require(maxContinuationBytes >= 0) { "maxContinuationBytes must be non-negative, was $maxContinuationBytes" }
-  return GhosttyTerminalEmulator(initialGeometry, maxScrollbackBytes.toLong(), maxContinuationBytes.toLong())
+  return GhosttyTerminalEmulator.create(initialGeometry, maxScrollbackBytes.toLong(), maxContinuationBytes.toLong())
 }
 
 /**
@@ -40,4 +40,4 @@ fun createTerminalEmulator(
  */
 @ApiStatus.Internal
 fun restoreTerminalEmulator(snapshot: ByteArray, cellSize: CellPixelSize): TerminalEmulator =
-  GhosttyTerminalEmulator.restore(snapshot, cellSize)
+  GhosttyTerminalEmulator.restoreFromSnapshot(snapshot, cellSize)

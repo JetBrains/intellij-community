@@ -107,50 +107,13 @@ import java.nio.charset.StandardCharsets
  *
  * Not thread-safe: serialize all calls externally (it uses a shared Arena but reusable scratch
  * buffers).
+ *
+ * @param terminal the native terminal. The emulator owns it: [close] frees it, and a failed constructor frees it too.
  */
 internal class GhosttyTerminalEmulator private constructor(
+  private val terminal: MemorySegment,
   initialCellSize: CellPixelSize,
-  origin: Origin,
 ) : TerminalEmulator {
-
-  /**
-   * Creates a new native terminal.
-   *
-   * @param maxScrollbackBytes Maximum size, in bytes, of Ghostty's own scrollback pages.
-   *   This is a page budget, not a text budget. It does not count characters,
-   *   and it does not directly bound the retained text.
-   *
-   *   Ghostty stores every row in a fixed-size page. It evicts one whole page at a time, oldest
-   *   first, and never evicts the page under the active viewport. Two pages is the enforced
-   *   minimum, so a smaller budget silently becomes two pages.
-   *
-   *   One page holds a fixed byte size, about 400 KB, rounded up to the host's memory-page size. So
-   *   the exact page size depends on the OS and the CPU architecture: about 400 KB on a 16 KB-page
-   *   host (Apple Silicon macOS), about 392 KB on a typical 4 KB-page host (most x86_64 Linux).
-   *
-   *   Inside a page, every cell costs a fixed 8 bytes, whether it holds a character or is blank. A
-   *   row of `cols` columns costs `8 * (cols + 1)` bytes; the `+1` is the row header. So:
-   *   ```
-   *   rowsPerPage = floor(pageGridBytes / (8 * (cols + 1)))
-   *   ```
-   *   `pageGridBytes` is the page's byte budget left after its style, grapheme, and hyperlink
-   *   tables, about 383 KB on a 16 KB-page host. That gives about 591 rows per page at 80 columns,
-   *   and about 317 rows per page at 150 columns.
-   *
-   *   A blank cell costs the same as a printed one. Sparse output (short lines) therefore retains
-   *   far fewer real characters per byte than dense output (lines that fill the width).
-   * @param maxContinuationBytes see [com.intellij.terminal.emulator.createTerminalEmulator].
-   */
-  constructor(initialGeometry: TerminalGridGeometry, maxScrollbackBytes: Long, maxContinuationBytes: Long = 0L) :
-    this(initialGeometry.cellSize, Origin.New(initialGeometry.gridSize, maxScrollbackBytes, maxContinuationBytes))
-
-  /** Where the native terminal comes from. */
-  private sealed interface Origin {
-    class New(val gridSize: TerminalSize, val maxScrollbackBytes: Long, val maxContinuationBytes: Long) : Origin
-
-    /** The terminal has the grid and the scrollback limit of the snapshot. */
-    class Snapshot(val snapshot: ByteArray) : Origin
-  }
 
   // Shared (not confined): the embedding touches ghostty from more than one thread (the VT read
   // loop and the resize executor). Callers MUST serialize access externally. Holds what close() frees.
@@ -160,7 +123,6 @@ internal class GhosttyTerminalEmulator private constructor(
   // releases the session of each segment argument: an atomic update for a shared arena, nothing for an
   // automatic one. ensureOpen() in each entry point keeps the buffers from use after close().
   private val scratchArena: Arena = Arena.ofAuto()
-  private val terminal: MemorySegment
 
   // Render state: a viewport snapshot with its own dirty tracking, used by takeChanges() (render.h).
   private val renderState: MemorySegment
@@ -276,7 +238,6 @@ internal class GhosttyTerminalEmulator private constructor(
     // Tracks what has been created so far, so a failure partway through can roll back what already
     // succeeded: this constructor either fully succeeds or leaves no native handles behind, since a
     // thrown exception here discards the half-built instance without ever running close().
-    var terminalHandle: MemorySegment? = null
     var renderStateHandle: MemorySegment? = null
     var rowIteratorCreated = false
     var keyEncoderHandle: MemorySegment? = null
@@ -284,51 +245,9 @@ internal class GhosttyTerminalEmulator private constructor(
     var mouseEncoderHandle: MemorySegment? = null
     var mouseEventHandle: MemorySegment? = null
     try {
-      when (origin) {
-        is Origin.New -> {
-          val outTerminal = arena.allocate(C_PTR)
-          val result = try {
-            val (columns, rows) = origin.gridSize
-            LibGhosttyVt.terminalNew(MemorySegment.NULL, outTerminal, columns.toShort(), rows.toShort())
-          } catch (t: Throwable) {
-            throw RuntimeException("ghostty_terminal_new failed", t)
-          }
-          if (result != GhosttyResult.SUCCESS) {
-            throw IllegalStateException("ghostty_terminal_new returned $result")
-          }
-          terminalHandle = outTerminal.get(C_PTR, 0L)
-
-          // The scrollback budget is not a creation-time option: a fresh terminal starts at ghostty's own
-          // default, so override it here, before any output can reach the engine. A limit of 0 disables
-          // scrollback entirely.
-          try {
-            val maxScrollback = arena.allocate(C_LONG) // size_t*
-            maxScrollback.set(C_LONG, 0L, origin.maxScrollbackBytes)
-            val r = LibGhosttyVt.terminalSet(terminalHandle, GhosttyTerminalOption.SCROLLBACK_MAX_BYTES.code, maxScrollback)
-            if (r != GhosttyResult.SUCCESS) {
-              throw IllegalStateException("ghostty_terminal_set(SCROLLBACK_MAX_BYTES) returned $r")
-            }
-          } catch (t: Throwable) {
-            throw RuntimeException("setting the scrollback byte limit failed", t)
-          }
-
-          // The tracking keeps only the sequences that start after it is on, so set it before any output.
-          if (origin.maxContinuationBytes > 0L) {
-            try {
-              scratchOut.set(C_LONG, 0L, origin.maxContinuationBytes) // size_t*
-              LibGhosttyVt.terminalSet(terminalHandle, GhosttyTerminalOption.CONTINUATION_MAX_BYTES.code, scratchOut)
-                .requireSuccess("ghostty_terminal_set(CONTINUATION_MAX_BYTES)")
-            } catch (t: Throwable) {
-              throw RuntimeException("setting the continuation byte limit failed", t)
-            }
-          }
-        }
-        is Origin.Snapshot -> terminalHandle = GhosttySnapshot.decode(origin.snapshot)
-      }
-
       // The decoder applies the default image storage limit, so a decoded terminal needs this call too.
-      GhosttyKittyGraphics.disable(terminalHandle)
-      GhosttyGlyphProtocol.disable(terminalHandle)
+      GhosttyKittyGraphics.disable(terminal)
+      GhosttyGlyphProtocol.disable(terminal)
 
       val outRenderState = arena.allocate(C_PTR)
       val renderResult = try {
@@ -359,7 +278,7 @@ internal class GhosttyTerminalEmulator private constructor(
           MethodType.methodType(Void.TYPE, MemorySegment::class.java, MemorySegment::class.java,
             MemorySegment::class.java, java.lang.Long.TYPE))
         val stub = LibGhosttyVt.writePtyUpcallStub(handle, arena)
-        val r = LibGhosttyVt.terminalSet(terminalHandle, GhosttyTerminalOption.WRITE_PTY.code, stub)
+        val r = LibGhosttyVt.terminalSet(terminal, GhosttyTerminalOption.WRITE_PTY.code, stub)
         if (r != GhosttyResult.SUCCESS) {
           throw IllegalStateException("ghostty_terminal_set(WRITE_PTY) returned $r")
         }
@@ -372,7 +291,7 @@ internal class GhosttyTerminalEmulator private constructor(
         val bellHandle = MethodHandles.lookup().bind(this, "onBell",
           MethodType.methodType(Void.TYPE, MemorySegment::class.java, MemorySegment::class.java))
         val bellStub = LibGhosttyVt.bellUpcallStub(bellHandle, arena)
-        val r = LibGhosttyVt.terminalSet(terminalHandle, GhosttyTerminalOption.BELL.code, bellStub)
+        val r = LibGhosttyVt.terminalSet(terminal, GhosttyTerminalOption.BELL.code, bellStub)
         if (r != GhosttyResult.SUCCESS) {
           throw IllegalStateException("ghostty_terminal_set(BELL) returned $r")
         }
@@ -386,7 +305,7 @@ internal class GhosttyTerminalEmulator private constructor(
           MethodType.methodType(Void.TYPE, MemorySegment::class.java, MemorySegment::class.java,
             MemorySegment::class.java))
         val progressStub = LibGhosttyVt.progressReportUpcallStub(progressHandle, arena)
-        val r = LibGhosttyVt.terminalSet(terminalHandle, GhosttyTerminalOption.PROGRESS_REPORT.code, progressStub)
+        val r = LibGhosttyVt.terminalSet(terminal, GhosttyTerminalOption.PROGRESS_REPORT.code, progressStub)
         if (r != GhosttyResult.SUCCESS) {
           throw IllegalStateException("ghostty_terminal_set(PROGRESS_REPORT) returned $r")
         }
@@ -400,7 +319,7 @@ internal class GhosttyTerminalEmulator private constructor(
           MethodType.methodType(java.lang.Boolean.TYPE, MemorySegment::class.java, MemorySegment::class.java,
             MemorySegment::class.java))
         val colorSchemeStub = LibGhosttyVt.colorSchemeUpcallStub(colorSchemeHandle, arena)
-        val r = LibGhosttyVt.terminalSet(terminalHandle, GhosttyTerminalOption.COLOR_SCHEME.code, colorSchemeStub)
+        val r = LibGhosttyVt.terminalSet(terminal, GhosttyTerminalOption.COLOR_SCHEME.code, colorSchemeStub)
         if (r != GhosttyResult.SUCCESS) {
           throw IllegalStateException("ghostty_terminal_set(COLOR_SCHEME) returned $r")
         }
@@ -408,8 +327,8 @@ internal class GhosttyTerminalEmulator private constructor(
         throw RuntimeException("installing color-scheme callback failed", t)
       }
 
-      sizeHandler.install(terminalHandle, arena)
-      xtversion.install(terminalHandle, arena)
+      sizeHandler.install(terminal, arena)
+      xtversion.install(terminal, arena)
 
       keyEncoderHandle = createInputHandle("ghostty_key_encoder_new", LibGhosttyVt::keyEncoderNew)
       keyEventHandle = createInputHandle("ghostty_key_event_new", LibGhosttyVt::keyEventNew)
@@ -444,13 +363,10 @@ internal class GhosttyTerminalEmulator private constructor(
       if (renderStateHandle != null) {
         try { LibGhosttyVt.renderStateFree(renderStateHandle) } catch (suppressed: Throwable) { t.addSuppressed(suppressed) }
       }
-      if (terminalHandle != null) {
-        try { LibGhosttyVt.terminalFree(terminalHandle) } catch (suppressed: Throwable) { t.addSuppressed(suppressed) }
-      }
+      try { LibGhosttyVt.terminalFree(terminal) } catch (suppressed: Throwable) { t.addSuppressed(suppressed) }
       try { arena.close() } catch (suppressed: Throwable) { t.addSuppressed(suppressed) }
       throw t
     }
-    terminal = terminalHandle!!
     renderState = renderStateHandle!!
     keyEncoder = keyEncoderHandle
     keyEvent = keyEventHandle
@@ -1661,9 +1577,88 @@ internal class GhosttyTerminalEmulator private constructor(
   }
 
   companion object {
+    /**
+     * Creates a new native terminal.
+     *
+     * @param maxScrollbackBytes Maximum size, in bytes, of Ghostty's own scrollback pages.
+     *   This is a page budget, not a text budget. It does not count characters,
+     *   and it does not directly bound the retained text.
+     *
+     *   Ghostty stores every row in a fixed-size page. It evicts one whole page at a time, oldest
+     *   first, and never evicts the page under the active viewport. Two pages is the enforced
+     *   minimum, so a smaller budget silently becomes two pages.
+     *
+     *   One page holds a fixed byte size, about 400 KB, rounded up to the host's memory-page size. So
+     *   the exact page size depends on the OS and the CPU architecture: about 400 KB on a 16 KB-page
+     *   host (Apple Silicon macOS), about 392 KB on a typical 4 KB-page host (most x86_64 Linux).
+     *
+     *   Inside a page, every cell costs a fixed 8 bytes, whether it holds a character or is blank. A
+     *   row of `cols` columns costs `8 * (cols + 1)` bytes; the `+1` is the row header. So:
+     *   ```
+     *   rowsPerPage = floor(pageGridBytes / (8 * (cols + 1)))
+     *   ```
+     *   `pageGridBytes` is the page's byte budget left after its style, grapheme, and hyperlink
+     *   tables, about 383 KB on a 16 KB-page host. That gives about 591 rows per page at 80 columns,
+     *   and about 317 rows per page at 150 columns.
+     *
+     *   A blank cell costs the same as a printed one. Sparse output (short lines) therefore retains
+     *   far fewer real characters per byte than dense output (lines that fill the width).
+     * @param maxContinuationBytes see [com.intellij.terminal.emulator.createTerminalEmulator].
+     */
+    fun create(initialGeometry: TerminalGridGeometry, maxScrollbackBytes: Long, maxContinuationBytes: Long = 0L): GhosttyTerminalEmulator {
+      val terminal = Arena.ofConfined().use { callArena ->
+        val outTerminal = callArena.allocate(C_PTR)
+        val result = try {
+          val (columns, rows) = initialGeometry.gridSize
+          LibGhosttyVt.terminalNew(MemorySegment.NULL, outTerminal, columns.toShort(), rows.toShort())
+        } catch (t: Throwable) {
+          throw RuntimeException("ghostty_terminal_new failed", t)
+        }
+        if (result != GhosttyResult.SUCCESS) {
+          throw IllegalStateException("ghostty_terminal_new returned $result")
+        }
+        val terminalHandle = outTerminal.get(C_PTR, 0L)
+        try {
+          // The scrollback budget is not a creation-time option: a fresh terminal starts at ghostty's own
+          // default, so override it here, before any output can reach the engine. A limit of 0 disables
+          // scrollback entirely.
+          try {
+            val maxScrollback = callArena.allocate(C_LONG) // size_t*
+            maxScrollback.set(C_LONG, 0L, maxScrollbackBytes)
+            val r = LibGhosttyVt.terminalSet(terminalHandle, GhosttyTerminalOption.SCROLLBACK_MAX_BYTES.code, maxScrollback)
+            if (r != GhosttyResult.SUCCESS) {
+              throw IllegalStateException("ghostty_terminal_set(SCROLLBACK_MAX_BYTES) returned $r")
+            }
+          } catch (t: Throwable) {
+            throw RuntimeException("setting the scrollback byte limit failed", t)
+          }
+
+          // The tracking keeps only the sequences that start after it is on, so set it before any output.
+          if (maxContinuationBytes > 0L) {
+            try {
+              val maxContinuation = callArena.allocate(C_LONG) // size_t*
+              maxContinuation.set(C_LONG, 0L, maxContinuationBytes)
+              val r = LibGhosttyVt.terminalSet(terminalHandle, GhosttyTerminalOption.CONTINUATION_MAX_BYTES.code, maxContinuation)
+              if (r != GhosttyResult.SUCCESS) {
+                throw IllegalStateException("ghostty_terminal_set(CONTINUATION_MAX_BYTES) returned $r")
+              }
+            } catch (t: Throwable) {
+              throw RuntimeException("setting the continuation byte limit failed", t)
+            }
+          }
+        }
+        catch (t: Throwable) {
+          try { LibGhosttyVt.terminalFree(terminalHandle) } catch (suppressed: Throwable) { t.addSuppressed(suppressed) }
+          throw t
+        }
+        terminalHandle
+      }
+      return GhosttyTerminalEmulator(terminal, initialGeometry.cellSize)
+    }
+
     /** See [com.intellij.terminal.emulator.restoreTerminalEmulator]. */
-    fun restore(snapshot: ByteArray, cellSize: CellPixelSize): GhosttyTerminalEmulator =
-      GhosttyTerminalEmulator(cellSize, Origin.Snapshot(snapshot))
+    fun restoreFromSnapshot(snapshot: ByteArray, cellSize: CellPixelSize): GhosttyTerminalEmulator =
+      GhosttyTerminalEmulator(GhosttySnapshot.decode(snapshot), cellSize)
   }
 }
 
