@@ -61,6 +61,7 @@ import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration
@@ -907,6 +908,113 @@ internal class LightweightDocumentCommitInvariantsTest {
 
     Assertions.assertEquals(0, beforeEvents.get(), "a lightweight commit must fire no before-change PSI event")
     Assertions.assertEquals(0, afterEvents.get(), "a lightweight commit must fire no PSI change event")
+  }
+
+  /**
+   * An async commit that a forked timeline requests must start on the main timeline.
+   * The commit task reads the last committed text when it is created, and later it reparses the PSI of the main timeline.
+   * In a forked timeline, the last committed text is the forked baseline, so it did not match the main PSI.
+   * The commit failed with "Last committed text length: N, old file node length: M".
+   * A live template that ends in lock-free typing requests such a commit at the end of its bulk update.
+   *
+   * ```
+   * document.setText(UPDATED_TEXT)               // the main timeline has BASE_TEXT as the last committed text
+   * allowIsolatedCommits(document) {
+   *   commitDocument(document)                   // the forked baseline is UPDATED_TEXT
+   *   bulkUpdateStarting(document)
+   *   bulkUpdateFinished(document)               // requests an async commit
+   *   assert the commit processor got no request
+   * }
+   * wait until the commit processor gets the request
+   * assert the request came from the main timeline, and the last committed text was BASE_TEXT
+   * ```
+   */
+  @Test
+  fun `an async commit requested in a forked timeline starts on the main timeline`() = runVersionedTest {
+    val document = editor.document
+    resetToBaseText(document)
+    val documentManager = PsiDocumentManager.getInstance(project) as PsiDocumentManagerBase
+    // Each entry is the timeline of a request and the last committed text when the commit task would read it.
+    val requests = CopyOnWriteArrayList<Pair<Boolean, String>>()
+    val processorField = PsiDocumentManagerBase::class.java.getDeclaredField("myDocumentCommitProcessor")
+    processorField.isAccessible = true
+    val originalProcessor = processorField.get(documentManager) as DocumentCommitProcessor
+    processorField.set(documentManager, object : DocumentCommitProcessor by originalProcessor {
+      override fun commitAsynchronously(
+        project: Project,
+        documentManager: PsiDocumentManagerEx,
+        document: Document,
+        reason: Any,
+        modality: ModalityState,
+      ) {
+        requests.add(InternalPsiVersioning.isInForkedTimeline() to documentManager.getLastCommittedText(document).toString())
+      }
+    })
+
+    try {
+      withContext(Dispatchers.UiWithModelAccess) {
+        WriteCommandAction.runWriteCommandAction(project) {
+          document.setText(UPDATED_TEXT)
+        }
+        documentManager.allowIsolatedCommits(document) {
+          documentManager.commitDocument(document)
+          Assertions.assertEquals(UPDATED_TEXT, documentManager.getLastCommittedText(document).toString())
+          // TODO: use DocumentUtil.executeInBulk when the lock-free typing relaxes the threading rules.
+          //  A real bulk update needs the write-intent lock, so the test calls the listener methods directly.
+          documentManager.bulkUpdateStarting(document)
+          documentManager.bulkUpdateFinished(document)
+          Assertions.assertEquals(emptyList<Pair<Boolean, String>>(), requests.toList(),
+                                  "A forked timeline must not start an async commit")
+        }
+      }
+      waitUntil({ "The async commit requested in the forked timeline did not start" }) {
+        requests.isNotEmpty()
+      }
+      Assertions.assertEquals(listOf(false to BASE_TEXT), requests.toList(),
+                              "The async commit must start on the main timeline with its last committed text")
+    }
+    finally {
+      processorField.set(documentManager, originalProcessor)
+    }
+
+    writeCommandAction(project, "") {
+      documentManager.commitDocument(document)
+    }
+    Assertions.assertEquals(UPDATED_TEXT, readAction { currentPsiFile(document).text })
+  }
+
+  /**
+   * `commitAllDocuments` must fail in a forked timeline.
+   * A forked timeline commits one document, and the queue of the uncommitted documents belongs to the main timeline.
+   *
+   * ```
+   * document.setText(UPDATED_TEXT)
+   * allowIsolatedCommits(document) {
+   *   assert commitAllDocuments() throws IllegalStateException
+   * }
+   * assert the document is not committed
+   * ```
+   */
+  @Test
+  fun `commitAllDocuments fails in a forked timeline`() = runVersionedTest {
+    val document = editor.document
+    resetToBaseText(document)
+    val documentManager = PsiDocumentManager.getInstance(project)
+    withContext(Dispatchers.UiWithModelAccess) {
+      WriteCommandAction.runWriteCommandAction(project) {
+        document.setText(UPDATED_TEXT)
+      }
+      documentManager.allowIsolatedCommits(document) {
+        val exception = assertThrows<IllegalStateException> {
+          documentManager.commitAllDocuments()
+        }
+        // The lock prohibition in `allowIsolatedCommits` also throws an `IllegalStateException`, so the type alone is not sufficient.
+        Assertions.assertTrue(exception.message!!.contains("only commit one document inside isolated timeline"),
+                              "Unexpected failure: $exception")
+      }
+    }
+    Assertions.assertFalse(documentManager.isCommitted(document), "The failed call must not publish the document")
+    Assertions.assertEquals(BASE_TEXT, readAction { currentPsiFile(document).text })
   }
 
   /**

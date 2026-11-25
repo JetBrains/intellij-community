@@ -351,6 +351,9 @@ public abstract class PsiDocumentManagerBase extends PsiDocumentManagerEx implem
 
   @Override
   public void commitAllDocuments() {
+    if (InternalPsiVersioning.isInForkedTimeline()) {
+      throw new IllegalStateException("It is allowed to only commit one document inside isolated timeline. Please use `PsiDocumentManager#commitDocument`");
+    }
     ThreadingAssertions.assertEventDispatchThread();
     WriteIntentReadAction.run(() -> {
       ((TransactionGuardImpl)TransactionGuard.getInstance()).assertWriteSafeEnvironment();
@@ -1342,6 +1345,12 @@ public abstract class PsiDocumentManagerBase extends PsiDocumentManagerEx implem
   private void commitAsync(@NotNull Document document,
                            @NotNull Object reason,
                            @NotNull ModalityState modality) {
+    if (InternalPsiVersioning.isInForkedTimeline()) {
+      // The commit task must capture the last committed text of the main timeline, so we start it after the forked timeline ends.
+      // The forked timeline does not propagate into an unstructured child, and the child checks the timeline again.
+      ApplicationManager.getApplication().invokeLater(() -> commitAsync(document, reason, modality), modality, myProject.getDisposed());
+      return;
+    }
     List<FileViewProvider> viewProviders = getCachedViewProviders(document);
     if (CodeInsightContextUtil.isEventSystemEnabled(viewProviders)) {
       ThreadingAssertions.assertEventDispatchThread();
