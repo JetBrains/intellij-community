@@ -523,7 +523,7 @@ open class FileEditorManagerImpl(
     connection.subscribe(VirtualFileManager.VFS_CHANGES, MyVirtualFileListener())
 
     // Extends/cuts number of opened tabs. Also updates the location of tabs.
-    connection.subscribe(UISettingsListener.TOPIC, MyUISettingsListener())
+    connection.subscribe(UISettingsListener.TOPIC, editorTree.createUiSettingsListener())
 
     connection.subscribe(ProjectCloseListener.TOPIC, object : ProjectCloseListener {
       override fun projectClosing(project: Project) {
@@ -2550,40 +2550,12 @@ open class FileEditorManagerImpl(
     }
   }
 
-  /**
-   * Gets notifications from UISetting component to track changes of RECENT_FILES_LIMIT
-   * and EDITOR_TAB_LIMIT, etc. values.
-   */
-  private inner class MyUISettingsListener : UISettingsListener {
-    @RequiresEdt
-    override fun uiSettingsChanged(uiSettings: UISettings) {
-      mainSplitters.revalidate()
-      val allSplitters = getAllSplitters()
-      for (splitters in allSplitters) {
-        splitters.setTabPlacement(uiSettings.editorTabPlacement)
-        splitters.trimToSize()
-
-        // Tab layout policy
-        if (uiSettings.scrollTabLayoutInEditor) {
-          splitters.setTabLayoutPolicy(JTabbedPane.SCROLL_TAB_LAYOUT)
-        }
-        else {
-          splitters.setTabLayoutPolicy(JTabbedPane.WRAP_TAB_LAYOUT)
-        }
-      }
-
-      // "Mark modified files with asterisk"
-      for (file in openedFiles.asReversed()) {
-        updateFileIcon(file)
-        scheduleUpdateFileName(file)
-        updateFileBackgroundColor(file)
-      }
-
-      // "Show full paths in window header"
-      coroutineScope.launch {
-        updateFileNames(allSplitters, file = null)
-        splitters.updateFrameTitle()
-      }
+  /** Updates the icon, the title and the background of each open file. */
+  internal fun updateOpenFilePresentations() {
+    for (file in openedFiles.asReversed()) {
+      updateFileIcon(file)
+      scheduleUpdateFileName(file)
+      updateFileBackgroundColor(file)
     }
   }
 
@@ -2770,41 +2742,7 @@ open class FileEditorManagerImpl(
     openedFiles: List<TabToOpenOnStartup>,
   ) {
     openFileSetModificationCount.increment()
-
-    val tabs = openedFiles.map { it.tab }
-    val tabToSelect = openedFiles.firstOrNull { it.isCurrentTab }?.tab
-
-    window.tabbedPane.setTabs(tabs)
-
-    if (tabs.isEmpty()) {
-      return
-    }
-
-    window.selectTabOnStartup(
-      tab = tabToSelect ?: tabs.first(),
-      requestFocus = requestFocus,
-      windowAdded = windowAdded,
-    )
-
-    for (tab in tabs) {
-      val composite = tab.composite
-      window.owner.afterFileOpen(file = composite.file)
-      selectionHistory.addRecord(composite.file to window)
-
-      composite.coroutineScope.launch {
-        StartupUiGate.awaitEditorsShown()
-        val color = readAction { EditorTabPresentationUtil.getEditorTabBackgroundColor(composite.project, composite.file) }
-        withContext(Dispatchers.EDT + ModalityState.any().asContextElement()) {
-          tab.setTabColor(color)
-        }
-      }
-
-      window.watchForTabActions(composite = composite, tab = tab)
-    }
-
-    tabToSelect?.let {
-      selectionHistory.addRecord(it.composite.file to window)
-    }
+    editorTree.openTabsOnStartup(window = window, requestFocus = requestFocus, windowAdded = windowAdded, openedFiles = openedFiles)
   }
 
   override suspend fun close(request: EditorCloseRequest): Boolean {

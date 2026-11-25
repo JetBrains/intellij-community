@@ -3,19 +3,25 @@ package com.intellij.openapi.fileEditor.workspace.impl
 
 import com.intellij.codeWithMe.ClientId
 import com.intellij.ide.ui.UISettings
+import com.intellij.ide.ui.UISettingsListener
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.UI
 import com.intellij.openapi.application.asContextElement
 import com.intellij.openapi.application.impl.InternalUICustomization
+import com.intellij.openapi.application.readAction
 import com.intellij.openapi.fileEditor.FileEditor
 import com.intellij.openapi.fileEditor.impl.DockableEditorContainerFactory
 import com.intellij.openapi.fileEditor.impl.DockableEditorTabbedContainer
 import com.intellij.openapi.fileEditor.impl.EditorComposite
 import com.intellij.openapi.fileEditor.impl.EditorSplitterState
+import com.intellij.openapi.fileEditor.impl.EditorTabPresentationUtil
 import com.intellij.openapi.fileEditor.impl.EditorWindow
 import com.intellij.openapi.fileEditor.impl.EditorsSplitters
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
+import com.intellij.openapi.fileEditor.impl.TabToOpenOnStartup
+import com.intellij.openapi.fileEditor.impl.composite
 import com.intellij.openapi.fileEditor.impl.isSingletonFileEditor
 import com.intellij.openapi.util.Pair
 import com.intellij.openapi.util.registry.Registry
@@ -25,6 +31,7 @@ import com.intellij.platform.util.coroutines.childScope
 import com.intellij.ui.docking.DockContainer
 import com.intellij.ui.docking.DockManager
 import com.intellij.ui.docking.impl.dockManagerIfCreated
+import com.intellij.util.StartupUiGate
 import com.intellij.util.concurrency.annotations.RequiresEdt
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -40,11 +47,13 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.future.asCompletableFuture
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.awt.Component
 import java.awt.KeyboardFocusManager
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.atomic.AtomicReference
 import javax.swing.JComponent
+import javax.swing.JTabbedPane
 
 // FIXME[khb]: per-project workaround, will be removed
 //  Each project manager has a tree. The tree reads the project, the dock manager and the headless mode of its manager.
@@ -298,5 +307,85 @@ internal class ProjectEditorTree(val manager: FileEditorManagerImpl, val corouti
 
   fun removeSelectionRecord(file: VirtualFile, window: EditorWindow) {
     selectionHistory.removeRecord(file, window)
+  }
+
+  /** Opens the restored [openedFiles] in [window] at the startup. The manager counts the change of the open file set. */
+  @RequiresEdt
+  fun openTabsOnStartup(
+    window: EditorWindow,
+    requestFocus: Boolean,
+    windowAdded: suspend () -> Unit,
+    openedFiles: List<TabToOpenOnStartup>,
+  ) {
+    val tabs = openedFiles.map { it.tab }
+    val tabToSelect = openedFiles.firstOrNull { it.isCurrentTab }?.tab
+
+    window.tabbedPane.setTabs(tabs)
+
+    if (tabs.isEmpty()) {
+      return
+    }
+
+    window.selectTabOnStartup(
+      tab = tabToSelect ?: tabs.first(),
+      requestFocus = requestFocus,
+      windowAdded = windowAdded,
+    )
+
+    for (tab in tabs) {
+      val composite = tab.composite
+      window.owner.afterFileOpen(file = composite.file)
+      selectionHistory.addRecord(composite.file to window)
+
+      composite.coroutineScope.launch {
+        StartupUiGate.awaitEditorsShown()
+        val color = readAction { EditorTabPresentationUtil.getEditorTabBackgroundColor(composite.project, composite.file) }
+        withContext(Dispatchers.EDT + ModalityState.any().asContextElement()) {
+          tab.setTabColor(color)
+        }
+      }
+
+      window.watchForTabActions(composite = composite, tab = tab)
+    }
+
+    tabToSelect?.let {
+      selectionHistory.addRecord(it.composite.file to window)
+    }
+  }
+
+  /** Updates the tab placement and the tab limit of this tree. */
+  fun createUiSettingsListener(): UISettingsListener = MyUISettingsListener()
+
+  /**
+   * Gets notifications from UISetting component to track changes of RECENT_FILES_LIMIT
+   * and EDITOR_TAB_LIMIT, etc. values.
+   */
+  private inner class MyUISettingsListener : UISettingsListener {
+    @RequiresEdt
+    override fun uiSettingsChanged(uiSettings: UISettings) {
+      mainSplitters.revalidate()
+      val allSplitters = getAllSplitters()
+      for (splitters in allSplitters) {
+        splitters.setTabPlacement(uiSettings.editorTabPlacement)
+        splitters.trimToSize()
+
+        // Tab layout policy
+        if (uiSettings.scrollTabLayoutInEditor) {
+          splitters.setTabLayoutPolicy(JTabbedPane.SCROLL_TAB_LAYOUT)
+        }
+        else {
+          splitters.setTabLayoutPolicy(JTabbedPane.WRAP_TAB_LAYOUT)
+        }
+      }
+
+      // "Mark modified files with asterisk"
+      manager.updateOpenFilePresentations()
+
+      // "Show full paths in window header"
+      manager.scheduleUpdateAllFileNames()
+      coroutineScope.launch {
+        splitters.updateFrameTitle()
+      }
+    }
   }
 }

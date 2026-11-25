@@ -3,10 +3,12 @@ package com.intellij.openapi.fileEditor
 
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.UiWithModelAccess
 import com.intellij.openapi.editor.Document
 import com.intellij.openapi.extensions.LoadingOrder
 import com.intellij.openapi.fileEditor.impl.EditorSplitterState
 import com.intellij.openapi.fileEditor.impl.EditorTabTitleProvider
+import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
 import com.intellij.openapi.fileTypes.PlainTextFileType
 import com.intellij.openapi.fileTypes.UserBinaryFileType
 import com.intellij.openapi.progress.ProgressManager
@@ -61,6 +63,36 @@ class FileEditorManagerStateRestoreTest : FileEditorManagerTestBase() {
     val (repeatedEditorComponent, consumedEditorState) = fileEditorManager.init()
     assertThat(repeatedEditorComponent).isSameAs(editorComponent)
     assertThat(consumedEditorState).isNull()
+  }
+
+  @Test
+  fun `getState writes the tree of the workspace manager`(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+    val file = openSourceFile("1.txt")
+
+    val state = assertThatNotNull(manager.getState())
+    assertThat(JDOMUtil.write(state)).contains(file.url)
+
+    val expected = Element("state")
+    manager.mainSplitters.writeExternal(expected)
+    assertThat(JDOMUtil.write(state)).isEqualTo(JDOMUtil.write(expected))
+  }
+
+  @Test
+  fun `a restore records the selection history in the tree`(): Unit = timeoutRunBlocking {
+    val file = LightVirtualFile("restored.txt", PlainTextFileType.INSTANCE, "text")
+    val state = createRestoreState(file)
+    try {
+      manager.mainSplitters.createTestEditors(state)
+      withContext(Dispatchers.EDT) {
+        val window = manager.windows.single { it.getComposite(file) != null }
+        val workspaceManager = WorkspaceFileEditorManager.getInstance(project)
+        assertThat(workspaceManager.getTabSelectionHistory()).contains(window to requireNotNull(window.getComposite(file)))
+        assertThat(manager.getSelectionHistoryList()).contains(file to window)
+      }
+    }
+    finally {
+      withContext(Dispatchers.EDT) { manager.closeFile(file) }
+    }
   }
 
   @Test
