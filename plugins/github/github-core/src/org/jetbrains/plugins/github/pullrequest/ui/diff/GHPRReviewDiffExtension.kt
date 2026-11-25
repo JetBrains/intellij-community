@@ -31,6 +31,7 @@ import com.intellij.diff.tools.util.base.DiffViewerBase
 import com.intellij.diff.util.LineRange
 import com.intellij.diff.util.Range
 import com.intellij.diff.util.Side
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
@@ -74,12 +75,12 @@ internal class GHPRReviewDiffExtension : DiffExtension() {
 
   @Service(Service.Level.PROJECT)
   private class InlaysController(private val project: Project, parentCs: CoroutineScope) {
-    private val cs = parentCs.childScope(javaClass.name, Dispatchers.Main)
+    private val cs = parentCs.childScope(javaClass.name, Dispatchers.EDT)
 
     fun installInlays(reviewVm: GHPRDiffViewModel, change: RefComparisonChange, viewer: DiffViewerBase) {
       val settings = GithubSettings.getInstance()
       cs.launchNow {
-        withContext(Dispatchers.Main) {
+        withContext(Dispatchers.EDT) {
           reviewVm.getViewModelFor(change).collectScoped { changeVm ->
             viewer.context.putUserData(GHPRDiffReviewViewModel.KEY, changeVm)
             if (changeVm == null) return@collectScoped
