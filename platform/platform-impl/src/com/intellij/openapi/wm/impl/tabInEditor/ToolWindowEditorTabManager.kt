@@ -13,6 +13,7 @@ import com.intellij.openapi.observable.util.whenDisposed
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.getPreferredFocusedComponent
 import com.intellij.openapi.util.NlsContexts
+import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.util.coroutines.childScope
 import com.intellij.ui.content.Content
 import com.intellij.util.concurrency.annotations.RequiresEdt
@@ -57,6 +58,13 @@ class ToolWindowEditorTabManager(
    * for the first time, or earlier when another operation needs the content (see [getOrRestoreSession]).
    */
   private val pendingStateByFile = ConcurrentHashMap<ToolWindowEditorTabFile, ToolWindowEditorTabState>()
+
+  /**
+   * The split copies from [createSplitCopy] that have a session.
+   *
+   * [releaseClosedSplitCopy] uses this set to find a copy that the editor closed without a file editor.
+   */
+  private val splitCopies = ConcurrentHashMap.newKeySet<ToolWindowEditorTabFile>()
 
   /**
    * Returns the state of [file] while its tool window content is attached, or `null` if it is not.
@@ -149,7 +157,7 @@ class ToolWindowEditorTabManager(
   fun createSplitCopy(file: ToolWindowEditorTabFile): ToolWindowEditorTabFile? {
     val (content, support) = findSplitSource(file) ?: return null
     val newContent = support.createContentForSplit(project, content) ?: return null
-    return createEditorTabFileForContent(file.toolWindowId, newContent)
+    return createEditorTabFileForContent(file.toolWindowId, newContent).also { splitCopies.add(it) }
   }
 
   /**
@@ -159,6 +167,20 @@ class ToolWindowEditorTabManager(
   fun releaseUnopenedSplitCopy(file: ToolWindowEditorTabFile) {
     if (FileEditorManager.getInstance(project).isFileOpen(file)) return
     releaseUnopenedFile(file)
+  }
+
+  /**
+   * Releases [file] if it is a split copy that the editor closed and that still has its session.
+   *
+   * [ToolWindowEditorTabFileEditor.dispose] releases a file before the editor publishes [FileEditorManagerListener.fileClosed].
+   * A copy still has its session after the close if no file editor was created for it.
+   * This occurs when the editor provider fails or when the copy is closed before its file editor is created.
+   * A file that is closed to open again keeps its session.
+   */
+  @RequiresEdt
+  internal fun releaseClosedSplitCopy(file: ToolWindowEditorTabFile) {
+    if (file !in splitCopies || file.getUserData(FileEditorManagerKeys.CLOSING_TO_REOPEN) == true) return
+    releaseUnopenedSplitCopy(file)
   }
 
   /**
@@ -181,6 +203,7 @@ class ToolWindowEditorTabManager(
   @RequiresEdt
   private fun removeSession(file: ToolWindowEditorTabFile, releaseContent: Boolean) {
     ToolWindowEditorTabFileRegistry.getInstance().removeFile(file)
+    splitCopies.remove(file)
     val pendingState = pendingStateByFile.remove(file)
     sessionByFile.remove(file)?.close(releaseContent)
     if (pendingState != null) {
@@ -411,5 +434,18 @@ class ToolWindowEditorTabManager(
   companion object {
     @JvmStatic
     fun getInstance(project: Project): ToolWindowEditorTabManager = project.service()
+  }
+}
+
+/**
+ * Releases a split copy that the editor closed without a file editor.
+ *
+ * @see ToolWindowEditorTabManager.releaseClosedSplitCopy
+ */
+internal class ToolWindowEditorTabSplitCopyCloseListener(private val project: Project) : FileEditorManagerListener {
+  override fun fileClosed(source: FileEditorManager, file: VirtualFile) {
+    if (file is ToolWindowEditorTabFile) {
+      ToolWindowEditorTabManager.getInstance(project).releaseClosedSplitCopy(file)
+    }
   }
 }

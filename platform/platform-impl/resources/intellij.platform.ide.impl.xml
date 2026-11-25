@@ -2096,6 +2096,8 @@
               topic="com.intellij.openapi.fileEditor.ex.RecentPlacesListener"/>
     <listener class="com.intellij.openapi.wm.impl.tabInEditor.ToolWindowEditorTabBackendMirrorSyncListener"
               topic="com.intellij.openapi.fileEditor.FileOpenedSyncListener"/>
+    <listener class="com.intellij.openapi.wm.impl.tabInEditor.ToolWindowEditorTabSplitCopyCloseListener"
+              topic="com.intellij.openapi.fileEditor.FileEditorManagerListener"/>
     <listener class="com.intellij.notification.impl.NotificationsListener"
               activeInHeadlessMode="false"
               activeInTestMode="false"

@@ -1203,7 +1203,7 @@ open class FileEditorManagerImpl(
           // the inner open schedules the close only for a reused split window, so schedule it here as well
           openInRightSplit(file, options.copy(waitForCompositeOpen = false)).also { composite ->
             if (composite is EditorComposite && !options.waitForCompositeOpen) {
-              val targetWindow = windows.firstOrNull { it.getComposite(file) === composite }
+              val targetWindow = windows.firstOrNull { it.getComposite(composite.file) === composite }
               if (targetWindow != null) {
                 scheduleCloseIfEmpty(targetWindow, composite)
               }
