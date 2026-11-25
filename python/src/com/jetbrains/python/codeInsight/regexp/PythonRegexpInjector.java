@@ -67,7 +67,7 @@ public final class PythonRegexpInjector implements MultiHostInjector {
   @Override
   public void getLanguagesToInject(@NotNull MultiHostRegistrar registrar, @NotNull PsiElement context) {
     final PyArgumentList argumentList = PyUtil.as(context.getParent(), PyArgumentList.class);
-    if (PyInjectionUtil.getLargestStringLiteral(context) == context && argumentList != null) {
+    if (argumentList != null && PyInjectionUtil.getLargestStringLiteral(context) == context) {
       final PyCallExpression call = PsiTreeUtil.getParentOfType(context, PyCallExpression.class);
       if (call != null) {
         final RegexpMethodDescriptor methodDescriptor = findRegexpMethodDescriptor(resolvePossibleRegexpCall(call));
