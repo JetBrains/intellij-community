@@ -492,6 +492,9 @@ Fa:com.intellij.openapi.fileEditor.FileEditorManager
 - *:requestOpenFile(com.intellij.openapi.vfs.VirtualFile):java.util.concurrent.CompletableFuture
 - *:requestOpenFile(com.intellij.openapi.vfs.VirtualFile,com.intellij.openapi.fileEditor.FileEditorOpenRequest):java.util.concurrent.CompletableFuture
 - *:requestOpenTextEditor(com.intellij.openapi.fileEditor.OpenFileDescriptor,com.intellij.openapi.fileEditor.FileEditorOpenRequest):java.util.concurrent.CompletableFuture
+com.intellij.openapi.fileEditor.FileEditorManagerListener
+- java.util.EventListener
+- *sf:WORKSPACE_FILE_EDITOR_MANAGER:com.intellij.util.messages.Topic
 *e:com.intellij.openapi.fileEditor.FileEditorOpenMode
 - java.lang.Enum
 - sf:DEFAULT:com.intellij.openapi.fileEditor.FileEditorOpenMode

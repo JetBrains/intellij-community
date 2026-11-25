@@ -6,6 +6,7 @@ import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.messages.Topic;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.EventListener;
@@ -17,6 +18,24 @@ import java.util.List;
 public interface FileEditorManagerListener extends EventListener {
   @Topic.ProjectLevel
   Topic<FileEditorManagerListener> FILE_EDITOR_MANAGER = new Topic<>(FileEditorManagerListener.class, Topic.BroadcastDirection.TO_PARENT);
+
+  /**
+   * The editor events of all projects of a workspace. Subscribe on {@code workspace.messageBus}.
+   * Code publishes this topic only on that bus.
+   * <ul>
+   * <li>{@link #fileOpened} and {@link #fileClosed}: the source is the manager of the project of the file.</li>
+   * <li>{@link #selectionChanged}: a move of the selection from a tab of project A to a tab of project B gives one event.
+   * {@link FileEditorManagerEvent#getManager()} is the manager of the new side. It is the manager of the old side when the
+   * new side is empty.</li>
+   * <li>{@link #filePinStateChanged}: the source is the manager of the project of the tab.</li>
+   * </ul>
+   * This topic does not call {@code fileOpenedSync}. The workspace bus has no {@link Before} events.
+   * <p>
+   * A plugin gets these events with a {@code <workspaceListeners>} entry of this listener class.
+   * The class takes {@code ()}, {@code (Workspace)}, {@code (CoroutineScope)} or {@code (Workspace, CoroutineScope)}.
+   */
+  @ApiStatus.Experimental
+  Topic<FileEditorManagerListener> WORKSPACE_FILE_EDITOR_MANAGER = new Topic<>(FileEditorManagerListener.class, Topic.BroadcastDirection.NONE);
 
   /**
    * This method is called synchronously (in the same EDT event), as the creation of {@link FileEditor}s.
