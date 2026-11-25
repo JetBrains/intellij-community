@@ -1387,6 +1387,8 @@ com.jetbrains.python.psi.types.PyClassType
 - isParameterized():Z
 - a:toClass():com.jetbrains.python.psi.types.PyClassType
 - a:toInstance():com.jetbrains.python.psi.types.PyClassType
+com.jetbrains.python.psi.types.PyExternalType
+- com.jetbrains.python.psi.types.PyType
 com.jetbrains.python.psi.types.PyFunctionType
 - com.jetbrains.python.psi.types.PyCallableType
 - a:dropSelf(com.jetbrains.python.psi.types.TypeEvalContext):com.jetbrains.python.psi.types.PyFunctionType
@@ -1484,9 +1486,8 @@ e:com.jetbrains.python.psi.types.PyVariance
 - times(com.jetbrains.python.psi.types.PyVarianceIntermediateResult):com.jetbrains.python.psi.types.PyVariance
 - s:valueOf(java.lang.String):com.jetbrains.python.psi.types.PyVariance
 - s:values():com.jetbrains.python.psi.types.PyVariance[]
-a:com.jetbrains.python.psi.types.TypeEvalContext
+Fa:com.jetbrains.python.psi.types.TypeEvalContext
 - sf:Companion:com.jetbrains.python.psi.types.TypeEvalContext$Companion
-- p:<init>():V
 - a:allowCallContext(com.intellij.psi.PsiElement):Z
 - a:allowDataFlow(com.intellij.psi.PsiElement):Z
 - a:allowReturnTypes(com.intellij.psi.PsiElement):Z
@@ -1516,9 +1517,6 @@ f:com.jetbrains.python.psi.types.TypeEvalContext$Companion
 - f:deepCodeInsight(com.intellij.openapi.project.Project):com.jetbrains.python.psi.types.TypeEvalContext
 - f:userInitiated(com.intellij.openapi.project.Project,com.intellij.psi.PsiFile):com.jetbrains.python.psi.types.TypeEvalContext
 a:com.jetbrains.python.psi.types.TypeEvalContext$Key
-pf:com.jetbrains.python.psi.types.TypeEvalContext$KeyImpl
-- com.jetbrains.python.psi.types.TypeEvalContext$Key
-- sf:INSTANCE:com.jetbrains.python.psi.types.TypeEvalContext$KeyImpl
 c:com.jetbrains.python.toolbox.Maybe
 - <init>():V
 - <init>(java.lang.Object):V

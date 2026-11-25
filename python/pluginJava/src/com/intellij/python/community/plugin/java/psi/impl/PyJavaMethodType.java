@@ -13,6 +13,7 @@ import com.jetbrains.python.psi.resolve.PyResolveContext;
 import com.jetbrains.python.psi.resolve.RatedResolveResult;
 import com.jetbrains.python.psi.types.PyCallableArgument;
 import com.jetbrains.python.psi.types.PyCallableType;
+import com.jetbrains.python.psi.types.PyExternalType;
 import com.jetbrains.python.psi.types.PyType;
 import com.jetbrains.python.psi.types.TypeEvalContext;
 import org.jetbrains.annotations.NotNull;
@@ -22,7 +23,7 @@ import java.util.Collections;
 import java.util.List;
 
 
-final class PyJavaMethodType implements PyCallableType {
+final class PyJavaMethodType implements PyCallableType, PyExternalType {
   private final PsiMethod myMethod;
 
   PyJavaMethodType(PsiMethod method) {

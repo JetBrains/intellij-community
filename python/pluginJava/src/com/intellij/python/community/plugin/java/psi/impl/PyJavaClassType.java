@@ -17,6 +17,7 @@ import com.jetbrains.python.psi.resolve.CompletionVariantsProcessor;
 import com.jetbrains.python.psi.resolve.PyResolveContext;
 import com.jetbrains.python.psi.resolve.RatedResolveResult;
 import com.jetbrains.python.psi.types.PyClassLikeType;
+import com.jetbrains.python.psi.types.PyExternalType;
 import com.jetbrains.python.psi.types.PyType;
 import com.jetbrains.python.psi.types.TypeEvalContext;
 import org.jetbrains.annotations.NotNull;
@@ -32,7 +33,7 @@ import java.util.List;
 import java.util.Set;
 
 
-final class PyJavaClassType implements PyClassLikeType {
+final class PyJavaClassType implements PyClassLikeType, PyExternalType {
   private final PsiClass myClass;
   private final boolean myDefinition;
 

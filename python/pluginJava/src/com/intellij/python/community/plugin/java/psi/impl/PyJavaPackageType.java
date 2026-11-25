@@ -17,7 +17,7 @@ import com.jetbrains.python.psi.PyExpression;
 import com.jetbrains.python.psi.impl.ResolveResultList;
 import com.jetbrains.python.psi.resolve.PyResolveContext;
 import com.jetbrains.python.psi.resolve.RatedResolveResult;
-import com.jetbrains.python.psi.types.PyType;
+import com.jetbrains.python.psi.types.PyExternalType;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -25,7 +25,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 
-final class PyJavaPackageType implements PyType {
+final class PyJavaPackageType implements PyExternalType {
   private final PsiPackage myPackage;
   private final @Nullable Module myModule;
 

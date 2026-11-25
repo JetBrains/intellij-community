@@ -15,6 +15,7 @@ import com.jetbrains.python.psi.resolve.RatedResolveResult
 import com.jetbrains.python.psi.types.PyCallableType
 import com.jetbrains.python.psi.types.PyClassLikeType
 import com.jetbrains.python.psi.types.PyClassType
+import com.jetbrains.python.psi.types.PyExternalType
 import com.jetbrains.python.psi.types.PyType
 import com.jetbrains.python.psi.types.PyTypeMember
 import com.jetbrains.python.psi.types.PyTypeVisitor
@@ -50,7 +51,7 @@ internal class PyMockWithSpecType(
   val mockType: PyClassType,
   val specType: PyType,
   val kind: PyMockSpecKind = PyMockSpecKind.SPEC,
-) : PyClassLikeType {
+) : PyClassLikeType, PyExternalType {
 
   override fun isDefinition(): Boolean = false
 

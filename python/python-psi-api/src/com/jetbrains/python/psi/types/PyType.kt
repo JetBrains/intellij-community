@@ -14,7 +14,10 @@ import org.jetbrains.annotations.ApiStatus
 
 /**
  * Represents a type of an expression.
+ *
+ * A plugin implements [PyExternalType] instead of this interface.
  */
+@ApiStatus.NonExtendable
 interface PyType {
   /**
    * Returns the declaration element that can be used to refer to this type inside type hints. Normally, it's a symbol

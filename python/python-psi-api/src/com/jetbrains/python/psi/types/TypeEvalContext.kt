@@ -12,6 +12,7 @@ import com.jetbrains.python.psi.PyExpression
 import com.jetbrains.python.psi.PyTypedElement
 import org.jetbrains.annotations.ApiStatus
 
+@ApiStatus.NonExtendable
 abstract class TypeEvalContext protected constructor() {
   abstract val processingContext: ProcessingContext
   abstract val origin: PsiFile?
