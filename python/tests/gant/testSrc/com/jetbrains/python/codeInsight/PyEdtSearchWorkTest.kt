@@ -3,12 +3,22 @@ package com.jetbrains.python.codeInsight
 
 import com.intellij.codeInsight.daemon.GutterIconNavigationHandler
 import com.intellij.codeInsight.daemon.LineMarkerInfo
+import com.intellij.find.FindManager
+import com.intellij.find.findUsages.FindUsagesManager
+import com.intellij.find.impl.FindManagerImpl
 import com.intellij.idea.TestFor
 import com.intellij.lang.LanguageExtensionPoint
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.WriteAction
 import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.extensions.ExtensionPointName
+import com.intellij.openapi.progress.ProcessCanceledException
+import com.intellij.openapi.progress.ProgressManager
+import com.intellij.openapi.progress.util.ProgressWrapper
+import com.intellij.openapi.ui.Messages
+import com.intellij.openapi.ui.TestDialog
+import com.intellij.openapi.ui.TestDialogManager
 import com.intellij.openapi.ui.popup.JBPopup
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.Ref
@@ -18,6 +28,7 @@ import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.awaitPendingNavigation
 import com.intellij.testFramework.runInEdtAndWait
 import com.intellij.ui.UiInterceptors
+import com.intellij.usageView.UsageInfo
 import com.intellij.util.QueryExecutor
 import com.intellij.util.ui.EDT
 import com.jetbrains.python.allure.Layers
@@ -29,6 +40,7 @@ import com.jetbrains.python.findUsages.PyFindUsagesHandlerFactory
 import com.jetbrains.python.fixtures.PyCodeInsightTestCase
 import com.jetbrains.python.psi.PyCallable
 import com.jetbrains.python.psi.PyFile
+import com.jetbrains.python.psi.PyReferenceExpression
 import com.jetbrains.python.psi.impl.PyTypeProvider
 import com.jetbrains.python.psi.types.PyType
 import com.jetbrains.python.psi.types.PyTypeProviderBase
@@ -37,7 +49,9 @@ import com.jetbrains.python.refactoring.rename.RenamePyFunctionProcessor
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assertions.fail
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import java.awt.event.MouseEvent
 import java.util.concurrent.CopyOnWriteArrayList
 import javax.swing.JLabel
@@ -119,7 +133,7 @@ class PyEdtSearchWorkTest : PyCodeInsightTestCase() {
 
   @TestFor(issues = ["PY-92751"])
   @Test
-  fun `find usages on a method runs the super method search on the EDT`() = runInEdtAndWait {
+  fun `find usages on a method runs the super method search in a background read action`() = runInEdtAndWait {
     val file = myFixture.configureByText("a.py", """
       class Base:
           def run(self):
@@ -128,9 +142,81 @@ class PyEdtSearchWorkTest : PyCodeInsightTestCase() {
     val method = file.findTopLevelClass("Base")!!.findMethodByName("run", false, null)!!
     val calls = recordQuery("Pythonid.pySuperMethodsSearch")
 
-    PyFindUsagesHandlerFactory().createFindUsagesHandler(method, false)
+    val handler = findUsagesManager().getFindUsagesHandler(method, false)!!
 
-    assertEquals(listOf(EDT_READ), calls, "Pinned defect: the correct search runs in a background read action")
+    assertEquals(listOf(BACKGROUND_READ), calls)
+    assertEquals(listOf(method), handler.primaryElements.toList())
+  }
+
+  @TestFor(issues = ["PY-92751"])
+  @Test
+  fun `find usages on an overriding method asks about the base method after the background search`() = runInEdtAndWait {
+    val file = myFixture.configureByText("a.py", """
+      class Base:
+          def run(self):
+              pass
+
+      class Child(Base):
+          def run(self):
+              pass
+    """.trimIndent()) as PyFile
+    val base = file.findTopLevelClass("Base")!!.findMethodByName("run", false, null)!!
+    val child = file.findTopLevelClass("Child")!!.findMethodByName("run", false, null)!!
+    val calls = recordQuery("Pythonid.pySuperMethodsSearch")
+    TestDialogManager.setTestDialog(TestDialog {
+      calls.add("question: ${currentThreadState()}")
+      Messages.YES
+    }, disposable)
+
+    val handler = findUsagesManager().getFindUsagesHandler(child, false)!!
+
+    assertEquals(listOf(BACKGROUND_READ, "question: $EDT_READ"), calls)
+    assertEquals(listOf(child, base), handler.primaryElements.toList())
+  }
+
+  @TestFor(issues = ["PY-92751"])
+  @Test
+  fun `a cancel of the super method search stops find usages before the question`() = runInEdtAndWait {
+    val file = myFixture.configureByText("a.py", """
+      class Base:
+          def run(self):
+              pass
+
+      class Child(Base):
+          def run(self):
+              pass
+    """.trimIndent()) as PyFile
+    val child = file.findTopLevelClass("Child")!!.findMethodByName("run", false, null)!!
+    val executor = QueryExecutor<Any, Any> { _, _ ->
+      // The user cancels the indicator of the modal progress, under the wrapper of the non-blocking read action.
+      ProgressWrapper.unwrapAll(ProgressManager.getInstance().progressIndicator!!).cancel()
+      ProgressManager.checkCanceled()
+      true
+    }
+    ExtensionTestUtil.addExtensions(ExtensionPointName.create("Pythonid.pySuperMethodsSearch"), listOf(executor), disposable)
+    TestDialogManager.setTestDialog(TestDialog { fail("The question appeared after a cancel of the search") }, disposable)
+
+    assertThrows<ProcessCanceledException> { findUsagesManager().getFindUsagesHandler(child, false) }
+  }
+
+  @TestFor(issues = ["PY-92751"])
+  @Test
+  fun `usages of a method found inside a write action run the super method search in place`() = runInEdtAndWait {
+    val file = myFixture.configureByText("a.py", """
+      class Base:
+          def run(self):
+              pass
+
+      Base().run()
+    """.trimIndent()) as PyFile
+    val method = file.findTopLevelClass("Base")!!.findMethodByName("run", false, null)!!
+    val calls = recordQuery("Pythonid.pySuperMethodsSearch")
+
+    // A quick fix such as "Make method static" finds the usages in its write action, where a background read action cannot start.
+    val usages = WriteAction.compute<List<UsageInfo>, RuntimeException> { PyPsiIndexUtil.findUsages(method, false) }
+
+    assertEquals(listOf(EDT_WRITE), calls)
+    assertEquals(listOf("Base().run"), usages.map { (it.element as PyReferenceExpression).text })
   }
 
   @TestFor(issues = ["PY-92734"])
@@ -236,7 +322,9 @@ class PyEdtSearchWorkTest : PyCodeInsightTestCase() {
                "Pinned defect: the correct override infers the type before the write action. Calls: $calls")
   }
 
-  private fun recordQuery(extensionPointName: String): List<String> {
+  private fun findUsagesManager(): FindUsagesManager = (FindManager.getInstance(myFixture.project) as FindManagerImpl).findUsagesManager
+
+  private fun recordQuery(extensionPointName: String): MutableList<String> {
     val calls = CopyOnWriteArrayList<String>()
     val executor = QueryExecutor<Any, Any> { _, _ ->
       calls.add(currentThreadState())

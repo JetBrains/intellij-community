@@ -2,6 +2,11 @@
 package com.jetbrains.python.findUsages;
 
 import com.intellij.find.findUsages.FindUsagesHandlerBase;
+import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.application.ReadAction;
+import com.intellij.openapi.progress.ProcessCanceledException;
+import com.intellij.openapi.progress.ProgressManager;
+import com.intellij.openapi.util.ThrowableComputable;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFileSystemItem;
 import com.jetbrains.python.PyPsiBundle;
@@ -45,8 +50,7 @@ public interface PyPsiFindUsagesHandlerFactory {
     }
     if (element instanceof PyFunction) {
       if (!forHighlightUsages) {
-        TypeEvalContext context = TypeEvalContext.userInitiated(element.getProject(), null);
-        final Collection<PsiElement> superMethods = PySuperMethodsSearch.search((PyFunction)element, true, context).findAll();
+        final Collection<PsiElement> superMethods = findSuperMethods((PyFunction)element);
         if (!superMethods.isEmpty()) {
           final PsiElement next = superMethods.iterator().next();
           // TODO should do this for Jython functions overriding Java methods too
@@ -79,6 +83,27 @@ public interface PyPsiFindUsagesHandlerFactory {
 
   default @NotNull PyModuleFindUsagesHandler createModuleFindUsagesHandler(@NotNull PsiFileSystemItem element) {
     return new PyModuleFindUsagesHandler(element);
+  }
+
+  /**
+   * Finds the super methods of {@code function} to the full depth.
+   * On the EDT outside a write action, the search runs in a background read action under a modal progress.
+   * In a write action, a background read action cannot start, so the search runs on the current thread.
+   * Off the EDT, the search also runs on the current thread.
+   *
+   * @throws ProcessCanceledException if the user cancels the progress
+   */
+  private static @NotNull Collection<PsiElement> findSuperMethods(@NotNull PyFunction function) {
+    var project = function.getProject();
+    ThrowableComputable<Collection<PsiElement>, RuntimeException> search = () -> ReadAction.nonBlocking(
+      () -> PySuperMethodsSearch.search(function, true, TypeEvalContext.userInitiated(project, null)).findAll()
+    ).executeSynchronously();
+    var application = ApplicationManager.getApplication();
+    if (!application.isDispatchThread() || application.isWriteAccessAllowed()) {
+      return search.compute();
+    }
+    return ProgressManager.getInstance().runProcessWithProgressSynchronously(
+      search, PyPsiBundle.message("python.find.usages.progress.title.searching.for.base.methods"), true, project);
   }
 
   static boolean isInObject(PyFunction fun) {
