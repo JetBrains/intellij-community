@@ -144,7 +144,7 @@ internal class TerminalPersistentSessionsManagerTest {
     val firstEvents = mutableListOf<TerminalPersistentSessionOutputEvent>()
     val firstSnapshotReceived = CompletableDeferred<Unit>()
     val release = CompletableDeferred<Unit>()
-    val firstFlow = sessionApi().getOutputFlow(session.projectId, session.id, TerminalPersistentAttachOptions(GEOMETRY))
+    val firstFlow = checkNotNull(sessionApi().getOutputFlow(session.projectId, session.id, TerminalPersistentAttachOptions(GEOMETRY)))
     val first = session.scope.launch {
       firstFlow.collect { event ->
         firstEvents += event
@@ -288,11 +288,8 @@ internal class TerminalPersistentSessionsManagerTest {
       assertThat(attach.receive()).isEqualTo(Exited(3))
       assertThat(attach.receiveCatching().isClosed).isTrue()
       assertThat(managerApi().getSession(session.projectId, session.id)).isNull()
-      val late = session.attach()
-      assertThat(late.receive()).isEqualTo(Exited(null))
-      assertThat(late.receiveCatching().isClosed).isTrue()
-      // The channel of an unknown id takes the items and drops them.
-      sessionApi().getInputChannel(session.projectId, session.id).write("late")
+      assertThat(sessionApi().getOutputFlow(session.projectId, session.id, TerminalPersistentAttachOptions(GEOMETRY))).isNull()
+      assertThat(sessionApi().getInputChannel(session.projectId, session.id)).isNull()
     }
 
   @Test
@@ -385,7 +382,7 @@ internal class TerminalPersistentSessionsManagerTest {
 
     /** Collects the output flow into an unlimited channel, so this client never lags. */
     suspend fun attach(geometry: TerminalGridGeometryDto = GEOMETRY): ReceiveChannel<TerminalPersistentSessionOutputEvent> {
-      val flow = sessionApi().getOutputFlow(projectId, id, TerminalPersistentAttachOptions(geometry))
+      val flow = checkNotNull(sessionApi().getOutputFlow(projectId, id, TerminalPersistentAttachOptions(geometry))) { "No session $id" }
       val channel = Channel<TerminalPersistentSessionOutputEvent>(Channel.UNLIMITED)
       scope.launch {
         flow.collect { channel.send(it) }
@@ -394,7 +391,8 @@ internal class TerminalPersistentSessionsManagerTest {
       return channel
     }
 
-    suspend fun input(): SendChannel<TerminalPersistentSessionInputEvent> = sessionApi().getInputChannel(projectId, id)
+    suspend fun input(): SendChannel<TerminalPersistentSessionInputEvent> =
+      checkNotNull(sessionApi().getInputChannel(projectId, id)) { "No session $id" }
 
     suspend fun end() {
       managerApi().terminateSession(projectId, id)

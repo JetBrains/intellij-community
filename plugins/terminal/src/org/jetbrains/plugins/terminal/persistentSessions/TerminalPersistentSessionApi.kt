@@ -16,35 +16,35 @@ import org.jetbrains.plugins.terminal.session.impl.dto.TerminalGridGeometryDto
 /**
  * The output, the input and the queries of one persistent session (see [TerminalPersistentSessionsManagerApi]).
  *
- * For an unknown id, the calls answer as for a session whose process exited.
+ * For an unknown id, each call answers with null or false.
  */
 @ApiStatus.Internal
 @Rpc
 interface TerminalPersistentSessionApi : RemoteApi<Unit> {
   /**
-   * Attaches to the session when the collection of the flow starts.
+   * Attaches to the session when the collection of the flow starts. Returns null for an unknown id.
    *
    * The flow starts with one [TerminalPersistentSessionOutputEvent.Snapshot] of the session state at the size of [options].
    * Then it carries the output of the process after the snapshot. [TerminalPersistentSessionOutputEvent.Exited] is the last item.
    * A new attach ends the flow of the previous attach with it too.
-   * A flow can end with only [TerminalPersistentSessionOutputEvent.Exited], for example for an unknown id.
+   * A flow can end with only [TerminalPersistentSessionOutputEvent.Exited], for example when the process exits before the collection.
    * The end of the collection detaches the client, and the process continues to run.
    */
   suspend fun getOutputFlow(
     projectId: ProjectId,
     id: TerminalPersistentSessionId,
     options: TerminalPersistentAttachOptions,
-  ): Flow<TerminalPersistentSessionOutputEvent>
+  ): Flow<TerminalPersistentSessionOutputEvent>?
 
   /**
    * Returns a new channel for each call, because the RPC closes the channel when the client disconnects.
    * The session handles the items of one channel in their order.
-   * For an unknown id, the channel drops its items.
+   * Returns null for an unknown id.
    */
   suspend fun getInputChannel(
     projectId: ProjectId,
     id: TerminalPersistentSessionId,
-  ): SendChannel<TerminalPersistentSessionInputEvent>
+  ): SendChannel<TerminalPersistentSessionInputEvent>?
 
   /** Returns false for an unknown id. */
   suspend fun hasRunningCommands(projectId: ProjectId, id: TerminalPersistentSessionId): Boolean

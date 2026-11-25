@@ -2,10 +2,8 @@
 package com.intellij.terminal.backend.persistentSessions
 
 import com.intellij.platform.project.ProjectId
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.SendChannel
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOf
 import org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentAttachOptions
 import org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentSessionApi
 import org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentSessionId
@@ -17,18 +15,15 @@ internal class TerminalPersistentSessionApiImpl : TerminalPersistentSessionApi {
     projectId: ProjectId,
     id: TerminalPersistentSessionId,
     options: TerminalPersistentAttachOptions,
-  ): Flow<TerminalPersistentSessionOutputEvent> {
-    val session = findSession(projectId, id) ?: return flowOf(TerminalPersistentSessionOutputEvent.Exited(null))
-    return session.outputFlow(options.geometry)
+  ): Flow<TerminalPersistentSessionOutputEvent>? {
+    return findSession(projectId, id)?.outputFlow(options.geometry)
   }
 
   override suspend fun getInputChannel(
     projectId: ProjectId,
     id: TerminalPersistentSessionId,
-  ): SendChannel<TerminalPersistentSessionInputEvent> {
-    // Nobody reads the channel of an unknown id. So a send never waits, and the channel keeps only the last item.
-    // A client that writes then does not fail before it reads `Exited`.
-    return findSession(projectId, id)?.createInputChannel() ?: Channel(Channel.CONFLATED)
+  ): SendChannel<TerminalPersistentSessionInputEvent>? {
+    return findSession(projectId, id)?.createInputChannel()
   }
 
   override suspend fun hasRunningCommands(projectId: ProjectId, id: TerminalPersistentSessionId): Boolean {
