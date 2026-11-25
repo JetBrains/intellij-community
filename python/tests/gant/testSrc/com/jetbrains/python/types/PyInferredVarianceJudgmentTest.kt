@@ -201,15 +201,27 @@ class PyInferredVarianceJudgmentTest : PyCodeInsightTestCase() {
     """.trimIndent())
 
   @Test
-  @TestFor(issues = ["PY-90863"])
-  fun `Generic subclass of a frozen dataclass`() = test("""
+  @TestFor(issues = ["PY-90863", "PY-53995"])
+  fun `Generic plain subclass of a frozen dataclass`() = test("""
     from dataclasses import dataclass
     @dataclass(frozen=True)
     class Base:
         pass
     class A[T](Base):
-    #       └ INFERRED_VARIANCE COVARIANT
+    #       └ INFERRED_VARIANCE INVARIANT
         attr: T
+    """.trimIndent())
+
+  @Test
+  @TestFor(issues = ["PY-53995"])
+  fun `Generic plain subclass of a generic frozen dataclass`() = test("""
+    from dataclasses import dataclass
+    @dataclass(frozen=True)
+    class Base[T]:
+        attr: T
+    class A[T](Base[T]):
+    #       └ INFERRED_VARIANCE COVARIANT
+        pass
     """.trimIndent())
 
   @Test

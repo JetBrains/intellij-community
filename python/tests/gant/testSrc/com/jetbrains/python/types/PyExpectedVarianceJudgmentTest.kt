@@ -338,15 +338,15 @@ class PyExpectedVarianceJudgmentTest : PyCodeInsightTestCase() {
     """.trimIndent())
 
   @Test
-  @TestFor(issues = ["PY-90863"])
-  fun `Attribute of a subclass of a frozen dataclass`() = test("""
+  @TestFor(issues = ["PY-90863", "PY-53995"])
+  fun `Attribute of a plain subclass of a frozen dataclass`() = test("""
     from dataclasses import dataclass
     @dataclass(frozen=True)
     class Base:
         pass
     class A[T](Base):
-        attr: T  # read-only
-    #         └ EXPECTED_VARIANCE COVARIANT
+        attr: T  # mutable
+    #         └ EXPECTED_VARIANCE INVARIANT
     """.trimIndent())
 
   @Test
