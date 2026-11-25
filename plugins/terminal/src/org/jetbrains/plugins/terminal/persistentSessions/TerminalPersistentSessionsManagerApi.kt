@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.terminal.persistentSessions
 
+import com.intellij.platform.ide.productMode.IdeProductMode
 import com.intellij.platform.project.ProjectId
 import com.intellij.platform.rpc.lite.LiteRemoteApiProviderService
 import com.intellij.platform.util.annotations.paths.OsPath
@@ -45,7 +46,7 @@ interface TerminalPersistentSessionsManagerApi : RemoteApi<Unit> {
 
   companion object {
     suspend fun getInstance(): TerminalPersistentSessionsManagerApi {
-      // TODO: IJPL-252054
+      check(!IdeProductMode.isLight) { "Persistent terminal sessions need a backend, and the Light mode has none" }
       return LiteRemoteApiProviderService.awaitConnectionAndResolve(remoteApiDescriptor<TerminalPersistentSessionsManagerApi>())
     }
   }
