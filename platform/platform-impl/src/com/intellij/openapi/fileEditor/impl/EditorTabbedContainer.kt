@@ -320,7 +320,11 @@ class EditorTabbedContainer internal constructor(
     return tab
   }
 
+  /** Each tab gets a new key of this window. */
   internal fun setTabs(tabs: List<TabInfo>) {
+    for (tab in tabs) {
+      tab.setObject(EditorTabKeyImpl(window, tab.composite))
+    }
     editorTabs.setTabsFromWindow(tabs)
     for (tab in tabs) {
       tab.setDragOutDelegate(dragOutDelegate)
@@ -581,7 +585,7 @@ internal fun createTabInfo(
   customizer(tab)
   tab.setTestableUi { it.put("editorTab", tab.text) }
 
-  val closeTab = CloseTab(component = component, file = file, editorWindow = window, parentDisposable = parentDisposable)
+  val closeTab = CloseTab(component = component, tab = tab, editorWindow = window, parentDisposable = parentDisposable)
   tab.setTabLabelActions(DefaultActionGroup(editorActionGroup, closeTab), ActionPlaces.EDITOR_TAB)
   return tab
 }

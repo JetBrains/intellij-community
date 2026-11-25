@@ -2,20 +2,29 @@
 package com.intellij.openapi.fileEditor
 
 import com.intellij.ide.ui.UISettings
+import com.intellij.openapi.actionSystem.ActionPlaces
+import com.intellij.openapi.actionSystem.ActionUiKind
+import com.intellij.openapi.actionSystem.AnActionEvent
+import com.intellij.openapi.actionSystem.DataContext
+import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.application.UiWithModelAccess
 import com.intellij.openapi.fileEditor.impl.EditorWindow
 import com.intellij.openapi.fileEditor.impl.EditorsSplitters
 import com.intellij.openapi.fileEditor.impl.FileEditorOpenOptions
+import com.intellij.openapi.fileEditor.impl.TabToOpenOnStartup
 import com.intellij.openapi.fileEditor.impl.editorTabKey
+import com.intellij.openapi.fileEditor.impl.tabActions.CloseTab
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFilePreCloseCheck
 import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.RegistryKey
 import com.intellij.testFramework.junit5.TestApplication
 import kotlinx.coroutines.Dispatchers
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import java.awt.event.InputEvent
 import java.awt.event.MouseEvent
+import javax.swing.SwingConstants
 
 @TestApplication
 @Suppress("DEPRECATION")
@@ -125,6 +134,49 @@ class FileEditorManagerTabPlacementTest : FileEditorManagerTestBase() {
     (tabOfFirst.`object` as EditorTabKey).close()
 
     assertOpenFiles("2.txt")
+  }
+
+  @Test
+  fun testMovedTabGetsNewKey(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+    openSourceFiles("1.txt", "2.txt", "3.txt")
+    val firstWindow = currentWindow()
+    manager.createSplitter(SwingConstants.VERTICAL, firstWindow)
+    val secondWindow = manager.windows.single { it !== firstWindow }
+    for (composite in secondWindow.allComposites) {
+      secondWindow.closeFile(composite.file, composite, disposeIfNeeded = false)
+    }
+
+    val tabOfFirst = firstWindow.tabbedPane.editorTabs.tabs.first { it.editorTabKey?.composite?.file == getSourceFile("1.txt") }
+    val tabOfSecond = firstWindow.tabbedPane.editorTabs.tabs.first { it.editorTabKey?.composite?.file == getSourceFile("2.txt") }
+    val oldKey = tabOfFirst.`object` as EditorTabKey
+    val composite = assertThatNotNull(tabOfFirst.editorTabKey?.composite)
+    assertThat(firstWindow.detachComposite(composite)).isSameAs(tabOfFirst)
+    assertThat(firstWindow.detachComposite(assertThatNotNull(tabOfSecond.editorTabKey?.composite))).isSameAs(tabOfSecond)
+    manager.openTabsOnStartup(
+      window = secondWindow,
+      requestFocus = false,
+      windowAdded = {},
+      openedFiles = listOf(TabToOpenOnStartup(tabOfFirst, isCurrentTab = false), TabToOpenOnStartup(tabOfSecond, isCurrentTab = true)),
+    )
+
+    val newKey = tabOfFirst.`object` as EditorTabKey
+    assertThat(newKey).isNotSameAs(oldKey)
+    newKey.select(requestFocus = true)
+    assertThat(secondWindow.selectedComposite).isSameAs(composite)
+  }
+
+  @Test
+  @RegistryKey(key = "ide.editor.tabs.interactive.pin.button", value = "true")
+  fun testPinButtonUnpinsWithTheKey(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+    openSourceFiles("1.txt", "2.txt")
+    val tab = currentWindow().tabbedPane.editorTabs.tabs.first { it.editorTabKey?.composite?.file == getSourceFile("1.txt") }
+    (tab.`object` as EditorTabKey).setPinned(true)
+    val closeTab = (tab.tabLabelActions as DefaultActionGroup).getChildActionsOrStubs().filterIsInstance<CloseTab>().single()
+
+    closeTab.actionPerformed(AnActionEvent.createEvent(closeTab, DataContext.EMPTY_CONTEXT, null, ActionPlaces.EDITOR_TAB, ActionUiKind.NONE, null))
+
+    assertThat((tab.`object` as EditorTabKey).isPinned).isFalse()
+    assertOpenFiles("1.txt", "2.txt")
   }
 
   @Test
