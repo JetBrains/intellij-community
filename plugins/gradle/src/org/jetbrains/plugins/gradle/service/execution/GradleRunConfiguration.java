@@ -14,6 +14,7 @@ import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.InvalidDataException;
 import com.intellij.openapi.util.Key;
 import com.intellij.openapi.util.WriteExternalException;
+import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.util.containers.ContainerUtil;
 import org.jdom.Element;
 import org.jetbrains.annotations.ApiStatus;
@@ -28,6 +29,8 @@ import static org.jetbrains.plugins.gradle.service.execution.GradleCommandLineUt
 import static org.jetbrains.plugins.gradle.settings.GradleExecutionSettings.DEBUG_ALL_KEY;
 import static org.jetbrains.plugins.gradle.settings.GradleExecutionSettings.IS_TEST_TASK_RERUN_KEY;
 import static org.jetbrains.plugins.gradle.settings.GradleExecutionSettings.RUN_AS_TEST_KEY;
+import static org.jetbrains.plugins.gradle.settings.GradleExecutionSettings.TEST_REPEAT_COUNT_KEY;
+import static org.jetbrains.plugins.gradle.settings.GradleExecutionSettings.TEST_REPEAT_MODE_KEY;
 
 public class GradleRunConfiguration
   extends ExternalSystemRunConfiguration
@@ -39,12 +42,16 @@ public class GradleRunConfiguration
 
   private static final String DEBUG_ALL_NAME = "DebugAllEnabled";
   private static final String RUN_AS_TEST_NAME = "RunAsTest";
+  private static final String REPEAT_MODE_NAME = "RepeatMode";
+  private static final String REPEAT_COUNT_NAME = "RepeatCount";
 
   private static final String PROFILING_DISABLED_NAME = "GradleProfilingDisabled";
   private static final String COVERAGE_DISABLED_NAME = "GradleCoverageDisabled";
 
   private boolean isDebugAllEnabled = false;
   private boolean isRunAsTest = false;
+  private @NotNull GradleTestRepeatMode repeatMode = GradleTestRepeatMode.ONCE;
+  private int repeatCount = 1;
 
   /**
    * Determines if the profiler should be disabled for this run configuration.
@@ -84,6 +91,31 @@ public class GradleRunConfiguration
     isRunAsTest = runAsTest;
     putUserData(RUN_AS_TEST_KEY, runAsTest);
     putUserData(IS_TEST_TASK_RERUN_KEY, runAsTest);
+  }
+
+  @ApiStatus.Internal
+  public @NotNull GradleTestRepeatMode getRepeatMode() {
+    return repeatMode;
+  }
+
+  @ApiStatus.Internal
+  public void setRepeatMode(@NotNull GradleTestRepeatMode repeatMode) {
+    this.repeatMode = repeatMode;
+    putUserData(TEST_REPEAT_MODE_KEY, repeatMode);
+  }
+
+  @ApiStatus.Internal
+  public int getRepeatCount() {
+    return repeatCount;
+  }
+
+  /**
+   * Sets the number of repetitions for {@link GradleTestRepeatMode#N_TIMES}. A count below 1 is stored as 1.
+   */
+  @ApiStatus.Internal
+  public void setRepeatCount(int repeatCount) {
+    this.repeatCount = Math.max(1, repeatCount);
+    putUserData(TEST_REPEAT_COUNT_KEY, this.repeatCount);
   }
 
 
@@ -143,6 +175,10 @@ public class GradleRunConfiguration
       var isRunAsTest = ContainerUtil.exists(tasks, it -> !getTestPatterns(it).isEmpty());
       setRunAsTest(isRunAsTest);
     }
+    var repeatModeName = element.getChildText(REPEAT_MODE_NAME);
+    var repeatMode = ContainerUtil.find(GradleTestRepeatMode.getEntries(),it -> it.name().equals(repeatModeName));
+    setRepeatMode(repeatMode != null ? repeatMode : GradleTestRepeatMode.ONCE);
+    setRepeatCount(StringUtil.parseInt(element.getChildText(REPEAT_COUNT_NAME), 1));
 
     readExternalBoolean(element, PROFILING_DISABLED_NAME, this::setProfilingDisabled);
     readExternalBoolean(element, COVERAGE_DISABLED_NAME, this::setCoverageDisabled);
@@ -153,6 +189,10 @@ public class GradleRunConfiguration
     super.writeExternal(element);
     writeExternalBoolean(element, DEBUG_ALL_NAME, isDebugAllEnabled());
     writeExternalBoolean(element, RUN_AS_TEST_NAME, isRunAsTest());
+    if (getRepeatMode() != GradleTestRepeatMode.ONCE) {
+      element.addContent(new Element(REPEAT_MODE_NAME).setText(getRepeatMode().name()));
+      element.addContent(new Element(REPEAT_COUNT_NAME).setText(String.valueOf(getRepeatCount())));
+    }
     writeExternalBoolean(element, PROFILING_DISABLED_NAME, isProfilingDisabled());
     writeExternalBoolean(element, COVERAGE_DISABLED_NAME, isCoverageDisabled());
   }
