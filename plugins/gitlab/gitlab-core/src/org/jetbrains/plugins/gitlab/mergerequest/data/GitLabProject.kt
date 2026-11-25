@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.transformWhile
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.plugins.gitlab.api.GitLabApi
 import org.jetbrains.plugins.gitlab.api.GitLabGidData
 import org.jetbrains.plugins.gitlab.api.GitLabGraphQLMutationException
@@ -110,6 +111,28 @@ interface GitLabProject {
   fun canUploadFile(): Boolean
   suspend fun searchProjectUsers(searchString: String): List<GitLabUserDTO>
   suspend fun searchGroups(searchString: String): List<GitLabGroupRestDTO>
+
+  companion object {
+    /**
+     * Creates the project data of a connection.
+     * The project data loads its merge requests, labels and members from the server through [api].
+     *
+     * @param parentCs the scope of the connection. The project data cancels its work together with it.
+     * @param projectCoordinates the coordinates of the project, with the path that the server reported
+     */
+    @ApiStatus.Internal
+    fun create(
+      project: Project,
+      parentCs: CoroutineScope,
+      api: GitLabApi,
+      glMetadata: GitLabServerMetadata?,
+      details: GitLabProjectDetails,
+      currentUser: GitLabUserDTO,
+      projectCoordinates: GitLabProjectCoordinates,
+      localRepository: GitLabLocalRepository,
+    ): GitLabProject =
+      GitLabProjectImpl(project, parentCs, api, glMetadata, details, currentUser, projectCoordinates, localRepository)
+  }
 }
 
 private const val MIN_SEARCH_STRING_LENGTH = 3

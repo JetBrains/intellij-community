@@ -12,7 +12,6 @@ import org.jetbrains.plugins.gitlab.data.GitLabImageLoader
 import org.jetbrains.plugins.gitlab.data.GitLabProjectDetails
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabGitLocalRepository
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabProject
-import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabProjectImpl
 import org.jetbrains.plugins.gitlab.util.GitLabProjectMapping
 import java.util.UUID
 
@@ -33,15 +32,15 @@ class GitLabProjectConnection(
 
   val imageLoader: GitLabImageLoader = GitLabImageLoader(apiClient)
 
-  val projectData: GitLabProject = GitLabProjectImpl(project,
-                                                     scope,
-                                                     apiClient,
-                                                     glMetadata,
-                                                     projectDetails,
-                                                     currentUser,
-                                                     // handle the project rename
-                                                     repo.repository.copy(projectPath = projectDetails.path),
-                                                     GitLabGitLocalRepository(repo.remote))
+  val projectData: GitLabProject = GitLabProject.create(project,
+                                                         scope,
+                                                         apiClient,
+                                                         glMetadata,
+                                                         projectDetails,
+                                                         currentUser,
+                                                         // handle the project rename
+                                                         repo.repository.copy(projectPath = projectDetails.path),
+                                                         GitLabGitLocalRepository(repo.remote))
 
   val serverVersion: GitLabVersion? = glMetadata?.version
 
