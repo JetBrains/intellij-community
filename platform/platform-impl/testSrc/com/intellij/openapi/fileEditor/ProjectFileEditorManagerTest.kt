@@ -211,7 +211,7 @@ internal class ProjectFileEditorManagerTest {
 
     val window = requireNotNull(manager.currentWindow)
     assertThat(window.getComposite(file)).isSameAs(composite)
-    assertThat(workspaceManager.windowsOf(composite)).containsExactly(window)
+    assertThat(workspaceManager.windowOf(composite)).isSameAs(window)
   }
 
   @Test

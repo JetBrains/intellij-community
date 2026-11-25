@@ -8,9 +8,11 @@ import com.intellij.openapi.fileEditor.impl.EditorComposite
 import com.intellij.openapi.fileEditor.impl.EditorWindow
 import com.intellij.openapi.fileEditor.impl.EditorsSplitters
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.workspace.ProjectWorkspace
+import com.intellij.openapi.workspace.Workspace
 import com.intellij.openapi.workspace.workspace
 import com.intellij.ui.docking.DockContainer
+import com.intellij.util.concurrency.annotations.RequiresEdt
+import kotlinx.coroutines.flow.StateFlow
 import org.jetbrains.annotations.ApiStatus
 import java.awt.Component
 
@@ -27,7 +29,7 @@ import java.awt.Component
 interface WorkspaceFileEditorManager {
   companion object {
     @JvmStatic
-    fun getInstance(workspace: ProjectWorkspace): WorkspaceFileEditorManager = workspace.service()
+    fun getInstance(workspace: Workspace): WorkspaceFileEditorManager = workspace.service()
 
     /** Gives the service of `project.workspace`. It creates the file editor manager of [project] first, so the service can answer for [project]. */
     @JvmStatic
@@ -61,5 +63,33 @@ interface WorkspaceFileEditorManager {
   /** The splitters that hold [component], else the main splitters. `null`: the tree has no main splitters yet. */
   fun getSplittersFor(component: Component): EditorsSplitters?
 
-  fun getAllComposites(file: VirtualFile): List<EditorComposite>
+  /**
+   * Interim: the open of the split mode frontend, with no wait. The manager of [project] opens the tab, and the place of
+   * [request] gives the window. `null`: no manager of [project], or no composite.
+   */
+  @ApiStatus.Internal
+  @RequiresEdt
+  fun openTab(project: Project, request: EditorOpenRequest): kotlin.Pair<EditorWindow, EditorComposite>?
+
+  /** The window that shows the tab of [composite]. `null`: no window shows it. */
+  @RequiresEdt(generateAssertion = false)
+  fun windowOf(composite: EditorComposite): EditorWindow?
+
+  /** Pins or unpins each tab of [composite]. */
+  @RequiresEdt
+  fun setTabPinned(composite: EditorComposite, pinned: Boolean)
+
+  /** The selected composite of the current window. */
+  @get:RequiresEdt(generateAssertion = false)
+  val selectedComposite: EditorComposite?
+
+  /** The selected composite of the main splitters. Any thread can read its value. */
+  val selectedCompositeFlow: StateFlow<EditorComposite?>
+
+  /** The selected composite of each window: the active splitters first, the current window first. */
+  @get:RequiresEdt(generateAssertion = false)
+  val selectedComposites: List<EditorComposite>
+
+  /** The selection history of the tabs: the window and the composite of each entry, the last selected tab first. */
+  fun getTabSelectionHistory(): List<kotlin.Pair<EditorWindow, EditorComposite>>
 }

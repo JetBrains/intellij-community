@@ -382,14 +382,22 @@ f:com.intellij.openapi.fileEditor.impl.HTMLEditorProvider$Companion
 - a:getCurrentWindow():com.intellij.openapi.fileEditor.impl.EditorWindow
 - a:getDockContainer():com.intellij.ui.docking.DockContainer
 - *s:getInstance(com.intellij.openapi.project.Project):com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
-- *s:getInstance(com.intellij.openapi.workspace.ProjectWorkspace):com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
+- *s:getInstance(com.intellij.openapi.workspace.Workspace):com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
 - a:getMainSplitters():com.intellij.openapi.fileEditor.impl.EditorsSplitters
+- a:getSelectedComposite():com.intellij.openapi.fileEditor.impl.EditorComposite
+- a:getSelectedCompositeFlow():kotlinx.coroutines.flow.StateFlow
+- a:getSelectedComposites():java.util.List
 - a:getSplittersFor(java.awt.Component):com.intellij.openapi.fileEditor.impl.EditorsSplitters
+- a:getTabSelectionHistory():java.util.List
 - a:getWindows():com.intellij.openapi.fileEditor.impl.EditorWindow[]
 - a:hasSplitOrUndockedWindows():Z
+- a:setTabPinned(com.intellij.openapi.fileEditor.impl.EditorComposite,Z):V
+- a:windowOf(com.intellij.openapi.fileEditor.impl.EditorComposite):com.intellij.openapi.fileEditor.impl.EditorWindow
 *f:com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager$Companion
 - f:getInstance(com.intellij.openapi.project.Project):com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
-- f:getInstance(com.intellij.openapi.workspace.ProjectWorkspace):com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
+- f:getInstance(com.intellij.openapi.workspace.Workspace):com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
+- f:getInstanceAsync(com.intellij.openapi.project.Project,kotlin.coroutines.Continuation):java.lang.Object
+- f:getInstanceAsync(com.intellij.openapi.workspace.Workspace,kotlin.coroutines.Continuation):java.lang.Object
 c:com.intellij.openapi.options.ex.ConfigurableWrapper
 - com.intellij.openapi.options.ConfigurableWithId
 - com.intellij.openapi.options.SearchableConfigurable

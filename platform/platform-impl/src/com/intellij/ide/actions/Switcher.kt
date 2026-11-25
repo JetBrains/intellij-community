@@ -46,8 +46,10 @@ import com.intellij.openapi.fileEditor.impl.EditorTabPresentationUtil.getCustomE
 import com.intellij.openapi.fileEditor.impl.EditorWindow
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
 import com.intellij.openapi.fileEditor.impl.getOpenMode
+import com.intellij.openapi.fileEditor.workspace.EditorClosePurpose
 import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
 import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
+import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
 import com.intellij.openapi.fileEditor.workspace.inputEventTabPlace
 import com.intellij.openapi.keymap.KeymapUtil
 import com.intellij.openapi.project.LightEditActionFactory
@@ -57,7 +59,6 @@ import com.intellij.openapi.ui.popup.JBPopupFactory
 import com.intellij.openapi.ui.popup.util.PopupUtil
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.Key
-import com.intellij.openapi.util.Pair
 import com.intellij.openapi.util.SystemInfo
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.util.io.toNioPathOrNull
@@ -961,10 +962,8 @@ private fun closeSwitcherVirtualFile(project: Project, file: VirtualFile, window
     return resolvedWindow.getComposite(file) == null || fileEditorManager.closeFileWithChecks(file, resolvedWindow)
   }
 
-  val filesToClose = fileEditorManager.windows.mapNotNull { targetWindow ->
-    targetWindow.getComposite(file)?.let { Pair.create(it, targetWindow) }
-  }
-  return filesToClose.isEmpty() || fileEditorManager.closeFilesWithChecks(filesToClose)
+  val filesToClose = fileEditorManager.windows.mapNotNull { it.getComposite(file) }
+  return filesToClose.map { WorkspaceFileEditorManager.getInstance(project).windowOf(it)?.closeTabs(listOf(it), EditorClosePurpose.USER) ?: true }.all { it }
 }
 
 private fun findAppropriateWindow(window: EditorWindow?): EditorWindow? {

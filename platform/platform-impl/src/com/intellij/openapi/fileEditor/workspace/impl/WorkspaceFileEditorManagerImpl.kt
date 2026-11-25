@@ -1,24 +1,31 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.fileEditor.workspace.impl
 
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.components.serviceOrNull
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.impl.EditorComposite
 import com.intellij.openapi.fileEditor.impl.EditorWindow
 import com.intellij.openapi.fileEditor.impl.EditorsSplitters
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
+import com.intellij.openapi.fileEditor.workspace.EditorCloseRequest
+import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
 import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.workspace.LegacyWorkspaceHostApi
-import com.intellij.openapi.workspace.ProjectWorkspace
+import com.intellij.openapi.workspace.Workspace
 import com.intellij.openapi.wm.impl.IdeFrameGuests
 import com.intellij.ui.docking.DockContainer
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.withContext
 import java.awt.Component
 
 /** Calls the `FileEditorManagerImpl` of the right project. It holds no tree yet. */
 internal class WorkspaceFileEditorManagerImpl(
-  private val workspace: ProjectWorkspace,
+  private val workspace: Workspace,
   @Suppress("unused") private val coroutineScope: CoroutineScope,
 ) : WorkspaceFileEditorManager {
   /**
@@ -32,6 +39,12 @@ internal class WorkspaceFileEditorManagerImpl(
     }
     return project.serviceOrNull<FileEditorManager>() as? FileEditorManagerImpl
   }
+
+  // FIXME[khb]: per-project workaround, will be removed
+  //  A temporary flow. Before an active manager finishes its init, the getter has no splitters flow, and a StateFlow must hold a value.
+  //  A collector that gets this flow does not see a later selection.
+  //  The future form: `compositeSelection.flow`, one selection state of the workspace. The virtual branch fem-flows removes this flow.
+  private val noSelectionFlow: StateFlow<EditorComposite?> = MutableStateFlow(null)
 
   // FIXME[khb]: per-project workaround, will be removed
   //  A member with no window parameter answers only for the active project of the frame.
@@ -119,4 +132,84 @@ internal class WorkspaceFileEditorManagerImpl(
     get() = activeManager()?.activeSplittersComposites ?: emptyList()
 
   override fun getAllComposites(file: VirtualFile): List<EditorComposite> = activeManager()?.getAllComposites(file) ?: emptyList()
+
+  override suspend fun close(request: EditorCloseRequest): Boolean {
+    return withContext(Dispatchers.EDT) {
+      closeTabs(request)
+    }
+  }
+
+  override fun openTab(project: Project, request: EditorOpenRequest): kotlin.Pair<EditorWindow, EditorComposite>? {
+    return managerOf(project)?.openTabInEdt(request)
+  }
+
+  override fun closeTabs(request: EditorCloseRequest): Boolean {
+    val projects = when (request) {
+      is EditorCloseRequest.Composites -> request.composites.map { it.project }
+      is EditorCloseRequest.File, is EditorCloseRequest.All -> null
+    }
+    val targets = projects?.distinct()?.mapNotNull { managerOf(it) }
+      ?: (listOf(workspace.hostProject) + workspace.projects).distinct().mapNotNull { managerOf(it) }
+    var result = true
+    for (target in targets) {
+      // each manager closes its tabs, also after a check of another manager kept a tab
+      if (!target.closeInEdt(request)) {
+        result = false
+      }
+    }
+    return result
+  }
+
+  override fun windowOf(composite: EditorComposite): EditorWindow? {
+    // FIXME[khb]: per-project workaround, will be removed
+    //  It searches only the windows of the tree of the project of the composite.
+    //  The future form: `tree.windows.firstOrNull { it.findTabByComposite(composite) != null }`.
+    return managerOf(composite.project)?.windows?.firstOrNull { it.findTabByComposite(composite) != null }
+  }
+
+  override fun setTabPinned(composite: EditorComposite, pinned: Boolean) {
+    windowOf(composite)?.setFilePinned(composite.file, pinned)
+  }
+
+  /** Applies [value] to each tab of [composite]. */
+  internal fun applyTabPresentation(composite: EditorComposite, value: EditorTabPresentation) {
+    val tab = windowOf(composite)?.findTabByComposite(composite) ?: return
+    tab.setText(value.title)
+    tab.setIcon(value.icon)
+    tab.setTooltipText(value.tooltip)
+    tab.setTabColor(value.backgroundColor)
+    tab.setDefaultForegroundAndAttributes(value.foregroundColor, value.textAttributes)
+  }
+
+  override val selectedComposite: EditorComposite?
+    // FIXME[khb]: per-project workaround, will be removed
+    //  The future form: `tree.currentWindow?.selectedComposite`.
+    get() = activeManager()?.currentWindow?.selectedComposite
+
+  override val selectedCompositeFlow: StateFlow<EditorComposite?>
+    // FIXME[khb]: per-project workaround, will be removed
+    //  Each read gives the flow of the project that is active at the read. A collector does not follow a change of the active project.
+    //  The future form: `compositeSelection.flow`.
+    get() = activeManager()?.takeIf { it.initJob.isCompleted }?.mainSplitters?.currentCompositeFlow ?: noSelectionFlow
+
+  override val selectedComposites: List<EditorComposite>
+    get() {
+      // FIXME[khb]: per-project workaround, will be removed
+      //  The future form: the same walk over the splitters of `tree`.
+      val manager = activeManager()?.takeIf { it.initJob.isCompleted } ?: return emptyList()
+      val activeSplitters = manager.splitters
+      val allSplitters = listOf(activeSplitters) + manager.getAllSplitters().filter { it !== activeSplitters }
+      return allSplitters.flatMap { splitters ->
+        val currentWindow = splitters.currentWindow
+        listOfNotNull(currentWindow) + splitters.windows().filter { it !== currentWindow }
+      }.mapNotNull { it.selectedComposite }
+    }
+
+  override fun getTabSelectionHistory(): List<kotlin.Pair<EditorWindow, EditorComposite>> {
+    // FIXME[khb]: per-project workaround, will be removed
+    //  It gives the history of the active project only.
+    //  The future form: `tree.getSelectionHistoryList()`, one history of the workspace.
+    val history = activeManager()?.getSelectionHistoryList() ?: return emptyList()
+    return history.mapNotNull { (file, window) -> window.getComposite(file)?.let { window to it } }
+  }
 }
