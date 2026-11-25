@@ -42,6 +42,7 @@ import com.jetbrains.python.sdk.baseDir
 import com.jetbrains.python.testing.PyModuleTestRunnerQuery
 import com.jetbrains.python.testing.isTestElement
 import org.jetbrains.annotations.ApiStatus
+import java.util.concurrent.ConcurrentHashMap
 
 private val PyFunction.asFixture: PyTestFixture?
   get() = decoratorList?.decorators?.firstOrNull { it.name in TEST_FIXTURE_DECORATOR_NAMES }?.let { createFixture(it) }
@@ -387,14 +388,29 @@ internal fun PyFunction.isFixture() = decoratorList?.hasDecorator(TEST_FIXTURE_D
 data class PyTestFixture(val function: PyFunction? = null, val resolveTarget: PyElement? = function, val name: String)
 
 
+/**
+ * The decorators of [names] in the content and in the libraries of [module].
+ * The result stays on [module] until the PSI changes.
+ */
 @ApiStatus.Internal
-fun findDecoratorsByName(module: Module, names: Iterable<String>): Iterable<PyDecorator> =
-  names.flatMap { name ->
+fun findDecoratorsByName(module: Module, names: Iterable<String>): Iterable<PyDecorator> {
+  val key = names.toList()
+  val byNames = CachedValuesManager.getManager(module.project).getCachedValue(module) {
+    CachedValueProvider.Result.create(ConcurrentHashMap<List<String>, List<PyDecorator>>(),
+                                     PsiModificationTracker.MODIFICATION_COUNT)
+  }
+  return byNames.getOrPut(key) { computeDecoratorsByName(module, key) }
+}
+
+private fun computeDecoratorsByName(module: Module, names: List<String>): List<PyDecorator> {
+  PyCodeInsightCounters.inc(PyCodeInsightCounters.Counter.FIXTURE_INDEX_SCANS)
+  return names.flatMap { name ->
     StubIndex.getElements(PyDecoratorStubIndex.KEY, name, module.project,
                           GlobalSearchScope.union(
                             arrayOf(module.moduleContentScope, GlobalSearchScope.moduleRuntimeScope(module, true))),
                           PyDecorator::class.java)
   }
+}
 
 
 internal fun resolve(expr: PyExpression): PyExpression? {

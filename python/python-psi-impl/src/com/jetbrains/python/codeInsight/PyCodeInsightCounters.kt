@@ -56,6 +56,7 @@ object PyCodeInsightCounters {
     DEFINED_BEFORE_INSTRUCTION_VISITS("flow.definedBefore.instructionVisits"),
     CLASS_DECORATOR_METACLASS_RESOLVES("psi.class.decoratorMetaclass.resolves"),
     PYTEST_FIXTURE_SCANS("testing.pytest.fixtureScans"),
+    FIXTURE_INDEX_SCANS("pytest.fixture.indexScans"),
     /** The computations of [com.jetbrains.python.psi.resolve.isPackageKnownMissing] for one file and one spec. */
     PACKAGE_MISSING_COMPUTATIONS("packaging.missing.computations"),
   }
