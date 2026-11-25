@@ -4318,6 +4318,105 @@ class PyCallableTypeTest : PyCodeInsightTestCase() {
       #                └ WARNING Expected type 'WithDefault', got 'Overload[def h(x: int) -> int, def h(x: str) -> str]' instead
       y: WithDefaults = h
       """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-50405"])
+    fun `concatenate prefix parameter accepts the prefix type`() = test("""
+      from typing import Callable, Concatenate
+
+      def deco[**P](f: Callable[Concatenate[int, P], None]) -> Callable[P, None]: ...
+
+      def takes_object(x: object, y: str) -> None: ...
+      def takes_bool(x: bool, y: str) -> None: ...
+      def takes_str(x: str, y: str) -> None: ...
+
+      deco(takes_object)
+      deco(takes_bool) # WARNING Expected type '(Concatenate(int, **P)) -> None' (matched generic type '(Concatenate(int, **P)) -> None'), got 'def takes_bool(x: bool, y: str) -> None' instead
+      deco(takes_str) # WARNING Expected type '(Concatenate(int, **P)) -> None' (matched generic type '(Concatenate(int, **P)) -> None'), got 'def takes_str(x: str, y: str) -> None' instead
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-50405"])
+    fun `concatenate prefix is positional only`() = test("""
+      from typing import Callable, Concatenate
+
+      def expects_int_first[**P](x: Callable[Concatenate[int, P], None]) -> None: ...
+
+      def keyword_only(*, x: int) -> None: ...
+      def keyword_container(**kwargs: int) -> None: ...
+      def positional_container(*args: int) -> None: ...
+      def positional_container_of_str(*args: str) -> None: ...
+      def positional_only(x: int, /) -> None: ...
+
+      expects_int_first(keyword_only) # WARNING Expected type '(Concatenate(int, **P)) -> None' (matched generic type '(Concatenate(int, **P)) -> None'), got 'def keyword_only(*, x: int) -> None' instead
+      expects_int_first(keyword_container) # WARNING Expected type '(Concatenate(int, **P)) -> None' (matched generic type '(Concatenate(int, **P)) -> None'), got 'def keyword_container(**kwargs: int) -> None' instead
+      expects_int_first(positional_container)
+      expects_int_first(positional_container_of_str) # WARNING Expected type '(Concatenate(int, **P)) -> None' (matched generic type '(Concatenate(int, **P)) -> None'), got 'def positional_container_of_str(*args: str) -> None' instead
+      expects_int_first(positional_only)
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-50405"])
+    fun `concatenate prefix leaves the other parameters to the ParamSpec`() = test("""
+      from typing import Callable, Concatenate
+
+      def deco[**P](f: Callable[Concatenate[int, P], None]) -> Callable[P, None]: ...
+
+      def positional_only(x: int, y: str, /, z: bytes) -> None: ...
+      def positional_container(*args: int) -> None: ...
+      def keyword_after_positional_container(*args: int, k: str) -> None: ...
+      def unannotated(x, y): ...
+
+      def longer_prefix[**Q](g: Callable[Concatenate[int, str, Q], None]) -> None:
+          expr = deco(g)
+      #   └ TYPE (Concatenate(str, **Q)) -> None
+
+      expr = deco(positional_only)
+      #└ TYPE (y: str, /, z: bytes) -> None
+      expr = deco(positional_container)
+      #└ TYPE (*args: int) -> None
+      expr = deco(keyword_after_positional_container)
+      #└ TYPE (*args: int, k: str) -> None
+      expr = deco(unannotated)
+      #└ TYPE (y: Unknown) -> None
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-50405"])
+    fun `concatenate prefix against an unannotated self of a subclass method`() = test("""
+      from typing import Callable, Concatenate
+
+      class Base: ...
+
+      def deco[**P, R](f: Callable[Concatenate[Base, P], R]) -> Callable[Concatenate[Base, P], R]: ...
+
+      class Sub(Base):
+          @deco
+          def m(self, x: int) -> None: ...
+
+      expr = Sub.m
+      #└ TYPE (self: Sub, x: int) -> None
+      expr = Sub().m
+      #└ TYPE (x: int) -> None
+      deco(Sub.m) # WARNING Expected type '(Concatenate(Base, **P)) -> R' (matched generic type '(Concatenate(Base, **P)) -> R'), got '(self: Sub, x: int) -> None' instead
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-50405"])
+    fun `concatenate prefix of an assigned callable`() = test("""
+      from typing import Callable, Concatenate
+
+      def f[**P](
+          shorter: Callable[Concatenate[int, P], None],
+          longer: Callable[Concatenate[int, str, P], None],
+          narrower: Callable[Concatenate[bool, P], None],
+          wider: Callable[Concatenate[object, P], None],
+      ) -> None:
+          a1: Callable[Concatenate[int, P], None] = longer # WARNING FIXME Expected type '(Concatenate(int, **P)) -> None', got '(Concatenate(int, str, **P)) -> None' instead
+          a2: Callable[Concatenate[int, P], None] = narrower # WARNING Expected type '(Concatenate(int, **P)) -> None', got '(Concatenate(bool, **P)) -> None' instead
+          a3: Callable[Concatenate[int, P], None] = wider
+          a4: Callable[Concatenate[int, str, P], None] = shorter # WARNING Expected type '(Concatenate(int, str, **P)) -> None', got '(Concatenate(int, **P)) -> None' instead
+      """.trimIndent())
   }
 
   @Nested

@@ -997,6 +997,12 @@ object PyTypeChecker {
     return true
   }
 
+  /**
+   * Matches the parameters [actual] against `Concatenate[X1, ..., Xn, P]`.
+   * The prefix types are positional-only parameters, so each one needs a parameter of [actual] that takes it as a positional
+   * argument. A parameter is contravariant, so that parameter must accept the prefix type.
+   * The parameters of [actual] after the prefix match `P`.
+   */
   private fun match(expected: PyConcatenateType, actual: PyType?, context: MatchContext): Boolean {
     if (actual == null) return true
     val expectedFirstTypes = expected.firstTypes
@@ -1006,45 +1012,77 @@ object PyTypeChecker {
       if (expectedPrefixSize > actual.firstTypes.size) {
         return false
       }
-      val actualFirstTypes = actual.firstTypes.subList(0, expectedPrefixSize)
-      if (!match(expectedFirstTypes, actualFirstTypes, context)) {
+      val prefixMatches = expectedFirstTypes.zip(actual.firstTypes).all { (expectedType, actualType) ->
+        matchParameterType(expectedType, actualType, context).getOrDefault(true)
+      }
+      if (!prefixMatches) {
         return false
       }
       if (expectedParamSpec == null) {
         return true
       }
-      if (actualFirstTypes.size > expectedPrefixSize) {
-        return match(
-          expectedParamSpec,
-          PyConcatenateType(
-            expectedFirstTypes.subList(0, actualFirstTypes.size),
-            actual.paramSpec
-          ), context
-        )
-      }
-      else {
-        return match(expectedParamSpec, actual.paramSpec, context)
-      }
+      val actualRestTypes = actual.firstTypes.subList(expectedPrefixSize, actual.firstTypes.size)
+      val actualRest = if (actualRestTypes.isEmpty()) actual.paramSpec else PyConcatenateType(actualRestTypes, actual.paramSpec)
+      return match(expectedParamSpec, actualRest, context)
     }
     else if (actual is PyCallableParameterListType) {
-      if (expectedPrefixSize > actual.parameters.size) {
-        return false
-      }
-      val actualFirstParamTypes =
-        actual.parameters.subList(0, expectedPrefixSize).map { it.getType(context.context) }
-      if (!match(expectedFirstTypes, actualFirstParamTypes, context)) {
-        return false
-      }
+      val restParameters = matchConcatenatePrefix(expectedFirstTypes, actual.parameters, context) ?: return false
       if (expectedParamSpec == null) {
         return true
       }
-      return match(
-        expectedParamSpec,
-        PyCallableParameterListTypeImpl(ContainerUtil.subList(actual.parameters, expectedPrefixSize)),
-        context
-      )
+      return match(expectedParamSpec, PyCallableParameterListTypeImpl(restParameters), context)
     }
     return false
+  }
+
+  /**
+   * Matches the positional-only [prefixTypes] of a `Concatenate` against the first of [parameters].
+   * Returns the parameters that remain for the `ParamSpec`, or null when the prefix does not match.
+   * A `*args` parameter takes each remaining prefix type and stays in the result, because it takes more positional arguments.
+   */
+  private fun matchConcatenatePrefix(
+    prefixTypes: List<PyType?>,
+    parameters: List<PyCallableParameter>,
+    context: MatchContext,
+  ): List<PyCallableParameter>? {
+    val unpackedParameters = ParamHelper.unpackPositionalContainerParameters(parameters, context.context)
+    var index = 0
+    for (prefixType in prefixTypes) {
+      while (unpackedParameters.getOrNull(index)?.isPositionOnlySeparator == true) {
+        index++
+      }
+      val parameter = unpackedParameters.getOrNull(index) ?: return null
+      if (parameter.isKeywordOnlySeparator || parameter.isKeywordContainer) {
+        return null
+      }
+      val parameterType = parameter.getArgumentType(context.context)
+      if (!parameter.isPositionalContainer) {
+        index++
+      }
+      else if (parameterType is PyPositionalVariadicType) {
+        // A `*args: *Ts` takes positional arguments of the types that solve `Ts`
+        continue
+      }
+      if (!matchParameterType(prefixType, parameterType, context).getOrDefault(true)) {
+        return null
+      }
+    }
+    if (unpackedParameters.getOrNull(index)?.isPositionOnlySeparator == true) {
+      index++
+    }
+    return unpackedParameters.subList(index, unpackedParameters.size)
+  }
+
+  /**
+   * Matches the parameter type [actualType] of the actual callable against the parameter type [expectedType] of the expected one.
+   * A parameter is contravariant: the actual callable must accept every argument that the expected callable accepts.
+   */
+  private fun matchParameterType(expectedType: PyType?, actualType: PyType?, context: MatchContext): Optional<Boolean> {
+    val reversedContext = context.reverseSubstitutions()
+    return if (reversedContext.reversedSubstitutions)
+      match(actualType, expectedType, reversedContext)
+    else
+      match(expectedType, actualType, reversedContext)
   }
 
   private fun match(
@@ -1994,10 +2032,7 @@ object PyTypeChecker {
                                               codifiedContravariantType(matchContext, pair.getFirst()),
                                               codifiedContravariantType(matchContext, pair.getSecond()))
       }) {
-        if (matchContext.reverseSubstitutions().reversedSubstitutions)
-          match(pair.getSecond(), pair.getFirst(), matchContext.reverseSubstitutions())
-        else
-          match(pair.getFirst(), pair.getSecond(), matchContext.reverseSubstitutions())
+        matchParameterType(pair.getFirst(), pair.getSecond(), matchContext)
       }
       if (!matched.getOrDefault(true)) {
         return false
@@ -2116,11 +2151,6 @@ object PyTypeChecker {
       return PyUtil.getReturnTypeToAnalyzeAsCallType(callable, context)
     }
     return actual.getReturnType(context)
-  }
-
-  private fun match(expected: List<PyType?>, actual: List<PyType?>, matchContext: MatchContext): Boolean {
-    return expected.size == actual.size &&
-           expected.zip(actual).all { (expectedItem, actualItem) -> match(expectedItem, actualItem, matchContext).getOrDefault(true) }
   }
 
   private fun widenUnionOfTuplesToTupleOfUnions(unionType: PyUnionType, elementCount: Int): PyTupleType? {
