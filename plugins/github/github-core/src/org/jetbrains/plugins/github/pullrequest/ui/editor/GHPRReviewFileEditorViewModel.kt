@@ -148,9 +148,9 @@ internal class GHPRReviewFileEditorViewModelImpl(
     }.stateInNow(cs, emptyList())
 
   override val linesWithComments: StateFlow<Set<Int>> =
-    mappedThreads.map {
+    mappedThreads.mapState(cs) {
       it.values.mapNotNullTo(mutableSetOf()) { (isVisible, _, location) -> location?.last.takeIf { isVisible } }
-    }.stateInNow(cs, emptySet())
+    }
 
   private val newCommentsContainer =
     MappingScopedItemsContainer.byIdentity<GHPRReviewNewCommentEditorViewModel, GHPRReviewFileEditorNewCommentViewModel>(cs) {
@@ -249,7 +249,7 @@ internal class GHPRReviewFileEditorViewModelImpl(
           else -> ComputedResult.success(isViewed)
         }
       }
-      .stateInNow(cs, ComputedResult.loading())
+      .stateIn(cs, SharingStarted.Eagerly, ComputedResult.loading())
 
   override fun setViewedState(isViewed: Boolean) {
     if (!diffData.isCumulative) return

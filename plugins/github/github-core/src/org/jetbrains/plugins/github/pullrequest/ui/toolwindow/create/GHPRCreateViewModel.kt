@@ -6,7 +6,6 @@ import com.intellij.collaboration.async.computationStateFlow
 import com.intellij.collaboration.async.extensionListFlow
 import com.intellij.collaboration.async.mapNullableScoped
 import com.intellij.collaboration.async.mapState
-import com.intellij.collaboration.async.stateInNow
 import com.intellij.collaboration.async.withInitial
 import com.intellij.collaboration.ui.codereview.create.CodeReviewTitleDescriptionViewModel
 import com.intellij.collaboration.ui.util.selectedItem
@@ -174,8 +173,7 @@ internal class GHPRCreateViewModelImpl(
     get() = repositoryManager.knownRepositories
 
   private val branchesWithProgress = MutableStateFlow(BranchesStateWithProgress(getDefaultBranches()))
-  override val branches: StateFlow<BranchesState> = branchesWithProgress.map { it.branches }
-    .stateInNow(cs, branchesWithProgress.value.branches)
+  override val branches: StateFlow<BranchesState> = branchesWithProgress.mapState(cs) { it.branches }
 
   @OptIn(ExperimentalCoroutinesApi::class)
   override val changesVm: StateFlow<ComputedResult<GHPRCreateChangesViewModel?>?> = branchesWithProgress.flatMapLatest { branches ->
@@ -209,7 +207,7 @@ internal class GHPRCreateViewModelImpl(
         }
       }
     }
-  }.stateInNow(cs, null)
+  }.stateIn(cs, SharingStarted.Eagerly, null)
   override val diffVm = GHPRCreateDiffViewModel(project, cs)
 
   override val titleText: MutableStateFlow<String> = MutableStateFlow("")
