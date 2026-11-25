@@ -3,7 +3,6 @@ package org.jetbrains.plugins.gitlab.mergerequest.ui.timeline
 
 import com.intellij.collaboration.async.childScope
 import com.intellij.collaboration.async.computationStateFlow
-import com.intellij.collaboration.async.launchNow
 import com.intellij.collaboration.async.mapDataToModel
 import com.intellij.collaboration.async.modelFlow
 import com.intellij.collaboration.async.modelState
@@ -140,15 +139,11 @@ internal class LoadAllGitLabMergeRequestTimelineViewModel(
   }
 
   override fun reloadData() {
-    cs.launchNow {
-      mergeRequest.reloadData()
-    }
+    mergeRequest.reloadData()
   }
 
   override fun refreshData() {
-    cs.launchNow {
-      mergeRequest.refreshData()
-    }
+    mergeRequest.refreshData()
   }
 
   /**

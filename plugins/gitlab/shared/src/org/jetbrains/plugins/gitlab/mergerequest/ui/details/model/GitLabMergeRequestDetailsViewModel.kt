@@ -2,7 +2,6 @@
 package org.jetbrains.plugins.gitlab.mergerequest.ui.details.model
 
 import com.intellij.collaboration.async.childScope
-import com.intellij.collaboration.async.launchNow
 import com.intellij.collaboration.async.mapState
 import com.intellij.collaboration.async.modelState
 import com.intellij.collaboration.ui.codereview.details.data.ReviewRequestState
@@ -108,9 +107,7 @@ internal class GitLabMergeRequestDetailsViewModelImpl(
   override val changesVm = GitLabMergeRequestChangesViewModelImpl(project, cs, mergeRequest, projectData.localRepository, htmlConverter)
 
   override fun reloadData() {
-    cs.launchNow {
-      mergeRequest.reloadData()
-    }
+    mergeRequest.reloadData()
   }
 
   override fun refreshData() {
