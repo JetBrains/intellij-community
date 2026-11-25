@@ -93,13 +93,7 @@ class EditorWindow internal constructor(
     @JvmField
     val DATA_KEY: DataKey<EditorWindow> = DataKey.create("editorWindow")
 
-    // Metadata to support editor tab drag&drop process: initial index
-    internal val DRAG_START_INDEX_KEY: Key<Int> = KeyWithDefaultValue.create("drag start editor index", -1)
-
-    // Metadata to support an editor tab drag&drop process: hash of source container
-    internal val DRAG_START_LOCATION_HASH_KEY: Key<Int> = KeyWithDefaultValue.create("drag start editor location hash", 0)
-
-    // Metadata to support editor tab drag&drop process: initial 'pinned' state
+    /** Set only by `SplitAction` and by the split drop of a tab, for the split of a pinned tab. */
     @JvmField
     internal val DRAG_START_PINNED_KEY: Key<Boolean> = Key.create("drag start editor pinned state")
 
@@ -372,22 +366,10 @@ class EditorWindow internal constructor(
 
       watchForTabActions(composite = composite, tab = tab)
 
-      var dragStartIndex: Int? = null
-      val hash = file.getUserData(DRAG_START_LOCATION_HASH_KEY)
-      if (hash != null && System.identityHashCode(tabbedPane.tabs) == hash) {
-        dragStartIndex = file.getUserData(DRAG_START_INDEX_KEY)
+      val initialPinned = file.getUserData(DRAG_START_PINNED_KEY)
+      if (initialPinned != null) {
+        composite.isPinned = initialPinned
       }
-      if (dragStartIndex == null || dragStartIndex != -1) {
-        val initialPinned = file.getUserData(DRAG_START_PINNED_KEY)
-        if (initialPinned != null) {
-          composite.isPinned = initialPinned
-        }
-        else if (composite.isPinned) {
-          composite.isPinned = true
-        }
-      }
-      file.putUserData(DRAG_START_LOCATION_HASH_KEY, null)
-      file.putUserData(DRAG_START_INDEX_KEY, null)
       file.putUserData(DRAG_START_PINNED_KEY, null)
 
       trimToSize(fileToIgnore = file, transferFocus = false)

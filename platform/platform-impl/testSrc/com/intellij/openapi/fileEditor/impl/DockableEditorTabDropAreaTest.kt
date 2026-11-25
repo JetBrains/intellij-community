@@ -2,7 +2,9 @@
 package com.intellij.openapi.fileEditor.impl
 
 import com.intellij.ide.impl.OpenProjectTask
+import com.intellij.openapi.actionSystem.Presentation
 import com.intellij.openapi.application.UiWithModelAccess
+import com.intellij.openapi.fileEditor.EditorTabKey
 import com.intellij.openapi.fileEditor.FileEditorManagerKeys
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.testFramework.common.timeoutRunBlocking
@@ -109,15 +111,27 @@ internal class DockableEditorTabDropAreaTest {
     tabs.doLayout()
 
     val file = files.getValue(dragged)
-    val source = requireNotNull(tabs.findInfo(file))
-    (source.dragOutDelegate as EditorTabbedContainerDragOutDelegate).hideDragSource(source)
+    val source = tabs.tabs.first { it.composite.file == file }
+    val dragStartIndex = (source.dragOutDelegate as EditorTabbedContainerDragOutDelegate).hideDragSource(source)
     tabs.doLayout()
 
     val container = manager.dockContainer as DockableEditorTabbedContainer
     container.splitters.border = JBUI.Borders.empty(borderWidth)
     container.splitters.size = Dimension(WIDTH + leftWindowWidth + 2 * borderWidth, HEIGHT + 2 * borderWidth)
-    val dropInfo = TabInfo(JLabel()).setText(dragged).setObject(file)
-    container.setDropTarget(tabs, dropInfo)
+    val tabKey = source.`object` as EditorTabKey
+    val dropInfo = TabInfo(JLabel()).setText(dragged).setObject(tabKey)
+    val content = DockableEditor(
+      img = null,
+      file = file,
+      presentation = Presentation(dragged),
+      preferredSize = window.size,
+      isPinned = false,
+      isSingletonEditorInWindow = false,
+      tabKey = tabKey,
+      dragStartIndex = dragStartIndex,
+      dragSourceTabsHash = System.identityHashCode(tabs),
+    )
+    container.setDropTarget(tabs, dropInfo, content)
     val point = pointOn(tabs, dropPoint)
     tabs.startDropOver(dropInfo, point)
     tabs.doLayout()

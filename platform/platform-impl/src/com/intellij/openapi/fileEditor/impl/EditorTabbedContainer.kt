@@ -47,9 +47,6 @@ import com.intellij.openapi.fileEditor.FileEditorManagerEvent
 import com.intellij.openapi.fileEditor.FileEditorManagerKeys
 import com.intellij.openapi.fileEditor.FileEditorManagerListener
 import com.intellij.openapi.fileEditor.history.IdeDocumentHistory
-import com.intellij.openapi.fileEditor.impl.EditorWindow.Companion.DRAG_START_INDEX_KEY
-import com.intellij.openapi.fileEditor.impl.EditorWindow.Companion.DRAG_START_LOCATION_HASH_KEY
-import com.intellij.openapi.fileEditor.impl.EditorWindow.Companion.DRAG_START_PINNED_KEY
 import com.intellij.openapi.fileEditor.impl.tabActions.CloseTab
 import com.intellij.openapi.options.advanced.AdvancedSettings
 import com.intellij.openapi.util.ActionCallback
@@ -347,6 +344,10 @@ class DockableEditor(
   @JvmField internal val isSelected: Boolean = true,
   /** The key of the dragged tab, when it has one. */
   @JvmField internal val tabKey: EditorTabKey? = null,
+  /** The index of the dragged tab in its source tabs, or `-1`. */
+  @JvmField internal val dragStartIndex: Int = -1,
+  /** The identity hash of the source tabs, or `null` when no tab is the source. */
+  @JvmField internal val dragSourceTabsHash: Int? = null,
 ) : DockableContent<VirtualFile?> {
   override fun getKey(): VirtualFile = file
 
@@ -487,7 +488,8 @@ internal class EditorTabbedContainerDragOutDelegate(private val window: EditorWi
   override fun dragOutStarted(mouseEvent: MouseEvent, info: TabInfo) {
     val img = JBTabsImpl.getComponentImage(info)
     val isSelected = editorTabs.selectedInfo == info
-    val file = hideDragSource(info)
+    val file = info.composite.file
+    val dragStartIndex = hideDragSource(info)
     val presentation = Presentation(info.text)
     presentation.icon = info.icon
     val editors = info.composite.allEditors
@@ -504,15 +506,21 @@ internal class EditorTabbedContainerDragOutDelegate(private val window: EditorWi
         isNorthPanelAvailable = isNorthPanelAvailable(editors),
         isSelected = isSelected,
         tabKey = info.`object` as EditorTabKey,
+        dragStartIndex = dragStartIndex,
+        dragSourceTabsHash = System.identityHashCode(editorTabs),
       ),
     )
   }
 
-  internal fun hideDragSource(info: TabInfo): VirtualFile {
+  /**
+   * Hides the dragged tab when smooth drag is off.
+   *
+   * @return the index of the tab in its source tabs, or `-1`
+   */
+  internal fun hideDragSource(info: TabInfo): Int {
     val file = info.composite.file
 
     val dragStartIndex = editorTabs.getIndexOf(info)
-    val isPinnedAtStart = info.isPinned
 
     if (!Registry.`is`("ide.tabs.smooth.drag", true)) {
       // setting isHidden to true will hide the tab - we must select another tab now
@@ -525,10 +533,7 @@ internal class EditorTabbedContainerDragOutDelegate(private val window: EditorWi
     }
 
     this.file = file
-    file.putUserData(DRAG_START_INDEX_KEY, dragStartIndex)
-    file.putUserData(DRAG_START_LOCATION_HASH_KEY, System.identityHashCode(editorTabs))
-    file.putUserData(DRAG_START_PINNED_KEY, isPinnedAtStart)
-    return file
+    return dragStartIndex
   }
 
   override fun processDragOut(event: MouseEvent, source: TabInfo) {
