@@ -1286,6 +1286,27 @@ class PyEnumTypeTest : PyCodeInsightTestCase() {
         class SimpleEnum(enum.Enum):
             FOO = "FOO"
         """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-94473"])
+    fun `enum is assignable to the union of its member literals`() = test("""
+      from enum import Enum, Flag
+      from typing import Literal
+
+      class Color(Enum):
+          RED = 1
+          GREEN = 2
+
+      class Permission(Flag):
+          READ = 1
+          WRITE = 2
+
+      def f(c: Color, p: Permission) -> None:
+          a: Literal[Color.RED, Color.GREEN] = c
+          b: Literal[Color.RED, Color.GREEN] | None = c
+          d: Literal[Color.RED] | str = c # WARNING Expected type 'Literal[Color.RED] | str', got 'Color' instead
+          e: Literal[Permission.READ, Permission.WRITE] = p # WARNING Expected type 'Literal[Permission.READ, Permission.WRITE]', got 'Permission' instead
+      """.trimIndent())
   }
 
   @Nested
