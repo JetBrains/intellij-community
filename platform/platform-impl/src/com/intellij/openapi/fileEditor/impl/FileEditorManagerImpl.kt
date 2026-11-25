@@ -200,6 +200,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.future.asCompletableFuture
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
 import kotlinx.coroutines.runBlocking
@@ -2417,6 +2418,18 @@ open class FileEditorManagerImpl(
   override fun isChanged(editor: EditorComposite): Boolean {
     val status = (FileStatusManager.getInstance(project) ?: return false).getStatus(editor.file)
     return status !== FileStatus.UNKNOWN && status !== FileStatus.NOT_CHANGED
+  }
+
+  /**
+   * A child scope of this manager for a composite, with [tree] as its second parent.
+   * The composite lives no longer than its project manager and no longer than its tree.
+   */
+  internal fun compositeScope(name: String, tree: CoroutineScope): CoroutineScope {
+    val scope = coroutineScope.childScope(name)
+    if (tree.coroutineContext.job !== coroutineScope.coroutineContext.job) {
+      scope.attachAsChildTo(tree)
+    }
+    return scope
   }
 
   override fun disposeComposite(composite: EditorComposite) {

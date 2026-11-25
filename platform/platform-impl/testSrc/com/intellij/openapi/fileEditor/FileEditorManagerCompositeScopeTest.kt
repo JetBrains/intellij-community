@@ -19,9 +19,11 @@ import com.intellij.platform.fileEditor.FileEntry
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.ui.docking.DockManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -95,5 +97,47 @@ class FileEditorManagerCompositeScopeTest : FileEditorManagerTestBase() {
         manager.closeFile(selectedFile)
       }
     }
+  }
+
+  @Test
+  fun testCompositeOfNewWindowEndsWithItsSplittersScope(): Unit = timeoutRunBlocking {
+    val file = LightVirtualFile("window.txt", PlainTextFileType.INSTANCE, "window")
+    val composite = openInNewWindow(file)
+    withContext(Dispatchers.EDT) {
+      try {
+        val splitters = manager.getAllSplitters().single { it.isFloating }
+        splitters.coroutineScope.cancel()
+        assertThat(composite.isDisposed()).isTrue()
+      }
+      finally {
+        manager.closeFile(file)
+        // the close can leave the composite of a cancelled tree
+        Disposer.dispose(composite)
+      }
+    }
+  }
+
+  @Test
+  fun testDisposedDockContainerCancelsItsComposites(): Unit = timeoutRunBlocking {
+    val file = LightVirtualFile("window.txt", PlainTextFileType.INSTANCE, "window")
+    val composite = openInNewWindow(file)
+    withContext(Dispatchers.EDT) {
+      try {
+        val splitters = manager.getAllSplitters().single { it.isFloating }
+        val container = DockManager.getInstance(project).containers.single { it.containerComponent === splitters }
+        Disposer.dispose(container as Disposable)
+        assertThat(composite.isDisposed()).isTrue()
+      }
+      finally {
+        manager.closeFile(file)
+        // the close can leave the composite of a cancelled tree
+        Disposer.dispose(composite)
+      }
+    }
+  }
+
+  private suspend fun openInNewWindow(file: VirtualFile): EditorComposite {
+    val request = FileEditorOpenRequest.defaults().withOpenMode(FileEditorOpenMode.NEW_WINDOW)
+    return manager.openFile(file, request) as EditorComposite
   }
 }
