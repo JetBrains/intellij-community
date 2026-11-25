@@ -101,8 +101,8 @@ public interface GridCellEditorFactory {
 
     @Override
     public @NotNull ValueFormatterResult format() {
-      if (myValue instanceof LobInfo.ClobInfo) {
-        return new ValueFormatterResult(((LobInfo.ClobInfo)myValue).data);
+      if (myValue instanceof LobInfo.ClobInfo clobInfo && !(myValue instanceof LobInfo.FileClobInfo)) {
+        return new ValueFormatterResult(clobInfo.data);
       }
       if (myValue instanceof GeoWrapper) {
         return new ValueFormatterResult(((GeoWrapper)myValue).getWkt());
