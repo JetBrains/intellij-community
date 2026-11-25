@@ -16,6 +16,7 @@ import com.jetbrains.python.psi.PyFile
 import com.jetbrains.python.psi.PyNamedParameter
 import com.jetbrains.python.psi.resolve.CompletionVariantsProcessor
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.RegisterExtension
 
@@ -68,6 +69,43 @@ class PyEditorFeaturesPerformanceTest : PyCodeInsightTestCase() {
     }
   }
 
+  /** Only the shown items get the icon, so the variants infer no return type of a method. */
+  @Test
+  @TestFor(issues = ["PY-51321"])
+  fun `member completion does not infer the types of the decorated methods`() {
+    assertGrowth("completion_decorated/evaluations", DECORATED_MEMBERS, PyGrowth.CONSTANT) { members ->
+      configureDecoratedCompletion(members)
+      // Completion runs on other threads; the variants of the reference are the same work on this one
+      perf.probe.work {
+        runReadActionBlocking {
+          val file = myFixture.file
+          val reference = file.findReferenceAt(file.text.indexOf("self.m_") + "self.".length)!!
+          assertTrue(reference.variants.size >= members, "The reference gives no variant for each method")
+        }
+      }[Counter.GET_TYPE_EVALUATIONS]
+    }
+  }
+
+  @Test
+  fun `member completion gives the decorated methods`() {
+    val members = DECORATED_MEMBERS.last()
+    configureDecoratedCompletion(members)
+    val names = runInEdtAndGet {
+      myFixture.completeBasic()
+      myFixture.lookupElementStrings.orEmpty()
+    }
+    assertEquals((0 until members).map { "m_$it" }.toSet(), names.filter { it.startsWith("m_") }.toSet())
+  }
+
+  @PerformanceUnitTest
+  @Test
+  fun `member completion on a class of decorated methods benchmark`() {
+    val members = 300
+    perf.probe.report(perf.probe.measure("completion_decorated/n=$members", setup = { configureDecoratedCompletion(members) }) {
+      complete()
+    })
+  }
+
   /**
    * Many project files use the name of the parameter, so the word index has the name in each file. The usages of a
    * parameter are in its function, so the search parses no other file.
@@ -105,6 +143,32 @@ class PyEditorFeaturesPerformanceTest : PyCodeInsightTestCase() {
     perf.probe.cold()
   }
 
+  /** [members] unannotated methods under a generic decorator, and a member completion in the last one. */
+  private fun configureDecoratedCompletion(members: Int) {
+    val code = buildString {
+      appendLine("""
+        from typing import Callable
+
+        def deco[**P, R](fn: Callable[P, R]) -> Callable[P, R]: ...
+
+        class Big:
+      """.trimIndent())
+      for (i in 0 until members) {
+        appendLine("""
+          @deco
+          def m_$i(self, a: int):
+              return [a, str(a)]
+        """.trimIndent().prependIndent("    "))
+      }
+      appendLine("""
+        def use(self):
+            self.m_<caret>
+      """.trimIndent().prependIndent("    "))
+    }
+    myFixture.configureByText("decorated_$members.py", code)
+    perf.probe.cold()
+  }
+
   private fun complete() {
     runInEdtAndGet { myFixture.completeBasic() }
   }
@@ -131,6 +195,7 @@ class PyEditorFeaturesPerformanceTest : PyCodeInsightTestCase() {
 
   private companion object {
     val MEMBERS = listOf(100, 200, 400)
+    val DECORATED_MEMBERS = listOf(20, 40, 80)
     val FILES = listOf(10, 20, 40)
   }
 }

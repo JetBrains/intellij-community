@@ -5,6 +5,7 @@ import com.intellij.codeInsight.lookup.LookupElementPresentation
 import com.intellij.idea.TestFor
 import com.intellij.psi.PsiFile
 import com.intellij.psi.impl.source.PsiFileImpl
+import com.intellij.testFramework.fixtures.TestLookupElementPresentation
 import com.intellij.testFramework.runInEdtAndGet
 import com.intellij.ui.IconManager
 import com.intellij.ui.PlatformIcons
@@ -207,6 +208,28 @@ class PyDecoratedFunctionCompletionTest : PyCodeInsightTestCase() {
   }
 
   @Test
+  fun `keyword pattern keeps the equals sign of a property with an unknown decorator`() {
+    val item = complete("foo=", text = """
+      def deco(fn): return fn
+
+      class C:
+          @property
+          @deco
+          def foo(self): ...
+
+          @property
+          @deco
+          def food(self): ...
+
+      match C():
+          case C(X):
+          #      └ CARET
+              pass
+    """)
+    assertEquals("foo=", item.itemText)
+  }
+
+  @Test
   fun `completion does not load the tree of the imported module`() {
     val item = complete("foo", module = """
       class A:
@@ -234,7 +257,7 @@ class PyDecoratedFunctionCompletionTest : PyCodeInsightTestCase() {
     myFixture.completeBasic()
     val elements = myFixture.lookupElements.orEmpty()
     val element = elements.singleOrNull { it.lookupString == name } ?: error("$name is not in ${elements.map { it.lookupString }}")
-    val presentation = LookupElementPresentation.renderElement(element)
+    val presentation = TestLookupElementPresentation.renderReal(element)
     moduleFile?.let(checkModule)
     presentation
   }

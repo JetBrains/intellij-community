@@ -6,7 +6,6 @@ import com.intellij.codeInsight.lookup.LookupElement;
 import com.intellij.codeInsight.lookup.LookupElementBuilder;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Condition;
-import com.intellij.openapi.util.Ref;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
@@ -35,13 +34,7 @@ import com.jetbrains.python.psi.PyTargetExpression;
 import com.jetbrains.python.psi.PyUtil;
 import com.jetbrains.python.psi.impl.PyBuiltinCache;
 import com.jetbrains.python.psi.impl.PyPsiUtils;
-import com.jetbrains.python.psi.impl.PyReferenceExpressionImpl;
 import com.jetbrains.python.psi.types.PyCallableParameter;
-import com.jetbrains.python.psi.types.PyClassLikeType;
-import com.jetbrains.python.psi.types.PyClassType;
-import com.jetbrains.python.psi.types.PyClassTypeImpl;
-import com.jetbrains.python.psi.types.PyDescriptorTypeUtil;
-import com.jetbrains.python.psi.types.PyType;
 import com.jetbrains.python.psi.types.TypeEvalContext;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -88,9 +81,10 @@ public class CompletionVariantsProcessor extends VariantsProcessor {
   private @NotNull LookupElement setupItem(@NotNull LookupElementBuilder item) {
     PyCodeInsightCounters.inc(PyCodeInsightCounters.Counter.COMPLETION_LOOKUP_ITEMS);
     final PsiElement element = item.getPsiElement();
-    final boolean decoratedIntoValue = element instanceof PyFunction function && isDecoratedIntoValue(function);
-    if (decoratedIntoValue) {
-      item = item.withIcon(IconManager.getInstance().getPlatformIcon(PlatformIcons.Variable));
+    // Only an unknown decorator can make the function a value
+    if (element instanceof PyFunction function && function.getDecoratorList() != null &&
+        PyKnownDecoratorUtil.hasUnknownDecorator(function, getAnalysisTypeEvalContext(function.getProject()))) {
+      item = item.withExpensiveRenderer(new PyDecoratedIntoValueRenderer(getOriginFile()));
     }
     if (!myPlainNamesOnly && element != null) {
       final TypeEvalContext context = getCompletionTypeEvalContext(element.getProject());
@@ -98,7 +92,7 @@ public class CompletionVariantsProcessor extends VariantsProcessor {
       if (myContext != null && PyParameterizedTypeInsertHandler.isCompletingParameterizedType(element, myContext, context)) {
         item = item.withInsertHandler(PyParameterizedTypeInsertHandler.INSTANCE);
       }
-      else if (!mySuppressParentheses && !decoratedIntoValue &&
+      else if (!mySuppressParentheses &&
                element instanceof PyFunction && ((PyFunction)element).getProperty() == null &&
                !PyKnownDecoratorUtil.hasUnknownDecorator((PyFunction)element, context) &&
                !isSingleArgDecoratorCall(myContext, (PyFunction)element)) {
@@ -179,27 +173,6 @@ public class CompletionVariantsProcessor extends VariantsProcessor {
 
   private @Nullable PsiFile getOriginFile() {
     return myContext != null ? myContext.getContainingFile() : null;
-  }
-
-  /**
-   * Checks that the decorators of {@code function} make it an object that is not callable, for example {@code @SomeClass def f(): ...}.
-   * Completion then shows the name as a variable, not as a function.
-   * <p>
-   * For a method, the check applies {@code __get__} of the decorated object for an access through an instance.
-   */
-  private boolean isDecoratedIntoValue(@NotNull PyFunction function) {
-    if (function.getDecoratorList() == null) return false;
-    final TypeEvalContext context = getAnalysisTypeEvalContext(function.getProject());
-    if (!PyKnownDecoratorUtil.hasUnknownDecorator(function, context)) return false;
-    final Ref<PyType> typeRef = PyReferenceExpressionImpl.getReferenceTypeFromProviders(function, context, null);
-    PyType type = typeRef != null ? typeRef.get() : null;
-    final PyClass containingClass = function.getContainingClass();
-    if (containingClass != null && type != null) {
-      final PyClassType noneType = PyBuiltinCache.getInstance(function).getNoneType();
-      if (noneType == null) return false;
-      type = PyDescriptorTypeUtil.applyDescriptorGet(new PyClassTypeImpl(containingClass, false), type, noneType, context);
-    }
-    return type instanceof PyClassLikeType classType && !classType.isCallable();
   }
 
   private static boolean isSingleArgDecoratorCall(@Nullable PsiElement elementInCall, @NotNull PyFunction callee) {
