@@ -111,6 +111,7 @@ jvm_library(
         "//platform/external-system-impl:externalSystem-impl",
         "//plugins/junit",
         "//plugins/kotlin/run-configurations/junit",
+        "//plugins/kotlin/run-configurations/junit/frameworks",
         "//platform/service-container",
         "//platform/smRunner",
         "//plugins/kotlin/base/platforms",

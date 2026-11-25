@@ -33,15 +33,6 @@
   <extensions defaultExtensionNs="com.intellij">
     <runConfigurationProducer implementation="org.jetbrains.kotlin.idea.junit.KotlinJUnitRunConfigurationProducer" id="kotlinJUnit" order="after kotlinMain"/>
     <runConfigurationProducer implementation="org.jetbrains.kotlin.idea.junit.KotlinPatternConfigurationProducer" order="after kotlinJUnit"/>
-
-    <testFramework implementation="org.jetbrains.kotlin.idea.junit.KotlinJUnit3Framework"
-                   order="before junit3"/>
-    <testFramework implementation="org.jetbrains.kotlin.idea.junit.KotlinJUnit4Framework"
-                   order="before junit4"/>
-    <testFramework implementation="org.jetbrains.kotlin.idea.junit.KotlinJUnit5Framework"
-                   order="before junit5"/>
-    <testFramework implementation="org.jetbrains.kotlin.idea.junit.KotlinJUnit6Framework"
-                   order="before junit6"/>
   </extensions>
 
   <extensions defaultExtensionNs="org.jetbrains.kotlin.idea">

@@ -123,6 +123,7 @@ jvm_library(
         "//java/java-frontback-psi-api:frontback-psi",
         "//plugins/kotlin/kotlin.searching",
         "//plugins/kotlin/run-configurations/junit",
+        "//plugins/kotlin/run-configurations/junit/frameworks",
         "//plugins/kotlin/completion/tests-shared:kotlin-completion-tests-shared_test_lib",
         "//plugins/kotlin/base/code-insight",
         "//plugins/kotlin/gradle/gradle-java/k2:kotlin-gradle-java-tests_test_lib",

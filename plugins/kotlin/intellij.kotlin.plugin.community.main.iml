@@ -126,6 +126,7 @@
     <orderEntry type="module" module-name="intellij.kotlin.git" exported="" />
     <orderEntry type="module" module-name="intellij.kotlin.runConfigurations.testng" exported="" />
     <orderEntry type="module" module-name="intellij.kotlin.runConfigurations.junit" exported="" />
+    <orderEntry type="module" module-name="intellij.kotlin.runConfigurations.junit.frameworks" exported="" />
     <orderEntry type="module" module-name="intellij.kotlin.grazie" exported="" />
     <orderEntry type="module" module-name="intellij.kotlin.completion.ml" exported="" />
     <orderEntry type="module" module-name="intellij.kotlin.gradle.codeInsight.groovy" exported="" />

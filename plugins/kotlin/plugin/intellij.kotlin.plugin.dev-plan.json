@@ -93,6 +93,9 @@
             "module": "intellij.kotlin.runConfigurations.junit"
         },
         {
+            "module": "intellij.kotlin.runConfigurations.junit.frameworks"
+        },
+        {
             "module": "intellij.kotlin.runConfigurations.testng"
         },
         {

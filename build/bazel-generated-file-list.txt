@@ -1805,6 +1805,7 @@ plugins/kotlin/refactorings/kotlin.refactorings.tests.k2 intellij.kotlin.refacto
 plugins/kotlin/refactorings/rename.k2 intellij.kotlin.refactorings.rename intellij.kotlin.refactorings.rename.tests
 plugins/kotlin/references intellij.kotlin.references
 plugins/kotlin/run-configurations/junit intellij.kotlin.runConfigurations.junit
+plugins/kotlin/run-configurations/junit/frameworks intellij.kotlin.runConfigurations.junit.frameworks
 plugins/kotlin/run-configurations/jvm intellij.kotlin.runConfigurations.jvm
 plugins/kotlin/run-configurations/testng intellij.kotlin.runConfigurations.testng
 plugins/kotlin/scripting kotlin.scripting
