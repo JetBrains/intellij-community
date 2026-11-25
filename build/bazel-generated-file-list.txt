@@ -1464,6 +1464,7 @@ plugins/gradle/java/performance intellij.gradle.java.performance
 plugins/gradle/java/plugin intellij.gradle.java.plugin
 plugins/gradle/java/properties intellij.gradle.java.properties
 plugins/gradle/java/testFramework intellij.gradle.java.testFramework
+plugins/gradle/java/testRepeat-rt intellij.gradle.java.testRepeat.rt
 plugins/gradle/java/tests.benchmark intellij.gradle.java.tests.benchmark
 plugins/gradle/java/tests/integration intellij.gradle.java.tests.integration
 plugins/gradle/java/tests/integration/eel intellij.gradle.java.tests.integration.eel

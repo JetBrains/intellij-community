@@ -33,6 +33,7 @@ import org.jetbrains.plugins.gradle.service.task.LazyVersionSpecificInitScript
 import org.jetbrains.plugins.gradle.service.task.VersionSpecificInitScript
 import org.jetbrains.plugins.gradle.tooling.internal.init.Init
 import org.jetbrains.plugins.gradle.tooling.proxy.Main
+import org.jetbrains.plugins.gradle.util.GradleBundle
 import org.jetbrains.plugins.gradle.util.GradleConstants
 import org.slf4j.LoggerFactory
 import org.slf4j.jul.JDK14LoggerFactory
@@ -264,6 +265,35 @@ fun loadJvmOptionsInitScript(
     "TASKS" to tasks.toGroovyListLiteral { toGroovyStringLiteral() },
     "JVM_ARGS" to jvmArgs.toGroovyListLiteral { toGroovyStringLiteral() }
   ))
+}
+
+/**
+ * @param jarPath the jar of the module `intellij.gradle.java.testRepeat.rt`, or null when the test JVM cannot reach it.
+ */
+@ApiStatus.Internal
+fun loadTestRepeatInitScript(
+  repeatMode: GradleTestRepeatMode,
+  repeatCount: Int,
+  jarPath: String?,
+): String {
+  // The init script replaces `{0}` with the task path.
+  val warnings = mapOf(
+    "notTestTask" to GradleBundle.message("gradle.test.repeat.warning.not.test.task", "{0}"),
+    "target" to GradleBundle.message("gradle.test.repeat.warning.target", "{0}"),
+    "framework" to GradleBundle.message("gradle.test.repeat.warning.framework", "{0}"),
+    "forkEvery" to GradleBundle.message("gradle.test.repeat.warning.fork.every", "{0}"),
+    "classpath" to GradleBundle.message("gradle.test.repeat.warning.classpath", "{0}"),
+    "launcher" to GradleBundle.message("gradle.test.repeat.warning.launcher", "{0}"),
+  )
+  return joinInitScripts(
+    loadToolingExtensionProvidingInitScript(GRADLE_TOOLING_EXTENSION_CLASSES),
+    loadInitScript("/org/jetbrains/plugins/gradle/tooling/internal/init/TestRepeatInit.gradle", mapOf(
+      "TEST_REPEAT_MODE" to repeatMode.name.toGroovyStringLiteral(),
+      "TEST_REPEAT_COUNT" to repeatCount.toString(),
+      "TEST_REPEAT_JAR_PATH" to (jarPath?.toGroovyStringLiteral() ?: "null"),
+      "TEST_REPEAT_WARNINGS" to warnings.toGroovyMapLiteral({ toGroovyStringLiteral() }, { toGroovyStringLiteral() }),
+    ))
+  )
 }
 
 @ApiStatus.Internal

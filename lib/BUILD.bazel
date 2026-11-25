@@ -2625,6 +2625,51 @@ jvm_import(
 )
 
 copy_file(
+    name = "org.junit.platform/junit-platform-launcher-1.14.4.jar_copy",
+    src = "@org_junit_platform-junit-platform-launcher-1_14_4_http//file",
+    out = "org.junit.platform/junit-platform-launcher-1.14.4.jar",
+    allow_symlink = True,
+    visibility = ["//visibility:public"],
+)
+
+copy_file(
+    name = "org.junit.platform/junit-platform-engine-1.14.4.jar_copy",
+    src = "@org_junit_platform-junit-platform-engine-1_14_4_http//file",
+    out = "org.junit.platform/junit-platform-engine-1.14.4.jar",
+    allow_symlink = True,
+    visibility = ["//visibility:public"],
+)
+
+java_library(
+    name = "gradle-java-test_repeat-rt-_j_unit5_launcher-rt",
+    visibility = ["//visibility:public"],
+    exports = [
+        # do not sort,
+        ":org_junit_platform-junit-platform-launcher-1_14_4_http_import",
+        ":org_junit_platform-junit-platform-engine-1_14_4_http_import",
+    ],
+)
+
+jvm_import(
+    name = "org_junit_platform-junit-platform-launcher-1_14_4_http_import",
+    jar = "@org_junit_platform-junit-platform-launcher-1_14_4_http//file",
+    source_jar = "@org_junit_platform-junit-platform-launcher-1_14_4-sources_http//file",
+)
+
+jvm_import(
+    name = "org_junit_platform-junit-platform-engine-1_14_4_http_import",
+    jar = "@org_junit_platform-junit-platform-engine-1_14_4_http//file",
+    source_jar = "@org_junit_platform-junit-platform-engine-1_14_4-sources_http//file",
+)
+
+java_library(
+    name = "gradle-java-test_repeat-rt-_j_unit5_launcher-rt-provided",
+    neverlink = True,
+    visibility = ["//visibility:public"],
+    exports = [":gradle-java-test_repeat-rt-_j_unit5_launcher-rt"],
+)
+
+copy_file(
     name = "org.apache.ant/ant-1.10.15.jar_copy",
     src = "@org_apache_ant-ant-1_10_15_http//file",
     out = "org.apache.ant/ant-1.10.15.jar",
@@ -5019,22 +5064,6 @@ java_library(
     exports = [":junit-v5-rt-_j_unit5-rt"],
 )
 
-copy_file(
-    name = "org.junit.platform/junit-platform-launcher-1.14.4.jar_copy",
-    src = "@org_junit_platform-junit-platform-launcher-1_14_4_http//file",
-    out = "org.junit.platform/junit-platform-launcher-1.14.4.jar",
-    allow_symlink = True,
-    visibility = ["//visibility:public"],
-)
-
-copy_file(
-    name = "org.junit.platform/junit-platform-engine-1.14.4.jar_copy",
-    src = "@org_junit_platform-junit-platform-engine-1_14_4_http//file",
-    out = "org.junit.platform/junit-platform-engine-1.14.4.jar",
-    allow_symlink = True,
-    visibility = ["//visibility:public"],
-)
-
 java_library(
     name = "junit-v5-rt-_j_unit5_launcher-rt",
     visibility = ["//visibility:public"],
@@ -5043,18 +5072,6 @@ java_library(
         ":org_junit_platform-junit-platform-launcher-1_14_4_http_import",
         ":org_junit_platform-junit-platform-engine-1_14_4_http_import",
     ],
-)
-
-jvm_import(
-    name = "org_junit_platform-junit-platform-launcher-1_14_4_http_import",
-    jar = "@org_junit_platform-junit-platform-launcher-1_14_4_http//file",
-    source_jar = "@org_junit_platform-junit-platform-launcher-1_14_4-sources_http//file",
-)
-
-jvm_import(
-    name = "org_junit_platform-junit-platform-engine-1_14_4_http_import",
-    jar = "@org_junit_platform-junit-platform-engine-1_14_4_http//file",
-    source_jar = "@org_junit_platform-junit-platform-engine-1_14_4-sources_http//file",
 )
 
 java_library(

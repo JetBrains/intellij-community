@@ -51,6 +51,7 @@ dist_plugin_descriptor(
         "@community//plugins/gradle/completion/kotlin:resources/intellij.gradle.completion.kotlin.xml",
         "@community//plugins/gradle/completion/toml:resources/intellij.gradle.completion.toml.xml",
         "@community//plugins/gradle/completion:resources/intellij.gradle.completion.xml",
+        "@community//plugins/gradle/java/testRepeat-rt:resources/intellij.gradle.java.testRepeat.rt.xml",
         "@community//plugins/gradle/properties:resources/intellij.gradle.properties.xml",
         "@community//plugins/gradle/settings:resources/intellij.gradle.settings.xml",
         "@community//plugins/gradle/tooling-extension-api:resources/intellij.gradle.toolingExtension.xml",
@@ -80,6 +81,7 @@ dev_plugin(
         "//plugins/gradle/completion/kotlin:kotlin_content_module_jar",
         "//plugins/gradle/completion/toml:toml_content_module_jar",
         "//plugins/gradle/completion:completion_content_module_jar",
+        "//plugins/gradle/java/testRepeat-rt:gradle-java-testRepeat-rt_content_module_jar",
         "//plugins/gradle/properties:properties_content_module_jar",
         "//plugins/gradle/settings:settings_content_module_jar",
         "//plugins/gradle/tooling-extension-api:toolingExtension_content_module_jar",
@@ -216,6 +218,7 @@ dev_plugin(
     main_module = "intellij.gradle.plugin",
     module_jar_paths = {
         "intellij.gradle": "lib/intellij.gradle.jar",
+        "intellij.gradle.java.testRepeat.rt": "lib/intellij.gradle.java.testRepeat.rt.jar",
         "intellij.gradle.settings": "lib/intellij.gradle.settings.jar",
         "intellij.gradle.toolingExtension": "lib/intellij.gradle.toolingExtension.jar",
         "intellij.gradle.toolingExtension.impl": "lib/intellij.gradle.toolingExtension.impl.jar",
