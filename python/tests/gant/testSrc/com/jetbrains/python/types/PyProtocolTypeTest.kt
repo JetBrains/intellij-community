@@ -2058,8 +2058,8 @@ class PyProtocolTypeTest : PyCodeInsightTestCase() {
       """.trimIndent())
 
     @Test
-    @TestFor(issues = ["PY-87917"])
-    fun `attribute of a subclass of a frozen dataclass does not match a mutable attribute`() = test("""
+    @TestFor(issues = ["PY-87917", "PY-53995"])
+    fun `attribute of a plain subclass of a frozen dataclass matches a mutable attribute`() = test("""
       from dataclasses import dataclass
       from typing import Protocol
 
@@ -2072,6 +2072,25 @@ class PyProtocolTypeTest : PyCodeInsightTestCase() {
 
       class D(C):
           y: int
+
+      b: B = D(1)
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-87917", "PY-53995"])
+    fun `field of a frozen dataclass in a plain subclass does not match a mutable attribute`() = test("""
+      from dataclasses import dataclass
+      from typing import Protocol
+
+      class B(Protocol):
+          x: int
+
+      @dataclass(frozen=True)
+      class C:
+          x: int
+
+      class D(C):
+          pass
 
       b: B = D(1)
       #      ^^^^ WARNING Expected type 'B', got 'D' instead

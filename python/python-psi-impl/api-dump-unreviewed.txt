@@ -515,6 +515,7 @@ com.jetbrains.python.codeInsight.stdlib.PyDataclassResolver
 - getInitParameterName(java.lang.String,com.jetbrains.python.codeInsight.PyDataclassFieldParameters):java.lang.String
 - getInitParameterType(com.jetbrains.python.psi.PyClass,com.jetbrains.python.psi.PyTargetExpression,com.jetbrains.python.psi.types.TypeEvalContext):com.jetbrains.python.psi.types.PyType
 - getOmittedDefaultQualifiedNames():java.util.Set
+- isFrozenAttribute(com.jetbrains.python.psi.PyClass,java.lang.String,com.jetbrains.python.psi.types.TypeEvalContext):Z
 - isFrozenInstance(com.jetbrains.python.psi.PyClass,com.jetbrains.python.psi.types.TypeEvalContext):Z
 - placeFieldInInitSignature(com.jetbrains.python.codeInsight.InitFieldsAccumulator,com.jetbrains.python.codeInsight.PyDataclassField,I,I,com.jetbrains.python.psi.types.TypeEvalContext):V
 - postInitFunctionName():java.lang.String

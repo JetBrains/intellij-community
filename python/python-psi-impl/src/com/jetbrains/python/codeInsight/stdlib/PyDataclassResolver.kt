@@ -185,6 +185,12 @@ interface PyDataclassResolver {
    */
   fun isFrozenInstance(cls: PyClass, context: TypeEvalContext): Boolean = isFrozenInAnyDataclassOfHierarchy(cls, context)
 
+  /**
+   * Whether instances of [cls] reject assigning or deleting the attribute [name]. [cls] is a dataclass of this resolver,
+   * or a subclass whose nearest dataclass ancestor uses it. Default: [isFrozenInstance].
+   */
+  fun isFrozenAttribute(cls: PyClass, name: String, context: TypeEvalContext): Boolean = isFrozenInstance(cls, context)
+
   /** Free functions like `dataclasses.replace(obj, ...)` / `attrs.evolve(inst, ...)`. Empty if none. */
   fun copyFunctions(): List<PyDataclassCopyFunction> = emptyList()
 

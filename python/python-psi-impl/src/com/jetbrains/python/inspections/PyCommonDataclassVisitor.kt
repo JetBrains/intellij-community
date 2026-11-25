@@ -7,7 +7,7 @@ import com.jetbrains.python.PyNames
 import com.jetbrains.python.PyPsiBundle
 import com.jetbrains.python.codeInsight.PyDataclassParameters
 import com.jetbrains.python.codeInsight.getDataclassKind
-import com.jetbrains.python.codeInsight.isFrozenDataclass
+import com.jetbrains.python.codeInsight.isFrozenDataclassAttribute
 import com.jetbrains.python.codeInsight.parseDataclassParameters
 import com.jetbrains.python.codeInsight.resolveDataclassFieldParameters
 import com.jetbrains.python.codeInsight.stdlib.PyAttrsDataclassType
@@ -182,8 +182,9 @@ internal open class PyCommonDataclassVisitor(holder: ProblemsHolder?, context: T
 
   private fun checkMutatingFrozenAttribute(expression: PyQualifiedExpression) {
     val cls = getInstancePyClass(expression.qualifier) ?: return
+    val name = expression.name ?: return
 
-    if (isFrozenDataclass(cls, myTypeEvalContext)) {
+    if (isFrozenDataclassAttribute(cls, name, myTypeEvalContext)) {
       registerProblem(expression,
                       PyPsiBundle.problemMessage("INSP.dataclasses.object.attribute.read.only", CodifiedParam.ofReference(cls), expression.name),
                       ProblemHighlightType.GENERIC_ERROR)

@@ -1136,7 +1136,7 @@ class PyDataclassTypeTest : PyCodeInsightTestCase() {
   @Nested
   inner class FrozenAttributes {
     @Test
-    @TestFor(classes = [PyDataclassInspection::class])
+    @TestFor(issues = ["PY-53995"], classes = [PyDataclassInspection::class])
     fun `plain subclass of a frozen dataclass can add an attribute`() = test("""
       from dataclasses import dataclass
 
@@ -1148,7 +1148,168 @@ class PyDataclassTypeTest : PyCodeInsightTestCase() {
           def __init__(self) -> None:
               super().__init__(1)
               self.cache = {}
-      #       ^^^^^^^^^^ ERROR 'PlainSub' object attribute 'cache' is read-only FIXME
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-53995"], classes = [PyDataclassInspection::class])
+    fun `new attribute of a plain subclass of a frozen dataclass can be deleted`() = test("""
+      from dataclasses import dataclass
+
+      @dataclass(frozen=True)
+      class Parent:
+          member1: int
+          member2: str
+
+      class Child(Parent):
+          def __init__(self) -> None:
+              self.test = 123
+              del self.test
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-53995"], classes = [PyDataclassInspection::class])
+    fun `field of a frozen dataclass is read-only in a plain subclass`() = test("""
+      from dataclasses import dataclass, field
+
+      @dataclass(frozen=True)
+      class Parent:
+          member1: int
+          hidden: int = field(init=False, default=0)
+
+      class Child(Parent):
+          def __init__(self) -> None:
+              self.member1 = 1
+      #       ^^^^^^^^^^^^ ERROR 'Child' object attribute 'member1' is read-only
+              self.hidden = 1
+      #       ^^^^^^^^^^^ ERROR 'Child' object attribute 'hidden' is read-only
+
+      Child().member1 = 2
+      #^^^^^^^^^^^^^^ ERROR 'Child' object attribute 'member1' is read-only
+      del Child().member1
+      #   ^^^^^^^^^^^^^^^ ERROR 'Child' object attribute 'member1' is read-only
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-53995"], classes = [PyDataclassInspection::class])
+    fun `inherited field of a frozen dataclass is read-only in a plain subclass`() = test("""
+      from dataclasses import dataclass
+
+      @dataclass(frozen=True)
+      class Base:
+          base: int
+
+      @dataclass(frozen=True)
+      class Parent(Base):
+          member1: int
+
+      class Middle(Parent):
+          pass
+
+      class Child(Middle):
+          def __init__(self) -> None:
+              super().__init__(1, 2)
+              self.base = 2
+      #       ^^^^^^^^^ ERROR 'Child' object attribute 'base' is read-only
+              self.other = 2
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-53995"], classes = [PyDataclassInspection::class])
+    fun `non-field attributes of a frozen dataclass are writable in a plain subclass`() = test("""
+      from dataclasses import dataclass, InitVar, KW_ONLY
+      from typing import ClassVar
+
+      @dataclass(frozen=True)
+      class Parent:
+          counter: ClassVar[int] = 0
+          plain = 0
+          seed: InitVar[int] = 0
+          _: KW_ONLY
+
+          def __post_init__(self, seed: int) -> None:
+              pass
+
+      class Child(Parent):
+          def __init__(self) -> None:
+              self.counter = 1
+      #       ^^^^^^^^^^^^ WARNING Cannot assign to class variable 'counter' via instance
+              self.plain = 1
+              self.seed = 1
+              self._ = 1
+      #                └ WARNING Expected type 'KW_ONLY', got 'Literal[1]' instead
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-53995"], classes = [PyDataclassInspection::class])
+    fun `every attribute of a frozen dataclass subclass is read-only`() = test("""
+      from dataclasses import dataclass
+
+      @dataclass(frozen=True)
+      class Parent:
+          member1: int
+
+      @dataclass(frozen=True)
+      class Child(Parent):
+          def __post_init__(self) -> None:
+              self.other = 1
+      #       ^^^^^^^^^^ ERROR 'Child' object attribute 'other' is read-only
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-53995"], classes = [PyDataclassInspection::class])
+    @TestCaseOptions(additionalSdkRoots = [SdkRoot("packages")])
+    fun `every attribute of a plain subclass of a frozen attrs class is read-only`() = test("""
+      import attr
+
+      @attr.s(frozen=True)
+      class Parent:
+          member1: int = attr.ib()
+
+      class Child(Parent):
+          def __init__(self) -> None:
+              self.test = 123
+      #       ^^^^^^^^^ ERROR 'Child' object attribute 'test' is read-only
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-53995"], classes = [PyDataclassInspection::class])
+    @TestCaseOptions(additionalSdkRoots = [SdkRoot("packages")])
+    fun `every attribute of a plain subclass is read-only under a frozen attrs class`() = test("""
+      import attr
+      from dataclasses import dataclass
+
+      @attr.s(frozen=True)
+      class Base:
+          base: int = attr.ib()
+
+      @dataclass(frozen=True)
+      class Parent(Base):
+          member1: int
+
+      class Child(Parent):
+          def __init__(self) -> None:
+              self.test = 123
+      #       ^^^^^^^^^ ERROR 'Child' object attribute 'test' is read-only
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-53995"], classes = [PyDataclassInspection::class])
+    @TestCaseOptions(additionalSdkRoots = [SdkRoot("packages")])
+    fun `field of a mutable attrs class is writable in a plain subclass of a frozen dataclass`() = test("""
+      import attr
+      from dataclasses import dataclass
+
+      @attr.s
+      class Base:
+          base: int = attr.ib()
+
+      @dataclass(frozen=True)
+      class Parent(Base):
+          member1: int
+
+      class Child(Parent):
+          def __init__(self) -> None:
+              self.base = 1
       """.trimIndent())
   }
 

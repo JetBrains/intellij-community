@@ -98,33 +98,34 @@ fun parseDataclassParameters(cls: PyClass, context: TypeEvalContext): PyDataclas
   }
 
 /**
- * Returns true if instances of [cls] reject an assignment to an attribute.
+ * Returns true if instances of [cls] reject assigning or deleting the attribute [name].
  * The dataclass can be a standard, attrs, or `dataclass_transform` dataclass, and `frozen_default` applies.
  * The resolver of the nearest dataclass in the MRO of [cls] decides.
- * By default, [cls] is frozen when it or one of its dataclass ancestors is frozen.
+ * By default, every attribute is frozen when [cls] or one of its dataclass ancestors is frozen.
  *
- * @see PyDataclassResolver.isFrozenInstance
+ * @see PyDataclassResolver.isFrozenAttribute
  */
 @ApiStatus.Internal
-fun isFrozenDataclass(cls: PyClass, context: TypeEvalContext): Boolean {
+fun isFrozenDataclassAttribute(cls: PyClass, name: String, context: TypeEvalContext): Boolean {
   val resolver = (sequenceOf(cls) + cls.getAncestorClasses(context))
     .firstNotNullOfOrNull { parseDataclassParameters(it, context) }
     ?.type
     ?.resolver
-  return resolver?.isFrozenInstance(cls, context) ?: isFrozenInAnyDataclassOfHierarchy(cls, context)
+  return resolver?.isFrozenAttribute(cls, name, context) ?: isFrozenInAnyDataclassOfHierarchy(cls, context)
 }
 
 /**
- * Returns true if [attribute] is a class or instance attribute of a frozen dataclass, so its value cannot change.
+ * Returns true if a frozen dataclass rejects an assignment to [attribute] on instances of its containing class.
  * A `ClassVar` is not frozen, because an assignment through the class object can change it.
  *
- * @see isFrozenDataclass
+ * @see isFrozenDataclassAttribute
  */
 @ApiStatus.Internal
 fun isFrozenAttribute(attribute: PyTargetExpression, context: TypeEvalContext): Boolean {
   if (!PyUtil.isAttribute(attribute) || PyTypingTypeProvider.isClassVar(attribute, context)) return false
   val cls = attribute.containingClass ?: return false
-  return isFrozenDataclass(cls, context)
+  val name = attribute.name ?: return false
+  return isFrozenDataclassAttribute(cls, name, context)
 }
 
 /**
