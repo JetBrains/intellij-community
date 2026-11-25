@@ -10,6 +10,7 @@ import com.intellij.collaboration.ui.codereview.CodeReviewChatItemUIUtil
 import com.intellij.collaboration.ui.codereview.list.error.ErrorStatusPanelFactory
 import com.intellij.collaboration.ui.util.swingAction
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.components.serviceAsync
@@ -79,7 +80,7 @@ internal class GitLabMergeRequestTimelineFileEditor(private val project: Project
 @ApiStatus.Internal
 @Service(Service.Level.PROJECT)
 class GitLabMergeRequestTimelineEditorFactory(private val project: Project, parentCs: CoroutineScope) {
-  private val cs = parentCs.childScope(javaClass.name, Dispatchers.Main)
+  private val cs = parentCs.childScope(javaClass.name, Dispatchers.EDT)
 
   internal fun createComponent(mergeRequestId: String, disposable: Disposable): JComponent {
     return createIn(project, cs.childScope("GitLabMergeRequestTimelineEditorComponent").cancelledWith(disposable), mergeRequestId)

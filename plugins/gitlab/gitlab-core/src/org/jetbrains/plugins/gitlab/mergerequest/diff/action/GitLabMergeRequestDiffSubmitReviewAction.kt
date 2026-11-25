@@ -6,6 +6,7 @@ import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.PlatformDataKeys
 import com.intellij.openapi.actionSystem.ex.CustomComponentAction
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.components.serviceIfCreated
 import com.intellij.openapi.project.Project
 import com.intellij.util.ui.JButtonAction
@@ -49,7 +50,7 @@ internal class GitLabMergeRequestDiffSubmitReviewAction
     val component = e.presentation.getClientProperty(CustomComponentAction.COMPONENT_KEY) ?: e.getData(PlatformDataKeys.CONTEXT_COMPONENT)
     // looks fishy but spares us the need to pass component to VM
     vm.submitReviewInputHandler = {
-      withContext(Dispatchers.Main) {
+      withContext(Dispatchers.EDT) {
         when {
           component != null -> GitLabMergeRequestSubmitReviewPopup.show(it, component)
           project != null -> GitLabMergeRequestSubmitReviewPopup.show(it, project)
