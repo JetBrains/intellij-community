@@ -64,10 +64,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import static com.jetbrains.python.fixtures.PyTestFixture.fixme;
 import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestFixture;
 import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
 import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -171,38 +171,50 @@ public final class PyLineMarkerProviderTest {
   @TestFor(issues = "PY-92743", classes = PyLineMarkerProvider.class)
   @Test
   public void testOverridingMethodsSearchStopsAtFirstOverridingSubclass() {
-    assertEquals(1, countSubclassesVisitedByOverridingMethodsSearch(false));
+    assertEquals(1, countSubclassesVisitedByOverridingMethodsSearch(false, 1));
   }
 
   @TestFor(issues = "PY-92743", classes = PyLineMarkerProvider.class)
   @Test
   public void testOverridingMethodsSearchStopsAtFirstOverridingSubclassWithAnotherClassInBatch() {
-    fixme("PY-92743 the search continues while another class in the batch has unmatched methods",
-          AssertionError.class, "expected: <1> but was: <" + SUBCLASS_COUNT + ">",
-          () -> assertEquals(1, countSubclassesVisitedByOverridingMethodsSearch(true)));
+    assertEquals(1, countSubclassesVisitedByOverridingMethodsSearch(true, 1));
+  }
+
+  @TestFor(issues = "PY-92743", classes = PyLineMarkerProvider.class)
+  @Test
+  public void testOverridingMethodsSearchContinuesUntilEachMethodOfClassIsOverridden() {
+    assertEquals(3, countSubclassesVisitedByOverridingMethodsSearch(false, 1, 3));
   }
 
   /**
-   * Feeds the subclasses of {@code A} to the slow line marker pass through a masked inheritors search and counts the subclasses
-   * the provider takes before it stops the search. Only the first subclass overrides {@code A.m}.
+   * Feeds the subclasses {@code A1}..{@code A20} of {@code A} to the slow line marker pass through a masked inheritors search.
+   * Counts the subclasses that the provider takes before it stops the search.
+   * The class {@code A} has one method {@code m<k>} for each value of {@code overridingSubclasses}.
+   * The subclass {@code A<overridingSubclasses[k-1]>} overrides {@code m<k>}, and no other subclass overrides it.
    */
-  private int countSubclassesVisitedByOverridingMethodsSearch(boolean withSecondClass) {
-    final StringBuilder text = new StringBuilder("""
-      class A:
-          def m(self): ...
-      """);
+  private int countSubclassesVisitedByOverridingMethodsSearch(boolean withSecondClass, int... overridingSubclasses) {
+    final var text = new StringBuilder("class A:\n");
+    for (int k = 1; k <= overridingSubclasses.length; k++) {
+      text.append("    def m").append(k).append("(self): ...\n");
+    }
     if (withSecondClass) {
       text.append("""
         class B:
             def n(self): ...
         """);
     }
-    text.append("""
-      class A1(A):
-          def m(self): ...
-      """);
-    for (int i = 2; i <= SUBCLASS_COUNT; i++) {
-      text.append("class A").append(i).append("(A): ...\n");
+    for (int i = 1; i <= SUBCLASS_COUNT; i++) {
+      text.append("class A").append(i).append("(A):\n");
+      boolean empty = true;
+      for (int k = 1; k <= overridingSubclasses.length; k++) {
+        if (overridingSubclasses[k - 1] == i) {
+          text.append("    def m").append(k).append("(self): ...\n");
+          empty = false;
+        }
+      }
+      if (empty) {
+        text.append("    pass\n");
+      }
     }
     final PyFile file = (PyFile)py.get().getFixture().configureByText("a.py", text.toString());
     final PyClass a = ReadAction.computeBlocking(() -> file.findTopLevelClass("A"));
@@ -223,8 +235,7 @@ public final class PyLineMarkerProviderTest {
     };
     ExtensionTestUtil.maskExtensions(INHERITORS_SEARCH_EP, List.of(executor), py.get().getTestRootDisposable());
 
-    final List<PsiElement> methods = new ArrayList<>();
-    ReadAction.runBlocking(() -> methods.add(a.findMethodByName("m", false, null)));
+    final List<PsiElement> methods = new ArrayList<>(ReadAction.computeBlocking(() -> List.of(a.getMethods())));
     if (withSecondClass) {
       ReadAction.runBlocking(() -> methods.add(file.findTopLevelClass("B").findMethodByName("n", false, null)));
     }
@@ -232,7 +243,11 @@ public final class PyLineMarkerProviderTest {
     ReadAction.runBlocking(() -> {
       new PyLineMarkerProvider().collectSlowLineMarkers(methods, markers);
     });
-    assertEquals(1, markers.size(), "The overriding marker of A.m");
+    ReadAction.runBlocking(() -> {
+      final List<PsiElement> markedElements = ContainerUtil.map(markers, LineMarkerInfo::getElement);
+      final List<PsiElement> methodNames = ContainerUtil.map(a.getMethods(), PyFunction::getNameIdentifier);
+      assertThat(markedElements).as("The overriding markers of the methods of A").containsExactlyInAnyOrderElementsOf(methodNames);
+    });
     return visited.get();
   }
 

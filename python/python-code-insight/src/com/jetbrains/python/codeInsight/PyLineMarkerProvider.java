@@ -273,28 +273,26 @@ public final class PyLineMarkerProvider implements LineMarkerProvider, PyLineSep
   }
 
   private static void collectOverridingMethods(final Set<? extends PyFunction> functions, final Collection<? super LineMarkerInfo<?>> result) {
-    Set<PyClass> classes = new HashSet<>();
     final MultiMap<PyClass, PyFunction> candidates = new MultiMap<>();
     for (PyFunction function : functions) {
       PyClass pyClass = function.getContainingClass();
       if (pyClass != null && function.getName() != null) {
-        classes.add(pyClass);
         candidates.putValue(pyClass, function);
       }
     }
     final Set<PyFunction> overridden = new HashSet<>();
-    for (final PyClass pyClass : classes) {
-      PyClassInheritorsSearch.search(pyClass, true).forEach(inheritor -> {
-        for (Iterator<PyFunction> it = candidates.get(pyClass).iterator(); it.hasNext(); ) {
+    for (var entry : candidates.entrySet()) {
+      var overridableMethodCandidates = entry.getValue();
+      PyClassInheritorsSearch.search(entry.getKey(), true).forEach(inheritor -> {
+        for (Iterator<PyFunction> it = overridableMethodCandidates.iterator(); it.hasNext(); ) {
           PyFunction func = it.next();
           if (inheritor.findMethodByName(func.getName(), false, null) != null) {
             overridden.add(func);
             it.remove();
           }
         }
-        return !candidates.isEmpty();
+        return !overridableMethodCandidates.isEmpty();
       });
-      if (candidates.isEmpty()) break;
     }
     for (PyFunction func : overridden) {
       PsiElement identifier = func.getNameIdentifier();
