@@ -68,6 +68,11 @@ sealed interface VersionedPayloadMap {
   fun size(): Int
 
   /**
+   * Returns the smallest version in this map, or `-1` if the map is empty
+   */
+  fun firstVersion(): Long
+
+  /**
    * Inserts [payload] with [version] into the map.
    * The invariant of sortedness is retained after insertion.
    *
@@ -121,6 +126,7 @@ sealed interface VersionedPayloadMap {
 @Debug.Renderer(hasChildren = "false", childrenArray = "arrayOf<VersionedPayloadMap>()")
 private object VersionedPayloadMap0: VersionedPayloadMap {
   override fun size(): Int = 0
+  override fun firstVersion(): Long = -1
   override fun insert(version: Long, payload: Any?): VersionedPayloadMap = VersionedPayloadMap1(version, payload)
   override fun cleanupStaleVersions(barrier: Long): VersionedPayloadMap? = null
   override fun lowerBound(targetVersion: Long): Any? = null
@@ -138,6 +144,7 @@ private class VersionedPayloadMap1(
 ): VersionedPayloadMap {
 
   override fun size(): Int = 1
+  override fun firstVersion(): Long = version
 
   override fun insert(version: Long, payload: Any?): VersionedPayloadMap? {
     if (version == this.version) {
@@ -186,6 +193,7 @@ private class VersionedPayloadMap2(
 ): VersionedPayloadMap {
 
   override fun size(): Int = 2
+  override fun firstVersion(): Long = version1
 
   override fun insert(version: Long, payload: Any?): VersionedPayloadMap? {
     if (version == version2) {
@@ -266,6 +274,10 @@ private class ArrayVersionedPayloadMap(
 
   override fun size(): Int {
     return versions.size
+  }
+
+  override fun firstVersion(): Long {
+    return versions[0]
   }
 
   override fun insert(version: Long, payload: Any?): VersionedPayloadMap? {

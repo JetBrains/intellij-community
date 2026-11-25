@@ -542,6 +542,46 @@ internal class VersionedUserDataTest {
     assertCollected(leaf, initial)
   }
 
+  /**
+   * AI-generated test.
+   *
+   * User data that a forked timeline puts into an empty storage must stay visible in that timeline.
+   * Only the forked version can reach the stored value, and the main timeline does not see it.
+   *
+   * ```
+   * timeline = forkTimeline()
+   * withTimeline(timeline) { leaf.putUserData(key, payload); assert leaf.getUserData(key) === payload }
+   * assert leaf.getUserData(key) == null in the main timeline
+   * withTimeline(timeline) { assert leaf.getUserData(key) === payload }
+   * ```
+   */
+  @Test
+  fun `user data that a forked timeline puts into an empty storage stays visible in that timeline`(
+    @TestDisposable disposable: Disposable,
+  ) {
+    installVersioningListeners(disposable)
+
+    val key = Key.create<UserDataPayload>("forked user data test")
+    val payload = UserDataPayload("forked")
+    val leaf = createVersionedLeaf()
+    assertTrue(leaf.userMap.isEmpty, "The precondition: the storage of the leaf must be empty")
+
+    val timeline = PsiVersioningService.forkTimeline()
+    try {
+      PsiVersioningService.executeWithTimeline(timeline) {
+        leaf.putUserData(key, payload)
+        assertSame(payload, leaf.getUserData(key))
+      }
+      assertNull(leaf.getUserData(key), "The main timeline must not see the user data of a forked timeline")
+      PsiVersioningService.executeWithTimeline(timeline) {
+        assertSame(payload, leaf.getUserData(key), "A re-entered forked timeline must see its own user data")
+      }
+    }
+    finally {
+      PsiVersioningService.forgetForkedTimeline(timeline)
+    }
+  }
+
   @Test
   fun `document user data is not versioned`(@TestDisposable disposable: Disposable): Unit = timeoutRunBlocking(context = Dispatchers.Default) {
     installVersioningListeners(disposable)

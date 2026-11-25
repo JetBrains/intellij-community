@@ -58,6 +58,8 @@ sealed interface VersionedUserDataFMap : KeyFMap {
     }
   }
 
+  override fun size(): Int
+
   /**
    * The number of keys in the versioned storage, including the ones that are invisible for the current version.
    */
@@ -113,12 +115,16 @@ sealed interface VersionedUserDataFMap : KeyFMap {
 }
 
 @ApiStatus.Internal
-data class VersionedUserDataEntry(val key: Key<*>?, val payloadMap: VersionedPayloadMap)
+data class VersionedUserDataEntry(val key: Key<*>?, val payloadMap: VersionedPayloadMap) {
+  override fun toString(): String {
+    return "$key=>$payloadMap"
+  }
+}
 
 /**
  * Space-optimized flavor of empty [VersionedUserDataFMap].
  */
-private object VersionedUserDataFMap0 : EmptyFMap(), VersionedUserDataFMap {
+private object VersionedUserDataFMap0: EmptyFMap(), VersionedUserDataFMap {
   override fun storageSize(): Int = 0
   override fun keyIndexAt(index: Int): Int = throw IndexOutOfBoundsException(index.toString())
   override fun keyAt(index: Int): Key<*> = throw IndexOutOfBoundsException(index.toString())
@@ -126,6 +132,10 @@ private object VersionedUserDataFMap0 : EmptyFMap(), VersionedUserDataFMap {
   override fun findPayloadMap(key: Key<*>): VersionedPayloadMap? = null
   override fun isStorageEmpty(): Boolean = true
   override fun cleanup(minVersion: Long): VersionedUserDataFMap = this
+  override fun size(): Int = 0
+  override fun getKeys(): Array<out Key<*>> = EmptyFMap.EMPTY_MAP.keys
+  override fun isEmpty(): Boolean = true
+  override fun getValueIdentityHashCode(): Int = 0
 
   override fun withPayloadMap(key: Key<*>, payloadMap: VersionedPayloadMap?): VersionedUserDataFMap {
     val visiblePayloadMap = payloadMap.normalize() ?: return this
@@ -136,6 +146,8 @@ private object VersionedUserDataFMap0 : EmptyFMap(), VersionedUserDataFMap {
   // an empty slice, so only the operations that have to produce a versioned map are overridden here
   override fun <V> plus(key: Key<V>, value: V & Any): KeyFMap = plusImpl(key, value)
   override fun minus(key: Key<*>): KeyFMap = minusImpl(key)
+  override fun <V> get(key: Key<V?>): V? = null
+
   override fun equalsByReference(other: KeyFMap): Boolean = visibleEqualsByReference(other)
 }
 
@@ -568,7 +580,7 @@ private fun VersionedPayloadMap?.normalize(): VersionedPayloadMap? {
     return null
   }
   // a lone removal marker is invisible for every version, so there is no reason to keep the key around
-  if (size() == 1 && lowerBound(Long.MAX_VALUE) == null) {
+  if (size() == 1 && explicitlyRemoved(firstVersion())) {
     return null
   }
   return this

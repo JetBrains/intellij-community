@@ -84,6 +84,27 @@ internal class VersionedPayloadMapTest {
   }
 
   @Test
+  fun `first version is the smallest version of each map flavor`() {
+    val first = Payload("first")
+    val second = Payload("second")
+    val third = Payload("third")
+
+    val emptyMap = VersionedPayloadMap.empty()
+    assertEquals(-1L, emptyMap.firstVersion())
+
+    val oneEntryMap = emptyMap.insert(11, first)!!
+    assertEquals(11L, oneEntryMap.firstVersion())
+
+    val twoEntryMap = oneEntryMap.insert(6, second)!!
+    assertEquals(2, twoEntryMap.size())
+    assertEquals(6L, twoEntryMap.firstVersion())
+
+    val arrayMap = twoEntryMap.insert(4, third)!!
+    assertEquals(3, arrayMap.size())
+    assertEquals(4L, arrayMap.firstVersion())
+  }
+
+  @Test
   fun `insert into empty map creates one entry map`() {
     val payload = Payload("payload")
     val map = VersionedPayloadMap.empty().insert(10, payload)!!
