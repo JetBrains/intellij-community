@@ -217,7 +217,7 @@ internal class IterativeMergeFlowDelegateTest {
     files = listOf(file),
     onClose = {},
     onAcceptAndFinish = onAcceptAndFinish,
-    acceptForResolution = { _, _ -> },
+    acceptSideForSelection = { _, _ -> },
     showMergeDialog = {},
     toggleGroupByDirectory = {},
     resolveAutomatically = {},

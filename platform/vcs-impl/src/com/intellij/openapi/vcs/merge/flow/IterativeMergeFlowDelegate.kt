@@ -7,6 +7,7 @@ import com.intellij.diff.statistics.MagicWandResult
 import com.intellij.diff.statistics.MergeStatisticsCollector
 import com.intellij.diff.statistics.RevertUsedOn
 import com.intellij.diff.statistics.SideAppliedFrom
+import com.intellij.diff.util.Side
 import com.intellij.icons.AllIcons
 import com.intellij.ide.IdeBundle
 import com.intellij.openapi.actionSystem.ActionManager
@@ -33,7 +34,6 @@ import com.intellij.openapi.vcs.merge.MergeConflictIterativeDataHolder
 import com.intellij.openapi.vcs.merge.MergeConflictsTreeTable
 import com.intellij.openapi.vcs.merge.MergeDialogCustomizer
 import com.intellij.openapi.vcs.merge.MergeResolveActionContext
-import com.intellij.openapi.vcs.merge.MergeSession
 import com.intellij.openapi.vcs.merge.MergeUIUtil
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.ui.AnimatedIcon
@@ -105,7 +105,7 @@ internal class IterativeMergeFlowDelegate(
   private val files: List<VirtualFile>,
   private val onClose: () -> Unit,
   private val onAcceptAndFinish: () -> Unit,
-  acceptForResolution: (MergeSession.Resolution, SideAppliedFrom) -> Unit,
+  acceptSideForSelection: (Side, SideAppliedFrom) -> Unit,
   private val showMergeDialog: (FileOpenedFrom) -> Unit,
   private val toggleGroupByDirectory: (Boolean) -> Unit,
   private val resolveAutomatically: () -> Unit,
@@ -126,8 +126,8 @@ internal class IterativeMergeFlowDelegate(
   @Nls
   private var currentDescription: String = VcsBundle.message("merge.loading.merge.details")
 
-  private val acceptForResolution: (MergeSession.Resolution, SideAppliedFrom) -> Unit = { resolution, from ->
-    acceptForResolution(resolution, from)
+  private val acceptSideForSelection: (Side, SideAppliedFrom) -> Unit = { side, from ->
+    acceptSideForSelection(side, from)
     clearAutoResolveStatus()
   }
 
@@ -138,12 +138,12 @@ internal class IterativeMergeFlowDelegate(
       return@installDoubleClickListener false
     }
     table.installButtonRenderer(iterativeDataHolder, getSelectedFiles = { state.selectedFiles }) { _, column ->
-      val resolution = when (column) {
-        1 -> MergeSession.Resolution.AcceptedYours
-        2 -> MergeSession.Resolution.AcceptedTheirs
+      val side = when (column) {
+        1 -> Side.LEFT
+        2 -> Side.RIGHT
         else -> error("Invalid column index: $column")
       }
-      acceptForResolution(resolution, SideAppliedFrom.BUTTON)
+      acceptSideForSelection(side, SideAppliedFrom.BUTTON)
     }
     table.toolTipTextProvider = { e ->
       table.getBadgeFileAt(e.point)?.let { iterativeDataHolder.getMergeConflictModel(it) }?.let {
@@ -400,7 +400,7 @@ internal class IterativeMergeFlowDelegate(
       val [yoursLabel, theirsLabel] = MergeUIUtil.getYoursAndTheirsLabels(columnNames)
       add(object : DumbAwareAction(VcsBundle.message("multiple.file.iterative.merge.accept", yoursLabel)) {
         override fun actionPerformed(e: AnActionEvent) {
-          acceptForResolution(MergeSession.Resolution.AcceptedYours, SideAppliedFrom.CONTEXT_MENU)
+          acceptSideForSelection(Side.LEFT, SideAppliedFrom.CONTEXT_MENU)
         }
 
         override fun update(e: AnActionEvent) {
@@ -412,7 +412,7 @@ internal class IterativeMergeFlowDelegate(
       })
       add(object : DumbAwareAction(VcsBundle.message("multiple.file.iterative.merge.accept", theirsLabel)) {
         override fun actionPerformed(e: AnActionEvent) {
-          acceptForResolution(MergeSession.Resolution.AcceptedTheirs, SideAppliedFrom.CONTEXT_MENU)
+          acceptSideForSelection(Side.RIGHT, SideAppliedFrom.CONTEXT_MENU)
         }
 
         override fun update(e: AnActionEvent) {

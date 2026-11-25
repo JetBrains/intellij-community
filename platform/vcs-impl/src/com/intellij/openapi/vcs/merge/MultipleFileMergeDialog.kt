@@ -144,7 +144,7 @@ open class MultipleFileMergeDialog(
     files = files,
     onClose = ::doCancelAction,
     onAcceptAndFinish = ::acceptAndFinish,
-    acceptForResolution = ::acceptForResolution,
+    acceptSideForSelection = ::acceptSideForSelection,
     showMergeDialog = ::showMergeDialog,
     toggleGroupByDirectory = ::toggleGroupByDirectory,
     getGroupByDirectory = { groupByDirectory },
@@ -280,16 +280,18 @@ open class MultipleFileMergeDialog(
   }
 
   @RequiresEdt
-  private fun acceptForResolution(resolution: MergeSession.Resolution, from: SideAppliedFrom) {
-    assert(resolution.yoursOrTheirs())
+  private fun acceptSideForSelection(side: Side, from: SideAppliedFrom) {
     val files = table.selectedFiles
-    val side = if (resolution == MergeSession.Resolution.AcceptedYours) MergeSide.LEFT else MergeSide.RIGHT
-    MergeStatisticsCollector.logSideAppliedOnTable(project, side, from, files.size, MergeFlow.ITERATIVE)
+    val mergeSide = when (side) {
+      Side.LEFT -> MergeSide.LEFT
+      Side.RIGHT -> MergeSide.RIGHT
+    }
+    MergeStatisticsCollector.logSideAppliedOnTable(project, mergeSide, from, files.size, MergeFlow.ITERATIVE)
     runWithErrorHandling {
       runWithModalProgressBlocking(getModalTaskOwner(),
                                    VcsBundle.message("multiple.file.merge.dialog.progress.title.resolving.conflicts")) {
         val [binaryFiles, textFiles] = files.partition(mergeProvider::isBinary)
-        acceptRevision(resolution, binaryFiles)
+        acceptSideForFiles(side, binaryFiles)
 
         val iterativeModels = mutableListOf<MergeConflictModel>()
         val nonIterativeFiles = mutableListOf<VirtualFile>()
@@ -306,22 +308,22 @@ open class MultipleFileMergeDialog(
           }
         }
 
-        val [yoursLabel, theirsLabel] = MergeUIUtil.getYoursAndTheirsLabels(columnNames)
         withContext(Dispatchers.EDT) {
-          acceptRevisionForIterativeResolution(iterativeModels, resolution, yoursLabel, theirsLabel)
+          acceptSideForModels(iterativeModels, side)
         }
-        acceptRevision(resolution, nonIterativeFiles)
+        acceptSideForFiles(side, nonIterativeFiles)
       }
     }
   }
 
-  private suspend fun acceptRevision(resolution: MergeSession.Resolution, files: List<VirtualFile>) {
+  private suspend fun acceptSideForFiles(side: Side, files: List<VirtualFile>) {
     if (files.isEmpty()) return
 
     if (!beforeResolve(files)) {
       return
     }
 
+    val resolution = side.toMergeResolution()
     runCatching {
       if (mergeSession is MergeSessionEx) {
         mergeSession.acceptFilesRevisions(files, resolution)
@@ -335,7 +337,7 @@ open class MultipleFileMergeDialog(
         for (file in files) {
           val data = mergeProvider.loadRevisions(file)
           withContext(Dispatchers.EDT) {
-            resolveFileViaContent(file, resolution, data)
+            acceptSideViaContent(file, side, data)
           }
           checkMarkModifiedProject(project, file)
           markFileProcessed(file, resolution)
@@ -355,46 +357,34 @@ open class MultipleFileMergeDialog(
   }
 
   @RequiresEdt
-  private fun acceptRevisionForIterativeResolution(
-    models: List<MergeConflictModel>,
-    resolution: MergeSession.Resolution,
-    yoursLabel: @Nls String,
-    theirsLabel: @Nls String,
-  ) {
+  private fun acceptSideForModels(models: List<MergeConflictModel>, side: Side) {
     if (models.isEmpty()) return
     if (models.any { it.getResolvedChanges().isNotEmpty() }) {
+      val [yoursLabel, theirsLabel] = MergeUIUtil.getYoursAndTheirsLabels(columnNames)
       val confirmed = MessageDialogBuilder
         .yesNo(VcsBundle.message("multiple.file.iterative.merge.accept.confirmation.title"),
                VcsBundle.message("multiple.file.iterative.merge.accept.confirmation.message",
                                  models.size,
-                                 if (resolution == MergeSession.Resolution.AcceptedYours) yoursLabel else theirsLabel))
+                                 side.select(yoursLabel, theirsLabel)))
         .yesText(VcsBundle.message("multiple.file.iterative.merge.accept.confirmation.yes"))
         .noText(CommonBundle.getCancelButtonText())
         .icon(Messages.getQuestionIcon())
         .ask(project)
       if (!confirmed) return
     }
-    val side = if (resolution == MergeSession.Resolution.AcceptedTheirs) Side.RIGHT else Side.LEFT
     models.forEach { it.acceptRevisionForSide(side) }
 
     updateModelFromFiles()
   }
 
   @RequiresEdt
-  private fun resolveFileViaContent(file: VirtualFile, resolution: MergeSession.Resolution, data: MergeData) {
+  private fun acceptSideViaContent(file: VirtualFile, side: Side, data: MergeData) {
     if (!DiffUtil.makeWritable(project, file)) {
       throw IOException(UIBundle.message("file.is.read.only.message.text", file.presentableUrl))
     }
 
-    val isCurrent = resolution == MergeSession.Resolution.AcceptedYours
-
-    writeCommandAction(project).withName(resolution.presentableName).run<Exception> {
-      if (isCurrent) {
-        file.setBinaryContent(data.CURRENT)
-      }
-      else {
-        file.setBinaryContent(data.LAST)
-      }
+    writeCommandAction(project).withName(side.acceptCommandName).run<Exception> {
+      file.setBinaryContent(side.select(data.CURRENT, data.LAST))
     }
   }
 
@@ -667,11 +657,6 @@ private fun saveDocument(file: VirtualFile): Boolean {
   return !fileDocumentManager.isDocumentUnsaved(document)
 }
 
-private fun MergeSession.Resolution.yoursOrTheirs(): Boolean = when (this) {
-  MergeSession.Resolution.AcceptedYours, MergeSession.Resolution.AcceptedTheirs -> true
-  MergeSession.Resolution.Merged -> false
-}
-
 private fun Side?.toMergeResolution() = when (this) {
   Side.LEFT -> MergeSession.Resolution.AcceptedYours
   Side.RIGHT -> MergeSession.Resolution.AcceptedTheirs
@@ -783,10 +768,8 @@ private class OnModelChangeTreeStateStrategy : TreeTableStateStrategy<OnModelCha
   class SelectionState(val treeState: TreeState, val firstSelectedIndex: Int)
 }
 
-
-private val MergeSession.Resolution.presentableName: @Nls String
+private val Side.acceptCommandName: @Nls String
   get() = when (this) {
-    MergeSession.Resolution.Merged -> TODO()
-    MergeSession.Resolution.AcceptedYours -> VcsBundle.message("multiple.file.merge.dialog.command.name.accept.yours")
-    MergeSession.Resolution.AcceptedTheirs -> VcsBundle.message("multiple.file.merge.dialog.command.name.accept.theirs")
+    Side.LEFT -> VcsBundle.message("multiple.file.merge.dialog.command.name.accept.yours")
+    Side.RIGHT -> VcsBundle.message("multiple.file.merge.dialog.command.name.accept.theirs")
   }
