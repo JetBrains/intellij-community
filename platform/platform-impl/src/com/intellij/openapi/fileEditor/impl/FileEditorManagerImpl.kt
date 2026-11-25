@@ -822,8 +822,8 @@ open class FileEditorManagerImpl(
   private fun getActiveSplitterSync(): EditorsSplitters = editorTree.getActiveSplitterSync()
 
   private fun getDockContainer(focusOwner: Component?): DockableEditorTabbedContainer? {
-    return DockManager.getInstance(project)
-      .getContainerFor(focusOwner) { it is DockableEditorTabbedContainer } as DockableEditorTabbedContainer?
+    return dockManagerIfCreated(project)
+      ?.getContainerFor(focusOwner) { it is DockableEditorTabbedContainer } as DockableEditorTabbedContainer?
   }
 
   override val preferredFocusedComponent: JComponent?

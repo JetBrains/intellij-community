@@ -27,6 +27,7 @@ import com.intellij.openapi.util.registry.Registry
 import com.intellij.openapi.util.text.HtmlChunk
 import com.intellij.openapi.wm.IdeGlassPaneUtil
 import com.intellij.openapi.wm.impl.IdeFrameImpl
+import com.intellij.openapi.workspace.workspace
 import com.intellij.ui.ClientProperty
 import com.intellij.ui.ColorUtil
 import com.intellij.ui.ComponentUtil
@@ -159,7 +160,7 @@ abstract class ProjectTabsComponent(
     private fun getDockManager(): DockManagerImpl {
       dockManager?.let { return it }
       val project = ProjectManager.getInstance().defaultProject
-      return DockManagerImpl(project, (project as ComponentManagerEx).getCoroutineScope()).also { dockManager = it }
+      return DockManagerImpl(project.workspace, (project as ComponentManagerEx).getCoroutineScope()).also { dockManager = it }
     }
 
     private fun updateDockContainers(manager: DockManagerImpl) {

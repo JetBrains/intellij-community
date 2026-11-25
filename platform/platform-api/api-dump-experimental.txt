@@ -429,6 +429,8 @@ c:com.intellij.ui.components.fields.ExtendableTextField
 - com.intellij.ui.components.fields.ExtendableTextComponent
 - *:addBrowseExtension(java.lang.Runnable,com.intellij.openapi.Disposable):com.intellij.ui.components.fields.ExtendableTextField
 - *:addBrowseExtension(java.lang.Runnable,com.intellij.openapi.Disposable,Z):com.intellij.ui.components.fields.ExtendableTextField
+a:com.intellij.ui.docking.DockManager
+- *s:getInstance(com.intellij.openapi.workspace.Workspace):com.intellij.ui.docking.DockManager
 f:com.intellij.ui.dsl.builder.ButtonKt
 - *sf:whenStateChangedFromUi(com.intellij.ui.dsl.builder.Cell,com.intellij.openapi.Disposable,kotlin.jvm.functions.Function1):com.intellij.ui.dsl.builder.Cell
 - *bs:whenStateChangedFromUi$default(com.intellij.ui.dsl.builder.Cell,com.intellij.openapi.Disposable,kotlin.jvm.functions.Function1,I,java.lang.Object):com.intellij.ui.dsl.builder.Cell

@@ -5,6 +5,10 @@ import com.intellij.ide.impl.OpenProjectTask
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.Presentation
 import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.UiWithModelAccess
+import com.intellij.openapi.components.State
+import com.intellij.openapi.components.service
+import com.intellij.openapi.fileEditor.EditorTabKey
 import com.intellij.openapi.fileEditor.FileEditor
 import com.intellij.openapi.fileEditor.FileEditorManagerKeys
 import com.intellij.openapi.fileEditor.FileEditorPolicy
@@ -18,9 +22,10 @@ import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
 import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
 import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.project.ProjectManager
+import com.intellij.openapi.project.ex.ProjectManagerEx
 import com.intellij.openapi.util.UserDataHolderBase
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.openapi.workspace.workspace
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
@@ -121,16 +126,119 @@ internal class DockManagerWorkspaceTest {
     val tabs = requireNotNull(manager.currentWindow).tabbedPane.editorTabs
     tabs.size = Dimension(1000, 600)
     tabs.doLayout()
-    val label = requireNotNull(tabs.getTabLabel(requireNotNull(tabs.tabs.firstOrNull { it.editorTabKey?.file == file })))
+    val info = requireNotNull(tabs.tabs.firstOrNull { it.editorTabKey?.file == file })
+    val tabKey = requireNotNull(info.editorTabKey)
+    val label = requireNotNull(tabs.getTabLabel(info))
     val point = pointOn(tabs, Point(label.bounds.x + label.bounds.width / 2, label.bounds.y + label.bounds.height / 2))
     val container = manager.dockContainer as DockableEditorTabbedContainer
 
-    val otherProject = ProjectManager.getInstance().defaultProject
-    assertThat(container.getContentResponse(dockableEditor(file, otherProject), point)).isEqualTo(ContentResponse.DENY)
-    assertThat(container.getContentResponse(dockableEditor(file, projectFixture.get()), point)).isEqualTo(ContentResponse.ACCEPT_MOVE)
+    assertThat(container.getContentResponse(dockableEditor(file, tabKey), point)).isEqualTo(ContentResponse.ACCEPT_MOVE)
   }
 
-  private class LoadRecordingFactory : DockContainerFactory.Persistent {
+  @Test
+  fun `the editor container denies a tab of another member`(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+    val setup = twoProjectFixture.get()
+    val hostFile = setup.createFile(setup.hostProject, "a.txt")
+    val memberFile = setup.createFile(setup.memberProject, "b.txt")
+    setup.hostManager.open(EditorOpenRequest(hostFile, EditorTabActivation.SELECT))
+    setup.memberManager.open(EditorOpenRequest(memberFile, EditorTabActivation.SELECT))
+    val tabs = requireNotNull(setup.hostManager.currentWindow).tabbedPane.editorTabs
+    tabs.size = Dimension(1000, 600)
+    tabs.doLayout()
+    val info = requireNotNull(tabs.tabs.firstOrNull { it.editorTabKey?.file == hostFile })
+    val hostKey = requireNotNull(info.editorTabKey)
+    val memberTabs = requireNotNull(setup.memberManager.currentWindow).tabbedPane.editorTabs
+    val memberKey = requireNotNull(memberTabs.tabs.firstOrNull { it.editorTabKey?.file == memberFile }?.editorTabKey)
+    val label = requireNotNull(tabs.getTabLabel(info))
+    val point = pointOn(tabs, Point(label.bounds.x + label.bounds.width / 2, label.bounds.y + label.bounds.height / 2))
+    val container = setup.hostManager.dockContainer as DockableEditorTabbedContainer
+
+    // the same point takes a tab of the host, so only the project of the member tab denies it
+    assertThat(container.getContentResponse(dockableEditor(hostFile, hostKey), point)).isEqualTo(ContentResponse.ACCEPT_MOVE)
+    assertThat(container.getContentResponse(dockableEditor(memberFile, memberKey), point)).isEqualTo(ContentResponse.DENY)
+  }
+
+  @Test
+  fun `the close of a member removes the factory of the member`(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+    val setup = twoProjectFixture.get()
+    val dockManager = DockManager.getInstance(setup.workspace) as DockManagerImpl
+    val memberFactory = LoadRecordingFactory(setup.memberProject)
+    dockManager.register(LoadRecordingFactory.TYPE, memberFactory, setup.memberProject)
+
+    ProjectManagerEx.getInstanceEx().forceCloseProjectAsync(setup.memberProject, save = false)
+    dockManager.restoreWindowsOf(setup.hostProject, Element("state").addContent(recordingWindow(id = "8", name = "own")), false)
+
+    // the type has no factory, so the restore skips the window
+    assertThat(memberFactory.loadedNames).isEmpty()
+  }
+
+  // A restored window needs the frame of the project, and this fixture has none. So the factory stops the restore at its first load
+  @Test
+  fun `the close of a member gives the type back to the factory of the host`(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+    val setup = twoProjectFixture.get()
+    val dockManager = DockManager.getInstance(setup.workspace) as DockManagerImpl
+    val hostFactory = LoadRecordingFactory(setup.hostProject)
+    dockManager.register(LoadRecordingFactory.TYPE, hostFactory, setup.hostProject)
+    val memberFactory = LoadRecordingFactory(setup.memberProject)
+    dockManager.register(LoadRecordingFactory.TYPE, memberFactory, setup.memberProject)
+
+    ProjectManagerEx.getInstanceEx().forceCloseProjectAsync(setup.memberProject, save = false)
+    val state = Element("state").addContent(recordingWindow(id = "8", name = "own"))
+    val error = runCatching { dockManager.restoreWindowsOf(setup.hostProject, state, false) }.exceptionOrNull()
+
+    assertThat(error).isInstanceOf(StopRestoreException::class.java)
+    assertThat(hostFactory.loadedNames).containsExactly("own")
+    assertThat(memberFactory.loadedNames).isEmpty()
+  }
+
+  @Test
+  fun `a member query gives only the registered containers of the member`(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+    val setup = twoProjectFixture.get()
+    val dockManager = DockManager.getInstance(setup.workspace) as DockManagerImpl
+    val hostContainer = LabelContainer("host")
+    val memberContainer = LabelContainer("member")
+    registerDockContainer(setup.hostProject, hostContainer, disposable)
+    registerDockContainer(setup.memberProject, memberContainer, disposable)
+
+    assertThat(dockManager.containers).contains(hostContainer, memberContainer)
+    assertThat(dockManager.containersOf(setup.hostProject)).contains(hostContainer).doesNotContain(memberContainer)
+    assertThat(dockManager.containersOf(setup.memberProject)).contains(memberContainer).doesNotContain(hostContainer)
+    assertThat(dockManager.getContainerFor(setup.hostProject, memberContainer.containerComponent) { true }).isNull()
+    assertThat(dockManager.getContainerFor(setup.memberProject, memberContainer.containerComponent) { true }).isSameAs(memberContainer)
+  }
+
+  @Test
+  fun `the dock manager is a workspace service`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    managerFixture.get()
+    val project = projectFixture.get()
+
+    assertThat(DockManager.getInstance(project)).isSameAs(project.workspace.service<DockManager>())
+  }
+
+  @Test
+  fun `the state has the workspace name`() {
+    assertThat(DockManagerImpl::class.java.getAnnotation(State::class.java).name).isEqualTo("WorkspaceDockManager")
+  }
+
+  @Test
+  fun `the view has the containers of the project`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val manager = managerFixture.get()
+    val project = projectFixture.get()
+    val file = LightVirtualFile("view.txt", "text")
+    FileEditorProviderBean.EP_NAME.point.registerExtension(FileEditorProviderBean(LabelEditorProvider(file)), disposable)
+    manager.openFileInNewWindow(file)
+    try {
+      val viewContainers = requireNotNull(dockManagerIfCreated(project)).containers
+      assertThat(viewContainers).hasSizeGreaterThan(1)
+      assertThat(viewContainers).containsExactlyInAnyOrderElementsOf(DockManager.getInstance(project).containers)
+    }
+    finally {
+      manager.closeFile(file)
+    }
+  }
+
+  /** Records each load. It holds [project], as the factory of a tool window of a project does. */
+  private class LoadRecordingFactory(val project: Project? = null) : DockContainerFactory.Persistent {
     companion object {
       const val TYPE: String = "dock-workspace-test-recording"
     }
@@ -212,9 +320,9 @@ private fun recordingWindow(id: String, name: String): Element {
     .addContent(Element("content").setAttribute("type", "dock-workspace-test-recording").setAttribute("name", name))
 }
 
-private fun dockableEditor(file: VirtualFile, project: Project): DockableEditor {
+private fun dockableEditor(file: VirtualFile, tabKey: EditorTabKey): DockableEditor {
   return DockableEditor(img = null, file = file, presentation = Presentation(file.name), preferredSize = Dimension(),
-                        isPinned = false, isSingletonEditorInWindow = false, project = project)
+                        isPinned = false, isSingletonEditorInWindow = false, tabKey = tabKey)
 }
 
 /**
