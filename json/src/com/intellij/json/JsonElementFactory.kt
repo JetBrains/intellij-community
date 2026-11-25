@@ -55,7 +55,7 @@ object JsonElementFactory {
     else -> JsonTokenType(name)
   }
 
-  private val LAZY_OBJECT: IElementType = lazyElementType(
+  private val LAZY_OBJECT: IElementType = JsonLazyContainerElementType(
     name = "OBJECT",
     createNode = { JsonLazyObjectImpl(it) },
     open = JsonSyntaxElementTypes.L_CURLY,
@@ -63,7 +63,7 @@ object JsonElementFactory {
     parseContents = { builder, deepLevel -> parseObject(builder, deepLevel) },
   )
 
-  private val LAZY_ARRAY: IElementType = lazyElementType(
+  private val LAZY_ARRAY: IElementType = JsonLazyContainerElementType(
     name = "ARRAY",
     createNode = { JsonLazyArrayImpl(it) },
     open = JsonSyntaxElementTypes.L_BRACKET,
@@ -74,21 +74,21 @@ object JsonElementFactory {
   private val OBJECT: IElementType = JsonElementType("OBJECT")
   private val ARRAY: IElementType = JsonElementType("ARRAY")
 
-  private inline fun lazyElementType(
+  private class JsonLazyContainerElementType(
     name: String,
-    crossinline createNode: (CharSequence?) -> ASTNode,
-    open: SyntaxElementType,
-    crossinline isReparseable: (TokenList, CancellationProvider) -> Boolean,
-    crossinline parseContents: (SyntaxTreeBuilder, Int) -> ProductionResult,
-  ): IElementType = object : IReparseableElementType(name, JsonLanguage.INSTANCE) {
-    override fun createNode(text: CharSequence?): ASTNode = createNode(text)
+    private val createNode: (CharSequence?) -> ASTNode,
+    private val open: SyntaxElementType,
+    private val isReparseable: (TokenList, CancellationProvider) -> Boolean,
+    private val parseContents: (SyntaxTreeBuilder, Int) -> ProductionResult,
+  ) : IReparseableElementType(name, JsonLanguage.INSTANCE) {
+    override fun createNode(text: CharSequence?): ASTNode = createNode.invoke(text)
 
     /** Checks the new text and the old text of [currentNode]. */
     override fun isReparseable(currentNode: ASTNode, newText: CharSequence, fileLanguage: Language, project: Project): Boolean {
       val lexer = findLexer(jsonDialectOf(currentNode.psi, fileLanguage))
       val cancellationProvider = CancellationProvider { ProgressManager.checkCanceled() }
       val logger = thisLogger().asSyntaxLogger()
-      return isReparseable(performLexing(newText, lexer, cancellationProvider, logger), cancellationProvider) &&
+      return isReparseable.invoke(performLexing(newText, lexer, cancellationProvider, logger), cancellationProvider) &&
              isOldTextBlock(currentNode, JsonBlockChecker(open, cancellationProvider), lexer, cancellationProvider, logger)
     }
 
@@ -101,7 +101,7 @@ object JsonElementFactory {
       val builder = syntaxBuilder.getSyntaxTreeBuilder()
       val deepLevel = chameleon.parents(false).count()
       return registerParse(builder, language) {
-        parseContents(builder, deepLevel)
+        parseContents.invoke(builder, deepLevel)
         syntaxBuilder.getTreeBuilt().getFirstChildNode()
       }
     }
