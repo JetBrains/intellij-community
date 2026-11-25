@@ -20,7 +20,6 @@ import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx
 import com.intellij.openapi.fileEditor.impl.EditorWindow
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
 import com.intellij.openapi.fileEditor.impl.FileEditorOpenOptions
-import com.intellij.openapi.fileEditor.impl.FileEditorSplitCopy
 import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
@@ -90,14 +89,12 @@ class OpenInRightSplitAction : AnAction(), DumbAware, ActionRemoteBehaviorSpecif
     private fun getVirtualFile(e: AnActionEvent): VirtualFile? = e.getData(CommonDataKeys.VIRTUAL_FILE)
 
     /**
-     * A file with [com.intellij.openapi.fileEditor.FileEditorManagerKeys.FORBID_TAB_SPLIT] can be open in one editor window only.
-     * It can open in the right split while it is closed.
-     * An open file can open in the right split only if a [FileEditorSplitCopy] provider creates its split copy.
+     * Returns `true` if the right split can show [file] or its split copy.
+     * @see FileEditorManagerImpl.canOpenInSplit
      */
     @Internal
     fun canOpenInRightSplit(project: Project, file: VirtualFile): Boolean {
-      return FileEditorManagerImpl.isRightSplitAvailable(FileEditorManagerEx.getInstanceEx(project), file) ||
-             FileEditorSplitCopy.isSplitAvailable(project, file)
+      return FileEditorManagerImpl.canOpenInSplit(FileEditorManagerEx.getInstanceEx(project), file, allowSplitCopy = true)
     }
 
     /**

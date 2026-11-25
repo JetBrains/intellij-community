@@ -547,12 +547,21 @@ open class FileEditorManagerImpl(
     fun forbidSplitFor(file: VirtualFile): Boolean = file.getUserData(FileEditorManagerKeys.FORBID_TAB_SPLIT) == true
 
     /**
-     * A file with [FileEditorManagerKeys.FORBID_TAB_SPLIT] has one editor.
-     * The right split is not available for such a file while it is open.
+     * Returns `true` if [file] can be opened in another editor group, either directly or as a split copy.
+     *
+     * A file marked with [FileEditorManagerKeys.FORBID_TAB_SPLIT] can be open in only one editor group at a time.
+     * If the file is already open, another group can show only a split copy.
+     *
+     * @param manager the file editor manager
+     * @param file the file to open in a new editor group
+     * @param allowSplitCopy `true` if the caller supports opening a split copy via [FileEditorSplitCopy.open]
      */
     @ApiStatus.Internal
     @JvmStatic
-    fun isRightSplitAvailable(manager: FileEditorManager, file: VirtualFile): Boolean = !forbidSplitFor(file) || !manager.isFileOpen(file)
+    fun canOpenInSplit(manager: FileEditorManager, file: VirtualFile, allowSplitCopy: Boolean): Boolean {
+      if (!forbidSplitFor(file) || !manager.isFileOpen(file)) return true
+      return allowSplitCopy && FileEditorSplitCopy.canCreate(manager.project, file)
+    }
 
     internal fun getOriginalFile(file: VirtualFile): VirtualFile {
       return BackedVirtualFile.getOriginFileIfBacked(if (file is VirtualFileWindow) file.delegate else file)
@@ -1441,7 +1450,7 @@ open class FileEditorManagerImpl(
     file: VirtualFile,
     options: FileEditorOpenOptions,
   ): FileEditorComposite? {
-    if (!isRightSplitAvailable(this, file)) {
+    if (!canOpenInSplit(this, file, allowSplitCopy = false)) {
       // the file has one editor, so the right split shows its copy
       openSplitCopyInRightSplit(file, options)?.let {
         return it

@@ -19,18 +19,19 @@ private val LOG = logger<FileEditorSplitCopy>()
  * the platform opens the split copy in the new editor group instead. The split actions of the editor tab and
  * the navigation in a right split use this object to open the copy.
  * Only a tool window editor tab has a split copy, see [ToolWindowEditorTabService.createSplitCopy].
+ * @see FileEditorManagerImpl.canOpenInSplit
  */
 @ApiStatus.Internal
 object FileEditorSplitCopy {
   /**
-   * Returns `true` if a new editor group can show [file]: the file allows a split, or the file has a split copy.
+   * Returns `true` if [file] supports creating a split copy.
+   * This does not guarantee that [open] will succeed.
    * If the check throws, this method logs the exception and returns `false`.
    *
    * This method can be called on any thread.
    */
   @JvmStatic
-  fun isSplitAvailable(project: Project, file: VirtualFile): Boolean {
-    if (!FileEditorManagerImpl.forbidSplitFor(file)) return true
+  fun canCreate(project: Project, file: VirtualFile): Boolean {
     val service = ToolWindowEditorTabService.getInstanceOrNull() ?: return false
     try {
       return service.canCreateSplitCopy(project, file)
@@ -45,8 +46,7 @@ object FileEditorSplitCopy {
   /**
    * Creates the split copy of [file] and calls [openCopy] with the copy.
    *
-   * Returns `null` if [file] allows a split, because the split shows the file itself,
-   * and also if [file] has no split copy. Otherwise, returns the result of [openCopy].
+   * Returns `null` if a split copy cannot be created. Otherwise, returns the result of [openCopy].
    * If the creation of the copy throws, this method logs the exception and returns `null`.
    *
    * The editor that shows the copy owns it and releases it on close.
@@ -55,9 +55,8 @@ object FileEditorSplitCopy {
   @JvmStatic
   @RequiresEdt
   fun <T> open(project: Project, file: VirtualFile, openCopy: (copy: VirtualFile) -> T): T? {
-    if (!FileEditorManagerImpl.forbidSplitFor(file)) return null
     val service = ToolWindowEditorTabService.getInstanceOrNull() ?: return null
-    if (!isSplitAvailable(project, file)) return null
+    if (!canCreate(project, file)) return null
     val copy = try {
       service.createSplitCopy(project, file)
     }

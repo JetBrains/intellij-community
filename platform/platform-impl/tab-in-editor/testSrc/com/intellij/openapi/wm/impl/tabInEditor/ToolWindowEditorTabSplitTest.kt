@@ -329,15 +329,18 @@ class ToolWindowEditorTabSplitTest {
     }
 
   @Test
-  fun `a split is available for a plain file and for a tab whose support creates split content`(): Unit =
+  fun `plain files can be split directly and supported tool window tabs can be copied`(): Unit =
     timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
       var splitContent = false
       registerSupport { if (splitContent) createTabContent(displayName = "copy") else null }
       val file = createTabFile(project, toolWindowId).also { tabFiles += it }
+      val plainFile = LightVirtualFile("plain.txt")
 
-      assertThat(FileEditorSplitCopy.isSplitAvailable(project, LightVirtualFile("plain.txt"))).isTrue()
-      assertThat(FileEditorSplitCopy.isSplitAvailable(project, file)).isTrue()
-      assertThat(FileEditorSplitCopy.open(project, LightVirtualFile("plain.txt")) { it }).isNull()
+      assertThat(FileEditorManagerImpl.canOpenInSplit(manager, plainFile, allowSplitCopy = false)).isTrue()
+      assertThat(FileEditorManagerImpl.canOpenInSplit(manager, plainFile, allowSplitCopy = true)).isTrue()
+      assertThat(FileEditorSplitCopy.canCreate(project, plainFile)).isFalse()
+      assertThat(FileEditorSplitCopy.canCreate(project, file)).isTrue()
+      assertThat(FileEditorSplitCopy.open(project, plainFile) { it }).isNull()
       assertThat(FileEditorSplitCopy.open(project, file) { it }).isNull()
 
       splitContent = true
@@ -355,7 +358,7 @@ class ToolWindowEditorTabSplitTest {
       val file = createTabFile(project, toolWindowId).also { tabFiles += it }
 
       val checkError = assertErrorLogged<IllegalStateException> {
-        assertThat(FileEditorSplitCopy.isSplitAvailable(project, file)).isFalse()
+        assertThat(FileEditorSplitCopy.canCreate(project, file)).isFalse()
       }
       assertThat(checkError).hasMessage("check")
       val openCheckError = assertErrorLogged<IllegalStateException> {

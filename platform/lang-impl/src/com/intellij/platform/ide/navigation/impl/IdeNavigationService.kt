@@ -232,7 +232,7 @@ private suspend fun navigate(project: Project, requests: Collection<NavigationRe
  * Every later splittable file of the same batch opens in the window of that split.
  * The batch skips a file without an available right split when it has a splittable file.
  *
- * An open file with one editor is splittable if a [FileEditorSplitCopy] provider creates its split copy.
+ * An open file with one editor is splittable if [FileEditorSplitCopy.canCreate] returns true.
  * Only the request that opens the split opens the copy. After that, the batch skips such a file.
  *
  * @param hasSplittableFile whether the batch contains a file that can open in the split
@@ -242,10 +242,10 @@ private class RightSplitBatch(val hasSplittableFile: Boolean) {
   var window: EditorWindow? = null
 }
 
-private fun FileEditorManagerEx.canOpenInSplit(project: Project, request: NavigationRequest): Boolean {
+private fun FileEditorManagerEx.canOpenInSplit(request: NavigationRequest): Boolean {
   val file = (request as? SourceNavigationRequest)?.file ?: return false
   val hostFile = (file as? VirtualFileWindow)?.delegate ?: file
-  return FileEditorManagerImpl.isRightSplitAvailable(this, hostFile) || FileEditorSplitCopy.isSplitAvailable(project, hostFile)
+  return FileEditorManagerImpl.canOpenInSplit(this, hostFile, allowSplitCopy = true)
 }
 
 /**
@@ -258,7 +258,7 @@ private suspend fun doNavigate(project: Project, requests: Collection<Navigation
   options as NavigationOptions.Impl
   val rightSplitBatch = if (options.openInRightSplit) {
     val fileEditorManager = project.serviceAsync<FileEditorManager>() as FileEditorManagerEx
-    RightSplitBatch(hasSplittableFile = requests.any { fileEditorManager.canOpenInSplit(project, it) })
+    RightSplitBatch(hasSplittableFile = requests.any { fileEditorManager.canOpenInSplit(it) })
   }
   else {
     null
@@ -492,8 +492,8 @@ private suspend fun openFile(
     originalFile.delegate
   } else originalFile
 
-  val isRightSplitAvailable = FileEditorManagerImpl.isRightSplitAvailable(fileEditorManager, file)
-  val opensSplitCopy = !isRightSplitAvailable && options.openInRightSplit && FileEditorSplitCopy.isSplitAvailable(project, file)
+  val isRightSplitAvailable = FileEditorManagerImpl.canOpenInSplit(fileEditorManager, file, allowSplitCopy = false)
+  val opensSplitCopy = !isRightSplitAvailable && options.openInRightSplit && FileEditorSplitCopy.canCreate(project, file)
   if (!isRightSplitAvailable && !opensSplitCopy && rightSplitBatch?.hasSplittableFile == true) {
     // the file stays in its window, and the split of the other files keeps the selection
     return true

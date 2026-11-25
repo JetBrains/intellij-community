@@ -80,7 +80,7 @@ public abstract class SplitAction extends AnAction implements DumbAware, ActionR
     if (file == null || window == null) {
       return false;
     }
-    if (!closeSource && !FileEditorSplitCopy.isSplitAvailable(window.getManager().getProject(), file)) {
+    if (!closeSource && !FileEditorManagerImpl.canOpenInSplit(window.getManager(), file, /* allowSplitCopy = */ true)) {
       return false;
     }
     int minimum = closeSource ? 2 : 1;
