@@ -970,6 +970,19 @@ public class Py3ResolveTest extends PyResolveTestCase {
     );
   }
 
+  // A partial stub package hides the runtime module that it has a stub for
+  // PY-92668
+  public void testNoRuntimeModuleBesidePartialTypeShedModule() throws IOException {
+    final String path = "resolve/" + getTestName(false);
+    myFixture.configureByFile(path + "/main.py");
+    enableTestDataTypeshedStubsForPackages("pycharm-test-partial-typeshed");
+
+    runWithAdditionalClassEntryInSdkRoots(
+      path + "/lib",
+      () -> assertNull(PyResolveTestCase.findReferenceByMarker(myFixture.getFile()).resolve())
+    );
+  }
+
   // PY-65967
   public void testNoPyInsteadCompleteTypeShed() throws IOException {
     final String path = "resolve/" + getTestName(false);
