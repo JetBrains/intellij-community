@@ -132,12 +132,27 @@ fun CoroutineScope.cancelledWith(disposable: Disposable): CoroutineScope = apply
   job.cancelOnDispose(disposable)
 }
 
+/**
+ * Starts the coroutine with [CoroutineStart.UNDISPATCHED].
+ * The block runs on the calling thread until it suspends for the first time.
+ * Until then, the dispatcher in [context] has no effect.
+ */
+@Deprecated(
+  "The name hides the start mode. Use launch. For UI code that must start in place, use an immediate UI dispatcher. " +
+  "Use an explicit CoroutineStart.UNDISPATCHED only for non-UI code that must start in place.",
+  ReplaceWith("launch(context, CoroutineStart.UNDISPATCHED, block)", "kotlinx.coroutines.launch", "kotlinx.coroutines.CoroutineStart")
+)
 fun CoroutineScope.launchNow(context: CoroutineContext = EmptyCoroutineContext, block: suspend CoroutineScope.() -> Unit): Job =
   launch(context, CoroutineStart.UNDISPATCHED, block)
 
 /**
  * Similar to [launchIn], but starts the collection with [CoroutineStart.UNDISPATCHED] and allows overriding context
  */
+@Deprecated(
+  "The name hides the start mode. Use launchIn. For UI code that must start in place, use an immediate UI dispatcher. " +
+  "Use an explicit CoroutineStart.UNDISPATCHED only for non-UI code that must start in place.",
+  ReplaceWith("scope.launch(context, CoroutineStart.UNDISPATCHED) { collect() }", "kotlinx.coroutines.launch", "kotlinx.coroutines.CoroutineStart")
+)
 fun <T> Flow<T>.launchNowIn(scope: CoroutineScope, context: CoroutineContext = EmptyCoroutineContext): Job =
   scope.launch(context, CoroutineStart.UNDISPATCHED) {
     collect()
