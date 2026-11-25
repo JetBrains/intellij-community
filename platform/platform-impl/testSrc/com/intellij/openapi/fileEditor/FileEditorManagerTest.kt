@@ -1,25 +1,19 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.fileEditor
 
-import com.intellij.ide.IdeBundle
-import com.intellij.ide.IdeEventQueue
 import com.intellij.ide.SelectInContext
 import com.intellij.ide.SelectInTarget
 import com.intellij.ide.actions.OpenInRightSplitAction
 import com.intellij.ide.actions.Switcher
 import com.intellij.ide.dnd.LinuxDragAndDropSupport.uriListFlavor
-import com.intellij.ide.impl.OpenProjectTask
 import com.intellij.ide.projectView.impl.nodes.PsiFileNode
 import com.intellij.ide.ui.UISettings
-import com.intellij.ide.ui.UISettingsState
 import com.intellij.injected.editor.DocumentWindow
 import com.intellij.injected.editor.VirtualFileWindow
 import com.intellij.mock.Mock
 import com.intellij.notebook.editor.BackedVirtualFile
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.DataContext
-import com.intellij.openapi.actionSystem.IdeActions
-import com.intellij.openapi.actionSystem.KeyboardShortcut
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.ModalityState
@@ -31,7 +25,6 @@ import com.intellij.openapi.application.readAction
 import com.intellij.openapi.application.runWriteAction
 import com.intellij.openapi.application.writeIntentReadAction
 import com.intellij.openapi.command.WriteCommandAction
-import com.intellij.openapi.components.ExpandMacroToPathMap
 import com.intellij.openapi.components.service
 import com.intellij.openapi.editor.Document
 import com.intellij.openapi.editor.Editor
@@ -40,29 +33,18 @@ import com.intellij.openapi.editor.FileDropManager
 import com.intellij.openapi.editor.FoldRegion
 import com.intellij.openapi.editor.FoldingModel
 import com.intellij.openapi.extensions.DefaultPluginDescriptor
-import com.intellij.openapi.extensions.ExtensionPointName
-import com.intellij.openapi.extensions.LoadingOrder
 import com.intellij.openapi.extensions.PluginDescriptor
 import com.intellij.openapi.extensions.PluginId
 import com.intellij.openapi.extensions.TechnologyFilter
 import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx
-import com.intellij.openapi.fileEditor.ex.FileEditorProviderManager
 import com.intellij.openapi.fileEditor.ex.FileEditorWithProvider
-import com.intellij.openapi.fileEditor.history.EditorHistoryManager
 import com.intellij.openapi.fileEditor.impl.DefaultPlatformFileEditorProvider
 import com.intellij.openapi.fileEditor.impl.EditorComposite
 import com.intellij.openapi.fileEditor.impl.EditorCompositeModel
-import com.intellij.openapi.fileEditor.impl.EditorCompositeProvider
-import com.intellij.openapi.fileEditor.impl.EditorOpenTracker
-import com.intellij.openapi.fileEditor.impl.EditorSplitterState
-import com.intellij.openapi.fileEditor.impl.EditorTabTitleProvider
 import com.intellij.openapi.fileEditor.impl.EditorWindow
 import com.intellij.openapi.fileEditor.impl.EditorWithProviderComposite
-import com.intellij.openapi.fileEditor.impl.EditorsSplitters
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
 import com.intellij.openapi.fileEditor.impl.FileEditorOpenOptions
-import com.intellij.openapi.fileEditor.impl.FileEditorOpenOptionsHint
-import com.intellij.openapi.fileEditor.impl.FileEditorProviderManagerImpl
 import com.intellij.openapi.fileEditor.impl.blockingWaitForCompositeFileOpen
 import com.intellij.openapi.fileEditor.impl.getOrLoadDocumentUnderProgress
 import com.intellij.openapi.fileEditor.impl.text.AsyncEditorLoader
@@ -72,7 +54,6 @@ import com.intellij.openapi.fileTypes.FileType
 import com.intellij.openapi.fileTypes.PlainTextFileType
 import com.intellij.openapi.fileTypes.UnknownFileType
 import com.intellij.openapi.fileTypes.UserBinaryFileType
-import com.intellij.openapi.keymap.KeymapManager
 import com.intellij.openapi.options.advanced.AdvancedSettings
 import com.intellij.openapi.options.advanced.AdvancedSettingsImpl
 import com.intellij.openapi.progress.ProgressManager
@@ -84,19 +65,14 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.ActionCallback
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.ExpirableRunnable
-import com.intellij.openapi.util.JDOMUtil
-import com.intellij.openapi.util.NlsContexts
 import com.intellij.openapi.util.Pair
 import com.intellij.openapi.util.TextRange
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.util.io.IoTestUtil
-import com.intellij.openapi.util.text.HtmlChunk
-import com.intellij.openapi.vfs.FileIdAdapter
 import com.intellij.openapi.vfs.StandardFileSystems
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.openapi.vfs.VirtualFilePreCloseCheck
-import com.intellij.openapi.vfs.impl.VirtualFilePointerTracker
 import com.intellij.openapi.wm.IdeFocusManager
 import com.intellij.openapi.wm.IdeFrame
 import com.intellij.platform.backend.navigation.NavigationRequest
@@ -104,15 +80,8 @@ import com.intellij.platform.fileEditor.FileEntry
 import com.intellij.platform.ide.navigation.NavigationOptions
 import com.intellij.platform.ide.navigation.NavigationService
 import com.intellij.platform.ide.navigation.RequestedEditor
-import com.intellij.platform.ide.progress.BackgroundTaskOwner
-import com.intellij.platform.ide.progress.TaskCancellation
-import com.intellij.platform.ide.progress.TaskSupport
-import com.intellij.platform.ide.progress.runWithModalProgressBlocking
-import com.intellij.platform.ide.progress.suspender.TaskSuspender
 import com.intellij.platform.util.coroutines.childScope
-import com.intellij.platform.util.progress.createProgressPipe
 import com.intellij.pom.Navigatable
-import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiManager
 import com.intellij.psi.impl.FakePsiElement
@@ -123,18 +92,13 @@ import com.intellij.testFramework.FakeTechnologyFilterBase
 import com.intellij.testFramework.HeavyPlatformTestCase
 import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.LightVirtualFile
-import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.VfsTestUtil
 import com.intellij.testFramework.awaitPendingEditorOpen
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.common.waitUntil
 import com.intellij.testFramework.executeSomeCoroutineTasksAndDispatchAllInvocationEvents
 import com.intellij.testFramework.junit5.RegistryKey
-import com.intellij.testFramework.junit5.SystemProperty
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.junit5.TestDisposable
-import com.intellij.testFramework.junit5.fixture.fileEditorManagerFixture
-import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.intellij.testFramework.registerOrReplaceServiceInstance
 import com.intellij.testFramework.replaceService
@@ -146,28 +110,17 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.future.await
-import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.plus
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import org.assertj.core.api.Assertions.assertThat
-import org.intellij.lang.annotations.Language
-import org.jdom.Element
-import org.jetbrains.jps.model.serialization.PathMacroUtil
-import org.junit.jupiter.api.AfterEach
-import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
 import org.junit.jupiter.params.ParameterizedTest
@@ -175,20 +128,14 @@ import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.MethodSource
 import org.junit.jupiter.params.provider.ValueSource
-import java.awt.AWTEvent
 import java.awt.Component
-import java.awt.EventQueue
 import java.awt.Window
 import java.awt.datatransfer.DataFlavor
 import java.awt.datatransfer.Transferable
-import java.awt.event.InputEvent
-import java.awt.event.KeyEvent
-import java.awt.event.MouseEvent
 import java.beans.PropertyChangeListener
 import java.io.IOException
 import java.nio.file.Path
 import java.util.concurrent.CompletableFuture
-import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
@@ -203,141 +150,7 @@ import com.intellij.util.ui.EDT as EdtUtil
 
 @TestApplication
 @Suppress("DEPRECATION")
-class FileEditorManagerTest {
-  @TestDisposable
-  private lateinit var disposable: Disposable
-  private val providerDisposables = mutableListOf<Disposable>()
-
-  private val projectFixture = projectFixture(
-    openProjectTask = OpenProjectTask {
-      beforeInitTasks += { it.putUserData(FileEditorManagerKeys.ALLOW_IN_LIGHT_PROJECT, true) }
-    },
-    openAfterCreation = true,
-  )
-  private val fileEditorManagerFixture = projectFixture.fileEditorManagerFixture()
-  private val tempDirFixture = tempPathFixture()
-
-  private val project: Project
-    get() = projectFixture.get()
-
-  private val manager: FileEditorManagerImpl
-    get() = fileEditorManagerFixture.get()
-
-  @BeforeEach
-  fun clearEditorStateBeforeTest(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
-    manager.closeAllFiles()
-    EditorHistoryManager.getInstance(project).removeAllFiles()
-    (FileEditorProviderManager.getInstance() as FileEditorProviderManagerImpl).clearSelectedProviders()
-  }
-
-  @AfterEach
-  fun resetUiSettings(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
-    manager.closeAllFiles()
-    EditorOpenTracker.getInstance(project).pendingEditorOpen().join()
-    manager.unsplitAllWindow()
-    EditorHistoryManager.getInstance(project).removeAllFiles()
-    providerDisposables.forEach { Disposer.dispose(it) }
-    providerDisposables.clear()
-    (FileEditorProviderManager.getInstance() as FileEditorProviderManagerImpl).clearSelectedProviders()
-    val template = UISettingsState()
-    val uiSettings = UISettings.getInstance().state
-    uiSettings.editorTabLimit = template.editorTabLimit
-    uiSettings.reuseNotModifiedTabs = template.reuseNotModifiedTabs
-    uiSettings.editorTabPlacement = template.editorTabPlacement
-  }
-
-  @Test
-  @Timeout(30)
-  fun testInitFromBackgroundThread(): Unit = timeoutRunBlocking(context = Dispatchers.Default) {
-    assertThat(EventQueue.isDispatchThread()).isFalse()
-    val fileEditorManager = manager
-    fileEditorManager.loadState(JDOMUtil.load(getXMLText()))
-
-    val (editorComponent, editorState) = fileEditorManager.init()
-    assertThat(editorComponent).isSameAs(fileEditorManager.mainSplitters)
-    assertThat(editorState).isNotNull()
-
-    val (repeatedEditorComponent, consumedEditorState) = fileEditorManager.init()
-    assertThat(repeatedEditorComponent).isSameAs(editorComponent)
-    assertThat(consumedEditorState).isNull()
-  }
-
-  @Test
-  @SystemProperty(propertyKey = "idea.delayed.editor.composite", propertyValue = "true")
-  fun testDelayedEditorStateIsReadBeforeTheEditorsArePublished(): Unit = timeoutRunBlocking {
-    val release = CompletableDeferred<Unit>()
-    val selectedFile = LightVirtualFile("selected.txt", PlainTextFileType.INSTANCE, "text")
-    val delayedFile = LightVirtualFile("delayed.txt", PlainTextFileType.INSTANCE, "text")
-    val provider = object : MockFileEditorProvider(editorTypeId = "delayed", policy = FileEditorPolicy.HIDE_DEFAULT_EDITOR),
-                            AsyncFileEditorProvider {
-      override fun accept(project: Project, file: VirtualFile): Boolean = file === delayedFile
-
-      override suspend fun createFileEditor(
-        project: Project,
-        file: VirtualFile,
-        document: Document?,
-        editorCoroutineScope: CoroutineScope,
-      ): FileEditor {
-        release.await()
-        return createEditor(project, file)
-      }
-
-      override fun readState(sourceElement: Element, project: Project, file: Lazy<VirtualFile?>): FileEditorState {
-        return DelayedEditorState(sourceElement.getAttributeValue("value"))
-      }
-    }
-    registerProvider(provider)
-    val state = createRestoreState(selectedFile, delayedFile) { file ->
-      if (file === delayedFile) """<provider selected="true" editor-type-id="delayed"><state value="saved" /></provider>""" else ""
-    }
-    try {
-      manager.mainSplitters.createTestEditors(state)
-      val composite = withContext(Dispatchers.EDT) {
-        assertThatNotNull(manager.windows.firstNotNullOfOrNull { it.getComposite(delayedFile) })
-      }
-      withContext(Dispatchers.EDT) {
-        assertThat(composite.isAvailable()).isFalse()
-        assertThat(manager.readDelayedEditorState(composite, provider)).isEqualTo(DelayedEditorState("saved"))
-        assertThat(composite.allEditors).isEmpty()
-      }
-
-      release.complete(Unit)
-      composite.waitForAvailable()
-
-      withContext(Dispatchers.EDT) {
-        assertThat(manager.readDelayedEditorState(composite, provider)).describedAs("the state after the editors").isNull()
-      }
-    }
-    finally {
-      release.complete(Unit)
-      withContext(Dispatchers.EDT) {
-        manager.closeFile(delayedFile)
-        manager.closeFile(selectedFile)
-      }
-    }
-  }
-
-  private data class DelayedEditorState(val value: String?) : FileEditorState {
-    override fun canBeMergedWith(otherState: FileEditorState, level: FileEditorStateLevel): Boolean = false
-  }
-
-  /**
-   * Restores [files] as the project open restores a saved editor layout. The first file is the selected tab.
-   * [entryContent] gives the saved provider states of each file.
-   */
-  private fun createRestoreState(vararg files: VirtualFile, entryContent: (VirtualFile) -> String = { "" }): EditorSplitterState {
-    val adapter = FileIdAdapter.getInstance()
-    ApplicationManager.getApplication().replaceService(FileIdAdapter::class.java, object : FileIdAdapter by adapter {
-      override fun getFile(fileEntry: FileEntry, virtualFileManager: VirtualFileManager, project: Project): VirtualFile? {
-        return files.firstOrNull { it.url == fileEntry.url } ?: adapter.getFile(fileEntry, virtualFileManager, project)
-      }
-    }, disposable)
-    val entries = files.mapIndexed { index, file ->
-      """<file current-in-tab="${index == 0}"><entry file="${file.url}">${entryContent(file)}</entry></file>"""
-    }.joinToString("")
-    return EditorSplitterState(JDOMUtil.load("<component><leaf>$entries</leaf></component>"))
-  }
-
+class FileEditorManagerTest : FileEditorManagerTestBase() {
   @ParameterizedTest
   @ValueSource(booleans = [false, true])
   fun testOpeningShowsTabDuringDocumentPreparation(navigate: Boolean): Unit = timeoutRunBlocking {
@@ -684,211 +497,6 @@ class FileEditorManagerTest {
       opening.cancelAndJoin()
       withContext(Dispatchers.EDT) { manager.closeFile(file) }
     }
-  }
-
-  @Test
-  fun testRestoredCharsetReadStartsAfterSkeleton(): Unit = timeoutRunBlocking {
-    val started = CompletableDeferred<Unit>()
-    val release = CountDownLatch(1)
-    val file = object : BinaryLightVirtualFile("charset.txt", PlainTextFileType.INSTANCE, "text".toByteArray()) {
-      override fun isCharsetSet(): Boolean = false
-
-      override fun contentsToByteArray(cacheContent: Boolean): ByteArray {
-        assertThat(ApplicationManager.getApplication().isDispatchThread).isFalse()
-        assertThatNotNull(ProgressManager.getInstance().progressIndicator)
-        started.complete(Unit)
-        awaitWithCheckCanceled { release.await(10, TimeUnit.MILLISECONDS) }
-        ProgressManager.checkCanceled()
-        return super.contentsToByteArray(cacheContent)
-      }
-    }
-    val application = ApplicationManager.getApplication()
-    val adapter = FileIdAdapter.getInstance()
-    application.replaceService(FileIdAdapter::class.java, object : FileIdAdapter by adapter {
-      override fun getFile(fileEntry: FileEntry, virtualFileManager: VirtualFileManager, project: Project): VirtualFile? {
-        return if (fileEntry.url == file.url) file else adapter.getFile(fileEntry, virtualFileManager, project)
-      }
-    }, disposable)
-    val state = EditorSplitterState(JDOMUtil.load("""
-      <component>
-        <leaf>
-          <file current-in-tab="true"><entry file="${file.url}" /></file>
-        </leaf>
-      </component>
-    """))
-    try {
-      manager.mainSplitters.restoreEditors(state)
-      started.await()
-      val composite = withContext(Dispatchers.EDT) {
-        assertThatNotNull(manager.getComposite(file)).also { assertThat(it.isAvailable()).isFalse() }
-      }
-      release.countDown()
-      composite.availableJob.join()
-      withContext(Dispatchers.EDT) {
-        assertThat(manager.isFileOpen(file)).isTrue()
-        assertThat(composite.allEditors).hasSize(1)
-      }
-    }
-    finally {
-      release.countDown()
-      withContext(Dispatchers.EDT) { manager.closeFile(file) }
-    }
-  }
-
-  @ParameterizedTest
-  @ValueSource(booleans = [false, true])
-  @SystemProperty(propertyKey = "idea.delayed.editor.composite", propertyValue = "true")
-  fun testRestoredBackgroundTabPreloadsOnce(cancel: Boolean): Unit = timeoutRunBlocking {
-    val started = CompletableDeferred<Unit>()
-    val stopped = CompletableDeferred<Unit>()
-    val release = CountDownLatch(1)
-    val reads = AtomicInteger()
-    val file = object : BinaryLightVirtualFile("lazy.bin", object : UserBinaryFileType() {}, byteArrayOf(0)) {
-      override fun isCharsetSet(): Boolean = false
-
-      override fun contentsToByteArray(cacheContent: Boolean): ByteArray {
-        assertThat(ApplicationManager.getApplication().isDispatchThread).isFalse()
-        assertThatNotNull(ProgressManager.getInstance().progressIndicator)
-        reads.incrementAndGet()
-        started.complete(Unit)
-        try {
-          awaitWithCheckCanceled { release.await(10, TimeUnit.MILLISECONDS) }
-          ProgressManager.checkCanceled()
-          return super.contentsToByteArray(cacheContent)
-        }
-        finally {
-          stopped.complete(Unit)
-        }
-      }
-    }
-    val selectedFile = LightVirtualFile("selected.txt", PlainTextFileType.INSTANCE, "text")
-    val state = createRestoreState(selectedFile, file)
-    val targetFile = file
-    registerProvider(object : MockFileEditorProvider(policy = FileEditorPolicy.HIDE_DEFAULT_EDITOR), DumbAware {
-      override fun accept(project: Project, file: VirtualFile): Boolean = file === targetFile
-    })
-    EditorTabTitleProvider.EP_NAME.point.registerExtension(object : EditorTabTitleProvider {
-      override fun getEditorTabTitle(project: Project, file: VirtualFile): String? = if (file === targetFile) "Prepared tab" else null
-
-      override fun getEditorTabTooltipHtml(project: Project, virtualFile: VirtualFile): HtmlChunk? =
-        if (virtualFile === targetFile) HtmlChunk.text("Prepared tooltip") else null
-    }, LoadingOrder.FIRST, disposable)
-    val progress = captureFilePreparation(file, expectedVisibleInStatusBar = false)
-    try {
-      manager.mainSplitters.createTestEditors(state)
-      withTimeout(5.seconds) { started.await() }
-      val composite = withContext(Dispatchers.EDT) {
-        val window = manager.windows.single { it.getComposite(file) != null }
-        assertThatNotNull(window.getComposite(file)).also {
-          assertThat(it.isAvailable()).isFalse()
-        }
-      }
-      if (cancel) {
-        withContext(Dispatchers.EDT) { composite.initDeferred.complete(Unit) }
-        withTimeout(5.seconds) { progress.started.await() }.cancel()
-        withTimeout(5.seconds) { stopped.await() }
-        waitUntil { withContext(Dispatchers.EDT) { manager.getComposite(file) == null } }
-        assertThat(composite.isDisposed()).isTrue()
-      }
-      else {
-        release.countDown()
-        waitUntil {
-          withContext(Dispatchers.EDT) {
-            val tab = manager.windows.single { it.getComposite(file) != null }.findCompositeAndTab(file)!!.second
-            tab.text == "Prepared tab" && tab.tooltipHtmlText?.toString()?.contains("Prepared tooltip") == true
-          }
-        }
-        composite.waitForAvailable()
-        assertThat(composite.allEditors).hasSize(1)
-      }
-      assertThat(reads.get()).isEqualTo(1)
-    }
-    finally {
-      release.countDown()
-      withContext(Dispatchers.EDT) {
-        manager.closeFile(file)
-        manager.closeFile(selectedFile)
-      }
-    }
-  }
-
-  @Test
-  fun testFailedRestoreDisposesCompositeAfterScopeCancellation(): Unit = timeoutRunBlocking {
-    val first = LightVirtualFile("first.txt", PlainTextFileType.INSTANCE, "first")
-    val second = LightVirtualFile("second.txt", PlainTextFileType.INSTANCE, "second")
-    val state = createRestoreState(first, second)
-    var created: EditorComposite? = null
-    val disposals = AtomicInteger()
-    ExtensionPointName.create<EditorCompositeProvider>("com.intellij.editorCompositeProvider").point.registerExtension(
-      object : EditorCompositeProvider {
-        override fun createComposite(
-          project: Project,
-          file: VirtualFile,
-          window: EditorWindow,
-          fileEntry: FileEntry?,
-          hint: FileEditorOpenOptionsHint?,
-        ): EditorComposite? {
-          if (file === second) {
-            created = assertThatNotNull(manager.getComposite(first))
-            Disposer.register(created, Disposable { disposals.incrementAndGet() })
-            throw CancellationException("Cancel the restore after the first composite")
-          }
-          return null
-        }
-      }, LoadingOrder.FIRST, disposable,
-    )
-    try {
-      assertFailsWith<CancellationException> { manager.mainSplitters.restoreEditors(state) }
-      assertThat(created).isNotNull()
-      assertThat(disposals.get()).isEqualTo(1)
-      withContext(Dispatchers.EDT) {
-        assertThat(manager.getComposite(first)).isNull()
-        assertThat(manager.getComposite(second)).isNull()
-      }
-    }
-    finally {
-      withContext(NonCancellable + Dispatchers.EDT) {
-        created?.let { Disposer.dispose(it) }
-      }
-    }
-  }
-
-  @Test
-  fun testRestoredCompositeIsMarked(): Unit = timeoutRunBlocking {
-    val selectedFile = LightVirtualFile("selected.txt", PlainTextFileType.INSTANCE, "selected")
-    val other = LightVirtualFile("other.txt", PlainTextFileType.INSTANCE, "other")
-    val opened = LightVirtualFile("opened.txt", PlainTextFileType.INSTANCE, "opened")
-    val state = createRestoreState(selectedFile, other)
-    try {
-      manager.mainSplitters.createTestEditors(state)
-      withContext(Dispatchers.EDT) {
-        assertThat(manager.getComposite(selectedFile)?.isRestoredOnStartup).isTrue()
-      }
-      manager.openFile(file = opened, options = FileEditorOpenOptions())
-      withContext(Dispatchers.EDT) {
-        assertThat(manager.getComposite(opened)?.isRestoredOnStartup).isFalse()
-      }
-    }
-    finally {
-      withContext(Dispatchers.EDT) {
-        manager.closeFile(opened)
-        manager.closeFile(other)
-        manager.closeFile(selectedFile)
-      }
-    }
-  }
-
-  private fun createRestoreState(vararg files: VirtualFile): EditorSplitterState {
-    val adapter = FileIdAdapter.getInstance()
-    ApplicationManager.getApplication().replaceService(FileIdAdapter::class.java, object : FileIdAdapter by adapter {
-      override fun getFile(fileEntry: FileEntry, virtualFileManager: VirtualFileManager, project: Project): VirtualFile? {
-        return files.firstOrNull { it.url == fileEntry.url } ?: adapter.getFile(fileEntry, virtualFileManager, project)
-      }
-    }, disposable)
-    val entries = files.mapIndexed { index, file ->
-      """<file current-in-tab="${index == 0}"><entry file="${file.url}" /></file>"""
-    }.joinToString("")
-    return EditorSplitterState(JDOMUtil.load("<component><leaf>$entries</leaf></component>"))
   }
 
   @Test
@@ -1321,11 +929,6 @@ class FileEditorManagerTest {
     }
   }
 
-  private class PreparationProgress {
-    val started = CompletableDeferred<Job>()
-    val updates = CopyOnWriteArrayList<String?>()
-  }
-
   @Test
   @RegistryKey(key = "hyperlink.ide.decompiler.open.file", value = "true")
   fun testNavigationCancelsWhenTabClosesDuringTargetResolution(): Unit = timeoutRunBlocking {
@@ -1416,47 +1019,6 @@ class FileEditorManagerTest {
     }
   }
 
-  private fun captureFilePreparation(
-    file: VirtualFile,
-    expectedVisibleInStatusBar: Boolean = true,
-    holdProgress: Deferred<Unit>? = null,
-  ): PreparationProgress {
-    val progress = PreparationProgress()
-    val application = ApplicationManager.getApplication()
-    val delegate = application.service<TaskSupport>()
-    application.replaceService(TaskSupport::class.java, object : TaskSupport by delegate {
-      override suspend fun <T> withBackgroundProgressInternal(
-        owner: BackgroundTaskOwner,
-        title: @NlsContexts.ProgressTitle String,
-        cancellation: TaskCancellation,
-        suspender: TaskSuspender?,
-        visibleInStatusBar: Boolean,
-        action: suspend CoroutineScope.() -> T,
-      ): T {
-        if (title != IdeBundle.message("progress.title.preparing.file", file.name)) {
-          return delegate.withBackgroundProgressInternal(owner, title, cancellation, suspender, visibleInStatusBar, action)
-        }
-        assertThat(cancellation).isInstanceOf(TaskCancellation.Cancellable::class.java)
-        assertThat(visibleInStatusBar).isEqualTo(expectedVisibleInStatusBar)
-        return coroutineScope {
-          val pipe = (this + Dispatchers.Unconfined).createProgressPipe()
-          val collector = launch(Dispatchers.Unconfined) {
-            pipe.progressUpdates().collect { progress.updates.add(it.text) }
-          }
-          progress.started.complete(currentCoroutineContext().job)
-          try {
-            holdProgress?.await()
-            pipe.collectProgressUpdates(action)
-          }
-          finally {
-            collector.cancel()
-          }
-        }
-      }
-    }, disposable)
-    return progress
-  }
-
   @Test
   fun `returns no document for a binary file without a decompiler`(): Unit = timeoutRunBlocking {
     val file = object : LightVirtualFile("binary", UnknownFileType.INSTANCE, "binary") {
@@ -1467,130 +1029,6 @@ class FileEditorManagerTest {
     }
 
     assertNull(FileDocumentManager.getInstance().getOrLoadDocumentUnderProgress(file))
-  }
-
-  @Test
-  fun testTabOrder(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
-    openFiles(getXMLText(fooPinned = false))
-    assertOpenFiles("1.txt", "foo.xml", "2.txt", "3.txt")
-
-    manager.closeAllFiles()
-    openFiles(getXMLText())
-    // regardless of pin, we open files in the same order as it was closed
-    assertOpenFiles("1.txt", "foo.xml", "2.txt", "3.txt")
-  }
-
-  @Test
-  fun testTabLimit(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
-    UISettings.getInstance().state.editorTabLimit = 2
-    openFiles(getXMLText())
-    // note that foo.xml is pinned
-    assertOpenFiles("foo.xml", "3.txt")
-  }
-
-  /**
-   * IDEA-309704 Files are closed if tabs exceed the limit
-   */
-  @Test
-  fun testTabLimit2(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
-    manager.closeAllFiles()
-    UISettings.getInstance().state.editorTabLimit = 3
-    openSourceFiles("1.txt", "2.txt", "3.txt", "foo.xml")
-    assertOpenFiles("2.txt", "3.txt", "foo.xml")
-  }
-
-  @Test
-  fun testTabLimitWithJupyterNotebooks(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
-    openSourceFile("test.ipynb")
-    manager.closeAllFiles()
-    openSourceFile("1.txt")
-    UISettings.getInstance().state.editorTabLimit = 1
-    openSourceFile("test.ipynb")
-    assertOpenFiles("test.ipynb")
-  }
-
-  @Test
-  fun testSingleTabLimit(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
-    UISettings.getInstance().state.editorTabLimit = 1
-    openFiles(getXMLText(fooPinned = false))
-    assertOpenFiles("3.txt")
-
-    manager.closeAllFiles()
-
-    openFiles(getXMLText())
-    // note that foo.xml is pinned
-    assertOpenFiles("foo.xml")
-    manager.openFile(getSourceFile("3.txt"), null, FileEditorOpenOptions().withRequestFocus())
-    // the limit is still 1, but a pinned flag prevents closing the tab, and the actual tab number may exceed the limit
-    assertOpenFiles("foo.xml", "3.txt")
-
-    manager.closeAllFiles()
-
-    openSourceFiles("3.txt", "foo.xml")
-    assertOpenFiles("foo.xml")
-    callTrimToSize()
-    assertOpenFiles("foo.xml")
-  }
-
-  @Test
-  fun testReuseNotModifiedTabs(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
-    val uiSettings = UISettings.getInstance().state
-    uiSettings.editorTabLimit = 2
-    uiSettings.reuseNotModifiedTabs = false
-
-    openSourceFiles("3.txt", "foo.xml")
-    assertOpenFiles("3.txt", "foo.xml")
-    uiSettings.editorTabLimit = 1
-    callTrimToSize()
-    assertOpenFiles("foo.xml")
-    uiSettings.editorTabLimit = 2
-
-    manager.closeAllFiles()
-
-    uiSettings.reuseNotModifiedTabs = true
-    openSourceFile("3.txt")
-    assertOpenFiles("3.txt")
-    openSourceFile("foo.xml")
-    assertOpenFiles("foo.xml")
-  }
-
-  @Test
-  fun testTextEditorIsNotModifiedAfterSave(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
-    val io = tempDirFixture.get().resolve("saved.txt")
-    io.write("text")
-    val file = assertThatNotNull(VirtualFileManager.getInstance().refreshAndFindFileByNioPath(io), "Can't find $io")
-    val textEditor = assertThatIsInstanceOf<TextEditor>(manager.openFile(file, false).single())
-    EditorTestUtil.waitForLoading(textEditor.editor)
-    val document = textEditor.editor.document
-    writeIntentReadAction {
-      WriteCommandAction.runWriteCommandAction(project) { document.insertString(0, "new ") }
-    }
-    executeSomeCoroutineTasksAndDispatchAllInvocationEvents(project)
-    assertThat(textEditor.isModified).isTrue()
-
-    val saved = CompletableDeferred<Unit>()
-    val listener = PropertyChangeListener { event ->
-      if (event.propertyName == FileEditor.getPropModified() && event.oldValue == true && event.newValue == false) {
-        saved.complete(Unit)
-      }
-    }
-    textEditor.addPropertyChangeListener(listener)
-    try {
-      writeIntentReadAction {
-        FileDocumentManager.getInstance().saveDocument(document)
-      }
-      saved.await()
-      assertThat(textEditor.isModified).isFalse()
-    }
-    finally {
-      textEditor.removePropertyChangeListener(listener)
-    }
-  }
-
-  private fun callTrimToSize() {
-    for (each: EditorsSplitters in manager.getAllSplitters()) {
-      each.trimToSize()
-    }
   }
 
   @Test
@@ -1630,24 +1068,6 @@ class FileEditorManagerTest {
 
     openSourceFile("2.txt")
     assertThat(selectedEditorName(file)).isEqualTo(MockFileEditorProvider.DEFAULT_FILE_EDITOR_NAME)
-  }
-
-  @Test
-  fun testStaleSelectionNotificationDoesNotReturnClosedFileToHistory(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
-    val file = openSourceFile("1.txt", focusEditor = false)
-    val staleEditor = staleEditorWithProvider(file)
-    val history = EditorHistoryManager.getInstance(project)
-
-    manager.closeFile(file)
-    assertThat(manager.isFileOpen(file)).isFalse()
-    history.removeAllFiles()
-    assertThat(history.fileList).isEmpty()
-
-    // no entry created should own a pointer nobody could dispose anymore
-    val pointerTracker = VirtualFilePointerTracker()
-    publishSelectionChangedFrom(staleEditor)
-    pointerTracker.assertPointersAreDisposed()
-    assertThat(history.fileList).isEmpty()
   }
 
   @Test
@@ -1739,49 +1159,6 @@ class FileEditorManagerTest {
 
     assertThat(checked).isFalse()
     assertOpenFiles()
-  }
-
-  @Test
-  fun testShiftClickOnTabRunsPreCloseCheck(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
-    val file = openSourceFile("1.txt")
-    val window = currentWindow()
-    var checkedFile: VirtualFile? = null
-    registerPreCloseCheck(object : VirtualFilePreCloseCheck {
-      override fun canCloseFile(file: VirtualFile): Boolean {
-        checkedFile = file
-        return false
-      }
-    })
-
-    releaseCloseClickOnTab(window, file, InputEvent.SHIFT_DOWN_MASK)
-
-    assertThat(checkedFile).isEqualTo(file)
-    assertOpenFiles("1.txt")
-  }
-
-  @Test
-  fun testAltShiftClickOnTabRunsBatchPreCloseCheck(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
-    openSourceFiles("1.txt", "2.txt", "3.txt")
-    val window = currentWindow()
-    var singleChecks = 0
-    var batchFiles: List<VirtualFile> = emptyList()
-    registerPreCloseCheck(object : VirtualFilePreCloseCheck {
-      override fun canCloseFile(file: VirtualFile): Boolean {
-        singleChecks++
-        return true
-      }
-
-      override fun canCloseFiles(files: Collection<VirtualFile>): Boolean {
-        batchFiles = files.toList()
-        return false
-      }
-    })
-
-    releaseCloseClickOnTab(window, getSourceFile("1.txt"), InputEvent.SHIFT_DOWN_MASK or InputEvent.ALT_DOWN_MASK)
-
-    assertThat(singleChecks).isZero()
-    assertThat(batchFiles.map { it.name }).containsExactlyInAnyOrder("2.txt", "3.txt")
-    assertOpenFiles("1.txt", "2.txt", "3.txt")
   }
 
   @Test
@@ -3225,35 +2602,6 @@ class FileEditorManagerTest {
     }
   }
 
-  /**
-   * An editor a deferred selection notification can still reference after the file has been closed:
-   * unlike a real text editor, [Mock.MyFileEditor] never becomes invalid.
-   */
-  private fun staleEditorWithProvider(file: VirtualFile): FileEditorWithProvider {
-    val provider = MockFileEditorProvider()
-    return FileEditorWithProvider(fileEditor = provider.createEditor(project, file), provider = provider)
-  }
-
-  private fun publishSelectionChangedFrom(oldEditorWithProvider: FileEditorWithProvider) {
-    // the history update is postponed until all documents are committed, so commit first to get the notification handled synchronously
-    PsiDocumentManager.getInstance(project).commitAllDocuments()
-    project.messageBus.syncPublisher(FileEditorManagerListener.FILE_EDITOR_MANAGER).selectionChanged(
-      FileEditorManagerEvent(manager = manager, oldEditorWithProvider = oldEditorWithProvider, newEditorWithProvider = null)
-    )
-  }
-
-  /** Registers [provider] as an extension; [module] is the module that declares it, see [TechnologyFilter.isApplicable]. */
-  private fun registerProvider(provider: FileEditorProvider, module: PluginDescriptor? = null) {
-    val providerDisposable = Disposer.newDisposable()
-    Disposer.register(disposable, providerDisposable)
-    providerDisposables.add(providerDisposable)
-    val bean = FileEditorProviderBean(provider)
-    if (module != null) {
-      bean.pluginDescriptor = module
-    }
-    FileEditorProviderBean.EP_NAME.point.registerExtension(bean, providerDisposable)
-  }
-
   /** Registers the only editor provider of [file]. It completes [started], then waits for [proceed] before it creates the editor. */
   private fun registerGatedProvider(file: VirtualFile, started: CompletableDeferred<Unit>, proceed: CompletableDeferred<Unit>) {
     registerProvider(object : MockFileEditorProvider(policy = FileEditorPolicy.HIDE_DEFAULT_EDITOR), AsyncFileEditorProvider {
@@ -3279,38 +2627,8 @@ class FileEditorManagerTest {
     return filter
   }
 
-  private fun registerPreCloseCheck(check: VirtualFilePreCloseCheck) {
-    VirtualFilePreCloseCheck.EP_NAME.point.registerExtension(check, disposable)
-  }
-
-  private fun releaseCloseClickOnTab(window: EditorWindow, file: VirtualFile, modifiers: Int) {
-    val editorTabs = window.tabbedPane.editorTabs
-    editorTabs.setBounds(0, 0, 1000, 500)
-    editorTabs.doLayout()
-    val label = editorTabs.getTabLabel(editorTabs.findInfo(file as Any)!!)!!
-    val event = MouseEvent(label, MouseEvent.MOUSE_RELEASED, System.currentTimeMillis(), modifiers,
-                           label.width / 2, label.height / 2, 1, false, MouseEvent.BUTTON1)
-    label.dispatchEvent(event)
-  }
-
-  private fun getSourceFile(name: String): VirtualFile = getFile("/src/$name")
-
-  private fun openSourceFile(name: String, focusEditor: Boolean = true): VirtualFile {
-    val file = getSourceFile(name)
-    manager.openFile(file, focusEditor)
-    return file
-  }
-
-  private fun openSourceFiles(vararg names: String) {
-    names.forEach { openSourceFile(it) }
-  }
-
   private fun selectedEditorName(file: VirtualFile): String {
     return assertThatNotNull(manager.getSelectedEditor(file)).name
-  }
-
-  private fun currentWindow(fileEditorManager: FileEditorManagerEx = manager): EditorWindow {
-    return assertThatNotNull(fileEditorManager.currentWindow)
   }
 
   private fun nextWindow(window: EditorWindow, fileEditorManager: FileEditorManagerEx = manager): EditorWindow {
@@ -3355,46 +2673,15 @@ class FileEditorManagerTest {
     return editor
   }
 
-  private fun getFile(path: String): VirtualFile {
-    val fullPath = testDataPath + path
-    return assertThatNotNull(StandardFileSystems.local().refreshAndFindFileByPath(fullPath), "Can't find $fullPath")
-  }
-
   private fun createTempFooBar(): VirtualFile {
     val io = Path.of(FileUtil.getTempDirectory(), "/src/foo.bar")
     io.write(byteArrayOf(1, 0, 2, 3))
     return assertThatNotNull(VirtualFileManager.getInstance().refreshAndFindFileByNioPath(io), "Can't find $io")
   }
 
-  private fun openFiles(femSerialisedText: String) {
-    val rootElement = JDOMUtil.load(femSerialisedText)
-    val map = ExpandMacroToPathMap()
-    map.addMacroExpand(PathMacroUtil.PROJECT_DIR_MACRO_NAME, testDataPath)
-    map.substitute(rootElement, true, true)
-    runWithModalProgressBlocking(project, "") {
-      manager.mainSplitters.restoreEditors(EditorSplitterState(rootElement))
-      manager.mainSplitters.windows().flatMap { it.composites() }.forEach {
-        it.waitForAvailable()
-      }
-    }
-    executeSomeCoroutineTasksAndDispatchAllInvocationEvents(project)
-  }
-
-  private fun assertOpenFiles(vararg fileNames: String) {
-    val names = manager.splitters.getAllComposites().map { it.file.name }
-    assertThat(names).containsExactly(*fileNames)
-  }
-
   private fun assertOpenedFileEditorsNames(file: VirtualFile, vararg allNames: String) {
     val editors = manager.getEditors(file)
     assertThat(editors.map { it.name }).containsExactlyInAnyOrder(*allNames)
-  }
-
-  private fun <T : Any> assertThatNotNull(actual: T?, description: String? = null): T {
-    val assertion = assertThat(actual)
-    description?.let { assertion.describedAs(it) }
-    assertion.isNotNull()
-    return actual!!
   }
 
   private inline fun <reified T : Any> assertThatIsInstanceOf(actual: Any?): T {
@@ -3485,114 +2772,12 @@ class FileEditorManagerTest {
   }
 
   companion object {
-    private val projectDirMacro: String = '$' + PathMacroUtil.PROJECT_DIR_MACRO_NAME + '$'
-
-    private val testDataPath: String
-      get() = PlatformTestUtil.getPlatformTestDataPath() + "fileEditorManager"
-
     @JvmStatic
     fun activeSplitterNavigationCases(): List<Arguments> = listOf(
       Arguments.of("default behavior reuses existing splitter", true, false, 1),
       Arguments.of("disabled inactive-splitter setting opens in active splitter", false, false, 2),
       Arguments.of("use current window still opens in active splitter", false, true, 2),
     )
-
-    @Language("XML")
-    private fun getXMLText(fooPinned: Boolean = true): String = """
-      <component name="FileEditorManager">
-          <leaf>
-            <file pinned="false" current="false" current-in-tab="false">
-              <entry file="file://$projectDirMacro/src/1.txt">
-                <provider selected="true" editor-type-id="text-editor">
-                  <state line="0" column="0" selection-start="0" selection-end="0" vertical-scroll-proportion="0.0">
-                  </state>
-                </provider>
-              </entry>
-            </file>
-            <file pinned="$fooPinned" current="false" current-in-tab="false">
-              <entry file="file://$projectDirMacro/src/foo.xml">
-                <provider selected="true" editor-type-id="text-editor">
-                  <state line="0" column="0" selection-start="0" selection-end="0" vertical-scroll-proportion="0.0">
-                  </state>
-                </provider>
-              </entry>
-            </file>
-            <file pinned="false" current="true" current-in-tab="true">
-              <entry file="file://$projectDirMacro/src/2.txt">
-                <provider selected="true" editor-type-id="text-editor">
-                  <state line="0" column="0" selection-start="0" selection-end="0" vertical-scroll-proportion="0.0">
-                  </state>
-                </provider>
-              </entry>
-            </file>
-            <file pinned="false" current="false" current-in-tab="false">
-              <entry file="file://$projectDirMacro/src/3.txt">
-                <provider selected="true" editor-type-id="text-editor">
-                  <state line="0" column="0" selection-start="0" selection-end="0" vertical-scroll-proportion="0.0">
-                  </state>
-                </provider>
-              </entry>
-            </file>
-          </leaf>
-        </component>
-      """
-  }
-}
-
-open class MockFileEditorProvider(
-  private val editorTypeId: String = "mock",
-  private val fileEditorName: String = DEFAULT_FILE_EDITOR_NAME,
-  private val policy: FileEditorPolicy = FileEditorPolicy.PLACE_AFTER_DEFAULT_EDITOR,
-) : FileEditorProvider {
-  override fun getEditorTypeId(): String = editorTypeId
-
-  override fun accept(project: Project, file: VirtualFile): Boolean = true
-
-  override fun acceptRequiresReadAction(): Boolean = false
-
-  override fun createEditor(project: Project, file: VirtualFile): FileEditor {
-    return object : Mock.MyFileEditor() {
-      override fun getComponent(): JComponent = JLabel()
-
-      override fun getName(): String = fileEditorName
-
-      override fun getFile(): VirtualFile = file
-    }
-  }
-
-  override fun disposeEditor(editor: FileEditor) {
-  }
-
-  override fun getPolicy(): FileEditorPolicy = policy
-
-  companion object {
-    const val DEFAULT_FILE_EDITOR_NAME: String = "MockEditor"
-  }
-}
-
-internal fun dispatchOpenInRightSplitGesture(disposable: Disposable, action: () -> Unit) {
-  val shortcut = KeymapManager.getInstance().activeKeymap.getShortcuts(IdeActions.ACTION_OPEN_IN_RIGHT_SPLIT)
-    .filterIsInstance<KeyboardShortcut>().firstOrNull()
-  assertThat(shortcut).describedAs("The active keymap must bind Open in Right Split").isNotNull()
-  val keyStroke = shortcut!!.firstKeyStroke
-  val gesture = KeyEvent(JLabel(), KeyEvent.KEY_PRESSED, System.currentTimeMillis(),
-                         keyStroke.modifiers, keyStroke.keyCode, KeyEvent.CHAR_UNDEFINED)
-  val dispatcherDisposable = Disposer.newDisposable(disposable, "open mode gesture")
-  var dispatched = false
-  try {
-    IdeEventQueue.getInstance().addDispatcher(object : IdeEventQueue.NonLockedEventDispatcher {
-      override fun dispatch(e: AWTEvent): Boolean {
-        if (e !== gesture) return false
-        dispatched = true
-        action()
-        return true
-      }
-    }, dispatcherDisposable)
-    IdeEventQueue.getInstance().dispatchEvent(gesture)
-    assertThat(dispatched).isTrue()
-  }
-  finally {
-    Disposer.dispose(dispatcherDisposable)
   }
 }
 

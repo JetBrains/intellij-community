@@ -284,6 +284,12 @@ jvm_library(
         "//platform/syntax/syntax-extensions:extensions",
         "//platform/main/intellij.platform.monolith.main:monolith-main",
         "//community-resources:customization",
+        "//java/plugin",
+        "//xml/plugin",
+        "//java/java-backend:backend",
+        "//java/java-impl:impl",
+        "//platform/structure-view-impl/plugin",
+        "//aether-dependency-resolver/plugin",
     ],
     deps = [
         # do not sort,
@@ -364,6 +370,8 @@ jvm_library(
         "//platform/icons-impl/intellij",
         "//libraries/kotlin/test:libraries-kotlinTest",
         "//platform/platform-tests/testFramework",
+        "//libraries/junit6-params",
+        "//platform/lang-impl",
     ],
 )
 ### auto-generated section `build intellij.platform.ide.impl.tests` end
