@@ -610,10 +610,12 @@ public abstract class PyTypeRenderer extends PyTypeVisitorExt<@NotNull HtmlChunk
   private static @Nullable Pair<@NotNull List<PyLiteralType>, @NotNull List<PyType>> extractLiterals(@NotNull PyUnionType type) {
     final Collection<PyType> members = type.getMembers();
 
-    final List<PyLiteralType> literalTypes = ContainerUtil.filterIsInstance(members, PyLiteralType.class);
+    // The class form of a literal type renders on its own, as `type[Literal[...]]`
+    final List<PyLiteralType> literalTypes =
+      ContainerUtil.filter(ContainerUtil.filterIsInstance(members, PyLiteralType.class), literal -> !literal.isDefinition());
     if (literalTypes.size() < 2) return null;
 
-    final List<PyType> otherTypes = ContainerUtil.filter(members, m -> !(m instanceof PyLiteralType));
+    final List<PyType> otherTypes = ContainerUtil.filter(members, m -> !(m instanceof PyLiteralType literal && !literal.isDefinition()));
 
     return Pair.create(literalTypes, otherTypes);
   }

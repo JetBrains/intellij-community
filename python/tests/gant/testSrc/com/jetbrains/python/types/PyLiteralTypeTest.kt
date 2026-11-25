@@ -1490,6 +1490,24 @@ class PyLiteralTypeTest : PyCodeInsightTestCase() {
   }
 
   @Test
+  @TestFor(issues = ["PY-92769"])
+  fun `union of a literal type and its class form keeps both forms`() = test("""
+    from typing import Literal
+
+    def f(res: Literal[1] | type[Literal[1]]): ...
+    #     └ TYPE Literal[1] | type[Literal[1]]
+    """.trimIndent())
+
+  @Test
+  @TestFor(issues = ["PY-92769"])
+  fun `union of class forms of literal types`() = test("""
+    from typing import Literal
+
+    def f(res: type[Literal[1]] | type[Literal[2]]): ...
+    #     └ TYPE type[Literal[1, 2]]
+    """.trimIndent())
+
+  @Test
   @TestFor(issues = ["PY-92769"], classes = [PyLiteralType::class])
   fun `class form of a literal type is not equal to its instance form`() {
     val file = myFixture.configureByText("a.py", "") as PyFile
