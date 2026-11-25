@@ -145,8 +145,10 @@ public final class DiffDividerDrawUtil {
    * @see DiffDrawUtil#getGutterMarkerPaintRange
    */
   private static MarkerRange getDividerMarkerPaintRange(@NotNull Editor editor, int startLine, int endLine) {
+    if (startLine == endLine) return DiffDrawUtil.getGutterMarkerPaintRange(editor, startLine, endLine);
+
     Pair<@NotNull Interval, @Nullable Interval> pair1 = EditorUtil.logicalLineToYRange(editor, startLine);
-    Pair<@NotNull Interval, @Nullable Interval> pair2 = startLine == endLine ? pair1 : EditorUtil.logicalLineToYRange(editor, endLine - 1);
+    Pair<@NotNull Interval, @Nullable Interval> pair2 = EditorUtil.logicalLineToYRange(editor, endLine - 1);
     int startOffset = pair1.first.intervalStart();
     int endOffset = pair2.first.intervalEnd();
     return new MarkerRange(startOffset, endOffset);
