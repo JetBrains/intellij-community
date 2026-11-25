@@ -99,7 +99,17 @@ public class DiffLog implements DiffTreeChangeBuilder<ASTNode,ASTNode> {
 
   @Override
   public void nodeInserted(@NotNull ASTNode oldParent, @NotNull ASTNode newNode, int pos) {
-    myEntries.add(new InsertEntry(oldParent, newNode, pos));
+    myEntries.add(new InsertEntry(oldParent, newNode, pos, null));
+  }
+
+  /**
+   * Logs an insert of {@code newNode} into {@code oldParent} right after {@code anchor}.
+   * A {@code null} anchor inserts {@code newNode} as the first child.
+   * The anchor must be a child of {@code oldParent} when the entry applies, for example a node of an earlier insert.
+   * Unlike {@link #nodeInserted}, the entry does not walk the children before the position.
+   */
+  public void nodeInsertedAfter(@NotNull ASTNode oldParent, @NotNull ASTNode newNode, @Nullable ASTNode anchor) {
+    myEntries.add(new InsertEntry(oldParent, newNode, -1, anchor));
   }
 
   private static final class ReplaceEntry extends LogEntry {
@@ -184,21 +194,26 @@ public class DiffLog implements DiffTreeChangeBuilder<ASTNode,ASTNode> {
   private static final class InsertEntry extends LogEntry {
     private final @NotNull ASTNode myOldParent;
     private final @NotNull ASTNode myNewNode;
+    /** The index of the new node, or -1 when {@link #myAnchor} gives the position. */
     private final int myPos;
+    private final @Nullable ASTNode myAnchor;
 
-    private InsertEntry(@NotNull ASTNode oldParent, @NotNull ASTNode newNode, int pos) {
-      assert pos>=0 : pos;
+    private InsertEntry(@NotNull ASTNode oldParent, @NotNull ASTNode newNode, int pos, @Nullable ASTNode anchor) {
+      assert pos >= -1 : pos;
       myOldParent = oldParent;
       myNewNode = newNode;
       myPos = pos;
+      myAnchor = anchor;
     }
 
     @Override
     void doActualPsiChange(@NotNull PsiFile psiFile, @NotNull TreeChangeEventImpl changeEvent) {
-      ASTNode anchor = null;
-      ASTNode firstChildNode = myOldParent.getFirstChildNode();
-      for (int i = 0; i < myPos; i++) {
-        anchor = anchor == null ? firstChildNode : anchor.getTreeNext();
+      ASTNode anchor = myAnchor;
+      if (myPos >= 0) {
+        ASTNode firstChildNode = myOldParent.getFirstChildNode();
+        for (int i = 0; i < myPos; i++) {
+          anchor = anchor == null ? firstChildNode : anchor.getTreeNext();
+        }
       }
 
       PsiElement psiParent = myOldParent.getPsi();
