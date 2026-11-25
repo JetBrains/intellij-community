@@ -46,23 +46,12 @@ class AccountSelectorComponentFactory<A : Account>(
     emptyStateTooltip: @Nls String,
     actions: StateFlow<List<Action>> = MutableStateFlow(emptyList()),
   ): JComponent {
+    val defaultAccount = defaultAccountHolder?.account
+    if (selectionState.value == null && defaultAccount != null) {
+      selectionState.value = defaultAccount
+    }
     val comboModel = ComboBoxWithActionsModel<A>().apply {
       bindIn(scope, accountsState, selectionState, actions, Comparator.comparing { it.name })
-
-      val defaultAccount = defaultAccountHolder?.account
-      if (selectedItem == null && defaultAccount != null) {
-        selectedItem = ComboBoxWithActionsModel.Item.Wrapper(defaultAccount)
-      }
-
-      if (size > 0 && selectedItem == null) {
-        for (i in 0 until size) {
-          val item = getElementAt(i)
-          if (item is ComboBoxWithActionsModel.Item.Wrapper) {
-            selectedItem = item
-            break
-          }
-        }
-      }
     }
 
     val label = JLabel().apply {

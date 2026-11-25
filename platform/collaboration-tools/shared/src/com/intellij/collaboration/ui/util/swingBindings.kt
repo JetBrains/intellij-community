@@ -112,9 +112,10 @@ internal fun <T> ComboBoxWithActionsModel<T>.bindIn(
 ) {
   scope.launchNow {
     items.collect {
-      this@bindIn.items = it.sortedWith(sortComparator)
-      if (!it.contains(selectedItem?.wrappee)) {
-        selectedItem = it.firstOrNull()?.let { ComboBoxWithActionsModel.Item.Wrapper(it) }
+      val sortedItems = it.sortedWith(sortComparator)
+      this@bindIn.items = sortedItems
+      if (!sortedItems.contains(selectionState.value)) {
+        selectionState.value = sortedItems.firstOrNull()
       }
     }
   }
@@ -127,9 +128,6 @@ internal fun <T> ComboBoxWithActionsModel<T>.bindIn(
         selectedItem = item?.let { ComboBoxWithActionsModel.Item.Wrapper(it) }
       }
     }
-  }
-  if (selectedItem == null) {
-    selectedItem = selectionState.value?.let { ComboBoxWithActionsModel.Item.Wrapper(it) }
   }
 }
 

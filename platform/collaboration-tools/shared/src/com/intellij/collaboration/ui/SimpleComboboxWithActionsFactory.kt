@@ -31,10 +31,6 @@ class SimpleComboboxWithActionsFactory<T : Any>(
 
     val comboModel = ComboBoxWithActionsModel<T>().apply {
       bindIn(scope, mappingsState, selectionState, actions, sortComparator)
-
-      if (selectedItem == null) {
-        selectFirst()
-      }
     }
 
     return ComboBox(comboModel).apply {
