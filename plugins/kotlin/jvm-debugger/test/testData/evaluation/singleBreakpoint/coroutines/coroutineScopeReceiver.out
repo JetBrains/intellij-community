@@ -3,11 +3,11 @@ Run Java
 Connected to the target VM
 coroutineScopeReceiver.kt:18
 Compile bytecode for text()
-Compile bytecode for kotlinx.coroutines.runBlocking(
+Compile bytecode for kotlinx.coroutines.runBlocking (
     @kotlin.OptIn(kotlin.ExperimentalStdlibApi::class)
     coroutineContext.minusKey(kotlinx.coroutines.CoroutineDispatcher)
 ) {
-    suspendText()
+	suspendText()
 }
 Disconnected from the target VM
 

@@ -1,0 +1,11 @@
+LineBreakpoint created at uintLiteral.kt:7
+Run Java
+Connected to the target VM
+uintLiteral.kt:7
+Compile bytecode for (123u) as Any?
+SET_VALUE i = 123u: error: Type mismatch
+KotlinStackFrame (uintLiteral.kt:7)
+    JavaValue[local] i: int = 1 (uintLiteral.kt:5)
+Disconnected from the target VM
+
+Process finished with exit code 0

@@ -4,9 +4,9 @@ package org.jetbrains.kotlin.idea.debugger.evaluate
 import com.intellij.debugger.engine.ContextUtil
 import com.intellij.debugger.engine.evaluation.EvaluateException
 import com.intellij.openapi.application.ReadAction
-import com.intellij.openapi.application.invokeAndWaitIfNeeded
 import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.diagnostic.Logger
+import com.intellij.openapi.progress.ProgressManager
 import com.intellij.psi.SmartPointerManager
 import com.intellij.psi.SmartPsiElementPointer
 import com.sun.jdi.ObjectReference
@@ -46,7 +46,6 @@ import org.jetbrains.kotlin.idea.debugger.base.util.safeVisibleVariableByName
 import org.jetbrains.kotlin.idea.debugger.core.ClassNameProvider
 import org.jetbrains.kotlin.idea.debugger.evaluate.compilation.CodeFragmentCompilationStats
 import org.jetbrains.kotlin.idea.util.application.attachmentByPsiFile
-import org.jetbrains.kotlin.idea.util.application.executeWriteCommand
 import org.jetbrains.kotlin.idea.util.application.isApplicationInternalMode
 import org.jetbrains.kotlin.idea.util.application.merge
 import org.jetbrains.kotlin.idea.util.renderToStringIfPresent
@@ -97,17 +96,10 @@ internal class KotlinValueClassToStringWrapper(val stats: CodeFragmentCompilatio
     }
 
     private fun replaceExpression(expression: KtExpression, newExpressionText: String) {
-        val newExpression = runReadAction {
-            KtPsiFactory(expression.project).createExpression(newExpressionText)
-        }
-
-        invokeAndWaitIfNeeded {
-            expression.project.executeWriteCommand(
-                KotlinDebuggerEvaluationBundle.message("wrap.expression")
-            ) {
-                expression.replace(newExpression)
-            }
-        }
+        ReadAction.nonBlocking(Callable {
+            val newExpression = KtPsiFactory(expression.project).createExpression(newExpressionText)
+            ProgressManager.getInstance().executeNonCancelableSection { expression.replace(newExpression) }
+        }).executeSynchronously()
     }
 
     private fun extractExpressionWithText(codeFragment: KtCodeFragment): Pair<KtExpression, String>? =
@@ -305,14 +297,11 @@ internal abstract class KotlinRuntimeTypeMemberWrapper(
     }
 
     private fun rewrite(dotQualified: SmartPsiElementPointer<KtDotQualifiedExpression>, newExpressionText: String) {
-        invokeAndWaitIfNeeded {
-            val element = dotQualified.element ?: return@invokeAndWaitIfNeeded
-            element.project.executeWriteCommand(
-                KotlinDebuggerEvaluationBundle.message("wrap.expression")
-            ) {
-                element.replace(KtPsiFactory(element.project).createExpression(newExpressionText))
-            }
-        }
+        ReadAction.nonBlocking(Callable {
+            val element = dotQualified.element ?: return@Callable
+            val newExpression = KtPsiFactory(element.project).createExpression(newExpressionText)
+            ProgressManager.getInstance().executeNonCancelableSection { element.replace(newExpression) }
+        }).executeSynchronously()
     }
 
     // Caller's responsibility to run under a read action.

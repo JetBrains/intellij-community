@@ -69,7 +69,6 @@ import org.jetbrains.eval4j.jdi.asJdiValue
 import org.jetbrains.eval4j.jdi.asValue
 import org.jetbrains.eval4j.jdi.makeInitialFrame
 import org.jetbrains.eval4j.obj
-import org.jetbrains.kotlin.idea.base.util.KotlinPlatformUtils
 import org.jetbrains.kotlin.idea.base.util.caching.ConcurrentFactoryCache
 import org.jetbrains.kotlin.idea.debugger.base.util.evaluate.ExecutionContext
 import org.jetbrains.kotlin.idea.debugger.base.util.safeLocation
@@ -579,9 +578,7 @@ class KotlinEvaluator(val codeFragment: KtCodeFragment, private val sourcePositi
         var LOG_COMPILATIONS: Boolean = false
 
         fun logCompilation(codeFragment: KtCodeFragment) {
-            val needLog = @Suppress("TestOnlyProblems") LOG_COMPILATIONS &&
-                    true != codeFragment.getUserData(KotlinPlatformUtils.suppressCodeFragmentCompilationLogging)
-            if (needLog) {
+            if (@Suppress("TestOnlyProblems") LOG_COMPILATIONS) {
                 LOG.debug("Compile bytecode for ${codeFragment.text}")
             }
         }

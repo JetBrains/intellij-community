@@ -2,41 +2,41 @@ LineBreakpoint created at privateSuspend.kt:45
 Run Java
 Connected to the target VM
 privateSuspend.kt:45
-Compile bytecode for kotlinx.coroutines.runBlocking(
+Compile bytecode for kotlinx.coroutines.runBlocking (
     @kotlin.OptIn(kotlin.ExperimentalStdlibApi::class)
     coroutineContext.minusKey(kotlinx.coroutines.CoroutineDispatcher)
 ) {
-    Obj.privateStringMemberFun()
+	Obj.privateStringMemberFun()
 }
-Compile bytecode for kotlinx.coroutines.runBlocking(
+Compile bytecode for kotlinx.coroutines.runBlocking (
     @kotlin.OptIn(kotlin.ExperimentalStdlibApi::class)
     coroutineContext.minusKey(kotlinx.coroutines.CoroutineDispatcher)
 ) {
-    Obj.privateIntMemberFun()
+	Obj.privateIntMemberFun()
 }
-Compile bytecode for kotlinx.coroutines.runBlocking(
+Compile bytecode for kotlinx.coroutines.runBlocking (
     @kotlin.OptIn(kotlin.ExperimentalStdlibApi::class)
     coroutineContext.minusKey(kotlinx.coroutines.CoroutineDispatcher)
 ) {
-    Obj.privateICMemberFun().x
+	Obj.privateICMemberFun().x
 }
-Compile bytecode for kotlinx.coroutines.runBlocking(
+Compile bytecode for kotlinx.coroutines.runBlocking (
     @kotlin.OptIn(kotlin.ExperimentalStdlibApi::class)
     coroutineContext.minusKey(kotlinx.coroutines.CoroutineDispatcher)
 ) {
-    privateStringTopLevelFun()
+	privateStringTopLevelFun()
 }
-Compile bytecode for kotlinx.coroutines.runBlocking(
+Compile bytecode for kotlinx.coroutines.runBlocking (
     @kotlin.OptIn(kotlin.ExperimentalStdlibApi::class)
     coroutineContext.minusKey(kotlinx.coroutines.CoroutineDispatcher)
 ) {
-    privateIntTopLevelFun()
+	privateIntTopLevelFun()
 }
-Compile bytecode for kotlinx.coroutines.runBlocking(
+Compile bytecode for kotlinx.coroutines.runBlocking (
     @kotlin.OptIn(kotlin.ExperimentalStdlibApi::class)
     coroutineContext.minusKey(kotlinx.coroutines.CoroutineDispatcher)
 ) {
-    privateICClassTopLevelFun().x
+	privateICClassTopLevelFun().x
 }
 Disconnected from the target VM
 

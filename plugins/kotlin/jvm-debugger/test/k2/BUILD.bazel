@@ -123,6 +123,8 @@ jvm_library(
         "//plugins/kotlin/jvm-debugger/test/k2/testFramework",
         "//libraries/junit4",
         "//platform/scratch/plugin",
+        "//java/java-psi-api:psi",
+        "//platform/core-impl",
     ],
 )
 ### auto-generated section `build intellij.kotlin.jvm.debugger.test` end

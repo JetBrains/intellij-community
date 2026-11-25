@@ -3,8 +3,8 @@ Run Java
 Connected to the target VM
 suspendFunctionInClass.kt:26
 Compile bytecode for kotlinx.coroutines.runBlocking {
-    val a = A()
-    a.one() + a.two() + a.three()
+	val a = A()
+a.one() + a.two() + a.three()
 // RESULT: 6: I
 }
 // RESULT: 6: I

@@ -3,7 +3,7 @@ Run Java
 Connected to the target VM
 infixSuspendCall.kt:10
 Compile bytecode for kotlinx.coroutines.runBlocking {
-    "hello " myInfixPlus "world"
+	"hello " myInfixPlus "world"
 }
 Disconnected from the target VM
 

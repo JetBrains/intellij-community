@@ -10,23 +10,23 @@ Compile bytecode for ctx1.foo1()
 Compile bytecode for ctx2.foo2()
 Compile bytecode for ctx1.bar()
 Compile bytecode for ctx2.bar()
-Compile bytecode for kotlinx.coroutines.runBlocking(
+Compile bytecode for kotlinx.coroutines.runBlocking (
     @kotlin.OptIn(kotlin.ExperimentalStdlibApi::class)
     kotlin.coroutines.coroutineContext.minusKey(kotlinx.coroutines.CoroutineDispatcher)
 ) {
-    ctx1Foo()
+	ctx1Foo()
 }
-Compile bytecode for kotlinx.coroutines.runBlocking(
+Compile bytecode for kotlinx.coroutines.runBlocking (
     @kotlin.OptIn(kotlin.ExperimentalStdlibApi::class)
     kotlin.coroutines.coroutineContext.minusKey(kotlinx.coroutines.CoroutineDispatcher)
 ) {
-    ctx2Foo()
+	ctx2Foo()
 }
-Compile bytecode for kotlinx.coroutines.runBlocking(
+Compile bytecode for kotlinx.coroutines.runBlocking (
     @kotlin.OptIn(kotlin.ExperimentalStdlibApi::class)
     kotlin.coroutines.coroutineContext.minusKey(kotlinx.coroutines.CoroutineDispatcher)
 ) {
-    bar()
+	bar()
 }
 KotlinStackFrame (contextParametersInSuspendFunction.kt:44)
     JavaValue[local] ctx1: forTests.Ctx1 = forTests.Ctx1@hashCode (contextParametersInSuspendFunction.kt:19)

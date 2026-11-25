@@ -1,0 +1,11 @@
+LineBreakpoint created at intLiteral.kt:6
+Run Java
+Connected to the target VM
+intLiteral.kt:6
+Compile bytecode for 2
+SET_VALUE i = 2: ok
+KotlinStackFrame (intLiteral.kt:6)
+    JavaValue[local] i: int = 2 (intLiteral.kt:4)
+Disconnected from the target VM
+
+Process finished with exit code 0

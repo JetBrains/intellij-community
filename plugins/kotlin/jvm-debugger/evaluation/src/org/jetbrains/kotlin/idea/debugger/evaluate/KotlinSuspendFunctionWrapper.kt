@@ -2,8 +2,8 @@
 package org.jetbrains.kotlin.idea.debugger.evaluate
 
 import com.intellij.debugger.engine.evaluation.EvaluateException
-import com.intellij.openapi.application.invokeAndWaitIfNeeded
-import com.intellij.openapi.application.runReadAction
+import com.intellij.openapi.application.ReadAction
+import com.intellij.openapi.progress.ProgressManager
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiRecursiveElementVisitor
 import com.intellij.psi.util.parentOfType
@@ -26,7 +26,6 @@ import org.jetbrains.kotlin.idea.base.codeInsight.KotlinCallProcessor
 import org.jetbrains.kotlin.idea.base.codeInsight.KotlinCallTargetProcessor
 import org.jetbrains.kotlin.idea.debugger.base.util.evaluate.ExecutionContext
 import org.jetbrains.kotlin.idea.debugger.evaluate.compilation.CodeFragmentCompilationStats
-import org.jetbrains.kotlin.idea.util.application.executeWriteCommand
 import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.psi.KtBlockCodeFragment
 import org.jetbrains.kotlin.psi.KtCodeFragment
@@ -35,6 +34,7 @@ import org.jetbrains.kotlin.psi.KtExpressionCodeFragment
 import org.jetbrains.kotlin.psi.KtLambdaExpression
 import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.KtPsiFactory
+import java.util.concurrent.Callable
 
 private val COROUTINE_CONTEXT_FQ_NAME =
     StandardNames.COROUTINES_PACKAGE_FQ_NAME.child(Name.identifier("coroutineContext"))
@@ -75,17 +75,10 @@ internal class KotlinSuspendFunctionWrapper(
 
         checkIfKotlinxCoroutinesIsAvailable()
 
-        val wrappedInRunBlocking =
-            wrapInRunBlocking(
-                codeFragment.text,
-                psiContext?.let {
-                    runReadAction { isCoroutineContextAvailable(it) }
-                } == true)
-
-        val wrappedExpr = runReadAction { KtPsiFactory(codeFragment.project).createExpression(wrappedInRunBlocking) }
-
-        invokeAndWaitIfNeeded {
-            codeFragment.project.executeWriteCommand(KotlinDebuggerEvaluationBundle.message("wrap.expression")) {
+        ReadAction.nonBlocking(Callable {
+            val wrappedInRunBlocking = wrapInRunBlocking(codeFragment.text, psiContext?.let { isCoroutineContextAvailable(it) } == true)
+            val wrappedExpr = KtPsiFactory(codeFragment.project).createExpression(wrappedInRunBlocking)
+            ProgressManager.getInstance().executeNonCancelableSection {
                 when (codeFragment) {
                     is KtBlockCodeFragment -> {
                         codeFragment.getContentElement().removeAllChildren()
@@ -94,7 +87,7 @@ internal class KotlinSuspendFunctionWrapper(
                     is KtExpressionCodeFragment -> codeFragment.getContentElement()?.replace(wrappedExpr)
                 }
             }
-        }
+        }).executeSynchronously()
     }
 
     private fun isSuspendCall(element: PsiElement): Boolean {

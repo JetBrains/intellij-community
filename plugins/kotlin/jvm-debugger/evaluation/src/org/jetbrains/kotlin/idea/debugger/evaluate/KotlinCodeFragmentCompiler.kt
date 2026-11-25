@@ -31,16 +31,12 @@ import org.jetbrains.kotlin.analysis.api.compile.KaCodeFragmentCapturedValue
 import org.jetbrains.kotlin.analysis.api.platform.restrictedAnalysis.KaRestrictedAnalysisException
 import org.jetbrains.kotlin.analysis.api.session.analyze
 import org.jetbrains.kotlin.idea.base.codeInsight.compiler.KotlinCompilerIdeAllowedErrorFilter
-import org.jetbrains.kotlin.idea.base.projectStructure.languageVersionSettings
-import org.jetbrains.kotlin.idea.base.util.module
 import org.jetbrains.kotlin.idea.debugger.base.util.evaluate.ExecutionContext
 import org.jetbrains.kotlin.idea.debugger.base.util.safeMethod
 import org.jetbrains.kotlin.idea.debugger.core.stackFrame.computeKotlinStackFrameInfos
 import org.jetbrains.kotlin.idea.debugger.core.stepping.getLineRange
 import org.jetbrains.kotlin.idea.debugger.evaluate.KotlinEvaluator.Companion.logCompilation
 import org.jetbrains.kotlin.idea.debugger.evaluate.classLoading.ClassToLoad
-import org.jetbrains.kotlin.idea.debugger.evaluate.classLoading.GENERATED_CLASS_NAME
-import org.jetbrains.kotlin.idea.debugger.evaluate.classLoading.GENERATED_FUNCTION_NAME
 import org.jetbrains.kotlin.idea.debugger.evaluate.compilation.CodeFragmentCompilationStats
 import org.jetbrains.kotlin.idea.debugger.evaluate.compilation.CodeFragmentParameter
 import org.jetbrains.kotlin.idea.debugger.evaluate.compilation.CompilationResult
@@ -87,13 +83,13 @@ class K2KotlinCodeFragmentCompiler : KotlinCodeFragmentCompiler {
         fun onFinish(status: EvaluationCompilerResult) =
             KotlinDebuggerEvaluatorStatisticsCollector.logAnalysisAndCompilationResult(codeFragment.project, CompilerType.K2, status, stats)
         try {
-            patchCodeFragment(context, codeFragment, stats)
+            val patched = patchCodeFragment(context, codeFragment, stats)
 
             val errors = mutableListOf<CompilationError>()
             val result = DebuggerThreadExecutor.runInBackground { debuggerThreadExecutor ->
                 stats.startAndMeasureAnalysisUnderReadAction {
                     errors.clear()
-                    compiledCodeFragmentDataK2Impl(context, codeFragment, errors, debuggerThreadExecutor)
+                    compiledCodeFragmentDataK2Impl(context, patched, errors, debuggerThreadExecutor)
                 }
             }
             result.exceptionOrNull()?.let { rethrowControlFlowException(unwrapEvaluationException(it)) }
@@ -201,14 +197,13 @@ class K2KotlinCodeFragmentCompiler : KotlinCodeFragmentCompiler {
     @RequiresReadLock
     private fun compiledCodeFragmentDataK2Impl(
         context: ExecutionContext,
-        codeFragment: KtCodeFragment,
+        patched: PatchedCodeFragment,
         errors: MutableList<CompilationError>,
         debuggerThreadExecutor: DebuggerThreadExecutor
     ): CompiledCodeFragmentData {
-        val module = codeFragment.module
-
-        val (generatedClassName, generatedEntryFunctionName) =
-            KOTLIN_CODE_FRAGMENT_CLASS_AND_FUNCTION_NAMES.get(codeFragment) ?: (GENERATED_CLASS_NAME to GENERATED_FUNCTION_NAME)
+        val codeFragment = patched.fragment
+        val moduleName = patched.moduleName()
+        val (generatedClassName, generatedEntryFunctionName) = patched.classAndFunctionNames
 
         return analyze(codeFragment) {
             try {
@@ -216,11 +211,11 @@ class K2KotlinCodeFragmentCompiler : KotlinCodeFragmentCompiler {
                     target(KaCompilationTarget.JVM)
                     jvmExecutionStack(ExecutionStack(context, debuggerThreadExecutor))
 
-                    if (module != null) {
-                        moduleName(module.name)
+                    if (moduleName != null) {
+                        moduleName(moduleName)
                     }
 
-                    languageVersionSettings(codeFragment.languageVersionSettings)
+                    languageVersionSettings(patched.languageVersionSettings())
                     codeFragmentClassName(generatedClassName)
                     codeFragmentMethodName(generatedEntryFunctionName)
 
@@ -237,7 +232,9 @@ class K2KotlinCodeFragmentCompiler : KotlinCodeFragmentCompiler {
                 }
                 when (result) {
                     is KaCompilationResult.Success -> {
-                        logCompilation(codeFragment)
+                        if (!patched.suppressCompilationLogging) {
+                            logCompilation(codeFragment)
+                        }
 
                         val compiledFiles = result.output.filter { it.isClassFile && isCodeFragmentClassPath(it.path, generatedClassName) }
 

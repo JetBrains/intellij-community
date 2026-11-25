@@ -9,18 +9,18 @@ Compile bytecode for defaultValue1()
 jvm.kt:18
 Compile bytecode for defaultValue1(2)
 jvm.kt:24
-Compile bytecode for kotlinx.coroutines.runBlocking(
+Compile bytecode for kotlinx.coroutines.runBlocking (
     @kotlin.OptIn(kotlin.ExperimentalStdlibApi::class)
     coroutineContext.minusKey(kotlinx.coroutines.CoroutineDispatcher)
 ) {
-    defaultValue2()
+	defaultValue2()
 }
 jvm.kt:29
-Compile bytecode for kotlinx.coroutines.runBlocking(
+Compile bytecode for kotlinx.coroutines.runBlocking (
     @kotlin.OptIn(kotlin.ExperimentalStdlibApi::class)
     coroutineContext.minusKey(kotlinx.coroutines.CoroutineDispatcher)
 ) {
-    defaultValue2(2)
+	defaultValue2(2)
 }
 Disconnected from the target VM
 
