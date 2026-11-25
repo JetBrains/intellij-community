@@ -145,7 +145,7 @@ internal class GHPRDiffViewModelImpl(
   private val changeVmsMap = mutableMapOf<RefComparisonChange, StateFlow<GHPRDiffReviewViewModelImpl?>>()
 
   private val threads: StateFlow<ComputedResult<List<GHPRReviewThread>>> =
-    reviewDataProvider.threadsComputationFlow.stateInNow(cs, ComputedResult.loading())
+    reviewDataProvider.threadsComputationFlow.stateIn(cs, SharingStarted.Eagerly, ComputedResult.loading())
 
   private val _discussionsViewOption: MutableStateFlow<DiscussionsViewOption> = MutableStateFlow(settings.editorReviewViewOption)
   override val discussionsViewOption: StateFlow<DiscussionsViewOption> = _discussionsViewOption.asStateFlow()
@@ -159,7 +159,7 @@ internal class GHPRDiffViewModelImpl(
       val changeVms = changesResult?.getOrNull()?.selectedChanges?.list ?: return@combineStates emptyMap()
       val threadData = threadDataResult.getOrNull() ?: return@combineStates emptyMap()
       mapThreadsToChanges(threadData, viewOption, changeVms)
-    }.stateInNow(cs, emptyMap())
+    }.stateIn(cs, SharingStarted.Eagerly, emptyMap())
 
   private val mappedThreads: StateFlow<List<MappedGHPRReviewThreadDiffViewModel>> =
     threadsVm.compactThreads.mapStatefulToStateful { sharedVm ->

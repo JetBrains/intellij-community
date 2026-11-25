@@ -4,7 +4,6 @@ package org.jetbrains.plugins.github.pullrequest.ui.diff
 import com.intellij.collaboration.async.MappingScopedItemsContainer
 import com.intellij.collaboration.async.flatMapLatestEach
 import com.intellij.collaboration.async.mapState
-import com.intellij.collaboration.async.stateInNow
 import com.intellij.collaboration.ui.codereview.diff.DiffLineLocation
 import com.intellij.collaboration.util.ComputedResult
 import com.intellij.collaboration.util.RefComparisonChange
@@ -21,8 +20,10 @@ import git4idea.repo.GitRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.jetbrains.plugins.github.api.data.pullrequest.isViewed
 import org.jetbrains.plugins.github.pullrequest.data.GHPRDataContext
@@ -84,7 +85,7 @@ internal class GHPRDiffReviewViewModelImpl(
     allThreads.flatMapLatestEach { thread ->
       thread.mapping.mapState { mapping -> thread.takeIf { mapping.change == this@GHPRDiffReviewViewModelImpl.change } }
     }.map { it.filterNotNull() }
-      .stateInNow(cs, emptyList())
+      .stateIn(cs, SharingStarted.Eagerly, emptyList())
 
   @OptIn(ExperimentalCoroutinesApi::class)
   override val locationsWithDiscussions: StateFlow<Set<DiffLineLocation>> =
@@ -94,7 +95,7 @@ internal class GHPRDiffReviewViewModelImpl(
         it.location?.lineLocation
       }
     }.map { it.filterNotNull().toSet() }
-      .stateInNow(cs, emptySet())
+      .stateIn(cs, SharingStarted.Eagerly, emptySet())
 
   private val newCommentsContainer =
     MappingScopedItemsContainer.byIdentity<GHPRReviewNewCommentEditorViewModel, GHPRNewCommentDiffViewModelImpl>(cs) {
@@ -133,7 +134,7 @@ internal class GHPRDiffReviewViewModelImpl(
           else -> ComputedResult.success(isViewed)
         }
       }
-      .stateInNow(cs, ComputedResult.loading())
+      .stateIn(cs, SharingStarted.Eagerly, ComputedResult.loading())
 
   override fun setViewedState(isViewed: Boolean) {
     if (!diffData.isCumulative) return

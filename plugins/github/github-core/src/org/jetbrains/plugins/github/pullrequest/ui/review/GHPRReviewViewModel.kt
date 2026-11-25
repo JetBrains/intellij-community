@@ -2,7 +2,6 @@
 package org.jetbrains.plugins.github.pullrequest.ui.review
 
 import com.intellij.collaboration.async.childScope
-import com.intellij.collaboration.async.stateInNow
 import com.intellij.collaboration.util.ComputedResult
 import com.intellij.openapi.actionSystem.DataKey
 import com.intellij.openapi.diagnostic.logger
@@ -10,7 +9,9 @@ import com.intellij.openapi.project.Project
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.jetbrains.plugins.github.pullrequest.data.GHPullRequestPendingReview
 import org.jetbrains.plugins.github.pullrequest.data.provider.GHPRDataProvider
@@ -55,7 +56,7 @@ internal class GHPRReviewViewModelHelper(parentCs: CoroutineScope, private val p
   private val reviewData = dataProvider.reviewData
 
   val pendingReviewState: StateFlow<ComputedResult<GHPullRequestPendingReview?>> =
-    reviewData.pendingReviewComputationFlow.stateInNow(cs, ComputedResult.loading())
+    reviewData.pendingReviewComputationFlow.stateIn(cs, SharingStarted.Eagerly, ComputedResult.loading())
 
   fun submitReview(handler: (suspend (GHPRSubmitReviewViewModel) -> Unit)) {
     val pendingReviewResult = pendingReviewState.value.result ?: return

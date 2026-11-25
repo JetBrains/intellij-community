@@ -5,7 +5,6 @@ import com.intellij.collaboration.async.combineState
 import com.intellij.collaboration.async.flatMapLatestEach
 import com.intellij.collaboration.async.mapState
 import com.intellij.collaboration.async.mapStatefulToStateful
-import com.intellij.collaboration.async.stateInNow
 import com.intellij.collaboration.ui.codereview.editor.CodeReviewCommentNavigation
 import com.intellij.collaboration.ui.codereview.editor.CodeReviewCommentableEditorModel
 import com.intellij.collaboration.ui.codereview.editor.CodeReviewEditorGutterActionableChangesModel
@@ -31,9 +30,11 @@ import com.intellij.util.concurrency.annotations.RequiresEdt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.jetbrains.plugins.github.pullrequest.GHPRStatisticsCollector
 import org.jetbrains.plugins.github.pullrequest.comment.GHSuggestedChange
@@ -65,7 +66,7 @@ internal class GHPRReviewFileEditorModel internal constructor(
     fileVm.newComments.flatMapLatestEach { vm ->
       vm.location.map { loc -> loc.lineIdx }
     }.map { it.toSet() }
-      .stateInNow(cs, emptySet())
+      .stateIn(cs, SharingStarted.Eagerly, emptySet())
 
   override val gutterControlsState: StateFlow<CodeReviewEditorGutterControlsModel.ControlsState?> =
     combine(postReviewRanges, fileVm.linesWithComments, linesWithNewCommentsFlow) { postReviewRanges, linesWithComments, newCommentsLines ->
@@ -82,7 +83,7 @@ internal class GHPRReviewFileEditorModel internal constructor(
         GHPRReviewEditorGutterControlsState(shiftedLinesWithComments, linesWithNewComments, shiftedCommentableRanges)
       }
       else null
-    }.stateInNow(cs, null)
+    }.stateIn(cs, SharingStarted.Eagerly, null)
 
   override val inlays: StateFlow<Collection<GHPREditorMappedComponentModel>> = combine(
     fileVm.threads.mapStatefulToStateful { ShiftedThread(it) },
@@ -90,7 +91,7 @@ internal class GHPRReviewFileEditorModel internal constructor(
   ) { threads, new ->
     // very explicit ordering: if we order back to front, loading of editor appears smoother (most initial loading happens off-screen)
     threads.sortedByDescending { it.line.value ?: -1 } + new
-  }.stateInNow(cs, emptyList())
+  }.stateIn(cs, SharingStarted.Eagerly, emptyList())
 
   override fun requestNewComment(lineIdx: Int) {
     val ranges = postReviewRanges.value ?: return

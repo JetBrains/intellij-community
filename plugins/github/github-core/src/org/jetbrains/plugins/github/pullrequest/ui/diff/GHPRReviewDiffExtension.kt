@@ -41,9 +41,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.jetbrains.plugins.github.pullrequest.GHPRStatisticsCollector
 import org.jetbrains.plugins.github.pullrequest.comment.GHSuggestedChange
@@ -131,7 +133,7 @@ private class DiffEditorModel(
     diffVm.newComments.flatMapLatestEach { vm ->
       vm.location.map { loc -> locationToLine(loc.lineLocation) }
     }.map { lines -> lines.filterNotNull().toSet() }
-      .stateInNow(cs, emptySet())
+      .stateIn(cs, SharingStarted.Eagerly, emptySet())
 
   override val gutterControlsState: StateFlow<CodeReviewEditorGutterControlsModel.ControlsState?> =
     combine(diffVm.locationsWithDiscussions, linesWithNewCommentsFlow) { locationsWithDiscussions, linesWithNewComments ->
@@ -140,7 +142,7 @@ private class DiffEditorModel(
         linesWithComments, linesWithNewComments,
         if (diffVm.canComment) transferRanges(diffVm.commentableRanges, diffVm.changedRanges) else emptyList()
       )
-    }.stateInNow(cs, null)
+    }.stateIn(cs, SharingStarted.Eagerly, null)
 
   private fun transferRanges(ranges: List<Range>, changedRanges: List<Range>): List<LineRange> {
     val leftRange = ranges.mapNotNull {

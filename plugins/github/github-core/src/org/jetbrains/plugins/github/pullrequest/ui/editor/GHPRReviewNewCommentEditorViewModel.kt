@@ -1,7 +1,6 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.github.pullrequest.ui.editor
 
-import com.intellij.collaboration.async.stateInNow
 import com.intellij.collaboration.ui.codereview.comment.CodeReviewSubmittableTextViewModel
 import com.intellij.collaboration.ui.codereview.comment.CodeReviewSubmittableTextViewModelBase
 import com.intellij.collaboration.ui.codereview.diff.DiffLineLocation
@@ -18,9 +17,11 @@ import git4idea.repo.GitRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import org.jetbrains.plugins.github.api.data.GHActor
 import org.jetbrains.plugins.github.api.data.GHPullRequestReviewEvent
 import org.jetbrains.plugins.github.api.data.request.GHPullRequestDraftReviewThread
@@ -70,7 +71,7 @@ internal class GHPRReviewNewCommentEditorViewModelImpl(
   private val settings = GithubPullRequestsProjectUISettings.getInstance(project)
   private val reviewDataProvider = dataProvider.reviewData
   private val changesState: StateFlow<ComputedResult<GitBranchComparisonResult>> =
-    dataProvider.changesData.changesComputationState().stateInNow(cs, ComputedResult.loading())
+    dataProvider.changesData.changesComputationState().stateIn(cs, SharingStarted.Eagerly, ComputedResult.loading())
 
   private val change = pos.change
   private val _position: MutableStateFlow<GHPRReviewCommentPosition> = MutableStateFlow(pos)
@@ -96,7 +97,7 @@ internal class GHPRReviewNewCommentEditorViewModelImpl(
   }
 
   private val pendingReviewState: StateFlow<ComputedResult<GHPullRequestPendingReview?>> =
-    reviewDataProvider.pendingReviewComputationFlow.stateInNow(cs, ComputedResult.loading())
+    reviewDataProvider.pendingReviewComputationFlow.stateIn(cs, SharingStarted.Eagerly, ComputedResult.loading())
 
   private val reviewCommentPreferred = settings.reviewCommentsPreferredState
 
@@ -139,7 +140,7 @@ internal class GHPRReviewNewCommentEditorViewModelImpl(
       else {
         emptyList()
       }
-    }.stateInNow(cs, emptyList())
+    }.stateIn(cs, SharingStarted.Eagerly, emptyList())
 
   override val createdAt: Date = Date()
 

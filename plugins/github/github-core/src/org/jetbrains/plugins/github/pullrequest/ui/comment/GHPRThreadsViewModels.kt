@@ -6,7 +6,6 @@ import com.intellij.collaboration.async.computationStateFlow
 import com.intellij.collaboration.async.flatMapLatestEach
 import com.intellij.collaboration.async.mapDataToModel
 import com.intellij.collaboration.async.mapState
-import com.intellij.collaboration.async.stateInNow
 import com.intellij.collaboration.async.transformConsecutiveSuccesses
 import com.intellij.collaboration.async.withInitial
 import com.intellij.collaboration.ui.codereview.diff.UnifiedCodeReviewItemPosition
@@ -101,7 +100,7 @@ internal class GHPRThreadsViewModelsImpl(
       ComputedResult.compute {
         createSortedThreadPositionsAndIds(allChanges, allThreads, newComments)
       }
-    }.stateInNow(cs, ComputedResult.loading())
+    }.stateIn(cs, SharingStarted.Eagerly, ComputedResult.loading())
 
   private val threadPositionsById: StateFlow<ComputedResult<Map<String, ThreadIdAndPosition>>?> =
     threadOrder.mapState { result ->
@@ -153,7 +152,7 @@ internal class GHPRThreadsViewModelsImpl(
             GHPRThreadsViewModels.ThreadMappingData(threadData, change, diffData)
           }
         }
-      }.map { it.getOrNull().orEmpty() }.stateInNow(cs, emptyMap())
+      }.map { it.getOrNull().orEmpty() }.stateIn(cs, SharingStarted.Eagerly, emptyMap())
 
   override fun requestNewComment(position: GHPRReviewCommentPosition): GHPRReviewNewCommentEditorViewModel {
     val updated = _newComments.updateAndGet { list ->

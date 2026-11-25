@@ -1,7 +1,6 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.github.pullrequest.ui
 
-import com.intellij.collaboration.async.stateInNow
 import com.intellij.collaboration.util.getOrNull
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.platform.util.coroutines.childScope
@@ -9,10 +8,12 @@ import git4idea.remote.hosting.isInCurrentHistory
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.jetbrains.plugins.github.pullrequest.data.GHPRDataContext
 import org.jetbrains.plugins.github.pullrequest.data.provider.GHPRDataProvider
@@ -34,7 +35,7 @@ internal class GHPRReviewBranchStateSharedViewModel(
   val updateRequired: StateFlow<Boolean> =
     repository.isInCurrentHistory(
       rev = dataProvider.detailsData.detailsComputationFlow.mapNotNull { it.getOrNull() }.map { it.headRefOid }
-    ).map { it?.not() ?: false }.stateInNow(cs, false)
+    ).map { it?.not() ?: false }.stateIn(cs, SharingStarted.Eagerly, false)
 
   private val _updateErrors = MutableSharedFlow<Exception>()
   val updateErrors: SharedFlow<Exception> = _updateErrors.asSharedFlow()

@@ -3,7 +3,6 @@ package org.jetbrains.plugins.github.pullrequest.ui.details.model.impl
 
 import com.intellij.collaboration.async.childScope
 import com.intellij.collaboration.async.combineState
-import com.intellij.collaboration.async.stateInNow
 import com.intellij.collaboration.async.withInitial
 import com.intellij.collaboration.ui.codereview.details.model.CodeReviewChangesContainer
 import com.intellij.collaboration.ui.codereview.details.model.CodeReviewChangesViewModel
@@ -90,7 +89,7 @@ internal class GHPRChangesViewModelImpl(
       catch (e: Exception) {
         Result.failure(e)
       }
-    }.stateInNow(cs, null)
+    }.stateIn(cs, SharingStarted.Eagerly, null)
 
   private val delegate = CodeReviewChangesViewModelDelegate.create(cs, changesContainer.filterNotNull()) { changes, changeList ->
     // a single-commit pull request has no separate cumulative diff, so its only change list is the cumulative one
