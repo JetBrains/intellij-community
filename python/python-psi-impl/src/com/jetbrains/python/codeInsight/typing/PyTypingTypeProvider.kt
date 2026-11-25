@@ -1646,7 +1646,8 @@ class PyTypingTypeProvider : PyTypeProviderWithCustomContext<Context?>() {
 
     /**
      * Creates a [PyTypeFormType] whose represented type is the type denoted by [typeExpr] (a type expression, possibly a
-     * string forward reference). A missing, `Any`, or unsupported [typeExpr] yields a form representing an arbitrary type.
+     * string forward reference). A missing or `Any` [typeExpr] gives a form of `Any`.
+     * A [typeExpr] that is not a valid type expression gives a form of Unknown.
      */
     private fun createTypeFormType(anchor: PsiElement, typeExpr: PyExpression?, context: Context): PyType? {
       val representedType =
