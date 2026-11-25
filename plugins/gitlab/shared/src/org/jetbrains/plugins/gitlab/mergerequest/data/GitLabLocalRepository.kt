@@ -16,6 +16,11 @@ import org.jetbrains.annotations.ApiStatus
 @ApiStatus.Internal
 interface GitLabLocalRepository {
   /**
+   * The root of the git repository.
+   */
+  val root: FilePath
+
+  /**
    * Emits when the local repository changes.
    */
   val changes: Flow<Unit>

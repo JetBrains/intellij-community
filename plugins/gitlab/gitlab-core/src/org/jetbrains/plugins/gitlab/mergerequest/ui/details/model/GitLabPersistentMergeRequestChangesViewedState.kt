@@ -11,12 +11,12 @@ import com.intellij.openapi.components.StoragePathMacros
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.vcsUtil.VcsFileUtil
 import git4idea.changes.GitBranchComparisonResult
-import git4idea.repo.GitRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import org.jetbrains.plugins.gitlab.api.GitLabServerPath
+import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabLocalRepository
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabMergeRequest
 import org.jetbrains.plugins.gitlab.mergerequest.data.findViewedStateSha
 import java.time.Duration
@@ -66,12 +66,13 @@ internal class GitLabPersistentMergeRequestChangesViewedState
    */
   fun isViewed(
     mergeRequest: GitLabMergeRequest,
-    gitRepository: GitRepository,
+    localRepository: GitLabLocalRepository,
     parsedChanges: GitBranchComparisonResult,
     change: RefComparisonChange,
   ): Boolean {
-    val sha = parsedChanges.findViewedStateSha(gitRepository, change) ?: return false
-    val relPath = VcsFileUtil.relativePath(gitRepository.root, change.filePath)
+    val root = localRepository.root
+    val sha = parsedChanges.findViewedStateSha(root, change) ?: return false
+    val relPath = VcsFileUtil.relativePath(root, change.filePath)
 
     return state.statesMap[mergeRequest.viewedStateId]?.let {
       it.viewedFiles[relPath] == sha
@@ -84,14 +85,15 @@ internal class GitLabPersistentMergeRequestChangesViewedState
    */
   fun markViewed(
     mergeRequest: GitLabMergeRequest,
-    gitRepository: GitRepository,
+    localRepository: GitLabLocalRepository,
     parsedChanges: GitBranchComparisonResult,
     changes: Iterable<RefComparisonChange>,
     viewed: Boolean,
   ) {
+    val root = localRepository.root
     val relPathsAndShas = changes.mapNotNull { change ->
-      parsedChanges.findViewedStateSha(gitRepository, change)?.let { sha ->
-        VcsFileUtil.relativePath(gitRepository.root, change.filePath) to sha
+      parsedChanges.findViewedStateSha(root, change)?.let { sha ->
+        VcsFileUtil.relativePath(root, change.filePath) to sha
       }
     }
     if (relPathsAndShas.isEmpty()) return

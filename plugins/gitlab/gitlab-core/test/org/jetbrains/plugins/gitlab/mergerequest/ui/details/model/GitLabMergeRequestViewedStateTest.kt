@@ -4,16 +4,17 @@ package org.jetbrains.plugins.gitlab.mergerequest.ui.details.model
 import com.intellij.collaboration.util.RefComparisonChange
 import com.intellij.openapi.diff.impl.patch.PatchReader
 import com.intellij.openapi.diff.impl.patch.TextFilePatch
+import com.intellij.openapi.vcs.LocalFilePath
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.junit5.TestApplication
 import git4idea.changes.GitBranchComparisonResultUtil
 import git4idea.changes.GitCommitShaWithPatches
 import git4idea.changes.filePath
-import git4idea.repo.GitRepository
 import io.mockk.every
 import io.mockk.mockk
 import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.plugins.gitlab.api.GitLabServerPath
+import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabLocalRepository
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabMergeRequest
 import org.jetbrains.plugins.gitlab.mergerequest.data.findViewedStateSha
 import org.junit.jupiter.api.Test
@@ -33,8 +34,8 @@ class GitLabMergeRequestViewedStateTest {
     every { path } returns "/repo"
     every { url } returns "file:///repo"
   }
-  private val repository = mockk<GitRepository> {
-    every { root } returns this@GitLabMergeRequestViewedStateTest.root
+  private val localRepository = mockk<GitLabLocalRepository> {
+    every { root } returns LocalFilePath("/repo", true)
   }
   private val mergeRequest = mockk<GitLabMergeRequest> {
     every { serverPath } returns GitLabServerPath("https://gitlab.com")
@@ -55,53 +56,53 @@ class GitLabMergeRequestViewedStateTest {
   fun `a cumulative change uses the last commit that changed the file instead of the head`() {
     val changeX = cumulativeChange(FILE_X)
 
-    assertThat(parsedChanges.findViewedStateSha(repository, changeX)).isEqualTo(COMMIT_A)
+    assertThat(parsedChanges.findViewedStateSha(localRepository.root, changeX)).isEqualTo(COMMIT_A)
   }
 
   @Test
   fun `a cumulative change of a file in the head commit uses the head`() {
     val changeY = cumulativeChange(FILE_Y)
 
-    assertThat(parsedChanges.findViewedStateSha(repository, changeY)).isEqualTo(COMMIT_B)
+    assertThat(parsedChanges.findViewedStateSha(localRepository.root, changeY)).isEqualTo(COMMIT_B)
   }
 
   @Test
   fun `a change of a single commit has no viewed state sha`() {
     val commitChangeY = parsedChanges.changesByCommits.getValue(COMMIT_B).single()
 
-    assertThat(parsedChanges.findViewedStateSha(repository, commitChangeY)).isNull()
+    assertThat(parsedChanges.findViewedStateSha(localRepository.root, commitChangeY)).isNull()
   }
 
   @Test
   fun `a viewed file stores the last commit that changed it`() {
     val changeX = cumulativeChange(FILE_X)
 
-    viewedState.markViewed(mergeRequest, repository, parsedChanges, listOf(changeX), viewed = true)
+    viewedState.markViewed(mergeRequest, localRepository, parsedChanges, listOf(changeX), viewed = true)
 
     assertThat(viewedState.state.states.single().viewedFiles).isEqualTo(mapOf(FILE_X to COMMIT_A))
-    assertThat(viewedState.isViewed(mergeRequest, repository, parsedChanges, changeX)).isTrue()
-    assertThat(viewedState.isViewed(mergeRequest, repository, parsedChanges, cumulativeChange(FILE_Y))).isFalse()
+    assertThat(viewedState.isViewed(mergeRequest, localRepository, parsedChanges, changeX)).isTrue()
+    assertThat(viewedState.isViewed(mergeRequest, localRepository, parsedChanges, cumulativeChange(FILE_Y))).isFalse()
   }
 
   @Test
   fun `marking a file as not viewed removes its viewed state`() {
     val changeX = cumulativeChange(FILE_X)
-    viewedState.markViewed(mergeRequest, repository, parsedChanges, listOf(changeX), viewed = true)
+    viewedState.markViewed(mergeRequest, localRepository, parsedChanges, listOf(changeX), viewed = true)
 
-    viewedState.markViewed(mergeRequest, repository, parsedChanges, listOf(changeX), viewed = false)
+    viewedState.markViewed(mergeRequest, localRepository, parsedChanges, listOf(changeX), viewed = false)
 
-    assertThat(viewedState.isViewed(mergeRequest, repository, parsedChanges, changeX)).isFalse()
+    assertThat(viewedState.isViewed(mergeRequest, localRepository, parsedChanges, changeX)).isFalse()
   }
 
   @Test
   fun `a change of a single commit does not change the viewed state`() {
-    viewedState.markViewed(mergeRequest, repository, parsedChanges, listOf(cumulativeChange(FILE_X)), viewed = true)
+    viewedState.markViewed(mergeRequest, localRepository, parsedChanges, listOf(cumulativeChange(FILE_X)), viewed = true)
 
-    viewedState.markViewed(mergeRequest, repository, parsedChanges, listOf(commitChange(COMMIT_A)), viewed = false)
-    viewedState.markViewed(mergeRequest, repository, parsedChanges, listOf(commitChange(COMMIT_B)), viewed = true)
+    viewedState.markViewed(mergeRequest, localRepository, parsedChanges, listOf(commitChange(COMMIT_A)), viewed = false)
+    viewedState.markViewed(mergeRequest, localRepository, parsedChanges, listOf(commitChange(COMMIT_B)), viewed = true)
 
     assertThat(viewedState.state.states.single().viewedFiles).isEqualTo(mapOf(FILE_X to COMMIT_A))
-    assertThat(viewedState.isViewed(mergeRequest, repository, parsedChanges, commitChange(COMMIT_A))).isFalse()
+    assertThat(viewedState.isViewed(mergeRequest, localRepository, parsedChanges, commitChange(COMMIT_A))).isFalse()
   }
 
   private fun cumulativeChange(path: String): RefComparisonChange =

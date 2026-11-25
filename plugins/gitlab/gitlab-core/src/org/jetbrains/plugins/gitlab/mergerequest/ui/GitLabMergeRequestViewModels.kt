@@ -102,7 +102,7 @@ internal class GitLabMergeRequestViewModels(
   }
 
   private val _diffVm by lazy {
-    GitLabMergeRequestDiffProcessorViewModelImpl(project, cs, currentUser, mergeRequest, gitRemote.repository,
+    GitLabMergeRequestDiffProcessorViewModelImpl(project, cs, currentUser, mergeRequest,
                                                  projectData.localRepository, discussionsVms,
                                                  avatarIconProvider, imageLoader).apply {
       setup()

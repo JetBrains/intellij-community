@@ -104,7 +104,7 @@ internal class GitLabMergeRequestDetailsViewModelImpl(
     projectData.projectCoordinates.serverPath,
     mergeRequest
   )
-  override val changesVm = GitLabMergeRequestChangesViewModelImpl(project, cs, mergeRequest, gitRemote.repository, htmlConverter)
+  override val changesVm = GitLabMergeRequestChangesViewModelImpl(project, cs, mergeRequest, projectData.localRepository, htmlConverter)
 
   override fun reloadData() {
     cs.launchNow {

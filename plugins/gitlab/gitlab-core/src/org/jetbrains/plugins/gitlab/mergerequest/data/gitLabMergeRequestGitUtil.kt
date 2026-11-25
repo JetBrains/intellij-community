@@ -13,7 +13,6 @@ import git4idea.remote.GitRemoteUrlCoordinates
 import git4idea.remote.hosting.HostedGitRepositoryRemote
 import git4idea.remote.hosting.createHostedGitRepositoryRemote
 import git4idea.repo.GitRemote
-import git4idea.repo.GitRepository
 
 /**
  * Creates the descriptor of the remote for this project.
@@ -38,8 +37,8 @@ fun GitLabMergeRequestFullDetails.getTargetRemoteDescriptor(defaultCoordinates: 
 fun GitLabMergeRequestFullDetails.getSpecialRemoteBranchForHead(remote: GitRemote): GitRemoteBranch =
   GitSpecialRefRemoteBranch("refs/merge-requests/${iid}/head", remote)
 
-fun GitBranchComparisonResult.findLatestCommitWithChangesTo(gitRepository: GitRepository, filePath: FilePath): String? {
-  val relativePath = VcsFileUtil.relativePath(gitRepository.root, filePath)
+fun GitBranchComparisonResult.findLatestCommitWithChangesTo(root: FilePath, filePath: FilePath): String? {
+  val relativePath = VcsFileUtil.relativePath(root, filePath)
   return commits.lastOrNull { commit -> commit.patches.any { it.filePath == relativePath } }?.sha
 }
 
@@ -47,7 +46,7 @@ fun GitBranchComparisonResult.findLatestCommitWithChangesTo(gitRepository: GitRe
  * Finds the SHA that the viewed state of [change] uses.
  * The viewed state describes only the cumulative diff, so the result is `null` for a change of a single commit.
  */
-internal fun GitBranchComparisonResult.findViewedStateSha(gitRepository: GitRepository, change: RefComparisonChange): String? {
+internal fun GitBranchComparisonResult.findViewedStateSha(root: FilePath, change: RefComparisonChange): String? {
   if (patchesByChange[change]?.isCumulative != true) return null
-  return findLatestCommitWithChangesTo(gitRepository, change.filePath)
+  return findLatestCommitWithChangesTo(root, change.filePath)
 }

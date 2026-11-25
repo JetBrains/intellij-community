@@ -230,6 +230,7 @@ private fun filesJson(commit: Int, page: Int): List<String> = (1..FILES_PER_PAGE
 private fun createGitRemote(): GitRemoteUrlCoordinates {
   val vcsRoot = mockk<VirtualFile> {
     every { path } returns "/repo"
+    every { isDirectory } returns true
   }
   val gitRepository = mockk<GitRepository> {
     every { root } returns vcsRoot

@@ -11,7 +11,6 @@ import com.intellij.collaboration.util.RefComparisonChange
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
 import git4idea.changes.GitBranchComparisonResult
-import git4idea.repo.GitRepository
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -32,6 +31,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.plugins.gitlab.api.GitLabId
 import org.jetbrains.plugins.gitlab.mergerequest.GitLabMergeRequestsPreferences
+import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabLocalRepository
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabMergeRequest
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabNotePosition
 import org.jetbrains.plugins.gitlab.mergerequest.data.firstNote
@@ -111,7 +111,7 @@ internal class GitLabMergeRequestCumulativeChangeListViewModelImpl(
   project: Project,
   parentCs: CoroutineScope,
   mergeRequest: GitLabMergeRequest,
-  private val gitRepository: GitRepository,
+  private val localRepository: GitLabLocalRepository,
   parsedChanges: GitBranchComparisonResult,
   changeList: CodeReviewChangeList,
 ) : GitLabMergeRequestChangeListViewModelBase(project, parentCs, mergeRequest, parsedChanges, changeList),
@@ -129,11 +129,11 @@ internal class GitLabMergeRequestCumulativeChangeListViewModelImpl(
     }.stateIn(cs, SharingStarted.Eagerly, emptyMap())
 
   override fun setViewedState(changes: Iterable<RefComparisonChange>, viewed: Boolean) {
-    persistentChangesViewedState.markViewed(mergeRequest, gitRepository, parsedChanges, changes, viewed)
+    persistentChangesViewedState.markViewed(mergeRequest, localRepository, parsedChanges, changes, viewed)
   }
 
   private fun isViewed(change: RefComparisonChange): Boolean =
-    persistentChangesViewedState.isViewed(mergeRequest, gitRepository, parsedChanges, change)
+    persistentChangesViewedState.isViewed(mergeRequest, localRepository, parsedChanges, change)
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)

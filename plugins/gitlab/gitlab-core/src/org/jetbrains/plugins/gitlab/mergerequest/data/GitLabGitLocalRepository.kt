@@ -37,6 +37,8 @@ import org.jetbrains.plugins.gitlab.mergerequest.util.GitLabMergeRequestBranchUt
 internal class GitLabGitLocalRepository(private val remote: GitRemoteUrlCoordinates) : GitLabLocalRepository {
   private val repository = remote.repository
 
+  override val root: FilePath = VcsUtil.getFilePath(repository.root)
+
   override val changes: Flow<Unit> = repository.changesSignalFlow()
 
   override fun filePath(relativePath: String): FilePath = VcsUtil.getFilePath(repository.root, relativePath)
