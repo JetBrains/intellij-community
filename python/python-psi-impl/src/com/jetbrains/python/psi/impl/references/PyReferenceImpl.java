@@ -6,6 +6,7 @@ import com.intellij.codeInsight.controlflow.Instruction;
 import com.intellij.codeInsight.lookup.LookupElement;
 import com.intellij.codeInsight.lookup.LookupElementBuilder;
 import com.intellij.lang.annotation.HighlightSeverity;
+import com.intellij.openapi.util.NotNullLazyValue;
 import com.intellij.openapi.util.Pair;
 import com.intellij.psi.PsiDirectory;
 import com.intellij.psi.PsiElement;
@@ -77,6 +78,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Supplier;
 
 
@@ -640,6 +642,8 @@ public class PyReferenceImpl extends PyReferenceBase {
 
     final PyBuiltinCache builtinCache = PyBuiltinCache.getInstance(element);
     final LanguageLevel languageLevel = LanguageLevel.forElement(myElement);
+    ScopeOwner scopeOwner = ScopeUtil.getScopeOwner(element);
+    NotNullLazyValue<Set<PsiElement>> definedBeforeElement = NotNullLazyValue.lazy(() -> PyDefUseUtil.getElementsDefinedBefore(element));
     final CompletionVariantsProcessor processor = new CompletionVariantsProcessor(element, e -> {
       if (builtinCache.isBuiltin(e)) {
         if (e instanceof PyImportElement) {
@@ -660,8 +664,8 @@ public class PyReferenceImpl extends PyReferenceBase {
         // The control flow does not define a type parameter.
         return isTypeParameterAllowed(typeParameter, element);
       }
-      else if (ScopeUtil.getScopeOwner(e) == ScopeUtil.getScopeOwner(element)) {
-        return PyDefUseUtil.isDefinedBefore(e, element);
+      else if (ScopeUtil.getScopeOwner(e) == scopeOwner) {
+        return definedBeforeElement.getValue().contains(e);
       }
       return true;
     }, null);

@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.performance
 
+import com.intellij.codeInsight.lookup.LookupElement
 import com.intellij.idea.TestFor
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.psi.util.PsiTreeUtil
@@ -15,7 +16,9 @@ import com.jetbrains.python.fixtures.PyCodeInsightTestCase
 import com.jetbrains.python.psi.PyFile
 import com.jetbrains.python.psi.PyNamedParameter
 import com.jetbrains.python.psi.resolve.CompletionVariantsProcessor
+import com.jetbrains.python.refactoring.PyDefUseUtil
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.RegisterExtension
@@ -143,6 +146,34 @@ class PyEditorFeaturesPerformanceTest : PyCodeInsightTestCase() {
     perf.probe.cold()
   }
 
+  /** One walk over the control flow finds the local names defined before the reference. */
+  @Test
+  @TestFor(classes = [PyDefUseUtil::class])
+  fun `completion of a local name visits the control flow of the function once`() {
+    assertGrowth("completion_local/instruction visits", LOCAL_NAMES, PyGrowth.LINEAR) { names ->
+      val file = configureLocalNames(names)
+      perf.probe.work {
+        runReadActionBlocking {
+          val reference = file.findReferenceAt(file.text.indexOf("use = v") + "use = ".length)!!
+          val variants = reference.variants.map { (it as LookupElement).lookupString }
+          assertTrue(variants.containsAll((0 until names).map { "v$it" }), "The reference does not give each local name")
+          assertFalse("later" in variants, "The reference gives a name that is defined after it")
+        }
+      }[Counter.DEFINED_BEFORE_INSTRUCTION_VISITS]
+    }
+  }
+
+  /** A function with [names] local names, a reference to complete after them, and one name after the reference. */
+  private fun configureLocalNames(names: Int): PyFile {
+    val code = buildString {
+      appendLine("def f():")
+      for (i in 0 until names) appendLine("    v$i = $i")
+      appendLine("    use = v")
+      appendLine("    later = 0")
+    }
+    return myFixture.configureByText("local_names_$names.py", code) as PyFile
+  }
+
   /** [members] unannotated methods under a generic decorator, and a member completion in the last one. */
   private fun configureDecoratedCompletion(members: Int) {
     val code = buildString {
@@ -196,6 +227,7 @@ class PyEditorFeaturesPerformanceTest : PyCodeInsightTestCase() {
   private companion object {
     val MEMBERS = listOf(100, 200, 400)
     val DECORATED_MEMBERS = listOf(20, 40, 80)
+    val LOCAL_NAMES = listOf(100, 200, 400)
     val FILES = listOf(10, 20, 40)
   }
 }

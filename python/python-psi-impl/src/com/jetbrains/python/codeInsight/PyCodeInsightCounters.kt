@@ -14,8 +14,7 @@ import java.util.concurrent.atomic.LongAdder
  * For the Django template support of the Django plugin, it counts the scans of the tag libraries and of the `{% load %}`
  * tags of a template, and the scans for the calls that get the value of an assignment. For the constraint solver of the
  * native type inference, it counts the constraint problems built and the inference variables added to them, which tell
- * a larger problem from a problem built more than once. For the modifier of a function, it counts the siblings visited
- * in the search for an assignment such as `f = staticmethod(f)`.
+ * a larger problem from a problem built more than once.
  * [Counter] is a closed set, so the counters of a plugin that builds on the Python support are here too.
  *
  * The counting is off by default. Then each hook costs one volatile read. A test turns the counting on with [enable],
@@ -48,6 +47,7 @@ object PyCodeInsightCounters {
     CSP_PROBLEMS_BUILT("csp.problemsBuilt"),
     CSP_INFERENCE_VARIABLES("csp.inferenceVariables"),
     FUNCTION_MODIFIER_SIBLING_VISITS("psi.function.modifier.siblingVisits"),
+    DEFINED_BEFORE_INSTRUCTION_VISITS("flow.definedBefore.instructionVisits"),
   }
 
   /** The counter values at one moment. */
