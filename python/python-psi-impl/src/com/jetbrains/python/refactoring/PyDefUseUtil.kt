@@ -24,6 +24,7 @@ import com.intellij.openapi.util.Comparing
 import com.intellij.openapi.util.Ref
 import com.intellij.psi.PsiElement
 import com.intellij.psi.util.QualifiedName
+import com.jetbrains.python.codeInsight.PyCodeInsightCounters
 import com.jetbrains.python.codeInsight.controlflow.CallInstruction
 import com.jetbrains.python.codeInsight.controlflow.ControlFlowCache.getControlFlow
 import com.jetbrains.python.codeInsight.controlflow.PyControlFlow
@@ -44,6 +45,8 @@ import com.jetbrains.python.psi.types.PyNarrowedType
 import com.jetbrains.python.psi.types.TypeEvalContext
 import com.jetbrains.python.psi.types.TypeEvalContext.Companion.codeInsightFallback
 import it.unimi.dsi.fastutil.ints.IntArrayList
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet
+import org.jetbrains.annotations.ApiStatus
 
 /**
  * @author Dennis.Ushakov
@@ -345,21 +348,45 @@ object PyDefUseUtil {
       val instructions = getControlFlow(scopeOwner).instructions
       val index = ControlFlowUtil.findInstructionNumberByElement(instructions, target)
       if (index >= 0) {
+        var visited = 0L
         ControlFlowUtil.iteratePrev(index, instructions) { instruction ->
-          if (instruction.element === searched) {
-            val isImport = searched is PyImportedNameDefiner
-            val isWriteAccess =
-              instruction is ReadWriteInstruction && instruction.access.isWriteAccess
-            if (isImport || isWriteAccess) {
-              definedBefore.set(true)
-              return@iteratePrev ControlFlowUtil.Operation.BREAK
-            }
+          visited++
+          if (instruction.element === searched && defines(instruction, searched)) {
+            definedBefore.set(true)
+            return@iteratePrev ControlFlowUtil.Operation.BREAK
           }
           ControlFlowUtil.Operation.NEXT
         }
+        PyCodeInsightCounters.add(PyCodeInsightCounters.Counter.DEFINED_BEFORE_INSTRUCTION_VISITS, visited)
       }
     }
     return definedBefore.get()
+  }
+
+  /** The elements of the scope of [target] for which [isDefinedBefore] is true, from one walk back through the instructions. */
+  @ApiStatus.Internal
+  @JvmStatic
+  fun getElementsDefinedBefore(target: PsiElement): Set<PsiElement> {
+    val scopeOwner = getScopeOwner(target) ?: return emptySet()
+    val instructions = getControlFlow(scopeOwner).instructions
+    val index = ControlFlowUtil.findInstructionNumberByElement(instructions, target)
+    if (index < 0) return emptySet()
+    val defined = ReferenceOpenHashSet<PsiElement>()
+    var visited = 0L
+    ControlFlowUtil.iteratePrev(index, instructions) { instruction ->
+      visited++
+      val element = instruction.element
+      if (element != null && defines(instruction, element)) {
+        defined.add(element)
+      }
+      ControlFlowUtil.Operation.NEXT
+    }
+    PyCodeInsightCounters.add(PyCodeInsightCounters.Counter.DEFINED_BEFORE_INSTRUCTION_VISITS, visited)
+    return defined
+  }
+
+  private fun defines(instruction: Instruction, element: PsiElement): Boolean {
+    return element is PyImportedNameDefiner || instruction is ReadWriteInstruction && instruction.access.isWriteAccess
   }
 
   @JvmRecord
