@@ -3378,14 +3378,6 @@ class PyInferenceMiscTypeTest : PyCodeInsightTestCase() {
 
     @Test
     @TestFor(classes = [PyTypeChecker::class])
-    fun `bytearray is not assignable to bytes`() = test("""
-      def take(data: bytes) -> None: ...
-
-      take(bytearray(b"x")) # WARNING FIXME Expected type 'bytes', got 'bytearray' instead
-      """.trimIndent())
-
-    @Test
-    @TestFor(classes = [PyTypeChecker::class])
     fun `list of int from a call is not assignable to list of float`() = test("""
       def make() -> list[int]: ...
 

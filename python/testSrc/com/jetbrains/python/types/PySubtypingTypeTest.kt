@@ -1184,13 +1184,23 @@ class PySubtypingTypeTest : PyCodeInsightTestCase() {
       """.trimIndent())
 
     @Test
-    @TestFor(issues = ["PY-24287"])
-    fun `promoting bytearray to bytes`() = test("""
-      def f(bar: bytes):
-          return bar
+    @TestFor(issues = ["PY-24287", "PY-92641"])
+    fun `bytearray and memoryview are not promoted to bytes`() = test("""
+      from collections.abc import Buffer
 
+      def take(data: bytes) -> None: ...
+      def take_either(data: bytes | bytearray) -> None: ...
+      def take_buffer(data: Buffer) -> None: ...
 
-      f(bytearray())
+      take(bytearray(b"x")) # WARNING Expected type 'bytes', got 'bytearray' instead
+      take(memoryview(b"x")) # WARNING Expected type 'bytes', got 'memoryview[int]' instead
+      take_either(bytearray(b"x"))
+      take_buffer(bytearray(b"x"))
+
+      def narrow(data: bytes | bytearray):
+          if not isinstance(data, bytes):
+              expr = data
+      #       └ TYPE bytearray
       """.trimIndent())
 
     @Test
