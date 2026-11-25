@@ -33,6 +33,7 @@ import java.util.function.Function;
  */
 public abstract class CachedValuesManager {
   private static final ThrottledLogger LOG = new ThrottledLogger(Logger.getInstance(CachedValuesManager.class), 5000);
+  private static final ThrottledLogger VERSIONING_LOG = new ThrottledLogger(Logger.getInstance(CachedValuesManager.class), 5000);
 
   public static CachedValuesManager getManager(@NotNull Project project) {
     return project.getService(CachedValuesManager.class);
@@ -84,6 +85,7 @@ public abstract class CachedValuesManager {
         && (ApplicationManager.getApplication().isUnitTestMode() || ApplicationManager.getApplication().isInternal())) {
       LOG.warn("StubBuildCachedValuesManager should be used during stub building to improve performance");
     }
+    warnIfInsideVersionedEnvironment(provider);
 
     if (dataHolder instanceof UserDataHolderEx) {
       UserDataHolderEx dh = (UserDataHolderEx)dataHolder;
@@ -110,6 +112,23 @@ public abstract class CachedValuesManager {
 
   @ApiStatus.Internal
   protected abstract void trackKeyHolder(@NotNull UserDataHolder dataHolder, @NotNull Key<?> key);
+
+  /**
+   * Logs a warning when the current computation runs in a frozen PSI version.
+   * There, this manager can compute a cached value without read access, for example on the typing path.
+   * The warning suggests the getters of {@link PsiVersioningService.Caches}.
+   * Like the stub building warning, it works only in the unit test mode and in the internal mode.
+   */
+  @ApiStatus.Internal
+  protected static void warnIfInsideVersionedEnvironment(@NotNull Object provider) {
+    if ((ApplicationManager.getApplication().isUnitTestMode() || ApplicationManager.getApplication().isInternal())
+        && PsiVersioningService.isInsideVersioningButNotLocks()) {
+      VERSIONING_LOG.warn(() -> "CachedValuesManager is used in a frozen PSI version, where it can compute a cached value without read access. " +
+                                "Use PsiVersioningService.Caches.getCachedValueMaybeCompute, PsiVersioningService.Caches.getParameterizedCachedValueMaybeCompute " +
+                                "or StubBuildCachedValuesManager.getCachedValueStubBuildOptimizedMaybeCompute instead. " +
+                                "Provider: " + provider.getClass().getName());
+    }
+  }
 
   /**
    * Utility method storing created cached values in a {@link UserDataHolder}.
@@ -160,6 +179,7 @@ public abstract class CachedValuesManager {
     Key<? extends CachedValue<? extends T>> key = getGlobalKeyForClass(provider.getClass());
     ParameterizedCachedValue<T, PsiElement> value = (ParameterizedCachedValue<T, PsiElement>)context.getUserData((Key)key);
     if (value != null) {
+      warnIfInsideVersionedEnvironment(provider);
       return value.getValue(context);
     }
 
@@ -216,6 +236,7 @@ public abstract class CachedValuesManager {
   public static <T> T getCachedValue(@NotNull PsiElement context, @NotNull Key<CachedValue<T>> key, @NotNull CachedValueProvider<T> provider) {
     ParameterizedCachedValue<T, PsiElement> value = (ParameterizedCachedValue<T, PsiElement>)context.getUserData((Key)key);
     if (value != null) {
+      warnIfInsideVersionedEnvironment(provider);
       return value.getValue(context);
     }
 

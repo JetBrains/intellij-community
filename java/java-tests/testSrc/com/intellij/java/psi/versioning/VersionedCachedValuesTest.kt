@@ -20,6 +20,7 @@ import com.intellij.psi.util.PsiVersioningService.Caches.CachedValueResult
 import com.intellij.psi.util.PsiVersioningService.Caches.CachedValueResult.Available
 import com.intellij.psi.util.PsiVersioningService.Caches.CachedValueResult.Refused
 import com.intellij.testFramework.IndexingTestUtil
+import com.intellij.testFramework.LoggedErrorProcessor
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.common.waitUntil
 import com.intellij.testFramework.junit5.TestApplication
@@ -31,6 +32,7 @@ import com.intellij.util.concurrency.ThreadingAssertions
 import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
@@ -330,6 +332,25 @@ internal class VersionedCachedValuesTest {
     }
   }
 
+  @Test
+  fun `context cached value of CachedValuesManager warns in a frozen psi version`() = timeoutRunBlocking {
+    val provider = CountingProvider(tracker)
+    val psiClass = smallClass()
+    readAction { CachedValuesManager.getCachedValue(psiClass, provider) }
+
+    assertWarnsInFrozenPsiVersion { CachedValuesManager.getCachedValue(psiClass, provider) }
+  }
+
+  @Test
+  fun `keyed cached value of CachedValuesManager warns in a frozen psi version`() = timeoutRunBlocking {
+    val provider = CountingProvider(tracker)
+    val key = Key.create<CachedValue<String>>("VersionedCachedValuesTest.keyedWarning")
+    val psiClass = smallClass()
+    readAction { CachedValuesManager.getManager(project).getCachedValue(psiClass, key, provider, false) }
+
+    assertWarnsInFrozenPsiVersion { CachedValuesManager.getManager(project).getCachedValue(psiClass, key, provider, false) }
+  }
+
   private suspend fun smallClass(): PsiClass = readAction {
     val currentFile = PsiManager.getInstance(project).findFile(psiFile.virtualFile) ?: error("PSI file should exist for ${psiFile.virtualFile}")
     (currentFile as PsiJavaFile).classes.single()
@@ -366,6 +387,32 @@ internal class VersionedCachedValuesTest {
    * `true` when the result is [Available] with [VALUE]. [Available] has identity equality, so `==` cannot do this check.
    */
   private fun CachedValueResult<String>.isAvailableValue(): Boolean = this is Available && value == VALUE
+
+  /**
+   * Checks that [action] in a frozen PSI version makes [CachedValuesManager] log the warning that suggests [PsiVersioningService.Caches].
+   * The warning is throttled, so [action] runs again until the warning appears.
+   */
+  private suspend fun assertWarnsInFrozenPsiVersion(action: () -> Unit) {
+    val warnings = ConcurrentLinkedQueue<String>()
+    val processor = object : LoggedErrorProcessor() {
+      override fun processWarn(category: String, message: String, t: Throwable?): Boolean {
+        if (message.startsWith("CachedValuesManager is used in a frozen PSI version")) {
+          warnings.add(message)
+          return false
+        }
+        return true
+      }
+    }
+    LoggedErrorProcessor.executeWith(processor).use {
+      waitUntil("CachedValuesManager must warn in a frozen PSI version") {
+        inFrozenPsiVersion(action)
+        warnings.isNotEmpty()
+      }
+    }
+    val warning = warnings.first()
+    Assertions.assertTrue(warning.contains("PsiVersioningService.Caches.getCachedValueMaybeCompute"), warning)
+    Assertions.assertTrue(warning.contains(CountingProvider::class.java.name), warning)
+  }
 
   private fun <T> inFrozenPsiVersion(action: () -> T): T {
     return PsiVersioningService.freezePsiVersion {

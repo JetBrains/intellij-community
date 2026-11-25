@@ -84,6 +84,7 @@ public final class CachedValuesManagerImpl extends CachedValuesManager implement
                                         @NotNull Key<CachedValue<T>> key,
                                         @NotNull CachedValueProvider<T> provider,
                                         boolean trackValue) {
+    warnIfInsideVersionedEnvironment(provider);
     CachedValue<T> value = dataHolder.getUserData(key);
     if (value != null && isFromMyProject(value)) {
       Supplier<T> data = value.getUpToDateOrNull();
