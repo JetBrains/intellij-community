@@ -1,10 +1,11 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.collaboration.ui.codereview.changes
 
-import com.intellij.collaboration.async.launchNow
 import com.intellij.collaboration.ui.codereview.CodeReviewProgressTreeModel
 import com.intellij.collaboration.ui.codereview.details.model.CodeReviewChangeListViewModel
 import com.intellij.collaboration.ui.codereview.setupCodeReviewProgressModel
+import com.intellij.collaboration.ui.util.launchUiBinding
+import com.intellij.collaboration.ui.util.launchUiBindingCoroutine
 import com.intellij.collaboration.util.ChangesSelection
 import com.intellij.collaboration.util.RefComparisonChange
 import com.intellij.collaboration.util.filePath
@@ -79,7 +80,7 @@ object CodeReviewChangeListComponentFactory {
     }
     tree.addTreeSelectionListener(selectionListener)
 
-    cs.launchNow {
+    cs.launchUiBindingCoroutine {
       vm.selectionRequests.collect {
         tree.handleSelectionRequest(selectionListener, it)
       }
@@ -135,11 +136,9 @@ object CodeReviewChangeListComponentFactory {
         if (vm is CodeReviewChangeListViewModel.WithGrouping) {
           ChangesGroupingSupport(vm.project, this, false).also { gs ->
             installGroupingSupport(this, gs, vm.grouping::value, vm::setGrouping)
-            launchNow {
-              vm.grouping.collect {
-                if(gs.groupingKeys != it) {
-                  gs.setGroupingKeysOrSkip(it)
-                }
+            launchUiBinding(vm.grouping) {
+              if (gs.groupingKeys != it) {
+                gs.setGroupingKeysOrSkip(it)
               }
             }
           }

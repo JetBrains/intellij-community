@@ -2,7 +2,6 @@
 package com.intellij.collaboration.ui.codereview.comment
 
 import com.intellij.collaboration.async.combineState
-import com.intellij.collaboration.async.launchNow
 import com.intellij.collaboration.ui.CollaborationToolsUIUtil
 import com.intellij.collaboration.ui.SingleValueModel
 import com.intellij.collaboration.ui.codereview.timeline.comment.CommentTextFieldFactory
@@ -21,12 +20,10 @@ import com.intellij.ui.JBColor
 import com.intellij.util.asSafely
 import com.intellij.util.ui.JBInsets
 import com.intellij.util.ui.UIUtil
-import com.intellij.util.ui.update.Activatable
-import com.intellij.util.ui.update.UiNotifyConnector
+import com.intellij.util.ui.launchOnShow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
@@ -88,21 +85,11 @@ object CodeReviewCommentTextFieldFactory {
       editor.selectionModel.setSelection(0, textLength)
     }
 
-    UiNotifyConnector.installOn(editor.component, object : Activatable {
-      private var focusListenerJob: Job? = null
-
-      override fun showNotify() {
-        focusListenerJob = cs.launchNow {
-          vm.focusRequests.collect {
-            CollaborationToolsUIUtil.focusPanel(editor.component)
-          }
-        }
+    editor.component.launchOnShow("Comment Editor Focus Requests") {
+      vm.focusRequests.collect {
+        CollaborationToolsUIUtil.focusPanel(editor.component)
       }
-
-      override fun hideNotify() {
-        focusListenerJob?.cancel()
-      }
-    })
+    }
 
     val busyValue = vm.state.mapToValueModel(cs) {
       it?.isInProgress ?: false

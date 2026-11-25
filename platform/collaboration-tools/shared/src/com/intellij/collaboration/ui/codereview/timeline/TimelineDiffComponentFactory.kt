@@ -1,7 +1,6 @@
 // Copyright 2000-2020 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.collaboration.ui.codereview.timeline
 
-import com.intellij.collaboration.async.launchNow
 import com.intellij.collaboration.ui.ClippingRoundedPanel
 import com.intellij.collaboration.ui.codereview.comment.CodeReviewCommentUIUtil
 import com.intellij.collaboration.ui.codereview.diff.DiffLineLocation
@@ -12,6 +11,7 @@ import com.intellij.diff.util.DiffDrawUtil
 import com.intellij.diff.util.LineRange
 import com.intellij.diff.util.TextDiffType
 import com.intellij.icons.AllIcons
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.diff.impl.patch.PatchHunk
 import com.intellij.openapi.diff.impl.patch.PatchHunkUtil
 import com.intellij.openapi.diff.impl.patch.PatchLine
@@ -36,6 +36,8 @@ import com.intellij.util.ui.InlineIconButton
 import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.UIUtil
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
@@ -174,7 +176,7 @@ object TimelineDiffComponentFactory {
         lineCursorWidth = 1
       }
     }
-    cs.launchNow {
+    cs.launch(Dispatchers.EDT, CoroutineStart.UNDISPATCHED) {
       try {
         awaitCancellation()
       }
