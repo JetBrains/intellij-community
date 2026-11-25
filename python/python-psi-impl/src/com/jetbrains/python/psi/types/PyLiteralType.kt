@@ -115,10 +115,13 @@ class PyLiteralType private constructor(
   override fun toString(): String = "PyLiteralType: $expressionText"
 
   override fun equals(other: Any?): Boolean {
-    return this === other || javaClass == other?.javaClass && pyClass == (other as PyLiteralType).pyClass && value == other.value
+    if (this === other) return true
+    if (javaClass != other?.javaClass) return false
+    other as PyLiteralType
+    return myIsDefinition == other.myIsDefinition && pyClass == other.pyClass && value == other.value
   }
 
-  override fun hashCode(): Int = 31 * pyClass.hashCode() + value.hashCode()
+  override fun hashCode(): Int = 31 * (31 * pyClass.hashCode() + value.hashCode()) + if (myIsDefinition) 1 else 0
 
   override fun <T> acceptTypeVisitor(visitor: PyTypeVisitor<T>): T? {
     if (visitor is PyTypeVisitorExt) {
