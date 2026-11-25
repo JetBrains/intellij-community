@@ -68,6 +68,10 @@ public class DefaultTextEditorFactory implements GridCellEditorFactory {
   }
 
   protected static boolean isEditable(Object value) {
+    // The editor has no text of a file to upload.
+    if (value instanceof LobInfo.FileClobInfo) {
+      return false;
+    }
     if (value == null || value instanceof String || value instanceof ReservedCellValue ||
         value instanceof LobInfo && !((LobInfo<?>)value).isTruncated() &&
         (value instanceof LobInfo.ClobInfo || ((LobInfo<?>)value).length == 0) ||
