@@ -6,6 +6,7 @@ import com.intellij.openapi.application.UiWithModelAccess
 import com.intellij.openapi.fileEditor.impl.EditorWindow
 import com.intellij.openapi.fileEditor.impl.EditorsSplitters
 import com.intellij.openapi.fileEditor.impl.FileEditorOpenOptions
+import com.intellij.openapi.fileEditor.impl.editorTabKey
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFilePreCloseCheck
 import com.intellij.testFramework.common.timeoutRunBlocking
@@ -111,6 +112,22 @@ class FileEditorManagerTabPlacementTest : FileEditorManagerTestBase() {
   }
 
   @Test
+  fun testTabObjectIsTheKey(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+    openSourceFiles("1.txt", "2.txt")
+    val tabs = currentWindow().tabbedPane.editorTabs.tabs
+    assertThat(tabs).hasSize(2)
+    for (tab in tabs) {
+      assertThat(tab.`object`).isInstanceOf(EditorTabKey::class.java)
+      assertThat((tab.`object` as EditorTabKey).project).isSameAs(project)
+    }
+
+    val tabOfFirst = tabs.first { it.editorTabKey?.composite?.file == getSourceFile("1.txt") }
+    (tabOfFirst.`object` as EditorTabKey).close()
+
+    assertOpenFiles("2.txt")
+  }
+
+  @Test
   fun testShiftClickOnTabRunsPreCloseCheck(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
     val file = openSourceFile("1.txt")
     val window = currentWindow()
@@ -157,7 +174,7 @@ class FileEditorManagerTabPlacementTest : FileEditorManagerTestBase() {
     val editorTabs = window.tabbedPane.editorTabs
     editorTabs.setBounds(0, 0, 1000, 500)
     editorTabs.doLayout()
-    val label = editorTabs.getTabLabel(editorTabs.findInfo(file as Any)!!)!!
+    val label = editorTabs.getTabLabel(editorTabs.tabs.first { it.editorTabKey?.composite?.file == file })!!
     val event = MouseEvent(label, MouseEvent.MOUSE_RELEASED, System.currentTimeMillis(), modifiers,
                            label.width / 2, label.height / 2, 1, false, MouseEvent.BUTTON1)
     label.dispatchEvent(event)

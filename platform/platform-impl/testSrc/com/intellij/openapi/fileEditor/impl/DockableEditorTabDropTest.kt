@@ -5,7 +5,6 @@ import com.intellij.ide.impl.OpenProjectTask
 import com.intellij.openapi.actionSystem.Presentation
 import com.intellij.openapi.application.UiWithModelAccess
 import com.intellij.openapi.fileEditor.FileEditorManagerKeys
-import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.common.waitUntil
@@ -121,7 +120,7 @@ internal class DockableEditorTabDropTest {
     tabs.doLayout()
 
     val fileB = files.getValue("B")
-    val sourceB = requireNotNull(tabs.findInfo(fileB))
+    val sourceB = tabs.tabs.first { it.composite.file == fileB }
     val initialComposite = sourceB.composite
     window.setCurrentCompositeAndSelectTab(initialComposite)
 
@@ -131,8 +130,10 @@ internal class DockableEditorTabDropTest {
     assertThat(window.selectedComposite).isSameAs(initialComposite)
 
     val container = manager.dockContainer as DockableEditorTabbedContainer
-    val dropInfo = TabInfo(JLabel()).setText("B").setObject(fileB)
-    container.setDropTarget(tabs, dropInfo)
+    val dropInfo = TabInfo(JLabel()).setText("B").setObject(sourceB.`object`)
+    val content = DockableEditor(img = null, file = fileB, presentation = Presentation("B"), preferredSize = Dimension(),
+                                 isPinned = false, isSingletonEditorInWindow = false)
+    container.setDropTarget(tabs, dropInfo, content)
     val samePlacePoint = pointOn(tabs, center(tabs.labelBounds("B")))
     tabs.startDropOver(dropInfo, samePlacePoint)
     tabs.doLayout()
@@ -152,10 +153,10 @@ internal class DockableEditorTabDropTest {
     tabs.size = Dimension(1000, 200)
     tabs.doLayout()
 
-    val sourceA = requireNotNull(tabs.findInfo(fileA))
+    val sourceA = tabs.tabs.first { it.composite.file == fileA }
     (sourceA.dragOutDelegate as EditorTabbedContainerDragOutDelegate).hideDragSource(sourceA)
 
-    val dropInfo = TabInfo(JLabel()).setText("A").setObject(fileA)
+    val dropInfo = TabInfo(JLabel()).setText("A").setObject(sourceA.`object`)
     val bodyPoint = pointOn(tabs, Point(500, 180))
     tabs.startDropOver(dropInfo, bodyPoint)
     tabs.doLayout()
@@ -179,8 +180,8 @@ internal class DockableEditorTabDropTest {
     tabs.size = Dimension(1000, 200)
     tabs.doLayout()
 
-    val infoA = requireNotNull(tabs.findInfo(fileA))
-    val infoB = requireNotNull(tabs.findInfo(fileB))
+    val infoA = tabs.tabs.first { it.composite.file == fileA }
+    val infoB = tabs.tabs.first { it.composite.file == fileB }
     val labelA = requireNotNull(tabs.getTabLabel(infoA))
     assertThat(tabs.selectedInfo).isSameAs(infoB)
 
@@ -233,13 +234,15 @@ internal class DockableEditorTabDropTest {
     tabs.doLayout()
 
     val file = files.getValue(dragged)
-    val source = requireNotNull(tabs.findInfo(file))
+    val source = tabs.tabs.first { it.composite.file == file }
     (source.dragOutDelegate as EditorTabbedContainerDragOutDelegate).hideDragSource(source)
     tabs.doLayout()
 
     val container = manager.dockContainer as DockableEditorTabbedContainer
-    val dropInfo = TabInfo(JLabel()).setText(dragged).setObject(file)
-    container.setDropTarget(tabs, dropInfo)
+    val dropInfo = TabInfo(JLabel()).setText(dragged).setObject(source.`object`)
+    val content = DockableEditor(img = null, file = file, presentation = Presentation(dragged), preferredSize = Dimension(),
+                                 isPinned = source.composite.isPinned, isSingletonEditorInWindow = false)
+    container.setDropTarget(tabs, dropInfo, content)
     val point = pointOn(tabs, dropPoint(tabs))
     tabs.startDropOver(dropInfo, point)
     tabs.doLayout()
@@ -275,15 +278,17 @@ internal class DockableEditorTabDropTest {
     assertThat(window.tabNames()).containsExactly("A", "B", "C", "D")
 
     val file = files.getValue(dragged)
-    val source = requireNotNull(tabs.findInfo(file))
+    val source = tabs.tabs.first { it.composite.file == file }
     val isPinned = window.isFilePinned(file)
     val isSelected = tabs.selectedInfo == source
     (source.dragOutDelegate as EditorTabbedContainerDragOutDelegate).hideDragSource(source)
     tabs.doLayout()
 
     val container = manager.dockContainer as DockableEditorTabbedContainer
-    val dropInfo = TabInfo(JLabel()).setText(dragged).setObject(file)
-    container.setDropTarget(tabs, dropInfo)
+    val dropInfo = TabInfo(JLabel()).setText(dragged).setObject(source.`object`)
+    val content = DockableEditor(img = null, file = file, presentation = Presentation(dragged), preferredSize = Dimension(),
+                                 isPinned = isPinned, isSingletonEditorInWindow = false, isSelected = isSelected)
+    container.setDropTarget(tabs, dropInfo, content)
     val point = pointOn(tabs, dropPoint(tabs))
     tabs.startDropOver(dropInfo, point)
     tabs.doLayout()
@@ -293,8 +298,6 @@ internal class DockableEditorTabDropTest {
 
     file.putUserData(FileEditorManagerKeys.CLOSING_TO_REOPEN, true)
     manager.closeFile(window = window, composite = source.composite, runChecks = false)
-    val content = DockableEditor(img = null, file = file, presentation = Presentation(dragged), preferredSize = Dimension(),
-                                 isPinned = isPinned, isSingletonEditorInWindow = false, isSelected = isSelected)
     container.add(content, point)
     container.resetDropOver(content)
     file.putUserData(FileEditorManagerKeys.CLOSING_TO_REOPEN, null)
@@ -308,7 +311,7 @@ internal class DockableEditorTabDropTest {
 private fun EditorWindow.tabNames(): List<String> = fileList.map { it.nameWithoutExtension }
 
 private fun JBTabs.labelBounds(name: String): Rectangle {
-  val info = tabs.first { (it.`object` as VirtualFile).nameWithoutExtension == name }
+  val info = tabs.first { it.editorTabKey?.composite?.file?.nameWithoutExtension == name }
   return requireNotNull(getTabLabel(info)).bounds
 }
 

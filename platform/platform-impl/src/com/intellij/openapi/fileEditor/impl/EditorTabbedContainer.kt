@@ -40,6 +40,7 @@ import com.intellij.openapi.editor.FileDropManager
 import com.intellij.openapi.editor.containsFileDropTargets
 import com.intellij.openapi.editor.markup.TextAttributes
 import com.intellij.openapi.extensions.ExtensionPointName
+import com.intellij.openapi.fileEditor.EditorTabKey
 import com.intellij.openapi.fileEditor.FileEditor
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.FileEditorManagerEvent
@@ -267,21 +268,21 @@ class EditorTabbedContainer internal constructor(
   }
 
   internal fun insertTab(
-    file: VirtualFile,
+    composite: EditorComposite,
     icon: Icon?,
-    component: JComponent,
     tooltip: HtmlChunk?,
     indexToInsert: Int,
     selectedEditor: FileEditor?,
     parentDisposable: Disposable,
     holderCreator: (TabInfo) -> TabInfoIconHolder,
   ): TabInfo {
-    editorTabs.findInfo(file)?.let {
+    editorTabs.tabs.firstOrNull { it.editorTabKey?.composite === composite }?.let {
       return it
     }
 
+    val file = composite.file
     val tab = createTabInfo(
-      component = component,
+      component = composite.component,
       file = file,
       parentDisposable = parentDisposable,
       window = window,
@@ -340,6 +341,8 @@ class DockableEditor(
   @JvmField internal val isSingletonEditorInWindow: Boolean,
   @JvmField internal val isNorthPanelAvailable: Boolean = true,
   @JvmField internal val isSelected: Boolean = true,
+  /** The key of the dragged tab, when it has one. */
+  @JvmField internal val tabKey: EditorTabKey? = null,
 ) : DockableContent<VirtualFile?> {
   override fun getKey(): VirtualFile = file
 
@@ -436,13 +439,13 @@ private class TabMouseListener(private val window: EditorWindow, private val edi
       val filesToClose = mutableListOf<Pair<EditorComposite, EditorWindow>>()
       for (tabInfo in allTabs) {
         if (tabInfo != info) {
-          window.getComposite(tabInfo.`object` as VirtualFile)?.let { filesToClose.add(Pair.create(it, window)) }
+          tabInfo.editorTabKey?.composite?.let { filesToClose.add(Pair.create(it, window)) }
         }
       }
       window.manager.closeFilesWithChecks(filesToClose)
     }
     else {
-      window.manager.closeFileWithChecks(info.`object` as VirtualFile, window)
+      (info.`object` as? EditorTabKey)?.close()
     }
   }
 
@@ -469,10 +472,7 @@ private class TabMouseListener(private val window: EditorWindow, private val edi
         e.isConsumed) {
       return
     }
-    val o = editorTabs.findInfo(e)?.`object`
-    if (o is VirtualFile) {
-      ShowFilePathAction.show((o as VirtualFile?)!!, e)
-    }
+    (editorTabs.findInfo(e)?.`object` as? EditorTabKey)?.showFinder(RelativePoint(e))
   }
 }
 
@@ -495,16 +495,17 @@ internal class EditorTabbedContainerDragOutDelegate(private val window: EditorWi
         file = file,
         presentation = presentation,
         preferredSize = window.size,
-        isPinned = window.isFilePinned(file = file),
+        isPinned = info.composite.isPinned,
         isSingletonEditorInWindow = isSingletonEditorInWindow,
         isNorthPanelAvailable = isNorthPanelAvailable(editors),
         isSelected = isSelected,
+        tabKey = info.`object` as EditorTabKey,
       ),
     )
   }
 
   internal fun hideDragSource(info: TabInfo): VirtualFile {
-    val file = info.`object` as VirtualFile
+    val file = info.composite.file
 
     val dragStartIndex = editorTabs.getIndexOf(info)
     val isPinnedAtStart = info.isPinned
@@ -575,7 +576,8 @@ internal fun createTabInfo(
   editorActionGroup: AnAction,
   customizer: (TabInfo) -> Unit,
 ): TabInfo {
-  val tab = TabInfo(component).setObject(file)
+  val tab = TabInfo(component)
+  tab.setObject(EditorTabKeyImpl(window, tab.composite))
   customizer(tab)
   tab.setTestableUi { it.put("editorTab", tab.text) }
 
@@ -662,8 +664,10 @@ open class EditorTabs(
    * Prepares the [dropInfo] tab that previews the drop of the [file] tab on this component.
    *
    * A subclass can copy the state of the dragged tab to the preview, for example to constrain the drop index.
+   *
+   * @param tabKey the key of the dragged tab. The preview holds it as its object, or [file] when the content has no key.
    */
-  open fun prepareDropPreview(dropInfo: TabInfo, file: VirtualFile, isPinned: Boolean) {
+  open fun prepareDropPreview(dropInfo: TabInfo, file: VirtualFile, isPinned: Boolean, tabKey: EditorTabKey? = null) {
   }
 
   /**
@@ -721,8 +725,7 @@ open class EditorTabs(
   }
 
   override fun close() {
-    val selected = targetInfo ?: return
-    window.manager.closeFileWithChecks(file = selected.`object` as VirtualFile, window = window)
+    ((targetInfo ?: return).`object` as? EditorTabKey)?.close()
   }
 
   override fun getEditorWindow(): EditorWindow = window

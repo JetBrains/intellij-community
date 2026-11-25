@@ -71,6 +71,7 @@ class DockableEditorTabbedContainer internal constructor(
   private var currentOver: JBTabs? = null
   private var currentOverImg: Image? = null
   private var currentOverInfo: TabInfo? = null
+  private var currentOverContent: DockableEditor? = null
   private var currentPainter: AbstractPainter? = null
   private var glassPaneListenerDisposable: DisposableHandle? = null
   private var wasEverShown = false
@@ -297,7 +298,7 @@ class DockableEditorTabbedContainer internal constructor(
     if (currentDropSide == SwingConstants.CENTER) return true
     if (currentDropSide == -1 && !TabLayout.showPinnedTabsSeparately()) {
       val rawIndex = (editorTabs as JBTabsEx).dropInfoIndex
-      val dragStartIndex = (currentOverInfo?.`object` as? VirtualFile)?.getUserData(DRAG_START_INDEX_KEY)
+      val dragStartIndex = if (currentOverInfo?.`object` == null) null else currentOverContent?.file?.getUserData(DRAG_START_INDEX_KEY)
       val index = if (dragStartIndex != null && dragStartIndex in 0 until rawIndex) rawIndex - 1 else rawIndex
       return rawIndex == -1 || index == dragStartIndex
     }
@@ -312,14 +313,15 @@ class DockableEditorTabbedContainer internal constructor(
 
     if (currentOver == null && current != null) {
       currentOver = current
+      currentOverContent = content as? DockableEditor
       val presentation = content.presentation
       val dropInfo = TabInfo(JLabel("")).setText(presentation.text).setIcon(presentation.icon)
       if (content is DockableEditor && Registry.`is`("ide.tabs.smooth.drag", true)) {
-        dropInfo.setObject(content.file)
+        dropInfo.setObject(content.tabKey ?: content.file)
       }
       currentOverInfo = dropInfo
       if (current is EditorTabs && content is DockableEditor) {
-        current.prepareDropPreview(dropInfo = dropInfo, file = content.file, isPinned = content.isPinned)
+        current.prepareDropPreview(dropInfo = dropInfo, file = content.file, isPinned = content.isPinned, tabKey = content.tabKey)
       }
       currentOverImg = current.startDropOver(dropInfo, point)
     }
@@ -350,6 +352,7 @@ class DockableEditorTabbedContainer internal constructor(
       currentOver!!.resetDropOver(currentOverInfo)
       currentOver = null
       currentOverInfo = null
+      currentOverContent = null
       currentOverImg = null
       glassPaneListenerDisposable?.dispose()
       currentPainter = null
@@ -358,9 +361,10 @@ class DockableEditorTabbedContainer internal constructor(
 
   /** Sets the drop target without the glass pane painter that [processDropOver] needs. */
   @TestOnly
-  internal fun setDropTarget(tabs: JBTabs, dropInfo: TabInfo) {
+  internal fun setDropTarget(tabs: JBTabs, dropInfo: TabInfo, content: DockableEditor?) {
     currentOver = tabs
     currentOverInfo = dropInfo
+    currentOverContent = content
   }
 
   override fun getContainerComponent(): JComponent = splitters

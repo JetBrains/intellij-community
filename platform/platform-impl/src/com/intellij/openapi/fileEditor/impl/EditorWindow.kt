@@ -218,7 +218,7 @@ class EditorWindow internal constructor(
     tabbedPane.tabs.addListener(object : TabsListener {
       override fun selectionChanged(oldSelection: TabInfo?, newSelection: TabInfo?) {
         if (newSelection != null) {
-          val newFile = newSelection.`object` as VirtualFile
+          val newFile = newSelection.composite.file
           if (GeneralSettings.getInstance().isSyncOnFrameActivation) {
             VfsUtil.markDirtyAndRefresh(true, false, false, newFile)
           }
@@ -362,9 +362,8 @@ class EditorWindow internal constructor(
 
       val template = AllIcons.FileTypes.Text
       val tab = tabbedPane.insertTab(
-        file = file,
+        composite = composite,
         icon = EmptyIcon.create(template.iconWidth, template.iconHeight),
-        component = composite.component,
         tooltip = null,
         indexToInsert = indexToInsert,
         selectedEditor = composite.selectedEditor,
@@ -707,6 +706,7 @@ class EditorWindow internal constructor(
    *
    * No file-closed event is sent, and the tab is not recorded for "Reopen Closed Tab".
    * The caller must add the composite to a window again, or dispose it.
+   * The tab gets a new key when it enters a window by `setTabs`.
    * Returns the removed tab, or `null` when the composite is not in this window.
    */
   @RequiresEdt

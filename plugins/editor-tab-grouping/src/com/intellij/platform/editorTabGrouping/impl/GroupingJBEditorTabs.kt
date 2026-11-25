@@ -5,6 +5,7 @@ import com.intellij.ide.setToolTipText
 import com.intellij.ide.ui.UISettings
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.ActionGroup
+import com.intellij.openapi.fileEditor.EditorTabKey
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.FileEditorManagerListener
 import com.intellij.openapi.fileEditor.impl.EditorTabs
@@ -228,8 +229,8 @@ internal open class GroupingJBEditorTabs(
     collapser.update()
   }
 
-  override fun prepareDropPreview(dropInfo: TabInfo, file: VirtualFile, isPinned: Boolean) {
-    dropInfo.setObject(file)
+  override fun prepareDropPreview(dropInfo: TabInfo, file: VirtualFile, isPinned: Boolean, tabKey: EditorTabKey?) {
+    dropInfo.setObject(tabKey ?: file)
     ClientProperty.put(dropInfo.component, PINNED, if (isPinned) true else null)
   }
 
@@ -564,7 +565,7 @@ internal open class GroupingJBEditorTabs(
     override val hasWindowSelection: Boolean get() = hasWindowSelection()
     override val visibleTabs: List<TabInfo> get() = getVisibleInfos()
 
-    override fun isGroupResolved(info: TabInfo): Boolean = (info.`object` as? VirtualFile)?.let(controller::isResolved) ?: true
+    override fun isGroupResolved(info: TabInfo): Boolean = tabFile(info)?.let(controller::isResolved) ?: true
 
     override fun applyOrder(order: List<TabInfo>) = sortTabsTo(order)
 
