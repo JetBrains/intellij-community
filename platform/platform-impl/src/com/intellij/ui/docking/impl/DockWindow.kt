@@ -10,6 +10,7 @@ import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.WriteIntentReadAction
 import com.intellij.openapi.fileEditor.impl.DockableEditorTabbedContainer
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.FrameWrapper
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.wm.IdeFrame
@@ -45,13 +46,15 @@ import javax.swing.RootPaneContainer
 
 internal class DockWindow(
   private val dockManager: DockManagerImpl,
+  /** The project of the tree of the window. */
+  val project: Project,
   dimensionKey: String?,
   val id: String,
   private var container: DockContainer,
   isDialog: Boolean,
   val supportReopen: Boolean,
   coroutineScope: CoroutineScope,
-) : FrameWrapper(project = dockManager.project, dimensionKey = dimensionKey
+) : FrameWrapper(project = project, dimensionKey = dimensionKey
                                                                ?: "dock-window-$id", isDialog = isDialog, coroutineScope = coroutineScope) {
   var northPanelAvailable: Boolean = false
     private set
@@ -67,7 +70,7 @@ internal class DockWindow(
 
   init {
     if (!ApplicationManager.getApplication().isHeadlessEnvironment && container !is DockContainer.Dialog) {
-      val mainStatusBar = WindowManager.getInstance().getStatusBar(dockManager.project)
+      val mainStatusBar = WindowManager.getInstance().getStatusBar(project)
       if (mainStatusBar != null) {
         val frame = getFrame()
         if (frame is IdeFrame) {
@@ -122,7 +125,7 @@ internal class DockWindow(
     val buttonManager: ToolWindowButtonManager
     if (ExperimentalUI.isNewUI()) {
       buttonManager = ToolWindowPaneNewButtonManager(paneId, false)
-      buttonManager.initMoreButton(dockManager.project)
+      buttonManager.initMoreButton(project)
       buttonManager.updateResizeState(null)
     }
     else {
@@ -135,7 +138,7 @@ internal class DockWindow(
       paneId = paneId,
       buttonManager = buttonManager,
     )
-    val toolWindowManagerImpl = ToolWindowManager.getInstance(dockManager.project) as ToolWindowManagerImpl
+    val toolWindowManagerImpl = ToolWindowManager.getInstance(project) as ToolWindowManagerImpl
     toolWindowManagerImpl.addToolWindowPane(toolWindowPane!!, this)
 
     toolWindowPane!!.setDocumentComponent(containerComponent)
@@ -144,7 +147,7 @@ internal class DockWindow(
     dockContentUiContainer.add(toolWindowsComponent, BorderLayout.CENTER)
 
     // Close the container if it's empty, and we've just removed the last tool window
-    dockManager.project.messageBus.connect(coroutineScope).subscribe(ToolWindowManagerListener.TOPIC, object : ToolWindowManagerListener {
+    project.messageBus.connect(coroutineScope).subscribe(ToolWindowManagerListener.TOPIC, object : ToolWindowManagerListener {
       override fun stateChanged(toolWindowManager: ToolWindowManager, eventType: ToolWindowManagerListener.ToolWindowManagerEventType) { // Various events can mean a tool window has been removed from the frame's stripes. The comments are not exhaustive
         if (eventType == ToolWindowManagerListener.ToolWindowManagerEventType.HideToolWindow || eventType == ToolWindowManagerListener.ToolWindowManagerEventType.SetSideToolAndAnchor   // The last tool window dragged to another stripe on another frame
             || eventType == ToolWindowManagerListener.ToolWindowManagerEventType.SetToolWindowType      // Last tool window made floating
@@ -186,7 +189,7 @@ internal class DockWindow(
     }
     centerPanel.add(northPanel, BorderLayout.NORTH)
     northPanelAvailable = true
-    dockManager.project.messageBus.connect(coroutineScope!!).subscribe(UISettingsListener.TOPIC, UISettingsListener { uiSettings ->
+    project.messageBus.connect(coroutineScope!!).subscribe(UISettingsListener.TOPIC, UISettingsListener { uiSettings ->
       val visible = DockManagerImpl.isNorthPanelVisible(uiSettings)
       if (northPanel.isVisible != visible) {
         updateNorthPanel(visible)
@@ -210,7 +213,7 @@ internal class DockWindow(
 
     northPanel.isVisible = visible && container !is DockContainer.Dialog
     for (extension in IdeRootPaneNorthExtension.EP_NAME.extensionList) {
-      val component = extension.createComponent(dockManager.project, true) ?: continue
+      val component = extension.createComponent(project, true) ?: continue
       northExtensions.put(extension.key, component)
       northPanel.add(component)
     }

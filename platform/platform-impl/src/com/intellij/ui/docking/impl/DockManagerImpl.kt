@@ -453,7 +453,8 @@ class DockManagerImpl(@JvmField internal val project: Project, private val corou
     val window = createWindowFor(dimensionKey = getWindowDimensionKey(content = content),
                                  id = null,
                                  container = container,
-                                 canReopenWindow = canReopenWindow)
+                                 canReopenWindow = canReopenWindow,
+                                 project = projectOf(container))
 
     val isSingletonEditorInWindow = (content as? DockableEditor)?.isSingletonEditorInWindow ?: false
     if (!isSingletonEditorInWindow) {
@@ -500,7 +501,8 @@ class DockManagerImpl(@JvmField internal val project: Project, private val corou
     val window = createWindowFor(dimensionKey = getWindowDimensionKey(file = file),
                                  id = null,
                                  container = container,
-                                 canReopenWindow = FileEditorManagerKeys.REOPEN_WINDOW.get(file, true))
+                                 canReopenWindow = FileEditorManagerKeys.REOPEN_WINDOW.get(file, true),
+                                 project = projectOf(container))
     if (!ApplicationManager.getApplication().isHeadlessEnvironment && !ApplicationManager.getApplication().isUnitTestMode) {
       window.show(true)
     }
@@ -541,10 +543,17 @@ class DockManagerImpl(@JvmField internal val project: Project, private val corou
     return result
   }
 
-  private fun createWindowFor(dimensionKey: String?, id: String?, container: DockContainer, canReopenWindow: Boolean): DockWindow {
+  private fun createWindowFor(
+    dimensionKey: String?,
+    id: String?,
+    container: DockContainer,
+    canReopenWindow: Boolean,
+    project: Project,
+  ): DockWindow {
     val windowId = id ?: (windowIdCounter++).toString()
     val coroutineScope = coroutineScope.childScope("DockWindow #$windowId")
     val window = DockWindow(dockManager = this,
+                            project = project,
                             coroutineScope = coroutineScope,
                             dimensionKey = dimensionKey,
                             id = windowId,
@@ -561,8 +570,14 @@ class DockManagerImpl(@JvmField internal val project: Project, private val corou
     return window
   }
 
+  /** The project of the tree of [container]: the project of an editor container, else the project of this manager. */
+  private fun projectOf(container: DockContainer): Project {
+    return (container as? DockableEditorTabbedContainer)?.splitters?.manager?.project ?: project
+  }
+
   private fun getOrCreateWindowFor(id: String, container: DockContainer): DockWindow {
-    val existingWindow = containerToWindow.values.firstOrNull { it.id == id }
+    val containerProject = projectOf(container)
+    val existingWindow = containerToWindow.values.firstOrNull { it.id == id && it.project === containerProject }
     if (existingWindow != null) {
       val oldContainer = existingWindow.replaceContainer(container)
       containerToWindow.remove(oldContainer)
@@ -572,7 +587,7 @@ class DockManagerImpl(@JvmField internal val project: Project, private val corou
       }
       return existingWindow
     }
-    return createWindowFor(dimensionKey = null, id = id, container = container, canReopenWindow = true)
+    return createWindowFor(dimensionKey = null, id = id, container = container, canReopenWindow = true, project = containerProject)
   }
 
   override fun getState(): Element {
@@ -626,6 +641,8 @@ class DockManagerImpl(@JvmField internal val project: Project, private val corou
 
   override fun loadState(state: Element) {
     loadedState = state
+    val maxSavedId = state.getChildren("window").maxOfOrNull { it.getAttributeValue("id")?.toIntOrNull() ?: 0 } ?: 0
+    windowIdCounter = maxOf(windowIdCounter, maxSavedId + 1)
   }
 
   private fun readStateFor(type: String, requestFocus: Boolean) {

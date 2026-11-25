@@ -370,6 +370,10 @@ class DockableEditor(
   /** The identity hash of the source tabs, or `null` when no tab is the source. */
   @JvmField internal val dragSourceTabsHash: Int? = null,
 ) : DockableContent<VirtualFile?> {
+  /** The project of the dragged editor tab. `null` when no editor tab is the source. */
+  internal val project: Project?
+    get() = (tabKey as? EditorTabKeyImpl)?.composite?.project
+
   override fun getKey(): VirtualFile = file
 
   override fun getPreviewImage(): Image? = img

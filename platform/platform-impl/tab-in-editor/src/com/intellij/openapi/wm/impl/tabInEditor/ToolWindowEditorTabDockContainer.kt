@@ -26,6 +26,7 @@ import com.intellij.ui.docking.DockManager
 import com.intellij.ui.docking.DockableContent
 import com.intellij.ui.docking.impl.DockDragSessionListener
 import com.intellij.ui.docking.impl.DockManagerImpl
+import com.intellij.ui.docking.impl.isDockContentOfOtherProject
 import com.intellij.util.concurrency.annotations.RequiresEdt
 import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.UIUtil
@@ -66,6 +67,7 @@ internal class ToolWindowEditorTabDockContainer internal constructor(
   }
 
   private fun canMoveToToolWindow(content: DockableContent<*>): Boolean {
+    if (isDockContentOfOtherProject(content, project)) return false
     val file = content.getToolWindowTabFile() ?: return false
     val toolWindow = ToolWindowManager.getInstance(project).getToolWindow(toolWindowId) ?: return false
     return ToolWindowEditorTabTransferController.getInstance(project).canMoveContentToToolWindow(toolWindow, file)

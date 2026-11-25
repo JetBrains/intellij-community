@@ -28,6 +28,7 @@ import com.intellij.ui.createDropAreaShape
 import com.intellij.ui.docking.DockContainer
 import com.intellij.ui.docking.DockContainer.ContentResponse
 import com.intellij.ui.docking.DockableContent
+import com.intellij.ui.docking.impl.isDockContentOfOtherProject
 import com.intellij.ui.tabs.JBTabs
 import com.intellij.ui.tabs.JBTabsEx
 import com.intellij.ui.tabs.JBTabsPosition
@@ -133,6 +134,9 @@ class DockableEditorTabbedContainer internal constructor(
   }
 
   override fun getContentResponse(content: DockableContent<*>, point: RelativePoint): ContentResponse {
+    if (isDockContentOfOtherProject(content, splitters.manager.project)) {
+      return ContentResponse.DENY
+    }
     val tabs = getTabsAt(content, point)
     return if (tabs != null && !tabs.presentation.isHideTabs) ContentResponse.ACCEPT_MOVE else ContentResponse.DENY
   }

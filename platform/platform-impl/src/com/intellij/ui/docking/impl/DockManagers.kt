@@ -4,10 +4,19 @@
 package com.intellij.ui.docking.impl
 
 import com.intellij.openapi.components.serviceIfCreated
+import com.intellij.openapi.fileEditor.impl.DockableEditor
 import com.intellij.openapi.project.Project
 import com.intellij.ui.docking.DockManager
+import com.intellij.ui.docking.DockableContent
 import org.jetbrains.annotations.ApiStatus
 
 /** The dock manager of a project, when it exists. */
 @ApiStatus.Internal
 fun dockManagerIfCreated(project: Project): DockManager? = project.serviceIfCreated<DockManager>()
+
+/** `true` when [content] is an editor tab of a project that is not [project]. */
+@ApiStatus.Internal
+fun isDockContentOfOtherProject(content: DockableContent<*>, project: Project): Boolean {
+  val contentProject = (content as? DockableEditor)?.project ?: return false
+  return contentProject !== project
+}
