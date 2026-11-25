@@ -3,7 +3,7 @@ package org.intellij.plugins.markdown.reference
 
 import com.intellij.codeInsight.lookup.impl.LookupImpl
 import com.intellij.openapi.fileEditor.FileEditorManager
-import com.intellij.openapi.fileEditor.impl.EditorHistoryManager
+import com.intellij.openapi.fileEditor.history.EditorHistoryManager
 import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightModuleFixture
 import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.fixtures.CompletionAutoPopupTestUtil

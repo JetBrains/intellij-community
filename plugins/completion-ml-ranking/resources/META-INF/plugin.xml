@@ -159,7 +159,7 @@
 
   <projectListeners>
     <listener class="com.intellij.completion.ml.common.RecentPlacesFeatures$StoreRecentPlacesListener"
-              topic="com.intellij.openapi.fileEditor.ex.RecentPlacesListener"/>
+              topic="com.intellij.openapi.fileEditor.history.RecentPlacesListener"/>
     <listener class="com.intellij.completion.ml.tracker.CompletionFactorsInitializer"
               topic="com.intellij.codeInsight.lookup.LookupManagerListener" />
     <listener class="com.intellij.completion.ml.sorting.ItemsDecoratorInitializer"

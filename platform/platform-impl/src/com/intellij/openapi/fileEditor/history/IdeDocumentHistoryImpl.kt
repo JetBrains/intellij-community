@@ -1,7 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 @file:Suppress("ReplaceGetOrSet")
 
-package com.intellij.openapi.fileEditor.impl
+package com.intellij.openapi.fileEditor.history
 
 import com.intellij.ide.ui.UISettings
 import com.intellij.ide.util.treeView.InplaceCommentAppender
@@ -34,10 +34,13 @@ import com.intellij.openapi.fileEditor.TextEditor
 import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx
 import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx.Companion.getInstanceExIfCreated
 import com.intellij.openapi.fileEditor.ex.FileEditorWithProvider
-import com.intellij.openapi.fileEditor.ex.IdeDocumentHistory
-import com.intellij.openapi.fileEditor.ex.PlaceInfo as HistoryPlaceInfo
-import com.intellij.openapi.fileEditor.ex.RecentPlacesListener as HistoryPlacesListener
-import com.intellij.openapi.fileEditor.impl.IdeDocumentHistoryImpl.RecentlyChangedFilesState
+import com.intellij.openapi.fileEditor.history.PlaceInfo as HistoryPlaceInfo
+import com.intellij.openapi.fileEditor.history.RecentPlacesListener as HistoryPlacesListener
+import com.intellij.openapi.fileEditor.history.IdeDocumentHistoryImpl.RecentlyChangedFilesState
+import com.intellij.openapi.fileEditor.impl.EditorWindow
+import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
+import com.intellij.openapi.fileEditor.impl.FileEditorOpenOptions
+import com.intellij.openapi.fileEditor.impl.FocusBasedCurrentEditorProvider
 import com.intellij.openapi.fileEditor.impl.text.TextEditorProvider
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.getProjectCachePath
@@ -695,9 +698,9 @@ open class IdeDocumentHistoryImpl(
   }
 
   /**
-   * Keeps the old binary name of [com.intellij.openapi.fileEditor.ex.PlaceInfo] for compiled plugins. It wraps [place].
+   * Keeps the old binary name of [com.intellij.openapi.fileEditor.history.PlaceInfo] for compiled plugins. It wraps [place].
    */
-  @Deprecated("Use com.intellij.openapi.fileEditor.ex.PlaceInfo")
+  @Deprecated("Use com.intellij.openapi.fileEditor.history.PlaceInfo")
   class PlaceInfo(val place: HistoryPlaceInfo) {
     val file: VirtualFile get() = place.file
     val navigationState: FileEditorState get() = place.navigationState
@@ -743,10 +746,10 @@ open class IdeDocumentHistoryImpl(
   }
 
   /**
-   * Keeps the old binary name of [com.intellij.openapi.fileEditor.ex.RecentPlacesListener] for compiled plugins.
+   * Keeps the old binary name of [com.intellij.openapi.fileEditor.history.RecentPlacesListener] for compiled plugins.
    * [LegacyRecentPlacesListenerBridge] sends the events of the new topic to [TOPIC].
    */
-  @Deprecated("Use com.intellij.openapi.fileEditor.ex.RecentPlacesListener")
+  @Deprecated("Use com.intellij.openapi.fileEditor.history.RecentPlacesListener")
   @Suppress("DEPRECATION")
   interface RecentPlacesListener {
     companion object {

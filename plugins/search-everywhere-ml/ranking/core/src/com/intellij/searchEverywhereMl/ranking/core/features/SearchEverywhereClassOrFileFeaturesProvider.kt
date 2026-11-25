@@ -12,7 +12,7 @@ import com.intellij.internal.statistic.local.FileTypeUsageSummary
 import com.intellij.navigation.NavigationItem
 import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.fileEditor.FileEditorManager
-import com.intellij.openapi.fileEditor.impl.EditorHistoryManager
+import com.intellij.openapi.fileEditor.history.EditorHistoryManager
 import com.intellij.openapi.fileTypes.FileTypeRegistry
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project

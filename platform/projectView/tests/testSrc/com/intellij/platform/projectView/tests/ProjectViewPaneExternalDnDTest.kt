@@ -3,7 +3,7 @@ package com.intellij.platform.projectView.tests
 
 import com.intellij.ide.dnd.DnDAction
 import com.intellij.openapi.application.EDT
-import com.intellij.openapi.fileEditor.impl.EditorHistoryManager
+import com.intellij.openapi.fileEditor.history.EditorHistoryManager
 import com.intellij.platform.projectView.impl.project.ProjectPaneModel
 import com.intellij.platform.projectView.pane.ProjectViewExternalFileDTO
 import com.intellij.testFramework.common.timeoutRunBlocking

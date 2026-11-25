@@ -12,8 +12,8 @@ import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
-import com.intellij.openapi.fileEditor.ex.PlaceInfo
-import com.intellij.openapi.fileEditor.ex.RecentPlacesListener
+import com.intellij.openapi.fileEditor.history.PlaceInfo
+import com.intellij.openapi.fileEditor.history.RecentPlacesListener
 import com.intellij.openapi.project.Project
 import com.intellij.psi.FileViewProvider
 import com.intellij.psi.PsiElement

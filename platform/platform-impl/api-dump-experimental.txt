@@ -348,9 +348,9 @@ a:com.intellij.openapi.fileEditor.ex.FileEditorManagerEx
 - *:requestOpenFile(com.intellij.openapi.vfs.VirtualFile,com.intellij.openapi.fileEditor.FileEditorOpenRequest):java.util.concurrent.CompletableFuture
 - *f:requestOpenFileInWindow(com.intellij.openapi.vfs.VirtualFile,com.intellij.openapi.fileEditor.impl.EditorWindow,com.intellij.openapi.fileEditor.FileEditorOpenRequest):java.util.concurrent.CompletableFuture
 - *:requestOpenTextEditor(com.intellij.openapi.fileEditor.OpenFileDescriptor,com.intellij.openapi.fileEditor.FileEditorOpenRequest):java.util.concurrent.CompletableFuture
-a:com.intellij.openapi.fileEditor.ex.IdeDocumentHistory
+a:com.intellij.openapi.fileEditor.history.IdeDocumentHistory
 - *a:reallyExcludeCurrentCommandAsNavigation():V
-*f:com.intellij.openapi.fileEditor.ex.PlaceInfo
+*f:com.intellij.openapi.fileEditor.history.PlaceInfo
 - f:getCaretPosition():com.intellij.openapi.editor.RangeMarker
 - f:getEditorTypeId():java.lang.String
 - f:getFile():com.intellij.openapi.vfs.VirtualFile
@@ -358,12 +358,12 @@ a:com.intellij.openapi.fileEditor.ex.IdeDocumentHistory
 - f:getTimeStamp():J
 - f:getWindow():com.intellij.openapi.fileEditor.impl.EditorWindow
 - f:isPreviewTab():Z
-*:com.intellij.openapi.fileEditor.ex.RecentPlacesListener
-- *sf:Companion:com.intellij.openapi.fileEditor.ex.RecentPlacesListener$Companion
+*:com.intellij.openapi.fileEditor.history.RecentPlacesListener
+- *sf:Companion:com.intellij.openapi.fileEditor.history.RecentPlacesListener$Companion
 - sf:TOPIC:com.intellij.util.messages.Topic
-- recentPlaceAdded(com.intellij.openapi.fileEditor.ex.PlaceInfo,Z,java.lang.Object):V
-- recentPlaceRemoved(com.intellij.openapi.fileEditor.ex.PlaceInfo,Z):V
-*f:com.intellij.openapi.fileEditor.ex.RecentPlacesListener$Companion
+- recentPlaceAdded(com.intellij.openapi.fileEditor.history.PlaceInfo,Z,java.lang.Object):V
+- recentPlaceRemoved(com.intellij.openapi.fileEditor.history.PlaceInfo,Z):V
+*f:com.intellij.openapi.fileEditor.history.RecentPlacesListener$Companion
 f:com.intellij.openapi.fileEditor.impl.HTMLEditorProvider
 - com.intellij.openapi.fileEditor.FileEditorProvider
 - com.intellij.openapi.project.DumbAware

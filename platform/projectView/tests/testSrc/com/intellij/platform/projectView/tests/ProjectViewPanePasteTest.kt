@@ -5,7 +5,7 @@ import com.intellij.ide.CopyPasteManagerEx
 import com.intellij.ide.PsiCopyPasteManager
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.readAction
-import com.intellij.openapi.fileEditor.impl.EditorHistoryManager
+import com.intellij.openapi.fileEditor.history.EditorHistoryManager
 import com.intellij.platform.projectView.impl.project.ProjectPaneModel
 import com.intellij.psi.PsiFileSystemItem
 import com.intellij.testFramework.common.timeoutRunBlocking

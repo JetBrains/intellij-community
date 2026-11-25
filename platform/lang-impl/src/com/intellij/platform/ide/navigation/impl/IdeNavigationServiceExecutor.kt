@@ -10,8 +10,8 @@ import com.intellij.openapi.components.serviceAsync
 import com.intellij.openapi.fileEditor.FileNavigator
 import com.intellij.openapi.fileEditor.OpenFileDescriptor
 import com.intellij.openapi.fileEditor.contextNavigationEditor
-import com.intellij.openapi.fileEditor.ex.IdeDocumentHistory
-import com.intellij.openapi.fileEditor.impl.NavigationHistoryContext
+import com.intellij.openapi.fileEditor.history.IdeDocumentHistory
+import com.intellij.openapi.fileEditor.history.NavigationHistoryContext
 import com.intellij.openapi.project.Project
 import com.intellij.platform.backend.navigation.impl.RawNavigationRequest
 import com.intellij.platform.ide.navigation.NavigationOptions

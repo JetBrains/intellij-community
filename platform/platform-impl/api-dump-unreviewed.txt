@@ -3482,7 +3482,16 @@ a:com.intellij.openapi.fileEditor.ex.FileEditorManagerEx
 - runWhenLoaded(com.intellij.openapi.editor.Editor,java.lang.Runnable):V
 f:com.intellij.openapi.fileEditor.ex.FileEditorManagerEx$Companion
 - f:getInstanceExAsync(com.intellij.openapi.project.Project,kotlin.coroutines.Continuation):java.lang.Object
-a:com.intellij.openapi.fileEditor.ex.IdeDocumentHistory
+f:com.intellij.openapi.fileEditor.history.EditorHistoryManager
+- sf:Companion:com.intellij.openapi.fileEditor.history.EditorHistoryManager$Companion
+- dispose():V
+- f:getSelectedProvider(com.intellij.openapi.vfs.VirtualFile):com.intellij.openapi.fileEditor.FileEditorProvider
+- getState():org.jdom.Element
+- f:getState(com.intellij.openapi.vfs.VirtualFile,com.intellij.openapi.fileEditor.FileEditorProvider):com.intellij.openapi.fileEditor.FileEditorState
+- loadState(org.jdom.Element):V
+- f:removeAllFiles():V
+- f:updateHistoryEntry(com.intellij.openapi.vfs.VirtualFile,Z):V
+a:com.intellij.openapi.fileEditor.history.IdeDocumentHistory
 - <init>():V
 - a:back():V
 - a:clearHistory():V
@@ -3512,15 +3521,6 @@ c:com.intellij.openapi.fileEditor.impl.EditorComposite
 - f:setSelectedEditor(com.intellij.openapi.fileEditor.FileEditor):V
 - f:setSelectedEditor(com.intellij.openapi.fileEditor.ex.FileEditorWithProvider):V
 - f:setSelectedEditor(java.lang.String):V
-f:com.intellij.openapi.fileEditor.impl.EditorHistoryManager
-- sf:Companion:com.intellij.openapi.fileEditor.impl.EditorHistoryManager$Companion
-- dispose():V
-- f:getSelectedProvider(com.intellij.openapi.vfs.VirtualFile):com.intellij.openapi.fileEditor.FileEditorProvider
-- getState():org.jdom.Element
-- f:getState(com.intellij.openapi.vfs.VirtualFile,com.intellij.openapi.fileEditor.FileEditorProvider):com.intellij.openapi.fileEditor.FileEditorState
-- loadState(org.jdom.Element):V
-- f:removeAllFiles():V
-- f:updateHistoryEntry(com.intellij.openapi.vfs.VirtualFile,Z):V
 f:com.intellij.openapi.fileEditor.impl.EditorTabbedContainer
 - f:removeTabAt(I,I):V
 - f:setForegroundAt(I,java.awt.Color):V

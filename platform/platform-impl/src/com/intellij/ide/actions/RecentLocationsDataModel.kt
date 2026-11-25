@@ -5,8 +5,8 @@ import com.intellij.codeInsight.breadcrumbs.FileBreadcrumbsCollector
 import com.intellij.ide.actions.RecentLocationsAction.getEmptyFileText
 import com.intellij.ide.ui.UISettings
 import com.intellij.openapi.editor.Document
-import com.intellij.openapi.fileEditor.ex.IdeDocumentHistory
-import com.intellij.openapi.fileEditor.ex.PlaceInfo
+import com.intellij.openapi.fileEditor.history.IdeDocumentHistory
+import com.intellij.openapi.fileEditor.history.PlaceInfo
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.util.TextRange

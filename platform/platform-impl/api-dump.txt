@@ -3138,9 +3138,20 @@ com.intellij.openapi.fileEditor.ex.FileEditorProviderManager
 - a:getProvidersAsync(com.intellij.openapi.project.Project,com.intellij.openapi.vfs.VirtualFile,kotlin.coroutines.Continuation):java.lang.Object
 f:com.intellij.openapi.fileEditor.ex.FileEditorProviderManager$Companion
 - f:getInstance():com.intellij.openapi.fileEditor.ex.FileEditorProviderManager
-a:com.intellij.openapi.fileEditor.ex.IdeDocumentHistory
+f:com.intellij.openapi.fileEditor.history.EditorHistoryManager
+- com.intellij.openapi.Disposable
+- com.intellij.openapi.components.PersistentStateComponent
+- f:getFileList():java.util.List
+- f:getFiles():com.intellij.openapi.vfs.VirtualFile[]
+- sf:getInstance(com.intellij.openapi.project.Project):com.intellij.openapi.fileEditor.history.EditorHistoryManager
+- f:hasBeenOpen(com.intellij.openapi.vfs.VirtualFile):Z
+- f:removeFile(com.intellij.openapi.vfs.VirtualFile):V
+f:com.intellij.openapi.fileEditor.history.EditorHistoryManager$Companion
+- f:getInstance(com.intellij.openapi.project.Project):com.intellij.openapi.fileEditor.history.EditorHistoryManager
+- f:getInstanceAsync(com.intellij.openapi.project.Project,kotlin.coroutines.Continuation):java.lang.Object
+a:com.intellij.openapi.fileEditor.history.IdeDocumentHistory
 - a:getChangedFiles():java.util.List
-- s:getInstance(com.intellij.openapi.project.Project):com.intellij.openapi.fileEditor.ex.IdeDocumentHistory
+- s:getInstance(com.intellij.openapi.project.Project):com.intellij.openapi.fileEditor.history.IdeDocumentHistory
 - a:includeCurrentCommandAsNavigation():V
 - a:includeCurrentPlaceAsChangePlace():V
 - a:setCurrentCommandHasMoves():V
@@ -3165,17 +3176,6 @@ c:com.intellij.openapi.fileEditor.impl.EditorComposite
 com.intellij.openapi.fileEditor.impl.EditorFileSwapper
 - s:findSinglePsiAwareEditor(java.util.List):com.intellij.openapi.fileEditor.impl.text.TextEditorImpl
 - a:getFileToSwapTo(com.intellij.openapi.project.Project,com.intellij.openapi.fileEditor.impl.EditorComposite):kotlin.Pair
-f:com.intellij.openapi.fileEditor.impl.EditorHistoryManager
-- com.intellij.openapi.Disposable
-- com.intellij.openapi.components.PersistentStateComponent
-- f:getFileList():java.util.List
-- f:getFiles():com.intellij.openapi.vfs.VirtualFile[]
-- sf:getInstance(com.intellij.openapi.project.Project):com.intellij.openapi.fileEditor.impl.EditorHistoryManager
-- f:hasBeenOpen(com.intellij.openapi.vfs.VirtualFile):Z
-- f:removeFile(com.intellij.openapi.vfs.VirtualFile):V
-f:com.intellij.openapi.fileEditor.impl.EditorHistoryManager$Companion
-- f:getInstance(com.intellij.openapi.project.Project):com.intellij.openapi.fileEditor.impl.EditorHistoryManager
-- f:getInstanceAsync(com.intellij.openapi.project.Project,kotlin.coroutines.Continuation):java.lang.Object
 f:com.intellij.openapi.fileEditor.impl.EditorTabbedContainer
 - f:getComponent():javax.swing.JComponent
 - f:getSelectedIndex():I

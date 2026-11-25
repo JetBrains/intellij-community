@@ -5,7 +5,7 @@ import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.ide.util.treeView.findCachedImageIcon
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.fileEditor.FileEditorManagerKeys
-import com.intellij.openapi.fileEditor.impl.EditorHistoryManager.OptionallyIncluded
+import com.intellij.openapi.fileEditor.history.EditorHistoryManager.OptionallyIncluded
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.vfs.VirtualFilePathWrapper

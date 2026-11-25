@@ -3,7 +3,7 @@ package com.intellij.java.decompiler
 
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx
-import com.intellij.openapi.fileEditor.impl.EditorHistoryManager
+import com.intellij.openapi.fileEditor.history.EditorHistoryManager
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.testFramework.PerformanceUnitTest
 import com.intellij.testFramework.common.timeoutRunBlocking

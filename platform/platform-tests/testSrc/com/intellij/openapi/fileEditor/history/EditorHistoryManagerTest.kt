@@ -1,5 +1,5 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
-package com.intellij.openapi.fileEditor.impl
+package com.intellij.openapi.fileEditor.history
 
 import com.intellij.diagnostic.ThreadDumper
 import com.intellij.openapi.Disposable
@@ -8,6 +8,8 @@ import com.intellij.openapi.application.writeIntentReadAction
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.OpenFileDescriptor
+import com.intellij.openapi.fileEditor.impl.PsiAwareFileEditorManagerImpl
+import com.intellij.openapi.fileEditor.impl.overrideFileEditorManagerImplementation
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ex.ProjectManagerEx
 import com.intellij.openapi.vfs.StandardFileSystems

@@ -2,6 +2,7 @@ package com.jetbrains.python.fixtures
 
 import com.intellij.codeInsight.CodeInsightSettings
 import com.intellij.codeInsight.daemon.impl.HighlightInfo
+import com.intellij.openapi.fileEditor.history.EditorHistoryManager
 import com.intellij.python.sdk.backend.classRoots
 import com.intellij.python.sdk.backend.PythonInterpreter
 import com.intellij.codeInsight.daemon.impl.HighlightInfoType
@@ -19,7 +20,6 @@ import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.diagnostic.thisLogger
 import com.intellij.openapi.editor.Document
 import com.intellij.openapi.fileEditor.FileEditorManager
-import com.intellij.openapi.fileEditor.impl.EditorHistoryManager
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.RecursionManager
 import com.intellij.openapi.util.TextRange

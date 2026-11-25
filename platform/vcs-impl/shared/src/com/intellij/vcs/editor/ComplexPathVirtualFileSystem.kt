@@ -44,7 +44,7 @@ abstract class ComplexPathVirtualFileSystem<P : ComplexPathVirtualFileSystem.Com
     /**
      * [sessionId] is required to differentiate files between launches.
      * This is necessary to make the files appear in "Recent Files" correctly.
-     * Without this field files are saved in [com.intellij.openapi.fileEditor.impl.EditorHistoryManager] via pointers and urls are saved to disk
+     * Without this field files are saved in [com.intellij.openapi.fileEditor.history.EditorHistoryManager] via pointers and urls are saved to disk
      * After reopening the project manager will try to restore the files and will not find them since necessary components are not ready yet
      * and despite this history entry will still be created using a url-only [com.intellij.openapi.vfs.impl.IdentityVirtualFilePointer] via
      * [com.intellij.openapi.vfs.impl.VirtualFilePointerManagerImpl.getOrCreateIdentity] where pointers are cached.

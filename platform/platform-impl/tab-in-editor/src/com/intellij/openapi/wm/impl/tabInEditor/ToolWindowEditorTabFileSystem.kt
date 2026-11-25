@@ -34,7 +34,7 @@ internal class ToolWindowEditorTabFileSystem : DeprecatedVirtualFileSystem(),
    * equal instance according to the [VirtualFile] contract.
    * For example, during project loading the same path may be resolved independently
    * while restoring editor tabs in [com.intellij.openapi.fileEditor.impl.EditorsSplitters]
-   * and editor history in [com.intellij.openapi.fileEditor.impl.EditorHistoryManager].
+   * and editor history in [com.intellij.openapi.fileEditor.history.EditorHistoryManager].
    *
    * @param path the persistent VFS path identifying the editor tab
    * @return the corresponding virtual file, or `null` if tool window editor tabs are disabled or

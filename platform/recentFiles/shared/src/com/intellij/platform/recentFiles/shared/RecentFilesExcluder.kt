@@ -2,7 +2,7 @@
 package com.intellij.platform.recentFiles.shared
 
 import com.intellij.openapi.extensions.ExtensionPointName
-import com.intellij.openapi.fileEditor.impl.IdeDocumentHistoryImpl
+import com.intellij.openapi.fileEditor.history.IdeDocumentHistoryImpl
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
 import org.jetbrains.annotations.ApiStatus

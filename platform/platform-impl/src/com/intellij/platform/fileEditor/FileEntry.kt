@@ -4,15 +4,15 @@
 package com.intellij.platform.fileEditor
 
 import com.intellij.ide.util.treeView.findCachedImageIcon
-import com.intellij.openapi.fileEditor.impl.EDITOR_TYPE_ID_ATTRIBUTE
+import com.intellij.openapi.fileEditor.history.EDITOR_TYPE_ID_ATTRIBUTE
+import com.intellij.openapi.fileEditor.history.HistoryEntry
+import com.intellij.openapi.fileEditor.history.PREVIEW_ATTRIBUTE
+import com.intellij.openapi.fileEditor.history.PROVIDER_ELEMENT
+import com.intellij.openapi.fileEditor.history.SELECTED_ATTRIBUTE_VALUE
+import com.intellij.openapi.fileEditor.history.STATE_ELEMENT
 import com.intellij.openapi.fileEditor.impl.EditorAutoClosingHandler
 import com.intellij.openapi.fileEditor.impl.EditorComposite
 import com.intellij.openapi.fileEditor.impl.EditorWindow
-import com.intellij.openapi.fileEditor.impl.HistoryEntry
-import com.intellij.openapi.fileEditor.impl.PREVIEW_ATTRIBUTE
-import com.intellij.openapi.fileEditor.impl.PROVIDER_ELEMENT
-import com.intellij.openapi.fileEditor.impl.SELECTED_ATTRIBUTE_VALUE
-import com.intellij.openapi.fileEditor.impl.STATE_ELEMENT
 import com.intellij.openapi.fileEditor.impl.composite
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.NlsSafe

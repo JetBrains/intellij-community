@@ -4,7 +4,7 @@ import com.intellij.internal.statistic.local.FileTypeUsageSummary
 import com.intellij.mock.MockPsiFile
 import com.intellij.mock.MockVirtualFile
 import com.intellij.openapi.fileEditor.FileEditorManager
-import com.intellij.openapi.fileEditor.impl.EditorHistoryManager
+import com.intellij.openapi.fileEditor.history.EditorHistoryManager
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiFileSystemItem
 import com.intellij.psi.PsiManager
