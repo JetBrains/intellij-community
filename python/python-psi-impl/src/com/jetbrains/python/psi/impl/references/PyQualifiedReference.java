@@ -4,10 +4,10 @@ package com.jetbrains.python.psi.impl.references;
 import com.intellij.codeInsight.completion.CompletionInitializationContext;
 import com.intellij.codeInsight.completion.CompletionUtilCoreImpl;
 import com.intellij.codeInsight.completion.InsertHandler;
-import com.intellij.codeInsight.completion.InsertionContext;
 import com.intellij.codeInsight.lookup.AutoCompletionPolicy;
 import com.intellij.codeInsight.lookup.LookupElement;
 import com.intellij.codeInsight.lookup.LookupElementBuilder;
+import com.intellij.codeInsight.lookup.LookupElementDecorator;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.psi.PsiDirectory;
 import com.intellij.psi.PsiDocumentManager;
@@ -21,7 +21,6 @@ import com.intellij.ui.IconManager;
 import com.intellij.util.ArrayUtil;
 import com.intellij.util.ObjectUtils;
 import com.intellij.util.ProcessingContext;
-import com.intellij.util.containers.ContainerUtil;
 import com.jetbrains.python.PyNames;
 import com.jetbrains.python.codeInsight.completion.PyClassNameCompletionContributor;
 import com.jetbrains.python.codeInsight.controlflow.ControlFlowCache;
@@ -234,20 +233,9 @@ public class PyQualifiedReference extends PyReferenceImpl {
     else {
       final PyClassType guessedType = guessClassTypeByName();
       if (guessedType != null) {
-        ContainerUtil.addAll(variants, ContainerUtil.map(guessedType.getCompletionVariants(myElement.getName(), myElement, ctx), entry ->
-          entry instanceof LookupElementBuilder e
-            ? e.withInsertHandler(new InsertHandler<LookupElement>() {
-              @Override
-              public void handleInsert(@NotNull InsertionContext context, @NotNull LookupElement item) {
-                PyClassNameCompletionContributor.InsertHandlers.addImportForLookupElement(context, item, context.getTailOffset() - 1);
-                if (e.getInsertHandler() != null) {
-                  PsiDocumentManager.getInstance(context.getProject()).doPostponedOperationsAndUnblockDocument(context.getDocument());
-                  e.handleInsert(context);
-                }
-              }
-            })
-            : element)
-        );
+        for (Object variant : guessedType.getCompletionVariants(myElement.getName(), myElement, ctx)) {
+          variants.add(withImportOfGuessedClass(variant));
+        }
       }
       if (qualifier instanceof PyReferenceExpression) {
         Collections.addAll(variants, collectSeenMembers(qualifier.getText(), ctx));
@@ -259,6 +247,28 @@ public class PyQualifiedReference extends PyReferenceImpl {
       .into(variants);
 
     return variants.toArray();
+  }
+
+  /**
+   * The qualifier of a member of a guessed class is unresolved, so the insertion of the member also adds the import.
+   * A variant that is not a builder, such as the prioritized member that matches the keyword of an argument, gets a decorator.
+   */
+  private static @NotNull Object withImportOfGuessedClass(@NotNull Object variant) {
+    if (variant instanceof LookupElementBuilder builder) {
+      return builder.withInsertHandler(importingInsertHandler(builder));
+    }
+    if (variant instanceof LookupElement element) {
+      return LookupElementDecorator.withInsertHandler(element, importingInsertHandler(element));
+    }
+    return variant;
+  }
+
+  private static @NotNull InsertHandler<LookupElement> importingInsertHandler(@NotNull LookupElement original) {
+    return (context, item) -> {
+      PyClassNameCompletionContributor.InsertHandlers.addImportForLookupElement(context, item, context.getTailOffset() - 1);
+      PsiDocumentManager.getInstance(context.getProject()).doPostponedOperationsAndUnblockDocument(context.getDocument());
+      original.handleInsert(context);
+    };
   }
 
   private @Nullable PyClassType guessClassTypeByName() {

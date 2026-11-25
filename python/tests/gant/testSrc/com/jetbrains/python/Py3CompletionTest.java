@@ -39,7 +39,6 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 
-import static com.jetbrains.python.fixtures.PyTestFixture.fixme;
 import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestFixture;
 import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
 import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
@@ -1267,11 +1266,9 @@ public class Py3CompletionTest {
           f(bar=foo.<caret>)""");
       }
     });
-    fixme("PY-92746", AssertionError.class, "Null string for object", () -> {
-      assertTrue(errors.isEmpty(), "Logged errors: " + errors);
-      assertNotNull(suggested);
-      assertThat(suggested).contains("bar");
-    });
+    assertTrue(errors.isEmpty(), "Logged errors: " + errors);
+    assertNotNull(suggested);
+    assertThat(suggested).contains("bar");
   }
 
   private void doTestVariants(String @NotNull ... expected) {
