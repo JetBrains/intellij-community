@@ -42,6 +42,7 @@ import org.jetbrains.kotlin.idea.base.resources.KotlinBundle
 import org.jetbrains.kotlin.idea.base.util.projectScope
 import org.jetbrains.kotlin.idea.base.util.restrictToKotlinSources
 import org.jetbrains.kotlin.idea.core.getImplicitPackagePrefix
+import org.jetbrains.kotlin.idea.core.isInSourceWithoutDirectoryPackage
 import org.jetbrains.kotlin.idea.core.util.toPsiDirectory
 import org.jetbrains.kotlin.idea.k2.refactoring.move.descriptor.K2MoveTargetDescriptor
 import org.jetbrains.kotlin.idea.refactoring.ui.KotlinDestinationFolderComboBox
@@ -149,7 +150,17 @@ sealed class K2MoveTargetModel(
         protected open fun updateDirectory(onError: (String?, JComponent) -> Unit, revalidateButtons: () -> Unit) {
             val project = directory.project
             val selected = destinationChooser.comboBox.selectedItem as? DirectoryChooser.ItemWrapper
-            if (selected == null || selected == DirectoryChooser.ItemWrapper.NULL) {
+            if (initialDirectory.isInSourceWithoutDirectoryPackage()) {
+                val selectedDirectory = selected?.takeIf { it != DirectoryChooser.ItemWrapper.NULL }?.directory
+                ReadAction.nonBlocking<PsiDirectory> {
+                    // The chooser builds its items from the package path, so an item in the same source root selects no real directory.
+                    val fileIndex = ProjectFileIndex.getInstance(project)
+                    val initialSourceRoot = fileIndex.getSourceRootForFile(initialDirectory.virtualFile)
+                    selectedDirectory?.takeIf { fileIndex.getSourceRootForFile(it.virtualFile) != initialSourceRoot } ?: initialDirectory
+                }.finishOnUiThread(ModalityState.stateForComponent(destinationChooser)) { targetDirectory ->
+                    directory = targetDirectory
+                }.submit(AppExecutorUtil.getAppExecutorService())
+            } else if (selected == null || selected == DirectoryChooser.ItemWrapper.NULL) {
                 ReadAction.nonBlocking<PsiDirectory> {
                     val projectIndex = ProjectFileIndex.getInstance(project)
                     projectIndex.getSourceRootForFile(initialDirectory.virtualFile)?.toPsiDirectory(project) ?: initialDirectory

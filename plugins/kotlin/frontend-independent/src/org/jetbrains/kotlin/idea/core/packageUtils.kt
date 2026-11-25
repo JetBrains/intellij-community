@@ -16,6 +16,8 @@ import com.intellij.openapi.project.RootsChangeRescanningInfo
 import com.intellij.openapi.project.rootManager
 import com.intellij.openapi.roots.ModulePackageIndex
 import com.intellij.openapi.roots.ModuleRootManager
+import com.intellij.openapi.roots.PackageIndex
+import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.roots.SourceFolder
 import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VfsUtilCore
@@ -59,6 +61,28 @@ import kotlin.io.path.absolutePathString
 import kotlin.io.path.name
 
 fun PsiDirectory.getPackage(): PsiPackage? = JavaDirectoryService.getInstance()!!.getPackage(this)
+
+/**
+ * Returns `true` if the directory is in source content, but has no package.
+ * This is the case under a source root whose `packageMatchesDirectory` is `false`.
+ * It is `false` for the directory of a single-file source root, because that directory is not in source content.
+ */
+fun PsiDirectory.isInSourceWithoutDirectoryPackage(): Boolean =
+    ProjectFileIndex.getInstance(project).isInSourceContent(virtualFile)
+            && PackageIndex.getInstance(project).getPackageNameByDirectory(virtualFile) == null
+
+/**
+ * Returns `true` if the file is in source content, but its directory has no package.
+ * This is the case under a source root whose `packageMatchesDirectory` is `false`.
+ * It is also the case for a single-file source root, because its directory is not in source content.
+ * The directory then gives no package to compare with the package directive.
+ */
+fun KtFile.isInSourceWithoutDirectoryPackage(): Boolean {
+    val file = virtualFile ?: return false
+    val directory = file.parent ?: return false
+    return ProjectFileIndex.getInstance(project).isInSourceContent(file)
+            && PackageIndex.getInstance(project).getPackageNameByDirectory(directory) == null
+}
 
 private fun PsiDirectory.getNonRootFqNameOrNull(): FqName? = getPackage()?.qualifiedName?.let(::FqName)
 

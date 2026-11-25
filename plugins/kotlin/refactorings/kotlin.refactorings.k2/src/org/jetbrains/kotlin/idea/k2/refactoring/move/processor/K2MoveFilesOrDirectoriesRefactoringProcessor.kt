@@ -19,6 +19,7 @@ import org.jetbrains.kotlin.analysis.api.permissions.allowAnalysisFromWriteActio
 import org.jetbrains.kotlin.analysis.api.permissions.allowAnalysisOnEdt
 import org.jetbrains.kotlin.idea.core.getFqNameWithImplicitPrefix
 import org.jetbrains.kotlin.idea.core.getImplicitPackagePrefix
+import org.jetbrains.kotlin.idea.core.isInSourceWithoutDirectoryPackage
 import org.jetbrains.kotlin.idea.k2.refactoring.move.descriptor.K2MoveOperationDescriptor
 import org.jetbrains.kotlin.idea.k2.refactoring.move.descriptor.K2MoveTargetDescriptor
 import org.jetbrains.kotlin.psi.CopyablePsiUserDataProperty
@@ -39,8 +40,10 @@ internal class K2MoveFilesOrDirectoriesRefactoringProcessor(private val descript
     }
 
     private fun setForcedPackageIfNeeded() {
-        val implicitPackagePrefix = moveTarget.baseDirectory.getImplicitPackagePrefix()?.takeIf { !it.isRoot } ?: return
-        if (moveTarget.pkgName.startsWith(implicitPackagePrefix) && !descriptor.isMoveToExplicitPackage) return
+        if (!moveTarget.baseDirectory.isInSourceWithoutDirectoryPackage()) {
+            val implicitPackagePrefix = moveTarget.baseDirectory.getImplicitPackagePrefix()?.takeIf { !it.isRoot } ?: return
+            if (moveTarget.pkgName.startsWith(implicitPackagePrefix) && !descriptor.isMoveToExplicitPackage) return
+        }
         moveTarget.baseDirectory.forcedTargetPackage = moveTarget.pkgName
     }
 

@@ -26,6 +26,7 @@ import com.intellij.ui.dsl.builder.selected
 import com.intellij.util.concurrency.annotations.RequiresReadLock
 import org.jetbrains.kotlin.idea.core.getFqNameWithImplicitPrefixOrRoot
 import org.jetbrains.kotlin.idea.core.getPackage
+import org.jetbrains.kotlin.idea.core.isInSourceWithoutDirectoryPackage
 import org.jetbrains.kotlin.idea.core.util.toPsiDirectory
 import org.jetbrains.kotlin.idea.k2.refactoring.move.descriptor.K2MoveDescriptor
 import org.jetbrains.kotlin.idea.k2.refactoring.move.descriptor.K2MoveOperationDescriptor
@@ -230,7 +231,11 @@ sealed class K2MoveModel(private val observableUiSettings: ObservableUiSettings)
             val targetFileExists = target.directory.files.find { it.name == targetFileName } != null
             val sourceFileNameExistsInTargetDir = target.directory.files.find { it.name == singleSourceFileOrNull?.name } != null
 
-            return !mppDeclarations.state && allDeclarationsInFileAreMoved && !targetFileExists && !sourceFileNameExistsInTargetDir
+            return !mppDeclarations.state
+                    && allDeclarationsInFileAreMoved
+                    && !targetFileExists
+                    && !sourceFileNameExistsInTargetDir
+                    && (!target.directory.isInSourceWithoutDirectoryPackage() || singleSourceFileOrNull.packageFqName == target.pkgName)
         }
 
         override fun isValidRefactoring(): Boolean {

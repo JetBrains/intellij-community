@@ -4,7 +4,6 @@ package org.jetbrains.kotlin.idea.k2.refactoring.move
 
 import com.google.gson.JsonObject
 import com.intellij.openapi.application.impl.NonBlockingReadActionImpl
-import com.intellij.openapi.observable.util.whenDisposed
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiElement
@@ -22,7 +21,6 @@ import org.jetbrains.kotlin.idea.codeinsight.utils.findExistingEditor
 import org.jetbrains.kotlin.idea.core.util.toPsiDirectory
 import org.jetbrains.kotlin.idea.k2.refactoring.move.descriptor.K2MoveDescriptor
 import org.jetbrains.kotlin.idea.k2.refactoring.move.descriptor.K2MoveOperationDescriptor
-import org.jetbrains.kotlin.idea.k2.refactoring.move.ui.BoundMoveModelSetting
 import org.jetbrains.kotlin.idea.k2.refactoring.move.ui.K2MoveModel
 import org.jetbrains.kotlin.idea.k2.refactoring.move.ui.K2MoveTargetModel
 import org.jetbrains.kotlin.idea.refactoring.loadTestConfiguration
@@ -129,7 +127,7 @@ class K2CheckDescriptorMultiModuleMoveTest {
             "moveTheOnlyDeclarationInFile/moveTheOnlyDeclarationInFile.test",
             configureMoveModel = { moveModel ->
                 setAllMoveSettingsOn(moveModel)
-                setMoveModelSetting(moveModel.mppDeclarations, false)
+                setMoveModelSetting(moveModel.mppDeclarations, false, fixture.heavyFixture.testRootDisposable)
                 setNewTargetPackageInSameRoot(moveModel, FqName("bar"))
             },
             checkMoveDescriptor = {
@@ -146,7 +144,7 @@ class K2CheckDescriptorMultiModuleMoveTest {
             "moveTheOnlyDeclarationInFileChangeFileName/moveTheOnlyDeclarationInFileChangeFileName.test",
             configureMoveModel = { moveModel ->
                 setAllMoveSettingsOn(moveModel)
-                setMoveModelSetting(moveModel.mppDeclarations, false)
+                setMoveModelSetting(moveModel.mppDeclarations, false, fixture.heavyFixture.testRootDisposable)
                 setNewTargetPackageInSameRoot(moveModel, FqName("bar"))
                 setTargetFile(moveModel, "CustomName.kt")
             },
@@ -164,7 +162,7 @@ class K2CheckDescriptorMultiModuleMoveTest {
             "moveTheOnlyDeclarationInFileToExistingPackageChangeFileName/moveTheOnlyDeclarationInFileToExistingPackageChangeFileName.test",
             configureMoveModel = { moveModel ->
                 setAllMoveSettingsOn(moveModel)
-                setMoveModelSetting(moveModel.mppDeclarations, false)
+                setMoveModelSetting(moveModel.mppDeclarations, false, fixture.heavyFixture.testRootDisposable)
                 setNewTargetPackageInSameRoot(moveModel, FqName("bar"))
                 setTargetFile(moveModel, "CustomName.kt")
             },
@@ -182,7 +180,7 @@ class K2CheckDescriptorMultiModuleMoveTest {
             "moveTheOnlyDeclarationInFileWithKmpEnabled/moveTheOnlyDeclarationInFileWithKmpEnabled.test",
             configureMoveModel = { moveModel ->
                 setAllMoveSettingsOn(moveModel)
-                setMoveModelSetting(moveModel.mppDeclarations, true)
+                setMoveModelSetting(moveModel.mppDeclarations, true, fixture.heavyFixture.testRootDisposable)
                 setNewTargetPackageInSameRoot(moveModel, FqName("bar"))
             },
             checkMoveDescriptor = {
@@ -199,7 +197,7 @@ class K2CheckDescriptorMultiModuleMoveTest {
             "moveTheOnlyDeclarationToExistingFile/moveTheOnlyDeclarationToExistingFile.test",
             configureMoveModel = { moveModel ->
                 setAllMoveSettingsOn(moveModel)
-                setMoveModelSetting(moveModel.mppDeclarations, false)
+                setMoveModelSetting(moveModel.mppDeclarations, false, fixture.heavyFixture.testRootDisposable)
                 setExistingTargetPackageInSameRoot(moveModel, FqName("bar"))
             },
             checkMoveDescriptor = {
@@ -216,7 +214,7 @@ class K2CheckDescriptorMultiModuleMoveTest {
             "moveOneOfTwoDeclarationsInFile/moveOneOfTwoDeclarationsInFile.test",
             configureMoveModel = { moveModel ->
                 setAllMoveSettingsOn(moveModel)
-                setMoveModelSetting(moveModel.mppDeclarations, false)
+                setMoveModelSetting(moveModel.mppDeclarations, false, fixture.heavyFixture.testRootDisposable)
                 setNewTargetPackageInSameRoot(moveModel, FqName("bar"))
             },
             checkMoveDescriptor = {
@@ -233,7 +231,7 @@ class K2CheckDescriptorMultiModuleMoveTest {
             "moveTwoOfTwoDeclarationsInFile/moveTwoOfTwoDeclarationsInFile.test",
             configureMoveModel = { moveModel ->
                 setAllMoveSettingsOn(moveModel)
-                setMoveModelSetting(moveModel.mppDeclarations, false)
+                setMoveModelSetting(moveModel.mppDeclarations, false, fixture.heavyFixture.testRootDisposable)
                 setNewTargetPackageInSameRoot(moveModel, FqName("bar"))
             },
             checkMoveDescriptor = {
@@ -250,7 +248,7 @@ class K2CheckDescriptorMultiModuleMoveTest {
             "moveClassWithCopyrightHeader/moveClassWithCopyrightHeader.test",
             configureMoveModel = { moveModel ->
                 setAllMoveSettingsOn(moveModel)
-                setMoveModelSetting(moveModel.mppDeclarations, false)
+                setMoveModelSetting(moveModel.mppDeclarations, false, fixture.heavyFixture.testRootDisposable)
                 setNewTargetPackageInSameRoot(moveModel, FqName("bar"))
             },
             checkMoveDescriptor = {
@@ -267,7 +265,7 @@ class K2CheckDescriptorMultiModuleMoveTest {
             "moveDeclarationsAsFileRefsInJava/moveDeclarationsAsFileRefsInJava.test",
             configureMoveModel = { moveModel ->
                 setAllMoveSettingsOn(moveModel)
-                setMoveModelSetting(moveModel.mppDeclarations, false)
+                setMoveModelSetting(moveModel.mppDeclarations, false, fixture.heavyFixture.testRootDisposable)
                 setNewTargetPackageInSameRoot(moveModel, FqName("bar"))
                 setTargetFile(moveModel, "CustomName.kt")
             },
@@ -285,7 +283,7 @@ class K2CheckDescriptorMultiModuleMoveTest {
             "moveAllDeclarationsWithFileLevelAnnotation/moveAllDeclarationsWithFileLevelAnnotation.test",
             configureMoveModel = { moveModel ->
                 setAllMoveSettingsOn(moveModel)
-                setMoveModelSetting(moveModel.mppDeclarations, false)
+                setMoveModelSetting(moveModel.mppDeclarations, false, fixture.heavyFixture.testRootDisposable)
                 setNewTargetPackageInSameRoot(moveModel, FqName("bar"))
                 setTargetFile(moveModel, "declarations.kt")
             },
@@ -330,14 +328,6 @@ class K2CheckDescriptorMultiModuleMoveTest {
                     }
                 })
             }
-        }
-    }
-
-    private fun setMoveModelSetting(setting: BoundMoveModelSetting, newValue: Boolean) {
-        val oldSettingValue = setting.state
-        setting.state = newValue
-        fixture.heavyFixture.testRootDisposable.whenDisposed {
-            setting.state = oldSettingValue
         }
     }
 
@@ -406,10 +396,10 @@ class K2CheckDescriptorMultiModuleMoveTest {
         moveOperationDescriptor.moveDescriptors.singleOrNull { it is K2MoveDescriptor.Files } != null
 
     private fun setAllMoveSettingsOn(moveModel: K2MoveModel) {
-        setMoveModelSetting(moveModel.mppDeclarations, true)
-        setMoveModelSetting(moveModel.searchReferences, true)
-        setMoveModelSetting(moveModel.searchInComments, true)
-        setMoveModelSetting(moveModel.searchForText, true)
+        setMoveModelSetting(moveModel.mppDeclarations, true, fixture.heavyFixture.testRootDisposable)
+        setMoveModelSetting(moveModel.searchReferences, true, fixture.heavyFixture.testRootDisposable)
+        setMoveModelSetting(moveModel.searchInComments, true, fixture.heavyFixture.testRootDisposable)
+        setMoveModelSetting(moveModel.searchForText, true, fixture.heavyFixture.testRootDisposable)
     }
 
     companion object {

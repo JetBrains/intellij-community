@@ -15,6 +15,7 @@ import org.jetbrains.kotlin.idea.base.psi.getOrCreateCompanionObject
 import org.jetbrains.kotlin.idea.base.psi.setCallableReceiverTypeReference
 import org.jetbrains.kotlin.idea.core.getFqNameByDirectoryOrRoot
 import org.jetbrains.kotlin.idea.core.getFqNameWithImplicitPrefixOrRoot
+import org.jetbrains.kotlin.idea.core.isInSourceWithoutDirectoryPackage
 import org.jetbrains.kotlin.idea.core.util.toPsiDirectory
 import org.jetbrains.kotlin.idea.k2.refactoring.move.processor.getOrCreateKotlinFile
 import org.jetbrains.kotlin.idea.k2.refactoring.move.processor.withChildDeclarations
@@ -53,7 +54,7 @@ sealed interface K2MoveTargetDescriptor {
         private val isMoveToExplicitPackage: Boolean = false,
     ) : K2MoveTargetDescriptor {
         override fun getOrCreateTarget(dirStructureMatchesPkg: Boolean): PsiFileSystemItem {
-            if (!dirStructureMatchesPkg) return baseDirectory
+            if (!dirStructureMatchesPkg || baseDirectory.isInSourceWithoutDirectoryPackage()) return baseDirectory
             val pkgPrefixWithImplicit = baseDirectory.getFqNameWithImplicitPrefixOrRoot()
             // If the new package does not match with the implicit prefix of the target, ignore the implicit prefix.
             return if (pkgName.startsWith(pkgPrefixWithImplicit) && !isMoveToExplicitPackage) {
@@ -117,6 +118,8 @@ sealed interface K2MoveTargetDescriptor {
         isMoveToExplicitPackage: Boolean = false,
     ) : Directory(pkgName, baseDirectory, isMoveToExplicitPackage), Declaration<KtFile> {
         override fun getOrCreateTarget(dirStructureMatchesPkg: Boolean): KtFile {
+            val existingFile = getTarget()
+            if (existingFile != null && existingFile.isInSourceWithoutDirectoryPackage()) return existingFile
             val directory = super.getOrCreateTarget(dirStructureMatchesPkg) as PsiDirectory
             return getOrCreateKotlinFile(fileName, directory, pkgName.asString())
         }

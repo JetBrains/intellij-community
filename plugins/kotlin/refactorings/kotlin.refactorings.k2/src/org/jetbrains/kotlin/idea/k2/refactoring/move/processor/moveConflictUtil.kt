@@ -28,6 +28,7 @@ import org.jetbrains.kotlin.idea.base.util.module
 import org.jetbrains.kotlin.idea.codeinsight.utils.toCompilerVisibility
 import org.jetbrains.kotlin.idea.k2.refactoring.move.descriptor.K2MoveTargetDescriptor
 import org.jetbrains.kotlin.idea.k2.refactoring.move.processor.conflict.checkCallableReferenceConflictForCompanionTargets
+import org.jetbrains.kotlin.idea.k2.refactoring.move.processor.conflict.checkExistingTargetFilePackageConflict
 import org.jetbrains.kotlin.idea.k2.refactoring.move.processor.conflict.checkFunctionOverriddenInSubclassConflict
 import org.jetbrains.kotlin.idea.k2.refactoring.move.processor.conflict.checkImplicitPackagePrefixConflict
 import org.jetbrains.kotlin.idea.k2.refactoring.move.processor.conflict.checkInternalMemberUsages
@@ -102,26 +103,25 @@ internal fun findAllMoveConflicts(
     targetPkg: FqName,
     usages: List<MoveRenameUsageInfo>,
     target: K2MoveTargetDescriptor.Declaration<*>? = null
-): MultiMap<PsiElement, String> {
-    val targetIdeaModule = targetDir.module ?: return MultiMap.empty()
-    val targetKaModule = targetIdeaModule.toKaSourceModuleContainingElement(targetDir) ?: return MultiMap.empty()
-    return MultiMap<PsiElement, String>().apply {
-        putAllValues(checkMoveExpectedDeclarationIntoPlatformCode(topLevelDeclarationsToMove, targetKaModule))
-        putAllValues(checkMoveActualDeclarationIntoCommonModule(topLevelDeclarationsToMove, targetKaModule))
-        putAllValues(checkVisibilityConflictsForInternalUsages(topLevelDeclarationsToMove, allDeclarationsToMove, targetPkg, targetDir, target))
-        putAllValues(checkVisibilityConflictForNonMovedUsages(allDeclarationsToMove, usages, targetDir, target))
-        putAllValues(checkInternalMemberUsages(allDeclarationsToMove, targetDir))
-        putAllValues(checkModuleDependencyConflictsForInternalUsages(topLevelDeclarationsToMove, allDeclarationsToMove, targetDir))
-        putAllValues(checkModuleDependencyConflictsForNonMovedUsages(allDeclarationsToMove, usages, targetDir))
-        putAllValues(checkSealedClassesConflict(allDeclarationsToMove, targetPkg, targetKaModule, targetIdeaModule))
-        putAllValues(checkNameClashConflicts(allDeclarationsToMove, targetPkg, targetKaModule, target?.getTarget() as? KtClassOrObject))
-        putAllValues(checkUsedTypeParameterFromParentClassConflict(allDeclarationsToMove, target))
-        putAllValues(checkSuperReferenceConflict(allDeclarationsToMove, target))
-        putAllValues(checkCallableReferenceConflictForCompanionTargets(topLevelDeclarationsToMove, usages, target))
-        putAllValues(checkFunctionOverriddenInSubclassConflict(allDeclarationsToMove))
-        putAllValues(checkRequiresClassInstanceConflict(usages, allDeclarationsToMove, target))
-        putAllValues(checkImplicitPackagePrefixConflict(targetDir, targetPkg))
-    }
+): MultiMap<PsiElement, String> = MultiMap<PsiElement, String>().apply {
+    if (target is K2MoveTargetDescriptor.File) putAllValues(checkExistingTargetFilePackageConflict(target))
+    val targetIdeaModule = targetDir.module ?: return@apply
+    val targetKaModule = targetIdeaModule.toKaSourceModuleContainingElement(targetDir) ?: return@apply
+    putAllValues(checkMoveExpectedDeclarationIntoPlatformCode(topLevelDeclarationsToMove, targetKaModule))
+    putAllValues(checkMoveActualDeclarationIntoCommonModule(topLevelDeclarationsToMove, targetKaModule))
+    putAllValues(checkVisibilityConflictsForInternalUsages(topLevelDeclarationsToMove, allDeclarationsToMove, targetPkg, targetDir, target))
+    putAllValues(checkVisibilityConflictForNonMovedUsages(allDeclarationsToMove, usages, targetDir, target))
+    putAllValues(checkInternalMemberUsages(allDeclarationsToMove, targetDir))
+    putAllValues(checkModuleDependencyConflictsForInternalUsages(topLevelDeclarationsToMove, allDeclarationsToMove, targetDir))
+    putAllValues(checkModuleDependencyConflictsForNonMovedUsages(allDeclarationsToMove, usages, targetDir))
+    putAllValues(checkSealedClassesConflict(allDeclarationsToMove, targetPkg, targetKaModule, targetIdeaModule))
+    putAllValues(checkNameClashConflicts(allDeclarationsToMove, targetPkg, targetKaModule, target?.getTarget() as? KtClassOrObject))
+    putAllValues(checkUsedTypeParameterFromParentClassConflict(allDeclarationsToMove, target))
+    putAllValues(checkSuperReferenceConflict(allDeclarationsToMove, target))
+    putAllValues(checkCallableReferenceConflictForCompanionTargets(topLevelDeclarationsToMove, usages, target))
+    putAllValues(checkFunctionOverriddenInSubclassConflict(allDeclarationsToMove))
+    putAllValues(checkRequiresClassInstanceConflict(usages, allDeclarationsToMove, target))
+    putAllValues(checkImplicitPackagePrefixConflict(targetDir, targetPkg))
 }
 
 /** Renders a declaration named in a conflict message: its header alone, without the constant a `const` property is initialized with. */
