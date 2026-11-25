@@ -6,10 +6,14 @@ import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.PlatformDataKeys
 import com.intellij.openapi.actionSystem.remoting.ActionRemoteBehaviorSpecification
-import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx
+import com.intellij.openapi.application.ModalityState
+import com.intellij.openapi.application.asContextElement
 import com.intellij.openapi.fileEditor.impl.EditorComposite
 import com.intellij.openapi.fileEditor.impl.EditorWindow
+import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
+import com.intellij.openapi.fileEditor.workspace.impl.refreshTabPresentation
 import com.intellij.openapi.project.DumbAwareAction
+import kotlinx.coroutines.launch
 import org.jetbrains.annotations.ApiStatus
 
 @ApiStatus.Internal
@@ -38,8 +42,7 @@ class KeepTabOpenAction : DumbAwareAction(), ActionRemoteBehaviorSpecification.F
     val project = e.project ?: return null
     val fileEditor = e.getData(PlatformDataKeys.FILE_EDITOR) ?: return null
     val virtualFile = fileEditor.file ?: return null
-    val editorManager = FileEditorManagerEx.getInstanceEx(project)
-    val currentWindow = e.getData(EditorWindow.DATA_KEY) ?: editorManager.currentWindow ?: return null
+    val currentWindow = e.getData(EditorWindow.DATA_KEY) ?: WorkspaceFileEditorManager.getInstance(project).currentWindow ?: return null
     val composite = currentWindow.getComposite(virtualFile) ?: return null
     return ActionState(currentWindow, composite)
   }

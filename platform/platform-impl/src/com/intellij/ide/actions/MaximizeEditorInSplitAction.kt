@@ -9,6 +9,7 @@ import com.intellij.openapi.actionSystem.PlatformDataKeys
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.impl.EditorsSplitters
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
+import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
 import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.Splitter
@@ -92,10 +93,11 @@ internal class MaximizeEditorInSplitAction : DumbAwareAction() {
     val CURRENT_STATE_IS_MAXIMIZED_KEY: Key<Boolean> = Key.create("CURRENT_STATE_IS_MAXIMIZED")
 
     private fun getSplittersToMaximize(project: Project, editorComponent: Component?): Set<Pair<Splitter, Boolean>> {
-      val editorManager = FileEditorManager.getInstance(project) as? FileEditorManagerImpl ?: return emptySet()
+      if (FileEditorManager.getInstance(project) !is FileEditorManagerImpl) return emptySet()
+      val editorArea = WorkspaceFileEditorManager.getInstance(project).mainSplitters ?: return emptySet()
       val set = HashSet<Pair<Splitter, Boolean>>()
       var component = editorComponent
-      while (component != editorManager.component && component != null) {
+      while (component != editorArea && component != null) {
         val parent = component.parent
         if (parent is Splitter && ClientProperty.isTrue(parent, EditorsSplitters.SPLITTER_KEY)) {
           if (parent.firstComponent == component) {

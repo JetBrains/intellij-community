@@ -9,8 +9,8 @@ import com.intellij.openapi.actionSystem.PlatformCoreDataKeys;
 import com.intellij.openapi.actionSystem.PlatformDataKeys;
 import com.intellij.openapi.actionSystem.Toggleable;
 import com.intellij.openapi.actionSystem.remoting.ActionRemoteBehaviorSpecification;
-import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx;
 import com.intellij.openapi.fileEditor.impl.EditorWindow;
+import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager;
 import com.intellij.openapi.project.DumbAwareAction;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.VirtualFile;
@@ -85,7 +85,7 @@ public class PinActiveTabAction extends DumbAwareAction implements ActionRemoteB
 
     EditorWindow window;
     if (currentWindow == null) {
-      window = project == null ? null : FileEditorManagerEx.getInstanceEx(project).getCurrentWindow();
+      window = project == null ? null : WorkspaceFileEditorManager.getInstance(project).getCurrentWindow();
     }
     else {
       window = currentWindow;

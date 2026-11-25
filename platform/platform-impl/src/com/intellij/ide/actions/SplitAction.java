@@ -6,14 +6,18 @@ import com.intellij.openapi.actionSystem.AnAction;
 import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.actionSystem.remoting.ActionRemoteBehaviorSpecification;
 import com.intellij.openapi.fileEditor.FileEditorManagerKeys;
+import com.intellij.openapi.fileEditor.impl.EditorComposite;
 import com.intellij.openapi.fileEditor.impl.EditorWindow;
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl;
 import com.intellij.openapi.fileEditor.impl.FileEditorSplitCopy;
+import com.intellij.openapi.fileEditor.workspace.EditorClosePurpose;
 import com.intellij.openapi.project.DumbAware;
 import com.intellij.openapi.util.Key;
 import com.intellij.openapi.vfs.VirtualFile;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
 
 /**
  * @author Konstantin Bulenkov
@@ -48,11 +52,13 @@ public abstract class SplitAction extends AnAction implements DumbAware, ActionR
 
     if (closeSource && file != null) {
       Boolean previousClosingToReopen = file.getUserData(FileEditorManagerKeys.CLOSING_TO_REOPEN);
-      file.putUserData(FileEditorManagerKeys.CLOSING_TO_REOPEN, true);
       file.putUserData(EditorWindow.DRAG_START_PINNED_KEY,  window.isFilePinned(file));
 
       try {
-        window.closeFile(file, false, false);
+        EditorComposite composite = window.getContextComposite();
+        if (composite != null) {
+          window.closeTabs(List.of(composite), EditorClosePurpose.REOPEN, true, false);
+        }
       }
       finally {
         file.putUserData(FileEditorManagerKeys.CLOSING_TO_REOPEN, previousClosingToReopen);

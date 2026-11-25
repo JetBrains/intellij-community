@@ -16,6 +16,7 @@ import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx;
 import com.intellij.openapi.fileEditor.impl.EditorComposite;
 import com.intellij.openapi.fileEditor.impl.EditorWindow;
+import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager;
 import com.intellij.openapi.project.DumbAware;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.VirtualFile;
@@ -81,10 +82,9 @@ public abstract class TabNavigationActionBase extends AnAction implements DumbAw
     }
     final ToolWindowManager toolWindowManager = ToolWindowManager.getInstance(project);
     if (toolWindowManager.isEditorComponentActive()) {
-      final FileEditorManagerEx editorManager = FileEditorManagerEx.getInstanceEx(project);
       EditorWindow currentWindow = EditorWindow.DATA_KEY.getData(dataContext);
       if (currentWindow == null){
-        editorManager.getCurrentWindow ();
+        WorkspaceFileEditorManager.getInstance(project).getCurrentWindow ();
       }
       if (currentWindow != null) {
         final List<EditorComposite> composites = currentWindow.getAllComposites();
@@ -142,7 +142,7 @@ public abstract class TabNavigationActionBase extends AnAction implements DumbAw
     final FileEditorManagerEx editorManager = FileEditorManagerEx.getInstanceEx(project);
     EditorWindow currentWindow = EditorWindow.DATA_KEY.getData(dataContext);
     if (currentWindow == null) {
-      currentWindow = editorManager.getCurrentWindow();
+      currentWindow = WorkspaceFileEditorManager.getInstance(project).getCurrentWindow();
     }
     VirtualFile selectedFile = Objects.requireNonNull(currentWindow).getSelectedFile();
     if (selectedFile == null) {

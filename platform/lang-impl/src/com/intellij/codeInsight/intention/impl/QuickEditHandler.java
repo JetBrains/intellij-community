@@ -35,6 +35,8 @@ import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx;
 import com.intellij.openapi.fileEditor.impl.EditorComposite;
 import com.intellij.openapi.fileEditor.impl.EditorWindow;
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl;
+import com.intellij.openapi.fileEditor.workspace.EditorClosePurpose;
+import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager;
 import com.intellij.openapi.fileTypes.FileType;
 import com.intellij.openapi.project.DumbAwareAction;
 import com.intellij.openapi.project.Project;
@@ -225,7 +227,7 @@ public final class QuickEditHandler extends UserDataHolderBase implements Dispos
       FileEditorManagerEx fileEditorManager = FileEditorManagerEx.getInstanceEx(myProject);
       FileEditor[] editors = fileEditorManager.getEditors(myNewVirtualFile);
       if (editors.length == 0) {
-        EditorWindow currentWindow = fileEditorManager.getCurrentWindow();
+        EditorWindow currentWindow = WorkspaceFileEditorManager.getInstance(myProject).getCurrentWindow();
         if (currentWindow != null) {
           splittedWindow = currentWindow.split(JSplitPane.VERTICAL_SPLIT, false, myNewVirtualFile, true);
         }
@@ -321,7 +323,10 @@ public final class QuickEditHandler extends UserDataHolderBase implements Dispos
       }
     }
     if (unsplit) {
-      ((FileEditorManagerImpl)FileEditorManager.getInstance(myProject)).closeFile(myNewVirtualFile, splittedWindow);
+      EditorComposite composite = splittedWindow.getComposite(myNewVirtualFile);
+      if (composite != null) {
+        splittedWindow.closeTabs(List.of(composite), EditorClosePurpose.PROGRAM);
+      }
     }
     FileEditorManager.getInstance(myProject).closeFile(myNewVirtualFile);
   }

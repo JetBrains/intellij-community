@@ -5,8 +5,8 @@ import com.intellij.openapi.actionSystem.ActionUpdateThread;
 import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.actionSystem.Presentation;
 import com.intellij.openapi.actionSystem.remoting.ActionRemoteBehaviorSpecification;
-import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx;
 import com.intellij.openapi.fileEditor.impl.EditorWindow;
+import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager;
 import com.intellij.openapi.project.DumbAwareAction;
 import com.intellij.openapi.project.Project;
 import org.jetbrains.annotations.ApiStatus;
@@ -45,20 +45,21 @@ public abstract class SplitterAction extends DumbAwareAction implements ActionRe
 
     @Override
     void actionPerformed(@NotNull EditorWindow window) {
-      window.getManager().setCurrentWindow(getDestination(window));
+      EditorWindow destination = getDestination(window);
+      if (destination != null) destination.setAsCurrentWindow(true);
     }
 
     static final class Next extends Goto {
       @Override
       EditorWindow getDestination(@NotNull EditorWindow window) {
-        return window.getManager().getNextWindow(window);
+        return window.getOwner().getNextWindow(window);
       }
     }
 
     static final class Previous extends Goto {
       @Override
       EditorWindow getDestination(@NotNull EditorWindow window) {
-        return window.getManager().getPrevWindow(window);
+        return window.getOwner().getPrevWindow(window);
       }
     }
   }
@@ -66,7 +67,7 @@ public abstract class SplitterAction extends DumbAwareAction implements ActionRe
   static final class ChangeOrientation extends SplitterAction {
     @Override
     void actionPerformed(@NotNull EditorWindow window) {
-      window.getManager().changeSplitterOrientation();
+      window.changeOrientation();
     }
   }
 
@@ -80,18 +81,18 @@ public abstract class SplitterAction extends DumbAwareAction implements ActionRe
   static final class UnsplitAll extends DumbAwareAction implements ActionRemoteBehaviorSpecification.Frontend {
     @Override
     public void actionPerformed(@NotNull AnActionEvent event) {
-      FileEditorManagerEx manager = getManager(event);
-      if (manager != null) manager.unsplitAllWindow();
+      EditorWindow window = getCurrentWindow(event);
+      if (window != null) window.unsplitAll();
     }
 
     @Override
     public void update(@NotNull AnActionEvent event) {
-      FileEditorManagerEx manager = getManager(event);
+      EditorWindow window = getCurrentWindow(event);
       if (event.isFromContextMenu()) {
-        event.getPresentation().setVisible(manager != null && manager.getWindowSplitCount() > 2);
+        event.getPresentation().setVisible(window != null && window.getOwner().getSplitCount() > 2);
       }
       else {
-        event.getPresentation().setEnabled(manager != null && manager.isInSplitter());
+        event.getPresentation().setEnabled(window != null && window.inSplitter());
       }
     }
 
@@ -100,9 +101,14 @@ public abstract class SplitterAction extends DumbAwareAction implements ActionRe
       return ActionUpdateThread.EDT;
     }
 
-    private static FileEditorManagerEx getManager(@NotNull AnActionEvent event) {
+    private static WorkspaceFileEditorManager getManager(@NotNull AnActionEvent event) {
       Project project = event.getProject();
-      return project == null ? null : FileEditorManagerEx.getInstanceEx(project);
+      return project == null ? null : WorkspaceFileEditorManager.getInstance(project);
+    }
+
+    private static EditorWindow getCurrentWindow(@NotNull AnActionEvent event) {
+      WorkspaceFileEditorManager manager = getManager(event);
+      return manager == null ? null : manager.getCurrentWindow();
     }
   }
 }
