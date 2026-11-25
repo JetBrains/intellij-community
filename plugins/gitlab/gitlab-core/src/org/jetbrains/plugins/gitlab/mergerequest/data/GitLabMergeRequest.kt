@@ -178,8 +178,8 @@ internal class LoadedGitLabMergeRequest(
   override val changes: SharedFlow<GitLabMergeRequestChanges> = mergeRequestDetailsState
     .distinctUntilChangedBy(GitLabMergeRequestFullDetails::diffRefs)
     .mapScoped { details ->
-      GitLabMergeRequestChangesImpl(this, projectId, projectCoordinates.projectPath, localRepository,
-                                    api, glMetadata, details)
+      GitLabMergeRequestChanges.create(this, projectId, projectCoordinates.projectPath, localRepository,
+                                       api, glMetadata, details)
     }
     .modelFlow(cs, LOG)
 

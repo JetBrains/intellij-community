@@ -56,6 +56,26 @@ interface GitLabMergeRequestChanges {
    * Check that all merge request revisions are fetched and fetch the missing revisions
    */
   suspend fun ensureAllRevisionsFetched()
+
+  companion object {
+    /**
+     * Creates the changes of the merge request with [mergeRequestDetails].
+     * The changes load the commits at once, and the diffs on the first request.
+     * The changes fill the gaps of the server diffs from [localRepository].
+     *
+     * @param parentCs the scope of the merge request. The changes cancel their work together with it.
+     */
+    internal fun create(
+      parentCs: CoroutineScope,
+      projectId: String,
+      projectPath: GitLabProjectPath,
+      localRepository: GitLabLocalRepository,
+      api: GitLabApi,
+      glMetadata: GitLabServerMetadata?,
+      mergeRequestDetails: GitLabMergeRequestFullDetails,
+    ): GitLabMergeRequestChanges =
+      GitLabMergeRequestChangesImpl(parentCs, projectId, projectPath, localRepository, api, glMetadata, mergeRequestDetails)
+  }
 }
 
 /**
@@ -84,6 +104,18 @@ interface GitLabMergeRequestParsedChanges : GitBranchComparisonResult {
      * The body is empty and nothing explains it - it's either some GitLab quirk or en encoding change, and we couldn't fall back to local
      */
     UNKNOWN,
+  }
+
+  companion object {
+    /**
+     * Creates the parsed changes over the comparison result [delegate].
+     *
+     * @param headPatchesWithEmptyReasons the head patches of the merge request, each with the reason that its diff body is empty
+     */
+    internal fun create(
+      delegate: GitBranchComparisonResult,
+      headPatchesWithEmptyReasons: List<PatchWithEmptyReason>,
+    ): GitLabMergeRequestParsedChanges = GitLabMergeRequestParsedChangesImpl(delegate, headPatchesWithEmptyReasons)
   }
 }
 

@@ -141,13 +141,13 @@ internal class GitLabMergeRequestChangesLoadTest {
       every { diffRefs } returns GitLabDiffRefs(MERGE_BASE_SHA, "commit-$commitsCount", MERGE_BASE_SHA)
     }
     val changesCs = childScope("GitLabMergeRequestChangesLoadTest")
-    val changes = GitLabMergeRequestChangesImpl(changesCs,
+    val changes = GitLabMergeRequestChanges.create(changesCs,
         PROJECT_ID,
-                                                GitLabProjectPath("owner", "repo"),
-                                                GitLabGitLocalRepository(createGitRemote()),
-                                                api,
-                                                SERVER_METADATA,
-                                                details)
+                                                   GitLabProjectPath("owner", "repo"),
+                                                   GitLabGitLocalRepository(createGitRemote()),
+                                                   api,
+                                                   SERVER_METADATA,
+                                                   details)
 
     val result = try {
       changes.getParsedChanges()

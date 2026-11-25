@@ -154,7 +154,7 @@ class GitLabDiffEmptyReasonTest {
       val delegate = mockk<GitBranchComparisonResult> {
         every { patchesByChange } returns patches.mapValues { (_, patch) -> GitTextFilePatchWithHistory(patch, true, mockk()) }
       }
-      return GitLabMergeRequestParsedChangesImpl(delegate, patchesWithEmptyReasons)
+      return GitLabMergeRequestParsedChanges.create(delegate, patchesWithEmptyReasons)
     }
 
     private fun localPatch(beforePath: String, afterPath: String = beforePath): TextFilePatch {
