@@ -16,7 +16,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.plugins.gitlab.api.GitLabServerPath
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabLocalRepository
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabMergeRequest
-import org.jetbrains.plugins.gitlab.mergerequest.data.findViewedStateSha
+import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabMergeRequestViewedStateUtil
 import org.junit.jupiter.api.Test
 
 private const val MERGE_BASE_SHA = "merge-base"
@@ -56,21 +56,21 @@ class GitLabMergeRequestViewedStateTest {
   fun `a cumulative change uses the last commit that changed the file instead of the head`() {
     val changeX = cumulativeChange(FILE_X)
 
-    assertThat(parsedChanges.findViewedStateSha(localRepository.root, changeX)).isEqualTo(COMMIT_A)
+    assertThat(GitLabMergeRequestViewedStateUtil.findViewedStateSha(parsedChanges, localRepository.root, changeX)).isEqualTo(COMMIT_A)
   }
 
   @Test
   fun `a cumulative change of a file in the head commit uses the head`() {
     val changeY = cumulativeChange(FILE_Y)
 
-    assertThat(parsedChanges.findViewedStateSha(localRepository.root, changeY)).isEqualTo(COMMIT_B)
+    assertThat(GitLabMergeRequestViewedStateUtil.findViewedStateSha(parsedChanges, localRepository.root, changeY)).isEqualTo(COMMIT_B)
   }
 
   @Test
   fun `a change of a single commit has no viewed state sha`() {
     val commitChangeY = parsedChanges.changesByCommits.getValue(COMMIT_B).single()
 
-    assertThat(parsedChanges.findViewedStateSha(localRepository.root, commitChangeY)).isNull()
+    assertThat(GitLabMergeRequestViewedStateUtil.findViewedStateSha(parsedChanges, localRepository.root, commitChangeY)).isNull()
   }
 
   @Test

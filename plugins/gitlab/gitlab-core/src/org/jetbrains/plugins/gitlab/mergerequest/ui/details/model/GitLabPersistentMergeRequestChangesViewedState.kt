@@ -9,7 +9,6 @@ import com.intellij.openapi.components.State
 import com.intellij.openapi.components.Storage
 import com.intellij.openapi.components.StoragePathMacros
 import com.intellij.openapi.util.registry.Registry
-import com.intellij.vcsUtil.VcsFileUtil
 import git4idea.changes.GitBranchComparisonResult
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,7 +17,7 @@ import kotlinx.serialization.Serializable
 import org.jetbrains.plugins.gitlab.api.GitLabServerPath
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabLocalRepository
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabMergeRequest
-import org.jetbrains.plugins.gitlab.mergerequest.data.findViewedStateSha
+import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabMergeRequestViewedStateUtil
 import java.time.Duration
 
 @Service(Service.Level.PROJECT)
@@ -71,8 +70,8 @@ internal class GitLabPersistentMergeRequestChangesViewedState
     change: RefComparisonChange,
   ): Boolean {
     val root = localRepository.root
-    val sha = parsedChanges.findViewedStateSha(root, change) ?: return false
-    val relPath = VcsFileUtil.relativePath(root, change.filePath)
+    val sha = GitLabMergeRequestViewedStateUtil.findViewedStateSha(parsedChanges, root, change) ?: return false
+    val relPath = GitLabMergeRequestViewedStateUtil.relativePath(root, change.filePath)
 
     return state.statesMap[mergeRequest.viewedStateId]?.let {
       it.viewedFiles[relPath] == sha
@@ -92,8 +91,8 @@ internal class GitLabPersistentMergeRequestChangesViewedState
   ) {
     val root = localRepository.root
     val relPathsAndShas = changes.mapNotNull { change ->
-      parsedChanges.findViewedStateSha(root, change)?.let { sha ->
-        VcsFileUtil.relativePath(root, change.filePath) to sha
+      GitLabMergeRequestViewedStateUtil.findViewedStateSha(parsedChanges, root, change)?.let { sha ->
+        GitLabMergeRequestViewedStateUtil.relativePath(root, change.filePath) to sha
       }
     }
     if (relPathsAndShas.isEmpty()) return
