@@ -3,6 +3,9 @@ package com.jetbrains.python.psi.search;
 
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.psi.PsiElement;
+import com.intellij.psi.search.PsiSearchScopeUtil;
+import com.intellij.psi.search.SearchScope;
+import com.intellij.psi.search.searches.DefinitionsScopedSearch;
 import com.intellij.util.Processor;
 import com.intellij.util.QueryExecutor;
 import com.jetbrains.python.psi.PyAssignmentStatement;
@@ -15,45 +18,46 @@ import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 
 
+/**
+ * Finds the definitions of Go to Implementation: the original element of a stub element, the inheritors of a class at
+ * all depths, the overriding methods of a method at all depths, and the assignment of a target.
+ * The searcher reports only the definitions in the search scope.
+ * For a stub element with an original element, the searcher uses the use scope of the original element.
+ */
 @ApiStatus.Internal
-public final class PyDefinitionsSearch implements QueryExecutor<PsiElement, PsiElement> {
+public final class PyDefinitionsSearch implements QueryExecutor<PsiElement, DefinitionsScopedSearch.SearchParameters> {
   @Override
-  public boolean execute(@NotNull PsiElement element, @NotNull Processor<? super PsiElement> consumer) {
-    if (element instanceof PyElement) {
-      PsiElement finalElement = element;
-      boolean isInsideStub = ReadAction.compute(() -> PyiUtil.isInsideStub(finalElement));
-      if (isInsideStub) {
-        var originalElement = ReadAction.compute(() -> PyiUtil.getOriginalElement((PyElement)finalElement));
-        if (originalElement != null) {
-          element = originalElement;
-          if (!consumer.process(element)) return false;
-        }
+  public boolean execute(@NotNull DefinitionsScopedSearch.SearchParameters parameters, @NotNull Processor<? super PsiElement> consumer) {
+    PsiElement element = parameters.getElement();
+    if (!(element instanceof PyElement)) return true;
+    SearchScope scope = parameters.getScope();
+
+    PsiElement finalElement = element;
+    boolean isInsideStub = ReadAction.computeBlocking(() -> PyiUtil.isInsideStub(finalElement));
+    if (isInsideStub) {
+      var originalElement = ReadAction.computeBlocking(() -> PyiUtil.getOriginalElement((PyElement)finalElement));
+      if (originalElement != null) {
+        element = originalElement;
+        // The original element can be in another root, for example in the interpreter paths for a stub in the project.
+        scope = new DefinitionsScopedSearch.SearchParameters(originalElement).getScope();
+        if (!consumer.process(element)) return false;
       }
     }
-    if (element instanceof PyClass) {
-      return processInheritors((PyClass)element, consumer);
+    Processor<PsiElement> scopedConsumer = scopedConsumer(scope, consumer);
+    if (element instanceof PyClass pyClass) {
+      return ReadAction.computeBlocking(() -> PyClassInheritorsSearch.search(pyClass, true)).forEach(scopedConsumer);
     }
-    else if (element instanceof PyFunction) {
-      return processOverridingMethods((PyFunction)element, consumer);
+    else if (element instanceof PyFunction pyFunction) {
+      return ReadAction.computeBlocking(() -> PyOverridingMethodsSearch.search(pyFunction, true)).forEach(scopedConsumer);
     }
     else if (element instanceof PyTargetExpression) {
-      return processAssignmentStatement(element, consumer);
+      PsiElement parent = ReadAction.computeBlocking(element::getParent);
+      return !(parent instanceof PyAssignmentStatement) || scopedConsumer.process(parent);
     }
     return true;
   }
 
-  private static boolean processInheritors(@NotNull PyClass pyClass, @NotNull Processor<? super PsiElement> consumer) {
-    return ReadAction.compute(() -> PyClassInheritorsSearch.search(pyClass, true)).forEach(consumer);
-  }
-
-  private static boolean processOverridingMethods(@NotNull PyFunction pyFunction,
-                                                  @NotNull Processor<? super PsiElement> consumer) {
-    return ReadAction.compute(() -> PyOverridingMethodsSearch.search(pyFunction, true)).forEach(consumer);
-  }
-
-  private static boolean processAssignmentStatement(@NotNull PsiElement element,
-                                                    @NotNull Processor<? super PsiElement> consumer) {
-    PsiElement parent = ReadAction.compute(() -> element.getParent());
-    return !(parent instanceof PyAssignmentStatement) || consumer.process(parent);
+  private static @NotNull Processor<PsiElement> scopedConsumer(@NotNull SearchScope scope, @NotNull Processor<? super PsiElement> consumer) {
+    return definition -> !ReadAction.computeBlocking(() -> PsiSearchScopeUtil.isInScope(scope, definition)) || consumer.process(definition);
   }
 }

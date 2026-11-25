@@ -103,7 +103,7 @@
     <fileBasedIndex implementation="com.jetbrains.python.psi.stubs.PyModuleNameIndex"/>
     <fileBasedIndex implementation="com.jetbrains.python.psi.stubs.PySetuptoolsNamespaceIndex"/>
 
-    <definitionsSearch implementation="com.jetbrains.python.psi.search.PyDefinitionsSearch"/>
+    <definitionsScopedSearch implementation="com.jetbrains.python.psi.search.PyDefinitionsSearch"/>
 
     <stubElementRegistryExtension implementation="com.jetbrains.python.psi.impl.stubs.PyStubRegistryExtension"/>
     <!-- The deprecated PyStubElementType constants for an external plugin. The prefix must match PyLegacyStubElementType.EXTERNAL_ID_PREFIX. -->

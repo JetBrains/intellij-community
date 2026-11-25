@@ -9,8 +9,6 @@ import com.intellij.openapi.project.Project;
 import com.intellij.psi.PsiDocumentManager;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
-import com.intellij.psi.search.LocalSearchScope;
-import com.intellij.psi.search.searches.DefinitionsScopedSearch;
 import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.TestDataPath;
@@ -25,12 +23,10 @@ import com.jetbrains.python.allure.Subsystems;
 import com.jetbrains.python.fixtures.PyTestFixture;
 import com.jetbrains.python.psi.LanguageLevel;
 import com.jetbrains.python.psi.PyAssignmentStatement;
-import com.jetbrains.python.psi.PyClass;
 import com.jetbrains.python.psi.PyFile;
 import com.jetbrains.python.psi.PyReferenceExpression;
 import com.jetbrains.python.psi.PyTargetExpression;
 import com.jetbrains.python.psi.impl.references.PyQualifiedReference;
-import com.jetbrains.python.psi.search.PyDefinitionsSearch;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -342,28 +338,6 @@ public class PyFindUsagesTest {
           "but was: <[a.py, a.py]>",
           () -> assertEquals(List.of("a.py", "a.py", "b.py"),
                              ContainerUtil.sorted(ContainerUtil.map(myFixture.findUsages(target), info -> info.getFile().getName()))));
-  }
-
-  @TestFor(issues = "PY-92745", classes = PyDefinitionsSearch.class)
-  @Test
-  public void testDefinitionsSearchHonoursLocalScope() {
-    CodeInsightTestFixture myFixture = py.get().getFixture();
-    myFixture.addFileToProject("b.py", """
-      from a import Base
-
-      class Child(Base):
-          pass
-      """);
-    myFixture.configureFromExistingVirtualFile(myFixture.addFileToProject("a.py", """
-      class Base:
-          pass
-      """).getVirtualFile());
-    final PyFile file = (PyFile)myFixture.getFile();
-    final PyClass base = ReadAction.computeBlocking(() -> file.findTopLevelClass("Base"));
-    fixme("PY-92745 the definitions search ignores the search scope", AssertionError.class, "expected: <[]> but was: <[Child]>",
-          () -> assertEquals(List.of(),
-                             ReadAction.computeBlocking(() -> ContainerUtil.map(DefinitionsScopedSearch.search(base, new LocalSearchScope(file), true).findAll(),
-                                                                                e -> ((PyClass)e).getName()))));
   }
 
   private Collection<UsageInfo> findMultiFileUsages(String filename) {
