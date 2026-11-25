@@ -23,6 +23,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.SendChannel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
@@ -110,13 +111,7 @@ internal class TerminalPersistentSession private constructor(
         emit(TerminalPersistentSessionOutputEvent.Exited(null))
         return@flow
       }
-      // The cut can wait for the next output. A new attach or the exit can end this attach before it.
-      val snapshot = select<ByteArray?> {
-        attach.snapshot.onAwait { it }
-        attach.end.onAwait { null }
-      }
-      if (snapshot != null) {
-        emit(TerminalPersistentSessionOutputEvent.Snapshot(Blob(snapshot)))
+      if (emitSnapshot(attach)) {
         while (true) {
           // The output clause is the first, so the flow sends all output of the attach before the end.
           val output = select<TerminalPersistentSessionOutputEvent.Output?> {
@@ -131,7 +126,23 @@ internal class TerminalPersistentSession private constructor(
     finally {
       // The end of the collection detaches the client. Then the read loop drops the output for this attach.
       attach.end.complete(null)
+      // The session keeps this attach until the next attach, so the cancel drops a snapshot that the flow did not take.
+      attach.snapshot.cancel()
     }
+  }
+
+  /**
+   * Emits the snapshot of [attach]. Returns false when the attach ends before the cut.
+   * It is a separate function, so that no local variable of [outputFlow] keeps the bytes during the rest of the collection.
+   */
+  private suspend fun FlowCollector<TerminalPersistentSessionOutputEvent>.emitSnapshot(attach: Attach): Boolean {
+    // The cut can wait for the next output. A new attach or the exit can end this attach before it.
+    val snapshot = select<ByteArray?> {
+      attach.snapshot.onReceive { it }
+      attach.end.onAwait { null }
+    } ?: return false
+    emit(TerminalPersistentSessionOutputEvent.Snapshot(Blob(snapshot)))
+    return true
   }
 
   /**
@@ -213,7 +224,8 @@ internal class TerminalPersistentSession private constructor(
     catch (_: IllegalStateException) {
       return false
     }
-    attach.snapshot.complete(snapshot)
+    attach.isCut = true
+    attach.snapshot.trySend(snapshot)
     return true
   }
 
@@ -295,7 +307,7 @@ internal class TerminalPersistentSession private constructor(
       val target = mutex.withLock {
         mirror.write(text)
         val attach = currentAttach
-        if (attach != null && !attach.snapshot.isCompleted && !attach.end.isCompleted) {
+        if (attach != null && !attach.isCut && !attach.end.isCompleted) {
           // The text is in the mirror, so the snapshot of a successful cut has it.
           tryCut(attach)
           null
@@ -327,8 +339,11 @@ internal class TerminalPersistentSession private constructor(
 
   /** One collection of [outputFlow]. */
   private class Attach {
-    /** The state of the mirror at the cut. */
-    val snapshot = CompletableDeferred<ByteArray>()
+    /** The state of the mirror at the cut. The flow takes it from the channel, so the attach does not keep the bytes. */
+    val snapshot = Channel<ByteArray>(1)
+
+    /** True after a successful cut. Guarded by the mutex of the session. */
+    var isCut: Boolean = false
 
     /** The output after the cut. The capacity is small, so a slow client stops the read loop, and the PTY gets the backpressure. */
     val output = Channel<TerminalPersistentSessionOutputEvent.Output>(OUTPUT_CAPACITY)

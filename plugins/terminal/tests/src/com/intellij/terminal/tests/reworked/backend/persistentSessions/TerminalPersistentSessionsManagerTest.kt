@@ -13,6 +13,7 @@ import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.tempPathFixture
+import com.intellij.util.ref.GCWatcher
 import fleet.rpc.core.Blob
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -173,6 +174,18 @@ internal class TerminalPersistentSessionsManagerTest {
     assertThat(firstEvents.first()).isInstanceOf(Snapshot::class.java)
     assertThat(firstEvents.drop(1).dropLast(1)).allMatch { it is Output }
     assertThat(firstEvents.last()).isEqualTo(Exited(null))
+  }
+
+  @Test
+  fun `the session keeps no reference to the snapshot after the flow emits it`() = withSession { session ->
+    val input = session.input()
+    val attach = session.attach()
+    val snapshot = attach.receiveTrackedSnapshot()
+    // The flow sends the output only after the snapshot.
+    input.write("ping")
+    attach.receiveOutputUntil("ping")
+
+    snapshot.ensureCollected()
   }
 
   // ---- the input ----
@@ -422,6 +435,13 @@ private suspend fun ReceiveChannel<TerminalPersistentSessionOutputEvent>.receive
   val event = receive()
   val snapshot = event as? Snapshot ?: fail("Expected a snapshot, got $event")
   return restoreTerminalEmulator(snapshot.bytes.bytes, CellPixelSize.UNKNOWN)
+}
+
+/** Receives the first item, which must be a snapshot, and tracks its bytes. Keeps no reference to the bytes. */
+private suspend fun ReceiveChannel<TerminalPersistentSessionOutputEvent>.receiveTrackedSnapshot(): GCWatcher {
+  val event = receive()
+  val snapshot = event as? Snapshot ?: fail("Expected a snapshot, got $event")
+  return GCWatcher.tracking(snapshot.bytes.bytes)
 }
 
 /** Receives [Output] items until their text ends with [suffix]. Returns the text. */
