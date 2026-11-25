@@ -19,6 +19,7 @@ import com.jetbrains.python.PyPsiBundle
 import com.jetbrains.python.PythonRuntimeService
 import com.jetbrains.python.codeInsight.PyCodeInsightCounters
 import com.jetbrains.python.codeInsight.PyCodeInsightCounters.Counter
+import com.jetbrains.python.codeInsight.stdlib.PyStdlibTypeProvider
 import com.jetbrains.python.codeInsight.typing.ProtocolAndSubclassElements
 import com.jetbrains.python.codeInsight.typing.PyTypingTypeProvider
 import com.jetbrains.python.codeInsight.typing.getAllProtocolMembers
@@ -1126,13 +1127,45 @@ object PyTypeChecker {
       PyMismatchStep.NoUnionMember(codifiedType(context, actual), codifiedType(context, expected))
     }) {
       // Past the bound the summary node keeps its line but loses the per-member sub-reasons.
-      if (exceedsBreakdownBound(expected)) {
+      val matchesMember = if (exceedsBreakdownBound(expected)) {
         withoutDiagnostics(context) { matchAnyUnionMember(expected.members, actual, context) }
       }
       else {
         matchAnyUnionMember(expected.members, actual, context)
       }
+      matchesMember || matchLiteralExpansion(expected, actual, context)
     }
+  }
+
+  /**
+   * Matches each literal value of [actual] against the union [expected], for example `bool` against `Literal[True, False]`.
+   * A `bool` is one of its two literals, and an enum is one of its members, unless it derives from `enum.Flag`.
+   * The match runs on a copy of the substitutions and only when [expected] has a `bool` literal or a member literal of
+   * the class of [actual].
+   */
+  private fun matchLiteralExpansion(expected: PyUnionType, actual: PyType, context: MatchContext): Boolean {
+    if (actual !is PyClassType || actual is PyLiteralType || actual.isDefinition || actual.isParameterized) return false
+    val actualClass = actual.pyClass
+    val isBool = actualClass == PyBuiltinCache.getInstance(actualClass).boolType?.pyClass
+    val hasLiteralOfActualClass = expected.members.any {
+      it is PyLiteralType && it.pyClass == actualClass && (isBool || it.enumMemberName != null)
+    }
+    if (!hasLiteralOfActualClass) return false
+    val expectedType: PyType = expected
+    val matchesLiteral = { literal: PyType, copy: MatchContext -> match(expectedType, literal, copy).getOrDefault(false) }
+    if (isBool) {
+      val literals = listOf(true, false).map { PyLiteralType.boolLiteral(actualClass, it) ?: return false }
+      return matchOnCopy(context) { copy -> Optional.of(literals.all { matchesLiteral(it, copy) }) } == Optional.of(true)
+    }
+    val typeEvalContext = context.context
+    if (!PyStdlibTypeProvider.isCustomEnum(actualClass, typeEvalContext) || actualClass.isSubclass(PyNames.TYPE_ENUM_FLAG, typeEvalContext)) {
+      return false
+    }
+    return matchOnCopy(context) { copy ->
+      var hasMembers = false
+      val allMatch = PyStdlibTypeProvider.getEnumMembers(actualClass, typeEvalContext).allMatch { hasMembers = true; matchesLiteral(it, copy) }
+      Optional.of(hasMembers && allMatch)
+    } == Optional.of(true)
   }
 
   /**
