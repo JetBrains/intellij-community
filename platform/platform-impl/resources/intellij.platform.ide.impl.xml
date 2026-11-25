@@ -2164,6 +2164,8 @@
               activeInHeadlessMode="false"/>
     <listener class="com.intellij.notification.impl.NotificationsAnnouncerListener" topic="com.intellij.notification.Notifications"
               activeInHeadlessMode="false"/>
+    <listener class="com.intellij.openapi.fileEditor.workspace.impl.WorkspaceFileEditorEventForwarder"
+              topic="com.intellij.openapi.fileEditor.FileEditorManagerListener"/>
   </projectListeners>
   <xi:include href="intellij.platform.ide.impl.actions.xml"/>
 </idea-plugin>
