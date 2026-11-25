@@ -1,15 +1,16 @@
 package org.jetbrains.plugins.github.pullrequest.data.provider
 
-import com.intellij.collaboration.async.launchNow
 import com.intellij.collaboration.util.ComputedResult
 import com.intellij.collaboration.util.FlowTestUtil.assertEmits
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.coVerifyAll
 import io.mockk.mockk
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
@@ -50,7 +51,7 @@ class GHPRViewedStateDataProviderImplTest {
     coEvery { filesService.updateViewedState(eq(PR_ID), any(), any()) } throws EXCEPTION
 
     val inst = createProvider()
-    val signalAwaiter = launchNow {
+    val signalAwaiter = launch(start = CoroutineStart.UNDISPATCHED) {
       inst.viewedStateNeedsReloadSignal.first()
     }
     inst.updateViewedState(listOf("1", "2", "3"), false)
