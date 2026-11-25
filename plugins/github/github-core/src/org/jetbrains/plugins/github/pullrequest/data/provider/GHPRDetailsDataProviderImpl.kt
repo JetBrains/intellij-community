@@ -6,7 +6,6 @@ import com.intellij.collaboration.util.CollectionDelta
 import com.intellij.platform.util.coroutines.childScope
 import com.intellij.util.messages.MessageBus
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -50,9 +49,7 @@ internal class GHPRDetailsDataProviderImpl(parentCs: CoroutineScope,
     val details = detailsService.updateDetails(pullRequestId, title, description)
     withContext(NonCancellable) {
       detailsLoader.overrideResult(details)
-      withContext(Dispatchers.Main) {
-        messageBus.syncPublisher(GHPRDataOperationsListener.TOPIC).onMetadataChanged()
-      }
+      messageBus.syncPublisher(GHPRDataOperationsListener.TOPIC).onMetadataChanged()
     }
     return details
   }
@@ -127,9 +124,7 @@ internal class GHPRDetailsDataProviderImpl(parentCs: CoroutineScope,
     withContext(NonCancellable) {
       signalDetailsNeedReload()
       signalMergeabilityNeedsReload()
-      withContext(Dispatchers.Main) {
-        messageBus.syncPublisher(GHPRDataOperationsListener.TOPIC).onMetadataChanged()
-      }
+      messageBus.syncPublisher(GHPRDataOperationsListener.TOPIC).onMetadataChanged()
       if (state) {
         stateChangeSignal.tryEmit(Unit)
       }

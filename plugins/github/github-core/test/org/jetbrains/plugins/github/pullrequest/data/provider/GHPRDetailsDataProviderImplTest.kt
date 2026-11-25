@@ -3,7 +3,6 @@ package org.jetbrains.plugins.github.pullrequest.data.provider
 
 import com.intellij.collaboration.util.ComputedResult
 import com.intellij.collaboration.util.FlowTestUtil.assertEmits
-import com.intellij.collaboration.util.MainDispatcherExtension
 import com.intellij.util.messages.MessageBus
 import io.mockk.coEvery
 import io.mockk.coVerifyAll
@@ -21,13 +20,11 @@ import org.jetbrains.plugins.github.pullrequest.data.GHPRMergeabilityState
 import org.jetbrains.plugins.github.pullrequest.data.service.GHPRDetailsService
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.ExtendWith
 import kotlin.time.Duration.Companion.seconds
 
 private val PR_ID = GHPRIdentifier("id", 0)
 private val EXCEPTION = object : RuntimeException("TEST_LOADING_EXCEPTION") {}
 
-@ExtendWith(MainDispatcherExtension::class)
 class GHPRDetailsDataProviderImplTest {
 
   private val detailsService = mockk<GHPRDetailsService>(relaxUnitFun = true)

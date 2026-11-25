@@ -1,6 +1,5 @@
 package org.jetbrains.plugins.github.pullrequest.data.provider
 
-import com.intellij.collaboration.util.MainDispatcherExtension
 import com.intellij.util.messages.MessageBus
 import io.mockk.coEvery
 import io.mockk.coVerifyAll
@@ -11,10 +10,8 @@ import org.jetbrains.plugins.github.api.data.GHComment
 import org.jetbrains.plugins.github.pullrequest.data.GHPRIdentifier
 import org.jetbrains.plugins.github.pullrequest.data.service.GHPRCommentService
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.ExtendWith
 import java.util.Date
 
-@ExtendWith(MainDispatcherExtension::class)
 class GHPRCommentsDataProviderImplTest {
   companion object {
     private val PR_ID = GHPRIdentifier("id", 0)

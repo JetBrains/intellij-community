@@ -11,7 +11,6 @@ import com.intellij.openapi.diff.impl.patch.TextFilePatch
 import com.intellij.platform.util.coroutines.childScope
 import com.intellij.util.messages.MessageBus
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
@@ -88,9 +87,7 @@ internal class GHPRReviewDataProviderImpl(parentCs: CoroutineScope,
       if (!threads.isNullOrEmpty()) {
         signalThreadsNeedReload()
       }
-      withContext(Dispatchers.Main) {
-        messageBus.syncPublisher(GHPRDataOperationsListener.TOPIC).onReviewsChanged()
-      }
+      messageBus.syncPublisher(GHPRDataOperationsListener.TOPIC).onReviewsChanged()
     }
     return review
   }
@@ -98,9 +95,7 @@ internal class GHPRReviewDataProviderImpl(parentCs: CoroutineScope,
   override suspend fun createReview(event: GHPullRequestReviewEvent, body: String?): GHPullRequestPendingReview {
     val review = reviewService.createReview(pullRequestId, event, body).toModel()
     withContext(NonCancellable) {
-      withContext(Dispatchers.Main) {
-        messageBus.syncPublisher(GHPRDataOperationsListener.TOPIC).onReviewsChanged()
-      }
+      messageBus.syncPublisher(GHPRDataOperationsListener.TOPIC).onReviewsChanged()
     }
     return review
   }
@@ -111,9 +106,7 @@ internal class GHPRReviewDataProviderImpl(parentCs: CoroutineScope,
     withContext(NonCancellable) {
       signalPendingReviewNeedsReload()
       signalThreadsNeedReload()
-      withContext(Dispatchers.Main) {
-        messageBus.syncPublisher(GHPRDataOperationsListener.TOPIC).onReviewsChanged()
-      }
+      messageBus.syncPublisher(GHPRDataOperationsListener.TOPIC).onReviewsChanged()
     }
   }
 
@@ -123,18 +116,14 @@ internal class GHPRReviewDataProviderImpl(parentCs: CoroutineScope,
     withContext(NonCancellable) {
       updateReview(reviewId) { null }
       signalThreadsNeedReload()
-      withContext(Dispatchers.Main) {
-        messageBus.syncPublisher(GHPRDataOperationsListener.TOPIC).onReviewsChanged()
-      }
+      messageBus.syncPublisher(GHPRDataOperationsListener.TOPIC).onReviewsChanged()
     }
   }
 
   override suspend fun updateReviewBody(reviewId: String, newText: String): String {
     val review = reviewService.updateReviewBody(reviewId, newText)
     withContext(NonCancellable) {
-      withContext(Dispatchers.Main) {
-        messageBus.syncPublisher(GHPRDataOperationsListener.TOPIC).onReviewUpdated(reviewId, newText)
-      }
+      messageBus.syncPublisher(GHPRDataOperationsListener.TOPIC).onReviewUpdated(reviewId, newText)
     }
     return review.body
   }
@@ -165,9 +154,7 @@ internal class GHPRReviewDataProviderImpl(parentCs: CoroutineScope,
     withContext(NonCancellable) {
       updateReview(reviewId) { it.copy(commentsCount = it.commentsCount + 1) }
       signalThreadsNeedReload()
-      withContext(Dispatchers.Main) {
-        messageBus.syncPublisher(GHPRDataOperationsListener.TOPIC).onReviewsChanged()
-      }
+      messageBus.syncPublisher(GHPRDataOperationsListener.TOPIC).onReviewsChanged()
     }
     return comment
   }
@@ -191,9 +178,7 @@ internal class GHPRReviewDataProviderImpl(parentCs: CoroutineScope,
     }
     withContext(NonCancellable) {
       signalThreadsNeedReload()
-      withContext(Dispatchers.Main) {
-        messageBus.syncPublisher(GHPRDataOperationsListener.TOPIC).onReviewsChanged()
-      }
+      messageBus.syncPublisher(GHPRDataOperationsListener.TOPIC).onReviewsChanged()
     }
     return comment
   }
@@ -227,9 +212,7 @@ internal class GHPRReviewDataProviderImpl(parentCs: CoroutineScope,
       return thread
     }
     finally {
-      withContext(Dispatchers.Main) {
-        messageBus.syncPublisher(GHPRDataOperationsListener.TOPIC).onReviewsChanged()
-      }
+      messageBus.syncPublisher(GHPRDataOperationsListener.TOPIC).onReviewsChanged()
     }
   }
 

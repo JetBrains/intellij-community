@@ -2,7 +2,6 @@
 package org.jetbrains.plugins.github.pullrequest.data.provider
 
 import com.intellij.util.messages.MessageBus
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import org.jetbrains.plugins.github.api.data.GithubIssueCommentWithHtml
@@ -16,21 +15,21 @@ class GHPRCommentsDataProviderImpl(private val commentService: GHPRCommentServic
   //TODO: switch to GQL
   override suspend fun addComment(body: String): GithubIssueCommentWithHtml =
     commentService.addComment(pullRequestId, body).also {
-      withContext(NonCancellable + Dispatchers.Main) {
+      withContext(NonCancellable) {
         messageBus.syncPublisher(GHPRDataOperationsListener.TOPIC).onCommentAdded()
       }
     }
 
   override suspend fun updateComment(commentId: String, text: String): String =
     commentService.updateComment(commentId, text).also {
-      withContext(NonCancellable + Dispatchers.Main) {
+      withContext(NonCancellable) {
         messageBus.syncPublisher(GHPRDataOperationsListener.TOPIC).onCommentUpdated(commentId, it.body)
       }
     }.body
 
   override suspend fun deleteComment(commentId: String) =
     commentService.deleteComment(commentId).also {
-      withContext(NonCancellable + Dispatchers.Main) {
+      withContext(NonCancellable) {
         messageBus.syncPublisher(GHPRDataOperationsListener.TOPIC).onCommentDeleted(commentId)
       }
     }
