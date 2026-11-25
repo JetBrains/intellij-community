@@ -1231,23 +1231,23 @@ class PyCallableTypeTest : PyCodeInsightTestCase() {
       """.trimIndent())
 
     @Test
-    @TestFor(classes = [PyFunctionTypeImpl::class])
+    @TestFor(issues = ["PY-92646"], classes = [PyFunctionTypeImpl::class])
     fun `bound method has __self__`() = test("""
       class Cls:
           def meth(self) -> int: return 1
 
       res = Cls().meth.__self__
-      #                ^^^^^^^^ WARNING Cannot find reference '__self__' in '() -> int' FIXME
+      # └ TYPE Cls
       """.trimIndent())
 
     @Test
-    @TestFor(classes = [PyFunctionTypeImpl::class])
+    @TestFor(issues = ["PY-92646"], classes = [PyFunctionTypeImpl::class])
     fun `bound method has __func__`() = test("""
       class Cls:
           def meth(self) -> int: return 1
 
       res = Cls().meth.__func__
-      #                ^^^^^^^^ WARNING Cannot find reference '__func__' in '() -> int' FIXME
+      # └ TYPE (...) -> Any
       """.trimIndent())
 
     @Test
@@ -1258,6 +1258,66 @@ class PyCallableTypeTest : PyCodeInsightTestCase() {
 
       res = Cls().meth.__name__
       # └ TYPE str
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-92646"])
+    fun `bound method of a variable has __self__ and __func__`() = test("""
+      class Cls:
+          def meth(self) -> int: return 1
+
+      def f(c: Cls):
+          m = c.meth
+          s = m.__self__
+      #   └ TYPE Cls
+          fn = m.__func__
+      #   └ TYPE (...) -> Any
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-92646"])
+    fun `class method is bound to its class`() = test("""
+      class Cls:
+          @classmethod
+          def meth(cls) -> int: return 1
+
+      via_class = Cls.meth.__self__
+      # └ TYPE type[Cls]
+      func = Cls.meth.__func__
+      # └ TYPE (...) -> Any
+      via_instance = Cls().meth.__self__
+      # └ TYPE type[Cls]
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-92646"])
+    fun `function stored on an instance of another class is not bound`() = test("""
+      class Other:
+          def meth(self) -> int: return 1
+
+      class Holder:
+          def __init__(self) -> None:
+              self.plain = Other.meth
+
+      Holder().plain.__self__
+      #              ^^^^^^^^ WARNING Cannot find reference '__self__' in '(self: Other) -> int'
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-92646"])
+    fun `function accessed through its class and static method have no __self__`() = test("""
+      class Cls:
+          def meth(self) -> int: return 1
+
+          @staticmethod
+          def static() -> int: return 1
+
+      Cls.meth.__self__
+      #        ^^^^^^^^ WARNING Cannot find reference '__self__' in '(self: Cls) -> int'
+      Cls.static.__self__
+      #          ^^^^^^^^ WARNING Cannot find reference '__self__' in '() -> int'
+      Cls().static.__self__
+      #            ^^^^^^^^ WARNING Cannot find reference '__self__' in '() -> int'
       """.trimIndent())
   }
 
