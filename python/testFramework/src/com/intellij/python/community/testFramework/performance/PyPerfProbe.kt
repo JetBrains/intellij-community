@@ -123,6 +123,8 @@ class PyPerfProbe(private val project: Project, private val editor: Editor, priv
     /** The counters of the calling thread. They do not depend on the machine. */
     val callingThreadCounters: Map<Counter, Long>,
     val astLoads: AstLoads,
+    /** The bytes that the calling thread allocated. */
+    val callingThreadAllocatedBytes: Long,
   ) {
     operator fun get(counter: Counter): Long = callingThreadCounters.getValue(counter)
   }
@@ -192,8 +194,10 @@ class PyPerfProbe(private val project: Project, private val editor: Editor, priv
       val astLoads = countAstLoads(attemptDisposable)
       val before = PyCodeInsightCounters.snapshot()
       var callingThread = emptyMap<Counter, Long>()
+      val allocatedBefore = THREAD_MX_BEAN.currentThreadAllocatedBytes
       ApplicationManagerEx.runInStressTest<RuntimeException>(true) { callingThread = PyCodeInsightCounters.countOnCurrentThread(action) }
-      return Work(PyCodeInsightCounters.snapshot() - before, callingThread, astLoads())
+      val allocated = THREAD_MX_BEAN.currentThreadAllocatedBytes - allocatedBefore
+      return Work(PyCodeInsightCounters.snapshot() - before, callingThread, astLoads(), allocated)
     }
     finally {
       Disposer.dispose(attemptDisposable)

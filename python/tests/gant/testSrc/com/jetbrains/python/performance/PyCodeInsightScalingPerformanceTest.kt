@@ -14,6 +14,8 @@ import com.jetbrains.python.codeInsight.PyCodeInsightCounters
 import com.jetbrains.python.codeInsight.PyCodeInsightCounters.Counter
 import com.jetbrains.python.codeInsight.controlflow.ControlFlowCache
 import com.jetbrains.python.codeInsight.controlflow.PyControlFlowBuilder
+import com.jetbrains.python.codeInsight.dataflow.scope.ScopeUtil
+import com.jetbrains.python.codeInsight.dataflow.scope.ScopeUtilCore
 import com.jetbrains.python.codeInsight.dataflow.scope.impl.ScopeImpl
 import com.jetbrains.python.fixtures.PyCodeInsightTestCase
 import com.jetbrains.python.inspections.PyRedeclarationInspection
@@ -329,6 +331,28 @@ class PyCodeInsightScalingPerformanceTest : PyCodeInsightTestCase() {
     }
   }
 
+  /** No counter sees the lookup of a scope owner. A lookup that walks the statements allocates an array of them. */
+  @Test
+  @TestFor(classes = [ScopeUtilCore::class])
+  fun `the scope owners of the elements of a function grow linearly with its statements`() {
+    assertGrowth("scope_owners/allocated bytes", STATEMENT_SIZES, PyGrowth.LINEAR) { statements ->
+      val code = buildString {
+        appendLine("def f():")
+        for (i in 0 until statements) appendLine("    v$i = $i")
+      }
+      val file = myFixture.configureByText("scope_owners_$statements.py", code) as PyFile
+      val elements = runReadActionBlocking {
+        val function = file.findTopLevelFunction("f")!!
+        val targets = PsiTreeUtil.findChildrenOfType(function, PyTargetExpression::class.java)
+        assertEquals(statements, targets.size)
+        targets.toList()
+      }
+      perf.probe.work {
+        runReadActionBlocking { elements.forEach { assertEquals("f", (ScopeUtil.getScopeOwner(it) as PyFunction).name) } }
+      }.callingThreadAllocatedBytes
+    }
+  }
+
   private fun classWithMethods(methods: Int): String = buildString {
     appendLine("class A:")
     for (i in 0 until methods) appendLine("    def m$i(self): ...")
@@ -499,6 +523,7 @@ class PyCodeInsightScalingPerformanceTest : PyCodeInsightTestCase() {
     val TYPE_PARAMETER_SIZES = listOf(10, 20, 40)
     val NESTED_GLOBALS_SIZES = listOf(25, 50, 100)
     val METHOD_SIZES = listOf(50, 100, 200)
+    val STATEMENT_SIZES = listOf(500, 1000, 2000)
     const val SITES = 20
     const val SITES_UNION = 50
 
