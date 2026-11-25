@@ -25,6 +25,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.VisibleForTesting
 import org.jetbrains.plugins.gitlab.api.GitLabApi
 import org.jetbrains.plugins.gitlab.api.GitLabServerMetadata
@@ -39,7 +40,9 @@ import org.jetbrains.plugins.gitlab.mergerequest.api.request.loadMergeRequestDif
 import org.jetbrains.plugins.gitlab.util.GitLabProjectPath
 
 private val LOG = logger<GitLabMergeRequestChanges>()
-internal const val MAX_CONCURRENT_COMMITS = 5
+@ApiStatus.Internal
+@VisibleForTesting
+const val MAX_CONCURRENT_COMMITS: Int = 5
 
 interface GitLabMergeRequestChanges {
   /**
@@ -65,7 +68,9 @@ interface GitLabMergeRequestChanges {
      *
      * @param parentCs the scope of the merge request. The changes cancel their work together with it.
      */
-    internal fun create(
+    @ApiStatus.Internal
+    @VisibleForTesting
+    fun create(
       parentCs: CoroutineScope,
       projectId: String,
       projectPath: GitLabProjectPath,
@@ -83,8 +88,9 @@ interface GitLabMergeRequestChanges {
      * @param localPatches the local patch per server diff, with the names and the status of the server
      * @param location names the diff in the log
      */
+    @ApiStatus.Internal
     @VisibleForTesting
-    internal fun processDiffs(
+    fun processDiffs(
       diffs: List<GitLabDiffDTO>,
       localPatches: Map<GitLabDiffDTO, TextFilePatch>,
       location: String,
@@ -145,7 +151,9 @@ interface GitLabMergeRequestParsedChanges : GitBranchComparisonResult {
      *
      * @param headPatchesWithEmptyReasons the head patches of the merge request, each with the reason that its diff body is empty
      */
-    internal fun create(
+    @ApiStatus.Internal
+    @VisibleForTesting
+    fun create(
       delegate: GitBranchComparisonResult,
       headPatchesWithEmptyReasons: List<PatchWithEmptyReason>,
     ): GitLabMergeRequestParsedChanges = GitLabMergeRequestParsedChangesImpl(delegate, headPatchesWithEmptyReasons)
@@ -184,7 +192,8 @@ internal class GitLabMergeRequestParsedChangesImpl(
   }
 }
 
-internal suspend fun GitLabMergeRequestChanges.loadRevisionsAndParseChanges(): GitLabMergeRequestParsedChanges =
+@ApiStatus.Internal
+suspend fun GitLabMergeRequestChanges.loadRevisionsAndParseChanges(): GitLabMergeRequestParsedChanges =
   coroutineScope {
     launch {
       ensureAllRevisionsFetched()
@@ -344,8 +353,9 @@ private fun TextFilePatch.setNamesAndStatusFrom(dto: GitLabDiffDTO): TextFilePat
  * Git pairs the two sides of a rename only when the pathspec holds both paths.
  * With the new path only, git reports an added file, and the patch adds every line.
  */
+@get:ApiStatus.Internal
 @get:VisibleForTesting
-internal val GitLabDiffDTO.localDiffPaths: List<String>
+val GitLabDiffDTO.localDiffPaths: List<String>
   get() = listOfNotNull(oldPath.takeIf { !newFile }, newPath.takeIf { !deletedFile }).distinct()
 
 /**
@@ -353,11 +363,14 @@ internal val GitLabDiffDTO.localDiffPaths: List<String>
  * The server keeps the diff of such a file, so the local repository can build the same diff.
  * A server older than 18.4 sends no [GitLabDiffDTO.tooLarge] flag, so its empty diff gets no local patch.
  */
+@get:ApiStatus.Internal
 @get:VisibleForTesting
-internal val GitLabDiffDTO.needsLocalPatch: Boolean
+val GitLabDiffDTO.needsLocalPatch: Boolean
   get() = diff.isEmpty() && tooLarge == false
 
-internal data class PatchWithEmptyReason(
+@ApiStatus.Internal
+@VisibleForTesting
+data class PatchWithEmptyReason(
   val patch: TextFilePatch,
   val emptyReason: GitLabMergeRequestParsedChanges.EmptyPatchReason? = null,
 )
