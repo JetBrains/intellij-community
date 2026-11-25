@@ -165,6 +165,32 @@ interface PsiVersioningService {
     }
 
     /**
+     * Runs [action] and counts the [CachedValueResult.Refused] results that the functions of [Caches] return inside [action].
+     * Use it to cache only a value that does not depend on a [CachedValueResult.Refused] result:
+     * ```kotlin
+     * val counted = PsiVersioningService.Caches.countRejections { doComputation() }
+     * if (!counted.hasRejections) {
+     *   cache(counted.value)
+     * }
+     * ```
+     * An enclosing [countRejections] also counts the rejections of a nested [countRejections].
+     */
+    @ApiStatus.Internal
+    @JvmStatic
+    fun <T> countRejections(action: () -> T): CountedRejections<T> = getInstance().doCountRejections(action)
+
+    /**
+     * The result of [countRejections].
+     */
+    @ApiStatus.Internal
+    class CountedRejections<T>(val value: T, val rejections: Int) {
+      /**
+       * `true` when a function of [Caches] returned [CachedValueResult.Refused] inside [countRejections].
+       */
+      val hasRejections: Boolean get() = rejections > 0
+    }
+
+    /**
      * @see getCachedValueMaybeCompute
      * @see CachedValuesManager.getCachedValue
      */
@@ -248,6 +274,9 @@ interface PsiVersioningService {
 
   @ApiStatus.Internal
   fun checkIsInsideVersioningButNotLocks(): Boolean = false
+
+  @ApiStatus.Internal
+  fun <T> doCountRejections(action: () -> T): Caches.CountedRejections<T> = Caches.CountedRejections(action(), 0)
 
   @ApiStatus.Internal
   fun <T> doGetCachedValueMaybeCompute(

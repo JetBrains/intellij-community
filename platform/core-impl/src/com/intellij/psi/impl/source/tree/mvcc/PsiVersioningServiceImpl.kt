@@ -1,6 +1,9 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.psi.impl.source.tree.mvcc
 
+import com.intellij.concurrency.IntelliJContextElement
+import com.intellij.concurrency.currentThreadContext
+import com.intellij.concurrency.installThreadContext
 import com.intellij.lang.ASTNode
 import com.intellij.openapi.application.WriteIntentReadAction
 import com.intellij.openapi.application.allowUsingFrozenPsi
@@ -22,12 +25,15 @@ import com.intellij.psi.util.PsiVersioningService
 import com.intellij.psi.util.PsiVersioningService.Caches.CachedValueResult
 import com.intellij.psi.util.PsiVersioningService.Caches.CachedValueResult.Available
 import com.intellij.psi.util.PsiVersioningService.Caches.CachedValueResult.Refused
+import com.intellij.psi.util.PsiVersioningService.Caches.CountedRejections
 import com.intellij.util.CachedValueBase
 import com.intellij.util.asSafely
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.function.Supplier
+import kotlin.coroutines.CoroutineContext
 
 internal class PsiVersioningServiceImpl(private val coroutineScope: CoroutineScope) : PsiVersioningService {
 
@@ -158,6 +164,29 @@ internal class PsiVersioningServiceImpl(private val coroutineScope: CoroutineSco
 
   override fun checkIsInsideVersioningButNotLocks(): Boolean = InternalPsiVersioning.isInsideVersioningButNotLocks()
 
+  override fun <T> doCountRejections(action: () -> T): CountedRejections<T> {
+    if (!PsiVersioningService.isInsideVersioningButNotLocks()) {
+      return CountedRejections(action(), 0)
+    }
+    val context = currentThreadContext()
+    val counter = RejectionCounter(context[RejectionCounter])
+    val value = installThreadContext(context + counter, replace = true) {
+      action()
+    }
+    return CountedRejections(value, counter.count.get())
+  }
+
+  /**
+   * Adds one rejection to each [doCountRejections] that runs now in the current thread context.
+   */
+  private fun recordRejection() {
+    var counter = currentThreadContext()[RejectionCounter]
+    while (counter != null) {
+      counter.count.incrementAndGet()
+      counter = counter.parent
+    }
+  }
+
   override fun <T> doGetCachedValueMaybeCompute(
     context: PsiElement,
     provider: CachedValueProvider<T>,
@@ -171,6 +200,7 @@ internal class PsiVersioningServiceImpl(private val coroutineScope: CoroutineSco
       scheduleComputation(context, key) {
         CachedValuesManager.getCachedValue(context, provider)
       }
+      recordRejection()
       return Refused
     }
     return Available(upToDate.get())
@@ -191,6 +221,7 @@ internal class PsiVersioningServiceImpl(private val coroutineScope: CoroutineSco
       scheduleComputation(dataHolder, key) {
         CachedValuesManager.getManager(project).getCachedValue(dataHolder, key, provider, trackValue)
       }
+      recordRejection()
       return Refused
     }
     return Available(upToDate.get())
@@ -212,6 +243,7 @@ internal class PsiVersioningServiceImpl(private val coroutineScope: CoroutineSco
       scheduleComputation(dataHolder, key) {
         CachedValuesManager.getManager(project).getParameterizedCachedValue(dataHolder, key, provider, trackValue, parameter)
       }
+      recordRejection()
       return Refused
     }
     return Available(upToDate.get())
@@ -255,6 +287,19 @@ internal class PsiVersioningServiceImpl(private val coroutineScope: CoroutineSco
     job.invokeOnCompletion {
       scheduledComputations.remove(scheduled)
     }
+  }
+
+  /**
+   * The rejection count of one [doCountRejections]. It links to the counter of the enclosing [doCountRejections].
+   */
+  private class RejectionCounter(val parent: RejectionCounter?) : CoroutineContext.Element, IntelliJContextElement {
+    companion object Key : CoroutineContext.Key<RejectionCounter>
+
+    val count: AtomicInteger = AtomicInteger()
+
+    override fun produceChildElement(parentContext: CoroutineContext, isStructured: Boolean): IntelliJContextElement = this
+
+    override val key: CoroutineContext.Key<*> = Key
   }
 
   /**

@@ -333,6 +333,118 @@ internal class VersionedCachedValuesTest {
   }
 
   @Test
+  fun `countRejections counts no rejection outside a frozen psi version`() = timeoutRunBlocking {
+    val provider = CountingProvider(tracker)
+    val psiClass = smallClass()
+    val counted = readAction {
+      PsiVersioningService.Caches.countRejections { PsiVersioningService.Caches.getCachedValueMaybeCompute(psiClass, provider) }
+    }
+    assertAvailable(counted.value)
+    Assertions.assertEquals(0, counted.rejections)
+    Assertions.assertFalse(counted.hasRejections)
+    Assertions.assertEquals(1, provider.computations.get())
+  }
+
+  @Test
+  fun `countRejections counts no rejection for a stored cached value in a frozen psi version`() = timeoutRunBlocking {
+    val provider = CountingProvider(tracker)
+    val psiClass = smallClass()
+    readAction { CachedValuesManager.getCachedValue(psiClass, provider) }
+
+    val counted = inFrozenPsiVersion {
+      PsiVersioningService.Caches.countRejections { PsiVersioningService.Caches.getCachedValueMaybeCompute(psiClass, provider) }
+    }
+    assertAvailable(counted.value)
+    Assertions.assertEquals(0, counted.rejections)
+    Assertions.assertFalse(counted.hasRejections)
+  }
+
+  @Test
+  fun `countRejections counts the refused cached values of each getter in a frozen psi version`() = timeoutRunBlocking {
+    val contextProvider = CountingProvider(tracker)
+    val keyedProvider = CountingProvider(tracker)
+    val keyedKey = Key.create<CachedValue<String>>("VersionedCachedValuesTest.countedKeyed")
+    val parameterizedProvider = CountingParameterizedProvider<PsiClass>(tracker)
+    val parameterizedKey = StubBuildCachedValueProvider("VersionedCachedValuesTest.countedParameterized", parameterizedProvider).parametrizedCacheKey
+    val stubBuildProvider = StubBuildCachedValueProvider("VersionedCachedValuesTest.countedStubBuild", CountingParameterizedProvider<PsiClass>(tracker))
+    val psiClass = smallClass()
+    val getters = listOf(
+      { PsiVersioningService.Caches.getCachedValueMaybeCompute(psiClass, contextProvider) },
+      { PsiVersioningService.Caches.getCachedValueMaybeCompute(project, psiClass, keyedKey, keyedProvider, false) },
+      { PsiVersioningService.Caches.getParameterizedCachedValueMaybeCompute(project, psiClass, parameterizedKey, parameterizedProvider, false, psiClass) },
+      { StubBuildCachedValuesManager.getCachedValueStubBuildOptimizedMaybeCompute(psiClass, stubBuildProvider) },
+    )
+
+    val counted = inFrozenPsiVersion {
+      PsiVersioningService.Caches.countRejections { getters.map { it() } }
+    }
+    Assertions.assertEquals(List(getters.size) { Refused }, counted.value)
+    Assertions.assertEquals(getters.size, counted.rejections)
+    Assertions.assertTrue(counted.hasRejections)
+    awaitStoredValues(getters)
+
+    val countedAfterComputation = inFrozenPsiVersion {
+      PsiVersioningService.Caches.countRejections { getters.map { it() } }
+    }
+    Assertions.assertTrue(countedAfterComputation.value.all { it.isAvailableValue() }, "Each getter must return the stored value")
+    Assertions.assertEquals(0, countedAfterComputation.rejections)
+  }
+
+  @Test
+  fun `countRejections counts each access to a refused cached value`() = timeoutRunBlocking {
+    val started = CountDownLatch(1)
+    val release = CountDownLatch(1)
+    val provider = CountingProvider(tracker, started, release)
+    val psiClass = smallClass()
+    val getter = { PsiVersioningService.Caches.getCachedValueMaybeCompute(psiClass, provider) }
+    val counted = try {
+      inFrozenPsiVersion {
+        PsiVersioningService.Caches.countRejections {
+          val first = getter()
+          Assertions.assertTrue(started.await(30, TimeUnit.SECONDS), "The background computation must start")
+          listOf(first, getter())
+        }
+      }
+    }
+    finally {
+      release.countDown()
+    }
+    Assertions.assertEquals(listOf(Refused, Refused), counted.value)
+    Assertions.assertEquals(2, counted.rejections)
+    awaitStoredValues(listOf(getter))
+    Assertions.assertEquals(1, provider.computations.get())
+  }
+
+  @Test
+  fun `countRejections counts the rejections of a nested countRejections`() = timeoutRunBlocking {
+    val provider = CountingProvider(tracker)
+    val psiClass = smallClass()
+    val getters = List(4) { index ->
+      val key = Key.create<CachedValue<String>>("VersionedCachedValuesTest.nested$index")
+      val getter: () -> CachedValueResult<String> = {
+        PsiVersioningService.Caches.getCachedValueMaybeCompute(project, psiClass, key, provider, false)
+      }
+      getter
+    }
+
+    val (outer, nested) = inFrozenPsiVersion {
+      Assertions.assertEquals(Refused, getters[0]())
+      var nested: PsiVersioningService.Caches.CountedRejections<CachedValueResult<String>>? = null
+      val outer = PsiVersioningService.Caches.countRejections {
+        getters[1]()
+        nested = PsiVersioningService.Caches.countRejections { getters[2]() }
+        getters[3]()
+      }
+      outer to nested!!
+    }
+    Assertions.assertEquals(Refused, nested.value)
+    Assertions.assertEquals(1, nested.rejections, "A nested countRejections must count only its own rejections")
+    Assertions.assertEquals(Refused, outer.value)
+    Assertions.assertEquals(3, outer.rejections, "An enclosing countRejections must count the nested rejections and no earlier rejections")
+    awaitStoredValues(getters)
+  }
+
+  @Test
   fun `context cached value of CachedValuesManager warns in a frozen psi version`() = timeoutRunBlocking {
     val provider = CountingProvider(tracker)
     val psiClass = smallClass()
@@ -387,6 +499,15 @@ internal class VersionedCachedValuesTest {
    * `true` when the result is [Available] with [VALUE]. [Available] has identity equality, so `==` cannot do this check.
    */
   private fun CachedValueResult<String>.isAvailableValue(): Boolean = this is Available && value == VALUE
+
+  /**
+   * Waits until the background computations store the values, so that each of [getters] in a frozen PSI version returns [Available].
+   */
+  private suspend fun awaitStoredValues(getters: List<() -> CachedValueResult<String>>) {
+    waitUntil("The background computations must store the values") {
+      getters.all { inFrozenPsiVersion(it).isAvailableValue() }
+    }
+  }
 
   /**
    * Checks that [action] in a frozen PSI version makes [CachedValuesManager] log the warning that suggests [PsiVersioningService.Caches].
