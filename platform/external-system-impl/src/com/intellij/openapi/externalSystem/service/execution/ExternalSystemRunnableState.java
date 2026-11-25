@@ -5,14 +5,12 @@ import com.intellij.build.BuildBundle;
 import com.intellij.build.BuildConsoleUtils;
 import com.intellij.build.BuildDescriptor;
 import com.intellij.build.BuildEventDispatcher;
-import com.intellij.build.BuildProgressListener;
 import com.intellij.build.BuildTreeFilters;
 import com.intellij.build.BuildView;
 import com.intellij.build.BuildViewManager;
 import com.intellij.build.BuildViewSettingsProvider;
 import com.intellij.build.DefaultBuildDescriptor;
 import com.intellij.build.WeakFilterableSupplier;
-import com.intellij.build.events.BuildEvent;
 import com.intellij.build.events.FinishBuildEvent;
 import com.intellij.build.events.StartBuildEvent;
 import com.intellij.build.events.impl.FailureResultImpl;
@@ -240,16 +238,19 @@ public class ExternalSystemRunnableState extends UserDataHolderBase implements R
 
     var buildDescriptor = createBuildDescriptor(task, processHandler, consoleManager, consoleView);
 
-    var customProgressListener = ObjectUtils.doIfNotNull(task.getUserData(PROGRESS_LISTENER_KEY), it -> myProject.getService(it));
-    var progressListener = ObjectUtils.notNull(customProgressListener, () -> createBuildView(buildDescriptor, consoleView));
+    var runViewManager = myProject.getService(ExternalSystemRunConfigurationViewManager.class);
+    var customViewManager = ObjectUtils.doIfNotNull(task.getUserData(PROGRESS_LISTENER_KEY), it -> myProject.getService(it));
+    var viewManager = ObjectUtils.notNull(customViewManager, runViewManager);
+    // a custom view manager shows the build in its own way, so the run configuration has no build view of its own
+    var buildView = customViewManager == null ? createBuildView(runViewManager, buildDescriptor, consoleView) : null;
 
     ExternalSystemRunConfigurationExtensionManager.getInstance()
       .attachExtensionsToProcess(myConfiguration, processHandler, myEnv.getRunnerSettings());
 
     BackgroundTaskUtil.executeOnPooledThread(processHandler, () -> {
       var progressIndicator = ObjectUtils.notNull(myEnv.getUserData(PROGRESS_INDICATOR_KEY), () -> new EmptyProgressIndicator());
-      var dataContext = BuildConsoleUtils.getDataContext(task.getId(), progressListener, consoleView);
-      try (var eventDispatcher = new ExternalSystemEventDispatcher(task.getId(), progressListener, consoleSettings)) {
+      var dataContext = BuildConsoleUtils.getDataContext(task.getId(), viewManager, consoleView);
+      try (var eventDispatcher = new ExternalSystemEventDispatcher(task.getId(), viewManager, consoleSettings)) {
         eventDispatcher.attachToProcess(processHandler);
 
         ExternalSystemTelemetryUtil.runWithSpan(mySettings.getExternalSystemId(), "ExternalSystemTaskExecution", _ ->
@@ -264,20 +265,20 @@ public class ExternalSystemRunnableState extends UserDataHolderBase implements R
       }
     });
 
-    return getExecutionResult(executor, progressListener, consoleView, processHandler, buildDescriptor);
+    return getExecutionResult(executor, buildView, consoleView, processHandler, buildDescriptor);
   }
 
   private @NotNull DefaultExecutionResult getExecutionResult(
     @NotNull Executor executor,
-    @NotNull BuildProgressListener progressListener,
+    @Nullable BuildView buildView,
     @Nullable ExecutionConsole consoleView,
     @NotNull ExternalSystemProcessHandler processHandler,
     @NotNull DefaultBuildDescriptor buildDescriptor
   ) {
-    var executionConsole = progressListener instanceof ExecutionConsole ? (ExecutionConsole)progressListener : consoleView;
+    var executionConsole = ObjectUtils.chooseNotNull(buildView, consoleView);
 
     var actions = new ArrayList<AnAction>();
-    if (executionConsole instanceof BuildView buildView) {
+    if (buildView != null) {
       ContainerUtil.addAll(actions, buildView.getSwitchActions());
       actions.add(BuildTreeFilters.createFilteringActionsGroup(new WeakFilterableSupplier<>(buildView)));
     }
@@ -371,15 +372,20 @@ public class ExternalSystemRunnableState extends UserDataHolderBase implements R
     return StringUtil.nullize(allVMParameters.getParametersString());
   }
 
-  protected @NotNull BuildView createBuildView(DefaultBuildDescriptor buildDescriptor, ExecutionConsole executionConsole) {
-    ExternalSystemRunConfigurationViewManager viewManager = myProject.getService(ExternalSystemRunConfigurationViewManager.class);
-    return new BuildView(myProject, executionConsole, buildDescriptor, "build.toolwindow.run.selection.state", viewManager) {
-      @Override
-      public void onEvent(@NotNull Object buildId, @NotNull BuildEvent event) {
-        super.onEvent(buildId, event);
-        viewManager.onEvent(buildId, event);
+  @ApiStatus.Internal
+  protected @NotNull BuildView createBuildView(
+    @NotNull ExternalSystemRunConfigurationViewManager viewManager,
+    @NotNull BuildDescriptor buildDescriptor,
+    @Nullable ExecutionConsole executionConsole
+  ) {
+    var buildId = buildDescriptor.getId();
+    var buildView = new BuildView(myProject, executionConsole, buildDescriptor, "build.toolwindow.run.selection.state", viewManager);
+    viewManager.addListener((eventBuildId, event) -> {
+      if (eventBuildId == buildId) {
+        buildView.onEvent(eventBuildId, event);
       }
-    };
+    }, buildView);
+    return buildView;
   }
 
   public void setContentDescriptor(@Nullable RunContentDescriptor contentDescriptor) {
