@@ -22,25 +22,43 @@ import com.sun.jdi.ObjectReference
 import com.sun.jdi.Value
 import org.jetbrains.kotlin.psi.psiUtil.quoteIfNeeded
 
+/**
+ * A field that the variables view shows as [valueName].
+ * If [valueClassFqName] is not `null`, the field holds the underlying value of this inline class, see [ValueClassFieldDescriptorImpl].
+ */
 data class CapturedAsFieldValueData(
     val valueName: String,
     val obj: ObjectReference,
-    val field: Field
+    val field: Field,
+    val valueClassFqName: String? = null
 ) : DescriptorData<ValueDescriptorImpl>() {
     override fun createDescriptorImpl(project: Project): ValueDescriptorImpl {
-        val fieldDescriptor = FieldDescriptorImpl(project, obj, field)
+        val fieldDescriptor = if (valueClassFqName != null) {
+            ValueClassFieldDescriptorImpl(project, obj, field, valueClassFqName)
+        } else {
+            FieldDescriptorImpl(project, obj, field)
+        }
         return DelegateDescriptor(valueName, fieldDescriptor)
     }
 
     override fun getDisplayKey(): DisplayKey<ValueDescriptorImpl> = SimpleDisplayKey(field)
 }
 
+/**
+ * A local variable that the variables view shows as [valueName].
+ * If [valueClassFqName] is not `null`, the variable holds the underlying value of this inline class, see [ValueClassParameterData].
+ */
 data class CapturedAsLocalVariableValueData(
     val valueName: String,
-    val localVariable: LocalVariableProxyImpl
+    val localVariable: LocalVariableProxyImpl,
+    val valueClassFqName: String? = null
 ) : DescriptorData<ValueDescriptorImpl>() {
     override fun createDescriptorImpl(project: Project): ValueDescriptorImpl {
-        val descriptor = LocalVariableDescriptorImpl(project, localVariable)
+        val descriptor = if (valueClassFqName != null) {
+            ValueClassParameterDescriptorImpl(project, localVariable, valueClassFqName)
+        } else {
+            LocalVariableDescriptorImpl(project, localVariable)
+        }
         return DelegateDescriptor(valueName, descriptor)
     }
 

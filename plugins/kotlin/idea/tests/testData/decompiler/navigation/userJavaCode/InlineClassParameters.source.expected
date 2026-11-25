@@ -1,0 +1,18 @@
+InlineClassParametersKt.class
+<1><3><5>// IntelliJ API Decompiler stub source generated from a class file
+// Implementation of methods is not available
+
+package testData.libraries
+
+@kotlin.jvm.JvmName(name = "withWrapper")
+public fun <2>withWrapper(wrapper: testData.libraries.Wrapper, count: kotlin.Int): kotlin.Unit { /* compiled code */ }
+
+@kotlin.jvm.JvmName(name = "withWrapper")
+public fun <4>withWrapper(wrapper: testData.libraries.Wrapper, flag: kotlin.Boolean): kotlin.Unit { /* compiled code */ }
+
+@kotlin.jvm.JvmName(name = "wrapperExtension")
+public fun testData.libraries.Wrapper.<6>wrapperExtension(other: testData.libraries.Wrapper): kotlin.Unit { /* compiled code */ }
+ WrapperHolder.class
+public final class <7>WrapperHolder public constructor() {
+    @kotlin.jvm.JvmName(name = "hold")
+    public final fun <8>hold(wrapper: testData.libraries.Wrapper): kotlin.Unit { /* compiled code */ }

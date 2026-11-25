@@ -1,0 +1,17 @@
+LineBreakpoint created at frameInlineClassLambdaCapture.kt:13
+Run Java
+Connected to the target VM
+frameInlineClassLambdaCapture.kt:13
+Compile bytecode for ic.a
+Compile bytecode for u.toInt()
+Compile bytecode for a
+KotlinStackFrame (frameInlineClassLambdaCapture.kt:13)
+    JavaValue[local] this: frameInlineClassLambdaCapture.InlineClass = InlineClass(a=3)
+        JavaValue[field] a: int = 3 (frameInlineClassLambdaCapture.kt:6)
+    JavaValue[local] ic: frameInlineClassLambdaCapture.InlineClass = InlineClass(a=1) (frameInlineClassLambdaCapture.kt:10)
+        JavaValue[field] a: int = 1 (frameInlineClassLambdaCapture.kt:6)
+    JavaValue[local] u: kotlin.UInt = 2 (frameInlineClassLambdaCapture.kt:10)
+        JavaValue[field] data: int = 2 (UInt.!EXT!)
+Disconnected from the target VM
+
+Process finished with exit code 0

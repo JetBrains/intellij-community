@@ -1,0 +1,18 @@
+LineBreakpoint created at inlineClassReceiverParameterNames.kt:10
+LineBreakpoint created at inlineClassReceiverParameterNames.kt:18
+Run Java
+Connected to the target VM
+inlineClassReceiverParameterNames.kt:10
+Compile bytecode for "$this|$i|$v|${i + v}"
+KotlinStackFrame (inlineClassReceiverParameterNames.kt:10)
+    JavaValue[local] this: inlineClassReceiverParameterNames.A = A(i=1)
+        JavaValue[field] i: int = 1 (inlineClassReceiverParameterNames.kt:5)
+    JavaValue[local] v: int = 2 (inlineClassReceiverParameterNames.kt:6)
+inlineClassReceiverParameterNames.kt:18
+Compile bytecode for "$this|$i|${this.i}"
+KotlinStackFrame (inlineClassReceiverParameterNames.kt:18)
+    JavaValue[local] this: inlineClassReceiverParameterNames.A = A(i=1)
+        JavaValue[field] i: int = 1 (inlineClassReceiverParameterNames.kt:5)
+Disconnected from the target VM
+
+Process finished with exit code 0

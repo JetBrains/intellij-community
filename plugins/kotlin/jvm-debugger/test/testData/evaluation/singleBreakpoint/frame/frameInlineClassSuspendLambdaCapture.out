@@ -1,0 +1,17 @@
+LineBreakpoint created at frameInlineClassSuspendLambdaCapture.kt:19
+Run Java
+Connected to the target VM
+frameInlineClassSuspendLambdaCapture.kt:19
+Compile bytecode for ic.a
+Compile bytecode for u.toInt()
+Compile bytecode for a
+CoroutinePreflightFrame invokeSuspend (frameInlineClassSuspendLambdaCapture.kt:19)
+    JavaValue[field] this: InlineClass@uniqueID = InlineClass(a=3)
+        JavaValue[field] a: int = 3 (frameInlineClassSuspendLambdaCapture.kt:10)
+    JavaValue[field] ic: InlineClass@uniqueID = InlineClass(a=1)
+        JavaValue[field] a: int = 1 (frameInlineClassSuspendLambdaCapture.kt:10)
+    JavaValue[field] u: UInt@uniqueID = 2
+        JavaValue[field] data: int = 2 (UInt.!EXT!)
+Disconnected from the target VM
+
+Process finished with exit code 0

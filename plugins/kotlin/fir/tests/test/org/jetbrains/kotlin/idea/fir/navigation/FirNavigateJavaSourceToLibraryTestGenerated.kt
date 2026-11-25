@@ -84,6 +84,12 @@ class FirNavigateJavaSourceToLibraryTestGenerated : AbstractFirNavigateJavaSourc
     }
 
     @Test
+    @TestMetadata("InlineClassParameters.java")
+    fun testInlineClassParameters() {
+        runTest("../../idea/tests/testData/decompiler/navigation/userJavaCode/InlineClassParameters.java")
+    }
+
+    @Test
     @TestMetadata("JvmStatics.java")
     fun testJvmStatics() {
         runTest("../../idea/tests/testData/decompiler/navigation/userJavaCode/JvmStatics.java")

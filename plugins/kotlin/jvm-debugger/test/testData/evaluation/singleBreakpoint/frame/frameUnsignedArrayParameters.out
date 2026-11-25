@@ -1,0 +1,31 @@
+LineBreakpoint created at frameUnsignedArrayParameters.kt:10
+Run Java
+Connected to the target VM
+frameUnsignedArrayParameters.kt:10
+Compile bytecode for "${a[0]}|${b[0]}|${c[0]}|${d[0]}"
+Compile bytecode for "${this.a[0]}|${this.b[0]}|${this.c[0]}|${this.d[0]}"
+KotlinStackFrame (frameUnsignedArrayParameters.kt:10)
+    JavaValue[this] this: Test@uniqueID = Test(a=UByteArray(storage=[1]), b=UShortArray(storage=[2]), c=UIntArray(storage=[3]), d=ULongArray(storage=[4]))
+        JavaValue[field] a: byte[] = [...] (frameUnsignedArrayParameters.kt:7)
+            JavaValue[element] 0 = 1
+        JavaValue[field] b: short[] = [...] (frameUnsignedArrayParameters.kt:7)
+            JavaValue[element] 0 = 2
+        JavaValue[field] c: int[] = [...] (frameUnsignedArrayParameters.kt:7)
+            JavaValue[element] 0 = 3
+        JavaValue[field] d: long[] = [...] (frameUnsignedArrayParameters.kt:7)
+            JavaValue[element] 0 = 4
+    JavaValue[local] a: kotlin.UByteArray =  size = 1 (frameUnsignedArrayParameters.kt:8)
+        JavaValue[element] 0: UByte@uniqueID = 5
+            JavaValue[field] data: byte = 5 (UByte.!EXT!)
+    JavaValue[local] c: kotlin.UIntArray =  size = 1 (frameUnsignedArrayParameters.kt:8)
+        JavaValue[element] 0: UInt@uniqueID = 7
+            JavaValue[field] data: int = 7 (UInt.!EXT!)
+    JavaValue[local] d: kotlin.ULongArray =  size = 1 (frameUnsignedArrayParameters.kt:8)
+        JavaValue[element] 0: ULong@uniqueID = 8
+            JavaValue[field] data: long = 8 (ULong.!EXT!)
+    JavaValue[local] b: kotlin.UShortArray =  size = 1 (frameUnsignedArrayParameters.kt:8)
+        JavaValue[element] 0: UShort@uniqueID = 6
+            JavaValue[field] data: short = 6 (UShort.!EXT!)
+Disconnected from the target VM
+
+Process finished with exit code 0

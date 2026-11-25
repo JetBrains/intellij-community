@@ -26,6 +26,7 @@ import org.jetbrains.kotlin.idea.debugger.base.util.INLINED_THIS_REGEX
 import org.jetbrains.kotlin.idea.debugger.base.util.KotlinDebuggerConstants.INLINE_FUN_VAR_SUFFIX
 import org.jetbrains.kotlin.idea.debugger.base.util.KotlinDebuggerConstants.INLINE_TRANSFORMATION_SUFFIX
 import org.jetbrains.kotlin.idea.debugger.base.util.SUSPEND_LAMBDA_CLASSES
+import org.jetbrains.kotlin.idea.debugger.base.util.decodeValueClassVariableName
 import org.jetbrains.kotlin.idea.debugger.base.util.evaluate.ExecutionContext
 import org.jetbrains.kotlin.idea.debugger.base.util.getInlineDepth
 import org.jetbrains.kotlin.idea.debugger.base.util.safeCalcValue
@@ -34,7 +35,9 @@ import org.jetbrains.kotlin.idea.debugger.base.util.safeMethod
 import org.jetbrains.kotlin.idea.debugger.base.util.safeType
 import org.jetbrains.kotlin.idea.debugger.base.util.safeVisibleVariableByName
 import org.jetbrains.kotlin.idea.debugger.base.util.safeVisibleVariables
+import org.jetbrains.kotlin.idea.debugger.base.util.valueClassVariableNameOrSelf
 import org.jetbrains.kotlin.idea.debugger.core.stackFrame.InlineStackFrameProxyImpl
+import org.jetbrains.kotlin.idea.debugger.coroutine.data.ContinuationVariableValueDescriptorImpl
 import org.jetbrains.kotlin.idea.debugger.coroutine.proxy.CoroutineStackFrameProxyImpl
 import org.jetbrains.kotlin.idea.debugger.evaluate.compilation.CodeFragmentParameter
 import org.jetbrains.kotlin.idea.debugger.evaluate.compilation.CodeFragmentParameter.Kind
@@ -139,6 +142,13 @@ internal class VariableFinder(val context: ExecutionContext) {
             }
 
             fun of(variable: JavaValue, context: EvaluationContextImpl): NamedEntity {
+                val descriptor = variable.descriptor
+                if (descriptor is ContinuationVariableValueDescriptorImpl) {
+                    // The descriptor shows an inline class instance, but the evaluator needs the underlying value
+                    val value = lazy(LazyThreadSafetyMode.PUBLICATION) { descriptor.calcUnderlyingValue() }
+                    val type = lazy(LazyThreadSafetyMode.PUBLICATION) { value.value?.type() }
+                    return NamedEntity(variable.name, type, value)
+                }
                 val type = lazy(LazyThreadSafetyMode.PUBLICATION) { variable.descriptor.type }
                 val value = lazy(LazyThreadSafetyMode.PUBLICATION) { variable.descriptor.safeCalcValue(context) }
                 return NamedEntity(variable.name, type, value)
@@ -234,7 +244,11 @@ internal class VariableFinder(val context: ExecutionContext) {
         val variables = frameProxy.safeVisibleVariables()
 
         // Local variables – direct search
-        val namePredicate = fun(name: String) = name == kind.parameterName || name.startsWith(kind.parameterName + '$')
+        val namePredicate = fun(jvmName: String): Boolean {
+            // A captured receiver of an inline class type keeps the name of the receiver parameter
+            val name = decodeValueClassVariableName(jvmName)?.parameterName ?: jvmName
+            return name == kind.parameterName || name.startsWith(kind.parameterName + '$')
+        }
         findLocalVariableWithSpecifiedRollbackFramesCount(variables, kind, rollbackInlineFramesCount, namePredicate)?.let { return it }
 
         // Recursive search in local receiver variables
@@ -254,7 +268,7 @@ internal class VariableFinder(val context: ExecutionContext) {
     private fun findContextReceiver(kind: VariableKind.ContextReceiver): Result? {
         val variableProxies = frameProxy.visibleVariables().map { LocalVariableProxyImpl(frameProxy, it.variable) }
         findLocalVariableWithSpecifiedRollbackFramesCount(variableProxies, kind, rollbackInlineFramesCount = 0) {
-            kind.capturedNameMatches(it) || it.startsWith(AsmUtil.THIS_IN_DEFAULT_IMPLS)
+            kind.capturedJvmNameMatches(it) || it.startsWith(AsmUtil.THIS_IN_DEFAULT_IMPLS)
         }?.let { return it }
         return findCapturedVariableInContainingThis(kind)
     }
@@ -294,6 +308,12 @@ internal class VariableFinder(val context: ExecutionContext) {
                 ?.let { return it }
         }
 
+        // The dispatch receiver of an inline class member is a parameter which holds the underlying value of the inline class.
+        // A lambda gets it as a captured value.
+        findLocalVariableWithSpecifiedRollbackFramesCount(variables, kind, rollbackInlineFramesCount) {
+            decodeValueClassVariableName(it)?.parameterName == AsmUtil.THIS
+        }?.let { return it }
+
         if (USE_UNSAFE_FALLBACK) {
             val unlabeledThisKind = VariableKind.UnlabeledThis(kind.asmType)
             // Find an unlabeled this with the compatible type
@@ -331,7 +351,9 @@ internal class VariableFinder(val context: ExecutionContext) {
         name: String,
         rollbackInlineFramesCount: Int
     ): Result? {
-        return findLocalVariableWithSpecifiedRollbackFramesCount(variables, kind, rollbackInlineFramesCount) { it == name }
+        return findLocalVariableWithSpecifiedRollbackFramesCount(variables, kind, rollbackInlineFramesCount) {
+            valueClassVariableNameOrSelf(it) == name
+        }
     }
 
     private fun findLocalVariableWithSpecifiedRollbackFramesCount(
@@ -530,7 +552,7 @@ internal class VariableFinder(val context: ExecutionContext) {
 
         if (kind is VariableKind.ExtensionThis) {
             variables.namedEntitySequence()
-                .filter { kind.capturedNameMatches(it.name) && kind.typeMatches(it.type) }
+                .filter { kind.capturedJvmNameMatches(it.name) && kind.typeMatches(it.type) }
                 .mapNotNull { it.unwrapAndCheck(kind) }
                 .firstOrNull()
                 ?.let { return it }
@@ -540,6 +562,17 @@ internal class VariableFinder(val context: ExecutionContext) {
             .filter { isReceiverOrPassedThis(it.name) }
             .mapNotNull { findCapturedVariable(kind, it.value) }
             .firstOrNull()
+    }
+
+    /**
+     * Checks the JVM name of a captured value against [VariableKind.capturedNameMatches].
+     * The name of a captured inline class value encodes the class, see [decodeValueClassVariableName].
+     */
+    private fun VariableKind.capturedJvmNameMatches(jvmName: String): Boolean {
+        val valueClassName = decodeValueClassVariableName(jvmName) ?: return capturedNameMatches(jvmName)
+        // The name of a captured receiver of an inline class type is not a captured field name, but a parameter name
+        if (this is VariableKind.ExtensionThis) return valueClassName.parameterName == parameterName
+        return capturedNameMatches(valueClassName.variableName)
     }
 
     private fun findCapturedVariable(kind: VariableKind, parentFactory: () -> Value?): Result? {
@@ -558,7 +591,7 @@ internal class VariableFinder(val context: ExecutionContext) {
         if (kind !is VariableKind.OuterClassThis) {
             // Captured variables - direct search
             fields.namedEntitySequence(parent)
-                .filter { kind.capturedNameMatches(it.name) && kind.typeMatches(it.type) }
+                .filter { kind.capturedJvmNameMatches(it.name) && kind.typeMatches(it.type) }
                 .mapNotNull { it.unwrapAndCheck(kind) }
                 .firstOrNull()
                 ?.let { return it }

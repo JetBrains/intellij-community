@@ -919,9 +919,59 @@ public abstract class InlineScopesAndK2IdeK2CodeEvaluateExpressionTestGenerated 
                 runTest("../testData/evaluation/singleBreakpoint/frame/frameInlineArgumentInsideInlineFun.kt");
             }
 
+            @TestMetadata("frameInlineClassExtensionParameters.kt")
+            public void testFrameInlineClassExtensionParameters() throws Exception {
+                runTest("../testData/evaluation/singleBreakpoint/frame/frameInlineClassExtensionParameters.kt");
+            }
+
+            @TestMetadata("frameInlineClassInlineMember.kt")
+            public void testFrameInlineClassInlineMember() throws Exception {
+                runTest("../testData/evaluation/singleBreakpoint/frame/frameInlineClassInlineMember.kt");
+            }
+
+            @TestMetadata("frameInlineClassLambdaCapture.kt")
+            public void testFrameInlineClassLambdaCapture() throws Exception {
+                runTest("../testData/evaluation/singleBreakpoint/frame/frameInlineClassLambdaCapture.kt");
+            }
+
+            @TestMetadata("frameInlineClassLambdaCaptureThis.kt")
+            public void testFrameInlineClassLambdaCaptureThis() throws Exception {
+                runTest("../testData/evaluation/singleBreakpoint/frame/frameInlineClassLambdaCaptureThis.kt");
+            }
+
+            @TestMetadata("frameInlineClassLocals.kt")
+            public void testFrameInlineClassLocals() throws Exception {
+                runTest("../testData/evaluation/singleBreakpoint/frame/frameInlineClassLocals.kt");
+            }
+
+            @TestMetadata("frameInlineClassMethodParameters.kt")
+            public void testFrameInlineClassMethodParameters() throws Exception {
+                runTest("../testData/evaluation/singleBreakpoint/frame/frameInlineClassMethodParameters.kt");
+            }
+
+            @TestMetadata("frameInlineClassRefLambdaCapture.kt")
+            public void testFrameInlineClassRefLambdaCapture() throws Exception {
+                runTest("../testData/evaluation/singleBreakpoint/frame/frameInlineClassRefLambdaCapture.kt");
+            }
+
+            @TestMetadata("frameInlineClassRefLocals.kt")
+            public void testFrameInlineClassRefLocals() throws Exception {
+                runTest("../testData/evaluation/singleBreakpoint/frame/frameInlineClassRefLocals.kt");
+            }
+
+            @TestMetadata("frameInlineClassSetValue.kt")
+            public void testFrameInlineClassSetValue() throws Exception {
+                runTest("../testData/evaluation/singleBreakpoint/frame/frameInlineClassSetValue.kt");
+            }
+
             @TestMetadata("frameInlineClassSetValueModalProgress.kt")
             public void testFrameInlineClassSetValueModalProgress() throws Exception {
                 runTest("../testData/evaluation/singleBreakpoint/frame/frameInlineClassSetValueModalProgress.kt");
+            }
+
+            @TestMetadata("frameInlineClassSuspendLambdaCapture.kt")
+            public void testFrameInlineClassSuspendLambdaCapture() throws Exception {
+                runTest("../testData/evaluation/singleBreakpoint/frame/frameInlineClassSuspendLambdaCapture.kt");
             }
 
             @TestMetadata("frameInlineFun.kt")
@@ -947,6 +997,11 @@ public abstract class InlineScopesAndK2IdeK2CodeEvaluateExpressionTestGenerated 
             @TestMetadata("frameInnerLambda.kt")
             public void testFrameInnerLambda() throws Exception {
                 runTest("../testData/evaluation/singleBreakpoint/frame/frameInnerLambda.kt");
+            }
+
+            @TestMetadata("frameJvmExposeBoxedParameter.kt")
+            public void testFrameJvmExposeBoxedParameter() throws Exception {
+                runTest("../testData/evaluation/singleBreakpoint/frame/frameJvmExposeBoxedParameter.kt");
             }
 
             @TestMetadata("frameLambda.kt")
@@ -997,6 +1052,16 @@ public abstract class InlineScopesAndK2IdeK2CodeEvaluateExpressionTestGenerated 
             @TestMetadata("frameThis0This0.kt")
             public void testFrameThis0This0() throws Exception {
                 runTest("../testData/evaluation/singleBreakpoint/frame/frameThis0This0.kt");
+            }
+
+            @TestMetadata("frameUnsignedArrayParameters.kt")
+            public void testFrameUnsignedArrayParameters() throws Exception {
+                runTest("../testData/evaluation/singleBreakpoint/frame/frameUnsignedArrayParameters.kt");
+            }
+
+            @TestMetadata("frameValueClassesEscaping.kt")
+            public void testFrameValueClassesEscaping() throws Exception {
+                runTest("../testData/evaluation/singleBreakpoint/frame/frameValueClassesEscaping.kt");
             }
 
             @TestMetadata("getterOfLateinitVariableIsNotShown.kt")
@@ -2903,6 +2968,16 @@ public abstract class InlineScopesAndK2IdeK2CodeEvaluateExpressionTestGenerated 
             @TestMetadata("initializer.kt")
             public void testInitializer() throws Exception {
                 runTest("../testData/evaluation/multipleBreakpoints/initializer.kt");
+            }
+
+            @TestMetadata("inlineClassNullableParameterNames.kt")
+            public void testInlineClassNullableParameterNames() throws Exception {
+                runTest("../testData/evaluation/multipleBreakpoints/inlineClassNullableParameterNames.kt");
+            }
+
+            @TestMetadata("inlineClassReceiverParameterNames.kt")
+            public void testInlineClassReceiverParameterNames() throws Exception {
+                runTest("../testData/evaluation/multipleBreakpoints/inlineClassReceiverParameterNames.kt");
             }
 
             @TestMetadata("inlineFunctionWithDefaultArguments.kt")

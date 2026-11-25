@@ -2,11 +2,12 @@
 
 package org.jetbrains.kotlin.idea.debugger.test
 
+import org.jetbrains.kotlin.idea.debugger.test.preference.DebuggerPreferenceKeys
 import org.jetbrains.kotlin.idea.debugger.test.preference.DebuggerPreferences
 
 abstract class AbstractContinuationStackTraceTest : KotlinDescriptorTestCaseWithStackFrames() {
     override fun doMultiFileTest(files: TestFiles, preferences: DebuggerPreferences) {
-        printStackTrace()
+        printStackTrace(printSpilledVariableValues = preferences[DebuggerPreferenceKeys.PRINT_FRAME])
     }
 }
 

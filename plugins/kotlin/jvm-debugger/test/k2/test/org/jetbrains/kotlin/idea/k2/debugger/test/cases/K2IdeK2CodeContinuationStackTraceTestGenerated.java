@@ -43,6 +43,11 @@ public class K2IdeK2CodeContinuationStackTraceTestGenerated extends AbstractK2Id
         runTest("../testData/continuation/suspendFunStackTraceHidden.kt");
     }
 
+    @TestMetadata("suspendFunWithInlineClassParameters.kt")
+    public void testSuspendFunWithInlineClassParameters() throws Exception {
+        runTest("../testData/continuation/suspendFunWithInlineClassParameters.kt");
+    }
+
     @TestMetadata("suspendFunWithInner.kt")
     public void testSuspendFunWithInner() throws Exception {
         runTest("../testData/continuation/suspendFunWithInner.kt");

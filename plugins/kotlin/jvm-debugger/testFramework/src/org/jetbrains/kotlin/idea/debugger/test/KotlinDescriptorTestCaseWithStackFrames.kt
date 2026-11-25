@@ -9,6 +9,8 @@ import com.intellij.xdebugger.frame.XNamedValue
 import com.intellij.xdebugger.frame.XStackFrame
 import com.intellij.xdebugger.impl.frame.HiddenFramesStackFrame
 import com.intellij.xdebugger.impl.frame.XStackFrameWithSeparatorAbove
+import org.jetbrains.kotlin.idea.debugger.coroutine.data.CoroutineStackFrame
+import org.jetbrains.kotlin.idea.debugger.test.util.FramePrinter
 import org.jetbrains.kotlin.idea.debugger.test.util.XDebuggerTestUtil
 import org.jetbrains.kotlin.idea.debugger.test.util.iterator
 import java.io.PrintWriter
@@ -43,7 +45,18 @@ abstract class KotlinDescriptorTestCaseWithStackFrames : KotlinDescriptorTestCas
         return writer.toString()
     }
 
-    private fun printStackFrame(frame: XStackFrame?) {
+    /**
+     * Prints the values of the spilled variables of a coroutine frame that the debugger restores from a continuation.
+     * Other variables can show values of library internals, so the output shows only their names.
+     */
+    private fun outSpilledVariableValues(stackFrame: XStackFrame, framePrinter: FramePrinter) {
+        if (stackFrame.javaClass != CoroutineStackFrame::class.java) return
+        framePrinter.printTopVariables(stackFrame).lines().filter { "[continuation]" in it }.forEach {
+            out(INDENT_VARIABLES, it.trim())
+        }
+    }
+
+    private fun printStackFrame(frame: XStackFrame?, framePrinter: FramePrinter?) {
         if (frame == null) return
 
         if (frame is XStackFrameWithSeparatorAbove && frame.hasSeparatorAbove()) {
@@ -55,24 +68,27 @@ abstract class KotlinDescriptorTestCaseWithStackFrames : KotlinDescriptorTestCas
         } else {
             out(INDENT_FRAME, frame.javaClass.simpleName + " FRAME:" + XDebuggerTestUtil.getFramePresentation(frame))
             outVariables(frame)
+            if (framePrinter != null) {
+                outSpilledVariableValues(frame, framePrinter)
+            }
         }
     }
 
-    private fun printStackTrace(executionStack: JavaExecutionStack) {
+    private fun printStackTrace(executionStack: JavaExecutionStack, framePrinter: FramePrinter?) {
         out("Thread stack trace:")
         for (frame in XDebuggerTestUtil.collectFrames(executionStack)) {
-            printStackFrame(frame)
+            printStackFrame(frame, framePrinter)
         }
     }
 
-    fun printStackTrace() {
+    fun printStackTrace(printSpilledVariableValues: Boolean = false) {
         doWhenXSessionPausedThenResume {
             printContext(debugProcess.debuggerContext)
             val suspendContext = debuggerSession.xDebugSession?.suspendContext as? SuspendContextImpl
             val executionStack = suspendContext?.activeExecutionStack
             if (executionStack != null) {
                 try {
-                    printStackTrace(executionStack)
+                    printStackTrace(executionStack, if (printSpilledVariableValues) FramePrinter(suspendContext) else null)
                 } catch (e: Throwable) {
                     val stackTrace = e.stackTraceAsString()
                     System.err.println("Exception occurred on calculating async stack traces: $stackTrace")

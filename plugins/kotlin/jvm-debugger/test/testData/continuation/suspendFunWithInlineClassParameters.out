@@ -1,0 +1,28 @@
+LineBreakpoint created at suspendFunWithInlineClassParameters.kt:34
+Run Java
+Connected to the target VM
+suspendFunWithInlineClassParameters.kt:34
+Thread stack trace:
+	KotlinStackFrame b:!LINE_NUMBER!, SuspendFunWithInlineClassParametersKt (suspendFunWithInlineClassParameters)
+		($completion, b, bParam)
+	CoroutinePreflightFrame a:!LINE_NUMBER!, SuspendFunWithInlineClassParametersKt (suspendFunWithInlineClassParameters)
+		($completion, $continuation, $result, a, aParam)
+	CoroutineStackFrame test1-FXgvXPY:!LINE_NUMBER!, SuspendFunWithInlineClassParametersKt (suspendFunWithInlineClassParameters)
+		(i, inlineParam, nullableParam, test1)
+		JavaValue[continuation] inlineParam: A@uniqueID = A(s=x)
+		JavaValue[continuation] nullableParam: B@uniqueID = B(s=null)
+		JavaValue[continuation] test1 = null
+		JavaValue[continuation] i: UInt@uniqueID = 1
+	CoroutineStackFrame invokeSuspend:!LINE_NUMBER!, SuspendFunWithInlineClassParametersKt$main$result$1 (suspendFunWithInlineClassParameters)
+		($completion, b, bParam)
+	InlineStackFrame lambda 'with' in 'resumeWith':!LINE_NUMBER!, BaseContinuationImpl (kotlin.coroutines.jvm.internal)
+		($i$a$-with-BaseContinuationImpl$resumeWith$1, $this$resumeWith_u24lambda_u240, completion, current, param, result, this)
+	KotlinStackFrame resumeWith:!LINE_NUMBER!, BaseContinuationImpl (kotlin.coroutines.jvm.internal)
+		($i$a$-with-BaseContinuationImpl$resumeWith$1, $this$resumeWith_u24lambda_u240, completion, current, param, result, this)
+	KotlinStackFrame startCoroutine:!LINE_NUMBER!, ContinuationKt (kotlin.coroutines)
+		($this$startCoroutine, completion)
+	KotlinStackFrame main:!LINE_NUMBER!, SuspendFunWithInlineClassParametersKt (suspendFunWithInlineClassParameters)
+		(cnt)
+Disconnected from the target VM
+
+Process finished with exit code 0
