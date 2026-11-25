@@ -4,6 +4,8 @@ package com.jetbrains.python.testing.pyTestFixtures
 import com.intellij.extapi.psi.StubBasedPsiElementBase
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.module.ModuleUtilCore
+import com.intellij.openapi.progress.ProgressManager
+import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.psi.PsiDirectory
 import com.intellij.psi.PsiFile
 import com.intellij.psi.search.GlobalSearchScope
@@ -169,14 +171,14 @@ private fun findRightFixture(
 
   // search in "conftest.py" in parents directories
   if (!fixtureCandidates.isEmpty()) {
+    // The walk ends at `projectPath` or before a parent outside all project content roots, whichever comes first.
+    val fileIndex = ProjectFileIndex.getInstance(currentFile.project)
     var currentDirectory = currentFile.containingDirectory
-    while (currentDirectory != null && currentDirectory.virtualFile.path != projectPath) {
+    while (currentDirectory != null) {
+      ProgressManager.checkCanceled()
       searchInConftest(fixtureCandidates, currentDirectory, elementName, func)?.let { return it }
-
-      currentDirectory.parentDirectory?.let { currentDirectory = it }
-    }
-    currentDirectory?.let {
-      searchInConftest(fixtureCandidates, currentDirectory, elementName, func)?.let { return it }
+      if (currentDirectory.virtualFile.path == projectPath) break
+      currentDirectory = currentDirectory.parentDirectory?.takeIf { fileIndex.getContentRootForFile(it.virtualFile) != null }
     }
   }
 
