@@ -3318,7 +3318,7 @@ object PyTypeChecker {
                subClass.isSubclass(superClass, context) ||
                PyABCUtil.isSubclass(subClass, superClass, context) ||
                isStrUnicodeMatch(subClass, superClass) ||
-               isBytearrayBytesStringMatch(subClass, superClass) ||
+               isPython2BytearrayStrMatch(subClass, superClass) ||
                PyUtil.hasUnresolvedAncestors(subClass, context)
     ) {
       true
@@ -3346,8 +3346,9 @@ object PyTypeChecker {
     return PyNames.TYPE_STR == subClass.name && PyNames.TYPE_UNICODE == superClass.name
   }
 
-  private fun isBytearrayBytesStringMatch(subClass: PyClass, superClass: PyClass): Boolean {
-    if (PyNames.TYPE_BYTEARRAY != subClass.name) return false
+  /** Python 2 accepts a `bytearray` where a `str` is expected. */
+  private fun isPython2BytearrayStrMatch(subClass: PyClass, superClass: PyClass): Boolean {
+    if (PyNames.TYPE_BYTEARRAY != subClass.name || PyNames.TYPE_STR != superClass.name) return false
 
     val subClassFile = subClass.containingFile
 
@@ -3356,8 +3357,7 @@ object PyTypeChecker {
     else
       LanguageLevel.forElement(subClass).isPython2
 
-    val superClassName = superClass.name
-    return isPy2 && PyNames.TYPE_STR == superClassName || !isPy2 && PyNames.TYPE_BYTES == superClassName
+    return isPy2
   }
 
   @JvmStatic
