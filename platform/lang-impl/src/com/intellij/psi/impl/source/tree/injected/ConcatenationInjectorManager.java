@@ -20,6 +20,7 @@ import com.intellij.psi.impl.PsiParameterizedCachedValue;
 import com.intellij.psi.util.CachedValueProvider;
 import com.intellij.psi.util.CachedValuesManager;
 import com.intellij.psi.util.ParameterizedCachedValue;
+import com.intellij.psi.util.PsiVersioningService;
 import org.jetbrains.annotations.NotNull;
 
 import static com.intellij.psi.impl.PsiManagerImpl.ANY_PSI_CHANGE_TOPIC;
@@ -85,16 +86,26 @@ public final class ConcatenationInjectorManager extends SimpleModificationTracke
 
       InjectionResult result;
       ParameterizedCachedValue<InjectionResult, PsiElement> data = null;
+      boolean hasRejections = false;
       if (operands.length == 0 || noInjectionTimestamp != null && noInjectionTimestamp == modificationCount) {
         result = null;
       }
       else {
         data = anchor.getUserData(INJECTED_PSI_IN_CONCATENATION);
 
-        result = data == null ? null : data.getValue(context);
+        // in a frozen PSI version, an outdated value must not be computed here, because countRejections does not see this computation
+        boolean outdatedInFrozenVersion = data != null && !data.hasUpToDateValue() && PsiVersioningService.isInsideVersioningButNotLocks();
+        result = data == null || outdatedInFrozenVersion ? null : data.getValue(context);
         if (result == null || !result.isValid()) {
-          result = doCompute(containingFile, project, anchor, operands);
+          PsiVersioningService.Caches.CountedRejections<InjectionResult> counted =
+            PsiVersioningService.Caches.countRejections(() -> doCompute(containingFile, project, anchor, operands));
+          result = counted.getValue();
+          hasRejections = counted.getHasRejections();
         }
+      }
+      if (hasRejections) {
+        // the result is incomplete due to rejections
+        return;
       }
       if (result != null) {
         ((InjectionRegistrarImpl)registrar).addToResults(result);

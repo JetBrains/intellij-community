@@ -39,6 +39,7 @@ import com.intellij.psi.util.CachedValuesManager;
 import com.intellij.psi.util.PsiModificationTracker;
 import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.psi.util.PsiUtilCore;
+import com.intellij.psi.util.PsiVersioningService;
 import com.intellij.psi.util.ReadActionCache;
 import com.intellij.reference.SoftReference;
 import com.intellij.testFramework.LightVirtualFile;
@@ -237,13 +238,18 @@ public class InjectedLanguageUtilBase {
     if (injectedManager == null) return;
     InjectionResult result = null;
     PsiElement current;
+    boolean hasRejections = false;
 
     for (current = element; current != null && current != hostPsiFile && !(current instanceof PsiDirectory); ) {
       ProgressManager.checkCanceled();
       if ("EL".equals(current.getLanguage().getID())) break;
       result = SoftReference.deref(current.getUserData(INJECTED_PSI));
       if (result == null || !result.isModCountUpToDate() || !result.isValid()) {
-        result = injectedManager.processInPlaceInjectorsFor(hostPsiFile, current);
+        PsiElement host = current;
+        PsiVersioningService.Caches.CountedRejections<InjectionResult> counted =
+          PsiVersioningService.Caches.countRejections(() -> injectedManager.processInPlaceInjectorsFor(hostPsiFile, host));
+        result = counted.getValue();
+        hasRejections |= counted.getHasRejections();
         preventResultFromGCWhileInjectedPsiIsReachable(result);
       }
 
@@ -282,7 +288,7 @@ public class InjectedLanguageUtilBase {
       }
     }
 
-    if (element != current && (probeUp || result != null)) {
+    if (element != current && (probeUp || result != null) && !hasRejections) {
       cacheResults(element, current, hostPsiFile, result);
     }
   }
