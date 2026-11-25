@@ -8,40 +8,32 @@ import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.wm.RegisterToolWindowTask
 import com.intellij.openapi.wm.ToolWindow
 import com.intellij.openapi.wm.ToolWindowManager
-import com.intellij.terminal.frontend.session.TerminalSessionsManager
 import com.intellij.terminal.frontend.toolwindow.TerminalTabsManagerListener
 import com.intellij.terminal.frontend.toolwindow.TerminalToolWindowTab
 import com.intellij.terminal.frontend.toolwindow.TerminalToolWindowTabsManager
 import com.intellij.terminal.frontend.toolwindow.getTerminalTab
 import com.intellij.terminal.frontend.toolwindow.impl.TerminalToolWindowTabsManagerImpl
 import com.intellij.terminal.frontend.view.TerminalView
-import com.intellij.terminal.frontend.view.TerminalViewSessionState
+import com.intellij.terminal.tests.reworked.util.TerminalSessionTestUtil.allowPersistentSessions
 import com.intellij.testFramework.common.timeoutRunBlocking
-import com.intellij.testFramework.junit5.RegistryKey
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.disposableFixture
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.ui.content.ContentFactory
 import com.intellij.ui.content.ContentManager
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.job
 import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.plugins.terminal.TerminalEmulatorType
 import org.jetbrains.plugins.terminal.TerminalToolWindowFactory
-import org.jetbrains.plugins.terminal.session.impl.TerminalWriteBytesEvent
-import org.jetbrains.plugins.terminal.startup.TerminalProcessType
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.condition.DisabledOnOs
-import org.junit.jupiter.api.condition.OS
-import kotlin.time.Duration.Companion.seconds
 
 /**
  * Tests the tool-window tab management behavior of [TerminalToolWindowTabsManager]:
  * tab creation, adding to the content manager, attach/detach, listeners and closing.
  *
- * Only the test of the Eel connector starts a terminal session. The other tests use the
+ * No test starts a terminal session. The tests use the
  * [com.intellij.terminal.frontend.toolwindow.TerminalToolWindowTabBuilder.deferSessionStartUntilUiShown]
  * option: the shell process is started only after the terminal component becomes showing, which never
  * happens in a headless test. So they spawn no real PTY process and need no mock of the session manager.
@@ -208,35 +200,11 @@ internal class TerminalToolWindowTabsManagerTest {
 
   @Test
   fun `each new tab gets its own id of a persistent session`() = timeoutRunBlocking(context = Dispatchers.EDT) {
+    allowPersistentSessions(disposable)
     withTerminalToolWindow { _, manager, _ ->
       val tabs = listOf(manager.createTestTab(name = "One"), manager.createTestTab(name = "Two"))
 
       assertThat(tabs.map { it.processOptions.persistentSessionId }).doesNotContainNull().doesNotHaveDuplicates()
-    }
-  }
-
-  @Test
-  @DisabledOnOs(OS.WINDOWS)
-  @RegistryKey(key = "terminal.persistent.sessions", value = "true")
-  fun `in monolith, a started Ghostty tab with an id uses the Eel connector`() = timeoutRunBlocking(30.seconds, context = Dispatchers.EDT) {
-    withTerminalToolWindow { _, manager, _ ->
-      val tab = manager.createTabBuilder()
-        .shellCommand(listOf("/bin/sh", "-c", "read -r line"))
-        .processType(TerminalProcessType.NON_SHELL)
-        .emulatorType(TerminalEmulatorType.Ghostty)
-        .closeOnProcessTermination(false)
-        .requestFocus(false)
-        .deferSessionStartUntilUiShown(false)
-        .createTab()
-      val session = tab.view.sessionDeferred.await()
-
-      assertThat(tab.processOptions.persistentSessionId).isNotNull()
-      assertThat(TerminalSessionsManager.getInstance(project).isPersistentSession(session)).isFalse()
-
-      // Enter ends the process, so the test leaves no process.
-      session.getInputChannel().send(TerminalWriteBytesEvent("\r".encodeToByteArray()))
-      tab.view.sessionState.first { it == TerminalViewSessionState.Terminated }
-      manager.closeTab(tab)
     }
   }
 

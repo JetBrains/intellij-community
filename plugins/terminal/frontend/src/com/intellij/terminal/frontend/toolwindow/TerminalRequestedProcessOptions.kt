@@ -24,7 +24,7 @@ interface TerminalRequestedProcessOptions {
 
   /**
    * The id of the persistent session of the tab.
-   * The start uses it only when the backend can own the process.
+   * The tool window sets it only when the backend can own the process.
    */
   @get:ApiStatus.Internal
   val persistentSessionId: TerminalPersistentSessionId?

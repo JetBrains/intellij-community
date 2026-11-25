@@ -3,6 +3,8 @@ package com.intellij.terminal.tests.reworked.util
 
 import com.google.common.base.Ascii
 import com.intellij.execution.configurations.PathEnvironmentVariableUtil
+import com.intellij.openapi.Disposable
+import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.project.Project
 import com.intellij.platform.eel.isWindows
 import com.intellij.platform.eel.provider.LocalEelDescriptor
@@ -13,10 +15,12 @@ import com.intellij.terminal.emulator.TerminalSize
 import com.intellij.terminal.frontend.session.TerminalSessionsManager
 import com.intellij.terminal.frontend.session.createStandardStateAwareTerminalSession
 import com.intellij.terminal.frontend.session.createTerminalSession
+import com.intellij.terminal.frontend.session.persistentSessions.TerminalPersistentSessionsPolicy
 import com.intellij.terminal.frontend.session.startStandardTerminalSession
 import com.intellij.terminal.frontend.session.startTerminalProcess
 import com.intellij.terminal.frontend.session.toDto
 import com.intellij.terminal.frontend.view.impl.initialGridGeometry
+import com.intellij.testFramework.replaceService
 import com.intellij.util.PathUtil
 import com.intellij.util.asDisposable
 import com.jediterm.core.util.TermSize
@@ -261,6 +265,14 @@ object TerminalSessionTestUtil {
     if (javaProcess is WinConPtyProcess) {
       Assumptions.assumeTrue(javaProcess.isBundledConPtyLibrary, "Shell integration on Windows requires latest version of ConPTY")
     }
+  }
+
+  /** Replaces [TerminalPersistentSessionsPolicy] until [disposable] ends, so that tabs and starts get persistent sessions in monolith. */
+  fun allowPersistentSessions(disposable: Disposable) {
+    val policy = object : TerminalPersistentSessionsPolicy {
+      override fun shouldUsePersistentSessions(emulatorType: TerminalEmulatorType?): Boolean = true
+    }
+    ApplicationManager.getApplication().replaceService(TerminalPersistentSessionsPolicy::class.java, policy, disposable)
   }
 
   val ENTER_BYTES: ByteArray = byteArrayOf(Ascii.CR)
