@@ -17,6 +17,7 @@ import com.intellij.collaboration.util.IncrementallyComputedValue
 import com.intellij.collaboration.util.ResultUtil.runCatchingUser
 import com.intellij.collaboration.util.SingleCoroutineLauncher
 import com.intellij.collaboration.util.collectIncrementallyTo
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.diagnostic.getOrHandleException
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.diagnostic.thisLogger
@@ -403,7 +404,7 @@ internal class GitLabMergeRequestCreateViewModelImpl(
   }
 
   private suspend fun findGitRemoteBranch(headRepo: GitLabProjectMapping, headBranch: GitBranch): GitRemoteBranch {
-    return withContext(Dispatchers.Main) {
+    return withContext(Dispatchers.EDT) {
       when (headBranch) {
         is GitRemoteBranch -> headBranch
         is GitLocalBranch -> {

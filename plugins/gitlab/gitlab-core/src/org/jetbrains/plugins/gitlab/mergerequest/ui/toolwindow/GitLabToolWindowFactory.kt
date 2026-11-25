@@ -51,7 +51,7 @@ internal class GitLabToolWindowFactory : ToolWindowFactory, DumbAware {
 
 @Service(Service.Level.PROJECT)
 private class GitLabMergeRequestsToolWindowController(private val project: Project, parentCs: CoroutineScope) {
-  private val cs = parentCs.childScope(this::class, Dispatchers.Main)
+  private val cs = parentCs.childScope(this::class, Dispatchers.EDT)
 
   suspend fun manageToolWindow(toolWindow: ToolWindow) {
     val vm = project.serviceAsync<GitLabProjectViewModel>()

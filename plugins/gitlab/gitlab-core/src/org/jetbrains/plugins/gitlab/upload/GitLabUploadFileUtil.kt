@@ -3,6 +3,7 @@ package org.jetbrains.plugins.gitlab.upload
 
 import com.intellij.notification.NotificationGroupManager
 import com.intellij.notification.NotificationType
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.fileChooser.FileChooser
 import com.intellij.openapi.fileChooser.FileChooserDescriptorFactory
 import com.intellij.openapi.project.Project
@@ -79,7 +80,7 @@ internal object GitLabUploadFileUtil {
   }
 
   private suspend fun showDialog(project: Project): Path? {
-    return withContext(Dispatchers.Main) {
+    return withContext(Dispatchers.EDT) {
       FileChooser.chooseFile(FileChooserDescriptorFactory.singleFile().withTitle(message("upload.file.dialog.title")), project, null)?.toNioPath()
     }
   }

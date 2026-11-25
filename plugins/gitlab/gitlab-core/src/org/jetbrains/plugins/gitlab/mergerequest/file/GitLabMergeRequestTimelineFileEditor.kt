@@ -11,6 +11,7 @@ import com.intellij.collaboration.ui.codereview.list.error.ErrorStatusPanelFacto
 import com.intellij.collaboration.ui.util.swingAction
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.EdtImmediate
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.components.serviceAsync
@@ -109,7 +110,7 @@ class GitLabMergeRequestTimelineEditorFactory(private val project: Project, pare
       mergeRequestId: String,
       wrapper: Wrapper,
     ) {
-      withContext(Dispatchers.Main.immediate) {
+      withContext(Dispatchers.EdtImmediate) {
         timelineVmResult.fold(
           onSuccess = {
             val timeline = GitLabMergeRequestTimelineComponentFactory.create(project, this, it,

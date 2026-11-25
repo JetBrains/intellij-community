@@ -116,7 +116,7 @@ internal class GitLabSnippetService(private val project: Project, private val se
    */
   private suspend fun attemptLogin(accountManager: GitLabAccountManager): Boolean {
     return coroutineScope {
-      async(Dispatchers.Main) {
+      async(Dispatchers.EDT) {
         GitLabLoginUtil.loginWithOAuthOrToken(project, null, loginSource = GitLabLoginSource.SNIPPET) { server, name ->
           GitLabLoginUtil.isAccountUnique(accountManager.accountsState.value, server, name)
         }.asSafely<LoginResult.Success>()?.also {
@@ -277,7 +277,7 @@ internal class GitLabSnippetService(private val project: Project, private val se
         )
       )
 
-      val dialogIsOk = async(Dispatchers.Main) {
+      val dialogIsOk = async(Dispatchers.EDT) {
         val dialog = GitLabCreateSnippetComponentFactory
           .create(this, project, vm)
 

@@ -10,6 +10,7 @@ import com.intellij.collaboration.ui.icon.IconsProvider
 import com.intellij.collaboration.ui.util.bindVisibilityIn
 import com.intellij.collaboration.ui.util.toAnAction
 import com.intellij.openapi.actionSystem.DefaultActionGroup
+import com.intellij.openapi.application.EDT
 import com.intellij.ui.ScrollPaneFactory
 import git4idea.remote.hosting.ui.ResolveConflictsLocallyDialogComponentFactory.showBranchUpdateDialog
 import git4idea.remote.hosting.ui.ResolveConflictsLocallyViewModel
@@ -111,7 +112,7 @@ internal object GitLabMergeRequestDetailsStatusChecksComponentFactory {
         ifRight = { request ->
           ActionListener {
             resolveConflictsVm.performResolveConflicts {
-              withContext(Dispatchers.Main) {
+              withContext(Dispatchers.EDT) {
                 showBranchUpdateDialog(request.headRefName, request.baseRefName)
               }
             }
