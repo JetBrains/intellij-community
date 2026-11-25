@@ -655,7 +655,10 @@ public class JavaValue extends XNamedValue implements NodeDescriptorProvider, XV
                 else if (psiExpression != null) {
                   ReadAction.nonBlocking(() -> {
                     SourcePosition sourcePosition = frameContext.getSourcePosition();
-                    Language language = (sourcePosition != null) ? sourcePosition.getFile().getLanguage() : psiExpression.getLanguage();
+                    DebuggerTreeNodeExpression.WatchRoot watchRoot = psiExpression.getUserData(DebuggerTreeNodeExpression.WATCH_ROOT_KEY);
+                    // A tree evaluation built on a watch is converted to the language of the watch.
+                    Language language = watchRoot != null ? watchRoot.language()
+                                        : (sourcePosition != null) ? sourcePosition.getFile().getLanguage() : psiExpression.getLanguage();
                     TextWithImports convertedTextWithImports = TextWithImportsImpl.convertToLanguage(psiExpression, language);
                     XExpression res = TextWithImportsImpl.toXExpression(convertedTextWithImports);
                     // add runtime imports if any

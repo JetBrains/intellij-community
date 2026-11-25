@@ -6,6 +6,7 @@ import com.intellij.debugger.JavaDebuggerBundle;
 import com.intellij.debugger.codeinsight.RuntimeTypeEvaluator;
 import com.intellij.debugger.engine.DebuggerUtils;
 import com.intellij.debugger.engine.evaluation.EvaluateException;
+import com.intellij.lang.Language;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Key;
 import com.intellij.psi.JavaPsiFacade;
@@ -28,6 +29,8 @@ import com.intellij.util.IncorrectOperationException;
 import com.sun.jdi.ObjectReference;
 import com.sun.jdi.ReferenceType;
 import com.sun.jdi.Value;
+import org.jetbrains.annotations.ApiStatus;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.HashSet;
@@ -111,6 +114,7 @@ public final class DebuggerTreeNodeExpression {
       PsiExpression res = JavaPsiFacade.getElementFactory(howToEvaluateThis.getProject())
         .createExpressionFromText(psiExpression.getText(), howToEvaluateThis.getContext());
       res.putUserData(ADDITIONAL_IMPORTS_KEY, howToEvaluateThis.getUserData(ADDITIONAL_IMPORTS_KEY));
+      res.putUserData(WATCH_ROOT_KEY, howToEvaluateThis.getUserData(WATCH_ROOT_KEY));
       return res;
     }
     catch (IncorrectOperationException e) {
@@ -128,6 +132,24 @@ public final class DebuggerTreeNodeExpression {
   }
 
   public static final Key<Set<String>> ADDITIONAL_IMPORTS_KEY = Key.create("ADDITIONAL_IMPORTS");
+
+  /**
+   * The Java name of the value of a watch written in another language, the root of its children's tree evaluation.
+   * Not a valid name in such a language, so it cannot clash with the watch text.
+   */
+  @ApiStatus.Internal
+  public static final String WATCH_ROOT_NAME = "$debuggerWatch$";
+
+  /**
+   * The watch whose value {@link #WATCH_ROOT_NAME} stands for, kept on a tree evaluation built on it.
+   * The language's {@link com.intellij.debugger.engine.evaluation.DebuggerEvaluationExpressionConverter} puts {@code text} in its place.
+   */
+  @ApiStatus.Internal
+  public static final Key<WatchRoot> WATCH_ROOT_KEY = Key.create("DEBUGGER_WATCH_ROOT");
+
+  @ApiStatus.Internal
+  public record WatchRoot(@NotNull String text, @NotNull Language language) {
+  }
 
   public static PsiExpression castToRuntimeType(PsiExpression expression, Value value) throws EvaluateException {
     if (!(value instanceof ObjectReference reference)) {
@@ -163,6 +185,7 @@ public final class DebuggerTreeNodeExpression {
       }
       imports.add(typeName);
       parenthExpression.putUserData(ADDITIONAL_IMPORTS_KEY, imports);
+      parenthExpression.putUserData(WATCH_ROOT_KEY, expression.getUserData(WATCH_ROOT_KEY));
       return parenthExpression;
     }
     catch (IncorrectOperationException e) {
