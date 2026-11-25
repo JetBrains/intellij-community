@@ -5,8 +5,12 @@ package com.jetbrains.python.psi.resolve
 
 import com.intellij.psi.PsiDirectory
 import com.intellij.psi.PsiElement
+import com.intellij.psi.PsiFile
 import com.intellij.psi.tree.TokenSet
+import com.intellij.psi.util.CachedValueProvider
+import com.intellij.psi.util.CachedValuesManager
 import com.jetbrains.python.PyTokenTypes
+import com.jetbrains.python.codeInsight.PyCodeInsightCounters
 import com.jetbrains.python.lexer.PythonLexer
 import com.jetbrains.python.psi.LanguageLevel
 import com.jetbrains.python.psi.PyUtil
@@ -16,27 +20,31 @@ import java.util.regex.Pattern
 
 @ApiStatus.Internal
 fun isNamespacePackage(element: PsiElement): Boolean {
-  if (element is PsiDirectory) {
-    val level = LanguageLevel.forElement(element)
-    val initFile = PyUtil.turnDirIntoInit(element) ?: return !level.isPython2
+  if (element !is PsiDirectory) return false
+  val initFile = PyUtil.turnDirIntoInit(element) as? PsiFile ?: return !LanguageLevel.forElement(element).isPython2
+  return CachedValuesManager.getCachedValue(initFile) {
+    CachedValueProvider.Result.create(declaresNamespacePackage(initFile.text), initFile)
+  }
+}
 
-    val lexer = PythonLexer()
-    lexer.start(initFile.text)
-    while (lexer.tokenType in TOKENS_TO_SKIP) {
-      lexer.advance()
-    }
+private fun declaresNamespacePackage(initFileText: String): Boolean {
+  PyCodeInsightCounters.inc(PyCodeInsightCounters.Counter.NAMESPACE_PACKAGE_SCANS)
+  val lexer = PythonLexer()
+  lexer.start(initFileText)
+  while (lexer.tokenType in TOKENS_TO_SKIP) {
+    lexer.advance()
+  }
 
-    val codeStart = initFile.text.substring(lexer.tokenStart)
-    var nextPattern: Pattern? = null
-    for (line in codeStart.lineSequence()) {
-      val trimmed = line.trim()
-      if (trimmed.isEmpty() || trimmed.startsWith("#")) continue
-      else if (nextPattern != null) return nextPattern.matcher(trimmed).matches()
-      else if (ONE_LINE_NAMESPACE_DECLARATIONS.any { it.matcher(trimmed).matches() }) return true
-      else {
-        val matched = TWO_LINE_NAMESPACE_DECLARATIONS.find { it[0].matcher(trimmed).matches() }
-        nextPattern = matched?.get(1) ?: return false
-      }
+  val codeStart = initFileText.substring(lexer.tokenStart)
+  var nextPattern: Pattern? = null
+  for (line in codeStart.lineSequence()) {
+    val trimmed = line.trim()
+    if (trimmed.isEmpty() || trimmed.startsWith("#")) continue
+    else if (nextPattern != null) return nextPattern.matcher(trimmed).matches()
+    else if (ONE_LINE_NAMESPACE_DECLARATIONS.any { it.matcher(trimmed).matches() }) return true
+    else {
+      val matched = TWO_LINE_NAMESPACE_DECLARATIONS.find { it[0].matcher(trimmed).matches() }
+      nextPattern = matched?.get(1) ?: return false
     }
   }
   return false
