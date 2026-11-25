@@ -37,7 +37,7 @@ import kotlin.io.path.absolutePathString
  */
 object PyTypeShed {
   private const val METADATA_TOML = "METADATA.toml"
-  private const val PARTIAL_STUB_KEY = "partial_stub"
+  private const val PARTIAL_STUB_KEY = "partial-stub"
   private val PARTIAL_THIRD_PARTY_STUB_PACKAGE_KEY =
     Key.create<CachedValue<Boolean>>("PyTypeShed.partialThirdPartyStubPackage")
 
@@ -298,7 +298,7 @@ object PyTypeShed {
   private fun hasPartialStubMarker(metadataFile: TomlFile): Boolean {
     val partialStubEntry = metadataFile.children
                              .filterIsInstance<TomlKeyValue>()
-                             .firstOrNull { it.key.text == PARTIAL_STUB_KEY } ?: return false
+                             .firstOrNull { it.key.segments.singleOrNull()?.name == PARTIAL_STUB_KEY } ?: return false
     val literal = partialStubEntry.value as? TomlLiteral ?: return false
 
     return literal.kind is TomlLiteralKind.Boolean && literal.text == "true"

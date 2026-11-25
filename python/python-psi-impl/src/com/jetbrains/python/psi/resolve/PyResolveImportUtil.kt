@@ -449,7 +449,8 @@ private fun shouldFallbackToNextPriority(priority: Priority, element: PsiElement
   return when (priority) {
     Priority.USER_STUB -> isUserFile(element, module) && isInPartialStub(element, nextComponent)
     Priority.STUB_PACKAGE -> isInPartialStub(element, nextComponent)
-    Priority.TYPESHED -> PyTypeShed.isInPartialThirdPartyStubPackage(element)
+    // A module of a partial stub covers the whole module. Only a package can lack a submodule.
+    Priority.TYPESHED -> element is PsiDirectory && PyTypeShed.isInPartialThirdPartyStubPackage(element)
     Priority.THIRD_PARTY_SDK -> true
     else -> false
   }

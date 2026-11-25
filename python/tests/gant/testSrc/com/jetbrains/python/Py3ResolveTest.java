@@ -53,7 +53,6 @@ import java.io.IOException;
 import static com.jetbrains.python.fixtures.PyResolveTestFixture.assertIsBuiltin;
 import static com.jetbrains.python.fixtures.PyResolveTestFixture.findReferenceByMarker;
 import static com.jetbrains.python.fixtures.PyResolveTestFixtures.pyResolveFixture;
-import static com.jetbrains.python.fixtures.PyTestFixture.fixme;
 import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
 import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -1142,6 +1141,21 @@ public class Py3ResolveTest {
     );
   }
 
+  // A partial stub package hides the runtime module that it has a stub for
+  @TestFor(issues = "PY-92668")
+  @Test
+  public void testNoRuntimeModuleBesidePartialTypeShedModule() throws IOException {
+    CodeInsightTestFixture myFixture = resolve.get().getFixture();
+    final String path = "resolve/" + resolve.get().getTestName(false);
+    myFixture.configureByFile(path + "/main.py");
+    resolve.get().enableTestDataTypeshedStubsForPackages("pycharm-test-partial-typeshed");
+
+    resolve.get().runWithAdditionalClassEntryInSdkRoots(
+      path + "/lib",
+      () -> assertNull(ReadAction.computeBlocking(PyResolveTestFixture.findReferenceByMarker(myFixture.getFile())::resolve))
+    );
+  }
+
   // PY-65967
   @Test
   public void testNoPyInsteadCompleteTypeShed() throws IOException {
@@ -1181,12 +1195,11 @@ public class Py3ResolveTest {
 
     resolve.get().runWithAdditionalClassEntryInSdkRoots(
       path + "/lib",
-      () -> fixme("PY-92668 PyTypeShed reads only partial_stub", AssertionError.class,
-                  "Unexpected null value, expected: <com.jetbrains.python.psi.PyFunction> but was: <null>", () -> {
-          final PsiElement element = ReadAction.computeBlocking(() -> PyResolveTestFixture.findReferenceByMarker(myFixture.getFile()).resolve());
-          assertInstanceOf(PyFunction.class, element);
-          assertEquals("shortcuts.py", element.getContainingFile().getName());
-        })
+      () -> {
+        final PsiElement element = ReadAction.computeBlocking(() -> PyResolveTestFixture.findReferenceByMarker(myFixture.getFile()).resolve());
+        assertInstanceOf(PyFunction.class, element);
+        assertEquals("shortcuts.py", element.getContainingFile().getName());
+      }
     );
   }
 
