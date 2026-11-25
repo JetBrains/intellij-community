@@ -11,10 +11,12 @@ import com.intellij.openapi.components.StoragePathMacros
 import com.intellij.openapi.vcs.changes.ui.ChangesGroupingSupport
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
+import org.jetbrains.annotations.ApiStatus
 
 @Service(Service.Level.PROJECT)
 @State(name = "GitLabMergeRequestsSettings", storages = [Storage(StoragePathMacros.WORKSPACE_FILE)], reportStatistic = false)
-internal class GitLabMergeRequestsPreferences
+@ApiStatus.Internal
+class GitLabMergeRequestsPreferences
   : CollectableSerializablePersistentStateComponent<GitLabMergeRequestsPreferences.SettingsState>(SettingsState()),
     GitLabReviewSettings {
 

@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.plugins.gitlab.api.GitLabServerPath
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabLocalRepository
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabMergeRequest
@@ -22,7 +23,8 @@ import java.time.Duration
 
 @Service(Service.Level.PROJECT)
 @State(name = "GitLabMergeRequestChangesViewedState", storages = [Storage(StoragePathMacros.WORKSPACE_FILE)])
-internal class GitLabPersistentMergeRequestChangesViewedState
+@ApiStatus.Internal
+class GitLabPersistentMergeRequestChangesViewedState
   : SerializablePersistentStateComponent<GitLabPersistentMergeRequestChangesViewedState.State>(State()) {
   companion object {
     private const val STALE_TIMEOUT_KEY = "gitlab.viewed.state.stale.timeout"

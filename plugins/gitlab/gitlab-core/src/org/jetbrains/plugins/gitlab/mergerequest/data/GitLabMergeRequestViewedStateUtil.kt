@@ -7,9 +7,11 @@ import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.vcs.FilePath
 import git4idea.changes.GitBranchComparisonResult
 import git4idea.changes.filePath
+import org.jetbrains.annotations.ApiStatus
 import java.io.File
 
-internal object GitLabMergeRequestViewedStateUtil {
+@ApiStatus.Internal
+object GitLabMergeRequestViewedStateUtil {
   /**
    * Finds the SHA that the viewed state of [change] uses.
    * The viewed state describes only the cumulative diff, so the result is `null` for a change of a single commit.
