@@ -14,13 +14,16 @@ import com.intellij.diff.util.Side
 import com.intellij.diff.util.TextDiffType
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.EDT
+import com.intellij.openapi.editor.CustomFoldRegion
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.EditorCustomElementRenderer
 import com.intellij.openapi.editor.Inlay
 import com.intellij.openapi.editor.InlayModel
 import com.intellij.openapi.editor.InlayProperties
 import com.intellij.openapi.editor.RangeMarker
+import com.intellij.openapi.editor.VisualPosition
 import com.intellij.openapi.editor.ex.EditorEx
+import com.intellij.openapi.editor.ex.FoldingListener
 import com.intellij.openapi.editor.ex.SoftWrapChangeListener
 import com.intellij.openapi.editor.impl.EditorImpl
 import com.intellij.openapi.editor.impl.FoldingModelImpl
@@ -158,6 +161,10 @@ abstract class AlignedDiffModelBase(
     val inlayListener = MyInlayModelListener()
     editor1.inlayModel.addListener(inlayListener, this)
     editor2.inlayModel.addListener(inlayListener, this)
+
+    val foldingListener = MyFoldingListener()
+    editor1.foldingModel.addListener(foldingListener, this)
+    editor2.foldingModel.addListener(foldingListener, this)
 
     val softWrapListener = MySoftWrapModelListener()
     editor1.softWrapModel.addSoftWrapChangeListener(softWrapListener)
@@ -389,9 +396,7 @@ abstract class AlignedDiffModelBase(
     }
   }
 
-  /**
-   * Make adjustments to SoftWraps and folded lines
-   */
+  /** Returns the rendered line height, including soft wraps and custom folds, but excluding block inlays. */
   private fun calcEffectiveVisualLinesHeight(editor: Editor, startLine: Int, endLine: Int): Int {
     if (startLine == endLine) return 0
 
@@ -406,7 +411,13 @@ abstract class AlignedDiffModelBase(
     else {
       editor.offsetToVisualLine(document.getLineStartOffset(endLine), false)
     }
-    return editor.lineHeight * (vLine2 - vLine1)
+    val foldingModel = editor.foldingModel as FoldingModelImpl
+    fun customFoldAdjustment(visualLine: Int): Int {
+      val offset = editor.visualPositionToOffset(VisualPosition(visualLine, 0))
+      val index = foldingModel.getLastCollapsedRegionBefore(offset)
+      return foldingModel.getCustomRegionsYAdjustment(offset, index).first
+    }
+    return editor.lineHeight * (vLine2 - vLine1) + customFoldAdjustment(vLine2) - customFoldAdjustment(vLine1)
   }
 
   override fun dispose() {
@@ -453,6 +464,18 @@ abstract class AlignedDiffModelBase(
 
     override fun recalculationEnds() {
       scheduleRealignChanges()
+    }
+  }
+
+  private inner class MyFoldingListener : FoldingListener {
+    override fun onFoldProcessingEnd() {
+      scheduleRealignChanges()
+    }
+
+    override fun onCustomFoldRegionPropertiesChange(region: CustomFoldRegion, flags: Int) {
+      if (flags and InlayModel.ChangeFlags.HEIGHT_CHANGED != 0) {
+        scheduleRealignChanges()
+      }
     }
   }
 
