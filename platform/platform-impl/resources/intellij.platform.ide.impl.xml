@@ -952,6 +952,8 @@
                     serviceImplementation="com.intellij.openapi.vcs.readOnlyHandler.ReadonlyStatusHandlerImpl"/>
     <projectService serviceInterface="com.intellij.openapi.startup.StartupManager"
                     serviceImplementation="com.intellij.ide.startup.impl.StartupManagerImpl" preload="notHeadless"/>
+    <workspaceService serviceInterface="com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager"
+                      serviceImplementation="com.intellij.openapi.fileEditor.workspace.impl.WorkspaceFileEditorManagerImpl"/>
     <projectService serviceInterface="com.intellij.ui.docking.DockManager"
                     serviceImplementation="com.intellij.ui.docking.impl.DockManagerImpl"/>
     <projectService serviceInterface="com.intellij.ide.SelectInEditorManager"

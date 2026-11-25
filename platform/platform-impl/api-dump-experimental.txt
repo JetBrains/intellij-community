@@ -377,14 +377,19 @@ f:com.intellij.openapi.fileEditor.impl.HTMLEditorProvider$Companion
 - *f:openEditorAsync(com.intellij.openapi.project.Project,java.lang.String,com.intellij.openapi.fileEditor.impl.HTMLEditorProvider$Request,kotlin.coroutines.Continuation):java.lang.Object
 - *f:openEditorWithoutBlocking(com.intellij.openapi.project.Project,java.lang.String,com.intellij.openapi.fileEditor.impl.HTMLEditorProvider$Request):V
 *:com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
-- a:getAllComposites(com.intellij.openapi.vfs.VirtualFile):java.util.List
+- *sf:Companion:com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager$Companion
 - a:getAllSplitters():java.util.Set
 - a:getCurrentWindow():com.intellij.openapi.fileEditor.impl.EditorWindow
 - a:getDockContainer():com.intellij.ui.docking.DockContainer
+- *s:getInstance(com.intellij.openapi.project.Project):com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
+- *s:getInstance(com.intellij.openapi.workspace.ProjectWorkspace):com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
 - a:getMainSplitters():com.intellij.openapi.fileEditor.impl.EditorsSplitters
 - a:getSplittersFor(java.awt.Component):com.intellij.openapi.fileEditor.impl.EditorsSplitters
 - a:getWindows():com.intellij.openapi.fileEditor.impl.EditorWindow[]
 - a:hasSplitOrUndockedWindows():Z
+*f:com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager$Companion
+- f:getInstance(com.intellij.openapi.project.Project):com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
+- f:getInstance(com.intellij.openapi.workspace.ProjectWorkspace):com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
 c:com.intellij.openapi.options.ex.ConfigurableWrapper
 - com.intellij.openapi.options.ConfigurableWithId
 - com.intellij.openapi.options.SearchableConfigurable
