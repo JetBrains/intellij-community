@@ -19,7 +19,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.awt.Component
 
-/** Calls the `FileEditorManagerImpl` of the right project. It holds no tree yet. */
+// FIXME[khb]: per-project workaround, will be removed
+//  This manager owns no tree. Each project manager keeps a tree of its own, and this manager finds the tree to answer from.
+//  The future form: this manager owns the one tree of the workspace in `tree`, and each member reads it.
+/**
+ * Answers from the UI tree of the project manager of each project.
+ * A member with no window parameter answers for the active project of the frame.
+ */
+@Suppress("NonDefaultConstructor")
 internal class WorkspaceFileEditorManagerImpl(
   private val workspace: Workspace,
   @Suppress("unused") private val coroutineScope: CoroutineScope,
@@ -60,79 +67,48 @@ internal class WorkspaceFileEditorManagerImpl(
   private fun managerOf(window: EditorWindow): FileEditorManagerImpl = window.owner.manager
 
   // FIXME[khb]: per-project workaround, will be removed
-  //  The active project can have no manager, and then there is no tree.
-  //  The future form: this manager creates `tree` on the first access, so `mainSplitters` and `getSplittersFor` do not throw.
-  private fun noTree(): Nothing = error("No file editor tree in this workspace")
+  //  Each member that calls it answers for the tree of the active project, and has an answer for no tree.
+  //  The future form: `tree`. A member needs no answer for no tree.
+  private fun activeTree(): ProjectEditorTree? = activeManager()?.editorTree
 
-  override val mainSplitters: EditorsSplitters
-    get() = activeManager()?.mainSplitters ?: noTree()
+  // FIXME[khb]: per-project workaround, will be removed
+  //  The future form: `tree`. Each window is in the one tree.
+  private fun treeOf(window: EditorWindow): ProjectEditorTree? = managerOf(window).editorTree
+
+  override val mainSplitters: EditorsSplitters?
+    get() = activeTree()?.takeIf { it.initJob.isCompleted }?.mainSplitters
 
   /** Waits until the tree has its main splitters. With no tree, it returns at once. */
   internal suspend fun waitInitialization() {
-    activeManager()?.waitInitialization()
+    activeTree()?.waitInitialization()
   }
 
   override val dockContainer: DockContainer?
-    get() = activeManager()?.dockContainer
+    get() = activeTree()?.dockContainer
 
-  override fun getAllSplitters(): Set<EditorsSplitters> = activeManager()?.getAllSplitters() ?: emptySet()
+  override fun getAllSplitters(): Set<EditorsSplitters> = activeTree()?.getAllSplitters() ?: emptySet()
 
   /** The splitters that got the focus last. `null`: no tree, or a call off the EDT. */
-  internal fun getLastFocusedSplitters(): EditorsSplitters? = activeManager()?.getLastFocusedSplitters()
+  internal fun getLastFocusedSplitters(): EditorsSplitters? = activeTree()?.getLastFocusedSplitters()
 
   /**
    * In the EDT, the splitters of the dock container that has the focus. On each other thread, the main splitters.
    * `null`: no tree, or the tree has no main splitters yet.
    */
   internal val activeSplitters: EditorsSplitters?
-    get() = activeManager()?.takeIf { it.initJob.isCompleted }?.splitters
+    get() = activeTree()?.takeIf { it.initJob.isCompleted }?.splitters
 
-  override fun unsplitAllWindow() {
-    activeManager()?.unsplitAllWindow()
-  }
-
-  override val windowSplitCount: Int
-    get() = activeManager()?.windowSplitCount ?: 0
-
-  override fun hasSplitOrUndockedWindows(): Boolean = activeManager()?.hasSplitOrUndockedWindows() == true
+  override fun hasSplitOrUndockedWindows(): Boolean = activeTree()?.hasSplitOrUndockedWindows() == true
 
   override val windows: Array<EditorWindow>
-    get() = activeManager()?.windows ?: emptyArray()
+    get() = activeTree()?.windows ?: emptyArray()
 
-  override var currentWindow: EditorWindow?
-    get() = activeManager()?.currentWindow
-    set(value) {
-      activeManager()?.currentWindow = value
-    }
+  override val currentWindow: EditorWindow?
+    get() = activeTree()?.currentWindow
 
-  override fun getNextWindow(window: EditorWindow): EditorWindow? = managerOf(window).getNextWindow(window)
-
-  override fun getPrevWindow(window: EditorWindow): EditorWindow? = managerOf(window).getPrevWindow(window)
-
-  override fun createSplitter(orientation: Int, window: EditorWindow?) {
-    if (window == null) {
-      activeManager()?.createSplitter(orientation, null)
-    }
-    else {
-      managerOf(window).createSplitter(orientation, window)
-    }
+  override fun getSplittersFor(component: Component): EditorsSplitters? {
+    return activeTree()?.takeIf { it.initJob.isCompleted }?.getSplittersFor(component)
   }
-
-  override fun changeSplitterOrientation() {
-    activeManager()?.changeSplitterOrientation()
-  }
-
-  override val isInSplitter: Boolean
-    get() = activeManager()?.isInSplitter == true
-
-  override fun hasOpenedFile(): Boolean = activeManager()?.hasOpenedFile() == true
-
-  override fun getSplittersFor(component: Component): EditorsSplitters = activeManager()?.getSplittersFor(component) ?: noTree()
-
-  override val activeSplittersComposites: List<EditorComposite>
-    get() = activeManager()?.activeSplittersComposites ?: emptyList()
-
-  override fun getAllComposites(file: VirtualFile): List<EditorComposite> = activeManager()?.getAllComposites(file) ?: emptyList()
 
   override fun openTab(project: Project, request: EditorOpenRequest): kotlin.Pair<EditorWindow, EditorComposite>? {
     return managerOf(project)?.openTabInEdt(request)
