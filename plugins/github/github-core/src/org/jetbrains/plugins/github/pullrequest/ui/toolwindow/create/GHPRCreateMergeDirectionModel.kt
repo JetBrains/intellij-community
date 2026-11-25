@@ -3,6 +3,7 @@ package org.jetbrains.plugins.github.pullrequest.ui.toolwindow.create
 
 import com.intellij.collaboration.async.launchNow
 import com.intellij.collaboration.ui.SimpleEventListener
+import com.intellij.openapi.application.UI
 import com.intellij.util.EventDispatcher
 import git4idea.GitBranch
 import git4idea.GitRemoteBranch
@@ -20,7 +21,7 @@ internal class GHPRCreateMergeDirectionModel(cs: CoroutineScope, private val vm:
 
   init {
     cs.launchNow {
-      withContext(Dispatchers.Main) {
+      withContext(Dispatchers.UI) {
         vm.branches.drop(1).collect {
           changeEventDispatcher.multicaster.eventOccurred()
         }
