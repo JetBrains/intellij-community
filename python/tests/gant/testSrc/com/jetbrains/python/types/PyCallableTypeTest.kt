@@ -3900,15 +3900,15 @@ class PyCallableTypeTest : PyCodeInsightTestCase() {
 
       def f[**P2](fn: Callable[Concatenate[int, int, P2], None]) -> Callable[P2, None]: # WARNING Expected type '(**P2) -> None', got 'None' instead
           def shorter_concat[**P3](fn: Callable[Concatenate[int, P3], None]):
-              f(fn) # WARNING Expected type '(Concatenate(int, int, **P2)) -> None' (matched generic type '(Concatenate(int, int, **P2)) -> None'), got '(Concatenate(int, **P3)) -> None' instead
+              f(fn) # WARNING Expected type '(Concatenate(int, int, **P2)) -> None', got '(Concatenate(int, **P3)) -> None' instead
           def longer_concat[**P3](fn: Callable[Concatenate[int, int, int, P3], None]):
               f(fn)
           def empty(fn: Callable[[], None]):
-              f(fn) # WARNING Expected type '(Concatenate(int, int, **P2)) -> None' (matched generic type '(Concatenate(int, int, **P2)) -> None'), got '() -> None' instead
+              f(fn) # WARNING Expected type '(Concatenate(int, int, **P2)) -> None', got '() -> None' instead
           def param_spec[**P3](fn: Callable[P3, None]):
-              f(fn) # WARNING Expected type '(Concatenate(int, int, **P2)) -> None' (matched generic type '(Concatenate(int, int, **P2)) -> None'), got '(**P3) -> None' instead
+              f(fn) # WARNING Expected type '(Concatenate(int, int, **P2)) -> None', got '(**P3) -> None' instead
           def shorter_param_list[**P3](fn: Callable[[int], None]):
-              f(fn) # WARNING Expected type '(Concatenate(int, int, **P2)) -> None' (matched generic type '(Concatenate(int, int, **P2)) -> None'), got '(int) -> None' instead
+              f(fn) # WARNING Expected type '(Concatenate(int, int, **P2)) -> None', got '(int) -> None' instead
           def exact_param_list[**P3](fn: Callable[[int, int], None]):
               f(fn)
           def longer_param_list[**P3](fn: Callable[[int, int, int], None]):
@@ -3925,15 +3925,15 @@ class PyCallableTypeTest : PyCodeInsightTestCase() {
 
       def g[**P2](fn: MyCallable[Concatenate[int, int, P2], None]) -> MyCallable[P2, None]: # WARNING Expected type 'MyCallable[**P2, None]', got 'None' instead
           def shorter_concat[**P3](fn: MyCallable[Concatenate[int, P3], None]):
-              g(fn) # WARNING Expected type 'MyCallable[Concatenate(int, int, **P2), None]' (matched generic type 'MyCallable[Concatenate(int, int, **P2), None]'), got 'MyCallable[Concatenate(int, **P3), None]' instead
+              g(fn) # WARNING Expected type 'MyCallable[Concatenate(int, int, **P2), None]', got 'MyCallable[Concatenate(int, **P3), None]' instead
           def longer_concat[**P3](fn: MyCallable[Concatenate[int, int, int, P3], None]):
               g(fn)
           def empty(fn: MyCallable[[], None]):
-              g(fn) # WARNING Expected type 'MyCallable[Concatenate(int, int, **P2), None]' (matched generic type 'MyCallable[Concatenate(int, int, **P2), None]'), got 'MyCallable[[], None]' instead
+              g(fn) # WARNING Expected type 'MyCallable[Concatenate(int, int, **P2), None]', got 'MyCallable[[], None]' instead
           def param_spec[**P3](fn: MyCallable[P3, None]):
-              g(fn) # WARNING Expected type 'MyCallable[Concatenate(int, int, **P2), None]' (matched generic type 'MyCallable[Concatenate(int, int, **P2), None]'), got 'MyCallable[**P3, None]' instead
+              g(fn) # WARNING Expected type 'MyCallable[Concatenate(int, int, **P2), None]', got 'MyCallable[**P3, None]' instead
           def shorter_param_list[**P3](fn: MyCallable[[int], None]):
-              g(fn) # WARNING Expected type 'MyCallable[Concatenate(int, int, **P2), None]' (matched generic type 'MyCallable[Concatenate(int, int, **P2), None]'), got 'MyCallable[[int], None]' instead
+              g(fn) # WARNING Expected type 'MyCallable[Concatenate(int, int, **P2), None]', got 'MyCallable[[int], None]' instead
           def exact_param_list[**P3](fn: MyCallable[[int, int], None]):
               g(fn)
           def longer_param_list[**P3](fn: MyCallable[[int, int, int], None]):
@@ -4375,8 +4375,8 @@ class PyCallableTypeTest : PyCodeInsightTestCase() {
       def takes_str(x: str, y: str) -> None: ...
 
       deco(takes_object)
-      deco(takes_bool) # WARNING Expected type '(Concatenate(int, **P)) -> None' (matched generic type '(Concatenate(int, **P)) -> None'), got 'def takes_bool(x: bool, y: str) -> None' instead
-      deco(takes_str) # WARNING Expected type '(Concatenate(int, **P)) -> None' (matched generic type '(Concatenate(int, **P)) -> None'), got 'def takes_str(x: str, y: str) -> None' instead
+      deco(takes_bool) # WARNING Expected type '(Concatenate(int, **P)) -> None', got 'def takes_bool(x: bool, y: str) -> None' instead
+      deco(takes_str) # WARNING Expected type '(Concatenate(int, **P)) -> None', got 'def takes_str(x: str, y: str) -> None' instead
       """.trimIndent())
 
     @Test
@@ -4392,10 +4392,10 @@ class PyCallableTypeTest : PyCodeInsightTestCase() {
       def positional_container_of_str(*args: str) -> None: ...
       def positional_only(x: int, /) -> None: ...
 
-      expects_int_first(keyword_only) # WARNING Expected type '(Concatenate(int, **P)) -> None' (matched generic type '(Concatenate(int, **P)) -> None'), got 'def keyword_only(*, x: int) -> None' instead
-      expects_int_first(keyword_container) # WARNING Expected type '(Concatenate(int, **P)) -> None' (matched generic type '(Concatenate(int, **P)) -> None'), got 'def keyword_container(**kwargs: int) -> None' instead
+      expects_int_first(keyword_only) # WARNING Expected type '(Concatenate(int, **P)) -> None', got 'def keyword_only(*, x: int) -> None' instead
+      expects_int_first(keyword_container) # WARNING Expected type '(Concatenate(int, **P)) -> None', got 'def keyword_container(**kwargs: int) -> None' instead
       expects_int_first(positional_container)
-      expects_int_first(positional_container_of_str) # WARNING Expected type '(Concatenate(int, **P)) -> None' (matched generic type '(Concatenate(int, **P)) -> None'), got 'def positional_container_of_str(*args: str) -> None' instead
+      expects_int_first(positional_container_of_str) # WARNING Expected type '(Concatenate(int, **P)) -> None', got 'def positional_container_of_str(*args: str) -> None' instead
       expects_int_first(positional_only)
       """.trimIndent())
 
@@ -4442,7 +4442,7 @@ class PyCallableTypeTest : PyCodeInsightTestCase() {
       #└ TYPE (self: Sub, x: int) -> None
       expr = Sub().m
       #└ TYPE (x: int) -> None
-      deco(Sub.m) # WARNING Expected type '(Concatenate(Base, **P)) -> R' (matched generic type '(Concatenate(Base, **P)) -> R'), got '(self: Sub, x: int) -> None' instead
+      deco(Sub.m) # WARNING Expected type '(Concatenate(Base, **P)) -> R', got '(self: Sub, x: int) -> None' instead
       """.trimIndent())
 
     @Test
@@ -4486,6 +4486,22 @@ class PyCallableTypeTest : PyCodeInsightTestCase() {
           f3: CallbackWithInt[...] = takes_nothing # WARNING Expected type '(Concatenate(int, ...)) -> str', got '() -> str' instead
           expr = f2
       #   └ TYPE (Concatenate(int, ...)) -> str
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-94475"])
+    fun `unspecified ParamSpec of a generic class keeps the concatenate prefix`() = test("""
+      from typing import Callable, Concatenate, Generic, ParamSpec
+
+      P = ParamSpec("P")
+
+      class Hook(Generic[P]):
+          def callback(self) -> Callable[Concatenate[int, P], None]: ...
+
+      def f(hook: Hook, flag: bool) -> None:
+          expr = hook.callback() if flag else hook.callback()
+      #   └ TYPE (Concatenate(int, ...)) -> None
+          hook.callback()("x") # WARNING Expected type 'int', got 'Literal["x"]' instead
       """.trimIndent())
 
     @Test

@@ -14,4 +14,8 @@ class PyConcatenateType(val firstTypes: List<PyType?>, val paramSpec: PyParamSpe
     return visitor.visitPyType(this)
   }
 
+  override fun equals(other: Any?): Boolean =
+    this === other || other is PyConcatenateType && firstTypes == other.firstTypes && paramSpec == other.paramSpec
+
+  override fun hashCode(): Int = 31 * firstTypes.hashCode() + paramSpec.hashCode()
 }

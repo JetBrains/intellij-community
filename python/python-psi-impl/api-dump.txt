@@ -18,6 +18,9 @@ c:com.jetbrains.python.psi.impl.stubs.PyClassElementType
 c:com.jetbrains.python.psi.impl.stubs.PyFunctionElementType
 - com.intellij.psi.stubs.StubSerializingElementFactory
 - p:getStubElementType():com.intellij.psi.tree.IElementType
+f:com.jetbrains.python.psi.types.PyConcatenateType
+- equals(java.lang.Object):Z
+- hashCode():I
 f:com.jetbrains.python.validation.PyNewMethodHighlightingAnnotator
 - com.intellij.lang.annotation.Annotator
 - <init>():V
