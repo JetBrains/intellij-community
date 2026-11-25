@@ -492,13 +492,12 @@ private suspend fun openFile(
     originalFile.delegate
   } else originalFile
 
-  val isRightSplitAvailable = FileEditorManagerImpl.canOpenInSplit(fileEditorManager, file, allowSplitCopy = false)
-  val opensSplitCopy = !isRightSplitAvailable && options.openInRightSplit && FileEditorSplitCopy.canCreate(project, file)
-  if (!isRightSplitAvailable && !opensSplitCopy && rightSplitBatch?.hasSplittableFile == true) {
+  val canOpenInRightSplit = FileEditorManagerImpl.canOpenInSplit(fileEditorManager, file, allowSplitCopy = options.openInRightSplit)
+  if (!canOpenInRightSplit && rightSplitBatch?.hasSplittableFile == true) {
     // the file stays in its window, and the split of the other files keeps the selection
     return true
   }
-  val requestsRightSplit = options.openInRightSplit && (isRightSplitAvailable || opensSplitCopy)
+  val requestsRightSplit = options.openInRightSplit && canOpenInRightSplit
   if (requestsRightSplit) {
     rightSplitBatch?.splitRequested = true
   }
