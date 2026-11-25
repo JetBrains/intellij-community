@@ -18,6 +18,15 @@ class InspectionWarningTestDataTest {
     lateinit var directory: Path
 
     @Test
+    fun removesTheCaretAndNormalizesLineSeparators() {
+        val file = directory.resolve("test.kt")
+        file.writeText("// A comment\r\nfun test() = <caret>Unit\r\n")
+        val data = InspectionWarningTestData(file)
+        assertEquals("// A comment\nfun test() = Unit\n", data.text)
+        assertEquals(data.text.indexOf("Unit"), data.caretOffset)
+    }
+
+    @Test
     fun rejectsIndentedLanguageVersion() {
         val file = testFile("    // LANGUAGE_VERSION: 1.8")
         assertEquals("1.8", InTextDirectivesUtils.findStringWithPrefixes(file.readText(), "LANGUAGE_VERSION:"))

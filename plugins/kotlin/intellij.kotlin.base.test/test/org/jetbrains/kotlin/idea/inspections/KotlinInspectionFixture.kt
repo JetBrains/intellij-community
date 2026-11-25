@@ -15,7 +15,8 @@ interface KotlinInspectionFixture {
 }
 
 /** Skips tests with unsupported directives, selections, or file types. */
-internal fun skipUnsupportedWarningTestData(testFile: Path, data: InspectionWarningTestData) {
+@TestOnly
+fun skipUnsupportedWarningTestData(testFile: Path, data: InspectionWarningTestData) {
     val unsupportedDirective = data.directiveNames.firstOrNull { it !in SUPPORTED_WARNING_DIRECTIVES }
     if (unsupportedDirective != null) {
         abort<Unit>("The warning fixture does not support $unsupportedDirective in $testFile")

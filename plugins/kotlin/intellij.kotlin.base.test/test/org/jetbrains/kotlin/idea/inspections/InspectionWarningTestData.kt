@@ -20,6 +20,10 @@ class InspectionWarningTestData(file: Path) {
         }
     }
 
+    /** Returns the source text without the caret marker. */
+    val text: String
+        get() = markedText.removeRange(caretOffset, caretOffset + "<caret>".length)
+
     val directiveNames: Sequence<String>
         get() = markedText.lineSequence()
             .mapNotNull { DIRECTIVE_PATTERN.find(it.trim())?.groupValues?.get(1) }
