@@ -34,7 +34,8 @@ class SeActionsProviderFactory : SeItemsProviderFactory, SeFrontendOnlyItemsProv
  * When [withDataContext] is `false`, the provider takes the data context of the context component, as the legacy contributor does.
  * When it is `true`, the provider uses [dataContext] itself.
  */
-internal suspend fun createActionsProvider(
+@Internal
+suspend fun createActionsProvider(
   project: Project?,
   dataContext: DataContext,
   withDataContext: Boolean,

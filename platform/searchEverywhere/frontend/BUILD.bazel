@@ -64,9 +64,6 @@ jvm_library(
         "//platform/statistics",
         "//platform/welcome-screen",
         "//fleet/rpc",
-        "//libraries/kotlinx/serialization/core",
-        "//libraries/kotlinx/serialization/json",
-        "//platform/credential-store",
     ],
 )
 ### auto-generated section `build intellij.platform.searchEverywhere.frontend` end
@@ -117,8 +114,6 @@ jvm_library(
         "//platform/util/coroutines",
         "//platform/lang-api:lang",
         "//platform/ide-core",
-        "//platform/credential-store",
-        "//libraries/snakeyaml",
         "//platform/scopes",
         "//platform/platform-impl/rpc",
         "//platform/refactoring",

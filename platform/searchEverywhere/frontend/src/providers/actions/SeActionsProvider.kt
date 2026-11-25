@@ -117,7 +117,7 @@ open class SeActionsProvider(
   /**
    * The model that gives the actions and their presentations in the context of the popup.
    */
-  internal val actionModel: GotoActionModel = GotoActionModel(project, contextComponent, editor, dataContext)
+  val actionModel: GotoActionModel = GotoActionModel(project, contextComponent, editor, dataContext)
   private val actionProvider = ActionAsyncProvider(actionModel)
 
   private val contextComponentRef = WeakReference(contextComponent)
@@ -150,7 +150,7 @@ open class SeActionsProvider(
   /**
    * Creates the item of [matchedValue] that [searchText] finds.
    */
-  internal fun createItem(
+  fun createItem(
     matchedValue: MatchedValue,
     weight: Int,
     searchText: String,
