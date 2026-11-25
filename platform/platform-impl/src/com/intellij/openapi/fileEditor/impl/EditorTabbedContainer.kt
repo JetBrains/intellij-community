@@ -52,10 +52,8 @@ import com.intellij.openapi.fileEditor.impl.tabActions.CloseTab
 import com.intellij.openapi.fileEditor.workspace.EditorClosePurpose
 import com.intellij.openapi.fileEditor.workspace.impl.EditorTabKeyImpl
 import com.intellij.openapi.options.advanced.AdvancedSettings
-import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.ActionCallback
 import com.intellij.openapi.util.Disposer
-import com.intellij.openapi.util.Pair
 import com.intellij.openapi.util.SystemInfoRt
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.openapi.util.text.HtmlChunk
@@ -352,8 +350,6 @@ class DockableEditor(
   @JvmField internal val dragStartIndex: Int = -1,
   /** The identity hash of the source tabs, or `null` when no tab is the source. */
   @JvmField internal val dragSourceTabsHash: Int? = null,
-  /** The project of the dragged tab, when it has one. */
-  @JvmField internal val project: Project? = tabKey?.project,
 ) : DockableContent<VirtualFile?> {
   override fun getKey(): VirtualFile = file
 
@@ -447,13 +443,13 @@ private class TabMouseListener(private val window: EditorWindow, private val edi
     IdeEventQueue.getInstance().blockNextEvents(e)
     if (e.isAltDown && e.button == MouseEvent.BUTTON1) { //close others
       val allTabs = editorTabs.tabs
-      val filesToClose = mutableListOf<Pair<EditorComposite, EditorWindow>>()
+      val composites = mutableListOf<EditorComposite>()
       for (tabInfo in allTabs) {
         if (tabInfo != info) {
-          tabInfo.editorTabKeyImpl?.composite?.let { filesToClose.add(Pair.create(it, window)) }
+          tabInfo.editorTabKeyImpl?.composite?.let { composites.add(it) }
         }
       }
-      window.manager.closeFilesWithChecks(filesToClose)
+      window.closeTabs(composites, EditorClosePurpose.USER)
     }
     else {
       info.editorTabKey?.close()
@@ -514,7 +510,6 @@ internal class EditorTabbedContainerDragOutDelegate(private val window: EditorWi
         tabKey = info.editorTabKey,
         dragStartIndex = dragStartIndex,
         dragSourceTabsHash = System.identityHashCode(editorTabs),
-        project = window.manager.project,
       ),
     )
   }

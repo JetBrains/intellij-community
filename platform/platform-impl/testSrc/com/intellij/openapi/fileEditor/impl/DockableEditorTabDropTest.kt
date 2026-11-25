@@ -7,6 +7,7 @@ import com.intellij.openapi.application.UiWithModelAccess
 import com.intellij.openapi.fileEditor.EditorTabKey
 import com.intellij.openapi.fileEditor.FileEditorManagerKeys
 import com.intellij.openapi.fileEditor.editorTabKey
+import com.intellij.openapi.fileEditor.workspace.EditorClosePurpose
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.common.waitUntil
@@ -339,7 +340,7 @@ internal class DockableEditorTabDropTest {
     tabs.doLayout()
 
     file.putUserData(FileEditorManagerKeys.CLOSING_TO_REOPEN, true)
-    manager.closeFile(window = window, composite = source.composite, runChecks = false)
+    window.closeTabs(listOf(source.composite), EditorClosePurpose.PROGRAM)
     container.add(content, point)
     container.resetDropOver(content)
     file.putUserData(FileEditorManagerKeys.CLOSING_TO_REOPEN, null)
