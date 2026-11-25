@@ -30,6 +30,7 @@ import com.jetbrains.python.psi.types.PyTypeChecker
 import com.jetbrains.python.psi.types.PyTypeMember
 import com.jetbrains.python.psi.types.PyTypeUtil
 import com.jetbrains.python.psi.types.PyUnionType
+import com.jetbrains.python.psi.types.isObject
 import com.jetbrains.python.psi.types.TypeEvalContext
 
 class PyProtocolInspection : PyInspection() {
@@ -93,20 +94,20 @@ class PyProtocolInspection : PyInspection() {
     private fun checkProtocolBases(type: PyClassType, superClassTypes: List<PyClassLikeType?>) {
       if (!type.isProtocol(myTypeEvalContext)) return
 
-      val correctBase: (PyClassLikeType?) -> Boolean = {
-        if (it == null) true
-        else {
-          val classQName = it.classQName
-
-          classQName == PyTypingTypeProvider.PROTOCOL ||
-          classQName == PyTypingTypeProvider.PROTOCOL_EXT ||
-          it is PyClassType && it.isProtocol(myTypeEvalContext)
-        }
-      }
-
-      if (!superClassTypes.all(correctBase)) {
+      if (!superClassTypes.all(::isValidProtocolBase)) {
         registerProblem(type.pyClass.nameIdentifier, PyPsiBundle.message("INSP.protocol.all.bases.protocol.must.be.protocols"))
       }
+    }
+
+    /** Whether a protocol may list [base]: a protocol, `typing.Generic` or `object`, the bases that `typing.Protocol` accepts at runtime. */
+    private fun isValidProtocolBase(base: PyClassLikeType?): Boolean {
+      if (base == null) return true
+      val classQName = base.classQName
+      return classQName == PyTypingTypeProvider.PROTOCOL ||
+             classQName == PyTypingTypeProvider.PROTOCOL_EXT ||
+             classQName == PyTypingTypeProvider.GENERIC ||
+             base.isObject ||
+             base is PyClassType && base.isProtocol(myTypeEvalContext)
     }
 
     /**
