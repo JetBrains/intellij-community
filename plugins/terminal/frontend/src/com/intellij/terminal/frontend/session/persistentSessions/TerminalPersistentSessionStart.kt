@@ -18,7 +18,9 @@ import com.intellij.terminal.frontend.session.withDefaultInitialTermSize
 import com.intellij.util.execution.ParametersListUtil
 import fleet.rpc.client.durable
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.withContext
 import org.jetbrains.plugins.terminal.JBTerminalSystemSettingsProvider
 import org.jetbrains.plugins.terminal.ShellStartupOptions
 import org.jetbrains.plugins.terminal.TerminalProcessConnector
@@ -65,7 +67,8 @@ internal suspend fun startPersistentTerminalSession(
     }
     catch (e: Throwable) {
       // The backend can continue the start after a cancellation or a failure of the call. Nothing else ends that session.
-      terminatePersistentSession(projectId, id)
+      // NonCancellable: the first call of `terminalApplicationScope` creates its service, and that fails in a cancelled context.
+      withContext(NonCancellable) { terminatePersistentSession(projectId, id) }
       throw e
     }
   }
@@ -84,7 +87,7 @@ internal suspend fun startPersistentTerminalSession(
   catch (e: Throwable) {
     // Nothing else ends a process that this start created. A process that was running before stays for the next attach.
     if (runningInfo == null) {
-      runCatching { connector.close() }.onFailure(e::addSuppressed)
+      runCatching { withContext(NonCancellable) { connector.close() } }.onFailure(e::addSuppressed)
     }
     originalSessionScope.cancel()
     throw e
