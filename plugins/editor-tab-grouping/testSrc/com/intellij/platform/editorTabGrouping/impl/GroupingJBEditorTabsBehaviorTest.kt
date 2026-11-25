@@ -760,6 +760,25 @@ class GroupingJBEditorTabsBehaviorTest {
   }
 
   @Test
+  fun `drop preview with an editor tab key gets the group of its file`(): Unit = timeoutRunBlocking {
+    withContext(Dispatchers.EDT) {
+      val tabs = makeTabsWithAlphaGroup()
+      val afterLastTab = -1
+      val file = makeFile("/project/Alpha/Keyed.kt")
+      val preview = TabInfo(JLabel()).setObject(TestEditorTabKey(project, file)).setText("keyed preview")
+
+      tabs.startDropOver(preview, RelativePoint(tabs, Point(1, 1)))
+      assertFalse(tabs.isDropIndexAllowedForTest(afterLastTab, preview))
+      tabs.resetDropOver(preview)
+
+      val keyed = TabInfo(JLabel("keyed")).setObject(TestEditorTabKey(project, file)).apply { setText("keyed") }
+      tabs.addTabSilently(keyed, tabs.tabCount)
+      assertNotNull(tabs.groupFor(keyed))
+      assertEquals(tabs.groupFor(tabs.getTabAt(0))?.key, tabs.groupFor(keyed)?.key)
+    }
+  }
+
+  @Test
   fun `disabled grouping allows every drop position and keeps the default insertion index`(): Unit = timeoutRunBlocking {
     withContext(Dispatchers.EDT) {
       EditorTabGroupingSettings.getInstance().groupByDirectory = false

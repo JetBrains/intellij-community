@@ -13,6 +13,7 @@ import com.intellij.openapi.actionSystem.CommonDataKeys;
 import com.intellij.openapi.actionSystem.CustomizedDataContext;
 import com.intellij.openapi.actionSystem.DataContext;
 import com.intellij.openapi.actionSystem.Presentation;
+import com.intellij.openapi.actionSystem.UiDataProvider;
 import com.intellij.openapi.actionSystem.ex.ActionUtil;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.keymap.KeymapUtil;
@@ -165,7 +166,13 @@ class ActionButton implements ActionListener {
     Presentation presentation = myAction.getTemplatePresentation().clone();
     DataContext parent = DataManager.getInstance().getDataContext(myInplaceButton);
     DataContext dataContext = CustomizedDataContext.withSnapshot(parent, sink -> {
-      sink.set(CommonDataKeys.VIRTUAL_FILE, ObjectUtils.tryCast(myTabInfo.getObject(), VirtualFile.class));
+      Object object = myTabInfo.getObject();
+      if (object instanceof UiDataProvider provider) {
+        sink.uiDataSnapshot(provider);
+      }
+      else {
+        sink.set(CommonDataKeys.VIRTUAL_FILE, ObjectUtils.tryCast(object, VirtualFile.class));
+      }
     });
     return new AnActionEvent(dataContext, presentation, myPlace != null ? myPlace : ActionPlaces.UNKNOWN,
                              ActionUiKind.TOOLBAR, inputEvent, modifiers, ActionManager.getInstance());

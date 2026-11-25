@@ -7,9 +7,11 @@ import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.CommonDataKeys
+import com.intellij.openapi.actionSystem.CustomizedDataContext
 import com.intellij.openapi.actionSystem.DataContext
 import com.intellij.openapi.actionSystem.LangDataKeys
 import com.intellij.openapi.actionSystem.PlatformCoreDataKeys
+import com.intellij.openapi.actionSystem.UiDataProvider
 import com.intellij.openapi.actionSystem.impl.SimpleDataContext
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.fileEditor.FileDocumentManager
@@ -81,8 +83,11 @@ abstract class CopyPathProvider : AnAction() {
     val component = PlatformCoreDataKeys.CONTEXT_COMPONENT.getData(dataContext)
     if (component !is TabLabel) return dataContext
 
-    val file = component.info.`object`
-    if (file !is VirtualFile) return dataContext
+    val tabObject = component.info.`object`
+    if (tabObject is UiDataProvider) {
+      return CustomizedDataContext.withSnapshot(dataContext) { it.uiDataSnapshot(tabObject) }
+    }
+    val file = tabObject as? VirtualFile ?: return dataContext
 
     return SimpleDataContext.builder()
       .setParent(dataContext)
