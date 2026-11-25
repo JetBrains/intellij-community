@@ -49,6 +49,7 @@ import com.intellij.openapi.fileEditor.FileEditorManagerListener
 import com.intellij.openapi.fileEditor.editorTabKey
 import com.intellij.openapi.fileEditor.history.IdeDocumentHistory
 import com.intellij.openapi.fileEditor.impl.tabActions.CloseTab
+import com.intellij.openapi.fileEditor.workspace.impl.EditorTabKeyImpl
 import com.intellij.openapi.options.advanced.AdvancedSettings
 import com.intellij.openapi.util.ActionCallback
 import com.intellij.openapi.util.Disposer
