@@ -10,7 +10,7 @@ import com.intellij.collaboration.ui.setContentPreservingFocus
 import com.intellij.collaboration.ui.setHtmlBody
 import com.intellij.collaboration.ui.setItems
 import com.intellij.openapi.application.EDT
-import com.intellij.openapi.application.UiWithModelAccessImmediate
+import com.intellij.openapi.application.EdtImmediate
 import com.intellij.openapi.application.WriteAction
 import com.intellij.openapi.application.WriteIntentReadAction
 import com.intellij.openapi.editor.Document
@@ -364,7 +364,7 @@ fun Document.bindTextIn(cs: CoroutineScope, textFlow: StateFlow<String>, setter:
       backSyncListener.isActive = true
     }
   }
-  cs.launch(Dispatchers.UiWithModelAccessImmediate + CoroutineName("Text binding for $this")) {
+  cs.launch(Dispatchers.EdtImmediate + CoroutineName("Text binding for $this")) {
     val listenerDisposable = Disposer.newDisposable()
     addDocumentListener(backSyncListener, listenerDisposable)
     try {

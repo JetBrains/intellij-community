@@ -6,7 +6,7 @@ import com.intellij.collaboration.ui.LoadingLabel
 import com.intellij.collaboration.ui.layout.SizeRestrictedSingleComponentLayout
 import com.intellij.collaboration.ui.util.DimensionRestrictions
 import com.intellij.collaboration.ui.util.bindTextIn
-import com.intellij.openapi.application.UiWithModelAccessImmediate
+import com.intellij.openapi.application.EdtImmediate
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.EditorFactory
 import com.intellij.openapi.editor.colors.EditorColorsManager
@@ -74,7 +74,7 @@ object CodeReviewTitleDescriptionComponentFactory {
   fun createTitleEditorIn(project: Project, cs: CoroutineScope, vm: CodeReviewTitleDescriptionViewModel, titlePlaceholder: String): Editor {
     return CodeReviewCreateReviewUIUtil.createTitleEditor(project, titlePlaceholder).apply {
       margins = JBUI.insets(EDITOR_MARGINS, EDITOR_MARGINS, 0, EDITOR_MARGINS)
-      cs.launch(Dispatchers.UiWithModelAccessImmediate, CoroutineStart.ATOMIC) {
+      cs.launch(Dispatchers.EdtImmediate, CoroutineStart.ATOMIC) {
         try {
           document.bindTextIn(this, vm.titleText, vm::setTitle)
           awaitCancellation()
@@ -91,7 +91,7 @@ object CodeReviewTitleDescriptionComponentFactory {
   fun createDescriptionEditorIn(project: Project, cs: CoroutineScope, vm: CodeReviewTitleDescriptionViewModel, descriptionPlaceholder: String): Editor {
     return CodeReviewCreateReviewUIUtil.createDescriptionEditor(project, descriptionPlaceholder).apply {
       margins = JBUI.insets(0, EDITOR_MARGINS)
-      cs.launch(Dispatchers.UiWithModelAccessImmediate, CoroutineStart.ATOMIC) {
+      cs.launch(Dispatchers.EdtImmediate, CoroutineStart.ATOMIC) {
         try {
           document.bindTextIn(this, vm.descriptionText, vm::setDescription)
           awaitCancellation()

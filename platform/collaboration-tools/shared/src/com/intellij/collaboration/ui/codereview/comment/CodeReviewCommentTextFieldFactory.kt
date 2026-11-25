@@ -11,7 +11,7 @@ import com.intellij.collaboration.ui.util.swingAction
 import com.intellij.collaboration.util.exceptionOrNull
 import com.intellij.openapi.actionSystem.PlatformCoreDataKeys
 import com.intellij.openapi.actionSystem.UiDataProvider
-import com.intellij.openapi.application.UiWithModelAccessImmediate
+import com.intellij.openapi.application.EdtImmediate
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.EditorFactory
 import com.intellij.openapi.editor.ex.EditorEx
@@ -59,7 +59,7 @@ object CodeReviewCommentTextFieldFactory {
       asSafely<EditorEx>()?.backgroundColor = fieldBackground
     }
     // editor release sometimes needs model access and has to happen even when cs was canceled
-    cs.launch(start = CoroutineStart.ATOMIC, context = Dispatchers.UiWithModelAccessImmediate) {
+    cs.launch(start = CoroutineStart.ATOMIC, context = Dispatchers.EdtImmediate) {
       try {
         coroutineScope {
           launch {
