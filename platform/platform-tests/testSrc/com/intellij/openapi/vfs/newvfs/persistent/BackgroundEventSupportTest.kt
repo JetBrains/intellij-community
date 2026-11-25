@@ -41,24 +41,17 @@ class BackgroundEventSupportTest {
     val journal = subscribe(disposable)
     val file = VirtualFileManager.getInstance().findFileByNioPath(createTempFile())!!
 
-    val loggedErrors = collectLoggedErrors {
-      edtWriteAction {
-        val events = newEvents(file)
-        val publisher = application.messageBus.syncPublisher(VirtualFileManager.VFS_CHANGES)
-        publisher.before(events)
-        publisher.after(events)
-      }
+    edtWriteAction {
+      val events = newEvents(file)
+      val publisher = application.messageBus.syncPublisher(VirtualFileManager.VFS_CHANGES)
+      publisher.before(events)
+      publisher.after(events)
     }
 
     assertThat(journal).containsExactlyInAnyOrder("bg.before", "edt.before", "edt.after", "bg.after")
     // Every .before entry must be recorded before every .after entry.
     val entries = journal.toList()
     assertThat(entries.indexOfLast { it.endsWith(".before") }).isLessThan(entries.indexOfFirst { it.endsWith(".after") })
-    assertThat(loggedErrors).hasSize(2).allSatisfy { message ->
-      assertThat(message).contains("VirtualFileManager.VFS_CHANGES")
-      assertThat(message).contains("fireEvents")
-      assertThat(message).doesNotContain("VirtualFileManager.VFS_CHANGES_BG")
-    }
   }
 
   @Test
@@ -83,19 +76,16 @@ class BackgroundEventSupportTest {
 
     assertThat(journal).containsExactly("edt.before", "edt.after")
 
-    val loggedErrors = collectLoggedErrors {
-      edtWriteAction {
-        val publisher = application.messageBus.syncPublisher(VirtualFileManager.VFS_CHANGES)
-        publisher.before(events)
-        publisher.after(events)
-      }
+    edtWriteAction {
+      val publisher = application.messageBus.syncPublisher(VirtualFileManager.VFS_CHANGES)
+      publisher.before(events)
+      publisher.after(events)
     }
 
     assertThat(journal).containsExactlyInAnyOrder(
       "edt.before", "edt.after",
       "bg.before", "edt.before", "edt.after", "bg.after",
     )
-    assertThat(loggedErrors).hasSize(2)
   }
 
   @Test
@@ -103,14 +93,12 @@ class BackgroundEventSupportTest {
     val journal = subscribe(disposable)
     val file = VirtualFileManager.getInstance().findFileByNioPath(createTempFile())!!
 
-    val loggedErrors = collectLoggedErrors {
-      repeat(2) {
-        edtWriteAction {
-          val events = newEvents(file)
-          val publisher = application.messageBus.syncPublisher(VirtualFileManager.VFS_CHANGES)
-          publisher.before(events)
-          publisher.after(events)
-        }
+    repeat(2) {
+      edtWriteAction {
+        val events = newEvents(file)
+        val publisher = application.messageBus.syncPublisher(VirtualFileManager.VFS_CHANGES)
+        publisher.before(events)
+        publisher.after(events)
       }
     }
 
@@ -118,7 +106,6 @@ class BackgroundEventSupportTest {
       "bg.before", "edt.before", "edt.after", "bg.after",
       "bg.before", "edt.before", "edt.after", "bg.after",
     )
-    assertThat(loggedErrors).hasSize(4)
   }
 
   @Test

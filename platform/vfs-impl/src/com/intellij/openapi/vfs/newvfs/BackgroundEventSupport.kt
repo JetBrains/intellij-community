@@ -41,7 +41,7 @@ object BackgroundEventSupport {
         if (processedBeforeEvents.contains(events)) {
           return
         }
-        LOG.error(
+        LOG.warn(
           "VirtualFile events must not be published directly to VirtualFileManager.VFS_CHANGES. " +
           "Use VirtualFileManager.fireEvents instead: $events" +
           "Events will be republished to VFS_CHANGES_BG topic to maintain backward compatibility"
@@ -61,7 +61,7 @@ object BackgroundEventSupport {
         if (processedAfterEvents.contains(events)) {
           return
         }
-        LOG.error(
+        LOG.warn(
           "VirtualFile events must not be published directly to VirtualFileManager.VFS_CHANGES. " +
           "Use VirtualFileManager.fireEvents instead: $events"
         )
