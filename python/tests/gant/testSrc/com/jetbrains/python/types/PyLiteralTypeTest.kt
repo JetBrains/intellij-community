@@ -8,7 +8,6 @@ import com.intellij.idea.TestFor
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.util.registry.Registry
-import com.intellij.python.community.testFramework.fixme
 import com.intellij.testFramework.junit5.TestDisposable
 import com.jetbrains.python.codeInsight.controlflow.PyTypeAssertionEvaluator
 import com.jetbrains.python.fixtures.PyCodeInsightTestCase
@@ -16,6 +15,7 @@ import com.jetbrains.python.inspections.PyUnreachableCodeInspection
 import com.jetbrains.python.psi.LanguageLevel
 import com.jetbrains.python.psi.PyFile
 import com.jetbrains.python.psi.types.PyLiteralType
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Nested
@@ -1497,9 +1497,9 @@ class PyLiteralTypeTest : PyCodeInsightTestCase() {
       val instanceForm = PyLiteralType.intLiteral(file, BigInteger.ONE)!!
       val classForm = instanceForm.toClass()
       assertTrue(classForm.isDefinition)
-      fixme<AssertionError>("PY-92769 PyLiteralType.equals ignores isDefinition", "expected: not equal but was: <PyLiteralType: 1>") {
-        assertNotEquals(instanceForm, classForm)
-      }
+      assertNotEquals(instanceForm, classForm)
+      assertEquals(instanceForm, classForm.toInstance())
+      assertEquals(instanceForm.hashCode(), classForm.toInstance().hashCode())
     }
   }
 }
