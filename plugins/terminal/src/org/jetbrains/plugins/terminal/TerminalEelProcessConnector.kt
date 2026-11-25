@@ -58,7 +58,7 @@ class TerminalEelProcessInfo(private val ttyConnector: LocalTerminalTtyConnector
     get() = ttyConnector.eelDescriptor
 
   override val processId: Long
-    get() = ttyConnector.shellEelProcess.eelProcess.pid.value
+    get() = ttyConnector.processHolder.eelProcess.pid.value
 
   override val isWinConPty: Boolean
     get() = ttyConnector.isWinConPty()

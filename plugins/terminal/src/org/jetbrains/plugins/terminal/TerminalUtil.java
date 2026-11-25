@@ -21,7 +21,6 @@ import com.pty4j.windows.winpty.WinPtyProcess;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.jetbrains.plugins.terminal.util.ShellEelProcess;
 import org.jetbrains.plugins.terminal.util.TerminalEelProcessesKt;
 
 import java.io.IOException;
@@ -49,7 +48,7 @@ public final class TerminalUtil {
     var processTtyConnector = ShellTerminalWidget.getProcessTtyConnector(connector);
     if (processTtyConnector == null) return true;
     if (processTtyConnector instanceof LocalTerminalTtyConnector localConnector) {
-      return hasRunningCommands(localConnector.getShellEelProcess());
+      return hasRunningCommands(localConnector.getProcessHolder());
     }
     var javaProcess = processTtyConnector.getProcess();
     var localResult = localProcessHasRunningCommands(javaProcess);
@@ -69,7 +68,7 @@ public final class TerminalUtil {
   @ApiStatus.Internal
   @RequiresReadLockAbsence(generateAssertion = false)
   @RequiresBackgroundThread(generateAssertion = false)
-  public static boolean hasRunningCommands(@NotNull ShellEelProcess shellProcess) throws IllegalStateException {
+  public static boolean hasRunningCommands(@NotNull TerminalProcessHolder shellProcess) throws IllegalStateException {
     var localResult = localProcessHasRunningCommands(shellProcess.getPtyProcess());
     if (localResult != null) return localResult;
     return TerminalEelProcessesKt.hasRunningCommandsBlocking(shellProcess);

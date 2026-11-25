@@ -14,10 +14,8 @@ import com.intellij.platform.eel.EelApi
 import com.intellij.platform.eel.EelDescriptor
 import com.intellij.platform.eel.EelExecApi.EnvironmentVariablesException
 import com.intellij.platform.eel.EelExecApiHelpers
-import com.intellij.platform.eel.EelPathBoundDescriptor
 import com.intellij.platform.eel.EelPosixApi
 import com.intellij.platform.eel.EelPosixProcess
-import com.intellij.platform.eel.EelProcess
 import com.intellij.platform.eel.EelResult.Error
 import com.intellij.platform.eel.EelResult.Ok
 import com.intellij.platform.eel.EelUnavailableException
@@ -32,7 +30,6 @@ import com.intellij.platform.eel.path.EelPathException
 import com.intellij.platform.eel.provider.utils.awaitProcessResult
 import com.intellij.platform.eel.spawnProcess
 import com.intellij.platform.ide.progress.runWithModalProgressBlocking
-import com.intellij.util.asSafely
 import com.intellij.util.concurrency.annotations.RequiresBackgroundThread
 import com.intellij.util.concurrency.annotations.RequiresReadLockAbsence
 import com.intellij.util.io.awaitExit
@@ -42,21 +39,22 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.plugins.terminal.LocalTerminalTtyConnector
+import org.jetbrains.plugins.terminal.TerminalProcessHolder
 import org.jetbrains.plugins.terminal.original
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 @RequiresReadLockAbsence
 @RequiresBackgroundThread(generateAssertion = false /* IJPL-115548 */)
-internal fun hasRunningCommandsBlocking(shellEelProcess: ShellEelProcess): Boolean {
+internal fun hasRunningCommandsBlocking(processHolder: TerminalProcessHolder): Boolean {
   if (EDT.isCurrentThreadEdt()) {
     val project = guessContextProject()
     return runWithModalProgressBlocking(project, "") {
-      hasRunningCommandsCatching(shellEelProcess)
+      hasRunningCommandsCatching(processHolder)
     }
   }
   return runBlockingMaybeCancellable {
-    hasRunningCommandsCatching(shellEelProcess)
+    hasRunningCommandsCatching(processHolder)
   }
 }
 
@@ -75,20 +73,20 @@ private fun guessContextProject(): Project {
   }
 }
 
-private suspend fun hasRunningCommandsCatching(shellEelProcess: ShellEelProcess): Boolean {
+private suspend fun hasRunningCommandsCatching(processHolder: TerminalProcessHolder): Boolean {
   return try {
-    hasRunningCommands(shellEelProcess)
+    hasRunningCommands(processHolder)
   }
   catch (e: IllegalStateException) {
     rethrowControlFlowException(e)
-    LOG.warn("Cannot determine running commands, assuming none ($shellEelProcess)", e)
+    LOG.warn("Cannot determine running commands, assuming none ($processHolder)", e)
     false
   }
   catch (e: EelUnavailableException) {
-    hasRunningCommandsInUnavailableEel(shellEelProcess, e)
+    hasRunningCommandsInUnavailableEel(processHolder, e)
   }
   catch (e: SafeDeferred.FailedDeferred) {
-    hasRunningCommandsInUnavailableEel(shellEelProcess, e.cause as? EelUnavailableException ?: throw e)
+    hasRunningCommandsInUnavailableEel(processHolder, e.cause as? EelUnavailableException ?: throw e)
   }
 }
 
@@ -96,13 +94,13 @@ private suspend fun hasRunningCommandsCatching(shellEelProcess: ShellEelProcess)
  * A communication failure does not prove the shell is dead: a reconnecting Eel may keep it alive.
  * The IJent PTY adapter reports the shell dead once its session is gone, so wait a bit for that.
  */
-private suspend fun hasRunningCommandsInUnavailableEel(shellEelProcess: ShellEelProcess, e: EelUnavailableException): Boolean {
-  val exited = withTimeoutOrNull(1.seconds) { shellEelProcess.ptyProcess.awaitExit() } != null
+private suspend fun hasRunningCommandsInUnavailableEel(processHolder: TerminalProcessHolder, e: EelUnavailableException): Boolean {
+  val exited = withTimeoutOrNull(1.seconds) { processHolder.ptyProcess.awaitExit() } != null
   if (exited) {
-    LOG.info("Cannot determine running commands, the environment is unavailable and the shell has exited, assuming none ($shellEelProcess): ${e.message}")
+    LOG.info("Cannot determine running commands, the environment is unavailable and the shell has exited, assuming none ($processHolder): ${e.message}")
   }
   else {
-    LOG.info("Cannot determine running commands, the environment is unavailable but the shell is alive, assuming some ($shellEelProcess): ${e.message}")
+    LOG.info("Cannot determine running commands, the environment is unavailable but the shell is alive, assuming some ($processHolder): ${e.message}")
   }
   return !exited
 }
@@ -110,20 +108,20 @@ private suspend fun hasRunningCommandsInUnavailableEel(shellEelProcess: ShellEel
 /**
  * Checks if the current process has running commands.
  *
- * @param shellEelProcess The shell process on the remote machine.
+ * @param processHolder The shell process on the remote machine.
  * @return `true` if the process has running commands; otherwise, `false`
  * 
  * @see org.jetbrains.plugins.terminal.TerminalUtil.localProcessHasRunningCommands
  */
 @Throws(IllegalStateException::class)
-private suspend fun hasRunningCommands(shellEelProcess: ShellEelProcess): Boolean {
-  return when (val process = shellEelProcess.eelProcess) {
-    is EelPosixProcess -> hasChildProcesses(process, shellEelProcess.eelApi as EelPosixApi)
+private suspend fun hasRunningCommands(processHolder: TerminalProcessHolder): Boolean {
+  return when (val process = processHolder.eelProcess) {
+    is EelPosixProcess -> hasChildProcesses(process, processHolder.eelApi as EelPosixApi)
     is EelWindowsProcess -> {
       // The local case should have been already covered at this point by
       // `org.jetbrains.plugins.terminal.TerminalUtil.localProcessHasRunningCommands`
       // Let's warn in the case of non-local Windows:
-      LOG.warn("Cannot determine running commands on non-local Windows, assuming none ($shellEelProcess)")
+      LOG.warn("Cannot determine running commands on non-local Windows, assuming none ($processHolder)")
       false
     }
   }
@@ -215,14 +213,6 @@ private suspend fun EelPath.isFile(eelApi: EelApi): Boolean {
   return when (val result = eelApi.fs.stat(this).resolveAndFollow().eelIt()) {
     is Ok -> result.value.type is EelFileInfo.Type.Regular
     is Error -> false
-  }
-}
-
-@ApiStatus.Internal
-class ShellEelProcess(val eelProcess: EelProcess, val eelApi: EelApi, val ptyProcess: Process) {
-  override fun toString(): String {
-    val root = eelApi.descriptor.asSafely<EelPathBoundDescriptor>()?.rootPath?.let { "(root=$it)" }.orEmpty()
-    return "descriptor=${eelApi.descriptor}$root, platform=${eelApi.platform}, process=${ptyProcess::class.java.name})"
   }
 }
 

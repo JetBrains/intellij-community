@@ -30,7 +30,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.jetbrains.plugins.terminal.LocalTtyConnectorClosingException
-import org.jetbrains.plugins.terminal.ShellProcessHolder
+import org.jetbrains.plugins.terminal.TerminalProcessHolder
 import org.jetbrains.plugins.terminal.TerminalUtil
 import org.jetbrains.plugins.terminal.arrangement.ProcessInfoUtil
 import org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentSessionId
@@ -58,7 +58,7 @@ internal class TerminalPersistentSession private constructor(
   val id: TerminalPersistentSessionId,
   private val options: TerminalPersistentSessionStartOptions,
   /** TODO: Use [org.jetbrains.plugins.terminal.TerminalEelProcessConnector] when we get rid of TtyConnector in it? */
-  private val process: ShellProcessHolder,
+  private val process: TerminalProcessHolder,
   isWinConPty: Boolean,
   /** Guarded by [mutex]. The session closes it at the exit of the process. */
   private val mirror: TerminalEmulator,
@@ -155,7 +155,7 @@ internal class TerminalPersistentSession private constructor(
   }
 
   suspend fun hasRunningCommands(): Boolean = withContext(Dispatchers.IO) {
-    process.ptyProcess.isAlive && TerminalUtil.hasRunningCommands(process.shellEelProcess)
+    process.ptyProcess.isAlive && TerminalUtil.hasRunningCommands(process)
   }
 
   suspend fun getCurrentWorkingDirectory(): String? = withContext(Dispatchers.IO) {

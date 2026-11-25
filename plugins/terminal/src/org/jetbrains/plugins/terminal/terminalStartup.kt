@@ -17,9 +17,7 @@ import com.intellij.platform.eel.EelExecWindowsApi
 import com.intellij.platform.eel.EelPlatform
 import com.intellij.platform.eel.EelProcess
 import com.intellij.platform.eel.ExecuteProcessException
-import com.intellij.platform.eel.convertToJVMProcess
 import com.intellij.platform.eel.environmentVariables
-import com.intellij.platform.eel.isPosix
 import com.intellij.platform.eel.path.EelPath
 import com.intellij.platform.eel.path.EelPathException
 import com.intellij.platform.eel.provider.LocalEelDescriptor
@@ -39,7 +37,6 @@ import org.jetbrains.plugins.terminal.startup.ShellExecCommand
 import org.jetbrains.plugins.terminal.startup.ShellExecCommandImpl
 import org.jetbrains.plugins.terminal.startup.TerminalWorkingDirectoryCustomizer
 import org.jetbrains.plugins.terminal.startup.WslShellExecCommand
-import org.jetbrains.plugins.terminal.util.ShellEelProcess
 import org.jetbrains.plugins.terminal.util.ShellNameUtil
 import java.nio.file.Path
 import java.time.Duration
@@ -78,11 +75,11 @@ fun startProcess(
   envs: Map<String, String>,
   workingDirectory: EelPath,
   initialTermSize: TermSize,
-): ShellProcessHolder {
+): TerminalProcessHolder {
   return runBlockingMaybeCancellable {
     val eelApi = eelDescriptor.toEelApi()
     val process = doStartProcess(eelApi, command, envs, workingDirectory, initialTermSize)
-    ShellProcessHolder(process, eelApi)
+    TerminalProcessHolder(process, eelApi)
   }
 }
 
@@ -166,11 +163,11 @@ internal fun startLocalProcess(
   envs: Map<String, String>,
   workingDirectory: String,
   initialTermSize: TermSize,
-): ShellProcessHolder {
+): TerminalProcessHolder {
   return runBlockingMaybeCancellable {
     val eelWorkingDirectory = EelPath.parse(workingDirectory, LocalEelDescriptor)
     val eelProcess = doStartProcess(localEel, command, envs, eelWorkingDirectory, initialTermSize)
-    ShellProcessHolder(eelProcess, localEel)
+    TerminalProcessHolder(eelProcess, localEel)
   }
 }
 
@@ -272,20 +269,6 @@ internal fun getContextualStartWorkingDirectoryBlocking(project: Project): Strin
     }
     null
   }
-}
-
-@ApiStatus.Internal
-class ShellProcessHolder internal constructor(
-  val eelProcess: EelProcess,
-  val eelApi: EelApi,
-) {
-  val isPosix: Boolean get() = eelApi.platform.isPosix
-
-  val ptyProcess: Process = eelProcess.convertToJVMProcess()
-
-  val shellEelProcess: ShellEelProcess = ShellEelProcess(eelProcess, eelApi, ptyProcess)
-
-  val descriptor: EelDescriptor get() = eelApi.descriptor
 }
 
 private val log: Logger = logger<AbstractTerminalRunner<*>>()
