@@ -68,9 +68,6 @@
                  description="Overrides default value ('true' in RemDev mode, 'false' otherwise) for enabling RemDev-native view for local changes.
                  Note that in RemDev mode this setting should be set for both client and backend."/>
 
-    <registryKey key="vcs.merge.conflict.iterative.resolution" defaultValue="true" restartRequired="false"
-                 description="Enable iterative VCS conflict resolution flow"/>
-
     <registryKey key="vcs.diff.preview.scope.navigation.to.group" defaultValue="true" restartRequired="false"
                  description="Scope diff file navigation ('Go to change' popup and file counter) to the current change's group (e.g. changelist or unversioned files). When disabled, navigation spans all changes."/>
 

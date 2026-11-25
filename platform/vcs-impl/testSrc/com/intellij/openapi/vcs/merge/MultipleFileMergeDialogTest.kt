@@ -30,7 +30,6 @@ import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
-import com.intellij.testFramework.junit5.RegistryKey
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.projectFixture
@@ -56,7 +55,6 @@ import kotlin.io.path.writeText
  * A provider that reads "yours" from the working file, such as Perforce, depends on that.
  */
 @TestApplication
-@RegistryKey(key = "vcs.merge.conflict.iterative.resolution", value = "true")
 internal class MultipleFileMergeDialogTest {
   companion object {
     private val projectFixture = projectFixture()

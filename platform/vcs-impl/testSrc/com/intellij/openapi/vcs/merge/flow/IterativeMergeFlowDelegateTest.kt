@@ -5,6 +5,8 @@ import com.intellij.internal.statistic.FUCollectorTestCase
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnActionEvent
+import com.intellij.openapi.actionSystem.Presentation
+import com.intellij.openapi.actionSystem.ex.CustomComponentAction
 import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vcs.VcsBundle
@@ -30,7 +32,10 @@ import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import java.awt.Component
+import java.awt.Container
 import javax.swing.JButton
+import javax.swing.JComponent
 import javax.swing.JRootPane
 import javax.swing.tree.DefaultMutableTreeNode
 
@@ -94,6 +99,54 @@ internal class IterativeMergeFlowDelegateTest {
     button.doClick()
 
     assertEquals(listOf(file), action.performedContext?.selectionHintFiles)
+  }
+
+  @Test
+  @RunMethodInEdt
+  fun resolveActionButtonsFollowProviderOrder(@TestDisposable disposable: Disposable) {
+    ExtensionTestUtil.maskExtensions(MergeResolveActionProvider.EP_NAME,
+                                     listOf(TestProvider(TestResolveAction("Second"), order = 10),
+                                            TestProvider(TestResolveAction("First"), order = -1)),
+                                     disposable)
+    val delegate = createDelegate(disposable, LightVirtualFile("conflicts/sample.txt", "text"))
+
+    val panel = delegate.createCenterPanel()
+
+    val buttons = UIUtil.findComponentsOfType(panel, JButton::class.java).filter { it.text == "First" || it.text == "Second" }
+    assertEquals(listOf("First", "Second"), buttons.map(JButton::getText))
+  }
+
+  @Test
+  @RunMethodInEdt
+  fun disabledResolveActionButtonStaysVisible(@TestDisposable disposable: Disposable) {
+    val action = TestResolveAction("Resolve with Agent", enabled = false)
+    ExtensionTestUtil.maskExtensions(MergeResolveActionProvider.EP_NAME, listOf(TestProvider(action)), disposable)
+    val delegate = createDelegate(disposable, LightVirtualFile("conflicts/sample.txt", "text"))
+
+    val panel = delegate.createCenterPanel()
+
+    val button = UIUtil.findComponentsOfType(panel, JButton::class.java).single { it.text == "Resolve with Agent" }
+    assertTrue(button.isVisible)
+    assertFalse(button.isEnabled)
+  }
+
+  @Test
+  @RunMethodInEdt
+  fun resolveActionCustomComponentIsRenderedAndClickable(@TestDisposable disposable: Disposable) {
+    val action = TestCustomComponentResolveAction("Resolve with Agent")
+    ExtensionTestUtil.maskExtensions(MergeResolveActionProvider.EP_NAME, listOf(TestProvider(action)), disposable)
+    val delegate = createDelegate(disposable, LightVirtualFile("conflicts/sample.txt", "text"))
+
+    val panel = delegate.createCenterPanel()
+    val button = UIUtil.findComponentsOfType(panel, JButton::class.java).single { it.text == "Resolve with Agent" }
+    panel.size = panel.preferredSize
+    layoutRecursively(panel)
+
+    assertTrue(button.isVisible)
+    assertTrue(button.width > 0)
+    assertTrue(button.height > 0)
+    button.doClick()
+    assertTrue(action.performed)
   }
 
   @Test
@@ -172,6 +225,13 @@ internal class IterativeMergeFlowDelegateTest {
     updateTable = {},
   )
 
+  private fun layoutRecursively(component: Component) {
+    component.doLayout()
+    if (component is Container) {
+      component.components.forEach(::layoutRecursively)
+    }
+  }
+
   private fun createTable(): MergeConflictsTreeTable {
     val columns = arrayOf(
       object : ColumnInfo<DefaultMutableTreeNode, Any>("Name") {
@@ -189,10 +249,12 @@ internal class IterativeMergeFlowDelegateTest {
 
   private class TestProvider(
     override val action: DumbAwareAction,
+    override val order: Int = 0,
   ) : MergeResolveActionProvider
 
   private class TestResolveAction(
     text: String,
+    private val enabled: Boolean = true,
     private val visibleWhenSelectionExists: Boolean = false,
   ) : DumbAwareAction(text) {
     var performedContext: MergeResolveActionContext? = null
@@ -204,7 +266,7 @@ internal class IterativeMergeFlowDelegateTest {
       val context = e.getData(MergeResolveActionContext.KEY)
       e.presentation.isVisible = context?.isContextValid() == true &&
                                  (!visibleWhenSelectionExists || context.selectionHintFiles.isNotEmpty())
-      e.presentation.isEnabled = true
+      e.presentation.isEnabled = enabled
     }
 
     override fun actionPerformed(e: AnActionEvent) {
@@ -212,4 +274,33 @@ internal class IterativeMergeFlowDelegateTest {
     }
   }
 
+  private class TestCustomComponentResolveAction(text: String) : DumbAwareAction(text), CustomComponentAction {
+    var performed: Boolean = false
+      private set
+
+    override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.EDT
+
+    override fun update(e: AnActionEvent) {
+      e.presentation.isVisible = e.getData(MergeResolveActionContext.KEY)?.isContextValid() == true
+    }
+
+    override fun createCustomComponent(presentation: Presentation, place: String): JComponent {
+      return JButton().also { button ->
+        button.addActionListener {
+          performed = true
+        }
+      }
+    }
+
+    override fun actionPerformed(e: AnActionEvent) {
+    }
+
+    override fun updateCustomComponent(component: JComponent, presentation: Presentation) {
+      (component as? JButton)?.apply {
+        isVisible = presentation.isVisible
+        text = presentation.text
+        isEnabled = presentation.isEnabled
+      }
+    }
+  }
 }

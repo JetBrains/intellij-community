@@ -15,7 +15,6 @@ import com.intellij.openapi.vcs.merge.MergeResolveActionSupport
 import javax.swing.JButton
 import javax.swing.JComponent
 
-internal const val ONE_SHOT_MERGE_DIALOG_ACTION_PLACE: String = "Merge.OneShotDialog"
 internal const val ITERATIVE_MERGE_DIALOG_ACTION_PLACE: String = "Merge.Dialog.Iterative"
 
 internal class MergeResolveActionComponentController(
