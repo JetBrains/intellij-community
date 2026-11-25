@@ -1141,10 +1141,10 @@ public final class PyUtil {
                                                                      @NotNull TypeEvalContext context) {
     String className;
     if (location instanceof PyReferenceExpression re && isBoundMethodReference(callableType, re, context)) {
-      className = PyNames.TYPES_METHOD_TYPE;
+      className = LanguageLevel.forElement(location).isPython2() ? PyNames.FQN.UNBOUND_METHOD_TYPE : PyNames.FQN.METHOD_TYPE;
     }
     else {
-      className = PyNames.TYPES_FUNCTION_TYPE;
+      className = PyNames.FQN.FUNCTION_TYPE;
     }
     PyCallable callable = callableType.getCallable();
     PyClass cls = callable != null ? PyPsiFacade.getInstance(callable.getProject()).createClassByQName(className, callable) : null;
@@ -1154,29 +1154,41 @@ public final class PyUtil {
   private static boolean isBoundMethodReference(@NotNull PyCallableType callableType,
                                                 @NotNull PyReferenceExpression location,
                                                 @NotNull TypeEvalContext context) {
-    final PyFunction function = as(callableType.getCallable(), PyFunction.class);
-    final boolean isNonStaticMethod = function != null && function.getContainingClass() != null && function.getModifier() != STATICMETHOD;
-    if (isNonStaticMethod) {
-      // In Python 2 unbound methods have __method fake type
-      if (LanguageLevel.forElement(location).isPython2()) {
-        return true;
-      }
-      final PyExpression qualifier;
-      if (location.isQualified()) {
-        qualifier = location.getQualifier();
-      }
-      else {
-        final PyResolveContext resolveContext = PyResolveContext.defaultContext(context);
-        qualifier = ContainerUtil.getLastItem(location.followAssignmentsChain(resolveContext).getQualifiers());
-      }
-      if (qualifier != null) {
-        final PyType qualifierType = context.getType(qualifier);
-        if (PyTypeUtil.toStream(qualifierType).select(PyClassType.class).anyMatch(it -> !it.isDefinition())) {
-          return true;
-        }
-      }
+    // In Python 2 unbound methods have the same class as bound ones
+    if (LanguageLevel.forElement(location).isPython2()) {
+      final PyFunction function = as(callableType.getCallable(), PyFunction.class);
+      return function != null && function.getContainingClass() != null && function.getModifier() != STATICMETHOD;
     }
-    return false;
+    return getBoundMethodReceiver(callableType, location, context) != null;
+  }
+
+  /**
+   * Returns the qualifier through which the method reference {@code location} is bound: an instance of the class of a method,
+   * or the class or an instance of the class of a class method. Returns {@code null} if {@code location} refers to a function,
+   * a static method or a method accessed through its class, or if its qualifier is not of the class of the method.
+   */
+  @ApiStatus.Internal
+  public static @Nullable PyExpression getBoundMethodReceiver(@NotNull PyCallableType callableType,
+                                                              @NotNull PyReferenceExpression location,
+                                                              @NotNull TypeEvalContext context) {
+    final PyFunction function = as(callableType.getCallable(), PyFunction.class);
+    final PyClass containingClass = function != null ? function.getContainingClass() : null;
+    if (containingClass == null) return null;
+    final PyFunction.Modifier modifier = function.getModifier();
+    if (modifier == STATICMETHOD) return null;
+    final PyExpression qualifier;
+    if (location.isQualified()) {
+      qualifier = location.getQualifier();
+    }
+    else {
+      final PyResolveContext resolveContext = PyResolveContext.defaultContext(context);
+      qualifier = ContainerUtil.getLastItem(location.followAssignmentsChain(resolveContext).getQualifiers());
+    }
+    if (qualifier == null) return null;
+    final boolean isBound = PyTypeUtil.toStream(context.getType(qualifier))
+      .select(PyClassType.class)
+      .anyMatch(it -> (modifier == CLASSMETHOD || !it.isDefinition()) && it.getPyClass().isSubclass(containingClass, context));
+    return isBound ? qualifier : null;
   }
 
   public static final class MethodFlags {

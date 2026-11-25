@@ -39,6 +39,7 @@ import com.jetbrains.python.psi.impl.PyBuiltinCache;
 import com.jetbrains.python.psi.impl.PyCallExpressionHelper;
 import com.jetbrains.python.psi.impl.PyEvaluator;
 import com.jetbrains.python.psi.impl.PyPsiUtils;
+import com.jetbrains.python.psi.impl.PyReferenceExpressionImpl;
 import com.jetbrains.python.psi.impl.PyTargetExpressionImpl;
 import com.jetbrains.python.psi.impl.PyTypeProvider;
 import com.jetbrains.python.psi.impl.stubs.PyEnumAttributeStubType;
@@ -60,6 +61,7 @@ import com.jetbrains.python.psi.types.PyTupleType;
 import com.jetbrains.python.psi.types.PyType;
 import com.jetbrains.python.psi.types.PyTypeChecker;
 import com.jetbrains.python.psi.types.PyTypeProviderBase;
+import com.jetbrains.python.psi.types.PyTypeUtil;
 import com.jetbrains.python.psi.types.PyUnionType;
 import com.jetbrains.python.psi.types.TypeEvalContext;
 import com.jetbrains.python.pyi.PyiFile;
@@ -125,7 +127,31 @@ public final class PyStdlibTypeProvider extends PyTypeProviderBase {
       }
       return getEnumMemberValueTypeInClassBody(referenceExpression, context);
     }
+    PyType boundMethodSelfType = getBoundMethodSelfType(referenceExpression, context);
+    if (boundMethodSelfType != null) {
+      return PyReferenceExpressionImpl.narrowQualifiedReferenceType(referenceExpression, context, () -> boundMethodSelfType);
+    }
     return getEnumValueTypeOfStubOverride(referenceExpression, context);
+  }
+
+  /**
+   * The {@code __self__} of a bound method is the object that the method is bound to: the instance of a method,
+   * the class of a class method.
+   */
+  private static @Nullable PyType getBoundMethodSelfType(@NotNull PyReferenceExpression referenceExpression,
+                                                         @NotNull TypeEvalContext context) {
+    if (!DUNDER_SELF.equals(referenceExpression.getReferencedName())) return null;
+    if (!(referenceExpression.getQualifier() instanceof PyReferenceExpression methodReference)) return null;
+    if (!(context.getType(methodReference) instanceof PyCallableType callableType)) return null;
+    PyExpression receiver = PyUtil.getBoundMethodReceiver(callableType, methodReference, context);
+    if (receiver == null) return null;
+    PyType receiverType = context.getType(receiver);
+    if (!(callableType.getCallable() instanceof PyFunction function) || function.getModifier() != PyFunction.Modifier.CLASSMETHOD) {
+      return receiverType;
+    }
+    return PyTypeUtil.toStream(receiverType)
+      .map(type -> type instanceof PyClassType classType && !classType.isDefinition() ? classType.toClass() : type)
+      .collect(PyTypeUtil.toUnion(receiverType));
   }
 
   /**
@@ -242,6 +268,7 @@ public final class PyStdlibTypeProvider extends PyTypeProviderBase {
     return getEnumMemberValueType(enumType.getPyClass(), memberName, context);
   }
 
+  private static final String DUNDER_SELF = "__self__";
   private static final Set<String> ENUM_PROPERTY_DECORATORS = Set.of("enum.property", "types.DynamicClassAttribute");
 
   /**

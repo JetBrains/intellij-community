@@ -68,10 +68,12 @@ import com.jetbrains.python.psi.resolve.RatedResolveResult;
 import com.jetbrains.python.psi.types.PyAnyType;
 import com.jetbrains.python.psi.types.PyCallableArgument;
 import com.jetbrains.python.psi.types.PyCallableType;
+import com.jetbrains.python.psi.types.PyCallableTypeImpl;
 import com.jetbrains.python.psi.types.PyClassLikeType;
 import com.jetbrains.python.psi.types.PyClassType;
 import com.jetbrains.python.psi.types.PyCompositeType;
 import com.jetbrains.python.psi.types.PyDescriptorTypeUtil;
+import com.jetbrains.python.psi.types.PyFunctionTypeImpl;
 import com.jetbrains.python.psi.types.PyImportedModuleType;
 import com.jetbrains.python.psi.types.PyInstantiableType;
 import com.jetbrains.python.psi.types.PyIntersectionType;
@@ -535,6 +537,16 @@ public class PyReferenceExpressionImpl extends PyElementImpl implements PyRefere
     }
     if (isAny(type)) {
       return Ref.create(PyAnyType.getAny());
+    }
+    // A function or a method has the attributes of its runtime class, such as `types.MethodType` for a bound method.
+    // Its resolveMember takes the method reference as the location, which is the qualifier of `anchor`.
+    final PyExpression qualifier = anchor.getQualifier();
+    if ((type instanceof PyFunctionTypeImpl || type instanceof PyCallableTypeImpl) && qualifier != null &&
+        !ContainerUtil.isEmpty(type.resolveMember(attrName, qualifier, AccessDirection.READ, PyResolveContext.defaultContext(context)))) {
+      PyClassType runtimeClass = PyUtil.selectCallableTypeRuntimeClass((PyCallableType)type, qualifier, context);
+      if (runtimeClass != null) {
+        return getTypeOfClassMember(runtimeClass, runtimeClass, attrName, anchor, context, errors);
+      }
     }
     var resolveResults = type.resolveMember(attrName, anchor, AccessDirection.READ, PyResolveContext.defaultContext(context));
     if (ContainerUtil.isEmpty(resolveResults)) {

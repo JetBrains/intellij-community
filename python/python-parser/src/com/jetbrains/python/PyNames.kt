@@ -46,7 +46,9 @@ object PyNames {
     const val NONE_TYPE: String = "types.NoneType"
     const val FUNCTION_TYPE: String = "types.FunctionType"
     const val COROUTINE_TYPE: String = "types.CoroutineType"
-    const val METHOD_TYPE: String = "types.UnboundMethodType"
+    const val METHOD_TYPE: String = "types.MethodType"
+    /** The Python 2 class of bound and unbound methods. */
+    const val UNBOUND_METHOD_TYPE: String = "types.UnboundMethodType"
     const val TEMPLATELIB_TEMPLATE: String = "string.templatelib.Template"
     const val ABC_META: String = "abc.ABCMeta"
     const val ABC: String = "abc.ABC"

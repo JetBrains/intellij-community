@@ -413,6 +413,7 @@ f:com.jetbrains.python.PyNames$FQN
 - sf:TIME:java.lang.String
 - sf:TUPLE:java.lang.String
 - sf:TYPE:java.lang.String
+- sf:UNBOUND_METHOD_TYPE:java.lang.String
 - sf:UNICODE:java.lang.String
 - sf:unqualifyBuiltinName(java.lang.String):java.lang.String
 f:com.jetbrains.python.PyParsingBundle
