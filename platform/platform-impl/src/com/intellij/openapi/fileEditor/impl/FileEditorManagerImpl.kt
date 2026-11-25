@@ -1462,13 +1462,8 @@ open class FileEditorManagerImpl(
       }
     }
     val window = splitters.currentWindow ?: return null
-    if (window.inSplitter()) {
-      val composite = window.siblings().lastOrNull()?.composites()?.firstOrNull { it.file == file }
-      if (composite != null) {
-        // already in right splitter
-        val target = window.siblings().lastOrNull() ?: return null
-        return openFileImpl(window = target, _file = file, entry = null, options = options)
-      }
+    findLastSiblingWithFile(window, file)?.let { sibling ->
+      return openFileImpl(window = sibling, _file = file, entry = null, options = options)
     }
     // propagate the requestFocus for a split view as well
     return window.owner.openInRightSplit(file, options)
@@ -1476,14 +1471,32 @@ open class FileEditorManagerImpl(
   }
 
   /**
+   * Returns the last sibling group of [window] if it contains [file],
+   * or `null` otherwise.
+   *
+   * Used by the right split action to select an already open file
+   * instead of opening it again.
+   *
+   * Only the last group returned by [EditorWindow.siblings] is checked.
+   * With two editor groups, this is the only sibling group.
+   * With multiple sibling groups, [file] may be open in another group
+   * that is not checked.
+   */
+  @RequiresEdt
+  private fun findLastSiblingWithFile(window: EditorWindow, file: VirtualFile): EditorWindow? {
+    return window.siblings().lastOrNull()?.takeIf { sibling -> sibling.composites().any { it.file == file } }
+  }
+
+  /**
    * Opens the [FileEditorSplitCopy] of [file] in the right split and returns the composite of the copy.
    *
-   * Returns `null` if the right split already shows [file], if [file] has no split copy, or if the copy does not open.
+   * Returns `null` if [findLastSiblingWithFile] finds a group that shows [file], if [file] has no split copy,
+   * or if the copy does not open.
    */
   @RequiresEdt
   private fun openSplitCopyInRightSplit(file: VirtualFile, options: FileEditorOpenOptions): FileEditorComposite? {
     val window = splitters.currentWindow ?: return null
-    if (window.inSplitter() && window.siblings().lastOrNull()?.isFileOpen(file) == true) {
+    if (findLastSiblingWithFile(window, file) != null) {
       return null
     }
     return FileEditorSplitCopy.open(project, file) { copy ->

@@ -419,6 +419,64 @@ class ToolWindowEditorTabSplitTest {
       assertThat(file.attachedContent(project)).isSameAs(content)
     }
 
+  @Test
+  fun `the right split selects a tab that the right split group already shows`(): Unit =
+    timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+      val support = registerSupport { createTabContent(displayName = "copy") }
+      val plainFile = LightVirtualFile("plain.txt")
+      manager.openFile(plainFile, window = null, options = FileEditorOpenOptions(requestFocus = true, waitForCompositeOpen = true))
+      val leftWindow = requireNotNull(manager.currentWindow)
+      val content = createTabContent(displayName = "original")
+      val file = createTabFile(project, toolWindowId, content).also { tabFiles += it }
+      manager.openFile(file, FileEditorOpenOptions(
+        requestFocus = true,
+        openMode = FileEditorManagerImpl.OpenMode.RIGHT_SPLIT,
+        waitForCompositeOpen = true,
+      ))
+      val rightWindow = manager.windows.single { it !== leftWindow }
+      assertThat(rightWindow.fileList).containsExactly(file)
+      manager.currentWindow = leftWindow
+
+      val composite = manager.openFile(file, FileEditorOpenOptions(
+        requestFocus = true,
+        openMode = FileEditorManagerImpl.OpenMode.RIGHT_SPLIT,
+        waitForCompositeOpen = true,
+      ))
+
+      assertThat(support.splitRequests).isEmpty()
+      assertThat(manager.windows).containsExactlyInAnyOrder(leftWindow, rightWindow)
+      assertThat(rightWindow.fileList).containsExactly(file)
+      assertThat(composite).isSameAs(rightWindow.getComposite(file))
+    }
+
+  @Test
+  fun `the right split from the right group selects a tab that the left group shows, as for a plain file`(): Unit =
+    timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+      val support = registerSupport { createTabContent(displayName = "copy") }
+      val content = createTabContent(displayName = "original")
+      val (file, leftWindow) = openTab(content)
+      val plainFile = LightVirtualFile("plain.txt")
+      manager.openFile(plainFile, FileEditorOpenOptions(
+        requestFocus = true,
+        openMode = FileEditorManagerImpl.OpenMode.RIGHT_SPLIT,
+        waitForCompositeOpen = true,
+      ))
+      val rightWindow = manager.windows.single { it !== leftWindow }
+      assertThat(rightWindow.fileList).containsExactly(plainFile)
+      manager.currentWindow = rightWindow
+
+      val composite = manager.openFile(file, FileEditorOpenOptions(
+        requestFocus = true,
+        openMode = FileEditorManagerImpl.OpenMode.RIGHT_SPLIT,
+        waitForCompositeOpen = true,
+      ))
+
+      assertThat(support.splitRequests).isEmpty()
+      assertThat(manager.windows).containsExactlyInAnyOrder(leftWindow, rightWindow)
+      assertThat(leftWindow.fileList).containsExactly(file)
+      assertThat(composite).isSameAs(leftWindow.getComposite(file))
+    }
+
   /**
    * Creates the event of a list that names [file], for example Search Everywhere: no editor and no editor window.
    */
