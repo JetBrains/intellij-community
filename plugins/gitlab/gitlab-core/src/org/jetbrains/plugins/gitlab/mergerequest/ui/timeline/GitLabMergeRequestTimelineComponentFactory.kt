@@ -24,6 +24,7 @@ import com.intellij.ide.DataManager
 import com.intellij.openapi.actionSystem.ActionGroup
 import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.ActionPlaces
+import com.intellij.openapi.application.UI
 import com.intellij.openapi.diagnostic.thisLogger
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.NlsSafe
@@ -171,7 +172,7 @@ internal object GitLabMergeRequestTimelineComponentFactory {
     }
     timelineOrErrorPanel.setContent(timelineItemsAndLoadingLabel)
 
-    cs.launch(Dispatchers.Main) {
+    cs.launch(Dispatchers.UI) {
       timelineVm.timelineItems.collect {
         it.fold(
           onSuccess = { items ->

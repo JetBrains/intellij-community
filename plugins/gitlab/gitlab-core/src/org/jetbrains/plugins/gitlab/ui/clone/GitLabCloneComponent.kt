@@ -7,6 +7,7 @@ import com.intellij.collaboration.ui.CollaborationToolsUIUtil
 import com.intellij.collaboration.ui.VerticalListPanel
 import com.intellij.collaboration.ui.util.bindContentIn
 import com.intellij.dvcs.ui.DvcsBundle
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.DialogPanel
 import com.intellij.openapi.ui.ValidationInfo
@@ -36,7 +37,7 @@ internal class GitLabCloneComponent(
   parentCs: CoroutineScope,
   private val vm: GitLabCloneViewModel,
 ) : VcsCloneDialogExtensionComponent() {
-  private val cs: CoroutineScope = parentCs.childScope(javaClass.name, Dispatchers.Main)
+  private val cs: CoroutineScope = parentCs.childScope(javaClass.name, Dispatchers.EDT)
 
   private val wrapper: Wrapper = Wrapper().apply {
     bindContentIn(cs, vm.panelVm) { panelVm ->
