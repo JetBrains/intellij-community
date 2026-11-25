@@ -12,12 +12,5 @@ interface BuildProgressListenerRegistrar {
   companion object {
     @JvmField
     val EP_NAME: ExtensionPointName<BuildProgressListenerRegistrar> = ExtensionPointName("com.intellij.buildProgressListenerRegistrar")
-
-    @JvmStatic
-    fun registerBuildProgressListeners(project: Project, buildProgressObservable: BuildProgressObservable) {
-      for (registrar in EP_NAME.extensionList) {
-        registrar.register(project, buildProgressObservable)
-      }
-    }
   }
 }

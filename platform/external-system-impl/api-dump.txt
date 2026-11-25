@@ -257,13 +257,11 @@ f:com.intellij.openapi.externalSystem.service.execution.ExternalSystemRunConfigu
 - com.intellij.build.BuildProgressListener
 - com.intellij.build.BuildProgressObservable
 - com.intellij.build.ViewManager
-- sf:Companion:com.intellij.openapi.externalSystem.service.execution.ExternalSystemRunConfigurationViewManager$Companion
 - <init>(com.intellij.openapi.project.Project):V
 - addListener(com.intellij.build.BuildProgressListener,com.intellij.openapi.Disposable):V
 - isBuildContentView():Z
 - isConsoleEnabledByDefault():Z
 - onEvent(java.lang.Object,com.intellij.build.events.BuildEvent):V
-f:com.intellij.openapi.externalSystem.service.execution.ExternalSystemRunConfigurationViewManager$Companion
 c:com.intellij.openapi.externalSystem.service.execution.ExternalSystemRunnableState
 - com.intellij.openapi.util.UserDataHolderBase
 - com.intellij.execution.configurations.RunProfileState

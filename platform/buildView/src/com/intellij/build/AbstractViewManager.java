@@ -6,7 +6,6 @@ import com.intellij.build.events.StartBuildEvent;
 import com.intellij.concurrency.ConcurrentCollectionFactory;
 import com.intellij.openapi.Disposable;
 import com.intellij.openapi.application.ApplicationManager;
-import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.util.NlsContexts;
@@ -14,7 +13,6 @@ import com.intellij.openapi.util.Ref;
 import com.intellij.openapi.util.registry.Registry;
 import com.intellij.util.concurrency.SynchronizedClearableLazy;
 import com.intellij.util.containers.ContainerUtil;
-import com.intellij.util.containers.DisposableWrapperList;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -32,7 +30,6 @@ import java.util.concurrent.atomic.AtomicInteger;
  * @author Vladislav.Soroka
  */
 public abstract class AbstractViewManager implements ViewManager, BuildProgressListener, BuildProgressObservable, Disposable {
-  private static final Logger LOG = Logger.getInstance(AbstractViewManager.class);
   private static final AtomicInteger ID_GENERATOR = new AtomicInteger();
 
   protected final Project myProject;
@@ -40,7 +37,7 @@ public abstract class AbstractViewManager implements ViewManager, BuildProgressL
   private final SynchronizedClearableLazy<@Nullable MultipleBuildsView> myBuildsViewValue; // null value is returned after service disposal
   private final Set<MultipleBuildsView> myPinnedViews;
   private final AtomicBoolean isDisposed = new AtomicBoolean(false);
-  private final DisposableWrapperList<BuildProgressListener> myListeners = new DisposableWrapperList<>();
+  private final BuildProgressDispatcher myDispatcher;
   final int myId = ID_GENERATOR.incrementAndGet();
 
   public AbstractViewManager(Project project) {
@@ -64,7 +61,8 @@ public abstract class AbstractViewManager implements ViewManager, BuildProgressL
       return ref.get();
     });
     myPinnedViews = ConcurrentCollectionFactory.createConcurrentSet();
-    BuildProgressListenerRegistrar.registerBuildProgressListeners(project, this);
+    myDispatcher = new BuildProgressDispatcher(project);
+    myDispatcher.addListener(this, this::onEventImpl);
   }
 
   private MultipleBuildsView createMultipleBuildsView() {
@@ -85,7 +83,7 @@ public abstract class AbstractViewManager implements ViewManager, BuildProgressL
   @Override
   @ApiStatus.Experimental
   public void addListener(@NotNull BuildProgressListener listener, @NotNull Disposable disposable) {
-    myListeners.add(listener, disposable);
+    myDispatcher.addListener(disposable, listener);
   }
 
   protected abstract @NotNull @NlsContexts.TabTitle String getViewName();
@@ -95,10 +93,17 @@ public abstract class AbstractViewManager implements ViewManager, BuildProgressL
     return view == null ? Collections.emptyMap() : view.getBuildsMap();
   }
 
+  /**
+   * Reports an event of a build. The threading contract is described in {@link BuildProgressDispatcher}.
+   */
   @Override
   public void onEvent(@NotNull Object buildId, @NotNull BuildEvent event) {
     if (isDisposed.get()) return;
 
+    myDispatcher.notifyBuildEvent(buildId, event);
+  }
+
+  private void onEventImpl(@NotNull Object buildId, @NotNull BuildEvent event) {
     MultipleBuildsView buildsView;
     if (event instanceof StartBuildEvent) {
       configurePinnedContent();
@@ -109,14 +114,6 @@ public abstract class AbstractViewManager implements ViewManager, BuildProgressL
     }
     if (buildsView != null) {
       buildsView.onEvent(buildId, event);
-    }
-
-    for (BuildProgressListener listener : myListeners) {
-      try {
-        listener.onEvent(buildId, event);
-      } catch (Exception e) {
-        LOG.warn(e);
-      }
     }
   }
 
