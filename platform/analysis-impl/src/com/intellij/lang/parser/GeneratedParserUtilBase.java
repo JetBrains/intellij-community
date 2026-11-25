@@ -32,6 +32,7 @@ import com.intellij.util.Function;
 import com.intellij.util.PairProcessor;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.containers.LimitedPool;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
@@ -121,6 +122,18 @@ public class GeneratedParserUtilBase {
   @SuppressWarnings("unused")
   public static boolean eof(PsiBuilder builder, int level) {
     return builder.eof();
+  }
+
+  /**
+   * The external rule {@code <<markSafePoint>>} of a grammar.
+   * It marks the current position as a safe point, see {@link SyntaxTreeBuilder#markSafePoint()}.
+   * The rule always succeeds and consumes no token.
+   */
+  @ApiStatus.Experimental
+  @SuppressWarnings("unused")
+  public static boolean markSafePoint(PsiBuilder builder, int level) {
+    builder.markSafePoint();
+    return true;
   }
 
   public static int current_position_(PsiBuilder builder) {

@@ -101,3 +101,13 @@ interface SyntaxGeneratedParserRuntime {
 fun create_token_set_(vararg tokenTypes: SyntaxElementType): SyntaxElementTypeSet {
   return syntaxElementTypeSetOf(*tokenTypes)
 }
+
+/**
+ * The external rule `<<markSafePoint>>` of a grammar. It marks the current position as a safe point, see [SyntaxTreeBuilder.markSafePoint].
+ * The rule always succeeds and consumes no token.
+ */
+@ApiStatus.Experimental
+fun markSafePoint(runtime: SyntaxGeneratedParserRuntime, level: Int): Boolean {
+  runtime.syntaxBuilder.markSafePoint()
+  return true
+}

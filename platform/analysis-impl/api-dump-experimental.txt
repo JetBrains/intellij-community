@@ -111,6 +111,8 @@ c:com.intellij.codeInsight.template.impl.TemplateImpl
 - a:onProblemsAdded(com.intellij.openapi.project.Project,com.intellij.codeInspection.ex.InspectionToolWrapper,com.intellij.codeInspection.CommonProblemDescriptor[]):V
 *:com.intellij.find.findUsages.TextOccurrenceReference
 - com.intellij.psi.PsiReference
+c:com.intellij.lang.parser.GeneratedParserUtilBase
+- *s:markSafePoint(com.intellij.lang.PsiBuilder,I):Z
 c:com.intellij.openapi.module.impl.scopes.ModulesScope
 - com.intellij.psi.search.GlobalSearchScope
 - com.intellij.psi.search.ActualCodeInsightContextInfo
