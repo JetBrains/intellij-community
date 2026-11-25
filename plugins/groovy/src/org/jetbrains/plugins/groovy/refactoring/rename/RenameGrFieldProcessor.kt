@@ -206,8 +206,8 @@ internal fun replaceWithQualified(refExpr: GrReferenceExpression, qualifiedText:
  */
 @ApiStatus.Internal
 open class ModPlanGrFieldRenameProvider(
-  processorClass: Class<out RenamePsiElementProcessor> = RenameGrFieldProcessor::class.java,
-) : ModPlanGroovyRenameProvider(processorClass) {
+  processor: RenamePsiElementProcessor = RenameGrFieldProcessor(),
+) : ModPlanGroovyRenameProvider(processor) {
   /**
    * The default edits give every reference the new name of the field. [RenameGrFieldProcessor.renameElement] gives each reference its
    * own name, and qualifies a reference that another element takes. The legacy test `RenameTest.propertyWithLocalCollision`:

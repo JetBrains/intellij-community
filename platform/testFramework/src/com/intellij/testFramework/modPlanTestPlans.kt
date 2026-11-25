@@ -29,7 +29,9 @@ internal fun applyAsLegacyTest(ready: ModPlan.AcceptedPlan) {
 /** @return the file and the text of the place where [plan] refuses, for the message of a failed test */
 internal fun placeOf(plan: ModPlan.RefusedPlan): String {
   val location = plan.location ?: return "no place"
-  val range = location.range ?: return "${location.virtualFile.name}, a gone range"
+  // An injected fragment has no virtual file.
+  val fileName = location.containingFile?.name ?: location.virtualFile?.name
+  val range = location.range ?: return "$fileName, a gone range"
   val text = location.containingFile?.text?.let { TextRange.create(range).substring(it) }
-  return "${location.virtualFile.name} $range '$text'"
+  return "$fileName $range '$text'"
 }

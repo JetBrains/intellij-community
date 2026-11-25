@@ -21,15 +21,15 @@ import org.jetbrains.plugins.groovy.GroovyLanguage;
  */
 @ApiStatus.Internal
 public abstract class ModPlanGroovyRenameProvider extends ModPlanJavaRenameProvider {
-  protected ModPlanGroovyRenameProvider(@NotNull Class<? extends RenamePsiElementProcessor> processorClass) {
-    super(processorClass);
+  protected ModPlanGroovyRenameProvider(@NotNull RenamePsiElementProcessor processor) {
+    super(processor);
   }
 
   /** The legacy rename gives {@code subject}, a Groovy element, to the processor of this provider, not to a subclass of it. */
   @Override
   public boolean isOwner(@NotNull SymbolPointer subject) {
     PsiElement element = subject.element();
-    return element != null && isGroovy(element) && RenamePsiElementProcessor.forElement(element).getClass() == processorClass();
+    return element != null && isGroovy(element) && RenamePsiElementProcessor.forElement(element).getClass() == processor().getClass();
   }
 
   static boolean isGroovy(@NotNull PsiElement element) {
@@ -40,7 +40,7 @@ public abstract class ModPlanGroovyRenameProvider extends ModPlanJavaRenameProvi
   @ApiStatus.Internal
   public static final class ModPlanGroovyVariableRenameProvider extends ModPlanGroovyRenameProvider {
     public ModPlanGroovyVariableRenameProvider() {
-      super(RenameJavaVariableProcessor.class);
+      super(new RenameJavaVariableProcessor());
     }
   }
 
@@ -48,7 +48,7 @@ public abstract class ModPlanGroovyRenameProvider extends ModPlanJavaRenameProvi
   @ApiStatus.Internal
   public static final class ModPlanGroovyPlainRenameProvider extends ModPlanBridgeRenameProvider {
     public ModPlanGroovyPlainRenameProvider() {
-      super(RenamePsiElementProcessor.DEFAULT.getClass());
+      super(RenamePsiElementProcessor.DEFAULT);
     }
 
     @Override

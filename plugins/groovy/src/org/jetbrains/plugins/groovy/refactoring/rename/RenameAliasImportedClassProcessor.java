@@ -41,7 +41,7 @@ public final class RenameAliasImportedClassProcessor extends RenameJavaClassProc
   @ApiStatus.Internal
   public static final class ModPlanGrClassRenameProvider extends ModPlanGroovyRenameProvider {
     public ModPlanGrClassRenameProvider() {
-      super(RenameAliasImportedClassProcessor.class);
+      super(new RenameAliasImportedClassProcessor());
     }
   }
 }

@@ -14,15 +14,13 @@ import com.intellij.psi.PsiFile
 import com.intellij.refactoring.modplan.ModPlanEdit
 
 /**
- * The languages that the ModPlan rename supports. The rename of an element of another language is not supported, so the caller takes the
+ * The languages that the ModPlan rename supports, as each plugin states them with [ModPlanRenameSupportedLanguage]. The rename of an element of another language is not supported, so the caller takes the
  * legacy or the headless rename. This holds also for a directory or a file that holds a file of another language, and for a plan that
  * edits such a file. A file with no language, such as an image or an archive, is always supported.
  *
- * It is temporary: remove it when every language has its providers.
+ * It is temporary: remove it together with [ModPlanRenameSupportedLanguage].
  */
 internal object ModPlanRenameLanguages {
-  private val SUPPORTED_LANGUAGE_IDS: Set<String> = setOf("JAVA", "kotlin", "Groovy", "Properties", "SPI", "XML", "TEXT")
-
   /** @return whether [language] is Java or Kotlin, the only languages whose headless processors run on the ModPlan engine */
   fun isJvmLanguage(language: Language): Boolean = language.isKindOf("JAVA") || language.isKindOf("kotlin")
 
@@ -73,5 +71,5 @@ internal object ModPlanRenameLanguages {
     fileType !is LanguageFileType || isSupported(fileType.language)
 
   private fun isSupported(language: Language): Boolean =
-    language === Language.ANY || SUPPORTED_LANGUAGE_IDS.any { language.isKindOf(it) }
+    language === Language.ANY || ModPlanRenameSupportedLanguage.EP_NAME.extensionList.any { language.isKindOf(it.language) }
 }

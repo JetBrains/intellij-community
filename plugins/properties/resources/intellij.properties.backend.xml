@@ -92,6 +92,7 @@
     <refactoring.modPlanRenameProvider
       implementation="com.intellij.lang.properties.refactoring.rename.RenamePropertyProcessor$ModPlanRenamePropertyProvider"/>
     <headlessRenameSupportedLanguage language="Properties"/>
+    <refactoring.modPlanRenameSupportedLanguage language="Properties"/>
     <stubElementTypeHolder class="com.intellij.lang.properties.parsing.PropertiesElementTypes"/>
     <stubIndex implementation="com.intellij.lang.properties.psi.PropertyKeyIndex"/>
     <lang.namesValidator language="Properties" implementationClass="com.intellij.lang.properties.PropertiesNamesValidator"/>

@@ -382,7 +382,7 @@ public class RenameJavaClassProcessor extends RenamePsiElementProcessor {
   @ApiStatus.Internal
   public static final class ModPlanJavaClassRenameProvider extends ModPlanJavaRenameProvider {
     public ModPlanJavaClassRenameProvider() {
-      super(RenameJavaClassProcessor.class);
+      super(new RenameJavaClassProcessor());
     }
   }
 }

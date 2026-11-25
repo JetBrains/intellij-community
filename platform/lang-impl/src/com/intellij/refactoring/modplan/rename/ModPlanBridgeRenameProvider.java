@@ -33,8 +33,8 @@ import java.util.Map;
  * write as the default write: it declares no {@code renameElement} and no {@code getPostRenameCallback}. A processor that differs
  * overrides the methods of this class that hold the difference, or has a provider of its own.
  * <p>
- * The provider owns an element if the legacy rename gives it to a processor of exactly the registered class: a subclass of the processor
- * is another processor, and it is registered on its own.
+ * The provider owns an element if the legacy rename gives it to the processor of this provider: a subclass of the processor is another
+ * processor, and it is registered on its own.
  * <p>
  * <b>Refusals:</b> an element whose metadata writes its name, and a usage whose reference binds to the renamed element after the write,
  * see {@link ModPlanRenameUtil#isRenamedByName}.
@@ -46,46 +46,54 @@ import java.util.Map;
  */
 @ApiStatus.Experimental
 public class ModPlanBridgeRenameProvider extends ModPlanRenameProviderBase {
-  private final @NotNull Class<?> myProcessorClass;
+  private final @NotNull RenamePsiElementProcessor myProcessor;
 
   /**
-   * @param processorClass the class of the legacy processor that this provider runs, see {@link #isOwner}
+   * @param processor an instance of the legacy processor that this provider runs, see {@link #isOwner}
    */
-  protected ModPlanBridgeRenameProvider(@NotNull Class<?> processorClass) {
-    myProcessorClass = processorClass;
+  protected ModPlanBridgeRenameProvider(@NotNull RenamePsiElementProcessor processor) {
+    myProcessor = processor;
   }
 
-  /** The class of the legacy processor that this provider runs. */
+  /** The legacy processor that this provider runs. */
   @ApiStatus.Internal
-  public final @NotNull Class<?> processorClass() {
-    return myProcessorClass;
+  public final @NotNull RenamePsiElementProcessor processor() {
+    return myProcessor;
   }
 
-  /** As {@code substituteElementToRename} of the processor that the legacy rename gives {@code element} to, with no editor. */
+  /**
+   * @return the processor whose methods the hooks of this provider call for {@code element}. A provider gives another processor when
+   * the legacy rename gives the element to that processor.
+   */
+  protected @NotNull RenamePsiElementProcessor processorOf(@NotNull PsiElement element) {
+    return myProcessor;
+  }
+
+  /** As {@code substituteElementToRename} of the processor, with no editor. */
   @Override
   protected @Nullable PsiElement substitute(@NotNull PsiElement element, @NotNull ModPlanOptionValues answers) {
-    return RenamePsiElementProcessor.forElement(element).substituteElementToRename(element, null);
+    return processorOf(element).substituteElementToRename(element, null);
   }
 
-  /** As {@code prepareRenaming} of the processor that the legacy rename gives {@code element} to. */
+  /** As {@code prepareRenaming} of the processor. */
   @Override
   protected void prepareRenaming(@NotNull PsiElement element,
                                  @NotNull String newName,
                                  @NotNull Map<PsiElement, String> renamed,
                                  @NotNull ModPlanOptionValues answers) {
-    RenamePsiElementProcessor.forElement(element).prepareRenaming(element, newName, renamed);
+    processorOf(element).prepareRenaming(element, newName, renamed);
   }
 
   /** @return what searches the usages of {@code element} */
   protected @NotNull RenamePsiElementProcessorCore core(@NotNull PsiElement element) {
-    return RenamePsiElementProcessor.forElement(element);
+    return processorOf(element);
   }
 
-  /** The legacy rename gives {@code subject} to a processor of the class of this provider. */
+  /** The legacy rename gives {@code subject} to the processor of this provider. */
   @Override
   public boolean isOwner(@NotNull SymbolPointer subject) {
     PsiElement element = subject.element();
-    return element != null && RenamePsiElementProcessor.forElement(element).getClass() == myProcessorClass;
+    return element != null && RenamePsiElementProcessor.forElement(element).getClass() == myProcessor.getClass();
   }
 
   /** Refuses an element whose metadata writes its name. */
@@ -106,7 +114,7 @@ public class ModPlanBridgeRenameProvider extends ModPlanRenameProviderBase {
                                                                               @NotNull String newName,
                                                                               @NotNull Map<PsiElement, String> renamed) {
     MultiMap<PsiElement, @DialogMessage String> conflicts = new MultiMap<>();
-    RenamePsiElementProcessor.forElement(element).findExistingNameConflicts(element, newName, conflicts, renamed);
+    processorOf(element).findExistingNameConflicts(element, newName, conflicts, renamed);
     return conflicts;
   }
 
@@ -126,7 +134,7 @@ public class ModPlanBridgeRenameProvider extends ModPlanRenameProviderBase {
   @Override
   public @Nullable ModPlanQuestion.Storage searchStorage(@NotNull SymbolPointer target) {
     PsiElement element = target.element();
-    return element == null ? null : new SearchStorage(target, RenamePsiElementProcessor.forElement(element));
+    return element == null ? null : new SearchStorage(target, processorOf(element));
   }
 
   /** Keeps the search options in the settings that the processor uses for the kind of the element, as the rename dialog does. */

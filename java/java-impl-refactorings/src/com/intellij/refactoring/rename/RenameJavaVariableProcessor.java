@@ -333,7 +333,7 @@ public class RenameJavaVariableProcessor extends RenameJavaMemberProcessor {
   @ApiStatus.Internal
   public static final class ModPlanJavaVariableRenameProvider extends ModPlanJavaRenameProvider {
     public ModPlanJavaVariableRenameProvider() {
-      super(RenameJavaVariableProcessor.class);
+      super(new RenameJavaVariableProcessor());
     }
   }
 }

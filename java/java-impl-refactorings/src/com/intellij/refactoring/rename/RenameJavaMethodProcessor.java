@@ -594,9 +594,14 @@ public class RenameJavaMethodProcessor extends RenameJavaMemberProcessor {
 
   /** The rename on the ModPlan engine of the elements that this processor renames. */
   @ApiStatus.Internal
-  public static final class ModPlanJavaMethodRenameProvider extends ModPlanJavaRenameProvider {
+  public static class ModPlanJavaMethodRenameProvider extends ModPlanJavaRenameProvider {
     public ModPlanJavaMethodRenameProvider() {
-      super(RenameJavaMethodProcessor.class);
+      this(new RenameJavaMethodProcessor());
+    }
+
+    /** @param processor an instance of a subclass of this processor, for the provider of the subclass */
+    protected ModPlanJavaMethodRenameProvider(@NotNull RenameJavaMethodProcessor processor) {
+      super(processor);
     }
 
     @Override

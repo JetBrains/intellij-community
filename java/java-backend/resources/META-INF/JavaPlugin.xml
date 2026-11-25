@@ -656,6 +656,8 @@
       implementation="com.intellij.refactoring.rename.RenameAliasingPomTargetProcessor$ModPlanRenameAliasingPomTargetProvider"/>
     <refactoring.modPlanRenameProvider
       implementation="com.intellij.refactoring.rename.RenamePsiDirectoryProcessor$ModPlanRenamePsiDirectoryProvider"/>
+    <refactoring.modPlanRenameSupportedLanguage language="JAVA"/>
+    <refactoring.modPlanRenameSupportedLanguage language="SPI"/>
     <refactoring.moveInnerHandler language="JAVA" implementationClass="com.intellij.refactoring.move.moveInner.MoveJavaInnerHandler"
                                   id="java"/>
     <refactoring.moveMemberHandler language="JAVA" implementationClass="com.intellij.refactoring.move.moveMembers.MoveJavaMemberHandler"

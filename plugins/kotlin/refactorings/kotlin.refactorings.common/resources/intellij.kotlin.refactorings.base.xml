@@ -140,6 +140,8 @@
 
     <!-- Temporary. See HeadlessRenameSupportedLanguage. Remove it when every language is converted. -->
     <headlessRenameSupportedLanguage language="kotlin"/>
+    <!-- Temporary. See ModPlanRenameSupportedLanguage. Remove it when every language has its providers. -->
+    <refactoring.modPlanRenameSupportedLanguage language="kotlin"/>
 
   </extensions>
 

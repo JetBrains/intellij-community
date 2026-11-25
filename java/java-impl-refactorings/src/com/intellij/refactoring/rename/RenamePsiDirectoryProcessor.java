@@ -135,7 +135,7 @@ public class RenamePsiDirectoryProcessor extends RenamePsiElementProcessor
   @ApiStatus.Internal
   public static final class ModPlanRenamePsiDirectoryProvider extends ModPlanBridgeRenameProvider {
     public ModPlanRenamePsiDirectoryProvider() {
-      super(RenamePsiDirectoryProcessor.class);
+      super(new RenamePsiDirectoryProcessor());
     }
 
     @Override

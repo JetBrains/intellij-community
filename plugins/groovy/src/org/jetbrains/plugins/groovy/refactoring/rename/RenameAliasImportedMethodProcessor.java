@@ -210,11 +210,11 @@ public class RenameAliasImportedMethodProcessor extends RenameJavaMethodProcesso
   public static class ModPlanGrMethodRenameProvider extends ModPlanGroovyRenameProvider {
     @SuppressWarnings("unused")
     public ModPlanGrMethodRenameProvider() {
-      this(RenameAliasImportedMethodProcessor.class);
+      this(new RenameAliasImportedMethodProcessor());
     }
 
-    protected ModPlanGrMethodRenameProvider(@NotNull Class<? extends RenameAliasImportedMethodProcessor> processorClass) {
-      super(processorClass);
+    protected ModPlanGrMethodRenameProvider(@NotNull RenameAliasImportedMethodProcessor processor) {
+      super(processor);
     }
 
     @Override

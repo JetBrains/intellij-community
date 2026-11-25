@@ -61,7 +61,7 @@ public final class GrInlineTransformationElementRenamer extends RenamePsiElement
   @ApiStatus.Internal
   public static final class ModPlanGrInlineTransformationRenameProvider extends ModPlanBridgeRenameProvider {
     public ModPlanGrInlineTransformationRenameProvider() {
-      super(GrInlineTransformationElementRenamer.class);
+      super(new GrInlineTransformationElementRenamer());
     }
 
     /**

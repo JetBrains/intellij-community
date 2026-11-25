@@ -75,19 +75,19 @@ import org.jetbrains.kotlin.resolve.ImportPath
  * `RenamePsiElementProcessor.forElement` gives. An element that the legacy rename gives to a processor of another plugin, such as the one of
  * the Compose resources, has no owner here.
  *
- * @param processor an instance of the legacy processor. The hooks of the bridge call the registered instance; a subclass calls this one
- * where the legacy method asks the user, with the answer of the ModPlan question instead.
+ * @param processor an instance of the legacy processor. The hooks of the bridge call it; a subclass also calls it where the legacy method
+ * asks the user, with the answer of the ModPlan question instead.
  */
 @ApiStatus.Internal
 abstract class ModPlanKotlinRenameProvider<P : RenamePsiElementProcessor>(protected val processor: P) :
-    ModPlanBridgeRenameProvider(processor.javaClass) {
+    ModPlanBridgeRenameProvider(processor) {
     /** @return true if `canProcessElement` of the legacy processor of this provider accepts [element] */
     internal open fun isAcceptedByProcessor(element: PsiElement): Boolean = processor.canProcessElement(element)
 
     /** The legacy rename gives [subject] to the processor. */
     override fun isOwner(subject: SymbolPointer): Boolean {
         val element = subject.element() ?: return false
-        return isAcceptedByProcessor(element) && processorClass().isInstance(RenamePsiElementProcessor.forElement(element))
+        return isAcceptedByProcessor(element) && RenamePsiElementProcessor.forElement(element).javaClass == processor.javaClass
     }
 
     /** The usages in another language, which a [ForeignUsagesRenameProcessor] renames, need the legacy rename. */

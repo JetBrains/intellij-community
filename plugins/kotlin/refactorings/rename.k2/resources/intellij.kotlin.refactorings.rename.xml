@@ -33,6 +33,7 @@
     <refactoring.modPlanRenameProvider implementation="org.jetbrains.kotlin.idea.refactoring.rename.ModPlanKotlinFunctionRenameProvider"/>
     <refactoring.modPlanRenameProvider implementation="org.jetbrains.kotlin.idea.refactoring.rename.ModPlanKotlinPlainRenameProvider"/>
     <refactoring.modPlanRenameProvider implementation="org.jetbrains.kotlin.idea.refactoring.rename.ModPlanKotlinLightOriginRenameProvider"/>
+    <refactoring.modPlanRenameProvider implementation="org.jetbrains.kotlin.idea.refactoring.rename.ModPlanKotlinAwareJavaMethodRenameProvider"/>
     <refactoring.modPlanRenameProvider implementation="org.jetbrains.kotlin.idea.k2.refactoring.rename.ModPlanKotlinAwareJavaGetterRenameProvider"
                                        order="first"/>
   </extensions>

@@ -88,7 +88,7 @@ public class RenamePsiFileProcessor extends RenamePsiElementProcessor {
   @ApiStatus.Internal
   public static final class ModPlanRenamePsiFileProvider extends ModPlanBridgeRenameProvider {
     public ModPlanRenamePsiFileProvider() {
-      super(RenamePsiFileProcessor.class);
+      super(new RenamePsiFileProcessor());
     }
   }
 }

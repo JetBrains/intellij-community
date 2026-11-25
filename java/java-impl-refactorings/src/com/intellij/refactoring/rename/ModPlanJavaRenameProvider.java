@@ -71,16 +71,16 @@ import java.util.Set;
  */
 @ApiStatus.Internal
 public abstract class ModPlanJavaRenameProvider extends ModPlanBridgeRenameProvider {
-  protected ModPlanJavaRenameProvider(@NotNull Class<? extends RenamePsiElementProcessor> processorClass) {
-    super(processorClass);
+  protected ModPlanJavaRenameProvider(@NotNull RenamePsiElementProcessor processor) {
+    super(processor);
   }
 
-  /** The legacy rename gives {@code subject}, a Java element, to the processor of this provider or to a subclass of it. */
+  /** The legacy rename gives {@code subject}, a Java element, to the processor of this provider, not to a subclass of it. */
   @Override
   public boolean isOwner(@NotNull SymbolPointer subject) {
     PsiElement element = subject.element();
     return element != null && element.getLanguage().is(JavaLanguage.INSTANCE) &&
-           processorClass().isInstance(RenamePsiElementProcessor.forElement(element));
+           RenamePsiElementProcessor.forElement(element).getClass() == processor().getClass();
   }
 
   /**
@@ -482,7 +482,7 @@ public abstract class ModPlanJavaRenameProvider extends ModPlanBridgeRenameProvi
   @ApiStatus.Internal
   public static final class ModPlanJavaLabelRenameProvider extends ModPlanJavaRenameProvider {
     public ModPlanJavaLabelRenameProvider() {
-      super(RenamePsiElementProcessor.DEFAULT.getClass());
+      super(RenamePsiElementProcessor.DEFAULT);
     }
 
     @Override

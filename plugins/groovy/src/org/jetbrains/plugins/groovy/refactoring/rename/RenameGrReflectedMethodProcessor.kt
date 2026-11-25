@@ -22,4 +22,4 @@ class RenameGrReflectedMethodProcessor : RenameAliasImportedMethodProcessor() {
  */
 @ApiStatus.Internal
 class ModPlanGrReflectedMethodRenameProvider :
-  RenameAliasImportedMethodProcessor.ModPlanGrMethodRenameProvider(RenameGrReflectedMethodProcessor::class.java)
+  RenameAliasImportedMethodProcessor.ModPlanGrMethodRenameProvider(RenameGrReflectedMethodProcessor())

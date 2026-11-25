@@ -57,7 +57,7 @@ public final class GrLightElementRenamer extends RenamePsiElementProcessor {
   @ApiStatus.Internal
   public static final class ModPlanGrLightElementRenameProvider extends ModPlanBridgeRenameProvider {
     public ModPlanGrLightElementRenameProvider() {
-      super(GrLightElementRenamer.class);
+      super(new GrLightElementRenamer());
     }
 
 

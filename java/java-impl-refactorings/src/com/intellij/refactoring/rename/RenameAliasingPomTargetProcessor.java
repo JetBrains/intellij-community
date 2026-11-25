@@ -85,7 +85,7 @@ public final class RenameAliasingPomTargetProcessor extends RenamePsiElementProc
   @ApiStatus.Internal
   public static final class ModPlanRenameAliasingPomTargetProvider extends ModPlanBridgeRenameProvider {
     public ModPlanRenameAliasingPomTargetProvider() {
-      super(RenameAliasingPomTargetProcessor.class);
+      super(new RenameAliasingPomTargetProcessor());
     }
   }
 }

@@ -508,6 +508,9 @@
                     interface="com.intellij.refactoring.modplan.rename.ModPlanRenameProvider" dynamic="true"/>
     <extensionPoint qualifiedName="com.intellij.refactoring.modPlanMoveProvider"
                     interface="com.intellij.refactoring.modplan.move.ModPlanMoveProvider" dynamic="true"/>
+    <!-- Temporary. See ModPlanRenameSupportedLanguage. Remove it when every language has its providers. -->
+    <extensionPoint qualifiedName="com.intellij.refactoring.modPlanRenameSupportedLanguage"
+                    beanClass="com.intellij.refactoring.modplan.rename.ModPlanRenameSupportedLanguage" dynamic="true"/>
     <extensionPoint qualifiedName="com.intellij.moveFileHandler" interface="com.intellij.refactoring.move.moveFilesOrDirectories.MoveFileHandler" dynamic="true"/>
     <extensionPoint qualifiedName="com.intellij.rename.symbolRenameTargetFactory" dynamic="true"
                     interface="com.intellij.refactoring.rename.symbol.SymbolRenameTargetFactory"/>
@@ -1546,6 +1549,7 @@
                                        id="modPlanHeadlessRename" order="last"/>
     <refactoring.modPlanMoveProvider implementation="com.intellij.refactoring.modplan.move.impl.ModPlanFileMoveProvider"
                                      id="modPlanFileMove" order="last"/>
+    <refactoring.modPlanRenameSupportedLanguage language="TEXT"/>
     <applicationService serviceInterface="com.intellij.refactoring.modplan.impl.ModPlanFlowUi"
                         serviceImplementation="com.intellij.refactoring.modplan.impl.ModPlanDialogFlowUi"
                         testServiceImplementation="com.intellij.refactoring.modplan.impl.ModPlanTestFlowUi"/>

@@ -66,7 +66,7 @@ public final class RenameGroovyScriptProcessor extends RenamePsiFileProcessor {
   @ApiStatus.Internal
   public static final class ModPlanGroovyScriptRenameProvider extends ModPlanBridgeRenameProvider {
     public ModPlanGroovyScriptRenameProvider() {
-      super(RenameGroovyScriptProcessor.class);
+      super(new RenameGroovyScriptProcessor());
     }
   }
 }

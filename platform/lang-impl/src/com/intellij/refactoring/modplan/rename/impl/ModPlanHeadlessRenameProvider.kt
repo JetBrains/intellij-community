@@ -37,7 +37,7 @@ import java.lang.reflect.Method
  * the files has, as else its elements lose the ModPlan rename.
  */
 @ApiStatus.Internal
-class ModPlanHeadlessRenameProvider : ModPlanBridgeRenameProvider(RenamePsiElementProcessor.DEFAULT.javaClass) {
+class ModPlanHeadlessRenameProvider : ModPlanBridgeRenameProvider(RenamePsiElementProcessor.DEFAULT) {
   override fun isOwner(subject: SymbolPointer): Boolean {
     val element = subject.element() ?: return false
     if (!isHeadlessRenameSupported(element.language)) return false

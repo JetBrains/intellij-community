@@ -66,7 +66,7 @@ public final class RenameGroovyPropertyProcessor extends RenamePsiElementProcess
   @ApiStatus.Internal
   public static final class ModPlanGroovyPropertyRenameProvider extends ModPlanBridgeRenameProvider {
     public ModPlanGroovyPropertyRenameProvider() {
-      super(RenameGroovyPropertyProcessor.class);
+      super(new RenameGroovyPropertyProcessor());
     }
 
     /**
