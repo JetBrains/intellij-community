@@ -23,6 +23,7 @@ import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.LoggedErrorProcessor
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.common.waitUntil
+import com.intellij.testFramework.junit5.RegistryKey
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.moduleFixture
 import com.intellij.testFramework.junit5.fixture.projectFixture
@@ -330,6 +331,20 @@ internal class VersionedCachedValuesTest {
     assertComputedInBackground(provider.computations, expectedComputations = 2) {
       StubBuildCachedValuesManager.getCachedValueStubBuildOptimizedMaybeCompute(psiClass, stubBuildProvider)
     }
+  }
+
+  @Test
+  @RegistryKey(key = "psi.versioning.cached.value.computation.delay.ms", value = "500")
+  fun `background computation of a refused cached value waits for the configured delay`() = timeoutRunBlocking {
+    val provider = CountingProvider(tracker)
+    val psiClass = smallClass()
+    val getter = { PsiVersioningService.Caches.getCachedValueMaybeCompute(psiClass, provider) }
+    val start = System.nanoTime()
+    Assertions.assertEquals(Refused, inFrozenPsiVersion(getter))
+    awaitStoredValues(listOf(getter))
+    val elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start)
+    Assertions.assertTrue(elapsedMs >= 500, "The background computation must wait for the delay, but the value was stored after $elapsedMs ms")
+    Assertions.assertEquals(1, provider.computations.get())
   }
 
   @Test

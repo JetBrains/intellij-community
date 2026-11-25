@@ -12,6 +12,7 @@ import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.UserDataHolder
+import com.intellij.openapi.util.registry.RegistryManager
 import com.intellij.psi.PsiElement
 import com.intellij.psi.impl.source.tree.CompositePsiElement
 import com.intellij.psi.impl.source.tree.LeafPsiElement
@@ -29,13 +30,19 @@ import com.intellij.psi.util.PsiVersioningService.Caches.CountedRejections
 import com.intellij.util.CachedValueBase
 import com.intellij.util.asSafely
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.function.Supplier
 import kotlin.coroutines.CoroutineContext
+import kotlin.time.Duration.Companion.milliseconds
 
 internal class PsiVersioningServiceImpl(private val coroutineScope: CoroutineScope) : PsiVersioningService {
+
+  private companion object {
+    private const val COMPUTATION_DELAY_REGISTRY_KEY = "psi.versioning.cached.value.computation.delay.ms"
+  }
 
   /**
    * The cached values that a background read action computes now.
@@ -271,6 +278,7 @@ internal class PsiVersioningServiceImpl(private val coroutineScope: CoroutineSco
    * Runs [computation] in a background read action, so that the next access in a versioned environment can find the value.
    * It does nothing when the same cached value is already scheduled.
    * It skips [computation] when [dataHolder] is a PSI element that became invalid.
+   * The registry key [COMPUTATION_DELAY_REGISTRY_KEY] sets a synthetic delay in milliseconds before the read action.
    */
   private fun scheduleComputation(dataHolder: UserDataHolder, key: Key<*>, computation: () -> Unit) {
     val scheduled = ScheduledComputation(dataHolder, key)
@@ -278,6 +286,10 @@ internal class PsiVersioningServiceImpl(private val coroutineScope: CoroutineSco
       return
     }
     val job = coroutineScope.launch {
+      val delayMs = RegistryManager.getInstanceAsync().intValue(COMPUTATION_DELAY_REGISTRY_KEY, 0)
+      if (delayMs > 0) {
+        delay(delayMs.milliseconds)
+      }
       readAction {
         if (dataHolder !is PsiElement || dataHolder.isValid) {
           computation()
