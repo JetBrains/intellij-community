@@ -25,7 +25,8 @@ import kotlinx.serialization.Serializable
 import org.jetbrains.annotations.ApiStatus
 
 /**
- * The order of the recent files of all members. A member gives its own order when it registers.
+ * The order of the recent files of all members. This order is the source of truth. A join adds the other files of the
+ * member at the oldest end.
  *
  * The list is oldest first, as the entries of [EditorHistoryManager]. The order holds no editor state.
  * A record of a member that is not registered keeps only the key of its project and the URL of its file.
@@ -71,31 +72,23 @@ class WorkspaceEditorHistory(private val workspace: Workspace, coroutineScope: C
   }
 
   /**
-   * Joins the order of [project]. A saved record keeps its position, a new file goes to the oldest end.
-   * The trim of the join removes the other records first, so a member that joins a full order keeps its new files.
+   * Joins the order of [project]. Each saved record of [project] keeps its position.
    *
-   * [order] is the order of the project, oldest first. A saved record of [project] with a file that is not in [order] leaves.
+   * [seed] is the order of the project, oldest first. A file of [seed] with no record goes to the oldest end, so the trim
+   * of the join removes these files first. A file that the order dropped thus stays dropped, and no saved record leaves.
    */
-  fun register(project: Project, order: List<VirtualFile>) {
+  @Synchronized
+  fun register(project: Project, seed: List<VirtualFile>) {
     val key = keyOf(project)
-    val files = order.associateByTo(LinkedHashMap()) { it.url }
-    val iterator = records.iterator()
-    while (iterator.hasNext()) {
-      val record = iterator.next()
-      if (record.key != key || (record.project != null && record.project !== project)) {
-        continue
-      }
-      if (files.remove(record.pointer.url) != null) {
+    for (record in records) {
+      if (record.key == key && (record.project == null || record.project === project)) {
         record.project = project
       }
-      else {
-        iterator.remove()
-        Disposer.dispose(record.disposable)
-      }
     }
-    val added = files.values.map { file -> newRecord(key, file, project) }
+    val urls = records.filter { it.project === project }.mapTo(HashSet()) { it.pointer.url }
+    val added = seed.filter { urls.add(it.url) }.map { file -> newRecord(key, file, project) }
     records.addAll(0, added)
-    trim(keep = added.toSet())
+    trim()
   }
 
   /**
@@ -206,23 +199,10 @@ class WorkspaceEditorHistory(private val workspace: Workspace, coroutineScope: C
 
   /**
    * Keeps at most `recentFilesLimit + 1` records over all members. The oldest leave. No editor state changes.
-   * The records in [keep] leave only when no other record is left to remove.
    */
   @Synchronized
-  private fun trim(keep: Set<Record> = emptySet()) {
+  private fun trim() {
     val limit = UISettings.getInstance().recentFilesLimit + 1
-    var excess = records.size - limit
-    if (excess > 0 && keep.isNotEmpty()) {
-      val iterator = records.iterator()
-      while (excess > 0 && iterator.hasNext()) {
-        val record = iterator.next()
-        if (record !in keep) {
-          iterator.remove()
-          Disposer.dispose(record.disposable)
-          excess--
-        }
-      }
-    }
     while (records.size > limit) {
       Disposer.dispose(records.removeAt(0).disposable)
     }

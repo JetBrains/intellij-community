@@ -93,7 +93,7 @@ internal class WorkspaceEditorHistoryTest {
   }
 
   @Test
-  fun `a member that joins a full order keeps its new files`() {
+  fun `a member that joins a full order gets no record of its files`() {
     val (a1, a2, b1) = files("a1", "a2", "b1")
     val settings = UISettings.getInstance()
     val limit = settings.recentFilesLimit
@@ -105,12 +105,48 @@ internal class WorkspaceEditorHistoryTest {
 
       history.register(projectB, listOf(b1))
 
-      assertThat(history.entries().map { it.file }).containsExactly(b1, a2)
-      assertThat(history.fileList(projectB)).containsExactly(b1)
+      assertThat(history.entries().map { it.file }).containsExactly(a1, a2)
+      assertThat(history.fileList(projectB)).isEmpty()
     }
     finally {
       settings.recentFilesLimit = limit
     }
+  }
+
+  @Test
+  fun `a member that joins again does not bring back a file that the order dropped`() {
+    val (a1, a2, b1, b2) = files("a1", "a2", "b1", "b2")
+    val settings = UISettings.getInstance()
+    val limit = settings.recentFilesLimit
+    try {
+      settings.recentFilesLimit = 1
+      history.register(projectA, emptyList())
+      history.register(projectB, emptyList())
+      history.moveToTop(projectA, a1)
+      history.moveToTop(projectA, a2)
+      history.moveToTop(projectB, b1)
+      history.moveToTop(projectB, b2)
+
+      history.loadState(history.getState())
+      history.register(projectA, listOf(a1, a2))
+      history.register(projectB, listOf(b1, b2))
+
+      assertThat(history.entries().map { it.file }).containsExactly(b1, b2)
+      assertThat(history.fileList(projectA)).isEmpty()
+    }
+    finally {
+      settings.recentFilesLimit = limit
+    }
+  }
+
+  @Test
+  fun `a saved record stays when the member has no local entry`() {
+    val (b1) = files("b1")
+    history.loadState(WorkspaceEditorHistory.State(listOf(WorkspaceEditorHistory.Item(project = keyOfB(), url = b1.url))))
+
+    history.register(projectB, emptyList())
+
+    assertThat(history.fileList(projectB)).containsExactly(b1)
   }
 
   @Test

@@ -13,6 +13,7 @@ import com.intellij.openapi.components.Storage
 import com.intellij.openapi.components.StoragePathMacros
 import com.intellij.openapi.components.service
 import com.intellij.openapi.components.serviceAsync
+import com.intellij.openapi.components.serviceIfCreated
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.extensions.ExtensionPointListener
 import com.intellij.openapi.extensions.PluginDescriptor
@@ -33,21 +34,32 @@ import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.openapi.vfs.pointers.VirtualFilePointerManager
+import com.intellij.openapi.workspace.workspace
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.util.PlatformUtils
 import com.intellij.util.SlowOperations
 import com.intellij.util.concurrency.ThreadingAssertions
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.launch
 import org.jdom.Element
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.VisibleForTesting
 
 @Service(Service.Level.PROJECT)
 @State(name = "editorHistoryManager", storages = [Storage(StoragePathMacros.PRODUCT_WORKSPACE_FILE)], getStateRequiresEdt = true)
-class EditorHistoryManager internal constructor(private val project: Project) : PersistentStateComponent<Element?>, Disposable {
+class EditorHistoryManager internal constructor(
+  private val project: Project,
+  private val coroutineScope: CoroutineScope,
+) : PersistentStateComponent<Element?>, Disposable {
   /**
    * State corresponding to the most recent file is the last
    */
   private val entries = ArrayList<HistoryEntry>()
+
+  /** The order of the workspace while this project is registered in it. */
+  @Volatile
+  private var workspaceOrder: WorkspaceEditorHistory? = null
 
   init {
     val connection = project.messageBus.simpleConnect()
@@ -93,6 +105,43 @@ class EditorHistoryManager internal constructor(private val project: Project) : 
       getInstanceAsync(project)
     }
   }
+
+  /** Starts the registration in the workspace order after the store loaded the entries, so that a saved record keeps its position. */
+  override fun initializeComponent() {
+    coroutineScope.launch { registerInWorkspace() }
+  }
+
+  /** Registers in the workspace order, and unregisters when the scope of this manager ends. */
+  private suspend fun registerInWorkspace() {
+    val workspace = try {
+      project.workspace
+    }
+    catch (_: IllegalStateException) {
+      return // no workspace in this environment, the manager keeps its own order
+    }
+    var order: WorkspaceEditorHistory? = null
+    try {
+      order = workspace.serviceAsync<WorkspaceEditorHistory>()
+      registerIn(order)
+      awaitCancellation()
+    }
+    finally {
+      synchronized(this) {
+        workspaceOrder = null
+      }
+      if (!workspace.isDisposed) {
+        (order ?: workspace.serviceIfCreated<WorkspaceEditorHistory>())?.unregister(project)
+      }
+    }
+  }
+
+  private fun registerIn(order: WorkspaceEditorHistory): Unit = synchronized(this) {
+    order.register(project, localOrder())
+    workspaceOrder = order
+  }
+
+  /** The files of the local entries, oldest first. */
+  private fun localOrder(): List<VirtualFile> = entries.mapNotNull { it.file }
 
   @Synchronized
   private fun removeEntry(entry: HistoryEntry) {
@@ -167,7 +216,10 @@ class EditorHistoryManager internal constructor(private val project: Project) : 
     }
 
     getEntry(file)?.let {
-      moveOnTop(it)
+      synchronized(this) {
+        moveOnTop(it)
+        workspaceOrder?.moveToTop(project, file)
+      }
       return
     }
 
@@ -191,6 +243,7 @@ class EditorHistoryManager internal constructor(private val project: Project) : 
     )
     synchronized(this) {
       entries.add(entry)
+      workspaceOrder?.moveToTop(project, file)
       trimToSize()
     }
   }
@@ -266,7 +319,10 @@ class EditorHistoryManager internal constructor(private val project: Project) : 
     if (selectedEditorWithProvider != null) {
       entry.selectedProvider = selectedEditorWithProvider.provider
       if (changeEntryOrderOnly) {
-        moveOnTop(entry)
+        synchronized(this) {
+          moveOnTop(entry)
+          workspaceOrder?.moveToTop(project, file)
+        }
       }
     }
     if (preview) {
@@ -279,7 +335,7 @@ class EditorHistoryManager internal constructor(private val project: Project) : 
    */
   @get:Synchronized
   val files: Array<VirtualFile>
-    get() = VfsUtilCore.toVirtualFileArray(entries.mapNotNullTo(ArrayList(entries.size)) { it.file })
+    get() = VfsUtilCore.toVirtualFileArray(fileList)
 
   /**
    * For internal or test-only usage.
@@ -287,6 +343,13 @@ class EditorHistoryManager internal constructor(private val project: Project) : 
   @VisibleForTesting
   @Synchronized
   fun removeAllFiles() {
+    clearEntries()
+    workspaceOrder?.removeAll(project)
+  }
+
+  /** Destroys the local entries. The workspace order does not change. */
+  @Synchronized
+  private fun clearEntries() {
     for (entry in entries) {
       entry.destroy()
     }
@@ -294,14 +357,15 @@ class EditorHistoryManager internal constructor(private val project: Project) : 
   }
 
   /**
-   * @return a list of valid files that are in the history, the oldest first.
+   * @return a list of valid files that are in the history of this project, the oldest first,
+   * from the workspace order when registered.
    */
   @get:Synchronized
   val fileList: List<VirtualFile>
-    get() = entries.mapNotNull { it.file }
+    get() = workspaceOrder?.fileList(project) ?: localOrder()
 
   @Synchronized
-  fun hasBeenOpen(f: VirtualFile): Boolean = entries.any { f == it.file }
+  fun hasBeenOpen(f: VirtualFile): Boolean = workspaceOrder?.hasBeenOpen(project, f) ?: entries.any { f == it.file }
 
   /**
    * Removes specified `file` from history. The method does
@@ -313,6 +377,7 @@ class EditorHistoryManager internal constructor(private val project: Project) : 
   @Synchronized
   fun removeFile(file: VirtualFile) {
     getEntry(file)?.let { removeEntry(it) }
+    workspaceOrder?.remove(project, file)
   }
 
   fun getState(file: VirtualFile, provider: FileEditorProvider): FileEditorState? = getEntry(file)?.getState(provider)
@@ -325,18 +390,33 @@ class EditorHistoryManager internal constructor(private val project: Project) : 
   /**
    * If total number of files in history more than `UISettings.RECENT_FILES_LIMIT`
    * then removes the oldest ones to fit the history to new size.
+   * Keeps the editor state of each open file, also above the limit.
    */
   @Synchronized
   private fun trimToSize() {
     val limit = UISettings.getInstance().recentFilesLimit + 1
-    while (entries.size > limit) {
-      entries.removeAt(0).destroy()
+    if (entries.size <= limit) {
+      return
+    }
+    val fileEditorManager = project.serviceIfCreated<FileEditorManager>()
+    val iterator = entries.iterator()
+    var size = entries.size
+    while (size > limit && iterator.hasNext()) {
+      val entry = iterator.next()
+      val file = entry.file
+      if (file != null && fileEditorManager != null && fileEditorManager.isFileOpen(file)) {
+        continue
+      }
+      iterator.remove()
+      entry.destroy()
+      size--
     }
   }
 
   override fun loadState(state: Element) {
     // each HistoryEntry contains disposable that must be disposed to dispose a corresponding virtual file pointer
-    removeAllFiles()
+    // the load keeps the workspace order, the registration below gives it the loaded order
+    clearEntries()
 
     // backward compatibility - previous entry maybe duplicated
     val fileToElement = LinkedHashMap<String, Element>()
@@ -368,6 +448,7 @@ class EditorHistoryManager internal constructor(private val project: Project) : 
     }
     synchronized(this) {
       entries.addAll(list)
+      workspaceOrder?.register(project, localOrder())
     }
   }
 
@@ -397,7 +478,8 @@ class EditorHistoryManager internal constructor(private val project: Project) : 
 
   @Synchronized
   override fun dispose() {
-    removeAllFiles()
+    // the records of this project stay in the workspace order for the next registration
+    clearEntries()
   }
 
   /**
