@@ -17,6 +17,7 @@ import com.intellij.collaboration.ui.codereview.editor.renderInlays
 import com.intellij.collaboration.util.HashingUtil
 import com.intellij.collaboration.util.getOrNull
 import com.intellij.openapi.actionSystem.ActionManager
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.EdtImmediate
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
@@ -72,7 +73,7 @@ internal class GHPRReviewInEditorController(private val project: Project, privat
       EditorUtil.disposeWithEditor(editor, it)
     }
 
-    cs.launchNow(Dispatchers.Main) {
+    cs.launchNow(Dispatchers.EDT) {
       val settings = project.serviceAsync<GithubPullRequestsProjectUISettings>()
       project.serviceAsync<GHPRProjectViewModel>().connectedProjectVm
         .flatMapLatest { projectVm ->
