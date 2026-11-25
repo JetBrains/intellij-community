@@ -35,17 +35,11 @@ public abstract class TextComponentEditorAction extends EditorAction {
   protected TextComponentEditorAction(@NotNull EditorActionHandler defaultHandler, boolean allowSpeedSearch) {
     super(defaultHandler);
     this.allowSpeedSearch = allowSpeedSearch;
-    ensureHandlerChainIsLoaded();
   }
 
   @Override
   public synchronized void setInjectedContext(boolean worksInInjected) {
     throw new UnsupportedOperationException("TextComponentEditorAction is updated on EDT only and must not work in injected context");
-  }
-
-  private void ensureHandlerChainIsLoaded() {
-    //noinspection ResultOfMethodCallIgnored
-    getHandler().runForAllCarets(); // triggers DynamicEditorActionHandler.getHandlerChain
   }
 
   @Override

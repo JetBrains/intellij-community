@@ -4,8 +4,10 @@ package com.intellij.openapi.editor.impl.warmup
 import com.intellij.codeInsight.daemon.DaemonBundle
 import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.lang.LangBundle
+import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.editor.EditorBundle
+import com.intellij.openapi.editor.actionSystem.EditorActionHandlerBean
 import com.intellij.openapi.editor.event.EditorFactoryListener
 import com.intellij.openapi.editor.markup.InspectionWidgetActionProvider
 import com.intellij.openapi.extensions.ExtensionPointName
@@ -25,6 +27,9 @@ private const val EDITOR_CLASSES_PATH = "com/intellij/openapi/editor/impl/warmup
 private val INSPECTION_WIDGET_ACTION_PROVIDER_EP =
   ExtensionPointName<InspectionWidgetActionProvider>("com.intellij.iw.actionProvider")
 
+private val EDITOR_ACTION_HANDLER_EP =
+  ExtensionPointName<EditorActionHandlerBean>("com.intellij.editorActionHandler")
+
 /**
  * The warm-up class list of the editor implementation.
  * [com.intellij.ide.startup.impl.preloadStartupUiClasses] also loads it, so the startup UI list leaves these classes out.
@@ -35,6 +40,7 @@ internal val EDITOR_CLASSES: WarmUpClassList by lazy {
 
 /**
  * Loads the classes and the bundles that the EDT otherwise loads when it creates the first editor.
+ * It also loads the editor action handler classes, which the first key event in the editor otherwise loads.
  * The initialize section runs first and alone, because the EDT initializes the same classes when it creates an editor,
  * and a second initialization order can reach a class initialization deadlock.
  * The other steps only load classes or read files, so they run in parallel.
@@ -48,6 +54,11 @@ internal suspend fun warmUpEditorClasses(listenerPoint: ExtensionPointName<Edito
     launch { warmUpInspectionWidgetBundles() }
     launch { warmUpExtensionClasses(listenerPoint, "editor factory listener") }
     launch { warmUpExtensionClasses(INSPECTION_WIDGET_ACTION_PROVIDER_EP, "inspection widget action provider") }
+    launch {
+      warmUpClassesReferencedByBeans(EDITOR_ACTION_HANDLER_EP, "editor action handler") { bean ->
+        bean.implementationClass
+      }
+    }
   }
 }
 
@@ -80,6 +91,29 @@ private suspend fun <T : Any> warmUpExtensionClasses(extensionPoint: ExtensionPo
     catch (e: Throwable) {
       rethrowControlFlowException(e)
       LOG.warn("Cannot prepare $extensionKind class: ${extension.implementationClassName}", e)
+    }
+  }
+}
+
+/**
+ * Loads the classes that the beans of [extensionPoint] name, through the class loaders of their plugins.
+ * [className] reads the class name from a bean.
+ */
+private suspend inline fun <T : Any> warmUpClassesReferencedByBeans(
+  extensionPoint: ExtensionPointName<T>,
+  classKind: String,
+  crossinline className: (T) -> String?,
+) {
+  val application = ApplicationManager.getApplication()
+  for (extension in extensionPoint.filterableLazySequence()) {
+    currentCoroutineContext().ensureActive()
+    val name = extension.instance?.let(className) ?: continue
+    try {
+      application.loadClass<Any>(name, extension.pluginDescriptor).declaredConstructors
+    }
+    catch (e: Throwable) {
+      rethrowControlFlowException(e)
+      LOG.warn("Cannot prepare $classKind class: $name", e)
     }
   }
 }
