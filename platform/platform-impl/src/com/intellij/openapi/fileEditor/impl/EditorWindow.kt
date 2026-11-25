@@ -208,7 +208,11 @@ class EditorWindow internal constructor(
    * For example, if a context menu is shown currently for some tab, the composite for which a menu is invoked will be returned
    */
   @Internal
-  fun getContextFile(): VirtualFile? = tabbedPane.tabs.targetInfo?.composite?.file
+  fun getContextFile(): VirtualFile? = getContextComposite()?.file
+
+  /** The composite of the tab in a context, for example of the tab of a shown context menu. See [getContextFile]. */
+  @Internal
+  fun getContextComposite(): EditorComposite? = tabbedPane.tabs.targetInfo?.composite
 
   val allComposites: List<EditorComposite>
     get() = composites().toList()

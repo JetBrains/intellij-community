@@ -14,15 +14,22 @@ import com.intellij.openapi.fileEditor.FileEditorManager;
 import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx;
 import com.intellij.openapi.fileEditor.impl.EditorComposite;
 import com.intellij.openapi.fileEditor.impl.EditorWindow;
+import com.intellij.openapi.fileEditor.workspace.EditorClosePurpose;
+import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager;
 import com.intellij.openapi.project.DumbAware;
 import com.intellij.openapi.project.Project;
-import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.util.containers.ContainerUtil;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 @ApiStatus.Internal
 public class CloseAllEditorsAction extends AnAction implements DumbAware, ActionRemoteBehaviorSpecification.Frontend {
@@ -36,39 +43,37 @@ public class CloseAllEditorsAction extends AnAction implements DumbAware, Action
     commandProcessor.executeCommand(
       project, () -> {
         FileEditorManagerEx fileEditorManager = FileEditorManagerEx.getInstanceEx(project);
+        WorkspaceFileEditorManager workspaceManager = WorkspaceFileEditorManager.getInstance(project);
         EditorWindow window = e.getData(EditorWindow.DATA_KEY);
-        if (window != null){
-          fileEditorManager.closeFilesWithChecks(getFilesToClose(window));
-          return;
+        Map<EditorWindow, List<EditorComposite>> compositesToClose = new LinkedHashMap<>();
+        if (window != null) {
+          compositesToClose.put(window, window.getAllComposites());
         }
-        VirtualFile selectedFile = fileEditorManager.getSelectedFiles()[0];
-        List<Pair<EditorComposite, EditorWindow>> filesToClose = new ArrayList<>();
-        for (EditorWindow editorWindow : fileEditorManager.getWindows()) {
-          filesToClose.addAll(getFilesToClose(editorWindow, fileEditorManager.getSiblings(selectedFile)));
+        else {
+          VirtualFile selectedFile = fileEditorManager.getSelectedFiles()[0];
+          Collection<VirtualFile> siblings = fileEditorManager.getSiblings(selectedFile);
+          for (EditorWindow editorWindow : workspaceManager.getWindows()) {
+            compositesToClose.put(editorWindow, ContainerUtil.filter(editorWindow.getAllComposites(), it -> siblings.contains(it.getFile())));
+          }
         }
-        fileEditorManager.closeFilesWithChecks(filesToClose);
+        closeTabs(compositesToClose);
       }, IdeBundle.message("command.close.all.editors"), null
     );
   }
 
-  private static @NotNull List<Pair<EditorComposite, EditorWindow>> getFilesToClose(
-    @NotNull EditorWindow window
-  ) {
-    return getFilesToClose(window, window.getFileList());
-  }
-
-  private static @NotNull List<Pair<EditorComposite, EditorWindow>> getFilesToClose(
-    @NotNull EditorWindow window,
-    @NotNull Iterable<? extends VirtualFile> files
-  ) {
-    List<Pair<EditorComposite, EditorWindow>> result = new ArrayList<>();
-    for (VirtualFile file : files) {
-      EditorComposite composite = window.getComposite(file);
-      if (composite != null) {
-        result.add(new Pair<>(composite, window));
+  /** One pre-close check for the tabs of all windows. Then each window closes its closable tabs. */
+  static void closeTabs(@NotNull Map<EditorWindow, List<EditorComposite>> compositesToClose) {
+    List<EditorComposite> tabs = new ArrayList<>();
+    for (List<EditorComposite> composites : compositesToClose.values()) {
+      tabs.addAll(composites);
+    }
+    Set<EditorComposite> closableTabs = new HashSet<>(EditorWindow.closableTabs(tabs));
+    for (Map.Entry<EditorWindow, List<EditorComposite>> entry : compositesToClose.entrySet()) {
+      List<EditorComposite> closable = ContainerUtil.filter(entry.getValue(), closableTabs::contains);
+      if (!closable.isEmpty()) {
+        entry.getKey().closeTabs(closable, EditorClosePurpose.PROGRAM);
       }
     }
-    return result;
   }
 
   @Override

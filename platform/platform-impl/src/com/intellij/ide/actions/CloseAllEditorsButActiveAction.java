@@ -11,16 +11,21 @@ import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx;
 import com.intellij.openapi.fileEditor.impl.EditorComposite;
 import com.intellij.openapi.fileEditor.impl.EditorWindow;
+import com.intellij.openapi.fileEditor.workspace.EditorClosePurpose;
+import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager;
 import com.intellij.openapi.project.DumbAware;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Comparing;
-import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.util.containers.ContainerUtil;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 @ApiStatus.Internal
 public class CloseAllEditorsButActiveAction extends AnAction implements DumbAware, ActionRemoteBehaviorSpecification.Frontend {
@@ -29,46 +34,42 @@ public class CloseAllEditorsButActiveAction extends AnAction implements DumbAwar
     Project project = e.getData(CommonDataKeys.PROJECT);
     if (project == null) return;
     FileEditorManagerEx fileEditorManager = FileEditorManagerEx.getInstanceEx(project);
+    WorkspaceFileEditorManager workspaceManager = WorkspaceFileEditorManager.getInstance(project);
     EditorWindow window = e.getData(EditorWindow.DATA_KEY);
     if (window == null) {
-      window = fileEditorManager.getCurrentWindow();
+      window = workspaceManager.getCurrentWindow();
     }
     if (window != null) {
       VirtualFile selectedFile = e.getData(CommonDataKeys.VIRTUAL_FILE);
       if (selectedFile == null || !window.getFileList().contains(selectedFile)) {
         selectedFile = window.getSelectedFile();
       }
-      closeAllExcept(fileEditorManager, window, selectedFile);
+      closeAllExcept(window, selectedFile);
       return;
     }
     VirtualFile selectedFile = fileEditorManager.getSelectedFiles()[0];
-    List<Pair<EditorComposite, EditorWindow>> filesToClose = new ArrayList<>();
-    for (EditorWindow editorWindow : fileEditorManager.getWindows()) {
-      for (final VirtualFile sibling : fileEditorManager.getSiblings(selectedFile)) {
-        if (!Comparing.equal(selectedFile, sibling)) {
-          EditorComposite composite = editorWindow.getComposite(sibling);
-          if (composite != null) {
-            filesToClose.add(new Pair<>(composite, editorWindow));
-          }
-        }
-      }
+    Collection<VirtualFile> siblings = fileEditorManager.getSiblings(selectedFile);
+    Map<EditorWindow, List<EditorComposite>> compositesToClose = new LinkedHashMap<>();
+    for (EditorWindow editorWindow : workspaceManager.getWindows()) {
+      compositesToClose.put(editorWindow, ContainerUtil.filter(
+        editorWindow.getAllComposites(),
+        it -> it.project == project && !Comparing.equal(selectedFile, it.getFile()) && siblings.contains(it.getFile())
+      ));
     }
-    fileEditorManager.closeFilesWithChecks(filesToClose);
+    CloseAllEditorsAction.closeTabs(compositesToClose);
   }
 
-  static void closeAllExcept(@NotNull FileEditorManagerEx fileEditorManager,
-                             @NotNull EditorWindow window,
-                             VirtualFile selectedFile) {
-    List<Pair<EditorComposite, EditorWindow>> filesToClose = new ArrayList<>();
+  static void closeAllExcept(@NotNull EditorWindow window, VirtualFile selectedFile) {
+    List<EditorComposite> composites = new ArrayList<>();
     for (VirtualFile file : window.getFileList()) {
       if (!Comparing.equal(file, selectedFile) && !window.isFilePinned(file)) {
         EditorComposite composite = window.getComposite(file);
         if (composite != null) {
-          filesToClose.add(new Pair<>(composite, window));
+          composites.add(composite);
         }
       }
     }
-    fileEditorManager.closeFilesWithChecks(filesToClose);
+    window.closeTabs(composites, EditorClosePurpose.USER);
   }
 
   @Override
@@ -84,7 +85,7 @@ public class CloseAllEditorsButActiveAction extends AnAction implements DumbAwar
     VirtualFile selectedFile;
     EditorWindow window = event.getData(EditorWindow.DATA_KEY);
     if (window == null) {
-      window = fileEditorManager.getCurrentWindow();
+      window = WorkspaceFileEditorManager.getInstance(project).getCurrentWindow();
     }
     if (window != null) {
       presentation.setEnabled(window.getFileList().size() > 1);

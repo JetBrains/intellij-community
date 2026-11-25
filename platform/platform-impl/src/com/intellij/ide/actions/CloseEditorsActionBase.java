@@ -13,6 +13,7 @@ import com.intellij.openapi.command.CommandProcessor;
 import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx;
 import com.intellij.openapi.fileEditor.impl.EditorComposite;
 import com.intellij.openapi.fileEditor.impl.EditorWindow;
+import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager;
 import com.intellij.openapi.project.DumbAware;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.NlsContexts;
@@ -21,7 +22,9 @@ import com.intellij.openapi.vcs.FileStatusManager;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 public abstract class CloseEditorsActionBase extends AnAction implements DumbAware, ActionRemoteBehaviorSpecification.Frontend {
   protected List<Pair<EditorComposite, EditorWindow>> getFilesToClose(@NotNull AnActionEvent event) {
@@ -31,15 +34,14 @@ public abstract class CloseEditorsActionBase extends AnAction implements DumbAwa
     if (project == null) {
       return result;
     }
-    FileEditorManagerEx fileEditorManager = FileEditorManagerEx.getInstanceEx(project);
     EditorWindow editorWindow = EditorWindow.DATA_KEY.getData(dataContext);
-    EditorWindow[] windows = editorWindow == null ? fileEditorManager.getWindows() : new EditorWindow[]{editorWindow};
+    EditorWindow[] windows = editorWindow == null ? WorkspaceFileEditorManager.getInstance(project).getWindows() : new EditorWindow[]{editorWindow};
     FileStatusManager fileStatusManager = FileStatusManager.getInstance(project);
     if (fileStatusManager != null) {
       for (int i = 0; i != windows.length; ++i) {
         EditorWindow window = windows[i];
         for (EditorComposite composite : window.getAllComposites()) {
-          if (isFileToClose(composite, window, fileEditorManager) || isFileToCloseInContext(event.getDataContext(), composite, window)) {
+          if (isFileToClose(composite, window, FileEditorManagerEx.getInstanceEx(composite.project)) || isFileToCloseInContext(event.getDataContext(), composite, window)) {
             result.add(new Pair<>(composite, window));
           }
         }
@@ -65,8 +67,11 @@ public abstract class CloseEditorsActionBase extends AnAction implements DumbAwa
     CommandProcessor commandProcessor = CommandProcessor.getInstance();
     commandProcessor.executeCommand(
       project, () -> {
-        List<Pair<EditorComposite, EditorWindow>> filesToClose = getFilesToClose(e);
-        FileEditorManagerEx.getInstanceEx(project).closeFilesWithChecks(filesToClose);
+        Map<EditorWindow, List<EditorComposite>> filesToClose = new LinkedHashMap<>();
+        for (Pair<EditorComposite, EditorWindow> pair : getFilesToClose(e)) {
+          filesToClose.computeIfAbsent(pair.second, __ -> new ArrayList<>()).add(pair.first);
+        }
+        CloseAllEditorsAction.closeTabs(filesToClose);
       }, IdeBundle.message("command.close.all.unmodified.editors"), null
     );
   }

@@ -1,8 +1,12 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.fileEditor
 
+import com.intellij.ide.actions.CloseEditorAction
+import com.intellij.openapi.actionSystem.CommonDataKeys
+import com.intellij.openapi.actionSystem.impl.SimpleDataContext
 import com.intellij.openapi.application.UiWithModelAccess
 import com.intellij.openapi.fileEditor.impl.EditorComposite
+import com.intellij.openapi.fileEditor.impl.EditorWindow
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
 import com.intellij.openapi.fileEditor.workspace.EditorClosePurpose
 import com.intellij.openapi.fileEditor.workspace.EditorCloseRequest
@@ -17,6 +21,7 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.wm.impl.IdeFrameGuests
 import com.intellij.openapi.workspace.LegacyWorkspaceHostApi
 import com.intellij.openapi.workspace.workspace
+import com.intellij.testFramework.TestActionEvent
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.TwoProjectWorkspace
@@ -142,6 +147,30 @@ internal class WorkspaceFileEditorManagerTwoProjectTest {
     assertThat(setup.hostManager.getComposite(a)).isNotNull()
     assertThat(setup.workspaceManager.windows).containsExactly(*setup.hostManager.windows)
   }
+
+  @Test
+  fun `the close editor action closes the tab of its window, not the tab of the active project`(): Unit =
+    timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+      val setup = fixture.get()
+      val file = setup.createFile(setup.hostProject, "shared.txt")
+      setup.hostManager.open(EditorOpenRequest(file, EditorTabActivation.SELECT))
+      setup.memberManager.open(EditorOpenRequest(file, EditorTabActivation.SELECT))
+      setup.activate(setup.hostProject)
+      val hostComposite = checkNotNull(setup.hostManager.getComposite(file))
+      val memberComposite = checkNotNull(setup.memberManager.getComposite(file))
+      val memberWindow = checkNotNull(setup.workspaceManager.windowOf(memberComposite))
+
+      val action = CloseEditorAction()
+      val context = SimpleDataContext.builder()
+        .add(CommonDataKeys.PROJECT, setup.hostProject)
+        .add(EditorWindow.DATA_KEY, memberWindow)
+        .add(CommonDataKeys.VIRTUAL_FILE, file)
+        .build()
+      action.actionPerformed(TestActionEvent.createTestEvent(action, context))
+
+      assertThat(memberWindow.allComposites).doesNotContain(memberComposite)
+      assertThat(setup.workspaceManager.windowOf(hostComposite)?.allComposites).contains(hostComposite)
+    }
 
   private suspend fun openOneFileInEachProject(setup: TwoProjectWorkspace): kotlin.Pair<VirtualFile, VirtualFile> {
     val a = setup.createFile(setup.hostProject, "a.txt")

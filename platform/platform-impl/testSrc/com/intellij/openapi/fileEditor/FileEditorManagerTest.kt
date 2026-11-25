@@ -3,6 +3,8 @@ package com.intellij.openapi.fileEditor
 
 import com.intellij.ide.SelectInContext
 import com.intellij.ide.SelectInTarget
+import com.intellij.ide.actions.CloseAllEditorsButActiveAction
+import com.intellij.ide.actions.CloseEditorsActionBase
 import com.intellij.ide.actions.OpenInRightSplitAction
 import com.intellij.ide.actions.Switcher
 import com.intellij.ide.dnd.LinuxDragAndDropSupport.uriListFlavor
@@ -14,6 +16,7 @@ import com.intellij.mock.Mock
 import com.intellij.notebook.editor.BackedVirtualFile
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.DataContext
+import com.intellij.openapi.actionSystem.impl.SimpleDataContext
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.ModalityState
@@ -54,6 +57,7 @@ import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
 import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
 import com.intellij.openapi.fileEditor.workspace.EditorTabPlace
 import com.intellij.openapi.fileEditor.workspace.EditorTabPreview
+import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
 import com.intellij.openapi.fileTypes.BinaryFileDecompiler
 import com.intellij.openapi.fileTypes.BinaryFileTypeDecompilers
 import com.intellij.openapi.fileTypes.FileType
@@ -98,6 +102,7 @@ import com.intellij.testFramework.FakeTechnologyFilterBase
 import com.intellij.testFramework.HeavyPlatformTestCase
 import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.LightVirtualFile
+import com.intellij.testFramework.TestActionEvent
 import com.intellij.testFramework.VfsTestUtil
 import com.intellij.testFramework.assertErrorLogged
 import com.intellij.testFramework.awaitPendingEditorOpen
@@ -1313,6 +1318,64 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
 
     assertThat(checked).isFalse()
     assertOpenFiles()
+  }
+
+  @Test
+  fun testCloseEditorsActionRunsOneCheckForAllWindows(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+    val closable = openSourceFile("2.txt")
+    val vetoed = openSourceFile("1.txt")
+    val primaryWindow = currentWindow()
+    val secondaryWindow = createVerticalSplitter(primaryWindow)
+    val checks = registerRecordingTabCheck(vetoed)
+    val action = object : CloseEditorsActionBase() {
+      override fun isFileToClose(editor: EditorComposite, window: EditorWindow, fileEditorManager: FileEditorManagerEx): Boolean = true
+
+      override fun getPresentationText(inSplitter: Boolean): String = "Close the tabs"
+    }
+
+    action.actionPerformed(TestActionEvent.createTestEvent(action, SimpleDataContext.getProjectContext(project)))
+
+    assertThat(checks).hasSize(1)
+    assertThat(checks.single()).containsExactlyInAnyOrder(closable, vetoed, vetoed)
+    assertThat(primaryWindow.fileList).containsExactly(vetoed)
+    assertThat(secondaryWindow.fileList).containsExactly(vetoed)
+  }
+
+  @Test
+  fun testCloseAllButActiveWithNoWindowRunsOneCheck(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+    val vetoed = openSourceFile("1.txt")
+    val primaryWindow = currentWindow()
+    val secondaryWindow = createVerticalSplitter(primaryWindow)
+    val kept = getSourceFile("2.txt")
+    val closable = getSourceFile("3.txt")
+    for (window in listOf(primaryWindow, secondaryWindow)) {
+      manager.openBlocking(EditorOpenRequest(kept, EditorTabActivation.SELECT, window.tabPlace()))
+    }
+    manager.openBlocking(EditorOpenRequest(closable, EditorTabActivation.BACKGROUND, primaryWindow.tabPlace()))
+    manager.currentWindow = null
+    assertThat(WorkspaceFileEditorManager.getInstance(project).currentWindow).isNull()
+    assertThat(manager.selectedFiles.first()).isEqualTo(kept)
+    val checks = registerRecordingTabCheck(vetoed)
+
+    val action = CloseAllEditorsButActiveAction()
+    action.actionPerformed(TestActionEvent.createTestEvent(action, SimpleDataContext.getProjectContext(project)))
+
+    assertThat(checks).hasSize(1)
+    assertThat(checks.single()).containsExactlyInAnyOrder(vetoed, closable, vetoed)
+    assertThat(primaryWindow.fileList).containsExactlyInAnyOrder(vetoed, kept)
+    assertThat(secondaryWindow.fileList).containsExactlyInAnyOrder(vetoed, kept)
+  }
+
+  /** Registers a tab check that keeps each tab of [vetoed]. The result gets the files of the tabs of each run. */
+  private fun registerRecordingTabCheck(vetoed: VirtualFile): List<List<VirtualFile>> {
+    val checks = ArrayList<List<VirtualFile>>()
+    registerTabPreCloseCheck(object : EditorTabPreCloseCheck {
+      override fun filterTabsToClose(composites: List<EditorComposite>): List<EditorComposite> {
+        checks.add(composites.map { it.file })
+        return composites.filter { it.file != vetoed }
+      }
+    })
+    return checks
   }
 
   @Test

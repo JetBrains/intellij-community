@@ -8,14 +8,18 @@ import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.actionSystem.CommonDataKeys;
 import com.intellij.openapi.actionSystem.Presentation;
 import com.intellij.openapi.actionSystem.remoting.ActionRemoteBehaviorSpecification;
-import com.intellij.openapi.fileEditor.FileEditorManager;
-import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx;
+import com.intellij.openapi.fileEditor.impl.EditorComposite;
 import com.intellij.openapi.fileEditor.impl.EditorWindow;
+import com.intellij.openapi.fileEditor.workspace.EditorClosePurpose;
+import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager;
 import com.intellij.openapi.project.DumbAware;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.VirtualFile;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
 
 @ApiStatus.Internal
 public final class CloseEditorAction extends AnAction implements DumbAware, ActionRemoteBehaviorSpecification.Frontend {
@@ -23,25 +27,32 @@ public final class CloseEditorAction extends AnAction implements DumbAware, Acti
   public void actionPerformed(@NotNull AnActionEvent e) {
     final Project project = e.getData(CommonDataKeys.PROJECT);
 
-    FileEditorManagerEx editorManager = getEditorManager(project);
     EditorWindow window = e.getData(EditorWindow.DATA_KEY);
-    VirtualFile file = null;
+    EditorComposite composite = null;
     if (window == null) {
-      window = editorManager.getCurrentWindow();
+      window = WorkspaceFileEditorManager.getInstance(project).getCurrentWindow();
       if (window != null) {
-        file = window.getContextFile();
+        composite = window.getContextComposite();
       }
     }
     else {
-      file = e.getData(CommonDataKeys.VIRTUAL_FILE);
+      VirtualFile file = e.getData(CommonDataKeys.VIRTUAL_FILE);
+      if (file != null) {
+        composite = findComposite(window, project, file);
+      }
     }
-    if (file != null) {
-      editorManager.closeFileWithChecks(file, window);
+    if (composite != null) {
+      window.closeTabs(List.of(composite), EditorClosePurpose.USER);
     }
   }
 
-  private static FileEditorManagerEx getEditorManager(Project project) {
-    return (FileEditorManagerEx)FileEditorManager.getInstance(project);
+  /** The tab in the context of {@code window} when it shows {@code file}, else the tab of {@code file} of {@code project}. */
+  private static @Nullable EditorComposite findComposite(@NotNull EditorWindow window, @Nullable Project project, @NotNull VirtualFile file) {
+    EditorComposite composite = window.getContextComposite();
+    if (composite != null && file.equals(composite.getFile())) {
+      return composite;
+    }
+    return project == null ? null : window.getComposite(project, file);
   }
 
   @Override
@@ -54,7 +65,7 @@ public final class CloseEditorAction extends AnAction implements DumbAware, Acti
     }
     EditorWindow window = event.getData(EditorWindow.DATA_KEY);
     if (window == null) {
-      window = getEditorManager(project).getCurrentWindow();
+      window = WorkspaceFileEditorManager.getInstance(project).getCurrentWindow();
     }
     presentation.setEnabled(window != null && window.getTabCount() > 0);
   }
