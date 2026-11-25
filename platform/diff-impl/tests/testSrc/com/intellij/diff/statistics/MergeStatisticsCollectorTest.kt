@@ -45,8 +45,7 @@ class MergeStatisticsCollectorTest {
       MergeStatisticsCollector.logSideAppliedOnTable(null,
                                                      MergeSide.LEFT,
                                                      SideAppliedFrom.CONTEXT_MENU,
-                                                     selectedFilesCount = 2,
-                                                     flow = MergeFlow.ITERATIVE)
+                                                     selectedFilesCount = 2)
     }.dataOf("side.applied")
     assertEquals("CONFLICTS_TABLE", data["source_place"])
     assertEquals("LEFT", data["side"])
@@ -81,33 +80,32 @@ class MergeStatisticsCollectorTest {
   @Test
   fun `revert used in viewer`() {
     val data = collect {
-      MergeStatisticsCollector.logRevertUsedInViewer(null, RevertUsedOn.RESOLVED, MergeFlow.ONE_SHOT)
+      MergeStatisticsCollector.logRevertUsedInViewer(null, RevertUsedOn.RESOLVED, MergeFlow.ITERATIVE)
     }.dataOf("revert.used")
     assertEquals("MERGE_VIEWER", data["source_place"])
     assertEquals("RESOLVED", data["revert_used_on"])
-    assertEquals("ONE_SHOT", data["flow"])
+    assertEquals("ITERATIVE", data["flow"])
   }
 
   @Test
   fun `file opened`() {
     val data = collect {
       MergeStatisticsCollector.logFileOpened(null, times = 1, from = FileOpenedFrom.ROW_CLICK,
-                                             usedOn = FileOpenedOn.UNRESOLVED, howOpened = FileOpenedHow.INTENTIONALLY,
-                                             flow = MergeFlow.ONE_SHOT)
+                                             usedOn = FileOpenedOn.UNRESOLVED, howOpened = FileOpenedHow.INTENTIONALLY)
     }.dataOf("file.opened")
     assertEquals("1", data["times"].toString())
     assertEquals("ROW_CLICK", data["opened_from"])
     assertEquals("UNRESOLVED", data["open_used_on"])
     assertEquals("INTENTIONALLY", data["how_opened"])
-    assertEquals("ONE_SHOT", data["flow"])
+    assertEquals("ITERATIVE", data["flow"])
   }
 
   @Test
   fun `dialog closed`() {
     val data = collect {
-      MergeStatisticsCollector.logDialogClosed(null, MergeFlow.ONE_SHOT)
+      MergeStatisticsCollector.logDialogClosed(null)
     }.dataOf("dialog.closed")
-    assertEquals("ONE_SHOT", data["flow"])
+    assertEquals("ITERATIVE", data["flow"])
   }
 
   @Test
@@ -127,10 +125,10 @@ class MergeStatisticsCollectorTest {
                                                    confirmationShown = true,
                                                    confirmationAccepted = false,
                                                    byEsc = false,
-                                                   flow = MergeFlow.ONE_SHOT)
+                                                   flow = MergeFlow.STANDALONE)
     }.dataOf("merge.event")
     assertEquals("APPLY", data["action"])
-    assertEquals("ONE_SHOT", data["flow"])
+    assertEquals("STANDALONE", data["flow"])
   }
 
   @Test

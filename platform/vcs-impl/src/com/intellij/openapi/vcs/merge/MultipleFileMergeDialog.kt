@@ -286,7 +286,7 @@ open class MultipleFileMergeDialog(
       Side.LEFT -> MergeSide.LEFT
       Side.RIGHT -> MergeSide.RIGHT
     }
-    MergeStatisticsCollector.logSideAppliedOnTable(project, mergeSide, from, files.size, MergeFlow.ITERATIVE)
+    MergeStatisticsCollector.logSideAppliedOnTable(project, mergeSide, from, files.size)
     runWithErrorHandling {
       runWithModalProgressBlocking(getModalTaskOwner(),
                                    VcsBundle.message("multiple.file.merge.dialog.progress.title.resolving.conflicts")) {
@@ -429,7 +429,7 @@ open class MultipleFileMergeDialog(
 
   override fun doCancelAction() {
     if (!mergeFlowDelegate.confirmClose()) return
-    MergeStatisticsCollector.logDialogClosed(project, MergeFlow.ITERATIVE)
+    MergeStatisticsCollector.logDialogClosed(project)
     finishResolution()
     super.doCancelAction()
   }
@@ -513,7 +513,7 @@ open class MultipleFileMergeDialog(
     val times = fileOpenCounts.getOrDefault(file, 0) + 1
     fileOpenCounts[file] = times
     val usedOn = if (iterativeDataHolder.isFileResolved(file)) FileOpenedOn.RESOLVED else FileOpenedOn.UNRESOLVED
-    MergeStatisticsCollector.logFileOpened(project, times, from, usedOn, howOpened, MergeFlow.ITERATIVE)
+    MergeStatisticsCollector.logFileOpened(project, times, from, usedOn, howOpened)
 
     // Tag the request so the three-side merge viewer reports the same flow for its own events (side.applied / revert.used in the viewer).
     request.putUserData(MergeStatisticsCollector.MERGE_FLOW_KEY, MergeFlow.ITERATIVE)

@@ -15,9 +15,9 @@ import org.jetbrains.annotations.ApiStatus.Internal
 
 @Internal
 object MergeStatisticsCollector : CounterUsagesCollector() {
-  private val GROUP: EventLogGroup = EventLogGroup("vcs.merge", 6)
+  private val GROUP: EventLogGroup = EventLogGroup("vcs.merge", 7)
 
-  // flow: which multi-file merge flow the event belongs to (ITERATIVE / ONE_SHOT), or STANDALONE for a merge viewer opened outside the dialog.
+  // flow: ITERATIVE for the multi-file merge dialog, or STANDALONE for a merge viewer opened outside the dialog.
   // Declared first so it is initialized before every event registration below.
   private val FLOW: EnumEventField<MergeFlow> = EventFields.Enum("flow", MergeFlow::class.java)
 
@@ -155,8 +155,9 @@ object MergeStatisticsCollector : CounterUsagesCollector() {
 
   /** Left/right side accepted from the multi-file conflicts table. */
   @JvmStatic
-  fun logSideAppliedOnTable(project: Project?, side: MergeSide, from: SideAppliedFrom, selectedFilesCount: Int, flow: MergeFlow) {
-    logSideApplied(project, SourceDialog.CONFLICTS_TABLE, side, from, selectedFilesCount, flow)
+  fun logSideAppliedOnTable(project: Project?, side: MergeSide, from: SideAppliedFrom, selectedFilesCount: Int) {
+    // The conflicts table only exists in the iterative flow.
+    logSideApplied(project, SourceDialog.CONFLICTS_TABLE, side, from, selectedFilesCount, MergeFlow.ITERATIVE)
   }
 
   /** Left/right side accepted from within the three-side merge viewer. */
@@ -203,18 +204,20 @@ object MergeStatisticsCollector : CounterUsagesCollector() {
   }
 
   @JvmStatic
-  fun logFileOpened(project: Project?, times: Int, from: FileOpenedFrom, usedOn: FileOpenedOn, howOpened: FileOpenedHow, flow: MergeFlow) {
+  fun logFileOpened(project: Project?, times: Int, from: FileOpenedFrom, usedOn: FileOpenedOn, howOpened: FileOpenedHow) {
+    // The multi-file merge dialog only runs the iterative flow.
     FILE_OPENED_EVENT.log(project,
                           OPEN_TIMES.with(times),
                           OPEN_FROM.with(from),
                           OPEN_USED_ON.with(usedOn),
                           OPEN_HOW.with(howOpened),
-                          FLOW.with(flow))
+                          FLOW.with(MergeFlow.ITERATIVE))
   }
 
   @JvmStatic
-  fun logDialogClosed(project: Project?, flow: MergeFlow) {
-    DIALOG_CLOSED_EVENT.log(project, flow)
+  fun logDialogClosed(project: Project?) {
+    // The multi-file merge dialog only runs the iterative flow.
+    DIALOG_CLOSED_EVENT.log(project, MergeFlow.ITERATIVE)
   }
 
   @JvmStatic
@@ -258,7 +261,6 @@ enum class MergeResultSource {
   DIALOG_CLOSING // for cancellation
 }
 
-@Internal
 internal enum class SourceDialog {
   MERGE_VIEWER,
   CONFLICTS_TABLE
@@ -325,12 +327,12 @@ enum class FileOpenedHow {
 }
 
 /**
- * Which multi-file merge flow an event belongs to.
+ * Which merge flow an event belongs to.
+ * [ITERATIVE] is used for the multi-file merge dialog and for the three-side merge viewer that it opens.
  * [STANDALONE] is used for three-side merge viewer events that were not opened from the multi-file merge dialog.
  */
 @Internal
 enum class MergeFlow {
   ITERATIVE,
-  ONE_SHOT,
   STANDALONE
 }
