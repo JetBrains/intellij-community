@@ -138,6 +138,26 @@ class PyTypeFormTypeTest : PyCodeInsightTestCase() {
       """.trimIndent())
 
     @Test
+    @TestFor(issues = ["PY-88324"])
+    fun `explicit TypeForm constructor of a call expression`() = test("""
+      from typing_extensions import TypeForm
+
+      x = TypeForm(type(1))
+      y = x
+      #   └ TYPE TypeForm[Unknown]
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-88324"])
+    fun `explicit TypeForm constructor of an invalid string forward reference`() = test("""
+      from typing_extensions import TypeForm
+
+      x = TypeForm("type(1)")
+      y = x
+      #   └ TYPE TypeForm[Unknown]
+      """.trimIndent())
+
+    @Test
     fun `explicit TypeForm constructor is a valid TypeForm value`() = test("""
       from typing_extensions import TypeForm
 

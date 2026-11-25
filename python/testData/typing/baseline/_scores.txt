@@ -18,5 +18,5 @@ qualifiers: 37/51 required lines met, 3 unexpected
 specialtypes: 13/19 required lines met, 14 unexpected
 tuples: 31/31 required lines met, 0 unexpected
 typeddicts: 87/87 required lines met, 0 unexpected
-typeforms: 9/16 required lines met, 3 unexpected
-total: 903/1034 required lines met, 105 unexpected
+typeforms: 11/16 required lines met, 3 unexpected
+total: 905/1034 required lines met, 105 unexpected

@@ -16,8 +16,15 @@ import org.jetbrains.annotations.ApiStatus
 @ApiStatus.Internal
 class PyTypeFormType private constructor(
   pyClass: PyClass,
-  val representedType: PyType?,
+  representedType: PyType?,
 ) : PyClassTypeImpl(pyClass, false) {
+
+  /**
+   * The type that this form denotes.
+   * It is [PyAnyType.Unknown] when the type expression is not valid, as in `TypeForm(type(1))`.
+   * It is `null` when `Any`/`Unknown` support is disabled.
+   */
+  val representedType: PyType? = representedType ?: PyAnyType.unknown
 
   fun substitute(representedTypeSubstitution: PyType?): PyTypeFormType {
     return PyTypeFormType(pyClass, representedTypeSubstitution)
