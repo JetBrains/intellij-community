@@ -3,18 +3,31 @@
 package org.jetbrains.kotlin.idea.debugger.test
 
 import com.intellij.debugger.engine.JavaExecutionStack
+import com.intellij.debugger.engine.JavaStackFrame
 import com.intellij.debugger.engine.SuspendContextImpl
+import com.intellij.debugger.engine.events.SuspendContextCommandImpl
+import com.intellij.debugger.impl.DebuggerContextImpl
 import com.intellij.execution.process.ProcessOutputTypes
+import com.intellij.openapi.application.runReadAction
+import com.intellij.xdebugger.XTestEvaluationCallback
+import com.intellij.xdebugger.XTestValueNode
 import com.intellij.xdebugger.frame.XNamedValue
 import com.intellij.xdebugger.frame.XStackFrame
+import com.intellij.xdebugger.frame.XValuePlace
+import com.intellij.xdebugger.impl.breakpoints.XExpressionImpl
 import com.intellij.xdebugger.impl.frame.HiddenFramesStackFrame
 import com.intellij.xdebugger.impl.frame.XStackFrameWithSeparatorAbove
+import org.jetbrains.kotlin.idea.KotlinLanguage
+import org.jetbrains.kotlin.idea.debugger.core.CodeFragmentContextTuner
 import org.jetbrains.kotlin.idea.debugger.coroutine.data.CoroutineStackFrame
+import org.jetbrains.kotlin.idea.debugger.evaluate.DebugContextProvider
 import org.jetbrains.kotlin.idea.debugger.test.util.FramePrinter
 import org.jetbrains.kotlin.idea.debugger.test.util.XDebuggerTestUtil
 import org.jetbrains.kotlin.idea.debugger.test.util.iterator
 import java.io.PrintWriter
 import java.io.StringWriter
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
 
 abstract class KotlinDescriptorTestCaseWithStackFrames : KotlinDescriptorTestCaseWithStepping() {
     private companion object {
@@ -74,21 +87,88 @@ abstract class KotlinDescriptorTestCaseWithStackFrames : KotlinDescriptorTestCas
         }
     }
 
-    private fun printStackTrace(executionStack: JavaExecutionStack, framePrinter: FramePrinter?) {
-        out("Thread stack trace:")
-        for (frame in XDebuggerTestUtil.collectFrames(executionStack)) {
-            printStackFrame(frame, framePrinter)
+    /**
+     * Evaluates [expressions] in [stackFrame] and prints the results.
+     */
+    private fun outExpressionValues(stackFrame: JavaStackFrame, suspendContext: SuspendContextImpl, expressions: List<String>) {
+        if (expressions.isEmpty()) return
+        supplyTestDebugContext(stackFrame, suspendContext)
+        for (expression in expressions) {
+            val callback = XTestEvaluationCallback()
+            val evaluator = stackFrame.evaluator ?: error("The frame has no evaluator")
+            evaluator.evaluate(XExpressionImpl(expression, KotlinLanguage.INSTANCE, null), callback, stackFrame.sourcePosition)
+            val evaluationResult = callback.waitFor(XDebuggerTestUtil.TIMEOUT_MS.toLong())
+            val value = evaluationResult.first
+            val result = if (value != null) {
+                val node = XTestValueNode()
+                value.computePresentation(node, XValuePlace.TREE)
+                node.waitFor(XDebuggerTestUtil.TIMEOUT_MS.toLong())
+                node.myValue
+            } else {
+                evaluationResult.second
+            }
+            out(INDENT_VARIABLES, "$expression = $result")
         }
     }
 
-    fun printStackTrace(printSpilledVariableValues: Boolean = false) {
+    /**
+     * Gives the debugger context of [stackFrame] to the Kotlin evaluator.
+     * In a test, the evaluator gets the debugger context from the context element, see [DebugContextProvider].
+     */
+    private fun supplyTestDebugContext(stackFrame: JavaStackFrame, suspendContext: SuspendContextImpl) {
+        val frameProxy = stackFrame.stackFrameProxy
+        val done = CompletableFuture<Unit>()
+        suspendContext.managerThread.schedule(object : SuspendContextCommandImpl(suspendContext) {
+            override fun contextAction(suspendContext: SuspendContextImpl) {
+                val debuggerContext =
+                    DebuggerContextImpl.createDebuggerContext(debuggerSession, suspendContext, frameProxy.threadProxy(), frameProxy)
+                debuggerContext.initCaches()
+                runReadAction {
+                    val contextElement = debuggerContext.getContextElement() ?: error("The frame has no context element")
+                    DebugContextProvider.supplyTestDebugContext(contextElement, debuggerContext)
+                    CodeFragmentContextTuner.getInstance().tuneContextElement(contextElement)
+                        ?.let { DebugContextProvider.supplyTestDebugContext(it, debuggerContext) }
+                }
+                done.complete(Unit)
+            }
+
+            override fun commandCancelled() {
+                done.completeExceptionally(IllegalStateException("The command was cancelled"))
+            }
+        })
+        done.get(XDebuggerTestUtil.TIMEOUT_MS.toLong(), TimeUnit.MILLISECONDS)
+    }
+
+    /**
+     * Prints the frames of [executionStack].
+     * The [expressions] are evaluated in the first coroutine frame that the debugger restores from a continuation.
+     */
+    private fun printStackTrace(
+        executionStack: JavaExecutionStack,
+        suspendContext: SuspendContextImpl,
+        framePrinter: FramePrinter?,
+        expressions: List<String>
+    ) {
+        out("Thread stack trace:")
+        val frames = XDebuggerTestUtil.collectFrames(executionStack)
+        val evaluationFrame = frames.firstOrNull { it.javaClass == CoroutineStackFrame::class.java } as? JavaStackFrame
+        for (frame in frames) {
+            printStackFrame(frame, framePrinter)
+            if (frame === evaluationFrame) {
+                outExpressionValues(evaluationFrame, suspendContext, expressions)
+            }
+        }
+    }
+
+    fun printStackTrace(printSpilledVariableValues: Boolean = false, expressions: List<String> = emptyList()) {
         doWhenXSessionPausedThenResume {
             printContext(debugProcess.debuggerContext)
             val suspendContext = debuggerSession.xDebugSession?.suspendContext as? SuspendContextImpl
             val executionStack = suspendContext?.activeExecutionStack
             if (executionStack != null) {
                 try {
-                    printStackTrace(executionStack, if (printSpilledVariableValues) FramePrinter(suspendContext) else null)
+                    val framePrinter = if (printSpilledVariableValues) FramePrinter(suspendContext) else null
+                    printStackTrace(executionStack, suspendContext, framePrinter, expressions)
                 } catch (e: Throwable) {
                     val stackTrace = e.stackTraceAsString()
                     System.err.println("Exception occurred on calculating async stack traces: $stackTrace")

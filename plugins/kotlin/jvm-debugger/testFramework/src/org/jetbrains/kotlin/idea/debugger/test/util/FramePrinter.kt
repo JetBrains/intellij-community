@@ -47,6 +47,10 @@ internal class FramePrinter(private val suspendContext: SuspendContextImpl) {
         return buildString { appendRecursively(frame, 0) }
     }
 
+    fun print(value: XValue): String {
+        return buildString { appendRecursively(value, 0) }
+    }
+
     fun printTopVariables(frame: XStackFrame): String {
         return buildString {
             append(frame, 0)

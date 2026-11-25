@@ -2,12 +2,14 @@
 
 package org.jetbrains.kotlin.idea.debugger.test
 
+import org.jetbrains.kotlin.idea.base.test.InTextDirectivesUtils.findLinesWithPrefixesRemoved
 import org.jetbrains.kotlin.idea.debugger.test.preference.DebuggerPreferenceKeys
 import org.jetbrains.kotlin.idea.debugger.test.preference.DebuggerPreferences
 
 abstract class AbstractContinuationStackTraceTest : KotlinDescriptorTestCaseWithStackFrames() {
     override fun doMultiFileTest(files: TestFiles, preferences: DebuggerPreferences) {
-        printStackTrace(printSpilledVariableValues = preferences[DebuggerPreferenceKeys.PRINT_FRAME])
+        val expressions = findLinesWithPrefixesRemoved(files.wholeFile.content, "// EXPRESSION: ")
+        printStackTrace(printSpilledVariableValues = preferences[DebuggerPreferenceKeys.PRINT_FRAME], expressions)
     }
 }
 

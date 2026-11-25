@@ -14,6 +14,14 @@ Thread stack trace:
 		JavaValue[continuation] bytes: kotlin.UByteArray = [255]
 		JavaValue[continuation] test1 = null
 		JavaValue[continuation] i = 1
+Compile bytecode for inlineParam.s
+		inlineParam.s = x
+Compile bytecode for nullableParam.s
+		nullableParam.s = null
+Compile bytecode for i.toInt()
+		i.toInt() = 1
+Compile bytecode for bytes[0].toInt()
+		bytes[0].toInt() = 255
 	CoroutineStackFrame invokeSuspend:!LINE_NUMBER!, SuspendFunWithInlineClassParametersKt$main$result$1 (suspendFunWithInlineClassParameters)
 		($completion, b, bParam)
 	InlineStackFrame lambda 'with' in 'resumeWith':!LINE_NUMBER!, BaseContinuationImpl (kotlin.coroutines.jvm.internal)

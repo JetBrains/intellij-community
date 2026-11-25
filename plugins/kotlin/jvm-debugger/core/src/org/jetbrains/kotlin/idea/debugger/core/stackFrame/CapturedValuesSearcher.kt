@@ -134,18 +134,14 @@ private fun createPendingValue(container: PendingValue.Container, field: Field):
     val valueClassName = decodeValueClassVariableName(name)
     if (valueClassName != null) {
         // The field holds the underlying value of an inline class
-        val parameterName = valueClassName.parameterName
         val classFqName = valueClassName.classFqName
-        val label = when {
-            parameterName == AsmUtil.THIS -> classFqName.substringAfterLast('.')
-            parameterName.startsWith(AsmUtil.LABELED_THIS_PARAMETER) -> parameterName.drop(AsmUtil.LABELED_THIS_PARAMETER.length)
-            else -> null
-        }
+        val label = valueClassName.thisLabel
         if (label != null) {
             if (label.isEmpty()) return null
             return PendingValue.This(label) { CapturedAsFieldValueData(it, container.value, field, classFqName) }
         }
-        val capturedValueName = parameterName.removeSuffix(INLINE_TRANSFORMATION_SUFFIX).takeIf { it.isNotEmpty() } ?: return null
+        val capturedValueName = valueClassName.parameterName.removeSuffix(INLINE_TRANSFORMATION_SUFFIX).takeIf { it.isNotEmpty() }
+            ?: return null
         return PendingValue.Ordinary(capturedValueName, field, container, classFqName)
     }
 

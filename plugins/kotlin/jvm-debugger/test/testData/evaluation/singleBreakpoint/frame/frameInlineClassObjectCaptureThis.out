@@ -1,0 +1,14 @@
+LineBreakpoint created at frameInlineClassObjectCaptureThis.kt:11
+Run Java
+Connected to the target VM
+frameInlineClassObjectCaptureThis.kt:11
+Compile bytecode for a
+Compile bytecode for (this@InlineClass) as Any?
+Compile bytecode for x
+KotlinStackFrame (frameInlineClassObjectCaptureThis.kt:11)
+    JavaValue[this] this: InlineClass$member$runnable$1@uniqueID = frameInlineClassObjectCaptureThis.InlineClass$member$runnable$1@hashCode
+        JavaValue[field] $$v$c$frameInlineClassObjectCaptureThis$_InlineClass$$this: int = 1
+        JavaValue[field] $x: int = 2
+Disconnected from the target VM
+
+Process finished with exit code 0

@@ -38,3 +38,8 @@ suspend fun b(bParam: String) {
 
 // PRINT_FRAME
 // REGISTRY: debugger.async.stacks.coroutines=false
+
+// EXPRESSION: inlineParam.s
+// EXPRESSION: nullableParam.s
+// EXPRESSION: i.toInt()
+// EXPRESSION: bytes[0].toInt()

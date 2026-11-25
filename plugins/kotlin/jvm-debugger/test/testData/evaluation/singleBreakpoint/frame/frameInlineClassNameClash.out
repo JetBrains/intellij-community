@@ -1,0 +1,10 @@
+LineBreakpoint created at frameInlineClassNameClash.kt:13
+Run Java
+Connected to the target VM
+frameInlineClassNameClash.kt:13
+KotlinStackFrame (frameInlineClassNameClash.kt:13)
+    JavaValue[local] inner: frameInlineClassNameClash.Outer$Inner = Inner(a=1) (frameInlineClassNameClash.kt:11)
+        JavaValue[field] a: int = 1 (frameInlineClassNameClash.kt:8)
+Disconnected from the target VM
+
+Process finished with exit code 0

@@ -5,7 +5,9 @@ package org.jetbrains.kotlin.idea.debugger.core
 import com.intellij.debugger.engine.evaluation.EvaluationContextImpl
 import com.sun.jdi.ClassType
 import com.sun.jdi.Field
+import com.sun.jdi.Method
 import com.sun.jdi.ObjectReference
+import com.sun.jdi.ReferenceType
 import com.sun.jdi.Value
 import org.jetbrains.kotlin.idea.debugger.base.util.wrapEvaluateException
 import org.jetbrains.kotlin.load.java.ValueClassParameterNames
@@ -38,7 +40,7 @@ fun boxValueClassValue(evaluationContext: EvaluationContextImpl, classFqName: St
         if (!wrapsNull) return ValueClassInstance(type, null)
     }
 
-    val boxMethod = type.methodsByName(BOX_METHOD_NAME).singleOrNull { it.isStatic } ?: return null
+    val boxMethod = type.boxMethod() ?: return null
     val boxedValue = wrapEvaluateException {
         evaluationContext.debugProcess.invokeMethod(evaluationContext, type, boxMethod, listOf(underlyingValue), true)
     } ?: return null
@@ -86,8 +88,7 @@ fun findValueClassRef(
     val type = value.referenceType()
     if (!(declaredTypeName ?: type.name()).isRefClassName()) return null
     val element = type.fieldByName(REF_ELEMENT_FIELD_NAME) ?: return null
-    val boxMethod = findValueClassType(evaluationContext, classFqName)?.methodsByName(BOX_METHOD_NAME)?.singleOrNull { it.isStatic }
-    val underlyingTypeName = boxMethod?.argumentTypeNames()?.singleOrNull()
+    val underlyingTypeName = findValueClassType(evaluationContext, classFqName)?.boxMethod()?.argumentTypeNames()?.singleOrNull()
     if (underlyingTypeName != null && underlyingTypeName.isRefClassName()) return null
     return ValueClassRef(value, element)
 }
@@ -97,16 +98,28 @@ private const val REF_ELEMENT_FIELD_NAME = "element"
 
 private fun String.isRefClassName(): Boolean = startsWith(REF_CLASS_NAME_PREFIX)
 
+/**
+ * Finds the inline class [classFqName] among the classes with the same fq name, see [jvmClassNameCandidates].
+ */
 private fun findValueClassType(evaluationContext: EvaluationContextImpl, classFqName: String): ClassType? {
     if (classFqName.isEmpty()) return null
     val debugProcess = evaluationContext.debugProcess
     val classLoader = evaluationContext.classLoader
     val jvmNames = jvmClassNameCandidates(classFqName)
     jvmNames
-        .firstNotNullOfOrNull { debugProcess.findLoadedClass(evaluationContext.suspendContext, it, classLoader) as? ClassType }
+        .firstNotNullOfOrNull { debugProcess.findLoadedClass(evaluationContext.suspendContext, it, classLoader).asValueClass() }
         ?.let { return it }
-    return jvmNames.firstNotNullOfOrNull { wrapEvaluateException { debugProcess.findClass(evaluationContext, it, classLoader) } as? ClassType }
+    return jvmNames.firstNotNullOfOrNull {
+        wrapEvaluateException { debugProcess.findClass(evaluationContext, it, classLoader) }.asValueClass()
+    }
 }
+
+/**
+ * Returns this type if it is an inline class. Only an inline class has `box-impl`.
+ */
+private fun ReferenceType?.asValueClass(): ClassType? = (this as? ClassType)?.takeIf { it.boxMethod() != null }
+
+private fun ClassType.boxMethod(): Method? = methodsByName(BOX_METHOD_NAME).singleOrNull { it.isStatic }
 
 /**
  * The fq name does not show where the package ends and the outer classes start.

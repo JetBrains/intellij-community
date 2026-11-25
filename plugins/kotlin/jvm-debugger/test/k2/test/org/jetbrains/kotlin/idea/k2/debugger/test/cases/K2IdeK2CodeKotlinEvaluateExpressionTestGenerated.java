@@ -929,6 +929,11 @@ public abstract class K2IdeK2CodeKotlinEvaluateExpressionTestGenerated extends A
                 runTest("../testData/evaluation/singleBreakpoint/frame/frameInlineClassInlineMember.kt");
             }
 
+            @TestMetadata("frameInlineClassInlinedLambdaCapture.kt")
+            public void testFrameInlineClassInlinedLambdaCapture() throws Exception {
+                runTest("../testData/evaluation/singleBreakpoint/frame/frameInlineClassInlinedLambdaCapture.kt");
+            }
+
             @TestMetadata("frameInlineClassLambdaCapture.kt")
             public void testFrameInlineClassLambdaCapture() throws Exception {
                 runTest("../testData/evaluation/singleBreakpoint/frame/frameInlineClassLambdaCapture.kt");
@@ -937,6 +942,11 @@ public abstract class K2IdeK2CodeKotlinEvaluateExpressionTestGenerated extends A
             @TestMetadata("frameInlineClassLambdaCaptureThis.kt")
             public void testFrameInlineClassLambdaCaptureThis() throws Exception {
                 runTest("../testData/evaluation/singleBreakpoint/frame/frameInlineClassLambdaCaptureThis.kt");
+            }
+
+            @TestMetadata("frameInlineClassLambdaSetValue.kt")
+            public void testFrameInlineClassLambdaSetValue() throws Exception {
+                runTest("../testData/evaluation/singleBreakpoint/frame/frameInlineClassLambdaSetValue.kt");
             }
 
             @TestMetadata("frameInlineClassLocalLambdaCapture.kt")
@@ -952,6 +962,21 @@ public abstract class K2IdeK2CodeKotlinEvaluateExpressionTestGenerated extends A
             @TestMetadata("frameInlineClassMethodParameters.kt")
             public void testFrameInlineClassMethodParameters() throws Exception {
                 runTest("../testData/evaluation/singleBreakpoint/frame/frameInlineClassMethodParameters.kt");
+            }
+
+            @TestMetadata("frameInlineClassNameClash.kt")
+            public void testFrameInlineClassNameClash() throws Exception {
+                runTest("../testData/evaluation/singleBreakpoint/frame/frameInlineClassNameClash.kt");
+            }
+
+            @TestMetadata("frameInlineClassNotLoaded.kt")
+            public void testFrameInlineClassNotLoaded() throws Exception {
+                runTest("../testData/evaluation/singleBreakpoint/frame/frameInlineClassNotLoaded.kt");
+            }
+
+            @TestMetadata("frameInlineClassObjectCaptureThis.kt")
+            public void testFrameInlineClassObjectCaptureThis() throws Exception {
+                runTest("../testData/evaluation/singleBreakpoint/frame/frameInlineClassObjectCaptureThis.kt");
             }
 
             @TestMetadata("frameInlineClassRefLambdaCapture.kt")
@@ -977,6 +1002,11 @@ public abstract class K2IdeK2CodeKotlinEvaluateExpressionTestGenerated extends A
             @TestMetadata("frameInlineClassSuspendLambdaCapture.kt")
             public void testFrameInlineClassSuspendLambdaCapture() throws Exception {
                 runTest("../testData/evaluation/singleBreakpoint/frame/frameInlineClassSuspendLambdaCapture.kt");
+            }
+
+            @TestMetadata("frameInlineClassSuspendLambdaCaptureThis.kt")
+            public void testFrameInlineClassSuspendLambdaCaptureThis() throws Exception {
+                runTest("../testData/evaluation/singleBreakpoint/frame/frameInlineClassSuspendLambdaCaptureThis.kt");
             }
 
             @TestMetadata("frameInlineClassSuspendLocals.kt")
@@ -1069,9 +1099,19 @@ public abstract class K2IdeK2CodeKotlinEvaluateExpressionTestGenerated extends A
                 runTest("../testData/evaluation/singleBreakpoint/frame/frameUnsignedArrayLocals.kt");
             }
 
+            @TestMetadata("frameUnsignedArrayMoreElements.kt")
+            public void testFrameUnsignedArrayMoreElements() throws Exception {
+                runTest("../testData/evaluation/singleBreakpoint/frame/frameUnsignedArrayMoreElements.kt");
+            }
+
             @TestMetadata("frameUnsignedArrayParameters.kt")
             public void testFrameUnsignedArrayParameters() throws Exception {
                 runTest("../testData/evaluation/singleBreakpoint/frame/frameUnsignedArrayParameters.kt");
+            }
+
+            @TestMetadata("frameUnsignedArrayViewAs.kt")
+            public void testFrameUnsignedArrayViewAs() throws Exception {
+                runTest("../testData/evaluation/singleBreakpoint/frame/frameUnsignedArrayViewAs.kt");
             }
 
             @TestMetadata("frameValueClassesEscaping.kt")

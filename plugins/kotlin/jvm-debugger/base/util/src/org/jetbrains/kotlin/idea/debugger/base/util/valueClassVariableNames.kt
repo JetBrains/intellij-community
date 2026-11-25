@@ -19,6 +19,18 @@ class ValueClassVariableName(val classFqName: String, val parameterName: String,
      */
     val variableName: String
         get() = if (isCaptured) AsmUtil.CAPTURED_PREFIX + parameterName else parameterName
+
+    /**
+     * The label of `this` if the value is a receiver, or `null` otherwise.
+     * The dispatch receiver of an inline class member gets the simple name of [classFqName] as the label.
+     * The label is empty if the name has no label after [AsmUtil.LABELED_THIS_PARAMETER].
+     */
+    val thisLabel: String?
+        get() = when {
+            parameterName == AsmUtil.THIS -> classFqName.substringAfterLast('.')
+            parameterName.startsWith(AsmUtil.LABELED_THIS_PARAMETER) -> parameterName.drop(AsmUtil.LABELED_THIS_PARAMETER.length)
+            else -> null
+        }
 }
 
 /**

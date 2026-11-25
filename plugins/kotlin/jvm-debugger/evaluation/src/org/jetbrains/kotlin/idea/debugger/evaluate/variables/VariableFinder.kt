@@ -588,7 +588,14 @@ internal class VariableFinder(val context: ExecutionContext) {
 
         val fields = (parent as? ObjectReference)?.referenceType()?.fields() ?: return null
 
-        if (kind !is VariableKind.OuterClassThis) {
+        if (kind is VariableKind.OuterClassThis) {
+            // A suspend lambda or a local class stores the dispatch receiver of an inline class member as its underlying value
+            fields.namedEntitySequence(parent)
+                .filter { decodeValueClassVariableName(it.name)?.parameterName == AsmUtil.THIS && kind.typeMatches(it.type) }
+                .mapNotNull { it.unwrapAndCheck(kind) }
+                .firstOrNull()
+                ?.let { return it }
+        } else {
             // Captured variables - direct search
             fields.namedEntitySequence(parent)
                 .filter { kind.capturedJvmNameMatches(it.name) && kind.typeMatches(it.type) }

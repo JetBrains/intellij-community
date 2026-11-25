@@ -1,0 +1,13 @@
+LineBreakpoint created at frameUnsignedArrayViewAs.kt:12
+Run Java
+Connected to the target VM
+frameUnsignedArrayViewAs.kt:12
+View as Array:
+JavaValue[field] captured: byte[1]@uniqueID = [...]
+    JavaValue[element] 0 = -1
+View as Array:
+JavaValue[local] parameter: kotlin.UByteArray = [...] (frameUnsignedArrayViewAs.kt:10)
+    JavaValue[element] 0 = -2
+Disconnected from the target VM
+
+Process finished with exit code 0
