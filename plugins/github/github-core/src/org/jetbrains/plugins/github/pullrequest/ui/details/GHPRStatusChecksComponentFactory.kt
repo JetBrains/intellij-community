@@ -15,6 +15,7 @@ import com.intellij.icons.AllIcons
 import com.intellij.openapi.actionSystem.ActionGroup
 import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.EdtImmediate
 import com.intellij.openapi.project.Project
 import com.intellij.ui.ExperimentalUI
 import com.intellij.ui.ScrollPaneFactory
@@ -56,7 +57,7 @@ object GHPRStatusChecksComponentFactory {
     project: Project,
     detailsVm: GHPRDetailsViewModel,
   ): JComponent {
-    val scope = parentScope.childScope(this::class, Dispatchers.Main.immediate)
+    val scope = parentScope.childScope(this::class, Dispatchers.EdtImmediate)
 
     val reviewStatusVm = detailsVm.statusVm
     val reviewFlowVm = detailsVm.reviewFlowVm

@@ -20,6 +20,7 @@ import com.intellij.collaboration.util.SingleCoroutineLauncher
 import com.intellij.collaboration.util.collectIncrementallyTo
 import com.intellij.collaboration.util.getOrNull
 import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.UI
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.project.Project
@@ -216,7 +217,7 @@ class GHPRReviewFlowViewModelImpl internal constructor(
     val reviewers = requestedReviewers.combine(reviewerReviews) { reviewers, reviews ->
       reviewers + reviews.keys
     }.first()
-    val selectedReviewers = withContext(Dispatchers.Main) {
+    val selectedReviewers = withContext(Dispatchers.UI) {
       val point = RelativePoint.getNorthWestOf(parentComponent)
 
       val author = detailsState.value.author
