@@ -1,13 +1,14 @@
 // Copyright 2000-2020 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package org.jetbrains.plugins.github.util
 
-import com.intellij.collaboration.async.launchNow
 import com.intellij.platform.util.coroutines.childScope
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 
 class AcquirableScopedValueOwner<out T : Any>(
   parentCs: CoroutineScope,
@@ -24,7 +25,7 @@ class AcquirableScopedValueOwner<out T : Any>(
   init {
     if (!cs.isActive) error("Already cancelled")
 
-    cs.launchNow {
+    cs.launch(start = CoroutineStart.UNDISPATCHED) {
       try {
         awaitCancellation()
       }
@@ -42,7 +43,7 @@ class AcquirableScopedValueOwner<out T : Any>(
       if (!cs.isActive) error("Already cancelled")
 
       subscriptionCount += 1
-      borrowCs.launchNow(CoroutineName("Value borrowing coroutine for $this")) {
+      borrowCs.launch(CoroutineName("Value borrowing coroutine for $this"), CoroutineStart.UNDISPATCHED) {
         try {
           awaitCancellation()
         }
