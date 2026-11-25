@@ -1,14 +1,12 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.fileEditor.workspace.impl
 
-import com.intellij.openapi.application.EDT
 import com.intellij.openapi.components.serviceOrNull
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.impl.EditorComposite
 import com.intellij.openapi.fileEditor.impl.EditorWindow
 import com.intellij.openapi.fileEditor.impl.EditorsSplitters
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
-import com.intellij.openapi.fileEditor.workspace.EditorCloseRequest
 import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
 import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
 import com.intellij.openapi.project.Project
@@ -17,10 +15,8 @@ import com.intellij.openapi.workspace.Workspace
 import com.intellij.openapi.wm.impl.IdeFrameGuests
 import com.intellij.ui.docking.DockContainer
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.withContext
 import java.awt.Component
 
 /** Calls the `FileEditorManagerImpl` of the right project. It holds no tree yet. */
@@ -39,6 +35,11 @@ internal class WorkspaceFileEditorManagerImpl(
     }
     return project.serviceOrNull<FileEditorManager>() as? FileEditorManagerImpl
   }
+
+  // FIXME[khb]: per-project workaround, will be removed
+  //  The future form: `tree`, the one tree of the workspace. It needs no project and is never `null`.
+  /** The tree of the manager of [project]. `null`: [project] has no file editor manager. */
+  internal fun treeOf(project: Project): ProjectEditorTree? = managerOf(project)?.editorTree
 
   // FIXME[khb]: per-project workaround, will be removed
   //  A temporary flow. Before an active manager finishes its init, the getter has no splitters flow, and a StateFlow must hold a value.
@@ -133,31 +134,8 @@ internal class WorkspaceFileEditorManagerImpl(
 
   override fun getAllComposites(file: VirtualFile): List<EditorComposite> = activeManager()?.getAllComposites(file) ?: emptyList()
 
-  override suspend fun close(request: EditorCloseRequest): Boolean {
-    return withContext(Dispatchers.EDT) {
-      closeTabs(request)
-    }
-  }
-
   override fun openTab(project: Project, request: EditorOpenRequest): kotlin.Pair<EditorWindow, EditorComposite>? {
     return managerOf(project)?.openTabInEdt(request)
-  }
-
-  override fun closeTabs(request: EditorCloseRequest): Boolean {
-    val projects = when (request) {
-      is EditorCloseRequest.Composites -> request.composites.map { it.project }
-      is EditorCloseRequest.File, is EditorCloseRequest.All -> null
-    }
-    val targets = projects?.distinct()?.mapNotNull { managerOf(it) }
-      ?: (listOf(workspace.hostProject) + workspace.projects).distinct().mapNotNull { managerOf(it) }
-    var result = true
-    for (target in targets) {
-      // each manager closes its tabs, also after a check of another manager kept a tab
-      if (!target.closeInEdt(request)) {
-        result = false
-      }
-    }
-    return result
   }
 
   override fun windowOf(composite: EditorComposite): EditorWindow? {

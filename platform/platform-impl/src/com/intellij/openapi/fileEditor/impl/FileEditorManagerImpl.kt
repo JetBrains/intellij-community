@@ -25,11 +25,9 @@ import com.intellij.openapi.actionSystem.IdeActions
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.ModalityState
-import com.intellij.openapi.application.UI
 import com.intellij.openapi.application.WriteIntentReadAction
 import com.intellij.openapi.application.asContextElement
 import com.intellij.openapi.application.impl.ApplicationImpl
-import com.intellij.openapi.application.impl.InternalUICustomization
 import com.intellij.openapi.application.impl.LaterInvocator
 import com.intellij.openapi.application.impl.inModalContext
 import com.intellij.openapi.application.readAction
@@ -101,8 +99,9 @@ import com.intellij.openapi.fileEditor.workspace.compositeScopeFor
 import com.intellij.openapi.fileEditor.workspace.impl.EditorTabPresentation
 import com.intellij.openapi.fileEditor.workspace.impl.EditorTabSelectionEvent
 import com.intellij.openapi.fileEditor.workspace.impl.EditorTabUiListener
-import com.intellij.openapi.fileEditor.workspace.impl.createEditorsSplitters
-import com.intellij.openapi.fileEditor.workspace.impl.registerEditorDockFactory
+import com.intellij.openapi.fileEditor.workspace.impl.LoadedEditorState
+import com.intellij.openapi.fileEditor.workspace.impl.ProjectEditorTree
+import com.intellij.openapi.fileEditor.workspace.impl.SelectionHistory
 import com.intellij.openapi.fileEditor.workspace.inputEventTabPlace
 import com.intellij.openapi.fileTypes.FileTypeEvent
 import com.intellij.openapi.fileTypes.FileTypeListener
@@ -174,7 +173,6 @@ import com.intellij.util.messages.Topic
 import com.intellij.util.messages.impl.MessageListenerList
 import com.intellij.util.ui.EDT
 import com.intellij.util.ui.UIUtil
-import it.unimi.dsi.fastutil.objects.ObjectLinkedOpenHashSet
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineName
@@ -196,8 +194,6 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.dropWhile
-import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -313,24 +309,25 @@ open class FileEditorManagerImpl(
     NEW_WINDOW, RIGHT_SPLIT, DEFAULT
   }
 
+  // FIXME[khb]: per-project workaround, will be removed
+  //  Each project manager creates and keeps a tree of its own.
+  //  The future form: `private val workspaceManager: WorkspaceFileEditorManagerImpl`. The workspace manager owns the one tree, and each `W`
+  //  member of this class delegates to the workspace manager.
+  /** The tree of this manager. The first access creates it. Each `W` member of this class delegates to it. */
+  internal val editorTree: ProjectEditorTree by lazy { ProjectEditorTree(this, coroutineScope) }
+
   // temporarily used during initialization
-  private val state: AtomicReference<LoadedEditorState?> = AtomicReference<LoadedEditorState?>()
+  private val state: AtomicReference<LoadedEditorState?>
+    get() = editorTree.state
 
-  lateinit var mainSplitters: EditorsSplitters
-    private set
+  val mainSplitters: EditorsSplitters
+    get() = editorTree.mainSplitters
 
-  @JvmField
   internal val initJob: Job
+    get() = editorTree.initJob
 
-  private val dockable: Lazy<DockableEditorTabbedContainer> = lazy {
-    DockableEditorTabbedContainer(
-      splitters = mainSplitters,
-      disposeWhenEmpty = false,
-      coroutineScope = coroutineScope.childScope("DockableEditorTabbedContainer"),
-    )
-  }
-
-  private val selectionHistory: SelectionHistory = SelectionHistory()
+  private val selectionHistory: SelectionHistory
+    get() = editorTree.selectionHistory
 
   private val fileUpdateChannel: MergingUpdateChannel<VirtualFile> = MergingUpdateChannel(delay = 50.milliseconds) { toUpdate ->
     if (toUpdate.isEmpty()) {
@@ -388,8 +385,6 @@ open class FileEditorManagerImpl(
     @JvmField var delayedState: FileEntry?,
   )
 
-  private var contentFactory: DockableEditorContainerFactory? = null
-
   private val openedCompositeEntries: CopyOnWriteArrayList<EditorCompositeEntry> = CopyOnWriteArrayList<EditorCompositeEntry>()
 
   private val openedComposites: Sequence<EditorComposite>
@@ -397,12 +392,13 @@ open class FileEditorManagerImpl(
 
   private val listenerList: MessageListenerList<FileEditorManagerListener?> = MessageListenerList(project.messageBus, FileEditorManagerListener.FILE_EDITOR_MANAGER)
 
-  private val splitterFlow: MutableSharedFlow<EditorsSplitters> = MutableSharedFlow<EditorsSplitters>(replay = 1, onBufferOverflow = BufferOverflow.DROP_LATEST)
+  private val splitterFlow: MutableSharedFlow<EditorsSplitters>
+    get() = editorTree.splitterFlow
 
   private val _selectedEditorFlow: StateFlow<FileEditor?>
 
   override val dockContainer: DockContainer?
-    get() = dockable.value
+    get() = editorTree.dockContainer
 
   private val creationStack: String? = if (ApplicationManager.getApplication().isUnitTestMode) ExceptionUtil.currentStackTrace() else null
 
@@ -411,22 +407,6 @@ open class FileEditorManagerImpl(
     @Suppress("TestOnlyProblems")
     if (project is ProjectEx && project.isLight && FileEditorManagerKeys.ALLOW_IN_LIGHT_PROJECT.get(project) != true) {
       throw IllegalStateException("Using of FileEditorManagerImpl is forbidden for a light test. Creation stack: $creationStack")
-    }
-
-    coroutineScope.launch {
-      splitterFlow
-        .flatMapLatest { it.currentWindowFlow }
-        .flatMapLatest { editorWindow ->
-          if (editorWindow == null) {
-            return@flatMapLatest emptyFlow()
-          }
-
-          editorWindow.currentCompositeFlow.filterNotNull().map { it.file to editorWindow }
-        }
-        .collect { item ->
-          // addRecord not in EDT and do not depend on file editor creation
-          selectionHistory.addRecord(item)
-        }
     }
 
     val selectionFlow: StateFlow<SelectionState?> = splitterFlow
@@ -494,10 +474,6 @@ open class FileEditorManagerImpl(
     listenForFileRenames()
 
     if (ApplicationManager.getApplication().isUnitTestMode || forceUseUiInHeadlessMode()) {
-      initJob = CompletableDeferred(value = Unit)
-      mainSplitters = createEditorsSplitters(manager = this, coroutineScope = coroutineScope)
-      check(splitterFlow.tryEmit(mainSplitters))
-
       project.messageBus.connect(coroutineScope).subscribe(DumbService.DUMB_MODE, object : DumbService.DumbModeListener {
         override fun exitDumbMode() {
           // can happen under write action, so postpone to avoid deadlock on FileEditorProviderManager.getProviders()
@@ -509,19 +485,11 @@ open class FileEditorManagerImpl(
       coroutineScope.launch {
         (serviceAsync<EditorFactory>() as? EditorFactoryImpl)?.startEditorClassesPreparation()
       }
-      initJob = coroutineScope.launch(Dispatchers.UI + ModalityState.any().asContextElement()) {
-        val component = createEditorsSplitters(manager = this@FileEditorManagerImpl, coroutineScope = coroutineScope)
-        component.isFocusable = false
-        InternalUICustomization.getInstance()?.configureEditorsSplitters(component)
-        // prepare for toolwindow manager
-        mainSplitters = component
-        check(splitterFlow.tryEmit(component))
-
-        // connect after we set mainSplitters
-        if (!ApplicationManager.getApplication().isHeadlessEnvironment) {
-          coroutineScope.launch {
-            postInit()
-          }
+      coroutineScope.launch {
+        // connect after the tree sets mainSplitters
+        editorTree.initJob.join()
+        if (!editorTree.initJob.isCancelled && !ApplicationManager.getApplication().isHeadlessEnvironment) {
+          postInit()
         }
       }
     }
@@ -570,10 +538,7 @@ open class FileEditorManagerImpl(
 
   /** The main splitters and the saved editor state, once. The frame allocator restores the state, see `restoreEditors`. */
   @ApiStatus.Internal
-  suspend fun init(): kotlin.Pair<EditorsSplitters, EditorSplitterState?> {
-    initJob.join()
-    return mainSplitters to state.getAndSet(null)?.splitterState
-  }
+  suspend fun init(): kotlin.Pair<EditorsSplitters, EditorSplitterState?> = editorTree.init()
 
   /**
    * Shows the startup skeleton of the saved editor state in [mainSplitters], see [EditorsSplitters.showStartupSkeleton].
@@ -587,7 +552,7 @@ open class FileEditorManagerImpl(
 
   @ApiStatus.Internal
   suspend fun waitInitialization() {
-    initJob.join()
+    editorTree.waitInitialization()
   }
 
   companion object {
@@ -810,10 +775,7 @@ open class FileEditorManagerImpl(
 
   @RequiresEdt(generateAssertion = false /* IJPL-115548 */)
   fun initDockableContentFactory() {
-    if (contentFactory != null) {
-      return
-    }
-    contentFactory = registerEditorDockFactory(this, coroutineScope.childScope("DockableEditorContainerFactory"), this)
+    editorTree.initDockableContentFactory()
   }
 
   override val component: JComponent?
@@ -3118,43 +3080,6 @@ open class EditorWithProviderComposite @ApiStatus.Internal constructor(
   coroutineScope: CoroutineScope,
 ) : EditorComposite(file = file, coroutineScope = coroutineScope, model = model, project = project)
 
-private class SelectionHistory {
-  private val history: ObjectLinkedOpenHashSet<kotlin.Pair<VirtualFile, EditorWindow>> = ObjectLinkedOpenHashSet<kotlin.Pair<VirtualFile, EditorWindow>>()
-
-  @Synchronized
-  fun addRecord(entry: kotlin.Pair<VirtualFile, EditorWindow>) {
-    history.addAndMoveToFirst(entry)
-  }
-
-  @Synchronized
-  fun removeRecord(file: VirtualFile, window: EditorWindow) {
-    history.remove(file to window)
-  }
-
-  @Synchronized
-  fun getHistory(): Collection<kotlin.Pair<VirtualFile, EditorWindow>> {
-    val copy = LinkedHashSet<kotlin.Pair<VirtualFile, EditorWindow>>()
-    var modified = false
-    for (pair in history) {
-      val editorWindow = pair.second
-      if (editorWindow.files().none()) {
-        editorWindow.owner.windows().firstOrNull()?.takeIf { it.files().any() }?.let {
-          copy.add(pair.first to it)
-        }
-        modified = true
-      }
-      else {
-        copy.add(pair)
-      }
-    }
-    if (modified) {
-      history.clear()
-      history.addAll(copy)
-    }
-    return copy
-  }
-}
-
 private class SelectionState(
   @JvmField val composite: EditorComposite,
   @JvmField val fileEditorProvider: FileEditorWithProvider,
@@ -3447,6 +3372,9 @@ internal fun isSingletonDockWindow(window: EditorWindow): Boolean {
 }
 
 private fun getWindowDockContainer(window: EditorWindow): DockContainer? {
+  // FIXME[khb]: per-project workaround, will be removed
+  //  It reads the dock manager of the project manager that owns the tree of the window.
+  //  The future form: `DockManager.getInstance(window.owner.hostProject)`.
   return DockManager.getInstance(window.manager.project).getContainerFor(window.component) { it is DockableEditorTabbedContainer }
 }
 
@@ -3540,11 +3468,6 @@ data class TabToOpenOnStartup(
 ) {
   val composite: EditorComposite get() = tab.composite
 }
-
-/**
- * The saved editor state that [FileEditorManagerImpl.loadState] read, and the element that it read it from.
- */
-private class LoadedEditorState(val splitterState: EditorSplitterState, val element: Element)
 
 @ApiStatus.Internal
 interface EditorCompositeProvider {

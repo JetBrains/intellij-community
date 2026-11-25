@@ -8894,7 +8894,7 @@ com.intellij.workspaceModel.ide.impl.WorkspaceMetricsKt
 com.intellij.workspaceModel.ide.impl.WorkspaceModelMetrics
 com.intellij.workspaceModel.ide.impl.WorkspaceModelMetrics$Companion
 com.intellij.openapi.fileEditor.impl.FileEditorProviderManagerState
-com.intellij.openapi.fileEditor.impl.SelectionHistory
+com.intellij.openapi.fileEditor.workspace.impl.SelectionHistory
 com.intellij.platform.util.coroutines.flow.FlowKt
 com.intellij.concurrency.ThreadContextAwareReentrantLock
 com.intellij.openapi.fileEditor.impl.FileEditorProviderManagerState$$serializer

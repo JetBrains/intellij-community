@@ -4,6 +4,7 @@ package com.intellij.openapi.fileEditor
 import com.intellij.ide.impl.OpenProjectTask
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.UiWithModelAccess
+import com.intellij.openapi.components.ComponentManagerEx
 import com.intellij.openapi.fileEditor.impl.EditorComposite
 import com.intellij.openapi.fileEditor.impl.EditorWindow
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
@@ -15,10 +16,12 @@ import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
 import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
 import com.intellij.openapi.fileEditor.workspace.impl.WorkspaceFileEditorManagerImpl
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFilePreCloseCheck
 import com.intellij.openapi.workspace.impl.memberKey
 import com.intellij.openapi.workspace.workspace
+import com.intellij.platform.util.coroutines.childScope
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
@@ -27,6 +30,7 @@ import com.intellij.testFramework.junit5.fixture.fileEditorManagerFixture
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.isActive
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import java.awt.Color
@@ -60,10 +64,10 @@ internal class WorkspaceFileEditorManagerTest {
   }
 
   @Test
-  fun `the service gives the listener of the project`(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+  fun `the service gives the manager and the tree of the project`(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
     val implementation = workspaceManager as WorkspaceFileEditorManagerImpl
     assertThat(implementation.managerOf(project)).isSameAs(manager)
-    assertThat(implementation.tabUiListenerOf(project)).isSameAs(manager.tabUiListener)
+    assertThat(implementation.treeOf(project)).isSameAs(manager.editorTree)
   }
 
   @Test
@@ -187,6 +191,19 @@ internal class WorkspaceFileEditorManagerTest {
     implementation.applyTabPresentation(composite, computed)
     assertThat(manager.computeTabPresentation(composite)).isEqualTo(computed)
     assertThat(tab.text).isEqualTo(computed.title)
+  }
+
+  @Test
+  fun `the dispose of the manager ends the tree`(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+    val splitters = manager.mainSplitters
+    val other = FileEditorManagerImpl(project, (project as ComponentManagerEx).getCoroutineScope().childScope("other manager"))
+    val otherSplitters = other.mainSplitters
+    assertThat(otherSplitters).isNotSameAs(splitters)
+
+    Disposer.dispose(other)
+    assertThat(otherSplitters.coroutineScope.isActive).isFalse()
+
+    assertThat(workspaceManager.mainSplitters).isSameAs(manager.mainSplitters).isSameAs(splitters)
   }
 
   @Test
