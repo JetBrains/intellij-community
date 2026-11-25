@@ -4,6 +4,7 @@ package org.jetbrains.plugins.github.pullrequest.data
 import com.intellij.collaboration.async.launchNow
 import com.intellij.collaboration.async.nestedDisposable
 import com.intellij.collaboration.util.getOrNull
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.util.Disposer
 import com.intellij.platform.util.coroutines.childScope
 import com.intellij.util.EventDispatcher
@@ -88,7 +89,7 @@ internal class GHPRDataProviderRepositoryImpl(
 
     val providerCs = cs.childScope(GHPRDataProviderImpl::class.java.name)
     val detailsData = GHPRDetailsDataProviderImpl(providerCs, detailsService, id, messageBus)
-    providerCs.launchNow(Dispatchers.Main) {
+    providerCs.launchNow(Dispatchers.EDT) {
       detailsData.detailsComputationFlow.mapNotNull { it.getOrNull() }.collect {
         providerDetailsLoadedEventDispatcher.multicaster.onDetailsLoaded(it)
       }
