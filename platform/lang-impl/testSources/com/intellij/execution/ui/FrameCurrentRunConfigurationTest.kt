@@ -7,6 +7,8 @@ import com.intellij.execution.RunnerAndConfigurationSettings
 import com.intellij.execution.actions.ChooseRunConfigurationPopup
 import com.intellij.execution.actions.RunConfigurationsComboBoxAction
 import com.intellij.execution.actions.StopAction
+import com.intellij.execution.configurations.ConfigurationFactory
+import com.intellij.execution.configurations.UnknownConfigurationType
 import com.intellij.execution.executors.DefaultRunExecutor
 import com.intellij.execution.impl.FakeConfigurationFactory
 import com.intellij.execution.impl.FakeProcessHandler
@@ -174,7 +176,9 @@ internal class FrameCurrentRunConfigurationTest {
     val owner = openOwner("owner")
     val guest = openGuest("guest", owner)
     val ownerApp = addConfiguration(owner, "owner-app", select = true)
-    val guestApp = addConfiguration(guest, "guest-app", select = false)
+    // A new project with no selected configuration selects its first managed configuration after its first VFS refresh.
+    // That selection can come after the pick of "Current File". An unknown configuration is not managed.
+    val guestApp = addConfiguration(guest, "guest-app", select = false, factory = UnknownConfigurationType.getInstance())
     select(guestApp)
     activate(guest)
 
@@ -293,9 +297,14 @@ internal class FrameCurrentRunConfigurationTest {
     RunContentDescriptor(null, process, JPanel(), name).also { Disposer.register(disposable, it) }
   }
 
-  private fun addConfiguration(project: Project, name: String, select: Boolean): RunnerAndConfigurationSettings {
+  private fun addConfiguration(
+    project: Project,
+    name: String,
+    select: Boolean,
+    factory: ConfigurationFactory = FakeConfigurationFactory.INSTANCE,
+  ): RunnerAndConfigurationSettings {
     val runManager = RunManager.getInstance(project)
-    val configuration = runManager.createConfiguration(name, FakeConfigurationFactory.INSTANCE)
+    val configuration = runManager.createConfiguration(name, factory)
     runManager.addConfiguration(configuration)
     if (select) {
       runManager.selectedConfiguration = configuration
