@@ -8,6 +8,7 @@ import com.intellij.openapi.fileEditor.FileEditorStateLevel
 import com.intellij.openapi.fileEditor.impl.EditorWindow
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
 import com.intellij.openapi.fileEditor.impl.FileEditorStateWithPreferredOpenMode
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
 import org.jetbrains.annotations.ApiStatus
 import java.lang.ref.WeakReference
@@ -57,8 +58,11 @@ class PlaceInfo @ApiStatus.Internal constructor(
    * The time when the history recorded the place, in milliseconds since the epoch, or `-1` if it is not known.
    */
   val timeStamp: Long,
+
+  project: Project? = null,
 ) {
   private val windowRef = WeakReference(window)
+  private val projectRef: WeakReference<Project>? = project?.let { WeakReference(it) }
 
   @ApiStatus.Internal
   constructor(
@@ -85,6 +89,21 @@ class PlaceInfo @ApiStatus.Internal constructor(
    */
   val window: EditorWindow?
     get() = windowRef.get()
+
+  /**
+   * The project of the place.
+   *
+   * The place holds the project weakly. The value is `null` if the project is not known or the garbage collector removed it.
+   */
+  val project: Project?
+    get() = projectRef?.get()
+
+  /**
+   * `true` if the place has a project, and that project is disposed or the garbage collector removed it.
+   */
+  @get:ApiStatus.Internal
+  val isProjectGone: Boolean
+    get() = projectRef != null && projectRef.get()?.isDisposed != false
 
   @ApiStatus.Internal
   fun getOpenMode(): FileEditorManagerImpl.OpenMode? {

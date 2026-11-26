@@ -355,6 +355,7 @@ a:com.intellij.openapi.fileEditor.history.IdeDocumentHistory
 - f:getEditorTypeId():java.lang.String
 - f:getFile():com.intellij.openapi.vfs.VirtualFile
 - f:getNavigationState():com.intellij.openapi.fileEditor.FileEditorState
+- f:getProject():com.intellij.openapi.project.Project
 - f:getTimeStamp():J
 - f:getWindow():com.intellij.openapi.fileEditor.impl.EditorWindow
 - f:isPreviewTab():Z
