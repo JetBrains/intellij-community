@@ -112,11 +112,11 @@ public interface GitRepository extends Repository {
   boolean isOnBranch();
 
   /**
-   * The length of the revision hash in hex characters
-   * By default SHA-1 length is assumed
+   * Returns the Git object format. The default is SHA-1.
    */
-  default int getFullHashLength() {
-    return 40;
+  @NotNull
+  default GitObjectFormat getObjectFormat() {
+    return GitObjectFormat.SHA1;
   }
 
   @NotNull

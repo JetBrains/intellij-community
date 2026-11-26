@@ -278,7 +278,7 @@ f:git4idea.repo.GitRefUtil
 - s:getCurrentReference(git4idea.repo.GitRepository):git4idea.GitReference
 git4idea.repo.GitRepository
 - a:getBranchTrackInfo(java.lang.String):git4idea.repo.GitBranchTrackInfo
-- getFullHashLength():I
+- getObjectFormat():git4idea.repo.GitObjectFormat
 git4idea.repo.GitRepositoryChangeListener
 - a:repositoryChanged(git4idea.repo.GitRepository):V
 f:git4idea.repo.GitRepositoryFiles
@@ -287,7 +287,7 @@ f:git4idea.repo.GitRepositoryFlowsKt
 - sf:changesSignalFlow(git4idea.repo.GitRepository):kotlinx.coroutines.flow.Flow
 - sf:infoFlow(git4idea.repo.GitRepository):kotlinx.coroutines.flow.Flow
 f:git4idea.repo.GitRepositoryImpl
-- getFullHashLength():I
+- getObjectFormat():git4idea.repo.GitObjectFormat
 f:git4idea.repo.GitRepositoryManager
 - s:getInstance(com.intellij.openapi.project.Project):git4idea.repo.GitRepositoryManager
 f:git4idea.repo.GitSubmoduleKt

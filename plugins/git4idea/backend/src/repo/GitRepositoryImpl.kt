@@ -153,8 +153,8 @@ class GitRepositoryImpl private constructor(
     return currentBranch?.name
   }
 
-  override fun getFullHashLength(): Int {
-    return objectFormat.hexSize
+  override fun getObjectFormat(): GitObjectFormat {
+    return objectFormat
   }
 
   override fun getVcs(): GitVcs {

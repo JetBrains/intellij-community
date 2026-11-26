@@ -32,7 +32,7 @@ internal class GitObjectRepository(val repository: GitRepository) {
 
   private val objectCache: MutableMap<Oid, GitObject> = HashMap()
 
-  private val oidByteSize = repository.fullHashLength / 2
+  private val oidByteSize = repository.objectFormat.hexSize / 2
 
   val emptyTree by lazy { createTree(emptyMap()) }
 

@@ -356,7 +356,7 @@ class GitLogProvider(private val project: Project) : VcsLogProvider, VcsIndexabl
   @CalledInAny
   override fun isFullHash(root: VirtualFile, hash: String): Boolean {
     val repository = repositoryManager.getRepositoryForRootQuick(root) ?: return false
-    return hash.length == repository.fullHashLength && GitUtil.isPossibleHash(hash)
+    return hash.length == repository.objectFormat.hexSize && GitUtil.isPossibleHash(hash)
   }
 
   @Suppress("UNCHECKED_CAST")
