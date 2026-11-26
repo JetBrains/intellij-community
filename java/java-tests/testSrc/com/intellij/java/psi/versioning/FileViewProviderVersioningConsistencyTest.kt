@@ -24,6 +24,7 @@ import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiFileFactory
 import com.intellij.psi.PsiManager
 import com.intellij.psi.PsiWhiteSpace
+import com.intellij.psi.SingleRootFileViewProvider
 import com.intellij.psi.impl.DebugUtil
 import com.intellij.psi.impl.PsiManagerEx
 import com.intellij.psi.impl.source.CharTableImpl
@@ -224,6 +225,42 @@ internal class FileViewProviderVersioningConsistencyTest {
       println("Original file hashcode: ${file.hashCode()}")
       val newPsiFile = PsiDocumentManager.getInstance(project).getPsiFile(editor.document)!!
       Assertions.assertEquals(file, newPsiFile)
+    }
+  }
+
+  /**
+   * The view provider has no PSI file when the reader freezes its version, as after a garbage collection.
+   * A thread at a newer version creates the PSI file first, and the frozen reader must not get this file.
+   */
+  @Test
+  fun `frozen reader does not get a PSI file that a newer version created in a single-root provider`(): Unit = timeoutRunBlocking(context = Dispatchers.Default) {
+    val expectedText = readAction { editor.document.text }
+    val provider = readAction {
+      (psiFile.manager as PsiManagerEx).fileManagerEx.createFileViewProvider(psiFile.virtualFile, true)
+    }
+    Assertions.assertEquals(SingleRootFileViewProvider::class.java, provider.javaClass)
+    Assertions.assertTrue((provider as SingleRootFileViewProvider).cachedPsiFiles.isEmpty())
+
+    val liveFile = PsiVersioningService.freezePsiVersion {
+      val frozenVersion = InternalPsiVersioning.getCurrentPsiVersion()
+      val (liveVersion, liveFile) = async {
+        backgroundWriteAction { } // publishes a new PSI version
+        readAction {
+          InternalPsiVersioning.getCurrentPsiVersion() to provider.getPsi(JavaLanguage.INSTANCE)!!
+        }
+      }.asCompletableFuture().get()
+      Assertions.assertTrue(liveVersion > frozenVersion, "The live PSI file must belong to a newer version")
+
+      val frozenFile = provider.getPsi(JavaLanguage.INSTANCE)!!
+      Assertions.assertEquals(expectedText, frozenFile.node.text)
+      Assertions.assertNotSame(liveFile, frozenFile)
+      Assertions.assertSame(frozenFile, provider.getPsi(JavaLanguage.INSTANCE))
+      liveFile
+    }
+
+    readAction {
+      Assertions.assertSame(liveFile, provider.getPsi(JavaLanguage.INSTANCE))
+      Assertions.assertEquals(expectedText, liveFile.node.text)
     }
   }
 

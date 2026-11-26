@@ -17,12 +17,17 @@ import com.intellij.psi.impl.DebugUtil;
 import com.intellij.psi.impl.PsiDocumentManagerEx;
 import com.intellij.psi.impl.PsiFileEx;
 import com.intellij.psi.impl.source.PsiFileImpl;
+import com.intellij.psi.impl.source.tree.mvcc.InternalPsiVersioning;
+import com.intellij.psi.impl.source.tree.mvcc.PsiVersionCleanable;
+import com.intellij.psi.impl.source.tree.mvcc.PsiVersionedField;
+import com.intellij.psi.impl.source.tree.mvcc.VersionedPayloadMap;
 import com.intellij.psi.util.PsiUtilCore;
 import com.intellij.testFramework.LightVirtualFile;
 import com.intellij.util.ReflectionUtil;
 import com.intellij.util.ThreeState;
 import com.intellij.util.concurrency.ThreadingAssertions;
 import com.intellij.util.containers.ContainerUtil;
+import com.intellij.util.containers.VarHandleWrapper;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -31,15 +36,24 @@ import org.jetbrains.annotations.Unmodifiable;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicReferenceFieldUpdater;
 
-public class SingleRootFileViewProvider extends AbstractFileViewProvider implements FileViewProvider {
+public class SingleRootFileViewProvider extends AbstractFileViewProvider implements FileViewProvider, PsiVersionCleanable {
   /** set on a file to bypass file size limit check */
   private static final Key<Boolean> OUR_NO_SIZE_LIMIT_KEY = Key.create("no.size.limit");
   private static final Logger LOG = Logger.getInstance(SingleRootFileViewProvider.class);
-  private volatile PsiFile myPsiFile;
-  private static final AtomicReferenceFieldUpdater<SingleRootFileViewProvider, PsiFile>
-    myPsiFileUpdater = AtomicReferenceFieldUpdater.newUpdater(SingleRootFileViewProvider.class, PsiFile.class, "myPsiFile");
+  private static final VarHandleWrapper PSI_FILE =
+    VarHandleWrapper.getFactory().create(SingleRootFileViewProvider.class, "myPsiFile", Object.class);
+  /**
+   * @see com.intellij.psi.impl.source.tree.TreeElement#creationVersion
+   */
+  private final long myCreationVersion = InternalPsiVersioning.getCurrentPsiVersion();
+  /**
+   * The PSI file, as {@link PsiVersionedField} content.
+   * A PSI file stores its trees only for the versions that can see the version that created it.
+   * So a reader at another version must not get the file that a newer version or a fork created.
+   */
+  @SuppressWarnings("unused") // accessed through PSI_FILE
+  private volatile Object myPsiFile;
   private final @NotNull Language myBaseLanguage;
 
   public SingleRootFileViewProvider(@NotNull PsiManager manager, @NotNull VirtualFile file) {
@@ -103,19 +117,15 @@ public class SingleRootFileViewProvider extends AbstractFileViewProvider impleme
     if (target != getBaseLanguage()) {
       return null;
     }
-    PsiFile file = myPsiFile;
+    PsiFile file = getCachedPsiFile();
     if (file == null) {
       file = createFile();
       if (file == null) {
         ThreadingAssertions.assertReadAccess();
         file = PsiUtilCore.NULL_PSI_FILE;
       }
-      boolean set = myPsiFileUpdater.compareAndSet(this, null, file);
-      if (!set && file != PsiUtilCore.NULL_PSI_FILE) {
-        PsiFile alreadyCreated = myPsiFile;
-        if (alreadyCreated == file) {
-          LOG.error(this + ".createFile() must create new file instance but got the same: " + file);
-        }
+      PsiFile alreadyCreated = PsiVersionedField.getOrPut(PSI_FILE, this, myCreationVersion, file);
+      if (alreadyCreated != file && file != PsiUtilCore.NULL_PSI_FILE) {
         if (file instanceof PsiFileEx) {
           PsiFile finalPsiFile = file;
           DebugUtil.performPsiModification("invalidating throw-away copy", () ->
@@ -131,8 +141,12 @@ public class SingleRootFileViewProvider extends AbstractFileViewProvider impleme
   @Override
   public final @Nullable PsiFile getCachedPsi(@NotNull Language target) {
     if (target != getBaseLanguage()) return null;
-    PsiFile obj = myPsiFile;
+    PsiFile obj = getCachedPsiFile();
     return obj == PsiUtilCore.NULL_PSI_FILE ? null : obj;
+  }
+
+  private @Nullable PsiFile getCachedPsiFile() {
+    return PsiVersionedField.get(myPsiFile, myCreationVersion);
   }
 
   @Override
@@ -251,10 +265,18 @@ public class SingleRootFileViewProvider extends AbstractFileViewProvider impleme
   }
 
   public final void forceCachedPsi(@NotNull PsiFile psiFile) {
-    PsiFile prev = myPsiFileUpdater.getAndSet(this, psiFile);
+    PsiFile prev = PsiVersionedField.set(PSI_FILE, this, myCreationVersion, psiFile);
     if (prev != psiFile && prev instanceof PsiFileEx) {
       DebugUtil.performPsiModification(getClass().getName() + " PSI change", () -> ((PsiFileEx)prev).markInvalidated());
     }
     getManager().getFileManager().setViewProvider(getVirtualFile(), this);
+  }
+
+  @Override
+  @ApiStatus.Internal
+  public void liveVersionChanged(long minVersion) {
+    if (myPsiFile instanceof VersionedPayloadMap) {
+      PsiVersionedField.cleanUp(PSI_FILE, this, myCreationVersion, minVersion);
+    }
   }
 }
