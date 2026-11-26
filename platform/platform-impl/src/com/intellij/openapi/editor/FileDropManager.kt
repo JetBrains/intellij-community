@@ -11,12 +11,15 @@ import com.intellij.openapi.diagnostic.debug
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.openapi.fileEditor.FileDocumentManager
-import com.intellij.openapi.fileEditor.FileEditorManager
-import com.intellij.openapi.fileEditor.FileEditorOpenRequest
 import com.intellij.openapi.fileEditor.TextEditor
 import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx
 import com.intellij.openapi.fileEditor.impl.EditorWindow
+import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
 import com.intellij.openapi.fileEditor.impl.NonProjectFileWritingAccessProvider
+import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
+import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
+import com.intellij.openapi.fileEditor.workspace.ProjectFileEditorManager
+import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.StandardFileSystems
 import com.intellij.platform.ide.navigation.NavigationOptions
@@ -102,17 +105,11 @@ class FileDropManager(
     val document = editor?.document ?: return null
     val file = FileDocumentManager.getInstance().getFile(document) ?: return null
 
-    val fileEditorManager = FileEditorManager.getInstance(project) as FileEditorManagerEx
-    val windows = fileEditorManager.windows
-    for (window in windows) {
-      val composite = window.getComposite(file) ?: continue
-      for (ed in composite.allEditors) {
-        if (ed is TextEditor && ed.editor === editor) {
-          return window
-        }
-      }
-    }
-    return null
+    val composites = (FileEditorManagerEx.getInstanceEx(project) as? FileEditorManagerImpl)?.getAllComposites(file).orEmpty()
+    val composite = composites.firstOrNull { composite ->
+      composite.allEditors.any { it is TextEditor && it.editor === editor }
+    } ?: return null
+    return WorkspaceFileEditorManager.getInstance(project).windowOf(composite)
   }
 
   private suspend fun openFiles(project: Project, fileList: Collection<File>, editorWindow: EditorWindow?) {
@@ -125,8 +122,9 @@ class FileDropManager(
 
     for (vFile in vFiles) {
       if (editorWindow != null && !editorWindow.isDisposed) {
-        val fileEditorManager = FileEditorManagerEx.getInstanceExAsync(project)
-        val composite = fileEditorManager.openFileInWindow(vFile, editorWindow, FileEditorOpenRequest.withFocus(true))
+        val fileEditorManager = ProjectFileEditorManager.getInstanceAsync(project)
+        val request = EditorOpenRequest(vFile, EditorTabActivation.FOCUS, editorWindow.tabPlace())
+        val composite = fileEditorManager.open(request)
         if (composite.allEditors.isNotEmpty()) {
           continue
         }

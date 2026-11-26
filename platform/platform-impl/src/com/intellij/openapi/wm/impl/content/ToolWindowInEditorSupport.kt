@@ -10,5 +10,6 @@ import org.jetbrains.annotations.ApiStatus
 interface ToolWindowInEditorSupport {
   fun canOpenInEditor(project: Project, content: Content): Boolean
 
-  fun openInEditor(content: Content, targetWindow: EditorWindow)
+  /** Opens [content] of [project] in [targetWindow]. */
+  fun openInEditor(project: Project, content: Content, targetWindow: EditorWindow)
 }

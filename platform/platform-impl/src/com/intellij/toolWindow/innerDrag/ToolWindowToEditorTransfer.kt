@@ -91,6 +91,7 @@ internal sealed interface ToolWindowToEditorTransfer {
       }
 
       return LegacyTransfer(
+        project = targetProject,
         content = content,
         support = support,
       )
@@ -115,6 +116,7 @@ private class EditorTabTransfer(
 }
 
 private class LegacyTransfer(
+  private val project: Project,
   private val content: Content,
   private val support: ToolWindowInEditorSupport,
 ) : ToolWindowToEditorTransfer {
@@ -122,7 +124,7 @@ private class LegacyTransfer(
   override fun move(editorWindow: EditorWindow): Boolean {
     // The support should extract the toolWindow-specific component from the content object and open it in the editor.
     // The lifecycle of the passed content is also under the control of the support after this call.
-    support.openInEditor(content, editorWindow)
+    support.openInEditor(project, content, editorWindow)
     return true
   }
 }

@@ -15,10 +15,12 @@ import com.intellij.openapi.fileEditor.impl.EditorsSplitters
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
 import com.intellij.openapi.fileEditor.impl.isSingletonEditorInWindow
 import com.intellij.openapi.fileEditor.workspace.EditorClosePurpose
+import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.popup.PopupCornerType
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.openapi.wm.IdeGlassPaneUtil
+import com.intellij.openapi.wm.impl.IdeFrameGuests
 import com.intellij.openapi.wm.impl.content.BaseLabel
 import com.intellij.openapi.wm.impl.content.ContentTabLabel
 import com.intellij.openapi.wm.impl.content.SingleContentLayout
@@ -309,7 +311,7 @@ internal class ToolWindowInnerDragHelper(parent: Disposable, val pane: JComponen
     val transfer = ToolWindowToEditorTransfer.findApplicableTransfer(content, sourceDecorator, project) ?: return false
 
     // The content can be opened only in an existing editor window, so it goes to the main one first.
-    val editorWindow = EditorDropTarget.EmptyArea(editorManager.mainSplitters).resolveWindow() ?: return false
+    val editorWindow = EditorDropTarget.EmptyArea(editorManager.mainSplitters, project).resolveWindow() ?: return false
     val filesBefore = editorWindow.fileList.toSet()
     val shouldUnsplitSourceIfEmpty = transfer.move(editorWindow)
 
@@ -528,16 +530,17 @@ internal class ToolWindowInnerDragHelper(parent: Disposable, val pane: JComponen
   }
 
   private fun findEditorDropTarget(point: RelativePoint): EditorDropTarget? {
-    val project = sourceDecorator?.toolWindow?.project ?: return null
-    val dockManager = DockManager.getInstance(project) as? DockManagerImpl ?: return null
+    val toolWindowProject = sourceDecorator?.toolWindow?.project ?: return null
+    val dockManager = DockManager.getInstance(toolWindowProject) as? DockManagerImpl ?: return null
+    val project = IdeFrameGuests.activeProjectOf(toolWindowProject)
     val devicePoint = DevicePoint(point)
     for (container in dockManager.getEditorDropContainers(devicePoint, pane)) {
       val splitters = container.splitters
       if (splitters.isEmptyVisible) {
-        return EditorDropTarget.EmptyArea(splitters)
+        return EditorDropTarget.EmptyArea(splitters, project)
       }
       container.findDropWindow(devicePoint.toRelativePoint(splitters))?.let {
-        return EditorDropTarget.Window(it)
+        return EditorDropTarget.Window(it, project)
       }
     }
     return null
@@ -548,7 +551,9 @@ internal class ToolWindowInnerDragHelper(parent: Disposable, val pane: JComponen
     val project = sourceDecorator.toolWindow.project
     if (!canDropIntoEditor(sourceDecorator, content, project)) return null
 
-    val splitters = FileEditorManagerEx.getInstanceEx(project).getSplittersFor(pane) ?: return null
+    val editorManager = WorkspaceFileEditorManager.getInstance(project)
+    if (editorManager.getAllSplitters().isEmpty()) return null
+    val splitters = editorManager.getSplittersFor(pane)
     return splitters.takeIf { UIUtil.getRootPane(it) === pane.rootPane }
   }
 
@@ -642,24 +647,22 @@ internal class ToolWindowInnerDragHelper(parent: Disposable, val pane: JComponen
 
   private sealed interface EditorDropTarget {
     val component: JComponent
+
+    /** The project that the drop opens content for: the active project of the frame. */
     val project: Project
 
     fun resolveWindow(): EditorWindow?
 
-    data class Window(val window: EditorWindow) : EditorDropTarget {
+    data class Window(val window: EditorWindow, override val project: Project) : EditorDropTarget {
       override val component: JComponent
         get() = window.component
-      override val project: Project
-        get() = window.manager.project
 
       override fun resolveWindow(): EditorWindow = window
     }
 
-    data class EmptyArea(val splitters: EditorsSplitters) : EditorDropTarget {
+    data class EmptyArea(val splitters: EditorsSplitters, override val project: Project) : EditorDropTarget {
       override val component: JComponent
         get() = splitters
-      override val project: Project
-        get() = splitters.manager.project
 
       override fun resolveWindow(): EditorWindow? {
         splitters.currentWindow?.let { return it }

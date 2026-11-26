@@ -7,8 +7,11 @@ import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.FileEditorManagerKeys
 import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx
 import com.intellij.openapi.fileEditor.impl.EditorWindow
+import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
+import com.intellij.openapi.fileEditor.workspace.EditorClosePurpose
 import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
 import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
+import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
 import com.intellij.openapi.fileEditor.workspace.inputEventTabPlace
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.wm.ToolWindow
@@ -75,9 +78,8 @@ internal class ToolWindowEditorTabTransferController(private val project: Projec
     val tabManager = ToolWindowEditorTabManager.getInstance(project)
     val content = tabManager.getOrRestoreSession(file)?.content
 
-    val editorManager = FileEditorManagerEx.getInstanceEx(project)
-    val sourceWindow = editorManager.currentWindow?.takeIf { it.getComposite(file) != null }
-                       ?: editorManager.windows.firstOrNull { it.getComposite(file) != null }
+    val composite = (FileEditorManager.getInstance(project) as? FileEditorManagerImpl)?.getComposite(file)
+    val sourceWindow = composite?.let { WorkspaceFileEditorManager.getInstance(project).windowOf(it) }
 
     file.putUserData(FileEditorManagerKeys.CLOSING_TO_REOPEN, true)
     try {
@@ -90,7 +92,7 @@ internal class ToolWindowEditorTabTransferController(private val project: Projec
         // the editor and reselect a stale composite,
         // which triggers the exception.
         // The next editor tab does not take the focus, because restoreContentToToolWindow() focuses the content.
-        else -> sourceWindow.closeFile(file = file, transferFocus = false)
+        else -> sourceWindow.closeTabs(listOfNotNull(sourceWindow.getComposite(file)), EditorClosePurpose.REOPEN, transferFocus = false)
       }
     }
     finally {
