@@ -287,7 +287,7 @@ internal class MultipleFileMergePanel(
       rebuildTree(structure, OnModelChangeTreeStateStrategy())
     }
 
-    val selection = state.getSelectionState(selectedFiles)
+    (val unmergeableFileSelected, val allSelectedFilesResolved) = state.getSelectionState(selectedFiles)
     val autoResolvableFiles = state.files.any { (it.changes?.autoResolvable ?: 0) > 0 }
     val allFilesResolved = state.files.all { it.changes?.unresolved == 0 }
     resolveAutomaticallyButton.apply {
@@ -315,8 +315,8 @@ internal class MultipleFileMergePanel(
     table.isEnabled = !isResolvingConflicts
 
     reviewOrResolveButton.apply {
-      isEnabled = table.isEnabled && !selection.unmergeableFileSelected
-      text = if (selection.allSelectedFilesResolved) VcsBundle.message("multiple.file.iterative.merge.review.changes")
+      isEnabled = table.isEnabled && !unmergeableFileSelected
+      text = if (allSelectedFilesResolved) VcsBundle.message("multiple.file.iterative.merge.review.changes")
       else VcsBundle.message("multiple.file.iterative.merge.resolve.manually")
     }
 
