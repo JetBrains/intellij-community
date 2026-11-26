@@ -131,6 +131,9 @@ internal fun getUserObjectName(userObject: Any): String {
  *
  * A frame with several run projects gets one tree with the configurations of all of them, see [FrameRunConfigurations.runProjectsOf].
  * [initialSelection] is the configuration to select when the dialog opens. It can belong to another run project of the frame.
+ *
+ * A frame without a run project gets the configurations of [project], which are not for the user.
+ * The caller does not open the dialog for such a frame, see [com.intellij.execution.actions.EditRunConfigurationsAction].
  */
 @ApiStatus.Internal
 @JvmOverloads

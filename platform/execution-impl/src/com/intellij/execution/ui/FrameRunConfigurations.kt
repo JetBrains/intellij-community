@@ -52,8 +52,9 @@ object FrameRunConfigurations {
    * A frame with one run project gives that project.
    */
   @JvmStatic
-  fun currentProjectOf(project: Project): Project {
-    val runProjects = runProjectsOf(project)
+  fun currentProjectOf(project: Project): Project = currentProjectOf(project, runProjectsOf(project))
+
+  private fun currentProjectOf(project: Project, runProjects: List<Project>): Project {
     if (runProjects.size <= 1) {
       return runProjects.singleOrNull() ?: project
     }
@@ -68,9 +69,18 @@ object FrameRunConfigurations {
     return if (active in runProjects) active else runProjects.first()
   }
 
-  /** The current run configuration of the frame that shows [project], or `null` when the frame runs the current file. */
+  /**
+   * The current run configuration of the frame that shows [project], or `null` when the frame runs the current file.
+   * A frame without a run project has none: the configurations of its frame owner are not for the user.
+   */
   @JvmStatic
-  fun currentConfigurationOf(project: Project): RunnerAndConfigurationSettings? = selectedConfigurationOf(currentProjectOf(project))
+  fun currentConfigurationOf(project: Project): RunnerAndConfigurationSettings? {
+    val runProjects = runProjectsOf(project)
+    if (runProjects.isEmpty()) {
+      return null
+    }
+    return selectedConfigurationOf(currentProjectOf(project, runProjects))
+  }
 
   /**
    * Selects [settings] in the run manager of [project] for the user, and makes [project] the current run project of its frame.

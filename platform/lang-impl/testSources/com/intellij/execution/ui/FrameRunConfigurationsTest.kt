@@ -1,9 +1,22 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.execution.ui
 
+import com.intellij.execution.RunManager
+import com.intellij.execution.RunnerAndConfigurationSettings
+import com.intellij.execution.impl.FakeConfigurationFactory
 import com.intellij.ide.OpenProjectImplOptions
 import com.intellij.ide.impl.OpenProjectTask
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.actionSystem.ActionManager
+import com.intellij.openapi.actionSystem.ActionPlaces
+import com.intellij.openapi.actionSystem.ActionUiKind
+import com.intellij.openapi.actionSystem.AnAction
+import com.intellij.openapi.actionSystem.AnActionEvent
+import com.intellij.openapi.actionSystem.CommonDataKeys
+import com.intellij.openapi.actionSystem.DataContext
+import com.intellij.openapi.actionSystem.IdeActions
+import com.intellij.openapi.actionSystem.impl.Utils
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ProjectManager
 import com.intellij.openapi.project.ex.ProjectManagerEx
@@ -86,6 +99,27 @@ internal class FrameRunConfigurationsTest {
   }
 
   @Test
+  fun `a frame without a run project offers no run configuration`(): Unit = timeoutRunBlocking {
+    val owner = openOwner("owner")
+    suppressRunConfigurationsOf(owner)
+    addSelectedConfiguration(owner, "owner-app")
+    val actionIds = listOf(IdeActions.ACTION_EDIT_RUN_CONFIGURATIONS, "ChooseRunConfiguration")
+
+    assertThat(FrameRunConfigurations.currentConfigurationOf(owner)).isNull()
+    for (actionId in actionIds) {
+      assertThat(isEnabled(actionId, owner)).describedAs("$actionId without a run project").isFalse()
+    }
+
+    val guest = openGuest("guest", owner)
+    val guestApp = addSelectedConfiguration(guest, "guest-app")
+
+    assertThat(FrameRunConfigurations.currentConfigurationOf(owner)).isSameAs(guestApp)
+    for (actionId in actionIds) {
+      assertThat(isEnabled(actionId, owner)).describedAs("$actionId with a guest").isTrue()
+    }
+  }
+
+  @Test
   fun `the run projects follow the project order of the frame`(): Unit = timeoutRunBlocking {
     val owner = openOwner("owner")
     val first = openGuest("first", owner)
@@ -116,6 +150,29 @@ internal class FrameRunConfigurationsTest {
 
       override fun getUiPolicy(project: Project, capabilities: Set<ProjectFrameCapability>): ProjectFrameUiPolicy? = null
     }), disposable)
+  }
+
+  /** Adds a configuration to [project], and makes it the selected configuration of the run manager of [project]. */
+  private fun addSelectedConfiguration(project: Project, name: String): RunnerAndConfigurationSettings {
+    val runManager = RunManager.getInstance(project)
+    val configuration = runManager.createConfiguration(name, FakeConfigurationFactory.INSTANCE)
+    runManager.addConfiguration(configuration)
+    runManager.selectedConfiguration = configuration
+    return configuration
+  }
+
+  /** Tells if the action with the id [actionId] is enabled for an event of the main menu with [project]. */
+  private suspend fun isEnabled(actionId: String, project: Project): Boolean {
+    val action = ActionManager.getInstance().getAction(actionId)
+    val event = eventOf(action, project)
+    Utils.initUpdateSession(event)
+    withContext(Dispatchers.EDT) { action.update(event) }
+    return event.presentation.isEnabled
+  }
+
+  private fun eventOf(action: AnAction, project: Project): AnActionEvent {
+    val context = DataContext { dataId -> if (CommonDataKeys.PROJECT.`is`(dataId)) project else null }
+    return AnActionEvent.createEvent(action, context, null, ActionPlaces.MAIN_MENU, ActionUiKind.NONE, null)
   }
 
   private suspend fun openOwner(name: String): Project {

@@ -4,6 +4,7 @@ package com.intellij.execution.actions
 import com.intellij.execution.Executor
 import com.intellij.execution.ExecutorRegistry
 import com.intellij.execution.executors.DefaultRunExecutor
+import com.intellij.execution.ui.FrameRunConfigurations
 import com.intellij.ide.ui.IdeUiService
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnAction
@@ -31,7 +32,12 @@ open class ChooseRunConfigurationPopupAction : AnAction(), DumbAware {
   override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.BGT
 
   override fun update(e: AnActionEvent) {
-    e.presentation.isEnabledAndVisible = e.getData(CommonDataKeys.PROJECT)?.isDisposed == false && defaultExecutor != null
+    val project = e.getData(CommonDataKeys.PROJECT)?.takeIf { !it.isDisposed }
+    e.presentation.isEnabledAndVisible = project != null && defaultExecutor != null
+    if (project != null && FrameRunConfigurations.runProjectsOf(project).isEmpty()) {
+      // a frame without a run project has only the configurations of its frame owner, and they are not for the user
+      e.presentation.isEnabled = false
+    }
   }
 
   protected open val defaultExecutor: Executor?
