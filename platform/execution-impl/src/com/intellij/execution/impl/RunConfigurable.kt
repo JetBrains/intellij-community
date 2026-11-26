@@ -310,6 +310,18 @@ open class RunConfigurable constructor(protected val project: Project) : Configu
     tree.addTreeSelectionListener(changeRunConfigurationListener)
   }
 
+  /**
+   * Shows the selected node in the right panel now.
+   * The tree does it with a delay after a change of the selection, and [selectedConfiguration] is `null` for a configuration until then.
+   */
+  @ApiStatus.Internal
+  protected fun showSelectedNode() {
+    if (::changeRunConfigurationNodeAlarm.isInitialized) {
+      changeRunConfigurationNodeAlarm.cancel()
+    }
+    selectRunConfiguration()
+  }
+
   private fun selectRunConfiguration() {
     val selectionPath = tree.selectionPath
     if (selectionPath != null) {

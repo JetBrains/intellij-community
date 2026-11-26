@@ -117,6 +117,13 @@ public class EditConfigurationsDialog extends SingleConfigurableEditor {
   @Override
   protected void doOKAction() {
     RunConfigurable configurable = getConfigurable();
+    if (isForOneExecutor()) {
+      // OK starts the selected configuration, and the right panel follows the selection of the tree with a delay
+      configurable.showSelectedNode();
+      if (configurable.getSelectedConfiguration() == null) {
+        return;
+      }
+    }
     super.doOKAction();
     if (isOK()) {
       // if configurable was not modified, apply was not called and Run Configurable has not called 'updateActiveConfigurationFromSelected'
@@ -251,8 +258,13 @@ public class EditConfigurationsDialog extends SingleConfigurableEditor {
     };
   }
 
+  /** Tells if the dialog has no Run button, and OK starts the selected configuration with {@link #myExecutor}. */
+  private boolean isForOneExecutor() {
+    return myExecutor != null && myRunAction == null;
+  }
+
   private void updateDialog() {
-    if (myExecutor != null && myRunAction == null) {
+    if (isForOneExecutor()) {
       updateDialogForSingleExecutor();
     }
     else {
@@ -265,12 +277,21 @@ public class EditConfigurationsDialog extends SingleConfigurableEditor {
     @Nls StringBuilder buffer = new StringBuilder();
     buffer.append(myExecutor.getId());
     SingleConfigurationConfigurable<RunConfiguration> configuration = getConfigurable().getSelectedConfiguration();
-    if (configuration != null) {
+    if (configuration == null) {
+      // a directory, a folder or a type has no configuration to start
+      setOKActionEnabled(false);
+    }
+    else {
       buffer.append(" - ");
       buffer.append(configuration.getNameText());
 
       ReadAction.nonBlocking(() -> canRun(configuration.getSettings(), myExecutor))
-        .finishOnUiThread(ModalityState.current(), b -> setOKActionEnabled(b))
+        .finishOnUiThread(ModalityState.current(), canRun -> {
+          // the selection can change before the answer comes
+          if (getConfigurable().getSelectedConfiguration() == configuration) {
+            setOKActionEnabled(canRun);
+          }
+        })
         .expireWith(getDisposable())
         .submit(AppExecutorUtil.getAppExecutorService());
     }

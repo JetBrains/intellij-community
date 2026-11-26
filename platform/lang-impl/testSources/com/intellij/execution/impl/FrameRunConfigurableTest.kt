@@ -10,6 +10,7 @@ import com.intellij.execution.configurations.ConfigurationType
 import com.intellij.execution.configurations.RunConfiguration
 import com.intellij.execution.configurations.RunConfigurationBase
 import com.intellij.execution.configurations.RunProfileState
+import com.intellij.execution.executors.DefaultRunExecutor
 import com.intellij.execution.impl.RunConfigurableNodeKind.CONFIGURATION
 import com.intellij.execution.impl.RunConfigurableNodeKind.FOLDER
 import com.intellij.execution.impl.RunConfigurableNodeKind.TEMPORARY_CONFIGURATION
@@ -41,6 +42,7 @@ import com.intellij.util.ui.EmptyIcon
 import com.intellij.util.ui.tree.TreeUtil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
@@ -251,7 +253,7 @@ internal class FrameRunConfigurableTest {
     addEditableConfiguration(guest, "guest-app")
     addEditableConfiguration(guest, "guest-tool").folderName = "tools"
 
-    withDialog(owner) { dialog ->
+    withDialog({ RunButtonDialog(owner) }) { dialog ->
       val configurable = dialog.configurable
       val states = edt {
         val guestApp = configurationNode(configurable, "guest", "guest-app")
@@ -268,9 +270,67 @@ internal class FrameRunConfigurableTest {
     }
   }
 
-  /** Runs [action] with the dialog for [project], and disposes the dialog after it. */
-  private suspend fun withDialog(project: Project, action: suspend (RunButtonDialog) -> Unit) {
-    val dialog = edt { RunButtonDialog(project) }
+  @Test
+  fun `OK of the dialog for one executor is enabled only for a selected configuration`(): Unit = timeoutRunBlocking {
+    val owner = openOwner("owner")
+    val guest = openGuest("guest", owner)
+    addEditableConfiguration(guest, "guest-app")
+    addEditableConfiguration(guest, "guest-tool").folderName = "tools"
+
+    withDialog({ OneExecutorDialog(owner) }) { dialog ->
+      val configurable = dialog.configurable
+      val guestApp = edt { configurationNode(configurable, "guest", "guest-app") }
+      val nodes = edt { listOf(directory(configurable, "guest"), guestApp, folderNode(configurable, "guest", "tools"), guestApp) }
+      val states = ArrayList<Boolean>()
+      for (node in nodes) {
+        edt { select(configurable, node) }
+        if (node === guestApp) {
+          // the dialog asks in the background if the executor can start the configuration
+          while (!edt { dialog.isOKActionEnabled }) {
+            delay(10)
+          }
+        }
+        states.add(edt { dialog.isOKActionEnabled })
+      }
+
+      assertThat(states)
+        .describedAs("enabled for a directory, its configuration, a folder, and the configuration again")
+        .containsExactly(false, true, false, true)
+    }
+  }
+
+  @Test
+  fun `OK of the dialog for one executor does nothing for a directory`(): Unit = timeoutRunBlocking {
+    val owner = openOwner("owner")
+    val guest = openGuest("guest", owner)
+    val ownerApp = addEditableConfiguration(owner, "owner-app")
+    val guestApp = addEditableConfiguration(guest, "guest-app")
+    addEditableConfiguration(guest, "guest-tool")
+    edt {
+      // a selection in the guest stops the late selection of its first configuration after the open
+      RunManager.getInstance(guest).selectedConfiguration = guestApp
+      FrameRunConfigurations.select(owner, ownerApp)
+    }
+
+    withDialog({ OneExecutorDialog(owner) }) { dialog ->
+      val configurable = dialog.configurable
+      val isOk = edt {
+        // the right panel shows a configuration, and then the selection goes to a node without one
+        select(configurable, configurationNode(configurable, "guest", "guest-tool"))
+        select(configurable, directory(configurable, "guest"))
+        dialog.ok()
+        dialog.isOK
+      }
+
+      assertThat(isOk).describedAs("the dialog is closed with OK").isFalse()
+      assertThat(FrameRunConfigurations.currentConfigurationOf(owner)).isEqualTo(ownerApp)
+      assertThat(RunManager.getInstance(guest).selectedConfiguration).isEqualTo(guestApp)
+    }
+  }
+
+  /** Runs [action] with the dialog that [create] gives, and disposes the dialog after it. */
+  private suspend fun <D : EditConfigurationsDialog> withDialog(create: () -> D, action: suspend (D) -> Unit) {
+    val dialog = edt { create() }
     try {
       action(dialog)
     }
@@ -404,6 +464,21 @@ private class RunButtonDialog(project: Project) : EditConfigurationsDialog(
       shortcutPanel = JPanel()
     }
     return shortcutPanel
+  }
+}
+
+/**
+ * The "Run/Debug Configurations" dialog for [project] as the Run chooser opens it: the dialog has one executor, and OK starts
+ * the selected configuration with it.
+ */
+private class OneExecutorDialog(project: Project) : EditConfigurationsDialog(project) {
+  override fun init() {
+    myExecutor = DefaultRunExecutor.getRunExecutorInstance()
+    super.init()
+  }
+
+  fun ok() {
+    doOKAction()
   }
 }
 
