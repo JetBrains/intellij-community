@@ -68,7 +68,10 @@ val Module.isNewMultiPlatformModule: Boolean
     }
 
 val Project.isMultiPlatformProject: Boolean
-    get() = ModuleManager.getInstance(this).modules.any { it.isMultiPlatformModule || it.isNewMultiPlatformModule }
+    get() = ModuleManager.getInstance(this).modules.any {
+        (it.isMultiPlatformModule || it.isNewMultiPlatformModule) &&
+                it.facetSettings?.mergedCompilerArguments?.multiPlatform == true
+    }
 
 val Module.isHMPPEnabled: Boolean
     get() = KotlinFacetSettingsProvider.getInstance(project)?.getInitializedSettings(this)?.mppVersion?.isHmpp ?: false
