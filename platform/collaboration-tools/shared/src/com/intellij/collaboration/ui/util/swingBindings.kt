@@ -71,6 +71,7 @@ import javax.swing.text.JTextComponent
 /**
  * Binds the state of the combo box model with the given items state and selection flows.
  */
+@RequiresEdt
 fun <T : Any> MutableCollectionComboBoxModel<T>.bindIn(
   scope: CoroutineScope,
   items: Flow<Collection<T>>,
@@ -95,6 +96,7 @@ fun <T : Any> MutableCollectionComboBoxModel<T>.bindIn(
   }
 }
 
+@RequiresEdt
 internal fun <T> ComboBoxWithActionsModel<T>.bindIn(
   scope: CoroutineScope,
   items: Flow<Collection<T>>,
@@ -123,6 +125,7 @@ internal fun <T> ComboBoxWithActionsModel<T>.bindIn(
 }
 
 @ApiStatus.Internal
+@RequiresEdt
 fun <T> ComboBoxWithActionsModel<T>.bindIn(
   scope: CoroutineScope,
   items: Flow<Collection<T>>,
@@ -159,6 +162,7 @@ private fun <T> ComboBoxModel<T>.addSelectionChangeListenerIn(scope: CoroutineSc
   }
 }
 
+@RequiresEdt
 fun JComponent.bindVisibilityIn(scope: CoroutineScope, visibilityFlow: Flow<Boolean>) {
   scope.launch(start = CoroutineStart.UNDISPATCHED) {
     visibilityFlow.collect {
@@ -167,6 +171,7 @@ fun JComponent.bindVisibilityIn(scope: CoroutineScope, visibilityFlow: Flow<Bool
   }
 }
 
+@RequiresEdt
 fun JComponent.bindEnabledIn(scope: CoroutineScope, enabledFlow: Flow<Boolean>) {
   scope.launch(start = CoroutineStart.UNDISPATCHED) {
     enabledFlow.collect {
@@ -175,6 +180,7 @@ fun JComponent.bindEnabledIn(scope: CoroutineScope, enabledFlow: Flow<Boolean>) 
   }
 }
 
+@RequiresEdt
 fun JComponent.bindDisabledIn(scope: CoroutineScope, disabledFlow: Flow<Boolean>) {
   scope.launch(start = CoroutineStart.UNDISPATCHED) {
     disabledFlow.collect {
@@ -183,6 +189,7 @@ fun JComponent.bindDisabledIn(scope: CoroutineScope, disabledFlow: Flow<Boolean>
   }
 }
 
+@RequiresEdt
 fun JComponent.bindBorderIn(scope: CoroutineScope, borderFlow: Flow<Border>) {
   scope.launch(start = CoroutineStart.UNDISPATCHED) {
     borderFlow.collect {
@@ -191,6 +198,7 @@ fun JComponent.bindBorderIn(scope: CoroutineScope, borderFlow: Flow<Border>) {
   }
 }
 
+@RequiresEdt
 fun JComponent.bindBackgroundIn(scope: CoroutineScope, backgroundFlow: Flow<Color>) {
   scope.launch(start = CoroutineStart.UNDISPATCHED) {
     backgroundFlow.collect {
@@ -199,6 +207,7 @@ fun JComponent.bindBackgroundIn(scope: CoroutineScope, backgroundFlow: Flow<Colo
   }
 }
 
+@RequiresEdt
 fun JComponent.bindTooltipTextIn(scope: CoroutineScope, tooltipTextFlow: Flow<@Nls String>) {
   scope.launch(start = CoroutineStart.UNDISPATCHED) {
     tooltipTextFlow.collect {
@@ -207,6 +216,7 @@ fun JComponent.bindTooltipTextIn(scope: CoroutineScope, tooltipTextFlow: Flow<@N
   }
 }
 
+@RequiresEdt
 fun JTextComponent.bindTextIn(scope: CoroutineScope, textFlow: Flow<@Nls String>) {
   scope.launch(start = CoroutineStart.UNDISPATCHED) {
     textFlow.collect {
@@ -217,6 +227,7 @@ fun JTextComponent.bindTextIn(scope: CoroutineScope, textFlow: Flow<@Nls String>
   }
 }
 
+@RequiresEdt
 fun JTextComponent.bindTextIn(scope: CoroutineScope, textFlow: Flow<@Nls String>, onTextChange: (String) -> Unit) {
   scope.launch(start = CoroutineStart.UNDISPATCHED) {
     val document = this@bindTextIn.document
@@ -242,6 +253,7 @@ fun JTextComponent.bindTextIn(scope: CoroutineScope, textFlow: Flow<@Nls String>
   }
 }
 
+@RequiresEdt
 fun JEditorPane.bindTextIn(scope: CoroutineScope, textFlow: Flow<@Nls String>) {
   scope.launch(start = CoroutineStart.UNDISPATCHED) {
     textFlow.collect {
@@ -252,6 +264,7 @@ fun JEditorPane.bindTextIn(scope: CoroutineScope, textFlow: Flow<@Nls String>) {
   }
 }
 
+@RequiresEdt
 fun JEditorPane.bindTextHtmlIn(scope: CoroutineScope, textFlow: Flow<@Nls String>) {
   scope.launch(start = CoroutineStart.UNDISPATCHED) {
     textFlow.collect {
@@ -260,6 +273,7 @@ fun JEditorPane.bindTextHtmlIn(scope: CoroutineScope, textFlow: Flow<@Nls String
   }
 }
 
+@RequiresEdt
 fun JLabel.bindTextIn(scope: CoroutineScope, textFlow: Flow<@Nls String>) {
   scope.launch(start = CoroutineStart.UNDISPATCHED) {
     textFlow.collect {
@@ -268,6 +282,7 @@ fun JLabel.bindTextIn(scope: CoroutineScope, textFlow: Flow<@Nls String>) {
   }
 }
 
+@RequiresEdt
 fun JLabel.bindIconIn(scope: CoroutineScope, iconFlow: Flow<Icon?>) {
   scope.launch(start = CoroutineStart.UNDISPATCHED) {
     iconFlow.collect {
@@ -276,6 +291,7 @@ fun JLabel.bindIconIn(scope: CoroutineScope, iconFlow: Flow<Icon?>) {
   }
 }
 
+@RequiresEdt
 fun JButton.bindTextIn(scope: CoroutineScope, textFlow: Flow<@Nls String>) {
   scope.launch(start = CoroutineStart.UNDISPATCHED) {
     textFlow.collect {
@@ -284,6 +300,7 @@ fun JButton.bindTextIn(scope: CoroutineScope, textFlow: Flow<@Nls String>) {
   }
 }
 
+@RequiresEdt
 fun Action.bindTextIn(scope: CoroutineScope, textFlow: Flow<@Nls String>) {
   scope.launch(start = CoroutineStart.UNDISPATCHED) {
     textFlow.collect {
@@ -292,12 +309,14 @@ fun Action.bindTextIn(scope: CoroutineScope, textFlow: Flow<@Nls String>) {
   }
 }
 
+@RequiresEdt
 fun Document.bindTextIn(cs: CoroutineScope, textFlow: MutableStateFlow<String>) {
   bindTextIn(cs, textFlow) {
     textFlow.value = it
   }
 }
 
+@RequiresEdt
 fun Document.bindTextIn(cs: CoroutineScope, textFlow: StateFlow<String>, setter: (String) -> Unit) {
   val backSyncListener = object : DocumentListener {
     var isActive = true
@@ -340,6 +359,7 @@ fun Document.bindTextIn(cs: CoroutineScope, textFlow: StateFlow<String>, setter:
   }
 }
 
+@RequiresEdt
 fun Action.bindEnabledIn(scope: CoroutineScope, enabledFlow: Flow<Boolean>) {
   scope.launch(start = CoroutineStart.UNDISPATCHED) {
     enabledFlow.collect {
@@ -348,6 +368,7 @@ fun Action.bindEnabledIn(scope: CoroutineScope, enabledFlow: Flow<Boolean>) {
   }
 }
 
+@RequiresEdt
 fun Wrapper.bindContentIn(scope: CoroutineScope, contentFlow: Flow<JComponent?>) {
   scope.launch(start = CoroutineStart.UNDISPATCHED) {
     contentFlow.collect {
@@ -358,6 +379,7 @@ fun Wrapper.bindContentIn(scope: CoroutineScope, contentFlow: Flow<JComponent?>)
 }
 
 @ApiStatus.Internal
+@RequiresEdt
 fun <D> Wrapper.bindContentIn(
   scope: CoroutineScope,
   dataFlow: Flow<D>,
@@ -369,6 +391,7 @@ fun <D> Wrapper.bindContentIn(
   }
 }
 
+@RequiresEdt
 fun <D> Wrapper.bindContentIn(
   scope: CoroutineScope, dataFlow: Flow<D>,
   componentFactory: CoroutineScope.(D) -> JComponent?,
@@ -396,6 +419,7 @@ private suspend fun <D> Wrapper.bindContentImpl(
   }
 }
 
+@RequiresEdt
 fun ProgressStripe.bindProgressIn(scope: CoroutineScope, loadingFlow: Flow<Boolean>) {
   scope.launch(start = CoroutineStart.UNDISPATCHED) {
     loadingFlow.collect {
@@ -404,6 +428,7 @@ fun ProgressStripe.bindProgressIn(scope: CoroutineScope, loadingFlow: Flow<Boole
   }
 }
 
+@RequiresEdt
 fun <T> JBList<T>.bindBusyIn(scope: CoroutineScope, busyFlow: Flow<Boolean>) {
   scope.launch(start = CoroutineStart.UNDISPATCHED) {
     busyFlow.collect { isBusy ->
@@ -412,6 +437,7 @@ fun <T> JBList<T>.bindBusyIn(scope: CoroutineScope, busyFlow: Flow<Boolean>) {
   }
 }
 
+@RequiresEdt
 fun <D> JPanel.bindChildIn(
   scope: CoroutineScope, dataFlow: Flow<D>,
   constraints: Any? = null, index: Int? = null,
@@ -441,6 +467,7 @@ fun <D> JPanel.bindChildIn(
   }
 }
 
+@RequiresEdt
 fun JToggleButton.bindSelectedIn(scope: CoroutineScope, flow: MutableStateFlow<Boolean>) {
   scope.launchNow {
     val listener = { _: Any? -> flow.value = model.isSelected }
@@ -459,6 +486,7 @@ fun JToggleButton.bindSelectedIn(scope: CoroutineScope, flow: MutableStateFlow<B
 
 // binary-compatible bridge for external plugins compiled against the old JCheckBox overload
 @Deprecated("Use JToggleButton.bindSelectedIn instead", ReplaceWith("JToggleButton.bindSelectedIn"), level = DeprecationLevel.HIDDEN)
+@RequiresEdt
 fun JCheckBox.bindSelectedIn(scope: CoroutineScope, flow: MutableStateFlow<Boolean>): Unit =
   (this as JToggleButton).bindSelectedIn(scope, flow)
 
@@ -467,6 +495,7 @@ fun JCheckBox.bindSelectedIn(scope: CoroutineScope, flow: MutableStateFlow<Boole
  * A change that the binding applies does not go to [onSelected].
  */
 @ApiStatus.Internal
+@RequiresEdt
 fun JToggleButton.bindSelectedIn(scope: CoroutineScope, isSelected: Flow<Boolean>, onSelected: (selected: Boolean) -> Unit) {
   scope.launch(start = CoroutineStart.UNDISPATCHED) {
     val listener = object : ChangeListener {
@@ -497,11 +526,13 @@ fun JToggleButton.bindSelectedIn(scope: CoroutineScope, isSelected: Flow<Boolean
   }
 }
 
+@RequiresEdt
 fun Cell<JToggleButton>.bindSelectedIn(scope: CoroutineScope, flow: MutableStateFlow<Boolean>): Cell<JToggleButton> =
   applyToComponent {
     bindSelectedIn(scope, flow)
   }
 
+@RequiresEdt
 fun <T> ComboBoxModel<T>.bindSelectedItemIn(scope: CoroutineScope, flow: MutableStateFlow<T?>) {
   @Suppress("UNCHECKED_CAST")
   addSelectionChangeListenerIn(scope) { flow.value = (selectedItem as T?) }
@@ -513,6 +544,7 @@ fun <T> ComboBoxModel<T>.bindSelectedItemIn(scope: CoroutineScope, flow: Mutable
   }
 }
 
+@RequiresEdt
 fun Cell<JBTextField>.bindTextIn(cs: CoroutineScope, flow: MutableStateFlow<String>): Cell<JBTextField> = applyToComponent {
   // flow -> component
   this@applyToComponent.bindTextIn(cs, flow)
@@ -525,6 +557,7 @@ fun Cell<JBTextField>.bindTextIn(cs: CoroutineScope, flow: MutableStateFlow<Stri
   })
 }
 
+@RequiresEdt
 fun Cell<ComboBox<String>>.bindComboBoxTextIn(cs: CoroutineScope, flow: MutableStateFlow<String>): Cell<ComboBox<String>> =
   applyToComponent {
     val editorField = editor.editorComponent as? JTextField ?: return@applyToComponent
@@ -537,17 +570,20 @@ fun Cell<ComboBox<String>>.bindComboBoxTextIn(cs: CoroutineScope, flow: MutableS
     })
   }
 
+@RequiresEdt
 fun <T> Cell<ComboBox<T>>.bindSelectedItemIn(scope: CoroutineScope, flow: MutableStateFlow<T?>): Cell<ComboBox<T>> = applyToComponent {
   model.bindSelectedItemIn(scope, flow)
 }
 
 @ApiStatus.Internal
+@RequiresEdt
 fun <T> StateFlow<Iterable<T>>.toComboBoxModelIn(cs: CoroutineScope): ComboBoxModel<T> =
   MutableCollectionComboBoxModel(mutableListOf<T>()).also { model ->
     model.bindChangesIn(cs, this.changesFlow())
   }
 
 @ApiStatus.Internal
+@RequiresEdt
 fun <T> StateFlow<Iterable<T>>.toListModelIn(cs: CoroutineScope): ListModel<T> =
   CollectionListModel(mutableListOf<T>()).also { model ->
     model.bindChangesIn(cs, this.changesFlow())
@@ -600,6 +636,7 @@ fun <T> MutableStateFlow<T>.validationBinding(
 }
 
 @ApiStatus.Internal
+@RequiresEdt
 fun <JC : JComponent> Cell<JC>.bindValidationOnApplyIn(cs: CoroutineScope, binding: ValidationBinding<*>): Cell<JC> {
   validationOnApply { binding.validationError?.let(::error) }
 
