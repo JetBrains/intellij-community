@@ -65,16 +65,36 @@ def _trim_string_repr_if_needed(value, do_trim=True, max_length=MAX_REPR_LENGTH)
     return value
 
 
+# The packages whose frames and series hold their data in memory, so `shape`, `head()` and `iloc` only read it.
+_PANDAS_PACKAGES = ('pandas', 'geopandas')
+
+
+def _is_pandas_type(type_object):
+    """
+    Whether `type_object` is a pandas or geopandas class, or a subclass of one.
+
+    A frame of another library can have the same class name: pyspark.pandas, dask and modin all have a `DataFrame`
+    and a `Series`. Theirs compute on `head()`, and on pyspark that computation waits for a thread the debugger
+    suspended, so the Variables view never loads (PY-94118). Such a value gets its own repr instead.
+    """
+    for cls in getattr(type_object, '__mro__', ()):
+        package = (getattr(cls, '__module__', None) or '').split('.', 1)[0]
+        if package in _PANDAS_PACKAGES:
+            return True
+    return False
+
+
 def _get_external_collection_repr(collection, raise_exception=False):
     typename = type(collection).__name__
     typename_with_package = type(collection)
 
     # pandas var
     try:
-        if typename == "Series" or typename == "GeoSeries":
-            return _get_series_variable_repr(collection)
-        if typename == "DataFrame" or typename == "GeoDataFrame":
-            return _get_df_variable_repr(collection)
+        if _is_pandas_type(typename_with_package):
+            if typename == "Series" or typename == "GeoSeries":
+                return _get_series_variable_repr(collection)
+            if typename == "DataFrame" or typename == "GeoDataFrame":
+                return _get_df_variable_repr(collection)
     except Exception as e:
         pydev_log.warn("Failed to format pandas variable: " + str(e))
         if raise_exception:
