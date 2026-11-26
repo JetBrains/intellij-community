@@ -14,7 +14,7 @@ Compile bytecode for c2.toInt()
 Compile bytecode for arg0
 KotlinStackFrame (frameInlineClassMethodParameters.kt:12)
     JavaValue[local] this (@InlineClassTest): frameInlineClassMethodParameters.InlineClassTest = InlineClassTest(a=1)
-        JavaValue[field] a: int = 1 (frameInlineClassMethodParameters.kt:7)
+        JavaValue[field] a: kotlin.UInt = 1 (frameInlineClassMethodParameters.kt:7)
     JavaValue[local] this: kotlin.UInt = 5
     JavaValue[local] context-Int = 3
     JavaValue[local] context-UInt = 4

@@ -41,6 +41,24 @@ internal data class KotlinFieldData(
  * A field named `default`, `when` or `my value`, or the field `$x` of a local [capturedName] `x` that an anonymous
  * object or a local class captured. In a Kotlin frame its prefill keeps the source name.
  */
+/**
+ * The tree evaluation of the field of a local [capturedName] that an anonymous object or a local class captured.
+ * Returns `null` outside a Kotlin frame.
+ */
+internal fun capturedValueTreeEvaluation(
+    capturedName: String,
+    value: JavaValue,
+    context: DebuggerContextImpl,
+    project: Project,
+): CompletableFuture<PsiElement>? {
+    if (!isKotlinContext(context)) return null
+    // `VariableFinder` finds the field by the source name, but only in a frame of the class itself.
+    if (value.parent?.descriptor !is ThisDescriptorImpl) return CompletableFuture.completedFuture(null)
+    return CompletableFuture.completedFuture(
+        ReadAction.nonBlocking<PsiElement> { kotlinTreeRoot(capturedName.quoteIfNeeded(), project, null) }.executeSynchronously()
+    )
+}
+
 internal class KotlinFieldDescriptorImpl(
     project: Project,
     objRef: ObjectReference,
@@ -50,12 +68,8 @@ internal class KotlinFieldDescriptorImpl(
 
     override fun getTreeEvaluation(value: JavaValue, context: DebuggerContextImpl): CompletableFuture<PsiElement> {
         val parent = value.parent
-        if (capturedName != null && isKotlinContext(context)) {
-            // `VariableFinder` finds the field by the source name, but only in a frame of the class itself.
-            if (parent?.descriptor !is ThisDescriptorImpl) return CompletableFuture.completedFuture(null)
-            return CompletableFuture.completedFuture(
-                ReadAction.nonBlocking<PsiElement> { kotlinTreeRoot(capturedName.quoteIfNeeded(), project, null) }.executeSynchronously()
-            )
+        if (capturedName != null) {
+            capturedValueTreeEvaluation(capturedName, value, context, project)?.let { return it }
         }
         if (parent == null || !isKotlinContext(context)) {
             // Java has no expression for `default`, and an exception here becomes an IDE error.

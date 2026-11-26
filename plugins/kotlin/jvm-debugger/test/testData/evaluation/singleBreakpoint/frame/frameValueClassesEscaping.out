@@ -11,9 +11,9 @@ Compile bytecode for `$$--`.toInt()
 Compile bytecode for arg0
 KotlinStackFrame (frameValueClassesEscaping.kt:13)
     JavaValue[local] this (@$-): a_.$-$$$- = $-($-=1)
-        JavaValue[field] $-: int = 1
+        JavaValue[field] $-: kotlin.UInt = 1
     JavaValue[local] this: a_.$-$$$- = $-($-=5)
-        JavaValue[field] $-: int = 5
+        JavaValue[field] $-: kotlin.UInt = 5
     JavaValue[local] $- = 3
     JavaValue[local] context-Int = 3
     JavaValue[local] $-- = 4

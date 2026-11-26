@@ -301,14 +301,14 @@ abstract class AbstractIrKotlinEvaluateExpressionTest : KotlinDescriptorTestCase
     }
 
     /**
-     * Finds a variable by [path], for example `x`, or `x[1]` for an element of the array `x`.
+     * Finds a variable by [path], for example `x`, `x[1]` for an element of the array `x`, or `x.y` for the field `y` of `x`.
      */
     private fun findVariable(variables: List<XValue>, path: String): XValue {
-        val element = Regex("""(.+)\[(\d+)]""").matchEntire(path) ?: return XDebuggerTestUtil.findVar(variables, path)
-        val (arrayName, index) = element.destructured
-        val array = XDebuggerTestUtil.findVar(variables, arrayName)
-        XDebuggerTestUtil.computePresentation(array)
-        return XDebuggerTestUtil.findVar(XDebuggerTestUtil.collectChildren(array), index)
+        val child = Regex("""(.+)(?:\.(\w+)|\[(\d+)])""").matchEntire(path) ?: return XDebuggerTestUtil.findVar(variables, path)
+        val parent = findVariable(variables, child.groupValues[1])
+        XDebuggerTestUtil.computePresentation(parent)
+        val childName = child.groupValues[2].ifEmpty { child.groupValues[3] }
+        return XDebuggerTestUtil.findVar(XDebuggerTestUtil.collectChildren(parent), childName)
     }
 
     private fun performMultipleBreakpointTest(data: EvaluationTestData) {

@@ -9,8 +9,12 @@ import com.sun.jdi.Method
 import com.sun.jdi.ObjectReference
 import com.sun.jdi.ReferenceType
 import com.sun.jdi.Value
+import org.jetbrains.kotlin.builtins.PrimitiveType
+import org.jetbrains.kotlin.builtins.StandardNames
+import org.jetbrains.kotlin.builtins.jvm.JavaToKotlinClassMap
 import org.jetbrains.kotlin.idea.debugger.base.util.wrapEvaluateException
 import org.jetbrains.kotlin.load.java.ValueClassParameterNames
+import org.jetbrains.kotlin.name.FqName
 import kotlin.metadata.KmClassifier
 import kotlin.metadata.KmType
 import kotlin.metadata.KmTypeParameter
@@ -97,6 +101,24 @@ private const val REF_CLASS_NAME_PREFIX = "kotlin.jvm.internal.Ref$"
 private const val REF_ELEMENT_FIELD_NAME = "element"
 
 private fun String.isRefClassName(): Boolean = startsWith(REF_CLASS_NAME_PREFIX)
+
+/**
+ * Returns `true` if [classFqName] is an inline class.
+ * The check loads the class if it is not loaded.
+ * A Kotlin type that the JVM shows as a Java type, for example `kotlin.Int` or `kotlin.collections.List`, is not an inline class,
+ * so the check does not try to load it.
+ */
+fun isValueClass(evaluationContext: EvaluationContextImpl, classFqName: String): Boolean {
+    if (UnsignedArrayKind.of(classFqName) != null || UnsignedArrayKind.isUnsignedNumber(classFqName)) return true
+    if (isMappedToJavaType(FqName(classFqName))) return false
+    return findValueClassType(evaluationContext, classFqName) != null
+}
+
+private fun isMappedToJavaType(classFqName: FqName): Boolean =
+    PrimitiveType.entries.any { it.typeFqName == classFqName || it.arrayTypeFqName == classFqName } ||
+            classFqName == StandardNames.FqNames.array.toSafe() ||
+            classFqName == StandardNames.FqNames.nothing.toSafe() ||
+            JavaToKotlinClassMap.mapKotlinToJava(classFqName.toUnsafe()) != null
 
 /**
  * Finds the inline class [classFqName] among the classes with the same fq name, see [jvmClassNameCandidates].

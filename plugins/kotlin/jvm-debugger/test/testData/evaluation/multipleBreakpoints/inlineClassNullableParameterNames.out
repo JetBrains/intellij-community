@@ -56,25 +56,30 @@ inlineClassNullableParameterNames.kt:77
 Compile bytecode for "$nullable|$notNull"
 KotlinStackFrame (inlineClassNullableParameterNames.kt:77)
     JavaValue[local] notNull: inlineClassNullableParameterNames.Nested = Nested(inner=NotNullRefUnderlying(s=b)) (inlineClassNullableParameterNames.kt:71)
-        JavaValue[field] inner: java.lang.String = b (inlineClassNullableParameterNames.kt:15)
+        JavaValue[field] inner: inlineClassNullableParameterNames.NotNullRefUnderlying = NotNullRefUnderlying(s=b) (inlineClassNullableParameterNames.kt:15)
+            JavaValue[field] s: java.lang.String = b (inlineClassNullableParameterNames.kt:12)
     JavaValue[local] nullable: inlineClassNullableParameterNames.Nested = Nested(inner=NotNullRefUnderlying(s=a)) (inlineClassNullableParameterNames.kt:71)
-        JavaValue[field] inner: java.lang.String = a (inlineClassNullableParameterNames.kt:15)
+        JavaValue[field] inner: inlineClassNullableParameterNames.NotNullRefUnderlying = NotNullRefUnderlying(s=a) (inlineClassNullableParameterNames.kt:15)
+            JavaValue[field] s: java.lang.String = a (inlineClassNullableParameterNames.kt:12)
 inlineClassNullableParameterNames.kt:77
 KotlinStackFrame (inlineClassNullableParameterNames.kt:77)
     JavaValue[local] notNull: inlineClassNullableParameterNames.Nested = Nested(inner=NotNullRefUnderlying(s=c)) (inlineClassNullableParameterNames.kt:71)
-        JavaValue[field] inner: java.lang.String = c (inlineClassNullableParameterNames.kt:15)
+        JavaValue[field] inner: inlineClassNullableParameterNames.NotNullRefUnderlying = NotNullRefUnderlying(s=c) (inlineClassNullableParameterNames.kt:15)
+            JavaValue[field] s: java.lang.String = c (inlineClassNullableParameterNames.kt:12)
     JavaValue[local] nullable: inlineClassNullableParameterNames.Nested = null (inlineClassNullableParameterNames.kt:71)
 inlineClassNullableParameterNames.kt:86
 Compile bytecode for "$nullable|$notNull"
 KotlinStackFrame (inlineClassNullableParameterNames.kt:86)
     JavaValue[local] notNull: inlineClassNullableParameterNames.NestedNullable = NestedNullable(inner=null) (inlineClassNullableParameterNames.kt:80)
-        JavaValue[field] inner: java.lang.String = null (inlineClassNullableParameterNames.kt:18)
+        JavaValue[field] inner: inlineClassNullableParameterNames.NotNullRefUnderlying = null (inlineClassNullableParameterNames.kt:18)
     JavaValue[local] nullable: inlineClassNullableParameterNames.NestedNullable = NestedNullable(inner=NotNullRefUnderlying(s=a)) (inlineClassNullableParameterNames.kt:80)
-        JavaValue[field] inner: java.lang.String = a (inlineClassNullableParameterNames.kt:18)
+        JavaValue[field] inner: inlineClassNullableParameterNames.NotNullRefUnderlying = NotNullRefUnderlying(s=a) (inlineClassNullableParameterNames.kt:18)
+            JavaValue[field] s: java.lang.String = a (inlineClassNullableParameterNames.kt:12)
 inlineClassNullableParameterNames.kt:86
 KotlinStackFrame (inlineClassNullableParameterNames.kt:86)
     JavaValue[local] notNull: inlineClassNullableParameterNames.NestedNullable = NestedNullable(inner=NotNullRefUnderlying(s=b)) (inlineClassNullableParameterNames.kt:80)
-        JavaValue[field] inner: java.lang.String = b (inlineClassNullableParameterNames.kt:18)
+        JavaValue[field] inner: inlineClassNullableParameterNames.NotNullRefUnderlying = NotNullRefUnderlying(s=b) (inlineClassNullableParameterNames.kt:18)
+            JavaValue[field] s: java.lang.String = b (inlineClassNullableParameterNames.kt:12)
     JavaValue[local] nullable: inlineClassNullableParameterNames.NestedNullable = null (inlineClassNullableParameterNames.kt:80)
 inlineClassNullableParameterNames.kt:95
 Compile bytecode for "$nullable|$notNull"

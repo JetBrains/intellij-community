@@ -7,14 +7,14 @@ Compile bytecode for "${a[1]}|${b[1]}|${c[1]}|${d[1]}"
 Compile bytecode for "${this.a[0]}|${this.b[0]}|${this.c[0]}|${this.d[0]}"
 KotlinStackFrame (frameUnsignedArrayParameters.kt:10)
     JavaValue[this] this: Test@uniqueID = Test(a=UByteArray(storage=[1]), b=UShortArray(storage=[2]), c=UIntArray(storage=[3]), d=ULongArray(storage=[4]))
-        JavaValue[field] a: byte[] = [...] (frameUnsignedArrayParameters.kt:7)
-            JavaValue[element] 0 = 1
-        JavaValue[field] b: short[] = [...] (frameUnsignedArrayParameters.kt:7)
-            JavaValue[element] 0 = 2
-        JavaValue[field] c: int[] = [...] (frameUnsignedArrayParameters.kt:7)
-            JavaValue[element] 0 = 3
-        JavaValue[field] d: long[] = [...] (frameUnsignedArrayParameters.kt:7)
-            JavaValue[element] 0 = 4
+        JavaValue[field] a: kotlin.UByteArray = [1] (frameUnsignedArrayParameters.kt:7)
+            JavaValue[element] 0: kotlin.UByte = 1
+        JavaValue[field] b: kotlin.UShortArray = [2] (frameUnsignedArrayParameters.kt:7)
+            JavaValue[element] 0: kotlin.UShort = 2
+        JavaValue[field] c: kotlin.UIntArray = [3] (frameUnsignedArrayParameters.kt:7)
+            JavaValue[element] 0: kotlin.UInt = 3
+        JavaValue[field] d: kotlin.ULongArray = [4] (frameUnsignedArrayParameters.kt:7)
+            JavaValue[element] 0: kotlin.ULong = 4
     JavaValue[local] a: kotlin.UByteArray = [5, 255] (frameUnsignedArrayParameters.kt:8)
         JavaValue[element] 0: kotlin.UByte = 5
         JavaValue[element] 1: kotlin.UByte = 255

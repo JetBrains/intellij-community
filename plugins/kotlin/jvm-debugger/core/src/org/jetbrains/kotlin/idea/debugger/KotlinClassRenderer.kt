@@ -11,6 +11,7 @@ import com.intellij.debugger.engine.FieldVisibilityProvider
 import com.intellij.debugger.engine.JVMNameUtil
 import com.intellij.debugger.engine.evaluation.EvaluateException
 import com.intellij.debugger.engine.evaluation.EvaluationContext
+import com.intellij.debugger.engine.evaluation.EvaluationContextImpl
 import com.intellij.debugger.impl.DebuggerUtilsAsync
 import com.intellij.debugger.impl.instanceOf
 import com.intellij.debugger.settings.NodeRendererSettings
@@ -42,18 +43,22 @@ import com.sun.jdi.ObjectReference
 import com.sun.jdi.ReferenceType
 import com.sun.jdi.Type
 import com.sun.jdi.Value
+import org.jetbrains.kotlin.idea.debugger.base.util.decodeValueClassVariableName
 import org.jetbrains.kotlin.idea.debugger.base.util.isLateinitVariableGetter
 import org.jetbrains.kotlin.idea.debugger.base.util.isSimpleGetter
 import org.jetbrains.kotlin.idea.debugger.base.util.safeFields
 import org.jetbrains.kotlin.idea.debugger.base.util.safeType
+import org.jetbrains.kotlin.idea.debugger.base.util.valueClassVariableNameOrSelf
 import org.jetbrains.kotlin.idea.debugger.core.KotlinDebuggerCoreBundle
 import org.jetbrains.kotlin.idea.debugger.core.KotlinMetadataCacheService
 import org.jetbrains.kotlin.idea.debugger.core.isInKotlinSources
 import org.jetbrains.kotlin.idea.debugger.core.isInKotlinSourcesAsync
+import org.jetbrains.kotlin.idea.debugger.core.underlyingValueClassFqName
 import org.jetbrains.kotlin.idea.debugger.core.render.GetterDescriptor
 import org.jetbrains.kotlin.idea.debugger.core.render.isBoxedUnsignedArrayType
 import org.jetbrains.kotlin.idea.debugger.core.render.isUnsignedNumberType
 import org.jetbrains.kotlin.idea.debugger.core.stackFrame.KotlinFieldData
+import org.jetbrains.kotlin.idea.debugger.core.stackFrame.ValueClassFieldData
 import org.jetbrains.kotlin.idea.debugger.core.stackFrame.capturedValueName
 import org.jetbrains.kotlin.idea.debugger.core.stackFrame.needsKotlinSourceName
 import org.jetbrains.kotlin.load.java.JvmAbi
@@ -210,12 +215,23 @@ open class KotlinClassRenderer : ClassRenderer() {
         field: Field,
         evaluationContext: EvaluationContext,
     ): FieldDescriptor {
-        val capturedName = if (field.isSynthetic && !field.isStatic) capturedValueName(field.name()) else null
         // Through the factory, so the Variables view keeps the change history.
-        if (nodeDescriptorFactory is NodeDescriptorFactoryImpl &&
-            (capturedName != null || needsKotlinSourceName(field.name(), parentDescriptor.project))
-        ) {
-            return nodeDescriptorFactory.getDescriptor(parentDescriptor, KotlinFieldData(objRef, field, capturedName))
+        if (nodeDescriptorFactory is NodeDescriptorFactoryImpl) {
+            // A captured value of an inline class has an encoded name, see [decodeValueClassVariableName]
+            val isCapturedField = field.isSynthetic && !field.isStatic
+            val capturedValueClass = if (isCapturedField) decodeValueClassVariableName(field.name())?.takeIf { it.isCaptured } else null
+            val capturedName = when {
+                !isCapturedField || capturedValueClass?.thisLabel != null -> null
+                else -> capturedValueName(valueClassVariableNameOrSelf(field.name()))
+            }
+            val valueClassFqName = capturedValueClass?.classFqName
+                ?: (evaluationContext as? EvaluationContextImpl)?.let { field.underlyingValueClassFqName(it) }
+            if (valueClassFqName != null) {
+                return nodeDescriptorFactory.getDescriptor(parentDescriptor, ValueClassFieldData(objRef, field, valueClassFqName, capturedName))
+            }
+            if (capturedName != null || needsKotlinSourceName(field.name(), parentDescriptor.project)) {
+                return nodeDescriptorFactory.getDescriptor(parentDescriptor, KotlinFieldData(objRef, field, capturedName))
+            }
         }
         return super.createFieldDescriptor(parentDescriptor, nodeDescriptorFactory, objRef, field, evaluationContext)
     }
@@ -268,7 +284,8 @@ open class KotlinClassRenderer : ClassRenderer() {
         nodeManager: NodeManager
     ) = mapNotNull { method ->
         if (method.argumentTypeNames().isEmpty()) {
-            nodeManager.createNode(GetterDescriptor(parentObject, method, project), evaluationContext)
+            val valueClassFqName = (evaluationContext as? EvaluationContextImpl)?.let { method.underlyingValueClassFqName(it) }
+            nodeManager.createNode(GetterDescriptor(parentObject, method, project, valueClassFqName), evaluationContext)
         }
         else {
             thisLogger().error("Getter with parameters is not expected: $method")

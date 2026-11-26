@@ -3,12 +3,15 @@
 package org.jetbrains.kotlin.idea.debugger.core.stackFrame
 
 import com.intellij.debugger.engine.JavaStackFrame
+import com.intellij.debugger.engine.JavaStaticGroup
 import com.intellij.debugger.engine.JavaValue
 import com.intellij.debugger.engine.evaluation.EvaluationContextImpl
 import com.intellij.debugger.impl.instanceOf
 import com.intellij.debugger.jdi.LocalVariableProxyImpl
 import com.intellij.debugger.jdi.StackFrameProxyImpl
+import com.intellij.debugger.ui.impl.watch.NodeManagerImpl
 import com.intellij.debugger.ui.impl.watch.StackFrameDescriptorImpl
+import com.intellij.debugger.ui.impl.watch.StaticDescriptorImpl
 import com.intellij.xdebugger.frame.XValueChildrenList
 import com.sun.jdi.ObjectReference
 import com.sun.jdi.Value
@@ -51,6 +54,12 @@ open class KotlinStackFrame(
         }
         buildVariablesInKotlinView(evaluationContext, children, localVariables)
     }
+
+    override fun createStaticGroup(
+        staticDescriptor: StaticDescriptorImpl,
+        evaluationContext: EvaluationContextImpl,
+        nodeManager: NodeManagerImpl
+    ): JavaStaticGroup = KotlinStaticGroup(staticDescriptor, evaluationContext, nodeManager)
 
     override fun superBuildVariables(evaluationContext: EvaluationContextImpl, children: XValueChildrenList) {
         if (!kotlinVariableViewService.kotlinVariableView) {

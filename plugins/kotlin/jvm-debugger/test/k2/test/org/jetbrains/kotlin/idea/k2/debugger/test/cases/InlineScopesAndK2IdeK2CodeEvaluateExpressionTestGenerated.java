@@ -949,6 +949,11 @@ public abstract class InlineScopesAndK2IdeK2CodeEvaluateExpressionTestGenerated 
                 runTest("../testData/evaluation/singleBreakpoint/frame/frameInlineClassLambdaSetValue.kt");
             }
 
+            @TestMetadata("frameInlineClassFields.kt")
+            public void testFrameInlineClassFields() throws Exception {
+                runTest("../testData/evaluation/singleBreakpoint/frame/frameInlineClassFields.kt");
+            }
+
             @TestMetadata("frameInlineClassLocalLambdaCapture.kt")
             public void testFrameInlineClassLocalLambdaCapture() throws Exception {
                 runTest("../testData/evaluation/singleBreakpoint/frame/frameInlineClassLocalLambdaCapture.kt");

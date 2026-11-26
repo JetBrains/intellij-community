@@ -14,27 +14,43 @@ import com.intellij.psi.PsiExpression
 import com.intellij.ui.IconManager
 import com.intellij.ui.PlatformIcons
 import com.intellij.xdebugger.frame.presentation.XRegularValuePresentation
+import com.sun.jdi.ClassType
 import com.sun.jdi.Method
 import com.sun.jdi.ObjectReference
 import com.sun.jdi.Type
+import com.sun.jdi.Value
 import org.jetbrains.kotlin.idea.debugger.base.util.safeReturnType
 import org.jetbrains.kotlin.idea.debugger.core.KotlinDebuggerCoreBundle
+import org.jetbrains.kotlin.idea.debugger.core.UnsignedArrayKind
+import org.jetbrains.kotlin.idea.debugger.core.boxValueClassValue
+import org.jetbrains.kotlin.idea.debugger.core.setUnsignedArrayRenderer
 import java.util.concurrent.CompletableFuture
 
+/**
+ * A property that the variables view shows with its [getter].
+ * If [valueClassFqName] is not `null`, the getter returns the underlying value of this inline class.
+ * The variables view then shows the value as an instance of the inline class.
+ */
 class GetterDescriptor(
     private val parentObject: ObjectReference,
     val getter: Method,
-    project: Project
+    project: Project,
+    private val valueClassFqName: String? = null
 ) : ValueDescriptorImpl(project), DescriptorWithParentObject {
     companion object {
         val GETTER_PREFIXES = arrayOf("get", "is")
     }
 
-    private val name = getter.name().removeGetterPrefix().decapitalize()
+    // The name of a getter of an inline class type has a mangling suffix after `-`
+    private val name = getter.name().removeGetterPrefix().substringBefore('-').decapitalize()
+
+    private val unsignedArrayKind = valueClassFqName?.let { UnsignedArrayKind.of(it) }
+
+    private var valueClassType: ClassType? = null
 
     init {
         OnDemandRenderer.ON_DEMAND_CALCULATED.set(this, false)
-        val returnTypeName = getter.returnTypeName()
+        val returnTypeName = valueClassFqName ?: getter.returnTypeName()
         setOnDemandPresentationProvider { node ->
             node.setFullValueEvaluator(OnDemandRenderer.createFullValueEvaluator(node, this, KotlinDebuggerCoreBundle.message("message.variables.property.get")))
             node.setPresentation(IconManager.getInstance().getPlatformIcon(PlatformIcons.Property), XRegularValuePresentation("", returnTypeName, " "), false)
@@ -56,11 +72,24 @@ class GetterDescriptor(
 
     override fun getName() = name
 
-    override fun getType(): Type? = getter.safeReturnType()
+    override fun getType(): Type? = valueClassType ?: getter.safeReturnType()
+
+    override fun getDeclaredType(): String? = unsignedArrayKind?.arrayClassFqName ?: valueClassType?.name() ?: super.getDeclaredType()
+
+    override fun isPrimitive(): Boolean = valueClassType == null && super.isPrimitive()
 
     override fun getRenderer(debugProcess: DebugProcessImpl?): CompletableFuture<NodeRenderer> =
         getRenderer(type, debugProcess)
 
-    override fun calcValue(evaluationContext: EvaluationContextImpl?) =
-        evaluationContext?.debugProcess?.invokeMethod(evaluationContext, parentObject, getter, emptyList())
+    override fun calcValue(evaluationContext: EvaluationContextImpl?): Value? {
+        if (evaluationContext == null) return null
+        val value = evaluationContext.debugProcess.invokeMethod(evaluationContext, parentObject, getter, emptyList())
+        if (unsignedArrayKind != null) {
+            setUnsignedArrayRenderer(this, unsignedArrayKind)
+            return value
+        }
+        val instance = valueClassFqName?.let { boxValueClassValue(evaluationContext, it, value) }
+        valueClassType = instance?.type
+        return if (instance != null) instance.value else value
+    }
 }
