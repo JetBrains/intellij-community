@@ -44,7 +44,6 @@ import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.Nls
 import org.jetbrains.annotations.VisibleForTesting
 import java.io.IOException
-import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * The state and the operations of [MultipleFileMergeDialog] without its UI.
@@ -61,12 +60,6 @@ internal class MultipleFileMergeModel(
 ) {
   val mergeSession: MergeSession = mergeProvider.createMergeSession(files)
   private val dataHolder = MergeConflictIterativeDataHolder(project, parentDisposable)
-
-  // markFilesProcessed changes the lists on a background thread, while the EDT reads them
-  val unprocessedFiles: List<VirtualFile>
-    field = CopyOnWriteArrayList(files)
-  val processedFiles: List<VirtualFile>
-    field = CopyOnWriteArrayList()
 
   /**
    * The snapshot of the conflicts. The model publishes a new one after each operation and each change of a merge model.
@@ -86,11 +79,8 @@ internal class MultipleFileMergeModel(
   /** True while an operation of this model changes the merge models. The operation publishes their changes once at its end. */
   private var isChangingModels = false
 
-  @RequiresEdt
-  fun getResolvedFiles(): Set<VirtualFile> = dataHolder.getResolvedFilesAndModels().keys
-
-  @RequiresEdt
-  fun getUnresolvedFiles(): List<VirtualFile> = unprocessedFiles - getResolvedFiles()
+  /** Returns the files that wait for a resolution and have unresolved changes or no merge model. */
+  fun getUnresolvedFiles(): List<VirtualFile> = state.value.unprocessedFiles.filterNot { it.isResolved }.map { it.file }
 
   /**
    * Resets the changes of the [files] to the merge base and drops their merge models.
@@ -178,8 +168,8 @@ internal class MultipleFileMergeModel(
    * Returns the files that the merge viewer opens one after another.
    * It skips a file that the merge session cannot merge by its content.
    */
-  @RequiresEdt
   fun getFilesToOpen(selectedFiles: List<VirtualFile>, comparator: Comparator<VirtualFile>): List<VirtualFile> {
+    val current = state.value
     // 1. Selected files (sorted)
     val selected = selectedFiles.sortedWith(comparator)
 
@@ -187,8 +177,9 @@ internal class MultipleFileMergeModel(
     val unresolved = getUnresolvedFiles().sortedWith(comparator)
 
     // 3. Resolved but not reviewed files (sorted)
-    val resolvedNotReviewed = getResolvedFiles()
-      .filter { !dataHolder.isFileReviewed(it) }
+    val resolvedNotReviewed = current.unprocessedFiles
+      .filter { it.isResolved && it.changes?.isReviewed != true }
+      .map { it.file }
       .sortedWith(comparator)
 
     // Combine and remove duplicates while preserving the order
@@ -196,7 +187,7 @@ internal class MultipleFileMergeModel(
       addAll(selected)
       addAll(unresolved)
       addAll(resolvedNotReviewed)
-    }.distinct().filter(mergeSession::canMerge)
+    }.distinct().filter { current[it]?.canMerge == true }
   }
 
   suspend fun mergeRequestBuilder(file: VirtualFile): MergeRequestBuilder {
@@ -297,10 +288,11 @@ internal class MultipleFileMergeModel(
   // that needs to be done in a background thread
   @RequiresBackgroundThread(generateAssertion = false /* IJPL-115548 */)
   fun markFilesProcessed(files: List<VirtualFile>, resolution: MergeSession.Resolution) {
-    unprocessedFiles.removeAll(files.toSet())
     mergeSession.conflictResolvedForFiles(files, resolution)
-    processedFiles.addAll(files)
-    state.update { current -> current.copy(files = current.files.map { if (it.file in files) it.copy(isProcessed = true) else it }) }
+    val processedFiles = files.toSet()
+    state.update { current ->
+      current.copy(files = current.files.map { if (it.file in processedFiles) it.copy(isProcessed = true) else it })
+    }
 
     VcsDirtyScopeManager.getInstance(project).filesDirty(files, emptyList())
   }
@@ -336,7 +328,7 @@ internal class MultipleFileMergeModel(
     if (result == MergeResult.CANCEL) return null
 
     // applyResolvedFiles saves and marks an iteratively resolved file
-    if (dataHolder.isFileResolved(file) || !runWriteAction { saveDocument(file) }) return null
+    if (state.value[file]?.isResolved == true || !runWriteAction { saveDocument(file) }) return null
     checkMarkModifiedProject(project, file)
     return getSessionResolution(result)
   }
@@ -382,8 +374,8 @@ internal class MultipleFileMergeModel(
   @RequiresEdt
   fun revertAbandonedDocuments() {
     val fileDocumentManager = FileDocumentManager.getInstance()
-    for (file in unprocessedFiles) {
-      val document = fileDocumentManager.getCachedDocument(file) ?: continue
+    state.value.unprocessedFiles.forEach { fileState ->
+      val document = fileDocumentManager.getCachedDocument(fileState.file) ?: return@forEach
       if (fileDocumentManager.isDocumentUnsaved(document)) {
         fileDocumentManager.reloadFromDisk(document)
       }

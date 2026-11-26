@@ -44,7 +44,8 @@ open class MultipleFileMergeDialog(
   private val mergeDialogCustomizer: MergeDialogCustomizer,
 ) : DialogWrapper(project) {
   private val model = MultipleFileMergeModel(project, files, mergeProvider, mergeDialogCustomizer, disposable)
-  val processedFiles: List<VirtualFile> get() = model.processedFiles
+  /** The files that the dialog resolved, in the order of the dialog. */
+  val processedFiles: List<VirtualFile> get() = model.state.value.processedFiles
 
   private var popupCloseListener: ComponentAdapter? = null
 
@@ -181,7 +182,7 @@ open class MultipleFileMergeDialog(
 
   @RequiresEdt
   private fun closeIfAllProcessed() {
-    if (model.unprocessedFiles.isEmpty()) {
+    if (model.state.value.unprocessedFiles.isEmpty()) {
       doCancelAction()
     }
     else {

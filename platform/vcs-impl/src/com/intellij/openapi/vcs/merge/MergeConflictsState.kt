@@ -17,6 +17,9 @@ internal data class MergeConflictsState(
 
   val unprocessedFiles: List<ConflictFileState> = files.filterNot { it.isProcessed }
 
+  /** The files that the merge session resolved, in the order of the dialog. */
+  val processedFiles: List<VirtualFile> = files.filter { it.isProcessed }.map { it.file }
+
   /** True when each file that waits for a resolution has a merge model without unresolved changes. */
   val areUnprocessedFilesResolved: Boolean = unprocessedFiles.all { it.isResolved }
 
