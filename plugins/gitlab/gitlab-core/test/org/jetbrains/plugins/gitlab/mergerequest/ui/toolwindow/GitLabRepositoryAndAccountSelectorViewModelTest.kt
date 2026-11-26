@@ -2,15 +2,16 @@
 package org.jetbrains.plugins.gitlab.mergerequest.ui.toolwindow
 
 import com.intellij.collaboration.async.childScope
-import com.intellij.collaboration.util.MainDispatcherRule
 import com.intellij.openapi.project.Project
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import org.jetbrains.plugins.gitlab.GitLabProjectsManager
 import org.jetbrains.plugins.gitlab.api.GitLabServerPath
 import org.jetbrains.plugins.gitlab.authentication.GitLabCredentials
@@ -18,24 +19,18 @@ import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccount
 import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccountManager
 import org.jetbrains.plugins.gitlab.mergerequest.ui.toolwindow.model.GitLabRepositoryAndAccountSelectorViewModel
 import org.jetbrains.plugins.gitlab.util.GitLabProjectMapping
-import org.junit.Assert.assertEquals
-import org.junit.ClassRule
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
+@TestApplication
 internal class GitLabRepositoryAndAccountSelectorViewModelTest {
-
-  companion object {
-    @JvmField
-    @ClassRule
-    val mainRule = MainDispatcherRule()
-  }
 
   private val projectManager = mockk<GitLabProjectsManager>()
   private val accountManager = mockk<GitLabAccountManager>()
   private val project = mockk<Project>()
 
   @Test
-  fun `single mapping and account initial selection`() = runTest {
+  fun `single mapping and account initial selection`() = timeoutRunBlocking {
     val projectMapping = mockk<GitLabProjectMapping> {
       every { repository } answers {
         mockk {
@@ -52,20 +47,20 @@ internal class GitLabRepositoryAndAccountSelectorViewModelTest {
     coEvery { accountManager.findCredentials(any()) } returns GitLabCredentials.Token("")
     every { accountManager.canPersistCredentials } returns MutableStateFlow(true)
 
-    val scope = childScope(this::class, Dispatchers.Main)
+    val scope = childScope(this::class)
     val vm = GitLabRepositoryAndAccountSelectorViewModel(project, scope, projectManager, accountManager) { _, _ -> mockk() }
 
+    vm.submitAvailableState.awaitValue(true)
     assertEquals(projectMapping, vm.repoSelectionState.value)
     assertEquals(account, vm.accountSelectionState.value)
-    assertEquals(false, vm.missingCredentialsState.value)
-    assertEquals(false, vm.isLoginAvailable.value)
-    assertEquals(true, vm.submitAvailableState.value)
+    vm.missingCredentialsState.awaitValue(false)
+    vm.isLoginAvailable.awaitValue(false)
 
     scope.cancel()
   }
 
   @Test
-  fun `multiple accounts initial selection`() = runTest {
+  fun `multiple accounts initial selection`() = timeoutRunBlocking {
     val projectMapping = mockk<GitLabProjectMapping> {
       every { repository } answers {
         mockk {
@@ -83,31 +78,38 @@ internal class GitLabRepositoryAndAccountSelectorViewModelTest {
     coEvery { accountManager.findCredentials(any()) } returns GitLabCredentials.Token("")
     every { accountManager.canPersistCredentials } returns MutableStateFlow(true)
 
-    val scope = childScope(this::class, Dispatchers.Main)
+    val scope = childScope(this::class)
     val vm = GitLabRepositoryAndAccountSelectorViewModel(project, scope, projectManager, accountManager) { _, _ -> mockk() }
 
+    vm.missingCredentialsState.awaitValue(false)
     assertEquals(null, vm.repoSelectionState.value)
     assertEquals(null, vm.accountSelectionState.value)
-    assertEquals(false, vm.missingCredentialsState.value)
     assertEquals(false, vm.isLoginAvailable.value)
     assertEquals(false, vm.submitAvailableState.value)
 
     vm.repoSelectionState.value = projectMapping
 
+    vm.isLoginAvailable.awaitValue(true)
     assertEquals(projectMapping, vm.repoSelectionState.value)
     assertEquals(null, vm.accountSelectionState.value)
     assertEquals(false, vm.missingCredentialsState.value)
-    assertEquals(true, vm.isLoginAvailable.value)
     assertEquals(false, vm.submitAvailableState.value)
 
     vm.accountSelectionState.value = account
 
+    vm.submitAvailableState.awaitValue(true)
+    vm.isLoginAvailable.awaitValue(false)
     assertEquals(projectMapping, vm.repoSelectionState.value)
     assertEquals(account, vm.accountSelectionState.value)
     assertEquals(false, vm.missingCredentialsState.value)
-    assertEquals(false, vm.isLoginAvailable.value)
-    assertEquals(true, vm.submitAvailableState.value)
 
     scope.cancel()
+  }
+
+  /**
+   * Waits until the state has the [expected] value.
+   */
+  private suspend fun <T> StateFlow<T>.awaitValue(expected: T) {
+    first { it == expected }
   }
 }
