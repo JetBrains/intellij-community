@@ -3,21 +3,21 @@ package com.jetbrains.jsonSchema.impl;
 
 import com.intellij.codeInsight.daemon.DaemonCodeAnalyzer;
 import com.intellij.concurrency.ConcurrentCollectionFactory;
+import com.intellij.concurrency.ThreadContext;
 import com.intellij.diagnostic.PluginException;
-import com.intellij.ide.lightEdit.LightEdit;
 import com.intellij.ide.TrustedFiles;
 import com.intellij.ide.trustedProjects.TrustedProjects;
 import com.intellij.ide.trustedProjects.TrustedProjectsListener;
 import com.intellij.ide.trustedProjects.TrustedProjectsLocator;
 import com.intellij.openapi.Disposable;
 import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.application.ModalityState;
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.progress.ProcessCanceledException;
 import com.intellij.openapi.project.DumbService;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.roots.ProjectFileIndex;
-import com.intellij.openapi.util.ClearableLazyValue;
 import com.intellij.openapi.util.ModificationTracker;
 import com.intellij.openapi.util.Ref;
 import com.intellij.openapi.util.text.StringUtil;
@@ -27,7 +27,7 @@ import com.intellij.openapi.vfs.VirtualFileManager;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiManager;
 import com.intellij.util.SmartList;
-import com.intellij.util.concurrency.SynchronizedClearableLazy;
+import com.intellij.util.concurrency.ThreadingAssertions;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.messages.MessageBusConnection;
 import com.jetbrains.jsonSchema.JsonPointerUtil;
@@ -50,7 +50,6 @@ import com.jetbrains.jsonSchema.remote.http.JsonSchemaRemoteContentService;
 import com.jetbrains.jsonSchema.remote.http.SchemaOrigin;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.jetbrains.annotations.Unmodifiable;
 
 import java.io.IOException;
 import java.nio.file.InvalidPathException;
@@ -62,34 +61,26 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
-import java.util.function.Supplier;
 
 public class JsonSchemaServiceImpl implements JsonSchemaService, ModificationTracker, Disposable {
   private static final Logger LOG = Logger.getInstance(JsonSchemaServiceImpl.class);
 
   private final @NotNull Project myProject;
   private final @NotNull MyState myState;
-  private final @NotNull ClearableLazyValue<@Unmodifiable Set<String>> myBuiltInSchemaIds;
   private final @NotNull Set<String> myRefs = ConcurrentCollectionFactory.createConcurrentSet();
   private final AtomicLong myAnyChangeCount = new AtomicLong(0);
 
   private final @NotNull JsonSchemaCatalogManager myCatalogManager;
-  private final JsonSchemaProviderFactories myFactories;
 
   public JsonSchemaServiceImpl(@NotNull Project project) {
     myProject = project;
-    myFactories = new JsonSchemaProviderFactories();
-    myState = new MyState(() -> myFactories.getProviders());
-    myBuiltInSchemaIds = new ClearableLazyValue<>() {
-      @Override
-      protected @NotNull Set<String> compute() {
-        return ContainerUtil.map2SetNotNull(myState.getFiles(), f -> JsonCachedValues.getSchemaId(f, myProject));
-      }
-    };
+    myState = new MyState();
     JsonSchemaProviderFactory.EP_NAME.addChangeListener(this::reset, this);
     JsonSchemaEnabler.EXTENSION_POINT_NAME.addChangeListener(this::reset, this);
     JsonSchemaCatalogExclusion.EP_NAME.addChangeListener(this::reset, this);
@@ -97,6 +88,12 @@ public class JsonSchemaServiceImpl implements JsonSchemaService, ModificationTra
     myCatalogManager = new JsonSchemaCatalogManager(myProject);
 
     MessageBusConnection connection = project.getMessageBus().connect(this);
+    connection.subscribe(DumbService.DUMB_MODE, new DumbService.DumbModeListener() {
+      @Override
+      public void exitDumbMode() {
+        myState.onExitDumbMode();
+      }
+    });
     connection.subscribe(JsonSchemaVfsListener.JSON_SCHEMA_CHANGED, myAnyChangeCount::incrementAndGet);
     connection.subscribe(JsonSchemaVfsListener.JSON_DEPS_CHANGED, () -> {
       myRefs.clear();
@@ -158,14 +155,16 @@ public class JsonSchemaServiceImpl implements JsonSchemaService, ModificationTra
 
   @Override
   public void reset() {
-    myFactories.reset();
-    resetWithCurrentFactories();
+    myState.reset();
+    onProvidersReplaced();
   }
 
-  private void resetWithCurrentFactories() {
-    myState.reset();
-    myBuiltInSchemaIds.drop();
+  private void onProvidersReplaced() {
     myAnyChangeCount.incrementAndGet();
+    notifyProvidersReplaced();
+  }
+
+  private void notifyProvidersReplaced() {
     for (Runnable action : myResetActions) {
       action.run();
     }
@@ -262,8 +261,9 @@ public class JsonSchemaServiceImpl implements JsonSchemaService, ModificationTra
   @Override
   public @Nullable VirtualFile findBuiltInSchemaByReference(@NotNull String reference) {
     String id = JsonPointerUtil.normalizeId(reference);
-    if (!myBuiltInSchemaIds.getValue().contains(id)) return null;
-    for (VirtualFile file : myState.getFiles()) {
+    ProviderGeneration generation = myState.getGeneration();
+    if (!generation.getBuiltInSchemaIds(myProject).contains(id)) return null;
+    for (VirtualFile file : generation.getIndex().schemaFiles) {
       if (id.equals(JsonCachedValues.getSchemaId(file, myProject))) {
         return file;
       }
@@ -273,7 +273,7 @@ public class JsonSchemaServiceImpl implements JsonSchemaService, ModificationTra
 
   private @Nullable VirtualFile findAllowedRegisteredSchemaByReference(@NotNull String reference) {
     String id = JsonPointerUtil.normalizeId(reference);
-    for (JsonSchemaFileProvider provider : myFactories.getProviders()) {
+    for (JsonSchemaFileProvider provider : myState.getRawProviders()) {
       VirtualFile file;
       try {
         file = provider.getSchemaFile();
@@ -627,40 +627,176 @@ public class JsonSchemaServiceImpl implements JsonSchemaService, ModificationTra
     return myCatalogManager;
   }
 
-  private static final class MyState {
-    private final @NotNull SynchronizedClearableLazy<ProviderIndex> myIndex;
-
-    private MyState(@NotNull Supplier<List<JsonSchemaFileProvider>> factory) {
-      myIndex = new SynchronizedClearableLazy<>(() -> new ProviderIndex(factory.get()));
-    }
+  private final class MyState {
+    private final @NotNull AtomicReference<ProviderGeneration> myGeneration = new AtomicReference<>(ProviderGeneration.uninitialized());
 
     public void reset() {
-      myIndex.drop();
+      myGeneration.set(ProviderGeneration.uninitialized());
+    }
+
+    public void onExitDumbMode() {
+      ProviderGeneration current = myGeneration.get();
+      if (current.hasSkippedFactories) {
+        if (myGeneration.compareAndSet(current, ProviderGeneration.uninitialized())) {
+          onProvidersReplaced();
+        }
+      }
+      else if (current.isPopulated()) {
+        current.dropBuiltInSchemaIds();
+      }
     }
 
     public void processProviders(@NotNull Consumer<JsonSchemaFileProvider> consumer) {
-      myIndex.getValue().providers.forEach(consumer);
+      getIndex().providers.forEach(consumer);
     }
 
     public @NotNull Set<VirtualFile> getFiles() {
-      return myIndex.getValue().schemaFiles;
+      return getIndex().schemaFiles;
     }
 
     public @NotNull List<JsonSchemaFileProvider> getProviders() {
-      return myIndex.getValue().providers;
+      return getIndex().providers;
+    }
+
+    public @NotNull List<JsonSchemaFileProvider> getRawProviders() {
+      return getGeneration().providers();
     }
 
     public @Nullable JsonSchemaFileProvider getProvider(@NotNull VirtualFile file) {
-      return myIndex.getValue().getProvider(file);
+      return getIndex().getProvider(file);
     }
 
     public @Nullable JsonSchemaFileProvider getProvider(@NotNull VirtualFile schemaFile, @NotNull VirtualFile file) {
-      return myIndex.getValue().getProvider(schemaFile, file);
+      return getIndex().getProvider(schemaFile, file);
     }
 
     private boolean isMappedIfComputed(@NotNull VirtualFile file) {
-      ProviderIndex index = myIndex.getValueIfInitialized();
-      return index != null && index.getProvider(file) != null;
+      ProviderGeneration current = myGeneration.get();
+      ProviderIndex index = current.getIndexIfComputed();
+      if (index == null) return false;
+      if (current.hasSkippedFactories && !ReadAction.computeBlocking(() -> DumbService.isDumb(myProject))) return false;
+      return index.getProvider(file) != null;
+    }
+
+    private @NotNull ProviderIndex getIndex() {
+      return getGeneration().getIndex();
+    }
+
+    private @NotNull ProviderGeneration getGeneration() {
+      ProviderGeneration current = myGeneration.get();
+      if (current.isPopulated() && !current.hasSkippedFactories) {
+        return current;
+      }
+      boolean[] upgraded = {false};
+      ProviderGeneration result = ReadAction.computeBlocking(() -> {
+        ProviderGeneration latest = myGeneration.get();
+        if (latest.isPopulated() && (!latest.hasSkippedFactories || DumbService.isDumb(myProject))) {
+          return latest;
+        }
+        ProviderGeneration next = computeGeneration();
+        if (publish(latest, next)) {
+          upgraded[0] = latest.hasSkippedFactories && !next.hasSkippedFactories;
+        }
+        return next;
+      });
+      if (upgraded[0]) {
+        myAnyChangeCount.incrementAndGet();
+        // The reader can be canceled at once. Its context must not drop the reset actions of the published generation.
+        ThreadContext.resetThreadContext(() -> {
+          ApplicationManager.getApplication()
+            .invokeLater(JsonSchemaServiceImpl.this::notifyProvidersReplaced, ModalityState.any(), myProject.getDisposed());
+          return null;
+        });
+      }
+      return result;
+    }
+
+    private boolean publish(@NotNull ProviderGeneration expected, @NotNull ProviderGeneration next) {
+      ThreadingAssertions.assertReadAccess();
+      return myGeneration.compareAndSet(expected, next);
+    }
+
+    private @NotNull ProviderGeneration computeGeneration() {
+      DumbService dumbService = DumbService.getInstance(myProject);
+      List<JsonSchemaFileProvider> providers = new ArrayList<>();
+      boolean hasSkippedFactories = false;
+      for (JsonSchemaProviderFactory factory : getProviderFactories()) {
+        if (!dumbService.isUsableInCurrentContext(factory)) {
+          hasSkippedFactories = true;
+          continue;
+        }
+        try {
+          providers.addAll(factory.getProviders(myProject));
+        }
+        catch (ProcessCanceledException e) {
+          throw e;
+        }
+        catch (Exception e) {
+          PluginException.logPluginError(Logger.getInstance(JsonSchemaService.class), e.toString(), e, factory.getClass());
+        }
+      }
+      return ProviderGeneration.populated(providers, hasSkippedFactories);
+    }
+  }
+
+  private static final class ProviderGeneration {
+    private final @Nullable List<JsonSchemaFileProvider> providers;
+    private final boolean hasSkippedFactories;
+    private volatile @Nullable ProviderIndex index;
+    private final @NotNull AtomicReference<Object> builtInSchemaIds = new AtomicReference<>(new Object());
+
+    private ProviderGeneration(@Nullable List<JsonSchemaFileProvider> providers, boolean hasSkippedFactories) {
+      this.providers = providers;
+      this.hasSkippedFactories = hasSkippedFactories;
+    }
+
+    private static @NotNull ProviderGeneration uninitialized() {
+      return new ProviderGeneration(null, false);
+    }
+
+    private static @NotNull ProviderGeneration populated(@NotNull List<JsonSchemaFileProvider> providers, boolean hasSkippedFactories) {
+      return new ProviderGeneration(providers, hasSkippedFactories);
+    }
+
+    private boolean isPopulated() {
+      return providers != null;
+    }
+
+    private @NotNull List<JsonSchemaFileProvider> providers() {
+      return Objects.requireNonNull(providers);
+    }
+
+    private @Nullable ProviderIndex getIndexIfComputed() {
+      return index;
+    }
+
+    private @NotNull ProviderIndex getIndex() {
+      ProviderIndex result = index;
+      if (result == null) {
+        synchronized (this) {
+          result = index;
+          if (result == null) {
+            result = new ProviderIndex(providers());
+            index = result;
+          }
+        }
+      }
+      return result;
+    }
+
+    @SuppressWarnings("unchecked")
+    private @NotNull Set<String> getBuiltInSchemaIds(@NotNull Project project) {
+      Object token = builtInSchemaIds.get();
+      if (token instanceof Set) {
+        return (Set<String>)token;
+      }
+      Set<String> ids = ContainerUtil.map2SetNotNull(getIndex().schemaFiles, f -> JsonCachedValues.getSchemaId(f, project));
+      builtInSchemaIds.compareAndSet(token, ids);
+      return ids;
+    }
+
+    private void dropBuiltInSchemaIds() {
+      builtInSchemaIds.set(new Object());
     }
   }
 
@@ -784,70 +920,5 @@ public class JsonSchemaServiceImpl implements JsonSchemaService, ModificationTra
     }
 
     return VirtualFileManager.getInstance().findFileByUrl(fileUrl);
-  }
-
-  private final class JsonSchemaProviderFactories {
-
-    private volatile List<JsonSchemaFileProvider> myProviders;
-
-    public @NotNull List<JsonSchemaFileProvider> getProviders() {
-      List<JsonSchemaFileProvider> providers = myProviders;
-      if (providers == null) {
-        providers = getDumbAwareProvidersAndUpdateRestWhenSmart();
-        myProviders = providers;
-      }
-      return providers;
-    }
-
-    public void reset() {
-      myProviders = null;
-    }
-
-    private @NotNull List<JsonSchemaFileProvider> getDumbAwareProvidersAndUpdateRestWhenSmart() {
-      List<JsonSchemaProviderFactory> readyFactories = new ArrayList<>();
-      List<JsonSchemaProviderFactory> notReadyFactories = new ArrayList<>();
-      for (JsonSchemaProviderFactory factory : getProviderFactories()) {
-        if (DumbService.getInstance(myProject).isUsableInCurrentContext(factory)) {
-          readyFactories.add(factory);
-        }
-        else {
-          notReadyFactories.add(factory);
-        }
-      }
-      List<JsonSchemaFileProvider> providers = getProvidersFromFactories(readyFactories);
-      myProviders = providers;
-      if (!notReadyFactories.isEmpty() && !LightEdit.owns(myProject)) {
-        ApplicationManager.getApplication().executeOnPooledThread(() -> {
-          if (myProject.isDisposed()) return;
-          DumbService.getInstance(myProject).runReadActionInSmartMode(() -> {
-            if (myProviders == providers) {
-              List<JsonSchemaFileProvider> newProviders = getProvidersFromFactories(notReadyFactories);
-              if (!newProviders.isEmpty()) {
-                List<JsonSchemaFileProvider> oldProviders = myProviders;
-                myProviders = ContainerUtil.concat(oldProviders, newProviders);
-                JsonSchemaServiceImpl.this.resetWithCurrentFactories();
-              }
-            }
-          });
-        });
-      }
-      return providers;
-    }
-
-    private @NotNull List<JsonSchemaFileProvider> getProvidersFromFactories(@NotNull List<JsonSchemaProviderFactory> factories) {
-      List<JsonSchemaFileProvider> providers = new ArrayList<>();
-      for (JsonSchemaProviderFactory factory : factories) {
-        try {
-          providers.addAll(factory.getProviders(myProject));
-        }
-        catch (ProcessCanceledException e) {
-          throw e;
-        }
-        catch (Exception e) {
-          PluginException.logPluginError(Logger.getInstance(JsonSchemaService.class), e.toString(), e, factory.getClass());
-        }
-      }
-      return providers;
-    }
   }
 }
