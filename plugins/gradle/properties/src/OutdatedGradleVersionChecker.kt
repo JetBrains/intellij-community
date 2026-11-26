@@ -21,9 +21,10 @@ internal class OutdatedGradleVersionChecker: GradleExecutionChecker {
     val currentVersion = GradleVersion.version(buildEnvironment.gradle.gradleVersion)
     if (isGradleDeprecatedByIdea(currentVersion)) return
     if (isLatestMinorVersionInspectionDisabled(context)) return
-    if (isMinorGradleVersionOutdated(currentVersion)) return
+    val latestVersion = getLatestMinorGradleVersion(currentVersion.majorVersion) ?: return
+    if (currentVersion >= latestVersion) return
 
-    val issue = OutdatedGradleVersionIssue(context.projectPath, currentVersion)
+    val issue = OutdatedGradleVersionIssue(context.projectPath, currentVersion, latestVersion)
     issue.addOpenInspectionSettingsQuickFix("LatestMinorVersion")
 
     val taskId = context.taskId
@@ -41,10 +42,5 @@ internal class OutdatedGradleVersionChecker: GradleExecutionChecker {
     val projectProfileManager = InspectionProjectProfileManager.getInstance(context.project)
     val inspectionProfile = projectProfileManager.getCurrentProfile()
     return !inspectionProfile.isToolEnabled(inspectionKey)
-  }
-
-  private fun isMinorGradleVersionOutdated(currentVersion: GradleVersion): Boolean {
-    val latestVersion = getLatestMinorGradleVersion(currentVersion.majorVersion)
-    return currentVersion >= latestVersion
   }
 }

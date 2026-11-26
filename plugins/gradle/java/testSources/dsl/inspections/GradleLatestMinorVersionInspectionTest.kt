@@ -81,7 +81,7 @@ class GradleLatestMinorVersionInspectionTest : GradleCodeInsightTestCase() {
   @ParameterizedTest
   @GradleTestSource("8.13")
   fun testUpgrade(gradleVersion: GradleVersion) {
-    val latestGradle8Version = GradleJvmSupportMatrix.getLatestMinorGradleVersion(gradleVersion.majorVersion).version
+    val latestGradle8Version = GradleJvmSupportMatrix.getLatestMinorGradleVersion(gradleVersion.majorVersion)!!.version
 
     runTest(gradleVersion) {
       testIntention(
@@ -96,7 +96,7 @@ class GradleLatestMinorVersionInspectionTest : GradleCodeInsightTestCase() {
   @ParameterizedTest
   @GradleTestSource("8.13")
   fun testUpgradeWhiteSpace(gradleVersion: GradleVersion) {
-    val latestGradle8Version = GradleJvmSupportMatrix.getLatestMinorGradleVersion(gradleVersion.majorVersion).version
+    val latestGradle8Version = GradleJvmSupportMatrix.getLatestMinorGradleVersion(gradleVersion.majorVersion)!!.version
 
     runTest(gradleVersion) {
       testIntention(
@@ -111,7 +111,7 @@ class GradleLatestMinorVersionInspectionTest : GradleCodeInsightTestCase() {
   @ParameterizedTest
   @GradleTestSource("8.13")
   fun testUpgradeCustomUrl(gradleVersion: GradleVersion) {
-    val latestGradle8Version = GradleJvmSupportMatrix.getLatestMinorGradleVersion(gradleVersion.majorVersion).version
+    val latestGradle8Version = GradleJvmSupportMatrix.getLatestMinorGradleVersion(gradleVersion.majorVersion)!!.version
 
     runTest(gradleVersion) {
       testIntention(
@@ -128,7 +128,7 @@ class GradleLatestMinorVersionInspectionTest : GradleCodeInsightTestCase() {
   fun testUpgradeAllVersions(gradleVersion: GradleVersion) {
     assumeThatGradleVersionIsNotDeprecated(gradleVersion)
     assumeThatGradleVersionIsNotLatestMinor(gradleVersion)
-    val latestGradleMinorVersion = GradleJvmSupportMatrix.getLatestMinorGradleVersion(gradleVersion.majorVersion).version
+    val latestGradleMinorVersion = GradleJvmSupportMatrix.getLatestMinorGradleVersion(gradleVersion.majorVersion)!!.version
 
     runTest(gradleVersion) {
       testIntention(
@@ -166,4 +166,4 @@ private fun assumeThatGradleVersionIsNotDeprecated(gradleVersion: GradleVersion)
 }
 
 private fun isLatestMinorGradleVersion(gradleVersion: GradleVersion): Boolean =
-  gradleVersion >= GradleJvmSupportMatrix.getLatestMinorGradleVersion(gradleVersion.majorVersion)
+  gradleVersion >= GradleJvmSupportMatrix.getLatestMinorGradleVersion(gradleVersion.majorVersion)!!
