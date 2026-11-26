@@ -213,6 +213,12 @@ jvm_library(
         "//libraries/kotlinc/compose-compiler-plugin:libraries-kotlinc-compose-compiler-plugin",
         "//platform/lang-api:lang",
         "//platform/scratch/plugin",
+        "//platform/platform-impl:ide-impl",
+        "//platform/lang-core",
+        "//plugins/kotlin/base/facet",
+        "//plugins/kotlin/jps/util/runtime",
+        "//plugins/kotlin/project-configuration",
+        "//plugins/gradle",
     ],
 )
 ### auto-generated section `build intellij.compose.ide.plugin.codeInsight.tests` end
