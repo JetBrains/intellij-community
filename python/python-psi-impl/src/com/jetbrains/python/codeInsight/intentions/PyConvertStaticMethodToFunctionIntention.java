@@ -1,13 +1,15 @@
 // Copyright 2000-2018 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.jetbrains.python.codeInsight.intentions;
 
-import com.intellij.openapi.editor.Editor;
-import com.intellij.openapi.project.Project;
+import com.intellij.modcommand.ActionContext;
+import com.intellij.modcommand.ModCommand;
+import com.intellij.modcommand.ModCommandAction;
+import com.intellij.modcommand.ModPsiUpdater;
+import com.intellij.modcommand.Presentation;
 import com.intellij.psi.PsiElement;
-import com.intellij.psi.PsiFile;
 import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.usageView.UsageInfo;
-import com.intellij.util.IncorrectOperationException;
+import com.intellij.util.containers.ContainerUtil;
 import com.jetbrains.python.PyNames;
 import com.jetbrains.python.PyPsiBundle;
 import com.jetbrains.python.codeInsight.PyPsiIndexUtil;
@@ -19,60 +21,60 @@ import com.jetbrains.python.psi.PyFunction;
 import com.jetbrains.python.psi.PyReferenceExpression;
 import com.jetbrains.python.psi.PyUtil;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
-public final class PyConvertStaticMethodToFunctionIntention extends PyBaseIntentionAction {
+public final class PyConvertStaticMethodToFunctionIntention implements ModCommandAction {
   @Override
   public @NotNull String getFamilyName() {
     return PyPsiBundle.message("INTN.convert.static.method.to.function");
   }
 
   @Override
-  public @NotNull String getText() {
-    return PyPsiBundle.message("INTN.convert.static.method.to.function");
+  public @Nullable Presentation getPresentation(@NotNull ActionContext context) {
+    final PyFunction function = findStaticMethod(context);
+    return function != null ? Presentation.of(PyPsiBundle.message("INTN.convert.static.method.to.function")) : null;
   }
 
-  @Override
-  public boolean isAvailable(@NotNull Project project, Editor editor, PsiFile psiFile) {
-    if (!(psiFile instanceof PyFile)) {
-      return false;
+  private static @Nullable PyFunction findStaticMethod(@NotNull ActionContext context) {
+    if (!(context.file() instanceof PyFile)) {
+      return null;
     }
-    final PsiElement element = PyUtil.findNonWhitespaceAtOffset(psiFile, editor.getCaretModel().getOffset());
+    final PsiElement element = PyUtil.findNonWhitespaceAtOffset(context.file(), context.offset());
     final PyFunction function = PsiTreeUtil.getParentOfType(element, PyFunction.class);
-    if (function == null) return false;
-    final PyClass containingClass = function.getContainingClass();
-    if (containingClass == null) return false;
+    if (function == null || function.getContainingClass() == null) return null;
     final PyDecoratorList decoratorList = function.getDecoratorList();
-    if (decoratorList != null) {
-      final PyDecorator staticMethod = decoratorList.findDecorator(PyNames.STATICMETHOD);
-      if (staticMethod != null) return true;
-    }
-    return false;
+    if (decoratorList == null || decoratorList.findDecorator(PyNames.STATICMETHOD) == null) return null;
+    return function;
   }
 
   @Override
-  public void doInvoke(@NotNull Project project, Editor editor, PsiFile file) throws IncorrectOperationException {
-    final PsiElement element = PyUtil.findNonWhitespaceAtOffset(file, editor.getCaretModel().getOffset());
-    PyFunction problemFunction = PsiTreeUtil.getParentOfType(element, PyFunction.class);
-    if (problemFunction == null) return;
-    final PyClass containingClass = problemFunction.getContainingClass();
+  public @NotNull ModCommand perform(@NotNull ActionContext context) {
+    final PyFunction function = findStaticMethod(context);
+    if (function == null) return ModCommand.nop();
+    final List<PsiElement> usages = ContainerUtil.mapNotNull(PyPsiIndexUtil.findUsages(function, false), UsageInfo::getElement);
+    return ModCommand.psiUpdate(context, updater -> convert(function, usages, updater));
+  }
+
+  private static void convert(@NotNull PyFunction originalFunction, @NotNull List<PsiElement> originalUsages, @NotNull ModPsiUpdater updater) {
+    final PyFunction function = updater.getWritable(originalFunction);
+    final List<PsiElement> usages = ContainerUtil.map(originalUsages, updater::getWritable);
+    final PyClass containingClass = function.getContainingClass();
     if (containingClass == null) return;
-    final List<UsageInfo> usages = PyPsiIndexUtil.findUsages(problemFunction, false);
-    final PyDecoratorList decoratorList = problemFunction.getDecoratorList();
+    final PyDecoratorList decoratorList = function.getDecoratorList();
     if (decoratorList != null) {
       final PyDecorator decorator = decoratorList.findDecorator(PyNames.STATICMETHOD);
       if (decorator != null) decorator.delete();
     }
 
-    final PsiElement copy = problemFunction.copy();
-    problemFunction.delete();
-    file.addAfter(copy, containingClass);
+    final PsiElement copy = function.copy();
+    function.delete();
+    containingClass.getContainingFile().addAfter(copy, containingClass);
 
-    for (UsageInfo usage : usages) {
-      final PsiElement usageElement = usage.getElement();
-      if (usageElement instanceof PyReferenceExpression) {
-        PyUtil.removeQualifier((PyReferenceExpression)usageElement);
+    for (PsiElement usage : usages) {
+      if (usage instanceof PyReferenceExpression referenceExpression && usage.isValid()) {
+        PyUtil.removeQualifier(referenceExpression);
       }
     }
   }
