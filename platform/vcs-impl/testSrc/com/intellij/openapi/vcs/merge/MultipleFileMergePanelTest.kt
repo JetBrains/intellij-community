@@ -7,6 +7,10 @@ import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.Presentation
 import com.intellij.openapi.actionSystem.ex.CustomComponentAction
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.ModalityState
+import com.intellij.openapi.application.asContextElement
+import com.intellij.openapi.application.impl.LaterInvocator
 import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vcs.VcsBundle
@@ -15,6 +19,7 @@ import com.intellij.openapi.vcs.merge.MergeProvider2
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.LightVirtualFile
+import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.RunInEdt
 import com.intellij.testFramework.junit5.RunMethodInEdt
 import com.intellij.testFramework.junit5.TestApplication
@@ -22,9 +27,18 @@ import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.ui.ClientProperty
 import com.intellij.ui.SimpleColoredComponent
+import com.intellij.ui.dsl.builder.components.DslLabel
 import com.intellij.ui.render.RenderingUtil
 import com.intellij.util.ui.ColumnInfo
 import com.intellij.util.ui.UIUtil
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.yield
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -144,33 +158,6 @@ internal class MultipleFileMergePanelTest {
 
   @Test
   @RunMethodInEdt
-  fun magicWandButtonLogsPressedAndSessionEvents(@TestDisposable disposable: Disposable) {
-    val file = LightVirtualFile("conflicts/sample.txt", "text")
-    val delegate = createDelegate(createModel(disposable, file))
-
-    val panel = delegate.centerComponent
-    delegate.onSelectionChanged(listOf(file))
-
-    val magicWand = UIUtil.findComponentsOfType(panel, JButton::class.java)
-      .single { it.text == VcsBundle.message("multiple.file.iterative.merge.resolve.automatically") }
-    assertTrue(magicWand.isEnabled)
-
-    // No merge models are prepared in this harness, so the wand resolves nothing -> NO_EFFECT.
-    // A single press logs the per-file event(s) plus one session event with the press's best result.
-    val events = FUCollectorTestCase.collectLogEvents(disposable) {
-      magicWand.doClick()
-    }
-
-    val pressed = events.single { it.event.id == "magic.wand.pressed" }
-    assertEquals("NO_EFFECT", pressed.event.data["magic_wand_result"])
-    assertEquals("ITERATIVE", pressed.event.data["flow"])
-    val session = events.single { it.event.id == "magic.wand.session.result" }
-    assertEquals("NO_EFFECT", session.event.data["magic_wand_result"])
-    assertEquals("ITERATIVE", session.event.data["flow"])
-  }
-
-  @Test
-  @RunMethodInEdt
   fun acceptAndFinishButtonLogsDialogAcceptEvent(@TestDisposable disposable: Disposable) {
     val file = LightVirtualFile("conflicts/sample.txt", "text")
     var acceptAndFinishRequested = false
@@ -236,23 +223,88 @@ internal class MultipleFileMergePanelTest {
     }
   }
 
+  @Test
+  fun panelShowsTheRunOfResolveAllSimpleConflictsDuringModalProgress(): Unit = timeoutRunBlocking {
+    val file = LightVirtualFile("conflicts/sample.txt", "text")
+    val state = MutableStateFlow(createState(file))
+    withContext(Dispatchers.EDT + ModalityState.any().asContextElement()) {
+      val panel = createPanel(state)
+      val resolveButton = UIUtil.findComponentsOfType(panel.centerComponent, JButton::class.java)
+        .single { it.text == VcsBundle.message("multiple.file.iterative.merge.resolve.automatically") }
+      // The modality of the dialog. A modal progress of the dialog blocks a coroutine with this modality.
+      val rendering = launch(ModalityState.nonModal().asContextElement(), start = CoroutineStart.UNDISPATCHED) {
+        panel.renderStateChanges()
+      }
+      val modalProgress = Any()
+      LaterInvocator.enterModal(modalProgress)
+      try {
+        state.update { it.copy(autoResolve = AutoResolveState.Running) }
+        yield()
+
+        assertEquals(VcsBundle.message("multiple.file.merge.dialog.progress.title.resolving.conflicts"), resolveButton.text)
+        assertFalse(panel.table.isEnabled)
+      }
+      finally {
+        LaterInvocator.leaveModal(modalProgress)
+        rendering.cancel()
+      }
+    }
+  }
+
+  @Test
+  @RunMethodInEdt
+  fun resultOfResolveAllSimpleConflictsStaysHiddenUntilTheNextRun() {
+    val file = LightVirtualFile("conflicts/sample.txt", "text")
+    val result = AutoResolveState.Finished(resolvedChanges = 1, unresolvedChanges = 0, filesWithUnresolvedChanges = 0, canRunAgain = false)
+    val state = MutableStateFlow(createState(file).copy(autoResolve = result))
+    val panel = createPanel(state)
+    panel.onSelectionChanged(listOf(file))
+    val allResolved = VcsBundle.message("multiple.file.iterative.merge.status.all.resolved")
+    assertTrue(panel.showsStatus(allResolved))
+
+    // Opening a file hides the result
+    UIUtil.findComponentsOfType(panel.southComponent, JButton::class.java)
+      .single { it.text == VcsBundle.message("multiple.file.iterative.merge.resolve.manually") }
+      .doClick()
+    assertFalse(panel.showsStatus(allResolved))
+
+    // Revert Resolution publishes a copy of the result
+    state.update { it.copy(autoResolve = it.autoResolve.allowingRunAgain()) }
+    panel.onSelectionChanged(listOf(file))
+    assertFalse(panel.showsStatus(allResolved))
+  }
+
   private fun createModel(disposable: Disposable, file: VirtualFile): MultipleFileMergeModel =
     MultipleFileMergeModel(project, listOf(file), EmptyMergeProvider, MergeDialogCustomizer(), disposable)
 
   private fun createDelegate(
     model: MultipleFileMergeModel,
     onAcceptAndFinish: () -> Unit = {},
+  ): MultipleFileMergePanel = createPanel(model.state, model.mergeSession, onAcceptAndFinish)
+
+  private fun createPanel(
+    state: StateFlow<MergeConflictsState>,
+    mergeSession: MergeSession = EmptyMergeProvider.createMergeSession(state.value.files.map { it.file }),
+    onAcceptAndFinish: () -> Unit = {},
   ): MultipleFileMergePanel = MultipleFileMergePanel(
     project = project,
-    dialogModel = model,
+    state = state,
+    mergeSession = mergeSession,
     mergeDialogCustomizer = MergeDialogCustomizer(),
     rootPane = JRootPane(),
     onClose = {},
     onAcceptAndFinish = onAcceptAndFinish,
     acceptSideForSelection = { _, _, _ -> },
+    revertResolution = {},
     showMergeDialog = { _, _ -> },
     resolveAutomatically = {},
   )
+
+  private fun createState(file: VirtualFile): MergeConflictsState =
+    MergeConflictsState(listOf(ConflictFileState(file, isProcessed = false, canMerge = true, canAcceptRevision = true, changes = null)))
+
+  private fun MultipleFileMergePanel.showsStatus(text: String): Boolean =
+    UIUtil.findComponentsOfType(centerComponent, DslLabel::class.java).any { it.text.contains(text) }
 
   private fun layoutRecursively(component: Component) {
     component.doLayout()

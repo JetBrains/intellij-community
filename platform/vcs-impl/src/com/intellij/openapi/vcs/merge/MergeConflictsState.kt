@@ -7,8 +7,12 @@ import com.intellij.openapi.vfs.VirtualFile
  * A snapshot of the conflicts of [MultipleFileMergeDialog]. [MultipleFileMergeModel] publishes a new snapshot after each change.
  *
  * @property files all the files of the dialog, in the order of the dialog, also the processed ones.
+ * @property autoResolve the progress and the result of Resolve All Simple Conflicts.
  */
-internal data class MergeConflictsState(val files: List<ConflictFileState>) {
+internal data class MergeConflictsState(
+  val files: List<ConflictFileState>,
+  val autoResolve: AutoResolveState = AutoResolveState.NotStarted,
+) {
   private val filesByVirtualFile: Map<VirtualFile, ConflictFileState> = files.associateBy { it.file }
 
   val unprocessedFiles: List<ConflictFileState> = files.filterNot { it.isProcessed }
@@ -39,12 +43,48 @@ internal data class ConflictFileState(
   val isResolved: Boolean = changes != null && changes.unresolved == 0
 }
 
+/**
+ * @property hasAutoResolvableChanges true when Resolve All Simple Conflicts can resolve a change of the file.
+ */
 internal data class MergeChangesState(
   val all: Int,
   val resolved: Int,
   val resolvedConflicts: Int,
-  val autoResolvable: Int,
+  val hasAutoResolvableChanges: Boolean,
   val isReviewed: Boolean,
 ) {
   val unresolved: Int = all - resolved
+}
+
+/**
+ * The progress and the result of Resolve All Simple Conflicts.
+ */
+internal sealed interface AutoResolveState {
+  data object NotStarted : AutoResolveState
+
+  data object Running : AutoResolveState
+
+  /**
+   * @property resolvedChanges the changes that this run resolved.
+   * @property unresolvedChanges the changes that stay unresolved after this run.
+   * @property canRunAgain true when a new run can resolve more changes, although no merge model has a simple conflict left. This is the
+   *   case after a cancellation or a revert.
+   */
+  data class Finished(
+    val resolvedChanges: Int,
+    val unresolvedChanges: Int,
+    val filesWithUnresolvedChanges: Int,
+    val canRunAgain: Boolean,
+  ) : AutoResolveState
+
+  val hasStarted: Boolean
+    get() = when (this) {
+      NotStarted -> false
+      Running, is Finished -> true
+    }
+
+  fun allowingRunAgain(): AutoResolveState = when (this) {
+    NotStarted, Running -> this
+    is Finished -> copy(canRunAgain = true)
+  }
 }

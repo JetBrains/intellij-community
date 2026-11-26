@@ -3,7 +3,6 @@ package com.intellij.openapi.vcs.merge
 
 import com.intellij.CommonBundle
 import com.intellij.diff.statistics.FileOpenedFrom
-import com.intellij.diff.statistics.MagicWandResult
 import com.intellij.diff.statistics.MergeStatisticsCollector
 import com.intellij.diff.statistics.RevertUsedOn
 import com.intellij.diff.statistics.SideAppliedFrom
@@ -16,7 +15,9 @@ import com.intellij.openapi.actionSystem.ActionToolbar
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.DefaultActionGroup
-import com.intellij.openapi.progress.ProcessCanceledException
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.ModalityState
+import com.intellij.openapi.application.asContextElement
 import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.DumbAwareToggleAction
 import com.intellij.openapi.project.Project
@@ -55,6 +56,7 @@ import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.initOnShow
 import com.intellij.util.ui.launchOnShow
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.Nls
 import org.jetbrains.annotations.VisibleForTesting
@@ -71,18 +73,23 @@ import javax.swing.table.AbstractTableModel
 import javax.swing.tree.DefaultMutableTreeNode
 import javax.swing.tree.TreeNode
 
+/**
+ * Shows the [state] of the conflicts, and sends each action of the user to a callback. It changes no state of the conflicts itself.
+ */
 internal class MultipleFileMergePanel(
   private val project: Project,
-  private val dialogModel: MultipleFileMergeModel,
+  private val state: StateFlow<MergeConflictsState>,
+  mergeSession: MergeSession,
   private val mergeDialogCustomizer: MergeDialogCustomizer,
   private val rootPane: JRootPane,
   private val onClose: () -> Unit,
   private val onAcceptAndFinish: () -> Unit,
   acceptSideForSelection: (List<VirtualFile>, Side, SideAppliedFrom) -> Unit,
+  private val revertResolution: (List<VirtualFile>) -> Unit,
   private val showMergeDialog: (List<VirtualFile>, FileOpenedFrom) -> Unit,
   private val resolveAutomatically: () -> Unit,
 ) {
-  private val columns = createConflictsColumns(mergeDialogCustomizer, dialogModel.mergeSession)
+  private val columns = createConflictsColumns(mergeDialogCustomizer, mergeSession)
   private val tableModel = ListTreeTableModelOnColumns(DefaultMutableTreeNode(), columns)
 
   val table: MergeConflictsTreeTable = MergeConflictsTreeTable(tableModel).apply {
@@ -110,9 +117,8 @@ internal class MultipleFileMergePanel(
   private lateinit var acceptAndFinishButton: JButton
   private var resolveActionControllers: List<MergeResolveActionComponentController> = emptyList()
   private var selectedFiles: List<VirtualFile> = emptyList()
-  private var wasResolveAutomaticallyPressedOnce = false
-  private var isResolveAutomaticallyPressed = false
-  private var isResolvingConflicts = false
+  /** True when the user did another action after Resolve All Simple Conflicts. The panel then hides the result until the next run. */
+  private var isAutoResolveStatusHidden = false
   private val animatedIcon = AnimatedIcon.Default()
 
   /** The structure of the tree that the table shows, or null before the first build. */
@@ -123,14 +129,14 @@ internal class MultipleFileMergePanel(
 
   private val acceptSideForSelection: (List<VirtualFile>, Side, SideAppliedFrom) -> Unit = { files, side, from ->
     acceptSideForSelection(files, side, from)
-    clearAutoResolveStatus()
+    hideAutoResolveStatus()
   }
 
   val centerComponent: JComponent = createCenterPanel()
   val southComponent: JComponent = createSouthPanel()
 
   init {
-    rebuildTree(createTreeStructure(dialogModel.state.value), SetDefaultTreeStateStrategy())
+    rebuildTree(createTreeStructure(state.value), SetDefaultTreeStateStrategy())
   }
 
   private fun createCenterPanel(): JComponent {
@@ -142,7 +148,7 @@ internal class MultipleFileMergePanel(
       }
     }.installOn(table)
     table.installConflictsRenderers(project = project,
-                                    getFileState = { dialogModel.state.value[it] },
+                                    getFileState = { state.value[it] },
                                     showFlatten = { !groupByDirectory },
                                     getSelectedFiles = { selectedFiles },
                                     onAcceptButtonClick = { _, column ->
@@ -167,7 +173,7 @@ internal class MultipleFileMergePanel(
           initOnShow("MultipleFileMergeDialog - Load Label") {
             @Suppress("HardCodedStringLiteral") // withContext loses the nls annotation
             currentDescription = withContext(Dispatchers.Default) {
-              mergeDialogCustomizer.getMultipleFileMergeDescription(dialogModel.files)
+              mergeDialogCustomizer.getMultipleFileMergeDescription(state.value.files.map { it.file })
             }.also {
               text = it
             }
@@ -183,8 +189,7 @@ internal class MultipleFileMergePanel(
         // The status cell sets the gap to the right. Keep the default vertical gaps, so the row keeps its height.
         val verticalGap = defaultSpacingConfiguration.verticalComponentGap
         resolveAutomaticallyButton =
-          button(VcsBundle.message(if (isResolvingConflicts) "multiple.file.merge.dialog.progress.title.resolving.conflicts"
-                                   else "multiple.file.iterative.merge.resolve.automatically"),
+          button(VcsBundle.message("multiple.file.iterative.merge.resolve.automatically"),
                  actionListener = { onResolveAutomaticallyClick() }).applyToComponent {
             icon = AllIcons.Diff.MagicResolve
           }.customize(UnscaledGaps(top = verticalGap, bottom = verticalGap)).component
@@ -207,10 +212,10 @@ internal class MultipleFileMergePanel(
       // If the width is smaller than this, then buttons don't render properly
       minimumSize = JBUI.size(710, 240)
 
-      preferredSize = JBUI.size(890, if (dialogModel.files.size <= 6) 400 else 500)
+      preferredSize = JBUI.size(890, if (state.value.files.size <= 6) 400 else 500)
 
       launchOnShow("MultipleFileMergePanel") {
-        dialogModel.state.collect { render(it) }
+        renderStateChanges()
       }
     }
   }
@@ -229,7 +234,7 @@ internal class MultipleFileMergePanel(
 
       val acceptAndFinishAction = object : AbstractAction(VcsBundle.message("multiple.file.iterative.merge.accept.finish")) {
         override fun actionPerformed(e: ActionEvent) {
-          val allReviewed = dialogModel.state.value.areUnprocessedFilesResolvedAndReviewed
+          val allReviewed = state.value.areUnprocessedFilesResolvedAndReviewed
           MergeStatisticsCollector.logDialogAccept(project, allReviewed)
           onAcceptAndFinish()
         }
@@ -277,7 +282,18 @@ internal class MultipleFileMergePanel(
   @RequiresEdt
   fun onSelectionChanged(selectedFiles: List<VirtualFile>) {
     this.selectedFiles = selectedFiles
-    render(dialogModel.state.value)
+    render(state.value)
+  }
+
+  /**
+   * Renders each state of the conflicts. It renders also during a modal progress of the dialog, so that the panel shows the run of
+   * Resolve All Simple Conflicts.
+   */
+  @VisibleForTesting
+  suspend fun renderStateChanges() {
+    withContext(Dispatchers.EDT + ModalityState.any().asContextElement()) {
+      state.collect { render(it) }
+    }
   }
 
   @RequiresEdt
@@ -288,17 +304,23 @@ internal class MultipleFileMergePanel(
     }
 
     (val unmergeableFileSelected, val allSelectedFilesResolved) = state.getSelectionState(selectedFiles)
-    val autoResolvableFiles = state.files.any { (it.changes?.autoResolvable ?: 0) > 0 }
+    val autoResolve = state.autoResolve
+    val isResolvingConflicts = when (autoResolve) {
+      AutoResolveState.Running -> true
+      AutoResolveState.NotStarted, is AutoResolveState.Finished -> false
+    }
+    val autoResolvableFiles = state.files.any { it.changes?.hasAutoResolvableChanges == true }
     val allFilesResolved = state.files.all { it.changes?.unresolved == 0 }
     resolveAutomaticallyButton.apply {
       // Initially enable the button regardless of resolvable changes
       isEnabled = when {
         autoResolvableFiles -> true
         allFilesResolved -> false
-        !wasResolveAutomaticallyPressedOnce -> true
-        isResolveAutomaticallyPressed -> false
-        isResolvingConflicts -> false
-        else -> true
+        else -> when (autoResolve) {
+          AutoResolveState.NotStarted -> true
+          AutoResolveState.Running -> false
+          is AutoResolveState.Finished -> autoResolve.canRunAgain
+        }
       }
       icon = if (isResolvingConflicts) animatedIcon else AllIcons.Diff.MagicResolve
       disabledIcon = if (isResolvingConflicts) animatedIcon else IconLoader.getDisabledIcon(AllIcons.Diff.MagicResolve)
@@ -313,6 +335,10 @@ internal class MultipleFileMergePanel(
     }
 
     table.isEnabled = !isResolvingConflicts
+    resolveStatusLabel.text = when (autoResolve) {
+      AutoResolveState.NotStarted, AutoResolveState.Running -> ""
+      is AutoResolveState.Finished -> if (isAutoResolveStatusHidden) "" else autoResolve.getStatusText()
+    }
 
     reviewOrResolveButton.apply {
       isEnabled = table.isEnabled && !unmergeableFileSelected
@@ -343,7 +369,7 @@ internal class MultipleFileMergePanel(
     val [resolvedFiles, unresolvedFiles] = state.unprocessedFiles.partition { it.isResolved }
     return TreeStructure(unresolvedFiles = unresolvedFiles.map { it.file },
                          resolvedFiles = resolvedFiles.map { it.file },
-                         showResolvedGroup = resolvedFiles.isNotEmpty() || wasResolveAutomaticallyPressedOnce,
+                         showResolvedGroup = resolvedFiles.isNotEmpty() || state.autoResolve.hasStarted,
                          groupByDirectory = groupByDirectory)
   }
 
@@ -376,17 +402,17 @@ internal class MultipleFileMergePanel(
     TableUtil.scrollSelectionToVisible(table)
   }
 
-  private fun toggleGroupByDirectory(state: Boolean) {
-    if (groupByDirectory == state) return
-    groupByDirectory = state
-    rebuildTree(createTreeStructure(dialogModel.state.value), OnGroupingChangeTreeStateStrategy())
+  private fun toggleGroupByDirectory(isGrouped: Boolean) {
+    if (groupByDirectory == isGrouped) return
+    groupByDirectory = isGrouped
+    rebuildTree(createTreeStructure(state.value), OnGroupingChangeTreeStateStrategy())
   }
 
   /**
    * Returns false when the user keeps the dialog open. The dialog calls it for each close by Close, Esc, or the window close button.
    */
   fun confirmClose(): Boolean {
-    return !dialogModel.state.value.hasPartiallyResolvedFiles ||
+    return !state.value.hasPartiallyResolvedFiles ||
            MessageDialogBuilder.yesNo(VcsBundle.message("multiple.file.iterative.merge.close.confirmation.title"),
                                       VcsBundle.message("multiple.file.iterative.merge.close.confirmation.message"))
              .yesText(VcsBundle.message("multiple.file.iterative.merge.close.confirmation.yes"))
@@ -404,7 +430,7 @@ internal class MultipleFileMergePanel(
 
         override fun update(e: AnActionEvent) {
           super.update(e)
-          val selection = dialogModel.state.value.getSelectionState(selectedFiles)
+          val selection = state.value.getSelectionState(selectedFiles)
           e.presentation.isEnabled = !selection.unacceptableFileSelected && !selection.resolvedFilesSelected
         }
 
@@ -417,7 +443,7 @@ internal class MultipleFileMergePanel(
 
         override fun update(e: AnActionEvent) {
           super.update(e)
-          val selection = dialogModel.state.value.getSelectionState(selectedFiles)
+          val selection = state.value.getSelectionState(selectedFiles)
           e.presentation.isEnabled = !selection.unacceptableFileSelected && !selection.resolvedFilesSelected
         }
 
@@ -437,24 +463,23 @@ internal class MultipleFileMergePanel(
             .ask(project)
           if (confirmed) {
             val selected = selectedFiles
-            val state = dialogModel.state.value
-            val anyResolved = selected.any { state[it]?.isResolved == true }
-            val anyUnresolved = selected.any { state[it]?.isResolved != true }
+            val current = state.value
+            val anyResolved = selected.any { current[it]?.isResolved == true }
+            val anyUnresolved = selected.any { current[it]?.isResolved != true }
             val usedOn = when {
               anyResolved && anyUnresolved -> RevertUsedOn.BOTH
               anyResolved -> RevertUsedOn.RESOLVED
               else -> RevertUsedOn.UNRESOLVED
             }
             MergeStatisticsCollector.logRevertUsedOnTable(project, selected.size, usedOn)
-            clearAutoResolveStatus()
-            dialogModel.revertResolution(selected)
-            isResolveAutomaticallyPressed = false
+            hideAutoResolveStatus()
+            revertResolution(selected)
           }
         }
 
         override fun update(e: AnActionEvent) {
           super.update(e)
-          e.presentation.isEnabled = dialogModel.state.value.getSelectionState(selectedFiles).onlyRevertableFilesSelected
+          e.presentation.isEnabled = state.value.getSelectionState(selectedFiles).onlyRevertableFilesSelected
         }
 
         override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.EDT
@@ -468,93 +493,24 @@ internal class MultipleFileMergePanel(
    * A selected file that cannot be merged by its content opens nothing.
    */
   private fun openSelectionInMergeViewer(from: FileOpenedFrom) {
-    if (dialogModel.state.value.getSelectionState(selectedFiles).unmergeableFileSelected) return
-    clearAutoResolveStatus()
+    if (state.value.getSelectionState(selectedFiles).unmergeableFileSelected) return
+    hideAutoResolveStatus()
     showMergeDialog(selectedFiles, from)
   }
 
-  private fun clearAutoResolveStatus() {
-    resolveStatusLabel.text = ""
+  private fun hideAutoResolveStatus() {
+    isAutoResolveStatusHidden = true
+    render(state.value)
   }
 
   private fun onResolveAutomaticallyClick() {
-    wasResolveAutomaticallyPressedOnce = true
-    isResolveAutomaticallyPressed = true
-    isResolvingConflicts = true
-    clearAutoResolveStatus()
-    render(dialogModel.state.value)
-
-    val resolvedBeforePerFile = dialogModel.files.associateWith { dialogModel.getResolvedChangeCount(it) }
-    val resolvedConflictsBeforePerFile = dialogModel.files.associateWith { dialogModel.getResolvedConflictCount(it) }
-    val resolvedBefore = resolvedBeforePerFile.values.sum()
-    try {
-      resolveAutomatically()
-      // Select the first file again, as the files moved between the groups
-      rebuildTree(createTreeStructure(dialogModel.state.value), SetDefaultTreeStateStrategy())
-    }
-    catch (e: ProcessCanceledException) {
-      isResolveAutomaticallyPressed = false
-      throw e
-    }
-    finally {
-      isResolvingConflicts = false
-
-      // Report the Magic Wand's effect per file so the distribution of outcomes can be counted,
-      // plus one session event carrying the best result of this button press.
-      var bestOfPress: MagicWandResult? = null
-      for (file in dialogModel.files) {
-        val fileResult = computeMagicWandResult(
-          resolvedByAutoResolve = dialogModel.getResolvedChangeCount(file) - (resolvedBeforePerFile[file] ?: 0),
-          unresolvedAfter = dialogModel.getUnresolvedChangeCount(file),
-          newlyResolvedConflicts = dialogModel.getResolvedConflictCount(file) - (resolvedConflictsBeforePerFile[file] ?: 0),
-        )
-        MergeStatisticsCollector.logMagicWandPressed(project, fileResult)
-        bestOfPress = bestMagicWandResultOf(bestOfPress, fileResult)
-      }
-      bestOfPress?.let { MergeStatisticsCollector.logMagicWandSession(project, it) }
-
-      val resolvedByAutoResolve = countResolvedChanges() - resolvedBefore
-      val totalUnresolved = countUnresolvedChanges()
-      val filesWithUnresolved = dialogModel.files.count { dialogModel.getUnresolvedChangeCount(it) > 0 }
-
-      resolveStatusLabel.text = when {
-        resolvedByAutoResolve == 0 -> VcsBundle.message("multiple.file.iterative.merge.status.none.resolved")
-        totalUnresolved == 0 -> VcsBundle.message("multiple.file.iterative.merge.status.all.resolved")
-        else -> VcsBundle.message("multiple.file.iterative.merge.status.partially.resolved",
-                                  resolvedByAutoResolve,
-                                  totalUnresolved,
-                                  filesWithUnresolved)
-      }
-      render(dialogModel.state.value)
-    }
+    isAutoResolveStatusHidden = false
+    resolveAutomatically()
+    // Select the first file again, as the files moved between the groups
+    rebuildTree(createTreeStructure(state.value), SetDefaultTreeStateStrategy())
+    render(state.value)
   }
-
-  private fun countResolvedChanges(): Int = dialogModel.files.sumOf { dialogModel.getResolvedChangeCount(it) }
-
-  private fun countUnresolvedChanges(): Int = dialogModel.files.sumOf { dialogModel.getUnresolvedChangeCount(it) }
 }
-
-/**
- * Classifies the Magic Wand's effect on a single file, from best to worst outcome:
- * the file is now fully resolved > a real (two-side) conflict was partially resolved >
- * only non-conflicting one-side changes were applied > nothing changed.
- */
-@VisibleForTesting
-internal fun computeMagicWandResult(
-  resolvedByAutoResolve: Int,
-  unresolvedAfter: Int,
-  newlyResolvedConflicts: Int,
-): MagicWandResult = when {
-  resolvedByAutoResolve <= 0 -> MagicWandResult.NO_EFFECT
-  unresolvedAfter == 0 -> MagicWandResult.FULLY_RESOLVED
-  newlyResolvedConflicts > 0 -> MagicWandResult.PARTIALLY_RESOLVED
-  else -> MagicWandResult.ONLY_SIDES_APPLIED
-}
-
-/** Picks the better (lower-ordinal) of two results; enum is declared best-to-worst. */
-@VisibleForTesting
-internal fun bestMagicWandResultOf(current: MagicWandResult?, candidate: MagicWandResult): MagicWandResult =
-  if (current == null || candidate.ordinal < current.ordinal) candidate else current
 
 /**
  * The files and the groups of the tree of the table. The panel builds the tree again only when they change.
@@ -565,6 +521,13 @@ private data class TreeStructure(
   val showResolvedGroup: Boolean,
   val groupByDirectory: Boolean,
 )
+
+private fun AutoResolveState.Finished.getStatusText(): @Nls String = when {
+  resolvedChanges == 0 -> VcsBundle.message("multiple.file.iterative.merge.status.none.resolved")
+  unresolvedChanges == 0 -> VcsBundle.message("multiple.file.iterative.merge.status.all.resolved")
+  else -> VcsBundle.message("multiple.file.iterative.merge.status.partially.resolved", resolvedChanges, unresolvedChanges,
+                            filesWithUnresolvedChanges)
+}
 
 /**
  * What the panel needs to know about the selected files.
@@ -596,6 +559,7 @@ private class ResolveStatusLabel : JPanel(null) {
 
   var text: @Nls String = ""
     set(value) {
+      if (field == value) return
       field = value
       textPane.text = value
       revalidate()

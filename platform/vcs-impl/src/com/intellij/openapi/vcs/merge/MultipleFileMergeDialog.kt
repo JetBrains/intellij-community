@@ -4,7 +4,6 @@ package com.intellij.openapi.vcs.merge
 import com.intellij.CommonBundle
 import com.intellij.configurationStore.StoreReloadManager
 import com.intellij.diff.InvalidDiffRequestException
-import com.intellij.diff.merge.MergeConflictModel
 import com.intellij.diff.merge.MergeResult
 import com.intellij.diff.statistics.FileOpenedFrom
 import com.intellij.diff.statistics.FileOpenedHow
@@ -13,7 +12,6 @@ import com.intellij.diff.statistics.MergeStatisticsCollector
 import com.intellij.diff.statistics.SideAppliedFrom
 import com.intellij.diff.util.Side
 import com.intellij.openapi.application.EDT
-import com.intellij.openapi.application.edtWriteAction
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.diagnostic.getOrHandleException
 import com.intellij.openapi.diff.DiffBundle
@@ -29,8 +27,6 @@ import com.intellij.openapi.vcs.VcsException
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.ide.progress.ModalTaskOwner
 import com.intellij.platform.ide.progress.runWithModalProgressBlocking
-import com.intellij.platform.util.progress.reportSequentialProgress
-import com.intellij.platform.util.progress.withProgressText
 import com.intellij.util.concurrency.annotations.RequiresBlockingContext
 import com.intellij.util.concurrency.annotations.RequiresEdt
 import kotlinx.coroutines.Dispatchers
@@ -56,12 +52,14 @@ open class MultipleFileMergeDialog(
 
   private val mergePanel = MultipleFileMergePanel(
     project = project,
-    dialogModel = model,
+    state = model.state,
+    mergeSession = model.mergeSession,
     mergeDialogCustomizer = mergeDialogCustomizer,
     rootPane = rootPane,
     onClose = ::doCancelAction,
     onAcceptAndFinish = ::acceptAndFinish,
     acceptSideForSelection = ::acceptSideForSelection,
+    revertResolution = model::revertResolution,
     showMergeDialog = ::showMergeDialog,
     resolveAutomatically = ::resolveAutomatically,
   )
@@ -113,25 +111,11 @@ open class MultipleFileMergeDialog(
   private fun resolveAutomatically() {
     // Resolve in the order shown in the table, makes the UX a bit better
     val files = model.getUnresolvedFiles().sortedWith(mergePanel.fileComparator)
-    if (files.isEmpty()) return
-    if (!beforeResolve(files)) return
+    val filesToResolve = if (files.isNotEmpty() && beforeResolve(files)) files else emptyList()
 
     runWithErrorHandling {
-      runWithModalProgressBlocking(getModalTaskOwner(),
-                                   "") {
-        withProgressText(VcsBundle.message("multiple.file.merge.modal.progress.title.resolving.conflicts")) {
-          reportSequentialProgress(files.size) { reporter ->
-            for ([index, file] in files.withIndex()) {
-              reporter.itemStep(VcsBundle.message("multiple.file.merge.modal.progress.resolving.file", index + 1, files.size)) {
-                val mergeModel = model.prepareMergeModel(file) ?: return@itemStep
-
-                edtWriteAction {
-                  mergeModel.resolveAllChangesAutomatically()
-                }
-              }
-            }
-          }
-        }
+      runWithModalProgressBlocking(getModalTaskOwner(), "") {
+        model.resolveSimpleConflicts(filesToResolve)
       }
     }
   }
@@ -148,8 +132,8 @@ open class MultipleFileMergeDialog(
                                    VcsBundle.message("multiple.file.merge.dialog.progress.title.resolving.conflicts")) {
         val acceptance = model.prepareSideAcceptance(files)
         withContext(Dispatchers.EDT) {
-          if (acceptance.models.isNotEmpty() && confirmSideForModels(acceptance.models, side)) {
-            model.acceptSideForModels(side, acceptance.models)
+          if (acceptance.filesWithModel.isNotEmpty() && confirmSideForModels(acceptance.filesWithModel, side)) {
+            model.acceptSideForModels(side, acceptance.filesWithModel)
           }
         }
         acceptSideForFiles(side, acceptance.filesWithoutModel)
@@ -159,16 +143,17 @@ open class MultipleFileMergeDialog(
   }
 
   /**
-   * Returns false when the user keeps the resolved changes of the merge [models]. Asks only when a model has resolved changes.
+   * Returns false when the user keeps the resolved changes of the merge models of the [files]. Asks only when a file has resolved changes.
    */
   @RequiresEdt
-  private fun confirmSideForModels(models: List<MergeConflictModel>, side: Side): Boolean {
-    if (models.none { it.getResolvedChanges().isNotEmpty() }) return true
+  private fun confirmSideForModels(files: List<VirtualFile>, side: Side): Boolean {
+    val state = model.state.value
+    if (files.none { (state[it]?.changes?.resolved ?: 0) > 0 }) return true
     val [yoursLabel, theirsLabel] = mergePanel.yoursAndTheirsLabels
     return MessageDialogBuilder
       .yesNo(VcsBundle.message("multiple.file.iterative.merge.accept.confirmation.title"),
              VcsBundle.message("multiple.file.iterative.merge.accept.confirmation.message",
-                               models.size,
+                               files.size,
                                side.select(yoursLabel, theirsLabel)))
       .yesText(VcsBundle.message("multiple.file.iterative.merge.accept.confirmation.yes"))
       .noText(CommonBundle.getCancelButtonText())

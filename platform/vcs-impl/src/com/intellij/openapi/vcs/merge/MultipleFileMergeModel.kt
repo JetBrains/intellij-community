@@ -8,6 +8,8 @@ import com.intellij.diff.merge.MergeConflictModel
 import com.intellij.diff.merge.MergeRequest
 import com.intellij.diff.merge.MergeResult
 import com.intellij.diff.merge.MergeUtil
+import com.intellij.diff.statistics.MagicWandResult
+import com.intellij.diff.statistics.MergeStatisticsCollector
 import com.intellij.diff.util.DiffUtil
 import com.intellij.diff.util.Side
 import com.intellij.openapi.Disposable
@@ -23,17 +25,23 @@ import com.intellij.openapi.vcs.VcsBundle
 import com.intellij.openapi.vcs.VcsException
 import com.intellij.openapi.vcs.changes.VcsDirtyScopeManager
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.platform.util.progress.reportSequentialProgress
+import com.intellij.platform.util.progress.withProgressText
 import com.intellij.ui.UIBundle
 import com.intellij.util.concurrency.annotations.RequiresBackgroundThread
 import com.intellij.util.concurrency.annotations.RequiresEdt
 import com.intellij.util.concurrency.annotations.RequiresWriteLock
 import com.intellij.vcsUtil.VcsUtil
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.Nls
+import org.jetbrains.annotations.VisibleForTesting
 import java.io.IOException
 import java.util.concurrent.CopyOnWriteArrayList
 
@@ -63,10 +71,19 @@ internal class MultipleFileMergeModel(
    * The snapshot of the conflicts. The model publishes a new one after each operation and each change of a merge model.
    */
   val state: StateFlow<MergeConflictsState>
-    field = MutableStateFlow(MergeConflictsState(files.map { createFileState(it, mergeModel = null) }))
+    field = MutableStateFlow(MergeConflictsState(files.map { file ->
+      ConflictFileState(file = file,
+                        isProcessed = false,
+                        canMerge = mergeSession.canMerge(file),
+                        canAcceptRevision = mergeSession.canAcceptRevision(file),
+                        changes = null)
+    }))
 
   /** The merge models whose changes update [state], by their files. */
   private val observedModels = mutableMapOf<VirtualFile, MergeConflictModel>()
+
+  /** True while an operation of this model changes the merge models. The operation publishes their changes once at its end. */
+  private var isChangingModels = false
 
   @RequiresEdt
   fun getResolvedFiles(): Set<VirtualFile> = dataHolder.getResolvedFilesAndModels().keys
@@ -74,34 +91,73 @@ internal class MultipleFileMergeModel(
   @RequiresEdt
   fun getUnresolvedFiles(): List<VirtualFile> = unprocessedFiles - getResolvedFiles()
 
-  @RequiresEdt
-  fun getResolvedChangeCount(file: VirtualFile): Int = dataHolder.getMergeConflictModel(file)?.getResolvedChanges()?.size ?: 0
-
-  @RequiresEdt
-  fun getUnresolvedChangeCount(file: VirtualFile): Int = dataHolder.getMergeConflictModel(file)?.getUnresolvedChanges()?.size ?: 0
-
-  @RequiresEdt
-  fun getResolvedConflictCount(file: VirtualFile): Int =
-    dataHolder.getMergeConflictModel(file)?.getResolvedChanges()?.count { it.isConflict } ?: 0
-
   /**
    * Resets the changes of the [files] to the merge base and drops their merge models.
    */
   @RequiresEdt
   fun revertResolution(files: List<VirtualFile>) {
-    dataHolder.removeFiles(files)
-    observedModels.keys.removeAll(files.toSet())
-    refreshState()
+    changeModels(files) {
+      dataHolder.removeFiles(files)
+      observedModels.keys.removeAll(files.toSet())
+    }
+    // Resolve All Simple Conflicts can resolve the reverted changes again
+    state.update { it.copy(autoResolve = it.autoResolve.allowingRunAgain()) }
   }
 
   /**
-   * Accepts the [side] for each change of the merge [models].
+   * Resolves each change of the [files] that has a simple resolution, and publishes the result in [MergeConflictsState.autoResolve].
+   * It publishes the result also for no file, and after an error or a cancellation.
+   */
+  suspend fun resolveSimpleConflicts(files: List<VirtualFile>) {
+    val before = state.updateAndGet { it.copy(autoResolve = AutoResolveState.Running) }
+    try {
+      withProgressText(VcsBundle.message("multiple.file.merge.modal.progress.title.resolving.conflicts")) {
+        reportSequentialProgress(files.size) { reporter ->
+          for ([index, file] in files.withIndex()) {
+            reporter.itemStep(VcsBundle.message("multiple.file.merge.modal.progress.resolving.file", index + 1, files.size)) {
+              val mergeModel = prepareMergeModel(file) ?: return@itemStep
+              edtWriteAction {
+                changeModels(listOf(file)) { mergeModel.resolveAllChangesAutomatically() }
+              }
+            }
+          }
+        }
+      }
+    }
+    finally {
+      // Each step published the changes of its file
+      val after = state.value
+      logAutoResolve(before, after)
+      val isCancelled = !currentCoroutineContext().isActive
+      state.update { it.copy(autoResolve = createFinishedState(before, after, canRunAgain = isCancelled)) }
+    }
+  }
+
+  private fun logAutoResolve(before: MergeConflictsState, after: MergeConflictsState) {
+    // Report the effect on each file, so the distribution of the outcomes can be counted,
+    // and one session event with the best result of this run
+    var bestOfRun: MagicWandResult? = null
+    for (fileAfter in after.files) {
+      val fileBefore = before[fileAfter.file]
+      val fileResult = computeMagicWandResult(
+        resolvedByAutoResolve = fileAfter.resolvedChanges - (fileBefore?.resolvedChanges ?: 0),
+        unresolvedAfter = fileAfter.unresolvedChanges,
+        newlyResolvedConflicts = fileAfter.resolvedConflicts - (fileBefore?.resolvedConflicts ?: 0),
+      )
+      MergeStatisticsCollector.logMagicWandPressed(project, fileResult)
+      bestOfRun = bestMagicWandResultOf(bestOfRun, fileResult)
+    }
+    bestOfRun?.let { MergeStatisticsCollector.logMagicWandSession(project, it) }
+  }
+
+  /**
+   * Accepts the [side] for each change of the merge models of the [files].
    */
   @RequiresEdt
-  fun acceptSideForModels(side: Side, models: List<MergeConflictModel>) {
-    models.forEach { it.acceptRevisionForSide(side) }
-    // The models mark themselves reviewed after their change events
-    refreshState()
+  fun acceptSideForModels(side: Side, files: List<VirtualFile>) {
+    changeModels(files) {
+      files.forEach { dataHolder.getMergeConflictModel(it)?.acceptRevisionForSide(side) }
+    }
   }
 
   /**
@@ -152,9 +208,10 @@ internal class MultipleFileMergeModel(
     val mergeModel = dataHolder.prepareModelIfSupported(file, request) ?: return null
     withContext(Dispatchers.EDT) {
       if (observedModels.put(file, mergeModel) !== mergeModel) {
-        mergeModel.addListener({ refreshState() }, mergeModel)
+        // An operation of this model publishes its changes at its end. Publish here the changes from the merge viewer.
+        mergeModel.addListener({ if (!isChangingModels) publishChanges(listOf(file)) }, mergeModel)
       }
-      refreshState()
+      publishChanges(listOf(file))
     }
     return mergeModel
   }
@@ -164,18 +221,18 @@ internal class MultipleFileMergeModel(
    * supports gets a merge model. A binary file, a file that cannot be merged by its content, and any other file get none.
    */
   suspend fun prepareSideAcceptance(files: List<VirtualFile>): SideAcceptance {
-    val models = mutableListOf<MergeConflictModel>()
+    val filesWithModel = mutableListOf<VirtualFile>()
     val filesWithoutModel = mutableListOf<VirtualFile>()
     for (file in files) {
       val mergeModel = if (mergeProvider.isBinary(file)) null else prepareMergeModel(file)
       if (mergeModel != null) {
-        models.add(mergeModel)
+        filesWithModel.add(file)
       }
       else {
         filesWithoutModel.add(file)
       }
     }
-    return SideAcceptance(models, filesWithoutModel)
+    return SideAcceptance(filesWithModel, filesWithoutModel)
   }
 
   /**
@@ -229,7 +286,7 @@ internal class MultipleFileMergeModel(
     unprocessedFiles.removeAll(files.toSet())
     mergeSession.conflictResolvedForFiles(files, resolution)
     processedFiles.addAll(files)
-    state.update { current -> MergeConflictsState(current.files.map { if (it.file in files) it.copy(isProcessed = true) else it }) }
+    state.update { current -> current.copy(files = current.files.map { if (it.file in files) it.copy(isProcessed = true) else it }) }
 
     VcsDirtyScopeManager.getInstance(project).filesDirty(files, emptyList())
   }
@@ -261,7 +318,7 @@ internal class MultipleFileMergeModel(
         MergeResult.RESOLVED -> null
       }
     }
-    refreshState()
+    publishChanges(listOf(file))
     if (result == MergeResult.CANCEL) return null
 
     // applyResolvedFiles saves and marks an iteratively resolved file
@@ -270,17 +327,34 @@ internal class MultipleFileMergeModel(
     return getSessionResolution(result)
   }
 
+  /**
+   * Runs [change] on the merge models of the [files], and publishes their changes once at its end.
+   * A bulk change of a merge model sends an event for each change, so the listeners skip the events of [change].
+   */
   @RequiresEdt
-  private fun refreshState() {
-    state.value = MergeConflictsState(files.map { createFileState(it, dataHolder.getMergeConflictModel(it)) })
+  private fun <T> changeModels(files: Collection<VirtualFile>, change: () -> T): T {
+    isChangingModels = true
+    try {
+      return change()
+    }
+    finally {
+      isChangingModels = false
+      publishChanges(files)
+    }
   }
 
-  private fun createFileState(file: VirtualFile, mergeModel: MergeConflictModel?): ConflictFileState =
-    ConflictFileState(file = file,
-                      isProcessed = file in processedFiles,
-                      canMerge = mergeSession.canMerge(file),
-                      canAcceptRevision = mergeSession.canAcceptRevision(file),
-                      changes = mergeModel?.let(::createChangesState))
+  /**
+   * Publishes the changes of the merge models of the [files] in [state].
+   */
+  @RequiresEdt
+  private fun publishChanges(files: Collection<VirtualFile>) {
+    val changes = files.associateWith { file -> dataHolder.getMergeConflictModel(file)?.let(::createChangesState) }
+    state.update { current ->
+      current.copy(files = current.files.map { fileState ->
+        if (fileState.file in changes) fileState.copy(changes = changes[fileState.file]) else fileState
+      })
+    }
+  }
 
   /**
    * Opening the three-side viewer replaces the document of each opened file with the merge base. The model saves a document
@@ -306,10 +380,11 @@ internal class MultipleFileMergeModel(
 /**
  * The files of an Accept Yours/Theirs, by the way that accepts their side.
  *
- * @property models the merge models of the text files that the iterative resolution supports. Accept takes the side in each change.
+ * @property filesWithModel the text files that the iterative resolution supports.
+ *   Accept takes the side in each change of their merge models.
  * @property filesWithoutModel the other files. The merge session accepts their side.
  */
-internal class SideAcceptance(val models: List<MergeConflictModel>, val filesWithoutModel: List<VirtualFile>)
+internal class SideAcceptance(val filesWithModel: List<VirtualFile>, val filesWithoutModel: List<VirtualFile>)
 
 internal class MergeRequestBuilder(
   private val project: Project,
@@ -360,12 +435,48 @@ internal class MergeRequestBuilder(
   }
 }
 
+/**
+ * Classifies the Magic Wand's effect on a single file, from best to worst outcome:
+ * the file is now fully resolved > a real (two-side) conflict was partially resolved >
+ * only non-conflicting one-side changes were applied > nothing changed.
+ */
+@VisibleForTesting
+internal fun computeMagicWandResult(
+  resolvedByAutoResolve: Int,
+  unresolvedAfter: Int,
+  newlyResolvedConflicts: Int,
+): MagicWandResult = when {
+  resolvedByAutoResolve <= 0 -> MagicWandResult.NO_EFFECT
+  unresolvedAfter == 0 -> MagicWandResult.FULLY_RESOLVED
+  newlyResolvedConflicts > 0 -> MagicWandResult.PARTIALLY_RESOLVED
+  else -> MagicWandResult.ONLY_SIDES_APPLIED
+}
+
+/** Picks the better (lower-ordinal) of two results; enum is declared best-to-worst. */
+@VisibleForTesting
+internal fun bestMagicWandResultOf(current: MagicWandResult?, candidate: MagicWandResult): MagicWandResult =
+  if (current == null || candidate.ordinal < current.ordinal) candidate else current
+
+private fun createFinishedState(
+  before: MergeConflictsState,
+  after: MergeConflictsState,
+  canRunAgain: Boolean,
+): AutoResolveState.Finished =
+  AutoResolveState.Finished(resolvedChanges = after.files.sumOf { it.resolvedChanges } - before.files.sumOf { it.resolvedChanges },
+                            unresolvedChanges = after.files.sumOf { it.unresolvedChanges },
+                            filesWithUnresolvedChanges = after.files.count { it.unresolvedChanges > 0 },
+                            canRunAgain = canRunAgain)
+
+private val ConflictFileState.resolvedChanges: Int get() = changes?.resolved ?: 0
+private val ConflictFileState.unresolvedChanges: Int get() = changes?.unresolved ?: 0
+private val ConflictFileState.resolvedConflicts: Int get() = changes?.resolvedConflicts ?: 0
+
 private fun createChangesState(mergeModel: MergeConflictModel): MergeChangesState {
   val changes = mergeModel.getAllChanges()
   return MergeChangesState(all = changes.size,
                            resolved = changes.count { it.isResolved },
                            resolvedConflicts = changes.count { it.isResolved && it.isConflict },
-                           autoResolvable = mergeModel.getAutoResolvableChanges().size,
+                           hasAutoResolvableChanges = mergeModel.hasAutoResolvableConflictedChanges(),
                            isReviewed = mergeModel.wasReviewed)
 }
 
