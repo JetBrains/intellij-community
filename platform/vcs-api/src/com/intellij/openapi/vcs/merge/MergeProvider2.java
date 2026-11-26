@@ -18,6 +18,7 @@ public interface MergeProvider2 extends MergeProvider {
    * @param files the list of files to be merged.
    * @return the merge session instance.
    */
+  @Override
   @NotNull
   MergeSession createMergeSession(@NotNull List<VirtualFile> files);
 

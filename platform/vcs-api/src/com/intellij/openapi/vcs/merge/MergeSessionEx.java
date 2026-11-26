@@ -28,5 +28,6 @@ public interface MergeSessionEx extends MergeSession {
    * @param resolution the used resolution.
    * @see #conflictResolvedForFile
    */
+  @Override
   void conflictResolvedForFiles(@NotNull List<? extends VirtualFile> files, @NotNull Resolution resolution);
 }

@@ -93,7 +93,7 @@ open class MultipleFileMergeDialog(
   private val mergeDialogCustomizer: MergeDialogCustomizer,
 ) : DialogWrapper(project) {
   private val unresolvedFiles = files.toMutableList()
-  private val mergeSession = (mergeProvider as? MergeProvider2)?.createMergeSession(files)
+  private val mergeSession = mergeProvider.createMergeSession(files)
   val processedFiles: List<VirtualFile>
     field = mutableListOf()
   private val columns = CustomColumns.createColumns(mergeDialogCustomizer, mergeSession)
@@ -171,8 +171,9 @@ open class MultipleFileMergeDialog(
 
   private fun updateButtonState() {
     val selectedFiles = table.selectedFiles
-    val haveUnmergeableFiles = selectedFiles.any { mergeSession?.canMerge(it) == false }
-    val haveUnacceptableFiles = selectedFiles.any { mergeSession != null && mergeSession !is MergeSessionEx && !mergeSession.canMerge(it) }
+    val haveUnmergeableFiles = selectedFiles.any { !mergeSession.canMerge(it) }
+    // A MergeSessionEx accepts a side with a VCS command, so the file needs no merge by content
+    val haveUnacceptableFiles = haveUnmergeableFiles && mergeSession !is MergeSessionEx
 
     mergeFlowDelegate.onTreeChanged(selectedFiles,
                                     processedFiles = processedFiles,
@@ -393,19 +394,7 @@ open class MultipleFileMergeDialog(
   @RequiresBackgroundThread(generateAssertion = false /* IJPL-115548 */)
   private fun markFilesProcessed(files: List<VirtualFile>, resolution: MergeSession.Resolution) {
     unresolvedFiles.removeAll(files)
-    if (mergeSession is MergeSessionEx) {
-      mergeSession.conflictResolvedForFiles(files, resolution)
-    }
-    else if (mergeSession != null) {
-      files.forEach {
-        mergeSession.conflictResolvedForFile(it, resolution)
-      }
-    }
-    else {
-      files.forEach {
-        mergeProvider.conflictResolvedForFile(it)
-      }
-    }
+    mergeSession.conflictResolvedForFiles(files, resolution)
     processedFiles.addAll(files)
 
     VcsDirtyScopeManager.getInstance(project).filesDirty(files, emptyList())
@@ -678,7 +667,7 @@ private val TreeTable.selectedFiles: List<VirtualFile>
   get() = VcsTreeModelData.selected(tree).userObjects(VirtualFile::class.java)
 
 private object CustomColumns {
-  fun createColumns(customizer: MergeDialogCustomizer, session: MergeSession?): Array<ColumnInfo<*, *>> {
+  fun createColumns(customizer: MergeDialogCustomizer, session: MergeSession): Array<ColumnInfo<*, *>> {
     val columns = ArrayList<ColumnInfo<*, *>>()
 
     columns.add(object : ColumnInfo<DefaultMutableTreeNode, Any>("") {
@@ -686,16 +675,14 @@ private object CustomColumns {
       override fun getColumnClass(): Class<*> = TreeTableModel::class.java
     })
 
-    val mergeInfoColumns = session?.mergeInfoColumns
-    if (mergeInfoColumns != null) {
-      var customColumnNames = customizer.getColumnNames()
-      if (customColumnNames != null && customColumnNames.size != mergeInfoColumns.size) {
-        LOG.error("Custom column names ($customColumnNames) don't match default columns (${mergeInfoColumns.contentToString()})")
-        customColumnNames = null
-      }
-      mergeInfoColumns.mapIndexedTo(columns) { index, columnInfo ->
-        ColumnInfoAdapter(columnInfo, customColumnNames?.get(index) ?: columnInfo.name)
-      }
+    val mergeInfoColumns = session.mergeInfoColumns
+    var customColumnNames = customizer.getColumnNames()
+    if (customColumnNames != null && customColumnNames.size != mergeInfoColumns.size) {
+      LOG.error("Custom column names ($customColumnNames) don't match default columns (${mergeInfoColumns.contentToString()})")
+      customColumnNames = null
+    }
+    mergeInfoColumns.mapIndexedTo(columns) { index, columnInfo ->
+      ColumnInfoAdapter(columnInfo, customColumnNames?.get(index) ?: columnInfo.name)
     }
     return columns.toTypedArray()
   }

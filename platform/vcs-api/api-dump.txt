@@ -1593,6 +1593,7 @@ f:com.intellij.openapi.vcs.merge.MergeDialogCustomizer$DiffEditorTitleCustomizer
 com.intellij.openapi.vcs.merge.MergeProvider
 - a:conflictResolvedForFile(com.intellij.openapi.vfs.VirtualFile):V
 - createDefaultMergeDialogCustomizer():com.intellij.openapi.vcs.merge.MergeDialogCustomizer
+- createMergeSession(java.util.List):com.intellij.openapi.vcs.merge.MergeSession
 - a:isBinary(com.intellij.openapi.vfs.VirtualFile):Z
 - a:loadRevisions(com.intellij.openapi.vfs.VirtualFile):com.intellij.openapi.vcs.merge.MergeData
 com.intellij.openapi.vcs.merge.MergeProvider2
@@ -1601,6 +1602,7 @@ com.intellij.openapi.vcs.merge.MergeProvider2
 com.intellij.openapi.vcs.merge.MergeSession
 - a:canMerge(com.intellij.openapi.vfs.VirtualFile):Z
 - a:conflictResolvedForFile(com.intellij.openapi.vfs.VirtualFile,com.intellij.openapi.vcs.merge.MergeSession$Resolution):V
+- conflictResolvedForFiles(java.util.List,com.intellij.openapi.vcs.merge.MergeSession$Resolution):V
 - a:getMergeInfoColumns():com.intellij.util.ui.ColumnInfo[]
 e:com.intellij.openapi.vcs.merge.MergeSession$Resolution
 - java.lang.Enum

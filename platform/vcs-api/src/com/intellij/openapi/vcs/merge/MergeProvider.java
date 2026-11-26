@@ -3,8 +3,10 @@ package com.intellij.openapi.vcs.merge;
 
 import com.intellij.openapi.vcs.VcsException;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.util.ui.ColumnInfo;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.List;
 
 public interface MergeProvider {
   @NotNull
@@ -22,5 +24,32 @@ public interface MergeProvider {
    */
   default MergeDialogCustomizer createDefaultMergeDialogCustomizer() {
     return new MergeDialogCustomizer();
+  }
+
+  /**
+   * Starts a multiple file merge operation for the given files.
+   * The default session shows no additional columns, lets the user merge each file,
+   * and passes each resolution to {@link #conflictResolvedForFile}.
+   *
+   * @see MergeProvider2
+   */
+  default @NotNull MergeSession createMergeSession(@NotNull List<VirtualFile> files) {
+    MergeProvider provider = this;
+    return new MergeSession() {
+      @Override
+      public ColumnInfo @NotNull [] getMergeInfoColumns() {
+        return ColumnInfo.EMPTY_ARRAY;
+      }
+
+      @Override
+      public boolean canMerge(@NotNull VirtualFile file) {
+        return true;
+      }
+
+      @Override
+      public void conflictResolvedForFile(@NotNull VirtualFile file, @NotNull Resolution resolution) {
+        provider.conflictResolvedForFile(file);
+      }
+    };
   }
 }
