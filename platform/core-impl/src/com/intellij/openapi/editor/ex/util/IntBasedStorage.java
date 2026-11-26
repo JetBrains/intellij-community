@@ -24,11 +24,12 @@ public class IntBasedStorage extends IntArrayDataStorage {
 
   @Override
   public int packData(@NotNull IElementType tokenType, int state, boolean isRestartableState) {
-    if (tokenType.getIndex() < 0) {
+    int index = tokenType.getRegistryIndex();
+    if (index < 0) {
       LOG.error(new IllegalArgumentException(
         "Token type " + tokenType + " is not registered and cannot be used in a lexer editor highlighter."));
     }
-    return ((state & 0xFFFF) << 16) | (tokenType.getIndex() & 0xffff);
+    return ((state & 0xFFFF) << 16) | (index & 0xFFFF);
   }
 
   @Override
@@ -38,7 +39,7 @@ public class IntBasedStorage extends IntArrayDataStorage {
 
   @Override
   public @NotNull IElementType unpackTokenFromData(int data) {
-    return IElementType.find((short)(data & 0xffff));
+    return IElementType.find(data & 0xFFFF);
   }
 
   /**

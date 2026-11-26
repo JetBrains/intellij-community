@@ -60,8 +60,8 @@ public class ShortBasedStorage implements DataStorage {
 
   @Override
   public int packData(@NotNull IElementType tokenType, int state, boolean isRestartableState) {
-    final short idx = tokenType.getIndex();
-    if (tokenType.getIndex() < 0) {
+    final short idx = (short)tokenType.getRegistryIndex();
+    if (idx < 0) {
       LOG.error(new IllegalArgumentException(
         "Token type " + tokenType + " is not registered and cannot be used in a lexer editor highlighter."));
     }
@@ -75,7 +75,7 @@ public class ShortBasedStorage implements DataStorage {
 
   @Override
   public @NotNull IElementType unpackTokenFromData(int data) {
-    return IElementType.find((short)Math.abs(data));
+    return IElementType.find(Math.abs(data));
   }
 
   /**

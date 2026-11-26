@@ -37,7 +37,7 @@ final class TokenTypeTable<T> {
    */
   @SuppressWarnings("unchecked")
   @Nullable T get(IElementType tokenType) {
-    int index = tokenType.getIndex();
+    int index = tokenType.getRegistryIndex();
     if (index < 0) {
       return (T)valuesOfTypesWithoutIndex.get(tokenType);
     }
@@ -46,7 +46,7 @@ final class TokenTypeTable<T> {
 
   /**
    * Returns the value of the token type with {@code index}, or {@code null} when the table has no value for it.
-   * The {@code index} is not negative, see {@link IElementType#getIndex()}.
+   * The {@code index} is not negative, see {@link IElementType#getRegistryIndex()}.
    */
   @SuppressWarnings("unchecked")
   @Nullable T getByIndex(int index) {
@@ -61,7 +61,7 @@ final class TokenTypeTable<T> {
    * Returns a table with the values of this table and {@code value} for {@code tokenType}.
    */
   TokenTypeTable<T> with(IElementType tokenType, T value) {
-    int index = tokenType.getIndex();
+    int index = tokenType.getRegistryIndex();
     if (index < 0) {
       valuesOfTypesWithoutIndex.put(tokenType, value);
       return this;
