@@ -59,13 +59,16 @@ import org.jetbrains.plugins.terminal.session.impl.TerminalCloseEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalCommandFinishedEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalCommandStartedEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalContentUpdatedEvent
+import org.jetbrains.plugins.terminal.session.impl.TerminalInitialStateEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalOutputEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalPromptFinishedEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalSession
 import org.jetbrains.plugins.terminal.session.impl.TerminalSessionTerminatedEvent
+import org.jetbrains.plugins.terminal.session.impl.TerminalStateChangedEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalWriteBytesEvent
 import org.jetbrains.plugins.terminal.session.impl.dto.CellPixelSizeDto
 import org.jetbrains.plugins.terminal.session.impl.dto.TerminalGridGeometryDto
+import org.jetbrains.plugins.terminal.session.impl.dto.TerminalStateDto
 import org.jetbrains.plugins.terminal.startup.TerminalProcessType
 import org.junit.jupiter.api.Assumptions
 import org.junit.jupiter.api.Test
@@ -96,20 +99,7 @@ internal class TerminalPersistentSessionStartTest {
 
   @Test
   fun `a new session with a real shell gets the first prompt, runs a command, and Ctrl+C discards the typed text`() = runTest(60.seconds) {
-    val shellPath = TerminalSessionTestUtil.getShellPaths().firstOrNull {
-      LocalShellIntegrationInjector.supportsBlocksShellIntegration(PathUtil.getFileName(it.toString()), LocalEelDescriptor)
-    }
-    Assumptions.assumeTrue(shellPath != null, "No shell with command blocks")
-    val shellCommand = TerminalSessionTestUtil.createShellCommand(shellPath.toString())
-    TerminalSessionTestUtil.assumeCommandBlockShellIntegration(shellCommand)
-    TerminalTestUtil.setTerminalEngineForTest(TerminalEngine.REWORKED, scope.asDisposable())
-    val options = startupOptions(newId())
-      .shellCommand(shellCommand)
-      .envVariables(mapOf("DISABLE_AUTO_UPDATE" to "true", "HISTFILE" to "/dev/null"))
-      .processType(TerminalProcessType.SHELL)
-      .build()
-
-    val started = start(options)
+    val started = start(shellOptions(newId()))
 
     // The first attach gets all output since the start of the process, also the shell integration sequences of the first prompt.
     started.collector.awaitEvent<TerminalPromptFinishedEvent>()
@@ -192,6 +182,21 @@ internal class TerminalPersistentSessionStartTest {
   }
 
   // ---- the restore ----
+
+  @Test
+  fun `a start with the id of a running shell restores its shell integration`() = runTest(60.seconds) {
+    val options = shellOptions(newId())
+    val first = start(options)
+    first.collector.awaitEvent<TerminalPromptFinishedEvent>()
+    first.detach()
+
+    val second = start(options)
+    second.write("pwd\r")
+
+    assertThat(second.collector.awaitEvent<TerminalCommandFinishedEvent>().command).isEqualTo("pwd")
+    // Without the restore, the session never gets `initialized`, because the shell sent it before the snapshot.
+    assertThat(second.collector.lastState().isShellIntegrationEnabled).isTrue()
+  }
 
   @Test
   fun `a start with the id of a running session restores the screens of the process`() = runTest {
@@ -464,6 +469,22 @@ internal class TerminalPersistentSessionStartTest {
     /** Starts a session with the id of a running session. The start attaches to it, so the command of the options does not run. */
     suspend fun attach(id: TerminalPersistentSessionId): StartedSession = startLoopback(id)
 
+    /** The options of a real shell with command blocks. Skips the test when no such shell is available. */
+    fun shellOptions(id: TerminalPersistentSessionId): ShellStartupOptions {
+      val shellPath = TerminalSessionTestUtil.getShellPaths().firstOrNull {
+        LocalShellIntegrationInjector.supportsBlocksShellIntegration(PathUtil.getFileName(it.toString()), LocalEelDescriptor)
+      }
+      Assumptions.assumeTrue(shellPath != null, "No shell with command blocks")
+      val shellCommand = TerminalSessionTestUtil.createShellCommand(shellPath.toString())
+      TerminalSessionTestUtil.assumeCommandBlockShellIntegration(shellCommand)
+      TerminalTestUtil.setTerminalEngineForTest(TerminalEngine.REWORKED, scope.asDisposable())
+      return startupOptions(id)
+        .shellCommand(shellCommand)
+        .envVariables(mapOf("DISABLE_AUTO_UPDATE" to "true", "HISTFILE" to "/dev/null"))
+        .processType(TerminalProcessType.SHELL)
+        .build()
+    }
+
     suspend fun endAll() {
       for (started in sessions) {
         managerApi().terminateSession(project.projectId(), started.id)
@@ -536,6 +557,12 @@ private fun newId(): TerminalPersistentSessionId = TerminalPersistentSessionId(U
 private suspend fun managerApi(): TerminalPersistentSessionsManagerApi = TerminalPersistentSessionsManagerApi.getInstance()
 
 private fun csi(body: String): String = "$ESC[$body"
+
+/** The last state of the session in the collected events. A late subscriber gets it in the initial state. */
+private fun TerminalOutputEventCollector.lastState(): TerminalStateDto {
+  val states = eventsSince(0).mapNotNull { (it as? TerminalStateChangedEvent)?.state ?: (it as? TerminalInitialStateEvent)?.sessionState }
+  return states.lastOrNull() ?: fail("No state of the session")
+}
 
 /** Waits until [text] gives [expected]. On a timeout, the assertion shows the last text. */
 private suspend fun TerminalOutputEventCollector.awaitText(expected: String, text: TerminalOutputEventCollector.() -> String) {

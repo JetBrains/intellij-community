@@ -113,7 +113,7 @@ internal class TerminalPersistentProcessConnector(
                 LOG.debug { "Sending the size ${currentGeometry.gridSize} to the persistent session $id after the snapshot" }
                 input.trySend(TerminalPersistentSessionInputEvent.Resize(currentGeometry))
               }
-              emit(TerminalProcessOutput.Snapshot(event.bytes.bytes))
+              emit(TerminalProcessOutput.Snapshot(event.bytes.bytes, event.shellIntegration))
             }
             is TerminalPersistentSessionOutputEvent.Output -> emit(TerminalProcessOutput.Text(event.text))
             is TerminalPersistentSessionOutputEvent.Exited -> {

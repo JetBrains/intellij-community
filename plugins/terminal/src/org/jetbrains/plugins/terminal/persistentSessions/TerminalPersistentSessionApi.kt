@@ -72,9 +72,12 @@ data class TerminalPersistentAttachOptions(
 @ApiStatus.Internal
 @Serializable
 sealed interface TerminalPersistentSessionOutputEvent {
-  /** The whole state of the emulator of the session, from `TerminalEmulator.encodeSnapshot`. One item, with no chunks. */
+  /**
+   * The whole state of the emulator of the session, from `TerminalEmulator.encodeSnapshot`, and the shell integration state at the same
+   * point. One item, with no chunks.
+   */
   @Serializable
-  data class Snapshot(val bytes: Blob) : TerminalPersistentSessionOutputEvent
+  data class Snapshot(val bytes: Blob, val shellIntegration: TerminalShellIntegrationState) : TerminalPersistentSessionOutputEvent
 
   @Serializable
   data class Output(val text: String) : TerminalPersistentSessionOutputEvent
@@ -83,6 +86,25 @@ sealed interface TerminalPersistentSessionOutputEvent {
   @Serializable
   data class Exited(val exitCode: Int?) : TerminalPersistentSessionOutputEvent
 }
+
+/**
+ * The OSC 1341 commands that set the shell integration state, as the emulator of a persistent session got them. A snapshot carries no
+ * shell integration state, so the client applies these commands after the snapshot. Each command is a list of the arguments after
+ * `1341`, as `TerminalCustomCommandListener` gets them.
+ */
+@ApiStatus.Internal
+@Serializable
+data class TerminalShellIntegrationState(
+  /** The last `initialized` command. Null when the shell integration did not start. */
+  val initialized: List<String>? = null,
+  val aliasesReceived: List<String>? = null,
+  /**
+   * The commands of the current command block, in their order: `prompt_started`, `prompt_finished` and `command_started`.
+   * Empty before the first prompt and after `command_finished`.
+   */
+  val currentBlock: List<List<String>> = emptyList(),
+  val lastCommandFinished: List<String>? = null,
+)
 
 @ApiStatus.Internal
 @Serializable

@@ -16,6 +16,10 @@ import com.intellij.terminal.frontend.session.ghostty.GhosttyTerminalSession
 import com.intellij.terminal.tests.reworked.util.TerminalOutputEventCollector
 import com.intellij.terminal.tests.reworked.util.awaitEvent
 import com.intellij.terminal.tests.reworked.util.awaitEventAfter
+import com.intellij.terminal.tests.reworked.util.commandFinishedOsc
+import com.intellij.terminal.tests.reworked.util.commandStartedOsc
+import com.intellij.terminal.tests.reworked.util.indexOfEvent
+import com.intellij.terminal.tests.reworked.util.promptFinishedOsc
 import com.intellij.terminal.tests.reworked.util.promptStartedOsc
 import com.intellij.terminal.tests.reworked.util.shellIntegrationInitializedOsc
 import com.intellij.testFramework.common.timeoutRunBlocking
@@ -32,13 +36,19 @@ import org.jetbrains.plugins.terminal.JBTerminalSystemSettingsProvider
 import org.jetbrains.plugins.terminal.TerminalProcessConnector
 import org.jetbrains.plugins.terminal.TerminalProcessInfo
 import org.jetbrains.plugins.terminal.TerminalProcessOutput
+import org.jetbrains.plugins.terminal.block.reworked.TerminalShellIntegrationEventsListener
+import org.jetbrains.plugins.terminal.persistentSessions.TerminalShellIntegrationState
 import org.jetbrains.plugins.terminal.session.TerminalGridSize
 import org.jetbrains.plugins.terminal.session.impl.TerminalClearBufferEvent
+import org.jetbrains.plugins.terminal.session.impl.TerminalCommandFinishedEvent
+import org.jetbrains.plugins.terminal.session.impl.TerminalCommandStartedEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalContentUpdatedEvent
+import org.jetbrains.plugins.terminal.session.impl.TerminalPromptFinishedEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalPromptStartedEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalResizeEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalSetColorSchemeEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalSetDefaultCursorShapeEvent
+import org.jetbrains.plugins.terminal.session.impl.TerminalShellIntegrationEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalStateChangedEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalWriteBytesEvent
 import org.jetbrains.plugins.terminal.session.impl.dto.CellPixelSizeDto
@@ -47,6 +57,7 @@ import org.jetbrains.plugins.terminal.session.impl.dto.TerminalColorSchemeDto
 import org.jetbrains.plugins.terminal.session.impl.dto.TerminalGridGeometryDto
 import org.jetbrains.plugins.terminal.session.impl.dto.TerminalRgbColorDto
 import org.junit.jupiter.api.Test
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
@@ -109,11 +120,88 @@ internal class GhosttyTerminalSessionSnapshotTest {
   @Test
   fun `a snapshot that fails to decode keeps the previous emulator`() = runSnapshotTest { _, connector, collector ->
     connector.send(TerminalProcessOutput.Text("before"))
-    connector.send(TerminalProcessOutput.Snapshot(byteArrayOf(1, 2, 3)))
+    connector.send(TerminalProcessOutput.Snapshot(byteArrayOf(1, 2, 3), TerminalShellIntegrationState()))
     connector.send(TerminalProcessOutput.Text("\r\nafter"))
 
     collector.awaitEvent<TerminalContentUpdatedEvent> { it.text.contains("after") }
     assertThat(collector.documentText()).isEqualTo("before\nafter")
+  }
+
+  // ---- the shell integration ----
+
+  @Test
+  fun `a snapshot into a new session restores the shell integration, and the current block starts at the cursor`() =
+    runSnapshotTest { _, connector, collector ->
+      connector.send(snapshotOf("out\r\n$ ", TerminalShellIntegrationState(
+        initialized = listOf("initialized", "current_directory=2f77"),
+        currentBlock = listOf(listOf("prompt_started"), listOf("prompt_finished")),
+      )))
+
+      collector.awaitEvent<TerminalPromptFinishedEvent>()
+      val promptStarted = collector.indexOfEvent<TerminalPromptStartedEvent>()
+      assertThat(collector.stateBefore(promptStarted).cursorOffset).isEqualTo("out\n$ ".length)
+      // The frontend creates the shell integration from the state, so the state must come before the prompt.
+      assertThat(collector.indexOfEvent<TerminalStateChangedEvent> { it.state.isShellIntegrationEnabled }).isLessThan(promptStarted)
+
+      connector.send(TerminalProcessOutput.Text("ls\r\n" + commandStartedOsc("ls") + commandFinishedOsc(0, "/w")))
+      assertThat(collector.awaitEvent<TerminalCommandFinishedEvent>()).isEqualTo(TerminalCommandFinishedEvent("ls", 0, "/w"))
+    }
+
+  @Test
+  fun `the restored shell integration reports the directory of the last command`() {
+    val controller = TerminalShellIntegrationController()
+    val directories = CopyOnWriteArrayList<String?>()
+    controller.addListener(object : TerminalShellIntegrationEventsListener {
+      override fun initialized(currentDirectory: String?, historyPath: String?) {
+        directories += currentDirectory
+      }
+    })
+    runSnapshotTest(controller = controller) { _, connector, collector ->
+      connector.send(snapshotOf("$ ", TerminalShellIntegrationState(
+        initialized = listOf("initialized", "current_directory=2f77"),
+        lastCommandFinished = listOf("command_finished", "exit_code=0", "current_directory=2f772f737562"),
+      )))
+
+      collector.awaitEvent<TerminalStateChangedEvent> { it.state.isShellIntegrationEnabled }
+      assertThat(directories).containsExactly("/w/sub")
+    }
+  }
+
+  @Test
+  fun `a snapshot ends the running command of a live session with the last exit code, and starts the current block`() =
+    runSnapshotTest { _, connector, collector ->
+      connector.send(TerminalProcessOutput.Text(
+        shellIntegrationInitializedOsc("/w") + promptStartedOsc() + promptFinishedOsc() + commandStartedOsc("make")))
+      collector.awaitEvent<TerminalCommandStartedEvent>()
+      val mark = collector.currentEventCount()
+
+      connector.send(snapshotOf("done\r\n$ ", TerminalShellIntegrationState(
+        initialized = listOf("initialized", "current_directory=2f77"),
+        currentBlock = listOf(listOf("prompt_started"), listOf("prompt_finished")),
+        lastCommandFinished = listOf("command_finished", "exit_code=2", "current_directory=2f77"),
+      )))
+
+      collector.awaitEventAfter<TerminalPromptFinishedEvent>(mark)
+      assertThat(collector.eventsSince(mark).filterIsInstance<TerminalShellIntegrationEvent>())
+        .containsExactly(TerminalCommandFinishedEvent("make", 2, "/w"), TerminalPromptStartedEvent, TerminalPromptFinishedEvent)
+    }
+
+  @Test
+  fun `a snapshot keeps the block of a command that still runs`() = runSnapshotTest { _, connector, collector ->
+    connector.send(TerminalProcessOutput.Text(
+      shellIntegrationInitializedOsc("/w") + promptStartedOsc() + promptFinishedOsc() + commandStartedOsc("make")))
+    collector.awaitEvent<TerminalCommandStartedEvent>()
+    val mark = collector.currentEventCount()
+
+    connector.send(snapshotOf("building", TerminalShellIntegrationState(
+      initialized = listOf("initialized", "current_directory=2f77"),
+      currentBlock = listOf(listOf("prompt_started"), listOf("prompt_finished"), listOf("command_started", "command=6d616b65")),
+    )))
+    connector.send(TerminalProcessOutput.Text(commandFinishedOsc(0, "/w")))
+
+    collector.awaitEventAfter<TerminalCommandFinishedEvent>(mark)
+    assertThat(collector.eventsSince(mark).filterIsInstance<TerminalShellIntegrationEvent>())
+      .containsExactly(TerminalCommandFinishedEvent("make", 0, "/w"))
   }
 
   // ---- the configuration of the session ----
@@ -222,6 +310,7 @@ internal class GhosttyTerminalSessionSnapshotTest {
    */
   private fun runSnapshotTest(
     configuration: GhosttyEmulatorConfiguration = sessionConfiguration(),
+    controller: TerminalShellIntegrationController = TerminalShellIntegrationController(),
     test: suspend (session: GhosttyTerminalSession, connector: ScriptedConnector, collector: TerminalOutputEventCollector) -> Unit,
   ): Unit = timeoutRunBlocking(30.seconds) {
     val connector = ScriptedConnector()
@@ -231,7 +320,7 @@ internal class GhosttyTerminalSessionSnapshotTest {
         connector = connector,
         initialConfiguration = configuration,
         initialWorkingDirectory = null,
-        shellIntegrationController = TerminalShellIntegrationController(),
+        shellIntegrationController = controller,
         settings = JBTerminalSystemSettingsProvider(),
         coroutineScope = sessionScope,
       )
@@ -315,12 +404,16 @@ private fun sessionConfiguration(geometry: TerminalGridGeometry = TerminalGridGe
     defaultCursorShape = null,
   )
 
-/** The snapshot of a new emulator with the grid [SIZE], after [setUp] and the VT text [vt]. */
-private fun snapshotOf(vt: String, setUp: TerminalEmulator.() -> Unit = {}): TerminalProcessOutput.Snapshot =
+/** The snapshot of a new emulator with the grid [SIZE], after [setUp] and the VT text [vt], with [shellIntegration]. */
+private fun snapshotOf(
+  vt: String,
+  shellIntegration: TerminalShellIntegrationState = TerminalShellIntegrationState(),
+  setUp: TerminalEmulator.() -> Unit = {},
+): TerminalProcessOutput.Snapshot =
   createTerminalEmulator(TerminalGridGeometry(SIZE)).use { emulator ->
     emulator.setUp()
     emulator.write(vt)
-    TerminalProcessOutput.Snapshot(emulator.encodeSnapshot())
+    TerminalProcessOutput.Snapshot(emulator.encodeSnapshot(), shellIntegration)
   }
 
 private val ANSI_COLORS: List<TerminalRgbColorDto> = List(16) { TerminalRgbColorDto(it, it, it) }
