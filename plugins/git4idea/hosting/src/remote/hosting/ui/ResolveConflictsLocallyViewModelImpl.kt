@@ -3,6 +3,7 @@ package git4idea.remote.hosting.ui
 
 import com.intellij.collaboration.ui.Either
 import com.intellij.collaboration.util.SingleCoroutineLauncher
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.project.Project
 import com.intellij.platform.ide.progress.withBackgroundProgress
 import com.intellij.platform.util.coroutines.childScope
@@ -102,7 +103,7 @@ private class ResolveConflictsLocallyViewModelImpl<Error : Any>(
     }
 
     // Checkout the head branch
-    withContext(Dispatchers.Main) {
+    withContext(Dispatchers.EDT) {
       GitRemoteBranchesUtil.checkoutRemoteBranch(gitRepository, headBranch)
     }
 

@@ -6,6 +6,7 @@ import com.intellij.collaboration.async.withInitial
 import com.intellij.collaboration.auth.AccountManager
 import com.intellij.collaboration.auth.ServerAccount
 import com.intellij.collaboration.util.URIUtil
+import com.intellij.openapi.application.EDT
 import com.intellij.platform.util.coroutines.childScope
 import git4idea.remote.hosting.HostedGitRepositoriesManager
 import git4idea.remote.hosting.HostedGitRemoteMapping
@@ -31,7 +32,7 @@ abstract class RepositoryAndAccountSelectorViewModelBase<M : HostedGitRemoteMapp
   private val onSelected: suspend (M, A) -> Unit
 ) : RepositoryAndAccountSelectorViewModel<M, A> {
 
-  private val cs = parentCs.childScope(Dispatchers.Main)
+  private val cs = parentCs.childScope(Dispatchers.EDT)
 
   final override val repositoriesState: StateFlow<Set<M>> = repositoriesManager.knownRepositoriesState
 

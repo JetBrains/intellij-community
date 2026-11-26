@@ -3,6 +3,7 @@ package git4idea.remote.hosting
 
 import com.intellij.collaboration.messages.CollaborationToolsBundle
 import com.intellij.collaboration.ui.notification.CollaborationToolsNotificationIdsHolder
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.progress.coroutineToIndicator
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vcs.VcsNotifier
@@ -113,7 +114,7 @@ object GitRemoteBranchesUtil {
       val fetchOk = fetchBranch(repository, branch)
       if (!fetchOk) return@withBackgroundProgress
 
-      withContext(Dispatchers.Main) {
+      withContext(Dispatchers.EDT) {
         checkoutRemoteBranch(repository, branch, newLocalBranchPrefix)
       }
     }
@@ -125,7 +126,7 @@ object GitRemoteBranchesUtil {
       val fetchOk = fetchBranch(repository, branch)
       if (!fetchOk) return@withBackgroundProgress
 
-      withContext(Dispatchers.Main) {
+      withContext(Dispatchers.EDT) {
         checkoutRemoteBranch(repository, branch, newLocalBranchPrefix)
       }
     }
@@ -254,7 +255,7 @@ object GitRemoteBranchesUtil {
         }
       }
     }
-    return withContext(Dispatchers.Main) {
+    return withContext(Dispatchers.EDT) {
       fetchResult.showNotificationIfFailed(GitBundle.message("notification.title.fetch.failure"))
     }
   }
@@ -316,7 +317,7 @@ object GitRemoteBranchesUtil {
     branch: GitRemoteBranch,
     targetBranch: GitRemoteBranch?,
   ) {
-    withContext(Dispatchers.Main) {
+    withContext(Dispatchers.EDT) {
       val branchFilter = if (targetBranch != null) {
         VcsLogFilterObject.fromRange(targetBranch.nameForLocalOperations, branch.nameForLocalOperations)
       }
@@ -330,7 +331,7 @@ object GitRemoteBranchesUtil {
   }
 
   private suspend fun notifyRemoteError(project: Project, remote: HostedGitRepositoryRemote) {
-    withContext(Dispatchers.Main) {
+    withContext(Dispatchers.EDT) {
       var failedMessage = CollaborationToolsBundle.message("review.details.action.branch.checkout.failed.remote")
       val httpUrl = remote.httpUrl //NON-NLS
       val sshUrl = remote.sshUrl //NON-NLS
