@@ -1,12 +1,17 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.execution.ui
 
+import com.intellij.execution.ExecutionManager
 import com.intellij.execution.RunManager
 import com.intellij.execution.RunnerAndConfigurationSettings
 import com.intellij.execution.actions.RunConfigurationsComboBoxAction
+import com.intellij.execution.actions.StopAction
 import com.intellij.execution.impl.FakeConfigurationFactory
+import com.intellij.execution.impl.FakeProcessHandler
+import com.intellij.execution.process.ProcessHandler
 import com.intellij.ide.OpenProjectImplOptions
 import com.intellij.ide.impl.OpenProjectTask
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.ActionPlaces
 import com.intellij.openapi.actionSystem.ActionUiKind
@@ -14,12 +19,18 @@ import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.actionSystem.DataContext
+import com.intellij.openapi.actionSystem.ExecutionDataKeys
 import com.intellij.openapi.actionSystem.IdeActions
 import com.intellij.openapi.actionSystem.impl.Utils
 import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.UI
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ProjectManager
 import com.intellij.openapi.project.ex.ProjectManagerEx
+import com.intellij.openapi.util.Disposer
+import com.intellij.openapi.wm.RegisterToolWindowTask
+import com.intellij.openapi.wm.ToolWindowId
+import com.intellij.openapi.wm.ToolWindowManager
 import com.intellij.openapi.wm.ex.WindowManagerEx
 import com.intellij.openapi.wm.impl.IdeFrameGuests
 import com.intellij.testFramework.IndexingTestUtil
@@ -27,19 +38,25 @@ import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.createTestOpenProjectOptions
 import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.tempPathFixture
+import com.intellij.ui.content.ContentFactory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import java.nio.file.Path
+import javax.swing.JPanel
 import kotlin.io.path.createDirectories
 
 /** The current run configuration of a frame with guests, see [FrameRunConfigurations.currentProjectOf]. */
 @TestApplication
 internal class FrameCurrentRunConfigurationTest {
   private val directoryFixture = tempPathFixture()
+
+  @TestDisposable
+  private lateinit var disposable: Disposable
 
   @AfterEach
   fun closeProjects() {
@@ -167,9 +184,69 @@ internal class FrameCurrentRunConfigurationTest {
     assertThat(FrameRunConfigurations.currentConfigurationOf(guest)).isSameAs(ownerApp)
   }
 
+  @Test
+  fun `Stop from the menu and from a shortcut asks the current run project`(): Unit = timeoutRunBlocking {
+    val owner = openOwner("owner")
+    val guest = openGuest("guest", owner)
+    addConfiguration(owner, "owner-app", select = true)
+    val guestApp = addConfiguration(guest, "guest-app", select = false)
+    select(guestApp)
+    activate(owner)
+    val stop = ActionManager.getInstance().getAction(IdeActions.ACTION_STOP_PROGRAM)
+
+    for (place in listOf(ActionPlaces.MAIN_MENU, ActionPlaces.KEYBOARD_SHORTCUT)) {
+      assertThat(StopAction.getProjectToStopIn(eventOf(stop, owner, place))).describedAs("at the place '$place'").isSameAs(guest)
+    }
+    // a run tool window gives its descriptor, and the user stops the process of that tool window
+    val inRunToolWindow = eventOf(stop, owner, descriptor = descriptorOf("owner-app"))
+    assertThat(StopAction.getProjectToStopIn(inRunToolWindow)).isSameAs(owner)
+  }
+
+  @Test
+  fun `Stop in the main menu is enabled for a process of the current run project`(): Unit = timeoutRunBlocking {
+    val owner = openOwner("owner")
+    val guest = openGuest("guest", owner)
+    addConfiguration(owner, "owner-app", select = true)
+    val guestApp = addConfiguration(guest, "guest-app", select = false)
+    select(guestApp)
+    activate(owner)
+    showRunningProcess(guest, "guest-app")
+
+    val stop = ActionManager.getInstance().getAction(IdeActions.ACTION_STOP_PROGRAM)
+    val event = eventOf(stop, owner)
+    withContext(Dispatchers.EDT) { stop.update(event) }
+
+    assertThat(event.presentation.isEnabled).describedAs("the guest has a process, and the owner has none").isTrue()
+    assertThat(event.presentation.text).contains("guest-app")
+  }
+
   private suspend fun select(configuration: RunnerAndConfigurationSettings) {
     val action = RunConfigurationsComboBoxAction.SelectConfigAction(configuration.configuration.project, configuration)
     withContext(Dispatchers.EDT) { action.actionPerformed(eventOf(action, configuration.configuration.project)) }
+  }
+
+  /**
+   * Shows a running process with [name] in the Run tool window of [project].
+   * The test adds the content, because the run content manager shows no content in the unit test mode.
+   */
+  private suspend fun showRunningProcess(project: Project, name: String) {
+    val descriptor = descriptorOf(name, FakeProcessHandler(false))
+    withContext(Dispatchers.EDT) {
+      // the Stop action reads the processes of a project from these services only when they exist
+      ExecutionManager.getInstance(project)
+      RunContentManager.getInstance(project)
+      val content = ContentFactory.getInstance().createContent(JPanel(), name, false)
+      content.putUserData(RunContentDescriptor.DESCRIPTOR_KEY, descriptor)
+      val toolWindowManager = ToolWindowManager.getInstance(project)
+      val runToolWindow = toolWindowManager.getToolWindow(ToolWindowId.RUN)
+                          ?: toolWindowManager.registerToolWindow(RegisterToolWindowTask(id = ToolWindowId.RUN))
+      runToolWindow.contentManager.addContent(content)
+    }
+  }
+
+  /** A run content descriptor with [name]. The test disposable disposes it. */
+  private suspend fun descriptorOf(name: String, process: ProcessHandler? = null): RunContentDescriptor = withContext(Dispatchers.UI) {
+    RunContentDescriptor(null, process, JPanel(), name).also { Disposer.register(disposable, it) }
   }
 
   private fun addConfiguration(project: Project, name: String, select: Boolean): RunnerAndConfigurationSettings {
@@ -186,9 +263,20 @@ internal class FrameCurrentRunConfigurationTest {
     WindowManagerEx.getInstanceEx().setActiveProject(project)
   }
 
-  private fun eventOf(action: AnAction, project: Project): AnActionEvent {
-    val context = DataContext { dataId -> if (CommonDataKeys.PROJECT.`is`(dataId)) project else null }
-    return AnActionEvent.createEvent(action, context, null, ActionPlaces.MAIN_MENU, ActionUiKind.NONE, null)
+  private fun eventOf(
+    action: AnAction,
+    project: Project,
+    place: String = ActionPlaces.MAIN_MENU,
+    descriptor: RunContentDescriptor? = null,
+  ): AnActionEvent {
+    val context = DataContext { dataId ->
+      when {
+        CommonDataKeys.PROJECT.`is`(dataId) -> project
+        ExecutionDataKeys.RUN_CONTENT_DESCRIPTOR.`is`(dataId) -> descriptor
+        else -> null
+      }
+    }
+    return AnActionEvent.createEvent(action, context, null, place, ActionUiKind.NONE, null)
   }
 
   private suspend fun openOwner(name: String): Project {

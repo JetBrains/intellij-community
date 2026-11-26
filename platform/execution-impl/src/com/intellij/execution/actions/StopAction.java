@@ -7,6 +7,7 @@ import com.intellij.execution.KillableProcess;
 import com.intellij.execution.configurations.RunProfile;
 import com.intellij.execution.impl.ExecutionManagerImpl;
 import com.intellij.execution.process.ProcessHandler;
+import com.intellij.execution.ui.FrameRunConfigurations;
 import com.intellij.execution.ui.RunContentDescriptor;
 import com.intellij.execution.ui.RunContentManager;
 import com.intellij.execution.ui.RunToolbarPopupKt;
@@ -76,7 +77,7 @@ public class StopAction extends DumbAwareAction implements ActionRemoteBehaviorS
     String description = getTemplatePresentation().getDescription();
     Presentation presentation = e.getPresentation();
     if (isPlaceGlobal(e)) {
-      List<RunContentDescriptor> stoppableDescriptors = getActiveStoppableDescriptors(e.getProject());
+      List<RunContentDescriptor> stoppableDescriptors = getActiveStoppableDescriptors(getProjectToStopIn(e));
       int stopCount = stoppableDescriptors.size();
       enable = stopCount >= 1;
 
@@ -135,22 +136,24 @@ public class StopAction extends DumbAwareAction implements ActionRemoteBehaviorS
   public void actionPerformed(final @NotNull AnActionEvent e) {
     final DataContext dataContext = e.getDataContext();
     Project project = e.getProject();
-    List<RunContentDescriptor> stoppableDescriptors = getActiveStoppableDescriptors(project);
-    int stopCount = stoppableDescriptors.size();
     if (isPlaceGlobal(e)) {
+      // the popups show in the window of the project of the event, and they list the processes of the run project
+      Project runProject = getProjectToStopIn(e);
+      List<RunContentDescriptor> stoppableDescriptors = getActiveStoppableDescriptors(runProject);
+      int stopCount = stoppableDescriptors.size();
       if (stopCount == 1) {
         ExecutionManagerImpl.stopProcess(stoppableDescriptors.get(0));
         return;
       }
 
-      if (ActionPlaces.NEW_UI_RUN_TOOLBAR.equals(e.getPlace()) && project != null) {
-        JBPopup popup = RunToolbarPopupKt.createStopPopup(dataContext, project);
+      if (ActionPlaces.NEW_UI_RUN_TOOLBAR.equals(e.getPlace()) && project != null && runProject != null) {
+        JBPopup popup = RunToolbarPopupKt.createStopPopup(dataContext, runProject);
         showStopPopup(e, dataContext, project, popup);
         return;
       }
 
       Pair<List<HandlerItem>, HandlerItem>
-        handlerItems = getItemsList(project, stoppableDescriptors, getRecentlyStartedContentDescriptor(dataContext));
+        handlerItems = getItemsList(runProject, stoppableDescriptors, getRecentlyStartedContentDescriptor(dataContext, runProject));
       if (handlerItems == null || handlerItems.first.isEmpty()) {
         return;
       }
@@ -277,6 +280,11 @@ public class StopAction extends DumbAwareAction implements ActionRemoteBehaviorS
   }
 
   static @Nullable RunContentDescriptor getRecentlyStartedContentDescriptor(@NotNull DataContext dataContext) {
+    return getRecentlyStartedContentDescriptor(dataContext, CommonDataKeys.PROJECT.getData(dataContext));
+  }
+
+  private static @Nullable RunContentDescriptor getRecentlyStartedContentDescriptor(@NotNull DataContext dataContext,
+                                                                                    @Nullable Project project) {
     final RunContentDescriptor contentDescriptor = ExecutionDataKeys.RUN_CONTENT_DESCRIPTOR.getData(dataContext);
     if (contentDescriptor != null) {
       // toolwindow case
@@ -284,9 +292,22 @@ public class StopAction extends DumbAwareAction implements ActionRemoteBehaviorS
     }
     else {
       // main menu toolbar
-      final Project project = CommonDataKeys.PROJECT.getData(dataContext);
       return project == null ? null : RunContentManager.getInstance(project).getSelectedContent();
     }
+  }
+
+  /**
+   * The project whose processes the action stops in a global place, for example the main menu or a shortcut.
+   * It is the current run project of the frame, see {@link FrameRunConfigurations#currentProjectOf}.
+   * A context with a run content descriptor gives the project of the event, because the user works in a run tool window of that project.
+   */
+  @ApiStatus.Internal
+  public static @Nullable Project getProjectToStopIn(@NotNull AnActionEvent e) {
+    Project project = e.getProject();
+    if (project == null || project.isDisposed() || e.getData(ExecutionDataKeys.RUN_CONTENT_DESCRIPTOR) != null) {
+      return project;
+    }
+    return FrameRunConfigurations.currentProjectOf(project);
   }
 
   @ApiStatus.Internal
