@@ -540,11 +540,9 @@ class CoroutineUtilTest {
     }
   }
 
-  // If flaky on TC, just ignore and use locally. It would be because of timings
-  // Should take about ~5 seconds due to explicit timeouts
   @Test
   fun `changesFlow fuzzy test`() = runTest {
-    // deterministic random
+    // Deterministic random. With this seed, no list repeats in a block, so each awaited update gives a non-empty change.
     val rand = Random(123456789)
 
     fun randomList(): MutableList<Int> {
@@ -560,10 +558,8 @@ class CoroutineUtilTest {
       val underlying = MutableStateFlow(randomList())
       val nUpdates = rand.nextInt(until = 10)
 
-      lateinit var outputState: List<Int>
-
-      underlying.changesFlow().test(timeout = 250.milliseconds) {
-        outputState = (awaitItem().first() as Insert<Int>).values
+      underlying.changesFlow().test(timeout = 10.seconds) {
+        var outputState = (awaitItem().first() as Insert<Int>).values
 
         repeat(nUpdates) { i ->
           // update the list
@@ -571,15 +567,11 @@ class CoroutineUtilTest {
 
           // await the coming updates or not
           if (i == nUpdates - 1 || rand.nextBoolean()) {
-            var updates: List<ComputedListChange<Int>>? = awaitItem()
-
-            while (updates != null) {
+            while (outputState != underlying.value) {
+              val updates = awaitItem()
               assertThat(updates).isNotEmpty()
               outputState = applyUpdates(outputState, updates)
-              updates = runCatching { awaitItem() }.getOrNull()
             }
-
-            assertThat(outputState).isEqualTo(underlying.value)
           }
         }
 
