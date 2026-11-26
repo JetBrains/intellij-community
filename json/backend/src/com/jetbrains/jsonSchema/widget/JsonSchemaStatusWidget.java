@@ -34,6 +34,7 @@ import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.wm.StatusBarWidget;
 import com.intellij.openapi.wm.impl.status.EditorBasedStatusBarPopup;
+import com.intellij.platform.ide.productMode.IdeProductMode;
 import com.intellij.util.Alarm;
 import com.intellij.util.concurrency.AppExecutorUtil;
 import com.intellij.util.concurrency.SynchronizedClearableLazy;
@@ -55,6 +56,7 @@ import com.jetbrains.jsonSchema.remote.http.RemoteDownloadFailure;
 import com.jetbrains.jsonSchema.remote.http.RemoteSchemaDownloadListener;
 import com.jetbrains.jsonSchema.remote.http.SchemaOrigin;
 import kotlinx.coroutines.CoroutineScope;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
@@ -70,7 +72,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
-final class JsonSchemaStatusWidget extends EditorBasedStatusBarPopup {
+@ApiStatus.Internal
+public final class JsonSchemaStatusWidget extends EditorBasedStatusBarPopup {
   public static final String ID = "JSONSchemaSelector";
   private final SynchronizedClearableLazy<JsonSchemaService> myServiceLazy;
   private static final AtomicBoolean myIsNotified = new AtomicBoolean(false);
@@ -170,10 +173,9 @@ final class JsonSchemaStatusWidget extends EditorBasedStatusBarPopup {
     if (!ContainerUtil.exists(enablers, e -> e.isEnabledForFile(file, project) && e.shouldShowSwitcherWidget(file))) {
       return WidgetStatus.DISABLED;
     }
-    if (DumbService.getInstance(project).isDumb()) {
-      return WidgetStatus.ENABLED;
-    }
-    if (ContainerUtil.exists(JsonWidgetSuppressor.EXTENSION_POINT_NAME.getExtensionList(), s -> s.isCandidateForSuppress(file, project))) {
+    DumbService dumbService = DumbService.getInstance(project);
+    if (ContainerUtil.exists(JsonWidgetSuppressor.EXTENSION_POINT_NAME.getExtensionList(),
+                             s -> dumbService.isUsableInCurrentContext(s) && s.isCandidateForSuppress(file, project))) {
       return WidgetStatus.MAYBE_SUPPRESSED;
     }
     return WidgetStatus.ENABLED;
@@ -206,10 +208,6 @@ final class JsonSchemaStatusWidget extends EditorBasedStatusBarPopup {
     FileType fileType = file.getFileType();
     Language language = fileType instanceof LanguageFileType ? ((LanguageFileType)fileType).getLanguage() : null;
     boolean isJsonFile = language instanceof JsonLanguage;
-
-    if (DumbService.getInstance(getProject()).isDumb()) {
-      return getDumbModeState(isJsonFile);
-    }
 
     if (status == WidgetStatus.MAYBE_SUPPRESSED) {
       if (suppressInfo == null || !Comparing.equal(suppressInfo.first, file)) {
@@ -244,6 +242,10 @@ final class JsonSchemaStatusWidget extends EditorBasedStatusBarPopup {
     }
     Collection<VirtualFile> schemaFiles = service.getSchemaFilesForFile(file);
     if (schemaFiles.isEmpty()) {
+      // Every Light mode skips local indexing, so the "indexing" label would never go away there.
+      if (DumbService.isDumb(myProject) && !IdeProductMode.isLight()) {
+        return getDumbModeState(isJsonFile);
+      }
       return getPendingOrNoSchemaState(file, isJsonFile);
     }
 
@@ -354,8 +356,8 @@ final class JsonSchemaStatusWidget extends EditorBasedStatusBarPopup {
   }
 
   @TestOnly
-  static final class TestWidgetState {
-    final @NotNull String text;
+  public static final class TestWidgetState {
+    public final @NotNull String text;
 
     private TestWidgetState(@Nullable String text) {
       this.text = text == null ? "" : text;
@@ -374,10 +376,11 @@ final class JsonSchemaStatusWidget extends EditorBasedStatusBarPopup {
   }
 
   @TestOnly
-  static @NotNull TestWidgetState widgetStateForTests(@NotNull Project project, @NotNull VirtualFile file, boolean isJsonFile) {
+  @ApiStatus.Internal
+  public static @NotNull TestWidgetState widgetStateForTests(@NotNull Project project, @NotNull VirtualFile file) {
     JsonSchemaStatusWidget widget = create(project, ((ComponentManagerEx)project).getCoroutineScope());
     try {
-      return new TestWidgetState(widget.doGetWidgetState(file, isJsonFile).getText());
+      return new TestWidgetState(widget.getWidgetState(file).getText());
     }
     finally {
       Disposer.dispose(widget);
@@ -386,15 +389,10 @@ final class JsonSchemaStatusWidget extends EditorBasedStatusBarPopup {
 
   private void scheduleSuppressCheck(@NotNull VirtualFile file, @NotNull ProgressIndicator globalProgress) {
     Runnable update = () -> {
-      if (DumbService.getInstance(getProject()).isDumb()) {
-        // Suppress check should be rescheduled when dumb mode ends.
-        mySuppressInfoRef.set(null);
-      }
-      else {
-        boolean suppress = ContainerUtil.exists(JsonWidgetSuppressor.EXTENSION_POINT_NAME.getExtensionList(),
-                                                s -> s.suppressSwitcherWidget(file, getProject()));
-        mySuppressInfoRef.set(Pair.create(file, suppress));
-      }
+      DumbService dumbService = DumbService.getInstance(getProject());
+      boolean suppress = ContainerUtil.exists(JsonWidgetSuppressor.EXTENSION_POINT_NAME.getExtensionList(),
+                                              s -> dumbService.isUsableInCurrentContext(s) && s.suppressSwitcherWidget(file, getProject()));
+      mySuppressInfoRef.set(Pair.create(file, suppress));
       super.update(null);
     };
 

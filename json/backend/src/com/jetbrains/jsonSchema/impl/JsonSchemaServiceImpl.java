@@ -304,7 +304,9 @@ public class JsonSchemaServiceImpl implements JsonSchemaService, ModificationTra
 
   @Override
   public @Nullable VirtualFile getDynamicSchemaForFile(@NotNull PsiFile psiFile) {
+    DumbService dumbService = DumbService.getInstance(myProject);
     return ContentAwareJsonSchemaFileProvider.EP_NAME.getExtensionList().stream()
+      .filter(dumbService::isUsableInCurrentContext)
       .map(provider -> provider.getSchemaFile(psiFile))
       .filter(schemaFile -> schemaFile != null)
       .findFirst()

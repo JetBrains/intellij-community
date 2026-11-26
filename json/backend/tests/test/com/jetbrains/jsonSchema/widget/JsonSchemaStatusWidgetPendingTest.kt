@@ -124,7 +124,7 @@ class JsonSchemaStatusWidgetPendingTest {
     assertNull(service.downloadAndWaitForTest(JsonSchemaRemoteContentService.parseOrNull(url)!!))
     assertEquals(1, transport.calls.get())
     val psi = myFixture.configureByText("w.json", """{"${'$'}schema": "$url"}""")
-    val state = readActionBlocking { JsonSchemaStatusWidget.widgetStateForTests(project, psi.virtualFile, true) }
+    val state = readActionBlocking { JsonSchemaStatusWidget.widgetStateForTests(project, psi.virtualFile) }
     assertEquals(JsonBundle.message("schema.widget.download.failed.label"), state.text)
     assertEquals(1, transport.calls.get())
   }

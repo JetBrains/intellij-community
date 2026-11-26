@@ -10,6 +10,7 @@ import com.intellij.json.psi.JsonObject;
 import com.intellij.json.psi.JsonProperty;
 import com.intellij.json.psi.JsonStringLiteral;
 import com.intellij.json.psi.JsonValue;
+import com.intellij.openapi.project.DumbService;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Getter;
 import com.intellij.openapi.util.Key;
@@ -272,9 +273,11 @@ public final class JsonCachedValues {
 
       PsiFile psiFile = schema.first;
       JsonSchemaObject object = schema.second == null ? JsonSchemaObjectReadingUtils.NULL_OBJ : schema.second;
-      return psiFile == null
-             ? CachedValueProvider.Result.create(object, originalFile, service)
-             : CachedValueProvider.Result.create(object, originalFile, psiFile, service);
+      List<Object> dependencies = new ArrayList<>(List.of(originalFile, service));
+      if (psiFile != null) dependencies.add(psiFile);
+      DumbService dumbService = DumbService.getInstance(originalFile.getProject());
+      if (dumbService.isDumb()) dependencies.add(dumbService.getModificationTracker());
+      return CachedValueProvider.Result.create(object, dependencies);
     });
     return value == JsonSchemaObjectReadingUtils.NULL_OBJ ? null : value;
   }

@@ -35,7 +35,7 @@ class JsonSchemaStatusWidgetLocalSchemaTest {
 
   private fun assertWidgetShowsSchema(schemaFile: VirtualFile, reference: String) {
     val dataFile = myFixture.configureByText("data.json", $$"""{"$schema": "$$reference"}""").virtualFile
-    val state = runReadActionBlocking { JsonSchemaStatusWidget.widgetStateForTests(project, dataFile, true) }
+    val state = runReadActionBlocking { JsonSchemaStatusWidget.widgetStateForTests(project, dataFile) }
     assertEquals(JsonBundle.message("schema.widget.prefix.json.files") + schemaFile.nameWithoutExtension, state.text)
   }
 }

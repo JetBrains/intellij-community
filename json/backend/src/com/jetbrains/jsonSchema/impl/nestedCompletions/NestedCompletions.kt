@@ -3,6 +3,7 @@ package com.jetbrains.jsonSchema.impl.nestedCompletions
 
 import com.intellij.codeInsight.completion.InsertionContext
 import com.intellij.json.pointer.JsonPointerPosition
+import com.intellij.openapi.project.DumbService
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.psi.PsiDocumentManager
@@ -356,9 +357,10 @@ private fun expandShorthandIfApplicable(
     return null
   }
   val shorthandValue = StringUtil.unquoteString(value.delegate.text)
+  val dumbService = DumbService.getInstance(value.delegate.project)
   val expandedValue = JsonSchemaShorthandValueHandler.EXTENSION_POINT_NAME
     .extensionList
-    .filter { it.isApplicable(value.delegate.containingFile) }
+    .filter { dumbService.isUsableInCurrentContext(it) && it.isApplicable(value.delegate.containingFile) }
     .mapNotNull { it.expandShorthandValue(elementPath, shorthandValue) }
     .singleOrNull()
   return expandedValue

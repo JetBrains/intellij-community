@@ -2,6 +2,7 @@
 package com.jetbrains.jsonSchema.extension
 
 import com.intellij.openapi.extensions.ExtensionPointName
+import com.intellij.openapi.project.DumbService
 import com.intellij.psi.PsiFile
 import com.jetbrains.jsonSchema.impl.nestedCompletions.NestedCompletionsNode
 import com.jetbrains.jsonSchema.impl.nestedCompletions.merge
@@ -20,7 +21,9 @@ interface JsonSchemaNestedCompletionsTreeProvider {
 
     @JvmStatic
     fun getNestedCompletionsData(editedFile: PsiFile): NestedCompletionsNode? {
+      val dumbService = DumbService.getInstance(editedFile.project)
       return EXTENSION_POINT_NAME.extensionsIfPointIsRegistered.asSequence()
+        .filter { dumbService.isUsableInCurrentContext(it) }
         .mapNotNull { extension -> extension.getNestedCompletionsRoot(editedFile) }
         .reduceOrNull { acc, next -> acc.merge(next) }
     }

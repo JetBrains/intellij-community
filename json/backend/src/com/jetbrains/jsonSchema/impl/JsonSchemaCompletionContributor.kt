@@ -31,6 +31,8 @@ import com.intellij.openapi.editor.EditorModificationUtilEx
 import com.intellij.openapi.editor.actionSystem.EditorActionHandler
 import com.intellij.openapi.editor.actionSystem.EditorActionManager
 import com.intellij.openapi.editor.actions.EditorActionUtil
+import com.intellij.openapi.project.DumbAware
+import com.intellij.openapi.project.DumbService
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Pair
 import com.intellij.openapi.util.text.StringUtil
@@ -81,7 +83,7 @@ private const val SCHEMA_USAGE_KEY = "schema"
 private const val USER_USAGE_KEY = "user"
 private const val REMOTE_USAGE_KEY = "remote"
 
-class JsonSchemaCompletionContributor : CompletionContributor() {
+class JsonSchemaCompletionContributor : CompletionContributor(), DumbAware {
   override fun fillCompletionVariants(parameters: CompletionParameters, result: CompletionResultSet) {
     val position = parameters.position
     val file = PsiUtilCore.getVirtualFile(position) ?: return
@@ -129,8 +131,9 @@ class JsonSchemaCompletionContributor : CompletionContributor() {
     }
 
     private val completionCustomizer by lazy {
+      val dumbService = DumbService.getInstance(myProject)
       JsonSchemaCompletionCustomizer.EXTENSION_POINT_NAME.extensionList
-        .filter { it.isApplicable(originalPosition.containingFile) }
+        .filter { dumbService.isUsableInCurrentContext(it) && it.isApplicable(originalPosition.containingFile) }
         .singleOrNull()
     }
 
