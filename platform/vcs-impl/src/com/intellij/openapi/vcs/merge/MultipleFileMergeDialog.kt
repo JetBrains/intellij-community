@@ -41,7 +41,6 @@ import com.intellij.openapi.vcs.VcsBundle
 import com.intellij.openapi.vcs.VcsConfiguration
 import com.intellij.openapi.vcs.VcsException
 import com.intellij.openapi.vcs.changes.VcsDirtyScopeManager
-import com.intellij.openapi.vcs.changes.ui.ChangesBrowserNodeRenderer
 import com.intellij.openapi.vcs.changes.ui.ChangesComparator
 import com.intellij.openapi.vcs.changes.ui.ChangesGroupingSupport
 import com.intellij.openapi.vcs.changes.ui.ChangesTree
@@ -49,19 +48,16 @@ import com.intellij.openapi.vcs.changes.ui.NoneChangesGroupingFactory
 import com.intellij.openapi.vcs.changes.ui.VcsTreeModelData
 import com.intellij.openapi.vcs.merge.flow.IterativeMergeFlowDelegate
 import com.intellij.openapi.vfs.VirtualFile
-import com.intellij.openapi.wm.IdeFocusManager
 import com.intellij.platform.ide.progress.ModalTaskOwner
 import com.intellij.platform.ide.progress.runWithModalProgressBlocking
 import com.intellij.platform.util.progress.reportSequentialProgress
 import com.intellij.platform.util.progress.withProgressText
-import com.intellij.ui.DoubleClickListener
 import com.intellij.ui.TableSpeedSearch
 import com.intellij.ui.TableUtil
 import com.intellij.ui.UIBundle
 import com.intellij.ui.treeStructure.treetable.ListTreeTableModelOnColumns
 import com.intellij.ui.treeStructure.treetable.TreeTable
 import com.intellij.ui.treeStructure.treetable.TreeTableModel
-import com.intellij.util.EditSourceOnDoubleClickHandler
 import com.intellij.util.concurrency.annotations.RequiresBackgroundThread
 import com.intellij.util.concurrency.annotations.RequiresBlockingContext
 import com.intellij.util.concurrency.annotations.RequiresEdt
@@ -69,7 +65,6 @@ import com.intellij.util.concurrency.annotations.RequiresWriteLock
 import com.intellij.util.containers.Convertor
 import com.intellij.util.ui.ColumnInfo
 import com.intellij.util.ui.JBUI
-import com.intellij.util.ui.UIUtil
 import com.intellij.util.ui.tree.TreeUtil
 import com.intellij.vcsUtil.VcsUtil
 import kotlinx.coroutines.Dispatchers
@@ -77,7 +72,6 @@ import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.Nls
 import org.jetbrains.annotations.NonNls
 import java.awt.event.ComponentAdapter
-import java.awt.event.MouseEvent
 import java.io.IOException
 import javax.swing.Action
 import javax.swing.JComponent
@@ -100,22 +94,8 @@ open class MultipleFileMergeDialog(
   private val tableModel = ListTreeTableModelOnColumns(DefaultMutableTreeNode(), columns)
 
   private val table = MergeConflictsTreeTable(tableModel).apply {
-    val virtualFileRenderer = object : ChangesBrowserNodeRenderer(project, { !groupByDirectory }, false) {
-      override fun calcFocusedState() = UIUtil.isAncestor(peer.window, IdeFocusManager.getInstance(project).focusOwner)
-    }
-
-    setTreeCellRenderer(virtualFileRenderer)
     tree.addTreeSelectionListener { updateButtonState() }
-    rowHeight = virtualFileRenderer.preferredSize.height
     preferredScrollableViewportSize = JBUI.size(600, 300)
-
-    object : DoubleClickListener() {
-      override fun onDoubleClick(event: MouseEvent): Boolean {
-        if (EditSourceOnDoubleClickHandler.isToggleEvent(tree, event)) return false
-        showMergeDialog(FileOpenedFrom.ROW_CLICK)
-        return false
-      }
-    }.installOn(this)
     TableSpeedSearch.installOn(this, Convertor { (it as? VirtualFile)?.name })
   }
 

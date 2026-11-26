@@ -56,6 +56,7 @@ import com.intellij.ui.dsl.gridLayout.UnscaledGapsY
 import com.intellij.ui.hover.TableHoverListener
 import com.intellij.ui.render.RenderingUtil
 import com.intellij.ui.treeStructure.treetable.TreeTable
+import com.intellij.util.EditSourceOnDoubleClickHandler
 import com.intellij.util.FontUtil
 import com.intellij.util.ui.GraphicsUtil
 import com.intellij.util.ui.JBUI
@@ -133,8 +134,10 @@ internal class IterativeMergeFlowDelegate(
 
   fun createCenterPanel(): JComponent {
     table.changeHeaderColor()
-    table.installDoubleClickListener { _ ->
+    table.installDoubleClickListener { event ->
+      if (EditSourceOnDoubleClickHandler.isToggleEvent(table.tree, event)) return@installDoubleClickListener false
       clearAutoResolveStatus()
+      showMergeDialog(FileOpenedFrom.ROW_CLICK)
       return@installDoubleClickListener false
     }
     table.installButtonRenderer(iterativeDataHolder, getSelectedFiles = { state.selectedFiles }) { _, column ->
