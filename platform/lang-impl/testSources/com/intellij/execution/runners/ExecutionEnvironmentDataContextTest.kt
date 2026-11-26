@@ -1,0 +1,134 @@
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+package com.intellij.execution.runners
+
+import com.intellij.execution.RunManager
+import com.intellij.execution.executors.DefaultRunExecutor
+import com.intellij.execution.impl.FakeConfigurationFactory
+import com.intellij.execution.impl.FakeProgramRunner
+import com.intellij.ide.impl.OpenProjectTask
+import com.intellij.openapi.actionSystem.CommonDataKeys
+import com.intellij.openapi.actionSystem.DataContext
+import com.intellij.openapi.actionSystem.PlatformCoreDataKeys
+import com.intellij.openapi.actionSystem.impl.SimpleDataContext
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.project.Project
+import com.intellij.openapi.project.ProjectManager
+import com.intellij.openapi.project.ex.ProjectManagerEx
+import com.intellij.openapi.vfs.LocalFileSystem
+import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.testFramework.PlatformTestUtil
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.createTestOpenProjectOptions
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Test
+import java.nio.file.Path
+import kotlin.io.path.createDirectories
+
+/**
+ * The data context of an [ExecutionEnvironment] gives the project of the environment and the base directory of that project,
+ * when the context that starts the environment comes from another project.
+ * A context without a project stays as it is.
+ */
+@TestApplication
+internal class ExecutionEnvironmentDataContextTest {
+  private val directoryFixture = tempPathFixture()
+
+  @AfterEach
+  fun closeProjects() {
+    for (project in ProjectManager.getInstance().openProjects) {
+      PlatformTestUtil.forceCloseProjectWithoutSaving(project)
+    }
+  }
+
+  @Test
+  fun `the data context has the project of the environment when the context comes from another project`(): Unit = timeoutRunBlocking {
+    val other = openProject("other")
+    val project = openProject("project")
+    val directory = baseDirectoryOf(project)
+
+    val context = environmentContext(project) { SimpleDataContext.getProjectContext(other) }
+
+    assertThat(CommonDataKeys.PROJECT.getData(context)).isSameAs(project)
+    assertThat(PlatformCoreDataKeys.PROJECT_FILE_DIRECTORY.getData(context)).isEqualTo(directory).isNotEqualTo(baseDirectoryOf(other))
+  }
+
+  @Test
+  fun `a project directory that the context holds does not win over the project of the environment`(): Unit = timeoutRunBlocking {
+    val other = openProject("other")
+    val otherDirectory = baseDirectoryOf(other)
+    val project = openProject("project")
+    val directory = baseDirectoryOf(project)
+
+    val context = environmentContext(project) {
+      SimpleDataContext.builder()
+        .add(CommonDataKeys.PROJECT, other)
+        .add(PlatformCoreDataKeys.PROJECT_FILE_DIRECTORY, otherDirectory)
+        .build()
+    }
+
+    assertThat(CommonDataKeys.PROJECT.getData(context)).isSameAs(project)
+    assertThat(PlatformCoreDataKeys.PROJECT_FILE_DIRECTORY.getData(context)).isEqualTo(directory).isNotEqualTo(otherDirectory)
+  }
+
+  @Test
+  fun `a context without a project stays without a project`(): Unit = timeoutRunBlocking {
+    val project = openProject("project")
+
+    val context = environmentContext(project) { DataContext.EMPTY_CONTEXT }
+
+    assertThat(CommonDataKeys.PROJECT.getData(context)).isNull()
+    assertThat(PlatformCoreDataKeys.PROJECT_FILE_DIRECTORY.getData(context)).isNull()
+  }
+
+  @Test
+  fun `a context of the same project keeps its own project directory`(): Unit = timeoutRunBlocking {
+    val project = openProject("project")
+    val elsewhere = virtualDirectory(directory("elsewhere"))
+
+    val context = environmentContext(project) {
+      SimpleDataContext.builder()
+        .add(CommonDataKeys.PROJECT, project)
+        .add(PlatformCoreDataKeys.PROJECT_FILE_DIRECTORY, elsewhere)
+        .build()
+    }
+
+    assertThat(CommonDataKeys.PROJECT.getData(context)).isSameAs(project)
+    assertThat(PlatformCoreDataKeys.PROJECT_FILE_DIRECTORY.getData(context)).isEqualTo(elsewhere).isNotEqualTo(baseDirectoryOf(project))
+  }
+
+  /**
+   * The data context of an environment of [project] that starts from the result of [context].
+   * The helper makes the two contexts on the EDT, as the start of a configuration does.
+   * The test reads the result off the EDT, as a before-launch task does.
+   */
+  private suspend fun environmentContext(project: Project, context: () -> DataContext): DataContext = withContext(Dispatchers.EDT) {
+    val settings = RunManager.getInstance(project).createConfiguration("app", FakeConfigurationFactory.INSTANCE)
+    val environment = ExecutionEnvironmentBuilder(project, DefaultRunExecutor.getRunExecutorInstance())
+      .runnerAndSettings(FakeProgramRunner.INSTANCE, settings)
+      .dataContext(context())
+      .build()
+    checkNotNull(environment.dataContext) { "The environment has no data context" }
+  }
+
+  /** The base directory of [project] in the VFS. The refresh makes sure that the environment finds the directory too. */
+  private suspend fun baseDirectoryOf(project: Project): VirtualFile = virtualDirectory(Path.of(checkNotNull(project.basePath)))
+
+  private suspend fun virtualDirectory(path: Path): VirtualFile = withContext(Dispatchers.IO) {
+    checkNotNull(LocalFileSystem.getInstance().refreshAndFindFileByNioFile(path)) { "No directory at $path in the VFS" }
+  }
+
+  private suspend fun openProject(name: String): Project {
+    val path = directory(name)
+    val options = OpenProjectTask(createTestOpenProjectOptions()) { isNewProject = true }
+    return checkNotNull(ProjectManagerEx.getInstanceEx().openProjectAsync(path, options)) { "No project opened at $path" }
+  }
+
+  private suspend fun directory(name: String): Path = withContext(Dispatchers.IO) {
+    directoryFixture.get().resolve(name).createDirectories()
+  }
+}

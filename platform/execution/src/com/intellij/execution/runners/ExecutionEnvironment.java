@@ -20,6 +20,7 @@ import com.intellij.execution.target.TargetProgressIndicator;
 import com.intellij.execution.ui.RunContentDescriptor;
 import com.intellij.ide.ui.IdeUiService;
 import com.intellij.openapi.Disposable;
+import com.intellij.openapi.actionSystem.CommonDataKeys;
 import com.intellij.openapi.actionSystem.CustomizedDataContext;
 import com.intellij.openapi.actionSystem.DataContext;
 import com.intellij.openapi.actionSystem.PlatformCoreDataKeys;
@@ -28,6 +29,7 @@ import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.util.Key;
 import com.intellij.openapi.util.UserDataHolderBase;
+import com.intellij.openapi.vfs.VirtualFile;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -271,7 +273,21 @@ public final class ExecutionEnvironment extends UserDataHolderBase implements Di
 
   @ApiStatus.Internal
   public void setDataContext(@NotNull DataContext dataContext) {
-    myDataContext = CustomizedDataContext.withSnapshot(IdeUiService.getInstance().createAsyncDataContext(dataContext), sink -> {
+    DataContext asyncContext = IdeUiService.getInstance().createAsyncDataContext(dataContext);
+    Project contextProject = CommonDataKeys.PROJECT.getData(asyncContext);
+    myDataContext = CustomizedDataContext.withSnapshot(asyncContext, sink -> {
+      // the context can come from another project of the same frame, and a before-launch task reads the project from the context
+      if (contextProject != null && contextProject != myProject) {
+        sink.set(CommonDataKeys.PROJECT, myProject);
+        // a directory that the context holds wins over the data rule, so the project alone is not enough
+        @SuppressWarnings("deprecation") VirtualFile projectDirectory = myProject.getBaseDir();
+        if (projectDirectory != null) {
+          sink.set(PlatformCoreDataKeys.PROJECT_FILE_DIRECTORY, projectDirectory);
+        }
+        else {
+          sink.setNull(PlatformCoreDataKeys.PROJECT_FILE_DIRECTORY);
+        }
+      }
       Module module = null;
       if (myRunnerAndConfigurationSettings != null &&
           myRunnerAndConfigurationSettings.getConfiguration() instanceof ModuleBasedConfiguration<?, ?> configuration) {
