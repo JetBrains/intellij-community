@@ -138,4 +138,76 @@ class PyStdlibTypeTest : PyCodeInsightTestCase() {
       #└ TYPE int
       """.trimIndent())
   }
+
+  @Nested
+  inner class KnownDecorators {
+
+    @Test
+    @TestFor(issues = ["PY-94433"])
+    fun `runtime checkable protocol`() = test("""
+      from typing import Protocol, runtime_checkable
+      
+      @runtime_checkable
+      class Closable(Protocol):
+          def close(self) -> None: ...
+      
+      def f(x: object):
+          if isinstance(x, Closable):
+              expr = x
+              #└ TYPE Closable
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-94433"])
+    fun `runtime protocol of typing_extensions`() = test("""
+      from typing import Protocol
+      from typing_extensions import runtime
+      
+      @runtime
+      class Closable(Protocol):
+          def close(self) -> None: ...
+      
+      def f(x: object):
+          return isinstance(x, Closable)
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-94433"])
+    fun `protocol that is not runtime checkable`() = test("""
+      from typing import Protocol
+      
+      class Closable(Protocol):
+          def close(self) -> None: ...
+      
+      def f(x: object):
+          return isinstance(x, Closable)
+          #                    ^^^^^^^^ ERROR Only @runtime_checkable protocols can be used with instance and class checks
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-94433"])
+    @TestCaseOptions(languageLevel = LanguageLevel.PYTHON310)
+    fun `generator-based coroutine of asyncio`() = test("""
+      import asyncio
+      
+      @asyncio.coroutine
+      def legacy():
+          yield
+      
+      async def main():
+          await legacy()
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-94433"])
+    @TestCaseOptions(languageLevel = LanguageLevel.PYTHON310)
+    fun `plain generator is not awaitable`() = test("""
+      def plain():
+          yield
+      
+      async def main():
+          await plain()
+          #^^^^ WARNING Class 'Generator' does not define '__await__', so the 'await' operator cannot be used on its instances
+      """.trimIndent())
+  }
 }

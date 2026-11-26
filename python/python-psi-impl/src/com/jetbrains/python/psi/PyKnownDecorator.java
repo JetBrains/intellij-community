@@ -119,8 +119,6 @@ public class PyKnownDecorator {
   public final static PyKnownDecorator ABC_ABSTRACTPROPERTY =
     new PyKnownDecorator.Builder("abc.abstractproperty").setAbstract().setProperty().build();
 
-  public final static PyKnownDecorator ASYNCIO_TASKS_COROUTINE =
-    new PyKnownDecorator.Builder("asyncio.tasks.coroutine").setGeneratorBasedCoroutine().build();
   public final static PyKnownDecorator ASYNCIO_COROUTINES_COROUTINE =
     new PyKnownDecorator.Builder("asyncio.coroutines.coroutine").setGeneratorBasedCoroutine().build();
   public final static PyKnownDecorator TYPES_COROUTINE =
@@ -135,7 +133,6 @@ public class PyKnownDecorator {
   public final static PyKnownDecorator TYPING_OVERLOAD = new PyKnownDecorator("typing." + PyNames.OVERLOAD);
   public final static PyKnownDecorator TYPING_OVERRIDE = new PyKnownDecorator("typing." + PyNames.OVERRIDE);
   public final static PyKnownDecorator TYPING_EXTENSIONS_OVERRIDE = new PyKnownDecorator("typing_extensions." + PyNames.OVERRIDE);
-  public final static PyKnownDecorator TYPING_RUNTIME = new PyKnownDecorator("typing.runtime");
   public final static PyKnownDecorator TYPING_RUNTIME_EXT = new PyKnownDecorator("typing_extensions.runtime");
   public final static PyKnownDecorator TYPING_RUNTIME_CHECKABLE = new PyKnownDecorator("typing.runtime_checkable");
   public final static PyKnownDecorator TYPING_RUNTIME_CHECKABLE_EXT = new PyKnownDecorator("typing_extensions.runtime_checkable");

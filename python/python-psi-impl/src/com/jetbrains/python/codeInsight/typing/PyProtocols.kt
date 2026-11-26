@@ -5,7 +5,6 @@ import com.intellij.psi.util.contextOfType
 import com.jetbrains.python.PyNames
 import com.jetbrains.python.psi.PyClass
 import com.jetbrains.python.psi.PyFunction
-import com.jetbrains.python.psi.PyKnownDecorator.TYPING_RUNTIME
 import com.jetbrains.python.psi.PyKnownDecorator.TYPING_RUNTIME_CHECKABLE
 import com.jetbrains.python.psi.PyKnownDecorator.TYPING_RUNTIME_CHECKABLE_EXT
 import com.jetbrains.python.psi.PyKnownDecorator.TYPING_RUNTIME_EXT
@@ -53,7 +52,7 @@ fun PyClassType.isCallbackProtocolInstance(context: TypeEvalContext): Boolean =
 @ApiStatus.Internal
 fun PyClassType.isRuntimeCheckable(context: TypeEvalContext): Boolean =
   PyKnownDecoratorUtil.knownDecoratorsOf(pyClass, context)
-    .containsAny(TYPING_RUNTIME_CHECKABLE, TYPING_RUNTIME_CHECKABLE_EXT, TYPING_RUNTIME, TYPING_RUNTIME_EXT)
+    .containsAny(TYPING_RUNTIME_CHECKABLE, TYPING_RUNTIME_CHECKABLE_EXT, TYPING_RUNTIME_EXT)
 
 fun matchingProtocolDefinitions(expected: PyType?, actual: PyType?, context: TypeEvalContext): Boolean = expected is PyClassLikeType &&
                                                                                                          actual is PyClassLikeType &&

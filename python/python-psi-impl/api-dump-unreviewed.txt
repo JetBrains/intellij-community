@@ -963,7 +963,6 @@ c:com.jetbrains.python.psi.PyKnownDecorator
 - sf:ABC_ABSTRACTPROPERTY:com.jetbrains.python.psi.PyKnownDecorator
 - sf:ABC_ABSTRACTSTATICMETHOD:com.jetbrains.python.psi.PyKnownDecorator
 - sf:ASYNCIO_COROUTINES_COROUTINE:com.jetbrains.python.psi.PyKnownDecorator
-- sf:ASYNCIO_TASKS_COROUTINE:com.jetbrains.python.psi.PyKnownDecorator
 - sf:ATTRS_DEFINE:com.jetbrains.python.psi.PyKnownDecorator
 - sf:ATTRS_FROZEN:com.jetbrains.python.psi.PyKnownDecorator
 - sf:ATTRS_MUTABLE:com.jetbrains.python.psi.PyKnownDecorator
@@ -1004,7 +1003,6 @@ c:com.jetbrains.python.psi.PyKnownDecorator
 - sf:TYPING_NO_TYPE_CHECK_EXT:com.jetbrains.python.psi.PyKnownDecorator
 - sf:TYPING_OVERLOAD:com.jetbrains.python.psi.PyKnownDecorator
 - sf:TYPING_OVERRIDE:com.jetbrains.python.psi.PyKnownDecorator
-- sf:TYPING_RUNTIME:com.jetbrains.python.psi.PyKnownDecorator
 - sf:TYPING_RUNTIME_CHECKABLE:com.jetbrains.python.psi.PyKnownDecorator
 - sf:TYPING_RUNTIME_CHECKABLE_EXT:com.jetbrains.python.psi.PyKnownDecorator
 - sf:TYPING_RUNTIME_EXT:com.jetbrains.python.psi.PyKnownDecorator
