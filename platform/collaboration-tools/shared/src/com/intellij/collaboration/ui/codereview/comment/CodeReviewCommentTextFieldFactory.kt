@@ -76,7 +76,9 @@ object CodeReviewCommentTextFieldFactory {
       }
       finally {
         withContext(NonCancellable) {
-          EditorFactory.getInstance().releaseEditor(editor)
+          if (!editor.isDisposed) {
+            EditorFactory.getInstance().releaseEditor(editor)
+          }
         }
       }
     }

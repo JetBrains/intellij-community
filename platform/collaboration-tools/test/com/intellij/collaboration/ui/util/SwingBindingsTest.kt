@@ -29,12 +29,14 @@ import javax.swing.AbstractAction
 import javax.swing.Action
 import javax.swing.DefaultComboBoxModel
 import javax.swing.JButton
+import javax.swing.JComponent
 import javax.swing.JEditorPane
 import javax.swing.JLabel
 import javax.swing.JPanel
 import javax.swing.JTextField
 import javax.swing.JToggleButton
 import javax.swing.ListModel
+import javax.swing.SwingUtilities
 import javax.swing.border.EmptyBorder
 
 @TestApplication
@@ -164,6 +166,23 @@ class SwingBindingsTest {
       field.text = "typed"
       assertEquals(emptyList<String>(), edits)
     }
+
+  @Test
+  fun `replaced text binding of a text component stops reporting the edits`() = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val field = JTextField()
+    val firstEdits = mutableListOf<String>()
+    val secondEdits = mutableListOf<String>()
+    val bindingScope = childScope("text bindings")
+    field.bindTextIn(bindingScope, MutableStateFlow("a")) { firstEdits += it }
+    field.bindTextIn(bindingScope, MutableStateFlow("b")) { secondEdits += it }
+    awaitUntil { field.text == "b" }
+    firstEdits.clear()
+
+    field.text = "typed"
+    assertEquals(emptyList<String>(), firstEdits)
+    assertEquals("typed", secondEdits.last())
+    bindingScope.cancel()
+  }
 
   @Test
   fun `text binding of an editor pane`() = timeoutRunBlocking(context = Dispatchers.EDT) {
@@ -317,6 +336,54 @@ class SwingBindingsTest {
     bindingScope.cancel()
   }
 
+  @Test
+  fun `new binding of a property replaces the active binding`() = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val label = JLabel()
+    val first = MutableStateFlow("a")
+    val second = MutableStateFlow("b")
+    val bindingScope = childScope("text bindings")
+    label.bindTextIn(bindingScope, first)
+    assertEquals("a", label.text)
+
+    label.bindTextIn(bindingScope, second)
+    awaitUntil { label.text == "b" }
+    first.value = "c"
+    repeat(10) { yield() }
+    assertEquals("b", label.text)
+    bindingScope.cancel()
+  }
+
+  @Test
+  fun `cleanup of a replaced content binding keeps the content of the new binding`() = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val default = JLabel("default")
+    val wrapper = Wrapper(default)
+    val first = MutableStateFlow("a")
+    val bindingScope = childScope("content bindings")
+    wrapper.bindContentIn(bindingScope, first, default) { JLabel(it) }
+    assertEquals("a", wrapper.contentText())
+
+    wrapper.bindContentIn(bindingScope, MutableStateFlow("b"), default) { JLabel(it) }
+    awaitUntil { wrapper.contentText() == "b" }
+    first.value = "c"
+    repeat(10) { yield() }
+    assertEquals("b", wrapper.contentText())
+    bindingScope.cancel()
+  }
+
+  @Test
+  fun `binding of a property clears its client property on the EDT when it stops`() = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val label = JLabel()
+    val writes = label.recordBindingWrites()
+    val bindingScope = childScope("text bindings")
+    label.bindTextIn(bindingScope, MutableStateFlow("a"))
+    label.bindTextIn(bindingScope, MutableStateFlow("b"))
+    awaitUntil { label.text == "b" }
+
+    bindingScope.cancel()
+    bindingScope.coroutineContext.job.join()
+    assertEquals(listOf("set on EDT", "set on EDT", "clear on EDT"), writes)
+  }
+
   /**
    * Checks that the binding that [bind] launches applies [first] before it returns, then follows [second],
    * and stops when its scope is cancelled.
@@ -351,5 +418,20 @@ class SwingBindingsTest {
 
   private class TestAction : AbstractAction() {
     override fun actionPerformed(e: ActionEvent) = Unit
+  }
+
+  /**
+   * Records each write of a client property of a binding: whether the write sets or clears the property, and on which thread.
+   */
+  private fun JComponent.recordBindingWrites(): List<String> {
+    val writes = mutableListOf<String>()
+    addPropertyChangeListener { event ->
+      if (event.propertyName.orEmpty().startsWith("Collaboration.Binding.")) {
+        val write = if (event.newValue == null) "clear" else "set"
+        val thread = if (SwingUtilities.isEventDispatchThread()) "EDT" else Thread.currentThread().name
+        writes += "$write on $thread"
+      }
+    }
+    return writes
   }
 }
