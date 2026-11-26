@@ -3,7 +3,6 @@ package com.intellij.execution.actions;
 
 import com.intellij.execution.ExecutionBundle;
 import com.intellij.execution.Executor;
-import com.intellij.execution.RunManager;
 import com.intellij.execution.RunnerAndConfigurationSettings;
 import com.intellij.execution.impl.RunDialog;
 import com.intellij.execution.ui.FrameRunConfigurations;
@@ -69,7 +68,6 @@ public final class RunSpecifiedConfigExecutorAction extends ExecutorAction {
 
     super.run(project, myRunConfig, dataContext);
 
-    RunManager.getInstance(project).setSelectedConfiguration(myRunConfig);
-    FrameRunConfigurations.setCurrentProject(project);
+    FrameRunConfigurations.select(project, myRunConfig);
   }
 }

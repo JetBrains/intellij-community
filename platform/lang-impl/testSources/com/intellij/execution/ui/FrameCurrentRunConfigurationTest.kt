@@ -4,8 +4,10 @@ package com.intellij.execution.ui
 import com.intellij.execution.ExecutionManager
 import com.intellij.execution.RunManager
 import com.intellij.execution.RunnerAndConfigurationSettings
+import com.intellij.execution.actions.ChooseRunConfigurationPopup
 import com.intellij.execution.actions.RunConfigurationsComboBoxAction
 import com.intellij.execution.actions.StopAction
+import com.intellij.execution.executors.DefaultRunExecutor
 import com.intellij.execution.impl.FakeConfigurationFactory
 import com.intellij.execution.impl.FakeProcessHandler
 import com.intellij.execution.process.ProcessHandler
@@ -21,6 +23,7 @@ import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.actionSystem.DataContext
 import com.intellij.openapi.actionSystem.ExecutionDataKeys
 import com.intellij.openapi.actionSystem.IdeActions
+import com.intellij.openapi.actionSystem.impl.SimpleDataContext
 import com.intellij.openapi.actionSystem.impl.Utils
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.UI
@@ -185,6 +188,24 @@ internal class FrameCurrentRunConfigurationTest {
   }
 
   @Test
+  fun `a start from the Run chooser makes its project the current run project`(): Unit = timeoutRunBlocking {
+    val owner = openOwner("owner")
+    val guest = openGuest("guest", owner)
+    val ownerApp = addConfiguration(owner, "owner-app", select = false)
+    val guestApp = addConfiguration(guest, "guest-app", select = false)
+    select(ownerApp)
+    activate(owner)
+
+    withContext(Dispatchers.EDT) {
+      val item = ChooseRunConfigurationPopup.ItemWrapper.wrap(guest, guestApp)
+      item.perform(guest, NoRunnerExecutor, SimpleDataContext.getProjectContext(guest))
+    }
+
+    assertThat(RunManager.getInstance(guest).selectedConfiguration).isSameAs(guestApp)
+    assertThat(FrameRunConfigurations.currentConfigurationOf(owner)).isSameAs(guestApp)
+  }
+
+  @Test
   fun `Stop from the menu and from a shortcut asks the current run project`(): Unit = timeoutRunBlocking {
     val owner = openOwner("owner")
     val guest = openGuest("guest", owner)
@@ -297,4 +318,12 @@ internal class FrameCurrentRunConfigurationTest {
   private suspend fun directory(name: String): Path = withContext(Dispatchers.IO) {
     directoryFixture.get().resolve(name).createDirectories()
   }
+}
+
+/**
+ * An executor that no program runner knows, so a start with it starts no process.
+ * The Run executor has a program runner for each configuration.
+ */
+private object NoRunnerExecutor : DefaultRunExecutor() {
+  override fun getId(): String = "FrameCurrentRunConfigurationTest"
 }

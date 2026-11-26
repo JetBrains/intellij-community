@@ -8,6 +8,7 @@ import com.intellij.execution.configurations.SyntheticRunConfigurationBase;
 import com.intellij.execution.impl.RunDialog;
 import com.intellij.execution.impl.RunManagerImpl;
 import com.intellij.execution.impl.statistics.RunConfigurationOptionUsagesCollector;
+import com.intellij.execution.ui.FrameRunConfigurations;
 import com.intellij.openapi.actionSystem.Presentation;
 import com.intellij.openapi.actionSystem.ex.ActionUtil;
 import com.intellij.openapi.application.ApplicationManager;
@@ -72,6 +73,7 @@ public class CreateAction extends BaseRunConfigurationAction {
         final RunManagerImpl runManager = (RunManagerImpl)context.getRunManager();
         runManager.addConfiguration(configuration);
         runManager.setSelectedConfiguration(configuration);
+        FrameRunConfigurations.setCurrentProject(context.getProject());
         RunConfigurationOptionUsagesCollector.logAddNew(context.getProject(), configuration.getType().getId(), context.getPlace());
       }
     }

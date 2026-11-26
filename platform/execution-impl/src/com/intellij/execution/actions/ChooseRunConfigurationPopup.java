@@ -12,6 +12,7 @@ import com.intellij.execution.actions.ChooseRunConfigurationManager.FolderWrappe
 import com.intellij.execution.configurations.ConfigurationType;
 import com.intellij.execution.impl.RunDialog;
 import com.intellij.execution.impl.RunManagerImpl;
+import com.intellij.execution.ui.FrameRunConfigurations;
 import com.intellij.ide.DataManager;
 import com.intellij.ide.util.PropertiesComponent;
 import com.intellij.openapi.actionSystem.CommonDataKeys;
@@ -201,7 +202,7 @@ public final class ChooseRunConfigurationPopup implements ExecutorProvider {
     final Executor executor = getExecutor();
     PropertiesComponent.getInstance().setValue("run.configuration.edit.ad", Boolean.toString(true));
     if (RunDialog.editConfiguration(project, configuration, ExecutionBundle.message("dialog.title.edit.configuration.settings"), executor)) {
-      RunManager.getInstance(project).setSelectedConfiguration(configuration);
+      FrameRunConfigurations.select(project, configuration);
       ExecutorRegistryImpl.RunnerHelper.run(project, configuration.getConfiguration(), configuration, DataContext.EMPTY_CONTEXT, executor);
     }
   }
@@ -369,7 +370,7 @@ public final class ChooseRunConfigurationPopup implements ExecutorProvider {
 
           final RunManager manager = RunManager.getInstance(project);
 
-          if (!manager.isRiderRunWidgetActive()) RunManager.getInstance(project).setSelectedConfiguration(config);
+          if (!manager.isRiderRunWidgetActive()) FrameRunConfigurations.select(project, config);
           ExecutorRegistryImpl.RunnerHelper.run(project, settings.getConfiguration(), settings, context, executor);
         }
 

@@ -19,6 +19,7 @@ import com.intellij.execution.impl.RunManagerImplKt;
 import com.intellij.execution.impl.RunnerAndConfigurationSettingsImpl;
 import com.intellij.execution.runners.ExecutionUtil;
 import com.intellij.execution.runners.ProgramRunner;
+import com.intellij.execution.ui.FrameRunConfigurations;
 import com.intellij.icons.AllIcons;
 import com.intellij.ide.DataManager;
 import com.intellij.ide.util.PropertiesComponent;
@@ -266,7 +267,8 @@ public final class ChooseRunConfigurationManager {
           }
         }.showAndGet()) {
           ApplicationManager.getApplication().invokeLater(() -> {
-            RunnerAndConfigurationSettings configuration = RunManager.getInstance(project).getSelectedConfiguration();
+            // the dialog of a frame with several run projects can select a configuration of another run project
+            RunnerAndConfigurationSettings configuration = FrameRunConfigurations.currentConfigurationOf(project);
             if (configuration != null) {
               ExecutionUtil.doRunConfiguration(configuration, executor, null, null, context);
             }
@@ -335,7 +337,7 @@ public final class ChooseRunConfigurationManager {
           @Override
           public void perform(@NotNull Project project, @NotNull Executor executor, @NotNull DataContext context) {
             manager.setTemporaryConfiguration(configuration);
-            RunManager.getInstance(project).setSelectedConfiguration(configuration);
+            FrameRunConfigurations.select(project, configuration);
             ExecutionUtil.doRunConfiguration(configuration, executor, null, null, context);
           }
 
@@ -378,7 +380,7 @@ public final class ChooseRunConfigurationManager {
       RunManager runManager = RunManager.getInstance(project);
       RunnerAndConfigurationSettings selectedConfiguration = runManager.getSelectedConfiguration();
       if (myConfigurations.contains(selectedConfiguration)) {
-        runManager.setSelectedConfiguration(selectedConfiguration);
+        FrameRunConfigurations.select(project, selectedConfiguration);
         ExecutionUtil.runConfiguration(requireNonNull(selectedConfiguration), myExecutorProvider.getExecutor());
       }
     }
@@ -441,7 +443,7 @@ public final class ChooseRunConfigurationManager {
 
         return doFinalStep(() -> {
           RunnerAndConfigurationSettings settings = selectedValue.getSettings();
-          RunManager.getInstance(myProject).setSelectedConfiguration(settings);
+          FrameRunConfigurations.select(myProject, settings);
           ExecutionUtil.runConfiguration(settings, myExecutorProvider.getExecutor());
         });
       }
@@ -639,7 +641,7 @@ public final class ChooseRunConfigurationManager {
             if (dynamic) {
               manager.setTemporaryConfiguration(settings);
             }
-            manager.setSelectedConfiguration(settings);
+            FrameRunConfigurations.select(project, settings);
 
             ExecutionTargetManager.setActiveTarget(project, eachTarget);
             ExecutionUtil.runConfiguration(settings, action.getExecutor());
@@ -666,7 +668,7 @@ public final class ChooseRunConfigurationManager {
               if (dynamic) {
                 manager.setTemporaryConfiguration(settings);
               }
-              if (!manager.isRiderRunWidgetActive()) manager.setSelectedConfiguration(settings);
+              if (!manager.isRiderRunWidgetActive()) FrameRunConfigurations.select(project, settings);
               ExecutorRegistryImpl.RunnerHelper.run(project, settings.getConfiguration(), settings, DataContext.EMPTY_CONTEXT, executor);
             }
           });

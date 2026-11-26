@@ -391,8 +391,7 @@ public class RunConfigurationsComboBoxAction extends ComboBoxAction implements D
       Project project = e.getProject();
       if (project == null) return;
 
-      RunManager.getInstance(project).setSelectedConfiguration(null);
-      FrameRunConfigurations.setCurrentProject(project);
+      FrameRunConfigurations.select(project, null);
       updatePresentation(null, null, project, e.getPresentation(), e.getPlace());
     }
   }
@@ -452,8 +451,7 @@ public class RunConfigurationsComboBoxAction extends ComboBoxAction implements D
 
     @Override
     public void actionPerformed(final @NotNull AnActionEvent e) {
-      RunManager.getInstance(myProject).setSelectedConfiguration(myConfiguration);
-      FrameRunConfigurations.setCurrentProject(myProject);
+      FrameRunConfigurations.select(myProject, myConfiguration);
       updatePresentation(ExecutionTargetManager.getActiveTarget(myProject), myConfiguration, myProject, e.getPresentation(), e.getPlace());
     }
 

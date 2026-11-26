@@ -73,6 +73,16 @@ object FrameRunConfigurations {
   fun currentConfigurationOf(project: Project): RunnerAndConfigurationSettings? = selectedConfigurationOf(currentProjectOf(project))
 
   /**
+   * Selects [settings] in the run manager of [project] for the user, and makes [project] the current run project of its frame.
+   * `null` selects "Current File".
+   */
+  @JvmStatic
+  fun select(project: Project, settings: RunnerAndConfigurationSettings?) {
+    RunManager.getInstance(project).selectedConfiguration = settings
+    setCurrentProject(project)
+  }
+
+  /**
    * Makes [project] the current run project of its frame. The caller is the code that selects a configuration for the user:
    * a pick in the Run widget, a start of a configuration, a run from a context.
    * The frame owner stores the choice, and a frame with one run project stores nothing.

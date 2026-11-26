@@ -7,6 +7,7 @@ import com.intellij.execution.RunManager;
 import com.intellij.execution.RunnerAndConfigurationSettings;
 import com.intellij.execution.configurations.LocatableConfiguration;
 import com.intellij.execution.impl.RunDialog;
+import com.intellij.execution.ui.FrameRunConfigurations;
 import com.intellij.icons.AllIcons;
 import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.actionSystem.DataContext;
@@ -48,7 +49,9 @@ public final class EditRunConfigAndRunCurrentFileExecutorAction extends RunCurre
 
     String dialogTitle = ExecutionBundle.message("dialog.title.edit.configuration.settings");
     if (RunDialog.editConfiguration(project, runConfig, dialogTitle, myExecutor)) {
+      // a temporary configuration becomes the selected configuration of its project
       RunManager.getInstance(project).setTemporaryConfiguration(runConfig);
+      FrameRunConfigurations.setCurrentProject(project);
       super.doRunCurrentFile(project, runConfig, dataContext);
     }
   }
