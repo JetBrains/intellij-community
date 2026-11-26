@@ -2435,7 +2435,7 @@ object PyTypeChecker {
       val subIsFloat = PyNames.TYPE_FLOAT == subName
       val subIsComplex = PyNames.TYPE_COMPLEX == subName
       if (superName == null || subName == null ||
-          superName == subName ||
+          isSameQualifiedClass(expected.pyClass, actual.pyClass) ||
           (PyNames.TYPE_INT == superName && subIsBool) ||
           ((PyNames.TYPE_LONG == superName || PyNames.ABC_INTEGRAL == superName) && (subIsBool || subIsInt)) ||
           ((PyNames.TYPE_FLOAT == superName || PyNames.ABC_REAL == superName) && (subIsBool || subIsInt || subIsLong)) ||
@@ -3238,9 +3238,21 @@ object PyTypeChecker {
       true
     }
     else {
-      val superName = superClass.name
-      superName != null && superName == subClass.name
+      isSameQualifiedClass(superClass, subClass)
     }
+  }
+
+  /**
+   * Returns true when two class declarations declare one class.
+   * They have the same qualified name, or one of them is the class of the `.pyi` stub of the other.
+   * Two classes with only the same short name, such as `a.Foo` and `b.Foo`, are different classes.
+   * A class without a qualified name, such as a class in a function, is only the same as itself.
+   */
+  private fun isSameQualifiedClass(first: PyClass, second: PyClass): Boolean {
+    if (first.name != second.name) return false
+    val qualifiedName = first.qualifiedName
+    if (qualifiedName != null && qualifiedName == second.qualifiedName) return true
+    return PyiUtil.getPythonStub(first) == second || PyiUtil.getPythonStub(second) == first
   }
 
   private fun isStrUnicodeMatch(subClass: PyClass, superClass: PyClass): Boolean {
