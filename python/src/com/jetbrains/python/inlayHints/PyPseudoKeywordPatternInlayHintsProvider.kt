@@ -50,8 +50,8 @@ class PyPseudoKeywordPatternInlayHintsProvider : InlayHintsProvider {
       .withHorizontalMargin(HintMarginPadding.MarginAndSmallerPadding)
 
     override fun collectFromElement(element: PsiElement, sink: InlayTreeSink) {
-      val typeEvalContext = TypeEvalContext.codeAnalysis(element.project, element.containingFile)
       val classPattern = element as? PyClassPattern ?: return
+      val typeEvalContext = TypeEvalContext.codeAnalysis(element.project, element.containingFile)
       val classType = typeEvalContext.getType(classPattern) as? PyClassType ?: return
       val matchArgs = PyClassPatternImpl.getMatchArgs(classType, typeEvalContext) ?: return
       classPattern.argumentList.patterns.mapIndexed { idx, pattern ->

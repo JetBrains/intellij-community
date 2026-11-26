@@ -49,18 +49,18 @@ class PyTypeInlayHintsProvider : InlayHintsProvider {
     const val SOLVED_FUNCTION_TYPE_PARAMETERS_OPTION_ID: String = "python.type.inlays.solved.type.parameters.function"
   }
 
-  override fun createCollector(file: PsiFile, editor: Editor): InlayHintsCollector = Collector()
+  override fun createCollector(file: PsiFile, editor: Editor): InlayHintsCollector = Collector(file)
 
-  private class Collector : SharedBypassCollector {
+  private class Collector(file: PsiFile) : SharedBypassCollector {
     val returnTypeHintFormat = HintFormat.default.withFontSize(HintFontSize.ABitSmallerThanInEditor)
     val revealTypeHintFormat = returnTypeHintFormat.withHorizontalMargin(HintMarginPadding.MarginAndSmallerPadding)
     val varianceHintFormat = returnTypeHintFormat.withHorizontalMargin(HintMarginPadding.MarginAndSmallerPadding)
     val typeArgumentHintFormat = HintFormat.default
 
-    override fun collectFromElement(element: PsiElement, sink: InlayTreeSink) {
-      val typeEvalContext = TypeEvalContext.codeAnalysis(element.project, element.containingFile)
-      val resolveContext = PyResolveContext.defaultContext(typeEvalContext)
+    // A collector serves one pass over the file in one read action, so one context is valid for all its elements
+    private val resolveContext = PyResolveContext.defaultContext(TypeEvalContext.codeAnalysis(file.project, file))
 
+    override fun collectFromElement(element: PsiElement, sink: InlayTreeSink) {
       sink.whenOptionEnabled(REVEAL_TYPE_OPTION_ID) {
         getInlaysForRevealType(element, sink, resolveContext)
       }
