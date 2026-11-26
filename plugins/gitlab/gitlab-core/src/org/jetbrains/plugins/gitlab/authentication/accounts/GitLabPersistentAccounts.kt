@@ -7,15 +7,19 @@ import com.intellij.openapi.components.SettingsCategory
 import com.intellij.openapi.components.State
 import com.intellij.openapi.components.Storage
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.Serializable
+import org.jetbrains.annotations.ApiStatus
 
 @State(name = "GitLabAccounts",
        category = SettingsCategory.TOOLS,
        exportable = true,
        storages = [Storage(value = "gitlab.xml")], reportStatistic = false)
-internal class GitLabPersistentAccounts : ObservableAccountsRepository<GitLabAccount>,
-                                          SerializablePersistentStateComponent<GitLabPersistentAccounts.GitLabAccountsState>(
-                                            GitLabAccountsState()) {
+@ApiStatus.Internal
+class GitLabPersistentAccounts : ObservableAccountsRepository<GitLabAccount>,
+                                 SerializablePersistentStateComponent<GitLabPersistentAccounts.GitLabAccountsState>(
+                                   GitLabAccountsState()) {
 
   @Serializable
   data class GitLabAccountsState(val accounts: Set<GitLabAccount> = emptySet())
@@ -27,17 +31,18 @@ internal class GitLabPersistentAccounts : ObservableAccountsRepository<GitLabAcc
         updateState {
           GitLabAccountsState(value.toSet())
         }
-        accountsFlow.value = value
+        _accountsFlow.value = value
       }
     }
 
-  override val accountsFlow = MutableStateFlow(emptySet<GitLabAccount>())
+  private val _accountsFlow: MutableStateFlow<Set<GitLabAccount>> = MutableStateFlow(emptySet())
+  override val accountsFlow: StateFlow<Set<GitLabAccount>> = _accountsFlow.asStateFlow()
 
   override fun loadState(state: GitLabAccountsState) {
     synchronized(this) {
       super.loadState(state)
 
-      accountsFlow.value = state.accounts
+      _accountsFlow.value = state.accounts
     }
   }
 
