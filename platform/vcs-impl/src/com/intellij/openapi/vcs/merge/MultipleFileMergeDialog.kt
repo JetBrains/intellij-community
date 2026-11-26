@@ -15,7 +15,6 @@ import com.intellij.diff.statistics.MergeSide
 import com.intellij.diff.statistics.MergeStatisticsCollector
 import com.intellij.diff.statistics.SideAppliedFrom
 import com.intellij.diff.util.Side
-import com.intellij.ide.util.treeView.TreeState
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.edtWriteAction
 import com.intellij.openapi.diagnostic.Logger
@@ -34,9 +33,7 @@ import com.intellij.openapi.vcs.VcsConfiguration
 import com.intellij.openapi.vcs.VcsException
 import com.intellij.openapi.vcs.changes.ui.ChangesComparator
 import com.intellij.openapi.vcs.changes.ui.ChangesGroupingSupport
-import com.intellij.openapi.vcs.changes.ui.ChangesTree
 import com.intellij.openapi.vcs.changes.ui.NoneChangesGroupingFactory
-import com.intellij.openapi.vcs.changes.ui.VcsTreeModelData
 import com.intellij.openapi.vcs.merge.flow.IterativeMergeFlowDelegate
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.ide.progress.ModalTaskOwner
@@ -46,14 +43,12 @@ import com.intellij.platform.util.progress.withProgressText
 import com.intellij.ui.TableSpeedSearch
 import com.intellij.ui.TableUtil
 import com.intellij.ui.treeStructure.treetable.ListTreeTableModelOnColumns
-import com.intellij.ui.treeStructure.treetable.TreeTable
 import com.intellij.ui.treeStructure.treetable.TreeTableModel
 import com.intellij.util.concurrency.annotations.RequiresBlockingContext
 import com.intellij.util.concurrency.annotations.RequiresEdt
 import com.intellij.util.containers.Convertor
 import com.intellij.util.ui.ColumnInfo
 import com.intellij.util.ui.JBUI
-import com.intellij.util.ui.tree.TreeUtil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.NonNls
@@ -408,9 +403,6 @@ open class MultipleFileMergeDialog(
 
 private val LOG = Logger.getInstance(MultipleFileMergeDialog::class.java)
 
-private val TreeTable.selectedFiles: List<VirtualFile>
-  get() = VcsTreeModelData.selected(tree).userObjects(VirtualFile::class.java)
-
 private object CustomColumns {
   fun createColumns(customizer: MergeDialogCustomizer, session: MergeSession): Array<ColumnInfo<*, *>> {
     val columns = ArrayList<ColumnInfo<*, *>>()
@@ -441,64 +433,4 @@ private object CustomColumns {
     override fun getAdditionalWidth() = base.additionalWidth
     override fun getTooltipText() = base.tooltipText ?: columnName
   }
-}
-
-/**
- * See [ChangesTree.TreeStateStrategy] that cannot be applied to [TreeTable]
- */
-private interface TreeTableStateStrategy<T> {
-  fun saveState(table: TreeTable): T
-
-  fun restoreState(table: TreeTable, state: T)
-}
-
-private class SetDefaultTreeStateStrategy : TreeTableStateStrategy<Any?> {
-  override fun saveState(table: TreeTable): Any? = null
-
-  override fun restoreState(table: TreeTable, state: Any?) {
-    TreeUtil.expandAll(table.tree)
-    TreeUtil.promiseSelectFirst(table.tree)
-  }
-}
-
-private class OnGroupingChangeTreeStateStrategy : TreeTableStateStrategy<OnGroupingChangeTreeStateStrategy.SelectionState> {
-  override fun saveState(table: TreeTable): SelectionState {
-    val selectedFiles = table.selectedFiles
-    return SelectionState(selectedFiles)
-  }
-
-  override fun restoreState(table: TreeTable, state: SelectionState) {
-    TreeUtil.expandAll(table.tree)
-
-    val newRoot = table.tree.model.root as DefaultMutableTreeNode
-    val treePaths = state.selectedFiles
-      .mapNotNull { file -> TreeUtil.findNodeWithObject(newRoot, file) }
-      .map { node -> TreeUtil.getPath(newRoot, node) }
-    TreeUtil.selectPaths(table.tree, treePaths)
-
-    if (table.tree.selectionCount == 0) {
-      TreeUtil.promiseSelectFirstLeaf(table.tree)
-    }
-  }
-
-  class SelectionState(val selectedFiles: List<VirtualFile>)
-}
-
-private class OnModelChangeTreeStateStrategy : TreeTableStateStrategy<OnModelChangeTreeStateStrategy.SelectionState> {
-  override fun saveState(table: TreeTable): SelectionState {
-    val treeState = TreeState.createOn(table.tree, false, true)
-    val firstSelectedIndex = table.selectionModel.minSelectionIndex
-    return SelectionState(treeState, firstSelectedIndex)
-  }
-
-  override fun restoreState(table: TreeTable, state: SelectionState) {
-    state.treeState.applyTo(table.tree)
-    TreeUtil.expandAll(table.tree)
-    if (table.tree.selectionCount == 0) {
-      val toSelect = state.firstSelectedIndex.coerceAtMost(table.rowCount - 1)
-      table.selectionModel.setSelectionInterval(toSelect, toSelect)
-    }
-  }
-
-  class SelectionState(val treeState: TreeState, val firstSelectedIndex: Int)
 }
