@@ -3,9 +3,7 @@ package org.jetbrains.kotlin.idea.compiler.configuration
 
 import com.intellij.notification.NotificationGroupManager
 import com.intellij.notification.NotificationType
-import com.intellij.openapi.application.runInEdt
 import com.intellij.openapi.application.runReadActionBlocking
-import com.intellij.openapi.application.runWriteAction
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.State
 import com.intellij.openapi.components.Storage
@@ -241,11 +239,7 @@ class KotlinJpsPluginSettings(project: Project) : BaseKotlinCompilerSettings<Jps
             val instance = getInstance(project)
             val externalSystemIdValidated = validateExternalSystemId(externalSystemId)
             if (rawVersion == rawBundledVersion) {
-                runInEdt {
-                    runWriteAction {
-                        instance.setVersion(rawVersion, externalSystemIdValidated)
-                    }
-                }
+                instance.setVersion(rawVersion, externalSystemIdValidated)
                 return
             }
 
@@ -298,11 +292,9 @@ class KotlinJpsPluginSettings(project: Project) : BaseKotlinCompilerSettings<Jps
                 downloadKotlinJpsInBackground(project, version)
             }
 
-            runInEdt {
-                runWriteAction {
-                    instance.setVersion(version, externalSystemIdValidated)
-                }
-            }
+            // Set the version synchronously: the Gradle import handlers and the data services that run later
+            // in the same import read it.
+            instance.setVersion(version, externalSystemIdValidated)
         }
 
         private fun downloadKotlinJpsInBackground(project: Project, version: String) {

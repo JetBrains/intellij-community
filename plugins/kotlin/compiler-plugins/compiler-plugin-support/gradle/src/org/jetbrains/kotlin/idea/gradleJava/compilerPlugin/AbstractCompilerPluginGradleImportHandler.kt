@@ -5,6 +5,7 @@ package org.jetbrains.kotlin.idea.gradleJava.compilerPlugin
 import com.intellij.openapi.project.Project
 import org.jetbrains.kotlin.idea.compiler.configuration.IdeKotlinVersion
 import org.jetbrains.kotlin.idea.compiler.configuration.KotlinArtifactsDownloader
+import org.jetbrains.kotlin.idea.compiler.configuration.KotlinJpsPluginSettings
 import org.jetbrains.kotlin.idea.facet.KotlinFacet
 import org.jetbrains.kotlin.idea.gradleJava.configuration.GradleProjectImportHandler
 import org.jetbrains.kotlin.idea.serialization.updateCompilerArguments
@@ -33,8 +34,11 @@ abstract class AbstractGradleImportHandler : GradleProjectImportHandler {
         }
     }
 
-    private fun shouldSubstitute(facet: KotlinFacet): Boolean =
-        !GradleProjectSettings.isDelegatedBuildEnabled(facet.module)
+    private fun shouldSubstitute(facet: KotlinFacet): Boolean {
+        if (GradleProjectSettings.isDelegatedBuildEnabled(facet.module)) return false
+        val jpsVersion = IdeKotlinVersion.opt(KotlinJpsPluginSettings.jpsVersion(facet.module.project)) ?: return true
+        return !KotlinArtifactsDownloader.isBuildToolsApiEnabled(jpsVersion.kotlinVersion)
+    }
 
     private fun processCompilerPluginClasspath(facet: KotlinFacet) {
         val project = facet.module.project
