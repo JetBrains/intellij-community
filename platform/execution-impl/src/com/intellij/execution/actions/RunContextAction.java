@@ -14,6 +14,7 @@ import com.intellij.execution.impl.statistics.RunConfigurationOptionUsagesCollec
 import com.intellij.execution.runners.ExecutionEnvironment;
 import com.intellij.execution.runners.ExecutionUtil;
 import com.intellij.execution.runners.ProgramRunner;
+import com.intellij.execution.ui.FrameRunConfigurations;
 import com.intellij.execution.ui.RunConfigurationStartHistory;
 import com.intellij.icons.AllIcons;
 import com.intellij.idea.AppMode;
@@ -78,6 +79,7 @@ public class RunContextAction extends BaseRunConfigurationAction {
                        DataContext dataContext) {
     if (runManager.shouldSetRunConfigurationFromContext()) {
       runManager.setSelectedConfiguration(configuration);
+      FrameRunConfigurations.setCurrentProject(configuration.getConfiguration().getProject());
       RunConfigurationStartHistory.getInstance(configuration.getConfiguration().getProject()).register(configuration);
     }
 

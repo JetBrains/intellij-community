@@ -32,6 +32,7 @@ import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.CustomizedDataContext
+import com.intellij.openapi.actionSystem.DataContext
 import com.intellij.openapi.actionSystem.DecorativeElement
 import com.intellij.openapi.actionSystem.IdeActions
 import com.intellij.openapi.actionSystem.Presentation
@@ -126,7 +127,10 @@ private fun createRunActionToolbar(): ActionToolbar {
       return filterOutRunIfDebugResumeIsPresent(e, visibleChildren)
     }
   }
-  val toolbar = ActionToolbarImpl(ActionPlaces.NEW_UI_RUN_TOOLBAR, group, true)
+  val toolbar = object : ActionToolbarImpl(ActionPlaces.NEW_UI_RUN_TOOLBAR, group, true) {
+    // the actions of the toolbar work with the current run configuration of the frame, not with the active project
+    override fun getDataContext(): DataContext = FrameRunConfigurations.withCurrentProject(super.getDataContext())
+  }
   toolbar.targetComponent = null
   toolbar.isReservePlaceAutoPopupIcon = false
   toolbar.layoutStrategy = ToolbarLayoutStrategy.NOWRAP_STRATEGY
@@ -177,11 +181,17 @@ internal class RedesignedRunToolbarWrapper : WindowHeaderPlaceholder() {
       e.presentation.isEnabledAndVisible = false
       return
     }
+    if (project != null && FrameRunConfigurations.runProjectsOf(project).isEmpty()) {
+      // the frame owner has no run configurations of its own, and the frame has no guest yet
+      e.presentation.isEnabledAndVisible = false
+      return
+    }
     e.presentation.putClientProperty(runToolbarDataKey, isSomeRunningNow(e))
   }
 
   private fun isSomeRunningNow(e: AnActionEvent): Boolean {
-    val project = e.project ?: return false
+    // the event has the active project of the frame, see the data context of the toolbar in createRunActionToolbar
+    val project = FrameRunConfigurations.currentProjectOf(e.project ?: return false)
     val selectedConfiguration: RunnerAndConfigurationSettings? = RunManager.getInstanceIfCreated(project)?.selectedConfiguration
 
     (selectedConfiguration?.configuration as? CompoundRunConfiguration)?.let {

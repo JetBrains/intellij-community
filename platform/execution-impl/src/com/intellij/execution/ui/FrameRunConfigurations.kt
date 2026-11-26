@@ -1,6 +1,17 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.execution.ui
 
+import com.intellij.execution.RunManager
+import com.intellij.execution.RunnerAndConfigurationSettings
+import com.intellij.openapi.actionSystem.CommonDataKeys
+import com.intellij.openapi.actionSystem.CustomizedDataContext
+import com.intellij.openapi.actionSystem.DataContext
+import com.intellij.openapi.components.BaseState
+import com.intellij.openapi.components.Service
+import com.intellij.openapi.components.SimplePersistentStateComponent
+import com.intellij.openapi.components.State
+import com.intellij.openapi.components.Storage
+import com.intellij.openapi.components.StoragePathMacros
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.wm.ex.ProjectFrameCapabilitiesService
@@ -13,6 +24,10 @@ import org.jetbrains.annotations.ApiStatus
  *
  * The run projects of a frame are the projects whose run configurations the Run widget shows: the frame owner and its frame
  * guests. A frame owner with [ProjectFrameCapability.SUPPRESS_OWN_RUN_CONFIGURATIONS] is not a run project.
+ *
+ * A frame has one current run configuration: the configuration that the Run widget shows, and that Run, Debug and Stop use.
+ * It is the selected configuration of the current run project, see [currentProjectOf]. A frame with one run project has the
+ * selected configuration of that project, so nothing changes for it.
  */
 @ApiStatus.Internal
 object FrameRunConfigurations {
@@ -27,5 +42,84 @@ object FrameRunConfigurations {
     return IdeFrameGuests.orderedProjectsOf(frameOwner).filter {
       if (it === frameOwner) !suppressesOwner else !it.isDisposed && it.isInitialized
     }
+  }
+
+  /**
+   * The current run project of the frame that shows [project].
+   *
+   * It is the run project that the user chose last, see [setCurrentProject], while that project has a selected configuration.
+   * Else it is the active project of the frame, so "Current File" follows the project that the user works in.
+   * A frame with one run project gives that project.
+   */
+  @JvmStatic
+  fun currentProjectOf(project: Project): Project {
+    val runProjects = runProjectsOf(project)
+    if (runProjects.size <= 1) {
+      return runProjects.singleOrNull() ?: project
+    }
+    val chosen = IdeFrameGuests.frameOwnerOf(project).service<FrameRunConfigurationState>().state.currentProject
+    if (chosen != null) {
+      val chosenProject = runProjects.firstOrNull { it.locationHash == chosen }
+      if (chosenProject != null && selectedConfigurationOf(chosenProject) != null) {
+        return chosenProject
+      }
+    }
+    val active = IdeFrameGuests.activeProjectOf(project)
+    return if (active in runProjects) active else runProjects.first()
+  }
+
+  /** The current run configuration of the frame that shows [project], or `null` when the frame runs the current file. */
+  @JvmStatic
+  fun currentConfigurationOf(project: Project): RunnerAndConfigurationSettings? = selectedConfigurationOf(currentProjectOf(project))
+
+  /**
+   * Makes [project] the current run project of its frame. The caller is the code that selects a configuration for the user:
+   * a pick in the Run widget, a start of a configuration, a run from a context.
+   * The frame owner stores the choice, and a frame with one run project stores nothing.
+   */
+  @JvmStatic
+  fun setCurrentProject(project: Project) {
+    if (project.isDisposed || runProjectsOf(project).size <= 1) {
+      return
+    }
+    IdeFrameGuests.frameOwnerOf(project).service<FrameRunConfigurationState>().state.currentProject = project.locationHash
+  }
+
+  /**
+   * The project to start or to show [settings] in, for an action whose event has [eventProject]: the project of the
+   * configuration when it is another run project of the same frame, else [eventProject].
+   */
+  @JvmStatic
+  fun projectOf(settings: RunnerAndConfigurationSettings, eventProject: Project): Project {
+    val owner = settings.configuration.project
+    return if (owner === eventProject || owner.isDisposed || owner !in runProjectsOf(eventProject)) eventProject else owner
+  }
+
+  /**
+   * [context] with the current run project of its frame as the project, for the actions of the run toolbar.
+   * These actions read the run manager of the project of their event.
+   */
+  internal fun withCurrentProject(context: DataContext): DataContext {
+    val project = CommonDataKeys.PROJECT.getData(context)?.takeIf { !it.isDisposed } ?: return context
+    val current = currentProjectOf(project)
+    if (current === project) {
+      return context
+    }
+    return CustomizedDataContext.withSnapshot(context) { sink ->
+      sink[CommonDataKeys.PROJECT] = current
+    }
+  }
+
+  private fun selectedConfigurationOf(project: Project): RunnerAndConfigurationSettings? {
+    return RunManager.getInstanceIfCreated(project)?.selectedConfiguration
+  }
+}
+
+/** The choice of the current run project of a frame, kept for the frame owner as the location hash of the project. */
+@Service(Service.Level.PROJECT)
+@State(name = "FrameRunConfiguration", storages = [Storage(StoragePathMacros.PRODUCT_WORKSPACE_FILE)])
+internal class FrameRunConfigurationState : SimplePersistentStateComponent<FrameRunConfigurationState.State>(State()) {
+  class State : BaseState() {
+    var currentProject: String? by string()
   }
 }

@@ -13,6 +13,7 @@ import com.intellij.execution.executors.DefaultRunExecutor;
 import com.intellij.execution.executors.ExecutorGroup;
 import com.intellij.execution.impl.EditConfigurationsDialog;
 import com.intellij.execution.runToolbar.RunToolbarSlotManager;
+import com.intellij.execution.ui.FrameRunConfigurations;
 import com.intellij.execution.ui.RedesignedRunWidgetKt;
 import com.intellij.execution.ui.RunToolbarPopupKt;
 import com.intellij.icons.AllIcons;
@@ -391,6 +392,7 @@ public class RunConfigurationsComboBoxAction extends ComboBoxAction implements D
       if (project == null) return;
 
       RunManager.getInstance(project).setSelectedConfiguration(null);
+      FrameRunConfigurations.setCurrentProject(project);
       updatePresentation(null, null, project, e.getPresentation(), e.getPlace());
     }
   }
@@ -451,6 +453,7 @@ public class RunConfigurationsComboBoxAction extends ComboBoxAction implements D
     @Override
     public void actionPerformed(final @NotNull AnActionEvent e) {
       RunManager.getInstance(myProject).setSelectedConfiguration(myConfiguration);
+      FrameRunConfigurations.setCurrentProject(myProject);
       updatePresentation(ExecutionTargetManager.getActiveTarget(myProject), myConfiguration, myProject, e.getPresentation(), e.getPlace());
     }
 

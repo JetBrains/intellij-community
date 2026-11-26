@@ -18,6 +18,7 @@ import com.intellij.execution.impl.ExecutionManagerImplKt;
 import com.intellij.execution.impl.RunnerAndConfigurationSettingsImpl;
 import com.intellij.execution.runners.ExecutionUtil;
 import com.intellij.execution.runners.ProgramRunner;
+import com.intellij.execution.ui.FrameRunConfigurations;
 import com.intellij.execution.ui.RunContentDescriptor;
 import com.intellij.execution.ui.RunState;
 import com.intellij.execution.ui.RunStatusHistory;
@@ -104,19 +105,20 @@ public class ExecutorAction extends AnAction implements DumbAware, ActionIdProvi
 
     Presentation presentation = e.getPresentation();
     presentation.putClientProperty(ExecutorActionStatus.KEY, null); // by default
-    Project project = e.getProject();
-    if (project == null || !project.isInitialized() || project.isDisposed()) {
-      presentation.setEnabled(false);
-      return;
-    }
-
-    RunManager runManager = RunManager.getInstanceIfCreated(project);
-    if (runManager == null) {
+    Project eventProject = e.getProject();
+    if (eventProject == null || !eventProject.isInitialized() || eventProject.isDisposed()) {
       presentation.setEnabled(false);
       return;
     }
 
     RunnerAndConfigurationSettings selectedSettings = getSelectedConfiguration(e);
+    // the current run configuration of a frame with several run projects can belong to another project than the event
+    Project project = selectedSettings == null ? eventProject : FrameRunConfigurations.projectOf(selectedSettings, eventProject);
+    if (RunManager.getInstanceIfCreated(project) == null) {
+      presentation.setEnabled(false);
+      return;
+    }
+
     boolean enabled = false;
     ExecutorActionStatus actionStatus = null;
     boolean runConfigAsksToHideDisabledExecutorButtons = false;
@@ -410,8 +412,7 @@ public class ExecutorAction extends AnAction implements DumbAware, ActionIdProvi
 
   protected @Nullable RunnerAndConfigurationSettings getSelectedConfiguration(@NotNull AnActionEvent e) {
     Project project = e.getProject();
-    RunManager runManager = project == null ? null : RunManager.getInstanceIfCreated(project);
-    return runManager == null ? null : runManager.getSelectedConfiguration();
+    return project == null ? null : FrameRunConfigurations.currentConfigurationOf(project);
   }
 
   protected void run(@NotNull Project project, @NotNull RunnerAndConfigurationSettings settings, @NotNull DataContext dataContext) {
@@ -427,7 +428,7 @@ public class ExecutorAction extends AnAction implements DumbAware, ActionIdProvi
 
     RunnerAndConfigurationSettings selectedConfiguration = getSelectedConfiguration(e);
     if (selectedConfiguration != null) {
-      run(project, selectedConfiguration, e.getDataContext());
+      run(FrameRunConfigurations.projectOf(selectedConfiguration, project), selectedConfiguration, e.getDataContext());
     }
     else if (RunConfigurationsComboBoxAction.hasRunCurrentFileItem(project)) {
       runCurrentFile(e);
