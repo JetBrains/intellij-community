@@ -49,11 +49,13 @@ internal fun runRenameOnModPlan(
     if (renameParamsObject["overloadRenamer.onlyPrimaryElement"]?.asBoolean == true) {
         with(AutomaticOverloadsRenamer) { substitution.elementFilter = { false } }
     }
-    // As the legacy test, which gives the substituted element to RenameProcessor: no question about the base method.
+    // As the legacy test, which gives the substituted element to RenameProcessor: no substitution, no question about the base method.
     val options = ModPlanOptionValues.EMPTY.with(ModPlanRenameOptions.SEARCH_IN_COMMENTS, isSearchInComments)
         .with(ModPlanRenameOptions.SEARCH_TEXT_OCCURRENCES, isSearchTextOccurrences)
         .with(ModPlanJavaRenameOptions.RENAME_BASE_METHOD, false)
-    ModPlanRenameTestSupport.renameOnModPlan(project, substitution, newName, ModPlanRenameTestSupport.withEveryRenamer(options))
+    ModPlanRenameTestSupport.renameOnModPlan(
+        project, substitution, newName, substitute = false, ModPlanRenameTestSupport.withEveryRenamer(options)
+    )
 }
 
 private val KNOWN_GAPS: Map<String, List<String>> = mapOf(

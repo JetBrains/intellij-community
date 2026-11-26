@@ -8,10 +8,12 @@ import com.intellij.openapi.components.service
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.pom.PomTargetPsiElement
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiNamedElement
 import com.intellij.psi.SmartPointerManager
 import com.intellij.psi.SmartPsiFileRange
+import com.intellij.psi.impl.RenameableFakePsiElement
 import com.intellij.psi.search.SearchScope
 import com.intellij.refactoring.RefactoringBundle
 import com.intellij.refactoring.listeners.RefactoringEventData
@@ -24,10 +26,12 @@ import com.intellij.refactoring.modplan.ModPlanEdit
 import com.intellij.refactoring.modplan.ModPlanFinalStep
 import com.intellij.refactoring.modplan.ModPlanOptionValues
 import com.intellij.refactoring.modplan.ModPlanRefactoring
+import com.intellij.refactoring.modplan.ModPlanRenameableElement
 import com.intellij.refactoring.modplan.ModPlanRequest
 import com.intellij.refactoring.modplan.rename.ModPlanRenameProvider.ElementsForRename
 import com.intellij.refactoring.modplan.rename.ModPlanRenameProvider.SubjectUsage.CollisionKind
 import com.intellij.refactoring.modplan.rename.ModPlanRenameProvider.Substitution
+import com.intellij.refactoring.rename.PsiElementRenameHandler
 import com.intellij.usageView.UsageInfo
 import com.intellij.usageView.UsageViewBundle
 import com.intellij.usageView.UsageViewUtil
@@ -78,7 +82,11 @@ class ModPlanRenameRefactoring : ModPlanRefactoring {
   override fun chain(chainBuilder: ModPlanChainBuilder): RenameChain {
     val subject = chainBuilder.request.subjects().first()
     val newName = chainBuilder.request.optionValues().get(ModPlanRenameOptions.NEW_NAME)
-    if (subject.element() == null) {
+    val element = subject.element()
+    // A vetoed element is not renamable, as the legacy rename action is not available for it. The action checks the element that the user
+    // picks, before the substitution. With no substitution, the caller gives an element after it, as the legacy dialog and quick fix do.
+    val substitutes = chainBuilder.request.optionValues().get(ModPlanRenameOptions.SUBSTITUTE_TARGET)
+    if (element == null || substitutes && PsiElementRenameHandler.isVetoed(element)) {
       return chainEndingWithRefusedPlan(chainBuilder, ModPlanAnalysisResult.RefusedReason.NOT_APPLICABLE, subject)
     }
     val owner = ownerOf(subject)
@@ -313,11 +321,14 @@ class ModPlanRenameRefactoring : ModPlanRefactoring {
 
     /**
      * @return the provider that owns [subject]: the first one in the extension order that is applicable to it; null if it is legacy only
-     * for [subject], or if the ModPlan rename does not support its language, see [ModPlanRenameLanguages]
+     * for [subject], or if the ModPlan rename does not support its language, see [ModPlanRenameLanguages]. A fake element that is not a
+     * [ModPlanRenameableElement] has no owner, as its `setName` cannot run on a copy. A [PomTargetPsiElement] is not such a fake element:
+     * the provider writes a declared target on a copy, see [ModPlanRenameUtil.declaredTargetEdit].
      */
     internal fun ownerOf(subject: SymbolPointer): ModPlanRenameProvider? {
       val element = subject.element()
       if (element != null && !ModPlanRenameLanguages.isSupported(element)) return null
+      if (element is RenameableFakePsiElement && element !is PomTargetPsiElement && element !is ModPlanRenameableElement) return null
       return ModPlanRenameProvider.EP_NAME.findFirstSafe { it.isOwner(subject) }?.takeUnless { it.isLegacyOnly(subject) }
     }
   }

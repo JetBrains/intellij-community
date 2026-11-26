@@ -32,7 +32,17 @@ object ModPlanRenameTestSupport {
    */
   @JvmStatic
   fun renameOnModPlan(project: Project, target: PsiElement, newName: String, options: ModPlanOptionValues) {
-    val ready = when (val plan = planOnModPlan(project, target, newName, options)) {
+    renameOnModPlan(project, target, newName, substitute = true, options)
+  }
+
+  /**
+   * @param substitute whether the provider may substitute [target]; off for a test that substitutes it itself, as a legacy test that
+   * gives the substituted element to `RenameProcessor`
+   * @see renameOnModPlan
+   */
+  @JvmStatic
+  fun renameOnModPlan(project: Project, target: PsiElement, newName: String, substitute: Boolean, options: ModPlanOptionValues) {
+    val ready = when (val plan = planOnModPlan(project, target, newName, substitute, options)) {
       // The legacy rename shows the message of a general reason before it starts, as an error hint, which a unit test throws.
       is ModPlan.RefusedPlan -> throw runReadActionBlocking { PsiElementRenameHandler.getRenameErrorMessage(project, null, target, true) }?.let {
         CommonRefactoringUtil.RefactoringErrorHintException(RefactoringBundle.getCannotRefactorMessage(it))

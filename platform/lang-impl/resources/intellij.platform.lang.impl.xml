@@ -1545,6 +1545,8 @@
     <refactoring.modPlanSafeDeleteProvider implementation="com.intellij.refactoring.modplan.safeDelete.impl.ModPlanLegacyBridgeSafeDeleteProvider" order="last"/>
     <refactoring.modPlanRenameProvider implementation="com.intellij.refactoring.rename.RenamePsiFileProcessor$ModPlanRenamePsiFileProvider"
                                        order="last, before modPlanHeadlessRename"/>
+    <refactoring.modPlanRenameProvider implementation="com.intellij.refactoring.modplan.rename.impl.ModPlanRenameableElementProvider"
+                                       order="last, before modPlanHeadlessRename"/>
     <refactoring.modPlanRenameProvider implementation="com.intellij.refactoring.modplan.rename.impl.ModPlanHeadlessRenameProvider"
                                        id="modPlanHeadlessRename" order="last"/>
     <refactoring.modPlanMoveProvider implementation="com.intellij.refactoring.modplan.move.impl.ModPlanFileMoveProvider"

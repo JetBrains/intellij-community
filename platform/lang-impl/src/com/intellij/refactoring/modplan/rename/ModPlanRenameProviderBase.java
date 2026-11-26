@@ -17,6 +17,7 @@ import com.intellij.refactoring.modplan.ModPlanConflicts;
 import com.intellij.refactoring.modplan.ModPlanEdit;
 import com.intellij.refactoring.modplan.ModPlanOptionValues;
 import com.intellij.refactoring.modplan.ModPlanQuestion;
+import com.intellij.refactoring.modplan.ModPlanRenameableElement;
 import com.intellij.refactoring.modplan.ModPlanRequest;
 import com.intellij.refactoring.rename.CollisionUsageInfo;
 import com.intellij.refactoring.rename.RenameUtilBase;
@@ -321,9 +322,11 @@ public abstract class ModPlanRenameProviderBase implements ModPlanRenameProvider
    * @return the edits that rename the declaration of {@code element}. An element with no text of its own gets no edit, and its usages
    * get the new name. Such an element is a fake element of no file, such as a path variable. It is also a light element whose source has
    * another name, such as a Lombok getter. The subject of the source renames the source. A model target that declares its name range,
-   * such as a DOM element, gets the edit of {@link ModPlanRenameUtil#declaredTargetEdit}.
+   * such as a DOM element, gets the edit of {@link ModPlanRenameUtil#declaredTargetEdit}. A {@link ModPlanRenameableElement} gives its
+   * own edits.
    */
   protected @NotNull List<ModPlanEdit> declarationEdits(@NotNull PsiElement element, @NotNull String newName) {
+    if (element instanceof ModPlanRenameableElement renameable) return renameable.nameEdits(newName);
     if (element instanceof PomTargetPsiElement pomElement && pomElement.getTarget() instanceof PsiDeclaredTarget declaredTarget) {
       ModPlanEdit edit = ModPlanRenameUtil.declaredTargetEdit(declaredTarget, newName);
       if (edit != null) return List.of(edit);
