@@ -29,7 +29,7 @@ import org.jetbrains.plugins.github.ui.icons.GHAvatarIconsProvider
 class GHPRDataContext internal constructor(
   val scope: CoroutineScope,
   private val requestExecutor: GithubApiRequestExecutor,
-  internal val dataProviderRepository: GHPRDataProviderRepository,
+  val dataProviderRepository: GHPRDataProviderRepository,
   val securityService: GHPRSecurityService,
   val repositoryDataService: GHPRRepositoryDataService,
   internal val creationService: GHPRCreationService,
