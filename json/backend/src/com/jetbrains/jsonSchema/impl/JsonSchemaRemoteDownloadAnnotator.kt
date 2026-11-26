@@ -21,6 +21,7 @@ import com.jetbrains.jsonSchema.remote.http.RemoteDownloadFailure
 
 class JsonSchemaRemoteDownloadAnnotator : Annotator, DumbAware {
   override fun annotate(element: PsiElement, holder: AnnotationHolder) {
+    if (!doesProcessHostSchemaModel()) return
     val rangeAndUrl = when {
       element is JsonStringLiteral && (element.parent as? JsonProperty)?.name == "\$schema" ->
         element.textRange to JsonFileResolver.replaceUnsafeSchemaStoreUrls(element.value)

@@ -81,6 +81,7 @@ jvm_library(
         "//platform/eel-nioFs",
         "//libraries/kotlinx/serialization/core",
         "//libraries/kotlinx/serialization/json",
+        "//platform/productMode",
     ],
 )
 ### auto-generated section `build intellij.json.backend` end

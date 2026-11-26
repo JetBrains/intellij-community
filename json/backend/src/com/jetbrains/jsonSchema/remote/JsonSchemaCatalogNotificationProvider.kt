@@ -19,11 +19,14 @@ import com.jetbrains.jsonSchema.fus.JsonSchemaCatalogNotificationAction
 import com.jetbrains.jsonSchema.extension.JsonSchemaInfo
 import com.jetbrains.jsonSchema.ide.JsonSchemaService
 import com.jetbrains.jsonSchema.fus.logNotificationAction
+import com.jetbrains.jsonSchema.impl.doesProcessHostSchemaModel
 import java.util.function.Function
 import javax.swing.JComponent
 
 class JsonSchemaCatalogNotificationProvider : EditorNotificationProvider, DumbAware {
   override fun collectNotificationData(project: Project, file: VirtualFile): Function<in FileEditor, out JComponent?>? {
+    if (!doesProcessHostSchemaModel()) return null
+
     val service = JsonSchemaService.Impl.get(project)
     if (!service.isApplicableToFile(file)) return null
 

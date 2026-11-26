@@ -10,6 +10,7 @@ import com.intellij.psi.PsiElementVisitor;
 import com.intellij.psi.PsiFile;
 import com.jetbrains.jsonSchema.ide.JsonSchemaService;
 import com.jetbrains.jsonSchema.impl.JsonSchemaObject;
+import com.jetbrains.jsonSchema.impl.JsonSchemaProductMode;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.yaml.psi.YAMLFile;
 
@@ -20,6 +21,10 @@ public abstract class YamlJsonSchemaInspectionBase extends LocalInspectionTool {
   public @NotNull PsiElementVisitor buildVisitor(@NotNull ProblemsHolder holder,
                                                  boolean isOnTheFly,
                                                  @NotNull LocalInspectionToolSession session) {
+    if (!JsonSchemaProductMode.doesProcessHostSchemaModel()) {
+      return PsiElementVisitor.EMPTY_VISITOR;
+    }
+
     PsiFile file = holder.getFile();
     if (!(file instanceof YAMLFile)) {
       return PsiElementVisitor.EMPTY_VISITOR;

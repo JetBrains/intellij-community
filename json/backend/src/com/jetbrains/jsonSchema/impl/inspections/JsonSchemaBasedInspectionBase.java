@@ -14,6 +14,7 @@ import com.intellij.util.containers.ContainerUtil;
 import com.jetbrains.jsonSchema.ide.JsonSchemaService;
 import com.jetbrains.jsonSchema.impl.JsonOriginalPsiWalker;
 import com.jetbrains.jsonSchema.impl.JsonSchemaObject;
+import com.jetbrains.jsonSchema.impl.JsonSchemaProductMode;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -23,6 +24,8 @@ public abstract class JsonSchemaBasedInspectionBase extends LocalInspectionTool 
 
   @Override
   public @NotNull PsiElementVisitor buildVisitor(final @NotNull ProblemsHolder holder, boolean isOnTheFly, @NotNull LocalInspectionToolSession session) {
+    if (!JsonSchemaProductMode.doesProcessHostSchemaModel()) return PsiElementVisitor.EMPTY_VISITOR;
+
     PsiFile file = holder.getFile();
     Collection<PsiElement> allRoots = JsonOriginalPsiWalker.INSTANCE.getRoots(file);
     // JSON may have only a single root element

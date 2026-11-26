@@ -89,6 +89,7 @@ jvm_library(
         "//platform/statistics",
         "//json/networknt.wrapper",
         "//libraries/junit6",
+        "//platform/productMode",
         "//json/backend/tests/testFramework",
     ],
 )
