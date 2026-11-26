@@ -54,6 +54,17 @@ public interface MergeSession {
   boolean canMerge(@NotNull VirtualFile file);
 
   /**
+   * Returns true if Accept Yours/Theirs can resolve the given file.
+   * By default, it can resolve only a file that can be merged by its content.
+   *
+   * @param file a file with conflicts shown in the dialog.
+   * @see MergeSessionEx#canAcceptRevision
+   */
+  default boolean canAcceptRevision(@NotNull VirtualFile file) {
+    return canMerge(file);
+  }
+
+  /**
    * Called when the user executes one of the resolve actions (merge, accept yours, accept theirs) for
    * a conflicting file. Note that if canMerge() is false for the file, the nothing is done by the idea,
    * the implementer should perform necessary actions for conflict resolution itself.

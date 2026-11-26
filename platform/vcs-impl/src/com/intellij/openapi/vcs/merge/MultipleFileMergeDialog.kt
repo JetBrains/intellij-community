@@ -172,8 +172,7 @@ open class MultipleFileMergeDialog(
   private fun updateButtonState() {
     val selectedFiles = table.selectedFiles
     val haveUnmergeableFiles = selectedFiles.any { !mergeSession.canMerge(it) }
-    // A MergeSessionEx accepts a side with a VCS command, so the file needs no merge by content
-    val haveUnacceptableFiles = haveUnmergeableFiles && mergeSession !is MergeSessionEx
+    val haveUnacceptableFiles = selectedFiles.any { !mergeSession.canAcceptRevision(it) }
 
     mergeFlowDelegate.onTreeChanged(selectedFiles,
                                     processedFiles = processedFiles,
