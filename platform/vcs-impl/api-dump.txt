@@ -2925,17 +2925,13 @@ f:com.intellij.openapi.vcs.merge.MergeUtils
 - sf:INSTANCE:com.intellij.openapi.vcs.merge.MergeUtils
 - sf:putRevisionInfos(com.intellij.diff.merge.MergeRequest,com.intellij.openapi.vcs.merge.MergeData):V
 - sf:putRevisionInfos(com.intellij.diff.requests.DiffRequest,com.intellij.openapi.vcs.merge.MergeData):V
-c:com.intellij.openapi.vcs.merge.MultipleFileMergeDialog
+f:com.intellij.openapi.vcs.merge.MultipleFileMergeDialog
 - com.intellij.openapi.ui.DialogWrapper
 - <init>(com.intellij.openapi.project.Project,java.util.List,com.intellij.openapi.vcs.merge.MergeProvider,com.intellij.openapi.vcs.merge.MergeDialogCustomizer):V
+- <init>(com.intellij.openapi.project.Project,java.util.List,com.intellij.openapi.vcs.merge.MergeProvider,com.intellij.openapi.vcs.merge.MergeDialogCustomizer,kotlin.jvm.functions.Function1):V
+- b:<init>(com.intellij.openapi.project.Project,java.util.List,com.intellij.openapi.vcs.merge.MergeProvider,com.intellij.openapi.vcs.merge.MergeDialogCustomizer,kotlin.jvm.functions.Function1,I,kotlin.jvm.internal.DefaultConstructorMarker):V
 - f:acceptAndFinish():V
-- p:beforeResolve(java.util.Collection):Z
-- p:createActions():javax.swing.Action[]
-- p:createCenterPanel():javax.swing.JComponent
-- p:createSouthPanel():javax.swing.JComponent
-- p:dispose():V
 - doCancelAction():V
-- p:getDimensionServiceKey():java.lang.String
 - getPreferredFocusedComponent():javax.swing.JComponent
 - f:getProcessedFiles():java.util.List
 - f:getShouldFinishMergeAfterClosing():Z

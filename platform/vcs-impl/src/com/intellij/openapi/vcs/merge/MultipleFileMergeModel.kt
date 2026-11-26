@@ -8,56 +8,88 @@ import com.intellij.diff.merge.MergeConflictModel
 import com.intellij.diff.merge.MergeRequest
 import com.intellij.diff.merge.MergeResult
 import com.intellij.diff.merge.MergeUtil
+import com.intellij.diff.statistics.FileOpenedFrom
+import com.intellij.diff.statistics.FileOpenedHow
+import com.intellij.diff.statistics.FileOpenedOn
 import com.intellij.diff.statistics.MagicWandResult
+import com.intellij.diff.statistics.MergeFlow
+import com.intellij.diff.statistics.MergeSide
 import com.intellij.diff.statistics.MergeStatisticsCollector
 import com.intellij.diff.statistics.RevertUsedOn
+import com.intellij.diff.statistics.SideAppliedFrom
 import com.intellij.diff.util.DiffUtil
 import com.intellij.diff.util.Side
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.ModalityState
+import com.intellij.openapi.application.asContextElement
 import com.intellij.openapi.application.edtWriteAction
 import com.intellij.openapi.application.runWriteAction
 import com.intellij.openapi.command.WriteCommandAction.writeCommandAction
+import com.intellij.openapi.diagnostic.getOrHandleException
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.NlsContexts
 import com.intellij.openapi.vcs.VcsBundle
+import com.intellij.openapi.vcs.VcsConfiguration
 import com.intellij.openapi.vcs.VcsException
 import com.intellij.openapi.vcs.changes.VcsDirtyScopeManager
+import com.intellij.openapi.vcs.changes.ui.ChangesComparator
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.platform.ide.progress.ModalTaskOwner
+import com.intellij.platform.ide.progress.TaskCancellation
+import com.intellij.platform.ide.progress.runWithModalProgressBlocking
+import com.intellij.platform.ide.progress.withModalProgress
 import com.intellij.platform.util.progress.reportSequentialProgress
 import com.intellij.platform.util.progress.withProgressText
 import com.intellij.ui.UIBundle
 import com.intellij.util.concurrency.annotations.RequiresBackgroundThread
 import com.intellij.util.concurrency.annotations.RequiresEdt
 import com.intellij.util.concurrency.annotations.RequiresWriteLock
+import com.intellij.vcs.VcsDisposable
 import com.intellij.vcsUtil.VcsUtil
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.Nls
 import org.jetbrains.annotations.VisibleForTesting
 import java.io.IOException
 
 /**
- * The state and the operations of [MultipleFileMergeDialog] without its UI.
+ * The state and the operations of [MultipleFileMergeDialog]. The operations run in the [coroutineScope] one at a time, and they show
+ * their modal progress over the [modalTaskOwner]. An operation publishes a merge request to show in the merge viewer and the messages
+ * for the user in [state], and the dialog shows them.
  *
  * A file is resolved when its merge model has no unresolved change.
  * A file is processed when the merge session knows its resolution. A processed file leaves the dialog.
+ *
+ * @param beforeResolve prepares the files for a resolution, for example opens them for edit. It returns false to keep them as they are.
+ *   The model calls it on the EDT before Resolve All Simple Conflicts and before it opens files in the merge viewer, and on a background
+ *   thread under the modal progress of Accept Yours/Theirs.
+ * @param modalTaskOwner the window over which the operations show their modal progress.
+ * @param parentDisposable ends the model: its disposal cancels the operations and disposes the merge models.
  */
 internal class MultipleFileMergeModel(
   private val project: Project,
-  val files: List<VirtualFile>,
+  files: List<VirtualFile>,
   private val mergeProvider: MergeProvider,
   private val mergeDialogCustomizer: MergeDialogCustomizer,
+  private val vcsConfiguration: VcsConfiguration,
+  private val beforeResolve: (List<VirtualFile>) -> Boolean,
+  private val modalTaskOwner: ModalTaskOwner,
   parentDisposable: Disposable,
 ) {
+  private val coroutineScope = VcsDisposable.getInstance(project).childScope("MultipleFileMergeModel", parentDisposable)
   val mergeSession: MergeSession = mergeProvider.createMergeSession(files)
   private val dataHolder = MergeConflictIterativeDataHolder(
     project = project,
@@ -72,25 +104,36 @@ internal class MultipleFileMergeModel(
    * The snapshot of the conflicts. The model publishes a new one after each operation and each change of a merge model.
    */
   val state: StateFlow<MergeConflictsState>
-    field = MutableStateFlow(MergeConflictsState(files.map { file ->
-      ConflictFileState(file = file,
-                        isProcessed = false,
-                        canMerge = mergeSession.canMerge(file),
-                        canAcceptRevision = mergeSession.canAcceptRevision(file),
-                        changes = null)
-    }))
+    field = MutableStateFlow(MergeConflictsState(
+      files = files.map { file ->
+        ConflictFileState(file = file,
+                          isProcessed = false,
+                          canMerge = mergeSession.canMerge(file),
+                          canAcceptRevision = mergeSession.canAcceptRevision(file),
+                          changes = null)
+      },
+      isGroupedByDirectory = vcsConfiguration.GROUP_MULTIFILE_MERGE_BY_DIRECTORY,
+    ))
+
+  /** Completes when the merge viewer of [MergeConflictsState.mergeRequestToShow] closes. */
+  @Volatile
+  private var viewerClosed: CompletableDeferred<Unit>? = null
+
+  /** How many times each file has been opened in the merge viewer (1 on the first open). */
+  private val fileOpenCounts = mutableMapOf<VirtualFile, Int>()
 
   /** True while an operation of this model changes the merge models. The operation publishes their changes once at its end. */
   private var isChangingModels = false
 
   /** Returns the files that wait for a resolution and have unresolved changes or no merge model. */
-  fun getUnresolvedFiles(): List<VirtualFile> = state.value.unprocessedFiles.filterNot { it.isResolved }.map { it.file }
+  private fun getUnresolvedFiles(): List<VirtualFile> = state.value.unprocessedFiles.filterNot { it.isResolved }.map { it.file }
 
   /**
-   * Resets the changes of the [files] to the merge base and drops their merge models.
+   * Resets the changes of the [files] to the merge base and drops their merge models. Does nothing while an operation runs.
    */
   @RequiresEdt
   fun revertResolution(files: List<VirtualFile>) {
+    if (state.value.isOperationRunning) return
     logRevert(files)
     changeModels(files) {
       dataHolder.removeFiles(files)
@@ -100,31 +143,50 @@ internal class MultipleFileMergeModel(
   }
 
   /**
-   * Resolves each change of the [files] that has a simple resolution, and publishes the result in [MergeConflictsState.autoResolve].
-   * It publishes the result also for no file, and after an error or a cancellation.
+   * Groups the files of the table by their directories, or shows them flat. Keeps the choice for the next merge.
    */
-  suspend fun resolveSimpleConflicts(files: List<VirtualFile>) {
-    val before = state.updateAndGet { it.copy(autoResolve = AutoResolveState.Running) }
-    try {
-      withProgressText(VcsBundle.message("multiple.file.merge.modal.progress.title.resolving.conflicts")) {
-        reportSequentialProgress(files.size) { reporter ->
-          for ([index, file] in files.withIndex()) {
-            reporter.itemStep(VcsBundle.message("multiple.file.merge.modal.progress.resolving.file", index + 1, files.size)) {
-              val mergeModel = prepareMergeModel(file) ?: return@itemStep
-              edtWriteAction {
-                changeModels(listOf(file)) { mergeModel.resolveAllChangesAutomatically() }
+  @RequiresEdt
+  fun setGroupedByDirectory(isGrouped: Boolean) {
+    vcsConfiguration.GROUP_MULTIFILE_MERGE_BY_DIRECTORY = isGrouped
+    state.update { it.copy(isGroupedByDirectory = isGrouped) }
+  }
+
+  /**
+   * Resolves each change of the unresolved files that has a simple resolution, in the order of the table.
+   * Publishes the result in [MergeConflictsState.autoResolve], also for no file, and after an error or a cancellation.
+   */
+  @RequiresEdt
+  fun resolveSimpleConflicts() {
+    launchOperation {
+      // Resolve in the order of the table
+      val tableOrder = ChangesComparator.getVirtualFileComparator(!state.value.isGroupedByDirectory)
+      val unresolvedFiles = getUnresolvedFiles().sortedWith(tableOrder)
+      val isPrepared = unresolvedFiles.isNotEmpty() && withContext(Dispatchers.EDT) { beforeResolve(unresolvedFiles) }
+      val files = if (isPrepared) unresolvedFiles else emptyList()
+      withModalProgress(modalTaskOwner, "", TaskCancellation.cancellable()) {
+        val before = state.updateAndGet { it.copy(autoResolve = AutoResolveState.Running) }
+        try {
+          withProgressText(VcsBundle.message("multiple.file.merge.modal.progress.title.resolving.conflicts")) {
+            reportSequentialProgress(files.size) { reporter ->
+              for ([index, file] in files.withIndex()) {
+                reporter.itemStep(VcsBundle.message("multiple.file.merge.modal.progress.resolving.file", index + 1, files.size)) {
+                  val mergeModel = prepareMergeModel(file) ?: return@itemStep
+                  edtWriteAction {
+                    changeModels(listOf(file)) { mergeModel.resolveAllChangesAutomatically() }
+                  }
+                }
               }
             }
           }
         }
+        finally {
+          // Each step published the changes of its file
+          val after = state.value
+          logAutoResolve(before, after)
+          val isCancelled = !currentCoroutineContext().isActive
+          state.update { it.copy(autoResolve = createFinishedState(before, after, canRunAgain = isCancelled)) }
+        }
       }
-    }
-    finally {
-      // Each step published the changes of its file
-      val after = state.value
-      logAutoResolve(before, after)
-      val isCancelled = !currentCoroutineContext().isActive
-      state.update { it.copy(autoResolve = createFinishedState(before, after, canRunAgain = isCancelled)) }
     }
   }
 
@@ -158,32 +220,174 @@ internal class MultipleFileMergeModel(
   }
 
   /**
+   * Accepts the [side] for the [files]. Each change of a merge model takes the side, and the merge session accepts the side of each
+   * other file. The caller asks the user first when a file has resolved changes, because the accept discards them.
+   */
+  @RequiresEdt
+  fun acceptSide(files: List<VirtualFile>, side: Side, from: SideAppliedFrom) {
+    launchOperation {
+      val mergeSide = when (side) {
+        Side.LEFT -> MergeSide.LEFT
+        Side.RIGHT -> MergeSide.RIGHT
+      }
+      MergeStatisticsCollector.logSideAppliedOnTable(project, mergeSide, from, files.size)
+      withModalProgress(modalTaskOwner,
+                        VcsBundle.message("multiple.file.merge.dialog.progress.title.resolving.conflicts"),
+                        TaskCancellation.cancellable()) {
+        val acceptance = prepareSideAcceptance(files)
+        withContext(Dispatchers.EDT) { acceptSideForModels(side, acceptance.filesWithModel) }
+        val filesWithoutModel = acceptance.filesWithoutModel
+        if (filesWithoutModel.isEmpty() || !beforeResolve(filesWithoutModel)) return@withModalProgress
+        runCatching {
+          // A MergeSessionEx runs a VCS command. Any other session gets the content of the side.
+          when (val session = mergeSession) {
+            is MergeSessionEx -> acceptSideWithSession(session, side, filesWithoutModel)
+            else -> acceptSideViaContent(side, filesWithoutModel)
+          }
+        }.getOrHandleException { error ->
+          state.update { it.copy(message = MergeConflictsMessage.AcceptSideError(error)) }
+        }
+      }
+    }
+  }
+
+  /**
    * Accepts the [side] for each change of the merge models of the [files].
    */
   @RequiresEdt
-  fun acceptSideForModels(side: Side, files: List<VirtualFile>) {
+  private fun acceptSideForModels(side: Side, files: List<VirtualFile>) {
     changeModels(files) {
       files.forEach { dataHolder.getMergeConflictModel(it)?.acceptRevisionForSide(side) }
     }
   }
 
   /**
-   * Returns the files that the merge viewer opens one after another.
+   * Opens the [selectedFiles] in the merge viewer, then the other files to resolve or to review, until the user cancels a viewer.
+   * Opens nothing when the hook before a resolution refuses the files.
+   */
+  @RequiresEdt
+  fun showMergeViewers(selectedFiles: List<VirtualFile>, from: FileOpenedFrom) {
+    launchOperation {
+      val files = getFilesToOpen(selectedFiles)
+      if (files.isEmpty() || !withContext(Dispatchers.EDT) { beforeResolve(files) }) return@launchOperation
+      // Only the files the user explicitly selected count as "intentionally" opened;
+      // the rest are auto-advanced to by the dialog.
+      val selected = selectedFiles.toHashSet()
+      for (file in files) {
+        val howOpened = if (file in selected) FileOpenedHow.INTENTIONALLY else FileOpenedHow.AUTOMATICALLY
+        if (showMergeViewer(file, from, howOpened) == MergeResult.CANCEL) break
+      }
+    }
+  }
+
+  /**
+   * Loads the [file] into the merge viewer, and returns the result of the viewer.
+   */
+  private suspend fun showMergeViewer(file: VirtualFile, from: FileOpenedFrom, howOpened: FileOpenedHow): MergeResult {
+    var mergeResult: MergeResult? = null
+    val mergeRequest = withModalProgress(modalTaskOwner,
+                                         VcsBundle.message("multiple.file.merge.dialog.progress.title.loading.revisions"),
+                                         TaskCancellation.cancellable()) {
+      mergeRequestBuilder(file).withTitles().withCallback { result: MergeResult ->
+        mergeResult = result
+        val resolution = applyViewerResult(file, result)
+        if (resolution != null) {
+          runWithModalProgressBlocking(modalTaskOwner,
+                                       VcsBundle.message("multiple.file.merge.dialog.progress.title.resolving.conflicts")) {
+            markFilesProcessed(listOf(file), resolution)
+          }
+        }
+      }.build()
+        .getOrThrow()
+        .also { request -> prepareMergeModel(file, request) }
+    }
+
+    val times = fileOpenCounts.getOrDefault(file, 0) + 1
+    fileOpenCounts[file] = times
+    val usedOn = if (state.value[file]?.isResolved == true) FileOpenedOn.RESOLVED else FileOpenedOn.UNRESOLVED
+    MergeStatisticsCollector.logFileOpened(project, times, from, usedOn, howOpened)
+
+    // Tag the request so the three-side merge viewer reports the same flow for its own events (side.applied / revert.used in the viewer).
+    mergeRequest.putUserData(MergeStatisticsCollector.MERGE_FLOW_KEY, MergeFlow.ITERATIVE)
+    val viewerClosed = CompletableDeferred<Unit>()
+    this.viewerClosed = viewerClosed
+    state.update { it.copy(mergeRequestToShow = mergeRequest) }
+    viewerClosed.await()
+    // The viewer is modal, so it reports its result before it closes
+    return mergeResult!!
+  }
+
+  /**
+   * Tells the running operation that the merge viewer of [MergeConflictsState.mergeRequestToShow] closed, or failed with the [error].
+   */
+  @RequiresEdt
+  fun onMergeViewerClosed(error: Throwable? = null) {
+    state.update { it.copy(mergeRequestToShow = null) }
+    val viewerClosed = viewerClosed ?: return
+    this.viewerClosed = null
+    if (error == null) viewerClosed.complete(Unit) else viewerClosed.completeExceptionally(error)
+  }
+
+  /**
+   * Removes the message that the user saw.
+   */
+  @RequiresEdt
+  fun dismissMessage() {
+    state.update { it.copy(message = null) }
+  }
+
+  /**
+   * Runs the [operation] of an action of the user, unless another operation runs. Publishes the run in
+   * [MergeConflictsState.isOperationRunning] from this call to the end of the operation, and an error of loading a file in
+   * [MergeConflictsState.message].
+   */
+  @RequiresEdt
+  private fun launchOperation(operation: suspend () -> Unit) {
+    // Publish the run before the coroutine starts, so that a close or a Revert in between sees it
+    if (state.getAndUpdate { it.copy(isOperationRunning = true) }.isOperationRunning) return
+    coroutineScope.launch(Dispatchers.Default + ModalityState.current().asContextElement()) {
+      try {
+        operation()
+      }
+      catch (e: VcsException) {
+        state.update { it.copy(message = MergeConflictsMessage.LoadError(e)) }
+      }
+      catch (e: InvalidDiffRequestException) {
+        state.update { it.copy(message = MergeConflictsMessage.LoadError(e)) }
+      }
+    }.invokeOnCompletion(handler = { _ ->
+      // The handler ends the run also when the coroutine never starts, because its scope is cancelled
+      state.update { it.copy(isOperationRunning = false) }
+    })
+  }
+
+  /**
+   * Waits for the end of the operation that an action of the user started. A join of its job can return before the completion handler
+   * publishes the end, so it waits for the published state.
+   */
+  @VisibleForTesting
+  suspend fun awaitOperation() {
+    state.first { !it.isOperationRunning }
+  }
+
+  /**
+   * Returns the [selectedFiles], then the unresolved files, then the resolved files that the user did not review.
    * It skips a file that the merge session cannot merge by its content.
    */
-  fun getFilesToOpen(selectedFiles: List<VirtualFile>, comparator: Comparator<VirtualFile>): List<VirtualFile> {
+  private fun getFilesToOpen(selectedFiles: List<VirtualFile>): List<VirtualFile> {
     val current = state.value
+    val tableOrder = ChangesComparator.getVirtualFileComparator(!current.isGroupedByDirectory)
     // 1. Selected files (sorted)
-    val selected = selectedFiles.sortedWith(comparator)
+    val selected = selectedFiles.sortedWith(tableOrder)
 
     // 2. Unresolved files (sorted)
-    val unresolved = getUnresolvedFiles().sortedWith(comparator)
+    val unresolved = getUnresolvedFiles().sortedWith(tableOrder)
 
     // 3. Resolved but not reviewed files (sorted)
     val resolvedNotReviewed = current.unprocessedFiles
       .filter { it.isResolved && it.changes?.isReviewed != true }
       .map { it.file }
-      .sortedWith(comparator)
+      .sortedWith(tableOrder)
 
     // Combine and remove duplicates while preserving the order
     return buildList {
@@ -193,7 +397,7 @@ internal class MultipleFileMergeModel(
     }.distinct().filter { current[it]?.canMerge == true }
   }
 
-  suspend fun mergeRequestBuilder(file: VirtualFile): MergeRequestBuilder {
+  private suspend fun mergeRequestBuilder(file: VirtualFile): MergeRequestBuilder {
     val mergeData = withContext(Dispatchers.IO) { mergeProvider.loadRevisions(file) }
     return MergeRequestBuilder(project, mergeProvider, mergeDialogCustomizer, file, mergeData)
   }
@@ -203,6 +407,7 @@ internal class MultipleFileMergeModel(
    * cannot be built, or the iterative resolution does not support it. Accept Yours/Theirs resolves a file without a merge model
    * through the merge session.
    */
+  @VisibleForTesting
   suspend fun prepareMergeModel(file: VirtualFile): MergeConflictModel? {
     if (!mergeSession.canMerge(file)) return null
     val request = mergeRequestBuilder(file).build().getOrNull() ?: return null
@@ -212,7 +417,7 @@ internal class MultipleFileMergeModel(
   /**
    * Returns the merge model of the [file] for its merge [request], or null when the iterative resolution does not support it.
    */
-  suspend fun prepareMergeModel(file: VirtualFile, request: MergeRequest): MergeConflictModel? {
+  private suspend fun prepareMergeModel(file: VirtualFile, request: MergeRequest): MergeConflictModel? {
     val mergeModel = dataHolder.prepareModelIfSupported(file, request) ?: return null
     withContext(Dispatchers.EDT) { publishChanges(listOf(file)) }
     return mergeModel
@@ -222,6 +427,7 @@ internal class MultipleFileMergeModel(
    * Sorts the [files] of an Accept Yours/Theirs by the way that accepts their side. A text file that the iterative resolution
    * supports gets a merge model. A binary file, a file that cannot be merged by its content, and any other file get none.
    */
+  @VisibleForTesting
   suspend fun prepareSideAcceptance(files: List<VirtualFile>): SideAcceptance {
     val filesWithModel = mutableListOf<VirtualFile>()
     val filesWithoutModel = mutableListOf<VirtualFile>()
@@ -235,17 +441,6 @@ internal class MultipleFileMergeModel(
       }
     }
     return SideAcceptance(filesWithModel, filesWithoutModel)
-  }
-
-  /**
-   * Accepts the [side] for [files] without a merge model, and marks them processed.
-   */
-  suspend fun acceptSide(side: Side, files: List<VirtualFile>) {
-    // A MergeSessionEx runs a VCS command. Any other session gets the content of the side.
-    when (val session = mergeSession) {
-      is MergeSessionEx -> acceptSideWithSession(session, side, files)
-      else -> acceptSideViaContent(side, files)
-    }
   }
 
   private fun acceptSideWithSession(session: MergeSessionEx, side: Side, files: List<VirtualFile>) {
@@ -283,7 +478,8 @@ internal class MultipleFileMergeModel(
 
   // Under the hood this is calling [com.intellij.dvcs.repo.VcsRepositoryManager.getRepositoryForRoot(com.intellij.openapi.vfs.VirtualFile)]
   // that needs to be done in a background thread
-  @RequiresBackgroundThread(generateAssertion = false /* IJPL-115548 */)
+  @VisibleForTesting
+  @RequiresBackgroundThread
   fun markFilesProcessed(files: List<VirtualFile>, resolution: MergeSession.Resolution) {
     mergeSession.conflictResolvedForFiles(files, resolution)
     val processedFiles = files.toSet()
@@ -295,14 +491,33 @@ internal class MultipleFileMergeModel(
   }
 
   /**
-   * Saves each resolved file and marks it processed. A file that stays unsaved stays unprocessed.
+   * Applies the resolutions under a modal progress, see [applyResolvedFiles]. Unlike the other actions, it blocks until it ends, because
+   * a contributed action, such as Resolve with Agent, starts its own work right after the close of the dialog.
    */
-  suspend fun applyResolvedFiles() {
+  @RequiresEdt
+  fun finishResolution() {
+    runWithModalProgressBlocking(modalTaskOwner, VcsBundle.message("multiple.file.merge.dialog.progress.title.applying.resolutions")) {
+      applyResolvedFiles()
+    }
+  }
+
+  /**
+   * Saves each resolved file and marks it processed. A file that stays unsaved stays unprocessed. A file that the merge session fails
+   * to mark also stays unprocessed, and the run goes on with the next file. Thus the close of the dialog always ends.
+   */
+  private suspend fun applyResolvedFiles() {
     val resolvedFiles = withContext(Dispatchers.EDT) { dataHolder.getResolvedFilesAndModels() }
     resolvedFiles.forEach { [file, mergeModel] ->
       if (!edtWriteAction { saveDocument(file) }) return@forEach
       checkMarkModifiedProject(project, file)
-      markFilesProcessed(listOf(file), mergeModel.chosenSide.toMergeResolution())
+      try {
+        markFilesProcessed(listOf(file), mergeModel.chosenSide.toMergeResolution())
+      }
+      catch (e: Exception) {
+        // The merge session runs the code of the VCS, and it declares no exception
+        rethrowControlFlowException(e)
+        LOG.error("Cannot mark ${file.presentableUrl} as resolved", e)
+      }
     }
   }
 
@@ -310,6 +525,7 @@ internal class MultipleFileMergeModel(
    * Records the [result] of the merge viewer for the [file].
    * Returns the resolution to mark the file processed with, or null when the file stays unprocessed.
    */
+  @VisibleForTesting
   @RequiresEdt
   fun applyViewerResult(file: VirtualFile, result: MergeResult): MergeSession.Resolution? {
     dataHolder.getMergeConflictModel(file)?.apply {

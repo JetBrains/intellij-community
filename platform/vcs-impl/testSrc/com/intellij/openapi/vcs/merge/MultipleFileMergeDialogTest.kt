@@ -31,6 +31,7 @@ import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.common.waitUntil
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.projectFixture
@@ -39,6 +40,8 @@ import com.intellij.testFramework.replaceService
 import com.intellij.util.ui.UIUtil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -85,6 +88,7 @@ internal class MultipleFileMergeDialogTest {
 
     withMergeDialog(conflict) { dialog ->
       withContext(Dispatchers.EDT) { dialog.clickButton(VcsBundle.message("multiple.file.iterative.merge.resolve.manually")) }
+      dialog.awaitOperation()
       assertEquals(PARTIALLY_MERGED, documentText(conflict.file))
       assertEquals(YOURS, fileText(conflict.file))
 
@@ -104,6 +108,7 @@ internal class MultipleFileMergeDialogTest {
 
     withMergeDialog(conflict) { dialog ->
       withContext(Dispatchers.EDT) { dialog.clickButton(VcsBundle.message("multiple.file.iterative.merge.resolve.automatically")) }
+      dialog.awaitOperation()
       assertEquals(PARTIALLY_MERGED, documentText(conflict.file))
       assertEquals(YOURS, fileText(conflict.file))
 
@@ -124,6 +129,7 @@ internal class MultipleFileMergeDialogTest {
 
     withMergeDialog(conflict) { dialog ->
       withContext(Dispatchers.EDT) { dialog.clickButton(VcsBundle.message("multiple.file.iterative.merge.resolve.automatically")) }
+      dialog.awaitOperation()
       withContext(Dispatchers.EDT) { dialog.doCancelAction() }
 
       assertEquals(listOf(DISCARD_QUESTION), questions)
@@ -142,6 +148,7 @@ internal class MultipleFileMergeDialogTest {
 
     withMergeDialog(conflict) { dialog ->
       withContext(Dispatchers.EDT) { dialog.clickButton(VcsBundle.message("multiple.file.iterative.merge.resolve.manually")) }
+      dialog.awaitOperation()
       assertEquals(THEIRS, documentText(conflict.file))
       assertEquals(YOURS, fileText(conflict.file))
 
@@ -164,6 +171,7 @@ internal class MultipleFileMergeDialogTest {
 
     withMergeDialog(conflict) { dialog ->
       withContext(Dispatchers.EDT) { dialog.clickButton(VcsBundle.message("multiple.file.iterative.merge.resolve.manually")) }
+      dialog.awaitOperation()
       withContext(Dispatchers.EDT) { dialog.doCancelAction() }
       assertEquals(emptyList<VirtualFile>(), dialog.processedFiles)
     }
@@ -182,8 +190,9 @@ internal class MultipleFileMergeDialogTest {
     }
 
     withMergeDialog(conflict) { dialog ->
+      withContext(Dispatchers.EDT) { dialog.clickButton(VcsBundle.message("multiple.file.iterative.merge.resolve.manually")) }
+      dialog.awaitOperation()
       withContext(Dispatchers.EDT) {
-        dialog.clickButton(VcsBundle.message("multiple.file.iterative.merge.resolve.manually"))
         // A headless dialog never shows, so only a change of the selection renders the panel
         UIUtil.findComponentOfType(dialog.rootPane, MergeConflictsTreeTable::class.java)!!.tree.clearSelection()
       }
@@ -201,6 +210,22 @@ internal class MultipleFileMergeDialogTest {
     }
   }
 
+  @Test
+  fun dialogClosesWhenTheViewerProcessesTheLastFile(): Unit = timeoutRunBlocking {
+    val conflict = createConflict()
+    replaceMergeViewer(disposable) { request -> request.applyResult(MergeResult.LEFT) }
+
+    withMergeDialog(conflict) { dialog ->
+      withContext(Dispatchers.EDT) { dialog.clickButton(VcsBundle.message("multiple.file.iterative.merge.resolve.manually")) }
+      dialog.awaitOperation()
+
+      waitUntil("The dialog must close after the last file") { withContext(Dispatchers.EDT) { dialog.isDisposed } }
+      assertEquals(listOf(conflict.file), dialog.processedFiles)
+    }
+
+    assertEquals(listOf(conflict.file), conflict.provider.resolvedFiles)
+  }
+
   /** Answers each message dialog with [answer] and returns the messages that the dialogs showed. */
   private fun answerQuestions(answer: Int): List<String> {
     val questions = CopyOnWriteArrayList<String>()
@@ -208,6 +233,7 @@ internal class MultipleFileMergeDialogTest {
     return questions
   }
 
+  /** Creates a conflict in a working file. */
   private suspend fun createConflict(): Conflict {
     val path = tempDirFixture.get().resolve("conflict.txt")
     path.writeText(YOURS)
@@ -215,14 +241,17 @@ internal class MultipleFileMergeDialogTest {
     return Conflict(file, WorkingFileMergeProvider())
   }
 
-  private suspend fun withMergeDialog(conflict: Conflict, action: suspend (MultipleFileMergeDialog) -> Unit) {
+  private suspend fun withMergeDialog(conflict: Conflict, action: suspend (MultipleFileMergeDialog) -> Unit): Unit = coroutineScope {
     val dialog = withContext(Dispatchers.EDT) {
       MultipleFileMergeDialog(project, listOf(conflict.file), conflict.provider, MergeDialogCustomizer())
     }
+    // A headless dialog never shows, so the test handles the state of the dialog
+    val handling = launch { dialog.handleStateChanges() }
     try {
       action(dialog)
     }
     finally {
+      handling.cancel()
       withContext(Dispatchers.EDT + NonCancellable) {
         if (!dialog.isDisposed) dialog.close(DialogWrapper.CANCEL_EXIT_CODE)
       }
@@ -245,10 +274,12 @@ private class Conflict(val file: VirtualFile, val provider: WorkingFileMergeProv
 private class WorkingFileMergeProvider : MergeProvider {
   val resolvedFiles: MutableList<VirtualFile> = CopyOnWriteArrayList()
 
-  override fun loadRevisions(file: VirtualFile): MergeData = MergeData().apply {
-    CURRENT = file.contentsToByteArray()
-    ORIGINAL = BASE.toByteArray()
-    LAST = THEIRS.toByteArray()
+  override fun loadRevisions(file: VirtualFile): MergeData {
+    return MergeData().apply {
+      CURRENT = file.contentsToByteArray()
+      ORIGINAL = BASE.toByteArray()
+      LAST = THEIRS.toByteArray()
+    }
   }
 
   override fun conflictResolvedForFile(file: VirtualFile) {

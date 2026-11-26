@@ -208,6 +208,7 @@ jvm_library(
         "//platform/diff-impl/tests/testFramework",
         "//libraries/kotlinx/serialization/json",
         "//platform/vcs-impl/shared/testFramework",
+        "//platform/progress/shared:ide-progress",
     ],
 )
 ### auto-generated section `build intellij.platform.vcs.impl.tests` end

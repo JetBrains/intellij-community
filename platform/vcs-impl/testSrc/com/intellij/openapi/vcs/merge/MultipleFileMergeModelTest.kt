@@ -1,28 +1,40 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.vcs.merge
 
+import com.intellij.diff.merge.MergeRequest
 import com.intellij.diff.merge.MergeResult
+import com.intellij.diff.statistics.FileOpenedFrom
+import com.intellij.diff.statistics.SideAppliedFrom
 import com.intellij.diff.util.Side
 import com.intellij.internal.statistic.FUCollectorTestCase
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
+import com.intellij.openapi.vcs.VcsConfiguration
+import com.intellij.openapi.vcs.VcsException
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.platform.ide.progress.ModalTaskOwner
 import com.intellij.testFramework.LightVirtualFile
+import com.intellij.testFramework.LoggedErrorProcessor
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.util.ui.ColumnInfo
 import com.jetbrains.fus.reporting.model.lion3.LogEvent
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import java.util.concurrent.CopyOnWriteArrayList
 
 @TestApplication
 internal class MultipleFileMergeModelTest {
@@ -30,25 +42,60 @@ internal class MultipleFileMergeModelTest {
   private val project: Project get() = projectFixture.get()
 
   @Test
-  fun fileThatCannotBeMergedGetsNoMergeModelAndNeverOpens(@TestDisposable disposable: Disposable): Unit = timeoutRunBlocking {
-    val mergeable = LightVirtualFile("file.txt", "text")
-    val unmergeable = LightVirtualFile("submodule", "")
-    val provider = TestMergeProvider(mergeable = setOf(mergeable))
-    val model = MultipleFileMergeModel(project, listOf(mergeable, unmergeable), provider, MergeDialogCustomizer(), disposable)
+  fun fileThatCannotBeMergedGetsNoMergeModelAndNeverOpens(): Unit = timeoutRunBlocking {
+    // A merge model must be disposed on the EDT
+    val disposable = Disposer.newDisposable()
+    try {
+      val mergeable = LightVirtualFile("file.txt", "text")
+      val unmergeable = LightVirtualFile("submodule", "")
+      val model = createModel(listOf(mergeable, unmergeable), TestMergeProvider(mergeable = setOf(mergeable)), disposable)
 
-    assertNull(model.prepareMergeModel(unmergeable))
-    val filesToOpen = withContext(Dispatchers.EDT) {
-      model.getFilesToOpen(listOf(unmergeable), compareBy { it.name })
+      assertNull(model.prepareMergeModel(unmergeable))
+      withContext(Dispatchers.EDT) {
+        model.showMergeViewers(listOf(unmergeable), FileOpenedFrom.RESOLVE_BUTTON)
+      }
+      val mergeRequest = model.awaitMergeRequestToShow()
+      // The viewer opens the file that can be merged. The selected file gets no merge model.
+      assertNotNull(model.state.value[mergeable]!!.changes)
+      assertNull(model.state.value[unmergeable]!!.changes)
+
+      withContext(Dispatchers.EDT) {
+        mergeRequest.applyResult(MergeResult.CANCEL)
+        model.onMergeViewerClosed()
+      }
+      model.awaitOperation()
     }
-    assertEquals(listOf(mergeable), filesToOpen)
+    finally {
+      withContext(Dispatchers.EDT) { Disposer.dispose(disposable) }
+    }
   }
 
   @Test
   fun stateFollowsTheMergeModelAndTheProcessedFiles(): Unit = timeoutRunBlocking {
-    // A merge model must be disposed on the EDT, and the test disposable is not
     val disposable = Disposer.newDisposable()
     try {
-      checkStateFollowsTheMergeModelAndTheProcessedFiles(disposable)
+      val file = LightVirtualFile("file.txt", "")
+      val model = createModel(listOf(file), TestMergeProvider(mergeable = setOf(file)), disposable)
+      assertNull(model.state.value[file]!!.changes)
+
+      val mergeModel = model.prepareMergeModel(file)!!
+      assertEquals(MergeChangesState(all = 1, resolved = 0, resolvedConflicts = 0, hasAutoResolvableChanges = false, isReviewed = false),
+                   model.state.value[file]!!.changes)
+
+      // A change of the merge model reaches the state through its listener
+      withContext(Dispatchers.EDT) { mergeModel.acceptRevisionForSide(Side.RIGHT) }
+      assertEquals(1, model.state.value[file]!!.changes!!.resolved)
+
+      withContext(Dispatchers.EDT) { model.revertResolution(listOf(file)) }
+      assertNull(model.state.value[file]!!.changes)
+
+      model.prepareMergeModel(file)!!
+      model.runOperation { acceptSide(listOf(file), Side.LEFT, SideAppliedFrom.BUTTON) }
+      assertEquals(MergeChangesState(all = 1, resolved = 1, resolvedConflicts = 1, hasAutoResolvableChanges = false, isReviewed = true),
+                   model.state.value[file]!!.changes)
+
+      model.markFilesProcessed(listOf(file), MergeSession.Resolution.AcceptedYours)
+      assertTrue(model.state.value[file]!!.isProcessed)
     }
     finally {
       withContext(Dispatchers.EDT) { Disposer.dispose(disposable) }
@@ -63,9 +110,7 @@ internal class MultipleFileMergeModelTest {
       val mergeable = LightVirtualFile("file.txt", "")
       val unmergeable = LightVirtualFile("submodule", "")
       val provider = TestMergeProvider(mergeable = setOf(mergeable), binary = setOf(binary))
-      val model = withContext(Dispatchers.EDT) {
-        MultipleFileMergeModel(project, listOf(binary, mergeable, unmergeable), provider, MergeDialogCustomizer(), disposable)
-      }
+      val model = createModel(listOf(binary, mergeable, unmergeable), provider, disposable)
 
       val acceptance = model.prepareSideAcceptance(listOf(binary, mergeable, unmergeable))
 
@@ -82,13 +127,10 @@ internal class MultipleFileMergeModelTest {
     val disposable = Disposer.newDisposable()
     try {
       val file = LightVirtualFile("file.txt", "")
-      val provider = TestMergeProvider(mergeable = setOf(file))
-      val model = withContext(Dispatchers.EDT) {
-        MultipleFileMergeModel(project, listOf(file), provider, MergeDialogCustomizer(), disposable)
-      }
+      val model = createModel(listOf(file), TestMergeProvider(mergeable = setOf(file)), disposable)
 
       val events = collectLogEvents(disposable) {
-        runBlocking { model.resolveSimpleConflicts(listOf(file)) }
+        runBlocking { model.runOperation { resolveSimpleConflicts() } }
       }
 
       // The conflict of the test provider changes both sides, so it has no simple resolution
@@ -124,16 +166,14 @@ internal class MultipleFileMergeModelTest {
       // Two changes that do not conflict, so Resolve All Simple Conflicts resolves both
       val provider =
         TestMergeProvider(mergeable = setOf(file), base = "alpha\n=\nbeta\n", yours = "ALPHA\n=\nbeta\n", theirs = "alpha\n=\nBETA\n")
-      val model = withContext(Dispatchers.EDT) {
-        MultipleFileMergeModel(project, listOf(file), provider, MergeDialogCustomizer(), disposable)
-      }
+      val model = createModel(listOf(file), provider, disposable)
       model.prepareMergeModel(file)!!
       // The user sees the file in the merge viewer, and closes the viewer
       withContext(Dispatchers.EDT) { model.applyViewerResult(file, MergeResult.CANCEL) }
       assertEquals(MergeChangesState(all = 2, resolved = 0, resolvedConflicts = 0, hasAutoResolvableChanges = true, isReviewed = true),
                    model.state.value[file]!!.changes)
 
-      model.resolveSimpleConflicts(listOf(file))
+      model.runOperation { resolveSimpleConflicts() }
 
       assertEquals(MergeChangesState(all = 2, resolved = 2, resolvedConflicts = 0, hasAutoResolvableChanges = false, isReviewed = false),
                    model.state.value[file]!!.changes)
@@ -143,34 +183,183 @@ internal class MultipleFileMergeModelTest {
     }
   }
 
-  private suspend fun checkStateFollowsTheMergeModelAndTheProcessedFiles(disposable: Disposable) {
-    val file = LightVirtualFile("file.txt", "")
-    val provider = TestMergeProvider(mergeable = setOf(file))
-    val model = withContext(Dispatchers.EDT) {
-      MultipleFileMergeModel(project, listOf(file), provider, MergeDialogCustomizer(), disposable)
+  @Test
+  fun loadErrorStaysInTheStateUntilTheUserDismissesIt(): Unit = timeoutRunBlocking {
+    val disposable = Disposer.newDisposable()
+    try {
+      val file = LightVirtualFile("file.txt", "")
+      val error = VcsException("The revisions do not load")
+      val model = createModel(listOf(file), TestMergeProvider(mergeable = setOf(file), loadError = error), disposable)
+
+      model.runOperation { showMergeViewers(listOf(file), FileOpenedFrom.RESOLVE_BUTTON) }
+      assertEquals(MergeConflictsMessage.LoadError(error), model.state.value.message)
+
+      withContext(Dispatchers.EDT) { model.dismissMessage() }
+      assertNull(model.state.value.message)
     }
-    assertNull(model.state.value[file]!!.changes)
-
-    val mergeModel = model.prepareMergeModel(file)!!
-    assertEquals(MergeChangesState(all = 1, resolved = 0, resolvedConflicts = 0, hasAutoResolvableChanges = false, isReviewed = false),
-                 model.state.value[file]!!.changes)
-
-    // A change of the merge model reaches the state through its listener
-    withContext(Dispatchers.EDT) { mergeModel.acceptRevisionForSide(Side.RIGHT) }
-    assertEquals(1, model.state.value[file]!!.changes!!.resolved)
-
-    withContext(Dispatchers.EDT) { model.revertResolution(listOf(file)) }
-    assertNull(model.state.value[file]!!.changes)
-
-    model.prepareMergeModel(file)!!
-    withContext(Dispatchers.EDT) { model.acceptSideForModels(Side.LEFT, listOf(file)) }
-    assertEquals(MergeChangesState(all = 1, resolved = 1, resolvedConflicts = 1, hasAutoResolvableChanges = false, isReviewed = true),
-                 model.state.value[file]!!.changes)
-
-    model.markFilesProcessed(listOf(file), MergeSession.Resolution.AcceptedYours)
-    assertTrue(model.state.value[file]!!.isProcessed)
+    finally {
+      withContext(Dispatchers.EDT) { Disposer.dispose(disposable) }
+    }
   }
+
+  @Test
+  fun actionDuringAnOperationStartsNothing(): Unit = timeoutRunBlocking {
+    val disposable = Disposer.newDisposable()
+    try {
+      val text = LightVirtualFile("file.txt", "")
+      val model = createModel(listOf(text), createPartlyResolvableProvider(text), disposable)
+      model.runOperation { resolveSimpleConflicts() }
+      val resultBefore = model.state.value.autoResolve
+
+      withContext(Dispatchers.EDT) { model.showMergeViewers(listOf(text), FileOpenedFrom.RESOLVE_BUTTON) }
+      val mergeRequest = model.awaitMergeRequestToShow()
+      // The operation waits for the merge viewer
+      withContext(Dispatchers.EDT) {
+        model.resolveSimpleConflicts()
+        model.revertResolution(listOf(text))
+        mergeRequest.applyResult(MergeResult.CANCEL)
+        model.onMergeViewerClosed()
+      }
+      model.awaitOperation()
+
+      assertSame(resultBefore, model.state.value.autoResolve)
+      assertEquals(2, model.state.value[text]!!.changes!!.resolved)
+      assertFalse(model.state.value.isOperationRunning)
+    }
+    finally {
+      withContext(Dispatchers.EDT) { Disposer.dispose(disposable) }
+    }
+  }
+
+  @Test
+  fun operationIsRunningFromItsStart(): Unit = timeoutRunBlocking {
+    val disposable = Disposer.newDisposable()
+    try {
+      val file = LightVirtualFile("file.txt", "")
+      val model = createModel(listOf(file), TestMergeProvider(mergeable = setOf(file)), disposable)
+
+      withContext(Dispatchers.EDT) {
+        model.showMergeViewers(listOf(file), FileOpenedFrom.RESOLVE_BUTTON)
+        // A close or a Revert right after the start must see the run
+        assertTrue(model.state.value.isOperationRunning)
+      }
+      val mergeRequest = model.awaitMergeRequestToShow()
+      withContext(Dispatchers.EDT) {
+        mergeRequest.applyResult(MergeResult.CANCEL)
+        model.onMergeViewerClosed()
+      }
+      model.awaitOperation()
+
+      assertFalse(model.state.value.isOperationRunning)
+    }
+    finally {
+      withContext(Dispatchers.EDT) { Disposer.dispose(disposable) }
+    }
+  }
+
+  @Test
+  fun operationThatNeverStartsEndsItsRun(): Unit = timeoutRunBlocking {
+    val disposable = Disposer.newDisposable()
+    try {
+      val file = LightVirtualFile("file.txt", "")
+      val model = createModel(listOf(file), TestMergeProvider(mergeable = setOf(file)), disposable)
+      // The disposal of the dialog cancels the scope of the model
+      withContext(Dispatchers.EDT) { Disposer.dispose(disposable) }
+
+      model.runOperation { resolveSimpleConflicts() }
+
+      assertFalse(model.state.value.isOperationRunning)
+    }
+    finally {
+      withContext(Dispatchers.EDT) { Disposer.dispose(disposable) }
+    }
+  }
+
+  @Test
+  fun groupingOfTheTableIsPublishedAndKept(): Unit = timeoutRunBlocking {
+    val disposable = Disposer.newDisposable()
+    val configuration = VcsConfiguration.getInstance(project)
+    val isGrouped = configuration.GROUP_MULTIFILE_MERGE_BY_DIRECTORY
+    try {
+      val file = LightVirtualFile("file.txt", "")
+      val model = createModel(listOf(file), TestMergeProvider(mergeable = setOf(file)), disposable)
+      assertEquals(isGrouped, model.state.value.isGroupedByDirectory)
+
+      withContext(Dispatchers.EDT) { model.setGroupedByDirectory(!isGrouped) }
+
+      assertEquals(!isGrouped, model.state.value.isGroupedByDirectory)
+      assertEquals(!isGrouped, configuration.GROUP_MULTIFILE_MERGE_BY_DIRECTORY)
+    }
+    finally {
+      configuration.GROUP_MULTIFILE_MERGE_BY_DIRECTORY = isGrouped
+      withContext(Dispatchers.EDT) { Disposer.dispose(disposable) }
+    }
+  }
+
+  @Test
+  fun closeGoesOnAfterAFileThatTheMergeSessionFailsToMark(): Unit = timeoutRunBlocking {
+    val disposable = Disposer.newDisposable()
+    try {
+      val failing = LightVirtualFile("a.txt", "")
+      val other = LightVirtualFile("b.txt", "")
+      val failure = IllegalStateException("The VCS cannot mark the file")
+      val provider = TestMergeProvider(mergeable = setOf(failing, other), markErrors = mapOf(failing to failure))
+      val model = createModel(listOf(failing, other), provider, disposable)
+      model.runOperation { acceptSide(listOf(failing, other), Side.LEFT, SideAppliedFrom.BUTTON) }
+      assertTrue(model.state.value.areUnprocessedFilesResolved)
+
+      val loggedErrors = CopyOnWriteArrayList<Throwable>()
+      val errorProcessor = object : LoggedErrorProcessor() {
+        override fun processError(category: String, message: String, details: Array<String>, t: Throwable?): Set<Action> {
+          t?.let(loggedErrors::add)
+          return Action.NONE
+        }
+      }
+      withContext(Dispatchers.EDT) { LoggedErrorProcessor.executeWith(errorProcessor).use { model.finishResolution() } }
+
+      assertEquals(listOf<Throwable>(failure), loggedErrors)
+      assertFalse(model.state.value[failing]!!.isProcessed)
+      assertTrue(model.state.value[other]!!.isProcessed)
+    }
+    finally {
+      withContext(Dispatchers.EDT) { Disposer.dispose(disposable) }
+    }
+  }
+
+  /** Creates a model whose operations run until the [disposable] is disposed. */
+  private fun createModel(
+    files: List<VirtualFile>,
+    provider: MergeProvider,
+    disposable: Disposable,
+    beforeResolve: (List<VirtualFile>) -> Boolean = { true },
+  ): MultipleFileMergeModel = MultipleFileMergeModel(project = project,
+                                                     files = files,
+                                                     mergeProvider = provider,
+                                                     mergeDialogCustomizer = MergeDialogCustomizer(),
+                                                     vcsConfiguration = VcsConfiguration.getInstance(project),
+                                                     beforeResolve = beforeResolve,
+                                                     modalTaskOwner = ModalTaskOwner.project(project),
+                                                     parentDisposable = disposable)
 }
+
+/**
+ * A provider of two changes without a conflict and one conflict for the [text] file, so Resolve All Simple Conflicts resolves it partly.
+ */
+private fun createPartlyResolvableProvider(text: VirtualFile, vararg binary: VirtualFile): TestMergeProvider =
+  TestMergeProvider(mergeable = setOf(text),
+                    binary = binary.toSet(),
+                    base = "alpha\n=\nbeta\n=\ngamma\n",
+                    yours = "ALPHA\n=\nmine\n=\ngamma\n",
+                    theirs = "alpha\n=\ntheirs\n=\nGAMMA\n")
+
+/** Starts an operation of the model on the EDT, as an action of the user does, and waits for its end. */
+private suspend fun MultipleFileMergeModel.runOperation(start: MultipleFileMergeModel.() -> Unit) {
+  withContext(Dispatchers.EDT) { start() }
+  awaitOperation()
+}
+
+/** Waits until the running operation publishes a merge request for the merge viewer. */
+private suspend fun MultipleFileMergeModel.awaitMergeRequestToShow(): MergeRequest = state.mapNotNull { it.mergeRequestToShow }.first()
 
 /** Collects the events of [action]. Each call masks the event loggers until its own disposable is disposed. */
 private fun collectLogEvents(parentDisposable: Disposable, action: () -> Unit): List<LogEvent> {
@@ -189,9 +378,12 @@ private class TestMergeProvider(
   private val base: String = "base\n",
   private val yours: String = "yours\n",
   private val theirs: String = "theirs\n",
+  private val loadError: VcsException? = null,
+  private val markErrors: Map<VirtualFile, RuntimeException> = emptyMap(),
 ) : MergeProvider2 {
   override fun loadRevisions(file: VirtualFile): MergeData {
     check(file in mergeable) { "A file that cannot be merged must not load revisions: ${file.name}" }
+    loadError?.let { throw it }
     return MergeData().apply {
       ORIGINAL = base.toByteArray()
       CURRENT = yours.toByteArray()
@@ -208,6 +400,8 @@ private class TestMergeProvider(
 
     override fun canMerge(file: VirtualFile): Boolean = file in mergeable
 
-    override fun conflictResolvedForFile(file: VirtualFile, resolution: MergeSession.Resolution) {}
+    override fun conflictResolvedForFile(file: VirtualFile, resolution: MergeSession.Resolution) {
+      markErrors[file]?.let { throw it }
+    }
   }
 }

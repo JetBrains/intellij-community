@@ -1,6 +1,9 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.vcs.merge
 
+import com.intellij.diff.InvalidDiffRequestException
+import com.intellij.diff.merge.MergeRequest
+import com.intellij.openapi.vcs.VcsException
 import com.intellij.openapi.vfs.VirtualFile
 
 /**
@@ -8,10 +11,20 @@ import com.intellij.openapi.vfs.VirtualFile
  *
  * @property files all the files of the dialog, in the order of the dialog, also the processed ones.
  * @property autoResolve the progress and the result of Resolve All Simple Conflicts.
+ * @property isOperationRunning true while an operation of the model runs. The model runs one operation at a time.
+ * @property mergeRequestToShow the merge request that the merge viewer shows, or null. The running operation waits until the viewer
+ *   closes.
+ * @property message the message for the user, or null.
+ * @property isGroupedByDirectory true when the table groups the files by their directories. The operations take the files in the order
+ *   of the table.
  */
 internal data class MergeConflictsState(
   val files: List<ConflictFileState>,
   val autoResolve: AutoResolveState = AutoResolveState.NotStarted,
+  val isOperationRunning: Boolean = false,
+  val mergeRequestToShow: MergeRequest? = null,
+  val message: MergeConflictsMessage? = null,
+  val isGroupedByDirectory: Boolean = false,
 ) {
   private val filesByVirtualFile: Map<VirtualFile, ConflictFileState> = files.associateBy { it.file }
 
@@ -90,4 +103,15 @@ internal sealed interface AutoResolveState {
     NotStarted, Running -> this
     is Finished -> copy(canRunAgain = true)
   }
+}
+
+/**
+ * A message for the user from an operation of [MultipleFileMergeModel].
+ */
+internal sealed interface MergeConflictsMessage {
+  /** The merge session could not accept a side. */
+  data class AcceptSideError(val error: Throwable) : MergeConflictsMessage
+
+  /** A file could not load. The [error] is a [VcsException] or an [InvalidDiffRequestException]. */
+  data class LoadError(val error: Exception) : MergeConflictsMessage
 }

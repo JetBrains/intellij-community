@@ -13,9 +13,10 @@ import com.intellij.openapi.application.impl.LaterInvocator
 import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vcs.VcsBundle
+import com.intellij.openapi.vcs.VcsConfiguration
 import com.intellij.openapi.vcs.changes.ui.ChangesBrowserNode
-import com.intellij.openapi.vcs.merge.MergeProvider2
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.platform.ide.progress.ModalTaskOwner
 import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.testFramework.common.timeoutRunBlocking
@@ -66,11 +67,11 @@ internal class MultipleFileMergePanelTest {
     val action = TestResolveAction("Resolve with Agent")
     ExtensionTestUtil.maskExtensions(MergeResolveActionProvider.EP_NAME, listOf(TestProvider(action)), disposable)
     var closeRequested = false
-    val delegate = createDelegate(createModel(disposable, file), closeSourceUi = { closeRequested = true })
+    val panel = createPanel(createModel(disposable, file), closeSourceUi = { closeRequested = true })
 
-    val panel = delegate.centerComponent
-    delegate.onSelectionChanged(listOf(file))
-    val button = UIUtil.findComponentsOfType(panel, JButton::class.java).single { it.text == "Resolve with Agent" }
+    val centerComponent = panel.centerComponent
+    panel.onSelectionChanged(listOf(file))
+    val button = UIUtil.findComponentsOfType(centerComponent, JButton::class.java).single { it.text == "Resolve with Agent" }
 
     assertTrue(button.isVisible)
     assertTrue(button.isEnabled)
@@ -93,14 +94,14 @@ internal class MultipleFileMergePanelTest {
     val file = LightVirtualFile("conflicts/sample.txt", "text")
     val action = TestResolveAction("Resolve Selected", visibleWhenSelectionExists = true)
     ExtensionTestUtil.maskExtensions(MergeResolveActionProvider.EP_NAME, listOf(TestProvider(action)), disposable)
-    val delegate = createDelegate(createModel(disposable, file))
+    val panel = createPanel(createModel(disposable, file))
 
-    val panel = delegate.centerComponent
-    delegate.onSelectionChanged(emptyList())
-    assertTrue(UIUtil.findComponentsOfType(panel, JButton::class.java).none { it.text == "Resolve Selected" && it.isVisible })
+    val centerComponent = panel.centerComponent
+    panel.onSelectionChanged(emptyList())
+    assertTrue(UIUtil.findComponentsOfType(centerComponent, JButton::class.java).none { it.text == "Resolve Selected" && it.isVisible })
 
-    delegate.onSelectionChanged(listOf(file))
-    val button = UIUtil.findComponentsOfType(panel, JButton::class.java).single { it.text == "Resolve Selected" }
+    panel.onSelectionChanged(listOf(file))
+    val button = UIUtil.findComponentsOfType(centerComponent, JButton::class.java).single { it.text == "Resolve Selected" }
     assertTrue(button.isVisible)
     button.doClick()
 
@@ -114,11 +115,10 @@ internal class MultipleFileMergePanelTest {
                                      listOf(TestProvider(TestResolveAction("Second"), order = 10),
                                             TestProvider(TestResolveAction("First"), order = -1)),
                                      disposable)
-    val delegate = createDelegate(createModel(disposable, LightVirtualFile("conflicts/sample.txt", "text")))
+    val panel = createPanel(createModel(disposable, LightVirtualFile("conflicts/sample.txt", "text")))
 
-    val panel = delegate.centerComponent
-
-    val buttons = UIUtil.findComponentsOfType(panel, JButton::class.java).filter { it.text == "First" || it.text == "Second" }
+    val buttons = UIUtil.findComponentsOfType(panel.centerComponent, JButton::class.java)
+      .filter { it.text == "First" || it.text == "Second" }
     assertEquals(listOf("First", "Second"), buttons.map(JButton::getText))
   }
 
@@ -127,11 +127,9 @@ internal class MultipleFileMergePanelTest {
   fun disabledResolveActionButtonStaysVisible(@TestDisposable disposable: Disposable) {
     val action = TestResolveAction("Resolve with Agent", enabled = false)
     ExtensionTestUtil.maskExtensions(MergeResolveActionProvider.EP_NAME, listOf(TestProvider(action)), disposable)
-    val delegate = createDelegate(createModel(disposable, LightVirtualFile("conflicts/sample.txt", "text")))
+    val panel = createPanel(createModel(disposable, LightVirtualFile("conflicts/sample.txt", "text")))
 
-    val panel = delegate.centerComponent
-
-    val button = UIUtil.findComponentsOfType(panel, JButton::class.java).single { it.text == "Resolve with Agent" }
+    val button = UIUtil.findComponentsOfType(panel.centerComponent, JButton::class.java).single { it.text == "Resolve with Agent" }
     assertTrue(button.isVisible)
     assertFalse(button.isEnabled)
   }
@@ -141,12 +139,12 @@ internal class MultipleFileMergePanelTest {
   fun resolveActionCustomComponentIsRenderedAndClickable(@TestDisposable disposable: Disposable) {
     val action = TestCustomComponentResolveAction("Resolve with Agent")
     ExtensionTestUtil.maskExtensions(MergeResolveActionProvider.EP_NAME, listOf(TestProvider(action)), disposable)
-    val delegate = createDelegate(createModel(disposable, LightVirtualFile("conflicts/sample.txt", "text")))
+    val panel = createPanel(createModel(disposable, LightVirtualFile("conflicts/sample.txt", "text")))
 
-    val panel = delegate.centerComponent
-    val button = UIUtil.findComponentsOfType(panel, JButton::class.java).single { it.text == "Resolve with Agent" }
-    panel.size = panel.preferredSize
-    layoutRecursively(panel)
+    val centerComponent = panel.centerComponent
+    val button = UIUtil.findComponentsOfType(centerComponent, JButton::class.java).single { it.text == "Resolve with Agent" }
+    centerComponent.size = centerComponent.preferredSize
+    layoutRecursively(centerComponent)
 
     assertTrue(button.isVisible)
     assertTrue(button.width > 0)
@@ -157,16 +155,16 @@ internal class MultipleFileMergePanelTest {
 
   @Test
   @RunMethodInEdt
-  fun acceptAndFinishButtonCallsTheDialog(@TestDisposable disposable: Disposable) {
+  fun acceptAndFinishButtonCallsTheDialog() {
     val file = LightVirtualFile("conflicts/sample.txt", "text")
     var acceptAndFinishRequested = false
-    val model = createModel(disposable, file)
-    val delegate = createDelegate(model, onAcceptAndFinish = { acceptAndFinishRequested = true })
+    // A processed file enables the accept button and puts the dialog in the "all reviewed" (two-button) state
+    val processed = ConflictFileState(file, isProcessed = true, canMerge = true, canAcceptRevision = true, changes = null)
+    val panel = createPanel(MutableStateFlow(MergeConflictsState(listOf(processed))),
+                            onAcceptAndFinish = { acceptAndFinishRequested = true })
 
-    val south = delegate.southComponent
-    // Marking the file as processed enables the accept button and puts the dialog in the "all reviewed" (two-button) state.
-    model.markFilesProcessed(listOf(file), MergeSession.Resolution.Merged)
-    delegate.onSelectionChanged(listOf(file))
+    val south = panel.southComponent
+    panel.onSelectionChanged(listOf(file))
 
     val acceptButton = UIUtil.findComponentsOfType(south, JButton::class.java)
       .single { it.text == VcsBundle.message("multiple.file.iterative.merge.accept.finish") }
@@ -181,11 +179,10 @@ internal class MultipleFileMergePanelTest {
   @RunMethodInEdt
   fun resolveButtonIsDisabledForFileThatCannotBeMerged(@TestDisposable disposable: Disposable) {
     val file = LightVirtualFile("conflicts/submodule", "")
-    val model = MultipleFileMergeModel(project, listOf(file), UnmergeableMergeProvider, MergeDialogCustomizer(), disposable)
-    val delegate = createDelegate(model)
+    val panel = createPanel(createModel(disposable, file, UnmergeableMergeProvider))
 
-    val south = delegate.southComponent
-    delegate.onSelectionChanged(listOf(file))
+    val south = panel.southComponent
+    panel.onSelectionChanged(listOf(file))
 
     val resolveButton = UIUtil.findComponentsOfType(south, JButton::class.java)
       .single { it.text == VcsBundle.message("multiple.file.iterative.merge.resolve.manually") }
@@ -196,7 +193,7 @@ internal class MultipleFileMergePanelTest {
   @RunMethodInEdt
   fun selectedFileNameUsesFocusedSelectionForegroundWhileTableHasFocus(@TestDisposable disposable: Disposable) {
     val file = LightVirtualFile("sample.txt", "text")
-    val table = createDelegate(createModel(disposable, file)).table
+    val table = createPanel(createModel(disposable, file)).table
     // A headless table never has the focus. This property makes the table paint its selection as focused.
     ClientProperty.put(table, RenderingUtil.ALWAYS_PAINT_SELECTION_AS_FOCUSED, true)
     val forceFocusedSelectionForeground = UIManager.get(FORCE_FOCUSED_SELECTION_FOREGROUND)
@@ -270,6 +267,29 @@ internal class MultipleFileMergePanelTest {
 
   @Test
   @RunMethodInEdt
+  fun controlsAreDisabledWhileAnOperationRuns() {
+    val file = LightVirtualFile("conflicts/sample.txt", "text")
+    val changes = MergeChangesState(all = 2, resolved = 0, resolvedConflicts = 0, hasAutoResolvableChanges = true, isReviewed = false)
+    val idle = MergeConflictsState(listOf(ConflictFileState(file, isProcessed = false, canMerge = true, canAcceptRevision = true, changes)))
+    val state = MutableStateFlow(idle)
+    val panel = createPanel(state)
+    val resolveAutomatically = UIUtil.findComponentsOfType(panel.centerComponent, JButton::class.java)
+      .single { it.text == VcsBundle.message("multiple.file.iterative.merge.resolve.automatically") }
+    val resolveManually = UIUtil.findComponentsOfType(panel.southComponent, JButton::class.java)
+      .single { it.text == VcsBundle.message("multiple.file.iterative.merge.resolve.manually") }
+    panel.onSelectionChanged(listOf(file))
+    assertTrue(panel.table.isEnabled && resolveAutomatically.isEnabled && resolveManually.isEnabled)
+
+    state.value = idle.copy(isOperationRunning = true)
+    panel.onSelectionChanged(listOf(file))
+
+    assertFalse(panel.table.isEnabled)
+    assertFalse(resolveAutomatically.isEnabled)
+    assertFalse(resolveManually.isEnabled)
+  }
+
+  @Test
+  @RunMethodInEdt
   fun inlineAcceptButtonShowsOnlyForFileWhoseRevisionCanBeAccepted() {
     val acceptable = LightVirtualFile("conflicts/acceptable.txt", "text")
     val unacceptable = LightVirtualFile("conflicts/unacceptable.txt", "text")
@@ -283,10 +303,18 @@ internal class MultipleFileMergePanelTest {
     assertFalse(panel.showsInlineAcceptButton(unacceptable))
   }
 
-  private fun createModel(disposable: Disposable, file: VirtualFile): MultipleFileMergeModel =
-    MultipleFileMergeModel(project, listOf(file), EmptyMergeProvider, MergeDialogCustomizer(), disposable)
+  /** Creates a model that runs no operation in these tests. */
+  private fun createModel(disposable: Disposable, file: VirtualFile, provider: MergeProvider = EmptyMergeProvider): MultipleFileMergeModel =
+    MultipleFileMergeModel(project = project,
+                           files = listOf(file),
+                           mergeProvider = provider,
+                           mergeDialogCustomizer = MergeDialogCustomizer(),
+                           vcsConfiguration = VcsConfiguration.getInstance(project),
+                           beforeResolve = { true },
+                           modalTaskOwner = ModalTaskOwner.project(project),
+                           parentDisposable = disposable)
 
-  private fun createDelegate(
+  private fun createPanel(
     model: MultipleFileMergeModel,
     onAcceptAndFinish: () -> Unit = {},
     closeSourceUi: () -> Unit = {},
@@ -310,12 +338,13 @@ internal class MultipleFileMergePanelTest {
     closeSourceUi = closeSourceUi,
     acceptSideForSelection = { _, _, _ -> },
     revertResolution = { false },
-    showMergeDialog = { _, _ -> },
+    showMergeViewers = { _, _ -> },
     resolveAutomatically = {},
+    setGroupedByDirectory = {},
   )
 
-  private fun createState(file: VirtualFile): MergeConflictsState =
-    MergeConflictsState(listOf(ConflictFileState(file, isProcessed = false, canMerge = true, canAcceptRevision = true, changes = null)))
+  private fun createState(vararg files: VirtualFile): MergeConflictsState =
+    MergeConflictsState(files.map { ConflictFileState(it, isProcessed = false, canMerge = true, canAcceptRevision = true, changes = null) })
 
   private fun MultipleFileMergePanel.showsStatus(text: String): Boolean =
     UIUtil.findComponentsOfType(centerComponent, DslLabel::class.java).any { it.text.contains(text) }
