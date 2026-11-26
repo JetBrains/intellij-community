@@ -250,6 +250,16 @@ public class JavaStackFrame extends XStackFrame implements JVMStackFrameInfoProv
     return null;
   }
 
+  /**
+   * Creates the group of the static fields of the class of the frame.
+   */
+  @ApiStatus.Internal
+  protected @NotNull JavaStaticGroup createStaticGroup(@NotNull StaticDescriptorImpl staticDescriptor,
+                                                       @NotNull EvaluationContextImpl evaluationContext,
+                                                       @NotNull NodeManagerImpl nodeManager) {
+    return new JavaStaticGroup(staticDescriptor, evaluationContext, nodeManager);
+  }
+
   protected void addStaticGroup(EvaluationContextImpl evaluationContext, XCompositeNode node) {
     Location location = myDescriptor.getLocation();
     if (location != null && myDescriptor.getThisObject() == null) {
@@ -259,7 +269,7 @@ public class JavaStackFrame extends XStackFrame implements JVMStackFrameInfoProv
         StaticDescriptorImpl staticDescriptor = myNodeManager.getStaticDescriptor(myDescriptor, type);
         if (staticDescriptor.isExpandable()) {
           node.addChildren(
-            XValueChildrenList.topGroups(List.of(new JavaStaticGroup(staticDescriptor, evaluationContext, myNodeManager))), false);
+            XValueChildrenList.topGroups(List.of(createStaticGroup(staticDescriptor, evaluationContext, myNodeManager))), false);
         }
       });
     }
