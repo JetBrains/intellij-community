@@ -277,7 +277,7 @@ internal class MultipleFileMergePanelTest {
       ConflictFileState(acceptable, isProcessed = false, canMerge = true, canAcceptRevision = true, changes = null),
       ConflictFileState(unacceptable, isProcessed = false, canMerge = false, canAcceptRevision = false, changes = null),
     )))
-    val panel = createPanel(state, TwoColumnMergeSession)
+    val panel = createPanel(state, createConflictsColumns(MergeDialogCustomizer(), TwoColumnMergeSession))
 
     assertTrue(panel.showsInlineAcceptButton(acceptable))
     assertFalse(panel.showsInlineAcceptButton(unacceptable))
@@ -290,17 +290,19 @@ internal class MultipleFileMergePanelTest {
     model: MultipleFileMergeModel,
     onAcceptAndFinish: () -> Unit = {},
     closeSourceUi: () -> Unit = {},
-  ): MultipleFileMergePanel = createPanel(model.state, model.mergeSession, onAcceptAndFinish, closeSourceUi)
+  ): MultipleFileMergePanel =
+    createPanel(model.state, createConflictsColumns(MergeDialogCustomizer(), model.mergeSession), onAcceptAndFinish, closeSourceUi)
 
   private fun createPanel(
     state: StateFlow<MergeConflictsState>,
-    mergeSession: MergeSession = EmptyMergeProvider.createMergeSession(state.value.files.map { it.file }),
+    columns: Array<ColumnInfo<*, *>> =
+      createConflictsColumns(MergeDialogCustomizer(), EmptyMergeProvider.createMergeSession(state.value.files.map { it.file })),
     onAcceptAndFinish: () -> Unit = {},
     closeSourceUi: () -> Unit = {},
   ): MultipleFileMergePanel = MultipleFileMergePanel(
     project = project,
     state = state,
-    mergeSession = mergeSession,
+    columns = columns,
     mergeDialogCustomizer = MergeDialogCustomizer(),
     rootPane = JRootPane(),
     onClose = {},

@@ -48,6 +48,7 @@ import com.intellij.ui.treeStructure.treetable.TreeTable
 import com.intellij.util.EditSourceOnDoubleClickHandler
 import com.intellij.util.concurrency.annotations.RequiresEdt
 import com.intellij.util.containers.Convertor
+import com.intellij.util.ui.ColumnInfo
 import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.initOnShow
 import com.intellij.util.ui.launchOnShow
@@ -71,11 +72,13 @@ import javax.swing.tree.TreeNode
 
 /**
  * Shows the [state] of the conflicts, and sends each action of the user to a callback. It changes no state of the conflicts itself.
+ *
+ * @param columns the columns of the table, from [createConflictsColumns].
  */
 internal class MultipleFileMergePanel(
   private val project: Project,
   private val state: StateFlow<MergeConflictsState>,
-  mergeSession: MergeSession,
+  private val columns: Array<ColumnInfo<*, *>>,
   private val mergeDialogCustomizer: MergeDialogCustomizer,
   private val rootPane: JRootPane,
   private val onClose: () -> Unit,
@@ -86,7 +89,6 @@ internal class MultipleFileMergePanel(
   private val showMergeDialog: (List<VirtualFile>, FileOpenedFrom) -> Unit,
   private val resolveAutomatically: () -> Unit,
 ) {
-  private val columns = createConflictsColumns(mergeDialogCustomizer, mergeSession)
   private val tableModel = ListTreeTableModelOnColumns(DefaultMutableTreeNode(), columns)
 
   val table: MergeConflictsTreeTable = MergeConflictsTreeTable(tableModel).apply {

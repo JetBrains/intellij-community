@@ -54,7 +54,7 @@ open class MultipleFileMergeDialog(
   private val mergePanel = MultipleFileMergePanel(
     project = project,
     state = model.state,
-    mergeSession = model.mergeSession,
+    columns = createConflictsColumns(mergeDialogCustomizer, model.mergeSession),
     mergeDialogCustomizer = mergeDialogCustomizer,
     rootPane = rootPane,
     onClose = ::doCancelAction,
