@@ -521,8 +521,13 @@ fun JToggleButton.bindSelectedIn(scope: CoroutineScope, flow: MutableStateFlow<B
 fun JCheckBox.bindSelectedIn(scope: CoroutineScope, flow: MutableStateFlow<Boolean>): Unit =
   (this as JToggleButton).bindSelectedIn(scope, flow)
 
-fun JToggleButton.bindSelected(isSelected: Flow<Boolean>, onSelected: (selected: Boolean) -> Unit) {
-  launchOnShow("Checkbox state binding") {
+/**
+ * Binds the selection of the button to [isSelected] and gives each other change of the selection to [onSelected].
+ * A change that the binding applies does not go to [onSelected].
+ */
+@ApiStatus.Internal
+fun JToggleButton.bindSelectedIn(scope: CoroutineScope, isSelected: Flow<Boolean>, onSelected: (selected: Boolean) -> Unit) {
+  scope.launch(start = CoroutineStart.UNDISPATCHED) {
     val listener = object : ChangeListener {
       var isActive = true
 
@@ -548,6 +553,12 @@ fun JToggleButton.bindSelected(isSelected: Flow<Boolean>, onSelected: (selected:
     finally {
       model.removeChangeListener(listener)
     }
+  }
+}
+
+fun JToggleButton.bindSelected(isSelected: Flow<Boolean>, onSelected: (selected: Boolean) -> Unit) {
+  launchOnShow("Checkbox state binding") {
+    bindSelectedIn(this, isSelected, onSelected)
   }
 }
 

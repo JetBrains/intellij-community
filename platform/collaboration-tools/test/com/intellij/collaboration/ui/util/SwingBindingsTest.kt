@@ -306,6 +306,24 @@ class SwingBindingsTest {
   }
 
   @Test
+  fun `selected binding with a callback gives only the changes that it does not apply`() = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val button = JToggleButton()
+    val selected = MutableStateFlow(true)
+    val changes = mutableListOf<Boolean>()
+    val bindingScope = childScope("selected binding")
+    button.bindSelectedIn(bindingScope, selected) { changes += it }
+    assertTrue(button.isSelected)
+
+    selected.value = false
+    awaitUntil { !button.isSelected }
+    assertEquals(emptyList<Boolean>(), changes)
+
+    button.isSelected = true
+    assertEquals(listOf(true), changes)
+    bindingScope.cancel()
+  }
+
+  @Test
   fun `list model follows the items`() = timeoutRunBlocking(context = Dispatchers.EDT) {
     val items = MutableStateFlow<Iterable<String>>(listOf("a", "b"))
     val bindingScope = childScope("list model binding")
