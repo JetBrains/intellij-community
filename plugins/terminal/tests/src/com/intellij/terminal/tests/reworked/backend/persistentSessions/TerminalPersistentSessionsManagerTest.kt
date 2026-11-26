@@ -9,6 +9,9 @@ import com.intellij.terminal.emulator.CellPixelSize
 import com.intellij.terminal.emulator.TerminalEmulator
 import com.intellij.terminal.emulator.TerminalSize
 import com.intellij.terminal.emulator.restoreTerminalEmulator
+import com.intellij.terminal.tests.reworked.util.BEL
+import com.intellij.terminal.tests.reworked.util.ESC
+import com.intellij.terminal.tests.reworked.util.shellIntegrationOsc
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.projectFixture
@@ -43,6 +46,7 @@ import org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentSessi
 import org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentSessionOutputEvent.Snapshot
 import org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentSessionStartOptions
 import org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentSessionsManagerApi
+import org.jetbrains.plugins.terminal.persistentSessions.TerminalShellIntegrationState
 import org.jetbrains.plugins.terminal.session.TerminalGridSize
 import org.jetbrains.plugins.terminal.session.impl.dto.CellPixelSizeDto
 import org.jetbrains.plugins.terminal.session.impl.dto.TerminalGridGeometryDto
@@ -223,6 +227,60 @@ internal class TerminalPersistentSessionsManagerTest {
     attach.receiveOutputUntil("ping")
 
     snapshot.ensureCollected()
+  }
+
+  // ---- the shell integration ----
+
+  @Test
+  fun `a snapshot carries the last shell integration commands of the output`() = withSession { session ->
+    val input = session.input()
+    val first = session.attach()
+    assertThat(first.receiveSnapshotEvent().shellIntegration).isEqualTo(TerminalShellIntegrationState())
+    val commandStarted = shellIntegrationOsc("command_started;command=6c73")
+    input.write(shellIntegrationOsc("initialized;current_directory=2f77") + shellIntegrationOsc("aliases_received;result=61") +
+                shellIntegrationOsc("prompt_started") + shellIntegrationOsc("prompt_finished") + commandStarted)
+    first.receiveOutputUntil(commandStarted)
+
+    val second = session.attach()
+
+    assertThat(second.receiveSnapshotEvent().shellIntegration).isEqualTo(TerminalShellIntegrationState(
+      initialized = listOf("initialized", "current_directory=2f77"),
+      aliasesReceived = listOf("aliases_received", "result=61"),
+      currentBlock = listOf(listOf("prompt_started"), listOf("prompt_finished"), listOf("command_started", "command=6c73")),
+    ))
+  }
+
+  @Test
+  fun `the end of a command empties the current block of the snapshot`() = withSession { session ->
+    val input = session.input()
+    val first = session.attach()
+    first.receiveSnapshot().close()
+    val commandFinished = shellIntegrationOsc("command_finished;exit_code=1;current_directory=2f77")
+    input.write(shellIntegrationOsc("prompt_started") + shellIntegrationOsc("prompt_finished") +
+                shellIntegrationOsc("command_started;command=6c73") + commandFinished)
+    first.receiveOutputUntil(commandFinished)
+
+    val second = session.attach()
+
+    assertThat(second.receiveSnapshotEvent().shellIntegration).isEqualTo(TerminalShellIntegrationState(
+      lastCommandFinished = listOf("command_finished", "exit_code=1", "current_directory=2f77"),
+    ))
+  }
+
+  @Test
+  fun `the cut waits for the end of a shell integration command`() = withSession { session ->
+    val input = session.input()
+    val first = session.attach()
+    first.receiveSnapshot().close()
+    input.write("$ESC]1341;command_started;comm")
+    first.receiveOutputUntil("comm")
+
+    val second = session.attach()
+    // The attach ends the first flow before its cut. The snapshot of a cut here would lose the command.
+    assertThat(first.receive()).isEqualTo(Exited(null))
+    input.write("and=6c73$BEL")
+
+    assertThat(second.receiveSnapshotEvent().shellIntegration.currentBlock).containsExactly(listOf("command_started", "command=6c73"))
   }
 
   // ---- the input ----
@@ -473,19 +531,19 @@ private suspend fun SendChannel<TerminalPersistentSessionInputEvent>.write(text:
   send(TerminalPersistentSessionInputEvent.Write(Blob(text.encodeToByteArray())))
 }
 
-/** Receives the first item, which must be a snapshot, and restores an emulator from it. The caller closes the emulator. */
-private suspend fun ReceiveChannel<TerminalPersistentSessionOutputEvent>.receiveSnapshot(): TerminalEmulator {
+/** Receives the first item, which must be a snapshot. */
+private suspend fun ReceiveChannel<TerminalPersistentSessionOutputEvent>.receiveSnapshotEvent(): Snapshot {
   val event = receive()
-  val snapshot = event as? Snapshot ?: fail("Expected a snapshot, got $event")
-  return restoreTerminalEmulator(snapshot.bytes.bytes, CellPixelSize.UNKNOWN)
+  return event as? Snapshot ?: fail("Expected a snapshot, got $event")
 }
 
+/** Receives the first item, which must be a snapshot, and restores an emulator from it. The caller closes the emulator. */
+private suspend fun ReceiveChannel<TerminalPersistentSessionOutputEvent>.receiveSnapshot(): TerminalEmulator =
+  restoreTerminalEmulator(receiveSnapshotEvent().bytes.bytes, CellPixelSize.UNKNOWN)
+
 /** Receives the first item, which must be a snapshot, and tracks its bytes. Keeps no reference to the bytes. */
-private suspend fun ReceiveChannel<TerminalPersistentSessionOutputEvent>.receiveTrackedSnapshot(): GCWatcher {
-  val event = receive()
-  val snapshot = event as? Snapshot ?: fail("Expected a snapshot, got $event")
-  return GCWatcher.tracking(snapshot.bytes.bytes)
-}
+private suspend fun ReceiveChannel<TerminalPersistentSessionOutputEvent>.receiveTrackedSnapshot(): GCWatcher =
+  GCWatcher.tracking(receiveSnapshotEvent().bytes.bytes)
 
 /** Receives [Output] items until their text ends with [suffix]. Returns the text. */
 private suspend fun ReceiveChannel<TerminalPersistentSessionOutputEvent>.receiveOutputUntil(suffix: String): String {

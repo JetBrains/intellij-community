@@ -211,7 +211,8 @@ internal class TerminalPersistentSession private constructor(
       tryCut(attach)
     }
     if (!isCut) {
-      LOG.info("The persistent session $id is inside a long escape sequence. The snapshot for the attach waits for the next output")
+      LOG.info("The output of the persistent session $id ends inside a sequence that a snapshot cannot carry. " +
+               "The snapshot for the attach waits for the next output")
     }
     // No wait: a PTY write can block the input view until the read loop sends the output to this attach.
     coroutineScope.launch(inputDispatcher + CoroutineName("TerminalPersistentSession PTY resize")) {
@@ -221,7 +222,7 @@ internal class TerminalPersistentSession private constructor(
     return true
   }
 
-  /** Call under [mutex]. Returns false when the mirror is inside an unfinished sequence that is too long for a snapshot. */
+  /** Call under [mutex]. Returns false when the mirror is inside a sequence that a snapshot cannot carry. */
   private fun tryCut(attach: Attach): Boolean {
     val snapshot = mirror.cut() ?: return false
     LOG.debug { "The persistent session $id took a snapshot of ${snapshot.bytes.bytes.size} bytes" }

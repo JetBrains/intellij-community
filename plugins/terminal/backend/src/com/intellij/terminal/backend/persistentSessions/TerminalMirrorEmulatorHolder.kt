@@ -3,24 +3,29 @@ package com.intellij.terminal.backend.persistentSessions
 
 import com.intellij.platform.eel.EelOsFamily
 import com.intellij.platform.eel.provider.LocalEelDescriptor
+import com.intellij.terminal.emulator.TerminalCustomCommandListener
 import com.intellij.terminal.emulator.TerminalEmulator
 import com.intellij.terminal.emulator.TerminalGridGeometry
 import com.intellij.terminal.emulator.createTerminalEmulator
 import fleet.rpc.core.Blob
 import org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentSessionOutputEvent
+import org.jetbrains.plugins.terminal.persistentSessions.TerminalShellIntegrationState
 
 /**
- * The mirror of a persistent session: an emulator that parses all output of the process. The snapshot of an attach comes from it.
+ * The mirror of a persistent session: an emulator that parses all output of the process, and the shell integration state that this
+ * output sets. The snapshot of an attach comes from it.
  *
  * Not thread-safe.
  */
 internal class TerminalMirrorEmulatorHolder(geometry: TerminalGridGeometry, maxScrollbackBytes: Int) : AutoCloseable {
   private val emulator: TerminalEmulator = createTerminalEmulator(geometry, maxScrollbackBytes, MAX_CONTINUATION_BYTES)
+  private val shellIntegration = ShellIntegrationStateHolder()
 
   init {
     // The process starts through the local Eel. On Windows, its PTY is ConPTY.
     emulator.setResizePullScrollback(LocalEelDescriptor.osFamily != EelOsFamily.Windows)
     // Do not set `TerminalEmulator.listener`. Only the emulator of the client replies to the queries of the program.
+    emulator.customCommandListener = shellIntegration
   }
 
   fun write(text: String) {
@@ -44,7 +49,7 @@ internal class TerminalMirrorEmulatorHolder(geometry: TerminalGridGeometry, maxS
   }
 
   /**
-   * Takes the snapshot of the emulator.
+   * Takes the snapshot of the emulator and the shell integration state at the same point.
    * Returns null when the last write did not finish a sequence that the snapshot cannot carry. Then cut again after the next write.
    */
   fun cut(): TerminalPersistentSessionOutputEvent.Snapshot? {
@@ -54,11 +59,52 @@ internal class TerminalMirrorEmulatorHolder(geometry: TerminalGridGeometry, maxS
     catch (_: IllegalStateException) {
       return null
     }
-    return TerminalPersistentSessionOutputEvent.Snapshot(Blob(bytes))
+    return TerminalPersistentSessionOutputEvent.Snapshot(Blob(bytes), shellIntegration.toState())
   }
 
   override fun close() {
     emulator.close()
+  }
+}
+
+/**
+ * Keeps the [TerminalShellIntegrationState] of the output: the last OSC 1341 command of each kind.
+ *
+ * Not thread-safe.
+ */
+private class ShellIntegrationStateHolder : TerminalCustomCommandListener {
+  private var initialized: List<String>? = null
+  private var aliasesReceived: List<String>? = null
+  private var promptStarted: List<String>? = null
+  private var promptFinished: List<String>? = null
+  private var commandStarted: List<String>? = null
+  private var lastCommandFinished: List<String>? = null
+
+  fun toState(): TerminalShellIntegrationState = TerminalShellIntegrationState(
+    initialized = initialized,
+    aliasesReceived = aliasesReceived,
+    currentBlock = listOfNotNull(promptStarted, promptFinished, commandStarted),
+    lastCommandFinished = lastCommandFinished,
+  )
+
+  override fun onCustomCommand(args: List<String>) {
+    when (args.firstOrNull()) {
+      "initialized" -> initialized = args
+      "aliases_received" -> aliasesReceived = args
+      "prompt_started" -> {
+        promptStarted = args
+        promptFinished = null
+        commandStarted = null
+      }
+      "prompt_finished" -> promptFinished = args
+      "command_started" -> commandStarted = args
+      "command_finished" -> {
+        promptStarted = null
+        promptFinished = null
+        commandStarted = null
+        lastCommandFinished = args
+      }
+    }
   }
 }
 

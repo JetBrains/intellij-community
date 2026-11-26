@@ -211,7 +211,7 @@ class GhosttyTerminalSession internal constructor(
         connector.output.collect { output ->
           when (output) {
             is TerminalProcessOutput.Text -> onText(output.text)
-            is TerminalProcessOutput.Snapshot -> onSnapshot(output.bytes)
+            is TerminalProcessOutput.Snapshot -> onSnapshot(output)
           }
         }
       }
@@ -320,17 +320,18 @@ class GhosttyTerminalSession internal constructor(
 
   /**
    * Replaces [holder] with a holder over the emulator that [snapshot] restores, with the configuration of the previous holder.
-   * The first projection of the new holder replaces the whole output. If the decode fails, the previous holder stays.
+   * Then brings the shell integration to the state of [snapshot]. The first projection of the new holder replaces the whole output.
+   * If the decode fails, the previous holder stays.
    */
-  private fun onSnapshot(snapshot: ByteArray) {
+  private fun onSnapshot(snapshot: TerminalProcessOutput.Snapshot) {
     val cellSize = emulatorLock.withLock { holder.configuration.geometry.cellSize }
     // Outside the locks: the decode of a long history takes some milliseconds, and the EDT waits for emulatorLock.
     val restored = try {
-      restoreTerminalEmulator(snapshot, cellSize)
+      restoreTerminalEmulator(snapshot.bytes, cellSize)
     }
     catch (t: Throwable) {
       rethrowControlFlowException(t)
-      LOG.warn("Failed to restore the terminal emulator from a snapshot of ${snapshot.size} bytes", t)
+      LOG.warn("Failed to restore the terminal emulator from a snapshot of ${snapshot.bytes.size} bytes", t)
       return
     }
     var responses: List<ByteArray> = emptyList()
@@ -348,6 +349,9 @@ class GhosttyTerminalSession internal constructor(
         // The new holder can have the size report of its resize.
         responses = previous.takeResponses() + holder.takeResponses()
         previous.close()
+        // The sink projects each restored event in the new holder, so the event gets the cursor of the restored emulator.
+        shellIntegrationController.restore(snapshot.shellIntegration)
+        batches += holder.takeBatches()
       }
       emitBatches(batches)
     }
