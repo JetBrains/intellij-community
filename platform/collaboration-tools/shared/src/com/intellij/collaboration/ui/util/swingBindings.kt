@@ -9,7 +9,6 @@ import com.intellij.collaboration.ui.ComboBoxWithActionsModel
 import com.intellij.collaboration.ui.setContentPreservingFocus
 import com.intellij.collaboration.ui.setHtmlBody
 import com.intellij.collaboration.ui.setItems
-import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.EdtImmediate
 import com.intellij.openapi.application.WriteAction
 import com.intellij.openapi.application.WriteIntentReadAction
@@ -23,7 +22,6 @@ import com.intellij.openapi.ui.DialogPanel
 import com.intellij.openapi.ui.DialogWrapper
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.NlsContexts
-import com.intellij.platform.util.coroutines.childScope
 import com.intellij.ui.CollectionListModel
 import com.intellij.ui.DocumentAdapter
 import com.intellij.ui.MutableCollectionComboBoxModel
@@ -35,18 +33,13 @@ import com.intellij.util.asDisposable
 import com.intellij.util.concurrency.annotations.RequiresEdt
 import com.intellij.util.ui.launchOnShow
 import com.intellij.util.ui.showingScope
-import com.intellij.util.ui.update.Activatable
-import com.intellij.util.ui.update.UiNotifyConnector
 import com.intellij.vcs.ui.ProgressStripe
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -75,7 +68,6 @@ import javax.swing.event.ChangeListener
 import javax.swing.event.ListDataEvent
 import javax.swing.event.ListDataListener
 import javax.swing.text.JTextComponent
-import kotlin.coroutines.CoroutineContext
 
 /**
  * Binds the state of the combo box model with the given items state and selection flows.
@@ -616,51 +608,6 @@ fun Cell<ComboBox<String>>.bindComboBoxTextIn(cs: CoroutineScope, flow: MutableS
 
 fun <T> Cell<ComboBox<T>>.bindSelectedItemIn(scope: CoroutineScope, flow: MutableStateFlow<T?>): Cell<ComboBox<T>> = applyToComponent {
   model.bindSelectedItemIn(scope, flow)
-}
-
-private typealias Block = CoroutineScope.() -> Unit
-
-@ApiStatus.Internal
-@Deprecated("It is much better to pass a proper scope where needed")
-class ActivatableCoroutineScopeProvider(private val context: () -> CoroutineContext = { Dispatchers.EDT })
-  : Activatable {
-
-  private var scope: CoroutineScope? = null
-  private var blocks = mutableListOf<Block>()
-
-  private var currentConnection: UiNotifyConnector? = null
-
-  fun launchInScope(block: suspend CoroutineScope.() -> Unit) = doInScope {
-    launch { block() }
-  }
-
-  fun doInScope(block: Block) {
-    blocks.add(block)
-    scope?.run {
-      block()
-    }
-  }
-
-  @OptIn(DelicateCoroutinesApi::class)
-  override fun showNotify() {
-    scope = GlobalScope.childScope("ActivatableCoroutineScopeProvider", context(), true).apply {
-      for (block in blocks) {
-        launch { block() }
-      }
-    }
-  }
-
-  override fun hideNotify() {
-    scope?.cancel()
-    scope = null
-  }
-
-  fun activateWith(component: JComponent) {
-    currentConnection?.let {
-      Disposer.dispose(it)
-    }
-    currentConnection = UiNotifyConnector.installOn(component, this, false)
-  }
 }
 
 @ApiStatus.Internal
