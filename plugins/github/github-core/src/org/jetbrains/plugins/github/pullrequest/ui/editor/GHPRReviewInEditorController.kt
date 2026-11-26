@@ -32,6 +32,7 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
 import com.intellij.util.cancelOnDispose
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
@@ -73,7 +74,7 @@ internal class GHPRReviewInEditorController(private val project: Project, privat
       EditorUtil.disposeWithEditor(editor, it)
     }
 
-    cs.launchNow(Dispatchers.EDT) {
+    cs.launch(Dispatchers.EDT) {
       val settings = project.serviceAsync<GithubPullRequestsProjectUISettings>()
       project.serviceAsync<GHPRProjectViewModel>().connectedProjectVm
         .flatMapLatest { projectVm ->
@@ -131,17 +132,17 @@ private suspend fun showReview(
     val cs = this
     val model = createReviewModel(cs, commentNavigator, project, settings, fileVm, editor)
 
-    launchNow {
+    launch(Dispatchers.EDT, CoroutineStart.UNDISPATCHED) {
       ReviewInEditorUtil.trackDocumentDiffSync(reviewHeadContent, editor.document, model::setPostReviewChanges)
     }
 
-    launchNow {
+    launch(Dispatchers.EDT, CoroutineStart.UNDISPATCHED) {
       CodeReviewEditorGutterChangesRenderer.render(model, editor)
     }
-    launchNow {
+    launch(Dispatchers.EDT, CoroutineStart.UNDISPATCHED) {
       CodeReviewEditorGutterControlsRenderer.render(model, editor)
     }
-    launchNow {
+    launch(Dispatchers.EDT, CoroutineStart.UNDISPATCHED) {
       val activeRangesTracker = CodeReviewActiveRangesTracker()
       editor.renderInlays(model.inlays, HashingUtil.mappingStrategy(GHPREditorMappedComponentModel::key)) { inlayModel ->
         createRenderer(editor, inlayModel, activeRangesTracker).also { inlayRenderer ->

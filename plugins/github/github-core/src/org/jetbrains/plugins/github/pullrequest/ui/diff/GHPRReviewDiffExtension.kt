@@ -38,6 +38,7 @@ import com.intellij.platform.util.coroutines.childScope
 import com.intellij.util.cancelOnDispose
 import com.intellij.util.concurrency.annotations.RequiresEdt
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.coroutineScope
@@ -45,7 +46,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 import org.jetbrains.plugins.github.pullrequest.GHPRStatisticsCollector
 import org.jetbrains.plugins.github.pullrequest.comment.GHSuggestedChange
 import org.jetbrains.plugins.github.pullrequest.ui.comment.GHPRCompactReviewThreadViewModel
@@ -77,28 +78,26 @@ internal class GHPRReviewDiffExtension : DiffExtension() {
 
     fun installInlays(reviewVm: GHPRDiffViewModel, change: RefComparisonChange, viewer: DiffViewerBase) {
       val settings = GithubSettings.getInstance()
-      cs.launchNow {
-        withContext(Dispatchers.EDT) {
-          reviewVm.getViewModelFor(change).collectScoped { changeVm ->
-            viewer.context.putUserData(GHPRDiffReviewViewModel.KEY, changeVm)
-            if (changeVm == null) return@collectScoped
+      cs.launch(Dispatchers.EDT, CoroutineStart.UNDISPATCHED) {
+        reviewVm.getViewModelFor(change).collectScoped { changeVm ->
+          viewer.context.putUserData(GHPRDiffReviewViewModel.KEY, changeVm)
+          if (changeVm == null) return@collectScoped
 
-            if (settings.isAutomaticallyMarkAsViewed) {
-              changeVm.setViewedState(isViewed = true)
-            }
-            viewer.showCodeReview { editor, _, locationToLine, lineToLocation, lineToUnified ->
-              coroutineScope {
-                val cs = this
-                val model = DiffEditorModel(cs, project, reviewVm, changeVm, locationToLine, lineToLocation) {
-                  val (leftLine, rightLine) = lineToUnified(it)
-                  UnifiedCodeReviewItemPosition(change, leftLine, rightLine)
-                }
-                val activeRangesTracker = CodeReviewActiveRangesTracker()
-                editor.showCodeReview(model) { inlayModel ->
-                  createRenderer(editor, inlayModel, activeRangesTracker).also { inlayRenderer ->
-                    launchNow {
-                      CodeReviewEditorInlayRangeOutlineUtils.showInlayOutline(editor, model, inlayModel, inlayRenderer, activeRangesTracker)
-                    }
+          if (settings.isAutomaticallyMarkAsViewed) {
+            changeVm.setViewedState(isViewed = true)
+          }
+          viewer.showCodeReview { editor, _, locationToLine, lineToLocation, lineToUnified ->
+            coroutineScope {
+              val cs = this
+              val model = DiffEditorModel(cs, project, reviewVm, changeVm, locationToLine, lineToLocation) {
+                val (leftLine, rightLine) = lineToUnified(it)
+                UnifiedCodeReviewItemPosition(change, leftLine, rightLine)
+              }
+              val activeRangesTracker = CodeReviewActiveRangesTracker()
+              editor.showCodeReview(model) { inlayModel ->
+                createRenderer(editor, inlayModel, activeRangesTracker).also { inlayRenderer ->
+                  launchNow {
+                    CodeReviewEditorInlayRangeOutlineUtils.showInlayOutline(editor, model, inlayModel, inlayRenderer, activeRangesTracker)
                   }
                 }
               }
