@@ -21,17 +21,15 @@ import com.intellij.codeInsight.lookup.LookupElementBuilder;
 import com.intellij.codeInsight.template.Expression;
 import com.intellij.codeInsight.template.ExpressionContext;
 import com.intellij.codeInsight.template.Result;
-import com.intellij.codeInsight.template.TemplateBuilderFactory;
-import com.intellij.codeInsight.template.TemplateBuilderImpl;
 import com.intellij.codeInsight.template.TextResult;
-import com.intellij.codeInspection.LocalQuickFix;
-import com.intellij.codeInspection.ProblemDescriptor;
+import com.intellij.modcommand.ModPsiUpdater;
+import com.intellij.modcommand.ModTemplateBuilder;
+import com.intellij.modcommand.PsiUpdateModCommandQuickFix;
 import com.intellij.openapi.project.Project;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiReference;
 import com.intellij.psi.ResolveResult;
 import com.jetbrains.python.PyPsiBundle;
-import com.jetbrains.python.PythonTemplateRunner;
 import com.jetbrains.python.codeInsight.controlflow.ScopeOwner;
 import com.jetbrains.python.codeInsight.dataflow.scope.ScopeUtil;
 import com.jetbrains.python.psi.PyRecursiveElementVisitor;
@@ -53,7 +51,7 @@ import java.util.Set;
  * <p>
  * Quick fix to rename unresolved references
  */
-public class PyRenameUnresolvedRefQuickFix implements LocalQuickFix {
+public class PyRenameUnresolvedRefQuickFix extends PsiUpdateModCommandQuickFix {
 
   @Override
   public @NotNull String getFamilyName() {
@@ -61,8 +59,7 @@ public class PyRenameUnresolvedRefQuickFix implements LocalQuickFix {
   }
 
   @Override
-  public void applyFix(@NotNull Project project, @NotNull ProblemDescriptor descriptor) {
-    final PsiElement element = descriptor.getPsiElement();
+  protected void applyFix(@NotNull Project project, @NotNull PsiElement element, @NotNull ModPsiUpdater updater) {
     if (!(element instanceof PyReferenceExpression referenceExpression)) {
       return;
     }
@@ -74,20 +71,14 @@ public class PyRenameUnresolvedRefQuickFix implements LocalQuickFix {
 
     LookupElement[] items = collectLookupItems(parentScope);
     final String name = referenceExpression.getReferencedName();
+    if (name == null) return;
 
     ReferenceNameExpression refExpr = new ReferenceNameExpression(items, name);
-    TemplateBuilderImpl builder = (TemplateBuilderImpl)TemplateBuilderFactory.getInstance().
-      createTemplateBuilder(parentScope);
+    ModTemplateBuilder builder = updater.templateBuilder();
+    // Every occurrence is a field of the same variable, so the preview and a run without an editor rename all of them.
     for (PyReferenceExpression expr : refs) {
-      if (!expr.equals(referenceExpression)) {
-        builder.replaceElement(expr, name, name, false);
-      }
-      else {
-        builder.replaceElement(expr, name, refExpr, true);
-      }
+      builder.field(expr, name, refExpr);
     }
-
-    PythonTemplateRunner.runInlineTemplate(project, element, builder, parentScope.getTextRange().getStartOffset());
   }
 
   public static boolean isValidReference(final PsiReference reference) {

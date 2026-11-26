@@ -1,20 +1,16 @@
 // Copyright 2000-2018 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.jetbrains.python.inspections.quickfix;
 
-import com.intellij.codeInsight.CodeInsightUtilCore;
-import com.intellij.codeInsight.FileModificationService;
-import com.intellij.codeInsight.template.TemplateBuilder;
-import com.intellij.codeInsight.template.TemplateBuilderFactory;
-import com.intellij.codeInspection.LocalQuickFix;
 import com.intellij.codeInspection.ProblemDescriptor;
-import com.intellij.openapi.application.WriteAction;
+import com.intellij.modcommand.ModCommand;
+import com.intellij.modcommand.ModCommandQuickFix;
+import com.intellij.modcommand.ModPsiUpdater;
+import com.intellij.modcommand.ModTemplateBuilder;
 import com.intellij.openapi.project.Project;
 import com.intellij.psi.PsiElement;
-import com.intellij.psi.PsiFile;
 import com.intellij.psi.util.PsiTreeUtil;
 import com.jetbrains.python.PyNames;
 import com.jetbrains.python.PyPsiBundle;
-import com.jetbrains.python.PythonTemplateRunner;
 import com.jetbrains.python.PythonUiService;
 import com.jetbrains.python.codeInsight.stdlib.PyStdlibTypeProvider;
 import com.jetbrains.python.psi.LanguageLevel;
@@ -34,16 +30,18 @@ import com.jetbrains.python.psi.types.PyClassTypeImpl;
 import com.jetbrains.python.psi.types.PyType;
 import com.jetbrains.python.psi.types.TypeEvalContext;
 import com.jetbrains.python.refactoring.PyPsiRefactoringUtil;
+import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.function.Consumer;
 import java.util.function.Function;
 
 /**
  * Available on self.my_something when my_something is unresolved.
  */
-public final class AddFieldQuickFix implements LocalQuickFix {
+public final class AddFieldQuickFix extends ModCommandQuickFix {
   private final String myInitializer;
   private final String myClassName;
   private final String myIdentifier;
@@ -82,36 +80,27 @@ public final class AddFieldQuickFix implements LocalQuickFix {
   }
 
   @Override
-  public void applyFix(@NotNull Project project, @NotNull ProblemDescriptor descriptor) {
+  public @NotNull ModCommand perform(@NotNull Project project, @NotNull ProblemDescriptor descriptor) {
     // expect the descriptor to point to the unresolved identifier.
     final PsiElement element = descriptor.getPsiElement();
-    final PyClassType type = getClassType(element);
-    if (type == null) return;
-    final PyClass cls = type.getPyClass();
-    if (!FileModificationService.getInstance().preparePsiElementForWrite(cls)) return;
-
-    WriteAction.run(() -> {
+    final PyClassType type = element != null ? getClassType(element) : null;
+    if (type == null) return ModCommand.nop();
+    return ModCommand.psiUpdate(type.getPyClass(), (cls, updater) -> {
       PsiElement initStatement;
       if (!type.isDefinition()) {
-        initStatement = addFieldToInit(project, cls, myIdentifier, new CreateFieldCallback(project, myIdentifier, myInitializer));
+        initStatement = addFieldToInit(project, cls, myIdentifier, new CreateFieldCallback(project, myIdentifier, myInitializer), updater);
       }
       else {
         PyStatement field = PyElementGenerator.getInstance(project)
           .createFromText(LanguageLevel.getDefault(), PyStatement.class, myIdentifier + " = " + myInitializer);
         initStatement = PyPsiRefactoringUtil.addElementToStatementList(field, cls.getStatementList(), true);
       }
-      if (initStatement != null) {
-        showTemplateBuilder(initStatement, cls.getContainingFile());
+      if (initStatement == null) {
+        updater.cancel(PyPsiBundle.message("QFIX.failed.to.add.field"));
         return;
       }
-      // somehow we failed. tell about this
-      PythonUiService.getInstance().showBalloonError(project, PyPsiBundle.message("QFIX.failed.to.add.field"));
+      startTemplate(initStatement, updater);
     });
-  }
-
-  @Override
-  public boolean startInWriteAction() {
-    return false;
   }
 
   private static PyClassType getClassType(final @NotNull PsiElement element) {
@@ -125,30 +114,45 @@ public final class AddFieldQuickFix implements LocalQuickFix {
     return aClass != null ? new PyClassTypeImpl(aClass, false) : null;
   }
 
-  private void showTemplateBuilder(PsiElement initStatement, final @NotNull PsiFile file) {
-    initStatement = CodeInsightUtilCore.forcePsiPostprocessAndRestoreElement(initStatement);
-    if (initStatement instanceof PyAssignmentStatement) {
-      final TemplateBuilder builder = TemplateBuilderFactory.getInstance().createTemplateBuilder(initStatement);
-      if (builder != null) {
-        final PyExpression assignedValue = ((PyAssignmentStatement)initStatement).getAssignedValue();
-        final PyExpression leftExpression = ((PyAssignmentStatement)initStatement).getLeftHandSideExpression();
-        if (assignedValue != null && leftExpression != null) {
-          if (replaceInitializer) {
-            builder.replaceElement(assignedValue, myInitializer);
-          }
-          else {
-            builder.replaceElement(leftExpression.getLastChild(), myIdentifier);
-          }
-          PythonTemplateRunner.runTemplate(file, builder);
-        }
-      }
+  private void startTemplate(@NotNull PsiElement initStatement, @NotNull ModPsiUpdater updater) {
+    if (!(initStatement instanceof PyAssignmentStatement assignment)) return;
+    final PyExpression assignedValue = assignment.getAssignedValue();
+    final PyExpression leftExpression = assignment.getLeftHandSideExpression();
+    if (assignedValue == null || leftExpression == null) return;
+    final ModTemplateBuilder builder = updater.templateBuilder();
+    if (replaceInitializer) {
+      builder.field(assignedValue, myInitializer);
     }
+    else {
+      builder.field(leftExpression.getLastChild(), myIdentifier);
+    }
+    builder.finishAt(assignment.getTextRange().getEndOffset());
   }
 
   public static @Nullable PsiElement addFieldToInit(Project project,
                                                     PyClass cls,
                                                     String itemName,
                                                     Function<? super String, ? extends PyStatement> callback) {
+    return addFieldToInit(project, cls, itemName, callback,
+                          message -> PythonUiService.getInstance().showBalloonInfo(project, message));
+  }
+
+  /**
+   * Adds the field to {@code __init__} in a {@link ModPsiUpdater} session, which reports an added {@code __init__} as its message.
+   */
+  public static @Nullable PsiElement addFieldToInit(Project project,
+                                                    PyClass cls,
+                                                    String itemName,
+                                                    Function<? super String, ? extends PyStatement> callback,
+                                                    @NotNull ModPsiUpdater updater) {
+    return addFieldToInit(project, cls, itemName, callback, updater::message);
+  }
+
+  private static @Nullable PsiElement addFieldToInit(Project project,
+                                                     PyClass cls,
+                                                     String itemName,
+                                                     Function<? super String, ? extends PyStatement> callback,
+                                                     @NotNull Consumer<@Nls String> initAddedReporter) {
     if (cls != null && itemName != null) {
       PyFunction init = cls.findMethodByName(PyNames.INIT, false, null);
       if (init != null) {
@@ -171,8 +175,7 @@ public final class AddFieldQuickFix implements LocalQuickFix {
           newInit = (PyFunction)PyPsiRefactoringUtil.addElementToStatementList(newInit, clsContent, true);
         }
 
-        PythonUiService.getInstance()
-          .showBalloonInfo(project, PyPsiBundle.message("QFIX.add.field.to.class.popup.content.added.init", cls.getName(), itemName));
+        initAddedReporter.accept(PyPsiBundle.message("QFIX.add.field.to.class.popup.content.added.init", cls.getName(), itemName));
 
         final PyStatementList statementList = newInit.getStatementList();
         final PyStatement[] statements = statementList.getStatements();
