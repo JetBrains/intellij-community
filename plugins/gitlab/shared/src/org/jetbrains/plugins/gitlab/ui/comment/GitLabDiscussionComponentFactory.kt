@@ -1,8 +1,6 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gitlab.ui.comment
 
-import com.intellij.collaboration.async.collectScoped
-import com.intellij.collaboration.async.launchNow
 import com.intellij.collaboration.async.mapScoped
 import com.intellij.collaboration.async.mapState
 import com.intellij.collaboration.messages.CollaborationToolsBundle
@@ -26,6 +24,7 @@ import com.intellij.collaboration.ui.util.bindVisibilityIn
 import com.intellij.collaboration.ui.util.swingAction
 import com.intellij.openapi.project.Project
 import com.intellij.ui.components.ActionLink
+import com.intellij.ui.components.panels.NonOpaquePanel
 import com.intellij.util.ui.JBUI
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -69,11 +68,12 @@ internal object GitLabDiscussionComponentFactory {
       name = "GitLab Discussion Panel ${vm.id}"
       add(notesPanel)
 
-      cs.launchNow {
-        vm.replyVm.collectScoped { replyVm ->
-          if (replyVm == null) return@collectScoped
+      bindChildIn(cs, vm.replyVm) { replyVm ->
+        val replyPanelCs = this
+        if (replyVm == null) return@bindChildIn null
 
-          bindChildIn(this, replyVm.newNoteVm) { newNoteVm ->
+        NonOpaquePanel().apply {
+          bindChildIn(replyPanelCs, replyVm.newNoteVm) { newNoteVm ->
             newNoteVm?.let {
               createReplyField(ComponentType.COMPACT, project, this, vm, newNoteVm, avatarIconsProvider, place,
                                swingAction("") { replyVm.stopWriting() })

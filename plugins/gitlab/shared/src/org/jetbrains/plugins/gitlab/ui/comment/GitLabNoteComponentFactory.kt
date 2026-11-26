@@ -1,8 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gitlab.ui.comment
 
-import com.intellij.collaboration.async.collectScoped
-import com.intellij.collaboration.async.launchNow
+import com.intellij.collaboration.async.stateFlowOf
 import com.intellij.collaboration.messages.CollaborationToolsBundle
 import com.intellij.collaboration.ui.CollaborationToolsUIUtil
 import com.intellij.collaboration.ui.HorizontalListPanel
@@ -15,15 +14,13 @@ import com.intellij.collaboration.ui.codereview.comment.CodeReviewCommentUIUtil
 import com.intellij.collaboration.ui.html.AsyncHtmlImageLoader
 import com.intellij.collaboration.ui.icon.IconsProvider
 import com.intellij.collaboration.ui.util.bindChildIn
+import com.intellij.collaboration.ui.util.bindChildrenIn
 import com.intellij.collaboration.ui.util.bindDisabledIn
 import com.intellij.collaboration.ui.util.bindTextIn
 import com.intellij.collaboration.ui.util.bindVisibilityIn
 import com.intellij.openapi.project.Project
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import org.jetbrains.annotations.Nls
 import org.jetbrains.plugins.gitlab.api.dto.GitLabUserDTO
@@ -60,7 +57,7 @@ internal object GitLabNoteComponentFactory {
       }
     }
 
-    val actionsPanel = createActions(cs, flowOf(vm), project, place)
+    val actionsPanel = createActions(cs, stateFlowOf(vm), project, place)
     return CodeReviewChatItemUIUtil.build(componentType,
                                           { avatarIconsProvider.getIcon(vm.author, it) },
                                           contentPanel) {
@@ -105,47 +102,38 @@ internal object GitLabNoteComponentFactory {
   }
 
   fun createActions(
-    cs: CoroutineScope, note: Flow<GitLabNoteViewModel>,
+    cs: CoroutineScope, note: StateFlow<GitLabNoteViewModel?>,
     project: Project, place: GitLabStatistics.MergeRequestNoteActionPlace,
   ): JComponent {
     val panel = HorizontalListPanel(CodeReviewCommentUIUtil.Actions.HORIZONTAL_GAP).apply {
-      cs.launchNow {
-        note.collectScoped {
-          try {
-            val buttonsCs = this
-
-            val actionVm = it.actionsVm
-            if (actionVm != null) {
-              CodeReviewCommentUIUtil.createEditButton { _ -> actionVm.startEditing() }.apply {
-                isEnabled = false
-                if (actionVm.canEdit()) {
-                  bindDisabledIn(buttonsCs, actionVm.busy)
-                }
-              }.also(::add)
-              CodeReviewCommentUIUtil.createDeleteCommentIconButton { _ ->
-                GitLabStatistics.logMrActionExecuted(project, GitLabStatistics.MergeRequestAction.DELETE_NOTE, place)
-                actionVm.delete()
-              }.apply {
+      bindChildrenIn(cs, note) { noteVm ->
+        if (noteVm == null) return@bindChildrenIn emptyList()
+        val buttonsCs = this
+        buildList {
+          val actionVm = noteVm.actionsVm
+          if (actionVm != null) {
+            add(CodeReviewCommentUIUtil.createEditButton { _ -> actionVm.startEditing() }.apply {
+              isEnabled = false
+              if (actionVm.canEdit()) {
                 bindDisabledIn(buttonsCs, actionVm.busy)
-              }.also(::add)
-            }
-
-            val reactionsVm = it.reactionsVm
-            if (reactionsVm != null) {
-              CodeReviewCommentUIUtil.createAddReactionButton {
-                val parentComponent = it.source as JComponent
-                buttonsCs.launch {
-                  GitLabReactionsPickerComponentFactory.showPopup(reactionsVm, parentComponent)
-                }
-              }.also(::add)
-            }
-
-            revalidate()
-            repaint()
-            awaitCancellation()
+              }
+            })
+            add(CodeReviewCommentUIUtil.createDeleteCommentIconButton { _ ->
+              GitLabStatistics.logMrActionExecuted(project, GitLabStatistics.MergeRequestAction.DELETE_NOTE, place)
+              actionVm.delete()
+            }.apply {
+              bindDisabledIn(buttonsCs, actionVm.busy)
+            })
           }
-          finally {
-            removeAll()
+
+          val reactionsVm = noteVm.reactionsVm
+          if (reactionsVm != null) {
+            add(CodeReviewCommentUIUtil.createAddReactionButton {
+              val parentComponent = it.source as JComponent
+              buttonsCs.launch {
+                GitLabReactionsPickerComponentFactory.showPopup(reactionsVm, parentComponent)
+              }
+            })
           }
         }
       }

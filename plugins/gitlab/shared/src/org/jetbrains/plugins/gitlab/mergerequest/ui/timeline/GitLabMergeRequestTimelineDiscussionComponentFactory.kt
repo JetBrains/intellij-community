@@ -43,8 +43,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import org.jetbrains.plugins.gitlab.api.dto.GitLabUserDTO
 import org.jetbrains.plugins.gitlab.data.GitLabImageLoader
@@ -91,7 +89,7 @@ internal object GitLabMergeRequestTimelineDiscussionComponentFactory {
       maxContentWidth = null
 
       val titlePanel = GitLabNoteComponentFactory.createTitle(cs, vm, project, ACTION_PLACE)
-      val actionsPanel = GitLabNoteComponentFactory.createActions(cs, flowOf(vm), project, ACTION_PLACE)
+      val actionsPanel = GitLabNoteComponentFactory.createActions(cs, stateFlowOf(vm), project, ACTION_PLACE)
       withHeader(titlePanel, actionsPanel)
     }
     return mainItem.apply {
@@ -118,7 +116,7 @@ internal object GitLabMergeRequestTimelineDiscussionComponentFactory {
         }
       }
 
-      val actionsPanel = GitLabNoteComponentFactory.createActions(cs, vm.mainNote.filterNotNull(), project, ACTION_PLACE)
+      val actionsPanel = GitLabNoteComponentFactory.createActions(cs, vm.mainNote, project, ACTION_PLACE)
       withHeader(titlePanel, actionsPanel)
     }
     return mainItem
