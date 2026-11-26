@@ -1,13 +1,11 @@
 // Copyright 2000-2018 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.jetbrains.python.inspections.quickfix;
 
-import com.intellij.codeInsight.intention.FileModifier;
-import com.intellij.codeInspection.LocalQuickFix;
-import com.intellij.codeInspection.ProblemDescriptor;
+import com.intellij.modcommand.ModPsiUpdater;
+import com.intellij.modcommand.PsiUpdateModCommandQuickFix;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.psi.PsiElement;
-import com.intellij.psi.PsiFile;
 import com.intellij.psi.SmartPointerManager;
 import com.intellij.psi.SmartPsiElementPointer;
 import com.intellij.psi.util.PsiTreeUtil;
@@ -19,9 +17,7 @@ import com.jetbrains.python.psi.PyCallExpression;
 import com.jetbrains.python.psi.PyElementGenerator;
 import com.jetbrains.python.psi.PyExpression;
 import com.jetbrains.python.psi.PyExpressionStatement;
-import com.jetbrains.python.refactoring.PyRefactoringUtil;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -32,7 +28,7 @@ import java.util.List;
  * <p>
  * QuickFix to remove redundant argument equal default
  */
-public class RemoveArgumentEqualDefaultQuickFix implements LocalQuickFix {
+public class RemoveArgumentEqualDefaultQuickFix extends PsiUpdateModCommandQuickFix {
   private final List<SmartPsiElementPointer<PyExpression>> myProblemElements;
 
   public RemoveArgumentEqualDefaultQuickFix(@NotNull Collection<PyExpression> problemElements) {
@@ -48,10 +44,10 @@ public class RemoveArgumentEqualDefaultQuickFix implements LocalQuickFix {
   }
 
   @Override
-  public void applyFix(@NotNull Project project, @NotNull ProblemDescriptor descriptor) {
-    PsiElement element = descriptor.getPsiElement();
+  protected void applyFix(@NotNull Project project, @NotNull PsiElement element, @NotNull ModPsiUpdater updater) {
     List<PyExpression> problemElements = ContainerUtil.map(myProblemElements, SmartPsiElementPointer::getElement);
     if (problemElements.contains(null)) return;
+    problemElements = ContainerUtil.map(problemElements, updater::getWritable);
 
     PyArgumentList argumentList = PsiTreeUtil.getParentOfType(element, PyArgumentList.class);
     if (argumentList == null) return;
@@ -71,16 +67,5 @@ public class RemoveArgumentEqualDefaultQuickFix implements LocalQuickFix {
     if (expression instanceof PyCallExpression) {
       argumentList.replace(((PyCallExpression)expression).getArgumentList());
     }
-  }
-
-  @Override
-  public @Nullable FileModifier getFileModifierForPreview(@NotNull PsiFile target) {
-    List<PyExpression> copies = new ArrayList<>();
-    for (SmartPsiElementPointer<PyExpression> element : myProblemElements) {
-      PyExpression copy = PyRefactoringUtil.findSameElementForPreview(element, target);
-      if (copy == null) return null;
-      copies.add(copy);
-    }
-    return new RemoveArgumentEqualDefaultQuickFix(copies);
   }
 }
