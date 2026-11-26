@@ -3368,12 +3368,12 @@ class PyInferenceMiscTypeTest : PyCodeInsightTestCase() {
       """.trimIndent())
 
     @Test
-    @TestFor(classes = [PyTypeChecker::class])
+    @TestFor(issues = ["PY-48296"])
     fun `classes with the same short name from two modules are not assignable`() = test("""
       from pkg_a import Foo as FooA
       from pkg_b import Foo as FooB
 
-      val: FooA = FooB() # WARNING FIXME Expected type 'Foo', got 'Foo' instead
+      val: FooA = FooB() # WARNING Expected type 'Foo', got 'Foo' instead
       """.trimIndent(),
       "pkg_a.py" to """
       class Foo:
@@ -3392,7 +3392,7 @@ class PyInferenceMiscTypeTest : PyCodeInsightTestCase() {
       """.trimIndent())
 
     @Test
-    @TestFor(classes = [PyTypeChecker::class])
+    @TestFor(issues = ["PY-48296"])
     fun `user class named Sequence is not a typing Sequence`() = test("""
       from typing import Sequence as TSeq
 
@@ -3400,7 +3400,51 @@ class PyInferenceMiscTypeTest : PyCodeInsightTestCase() {
           def __getitem__(self, i: int) -> int: ...
           def __len__(self) -> int: ...
 
-      val: TSeq[int] = Sequence() # WARNING FIXME Expected type 'Sequence[int]', got 'Sequence' instead
+      val: TSeq[int] = Sequence() # WARNING Expected type 'Sequence[int]', got 'Sequence' instead
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-32992"])
+    fun `inner classes with the same name in two classes are not assignable`() = test("""
+      class A:
+          class Inner:
+              ...
+
+          def __init__(self, props: Inner) -> None:
+              self.props = props
+
+
+      class AUser:
+          class Inner:
+              ...
+
+          def __init__(self, props: Inner) -> None:
+              self.a = A(props) # WARNING Expected type 'Inner', got 'Inner' instead
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-48296"])
+    fun `class in a function is assignable to itself`() = test("""
+      def f() -> None:
+          class Local:
+              pass
+
+          def take(x: Local) -> None: ...
+
+          take(Local())
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-48296"])
+    fun `user class with the name of a stdlib class is not assignable to it`() = test("""
+      import pathlib
+
+      class Path:
+          pass
+
+      def take(p: pathlib.Path) -> None: ...
+
+      take(Path()) # WARNING Expected type 'Path', got 'Path' instead
       """.trimIndent())
 
     @Test
