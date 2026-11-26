@@ -43,8 +43,7 @@ object PyNames {
     const val ENUM_AUTO: String = "enum.auto"
     const val ENUM_MEMBER: String = "enum.member"
     const val ENUM_NONMEMBER: String = "enum.nonmember"
-    const val NONE_TYPE: String = "_typeshed.NoneType"
-    val NONES: List<String> = listOf("types.NoneType", NONE_TYPE)
+    const val NONE_TYPE: String = "types.NoneType"
     const val FUNCTION_TYPE: String = "types.FunctionType"
     const val COROUTINE_TYPE: String = "types.CoroutineType"
     const val METHOD_TYPE: String = "types.UnboundMethodType"
@@ -137,11 +136,6 @@ object PyNames {
   const val TYPE_ENUM_MEMBER: String = "enum.member"
   @Deprecated("use PyNames.FQN.ENUM_NONMEMBER", replaceWith = ReplaceWith("PyNames.FQN.ENUM_NONMEMBER"))
   const val TYPE_ENUM_NONMEMBER: String = "enum.nonmember"
-
-  @Deprecated("use PyNames.FQN.NONE_TYPE", replaceWith = ReplaceWith("PyNames.FQN.NONE_TYPE"))
-  const val TYPE_NONE: String = "_typeshed.NoneType"
-  @Deprecated("use PyNames.FQN.NONES", replaceWith = ReplaceWith("PyNames.FQN.NONES"))
-  val TYPE_NONE_NAMES: Set<String> = setOf("types.NoneType", FQN.NONE_TYPE)
 
   @JvmField
   val BUILTINS_MODULES: Set<String> = setOf("builtins.py", "__builtin__.py")

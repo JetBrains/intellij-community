@@ -228,7 +228,7 @@ class PyStringConversionWithoutDunderMethodInspection : PyInspection() {
 
     private fun PyClassType.presenceOfDunderMethod(methodName: String): DunderMethodPresence {
       // special case: no skeleton and no stubs
-      if (classQName in PyNames.FQN.NONES) return DunderMethodPresence.DEFINED
+      if (classQName == PyNames.FQN.NONE_TYPE) return DunderMethodPresence.DEFINED
 
       val objectMethodQName = "${PyNames.FQN.OBJECT}.$methodName"
 

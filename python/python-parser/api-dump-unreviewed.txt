@@ -345,7 +345,6 @@ f:com.jetbrains.python.PyNames
 - sf:TYPE_FLOAT:java.lang.String
 - sf:TYPE_INT:java.lang.String
 - sf:TYPE_LONG:java.lang.String
-- sf:TYPE_NONE:java.lang.String
 - sf:TYPE_STR:java.lang.String
 - sf:TYPE_STRING_TYPES:java.util.List
 - sf:TYPE_TIME:java.lang.String
@@ -365,7 +364,6 @@ f:com.jetbrains.python.PyNames
 - sf:getBuiltinMethods(com.jetbrains.python.psi.LanguageLevel):java.util.Map
 - f:getKEYWORDS():java.util.Set
 - sf:getModuleBuiltinMethods(com.jetbrains.python.psi.LanguageLevel):java.util.Map
-- f:getTYPE_NONE_NAMES():java.util.Set
 - sf:inplaceToLeftOperatorName(java.lang.String):java.lang.String
 - sf:inplaceToRightOperatorName(java.lang.String):java.lang.String
 - sf:isDunder(java.lang.String):Z
@@ -421,7 +419,6 @@ f:com.jetbrains.python.PyNames$FQN
 - sf:TUPLE:java.lang.String
 - sf:TYPE:java.lang.String
 - sf:UNICODE:java.lang.String
-- f:getNONES():java.util.List
 - sf:unqualifyBuiltinName(java.lang.String):java.lang.String
 f:com.jetbrains.python.PyParsingBundle
 - com.intellij.DynamicBundle

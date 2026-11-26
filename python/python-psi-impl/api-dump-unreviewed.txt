@@ -1243,7 +1243,6 @@ f:com.jetbrains.python.psi.impl.PyBuiltinCache
 - sf:BUILTIN_MODULE:java.lang.String
 - sf:BUILTIN_MODULE_3K:java.lang.String
 - sf:Companion:com.jetbrains.python.psi.impl.PyBuiltinCache$Companion
-- sf:TYPESHED_MODULE:java.lang.String
 - sf:TYPES_MODULE:java.lang.String
 - <init>(com.intellij.openapi.project.Project,com.intellij.python.sdk.backend.PythonInterpreter):V
 - sf:findInterpreterForFile(com.intellij.psi.PsiFileSystemItem):com.intellij.python.sdk.backend.PythonInterpreter

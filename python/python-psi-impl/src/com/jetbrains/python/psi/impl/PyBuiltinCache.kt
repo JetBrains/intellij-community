@@ -53,7 +53,6 @@ import org.jetbrains.annotations.NonNls
 class PyBuiltinCache private constructor(
   private val myBuiltinsFile: CachedFile? = null,
   private val myTypesFile: CachedFile? = null,
-  private val myTypeshedFile: CachedFile? = null,
   private val myExceptionsFile: CachedFile? = null,
 ) {
   val builtinsFile: PyFile? = myBuiltinsFile?.file
@@ -61,7 +60,6 @@ class PyBuiltinCache private constructor(
   constructor(project: Project, interpreter: PythonInterpreter) : this(
     myBuiltinsFile = getBuiltinsForInterpreter(project, interpreter).toCachedFile(),
     myTypesFile = getFileForInterpreter(project, interpreter, QualifiedName.fromDottedString(TYPES_MODULE)).toCachedFile(),
-    myTypeshedFile = getFileForInterpreter(project, interpreter, QualifiedName.fromDottedString(TYPESHED_MODULE)).toCachedFile(),
     myExceptionsFile = getFileForInterpreter(project, interpreter, QualifiedName.fromDottedString(EXCEPTIONS_MODULE)).toCachedFile(),
   )
 
@@ -71,7 +69,7 @@ class PyBuiltinCache private constructor(
    */
   val isValid: Boolean
     get() = builtinsFile?.isValid() == true &&
-            myTypesFile.isAbsentOrValid() && myTypeshedFile.isAbsentOrValid() && myExceptionsFile.isAbsentOrValid()
+            myTypesFile.isAbsentOrValid() && myExceptionsFile.isAbsentOrValid()
 
   /**
    * Looks for a top-level named item. (Package builtins does not contain any sensible nested names anyway.)
@@ -182,7 +180,7 @@ class PyBuiltinCache private constructor(
 
   /** The class type of `None`, or null when `types.NoneType` does not resolve. See also [noneTypeOrUnknown]. */
   val noneType: PyClassType?
-    get() = myTypesFile?.getClassType("NoneType") ?: myTypeshedFile?.getClassType("NoneType")
+    get() = myTypesFile?.getClassType("NoneType")
 
   /** The type of `None`, or Unknown when `types.NoneType` does not resolve. */
   val noneTypeOrUnknown: PyType?
@@ -211,7 +209,6 @@ class PyBuiltinCache private constructor(
     const val BUILTIN_MODULE: String = "__builtin__"
     const val BUILTIN_MODULE_3K: String = "builtins"
     const val TYPES_MODULE: String = "types"
-    const val TYPESHED_MODULE: String = "_typeshed"
     private const val EXCEPTIONS_MODULE = "exceptions"
 
     private val DUD_INSTANCE = PyBuiltinCache()
