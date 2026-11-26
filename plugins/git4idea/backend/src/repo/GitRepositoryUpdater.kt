@@ -1,4 +1,4 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package git4idea.repo
 
 import com.intellij.dvcs.DvcsUtil
@@ -16,8 +16,10 @@ import com.intellij.util.containers.ContainerUtil
 import com.intellij.vcsUtil.VcsUtil
 import com.intellij.vfs.AsyncVfsEventsListener
 import com.intellij.vfs.AsyncVfsEventsPostProcessor
+import git4idea.GitLocalBranch
 import git4idea.index.vfs.GitIndexFileSystemRefresher.Companion.refreshRoots
 import kotlinx.coroutines.ensureActive
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.coroutineContext
 
 /**
@@ -33,6 +35,7 @@ internal class GitRepositoryUpdater(
   private val tagsDir: VirtualFile?
   private val reftableDir: VirtualFile?
   private val watchRoots: List<WatchRoots.Token> = rootDirs.map { WatchRoots.getInstance().watch(it.path, true) }
+  private val lastReftableInfo = AtomicReference(HeadInfo(repository.info))
 
   init {
     visitSubDirsInVfs()
@@ -147,6 +150,14 @@ internal class GitRepositoryUpdater(
         rebaseFileChanged || mergeFileChanged) {
       repository.update()
     }
+    // A reftable keeps HEAD and the branches, so no file of HEAD or of the current branch changes.
+    val headMovedInReftable = if (reftableChanged) {
+      val currentInfo = HeadInfo(repository.info)
+      currentInfo != lastReftableInfo.getAndSet(currentInfo)
+    }
+    else {
+      false
+    }
     if (tagChanged || packedRefsChanged || reftableChanged) {
       repository.tagsHolder.scheduleReload()
       BackgroundTaskUtil.syncPublisher(repository.project, GitRepository.GIT_REPO_CHANGE).repositoryChanged(repository)
@@ -155,7 +166,8 @@ internal class GitRepositoryUpdater(
       GitProjectConfigurationCache.getInstance(repository.project).clearForRepo(repository)
       BackgroundTaskUtil.syncPublisher(repository.project, GitConfigListener.TOPIC).notifyConfigChanged(repository)
     }
-    if (indexChanged || externallyCommitted || headMoved || headChanged || currentBranchChanged || gitignoreChanged) {
+    if (indexChanged || externallyCommitted || headMoved || headChanged || currentBranchChanged || headMovedInReftable ||
+        gitignoreChanged) {
       VcsDirtyScopeManager.getInstance(repository.project).rootDirty(repository.root)
       repository.untrackedFilesHolder.invalidate()
       repository.resolvedConflictsFilesHolder.invalidate()
@@ -182,5 +194,12 @@ internal class GitRepositoryUpdater(
     for (path in repositoryFiles.pathsToWatch) {
       DvcsUtil.ensureAllChildrenInVfs(StandardFileSystems.local().refreshAndFindFileByPath(path))
     }
+  }
+
+  /**
+   * The current revision and the current branch of a [GitRepoInfo], without its branch maps.
+   */
+  private data class HeadInfo(val currentRevision: String?, val currentBranch: GitLocalBranch?) {
+    constructor(info: GitRepoInfo) : this(info.currentRevision, info.currentBranch)
   }
 }
