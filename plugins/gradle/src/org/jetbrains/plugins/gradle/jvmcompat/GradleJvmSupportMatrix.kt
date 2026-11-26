@@ -126,8 +126,8 @@ class GradleJvmSupportMatrix : IdeVersionedDataStorage<GradleCompatibilityState>
     return getAllSupportedJavaVersionsByIdeaImpl().min()
   }
 
-  private fun getLatestMinorGradleVersionImpl(major: Int): GradleVersion {
-    return getAllSupportedGradleVersionsByIdeaImpl().filter { it.majorVersion == major }.max()
+  private fun getLatestMinorGradleVersionImpl(major: Int): GradleVersion? {
+    return getAllSupportedGradleVersionsByIdeaImpl().filter { it.majorVersion == major }.maxOrNull()
   }
 
   @TestOnly
@@ -226,8 +226,12 @@ class GradleJvmSupportMatrix : IdeVersionedDataStorage<GradleCompatibilityState>
       return getInstance().getOldestSupportedJavaVersionByIdeaImpl()
     }
 
+    /**
+     * Returns the latest known Gradle version of the [major] version.
+     * Returns `null` when the compatibility data has no version of the [major] version.
+     */
     @JvmStatic
-    fun getLatestMinorGradleVersion(major: Int): GradleVersion {
+    fun getLatestMinorGradleVersion(major: Int): GradleVersion? {
       return getInstance().getLatestMinorGradleVersionImpl(major)
     }
   }

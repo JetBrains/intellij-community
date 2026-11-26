@@ -38,7 +38,7 @@ class GradleLatestMinorVersionInspection : LocalInspectionTool() {
         }
 
         if (GradleJvmSupportMatrix.isGradleDeprecatedByIdea(currentGradleVersion)) return
-        val latestMinorGradleVersion = GradleJvmSupportMatrix.getLatestMinorGradleVersion(currentGradleVersion.majorVersion)
+        val latestMinorGradleVersion = GradleJvmSupportMatrix.getLatestMinorGradleVersion(currentGradleVersion.majorVersion) ?: return
         if (currentGradleVersion >= latestMinorGradleVersion) return
 
         holder.problem(element, GradleInspectionBundle.message("inspection.message.newer.gradle.minor.version.available.descriptor"))
