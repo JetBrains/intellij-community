@@ -104,11 +104,19 @@ public abstract class XValueContainerNode<ValueContainer extends XValueContainer
       myCachedAllChildren = null;
       fireNodesInserted(newChildren);
       if (last && myTemporaryMessageChildren != null) {
+        // A node can become a leaf while it loads its children, for example after a renderer without children is selected.
+        // A leaf has no child indices, so the tree cannot remove the shown message nodes one by one: it reloads the node.
+        boolean isLeaf = isLeaf();
         final int[] ints = getNodesIndices(myTemporaryMessageChildren);
         final TreeNode[] removed = myTemporaryMessageChildren.toArray(new TreeNode[0]);
         myCachedAllChildren = null;
         myTemporaryMessageChildren = null;
-        fireNodesRemoved(ints, removed);
+        if (isLeaf) {
+          fireNodeStructureChanged();
+        }
+        else {
+          fireNodesRemoved(ints, removed);
+        }
       }
       myTree.childrenLoaded(this, newChildren, last);
     });
