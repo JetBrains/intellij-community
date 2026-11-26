@@ -15,11 +15,11 @@ import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiModificationTracker
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.util.PathUtil
-import com.intellij.util.Processor
 import com.intellij.util.ThreeState
 import com.jetbrains.python.codeInsight.PyCodeInsightCounters
 import com.jetbrains.python.codeInsight.PyCodeInsightCounters.Counter
 import com.jetbrains.python.psi.PyAssignmentStatement
+import com.jetbrains.python.psi.PyClass
 import com.jetbrains.python.psi.PyDecorator
 import com.jetbrains.python.psi.PyDecoratorList
 import com.jetbrains.python.psi.PyElement
@@ -36,6 +36,7 @@ import com.jetbrains.python.psi.PyReferenceExpression
 import com.jetbrains.python.psi.PyStringLiteralExpression
 import com.jetbrains.python.psi.PyTupleExpression
 import com.jetbrains.python.psi.PyUtil
+import com.jetbrains.python.psi.impl.PythonLanguageLevelPusher
 import com.jetbrains.python.psi.stubs.PyDecoratorStub
 import com.jetbrains.python.psi.stubs.PyDecoratorStubIndex
 import com.jetbrains.python.psi.stubs.PyTestFixtureDecoratorStub
@@ -475,13 +476,19 @@ internal fun getFixtures(module: Module, forWhat: PyFunction, typeEvalContext: T
     return topLevelFixtures // Class fixtures can't be used for top level functions
   }
 
-  val classBasedFixtures = mutableListOf<PyTestFixture>()
-  forWhatClass.visitMethods(Processor { func ->
-    func.asFixture?.let { classBasedFixtures.add(it) }
-    true
-  }, true, typeEvalContext)
-  return classBasedFixtures + topLevelFixtures
+  return getClassFixtures(forWhatClass, typeEvalContext) + topLevelFixtures
 }
+
+private fun getClassFixtures(cls: PyClass, typeEvalContext: TypeEvalContext): List<PyTestFixture> =
+  getOwnFixtures(cls) + cls.getAncestorClasses(typeEvalContext).flatMap { getOwnFixtures(it) }
+
+private fun getOwnFixtures(cls: PyClass): List<PyTestFixture> =
+  CachedValuesManager.getCachedValue(cls) {
+    PyCodeInsightCounters.inc(Counter.PYTEST_FIXTURE_SCANS)
+    CachedValueProvider.Result.create(cls.methods.mapNotNull { it.asFixture },
+                                      PsiModificationTracker.MODIFICATION_COUNT,
+                                      PythonLanguageLevelPusher.getLevelModificationTracker())
+  }
 
 private fun getModuleFixtures(module: Module): List<PyTestFixture> {
   return if (isPyTestEnabled(module)) {
