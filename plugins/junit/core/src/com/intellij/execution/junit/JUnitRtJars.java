@@ -47,7 +47,10 @@ public final class JUnitRtJars {
       var relevantJarsRoot = ArchivedCompilationContextUtil.getArchivedCompiledClassesLocation();
       Map<String, String> mapping = ArchivedCompilationContextUtil.getArchivedCompiledClassesMapping();
       if (relevantJarsRoot != null && junit4Rt.toPath().startsWith(relevantJarsRoot) && mapping != null) {
-        return new File(mapping.get("production/" + junitCurrentModuleName));
+        String junitCurrentRt = mapping.get("production/" + junitCurrentModuleName);
+        if (junitCurrentRt != null) {
+          return new File(junitCurrentRt);
+        }
       }
     }
 
