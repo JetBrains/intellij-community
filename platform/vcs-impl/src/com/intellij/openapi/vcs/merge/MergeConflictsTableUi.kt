@@ -54,25 +54,22 @@ import javax.swing.tree.DefaultMutableTreeNode
  */
 internal fun MergeConflictsTreeTable.installConflictsRenderers(
   project: Project,
-  dataHolder: MergeConflictIterativeDataHolder,
+  getFileState: (VirtualFile) -> ConflictFileState?,
   showFlatten: () -> Boolean,
   getSelectedFiles: () -> List<VirtualFile>,
   onAcceptButtonClick: (row: Int, column: Int) -> Unit,
 ) {
   changeHeaderColor()
-  installButtonRenderer(dataHolder, getSelectedFiles, onButtonClick = onAcceptButtonClick)
+  installButtonRenderer(getFileState, getSelectedFiles, onButtonClick = onAcceptButtonClick)
   toolTipTextProvider = { e ->
-    getBadgeFileAt(e.point)?.let { dataHolder.getMergeConflictModel(it) }?.let {
-      VcsBundle.message("multiple.file.iterative.merge.tooltip", it.getResolvedChanges().size, it.getAllChanges().size)
+    getBadgeFileAt(e.point)?.let { getFileState(it)?.changes }?.let {
+      VcsBundle.message("multiple.file.iterative.merge.tooltip", it.resolved, it.all)
     }
   }
   createCellRenderer(project, showFlatten) {
-    dataHolder.getMergeConflictModel(it)?.let { mergeModel ->
-      val resolvedChanged = mergeModel.getResolvedChanges()
-      val isModified = resolvedChanged.isNotEmpty()
-      val text = VcsBundle.message("multiple.file.iterative.merge.files.resolved.changes.count",
-                                   mergeModel.getResolvedChanges().size,
-                                   mergeModel.getAllChanges().size)
+    getFileState(it)?.changes?.let { changes ->
+      val isModified = changes.resolved > 0
+      val text = VcsBundle.message("multiple.file.iterative.merge.files.resolved.changes.count", changes.resolved, changes.all)
       ColoredString(value = text,
                     background = if (isModified) BADGE_MODIFIED_BACKGROUND else BADGE_BACKGROUND,
                     foreground = if (isModified) BADGE_MODIFIED_FOREGROUND else BADGE_FOREGROUND)
@@ -198,7 +195,7 @@ private const val MIN_COLUMN_WIDTH = 160
 private const val BADGE_VERTICAL_INSET = 6
 
 private fun MergeConflictsTreeTable.installButtonRenderer(
-  iterativeDataHolder: MergeConflictIterativeDataHolder,
+  getFileState: (VirtualFile) -> ConflictFileState?,
   getSelectedFiles: () -> List<VirtualFile>,
   onButtonClick: (row: Int, column: Int) -> Unit,
 ) {
@@ -210,7 +207,7 @@ private fun MergeConflictsTreeTable.installButtonRenderer(
   TableHoverListener.DEFAULT.addTo(table)
 
   val inlineRenderer = InlineButtonRenderer(table,
-                                            iterativeDataHolder,
+                                            getFileState,
                                             getSelectedFiles,
                                             inlineButtonRects,
                                             getHoveredRow = { TableHoverListener.getHoveredRow(table) })
@@ -272,7 +269,7 @@ private fun MergeConflictsTreeTable.installButtonRenderer(
 
 private class InlineButtonRenderer(
   private val table: MergeConflictsTreeTable,
-  private val iterativeDataHolder: MergeConflictIterativeDataHolder,
+  private val getFileState: (VirtualFile) -> ConflictFileState?,
   private val getSelectedFiles: () -> List<VirtualFile>,
   private val inlineButtonRects: MutableMap<ButtonRectKey, Rectangle>,
   private val getHoveredRow: () -> Int,
@@ -316,7 +313,7 @@ private class InlineButtonRenderer(
 
     button.apply {
       isVisible =
-        file?.isDirectory == false && !iterativeDataHolder.isFileResolved(file) && if (someRowHovered) isHovered else showBySelection
+        file?.isDirectory == false && getFileState(file)?.isResolved != true && if (someRowHovered) isHovered else showBySelection
       isEnabled = table.isEnabled
     }
 

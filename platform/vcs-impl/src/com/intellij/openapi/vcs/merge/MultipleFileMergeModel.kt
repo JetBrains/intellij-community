@@ -29,9 +29,13 @@ import com.intellij.util.concurrency.annotations.RequiresEdt
 import com.intellij.util.concurrency.annotations.RequiresWriteLock
 import com.intellij.vcsUtil.VcsUtil
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.Nls
 import java.io.IOException
+import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * The state and the operations of [MultipleFileMergeDialog] without its UI.
@@ -47,12 +51,22 @@ internal class MultipleFileMergeModel(
   parentDisposable: Disposable,
 ) {
   val mergeSession: MergeSession = mergeProvider.createMergeSession(files)
-  val dataHolder: MergeConflictIterativeDataHolder = MergeConflictIterativeDataHolder(project, parentDisposable)
+  private val dataHolder = MergeConflictIterativeDataHolder(project, parentDisposable)
 
+  // markFilesProcessed changes the lists on a background thread, while the EDT reads them
   val unprocessedFiles: List<VirtualFile>
-    field = files.toMutableList()
+    field = CopyOnWriteArrayList(files)
   val processedFiles: List<VirtualFile>
-    field = mutableListOf()
+    field = CopyOnWriteArrayList()
+
+  /**
+   * The snapshot of the conflicts. The model publishes a new one after each operation and each change of a merge model.
+   */
+  val state: StateFlow<MergeConflictsState>
+    field = MutableStateFlow(MergeConflictsState(files.map { createFileState(it, mergeModel = null) }))
+
+  /** The merge models whose changes update [state], by their files. */
+  private val observedModels = mutableMapOf<VirtualFile, MergeConflictModel>()
 
   fun isBinary(file: VirtualFile): Boolean = mergeProvider.isBinary(file)
 
@@ -78,6 +92,18 @@ internal class MultipleFileMergeModel(
   @RequiresEdt
   fun revertResolution(files: List<VirtualFile>) {
     dataHolder.removeFiles(files)
+    observedModels.keys.removeAll(files.toSet())
+    refreshState()
+  }
+
+  /**
+   * Accepts the [side] for each change of the merge [models].
+   */
+  @RequiresEdt
+  fun acceptSideForModels(side: Side, models: List<MergeConflictModel>) {
+    models.forEach { it.acceptRevisionForSide(side) }
+    // The models mark themselves reviewed after their change events
+    refreshState()
   }
 
   /**
@@ -118,7 +144,21 @@ internal class MultipleFileMergeModel(
   suspend fun prepareMergeModel(file: VirtualFile): MergeConflictModel? {
     if (!mergeSession.canMerge(file)) return null
     val request = mergeRequestBuilder(file).build().getOrNull() ?: return null
-    return dataHolder.prepareModelIfSupported(file, request)
+    return prepareMergeModel(file, request)
+  }
+
+  /**
+   * Returns the merge model of the [file] for its merge [request], or null when the iterative resolution does not support it.
+   */
+  suspend fun prepareMergeModel(file: VirtualFile, request: MergeRequest): MergeConflictModel? {
+    val mergeModel = dataHolder.prepareModelIfSupported(file, request) ?: return null
+    withContext(Dispatchers.EDT) {
+      if (observedModels.put(file, mergeModel) !== mergeModel) {
+        mergeModel.addListener({ refreshState() }, mergeModel)
+      }
+      refreshState()
+    }
+    return mergeModel
   }
 
   /**
@@ -169,9 +209,10 @@ internal class MultipleFileMergeModel(
   // that needs to be done in a background thread
   @RequiresBackgroundThread(generateAssertion = false /* IJPL-115548 */)
   fun markFilesProcessed(files: List<VirtualFile>, resolution: MergeSession.Resolution) {
-    unprocessedFiles.removeAll(files)
+    unprocessedFiles.removeAll(files.toSet())
     mergeSession.conflictResolvedForFiles(files, resolution)
     processedFiles.addAll(files)
+    state.update { current -> MergeConflictsState(current.files.map { if (it.file in files) it.copy(isProcessed = true) else it }) }
 
     VcsDirtyScopeManager.getInstance(project).filesDirty(files, emptyList())
   }
@@ -203,6 +244,7 @@ internal class MultipleFileMergeModel(
         MergeResult.RESOLVED -> null
       }
     }
+    refreshState()
     if (result == MergeResult.CANCEL) return null
 
     // applyResolvedFiles saves and marks an iteratively resolved file
@@ -210,6 +252,18 @@ internal class MultipleFileMergeModel(
     checkMarkModifiedProject(project, file)
     return getSessionResolution(result)
   }
+
+  @RequiresEdt
+  private fun refreshState() {
+    state.value = MergeConflictsState(files.map { createFileState(it, dataHolder.getMergeConflictModel(it)) })
+  }
+
+  private fun createFileState(file: VirtualFile, mergeModel: MergeConflictModel?): ConflictFileState =
+    ConflictFileState(file = file,
+                      isProcessed = file in processedFiles,
+                      canMerge = mergeSession.canMerge(file),
+                      canAcceptRevision = mergeSession.canAcceptRevision(file),
+                      changes = mergeModel?.let(::createChangesState))
 
   /**
    * Opening the three-side viewer replaces the document of each opened file with the merge base. The model saves a document
@@ -279,6 +333,15 @@ internal class MergeRequestBuilder(
     }
     return Result.success(request)
   }
+}
+
+private fun createChangesState(mergeModel: MergeConflictModel): MergeChangesState {
+  val changes = mergeModel.getAllChanges()
+  return MergeChangesState(all = changes.size,
+                           resolved = changes.count { it.isResolved },
+                           resolvedConflicts = changes.count { it.isResolved && it.isConflict },
+                           autoResolvable = mergeModel.getAutoResolvableChanges().size,
+                           isReviewed = mergeModel.wasReviewed)
 }
 
 private fun <T> tryCompute(task: () -> T): T? {

@@ -68,7 +68,7 @@ open class MultipleFileMergeDialog(
   private val tableModel = ListTreeTableModelOnColumns(DefaultMutableTreeNode(), columns)
 
   private val table = MergeConflictsTreeTable(tableModel).apply {
-    tree.addTreeSelectionListener { mergePanel.onTreeChanged(selectedFiles) }
+    tree.addTreeSelectionListener { mergePanel.onSelectionChanged(selectedFiles) }
     preferredScrollableViewportSize = JBUI.size(600, 300)
     TableSpeedSearch.installOn(this, Convertor { (it as? VirtualFile)?.name })
   }
@@ -271,7 +271,7 @@ open class MultipleFileMergeDialog(
         .ask(project)
       if (!confirmed) return
     }
-    models.forEach { it.acceptRevisionForSide(side) }
+    model.acceptSideForModels(side, models)
 
     updateModelFromFiles()
   }

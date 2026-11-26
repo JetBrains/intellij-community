@@ -1,9 +1,11 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.vcs.merge
 
+import com.intellij.diff.util.Side
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.testFramework.common.timeoutRunBlocking
@@ -15,6 +17,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 @TestApplication
@@ -35,15 +38,55 @@ internal class MultipleFileMergeModelTest {
     }
     assertEquals(listOf(mergeable), filesToOpen)
   }
+
+  @Test
+  fun stateFollowsTheMergeModelAndTheProcessedFiles(): Unit = timeoutRunBlocking {
+    // A merge model must be disposed on the EDT, and the test disposable is not
+    val disposable = Disposer.newDisposable()
+    try {
+      checkStateFollowsTheMergeModelAndTheProcessedFiles(disposable)
+    }
+    finally {
+      withContext(Dispatchers.EDT) { Disposer.dispose(disposable) }
+    }
+  }
+
+  private suspend fun checkStateFollowsTheMergeModelAndTheProcessedFiles(disposable: Disposable) {
+    val file = LightVirtualFile("file.txt", "")
+    val provider = TestMergeProvider(mergeable = setOf(file))
+    val model = withContext(Dispatchers.EDT) {
+      MultipleFileMergeModel(project, listOf(file), provider, MergeDialogCustomizer(), disposable)
+    }
+    assertNull(model.state.value[file]!!.changes)
+
+    val mergeModel = model.prepareMergeModel(file)!!
+    assertEquals(MergeChangesState(all = 1, resolved = 0, resolvedConflicts = 0, autoResolvable = 0, isReviewed = false),
+                 model.state.value[file]!!.changes)
+
+    // A change of the merge model reaches the state through its listener
+    withContext(Dispatchers.EDT) { mergeModel.acceptRevisionForSide(Side.RIGHT) }
+    assertEquals(1, model.state.value[file]!!.changes!!.resolved)
+
+    withContext(Dispatchers.EDT) { model.revertResolution(listOf(file)) }
+    assertNull(model.state.value[file]!!.changes)
+
+    val newMergeModel = model.prepareMergeModel(file)!!
+    withContext(Dispatchers.EDT) { model.acceptSideForModels(Side.LEFT, listOf(newMergeModel)) }
+    assertEquals(MergeChangesState(all = 1, resolved = 1, resolvedConflicts = 1, autoResolvable = 0, isReviewed = true),
+                 model.state.value[file]!!.changes)
+
+    model.markFilesProcessed(listOf(file), MergeSession.Resolution.AcceptedYours)
+    assertTrue(model.state.value[file]!!.isProcessed)
+  }
 }
 
 private class TestMergeProvider(private val mergeable: Set<VirtualFile>) : MergeProvider2 {
   override fun loadRevisions(file: VirtualFile): MergeData {
     check(file in mergeable) { "A file that cannot be merged must not load revisions: ${file.name}" }
     return MergeData().apply {
-      ORIGINAL = ByteArray(0)
-      CURRENT = ByteArray(0)
-      LAST = ByteArray(0)
+      ORIGINAL = "base\n".toByteArray()
+      CURRENT = "yours\n".toByteArray()
+      LAST = "theirs\n".toByteArray()
     }
   }
 

@@ -59,7 +59,7 @@ internal class MultipleFileMergePanelTest {
 
     val panel = delegate.createCenterPanel()
     delegate.createSouthPanel()
-    delegate.onTreeChanged(listOf(file))
+    delegate.onSelectionChanged(listOf(file))
     val button = UIUtil.findComponentsOfType(panel, JButton::class.java).single { it.text == "Resolve with Agent" }
 
     assertTrue(button.isVisible)
@@ -89,7 +89,7 @@ internal class MultipleFileMergePanelTest {
     delegate.createSouthPanel()
     assertTrue(UIUtil.findComponentsOfType(panel, JButton::class.java).none { it.text == "Resolve Selected" && it.isVisible })
 
-    delegate.onTreeChanged(listOf(file))
+    delegate.onSelectionChanged(listOf(file))
     val button = UIUtil.findComponentsOfType(panel, JButton::class.java).single { it.text == "Resolve Selected" }
     assertTrue(button.isVisible)
     button.doClick()
@@ -153,7 +153,7 @@ internal class MultipleFileMergePanelTest {
 
     val panel = delegate.createCenterPanel()
     delegate.createSouthPanel()
-    delegate.onTreeChanged(listOf(file))
+    delegate.onSelectionChanged(listOf(file))
 
     val magicWand = UIUtil.findComponentsOfType(panel, JButton::class.java)
       .single { it.text == VcsBundle.message("multiple.file.iterative.merge.resolve.automatically") }
@@ -185,7 +185,7 @@ internal class MultipleFileMergePanelTest {
     val south = delegate.createSouthPanel()
     // Marking the file as processed enables the accept button and puts the dialog in the "all reviewed" (two-button) state.
     model.markFilesProcessed(listOf(file), MergeSession.Resolution.Merged)
-    delegate.onTreeChanged(listOf(file))
+    delegate.onSelectionChanged(listOf(file))
 
     val acceptButton = UIUtil.findComponentsOfType(south, JButton::class.java)
       .single { it.text == VcsBundle.message("multiple.file.iterative.merge.accept.finish") }
@@ -210,7 +210,7 @@ internal class MultipleFileMergePanelTest {
 
     delegate.createCenterPanel()
     val south = delegate.createSouthPanel()
-    delegate.onTreeChanged(listOf(file))
+    delegate.onSelectionChanged(listOf(file))
 
     val resolveButton = UIUtil.findComponentsOfType(south, JButton::class.java)
       .single { it.text == VcsBundle.message("multiple.file.iterative.merge.resolve.manually") }

@@ -43,12 +43,12 @@ internal class MergeViewerLauncher(private val project: Project, private val mod
         }
       }.build()
         .getOrThrow()
-        .also { request -> model.dataHolder.prepareModelIfSupported(file, request) }
+        .also { request -> model.prepareMergeModel(file, request) }
     }
 
     val times = fileOpenCounts.getOrDefault(file, 0) + 1
     fileOpenCounts[file] = times
-    val usedOn = if (model.dataHolder.isFileResolved(file)) FileOpenedOn.RESOLVED else FileOpenedOn.UNRESOLVED
+    val usedOn = if (model.state.value[file]?.isResolved == true) FileOpenedOn.RESOLVED else FileOpenedOn.UNRESOLVED
     MergeStatisticsCollector.logFileOpened(project, times, from, usedOn, howOpened)
 
     // Tag the request so the three-side merge viewer reports the same flow for its own events (side.applied / revert.used in the viewer).
