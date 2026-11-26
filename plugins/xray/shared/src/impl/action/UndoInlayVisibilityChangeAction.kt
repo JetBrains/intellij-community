@@ -17,11 +17,11 @@ internal class UndoInlayVisibilityChangeAction(
   BasicUndoableAction(document) {
   override fun undo() {
     val store = XRayStageStore.getInstanceOrNull() ?: return
-    previousStages.forEach { (key, stage) -> store.setStage(key, stage) }
+    store.setStages(previousStages)
   }
 
   override fun redo() {
     val store = XRayStageStore.getInstanceOrNull() ?: return
-    stages.forEach { (key, stage) -> store.setStage(key, stage) }
+    store.setStages(stages)
   }
 }

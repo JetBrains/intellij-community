@@ -12,8 +12,6 @@ import org.jetbrains.annotations.ApiStatus
 interface XRayModeRemoteApi: RemoteApi<Unit> {
   suspend fun setMode(mode: XRayMode)
 
-  suspend fun setStage(key: String, stage: InlayHintStage)
-
   companion object {
     suspend fun getInstance(): XRayModeRemoteApi =
       RemoteApiProviderService.resolve(remoteApiDescriptor<XRayModeRemoteApi>())

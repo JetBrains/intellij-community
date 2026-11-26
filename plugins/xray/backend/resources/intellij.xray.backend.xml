@@ -28,8 +28,4 @@
     <platform.rpc.backend.remoteApi apiInterface="com.intellij.xray.shared.api.XRayModeRemoteApi"
                                     implementationClass="com.intellij.xray.backend.impl.XRayModeRemoteApiImpl"/>
   </extensions>
-
-  <applicationListeners>
-    <listener class="com.intellij.xray.backend.impl.XRayStageUpdateBackendListener" topic="com.intellij.xray.shared.api.XRayStageListener" />
-  </applicationListeners>
 </idea-plugin>

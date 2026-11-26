@@ -54,6 +54,5 @@
 
   <applicationListeners>
     <listener class="com.intellij.xray.frontend.impl.XRayDynamicPluginListener" topic="com.intellij.ide.plugins.DynamicPluginListener"/>
-    <listener class="com.intellij.xray.frontend.impl.XRayStageUpdateFrontendListener" topic="com.intellij.xray.shared.api.XRayStageListener" />
   </applicationListeners>
 </idea-plugin>

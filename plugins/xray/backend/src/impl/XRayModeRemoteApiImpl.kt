@@ -4,11 +4,9 @@ package com.intellij.xray.backend.impl
 import com.intellij.codeInsight.hints.InlayHintsRefresher
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.project.ProjectManager
-import com.intellij.xray.shared.api.InlayHintStage
 import com.intellij.xray.shared.api.XRayMode
 import com.intellij.xray.shared.api.XRayModeRemoteApi
 import com.intellij.xray.shared.api.XRayModeState
-import com.intellij.xray.shared.impl.service.XRayStageStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -21,12 +19,6 @@ internal class XRayModeRemoteApiImpl: XRayModeRemoteApi {
           InlayHintsRefresher.refreshAll(project, "X-Ray mode")
         }
       }
-    }
-  }
-
-  override suspend fun setStage(key: String, stage: InlayHintStage) {
-    withContext(Dispatchers.EDT) {
-      XRayStageStore.getInstance().setStageByKey(key, stage)
     }
   }
 }

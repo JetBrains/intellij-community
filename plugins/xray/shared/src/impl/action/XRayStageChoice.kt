@@ -42,7 +42,7 @@ fun applyStageChange(
   CommandProcessor.getInstance().executeCommand(project, {
     val writes = stageWrites(key, stage, store::findStage)
     val previousStages = writes.mapValues { (writtenKey, _) -> store.getStage(writtenKey) }
-    writes.forEach { (writtenKey, writtenStage) -> store.setStage(writtenKey, writtenStage) }
+    store.setStages(writes)
 
     UndoManager.getInstance(project).undoableActionPerformed(
       UndoInlayVisibilityChangeAction(editor.document, project, writes, previousStages)
@@ -52,7 +52,7 @@ fun applyStageChange(
       .createNotification(XRayBundle.message("xray.inlay.undo.balloon", stageName(stage)),
                           NotificationType.INFORMATION)
       .addAction(NotificationAction.createSimpleExpiring(XRayBundle.message("xray.inlay.undo.action")) {
-        previousStages.forEach { (writtenKey, previousStage) -> store.setStage(writtenKey, previousStage) }
+        store.setStages(previousStages)
       })
       .addAction(NotificationAction.createSimpleExpiring(XRayBundle.message("xray.inlay.undo.open_settings")) {
         val _ = inlaySettingsDisplay()

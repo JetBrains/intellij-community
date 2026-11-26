@@ -596,12 +596,8 @@ internal class XRayInlaySettingsPanel(val project: Project) : JPanel(BorderLayou
   fun apply() {
     val store = XRayStageStore.getInstanceOrNull()
     if (store != null) {
-      for ((key, stage) in pendingStages) {
-        store.setStage(key, stage)
-      }
-      for ((key, stage) in pendingGroupStages) {
-        store.setStageByKey(key, stage)
-      }
+      store.setStages(pendingStages)
+      store.setStagesByKey(pendingGroupStages)
     }
     pendingStages.clear()
     pendingGroupStages.clear()

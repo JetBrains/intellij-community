@@ -18,13 +18,11 @@ import com.intellij.xray.frontend.api.editorTracking.XRAY_CURRENT_LINE_POSITION
 import com.intellij.xray.frontend.api.editorTracking.XRAY_EDITOR_MODE
 import com.intellij.xray.frontend.api.editorTracking.XRAY_EDITOR_USE_MODE
 import com.intellij.xray.frontend.api.editorTracking.XRayEditorUseMode
-import com.intellij.xray.shared.api.InlayHintStage
 import com.intellij.xray.shared.api.XRayMode
 import com.intellij.xray.shared.api.XRayModeRemoteApi
 import com.intellij.xray.shared.api.XRayModeState
 import fleet.rpc.client.durable
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -41,18 +39,12 @@ private const val REFRESH_REASON = "X-Ray mode"
 internal class XRayModeService(coroutineScope: CoroutineScope) : Disposable {
 
   private val hostMode = MutableStateFlow(XRayMode.DISABLED)
-  private val hostStages = Channel<Pair<String, InlayHintStage>>(Channel.UNLIMITED)
 
   init {
     if (IdeProductMode.isFrontend) {
       coroutineScope.launch {
         hostMode.collectLatest { mode ->
           durable { XRayModeRemoteApi.getInstance().setMode(mode) }
-        }
-      }
-      coroutineScope.launch {
-        for ((key, stage) in hostStages) {
-          durable { XRayModeRemoteApi.getInstance().setStage(key, stage) }
         }
       }
     }
@@ -79,10 +71,6 @@ internal class XRayModeService(coroutineScope: CoroutineScope) : Disposable {
   @RequiresEdt
   fun endPeek() {
     holdActive = false
-  }
-
-  fun setStageToHost(key: String, stage: InlayHintStage) {
-    hostStages.trySend(key to stage)
   }
 
   @RequiresEdt

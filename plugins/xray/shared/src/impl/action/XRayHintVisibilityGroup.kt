@@ -4,7 +4,6 @@ package com.intellij.xray.shared.impl.action
 import com.intellij.codeInsight.hints.CodeVisionInlayHintSettingsKey
 import com.intellij.codeInsight.hints.DeclarativeInlayHintSettingsKey
 import com.intellij.codeInsight.hints.InlayHintSettingsKey
-import com.intellij.codeInsight.hints.InlayHintsRefresher
 import com.intellij.codeInsight.hints.LegacyInlayHintSettingsKey
 import com.intellij.codeInsight.hints.ParameterHintSettingsKey
 import com.intellij.codeInsight.hints.declarative.InlayHintsProvider.Companion.INLAY_PAYLOADS
@@ -54,8 +53,7 @@ class XRayHintVisibilityGroup(
       val editor = e.getData(CommonDataKeys.EDITOR)
 
       if (editor == null) {
-        stageWrites(key, stage, store::findStage).forEach { (writtenKey, writtenStage) -> store.setStage(writtenKey, writtenStage) }
-        InlayHintsRefresher.refreshAll(project, "X-Ray mode: stages changed")
+        store.setStages(stageWrites(key, stage, store::findStage))
         return
       }
 
