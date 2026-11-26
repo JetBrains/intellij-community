@@ -312,12 +312,14 @@ private class InlineButtonRenderer(
     val someRowHovered = hoveredRow != -1
     val isHovered = hoveredRow == row
     val file = MergeUIUtil.getFileAtRow(jTable, row)
+    val fileState = file?.let(getFileState)
     val selectedFiles = getSelectedFiles()
     val showBySelection = selectedFiles.size == 1 && file == selectedFiles.first()
 
     button.apply {
-      isVisible =
-        file?.isDirectory == false && getFileState(file)?.isResolved != true && if (someRowHovered) isHovered else showBySelection
+      // The context menu disables Accept for the same files
+      isVisible = fileState != null && !fileState.file.isDirectory && fileState.canAcceptRevision && !fileState.isResolved &&
+                  if (someRowHovered) isHovered else showBySelection
       isEnabled = table.isEnabled
     }
 

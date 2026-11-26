@@ -274,6 +274,21 @@ internal class MultipleFileMergePanelTest {
     assertFalse(panel.showsStatus(allResolved))
   }
 
+  @Test
+  @RunMethodInEdt
+  fun inlineAcceptButtonShowsOnlyForFileWhoseRevisionCanBeAccepted() {
+    val acceptable = LightVirtualFile("conflicts/acceptable.txt", "text")
+    val unacceptable = LightVirtualFile("conflicts/unacceptable.txt", "text")
+    val state = MutableStateFlow(MergeConflictsState(listOf(
+      ConflictFileState(acceptable, isProcessed = false, canMerge = true, canAcceptRevision = true, changes = null),
+      ConflictFileState(unacceptable, isProcessed = false, canMerge = false, canAcceptRevision = false, changes = null),
+    )))
+    val panel = createPanel(state, TwoColumnMergeSession)
+
+    assertTrue(panel.showsInlineAcceptButton(acceptable))
+    assertFalse(panel.showsInlineAcceptButton(unacceptable))
+  }
+
   private fun createModel(disposable: Disposable, file: VirtualFile): MultipleFileMergeModel =
     MultipleFileMergeModel(project, listOf(file), EmptyMergeProvider, MergeDialogCustomizer(), disposable)
 
@@ -305,6 +320,14 @@ internal class MultipleFileMergePanelTest {
 
   private fun MultipleFileMergePanel.showsStatus(text: String): Boolean =
     UIUtil.findComponentsOfType(centerComponent, DslLabel::class.java).any { it.text.contains(text) }
+
+  /** Selects the [file] and renders its cell in the yours column, where the inline Accept button is. */
+  private fun MultipleFileMergePanel.showsInlineAcceptButton(file: VirtualFile): Boolean {
+    onSelectionChanged(listOf(file))
+    val row = (0 until table.rowCount).single { MergeUIUtil.getFileAtRow(table, it) == file }
+    val cell = table.getCellRenderer(row, 1).getTableCellRendererComponent(table, null, true, false, row, 1) as JComponent
+    return UIUtil.findComponentsOfType(cell, JButton::class.java).single().isVisible
+  }
 
   private fun layoutRecursively(component: Component) {
     component.doLayout()
@@ -381,6 +404,19 @@ private object EmptyMergeProvider : MergeProvider {
   override fun conflictResolvedForFile(file: VirtualFile) {}
 
   override fun isBinary(file: VirtualFile): Boolean = false
+}
+
+/** A session with the yours and the theirs columns, which hold the inline Accept buttons. */
+private object TwoColumnMergeSession : MergeSession {
+  override fun getMergeInfoColumns(): Array<ColumnInfo<out Any?, out Any?>> = arrayOf(EmptyColumn("Yours"), EmptyColumn("Theirs"))
+
+  override fun canMerge(file: VirtualFile): Boolean = true
+
+  override fun conflictResolvedForFile(file: VirtualFile, resolution: MergeSession.Resolution) {}
+}
+
+private class EmptyColumn(name: String) : ColumnInfo<VirtualFile, String>(name) {
+  override fun valueOf(item: VirtualFile): String = ""
 }
 
 /** A provider whose session cannot merge any file by its content, as Git for a submodule. */
