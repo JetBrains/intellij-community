@@ -44,6 +44,7 @@ object PyCodeInsightCounters {
     DJANGO_TAG_LIBRARY_SCANS("django.tagLibrary.scans"),
     DJANGO_TEMPLATE_LOAD_SCANS("django.template.loadScans"),
     DJANGO_ASSIGNMENT_CALL_SCANS("django.assignment.callScans"),
+    DJANGO_SETTINGS_FILE_SCANS("django.settings.fileScans"),
     CSP_PROBLEMS_BUILT("csp.problemsBuilt"),
     CSP_INFERENCE_VARIABLES("csp.inferenceVariables"),
     FUNCTION_MODIFIER_SIBLING_VISITS("psi.function.modifier.siblingVisits"),
