@@ -7,19 +7,17 @@ import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.actionSystem.CommonDataKeys;
 import com.intellij.openapi.application.ModalityState;
 import com.intellij.openapi.editor.Editor;
-import com.intellij.openapi.editor.EditorGutter;
 import com.intellij.openapi.editor.LogicalPosition;
 import com.intellij.openapi.editor.ex.EditorGutterComponentEx;
 import com.intellij.openapi.project.DumbAwareAction;
 import com.intellij.openapi.project.Project;
-import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.platform.debugger.impl.shared.SplitDebuggerAction;
 import com.intellij.platform.debugger.impl.shared.proxy.XLineBreakpointProxy;
 import com.intellij.ui.ExperimentalUI;
 import com.intellij.util.ModalityUiUtil;
 import com.intellij.xdebugger.XExpression;
-import com.intellij.xdebugger.XSourcePosition;
 import com.intellij.xdebugger.breakpoints.SuspendPolicy;
+import com.intellij.xdebugger.breakpoints.XLineBreakpointVerticalPlacement;
 import com.intellij.xdebugger.impl.XSourcePositionImpl;
 import com.intellij.xdebugger.impl.breakpoints.XBreakpointUIUtil;
 import com.intellij.xdebugger.impl.breakpoints.XExpressionImpl;
@@ -34,19 +32,25 @@ import java.awt.Point;
  * @author Konstantin Bulenkov
  */
 class AddLineBreakpointAction extends DumbAwareAction implements SplitDebuggerAction {
+  private static final String ACTIVE_LINE_NUMBER_PROPERTY = "active.line.number";
+
   @Override
   public void actionPerformed(@NotNull AnActionEvent e) {
     Project project = e.getData(CommonDataKeys.PROJECT);
     if (project == null) return;
     Editor editor = e.getData(CommonDataKeys.EDITOR);
     if (editor == null) return;
-    XSourcePosition position = getLineBreakpointPosition(e);
+    var file = e.getData(CommonDataKeys.VIRTUAL_FILE);
+    if (file == null) return;
+    var line = getActiveLineNumber(editor, e.getData(DebuggerUIUtil.ACTIVE_LINE_NUMBER));
+    if (line == null) return;
+    var position = XSourcePositionImpl.createByOffset(file, editor.logicalPositionToOffset(new LogicalPosition(line, 0)));
     assert position != null;
     String selection = editor.getSelectionModel().getSelectedText();
     XExpression selectedExpression = selection == null
                                      ? null
                                      : XExpressionImpl.fromTextAndLanguage(selection, LanguageUtil.getFileLanguage(position.getFile()));
-    XBreakpointUIUtil.toggleLineBreakpointAsync(project, position, false, editor, false, false, true)
+    XBreakpointUIUtil.toggleLineBreakpointAsync(project, position, false, editor, false, false, false)
       .thenAccept(bp -> {
         if (bp != null && editBreakpointSettings(bp, selectedExpression)) {
           ModalityUiUtil.invokeLaterIfNeeded(ModalityState.defaultModalityState(), () -> {
@@ -61,7 +65,11 @@ class AddLineBreakpointAction extends DumbAwareAction implements SplitDebuggerAc
 
   @Override
   public void update(@NotNull AnActionEvent e) {
-    e.getPresentation().setEnabledAndVisible(ExperimentalUI.isNewUI() && getLineBreakpointPosition(e) != null);
+    var project = e.getProject();
+    var editor = e.getData(CommonDataKeys.EDITOR);
+    boolean available = ExperimentalUI.isNewUI() && project != null && editor != null &&
+                        e.getData(CommonDataKeys.VIRTUAL_FILE) != null && canAddBreakpoint(e, project, editor);
+    e.getPresentation().setEnabledAndVisible(available);
   }
 
   @Override
@@ -69,24 +77,17 @@ class AddLineBreakpointAction extends DumbAwareAction implements SplitDebuggerAc
     return ActionUpdateThread.BGT;
   }
 
-  private static @Nullable XSourcePosition getLineBreakpointPosition(AnActionEvent e) {
-    Project project = e.getProject();
-    Editor editor = e.getData(CommonDataKeys.EDITOR);
-    VirtualFile file = e.getData(CommonDataKeys.VIRTUAL_FILE);
-    if (project != null && editor != null && file != null) {
-      EditorGutter gutter = editor.getGutter();
-      if (gutter instanceof EditorGutterComponentEx ex) {
-        Object lineNumber = ex.getClientProperty("active.line.number");
-        if (!(lineNumber instanceof Integer)) {
-          lineNumber = e.getData(DebuggerUIUtil.ACTIVE_LINE_NUMBER);
-        }
-        if (lineNumber != null) {
-          LogicalPosition pos = new LogicalPosition((Integer)lineNumber, 0);
-          return XSourcePositionImpl.createByOffset(file, editor.logicalPositionToOffset(pos));
-        }
-      }
-    }
-    return null;
+  private boolean canAddBreakpoint(@NotNull AnActionEvent e, @NotNull Project project, @NotNull Editor editor) {
+    var contextLine = e.getData(DebuggerUIUtil.ACTIVE_LINE_NUMBER);
+    var line = e.getUpdateSession().compute(this, "getActiveLineNumber", ActionUpdateThread.EDT,
+                                           () -> getActiveLineNumber(editor, contextLine));
+    return line != null && XBreakpointUIUtil.INSTANCE.findBreakpoint(project, editor.getDocument(), line,
+                                                                     XLineBreakpointVerticalPlacement.ON_LINE) == null;
+  }
+
+  private static @Nullable Integer getActiveLineNumber(@NotNull Editor editor, @Nullable Integer contextLine) {
+    if (editor.isDisposed() || !(editor.getGutter() instanceof EditorGutterComponentEx gutter)) return null;
+    return gutter.getClientProperty(ACTIVE_LINE_NUMBER_PROPERTY) instanceof Integer activeLine ? activeLine : contextLine;
   }
 
   /**
