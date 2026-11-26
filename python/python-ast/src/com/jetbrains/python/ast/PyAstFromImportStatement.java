@@ -83,11 +83,11 @@ public interface PyAstFromImportStatement extends PyAstImportStatementBase,
   }
 
   /**
-   * @return true iff the statement is an import from __future__.
+   * @return true iff the statement is an import from __future__, not from a module of the same name in a package.
    */
   default boolean isFromFuture() {
     final QualifiedName qName = getImportSourceQName();
-    return qName != null && qName.matches(PyNames.FUTURE_MODULE);
+    return qName != null && qName.matches(PyNames.FUTURE_MODULE) && getRelativeLevel() == 0;
   }
 
   /**
