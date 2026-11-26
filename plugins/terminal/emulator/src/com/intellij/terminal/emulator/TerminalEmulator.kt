@@ -282,7 +282,6 @@ interface TerminalEmulator : AutoCloseable {
    *
    * A snapshot does not keep this state:
    * - [listener] and [customCommandListener];
-   * - an OSC 1341 custom command that the last [write] did not finish;
    * - the color scheme of [setColorScheme];
    * - [progress];
    * - the cell pixel size, which [restoreTerminalEmulator] gets;
@@ -294,6 +293,7 @@ interface TerminalEmulator : AutoCloseable {
    *
    * @throws IllegalStateException if the last [write] did not finish an escape sequence or a UTF-8 character,
    *   and `maxContinuationBytes` is zero or less than the length of that input.
+   *   Also if [customCommandListener] is set and the last [write] can end inside an OSC 1341 custom command.
    */
   fun encodeSnapshot(): ByteArray
 

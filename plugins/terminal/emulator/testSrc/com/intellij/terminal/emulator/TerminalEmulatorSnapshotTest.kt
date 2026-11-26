@@ -194,6 +194,27 @@ class TerminalEmulatorSnapshotTest {
     assertThatThrownBy { session.emulator.encodeSnapshot() }.isInstanceOf(IllegalStateException::class.java)
   }
 
+  @Test
+  fun encodeFailsInsideCustomCommandUntilItsEnd() = continuationSession(maxContinuationBytes = 64) { session ->
+    session.customCommandListener = TerminalCustomCommandListener { }
+    session.write(ESC_STR + "]1341;prompt_sta")
+    assertThatThrownBy { session.emulator.encodeSnapshot() }.isInstanceOf(IllegalStateException::class.java)
+
+    session.write("rted$BELL_CHAR")
+    session.restore().close()
+  }
+
+  @Test
+  fun encodeFailsAfterTrailingEscapeWithCustomCommandListener() = continuationSession(maxContinuationBytes = 64) { session ->
+    session.customCommandListener = TerminalCustomCommandListener { }
+    // The ESC can open a custom command.
+    session.write("a$ESC_STR")
+    assertThatThrownBy { session.emulator.encodeSnapshot() }.isInstanceOf(IllegalStateException::class.java)
+
+    session.write("[1mX")
+    session.restore().use { it.assertScreenLines("aX") }
+  }
+
   // ---- what a restore does not keep ----
 
   @Test

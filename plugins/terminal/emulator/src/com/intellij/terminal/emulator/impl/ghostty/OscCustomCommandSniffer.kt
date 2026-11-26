@@ -33,6 +33,10 @@ internal class OscCustomCommandSniffer(private val commandListener: TerminalCust
 
   private var previousByteEscape: Boolean = false
 
+  /** True when the data so far ends inside a sequence that can be a command: after an ESC, or inside the prefix or the arguments. */
+  val isInsideCommand: Boolean
+    get() = matchedPrefixCount > 0 || previousByteEscape
+
   /**
    * Scans [data] for commands and hands it to [writeToEmulator] as slices (`offset` and `length` into [data]).
    *
