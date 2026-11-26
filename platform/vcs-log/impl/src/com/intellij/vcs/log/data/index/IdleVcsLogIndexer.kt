@@ -4,6 +4,7 @@ package com.intellij.vcs.log.data.index
 import com.intellij.ide.IdleTracker
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.UI
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.registry.Registry
@@ -30,7 +31,7 @@ internal class IdleVcsLogIndexer(private val project: Project,
                                  private val index: VcsLogModifiableIndex,
                                  disposable: Disposable) {
 
-  private val cs = CoroutineScope(SupervisorJob() + Dispatchers.Main).also {
+  private val cs = CoroutineScope(SupervisorJob() + Dispatchers.UI).also {
     Disposer.register(disposable) {
       it.cancel()
       isRunning.set(false)
