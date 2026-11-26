@@ -6,6 +6,7 @@ import com.intellij.execution.ExecutorRegistry
 import com.intellij.execution.RunManager
 import com.intellij.execution.RunnerAndConfigurationSettings
 import com.intellij.execution.actions.RunConfigurationsComboBoxAction
+import com.intellij.execution.configurations.ConfigurationType
 import com.intellij.execution.executors.DefaultRunExecutor
 import com.intellij.execution.impl.RunManagerImpl
 import com.intellij.icons.AllIcons
@@ -70,11 +71,15 @@ internal fun createFrameRunConfigurationsActionGroup(projects: List<Project>, ac
     actions.add(Separator.create())
   }
 
-  for (project in projects) {
-    actions.add(createProjectDirectory(project) { createRunConfigurationWithInlines(project, it, runExecutor, debugExecutor, false) })
+  // the directory, its count and the rows of a search show the same configurations: the run lists hide some unknown configurations
+  val directories = projects.map { it to RunManagerImpl.getInstanceImpl(it).getConfigurationsGroupedByTypeAndFolder(true) }
+  for ((project, configurations) in directories) {
+    actions.add(createProjectDirectory(project, configurations) {
+      createRunConfigurationWithInlines(project, it, runExecutor, debugExecutor, false)
+    })
   }
-  for (project in projects) {
-    for (configuration in RunManager.getInstance(project).allSettings) {
+  for ((project, configurations) in directories) {
+    for (configuration in configurations.flatSettings()) {
       if (configuration in shown) continue
       actions.add(row(project, configuration, isPinned = false, TAG_HIDDEN).also {
         it.templatePresentation.putClientProperty(ActionUtil.SECONDARY_TEXT, configuration.folderName)
@@ -115,11 +120,21 @@ internal fun mergedRecents(projects: List<Project>, limit: Int): List<Pair<Proje
     .map { it.project to it.settings }
 }
 
-/** The directory of [project]: a row with the count of its configurations, and a sub-popup with what the popup of one project shows. */
-private fun createProjectDirectory(project: Project, rowCreator: (RunnerAndConfigurationSettings) -> AnAction): AnAction {
-  val runManager = RunManagerImpl.getInstanceImpl(project)
-  val count = runManager.allSettings.size
-  val content = createRunConfigurationActionGroup(runManager.getConfigurationsGroupedByTypeAndFolder(true), emptySet(), false, rowCreator)
+private typealias ConfigurationsByTypeAndFolder = Map<ConfigurationType, Map<String?, List<RunnerAndConfigurationSettings>>>
+
+private fun ConfigurationsByTypeAndFolder.flatSettings(): List<RunnerAndConfigurationSettings> = values.flatMap { it.values.flatten() }
+
+/**
+ * The directory of [project]: a row with the count of [configurations], and a sub-popup with what the popup of one project shows.
+ * [configurations] are the configurations of the run lists of the project, see [RunManagerImpl.getConfigurationsGroupedByTypeAndFolder].
+ */
+private fun createProjectDirectory(
+  project: Project,
+  configurations: ConfigurationsByTypeAndFolder,
+  rowCreator: (RunnerAndConfigurationSettings) -> AnAction,
+): AnAction {
+  val count = configurations.flatSettings().size
+  val content = createRunConfigurationActionGroup(configurations, emptySet(), false, rowCreator)
   return object : ActionGroup(), DumbAware {
     init {
       templatePresentation.isPopupGroup = true

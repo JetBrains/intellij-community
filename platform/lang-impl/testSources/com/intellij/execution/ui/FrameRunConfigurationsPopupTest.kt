@@ -4,6 +4,8 @@ package com.intellij.execution.ui
 import com.intellij.execution.RunManager
 import com.intellij.execution.RunnerAndConfigurationSettings
 import com.intellij.execution.actions.RunConfigurationsComboBoxAction.SelectConfigAction
+import com.intellij.execution.configurations.ConfigurationFactory
+import com.intellij.execution.configurations.UnknownConfigurationType
 import com.intellij.execution.impl.FakeConfigurationFactory
 import com.intellij.ide.OpenProjectImplOptions
 import com.intellij.ide.impl.OpenProjectTask
@@ -234,6 +236,26 @@ internal class FrameRunConfigurationsPopupTest {
   }
 
   @Test
+  fun `an unknown configuration with the name of a known one has no search row and no count`(): Unit = timeoutRunBlocking {
+    val owner = openOwner("owner")
+    val guest = openGuest("guest", owner)
+    val ownerApp = addConfiguration(owner, "owner-app")
+    val known = addConfiguration(guest, "shared")
+    // the run lists hide an unknown configuration that has the name of a known one, and show the other unknown ones
+    val twin = addConfiguration(guest, "shared", factory = UnknownConfigurationType.getInstance())
+    val unknown = addConfiguration(guest, "unknown", factory = UnknownConfigurationType.getInstance())
+
+    val rows = popupRows(owner)
+
+    val directory = rows.single { it.tag == TAG_DIRECTORY && it.isPopupGroup && it.text == "guest" }
+    assertThat(directory.greyText).describedAs("the count is the number of the configurations that the directory shows").isEqualTo("2")
+    val searchRows = rows.filter { it.tag == TAG_HIDDEN }.mapNotNull { it.configuration }
+    assertThat(searchRows).describedAs("a search shows the configurations that the directories show")
+      .containsExactlyInAnyOrder(ownerApp, known, unknown)
+      .doesNotContain(twin)
+  }
+
+  @Test
   fun `a pick of a row selects the configuration in its project and makes it the current run configuration`(): Unit = timeoutRunBlocking {
     val owner = openOwner("owner")
     val guest = openGuest("guest", owner)
@@ -286,9 +308,14 @@ internal class FrameRunConfigurationsPopupTest {
 
   private fun configurationNames(rows: List<Row>): List<String> = rows.mapNotNull { it.configuration?.name }.distinct()
 
-  private fun addConfiguration(project: Project, name: String, folder: String? = null): RunnerAndConfigurationSettings {
+  private fun addConfiguration(
+    project: Project,
+    name: String,
+    folder: String? = null,
+    factory: ConfigurationFactory = FakeConfigurationFactory.INSTANCE,
+  ): RunnerAndConfigurationSettings {
     val runManager = RunManager.getInstance(project)
-    val configuration = runManager.createConfiguration(name, FakeConfigurationFactory.INSTANCE)
+    val configuration = runManager.createConfiguration(name, factory)
     configuration.folderName = folder
     runManager.addConfiguration(configuration)
     return configuration
