@@ -12,7 +12,6 @@ import com.intellij.openapi.application.ReadAction
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.runInEdtAndWait
-import com.jetbrains.python.PythonTemplateRunner
 import com.jetbrains.python.allure.Components
 import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
@@ -23,7 +22,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 
-@TestFor(classes = [PyRenameUnresolvedRefQuickFix::class, PythonTemplateRunner::class])
+@TestFor(classes = [PyRenameUnresolvedRefQuickFix::class])
 @Subsystems.QuickFixes
 @Components.Inspection
 @Layers.Functional
@@ -53,5 +52,23 @@ class PyRenameUnresolvedRefQuickFixTest : PyCodeInsightTestCase() {
 
     assertEquals(text, myFixture.file.text)
     assertNull(TemplateManagerImpl.getTemplateState(myFixture.editor))
+  }
+
+  // "y" and "y1" have the same prefix, and the set of names in the scope gives "y1" first, so it is the default name.
+  @Test
+  @TestFor(issues = ["PY-94463"])
+  fun `the preview renames every occurrence of the reference`() = runInEdtAndWait {
+    configureWithCaret("""
+      def f(y1):
+          return y + y
+      #          └ CARET
+    """.trimIndent())
+    val preview = withInspections {
+      myFixture.getIntentionPreviewText(myFixture.findSingleIntention("Rename reference"))
+    }
+    assertEquals("""
+      def f(y1):
+          return y1 + y1
+    """.trimIndent(), preview)
   }
 }

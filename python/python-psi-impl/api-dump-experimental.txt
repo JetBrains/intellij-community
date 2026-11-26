@@ -20,7 +20,6 @@
 - createPyImplementMethodsQuickFix(com.jetbrains.python.psi.PyClass,java.util.List):com.intellij.codeInspection.LocalQuickFix
 - createPyRenameElementQuickFix(com.intellij.psi.PsiElement):com.intellij.codeInspection.LocalQuickFix
 - s:getInstance():com.jetbrains.python.PythonUiService
-- getSelectedEditor(com.intellij.openapi.project.Project,com.intellij.openapi.vfs.VirtualFile):com.intellij.openapi.fileEditor.FileEditor
 - invokeInplaceRename(com.intellij.openapi.editor.Editor,com.intellij.psi.PsiNameIdentifierOwner,com.jetbrains.python.PythonUiService$InplaceRenameListener):Z
 - openTextEditor(com.intellij.openapi.project.Project,com.intellij.openapi.vfs.VirtualFile):com.intellij.openapi.editor.Editor
 - openTextEditor(com.intellij.openapi.project.Project,com.intellij.openapi.vfs.VirtualFile,I):com.intellij.openapi.editor.Editor
