@@ -30,6 +30,7 @@ import com.intellij.collaboration.ui.codereview.list.error.ErrorStatusPresenter
 import com.intellij.collaboration.ui.codereview.list.search.ChooserPopupUtil
 import com.intellij.collaboration.ui.codereview.list.search.PopupConfig
 import com.intellij.collaboration.ui.codereview.list.search.ShowDirection
+import com.intellij.collaboration.ui.util.bindChildrenIn
 import com.intellij.collaboration.ui.util.bindContentIn
 import com.intellij.collaboration.ui.util.bindEnabledIn
 import com.intellij.collaboration.ui.util.gap
@@ -364,9 +365,8 @@ internal object GHPRCreateComponentFactory {
 
   private fun CoroutineScope.createBranchesCheckState(vm: GHPRCreateViewModel): JComponent =
     HorizontalListPanel(TEXT_LINK_GAP).apply {
-      launchNow {
-        vm.branchesCheckState.debounce(50).collect { computedResult ->
-          removeAll()
+      bindChildrenIn(this@createBranchesCheckState, vm.debouncedBranchesCheckState) { computedResult ->
+        buildList {
           computedResult?.onInProgress {
             add(LoadingLabel(message("pull.request.create.checking.branches")))
             isVisible = true
@@ -395,38 +395,24 @@ internal object GHPRCreateComponentFactory {
           } ?: run {
             isVisible = false
           }
-          revalidate()
         }
       }
     }
 
   private fun CoroutineScope.createProgressState(vm: GHPRCreateViewModel): JComponent {
     return HorizontalListPanel(TEXT_LINK_GAP).apply {
-      launchNow {
-        vm.creationProgress.collectScoped {
-          if (it == null || it == CreationState.CollectingData || it == CreationState.Created) {
-            isVisible = false
-            return@collectScoped
-          }
-          isVisible = true
-          when (it) {
-            CreationState.Pushing -> add(LoadingLabel(message("pull.request.create.pushing")))
-            CreationState.CallingAPI -> add(LoadingLabel(message("pull.request.create.creating")))
-            CreationState.SettingMetadata -> add(LoadingLabel(message("pull.request.create.setting.metadata")))
-            is CreationState.Error -> {
-              add(ErrorLabel(message("pull.request.create.error")))
-              add(ErrorLink(it.error))
-            }
-            else -> Unit
-          }
-          revalidate()
-
-          try {
-            awaitCancellation()
-          }
-          finally {
-            removeAll()
-          }
+      bindChildrenIn(this@createProgressState, vm.creationProgress) {
+        if (it == null || it == CreationState.CollectingData || it == CreationState.Created) {
+          isVisible = false
+          return@bindChildrenIn emptyList()
+        }
+        isVisible = true
+        when (it) {
+          CreationState.Pushing -> listOf(LoadingLabel(message("pull.request.create.pushing")))
+          CreationState.CallingAPI -> listOf(LoadingLabel(message("pull.request.create.creating")))
+          CreationState.SettingMetadata -> listOf(LoadingLabel(message("pull.request.create.setting.metadata")))
+          is CreationState.Error -> listOf(ErrorLabel(message("pull.request.create.error")), ErrorLink(it.error))
+          else -> emptyList()
         }
       }
     }

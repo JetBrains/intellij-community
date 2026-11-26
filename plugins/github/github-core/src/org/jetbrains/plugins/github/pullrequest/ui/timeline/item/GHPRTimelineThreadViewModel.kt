@@ -74,6 +74,8 @@ interface GHPRTimelineThreadViewModel
   val mainCommentVm: StateFlow<GHPRReviewThreadCommentViewModel?>
   val replies: StateFlow<List<GHPRReviewThreadCommentViewModel>>
 
+  override val collapsed: StateFlow<Boolean>
+
   /**
    * Show diff for a file this thread belongs to
    */

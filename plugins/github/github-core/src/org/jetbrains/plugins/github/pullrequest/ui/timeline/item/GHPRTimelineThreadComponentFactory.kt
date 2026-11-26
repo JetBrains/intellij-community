@@ -1,8 +1,7 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.github.pullrequest.ui.timeline.item
 
-import com.intellij.collaboration.async.launchNow
-import com.intellij.collaboration.async.launchNowIn
+import com.intellij.collaboration.async.combineStates
 import com.intellij.collaboration.async.mapState
 import com.intellij.collaboration.messages.CollaborationToolsBundle
 import com.intellij.collaboration.ui.CollaborationToolsUIUtil
@@ -18,6 +17,7 @@ import com.intellij.collaboration.ui.codereview.timeline.TimelineDiffComponentFa
 import com.intellij.collaboration.ui.codereview.user.CodeReviewUser
 import com.intellij.collaboration.ui.icon.IconsProvider
 import com.intellij.collaboration.ui.util.DimensionRestrictions
+import com.intellij.collaboration.ui.util.bindChildrenIn
 import com.intellij.collaboration.ui.util.bindContentIn
 import com.intellij.collaboration.ui.util.bindDisabledIn
 import com.intellij.collaboration.ui.util.bindTextIn
@@ -26,13 +26,7 @@ import com.intellij.openapi.editor.EditorFactory
 import com.intellij.ui.components.panels.Wrapper
 import com.intellij.util.ui.UIUtil
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.supervisorScope
 import org.jetbrains.plugins.github.pullrequest.ui.comment.GHPRReviewThreadCommentComponentFactory
 import org.jetbrains.plugins.github.pullrequest.ui.comment.GHPRReviewThreadCommentViewModel
 import org.jetbrains.plugins.github.pullrequest.ui.comment.GHPRReviewThreadComponentFactory
@@ -94,36 +88,30 @@ internal object GHPRTimelineThreadComponentFactory {
 
   private fun CoroutineScope.createThreadActions(vm: GHPRTimelineThreadViewModel): JComponent =
     HorizontalListPanel(CodeReviewCommentUIUtil.Actions.HORIZONTAL_GAP).apply {
-      launchNow {
-        vm.mainCommentVm.collectLatest {
-          removeAll()
-          val commentVm = it ?: return@collectLatest
-          supervisorScope {
-            if (commentVm.canEdit) {
-              add(CodeReviewCommentUIUtil.createEditButton {
-                commentVm.editBody()
-              }.apply {
-                bindDisabledIn(this@supervisorScope, commentVm.isBusy)
-              })
-            }
-            if (commentVm.canDelete) {
-              add(CodeReviewCommentUIUtil.createDeleteCommentIconButton {
-                commentVm.delete()
-              }.apply {
-                bindDisabledIn(this@supervisorScope, commentVm.isBusy)
-              })
-            }
-            if (commentVm.canReact) {
-              add(CodeReviewCommentUIUtil.createAddReactionButton {
-                val parentComponent = it.source as JComponent
-                GHReactionsPickerComponentFactory.showPopup(commentVm.reactionsVm, parentComponent)
-              }.apply {
-                bindDisabledIn(this@supervisorScope, commentVm.isBusy)
-              })
-            }
-            revalidate()
-            repaint()
-            awaitCancellation()
+      bindChildrenIn(this@createThreadActions, vm.mainCommentVm) { commentVm ->
+        if (commentVm == null) return@bindChildrenIn emptyList()
+        buildList {
+          if (commentVm.canEdit) {
+            add(CodeReviewCommentUIUtil.createEditButton {
+              commentVm.editBody()
+            }.apply {
+              bindDisabledIn(this@bindChildrenIn, commentVm.isBusy)
+            })
+          }
+          if (commentVm.canDelete) {
+            add(CodeReviewCommentUIUtil.createDeleteCommentIconButton {
+              commentVm.delete()
+            }.apply {
+              bindDisabledIn(this@bindChildrenIn, commentVm.isBusy)
+            })
+          }
+          if (commentVm.canReact) {
+            add(CodeReviewCommentUIUtil.createAddReactionButton {
+              val parentComponent = it.source as JComponent
+              GHReactionsPickerComponentFactory.showPopup(commentVm.reactionsVm, parentComponent)
+            }.apply {
+              bindDisabledIn(this@bindChildrenIn, commentVm.isBusy)
+            })
           }
         }
       }
@@ -133,33 +121,13 @@ internal object GHPRTimelineThreadComponentFactory {
     val cs = this
     val diff = createDiff(vm)
     val diffAndText = VerticalListPanel(Thread.DIFF_TEXT_GAP).apply {
-      var showJob: Job? = null
-      combine(vm.collapsed, vm.mainCommentVm) { collapsed, commentVm ->
-        showJob?.cancelAndJoin()
-        showJob = cs.launchNow {
-          if (commentVm == null) {
-            add(diff)
-          }
-          else if (collapsed) {
-            val textPane = createCollapsedThreadCommentBody(commentVm)
-            add(textPane)
-            add(diff)
-          }
-          else {
-            val editableText = GHPRReviewThreadCommentComponentFactory.createCommentBodyIn(this, commentVm)
-            add(diff)
-            add(editableText)
-          }
-          revalidate()
-          repaint()
-          try {
-            awaitCancellation()
-          }
-          finally {
-            removeAll()
-          }
+      bindChildrenIn(cs, combineStates(vm.collapsed, vm.mainCommentVm, ::Pair)) { (collapsed, commentVm) ->
+        when {
+          commentVm == null -> listOf(diff)
+          collapsed -> listOf(createCollapsedThreadCommentBody(commentVm), diff)
+          else -> listOf(diff, GHPRReviewThreadCommentComponentFactory.createCommentBodyIn(this, commentVm))
         }
-      }.launchNowIn(cs)
+      }
     }
 
     val avatarProviderWrapper = IconsProvider<CodeReviewUser> { key, iconSize -> vm.avatarIconsProvider.getIcon(key?.avatarUrl, iconSize) }

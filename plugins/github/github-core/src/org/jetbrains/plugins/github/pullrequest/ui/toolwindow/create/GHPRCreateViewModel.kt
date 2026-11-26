@@ -51,6 +51,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
@@ -65,6 +66,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
@@ -119,6 +121,11 @@ interface GHPRCreateViewModel : CodeReviewTitleDescriptionViewModel {
   val labelsVm: LabeledListPanelViewModel<GHLabel>
 
   val branchesCheckState: StateFlow<ComputedResult<BranchesCheckResult>?>
+
+  /**
+   * [branchesCheckState] after it stays the same for a short time, so a quick check shows no progress.
+   */
+  val debouncedBranchesCheckState: StateFlow<ComputedResult<BranchesCheckResult>?>
   val creationProgress: StateFlow<CreationState?>
 
   var remoteBranchNameCallback: NewBranchNameCallback?
@@ -261,6 +268,10 @@ internal class GHPRCreateViewModelImpl(
   override val branchesCheckState: StateFlow<ComputedResult<BranchesCheckResult>?> = branchesWithProgress.transformLatest { branchesWithProgress ->
     checkBranchesEmitting(branchesWithProgress)
   }.stateIn(cs, SharingStarted.Lazily, null)
+
+  @OptIn(FlowPreview::class)
+  override val debouncedBranchesCheckState: StateFlow<ComputedResult<BranchesCheckResult>?> =
+    branchesCheckState.debounce(50).stateIn(cs, SharingStarted.Lazily, null)
 
   private val _creationProgress = MutableStateFlow<CreationState?>(null)
   override val creationProgress: StateFlow<CreationState?> = _creationProgress.asStateFlow()

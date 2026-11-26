@@ -2,13 +2,13 @@
 package org.jetbrains.plugins.github.pullrequest.comment.ui
 
 import com.intellij.CommonBundle
-import com.intellij.collaboration.async.launchNow
 import com.intellij.collaboration.ui.ClippingRoundedPanel
 import com.intellij.collaboration.ui.CollaborationToolsUIUtil.defaultButton
 import com.intellij.collaboration.ui.SimpleHtmlPane
 import com.intellij.collaboration.ui.codereview.comment.CodeReviewCommentUIUtil
 import com.intellij.collaboration.ui.codereview.timeline.TimelineDiffComponentFactory
 import com.intellij.collaboration.ui.setHtmlBody
+import com.intellij.collaboration.ui.util.launchUiBinding
 import com.intellij.icons.AllIcons
 import com.intellij.openapi.editor.EditorFactory
 import com.intellij.openapi.editor.colors.EditorColorsManager
@@ -74,17 +74,15 @@ internal object GHPRReviewSuggestedChangeComponentFactory {
             options = arrayOf(commitAction)
             applyApplicability(block.applicability)
           }
-          cs.launchNow {
-            vm.isOnReviewBranch.collect { isOnReviewBranch ->
-              if (isOnReviewBranch == null || !isOnReviewBranch) {
-                applyLocallyAction.isEnabled = false
-                optionButton.isEnabled = false
-                optionButton.optionTooltipText =
-                  GithubBundle.message("pull.request.timeline.comment.suggested.changes.tooltip.different.branch")
-              }
-              else {
-                optionButton.applyApplicability(block.applicability)
-              }
+          cs.launchUiBinding(vm.isOnReviewBranch) { isOnReviewBranch ->
+            if (isOnReviewBranch == null || !isOnReviewBranch) {
+              applyLocallyAction.isEnabled = false
+              optionButton.isEnabled = false
+              optionButton.optionTooltipText =
+                GithubBundle.message("pull.request.timeline.comment.suggested.changes.tooltip.different.branch")
+            }
+            else {
+              optionButton.applyApplicability(block.applicability)
             }
           }
           add(optionButton, BorderLayout.EAST)
