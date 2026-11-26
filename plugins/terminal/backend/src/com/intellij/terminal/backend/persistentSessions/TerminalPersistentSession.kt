@@ -2,7 +2,6 @@
 package com.intellij.terminal.backend.persistentSessions
 
 import com.intellij.diagnostic.rethrowControlFlowException
-import com.intellij.execution.process.LocalProcessService
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.platform.eel.EelOsFamily
 import com.intellij.platform.eel.path.EelPath
@@ -12,7 +11,6 @@ import com.intellij.terminal.emulator.TerminalEmulator
 import com.intellij.terminal.emulator.TerminalGridGeometry
 import com.intellij.terminal.emulator.TerminalSize
 import com.intellij.terminal.emulator.createTerminalEmulator
-import com.intellij.util.io.awaitExit
 import fleet.rpc.core.Blob
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineName
@@ -30,10 +28,8 @@ import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import org.jetbrains.plugins.terminal.LocalTtyConnectorClosingException
-import org.jetbrains.plugins.terminal.TerminalProcessHolder
-import org.jetbrains.plugins.terminal.TerminalUtil
-import org.jetbrains.plugins.terminal.arrangement.ProcessInfoUtil
+import org.jetbrains.plugins.terminal.TerminalEelProcessConnector
+import org.jetbrains.plugins.terminal.TerminalProcessOutput
 import org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentSessionId
 import org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentSessionInfo
 import org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentSessionInputEvent
@@ -43,9 +39,6 @@ import org.jetbrains.plugins.terminal.session.TerminalGridSize
 import org.jetbrains.plugins.terminal.session.impl.dto.TerminalGridGeometryDto
 import org.jetbrains.plugins.terminal.session.toTermSize
 import org.jetbrains.plugins.terminal.startProcess
-import org.jetbrains.plugins.terminal.terminate
-import java.io.InputStreamReader
-import java.nio.charset.StandardCharsets
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -58,9 +51,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 internal class TerminalPersistentSession private constructor(
   val id: TerminalPersistentSessionId,
   private val options: TerminalPersistentSessionStartOptions,
-  /** TODO: Use [org.jetbrains.plugins.terminal.TerminalEelProcessConnector] when we get rid of TtyConnector in it? */
-  private val process: TerminalProcessHolder,
-  isWinConPty: Boolean,
+  /** The session reads, writes, resizes and ends the process only through it. */
+  private val connector: TerminalEelProcessConnector,
   /** Guarded by [mutex]. The session closes it at the exit of the process. */
   private val mirror: TerminalEmulator,
   /** The read loop and the input forwarders run in this scope. */
@@ -71,8 +63,8 @@ internal class TerminalPersistentSession private constructor(
   val info: TerminalPersistentSessionInfo = TerminalPersistentSessionInfo(
     id = id,
     options = options,
-    processId = process.eelProcess.pid.value,
-    isWinConPty = isWinConPty,
+    processId = connector.processInfo.processId,
+    isWinConPty = connector.processInfo.isWinConPty,
   )
 
   // The read blocks its thread for the whole session, so it must not hold a permit of the shared Dispatchers.IO limit.
@@ -87,18 +79,18 @@ internal class TerminalPersistentSession private constructor(
   /** The last attach. Guarded by [mutex]. */
   private var currentAttach: Attach? = null
 
-  /** True after the exit of the process. Guarded by [mutex]. */
+  /** True after the exit of the process. Written under [mutex]. */
+  @Volatile
   private var isClosed: Boolean = false
 
-  // Each PTY resize reads this size on [inputDispatcher], so the last PTY resize gives the size of the last mirror resize.
+  // Each PTY resize reads this geometry on [inputDispatcher], so the last PTY resize gives the size of the last mirror resize.
   @Volatile
-  private var mirrorGridSize: TerminalGridSize = options.geometry.gridSize
+  private var mirrorGeometry: TerminalGridGeometryDto = options.geometry
 
   /** Used only on [inputDispatcher]. */
   private var ptyGridSize: TerminalGridSize = options.geometry.gridSize
 
   private val isReadLoopStarted = AtomicBoolean(false)
-  private val isTerminationStarted = AtomicBoolean(false)
   private val terminated = CompletableDeferred<Unit>()
 
   /**
@@ -158,36 +150,25 @@ internal class TerminalPersistentSession private constructor(
         }
         catch (e: Exception) {
           rethrowControlFlowException(e)
-          if (process.ptyProcess.isAlive) LOG.warn("Failed to handle ${event::class.simpleName} of the persistent session $id", e)
+          if (!isClosed) LOG.warn("Failed to handle ${event::class.simpleName} of the persistent session $id", e)
         }
       }
     }
     return channel
   }
 
-  suspend fun hasRunningCommands(): Boolean = withContext(Dispatchers.IO) {
-    process.ptyProcess.isAlive && TerminalUtil.hasRunningCommands(process)
-  }
+  suspend fun hasRunningCommands(): Boolean = connector.processInfo.hasRunningCommands()
 
-  suspend fun getCurrentWorkingDirectory(): String? = withContext(Dispatchers.IO) {
-    ProcessInfoUtil.getInstance().getCurrentWorkingDirectory(process.ptyProcess)
-  }
+  suspend fun getCurrentWorkingDirectory(): String? = connector.processInfo.currentWorkingDirectory()
 
   /**
-   * Ends the process, and returns after the kill sequence. The session ends when the read loop sees the exit.
-   * Does nothing at a second call or after the exit of the process.
+   * Ends the process, and does not wait for its exit. The session ends when the read loop sees the exit.
+   * A second call and a call after the exit of the process do nothing.
    */
-  suspend fun terminate() {
-    if (!isTerminationStarted.compareAndSet(false, true)) return
+  fun terminate() {
     // A session with no attach has no read loop yet. It must see the exit too.
     startReadLoop()
-    if (!process.ptyProcess.isAlive) return
-    try {
-      process.terminate()
-    }
-    catch (e: LocalTtyConnectorClosingException) {
-      LOG.warn(e.message, e.cause)
-    }
+    connector.close()
   }
 
   /** Waits for the end of the session: the process exited, and the session released the mirror. */
@@ -236,16 +217,16 @@ internal class TerminalPersistentSession private constructor(
     if (emulatorGeometry.gridSize != mirror.size) {
       mirror.resize(emulatorGeometry)
     }
-    mirrorGridSize = geometry.gridSize
+    mirrorGeometry = geometry
   }
 
   /** Call on [inputDispatcher]. */
   private fun resizePty() {
-    val size = mirrorGridSize
-    if (size == ptyGridSize || !process.ptyProcess.isAlive) return
+    val geometry = mirrorGeometry
+    if (geometry.gridSize == ptyGridSize || isClosed) return
     try {
-      LocalProcessService.getInstance().getPtyControl(process.ptyProcess)?.setWindowSize(size.columns, size.rows)
-      ptyGridSize = size
+      connector.resize(geometry)
+      ptyGridSize = geometry.gridSize
     }
     catch (e: Exception) {
       rethrowControlFlowException(e)
@@ -255,11 +236,7 @@ internal class TerminalPersistentSession private constructor(
 
   private suspend fun handleInput(event: TerminalPersistentSessionInputEvent) {
     when (event) {
-      is TerminalPersistentSessionInputEvent.Write -> {
-        val stream = process.ptyProcess.outputStream
-        stream.write(event.bytes.bytes)
-        stream.flush()
-      }
+      is TerminalPersistentSessionInputEvent.Write -> connector.write(event.bytes.bytes)
       is TerminalPersistentSessionInputEvent.Resize -> {
         val isResized = mutex.withLock {
           if (isClosed) return@withLock false
@@ -280,7 +257,12 @@ internal class TerminalPersistentSession private constructor(
     // ATOMIC: the finally block must end the session also when the scope is cancelled before the start.
     coroutineScope.launch(readDispatcher + CoroutineName("TerminalPersistentSession read loop"), start = CoroutineStart.ATOMIC) {
       try {
-        readOutput()
+        connector.output.collect { output ->
+          when (output) {
+            is TerminalProcessOutput.Text -> onText(output.text)
+            is TerminalProcessOutput.Snapshot -> error("The Eel connector sends no snapshot")
+          }
+        }
       }
       catch (t: Throwable) {
         rethrowControlFlowException(t)
@@ -290,35 +272,27 @@ internal class TerminalPersistentSession private constructor(
         withContext(NonCancellable) {
           // Without the read loop, nothing reads the output. So the process must not continue to run.
           terminate()
-          end(process.ptyProcess.awaitExit())
+          end(connector.awaitExit())
         }
       }
     }
   }
 
-  private suspend fun readOutput() {
-    val reader = InputStreamReader(process.ptyProcess.inputStream, StandardCharsets.UTF_8)
-    val buffer = CharArray(READ_BUFFER_SIZE)
-    while (true) {
-      // Blocks until the process prints or exits. A cancellation does not stop it.
-      val count = reader.read(buffer, 0, buffer.size)
-      if (count < 0) break
-      val text = String(buffer, 0, count)
-      val target = mutex.withLock {
-        mirror.write(text)
-        val attach = currentAttach
-        if (attach != null && !attach.isCut && !attach.end.isCompleted) {
-          // The text is in the mirror, so the snapshot of a successful cut has it.
-          tryCut(attach)
-          null
-        }
-        else {
-          attach
-        }
+  private suspend fun onText(text: String) {
+    val target = mutex.withLock {
+      mirror.write(text)
+      val attach = currentAttach
+      if (attach != null && !attach.isCut && !attach.end.isCompleted) {
+        // The text is in the mirror, so the snapshot of a successful cut has it.
+        tryCut(attach)
+        null
       }
-      // Outside the mutex: a new attach must not wait while a slow client holds this send.
-      target?.send(TerminalPersistentSessionOutputEvent.Output(text))
+      else {
+        attach
+      }
     }
+    // Outside the mutex: a new attach must not wait while a slow client holds this send.
+    target?.send(TerminalPersistentSessionOutputEvent.Output(text))
   }
 
   private suspend fun end(exitCode: Int) {
@@ -368,23 +342,33 @@ internal class TerminalPersistentSession private constructor(
       coroutineScope: CoroutineScope,
       onTerminated: (TerminalPersistentSession) -> Unit,
     ): TerminalPersistentSession {
-      // The process starts through the local Eel. On Windows, its PTY is ConPTY.
-      val isWinConPty = LocalEelDescriptor.osFamily == EelOsFamily.Windows
-      val mirror = createTerminalEmulator(options.geometry.toEmulatorGeometry(), options.maxScrollbackBytes, MAX_CONTINUATION_BYTES)
-      // Do not set `TerminalEmulator.listener`. Only the emulator of the client replies to the queries of the program.
-      mirror.setResizePullScrollback(!isWinConPty)
-      val process = try {
-        val workingDirectory = EelPath.parse(options.workingDirectory, LocalEelDescriptor)
-        val termSize = options.geometry.gridSize.toTermSize()
-        withContext(Dispatchers.IO) {
-          startProcess(LocalEelDescriptor, options.shellCommand, options.envVariables, workingDirectory, termSize)
-        }
+      val mirror = createTerminalEmulator(options.geometry.toEmulatorGeometry(), options.maxScrollbackBytes)
+      val connector = try {
+        startTerminalProcess(options)
       }
       catch (e: Throwable) {
         mirror.close()
         throw e
       }
-      return TerminalPersistentSession(id, options, process, isWinConPty, mirror, coroutineScope, onTerminated)
+      return TerminalPersistentSession(id, options, connector, mirror, coroutineScope, onTerminated)
+    }
+
+    private fun createTerminalEmulator(geometry: TerminalGridGeometry, maxScrollbackBytes: Int): TerminalEmulator {
+      // The process starts through the local Eel. On Windows, its PTY is ConPTY.
+      val isWinConPty = LocalEelDescriptor.osFamily == EelOsFamily.Windows
+      val emulator = createTerminalEmulator(geometry, maxScrollbackBytes, MAX_CONTINUATION_BYTES)
+      // Do not set `TerminalEmulator.listener`. Only the emulator of the client replies to the queries of the program.
+      emulator.setResizePullScrollback(!isWinConPty)
+      return emulator
+    }
+
+    private suspend fun startTerminalProcess(options: TerminalPersistentSessionStartOptions): TerminalEelProcessConnector {
+      val workingDirectory = EelPath.parse(options.workingDirectory, LocalEelDescriptor)
+      val termSize = options.geometry.gridSize.toTermSize()
+      val processHolder = withContext(Dispatchers.IO) {
+        startProcess(LocalEelDescriptor, options.shellCommand, options.envVariables, workingDirectory, termSize)
+      }
+      return TerminalEelProcessConnector.create(processHolder)
     }
   }
 }
@@ -393,8 +377,6 @@ private fun TerminalGridGeometryDto.toEmulatorGeometry(): TerminalGridGeometry =
   TerminalGridGeometry(TerminalSize(gridSize.columns, gridSize.rows), CellPixelSize(cellSize.width, cellSize.height))
 
 private val LOG = logger<TerminalPersistentSession>()
-
-private const val READ_BUFFER_SIZE: Int = 4096
 
 private const val OUTPUT_CAPACITY: Int = 16
 
