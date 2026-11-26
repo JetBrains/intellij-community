@@ -2,7 +2,6 @@
 package org.jetbrains.plugins.gitlab.authentication.accounts
 
 import com.intellij.collaboration.auth.ObservableAccountsRepository
-import com.intellij.openapi.components.RoamingType
 import com.intellij.openapi.components.SerializablePersistentStateComponent
 import com.intellij.openapi.components.SettingsCategory
 import com.intellij.openapi.components.State
@@ -13,7 +12,7 @@ import kotlinx.serialization.Serializable
 @State(name = "GitLabAccounts",
        category = SettingsCategory.TOOLS,
        exportable = true,
-       storages = [Storage(value = "gitlab.xml", roamingType = RoamingType.DISABLED)], reportStatistic = false)
+       storages = [Storage(value = "gitlab.xml")], reportStatistic = false)
 internal class GitLabPersistentAccounts : ObservableAccountsRepository<GitLabAccount>,
                                           SerializablePersistentStateComponent<GitLabPersistentAccounts.GitLabAccountsState>(
                                             GitLabAccountsState()) {
