@@ -32,7 +32,6 @@ import com.intellij.ui.dsl.builder.Cell
 import com.intellij.util.asDisposable
 import com.intellij.util.concurrency.annotations.RequiresEdt
 import com.intellij.util.ui.launchOnShow
-import com.intellij.util.ui.showingScope
 import com.intellij.vcs.ui.ProgressStripe
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
@@ -178,7 +177,7 @@ fun JComponent.bindEnabledIn(scope: CoroutineScope, enabledFlow: Flow<Boolean>) 
 
 @ApiStatus.Internal
 fun JComponent.bindDisabled(debugName: String, disabledFlow: Flow<Boolean>) {
-  showingScope(debugName) {
+  launchOnShow(debugName) {
     bindDisabledIn(this, disabledFlow)
   }
 }
@@ -262,7 +261,7 @@ fun JEditorPane.bindTextIn(scope: CoroutineScope, textFlow: Flow<@Nls String>) {
 
 @ApiStatus.Internal
 fun JEditorPane.bindTextHtml(debugName: String, textFlow: Flow<@Nls String>) {
-  showingScope(debugName) {
+  launchOnShow(debugName) {
     bindTextHtmlIn(this, textFlow)
   }
 }
@@ -291,7 +290,7 @@ fun JLabel.bindTextIn(scope: CoroutineScope, textFlow: Flow<@Nls String>) {
 
 @ApiStatus.Internal
 fun JLabel.bindIcon(debugName: String, iconFlow: Flow<Icon?>) {
-  showingScope(debugName) {
+  launchOnShow(debugName) {
     bindIconIn(this, iconFlow)
   }
 }
