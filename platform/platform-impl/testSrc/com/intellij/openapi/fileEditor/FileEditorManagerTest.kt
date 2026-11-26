@@ -75,7 +75,6 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.ActionCallback
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.ExpirableRunnable
-import com.intellij.openapi.util.Pair
 import com.intellij.openapi.util.TextRange
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.util.io.IoTestUtil
@@ -1227,8 +1226,8 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
       }
     })
 
-    val bothTabs = listOf(Pair.create(primaryTab, primaryWindow), Pair.create(secondaryTab, secondaryWindow))
-    assertThat(manager.closeFilesWithChecks(bothTabs)).isFalse()
+    val bothTabs = EditorCloseRequest.Composites(listOf(primaryTab, secondaryTab), EditorClosePurpose.USER, moveFocus = false)
+    assertThat(manager.closeBlocking(bothTabs)).isFalse()
 
     assertThat(checkedTabs).containsExactly(primaryTab, secondaryTab)
     assertThat(manager.getAllComposites(file)).containsExactly(primaryTab)
@@ -1294,8 +1293,8 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
       }
     })
 
-    val bothTabs = listOf(primaryWindow, secondaryWindow).map { Pair.create(assertThatNotNull(it.getComposite(file)), it) }
-    assertThat(manager.closeFilesWithChecks(bothTabs)).isTrue()
+    val bothTabs = listOf(primaryWindow, secondaryWindow).map { assertThatNotNull(it.getComposite(file)) }
+    assertThat(manager.closeBlocking(EditorCloseRequest.Composites(bothTabs, EditorClosePurpose.USER, moveFocus = false))).isTrue()
 
     assertThat(singleChecks).isZero()
     assertThat(batchChecks).containsExactly(listOf(file))

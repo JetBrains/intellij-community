@@ -63,7 +63,7 @@ internal class ProjectFileEditorManagerTest {
     val file = LightVirtualFile("split.txt")
 
     openInTwoWindows(file)
-    assertThat(manager.close(EditorCloseRequest.File(file, EditorClosePurpose.PROGRAM))).isTrue()
+    assertThat(manager.close(EditorCloseRequest.File(file, EditorClosePurpose.PROGRAM, moveFocus = true))).isTrue()
     assertThat(manager.windows.filter { it.isFileOpen(file) }).isEmpty()
 
     openInTwoWindows(file)
@@ -76,7 +76,7 @@ internal class ProjectFileEditorManagerTest {
     val file = LightVirtualFile("other.txt")
     val (otherComposite, otherWindow) = openTab(otherManagerFixture.get(), file)
 
-    assertThat(manager.close(EditorCloseRequest.Composites(listOf(otherComposite), EditorClosePurpose.PROGRAM))).isTrue()
+    assertThat(manager.close(EditorCloseRequest.Composites(listOf(otherComposite), EditorClosePurpose.PROGRAM, moveFocus = true))).isTrue()
     assertThat(otherWindow.isFileOpen(file)).isTrue()
   }
 
@@ -85,7 +85,7 @@ internal class ProjectFileEditorManagerTest {
     val file = LightVirtualFile("blocking.txt")
     val (composite, window) = openTab(manager, file)
 
-    assertThat(manager.closeBlocking(EditorCloseRequest.Composites(listOf(composite), EditorClosePurpose.PROGRAM))).isTrue()
+    assertThat(manager.closeBlocking(EditorCloseRequest.Composites(listOf(composite), EditorClosePurpose.PROGRAM, moveFocus = true))).isTrue()
     assertThat(window.isFileOpen(file)).isFalse()
   }
 
@@ -98,7 +98,7 @@ internal class ProjectFileEditorManagerTest {
     val closed = LightVirtualFile("closed.txt")
     openInTwoWindows(closed)
     val closedComposites = manager.windows.mapNotNull { it.getComposite(closed) }
-    assertThat(manager.closeBlocking(EditorCloseRequest.Composites(closedComposites, EditorClosePurpose.USER))).isTrue()
+    assertThat(manager.closeBlocking(EditorCloseRequest.Composites(closedComposites, EditorClosePurpose.USER, moveFocus = true))).isTrue()
     assertThat(check.count).isEqualTo(1)
     assertThat(manager.windows.filter { it.isFileOpen(closed) }).isEmpty()
 
@@ -107,7 +107,7 @@ internal class ProjectFileEditorManagerTest {
     openInTwoWindows(kept)
     val keptComposites = manager.windows.mapNotNull { it.getComposite(kept) }
     assertThat(keptComposites).hasSize(2)
-    assertThat(manager.closeBlocking(EditorCloseRequest.Composites(keptComposites, EditorClosePurpose.USER))).isFalse()
+    assertThat(manager.closeBlocking(EditorCloseRequest.Composites(keptComposites, EditorClosePurpose.USER, moveFocus = true))).isFalse()
     assertThat(check.count).isEqualTo(2)
     assertThat(manager.windows.mapNotNull { it.getComposite(kept) }).containsExactlyInAnyOrderElementsOf(keptComposites)
   }
@@ -118,7 +118,7 @@ internal class ProjectFileEditorManagerTest {
     val (composite, window) = openTab(manager, file)
 
     val closed = withContext(Dispatchers.Default) {
-      manager.closeBlocking(EditorCloseRequest.Composites(listOf(composite), EditorClosePurpose.PROGRAM))
+      manager.closeBlocking(EditorCloseRequest.Composites(listOf(composite), EditorClosePurpose.PROGRAM, moveFocus = true))
     }
 
     assertThat(closed).isTrue()

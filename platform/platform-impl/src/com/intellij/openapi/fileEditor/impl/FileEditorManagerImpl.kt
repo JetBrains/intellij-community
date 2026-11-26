@@ -41,6 +41,7 @@ import com.intellij.openapi.components.PersistentStateComponent
 import com.intellij.openapi.components.State
 import com.intellij.openapi.components.Storage
 import com.intellij.openapi.components.StoragePathMacros
+import com.intellij.openapi.components.service
 import com.intellij.openapi.components.serviceAsync
 import com.intellij.openapi.components.serviceIfCreated
 import com.intellij.openapi.components.serviceOrNull
@@ -96,6 +97,7 @@ import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
 import com.intellij.openapi.fileEditor.workspace.EditorTabPlace
 import com.intellij.openapi.fileEditor.workspace.EditorTabPreview
 import com.intellij.openapi.fileEditor.workspace.EditorWindowTabPlace
+import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
 import com.intellij.openapi.fileEditor.workspace.compositeScopeFor
 import com.intellij.openapi.fileEditor.workspace.impl.EditorTabPresentation
 import com.intellij.openapi.fileEditor.workspace.impl.EditorTabSelectionEvent
@@ -103,6 +105,7 @@ import com.intellij.openapi.fileEditor.workspace.impl.EditorTabUiListener
 import com.intellij.openapi.fileEditor.workspace.impl.LoadedEditorState
 import com.intellij.openapi.fileEditor.workspace.impl.ProjectEditorTree
 import com.intellij.openapi.fileEditor.workspace.impl.SelectionHistory
+import com.intellij.openapi.fileEditor.workspace.impl.WorkspaceFileEditorManagerImpl
 import com.intellij.openapi.fileEditor.workspace.impl.refreshTabPresentation
 import com.intellij.openapi.fileEditor.workspace.inputEventTabPlace
 import com.intellij.openapi.fileTypes.FileTypeEvent
@@ -254,6 +257,10 @@ open class FileEditorManagerImpl(
   private val providersChanged = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_LATEST)
   private val providersChangedEventCount = AtomicInteger()
 
+  /** The workspace manager of the workspace of this project. */
+  private val workspaceManager: WorkspaceFileEditorManagerImpl
+    get() = project.workspace.service<WorkspaceFileEditorManager>() as WorkspaceFileEditorManagerImpl
+
   /** `true` for a tab of the project of this manager. */
   private fun isOwnTab(composite: EditorComposite): Boolean = composite.project === project
 
@@ -333,6 +340,22 @@ open class FileEditorManagerImpl(
   @ApiStatus.Internal
   enum class OpenMode {
     NEW_WINDOW, RIGHT_SPLIT, DEFAULT
+  }
+
+  /** The workspace manager. `null` after the end of the workspace. */
+  private fun currentWorkspaceManager(): WorkspaceFileEditorManagerImpl? {
+    return if (project.workspace.isDisposed) null else workspaceManager
+  }
+
+  // FIXME[khb]: per-project workaround, will be removed
+  //  The future form: no guard. The workspace manager owns the one tree, and each call of this manager goes to it.
+  /**
+   * The workspace manager while it holds the tree of this manager. The open, the restore, the close and the selection of
+   * this manager go to it. `null` after the end of the workspace, and for a manager that is not the file editor manager of
+   * [project] now, as a manager that a test replaced. Such a manager uses its own tree.
+   */
+  private fun treeWorkspaceManager(): WorkspaceFileEditorManagerImpl? {
+    return currentWorkspaceManager()?.takeIf { it.treeOf(project) === editorTree }
   }
 
   // FIXME[khb]: per-project workaround, will be removed
@@ -973,29 +996,6 @@ open class FileEditorManagerImpl(
   @RequiresEdt
   override fun closeFileWithChecks(file: VirtualFile, window: EditorWindow): Boolean {
     return window.closeTabs(listOf(window.getComposite(file) ?: return false), EditorClosePurpose.USER)
-  }
-
-  /**
-   * Closes the requested tabs that pass one pre-close check for all of them.
-   *
-   * @return `true` if every requested tab was closed, or was already closed
-   */
-  @RequiresEdt
-  override fun closeFilesWithChecks(filesWithWindows: List<Pair<EditorComposite, EditorWindow>>): Boolean {
-    val tabs = filesWithWindows.mapNotNull { tab -> tab.second.getComposite(tab.first.file)?.let { Pair.create(it, tab.second) } }
-    if (tabs.isEmpty()) {
-      return true
-    }
-    val closable = EditorWindow.closableTabs(tabs.map { it.first }).toHashSet()
-    if (closable.isEmpty()) {
-      return false
-    }
-    // the check ran here, so a window runs it no more
-    val compositesByWindow = tabs.filter { it.first in closable }.groupBy(keySelector = { it.second }, valueTransform = { it.first })
-    for ((window, composites) in compositesByWindow) {
-      window.closeTabs(composites, EditorClosePurpose.PROGRAM)
-    }
-    return closable.size == tabs.size
   }
 
   @RequiresEdt
@@ -2775,7 +2775,7 @@ open class FileEditorManagerImpl(
 
   override suspend fun close(request: EditorCloseRequest): Boolean {
     return withContext(Dispatchers.EDT) {
-      closeInEdt(request)
+      closeRequestInEdt(request)
     }
   }
 
@@ -2784,51 +2784,42 @@ open class FileEditorManagerImpl(
     if (!EDT.isCurrentThreadEdt()) {
       return runBlockingCancellable { close(request) }
     }
-    return closeInEdt(request)
+    return closeRequestInEdt(request)
   }
 
-  /** Closes the tabs of this project that [request] names. `false`: a pre-close check kept a tab. */
+  /** The common body of [close] and [closeBlocking]. `false`: a pre-close check kept a tab. */
   @RequiresEdt
-  private fun closeInEdt(request: EditorCloseRequest): Boolean {
-    val requested = when (request) {
-      is EditorCloseRequest.File -> {
-        closeFile(file = request.file, moveFocus = request.moveFocus, closeAllCopies = true)
-        return true
+  private fun closeRequestInEdt(request: EditorCloseRequest): Boolean {
+    if (!ClientId.isCurrentlyUnderLocalId && request !is EditorCloseRequest.All) {
+      // a remote client has no tab UI here
+      val files = when (request) {
+        is EditorCloseRequest.File -> listOf(request.file)
+        is EditorCloseRequest.Composites -> request.composites.mapTo(LinkedHashSet()) { it.file }
+        is EditorCloseRequest.All -> emptyList()
       }
-      is EditorCloseRequest.All -> {
-        if (request.purpose == EditorClosePurpose.PROJECT_CLOSED) {
-          closeAllFiles(repaint = false)
-        }
-        else {
-          closeOpenedEditors()
-        }
-        return true
+      for (file in files) {
+        clientFileEditorManager?.closeFile(file = file, closeAllCopies = false)
       }
-      is EditorCloseRequest.Composites -> request.composites
-    }
-
-    val tabs = requested.filter { it.project === project }.flatMap { composite ->
-      windows.filter { it.findTabByComposite(composite) != null }.map { composite to it }
-    }
-    if (tabs.isEmpty()) {
       return true
     }
-    val shown = tabs.mapTo(LinkedHashSet()) { it.first }.toList()
-    val closable = (if (request.purpose == EditorClosePurpose.USER) EditorWindow.closableTabs(shown) else shown).toHashSet()
-    if (closable.isEmpty()) {
-      return false
+
+    val workspaceManager = treeWorkspaceManager()
+    val closed = if (workspaceManager != null) {
+      workspaceManager.closeTabsOf(project, request)
     }
-    // the check ran here, so a window runs it no more
-    val windowPurpose = if (request.purpose == EditorClosePurpose.USER) EditorClosePurpose.PROGRAM else request.purpose
-    val compositesByWindow = tabs.filter { it.first in closable }.groupBy(keySelector = { it.second }, valueTransform = { it.first })
-    for ((window, composites) in compositesByWindow) {
-      window.closeTabs(composites, windowPurpose, transferFocus = request.moveFocus)
+    else {
+      editorTree.closeTabsOf(project, request)
     }
-    return closable.size == shown.size
+    if (closed && request is EditorCloseRequest.File) {
+      for (manager in allClientFileEditorManagers) {
+        manager.closeFile(file = request.file, closeAllCopies = true)
+      }
+    }
+    return closed
   }
 
   override suspend fun closeEditorTabs(file: VirtualFile) {
-    close(EditorCloseRequest.File(file, EditorClosePurpose.PROGRAM))
+    close(EditorCloseRequest.File(file, EditorClosePurpose.PROGRAM, moveFocus = true))
   }
 
   /** Opens the tab of [request] in the window of its place, or in the window of the default open mode. No wait. */

@@ -1795,7 +1795,7 @@ public final class DiffUtil {
     List<EditorComposite> composites = editorWindow.getAllComposites();
     if (composites.size() != 1) return;
 
-    Project project = editorWindow.getManager().getProject();
+    Project project = composites.getFirst().project;
     VirtualFile file = composites.getFirst().getFile();
 
     if (DiffEditorTabFilesManager.getInstance(project).isDiffOpenedInWindow(file)) {

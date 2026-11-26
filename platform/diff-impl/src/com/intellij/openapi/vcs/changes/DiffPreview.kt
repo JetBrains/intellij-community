@@ -5,6 +5,8 @@ import com.intellij.diff.editor.DiffEditorTabFilesUtil
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
+import com.intellij.openapi.fileEditor.workspace.EditorClosePurpose
+import com.intellij.openapi.fileEditor.workspace.EditorCloseRequest
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
 
@@ -37,7 +39,7 @@ interface DiffPreview {
       DiffEditorTabFilesUtil.setForceOpeningsInNewWindow(previewFile, null)
       val editorManager: FileEditorManager = FileEditorManager.getInstance(project)
       when (editorManager) {
-        is FileEditorManagerImpl -> editorManager.closeFile(previewFile, closeAllCopies = true, moveFocus = true)
+        is FileEditorManagerImpl -> editorManager.closeBlocking(EditorCloseRequest.File(previewFile, EditorClosePurpose.PROGRAM, moveFocus = true))
         else -> editorManager.closeFile(previewFile)
       }
     }

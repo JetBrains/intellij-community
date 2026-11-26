@@ -145,7 +145,7 @@ internal class WorkspaceFileEditorManagerTest {
   fun `the close of composites closes each tab in its window`(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
     val byComposites = LightVirtualFile("composites.txt")
     val tabs = openInTwoWindows(byComposites)
-    assertThat(manager.closeBlocking(EditorCloseRequest.Composites(listOf(tabs[0].first), EditorClosePurpose.PROGRAM))).isTrue()
+    assertThat(manager.closeBlocking(EditorCloseRequest.Composites(listOf(tabs[0].first), EditorClosePurpose.PROGRAM, moveFocus = true))).isTrue()
     assertThat(tabs[0].second.isFileOpen(byComposites)).isFalse()
     assertThat(tabs[1].second.getComposite(byComposites)).isSameAs(tabs[1].first)
 
@@ -153,7 +153,7 @@ internal class WorkspaceFileEditorManagerTest {
       override fun canCloseFile(file: VirtualFile): Boolean = false
     }, disposable)
     val kept = tabs[1]
-    assertThat(manager.closeBlocking(EditorCloseRequest.Composites(listOf(kept.first), EditorClosePurpose.USER))).isFalse()
+    assertThat(manager.closeBlocking(EditorCloseRequest.Composites(listOf(kept.first), EditorClosePurpose.USER, moveFocus = true))).isFalse()
     assertThat(kept.second.getComposite(byComposites)).isSameAs(kept.first)
   }
 

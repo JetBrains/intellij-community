@@ -5,23 +5,23 @@ import com.intellij.openapi.fileEditor.impl.EditorComposite
 import com.intellij.openapi.vfs.VirtualFile
 import org.jetbrains.annotations.ApiStatus
 
-/** The tabs to close and the purpose of the close. */
+/** The tabs of one project to close, and the purpose of the close. */
 @ApiStatus.Internal
 sealed interface EditorCloseRequest {
   val purpose: EditorClosePurpose
 
-  /** Each tab of each composite. The close keeps an empty window for the refill. */
+  /** Each tab of each composite, in each window. The close removes an empty window. */
   class Composites(
     val composites: Collection<EditorComposite>,
     override val purpose: EditorClosePurpose,
-    val moveFocus: Boolean = true,
+    val moveFocus: Boolean,
   ) : EditorCloseRequest
 
-  /** Each tab of [file]. The close keeps an empty window for the refill. */
+  /** Each tab of [file], in each window. The close keeps an empty window for the refill. */
   class File(
     val file: VirtualFile,
     override val purpose: EditorClosePurpose,
-    val moveFocus: Boolean = true,
+    val moveFocus: Boolean,
   ) : EditorCloseRequest
 
   /** Each tab. */

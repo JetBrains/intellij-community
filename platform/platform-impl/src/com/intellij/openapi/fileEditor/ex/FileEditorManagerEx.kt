@@ -24,7 +24,6 @@ import com.intellij.openapi.fileEditor.impl.launchEditorOpenFuture
 import com.intellij.openapi.fileEditor.impl.selectPreferredTextEditor
 import com.intellij.openapi.fileEditor.impl.text.AsyncEditorLoader
 import com.intellij.openapi.fileEditor.impl.text.AsyncEditorLoader.Companion.performWhenLoaded
-import com.intellij.openapi.fileEditor.workspace.EditorCloseRequest
 import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
 import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
 import com.intellij.openapi.fileEditor.workspace.ProjectFileEditorManager
@@ -100,21 +99,6 @@ abstract class FileEditorManagerEx : FileEditorManager(), ProjectFileEditorManag
    */
   abstract fun closeFileWithChecks(file: VirtualFile, window: EditorWindow): Boolean
 
-  /**
-   * Close editors opened in particular windows after running pre-close checks.
-   * @return true if all requested editors were closed; false otherwise
-   */
-  @Internal
-  @RequiresEdt
-  open fun closeFilesWithChecks(filesWithWindows: List<Pair<EditorComposite, EditorWindow>>): Boolean {
-    for (fileWithWindow in filesWithWindows) {
-      if (!closeFileWithChecks(fileWithWindow.first.file, fileWithWindow.second)) {
-        return false
-      }
-    }
-    return true
-  }
-
   abstract fun unsplitAllWindow()
 
   abstract val windowSplitCount: Int
@@ -162,21 +146,6 @@ abstract class FileEditorManagerEx : FileEditorManager(), ProjectFileEditorManag
    */
   open fun closeOpenedEditors() {
     closeAllFiles()
-  }
-
-  /** Closes the tabs of this project that [request] names. `false`: a pre-close check kept a tab. */
-  @Internal
-  override suspend fun close(request: EditorCloseRequest): Boolean {
-    return withContext(Dispatchers.EDT) {
-      when (request) {
-        is EditorCloseRequest.Composites -> for (composite in request.composites) {
-          closeFile(composite.file)
-        }
-        is EditorCloseRequest.File -> closeFile(request.file)
-        is EditorCloseRequest.All -> closeOpenedEditors()
-      }
-      true
-    }
   }
 
   /** A manager with no [EditorComposite] gives an empty list. */

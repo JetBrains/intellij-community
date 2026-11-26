@@ -125,7 +125,7 @@ internal class WorkspaceFileEditorManagerTwoProjectTest {
 
     val memberComposites = setup.memberManager.windows.flatMap { it.allComposites }
     assertThat(memberComposites).isNotEmpty()
-    setup.memberManager.closeBlocking(EditorCloseRequest.Composites(memberComposites, EditorClosePurpose.PROJECT_CLOSED))
+    setup.memberManager.closeBlocking(EditorCloseRequest.Composites(memberComposites, EditorClosePurpose.PROJECT_CLOSED, moveFocus = true))
     assertThat(setup.memberManager.hasOpenedFile()).isFalse()
     assertThat(setup.hostManager.getComposite(a)).isNotNull()
 

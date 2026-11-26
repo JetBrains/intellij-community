@@ -32,6 +32,7 @@ import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
 import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
 import com.intellij.openapi.fileEditor.workspace.EditorTabPlace
 import com.intellij.openapi.fileEditor.workspace.EditorTabPreview
+import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
 import com.intellij.openapi.fileTypes.FileType
 import com.intellij.openapi.fileTypes.FileTypeManager
 import com.intellij.openapi.fileTypes.INativeFileType
@@ -545,7 +546,7 @@ private suspend fun openFile(
     editorComposite?.coroutineScope?.ensureActive()
     if (rightSplitBatch != null && requestsRightSplit) {
       rightSplitBatch.window = withContext(Dispatchers.EDT) {
-        fileEditorManager.windows.firstOrNull { it.getComposite(file) === composite }
+        editorComposite?.let { WorkspaceFileEditorManager.getInstance(project).windowOf(it) }
       }
     }
 
