@@ -4,16 +4,12 @@ package com.intellij.terminal.backend.persistentSessions
 import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.openapi.diagnostic.debug
 import com.intellij.openapi.diagnostic.logger
-import com.intellij.platform.eel.EelOsFamily
 import com.intellij.platform.eel.path.EelPath
 import com.intellij.platform.eel.provider.LocalEelDescriptor
 import com.intellij.terminal.emulator.CellPixelSize
-import com.intellij.terminal.emulator.TerminalEmulator
 import com.intellij.terminal.emulator.TerminalGridGeometry
 import com.intellij.terminal.emulator.TerminalSize
-import com.intellij.terminal.emulator.createTerminalEmulator
 import com.intellij.util.TimeoutUtil
-import fleet.rpc.core.Blob
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
@@ -60,7 +56,7 @@ internal class TerminalPersistentSession private constructor(
   /** The session reads, writes, resizes and ends the process only through it. */
   private val connector: TerminalEelProcessConnector,
   /** Guarded by [mutex]. The session closes it at the exit of the process. */
-  private val mirror: TerminalEmulator,
+  private val mirror: TerminalMirrorEmulatorHolder,
   /** The read loop and the input forwarders run in this scope. */
   private val coroutineScope: CoroutineScope,
   /** Called once at the exit of the process. */
@@ -155,11 +151,11 @@ internal class TerminalPersistentSession private constructor(
    */
   private suspend fun FlowCollector<TerminalPersistentSessionOutputEvent>.emitSnapshot(attach: Attach): Boolean {
     // The cut can wait for the next output. A new attach or the exit can end this attach before it.
-    val snapshot = select<ByteArray?> {
+    val snapshot = select<TerminalPersistentSessionOutputEvent.Snapshot?> {
       attach.snapshot.onReceive { it }
       attach.end.onAwait { null }
     } ?: return false
-    emit(TerminalPersistentSessionOutputEvent.Snapshot(Blob(snapshot)))
+    emit(snapshot)
     return true
   }
 
@@ -227,13 +223,8 @@ internal class TerminalPersistentSession private constructor(
 
   /** Call under [mutex]. Returns false when the mirror is inside an unfinished sequence that is too long for a snapshot. */
   private fun tryCut(attach: Attach): Boolean {
-    val snapshot = try {
-      mirror.encodeSnapshot()
-    }
-    catch (_: IllegalStateException) {
-      return false
-    }
-    LOG.debug { "The persistent session $id took a snapshot of ${snapshot.size} bytes" }
+    val snapshot = mirror.cut() ?: return false
+    LOG.debug { "The persistent session $id took a snapshot of ${snapshot.bytes.bytes.size} bytes" }
     attach.isCut = true
     attach.snapshot.trySend(snapshot)
     return true
@@ -241,11 +232,8 @@ internal class TerminalPersistentSession private constructor(
 
   /** Call under [mutex]. */
   private fun resizeMirror(geometry: TerminalGridGeometryDto) {
-    val emulatorGeometry = geometry.toEmulatorGeometry()
-    // A resize to the same grid ends a synchronized-output block.
-    if (emulatorGeometry.gridSize != mirror.size) {
+    if (mirror.resize(geometry.toEmulatorGeometry())) {
       LOG.debug { "The mirror of the persistent session $id gets the size ${geometry.gridSize}" }
-      mirror.resize(emulatorGeometry)
     }
     mirrorGeometry = geometry
   }
@@ -277,9 +265,7 @@ internal class TerminalPersistentSession private constructor(
         if (isResized) resizePty()
       }
       TerminalPersistentSessionInputEvent.ClearBuffer -> mutex.withLock {
-        // As on the client: the alternate screen has no history, and a clear would remove the screen of the program.
-        if (!isClosed && !mirror.usingAlternateScreen) {
-          mirror.write(CLEAR_BUFFER_SEQUENCE)
+        if (!isClosed && mirror.clearBuffer()) {
           LOG.debug { "The persistent session $id cleared the history of its mirror" }
         }
       }
@@ -351,7 +337,7 @@ internal class TerminalPersistentSession private constructor(
   /** One collection of [outputFlow]. */
   private class Attach {
     /** The state of the mirror at the cut. The flow takes it from the channel, so the attach does not keep the bytes. */
-    val snapshot = Channel<ByteArray>(1)
+    val snapshot = Channel<TerminalPersistentSessionOutputEvent.Snapshot>(1)
 
     /** True after a successful cut. Guarded by the mutex of the session. */
     var isCut: Boolean = false
@@ -399,7 +385,7 @@ internal class TerminalPersistentSession private constructor(
       coroutineScope: CoroutineScope,
       onTerminated: (TerminalPersistentSession) -> Unit,
     ): TerminalPersistentSession {
-      val mirror = createTerminalEmulator(options.geometry.toEmulatorGeometry(), options.maxScrollbackBytes)
+      val mirror = TerminalMirrorEmulatorHolder(options.geometry.toEmulatorGeometry(), options.maxScrollbackBytes)
       val startNano = System.nanoTime()
       val connector = try {
         startTerminalProcess(options)
@@ -412,15 +398,6 @@ internal class TerminalPersistentSession private constructor(
       LOG.info("Started the process ${connector.processInfo.processId} of the persistent session $id in $startMillis ms " +
                "from ${options.toLogString(envDiff = !LOG.isDebugEnabled)}")
       return TerminalPersistentSession(id, options, connector, mirror, coroutineScope, onTerminated)
-    }
-
-    private fun createTerminalEmulator(geometry: TerminalGridGeometry, maxScrollbackBytes: Int): TerminalEmulator {
-      // The process starts through the local Eel. On Windows, its PTY is ConPTY.
-      val isWinConPty = LocalEelDescriptor.osFamily == EelOsFamily.Windows
-      val emulator = createTerminalEmulator(geometry, maxScrollbackBytes, MAX_CONTINUATION_BYTES)
-      // Do not set `TerminalEmulator.listener`. Only the emulator of the client replies to the queries of the program.
-      emulator.setResizePullScrollback(!isWinConPty)
-      return emulator
     }
 
     private suspend fun startTerminalProcess(options: TerminalPersistentSessionStartOptions): TerminalEelProcessConnector {
@@ -442,9 +419,3 @@ private val LOG = logger<TerminalPersistentSession>()
 private const val OUTPUT_CAPACITY: Int = 16
 
 private val LAGGING_CLIENT_TIMEOUT: Duration = 3.seconds
-
-/** A Kitty graphics chunk is up to about 4 KiB, so a cut inside a longer sequence is rare. */
-private const val MAX_CONTINUATION_BYTES: Int = 1024 * 1024
-
-/** The sequence of `GhosttyTerminalEmulatorHolder.clearBuffer` on the client: ED2 and the E3 extension, without the cursor-home. */
-private val CLEAR_BUFFER_SEQUENCE: ByteArray = "\u001B[2J\u001B[3J".encodeToByteArray()
