@@ -2,6 +2,8 @@
 package git4idea.repo
 
 import com.intellij.openapi.vfs.VfsUtil
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.common.waitUntil
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.vcs.test.updateChangeListManager
 import com.intellij.vfs.AsyncVfsEventsPostProcessorImpl
@@ -10,10 +12,13 @@ import git4idea.test.assertChanges
 import git4idea.test.assertNoChanges
 import git4idea.test.git
 import git4idea.test.gitPlatformContextFixture
+import git4idea.test.registerRepo
 import git4idea.test.tac
+import git4idea.workingTrees.ensureWorkingTreesUpToDateForTests
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Checks how [GitRepositoryUpdater] handles the changes that a Git command outside the IDE makes in the `.git` directory.
@@ -97,6 +102,51 @@ class GitRepositoryUpdaterTest {
     assertChanges { added("second.txt") }
   }
 
+  @ParameterizedTest(name = "reftable: {0}")
+  @ValueSource(booleans = [false, true])
+  fun `test soft reset on a detached HEAD of a linked worktree shows the staged changes`(usingReftable: Boolean): Unit = with(context) {
+    initRepositoryWithRefFormat(usingReftable)
+    val firstCommit = tac("first.txt")
+    tac("second.txt")
+    git("worktree add --detach $LINKED_WORKTREE")
+    val worktreeRepo = registerRepo(project, projectNioRoot.resolve(LINKED_WORKTREE))
+    processChangesOutsideIde()
+    updateChangeListManager()
+    assertNoChanges()
+
+    git("reset --soft HEAD~1")
+    processChangesOutsideIde()
+
+    assertThat(worktreeRepo.currentRevision).describedAs("The repository state of the linked worktree has the new HEAD")
+      .isEqualTo(firstCommit)
+    assertChanges { added("second.txt") }
+  }
+
+  @ParameterizedTest(name = "reftable: {0}")
+  @ValueSource(booleans = [false, true])
+  fun `test soft reset on a detached linked worktree updates the holder`(usingReftable: Boolean): Unit = with(context) {
+    initRepositoryWithRefFormat(usingReftable)
+    val firstCommit = tac("first.txt")
+    val secondCommit = tac("second.txt")
+    git("worktree add --detach $LINKED_WORKTREE")
+    val worktreeRepo = registerRepo(project, projectNioRoot.resolve(LINKED_WORKTREE))
+    processChangesOutsideIde()
+    updateChangeListManager()
+    worktreeRepo.ensureWorkingTreesUpToDateForTests()
+    assertThat(worktreeRepo.currentBranch).isNull()
+    assertThat(worktreeRepo.workingTreeHolder.getWorkingTrees().single { it.isCurrent }.headHash).isEqualTo(secondCommit)
+
+    git("reset --soft HEAD~1")
+    processChangesOutsideIde()
+
+    assertThat(worktreeRepo.currentRevision).isEqualTo(firstCommit)
+    timeoutRunBlocking {
+      waitUntil("The linked worktree holder has the new HEAD: $firstCommit", timeout = 5.seconds) {
+        worktreeRepo.workingTreeHolder.getWorkingTrees().single { it.isCurrent }.headHash == firstCommit
+      }
+    }
+  }
+
   /**
    * Sends the VFS events of the Git commands outside the IDE, and waits for their listeners and for the local changes.
    * It does not mark the local changes dirty.
@@ -107,5 +157,12 @@ class GitRepositoryUpdaterTest {
     VfsUtil.markDirtyAndRefresh(false, true, true, gitDirOf?.repositoryFiles?.worktreeGitDir ?: projectRoot)
     AsyncVfsEventsPostProcessorImpl.waitEventsProcessed()
     changeListManager.waitUntilRefreshed()
+  }
+
+  private companion object {
+    /**
+     * The directory of the linked worktree in the project root.
+     */
+    const val LINKED_WORKTREE = "wt"
   }
 }

@@ -70,6 +70,7 @@ internal class GitRepositoryUpdater(
     var externallyCommitted = false
     var tagChanged = false
     var reftableChanged = false
+    var worktreeReftableChanged = false
     var gitignoreChanged = false
     var worktreesChanged = false
 
@@ -126,6 +127,10 @@ internal class GitRepositoryUpdater(
             reftableChanged = true
             ContainerUtil.addIfNotNull(toReloadVfs, reftableDir)
           }
+          repositoryFiles.isWorktreeReftableFile(filePath) -> {
+            worktreeReftableChanged = true
+            worktreesChanged = true
+          }
           repositoryFiles.isExclude(filePath) -> {
             // TODO watch file stored in `core.excludesfile`
             gitignoreChanged = true
@@ -146,12 +151,12 @@ internal class GitRepositoryUpdater(
       VfsUtilCore.processFilesRecursively(dir, CommonProcessors.alwaysTrue())
     }
 
-    if (headChanged || configChanged || branchFileChanged || packedRefsChanged || reftableChanged ||
+    if (headChanged || configChanged || branchFileChanged || packedRefsChanged || reftableChanged || worktreeReftableChanged ||
         rebaseFileChanged || mergeFileChanged) {
       repository.update()
     }
     // A reftable keeps HEAD and the branches, so no file of HEAD or of the current branch changes.
-    val headMovedInReftable = if (reftableChanged) {
+    val headMovedInReftable = if (reftableChanged || worktreeReftableChanged) {
       val currentInfo = HeadInfo(repository.info)
       currentInfo != lastReftableInfo.getAndSet(currentInfo)
     }

@@ -1,4 +1,4 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package git4idea.repo;
 
 import com.intellij.openapi.diagnostic.Logger;
@@ -84,6 +84,7 @@ public final class GitRepositoryFiles {
   private final @NonNls String myRebaseMergePath;
   private final @NonNls String myPackedRefsPath;
   private final @NonNls String myReftablePath;
+  private final @NonNls String myWorktreeReftablePath;
   private final @NonNls String myRefsHeadsDirPath;
   private final @NonNls String myRefsRemotesDirPath;
   private final @NonNls String myRefsTagsPath;
@@ -126,6 +127,7 @@ public final class GitRepositoryFiles {
     myWorktreesDirPath = mainPath + slash(WORKTREES_DIR);
 
     String worktreePath = myWorktreeDir.getPath();
+    myWorktreeReftablePath = worktreePath + slash(REFTABLE);
     myHeadFilePath = worktreePath + slash(HEAD);
     myIndexFilePath = worktreePath + slash(INDEX);
     myMergeHeadPath = worktreePath + slash(MERGE_HEAD);
@@ -396,6 +398,14 @@ public final class GitRepositoryFiles {
    */
   public boolean isReftableFile(@NotNull String path) {
     return path.startsWith(myReftablePath);
+  }
+
+  /**
+   * {@code .git/worktrees/<name>/reftable/*} of a linked worktree. It keeps the refs of this worktree only, such as HEAD.
+   * In other repositories, it is the same directory as in {@link #isReftableFile}.
+   */
+  boolean isWorktreeReftableFile(@NotNull String path) {
+    return path.startsWith(myWorktreeReftablePath);
   }
 
   /**
