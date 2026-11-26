@@ -40,6 +40,9 @@
   <extensions defaultExtensionNs="com.intellij">
     <notificationGroup id="GitLab Notifications" displayType="STICKY_BALLOON"
                        bundle="messages.GitLabBundle" key="notification.group.gitlab"/>
+    <applicationService serviceImplementation="org.jetbrains.plugins.gitlab.authentication.accounts.GitLabPersistentAccounts"/>
+    <rdct.remoteSettingProvider
+      implementation="org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccountsRemoteSettingInfoProvider"/>
     <applicationService serviceInterface="org.jetbrains.plugins.gitlab.api.GitLabApiManager"
                         serviceImplementation="org.jetbrains.plugins.gitlab.api.GitLabApiManagerImpl"/>
     <applicationService serviceInterface="org.jetbrains.plugins.gitlab.GitLabServersManager"
