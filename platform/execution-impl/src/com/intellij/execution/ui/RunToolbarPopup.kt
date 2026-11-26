@@ -41,6 +41,7 @@ import com.intellij.openapi.actionSystem.ActionPlaces
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
+import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.actionSystem.CustomizedDataContext
 import com.intellij.openapi.actionSystem.DataContext
 import com.intellij.openapi.actionSystem.DataKey
@@ -75,6 +76,7 @@ import com.intellij.openapi.ui.popup.util.PopupUtil
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.NlsActions
 import com.intellij.openapi.util.NlsContexts
+import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.openapi.vfs.VirtualFile
@@ -111,6 +113,7 @@ import java.awt.FontMetrics
 import java.awt.Point
 import java.util.WeakHashMap
 import java.util.concurrent.locks.ReentrantReadWriteLock
+import java.util.function.BiFunction
 import java.util.function.Predicate
 import javax.swing.GroupLayout
 import javax.swing.JComponent
@@ -125,7 +128,7 @@ import kotlin.math.max
 private const val RUN: String = DefaultRunExecutor.EXECUTOR_ID
 private const val DEBUG: String = ToolWindowId.DEBUG
 
-private val recentLimit: Int
+internal val recentLimit: Int
   get() = AdvancedSettings.getInt("max.recent.run.configurations")
 
 @ApiStatus.Internal
@@ -137,18 +140,31 @@ internal val RUN_CONFIGURATION_ID: Key<String> = Key.create("sub.popup.run.confi
 
 private val NEEDS_RUN_CONFIG_NAME_TRIMMING: Key<Boolean> = Key.create("sub.popup.run.configuration.need.trimming")
 
-private const val TAG_PINNED = "pinned"
-private const val TAG_RECENT = "recent"
+/** The grey text of a popup row, right after its name: the project of a configuration, the count of a project directory. */
+@ApiStatus.Internal
+@JvmField
+val ROW_GREY_TEXT: Key<@NlsSafe String> = Key.create("run.popup.row.grey.text")
+
+/** The project of a project directory of the popup. The rows of its sub-popup get this project. */
+internal val ROW_DIRECTORY_PROJECT: Key<Project> = Key.create("run.popup.row.directory.project")
+
+internal const val TAG_PINNED = "pinned"
+internal const val TAG_RECENT = "recent"
 private const val TAG_REGULAR_HIDE = "regular-hide" // hidden behind the "All configurations" toggle
-private const val TAG_REGULAR_SHOW = "regular-show" // shown regularly
+internal const val TAG_REGULAR_SHOW = "regular-show" // shown regularly
 private const val TAG_REGULAR_DUPE = "regular-dupe" // shown regularly until search (pinned/recent duplicate)
-private const val TAG_HIDDEN = "hidden"             // hidden until search
+internal const val TAG_HIDDEN = "hidden"             // hidden until search
 
 internal class RunConfigurationsActionGroup : ActionGroup(), ActionRemoteBehaviorSpecification.BackendOnly {
   override fun getChildren(e: AnActionEvent?): Array<AnAction> {
     val project = e?.project ?: return emptyArray()
     val selectedFile = e.getData(PlatformDataKeys.LAST_ACTIVE_FILE_EDITOR)?.file
-    return createRunConfigurationsActionGroup(project, selectedFile).toTypedArray()
+    val runProjects = FrameRunConfigurations.runProjectsOf(project)
+    if (runProjects.size > 1) {
+      val activeProject = project.takeIf { it in runProjects } ?: runProjects.first()
+      return createFrameRunConfigurationsActionGroup(runProjects, activeProject, selectedFile).toTypedArray()
+    }
+    return createRunConfigurationsActionGroup(runProjects.singleOrNull() ?: project, selectedFile).toTypedArray()
   }
 }
 
@@ -347,29 +363,52 @@ internal class RunConfigurationsActionGroupPopup(actionGroup: ActionGroup,
     ActionPopupOptions.create(false, false, true, false, 30, false, null), disposeCallback) {
 
   private val pinnedSize: Int
+
+  /** The pinned rows of one project are one block. A drag moves a row only inside its block. */
+  private val pinnedBlocks: List<PinnedBlock>
+
+  /**
+   * Tells if the popup shows the rows of several run projects.
+   * A project directory then has folders and rows with sub-popups of their own, and each of them is a [ChildListPopup].
+   */
+  private val hasSeveralRunProjects: Boolean
   private val serviceState: RunConfigurationStartHistory
   internal var maxWidth: Int = JBUI.scale(MAXIMAL_POPUP_WIDTH)
+
+  /**
+   * Gives the sub-step of a row its configuration and the project of that configuration, and the sub-step of a project
+   * directory its project. A frame with several run projects shows rows of other projects than the project of the popup.
+   */
+  private val subStepContextAdjuster = BiFunction<DataContext, AnAction, DataContext> { context, action ->
+    val configuration = (action as? SelectConfigAction)?.configuration
+                        ?: action.templatePresentation.getClientProperty(RUN_CONFIGURATION_ID)?.let { configId ->
+                          RunManager.getInstance(project).allSettings.find { it.uniqueID == configId }
+                        }
+    val rowProject = configuration?.let { FrameRunConfigurations.projectOf(it, project) }
+                     ?: action.templatePresentation.getClientProperty(ROW_DIRECTORY_PROJECT)?.takeIf { !it.isDisposed }
+    if (configuration == null && rowProject == null) {
+      return@BiFunction context
+    }
+    CustomizedDataContext.withSnapshot(context) { sink ->
+      if (configuration != null) {
+        sink[RUN_CONFIGURATION_KEY] = configuration
+      }
+      if (rowProject != null && rowProject !== CommonDataKeys.PROJECT.getData(context)) {
+        sink[CommonDataKeys.PROJECT] = rowProject
+      }
+    }
+  }
 
   init {
     serviceState = RunConfigurationStartHistory.getInstance(project)
     list.setExpandableItemsEnabled(false)
-    (myStep as ActionPopupStep).setSubStepContextAdjuster { context, action ->
-      val configuration = when {
-        action is SelectConfigAction -> action.configuration
-        else -> {
-          action.templatePresentation.getClientProperty(RUN_CONFIGURATION_ID)?.let { configId ->
-            RunManager.getInstance(project).allSettings.find { it.uniqueID == configId }
-          } ?: return@setSubStepContextAdjuster context
-        }
-      }
-      CustomizedDataContext.withSnapshot(context) { sink ->
-        sink[RUN_CONFIGURATION_KEY] = configuration
-      }
-    }
-    pinnedSize = (myStep as ActionPopupStep).values.asSequence()
+    (myStep as ActionPopupStep).setSubStepContextAdjuster(subStepContextAdjuster)
+    val pinnedItems = (myStep as ActionPopupStep).values.asSequence()
       .filter { it.action !is Separator }
       .takeWhile { it.getClientProperty(ActionUtil.SEARCH_TAG) == TAG_PINNED }
-      .count()
+      .toList()
+    pinnedSize = pinnedItems.size
+    pinnedBlocks = pinnedBlocksOf(pinnedItems)
     if (pinnedSize != 0) {
       val dndManager = DnDManager.getInstance()
       dndManager.registerSource(MyDnDSource(), list, this)
@@ -377,7 +416,7 @@ internal class RunConfigurationsActionGroupPopup(actionGroup: ActionGroup,
     }
     listModel.syncModel()
 
-    project.messageBus.connect(this).subscribe(VOID_EXECUTION_TOPIC, Runnable {
+    val updateOnExecution = Runnable {
       ApplicationManager.getApplication().invokeLater {
         if (list.isShowing) {
           (myStep as ActionPopupStep).updateStepItems(list)
@@ -388,7 +427,41 @@ internal class RunConfigurationsActionGroupPopup(actionGroup: ActionGroup,
           }
         }
       }
-    })
+    }
+    val runProjects = FrameRunConfigurations.runProjectsOf(project)
+    hasSeveralRunProjects = runProjects.size > 1
+    // the popup of a frame with several run projects shows the configurations of each of them
+    for (runProject in (runProjects + project).distinct()) {
+      runProject.messageBus.connect(this).subscribe(VOID_EXECUTION_TOPIC, updateOnExecution)
+    }
+  }
+
+  private class PinnedBlock(val project: Project, val first: Int, val size: Int) {
+    operator fun contains(index: Int): Boolean = index >= first && index < first + size
+  }
+
+  private fun pinnedBlocksOf(pinnedItems: List<PopupFactoryImpl.ActionItem>): List<PinnedBlock> {
+    val blocks = ArrayList<PinnedBlock>()
+    var first = 0
+    while (first < pinnedItems.size) {
+      val blockProject = projectOfRow(pinnedItems[first])
+      var end = first + 1
+      while (end < pinnedItems.size && projectOfRow(pinnedItems[end]) === blockProject) {
+        end++
+      }
+      blocks.add(PinnedBlock(blockProject, first, end - first))
+      first = end
+    }
+    return blocks
+  }
+
+  private fun projectOfRow(item: PopupFactoryImpl.ActionItem): Project {
+    return (item.action as? SelectConfigAction)?.configuration?.let { FrameRunConfigurations.projectOf(it, project) } ?: project
+  }
+
+  private fun configurationOfRow(item: PopupFactoryImpl.ActionItem): RunnerAndConfigurationSettings? {
+    return (item.action as? SelectConfigAction)?.configuration
+           ?: item.getClientProperty(RUN_CONFIGURATION_ID)?.let { RunManagerImpl.getInstanceImpl(project).getConfigurationById(it) }
   }
 
   override fun createContentPanel(
@@ -400,6 +473,12 @@ internal class RunConfigurationsActionGroupPopup(actionGroup: ActionGroup,
   }
 
   override fun createPopup(parent: WizardPopup?, step: PopupStep<*>?, parentValue: Any?): WizardPopup {
+    return createChildPopup(parent, step, parentValue)
+  }
+
+  private fun createChildPopup(parent: WizardPopup?, step: PopupStep<*>?, parentValue: Any?): WizardPopup {
+    // a row of a project directory or of a folder has a sub-step of its own, which needs the configuration of the row
+    (step as? ActionPopupStep)?.setSubStepContextAdjuster(subStepContextAdjuster)
     val popup = ChildListPopup(parent, step, parentValue)
     popup.minimumSize = JBDimension(MINIMAL_POPUP_WIDTH, 0)
     return popup
@@ -464,6 +543,17 @@ internal class RunConfigurationsActionGroupPopup(actionGroup: ActionGroup,
     override fun getListElementRenderer(): ListCellRenderer<*> {
       return MyListElementRenderer()
     }
+
+    override fun createPopup(parent: WizardPopup?, step: PopupStep<*>?, parentValue: Any?): WizardPopup {
+      return if (hasSeveralRunProjects) createChildPopup(parent, step, parentValue) else super.createPopup(parent, step, parentValue)
+    }
+
+    override fun shouldBeShowing(value: Any?): Boolean {
+      if (!super.shouldBeShowing(value)) return false
+      // the sub-popup of a project directory has the flat copies of the rows of its folders, which only a search shows
+      val tag = (value as? PopupFactoryImpl.ActionItem)?.getClientProperty(ActionUtil.SEARCH_TAG)
+      return tag != TAG_HIDDEN || mySpeedSearch.isHoldingFilter
+    }
   }
 
   private inner class ContentPanelWithMaxWidth(border: PopupBorder) : MyContentPanel(border) {
@@ -498,9 +588,10 @@ internal class RunConfigurationsActionGroupPopup(actionGroup: ActionGroup,
       isSelected: Boolean,
     ) {
       isReserveSpaceForExtraButtons = false // otherwise the name won't fit if the popup has the same width as the button
-      val secondaryText = value?.getClientProperty(RUN_CONFIGURATION_ID)
-        ?.let { RunManagerImpl.getInstanceImpl(project).getConfigurationById(it) }
-        ?.configuration?.secondaryLabel
+      val secondaryText = listOfNotNull(
+        value?.let { configurationOfRow(it) }?.configuration?.secondaryLabel,
+        value?.getClientProperty(ROW_GREY_TEXT),
+      ).joinToString("  ").ifEmpty { null }
       secondaryLabel.text = secondaryText
       secondaryLabel.isVisible = secondaryText != null
       mainPanelLayout.invalidateLayout(mainPanel) // clear the cached preferred size
@@ -584,7 +675,8 @@ internal class RunConfigurationsActionGroupPopup(actionGroup: ActionGroup,
       val from = (aEvent.attachedObject as? DraggedIndex)?.from
       if (from is Int) {
         val targetIndex: Int = list.locationToIndex(aEvent.point)
-        val possible: Boolean = (0 until pinnedSize + 1).contains(targetIndex)
+        val block = pinnedBlocks.firstOrNull { from in it }
+        val possible: Boolean = block != null && targetIndex >= block.first && targetIndex <= block.first + block.size
         list.setDropTargetIndex(if (possible && wouldActuallyMove(from, targetIndex)) targetIndex else -1)
         aEvent.isDropPossible = possible
       }
@@ -599,9 +691,10 @@ internal class RunConfigurationsActionGroupPopup(actionGroup: ActionGroup,
       val from = (aEvent.attachedObject as? DraggedIndex)?.from
       if (from is Int) {
         val targetIndex: Int = list.locationToIndex(aEvent.point)
-        if (wouldActuallyMove(from, targetIndex)) {
+        val block = pinnedBlocks.firstOrNull { from in it }
+        if (block != null && targetIndex >= block.first && targetIndex <= block.first + block.size && wouldActuallyMove(from, targetIndex)) {
           (step as ActionPopupStep).reorderItems(from, targetIndex, 0)
-          RunConfigurationStartHistory.getInstance(project).reorderItems(from, targetIndex)
+          RunConfigurationStartHistory.getInstance(block.project).reorderItems(from - block.first, targetIndex - block.first)
           listModel.syncModel()
         }
       }
@@ -672,7 +765,7 @@ open class AllRunConfigurationsToggle : DumbAwareToggleAction(), ActionRemoteBeh
   }
 }
 
-private fun createRunConfigurationWithInlines(project: Project,
+internal fun createRunConfigurationWithInlines(project: Project,
                                               conf: RunnerAndConfigurationSettings,
                                               runExecutor: Executor,
                                               debugExecutor: Executor?,
@@ -732,7 +825,7 @@ private fun createRunConfigurationWithInlines(project: Project,
   }
 }
 
-private fun createCurrentFileWithInlineActions(project: Project,
+internal fun createCurrentFileWithInlineActions(project: Project,
                                                selectedFile: VirtualFile?,
                                                runExecutor: Executor,
                                                debugExecutor: Executor?): AnAction {
@@ -836,13 +929,13 @@ internal class PinConfigurationAction(val conf: RunnerAndConfigurationSettings, 
     else ExecutionBundle.message("run.toolbar.widget.dropdown.pin.action.text")
 
   override fun update(e: AnActionEvent) {
-    val project = e.project ?: return
+    val project = FrameRunConfigurations.projectOf(conf, e.project ?: return)
     e.presentation.keepPopupOnPerform = KeepPopupOnPerform.IfPreferred
     e.presentation.text = getText(RunConfigurationStartHistory.getInstance(project).pinned().contains(conf.uniqueID))
   }
 
   override fun actionPerformed(e: AnActionEvent) {
-    val project = e.project ?: return
+    val project = FrameRunConfigurations.projectOf(conf, e.project ?: return)
     RunConfigurationStartHistory.getInstance(project).togglePin(conf)
   }
 }
@@ -853,12 +946,12 @@ internal class StopConfigurationInlineAction(val executor: Executor, val setting
   override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.BGT
 
   override fun actionPerformed(e: AnActionEvent) {
-    val project = e.project ?: return
+    val project = FrameRunConfigurations.projectOf(settings, e.project ?: return)
     getRunningDescriptor(project)?.let { ExecutionManagerImpl.stopProcess(it) }
   }
 
   override fun update(e: AnActionEvent) {
-    val project = e.project
+    val project = e.project?.let { FrameRunConfigurations.projectOf(settings, it) }
     val presentation = e.presentation
 
     if (project == null) {
@@ -946,7 +1039,14 @@ class RunConfigurationStartHistory(private val project: Project) : PersistentSta
   data class Element(
     @Attribute
     var setting: String? = "",
-  )
+  ) {
+    /**
+     * The time of the last start in milliseconds, or 0 for an entry of an older version.
+     * It orders the recent configurations of the projects of one frame. It is no part of the identity of the entry.
+     */
+    @Attribute
+    var startTime: Long = 0
+  }
 
   fun pinned(): Set<String> {
     return _state.pinned.asSequence().mapNotNull { it.setting }.toSet()
@@ -954,6 +1054,11 @@ class RunConfigurationStartHistory(private val project: Project) : PersistentSta
 
   fun history(): Set<String> {
     return _state.history.asSequence().mapNotNull { it.setting }.toSet()
+  }
+
+  /** The unique id and the start time of each entry of the history, the last start first, see [Element.startTime]. */
+  internal fun historyStartTimes(): List<Pair<String, Long>> {
+    return _state.history.mapNotNull { element -> element.setting?.let { it to element.startTime } }
   }
 
   fun togglePin(setting: RunnerAndConfigurationSettings) {
@@ -980,7 +1085,7 @@ class RunConfigurationStartHistory(private val project: Project) : PersistentSta
 
   fun register(setting: RunnerAndConfigurationSettings) {
     _state = State(_state.history.take(max(5, _state.pinned.size + recentLimit * 2)).toMutableList().apply {
-      add(0, Element(setting.uniqueID))
+      add(0, Element(setting.uniqueID).also { it.startTime = System.currentTimeMillis() })
     }.toMutableSet(), _state.pinned, _state.allConfigurationsExpanded)
     project.messageBus.syncPublisher(TOPIC).register(setting)
   }

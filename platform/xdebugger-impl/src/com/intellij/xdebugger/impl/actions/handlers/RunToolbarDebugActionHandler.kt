@@ -5,6 +5,7 @@ import com.intellij.execution.RunManager
 import com.intellij.execution.RunnerAndConfigurationSettings
 import com.intellij.execution.runToolbar.environment
 import com.intellij.execution.runToolbar.isProcessTerminating
+import com.intellij.execution.ui.FrameRunConfigurations
 import com.intellij.execution.ui.RunContentDescriptor
 import com.intellij.execution.ui.RunWidgetResumeManager
 import com.intellij.ide.lightEdit.LightEdit
@@ -84,8 +85,10 @@ internal class InlineXDebuggerResumeHandler(private val conf: RunnerAndConfigura
 
 internal open class XDebuggerResumeHandler : CurrentSessionXDebuggerResumeHandler() {
   override fun getSession(e: AnActionEvent): XDebugSessionImpl? {
-    val project = e.project ?: return null
-    val configuration = getConfiguration(project) ?: return null
+    val eventProject = e.project ?: return null
+    val configuration = getConfiguration(eventProject) ?: return null
+    // a row of the Run widget popup can show a configuration of another run project of the frame
+    val project = FrameRunConfigurations.projectOf(configuration, eventProject)
 
     return RunWidgetResumeManager.getInstance(project).getDebugDescriptor(configuration)?.let { debugDescr ->
       getAppropriateSession(debugDescr, project)
