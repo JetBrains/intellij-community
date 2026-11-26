@@ -175,8 +175,21 @@ public class LocalTerminalDirectRunner extends AbstractTerminalRunner<Process> {
                                                       @Nullable TermSize initialTermSize,
                                                       @NotNull Map<String, String> environment,
                                                       boolean envDiff) {
-    String info = command + " in " + workingDirectory + (isDirectory(workingDirectory) ? "" : " [no such directory]") +
-                  ", [" + initialTermSize + "]";
+    String directory = workingDirectory + (isDirectory(workingDirectory) ? "" : " [no such directory]");
+    return stringifyStartOptions(command, directory, initialTermSize, environment, envDiff);
+  }
+
+  /**
+   * Formats the start options of a process for a log, and masks the values of secret variables.
+   * With {@code envDiff}, the result has only the variables that differ from the environment of the IDE process.
+   */
+  @ApiStatus.Internal
+  public static @NotNull String stringifyStartOptions(@NotNull List<String> command,
+                                                      @NotNull String workingDirectory,
+                                                      @Nullable TermSize initialTermSize,
+                                                      @NotNull Map<String, String> environment,
+                                                      boolean envDiff) {
+    String info = command + " in " + workingDirectory + ", [" + initialTermSize + "]";
     if (envDiff) {
       return info + ", diff_envs=" + maskSecrets(getEnvironmentDiff(environment, System.getenv()));
     }

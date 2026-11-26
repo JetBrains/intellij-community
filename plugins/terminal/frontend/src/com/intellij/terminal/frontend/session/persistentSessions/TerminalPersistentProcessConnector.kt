@@ -2,6 +2,7 @@
 package com.intellij.terminal.frontend.session.persistentSessions
 
 import com.intellij.diagnostic.rethrowControlFlowException
+import com.intellij.openapi.diagnostic.debug
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.platform.eel.EelDescriptor
 import com.intellij.platform.project.ProjectId
@@ -24,6 +25,7 @@ import org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentSessi
 import org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentSessionInputEvent
 import org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentSessionOutputEvent
 import org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentSessionsManagerApi
+import org.jetbrains.plugins.terminal.persistentSessions.toLogString
 import org.jetbrains.plugins.terminal.session.impl.dto.TerminalGridGeometryDto
 import org.jetbrains.plugins.terminal.util.terminalApplicationScope
 import java.util.concurrent.atomic.AtomicBoolean
@@ -63,8 +65,10 @@ internal class TerminalPersistentProcessConnector(
   private val closeRequested = AtomicBoolean(false)
 
   override val output: Flow<TerminalProcessOutput> = flow {
-    while (!exited) {
+    while (true) {
       attach()
+      if (exited) break
+      LOG.info("The backend detached the client from the persistent session $id, because it took no output in time. Attaching again")
     }
   }
 
@@ -76,6 +80,7 @@ internal class TerminalPersistentProcessConnector(
       val api = TerminalPersistentSessionApi.getInstance()
       val remoteInput = api.getInputChannel(projectId, id)
       if (remoteInput == null) {
+        LOG.info("The backend has no persistent session $id")
         exited = true
         return@durable
       }
@@ -90,9 +95,11 @@ internal class TerminalPersistentProcessConnector(
         }
       }
       val attachGeometry = geometry
+      LOG.info("Attaching to the persistent session $id at ${attachGeometry.gridSize}")
       try {
         val remoteOutput = api.getOutputFlow(projectId, id, TerminalPersistentAttachOptions(attachGeometry))
         if (remoteOutput == null) {
+          LOG.info("The backend has no persistent session $id")
           exited = true
           return@durable
         }
@@ -100,12 +107,23 @@ internal class TerminalPersistentProcessConnector(
           when (event) {
             is TerminalPersistentSessionOutputEvent.Snapshot -> {
               // A resize after the read of the attach size can reach the backend before the attach, and the attach sets the old size.
+              LOG.debug { "Got a snapshot of ${event.bytes.bytes.size} bytes of the persistent session $id" }
               val currentGeometry = geometry
-              if (currentGeometry != attachGeometry) input.trySend(TerminalPersistentSessionInputEvent.Resize(currentGeometry))
+              if (currentGeometry != attachGeometry) {
+                LOG.debug { "Sending the size ${currentGeometry.gridSize} to the persistent session $id after the snapshot" }
+                input.trySend(TerminalPersistentSessionInputEvent.Resize(currentGeometry))
+              }
               emit(TerminalProcessOutput.Snapshot(event.bytes.bytes))
             }
             is TerminalPersistentSessionOutputEvent.Output -> emit(TerminalProcessOutput.Text(event.text))
-            is TerminalPersistentSessionOutputEvent.Exited -> exited = true
+            is TerminalPersistentSessionOutputEvent.Exited -> {
+              val exitCode = event.exitCode
+              if (exitCode != null) {
+                LOG.info("The process of the persistent session $id exited with the code $exitCode")
+              }
+              else LOG.info("Another client took the persistent session $id")
+              exited = true
+            }
           }
         }
       }
@@ -134,6 +152,7 @@ internal class TerminalPersistentProcessConnector(
    */
   override fun close() {
     if (exited || !closeRequested.compareAndSet(false, true)) return
+    LOG.info("Ending the persistent session $id")
     terminatePersistentSession(projectId, id)
   }
 
@@ -192,7 +211,8 @@ private class PersistentProcessInfo(
   }
 
   override fun toString(): String {
-    return "PersistentProcessInfo(id=${info.id}, processId=${info.processId})"
+    return "PersistentProcessInfo(id=${info.id}, processId=${info.processId}, eelDescriptor=$eelDescriptor, " +
+           "${info.options.toLogString(envDiff = false)})"
   }
 }
 

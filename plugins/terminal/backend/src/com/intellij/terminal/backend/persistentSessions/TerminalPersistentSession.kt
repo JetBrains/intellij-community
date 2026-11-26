@@ -2,6 +2,7 @@
 package com.intellij.terminal.backend.persistentSessions
 
 import com.intellij.diagnostic.rethrowControlFlowException
+import com.intellij.openapi.diagnostic.debug
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.platform.eel.EelOsFamily
 import com.intellij.platform.eel.path.EelPath
@@ -11,6 +12,7 @@ import com.intellij.terminal.emulator.TerminalEmulator
 import com.intellij.terminal.emulator.TerminalGridGeometry
 import com.intellij.terminal.emulator.TerminalSize
 import com.intellij.terminal.emulator.createTerminalEmulator
+import com.intellij.util.TimeoutUtil
 import fleet.rpc.core.Blob
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineName
@@ -36,6 +38,7 @@ import org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentSessi
 import org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentSessionInputEvent
 import org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentSessionOutputEvent
 import org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentSessionStartOptions
+import org.jetbrains.plugins.terminal.persistentSessions.toLogString
 import org.jetbrains.plugins.terminal.session.TerminalGridSize
 import org.jetbrains.plugins.terminal.session.impl.dto.TerminalGridGeometryDto
 import org.jetbrains.plugins.terminal.session.toTermSize
@@ -106,6 +109,7 @@ internal class TerminalPersistentSession private constructor(
     val attach = Attach()
     try {
       if (!attach(attach, geometry)) {
+        attach.end.complete(AttachEnd.Replaced)
         emit(TerminalPersistentSessionOutputEvent.Exited(null))
         return@flow
       }
@@ -128,7 +132,9 @@ internal class TerminalPersistentSession private constructor(
     }
     finally {
       // The end of the collection detaches the client. Then the read loop drops the output for this attach.
-      attach.end.complete(AttachEnd.Replaced)
+      if (attach.end.complete(AttachEnd.Replaced)) {
+        LOG.info("The client of the persistent session $id detached")
+      }
       // The collection can be cancelled already.
       withContext(NonCancellable) {
         detach(attach)
@@ -163,6 +169,7 @@ internal class TerminalPersistentSession private constructor(
    */
   fun createInputChannel(): SendChannel<TerminalPersistentSessionInputEvent> {
     val channel = Channel<TerminalPersistentSessionInputEvent>(Channel.BUFFERED)
+    LOG.debug { "A client opened an input channel of the persistent session $id" }
     coroutineScope.launch(inputDispatcher + CoroutineName("TerminalPersistentSession input")) {
       for (event in channel) {
         try {
@@ -201,7 +208,8 @@ internal class TerminalPersistentSession private constructor(
     val isCut = mutex.withLock {
       if (isClosed) return false
       // The previous attach ends here. The read loop then drops its output, so nothing waits for its client.
-      currentAttach?.end?.complete(AttachEnd.Replaced)
+      val isTakeover = currentAttach?.end?.complete(AttachEnd.Replaced) == true
+      LOG.info("A client attached to the persistent session $id at ${geometry.gridSize}" + if (isTakeover) ", and it ended the previous attach" else "")
       currentAttach = attach
       resizeMirror(geometry)
       tryCut(attach)
@@ -225,6 +233,7 @@ internal class TerminalPersistentSession private constructor(
     catch (_: IllegalStateException) {
       return false
     }
+    LOG.debug { "The persistent session $id took a snapshot of ${snapshot.size} bytes" }
     attach.isCut = true
     attach.snapshot.trySend(snapshot)
     return true
@@ -235,6 +244,7 @@ internal class TerminalPersistentSession private constructor(
     val emulatorGeometry = geometry.toEmulatorGeometry()
     // A resize to the same grid ends a synchronized-output block.
     if (emulatorGeometry.gridSize != mirror.size) {
+      LOG.debug { "The mirror of the persistent session $id gets the size ${geometry.gridSize}" }
       mirror.resize(emulatorGeometry)
     }
     mirrorGeometry = geometry
@@ -247,6 +257,7 @@ internal class TerminalPersistentSession private constructor(
     try {
       connector.resize(geometry)
       ptyGridSize = geometry.gridSize
+      LOG.debug { "The PTY of the persistent session $id has the size ${geometry.gridSize}" }
     }
     catch (e: Exception) {
       rethrowControlFlowException(e)
@@ -267,7 +278,10 @@ internal class TerminalPersistentSession private constructor(
       }
       TerminalPersistentSessionInputEvent.ClearBuffer -> mutex.withLock {
         // As on the client: the alternate screen has no history, and a clear would remove the screen of the program.
-        if (!isClosed && !mirror.usingAlternateScreen) mirror.write(CLEAR_BUFFER_SEQUENCE)
+        if (!isClosed && !mirror.usingAlternateScreen) {
+          mirror.write(CLEAR_BUFFER_SEQUENCE)
+          LOG.debug { "The persistent session $id cleared the history of its mirror" }
+        }
       }
     }
   }
@@ -318,6 +332,7 @@ internal class TerminalPersistentSession private constructor(
   }
 
   private suspend fun end(exitCode: Int) {
+    LOG.info("The process of the persistent session $id exited with the code $exitCode")
     // The manager forgets the session first. So a client that gets `Exited` finds no session.
     onTerminated(this)
     try {
@@ -385,6 +400,7 @@ internal class TerminalPersistentSession private constructor(
       onTerminated: (TerminalPersistentSession) -> Unit,
     ): TerminalPersistentSession {
       val mirror = createTerminalEmulator(options.geometry.toEmulatorGeometry(), options.maxScrollbackBytes)
+      val startNano = System.nanoTime()
       val connector = try {
         startTerminalProcess(options)
       }
@@ -392,6 +408,9 @@ internal class TerminalPersistentSession private constructor(
         mirror.close()
         throw e
       }
+      val startMillis = TimeoutUtil.getDurationMillis(startNano)
+      LOG.info("Started the process ${connector.processInfo.processId} of the persistent session $id in $startMillis ms " +
+               "from ${options.toLogString(envDiff = !LOG.isDebugEnabled)}")
       return TerminalPersistentSession(id, options, connector, mirror, coroutineScope, onTerminated)
     }
 
