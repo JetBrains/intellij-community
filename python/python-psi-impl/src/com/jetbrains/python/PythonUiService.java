@@ -12,12 +12,10 @@ import com.intellij.openapi.util.NlsContexts.DialogTitle;
 import com.intellij.openapi.util.NlsContexts.HintText;
 import com.intellij.openapi.util.NlsContexts.ListItem;
 import com.intellij.openapi.util.NlsContexts.PopupContent;
-import com.intellij.openapi.util.NlsContexts.PopupTitle;
 import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiNameIdentifierOwner;
-import com.intellij.util.Consumer;
 import com.jetbrains.python.psi.PyCallExpression;
 import com.jetbrains.python.psi.PyClass;
 import com.jetbrains.python.psi.PyFunction;
@@ -120,9 +118,6 @@ public class PythonUiService {
 
   public @Nullable LocalQuickFix createInterpreterSettingsQuickFix(@Nullable Module module) {
     return null;
-  }
-
-  public void showPopup(Project project, List<String> items, @PopupTitle String title, Consumer<String> callback) {
   }
 
   /**

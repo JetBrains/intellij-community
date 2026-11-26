@@ -6,18 +6,19 @@ import com.intellij.application.options.CodeStyle;
 import com.intellij.codeHighlighting.HighlightDisplayLevel;
 import com.intellij.codeInsight.daemon.HighlightDisplayKey;
 import com.intellij.codeInsight.intention.CommonIntentionAction;
-import com.intellij.codeInsight.intention.IntentionAction;
 import com.intellij.codeInspection.InspectionProfile;
 import com.intellij.codeInspection.ex.CustomEditInspectionToolsSettingsAction;
-import com.intellij.codeInspection.ex.InspectionProfileModifiableModelKt;
 import com.intellij.lang.annotation.AnnotationBuilder;
 import com.intellij.lang.annotation.AnnotationHolder;
 import com.intellij.lang.annotation.ExternalAnnotator;
 import com.intellij.lang.annotation.HighlightSeverity;
+import com.intellij.modcommand.ActionContext;
+import com.intellij.modcommand.ModCommand;
+import com.intellij.modcommand.ModCommandAction;
+import com.intellij.modcommand.Presentation;
 import com.intellij.openapi.application.ApplicationInfo;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.editor.Document;
-import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.editor.ex.EditorSettingsExternalizable;
 import com.intellij.openapi.fileTypes.FileTypeRegistry;
 import com.intellij.openapi.project.Project;
@@ -34,7 +35,6 @@ import com.intellij.psi.PsiWhiteSpace;
 import com.intellij.psi.codeStyle.CodeStyleSettings;
 import com.intellij.psi.codeStyle.CommonCodeStyleSettings;
 import com.intellij.python.community.execService.RelativePath;
-import com.intellij.util.IncorrectOperationException;
 import com.intellij.util.concurrency.annotations.RequiresBackgroundThread;
 import com.intellij.util.containers.ContainerUtil;
 import com.jetbrains.python.PyBundle;
@@ -44,6 +44,7 @@ import com.jetbrains.python.PythonLanguage;
 import com.jetbrains.python.codeInsight.imports.OptimizeImportsQuickFix;
 import com.jetbrains.python.documentation.docstrings.DocStringParser;
 import com.jetbrains.python.formatter.PyCodeStyleSettings;
+import com.jetbrains.python.inspections.PyInspectionOptionUpdateKt;
 import com.jetbrains.python.inspections.PyPep8Inspection;
 import com.jetbrains.python.inspections.flake8.Flake8InspectionSuppressor;
 import com.jetbrains.python.inspections.quickfix.PyFillParagraphFix;
@@ -483,7 +484,7 @@ public final class Pep8ExternalAnnotator extends ExternalAnnotator<Pep8ExternalA
     return null;
   }
 
-  private static class IgnoreErrorFix implements IntentionAction {
+  private static class IgnoreErrorFix implements ModCommandAction {
     private final String myCode;
 
     IgnoreErrorFix(String code) {
@@ -491,24 +492,18 @@ public final class Pep8ExternalAnnotator extends ExternalAnnotator<Pep8ExternalA
     }
 
     @Override
-    public @NotNull String getText() {
+    public @NotNull String getFamilyName() {
       return PyPsiBundle.message("ANN.ignore.errors.like.this");
     }
 
     @Override
-    public @NotNull String getFamilyName() {
-      return getText();
+    public @NotNull Presentation getPresentation(@NotNull ActionContext context) {
+      return Presentation.of(getFamilyName());
     }
 
     @Override
-    public boolean isAvailable(@NotNull Project project, Editor editor, PsiFile psiFile) {
-      return true;
-    }
-
-    @Override
-    public void invoke(@NotNull Project project, Editor editor, final PsiFile psiFile) throws IncorrectOperationException {
-      InspectionProfileModifiableModelKt.modifyAndCommitProjectProfile(project, it -> {
-        PyPep8Inspection tool = (PyPep8Inspection)it.getUnwrappedTool(PyPep8Inspection.INSPECTION_SHORT_NAME, psiFile);
+    public @NotNull ModCommand perform(@NotNull ActionContext context) {
+      return PyInspectionOptionUpdateKt.updateProfileInspectionOption(context.file(), new PyPep8Inspection(), tool -> {
         if (!tool.ignoredErrors.contains(myCode)) {
           tool.ignoredErrors.add(myCode);
         }
@@ -516,7 +511,7 @@ public final class Pep8ExternalAnnotator extends ExternalAnnotator<Pep8ExternalA
     }
 
     @Override
-    public boolean startInWriteAction() {
+    public boolean availableInBatchMode() {
       return false;
     }
   }

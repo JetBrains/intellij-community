@@ -22,8 +22,9 @@ import com.intellij.codeInspection.LocalQuickFix;
 import com.intellij.codeInspection.ProblemDescriptor;
 import com.intellij.codeInspection.ProblemHighlightType;
 import com.intellij.codeInspection.ProblemsHolder;
-import com.intellij.codeInspection.ex.InspectionProfileModifiableModelKt;
 import com.intellij.codeInspection.options.OptPane;
+import com.intellij.modcommand.ModCommand;
+import com.intellij.modcommand.ModCommandQuickFix;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.NlsSafe;
 import com.intellij.psi.PsiElement;
@@ -81,7 +82,7 @@ public final class PyShadowingBuiltinsInspection extends PyInspection {
     return new Visitor(holder, PyInspectionVisitor.getContext(session), ignoredNames);
   }
 
-  private static final class PyIgnoreBuiltinQuickFix implements LocalQuickFix, LowPriorityAction {
+  private static final class PyIgnoreBuiltinQuickFix extends ModCommandQuickFix implements LowPriorityAction {
     private final @NotNull @NlsSafe String myName;
 
     private PyIgnoreBuiltinQuickFix(@NotNull String name) {
@@ -94,29 +95,23 @@ public final class PyShadowingBuiltinsInspection extends PyInspection {
     }
 
     @Override
-    public boolean startInWriteAction() {
-      return false;
-    }
-
-    @Override
     public @NotNull String getFamilyName() {
       return PyPsiBundle.message("QFIX.NAME.ignore.shadowed.built.in.name");
     }
 
     @Override
-    public void applyFix(@NotNull Project project, @NotNull ProblemDescriptor descriptor) {
-      final PsiElement element = descriptor.getPsiElement();
-      if (element != null) {
-        InspectionProfileModifiableModelKt.modifyAndCommitProjectProfile(project, it -> {
-          final String toolName = PyShadowingBuiltinsInspection.class.getSimpleName();
-          final PyShadowingBuiltinsInspection inspection = (PyShadowingBuiltinsInspection)it.getUnwrappedTool(toolName, element);
-          if (inspection != null) {
-            if (!inspection.ignoredNames.contains(myName)) {
-              inspection.ignoredNames.add(myName);
-            }
+    public @NotNull ModCommand perform(@NotNull Project project, @NotNull ProblemDescriptor descriptor) {
+      return PyInspectionOptionUpdateKt.updateProfileInspectionOption(
+        descriptor.getStartElement(), new PyShadowingBuiltinsInspection(), inspection -> {
+          if (!inspection.ignoredNames.contains(myName)) {
+            inspection.ignoredNames.add(myName);
           }
         });
-      }
+    }
+
+    @Override
+    public boolean availableInBatchMode() {
+      return false;
     }
   }
 
