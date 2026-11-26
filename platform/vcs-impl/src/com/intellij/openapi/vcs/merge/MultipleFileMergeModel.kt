@@ -82,6 +82,7 @@ internal class MultipleFileMergeModel(
 
   /**
    * Returns the files that the merge viewer opens one after another.
+   * It skips a file that the merge session cannot merge by its content.
    */
   @RequiresEdt
   fun getFilesToOpen(selectedFiles: List<VirtualFile>, comparator: Comparator<VirtualFile>): List<VirtualFile> {
@@ -101,7 +102,7 @@ internal class MultipleFileMergeModel(
       addAll(selected)
       addAll(unresolved)
       addAll(resolvedNotReviewed)
-    }.distinct()
+    }.distinct().filter(mergeSession::canMerge)
   }
 
   suspend fun mergeRequestBuilder(file: VirtualFile): MergeRequestBuilder {
@@ -110,9 +111,12 @@ internal class MultipleFileMergeModel(
   }
 
   /**
-   * Returns the merge model of the [file], or null when its merge request cannot be built or the iterative resolution does not support it.
+   * Returns the merge model of the [file], or null when the merge session cannot merge it by its content, its merge request
+   * cannot be built, or the iterative resolution does not support it. Accept Yours/Theirs resolves a file without a merge model
+   * through the merge session.
    */
   suspend fun prepareMergeModel(file: VirtualFile): MergeConflictModel? {
+    if (!mergeSession.canMerge(file)) return null
     val request = mergeRequestBuilder(file).build().getOrNull() ?: return null
     return dataHolder.prepareModelIfSupported(file, request)
   }

@@ -10,6 +10,7 @@ import com.intellij.openapi.actionSystem.ex.CustomComponentAction
 import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vcs.VcsBundle
+import com.intellij.openapi.vcs.merge.MergeProvider2
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.LightVirtualFile
@@ -194,6 +195,22 @@ internal class MultipleFileMergePanelTest {
     assertTrue(acceptAndFinishRequested)
   }
 
+  @Test
+  @RunMethodInEdt
+  fun resolveButtonIsDisabledForFileThatCannotBeMerged(@TestDisposable disposable: Disposable) {
+    val file = LightVirtualFile("conflicts/submodule", "")
+    val model = MultipleFileMergeModel(project, listOf(file), UnmergeableMergeProvider, MergeDialogCustomizer(), disposable)
+    val delegate = createDelegate(model)
+
+    delegate.createCenterPanel()
+    val south = delegate.createSouthPanel()
+    delegate.onTreeChanged(listOf(file))
+
+    val resolveButton = UIUtil.findComponentsOfType(south, JButton::class.java)
+      .single { it.text == VcsBundle.message("multiple.file.iterative.merge.resolve.manually") }
+    assertFalse(resolveButton.isEnabled)
+  }
+
   private fun createModel(disposable: Disposable, file: VirtualFile): MultipleFileMergeModel =
     MultipleFileMergeModel(project, listOf(file), EmptyMergeProvider, MergeDialogCustomizer(), disposable)
 
@@ -307,4 +324,21 @@ private object EmptyMergeProvider : MergeProvider {
   override fun conflictResolvedForFile(file: VirtualFile) {}
 
   override fun isBinary(file: VirtualFile): Boolean = false
+}
+
+/** A provider whose session cannot merge any file by its content, as Git for a submodule. */
+private object UnmergeableMergeProvider : MergeProvider2 {
+  override fun loadRevisions(file: VirtualFile): MergeData = throw AssertionError("A file that cannot be merged must not load revisions")
+
+  override fun conflictResolvedForFile(file: VirtualFile) {}
+
+  override fun isBinary(file: VirtualFile): Boolean = false
+
+  override fun createMergeSession(files: List<VirtualFile>): MergeSession = object : MergeSession {
+    override fun getMergeInfoColumns(): Array<ColumnInfo<out Any?, out Any?>> = arrayOf()
+
+    override fun canMerge(file: VirtualFile): Boolean = false
+
+    override fun conflictResolvedForFile(file: VirtualFile, resolution: MergeSession.Resolution) {}
+  }
 }

@@ -99,8 +99,7 @@ internal class MultipleFileMergePanel(
     object : DoubleClickListener() {
       override fun onDoubleClick(event: MouseEvent): Boolean {
         if (EditSourceOnDoubleClickHandler.isToggleEvent(table.tree, event)) return false
-        clearAutoResolveStatus()
-        showMergeDialog(FileOpenedFrom.ROW_CLICK)
+        openSelectionInMergeViewer(FileOpenedFrom.ROW_CLICK)
         return false
       }
     }.installOn(table)
@@ -199,8 +198,7 @@ internal class MultipleFileMergePanel(
 
       val reviewOrResolveAction = object : AbstractAction(VcsBundle.message("multiple.file.iterative.merge.resolve.manually")) {
         override fun actionPerformed(e: ActionEvent) {
-          clearAutoResolveStatus()
-          showMergeDialog(FileOpenedFrom.RESOLVE_BUTTON)
+          openSelectionInMergeViewer(FileOpenedFrom.RESOLVE_BUTTON)
         }
       }
       reviewOrResolveButton = DialogWrapper.createJButtonForAction(reviewOrResolveAction, rootPane)
@@ -240,6 +238,7 @@ internal class MultipleFileMergePanel(
     state = IterativeMergeDialogState(
       selectedFiles = selectedFiles,
       filesThatShouldBeResolvedIteratively = iterativeFiles,
+      unmergeableFileSelected = selectedFiles.any { !dialogModel.mergeSession.canMerge(it) },
       unacceptableFileSelected = selectedFiles.any { !dialogModel.mergeSession.canAcceptRevision(it) },
       resolvedFilesSelected = selectedFiles.any { dialogModel.dataHolder.isFileResolved(it) },
       allSelectedFilesResolved = selectedFiles.all { dialogModel.dataHolder.isFileResolved(it) },
@@ -285,7 +284,7 @@ internal class MultipleFileMergePanel(
     table.isEnabled = !isResolvingConflicts
 
     reviewOrResolveButton.apply {
-      isEnabled = table.isEnabled
+      isEnabled = table.isEnabled && !state.unmergeableFileSelected
       text = if (state.allSelectedFilesResolved) VcsBundle.message("multiple.file.iterative.merge.review.changes")
       else VcsBundle.message("multiple.file.iterative.merge.resolve.manually")
     }
@@ -411,6 +410,16 @@ internal class MultipleFileMergePanel(
     PopupHandler.installPopupMenu(this, group, ActionPlaces.POPUP)
   }
 
+  /**
+   * Opens the selected files in the merge viewer, then the other files to resolve or to review.
+   * A selected file that cannot be merged by its content opens nothing.
+   */
+  private fun openSelectionInMergeViewer(from: FileOpenedFrom) {
+    if (state.unmergeableFileSelected) return
+    clearAutoResolveStatus()
+    showMergeDialog(from)
+  }
+
   private fun clearAutoResolveStatus() {
     resolveStatusLabel.text = ""
   }
@@ -497,6 +506,7 @@ private data class IterativeMergeDialogState(
   // The unprocessed files may include files that are binary or using external tools for resolving.
   // Those files will not trigger an iterative merge and will not have a model.
   val filesThatShouldBeResolvedIteratively: List<VirtualFile>,
+  val unmergeableFileSelected: Boolean,
   val unacceptableFileSelected: Boolean,
   val resolvedFilesSelected: Boolean,
   val onlyRevertableFilesSelected: Boolean,
