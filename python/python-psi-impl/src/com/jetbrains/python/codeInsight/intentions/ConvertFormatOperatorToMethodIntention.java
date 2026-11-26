@@ -2,16 +2,16 @@
 package com.jetbrains.python.codeInsight.intentions;
 
 import com.intellij.lang.ASTNode;
-import com.intellij.openapi.editor.Editor;
-import com.intellij.openapi.project.Project;
+import com.intellij.modcommand.ActionContext;
+import com.intellij.modcommand.ModPsiUpdater;
+import com.intellij.modcommand.Presentation;
+import com.intellij.modcommand.PsiUpdateModCommandAction;
 import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.util.TextRange;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.psi.PsiElement;
-import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiWhiteSpace;
 import com.intellij.psi.util.PsiTreeUtil;
-import com.intellij.util.IncorrectOperationException;
 import com.jetbrains.python.PyPsiBundle;
 import com.jetbrains.python.PyStringFormatParser;
 import com.jetbrains.python.PyTokenTypes;
@@ -48,13 +48,17 @@ import static com.jetbrains.python.psi.PyUtil.sure;
  * Replaces expressions like {@code "%s" % values} with likes of {@code "{0:s}".format(values)}.
  * <br/>
  */
-public final class ConvertFormatOperatorToMethodIntention extends PyBaseIntentionAction {
+public final class ConvertFormatOperatorToMethodIntention extends PsiUpdateModCommandAction<PsiElement> {
 
   private static final Pattern FORMAT_PATTERN =
     Pattern.compile("%(?:\\((\\w+)\\))?([-#0+ ]*)((?:\\*|\\d+)?(?:\\.(?:\\*|\\d+))?)?[hlL]?([diouxXeEfFgGcrs%])");
   // groups: %:ignored,     1:key      2:mods    3:width-and---preci.sion            x:len  4: conversion-type
 
   private static final Pattern BRACE_PATTERN = Pattern.compile("(\\{|\\})");
+
+  public ConvertFormatOperatorToMethodIntention() {
+    super(PsiElement.class);
+  }
 
   /**
    * copy source to target, doubling every brace.
@@ -236,20 +240,19 @@ public final class ConvertFormatOperatorToMethodIntention extends PyBaseIntentio
   }
 
   @Override
-  public boolean isAvailable(@NotNull Project project, Editor editor, PsiFile psiFile) {
-    if (!(psiFile instanceof PyFile)) {
-      return false;
+  protected @Nullable Presentation getPresentation(@NotNull ActionContext context, @NotNull PsiElement elementAt) {
+    if (!(elementAt.getContainingFile() instanceof PyFile)) {
+      return null;
     }
 
-    PyBinaryExpression binaryExpression =
-      PsiTreeUtil.getParentOfType(psiFile.findElementAt(editor.getCaretModel().getOffset()), PyBinaryExpression.class, false);
+    PyBinaryExpression binaryExpression = PsiTreeUtil.getParentOfType(elementAt, PyBinaryExpression.class, false);
     if (binaryExpression == null) {
-      return false;
+      return null;
     }
     if (binaryExpression.getLeftExpression() instanceof PyStringLiteralExpression str &&
         binaryExpression.getOperator() == PyTokenTypes.PERC) {
       if ((!str.getText().isEmpty() && Character.toUpperCase(str.getText().charAt(0)) == 'B')) {
-        return false;
+        return null;
       }
 
       final List<PyStringFormatParser.SubstitutionChunk> chunks =
@@ -257,22 +260,20 @@ public final class ConvertFormatOperatorToMethodIntention extends PyBaseIntentio
 
       for (PyStringFormatParser.SubstitutionChunk chunk : chunks) {
         if ("*".equals(chunk.getWidth()) || "*".equals(chunk.getPrecision())) {
-          return false;
+          return null;
         }
       }
 
-      setText(PyPsiBundle.message("INTN.replace.with.method"));
-      return true;
+      return Presentation.of(PyPsiBundle.message("INTN.replace.with.method"));
     }
-    return false;
+    return null;
   }
 
   @Override
-  public void doInvoke(@NotNull Project project, Editor editor, PsiFile file) throws IncorrectOperationException {
-    final PsiElement elementAt = file.findElementAt(editor.getCaretModel().getOffset());
+  protected void invoke(@NotNull ActionContext context, @NotNull PsiElement elementAt, @NotNull ModPsiUpdater updater) {
     final PyBinaryExpression element = PsiTreeUtil.getParentOfType(elementAt, PyBinaryExpression.class, false);
     if (element == null) return;
-    final PyElementGenerator elementGenerator = PyElementGenerator.getInstance(project);
+    final PyElementGenerator elementGenerator = PyElementGenerator.getInstance(context.project());
     final PyExpression rightExpression = sure(element).getRightExpression();
     if (rightExpression == null) {
       return;
@@ -280,13 +281,13 @@ public final class ConvertFormatOperatorToMethodIntention extends PyBaseIntentio
     final PyExpression rhs = PyPsiUtils.flattenParens(rightExpression);
     if (rhs == null) return;
     final String paramText = sure(rhs).getText();
-    final TypeEvalContext context = TypeEvalContext.userInitiated(file.getProject(), file);
-    final PyType rhsType = context.getType(rhs);
+    final TypeEvalContext typeEvalContext = TypeEvalContext.userInitiated(context.project(), element.getContainingFile());
+    final PyType rhsType = typeEvalContext.getType(rhs);
     String prefix = "";
     final LanguageLevel languageLevel = LanguageLevel.forElement(element);
     final PyBuiltinCache builtinCache = PyBuiltinCache.getInstance(rhs);
-    if (languageLevel.isPython2() && PyTypeChecker.match(builtinCache.getUnicodeType(languageLevel), rhsType, context) &&
-        !PyTypeChecker.match(builtinCache.getBytesType(languageLevel), rhsType, context)) {
+    if (languageLevel.isPython2() && PyTypeChecker.match(builtinCache.getUnicodeType(languageLevel), rhsType, typeEvalContext) &&
+        !PyTypeChecker.match(builtinCache.getBytesType(languageLevel), rhsType, typeEvalContext)) {
       prefix = "u";
     }
     final PyStringLiteralExpression leftExpression = (PyStringLiteralExpression)element.getLeftExpression();
@@ -301,7 +302,7 @@ public final class ConvertFormatOperatorToMethodIntention extends PyBaseIntentio
     else if (rhs instanceof PyCallExpression callExpression) { // potential dict(foo=1) -> format(foo=1)
       final PyExpression callee = callExpression.getCallee();
       final PyClassType classType = PyUtil.as(rhsType, PyClassType.class);
-      if (classType != null && callee != null && isDictCall(callee, classType, context)) {
+      if (classType != null && callee != null && isDictCall(callee, classType, typeEvalContext)) {
         target.append(sure(sure(callExpression.getArgumentList()).getNode()).getChars());
       }
       else { // just a call, reuse
