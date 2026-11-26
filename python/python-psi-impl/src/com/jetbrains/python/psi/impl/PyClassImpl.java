@@ -41,6 +41,7 @@ import com.jetbrains.python.PyNames;
 import com.jetbrains.python.PythonDialectsTokenSetProvider;
 import com.jetbrains.python.ast.PyAstFunction.Modifier;
 import com.jetbrains.python.ast.impl.PyUtilCore;
+import com.jetbrains.python.codeInsight.PyCodeInsightCounters;
 import com.jetbrains.python.codeInsight.PyDataclassParameters;
 import com.jetbrains.python.codeInsight.controlflow.ControlFlowCache;
 import com.jetbrains.python.codeInsight.controlflow.ScopeOwner;
@@ -1933,6 +1934,16 @@ public class PyClassImpl extends PyBaseElementImpl<PyClassStub> implements PyCla
   }
 
   private static boolean isSixAddMetaclass(@NotNull PyDecorator decorator) {
+    // The provider reads the callee from the decorator each time, because the decorator outlives its tree
+    return CachedValuesManager.getCachedValue(decorator, () -> {
+      return Result.create(resolvesToSixAddMetaclass(decorator),
+                           PsiModificationTracker.MODIFICATION_COUNT,
+                           PythonLanguageLevelPusher.getLevelModificationTracker());
+    });
+  }
+
+  private static boolean resolvesToSixAddMetaclass(@NotNull PyDecorator decorator) {
+    PyCodeInsightCounters.inc(PyCodeInsightCounters.Counter.CLASS_DECORATOR_METACLASS_RESOLVES);
     final PyExpression callee = decorator.getCallee();
 
     if (callee instanceof PyReferenceExpression) {

@@ -5,6 +5,7 @@ import com.intellij.codeInspection.LocalInspectionTool
 import com.intellij.idea.TestFor
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.command.WriteCommandAction
+import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.python.community.testFramework.performance.PyPerfProbe
 import com.intellij.testFramework.PerformanceUnitTest
@@ -470,6 +471,52 @@ class PyCodeInsightScalingPerformanceTest : PyCodeInsightTestCase() {
     runReadActionBlocking { file.node }
     val fromTree = hasInheritedProperty()
     assertEquals(listOf(true, false, true), listOf(hadStub, fromStub, fromTree))
+  }
+
+  @Test
+  @TestFor(classes = [PyClassImpl::class])
+  fun `a class resolves its decorator once for all lookups of its metaclass`() {
+    val file = myFixture.configureByText("decorated_class.py", """
+      import functools
+
+      @functools.total_ordering
+      class A: ...
+    """.trimIndent()) as PyFile
+    runReadActionBlocking { file.node }
+    val work = perf.probe.work {
+      runReadActionBlocking {
+        val cls = file.findTopLevelClass("A")!!
+        val context = TypeEvalContext.codeAnalysis(file.project, file)
+        repeat(50) { assertEquals(null, cls.getMetaClassType(context)) }
+      }
+    }
+    assertEquals(1, work[Counter.CLASS_DECORATOR_METACLASS_RESOLVES])
+  }
+
+  @Test
+  @TestFor(classes = [PyClassImpl::class])
+  fun `the metaclass of a six decorator follows an edit of the import`() {
+    val file = myFixture.configureByText("six_metaclass.py", """
+      from six import add_metaclass as with_meta
+
+      class Meta(type): ...
+
+      @with_meta(Meta)
+      class A: ...
+    """.trimIndent()) as PyFile
+
+    fun metaClass(): String? = runReadActionBlocking {
+      file.findTopLevelClass("A")!!.getMetaClassType(TypeEvalContext.codeAnalysis(file.project, file))?.name
+    }
+
+    assertEquals("Meta", metaClass())
+    WriteCommandAction.runWriteCommandAction(file.project) {
+      val documentManager = PsiDocumentManager.getInstance(file.project)
+      val document = checkNotNull(documentManager.getDocument(file)) { "No document of the file" }
+      document.replaceString(0, "from six import".length, "from other import")
+      documentManager.commitDocument(document)
+    }
+    assertEquals(null, metaClass())
   }
 
   private fun classWithMethods(methods: Int): String = buildString {

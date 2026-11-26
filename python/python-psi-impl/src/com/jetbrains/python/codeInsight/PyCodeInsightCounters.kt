@@ -49,6 +49,7 @@ object PyCodeInsightCounters {
     CSP_INFERENCE_VARIABLES("csp.inferenceVariables"),
     FUNCTION_MODIFIER_SIBLING_VISITS("psi.function.modifier.siblingVisits"),
     DEFINED_BEFORE_INSTRUCTION_VISITS("flow.definedBefore.instructionVisits"),
+    CLASS_DECORATOR_METACLASS_RESOLVES("psi.class.decoratorMetaclass.resolves"),
   }
 
   /** The counter values at one moment. */
