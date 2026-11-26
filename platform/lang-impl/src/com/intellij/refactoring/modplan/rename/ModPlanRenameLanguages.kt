@@ -16,7 +16,8 @@ import com.intellij.refactoring.modplan.ModPlanEdit
 /**
  * The languages that the ModPlan rename supports, as each plugin states them with [ModPlanRenameSupportedLanguage]. The rename of an element of another language is not supported, so the caller takes the
  * legacy or the headless rename. This holds also for a directory or a file that holds a file of another language, and for a plan that
- * edits such a file. A file with no language, such as an image or an archive, is always supported.
+ * edits such a file. A text occurrence is the exception: its edit replaces plain text, so it can be in a file of any language. A file
+ * with no language, such as an image or an archive, is always supported.
  *
  * It is temporary: remove it together with [ModPlanRenameSupportedLanguage].
  */
@@ -37,7 +38,8 @@ internal object ModPlanRenameLanguages {
       val files: List<VirtualFile?> = when (edit) {
         is ModPlanEdit.Update -> edit.pointers.map { it.virtualFile }
         is ModPlanEdit.UpdateRange -> listOf(edit.place.virtualFile)
-        is ModPlanEdit.ReplaceText -> listOf(edit.place.virtualFile)
+        // A text occurrence is plain text, so a file of every language takes it.
+        is ModPlanEdit.ReplaceText -> emptyList()
         is ModPlanEdit.Delete -> listOf(edit.file)
         is ModPlanEdit.Move -> listOf(edit.file)
         is ModPlanEdit.Create -> {
