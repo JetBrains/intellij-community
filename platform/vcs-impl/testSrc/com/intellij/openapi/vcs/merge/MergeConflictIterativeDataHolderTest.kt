@@ -3,12 +3,14 @@ package com.intellij.openapi.vcs.merge
 
 import com.intellij.diff.DiffContentFactory
 import com.intellij.diff.contents.DocumentContent
+import com.intellij.diff.merge.MergeConflictModel
 import com.intellij.diff.merge.MergeResult
 import com.intellij.diff.merge.TextMergeRequest
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
+import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
@@ -16,6 +18,7 @@ import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
@@ -57,6 +60,21 @@ internal class MergeConflictIterativeDataHolderTest {
     withContext(Dispatchers.EDT) {
       assertNull(holder.getMergeConflictModel(file), "The reverted file's model must be gone from the holder")
     }
+  }
+
+  @Test
+  fun holderReportsEachNewModelOnce(@TestDisposable disposable: Disposable): Unit = timeoutRunBlocking {
+    val file = LightVirtualFile("conflicts/sample.txt", "text")
+    val createdModels = mutableListOf<Pair<VirtualFile, MergeConflictModel>>()
+    val holder = MergeConflictIterativeDataHolder(project, disposable, onModelCreated = { file, model -> createdModels.add(file to model) })
+
+    val model = holder.prepareModelIfSupported(file, withContext(Dispatchers.EDT) { createTextMergeRequest() })
+    // A second request for the same file gets the same model
+    holder.prepareModelIfSupported(file, withContext(Dispatchers.EDT) { createTextMergeRequest() })
+
+    assertEquals(listOf(file to model), createdModels)
+    // A merge model must be disposed on the EDT
+    withContext(Dispatchers.EDT) { holder.removeFiles(listOf(file)) }
   }
 
   private fun createTextMergeRequest(): TextMergeRequest {

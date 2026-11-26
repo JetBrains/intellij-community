@@ -59,7 +59,14 @@ internal class MultipleFileMergeModel(
   parentDisposable: Disposable,
 ) {
   val mergeSession: MergeSession = mergeProvider.createMergeSession(files)
-  private val dataHolder = MergeConflictIterativeDataHolder(project, parentDisposable)
+  private val dataHolder = MergeConflictIterativeDataHolder(
+    project = project,
+    parentDisposable = parentDisposable,
+    onModelCreated = { file, mergeModel ->
+      // An operation of this model publishes its changes at its end. The listener publishes the changes from the merge viewer.
+      mergeModel.addListener({ if (!isChangingModels) publishChanges(listOf(file)) }, mergeModel)
+    },
+  )
 
   /**
    * The snapshot of the conflicts. The model publishes a new one after each operation and each change of a merge model.
@@ -72,9 +79,6 @@ internal class MultipleFileMergeModel(
                         canAcceptRevision = mergeSession.canAcceptRevision(file),
                         changes = null)
     }))
-
-  /** The merge models whose changes update [state], by their files. */
-  private val observedModels = mutableMapOf<VirtualFile, MergeConflictModel>()
 
   /** True while an operation of this model changes the merge models. The operation publishes their changes once at its end. */
   private var isChangingModels = false
@@ -90,7 +94,6 @@ internal class MultipleFileMergeModel(
     logRevert(files)
     changeModels(files) {
       dataHolder.removeFiles(files)
-      observedModels.keys.removeAll(files.toSet())
     }
     // Resolve All Simple Conflicts can resolve the reverted changes again
     state.update { it.copy(autoResolve = it.autoResolve.allowingRunAgain()) }
@@ -211,13 +214,7 @@ internal class MultipleFileMergeModel(
    */
   suspend fun prepareMergeModel(file: VirtualFile, request: MergeRequest): MergeConflictModel? {
     val mergeModel = dataHolder.prepareModelIfSupported(file, request) ?: return null
-    withContext(Dispatchers.EDT) {
-      if (observedModels.put(file, mergeModel) !== mergeModel) {
-        // An operation of this model publishes its changes at its end. Publish here the changes from the merge viewer.
-        mergeModel.addListener({ if (!isChangingModels) publishChanges(listOf(file)) }, mergeModel)
-      }
-      publishChanges(listOf(file))
-    }
+    withContext(Dispatchers.EDT) { publishChanges(listOf(file)) }
     return mergeModel
   }
 
