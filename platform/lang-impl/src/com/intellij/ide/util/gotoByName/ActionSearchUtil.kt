@@ -86,6 +86,17 @@ fun buildMatcher(pattern: String): Matcher {
   else NameUtil.buildMatcher("*$pattern", MatchingMode.IGNORE_CASE)
 }
 
+/**
+ * Builds the matcher that gives the weight of a result of the actions search, see [calcElementWeight].
+ */
+@ApiStatus.Internal
+fun buildWeightMatcher(pattern: String): MinusculeMatcher {
+  return NameUtil.buildMatcher("*$pattern")
+    .withMatchingMode(MatchingMode.IGNORE_CASE)
+    .preferringStartMatches()
+    .build()
+}
+
 fun calcElementWeight(element: Any, pattern: String, matcher: MinusculeMatcher): Int? {
   val actionText = getActionText(element)?.trim { !it.isLetterOrDigit() }
   var degree = calculateDegree(matcher, actionText)

@@ -32,11 +32,9 @@ import com.intellij.platform.util.coroutines.forEachConcurrent
 import com.intellij.platform.util.coroutines.mapNotNullConcurrent
 import com.intellij.platform.util.coroutines.transformConcurrent
 import com.intellij.psi.codeStyle.MinusculeMatcher
-import com.intellij.psi.codeStyle.NameUtil
 import com.intellij.ui.switcher.QuickActionProvider
 import com.intellij.util.CollectConsumer
 import com.intellij.util.text.Matcher
-import com.intellij.util.text.matching.MatchingMode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -598,13 +596,6 @@ class ActionAsyncProvider(private val model: GotoActionModel) {
     if (shouldHideInvisible && !presentation.isVisible) return null
 
     return ActionWrapper(action, groupMapping, matchMode, presentation)
-  }
-
-  private fun buildWeightMatcher(pattern: String): MinusculeMatcher {
-    return NameUtil.buildMatcher("*$pattern")
-      .withMatchingMode(MatchingMode.IGNORE_CASE)
-      .preferringStartMatches()
-      .build()
   }
 
   fun clearIntentions() {
