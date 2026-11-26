@@ -1,5 +1,5 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
-package com.intellij.openapi.vcs.merge.flow
+package com.intellij.openapi.vcs.merge
 
 import com.intellij.CommonBundle
 import com.intellij.diff.statistics.FileOpenedFrom
@@ -27,11 +27,6 @@ import com.intellij.openapi.util.IconLoader
 import com.intellij.openapi.vcs.VcsBundle
 import com.intellij.openapi.vcs.changes.ui.ChangesGroupingPolicyFactory
 import com.intellij.openapi.vcs.changes.ui.TreeModelBuilder
-import com.intellij.openapi.vcs.merge.MergeConflictsTreeTable
-import com.intellij.openapi.vcs.merge.MergeDialogCustomizer
-import com.intellij.openapi.vcs.merge.MergeResolveActionContext
-import com.intellij.openapi.vcs.merge.MergeUIUtil
-import com.intellij.openapi.vcs.merge.MultipleFileMergeModel
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.ui.AnimatedIcon
 import com.intellij.ui.DoubleClickListener
@@ -65,7 +60,7 @@ import javax.swing.JPanel
 import javax.swing.JRootPane
 import javax.swing.tree.DefaultTreeModel
 
-internal class IterativeMergeFlowDelegate(
+internal class MultipleFileMergePanel(
   private val project: Project,
   private val dialogModel: MultipleFileMergeModel,
   private val table: MergeConflictsTreeTable,

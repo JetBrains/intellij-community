@@ -1,5 +1,5 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
-package com.intellij.openapi.vcs.merge.flow
+package com.intellij.openapi.vcs.merge
 
 import com.intellij.internal.statistic.FUCollectorTestCase
 import com.intellij.openapi.Disposable
@@ -10,14 +10,6 @@ import com.intellij.openapi.actionSystem.ex.CustomComponentAction
 import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vcs.VcsBundle
-import com.intellij.openapi.vcs.merge.MergeConflictsTreeTable
-import com.intellij.openapi.vcs.merge.MergeData
-import com.intellij.openapi.vcs.merge.MergeDialogCustomizer
-import com.intellij.openapi.vcs.merge.MergeProvider
-import com.intellij.openapi.vcs.merge.MergeResolveActionContext
-import com.intellij.openapi.vcs.merge.MergeResolveActionProvider
-import com.intellij.openapi.vcs.merge.MergeSession
-import com.intellij.openapi.vcs.merge.MultipleFileMergeModel
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.LightVirtualFile
@@ -45,7 +37,7 @@ import javax.swing.tree.DefaultMutableTreeNode
 @TestApplication
 @Suppress("DEPRECATION")
 @RunInEdt(allMethods = false)
-internal class IterativeMergeFlowDelegateTest {
+internal class MultipleFileMergePanelTest {
   private val projectFixture = projectFixture()
   private val project: Project get() = projectFixture.get()
 
@@ -203,12 +195,12 @@ internal class IterativeMergeFlowDelegateTest {
   }
 
   private fun createModel(disposable: Disposable, file: VirtualFile): MultipleFileMergeModel =
-    MultipleFileMergeModel(project, listOf(file), TestMergeProvider, MergeDialogCustomizer(), disposable)
+    MultipleFileMergeModel(project, listOf(file), EmptyMergeProvider, MergeDialogCustomizer(), disposable)
 
   private fun createDelegate(
     model: MultipleFileMergeModel,
     onAcceptAndFinish: () -> Unit = {},
-  ): IterativeMergeFlowDelegate = IterativeMergeFlowDelegate(
+  ): MultipleFileMergePanel = MultipleFileMergePanel(
     project = project,
     dialogModel = model,
     table = createTable(),
@@ -305,7 +297,7 @@ internal class IterativeMergeFlowDelegateTest {
   }
 }
 
-private object TestMergeProvider : MergeProvider {
+private object EmptyMergeProvider : MergeProvider {
   override fun loadRevisions(file: VirtualFile): MergeData = MergeData().apply {
     ORIGINAL = ByteArray(0)
     CURRENT = ByteArray(0)

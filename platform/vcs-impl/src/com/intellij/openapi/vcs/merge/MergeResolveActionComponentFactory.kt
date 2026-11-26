@@ -1,5 +1,5 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
-package com.intellij.openapi.vcs.merge.flow
+package com.intellij.openapi.vcs.merge
 
 import com.intellij.ide.setToolTipText
 import com.intellij.openapi.actionSystem.AnAction
@@ -8,10 +8,6 @@ import com.intellij.openapi.actionSystem.PlatformCoreDataKeys
 import com.intellij.openapi.actionSystem.UiDataProvider
 import com.intellij.openapi.actionSystem.ex.CustomComponentAction
 import com.intellij.openapi.util.text.HtmlChunk
-import com.intellij.openapi.vcs.merge.MergeResolveActionContext
-import com.intellij.openapi.vcs.merge.MergeResolveActionPresentation
-import com.intellij.openapi.vcs.merge.MergeResolveActionProvider
-import com.intellij.openapi.vcs.merge.MergeResolveActionSupport
 import javax.swing.JButton
 import javax.swing.JComponent
 

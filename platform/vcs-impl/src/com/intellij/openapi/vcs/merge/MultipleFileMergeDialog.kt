@@ -31,7 +31,6 @@ import com.intellij.openapi.vcs.VcsException
 import com.intellij.openapi.vcs.changes.ui.ChangesComparator
 import com.intellij.openapi.vcs.changes.ui.ChangesGroupingSupport
 import com.intellij.openapi.vcs.changes.ui.NoneChangesGroupingFactory
-import com.intellij.openapi.vcs.merge.flow.IterativeMergeFlowDelegate
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.ide.progress.ModalTaskOwner
 import com.intellij.platform.ide.progress.runWithModalProgressBlocking
@@ -69,7 +68,7 @@ open class MultipleFileMergeDialog(
   private val tableModel = ListTreeTableModelOnColumns(DefaultMutableTreeNode(), columns)
 
   private val table = MergeConflictsTreeTable(tableModel).apply {
-    tree.addTreeSelectionListener { mergeFlowDelegate.onTreeChanged(selectedFiles) }
+    tree.addTreeSelectionListener { mergePanel.onTreeChanged(selectedFiles) }
     preferredScrollableViewportSize = JBUI.size(600, 300)
     TableSpeedSearch.installOn(this, Convertor { (it as? VirtualFile)?.name })
   }
@@ -86,7 +85,7 @@ open class MultipleFileMergeDialog(
 
   private val columnNames = columns.map { it.name }
 
-  private val mergeFlowDelegate: IterativeMergeFlowDelegate = IterativeMergeFlowDelegate(
+  private val mergePanel: MultipleFileMergePanel = MultipleFileMergePanel(
     project = project,
     dialogModel = model,
     table = table,
@@ -113,11 +112,11 @@ open class MultipleFileMergeDialog(
   }
 
   override fun createCenterPanel(): JComponent {
-    return mergeFlowDelegate.createCenterPanel()
+    return mergePanel.createCenterPanel()
   }
 
   override fun createSouthPanel(): JComponent? {
-    return mergeFlowDelegate.createSouthPanel()
+    return mergePanel.createSouthPanel()
   }
 
   private fun toggleGroupByDirectory(state: Boolean) {
@@ -131,7 +130,7 @@ open class MultipleFileMergeDialog(
       groupByDirectory -> ChangesGroupingSupport.findFactory(ChangesGroupingSupport.DIRECTORY_GROUPING) ?: NoneChangesGroupingFactory
       else -> NoneChangesGroupingFactory
     }
-    val treeModel = mergeFlowDelegate.buildTreeModel(factory, model.unprocessedFiles)
+    val treeModel = mergePanel.buildTreeModel(factory, model.unprocessedFiles)
 
     val savedState = treeStateStrategy.saveState(table)
     tableModel.setRoot(treeModel.root as TreeNode)
@@ -289,7 +288,7 @@ open class MultipleFileMergeDialog(
   }
 
   override fun doCancelAction() {
-    if (!mergeFlowDelegate.confirmClose()) return
+    if (!mergePanel.confirmClose()) return
     MergeStatisticsCollector.logDialogClosed(project)
     finishResolution()
     super.doCancelAction()

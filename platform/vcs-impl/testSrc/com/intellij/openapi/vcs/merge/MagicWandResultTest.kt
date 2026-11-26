@@ -1,5 +1,5 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
-package com.intellij.openapi.vcs.merge.flow
+package com.intellij.openapi.vcs.merge
 
 import com.intellij.diff.statistics.MagicWandResult
 import org.junit.jupiter.api.Assertions.assertEquals
