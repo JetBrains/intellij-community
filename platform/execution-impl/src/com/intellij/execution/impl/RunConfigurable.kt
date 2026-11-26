@@ -378,9 +378,9 @@ open class RunConfigurable constructor(protected val project: Project) : Configu
   @ApiStatus.Internal
   protected open fun runManagerOf(typeParent: DefaultMutableTreeNode): RunManagerImpl = runManager
 
-  /** The project of the selected node, or [project] when no node is selected. */
+  /** The project of the selected node. With no selected node, it is the project that gets a new configuration. */
   internal val selectedProject: Project
-    get() = selectedNode?.let { runManagerOf(typeParentOf(it)).project } ?: project
+    get() = runManagerOf(typeParentOf(selectedNode ?: root)).project
 
   fun selectConfigurableOnShow() {
     ApplicationManager.getApplication().invokeLater({
@@ -1063,7 +1063,7 @@ open class RunConfigurable constructor(protected val project: Project) : Configu
     fun showAddPopup(showApplicableTypesOnly: Boolean, clickEvent: MouseEvent?) {
       val allTypes = ConfigurationType.CONFIGURATION_TYPE_EP.extensionList
       // the project that gets the new configuration decides which types the popup shows
-      val targetProject = runManagerOf(typeParentOf(selectedNode ?: root)).project
+      val targetProject = selectedProject
       val configurationTypes: MutableList<ConfigurationType?> =
         configurationTypeSorted(targetProject, showApplicableTypesOnly, allTypes, true).toMutableList()
       val hiddenCount = allTypes.size - configurationTypes.size

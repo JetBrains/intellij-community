@@ -16,8 +16,11 @@ import com.intellij.execution.impl.RunConfigurableNodeKind.FOLDER
 import com.intellij.execution.impl.RunConfigurableNodeKind.TEMPORARY_CONFIGURATION
 import com.intellij.execution.runners.ExecutionEnvironment
 import com.intellij.execution.ui.FrameRunConfigurations
+import com.intellij.ide.DataManager
 import com.intellij.ide.OpenProjectImplOptions
+import com.intellij.ide.impl.HeadlessDataManager
 import com.intellij.ide.impl.OpenProjectTask
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.ActionUiKind
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.CommonDataKeys
@@ -28,11 +31,17 @@ import com.intellij.openapi.options.SettingsEditor
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ProjectManager
 import com.intellij.openapi.project.ex.ProjectManagerEx
+import com.intellij.openapi.wm.ex.ProjectFrameCapabilitiesProvider
+import com.intellij.openapi.wm.ex.ProjectFrameCapabilitiesService
+import com.intellij.openapi.wm.ex.ProjectFrameCapability
+import com.intellij.openapi.wm.ex.ProjectFrameUiPolicy
 import com.intellij.openapi.wm.impl.IdeFrameGuests
+import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.createTestOpenProjectOptions
 import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.intellij.ui.RowsDnDSupport.RefinedDropSupport.Position.ABOVE
 import com.intellij.ui.RowsDnDSupport.RefinedDropSupport.Position.BELOW
@@ -64,6 +73,9 @@ import kotlin.io.path.createDirectories
 @TestApplication
 internal class FrameRunConfigurableTest {
   private val directoryFixture = tempPathFixture()
+
+  @TestDisposable
+  private lateinit var disposable: Disposable
 
   @AfterEach
   fun closeProjects() {
@@ -328,6 +340,29 @@ internal class FrameRunConfigurableTest {
     }
   }
 
+  @Test
+  fun `the dialog without a selected node gives the project that gets a new configuration`(): Unit = timeoutRunBlocking {
+    val owner = openOwner("owner")
+    val first = openGuest("first", owner)
+    openGuest("second", owner)
+    addEditableConfiguration(first, "first-app")
+    suppressRunConfigurationsOf(owner)
+    // the data context of a component is empty in a unit test without the production data manager
+    HeadlessDataManager.fallbackToProductionDataManager(disposable)
+
+    withConfigurable(owner) { configurable ->
+      val (contextProject, directoryOfNew) = edt {
+        configurable.tree.clearSelection()
+        val contextProject = CommonDataKeys.PROJECT.getData(DataManager.getInstance().getDataContext(configurable.tree))
+        configurable.createNewConfiguration(EditableConfigurationType.factory)
+        contextProject to checkNotNull(configurable.tree.selectionPath).getPathComponent(1).toString()
+      }
+
+      assertThat(contextProject).describedAs("the project of the dialog panel").isNotNull().isNotSameAs(owner)
+      assertThat(contextProject?.name).isEqualTo(directoryOfNew)
+    }
+  }
+
   /** Runs [action] with the dialog that [create] gives, and disposes the dialog after it. */
   private suspend fun <D : EditConfigurationsDialog> withDialog(create: () -> D, action: suspend (D) -> Unit) {
     val dialog = edt { create() }
@@ -413,6 +448,17 @@ internal class FrameRunConfigurableTest {
     val configuration = runManager.createConfiguration(name, factory)
     runManager.addConfiguration(configuration)
     return configuration
+  }
+
+  /** Makes [owner] a frame owner without run configurations of its own, as the workspace host of JetBrains Light. */
+  private fun suppressRunConfigurationsOf(owner: Project) {
+    ExtensionTestUtil.maskExtensions(ProjectFrameCapabilitiesService.EP_NAME, listOf(object : ProjectFrameCapabilitiesProvider {
+      override fun getCapabilities(project: Project): Set<ProjectFrameCapability> {
+        return if (project === owner) setOf(ProjectFrameCapability.SUPPRESS_OWN_RUN_CONFIGURATIONS) else emptySet()
+      }
+
+      override fun getUiPolicy(project: Project, capabilities: Set<ProjectFrameCapability>): ProjectFrameUiPolicy? = null
+    }), disposable)
   }
 
   private suspend fun openOwner(name: String): Project {
