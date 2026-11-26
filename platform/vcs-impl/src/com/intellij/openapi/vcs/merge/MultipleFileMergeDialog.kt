@@ -131,11 +131,10 @@ open class MultipleFileMergeDialog(
       runWithModalProgressBlocking(getModalTaskOwner(),
                                    VcsBundle.message("multiple.file.merge.dialog.progress.title.resolving.conflicts")) {
         val acceptance = model.prepareSideAcceptance(files)
-        withContext(Dispatchers.EDT) {
-          if (acceptance.filesWithModel.isNotEmpty() && confirmSideForModels(acceptance.filesWithModel, side)) {
-            model.acceptSideForModels(side, acceptance.filesWithModel)
-          }
-        }
+        val isConfirmed = withContext(Dispatchers.EDT) { confirmSideForModels(acceptance.filesWithModel, side) }
+        // Cancel keeps all the files, also the files without a merge model
+        if (!isConfirmed) return@runWithModalProgressBlocking
+        withContext(Dispatchers.EDT) { model.acceptSideForModels(side, acceptance.filesWithModel) }
         acceptSideForFiles(side, acceptance.filesWithoutModel)
       }
     }
@@ -143,7 +142,8 @@ open class MultipleFileMergeDialog(
   }
 
   /**
-   * Returns false when the user keeps the resolved changes of the merge models of the [files]. Asks only when a file has resolved changes.
+   * Returns false when the user cancels the Accept, to keep the resolved changes of the merge models of the [files].
+   * Asks only when a file has resolved changes.
    */
   @RequiresEdt
   private fun confirmSideForModels(files: List<VirtualFile>, side: Side): Boolean {
