@@ -1,0 +1,340 @@
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+package com.intellij.collaboration.ui.util
+
+import com.intellij.collaboration.ui.SimpleHtmlPane
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.WriteAction
+import com.intellij.openapi.editor.EditorFactory
+import com.intellij.platform.util.coroutines.childScope
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.ui.MutableCollectionComboBoxModel
+import com.intellij.ui.components.panels.Wrapper
+import com.intellij.util.ui.EmptyIcon
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.job
+import kotlinx.coroutines.yield
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import java.awt.Color
+import java.awt.event.ActionEvent
+import javax.swing.AbstractAction
+import javax.swing.Action
+import javax.swing.DefaultComboBoxModel
+import javax.swing.JButton
+import javax.swing.JEditorPane
+import javax.swing.JLabel
+import javax.swing.JPanel
+import javax.swing.JTextField
+import javax.swing.JToggleButton
+import javax.swing.ListModel
+import javax.swing.border.EmptyBorder
+
+@TestApplication
+class SwingBindingsTest {
+  @Test
+  fun `combo box model binding sorts the items and follows the selection in both directions`() =
+    timeoutRunBlocking(context = Dispatchers.EDT) {
+      val model = MutableCollectionComboBoxModel<String>()
+      val items = MutableStateFlow(listOf("b", "a"))
+      val selection = MutableStateFlow<String?>("b")
+      val bindingScope = childScope("combo box model binding")
+      model.bindIn(bindingScope, items, selection, naturalOrder())
+      assertEquals(listOf("a", "b"), model.items)
+      assertEquals("b", model.selectedItem)
+
+      selection.value = "a"
+      awaitUntil { model.selectedItem == "a" }
+
+      model.selectedItem = "b"
+      assertEquals("b", selection.value)
+
+      items.value = listOf("c", "b")
+      awaitUntil { model.items == listOf("b", "c") }
+      bindingScope.cancel()
+    }
+
+  @Test
+  fun `selected item binding follows the selection in both directions`() = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val model = DefaultComboBoxModel(arrayOf("a", "b"))
+    val selection = MutableStateFlow<String?>("b")
+    val bindingScope = childScope("selected item binding")
+    model.bindSelectedItemIn(bindingScope, selection)
+    assertEquals("b", model.selectedItem)
+
+    selection.value = "a"
+    awaitUntil { model.selectedItem == "a" }
+
+    model.selectedItem = "b"
+    assertEquals("b", selection.value)
+    bindingScope.cancel()
+  }
+
+  @Test
+  fun `visibility binding`() = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val label = JLabel()
+    assertBindingFollows(first = false, second = true, current = label::isVisible) { cs, flow ->
+      label.bindVisibilityIn(cs, flow)
+    }
+  }
+
+  @Test
+  fun `enabled binding`() = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val label = JLabel()
+    assertBindingFollows(first = false, second = true, current = label::isEnabled) { cs, flow ->
+      label.bindEnabledIn(cs, flow)
+    }
+  }
+
+  @Test
+  fun `disabled binding`() = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val label = JLabel()
+    assertBindingFollows(first = true, second = false, current = { !label.isEnabled }) { cs, flow ->
+      label.bindDisabledIn(cs, flow)
+    }
+  }
+
+  @Test
+  fun `border binding`() = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val label = JLabel()
+    assertBindingFollows(first = EmptyBorder(1, 1, 1, 1), second = EmptyBorder(2, 2, 2, 2), current = label::getBorder) { cs, flow ->
+      label.bindBorderIn(cs, flow)
+    }
+  }
+
+  @Test
+  fun `background binding`() = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val label = JLabel()
+    assertBindingFollows(first = Color.RED, second = Color.BLUE, current = label::getBackground) { cs, flow ->
+      label.bindBackgroundIn(cs, flow)
+    }
+  }
+
+  @Test
+  fun `tooltip text binding`() = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val label = JLabel()
+    assertBindingFollows(first = "a", second = "b", current = label::getToolTipText) { cs, flow ->
+      label.bindTooltipTextIn(cs, flow)
+    }
+  }
+
+  @Test
+  fun `text binding of a text component`() = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val field = JTextField()
+    assertBindingFollows(first = "a", second = "b", current = field::getText) { cs, flow ->
+      field.bindTextIn(cs, flow)
+    }
+  }
+
+  @Test
+  fun `text binding of a text component reports the edits of the text`() = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val field = JTextField()
+    val texts = MutableStateFlow("a")
+    val edits = mutableListOf<String>()
+    val bindingScope = childScope("text binding")
+    field.bindTextIn(bindingScope, texts) { edits += it }
+    assertEquals("a", field.text)
+
+    field.text = "typed"
+    assertEquals("typed", edits.last())
+
+    texts.value = "b"
+    awaitUntil { field.text == "b" }
+    bindingScope.cancel()
+  }
+
+  @Test
+  fun `text binding of an editor pane`() = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val pane = JEditorPane()
+    assertBindingFollows(first = "a", second = "b", current = pane::getText) { cs, flow ->
+      pane.bindTextIn(cs, flow)
+    }
+  }
+
+  @Test
+  fun `html text binding of an editor pane`() = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val pane = SimpleHtmlPane()
+    assertBindingFollows(first = "a", second = "b", current = { pane.document.getText(0, pane.document.length).trim() }) { cs, flow ->
+      pane.bindTextHtmlIn(cs, flow)
+    }
+  }
+
+  @Test
+  fun `text binding of a label`() = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val label = JLabel()
+    assertBindingFollows(first = "a", second = "b", current = label::getText) { cs, flow ->
+      label.bindTextIn(cs, flow)
+    }
+  }
+
+  @Test
+  fun `icon binding of a label`() = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val label = JLabel()
+    assertBindingFollows(first = EmptyIcon.create(1), second = EmptyIcon.create(2), current = label::getIcon) { cs, flow ->
+      label.bindIconIn(cs, flow)
+    }
+  }
+
+  @Test
+  fun `text binding of a button`() = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val button = JButton()
+    assertBindingFollows(first = "a", second = "b", current = button::getText) { cs, flow ->
+      button.bindTextIn(cs, flow)
+    }
+  }
+
+  @Test
+  fun `text binding of an action`() = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val action = TestAction()
+    assertBindingFollows(first = "a", second = "b", current = { action.getValue(Action.NAME) }) { cs, flow ->
+      action.bindTextIn(cs, flow)
+    }
+  }
+
+  @Test
+  fun `enabled binding of an action`() = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val action = TestAction()
+    assertBindingFollows(first = false, second = true, current = action::isEnabled) { cs, flow ->
+      action.bindEnabledIn(cs, flow)
+    }
+  }
+
+  @Test
+  fun `text binding of a document follows the text in both directions`() = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val document = EditorFactory.getInstance().createDocument("")
+    val texts = MutableStateFlow("a")
+    val bindingScope = childScope("document text binding")
+    document.bindTextIn(bindingScope, texts)
+    assertEquals("a", document.text)
+
+    WriteAction.run<Throwable> { document.setText("typed") }
+    assertEquals("typed", texts.value)
+
+    texts.value = "b"
+    awaitUntil { document.text == "b" }
+    bindingScope.cancel()
+  }
+
+  @Test
+  fun `content binding`() = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val wrapper = Wrapper()
+    assertBindingFollows(first = JLabel("a"), second = JLabel("b"), current = wrapper::getTargetComponent) { cs, flow ->
+      wrapper.bindContentIn(cs, flow)
+    }
+  }
+
+  @Test
+  fun `content binding creates the content for each value and restores the default content when it stops`() =
+    timeoutRunBlocking(context = Dispatchers.EDT) {
+      val default = JLabel("default")
+      val wrapper = Wrapper(default)
+      val values = MutableStateFlow("a")
+      val contentScopes = mutableListOf<CoroutineScope>()
+      val bindingScope = childScope("content binding")
+      wrapper.bindContentIn(bindingScope, values, default) { value ->
+        contentScopes += this
+        JLabel(value)
+      }
+      assertEquals("a", wrapper.contentText())
+
+      values.value = "b"
+      awaitUntil { wrapper.contentText() == "b" }
+      assertFalse(contentScopes.first().isActive)
+
+      bindingScope.cancel()
+      awaitUntil { wrapper.targetComponent === default }
+    }
+
+  @Test
+  fun `child binding replaces its child for each value`() = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val panel = JPanel().apply {
+      add(JLabel("fixed"))
+    }
+    val values = MutableStateFlow<String?>("a")
+    val bindingScope = childScope("child binding")
+    panel.bindChildIn(bindingScope, values, index = 0) { value -> value?.let(::JLabel) }
+    assertEquals(listOf("a", "fixed"), panel.texts())
+
+    values.value = null
+    awaitUntil { panel.texts() == listOf("fixed") }
+
+    values.value = "b"
+    awaitUntil { panel.texts() == listOf("b", "fixed") }
+
+    bindingScope.cancel()
+    awaitUntil { panel.texts() == listOf("fixed") }
+  }
+
+  @Test
+  fun `selected binding takes the state of the button and follows it in both directions`() = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val button = JToggleButton().apply {
+      isSelected = true
+    }
+    val selected = MutableStateFlow(false)
+    val bindingScope = childScope("selected binding")
+    button.bindSelectedIn(bindingScope, selected)
+    assertTrue(selected.value)
+
+    selected.value = false
+    awaitUntil { !button.isSelected }
+
+    button.isSelected = true
+    assertTrue(selected.value)
+    bindingScope.cancel()
+  }
+
+  @Test
+  fun `list model follows the items`() = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val items = MutableStateFlow<Iterable<String>>(listOf("a", "b"))
+    val bindingScope = childScope("list model binding")
+    val model = items.toListModelIn(bindingScope)
+    awaitUntil { model.elements() == listOf("a", "b") }
+
+    items.value = listOf("b", "c")
+    awaitUntil { model.elements() == listOf("b", "c") }
+    bindingScope.cancel()
+  }
+
+  /**
+   * Checks that the binding that [bind] launches applies [first] before it returns, then follows [second],
+   * and stops when its scope is cancelled.
+   */
+  private suspend fun <T> CoroutineScope.assertBindingFollows(first: T, second: T, current: () -> Any?, bind: (CoroutineScope, Flow<T>) -> Unit) {
+    val values = MutableStateFlow(first)
+    val bindingScope = childScope("binding")
+    bind(bindingScope, values)
+    assertEquals(first, current(), "The binding did not apply the first value in place")
+
+    values.value = second
+    awaitUntil { current() == second }
+
+    bindingScope.cancel()
+    bindingScope.coroutineContext.job.join()
+    values.value = first
+    repeat(10) { yield() }
+    assertEquals(second, current(), "The binding applied a value after its scope was cancelled")
+  }
+
+  private suspend fun awaitUntil(condition: () -> Boolean) {
+    while (!condition()) {
+      yield()
+    }
+  }
+
+  private fun JPanel.texts(): List<String> = components.map { (it as JLabel).text }
+
+  private fun <T> ListModel<T>.elements(): List<T> = (0 until size).map(::getElementAt)
+
+  private fun Wrapper.contentText(): String? = (targetComponent as? JLabel)?.text
+
+  private class TestAction : AbstractAction() {
+    override fun actionPerformed(e: ActionEvent) = Unit
+  }
+}
