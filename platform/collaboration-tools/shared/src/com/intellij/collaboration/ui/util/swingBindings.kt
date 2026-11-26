@@ -179,9 +179,7 @@ fun JComponent.bindEnabledIn(scope: CoroutineScope, enabledFlow: Flow<Boolean>) 
 @ApiStatus.Internal
 fun JComponent.bindDisabled(debugName: String, disabledFlow: Flow<Boolean>) {
   showingScope(debugName) {
-    disabledFlow.collect {
-      isEnabled = !it
-    }
+    bindDisabledIn(this, disabledFlow)
   }
 }
 
@@ -265,9 +263,7 @@ fun JEditorPane.bindTextIn(scope: CoroutineScope, textFlow: Flow<@Nls String>) {
 @ApiStatus.Internal
 fun JEditorPane.bindTextHtml(debugName: String, textFlow: Flow<@Nls String>) {
   showingScope(debugName) {
-    textFlow.collect {
-      setHtmlBody(it)
-    }
+    bindTextHtmlIn(this, textFlow)
   }
 }
 
@@ -296,9 +292,7 @@ fun JLabel.bindTextIn(scope: CoroutineScope, textFlow: Flow<@Nls String>) {
 @ApiStatus.Internal
 fun JLabel.bindIcon(debugName: String, iconFlow: Flow<Icon?>) {
   showingScope(debugName) {
-    iconFlow.collect {
-      icon = it
-    }
+    bindIconIn(this, iconFlow)
   }
 }
 
@@ -398,7 +392,7 @@ fun <D> Wrapper.bindContent(
   componentFactory: CoroutineScope.(D) -> JComponent?,
 ) {
   launchOnShow(debugName) {
-    bindContentImpl(dataFlow, null, componentFactory)
+    bindContentIn(this, dataFlow, componentFactory)
   }
 }
 
@@ -410,7 +404,7 @@ fun <D> Wrapper.bindContent(
   componentFactory: CoroutineScope.(D) -> JComponent?,
 ) {
   launchOnShow(debugName) {
-    bindContentImpl(dataFlow, defaultComponent, componentFactory)
+    bindContentIn(this, dataFlow, defaultComponent, componentFactory)
   }
 }
 
@@ -440,10 +434,7 @@ fun Wrapper.bindContent(
   debugName: String, contentFlow: Flow<JComponent?>,
 ) {
   launchOnShow(debugName) {
-    contentFlow.collect {
-      setContent(it)
-      repaint()
-    }
+    bindContentIn(this, contentFlow)
   }
 }
 
