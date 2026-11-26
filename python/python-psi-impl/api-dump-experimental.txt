@@ -31,7 +31,6 @@
 - showConflicts(com.intellij.openapi.project.Project,java.util.List,java.lang.String,java.lang.String):Z
 - showErrorHint(com.intellij.openapi.editor.Editor,java.lang.String):V
 - showInputDialog(com.intellij.openapi.project.Project,java.lang.String,java.lang.String,java.lang.String,com.intellij.openapi.ui.InputValidator):java.lang.String
-- showPopup(com.intellij.openapi.project.Project,java.util.List,java.lang.String,com.intellij.util.Consumer):V
 - showYesDialog(com.intellij.openapi.project.Project,java.lang.String,java.lang.String):Z
 *:com.jetbrains.python.PythonUiService$InplaceRenameListener
 - a:templateFinished(Z,Z):V

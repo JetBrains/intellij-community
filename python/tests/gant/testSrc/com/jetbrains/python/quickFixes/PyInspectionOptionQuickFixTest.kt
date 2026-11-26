@@ -6,12 +6,20 @@ import com.intellij.codeInspection.InspectionProfileEntry
 import com.intellij.codeInspection.LocalInspectionTool
 import com.intellij.codeInspection.ex.QuickFixWrapper
 import com.intellij.idea.TestFor
+import com.intellij.modcommand.ModChooseAction
+import com.intellij.modcommand.ModCommandExecutor
+import com.intellij.openapi.application.runReadAction
+import com.intellij.openapi.command.CommandProcessor
 import com.intellij.profile.codeInspection.InspectionProfileManager
 import com.intellij.testFramework.runInEdtAndWait
 import com.jetbrains.python.PyBundle
+import com.jetbrains.python.PyPsiBundle
 import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
 import com.jetbrains.python.fixtures.PyCodeInsightTestCase
+import com.jetbrains.python.inspections.PyPep8NamingInspection
+import com.jetbrains.python.inspections.PyShadowingBuiltinsInspection
+import com.jetbrains.python.inspections.PyStringConversionWithoutDunderMethodInspection
 import com.jetbrains.python.inspections.quickfix.AddIgnoredIdentifierQuickFix
 import com.jetbrains.python.inspections.unresolvedReference.PyUnresolvedReferencesInspection
 import org.assertj.core.api.Assertions.assertThat
@@ -24,9 +32,13 @@ import org.junit.jupiter.api.Test
  */
 @Subsystems.QuickFixes
 @Layers.Functional
+@TestFor(issues = ["PY-94465"])
 class PyInspectionOptionQuickFixTest : PyCodeInsightTestCase() {
   override val defaultInspections: Set<Class<out LocalInspectionTool>> = setOf(
     PyUnresolvedReferencesInspection::class.java,
+    PyShadowingBuiltinsInspection::class.java,
+    PyPep8NamingInspection::class.java,
+    PyStringConversionWithoutDunderMethodInspection::class.java,
   )
 
   @Test
@@ -67,9 +79,123 @@ class PyInspectionOptionQuickFixTest : PyCodeInsightTestCase() {
     }
   }
 
+  @Test
+  @TestFor(classes = [PyShadowingBuiltinsInspection::class])
+  fun `a second ignored built-in name keeps the first`() = runInEdtAndWait {
+    withInspections {
+      launchFix("""
+        def f(list):
+            pass
+      """, PyPsiBundle.message("QFIX.ignore.shadowed.built.in.name", "list"))
+      launchFix("""
+        def f(dict):
+            pass
+      """, PyPsiBundle.message("QFIX.ignore.shadowed.built.in.name", "dict"))
+
+      assertThat(currentTool<PyShadowingBuiltinsInspection>().ignoredNames).containsExactly("list", "dict")
+    }
+  }
+
+  @Test
+  @TestFor(classes = [PyPep8NamingInspection::class])
+  fun `a second ignored naming error keeps the first`() = runInEdtAndWait {
+    withInspections {
+      launchFix("""
+        def MyFunction():
+            pass
+      """, PyPsiBundle.message("QFIX.NAME.ignore.errors.like.this"))
+      launchFix("""
+        def f():
+            MyVariable = 1
+            return MyVariable
+      """, PyPsiBundle.message("QFIX.NAME.ignore.errors.like.this"))
+
+      assertThat(currentTool<PyPep8NamingInspection>().ignoredErrors).containsExactly("N802", "N806")
+    }
+  }
+
+  @Test
+  @TestFor(classes = [PyPep8NamingInspection::class])
+  fun `a second ignored base class keeps the first and the defaults`() = runInEdtAndWait {
+    withInspections {
+      launchChooserOption("""
+        class Base:
+            pass
+
+        class A(Base):
+            def MethodA(self):
+                pass
+      """, PyPsiBundle.message("INSP.pep8.ignore.method.names.for.descendants.of.class"), "aaa.Base")
+      launchChooserOption("""
+        class B:
+            def MethodB(self):
+                pass
+      """, PyPsiBundle.message("INSP.pep8.ignore.method.names.for.descendants.of.class"), "aaa.B")
+
+      assertThat(currentTool<PyPep8NamingInspection>().ignoredBaseClasses)
+        .containsExactly("unittest.TestCase", "unittest.case.TestCase", "aaa.Base", "aaa.B")
+    }
+  }
+
+  @Test
+  @TestFor(classes = [PyStringConversionWithoutDunderMethodInspection::class])
+  fun `a second ignored type keeps the first`() = runInEdtAndWait {
+    withInspections {
+      launchFix("""
+        class A:
+            pass
+
+        str(A())
+      """, PyPsiBundle.message("INSP.string.conversion.add.to.ignored.types", "A"))
+      launchFix("""
+        class B:
+            pass
+
+        str(B())
+      """, PyPsiBundle.message("INSP.string.conversion.add.to.ignored.types", "B"))
+
+      assertThat(currentTool<PyStringConversionWithoutDunderMethodInspection>().ignoredTypes).containsExactly("aaa.A", "aaa.B")
+    }
+  }
+
+  @Test
+  @TestFor(classes = [PyStringConversionWithoutDunderMethodInspection::class])
+  fun `a second removed reported type keeps the first removed`() = runInEdtAndWait {
+    withInspections {
+      launchFix("""
+        def g():
+            pass
+
+        f"{g}"
+      """, PyPsiBundle.message("INSP.string.conversion.remove.from.reported.types", "FunctionType"))
+      launchFix("""
+        class A:
+            pass
+
+        f"{A}"
+      """, PyPsiBundle.message("INSP.string.conversion.remove.from.reported.types", "type"))
+
+      assertThat(currentTool<PyStringConversionWithoutDunderMethodInspection>().reportedTypes).containsExactly("builtins.object")
+    }
+  }
+
   private fun launchFix(code: String, fixName: String) {
     myFixture.configureByText("aaa.py", code.trimIndent())
     myFixture.launchAction(findFix(fixName))
+  }
+
+  private fun launchChooserOption(code: String, fixName: String, optionName: String) {
+    myFixture.configureByText("aaa.py", code.trimIndent())
+    val fix = findFix(fixName).asModCommandAction()!!
+    val context = myFixture.actionContext
+    val command = runReadAction {
+      val chooser = fix.perform(context) as ModChooseAction
+      val option = chooser.actions().single { it.getPresentation(context)?.name == optionName }
+      option.perform(context)
+    }
+    CommandProcessor.getInstance().executeCommand(myFixture.project, {
+      ModCommandExecutor.getInstance().executeInteractively(context, command, myFixture.editor)
+    }, null, null)
   }
 
   private fun findFix(fixName: String): IntentionAction {
