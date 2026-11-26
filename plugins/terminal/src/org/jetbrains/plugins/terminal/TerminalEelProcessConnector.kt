@@ -11,13 +11,15 @@ import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.plugins.terminal.arrangement.ProcessInfoUtil
 import org.jetbrains.plugins.terminal.session.impl.dto.TerminalGridGeometryDto
 import org.jetbrains.plugins.terminal.session.toTermSize
+import java.nio.charset.StandardCharsets
 
 /**
  * The [TerminalProcessConnector] of a process that the IDE starts through Eel.
- * It reads and writes the process through [ttyConnector]. The process does not survive the exit of the client.
+ * It reads and writes the process through [ttyConnector]. The process does not survive the exit of the IDE that starts it.
  */
 @ApiStatus.Internal
 class TerminalEelProcessConnector(
+  /** TODO: get rid of TtyConnector and use [TerminalProcessHolder] directly? */
   val ttyConnector: TtyConnector,
   override val processInfo: TerminalProcessInfo,
 ) : TerminalProcessConnector {
@@ -47,8 +49,19 @@ class TerminalEelProcessConnector(
     ttyConnector.close()
   }
 
+  /** Waits for the exit of the process and returns its exit code. Call it after the end of [output]. */
+  suspend fun awaitExit(): Int = withContext(Dispatchers.IO) { ttyConnector.waitFor() }
+
   override fun toString(): String {
     return "TerminalEelProcessConnector(ttyConnector=$ttyConnector)"
+  }
+
+  companion object {
+    /** Wraps a process of [startProcess], as [LocalTerminalDirectRunner.createTtyConnector] does. */
+    fun create(processHolder: TerminalProcessHolder): TerminalEelProcessConnector {
+      val ttyConnector = LocalTerminalTtyConnector(processHolder, StandardCharsets.UTF_8)
+      return TerminalEelProcessConnector(ttyConnector, TerminalEelProcessInfo(ttyConnector))
+    }
   }
 }
 

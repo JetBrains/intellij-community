@@ -109,9 +109,8 @@ class LocalTerminalTtyConnector internal constructor(
  *
  * @throws LocalTtyConnectorClosingException if failed to perform the closing activities.
  */
-@ApiStatus.Internal
 @Throws(LocalTtyConnectorClosingException::class)
-suspend fun TerminalProcessHolder.terminate(): Unit = withContext(Dispatchers.IO + NonCancellable) {
+internal suspend fun TerminalProcessHolder.terminate(): Unit = withContext(Dispatchers.IO + NonCancellable) {
   when {
     ptyProcess is UnixPtyProcess -> {
       terminateLocalPosixProcess(this@terminate, ptyProcess)

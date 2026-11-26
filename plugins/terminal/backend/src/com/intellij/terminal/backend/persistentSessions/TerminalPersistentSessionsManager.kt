@@ -77,7 +77,7 @@ internal class TerminalPersistentSessionsManager(private val project: Project, p
     return sessions[id]?.awaitStarted()
   }
 
-  /** Idempotent. Removes the session at once. Waits for a start in progress, and returns after the kill sequence of its process. */
+  /** Idempotent. Removes the session at once. Waits for a start in progress, and starts the end of its process. Does not wait for its exit. */
   suspend fun terminateSession(id: TerminalPersistentSessionId) {
     val start = sessions.remove(id) ?: return
     // Nothing else ends the process of a start in progress, so a cancellation of the call must not stop the wait.

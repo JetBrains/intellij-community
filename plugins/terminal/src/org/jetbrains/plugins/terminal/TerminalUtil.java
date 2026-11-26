@@ -21,7 +21,6 @@ import com.jediterm.terminal.TtyConnector;
 import com.pty4j.unix.UnixPtyProcess;
 import com.pty4j.windows.conpty.WinConPtyProcess;
 import com.pty4j.windows.winpty.WinPtyProcess;
-import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.plugins.terminal.util.TerminalEelProcessesKt;
@@ -72,10 +71,9 @@ public final class TerminalUtil {
 
   /// Determines if any command is running in the shell process, as [#hasRunningCommands(TtyConnector)] does.
   /// That method calls this one after its soft thread assertions, so the annotations generate no assertion.
-  @ApiStatus.Internal
   @RequiresReadLockAbsence(generateAssertion = false)
   @RequiresBackgroundThread(generateAssertion = false)
-  public static boolean hasRunningCommands(@NotNull TerminalProcessHolder shellProcess) throws IllegalStateException {
+  private static boolean hasRunningCommands(@NotNull TerminalProcessHolder shellProcess) throws IllegalStateException {
     var localResult = localProcessHasRunningCommands(shellProcess.getPtyProcess());
     if (localResult != null) return localResult;
     return TerminalEelProcessesKt.hasRunningCommandsBlocking(shellProcess);
