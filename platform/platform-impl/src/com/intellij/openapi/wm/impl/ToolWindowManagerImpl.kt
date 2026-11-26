@@ -26,7 +26,6 @@ import com.intellij.openapi.application.writeIntentReadAction
 import com.intellij.openapi.components.ComponentManagerEx
 import com.intellij.openapi.components.service
 import com.intellij.openapi.components.serviceAsync
-import com.intellij.openapi.components.serviceIfCreated
 import com.intellij.openapi.diagnostic.debug
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.extensions.PluginDescriptor
@@ -34,7 +33,7 @@ import com.intellij.openapi.extensions.TechnologyFilter
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.FileEditorManagerListener
 import com.intellij.openapi.fileEditor.impl.EditorsSplitters
-import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
+import com.intellij.openapi.fileEditor.workspace.impl.projectEditorTree
 import com.intellij.openapi.options.advanced.AdvancedSettings
 import com.intellij.openapi.progress.ProcessCanceledException
 import com.intellij.openapi.project.Project
@@ -141,9 +140,9 @@ private val performShowInSeparateTask = System.getProperty("idea.toolwindow.show
  */
 @RequiresEdt
 private fun emptyEditorAreaClaimsClosedEditorFocus(project: Project): Boolean {
-  val fileEditorManager = project.serviceIfCreated<FileEditorManager>() as? FileEditorManagerImpl ?: return false
+  val tree = projectEditorTree(project) ?: return false
   // the init job is awaited because `splitters` reaches `mainSplitters`, which exists only once that job has completed
-  return fileEditorManager.initJob.isCompleted && fileEditorManager.splitters.isEmptyStateFocusRequestPending()
+  return tree.initJob.isCompleted && tree.splitters.isEmptyStateFocusRequestPending()
 }
 
 /** The rank of [anchor] in the layout order of [ToolWindowManagerImpl.findDefaultToolWindowToFocus]. */

@@ -17,6 +17,7 @@ import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
 import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
 import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
 import com.intellij.openapi.fileEditor.workspace.impl.WorkspaceFileEditorManagerImpl
+import com.intellij.openapi.fileEditor.workspace.impl.projectEditorSplitters
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ex.ProjectManagerEx
 import com.intellij.openapi.startup.StartupManager
@@ -213,7 +214,7 @@ internal class WorkspaceFileEditorManagerTest {
     Disposer.dispose(other)
     assertThat(otherSplitters.coroutineScope.isActive).isFalse()
 
-    assertThat(workspaceManager.mainSplitters).isSameAs(manager.mainSplitters).isSameAs(splitters)
+    assertThat(projectEditorSplitters(project)).isSameAs(manager.mainSplitters).isSameAs(splitters)
   }
 
   @Test

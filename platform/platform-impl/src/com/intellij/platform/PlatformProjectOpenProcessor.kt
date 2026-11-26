@@ -23,14 +23,13 @@ import com.intellij.openapi.application.asContextElement
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.components.service
 import com.intellij.openapi.components.serviceAsync
-import com.intellij.openapi.components.serviceIfCreated
 import com.intellij.openapi.components.serviceOrNull
 import com.intellij.openapi.diagnostic.getOrLogException
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.OpenFileDescriptor
-import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
+import com.intellij.openapi.fileEditor.workspace.impl.projectEditorTree
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ex.ProjectManagerEx
@@ -586,11 +585,11 @@ private fun endStartupEmptyStatePresentationHold(project: Project) {
   if (project.isDisposed) {
     return
   }
-  val fileEditorManager = project.serviceIfCreated<FileEditorManager>() as? FileEditorManagerImpl ?: return
-  if (!fileEditorManager.initJob.isCompleted || fileEditorManager.initJob.isCancelled) {
+  val tree = projectEditorTree(project) ?: return
+  if (!tree.initJob.isCompleted || tree.initJob.isCancelled) {
     return
   }
-  fileEditorManager.mainSplitters.endStartupEmptyStatePresentationHold()
+  tree.mainSplitters.endStartupEmptyStatePresentationHold()
 }
 
 @Internal

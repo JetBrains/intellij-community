@@ -12,8 +12,7 @@ import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.UI
 import com.intellij.openapi.application.asContextElement
 import com.intellij.openapi.components.serviceAsync
-import com.intellij.openapi.fileEditor.FileEditorManager
-import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
+import com.intellij.openapi.fileEditor.workspace.impl.projectEditorTreeAsync
 import com.intellij.openapi.observable.util.whenDisposedOrNow
 import com.intellij.openapi.progress.impl.PerProjectTaskInfoEntityCollector
 import com.intellij.openapi.project.Project
@@ -251,21 +250,21 @@ internal class GuestProjectFrameAllocator(private val frameOwner: Project) : Pro
       projectInitObservable.awaitProjectInit()
       // the status bar of the frame shows the background tasks of the guest, as it shows the status text
       project.serviceAsync<PerProjectTaskInfoEntityCollector>().startCollectingOwnTasks()
-      val fileEditorManager = FileEditorManager.getInstanceAsync(project) as FileEditorManagerImpl
-      fileEditorManager.initJob.join()
+      val tree = projectEditorTreeAsync(project)!!
+      tree.initJob.join()
       // DaemonCodeAnalyzer uses FileEditorManager
       coroutineScope { preloadDaemonServices(project) }
       withContext(Dispatchers.EDT + ModalityState.any().asContextElement()) {
         // the state of the dockable editors, as for a project with a frame of its own
-        fileEditorManager.initDockableContentFactory()
+        tree.initDockableContentFactory()
         // the owner can close while the guest opens, and a released frame shows no card
         if (!frameHelper.isDisposed()) {
-          frameHelper.editorArea.addGuestEditors(project, fileEditorManager.mainSplitters)
+          frameHelper.editorArea.addGuestEditors(project, tree.mainSplitters)
         }
       }
       (project.serviceAsync<ToolWindowManager>() as? ToolWindowManagerImpl)?.initDetachedDefaultPane(frameHelper.frame, frameOwner)
       // the card is in the frame, so a restored editor shows as soon as the guest is the active project
-      restoreFrameGuestEditors(project, fileEditorManager)
+      restoreFrameGuestEditors(project, tree)
       project.getOrCreateIdeFrameDeferred().complete(frameHelper)
     }
     finally {

@@ -6,10 +6,8 @@ import com.intellij.openapi.application.UI
 import com.intellij.openapi.application.UiWithModelAccess
 import com.intellij.openapi.application.asContextElement
 import com.intellij.openapi.components.serviceAsync
-import com.intellij.openapi.components.serviceIfCreated
 import com.intellij.openapi.extensions.trackEachExtensionSafe
-import com.intellij.openapi.fileEditor.FileEditorManager
-import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
+import com.intellij.openapi.fileEditor.workspace.impl.projectEditorTree
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.wm.IdeRootPaneNorthExtension
@@ -72,9 +70,9 @@ internal class IdeProjectFrameHelper(
     }
     // the title of the frame names the file of the active project
     coroutineScope.launch(CoroutineName("frame title update on active project change")) {
-      val fileEditorManager = active.serviceIfCreated<FileEditorManager>() as? FileEditorManagerImpl ?: return@launch
-      fileEditorManager.initJob.join()
-      fileEditorManager.mainSplitters.updateFrameTitle()
+      val tree = projectEditorTree(active) ?: return@launch
+      tree.initJob.join()
+      tree.mainSplitters.updateFrameTitle()
     }
   }
 

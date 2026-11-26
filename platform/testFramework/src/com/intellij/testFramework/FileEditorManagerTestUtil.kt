@@ -4,6 +4,7 @@ package com.intellij.testFramework
 import com.intellij.openapi.components.ExpandMacroToPathMap
 import com.intellij.openapi.fileEditor.impl.EditorSplitterState
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
+import com.intellij.openapi.fileEditor.workspace.impl.projectEditorSplitters
 import com.intellij.openapi.util.JDOMUtil
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.vfs.StandardFileSystems
@@ -58,8 +59,8 @@ object FileEditorManagerTestUtil {
     map.addMacroExpand(PathMacroUtil.PROJECT_DIR_MACRO_NAME, testDataPath)
     map.substitute(rootElement, true, true)
     runWithModalProgressBlocking(manager.project, "") {
-      manager.mainSplitters.restoreEditors(EditorSplitterState(rootElement))
-      manager.mainSplitters.windows().flatMap { it.composites() }.forEach {
+      projectEditorSplitters(manager.project).restoreEditors(EditorSplitterState(rootElement))
+      projectEditorSplitters(manager.project).windows().flatMap { it.composites() }.forEach {
         it.waitForAvailable()
       }
     }

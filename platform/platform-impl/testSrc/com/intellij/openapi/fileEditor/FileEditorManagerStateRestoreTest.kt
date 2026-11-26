@@ -9,6 +9,7 @@ import com.intellij.openapi.extensions.LoadingOrder
 import com.intellij.openapi.fileEditor.impl.EditorSplitterState
 import com.intellij.openapi.fileEditor.impl.EditorTabTitleProvider
 import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
+import com.intellij.openapi.fileEditor.workspace.impl.projectEditorSplitters
 import com.intellij.openapi.fileTypes.PlainTextFileType
 import com.intellij.openapi.fileTypes.UserBinaryFileType
 import com.intellij.openapi.progress.ProgressManager
@@ -73,7 +74,7 @@ class FileEditorManagerStateRestoreTest : FileEditorManagerTestBase() {
     assertThat(JDOMUtil.write(state)).contains(file.url)
 
     val expected = Element("state")
-    manager.mainSplitters.writeExternal(expected)
+    projectEditorSplitters(project).writeExternal(expected)
     assertThat(JDOMUtil.write(state)).isEqualTo(JDOMUtil.write(expected))
   }
 

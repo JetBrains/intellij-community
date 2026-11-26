@@ -6,6 +6,7 @@ import com.intellij.openapi.fileEditor.impl.DockableEditorTabbedContainer
 import com.intellij.openapi.fileEditor.impl.EditorSplitterState
 import com.intellij.openapi.fileEditor.impl.EditorsSplitters
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
+import com.intellij.openapi.fileEditor.workspace.impl.projectEditorSplitters
 import com.intellij.openapi.progress.runBlockingModalWithRawProgressReporter
 import com.intellij.openapi.project.Project
 import com.intellij.tasks.TaskBundle
@@ -21,18 +22,18 @@ internal class OpenEditorsContextProvider : WorkingContextProvider() {
   override fun getDescription(): String = TaskBundle.message("open.editors.and.positions")
 
   override fun saveContext(project: Project, element: Element) {
-    val fileEditorManager = getFileEditorManager(project)
-    fileEditorManager?.mainSplitters?.writeExternal(element)
+    if (getFileEditorManager(project) != null) {
+      projectEditorSplitters(project).writeExternal(element)
+    }
     element.addContent((DockManager.getInstance(project) as DockManagerImpl).state)
   }
 
   override fun loadContext(project: Project, element: Element) {
     val requestFocus = editorHadFocus()
 
-    val fileEditorManager = getFileEditorManager(project)
-    if (fileEditorManager != null) {
+    if (getFileEditorManager(project) != null) {
       runBlockingModalWithRawProgressReporter(project, TaskBundle.message("open.editors.and.positions")) {
-        fileEditorManager.mainSplitters.restoreEditors(state = EditorSplitterState(element), requestFocus = requestFocus)
+        projectEditorSplitters(project).restoreEditors(state = EditorSplitterState(element), requestFocus = requestFocus)
       }
     }
     val dockState = element.getChild("state")
@@ -58,7 +59,7 @@ internal class OpenEditorsContextProvider : WorkingContextProvider() {
     val fileEditorManager = getFileEditorManager(project)
     if (fileEditorManager != null) {
       fileEditorManager.closeAllFiles()
-      fileEditorManager.mainSplitters.clear()
+      projectEditorSplitters(project).clear()
     }
     val dockManager = DockManager.getInstance(project) as DockManagerImpl
     for (container in dockManager.containers) {

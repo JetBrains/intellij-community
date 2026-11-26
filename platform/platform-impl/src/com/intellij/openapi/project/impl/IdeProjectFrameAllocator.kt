@@ -43,6 +43,9 @@ import com.intellij.openapi.fileEditor.impl.EditorsSplitters
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
 import com.intellij.openapi.fileEditor.impl.stopOpenFilesActivity
 import com.intellij.openapi.fileEditor.impl.text.AsyncEditorLoader
+import com.intellij.openapi.fileEditor.workspace.impl.ProjectEditorTree
+import com.intellij.openapi.fileEditor.workspace.impl.projectEditorTree
+import com.intellij.openapi.fileEditor.workspace.impl.projectEditorTreeAsync
 import com.intellij.openapi.options.advanced.AdvancedSettings
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ReadmeShownUsageCollector.README_OPENED_ON_START_TS
@@ -151,7 +154,7 @@ internal class IdeProjectFrameAllocator(
       preloadRecentProjectsWithoutCurrent(project)
     }
     project.getOrCreatePostOpenEditorsDeferred()
-    (FileEditorManager.getInstanceAsync(project) as? FileEditorManagerImpl)?.initJob?.join()
+    projectEditorTreeAsync(project)?.initJob?.join()
   }
 
   private suspend fun permitMainMenuFill(project: Project) {
@@ -237,12 +240,12 @@ internal class IdeProjectFrameAllocator(
           }
 
           launch {
-            val fileEditorManager = FileEditorManager.getInstanceAsync(project) as FileEditorManagerImpl
-            fileEditorManager.initJob.join()
+            val tree = projectEditorTreeAsync(project)!!
+            tree.initJob.join()
             span("frame document component install", Dispatchers.UiWithModelAccess) {
-              frameHelper.editorArea.setOwnerEditors(fileEditorManager.mainSplitters)
+              frameHelper.editorArea.setOwnerEditors(tree.mainSplitters)
               // the restore of the saved editors waits for the project init, and the skeleton fills the editor area until then
-              fileEditorManager.showStartupSkeleton()
+              tree.manager.showStartupSkeleton()
             }
           }
 
@@ -256,12 +259,12 @@ internal class IdeProjectFrameAllocator(
         val reopeningEditorJob = launch {
           val project = projectInitObservable.awaitProjectInit()
           span("restoreEditors") {
-            val fileEditorManager = FileEditorManager.getInstanceAsync(project) as FileEditorManagerImpl
+            val tree = projectEditorTreeAsync(project)!!
             val interactiveOnEditorShown = serviceAsync<ProjectFrameCapabilitiesService>()
               .has(project, ProjectFrameCapability.INTERACTIVE_ON_EDITOR_SHOWN)
             restoreEditors(
               project = project,
-              fileEditorManager = fileEditorManager,
+              tree = tree,
               opensFileAfterProjectOpen = options.opensFileAfterProjectOpen,
               onEditorsShown = if (interactiveOnEditorShown) {
                 { completeFrameLoadingOnEditorsShown(project = project, done = frameLoadingDone, frameHelperInitJob = frameHelperInitJob) }
@@ -392,6 +395,7 @@ internal class IdeProjectFrameAllocator(
               postOpenEditors(
                 frameHelper = frameHelper,
                 fileEditorManager = FileEditorManager.getInstanceAsync(project) as FileEditorManagerImpl,
+                tree = projectEditorTreeAsync(project)!!,
                 toolWindowInitJob = toolWindowInitJob,
                 project = project,
               )
@@ -785,10 +789,10 @@ internal fun CoroutineScope.preloadDaemonServices(project: Project) {
  * The frame belongs to another project, so the gates of the startup UI, the startup measurements and the focus of a restored
  * editor stay with [restoreEditors] of the frame owner. The caller puts the editor area of the guest into the frame first.
  */
-internal suspend fun restoreFrameGuestEditors(project: Project, fileEditorManager: FileEditorManagerImpl) {
+internal suspend fun restoreFrameGuestEditors(project: Project, tree: ProjectEditorTree) {
   // `init` gives the saved state once, and the splitters it gives are the main splitters
-  val editorState = fileEditorManager.init().second
-  val editorComponent = fileEditorManager.mainSplitters
+  val editorState = tree.init().second
+  val editorComponent = tree.mainSplitters
   // the hold may mount or dispose the empty state, so this runs where the write-intent lock may be taken, see `restoreEditors`
   withContext(NonCancellable + Dispatchers.EDT + ModalityState.any().asContextElement()) {
     editorComponent.beginStartupEmptyStatePresentationHold()
@@ -816,7 +820,7 @@ internal suspend fun restoreFrameGuestEditors(project: Project, fileEditorManage
 
 private suspend fun restoreEditors(
   project: Project,
-  fileEditorManager: FileEditorManagerImpl,
+  tree: ProjectEditorTree,
   opensFileAfterProjectOpen: Boolean,
   onEditorsShown: (suspend () -> Unit)? = null,
 ) {
@@ -824,7 +828,7 @@ private suspend fun restoreEditors(
     // only after FileEditorManager.init - DaemonCodeAnalyzer uses FileEditorManager
     preloadDaemonServices(project)
 
-    val (editorComponent, editorState) = fileEditorManager.init()
+    val (editorComponent, editorState) = tree.init()
     // the empty state may be built as soon as restoring is over, in parallel with the rest of the project open, but it must not be
     // shown until project open is done opening editors of its own — the welcome tab and the README below are two of those.
     // `ModalityState.any()`, like the release in `postOpenEditors`, so a modal dialog during startup cannot reorder the two, and
@@ -882,6 +886,7 @@ private suspend fun restoreEditors(
 private suspend fun postOpenEditors(
   frameHelper: IdeProjectFrameHelper,
   fileEditorManager: FileEditorManagerImpl,
+  tree: ProjectEditorTree,
   project: Project,
   toolWindowInitJob: Job,
 ) {
@@ -896,7 +901,7 @@ private suspend fun postOpenEditors(
     withContext(NonCancellable + Dispatchers.EDT + ModalityState.any().asContextElement()) {
       if (!project.isDisposed) {
         // project open is done opening editors: whatever the editor area shows now is what it keeps
-        fileEditorManager.mainSplitters.endStartupEmptyStatePresentationHold()
+        tree.mainSplitters.endStartupEmptyStatePresentationHold()
       }
     }
   }
@@ -904,7 +909,7 @@ private suspend fun postOpenEditors(
   try {
     withContext(Dispatchers.EDT + ModalityState.any().asContextElement()) {
       // read the state of dockable editors
-      fileEditorManager.initDockableContentFactory()
+      tree.initDockableContentFactory()
 
       frameHelper.postInit()
     }
@@ -925,7 +930,7 @@ private suspend fun postOpenEditors(
       var emptyStateFocusSettled: Deferred<Unit>? = null
       val emptyStateTakesFocus = !AppMode.isRemoteDevHost() &&
                                  withContext(Dispatchers.EDT + ModalityState.any().asContextElement()) {
-                                   val splitters = fileEditorManager.mainSplitters
+                                   val splitters = tree.mainSplitters
                                    splitters.emptyStateClaimsFocus().also { takesFocus ->
                                      if (takesFocus) {
                                        // The default tool window does not take the focus while this claim is kept. Where the claim
@@ -1018,17 +1023,20 @@ private val MAIN_MENU_FILL_PERMIT_TIMEOUT = 2.seconds
  * project open has been cancelled, and a paired release that arrives first would be spent on a hold that does not exist yet.
  */
 private fun releaseStartupEmptyStatePresentationHold(project: Project) {
-  val fileEditorManager = project.serviceIfCreated<FileEditorManager>() as? FileEditorManagerImpl ?: return
+  if (project.isDisposed) {
+    return
+  }
+  val tree = projectEditorTree(project) ?: return
   // `mainSplitters` is a lateinit assigned inside `initJob`, so it exists only once that job has completed successfully — and where it
   // never did, restoring never returned from `init()` either, so no hold was ever taken
-  fileEditorManager.initJob.invokeOnCompletion { throwable ->
+  tree.initJob.invokeOnCompletion { throwable ->
     if (throwable != null) {
       return@invokeOnCompletion
     }
     ApplicationManager.getApplication().invokeLater(
       {
         if (!project.isDisposed) {
-          fileEditorManager.mainSplitters.abandonStartupEmptyStatePresentationHold()
+          tree.mainSplitters.abandonStartupEmptyStatePresentationHold()
         }
       },
       ModalityState.any(),

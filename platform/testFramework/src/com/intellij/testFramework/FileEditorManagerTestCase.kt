@@ -11,6 +11,7 @@ import com.intellij.openapi.fileEditor.history.EditorHistoryManager
 import com.intellij.openapi.fileEditor.impl.EditorSplitterState
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
 import com.intellij.openapi.fileEditor.impl.FileEditorProviderManagerImpl
+import com.intellij.openapi.fileEditor.workspace.impl.projectEditorSplitters
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.JDOMUtil
 import com.intellij.openapi.util.io.FileUtil
@@ -100,8 +101,8 @@ abstract class FileEditorManagerTestCase : BasePlatformTestCase() {
     map.addMacroExpand(PathMacroUtil.PROJECT_DIR_MACRO_NAME, testDataPath)
     map.substitute(rootElement, true, true)
     runWithModalProgressBlocking(project, "") {
-      manager!!.mainSplitters.restoreEditors(EditorSplitterState(rootElement))
-      manager!!.mainSplitters.windows().flatMap { it.composites() }.forEach {
+      projectEditorSplitters(project).restoreEditors(EditorSplitterState(rootElement))
+      projectEditorSplitters(project).windows().flatMap { it.composites() }.forEach {
         it.waitForAvailable()
       }
     }
