@@ -5,8 +5,9 @@ import com.intellij.collaboration.async.ComputedListChange
 import com.intellij.collaboration.async.changesFlow
 import com.intellij.collaboration.async.launchNow
 import com.intellij.collaboration.ui.CollaborationToolsUIUtil.COMPONENT_SCOPE_KEY
+import com.intellij.collaboration.ui.util.BindingAccess
+import com.intellij.collaboration.ui.util.launchUiBindingCoroutine
 import com.intellij.openapi.application.EDT
-import com.intellij.openapi.application.EdtImmediate
 import com.intellij.openapi.application.UiImmediate
 import com.intellij.platform.util.coroutines.childScope
 import com.intellij.ui.ClientProperty
@@ -77,7 +78,7 @@ object ComponentListPanelFactory {
     componentFactory: CoroutineScope.(T) -> JComponent,
   ): JPanel {
     val panel = VerticalListPanel(gap)
-    cs.launchNow(Dispatchers.EdtImmediate) {
+    cs.launchUiBindingCoroutine(BindingAccess.MODEL) {
       val listener = object : ListDataListener {
         private fun addComponent(idx: Int, item: T) {
           val scope = childScope("Child component scope for $item")

@@ -1,11 +1,12 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.collaboration.ui.codereview.create
 
-import com.intellij.collaboration.async.launchNow
 import com.intellij.collaboration.ui.LoadingLabel
 import com.intellij.collaboration.ui.layout.SizeRestrictedSingleComponentLayout
+import com.intellij.collaboration.ui.util.BindingAccess
 import com.intellij.collaboration.ui.util.DimensionRestrictions
 import com.intellij.collaboration.ui.util.bindTextIn
+import com.intellij.collaboration.ui.util.launchUiBinding
 import com.intellij.openapi.application.EdtImmediate
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.EditorFactory
@@ -49,22 +50,20 @@ object CodeReviewTitleDescriptionComponentFactory {
       InternalDecoratorImpl.preventRecursiveBackgroundUpdateOnToolwindow(this)
     }
 
-    cs.launchNow {
-      vm.isTemplateLoading.collect {
-        with(textPanel) {
-          removeAll()
-          if (it) {
-            layout = SingleComponentCenteringLayout()
-            add(LoadingLabel())
-          }
-          else {
-            layout = BorderLayout(0, JBUI.scale(EDITORS_GAP))
-            add(titleEditor.component.withMinHeightOfEditorLine(titleEditor), BorderLayout.NORTH)
-            add(descriptionEditor.component.withMinHeightOfEditorLine(descriptionEditor, EDITOR_MARGINS), BorderLayout.CENTER)
-          }
-          revalidate()
-          repaint()
+    cs.launchUiBinding(vm.isTemplateLoading, BindingAccess.MODEL) {
+      with(textPanel) {
+        removeAll()
+        if (it) {
+          layout = SingleComponentCenteringLayout()
+          add(LoadingLabel())
         }
+        else {
+          layout = BorderLayout(0, JBUI.scale(EDITORS_GAP))
+          add(titleEditor.component.withMinHeightOfEditorLine(titleEditor), BorderLayout.NORTH)
+          add(descriptionEditor.component.withMinHeightOfEditorLine(descriptionEditor, EDITOR_MARGINS), BorderLayout.CENTER)
+        }
+        revalidate()
+        repaint()
       }
     }
 
