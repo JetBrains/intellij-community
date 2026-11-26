@@ -68,9 +68,9 @@ public final class JsonCachedValues {
     }
 
     // likely unneeded execution branch
-    String value = JsonSchemaFileValuesIndex.getCachedValue(project, file, URL_CACHE_KEY);
+    String value = JsonSchemaFileValuesIndexReader.findCachedValue(project, file, URL_CACHE_KEY);
     if (value != null) {
-      return JsonSchemaFileValuesIndex.NULL.equals(value) ? null : value;
+      return JsonSchemaTopLevelPropsReader.NULL.equals(value) ? null : value;
     }
 
     PsiFile psiFile = resolveFile(file, project);
@@ -86,8 +86,8 @@ public final class JsonCachedValues {
   private static @Nullable String fetchSchemaUrl(@Nullable PsiFile psiFile) {
     if (psiFile == null) return null;
     if (psiFile instanceof JsonFile) {
-      String url = JsonSchemaFileValuesIndex.readTopLevelProps(psiFile.getFileType(), psiFile.getText()).get(URL_CACHE_KEY);
-      return url == null || JsonSchemaFileValuesIndex.NULL.equals(url) ? null : url;
+      String url = JsonSchemaTopLevelPropsReader.readTopLevelProps(psiFile.getFileType(), psiFile.getText()).get(URL_CACHE_KEY);
+      return url == null || JsonSchemaTopLevelPropsReader.NULL.equals(url) ? null : url;
     }
     else {
       JsonLikePsiWalker walker = JsonLikePsiWalker.getWalker(psiFile, JsonSchemaObjectReadingUtils.NULL_OBJ);
@@ -99,7 +99,7 @@ public final class JsonCachedValues {
           if (object != null) {
             List<JsonPropertyAdapter> list = object.getPropertyList();
             for (JsonPropertyAdapter propertyAdapter : list) {
-              if (JsonSchemaFileValuesIndex.SCHEMA_PROPERTY_NAME.equals(propertyAdapter.getName())) {
+              if (JsonSchemaTopLevelPropsReader.SCHEMA_PROPERTY_NAME.equals(propertyAdapter.getName())) {
                 Collection<JsonValueAdapter> values = propertyAdapter.getValues();
                 if (values.size() == 1) {
                   JsonValueAdapter item = ContainerUtil.getFirstItem(values);
@@ -133,11 +133,11 @@ public final class JsonCachedValues {
     }
 
     // likely unneeded execution branch
-    String value = JsonSchemaFileValuesIndex.getCachedValue(project, schemaFile, ID_CACHE_KEY);
-    if (value != null && !JsonSchemaFileValuesIndex.NULL.equals(value)) return JsonPointerUtil.normalizeId(value);
-    String obsoleteValue = JsonSchemaFileValuesIndex.getCachedValue(project, schemaFile, OBSOLETE_ID_CACHE_KEY);
-    if (obsoleteValue != null && !JsonSchemaFileValuesIndex.NULL.equals(obsoleteValue)) return JsonPointerUtil.normalizeId(obsoleteValue);
-    if (JsonSchemaFileValuesIndex.NULL.equals(value) || JsonSchemaFileValuesIndex.NULL.equals(obsoleteValue)) return null;
+    String value = JsonSchemaFileValuesIndexReader.findCachedValue(project, schemaFile, ID_CACHE_KEY);
+    if (value != null && !JsonSchemaTopLevelPropsReader.NULL.equals(value)) return JsonPointerUtil.normalizeId(value);
+    String obsoleteValue = JsonSchemaFileValuesIndexReader.findCachedValue(project, schemaFile, OBSOLETE_ID_CACHE_KEY);
+    if (obsoleteValue != null && !JsonSchemaTopLevelPropsReader.NULL.equals(obsoleteValue)) return JsonPointerUtil.normalizeId(obsoleteValue);
+    if (JsonSchemaTopLevelPropsReader.NULL.equals(value) && JsonSchemaTopLevelPropsReader.NULL.equals(obsoleteValue)) return null;
 
     final String result = computeForFile(schemaFile, project, JsonCachedValues::fetchSchemaId, SCHEMA_ID_CACHE_KEY);
     return result == null ? null : JsonPointerUtil.normalizeId(result);
@@ -179,11 +179,11 @@ public final class JsonCachedValues {
 
   static @Nullable String fetchSchemaId(@NotNull PsiFile psiFile) {
     if (!(psiFile instanceof JsonFile)) return null;
-    final Map<String, String> props = JsonSchemaFileValuesIndex.readTopLevelProps(psiFile.getFileType(), psiFile.getText());
+    final Map<String, String> props = JsonSchemaTopLevelPropsReader.readTopLevelProps(psiFile.getFileType(), psiFile.getText());
     final String id = props.get(ID_CACHE_KEY);
-    if (id != null && !JsonSchemaFileValuesIndex.NULL.equals(id)) return id;
+    if (id != null && !JsonSchemaTopLevelPropsReader.NULL.equals(id)) return id;
     final String obsoleteId = props.get(OBSOLETE_ID_CACHE_KEY);
-    return obsoleteId == null || JsonSchemaFileValuesIndex.NULL.equals(obsoleteId) ? null : obsoleteId;
+    return obsoleteId == null || JsonSchemaTopLevelPropsReader.NULL.equals(obsoleteId) ? null : obsoleteId;
   }
 
 
