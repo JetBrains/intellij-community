@@ -20,6 +20,7 @@ import com.intellij.openapi.vfs.VirtualFilePreCloseCheck
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.RegistryKey
 import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import kotlinx.coroutines.Dispatchers
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -30,6 +31,8 @@ import javax.swing.SwingConstants
 @TestApplication
 @Suppress("DEPRECATION")
 class FileEditorManagerTabPlacementTest : FileEditorManagerTestBase() {
+  private val otherProjectFixture = projectFixture()
+
   @Test
   fun testTabOrder(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
     openFiles(getXMLText(fooPinned = false))
@@ -164,6 +167,18 @@ class FileEditorManagerTabPlacementTest : FileEditorManagerTestBase() {
     assertThat(newKey).isNotSameAs(oldKey)
     newKey.select(requestFocus = true)
     assertThat(secondWindow.selectedComposite).isSameAs(composite)
+  }
+
+  @Test
+  fun testWindowLookupNamesTheProject(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+    val file = openSourceFile("1.txt")
+    val window = currentWindow()
+    val composite = assertThatNotNull(window.getComposite(file))
+
+    assertThat(window.getComposite(project, file)).isSameAs(composite)
+    assertThat(window.findCompositeAndTab(project, file)?.first).isSameAs(composite)
+    assertThat(window.getComposite(otherProjectFixture.get(), file)).isNull()
+    assertThat(window.findCompositeAndTab(otherProjectFixture.get(), file)).isNull()
   }
 
   @Test

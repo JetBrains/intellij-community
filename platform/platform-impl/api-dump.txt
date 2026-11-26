@@ -3191,6 +3191,7 @@ f:com.intellij.openapi.fileEditor.impl.EditorWindow
 - f:findFileComposite(com.intellij.openapi.vfs.VirtualFile):com.intellij.openapi.fileEditor.impl.EditorWithProviderComposite
 - f:findSiblings():com.intellij.openapi.fileEditor.impl.EditorWindow[]
 - f:getAllComposites():java.util.List
+- f:getComposite(com.intellij.openapi.project.Project,com.intellij.openapi.vfs.VirtualFile):com.intellij.openapi.fileEditor.impl.EditorComposite
 - f:getComposite(com.intellij.openapi.vfs.VirtualFile):com.intellij.openapi.fileEditor.impl.EditorComposite
 - f:getEditors():com.intellij.openapi.fileEditor.impl.EditorWithProviderComposite[]
 - f:getFileList():java.util.List

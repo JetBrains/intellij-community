@@ -313,6 +313,13 @@ class EditorWindow internal constructor(
     setSelectedComposite(composite = composite, focusEditor = focusEditor)
   }
 
+  /**
+   * Selects the first tab of [file] in this window, of any project.
+   *
+   * Obsolete: a window can hold the tabs of several projects, so a file alone does not name one tab.
+   * Use `setSelectedComposite(composite, focusEditor)`.
+   */
+  @ApiStatus.Obsolete
   fun setSelectedComposite(file: VirtualFile, focusEditor: Boolean) {
     // select a composite in a tabbed pane and then focus on a composite if needed
     for (tab in tabbedPane.tabs.tabs) {
@@ -740,17 +747,30 @@ class EditorWindow internal constructor(
   }
 
   /**
+   * Closes the first tab of [file] in this window, of any project, with no pre-close check.
+   *
+   * Obsolete: a window can hold the tabs of several projects, so a file alone does not name one tab.
+   * Use `closeTabs`.
+   *
    * @param transferFocus whether the next selected tab takes the focus when the closed tab has it
    */
+  @ApiStatus.Obsolete
   fun closeFile(file: VirtualFile, disposeIfNeeded: Boolean = true, transferFocus: Boolean = true) {
     val composite = getComposite(file) ?: return
-    closeFile(file = file, composite = composite, disposeIfNeeded = disposeIfNeeded, transferFocus = transferFocus)
+    closeTabs(listOf(composite), EditorClosePurpose.PROGRAM, keepEmptyWindow = !disposeIfNeeded, transferFocus = transferFocus)
   }
 
+  /**
+   * Closes the first tab of [file] in this window, of any project, with no pre-close check.
+   *
+   * Obsolete: a window can hold the tabs of several projects, so a file alone does not name one tab.
+   * Use `closeTabs`.
+   */
+  @ApiStatus.Obsolete
   @JvmOverloads
   fun closeFile(file: VirtualFile, disposeIfNeeded: Boolean = true) {
     val composite = getComposite(file) ?: return
-    closeFile(file = file, composite = composite, disposeIfNeeded = disposeIfNeeded)
+    closeTabs(listOf(composite), EditorClosePurpose.PROGRAM, keepEmptyWindow = !disposeIfNeeded)
   }
 
   /**
@@ -1009,8 +1029,28 @@ class EditorWindow internal constructor(
   @Deprecated("Use {@link #getComposite(VirtualFile)}", ReplaceWith("getComposite(file)"))
   fun findFileComposite(file: VirtualFile): EditorWithProviderComposite? = getComposite(file) as EditorWithProviderComposite?
 
-  fun getComposite(inputFile: VirtualFile): EditorComposite? = findTabByFile(inputFile)?.composite
+  /**
+   * Finds the first tab of [inputFile] in this window, of any project.
+   *
+   * Obsolete: a window can hold the tabs of several projects, so a file alone does not name one tab.
+   * Use `getComposite(project, file)`.
+   */
+  @ApiStatus.Obsolete
+  fun getComposite(inputFile: VirtualFile): EditorComposite? =
+    tabbedPane.tabs.tabs.firstOrNull { it.composite.file == inputFile }?.composite
 
+  /**
+   * The composite of [file] of [project] in this window, or `null`.
+   */
+  fun getComposite(project: Project, file: VirtualFile): EditorComposite? = findTabByFile(project, file)?.composite
+
+  /**
+   * Finds the first tab of [inputFile] in this window, of any project.
+   *
+   * Obsolete: a window can hold the tabs of several projects, so a file alone does not name one tab.
+   * Use `findCompositeAndTab(project, file)`.
+   */
+  @ApiStatus.Obsolete
   fun findCompositeAndTab(inputFile: VirtualFile): Pair<EditorComposite, TabInfo>? {
     val file = (inputFile as? BackedVirtualFile)?.originFile ?: inputFile
     for (tab in tabbedPane.tabs.tabs) {
@@ -1022,19 +1062,56 @@ class EditorWindow internal constructor(
     return null
   }
 
+  /**
+   * The composite and the tab of [file] of [project]. A backed file matches its origin.
+   */
+  @Internal
+  fun findCompositeAndTab(project: Project, file: VirtualFile): Pair<EditorComposite, TabInfo>? {
+    val originFile = (file as? BackedVirtualFile)?.originFile ?: file
+    for (tab in tabbedPane.tabs.tabs) {
+      val composite = tab.composite
+      if (composite.file == originFile && composite.project == project) {
+        return composite to tab
+      }
+    }
+    return null
+  }
+
   private fun findComponentIndex(composite: EditorComposite): Int =
     tabbedPane.tabs.tabs.indexOfFirst { it.component === composite.component }
 
   internal fun findTabByComposite(composite: EditorComposite): TabInfo? = tabbedPane.tabs.tabs.firstOrNull { it.composite === composite }
 
-  internal fun findTabByFile(file: VirtualFile): TabInfo? = tabbedPane.tabs.tabs.firstOrNull { it.composite.file == file }
+  internal fun findTabByFile(project: Project, file: VirtualFile): TabInfo? =
+    tabbedPane.tabs.tabs.firstOrNull { it.composite.file == file && it.composite.project == project }
 
+  /**
+   * Finds the first tab of [file] in this window, of any project.
+   *
+   * Obsolete: a window can hold the tabs of several projects, so a file alone does not name one tab.
+   * Use `getComposite(project, file) != null`.
+   */
+  @ApiStatus.Obsolete
   fun isFileOpen(file: VirtualFile): Boolean = getComposite(file) != null
 
+  /**
+   * Finds the first tab of [file] in this window, of any project.
+   *
+   * Obsolete: a window can hold the tabs of several projects, so a file alone does not name one tab.
+   * Use `EditorTabKey.isPinned`, or `getComposite(project, file)?.isPinned`.
+   */
+  @ApiStatus.Obsolete
   fun isFilePinned(file: VirtualFile): Boolean {
     return requireNotNull(getComposite(file)) { "file is not open: $file" }.isPinned
   }
 
+  /**
+   * Finds the first tab of [file] in this window, of any project.
+   *
+   * Obsolete: a window can hold the tabs of several projects, so a file alone does not name one tab.
+   * Use `EditorTabKey.setPinned`, or `WorkspaceFileEditorManager.setTabPinned`.
+   */
+  @ApiStatus.Obsolete
   fun setFilePinned(file: VirtualFile, pinned: Boolean) {
     setFilePinned(composite = requireNotNull(getComposite(file)) { "file is not open: $file" }, pinned = pinned)
   }

@@ -155,6 +155,7 @@ import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jdom.Element
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.ApiStatus.Internal
 import org.jetbrains.annotations.NonNls
 import org.jetbrains.annotations.TestOnly
@@ -1097,7 +1098,7 @@ open class EditorsSplitters internal constructor(
     withContext(Dispatchers.EDT) {
       val uiSettings = UISettings.getInstance()
       for (window in windows) {
-        val (composite, tab) = window.findCompositeAndTab(file) ?: continue
+        val (composite, tab) = window.findCompositeAndTab(manager.project, file) ?: continue
         tab.setIcon(decorateFileIcon(composite = composite, baseIcon = icon, uiSettings = uiSettings))
       }
     }
@@ -1121,7 +1122,7 @@ open class EditorsSplitters internal constructor(
     val colorScheme = serviceAsync<EditorColorsManager>().schemeForCurrentUITheme
     val attributes = if (manager.isProblem(file)) colorScheme.getAttributes(CodeInsightColors.ERRORS_ATTRIBUTES) else null
     withContext(Dispatchers.EDT) {
-      for ((composite, tab) in windows().mapNotNull { it.findCompositeAndTab(file) }) {
+      for ((composite, tab) in windows().mapNotNull { it.findCompositeAndTab(manager.project, file) }) {
         applyTabColor(
           composite = composite,
           attributes = attributes,
@@ -1201,7 +1202,7 @@ open class EditorsSplitters internal constructor(
 
     withContext(Dispatchers.EDT) {
       for (window in windows) {
-        window.findTabByFile(file)?.setTabColor(color)
+        window.findTabByFile(manager.project, file)?.setTabColor(color)
       }
     }
   }
@@ -1269,15 +1270,22 @@ open class EditorsSplitters internal constructor(
 
   private fun findNextFile(file: VirtualFile): VirtualFile? {
     for (window in windows) {
-      for (fileAt in window.files()) {
-        if (fileAt != file) {
-          return fileAt
+      for (composite in window.composites()) {
+        // FIXME[khb]: per-project workaround, will be removed
+        //  It filters the tabs by the project of the manager that owns the tree.
+        //  The future form: `ProjectEditorTree.closeTabsOf(project, request)`, which gets the project from its caller.
+        if (composite.project == manager.project && composite.file != file) {
+          return composite.file
         }
       }
     }
     return null
   }
 
+  /**
+   * Use `FileEditorManager.closeFile(file)`.
+   */
+  @ApiStatus.Obsolete
   fun closeFile(file: VirtualFile, moveFocus: Boolean) {
     closeFileInWindows(file = file, windows = findWindows(file), moveFocus = moveFocus)
   }
@@ -1301,7 +1309,10 @@ open class EditorsSplitters internal constructor(
 
     val nextFile = findNextFile(file)
     for (window in windows) {
-      val composite = window.getComposite(file) ?: continue
+      // FIXME[khb]: per-project workaround, will be removed
+      //  It closes only the tabs of the project of the manager that owns the tree.
+      //  The future form: `ProjectEditorTree.closeTabsOf(project, request)`, which gets the project from its caller.
+      val composite = window.getComposite(manager.project, file) ?: continue
       window.closeFile(
         file = file,
         composite = composite,
@@ -1431,10 +1442,16 @@ open class EditorsSplitters internal constructor(
 
   fun getAllComposites(): List<EditorComposite> = windows.flatMap { it.composites() }
 
+  /**
+   * The composites of [file] in each window, of any project.
+   */
   @RequiresEdt
   fun getAllComposites(file: VirtualFile): List<EditorComposite> = windows().mapNotNull { it.getComposite(file) }.toList()
 
-  private fun findWindows(file: VirtualFile): List<EditorWindow> = windows.filter { it.getComposite(file) != null }
+  // FIXME[khb]: per-project workaround, will be removed
+  //  It finds only the windows with a tab of the project of the manager that owns the tree.
+  //  The future form: `ProjectEditorTree.closeTabsOf(project, request)`, which gets the project from its caller.
+  private fun findWindows(file: VirtualFile): List<EditorWindow> = windows.filter { it.getComposite(manager.project, file) != null }
 
   fun getWindows(): Array<EditorWindow> = windows.toTypedArray()
 
@@ -1602,6 +1619,10 @@ open class EditorsSplitters internal constructor(
     }
   }
 
+  /**
+   * Use `OpenInRightSplitAction.openInRightSplit(project, listOf(file), requestFocus)`.
+   */
+  @ApiStatus.Obsolete
   @JvmOverloads
   @RequiresEdt
   fun openInRightSplit(file: VirtualFile, requestFocus: Boolean = true, forceFocus: Boolean = false): EditorWindow? {
