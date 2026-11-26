@@ -307,6 +307,23 @@ class SwingBindingsTest {
   }
 
   @Test
+  fun `children binding replaces only its own components`() = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val panel = JPanel().apply {
+      add(JLabel("fixed"))
+    }
+    val texts = MutableStateFlow(listOf("a", "b"))
+    val bindingScope = childScope("children binding")
+    panel.bindChildrenIn(bindingScope, texts) { values -> values.map(::JLabel) }
+    assertEquals(listOf("fixed", "a", "b"), panel.texts())
+
+    texts.value = listOf("c")
+    awaitUntil { panel.texts() == listOf("fixed", "c") }
+
+    bindingScope.cancel()
+    awaitUntil { panel.texts() == listOf("fixed") }
+  }
+
+  @Test
   fun `selected binding with a callback gives only the changes that it does not apply`() = timeoutRunBlocking(context = Dispatchers.EDT) {
     val button = JToggleButton()
     val selected = MutableStateFlow(true)

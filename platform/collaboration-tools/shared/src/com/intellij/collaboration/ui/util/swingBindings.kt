@@ -423,6 +423,41 @@ fun <D> JPanel.bindChildIn(
 }
 
 /**
+ * Binds a group of child components of the panel to [dataFlow].
+ * For each value, the components of the previous value are removed,
+ * and the components that [componentsFactory] creates are added at the end of the panel.
+ * The scope of [componentsFactory] is cancelled when its components are removed.
+ */
+@ApiStatus.Internal
+@RequiresEdt
+fun <D> JPanel.bindChildrenIn(
+  scope: CoroutineScope, dataFlow: StateFlow<D>,
+  componentsFactory: CoroutineScope.(D) -> List<JComponent>,
+) {
+  scope.launchUiBindingCoroutine(BindingAccess.MODEL) {
+    dataFlow.collectScoped {
+      val components = componentsFactory(it)
+      for (component in components) {
+        add(component)
+      }
+      validate()
+      repaint()
+
+      try {
+        awaitCancellation()
+      }
+      finally {
+        for (component in components) {
+          remove(component)
+        }
+        revalidate()
+        repaint()
+      }
+    }
+  }
+}
+
+/**
  * Binds the selection of the button to [isSelected] and gives each other change of the selection to [onSelected].
  * A change that the binding applies does not go to [onSelected].
  */
