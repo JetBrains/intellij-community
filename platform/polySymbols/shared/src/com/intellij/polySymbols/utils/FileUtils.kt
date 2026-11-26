@@ -27,8 +27,9 @@ fun findOriginalFile(file: VirtualFile?): VirtualFile? =
 fun isFileIndexed(project: Project, file: VirtualFile, indexId: ID<*, *> = StubUpdatingIndex.INDEX_ID): Boolean {
   if (file !is VirtualFileWithId) return false
 
-  return (FileBasedIndex.getInstance() as FileBasedIndexEx)
-    .getIndex(indexId)
+  // A host without the IDE index, for example the language server analyzer, gives no indexing state.
+  val index = (FileBasedIndex.getInstance() as? FileBasedIndexEx)?.getIndex(indexId) ?: return false
+  return index
     .getIndexingStateForFile(file.id, IndexedFileImpl(file, project))
     .isNotIndexed.not()
 }

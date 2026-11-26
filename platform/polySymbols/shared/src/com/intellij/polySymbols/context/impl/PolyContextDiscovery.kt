@@ -116,7 +116,7 @@ private fun <T> forVfsLocation(
 ): T? {
   ProgressManager.checkCanceled()
   if (project.isDisposed) return null
-  val virtualFile = findOriginalFile(location)?.takeIf { it.isInLocalFileSystem }
+  val virtualFile = findOriginalFile(location)?.takeIf { it.isInLocalFileSystem || it.fileSystem.getNioPath(it) != null }
 
   val dir =
     when {
