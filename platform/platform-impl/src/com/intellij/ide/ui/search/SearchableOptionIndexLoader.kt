@@ -161,7 +161,13 @@ private val LOCATION_EP_NAME = ExtensionPointName<AdditionalLocationProvider>("c
 
 @Internal
 @VisibleForTesting
-fun getMessageByCoordinate(s: String, classLoader: ClassLoader, locale: Locale, forceLetters: Boolean = true): String? {
+fun getMessageByCoordinate(
+  s: String,
+  classLoader: ClassLoader,
+  locale: Locale,
+  forceLetters: Boolean = true,
+  bundleClassLoaderLocator: BundleClassLoaderLocator = BundleClassLoaderLocator(),
+): String? {
   // Detect at once whether the input is a "key-only" string produced by BundleBase
   val hasMarkers = INDEX_ENTRY_REGEXP.containsMatchIn(s)
   val matches = INDEX_ENTRY_REGEXP.findAll(s)
@@ -170,7 +176,12 @@ fun getMessageByCoordinate(s: String, classLoader: ClassLoader, locale: Locale, 
   var first: String? = null
   for (match in matches) {
     val groups = match.groups
-    val bundle = findBundle(classLoader = classLoader, locale = locale, bundlePath = groups[1]!!.value) ?: continue
+    val bundle = findBundle(
+      classLoader = classLoader,
+      locale = locale,
+      bundlePath = groups[1]!!.value,
+      bundleClassLoaderLocator = bundleClassLoaderLocator,
+    ) ?: continue
     if (bundle !is IntelliJResourceBundle) {
       // todo we should fix resolveResourceBundleWithFallback and do not try to load bundle if we cannot find it in localization plugin
       LOG.debug { "Unexpected bundle type due to fallback: ${bundle.javaClass.name}" }
@@ -224,7 +235,12 @@ fun getMessageByCoordinate(s: String, classLoader: ClassLoader, locale: Locale, 
 
 private fun String.removeSubstringAndExtraSpaces(substring: String): String = splitToSequence(substring).joinToString(separator = " ") { it.trim() }
 
-private fun findBundle(classLoader: ClassLoader, locale: Locale, bundlePath: String): ResourceBundle? {
+private fun findBundle(
+  classLoader: ClassLoader,
+  locale: Locale,
+  bundlePath: String,
+  bundleClassLoaderLocator: BundleClassLoaderLocator,
+): ResourceBundle? {
   try {
     return _doResolveBundle(loader = classLoader, locale = locale, pathToBundle = bundlePath)
   }
@@ -233,30 +249,59 @@ private fun findBundle(classLoader: ClassLoader, locale: Locale, bundlePath: Str
       return null
     }
 
-    val visited = Collections.newSetFromMap(IdentityHashMap<ClassLoader, Boolean>())
-    visited.add(classLoader)
-    for (extension in DynamicBundle.LanguageBundleEP.EP_NAME.filterableLazySequence()) {
-      visited.add(extension.pluginDescriptor.classLoader)
+    val bundleClassLoader = bundleClassLoaderLocator.find(bundlePath)
+    if (bundleClassLoader == null || bundleClassLoader === classLoader) {
+      return null
     }
-    for (descriptor in getPluginSet().getEnabledModules()) {
-      if (!visited.add(descriptor.classLoader)) {
-        continue
-      }
 
-      try {
-        val b = _doResolveBundle(loader = descriptor.classLoader, locale = locale, pathToBundle = bundlePath)
-        return b
-      }
-      catch (_: MissingResourceException) {
-      }
+    try {
+      return _doResolveBundle(loader = bundleClassLoader, locale = locale, pathToBundle = bundlePath)
     }
-    return null
+    catch (_: MissingResourceException) {
+      return null
+    }
+  }
+}
+
+/**
+ * Finds the first class loader in [candidates] that has the `.properties` file of a bundle.
+ * It does not call [ResourceBundle.getBundle], and it remembers the result for each bundle path.
+ */
+@Internal
+@VisibleForTesting
+class BundleClassLoaderLocator(
+  private val candidates: () -> Sequence<ClassLoader> = ::enabledModuleClassLoaders,
+) {
+  private val classLoaders = HashMap<String, ClassLoader?>()
+
+  fun find(bundlePath: String): ClassLoader? {
+    if (classLoaders.containsKey(bundlePath)) {
+      return classLoaders.get(bundlePath)
+    }
+
+    val resourceName = bundlePath.replace('.', '/') + ".properties"
+    val result = candidates().firstOrNull { it.getResource(resourceName) != null }
+    classLoaders.put(bundlePath, result)
+    return result
+  }
+}
+
+private fun enabledModuleClassLoaders(): Sequence<ClassLoader> = sequence {
+  val visited = Collections.newSetFromMap(IdentityHashMap<ClassLoader, Boolean>())
+  for (extension in DynamicBundle.LanguageBundleEP.EP_NAME.filterableLazySequence()) {
+    visited.add(extension.pluginDescriptor.classLoader)
+  }
+  for (descriptor in getPluginSet().getEnabledModules()) {
+    if (visited.add(descriptor.classLoader)) {
+      yield(descriptor.classLoader)
+    }
   }
 }
 
 private fun processSearchableOptions(processor: MySearchableOptionProcessor) {
   val xmlVisited = Collections.newSetFromMap(IdentityHashMap<ClassLoader, Boolean>())
   val serializer = ConfigurableEntry.serializer()
+  val bundleClassLoaderLocator = BundleClassLoaderLocator()
   for (module in getPluginSet().getEnabledModules()) {
     val classLoader = module.pluginClassLoader
     if (classLoader !is UrlClassLoader) {
@@ -278,6 +323,7 @@ private fun processSearchableOptions(processor: MySearchableOptionProcessor) {
             locale = locale,
             processor = processor,
             localeSpecificLoader = localeSpecificLoader,
+            bundleClassLoaderLocator = bundleClassLoaderLocator,
           )
         }
       }
@@ -339,21 +385,26 @@ private fun doRegisterIndex(
   locale: Locale?,
   processor: MySearchableOptionProcessor,
   localeSpecificLoader: ClassLoader?,
+  bundleClassLoaderLocator: BundleClassLoaderLocator,
 ) {
-  val groupName = getMessageByCoordinate(s = item.name, classLoader = localeSpecificLoader ?: classLoader, locale = locale ?: Locale.ROOT) ?: return
-  val id = getMessageByCoordinate(s = item.id, classLoader = localeSpecificLoader ?: classLoader, locale = locale ?: Locale.ROOT) ?: return
+  fun message(s: String, classLoader: ClassLoader, locale: Locale): String? {
+    return getMessageByCoordinate(s = s, classLoader = classLoader, locale = locale, bundleClassLoaderLocator = bundleClassLoaderLocator)
+  }
+
+  val groupName = message(s = item.name, classLoader = localeSpecificLoader ?: classLoader, locale = locale ?: Locale.ROOT) ?: return
+  val id = message(s = item.id, classLoader = localeSpecificLoader ?: classLoader, locale = locale ?: Locale.ROOT) ?: return
 
   for (entry in item.entries) {
-    val hit = getMessageByCoordinate(s = entry.hit, classLoader = localeSpecificLoader ?: classLoader, locale = locale ?: Locale.ROOT) ?: continue
+    val hit = message(s = entry.hit, classLoader = localeSpecificLoader ?: classLoader, locale = locale ?: Locale.ROOT) ?: continue
     processor.putIndexedOption(
       words = Iterable {
-        val h1 = getMessageByCoordinate(entry.hit, classLoader, Locale.ROOT)?.lowercase(Locale.ROOT) ?: return@Iterable emptyIterator()
+        val h1 = message(entry.hit, classLoader, Locale.ROOT)?.lowercase(Locale.ROOT) ?: return@Iterable emptyIterator()
         val s1 = splitToWordsWithoutStemmingAndStopWords(h1)
         if (locale == null) {
           s1.iterator()
         }
         else {
-          val h2 = getMessageByCoordinate(entry.hit, localeSpecificLoader!!, locale)?.lowercase(locale) ?: return@Iterable emptyIterator()
+          val h2 = message(entry.hit, localeSpecificLoader!!, locale)?.lowercase(locale) ?: return@Iterable emptyIterator()
           val s2 = splitToWordsWithoutStemmingAndStopWords(h2)
           Stream.concat(s2, s1).iterator()
         }
@@ -362,7 +413,7 @@ private fun doRegisterIndex(
       groupName = groupName,
       hit = hit,
       path = entry.path?.let {
-        getMessageByCoordinate(s = it, classLoader = localeSpecificLoader ?: classLoader, locale = locale ?: Locale.ROOT)
+        message(s = it, classLoader = localeSpecificLoader ?: classLoader, locale = locale ?: Locale.ROOT)
       },
     )
   }
