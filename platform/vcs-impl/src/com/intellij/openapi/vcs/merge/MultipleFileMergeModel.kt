@@ -68,8 +68,6 @@ internal class MultipleFileMergeModel(
   /** The merge models whose changes update [state], by their files. */
   private val observedModels = mutableMapOf<VirtualFile, MergeConflictModel>()
 
-  fun isBinary(file: VirtualFile): Boolean = mergeProvider.isBinary(file)
-
   @RequiresEdt
   fun getResolvedFiles(): Set<VirtualFile> = dataHolder.getResolvedFilesAndModels().keys
 
@@ -159,6 +157,25 @@ internal class MultipleFileMergeModel(
       refreshState()
     }
     return mergeModel
+  }
+
+  /**
+   * Sorts the [files] of an Accept Yours/Theirs by the way that accepts their side. A text file that the iterative resolution
+   * supports gets a merge model. A binary file, a file that cannot be merged by its content, and any other file get none.
+   */
+  suspend fun prepareSideAcceptance(files: List<VirtualFile>): SideAcceptance {
+    val models = mutableListOf<MergeConflictModel>()
+    val filesWithoutModel = mutableListOf<VirtualFile>()
+    for (file in files) {
+      val mergeModel = if (mergeProvider.isBinary(file)) null else prepareMergeModel(file)
+      if (mergeModel != null) {
+        models.add(mergeModel)
+      }
+      else {
+        filesWithoutModel.add(file)
+      }
+    }
+    return SideAcceptance(models, filesWithoutModel)
   }
 
   /**
@@ -285,6 +302,14 @@ internal class MultipleFileMergeModel(
     }
   }
 }
+
+/**
+ * The files of an Accept Yours/Theirs, by the way that accepts their side.
+ *
+ * @property models the merge models of the text files that the iterative resolution supports. Accept takes the side in each change.
+ * @property filesWithoutModel the other files. The merge session accepts their side.
+ */
+internal class SideAcceptance(val models: List<MergeConflictModel>, val filesWithoutModel: List<VirtualFile>)
 
 internal class MergeRequestBuilder(
   private val project: Project,

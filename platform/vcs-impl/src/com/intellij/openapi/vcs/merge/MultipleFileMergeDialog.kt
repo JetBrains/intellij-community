@@ -146,29 +146,34 @@ open class MultipleFileMergeDialog(
     runWithErrorHandling {
       runWithModalProgressBlocking(getModalTaskOwner(),
                                    VcsBundle.message("multiple.file.merge.dialog.progress.title.resolving.conflicts")) {
-        val [binaryFiles, textFiles] = files.partition(model::isBinary)
-        acceptSideForFiles(side, binaryFiles)
-
-        val iterativeModels = mutableListOf<MergeConflictModel>()
-        val nonIterativeFiles = mutableListOf<VirtualFile>()
-        for (file in textFiles) {
-          // A file the iterative resolution cannot take (too big to load or to diff) falls back to the
-          // content resolution, which opens no viewer.
-          val mergeModel = model.prepareMergeModel(file)
-          if (mergeModel != null) {
-            iterativeModels.add(mergeModel)
-          }
-          else {
-            nonIterativeFiles.add(file)
-          }
-        }
-
+        val acceptance = model.prepareSideAcceptance(files)
         withContext(Dispatchers.EDT) {
-          acceptSideForModels(iterativeModels, side)
+          if (acceptance.models.isNotEmpty() && confirmSideForModels(acceptance.models, side)) {
+            model.acceptSideForModels(side, acceptance.models)
+          }
         }
-        acceptSideForFiles(side, nonIterativeFiles)
+        acceptSideForFiles(side, acceptance.filesWithoutModel)
       }
     }
+    closeIfAllProcessed()
+  }
+
+  /**
+   * Returns false when the user keeps the resolved changes of the merge [models]. Asks only when a model has resolved changes.
+   */
+  @RequiresEdt
+  private fun confirmSideForModels(models: List<MergeConflictModel>, side: Side): Boolean {
+    if (models.none { it.getResolvedChanges().isNotEmpty() }) return true
+    val [yoursLabel, theirsLabel] = mergePanel.yoursAndTheirsLabels
+    return MessageDialogBuilder
+      .yesNo(VcsBundle.message("multiple.file.iterative.merge.accept.confirmation.title"),
+             VcsBundle.message("multiple.file.iterative.merge.accept.confirmation.message",
+                               models.size,
+                               side.select(yoursLabel, theirsLabel)))
+      .yesText(VcsBundle.message("multiple.file.iterative.merge.accept.confirmation.yes"))
+      .noText(CommonBundle.getCancelButtonText())
+      .icon(Messages.getQuestionIcon())
+      .ask(project)
   }
 
   private suspend fun acceptSideForFiles(side: Side, files: List<VirtualFile>) {
@@ -187,31 +192,6 @@ open class MultipleFileMergeDialog(
           it.message))
       }
     }
-
-    withContext(Dispatchers.EDT) {
-      closeIfAllProcessed()
-    }
-  }
-
-  @RequiresEdt
-  private fun acceptSideForModels(models: List<MergeConflictModel>, side: Side) {
-    if (models.isEmpty()) return
-    if (models.any { it.getResolvedChanges().isNotEmpty() }) {
-      val [yoursLabel, theirsLabel] = mergePanel.yoursAndTheirsLabels
-      val confirmed = MessageDialogBuilder
-        .yesNo(VcsBundle.message("multiple.file.iterative.merge.accept.confirmation.title"),
-               VcsBundle.message("multiple.file.iterative.merge.accept.confirmation.message",
-                                 models.size,
-                                 side.select(yoursLabel, theirsLabel)))
-        .yesText(VcsBundle.message("multiple.file.iterative.merge.accept.confirmation.yes"))
-        .noText(CommonBundle.getCancelButtonText())
-        .icon(Messages.getQuestionIcon())
-        .ask(project)
-      if (!confirmed) return
-    }
-    model.acceptSideForModels(side, models)
-
-    closeIfAllProcessed()
   }
 
   @RequiresEdt

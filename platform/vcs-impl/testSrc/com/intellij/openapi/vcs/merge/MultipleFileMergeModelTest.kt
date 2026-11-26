@@ -51,6 +51,28 @@ internal class MultipleFileMergeModelTest {
     }
   }
 
+  @Test
+  fun sideAcceptanceGivesMergeModelsOnlyToTextFilesThatCanBeMerged(): Unit = timeoutRunBlocking {
+    val disposable = Disposer.newDisposable()
+    try {
+      val binary = LightVirtualFile("image.png", "")
+      val mergeable = LightVirtualFile("file.txt", "")
+      val unmergeable = LightVirtualFile("submodule", "")
+      val provider = TestMergeProvider(mergeable = setOf(mergeable), binary = setOf(binary))
+      val model = withContext(Dispatchers.EDT) {
+        MultipleFileMergeModel(project, listOf(binary, mergeable, unmergeable), provider, MergeDialogCustomizer(), disposable)
+      }
+
+      val acceptance = model.prepareSideAcceptance(listOf(binary, mergeable, unmergeable))
+
+      assertEquals(1, acceptance.models.size)
+      assertEquals(listOf(binary, unmergeable), acceptance.filesWithoutModel)
+    }
+    finally {
+      withContext(Dispatchers.EDT) { Disposer.dispose(disposable) }
+    }
+  }
+
   private suspend fun checkStateFollowsTheMergeModelAndTheProcessedFiles(disposable: Disposable) {
     val file = LightVirtualFile("file.txt", "")
     val provider = TestMergeProvider(mergeable = setOf(file))
@@ -80,7 +102,10 @@ internal class MultipleFileMergeModelTest {
   }
 }
 
-private class TestMergeProvider(private val mergeable: Set<VirtualFile>) : MergeProvider2 {
+private class TestMergeProvider(
+  private val mergeable: Set<VirtualFile>,
+  private val binary: Set<VirtualFile> = emptySet(),
+) : MergeProvider2 {
   override fun loadRevisions(file: VirtualFile): MergeData {
     check(file in mergeable) { "A file that cannot be merged must not load revisions: ${file.name}" }
     return MergeData().apply {
@@ -92,7 +117,7 @@ private class TestMergeProvider(private val mergeable: Set<VirtualFile>) : Merge
 
   override fun conflictResolvedForFile(file: VirtualFile) {}
 
-  override fun isBinary(file: VirtualFile): Boolean = false
+  override fun isBinary(file: VirtualFile): Boolean = file in binary
 
   override fun createMergeSession(files: List<VirtualFile>): MergeSession = object : MergeSession {
     override fun getMergeInfoColumns(): Array<ColumnInfo<out Any?, out Any?>> = arrayOf()
