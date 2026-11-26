@@ -53,7 +53,6 @@ object PyNames {
     const val ABC: String = "abc.ABC"
     const val NAMEDTUPLE: String = "collections.namedtuple"
     const val COLLECTIONS_NAMEDTUPLE_PY2: String = NAMEDTUPLE
-    const val COLLECTIONS_NAMEDTUPLE_PY3: String = "collections.__init__.namedtuple"
 
     /**
      * If [qualifiedName] is the qualified name of a symbol defined in the builtins module
@@ -317,7 +316,6 @@ object PyNames {
   const val COLLECTIONS: String = "collections"
 
   const val COLLECTIONS_NAMEDTUPLE_PY2: String = "$COLLECTIONS.$NAMEDTUPLE"
-  const val COLLECTIONS_NAMEDTUPLE_PY3: String = "$COLLECTIONS.$INIT.$NAMEDTUPLE"
 
   const val FORMAT: String = "format"
 

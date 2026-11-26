@@ -174,7 +174,6 @@ f:com.jetbrains.python.PyNames
 - sf:CLEAR:java.lang.String
 - sf:COLLECTIONS:java.lang.String
 - sf:COLLECTIONS_NAMEDTUPLE_PY2:java.lang.String
-- sf:COLLECTIONS_NAMEDTUPLE_PY3:java.lang.String
 - sf:COMPARISON_OPERATORS:java.util.Set
 - sf:COMPLEX:java.lang.String
 - sf:COMPOUND_OPERATOR_DISPLAY_TEXT:java.util.Map
@@ -393,7 +392,6 @@ f:com.jetbrains.python.PyNames$FQN
 - sf:BYTEARRAY:java.lang.String
 - sf:BYTES:java.lang.String
 - sf:COLLECTIONS_NAMEDTUPLE_PY2:java.lang.String
-- sf:COLLECTIONS_NAMEDTUPLE_PY3:java.lang.String
 - sf:COMPLEX:java.lang.String
 - sf:COROUTINE_TYPE:java.lang.String
 - sf:DATE:java.lang.String

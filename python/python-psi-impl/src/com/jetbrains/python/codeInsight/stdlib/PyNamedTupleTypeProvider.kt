@@ -3,7 +3,6 @@ package com.jetbrains.python.codeInsight.stdlib
 
 import com.intellij.openapi.util.Ref
 import com.intellij.psi.PsiElement
-import com.intellij.util.ArrayUtil
 import com.intellij.util.containers.mapSmartNotNull
 import com.jetbrains.python.PyNames
 import com.jetbrains.python.ast.PyAstFunction
@@ -238,7 +237,7 @@ private fun getCallableType(
 }
 
 private fun getNamedTupleFunctionType(function: PyFunction, context: TypeEvalContext, call: PyCallExpression): PyType? {
-  val isCollectionsNamedTuple = ArrayUtil.contains(function.qualifiedName, PyNames.COLLECTIONS_NAMEDTUPLE_PY2, PyNames.COLLECTIONS_NAMEDTUPLE_PY3)
+  val isCollectionsNamedTuple = function.qualifiedName == PyNames.COLLECTIONS_NAMEDTUPLE_PY2
   val isTypingNamedTupleInit = !isCollectionsNamedTuple &&
                                PyTypingTypeProvider.NAMEDTUPLE == PyUtil.turnConstructorIntoClass(function)?.qualifiedName
   if (!isCollectionsNamedTuple && !isTypingNamedTupleInit) return null
