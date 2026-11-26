@@ -12,8 +12,8 @@ import com.intellij.ide.util.PropertiesComponent
 import com.intellij.notification.NotificationType
 import com.intellij.openapi.application.ApplicationActivationListener
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.UI
-import com.intellij.openapi.application.UiWithModelAccess
 import com.intellij.openapi.application.writeIntentReadAction
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
@@ -478,7 +478,7 @@ class GitWorkingTreesService(private val project: Project, val coroutineScope: C
   }
 
   private suspend fun shouldStopDeletion(project: Project, tree: GitWorkingTree, existingProject: Project): Boolean {
-    return withContext(Dispatchers.UiWithModelAccess) {
+    return withContext(Dispatchers.EDT) {
       MessageDialogBuilder.yesNo(
         GitBundle.message("Git.WorkingTrees.dialog.delete.worktree.title"),
         GitBundle.message("Git.WorkingTrees.delete.worktrees.worktree.opened.close.or.cancel",
@@ -492,7 +492,7 @@ class GitWorkingTreesService(private val project: Project, val coroutineScope: C
 
   //see com.intellij.ide.actions.CloseProjectsActionBase.actionPerformed
   private suspend fun closeProject(project: Project) {
-    withContext(Dispatchers.UiWithModelAccess) {
+    withContext(Dispatchers.EDT) {
       writeIntentReadAction {
         ProjectManager.getInstance().closeAndDispose(project)
       }
@@ -569,7 +569,7 @@ class GitWorkingTreesService(private val project: Project, val coroutineScope: C
    * @return `true` if [tree]'s directory was deleted.
    */
   private suspend fun retryDeletionOnWindows(project: Project?, tree: GitWorkingTree): Boolean {
-    val shouldRetry = withContext(Dispatchers.UiWithModelAccess) {
+    val shouldRetry = withContext(Dispatchers.EDT) {
       MessageDialogBuilder.yesNo(
         GitBundle.message("Git.WorkingTrees.dialog.inuse.title"),
         GitBundle.message("Git.WorkingTrees.dialog.inuse.message", tree.path.presentableUrl)

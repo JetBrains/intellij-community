@@ -1,8 +1,8 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package git4idea.rebase
 
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.ModalityState
-import com.intellij.openapi.application.UiWithModelAccess
 import com.intellij.openapi.application.runInEdt
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
@@ -119,7 +119,7 @@ private suspend fun executeRewordOperation(
 
 private suspend fun showDialogForMessage(project: Project, specs: Collection<RewordSpec>): String {
   val logData = VcsProjectLog.awaitLogIsReady(project)?.dataManager ?: error("Git Log is not ready")
-  return withContext(Dispatchers.UiWithModelAccess) {
+  return withContext(Dispatchers.EDT) {
     val dialog = GitNewCommitMessageActionDialog(project = project,
                                                  originMessage = specs.first().commit.fullMessage,
                                                  selectedChanges = null,

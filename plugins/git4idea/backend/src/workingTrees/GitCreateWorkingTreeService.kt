@@ -14,7 +14,6 @@ import com.intellij.internal.statistic.StructuredIdeActivity
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.EDT
-import com.intellij.openapi.application.UiWithModelAccess
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
@@ -158,7 +157,7 @@ class GitCreateWorkingTreeService(private val coroutineScope: CoroutineScope) {
 
   @VisibleForTesting
   internal suspend fun confirmCreateNewWorktreeInsteadOfOpening(project: Project, branch: GitBranch, worktreePath: String?): Boolean {
-    val decision = withContext(Dispatchers.UiWithModelAccess) {
+    val decision = withContext(Dispatchers.EDT) {
       GitCheckoutInOtherWorktreeDialogs.buildAndShow(
         project, branch.name, worktreePath,
         GitBundle.message("working.tree.dialog.branch.already.checked.out.confirm.create.anyway"),
@@ -174,7 +173,7 @@ class GitCreateWorkingTreeService(private val coroutineScope: CoroutineScope) {
   private suspend fun chooseWorkingTreeToOpen(project: Project, workingTrees: List<GitWorkingTree>): GitWorkingTree? {
     val single = workingTrees.singleOrNull()
     if (single != null) return single
-    return withContext(Dispatchers.UiWithModelAccess) { GitChooseWorkingTreeDialog.chooseAmong(project, workingTrees) }
+    return withContext(Dispatchers.EDT) { GitChooseWorkingTreeDialog.chooseAmong(project, workingTrees) }
   }
 
   private fun loadLastParentPath(project: Project): String? =
@@ -222,7 +221,7 @@ class GitCreateWorkingTreeService(private val coroutineScope: CoroutineScope) {
                                  lastParentPath ?: initialParentPath, candidateRepositories, openAfterCreation)
       }
 
-      withContext(Dispatchers.UiWithModelAccess) {
+      withContext(Dispatchers.EDT) {
         var currentDialogContext = dialogContext
         while (true) {
           val dialog = GitWorkingTreeDialog(currentDialogContext)
@@ -627,7 +626,7 @@ class GitCreateWorkingTreeService(private val coroutineScope: CoroutineScope) {
     branchName: String,
     worktreePath: String?,
   ): Boolean {
-    val decision = withContext(Dispatchers.UiWithModelAccess) {
+    val decision = withContext(Dispatchers.EDT) {
       GitCheckoutInOtherWorktreeDialogs.buildAndShow(
         project, branchName, worktreePath,
         GitBundle.message("working.tree.dialog.branch.already.checked.out.confirm.create.anyway"),

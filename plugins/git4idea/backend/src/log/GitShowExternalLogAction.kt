@@ -5,8 +5,8 @@ import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.CommonDataKeys
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.UI
-import com.intellij.openapi.application.UiWithModelAccess
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.components.serviceAsync
@@ -195,7 +195,7 @@ private class GitExternalLogService(
 
       try {
         checkCanceled()
-        val ui = withContext(Dispatchers.UiWithModelAccess) {
+        val ui = withContext(Dispatchers.EDT) {
           manager.showLog()
         }
         Disposer.register(ui, cs::cancel)

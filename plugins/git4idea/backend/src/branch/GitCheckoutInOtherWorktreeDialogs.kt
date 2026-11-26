@@ -15,7 +15,7 @@ import git4idea.i18n.GitBundle
  * Builds and shows the "branch is already checked out in another worktree" confirmation dialog, shared by
  * every flow that can hit this conflict: checking out a branch ([GitBranchUiHandlerImpl]) and creating a new
  * worktree for a branch (`GitCreateWorkingTreeService`). Those flows run on different threading models
- * (synchronous `invokeAndWait` vs. suspend/`Dispatchers.UiWithModelAccess`), so this stays a plain EDT-bound
+ * (synchronous `invokeAndWait` vs. suspend/`Dispatchers.EDT`), so this stays a plain EDT-bound
  * function rather than living on [GitBranchUiHandler] itself; each caller wraps it in whatever's appropriate
  * for its own context.
  */
