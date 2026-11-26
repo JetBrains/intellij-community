@@ -18,7 +18,6 @@ import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.actionSystem.DataContext;
 import com.intellij.openapi.application.ModalityState;
 import com.intellij.openapi.application.ReadAction;
-import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.keymap.KeymapUtil;
 import com.intellij.openapi.options.ex.SingleConfigurableEditor;
 import com.intellij.openapi.project.Project;
@@ -49,7 +48,6 @@ import java.util.Objects;
 import static com.intellij.ui.components.JBOptionButton.getDefaultTooltip;
 
 public class EditConfigurationsDialog extends SingleConfigurableEditor {
-  private static final Logger LOG = Logger.getInstance(EditConfigurationsDialog.class);
   protected Executor myExecutor;
   private final @NotNull Project myProject;
   private @Nullable Action myRunAction;
@@ -141,8 +139,10 @@ public class EditConfigurationsDialog extends SingleConfigurableEditor {
       @Override
       public void actionPerformed(ActionEvent e) {
         SingleConfigurationConfigurable<RunConfiguration> selected = getConfigurable().getSelectedConfiguration();
-        LOG.assertTrue(selected != null, "No configuration selected");
-        LOG.assertTrue(myExecutor != null, "No executor selected");
+        // the button follows the selection of the tree with a delay, so a click can come for a node that is not a configuration
+        if (selected == null || myExecutor == null) {
+          return;
+        }
         ExecutorRegistryImpl.RunnerHelper.run(projectOf(selected.getSettings()), selected.getConfiguration(), selected.getSettings(),
                                               Objects.requireNonNull(myDataContext), myExecutor);
         doOKAction();
@@ -196,7 +196,8 @@ public class EditConfigurationsDialog extends SingleConfigurableEditor {
     myExecutor = executor;
     JBOptionButton button = (JBOptionButton)Objects.requireNonNull(getButton(Objects.requireNonNull(myRunAction)));
     button.setVisible(executor != null && myDataContext != null);
-    button.setEnabled(executor != null && myDataContext != null);
+    // a directory, a folder or a type has no configuration to start
+    button.setEnabled(executor != null && myDataContext != null && selected != null);
     if (executor != null) {
       myRunAction.putValue(Action.NAME, executor.getActionName());
       button.setText(executor.getActionName());
@@ -204,6 +205,8 @@ public class EditConfigurationsDialog extends SingleConfigurableEditor {
       myExecutorActions.forEach(action -> action.unregisterCustomShortcutSet(getContentPanel()));
       myExecutorActions.clear();
       if (selected == null) {
+        button.setOptions((Action[])null);
+        button.setToolTipText(null);
         return;
       }
       List<AnAction> actions = new ArrayList<>();

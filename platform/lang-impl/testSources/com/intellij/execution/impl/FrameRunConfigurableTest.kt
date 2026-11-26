@@ -11,6 +11,7 @@ import com.intellij.execution.configurations.RunConfiguration
 import com.intellij.execution.configurations.RunConfigurationBase
 import com.intellij.execution.configurations.RunProfileState
 import com.intellij.execution.impl.RunConfigurableNodeKind.CONFIGURATION
+import com.intellij.execution.impl.RunConfigurableNodeKind.FOLDER
 import com.intellij.execution.impl.RunConfigurableNodeKind.TEMPORARY_CONFIGURATION
 import com.intellij.execution.runners.ExecutionEnvironment
 import com.intellij.execution.ui.FrameRunConfigurations
@@ -18,6 +19,7 @@ import com.intellij.ide.OpenProjectImplOptions
 import com.intellij.ide.impl.OpenProjectTask
 import com.intellij.openapi.actionSystem.ActionUiKind
 import com.intellij.openapi.actionSystem.AnActionEvent
+import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.actionSystem.DataContext
 import com.intellij.openapi.actionSystem.ex.ActionUtil
 import com.intellij.openapi.application.EDT
@@ -34,6 +36,7 @@ import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.intellij.ui.RowsDnDSupport.RefinedDropSupport.Position.ABOVE
 import com.intellij.ui.RowsDnDSupport.RefinedDropSupport.Position.BELOW
 import com.intellij.ui.RowsDnDSupport.RefinedDropSupport.Position.INTO
+import com.intellij.ui.components.JBOptionButton
 import com.intellij.util.ui.EmptyIcon
 import com.intellij.util.ui.tree.TreeUtil
 import kotlinx.coroutines.Dispatchers
@@ -43,7 +46,9 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import java.nio.file.Path
+import javax.swing.Action
 import javax.swing.Icon
+import javax.swing.JButton
 import javax.swing.JComponent
 import javax.swing.JPanel
 import javax.swing.tree.DefaultMutableTreeNode
@@ -239,6 +244,41 @@ internal class FrameRunConfigurableTest {
     }
   }
 
+  @Test
+  fun `the Run button is enabled only for a selected configuration`(): Unit = timeoutRunBlocking {
+    val owner = openOwner("owner")
+    val guest = openGuest("guest", owner)
+    addEditableConfiguration(guest, "guest-app")
+    addEditableConfiguration(guest, "guest-tool").folderName = "tools"
+
+    withDialog(owner) { dialog ->
+      val configurable = dialog.configurable
+      val states = edt {
+        val guestApp = configurationNode(configurable, "guest", "guest-app")
+        listOf(guestApp, directory(configurable, "guest"), folderNode(configurable, "guest", "tools"), guestApp).map { node ->
+          select(configurable, node)
+          dialog.runButton.isEnabled to dialog.runButton.isVisible
+        }
+      }
+
+      assertThat(states.map { it.first })
+        .describedAs("enabled for a configuration, its directory, a folder, and the configuration again")
+        .containsExactly(true, false, false, true)
+      assertThat(states.map { it.second }).describedAs("visible for each of these nodes").containsOnly(true)
+    }
+  }
+
+  /** Runs [action] with the dialog for [project], and disposes the dialog after it. */
+  private suspend fun withDialog(project: Project, action: suspend (RunButtonDialog) -> Unit) {
+    val dialog = edt { RunButtonDialog(project) }
+    try {
+      action(dialog)
+    }
+    finally {
+      withContext(NonCancellable + Dispatchers.EDT) { dialog.disposeIfNeeded() }
+    }
+  }
+
   /** Runs [action] with the configurable of the dialog for [project], and disposes the configurable after it. */
   private suspend fun withConfigurable(
     project: Project,
@@ -277,6 +317,12 @@ internal class FrameRunConfigurableTest {
 
   private fun configurationNode(configurable: RunConfigurable, projectName: String, name: String): DefaultMutableTreeNode {
     return configurationNodes(directory(configurable, projectName)).single { configurationName(it) == name }
+  }
+
+  private fun folderNode(configurable: RunConfigurable, projectName: String, name: String): DefaultMutableTreeNode {
+    val nodes = ArrayList<DefaultMutableTreeNode>()
+    RunConfigurable.collectNodesRecursively(directory(configurable, projectName), nodes, FOLDER)
+    return nodes.single { it.userObject == name }
   }
 
   private fun configurationName(node: DefaultMutableTreeNode): String {
@@ -326,6 +372,38 @@ internal class FrameRunConfigurableTest {
 
   private suspend fun directory(name: String): Path = withContext(Dispatchers.IO) {
     directoryFixture.get().resolve(name).createDirectories()
+  }
+}
+
+/**
+ * The "Run/Debug Configurations" dialog for [project] that gives its Run button.
+ * The super constructor creates the buttons, so the properties have no initializer.
+ */
+private class RunButtonDialog(project: Project) : EditConfigurationsDialog(
+  project,
+  // the dialog shows the Run button only with a data context
+  DataContext { dataId -> if (CommonDataKeys.PROJECT.`is`(dataId)) project else null },
+) {
+  lateinit var runButton: JBOptionButton
+    private set
+
+  private lateinit var shortcutPanel: JComponent
+
+  override fun createJButtonForAction(action: Action): JButton {
+    val button = super.createJButtonForAction(action)
+    // the Run button is the only option button of the dialog
+    if (button is JBOptionButton) {
+      runButton = button
+    }
+    return button
+  }
+
+  // a headless dialog has no content panel, and the dialog registers the shortcuts of the Run button on that panel
+  override fun getContentPanel(): JComponent {
+    if (!::shortcutPanel.isInitialized) {
+      shortcutPanel = JPanel()
+    }
+    return shortcutPanel
   }
 }
 

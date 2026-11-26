@@ -384,6 +384,8 @@ open class RunConfigurable constructor(protected val project: Project) : Configu
         selectedConfigurable = null
       }
       drawPressAddButtonMessage(null)
+      // the tree has no configuration selected, and the dialog shows its buttons for the initial one
+      updateDialog()
     }, ModalityState.stateForComponent(wholePanel!!))
   }
 
