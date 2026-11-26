@@ -30,6 +30,7 @@ import com.jetbrains.python.psi.PyFunction;
 import com.jetbrains.python.psi.PyKnownDecoratorUtil;
 import com.jetbrains.python.psi.PyNamedParameter;
 import com.jetbrains.python.psi.PyParameter;
+import com.jetbrains.python.psi.PyPassStatement;
 import com.jetbrains.python.psi.PyReferenceExpression;
 import com.jetbrains.python.psi.PySingleStarParameter;
 import com.jetbrains.python.psi.PySlashParameter;
@@ -158,13 +159,17 @@ public final class PyOverrideImplementUtil {
         anchor = statement;
       }
     }
+    if (isEmptyBody(statementList)) {
+      // The first written member replaces the lone `...`, so it is no anchor.
+      anchor = null;
+    }
 
     PyFunction element = null;
     for (PyMethodMember newMember : Lists.reverse(newMembers)) {
       element = writeMember(pyClass, (PyFunction)newMember.getPsiElement(), anchor, implement);
     }
 
-    PyPsiUtils.removeRedundantPass(statementList);
+    PyPsiUtils.removeRedundantPass(pyClass.getStatementList());
     if (element != null) {
       final PyStatementList targetStatementList = element.getStatementList();
       final int start = targetStatementList.getTextRange().getStartOffset();
@@ -172,6 +177,16 @@ public final class PyOverrideImplementUtil {
       editor.getScrollingModel().scrollToCaret(ScrollType.RELATIVE);
       editor.getSelectionModel().setSelection(start, element.getTextRange().getEndOffset());
     }
+  }
+
+  /**
+   * Checks that {@code statementList} has no statement, or only {@code ...}.
+   * A lone {@code pass} stays an anchor, and {@code removeRedundantPass} deletes it after the members are written.
+   */
+  private static boolean isEmptyBody(@NotNull PyStatementList statementList) {
+    final PyStatement[] statements = statementList.getStatements();
+    return statements.length == 0 ||
+           statements.length == 1 && !(statements[0] instanceof PyPassStatement) && PyPsiUtils.isPlaceholderStatement(statements[0]);
   }
 
   private static @Nullable PyFunction writeMember(@NotNull PyClass cls,
@@ -183,7 +198,7 @@ public final class PyOverrideImplementUtil {
 
     final PyFunctionBuilder builder = buildOverriddenFunction(cls, baseFunction, implement);
     // A plain PSI insertion into a class body without statements gives an incorrect indent to an async method.
-    final PyFunction function = statementList.getStatements().length == 0
+    final PyFunction function = isEmptyBody(statementList)
                                 ? (PyFunction)PyPsiRefactoringUtil.addElementToStatementList(builder.buildFunction(), statementList, true)
                                 : builder.addFunctionAfter(statementList, anchor);
     PyClassRefactoringUtil.transplantImportsFromSignature(baseFunction, function);
@@ -192,7 +207,7 @@ public final class PyOverrideImplementUtil {
       .getOverloads(baseFunction, context)
       .forEach(
         baseOverload -> {
-          final PyFunction overload = (PyFunction)statementList.addBefore(baseOverload, function);
+          final PyFunction overload = (PyFunction)function.getParent().addBefore(baseOverload, function);
           PyClassRefactoringUtil.transplantImportsFromSignature(baseOverload, overload);
         }
       );

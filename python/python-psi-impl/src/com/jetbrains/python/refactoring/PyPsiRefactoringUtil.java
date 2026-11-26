@@ -38,7 +38,6 @@ import com.jetbrains.python.psi.PyFunction;
 import com.jetbrains.python.psi.PyImportElement;
 import com.jetbrains.python.psi.PyIndentUtil;
 import com.jetbrains.python.psi.PyKnownDecoratorUtil;
-import com.jetbrains.python.psi.PyPassStatement;
 import com.jetbrains.python.psi.PyStatement;
 import com.jetbrains.python.psi.PyStatementList;
 import com.jetbrains.python.psi.PyStatementListContainer;
@@ -127,7 +126,7 @@ public final class PyPsiRefactoringUtil {
       statementList = container.getStatementList();
     }
     final PsiElement firstChild = statementList.getFirstChild();
-    if (firstChild == statementList.getLastChild() && firstChild instanceof PyPassStatement) {
+    if (firstChild == statementList.getLastChild() && PyPsiUtils.isPlaceholderStatement(firstChild)) {
       element = firstChild.replace(element);
     }
     else {
