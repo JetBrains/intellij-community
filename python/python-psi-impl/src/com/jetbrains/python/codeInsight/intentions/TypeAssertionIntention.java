@@ -2,17 +2,17 @@
 package com.jetbrains.python.codeInsight.intentions;
 
 import com.intellij.codeInsight.CodeInsightUtilCore;
-import com.intellij.codeInsight.template.TemplateBuilder;
-import com.intellij.codeInsight.template.TemplateBuilderFactory;
+import com.intellij.codeInsight.template.impl.ConstantNode;
+import com.intellij.modcommand.ActionContext;
+import com.intellij.modcommand.ModPsiUpdater;
+import com.intellij.modcommand.Presentation;
+import com.intellij.modcommand.PsiUpdateModCommandAction;
 import com.intellij.openapi.editor.Document;
-import com.intellij.openapi.editor.Editor;
-import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.TextRange;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiReference;
 import com.intellij.psi.util.PsiTreeUtil;
-import com.intellij.util.IncorrectOperationException;
 import com.jetbrains.python.PyNames;
 import com.jetbrains.python.PyPsiBundle;
 import com.jetbrains.python.psi.LanguageLevel;
@@ -34,6 +34,7 @@ import com.jetbrains.python.psi.PyWithItem;
 import com.jetbrains.python.psi.types.PyType;
 import com.jetbrains.python.psi.types.TypeEvalContext;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import static com.jetbrains.python.psi.types.PyTypeUtilKt.isUnknown;
 
@@ -42,11 +43,9 @@ import static com.jetbrains.python.psi.types.PyTypeUtilKt.isUnknown;
  * <p>
  * Helps to specify type by assertion
  */
-public final class TypeAssertionIntention extends PyBaseIntentionAction {
-
-  @Override
-  public @NotNull String getText() {
-    return PyPsiBundle.message("INTN.insert.assertion");
+public final class TypeAssertionIntention extends PsiUpdateModCommandAction<PsiElement> {
+  public TypeAssertionIntention() {
+    super(PsiElement.class);
   }
 
   @Override
@@ -55,12 +54,14 @@ public final class TypeAssertionIntention extends PyBaseIntentionAction {
   }
 
   @Override
-  public boolean isAvailable(@NotNull Project project, Editor editor, PsiFile psiFile) {
-    if (!(psiFile instanceof PyFile)) {
-      return false;
-    }
+  protected @Nullable Presentation getPresentation(@NotNull ActionContext context, @NotNull PsiElement element) {
+    return element.getContainingFile() instanceof PyFile psiFile && isAvailable(psiFile, context.offset())
+           ? Presentation.of(PyPsiBundle.message("INTN.insert.assertion"))
+           : null;
+  }
 
-    PsiElement elementAt = PyUtil.findNonWhitespaceAtOffset(psiFile, editor.getCaretModel().getOffset());
+  private static boolean isAvailable(@NotNull PyFile psiFile, int offset) {
+    PsiElement elementAt = PyUtil.findNonWhitespaceAtOffset(psiFile, offset);
     PyExpression problemElement = PsiTreeUtil.getParentOfType(elementAt, PyReferenceExpression.class);
     if (problemElement == null) return false;
     if (problemElement.getParent() instanceof PyWithItem) return false;
@@ -81,11 +82,12 @@ public final class TypeAssertionIntention extends PyBaseIntentionAction {
   }
 
   @Override
-  public void doInvoke(@NotNull Project project, Editor editor, PsiFile file) throws IncorrectOperationException {
-    PsiElement elementAt = PyUtil.findNonWhitespaceAtOffset(file, editor.getCaretModel().getOffset());
+  protected void invoke(@NotNull ActionContext context, @NotNull PsiElement leaf, @NotNull ModPsiUpdater updater) {
+    final PsiFile file = leaf.getContainingFile();
+    PsiElement elementAt = PyUtil.findNonWhitespaceAtOffset(file, context.offset());
     PyQualifiedExpression problemElement = PsiTreeUtil.getParentOfType(elementAt, PyReferenceExpression.class);
     if (problemElement != null) {
-      PyElementGenerator elementGenerator = PyElementGenerator.getInstance(project);
+      PyElementGenerator elementGenerator = PyElementGenerator.getInstance(context.project());
 
       String name = problemElement.getText();
       final PyExpression qualifier = problemElement.getQualifier();
@@ -96,7 +98,7 @@ public final class TypeAssertionIntention extends PyBaseIntentionAction {
         }
       }
 
-      final String text = "assert isinstance(" + name + ", )";
+      final String text = "assert isinstance(" + name + ", " + PyNames.OBJECT + ")";
       PyAssertStatement assertStatement = elementGenerator.createFromText(LanguageLevel.forElement(problemElement),
                                                                           PyAssertStatement.class, text);
 
@@ -110,7 +112,7 @@ public final class TypeAssertionIntention extends PyBaseIntentionAction {
       }
       else {
         PyStatementList statementList = PsiTreeUtil.getParentOfType(parentStatement, PyStatementList.class);
-        final Document document = editor.getDocument();
+        final Document document = file.getFileDocument();
 
         if (statementList != null) {
           PsiElement statementListParent = PsiTreeUtil.getParentOfType(statementList, PyStatement.class);
@@ -140,13 +142,13 @@ public final class TypeAssertionIntention extends PyBaseIntentionAction {
         }
       }
 
-      int textOffSet = element.getTextOffset();
-      editor.getCaretModel().moveToOffset(textOffSet);
+      updater.moveCaretTo(element.getTextOffset());
 
       element = CodeInsightUtilCore.forcePsiPostprocessAndRestoreElement(element);
-      final TemplateBuilder builder = TemplateBuilderFactory.getInstance().createTemplateBuilder(element);
-      builder.replaceRange(TextRange.create(text.length() - 1, text.length() - 1), PyNames.OBJECT);
-      builder.run(editor, true);
+      if (element == null) return;
+      final int typeStart = text.length() - 1 - PyNames.OBJECT.length();
+      updater.templateBuilder()
+        .field(element, TextRange.from(typeStart, PyNames.OBJECT.length()), "TYPE", new ConstantNode(PyNames.OBJECT));
     }
   }
 }
