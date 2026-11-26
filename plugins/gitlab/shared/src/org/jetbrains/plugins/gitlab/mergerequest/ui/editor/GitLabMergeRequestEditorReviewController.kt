@@ -31,6 +31,7 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
 import com.intellij.util.cancelOnDispose
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
@@ -78,7 +79,7 @@ class GitLabMergeRequestEditorReviewController(private val project: Project, pri
       EditorUtil.disposeWithEditor(editor, it)
     }
 
-    cs.launchNow(Dispatchers.EDT) {
+    cs.launch(Dispatchers.EDT) {
       project.service<GitLabProjectViewModel>().connectedProjectVm
         .flatMapLatest {
           it?.currentMergeRequestReviewVm ?: flowOf(null)
@@ -147,17 +148,17 @@ class GitLabMergeRequestEditorReviewController(private val project: Project, pri
 
       val model = createReviewModel(this, settings, fileVm, editor)
 
-      launchNow {
+      launch(Dispatchers.EDT, CoroutineStart.UNDISPATCHED) {
         ReviewInEditorUtil.trackDocumentDiffSync(reviewHeadContent, editor.document, model::setPostReviewChanges)
       }
 
-      launchNow {
+      launch(Dispatchers.EDT, CoroutineStart.UNDISPATCHED) {
         CodeReviewEditorGutterChangesRenderer.render(model, editor)
       }
-      launchNow {
+      launch(Dispatchers.EDT, CoroutineStart.UNDISPATCHED) {
         CodeReviewEditorGutterControlsRenderer.render(model, editor)
       }
-      launchNow {
+      launch(Dispatchers.EDT, CoroutineStart.UNDISPATCHED) {
         val activeRangesTracker = CodeReviewActiveRangesTracker()
         editor.renderInlays(
           model.inlays,
