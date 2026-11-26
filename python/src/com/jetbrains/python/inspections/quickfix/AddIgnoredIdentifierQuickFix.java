@@ -1,4 +1,4 @@
-// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.inspections.quickfix;
 
 import com.intellij.codeInsight.intention.LowPriorityAction;
@@ -10,6 +10,7 @@ import com.intellij.psi.PsiElement;
 import com.intellij.psi.util.QualifiedName;
 import com.jetbrains.python.PyBundle;
 import com.jetbrains.python.PyNames;
+import com.jetbrains.python.inspections.PyInspectionOptionUpdateKt;
 import com.jetbrains.python.inspections.unresolvedReference.PyUnresolvedReferencesInspection;
 import org.jetbrains.annotations.NotNull;
 
@@ -42,7 +43,7 @@ public class AddIgnoredIdentifierQuickFix extends ModCommandQuickFix implements 
   @Override
   public @NotNull ModCommand perform(@NotNull Project project, @NotNull ProblemDescriptor descriptor) {
     final PsiElement context = descriptor.getPsiElement();
-    return ModCommand.updateInspectionOption(context, new PyUnresolvedReferencesInspection(), inspection -> {
+    return PyInspectionOptionUpdateKt.updateProfileInspectionOption(context, new PyUnresolvedReferencesInspection(), inspection -> {
       String name = myIdentifier.toString();
       if (myIgnoreAllAttributes) {
         name += PyNames.END_WILDCARD;
@@ -51,5 +52,10 @@ public class AddIgnoredIdentifierQuickFix extends ModCommandQuickFix implements 
         inspection.ignoredIdentifiers.add(name);
       }
     });
+  }
+
+  @Override
+  public boolean availableInBatchMode() {
+    return false;
   }
 }
