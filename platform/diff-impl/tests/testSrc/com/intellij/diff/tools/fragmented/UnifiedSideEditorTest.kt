@@ -10,7 +10,7 @@ import com.intellij.diff.tools.util.base.TextDiffSettingsHolder.TextDiffSettings
 import com.intellij.diff.util.Side
 import com.intellij.openapi.actionSystem.CustomizedDataContext
 import com.intellij.openapi.actionSystem.DataContext
-import com.intellij.openapi.application.UiWithModelAccess
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.runWriteAction
 import com.intellij.openapi.application.writeIntentReadAction
 import com.intellij.openapi.editor.EditorProjection
@@ -240,7 +240,7 @@ internal class UnifiedSideEditorTest {
     settings: TextDiffSettings = TextDiffSettings(),
     block: (UnifiedDiffViewer) -> Unit,
   ) {
-    timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+    timeoutRunBlocking(context = Dispatchers.EDT) {
       writeIntentReadAction {
         val contentFactory = DiffContentFactoryImpl()
         val leftContent: DocumentContent = contentFactory.create(project, leftText, PlainTextFileType.INSTANCE)

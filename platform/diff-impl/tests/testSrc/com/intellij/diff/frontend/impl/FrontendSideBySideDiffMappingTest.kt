@@ -10,7 +10,7 @@ import com.intellij.diff.util.DiffUtil
 import com.intellij.diff.util.LineCol
 import com.intellij.diff.util.Range
 import com.intellij.diff.util.Side
-import com.intellij.openapi.application.UiWithModelAccess
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.runWriteAction
 import com.intellij.openapi.application.writeIntentReadAction
 import com.intellij.openapi.project.Project
@@ -108,7 +108,7 @@ internal class FrontendSideBySideDiffMappingTest {
  * diff of the two is expected to have; it keeps the sweep from agreeing only because both sides became the identity.
  */
 private fun assertAgreesWithViewer(left: String, right: String, expectedBlocks: Int) {
-  timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+  timeoutRunBlocking(context = Dispatchers.EDT) {
     writeIntentReadAction {
       withViewer(left, right) { viewer ->
         assertEquals(expectedBlocks, viewer.lineMappingRanges.size, "changed blocks: ${viewer.lineMappingRanges}")
