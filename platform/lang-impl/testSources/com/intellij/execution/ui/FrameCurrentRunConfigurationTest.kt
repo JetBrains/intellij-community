@@ -188,6 +188,29 @@ internal class FrameCurrentRunConfigurationTest {
   }
 
   @Test
+  fun `a pick in the remaining project drops the choice of a guest that left`(): Unit = timeoutRunBlocking {
+    val owner = openOwner("owner")
+    val guest = openGuest("guest", owner)
+    val ownerApp = addConfiguration(owner, "owner-app", select = true)
+    val guestApp = addConfiguration(guest, "guest-app", select = false)
+    select(guestApp)
+    activate(owner)
+    assertThat(FrameRunConfigurations.currentConfigurationOf(owner)).isSameAs(guestApp)
+    withContext(Dispatchers.IO) { PlatformTestUtil.forceCloseProjectWithoutSaving(guest) }
+
+    select(ownerApp)
+
+    // the guest joins the frame again at the same path, and its selected configuration is not a pick
+    val guestAgain = openGuest("guest", owner)
+    addConfiguration(guestAgain, "guest-app", select = true)
+    // with an active guest, a stale choice and no choice give the same configuration
+    activate(owner)
+    assertThat(FrameRunConfigurations.currentConfigurationOf(owner))
+      .describedAs("a stale choice of the guest gives the configuration of the guest")
+      .isSameAs(ownerApp)
+  }
+
+  @Test
   fun `a start from the Run chooser makes its project the current run project`(): Unit = timeoutRunBlocking {
     val owner = openOwner("owner")
     val guest = openGuest("guest", owner)

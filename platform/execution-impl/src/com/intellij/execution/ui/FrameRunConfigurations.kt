@@ -47,7 +47,8 @@ object FrameRunConfigurations {
   /**
    * The current run project of the frame that shows [project].
    *
-   * It is the run project that the user chose last, see [setCurrentProject], while that project has a selected configuration.
+   * It is the run project that the user chose last, see [setCurrentProject], while that project is a run project of the frame
+   * and has a selected configuration.
    * Else it is the active project of the frame, so "Current File" follows the project that the user works in.
    * A frame with one run project gives that project.
    */
@@ -94,15 +95,22 @@ object FrameRunConfigurations {
 
   /**
    * Makes [project] the current run project of its frame. The caller is the code that selects a configuration for the user:
-   * a pick in the Run widget, a start of a configuration, a run from a context.
-   * The frame owner stores the choice, and a frame with one run project stores nothing.
+   * a pick in the Run widget, a start of a configuration, a run from a context. See also [select].
+   *
+   * The frame owner stores the choice. A frame with one run project stores none, and a call for it removes the stored choice:
+   * that choice is for a run project that left the frame, and it must not come back with that project.
    */
   @JvmStatic
   fun setCurrentProject(project: Project) {
-    if (project.isDisposed || runProjectsOf(project).size <= 1) {
+    if (project.isDisposed) {
       return
     }
-    IdeFrameGuests.frameOwnerOf(project).service<FrameRunConfigurationState>().state.currentProject = project.locationHash
+    val runProjects = runProjectsOf(project)
+    if (project !in runProjects) {
+      return
+    }
+    val state = IdeFrameGuests.frameOwnerOf(project).service<FrameRunConfigurationState>().state
+    state.currentProject = if (runProjects.size > 1) project.locationHash else null
   }
 
   /**
