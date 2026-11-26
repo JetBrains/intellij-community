@@ -3,7 +3,6 @@ package com.intellij.openapi.vcs.merge
 
 import com.intellij.CommonBundle
 import com.intellij.diff.statistics.FileOpenedFrom
-import com.intellij.diff.statistics.MergeStatisticsCollector
 import com.intellij.diff.statistics.SideAppliedFrom
 import com.intellij.diff.util.Side
 import com.intellij.icons.AllIcons
@@ -21,8 +20,6 @@ import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.DumbAwareToggleAction
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.DialogWrapper
-import com.intellij.openapi.ui.MessageDialogBuilder
-import com.intellij.openapi.ui.Messages
 import com.intellij.openapi.util.IconLoader
 import com.intellij.openapi.vcs.VcsBundle
 import com.intellij.openapi.vcs.VcsConfiguration
@@ -83,8 +80,9 @@ internal class MultipleFileMergePanel(
   private val rootPane: JRootPane,
   private val onClose: () -> Unit,
   private val onAcceptAndFinish: () -> Unit,
+  private val closeSourceUi: () -> Unit,
   acceptSideForSelection: (List<VirtualFile>, Side, SideAppliedFrom) -> Unit,
-  private val revertResolution: (List<VirtualFile>) -> Unit,
+  private val revertResolution: (List<VirtualFile>) -> Boolean,
   private val showMergeDialog: (List<VirtualFile>, FileOpenedFrom) -> Unit,
   private val resolveAutomatically: () -> Unit,
 ) {
@@ -163,7 +161,7 @@ internal class MultipleFileMergePanel(
     val mergeContext = MergeResolveActionContext(
       project = project,
       selectionHintFilesProvider = { selectedFiles },
-      closeSourceUiHandler = onAcceptAndFinish,
+      closeSourceUiHandler = closeSourceUi,
     )
     resolveActionControllers = createMergeResolveActionComponentControllers(mergeContext, ITERATIVE_MERGE_DIALOG_ACTION_PLACE)
     return panel {
@@ -233,8 +231,6 @@ internal class MultipleFileMergePanel(
 
       val acceptAndFinishAction = object : AbstractAction(VcsBundle.message("multiple.file.iterative.merge.accept.finish")) {
         override fun actionPerformed(e: ActionEvent) {
-          val allReviewed = state.value.areUnprocessedFilesResolvedAndReviewed
-          MergeStatisticsCollector.logDialogAccept(project, allReviewed)
           onAcceptAndFinish()
         }
       }
@@ -407,18 +403,6 @@ internal class MultipleFileMergePanel(
     rebuildTree(createTreeStructure(state.value), OnGroupingChangeTreeStateStrategy())
   }
 
-  /**
-   * Returns false when the user keeps the dialog open. The dialog calls it for each close by Close, Esc, or the window close button.
-   */
-  fun confirmClose(): Boolean {
-    return !state.value.hasPartiallyResolvedFiles ||
-           MessageDialogBuilder.yesNo(VcsBundle.message("multiple.file.iterative.merge.close.confirmation.title"),
-                                      VcsBundle.message("multiple.file.iterative.merge.close.confirmation.message"))
-             .yesText(VcsBundle.message("multiple.file.iterative.merge.close.confirmation.yes"))
-             .noText(VcsBundle.message("multiple.file.iterative.merge.close.confirmation.no"))
-             .ask(project)
-  }
-
   private fun TreeTable.installTableContextMenu() {
     val group = DefaultActionGroup().apply {
       val [yoursLabel, theirsLabel] = yoursAndTheirsLabels
@@ -453,16 +437,9 @@ internal class MultipleFileMergePanel(
                                    VcsBundle.message("multiple.file.iterative.merge.revert.resolution"),
                                    AllIcons.Actions.Rollback) {
         override fun actionPerformed(e: AnActionEvent) {
-          val confirmed = MessageDialogBuilder
-            .yesNo(VcsBundle.message("multiple.file.iterative.merge.revert.confirmation.title"),
-                   VcsBundle.message("multiple.file.iterative.merge.revert.confirmation.message", selectedFiles.size))
-            .yesText(CommonBundle.message("button.revert"))
-            .noText(CommonBundle.getCancelButtonText())
-            .icon(Messages.getQuestionIcon())
-            .ask(project)
-          if (confirmed) {
+          // The callback returns false when the user keeps the resolution
+          if (revertResolution(selectedFiles)) {
             hideAutoResolveStatus()
-            revertResolution(selectedFiles)
           }
         }
 

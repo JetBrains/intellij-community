@@ -1,7 +1,6 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.vcs.merge
 
-import com.intellij.internal.statistic.FUCollectorTestCase
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnActionEvent
@@ -66,8 +65,8 @@ internal class MultipleFileMergePanelTest {
     val file = LightVirtualFile("conflicts/sample.txt", "text")
     val action = TestResolveAction("Resolve with Agent")
     ExtensionTestUtil.maskExtensions(MergeResolveActionProvider.EP_NAME, listOf(TestProvider(action)), disposable)
-    var acceptAndFinishRequested = false
-    val delegate = createDelegate(createModel(disposable, file), onAcceptAndFinish = { acceptAndFinishRequested = true })
+    var closeRequested = false
+    val delegate = createDelegate(createModel(disposable, file), closeSourceUi = { closeRequested = true })
 
     val panel = delegate.centerComponent
     delegate.onSelectionChanged(listOf(file))
@@ -83,9 +82,9 @@ internal class MultipleFileMergePanelTest {
     assertSame(project, context!!.project)
     assertEquals(listOf(file), context.selectionHintFiles)
     assertTrue(context.isContextValid())
-    assertFalse(acceptAndFinishRequested)
+    assertFalse(closeRequested)
     context.closeSourceUi()
-    assertTrue(acceptAndFinishRequested)
+    assertTrue(closeRequested)
   }
 
   @Test
@@ -158,7 +157,7 @@ internal class MultipleFileMergePanelTest {
 
   @Test
   @RunMethodInEdt
-  fun acceptAndFinishButtonLogsDialogAcceptEvent(@TestDisposable disposable: Disposable) {
+  fun acceptAndFinishButtonCallsTheDialog(@TestDisposable disposable: Disposable) {
     val file = LightVirtualFile("conflicts/sample.txt", "text")
     var acceptAndFinishRequested = false
     val model = createModel(disposable, file)
@@ -173,13 +172,8 @@ internal class MultipleFileMergePanelTest {
       .single { it.text == VcsBundle.message("multiple.file.iterative.merge.accept.finish") }
     assertTrue(acceptButton.isEnabled)
 
-    val events = FUCollectorTestCase.collectLogEvents(disposable) {
-      acceptButton.doClick()
-    }
+    acceptButton.doClick()
 
-    val accept = events.single { it.event.id == "dialog.accepted" }
-    assertEquals(true, accept.event.data["all_reviewed"])
-    assertEquals("ITERATIVE", accept.event.data["flow"])
     assertTrue(acceptAndFinishRequested)
   }
 
@@ -295,12 +289,14 @@ internal class MultipleFileMergePanelTest {
   private fun createDelegate(
     model: MultipleFileMergeModel,
     onAcceptAndFinish: () -> Unit = {},
-  ): MultipleFileMergePanel = createPanel(model.state, model.mergeSession, onAcceptAndFinish)
+    closeSourceUi: () -> Unit = {},
+  ): MultipleFileMergePanel = createPanel(model.state, model.mergeSession, onAcceptAndFinish, closeSourceUi)
 
   private fun createPanel(
     state: StateFlow<MergeConflictsState>,
     mergeSession: MergeSession = EmptyMergeProvider.createMergeSession(state.value.files.map { it.file }),
     onAcceptAndFinish: () -> Unit = {},
+    closeSourceUi: () -> Unit = {},
   ): MultipleFileMergePanel = MultipleFileMergePanel(
     project = project,
     state = state,
@@ -309,8 +305,9 @@ internal class MultipleFileMergePanelTest {
     rootPane = JRootPane(),
     onClose = {},
     onAcceptAndFinish = onAcceptAndFinish,
+    closeSourceUi = closeSourceUi,
     acceptSideForSelection = { _, _, _ -> },
-    revertResolution = {},
+    revertResolution = { false },
     showMergeDialog = { _, _ -> },
     resolveAutomatically = {},
   )

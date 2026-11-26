@@ -7,6 +7,7 @@ import com.intellij.diff.merge.IterativeResolveSupport
 import com.intellij.diff.merge.MergeRequest
 import com.intellij.diff.merge.MergeResult
 import com.intellij.diff.util.Side
+import com.intellij.internal.statistic.FUCollectorTestCase
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.EDT
@@ -41,6 +42,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.awt.Container
@@ -169,6 +171,34 @@ internal class MultipleFileMergeDialogTest {
     assertEquals(YOURS, fileText(conflict.file))
     assertEquals(YOURS, documentText(conflict.file))
     assertEquals(emptyList<VirtualFile>(), conflict.provider.resolvedFiles)
+  }
+
+  @Test
+  fun acceptAndFinishLogsThatTheUserReviewedEachFile(): Unit = timeoutRunBlocking {
+    val conflict = createConflict()
+    replaceMergeViewer(disposable) { request ->
+      IterativeResolveSupport.getData(request)!!.acceptRevisionForSide(Side.RIGHT)
+      request.applyResult(MergeResult.RESOLVED)
+    }
+
+    withMergeDialog(conflict) { dialog ->
+      withContext(Dispatchers.EDT) {
+        dialog.clickButton(VcsBundle.message("multiple.file.iterative.merge.resolve.manually"))
+        // A headless dialog never shows, so only a change of the selection renders the panel
+        UIUtil.findComponentOfType(dialog.rootPane, MergeConflictsTreeTable::class.java)!!.tree.clearSelection()
+      }
+
+      val events = withContext(Dispatchers.EDT) {
+        FUCollectorTestCase.collectLogEvents(disposable) {
+          dialog.clickButton(VcsBundle.message("multiple.file.iterative.merge.accept.finish"))
+        }
+      }
+
+      val accept = events.single { it.event.id == "dialog.accepted" }
+      assertEquals(true, accept.event.data["all_reviewed"])
+      assertEquals(listOf(conflict.file), dialog.processedFiles)
+      assertTrue(dialog.shouldFinishMergeAfterClosing)
+    }
   }
 
   /** Answers each message dialog with [answer] and returns the messages that the dialogs showed. */

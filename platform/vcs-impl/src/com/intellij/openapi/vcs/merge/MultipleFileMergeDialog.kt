@@ -58,9 +58,10 @@ open class MultipleFileMergeDialog(
     mergeDialogCustomizer = mergeDialogCustomizer,
     rootPane = rootPane,
     onClose = ::doCancelAction,
-    onAcceptAndFinish = ::acceptAndFinish,
+    onAcceptAndFinish = ::onAcceptAndFinishClick,
+    closeSourceUi = ::acceptAndFinish,
     acceptSideForSelection = ::acceptSideForSelection,
-    revertResolution = model::revertResolution,
+    revertResolution = ::revertResolution,
     showMergeDialog = ::showMergeDialog,
     resolveAutomatically = ::resolveAutomatically,
   )
@@ -180,6 +181,24 @@ open class MultipleFileMergeDialog(
     }
   }
 
+  /**
+   * Returns false when the user keeps the resolution of the [files].
+   */
+  @RequiresEdt
+  private fun revertResolution(files: List<VirtualFile>): Boolean {
+    val isConfirmed = MessageDialogBuilder
+      .yesNo(VcsBundle.message("multiple.file.iterative.merge.revert.confirmation.title"),
+             VcsBundle.message("multiple.file.iterative.merge.revert.confirmation.message", files.size))
+      .yesText(CommonBundle.message("button.revert"))
+      .noText(CommonBundle.getCancelButtonText())
+      .icon(Messages.getQuestionIcon())
+      .ask(project)
+    if (isConfirmed) {
+      model.revertResolution(files)
+    }
+    return isConfirmed
+  }
+
   @RequiresEdt
   private fun closeIfAllProcessed() {
     if (model.state.value.unprocessedFiles.isEmpty()) {
@@ -191,7 +210,7 @@ open class MultipleFileMergeDialog(
   }
 
   override fun doCancelAction() {
-    if (!mergePanel.confirmClose()) return
+    if (!confirmClose()) return
     MergeStatisticsCollector.logDialogClosed(project)
     finishResolution()
     super.doCancelAction()
@@ -200,10 +219,27 @@ open class MultipleFileMergeDialog(
   var shouldFinishMergeAfterClosing: Boolean = false
     private set
 
+  /**
+   * Returns false when the user keeps the dialog open. The dialog asks at each close by Close, Esc, or the window close button.
+   */
+  private fun confirmClose(): Boolean {
+    return !model.state.value.hasPartiallyResolvedFiles ||
+           MessageDialogBuilder.yesNo(VcsBundle.message("multiple.file.iterative.merge.close.confirmation.title"),
+                                      VcsBundle.message("multiple.file.iterative.merge.close.confirmation.message"))
+             .yesText(VcsBundle.message("multiple.file.iterative.merge.close.confirmation.yes"))
+             .noText(VcsBundle.message("multiple.file.iterative.merge.close.confirmation.no"))
+             .ask(project)
+  }
+
   fun acceptAndFinish() {
     shouldFinishMergeAfterClosing = true
     finishResolution()
     super.doCancelAction()
+  }
+
+  private fun onAcceptAndFinishClick() {
+    MergeStatisticsCollector.logDialogAccept(project, model.state.value.areUnprocessedFilesResolvedAndReviewed)
+    acceptAndFinish()
   }
 
   private fun finishResolution() {
