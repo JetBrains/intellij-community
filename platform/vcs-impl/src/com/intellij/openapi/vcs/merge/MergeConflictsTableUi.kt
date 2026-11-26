@@ -3,7 +3,9 @@ package com.intellij.openapi.vcs.merge
 
 import com.intellij.CommonBundle
 import com.intellij.icons.AllIcons
+import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.NlsContexts.ColumnName
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.vcs.VcsBundle
 import com.intellij.openapi.vcs.changes.ui.ChangesBrowserNode
@@ -19,7 +21,9 @@ import com.intellij.ui.dsl.gridLayout.UnscaledGaps
 import com.intellij.ui.hover.TableHoverListener
 import com.intellij.ui.render.RenderingUtil
 import com.intellij.ui.treeStructure.treetable.TreeTable
+import com.intellij.ui.treeStructure.treetable.TreeTableModel
 import com.intellij.util.FontUtil
+import com.intellij.util.ui.ColumnInfo
 import com.intellij.util.ui.GraphicsUtil
 import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.UIUtil
@@ -340,3 +344,38 @@ internal class DisabledStateLayerUI(private val table: MergeConflictsTreeTable) 
     }
   }
 }
+
+/**
+ * Returns the columns of the Conflicts table: the file column, then the columns of the merge [session].
+ */
+internal fun createConflictsColumns(customizer: MergeDialogCustomizer, session: MergeSession): Array<ColumnInfo<*, *>> {
+  val columns = ArrayList<ColumnInfo<*, *>>()
+
+  columns.add(object : ColumnInfo<DefaultMutableTreeNode, Any>("") {
+    override fun valueOf(node: DefaultMutableTreeNode) = node.userObject
+    override fun getColumnClass(): Class<*> = TreeTableModel::class.java
+  })
+
+  val mergeInfoColumns = session.mergeInfoColumns
+  var customColumnNames = customizer.getColumnNames()
+  if (customColumnNames != null && customColumnNames.size != mergeInfoColumns.size) {
+    LOG.error("Custom column names ($customColumnNames) don't match default columns (${mergeInfoColumns.contentToString()})")
+    customColumnNames = null
+  }
+  mergeInfoColumns.mapIndexedTo(columns) { index, columnInfo ->
+    ColumnInfoAdapter(columnInfo, customColumnNames?.get(index) ?: columnInfo.name)
+  }
+  return columns.toTypedArray()
+}
+
+private class ColumnInfoAdapter(
+  private val base: ColumnInfo<Any, Any>,
+  private val columnName: @ColumnName String,
+) : ColumnInfo<DefaultMutableTreeNode, Any>(columnName) {
+  override fun valueOf(node: DefaultMutableTreeNode) = (node.userObject as? VirtualFile)?.let { base.valueOf(it) }
+  override fun getMaxStringValue() = base.maxStringValue
+  override fun getAdditionalWidth() = base.additionalWidth
+  override fun getTooltipText() = base.tooltipText ?: columnName
+}
+
+private val LOG = logger<MultipleFileMergePanel>()

@@ -23,7 +23,6 @@ import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.ui.ClientProperty
 import com.intellij.ui.SimpleColoredComponent
 import com.intellij.ui.render.RenderingUtil
-import com.intellij.ui.treeStructure.treetable.ListTreeTableModelOnColumns
 import com.intellij.util.ui.ColumnInfo
 import com.intellij.util.ui.UIUtil
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -39,7 +38,6 @@ import javax.swing.JButton
 import javax.swing.JComponent
 import javax.swing.JRootPane
 import javax.swing.UIManager
-import javax.swing.tree.DefaultMutableTreeNode
 
 @TestApplication
 @Suppress("DEPRECATION")
@@ -57,8 +55,7 @@ internal class MultipleFileMergePanelTest {
     var acceptAndFinishRequested = false
     val delegate = createDelegate(createModel(disposable, file), onAcceptAndFinish = { acceptAndFinishRequested = true })
 
-    val panel = delegate.createCenterPanel()
-    delegate.createSouthPanel()
+    val panel = delegate.centerComponent
     delegate.onSelectionChanged(listOf(file))
     val button = UIUtil.findComponentsOfType(panel, JButton::class.java).single { it.text == "Resolve with Agent" }
 
@@ -85,8 +82,8 @@ internal class MultipleFileMergePanelTest {
     ExtensionTestUtil.maskExtensions(MergeResolveActionProvider.EP_NAME, listOf(TestProvider(action)), disposable)
     val delegate = createDelegate(createModel(disposable, file))
 
-    val panel = delegate.createCenterPanel()
-    delegate.createSouthPanel()
+    val panel = delegate.centerComponent
+    delegate.onSelectionChanged(emptyList())
     assertTrue(UIUtil.findComponentsOfType(panel, JButton::class.java).none { it.text == "Resolve Selected" && it.isVisible })
 
     delegate.onSelectionChanged(listOf(file))
@@ -106,7 +103,7 @@ internal class MultipleFileMergePanelTest {
                                      disposable)
     val delegate = createDelegate(createModel(disposable, LightVirtualFile("conflicts/sample.txt", "text")))
 
-    val panel = delegate.createCenterPanel()
+    val panel = delegate.centerComponent
 
     val buttons = UIUtil.findComponentsOfType(panel, JButton::class.java).filter { it.text == "First" || it.text == "Second" }
     assertEquals(listOf("First", "Second"), buttons.map(JButton::getText))
@@ -119,7 +116,7 @@ internal class MultipleFileMergePanelTest {
     ExtensionTestUtil.maskExtensions(MergeResolveActionProvider.EP_NAME, listOf(TestProvider(action)), disposable)
     val delegate = createDelegate(createModel(disposable, LightVirtualFile("conflicts/sample.txt", "text")))
 
-    val panel = delegate.createCenterPanel()
+    val panel = delegate.centerComponent
 
     val button = UIUtil.findComponentsOfType(panel, JButton::class.java).single { it.text == "Resolve with Agent" }
     assertTrue(button.isVisible)
@@ -133,7 +130,7 @@ internal class MultipleFileMergePanelTest {
     ExtensionTestUtil.maskExtensions(MergeResolveActionProvider.EP_NAME, listOf(TestProvider(action)), disposable)
     val delegate = createDelegate(createModel(disposable, LightVirtualFile("conflicts/sample.txt", "text")))
 
-    val panel = delegate.createCenterPanel()
+    val panel = delegate.centerComponent
     val button = UIUtil.findComponentsOfType(panel, JButton::class.java).single { it.text == "Resolve with Agent" }
     panel.size = panel.preferredSize
     layoutRecursively(panel)
@@ -151,8 +148,7 @@ internal class MultipleFileMergePanelTest {
     val file = LightVirtualFile("conflicts/sample.txt", "text")
     val delegate = createDelegate(createModel(disposable, file))
 
-    val panel = delegate.createCenterPanel()
-    delegate.createSouthPanel()
+    val panel = delegate.centerComponent
     delegate.onSelectionChanged(listOf(file))
 
     val magicWand = UIUtil.findComponentsOfType(panel, JButton::class.java)
@@ -181,8 +177,7 @@ internal class MultipleFileMergePanelTest {
     val model = createModel(disposable, file)
     val delegate = createDelegate(model, onAcceptAndFinish = { acceptAndFinishRequested = true })
 
-    delegate.createCenterPanel()
-    val south = delegate.createSouthPanel()
+    val south = delegate.southComponent
     // Marking the file as processed enables the accept button and puts the dialog in the "all reviewed" (two-button) state.
     model.markFilesProcessed(listOf(file), MergeSession.Resolution.Merged)
     delegate.onSelectionChanged(listOf(file))
@@ -208,8 +203,7 @@ internal class MultipleFileMergePanelTest {
     val model = MultipleFileMergeModel(project, listOf(file), UnmergeableMergeProvider, MergeDialogCustomizer(), disposable)
     val delegate = createDelegate(model)
 
-    delegate.createCenterPanel()
-    val south = delegate.createSouthPanel()
+    val south = delegate.southComponent
     delegate.onSelectionChanged(listOf(file))
 
     val resolveButton = UIUtil.findComponentsOfType(south, JButton::class.java)
@@ -221,8 +215,7 @@ internal class MultipleFileMergePanelTest {
   @RunMethodInEdt
   fun selectedFileNameUsesFocusedSelectionForegroundWhileTableHasFocus(@TestDisposable disposable: Disposable) {
     val file = LightVirtualFile("sample.txt", "text")
-    val table = createTable()
-    createDelegate(createModel(disposable, file), table = table).createCenterPanel()
+    val table = createDelegate(createModel(disposable, file)).table
     // A headless table never has the focus. This property makes the table paint its selection as focused.
     ClientProperty.put(table, RenderingUtil.ALWAYS_PAINT_SELECTION_AS_FOCUSED, true)
     val forceFocusedSelectionForeground = UIManager.get(FORCE_FOCUSED_SELECTION_FOREGROUND)
@@ -248,23 +241,17 @@ internal class MultipleFileMergePanelTest {
 
   private fun createDelegate(
     model: MultipleFileMergeModel,
-    table: MergeConflictsTreeTable = createTable(),
     onAcceptAndFinish: () -> Unit = {},
   ): MultipleFileMergePanel = MultipleFileMergePanel(
     project = project,
     dialogModel = model,
-    table = table,
-    columnNames = listOf("Name", "Yours", "Theirs"),
     mergeDialogCustomizer = MergeDialogCustomizer(),
     rootPane = JRootPane(),
     onClose = {},
     onAcceptAndFinish = onAcceptAndFinish,
-    acceptSideForSelection = { _, _ -> },
-    showMergeDialog = {},
-    toggleGroupByDirectory = {},
+    acceptSideForSelection = { _, _, _ -> },
+    showMergeDialog = { _, _ -> },
     resolveAutomatically = {},
-    getGroupByDirectory = { false },
-    updateTable = {},
   )
 
   private fun layoutRecursively(component: Component) {
@@ -272,21 +259,6 @@ internal class MultipleFileMergePanelTest {
     if (component is Container) {
       component.components.forEach(::layoutRecursively)
     }
-  }
-
-  private fun createTable(): MergeConflictsTreeTable {
-    val columns = arrayOf(
-      object : ColumnInfo<DefaultMutableTreeNode, Any>("Name") {
-        override fun valueOf(node: DefaultMutableTreeNode): Any? = node.userObject
-      },
-      object : ColumnInfo<DefaultMutableTreeNode, Any>("Yours") {
-        override fun valueOf(node: DefaultMutableTreeNode): Any? = null
-      },
-      object : ColumnInfo<DefaultMutableTreeNode, Any>("Theirs") {
-        override fun valueOf(node: DefaultMutableTreeNode): Any? = null
-      },
-    )
-    return MergeConflictsTreeTable(ListTreeTableModelOnColumns(DefaultMutableTreeNode(), columns))
   }
 
   private class TestProvider(

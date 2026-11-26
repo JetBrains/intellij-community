@@ -23,28 +23,16 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.DialogWrapper
 import com.intellij.openapi.ui.MessageDialogBuilder
 import com.intellij.openapi.ui.Messages
-import com.intellij.openapi.util.NlsContexts.ColumnName
 import com.intellij.openapi.util.io.FileTooBigException
 import com.intellij.openapi.vcs.VcsBundle
-import com.intellij.openapi.vcs.VcsConfiguration
 import com.intellij.openapi.vcs.VcsException
-import com.intellij.openapi.vcs.changes.ui.ChangesComparator
-import com.intellij.openapi.vcs.changes.ui.ChangesGroupingSupport
-import com.intellij.openapi.vcs.changes.ui.NoneChangesGroupingFactory
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.ide.progress.ModalTaskOwner
 import com.intellij.platform.ide.progress.runWithModalProgressBlocking
 import com.intellij.platform.util.progress.reportSequentialProgress
 import com.intellij.platform.util.progress.withProgressText
-import com.intellij.ui.TableSpeedSearch
-import com.intellij.ui.TableUtil
-import com.intellij.ui.treeStructure.treetable.ListTreeTableModelOnColumns
-import com.intellij.ui.treeStructure.treetable.TreeTableModel
 import com.intellij.util.concurrency.annotations.RequiresBlockingContext
 import com.intellij.util.concurrency.annotations.RequiresEdt
-import com.intellij.util.containers.Convertor
-import com.intellij.util.ui.ColumnInfo
-import com.intellij.util.ui.JBUI
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.NonNls
@@ -52,9 +40,6 @@ import java.awt.event.ComponentAdapter
 import javax.swing.Action
 import javax.swing.JComponent
 import javax.swing.SwingUtilities
-import javax.swing.table.AbstractTableModel
-import javax.swing.tree.DefaultMutableTreeNode
-import javax.swing.tree.TreeNode
 
 open class MultipleFileMergeDialog(
   private val project: Project,
@@ -64,42 +49,21 @@ open class MultipleFileMergeDialog(
 ) : DialogWrapper(project) {
   private val model = MultipleFileMergeModel(project, files, mergeProvider, mergeDialogCustomizer, disposable)
   val processedFiles: List<VirtualFile> get() = model.processedFiles
-  private val columns = CustomColumns.createColumns(mergeDialogCustomizer, model.mergeSession)
-  private val tableModel = ListTreeTableModelOnColumns(DefaultMutableTreeNode(), columns)
-
-  private val table = MergeConflictsTreeTable(tableModel).apply {
-    tree.addTreeSelectionListener { mergePanel.onSelectionChanged(selectedFiles) }
-    preferredScrollableViewportSize = JBUI.size(600, 300)
-    TableSpeedSearch.installOn(this, Convertor { (it as? VirtualFile)?.name })
-  }
-
-  private var groupByDirectory: Boolean
-    get() = VcsConfiguration.getInstance(project).GROUP_MULTIFILE_MERGE_BY_DIRECTORY
-    set(value) {
-      VcsConfiguration.getInstance(project).GROUP_MULTIFILE_MERGE_BY_DIRECTORY = value
-    }
 
   private var popupCloseListener: ComponentAdapter? = null
 
   private val mergeViewerLauncher = MergeViewerLauncher(project, model)
 
-  private val columnNames = columns.map { it.name }
-
-  private val mergePanel: MultipleFileMergePanel = MultipleFileMergePanel(
+  private val mergePanel = MultipleFileMergePanel(
     project = project,
     dialogModel = model,
-    table = table,
-    columnNames = columnNames,
     mergeDialogCustomizer = mergeDialogCustomizer,
     rootPane = rootPane,
     onClose = ::doCancelAction,
     onAcceptAndFinish = ::acceptAndFinish,
     acceptSideForSelection = ::acceptSideForSelection,
     showMergeDialog = ::showMergeDialog,
-    toggleGroupByDirectory = ::toggleGroupByDirectory,
-    getGroupByDirectory = { groupByDirectory },
     resolveAutomatically = ::resolveAutomatically,
-    updateTable = ::updateModelFromFiles,
   )
 
   init {
@@ -107,38 +71,15 @@ open class MultipleFileMergeDialog(
     title = mergeDialogCustomizer.getMultipleFileDialogTitle()
     init()
 
-    updateTree(SetDefaultTreeStateStrategy())
     popupCloseListener = MergeUIUtil.installPopupAutoCloseOnResize(rootPane)
   }
 
   override fun createCenterPanel(): JComponent {
-    return mergePanel.createCenterPanel()
+    return mergePanel.centerComponent
   }
 
   override fun createSouthPanel(): JComponent? {
-    return mergePanel.createSouthPanel()
-  }
-
-  private fun toggleGroupByDirectory(state: Boolean) {
-    if (groupByDirectory == state) return
-    groupByDirectory = state
-    updateTree(OnGroupingChangeTreeStateStrategy())
-  }
-
-  private fun <State> updateTree(treeStateStrategy: TreeTableStateStrategy<State>) {
-    val factory = when {
-      groupByDirectory -> ChangesGroupingSupport.findFactory(ChangesGroupingSupport.DIRECTORY_GROUPING) ?: NoneChangesGroupingFactory
-      else -> NoneChangesGroupingFactory
-    }
-    val treeModel = mergePanel.buildTreeModel(factory, model.unprocessedFiles)
-
-    val savedState = treeStateStrategy.saveState(table)
-    tableModel.setRoot(treeModel.root as TreeNode)
-    treeStateStrategy.restoreState(table, savedState)
-
-    (table.model as? AbstractTableModel)?.fireTableDataChanged()
-
-    TableUtil.scrollSelectionToVisible(table)
+    return mergePanel.southComponent
   }
 
   // The south panel holds the buttons, because their state changes with the table
@@ -159,7 +100,7 @@ open class MultipleFileMergeDialog(
 
   @NonNls
   override fun getDimensionServiceKey(): String = "MultipleFileMergeDialog"
-  override fun getPreferredFocusedComponent(): JComponent = table
+  override fun getPreferredFocusedComponent(): JComponent = mergePanel.table
 
   @JvmSuppressWildcards
   protected open fun beforeResolve(files: Collection<VirtualFile>): Boolean {
@@ -171,7 +112,7 @@ open class MultipleFileMergeDialog(
   @RequiresEdt
   private fun resolveAutomatically() {
     // Resolve in the order shown in the table, makes the UX a bit better
-    val files = model.getUnresolvedFiles().sortedWith(fileComparator)
+    val files = model.getUnresolvedFiles().sortedWith(mergePanel.fileComparator)
     if (files.isEmpty()) return
     if (!beforeResolve(files)) return
 
@@ -186,7 +127,6 @@ open class MultipleFileMergeDialog(
 
                 edtWriteAction {
                   mergeModel.resolveAllChangesAutomatically()
-                  updateModelFromFiles()
                 }
               }
             }
@@ -194,12 +134,10 @@ open class MultipleFileMergeDialog(
         }
       }
     }
-    updateTree(SetDefaultTreeStateStrategy())
   }
 
   @RequiresEdt
-  private fun acceptSideForSelection(side: Side, from: SideAppliedFrom) {
-    val files = table.selectedFiles
+  private fun acceptSideForSelection(files: List<VirtualFile>, side: Side, from: SideAppliedFrom) {
     val mergeSide = when (side) {
       Side.LEFT -> MergeSide.LEFT
       Side.RIGHT -> MergeSide.RIGHT
@@ -251,7 +189,7 @@ open class MultipleFileMergeDialog(
     }
 
     withContext(Dispatchers.EDT) {
-      updateModelFromFiles()
+      closeIfAllProcessed()
     }
   }
 
@@ -259,7 +197,7 @@ open class MultipleFileMergeDialog(
   private fun acceptSideForModels(models: List<MergeConflictModel>, side: Side) {
     if (models.isEmpty()) return
     if (models.any { it.getResolvedChanges().isNotEmpty() }) {
-      val [yoursLabel, theirsLabel] = MergeUIUtil.getYoursAndTheirsLabels(columnNames)
+      val [yoursLabel, theirsLabel] = mergePanel.yoursAndTheirsLabels
       val confirmed = MessageDialogBuilder
         .yesNo(VcsBundle.message("multiple.file.iterative.merge.accept.confirmation.title"),
                VcsBundle.message("multiple.file.iterative.merge.accept.confirmation.message",
@@ -273,17 +211,16 @@ open class MultipleFileMergeDialog(
     }
     model.acceptSideForModels(side, models)
 
-    updateModelFromFiles()
+    closeIfAllProcessed()
   }
 
   @RequiresEdt
-  private fun updateModelFromFiles() {
+  private fun closeIfAllProcessed() {
     if (model.unprocessedFiles.isEmpty()) {
       doCancelAction()
     }
     else {
-      updateTree(OnModelChangeTreeStateStrategy())
-      table.requestFocusInWindow()
+      mergePanel.table.requestFocusInWindow()
     }
   }
 
@@ -312,11 +249,11 @@ open class MultipleFileMergeDialog(
 
   @RequiresBlockingContext
   @RequiresEdt
-  private fun showMergeDialog(from: FileOpenedFrom) {
+  private fun showMergeDialog(selectedFiles: List<VirtualFile>, from: FileOpenedFrom) {
     // Only the files the user explicitly selected count as "intentionally" opened;
     // the rest are auto-advanced to by the dialog.
-    val selected = table.selectedFiles.toHashSet()
-    val files = model.getFilesToOpen(table.selectedFiles, fileComparator)
+    val selected = selectedFiles.toHashSet()
+    val files = model.getFilesToOpen(selectedFiles, mergePanel.fileComparator)
     if (files.isEmpty()) return
     if (!beforeResolve(files)) {
       return
@@ -330,7 +267,7 @@ open class MultipleFileMergeDialog(
       }
     }
 
-    updateModelFromFiles()
+    closeIfAllProcessed()
   }
 
   @RequiresEdt
@@ -361,40 +298,6 @@ open class MultipleFileMergeDialog(
       }
     }
   }
-
-  private val fileComparator get() = ChangesComparator.getVirtualFileComparator(!groupByDirectory)
 }
 
 private val LOG = Logger.getInstance(MultipleFileMergeDialog::class.java)
-
-private object CustomColumns {
-  fun createColumns(customizer: MergeDialogCustomizer, session: MergeSession): Array<ColumnInfo<*, *>> {
-    val columns = ArrayList<ColumnInfo<*, *>>()
-
-    columns.add(object : ColumnInfo<DefaultMutableTreeNode, Any>("") {
-      override fun valueOf(node: DefaultMutableTreeNode) = node.userObject
-      override fun getColumnClass(): Class<*> = TreeTableModel::class.java
-    })
-
-    val mergeInfoColumns = session.mergeInfoColumns
-    var customColumnNames = customizer.getColumnNames()
-    if (customColumnNames != null && customColumnNames.size != mergeInfoColumns.size) {
-      LOG.error("Custom column names ($customColumnNames) don't match default columns (${mergeInfoColumns.contentToString()})")
-      customColumnNames = null
-    }
-    mergeInfoColumns.mapIndexedTo(columns) { index, columnInfo ->
-      ColumnInfoAdapter(columnInfo, customColumnNames?.get(index) ?: columnInfo.name)
-    }
-    return columns.toTypedArray()
-  }
-
-  private class ColumnInfoAdapter(
-    private val base: ColumnInfo<Any, Any>,
-    private val columnName: @ColumnName String,
-  ) : ColumnInfo<DefaultMutableTreeNode, Any>(columnName) {
-    override fun valueOf(node: DefaultMutableTreeNode) = (node.userObject as? VirtualFile)?.let { base.valueOf(it) }
-    override fun getMaxStringValue() = base.maxStringValue
-    override fun getAdditionalWidth() = base.additionalWidth
-    override fun getTooltipText() = base.tooltipText ?: columnName
-  }
-}
