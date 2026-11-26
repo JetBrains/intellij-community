@@ -277,7 +277,7 @@ class PyInferredVarianceJudgmentTest : PyCodeInsightTestCase() {
     from typing import Final, Callable
     class A[T]:
     #       └ INFERRED_VARIANCE COVARIANT
-        def __init__(self): self.attr = lambda a: None
+        def __init__(self): self.attr = lambda: None
         attr: Final[Callable[[], T]]
     """.trimIndent())
 
