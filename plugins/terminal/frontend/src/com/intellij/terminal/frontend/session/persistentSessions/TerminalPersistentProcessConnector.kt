@@ -11,6 +11,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import org.jetbrains.plugins.terminal.TerminalProcessConnector
@@ -31,6 +32,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * The [TerminalProcessConnector] of a persistent session. The backend owns the process, and the connector reads and writes it over RPC.
  *
  * Each collection of [output] attaches to the persistent session, and each attach starts with a snapshot.
+ * The backend ends the attach of a client that takes no output in time, with no `Exited`. Then the connector attaches again.
  * The end of a collection detaches the client, and the process continues to run. [close] ends the process.
  * A null flow or channel of the API means that the backend has no such session. Then the connector ends as at `Exited`.
  */
@@ -61,6 +63,12 @@ internal class TerminalPersistentProcessConnector(
   private val closeRequested = AtomicBoolean(false)
 
   override val output: Flow<TerminalProcessOutput> = flow {
+    while (!exited) {
+      attach()
+    }
+  }
+
+  private suspend fun FlowCollector<TerminalProcessOutput>.attach() {
     // durable attaches again after a lost connection.
     durable {
       // After `Exited`, an attach again would take the session from its new owner.

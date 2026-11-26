@@ -28,6 +28,7 @@ import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.plugins.terminal.TerminalEelProcessConnector
 import org.jetbrains.plugins.terminal.TerminalProcessOutput
 import org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentSessionId
@@ -40,6 +41,8 @@ import org.jetbrains.plugins.terminal.session.impl.dto.TerminalGridGeometryDto
 import org.jetbrains.plugins.terminal.session.toTermSize
 import org.jetbrains.plugins.terminal.startProcess
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * A shell process on the backend and its mirror: an emulator that parses all output of the process.
@@ -113,11 +116,16 @@ internal class TerminalPersistentSession private constructor(
           emit(output)
         }
       }
-      emit(TerminalPersistentSessionOutputEvent.Exited(attach.end.await()))
+      when (val end = attach.end.await()) {
+        is AttachEnd.Exit -> emit(TerminalPersistentSessionOutputEvent.Exited(end.exitCode))
+        AttachEnd.Replaced -> emit(TerminalPersistentSessionOutputEvent.Exited(null))
+        // No `Exited`: the client attaches again and gets a snapshot.
+        AttachEnd.Lagging -> Unit
+      }
     }
     finally {
       // The end of the collection detaches the client. Then the read loop drops the output for this attach.
-      attach.end.complete(null)
+      attach.end.complete(AttachEnd.Replaced)
       // The session keeps this attach until the next attach, so the cancel drops a snapshot that the flow did not take.
       attach.snapshot.cancel()
     }
@@ -181,7 +189,7 @@ internal class TerminalPersistentSession private constructor(
     val isCut = mutex.withLock {
       if (isClosed) return false
       // The previous attach ends here. The read loop then drops its output, so nothing waits for its client.
-      currentAttach?.end?.complete(null)
+      currentAttach?.end?.complete(AttachEnd.Replaced)
       currentAttach = attach
       resizeMirror(geometry)
       tryCut(attach)
@@ -292,7 +300,9 @@ internal class TerminalPersistentSession private constructor(
       }
     }
     // Outside the mutex: a new attach must not wait while a slow client holds this send.
-    target?.send(TerminalPersistentSessionOutputEvent.Output(text))
+    if (target != null && !target.send(TerminalPersistentSessionOutputEvent.Output(text)) && target.end.complete(AttachEnd.Lagging)) {
+      LOG.info("The client of the persistent session $id took no output for $LAGGING_CLIENT_TIMEOUT. Ending the attach")
+    }
   }
 
   private suspend fun end(exitCode: Int) {
@@ -301,7 +311,7 @@ internal class TerminalPersistentSession private constructor(
     try {
       mutex.withLock {
         isClosed = true
-        currentAttach?.end?.complete(exitCode)
+        currentAttach?.end?.complete(AttachEnd.Exit(exitCode))
         currentAttach = null
         mirror.close()
       }
@@ -319,19 +329,39 @@ internal class TerminalPersistentSession private constructor(
     /** True after a successful cut. Guarded by the mutex of the session. */
     var isCut: Boolean = false
 
-    /** The output after the cut. The capacity is small, so a slow client stops the read loop, and the PTY gets the backpressure. */
+    /**
+     * The output after the cut. The capacity is small, so a slow client stops the read loop, and the PTY gets the backpressure.
+     * The wait has a limit, because the RPC call of a client that is gone can stay alive until the client connects again.
+     */
     val output = Channel<TerminalPersistentSessionOutputEvent.Output>(OUTPUT_CAPACITY)
 
-    /** The exit code of the process, or null when the client detaches or another attach takes the session. */
-    val end = CompletableDeferred<Int?>()
+    val end = CompletableDeferred<AttachEnd>()
 
-    /** Waits while [output] is full. Drops [event] when the attach ends, so the read loop does not wait for an ended attach. */
-    suspend fun send(event: TerminalPersistentSessionOutputEvent.Output) {
-      select {
-        end.onAwait {}
-        output.onSend(event) {}
+    /**
+     * Waits while [output] is full, up to [LAGGING_CLIENT_TIMEOUT]. Returns false on timeout.
+     * Drops [event] when the attach ends, so the read loop does not wait for an ended attach.
+     */
+    suspend fun send(event: TerminalPersistentSessionOutputEvent.Output): Boolean {
+      val isDone = withTimeoutOrNull(LAGGING_CLIENT_TIMEOUT) {
+        select {
+          end.onAwait {}
+          output.onSend(event) {}
+        }
       }
+      return isDone != null
     }
+  }
+
+  /** How an attach ends. */
+  private sealed interface AttachEnd {
+    /** The process exited. The flow sends `Exited` with the exit code. */
+    class Exit(val exitCode: Int) : AttachEnd
+
+    /** The client detached, or another attach took the session. The flow sends `Exited(null)`. */
+    data object Replaced : AttachEnd
+
+    /** The client took no output for [LAGGING_CLIENT_TIMEOUT]. The flow ends without `Exited`, so the client attaches again. */
+    data object Lagging : AttachEnd
   }
 
   companion object {
@@ -379,6 +409,8 @@ private fun TerminalGridGeometryDto.toEmulatorGeometry(): TerminalGridGeometry =
 private val LOG = logger<TerminalPersistentSession>()
 
 private const val OUTPUT_CAPACITY: Int = 16
+
+private val LAGGING_CLIENT_TIMEOUT: Duration = 3.seconds
 
 /** A Kitty graphics chunk is up to about 4 KiB, so a cut inside a longer sequence is rare. */
 private const val MAX_CONTINUATION_BYTES: Int = 1024 * 1024
