@@ -14,6 +14,7 @@ import com.jetbrains.python.psi.PyImportedNameDefiner;
 import com.jetbrains.python.psi.PyTypeParameter;
 import com.jetbrains.python.psi.PyUtil;
 import com.jetbrains.python.psi.impl.ResolveResultList;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -67,6 +68,11 @@ public class PyResolveProcessor implements PsiScopeProcessor {
       }
     }
     return myOwner == null || myOwner == ScopeUtil.getScopeOwner(element);
+  }
+
+  @ApiStatus.Internal
+  public @NotNull String getName() {
+    return myName;
   }
 
   public @NotNull Map<PsiElement, PyImportedNameDefiner> getResults() {

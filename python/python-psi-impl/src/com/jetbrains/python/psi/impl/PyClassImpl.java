@@ -86,6 +86,7 @@ import com.jetbrains.python.psi.StructuredDocString;
 import com.jetbrains.python.psi.impl.stubs.PyClassElementType;
 import com.jetbrains.python.psi.impl.stubs.PyVersionSpecificStubBaseKt;
 import com.jetbrains.python.psi.resolve.PyResolveContext;
+import com.jetbrains.python.psi.resolve.PyResolveProcessor;
 import com.jetbrains.python.psi.resolve.PyResolveUtil;
 import com.jetbrains.python.psi.resolve.QualifiedNameFinder;
 import com.jetbrains.python.psi.resolve.RatedResolveResult;
@@ -153,6 +154,10 @@ public class PyClassImpl extends PyBaseElementImpl<PyClassStub> implements PyCla
 
   /** The methods of this class for the language level that selected its version-specific children. */
   private record MethodsAtLevel(@NotNull LanguageLevel level, @NotNull List<PyFunction> methods) {}
+
+  private volatile @Nullable OwnMemberNames myOwnMemberNames;
+
+  private record OwnMemberNames(@NotNull LanguageLevel level, boolean fromStub, @NotNull Set<String> names) {}
 
   @Override
   public PyType getType(@NotNull TypeEvalContext context, @NotNull TypeEvalContext.Key key) {
@@ -956,9 +961,7 @@ public class PyClassImpl extends PyBaseElementImpl<PyClassStub> implements PyCla
       return property;
     }
 
-    if (findMethodByName(name, false, context) != null ||
-        findClassAttribute(name, false, context) != null ||
-        ContainerUtil.notNullize(getOwnSlots()).contains(name)) {
+    if (getOwnMemberNames().contains(name)) {
       return null;
     }
 
@@ -972,6 +975,28 @@ public class PyClassImpl extends PyBaseElementImpl<PyClassStub> implements PyCla
     }
 
     return null;
+  }
+
+  /** Own method, class attribute and slot names. Such a name hides a property of an ancestor. */
+  private @NotNull Set<String> getOwnMemberNames() {
+    // A level change and the load of the tree change the names without actual PSI change
+    LanguageLevel level = getEffectiveLanguageLevelOfFile();
+    boolean fromStub = getStub() != null;
+    OwnMemberNames ownMemberNames = myOwnMemberNames;
+    if (ownMemberNames == null || ownMemberNames.level() != level ||
+        ownMemberNames.fromStub() != fromStub) {
+      Set<String> names = new HashSet<>();
+      for (PyFunction method : getMethods()) {
+        ContainerUtil.addIfNotNull(names, method.getName());
+      }
+      for (PyTargetExpression attribute : getClassAttributes()) {
+        ContainerUtil.addIfNotNull(names, attribute.getName());
+      }
+      names.addAll(ContainerUtil.notNullize(getOwnSlots()));
+      ownMemberNames = new OwnMemberNames(level, fromStub, names);
+      myOwnMemberNames = ownMemberNames;
+    }
+    return ownMemberNames.names();
   }
 
   @Override
@@ -1461,7 +1486,11 @@ public class PyClassImpl extends PyBaseElementImpl<PyClassStub> implements PyCla
       }
     }
     else {
-      PyResolveUtil.scopeCrawlUp(processor, this, null, this);
+      // A processor with an owner stops at the first element of another owner, so it needs the full walk
+      String name = processor instanceof PyResolveProcessor resolveProcessor && resolveProcessor.getOwner() == null
+                          ? resolveProcessor.getName()
+                          : null;
+      PyResolveUtil.scopeCrawlUp(processor, this, name, this);
     }
     return true;
   }
@@ -1573,6 +1602,7 @@ public class PyClassImpl extends PyBaseElementImpl<PyClassStub> implements PyCla
     myClassAttributesFromClassMethods = null;
     myLocalPropertyCache = null;
     myMethods = null;
+    myOwnMemberNames = null;
   }
 
   @Override
