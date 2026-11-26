@@ -13,7 +13,14 @@ import static com.intellij.openapi.editor.ex.util.SegmentArray.calcCapacity;
 /**
  * SegmentArrayWithData storage based on the short array. It allows to store one short per segment which is enough for storing
  * {@link IElementType} index and and restartability of the state (positive values are for initial state).
+ * <p>
+ * The storage keeps 16 bits of the index. It implements the deprecated {@code int} set of {@link DataStorage}.
+ *
+ * @deprecated the platform replaces it with {@code PlainTokenStorage}, which keeps the full index.
+ * IJPL-255661 deletes this class.
  */
+@Deprecated
+@SuppressWarnings("deprecation")
 public class ShortBasedStorage implements DataStorage {
   private static final Logger LOG = Logger.getInstance(ShortBasedStorage.class);
   protected short[] myData;
@@ -83,11 +90,11 @@ public class ShortBasedStorage implements DataStorage {
    */
   @ApiStatus.Internal
   @Override
-  public int unpackTokenIndexFromData(int data) {
+  public int unpackTokenIndex(long data) {
     if (getClass() != ShortBasedStorage.class) {
       return -1;
     }
-    return (short)Math.abs(data);
+    return (short)Math.abs((int)data);
   }
 
   @Override

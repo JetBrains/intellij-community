@@ -109,7 +109,7 @@ public abstract class LexerTestCase extends UsefulTestCase {
       int state = auxLexer.getState();
       if (storage != null && type.getRegistryIndex() >= 0) {
         boolean isRestartable = ((RestartableLexer)auxLexer).isRestartableState(state);
-        int storedState = storage.unpackStateFromData(storage.packData(type, state, isRestartable));
+        int storedState = storage.unpackState(storage.packTokenData(type, state, isRestartable));
         if (state != storedState) {
           fail(HighlighterStorageCheck.mismatchMessage(auxLexer.getTokenStart(), state, storedState, storage,
                                                         "override createHighlighterStorage() to return it"));
@@ -137,6 +137,7 @@ public abstract class LexerTestCase extends UsefulTestCase {
    * Override this function when the highlighter of the lexer has its own storage.
    * Return {@code null} to skip the check of the states in {@link #checkCorrectRestart(String)}.
    */
+  @SuppressWarnings("deprecation")
   protected @Nullable DataStorage createHighlighterStorage() {
     return new IntBasedStorage();
   }

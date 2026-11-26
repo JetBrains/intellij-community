@@ -98,7 +98,7 @@ class SyntaxLexerTestFixture internal constructor(
       val state = auxLexer.getState()
       if (storage != null) {
         val isRestartable = (auxLexer as RestartableLexer).isRestartableState(state)
-        val storedState = storage.unpackStateFromData(storage.packData(TokenType.WHITE_SPACE, state, isRestartable))
+        val storedState = storage.unpackState(storage.packTokenData(TokenType.WHITE_SPACE, state, isRestartable))
         if (state != storedState) {
           fail(HighlighterStorageCheck.mismatchMessage(auxLexer.getTokenStart(), state, storedState, storage, PASS_STORAGE_HINT))
         }
@@ -173,6 +173,7 @@ class SyntaxLexerTestFixture internal constructor(
  */
 @TestOnly
 @JvmOverloads
+@Suppress("DEPRECATION")
 fun syntaxLexerFixture(
   dirPath: String,
   expectedFileExtension: String = ".txt",

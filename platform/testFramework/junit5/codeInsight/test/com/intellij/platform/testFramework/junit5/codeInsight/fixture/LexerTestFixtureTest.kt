@@ -114,6 +114,7 @@ private val UNREGISTERED_WORD = object : IElementType("WORD", Language.ANY, fals
 private const val WORD_SPACE_WORD = "WORD ('ab')\nSPACE (' ')\nWORD ('cd')"
 
 /** Keeps the state in the 16 high bits without the sign, as `TextMateLexerDataStorage` does. */
+@Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
 private class UnsignedStateStorage : IntBasedStorage() {
   override fun unpackStateFromData(data: Int): Int = data ushr 16
 }

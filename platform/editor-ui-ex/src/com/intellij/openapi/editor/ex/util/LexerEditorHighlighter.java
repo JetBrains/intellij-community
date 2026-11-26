@@ -53,20 +53,64 @@ import static com.intellij.diagnostic.ControlFlowExceptionsKt.rethrowControlFlow
 
 public class LexerEditorHighlighter implements EditorHighlighter, PrioritizedDocumentListener {
 
+  /**
+   * Receives the tokens of {@link #setText}. An implementation overrides one of the two {@code addToken} methods.
+   * The highlighter calls the {@code long} form when the class of the processor overrides it.
+   * Otherwise it calls the deprecated {@code int} form with the legacy view of the datum, see {@link DataStorage#toLegacyData}.
+   * The platform processors override both forms, so a processor that wraps one of them can forward either form.
+   */
   protected interface TokenProcessor {
-    void addToken(
+    default void addToken(
+      int tokenIndex,
+      int startOffset,
+      int endOffset,
+      long data,
+      @NotNull IElementType tokenType
+    ) {
+      throw new UnsupportedOperationException(getClass().getName() + " does not override addToken with a long datum");
+    }
+
+    /**
+     * @deprecated The {@code int} datum cannot hold a token index above 65 535 and a full lexer state.
+     * Override {@link #addToken(int, int, int, long, IElementType)}.
+     */
+    @Deprecated
+    default void addToken(
       int tokenIndex,
       int startOffset,
       int endOffset,
       int data,
       @NotNull IElementType tokenType
-    );
+    ) {
+      throw new UnsupportedOperationException(getClass().getName() + " does not override addToken");
+    }
 
     default void finish() {
     }
   }
 
   private static final Logger LOG = Logger.getInstance(LexerEditorHighlighter.class);
+  private static final ClassValue<Boolean> ADDS_LONG_DATA = new ClassValue<>() {
+    @Override
+    protected Boolean computeValue(@NotNull Class<?> type) {
+      try {
+        // getMethod also finds an override in an interface default method, which a walk over the superclasses misses.
+        return type.getMethod("addToken", int.class, int.class, int.class, long.class, IElementType.class).getDeclaringClass() !=
+               TokenProcessor.class;
+      }
+      catch (NoSuchMethodException e) {
+        throw new AssertionError(e);
+      }
+    }
+  };
+
+  /**
+   * Tells whether the class of {@code processor} overrides the {@code long} form of {@code addToken}.
+   */
+  static boolean addsLongData(@NotNull TokenProcessor processor) {
+    return ADDS_LONG_DATA.get(processor.getClass());
+  }
+
   private static final int LEXER_INCREMENTALITY_THRESHOLD = 200;
   private static final Set<Class<?>> NON_INCREMENTAL_LEXERS = new HashSet<>();
   private static final AtomicReferenceFieldUpdater<LexerEditorHighlighter, AttributesState> ATTRIBUTES_STATE_UPDATER =
@@ -222,6 +266,7 @@ public class LexerEditorHighlighter implements EditorHighlighter, PrioritizedDoc
    *
    * @return data storage for highlighter states
    */
+  @SuppressWarnings("deprecation")
   protected @NotNull DataStorage createStorage() {
     return myLexer instanceof RestartableLexer ? new IntBasedStorage() : new ShortBasedStorage();
   }
@@ -254,8 +299,17 @@ public class LexerEditorHighlighter implements EditorHighlighter, PrioritizedDoc
     @NotNull SegmentArrayWithData segments,
     @NotNull CharSequence text
   ) {
-    return (tokenIndex, startOffset, endOffset, data, _) -> {
-      segments.setElementAt(tokenIndex, startOffset, endOffset, data);
+    return new TokenProcessor() {
+      @Override
+      public void addToken(int tokenIndex, int startOffset, int endOffset, long data, @NotNull IElementType tokenType) {
+        segments.setElementAt(tokenIndex, startOffset, endOffset, data);
+      }
+
+      @SuppressWarnings("deprecation")
+      @Override
+      public void addToken(int tokenIndex, int startOffset, int endOffset, int data, @NotNull IElementType tokenType) {
+        segments.setElementAt(tokenIndex, startOffset, endOffset, data);
+      }
     };
   }
 
@@ -293,15 +347,15 @@ public class LexerEditorHighlighter implements EditorHighlighter, PrioritizedDoc
       s
     );
     var lexerWrapper = getLexerWrapper(newCharSequence, replaceStartOffset);
-    int data;
+    long data;
     List<Pair<TextRange, TextAttributes>> result = new ArrayList<>();
     while (lexerWrapper.getTokenType() != null) {
       int lexerState = lexerWrapper.getState();
-      data = mySegments.packData(lexerWrapper.getTokenType(), lexerState, canRestart(lexerState));
+      data = mySegments.packTokenData(lexerWrapper.getTokenType(), lexerState, canRestart(lexerState));
       if (lexerWrapper.getTokenEnd() > replaceStartOffset) {
         int start = Math.max(replaceStartOffset, lexerWrapper.getTokenStart());
         int end = Math.min(lexerWrapper.getTokenEnd(), replaceStartOffset + s.length());
-        TextAttributes attributes = getAttributes(mySegments.unpackTokenFromData(data));
+        TextAttributes attributes = getAttributes(mySegments.unpackToken(data));
         result.add(Pair.create(TextRange.create(start, end), attributes));
       }
       if (lexerWrapper.getTokenEnd() >= replaceStartOffset + s.length()) {
@@ -330,9 +384,9 @@ public class LexerEditorHighlighter implements EditorHighlighter, PrioritizedDoc
     int segmentIndex = mySegments.findSegmentIndex(eventOffset) - 2;
     int oldStartIndex = Math.max(0, segmentIndex);
     int startIndex = oldStartIndex;
-    int data;
+    long data;
     do {
-      data = mySegments.getSegmentData(startIndex);
+      data = mySegments.getSegmentTokenData(startIndex);
       if (isInitialState(data) || startIndex == 0) break;
       startIndex--;
     } while (true);
@@ -344,7 +398,7 @@ public class LexerEditorHighlighter implements EditorHighlighter, PrioritizedDoc
       myLexer.start(text, startOffset, text.length(), initialState);
     } else {
       if (myLexer instanceof RestartableLexer lexer) {
-        initialState = mySegments.unpackStateFromData(mySegments.getSegmentData(startIndex));
+        initialState = mySegments.unpackState(mySegments.getSegmentTokenData(startIndex));
         lexer.start(text, startOffset, text.length(), initialState, createTokenIterator(startIndex));
       } else {
         initialState = myInitialState;
@@ -359,10 +413,10 @@ public class LexerEditorHighlighter implements EditorHighlighter, PrioritizedDoc
       int lexerState = lexerWrapper.getState();
       int tokenStart = lexerWrapper.getTokenStart();
       int tokenEnd = lexerWrapper.getTokenEnd();
-      data = mySegments.packData(tokenType, lexerState, canRestart(lexerState));
+      data = mySegments.packTokenData(tokenType, lexerState, canRestart(lexerState));
       if (mySegments.getSegmentStart(startIndex) != tokenStart ||
           mySegments.getSegmentEnd(startIndex) != tokenEnd ||
-          mySegments.getSegmentData(startIndex) != data) {
+          mySegments.getSegmentTokenData(startIndex) != data) {
         break;
       }
       startIndex++;
@@ -422,14 +476,14 @@ public class LexerEditorHighlighter implements EditorHighlighter, PrioritizedDoc
       int lexerState = lexerWrapper.getState();
       int tokenStart = lexerWrapper.getTokenStart();
       int tokenEnd = lexerWrapper.getTokenEnd();
-      data = mySegments.packData(tokenType, lexerState, canRestart(lexerState));
+      data = mySegments.packTokenData(tokenType, lexerState, canRestart(lexerState));
       int shiftedTokenStart = tokenStart - shift;
       if (tokenStart >= newEndOffset &&
           shiftedTokenStart < lastSegmentOffset &&
           canRestart(lexerState)) {
         int index = mySegments.findSegmentIndex(shiftedTokenStart);
         if (mySegments.getSegmentStart(index) == shiftedTokenStart &&
-            mySegments.getSegmentData(index) == data) {
+            mySegments.getSegmentTokenData(index) == data) {
           repaintEnd = tokenStart;
           oldEndIndex = index;
           break;
@@ -462,7 +516,7 @@ public class LexerEditorHighlighter implements EditorHighlighter, PrioritizedDoc
     if (insertSegmentCount != 0) {
       if (oldEndIndex != startIndex + 1 ||
           insertSegmentCount != 1 ||
-          data != mySegments.getSegmentData(startIndex)) {
+          data != mySegments.getSegmentTokenData(startIndex)) {
         myEditor.repaint(startOffset, repaintEnd);
       }
     }
@@ -481,6 +535,7 @@ public class LexerEditorHighlighter implements EditorHighlighter, PrioritizedDoc
     text = ImmutableCharSequence.asImmutable(text);
     SegmentArrayWithData tempSegments = createSegments();
     TokenProcessor processor = createTokenProcessor(0, tempSegments, text);
+    boolean addsLongData = addsLongData(processor);
     int textLength = text.length();
     Lexer lexerWrapper = new ValidatingLexerWrapper(myLexer);
     lexerWrapper.start(
@@ -496,8 +551,15 @@ public class LexerEditorHighlighter implements EditorHighlighter, PrioritizedDoc
         break;
       }
       int state = lexerWrapper.getState();
-      int data = tempSegments.packData(tokenType, state, canRestart(state));
-      processor.addToken(i, lexerWrapper.getTokenStart(), lexerWrapper.getTokenEnd(), data, tokenType);
+      if (addsLongData) {
+        long data = tempSegments.packTokenData(tokenType, state, canRestart(state));
+        processor.addToken(i, lexerWrapper.getTokenStart(), lexerWrapper.getTokenEnd(), data, tokenType);
+      }
+      else {
+        @SuppressWarnings("deprecation")
+        int legacyData = tempSegments.packData(tokenType, state, canRestart(state));
+        processor.addToken(i, lexerWrapper.getTokenStart(), lexerWrapper.getTokenEnd(), legacyData, tokenType);
+      }
       i++;
       if (i % 1024 == 0) {
         ProgressManager.checkCanceled();
@@ -572,17 +634,17 @@ public class LexerEditorHighlighter implements EditorHighlighter, PrioritizedDoc
 
   private @NotNull List<IElementType> getTokenType(@NotNull CharSequence text, int offset) {
     var lexerWrapper = getLexerWrapper(text, offset);
-    int data;
+    long data;
     IElementType tokenType1 = null;
     IElementType tokenType2 = null;
     while (lexerWrapper.getTokenType() != null) {
       int lexerState = lexerWrapper.getState();
-      data = mySegments.packData(lexerWrapper.getTokenType(), lexerState, canRestart(lexerState));
+      data = mySegments.packTokenData(lexerWrapper.getTokenType(), lexerState, canRestart(lexerState));
       if (tokenType1 == null && lexerWrapper.getTokenEnd() >= offset) {
-        tokenType1 = mySegments.unpackTokenFromData(data);
+        tokenType1 = mySegments.unpackToken(data);
       }
       if (lexerWrapper.getTokenEnd() >= offset + 1) {
-        tokenType2 = mySegments.unpackTokenFromData(data);
+        tokenType2 = mySegments.unpackToken(data);
         break;
       }
       lexerWrapper.advance();
@@ -593,7 +655,7 @@ public class LexerEditorHighlighter implements EditorHighlighter, PrioritizedDoc
   // TODO Unify with LexerEditorHighlighter.documentChanged
   private @NotNull Lexer getLexerWrapper(@NotNull CharSequence text, int offset) {
     int startOffset = 0;
-    int data = 0;
+    long data = 0;
     boolean isDataSet = false;
     int oldStartIndex = 0;
     int startIndex = 0;
@@ -602,7 +664,7 @@ public class LexerEditorHighlighter implements EditorHighlighter, PrioritizedDoc
       oldStartIndex = Math.max(0, segmentIndex);
       startIndex = oldStartIndex;
       do {
-        data = mySegments.getSegmentData(startIndex);
+        data = mySegments.getSegmentTokenData(startIndex);
         isDataSet = true;
         if (isInitialState(data) || startIndex == 0) {
           break;
@@ -614,7 +676,7 @@ public class LexerEditorHighlighter implements EditorHighlighter, PrioritizedDoc
     int state;
     if (myLexer instanceof RestartableLexer lexer) {
       if (isDataSet) {
-        state = mySegments.unpackStateFromData(data);
+        state = mySegments.unpackState(data);
       } else {
         state = lexer.getStartState();
       }
@@ -638,10 +700,10 @@ public class LexerEditorHighlighter implements EditorHighlighter, PrioritizedDoc
       int tokenStart = lexerWrapper.getTokenStart();
       int lexerState = lexerWrapper.getState();
       int tokenEnd = lexerWrapper.getTokenEnd();
-      data = mySegments.packData(lexerWrapper.getTokenType(), lexerState, canRestart(lexerState));
+      data = mySegments.packTokenData(lexerWrapper.getTokenType(), lexerState, canRestart(lexerState));
       if (mySegments.getSegmentStart(startIndex) != tokenStart ||
           mySegments.getSegmentEnd(startIndex) != tokenEnd ||
-          mySegments.getSegmentData(startIndex) != data) {
+          mySegments.getSegmentTokenData(startIndex) != data) {
         break;
       }
       startIndex++;
@@ -657,12 +719,12 @@ public class LexerEditorHighlighter implements EditorHighlighter, PrioritizedDoc
            mySegments.getSegmentCount() > 0;
   }
 
-  private boolean isInitialState(int data) {
+  private boolean isInitialState(long data) {
     if (myLexer instanceof RestartableLexer lexer) {
-      int state = mySegments.unpackStateFromData(data);
+      int state = mySegments.unpackState(data);
       return lexer.isRestartableState(state);
     }
-    return data >= 0;
+    return mySegments.unpackRestartable(data);
   }
 
   private boolean canRestart(int lexerState) {
@@ -681,7 +743,7 @@ public class LexerEditorHighlighter implements EditorHighlighter, PrioritizedDoc
   ) {
     return a1.getSegmentStart(idx1) + offsetShift == a2.getSegmentStart(idx2) &&
            a1.getSegmentEnd(idx1) + offsetShift == a2.getSegmentEnd(idx2) &&
-           a1.getSegmentData(idx1) == a2.getSegmentData(idx2);
+           a1.getSegmentTokenData(idx1) == a2.getSegmentTokenData(idx2);
   }
 
   private @NotNull TokenIterator createTokenIterator(int start) {
@@ -698,12 +760,12 @@ public class LexerEditorHighlighter implements EditorHighlighter, PrioritizedDoc
 
       @Override
       public @NotNull IElementType getType(int index) {
-        return mySegments.unpackTokenFromData(mySegments.getSegmentData(index));
+        return mySegments.unpackToken(mySegments.getSegmentTokenData(index));
       }
 
       @Override
       public int getState(int index) {
-        return mySegments.unpackStateFromData(mySegments.getSegmentData(index));
+        return mySegments.unpackState(mySegments.getSegmentTokenData(index));
       }
 
       @Override
@@ -769,7 +831,7 @@ public class LexerEditorHighlighter implements EditorHighlighter, PrioritizedDoc
       int knownType = -1;
       int otherKnownType = -1;
       while (end < limit && index < lastIndex) {
-        int type = segments.unpackTokenIndexFromData(segments.getSegmentData(index + 1));
+        int type = segments.unpackTokenIndex(segments.getSegmentTokenData(index + 1));
         if (type < 0 || type != knownType && type != otherKnownType) {
           TextAttributes next = getTextAttributes(index + 1);
           if (next != attributes && next != otherAttributes) {
@@ -788,7 +850,7 @@ public class LexerEditorHighlighter implements EditorHighlighter, PrioritizedDoc
     }
 
     private TextAttributes getTextAttributes(int segmentIndex) {
-      int index = mySegments.unpackTokenIndexFromData(mySegments.getSegmentData(segmentIndex));
+      int index = mySegments.unpackTokenIndex(mySegments.getSegmentTokenData(segmentIndex));
       if (index < 0) {
         return getAttributes(getTokenType(segmentIndex));
       }
@@ -823,7 +885,7 @@ public class LexerEditorHighlighter implements EditorHighlighter, PrioritizedDoc
 
     private IElementType getTokenType(int segmentIndex) {
       try {
-        return mySegments.unpackTokenFromData(mySegments.getSegmentData(segmentIndex));
+        return mySegments.unpackToken(mySegments.getSegmentTokenData(segmentIndex));
       } catch (IllegalStateException e) {
         throw new InvalidStateException(LexerEditorHighlighter.this, "wrong state", e);
       }

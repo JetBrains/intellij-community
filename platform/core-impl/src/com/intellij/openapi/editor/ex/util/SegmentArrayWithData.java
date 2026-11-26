@@ -10,23 +10,45 @@ import org.jetbrains.annotations.NotNull;
  * Expands {@link SegmentArray} contract by providing ability to attach additional data to target segment,
  * E.g., by holding mappings like {@code 'index <-> (data, (start; end))'}.
  * <p/>
+ * The highlighter calls the {@code long} forms: {@link #setElementAt(int, int, int, long)}, {@link #getSegmentTokenData},
+ * {@link #packTokenData}, {@link #unpackState(long)} and {@link #unpackToken(long)}.
+ * Only an override of {@link #unpackTokenFromData(int)} still has an effect, through {@link #unpackToken(long)}.
+ * An override of another deprecated {@code int} form has no effect on the highlighter.
+ * <p/>
  * Not thread-safe.
  */
 public class SegmentArrayWithData extends SegmentArray {
   /**
    * Tells whether a class keeps the {@link #unpackTokenFromData} of {@code SegmentArrayWithData}, which asks the storage.
    */
-  private static final ClassValue<Boolean> UNPACKS_WITH_STORAGE = new ClassValue<Boolean>() {
+  private static final ClassValue<Boolean> KEEPS_UNPACK_TOKEN_FROM_DATA = new ClassValue<Boolean>() {
     @Override
     protected Boolean computeValue(Class<?> type) {
-      try {
-        return type.getMethod("unpackTokenFromData", int.class).getDeclaringClass() == SegmentArrayWithData.class;
-      } catch (NoSuchMethodException e) {
-        throw new IllegalStateException(e);
-      }
+      return isDeclaredHere(type, "unpackTokenFromData", int.class);
     }
   };
 
+  /**
+   * Tells whether a class keeps both {@link #unpackTokenFromData} and {@link #unpackToken} of {@code SegmentArrayWithData},
+   * which ask the storage.
+   */
+  private static final ClassValue<Boolean> UNPACKS_WITH_STORAGE = new ClassValue<Boolean>() {
+    @Override
+    protected Boolean computeValue(Class<?> type) {
+      return KEEPS_UNPACK_TOKEN_FROM_DATA.get(type) && isDeclaredHere(type, "unpackToken", long.class);
+    }
+  };
+
+  private static boolean isDeclaredHere(@NotNull Class<?> type, @NotNull String name, @NotNull Class<?> parameterType) {
+    try {
+      return type.getMethod(name, parameterType).getDeclaringClass() == SegmentArrayWithData.class;
+    }
+    catch (NoSuchMethodException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  private final boolean myKeepsUnpackTokenFromData = KEEPS_UNPACK_TOKEN_FROM_DATA.get(getClass());
   private final boolean myUnpacksWithStorage = UNPACKS_WITH_STORAGE.get(getClass());
   private DataStorage myStorage;
 
@@ -38,9 +60,17 @@ public class SegmentArrayWithData extends SegmentArray {
     return myStorage.createStorage();
   }
 
-  public void setElementAt(int i, int startOffset, int endOffset, int data) {
+  public void setElementAt(int i, int startOffset, int endOffset, long data) {
     setElementAt(i, startOffset, endOffset);
-    myStorage.setData(i, data);
+    myStorage.setTokenData(i, data);
+  }
+
+  /**
+   * @deprecated use {@link #setElementAt(int, int, int, long)} instead.
+   */
+  @Deprecated
+  public void setElementAt(int i, int startOffset, int endOffset, int data) {
+    setElementAt(i, startOffset, endOffset, myStorage.fromLegacyData(data));
   }
 
 
@@ -61,7 +91,7 @@ public class SegmentArrayWithData extends SegmentArray {
     else if (delta > 0) {
       SegmentArrayWithData deltaData = new SegmentArrayWithData(myStorage.createStorage());
       for (int i = oldLen; i < newLen; i++) {
-        deltaData.setElementAt(i - oldLen, newData.getSegmentStart(i), newData.getSegmentEnd(i), newData.getSegmentData(i));
+        deltaData.setElementAt(i - oldLen, newData.getSegmentStart(i), newData.getSegmentEnd(i), newData.getSegmentTokenData(i));
       }
       insert(deltaData, startIndex + oldLen);
     }
@@ -81,11 +111,21 @@ public class SegmentArrayWithData extends SegmentArray {
     super.insert(segmentArray, startIndex);
   }
 
-  public int getSegmentData(int index) {
-    if(index < 0 || index >= mySegmentCount) {
+  public long getSegmentTokenData(int index) {
+    if (index < 0 || index >= mySegmentCount) {
       throw new IndexOutOfBoundsException("Wrong index: " + index);
     }
-    return myStorage.getData(index);
+    return myStorage.getTokenData(index);
+  }
+
+  /**
+   * Gives the legacy view of the datum, see {@link DataStorage#toLegacyData}.
+   *
+   * @deprecated use {@link #getSegmentTokenData} instead.
+   */
+  @Deprecated
+  public int getSegmentData(int index) {
+    return myStorage.toLegacyData(getSegmentTokenData(index));
   }
 
   static int @NotNull [] reallocateArray(int @NotNull [] array, int index) {
@@ -103,11 +143,58 @@ public class SegmentArrayWithData extends SegmentArray {
   }
 
   /**
+   * Unpacks the lexer state from a datum of {@link #getSegmentTokenData(int)}.
+   */
+  public int unpackState(long data) {
+    return myStorage.unpackState(data);
+  }
+
+  /**
+   * Unpacks the token type from a datum of {@link #getSegmentTokenData(int)}.
+   * A subclass that overrides {@link #unpackTokenFromData} gets the legacy view of the datum there.
+   */
+  public @NotNull IElementType unpackToken(long data) {
+    if (!myKeepsUnpackTokenFromData) {
+      return unpackTokenFromData(myStorage.toLegacyData(data));
+    }
+    return myStorage.unpackToken(data);
+  }
+
+  /**
+   * Returns the index of the token type in {@code data}, see {@link DataStorage#unpackTokenIndex}.
+   * Returns {@code -1} for a subclass that overrides {@link #unpackTokenFromData} or {@link #unpackToken}.
+   */
+  @ApiStatus.Internal
+  public int unpackTokenIndex(long data) {
+    if (!myUnpacksWithStorage) {
+      return -1;
+    }
+    return myStorage.unpackTokenIndex(data);
+  }
+
+  /**
+   * Packs the token type, the lexer state and the restartable flag into one datum.
+   */
+  public long packTokenData(@NotNull IElementType tokenType, int state, boolean restartable) {
+    return myStorage.packTokenData(tokenType, state, restartable);
+  }
+
+  /**
+   * Tells whether the lexer can restart at the segment of {@code data}, see {@link DataStorage#unpackRestartable}.
+   */
+  @ApiStatus.Internal
+  public boolean unpackRestartable(long data) {
+    return myStorage.unpackRestartable(data);
+  }
+
+  /**
    * Unpacks state from segment data returned by
    *
    * @param data see {@link SegmentArrayWithData#getSegmentData(int)}
    * @return lexer state stored in data
+   * @deprecated use {@link #unpackState(long)} instead.
    */
+  @Deprecated
   public int unpackStateFromData(int data) {
     return myStorage.unpackStateFromData(data);
   }
@@ -119,21 +206,11 @@ public class SegmentArrayWithData extends SegmentArray {
    * @param data to unpack
    * @return element type stored in data
    * @throws IndexOutOfBoundsException if encoded IElementType can not be found in IElementType registry
+   * @deprecated use {@link #unpackToken(long)} instead.
    */
+  @Deprecated
   public @NotNull IElementType unpackTokenFromData(int data) {
     return myStorage.unpackTokenFromData(data);
-  }
-
-  /**
-   * Returns the index of the token type in {@code data}, see {@link DataStorage#unpackTokenIndexFromData}.
-   * Returns {@code -1} for a subclass that overrides {@link #unpackTokenFromData}.
-   */
-  @ApiStatus.Internal
-  public int unpackTokenIndexFromData(int data) {
-    if (!myUnpacksWithStorage) {
-      return -1;
-    }
-    return myStorage.unpackTokenIndexFromData(data);
   }
 
   /**
@@ -143,9 +220,10 @@ public class SegmentArrayWithData extends SegmentArray {
    * @param state              lexer current state
    * @param isRestartableState true if state is restartable
    * @return packed lexer state and tokenType in data
+   * @deprecated use {@link #packTokenData} instead.
    */
+  @Deprecated
   public int packData(@NotNull IElementType tokenType, int state, boolean isRestartableState) {
     return myStorage.packData(tokenType, state, isRestartableState);
   }
 }
-

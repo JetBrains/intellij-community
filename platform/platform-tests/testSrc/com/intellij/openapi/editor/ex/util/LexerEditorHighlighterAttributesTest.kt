@@ -39,6 +39,7 @@ internal class LexerEditorHighlighterAttributesTest {
     assertThat(attributes(highlighter).foregroundColor).isEqualTo(Color.BLUE)
   }
 
+  @Suppress("DEPRECATION")
   @Test
   fun `a storage that does not know the token index gives the attributes of the token type`() {
     val highlighter = object : LexerEditorHighlighter(OneKeySyntaxHighlighter(), scheme(Color.RED)) {

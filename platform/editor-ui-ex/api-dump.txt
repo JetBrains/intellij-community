@@ -361,7 +361,8 @@ f:com.intellij.openapi.editor.ex.util.LexerEditorHighlighter$InvalidStateExcepti
 - com.intellij.openapi.diagnostic.ExceptionWithAttachments
 - getAttachments():com.intellij.openapi.diagnostic.Attachment[]
 p:com.intellij.openapi.editor.ex.util.LexerEditorHighlighter$TokenProcessor
-- a:addToken(I,I,I,I,com.intellij.psi.tree.IElementType):V
+- addToken(I,I,I,I,com.intellij.psi.tree.IElementType):V
+- addToken(I,I,I,J,com.intellij.psi.tree.IElementType):V
 - finish():V
 c:com.intellij.openapi.editor.ex.util.LimitedRangeHighlighterIterator
 - com.intellij.openapi.editor.ex.util.HighlighterIteratorWrapper

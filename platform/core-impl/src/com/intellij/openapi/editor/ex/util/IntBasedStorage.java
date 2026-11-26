@@ -9,7 +9,15 @@ import org.jetbrains.annotations.NotNull;
 /**
  * SegmentArrayWithData storage based on the int array. It allows to store one int per segment.
  * It allows to pack {@link IElementType} index and state of the lexer for segment.
+ * <p>
+ * The storage keeps 16 bits of the index and 16 bits of the state. It implements the deprecated {@code int} set of
+ * {@link DataStorage}.
+ *
+ * @deprecated the platform replaces it with {@code StatefulTokenStorage}, which keeps the full index and the full state.
+ * IJPL-255661 deletes this class.
  */
+@Deprecated
+@SuppressWarnings("deprecation")
 @ApiStatus.Internal
 public class IntBasedStorage extends IntArrayDataStorage {
 
@@ -46,11 +54,11 @@ public class IntBasedStorage extends IntArrayDataStorage {
    * Returns {@code -1} for a subclass.
    */
   @Override
-  public int unpackTokenIndexFromData(int data) {
+  public int unpackTokenIndex(long data) {
     if (getClass() != IntBasedStorage.class) {
       return -1;
     }
-    return (short)(data & 0xffff);
+    return (int)data & 0xFFFF;
   }
 
   @Override

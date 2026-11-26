@@ -462,18 +462,31 @@ com.intellij.openapi.editor.ex.RangeMarkerEx
 com.intellij.openapi.editor.ex.util.DataStorage
 - a:copy():com.intellij.openapi.editor.ex.util.DataStorage
 - a:createStorage():com.intellij.openapi.editor.ex.util.DataStorage
-- a:getData(I):I
+- fromLegacyData(I):J
+- getData(I):I
+- getTokenData(I):J
 - a:insert(com.intellij.openapi.editor.ex.util.DataStorage,I,I,I):V
-- a:packData(com.intellij.psi.tree.IElementType,I,Z):I
+- packData(com.intellij.psi.tree.IElementType,I,Z):I
+- packTokenData(com.intellij.psi.tree.IElementType,I,Z):J
 - a:remove(I,I,I):V
 - a:replace(com.intellij.openapi.editor.ex.util.DataStorage,I,I):V
-- a:setData(I,I):V
-- a:unpackStateFromData(I):I
-- a:unpackTokenFromData(I):com.intellij.psi.tree.IElementType
+- setData(I,I):V
+- setTokenData(I,J):V
+- toLegacyData(J):I
+- unpackRestartable(J):Z
+- unpackState(J):I
+- unpackStateFromData(I):I
+- unpackToken(J):com.intellij.psi.tree.IElementType
+- unpackTokenFromData(I):com.intellij.psi.tree.IElementType
 c:com.intellij.openapi.editor.ex.util.SegmentArrayWithData
 - com.intellij.openapi.editor.ex.util.SegmentArray
 - <init>(com.intellij.openapi.editor.ex.util.DataStorage):V
 - getSegmentData(I):I
+- getSegmentTokenData(I):J
+- packTokenData(com.intellij.psi.tree.IElementType,I,Z):J
+- setElementAt(I,I,I,J):V
+- unpackState(J):I
+- unpackToken(J):com.intellij.psi.tree.IElementType
 - unpackTokenFromData(I):com.intellij.psi.tree.IElementType
 c:com.intellij.openapi.editor.ex.util.ShortBasedStorage
 - com.intellij.openapi.editor.ex.util.DataStorage

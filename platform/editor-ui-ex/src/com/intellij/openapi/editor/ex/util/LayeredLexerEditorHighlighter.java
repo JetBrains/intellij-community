@@ -133,14 +133,24 @@ public class LayeredLexerEditorHighlighter extends LexerEditorHighlighter {
         MappedRange predecessor = key.findPredecessor(startIndex, mappingSegments);
         return new LightMapper(key, predecessor != null ? predecessor.range.getEndOffset() : 0);
       });
+      DataStorage legacyCodec;
 
       @Override
-      public void addToken(int tokenIndex, int startOffset, int endOffset, int data, @NotNull IElementType tokenType) {
+      public void addToken(int tokenIndex, int startOffset, int endOffset, long data, @NotNull IElementType tokenType) {
         mappingSegments.setElementLight(tokenIndex, startOffset, endOffset, data);
         Mapper mapper = mappingSegments.getMappingDocument(tokenType);
         if (mapper != null) {
           docTexts.get(mapper).addToken(text.subSequence(startOffset, endOffset), tokenType, tokenIndex);
         }
+      }
+
+      @SuppressWarnings("deprecation")
+      @Override
+      public void addToken(int tokenIndex, int startOffset, int endOffset, int data, @NotNull IElementType tokenType) {
+        if (legacyCodec == null) {
+          legacyCodec = mappingSegments.createStorage();
+        }
+        addToken(tokenIndex, startOffset, endOffset, legacyCodec.fromLegacyData(data), tokenType);
       }
 
       @Override
@@ -229,13 +239,13 @@ public class LayeredLexerEditorHighlighter extends LexerEditorHighlighter {
       int newStart = 0;
       int newEnd = newData.getSegmentCount();
       while (startIndex < endIndex && newStart < newEnd && canReuseMapping(startIndex, newData, newStart)) {
-        setElementLight(startIndex++, newData.getSegmentStart(newStart), newData.getSegmentEnd(newStart), newData.getSegmentData(newStart));
+        setElementLight(startIndex++, newData.getSegmentStart(newStart), newData.getSegmentEnd(newStart), newData.getSegmentTokenData(newStart));
         newStart++;
       }
       while (startIndex < endIndex && newStart < newEnd && canReuseMapping(endIndex - 1, newData, newEnd - 1)) {
         endIndex--;
         newEnd--;
-        setElementLight(endIndex, newData.getSegmentStart(newEnd), newData.getSegmentEnd(newEnd), newData.getSegmentData(newEnd));
+        setElementLight(endIndex, newData.getSegmentStart(newEnd), newData.getSegmentEnd(newEnd), newData.getSegmentTokenData(newEnd));
       }
       if (startIndex == endIndex && newStart == newEnd) return;
       if (newStart == 0 && newEnd == newData.getSegmentCount()) {
@@ -244,7 +254,7 @@ public class LayeredLexerEditorHighlighter extends LexerEditorHighlighter {
       }
       SegmentArrayWithData middle = new SegmentArrayWithData(newData.createStorage());
       for (int i = newStart; i < newEnd; i++) {
-        middle.setElementAt(i - newStart, newData.getSegmentStart(i), newData.getSegmentEnd(i), newData.getSegmentData(i));
+        middle.setElementAt(i - newStart, newData.getSegmentStart(i), newData.getSegmentEnd(i), newData.getSegmentTokenData(i));
       }
       replaceMappingRange(startIndex, endIndex, middle);
     }
@@ -263,7 +273,7 @@ public class LayeredLexerEditorHighlighter extends LexerEditorHighlighter {
       }
       int newCount = newData.getSegmentCount();
       for (int i = 0; i < newCount; i++) {
-        IElementType token = unpackTokenFromData(newData.getSegmentData(i));
+        IElementType token = unpackToken(newData.getSegmentTokenData(i));
         Mapper mapper = getMappingDocument(token);
         if (mapper != null) {
           CharSequence text = getLexedText().subSequence(newData.getSegmentStart(i), newData.getSegmentEnd(i));
@@ -283,7 +293,7 @@ public class LayeredLexerEditorHighlighter extends LexerEditorHighlighter {
     }
 
     private boolean canReuseMapping(int oldIndex, @NotNull SegmentArrayWithData newData, int newIndex) {
-      IElementType token = unpackTokenFromData(newData.getSegmentData(newIndex));
+      IElementType token = unpackToken(newData.getSegmentTokenData(newIndex));
       Mapper mapper = getMappingDocument(token);
       MappedRange oldMapping = myRanges[oldIndex];
       if (oldMapping == null) return mapper == null;
@@ -293,7 +303,7 @@ public class LayeredLexerEditorHighlighter extends LexerEditorHighlighter {
     }
 
     @Override
-    public void setElementAt(int i, int startOffset, int endOffset, int data) {
+    public void setElementAt(int i, int startOffset, int endOffset, long data) {
       setElementLight(i, startOffset, endOffset, data);
       MappedRange range = myRanges[i];
       if (range != null) {
@@ -304,7 +314,7 @@ public class LayeredLexerEditorHighlighter extends LexerEditorHighlighter {
       updateMappingForToken(i);
     }
 
-    private void setElementLight(int i, int startOffset, int endOffset, int data) {
+    private void setElementLight(int i, int startOffset, int endOffset, long data) {
       super.setElementAt(i, startOffset, endOffset, data);
       myRanges = LayeredLexerEditorHighlighter.reallocateArray(myRanges, i + 1);
     }
@@ -381,10 +391,18 @@ public class LayeredLexerEditorHighlighter extends LexerEditorHighlighter {
         int endIndex = startIndex + segmentArray.getSegmentCount();
 
         TokenProcessor processor = createTokenProcessor(startIndex, getSegments(), getLexedText());
+        boolean addsLongData = addsLongData(processor);
         for (int i = startIndex; i < endIndex; i++) {
-          int data = getSegmentData(i);
-          IElementType token = getSegments().unpackTokenFromData(data);
-          processor.addToken(i, getSegmentStart(i), getSegmentEnd(i), data, token);
+          long data = getSegmentTokenData(i);
+          IElementType token = getSegments().unpackToken(data);
+          if (addsLongData) {
+            processor.addToken(i, getSegmentStart(i), getSegmentEnd(i), data, token);
+          }
+          else {
+            @SuppressWarnings("deprecation")
+            int legacyData = getSegmentData(i);
+            processor.addToken(i, getSegmentStart(i), getSegmentEnd(i), legacyData, token);
+          }
         }
 
         processor.finish();
@@ -392,8 +410,8 @@ public class LayeredLexerEditorHighlighter extends LexerEditorHighlighter {
     }
 
     private void updateMappingForToken(int i) {
-      int data = getSegmentData(i);
-      IElementType token = getSegments().unpackTokenFromData(data);
+      long data = getSegmentTokenData(i);
+      IElementType token = getSegments().unpackToken(data);
       Mapper mapper = getMappingDocument(token);
       MappedRange oldMapping = myRanges[i];
       if (mapper != null) {

@@ -99,8 +99,24 @@ internal class LayeredLexerEditorHighlighterTest {
     }
   }
 
-  private fun highlighter(document: Document, separator: String): LayeredLexerEditorHighlighter {
-    val highlighter = LayeredLexerEditorHighlighter(TestSyntaxHighlighter(true), EditorColorsManager.getInstance().globalScheme)
+  @ParameterizedTest
+  @ValueSource(strings = ["", "|", "\n\n"])
+  fun `a wrapping processor with only the int form survives setText and edits`(separator: String): Unit = timeoutRunBlocking {
+    withContext(Dispatchers.EDT) {
+      val document = DocumentImpl("aa|bb|cc|dd", true)
+      val highlighter = highlighter(document, separator, wrapsIntForm = true)
+      assertConsistent(highlighter, document, separator)
+      runWriteAction { document.insertString(3, "xx|BB|") }
+      assertConsistent(highlighter, document, separator)
+      runWriteAction { document.deleteString(3, 9) }
+      assertConsistent(highlighter, document, separator)
+    }
+  }
+
+  private fun highlighter(document: Document, separator: String, wrapsIntForm: Boolean = false): LayeredLexerEditorHighlighter {
+    val highlighter =
+      if (wrapsIntForm) IntFormWrappingHighlighter()
+      else LayeredLexerEditorHighlighter(TestSyntaxHighlighter(true), EditorColorsManager.getInstance().globalScheme)
     highlighter.registerLayer(LOWER, LayerDescriptor(TestSyntaxHighlighter(false), separator))
     highlighter.registerLayer(UPPER, LayerDescriptor(TestSyntaxHighlighter(false), separator))
     highlighter.setEditor(object : HighlighterClient {
@@ -126,7 +142,7 @@ internal class LayeredLexerEditorHighlighterTest {
     assertThat(tokens(highlighter)).isEqualTo(tokens(highlighter(freshDocument, separator)))
     val segments = highlighter.segments
     val expectedText = (0 until segments.segmentCount).filter {
-      segments.unpackTokenFromData(segments.getSegmentData(it)) in listOf(LOWER, UPPER)
+      segments.unpackToken(segments.getSegmentTokenData(it)) in listOf(LOWER, UPPER)
     }.map { document.charsSequence.subSequence(segments.getSegmentStart(it), segments.getSegmentEnd(it)).toString() }
     val actualText = markers(highlighter).map {
       assertThat(it.isValid).isTrue()
@@ -142,6 +158,43 @@ internal class LayeredLexerEditorHighlighterTest {
         add(Triple(iterator.start, iterator.end, iterator.tokenType))
         iterator.advance()
       }
+    }
+  }
+
+  /**
+   * Wraps the processor of the platform in a processor with only the deprecated `int` form of `addToken`, as an old plugin can do.
+   */
+  private class IntFormWrappingHighlighter :
+    LayeredLexerEditorHighlighter(TestSyntaxHighlighter(true), EditorColorsManager.getInstance().globalScheme) {
+    override fun createTokenProcessor(startIndex: Int, segments: SegmentArrayWithData, text: CharSequence): TokenProcessor {
+      val delegate = super.createTokenProcessor(startIndex, segments, text)
+      return object : TokenProcessor {
+        @Deprecated("The test covers the deprecated form")
+        @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
+        override fun addToken(tokenIndex: Int, startOffset: Int, endOffset: Int, data: Int, tokenType: IElementType) {
+          forwardIntForm(delegate, tokenIndex, startOffset, endOffset, data, tokenType)
+        }
+
+        override fun finish() {
+          forwardFinish(delegate)
+        }
+      }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun forwardIntForm(
+      delegate: TokenProcessor,
+      tokenIndex: Int,
+      startOffset: Int,
+      endOffset: Int,
+      data: Int,
+      tokenType: IElementType,
+    ) {
+      delegate.addToken(tokenIndex, startOffset, endOffset, data, tokenType)
+    }
+
+    private fun forwardFinish(delegate: TokenProcessor) {
+      delegate.finish()
     }
   }
 

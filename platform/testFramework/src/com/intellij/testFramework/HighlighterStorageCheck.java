@@ -19,6 +19,7 @@ public final class HighlighterStorageCheck {
    * Returns the message for a state that changes after a round trip through the highlighter storage.
    * {@code passStorageHint} tells how the test gives its own storage to the check.
    */
+  @SuppressWarnings("deprecation")
   public static @NotNull String mismatchMessage(int offset,
                                                  int state,
                                                  int storedState,

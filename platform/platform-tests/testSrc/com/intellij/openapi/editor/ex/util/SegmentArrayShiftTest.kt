@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test
  * Checks [SegmentArray.shiftSegments].
  */
 @TestApplication
+@Suppress("DEPRECATION")
 internal class SegmentArrayShiftTest {
   @Test
   fun `a shift moves each segment from the start index`() {
@@ -38,7 +39,7 @@ internal class SegmentArrayShiftTest {
   private fun segments(vararg offsets: Int): SegmentArrayWithData {
     val segments = SegmentArrayWithData(ShortBasedStorage())
     for (i in 0 until offsets.size - 1) {
-      segments.setElementAt(i, offsets[i], offsets[i + 1], 0)
+      segments.setElementAt(i, offsets[i], offsets[i + 1], 0L)
     }
     return segments
   }

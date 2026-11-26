@@ -132,7 +132,7 @@ class LexerTestFixture internal constructor(
       val state = auxLexer.state
       if (storage != null && type.registryIndex >= 0) {
         val isRestartable = (auxLexer as RestartableLexer).isRestartableState(state)
-        val storedState = storage.unpackStateFromData(storage.packData(type, state, isRestartable))
+        val storedState = storage.unpackState(storage.packTokenData(type, state, isRestartable))
         if (state != storedState) {
           fail(HighlighterStorageCheck.mismatchMessage(auxLexer.tokenStart, state, storedState, storage, PASS_STORAGE_HINT))
         }
@@ -286,6 +286,7 @@ internal const val PASS_STORAGE_HINT: String = "pass its factory as the highligh
  */
 @TestOnly
 @JvmOverloads
+@Suppress("DEPRECATION")
 fun lexerFixture(
   dirPath: String,
   expectedFileExtension: String = ".txt",

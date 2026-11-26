@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test
 /**
  * Checks that [SegmentArray.findSegmentIndex] with a hint gives the index of the search without a hint.
  */
+@Suppress("DEPRECATION")
 internal class SegmentArrayFindTest {
   @Test
   fun `each hint gives the index of the search without a hint`() {
@@ -23,8 +24,8 @@ internal class SegmentArrayFindTest {
   @Test
   fun `each hint reports a gap`() {
     val segments = SegmentArrayWithData(ShortBasedStorage())
-    segments.setElementAt(0, 0, 2, 0)
-    segments.setElementAt(1, 4, 6, 0)
+    segments.setElementAt(0, 0, 2, 0L)
+    segments.setElementAt(1, 4, 6, 0L)
     for (hint in -1..2) {
       assertThatThrownBy { segments.findSegmentIndex(3, hint) }.isInstanceOf(IllegalStateException::class.java)
     }
@@ -40,7 +41,7 @@ internal class SegmentArrayFindTest {
   private fun segments(vararg offsets: Int): SegmentArrayWithData {
     val segments = SegmentArrayWithData(ShortBasedStorage())
     for (i in 0 until offsets.size - 1) {
-      segments.setElementAt(i, offsets[i], offsets[i + 1], 0)
+      segments.setElementAt(i, offsets[i], offsets[i + 1], 0L)
     }
     return segments
   }

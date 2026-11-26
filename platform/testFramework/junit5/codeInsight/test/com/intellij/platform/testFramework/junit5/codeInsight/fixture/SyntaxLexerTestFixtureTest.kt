@@ -97,6 +97,7 @@ private val SYNTAX_WORD = SyntaxElementType("WORD")
 private val SYNTAX_SPACE = SyntaxElementType("SPACE")
 
 /** Keeps the state in the 16 high bits without the sign, as `TextMateLexerDataStorage` does. */
+@Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
 private class SyntaxUnsignedStateStorage : IntBasedStorage() {
   override fun unpackStateFromData(data: Int): Int = data ushr 16
 }
