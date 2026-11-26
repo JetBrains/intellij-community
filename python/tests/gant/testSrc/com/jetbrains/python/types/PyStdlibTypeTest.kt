@@ -113,4 +113,29 @@ class PyStdlibTypeTest : PyCodeInsightTestCase() {
               pass
       """.trimIndent())
   }
+
+  @Nested
+  inner class EnumAuto {
+
+    @Test
+    @TestFor(issues = ["PY-94433"])
+    fun `auto call`() = test("""
+      from enum import auto
+
+      expr = auto()
+      #└ TYPE auto
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-94433"])
+    fun `auto member value`() = test("""
+      from enum import Enum, auto
+
+      class Color(Enum):
+          RED = auto()
+
+      expr = Color.RED.value
+      #└ TYPE int
+      """.trimIndent())
+  }
 }

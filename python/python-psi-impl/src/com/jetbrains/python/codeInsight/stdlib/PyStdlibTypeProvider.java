@@ -218,10 +218,6 @@ public final class PyStdlibTypeProvider extends PyTypeProviderBase {
         }
       }
     }
-    @Nullable PyType enumAutoType = getEnumAutoConstructorType(referenceTarget, context, anchor);
-    if (enumAutoType != null) {
-      return Ref.create(enumAutoType);
-    }
     return null;
   }
 
@@ -565,20 +561,6 @@ public final class PyStdlibTypeProvider extends PyTypeProviderBase {
 
   private static boolean isEnumMember(@NotNull PyDecoratable decoratable, @NotNull TypeEvalContext context) {
     return PyKnownDecoratorUtil.knownDecoratorsOf(decoratable, context).contains(PyKnownDecorator.ENUM_MEMBER);
-  }
-
-  private static @Nullable PyType getEnumAutoConstructorType(@NotNull PsiElement target,
-                                                             @NotNull TypeEvalContext context,
-                                                             @Nullable PsiElement anchor) {
-    if (target instanceof PyClass &&
-        PyNames.TYPE_ENUM_AUTO.equals(((PyClass)target).getQualifiedName()) &&
-        anchor instanceof PyCallExpression) {
-      PyClassLikeType classType = as(context.getType((PyTypedElement)target), PyClassLikeType.class);
-      if (classType != null) {
-        return new PyCallableTypeImpl(Collections.emptyList(), classType.toInstance());
-      }
-    }
-    return null;
   }
 
   /**
