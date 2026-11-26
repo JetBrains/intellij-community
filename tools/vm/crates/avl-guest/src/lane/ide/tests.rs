@@ -193,7 +193,7 @@ fn a_recycle_removes_the_restored_tabs_and_a_restart_keeps_them() {
     assert_eq!(
         relaunch(Relaunch::Recycle),
         [format!(
-            "removed the restored editor tabs (DockManager, FileEditorManager) from {}",
+            "removed the restored editor tabs (DockManager, FileEditorManager, WorkspaceDockManager, WorkspaceFileEditorManager) from {}",
             file.display()
         )]
     );

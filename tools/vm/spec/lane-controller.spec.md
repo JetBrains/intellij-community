@@ -2178,12 +2178,14 @@ The run slot of a worker holds the `lane-daemon` verb of the installed guest age
   recycles the IDE. The decision of a run recycles it too. It does so for an IDE that exited or does not answer, and
   for a change of the context plugins. It also does so for a failed reload, after a bare suite and after the suites of
   a variant. While no IDE runs,
-  the daemon removes the components `FileEditorManager` and `DockManager` from each product workspace file of the
-  context, `config/workspace/*.xml`. The platform reopens the tabs of a project from these two components. Every other
+  the daemon removes the components `FileEditorManager`, `DockManager`, `WorkspaceFileEditorManager` and
+  `WorkspaceDockManager` from each product workspace file of the context, `config/workspace/*.xml`. The platform
+  reopens the tabs of a project from these components. A file of an older build holds the first two names. Every other
   component stays, and a file that does not parse goes as a whole. A `restart-ide` keeps the tabs, because its
   scenario tests what a restart restores. A fresh context and a bare context hold no such file.
   [@test] ../crates/avl-guest/src/lane/context/editors/tests.rs (`the_clear_removes_the_restored_tabs_and_keeps_every_other_component`)
   [@test] ../crates/avl-guest/src/lane/context/editors/tests.rs (`a_file_with_a_component_that_does_not_close_goes_as_a_whole`)
+  [@test] ../crates/avl-guest/src/lane/context/editors/tests.rs (`the_clear_removes_the_workspace_components_and_the_old_ones`)
   [@test] ../crates/avl-guest/src/lane/ide/tests.rs (`a_recycle_removes_the_restored_tabs_and_a_restart_keeps_them`)
 
 - A bare IDE keeps the plugin set of the product, as the IDE of a user does. So it disables no plugin of the lane
