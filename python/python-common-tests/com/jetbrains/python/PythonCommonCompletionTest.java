@@ -36,6 +36,12 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
+  private static final Set<String> FUNCTION_SPECIAL_ATTRIBUTES = Set.of("__defaults__", "__globals__", "__closure__", "__code__", "__name__");
+  private static final Set<String> LEGACY_FUNCTION_SPECIAL_ATTRIBUTES =
+    Set.of("func_defaults", "func_globals", "func_closure", "func_code", "func_name", "func_doc", "func_dict");
+  private static final Set<String> PY3_ONLY_FUNCTION_SPECIAL_ATTRIBUTES = Set.of("__annotations__", "__kwdefaults__");
+  private static final Set<String> METHOD_SPECIAL_ATTRIBUTES = Set.of("__func__", "__self__", "__name__");
+  private static final Set<String> LEGACY_METHOD_SPECIAL_ATTRIBUTES = Set.of("im_func", "im_self", "im_class");
 
   @BeforeEach
   void setUpCompletionTestDataPath() {
@@ -1032,12 +1038,12 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
     runWithLanguageLevel(LanguageLevel.PYTHON27, () -> {
       List<String> suggested = doTestByText("def func(): pass; func.func_<caret>");
       assertNotNull(suggested);
-      assertContainsElements(suggested, PyNames.LEGACY_FUNCTION_SPECIAL_ATTRIBUTES);
+      assertContainsElements(suggested, LEGACY_FUNCTION_SPECIAL_ATTRIBUTES);
 
       suggested = doTestByText("def func(): pass; func.__<caret>");
       assertNotNull(suggested);
-      assertContainsElements(suggested, PyNames.FUNCTION_SPECIAL_ATTRIBUTES);
-      assertDoesntContain(suggested, PyNames.PY3_ONLY_FUNCTION_SPECIAL_ATTRIBUTES);
+      assertContainsElements(suggested, FUNCTION_SPECIAL_ATTRIBUTES);
+      assertDoesntContain(suggested, PY3_ONLY_FUNCTION_SPECIAL_ATTRIBUTES);
     });
   }
 
@@ -1050,7 +1056,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
 
                                             C().f.im_<caret>""");
     assertNotNull(suggested);
-    assertContainsElements(suggested, PyNames.LEGACY_METHOD_SPECIAL_ATTRIBUTES);
+    assertContainsElements(suggested, LEGACY_METHOD_SPECIAL_ATTRIBUTES);
 
     suggested = doTestByText("""
                                class C(object):
@@ -1058,9 +1064,9 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
 
                                C().f.__<caret>""");
     assertNotNull(suggested);
-    assertContainsElements(suggested, PyNames.METHOD_SPECIAL_ATTRIBUTES);
-    final Set<String> functionAttributes = new HashSet<>(PyNames.FUNCTION_SPECIAL_ATTRIBUTES);
-    functionAttributes.removeAll(PyNames.METHOD_SPECIAL_ATTRIBUTES);
+    assertContainsElements(suggested, METHOD_SPECIAL_ATTRIBUTES);
+    final Set<String> functionAttributes = new HashSet<>(FUNCTION_SPECIAL_ATTRIBUTES);
+    functionAttributes.removeAll(METHOD_SPECIAL_ATTRIBUTES);
     assertDoesntContain(suggested, functionAttributes);
   }
 
@@ -1073,9 +1079,9 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   private void assertUnderscoredMethodSpecialAttributesSuggested() {
     final List<String> suggested = doTestByFile();
     assertNotNull(suggested);
-    assertContainsElements(suggested, PyNames.METHOD_SPECIAL_ATTRIBUTES);
-    final Set<String> functionAttributes = new HashSet<>(PyNames.FUNCTION_SPECIAL_ATTRIBUTES);
-    functionAttributes.removeAll(PyNames.METHOD_SPECIAL_ATTRIBUTES);
+    assertContainsElements(suggested, METHOD_SPECIAL_ATTRIBUTES);
+    final Set<String> functionAttributes = new HashSet<>(FUNCTION_SPECIAL_ATTRIBUTES);
+    functionAttributes.removeAll(METHOD_SPECIAL_ATTRIBUTES);
     assertDoesntContain(suggested, functionAttributes);
   }
 
@@ -1113,9 +1119,9 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   private void assertUnderscoredFunctionAttributesSuggested() {
     final List<String> suggested = doTestByFile();
     assertNotNull(suggested);
-    assertContainsElements(suggested, PyNames.FUNCTION_SPECIAL_ATTRIBUTES);
-    final Set<String> methodAttributes = new HashSet<>(PyNames.METHOD_SPECIAL_ATTRIBUTES);
-    methodAttributes.removeAll(PyNames.FUNCTION_SPECIAL_ATTRIBUTES);
+    assertContainsElements(suggested, FUNCTION_SPECIAL_ATTRIBUTES);
+    final Set<String> methodAttributes = new HashSet<>(METHOD_SPECIAL_ATTRIBUTES);
+    methodAttributes.removeAll(FUNCTION_SPECIAL_ATTRIBUTES);
     assertDoesntContain(suggested, methodAttributes);
   }
 

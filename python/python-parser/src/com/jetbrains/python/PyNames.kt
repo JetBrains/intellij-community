@@ -827,41 +827,6 @@ object PyNames {
     }
   }
 
-  /**
-   * Available in Python 3 and Python 2 starting from 2.6.
-   *
-   *
-   * Attributes `__doc__`, `__dict__` and `__module__` should be inherited from object.
-   */
-  @JvmField
-  val FUNCTION_SPECIAL_ATTRIBUTES: Set<String> = setOf(
-    "__defaults__",
-    "__globals__",
-    "__closure__",
-    "__code__",
-    "__name__"
-  )
-
-  @JvmField
-  val LEGACY_FUNCTION_SPECIAL_ATTRIBUTES: Set<String> = setOf(
-    "func_defaults",
-    "func_globals",
-    "func_closure",
-    "func_code",
-    "func_name",
-    "func_doc",
-    "func_dict"
-  )
-
-  @JvmField
-  val PY3_ONLY_FUNCTION_SPECIAL_ATTRIBUTES: Set<String> = setOf("__annotations__", "__kwdefaults__")
-
-  @JvmField
-  val METHOD_SPECIAL_ATTRIBUTES: Set<String> = setOf("__func__", "__self__", "__name__")
-
-  @JvmField
-  val LEGACY_METHOD_SPECIAL_ATTRIBUTES: Set<String> = setOf("im_func", "im_self", "im_class")
-
   const val MRO: String = "mro"
 
   class BuiltinDescription(
