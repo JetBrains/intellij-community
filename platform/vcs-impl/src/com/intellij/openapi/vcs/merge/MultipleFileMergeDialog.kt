@@ -20,7 +20,7 @@ import com.intellij.diff.statistics.SideAppliedFrom
 import com.intellij.diff.util.DiffUtil
 import com.intellij.diff.util.Side
 import com.intellij.ide.util.treeView.TreeState
-import com.intellij.openapi.application.UiWithModelAccess
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.edtWriteAction
 import com.intellij.openapi.application.runWriteAction
 import com.intellij.openapi.command.WriteCommandAction.writeCommandAction
@@ -334,7 +334,7 @@ open class MultipleFileMergeDialog(
           }
 
           val [yoursLabel, theirsLabel] = MergeUIUtil.getYoursAndTheirsLabes(columns)
-          withContext(Dispatchers.UiWithModelAccess) {
+          withContext(Dispatchers.EDT) {
             acceptRevisionForIterativeResolution(iterativeModels, resolution, yoursLabel, theirsLabel)
           }
           acceptRevision(resolution, nonIterativeFiles)
@@ -362,7 +362,7 @@ open class MultipleFileMergeDialog(
       else {
         for (file in files) {
           val data = mergeProvider.loadRevisions(file)
-          withContext(Dispatchers.UiWithModelAccess) {
+          withContext(Dispatchers.EDT) {
             resolveFileViaContent(file, resolution, data)
           }
           checkMarkModifiedProject(project, file)
@@ -370,14 +370,14 @@ open class MultipleFileMergeDialog(
         }
       }
     }.getOrHandleException {
-      withContext(Dispatchers.UiWithModelAccess) {
+      withContext(Dispatchers.EDT) {
         Messages.showErrorDialog(contentPanel, VcsBundle.message(
           "multiple.file.merge.dialog.message.error.saving.merged.data",
           it.message))
       }
     }
 
-    withContext(Dispatchers.UiWithModelAccess) {
+    withContext(Dispatchers.EDT) {
       updateModelFromFiles()
     }
   }

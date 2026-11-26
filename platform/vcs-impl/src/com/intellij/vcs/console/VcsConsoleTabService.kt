@@ -5,7 +5,7 @@ import com.intellij.execution.ui.ConsoleViewContentType
 import com.intellij.ide.impl.ProjectUtil.isRealProject
 import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.DefaultActionGroup
-import com.intellij.openapi.application.UiWithModelAccess
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.components.service
 import com.intellij.openapi.editor.impl.awaitEditorClassesPreparation
 import com.intellij.openapi.project.Project
@@ -107,7 +107,7 @@ internal class VcsConsoleTabServiceImpl(
   private val pendingMessages = MutableSharedFlow<VcsConsoleLine>(replay = MAX_PENDING_LINES, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
   init {
-    cs.launch(Dispatchers.UiWithModelAccess) {
+    cs.launch(Dispatchers.EDT) {
       showConsoleSignal.collect {
         if (it.focusLatest) {
           // show request creates the console editor, signal that comes during this wait changes nothing.
@@ -207,7 +207,7 @@ internal class VcsConsoleTabServiceImpl(
       pendingMessages.resetReplayCache()
     }
 
-    cs.launch(Dispatchers.UiWithModelAccess + CoroutineName("VCS console printer")) {
+    cs.launch(Dispatchers.EDT + CoroutineName("VCS console printer")) {
       pendingMessages.collect {
         it.print(view)
       }

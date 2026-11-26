@@ -2,7 +2,7 @@
 package com.intellij.vcs.changes
 
 import com.intellij.codeWithMe.ClientId
-import com.intellij.openapi.application.UiWithModelAccess
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.components.serviceAsync
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.diagnostic.trace
@@ -94,21 +94,21 @@ internal class ChangesViewApiImpl : ChangesViewApi {
     val vcsManager = ProjectLevelVcsManager.getInstance(project)
     val provider = files.firstNotNullOfOrNull { file -> vcsManager.getVcsFor(file)?.mergeProvider } ?: return@projectScoped
 
-    withContext(Dispatchers.UiWithModelAccess) {
+    withContext(Dispatchers.EDT) {
       AbstractVcsHelper.getInstance(project).showMergeDialog(files, provider)
     }
   }
 
   override suspend fun showUnversionedFilesDialog(projectId: ProjectId) = projectScoped(projectId) { project ->
     LOG.trace { "Showing unversioned files dialog" }
-    withContext(Dispatchers.UiWithModelAccess) {
+    withContext(Dispatchers.EDT) {
       UnversionedViewDialog(project).show()
     }
   }
 
   override suspend fun showIgnoredFilesDialog(projectId: ProjectId) = projectScoped(projectId) { project ->
     LOG.trace { "Showing ignored files dialog" }
-    withContext(Dispatchers.UiWithModelAccess) {
+    withContext(Dispatchers.EDT) {
       IgnoredViewDialog(project).show()
     }
   }
@@ -121,7 +121,7 @@ internal class ChangesViewApiImpl : ChangesViewApi {
     val changeListManager = ChangeListManager.getInstance(project)
     val changeLists = changeListManager.getChangeLists()
     val unversionedFiles = changeListManager.unversionedFilesPaths
-    withContext(Dispatchers.UiWithModelAccess) {
+    withContext(Dispatchers.EDT) {
       ChangesViewWorkflowManager.getInstance(project).commitWorkflowHandler?.synchronizeInclusion(changeLists, unversionedFiles)
     }
   }

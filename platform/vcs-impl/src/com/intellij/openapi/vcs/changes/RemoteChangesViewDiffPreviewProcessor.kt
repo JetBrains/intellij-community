@@ -9,7 +9,7 @@ import com.intellij.diff.util.DiffPlaces
 import com.intellij.diff.util.DiffUserDataKeysEx
 import com.intellij.diff.util.DiffUtil
 import com.intellij.openapi.actionSystem.AnAction
-import com.intellij.openapi.application.UiWithModelAccess
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.components.serviceAsync
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vcs.changes.actions.diff.DiffFilesCounterAction
@@ -59,27 +59,27 @@ internal class RemoteChangesViewDiffPreviewProcessor(
     project.messageBus.connect(this).subscribe(LineStatusTrackerSettingListener.TOPIC,
                                                LineStatusTrackerSettingListener { fireDiffSettingsChanged() })
 
-    launchInUiWithModelAccess {
+    launchOnEdt {
       changesView.modelRefreshes.collectLatest {
         refresh(true)
       }
     }
 
-    launchInUiWithModelAccess {
+    launchOnEdt {
       changesView.diffableSelection.collectLatest {
         refresh(false)
       }
     }
 
-    launchInUiWithModelAccess {
+    launchOnEdt {
       project.serviceAsync<ChangesViewWorkflowManager>().allowExcludeFromCommit.collect {
         setAllowExcludeFromCommit(it)
       }
     }
   }
 
-  private fun launchInUiWithModelAccess(block: suspend CoroutineScope.() -> Unit) {
-    changesView.scope.launch(Dispatchers.UiWithModelAccess, block = block).cancelOnDispose(this)
+  private fun launchOnEdt(block: suspend CoroutineScope.() -> Unit) {
+    changesView.scope.launch(Dispatchers.EDT, block = block).cancelOnDispose(this)
   }
 
   override fun getProject(): Project = changesView.project

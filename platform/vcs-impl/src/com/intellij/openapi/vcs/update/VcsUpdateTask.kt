@@ -9,7 +9,7 @@ import com.intellij.ide.errorTreeView.HotfixData
 import com.intellij.notification.Notification
 import com.intellij.notification.NotificationType
 import com.intellij.openapi.Disposable
-import com.intellij.openapi.application.UiWithModelAccess
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.edtWriteAction
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.fileEditor.FileDocumentManager
@@ -101,7 +101,7 @@ internal class VcsUpdateTask(
 
     LocalHistory.getInstance().putSystemLabel(project, VcsBundle.message("activity.name.update")) // TODO check why this label is needed
 
-    withContext(Dispatchers.UiWithModelAccess) {
+    withContext(Dispatchers.EDT) {
       // here text conflicts might be interactively resolved
       for (updateSession in updateSessions) {
         checkCanceled()
@@ -120,7 +120,7 @@ internal class VcsUpdateTask(
 
     val contextInfo = context.fold()
     val runResult = UpdateRunResult(updatedFiles, exceptions, updateSessions, updateResult.exceptionOrNull() is CancellationException)
-    val continueChain = withContext(Dispatchers.UiWithModelAccess) {
+    val continueChain = withContext(Dispatchers.EDT) {
       handleResult(contextInfo, runResult, executionCount, beforeLabel, afterLabel)
     }
     updateResult.getOrThrow() // rethrow actual exceptions

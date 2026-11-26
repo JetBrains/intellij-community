@@ -8,7 +8,7 @@ import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.IdeActions
-import com.intellij.openapi.application.UiWithModelAccess
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.fileEditor.FileEditor
 import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.vcs.VcsBundle.message
@@ -35,7 +35,7 @@ internal class ChangesViewEditorDiffPreview(
   init {
     PreviewOnNextDiffAction().registerCustomShortcutSet(targetComponent, this)
 
-    cs.launch(Dispatchers.UiWithModelAccess) {
+    cs.launch(Dispatchers.EDT) {
       changesView.diffRequests.collectLatest { clientId ->
         withExplicitClientId(clientId) {
           performDiffAction()
