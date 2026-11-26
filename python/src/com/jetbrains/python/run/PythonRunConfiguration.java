@@ -38,8 +38,8 @@ import java.util.regex.Pattern;
 
 
 public class PythonRunConfiguration extends AbstractPythonRunConfiguration<PythonRunConfiguration>
-  implements AbstractPythonRunConfigurationParams, PythonRunConfigurationParams, RefactoringListenerProvider, InputRedirectAware,
-             PyBareScriptConfiguration {
+  implements AbstractPythonRunConfigurationParams, PythonRunConfigurationParams, PyEmulatedTerminalRunConfiguration,
+             RefactoringListenerProvider, InputRedirectAware, PyBareScriptConfiguration {
   public static final String SCRIPT_NAME = "SCRIPT_NAME";
   public static final String PARAMETERS = "PARAMETERS";
   public static final String SHOW_COMMAND_LINE = "SHOW_COMMAND_LINE";
