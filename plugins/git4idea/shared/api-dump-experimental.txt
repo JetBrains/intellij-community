@@ -44,3 +44,32 @@ f:git4idea.changes.GitBranchComparisonResultKt
 *:git4idea.remote.hosting.HostedRepositoryCoordinates
 - a:getServerPath():com.intellij.collaboration.api.ServerPath
 - a:getWebURI():java.net.URI
+*e:git4idea.remote.hosting.ui.BaseOrHead
+- java.lang.Enum
+- sf:Base:git4idea.remote.hosting.ui.BaseOrHead
+- sf:Head:git4idea.remote.hosting.ui.BaseOrHead
+- s:getEntries():kotlin.enums.EnumEntries
+- f:getText():java.lang.String
+- s:valueOf(java.lang.String):git4idea.remote.hosting.ui.BaseOrHead
+- s:values():git4idea.remote.hosting.ui.BaseOrHead[]
+*f:git4idea.remote.hosting.ui.ResolveConflictsLocallyCoordinates
+- <init>(git4idea.remote.hosting.HostedGitRepositoryRemote,java.lang.String,git4idea.remote.hosting.HostedGitRepositoryRemote,java.lang.String):V
+- f:getBaseRefName():java.lang.String
+- f:getBaseRemoteDescriptor():git4idea.remote.hosting.HostedGitRepositoryRemote
+- f:getHeadRefName():java.lang.String
+- f:getHeadRemoteDescriptor():git4idea.remote.hosting.HostedGitRepositoryRemote
+*f:git4idea.remote.hosting.ui.ResolveConflictsLocallyDialogComponentFactory
+- sf:INSTANCE:git4idea.remote.hosting.ui.ResolveConflictsLocallyDialogComponentFactory
+- f:showBranchUpdateDialog(java.lang.String,java.lang.String):git4idea.remote.hosting.ui.ResolveConflictsMethod
+*:git4idea.remote.hosting.ui.ResolveConflictsLocallyViewModel
+- a:getHasConflicts():kotlinx.coroutines.flow.StateFlow
+- a:getRequestOrError():kotlinx.coroutines.flow.StateFlow
+- a:isBusy():kotlinx.coroutines.flow.StateFlow
+- a:performResolveConflicts(kotlin.jvm.functions.Function1):V
+*e:git4idea.remote.hosting.ui.ResolveConflictsMethod
+- java.lang.Enum
+- sf:MERGE:git4idea.remote.hosting.ui.ResolveConflictsMethod
+- sf:REBASE:git4idea.remote.hosting.ui.ResolveConflictsMethod
+- s:getEntries():kotlin.enums.EnumEntries
+- s:valueOf(java.lang.String):git4idea.remote.hosting.ui.ResolveConflictsMethod
+- s:values():git4idea.remote.hosting.ui.ResolveConflictsMethod[]
