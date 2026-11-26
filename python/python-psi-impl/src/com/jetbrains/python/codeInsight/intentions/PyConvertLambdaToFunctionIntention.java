@@ -4,20 +4,19 @@ package com.jetbrains.python.codeInsight.intentions;
 import com.intellij.codeInsight.CodeInsightUtilCore;
 import com.intellij.codeInsight.controlflow.ControlFlow;
 import com.intellij.codeInsight.controlflow.Instruction;
-import com.intellij.codeInsight.template.Expression;
-import com.intellij.codeInsight.template.TemplateBuilder;
-import com.intellij.codeInsight.template.TemplateBuilderFactory;
 import com.intellij.codeInsight.template.impl.ConstantNode;
-import com.intellij.openapi.editor.Editor;
-import com.intellij.openapi.project.Project;
+import com.intellij.modcommand.ActionContext;
+import com.intellij.modcommand.ModPsiUpdater;
+import com.intellij.modcommand.Presentation;
+import com.intellij.modcommand.PsiUpdateModCommandAction;
 import com.intellij.psi.PsiElement;
-import com.intellij.psi.PsiFile;
 import com.intellij.psi.util.PsiTreeUtil;
-import com.intellij.util.IncorrectOperationException;
 import com.jetbrains.python.PyPsiBundle;
 import com.jetbrains.python.codeInsight.codeFragment.PyCodeFragmentUtil;
 import com.jetbrains.python.codeInsight.controlflow.ControlFlowCache;
+import com.jetbrains.python.psi.LanguageLevel;
 import com.jetbrains.python.psi.PyAssignmentStatement;
+import com.jetbrains.python.psi.PyElementGenerator;
 import com.jetbrains.python.psi.PyExpression;
 import com.jetbrains.python.psi.PyFile;
 import com.jetbrains.python.psi.PyFunction;
@@ -27,6 +26,7 @@ import com.jetbrains.python.psi.PyStatement;
 import com.jetbrains.python.psi.impl.PyFunctionBuilder;
 import com.jetbrains.python.refactoring.introduce.IntroduceValidator;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.Arrays;
 import java.util.List;
@@ -35,7 +35,13 @@ import java.util.List;
  * User: catherine
  * Intention to convert lambda to function
  */
-public final class PyConvertLambdaToFunctionIntention extends PyBaseIntentionAction {
+public final class PyConvertLambdaToFunctionIntention extends PsiUpdateModCommandAction<PsiElement> {
+  private static final String NAME_VARIABLE = "NAME";
+  private static final String NAME_USAGE_VARIABLE = "NAME_USAGE";
+
+  public PyConvertLambdaToFunctionIntention() {
+    super(PsiElement.class);
+  }
 
   @Override
   public @NotNull String getFamilyName() {
@@ -43,34 +49,27 @@ public final class PyConvertLambdaToFunctionIntention extends PyBaseIntentionAct
   }
 
   @Override
-  public @NotNull String getText() {
-    return PyPsiBundle.message("INTN.convert.lambda.to.function");
-  }
-
-  @Override
-  public boolean isAvailable(@NotNull Project project, Editor editor, PsiFile psiFile) {
-    if (!(psiFile instanceof PyFile)) {
-      return false;
+  protected @Nullable Presentation getPresentation(@NotNull ActionContext context, @NotNull PsiElement element) {
+    if (!(element.getContainingFile() instanceof PyFile)) {
+      return null;
     }
 
-    PyLambdaExpression lambdaExpression =
-      PsiTreeUtil.getParentOfType(psiFile.findElementAt(editor.getCaretModel().getOffset()), PyLambdaExpression.class);
+    PyLambdaExpression lambdaExpression = PsiTreeUtil.getParentOfType(element, PyLambdaExpression.class);
     if (lambdaExpression != null) {
       if (lambdaExpression.getBody() != null) {
         final ControlFlow flow = ControlFlowCache.getControlFlow(lambdaExpression);
         final List<Instruction> graph = Arrays.asList(flow.getInstructions());
         final List<PsiElement> elements = PyCodeFragmentUtil.getInputElements(graph, graph);
-        if (!elements.isEmpty()) return false;
-        return true;
+        if (!elements.isEmpty()) return null;
+        return Presentation.of(PyPsiBundle.message("INTN.convert.lambda.to.function"));
       }
     }
-    return false;
+    return null;
   }
 
   @Override
-  public void doInvoke(@NotNull Project project, Editor editor, PsiFile file) throws IncorrectOperationException {
-    PyLambdaExpression lambdaExpression =
-      PsiTreeUtil.getParentOfType(file.findElementAt(editor.getCaretModel().getOffset()), PyLambdaExpression.class);
+  protected void invoke(@NotNull ActionContext context, @NotNull PsiElement element, @NotNull ModPsiUpdater updater) {
+    PyLambdaExpression lambdaExpression = PsiTreeUtil.getParentOfType(element, PyLambdaExpression.class);
     if (lambdaExpression != null) {
       String name = "function";
       while (IntroduceValidator.isDefinedInScope(name, lambdaExpression)) {
@@ -84,6 +83,7 @@ public final class PyConvertLambdaToFunctionIntention extends PyBaseIntentionAct
 
       if (name.isEmpty()) return;
       PyExpression body = lambdaExpression.getBody();
+      if (body == null) return;
       PyFunctionBuilder functionBuilder = new PyFunctionBuilder(name, lambdaExpression);
       for (PyParameter param : lambdaExpression.getParameterList().getParameters()) {
         functionBuilder.parameter(param.getText());
@@ -100,27 +100,21 @@ public final class PyConvertLambdaToFunctionIntention extends PyBaseIntentionAct
         }
       }
 
-      function = CodeInsightUtilCore
-        .forcePsiPostprocessAndRestoreElement(function);
+      function = CodeInsightUtilCore.forcePsiPostprocessAndRestoreElement(function);
 
       if (parent instanceof PyAssignmentStatement) {
         parent.delete();
       }
       else {
-        PsiFile parentScope = lambdaExpression.getContainingFile();
-        final TemplateBuilder builder = TemplateBuilderFactory.getInstance().createTemplateBuilder(parentScope);
         PsiElement functionName = function.getNameIdentifier();
-        functionName = CodeInsightUtilCore.forcePsiPostprocessAndRestoreElement(functionName);
-        lambdaExpression = CodeInsightUtilCore.forcePsiPostprocessAndRestoreElement(lambdaExpression);
+        if (functionName == null) return;
+        final PyExpression usage = PyElementGenerator.getInstance(context.project())
+          .createExpressionFromText(LanguageLevel.forElement(lambdaExpression), name);
+        final PsiElement replacedUsage = lambdaExpression.replace(usage);
 
-        Expression refExpr = new ConstantNode(name);
-
-        builder.replaceElement(lambdaExpression, name, refExpr, true);
-        builder.replaceElement(functionName, name, name, false);
-
-        editor.getCaretModel().moveToOffset(parentScope.getTextRange().getStartOffset());
-
-        builder.run(editor, true);
+        updater.templateBuilder()
+          .field(functionName, NAME_VARIABLE, new ConstantNode(name))
+          .field(replacedUsage, NAME_USAGE_VARIABLE, NAME_VARIABLE, false);
       }
     }
   }
