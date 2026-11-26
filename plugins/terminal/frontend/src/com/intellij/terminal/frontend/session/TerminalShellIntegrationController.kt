@@ -1,9 +1,9 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.terminal.frontend.session
 
+import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.util.EventDispatcher
-import kotlinx.coroutines.CancellationException
 import org.jetbrains.plugins.terminal.block.reworked.TerminalShellIntegrationEventsListener
 import org.jetbrains.plugins.terminal.session.impl.TerminalAliasesReceivedEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalCommandFinishedEvent
@@ -42,10 +42,8 @@ internal class TerminalShellIntegrationController {
         else -> LOG.warn("Unknown shell integration event: $args")
       }
     }
-    catch (e: CancellationException) {
-      throw e
-    }
     catch (t: Throwable) {
+      rethrowControlFlowException(t)
       LOG.error("Exception during processing shell integration event: $args", t)
     }
   }
