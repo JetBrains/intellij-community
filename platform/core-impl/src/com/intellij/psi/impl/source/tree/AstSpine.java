@@ -31,6 +31,13 @@ public final class AstSpine implements StubbedSpine {
     return index >= myNodes.size() ? null : myNodes.get(index).getPsi();
   }
 
+  /**
+   * Returns the cached PSI element at {@code index}, or {@code null} when the node has no cached PSI element.
+   */
+  public @Nullable PsiElement getCachedStubPsi(int index) {
+    return index >= myNodes.size() ? null : myNodes.get(index).getCachedPsi();
+  }
+
   public int getStubIndex(@NotNull StubBasedPsiElement psi) {
     return myNodes.indexOf((CompositeElement)psi.getNode());
   }

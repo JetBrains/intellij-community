@@ -1,12 +1,15 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.java.psi.versioning
 
+import com.intellij.extapi.psi.StubBasedPsiElementBase
 import com.intellij.ide.IdeEventQueue
 import com.intellij.ide.highlighter.JavaFileType
+import com.intellij.lang.ASTNode
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.UiWithModelAccess
+import com.intellij.openapi.application.backgroundWriteAction
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.command.WriteCommandAction
@@ -20,6 +23,7 @@ import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.Ref
 import com.intellij.openapi.util.TextRange
 import com.intellij.platform.util.coroutines.childScope
+import com.intellij.psi.AbstractFileViewProvider
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiFileFactory
@@ -32,8 +36,13 @@ import com.intellij.psi.impl.DocumentCommitProcessor
 import com.intellij.psi.impl.IsolatedTimelineWatcher
 import com.intellij.psi.impl.PsiDocumentManagerBase
 import com.intellij.psi.impl.PsiDocumentManagerEx
+import com.intellij.psi.impl.PsiManagerEx
+import com.intellij.psi.impl.PsiTreeChangePreprocessor
 import com.intellij.psi.impl.smartPointers.SmartPsiElementPointerImpl
 import com.intellij.psi.impl.source.PsiFileImpl
+import com.intellij.psi.impl.source.tree.CompositeElement
+import com.intellij.psi.impl.source.tree.JavaElementType
+import com.intellij.psi.impl.source.tree.TreeUtil
 import com.intellij.psi.impl.source.tree.mvcc.InternalPsiVersioning
 import com.intellij.psi.impl.source.tree.mvcc.PsiVersioningGarbageCollector
 import com.intellij.psi.util.PsiTreeUtil
@@ -55,14 +64,21 @@ import com.intellij.util.IncorrectOperationException
 import com.intellij.util.LocalTimeCounter
 import com.intellij.util.concurrency.ThreadingAssertions
 import com.intellij.util.ref.GCWatcher
+import com.intellij.util.ui.EDT
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import java.lang.ref.Reference
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration
@@ -90,7 +106,11 @@ internal class LightweightDocumentCommitInvariantsTest {
       }
     """.trimIndent()
 
+    /** The text that a test inserts before `existing()` in [BASE_TEXT]. */
     private const val ADDED_METHOD = "  void added() {\n  }\n\n"
+
+    /** The text that a test inserts at the end of `Small` in [BASE_TEXT]. */
+    private const val SECOND_METHOD = "  void second(int p) {\n  }\n"
 
     /** The text that a test inserts at the start of the document. */
     private const val LEADING_COMMENT = "// leading\n"
@@ -964,6 +984,89 @@ internal class LightweightDocumentCommitInvariantsTest {
   }
 
   /**
+   * A lightweight commit on EDT must not deadlock with a commit of the main timeline that transfers its write action to EDT.
+   *
+   * A commit in a background write action holds the PSI lock of the file in `DiffLog.doActualPsiChange`.
+   * Then `PsiManagerImpl.fireEvent` transfers the write action to EDT for a plain tree change preprocessor and waits for EDT.
+   * When the lightweight commit on EDT waits for the same PSI lock, `PsiLock` dispatches urgent events on EDT.
+   * So EDT runs the transferred write action, and both commits finish.
+   *
+   * ```
+   * document.setText(UPDATED_TEXT)
+   * background: backgroundWriteAction { commitDocument(document) }
+   *   the first PSI event holds the PSI lock of the file and lets EDT continue
+   *   it waits until EDT queues on the PSI lock or finishes the lightweight commit
+   *   fireEvent transfers the write action to EDT
+   * EDT: allowIsolatedCommits(document) { commitDocument(document) }
+   *   PsiLock dispatches urgent events on EDT while it waits, so the transferred write action runs
+   * ```
+   */
+  @Test
+  fun `a lightweight commit does not deadlock with a commit that transfers its write action to EDT`(@TestDisposable disposable: Disposable) = runVersionedTest {
+    val document = editor.document
+    resetToBaseText(document)
+    val documentManager = PsiDocumentManager.getInstance(project)
+    val psiManager = PsiManagerEx.getInstanceEx(project)
+    val psiLock = readAction {
+      (currentPsiFile(document).viewProvider as AbstractFileViewProvider).filePsiLock
+    }
+
+    val backgroundCommitHoldsPsiLock = CompletableDeferred<Unit>()
+    val lightweightCommitFinished = AtomicBoolean()
+    val transferredPreprocessorRanOnEdt = AtomicBoolean()
+    val firstEventUnderPsiLock = AtomicBoolean(true)
+
+    // `fireEvent` transfers the write action to EDT for a preprocessor that is not backgroundable.
+    psiManager.addTreeChangePreprocessor(PsiTreeChangePreprocessor {
+      if (EDT.isCurrentThreadEdt() && backgroundCommitHoldsPsiLock.isCompleted) {
+        transferredPreprocessorRanOnEdt.set(true)
+      }
+    }, disposable)
+    psiManager.addTreeChangePreprocessorBackgroundable(PsiTreeChangePreprocessor {
+      if (EDT.isCurrentThreadEdt() || !psiLock.lockForTests.isHeldByCurrentThread || !firstEventUnderPsiLock.compareAndSet(true, false)) {
+        return@PsiTreeChangePreprocessor
+      }
+      backgroundCommitHoldsPsiLock.complete(Unit)
+      val deadline = System.nanoTime() + DEFAULT_TEST_TIMEOUT.inWholeNanoseconds / 2
+      while (!psiLock.lockForTests.hasQueuedThreads() && !lightweightCommitFinished.get()) {
+        check(System.nanoTime() < deadline) { "The lightweight commit on EDT did not reach the PSI lock in time" }
+        Thread.sleep(1)
+      }
+    }, disposable)
+
+    withContext(Dispatchers.UiWithModelAccess) {
+      WriteCommandAction.runWriteCommandAction(project) {
+        document.setText(UPDATED_TEXT)
+      }
+    }
+
+    val backgroundCommitFailure = coroutineScope {
+      val backgroundCommit = async(Dispatchers.Default) {
+        runCatching {
+          backgroundWriteAction {
+            documentManager.commitDocument(document)
+          }
+        }.exceptionOrNull()
+      }
+      backgroundCommitHoldsPsiLock.await()
+      val lightweightText = withContext(Dispatchers.UiWithModelAccess) {
+        documentManager.allowIsolatedCommits(document) {
+          documentManager.commitDocument(document)
+          currentPsiFile(document).text
+        }
+      }
+      lightweightCommitFinished.set(true)
+      Assertions.assertEquals(UPDATED_TEXT, lightweightText, "The lightweight commit must produce the PSI of the updated document")
+      backgroundCommit.await()
+    }
+
+    Assertions.assertNull(backgroundCommitFailure, "The background commit must succeed: $backgroundCommitFailure")
+    Assertions.assertTrue(transferredPreprocessorRanOnEdt.get(), "The background commit must transfer its write action to EDT")
+    Assertions.assertTrue(documentManager.isCommitted(document))
+    Assertions.assertEquals(UPDATED_TEXT, readAction { currentPsiFile(document).text })
+  }
+
+  /**
    * An async commit that a forked timeline requests must start on the main timeline.
    * The commit task reads the last committed text when it is created, and later it reparses the PSI of the main timeline.
    * In a forked timeline, the last committed text is the forked baseline, so it did not match the main PSI.
@@ -1037,6 +1140,270 @@ internal class LightweightDocumentCommitInvariantsTest {
   }
 
   /**
+   * A lightweight commit must keep each stub-based PSI element bound to its own AST node in the forked timeline.
+   * The PSI of a file can find its node through the stubbed spine of the file, by the index of the node.
+   * An insertion before a stubbed node changes the index of that node in the forked spine only.
+   *
+   * ```
+   * the main PSI finds its nodes through the stubbed spine
+   * existing = the PSI of existing()
+   * insert added() before existing()
+   * allowIsolatedCommits(document) {
+   *   commitDocument(document)
+   *   assert existing.node.psi === existing, and existing has the range of existing()
+   * }
+   * assert the main timeline keeps the same binding, also after a real commit
+   * ```
+   */
+  @Test
+  fun `a lightweight commit keeps each stub-based PSI element bound to its node in the forked timeline`() = runVersionedTest {
+    val document = editor.document
+    resetToBaseText(document)
+    val documentManager = PsiDocumentManager.getInstance(project)
+    val existing = readAction {
+      val file = currentPsiFile(document) as PsiFileImpl
+      file.stubbedSpine
+      Assertions.assertTrue(usesSpineRefs(file), "The precondition: the PSI of the file must find its nodes through the stubbed spine")
+      methodAt(file, "existing")
+    }
+
+    withContext(Dispatchers.UiWithModelAccess) {
+      WriteCommandAction.runWriteCommandAction(project) {
+        document.insertString(document.text.indexOf("  void existing"), ADDED_METHOD)
+      }
+      documentManager.allowIsolatedCommits(document) {
+        documentManager.commitDocument(document)
+        val file = currentPsiFile(document)
+        Assertions.assertSame(existing, methodAt(file, "existing"), "The lightweight commit must keep the PSI of existing()")
+        Assertions.assertSame(existing, existing.node.psi, "In the fork, the PSI of existing() must find its own node")
+        Assertions.assertEquals(methodRange(file.text, "existing"), existing.textRange)
+      }
+    }
+
+    readAction {
+      Assertions.assertSame(existing, existing.node.psi)
+      Assertions.assertEquals(methodRange(BASE_TEXT, "existing"), existing.textRange)
+    }
+    writeCommandAction(project, "") {
+      documentManager.commitDocument(document)
+    }
+    readAction {
+      val file = currentPsiFile(document)
+      Assertions.assertSame(existing, methodAt(file, "existing"))
+      Assertions.assertSame(existing, existing.node.psi)
+      Assertions.assertEquals(methodRange(file.text, "existing"), existing.textRange)
+    }
+  }
+
+  /**
+   * A forked timeline that reads the stubbed spine must not change how the PSI of the main timeline finds its nodes.
+   * The timelines share the spine references of a file, but the forked spine has other indices.
+   * In a versioned environment, `PsiFileImpl.getStubbedSpine` reads the spine through the AST.
+   * A stub index query or a new smart pointer can call it.
+   *
+   * ```
+   * the main PSI is bound directly to its nodes
+   * existing = the PSI of existing()
+   * insert added() before existing()
+   * allowIsolatedCommits(document) {
+   *   commitDocument(document)
+   *   psiFile.getStubbedSpine()
+   * }
+   * assert existing.node.psi === existing in the main timeline
+   * a real commit succeeds, and existing is still bound to its node
+   * ```
+   */
+  @Test
+  fun `a forked timeline that reads the stubbed spine keeps the PSI of the main timeline bound to its nodes`() = runVersionedTest {
+    val document = editor.document
+    resetToBaseText(document)
+    val documentManager = PsiDocumentManager.getInstance(project)
+    val existing = readAction {
+      val file = currentPsiFile(document) as PsiFileImpl
+      Assertions.assertFalse(usesSpineRefs(file), "The precondition: the PSI of the file must be bound directly to its nodes")
+      methodAt(file, "existing")
+    }
+
+    withContext(Dispatchers.UiWithModelAccess) {
+      WriteCommandAction.runWriteCommandAction(project) {
+        document.insertString(document.text.indexOf("  void existing"), ADDED_METHOD)
+      }
+      documentManager.allowIsolatedCommits(document) {
+        documentManager.commitDocument(document)
+        assertThrows<IllegalStateException> {
+          (currentPsiFile(document) as PsiFileImpl).stubbedSpine
+        }
+      }
+    }
+
+    readAction {
+      Assertions.assertSame(existing, existing.node.psi, "The forked spine read must not change how the main PSI finds its node")
+      Assertions.assertEquals(methodRange(BASE_TEXT, "existing"), existing.textRange)
+    }
+    writeCommandAction(project, "") {
+      documentManager.commitDocument(document)
+    }
+    readAction {
+      Assertions.assertSame(existing, methodAt(currentPsiFile(document), "existing"))
+      Assertions.assertSame(existing, existing.node.psi)
+    }
+  }
+
+  /**
+   * A main reader that switches the file to spine refs during a fork must not move the binding of the fork.
+   * The main version V reaches the forked version V + 1.
+   * If the fork saw the `SpineRef` of the main timeline, the ref would resolve through the forked spine.
+   * The index of existing() points at added() there.
+   *
+   * ```
+   * the main PSI is bound directly to its nodes
+   * insert added() before existing()
+   * allowIsolatedCommits {
+   *   commitDocument(document)
+   *   other thread: runReadAction { file.getStubbedSpine() }   // switchToSpineRefs at the main version
+   *   assert existing.node.psi === existing
+   * }
+   * ```
+   */
+  @Test
+  fun `a main reader that switches to spine refs during a fork keeps the binding of the fork`() = runVersionedTest {
+    val document = editor.document
+    resetToBaseText(document)
+    val existing = readAction {
+      PsiTreeUtil.findChildrenOfType(currentPsiFile(document), PsiMethod::class.java).single { it.name == "existing" }
+    }
+    val documentManager = PsiDocumentManager.getInstance(project)
+    withContext(Dispatchers.UiWithModelAccess) {
+      WriteCommandAction.runWriteCommandAction(project) {
+        document.insertString(document.text.indexOf("  void existing"), ADDED_METHOD)
+      }
+      documentManager.allowIsolatedCommits(document) {
+        documentManager.commitDocument(document)
+        Assertions.assertSame(existing, existing.node.psi, "The precondition: the fork binds existing() to its node")
+        val file = documentManager.getCachedPsiFile(document) as PsiFileImpl
+        var mainReaderFailure: Throwable? = null
+        val mainReader = Thread {
+          try {
+            ApplicationManager.getApplication().runReadAction { file.stubbedSpine }
+          }
+          catch (e: Throwable) {
+            mainReaderFailure = e
+          }
+        }
+        mainReader.start()
+        mainReader.join(TimeUnit.SECONDS.toMillis(30))
+        Assertions.assertFalse(mainReader.isAlive, "The main reader must finish")
+        Assertions.assertNull(mainReaderFailure, "The main reader must succeed")
+        Assertions.assertSame(existing, existing.node.psi,
+                              "In the fork, existing() must keep its own node after a main reader switched to spine refs")
+      }
+    }
+  }
+
+  /**
+   * An isolated commit must not change how the PSI of the main timeline finds its nodes.
+   * A PSI element that is bound directly to its node has no green stub, so the green stub shows such a change.
+   *
+   * ```
+   * attach the stub tree to the file, so that the main PSI finds its nodes through the stubbed spine
+   * stub = existing.greenStub
+   * insert added() before existing()
+   * allowIsolatedCommits(document) { commitDocument(document) }
+   * assert existing.greenStub === stub in the main timeline
+   * ```
+   */
+  @Test
+  fun `an isolated commit keeps the spine refs and the green stubs of the main timeline`() = runVersionedTest {
+    val document = editor.document
+    resetToBaseText(document)
+    val documentManager = PsiDocumentManager.getInstance(project)
+    val (existing, stub) = readAction {
+      val file = currentPsiFile(document) as PsiFileImpl
+      file.calcStubTree()
+      Assertions.assertTrue(usesSpineRefs(file), "The precondition: the PSI of the file must find its nodes through the stubbed spine")
+      val existing = methodAt(file, "existing") as StubBasedPsiElementBase<*>
+      existing to existing.greenStub
+    }
+    Assertions.assertNotNull(stub, "The precondition: existing() must have a green stub")
+
+    withContext(Dispatchers.UiWithModelAccess) {
+      WriteCommandAction.runWriteCommandAction(project) {
+        document.insertString(document.text.indexOf("  void existing"), ADDED_METHOD)
+      }
+      documentManager.allowIsolatedCommits(document) {
+        documentManager.commitDocument(document)
+        Assertions.assertSame(existing, existing.node.psi, "In the fork, the PSI of existing() must find its own node")
+      }
+    }
+
+    readAction {
+      Assertions.assertTrue(usesSpineRefs(currentPsiFile(document) as PsiFileImpl))
+      Assertions.assertSame(stub, existing.greenStub, "The isolated commit must keep the green stub of the main PSI")
+      Assertions.assertSame(existing, existing.node.psi)
+      Assertions.assertEquals(methodRange(BASE_TEXT, "existing"), existing.textRange)
+    }
+  }
+
+  /**
+   * The GC can collect the AST of a file while a client holds the PSI of the file.
+   * An isolated commit must then bind this PSI to the same AST that the forked file uses.
+   *
+   * ```
+   * the main PSI finds its nodes through the stubbed spine
+   * existing = the PSI of existing()
+   * insert added() before existing()
+   * collect the AST of the file
+   * allowIsolatedCommits(document) {
+   *   commitDocument(document)
+   *   assert existing is the PSI of existing() in the forked file, and its node is in the tree of this file
+   * }
+   * assert existing is bound to its node in the main timeline
+   * ```
+   */
+  @Test
+  fun `an isolated commit binds the live PSI after the GC collects the AST`() = runVersionedTest(timeout = 90.seconds) {
+    val document = editor.document
+    resetToBaseText(document)
+    val documentManager = PsiDocumentManager.getInstance(project)
+    val file = readAction { currentPsiFile(document) as PsiFileImpl }
+    val existing = readAction {
+      file.stubbedSpine
+      Assertions.assertTrue(usesSpineRefs(file), "The precondition: the PSI of the file must find its nodes through the stubbed spine")
+      methodAt(file, "existing")
+    }
+    withContext(Dispatchers.UiWithModelAccess) {
+      WriteCommandAction.runWriteCommandAction(project) {
+        document.insertString(document.text.indexOf("  void existing"), ADDED_METHOD)
+      }
+    }
+    trackAst(file).ensureCollected()
+
+    withContext(Dispatchers.UiWithModelAccess) {
+      Assertions.assertFalse(file.isContentsLoaded, "The precondition: the file must have no AST")
+      documentManager.allowIsolatedCommits(document) {
+        documentManager.commitDocument(document)
+        val forkedFile = currentPsiFile(document) as PsiFileImpl
+        Assertions.assertSame(existing, methodAt(forkedFile, "existing"), "The isolated commit must keep the PSI of existing()")
+        Assertions.assertSame(existing, existing.node.psi, "In the fork, the PSI of existing() must find its own node")
+        Assertions.assertTrue(containsNode(forkedFile.treeElement!!, existing.node), "The node must be in the tree of the forked file")
+        Assertions.assertEquals(methodRange(forkedFile.text, "existing"), existing.textRange)
+      }
+    }
+
+    readAction {
+      Assertions.assertSame(existing, methodAt(file, "existing"))
+      Assertions.assertSame(existing, existing.node.psi)
+      Assertions.assertEquals(methodRange(BASE_TEXT, "existing"), existing.textRange)
+    }
+  }
+
+  /**
+   * Returns a watcher of the AST of [file].
+   * This function does not suspend, so no coroutine frame keeps the AST after it returns.
+   */
+  private fun trackAst(file: PsiFileImpl): GCWatcher = runReadActionBlocking { GCWatcher.tracking(file.node) }
+
+  /**
    * `commitAllDocuments` must fail in a forked timeline.
    * A forked timeline commits one document, and the queue of the uncommitted documents belongs to the main timeline.
    *
@@ -1068,6 +1435,178 @@ internal class LightweightDocumentCommitInvariantsTest {
     }
     Assertions.assertFalse(documentManager.isCommitted(document), "The failed call must not publish the document")
     Assertions.assertEquals(BASE_TEXT, readAction { currentPsiFile(document).text })
+  }
+
+  /**
+   * Returns the method whose name is [name] in [file]. The lookup goes up from the name leaf.
+   * It does not read the name of a method, because a stale spine reference can give a wrong name.
+   */
+  private fun methodAt(file: PsiFile, name: String): PsiMethod {
+    val offset = file.text.indexOf("void $name(")
+    require(offset >= 0) { "No method '$name' in: ${file.text}" }
+    val leaf = file.findElementAt(offset + "void ".length)
+    return PsiTreeUtil.getParentOfType(leaf, PsiMethod::class.java) ?: error("No method at the offset $offset")
+  }
+
+  /**
+   * Returns the range of the method [name] in [text], from `void` to the closing brace.
+   */
+  private fun methodRange(text: String, name: String): TextRange {
+    val start = text.indexOf("void $name(")
+    require(start >= 0) { "No method '$name' in: $text" }
+    return TextRange(start, text.indexOf('}', start) + 1)
+  }
+
+  /**
+   * Returns whether the stub-based PSI of [file] finds its AST nodes through the stubbed spine.
+   */
+  private fun usesSpineRefs(file: PsiFileImpl): Boolean {
+    val getTrees = PsiFileImpl::class.java.getDeclaredMethod("getTrees")
+    getTrees.isAccessible = true
+    val trees = getTrees.invoke(file)
+    val useSpineRefs = trees.javaClass.getDeclaredMethod("useSpineRefs")
+    useSpineRefs.isAccessible = true
+    return useSpineRefs.invoke(trees) as Boolean
+  }
+
+  /**
+   * A fork that creates stub-based PSI for a shared AST node must not break the PSI of this node on the main timeline.
+   * The main timeline does not have to get the PSI instance of the fork.
+   */
+  @Test
+  fun `a shared node has usable PSI on the main timeline after a fork creates stub-based PSI for it`() = runVersionedTest {
+    val document = editor.document
+    resetToBaseText(document)
+    val paramListNode = addSecondMethodAndGetItsParameterListNode(document)
+    Assertions.assertNull(readAction { cachedPsi(paramListNode) }, "The precondition: the node must have no PSI before the fork")
+
+    val documentManager = PsiDocumentManager.getInstance(project)
+    withContext(Dispatchers.UiWithModelAccess) {
+      WriteCommandAction.runWriteCommandAction(project) {
+        document.insertString(document.text.indexOf("void existing() {") + "void existing() {".length, " int x; ")
+      }
+      documentManager.allowIsolatedCommits(document) {
+        documentManager.commitDocument(document)
+        val forkedFile = currentPsiFile(document) as PsiFileImpl
+        Assertions.assertTrue(containsNode(forkedFile.treeElement!!, paramListNode), "The precondition: the fork must share the node")
+        Assertions.assertTrue(paramListNode.psi.isValid)
+      }
+    }
+
+    val result = readAction {
+      runCatching {
+        val psi = paramListNode.psi
+        psi.isValid && psi.node === paramListNode
+      }
+    }
+    Assertions.assertTrue(result.getOrNull() == true,
+                          "The main timeline must get usable PSI for the shared node: ${result.exceptionOrNull()?.stackTraceToString()}")
+  }
+
+  /**
+   * A frozen reader at an older version must get usable PSI for a node after a newer version created PSI for that node.
+   */
+  @Test
+  fun `a frozen reader can use PSI that a newer version created`() = runVersionedTest {
+    val document = editor.document
+    resetToBaseText(document)
+    val paramListNode = addSecondMethodAndGetItsParameterListNode(document)
+    Assertions.assertNull(readAction { cachedPsi(paramListNode) }, "The precondition: the node must have no PSI")
+
+    val frozen = CountDownLatch(1)
+    val created = CountDownLatch(1)
+    var frozenResult: Result<Boolean>? = null
+    val reader = Thread {
+      frozenResult = runCatching {
+        PsiVersioningService.freezePsiVersion {
+          frozen.countDown()
+          check(created.await(30, TimeUnit.SECONDS)) { "The main thread did not create the PSI" }
+          paramListNode.psi.isValid
+        }
+      }
+    }
+    reader.start()
+    Assertions.assertTrue(frozen.await(30, TimeUnit.SECONDS))
+
+    writeCommandAction(project, "") { }  // moves the published version on
+    readAction { paramListNode.psi }
+    created.countDown()
+    reader.join(TimeUnit.SECONDS.toMillis(30))
+
+    Assertions.assertTrue(frozenResult?.getOrNull() == true,
+                          "The frozen reader must use the cached PSI: ${frozenResult?.exceptionOrNull()?.stackTraceToString()}")
+  }
+
+  /**
+   * An isolated commit must not instantiate PSI for stubbed nodes that have no cached PSI on the main timeline.
+   */
+  @Test
+  fun `an isolated commit creates no PSI for the stubbed nodes of the main timeline`() = runVersionedTest {
+    val document = editor.document
+    resetToBaseText(document)
+    val paramListNode = addSecondMethodAndGetItsParameterListNode(document)
+    try {
+      val before = readAction { stubbedNodesWithPsi(document) }
+      Assertions.assertTrue(before.first < before.second, "The precondition: some stubbed nodes must have no PSI: $before")
+
+      val documentManager = PsiDocumentManager.getInstance(project)
+      withContext(Dispatchers.UiWithModelAccess) {
+        WriteCommandAction.runWriteCommandAction(project) {
+          document.insertString(document.text.indexOf("void existing() {") + "void existing() {".length, " ")
+        }
+        documentManager.allowIsolatedCommits(document) {
+          documentManager.commitDocument(document)
+        }
+      }
+
+      val after = readAction { stubbedNodesWithPsi(document) }
+      Assertions.assertEquals(before, after, "An isolated commit must not create PSI on the main timeline (nodes with PSI, all nodes)")
+    }
+    finally {
+      Reference.reachabilityFence(paramListNode)
+    }
+  }
+
+  /**
+   * Inserts `second(int p)` on the main timeline and returns its parameter list node.
+   * The commit events create the PSI of the method, but not the PSI of its parameter list.
+   */
+  private suspend fun addSecondMethodAndGetItsParameterListNode(document: Document): ASTNode {
+    writeCommandAction(project, "") {
+      document.insertString(document.text.lastIndexOf('}'), SECOND_METHOD)
+      PsiDocumentManager.getInstance(project).commitDocument(document)
+    }
+    return readAction {
+      val fileElement = (currentPsiFile(document) as PsiFileImpl).treeElement ?: error("The file must have an AST")
+      val classNode = TreeUtil.findChildBackward(fileElement, JavaElementType.CLASS) ?: error("No class")
+      val second = classNode.getChildren(null).last { it.elementType == JavaElementType.METHOD }
+      second.findChildByType(JavaElementType.PARAMETER_LIST) ?: error("No parameter list")
+    }
+  }
+
+  /**
+   * Returns the count of stubbed nodes with cached PSI and the total count of stubbed nodes, without the file node.
+   */
+  private fun stubbedNodesWithPsi(document: Document): Pair<Int, Int> {
+    val fileElement = (currentPsiFile(document) as PsiFileImpl).treeElement ?: error("The file must have an AST")
+    val nodes = fileElement.stubbedSpine.spineNodes
+    return nodes.drop(1).count { cachedPsi(it) != null } to nodes.size - 1
+  }
+
+  private fun cachedPsi(node: ASTNode): Any? {
+    val method = CompositeElement::class.java.getDeclaredMethod("getCachedPsi")
+    method.isAccessible = true
+    return method.invoke(node)
+  }
+
+  private fun containsNode(root: ASTNode, target: ASTNode): Boolean {
+    if (root === target) return true
+    var child = root.firstChildNode
+    while (child != null) {
+      if (containsNode(child, target)) return true
+      child = child.treeNext
+    }
+    return false
   }
 
   /**
@@ -1401,13 +1940,6 @@ internal class LightweightDocumentCommitInvariantsTest {
       PsiTestUtil.checkFileStructure(psiFile)
       Assertions.assertEquals(BASE_TEXT, psiFile.text)
     }
-  }
-
-  private fun methodAt(file: PsiFile, name: String): PsiMethod {
-    val offset = file.text.indexOf("void $name(")
-    require(offset >= 0) { "No method '$name' in: ${file.text}" }
-    val leaf = file.findElementAt(offset + "void ".length)
-    return PsiTreeUtil.getParentOfType(leaf, PsiMethod::class.java) ?: error("No method at the offset $offset")
   }
 
   private fun currentPsiFile(document: Document): PsiFile {

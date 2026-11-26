@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.psi.impl.source;
 
+import com.intellij.extapi.psi.StubBasedPsiElementBase;
 import com.intellij.ide.util.PsiNavigationSupport;
 import com.intellij.lang.ASTFactory;
 import com.intellij.lang.ASTNode;
@@ -431,6 +432,8 @@ public abstract class PsiFileImpl extends ElementBase implements PsiFileEx, PsiF
       ast -> {
         AstSpine astSpine = ast.getStubbedSpine();
         if (!getTrees().useSpineRefs()) {
+          // check before the lock, so that a forked timeline does not wait for a commit of the main timeline
+          FileTrees.assertSpineRefsAllowed();
           try (AccessToken ignored = myPsiLock.lock()) {
             updateTrees(getTrees().switchToSpineRefs(FileTrees.getAllSpinePsi(astSpine)));
           }
@@ -538,11 +541,21 @@ public abstract class PsiFileImpl extends ElementBase implements PsiFileEx, PsiF
       tree.clearCaches();
     }
 
-    try (AccessToken ignored = myPsiLock.lock()) {
-      if (getTrees().useSpineRefs()) {
-        LOG.error("Somebody has requested stubbed spine during PSI operations; not only is this expensive, but will also cause stub PSI invalidation");
+    FileTrees trees = getTrees();
+    if (InternalPsiVersioning.isInForkedTimeline()) {
+      if (trees.derefStub() != null) {
+        throw new IllegalStateException("In forked timeline, a file should not have a stub tree");
       }
-      updateTrees(getTrees().clearStub("subtreeChanged"));
+      if (trees.useSpineRefs()) {
+        throw new IllegalStateException("In forked timeline, spine refs should be already cleared");
+      }
+    } else {
+      try (AccessToken ignored = myPsiLock.lock()) {
+        if (getTrees().useSpineRefs()) {
+          LOG.error("Somebody has requested stubbed spine during PSI operations; not only is this expensive, but will also cause stub PSI invalidation");
+        }
+        updateTrees(getTrees().clearStub("subtreeChanged"));
+      }
     }
     clearCaches();
     getViewProvider().rootChanged(this);
@@ -1346,6 +1359,11 @@ public abstract class PsiFileImpl extends ElementBase implements PsiFileEx, PsiF
 
   public final void beforeAstChange() {
     checkWritable();
+    if (InternalPsiVersioning.isInForkedTimeline()) {
+      if (getTrees().useSpineRefs()) {
+        throw new IllegalStateException("It is not allowed to switching to strong refs inside isolated commit");
+      }
+    }
     try (AccessToken ignored = myPsiLock.lock()) {
       FileTrees trees = getTrees();
       FileTrees updated = trees.switchToStrongRefs();
@@ -1353,6 +1371,56 @@ public abstract class PsiFileImpl extends ElementBase implements PsiFileEx, PsiF
         updateTrees(updated);
       }
     }
+  }
+
+  /**
+   * Finds the AST node of each cached stubbed PSI element of this file.
+   * Then computes the trees of this file without the stub and without spine refs.
+   * An isolated commit calls this on the main timeline before it enters the forked timeline.
+   * This method does not change the refs of the PSI on the main timeline.
+   * It loads the AST if the GC collected the AST while the cached PSI is alive.
+   * <p>
+   * The returned action writes the trees and the AST refs of the cached stubbed PSI elements at the forked version.
+   * A reader of the main timeline can later switch this file to spine refs at the main version.
+   * The forked version reaches the main version, so without its own values the fork would see these spine refs.
+   *
+   * @return an action that sets the computed trees and the AST refs in the forked timeline
+   */
+  @ApiStatus.Internal
+  public final @NotNull Runnable prepareForIsolatedCommit() {
+    if (InternalPsiVersioning.isInForkedTimeline()) {
+      throw new IllegalStateException("This function is not allowed in isolated timeline");
+    }
+    FileTrees trees = getTrees();
+    FileElement ast = trees.derefTreeElement();
+    if (ast == null && trees.hasCachedPsi()) {
+      // the load binds the cached PSI to the new nodes and replaces the trees
+      ast = calcTreeElement();
+      trees = getTrees();
+    }
+    FileTrees isolatedTrees = trees.withoutStubAndSpineRefs();
+    List<StubBasedPsiElementBase<?>> boundPsi = new ArrayList<>();
+    List<ASTNode> boundNodes = new ArrayList<>();
+    if (ast != null) {
+      AstSpine spine = ast.getStubbedSpine();
+      List<CompositeElement> spineNodes = spine.getSpineNodes();
+      for (int i = 1; i < spine.getStubCount(); i++) {
+        PsiElement psi = spine.getCachedStubPsi(i);
+        if (psi instanceof StubBasedPsiElementBase<?>) {
+          boundPsi.add((StubBasedPsiElementBase<?>)psi);
+          boundNodes.add(spineNodes.get(i));
+        }
+      }
+    }
+    return () -> {
+      if (!InternalPsiVersioning.isInForkedTimeline()) {
+        throw new IllegalStateException("This function is allowed only in isolated timeline");
+      }
+      for (int i = 0; i < boundPsi.size(); i++) {
+        boundPsi.get(i).setSubstrateRef(SubstrateRef.createAstRef(boundNodes.get(i)));
+      }
+      updateTrees(isolatedTrees);
+    };
   }
 
   private void checkWritable() {

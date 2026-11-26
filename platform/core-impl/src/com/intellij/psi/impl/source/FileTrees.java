@@ -169,7 +169,8 @@ final class FileTrees {
     }
   }
 
-  private boolean hasCachedPsi() {
+  /** Returns {@code true} if a PSI element that {@link #myRefToPsi} tracks is still reachable. */
+  boolean hasCachedPsi() {
     Reference<StubBasedPsiElementBase<?>>[] refToPsi = myRefToPsi;
     if (refToPsi != null) {
       for (Reference<StubBasedPsiElementBase<?>> t : refToPsi) {
@@ -192,6 +193,7 @@ final class FileTrees {
    * stubs or AST.
    */
   @NotNull FileTrees switchToSpineRefs(@NotNull List<PsiElement> spine) {
+    assertSpineRefsAllowed();
     Reference<StubBasedPsiElementBase<?>>[] refToPsi = myRefToPsi;
     if (refToPsi == null) {
       //noinspection unchecked
@@ -220,6 +222,16 @@ final class FileTrees {
   }
 
   /**
+   * A forked timeline must keep PSI bound to the AST.
+   * Spine refs bind PSI to stubs, and the main timeline shares these PSI objects.
+   */
+  static void assertSpineRefsAllowed() {
+    if (InternalPsiVersioning.isInForkedTimeline()) {
+      throw new IllegalStateException("It is not allowed to switch to spine refs inside isolated commit");
+    }
+  }
+
+  /**
    * Detaches the stub tree and invalidates all spine-tracked PSI.
    * Called when the file's AST is about to be mutated (e.g. after a reparse), so stale stubs
    * must not be reachable.
@@ -240,6 +252,19 @@ final class FileTrees {
       }));
     }
 
+    return new FileTrees(myFile, null, NO_STUB_STAMP, myTreeElementPointer, null);
+  }
+
+  /**
+   * Detaches the stub tree and the spine refs, but does not invalidate them, because the main timeline can still use them.
+   * This method does not change the PSI.
+   * The caller must bind the cached PSI to the AST in the forked timeline.
+   *
+   * @return a new {@code FileTrees} with no stubs and no spine refs, or {@code this} if it has none
+   * @see PsiFileImpl#prepareForIsolatedCommit()
+   */
+  @NotNull FileTrees withoutStubAndSpineRefs() {
+    if (myStub == null && myRefToPsi == null) return this;
     return new FileTrees(myFile, null, NO_STUB_STAMP, myTreeElementPointer, null);
   }
 
@@ -313,6 +338,10 @@ final class FileTrees {
     List<PsiElement> srcSpine = stubList == null || nodeList == null
                                 ? null
                                 : getAllSpinePsi(takePsiFromStubs ? stubTree.getSpine() : astRoot.getStubbedSpine());
+    if (srcSpine != null) {
+      // check before the try block, so that the failure is not reported as a stub-PSI mismatch
+      assertSpineRefsAllowed();
+    }
 
     try {
       return DebugUtil.performPsiModification("reconcilePsi", () -> {

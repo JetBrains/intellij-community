@@ -12,6 +12,8 @@ import com.intellij.openapi.editor.impl.FrozenDocument
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.UserDataHolderEx
+import com.intellij.psi.PsiDocumentManager
+import com.intellij.psi.impl.source.PsiFileImpl
 import com.intellij.psi.impl.source.tree.mvcc.InternalPsiVersioning
 import com.intellij.psi.impl.source.tree.mvcc.InternalPsiVersioning.isInForkedTimeline
 import com.intellij.psi.impl.source.tree.mvcc.PsiVersionCleanable
@@ -375,10 +377,13 @@ internal class DocumentUncommittedStateManager(private val project: Project) : P
       LOG.error("Commits are not permitted in `freezePsiVersion`")
       return action.get()
     }
+    // The caller holds no lock. A frozen version lets the preparation read one consistent version of the PSI.
+    val psiSetters = PsiVersioningService.freezePsiVersion { preparePsiFilesForIsolatedCommit(actualDocument) }
     val timeline = initPreacquiredTimeline(actualDocument)
     try {
       return PsiVersioningService.executeWithTimeline(timeline.version) {
         try {
+          psiSetters.forEach { it.run() }
           action.get()
         } finally {
           // we need to check for side effects here because in this block we still have a forked timeline
@@ -390,6 +395,25 @@ internal class DocumentUncommittedStateManager(private val project: Project) : P
       // Normally, the number of holders in `timeline` is now `1` -- the timeline is going to be reused between versions.
       timeline.release()
     }
+  }
+
+  /**
+   * Finds the AST nodes of the stubbed PSI of each cached file of [document], and does not change this PSI on the main timeline.
+   * It is not allowed to have stubs alive in a PSI tree in an isolated timeline.
+   *
+   * @return the actions that set the trees without stubs and without spine refs, and the AST refs, in the isolated timeline.
+   */
+  private fun preparePsiFilesForIsolatedCommit(document: Document): List<Runnable> {
+    val documentManager = PsiDocumentManager.getInstance(project) as? PsiDocumentManagerEx ?: return emptyList()
+    val setters = ArrayList<Runnable>()
+    for (viewProvider in documentManager.getCachedViewProviders(document)) {
+      for (file in viewProvider.allFiles) {
+        if (file is PsiFileImpl && file.isValid) {
+          setters.add(file.prepareForIsolatedCommit())
+        }
+      }
+    }
+    return setters
   }
 
   /**
