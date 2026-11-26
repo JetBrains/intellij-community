@@ -4,6 +4,7 @@ package org.jetbrains.yaml.schema;
 import com.intellij.codeInspection.LocalInspectionTool;
 import com.intellij.codeInspection.LocalInspectionToolSession;
 import com.intellij.codeInspection.ProblemsHolder;
+import com.intellij.openapi.project.DumbAware;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiElementVisitor;
@@ -16,7 +17,7 @@ import org.jetbrains.yaml.psi.YAMLFile;
 
 import java.util.Collection;
 
-public abstract class YamlJsonSchemaInspectionBase extends LocalInspectionTool {
+public abstract class YamlJsonSchemaInspectionBase extends LocalInspectionTool implements DumbAware {
   @Override
   public @NotNull PsiElementVisitor buildVisitor(@NotNull ProblemsHolder holder,
                                                  boolean isOnTheFly,

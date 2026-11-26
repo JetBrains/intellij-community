@@ -12,6 +12,7 @@ import com.intellij.codeInsight.completion.InsertionContext
 import com.intellij.codeInsight.lookup.LookupElement
 import com.intellij.codeInsight.lookup.LookupElementBuilder
 import com.intellij.icons.AllIcons.FileTypes.JsonSchema
+import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.util.TextRange
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.patterns.PatternCondition
@@ -70,7 +71,7 @@ class JsonSchemaIdReference(element: PsiElement,
   }
 }
 
-class YAMLJsonSchemaInCommentCompletionContributor : CompletionContributor() {
+class YAMLJsonSchemaInCommentCompletionContributor : CompletionContributor(), DumbAware {
   init {
     extend(CompletionType.BASIC, PlatformPatterns.psiComment().with(TopDocumentComment),
            object : CompletionProvider<CompletionParameters?>() {
