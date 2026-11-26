@@ -4,25 +4,17 @@ package git4idea.repo
 import com.intellij.dvcs.repo.Repository.State
 import com.intellij.openapi.util.SystemInfo
 import com.intellij.openapi.util.registry.Registry
-import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.testFramework.junit5.RegistryKey
 import com.intellij.testFramework.junit5.TestApplication
 import git4idea.GitLocalBranch
-import git4idea.GitUtil
 import git4idea.branch.GitBranchUtil
-import git4idea.config.GitExecutableManager
-import git4idea.config.GitVersionSpecialty
 import git4idea.test.GitPlatformTestContext
 import git4idea.test.GitScenarios.conflict
 import git4idea.test.addCommit
 import git4idea.test.git
-import git4idea.test.gitInit
 import git4idea.test.gitPlatformContextFixture
 import git4idea.test.last
 import git4idea.test.makeCommit
-import git4idea.test.registerRepo
-import git4idea.test.setupDefaultUsername
-import git4idea.test.setupLocalIgnore
 import git4idea.test.tac
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Assumptions.assumeFalse
@@ -30,7 +22,6 @@ import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.io.File
-import java.nio.file.Files
 
 /**
  * [GitRepositoryReaderTest] reads information from the pre-created .git directory from a real project.
@@ -52,30 +43,6 @@ abstract class GitRepositoryReaderNewTest(private val usingReftable: Boolean) {
       repo = initRepositoryWithRefFormat(usingReftable)
       cd(projectPath)
     }
-  }
-
-  private fun GitPlatformTestContext.initRepositoryWithRefFormat(usingReftable: Boolean): GitRepository {
-    Files.createDirectories(projectNioRoot)
-    cd(projectNioRoot)
-
-    val version = GitExecutableManager.getInstance().tryGetVersion(project)
-    val supportsReftable = version != null && GitVersionSpecialty.INIT_SUPPORTS_REFTABLE_FORMAT.existsIn(version)
-
-    when {
-      usingReftable -> {
-        assumeTrue(supportsReftable, "Unsupported git version: $version")
-        gitInit(project, "--ref-format=reftable")
-      }
-      supportsReftable -> gitInit(project, "--ref-format=files")
-      else -> gitInit(project)
-    }
-    setupDefaultUsername()
-    setupLocalIgnore(projectNioRoot)
-
-    checkNotNull(VirtualFileManager.getInstance().refreshAndFindFileByNioPath(projectNioRoot.resolve(GitUtil.DOT_GIT))) {
-      "${GitUtil.DOT_GIT} was not created in $projectPath"
-    }
-    return registerRepo(project, projectNioRoot)
   }
 
   // IDEA-152632
