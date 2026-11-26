@@ -53,7 +53,7 @@ public final class PythonRegexpInjector implements MultiHostInjector {
   private static final String FLAGS = "flags";
 
   private static final String PYDANTIC_FIELD = "pydantic.fields.Field";
-  private static final String PYDANTIC_PATTERN = "pattern";
+  private static final String PATTERN = "pattern";
 
   private final List<RegexpMethodDescriptor> myDescriptors = new ArrayList<>();
 
@@ -84,13 +84,17 @@ public final class PythonRegexpInjector implements MultiHostInjector {
       PyInjectionUtil.registerStringLiteralInjection(context, registrar, PythonMrabRegexpLanguage.INSTANCE);
       return;
     }
-    final PyArgumentList argumentList = PyUtil.as(context.getParent(), PyArgumentList.class);
+    var isPatternKeyword = context.getParent() instanceof PyKeywordArgument keywordArgument &&
+                           PATTERN.equals(keywordArgument.getKeyword());
+    var argument = isPatternKeyword ? context.getParent() : context;
+    final PyArgumentList argumentList = PyUtil.as(argument.getParent(), PyArgumentList.class);
     if (argumentList != null && PyInjectionUtil.getLargestStringLiteral(context) == context) {
       final PyCallExpression call = PsiTreeUtil.getParentOfType(context, PyCallExpression.class);
       if (call != null && resolvePossibleRegexpCall(call) instanceof PyFunction function) {
         final RegexpModule module = findRegexpModule(function);
         final RegexpMethodDescriptor methodDescriptor = module != null ? findRegexpMethodDescriptor(function) : null;
-        if (methodDescriptor != null && methodDescriptor.argIndex == ArrayUtil.indexOf(argumentList.getArguments(), context)) {
+        if (methodDescriptor != null &&
+            (isPatternKeyword || methodDescriptor.argIndex == ArrayUtil.indexOf(argumentList.getArguments(), context))) {
           injectRegexpLanguage(registrar, context, module, isVerbose(call, function));
         }
       }
@@ -102,7 +106,7 @@ public final class PythonRegexpInjector implements MultiHostInjector {
    */
   private static boolean isPydanticFieldPattern(@NotNull PsiElement context) {
     if (!(context.getParent() instanceof PyKeywordArgument keywordArgument) ||
-        !PYDANTIC_PATTERN.equals(keywordArgument.getKeyword()) ||
+        !PATTERN.equals(keywordArgument.getKeyword()) ||
         PyInjectionUtil.getLargestStringLiteral(context) != context ||
         !(keywordArgument.getParent() instanceof PyArgumentList argumentList) ||
         !(argumentList.getParent() instanceof PyCallExpression call) ||

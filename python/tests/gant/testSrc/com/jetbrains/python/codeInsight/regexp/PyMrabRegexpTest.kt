@@ -37,6 +37,18 @@ class PyMrabRegexpTest : PyCodeInsightTestCase() {
   )
 
   @Test
+  @TestFor(issues = ["PY-81301"])
+  fun `the keyword pattern of a regex function is a regexp`() = test(
+    """
+    import regex
+
+    regex.compile(pattern=r"a)")
+    #                        └ ERROR Unmatched closing ')'
+    """,
+    *regexPackage,
+  )
+
+  @Test
   @TestCaseOptions(languageLevel = LanguageLevel.PYTHON310)
   fun `regex has possessive quantifiers and atomic groups before Python 3_11`() = test(
     """
