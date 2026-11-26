@@ -26,6 +26,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 
 public final class JsonSchemaCatalogManager {
   static final String DEFAULT_CATALOG = "http://schemastore.org/api/json/catalog.json";
@@ -38,8 +40,8 @@ public final class JsonSchemaCatalogManager {
   );
 
   private final @NotNull Project myProject;
-  private @Nullable VirtualFile myCatalog = null;
-  private final @NotNull ConcurrentMap<VirtualFile, String> myResolvedMappings = ConcurrentCollectionFactory.createConcurrentSoftMap();
+  private final @NotNull Supplier<? extends @Nullable VirtualFile> myCatalogLoader;
+  private final @NotNull AtomicReference<CatalogState> myState = new AtomicReference<>(CatalogState.unloaded(0));
   private static final String EMPTY = "$_$_WS_EMPTY_$_$";
   private VirtualFile myTestSchemaStoreFile;
 
@@ -47,14 +49,20 @@ public final class JsonSchemaCatalogManager {
 
   public JsonSchemaCatalogManager(@NotNull Project project) {
     myProject = project;
+    myCatalogLoader = this::loadCatalog;
+  }
+
+  @TestOnly
+  public JsonSchemaCatalogManager(@NotNull Project project, @NotNull Supplier<? extends @Nullable VirtualFile> catalogLoader) {
+    myProject = project;
+    myCatalogLoader = catalogLoader;
   }
 
   public void startUpdates(@NotNull Disposable parentDisposable) {
     JsonSchemaCatalogProjectConfiguration.getInstance(myProject).addChangeHandler(() -> {
-      update();
+      invalidate();
       JsonSchemaService.Impl.get(myProject).reset();
     }, parentDisposable);
-    update();
   }
 
   @ApiStatus.Internal
@@ -67,18 +75,37 @@ public final class JsonSchemaCatalogManager {
     }
   }
 
+  @ApiStatus.Internal
+  public void invalidate() {
+    myState.updateAndGet(current -> CatalogState.unloaded(current.epoch + 1));
+  }
+
+  private @NotNull CatalogState getOrLoadState() {
+    CatalogState current = myState.get();
+    if (current.loaded) {
+      return current;
+    }
+    VirtualFile catalog = myCatalogLoader.get();
+    CatalogState next = CatalogState.loaded(current.epoch, catalog);
+    return myState.compareAndSet(current, next) ? next : myState.get();
+  }
+
   private void update() {
-    myResolvedMappings.clear();
+    long epoch = myState.get().epoch;
+    VirtualFile catalog = myCatalogLoader.get();
+    myState.updateAndGet(current -> current.epoch == epoch ? CatalogState.loaded(epoch, catalog) : current);
+  }
+
+  private @Nullable VirtualFile loadCatalog() {
     Application application = ApplicationManager.getApplication();
     if (application != null && application.isUnitTestMode()) {
-      myCatalog = myTestSchemaStoreFile;
-      return;
+      return myTestSchemaStoreFile;
     }
     // ignore schema catalog when remote activity is disabled (when we're in tests, or it is off in settings)
     // non-blocking: returns the cached catalog file if present, otherwise schedules a download and returns null;
     // the batched download consumer in JsonSchemaVfsListener calls updateIfDownloaded once per batch.
-    myCatalog = !JsonFileResolver.isRemoteEnabled(myProject) ? null :
-                JsonSchemaRemoteContentService.getInstance(myProject).getCachedFile(DEFAULT_CATALOG_HTTPS);
+    return !JsonFileResolver.isRemoteEnabled(myProject) ? null :
+           JsonSchemaRemoteContentService.getInstance(myProject).getCachedFile(DEFAULT_CATALOG_HTTPS);
   }
 
   @TestOnly
@@ -92,8 +119,13 @@ public final class JsonSchemaCatalogManager {
   }
 
   @TestOnly
+  public boolean isCatalogLoaded() {
+    return myState.get().loaded;
+  }
+
+  @TestOnly
   public @Nullable VirtualFile getSchemaFileForFile(@NotNull VirtualFile file) {
-    String schemaUrl = getResolvedSchemaUrl(file);
+    String schemaUrl = isCatalogUsableFor(file) ? getResolvedSchemaUrl(file, getOrLoadState()) : null;
     if (schemaUrl == null || isIgnoredAsHavingTooManyVariants(schemaUrl)) {
       return null;
     }
@@ -102,29 +134,30 @@ public final class JsonSchemaCatalogManager {
 
   @ApiStatus.Internal
   public @Nullable JsonSchemaCatalogEntry getSchemaCatalogEntryForFile(@NotNull VirtualFile file) {
-    String schemaUrl = getResolvedSchemaUrl(file);
-    if (schemaUrl == null || isIgnoredAsHavingTooManyVariants(schemaUrl) || myCatalog == null) {
+    if (!isCatalogUsableFor(file)) {
       return null;
     }
-    return resolveSchemaEntry(file, myCatalog, myProject, schemaUrl);
+    CatalogState state = getOrLoadState();
+    String schemaUrl = getResolvedSchemaUrl(file, state);
+    if (schemaUrl == null || isIgnoredAsHavingTooManyVariants(schemaUrl) || state.catalog == null) {
+      return null;
+    }
+    return resolveSchemaEntry(file, state.catalog, myProject, schemaUrl);
   }
 
-  private @Nullable String getResolvedSchemaUrl(@NotNull VirtualFile file) {
-    if (!JsonSchemaCatalogProjectConfiguration.getInstance(myProject).isCatalogEnabled()) {
-      return null;
-    }
+  private boolean isCatalogUsableFor(@NotNull VirtualFile file) {
+    return JsonSchemaCatalogProjectConfiguration.getInstance(myProject).isCatalogEnabled() &&
+           JsonSchemaCatalogExclusion.EP_NAME.findFirstSafe(exclusion -> exclusion.isExcluded(file)) == null;
+  }
 
-    if (JsonSchemaCatalogExclusion.EP_NAME.findFirstSafe(exclusion -> exclusion.isExcluded(file)) != null) {
-      return null;
-    }
-
-    String schemaUrl = myResolvedMappings.get(file);
+  private @Nullable String getResolvedSchemaUrl(@NotNull VirtualFile file, @NotNull CatalogState state) {
+    String schemaUrl = state.resolvedMappings.get(file);
     if (EMPTY.equals(schemaUrl)) {
       return null;
     }
-    if (schemaUrl == null && myCatalog != null) {
-      schemaUrl = resolveSchemaFile(file, myCatalog, myProject);
-      myResolvedMappings.put(file, StringUtil.notNullize(schemaUrl, EMPTY));
+    if (schemaUrl == null && state.catalog != null) {
+      schemaUrl = resolveSchemaFile(file, state.catalog, myProject);
+      state.resolvedMappings.put(file, StringUtil.notNullize(schemaUrl, EMPTY));
     }
     return schemaUrl;
   }
@@ -134,8 +167,9 @@ public final class JsonSchemaCatalogManager {
   }
 
   public List<JsonSchemaCatalogEntry> getAllCatalogEntries() {
-    if (myCatalog != null) {
-      final List<JsonSchemaCatalogEntry> catalog = JsonCachedValues.getSchemaCatalog(myCatalog, myProject);
+    VirtualFile catalogFile = getOrLoadState().catalog;
+    if (catalogFile != null) {
+      final List<JsonSchemaCatalogEntry> catalog = JsonCachedValues.getSchemaCatalog(catalogFile, myProject);
       return catalog == null ? ContainerUtil.emptyList() : catalog;
     }
     return ContainerUtil.emptyList();
@@ -202,5 +236,26 @@ public final class JsonSchemaCatalogManager {
       }
     }
     return null;
+  }
+
+  private static final class CatalogState {
+    private final boolean loaded;
+    private final long epoch;
+    private final @Nullable VirtualFile catalog;
+    private final @NotNull ConcurrentMap<VirtualFile, String> resolvedMappings = ConcurrentCollectionFactory.createConcurrentSoftMap();
+
+    private CatalogState(boolean loaded, long epoch, @Nullable VirtualFile catalog) {
+      this.loaded = loaded;
+      this.epoch = epoch;
+      this.catalog = catalog;
+    }
+
+    private static @NotNull CatalogState unloaded(long epoch) {
+      return new CatalogState(false, epoch, null);
+    }
+
+    private static @NotNull CatalogState loaded(long epoch, @Nullable VirtualFile catalog) {
+      return new CatalogState(true, epoch, catalog);
+    }
   }
 }
