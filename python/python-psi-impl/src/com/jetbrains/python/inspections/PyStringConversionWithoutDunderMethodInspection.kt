@@ -159,7 +159,7 @@ class PyStringConversionWithoutDunderMethodInspection : PyInspection() {
         }
         type !is PyClassType -> return
         type.classQName in inspection.reportedTypes -> {
-          val classQName = PyNames.FQN.unqualifyBuiltinName(type.classQName) ?: return
+          val classQName = type.classQName ?: return
           val typeName = type.name ?: return
           registerProblem(this, PyPsiBundle.problemMessage("INSP.string.not.helpful", CodifiedParam.ofReference(type.pyClass, typeName)),
                           ProblemHighlightType.GENERIC_ERROR_OR_WARNING,
@@ -183,10 +183,10 @@ class PyStringConversionWithoutDunderMethodInspection : PyInspection() {
         else -> return
       }
       if (type is PyClassType) {
-        val classQName = PyNames.FQN.unqualifyBuiltinName(type.classQName) ?: return
+        val classQName = type.classQName ?: return
         registerProblem(this, message,
                         ProblemHighlightType.GENERIC_ERROR_OR_WARNING,
-                        AddToIgnoredTypesQuickFix(classQName, classQName.split(".").last()), PyAddDunderMethodQuickFix(type.pyClass, requiredMethod))
+                        AddToIgnoredTypesQuickFix(classQName, classQName.substringAfterLast(".")), PyAddDunderMethodQuickFix(type.pyClass, requiredMethod))
       }
       else registerProblem(this, message)
     }
