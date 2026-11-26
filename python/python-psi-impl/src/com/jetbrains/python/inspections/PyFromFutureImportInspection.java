@@ -19,13 +19,11 @@ import com.intellij.codeInspection.LocalInspectionToolSession;
 import com.intellij.codeInspection.ProblemsHolder;
 import com.intellij.psi.PsiElementVisitor;
 import com.intellij.psi.PsiFile;
-import com.jetbrains.python.PyNames;
 import com.jetbrains.python.PyPsiBundle;
 import com.jetbrains.python.inspections.quickfix.MoveFromFutureImportQuickFix;
 import com.jetbrains.python.psi.PyExpressionStatement;
 import com.jetbrains.python.psi.PyFile;
 import com.jetbrains.python.psi.PyFromImportStatement;
-import com.jetbrains.python.psi.PyReferenceExpression;
 import com.jetbrains.python.psi.PyStatement;
 import com.jetbrains.python.psi.PyStringLiteralExpression;
 import com.jetbrains.python.psi.types.TypeEvalContext;
@@ -50,9 +48,8 @@ public final class PyFromFutureImportInspection extends PyInspection {
 
     @Override
     public void visitPyFromImportStatement(@NotNull PyFromImportStatement node) {
-      PyReferenceExpression importSource = node.getImportSource();
-      if (importSource != null && PyNames.FUTURE_MODULE.equals(importSource.getName())) {
-        PsiFile file = importSource.getContainingFile();
+      if (node.isFromFuture()) {
+        PsiFile file = node.getContainingFile();
         if (file instanceof PyFile) {
           final List<PyStatement> statementList = ((PyFile)file).getStatements();
           boolean skippedDocString = false;
@@ -63,12 +60,11 @@ public final class PyFromFutureImportInspection extends PyInspection {
               skippedDocString = true;
               continue;
             }
-            if (statement instanceof PyFromImportStatement) {
-              if (statement == node) {
+            if (statement instanceof PyFromImportStatement fromImport) {
+              if (fromImport == node) {
                 return;
               }
-              PyReferenceExpression source = ((PyFromImportStatement)statement).getImportSource();
-              if (source != null && PyNames.FUTURE_MODULE.equals(source.getName())) {
+              if (fromImport.isFromFuture()) {
                 continue;
               }
             }
