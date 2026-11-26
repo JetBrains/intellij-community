@@ -45,6 +45,7 @@ object PyCodeInsightCounters {
     SCOPE_GLOBALS_VISITS("scope.globals.visits"),
     PATH_CACHE_CLEARS("resolve.pathCache.clears"),
     DJANGO_ASSIGNMENT_CALL_SCANS("django.assignment.callScans"),
+    DJANGO_SETTINGS_FILE_SCANS("django.settings.fileScans"),
     CSP_PROBLEMS_BUILT("csp.problemsBuilt"),
     CSP_INFERENCE_VARIABLES("csp.inferenceVariables"),
     FIXTURE_INDEX_SCANS("pytest.fixture.indexScans"),
