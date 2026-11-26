@@ -15,7 +15,6 @@ import com.intellij.diff.util.Side
 import com.intellij.diff.util.ThreeSide
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.EDT
-import com.intellij.openapi.application.UiWithModelAccess
 import com.intellij.openapi.command.UndoConfirmationPolicy
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.diff.DiffBundle
@@ -87,7 +86,7 @@ class MergeConflictModel(
   suspend fun rediff(
     ignorePolicy: IgnorePolicy,
     isAutoResolveImportConflicts: Boolean,
-  ): MergeDiffData = withContext(Dispatchers.UiWithModelAccess) {
+  ): MergeDiffData = withContext(Dispatchers.EDT) {
     val precalculated = precalculatedData
     if (precalculated != null &&
         precalculated.ignorePolicy == ignorePolicy &&
