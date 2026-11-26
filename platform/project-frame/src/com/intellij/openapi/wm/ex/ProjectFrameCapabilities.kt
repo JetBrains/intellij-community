@@ -81,6 +81,13 @@ enum class ProjectFrameCapability {
   SUPPRESS_OWN_TOOL_WINDOW_CONTENT,
 
   /**
+   * Marks a frame owner that has no run configurations of its own.
+   *
+   * The Run widget and the Run/Debug Configurations dialog of the frame then show only the run configurations of the frame guests.
+   */
+  SUPPRESS_OWN_RUN_CONFIGURATIONS,
+
+  /**
    * Marks a frame owner whose startup editors come from its frame guests.
    *
    * The guests open after the project open of the owner. The machinery that opens the guests reports the first editor
