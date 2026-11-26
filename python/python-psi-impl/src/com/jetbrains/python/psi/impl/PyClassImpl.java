@@ -259,10 +259,8 @@ public class PyClassImpl extends PyBaseElementImpl<PyClassStub> implements PyCla
 
       if (callee instanceof PyReferenceExpression referenceExpression) {
         final QualifiedName sixWithMetaclass = QualifiedName.fromComponents("six", "with_metaclass");
-        final QualifiedName djangoWithMetaclass = QualifiedName.fromDottedString("django.utils.six.with_metaclass");
 
-        return ContainerUtil.exists(PyResolveUtil.resolveImportedElementQNameLocally(referenceExpression),
-                                    name -> name.equals(sixWithMetaclass) || name.equals(djangoWithMetaclass));
+        return PyResolveUtil.resolveImportedElementQNameLocally(referenceExpression).contains(sixWithMetaclass);
       }
     }
 
@@ -765,8 +763,8 @@ public class PyClassImpl extends PyBaseElementImpl<PyClassStub> implements PyCla
 
     @Override
     public boolean process(T t) {
-      final PyClass currentClass = t instanceof PyPossibleClassMember classMember 
-                                   ? classMember.getContainingClass() 
+      final PyClass currentClass = t instanceof PyPossibleClassMember classMember
+                                   ? classMember.getContainingClass()
                                    : null;
       // Stop when the current class changes and there was a result
       if (myLastVisitedClass != null && currentClass != myLastVisitedClass && !myResult.isEmpty()) {
@@ -1960,10 +1958,8 @@ public class PyClassImpl extends PyBaseElementImpl<PyClassStub> implements PyCla
 
     if (callee instanceof PyReferenceExpression referenceExpression) {
       final QualifiedName sixAddMetaclass = QualifiedName.fromComponents("six", "add_metaclass");
-      final QualifiedName djangoAddMetaclass = QualifiedName.fromDottedString("django.utils.six.add_metaclass");
 
-      return ContainerUtil.exists(PyResolveUtil.resolveImportedElementQNameLocally(referenceExpression),
-                                  name -> name.equals(sixAddMetaclass) || name.equals(djangoAddMetaclass));
+      return PyResolveUtil.resolveImportedElementQNameLocally(referenceExpression).contains(sixAddMetaclass);
     }
 
     return false;
