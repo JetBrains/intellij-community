@@ -47,6 +47,7 @@ object PyCodeInsightCounters {
     DJANGO_TAG_LIBRARY_SCANS("django.tagLibrary.scans"),
     DJANGO_TEMPLATE_LOAD_SCANS("django.template.loadScans"),
     DJANGO_ASSIGNMENT_CALL_SCANS("django.assignment.callScans"),
+    DJANGO_SETTINGS_FILE_SCANS("django.settings.fileScans"),
     CSP_PROBLEMS_BUILT("csp.problemsBuilt"),
     CSP_INFERENCE_VARIABLES("csp.inferenceVariables"),
     /** The parses of the default and the bound of a PEP 695 type parameter from their text. */
