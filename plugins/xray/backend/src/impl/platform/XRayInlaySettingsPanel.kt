@@ -24,6 +24,8 @@ import com.intellij.lang.LanguageUtil
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.ReadAction
+import com.intellij.openapi.editor.Editor
+import com.intellij.openapi.editor.colors.EditorColorsManager
 import com.intellij.openapi.fileTypes.LanguageFileType
 import com.intellij.openapi.fileTypes.PlainTextFileType
 import com.intellij.openapi.project.Project
@@ -34,27 +36,22 @@ import com.intellij.ui.CheckboxTree
 import com.intellij.ui.CheckedTreeNode
 import com.intellij.ui.JBSplitter
 import com.intellij.ui.ScrollPaneFactory
+import com.intellij.ui.SimpleTextAttributes
 import com.intellij.ui.TreeSpeedSearch
-import com.intellij.ui.components.JBLabel
-import com.intellij.ui.components.JBSlider
 import com.intellij.ui.hover.TreeHoverListener
 import com.intellij.util.concurrency.AppExecutorUtil
 import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.SwingHelper
-import com.intellij.util.ui.UIUtil
 import com.intellij.util.ui.tree.TreeUtil
 import com.intellij.xray.shared.api.InlayHintStage
 import com.intellij.xray.shared.api.XRayBundle
 import com.intellij.xray.shared.api.stageName
 import com.intellij.xray.shared.impl.service.XRayStageStore
 import com.intellij.xray.shared.impl.service.stageWrites
+import net.miginfocom.swing.MigLayout
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.Nls
 import java.awt.BorderLayout
-import java.awt.Dimension
-import java.awt.GridBagConstraints
-import java.awt.GridBagLayout
-import java.util.Hashtable
 import java.util.concurrent.Callable
 import java.util.function.Predicate
 import javax.swing.JPanel
@@ -64,10 +61,6 @@ import javax.swing.event.TreeSelectionListener
 import javax.swing.tree.DefaultMutableTreeNode
 import javax.swing.tree.DefaultTreeModel
 import javax.swing.tree.TreeNode
-import com.intellij.openapi.editor.Editor
-import com.intellij.openapi.editor.colors.EditorColorsManager
-import com.intellij.ui.SimpleTextAttributes
-import net.miginfocom.swing.MigLayout
 
 val CASE_KEY: Key<ImmediateConfigurable.Case> = Key.create("inlay.case.key")
 
@@ -75,6 +68,7 @@ internal class XRayInlaySettingsPanel(val project: Project) : JPanel(BorderLayou
 
   val tree: CheckboxTree
   private val rightPanel: JPanel = JPanel(MigLayout("wrap, insets 0 10 0 0, gapy 20, fillx"))
+  private var currentStageControl: XRayStageControl? = null
   private val groups: MutableMap<InlayGroup, List<InlayProviderSettingsModel>>
   private var currentEditor: Editor? = null
   private val pendingStages = HashMap<InlayHintSettingsKey, InlayHintStage>()
@@ -153,14 +147,12 @@ internal class XRayInlaySettingsPanel(val project: Project) : JPanel(BorderLayou
 
       override fun onNodeStateChanged(node: CheckedTreeNode?) {
         super.onNodeStateChanged(node)
-        (node as? XRayTreeNode)?.let { xRayNode ->
-          xRayNode.stageKey?.let {
-            propagateStage(xRayNode, xRayNode.stage)
-            if (tree.lastSelectedPathComponent === xRayNode) {
-              updateRightPanel(xRayNode)
-            }
-          }
-        }
+        (node as? XRayTreeNode)
+          ?.takeIf { it.stageKey != null }
+          ?.let { propagateStage(it, it.stage) }
+        (tree.lastSelectedPathComponent as? XRayTreeNode)
+          ?.takeIf { it.stageKey != null }
+          ?.let { currentStageControl?.sync(it.stage) }
       }
     }
 
@@ -312,6 +304,7 @@ internal class XRayInlaySettingsPanel(val project: Project) : JPanel(BorderLayou
   private fun updateRightPanel(treeNode: CheckedTreeNode?) {
     rightPanel.removeAll()
     currentEditor = null
+    currentStageControl = null
     when (val item = treeNode?.userObject) {
       is InlayGroup -> {
         addDescription(item.description)
@@ -479,17 +472,6 @@ internal class XRayInlaySettingsPanel(val project: Project) : JPanel(BorderLayou
     rightPanel.add(htmlLabel, "growy")
   }
 
-  private fun stageVisibilitySettingsSummary(stage: InlayHintStage): @Nls String = when (stage) {
-    InlayHintStage.ALWAYS -> XRayBundle.message("xray.inlay.stage.settings.summary.always")
-    InlayHintStage.ESSENTIAL -> XRayBundle.message("xray.inlay.stage.settings.summary.essential")
-    InlayHintStage.ADDITIONAL -> XRayBundle.message("xray.inlay.stage.settings.summary.additional")
-    InlayHintStage.DISABLED -> XRayBundle.message("xray.inlay.stage.settings.summary.disabled")
-  }
-
-  private fun updateXRayCommentLabel(label: JBLabel, stage: InlayHintStage) {
-    label.text = stageVisibilitySettingsSummary(stage)
-  }
-
   /**
    * Adds the 4-way [InlayHintStage] control as a slider, ordered left-to-right from disabled to enabled by
    * increasing visibility (DISABLED -> ADDITIONAL -> ESSENTIAL -> ALWAYS). The tree checkbox is kept in sync
@@ -501,42 +483,13 @@ internal class XRayInlaySettingsPanel(val project: Project) : JPanel(BorderLayou
     storeStage: (InlayHintStage) -> Unit,
     onChanged: () -> Unit,
   ) {
-    // Slider positions, left (disabled / least visible) to right (always-on / most visible).
-    val orderedStages = InlayHintStage.entries.reversed()
-    val maxValue = orderedStages.size - 1
+    val xRayNode = treeNode as? XRayTreeNode
 
-    val commentLabel = JBLabel()
-    commentLabel.componentStyle = UIUtil.ComponentStyle.SMALL
-    commentLabel.foreground = JBUI.CurrentTheme.ContextHelp.FOREGROUND
-    updateXRayCommentLabel(commentLabel, loadStage())
-
-    val slider = JBSlider(0, maxValue)
-    slider.snapToTicks = true
-    slider.minorTickSpacing = 1
-    slider.majorTickSpacing = 1
-    slider.paintTicks = true
-    slider.paintLabels = true
-
-    val labelTable = Hashtable<Int, JBLabel>()
-    for ((index, value) in orderedStages.withIndex()) {
-      labelTable[index] = JBLabel(stageName(value))
-    }
-
-    slider.labelTable = labelTable as Hashtable<*, *>
-    slider.updateUI()
-    // Reserve vertical room for the tick labels by sizing the slider after the label table has been applied.
-    slider.preferredSize = Dimension(JBUI.scale(300), slider.preferredSize.height)
-    slider.value = orderedStages.indexOf(loadStage())
-
-    slider.addChangeListener {
-      if (slider.valueIsAdjusting) return@addChangeListener
-
-      val selected = orderedStages[slider.value]
-      if (selected == loadStage()) return@addChangeListener
-
+    val stageControl = XRayStageControl(
+      loadStage()
+    ) { selected ->
       storeStage(selected)
 
-      val xRayNode = treeNode as? XRayTreeNode
       if (xRayNode?.stageKey != null) {
         xRayNode.stage = selected
         (tree.model as DefaultTreeModel).nodeChanged(treeNode)
@@ -546,29 +499,13 @@ internal class XRayInlaySettingsPanel(val project: Project) : JPanel(BorderLayou
         (tree.model as DefaultTreeModel).nodeChanged(treeNode)
       }
 
-      updateXRayCommentLabel(commentLabel, selected)
       onChanged()
       tree.repaint()
     }
 
-    val col = JPanel(GridBagLayout())
-    val c = GridBagConstraints()
-    c.gridx = 0
-    c.gridy = 0
-    c.anchor = GridBagConstraints.WEST
-    c.weightx = 1.0
-    val visibilityLabel = JBLabel(XRayBundle.message("xray.inlay.stage.label"))
-    col.add(visibilityLabel, c)
+    rightPanel.add(stageControl, "growx")
 
-    c.gridy = 1
-    c.insets = JBUI.insetsTop(6)
-    col.add(slider, c)
-
-    c.gridy = 2
-    c.insets = JBUI.insets(10, 5, 0, 0)
-    col.add(commentLabel, c)
-
-    rightPanel.add(col, "growx")
+    currentStageControl = stageControl
   }
 
   private fun getProviderId(treeNode: CheckedTreeNode): String {
