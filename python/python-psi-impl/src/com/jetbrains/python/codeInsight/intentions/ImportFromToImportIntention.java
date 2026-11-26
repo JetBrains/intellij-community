@@ -4,10 +4,13 @@ package com.jetbrains.python.codeInsight.intentions;
 import com.google.common.collect.Sets;
 import com.intellij.codeInspection.util.IntentionName;
 import com.intellij.lang.ASTNode;
-import com.intellij.openapi.editor.Document;
-import com.intellij.openapi.editor.Editor;
+import com.intellij.modcommand.ActionContext;
+import com.intellij.modcommand.ModCommand;
+import com.intellij.modcommand.ModCommandAction;
+import com.intellij.modcommand.ModPsiUpdater;
+import com.intellij.modcommand.Presentation;
 import com.intellij.openapi.project.Project;
-import com.intellij.psi.PsiDocumentManager;
+import com.intellij.openapi.util.Pair;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiReference;
@@ -15,8 +18,8 @@ import com.intellij.psi.ResolveResult;
 import com.intellij.psi.search.PsiElementProcessor;
 import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.util.IncorrectOperationException;
+import com.intellij.util.containers.ContainerUtil;
 import com.jetbrains.python.PyPsiBundle;
-import com.jetbrains.python.PythonUiService;
 import com.jetbrains.python.psi.LanguageLevel;
 import com.jetbrains.python.psi.PyElementGenerator;
 import com.jetbrains.python.psi.PyExpression;
@@ -39,7 +42,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -56,7 +59,7 @@ import static com.jetbrains.python.psi.PyUtil.sure;
  * </small>
  */
 @ApiStatus.Internal
-public final class ImportFromToImportIntention extends PyBaseIntentionAction {
+public final class ImportFromToImportIntention implements ModCommandAction {
   /**
    * This class exists to extract bunches of info we can't store in our stateless instance.
    * Instead, we store it per thread.
@@ -92,18 +95,6 @@ public final class ImportFromToImportIntention extends PyBaseIntentionAction {
       }
       return ret;
     }
-  }
-
-  private static @Nullable PsiElement getElementFromEditor(Editor editor, PsiFile file) {
-    PsiElement element = null;
-    Document doc = editor.getDocument();
-    PsiFile a_file = file;
-    if (a_file == null) {
-      Project project = editor.getProject();
-      if (project != null) a_file = PsiDocumentManager.getInstance(project).getPsiFile(doc);
-    }
-    if (a_file != null) element = a_file.findElementAt(editor.getCaretModel().getOffset());
-    return element;
   }
 
   // given module "...foo.bar". returns "...foo" and "bar"; if not strict, undefined names become "?".
@@ -146,14 +137,15 @@ public final class ImportFromToImportIntention extends PyBaseIntentionAction {
   }
 
   @Override
-  public boolean isAvailable(@NotNull Project project, Editor editor, PsiFile psiFile) {
+  public @Nullable Presentation getPresentation(@NotNull ActionContext context) {
+    final PsiFile psiFile = context.file();
     if (!(psiFile instanceof PyFile)) {
-      return false;
+      return null;
     }
 
-    InfoHolder info = InfoHolder.collect(getElementFromEditor(editor, psiFile));
+    final PsiElement position = psiFile.findElementAt(context.offset());
+    InfoHolder info = InfoHolder.collect(position);
     info.myModuleReference = null;
-    final PsiElement position = psiFile.findElementAt(editor.getCaretModel().getOffset());
     info.myFromImportStatement = PsiTreeUtil.getParentOfType(position, PyFromImportStatement.class);
     PyPsiUtils.assertValid(info.myFromImportStatement);
     if (info.myFromImportStatement != null && !info.myFromImportStatement.isFromFuture()) {
@@ -166,9 +158,9 @@ public final class ImportFromToImportIntention extends PyBaseIntentionAction {
           PyPsiUtils.assertValid(ref);
           if (ref != null) {
             PsiElement target = ref.getReference().resolve();
-            final TypeEvalContext context = TypeEvalContext.codeAnalysis(psiFile.getProject(), psiFile);
-            if (target instanceof PyTypedElement && context.getType((PyTypedElement)target) instanceof PyModuleType) {
-              return false;
+            final TypeEvalContext typeEvalContext = TypeEvalContext.codeAnalysis(psiFile.getProject(), psiFile);
+            if (target instanceof PyTypedElement && typeEvalContext.getType((PyTypedElement)target) instanceof PyModuleType) {
+              return null;
             }
           }
         }
@@ -178,10 +170,9 @@ public final class ImportFromToImportIntention extends PyBaseIntentionAction {
       info.myModuleName = PyPsiUtils.toPath(info.myModuleReference);
     }
     if (info.myModuleReference != null && info.myFromImportStatement != null) {
-      setText(info.getText());
-      return true;
+      return Presentation.of(info.getText());
     }
-    return false;
+    return null;
   }
 
   /**
@@ -198,8 +189,9 @@ public final class ImportFromToImportIntention extends PyBaseIntentionAction {
   }
 
   @Override
-  public void doInvoke(@NotNull Project project, Editor editor, PsiFile file) throws IncorrectOperationException {
-    InfoHolder info = InfoHolder.collect(getElementFromEditor(editor, file));
+  public @NotNull ModCommand perform(@NotNull ActionContext context) {
+    final PsiFile file = context.file();
+    final InfoHolder info = InfoHolder.collect(file.findElementAt(context.offset()));
     try {
       String qualifier; // we don't always qualify with module name
       sure(info.myModuleReference);
@@ -216,9 +208,9 @@ public final class ImportFromToImportIntention extends PyBaseIntentionAction {
       // find all unqualified references that lead to one of our import elements
       final PyImportElement[] ielts = info.myFromImportStatement.getImportElements();
       final PyStarImportElement star_ielt = info.myFromImportStatement.getStarImportElement();
-      final Map<PsiReference, PyImportElement> references = new HashMap<>();
+      final Map<PsiReference, PyImportElement> references = new LinkedHashMap<>();
       final List<PsiReference> star_references = new ArrayList<>();
-      PsiTreeUtil.processElements(file, new PsiElementProcessor() {
+      PsiTreeUtil.processElements(file, new PsiElementProcessor<>() {
         @Override
         public boolean execute(@NotNull PsiElement element) {
           PyPsiUtils.assertValid(element);
@@ -256,59 +248,85 @@ public final class ImportFromToImportIntention extends PyBaseIntentionAction {
         possible_targets.addAll(star_references);
       }
       final Set<PsiElement> ignored = Sets.newHashSet(Arrays.asList(info.myFromImportStatement.getImportElements()));
-      if (top_name != null && PythonUiService.getInstance()
-        .showConflicts(project, DeclarationConflictChecker.findDefinitions(top_name, possible_targets, ignored),
-                       top_name, info.myModuleName)) {
-        return; // got conflicts
+      if (top_name != null) {
+        final List<Pair<PsiElement, PsiElement>> conflicts = DeclarationConflictChecker.findDefinitions(top_name, possible_targets, ignored);
+        if (!conflicts.isEmpty()) {
+          final PsiElement[] definitions = ContainerUtil.map2Array(conflicts, PsiElement.class, pair -> pair.getSecond());
+          return ModCommand.highlight(definitions)
+            .andThen(ModCommand.error(PyPsiBundle.message("INTN.convert.import.qualify.name.obscured", top_name)));
+        }
       }
 
-      // add qualifiers
-      PyElementGenerator generator = PyElementGenerator.getInstance(project);
-      final LanguageLevel level = LanguageLevel.forElement(file);
+      // the real name replaces an alias; null keeps the name
+      final Map<PsiElement, String> qualifiedElements = new LinkedHashMap<>();
       for (Map.Entry<PsiReference, PyImportElement> entry : references.entrySet()) {
-        PsiElement referring_elt = entry.getKey().getElement();
-        assert referring_elt.isValid(); // else we won't add it
-        ASTNode target_node = referring_elt.getNode();
-        assert target_node != null; // else it won't be valid
         PyImportElement ielt = entry.getValue();
+        String real_name = null;
         if (ielt.getAsNameElement() != null) {
-          // we have an alias, replace it with real name
           PyReferenceExpression refex = ielt.getImportReferenceExpression();
           assert refex != null; // else we won't resolve to this ielt
-          String real_name = refex.getReferencedName();
-          ASTNode new_qualifier = generator.createExpressionFromText(level, real_name).getNode();
-          assert new_qualifier != null;
-          //ASTNode first_under_target = target_node.getFirstChildNode();
-          //if (first_under_target != null) new_qualifier.addChildren(first_under_target, null, null); // save the children if any
-          target_node.getTreeParent().replaceChild(target_node, new_qualifier);
-          target_node = new_qualifier;
+          real_name = refex.getReferencedName();
         }
-        qualifyTarget(target_node, project, qualifier);
+        qualifiedElements.put(entry.getKey().getElement(), real_name);
       }
       for (PsiReference reference : star_references) {
-        PsiElement referring_elt = reference.getElement();
-        assert referring_elt.isValid(); // else we won't add it
-        ASTNode target_node = referring_elt.getNode();
-        assert target_node != null; // else it won't be valid
-        qualifyTarget(target_node, project, qualifier);
+        qualifiedElements.putIfAbsent(reference.getElement(), null);
       }
-      // transform the import statement
-      PyStatement new_import;
-      if (info.myRelativeLevel == 0) {
-        new_import = sure(generator.createFromText(level, PyImportStatement.class, "import " + info.myModuleName));
-      }
-      else {
-        new_import =
-          sure(generator.createFromText(level, PyFromImportStatement.class, "from " + relative_names[0] + " import " + relative_names[1]));
-      }
-      ASTNode parent = sure(info.myFromImportStatement.getParent().getNode());
-      ASTNode old_node = sure(info.myFromImportStatement.getNode());
-      parent.replaceChild(old_node, sure(new_import.getNode()));
-      //myFromImportStatement.replace(new_import);
+      final String[] relativeNames = relative_names;
+      return ModCommand.psiUpdate(context, updater -> {
+        try {
+          replace(info, qualifier, relativeNames, qualifiedElements, context.project(), updater);
+        }
+        catch (IncorrectOperationException e) {
+          updater.cancel(PyPsiBundle.message("QFIX.action.failed"));
+        }
+      });
     }
     catch (IncorrectOperationException ignored) {
-      PythonUiService.getInstance().showBalloonError(project, PyPsiBundle.message("QFIX.action.failed"));
+      return ModCommand.error(PyPsiBundle.message("QFIX.action.failed"));
     }
   }
-}
 
+  private static void replace(@NotNull InfoHolder info,
+                              @NotNull String qualifier,
+                              String @Nullable [] relative_names,
+                              @NotNull Map<PsiElement, String> originalQualifiedElements,
+                              @NotNull Project project,
+                              @NotNull ModPsiUpdater updater) {
+    final PyFromImportStatement fromImportStatement = updater.getWritable(info.myFromImportStatement);
+    final Map<PsiElement, String> qualifiedElements = new LinkedHashMap<>();
+    originalQualifiedElements.forEach((element, realName) -> qualifiedElements.put(updater.getWritable(element), realName));
+
+    // add qualifiers
+    PyElementGenerator generator = PyElementGenerator.getInstance(project);
+    final LanguageLevel level = LanguageLevel.forElement(fromImportStatement);
+    for (Map.Entry<PsiElement, String> entry : qualifiedElements.entrySet()) {
+      PsiElement referring_elt = entry.getKey();
+      assert referring_elt.isValid(); // else we won't add it
+      ASTNode target_node = referring_elt.getNode();
+      assert target_node != null; // else it won't be valid
+      String real_name = entry.getValue();
+      if (real_name != null) {
+        // we have an alias, replace it with real name
+        ASTNode new_qualifier = generator.createExpressionFromText(level, real_name).getNode();
+        assert new_qualifier != null;
+        target_node.getTreeParent().replaceChild(target_node, new_qualifier);
+        target_node = new_qualifier;
+      }
+      qualifyTarget(target_node, project, qualifier);
+    }
+    // transform the import statement
+    PyStatement new_import;
+    if (info.myRelativeLevel == 0) {
+      new_import = sure(generator.createFromText(level, PyImportStatement.class, "import " + info.myModuleName));
+    }
+    else {
+      sure(relative_names);
+      new_import =
+        sure(generator.createFromText(level, PyFromImportStatement.class, "from " + relative_names[0] + " import " + relative_names[1]));
+    }
+    ASTNode parent = sure(fromImportStatement.getParent().getNode());
+    ASTNode old_node = sure(fromImportStatement.getNode());
+    parent.replaceChild(old_node, sure(new_import.getNode()));
+  }
+}
