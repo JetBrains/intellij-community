@@ -151,6 +151,21 @@ class SwingBindingsTest {
   }
 
   @Test
+  fun `text binding of a text component stops reporting the edits when its scope is cancelled`() =
+    timeoutRunBlocking(context = Dispatchers.EDT) {
+      val field = JTextField()
+      val edits = mutableListOf<String>()
+      val bindingScope = childScope("text binding")
+      field.bindTextIn(bindingScope, MutableStateFlow("a")) { edits += it }
+      bindingScope.cancel()
+      bindingScope.coroutineContext.job.join()
+      edits.clear()
+
+      field.text = "typed"
+      assertEquals(emptyList<String>(), edits)
+    }
+
+  @Test
   fun `text binding of an editor pane`() = timeoutRunBlocking(context = Dispatchers.EDT) {
     val pane = JEditorPane()
     assertBindingFollows(first = "a", second = "b", current = pane::getText) { cs, flow ->
