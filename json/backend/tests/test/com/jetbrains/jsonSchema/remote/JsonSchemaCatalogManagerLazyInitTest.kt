@@ -1,11 +1,13 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.jsonSchema.remote
 
+import com.intellij.ide.trustedProjects.TrustedProjects
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightModuleFixture
+import com.intellij.testFramework.TrustedProjectsTestUtil
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.projectFixture
@@ -66,6 +68,21 @@ class JsonSchemaCatalogManagerLazyInitTest {
 
     assertEquals(0, loads.get())
     assertFalse(manager.isCatalogLoaded)
+    assertFalse(service.catalogManager.isCatalogLoaded)
+  }
+
+  @Test
+  fun `trusting the project drops the catalog loaded while it was untrusted`() {
+    TrustedProjectsTestUtil.enableTrustedProjectsCheck(disposable)
+    Disposer.register(disposable) { TrustedProjects.setProjectTrusted(project, true) }
+    val service = JsonSchemaServiceImpl(project)
+    Disposer.register(disposable, service)
+    TrustedProjects.setProjectTrusted(project, false)
+    service.catalogManager.entryNames()
+    assertTrue(service.catalogManager.isCatalogLoaded)
+
+    TrustedProjects.setProjectTrusted(project, true)
+
     assertFalse(service.catalogManager.isCatalogLoaded)
   }
 

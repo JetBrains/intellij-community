@@ -119,6 +119,7 @@ public class JsonSchemaServiceImpl implements JsonSchemaService, ModificationTra
     // a per-file trust grant fires a path-only event with a null project; it can affect this project's files
     Project project = locatedProject.getProject();
     if (project == null || project == myProject) {
+      myCatalogManager.invalidate();
       reset();
     }
   }
