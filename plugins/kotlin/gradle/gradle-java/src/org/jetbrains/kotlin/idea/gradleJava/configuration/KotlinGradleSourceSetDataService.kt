@@ -76,15 +76,14 @@ var Module.sourceSetName
 
 private val logger = Logger.getInstance("#org.jetbrains.kotlin.idea.gradleJava.configuration")
 
-
 interface GradleProjectImportHandler {
     companion object : ProjectExtensionDescriptor<GradleProjectImportHandler>(
         "org.jetbrains.kotlin.gradleProjectImportHandler",
         GradleProjectImportHandler::class.java
     )
 
-    fun importBySourceSet(facet: KotlinFacet, sourceSetNode: DataNode<GradleSourceSetData>)
-    fun importByModule(facet: KotlinFacet, moduleNode: DataNode<ModuleData>)
+    fun importBySourceSet(facet: KotlinFacet)
+    fun importByModule(facet: KotlinFacet)
 }
 
 class KotlinGradleProjectSettingsDataService : AbstractProjectDataService<ProjectData, Void>() {
@@ -113,6 +112,7 @@ class KotlinGradleSourceSetDataService : AbstractProjectDataService<GradleSource
         project: Project,
         modelsProvider: IdeModifiableModelsProvider
     ) {
+        val importedFacets = mutableListOf<KotlinFacet>()
         var maxCompilerVersion: IdeKotlinVersion? = null
         for (sourceSetNode in toImport) {
             val sourceSetData = sourceSetNode.data
@@ -124,7 +124,7 @@ class KotlinGradleSourceSetDataService : AbstractProjectDataService<GradleSource
             if (currentModuleCompilerVersion != null) {
                 maxCompilerVersion = maxOf(maxCompilerVersion ?: currentModuleCompilerVersion, currentModuleCompilerVersion)
             }
-            GradleProjectImportHandler.getInstances(project).forEach { it.importBySourceSet(kotlinFacet, sourceSetNode) }
+            importedFacets.add(kotlinFacet)
         }
 
         if (maxCompilerVersion != null) {
@@ -134,6 +134,11 @@ class KotlinGradleSourceSetDataService : AbstractProjectDataService<GradleSource
                 isDelegatedToExtBuild = GradleProjectSettings.isDelegatedBuildEnabled(project, projectData?.linkedExternalProjectPath),
                 externalSystemId = GradleConstants.GRADLE_NAME
             )
+        }
+
+        // The import handlers read the JPS Kotlin version, so they run after the import above sets it.
+        for (kotlinFacet in importedFacets) {
+            GradleProjectImportHandler.getInstances(project).forEach { it.importBySourceSet(kotlinFacet) }
         }
     }
 }
@@ -158,7 +163,7 @@ class KotlinGradleProjectDataService : AbstractProjectDataService<ModuleData, Vo
             val moduleData = moduleNode.data
             val ideModule = modelsProvider.findIdeModule(moduleData) ?: continue
             val kotlinFacet = configureFacetByGradleModule(ideModule, modelsProvider, moduleNode, null) ?: continue
-            GradleProjectImportHandler.getInstances(project).forEach { it.importByModule(kotlinFacet, moduleNode) }
+            GradleProjectImportHandler.getInstances(project).forEach { it.importByModule(kotlinFacet) }
         }
 
         runReadAction {

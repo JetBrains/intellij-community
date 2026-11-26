@@ -105,7 +105,7 @@ class KotlinSourceSetDataService : AbstractProjectDataService<GradleSourceSetDat
             }
 
             configureFacet(sourceSetData, kotlinSourceSet, mainModuleData, ideModule, modelsProvider, projectPlatforms).let { facet ->
-                GradleProjectImportHandler.getInstances(project).forEach { it.importBySourceSet(facet, nodeToImport) }
+                GradleProjectImportHandler.getInstances(project).forEach { it.importBySourceSet(facet) }
             }
 
             if (kotlinSourceSet.isTestModule) {

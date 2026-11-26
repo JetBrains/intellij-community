@@ -2,15 +2,12 @@
 
 package org.jetbrains.kotlin.idea.gradleJava.compilerPlugin
 
-import com.intellij.openapi.externalSystem.model.DataNode
-import com.intellij.openapi.externalSystem.model.project.ModuleData
 import com.intellij.openapi.project.Project
 import org.jetbrains.kotlin.idea.compiler.configuration.IdeKotlinVersion
 import org.jetbrains.kotlin.idea.compiler.configuration.KotlinArtifactsDownloader
 import org.jetbrains.kotlin.idea.facet.KotlinFacet
 import org.jetbrains.kotlin.idea.gradleJava.configuration.GradleProjectImportHandler
 import org.jetbrains.kotlin.idea.serialization.updateCompilerArguments
-import org.jetbrains.plugins.gradle.model.data.GradleSourceSetData
 import org.jetbrains.plugins.gradle.settings.GradleProjectSettings
 import java.nio.file.Path
 
@@ -24,13 +21,13 @@ abstract class AbstractGradleImportHandler : GradleProjectImportHandler {
      */
     open val availableSinceVersion: IdeKotlinVersion? = null
 
-    override fun importByModule(facet: KotlinFacet, moduleNode: DataNode<ModuleData>) {
+    override fun importByModule(facet: KotlinFacet) {
         if (shouldSubstitute(facet)) {
             processCompilerPluginClasspath(facet)
         }
     }
 
-    override fun importBySourceSet(facet: KotlinFacet, sourceSetNode: DataNode<GradleSourceSetData>) {
+    override fun importBySourceSet(facet: KotlinFacet) {
         if (shouldSubstitute(facet)) {
             processCompilerPluginClasspath(facet)
         }

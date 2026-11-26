@@ -6,7 +6,6 @@ import org.jetbrains.kotlin.cli.common.arguments.CommonCompilerArguments
 import org.jetbrains.kotlin.idea.facet.KotlinFacet
 import org.jetbrains.kotlin.idea.gradleJava.configuration.GradleProjectImportHandler
 import org.jetbrains.kotlin.scripting.KOTLIN_SCRIPTING_PLUGIN_ID
-import org.jetbrains.plugins.gradle.model.data.GradleSourceSetData
 import java.io.File
 
 class ScriptingGradleProjectImportHandler : GradleProjectImportHandler {
@@ -18,17 +17,11 @@ class ScriptingGradleProjectImportHandler : GradleProjectImportHandler {
         "scripting-compiler-embeddable"
     )
 
-    override fun importBySourceSet(
-        facet: KotlinFacet,
-        sourceSetNode: com.intellij.openapi.externalSystem.model.DataNode<GradleSourceSetData>
-    ) {
+    override fun importBySourceSet(facet: KotlinFacet) {
         modifyCompilerArgumentsForPlugin(facet, compilerPluginId, gradlePluginJars)
     }
 
-    override fun importByModule(
-        facet: KotlinFacet,
-        moduleNode: com.intellij.openapi.externalSystem.model.DataNode<com.intellij.openapi.externalSystem.model.project.ModuleData>
-    ) {
+    override fun importByModule(facet: KotlinFacet) {
         modifyCompilerArgumentsForPlugin(facet, compilerPluginId, gradlePluginJars)
     }
 }
