@@ -3,14 +3,11 @@ package com.intellij.openapi.vcs.merge
 
 import com.intellij.CommonBundle
 import com.intellij.configurationStore.StoreReloadManager
-import com.intellij.diff.DiffManager
 import com.intellij.diff.InvalidDiffRequestException
 import com.intellij.diff.merge.MergeConflictModel
 import com.intellij.diff.merge.MergeResult
 import com.intellij.diff.statistics.FileOpenedFrom
 import com.intellij.diff.statistics.FileOpenedHow
-import com.intellij.diff.statistics.FileOpenedOn
-import com.intellij.diff.statistics.MergeFlow
 import com.intellij.diff.statistics.MergeSide
 import com.intellij.diff.statistics.MergeStatisticsCollector
 import com.intellij.diff.statistics.SideAppliedFrom
@@ -85,8 +82,7 @@ open class MultipleFileMergeDialog(
 
   private var popupCloseListener: ComponentAdapter? = null
 
-  /** How many times each file has been opened in the three-side viewer (1 on the first open). */
-  private val fileOpenCounts = mutableMapOf<VirtualFile, Int>()
+  private val mergeViewerLauncher = MergeViewerLauncher(project, model)
 
   private val columnNames = columns.map { it.name }
 
@@ -330,43 +326,12 @@ open class MultipleFileMergeDialog(
     runWithErrorHandling {
       for (file in files) {
         val howOpened = if (file in selected) FileOpenedHow.INTENTIONALLY else FileOpenedHow.AUTOMATICALLY
-        val result = showMergeDialogForFile(file, from, howOpened)
+        val result = mergeViewerLauncher.showMergeViewer(file, from, howOpened, getModalTaskOwner())
         if (result == MergeResult.CANCEL) return@runWithErrorHandling
       }
     }
 
     updateModelFromFiles()
-  }
-
-  @RequiresBlockingContext
-  @RequiresEdt
-  private fun showMergeDialogForFile(file: VirtualFile, from: FileOpenedFrom, howOpened: FileOpenedHow): MergeResult {
-    var mergeResult: MergeResult? = null
-    val request = runWithModalProgressBlocking(getModalTaskOwner(),
-                                               VcsBundle.message("multiple.file.merge.dialog.progress.title.loading.revisions")) {
-      model.mergeRequestBuilder(file).withTitles().withCallback { result: MergeResult ->
-        mergeResult = result
-        val resolution = model.applyViewerResult(file, result)
-        if (resolution != null) {
-          runWithModalProgressBlocking(getModalTaskOwner(),
-                                       VcsBundle.message("multiple.file.merge.dialog.progress.title.resolving.conflicts")) {
-            model.markFilesProcessed(listOf(file), resolution)
-          }
-        }
-      }.build()
-        .getOrThrow()
-        .also { request -> model.dataHolder.prepareModelIfSupported(file, request) }
-    }
-
-    val times = fileOpenCounts.getOrDefault(file, 0) + 1
-    fileOpenCounts[file] = times
-    val usedOn = if (model.dataHolder.isFileResolved(file)) FileOpenedOn.RESOLVED else FileOpenedOn.UNRESOLVED
-    MergeStatisticsCollector.logFileOpened(project, times, from, usedOn, howOpened)
-
-    // Tag the request so the three-side merge viewer reports the same flow for its own events (side.applied / revert.used in the viewer).
-    request.putUserData(MergeStatisticsCollector.MERGE_FLOW_KEY, MergeFlow.ITERATIVE)
-    DiffManager.getInstance().showMerge(project, request)
-    return mergeResult!!
   }
 
   @RequiresEdt
