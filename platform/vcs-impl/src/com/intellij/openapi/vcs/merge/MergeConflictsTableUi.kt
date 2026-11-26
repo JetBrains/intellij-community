@@ -132,6 +132,9 @@ private fun TreeTable.createCellRenderer(
 ) {
   tree.cellRenderer = object : ChangesBrowserNodeRenderer(project, showFlattenGetter, false) {
 
+    // The tree of a tree table never has the focus, because the table has it
+    override fun calcFocusedState(): Boolean = RenderingUtil.isFocused(tree)
+
     override fun appendFileName(vFile: VirtualFile?, fileName: @NlsSafe String, color: Color?) {
       super.appendFileName(vFile, fileName, null)
     }

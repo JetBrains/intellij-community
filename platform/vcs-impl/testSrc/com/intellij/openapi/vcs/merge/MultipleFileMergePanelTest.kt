@@ -10,6 +10,7 @@ import com.intellij.openapi.actionSystem.ex.CustomComponentAction
 import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vcs.VcsBundle
+import com.intellij.openapi.vcs.changes.ui.ChangesBrowserNode
 import com.intellij.openapi.vcs.merge.MergeProvider2
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.ExtensionTestUtil
@@ -19,6 +20,9 @@ import com.intellij.testFramework.junit5.RunMethodInEdt
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.ui.ClientProperty
+import com.intellij.ui.SimpleColoredComponent
+import com.intellij.ui.render.RenderingUtil
 import com.intellij.ui.treeStructure.treetable.ListTreeTableModelOnColumns
 import com.intellij.util.ui.ColumnInfo
 import com.intellij.util.ui.UIUtil
@@ -28,11 +32,13 @@ import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import java.awt.Color
 import java.awt.Component
 import java.awt.Container
 import javax.swing.JButton
 import javax.swing.JComponent
 import javax.swing.JRootPane
+import javax.swing.UIManager
 import javax.swing.tree.DefaultMutableTreeNode
 
 @TestApplication
@@ -211,16 +217,43 @@ internal class MultipleFileMergePanelTest {
     assertFalse(resolveButton.isEnabled)
   }
 
+  @Test
+  @RunMethodInEdt
+  fun selectedFileNameUsesFocusedSelectionForegroundWhileTableHasFocus(@TestDisposable disposable: Disposable) {
+    val file = LightVirtualFile("sample.txt", "text")
+    val table = createTable()
+    createDelegate(createModel(disposable, file), table = table).createCenterPanel()
+    // A headless table never has the focus. This property makes the table paint its selection as focused.
+    ClientProperty.put(table, RenderingUtil.ALWAYS_PAINT_SELECTION_AS_FOCUSED, true)
+    val forceFocusedSelectionForeground = UIManager.get(FORCE_FOCUSED_SELECTION_FOREGROUND)
+    UIManager.put(FORCE_FOCUSED_SELECTION_FOREGROUND, true)
+    try {
+      val renderer = table.tree.cellRenderer.getTreeCellRendererComponent(
+        table.tree, ChangesBrowserNode.createFile(project, file), true, false, true, 0, false) as SimpleColoredComponent
+
+      var fileNameForeground: Color? = null
+      val iterator = renderer.iterator()
+      while (iterator.hasNext()) {
+        if (iterator.next() == file.name) fileNameForeground = iterator.textAttributes.fgColor
+      }
+      assertEquals(UIUtil.getTreeSelectionForeground(true), fileNameForeground)
+    }
+    finally {
+      UIManager.put(FORCE_FOCUSED_SELECTION_FOREGROUND, forceFocusedSelectionForeground)
+    }
+  }
+
   private fun createModel(disposable: Disposable, file: VirtualFile): MultipleFileMergeModel =
     MultipleFileMergeModel(project, listOf(file), EmptyMergeProvider, MergeDialogCustomizer(), disposable)
 
   private fun createDelegate(
     model: MultipleFileMergeModel,
+    table: MergeConflictsTreeTable = createTable(),
     onAcceptAndFinish: () -> Unit = {},
   ): MultipleFileMergePanel = MultipleFileMergePanel(
     project = project,
     dialogModel = model,
-    table = createTable(),
+    table = table,
     columnNames = listOf("Name", "Yours", "Theirs"),
     mergeDialogCustomizer = MergeDialogCustomizer(),
     rootPane = JRootPane(),
@@ -342,3 +375,5 @@ private object UnmergeableMergeProvider : MergeProvider2 {
     override fun conflictResolvedForFile(file: VirtualFile, resolution: MergeSession.Resolution) {}
   }
 }
+
+private const val FORCE_FOCUSED_SELECTION_FOREGROUND = "Tree.forceFocusedSelectionForeground"
