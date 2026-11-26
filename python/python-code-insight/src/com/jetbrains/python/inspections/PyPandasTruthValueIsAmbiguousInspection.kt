@@ -2,10 +2,11 @@
 package com.jetbrains.python.inspections
 
 import com.intellij.codeInspection.LocalInspectionToolSession
-import com.intellij.codeInspection.LocalQuickFix
-import com.intellij.codeInspection.ProblemDescriptor
 import com.intellij.codeInspection.ProblemsHolder
+import com.intellij.modcommand.ModPsiUpdater
+import com.intellij.modcommand.PsiUpdateModCommandQuickFix
 import com.intellij.openapi.project.Project
+import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiElementVisitor
 import com.jetbrains.python.PyNames
 import com.jetbrains.python.PyPsiBundle
@@ -113,33 +114,33 @@ private fun PyExpression?.resolvePandasAmbiguousTarget(typeEvalContext: TypeEval
   }
 }
 
-private class ReferenceExpressionReplaceWithEmptyCheckQuickFix() : LocalQuickFix {
+private class ReferenceExpressionReplaceWithEmptyCheckQuickFix() : PsiUpdateModCommandQuickFix() {
   override fun getFamilyName(): String = PyPsiBundle.message("QFIX.pandas.truth.value.is.ambiguous.emptiness.check")
 
-  override fun applyFix(project: Project, descriptor: ProblemDescriptor) {
-    val element = descriptor.psiElement as? PyReferenceExpression ?: return
+  override fun applyFix(project: Project, element: PsiElement, updater: ModPsiUpdater) {
+    if (element !is PyReferenceExpression) return
     val factory = PyElementGenerator.getInstance(project)
     val newElement = factory.createExpressionFromText(LanguageLevel.forElement(element), "not ${element.text}.empty")
     element.replace(newElement)
   }
 }
 
-private class ReferenceExpressionReplaceWithExplicitNotNoneCheckQuickFix() : LocalQuickFix {
+private class ReferenceExpressionReplaceWithExplicitNotNoneCheckQuickFix() : PsiUpdateModCommandQuickFix() {
   override fun getFamilyName(): String = PyPsiBundle.message("QFIX.pandas.truth.value.is.ambiguous.none.check")
 
-  override fun applyFix(project: Project, descriptor: ProblemDescriptor) {
-    val element = descriptor.psiElement as? PyReferenceExpression ?: return
+  override fun applyFix(project: Project, element: PsiElement, updater: ModPsiUpdater) {
+    if (element !is PyReferenceExpression) return
     val factory = PyElementGenerator.getInstance(project)
     val newElement = factory.createExpressionFromText(LanguageLevel.forElement(element), "${element.text} is not None")
     element.replace(newElement)
   }
 }
 
-private class NotPrefixExpressionReplaceWithEmptyCheckQuickFix() : LocalQuickFix {
+private class NotPrefixExpressionReplaceWithEmptyCheckQuickFix() : PsiUpdateModCommandQuickFix() {
   override fun getFamilyName(): String = PyPsiBundle.message("QFIX.pandas.truth.value.is.ambiguous.emptiness.check")
 
-  override fun applyFix(project: Project, descriptor: ProblemDescriptor) {
-    val element = descriptor.psiElement as? PyPrefixExpression ?: return
+  override fun applyFix(project: Project, element: PsiElement, updater: ModPsiUpdater) {
+    if (element !is PyPrefixExpression) return
     val operand = element.operand ?: return
     val factory = PyElementGenerator.getInstance(project)
     val newElement = factory.createExpressionFromText(LanguageLevel.forElement(element), "${operand.text}.empty")
