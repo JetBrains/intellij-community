@@ -419,4 +419,12 @@ private val LOG = logger<TerminalPersistentSession>()
 
 private const val OUTPUT_CAPACITY: Int = 16
 
-private val LAGGING_CLIENT_TIMEOUT: Duration = 3.seconds
+/**
+ * The longest wait for a client that takes no output. The value is a compromise of two costs:
+ * - With a closed client, a process that prints stops for up to this time. The host keeps the RPC call of a closed client alive.
+ * - The output after a snapshot waits until the snapshot crosses the network. A short limit detaches a client that receives a big snapshot,
+ *   and its next attach sends the snapshot again.
+ *
+ * 10 s covers about 12 MB on the wire at 10 Mbit/s.
+ */
+private val LAGGING_CLIENT_TIMEOUT: Duration = 10.seconds

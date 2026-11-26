@@ -182,7 +182,7 @@ internal class TerminalPersistentSessionsManagerTest {
   }
 
   @Test
-  fun `a client that takes no output for 3 s does not stop the process, and its flow ends without Exited`() =
+  fun `a client that takes no output for the lag limit does not stop the process, and its flow ends without Exited`() =
     withSession(main = "$PRINT_LINES; : > '${tempDir.resolve(OUTPUT_DONE)}'; exec cat -u") { session ->
       val events = mutableListOf<TerminalPersistentSessionOutputEvent>()
       val snapshotReceived = CompletableDeferred<Unit>()
