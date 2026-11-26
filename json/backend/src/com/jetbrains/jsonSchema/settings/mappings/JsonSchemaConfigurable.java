@@ -1,7 +1,7 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.jsonSchema.settings.mappings;
 
-import com.intellij.execution.configurations.RuntimeConfigurationWarning;
+import com.intellij.CommonBundle;
 import com.intellij.json.JsonBundle;
 import com.intellij.notification.NotificationGroupManager;
 import com.intellij.openapi.options.ConfigurationException;
@@ -169,7 +169,7 @@ public final class JsonSchemaConfigurable extends NamedConfigurable<UserDefinedJ
     final String error = JsonSchemaReader.checkIfValidJsonSchema(myProject, vFile);
     if (error != null) {
       logErrorForUser(error);
-      throw new RuntimeConfigurationWarning(error);
+      throw new ConfigurationException(error, CommonBundle.message("title.warning"));
     }
   }
 
