@@ -11,14 +11,10 @@ Compile bytecode for c2.toInt()
 Compile bytecode for arg0
 KotlinStackFrame (frameInlineClassExtensionParameters.kt:10)
     JavaValue[local] this: kotlin.UInt = 5
-        JavaValue[field] data: int = 5 (UInt.!EXT!)
     JavaValue[local] context-Int = 3
-    JavaValue[local] context-UInt: UInt@uniqueID = 4
-        JavaValue[field] data: int = 4 (UInt.!EXT!)
+    JavaValue[local] context-UInt = 4
     JavaValue[local] c2: kotlin.UInt = 4 (frameInlineClassExtensionParameters.kt:6)
-        JavaValue[field] data: int = 4 (UInt.!EXT!)
     JavaValue[local] y: kotlin.UInt = 7 (frameInlineClassExtensionParameters.kt:7)
-        JavaValue[field] data: int = 7 (UInt.!EXT!)
     JavaValue[local] c1: int = 3 (frameInlineClassExtensionParameters.kt:6)
     JavaValue[local] x: int = 6 (frameInlineClassExtensionParameters.kt:7)
     JavaValue[local] arg0: int = 42 (frameInlineClassExtensionParameters.kt:8)

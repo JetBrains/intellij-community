@@ -8,7 +8,6 @@ KotlinStackFrame (frameJvmExposeBoxedParameter.kt:11)
     JavaValue[this] this: B@uniqueID = frameJvmExposeBoxedParameter.B@hashCode
         DummyMessageValueNode = Class has no properties
     JavaValue[local] t: kotlin.UInt = 1 (frameJvmExposeBoxedParameter.kt:9)
-        JavaValue[field] data: int = 1 (UInt.!EXT!)
 Disconnected from the target VM
 
 Process finished with exit code 0

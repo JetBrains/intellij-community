@@ -16,14 +16,10 @@ KotlinStackFrame (frameInlineClassMethodParameters.kt:12)
     JavaValue[local] this (@InlineClassTest): frameInlineClassMethodParameters.InlineClassTest = InlineClassTest(a=1)
         JavaValue[field] a: int = 1 (frameInlineClassMethodParameters.kt:7)
     JavaValue[local] this: kotlin.UInt = 5
-        JavaValue[field] data: int = 5 (UInt.!EXT!)
     JavaValue[local] context-Int = 3
-    JavaValue[local] context-UInt: UInt@uniqueID = 4
-        JavaValue[field] data: int = 4 (UInt.!EXT!)
+    JavaValue[local] context-UInt = 4
     JavaValue[local] c2: kotlin.UInt = 4 (frameInlineClassMethodParameters.kt:8)
-        JavaValue[field] data: int = 4 (UInt.!EXT!)
     JavaValue[local] y: kotlin.UInt = 7 (frameInlineClassMethodParameters.kt:9)
-        JavaValue[field] data: int = 7 (UInt.!EXT!)
     JavaValue[local] c1: int = 3 (frameInlineClassMethodParameters.kt:8)
     JavaValue[local] x: int = 6 (frameInlineClassMethodParameters.kt:9)
     JavaValue[local] arg0: int = 42 (frameInlineClassMethodParameters.kt:10)

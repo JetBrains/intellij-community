@@ -9,7 +9,6 @@ Compile bytecode for first == UInt.MAX_VALUE
 Compile bytecode for second.a
 KotlinStackFrame (frameInlineClassLocals.kt:19)
     JavaValue[local] u: kotlin.UInt = 1 (frameInlineClassLocals.kt:12)
-        JavaValue[field] data: int = 1 (UInt.!EXT!)
     JavaValue[local] ih: frameInlineClassLocals.IntHolder = IntHolder(a=2) (frameInlineClassLocals.kt:13)
         JavaValue[field] a: int = 2 (frameInlineClassLocals.kt:6)
     JavaValue[local] sh: frameInlineClassLocals.StringHolder = StringHolder(s=a) (frameInlineClassLocals.kt:14)
@@ -19,7 +18,6 @@ KotlinStackFrame (frameInlineClassLocals.kt:19)
     JavaValue[local] boxed: frameInlineClassLocals.IntHolder = IntHolder(a=3) (frameInlineClassLocals.kt:16)
         JavaValue[field] a: int = 3 (frameInlineClassLocals.kt:6)
     JavaValue[local] first: kotlin.UInt = 4294967295 (frameInlineClassLocals.kt:17)
-        JavaValue[field] data: int = -1 (UInt.!EXT!)
     JavaValue[local] second: frameInlineClassLocals.IntHolder = IntHolder(a=4) (frameInlineClassLocals.kt:17)
         JavaValue[field] a: int = 4 (frameInlineClassLocals.kt:6)
 Disconnected from the target VM

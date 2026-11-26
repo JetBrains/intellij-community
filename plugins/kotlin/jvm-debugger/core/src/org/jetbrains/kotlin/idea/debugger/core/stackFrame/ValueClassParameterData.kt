@@ -21,9 +21,11 @@ import com.sun.jdi.ObjectReference
 import com.sun.jdi.Type
 import com.sun.jdi.Value
 import org.jetbrains.kotlin.idea.debugger.base.util.decodeValueClassVariableName
+import org.jetbrains.kotlin.idea.debugger.core.UnsignedArrayKind
 import org.jetbrains.kotlin.idea.debugger.core.ValueClassRef
 import org.jetbrains.kotlin.idea.debugger.core.boxValueClassValue
 import org.jetbrains.kotlin.idea.debugger.core.findValueClassRef
+import org.jetbrains.kotlin.idea.debugger.core.setUnsignedArrayRenderer
 import org.jetbrains.kotlin.idea.debugger.core.unboxValueClassValue
 import org.jetbrains.kotlin.load.java.ValueClassParameterNames
 
@@ -50,11 +52,17 @@ internal class ValueClassParameterDescriptorImpl(
     private var valueClassType: ClassType? = null
     private var valueClassRef: ValueClassRef? = null
 
+    private val unsignedArrayKind = UnsignedArrayKind.of(classFqName)
+
     override fun calcValue(evaluationContext: EvaluationContextImpl?): Value? {
         val slotValue = super.calcValue(evaluationContext)
         val ref = evaluationContext?.let { findValueClassRef(it, classFqName, slotValue, localVariable.typeName()) }
         valueClassRef = ref
         val underlyingValue = if (ref != null) ref.value else slotValue
+        if (unsignedArrayKind != null) {
+            setUnsignedArrayRenderer(this, unsignedArrayKind)
+            return underlyingValue
+        }
         val variable = localVariable
         val instance = if (evaluationContext != null && variable.frame.isLocalVariableVisible(variable)) {
             boxValueClassValue(evaluationContext, classFqName, underlyingValue)
@@ -65,7 +73,7 @@ internal class ValueClassParameterDescriptorImpl(
         return if (instance != null) instance.value else underlyingValue
     }
 
-    override fun getDeclaredType(): String? = valueClassType?.name() ?: super.getDeclaredType()
+    override fun getDeclaredType(): String? = unsignedArrayKind?.arrayClassFqName ?: valueClassType?.name() ?: super.getDeclaredType()
 
     override fun isPrimitive(): Boolean = valueClassType == null && super.isPrimitive()
 
@@ -76,8 +84,7 @@ internal class ValueClassParameterDescriptorImpl(
             set(expression, callback, debuggerContext, object : SetValueRunnable {
                 override fun setValue(evaluationContext: EvaluationContextImpl, newValue: Value?) {
                     // The slot holds the underlying value, so a new instance of the inline class needs unboxing
-                    val type = valueClassType
-                    val underlyingValue = if (type != null) unboxValueClassValue(evaluationContext, type, newValue) else newValue
+                    val underlyingValue = unboxValueClassValue(evaluationContext, classFqName, newValue)
                     val ref = valueClassRef
                     if (ref != null) {
                         ref.setValue(preprocessValue(evaluationContext, underlyingValue, ref.element.type()))
@@ -106,17 +113,22 @@ internal class ValueClassFieldDescriptorImpl(
     private val classFqName: String
 ) : FieldDescriptorImpl(project, obj, field) {
     private var valueClassType: ClassType? = null
+    private val unsignedArrayKind = UnsignedArrayKind.of(classFqName)
 
     override fun calcValue(evaluationContext: EvaluationContextImpl?): Value? {
         val fieldValue = super.calcValue(evaluationContext)
         val ref = evaluationContext?.let { findValueClassRef(it, classFqName, fieldValue, field.typeName()) }
         val underlyingValue = if (ref != null) ref.value else fieldValue
+        if (unsignedArrayKind != null) {
+            setUnsignedArrayRenderer(this, unsignedArrayKind)
+            return underlyingValue
+        }
         val instance = evaluationContext?.let { boxValueClassValue(it, classFqName, underlyingValue) }
         valueClassType = instance?.type
         return if (instance != null) instance.value else underlyingValue
     }
 
-    override fun getDeclaredType(): String? = valueClassType?.name() ?: super.getDeclaredType()
+    override fun getDeclaredType(): String? = unsignedArrayKind?.arrayClassFqName ?: valueClassType?.name() ?: super.getDeclaredType()
 
     override fun isPrimitive(): Boolean = valueClassType == null && super.isPrimitive()
 }

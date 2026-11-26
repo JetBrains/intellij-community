@@ -47,11 +47,13 @@ fun boxValueClassValue(evaluationContext: EvaluationContextImpl, classFqName: St
 }
 
 /**
- * Returns the underlying value of [value] if it is an instance of the inline class [type], or [value] itself otherwise.
+ * Returns the underlying value of [value] if it is an instance of the inline class [classFqName], or [value] itself otherwise.
  * The underlying value comes from `unbox-impl`.
  */
-fun unboxValueClassValue(evaluationContext: EvaluationContextImpl, type: ClassType, value: Value?): Value? {
-    if (value !is ObjectReference || value.referenceType() != type) return value
+fun unboxValueClassValue(evaluationContext: EvaluationContextImpl, classFqName: String, value: Value?): Value? {
+    if (value !is ObjectReference) return value
+    val type = value.referenceType() as? ClassType ?: return value
+    if (type.name() !in jvmClassNameCandidates(classFqName)) return value
     val unboxMethod = type.methodsByName(UNBOX_METHOD_NAME).singleOrNull { !it.isStatic } ?: return value
     return evaluationContext.debugProcess.invokeMethod(evaluationContext, value, unboxMethod, emptyList())
 }

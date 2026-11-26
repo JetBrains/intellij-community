@@ -35,6 +35,7 @@ import com.intellij.xdebugger.frame.XValuePlace
 import com.intellij.xdebugger.impl.ui.XDebuggerUIConstants
 import com.sun.jdi.ArrayType
 import kotlinx.coroutines.runBlocking
+import org.jetbrains.kotlin.idea.debugger.core.UnsignedArrayRenderer
 import org.jetbrains.kotlin.idea.debugger.core.render.GetterDescriptor
 import org.jetbrains.kotlin.idea.debugger.core.stackFrame.DelegateDescriptor
 import org.jetbrains.kotlin.idea.debugger.coroutine.data.ContinuationVariableValueDescriptorImpl
@@ -127,7 +128,8 @@ internal class FramePrinter(private val suspendContext: SuspendContextImpl) {
 
         if (valueDescriptor.isMapEntryDescriptor) {
             return MAP_ENTRY_TEST_LABEL
-        } else if (valueDescriptor.isArrayDescriptor) {
+        } else if (valueDescriptor.isArrayDescriptor && valueDescriptor.lastRenderer !is UnsignedArrayRenderer) {
+            // UnsignedArrayRenderer computes the label at once, so the output stays stable
             return ARRAY_TEST_LABEL
         }
 

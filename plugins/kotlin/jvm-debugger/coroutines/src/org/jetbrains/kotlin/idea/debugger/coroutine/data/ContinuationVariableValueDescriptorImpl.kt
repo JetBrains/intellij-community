@@ -11,8 +11,10 @@ import com.sun.jdi.ObjectReference
 import com.sun.jdi.Value
 import org.jetbrains.kotlin.idea.debugger.base.util.decodeValueClassVariableName
 import org.jetbrains.kotlin.idea.debugger.base.util.evaluate.DefaultExecutionContext
+import org.jetbrains.kotlin.idea.debugger.core.UnsignedArrayKind
 import org.jetbrains.kotlin.idea.debugger.core.boxValueClassValue
 import org.jetbrains.kotlin.idea.debugger.core.findValueClassRef
+import org.jetbrains.kotlin.idea.debugger.core.setUnsignedArrayRenderer
 
 class ContinuationVariableValueDescriptorImpl(
   defaultExecutionContext: DefaultExecutionContext,
@@ -22,11 +24,16 @@ class ContinuationVariableValueDescriptorImpl(
   private val valueClassFqName: String? = null
 ) : ValueDescriptorImpl(defaultExecutionContext.project) {
 
+    // The initializer calls calcValue, so the property goes first
+    private val unsignedArrayKind = valueClassFqName?.let(UnsignedArrayKind::of)
+
     init {
         setContext(defaultExecutionContext.evaluationContext)
     }
 
     override fun calcValueName() = variableName
+
+    override fun getDeclaredType(): String? = unsignedArrayKind?.arrayClassFqName ?: super.getDeclaredType()
 
     /**
      * Shows the variable as an instance of the inline class [valueClassFqName] if the field holds its underlying value,
@@ -35,10 +42,18 @@ class ContinuationVariableValueDescriptorImpl(
      */
     override fun calcValue(evaluationContext: EvaluationContextImpl?): Value? {
         val fieldValue = calcUnderlyingValue()
-        if (valueClassFqName == null || evaluationContext == null) return fieldValue
         // The field type is `Object`, so the check uses the type of the value
-        val ref = findValueClassRef(evaluationContext, valueClassFqName, fieldValue, declaredTypeName = null)
+        val ref = if (valueClassFqName != null && evaluationContext != null) {
+            findValueClassRef(evaluationContext, valueClassFqName, fieldValue, declaredTypeName = null)
+        } else {
+            null
+        }
         val underlyingValue = if (ref != null) ref.value else fieldValue
+        if (unsignedArrayKind != null) {
+            setUnsignedArrayRenderer(this, unsignedArrayKind)
+            return underlyingValue
+        }
+        if (valueClassFqName == null || evaluationContext == null) return underlyingValue
         val instance = boxValueClassValue(evaluationContext, valueClassFqName, underlyingValue) ?: return underlyingValue
         return instance.value
     }

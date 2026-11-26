@@ -12,6 +12,7 @@ import com.intellij.debugger.jdi.LocalVariableProxyImpl
 import com.intellij.debugger.ui.impl.watch.FieldDescriptorImpl
 import com.intellij.debugger.ui.impl.watch.LocalVariableDescriptorImpl
 import com.intellij.debugger.ui.impl.watch.ValueDescriptorImpl
+import com.intellij.debugger.ui.tree.render.NodeRenderer
 import com.intellij.openapi.project.Project
 import com.intellij.psi.JavaPsiFacade
 import com.intellij.psi.PsiExpression
@@ -71,7 +72,15 @@ class DelegateDescriptor(
 ) : ValueDescriptorImpl(delegate.project) {
     override fun getName() = valueName
 
-    override fun calcValue(evaluationContext: EvaluationContextImpl?): Value? = delegate.calcValue(evaluationContext)
+    override fun calcValue(evaluationContext: EvaluationContextImpl?): Value? {
+        val value = delegate.calcValue(evaluationContext)
+        // The delegate can select a renderer for its value, see [setUnsignedArrayRenderer]
+        val renderer = delegate.lastRenderer
+        if (renderer is NodeRenderer && lastRenderer == null) {
+            setRenderer(renderer)
+        }
+        return value
+    }
 
     override fun getDescriptorEvaluation(context: DebuggerContext?): PsiExpression {
         if (isKotlinContext(context) && needsKotlinSourceName(valueName, project)) {

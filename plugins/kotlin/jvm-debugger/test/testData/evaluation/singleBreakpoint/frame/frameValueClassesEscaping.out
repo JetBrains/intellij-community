@@ -16,12 +16,9 @@ KotlinStackFrame (frameValueClassesEscaping.kt:13)
         JavaValue[field] $-: int = 5
     JavaValue[local] $- = 3
     JavaValue[local] context-Int = 3
-    JavaValue[local] $--: UInt@uniqueID = 4
-        JavaValue[field] data: int = 4 (UInt.!EXT!)
-    JavaValue[local] context-UInt: UInt@uniqueID = 4
-        JavaValue[field] data: int = 4 (UInt.!EXT!)
+    JavaValue[local] $-- = 4
+    JavaValue[local] context-UInt = 4
     JavaValue[local] y: kotlin.UInt = 7 (frameValueClassesEscaping.kt:10)
-        JavaValue[field] data: int = 7 (UInt.!EXT!)
     JavaValue[local] x: int = 6 (frameValueClassesEscaping.kt:10)
     JavaValue[local] arg0: int = 42 (frameValueClassesEscaping.kt:11)
 Disconnected from the target VM

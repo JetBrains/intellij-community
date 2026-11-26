@@ -1,5 +1,7 @@
 // SHOW_KOTLIN_VARIABLES
 
+@file:OptIn(ExperimentalUnsignedTypes::class)
+
 package frameInlineClassSuspendLambdaCapture
 
 import kotlin.coroutines.Continuation
@@ -13,15 +15,15 @@ fun launch(block: suspend () -> Unit) {
     block.startCoroutine(Continuation(EmptyCoroutineContext) {})
 }
 
-fun InlineClass.test(ic: InlineClass, u: UInt) {
+fun InlineClass.test(ic: InlineClass, u: UInt, bytes: UByteArray) {
     launch {
         //Breakpoint!
-        println(a + ic.a + u.toInt())
+        println(a + ic.a + u.toInt() + bytes[0].toInt())
     }
 }
 
 fun main() {
-    InlineClass(3).test(InlineClass(1), 2u)
+    InlineClass(3).test(InlineClass(1), 2u, ubyteArrayOf(255u))
 }
 
 // PRINT_FRAME
@@ -34,3 +36,6 @@ fun main() {
 
 // EXPRESSION: a
 // RESULT: 3: I
+
+// EXPRESSION: bytes[0].toInt()
+// RESULT: 255: I

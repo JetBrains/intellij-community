@@ -51,6 +51,7 @@ import org.jetbrains.kotlin.idea.debugger.core.KotlinMetadataCacheService
 import org.jetbrains.kotlin.idea.debugger.core.isInKotlinSources
 import org.jetbrains.kotlin.idea.debugger.core.isInKotlinSourcesAsync
 import org.jetbrains.kotlin.idea.debugger.core.render.GetterDescriptor
+import org.jetbrains.kotlin.idea.debugger.core.render.isUnsignedNumberType
 import org.jetbrains.kotlin.idea.debugger.core.stackFrame.KotlinFieldData
 import org.jetbrains.kotlin.idea.debugger.core.stackFrame.capturedValueName
 import org.jetbrains.kotlin.idea.debugger.core.stackFrame.needsKotlinSourceName
@@ -66,7 +67,8 @@ import kotlin.metadata.jvm.getterSignature
 open class KotlinClassRenderer : ClassRenderer() {
     init {
         setIsApplicableChecker(Function { type: Type? ->
-            if (type is ReferenceType && type !is ArrayType && !type.canBeRenderedBetterByPlatformRenderers()) {
+            // An unsigned number has its own renderer, see `KotlinUnsignedNumberRenderer`
+            if (type is ReferenceType && type !is ArrayType && !type.canBeRenderedBetterByPlatformRenderers() && !type.isUnsignedNumberType()) {
                 return@Function type.isInKotlinSourcesAsync()
             }
             CompletableFuture.completedFuture(false)
