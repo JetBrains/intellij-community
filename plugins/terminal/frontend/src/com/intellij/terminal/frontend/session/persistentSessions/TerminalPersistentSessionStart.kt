@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.terminal.frontend.session.persistentSessions
 
+import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.project.Project
 import com.intellij.platform.eel.EelDescriptor
 import com.intellij.platform.eel.path.EelPath
@@ -53,6 +54,7 @@ internal suspend fun startPersistentTerminalSession(
   val info: TerminalPersistentSessionInfo
   val startupOptions: ShellStartupOptions
   if (runningInfo != null) {
+    LOG.info("Attaching to the running persistent session $id, process ${runningInfo.processId}")
     info = runningInfo
     // An attach skips the configure, so it transfers no files and reads no environment.
     startupOptions = runningInfo.toStartupOptions(requestedOptions, eelDescriptor)
@@ -62,10 +64,12 @@ internal suspend fun startPersistentTerminalSession(
     val shellCommand = checkNotNull(startupOptions.shellCommand) { "Shell command must not be null, $startupOptions" }
     ReworkedTerminalUsageCollector.logLocalShellStarted(project, ParametersListUtil.join(shellCommand))
     val startOptions = startupOptions.toPersistentStartOptions(shellCommand, geometry)
+    LOG.info("Starting the persistent session $id on the backend")
     info = try {
       durable { TerminalPersistentSessionsManagerApi.getInstance().startSession(projectId, id, startOptions) }
     }
     catch (e: Throwable) {
+      LOG.warn("The start of the persistent session $id failed or was cancelled, so the frontend ends the session")
       // The backend can continue the start after a cancellation or a failure of the call. Nothing else ends that session.
       // NonCancellable: the first call of `terminalApplicationScope` creates its service, and that fails in a cancelled context.
       withContext(NonCancellable) { terminatePersistentSession(projectId, id) }
@@ -85,6 +89,7 @@ internal suspend fun startPersistentTerminalSession(
     )
   }
   catch (e: Throwable) {
+    LOG.warn("The terminal session of the persistent session $id failed to start")
     // Nothing else ends a process that this start created. A process that was running before stays for the next attach.
     if (runningInfo == null) {
       runCatching { withContext(NonCancellable) { connector.close() } }.onFailure(e::addSuppressed)
@@ -138,3 +143,5 @@ private fun ShellStartupOptions.initialGeometry(): TerminalGridGeometryDto {
   val termSize = checkNotNull(initialTermSize) { "Initial term size must be set, $this" }
   return TerminalGridGeometryDto(TerminalGridSize(termSize.columns, termSize.rows), initialCellPixelSize ?: CellPixelSize.UNKNOWN.toDto())
 }
+
+private val LOG = logger<TerminalPersistentProcessConnector>()

@@ -10,7 +10,9 @@ import fleet.rpc.Rpc
 import fleet.rpc.remoteApiDescriptor
 import kotlinx.serialization.Serializable
 import org.jetbrains.annotations.ApiStatus
+import org.jetbrains.plugins.terminal.LocalTerminalDirectRunner
 import org.jetbrains.plugins.terminal.session.impl.dto.TerminalGridGeometryDto
+import org.jetbrains.plugins.terminal.session.toTermSize
 import org.jetbrains.plugins.terminal.startup.TerminalProcessType
 
 /**
@@ -72,6 +74,13 @@ data class TerminalPersistentSessionStartOptions(
   /** The scrollback limit of the emulator of the session. A snapshot carries it to the emulator of the client. */
   val maxScrollbackBytes: Int,
 )
+
+/** Formats the options for a log in the format of [LocalTerminalDirectRunner], and masks the secret variables. */
+@ApiStatus.Internal
+fun TerminalPersistentSessionStartOptions.toLogString(envDiff: Boolean): String {
+  val termSize = geometry.gridSize.toTermSize()
+  return LocalTerminalDirectRunner.stringifyStartOptions(shellCommand, workingDirectory, termSize, envVariables, envDiff)
+}
 
 @ApiStatus.Internal
 @Serializable

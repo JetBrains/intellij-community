@@ -4,6 +4,8 @@ package com.intellij.terminal.backend.persistentSessions
 import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
+import com.intellij.openapi.diagnostic.debug
+import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ProjectManager
 import com.intellij.openapi.project.ProjectManagerListener
@@ -26,6 +28,7 @@ import org.jetbrains.plugins.terminal.TerminalBundle
 import org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentSessionId
 import org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentSessionInfo
 import org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentSessionStartOptions
+import org.jetbrains.plugins.terminal.persistentSessions.toLogString
 import org.jetbrains.plugins.terminal.util.CONNECTOR_CLOSING_TIMEOUT
 import org.jetbrains.plugins.terminal.util.getNow
 import java.util.concurrent.ConcurrentHashMap
@@ -80,6 +83,7 @@ internal class TerminalPersistentSessionsManager(private val project: Project, p
   /** Idempotent. Removes the session at once. Waits for a start in progress, and starts the end of its process. Does not wait for its exit. */
   suspend fun terminateSession(id: TerminalPersistentSessionId) {
     val start = sessions.remove(id) ?: return
+    LOG.info("Ending the persistent session $id at the request of a client")
     // Nothing else ends the process of a start in progress, so a cancellation of the call must not stop the wait.
     withContext(NonCancellable) {
       start.awaitStarted()?.terminate()
@@ -92,6 +96,7 @@ internal class TerminalPersistentSessionsManager(private val project: Project, p
     options: TerminalPersistentSessionStartOptions,
   ): Deferred<TerminalPersistentSession> {
     check(!isProjectClosing) { "The project closes: $project" }
+    LOG.info("Starting the persistent session $id")
     val start = CompletableDeferred<TerminalPersistentSession>()
     sessions[id] = start
     // ATOMIC: the body must complete the start, also when the scope is cancelled before the body runs.
@@ -106,6 +111,7 @@ internal class TerminalPersistentSessionsManager(private val project: Project, p
         // The callers of startSession get the failure.
         start.completeExceptionally(e)
         rethrowControlFlowException(e)
+        LOG.warn("Failed to start the persistent session $id from ${options.toLogString(envDiff = false)}", e)
       }
     }
     return start
@@ -116,6 +122,9 @@ internal class TerminalPersistentSessionsManager(private val project: Project, p
       isProjectClosing = true
       sessions.values.toList().also { sessions.clear() }
     }
+    if (toTerminate.isNotEmpty()) {
+      LOG.info("Ending ${toTerminate.size} persistent sessions at the close of the project")
+    }
     // Each session ends in parallel, because one at a time can take much more time.
     coroutineScope {
       for (start in toTerminate) {
@@ -124,7 +133,7 @@ internal class TerminalPersistentSessionsManager(private val project: Project, p
           session.terminate()
           withTimeoutOrNull(CONNECTOR_CLOSING_TIMEOUT.toKotlinDuration()) {
             session.awaitTermination()
-          }
+          } ?: LOG.warn("The persistent session ${session.id} did not end in $CONNECTOR_CLOSING_TIMEOUT at the close of the project")
         }
       }
     }
@@ -147,3 +156,5 @@ private suspend fun Deferred<TerminalPersistentSession>.awaitStarted(): Terminal
   join()
   return getNow()
 }
+
+private val LOG = logger<TerminalPersistentSessionsManager>()
