@@ -116,6 +116,10 @@ public abstract class VirtualFileSystem {
    */
   public abstract void removeVirtualFileListener(@NotNull VirtualFileListener listener);
 
+  public void addVirtualFileListenerBackgroundable(@NotNull VirtualFileListener listener, @NotNull Disposable disposable) {
+    addVirtualFileListener(listener, disposable);
+  }
+
   /**
    * Implementation of deleting files in this file system.
    *

@@ -86,33 +86,6 @@ public class VirtualFileManagerImpl extends VirtualFileManager implements Dispos
     asyncFileListeners.add(new VirtualFileListenerBridge(myVirtualFileListenerMulticaster.getMulticaster()));
   }
 
-  private static final class VirtualFileListenerBridge implements AsyncFileListener {
-    private final VirtualFileListener myAdapted;
-
-    private VirtualFileListenerBridge(@NotNull VirtualFileListener adapted) {
-      myAdapted = adapted;
-    }
-
-    @Override
-    public @NotNull ChangeApplier prepareChange(@NotNull List<? extends @NotNull VFileEvent> events) {
-      return new ChangeApplier() {
-        @Override
-        public void beforeVfsChange() {
-          for (VFileEvent event : events) {
-            BulkVirtualFileListenerAdapter.fireBefore(myAdapted, event);
-          }
-        }
-
-        @Override
-        public void afterVfsChange() {
-          for (VFileEvent event : events) {
-            BulkVirtualFileListenerAdapter.fireAfter(myAdapted, event);
-          }
-        }
-      };
-    }
-  }
-
   public @NotNull List<VirtualFileSystem> getPhysicalFileSystems() {
     List<VirtualFileSystem> physicalFileSystems = new ArrayList<>(myPreCreatedFileSystems);
 

@@ -1877,6 +1877,7 @@ a:com.intellij.openapi.vfs.newvfs.NewVirtualFileSystem
 - com.intellij.openapi.vfs.newvfs.CachingVirtualFileSystem
 - com.intellij.openapi.vfs.newvfs.FileSystemInterface
 - <init>():V
+- addVirtualFileListenerBackgroundable(com.intellij.openapi.vfs.VirtualFileListener,com.intellij.openapi.Disposable):V
 - s:findCachedFileByPath(com.intellij.openapi.vfs.newvfs.NewVirtualFileSystem,java.lang.String):com.intellij.openapi.util.Pair
 - ps:findFileByPath(com.intellij.openapi.vfs.newvfs.NewVirtualFileSystem,java.lang.String):com.intellij.openapi.vfs.newvfs.NewVirtualFile
 - p:normalize(java.lang.String):java.lang.String

@@ -1717,6 +1717,7 @@ a:com.intellij.openapi.vfs.DeprecatedVirtualFileSystem
 - com.intellij.openapi.vfs.VirtualFileSystem
 - <init>():V
 - addVirtualFileListener(com.intellij.openapi.vfs.VirtualFileListener):V
+- addVirtualFileListenerBackgroundable(com.intellij.openapi.vfs.VirtualFileListener,com.intellij.openapi.Disposable):V
 - isReadOnly():Z
 - removeVirtualFileListener(com.intellij.openapi.vfs.VirtualFileListener):V
 - p:startEventPropagation():V
@@ -1894,6 +1895,7 @@ com.intellij.openapi.vfs.VirtualFileSet
 a:com.intellij.openapi.vfs.VirtualFileSystem
 - p:<init>():V
 - a:addVirtualFileListener(com.intellij.openapi.vfs.VirtualFileListener):V
+- addVirtualFileListenerBackgroundable(com.intellij.openapi.vfs.VirtualFileListener,com.intellij.openapi.Disposable):V
 - extractPresentableUrl(java.lang.String):java.lang.String
 - a:findFileByPath(java.lang.String):com.intellij.openapi.vfs.VirtualFile
 - getNioPath(com.intellij.openapi.vfs.VirtualFile):java.nio.file.Path

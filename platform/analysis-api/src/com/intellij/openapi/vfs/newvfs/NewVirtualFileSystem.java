@@ -1,7 +1,9 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.vfs.newvfs;
 
+import com.intellij.openapi.Disposable;
 import com.intellij.openapi.diagnostic.Logger;
+import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.util.io.FileAttributes;
 import com.intellij.openapi.util.text.StringUtil;
@@ -9,6 +11,7 @@ import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.vfs.VirtualFileListener;
 import com.intellij.openapi.vfs.VirtualFileManager;
 import com.intellij.openapi.vfs.VirtualFileSystem;
+import com.intellij.openapi.vfs.impl.VirtualFileListenerBridge;
 import com.intellij.openapi.vfs.newvfs.FileNavigator.NavigateResult;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -90,6 +93,14 @@ public abstract class NewVirtualFileSystem extends VirtualFileSystem implements 
       //noinspection deprecation
       VirtualFileManager.getInstance().removeVirtualFileListener(wrapper);
     }
+  }
+
+  @Override
+  public void addVirtualFileListenerBackgroundable(@NotNull VirtualFileListener listener, @NotNull Disposable disposable) {
+    VirtualFileListener wrapper = new VirtualFileFilteringListener(listener, this);
+    VirtualFileManager.getInstance().addAsyncFileListenerBackgroundable(new VirtualFileListenerBridge(wrapper), disposable);
+    myListenerWrappers.put(listener, wrapper);
+    Disposer.register(disposable, () -> myListenerWrappers.remove(listener, wrapper));
   }
 
   /** @deprecated unused; do not implement / override */

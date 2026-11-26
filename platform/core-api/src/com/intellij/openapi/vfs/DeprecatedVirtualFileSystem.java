@@ -7,16 +7,22 @@ import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.extensions.ExtensionPoint;
 import com.intellij.openapi.extensions.ExtensionPointUtil;
 import com.intellij.openapi.vfs.impl.BulkVirtualFileListenerAdapter;
+import com.intellij.openapi.vfs.impl.BulkVirtualFileListenerAdapterBackgroundable;
 import com.intellij.util.EventDispatcher;
 import com.intellij.util.KeyedLazyInstance;
+import com.intellij.util.concurrency.TransferredWriteActionService;
 import com.intellij.util.messages.MessageBusConnection;
+import com.intellij.util.ui.EDT;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
+import java.util.function.Consumer;
 
 public abstract class DeprecatedVirtualFileSystem extends VirtualFileSystem {
   private final EventDispatcher<VirtualFileListener> myEventDispatcher = EventDispatcher.create(VirtualFileListener.class);
+  private final EventDispatcher<VirtualFileListener> myEventDispatcherBackgroundable = EventDispatcher.create(VirtualFileListener.class);
 
   protected void startEventPropagation() {
     Application app = ApplicationManager.getApplication();
@@ -33,6 +39,8 @@ public abstract class DeprecatedVirtualFileSystem extends VirtualFileSystem {
 
       connection.subscribe(
         VirtualFileManager.VFS_CHANGES, new BulkVirtualFileListenerAdapter(myEventDispatcher.getMulticaster(), this));
+      connection.subscribe(
+        VirtualFileManager.VFS_CHANGES_BG, new BulkVirtualFileListenerAdapterBackgroundable(myEventDispatcherBackgroundable.getMulticaster(), this));
     }
   }
 
@@ -42,8 +50,27 @@ public abstract class DeprecatedVirtualFileSystem extends VirtualFileSystem {
   }
 
   @Override
+  public void addVirtualFileListenerBackgroundable(@NotNull VirtualFileListener listener, @NotNull Disposable disposable) {
+    myEventDispatcherBackgroundable.addListener(listener, disposable);
+  }
+
+  @Override
   public void removeVirtualFileListener(@NotNull VirtualFileListener listener) {
     myEventDispatcher.removeListener(listener);
+    myEventDispatcherBackgroundable.removeListener(listener);
+  }
+
+  private void fireEvent(@NotNull Consumer<? super VirtualFileListener> action) {
+    action.accept(myEventDispatcher.getMulticaster());
+    VirtualFileListener backgroundableMulticaster = myEventDispatcherBackgroundable.getMulticaster();
+    Application app = ApplicationManager.getApplication();
+    TransferredWriteActionService service = app != null && EDT.isCurrentThreadEdt() ? app.getService(TransferredWriteActionService.class) : null;
+    if (service != null) {
+      service.runOnBackgroundThreadWithTransferredWriteActionAndWait(() -> action.accept(backgroundableMulticaster));
+    }
+    else {
+      action.accept(backgroundableMulticaster);
+    }
   }
 
   protected void firePropertyChanged(Object requestor,
@@ -53,37 +80,37 @@ public abstract class DeprecatedVirtualFileSystem extends VirtualFileSystem {
                                      Object newValue) {
     assertWriteAccessAllowed();
     VirtualFilePropertyEvent event = new VirtualFilePropertyEvent(requestor, file, propertyName, oldValue, newValue);
-    myEventDispatcher.getMulticaster().propertyChanged(event);
+    fireEvent(l -> l.propertyChanged(event));
   }
 
   protected void fireContentsChanged(Object requestor, @NotNull VirtualFile file, long oldModificationStamp) {
     assertWriteAccessAllowed();
     VirtualFileEvent event = new VirtualFileEvent(requestor, file, file.getParent(), oldModificationStamp, file.getModificationStamp());
-    myEventDispatcher.getMulticaster().contentsChanged(event);
+    fireEvent(l -> l.contentsChanged(event));
   }
 
   protected void fireFileCreated(@Nullable Object requestor, @NotNull VirtualFile file) {
     assertWriteAccessAllowed();
     VirtualFileEvent event = new VirtualFileEvent(requestor, file, file.getParent(), 0, 0);
-    myEventDispatcher.getMulticaster().fileCreated(event);
+    fireEvent(l -> l.fileCreated(event));
   }
 
   protected void fireFileDeleted(Object requestor, @NotNull VirtualFile file, @NotNull String fileName, VirtualFile parent) {
     assertWriteAccessAllowed();
     VirtualFileEvent event = new VirtualFileEvent(requestor, file, parent, 0, 0);
-    myEventDispatcher.getMulticaster().fileDeleted(event);
+    fireEvent(l -> l.fileDeleted(event));
   }
 
   protected void fireFileMoved(Object requestor, @NotNull VirtualFile file, VirtualFile oldParent) {
     assertWriteAccessAllowed();
     VirtualFileMoveEvent event = new VirtualFileMoveEvent(requestor, file, oldParent, file.getParent());
-    myEventDispatcher.getMulticaster().fileMoved(event);
+    fireEvent(l -> l.fileMoved(event));
   }
 
   protected void fireFileCopied(@Nullable Object requestor, @NotNull VirtualFile originalFile, @NotNull VirtualFile createdFile) {
     assertWriteAccessAllowed();
     VirtualFileCopyEvent event = new VirtualFileCopyEvent(requestor, originalFile, createdFile);
-    myEventDispatcher.getMulticaster().fileCopied(event);
+    fireEvent(l -> l.fileCopied(event));
   }
 
   protected void fireBeforePropertyChange(Object requestor,
@@ -93,25 +120,25 @@ public abstract class DeprecatedVirtualFileSystem extends VirtualFileSystem {
                                           Object newValue) {
     assertWriteAccessAllowed();
     VirtualFilePropertyEvent event = new VirtualFilePropertyEvent(requestor, file, propertyName, oldValue, newValue);
-    myEventDispatcher.getMulticaster().beforePropertyChange(event);
+    fireEvent(l -> l.beforePropertyChange(event));
   }
 
   protected void fireBeforeContentsChange(Object requestor, @NotNull VirtualFile file) {
     assertWriteAccessAllowed();
     VirtualFileEvent event = new VirtualFileEvent(requestor, file, file.getParent(), 0, 0);
-    myEventDispatcher.getMulticaster().beforeContentsChange(event);
+    fireEvent(l -> l.beforeContentsChange(event));
   }
 
   protected void fireBeforeFileDeletion(Object requestor, @NotNull VirtualFile file) {
     assertWriteAccessAllowed();
     VirtualFileEvent event = new VirtualFileEvent(requestor, file, file.getParent(), 0, 0);
-    myEventDispatcher.getMulticaster().beforeFileDeletion(event);
+    fireEvent(l -> l.beforeFileDeletion(event));
   }
 
   protected void fireBeforeFileMovement(Object requestor, @NotNull VirtualFile file, VirtualFile newParent) {
     assertWriteAccessAllowed();
     VirtualFileMoveEvent event = new VirtualFileMoveEvent(requestor, file, file.getParent(), newParent);
-    myEventDispatcher.getMulticaster().beforeFileMovement(event);
+    fireEvent(l -> l.beforeFileMovement(event));
   }
 
   protected void assertWriteAccessAllowed() {
