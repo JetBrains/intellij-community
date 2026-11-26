@@ -1,16 +1,15 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.codeInsight.intentions;
 
-import com.intellij.codeInsight.FileModificationService;
-import com.intellij.openapi.application.WriteAction;
-import com.intellij.openapi.editor.Editor;
-import com.intellij.openapi.project.Project;
+import com.intellij.modcommand.ActionContext;
+import com.intellij.modcommand.ModCommand;
+import com.intellij.modcommand.ModCommandAction;
+import com.intellij.modcommand.ModPsiUpdater;
+import com.intellij.modcommand.Presentation;
 import com.intellij.psi.PsiElement;
-import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiInvalidElementAccessException;
 import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.usageView.UsageInfo;
-import com.intellij.util.IncorrectOperationException;
 import com.intellij.util.containers.ContainerUtil;
 import com.jetbrains.python.PyNames;
 import com.jetbrains.python.PyPsiBundle;
@@ -30,35 +29,35 @@ import com.jetbrains.python.psi.PyUtil;
 import com.jetbrains.python.psi.PyYieldExpression;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
 @ApiStatus.Internal
-public final class PyConvertMethodToPropertyIntention extends PyBaseIntentionAction {
+public final class PyConvertMethodToPropertyIntention implements ModCommandAction {
   @Override
   public @NotNull String getFamilyName() {
     return PyPsiBundle.message("INTN.convert.method.to.property");
   }
 
   @Override
-  public @NotNull String getText() {
-    return PyPsiBundle.message("INTN.convert.method.to.property");
+  public @Nullable Presentation getPresentation(@NotNull ActionContext context) {
+    return findMethod(context) != null ? Presentation.of(PyPsiBundle.message("INTN.convert.method.to.property")) : null;
   }
 
-  @Override
-  public boolean isAvailable(@NotNull Project project, Editor editor, PsiFile psiFile) {
-    if (!(psiFile instanceof PyFile)) {
-      return false;
+  private static @Nullable PyFunction findMethod(@NotNull ActionContext context) {
+    if (!(context.file() instanceof PyFile)) {
+      return null;
     }
-    final PsiElement element = PyUtil.findNonWhitespaceAtOffset(psiFile, editor.getCaretModel().getOffset());
+    final PsiElement element = PyUtil.findNonWhitespaceAtOffset(context.file(), context.offset());
     final PyFunction function = PsiTreeUtil.getParentOfType(element, PyFunction.class);
-    if (function == null) return false;
+    if (function == null) return null;
     final PyClass containingClass = function.getContainingClass();
-    if (containingClass == null) return false;
-    if (function.getParameterList().getParameters().length > 1) return false;
+    if (containingClass == null) return null;
+    if (function.getParameterList().getParameters().length > 1) return null;
 
     final PyDecoratorList decoratorList = function.getDecoratorList();
-    if (decoratorList != null) return false;
+    if (decoratorList != null) return null;
 
     final boolean[] available = {false};
     function.accept(new PyRecursiveElementVisitor() {
@@ -74,40 +73,26 @@ public final class PyConvertMethodToPropertyIntention extends PyBaseIntentionAct
       }
     });
 
-    return available[0];
+    return available[0] ? function : null;
   }
 
   @Override
-  public boolean startInWriteAction() {
-    return false;
+  public @NotNull ModCommand perform(@NotNull ActionContext context) {
+    final PyFunction function = findMethod(context);
+    if (function == null) return ModCommand.nop();
+    final List<PsiElement> usages = ContainerUtil.mapNotNull(PyPsiIndexUtil.findUsages(function, false), UsageInfo::getElement);
+    return ModCommand.psiUpdate(context, updater -> convert(function, usages, updater));
   }
 
-  @Override
-  public void doInvoke(@NotNull Project project, Editor editor, PsiFile file) throws IncorrectOperationException {
-    final PsiElement element = PyUtil.findNonWhitespaceAtOffset(file, editor.getCaretModel().getOffset());
-    PyFunction problemFunction = PsiTreeUtil.getParentOfType(element, PyFunction.class);
-    if (problemFunction == null) return;
-    final PyClass containingClass = problemFunction.getContainingClass();
-    if (containingClass == null) return;
-    final List<UsageInfo> usages = PyPsiIndexUtil.findUsages(problemFunction, false);
-
-    if (!prepareForWrite(file, usages)) return;
-
-    WriteAction.run(() -> {
-      PyUtil.addDecorator(problemFunction, "@" + PyNames.PROPERTY);
-      deleteUsages(usages);
-    });
+  private static void convert(@NotNull PyFunction originalFunction, @NotNull List<PsiElement> originalUsages, @NotNull ModPsiUpdater updater) {
+    final PyFunction function = updater.getWritable(originalFunction);
+    final List<PsiElement> usages = ContainerUtil.map(originalUsages, updater::getWritable);
+    PyUtil.addDecorator(function, "@" + PyNames.PROPERTY);
+    deleteUsages(usages);
   }
 
-  private static boolean prepareForWrite(PsiFile file, List<UsageInfo> usages) {
-    List<PsiElement> toWrite = ContainerUtil.prepend(ContainerUtil.mapNotNull(usages, UsageInfo::getElement), file);
-    if (!FileModificationService.getInstance().preparePsiElementsForWrite(toWrite)) return false;
-    return true;
-  }
-
-  private static void deleteUsages(List<UsageInfo> usages) {
-    for (UsageInfo usage : usages) {
-      final PsiElement usageElement = usage.getElement();
+  private static void deleteUsages(@NotNull List<PsiElement> usages) {
+    for (PsiElement usageElement : usages) {
       if (usageElement instanceof PyReferenceExpression) {
         final PsiElement parent = usageElement.getParent();
         if (parent instanceof PyCallExpression callExpression) {
