@@ -54,6 +54,7 @@ import com.intellij.openapi.ui.popup.JBPopupFactory
 import com.intellij.openapi.ui.popup.ListPopup
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.NlsActions
+import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.openapi.util.text.StringUtil.ELLIPSIS
 import com.intellij.openapi.wm.IdeFrame
@@ -163,6 +164,9 @@ private fun isFirst(toolbar: ActionToolbarImpl): Boolean {
 }
 
 private val runToolbarDataKey = Key.create<Boolean>("run-toolbar-data")
+
+/** The name of the project of the current run configuration, for a frame with several run projects. The tooltip of the selector shows it. */
+private val CURRENT_RUN_PROJECT_NAME: Key<@NlsSafe String> = Key.create("run-toolbar-current-run-project-name")
 
 internal class RedesignedRunToolbarWrapper : WindowHeaderPlaceholder() {
 
@@ -547,6 +551,9 @@ open class RedesignedRunConfigurationSelector : TogglePopupAction(), CustomCompo
       // Replace the maybe-cut-off name (set by delegate.update) with the full one, the UI will then cut it as needed.
       e.presentation.setText(configurationName, false)
     }
+    // the event has the current run project of the frame, see the data context of the toolbar in createRunActionToolbar
+    val runProject = e.project?.takeIf { configurationName != null && FrameRunConfigurations.runProjectsOf(it).size > 1 }
+    e.presentation.putClientProperty(CURRENT_RUN_PROJECT_NAME, runProject?.name)
 
     if (e.place == ActionPlaces.ACTION_SEARCH) {
       e.presentation.isEnabledAndVisible = false
@@ -609,7 +616,12 @@ private class RedesignedRunConfigurationSelectorButton(
   }
 
   override fun getToolTipText(): String {
-    return if (isTrimmed) {
+    val runProjectName = myPresentation.getClientProperty(CURRENT_RUN_PROJECT_NAME)
+    return if (runProjectName != null) {
+      ExecutionBundle.message("choose.run.configuration.action.new.ui.button.description.in.project",
+                              StringUtil.escapeXmlEntities(text), StringUtil.escapeXmlEntities(runProjectName))
+    }
+    else if (isTrimmed) {
       ExecutionBundle.message("choose.run.configuration.action.new.ui.button.description.long",
                                      StringUtil.escapeXmlEntities(text))
     }
