@@ -1,7 +1,6 @@
 // Copyright 2000-2021 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package org.jetbrains.plugins.github.pullrequest.data
 
-import com.intellij.collaboration.async.launchNow
 import com.intellij.collaboration.async.nestedDisposable
 import com.intellij.collaboration.util.getOrNull
 import com.intellij.openapi.application.EDT
@@ -90,7 +89,7 @@ internal class GHPRDataProviderRepositoryImpl(
 
     val providerCs = cs.childScope(GHPRDataProviderImpl::class.java.name)
     val detailsData = GHPRDetailsDataProviderImpl(providerCs, detailsService, id, messageBus)
-    providerCs.launchNow(Dispatchers.EDT) {
+    providerCs.launch(Dispatchers.EDT) {
       detailsData.detailsComputationFlow.mapNotNull { it.getOrNull() }.collect {
         providerDetailsLoadedEventDispatcher.multicaster.onDetailsLoaded(it)
       }
