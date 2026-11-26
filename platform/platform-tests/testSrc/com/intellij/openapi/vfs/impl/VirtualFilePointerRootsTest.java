@@ -261,8 +261,7 @@ public class VirtualFilePointerRootsTest extends HeavyPlatformTestCase {
         ProjectRootManager.getInstance(getProject()).getFileIndex().getModuleForFile(dir1);
       }
     };
-    LocalFileSystem.getInstance().addVirtualFileListener(listener);
-    Disposer.register(disposable, () -> LocalFileSystem.getInstance().removeVirtualFileListener(listener));
+    LocalFileSystem.getInstance().addVirtualFileListenerBackgroundable(listener, disposable);
 
     assertTrue(FileUtil.delete(new File(dir1.getPath())));
     LOG.debug("deleted " + dir1);

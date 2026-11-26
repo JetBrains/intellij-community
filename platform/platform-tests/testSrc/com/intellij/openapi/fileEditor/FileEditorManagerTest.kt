@@ -29,6 +29,8 @@ import com.intellij.openapi.application.WriteActionListener
 import com.intellij.openapi.application.backgroundWriteAction
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.application.runWriteAction
+import com.intellij.openapi.application.writeIntentReadAction
+import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.components.ExpandMacroToPathMap
 import com.intellij.openapi.components.service
 import com.intellij.openapi.editor.Document
@@ -133,6 +135,7 @@ import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.fileEditorManagerFixture
 import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.intellij.testFramework.registerOrReplaceServiceInstance
 import com.intellij.testFramework.replaceService
 import com.intellij.util.io.write
@@ -181,6 +184,7 @@ import java.awt.datatransfer.Transferable
 import java.awt.event.InputEvent
 import java.awt.event.KeyEvent
 import java.awt.event.MouseEvent
+import java.beans.PropertyChangeListener
 import java.io.IOException
 import java.nio.file.Path
 import java.util.concurrent.CompletableFuture
@@ -211,6 +215,7 @@ class FileEditorManagerTest {
     openAfterCreation = true,
   )
   private val fileEditorManagerFixture = projectFixture.fileEditorManagerFixture()
+  private val tempDirFixture = tempPathFixture()
 
   private val project: Project
     get() = projectFixture.get()
@@ -1547,6 +1552,39 @@ class FileEditorManagerTest {
     assertOpenFiles("3.txt")
     openSourceFile("foo.xml")
     assertOpenFiles("foo.xml")
+  }
+
+  @Test
+  fun testTextEditorIsNotModifiedAfterSave(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+    val io = tempDirFixture.get().resolve("saved.txt")
+    io.write("text")
+    val file = assertThatNotNull(VirtualFileManager.getInstance().refreshAndFindFileByNioPath(io), "Can't find $io")
+    val textEditor = assertThatIsInstanceOf<TextEditor>(manager.openFile(file, false).single())
+    EditorTestUtil.waitForLoading(textEditor.editor)
+    val document = textEditor.editor.document
+    writeIntentReadAction {
+      WriteCommandAction.runWriteCommandAction(project) { document.insertString(0, "new ") }
+    }
+    executeSomeCoroutineTasksAndDispatchAllInvocationEvents(project)
+    assertThat(textEditor.isModified).isTrue()
+
+    val saved = CompletableDeferred<Unit>()
+    val listener = PropertyChangeListener { event ->
+      if (event.propertyName == FileEditor.getPropModified() && event.oldValue == true && event.newValue == false) {
+        saved.complete(Unit)
+      }
+    }
+    textEditor.addPropertyChangeListener(listener)
+    try {
+      writeIntentReadAction {
+        FileDocumentManager.getInstance().saveDocument(document)
+      }
+      saved.await()
+      assertThat(textEditor.isModified).isFalse()
+    }
+    finally {
+      textEditor.removePropertyChangeListener(listener)
+    }
   }
 
   private fun callTrimToSize() {

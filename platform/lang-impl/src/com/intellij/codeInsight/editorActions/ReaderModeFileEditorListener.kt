@@ -26,7 +26,7 @@ private class ReaderModeFileEditorListener : FileOpenedSyncListener {
 
     val modalityState = ModalityState.stateForComponent(fileEditor.component)
 
-    file.fileSystem.addVirtualFileListener(object : VirtualFileListener {
+    file.fileSystem.addVirtualFileListenerBackgroundable(object : VirtualFileListener {
       override fun propertyChanged(event: VirtualFilePropertyEvent) {
         if (event.propertyName == VirtualFile.PROP_WRITABLE && event.file == file) {
           ApplicationManager.getApplication().invokeLater(Runnable {

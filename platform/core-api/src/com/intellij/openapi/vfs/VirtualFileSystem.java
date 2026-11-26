@@ -98,12 +98,19 @@ public abstract class VirtualFileSystem {
    * @param listener the listener
    * @see VirtualFileListener
    * @see VirtualFileManager#VFS_CHANGES
+   * @deprecated Use {@link #addVirtualFileListenerBackgroundable(VirtualFileListener, Disposable)}
+   * or the {@link VirtualFileManager#VFS_CHANGES_BG} message bus topic instead.
    */
+  @Deprecated
   public abstract void addVirtualFileListener(@NotNull VirtualFileListener listener);
 
   /**
    * Same as {@link #addVirtualFileListener(VirtualFileListener)}, but automatically removes listener when {@code disposable} is disposed.
+   *
+   * @deprecated Use {@link #addVirtualFileListenerBackgroundable(VirtualFileListener, Disposable)}
+   * or the {@link VirtualFileManager#VFS_CHANGES_BG} message bus topic instead.
    */
+  @Deprecated
   public final void addVirtualFileListener(@NotNull VirtualFileListener listener, @NotNull Disposable disposable) {
     addVirtualFileListener(listener);
     Disposer.register(disposable, () -> removeVirtualFileListener(listener));

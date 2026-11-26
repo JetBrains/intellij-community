@@ -2,7 +2,6 @@
 package com.intellij.openapi.vfs;
 
 import com.intellij.openapi.application.WriteAction;
-import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.vfs.ex.dummy.DummyFileSystem;
 import com.intellij.testFramework.fixtures.BareTestFixtureTestCase;
@@ -41,8 +40,7 @@ public class DummyFileSystemTest extends BareTestFixtureTestCase {
         events[1] = e;
       }
     };
-    fs.addVirtualFileListener(listener);
-    Disposer.register(getTestRootDisposable(), () -> fs.removeVirtualFileListener(listener));
+    fs.addVirtualFileListenerBackgroundable(listener, getTestRootDisposable());
 
     WriteAction.runAndWait(() -> file.delete(this));
 

@@ -24,6 +24,7 @@ import com.intellij.openapi.fileTypes.FileTypeEvent
 import com.intellij.openapi.fileTypes.FileTypeListener
 import com.intellij.openapi.fileTypes.FileTypeManager
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileEvent
 import com.intellij.openapi.vfs.VirtualFileListener
@@ -107,11 +108,12 @@ open class TextEditorComponent(
 
     val virtualFileListener = MyVirtualFileListener(editorHighlighterUpdater, textEditor)
     val fileSystem = file.fileSystem
-    fileSystem.addVirtualFileListener(virtualFileListener)
+    val virtualFileListenerDisposable = Disposer.newDisposable()
+    fileSystem.addVirtualFileListenerBackgroundable(virtualFileListener, virtualFileListenerDisposable)
     val documentListener = MyDocumentListener(textEditor)
     editor.document.addDocumentListener(documentListener)
     asyncLoader.coroutineScope.coroutineContext.job.invokeOnCompletion {
-      fileSystem.removeVirtualFileListener(virtualFileListener)
+      Disposer.dispose(virtualFileListenerDisposable)
       editor.document.removeDocumentListener(documentListener)
     }
 
@@ -269,11 +271,13 @@ open class TextEditorComponent(
     override fun contentsChanged(event: VirtualFileEvent) {
       // commit
       if (event.isFromSave) {
-        ThreadingAssertions.assertEventDispatchThread()
         val file = event.file
-        LOG.assertTrue(file.isValid)
         if (file == this@TextEditorComponent.file) {
-          updateModifiedProperty(textEditor)
+          ApplicationManager.getApplication().invokeLater {
+            if (!isDisposed && file.isValid) {
+              updateModifiedProperty(textEditor)
+            }
+          }
         }
       }
     }
