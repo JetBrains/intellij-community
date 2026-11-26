@@ -15,6 +15,7 @@ import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.util.ui.ColumnInfo
+import com.jetbrains.fus.reporting.model.lion3.LogEvent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -86,7 +87,7 @@ internal class MultipleFileMergeModelTest {
         MultipleFileMergeModel(project, listOf(file), provider, MergeDialogCustomizer(), disposable)
       }
 
-      val events = FUCollectorTestCase.collectLogEvents(disposable) {
+      val events = collectLogEvents(disposable) {
         runBlocking { model.resolveSimpleConflicts(listOf(file)) }
       }
 
@@ -100,10 +101,15 @@ internal class MultipleFileMergeModelTest {
       val session = events.single { it.event.id == "magic.wand.session.result" }
       assertEquals("NO_EFFECT", session.event.data["magic_wand_result"])
 
-      withContext(Dispatchers.EDT) { model.revertResolution(listOf(file)) }
+      val revertEvents = collectLogEvents(disposable) {
+        runBlocking { withContext(Dispatchers.EDT) { model.revertResolution(listOf(file)) } }
+      }
       assertEquals(AutoResolveState.Finished(resolvedChanges = 0, unresolvedChanges = 1, filesWithUnresolvedChanges = 1,
                                              canRunAgain = true),
                    model.state.value.autoResolve)
+      val revert = revertEvents.single { it.event.id == "revert.used" }
+      assertEquals("CONFLICTS_TABLE", revert.event.data["source_place"])
+      assertEquals("UNRESOLVED", revert.event.data["revert_used_on"])
     }
     finally {
       withContext(Dispatchers.EDT) { Disposer.dispose(disposable) }
@@ -163,6 +169,17 @@ internal class MultipleFileMergeModelTest {
 
     model.markFilesProcessed(listOf(file), MergeSession.Resolution.AcceptedYours)
     assertTrue(model.state.value[file]!!.isProcessed)
+  }
+}
+
+/** Collects the events of [action]. Each call masks the event loggers until its own disposable is disposed. */
+private fun collectLogEvents(parentDisposable: Disposable, action: () -> Unit): List<LogEvent> {
+  val collection = Disposer.newDisposable(parentDisposable)
+  try {
+    return FUCollectorTestCase.collectLogEvents(collection, action)
+  }
+  finally {
+    Disposer.dispose(collection)
   }
 }
 

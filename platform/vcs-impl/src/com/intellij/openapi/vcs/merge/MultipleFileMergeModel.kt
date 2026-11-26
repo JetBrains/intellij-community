@@ -10,6 +10,7 @@ import com.intellij.diff.merge.MergeResult
 import com.intellij.diff.merge.MergeUtil
 import com.intellij.diff.statistics.MagicWandResult
 import com.intellij.diff.statistics.MergeStatisticsCollector
+import com.intellij.diff.statistics.RevertUsedOn
 import com.intellij.diff.util.DiffUtil
 import com.intellij.diff.util.Side
 import com.intellij.openapi.Disposable
@@ -96,6 +97,7 @@ internal class MultipleFileMergeModel(
    */
   @RequiresEdt
   fun revertResolution(files: List<VirtualFile>) {
+    logRevert(files)
     changeModels(files) {
       dataHolder.removeFiles(files)
       observedModels.keys.removeAll(files.toSet())
@@ -131,6 +133,18 @@ internal class MultipleFileMergeModel(
       val isCancelled = !currentCoroutineContext().isActive
       state.update { it.copy(autoResolve = createFinishedState(before, after, canRunAgain = isCancelled)) }
     }
+  }
+
+  private fun logRevert(files: List<VirtualFile>) {
+    val current = state.value
+    val anyResolved = files.any { current[it]?.isResolved == true }
+    val anyUnresolved = files.any { current[it]?.isResolved != true }
+    val usedOn = when {
+      anyResolved && anyUnresolved -> RevertUsedOn.BOTH
+      anyResolved -> RevertUsedOn.RESOLVED
+      else -> RevertUsedOn.UNRESOLVED
+    }
+    MergeStatisticsCollector.logRevertUsedOnTable(project, files.size, usedOn)
   }
 
   private fun logAutoResolve(before: MergeConflictsState, after: MergeConflictsState) {

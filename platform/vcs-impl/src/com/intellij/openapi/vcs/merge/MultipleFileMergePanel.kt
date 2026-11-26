@@ -4,7 +4,6 @@ package com.intellij.openapi.vcs.merge
 import com.intellij.CommonBundle
 import com.intellij.diff.statistics.FileOpenedFrom
 import com.intellij.diff.statistics.MergeStatisticsCollector
-import com.intellij.diff.statistics.RevertUsedOn
 import com.intellij.diff.statistics.SideAppliedFrom
 import com.intellij.diff.util.Side
 import com.intellij.icons.AllIcons
@@ -462,18 +461,8 @@ internal class MultipleFileMergePanel(
             .icon(Messages.getQuestionIcon())
             .ask(project)
           if (confirmed) {
-            val selected = selectedFiles
-            val current = state.value
-            val anyResolved = selected.any { current[it]?.isResolved == true }
-            val anyUnresolved = selected.any { current[it]?.isResolved != true }
-            val usedOn = when {
-              anyResolved && anyUnresolved -> RevertUsedOn.BOTH
-              anyResolved -> RevertUsedOn.RESOLVED
-              else -> RevertUsedOn.UNRESOLVED
-            }
-            MergeStatisticsCollector.logRevertUsedOnTable(project, selected.size, usedOn)
             hideAutoResolveStatus()
-            revertResolution(selected)
+            revertResolution(selectedFiles)
           }
         }
 
