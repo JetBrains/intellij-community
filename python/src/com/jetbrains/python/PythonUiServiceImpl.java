@@ -8,12 +8,10 @@ import com.intellij.codeInsight.template.TemplateEditingAdapter;
 import com.intellij.codeInsight.template.impl.TemplateManagerImpl;
 import com.intellij.codeInsight.template.impl.TemplateState;
 import com.intellij.codeInspection.LocalQuickFix;
-import com.intellij.ide.DataManager;
 import com.intellij.ide.IdeBundle;
 import com.intellij.ide.util.EditSourceUtil;
 import com.intellij.lang.LangBundle;
 import com.intellij.lang.injection.InjectedLanguageManager;
-import com.intellij.openapi.actionSystem.DataContext;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.WriteIntentReadAction;
 import com.intellij.openapi.command.impl.StartMarkAction;
@@ -58,7 +56,6 @@ import com.intellij.usages.UsageTarget;
 import com.intellij.usages.UsageViewManager;
 import com.intellij.usages.UsageViewPresentation;
 import com.intellij.usages.rules.PsiElementUsage;
-import com.intellij.util.Consumer;
 import com.jetbrains.python.codeInsight.intentions.PyAnnotateTypesIntention;
 import com.jetbrains.python.sdk.inspections.InterpreterSettingsQuickFix;
 import com.jetbrains.python.inspections.quickfix.PyChangeSignatureQuickFix;
@@ -295,16 +292,6 @@ public final class PythonUiServiceImpl extends PythonUiService {
       .createBalloon().show(point, Balloon.Position.atLeft);
   }
 
-  @Override
-  public void showPopup(Project project, List<String> items, String title, Consumer<String> callback) {
-    DataManager.getInstance().getDataContextFromFocus().doWhenDone((Consumer<DataContext>)dataContext ->
-      JBPopupFactory.getInstance().createPopupChooserBuilder(items)
-        .setTitle(title)
-        .setItemChosenCallback(callback)
-        .setNamerForFiltering(o -> o)
-        .createPopup()
-        .showInBestPositionFor(dataContext));
-  }
 
   /**
    * Shows a panel with name redefinition conflicts, if needed.

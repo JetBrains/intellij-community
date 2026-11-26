@@ -3,20 +3,19 @@ package com.jetbrains.python.inspections;
 
 import com.google.common.collect.Lists;
 import com.google.common.collect.Sets;
-import com.intellij.codeInsight.intention.preview.IntentionPreviewInfo;
 import com.intellij.codeInspection.LocalInspectionToolSession;
 import com.intellij.codeInspection.LocalQuickFix;
 import com.intellij.codeInspection.ProblemDescriptor;
 import com.intellij.codeInspection.ProblemsHolder;
-import com.intellij.codeInspection.ex.InspectionProfileModifiableModelKt;
 import com.intellij.codeInspection.options.OptPane;
 import com.intellij.codeInspection.util.InspectionMessage;
 import com.intellij.lang.ASTNode;
+import com.intellij.modcommand.ModCommand;
+import com.intellij.modcommand.ModCommandQuickFix;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Pair;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiElementVisitor;
-import com.intellij.psi.PsiFile;
 import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.psi.util.QualifiedName;
 import com.intellij.util.containers.ContainerUtil;
@@ -58,7 +57,6 @@ import static com.intellij.codeInspection.options.OptPane.stringList;
  */
 public final class PyPep8NamingInspection extends PyInspection {
 
-  private static final String INSPECTION_SHORT_NAME = "PyPep8NamingInspection";
   private static final Pattern LOWERCASE_REGEX = Pattern.compile("[_\\p{javaLowerCase}][_\\p{javaLowerCase}0-9]*");
   private static final Pattern UPPERCASE_REGEX = Pattern.compile("[_\\p{javaUpperCase}][_\\p{javaUpperCase}0-9]*");
   private static final Pattern MIXEDCASE_REGEX = Pattern.compile("_?_?[\\p{javaUpperCase}][\\p{javaLowerCase}\\p{javaUpperCase}0-9]*");
@@ -124,14 +122,14 @@ public final class PyPep8NamingInspection extends PyInspection {
     return new Visitor(holder, PyInspectionVisitor.getContext(session));
   }
 
-  private static class IgnoreBaseClassQuickFix implements LocalQuickFix {
+  private static class IgnoreBaseClassQuickFix extends ModCommandQuickFix {
     private final List<String> myBaseClassNames;
 
     IgnoreBaseClassQuickFix(@NotNull PyClass baseClass, @NotNull TypeEvalContext context) {
       myBaseClassNames = new ArrayList<>();
-      ContainerUtil.addIfNotNull(getBaseClassNames(), baseClass.getQualifiedName());
+      ContainerUtil.addIfNotNull(myBaseClassNames, baseClass.getQualifiedName());
       for (PyClass ancestor : baseClass.getAncestorClasses(context)) {
-        ContainerUtil.addIfNotNull(getBaseClassNames(), ancestor.getQualifiedName());
+        ContainerUtil.addIfNotNull(myBaseClassNames, ancestor.getQualifiedName());
       }
     }
 
@@ -141,30 +139,24 @@ public final class PyPep8NamingInspection extends PyInspection {
     }
 
     @Override
-    public void applyFix(final @NotNull Project project, final @NotNull ProblemDescriptor descriptor) {
-      PythonUiService.getInstance().showPopup(project, getBaseClassNames(), PyPsiBundle.message("INSP.pep8.ignore.base.class"),
-                                              (selectedValue) -> InspectionProfileModifiableModelKt
-                                                .modifyAndCommitProjectProfile(project, it -> {
-                                                  PyPep8NamingInspection inspection =
-                                                    (PyPep8NamingInspection)it
-                                                      .getUnwrappedTool(PyPep8NamingInspection.class.getSimpleName(),
-                                                                        descriptor.getPsiElement());
-                                                  ContainerUtil.addIfNotNull(inspection.ignoredBaseClasses, selectedValue);
-                                                }));
-    }
-
-    public List<String> getBaseClassNames() {
-      return myBaseClassNames;
+    public @NotNull ModCommand perform(@NotNull Project project, @NotNull ProblemDescriptor descriptor) {
+      return ModCommand.chooseAction(
+        PyPsiBundle.message("INSP.pep8.ignore.base.class"),
+        ContainerUtil.map(myBaseClassNames, name -> new PyUpdateInspectionOptionAction<>(
+          name, getFamilyName(), new PyPep8NamingInspection(), inspection -> {
+            if (!inspection.ignoredBaseClasses.contains(name)) {
+              inspection.ignoredBaseClasses.add(name);
+            }
+          })));
     }
 
     @Override
-    public @NotNull IntentionPreviewInfo generatePreview(@NotNull Project project, @NotNull ProblemDescriptor previewDescriptor) {
-      // The quick fix updates the inspection's settings, nothing changes in the current file
-      return IntentionPreviewInfo.EMPTY;
+    public boolean availableInBatchMode() {
+      return false;
     }
   }
 
-  protected class IgnoreErrorFix implements LocalQuickFix {
+  private static final class IgnoreErrorFix extends ModCommandQuickFix {
     private final String myCode;
 
     IgnoreErrorFix(String code) {
@@ -177,27 +169,18 @@ public final class PyPep8NamingInspection extends PyInspection {
     }
 
     @Override
-    public boolean startInWriteAction() {
+    public @NotNull ModCommand perform(@NotNull Project project, @NotNull ProblemDescriptor descriptor) {
+      return PyInspectionOptionUpdateKt.updateProfileInspectionOption(
+        descriptor.getStartElement(), new PyPep8NamingInspection(), inspection -> {
+          if (!inspection.ignoredErrors.contains(myCode)) {
+            inspection.ignoredErrors.add(myCode);
+          }
+        });
+    }
+
+    @Override
+    public boolean availableInBatchMode() {
       return false;
-    }
-
-    @Override
-    public @NotNull IntentionPreviewInfo generatePreview(@NotNull Project project, @NotNull ProblemDescriptor previewDescriptor) {
-      if (ignoredErrors.contains(myCode)) return IntentionPreviewInfo.EMPTY;
-      ArrayList<String> updated = new ArrayList<>(ignoredErrors);
-      updated.add(myCode);
-      return IntentionPreviewInfo.addListOption(updated, myCode, PyPsiBundle.message("INSP.pep8.naming.column.name.ignored.errors"));
-    }
-
-    @Override
-    public void applyFix(@NotNull Project project, @NotNull ProblemDescriptor descriptor) {
-      final PsiFile file = descriptor.getStartElement().getContainingFile();
-      InspectionProfileModifiableModelKt.modifyAndCommitProjectProfile(project, model -> {
-        PyPep8NamingInspection tool = (PyPep8NamingInspection)model.getUnwrappedTool(INSPECTION_SHORT_NAME, file);
-        if (!tool.ignoredErrors.contains(myCode)) {
-          tool.ignoredErrors.add(myCode);
-        }
-      });
     }
   }
 
