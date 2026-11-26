@@ -10,11 +10,14 @@ import com.intellij.openapi.actionSystem.ex.CustomComponentAction
 import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vcs.VcsBundle
-import com.intellij.openapi.vcs.merge.MergeConflictIterativeDataHolder
 import com.intellij.openapi.vcs.merge.MergeConflictsTreeTable
+import com.intellij.openapi.vcs.merge.MergeData
 import com.intellij.openapi.vcs.merge.MergeDialogCustomizer
+import com.intellij.openapi.vcs.merge.MergeProvider
 import com.intellij.openapi.vcs.merge.MergeResolveActionContext
 import com.intellij.openapi.vcs.merge.MergeResolveActionProvider
+import com.intellij.openapi.vcs.merge.MergeSession
+import com.intellij.openapi.vcs.merge.MultipleFileMergeModel
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.LightVirtualFile
@@ -53,14 +56,11 @@ internal class IterativeMergeFlowDelegateTest {
     val action = TestResolveAction("Resolve with Agent")
     ExtensionTestUtil.maskExtensions(MergeResolveActionProvider.EP_NAME, listOf(TestProvider(action)), disposable)
     var acceptAndFinishRequested = false
-    val delegate = createDelegate(disposable, file, onAcceptAndFinish = { acceptAndFinishRequested = true })
+    val delegate = createDelegate(createModel(disposable, file), onAcceptAndFinish = { acceptAndFinishRequested = true })
 
     val panel = delegate.createCenterPanel()
     delegate.createSouthPanel()
-    delegate.onTreeChanged(listOf(file),
-                           processedFiles = emptyList(),
-                           unmergeableFileSelected = false,
-                           unacceptableFileSelected = false)
+    delegate.onTreeChanged(listOf(file))
     val button = UIUtil.findComponentsOfType(panel, JButton::class.java).single { it.text == "Resolve with Agent" }
 
     assertTrue(button.isVisible)
@@ -84,16 +84,13 @@ internal class IterativeMergeFlowDelegateTest {
     val file = LightVirtualFile("conflicts/sample.txt", "text")
     val action = TestResolveAction("Resolve Selected", visibleWhenSelectionExists = true)
     ExtensionTestUtil.maskExtensions(MergeResolveActionProvider.EP_NAME, listOf(TestProvider(action)), disposable)
-    val delegate = createDelegate(disposable, file)
+    val delegate = createDelegate(createModel(disposable, file))
 
     val panel = delegate.createCenterPanel()
     delegate.createSouthPanel()
     assertTrue(UIUtil.findComponentsOfType(panel, JButton::class.java).none { it.text == "Resolve Selected" && it.isVisible })
 
-    delegate.onTreeChanged(listOf(file),
-                           processedFiles = emptyList(),
-                           unmergeableFileSelected = false,
-                           unacceptableFileSelected = false)
+    delegate.onTreeChanged(listOf(file))
     val button = UIUtil.findComponentsOfType(panel, JButton::class.java).single { it.text == "Resolve Selected" }
     assertTrue(button.isVisible)
     button.doClick()
@@ -108,7 +105,7 @@ internal class IterativeMergeFlowDelegateTest {
                                      listOf(TestProvider(TestResolveAction("Second"), order = 10),
                                             TestProvider(TestResolveAction("First"), order = -1)),
                                      disposable)
-    val delegate = createDelegate(disposable, LightVirtualFile("conflicts/sample.txt", "text"))
+    val delegate = createDelegate(createModel(disposable, LightVirtualFile("conflicts/sample.txt", "text")))
 
     val panel = delegate.createCenterPanel()
 
@@ -121,7 +118,7 @@ internal class IterativeMergeFlowDelegateTest {
   fun disabledResolveActionButtonStaysVisible(@TestDisposable disposable: Disposable) {
     val action = TestResolveAction("Resolve with Agent", enabled = false)
     ExtensionTestUtil.maskExtensions(MergeResolveActionProvider.EP_NAME, listOf(TestProvider(action)), disposable)
-    val delegate = createDelegate(disposable, LightVirtualFile("conflicts/sample.txt", "text"))
+    val delegate = createDelegate(createModel(disposable, LightVirtualFile("conflicts/sample.txt", "text")))
 
     val panel = delegate.createCenterPanel()
 
@@ -135,7 +132,7 @@ internal class IterativeMergeFlowDelegateTest {
   fun resolveActionCustomComponentIsRenderedAndClickable(@TestDisposable disposable: Disposable) {
     val action = TestCustomComponentResolveAction("Resolve with Agent")
     ExtensionTestUtil.maskExtensions(MergeResolveActionProvider.EP_NAME, listOf(TestProvider(action)), disposable)
-    val delegate = createDelegate(disposable, LightVirtualFile("conflicts/sample.txt", "text"))
+    val delegate = createDelegate(createModel(disposable, LightVirtualFile("conflicts/sample.txt", "text")))
 
     val panel = delegate.createCenterPanel()
     val button = UIUtil.findComponentsOfType(panel, JButton::class.java).single { it.text == "Resolve with Agent" }
@@ -153,11 +150,11 @@ internal class IterativeMergeFlowDelegateTest {
   @RunMethodInEdt
   fun magicWandButtonLogsPressedAndSessionEvents(@TestDisposable disposable: Disposable) {
     val file = LightVirtualFile("conflicts/sample.txt", "text")
-    val delegate = createDelegate(disposable, file)
+    val delegate = createDelegate(createModel(disposable, file))
 
     val panel = delegate.createCenterPanel()
     delegate.createSouthPanel()
-    delegate.onTreeChanged(listOf(file), processedFiles = emptyList(), unmergeableFileSelected = false, unacceptableFileSelected = false)
+    delegate.onTreeChanged(listOf(file))
 
     val magicWand = UIUtil.findComponentsOfType(panel, JButton::class.java)
       .single { it.text == VcsBundle.message("multiple.file.iterative.merge.resolve.automatically") }
@@ -182,12 +179,14 @@ internal class IterativeMergeFlowDelegateTest {
   fun acceptAndFinishButtonLogsDialogAcceptEvent(@TestDisposable disposable: Disposable) {
     val file = LightVirtualFile("conflicts/sample.txt", "text")
     var acceptAndFinishRequested = false
-    val delegate = createDelegate(disposable, file, onAcceptAndFinish = { acceptAndFinishRequested = true })
+    val model = createModel(disposable, file)
+    val delegate = createDelegate(model, onAcceptAndFinish = { acceptAndFinishRequested = true })
 
     delegate.createCenterPanel()
     val south = delegate.createSouthPanel()
     // Marking the file as processed enables the accept button and puts the dialog in the "all reviewed" (two-button) state.
-    delegate.onTreeChanged(listOf(file), processedFiles = listOf(file), unmergeableFileSelected = false, unacceptableFileSelected = false)
+    model.markFilesProcessed(listOf(file), MergeSession.Resolution.Merged)
+    delegate.onTreeChanged(listOf(file))
 
     val acceptButton = UIUtil.findComponentsOfType(south, JButton::class.java)
       .single { it.text == VcsBundle.message("multiple.file.iterative.merge.accept.finish") }
@@ -203,18 +202,19 @@ internal class IterativeMergeFlowDelegateTest {
     assertTrue(acceptAndFinishRequested)
   }
 
+  private fun createModel(disposable: Disposable, file: VirtualFile): MultipleFileMergeModel =
+    MultipleFileMergeModel(project, listOf(file), TestMergeProvider, MergeDialogCustomizer(), disposable)
+
   private fun createDelegate(
-    disposable: Disposable,
-    file: VirtualFile,
+    model: MultipleFileMergeModel,
     onAcceptAndFinish: () -> Unit = {},
   ): IterativeMergeFlowDelegate = IterativeMergeFlowDelegate(
     project = project,
-    iterativeDataHolder = MergeConflictIterativeDataHolder(project, disposable),
+    dialogModel = model,
     table = createTable(),
     columnNames = listOf("Name", "Yours", "Theirs"),
     mergeDialogCustomizer = MergeDialogCustomizer(),
     rootPane = JRootPane(),
-    files = listOf(file),
     onClose = {},
     onAcceptAndFinish = onAcceptAndFinish,
     acceptSideForSelection = { _, _ -> },
@@ -303,4 +303,16 @@ internal class IterativeMergeFlowDelegateTest {
       }
     }
   }
+}
+
+private object TestMergeProvider : MergeProvider {
+  override fun loadRevisions(file: VirtualFile): MergeData = MergeData().apply {
+    ORIGINAL = ByteArray(0)
+    CURRENT = ByteArray(0)
+    LAST = ByteArray(0)
+  }
+
+  override fun conflictResolvedForFile(file: VirtualFile) {}
+
+  override fun isBinary(file: VirtualFile): Boolean = false
 }

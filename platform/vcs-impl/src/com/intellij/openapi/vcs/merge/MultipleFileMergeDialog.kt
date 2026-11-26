@@ -77,7 +77,7 @@ open class MultipleFileMergeDialog(
   private val tableModel = ListTreeTableModelOnColumns(DefaultMutableTreeNode(), columns)
 
   private val table = MergeConflictsTreeTable(tableModel).apply {
-    tree.addTreeSelectionListener { updateButtonState() }
+    tree.addTreeSelectionListener { mergeFlowDelegate.onTreeChanged(selectedFiles) }
     preferredScrollableViewportSize = JBUI.size(600, 300)
     TableSpeedSearch.installOn(this, Convertor { (it as? VirtualFile)?.name })
   }
@@ -95,14 +95,13 @@ open class MultipleFileMergeDialog(
 
   private val columnNames = columns.map { it.name }
 
-  private val mergeFlowDelegate = IterativeMergeFlowDelegate(
+  private val mergeFlowDelegate: IterativeMergeFlowDelegate = IterativeMergeFlowDelegate(
     project = project,
-    iterativeDataHolder = model.dataHolder,
+    dialogModel = model,
     table = table,
     columnNames = columnNames,
     mergeDialogCustomizer = mergeDialogCustomizer,
     rootPane = rootPane,
-    files = files,
     onClose = ::doCancelAction,
     onAcceptAndFinish = ::acceptAndFinish,
     acceptSideForSelection = ::acceptSideForSelection,
@@ -128,17 +127,6 @@ open class MultipleFileMergeDialog(
 
   override fun createSouthPanel(): JComponent? {
     return mergeFlowDelegate.createSouthPanel()
-  }
-
-  private fun updateButtonState() {
-    val selectedFiles = table.selectedFiles
-    val haveUnmergeableFiles = selectedFiles.any { !model.mergeSession.canMerge(it) }
-    val haveUnacceptableFiles = selectedFiles.any { !model.mergeSession.canAcceptRevision(it) }
-
-    mergeFlowDelegate.onTreeChanged(selectedFiles,
-                                    processedFiles = model.processedFiles,
-                                    unmergeableFileSelected = haveUnmergeableFiles,
-                                    unacceptableFileSelected = haveUnacceptableFiles)
   }
 
   private fun toggleGroupByDirectory(state: Boolean) {

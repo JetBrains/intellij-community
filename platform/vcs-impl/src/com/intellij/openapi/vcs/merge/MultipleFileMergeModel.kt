@@ -41,7 +41,7 @@ import java.io.IOException
  */
 internal class MultipleFileMergeModel(
   private val project: Project,
-  files: List<VirtualFile>,
+  val files: List<VirtualFile>,
   private val mergeProvider: MergeProvider,
   private val mergeDialogCustomizer: MergeDialogCustomizer,
   parentDisposable: Disposable,
@@ -61,6 +61,24 @@ internal class MultipleFileMergeModel(
 
   @RequiresEdt
   fun getUnresolvedFiles(): List<VirtualFile> = unprocessedFiles - getResolvedFiles()
+
+  @RequiresEdt
+  fun getResolvedChangeCount(file: VirtualFile): Int = dataHolder.getMergeConflictModel(file)?.getResolvedChanges()?.size ?: 0
+
+  @RequiresEdt
+  fun getUnresolvedChangeCount(file: VirtualFile): Int = dataHolder.getMergeConflictModel(file)?.getUnresolvedChanges()?.size ?: 0
+
+  @RequiresEdt
+  fun getResolvedConflictCount(file: VirtualFile): Int =
+    dataHolder.getMergeConflictModel(file)?.getResolvedChanges()?.count { it.isConflict } ?: 0
+
+  /**
+   * Resets the changes of the [files] to the merge base and drops their merge models.
+   */
+  @RequiresEdt
+  fun revertResolution(files: List<VirtualFile>) {
+    dataHolder.removeFiles(files)
+  }
 
   /**
    * Returns the files that the merge viewer opens one after another.

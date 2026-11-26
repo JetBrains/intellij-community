@@ -35,6 +35,7 @@ import com.intellij.openapi.vcs.merge.MergeConflictsTreeTable
 import com.intellij.openapi.vcs.merge.MergeDialogCustomizer
 import com.intellij.openapi.vcs.merge.MergeResolveActionContext
 import com.intellij.openapi.vcs.merge.MergeUIUtil
+import com.intellij.openapi.vcs.merge.MultipleFileMergeModel
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.ui.AnimatedIcon
 import com.intellij.ui.ColorUtil
@@ -98,12 +99,11 @@ import javax.swing.tree.DefaultTreeModel
 
 internal class IterativeMergeFlowDelegate(
   private val project: Project,
-  private val iterativeDataHolder: MergeConflictIterativeDataHolder,
+  private val dialogModel: MultipleFileMergeModel,
   private val table: MergeConflictsTreeTable,
   private val columnNames: List<String>,
   private val mergeDialogCustomizer: MergeDialogCustomizer,
   private val rootPane: JRootPane,
-  private val files: List<VirtualFile>,
   private val onClose: () -> Unit,
   private val onAcceptAndFinish: () -> Unit,
   acceptSideForSelection: (Side, SideAppliedFrom) -> Unit,
@@ -140,7 +140,7 @@ internal class IterativeMergeFlowDelegate(
       showMergeDialog(FileOpenedFrom.ROW_CLICK)
       return@installDoubleClickListener false
     }
-    table.installButtonRenderer(iterativeDataHolder, getSelectedFiles = { state.selectedFiles }) { _, column ->
+    table.installButtonRenderer(dialogModel.dataHolder, getSelectedFiles = { state.selectedFiles }) { _, column ->
       val side = when (column) {
         1 -> Side.LEFT
         2 -> Side.RIGHT
@@ -149,18 +149,18 @@ internal class IterativeMergeFlowDelegate(
       acceptSideForSelection(side, SideAppliedFrom.BUTTON)
     }
     table.toolTipTextProvider = { e ->
-      table.getBadgeFileAt(e.point)?.let { iterativeDataHolder.getMergeConflictModel(it) }?.let {
+      table.getBadgeFileAt(e.point)?.let { dialogModel.dataHolder.getMergeConflictModel(it) }?.let {
         VcsBundle.message("multiple.file.iterative.merge.tooltip", it.getResolvedChanges().size, it.getAllChanges().size)
       }
     }
     table.installTableContextMenu()
     table.createCellRenderer(project, { !getGroupByDirectory() }) {
-      iterativeDataHolder.getMergeConflictModel(it)?.let { model ->
-        val resolvedChanged = model.getResolvedChanges()
+      dialogModel.dataHolder.getMergeConflictModel(it)?.let { mergeModel ->
+        val resolvedChanged = mergeModel.getResolvedChanges()
         val isModified = resolvedChanged.isNotEmpty()
         val text = VcsBundle.message("multiple.file.iterative.merge.files.resolved.changes.count",
-                                     model.getResolvedChanges().size,
-                                     model.getAllChanges().size)
+                                     mergeModel.getResolvedChanges().size,
+                                     mergeModel.getAllChanges().size)
         ColoredString(value = text,
                       background = if (isModified) BADGE_MODIFIED_BACKGROUND else BADGE_BACKGROUND,
                       foreground = if (isModified) BADGE_MODIFIED_FOREGROUND else BADGE_FOREGROUND)
@@ -179,7 +179,7 @@ internal class IterativeMergeFlowDelegate(
           initOnShow("MultipleFileMergeDialog - Load Label") {
             @Suppress("HardCodedStringLiteral") // withContext loses the nls annotation
             currentDescription = withContext(Dispatchers.Default) {
-              mergeDialogCustomizer.getMultipleFileMergeDescription(files)
+              mergeDialogCustomizer.getMultipleFileMergeDescription(dialogModel.files)
             }.also {
               text = it
             }
@@ -219,7 +219,7 @@ internal class IterativeMergeFlowDelegate(
       // If the width is smaller than this, then buttons don't render properly
       minimumSize = JBUI.size(710, 240)
 
-      preferredSize = JBUI.size(890, if (files.size <= 6) 400 else 500)
+      preferredSize = JBUI.size(890, if (dialogModel.files.size <= 6) 400 else 500)
     }
   }
 
@@ -284,26 +284,20 @@ internal class IterativeMergeFlowDelegate(
   }
 
   private lateinit var state: IterativeMergeDialogState
-  fun onTreeChanged(
-    selectedFiles: List<VirtualFile>,
-    processedFiles: List<VirtualFile>,
-    unmergeableFileSelected: Boolean,
-    unacceptableFileSelected: Boolean,
-  ) {
-    val iterativeFiles = files - processedFiles.toSet()
+  fun onTreeChanged(selectedFiles: List<VirtualFile>) {
+    val iterativeFiles = dialogModel.unprocessedFiles.toList()
     state = IterativeMergeDialogState(
       selectedFiles = selectedFiles,
       filesThatShouldBeResolvedIteratively = iterativeFiles,
-      unmergeableFileSelected = unmergeableFileSelected,
-      unacceptableFileSelected = unacceptableFileSelected,
-      resolvedFilesSelected = selectedFiles.any { iterativeDataHolder.isFileResolved(it) },
-      allSelectedFilesResolved = selectedFiles.all { iterativeDataHolder.isFileResolved(it) },
+      unacceptableFileSelected = selectedFiles.any { !dialogModel.mergeSession.canAcceptRevision(it) },
+      resolvedFilesSelected = selectedFiles.any { dialogModel.dataHolder.isFileResolved(it) },
+      allSelectedFilesResolved = selectedFiles.all { dialogModel.dataHolder.isFileResolved(it) },
       onlyRevertableFilesSelected = selectedFiles.isNotEmpty() && selectedFiles.all {
-        iterativeDataHolder.getMergeConflictModel(it)?.getResolvedChanges()?.isNotEmpty() == true
+        dialogModel.dataHolder.getMergeConflictModel(it)?.getResolvedChanges()?.isNotEmpty() == true
       },
       allFilesResolvedAndReviewed = iterativeFiles.all {
-        val model = iterativeDataHolder.getMergeConflictModel(it)
-        model?.wasReviewed == true && model.getUnresolvedChanges().isEmpty()
+        val mergeModel = dialogModel.dataHolder.getMergeConflictModel(it)
+        mergeModel?.wasReviewed == true && mergeModel.getUnresolvedChanges().isEmpty()
       })
     updateButtonsState()
     resolveActionControllers.forEach { it.update() }
@@ -312,8 +306,9 @@ internal class IterativeMergeFlowDelegate(
   private val animatedIcon = AnimatedIcon.Default()
   private fun updateButtonsState() {
     val autoResolvableFiles =
-      files.any { iterativeDataHolder.getMergeConflictModel(it)?.getAutoResolvableChanges()?.isNotEmpty() == true }
-    val allFilesResolved = files.all { iterativeDataHolder.getMergeConflictModel(it)?.getUnresolvedChanges()?.isEmpty() == true }
+      dialogModel.files.any { dialogModel.dataHolder.getMergeConflictModel(it)?.getAutoResolvableChanges()?.isNotEmpty() == true }
+    val allFilesResolved =
+      dialogModel.files.all { dialogModel.dataHolder.getMergeConflictModel(it)?.getUnresolvedChanges()?.isEmpty() == true }
     resolveAutomaticallyButton.apply {
       // Initially enable the button regardless of resolvable changes
       isEnabled = when {
@@ -345,7 +340,7 @@ internal class IterativeMergeFlowDelegate(
     }
 
     acceptAndFinishButton.isEnabled =
-      table.isEnabled && state.filesThatShouldBeResolvedIteratively.all { iterativeDataHolder.isFileResolved(it) }
+      table.isEnabled && state.filesThatShouldBeResolvedIteratively.all { dialogModel.dataHolder.isFileResolved(it) }
 
     if (state.allFilesResolvedAndReviewed) {
       reviewOrResolveButton.isVisible = false
@@ -365,7 +360,7 @@ internal class IterativeMergeFlowDelegate(
     grouping: ChangesGroupingPolicyFactory,
     unresolvedFiles: List<VirtualFile>,
   ): DefaultTreeModel {
-    val resolvedFiles = iterativeDataHolder.getResolvedFilesAndModels().keys
+    val resolvedFiles = dialogModel.getResolvedFiles()
     val unresolvedFiles = unresolvedFiles - resolvedFiles
     val unresolvedNode = ConflictsGroupNode(ConflictsNodeType.UNRESOLVED)
     val resolvedNode = ConflictsGroupNode(ConflictsNodeType.RESOLVED)
@@ -386,9 +381,9 @@ internal class IterativeMergeFlowDelegate(
    * Returns false when the user keeps the dialog open. The dialog calls it for each close by Close, Esc, or the window close button.
    */
   fun confirmClose(): Boolean {
-    val hasPartiallyResolvedFiles = files.any {
-      val model = iterativeDataHolder.getMergeConflictModel(it) ?: return@any false
-      model.getResolvedChanges().isNotEmpty() && model.getUnresolvedChanges().isNotEmpty()
+    val hasPartiallyResolvedFiles = dialogModel.files.any {
+      val mergeModel = dialogModel.dataHolder.getMergeConflictModel(it) ?: return@any false
+      mergeModel.getResolvedChanges().isNotEmpty() && mergeModel.getUnresolvedChanges().isNotEmpty()
     }
     return !hasPartiallyResolvedFiles ||
            MessageDialogBuilder.yesNo(VcsBundle.message("multiple.file.iterative.merge.close.confirmation.title"),
@@ -439,8 +434,8 @@ internal class IterativeMergeFlowDelegate(
             .ask(project)
           if (confirmed) {
             val selected = state.selectedFiles
-            val anyResolved = selected.any { iterativeDataHolder.isFileResolved(it) }
-            val anyUnresolved = selected.any { !iterativeDataHolder.isFileResolved(it) }
+            val anyResolved = selected.any { dialogModel.dataHolder.isFileResolved(it) }
+            val anyUnresolved = selected.any { !dialogModel.dataHolder.isFileResolved(it) }
             val usedOn = when {
               anyResolved && anyUnresolved -> RevertUsedOn.BOTH
               anyResolved -> RevertUsedOn.RESOLVED
@@ -448,7 +443,7 @@ internal class IterativeMergeFlowDelegate(
             }
             MergeStatisticsCollector.logRevertUsedOnTable(project, selected.size, usedOn)
             clearAutoResolveStatus()
-            iterativeDataHolder.removeFiles(selected)
+            dialogModel.revertResolution(selected)
             isResolveAutomaticallyPressed = false
             updateTable()
           }
@@ -476,8 +471,8 @@ internal class IterativeMergeFlowDelegate(
     clearAutoResolveStatus()
     updateButtonsState()
 
-    val resolvedBeforePerFile = files.associateWith { resolvedChangeCount(it) }
-    val resolvedConflictsBeforePerFile = files.associateWith { resolvedConflictCount(it) }
+    val resolvedBeforePerFile = dialogModel.files.associateWith { dialogModel.getResolvedChangeCount(it) }
+    val resolvedConflictsBeforePerFile = dialogModel.files.associateWith { dialogModel.getResolvedConflictCount(it) }
     val resolvedBefore = resolvedBeforePerFile.values.sum()
     try {
       resolveAutomatically()
@@ -492,11 +487,11 @@ internal class IterativeMergeFlowDelegate(
       // Report the Magic Wand's effect per file so the distribution of outcomes can be counted,
       // plus one session event carrying the best result of this button press.
       var bestOfPress: MagicWandResult? = null
-      for (file in files) {
+      for (file in dialogModel.files) {
         val fileResult = computeMagicWandResult(
-          resolvedByAutoResolve = resolvedChangeCount(file) - (resolvedBeforePerFile[file] ?: 0),
-          unresolvedAfter = unresolvedChangeCount(file),
-          newlyResolvedConflicts = resolvedConflictCount(file) - (resolvedConflictsBeforePerFile[file] ?: 0),
+          resolvedByAutoResolve = dialogModel.getResolvedChangeCount(file) - (resolvedBeforePerFile[file] ?: 0),
+          unresolvedAfter = dialogModel.getUnresolvedChangeCount(file),
+          newlyResolvedConflicts = dialogModel.getResolvedConflictCount(file) - (resolvedConflictsBeforePerFile[file] ?: 0),
         )
         MergeStatisticsCollector.logMagicWandPressed(project, fileResult)
         bestOfPress = bestMagicWandResultOf(bestOfPress, fileResult)
@@ -505,7 +500,7 @@ internal class IterativeMergeFlowDelegate(
 
       val resolvedByAutoResolve = countResolvedChanges() - resolvedBefore
       val totalUnresolved = countUnresolvedChanges()
-      val filesWithUnresolved = files.count { unresolvedChangeCount(it) > 0 }
+      val filesWithUnresolved = dialogModel.files.count { dialogModel.getUnresolvedChangeCount(it) > 0 }
 
       resolveStatusLabel.text = when {
         resolvedByAutoResolve == 0 -> VcsBundle.message("multiple.file.iterative.merge.status.none.resolved")
@@ -519,18 +514,9 @@ internal class IterativeMergeFlowDelegate(
     }
   }
 
-  private fun countResolvedChanges(): Int = files.sumOf { resolvedChangeCount(it) }
+  private fun countResolvedChanges(): Int = dialogModel.files.sumOf { dialogModel.getResolvedChangeCount(it) }
 
-  private fun countUnresolvedChanges(): Int = files.sumOf { unresolvedChangeCount(it) }
-
-  private fun resolvedChangeCount(file: VirtualFile): Int =
-    iterativeDataHolder.getMergeConflictModel(file)?.getResolvedChanges()?.size ?: 0
-
-  private fun unresolvedChangeCount(file: VirtualFile): Int =
-    iterativeDataHolder.getMergeConflictModel(file)?.getUnresolvedChanges()?.size ?: 0
-
-  private fun resolvedConflictCount(file: VirtualFile): Int =
-    iterativeDataHolder.getMergeConflictModel(file)?.getResolvedChanges()?.count { it.isConflict } ?: 0
+  private fun countUnresolvedChanges(): Int = dialogModel.files.sumOf { dialogModel.getUnresolvedChangeCount(it) }
 }
 
 /**
@@ -812,11 +798,9 @@ private class InlineButtonRenderer(
 
 private data class IterativeMergeDialogState(
   val selectedFiles: List<VirtualFile>,
-  // The `files` param contains ALL the files in the merge conflict,
-  // which may include files that are binary or using external tools for resolving.
+  // The unprocessed files may include files that are binary or using external tools for resolving.
   // Those files will not trigger an iterative merge and will not have a model.
   val filesThatShouldBeResolvedIteratively: List<VirtualFile>,
-  val unmergeableFileSelected: Boolean,
   val unacceptableFileSelected: Boolean,
   val resolvedFilesSelected: Boolean,
   val onlyRevertableFilesSelected: Boolean,
