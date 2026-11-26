@@ -79,7 +79,10 @@ internal class TerminalPersistentSession private constructor(
 
   private val mutex = Mutex()
 
-  /** The last attach. Guarded by [mutex]. */
+  /**
+   * The attach of the last flow of [outputFlow], until that flow ends or the process exits. Guarded by [mutex].
+   * It can be an ended attach: the flow of a client that is gone can wait in `emit` until its RPC call ends.
+   */
   private var currentAttach: Attach? = null
 
   /** True after the exit of the process. Written under [mutex]. */
@@ -126,8 +129,17 @@ internal class TerminalPersistentSession private constructor(
     finally {
       // The end of the collection detaches the client. Then the read loop drops the output for this attach.
       attach.end.complete(AttachEnd.Replaced)
-      // The session keeps this attach until the next attach, so the cancel drops a snapshot that the flow did not take.
-      attach.snapshot.cancel()
+      // The collection can be cancelled already.
+      withContext(NonCancellable) {
+        detach(attach)
+      }
+    }
+  }
+
+  /** Removes [attach] from the session after its end, so that the session keeps no reference to its snapshot and output. */
+  private suspend fun detach(attach: Attach) {
+    mutex.withLock {
+      if (currentAttach === attach) currentAttach = null
     }
   }
 
