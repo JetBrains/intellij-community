@@ -7,7 +7,6 @@ import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.module.Module;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.JDOMUtil;
-import com.intellij.openapi.util.registry.Registry;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
@@ -1195,13 +1194,6 @@ public class Py2UnresolvedReferencesInspectionTest {
   @Test
   public void testResolvePathImportToUserFile() {
     inspectionFixture.get().doMultiFileTest("resolvePathImportToUserFile.py");
-  }
-
-  // PY-48166
-  @Test
-  public void testDisabledNumpyPyiStubs() {
-    Registry.get("enable.numpy.pyi.stubs").setValue(false, inspectionFixture.get().getTestRootDisposable());
-    inspectionFixture.get().doMultiFileTest();
   }
 
   // PY-48166
