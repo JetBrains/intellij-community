@@ -168,11 +168,14 @@ public final class AddFieldQuickFix extends ModCommandQuickFix {
         PyFunction newInit = createInitMethod(project, cls, init);
         appendToMethod(newInit, callback);
 
-        PsiElement addAnchor = null;
         PyFunction[] meths = cls.getMethods();
-        if (meths.length > 0) addAnchor = meths[0].getPrevSibling();
         PyStatementList clsContent = cls.getStatementList();
-        newInit = (PyFunction)clsContent.addAfter(newInit, addAnchor);
+        if (meths.length > 0) {
+          newInit = (PyFunction)clsContent.addAfter(newInit, meths[0].getPrevSibling());
+        }
+        else {
+          newInit = (PyFunction)PyPsiRefactoringUtil.addElementToStatementList(newInit, clsContent, true);
+        }
 
         initAddedReporter.accept(PyPsiBundle.message("QFIX.add.field.to.class.popup.content.added.init", cls.getName(), itemName));
 
