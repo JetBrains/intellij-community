@@ -42,15 +42,14 @@ public final class EditorScrollingPositionKeeper implements Disposable {
 
     disposeMarker();
     Rectangle visibleArea = myEditor.getScrollingModel().getVisibleAreaOnScrollingFinished();
-    int caretY = lineBoxTop(myEditor.getCaretModel().getVisualPosition().line);
-    if (visibleArea.height > 0 && (caretY + myEditor.getLineHeight() <= visibleArea.y || caretY >= (visibleArea.y + visibleArea.height))) {
+    if (visibleArea.height > 0 && !isCaretInView(myEditor)) {
       int topLeftCornerOffset = myEditor.logicalPositionToOffset(myEditor.xyToLogicalPosition(visibleArea.getLocation()));
       myTopLeftCornerMarker = myEditor.getDocument().createRangeMarker(topLeftCornerOffset, topLeftCornerOffset);
-      myViewportShift = lineBoxTop(myEditor.offsetToVisualLine(topLeftCornerOffset, false)) - visibleArea.y;
+      myViewportShift = lineBoxTop(myEditor, myEditor.offsetToVisualLine(topLeftCornerOffset, false)) - visibleArea.y;
     }
     else {
       myTopLeftCornerMarker = null;
-      myViewportShift = caretY - visibleArea.y;
+      myViewportShift = lineBoxTop(myEditor, myEditor.getCaretModel().getVisualPosition().line) - visibleArea.y;
     }
 
     if (LOG.isTraceEnabled()) {
@@ -65,11 +64,11 @@ public final class EditorScrollingPositionKeeper implements Disposable {
 
     int newY;
     if (myTopLeftCornerMarker == null) {
-      newY = lineBoxTop(myEditor.getCaretModel().getVisualPosition().line);
+      newY = lineBoxTop(myEditor, myEditor.getCaretModel().getVisualPosition().line);
     }
     else {
       if (!myTopLeftCornerMarker.isValid()) return;
-      newY = lineBoxTop(myEditor.offsetToVisualLine(myTopLeftCornerMarker.getStartOffset(), false));
+      newY = lineBoxTop(myEditor, myEditor.offsetToVisualLine(myTopLeftCornerMarker.getStartOffset(), false));
     }
 
     if (LOG.isTraceEnabled()) {
@@ -95,10 +94,22 @@ public final class EditorScrollingPositionKeeper implements Disposable {
   }
 
   /**
+   * Tells whether the line of the primary caret is in the visible area of {@code editor}.
+   * Then {@link #savePosition()} keeps the caret line at its place in the viewport.
+   * Otherwise, it keeps the code in the top left corner of the viewport.
+   */
+  @ApiStatus.Internal
+  public static boolean isCaretInView(@NotNull Editor editor) {
+    Rectangle visibleArea = editor.getScrollingModel().getVisibleAreaOnScrollingFinished();
+    int caretY = lineBoxTop(editor, editor.getCaretModel().getVisualPosition().line);
+    return caretY + editor.getLineHeight() > visibleArea.y && caretY < visibleArea.y + visibleArea.height;
+  }
+
+  /**
    * Gives the top of the line box of {@code visualLine}, see {@link Editor#visualLineToYRange}.
    */
-  private int lineBoxTop(int visualLine) {
-    return myEditor.visualLineToYRange(visualLine)[0];
+  private static int lineBoxTop(@NotNull Editor editor, int visualLine) {
+    return editor.visualLineToYRange(visualLine)[0];
   }
 
   private void disposeMarker() {

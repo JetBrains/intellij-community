@@ -14,6 +14,7 @@ import com.intellij.openapi.editor.InlayProperties
 import com.intellij.openapi.editor.event.VisibleAreaListener
 import com.intellij.openapi.editor.ex.EditorEx
 import com.intellij.openapi.editor.ex.FoldingListener
+import com.intellij.openapi.editor.ex.util.EditorScrollingPositionKeeper
 import com.intellij.openapi.editor.ex.util.EditorUtil
 import com.intellij.openapi.observable.util.whenDisposed
 import com.intellij.openapi.util.Disposer
@@ -231,13 +232,18 @@ private class ComponentInlaysContainer private constructor(val editor: EditorEx)
 
     // Step 1.2: Update all inlays in a single batch for performance reasons
     // Do it as a write intent read action, because inlay callbacks may access the document model and acquire write intent read locks
+    // Keep the active caret at its place in the viewport when an inlay changes its size
     WriteIntentReadAction.runThrowable<Throwable> {
-      editor.inlayModel.execute(true) {
-        for (inlay in inlays) {
-          inlay.renderer.let {
-            if (it.inlaySize.width != inlay.widthInPixels || it.inlaySize.height != inlay.heightInPixels) {
-              inlay.update()
-            }
+      val resizedInlays = inlays.filter { inlay ->
+        inlay.renderer.inlaySize.let { it.width != inlay.widthInPixels || it.height != inlay.heightInPixels }
+      }
+      val caretKeepingEditor = editor.takeIf {
+        resizedInlays.isNotEmpty() && editor.contentComponent.isFocusOwner && EditorScrollingPositionKeeper.isCaretInView(editor)
+      }
+      EditorScrollingPositionKeeper.perform(caretKeepingEditor, false) {
+        editor.inlayModel.execute(true) {
+          for (inlay in resizedInlays) {
+            inlay.update()
           }
         }
       }
