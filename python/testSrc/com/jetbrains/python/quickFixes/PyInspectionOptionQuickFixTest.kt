@@ -179,6 +179,33 @@ class PyInspectionOptionQuickFixTest : PyCodeInsightTestCase() {
     }
   }
 
+  @Test
+  @TestFor(classes = [PyStringConversionWithoutDunderMethodInspection::class])
+  fun `an ignored built-in class is stored by its qualified name and stops the warning`() = runInEdtAndWait {
+    withInspections {
+      launchFix("""
+        f"{zip()}"
+      """, PyPsiBundle.message("INSP.string.conversion.add.to.ignored.types", "zip"))
+
+      assertThat(currentTool<PyStringConversionWithoutDunderMethodInspection>().ignoredTypes).containsExactly("builtins.zip")
+      val inspectionId = PyStringConversionWithoutDunderMethodInspection().shortName
+      assertThat(myFixture.doHighlighting().filter { it.inspectionToolId == inspectionId }).isEmpty()
+    }
+  }
+
+  @Test
+  @TestFor(classes = [PyStringConversionWithoutDunderMethodInspection::class])
+  fun `a removed reported built-in class is removed by its qualified name`() = runInEdtAndWait {
+    withInspections {
+      launchFix("""
+        f"{object()}"
+      """, PyPsiBundle.message("INSP.string.conversion.remove.from.reported.types", "object"))
+
+      assertThat(currentTool<PyStringConversionWithoutDunderMethodInspection>().reportedTypes)
+        .containsExactly("types.FunctionType", "builtins.type")
+    }
+  }
+
   private fun launchFix(code: String, fixName: String) {
     myFixture.configureByText("aaa.py", code.trimIndent())
     myFixture.launchAction(findFix(fixName))
