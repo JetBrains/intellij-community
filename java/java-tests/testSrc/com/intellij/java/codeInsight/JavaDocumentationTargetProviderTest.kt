@@ -21,6 +21,7 @@ import com.intellij.psi.PsiTypeParameter
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
 import kotlin.test.assertIs
+import kotlin.time.Duration.Companion.minutes
 
 class JavaDocumentationTargetProviderTest : LightJavaCodeInsightFixtureTestCase() {
 
@@ -358,5 +359,67 @@ class JavaDocumentationTargetProviderTest : LightJavaCodeInsightFixtureTestCase(
       "void foo() <caret>{}",
       "void foo() { <caret> }",
     )
+  }
+
+  fun testNavigatable(): Unit = timeoutRunBlocking(timeout = 2.minutes) {
+    assertTarget<PsiClass>(
+      "class A { void foo() { <caret>String s; } }",
+    ) { _, target, cls ->
+      val navigatable = target.navigatable
+      assertEquals(cls, navigatable)
+      assertTrue(navigatable!!.canNavigate())
+    }
+
+    assertTarget<PsiMethod>(
+      "class A { void bar() {} void foo() { b<caret>ar(); } }",
+    ) { _, target, method ->
+      val navigatable = target.navigatable
+      assertEquals(method, navigatable)
+      assertTrue(navigatable!!.canNavigate())
+    }
+
+    assertTarget<PsiMethodCallExpression>(
+      "class A { void bar() {} void foo() { bar(<caret>); } }",
+    ) { _, target, callExpr ->
+      val navigatable = target.navigatable
+      assertEquals(callExpr.resolveMethod(), navigatable)
+      assertNotNull(navigatable)
+      assertTrue(navigatable!!.canNavigate())
+    }
+
+    assertTarget<PsiNewExpression>(
+      "class A { A() {} void foo() { new A(<caret>); } }",
+    ) { _, target, newExpr ->
+      val navigatable = target.navigatable
+      assertEquals(newExpr.resolveConstructor(), navigatable)
+      assertNotNull(navigatable)
+      assertTrue(navigatable!!.canNavigate())
+    }
+
+    assertTarget<PsiNewExpression>(
+      "class A { void foo() { new A(<caret>); } }",
+    ) { _, target, newExpr ->
+      val navigatable = target.navigatable
+      assertEquals(newExpr.resolveConstructor(), navigatable)
+      assertEquals(newExpr.classReference?.resolve(), (navigatable as? PsiElement)?.navigationElement)
+      assertNotNull(navigatable)
+      assertTrue(navigatable!!.canNavigate())
+    }
+
+    assertTarget<PsiNewExpression>(
+      "class A { A(int x) {} A(String s) {} void foo() { new A(<caret>); } }",
+    ) { _, target, newExpr ->
+      val navigatable = target.navigatable
+      assertEquals(newExpr.classReference?.resolve(), navigatable)
+      assertNotNull(navigatable)
+      assertTrue(navigatable!!.canNavigate())
+    }
+
+    assertTarget<PsiMethodCallExpression>(
+      "class A { void foo() { new StringBuilder().app<caret>end(); } }",
+      "class A { void foo() { new StringBuilder().append(<caret>); } }",
+    ) { _, target, _ ->
+      assertNull(target.navigatable)
+    }
   }
 }
