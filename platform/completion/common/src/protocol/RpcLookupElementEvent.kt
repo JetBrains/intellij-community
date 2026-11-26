@@ -32,12 +32,20 @@ sealed interface RpcLookupElementEvent {
 
   /**
    * the lookup is closed without completion
+   *
+   * [typedChar] is the typed char that closed the frontend lookup. The frontend sets it only when it also forwards that
+   * char to the backend as its own typing request. Otherwise it is `null`.
    */
   @Serializable
-  data class Cancel(val projectId: ProjectId, val requestId: RpcCompletionRequestId) : RpcLookupElementEvent {
+  data class Cancel(
+    val projectId: ProjectId,
+    val requestId: RpcCompletionRequestId,
+    val typedChar: Char? = null,
+  ) : RpcLookupElementEvent {
     override fun toString(): String = buildToString("Cancel") {
       field("projectId", projectId)
       field("requestId", requestId)
+      fieldWithNullDefault("typedChar", typedChar)
     }
   }
 
