@@ -9,7 +9,6 @@ import com.intellij.psi.PsiElement
 import com.intellij.psi.ResolveResult
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.util.ThreeState
-import com.intellij.util.containers.addIfNotNull
 import com.jetbrains.python.ProtectionLevel
 import com.jetbrains.python.PyNames
 import com.jetbrains.python.ast.PyAstBinaryExpression
@@ -64,7 +63,6 @@ import com.jetbrains.python.psi.types.PyCallableTypeImpl
 import com.jetbrains.python.psi.types.PyClassLikeType
 import com.jetbrains.python.psi.types.PyClassType
 import com.jetbrains.python.psi.types.PyClassTypeImpl
-import com.jetbrains.python.psi.types.PyCompositeType
 import com.jetbrains.python.psi.types.PyConcatenateType
 import com.jetbrains.python.psi.types.PyImportedModuleType
 import com.jetbrains.python.psi.types.PyIntersectionType
@@ -158,27 +156,36 @@ object PyCallExpressionHelper {
    */
   @JvmStatic
   fun getCalleeType(callee: PyExpression, resolveContext: PyResolveContext): PyType? {
-    return PyUtil.getNullableParameterizedCachedValue(callee, resolveContext) {
+    return PyUtil.getNullableParameterizedCachedValue(callee, resolveContext) { cachedResolveContext ->
+      val explicitType = getExplicitCalleeType(callee, cachedResolveContext)
+      val implicitCallables: List<PyCallableType> = run implicit@{
+        if (!cachedResolveContext.allowImplicits() || callee !is PyQualifiedExpression) return@implicit emptyList()
+        val referencedName = callee.referencedName ?: return@implicit emptyList()
+        val qualifier = callee.qualifier
+        if (qualifier == null || !canQualifyAnImplicitName(qualifier)) return@implicit emptyList()
+
+        val context = cachedResolveContext.typeEvalContext
+        val qualifierType = context.getType(qualifier)
+        val qualifierAllowsImplicits = PyTypeChecker.isUnknown(qualifierType, context) ||
+                                       qualifierType is PyStructuralType && qualifierType.isInferredFromUsages
+        if (!qualifierAllowsImplicits) return@implicit emptyList()
+
+        val resolveResults = ResolveResultList()
+        PyResolveUtil.addImplicitResolveResults(referencedName, resolveResults, callee)
+        PyUtil.filterTopPriorityElements(forEveryScopeTakeOverloadsOtherwiseImplementations(resolveResults, context) { it.element })
+          .asSequence()
+          .filterIsInstance<PyTypedElement>()
+          .map { context.getType(it) }
+          .flatMap { it.toStream() }
+          .filterIsInstance<PyCallableType>()
+          .toList()
+      }
       PyUnionType.unionOrUnknown(
         buildList {
-          add(getExplicitCalleeType(callee, it))
-          addIfNotNull(getImplicitCalleeType(callee, it))
+          add(explicitType)
+          if (implicitCallables.isNotEmpty()) add(PyUnionType.unionOrUnknown(implicitCallables))
         }
       )
-    }
-  }
-
-  @Deprecated(message = "Use `getCalleeType(PyExpression, PyResolveContext)`")
-  @JvmStatic
-  fun multiResolveCallee(callExpression: PyCallExpression, resolveContext: PyResolveContext): List<PyCallableType> {
-    val calleeType = callExpression.callee?.let { getCalleeType(it, resolveContext) } ?: PyAnyType.unknown
-    return calleeType.flattenToCallables()
-  }
-
-  private fun PyType?.flattenToCallables(): List<PyCallableType> {
-    return when (this) {
-      is PyCompositeType -> members.flatMap { it.flattenToCallables() }
-      else -> PyTypeUtil.getCallableItems(this)
     }
   }
 
@@ -242,39 +249,6 @@ object PyCallExpressionHelper {
         type
       }
     }
-  }
-
-  private fun getImplicitCalleeType(callee: PyExpression, resolveContext: PyResolveContext): PyType? {
-    if (!resolveContext.allowImplicits()) return null
-
-    val context = resolveContext.typeEvalContext
-    if (callee is PyQualifiedExpression) {
-      val referencedName = callee.referencedName
-      if (referencedName == null) return null
-
-      val qualifier = callee.qualifier
-      if (qualifier == null || !canQualifyAnImplicitName(qualifier)) return null
-
-      val qualifierType = context.getType(qualifier)
-      if (PyTypeChecker.isUnknown(qualifierType, context) ||
-          qualifierType is PyStructuralType && qualifierType.isInferredFromUsages
-      ) {
-        val resolveResults = ResolveResultList()
-        PyResolveUtil.addImplicitResolveResults(referencedName, resolveResults, callee)
-
-        val callables =
-          PyUtil.filterTopPriorityElements(forEveryScopeTakeOverloadsOtherwiseImplementations(resolveResults, context) { it.element })
-            .asSequence()
-            .filterIsInstance<PyTypedElement>()
-            .map { context.getType(it) }
-            .flatMap { it.toStream() }
-            .filterIsInstance<PyCallableType>()
-            .toList()
-        return if (callables.isEmpty()) null else PyUnionType.unionOrUnknown(callables)
-      }
-    }
-
-    return null
   }
 
   /**

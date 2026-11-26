@@ -514,6 +514,15 @@ object PyTypeUtil {
 
   @ApiStatus.Internal
   @JvmStatic
+  fun getAllCallableItems(functionType: PyType?): List<PyCallableType> {
+    return when (functionType) {
+      is PyCompositeType -> functionType.members.flatMap { getAllCallableItems(it) }
+      else -> getCallableItems(functionType)
+    }
+  }
+
+  @ApiStatus.Internal
+  @JvmStatic
   fun getContainingClass(resolveResults: List<@JvmWildcard RatedResolveResult>): PyClass? {
     return resolveResults.asSequence()
       .map { it.element }

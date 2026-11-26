@@ -17,6 +17,7 @@ import com.jetbrains.python.psi.resolve.PyResolveContext;
 import com.jetbrains.python.psi.stubs.PyDecoratorStub;
 import com.jetbrains.python.psi.types.PyCallableType;
 import com.jetbrains.python.psi.types.PyType;
+import com.jetbrains.python.psi.types.PyTypeUtil;
 import com.jetbrains.python.psi.types.TypeEvalContext;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NonNls;
@@ -84,7 +85,9 @@ public class PyDecoratorImpl extends PyBaseElementImpl<PyDecoratorStub> implemen
 
   @Override
   public @NotNull List<PyCallableType> multiResolveCallee(@NotNull PyResolveContext resolveContext) {
-    return PyCallExpressionHelper.multiResolveCallee(this, resolveContext);
+    var callee = getCallee();
+    if (callee == null) return List.of();
+    return PyTypeUtil.getAllCallableItems(PyCallExpressionHelper.getCalleeType(callee, resolveContext));
   }
 
   @Override

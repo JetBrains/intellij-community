@@ -1319,7 +1319,6 @@ f:com.jetbrains.python.psi.impl.PyCallExpressionHelper
 - sf:mapArguments(com.jetbrains.python.psi.PyElement,com.jetbrains.python.psi.resolve.PyResolveContext):java.util.List
 - sf:mapArguments(com.jetbrains.python.psi.PyElement,java.util.List,com.jetbrains.python.psi.types.PyCallableType,com.jetbrains.python.psi.types.TypeEvalContext):com.jetbrains.python.psi.PyCallExpression$PyArgumentsMapping
 - sf:mapArgumentsWithDefaults(com.jetbrains.python.psi.PyCallExpression,com.jetbrains.python.psi.types.PyCallableType,com.jetbrains.python.psi.types.TypeEvalContext):com.jetbrains.python.psi.PyCallExpression$PyArgumentsMapping
-- sf:multiResolveCallee(com.jetbrains.python.psi.PyCallExpression,com.jetbrains.python.psi.resolve.PyResolveContext):java.util.List
 - sf:multiResolveOperator(com.jetbrains.python.psi.PyQualifiedElement,com.jetbrains.python.psi.resolve.PyResolveContext):java.util.List
 - sf:resolveCalleeClass(com.jetbrains.python.psi.PyCallExpression):com.jetbrains.python.psi.PyClass
 - sf:unpackParameters(java.util.List,java.util.List,com.jetbrains.python.psi.types.TypeEvalContext):java.util.List
