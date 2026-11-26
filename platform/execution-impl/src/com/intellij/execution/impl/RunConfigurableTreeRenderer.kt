@@ -15,7 +15,10 @@ import com.intellij.util.ui.EmptyIcon
 import javax.swing.JTree
 import javax.swing.tree.DefaultMutableTreeNode
 
-internal class RunConfigurableTreeRenderer(private val runManager: RunManagerImpl) : ColoredTreeCellRenderer() {
+/** [runManagerOf] gives the run manager that owns the configurations of the row of a node. */
+internal class RunConfigurableTreeRenderer(
+  private val runManagerOf: (DefaultMutableTreeNode) -> RunManagerImpl,
+) : ColoredTreeCellRenderer() {
   override fun customizeCellRenderer(tree: JTree, value: Any, selected: Boolean, expanded: Boolean, leaf: Boolean, row: Int, hasFocus: Boolean) {
     if (value !is DefaultMutableTreeNode) {
       return
@@ -24,11 +27,13 @@ internal class RunConfigurableTreeRenderer(private val runManager: RunManagerImp
     val userObject = value.userObject
     var isShared: Boolean? = null
     val name = getUserObjectName(userObject)
-    val isDumb = DumbService.isDumb(runManager.project)
+    val runManager = runManagerOf(value)
+    val isDumb = !runManager.project.isDisposed && DumbService.isDumb(runManager.project)
     when (userObject) {
       is ConfigurationType -> {
+        val parent = value.parent as DefaultMutableTreeNode
         val simpleTextAttributes = when {
-          (value.parent as DefaultMutableTreeNode).isRoot -> SimpleTextAttributes.REGULAR_BOLD_ATTRIBUTES
+          parent.isRoot || parent.userObject is RunConfigurableProjectNode -> SimpleTextAttributes.REGULAR_BOLD_ATTRIBUTES
           isDumb && !ConfigurationTypeUtil.isEditableInDumbMode(userObject) -> SimpleTextAttributes.GRAYED_ATTRIBUTES
           else -> SimpleTextAttributes.REGULAR_ATTRIBUTES
         }
@@ -37,6 +42,10 @@ internal class RunConfigurableTreeRenderer(private val runManager: RunManagerImp
       }
       is String -> {
         // folder
+        append(name, SimpleTextAttributes.REGULAR_ATTRIBUTES)
+        icon = AllIcons.Nodes.Folder
+      }
+      is RunConfigurableProjectNode -> {
         append(name, SimpleTextAttributes.REGULAR_ATTRIBUTES)
         icon = AllIcons.Nodes.Folder
       }

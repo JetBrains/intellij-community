@@ -1,0 +1,362 @@
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+package com.intellij.execution.impl
+
+import com.intellij.execution.ExecutionBundle
+import com.intellij.execution.Executor
+import com.intellij.execution.RunManager
+import com.intellij.execution.RunnerAndConfigurationSettings
+import com.intellij.execution.configurations.ConfigurationFactory
+import com.intellij.execution.configurations.ConfigurationType
+import com.intellij.execution.configurations.RunConfiguration
+import com.intellij.execution.configurations.RunConfigurationBase
+import com.intellij.execution.configurations.RunProfileState
+import com.intellij.execution.impl.RunConfigurableNodeKind.CONFIGURATION
+import com.intellij.execution.impl.RunConfigurableNodeKind.TEMPORARY_CONFIGURATION
+import com.intellij.execution.runners.ExecutionEnvironment
+import com.intellij.execution.ui.FrameRunConfigurations
+import com.intellij.ide.OpenProjectImplOptions
+import com.intellij.ide.impl.OpenProjectTask
+import com.intellij.openapi.actionSystem.ActionUiKind
+import com.intellij.openapi.actionSystem.AnActionEvent
+import com.intellij.openapi.actionSystem.DataContext
+import com.intellij.openapi.actionSystem.ex.ActionUtil
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.options.SettingsEditor
+import com.intellij.openapi.project.Project
+import com.intellij.openapi.project.ProjectManager
+import com.intellij.openapi.project.ex.ProjectManagerEx
+import com.intellij.openapi.wm.impl.IdeFrameGuests
+import com.intellij.testFramework.PlatformTestUtil
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.createTestOpenProjectOptions
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
+import com.intellij.ui.RowsDnDSupport.RefinedDropSupport.Position.ABOVE
+import com.intellij.ui.RowsDnDSupport.RefinedDropSupport.Position.BELOW
+import com.intellij.ui.RowsDnDSupport.RefinedDropSupport.Position.INTO
+import com.intellij.util.ui.EmptyIcon
+import com.intellij.util.ui.tree.TreeUtil
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Test
+import java.nio.file.Path
+import javax.swing.Icon
+import javax.swing.JComponent
+import javax.swing.JPanel
+import javax.swing.tree.DefaultMutableTreeNode
+import javax.swing.tree.TreePath
+import kotlin.io.path.createDirectories
+
+/**
+ * The tree of the "Run/Debug Configurations" dialog for a frame with guests: one directory for each run project, and each
+ * directory works with the run manager of its project. A frame with one run project has the tree of before.
+ */
+@TestApplication
+internal class FrameRunConfigurableTest {
+  private val directoryFixture = tempPathFixture()
+
+  @AfterEach
+  fun closeProjects() {
+    // a frame guest closes before the owner of its frame
+    for (project in ProjectManager.getInstance().openProjects.sortedByDescending(IdeFrameGuests::isFrameGuest)) {
+      PlatformTestUtil.forceCloseProjectWithoutSaving(project)
+    }
+  }
+
+  @Test
+  fun `a frame with one run project has the type nodes below the root`(): Unit = timeoutRunBlocking {
+    val alone = openOwner("alone")
+    addConfiguration(alone, "alone-app")
+    addConfiguration(alone, "alone-test")
+
+    withConfigurable(alone) { configurable ->
+      val (rootChildren, configurations) = edt {
+        childrenOf(configurable.root).map { it.userObject } to configurationNames(configurable.root)
+      }
+
+      assertThat(rootChildren).containsExactly(FakeConfigurationFactory.INSTANCE.type)
+      assertThat(configurations).containsExactly("alone-app", "alone-test")
+    }
+  }
+
+  @Test
+  fun `each run project has a directory with its configurations, in the order of the frame`(): Unit = timeoutRunBlocking {
+    val owner = openOwner("owner")
+    val first = openGuest("first", owner)
+    val second = openGuest("second", owner)
+    addConfiguration(owner, "owner-app")
+    addConfiguration(first, "first-app")
+    addConfiguration(first, "first-test")
+
+    withConfigurable(first) { configurable ->
+      val directories = edt {
+        childrenOf(configurable.root).map { directory ->
+          Triple(directory.userObject.toString(), childrenOf(directory).map { it.userObject }, configurationNames(directory))
+        }
+      }
+
+      val fakeType = FakeConfigurationFactory.INSTANCE.type
+      assertThat(directories).containsExactly(
+        Triple("owner", listOf(fakeType), listOf("owner-app")),
+        Triple("first", listOf(fakeType), listOf("first-app", "first-test")),
+        Triple("second", emptyList(), emptyList()),
+      )
+    }
+  }
+
+  @Test
+  fun `a rename of a configuration of a guest changes only the run manager of that guest`(): Unit = timeoutRunBlocking {
+    val owner = openOwner("owner")
+    val guest = openGuest("guest", owner)
+    val ownerApp = addEditableConfiguration(owner, "owner-app")
+    val guestApp = addEditableConfiguration(guest, "guest-app")
+
+    withConfigurable(owner) { configurable ->
+      val modifiedBefore = edt {
+        select(configurable, configurationNode(configurable, "guest", "guest-app"))
+        configurable.isModified
+      }
+      val modifiedAfterRename = edt {
+        checkNotNull(configurable.selectedConfiguration).nameText = "guest-renamed"
+        configurable.isModified
+      }
+      val modifiedAfterApply = edt {
+        configurable.apply()
+        configurable.isModified
+      }
+
+      assertThat(listOf(modifiedBefore, modifiedAfterRename, modifiedAfterApply)).containsExactly(false, true, false)
+      assertThat(RunManager.getInstance(guest).allSettings).containsExactly(guestApp)
+      assertThat(guestApp.name).isEqualTo("guest-renamed")
+      assertThat(RunManager.getInstance(owner).allSettings).containsExactly(ownerApp)
+      assertThat(ownerApp.name).isEqualTo("owner-app")
+      assertThat(RunManager.getInstance(guest).selectedConfiguration).isSameAs(guestApp)
+      assertThat(FrameRunConfigurations.currentConfigurationOf(owner)).isSameAs(guestApp)
+    }
+  }
+
+  @Test
+  fun `a new configuration goes to the run project of the selected node`(): Unit = timeoutRunBlocking {
+    val owner = openOwner("owner")
+    val guest = openGuest("guest", owner)
+    val ownerApp = addEditableConfiguration(owner, "owner-app")
+
+    withConfigurable(owner) { configurable ->
+      val directoryOfNew = edt {
+        select(configurable, directory(configurable, "guest"))
+        configurable.createNewConfiguration(EditableConfigurationType.factory)
+        val created = checkNotNull(configurable.tree.selectionPath)
+        configurable.apply()
+        created.getPathComponent(1).toString()
+      }
+
+      assertThat(directoryOfNew).isEqualTo("guest")
+      assertThat(RunManager.getInstance(guest).allSettings.map { it.type }).containsExactly(EditableConfigurationType)
+      assertThat(RunManager.getInstance(owner).allSettings).containsExactly(ownerApp)
+    }
+  }
+
+  @Test
+  fun `a configuration does not move to another run project`(): Unit = timeoutRunBlocking {
+    val owner = openOwner("owner")
+    val guest = openGuest("guest", owner)
+    addEditableConfiguration(owner, "owner-app")
+    addEditableConfiguration(owner, "owner-test")
+    addEditableConfiguration(guest, "guest-app")
+
+    withConfigurable(owner) { configurable ->
+      edt {
+        TreeUtil.expandAll(configurable.tree)
+        val ownerApp = rowOf(configurable, configurationNode(configurable, "owner", "owner-app"))
+        val ownerTest = rowOf(configurable, configurationNode(configurable, "owner", "owner-test"))
+        val guestApp = rowOf(configurable, configurationNode(configurable, "guest", "guest-app"))
+        val model = configurable.treeModel
+
+        configurable.tree.setSelectionRow(ownerApp)
+        assertThat(model.canDrop(ownerApp, ownerTest, BELOW)).describedAs("a move inside a run project").isTrue()
+
+        configurable.tree.setSelectionRow(ownerTest)
+        // the rows of the guest: its directory, its type node, its configuration
+        for (guestRow in guestApp - 2..guestApp) {
+          for (position in listOf(ABOVE, INTO, BELOW)) {
+            assertThat(model.canDrop(ownerTest, guestRow, position)).describedAs("a drop on row $guestRow, $position").isFalse()
+          }
+        }
+        assertThat(configurable.getAvailableDropPosition(1)).describedAs("Move Down from the last configuration of the owner").isNull()
+
+        model.drop(ownerTest, guestApp, BELOW)
+        assertThat(configurationNames(directory(configurable, "owner"))).containsExactly("owner-app", "owner-test")
+        assertThat(configurationNames(directory(configurable, "guest"))).containsExactly("guest-app")
+        assertThat(configurable.isModified).isFalse()
+      }
+    }
+  }
+
+  @Test
+  fun `a removal in one run project keeps the configuration with the same unique id in another`(): Unit = timeoutRunBlocking {
+    val owner = openOwner("owner")
+    val guest = openGuest("guest", owner)
+    val ownerBuild = addEditableConfiguration(owner, "build")
+    val guestBuild = addEditableConfiguration(guest, "build")
+    assertThat(guestBuild.uniqueID).isEqualTo(ownerBuild.uniqueID)
+
+    withConfigurable(guest) { configurable ->
+      val selectedAfterRemoval = edt {
+        select(configurable, configurationNode(configurable, "owner", "build"))
+        val remove = ActionUtil.getActions(configurable.tree).single {
+          it.templateText == ExecutionBundle.message("remove.run.configuration.action.name")
+        }
+        remove.actionPerformed(AnActionEvent.createEvent(remove, DataContext.EMPTY_CONTEXT, null, "", ActionUiKind.NONE, null))
+        val selected = configurable.tree.selectionPath?.lastPathComponent.toString()
+        configurable.apply()
+        selected
+      }
+
+      assertThat(selectedAfterRemoval).describedAs("the directory that lost its last configuration stays selected").isEqualTo("owner")
+      assertThat(RunManager.getInstance(owner).allSettings).isEmpty()
+      assertThat(RunManager.getInstance(guest).allSettings).containsExactly(guestBuild)
+    }
+  }
+
+  @Test
+  fun `the dialog finds the configuration to select by its name only in its run project`(): Unit = timeoutRunBlocking {
+    val owner = openOwner("owner")
+    val guest = openGuest("guest", owner)
+    addEditableConfiguration(owner, "build")
+    addEditableConfiguration(guest, "build")
+    // the tree has no node of this configuration, so the dialog looks for a node with its type and name
+    val detachedGuestBuild = RunManager.getInstance(guest).createConfiguration("build", EditableConfigurationType.factory)
+
+    withConfigurable(owner, detachedGuestBuild) { configurable ->
+      edt { configurable.selectConfigurableOnShow() }
+      // the selection happens in a later event of the EDT
+      val selectedDirectory = edt { configurable.tree.selectionPath?.getPathComponent(1).toString() }
+
+      assertThat(selectedDirectory).isEqualTo("guest")
+    }
+  }
+
+  /** Runs [action] with the configurable of the dialog for [project], and disposes the configurable after it. */
+  private suspend fun withConfigurable(
+    project: Project,
+    initialSelection: RunnerAndConfigurationSettings? = null,
+    action: suspend (RunConfigurable) -> Unit,
+  ) {
+    val configurable = edt {
+      createRunConfigurationConfigurable(project, initialSelection).also { it.createComponent() }
+    }
+    try {
+      action(configurable)
+    }
+    finally {
+      withContext(NonCancellable + Dispatchers.EDT) { configurable.disposeUIResources() }
+    }
+  }
+
+  private suspend fun <T> edt(action: () -> T): T = withContext(Dispatchers.EDT) { action() }
+
+  private fun childrenOf(node: DefaultMutableTreeNode): List<DefaultMutableTreeNode> {
+    return (0 until node.childCount).map { node.getChildAt(it) as DefaultMutableTreeNode }
+  }
+
+  /** The node of the run project with the name [projectName]. */
+  private fun directory(configurable: RunConfigurable, projectName: String): DefaultMutableTreeNode {
+    return childrenOf(configurable.root).single { it.userObject.toString() == projectName }
+  }
+
+  private fun configurationNodes(node: DefaultMutableTreeNode): List<DefaultMutableTreeNode> {
+    val nodes = ArrayList<DefaultMutableTreeNode>()
+    RunConfigurable.collectNodesRecursively(node, nodes, CONFIGURATION, TEMPORARY_CONFIGURATION)
+    return nodes
+  }
+
+  private fun configurationNames(node: DefaultMutableTreeNode): List<String> = configurationNodes(node).map(::configurationName)
+
+  private fun configurationNode(configurable: RunConfigurable, projectName: String, name: String): DefaultMutableTreeNode {
+    return configurationNodes(directory(configurable, projectName)).single { configurationName(it) == name }
+  }
+
+  private fun configurationName(node: DefaultMutableTreeNode): String {
+    return when (val userObject = node.userObject) {
+      is SingleConfigurationConfigurable<*> -> userObject.nameText
+      is RunnerAndConfigurationSettings -> userObject.name
+      else -> error("No configuration in $node")
+    }
+  }
+
+  private fun select(configurable: RunConfigurable, node: DefaultMutableTreeNode) {
+    configurable.tree.selectionPath = TreePath(node.path)
+  }
+
+  private fun rowOf(configurable: RunConfigurable, node: DefaultMutableTreeNode): Int = configurable.tree.getRowForPath(TreePath(node.path))
+
+  private fun addConfiguration(project: Project, name: String): RunnerAndConfigurationSettings {
+    return addConfiguration(project, name, FakeConfigurationFactory.INSTANCE)
+  }
+
+  /** Adds a configuration that the dialog can select: a selected node needs the settings editor, and the fake configuration has none. */
+  private fun addEditableConfiguration(project: Project, name: String): RunnerAndConfigurationSettings {
+    return addConfiguration(project, name, EditableConfigurationType.factory)
+  }
+
+  private fun addConfiguration(project: Project, name: String, factory: ConfigurationFactory): RunnerAndConfigurationSettings {
+    val runManager = RunManager.getInstance(project)
+    val configuration = runManager.createConfiguration(name, factory)
+    runManager.addConfiguration(configuration)
+    return configuration
+  }
+
+  private suspend fun openOwner(name: String): Project {
+    return open(directory(name), OpenProjectTask(createTestOpenProjectOptions()) { isNewProject = true })
+  }
+
+  private suspend fun openGuest(name: String, owner: Project): Project {
+    return open(directory(name), OpenProjectTask(createTestOpenProjectOptions()) {
+      isNewProject = true
+      implOptions = OpenProjectImplOptions(frameOwner = owner)
+    })
+  }
+
+  private suspend fun open(path: Path, options: OpenProjectTask): Project {
+    return checkNotNull(ProjectManagerEx.getInstanceEx().openProjectAsync(path, options)) { "No project opened at $path" }
+  }
+
+  private suspend fun directory(name: String): Path = withContext(Dispatchers.IO) {
+    directoryFixture.get().resolve(name).createDirectories()
+  }
+}
+
+private object EditableConfigurationType : ConfigurationType {
+  val factory: ConfigurationFactory = object : ConfigurationFactory(this) {
+    override fun createTemplateConfiguration(project: Project): RunConfiguration = EditableConfiguration(project, this)
+
+    override fun getId(): String = "FrameRunConfigurableTestFactory"
+  }
+
+  override fun getDisplayName(): String = "Editable"
+
+  override fun getConfigurationTypeDescription(): String = "Editable"
+
+  override fun getIcon(): Icon = EmptyIcon.ICON_16
+
+  override fun getId(): String = "FrameRunConfigurableTestType"
+
+  override fun getConfigurationFactories(): Array<ConfigurationFactory> = arrayOf(factory)
+}
+
+private class EditableConfiguration(project: Project, factory: ConfigurationFactory) : RunConfigurationBase<Any>(project, factory, "") {
+  override fun getConfigurationEditor(): SettingsEditor<out RunConfiguration> {
+    return object : SettingsEditor<EditableConfiguration>() {
+      override fun resetEditorFrom(s: EditableConfiguration) {}
+
+      override fun applyEditorTo(s: EditableConfiguration) {}
+
+      override fun createEditor(): JComponent = JPanel()
+    }
+  }
+
+  override fun getState(executor: Executor, environment: ExecutionEnvironment): RunProfileState? = null
+}

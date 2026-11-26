@@ -14,6 +14,7 @@ import com.intellij.ui.components.ActionLink
 import com.intellij.ui.components.JBPanelWithEmptyText
 import com.intellij.util.ui.JBDimension
 import com.intellij.util.ui.JBUI
+import org.jetbrains.annotations.ApiStatus
 import java.awt.BorderLayout
 import java.awt.event.MouseEvent
 import javax.swing.JComponent
@@ -53,7 +54,9 @@ open class ProjectRunConfigurationConfigurable(project: Project) : RunConfigurab
     val panel = JPanel(BorderLayout())
     panel.background = JBColor.background()
     panel.add(toolbarDecorator!!.createPanel(), BorderLayout.CENTER)
-    val actionLink = ActionLink(ExecutionBundle.message("edit.configuration.templates")) { showTemplatesDialog(project, selectedConfigurationType) }
+    val actionLink = ActionLink(ExecutionBundle.message("edit.configuration.templates")) {
+      showTemplatesDialog(selectedProject, selectedConfigurationType)
+    }
     actionLink.border = JBUI.Borders.empty(10)
     actionLink.background = JBColor.background()
     panel.add(actionLink, BorderLayout.SOUTH)
@@ -66,9 +69,15 @@ open class ProjectRunConfigurationConfigurable(project: Project) : RunConfigurab
   }
 
   override fun addRunConfigurationsToModel(model: DefaultMutableTreeNode) {
+    addTypeNodes(model, runManager)
+  }
+
+  /** Adds the type nodes of [runManager] to [parent], with the folders and the configurations below them. */
+  @ApiStatus.Internal
+  protected fun addTypeNodes(parent: DefaultMutableTreeNode, runManager: RunManagerImpl) {
     for ((type, folderMap) in runManager.getAllConfigurationsGroupedByTypeAndFolder()) {
       val typeNode = DefaultMutableTreeNode(type)
-      model.add(typeNode)
+      parent.add(typeNode)
       for ((folder, configurations) in folderMap.entries) {
         val node: DefaultMutableTreeNode
         if (folder == null) {

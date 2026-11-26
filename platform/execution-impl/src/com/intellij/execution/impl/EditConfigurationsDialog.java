@@ -11,6 +11,7 @@ import com.intellij.execution.actions.RunConfigurationsComboBoxAction;
 import com.intellij.execution.configurations.ConfigurationFactory;
 import com.intellij.execution.configurations.RunConfiguration;
 import com.intellij.execution.executors.DefaultRunExecutor;
+import com.intellij.execution.ui.FrameRunConfigurations;
 import com.intellij.openapi.actionSystem.ActionManager;
 import com.intellij.openapi.actionSystem.AnAction;
 import com.intellij.openapi.actionSystem.AnActionEvent;
@@ -142,7 +143,7 @@ public class EditConfigurationsDialog extends SingleConfigurableEditor {
         SingleConfigurationConfigurable<RunConfiguration> selected = getConfigurable().getSelectedConfiguration();
         LOG.assertTrue(selected != null, "No configuration selected");
         LOG.assertTrue(myExecutor != null, "No executor selected");
-        ExecutorRegistryImpl.RunnerHelper.run(myProject, selected.getConfiguration(), selected.getSettings(),
+        ExecutorRegistryImpl.RunnerHelper.run(projectOf(selected.getSettings()), selected.getConfiguration(), selected.getSettings(),
                                               Objects.requireNonNull(myDataContext), myExecutor);
         doOKAction();
       }
@@ -168,7 +169,7 @@ public class EditConfigurationsDialog extends SingleConfigurableEditor {
     if (myRunAction == null) return;
     Executor executor = null;
     if (selected != null) {
-      executor = ExecutionManagerImpl.getInstance(myProject).getRecentExecutor(selected);
+      executor = ExecutionManagerImpl.getInstance(projectOf(selected)).getRecentExecutor(selected);
     }
     if (executor == null) {
       executor = ExecutorRegistry.getInstance().getExecutorById(DefaultRunExecutor.EXECUTOR_ID);
@@ -183,7 +184,12 @@ public class EditConfigurationsDialog extends SingleConfigurableEditor {
   }
 
   private boolean canRun(@Nullable RunnerAndConfigurationSettings settings, Executor executor) {
-    return settings != null && ExecutorRegistryImpl.RunnerHelper.canRun(myProject, executor, settings.getConfiguration());
+    return settings != null && ExecutorRegistryImpl.RunnerHelper.canRun(projectOf(settings), executor, settings.getConfiguration());
+  }
+
+  /** The project of {@code settings}. The dialog of a frame with several run projects shows the configurations of all of them. */
+  private @NotNull Project projectOf(@NotNull RunnerAndConfigurationSettings settings) {
+    return FrameRunConfigurations.projectOf(settings, myProject);
   }
 
   private void updateRunButton(@Nullable Executor executor, @Nullable RunnerAndConfigurationSettings selected) {
@@ -231,7 +237,7 @@ public class EditConfigurationsDialog extends SingleConfigurableEditor {
 
       @Override
       public void actionPerformed(@NotNull AnActionEvent e) {
-        run(myProject, selected, Objects.requireNonNull(myDataContext));
+        run(projectOf(selected), selected, Objects.requireNonNull(myDataContext));
         doOKAction();
       }
 
