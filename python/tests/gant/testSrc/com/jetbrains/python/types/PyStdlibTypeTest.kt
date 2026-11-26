@@ -42,4 +42,18 @@ class PyStdlibTypeTest : PyCodeInsightTestCase() {
       #└ TYPE str
       """.trimIndent())
   }
+
+  @Nested
+  inner class Hashlib {
+
+    @Test
+    @TestFor(issues = ["PY-94433"])
+    @TestCaseOptions(languageLevel = LanguageLevel.PYTHON27)
+    fun `md5 in Python 2`() = test("""
+      import hashlib
+
+      expr = hashlib.md5()
+      #└ TYPE _hash
+      """.trimIndent())
+  }
 }
