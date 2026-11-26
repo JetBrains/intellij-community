@@ -1317,6 +1317,36 @@ class PySubtypingTypeTest : PyCodeInsightTestCase() {
           def __new__(cls, value):
               return super().__new__(cls, str(value).lower()) # assert no issues here
       """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-83103"])
+    fun `user class named after a standard protocol is nominal`() = test("""
+      class Sequence:
+          pass
+
+      class Iterable:
+          pass
+
+      def take_sequence(s: Sequence) -> None: ...
+      def take_iterable(i: Iterable) -> None: ...
+
+      def numbers() -> list[int]: ...
+
+      take_sequence(numbers()) # WARNING Expected type 'Sequence', got 'list[int]' instead
+      take_iterable("abc") # WARNING Expected type 'Iterable', got 'Literal["abc"]' instead
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-83103"])
+    fun `numbers ABCs accept the builtin numbers`() = test("""
+      import numbers
+
+      def take_integral(i: numbers.Integral) -> None: ...
+      def take_real(r: numbers.Real) -> None: ...
+
+      take_integral(1)
+      take_real(1.0)
+      """.trimIndent())
   }
 
   @Nested

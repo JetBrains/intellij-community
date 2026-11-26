@@ -27,13 +27,20 @@ object PyABCUtil {
    */
   const val SUPPORTS_KEYS_AND_GET_ITEM: String = "SupportsKeysAndGetItem"
 
+  /** The modules that declare or re-export the standard protocols and ABCs that [isSubclass] knows by their short names. */
+  private val STANDARD_PROTOCOL_MODULES: Set<String> = setOf(
+    "typing", "typing_extensions", "collections.abc", "_collections_abc", "contextlib", "numbers", "_typeshed",
+  )
+
+  /**
+   * Checks [subClass] against [superClass] by the methods that the standard protocol or ABC of that name requires.
+   * A class of another module with the same short name, such as a user class `Sequence`, is not a standard protocol.
+   */
   @JvmStatic
   fun isSubclass(subClass: PyClass, superClass: PyClass, context: TypeEvalContext?): Boolean {
-    val superName = superClass.name
-    if (superName != null) {
-      return isSubclass(subClass, superName, true, context)
-    }
-    return false
+    val superName = superClass.name ?: return false
+    val superModule = superClass.qualifiedName?.substringBeforeLast('.', "") ?: return false
+    return superModule in STANDARD_PROTOCOL_MODULES && isSubclass(subClass, superName, true, context)
   }
 
   @JvmStatic
