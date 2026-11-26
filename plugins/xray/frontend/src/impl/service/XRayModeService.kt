@@ -13,26 +13,23 @@ import com.intellij.openapi.project.ProjectManager
 import com.intellij.platform.ide.productMode.IdeProductMode
 import com.intellij.util.application
 import com.intellij.util.concurrency.annotations.RequiresEdt
-import com.intellij.xray.shared.api.XRayMode
 import com.intellij.xray.frontend.api.editorTracking.XRAY_CURRENT_LINE
 import com.intellij.xray.frontend.api.editorTracking.XRAY_CURRENT_LINE_POSITION
 import com.intellij.xray.frontend.api.editorTracking.XRAY_EDITOR_MODE
 import com.intellij.xray.frontend.api.editorTracking.XRAY_EDITOR_USE_MODE
 import com.intellij.xray.frontend.api.editorTracking.XRayEditorUseMode
 import com.intellij.xray.shared.api.InlayHintStage
+import com.intellij.xray.shared.api.XRayMode
 import com.intellij.xray.shared.api.XRayModeRemoteApi
 import com.intellij.xray.shared.api.XRayModeState
 import fleet.rpc.client.durable
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 private const val REFRESH_REASON = "X-Ray mode"
-
-private sealed interface XRayHostRequest {
-  data class Mode(val mode: XRayMode) : XRayHostRequest
-  data class Stage(val key: String, val stage: InlayHintStage) : XRayHostRequest
-}
 
 /**
  * The main service for X-Ray Mode feature.
@@ -43,17 +40,19 @@ private sealed interface XRayHostRequest {
 @Service(Service.Level.APP)
 internal class XRayModeService(coroutineScope: CoroutineScope) : Disposable {
 
-  private val hostRequests = Channel<XRayHostRequest>(Channel.UNLIMITED)
+  private val hostMode = MutableStateFlow(XRayMode.DISABLED)
+  private val hostStages = Channel<Pair<String, InlayHintStage>>(Channel.UNLIMITED)
 
   init {
-    coroutineScope.launch {
-      for (request in hostRequests) {
-        durable {
-          val api = XRayModeRemoteApi.getInstance()
-          when (request) {
-            is XRayHostRequest.Mode -> api.setMode(request.mode)
-            is XRayHostRequest.Stage -> api.setStage(request.key, request.stage)
-          }
+    if (IdeProductMode.isFrontend) {
+      coroutineScope.launch {
+        hostMode.collectLatest { mode ->
+          durable { XRayModeRemoteApi.getInstance().setMode(mode) }
+        }
+      }
+      coroutineScope.launch {
+        for ((key, stage) in hostStages) {
+          durable { XRayModeRemoteApi.getInstance().setStage(key, stage) }
         }
       }
     }
@@ -83,15 +82,14 @@ internal class XRayModeService(coroutineScope: CoroutineScope) : Disposable {
   }
 
   fun setStageToHost(key: String, stage: InlayHintStage) {
-    hostRequests.trySend(XRayHostRequest.Stage(key, stage))
+    hostStages.trySend(key to stage)
   }
 
   @RequiresEdt
   fun setXRayMode(state: XRayMode, editor: Editor) {
     XRayModeState.getInstance().mode = state
-    if (IdeProductMode.isFrontend) {
-      hostRequests.trySend(XRayHostRequest.Mode(state))
-    }
+
+    hostMode.value = state
 
     if (state != XRayMode.DISABLED) {
       editor.putUserData(XRAY_CURRENT_LINE, editor.caretModel.logicalPosition.line)
