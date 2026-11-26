@@ -483,7 +483,7 @@ class JsonSchemaCompletionContributor : CompletionContributor() {
     }
 
     private fun getDocumentationOrTypeName(schemaObject: JsonSchemaObject): String? {
-      val docText = JsonSchemaDocumentationProvider.getBestDocumentation(true, schemaObject)
+      val docText = JsonSchemaDocumentationProvider.getBestDocumentation(true, schemaObject, myProject)
       return if (!docText.isNullOrBlank()) {
         findFirstSentence(StringUtil.removeHtmlTags(docText))
       }

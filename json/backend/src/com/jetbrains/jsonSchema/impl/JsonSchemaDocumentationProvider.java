@@ -120,7 +120,7 @@ public class JsonSchemaDocumentationProvider implements DocumentationProvider {
     List<JsonSchemaType> possibleTypes = new ArrayList<>();
     for (JsonSchemaObject schema : schemas) {
       if (htmlDescription == null) {
-        htmlDescription = getBestDocumentation(preferShort, schema);
+        htmlDescription = getBestDocumentation(preferShort, schema, element.getProject());
         String message = schema.getDeprecationMessage();
         if (message != null) {
           if (htmlDescription == null) htmlDescription = message;
@@ -188,8 +188,14 @@ public class JsonSchemaDocumentationProvider implements DocumentationProvider {
   }
 
   public static @Nullable String getBestDocumentation(boolean preferShort, final @NotNull JsonSchemaObject schema) {
+    return getBestDocumentation(preferShort, schema, null);
+  }
+
+  public static @Nullable String getBestDocumentation(boolean preferShort,
+                                                      final @NotNull JsonSchemaObject schema,
+                                                      @Nullable Project project) {
     String htmlDescription = schema.getHtmlDescription();
-    if (htmlDescription != null && hasNonTrustedProjects()) {
+    if (htmlDescription != null && (project != null ? !TrustedProjects.isProjectTrusted(project) : hasNonTrustedProjects())) {
       htmlDescription = StringUtil.escapeXmlEntities(htmlDescription);
     }
     String markdownDescriptionAsHtml = getMarkdownDescriptionAsHtml(schema);
