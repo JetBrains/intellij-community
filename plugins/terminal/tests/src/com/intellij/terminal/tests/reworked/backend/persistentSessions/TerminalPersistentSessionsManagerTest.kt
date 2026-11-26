@@ -172,9 +172,46 @@ internal class TerminalPersistentSessionsManagerTest {
     release.complete(Unit)
     first.join()
     assertThat(firstEvents.first()).isInstanceOf(Snapshot::class.java)
-    assertThat(firstEvents.drop(1).dropLast(1)).allMatch { it is Output }
-    assertThat(firstEvents.last()).isEqualTo(Exited(null))
+    // The second attach ends the first one with `Exited(null)`. On a slow machine, the limit for a lagging client can come first.
+    // Then the first flow ends with no `Exited`.
+    assertThat(firstEvents.drop(1).filter { it !is Output }).isIn(listOf(Exited(null)), emptyList<TerminalPersistentSessionOutputEvent>())
   }
+
+  @Test
+  fun `a client that takes no output for 3 s does not stop the process, and its flow ends without Exited`() =
+    withSession(main = "$PRINT_LINES; : > '${tempDir.resolve(OUTPUT_DONE)}'; exec cat -u") { session ->
+      val events = mutableListOf<TerminalPersistentSessionOutputEvent>()
+      val snapshotReceived = CompletableDeferred<Unit>()
+      val release = CompletableDeferred<Unit>()
+      val stalledFlow = checkNotNull(sessionApi().getOutputFlow(session.projectId, session.id, TerminalPersistentAttachOptions(GEOMETRY)))
+      val stalled = session.scope.launch {
+        stalledFlow.collect { event ->
+          events += event
+          snapshotReceived.complete(Unit)
+          release.await()
+        }
+      }
+      snapshotReceived.await()
+
+      // The output is much more than all buffers between the PTY and the client. It ends only after the session detaches the client.
+      val outputDone = tempDir.resolve(OUTPUT_DONE)
+      val isOutputDone = withTimeoutOrNull(20.seconds) {
+        while (!outputDone.exists()) delay(10.milliseconds)
+      } != null
+      assertThat(isOutputDone).describedAs("The process prints all lines while its client takes no output").isTrue()
+
+      val second = session.attach()
+      second.receiveSnapshot().use { emulator ->
+        session.input().write("END")
+        emulator.write(second.receiveOutputUntil("END"))
+        assertThat(emulator.lines().takeLast(2)).containsExactly("50000", "END")
+      }
+
+      release.complete(Unit)
+      stalled.join()
+      assertThat(events.first()).isInstanceOf(Snapshot::class.java)
+      assertThat(events.drop(1)).allMatch { it is Output }
+    }
 
   @Test
   fun `the session keeps no reference to the snapshot after the flow emits it`() = withSession { session ->
@@ -418,6 +455,12 @@ internal class TerminalPersistentSessionsManagerTest {
 }
 
 private val GEOMETRY: TerminalGridGeometryDto = geometry(80, 24)
+
+/** Prints the lines 1 to 50000. A raw PTY does not turn `\n` into `\r\n`, so each line ends with both. */
+private const val PRINT_LINES: String = "awk 'BEGIN { for (i = 1; i <= 50000; i++) printf \"%d\\r\\n\", i }'"
+
+/** The process creates this file in the temporary directory when [PRINT_LINES] ends. */
+private const val OUTPUT_DONE: String = "output-done"
 
 private fun geometry(columns: Int, rows: Int): TerminalGridGeometryDto =
   TerminalGridGeometryDto(TerminalGridSize(columns, rows), CellPixelSizeDto(0, 0))

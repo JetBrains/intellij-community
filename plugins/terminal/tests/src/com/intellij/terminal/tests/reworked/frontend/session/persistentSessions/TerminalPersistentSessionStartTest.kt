@@ -29,12 +29,14 @@ import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.intellij.util.PathUtil
 import com.intellij.util.asDisposable
 import com.jediterm.core.util.TermSize
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.future.await
@@ -46,6 +48,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.plugins.terminal.ShellStartupOptions
 import org.jetbrains.plugins.terminal.TerminalEmulatorType
 import org.jetbrains.plugins.terminal.TerminalEngine
+import org.jetbrains.plugins.terminal.TerminalProcessOutput
 import org.jetbrains.plugins.terminal.TerminalToolWindowFactory
 import org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentSessionId
 import org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentSessionsManagerApi
@@ -75,6 +78,7 @@ import kotlin.io.path.exists
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import org.junit.jupiter.api.fail
 
 /**
  * The start of a frontend session with a persistent session, end to end: the frontend session, the RPC API, which runs in-process in
@@ -336,6 +340,52 @@ internal class TerminalPersistentSessionStartTest {
     val connector = TerminalPersistentProcessConnector(project.projectId(), info, LocalEelDescriptor, GEOMETRY)
 
     assertThat(connector.output.toList()).isEmpty()
+  }
+
+  @Test
+  fun `the connector attaches again after the backend detaches it for taking no output`() = runTest {
+    val id = newId()
+    val outputDone = tempDir.resolve("output-done-${UUID.randomUUID()}")
+    // After one byte of input, prints much more than all buffers between the PTY and the client.
+    // A raw PTY does not turn `\n` into `\r\n`, so each line ends with both.
+    val printLines = "awk 'BEGIN { for (i = 1; i <= 50000; i++) printf \"%d\\r\\n\", i }'"
+    val first = startLoopback(id, main = "head -c 1 >/dev/null; $printLines; : > '$outputDone'; exec cat -u")
+    first.awaitReady()
+    val info = checkNotNull(managerApi().getSession(project.projectId(), id))
+    first.detach()
+
+    val connector = TerminalPersistentProcessConnector(project.projectId(), info, LocalEelDescriptor, GEOMETRY)
+    val items = Channel<TerminalProcessOutput>(Channel.UNLIMITED)
+    val release = CompletableDeferred<Unit>()
+    val collection = scope.launch {
+      connector.output.collect { item ->
+        items.send(item)
+        // Takes no output after the first snapshot until the release.
+        release.await()
+      }
+    }
+    try {
+      assertThat(items.receive()).isInstanceOf(TerminalProcessOutput.Snapshot::class.java)
+      connector.write("q".encodeToByteArray())
+
+      val isOutputDone = withTimeoutOrNull(20.seconds) {
+        while (!outputDone.exists()) delay(10.milliseconds)
+      } != null
+      assertThat(isOutputDone).describedAs("The process prints all lines while the connector takes no output").isTrue()
+      release.complete(Unit)
+
+      // The backend ends the first attach with no `Exited`, so the connector attaches again and gets a new snapshot.
+      while (items.receive() !is TerminalProcessOutput.Snapshot) Unit
+      connector.write("END".encodeToByteArray())
+      val text = StringBuilder()
+      while (!text.endsWith("END")) {
+        val item = items.receive()
+        text.append((item as? TerminalProcessOutput.Text ?: fail("Expected a text, got $item")).text)
+      }
+    }
+    finally {
+      collection.cancel()
+    }
   }
 
   // ---- the queries ----
