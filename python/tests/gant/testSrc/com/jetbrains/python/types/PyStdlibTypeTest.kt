@@ -56,4 +56,61 @@ class PyStdlibTypeTest : PyCodeInsightTestCase() {
       #└ TYPE _hash
       """.trimIndent())
   }
+
+  @Nested
+  inner class ContextManagers {
+
+    @Test
+    @TestFor(issues = ["PY-94433"])
+    fun `closing gives the closed object`() = test("""
+      from contextlib import closing
+
+      class Resource:
+          def close(self) -> None: ...
+
+      with closing(Resource()) as expr:
+          #                       └ TYPE Resource
+          pass
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-94433"])
+    fun `open file`() = test("""
+      with open("f") as expr:
+          #             └ TYPE TextIOWrapper[_WrappedBuffer]
+          pass
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-94433"])
+    fun `FileIO`() = test("""
+      import io
+
+      with io.FileIO("f") as expr:
+          #                  └ TYPE FileIO
+          pass
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-94433"])
+    fun `TextIOWrapper`() = test("""
+      import io
+
+      def f(buffer: io.BufferedReader):
+          with io.TextIOWrapper(buffer) as expr:
+              #                            └ TYPE TextIOWrapper[BufferedReader[_BufferedReaderStream]]
+              pass
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-94433"])
+    fun `IOBase`() = test("""
+      import io
+
+      def f(stream: io.IOBase):
+          with stream as expr:
+              #          └ TYPE IOBase
+              pass
+      """.trimIndent())
+  }
 }

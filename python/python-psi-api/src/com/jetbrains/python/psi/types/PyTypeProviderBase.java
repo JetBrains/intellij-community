@@ -66,11 +66,6 @@ public class PyTypeProviderBase implements PyTypeProvider {
   }
 
   @Override
-  public @Nullable PyType getContextManagerVariableType(PyClass contextManager, PyExpression withExpression, TypeEvalContext context) {
-    return null;
-  }
-
-  @Override
   public @Nullable PyType getCallableType(@NotNull PyCallable callable, @NotNull TypeEvalContext context) {
     return null;
   }

@@ -86,19 +86,6 @@ public abstract class PyTypeProviderWithCustomContext<Context> extends PyTypePro
   }
 
   @Override
-  public final @Nullable PyType getContextManagerVariableType(PyClass contextManager,
-                                                              PyExpression withExpression,
-                                                              TypeEvalContext context) {
-    return withCustomContext(context, customContext -> {
-      return getContextManagerVariableType(contextManager, withExpression, customContext);
-    });
-  }
-
-  public PyType getContextManagerVariableType(PyClass manager, PyExpression expression, Context context) {
-    return null;
-  }
-
-  @Override
   public final @Nullable PyType getCallableType(@NotNull PyCallable callable, @NotNull TypeEvalContext context) {
     return withCustomContext(context, customContext -> {
       return getCallableType(callable, customContext);

@@ -1142,7 +1142,6 @@ com.jetbrains.python.psi.impl.PyTypeProvider
 - sf:EP_NAME:com.intellij.openapi.extensions.ExtensionPointName
 - a:getCallType(com.jetbrains.python.psi.PyFunction,com.jetbrains.python.psi.PyCallSiteExpression,com.jetbrains.python.psi.types.TypeEvalContext):com.intellij.openapi.util.Ref
 - a:getCallableType(com.jetbrains.python.psi.PyCallable,com.jetbrains.python.psi.types.TypeEvalContext):com.jetbrains.python.psi.types.PyType
-- a:getContextManagerVariableType(com.jetbrains.python.psi.PyClass,com.jetbrains.python.psi.PyExpression,com.jetbrains.python.psi.types.TypeEvalContext):com.jetbrains.python.psi.types.PyType
 - a:getGenericSubstitutions(com.jetbrains.python.psi.PyClass,com.jetbrains.python.psi.types.TypeEvalContext):java.util.Map
 - a:getGenericType(com.jetbrains.python.psi.PyClass,com.jetbrains.python.psi.types.TypeEvalContext):com.jetbrains.python.psi.types.PyType
 - a:getParameterType(com.jetbrains.python.psi.PyNamedParameter,com.jetbrains.python.psi.PyFunction,com.jetbrains.python.psi.types.TypeEvalContext):com.intellij.openapi.util.Ref
@@ -1451,7 +1450,6 @@ c:com.jetbrains.python.psi.types.PyTypeProviderBase
 - <init>():V
 - getCallType(com.jetbrains.python.psi.PyFunction,com.jetbrains.python.psi.PyCallSiteExpression,com.jetbrains.python.psi.types.TypeEvalContext):com.intellij.openapi.util.Ref
 - getCallableType(com.jetbrains.python.psi.PyCallable,com.jetbrains.python.psi.types.TypeEvalContext):com.jetbrains.python.psi.types.PyType
-- getContextManagerVariableType(com.jetbrains.python.psi.PyClass,com.jetbrains.python.psi.PyExpression,com.jetbrains.python.psi.types.TypeEvalContext):com.jetbrains.python.psi.types.PyType
 - getGenericSubstitutions(com.jetbrains.python.psi.PyClass,com.jetbrains.python.psi.types.TypeEvalContext):java.util.Map
 - getGenericType(com.jetbrains.python.psi.PyClass,com.jetbrains.python.psi.types.TypeEvalContext):com.jetbrains.python.psi.types.PyType
 - getMemberTypes(com.jetbrains.python.psi.types.PyType,java.lang.String,com.jetbrains.python.psi.PyExpression,com.jetbrains.python.psi.AccessDirection,com.jetbrains.python.psi.resolve.PyResolveContext):java.util.List

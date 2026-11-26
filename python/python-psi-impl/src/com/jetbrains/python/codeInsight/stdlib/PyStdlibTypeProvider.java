@@ -992,21 +992,4 @@ public final class PyStdlibTypeProvider extends PyTypeProviderBase {
 
     return result;
   }
-
-  @Override
-  public @Nullable PyType getContextManagerVariableType(@NotNull PyClass contextManager,
-                                                        @NotNull PyExpression withExpression,
-                                                        @NotNull TypeEvalContext context) {
-    if ("contextlib.closing".equals(contextManager.getQualifiedName()) && withExpression instanceof PyCallExpression) {
-      PyExpression closee = ((PyCallExpression)withExpression).getArgument(0, PyExpression.class);
-      if (closee != null) {
-        return context.getType(closee);
-      }
-    }
-    final String name = contextManager.getName();
-    if ("FileIO".equals(name) || "TextIOWrapper".equals(name) || "IOBase".equals(name) || "_IOBase".equals(name)) {
-      return context.getType(withExpression);
-    }
-    return null;
-  }
 }

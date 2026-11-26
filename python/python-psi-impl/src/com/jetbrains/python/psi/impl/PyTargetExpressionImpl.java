@@ -404,12 +404,11 @@ public class PyTargetExpressionImpl extends PyBaseElementImpl<PyTargetExpression
     return PyTypeUtil
       .toStream(withType)
       .select(PyClassType.class)
-      .map(t -> getEnterTypeFromPyClass(withExpression, t, isAsync, context))
+      .map(t -> getEnterTypeFromPyClass(t, isAsync, context))
       .collect(PyTypeUtil.toUnion(withType));
   }
 
-  private static @Nullable PyType getEnterTypeFromPyClass(@NotNull PyExpression withExpression,
-                                                          @NotNull PyClassType withType,
+  private static @Nullable PyType getEnterTypeFromPyClass(@NotNull PyClassType withType,
                                                           boolean isAsync,
                                                           @NotNull TypeEvalContext context) {
     final String enterName = isAsync ? PyNames.AENTER : PyNames.ENTER;
@@ -418,12 +417,6 @@ public class PyTargetExpressionImpl extends PyBaseElementImpl<PyTargetExpression
       final PyType enterType = enterCallType.get();
       if (!isUnknown(enterType)) {
         return isAsync ? Ref.deref(PyTypingTypeProvider.coroutineOrGeneratorElementType(enterType)) : enterType;
-      }
-      for (PyTypeProvider provider : PyTypeProvider.EP_NAME.getExtensionList()) {
-        final PyType typeFromProvider = provider.getContextManagerVariableType(withType.getPyClass(), withExpression, context);
-        if (typeFromProvider != null) {
-          return typeFromProvider;
-        }
       }
       // Guess the return type of __enter__
       return PyUnionType.createWeakType(withType);
