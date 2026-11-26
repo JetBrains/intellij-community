@@ -1,7 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gradle.execution.build.output
 
-import com.intellij.build.BuildProgressListener
+import com.intellij.build.BuildEventDispatcher.EventMulticaster
 import com.intellij.build.BuildViewSettingsProvider
 import com.intellij.build.DefaultBuildDescriptor
 import com.intellij.build.events.BuildEvent
@@ -64,15 +64,15 @@ class GradleOutputMessageDispatcherTest(useSingleConsole: Boolean) {
     val finishBuildEvent = FinishBuildEvent.builder(startBuildEvent.id, "Build", SuccessResultImpl()).build()
 
     val parser = RecordingBuildOutputParser()
-    val listener = RecordingBuildProgressListener()
-    GradleOutputMessageDispatcher(buildId, listener, listOf(parser), settings)
+    val multicaster = RecordingBuildEventMulticaster()
+    GradleOutputMessageDispatcher(buildId, multicaster, listOf(parser), settings)
       .use { dispatcher ->
-        dispatcher.notifyBuildEvent(buildId, startBuildEvent)
-        dispatcher.notifyBuildEvent(buildId, startEvent)
+        dispatcher.notifyBuildEvent(startBuildEvent)
+        dispatcher.notifyBuildEvent(startEvent)
         dispatcher.notifyTextAvailable("> Task :task\n", ProcessOutputType.STDOUT)
         dispatcher.notifyTextAvailable("task output\n", ProcessOutputType.STDOUT)
-        dispatcher.notifyBuildEvent(buildId, finishEvent)
-        dispatcher.notifyBuildEvent(buildId, finishBuildEvent)
+        dispatcher.notifyBuildEvent(finishEvent)
+        dispatcher.notifyBuildEvent(finishBuildEvent)
       }
 
     parser.assertLines(
@@ -95,7 +95,7 @@ class GradleOutputMessageDispatcherTest(useSingleConsole: Boolean) {
           taskOutput("task output\n")
         }
       },
-      listener.events
+      multicaster.events
     )
   }
 
@@ -110,19 +110,19 @@ class GradleOutputMessageDispatcherTest(useSingleConsole: Boolean) {
     val finishBuildEvent = FinishBuildEvent.builder(startBuildEvent.id, "Build", SuccessResultImpl()).build()
 
     val parser = RecordingBuildOutputParser()
-    val listener = RecordingBuildProgressListener()
-    GradleOutputMessageDispatcher(buildId, listener, listOf(parser), settings)
+    val multicaster = RecordingBuildEventMulticaster()
+    GradleOutputMessageDispatcher(buildId, multicaster, listOf(parser), settings)
       .use { dispatcher ->
-        dispatcher.notifyBuildEvent(buildId, startBuildEvent)
-        dispatcher.notifyBuildEvent(buildId, startEvent1)
-        dispatcher.notifyBuildEvent(buildId, startEvent2)
+        dispatcher.notifyBuildEvent(startBuildEvent)
+        dispatcher.notifyBuildEvent(startEvent1)
+        dispatcher.notifyBuildEvent(startEvent2)
         dispatcher.notifyTextAvailable("> Task :task1\n", ProcessOutputType.STDOUT)
         dispatcher.notifyTextAvailable("task1 output\n", ProcessOutputType.STDOUT)
         dispatcher.notifyTextAvailable("> Task :task2\n", ProcessOutputType.STDOUT)
         dispatcher.notifyTextAvailable("task2 output\n", ProcessOutputType.STDOUT)
-        dispatcher.notifyBuildEvent(buildId, finishEvent1)
-        dispatcher.notifyBuildEvent(buildId, finishEvent2)
-        dispatcher.notifyBuildEvent(buildId, finishBuildEvent)
+        dispatcher.notifyBuildEvent(finishEvent1)
+        dispatcher.notifyBuildEvent(finishEvent2)
+        dispatcher.notifyBuildEvent(finishBuildEvent)
       }
 
     parser.assertLines(
@@ -154,7 +154,7 @@ class GradleOutputMessageDispatcherTest(useSingleConsole: Boolean) {
           taskOutput("task2 output\n")
         }
       },
-      listener.events
+      multicaster.events
     )
   }
 
@@ -167,15 +167,15 @@ class GradleOutputMessageDispatcherTest(useSingleConsole: Boolean) {
     val finishBuildEvent = FinishBuildEvent.builder(buildId, "Build", SuccessResultImpl()).build()
 
     val parser = RecordingBuildOutputParser()
-    val listener = RecordingBuildProgressListener()
-    GradleOutputMessageDispatcher(buildId, listener, listOf(parser), settings)
+    val multicaster = RecordingBuildEventMulticaster()
+    GradleOutputMessageDispatcher(buildId, multicaster, listOf(parser), settings)
       .use { dispatcher ->
-        dispatcher.notifyBuildEvent(buildId, startBuildEvent)
-        dispatcher.notifyBuildEvent(buildId, startEvent)
+        dispatcher.notifyBuildEvent(startBuildEvent)
+        dispatcher.notifyBuildEvent(startEvent)
         dispatcher.notifyTextAvailable("> Task :task\n", ProcessOutputType.STDOUT)
-        dispatcher.notifyBuildEvent(buildId, finishEvent)
+        dispatcher.notifyBuildEvent(finishEvent)
         dispatcher.notifyTextAvailable("output after finish event\n", ProcessOutputType.STDOUT)
-        dispatcher.notifyBuildEvent(buildId, finishBuildEvent)
+        dispatcher.notifyBuildEvent(finishBuildEvent)
       }
 
     parser.assertLines(
@@ -198,7 +198,7 @@ class GradleOutputMessageDispatcherTest(useSingleConsole: Boolean) {
           taskOutput("output after finish event\n")
         }
       },
-      listener.events
+      multicaster.events
     )
   }
 
@@ -211,13 +211,13 @@ class GradleOutputMessageDispatcherTest(useSingleConsole: Boolean) {
     val finishBuildEvent = FinishBuildEvent.builder(buildId, "Build", SuccessResultImpl()).build()
 
     val parser = RecordingBuildOutputParser()
-    val listener = RecordingBuildProgressListener()
-    GradleOutputMessageDispatcher(buildId, listener, listOf(parser), settings)
+    val multicaster = RecordingBuildEventMulticaster()
+    GradleOutputMessageDispatcher(buildId, multicaster, listOf(parser), settings)
       .use { dispatcher ->
-        dispatcher.notifyBuildEvent(buildId, startBuildEvent)
-        dispatcher.notifyBuildEvent(buildId, startEvent)
-        dispatcher.notifyBuildEvent(buildId, finishEvent)
-        dispatcher.notifyBuildEvent(buildId, finishBuildEvent)
+        dispatcher.notifyBuildEvent(startBuildEvent)
+        dispatcher.notifyBuildEvent(startEvent)
+        dispatcher.notifyBuildEvent(finishEvent)
+        dispatcher.notifyBuildEvent(finishBuildEvent)
       }
 
     parser.assertLines()
@@ -232,7 +232,7 @@ class GradleOutputMessageDispatcherTest(useSingleConsole: Boolean) {
           event(finishEvent)
         }
       },
-      listener.events
+      multicaster.events
     )
   }
 
@@ -247,19 +247,19 @@ class GradleOutputMessageDispatcherTest(useSingleConsole: Boolean) {
     val finishBuildEvent = FinishBuildEvent.builder(buildId, "Build", SuccessResultImpl()).build()
 
     val parser = RecordingBuildOutputParser()
-    val listener = RecordingBuildProgressListener()
-    GradleOutputMessageDispatcher(buildId, listener, listOf(parser), settings)
+    val multicaster = RecordingBuildEventMulticaster()
+    GradleOutputMessageDispatcher(buildId, multicaster, listOf(parser), settings)
       .use { dispatcher ->
-        dispatcher.notifyBuildEvent(buildId, startBuildEvent)
-        dispatcher.notifyBuildEvent(buildId, startEvent1)
+        dispatcher.notifyBuildEvent(startBuildEvent)
+        dispatcher.notifyBuildEvent(startEvent1)
         dispatcher.notifyTextAvailable("> Task :task\n", ProcessOutputType.STDOUT)
         dispatcher.notifyTextAvailable("first run\n", ProcessOutputType.STDOUT)
-        dispatcher.notifyBuildEvent(buildId, finishEvent1)
-        dispatcher.notifyBuildEvent(buildId, startEvent2)
+        dispatcher.notifyBuildEvent(finishEvent1)
+        dispatcher.notifyBuildEvent(startEvent2)
         dispatcher.notifyTextAvailable("> Task :task\n", ProcessOutputType.STDOUT)
         dispatcher.notifyTextAvailable("second run\n", ProcessOutputType.STDOUT)
-        dispatcher.notifyBuildEvent(buildId, finishEvent2)
-        dispatcher.notifyBuildEvent(buildId, finishBuildEvent)
+        dispatcher.notifyBuildEvent(finishEvent2)
+        dispatcher.notifyBuildEvent(finishBuildEvent)
       }
 
     parser.assertLines(
@@ -291,7 +291,7 @@ class GradleOutputMessageDispatcherTest(useSingleConsole: Boolean) {
           taskOutput("second run\n")
         }
       },
-      listener.events
+      multicaster.events
     )
   }
 
@@ -302,12 +302,12 @@ class GradleOutputMessageDispatcherTest(useSingleConsole: Boolean) {
     val finishBuildEvent = FinishBuildEvent.builder(buildId, "Build", SuccessResultImpl()).build()
 
     val parser = RecordingBuildOutputParser()
-    val listener = RecordingBuildProgressListener()
-    GradleOutputMessageDispatcher(buildId, listener, listOf(parser), settings)
+    val multicaster = RecordingBuildEventMulticaster()
+    GradleOutputMessageDispatcher(buildId, multicaster, listOf(parser), settings)
       .use { dispatcher ->
-        dispatcher.notifyBuildEvent(buildId, startBuildEvent)
+        dispatcher.notifyBuildEvent(startBuildEvent)
         dispatcher.notifyTextAvailable("root output\n", ProcessOutputType.STDOUT)
-        dispatcher.notifyBuildEvent(buildId, finishBuildEvent)
+        dispatcher.notifyBuildEvent(finishBuildEvent)
       }
 
     parser.assertLines(
@@ -321,7 +321,7 @@ class GradleOutputMessageDispatcherTest(useSingleConsole: Boolean) {
           event(finishBuildEvent)
         }
       },
-      listener.events
+      multicaster.events
     )
   }
 
@@ -334,17 +334,17 @@ class GradleOutputMessageDispatcherTest(useSingleConsole: Boolean) {
     val finishBuildEvent = FinishBuildEvent.builder(buildId, "Build", SuccessResultImpl()).build()
 
     val parser = RecordingBuildOutputParser()
-    val listener = RecordingBuildProgressListener()
-    GradleOutputMessageDispatcher(buildId, listener, listOf(parser), settings)
+    val multicaster = RecordingBuildEventMulticaster()
+    GradleOutputMessageDispatcher(buildId, multicaster, listOf(parser), settings)
       .use { dispatcher ->
-        dispatcher.notifyBuildEvent(buildId, startBuildEvent)
-        dispatcher.notifyBuildEvent(buildId, startEvent)
+        dispatcher.notifyBuildEvent(startBuildEvent)
+        dispatcher.notifyBuildEvent(startEvent)
         dispatcher.notifyTextAvailable("> Task :task\n", ProcessOutputType.STDOUT)
         dispatcher.notifyTextAvailable("task output\n", ProcessOutputType.STDOUT)
-        dispatcher.notifyBuildEvent(buildId, finishEvent)
+        dispatcher.notifyBuildEvent(finishEvent)
         dispatcher.notifyTextAvailable("BUILD SUCCESSFUL in 1s\n", ProcessOutputType.STDOUT)
         dispatcher.notifyTextAvailable("2 actionable tasks: 2 executed\n", ProcessOutputType.STDOUT)
-        dispatcher.notifyBuildEvent(buildId, finishBuildEvent)
+        dispatcher.notifyBuildEvent(finishBuildEvent)
       }
 
     parser.assertLines(
@@ -370,7 +370,7 @@ class GradleOutputMessageDispatcherTest(useSingleConsole: Boolean) {
           taskOutput("task output\n")
         }
       },
-      listener.events
+      multicaster.events
     )
   }
 
@@ -392,14 +392,14 @@ class GradleOutputMessageDispatcherTest(useSingleConsole: Boolean) {
       true
     }
 
-    val listener = RecordingBuildProgressListener()
-    GradleOutputMessageDispatcher(buildId, listener, listOf(parser), settings).use { dispatcher ->
-      dispatcher.notifyBuildEvent(buildId, startBuildEvent)
-      dispatcher.notifyBuildEvent(buildId, startEvent)
+    val multicaster = RecordingBuildEventMulticaster()
+    GradleOutputMessageDispatcher(buildId, multicaster, listOf(parser), settings).use { dispatcher ->
+      dispatcher.notifyBuildEvent(startBuildEvent)
+      dispatcher.notifyBuildEvent(startEvent)
       dispatcher.notifyTextAvailable("> Task :task\n", ProcessOutputType.STDOUT)
       dispatcher.notifyTextAvailable("task output\n", ProcessOutputType.STDOUT)
-      dispatcher.notifyBuildEvent(buildId, finishEvent)
-      dispatcher.notifyBuildEvent(buildId, finishBuildEvent)
+      dispatcher.notifyBuildEvent(finishEvent)
+      dispatcher.notifyBuildEvent(finishBuildEvent)
     }
 
     assertEvents(
@@ -420,7 +420,7 @@ class GradleOutputMessageDispatcherTest(useSingleConsole: Boolean) {
           messageEvent(MessageEvent.Kind.ERROR, "message")
         }
       },
-      listener.events
+      multicaster.events
     )
   }
 
@@ -432,14 +432,14 @@ class GradleOutputMessageDispatcherTest(useSingleConsole: Boolean) {
     val finishEvent = FinishEvent.builder(Any(), ":task", SuccessResultImpl()).withParentId(buildId).build()
     val finishBuildEvent = FinishBuildEvent.builder(buildId, "Build", SuccessResultImpl()).build()
 
-    val listener = RecordingBuildProgressListener()
-    GradleOutputMessageDispatcher(buildId, listener, emptyList(), settings).use { dispatcher ->
-      dispatcher.notifyBuildEvent(buildId, startBuildEvent)
+    val multicaster = RecordingBuildEventMulticaster()
+    GradleOutputMessageDispatcher(buildId, multicaster, emptyList(), settings).use { dispatcher ->
+      dispatcher.notifyBuildEvent(startBuildEvent)
       dispatcher.notifyTextAvailable("> Task :task\n", ProcessOutputType.STDOUT)
       dispatcher.notifyTextAvailable("task output\n", ProcessOutputType.STDOUT)
-      dispatcher.notifyBuildEvent(buildId, startEvent)
-      dispatcher.notifyBuildEvent(buildId, finishEvent)
-      dispatcher.notifyBuildEvent(buildId, finishBuildEvent)
+      dispatcher.notifyBuildEvent(startEvent)
+      dispatcher.notifyBuildEvent(finishEvent)
+      dispatcher.notifyBuildEvent(finishBuildEvent)
     }
 
     assertEvents(
@@ -459,7 +459,7 @@ class GradleOutputMessageDispatcherTest(useSingleConsole: Boolean) {
           taskOutput("task output\n")
         }
       },
-      listener.events
+      multicaster.events
     )
   }
 
@@ -472,17 +472,17 @@ class GradleOutputMessageDispatcherTest(useSingleConsole: Boolean) {
     val finishEvent = FinishEvent.builder(Any(), ":task", SuccessResultImpl()).withParentId(buildId).build()
 
     val parser = RecordingBuildOutputParser()
-    val listener = RecordingBuildProgressListener()
-    GradleOutputMessageDispatcher(buildId, listener, listOf(parser), settings)
+    val multicaster = RecordingBuildEventMulticaster()
+    GradleOutputMessageDispatcher(buildId, multicaster, listOf(parser), settings)
       .use { dispatcher ->
-        dispatcher.notifyBuildEvent(buildId, startBuildEvent)
-        dispatcher.notifyBuildEvent(buildId, startEvent)
+        dispatcher.notifyBuildEvent(startBuildEvent)
+        dispatcher.notifyBuildEvent(startEvent)
         dispatcher.notifyTextAvailable("> Task :task\n", ProcessOutputType.STDOUT)
         dispatcher.notifyTextAvailable("task output\n", ProcessOutputType.STDOUT)
-        dispatcher.notifyBuildEvent(buildId, finishEvent)
+        dispatcher.notifyBuildEvent(finishEvent)
         dispatcher.notifyTextAvailable("> Configure project :project\n", ProcessOutputType.STDOUT)
         dispatcher.notifyTextAvailable("configure output\n", ProcessOutputType.STDOUT)
-        dispatcher.notifyBuildEvent(buildId, finishBuildEvent)
+        dispatcher.notifyBuildEvent(finishBuildEvent)
       }
 
     parser.assertLines(
@@ -508,7 +508,7 @@ class GradleOutputMessageDispatcherTest(useSingleConsole: Boolean) {
           taskOutput("task output\n")
         }
       },
-      listener.events
+      multicaster.events
     )
   }
 
@@ -524,16 +524,16 @@ class GradleOutputMessageDispatcherTest(useSingleConsole: Boolean) {
     val finishBuildEvent = FinishBuildEvent.builder(startBuildEvent.id, "Build", SuccessResultImpl()).build()
 
     val parser = RecordingBuildOutputParser()
-    val listener = RecordingBuildProgressListener()
-    GradleOutputMessageDispatcher(buildId, listener, listOf(parser), settings)
+    val multicaster = RecordingBuildEventMulticaster()
+    GradleOutputMessageDispatcher(buildId, multicaster, listOf(parser), settings)
       .use { dispatcher ->
-        dispatcher.notifyBuildEvent(buildId, startBuildEvent)
-        dispatcher.notifyBuildEvent(buildId, startEvent)
+        dispatcher.notifyBuildEvent(startBuildEvent)
+        dispatcher.notifyBuildEvent(startEvent)
         dispatcher.notifyTextAvailable("> Task :test\n", ProcessOutputType.STDOUT)
         dispatcher.notifyTextAvailable("<ijLog><event type='beforeTest'/></ijLog>\n", ProcessOutputType.STDOUT)
         dispatcher.notifyTextAvailable("task output\n", ProcessOutputType.STDOUT)
-        dispatcher.notifyBuildEvent(buildId, finishEvent)
-        dispatcher.notifyBuildEvent(buildId, finishBuildEvent)
+        dispatcher.notifyBuildEvent(finishEvent)
+        dispatcher.notifyBuildEvent(finishBuildEvent)
       }
 
     parser.assertLines(
@@ -555,7 +555,7 @@ class GradleOutputMessageDispatcherTest(useSingleConsole: Boolean) {
           taskOutput("task output\n")
         }
       },
-      listener.events
+      multicaster.events
     )
   }
 
@@ -629,20 +629,15 @@ class GradleOutputMessageDispatcherTest(useSingleConsole: Boolean) {
     }
 
     val dispatchers = List(numBuilds) { buildIndex ->
-      GradleOutputMessageDispatcher(
-        buildIds[buildIndex],
-        BuildProgressListener { _, _ -> },
-        listOf(parser),
-        settings
-      )
+      GradleOutputMessageDispatcher(buildIds[buildIndex], {}, listOf(parser), settings)
     }
 
     repeat(numBuilds) { buildIndex ->
-      dispatchers[buildIndex].notifyBuildEvent(buildIds[buildIndex], startBuildEvents[buildIndex])
+      dispatchers[buildIndex].notifyBuildEvent(startBuildEvents[buildIndex])
     }
     repeat(numTasks) { taskIndex ->
       repeat(numBuilds) { buildIndex ->
-        dispatchers[buildIndex].notifyBuildEvent(buildIds[buildIndex], startEvents[taskIndex][buildIndex])
+        dispatchers[buildIndex].notifyBuildEvent(startEvents[taskIndex][buildIndex])
       }
     }
     repeat(numTasks) { taskIndex ->
@@ -653,12 +648,12 @@ class GradleOutputMessageDispatcherTest(useSingleConsole: Boolean) {
     }
     repeat(numTasks) { taskIndex ->
       repeat(numBuilds) { buildIndex ->
-        dispatchers[buildIndex].notifyBuildEvent(buildIds[buildIndex], finishEvents[taskIndex][buildIndex])
+        dispatchers[buildIndex].notifyBuildEvent(finishEvents[taskIndex][buildIndex])
       }
     }
     repeat(numBuilds) { buildIndex ->
       dispatchers[buildIndex].notifyTextAvailable("BUILD SUCCESSFUL in 1s\n", ProcessOutputType.STDOUT)
-      dispatchers[buildIndex].notifyBuildEvent(buildIds[buildIndex], finishBuildEvents[buildIndex])
+      dispatchers[buildIndex].notifyBuildEvent(finishBuildEvents[buildIndex])
     }
     assertTrue(parkedParsers.await(5, TimeUnit.SECONDS)) {
       "A parser parked on an unfinished output holds a thread of the parser dispatcher"
@@ -692,11 +687,11 @@ class GradleOutputMessageDispatcherTest(useSingleConsole: Boolean) {
     }
   }
 
-  private class RecordingBuildProgressListener : BuildProgressListener {
+  private class RecordingBuildEventMulticaster : EventMulticaster {
 
     val events = CopyOnWriteArrayList<BuildEvent>()
 
-    override fun onEvent(buildId: Any, event: BuildEvent) {
+    override fun notifyBuildEvent(event: BuildEvent) {
       events.add(event)
     }
   }

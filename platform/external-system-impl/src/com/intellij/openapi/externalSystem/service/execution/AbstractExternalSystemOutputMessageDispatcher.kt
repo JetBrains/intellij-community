@@ -1,7 +1,7 @@
 // Copyright 2000-2021 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.openapi.externalSystem.service.execution
 
-import com.intellij.build.BuildProgressListener
+import com.intellij.build.BuildEventDispatcher.EventMulticaster
 import com.intellij.build.BuildViewSettingsProvider
 import com.intellij.build.events.BuildEvent
 import com.intellij.build.events.BuildId
@@ -29,7 +29,7 @@ import java.util.function.Consumer
 @OverrideOnly
 abstract class AbstractExternalSystemOutputMessageDispatcher(
   protected val buildId: BuildId,
-  private val listener: BuildProgressListener,
+  private val multicaster: EventMulticaster,
   parsers: List<BuildOutputParser>,
   protected val consoleSettings: BuildViewSettingsProvider,
 ) : ExternalSystemOutputMessageDispatcher {
@@ -39,17 +39,16 @@ abstract class AbstractExternalSystemOutputMessageDispatcher(
 
   private val onCompletionHandlers = ContainerUtil.createConcurrentList<Consumer<in Throwable?>>()
 
-  private val multicaster = object : BuildOutputMulticaster {
+  private val parserMulticaster = object : BuildOutputMulticaster {
     override fun notifyBuildEvent(event: BuildEvent) {
-      notifyBuildEvent(buildId, event)
+      this@AbstractExternalSystemOutputMessageDispatcher.notifyBuildEvent(event)
     }
   }
 
   private val lineParsers = parsers.map { it.asLineParser(consoleSettings) }
 
-  protected fun createParserDispatcher(parentEventId: StartId): BuildOutputParserDispatcher {
-    return BuildOutputParserDispatcherImpl(parentEventId, lineParsers, multicaster)
-  }
+  protected fun createParserDispatcher(parentEventId: StartId): BuildOutputParserDispatcher =
+    BuildOutputParserDispatcherImpl(parentEventId, lineParsers, parserMulticaster)
 
   abstract suspend fun notifyParserTextAvailable(text: BuildOutputText, outputType: ProcessOutputType)
 
@@ -57,7 +56,7 @@ abstract class AbstractExternalSystemOutputMessageDispatcher(
     if (consoleSettings.isSingleBuildConsoleView) {
       val outputId = OutputId()
 
-      notifyBuildEvent(buildId, OutputBuildEvent.builder(text)
+      notifyBuildEvent(OutputBuildEvent.builder(text)
         .withId(outputId)
         .withOutputType(outputType)
         .build())
@@ -76,10 +75,12 @@ abstract class AbstractExternalSystemOutputMessageDispatcher(
     }
   }
 
-  override fun notifyBuildEvent(buildId: BuildId, event: BuildEvent) {
+  override fun notifyBuildEvent(event: BuildEvent) {
     when (event) {
-      is FinishBuildEvent -> invokeOnCompletion(Consumer { listener.onEvent(buildId, event) })
-      else -> listener.onEvent(buildId, event)
+      is FinishBuildEvent -> invokeOnCompletion {
+        multicaster.notifyBuildEvent(event)
+      }
+      else -> multicaster.notifyBuildEvent(event)
     }
   }
 

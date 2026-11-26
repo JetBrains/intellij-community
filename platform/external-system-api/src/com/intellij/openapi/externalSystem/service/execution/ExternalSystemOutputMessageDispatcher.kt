@@ -2,7 +2,6 @@
 package com.intellij.openapi.externalSystem.service.execution
 
 import com.intellij.build.events.BuildEvent
-import com.intellij.build.events.BuildId
 import com.intellij.execution.process.ProcessOutputType
 import org.jetbrains.annotations.ApiStatus.Internal
 import org.jetbrains.annotations.ApiStatus.OverrideOnly
@@ -23,7 +22,7 @@ interface ExternalSystemOutputMessageDispatcher : AutoCloseable {
   /**
    * Dispatches an event of the build process.
    */
-  fun notifyBuildEvent(buildId: BuildId, event: BuildEvent)
+  fun notifyBuildEvent(event: BuildEvent)
 
   /**
    * Dispatches a chunk of the build process output.

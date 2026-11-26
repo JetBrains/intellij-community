@@ -2,6 +2,7 @@
 package com.intellij.openapi.externalSystem.service.execution
 
 import com.intellij.build.BuildEventDispatcher
+import com.intellij.build.BuildEventDispatcher.EventMulticaster
 import com.intellij.build.BuildProgressListener
 import com.intellij.build.BuildViewSettingsProvider
 import com.intellij.build.events.BuildEvent
@@ -9,6 +10,7 @@ import com.intellij.build.output.BuildOutputParser
 import com.intellij.execution.process.ProcessEvent
 import com.intellij.execution.process.ProcessListener
 import com.intellij.execution.process.ProcessOutputType
+import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.externalSystem.model.task.ExternalSystemTaskId
 import com.intellij.openapi.externalSystem.service.execution.ExternalSystemOutputDispatcherFactory.Companion.EP_NAME
 import com.intellij.openapi.util.Disposer
@@ -19,7 +21,7 @@ import java.util.function.Consumer
 
 @ApiStatus.Internal
 class ExternalSystemEventDispatcher(
-  taskId: ExternalSystemTaskId,
+  private val taskId: ExternalSystemTaskId,
   progressListener: BuildProgressListener?,
   private val consoleSettings: BuildViewSettingsProvider,
 ) : BuildEventDispatcher {
@@ -46,14 +48,17 @@ class ExternalSystemEventDispatcher(
           foundFactory = it
         }
       }
-      outputMessageDispatcher =
-        foundFactory?.create(taskId, progressListener, buildOutputParsers, consoleSettings)
-        ?: ExternalSystemOutputMessageDispatcherImpl(taskId, progressListener, buildOutputParsers, consoleSettings)
+      val multicaster = EventMulticaster { event -> progressListener.onEvent(taskId, event) }
+      outputMessageDispatcher = foundFactory?.create(taskId, multicaster, buildOutputParsers, consoleSettings)
+                                ?: ExternalSystemOutputMessageDispatcherImpl(taskId, multicaster, buildOutputParsers, consoleSettings)
     }
   }
 
   override fun notifyBuildEvent(buildId: Any, event: BuildEvent) {
-    outputMessageDispatcher.notifyBuildEvent(buildId, event)
+    if (buildId != taskId) {
+      LOG.error("The dispatcher of the build $taskId got an event of the build $buildId")
+    }
+    outputMessageDispatcher.notifyBuildEvent(event)
   }
 
   override fun notifyTextAvailable(text: String, outputType: ProcessOutputType) {
@@ -79,3 +84,5 @@ class ExternalSystemEventDispatcher(
     }
   }
 }
+
+private val LOG = logger<ExternalSystemEventDispatcher>()

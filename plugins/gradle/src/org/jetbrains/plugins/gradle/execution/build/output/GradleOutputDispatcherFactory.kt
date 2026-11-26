@@ -1,7 +1,7 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gradle.execution.build.output
 
-import com.intellij.build.BuildProgressListener
+import com.intellij.build.BuildEventDispatcher.EventMulticaster
 import com.intellij.build.BuildViewSettingsProvider
 import com.intellij.build.events.BuildEvent
 import com.intellij.build.events.BuildId
@@ -38,11 +38,11 @@ class GradleOutputDispatcherFactory : ExternalSystemOutputDispatcherFactory {
 
   override fun create(
     buildId: BuildId,
-    buildProgressListener: BuildProgressListener,
+    multicaster: EventMulticaster,
     parsers: List<BuildOutputParser>,
     consoleSettings: BuildViewSettingsProvider,
   ): ExternalSystemOutputMessageDispatcher {
-    return GradleOutputMessageDispatcher(buildId, buildProgressListener, parsers, consoleSettings)
+    return GradleOutputMessageDispatcher(buildId, multicaster, parsers, consoleSettings)
   }
 
   @Internal
@@ -51,10 +51,10 @@ class GradleOutputDispatcherFactory : ExternalSystemOutputDispatcherFactory {
   @VisibleForTesting
   class GradleOutputMessageDispatcher(
     buildId: BuildId,
-    listener: BuildProgressListener,
+    multicaster: EventMulticaster,
     parsers: List<BuildOutputParser>,
     consoleSettings: BuildViewSettingsProvider,
-  ) : AbstractExternalSystemOutputMessageDispatcher(buildId, listener, parsers, consoleSettings) {
+  ) : AbstractExternalSystemOutputMessageDispatcher(buildId, multicaster, parsers, consoleSettings) {
 
     private val tasksEventIds: MutableMap<TaskNameId, StartId> = ConcurrentHashMap()
     private val deferredTaskEvents: MutableMap<TaskNameId, MutableList<BuildEvent>> = ConcurrentHashMap()
@@ -107,7 +107,7 @@ class GradleOutputDispatcherFactory : ExternalSystemOutputDispatcherFactory {
                 .withOutputType(outputType)
                 .build()
           }
-          notifyBuildEvent(buildId, outputEvent)
+          notifyBuildEvent(outputEvent)
         }
 
         parserDispatchers.getOrPut(taskId) { createParserDispatcher(taskId) }
@@ -127,7 +127,7 @@ class GradleOutputDispatcherFactory : ExternalSystemOutputDispatcherFactory {
       }
     }
 
-    override fun notifyBuildEvent(buildId: BuildId, event: BuildEvent) {
+    override fun notifyBuildEvent(event: BuildEvent) {
       val buildEvent = when (val parentId = event.parentId) {
         buildId -> event
         is TaskNameId -> {
@@ -154,7 +154,7 @@ class GradleOutputDispatcherFactory : ExternalSystemOutputDispatcherFactory {
         else -> event
       }
 
-      super.notifyBuildEvent(buildId, buildEvent)
+      super.notifyBuildEvent(buildEvent)
 
       if (event.parentId == buildId && event is StartEvent) {
         val taskEventId = event.id
@@ -163,7 +163,7 @@ class GradleOutputDispatcherFactory : ExternalSystemOutputDispatcherFactory {
 
         val deferredEvents = deferredTaskEvents.remove(taskNameId) ?: emptyList()
         for (deferredEvent in deferredEvents) {
-          notifyBuildEvent(buildId, deferredEvent)
+          notifyBuildEvent(deferredEvent)
         }
       }
     }

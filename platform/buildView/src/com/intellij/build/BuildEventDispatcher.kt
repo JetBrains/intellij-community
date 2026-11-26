@@ -43,4 +43,10 @@ interface BuildEventDispatcher : AutoCloseable {
    * Executes completion handlers and finalizes the build process orchestration.
    */
   override fun close()
+
+  @NonExtendable
+  fun interface EventMulticaster {
+
+    fun notifyBuildEvent(event: BuildEvent)
+  }
 }

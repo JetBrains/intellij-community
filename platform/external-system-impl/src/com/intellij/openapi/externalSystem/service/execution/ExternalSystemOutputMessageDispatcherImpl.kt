@@ -1,7 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.externalSystem.service.execution
 
-import com.intellij.build.BuildProgressListener
+import com.intellij.build.BuildEventDispatcher.EventMulticaster
 import com.intellij.build.BuildViewSettingsProvider
 import com.intellij.build.events.BuildId
 import com.intellij.build.output.BuildOutputParser
@@ -15,10 +15,10 @@ import java.util.concurrent.ConcurrentHashMap
 @Internal
 class ExternalSystemOutputMessageDispatcherImpl(
   buildId: BuildId,
-  listener: BuildProgressListener,
+  multicaster: EventMulticaster,
   parsers: List<BuildOutputParser>,
   consoleSettings: BuildViewSettingsProvider,
-) : AbstractExternalSystemOutputMessageDispatcher(buildId, listener, parsers, consoleSettings) {
+) : AbstractExternalSystemOutputMessageDispatcher(buildId, multicaster, parsers, consoleSettings) {
 
   private val parserDispatchers: MutableMap<ProcessOutputType, BuildOutputParserDispatcher> = ConcurrentHashMap()
 
