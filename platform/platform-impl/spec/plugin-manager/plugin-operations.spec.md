@@ -33,6 +33,7 @@ targets:
   - ../../testSrc/com/intellij/ide/plugins/newui/PluginManagerButtonUsageTest.kt
   - ../../testSrc/com/intellij/ide/plugins/newui/PluginModelEventPublisherTest.kt
   - ../../testSrc/com/intellij/ide/plugins/newui/PluginUpdateSourceFilterTest.kt
+  - ../../testSrc/com/intellij/ide/plugins/newui/PluginUpdatesServiceTest.kt
   - ../../testSrc/com/intellij/ide/plugins/unified/LegacyPluginRowFactoryTest.kt
   - ../../testSrc/com/intellij/ide/plugins/unified/UnifiedPluginInstallingLedgerTest.kt
   - ../../testSrc/com/intellij/ide/plugins/unified/UnifiedPluginLocalSourceCoordinatorTest.kt
@@ -296,6 +297,19 @@ Untested: No focused test covers the complete Settings menu or the staged automa
 - Ignore Updates mode for a plugin must exclude it from automatic and regular update checks.
   [@test] ../../../platform-tests/testSrc/com/intellij/openapi/application/UpdateCheckerFacadeTest.kt (
   `plugin excluded from updates is omitted from update check`
+  )
+
+- The Settings menu must offer Check for Updates after Update Plugins Automatically when the toggle is available.
+- Check for Updates must clear the cached updates and request a fresh check from each provider.
+- The check must leave active plugin operations and pending restart requests in effect.
+  [@test] ../../testSrc/com/intellij/ide/plugins/UnifiedPluginsPageSessionTest.kt (
+    `settings menu offers Check for Updates after automatic updates`
+  )
+  [@test] ../../testSrc/com/intellij/ide/plugins/newui/PluginUpdatesServiceTest.kt (
+    `manual check clears cached results before requesting all providers`
+  )
+  [@test] ../../testSrc/com/intellij/ide/plugins/unified/UnifiedPluginUpdateAllControllerTest.kt (
+     `clearing available updates preserves active progress and prepared restart`
   )
 
 - After a successful disk installation, the page must clear the Plugins search and select the installed plugin before Apply.
