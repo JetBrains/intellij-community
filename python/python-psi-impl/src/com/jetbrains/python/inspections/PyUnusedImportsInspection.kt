@@ -3,6 +3,7 @@ package com.jetbrains.python.inspections
 import com.intellij.codeInsight.controlflow.ControlFlowUtil
 import com.intellij.codeInsight.controlflow.Instruction
 import com.intellij.codeInspection.LocalInspectionToolSession
+import com.intellij.codeInspection.LocalQuickFix
 import com.intellij.codeInspection.ProblemHighlightType
 import com.intellij.codeInspection.ProblemsHolder
 import com.intellij.lang.annotation.HighlightSeverity
@@ -263,7 +264,7 @@ class PyUnusedImportsInspection : PyInspection() {
           continue
         }
         if (element.getTextLength() > 0) {
-          val fix = OptimizeImportsQuickFix()
+          val fix = LocalQuickFix.from(OptimizeImportsQuickFix())!!
           registerProblem(element, PyPsiBundle.problemMessage("INSP.unused.imports.unused.import.statement"), ProblemHighlightType.LIKE_UNUSED_SYMBOL, fix)
         }
       }

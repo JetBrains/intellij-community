@@ -4,6 +4,7 @@ package com.jetbrains.python.codeInsight.imports;
 import com.google.common.collect.Ordering;
 import com.intellij.application.options.CodeStyle;
 import com.intellij.lang.ImportOptimizer;
+import com.intellij.modcommand.ModCommand;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.roots.ProjectFileIndex;
@@ -85,6 +86,26 @@ public final class PyImportOptimizer implements ImportOptimizer {
       }
       LOG.debug("----------------- OPTIMIZE IMPORTS FINISHED -----------------");
     };
+  }
+
+  /**
+   * Finds the unused imports in the physical {@code file} and returns the command that removes them and sorts the imports.
+   * The analysis reads the virtual file of {@code file}, which a non-physical copy does not have.
+   */
+  @NotNull ModCommand optimizeImportsCommand(@NotNull PsiFile file) {
+    if (isInsideTestResourceRoot(file)) {
+      return ModCommand.nop();
+    }
+    List<PsiElement> unused = prepare(file).collectUnusedImportElements();
+    return ModCommand.psiUpdate(file, (copy, updater) -> {
+      List<PsiElement> writableUnused = ContainerUtil.map(unused, updater::getWritable);
+      for (PsiElement element : writableUnused) {
+        element.delete();
+      }
+      if (mySortImports && copy instanceof PyFile pyFile) {
+        new ImportSorter(pyFile).run();
+      }
+    });
   }
 
   private PyUnusedImportsInspection.Visitor prepare(@NotNull PsiFile file) {

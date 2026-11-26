@@ -15,20 +15,20 @@
  */
 package com.jetbrains.python.inspections.quickfix;
 
-import com.intellij.codeInspection.LocalQuickFix;
-import com.intellij.codeInspection.ProblemDescriptor;
+import com.intellij.modcommand.ModPsiUpdater;
+import com.intellij.modcommand.PsiUpdateModCommandQuickFix;
 import com.intellij.openapi.editor.ConvertIndentsUtil;
 import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.TextRange;
-import com.intellij.psi.PsiDocumentManager;
+import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
 import com.jetbrains.python.PyPsiBundle;
 import com.jetbrains.python.PythonCodeStyleService;
 import org.jetbrains.annotations.NotNull;
 
 
-public class ConvertIndentsFix implements LocalQuickFix {
+public class ConvertIndentsFix extends PsiUpdateModCommandQuickFix {
   private final boolean myToSpaces;
 
   public ConvertIndentsFix(boolean toSpaces) {
@@ -46,18 +46,16 @@ public class ConvertIndentsFix implements LocalQuickFix {
   }
 
   @Override
-  public void applyFix(@NotNull Project project, @NotNull ProblemDescriptor descriptor) {
-    PsiFile file = descriptor.getPsiElement().getContainingFile();
-    Document document = PsiDocumentManager.getInstance(project).getDocument(file);
-    if (document != null) {
-      int tabSize = PythonCodeStyleService.getInstance().getIndentSize(file);
-      TextRange allDoc = new TextRange(0, document.getTextLength());
-      if (myToSpaces) {
-        ConvertIndentsUtil.convertIndentsToSpaces(document, tabSize, allDoc);
-      }
-      else {
-        ConvertIndentsUtil.convertIndentsToTabs(document, tabSize, allDoc);
-      }
+  protected void applyFix(@NotNull Project project, @NotNull PsiElement element, @NotNull ModPsiUpdater updater) {
+    PsiFile file = element.getContainingFile();
+    Document document = file.getFileDocument();
+    int tabSize = PythonCodeStyleService.getInstance().getIndentSize(file);
+    TextRange allDoc = new TextRange(0, document.getTextLength());
+    if (myToSpaces) {
+      ConvertIndentsUtil.convertIndentsToSpaces(document, tabSize, allDoc);
+    }
+    else {
+      ConvertIndentsUtil.convertIndentsToTabs(document, tabSize, allDoc);
     }
   }
 }

@@ -1,16 +1,22 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.quickFixes
 
+import com.intellij.codeInsight.template.impl.TemplateManagerImpl
 import com.intellij.idea.TestFor
+import com.intellij.openapi.Disposable
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.runInEdtAndWait
 import com.jetbrains.python.allure.Components
 import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
 import com.jetbrains.python.fixtures.PyCodeInsightTestCase
+import com.jetbrains.python.inspections.PyArgumentListInspection
 import com.jetbrains.python.inspections.PyAugmentAssignmentInspection
 import com.jetbrains.python.inspections.PyCompatibilityInspection
 import com.jetbrains.python.inspections.PyInconsistentIndentationInspection
 import com.jetbrains.python.inspections.PyMissingOrEmptyDocstringInspection
 import com.jetbrains.python.inspections.PySimplifyBooleanCheckInspection
+import com.jetbrains.python.inspections.PyUnusedImportsInspection
 import org.junit.jupiter.api.Test
 
 /**
@@ -22,6 +28,8 @@ import org.junit.jupiter.api.Test
 @Components.Inspection
 @Layers.Functional
 class PyQuickFixApplicationTest : PyCodeInsightTestCase() {
+  @TestDisposable
+  lateinit var testDisposable: Disposable
 
   @Test
   @TestInspections(enableInspections = [PyAugmentAssignmentInspection::class])
@@ -321,6 +329,61 @@ class PyQuickFixApplicationTest : PyCodeInsightTestCase() {
   fun `an import of the python 2 builtin module is converted to its python 3 name`() {
     testQuickFix("import __builtin__", "Convert builtin module import to supported form", "import builtins",
                  expectedMatchCount = 2)
+  }
+
+  @Test
+  @TestFor(issues = ["PY-94463"])
+  @TestInspections(enableInspections = [PyUnusedImportsInspection::class])
+  fun `an unused import is removed by optimizing the imports`() {
+    testQuickFix("""
+      import os
+      import sys
+
+      print(sys.argv)
+    """, "Optimize imports", """
+      import sys
+
+      print(sys.argv)
+    """)
+  }
+
+  // The analysis needs the virtual file of the package, which the copy that the fix edits does not have.
+  @Test
+  @TestFor(issues = ["PY-94463"])
+  @TestInspections(enableInspections = [PyUnusedImportsInspection::class])
+  @TestCaseOptions(testFileName = "pkg/__init__.py")
+  fun `an import from a submodule of the package is kept by optimizing the imports`() {
+    testQuickFix("""
+      import os
+      from .sub import helper
+    """, "Optimize imports", """
+      from .sub import helper
+    """, "pkg/sub.py" to "def helper(): ...")
+  }
+
+  @Test
+  @TestFor(issues = ["PY-94463"])
+  @TestInspections(enableInspections = [PyArgumentListInspection::class])
+  fun `an unexpected keyword argument is renamed in a template`() {
+    TemplateManagerImpl.setTemplateTesting(testDisposable)
+    val text = """
+      def f(expected):
+          pass
+
+      f(unexpected=1)
+    """
+    testQuickFix(text, "Rename argument", text)
+    runInEdtAndWait {
+      val templateState = TemplateManagerImpl.getTemplateState(myFixture.editor) ?: error("The template did not start")
+      myFixture.type("expected")
+      templateState.gotoEnd(false)
+    }
+    myFixture.checkResult("""
+      def f(expected):
+          pass
+
+      f(expected=1)
+    """.trimIndent(), true)
   }
 
   private fun simplifyBooleanExpression(replacement: String): String = "Replace boolean expression with '$replacement'"
