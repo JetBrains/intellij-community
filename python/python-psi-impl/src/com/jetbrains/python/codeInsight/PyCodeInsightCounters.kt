@@ -53,6 +53,7 @@ object PyCodeInsightCounters {
     TYPE_PARAMETER_FRAGMENT_PARSES("type.typeParameter.fragmentParses"),
     FUNCTION_MODIFIER_SIBLING_VISITS("psi.function.modifier.siblingVisits"),
     DEFINED_BEFORE_INSTRUCTION_VISITS("flow.definedBefore.instructionVisits"),
+    CLASS_DECORATOR_METACLASS_RESOLVES("psi.class.decoratorMetaclass.resolves"),
   }
 
   /** The counter values at one moment. */
