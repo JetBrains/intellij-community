@@ -234,6 +234,17 @@ public final class BlockSupportImpl extends BlockSupport {
     return PsiVersioningService.createVersionedPsiElements(oldFileNode, () -> newFile.getNode());
   }
 
+  private static void addToDummyHolder(@NotNull ASTNode chameleon,
+                                       @NotNull ASTNode context,
+                                       @NotNull PsiManager manager,
+                                       @NotNull CharTable charTable) {
+    InternalPsiVersioning.runModificationOfVersionedPsi(() -> {
+      DummyHolder holder = DummyHolderFactory.createHolder(manager, null, context.getPsi(), charTable);
+      holder.getTreeElement().rawAddChildren((TreeElement)chameleon);
+      return null;
+    });
+  }
+
   private static @Nullable ASTNode tryReparseNode(@NotNull IReparseableElementTypeBase reparseable,
                                                   @NotNull ASTNode node,
                                                   @NotNull CharSequence newTextStr,
@@ -256,11 +267,7 @@ public final class BlockSupportImpl extends BlockSupport {
     if (chameleon == null) {
       return null;
     }
-    InternalPsiVersioning.runModificationOfVersionedPsi(() -> {
-      DummyHolder holder = DummyHolderFactory.createHolder(manager, null, node.getPsi(), charTable);
-      holder.getTreeElement().rawAddChildren((TreeElement)chameleon);
-      return null;
-    });
+    addToDummyHolder(chameleon, node, manager, charTable);
     if (!reparseable.isValidReparse(node, chameleon)) {
       return null;
     }
