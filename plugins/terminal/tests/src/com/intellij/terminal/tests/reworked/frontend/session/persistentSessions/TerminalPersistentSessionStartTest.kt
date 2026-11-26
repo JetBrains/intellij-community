@@ -2,6 +2,8 @@
 package com.intellij.terminal.tests.reworked.frontend.session.persistentSessions
 
 import com.intellij.openapi.application.EDT
+import com.intellij.openapi.ui.TestDialog
+import com.intellij.openapi.ui.TestDialogManager
 import com.intellij.openapi.wm.RegisterToolWindowTask
 import com.intellij.openapi.wm.ToolWindowManager
 import com.intellij.platform.eel.provider.LocalEelDescriptor
@@ -11,7 +13,6 @@ import com.intellij.terminal.frontend.session.TerminalSessionsManager
 import com.intellij.terminal.frontend.session.persistentSessions.TerminalPersistentProcessConnector
 import com.intellij.terminal.frontend.session.persistentSessions.TerminalPersistentSessionsPolicy
 import com.intellij.terminal.frontend.session.persistentSessions.startPersistentTerminalSession
-import com.intellij.terminal.frontend.view.TerminalViewSessionState
 import com.intellij.terminal.tests.reworked.frontend.withTerminalToolWindowManager
 import com.intellij.terminal.tests.reworked.util.ESC
 import com.intellij.terminal.tests.reworked.util.TerminalOutputEventCollector
@@ -35,7 +36,6 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.future.await
 import kotlinx.coroutines.job
@@ -167,6 +167,14 @@ internal class TerminalPersistentSessionStartTest {
         val process = ProcessHandle.of(session.processId).orElseThrow()
         try {
           assertThat(managerApi().getSession(project.projectId(), id)?.processId).isEqualTo(session.processId)
+
+          // The close of a running tab asks for a confirmation. The view can miss the end of a session that ends before its
+          // first output, so the test closes the running tab and does not wait for `Terminated`.
+          TestDialogManager.setTestDialog(TestDialog.OK, scope.asDisposable())
+          manager.closeTab(tab)
+
+          val exited = withTimeoutOrNull(10.seconds) { process.onExit().await() } != null
+          assertThat(exited).describedAs("The close of the tab ends the process ${session.processId}").isTrue()
         }
         finally {
           withContext(NonCancellable) {
@@ -175,9 +183,6 @@ internal class TerminalPersistentSessionStartTest {
             process.onExit().await()
           }
         }
-        // The close of a running tab asks for a confirmation.
-        tab.view.sessionState.first { it == TerminalViewSessionState.Terminated }
-        manager.closeTab(tab)
       }
     }
   }
