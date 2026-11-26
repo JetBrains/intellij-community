@@ -4504,6 +4504,33 @@ class PyCallableTypeTest : PyCodeInsightTestCase() {
     """.trimIndent())
 
   @Test
+  @TestFor(issues = ["PY-94302"])
+  fun `lambda matches only the overload whose callable has its arity`() = test("""
+    from typing import Any, Callable, Literal, TypeVar, overload
+
+    _T = TypeVar("_T")
+
+    @overload
+    def factory(f: Callable[[Any], _T], takes_self: Literal[True]) -> _T: ...
+    @overload
+    def factory(f: Callable[[], _T], takes_self: Literal[False] = ...) -> _T: ...
+    def factory(f, takes_self=False): return f
+
+    expr1 = factory(lambda self: 1, takes_self=True)
+    # └ TYPE Literal[1]
+    expr2 = factory(lambda: "a")
+    # └ TYPE Literal["a"]
+    expr3 = factory(lambda self, extra=0: 1, takes_self=True)
+    # └ TYPE Literal[1]
+    expr4 = factory(lambda self, *args, **kwargs: 1, takes_self=True)
+    # └ TYPE Literal[1]
+    expr5 = factory(lambda self, extra=0: extra, takes_self=True)
+    # └ TYPE int
+    factory(lambda self, extra: 1, takes_self=True)
+    #      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ WARNING No overload of 'factory' matches the arguments. Argument types: ((self: Unknown, extra: Unknown) -> Literal[1], takes_self=Literal[True]). Expected one of: (f: (Any) -> _T, takes_self: Literal[True]), (f: () -> _T, takes_self: Literal[False])
+    """.trimIndent())
+
+  @Test
   @TestFor(issues = ["PY-90421"])
   fun `lambda parameter type uses the generic receiver of a method call`() = test("""
     from typing import Callable
