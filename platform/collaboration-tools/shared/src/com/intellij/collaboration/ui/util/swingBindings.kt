@@ -175,13 +175,6 @@ fun JComponent.bindEnabledIn(scope: CoroutineScope, enabledFlow: Flow<Boolean>) 
   }
 }
 
-@ApiStatus.Internal
-fun JComponent.bindDisabled(debugName: String, disabledFlow: Flow<Boolean>) {
-  launchOnShow(debugName) {
-    bindDisabledIn(this, disabledFlow)
-  }
-}
-
 fun JComponent.bindDisabledIn(scope: CoroutineScope, disabledFlow: Flow<Boolean>) {
   scope.launch(start = CoroutineStart.UNDISPATCHED) {
     disabledFlow.collect {
@@ -259,13 +252,6 @@ fun JEditorPane.bindTextIn(scope: CoroutineScope, textFlow: Flow<@Nls String>) {
   }
 }
 
-@ApiStatus.Internal
-fun JEditorPane.bindTextHtml(debugName: String, textFlow: Flow<@Nls String>) {
-  launchOnShow(debugName) {
-    bindTextHtmlIn(this, textFlow)
-  }
-}
-
 fun JEditorPane.bindTextHtmlIn(scope: CoroutineScope, textFlow: Flow<@Nls String>) {
   scope.launch(start = CoroutineStart.UNDISPATCHED) {
     textFlow.collect {
@@ -274,24 +260,11 @@ fun JEditorPane.bindTextHtmlIn(scope: CoroutineScope, textFlow: Flow<@Nls String
   }
 }
 
-fun JLabel.bindText(debugName: String, textFlow: Flow<@Nls String>) {
-  launchOnShow(debugName) {
-    bindTextIn(this, textFlow)
-  }
-}
-
 fun JLabel.bindTextIn(scope: CoroutineScope, textFlow: Flow<@Nls String>) {
   scope.launch(start = CoroutineStart.UNDISPATCHED) {
     textFlow.collect {
       text = it
     }
-  }
-}
-
-@ApiStatus.Internal
-fun JLabel.bindIcon(debugName: String, iconFlow: Flow<Icon?>) {
-  launchOnShow(debugName) {
-    bindIconIn(this, iconFlow)
   }
 }
 
@@ -385,29 +358,6 @@ fun Wrapper.bindContentIn(scope: CoroutineScope, contentFlow: Flow<JComponent?>)
 }
 
 @ApiStatus.Internal
-fun <D> Wrapper.bindContent(
-  debugName: String,
-  dataFlow: Flow<D>,
-  componentFactory: CoroutineScope.(D) -> JComponent?,
-) {
-  launchOnShow(debugName) {
-    bindContentIn(this, dataFlow, componentFactory)
-  }
-}
-
-@ApiStatus.Internal
-fun <D> Wrapper.bindContent(
-  debugName: String,
-  dataFlow: Flow<D>,
-  defaultComponent: JComponent,
-  componentFactory: CoroutineScope.(D) -> JComponent?,
-) {
-  launchOnShow(debugName) {
-    bindContentIn(this, dataFlow, defaultComponent, componentFactory)
-  }
-}
-
-@ApiStatus.Internal
 fun <D> Wrapper.bindContentIn(
   scope: CoroutineScope,
   dataFlow: Flow<D>,
@@ -425,15 +375,6 @@ fun <D> Wrapper.bindContentIn(
 ) {
   scope.launch(start = CoroutineStart.UNDISPATCHED) {
     bindContentImpl(dataFlow, null, componentFactory)
-  }
-}
-
-@ApiStatus.Internal
-fun Wrapper.bindContent(
-  debugName: String, contentFlow: Flow<JComponent?>,
-) {
-  launchOnShow(debugName) {
-    bindContentIn(this, contentFlow)
   }
 }
 
@@ -555,17 +496,6 @@ fun JToggleButton.bindSelectedIn(scope: CoroutineScope, isSelected: Flow<Boolean
     }
   }
 }
-
-fun JToggleButton.bindSelected(isSelected: Flow<Boolean>, onSelected: (selected: Boolean) -> Unit) {
-  launchOnShow("Checkbox state binding") {
-    bindSelectedIn(this, isSelected, onSelected)
-  }
-}
-
-fun Cell<JToggleButton>.bindSelected(isSelected: Flow<Boolean>, onSelected: (selected: Boolean) -> Unit): Cell<JToggleButton> =
-  applyToComponent {
-    bindSelected(isSelected, onSelected)
-  }
 
 fun Cell<JToggleButton>.bindSelectedIn(scope: CoroutineScope, flow: MutableStateFlow<Boolean>): Cell<JToggleButton> =
   applyToComponent {

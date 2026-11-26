@@ -5,10 +5,11 @@ import com.intellij.collaboration.ui.codereview.editor.CodeReviewActiveRangesTra
 import com.intellij.collaboration.ui.codereview.editor.CodeReviewComponentInlayRenderer
 import com.intellij.collaboration.ui.codereview.editor.CodeReviewEditorInlayRangeOutlineUtils
 import com.intellij.collaboration.ui.codereview.editor.CodeReviewEditorKeys
-import com.intellij.collaboration.ui.util.bindContent
+import com.intellij.collaboration.ui.util.bindContentIn
 import com.intellij.openapi.actionSystem.UiDataProvider
 import com.intellij.openapi.editor.Editor
 import com.intellij.ui.components.panels.Wrapper
+import com.intellij.util.ui.launchOnShow
 import kotlinx.coroutines.CoroutineScope
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.plugins.github.ai.GHPRAICommentViewModel
@@ -48,9 +49,11 @@ class GHPRNewCommentEditorInlayRenderer internal constructor(
 
 internal class GHPRAICommentEditorInlayRenderer internal constructor(userIcon: Icon, vm: GHPRAICommentViewModel)
   : CodeReviewComponentInlayRenderer(Wrapper().apply {
-  bindContent("${javaClass.name}.bindContent", GHPRAIReviewExtension.singleFlow) { extension ->
-    if (extension == null) return@bindContent null
-    extension.createAIThread(userIcon, vm)
+  launchOnShow("${javaClass.name}.bindContent") {
+    bindContentIn(this, GHPRAIReviewExtension.singleFlow) { extension ->
+      if (extension == null) return@bindContentIn null
+      extension.createAIThread(userIcon, vm)
+    }
   }
 })
 

@@ -19,9 +19,8 @@ import com.intellij.collaboration.ui.codereview.comment.submitActionIn
 import com.intellij.collaboration.ui.codereview.list.error.ErrorStatusPanelFactory
 import com.intellij.collaboration.ui.codereview.list.error.ErrorStatusPresenter
 import com.intellij.collaboration.ui.codereview.timeline.comment.CommentTextFieldFactory
-import com.intellij.collaboration.ui.util.bindContent
-import com.intellij.collaboration.ui.util.bindIcon
-import com.intellij.collaboration.ui.util.bindTextHtml
+import com.intellij.collaboration.ui.util.bindContentIn
+import com.intellij.collaboration.ui.util.bindIconIn
 import com.intellij.collaboration.ui.util.bindTextHtmlIn
 import com.intellij.collaboration.ui.util.bindTextIn
 import com.intellij.collaboration.ui.util.bindVisibilityIn
@@ -45,6 +44,7 @@ import com.intellij.util.asDisposable
 import com.intellij.util.ui.JBFont
 import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.UIUtil
+import com.intellij.util.ui.launchOnShow
 import com.intellij.util.ui.update.UiNotifyConnector
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -92,11 +92,13 @@ internal class GHPRFileEditorComponentFactory(
 
     val timelineEvents = ComponentListPanelFactory.createVertical(cs, timelineVm.timelineItems, componentFactory = itemComponentFactory)
     val mergedTimelineItem = Wrapper().apply {
-      bindContent(
-        debugName = "mergeActionChild",
-        dataFlow = combine(timelineVm.detailsVm.isMerged, timelineVm.loadingError, ::Pair).distinctUntilChanged()
-      ) { (isMerged, loadingError) ->
-        if (isMerged && loadingError == null) createMergedTimelineItem(timelineVm.detailsVm) else null
+      launchOnShow("mergeActionChild") {
+        bindContentIn(
+          this,
+          combine(timelineVm.detailsVm.isMerged, timelineVm.loadingError, ::Pair).distinctUntilChanged()
+        ) { (isMerged, loadingError) ->
+          if (isMerged && loadingError == null) createMergedTimelineItem(timelineVm.detailsVm) else null
+        }
       }
     }
 
@@ -134,7 +136,9 @@ internal class GHPRFileEditorComponentFactory(
           summaryVm?.let { extension?.createTimelineComponent(project, it) }
         }
         bindVisibilityIn(cs, summaryComponent.map { it != null })
-        bindContent("${javaClass.name}.summaryComponent.content", summaryComponent)
+        launchOnShow("${javaClass.name}.summaryComponent.content") {
+          bindContentIn(this, summaryComponent)
+        }
       })
 
       add(description)
@@ -270,30 +274,34 @@ internal class GHPRFileEditorComponentFactory(
             }
           }
 
-          bindTextHtml(
-            "mergedTimelineItem.body.text",
-            combine(detailsVm.canDeleteMergedBranch, detailsVm.headRefName) { canDeleteMergedBranch, headRefName ->
-              val branchHtml = headRefName?.let(::branchHTML) ?: "branch"
-              if (canDeleteMergedBranch) {
-                val deleteBranchHtml = GithubBundle.message("pullRequest.timeline.merged.body.delete")
-                val link = HtmlChunk.link(DELETE_ACTION_NAME, HtmlChunk.raw(deleteBranchHtml))
+          launchOnShow("mergedTimelineItem.body.text") {
+            bindTextHtmlIn(
+              this,
+              combine(detailsVm.canDeleteMergedBranch, detailsVm.headRefName) { canDeleteMergedBranch, headRefName ->
+                val branchHtml = headRefName?.let(::branchHTML) ?: "branch"
+                if (canDeleteMergedBranch) {
+                  val deleteBranchHtml = GithubBundle.message("pullRequest.timeline.merged.body.delete")
+                  val link = HtmlChunk.link(DELETE_ACTION_NAME, HtmlChunk.raw(deleteBranchHtml))
 
-                GithubBundle.message("pullRequest.timeline.merged.body.withDelete", link, branchHtml)
-              }
-              else {
-                val restoreText = GithubBundle.message("pullRequest.timeline.merged.body.restore")
-                val link = HtmlChunk.link(RESTORE_ACTION_NAME, HtmlChunk.raw(restoreText))
+                  GithubBundle.message("pullRequest.timeline.merged.body.withDelete", link, branchHtml)
+                }
+                else {
+                  val restoreText = GithubBundle.message("pullRequest.timeline.merged.body.restore")
+                  val link = HtmlChunk.link(RESTORE_ACTION_NAME, HtmlChunk.raw(restoreText))
 
-                GithubBundle.message("pullRequest.timeline.merged.body.withoutDelete", branchHtml, link)
+                  GithubBundle.message("pullRequest.timeline.merged.body.withoutDelete", branchHtml, link)
+                }
               }
-            }
-          )
+            )
+          }
         })
 
         add(JLabel().apply {
-          bindIcon("mergedTimelineItem.body.icon", detailsVm.canDeleteMergedBranch.map { canDeleteMergedBranch ->
-            if (!canDeleteMergedBranch) AllIcons.Ide.External_link_arrow else null
-          })
+          launchOnShow("mergedTimelineItem.body.icon") {
+            bindIconIn(this, detailsVm.canDeleteMergedBranch.map { canDeleteMergedBranch ->
+              if (!canDeleteMergedBranch) AllIcons.Ide.External_link_arrow else null
+            })
+          }
         })
       }
     ) {
