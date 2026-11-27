@@ -8,6 +8,7 @@ import com.intellij.openapi.application.UiWithModelAccess
 import com.intellij.openapi.fileEditor.FileEditorManagerKeys
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.Disposer
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
@@ -44,12 +45,23 @@ class ToolWindowEditorTabPreCloseCheckTest {
 
   private val toolWindowId = "TestToolWindow"
 
-  private fun createDetachedTabFile(displayName: String = "tab"): ToolWindowEditorTabFile = createTabFile(
-    project = project,
-    toolWindowId = toolWindowId,
-    content = createTabContent(displayName = displayName),
-    presentationFlow = flowOf(ToolWindowEditorTabPresentation("Title")),
-  )
+  /**
+   * Creates a tab file of [tabToolWindowId] with a new content attached, but not open in an editor. No content manager
+   * and no editor own the content, so the case disposes it with [disposable].
+   */
+  private fun createDetachedTabFile(
+    displayName: String = "tab",
+    tabToolWindowId: String = toolWindowId,
+  ): ToolWindowEditorTabFile {
+    val content = createTabContent(displayName = displayName)
+    Disposer.register(disposable, content)
+    return createTabFile(
+      project = project,
+      toolWindowId = tabToolWindowId,
+      content = content,
+      presentationFlow = flowOf(ToolWindowEditorTabPresentation("Title")),
+    )
+  }
 
   @BeforeEach
   fun setUp(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
@@ -123,12 +135,7 @@ class ToolWindowEditorTabPreCloseCheckTest {
       registerFakeToolWindowEditorTabSupport(toolWindowId, support, disposable)
       registerFakeToolWindowEditorTabSupport(otherToolWindowId, otherSupport, disposable)
       val tabFile = createDetachedTabFile()
-      val otherTabFile = createTabFile(
-        project = project,
-        toolWindowId = otherToolWindowId,
-        content = createTabContent(displayName = "other"),
-        presentationFlow = flowOf(ToolWindowEditorTabPresentation("Title")),
-      )
+      val otherTabFile = createDetachedTabFile(displayName = "other", tabToolWindowId = otherToolWindowId)
       val check = ToolWindowEditorTabPreCloseCheck()
 
       assertThat(check.filterFilesToClose(listOf(tabFile, otherTabFile))).containsExactly(tabFile)
