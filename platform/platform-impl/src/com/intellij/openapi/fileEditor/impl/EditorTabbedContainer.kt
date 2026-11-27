@@ -56,6 +56,7 @@ import com.intellij.openapi.fileEditor.workspace.impl.refreshTabPresentation
 import com.intellij.openapi.fileEditor.workspace.impl.refreshTabTitles
 import com.intellij.openapi.fileEditor.workspace.impl.setBaseTabTitle
 import com.intellij.openapi.options.advanced.AdvancedSettings
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.ActionCallback
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.SystemInfoRt
@@ -157,14 +158,31 @@ class EditorTabbedContainer internal constructor(
 
     dragOutDelegate = EditorTabbedContainerDragOutDelegate(window = window, editorTabs = editorTabs)
 
-    val project = window.manager.project
-    project.messageBus.connect(coroutineScope).subscribe(FileEditorManagerListener.FILE_EDITOR_MANAGER, object : FileEditorManagerListener {
+    val workspace = window.owner.workspace
+    workspace?.messageBus?.connect(coroutineScope)?.subscribe(FileEditorManagerListener.WORKSPACE_FILE_EDITOR_MANAGER, object : FileEditorManagerListener {
       override fun fileOpened(source: FileEditorManager, file: VirtualFile) {
         editorTabs.updateActive()
       }
 
       override fun fileClosed(source: FileEditorManager, file: VirtualFile) {
         editorTabs.updateActive()
+      }
+    })
+    // FIXME[khb]: per-project workaround, will be removed
+    //  The tab row still listens to the bus of the project that owns its tree: for the selection, and for all events with no workspace.
+    //  The future form: the tab row listens only to `WORKSPACE_FILE_EDITOR_MANAGER` on the workspace bus.
+    val project = window.manager.project
+    project.messageBus.connect(coroutineScope).subscribe(FileEditorManagerListener.FILE_EDITOR_MANAGER, object : FileEditorManagerListener {
+      override fun fileOpened(source: FileEditorManager, file: VirtualFile) {
+        if (workspace == null) {
+          editorTabs.updateActive()
+        }
+      }
+
+      override fun fileClosed(source: FileEditorManager, file: VirtualFile) {
+        if (workspace == null) {
+          editorTabs.updateActive()
+        }
       }
 
       override fun selectionChanged(event: FileEditorManagerEvent) {
