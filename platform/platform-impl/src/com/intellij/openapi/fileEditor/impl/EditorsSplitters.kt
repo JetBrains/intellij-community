@@ -51,7 +51,6 @@ import com.intellij.openapi.fileEditor.workspace.EditorTabPlace
 import com.intellij.openapi.fileEditor.workspace.EditorTabPreview
 import com.intellij.openapi.fileEditor.workspace.ProjectFileEditorManager
 import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
-import com.intellij.openapi.fileEditor.workspace.compositeScopeFor
 import com.intellij.openapi.fileEditor.workspace.impl.EditorTabUiListener
 import com.intellij.openapi.fileEditor.workspace.impl.WorkspaceFileEditorManagerImpl
 import com.intellij.openapi.fileEditor.workspace.impl.fileEditorManager
@@ -1740,14 +1739,17 @@ class EditorSplitterState(element: Element) {
   }
 }
 
-/** Prepares one saved tab off the EDT: the file, the composite scope, the model of the startup and the tab customizer. */
+/**
+ * Prepares one saved tab off the EDT: the file, the composite scope, the model of the startup and the tab customizer.
+ * [tree] is the scope of the splitters of the window of the tab. It is the second parent of the composite scope.
+ */
 internal suspend fun computeFileEntry(
   virtualFileManager: VirtualFileManager,
   fileEntry: FileEntry,
   fileEditorManager: FileEditorManagerImpl,
   delayedTasks: MutableCollection<Job>,
   placeholderIcon: EmptyIcon,
-  splitters: EditorsSplitters,
+  tree: CoroutineScope,
   windowAdded: Deferred<Unit>,
   compositeScopes: MutableCollection<CoroutineScope>,
   isLazyComposite: Boolean,
@@ -1755,7 +1757,7 @@ internal suspend fun computeFileEntry(
   val notFullyPreparedFile = span("editor file resolve") {
     resolveFileOrLogError(fileEntry, virtualFileManager, fileEditorManager.project)
   } ?: return null
-  val compositeCoroutineScope = compositeScopeFor(fileEditorManager.project, splitters, "EditorComposite(file=${fileEntry.url})")
+  val compositeCoroutineScope = fileEditorManager.compositeScope("EditorComposite(file=${fileEntry.url})", tree)
   compositeScopes.add(compositeCoroutineScope)
 
   // https://youtrack.jetbrains.com/issue/IJPL-157845/Incorrect-encoding-of-file-during-project-opening
@@ -2203,23 +2205,3 @@ internal class StartupFileEditorOpenOptionsHint(
   val compositeScope: CoroutineScope,
   val model: Flow<EditorCompositeModel>,
 ) : FileEditorOpenOptionsHint
-
-internal class StartupEditorCompositeProvider : EditorCompositeProvider {
-  override fun createComposite(
-    project: Project,
-    file: VirtualFile,
-    fileEntry: FileEntry?,
-    hint: FileEditorOpenOptionsHint?,
-  ): EditorComposite? {
-    if (hint !is StartupFileEditorOpenOptionsHint) return null
-
-    val feManager = FileEditorManager.getInstance(project) as FileEditorManagerImpl
-    val composite = feManager.createCompositeInstance(
-      file = file,
-      model = hint.model,
-      coroutineScope = hint.compositeScope,
-    )
-    composite?.isRestoredOnStartup = true
-    return composite
-  }
-}

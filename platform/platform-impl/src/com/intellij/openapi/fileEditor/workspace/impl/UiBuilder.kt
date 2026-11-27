@@ -1,30 +1,20 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.fileEditor.workspace.impl
 
-import com.intellij.codeWithMe.ClientId
 import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.UI
 import com.intellij.openapi.application.asContextElement
-import com.intellij.openapi.client.ClientProjectSession
-import com.intellij.openapi.client.ClientSessionsManager
 import com.intellij.openapi.components.serviceAsync
-import com.intellij.openapi.components.serviceOrNull
 import com.intellij.openapi.diagnostic.logger
-import com.intellij.openapi.fileEditor.ClientFileEditorManager
 import com.intellij.openapi.fileEditor.impl.EditorComposite
 import com.intellij.openapi.fileEditor.impl.EditorSplitterState
 import com.intellij.openapi.fileEditor.impl.EditorWindow
 import com.intellij.openapi.fileEditor.impl.EditorsSplitters
 import com.intellij.openapi.fileEditor.impl.EditorsSplittersStartupSkeleton
 import com.intellij.openapi.fileEditor.impl.createEditorsSplitter
-import com.intellij.openapi.fileEditor.impl.resolveFileOrLogError
-import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
-import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
-import com.intellij.openapi.fileEditor.workspace.EditorTabPreview
 import com.intellij.openapi.ui.Splitter
-import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.platform.diagnostic.telemetry.impl.span
 import com.intellij.platform.fileEditor.FileEntry
 import com.intellij.platform.util.coroutines.childScope
@@ -65,27 +55,8 @@ internal class UiBuilder(
     val splitState = state.splitters
     if (splitState == null) {
       val leaf = state.leaf
-      val files = leaf?.files ?: emptyList()
-      val trimmedFiles: List<FileEntry>
-      var toRemove = files.count { !it.isExcludedFromTabLimit } - EditorWindow.tabLimit
-      if (toRemove <= 0) {
-        trimmedFiles = files
-      }
-      else {
-        trimmedFiles = ArrayList(files.size)
-        // trim to EDITOR_TAB_LIMIT, ignoring CLOSE_NON_MODIFIED_FILES_FIRST policy
-        for (fileElement in files) {
-          if (toRemove <= 0 || fileElement.pinned || fileElement.isExcludedFromTabLimit) {
-            trimmedFiles.add(fileElement)
-          }
-          else {
-            toRemove--
-          }
-        }
-      }
-
       processFiles(
-        fileEntries = trimmedFiles,
+        fileEntries = trimToTabLimit(leaf?.files ?: emptyList()),
         tabSizeLimit = leaf?.tabSizeLimit ?: Int.MAX_VALUE,
         addChild = addChild,
         requestFocus = requestFocus,
@@ -125,22 +96,6 @@ internal class UiBuilder(
     addChild: (child: JComponent) -> Unit,
     requestFocus: Boolean,
   ) {
-    val project = splitters.manager.project
-    val session = project.serviceAsync<ClientSessionsManager<ClientProjectSession>>().getSession(ClientId.current)
-    if (session != null && !session.isLocal) {
-      val virtualFileManager = VirtualFileManager.getInstance()
-      for (fileEntry in fileEntries) {
-        val file = resolveFileOrLogError(fileEntry, virtualFileManager, project) ?: return
-        session.serviceOrNull<ClientFileEditorManager>()?.open(EditorOpenRequest(
-          file = file,
-          activation = if (fileEntry.currentInTab) EditorTabActivation.SELECT else EditorTabActivation.BACKGROUND,
-          pin = fileEntry.pinned,
-          preview = if (fileEntry.isPreview) EditorTabPreview.PREVIEW else EditorTabPreview.SETTINGS,
-        ))
-      }
-      return
-    }
-
     val windowCoroutineScope = splitters.coroutineScope.childScope("EditorWindow")
     var windowCreationStarted = false
 
@@ -227,7 +182,6 @@ internal class UiBuilder(
 
   @RequiresEdt
   private fun disposeFailedRestore(window: EditorWindow?, composites: List<EditorComposite>) {
-    val fileEditorManager = splitters.manager
     for (composite in composites) {
       if (!composite.isDisposeStarted) {
         splitters.releaseComposite(composite)
@@ -237,7 +191,7 @@ internal class UiBuilder(
       return
     }
     for (composite in composites) {
-      fileEditorManager.removeSelectionRecord(composite.file, window)
+      tree.removeSelectionRecord(composite.file, window)
     }
     window.tabbedPane.editorTabs.removeAllTabs()
 
@@ -254,6 +208,27 @@ internal class UiBuilder(
     }
     window.dispose()
   }
+}
+
+/**
+ * Trims the saved tabs of one window to the tab limit. A pinned tab and a tab excluded from the limit stay. The policy
+ * "close the non-modified files first" does not apply.
+ */
+internal fun trimToTabLimit(files: List<FileEntry>): List<FileEntry> {
+  var toRemove = files.count { !it.isExcludedFromTabLimit } - EditorWindow.tabLimit
+  if (toRemove <= 0) {
+    return files
+  }
+  val trimmedFiles = ArrayList<FileEntry>(files.size)
+  for (fileElement in files) {
+    if (toRemove <= 0 || fileElement.pinned || fileElement.isExcludedFromTabLimit) {
+      trimmedFiles.add(fileElement)
+    }
+    else {
+      toRemove--
+    }
+  }
+  return trimmedFiles
 }
 
 private val LOG = logger<UiBuilder>()

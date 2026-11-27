@@ -30,6 +30,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.entry
 import org.junit.jupiter.api.Test
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertFailsWith
@@ -74,6 +75,55 @@ class FileEditorManagerCompositeScopeTest : FileEditorManagerTestBase() {
     finally {
       withContext(NonCancellable + Dispatchers.EDT) {
         created?.let { Disposer.dispose(it) }
+      }
+    }
+  }
+
+  @Test
+  fun testFailedRestoreReleasesTheComposite(): Unit = timeoutRunBlocking {
+    val first = LightVirtualFile("first.txt", PlainTextFileType.INSTANCE, "first")
+    val second = LightVirtualFile("second.txt", PlainTextFileType.INSTANCE, "second")
+    val third = LightVirtualFile("third.txt", PlainTextFileType.INSTANCE, "third")
+    val state = createRestoreState(first, second, third)
+    val created = mutableListOf<EditorComposite>()
+    val disposals = mutableMapOf<VirtualFile, AtomicInteger>()
+    ExtensionPointName.create<EditorCompositeProvider>("com.intellij.editorCompositeProvider").point.registerExtension(
+      object : EditorCompositeProvider {
+        override fun createComposite(
+          project: Project,
+          file: VirtualFile,
+          fileEntry: FileEntry?,
+          hint: FileEditorOpenOptionsHint?,
+        ): EditorComposite? {
+          if (file === third) {
+            for (restored in listOf(first, second)) {
+              val composite = assertThatNotNull(manager.getComposite(restored))
+              assertThat(composite.isRestoredOnStartup).isTrue()
+              val count = AtomicInteger()
+              disposals[restored] = count
+              Disposer.register(composite, Disposable { count.incrementAndGet() })
+              created.add(composite)
+            }
+            throw CancellationException("Cancel the restore after two composites")
+          }
+          return null
+        }
+      }, LoadingOrder.FIRST, disposable,
+    )
+    try {
+      assertFailsWith<CancellationException> { manager.mainSplitters.restoreEditors(state) }
+      assertThat(created).hasSize(2)
+      assertThat(disposals.mapValues { it.value.get() }).containsOnly(entry(first, 1), entry(second, 1))
+      withContext(Dispatchers.EDT) {
+        assertThat(manager.getComposite(first)).isNull()
+        assertThat(manager.getComposite(second)).isNull()
+        assertThat(manager.getComposite(third)).isNull()
+        assertThat(manager.openFiles).isEmpty()
+      }
+    }
+    finally {
+      withContext(NonCancellable + Dispatchers.EDT) {
+        created.forEach { Disposer.dispose(it) }
       }
     }
   }

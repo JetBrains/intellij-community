@@ -468,7 +468,6 @@ com.intellij.openapi.fileEditor.impl.EditorWindowHolder
 com.intellij.openapi.fileEditor.impl.EditorWithProviderComposite
 com.intellij.openapi.fileEditor.impl.PrecomputedFlow
 com.intellij.openapi.fileEditor.impl.SpinnerTabIconHolder
-com.intellij.openapi.fileEditor.impl.StartupEditorCompositeProvider
 com.intellij.openapi.fileEditor.impl.TabMouseListener
 com.intellij.openapi.fileEditor.impl.TabToOpenOnStartup
 com.intellij.openapi.fileEditor.impl.skeleton.EditorSkeletonNew
