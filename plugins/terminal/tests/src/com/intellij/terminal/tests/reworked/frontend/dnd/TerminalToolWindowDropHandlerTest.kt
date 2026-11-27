@@ -34,8 +34,10 @@ import kotlinx.coroutines.coroutineScope
 import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.plugins.terminal.TerminalEngine
 import org.jetbrains.plugins.terminal.TerminalToolWindowFactory
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.mockito.Mockito
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import java.awt.Component
@@ -66,6 +68,15 @@ internal class TerminalToolWindowDropHandlerTest {
   @BeforeEach
   fun useProductionDataManager() {
     HeadlessDataManager.fallbackToProductionDataManager(disposable)
+  }
+
+  /**
+   * A drop event mock returns a part that holds the content manager of the project. The inline mock maker keeps the stubs of a
+   * collected mock until it removes its entry, so the leak check at the end of the suite can find the project.
+   */
+  @AfterEach
+  fun clearMocks() {
+    Mockito.framework().clearInlineMocks()
   }
 
   // ----------- the tab that a drop creates ---------------
