@@ -112,7 +112,7 @@ internal class PixiAddPyProjectActionTest {
       }
     }
     finally {
-      withContext(Dispatchers.EDT) { editorManager.closeFile(file) }
+      withContext(Dispatchers.EDT) { @Suppress("DEPRECATION") editorManager.closeFile(file) }
     }
   }
 

@@ -252,6 +252,7 @@ abstract class FileEditorManagerEx : FileEditorManager(), ProjectFileEditorManag
    * A disposed window uses the normal window selection.
    * Remote Development managers ignore the local window placement.
    */
+  @Deprecated("Use ProjectFileEditorManager.open(request.toEditorOpenRequest(file, window.tabPlace())) in a coroutine.")
   @ApiStatus.Experimental
   fun requestOpenFileInWindow(file: VirtualFile, window: EditorWindow, request: FileEditorOpenRequest): CompletableFuture<FileEditorComposite> {
     require(request.openMode == FileEditorOpenMode.MANAGED || request.openMode == FileEditorOpenMode.DEFAULT) {
@@ -265,6 +266,14 @@ abstract class FileEditorManagerEx : FileEditorManager(), ProjectFileEditorManag
    * Opens in [window] and waits for the composite. The request must use [FileEditorOpenMode.MANAGED] or [FileEditorOpenMode.DEFAULT].
    * A disposed window uses the normal window selection. Remote Development managers ignore the local window placement.
    */
+  @Deprecated(
+    "Use ProjectFileEditorManager.open(request.toEditorOpenRequest(file, window.tabPlace())).",
+    ReplaceWith(
+      "open(request.toEditorOpenRequest(file, window.tabPlace()))",
+      "com.intellij.openapi.fileEditor.workspace.ProjectFileEditorManager",
+      "com.intellij.openapi.fileEditor.ex.toEditorOpenRequest",
+    ),
+  )
   @ApiStatus.Experimental
   suspend fun openFileInWindow(file: VirtualFile, window: EditorWindow, request: FileEditorOpenRequest): FileEditorComposite {
     require(request.openMode == FileEditorOpenMode.MANAGED || request.openMode == FileEditorOpenMode.DEFAULT) {
