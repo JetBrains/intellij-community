@@ -402,10 +402,6 @@ f:com.intellij.collaboration.api.json.JsonHttpApiHelperKt
 *f:com.intellij.collaboration.ui.SingleValueModelKt
 - sf:asStateFlow(com.intellij.collaboration.ui.SingleValueModel):kotlinx.coroutines.flow.StateFlow
 - sf:bindValueIn(com.intellij.collaboration.ui.SingleValueModel,kotlinx.coroutines.CoroutineScope,kotlinx.coroutines.flow.Flow):V
-*c:com.intellij.collaboration.ui.codereview.BaseHtmlEditorPane
-- javax.swing.JEditorPane
-- <init>():V
-- f:setBody(java.lang.String):V
 *f:com.intellij.collaboration.ui.codereview.CodeReviewAdvancedSettings
 - sf:INSTANCE:com.intellij.collaboration.ui.codereview.CodeReviewAdvancedSettings
 - f:getCodeReviewCombinedDiffToggle():com.intellij.diff.util.CombinedDiffToggle

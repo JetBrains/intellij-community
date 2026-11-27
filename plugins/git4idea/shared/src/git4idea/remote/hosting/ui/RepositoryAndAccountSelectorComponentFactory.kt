@@ -11,11 +11,11 @@ import com.intellij.collaboration.ui.AccountSelectorComponentFactory
 import com.intellij.collaboration.ui.ActionLinkListener
 import com.intellij.collaboration.ui.CollaborationToolsUIUtil.isDefault
 import com.intellij.collaboration.ui.SimpleComboboxWithActionsFactory
-import com.intellij.collaboration.ui.codereview.BaseHtmlEditorPane
+import com.intellij.collaboration.ui.SimpleHtmlPane
 import com.intellij.collaboration.ui.codereview.avatar.Avatar
 import com.intellij.collaboration.ui.codereview.list.error.ErrorStatusPresenter
 import com.intellij.collaboration.ui.util.bindDisabledIn
-import com.intellij.collaboration.ui.util.bindTextIn
+import com.intellij.collaboration.ui.util.bindTextHtmlIn
 import com.intellij.collaboration.ui.util.bindVisibilityIn
 import com.intellij.collaboration.ui.util.name
 import com.intellij.icons.AllIcons
@@ -23,7 +23,6 @@ import com.intellij.ide.plugins.newui.HorizontalLayout
 import com.intellij.openapi.util.text.HtmlBuilder
 import com.intellij.openapi.util.text.HtmlChunk
 import com.intellij.ui.AnimatedIcon
-import com.intellij.ui.BrowserHyperlinkListener
 import com.intellij.ui.ExperimentalUI
 import com.intellij.ui.dsl.builder.panel
 import com.intellij.ui.dsl.gridLayout.UnscaledGaps
@@ -111,12 +110,11 @@ class RepositoryAndAccountSelectorComponentFactory<M : HostedGitRemoteMapping, A
         add(iconLabel, BorderLayout.NORTH)
       }
 
-      val errorTextPane = BaseHtmlEditorPane().apply htmlPane@{
+      val errorTextPane = SimpleHtmlPane(addBrowserListener = false).apply htmlPane@{
         val actionLinkListener = ActionLinkListener(this@htmlPane)
-        removeHyperlinkListener(BrowserHyperlinkListener.INSTANCE)
         addHyperlinkListener(actionLinkListener)
 
-        bindTextIn(scope, vm.errorState.map { error: RepositoryAndAccountSelectorViewModel.Error? ->
+        bindTextHtmlIn(scope, vm.errorState.map { error: RepositoryAndAccountSelectorViewModel.Error? ->
           if (error == null) return@map ""
           val errorAction = errorPresenter.getErrorAction(error)
           actionLinkListener.action = errorAction
