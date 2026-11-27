@@ -22,6 +22,7 @@ import com.intellij.openapi.application.impl.InternalUICustomization
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.editor.markup.TextAttributes
 import com.intellij.openapi.fileEditor.CompositeTabIconHolderCreator
+import com.intellij.openapi.fileEditor.FileEditorComposite
 import com.intellij.openapi.fileEditor.FileEditorManagerKeys
 import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx
 import com.intellij.openapi.fileEditor.history.EditorHistoryManager
@@ -547,15 +548,12 @@ class EditorWindow internal constructor(
       val target = siblings().first()
       val selectedComposite = selectedComposite
       if (virtualFile != null && selectedComposite != null) {
-        selectedComposite.project.fileEditorManager.openFileImpl(
-          window = target,
-          request = EditorOpenRequest(
-            file = virtualFile,
-            activation = splitActivation(focus = focusNew, forceFocus = forceFocus, noFocus = EditorTabActivation.SELECT),
-            fileEntry = selectedComposite.takeIf { it.file == virtualFile }?.currentStateAsFileEntry(),
-          ),
-          index = -1,
-        )
+        selectedComposite.project.fileEditorManager.openBlocking(EditorOpenRequest(
+          file = virtualFile,
+          activation = splitActivation(focus = focusNew, forceFocus = forceFocus, noFocus = EditorTabActivation.SELECT),
+          place = target.tabPlace(),
+          fileEntry = selectedComposite.takeIf { it.file == virtualFile }?.currentStateAsFileEntry(),
+        ))
       }
       return target
     }
@@ -567,17 +565,19 @@ class EditorWindow internal constructor(
     val nextFile = virtualFile ?: selectedComposite!!.file
     val fileEntry = selectedComposite?.takeIf { it.file == nextFile }?.currentStateAsFileEntry()
     val pinned = getComposite(nextFile)?.isPinned == true
-    val newWindowRequest = request?.copy(file = nextFile, pin = request.pin || pinned, fileEntry = fileEntry)
+    val newWindowRequest = request?.copy(file = nextFile, place = newWindow.tabPlace(), pin = request.pin || pinned, fileEntry = fileEntry)
                            ?: EditorOpenRequest(
                              file = nextFile,
                              activation = splitActivation(focus = focusNew, forceFocus = forceFocus, noFocus = EditorTabActivation.BACKGROUND),
+                             place = newWindow.tabPlace(),
                              pin = pinned,
                              fileEntry = fileEntry,
                            )
-    val composite = (selectedComposite?.project ?: owner.activeProject).fileEditorManager.openFileInNewCompositeInEdt(
-      window = newWindow,
-      request = newWindowRequest,
-    ) ?: return newWindow
+    // the new window is empty, so the step creates a new composite; a split does not wait for the editors
+    val composite = (selectedComposite?.project ?: owner.activeProject).fileEditorManager.openBlocking(newWindowRequest.copy(waitForAvailability = false))
+    if (composite === FileEditorComposite.EMPTY) {
+      return newWindow
+    }
     if (composite is EditorComposite && newWindow.selectedComposite == null) {
       newWindow.setCurrentCompositeAndSelectTab(composite)
     }
@@ -713,11 +713,16 @@ class EditorWindow internal constructor(
   internal fun restoreClosedTab() {
     val info = removedTabs.removeLastOrNull() ?: return
     val file = info.restoreFile() ?: return
-    manager.openFileImpl(
-      window = this,
-      request = EditorOpenRequest(file, EditorTabActivation.FOCUS, pin = info.pinned, waitForAvailability = false),
-      index = info.index,
-    )
+    if (info.project.isDisposed) {
+      return
+    }
+    info.project.fileEditorManager.openBlocking(EditorOpenRequest(
+      file = file,
+      activation = EditorTabActivation.FOCUS,
+      place = tabPlace(info.index),
+      pin = info.pinned,
+      waitForAvailability = false,
+    ))
   }
 
   /**
@@ -826,11 +831,7 @@ class EditorWindow internal constructor(
         val editorTabs = tabbedPane.editorTabs
         // composite could close itself on decomposition
         if (componentIndex >= 0) {
-          removedTabs.addLast(
-            RemovedTabInfo(
-              file, index = componentIndex, pinned = composite.isPinned
-            )
-          )
+          removedTabs.addLast(RemovedTabInfo(file, composite.project, index = componentIndex, pinned = composite.isPinned))
           if (removedTabs.size >= tabLimit) {
             removedTabs.removeFirst()
           }
@@ -1379,6 +1380,7 @@ internal fun forgetClosedTabsOf(project: Project, classLoaders: Collection<Class
 
 private data class RemovedTabInfo(
   private val file: VirtualFile,
+  val project: Project,
   val index: Int,
   val pinned: Boolean,
 ) {

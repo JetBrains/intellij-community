@@ -106,6 +106,7 @@ import com.intellij.openapi.fileEditor.workspace.impl.ProjectEditorTree
 import com.intellij.openapi.fileEditor.workspace.impl.SelectionHistory
 import com.intellij.openapi.fileEditor.workspace.impl.WorkspaceFileEditorManagerImpl
 import com.intellij.openapi.fileEditor.workspace.impl.closeTabsOf
+import com.intellij.openapi.fileEditor.workspace.impl.fileEditorManager
 import com.intellij.openapi.fileEditor.workspace.impl.refreshTabPresentation
 import com.intellij.openapi.fileEditor.workspace.impl.showTab
 import com.intellij.openapi.fileEditor.workspace.impl.windowToOpen
@@ -1045,13 +1046,6 @@ open class FileEditorManagerImpl(
     return isFileOpen(file) || allClientFileEditorManagers.any { it.isFileOpen(file) }
   }
 
-  /** The live window of the place of [request], else the window that shows the tab of [composite]. */
-  @RequiresEdt
-  private fun windowOfTab(request: EditorOpenRequest, composite: EditorComposite): EditorWindow? {
-    return request.liveWindowPlace()?.window?.takeIf { it.findTabByComposite(composite) != null }
-           ?: editorTree.windows.firstOrNull { it.findTabByComposite(composite) != null }
-  }
-
   /**
    * Returns the window where [open] with the same [request] reuses the editor tab of the file,
    * or null when [open] opens a new editor tab.
@@ -1179,29 +1173,6 @@ open class FileEditorManagerImpl(
     return openBlocking(EditorOpenRequest(file, activation, window.tabPlace())).retrofit()
   }
 
-  /** Opens the tab of [request] in [window], at [index]. `-1`: the window chooses the index. It does not wait for the editors. */
-  internal suspend fun checkForbidSplitAndOpenFile(window: EditorWindow, request: EditorOpenRequest, index: Int) {
-    val file = request.file
-    if (forbidSplitFor(file) && !window.isFileOpen(file)) {
-      withContext(Dispatchers.EDT) {
-        closeFile(file)
-      }
-    }
-
-    if (!ClientId.isCurrentlyUnderLocalId) {
-      // it used to be passed as forceCreate=false there, so we need to pass it as reuseOpen=true
-      // otherwise, any navigation will open a new editor composite which is invisible in RD mode
-      clientFileEditorManager?.open(request.copy(reuseOpen = true))
-      return
-    }
-
-    withContext(Dispatchers.EDT) {
-      runBulkTabChangeInEdt(window.owner) {
-        doOpenInEdt(window = window, file = file, request = request, index = index, fileEntry = null)
-      }
-    }
-  }
-
   private val clientFileEditorManager: ClientFileEditorManager?
     get() {
       // todo RDCT-78
@@ -1216,7 +1187,7 @@ open class FileEditorManagerImpl(
       }
     }
 
-  /** The blocking open into [window], for EW `split` and `restoreClosedTab` until they call [openBlocking]. */
+  /** The blocking open into [window], for `MoveEditorToOppositeTabGroupAction` until it calls [openBlocking]. */
   @JvmName("openFileImpl")
   internal fun openFileImpl(
     window: EditorWindow,
@@ -1237,32 +1208,6 @@ open class FileEditorManagerImpl(
           }
         }
       }
-    }
-  }
-
-  @Suppress("DuplicatedCode")
-  @RequiresEdt
-  internal fun openFileInNewCompositeInEdt(window: EditorWindow, request: EditorOpenRequest): FileEditorComposite? {
-    EDT.assertIsEdt()
-
-    val effectiveFile = getOriginalFile(request.file)
-    if (!ClientId.isCurrentlyUnderLocalId) {
-      return clientFileEditorManager?.openBlocking(
-        request.copy(
-          waitForAvailability = false
-        )
-      ) ?: FileEditorComposite.EMPTY
-    }
-
-    return runBulkTabChangeInEdt(window.owner) {
-      doOpenInEdt(
-        window = window,
-        file = effectiveFile,
-        request = request,
-        index = -1,
-        fileEntry = request.fileEntry,
-        forceCompositeCreation = true,
-      )
     }
   }
 
@@ -2712,14 +2657,13 @@ fun reopenVirtualFileEditor(project: Project, oldFile: VirtualFile, newFile: Vir
   val currentWindow: EditorWindow? = if (windows.size >= 2) editorManager.currentWindow else null
 
   for (window in windows) {
-    reopenVirtualFileInEditor(editorManager, window, oldFile, newFile, fullReplacement)
+    reopenVirtualFileInEditor(window, oldFile, newFile, fullReplacement)
   }
 
   currentWindow?.requestFocus(false)
 }
 
 private fun reopenVirtualFileInEditor(
-  editorManager: FileEditorManagerEx,
   window: EditorWindow,
   oldFile: VirtualFile,
   newFile: VirtualFile,
@@ -2730,11 +2674,12 @@ private fun reopenVirtualFileInEditor(
   val pinned = window.isFilePinned(oldFile)
   val activation = if (active) EditorTabActivation.FOCUS else EditorTabActivation.BACKGROUND
 
+  val projectManager = oldComposite.project.fileEditorManager
   val isSingletonEditor = isSingletonDockWindow(window) && window.isFileOpen(oldFile)
   if (isSingletonEditor) {
-    window.closeFile(oldFile)
+    window.closeTabs(listOf(oldComposite), EditorClosePurpose.PROGRAM)
     // the close disposes the singleton window, so the new tab gets a new window
-    editorManager.openBlocking(
+    projectManager.openBlocking(
       EditorOpenRequest(
         newFile, activation, EditorTabPlace.NewWindow(singleEditor = true), pin = pinned
       )
@@ -2742,18 +2687,18 @@ private fun reopenVirtualFileInEditor(
   }
   else if (oldFile == newFile) {
     val index = window.files().indexOf(oldFile)
-    window.closeFile(oldFile, disposeIfNeeded = false)
-    editorManager.openBlocking(EditorOpenRequest(newFile, activation, window.tabPlace(index), pin = pinned))
+    window.closeTabs(listOf(oldComposite), EditorClosePurpose.PROGRAM, keepEmptyWindow = true)
+    projectManager.openBlocking(EditorOpenRequest(newFile, activation, window.tabPlace(index), pin = pinned))
   }
   else {
     var index = -1
     if (fullReplacement) {
       index = window.files().indexOf(oldFile)
-      window.closeFile(oldFile, disposeIfNeeded = false)
+      window.closeTabs(listOf(oldComposite), EditorClosePurpose.PROGRAM, keepEmptyWindow = true)
     }
-    val composite = editorManager.openBlocking(EditorOpenRequest(newFile, activation, window.tabPlace(index), pin = pinned))
+    val composite = projectManager.openBlocking(EditorOpenRequest(newFile, activation, window.tabPlace(index), pin = pinned))
     if (composite.allEditors.any { it.file == newFile } && !fullReplacement) {
-      window.closeFile(oldFile)
+      window.closeTabs(listOf(oldComposite), EditorClosePurpose.PROGRAM)
     }
   }
 }
