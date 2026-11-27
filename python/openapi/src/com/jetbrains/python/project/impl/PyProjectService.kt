@@ -4,6 +4,7 @@ package com.jetbrains.python.project.impl
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
 import com.jetbrains.python.project.PyProject
+import kotlinx.coroutines.flow.Flow
 import org.jetbrains.annotations.ApiStatus
 
 // Implementation detail, do not use
@@ -16,6 +17,9 @@ interface PyProjectService {
   /** [getPyProjects] without the wait for the JPS model, see [getPyProjectsWithoutJpsSync]. */
   fun getPyProjectsWithoutJpsSync(project: Project): List<PyProject>
 
+  /** [getPyProject] without the wait for the JPS model, see [com.jetbrains.python.project.asPyProjectWithoutJpsSync]. */
+  fun getPyProjectWithoutJpsSync(module: Module): PyProject?
+
   /** See [com.jetbrains.python.project.asPyProjectCandidate]. */
   fun getPyProjectCandidate(module: Module): PyProject?
 
@@ -24,4 +28,7 @@ interface PyProjectService {
    * wait for the JPS model.
    */
   fun isPyProject(module: Module): Boolean
+
+  /** See [com.jetbrains.python.project.pyProjectRootsChanges]. */
+  fun pyProjectRootsChanges(project: Project): Flow<Unit>
 }

@@ -6,8 +6,11 @@ import com.intellij.openapi.project.modules
 import com.intellij.platform.backend.workspace.WorkspaceModel
 import com.intellij.platform.backend.workspace.impl.WorkspaceModelInternal
 import com.intellij.platform.workspace.storage.ImmutableEntityStorage
+import com.intellij.python.pyproject.model.evolution.EvoPyProjectModel
 import com.jetbrains.python.project.PyProject
 import com.jetbrains.python.project.impl.PyProjectService
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 
 internal class PyProjectServiceImpl : PyProjectService {
   override suspend fun getPyProject(module: Module): PyProject? = PyProjectImpl.create(module, module.project.getSnapshot())
@@ -18,11 +21,16 @@ internal class PyProjectServiceImpl : PyProjectService {
 
   override fun getPyProjectsWithoutJpsSync(project: Project): List<PyProject> = project.getPyProjectsWithCurrentStorage().first
 
-  override fun isPyProject(module: Module): Boolean =
-    PyProjectImpl.create(module, WorkspaceModel.getInstance(module.project).currentSnapshot) != null
+  override fun getPyProjectWithoutJpsSync(module: Module): PyProject? =
+    PyProjectImpl.create(module, WorkspaceModel.getInstance(module.project).currentSnapshot)
+
+  override fun isPyProject(module: Module): Boolean = getPyProjectWithoutJpsSync(module) != null
 
   override fun getPyProjectCandidate(module: Module): PyProject? =
     PyProjectImpl.createCandidate(module, WorkspaceModel.getInstance(module.project).currentSnapshot)
+
+  override fun pyProjectRootsChanges(project: Project): Flow<Unit> =
+    EvoPyProjectModel.getInstance(project).snapshotFlow().map { }
 }
 
 /** Every `PyProject` of [this] project, and the storage they were read from. Read more data from the same storage. */
