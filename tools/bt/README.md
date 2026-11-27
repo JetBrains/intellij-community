@@ -19,7 +19,7 @@ Run a test target from the ultimate root. From `community/`, drop the `@communit
 `bt_rust_crate` in `defs.bzl` declares each crate: its library or binary, its `<crate>_test` and its `<crate>-clippy`.
 It binds `rust_tool_crate`, the shared macro core in `community/build/rust-tools/defs.bzl`, to the `@bt` hub. bt-core
 takes the slash-path rules from `distpath` and the file listing of a checkout from `checkout-files`, two crates of the
-dev-dist tools, through path dependencies. `_CROSS_MODULE_CRATES` in `defs.bzl` maps them to their targets in this
+distribution tools, through path dependencies. `_CROSS_MODULE_CRATES` in `defs.bzl` maps them to their targets in this
 module, so Bazel builds each once.
 `optimized_binary` of the core declares a shipped binary: one file, and always optimized. `defs.bzl` re-exports it for
 the Air UI-lane workspace. The spec of a Rust tool workspace is `community/build/rust-tools/README.md`.
@@ -56,31 +56,46 @@ A class name or an FQN resolves in the whole repository, through the pinned acci
 
 The filter is `<FQN>[#method]`. The runner finds an `@Nested` class only through its outer class, so a nested class
 without a method runs through its outer class, and a `note` line says so. bt passes no `--no-build`, so accio builds
-or refreshes its index by itself. A failed call of accio is exit 6 with the code `accio_failed`.
+or refreshes its index by itself. bt sets `ACCIO_WAIT` to 1800 s, because the 90 s default of accio is too short for a
+slot without an index under a high load. A failed call of accio is exit 6 with the code `accio_failed`. Its message
+names the last lines of the stderr and of the stdout of accio, because accio writes its error to stdout.
 
 A package is no selector, and neither is a JPS module name: both are dotted lower-case words. Run a package with
 `--module <module> --filter <package>`.
 
 ## Shards
 
-A run over many targets passes the shard plan `out/bt/shard-plan.tsv` to the tests. The JUnit runner gives each target
-its planned count and splits the classes of the target by their recorded seconds. bt records the class times of each
-run in the plan. `crates/bt-core/src/shard_plan.rs` gives the rules.
+A run passes the shard plan `out/bt/shard-plan.tsv` to the tests. The JUnit runner gives each target its planned count
+and splits the top-level classes of the target by their recorded seconds. The runner never splits a class. So a target
+gets one shard per 90 recorded seconds, or per the seconds of its heaviest class when that class takes more. bt records
+the class times of each run in the plan, and writes a plan file only when its text changes.
+`crates/bt-core/src/shard_plan.rs` gives the rules.
 
-Bazel forces one shard count on a whole invocation, so a planned run uses up to three `bazel test` invocations. The
-first one runs heavy targets, which need more than two shards, and forces eight shards. The second runs the remaining
-targets with two shards. A target without a record stays in this group. The last runs targets recorded to need one
-shard, and forces one shard. `--dry-run` shows these groups as `heavy`, `argv` and `single`. They write the profiles
-`out/bt/profile-heavy.json.gz`, `out/bt/profile.json.gz` and `out/bt/profile-single.json.gz`. An explicit `--shards` and
-a BEP file of the caller give one invocation.
+A run without the plan is a run with `--shards`, a run of a lane that names its own count, and a run with a class or a
+method filter. A filter runs its target in one JVM (`--test_sharding_strategy=disabled`), also when the target declares
+a `shard_count`. A run with a package filter or with the filters of suites takes the plan and records no class time.
+
+Bazel forces one shard count on a whole invocation, so a planned run over many targets uses up to three `bazel test`
+invocations. The first one runs heavy targets, which need more than two shards, and forces eight shards. The second
+runs the remaining targets with two shards. A target without a record stays in this group. The last runs targets
+recorded to need one shard, and each Rust test target (`rust_test` and `rust_test_junit`), and forces one shard. libtest
+runs the tests of one process in parallel threads, and each shard of a Rust target pays its shared setup again.
+`--dry-run` shows these groups as `heavy`, `argv` and `single`. They write the profiles `out/bt/profile-heavy.json.gz`,
+`out/bt/profile.json.gz` and `out/bt/profile-single.json.gz`. An explicit `--shards` and a BEP file of the caller give
+one invocation.
+
+A planned run of one target uses one invocation, and forces the count of the group of the target: eight, two or one. It
+writes no profile, so the profile of the last run over many targets stays.
 
 A plan entry is a hint, because the plan keeps the targets of each branch that ran in the checkout. Bazel fails each
-invocation that names a target that the tree does not have, also as a negative pattern. So `bazel query` finds the
-test targets of the patterns in the current tree before the first invocation. The heavy and single groups name only
-those targets. A stderr line names the targets of the plan that the query does not find. A plan that names no heavy
-or single-shard target of the patterns needs no query. A query file that bt cannot write leaves each target in the
-second group. A query that ends without a verdict, such as after an interrupt, stops the run as INFRA. `--dry-run`
-runs no query, so it shows the groups of the plan unchecked, and a `note` line says so.
+invocation that names a target that the tree does not have, also as a negative pattern. So `bazel query` finds the test
+targets of the patterns in the current tree before the first invocation. For a wildcard pattern, the query leaves out a
+target with the tag `manual`, as `bazel test` does. It keeps a `manual` target that a pattern names by its label,
+because `bazel test` runs it. The query gives the rule kind of each target. The heavy and single groups name only those
+targets. A stderr line names the targets of the plan that the query does not find. A query file that bt cannot write
+leaves each target in the second group. A query that ends without a verdict, such as after an interrupt, stops the run
+as INFRA. `--dry-run` runs no query, so it shows the groups of the plan unchecked and without the Rust test targets, and
+a `note` line says so.
 
 A shard that hits the Bazel timeout of its target is a shard timeout. The digest names the shard and the test where it
 stopped, and that test is not a failure. The `--json` payload lists the shard in `shardTimeouts`. When the times of
@@ -121,10 +136,15 @@ label for an explicit run. A module without a target of its own gets the code `m
 label of that target for an explicit run.
 
 `--filter` takes an FQN, `FQN#method` or a package, as for a label. A package is a dotted name whose segments start
-with a lower-case letter. bt gives every other value to bazel too. The JUnit runner reads `--test_filter` as one class
-name prefix or one `Class#method`, so a wildcard, a regex and a list run no test. For a NO TESTS run with `--filter`,
-the `hint` line of the digest names the form that works, see `no_tests_hint` in `bt-core`. The hint does not change the
-status or the exit code.
+with a lower-case letter. The JUnit runner reads `--test_filter` as one class name prefix or one `Class#method`, and it
+reads the value only when the test JVM starts, after the build. So bt reads the value first, in `canonical_filter` of
+`bt-core`. It changes a value with a clear meaning into the form of the runner, and a `note` line names the change:
+`pkg.Class.method`, a simple `Class#method` (accio gives the FQN), `pkg.Outer.Inner`, and `pkg.*`. It refuses a regex, a
+list and another wildcard with exit 2. For a NO TESTS run with `--filter`, the `hint` line of the digest names what the
+filter selects, see `no_tests_hint`. The hint does not change the status or the exit code.
+
+When the runner stops before its first test, Bazel writes only `exited with error code N`. The digest then adds the last
+exception of the runner log and its frames.
 
 ## Builds
 
@@ -158,11 +178,14 @@ bt is the only writer. `bins/bt/src/check.rs` holds the rules:
    untracked nested checkout is left out, and a directory replaced by a symbolic link gives a warning and no record.
 3. A local run reads the tree before its first bazel spawn and again after a green result. It records only when both
    are the same tree. A red run, a dry run and a run during which the files changed record nothing. Each read is one
-   `git status --untracked-files=all`. Git keeps its untracked cache only for the mode of `status.showUntrackedFiles`,
-   so in the monorepo a read takes about 1.5 s with `status.showUntrackedFiles=all` and 17-49 s without it.
+   `git status` in the mode of `status.showUntrackedFiles`, because git uses the untracked cache of the index only for
+   that mode. In the normal mode, `git ls-files --others` then lists the files of each untracked directory. The paths
+   are the paths of `git status --untracked-files=all`. A status in the other mode walks each directory of the
+   monorepo and takes minutes.
 4. A record of a tree with local changes names those paths on the stderr. The pick finds the record only for a commit
    of the same files, so commit or delete scratch files before the last check.
-5. A `--host` run records the tree of the commit that the report of `brd-host` names as the one that ran.
+5. A `--host` run records the tree of the commit that the report of `brd-host` names as the one that ran, and the
+   HEAD that the report names. That commit holds the local changes of the checkout, so rule 4 applies to it too.
 6. The file is `bd-checks.jsonl` in the git directory (`git rev-parse --git-path bd-checks.jsonl`), so each linked work
    tree has its own. Each write replaces the file in one step. It keeps the last 100 records, one JSON object a line:
 
@@ -181,14 +204,15 @@ that took only some classes. For a `--host` run it holds the arguments of bt on 
 before or after the selector. `bins/bt/src/remote.rs` starts `brd-host` of Branch Deck, and the agent `brd-host serve`
 on the host does the rest. bt finds `brd-host` on the PATH, else at `~/.local/bin/brd-host`, where `brd install` links
 it. Without it, bt refuses with 6 and `host_not_installed`, and the message names `brd install`. The contract of
-`brd-host` is `spec/cli/host.spec.md` of Branch Deck. No step of a run uses ssh. The command line is:
+`brd-host` is `openspec/specs/cli/host/spec.md` of Branch Deck. No step of a run uses ssh. The command line is:
 
 ```sh
-brd-host run <alias> --head --fetch out/bt-runs [--repo <path>] --report-fd 3 -- ./community/tools/bt.cmd <args>
+brd-host run <alias> --nice 0 --no-outputs --fetch out/bt-runs [--repo <path>] --report-fd 3 -- ./community/tools/bt.cmd <args>
 ```
 
-1. `brd-host` refuses a checkout with local changes, untracked files included, because only the commit reaches the
-   host.
+1. `brd-host` writes HEAD and the local changes as one commit, untracked files included and ignored files left out.
+   The index, the files and the refs of the checkout stay as they are, and no ref names the commit. A clean checkout
+   ships HEAD itself.
 2. `brd-host` sends the git objects that the host lacks, as a thin pack, to the main repository of the host.
    `--host-repo` or `BT_HOST_REPO` names that repository. Without them, the host file that `brd-host setup` writes
    names it.
@@ -197,7 +221,8 @@ brd-host run <alias> --head --fetch out/bt-runs [--repo <path>] --report-fd 3 --
    digest or the `--json` payload, and bt reads it. `brd-host` writes one JSON report of the run to the descriptor 3:
    the exit code of the command, the commit, the fetched files, or a refusal code. The exit code of the command is the
    exit code here. A refusal of `brd-host` is 6, with the code `host_<code>` and the exit code of `brd-host` in the
-   details (`{"brd_host_exit": 75}` when the command did not run). Local changes are 2.
+   details (`{"brd_host_exit": 75}` when the command did not run). bt never runs the command locally after a
+   refusal: `heavy_timeout` and `superseded` also exit 75, and their run belongs on the host.
 4. The new run directories of `out/bt-runs` come back to `out/bt-runs` here, and the digest names each local copy.
 5. The run lives on the agent, not on the connection, and `brd-host` follows it again after a lost connection.
    `brd-host` stays in the process group of bt, so Ctrl+C reaches it, and bt only waits. Ctrl+C cancels the run on the

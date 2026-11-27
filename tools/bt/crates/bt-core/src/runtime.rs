@@ -124,6 +124,10 @@ pub trait Runtime: Sync {
     /// tree gives its own directory under `.git/worktrees/`.
     fn git_path(&self, name: &str) -> io::Result<PathBuf>;
 
+    /// The path of a file in the common git directory of the checkout, as `git rev-parse --git-common-dir` gives it, or
+    /// `None` for a checkout outside git. The main checkout and each of its linked work trees give the same path.
+    fn git_common_path(&self, name: &str) -> io::Result<Option<PathBuf>>;
+
     /// Runs a child to completion and never fails: a command that could not start is a [`SpawnResult`] with exit
     /// code 127, a run outcome the classifier can reason about rather than an error to re-classify.
     fn spawn(&self, command: &[OsString], heartbeat: Option<Heartbeat<'_>>) -> SpawnResult;
@@ -164,7 +168,8 @@ pub trait Runtime: Sync {
     /// The home directory of the user, when the platform names one.
     fn home_dir(&self) -> Option<PathBuf>;
 
-    /// Wall-clock milliseconds. Only differences are used, so a fake can start anywhere.
+    /// Wall-clock milliseconds since the Unix epoch. A run takes differences for durations, and the absolute value for
+    /// a stamp, a record time and the day of the shard plan.
     fn now_ms(&self) -> u64;
 
     /// How long the wrapper built this binary before it started it, in milliseconds, or `None` when the wrapper named
