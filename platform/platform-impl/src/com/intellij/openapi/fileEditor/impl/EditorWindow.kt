@@ -34,6 +34,7 @@ import com.intellij.openapi.fileEditor.workspace.EditorWindowTabPlace
 import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
 import com.intellij.openapi.fileEditor.workspace.impl.EditorTabKeyImpl
 import com.intellij.openapi.fileEditor.workspace.impl.fileEditorManager
+import com.intellij.openapi.fileEditor.workspace.impl.refreshTabPresentation
 import com.intellij.openapi.options.advanced.AdvancedSettings
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ReadmeShownUsageCollector.README_OPENED_ON_START_TS
@@ -377,8 +378,6 @@ class EditorWindow internal constructor(
     val isPreviewMode = (isNewEditor || composite.isPreview) && shouldReservePreview(composite.file, activation, preview)
     composite.isPreview = isPreviewMode
     if (isNewEditor) {
-      owner.scheduleUpdateFileIcon(file)
-
       var indexToInsert = index
       if (indexToInsert == -1) {
         if (isPreviewMode) {
@@ -412,7 +411,9 @@ class EditorWindow internal constructor(
       trimToSize(fileToIgnore = file, transferFocus = false)
     }
 
-    owner.scheduleUpdateFileColor(file)
+    coroutineScope.launch(ModalityState.any().asContextElement()) {
+      refreshTabPresentation(composite)
+    }
 
     if (pin) {
       setFilePinned(composite = composite, pinned = true)

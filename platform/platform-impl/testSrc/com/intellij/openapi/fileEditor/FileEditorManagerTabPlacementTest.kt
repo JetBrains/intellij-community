@@ -22,11 +22,14 @@ import com.intellij.testFramework.junit5.RegistryKey
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import java.awt.event.InputEvent
 import java.awt.event.MouseEvent
 import javax.swing.SwingConstants
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 @TestApplication
 @Suppress("DEPRECATION")
@@ -236,6 +239,24 @@ class FileEditorManagerTabPlacementTest : FileEditorManagerTestBase() {
     assertThat(singleChecks).isZero()
     assertThat(batchFiles.map { it.name }).containsExactlyInAnyOrder("2.txt", "3.txt")
     assertOpenFiles("1.txt", "2.txt", "3.txt")
+  }
+
+  @Test
+  fun testSettingsChangePushesTheTabPresentation(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+    val file = openSourceFile("1.txt")
+    val window = currentWindow()
+    val composite = assertThatNotNull(window.getComposite(project, file))
+    val tab = assertThatNotNull(window.findTabByComposite(composite))
+    val expected = manager.computeTabPresentation(composite).title
+    tab.setText("stale")
+
+    window.owner.uiSettingsChanged(UISettings.getInstance())
+
+    val deadline = System.nanoTime() + 5.seconds.inWholeNanoseconds
+    while (tab.text != expected && System.nanoTime() < deadline) {
+      delay(10.milliseconds)
+    }
+    assertThat(tab.text).describedAs("the tab text after a settings change").isEqualTo(expected)
   }
 
   private fun releaseCloseClickOnTab(window: EditorWindow, file: VirtualFile, modifiers: Int) {

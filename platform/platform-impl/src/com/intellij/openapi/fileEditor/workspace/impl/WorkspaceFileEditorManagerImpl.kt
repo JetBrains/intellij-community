@@ -136,12 +136,7 @@ internal class WorkspaceFileEditorManagerImpl(
 
   /** Applies [value] to each tab of [composite]. */
   internal fun applyTabPresentation(composite: EditorComposite, value: EditorTabPresentation) {
-    val tab = windowOf(composite)?.findTabByComposite(composite) ?: return
-    tab.setText(value.title)
-    tab.setIcon(value.icon)
-    tab.setTooltipText(value.tooltip)
-    tab.setTabColor(value.backgroundColor)
-    tab.setDefaultForegroundAndAttributes(value.foregroundColor, value.textAttributes)
+    applyTabPresentation(windows = listOfNotNull(windowOf(composite)), composite = composite, value = value)
   }
 
   override val selectedComposite: EditorComposite?

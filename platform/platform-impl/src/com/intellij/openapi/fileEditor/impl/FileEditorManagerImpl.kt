@@ -103,6 +103,7 @@ import com.intellij.openapi.fileEditor.workspace.impl.EditorTabUiListener
 import com.intellij.openapi.fileEditor.workspace.impl.LoadedEditorState
 import com.intellij.openapi.fileEditor.workspace.impl.ProjectEditorTree
 import com.intellij.openapi.fileEditor.workspace.impl.SelectionHistory
+import com.intellij.openapi.fileEditor.workspace.impl.refreshTabPresentation
 import com.intellij.openapi.fileEditor.workspace.inputEventTabPlace
 import com.intellij.openapi.fileTypes.FileTypeEvent
 import com.intellij.openapi.fileTypes.FileTypeListener
@@ -376,10 +377,8 @@ open class FileEditorManagerImpl(
         }
       }
 
+      pushTabPresentation(openedComposites.filter { it.file == file }.toList())
       for (splitters in allSplitters) {
-        splitters.updateFileIcon(file)
-        splitters.updateFileColor(file = file)
-        splitters.updateFileBackgroundColor(file)
         // https://youtrack.jetbrains.com/issue/IJPL-157805/Diff-the-window-title-doesnt-update-the-filename-on-selecting-navigating-to-another-file
         if (splitters !== mainSplitters) {
           splitters.updateFrameTitle()
@@ -393,10 +392,12 @@ open class FileEditorManagerImpl(
   }
 
   private val fileTitleUpdateChannel: MergingUpdateChannel<VirtualFile?> = MergingUpdateChannel(delay = 50.milliseconds) { toUpdate ->
-    val allSplitters = getAllSplitters()
     val clientFileEditorManagers = allClientFileEditorManagers
     for (file in toUpdate) {
-      updateFileNames(allSplitters = allSplitters, file = file)
+      // the composites with the same file name too, as the name can change the unique tab title
+      pushTabPresentation(openedComposites.filter { composite ->
+        file == null || composite.file == file || composite.file.nameSequence.contentEquals(file.nameSequence)
+      }.toList())
 
       for (clientManager in clientFileEditorManagers) {
         clientManager.updateFilePresentation(file)
@@ -803,9 +804,7 @@ open class FileEditorManagerImpl(
         composite.addEditor(editor = editor, provider = provider)
       }
 
-      for (splitters in getAllSplitters()) {
-        splitters.updateFileBackgroundColorAsync(composite.file)
-      }
+      queueUpdateFile(composite.file)
     }
   }
 
@@ -886,21 +885,15 @@ open class FileEditorManagerImpl(
       return
     }
 
-    for (splitters in getAllSplitters()) {
-      splitters.scheduleUpdateFileColor(file)
-    }
+    queueUpdateFile(file)
   }
 
   private fun updateFileBackgroundColor(file: VirtualFile) {
-    for (each in getAllSplitters()) {
-      each.updateFileBackgroundColorAsync(file)
-    }
+    queueUpdateFile(file)
   }
 
   private fun updateFileIcon(file: VirtualFile) {
-    for (splitters in getAllSplitters()) {
-      splitters.scheduleUpdateFileIcon(file)
-    }
+    queueUpdateFile(file)
   }
 
   /**
@@ -2637,10 +2630,14 @@ open class FileEditorManagerImpl(
       return
     }
 
-    for (splitters in getAllSplitters()) {
-      for (file in splitters.windows().flatMap { it.composites() }.map { it.file }.distinct()) {
-        splitters.scheduleUpdateFileIcon(file)
-      }
+    for (file in openedComposites.map { it.file }.distinct()) {
+      queueUpdateFile(file)
+    }
+  }
+
+  private suspend fun pushTabPresentation(composites: Collection<EditorComposite>) {
+    for (composite in composites) {
+      refreshTabPresentation(composite)
     }
   }
 
@@ -3164,29 +3161,6 @@ private fun Job.waitBlockingAndPumpEdt() {
   }
   finally {
     cleanup()
-  }
-}
-
-private suspend fun updateFileNames(allSplitters: Set<EditorsSplitters>, file: VirtualFile?) {
-  for (splitters in allSplitters) {
-    for (window in splitters.windows()) {
-      val composites = withContext(Dispatchers.EDT) { window.composites() }
-      for (composite in composites) {
-        // update names for other files with the same name, as it might affect UniqueNameEditorTabTitleProvider
-        if (file != null && composite.file != file && !composite.file.nameSequence.contentEquals(file.nameSequence)) {
-          continue
-        }
-
-        val title = EditorTabPresentationUtil.getEditorTabTitleAsync(splitters.manager.project, composite.file)
-        withContext(Dispatchers.EDT) {
-          val tab = window.findTabByComposite(composite) ?: return@withContext
-          tab.setText(title)
-          tab.setTooltipText(if (UISettings.getInstance().showTabsTooltips) splitters.manager.getFileTooltipText(composite.file,
-                                                                                                                 composite)
-                             else null)
-        }
-      }
-    }
   }
 }
 

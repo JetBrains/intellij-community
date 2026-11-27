@@ -59,6 +59,7 @@ import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
 import com.intellij.openapi.fileEditor.workspace.compositeScopeFor
 import com.intellij.openapi.fileEditor.workspace.impl.EditorTabUiListener
 import com.intellij.openapi.fileEditor.workspace.impl.WorkspaceFileEditorManagerImpl
+import com.intellij.openapi.fileEditor.workspace.impl.refreshTabPresentation
 import com.intellij.openapi.keymap.Keymap
 import com.intellij.openapi.keymap.KeymapManagerListener
 import com.intellij.openapi.keymap.KeymapUtil
@@ -384,12 +385,6 @@ open class EditorsSplitters internal constructor(
   @JvmField
   internal var insideChange: Int = 0
 
-  private val iconUpdateChannel: MergingUpdateChannel<VirtualFile> = MergingUpdateChannel(delay = 10.milliseconds) { toUpdate ->
-    for (file in toUpdate) {
-      updateFileIcon(file)
-    }
-  }
-
   internal val currentFile: VirtualFile?
     get() = currentCompositeFlow.value?.file
 
@@ -651,10 +646,6 @@ open class EditorsSplitters internal constructor(
       rebuildEmptyStateComponent()
     }
     enableEditorActivationOnEscape()
-
-    coroutineScope.launch(CoroutineName("EditorSplitters file icon update")) {
-      iconUpdateChannel.start()
-    }
 
     @Suppress("OPT_IN_USAGE")
     currentCompositeFlow = _currentWindowFlow
@@ -1142,50 +1133,15 @@ open class EditorsSplitters internal constructor(
     return if (editors.isEmpty()) FileEditor.EMPTY_ARRAY else editors.toTypedArray()
   }
 
-  internal fun scheduleUpdateFileIcon(file: VirtualFile) {
-    iconUpdateChannel.queue(file)
-  }
-
-  internal suspend fun updateFileIcon(file: VirtualFile) {
-    val icon = readAction {
-      IconUtil.computeFileIcon(file = file, flags = Iconable.ICON_FLAG_READ_STATUS, project = manager.project)
-    }
-    withContext(Dispatchers.EDT) {
-      val uiSettings = UISettings.getInstance()
-      for (window in windows) {
-        val (composite, tab) = window.findCompositeAndTab(manager.project, file) ?: continue
-        tab.setIcon(decorateFileIcon(composite = composite, baseIcon = icon, uiSettings = uiSettings))
-      }
-    }
-  }
-
+  /** Pushes the presentation of each composite of [file] in this splitters. */
   internal fun scheduleUpdateFileColor(file: VirtualFile) {
-    coroutineScope.launch {
-      updateFileColor(file)
-    }
-  }
-
-  internal suspend fun updateFileColor(file: VirtualFile) {
-    if (windows.isEmpty()) {
-      return
-    }
-
-    val (fileColor, foregroundFileColor) = readAction {
-      manager.getFileColor(file) to getForegroundColorForFile(manager.project, file)
-    }
-
-    val colorScheme = serviceAsync<EditorColorsManager>().schemeForCurrentUITheme
-    val attributes = if (manager.isProblem(file)) colorScheme.getAttributes(CodeInsightColors.ERRORS_ATTRIBUTES) else null
-    withContext(Dispatchers.EDT) {
-      for ((composite, tab) in windows().mapNotNull { it.findCompositeAndTab(manager.project, file) }) {
-        applyTabColor(
-          composite = composite,
-          attributes = attributes,
-          tab = tab,
-          fileColor = fileColor,
-          colorScheme = colorScheme,
-          foregroundFileColor = foregroundFileColor,
-        )
+    for (window in windows) {
+      for (composite in window.composites()) {
+        if (composite.file == file) {
+          coroutineScope.launch(ModalityState.any().asContextElement()) {
+            refreshTabPresentation(composite)
+          }
+        }
       }
     }
   }
@@ -1244,24 +1200,6 @@ open class EditorsSplitters internal constructor(
 
   internal val isInsideChange: Boolean
     get() = insideChange > 0
-
-  internal fun updateFileBackgroundColorAsync(file: VirtualFile) {
-    coroutineScope.launch(ModalityState.any().asContextElement()) {
-      updateFileBackgroundColor(file)
-    }
-  }
-
-  internal suspend fun updateFileBackgroundColor(file: VirtualFile) {
-    val color = readAction {
-      EditorTabPresentationUtil.getEditorTabBackgroundColor(manager.project, file)
-    }
-
-    withContext(Dispatchers.EDT) {
-      for (window in windows) {
-        window.findTabByFile(manager.project, file)?.setTabColor(color)
-      }
-    }
-  }
 
   @get:Internal
   val splitCount: Int
@@ -1409,14 +1347,15 @@ open class EditorsSplitters internal constructor(
     for (window in windows) {
       window.updateTabsVisibility(uiSettings)
     }
-    if (!manager.project.isOpen) {
-      return
-    }
-
-    for (file in openFileList) {
-      updateFileBackgroundColorAsync(file)
-      scheduleUpdateFileIcon(file)
-      scheduleUpdateFileColor(file)
+    for (window in windows) {
+      for (composite in window.composites()) {
+        if (!composite.project.isOpen) {
+          continue
+        }
+        coroutineScope.launch(ModalityState.any().asContextElement()) {
+          refreshTabPresentation(composite)
+        }
+      }
     }
   }
 
@@ -2490,25 +2429,6 @@ internal fun decorateFileIcon(composite: EditorComposite, baseIcon: Icon, uiSett
     result.setIcon(modifiedIcon, 1, 0, 0)
   }
   return JBUIScale.scaleIcon(result)
-}
-
-private fun applyTabColor(
-  composite: EditorComposite,
-  attributes: TextAttributes?,
-  tab: TabInfo,
-  fileColor: Color,
-  colorScheme: EditorColorsScheme,
-  foregroundFileColor: ColorKey?,
-) {
-  tab.setDefaultForegroundAndAttributes(
-    foregroundColor = fileColor,
-    attributes = computeTabTextAttributes(
-      composite = composite,
-      attributes = attributes,
-      colorScheme = colorScheme,
-      foregroundFileColor = foregroundFileColor,
-    ),
-  )
 }
 
 /** The text attributes of the tab of [composite]: the problem mark in [attributes], the preview italic, and the file color. */

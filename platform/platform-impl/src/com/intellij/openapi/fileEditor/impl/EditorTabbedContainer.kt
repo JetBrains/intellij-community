@@ -51,6 +51,7 @@ import com.intellij.openapi.fileEditor.history.IdeDocumentHistory
 import com.intellij.openapi.fileEditor.impl.tabActions.CloseTab
 import com.intellij.openapi.fileEditor.workspace.EditorClosePurpose
 import com.intellij.openapi.fileEditor.workspace.impl.EditorTabKeyImpl
+import com.intellij.openapi.fileEditor.workspace.impl.refreshTabPresentation
 import com.intellij.openapi.options.advanced.AdvancedSettings
 import com.intellij.openapi.util.ActionCallback
 import com.intellij.openapi.util.Disposer
@@ -300,18 +301,8 @@ class EditorTabbedContainer internal constructor(
       tab.setTabPaneActions(it)
     }
 
-    coroutineScope.launch {
-      val title = EditorTabPresentationUtil.getCustomEditorTabTitleAsync(window.manager.project, file) ?: return@launch
-      withContext(Dispatchers.EDT) {
-        tab.setText(title)
-      }
-    }
-    val project = window.manager.project
-    coroutineScope.launch {
-      val color = readAction { EditorTabPresentationUtil.getEditorTabBackgroundColor(project, file) }
-      withContext(Dispatchers.EDT + ModalityState.any().asContextElement()) {
-        tab.setTabColor(color)
-      }
+    coroutineScope.launch(ModalityState.any().asContextElement()) {
+      refreshTabPresentation(composite)
     }
 
     tab.setDragOutDelegate(dragOutDelegate)
