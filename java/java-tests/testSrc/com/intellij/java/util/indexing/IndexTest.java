@@ -10,8 +10,9 @@ import com.intellij.java.index.StringIndex;
 import com.intellij.lang.LanguageParserDefinitions;
 import com.intellij.lang.ParserDefinition;
 import com.intellij.lang.java.JavaLanguage;
+import com.intellij.openapi.application.PathManager;
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.application.WriteAction;
-import com.intellij.openapi.application.impl.TestOnlyThreading;
 import com.intellij.openapi.command.WriteCommandAction;
 import com.intellij.openapi.command.impl.UndoManagerImpl;
 import com.intellij.openapi.command.undo.UndoManager;
@@ -56,6 +57,7 @@ import com.intellij.psi.JavaPsiFacade;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiDocumentManager;
 import com.intellij.psi.PsiElement;
+import com.intellij.psi.PsiElementFactory;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiIdentifier;
 import com.intellij.psi.PsiJavaFile;
@@ -63,6 +65,8 @@ import com.intellij.psi.PsiManager;
 import com.intellij.psi.PsiMethod;
 import com.intellij.psi.PsiPlainTextFile;
 import com.intellij.psi.codeStyle.CodeStyleManager;
+import com.intellij.psi.impl.PsiDocumentManagerEx;
+import com.intellij.psi.impl.PsiManagerEx;
 import com.intellij.psi.impl.cache.impl.id.IdIndex;
 import com.intellij.psi.impl.cache.impl.id.IdIndexEntry;
 import com.intellij.psi.impl.java.JavaFunctionalExpressionIndex;
@@ -92,21 +96,21 @@ import com.intellij.psi.util.CachedValueProvider;
 import com.intellij.psi.util.CachedValuesManager;
 import com.intellij.psi.util.PsiModificationTracker;
 import com.intellij.testFramework.DumbModeTestUtils;
+import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.IdeaTestUtil;
 import com.intellij.testFramework.IndexingTestUtil;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.PsiTestUtil;
 import com.intellij.testFramework.SkipSlowTestLocally;
-import com.intellij.testFramework.TestApplicationManager;
-import com.intellij.testFramework.UsefulTestCase;
 import com.intellij.testFramework.VfsTestUtil;
 import com.intellij.testFramework.builders.JavaModuleFixtureBuilder;
-import com.intellij.testFramework.fixtures.JavaCodeInsightFixtureTestCase;
+import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.CommonProcessors;
 import com.intellij.util.FileContentUtilCore;
 import com.intellij.util.IncorrectOperationException;
 import com.intellij.util.Processor;
-import com.intellij.util.ThrowableRunnable;
 import com.intellij.util.indexing.DumbModeAccessType;
 import com.intellij.util.indexing.FileBasedIndex;
 import com.intellij.util.indexing.FileBasedIndexImpl;
@@ -136,15 +140,18 @@ import com.intellij.util.ref.GCUtil;
 import com.intellij.util.ref.GCWatcher;
 import com.intellij.workspaceModel.ide.impl.WorkspaceEntityLifecycleSupporterUtils;
 import com.siyeh.ig.JavaOverridingMethodUtil;
-import kotlin.Unit;
 import org.intellij.lang.annotations.Language;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.plugins.groovy.GroovyFileType;
 import org.jetbrains.plugins.groovy.GroovyLanguage;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -154,32 +161,95 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import static com.intellij.testFramework.JavaCodeInsightFixtureKt.javaProjectBuilderCodeInsightFixture;
 import static com.intellij.testFramework.TestLoggerKt.assertNoErrorLogged;
-import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 @SkipSlowTestLocally
-public class IndexTest extends JavaCodeInsightFixtureTestCase {
-  @Override
-  protected void tuneFixture(JavaModuleFixtureBuilder moduleBuilder) throws Exception {
-    if (getName().equals("test_indexed_state_for_file_without_content_requiring_indices")) {
-      // should add file to test dire as soon as possible
-      String otherRoot = myFixture.getTempDirPath() + "/otherRoot";
-      assertTrue(new File(otherRoot).mkdirs());
+@TestApplication
+public class IndexTest {
+  private final String testName;
+  private final TestFixture<JavaCodeInsightTestFixture> codeInsightFixture;
 
-      File exe = new File(otherRoot, "intellij.exe");
-      assertTrue(exe.createNewFile());
-      FileUtil.writeToFile(exe, new byte[]{1, 2, 3, 22});// convince IDEA it's binary
-      // detect the file type before the scanning
-      TestApplicationManager.getInstance();
-      VirtualFile exeFile = VfsUtil.findFileByIoFile(exe, true);
-      assertNotNull(exeFile);
-      exeFile.getFileType();
-      moduleBuilder.addSourceContentRoot(otherRoot);
-    }
+  IndexTest(TestInfo testInfo) {
+    String methodName = testInfo.getTestMethod().orElseThrow().getName();
+    testName = PlatformTestUtil.getTestName(methodName, false);
+    codeInsightFixture = javaProjectBuilderCodeInsightFixture(PathManager.getHomePath(), (projectBuilder, fixture) -> {
+      JavaModuleFixtureBuilder<?> moduleBuilder = projectBuilder.addModule(JavaModuleFixtureBuilder.class);
+      moduleBuilder.addSourceContentRoot(fixture.getTempDirPath());
+      if (methodName.equals("test_indexed_state_for_file_without_content_requiring_indices")) {
+        // should add file to test dire as soon as possible
+        String otherRoot = fixture.getTempDirPath() + "/otherRoot";
+        assertTrue(new File(otherRoot).mkdirs());
+
+        File exe = new File(otherRoot, "intellij.exe");
+        try {
+          assertTrue(exe.createNewFile());
+          FileUtil.writeToFile(exe, new byte[]{1, 2, 3, 22});// convince IDEA it's binary
+        }
+        catch (IOException e) {
+          throw new UncheckedIOException(e);
+        }
+        // detect the file type before the scanning
+        VirtualFile exeFile = VfsUtil.findFileByIoFile(exe, true);
+        assertNotNull(exeFile);
+        exeFile.getFileType();
+        moduleBuilder.addSourceContentRoot(otherRoot);
+      }
+    });
   }
 
+  @BeforeEach
+  void setUp() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+    IdeaTestUtil.setProjectLanguageLevel(myFixture.getProject(), LanguageLevel.JDK_1_6);
+    ((PsiDocumentManagerEx)PsiDocumentManager.getInstance(myFixture.getProject())).disableBackgroundCommit(myFixture.getTestRootDisposable());
+  }
+
+  private Project getProject() {
+    return codeInsightFixture.get().getProject();
+  }
+
+  private PsiManagerEx getPsiManager() {
+    return PsiManagerEx.getInstanceEx(getProject());
+  }
+
+  private PsiElementFactory getElementFactory() {
+    return JavaPsiFacade.getElementFactory(getProject());
+  }
+
+  private Module getModule() {
+    return codeInsightFixture.get().getModule();
+  }
+
+  private static VirtualFile virtualFileOf(PsiElement element) {
+    return ReadAction.computeBlocking(() -> element.getContainingFile().getVirtualFile());
+  }
+
+  private static Document getDocument(VirtualFile file) {
+    return ReadAction.computeBlocking(() -> FileDocumentManager.getInstance().getDocument(file));
+  }
+
+  private long indexStamp(ID<?, ?> indexId) {
+    return ReadAction.computeBlocking(() -> FileBasedIndex.getInstance().getIndexModificationStamp(indexId, getProject()));
+  }
+
+  private long classShortNamesStubIndexStamp() {
+    return ReadAction.computeBlocking(
+      () -> ((StubIndexImpl)StubIndex.getInstance()).getIndexModificationStamp(JavaStubIndexKeys.CLASS_SHORT_NAMES, getProject()));
+  }
+
+  @Test
   public void testUpdate() throws StorageException, IOException {
-    StringIndex index = createIndex(getTestName(false), new EnumeratorStringDescriptor(), false);
+    StringIndex index = createIndex(testName, new EnumeratorStringDescriptor(), false);
 
     try {
       // build index
@@ -225,8 +295,9 @@ public class IndexTest extends JavaCodeInsightFixtureTestCase {
     }
   }
 
+  @Test
   public void testUpdateWithCustomEqualityPolicy() throws IOException, StorageException {
-    StringIndex index = createIndex(getTestName(false), new CaseInsensitiveEnumeratorStringDescriptor(), false);
+    StringIndex index = createIndex(testName, new CaseInsensitiveEnumeratorStringDescriptor(), false);
     try {
       index.update("a.java", "x");
       assertDataEquals(index.getFilesByWord("x"), "a.java");
@@ -250,42 +321,46 @@ public class IndexTest extends JavaCodeInsightFixtureTestCase {
     return new StringIndex(testName, indexStorage, metaIndexFile, !readOnly);
   }
 
+  @SafeVarargs
   private static <T> void assertDataEquals(List<T> actual, T... expected) {
-    assertSameElements(actual, expected);
+    assertThat(actual).containsExactlyInAnyOrder(expected);
   }
 
+  @Test
   public void testCollectedPsiWithChangedDocument() {
-    VirtualFile vFile = myFixture.addClass("class Foo {}").getContainingFile().getVirtualFile();
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+    VirtualFile vFile = virtualFileOf(myFixture.addClass("class Foo {}"));
 
     assertNotNull(findClass("Foo"));
-    PsiFile psiFile = getPsiManager().findFile(vFile);
+    PsiFile psiFile = ReadAction.computeBlocking(() -> getPsiManager().findFile(vFile));
     assertNotNull(psiFile);
 
-    Document document = FileDocumentManager.getInstance().getDocument(vFile);
+    Document document = getDocument(vFile);
     WriteCommandAction.runWriteCommandAction(getProject(), () -> document.deleteString(0, document.getTextLength()));
     assertNotNull(findClass("Foo"));
 
     PsiClass foo = findClass("Foo");
     assertNotNull(foo);
-    assertTrue(foo.isValid());
-    assertEquals("class Foo {}", foo.getText());
-    //noinspection ConstantValue
-    assertTrue(foo.isValid());
+    assertTrue(ReadAction.computeBlocking(() -> foo.isValid()));
+    assertEquals("class Foo {}", ReadAction.computeBlocking(() -> foo.getText()));
+    assertTrue(ReadAction.computeBlocking(() -> foo.isValid()));
 
-    PsiDocumentManager.getInstance(getProject()).commitAllDocuments();
+    EdtTestUtil.runInEdtAndWait(() -> PsiDocumentManager.getInstance(getProject()).commitAllDocuments());
     assertNull(findClass("Foo"));
   }
 
+  @Test
   public void testCollectedPsiWithDocumentChangedCommittedAndChangedAgain() {
-    VirtualFile vFile = myFixture.addClass("class Foo {}").getContainingFile().getVirtualFile();
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+    VirtualFile vFile = virtualFileOf(myFixture.addClass("class Foo {}"));
 
     assertNotNull(findClass("Foo"));
-    PsiFile psiFile = getPsiManager().findFile(vFile);
+    PsiFile psiFile = ReadAction.computeBlocking(() -> getPsiManager().findFile(vFile));
     assertNotNull(psiFile);
 
-    Document document = FileDocumentManager.getInstance().getDocument(vFile);
+    Document document = getDocument(vFile);
     WriteCommandAction.runWriteCommandAction(getProject(), () -> document.deleteString(0, document.getTextLength()));
-    PsiDocumentManager.getInstance(getProject()).commitAllDocuments();
+    EdtTestUtil.runInEdtAndWait(() -> PsiDocumentManager.getInstance(getProject()).commitAllDocuments());
     WriteCommandAction.runWriteCommandAction(getProject(), () -> document.insertString(0, " "));
 
     PsiClass foo = findClass("Foo");
@@ -293,107 +368,118 @@ public class IndexTest extends JavaCodeInsightFixtureTestCase {
   }
 
   private PsiClass findClass(String name) {
-    return JavaPsiFacade.getInstance(getProject()).findClass(name, GlobalSearchScope.allScope(getProject()));
+    return ReadAction.computeBlocking(() -> JavaPsiFacade.getInstance(getProject()).findClass(name, GlobalSearchScope.allScope(getProject())));
   }
 
+  @Test
   public void testSavedUncommittedDocument() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     VirtualFile vFile = myFixture.addFileToProject("Foo.java", "").getVirtualFile();
 
     assertNull(findClass("Foo"));
-    PsiFile psiFile = getPsiManager().findFile(vFile);
+    PsiFile psiFile = ReadAction.computeBlocking(() -> getPsiManager().findFile(vFile));
     assertNotNull(psiFile);
 
     long count = getPsiManager().getModificationTracker().getModificationCount();
 
-    Document document = FileDocumentManager.getInstance().getDocument(vFile);
+    Document document = getDocument(vFile);
     WriteCommandAction.runWriteCommandAction(getProject(), () -> document.insertString(0, "class Foo {}"));
-    FileDocumentManager.getInstance().saveDocument(document);
+    EdtTestUtil.runInEdtAndWait(() -> FileDocumentManager.getInstance().saveDocument(document));
 
     assertEquals(count, getPsiManager().getModificationTracker().getModificationCount());
     assertNull(findClass("Foo"));
 
-    PsiDocumentManager.getInstance(getProject()).commitAllDocuments();
+    EdtTestUtil.runInEdtAndWait(() -> PsiDocumentManager.getInstance(getProject()).commitAllDocuments());
     assertNotNull(findClass("Foo"));
-    assertNotNull(findClass("Foo").getText());
+    assertNotNull(ReadAction.computeBlocking(() -> findClass("Foo").getText()));
     // if Foo exists now, mod count should be different
     assertTrue(count != getPsiManager().getModificationTracker().getModificationCount());
   }
 
+  @Test
   public void testPersistentChangeAffectsDocument() throws IOException {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     PsiFile psiFile = myFixture.addFileToProject("Foo.java", "class Foo {}");
     VirtualFile vFile = psiFile.getVirtualFile();
 
-    long stamp = FileBasedIndex.getInstance().getIndexModificationStamp(StubUpdatingIndex.INDEX_ID, getProject());
+    long stamp = indexStamp(StubUpdatingIndex.INDEX_ID);
 
     WriteCommandAction.runWriteCommandAction(getProject(),
                                              (Computable<PsiElement>)() -> CodeStyleManager.getInstance(getProject()).reformat(psiFile));
 
-    PostprocessReformattingAspect.getInstance(getProject()).doPostponedFormatting();
+    EdtTestUtil.runInEdtAndWait(() -> PostprocessReformattingAspect.getInstance(getProject()).doPostponedFormatting());
     WriteCommandAction.runWriteCommandAction(getProject(), () -> PsiManager.getInstance(getProject()).reloadFromDisk(psiFile));
 
-    assertEquals(stamp, FileBasedIndex.getInstance().getIndexModificationStamp(StubUpdatingIndex.INDEX_ID,
-                                                                               getProject()));
+    assertEquals(stamp, indexStamp(StubUpdatingIndex.INDEX_ID));
 
-    FileContentUtilCore.reparseFiles(Collections.singletonList(vFile));
+    EdtTestUtil.runInEdtAndWait(() -> FileContentUtilCore.reparseFiles(Collections.singletonList(vFile)));
 
-    FileViewProvider provider = PsiManager.getInstance(getProject()).findViewProvider(vFile);
-    StubTree stubTree = ((PsiFileImpl)provider.getPsi(provider.getBaseLanguage())).getGreenStubTree();
+    StubTree stubTree = ReadAction.computeBlocking(() -> {
+      FileViewProvider provider = PsiManager.getInstance(getProject()).findViewProvider(vFile);
+      return ((PsiFileImpl)provider.getPsi(provider.getBaseLanguage())).getGreenStubTree();
+    });
 
-    WriteAction.run(() -> VfsUtil.saveText(vFile, "class Bar {}"));
+    WriteAction.runAndWait(() -> VfsUtil.saveText(vFile, "class Bar {}"));
 
     assertNotNull(findClass("Foo"));
   }
 
+  @Test
   public void testPersistentChangeAffectsUnsavedDocument() throws IOException {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     PsiFile psiFile = myFixture.addFileToProject("Foo.java", "class Foo {}");
     VirtualFile vFile = psiFile.getVirtualFile();
 
-    Document document = FileDocumentManager.getInstance().getDocument(vFile);
+    Document document = getDocument(vFile);
     WriteCommandAction.runWriteCommandAction(getProject(), () -> document.insertString(0, "class f {}"));
     WriteCommandAction.runWriteCommandAction(getProject(), () -> PsiManager.getInstance(getProject()).reloadFromDisk(psiFile));
     assertNotNull(findClass("Foo"));
-    WriteAction.run(() -> VfsUtil.saveText(vFile, "class x {}"));
+    WriteAction.runAndWait(() -> VfsUtil.saveText(vFile, "class x {}"));
     WriteCommandAction.runWriteCommandAction(getProject(), () -> document.insertString(0, "class a {}"));
     GCUtil.tryGcSoftlyReachableObjects();
     assertNotNull(findClass("Foo"));
   }
 
+  @Test
   public void testSkipUnknownFileTypes() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     VirtualFile vFile = myFixture.addFileToProject("Foo.test", "Foo").getVirtualFile();
     assertEquals(PlainTextFileType.INSTANCE, vFile.getFileType());
     PsiSearchHelper helper = PsiSearchHelper.getInstance(getProject());
-    assertOneElement(helper.findFilesWithPlainTextWords("Foo"));
+    assertThat(ReadAction.computeBlocking(() -> helper.findFilesWithPlainTextWords("Foo"))).hasSize(1);
 
-    Document document = FileDocumentManager.getInstance().getDocument(vFile);
+    Document document = getDocument(vFile);
     //todo should file type be changed silently without events?
     //assertEquals(UnknownFileType.INSTANCE, vFile.getFileType());
 
-    PsiFile file = PsiDocumentManager.getInstance(getProject()).getPsiFile(document);
-    assertInstanceOf(file, PsiPlainTextFile.class);
-    assertEquals("Foo", file.getText());
+    PsiFile file = ReadAction.computeBlocking(() -> PsiDocumentManager.getInstance(getProject()).getPsiFile(document));
+    assertInstanceOf(PsiPlainTextFile.class, file);
+    assertEquals("Foo", ReadAction.computeBlocking(() -> file.getText()));
 
-    assertOneElement(helper.findFilesWithPlainTextWords("Foo"));
+    assertThat(ReadAction.computeBlocking(() -> helper.findFilesWithPlainTextWords("Foo"))).hasSize(1);
 
     WriteCommandAction.runWriteCommandAction(getProject(), () -> {
       document.insertString(0, " ");
       assertEquals("Foo", file.getText());
-      assertOneElement(helper.findFilesWithPlainTextWords("Foo"));
+      assertThat(helper.findFilesWithPlainTextWords("Foo")).hasSize(1);
 
       FileDocumentManager.getInstance().saveDocument(document);
       assertEquals("Foo", file.getText());
-      assertOneElement(helper.findFilesWithPlainTextWords("Foo"));
+      assertThat(helper.findFilesWithPlainTextWords("Foo")).hasSize(1);
 
       PsiDocumentManager.getInstance(getProject()).commitAllDocuments();
       assertEquals(" Foo", file.getText());
-      assertOneElement(helper.findFilesWithPlainTextWords("Foo"));
+      assertThat(helper.findFilesWithPlainTextWords("Foo")).hasSize(1);
     });
   }
 
+  @Test
   public void testUndoToFileContentForUnsavedCommittedDocument() {
-    VirtualFile vFile = myFixture.addClass("class Foo {}").getContainingFile().getVirtualFile();
-    ((VirtualFileSystemEntry)vFile).setModificationStamp(0);// as unchanged file
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+    VirtualFile vFile = virtualFileOf(myFixture.addClass("class Foo {}"));
+    EdtTestUtil.runInEdtAndWait(() -> ((VirtualFileSystemEntry)vFile).setModificationStamp(0));// as unchanged file
 
-    Document document = FileDocumentManager.getInstance().getDocument(vFile);
+    Document document = getDocument(vFile);
     assertNotNull(document);
     assertEquals(0, document.getModificationStamp());
     assertNotNull(findClass("Foo"));
@@ -405,7 +491,7 @@ public class IndexTest extends JavaCodeInsightFixtureTestCase {
     });
 
     UndoManager undoManager = UndoManager.getInstance(getProject());
-    FileEditor selectedEditor = FileEditorManager.getInstance(getProject()).openFile(vFile, false)[0];
+    FileEditor selectedEditor = EdtTestUtil.runInEdtAndGet(() -> FileEditorManager.getInstance(getProject()).openFile(vFile, false)[0]);
     ((UndoManagerImpl)undoManager).setOverriddenEditorProvider(new CurrentEditorProvider() {
       @Override
       public FileEditor getCurrentEditor(@Nullable Project project) {
@@ -413,14 +499,18 @@ public class IndexTest extends JavaCodeInsightFixtureTestCase {
       }
     });
 
-    assertTrue(undoManager.isUndoAvailable(selectedEditor));
-    FileDocumentManager.getInstance().saveDocument(document);
-    undoManager.undo(selectedEditor);
+    assertTrue(EdtTestUtil.runInEdtAndGet(() -> undoManager.isUndoAvailable(selectedEditor)));
+    EdtTestUtil.runInEdtAndWait(() -> {
+      FileDocumentManager.getInstance().saveDocument(document);
+      undoManager.undo(selectedEditor);
+    });
 
     assertNotNull(findClass("Foo"));
   }
 
+  @Test
   public void test_rename_unsaved_file() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     PsiFile psiFile = myFixture.addFileToProject("Foo.java", "class Foo {}");
     GlobalSearchScope scope = GlobalSearchScope.allScope(getProject());
 
@@ -432,18 +522,20 @@ public class IndexTest extends JavaCodeInsightFixtureTestCase {
 
     GCUtil.tryGcSoftlyReachableObjects();
 
-    assertNotNull(JavaPsiFacade.getInstance(getProject()).findClass("Foo", scope));
+    assertNotNull(ReadAction.computeBlocking(() -> JavaPsiFacade.getInstance(getProject()).findClass("Foo", scope)));
 
-    assertNull(getPsiManager().getFileManagerEx().getCachedDirectory(psiFile.getVirtualFile().getParent()));
+    assertNull(ReadAction.computeBlocking(() -> getPsiManager().getFileManagerEx().getCachedDirectory(psiFile.getVirtualFile().getParent())));
     WriteCommandAction.runWriteCommandAction(getProject(), () -> {
       assertEquals(psiFile.setName("Foo1.java"), psiFile);
     });
 
     assertTrue(FileDocumentManager.getInstance().getUnsavedDocuments().length > 0);
-    assertNotNull(JavaPsiFacade.getInstance(getProject()).findClass("Foo", scope));
+    assertNotNull(ReadAction.computeBlocking(() -> JavaPsiFacade.getInstance(getProject()).findClass("Foo", scope)));
   }
 
+  @Test
   public void test_rename_dir_with_unsaved_file() throws IOException {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     PsiFile psiFile = myFixture.addFileToProject("foo/Foo.java", "package pkg; class Foo {}");
     GlobalSearchScope scope = GlobalSearchScope.allScope(getProject());
 
@@ -454,17 +546,19 @@ public class IndexTest extends JavaCodeInsightFixtureTestCase {
 
     GCUtil.tryGcSoftlyReachableObjects();
 
-    assertNotNull(JavaPsiFacade.getInstance(getProject()).findClass("pkg.Foo", scope));
+    assertNotNull(ReadAction.computeBlocking(() -> JavaPsiFacade.getInstance(getProject()).findClass("pkg.Foo", scope)));
 
     VirtualFile dir = psiFile.getVirtualFile().getParent();
-    assertNull(getPsiManager().getFileManagerEx().getCachedDirectory(dir));
-    WriteAction.run(() -> dir.rename(this, "bar"));
+    assertNull(ReadAction.computeBlocking(() -> getPsiManager().getFileManagerEx().getCachedDirectory(dir)));
+    WriteAction.runAndWait(() -> dir.rename(this, "bar"));
 
     assertTrue(FileDocumentManager.getInstance().getUnsavedDocuments().length > 0);
-    assertNotNull(JavaPsiFacade.getInstance(getProject()).findClass("pkg.Foo", scope));
+    assertNotNull(ReadAction.computeBlocking(() -> JavaPsiFacade.getInstance(getProject()).findClass("pkg.Foo", scope)));
   }
 
+  @Test
   public void test_language_level_change() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     PsiFile psiFile = myFixture.addFileToProject("Foo.java", "class Foo {}");
     GlobalSearchScope scope = GlobalSearchScope.allScope(getProject());
 
@@ -473,18 +567,20 @@ public class IndexTest extends JavaCodeInsightFixtureTestCase {
 
     WriteCommandAction.runWriteCommandAction(getProject(),
                                              (Computable<PsiElement>)() -> CodeStyleManager.getInstance(getProject()).reformat(psiFile));
-    assertNotNull(JavaPsiFacade.getInstance(getProject()).findClass("Foo", scope));
+    assertNotNull(ReadAction.computeBlocking(() -> JavaPsiFacade.getInstance(getProject()).findClass("Foo", scope)));
 
-    long stamp = FileBasedIndex.getInstance().getIndexModificationStamp(StubUpdatingIndex.INDEX_ID, getProject());
+    long stamp = indexStamp(StubUpdatingIndex.INDEX_ID);
 
     IdeaTestUtil.setModuleLanguageLevel(myFixture.getModule(), LanguageLevel.JDK_1_3);
 
-    assertNotNull(((PsiJavaFile)psiFile).getImportList().getNode());
+    assertNotNull(ReadAction.computeBlocking(() -> ((PsiJavaFile)psiFile).getImportList().getNode()));
 
-    assertTrue(stamp != FileBasedIndex.getInstance().getIndexModificationStamp(StubUpdatingIndex.INDEX_ID, getProject()));
+    assertTrue(stamp != indexStamp(StubUpdatingIndex.INDEX_ID));
   }
 
+  @Test
   public void test_rename_file_with_indexed_associated_unsaved_document_don_t_lost_its_data() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     LanguageLevel level = LanguageLevel.HIGHEST;
     IdeaTestUtil.setModuleLanguageLevel(myFixture.getModule(), level);
     PsiFile psiFile = myFixture.addFileToProject("Foo.java", "class Foo {}");
@@ -492,29 +588,39 @@ public class IndexTest extends JavaCodeInsightFixtureTestCase {
     VirtualFile file = psiFile.getVirtualFile();
     GlobalSearchScope scope = GlobalSearchScope.allScope(getProject());
 
-    PostprocessReformattingAspect.getInstance(getProject()).doPostponedFormatting();
-    PsiDocumentManager.getInstance(getProject()).commitAllDocuments();
-    FileViewProvider vp1 = PsiManager.getInstance(getProject()).findViewProvider(file);
+    EdtTestUtil.runInEdtAndWait(() -> {
+      PostprocessReformattingAspect.getInstance(getProject()).doPostponedFormatting();
+      PsiDocumentManager.getInstance(getProject()).commitAllDocuments();
+    });
+    FileViewProvider vp1 = ReadAction.computeBlocking(() -> PsiManager.getInstance(getProject()).findViewProvider(file));
     WriteCommandAction.runWriteCommandAction(getProject(), (Computable<PsiElement>)() -> {
       return CodeStyleManager.getInstance(getProject()).reformat(vp1.getPsi(vp1.getBaseLanguage()));
     });
 
-    PostprocessReformattingAspect.getInstance(getProject()).doPostponedFormatting();
-    FileContentUtilCore.reparseFiles(Collections.singletonList(file));
+    EdtTestUtil.runInEdtAndWait(() -> {
+      PostprocessReformattingAspect.getInstance(getProject()).doPostponedFormatting();
+      FileContentUtilCore.reparseFiles(Collections.singletonList(file));
+    });
 
-    FileViewProvider vp2 = PsiManager.getInstance(getProject()).findViewProvider(file);
-    ((PsiFileImpl)vp2.getPsi(vp2.getBaseLanguage())).getGreenStubTree();
+    ReadAction.runBlocking(() -> {
+      FileViewProvider vp2 = PsiManager.getInstance(getProject()).findViewProvider(file);
+      ((PsiFileImpl)vp2.getPsi(vp2.getBaseLanguage())).getGreenStubTree();
+    });
 
-    PostprocessReformattingAspect.getInstance(getProject()).doPostponedFormatting();
-    FileContentUtilCore.reparseFiles(Collections.singletonList(file));
+    EdtTestUtil.runInEdtAndWait(() -> {
+      PostprocessReformattingAspect.getInstance(getProject()).doPostponedFormatting();
+      FileContentUtilCore.reparseFiles(Collections.singletonList(file));
 
-    PostprocessReformattingAspect.getInstance(getProject()).doPostponedFormatting();
+      PostprocessReformattingAspect.getInstance(getProject()).doPostponedFormatting();
+    });
     IdeaTestUtil.setModuleLanguageLevel(myFixture.getModule(), level);
 
-    assertNotNull(JavaPsiFacade.getInstance(getProject()).findClass("Foo", scope));
+    assertNotNull(ReadAction.computeBlocking(() -> JavaPsiFacade.getInstance(getProject()).findClass("Foo", scope)));
   }
 
+  @Test
   public void test_language_level_change2() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     PsiFile psiFile = myFixture.addFileToProject("Foo.java", "class Foo {}");
     VirtualFile vFile = psiFile.getVirtualFile();
     GlobalSearchScope scope = GlobalSearchScope.allScope(getProject());
@@ -524,29 +630,33 @@ public class IndexTest extends JavaCodeInsightFixtureTestCase {
 
     WriteCommandAction.runWriteCommandAction(getProject(),
                                              (Computable<PsiElement>)() -> CodeStyleManager.getInstance(getProject()).reformat(psiFile));
-    PostprocessReformattingAspect.getInstance(getProject()).doPostponedFormatting();
+    EdtTestUtil.runInEdtAndWait(() -> PostprocessReformattingAspect.getInstance(getProject()).doPostponedFormatting());
 
-    assertNotNull(JavaPsiFacade.getInstance(getProject()).findClass("Foo", scope));
+    assertNotNull(ReadAction.computeBlocking(() -> JavaPsiFacade.getInstance(getProject()).findClass("Foo", scope)));
 
     IdeaTestUtil.setModuleLanguageLevel(myFixture.getModule(), LanguageLevel.JDK_1_3);
-    assertNotNull(((PsiJavaFile)getPsiManager().findFile(vFile)).getImportList().getNode());
+    assertNotNull(ReadAction.computeBlocking(() -> ((PsiJavaFile)getPsiManager().findFile(vFile)).getImportList().getNode()));
 
     GCUtil.tryGcSoftlyReachableObjects();
-    assertNotNull(((PsiJavaFile)getPsiManager().findFile(vFile)).getImportList().getNode());
+    assertNotNull(ReadAction.computeBlocking(() -> ((PsiJavaFile)getPsiManager().findFile(vFile)).getImportList().getNode()));
   }
 
+  @Test
   public void test_unknown_file_type_in_stubs() throws IOException {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     VirtualFile vFile = myFixture.addFileToProject("Foo.java", "").getVirtualFile();
-    Document document = FileDocumentManager.getInstance().getDocument(vFile);
+    Document document = getDocument(vFile);
     WriteCommandAction.runWriteCommandAction(getProject(), () -> document.setText("class Foo {}"));
-    PsiDocumentManager.getInstance(getProject()).commitAllDocuments();
+    EdtTestUtil.runInEdtAndWait(() -> PsiDocumentManager.getInstance(getProject()).commitAllDocuments());
     assertNotNull(findClass("Foo"));
 
-    WriteAction.run(() -> vFile.rename(null, "Foo1"));
+    WriteAction.runAndWait(() -> vFile.rename(null, "Foo1"));
     assertNull(findClass("Foo"));
   }
 
+  @Test
   public void test_uncommitted_saved_document_2() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     PsiFile file = myFixture.addFileToProject("a.java", "class Foo {}");
     WriteCommandAction.runWriteCommandAction(getProject(), () -> {
       assertNotNull(findClass("Foo"));
@@ -558,114 +668,125 @@ public class IndexTest extends JavaCodeInsightFixtureTestCase {
     });
   }
 
+  @Test
   public void test_plain_text_file_type_in_stubs() throws IOException {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     VirtualFile vFile = myFixture.addFileToProject("Foo.java", "class Bar {}").getVirtualFile();
     assertNotNull(findClass("Bar"));
-    Document document = FileDocumentManager.getInstance().getDocument(vFile);
+    Document document = getDocument(vFile);
     WriteCommandAction.runWriteCommandAction(getProject(), () -> document.setText("class Foo {}"));
-    PsiDocumentManager.getInstance(getProject()).commitAllDocuments();
+    EdtTestUtil.runInEdtAndWait(() -> PsiDocumentManager.getInstance(getProject()).commitAllDocuments());
     assertNotNull(findClass("Foo"));
     assertNull(findClass("Bar"));
 
-    WriteAction.run(() -> vFile.rename(null, "Foo1"));
+    WriteAction.runAndWait(() -> vFile.rename(null, "Foo1"));
     assertNull(findClass("Foo"));
     assertNull(findClass("Bar"));
   }
 
+  @Test
   public void test_changing_a_file_without_psi_makes_the_document_committed_and_updates_index() throws IOException {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     PsiFile psiFile = myFixture.addFileToProject("Foo.java", "class Foo {}");
     VirtualFile vFile = psiFile.getVirtualFile();
     GlobalSearchScope scope = GlobalSearchScope.allScope(getProject());
-    Document document = FileDocumentManager.getInstance().getDocument(vFile);
+    Document document = getDocument(vFile);
     assertNotNull(document);
 
     WriteCommandAction.runWriteCommandAction(getProject(), () -> document.setText("import zoo.Zoo; class Foo1 {}"));
-    assertTrue(PsiDocumentManager.getInstance(getProject()).getUncommittedDocuments().length > 0);
+    assertTrue(ReadAction.computeBlocking(() -> PsiDocumentManager.getInstance(getProject()).getUncommittedDocuments()).length > 0);
 
-    FileDocumentManager.getInstance().saveAllDocuments();
-    PsiDocumentManager.getInstance(getProject()).commitAllDocuments();
+    EdtTestUtil.runInEdtAndWait(() -> {
+      FileDocumentManager.getInstance().saveAllDocuments();
+      PsiDocumentManager.getInstance(getProject()).commitAllDocuments();
+    });
 
     //Let's help GC, even in interpreter mode
     //noinspection UnusedAssignment
     psiFile = null;
 
-    var watcher = GCWatcher.tracking(getPsiManager().getFileManager().getCachedPsiFile(vFile));
-    TestOnlyThreading.releaseTheAcquiredWriteIntentLockThenExecuteActionAndTakeWriteIntentLockBack(() ->
-      watcher.ensureCollectedWithinTimeout(5_000, PlatformTestUtil::dispatchAllInvocationEventsInIdeEventQueue));
-    assertNull(getPsiManager().getFileManager().getCachedPsiFile(vFile));
+    var watcher = GCWatcher.tracking(ReadAction.computeBlocking(() -> getPsiManager().getFileManager().getCachedPsiFile(vFile)));
+    watcher.ensureCollectedWithinTimeout(5_000, () -> EdtTestUtil.runInEdtAndWait(PlatformTestUtil::dispatchAllInvocationEventsInIdeEventQueue));
+    assertNull(ReadAction.computeBlocking(() -> getPsiManager().getFileManager().getCachedPsiFile(vFile)));
 
-    WriteAction.run(() -> VfsUtil.saveText(vFile, "class Foo3 {}"));
+    WriteAction.runAndWait(() -> VfsUtil.saveText(vFile, "class Foo3 {}"));
 
-    assertTrue(PsiDocumentManager.getInstance(getProject()).isCommitted(document));
-    assertEquals(0, PsiDocumentManager.getInstance(getProject()).getUncommittedDocuments().length);
+    assertTrue(ReadAction.computeBlocking(() -> PsiDocumentManager.getInstance(getProject()).isCommitted(document)));
+    assertEquals(0, ReadAction.computeBlocking(() -> PsiDocumentManager.getInstance(getProject()).getUncommittedDocuments()).length);
 
-    assertNotNull(JavaPsiFacade.getInstance(getProject()).findClass("Foo3", scope));
+    assertNotNull(ReadAction.computeBlocking(() -> JavaPsiFacade.getInstance(getProject()).findClass("Foo3", scope)));
   }
 
+  @Test
   public void test_rename_file_invalidates_indices_in_right_order() throws IOException {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     GlobalSearchScope scope = GlobalSearchScope.allScope(getProject());
 
     for (int i = 0; i < 100; i++) {
       VirtualFile file =
         myFixture.addFileToProject("foo/Foo" + i + ".java", "package foo; class Foo" + i + " {}").getVirtualFile();
-      assertNotNull(JavaPsiFacade.getInstance(getProject()).findClass("foo.Foo" + i, scope));
+      String qName = "foo.Foo" + i;
+      assertNotNull(ReadAction.computeBlocking(() -> JavaPsiFacade.getInstance(getProject()).findClass(qName, scope)));
       String newName = "Bar" + i + ".java";
       WriteCommandAction.runWriteCommandAction(getProject(), (ThrowableComputable<?, IOException>)() -> {
         file.rename(this, newName);
         return null;
       });
-      assertNotNull(JavaPsiFacade.getInstance(getProject()).findClass("foo.Foo" + i, scope));
+      assertNotNull(ReadAction.computeBlocking(() -> JavaPsiFacade.getInstance(getProject()).findClass(qName, scope)));
     }
   }
 
+  @Test
   public void test_no_index_stamp_update_when_no_change() throws IOException {
-    FileBasedIndex fileBasedIndex = FileBasedIndex.getInstance();
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     Project project = getProject();
 
-    VirtualFile vFile = myFixture.addClass("class Foo {}").getContainingFile().getVirtualFile();
-    long stamp = fileBasedIndex.getIndexModificationStamp(IdIndex.NAME, project);
+    VirtualFile vFile = virtualFileOf(myFixture.addClass("class Foo {}"));
+    long stamp = indexStamp(IdIndex.NAME);
     //assertIsIndexed(vFile) FIXME-ank: not indexed, because indexing changes file's modCounter
 
-    WriteAction.run(() -> VfsUtil.saveText(vFile, "Foo class"));
+    WriteAction.runAndWait(() -> VfsUtil.saveText(vFile, "Foo class"));
     IndexingRequestToken indexingRequest = project.getService(ProjectIndexingDependenciesService.class).getLatestIndexingRequestToken();
     assertFalse(IndexingFlag.isFileIndexed(vFile, indexingRequest.getFileIndexingStamp(vFile)));
-    assertEquals(stamp, fileBasedIndex.getIndexModificationStamp(IdIndex.NAME, project));
+    assertEquals(stamp, indexStamp(IdIndex.NAME));
     assertIsIndexed(vFile);
 
-    WriteAction.run(() -> VfsUtil.saveText(vFile, "class Foo2 {}"));
-    assertTrue(stamp != fileBasedIndex.getIndexModificationStamp(IdIndex.NAME, project));
+    WriteAction.runAndWait(() -> VfsUtil.saveText(vFile, "class Foo2 {}"));
+    assertTrue(stamp != indexStamp(IdIndex.NAME));
 
-    Document document = FileDocumentManager.getInstance().getDocument(vFile);
+    Document document = getDocument(vFile);
     WriteCommandAction.runWriteCommandAction(project, () -> document.setText("Foo2 class"));
-    stamp = fileBasedIndex.getIndexModificationStamp(IdIndex.NAME, project);
+    stamp = indexStamp(IdIndex.NAME);
     WriteCommandAction.runWriteCommandAction(project, () -> document.setText("class Foo2"));
-    assertEquals(stamp, fileBasedIndex.getIndexModificationStamp(IdIndex.NAME, project));
+    assertEquals(stamp, indexStamp(IdIndex.NAME));
 
     WriteCommandAction.runWriteCommandAction(project, () -> document.setText("Foo3 class"));
-    PsiDocumentManager.getInstance(project).commitAllDocuments();
-    assertTrue(stamp != fileBasedIndex.getIndexModificationStamp(IdIndex.NAME, project));
+    EdtTestUtil.runInEdtAndWait(() -> PsiDocumentManager.getInstance(project).commitAllDocuments());
+    assertTrue(stamp != indexStamp(IdIndex.NAME));
 
     WriteCommandAction.runWriteCommandAction(project, () -> document.setText("class Foo { Runnable r = ( ) -> {}; }"));
-    PsiDocumentManager.getInstance(project).commitAllDocuments();
-    stamp = fileBasedIndex.getIndexModificationStamp(JavaFunctionalExpressionIndex.INDEX_ID, project);
+    EdtTestUtil.runInEdtAndWait(() -> PsiDocumentManager.getInstance(project).commitAllDocuments());
+    stamp = indexStamp(JavaFunctionalExpressionIndex.INDEX_ID);
     WriteCommandAction.runWriteCommandAction(project, () -> document.setText("class Foo { Runnable x = () -> { }; }"));
-    PsiDocumentManager.getInstance(project).commitAllDocuments();
-    assertEquals(stamp, fileBasedIndex.getIndexModificationStamp(JavaFunctionalExpressionIndex.INDEX_ID, project));
+    EdtTestUtil.runInEdtAndWait(() -> PsiDocumentManager.getInstance(project).commitAllDocuments());
+    assertEquals(stamp, indexStamp(JavaFunctionalExpressionIndex.INDEX_ID));
   }
 
   private void assertIsIndexed(VirtualFile vFile) {
     ScanningRequestToken indexingRequest = getProject().getService(ProjectIndexingDependenciesService.class).getReadOnlyTokenForTest();
     FileIndexingStamp indexingStamp = indexingRequest.getFileIndexingStamp(vFile);
     assertTrue(
-      "File [" + vFile + "] must be indexed, but indexingStamp=" + indexingStamp,
-      IndexingFlag.isFileIndexed(vFile, indexingStamp)
+      IndexingFlag.isFileIndexed(vFile, indexingStamp),
+      "File [" + vFile + "] must be indexed, but indexingStamp=" + indexingStamp
     );
     assertThat(IndexingFlag.isFileChanged(vFile, indexingStamp))
       .describedAs("File [" + vFile + "] must be hanged, but indexingStamp=" + indexingStamp)
       .isEqualTo(IsFileChangedResult.NO);
   }
 
+  @Test
   public void test_no_index_stamp_update_when_no_change_2() throws IOException {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     FileBasedIndex fileBasedIndex = FileBasedIndex.getInstance();
     @SuppressWarnings({"InfiniteRecursion", "NonFinalUtilityClass"})
     @Language("JAVA")
@@ -677,10 +798,10 @@ public class IndexTest extends JavaCodeInsightFixtureTestCase {
                   }
       """;
     VirtualFile vFile = myFixture.configureByText(JavaFileType.INSTANCE, text0).getVirtualFile();
-    long stamp = fileBasedIndex.getIndexModificationStamp(JavaNullMethodArgumentIndex.INDEX_ID, getProject());
+    long stamp = indexStamp(JavaNullMethodArgumentIndex.INDEX_ID);
     JavaNullMethodArgumentIndex.MethodCallData data = new JavaNullMethodArgumentIndex.MethodCallData("staticMethod", 0);
-    Collection<VirtualFile> files = fileBasedIndex
-      .getContainingFiles(JavaNullMethodArgumentIndex.INDEX_ID, data, GlobalSearchScope.projectScope(getProject()));
+    Collection<VirtualFile> files = ReadAction.computeBlocking(() -> fileBasedIndex
+      .getContainingFiles(JavaNullMethodArgumentIndex.INDEX_ID, data, GlobalSearchScope.projectScope(getProject())));
     assertEquals(1, files.size());
     assertEquals(files.iterator().next(), vFile);
 
@@ -693,64 +814,69 @@ public class IndexTest extends JavaCodeInsightFixtureTestCase {
                       }
                   }
       """;
-    WriteAction.run(() -> VfsUtil.saveText(vFile, text));
-    PsiDocumentManager.getInstance(getProject()).commitAllDocuments();
+    WriteAction.runAndWait(() -> VfsUtil.saveText(vFile, text));
+    EdtTestUtil.runInEdtAndWait(() -> PsiDocumentManager.getInstance(getProject()).commitAllDocuments());
 
-    assertEquals(stamp, fileBasedIndex.getIndexModificationStamp(JavaNullMethodArgumentIndex.INDEX_ID, getProject()));
-    files = fileBasedIndex.getContainingFiles(JavaNullMethodArgumentIndex.INDEX_ID, data, GlobalSearchScope.projectScope(getProject()));
+    assertEquals(stamp, indexStamp(JavaNullMethodArgumentIndex.INDEX_ID));
+    files = ReadAction.computeBlocking(
+      () -> fileBasedIndex.getContainingFiles(JavaNullMethodArgumentIndex.INDEX_ID, data, GlobalSearchScope.projectScope(getProject())));
     assertEquals(1, files.size());
     assertEquals(files.iterator().next(), vFile);
   }
 
+  @Test
   public void test_snapshot_index_in_memory_state_after_commit_of_unsaved_document() {
-    VirtualFile vFile = myFixture.addClass("class Foo {}").getContainingFile().getVirtualFile();
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+    VirtualFile vFile = virtualFileOf(myFixture.addClass("class Foo {}"));
     IdIndexEntry classEntry = new IdIndexEntry("class", true);
     FileBasedIndex.ValueProcessor<Integer> findValueProcessor = (file, value) -> !file.equals(vFile);
 
     GlobalSearchScope projectScope = GlobalSearchScope.projectScope(getProject());
-    boolean result = FileBasedIndex.getInstance().processValues(IdIndex.NAME, classEntry, null, findValueProcessor, projectScope);
+    boolean result = ReadAction.computeBlocking(
+      () -> FileBasedIndex.getInstance().processValues(IdIndex.NAME, classEntry, null, findValueProcessor, projectScope));
     assertFalse(result);
 
-    Document document = FileDocumentManager.getInstance().getDocument(vFile);
+    Document document = getDocument(vFile);
     WriteCommandAction.runWriteCommandAction(getProject(), () -> document.setText(""));
-    PsiDocumentManager.getInstance(getProject()).commitAllDocuments();
-    result = FileBasedIndex.getInstance().processValues(IdIndex.NAME, classEntry, null, findValueProcessor, projectScope);
+    EdtTestUtil.runInEdtAndWait(() -> PsiDocumentManager.getInstance(getProject()).commitAllDocuments());
+    result = ReadAction.computeBlocking(
+      () -> FileBasedIndex.getInstance().processValues(IdIndex.NAME, classEntry, null, findValueProcessor, projectScope));
     assertTrue(result);
   }
 
+  @Test
   public void test_no_stub_index_stamp_update_when_no_change() throws IOException {
-    VirtualFile vFile = myFixture.addClass("class Foo {}").getContainingFile().getVirtualFile();
-    long stamp = ((StubIndexImpl)StubIndex.getInstance()).getIndexModificationStamp(JavaStubIndexKeys.CLASS_SHORT_NAMES, getProject());
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+    VirtualFile vFile = virtualFileOf(myFixture.addClass("class Foo {}"));
+    long stamp = classShortNamesStubIndexStamp();
 
-    WriteAction.run(() -> VfsUtil.saveText(vFile, "class Foo { int foo; }"));
-    assertEquals(stamp,
-                 ((StubIndexImpl)StubIndex.getInstance()).getIndexModificationStamp(JavaStubIndexKeys.CLASS_SHORT_NAMES, getProject()));
+    WriteAction.runAndWait(() -> VfsUtil.saveText(vFile, "class Foo { int foo; }"));
+    assertEquals(stamp, classShortNamesStubIndexStamp());
 
-    WriteAction.run(() -> VfsUtil.saveText(vFile, "class Foo2 { }"));
-    assertTrue(
-      stamp != ((StubIndexImpl)StubIndex.getInstance()).getIndexModificationStamp(JavaStubIndexKeys.CLASS_SHORT_NAMES, getProject()));
+    WriteAction.runAndWait(() -> VfsUtil.saveText(vFile, "class Foo2 { }"));
+    assertTrue(stamp != classShortNamesStubIndexStamp());
 
-    Document document = FileDocumentManager.getInstance().getDocument(vFile);
+    Document document = getDocument(vFile);
     WriteCommandAction.runWriteCommandAction(getProject(), () -> document.setText("class Foo3 {}"));
-    PsiDocumentManager.getInstance(getProject()).commitAllDocuments();
-    stamp = ((StubIndexImpl)StubIndex.getInstance()).getIndexModificationStamp(JavaStubIndexKeys.CLASS_SHORT_NAMES, getProject());
+    EdtTestUtil.runInEdtAndWait(() -> PsiDocumentManager.getInstance(getProject()).commitAllDocuments());
+    stamp = classShortNamesStubIndexStamp();
 
     WriteCommandAction.runWriteCommandAction(getProject(), () -> document.setText("class Foo3 { int foo; }"));
-    PsiDocumentManager.getInstance(getProject()).commitAllDocuments();
-    assertEquals(stamp,
-                 ((StubIndexImpl)StubIndex.getInstance()).getIndexModificationStamp(JavaStubIndexKeys.CLASS_SHORT_NAMES, getProject()));
+    EdtTestUtil.runInEdtAndWait(() -> PsiDocumentManager.getInstance(getProject()).commitAllDocuments());
+    assertEquals(stamp, classShortNamesStubIndexStamp());
 
     WriteCommandAction.runWriteCommandAction(getProject(), () -> document.setText("class Foo2 { }"));
-    PsiDocumentManager.getInstance(getProject()).commitAllDocuments();
-    assertTrue(
-      stamp != ((StubIndexImpl)StubIndex.getInstance()).getIndexModificationStamp(JavaStubIndexKeys.CLASS_SHORT_NAMES, getProject()));
+    EdtTestUtil.runInEdtAndWait(() -> PsiDocumentManager.getInstance(getProject()).commitAllDocuments());
+    assertTrue(stamp != classShortNamesStubIndexStamp());
   }
 
   @IJIgnore(issue = "AT-4013")
+  @Test
   public void test_internalErrorOfStubProcessingInvalidatesIndex() {
-    DefaultLogger.disableStderrDumping(getTestRootDisposable());
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+    DefaultLogger.disableStderrDumping(myFixture.getTestRootDisposable());
 
-    VirtualFile vFile = myFixture.addClass("class Foo {}").getContainingFile().getVirtualFile();
+    VirtualFile vFile = virtualFileOf(myFixture.addClass("class Foo {}"));
 
     Ref<PsiClass> clazz = Ref.create(findClass("Foo"));
     assertNotNull(clazz.get());
@@ -762,9 +888,9 @@ public class IndexTest extends JavaCodeInsightFixtureTestCase {
     assertNotNull(findClass("Foo"));
 
     // check invalidation of transient indices state
-    Document document = FileDocumentManager.getInstance().getDocument(vFile);
+    Document document = getDocument(vFile);
     WriteCommandAction.runWriteCommandAction(getProject(), () -> document.setText("class Foo2 {}"));
-    PsiDocumentManager.getInstance(getProject()).commitDocument(document);
+    EdtTestUtil.runInEdtAndWait(() -> PsiDocumentManager.getInstance(getProject()).commitDocument(document));
 
     clazz = Ref.create(findClass("Foo2"));
     assertNotNull(clazz.get());
@@ -787,12 +913,12 @@ public class IndexTest extends JavaCodeInsightFixtureTestCase {
     };
 
     try {
-      StubIndex.getInstance()
+      ReadAction.runBlocking(() -> StubIndex.getInstance()
         .processElements(JavaStubIndexKeys.CLASS_FQN, qName, getProject(), searchScope, PsiClass.class, aClass -> {
           StubIndex.getInstance()
             .processElements(JavaStubIndexKeys.CLASS_FQN, qName, getProject(), searchScope, PsiClass.class, processor);
           return false;
-        });
+        }));
       fail("Should fail with StubMismatchLikeException");
     }
     catch (StubMismatchLikeException ignored) {
@@ -800,30 +926,34 @@ public class IndexTest extends JavaCodeInsightFixtureTestCase {
     }
   }
 
+  @Test
   public void test_do_not_collect_stub_tree_while_holding_stub_elements() {
-    VirtualFile vFile = myFixture.addClass("class Foo {}").getContainingFile().getVirtualFile();
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+    VirtualFile vFile = virtualFileOf(myFixture.addClass("class Foo {}"));
 
-    PsiFileWithStubSupport psiFile = (PsiFileWithStubSupport)getPsiManager().findFile(vFile);
+    PsiFileWithStubSupport psiFile = (PsiFileWithStubSupport)ReadAction.computeBlocking(() -> getPsiManager().findFile(vFile));
     assertNotNull(psiFile);
 
     PsiClass clazz = findClass("Foo");
     assertNotNull(clazz);
-    int stubTreeHash = psiFile.getStubTree().hashCode();
+    int stubTreeHash = ReadAction.computeBlocking(() -> psiFile.getStubTree().hashCode());
 
     GCUtil.tryGcSoftlyReachableObjects();
-    StubTree stubTree = psiFile.getStubTree();
+    StubTree stubTree = ReadAction.computeBlocking(() -> psiFile.getStubTree());
     assertNotNull(stubTree);
     assertEquals(stubTreeHash, stubTree.hashCode());
   }
 
+  @Test
   public void test_report_using_index_from_other_index() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     String className = "Foo";
-    VirtualFile vfile = myFixture.addClass("class " + className + " { void bar() {} }").getContainingFile().getVirtualFile();
+    VirtualFile vfile = virtualFileOf(myFixture.addClass("class " + className + " { void bar() {} }"));
     GlobalSearchScope scope = GlobalSearchScope.allScope(getProject());
     List<Boolean> foundClass = new ArrayList<>(List.of(false));
     List<Boolean> foundMethod = new ArrayList<>(List.of(false));
 
-    StubIndex.getInstance()
+    ReadAction.runBlocking(() -> StubIndex.getInstance()
       .processElements(JavaStubIndexKeys.CLASS_SHORT_NAMES, className, getProject(), scope, PsiClass.class, aClass -> {
         foundClass.set(0, true);
         StubIndex.getInstance()
@@ -832,7 +962,7 @@ public class IndexTest extends JavaCodeInsightFixtureTestCase {
             return true;
           });
         return true;
-      });
+      }));
 
     assertTrue(foundClass.get(0));
     assertTrue(foundMethod.get(0));// allow access stub index processing other index
@@ -841,7 +971,7 @@ public class IndexTest extends JavaCodeInsightFixtureTestCase {
     List<Boolean> foundClassStub = new ArrayList<>(List.of(false));
 
     try {
-      StubIndex.getInstance().processAllKeys(JavaStubIndexKeys.CLASS_SHORT_NAMES, getProject(), aClass -> {
+      ReadAction.runBlocking(() -> StubIndex.getInstance().processAllKeys(JavaStubIndexKeys.CLASS_SHORT_NAMES, getProject(), aClass -> {
         if (!className.equals(aClass)) return true;
         foundClassProcessAll.set(0, true);
         StubIndex.getInstance()
@@ -850,7 +980,7 @@ public class IndexTest extends JavaCodeInsightFixtureTestCase {
             return true;
           });
         return true;
-      });
+      }));
       fail("IllegalStateException should be thrown in tests");
     }
     catch (IllegalStateException e) {
@@ -863,43 +993,46 @@ public class IndexTest extends JavaCodeInsightFixtureTestCase {
     List<Boolean> foundId = new ArrayList<>(List.of(false));
     List<Boolean> foundStub = new ArrayList<>(List.of(false));
 
-    FileBasedIndex.getInstance()
+    ReadAction.runBlocking(() -> FileBasedIndex.getInstance()
       .processValues(IdIndex.NAME, new IdIndexEntry("Foo", true), null, (file, value) -> {
         foundId.set(0, true);
         FileBasedIndex.getInstance()
-          .processValues(StubUpdatingIndex.INDEX_ID, assertInstanceOf(vfile, VirtualFileWithId.class).getId(), null,
+          .processValues(StubUpdatingIndex.INDEX_ID, assertInstanceOf(VirtualFileWithId.class, vfile).getId(), null,
                          (file2, value2) -> {
                            foundStub.set(0, true);
                            return true;
                          }, scope);
         return true;
-      }, scope);
+      }, scope));
 
 
     assertTrue(foundId.get(0));
     assertTrue(foundStub.get(0));
   }
 
-  public void testNullProjectScope() throws Throwable {
+  @Test
+  public void testNullProjectScope() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     GlobalSearchScope allScope = new EverythingGlobalScope();
     // create file to be indexed
     VirtualFile testFile = myFixture.addFileToProject("test.txt", "test").getVirtualFile();
-    UsefulTestCase.assertNoException(IllegalArgumentException.class, (ThrowableRunnable<Throwable>)() -> {
+    assertDoesNotThrow(() -> {
       //force to index new file with null project scope
-      FileBasedIndex.getInstance().ensureUpToDate(IdIndex.NAME, getProject(), allScope);
+      ReadAction.runBlocking(() -> FileBasedIndex.getInstance().ensureUpToDate(IdIndex.NAME, getProject(), allScope));
     });
     assertNotNull(testFile);
   }
 
   //TODO RC: Test fails, even though .ensureUpToDate() allows null project, and it is indeed called with project=null
-  public void ignore_test_ensureUpToDateWithNullProject() throws Throwable {
+  public void ignore_test_ensureUpToDateWithNullProject() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     GlobalSearchScope allScope = new EverythingGlobalScope();
     // create file to be indexed
     VirtualFile testFile = myFixture.addFileToProject("test.txt", "test").getVirtualFile();
 
-    UsefulTestCase.assertNoException(IllegalArgumentException.class, (ThrowableRunnable<Throwable>)() -> {
+    assertDoesNotThrow(() -> {
       //force to index new file with null project scope
-      FileBasedIndex.getInstance().ensureUpToDate(IdIndex.NAME, /*project: */null, allScope);
+      ReadAction.runBlocking(() -> FileBasedIndex.getInstance().ensureUpToDate(IdIndex.NAME, /*project: */null, allScope));
     });
     assertNotNull(testFile);
   }
@@ -927,7 +1060,9 @@ public class IndexTest extends JavaCodeInsightFixtureTestCase {
     }
   }
 
+  @Test
   public void testIndexedFilesListener() throws Throwable {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     RecordingVfsListener listener = new RecordingVfsListener();
 
     VirtualFileManager.getInstance().addAsyncFileListener(listener, myFixture.getTestRootDisposable());
@@ -937,58 +1072,65 @@ public class IndexTest extends JavaCodeInsightFixtureTestCase {
 
     assertEquals(("[file: " + testFileId + ", operation: {CONTENT_CHANGE ADD }]"), listener.indexingOperation(testFile));
 
-    FileContentUtilCore.reparseFiles(Collections.singletonList(testFile));
+    EdtTestUtil.runInEdtAndWait(() -> FileContentUtilCore.reparseFiles(Collections.singletonList(testFile)));
 
     assertEquals(("[file: " + testFileId + ", operation: {ADD }]"), listener.indexingOperation(testFile));
 
-    WriteAction.run(() -> VfsUtil.saveText(testFile, "foo"));
-    WriteAction.run(() -> VfsUtil.saveText(testFile, "bar"));
+    WriteAction.runAndWait(() -> VfsUtil.saveText(testFile, "foo"));
+    WriteAction.runAndWait(() -> VfsUtil.saveText(testFile, "bar"));
 
     assertEquals(("[file: " + testFileId + ", operation: {CONTENT_CHANGE }]"), listener.indexingOperation(testFile));
 
-    WriteAction.run(() -> VfsUtil.saveText(testFile, "baz"));
-    WriteAction.run(() -> testFile.delete(null));
+    WriteAction.runAndWait(() -> VfsUtil.saveText(testFile, "baz"));
+    WriteAction.runAndWait(() -> testFile.delete(null));
 
     assertEquals(("[file: " + testFileId + ", operation: {REMOVE }]"), listener.indexingOperation(testFile));
   }
 
+  @Test
   public void test_files_inside_copied_directory_are_indexed() throws IOException {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     JavaPsiFacade facade = JavaPsiFacade.getInstance(getProject());
 
     PsiFile srcFile = myFixture.addFileToProject("foo/bar/A.java", "class A {}");
-    assertNotNull(facade.findClass("A", GlobalSearchScope.moduleScope(getModule())));
+    assertNotNull(ReadAction.computeBlocking(() -> facade.findClass("A", GlobalSearchScope.moduleScope(getModule()))));
 
     VirtualFile anotherDir = myFixture.getTempDirFixture().findOrCreateDir("another");
     Module anotherModule = PsiTestUtil.addModule(getProject(), JavaModuleType.getModuleType(), "another", anotherDir);
-    assertNull(facade.findClass("A", GlobalSearchScope.moduleScope(anotherModule)));
+    assertNull(ReadAction.computeBlocking(() -> facade.findClass("A", GlobalSearchScope.moduleScope(anotherModule))));
 
-    WriteAction.run(() -> srcFile.getVirtualFile().getParent().copy(this, anotherDir, "doo"));
+    WriteAction.runAndWait(() -> srcFile.getVirtualFile().getParent().copy(this, anotherDir, "doo"));
 
-    assertNotNull(facade.findClass("A", GlobalSearchScope.moduleScope(anotherModule)));
-    assertTrue(JavaFileElementType.isInSourceContent(myFixture.getTempDirFixture().getFile("another/doo/A.java")));
+    assertNotNull(ReadAction.computeBlocking(() -> facade.findClass("A", GlobalSearchScope.moduleScope(anotherModule))));
+    VirtualFile copiedFile = myFixture.getTempDirFixture().getFile("another/doo/A.java");
+    assertTrue(ReadAction.computeBlocking(() -> JavaFileElementType.isInSourceContent(copiedFile)));
   }
 
+  @Test
   public void test_requesting_nonexisted_index_fails_as_expected() {
     ID<Object, Object> myId = ID.create("my.id");
     try {
-      FileBasedIndex.getInstance().getContainingFiles(myId, "null", GlobalSearchScope.allScope(getProject()));
-      FileBasedIndex.getInstance().processAllKeys(myId, CommonProcessors.alwaysTrue(), getProject());
+      ReadAction.runBlocking(() -> {
+        FileBasedIndex.getInstance().getContainingFiles(myId, "null", GlobalSearchScope.allScope(getProject()));
+        FileBasedIndex.getInstance().processAllKeys(myId, CommonProcessors.alwaysTrue(), getProject());
+      });
       fail();
     }
     catch (IllegalStateException ignored) {
     }
   }
 
+  @Test
   public void test_read_only_index_access() throws IOException {
-    StringIndex index = createIndex(getTestName(false), new EnumeratorStringDescriptor(), true);
+    StringIndex index = createIndex(testName, new EnumeratorStringDescriptor(), true);
 
     try {
       IndexDebugProperties.IS_UNIT_TEST_MODE = false;
       assertFalse(index.update("qwe/asd", "some_string"));
       Throwable rebuildThrowable = index.getRebuildThrowable();
-      assertInstanceOf(rebuildThrowable, StorageException.class);
+      assertInstanceOf(StorageException.class, rebuildThrowable);
       Throwable rebuildCause = rebuildThrowable.getCause();
-      assertInstanceOf(rebuildCause, IncorrectOperationException.class);
+      assertInstanceOf(IncorrectOperationException.class, rebuildCause);
     }
     finally {
       IndexDebugProperties.IS_UNIT_TEST_MODE = true;
@@ -996,15 +1138,17 @@ public class IndexTest extends JavaCodeInsightFixtureTestCase {
     }
   }
 
+  @Test
   public void test_commit_without_reparse_properly_changes_index() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     PsiFile srcFile = myFixture.addFileToProject("A.java", "class A {}");
     assertNotNull(findClass("A"));
 
-    Document document = FileDocumentManager.getInstance().getDocument(srcFile.getVirtualFile());
+    Document document = getDocument(srcFile.getVirtualFile());
     WriteCommandAction.runWriteCommandAction(getProject(), () -> document.replaceString(0, document.getTextLength(), "class B {}"));
     assertNotNull(findClass("A"));
 
-    PsiDocumentManager.getInstance(getProject()).commitDocument(document);
+    EdtTestUtil.runInEdtAndWait(() -> PsiDocumentManager.getInstance(getProject()).commitDocument(document));
 
     assertNull(findClass("A"));
     assertNotNull(findClass("B"));
@@ -1012,32 +1156,37 @@ public class IndexTest extends JavaCodeInsightFixtureTestCase {
     WriteCommandAction.runWriteCommandAction(getProject(), () -> document.replaceString(0, document.getTextLength(), "class C {}"));
     assertNotNull(findClass("B"));
 
-    FileDocumentManager.getInstance().saveDocument(document);
-    PsiDocumentManager.getInstance(getProject()).commitDocument(document);
+    EdtTestUtil.runInEdtAndWait(() -> {
+      FileDocumentManager.getInstance().saveDocument(document);
+      PsiDocumentManager.getInstance(getProject()).commitDocument(document);
+    });
 
     assertNull(findClass("B"));
     assertNotNull(findClass("C"));
   }
 
+  @Test
   public void test_reload_from_disk_after_adding_import() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     PsiJavaFile file = (PsiJavaFile)myFixture.addFileToProject("Foo.java", "class Foo {}");
     WriteCommandAction.runWriteCommandAction(getProject(),
                                              (Computable<PsiElement>)() -> file.getImportList().add(
                                                JavaPsiFacade.getElementFactory(getProject()).createImportStatementOnDemand("java.util")));
-    PostprocessReformattingAspect.getInstance(getProject()).doPostponedFormatting();
+    EdtTestUtil.runInEdtAndWait(() -> PostprocessReformattingAspect.getInstance(getProject()).doPostponedFormatting());
 
     WriteCommandAction.runWriteCommandAction(getProject(), () -> getPsiManager().reloadFromDisk(file));
 
     assertNotNull(findClass("Foo"));
   }
 
+  @Test
   public void test_read_only_index_has_read_only_storages() throws IOException {
-    MapReduceIndex<String, String, ?> index = createIndex(getTestName(false), new EnumeratorStringDescriptor(), true).getIndex();
+    MapReduceIndex<String, String, ?> index = createIndex(testName, new EnumeratorStringDescriptor(), true).getIndex();
 
     try {
-      MapIndexStorage<String, String> storage = assertInstanceOf(index.getStorage(), MapIndexStorage.class);
+      MapIndexStorage<String, String> storage = assertInstanceOf(MapIndexStorage.class, index.getStorage());
       PersistentMapImpl<String, UpdatableValueContainer<String>> map =
-        assertInstanceOf(storage.getIndexMap(), PersistentMapImpl.class);
+        assertInstanceOf(PersistentMapImpl.class, storage.getIndexMap());
       assertTrue(map.getReadOnly());
       assertTrue(map.getValueStorage().isReadOnly());
     }
@@ -1046,11 +1195,11 @@ public class IndexTest extends JavaCodeInsightFixtureTestCase {
     }
   }
 
+  @Test
   public void test_class_file_in_src_content_isn_t_returned_from_index() throws IOException {
-    PsiClass runnable =
-      JavaPsiFacade.getInstance(getProject()).findClass(Runnable.class.getName(), GlobalSearchScope.allScope(getProject()));
-    PsiClass thread =
-      JavaPsiFacade.getInstance(getProject()).findClass(Thread.class.getName(), GlobalSearchScope.allScope(getProject()));
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+    PsiClass runnable = findClass(Runnable.class.getName());
+    PsiClass thread = findClass(Thread.class.getName());
     VirtualFile srcRoot = myFixture.getTempDirFixture().getFile("");
     WriteCommandAction.runWriteCommandAction(getProject(),
                                              (ThrowableComputable<VirtualFile, IOException>)() -> VfsUtil.copy(this,
@@ -1059,12 +1208,16 @@ public class IndexTest extends JavaCodeInsightFixtureTestCase {
                                                                                                                srcRoot));
 
     GlobalSearchScope projectScope = GlobalSearchScope.projectScope(getProject());
-    assertTrue(JavaOverridingMethodUtil.getOverridingMethodsIfCheapEnough(runnable.getMethods()[0], projectScope,
-                                                                          unused -> true).findFirst().isEmpty());
-    assertTrue(StubIndex.getElements(JavaStubIndexKeys.METHODS, "run", getProject(), projectScope, PsiMethod.class).isEmpty());
+    ReadAction.runBlocking(() -> {
+      assertTrue(JavaOverridingMethodUtil.getOverridingMethodsIfCheapEnough(runnable.getMethods()[0], projectScope,
+                                                                            unused -> true).findFirst().isEmpty());
+      assertTrue(StubIndex.getElements(JavaStubIndexKeys.METHODS, "run", getProject(), projectScope, PsiMethod.class).isEmpty());
+    });
   }
 
+  @Test
   public void test_stub_updating_index_problem_during_processAllKeys() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     String className = "Foo";
     myFixture.addClass("class " + className + " {}");
     GlobalSearchScope scope = GlobalSearchScope.allScope(getProject());
@@ -1072,23 +1225,25 @@ public class IndexTest extends JavaCodeInsightFixtureTestCase {
     List<Boolean> foundClassProcessAll = new ArrayList<>(List.of(false));
     List<Boolean> foundClassStub = new ArrayList<>(List.of(false));
 
-    try {
-      StubIndex.getInstance().processAllKeys(JavaStubIndexKeys.CLASS_SHORT_NAMES, getProject(), aClass -> {
-        if (!className.equals(aClass)) return true;
-        foundClassProcessAll.set(0, true);
-        // adding file will add file to index's dirty set, but it should not be processed within current read action
-        myFixture.addFileToProject("Bar.java", "class Bar { }");
-        StubIndex.getInstance()
-          .processElements(JavaStubIndexKeys.CLASS_SHORT_NAMES, aClass, getProject(), scope, PsiClass.class, clazz -> {
-            foundClassStub.set(0, true);
-            return true;
-          });
-        return true;
-      });
-      fail("IllegalStateException should be thrown in tests");
-    } catch (IllegalStateException e) {
-      assertEquals("Nesting processElements call under other stub index operation can lead to a deadlock.", e.getMessage());
-    }
+    EdtTestUtil.runInEdtAndWait(() -> {
+      try {
+        StubIndex.getInstance().processAllKeys(JavaStubIndexKeys.CLASS_SHORT_NAMES, getProject(), aClass -> {
+          if (!className.equals(aClass)) return true;
+          foundClassProcessAll.set(0, true);
+          // adding file will add file to index's dirty set, but it should not be processed within current read action
+          myFixture.addFileToProject("Bar.java", "class Bar { }");
+          StubIndex.getInstance()
+            .processElements(JavaStubIndexKeys.CLASS_SHORT_NAMES, aClass, getProject(), scope, PsiClass.class, clazz -> {
+              foundClassStub.set(0, true);
+              return true;
+            });
+          return true;
+        });
+        fail("IllegalStateException should be thrown in tests");
+      } catch (IllegalStateException e) {
+        assertEquals("Nesting processElements call under other stub index operation can lead to a deadlock.", e.getMessage());
+      }
+    });
 
     assertTrue(foundClassProcessAll.get(0));
     assertFalse(foundClassStub.get(0));// do not allow access stub index processing other index
@@ -1099,28 +1254,32 @@ public class IndexTest extends JavaCodeInsightFixtureTestCase {
     return item.repeat(Integer.highestOneBit(fileSizeLimit) / item.length());
   }
 
+  @Test
   public void test_document_increases_beyond_too_large_limit() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     String item = generateSequenceOfCharacterConstants(FileSizeLimit.getDefaultIntellisenseLimit());
     String fileText = "class Bar { char[] item = { " + item + "};\n }";
     VirtualFile file = myFixture.addFileToProject("foo/Bar.java", fileText).getVirtualFile();
     assertNotNull(findClass("Bar"));
 
-    Document document = FileDocumentManager.getInstance().getDocument(file);
+    Document document = getDocument(file);
 
     for (int i = 0; i < 2; ++i) {
       WriteCommandAction.runWriteCommandAction(getProject(), () -> document.replaceString(0, document.getTextLength(), item + item));
-      PsiDocumentManager.getInstance(getProject()).commitDocument(document);
-      assertNull("File size > limit, file should NOT be indexed",
-                 findClass("Bar"));
+      EdtTestUtil.runInEdtAndWait(() -> PsiDocumentManager.getInstance(getProject()).commitDocument(document));
+      assertNull(findClass("Bar"),
+                 "File size > limit, file should NOT be indexed");
 
       WriteCommandAction.runWriteCommandAction(getProject(), () -> document.replaceString(0, document.getTextLength(), fileText));
-      PsiDocumentManager.getInstance(getProject()).commitDocument(document);
-      assertNotNull("File size < limit, file should be indexed",
-                    findClass("Bar"));
+      EdtTestUtil.runInEdtAndWait(() -> PsiDocumentManager.getInstance(getProject()).commitDocument(document));
+      assertNotNull(findClass("Bar"),
+                    "File size < limit, file should be indexed");
     }
   }
 
+  @Test
   public void test_file_increases_beyond_too_large_limit() throws IOException {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     FileBasedIndexImpl fileBasedIndex = (FileBasedIndexImpl)FileBasedIndex.getInstance();
     //length(item) should be slightly below contentLoadingLimit:
     String item = generateSequenceOfCharacterConstants(FileSizeLimit.getDefaultIntellisenseLimit());
@@ -1130,44 +1289,47 @@ public class IndexTest extends JavaCodeInsightFixtureTestCase {
     //TODO RC: seems like there is more than one check for file size, and the one I've fixed
     //         is not the key one?
 
-    assertNotNull("File size("+file.getLength()+") < limit, file should be indexed",
-                  findClass("Bar"));
-    assertNotNull("File size("+file.getLength()+") < limit, file should be indexed",
-                  fileBasedIndex.getIndexableFilesFilterHolder().findProjectForFile(fileId));
+    assertNotNull(findClass("Bar"),
+                  "File size("+file.getLength()+") < limit, file should be indexed");
+    assertNotNull(fileBasedIndex.getIndexableFilesFilterHolder().findProjectForFile(fileId),
+                  "File size("+file.getLength()+") < limit, file should be indexed");
 
     for (int i = 0; i < 2; i++) {
-      WriteAction.run(() -> VfsUtil.saveText(file, "class Bar { char[] item = { " + item + item + "};\n }"));
-      assertNull("File size("+file.getLength()+") > limit, file should NOT be indexed",
-                 findClass("Bar"));
-      assertNull("File size("+file.getLength()+") > limit, file should NOT be indexed",
-                 fileBasedIndex.getIndexableFilesFilterHolder().findProjectForFile(fileId));
+      WriteAction.runAndWait(() -> VfsUtil.saveText(file, "class Bar { char[] item = { " + item + item + "};\n }"));
+      assertNull(findClass("Bar"),
+                 "File size("+file.getLength()+") > limit, file should NOT be indexed");
+      assertNull(fileBasedIndex.getIndexableFilesFilterHolder().findProjectForFile(fileId),
+                 "File size("+file.getLength()+") > limit, file should NOT be indexed");
 
-      WriteAction.run(() -> VfsUtil.saveText(file, fileTextBelowContentLoadingSizeLimit));
+      WriteAction.runAndWait(() -> VfsUtil.saveText(file, fileTextBelowContentLoadingSizeLimit));
 
-      assertNotNull("File size("+file.getLength()+") < limit, file should be indexed",
-                    findClass("Bar"));
-      assertNotNull("File size("+file.getLength()+") < limit, file should be indexed",
-                    fileBasedIndex.getIndexableFilesFilterHolder().findProjectForFile(fileId));
+      assertNotNull(findClass("Bar"),
+                    "File size("+file.getLength()+") < limit, file should be indexed");
+      assertNotNull(fileBasedIndex.getIndexableFilesFilterHolder().findProjectForFile(fileId),
+                    "File size("+file.getLength()+") < limit, file should be indexed");
     }
   }
 
+  @Test
   public void test_indexed_state_for_file_without_content_requiring_indices() throws IOException {
     GlobalSearchScope scope = GlobalSearchScope.allScope(getProject());
-    FileBasedIndex.getInstance().ensureUpToDate(FileTypeIndex.NAME, getProject(), scope);
+    ReadAction.runBlocking(() -> FileBasedIndex.getInstance().ensureUpToDate(FileTypeIndex.NAME, getProject(), scope));
 
-    PsiFile[] files = FilenameIndex.getFilesByName(getProject(), "intellij.exe", scope);
-    VirtualFile file = assertOneElement(files).getVirtualFile();
+    PsiFile[] files = ReadAction.computeBlocking(() -> FilenameIndex.getFilesByName(getProject(), "intellij.exe", scope));
+    VirtualFile file = assertThat(files).singleElement().actual().getVirtualFile();
     assertIsIndexed(file);
 
     WriteCommandAction.runWriteCommandAction(getProject(), (ThrowableComputable<?, IOException>)() -> {
       file.rename(this, "intellij2.exe");
       return null;
     });
-    FileBasedIndex.getInstance().ensureUpToDate(FileTypeIndex.NAME, getProject(), scope);
+    ReadAction.runBlocking(() -> FileBasedIndex.getInstance().ensureUpToDate(FileTypeIndex.NAME, getProject(), scope));
     assertIsIndexed(file);
   }
 
+  @Test
   public void test_IDEA_188028() throws IOException {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     PsiJavaFileImpl file = (PsiJavaFileImpl)myFixture.addFileToProject("a.java", "class Foo {}");
     WriteCommandAction.runWriteCommandAction(getProject(), (ThrowableComputable<?, IOException>)() -> {
       Document document = file.getViewProvider().getDocument();
@@ -1183,15 +1345,17 @@ public class IndexTest extends JavaCodeInsightFixtureTestCase {
     });
   }
 
+  @Test
   public void test_every_directory_and_file_are_marked_as_indexed_in_open_project() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     VirtualFile foo = myFixture.addFileToProject("src/main/a.java", "class Foo {}").getVirtualFile();
     VirtualFile main = foo.getParent();
     VirtualFile src = main.getParent();
 
     GlobalSearchScope scope = GlobalSearchScope.allScope(getProject());
-    assertEquals(foo, assertOneElement(FilenameIndex.getVirtualFilesByName("a.java", scope)));
-    assertEquals(main, assertOneElement(FilenameIndex.getVirtualFilesByName("main", scope)));
-    assertEquals(src, assertOneElement(FilenameIndex.getVirtualFilesByName("src", scope)));
+    assertEquals(foo, assertThat(ReadAction.computeBlocking(() -> FilenameIndex.getVirtualFilesByName("a.java", scope))).singleElement().actual());
+    assertEquals(main, assertThat(ReadAction.computeBlocking(() -> FilenameIndex.getVirtualFilesByName("main", scope))).singleElement().actual());
+    assertEquals(src, assertThat(ReadAction.computeBlocking(() -> FilenameIndex.getVirtualFilesByName("src", scope))).singleElement().actual());
 
     // content-less indexes has been passed
     // now all directories are indexed
@@ -1208,89 +1372,99 @@ public class IndexTest extends JavaCodeInsightFixtureTestCase {
     //assertIsIndexed(foo) // FIXME-ank: not indexed, because indexing changes file's modCounter
   }
 
+  @Test
   public void test_stub_updating_index_stamp() throws IOException {
-    VirtualFile vFile = myFixture.addClass("class Foo {}").getContainingFile().getVirtualFile();
-    long stamp = FileBasedIndex.getInstance().getIndexModificationStamp(StubUpdatingIndex.INDEX_ID, getProject());
-    WriteAction.run(() -> VfsUtil.saveText(vFile, "class Foo { void m() {} }"));
-    assertTrue(stamp != FileBasedIndex.getInstance().getIndexModificationStamp(StubUpdatingIndex.INDEX_ID, getProject()));
-    stamp = FileBasedIndex.getInstance().getIndexModificationStamp(StubUpdatingIndex.INDEX_ID, getProject());
-    WriteAction.run(() -> VfsUtil.saveText(vFile, "class Foo { void m() { int k = 0; } }"));
-    assertEquals(stamp, FileBasedIndex.getInstance().getIndexModificationStamp(StubUpdatingIndex.INDEX_ID, getProject()));
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+    VirtualFile vFile = virtualFileOf(myFixture.addClass("class Foo {}"));
+    long stamp = indexStamp(StubUpdatingIndex.INDEX_ID);
+    WriteAction.runAndWait(() -> VfsUtil.saveText(vFile, "class Foo { void m() {} }"));
+    assertTrue(stamp != indexStamp(StubUpdatingIndex.INDEX_ID));
+    stamp = indexStamp(StubUpdatingIndex.INDEX_ID);
+    WriteAction.runAndWait(() -> VfsUtil.saveText(vFile, "class Foo { void m() { int k = 0; } }"));
+    assertEquals(stamp, indexStamp(StubUpdatingIndex.INDEX_ID));
   }
 
+  @Test
   public void test_index_stamp_update_on_transient_data_deletion() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     WriteCommandAction.runWriteCommandAction(getProject(), () -> {
-      long stamp = FileBasedIndex.getInstance().getIndexModificationStamp(StubUpdatingIndex.INDEX_ID, getProject());
+      long stamp = indexStamp(StubUpdatingIndex.INDEX_ID);
       PsiFile file = myFixture.addClass("class Foo {}").getContainingFile();
 
       ((PsiJavaFile)file).getImportList().add(JavaPsiFacade.getElementFactory(getProject()).createImportStatementOnDemand("java.io"));
       assertNotNull(findClass("Foo"));
       PsiDocumentManager.getInstance(getProject()).commitAllDocuments();
-      assertTrue(stamp != FileBasedIndex.getInstance().getIndexModificationStamp(StubUpdatingIndex.INDEX_ID, getProject()));
-      stamp = FileBasedIndex.getInstance().getIndexModificationStamp(StubUpdatingIndex.INDEX_ID, getProject());
+      assertTrue(stamp != indexStamp(StubUpdatingIndex.INDEX_ID));
+      stamp = indexStamp(StubUpdatingIndex.INDEX_ID);
 
       assertNotNull(findClass("Foo"));
       PsiDocumentManager.getInstance(getProject()).commitAllDocuments();
-      assertEquals(stamp, FileBasedIndex.getInstance().getIndexModificationStamp(StubUpdatingIndex.INDEX_ID, getProject()));
-      stamp = FileBasedIndex.getInstance().getIndexModificationStamp(StubUpdatingIndex.INDEX_ID, getProject());
+      assertEquals(stamp, indexStamp(StubUpdatingIndex.INDEX_ID));
+      stamp = indexStamp(StubUpdatingIndex.INDEX_ID);
 
       PostprocessReformattingAspect.getInstance(getProject()).doPostponedFormatting();
       PsiManager.getInstance(getProject()).reloadFromDisk(file);
-      assertTrue(stamp != FileBasedIndex.getInstance().getIndexModificationStamp(StubUpdatingIndex.INDEX_ID, getProject()));
+      assertTrue(stamp != indexStamp(StubUpdatingIndex.INDEX_ID));
 
       assertNotNull(findClass("Foo"));
       PsiDocumentManager.getInstance(getProject()).commitAllDocuments();
-      assertTrue(stamp != FileBasedIndex.getInstance().getIndexModificationStamp(StubUpdatingIndex.INDEX_ID, getProject()));
-      stamp = FileBasedIndex.getInstance().getIndexModificationStamp(StubUpdatingIndex.INDEX_ID, getProject());
+      assertTrue(stamp != indexStamp(StubUpdatingIndex.INDEX_ID));
+      stamp = indexStamp(StubUpdatingIndex.INDEX_ID);
 
       findClass("Foo").replace(findClass("Foo").copy());
       assertNotNull(findClass("Foo"));
-      assertEquals(stamp, FileBasedIndex.getInstance().getIndexModificationStamp(StubUpdatingIndex.INDEX_ID, getProject()));
+      assertEquals(stamp, indexStamp(StubUpdatingIndex.INDEX_ID));
     });
   }
 
+  @Test
   public void test_non_empty_memory_storage_cleanup_advances_index_modification_stamp() {
-    long stamp = FileBasedIndex.getInstance().getIndexModificationStamp(StubUpdatingIndex.INDEX_ID, getProject());
-    PsiFile file = myFixture.addClass("class Foo {}").getContainingFile();
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+    long stamp = indexStamp(StubUpdatingIndex.INDEX_ID);
+    PsiFile file = ReadAction.computeBlocking(myFixture.addClass("class Foo {}")::getContainingFile);
     assertNotNull(findClass("Foo"));
-    assertTrue(stamp != FileBasedIndex.getInstance().getIndexModificationStamp(StubUpdatingIndex.INDEX_ID, getProject()));
-    stamp = FileBasedIndex.getInstance().getIndexModificationStamp(StubUpdatingIndex.INDEX_ID, getProject());
+    assertTrue(stamp != indexStamp(StubUpdatingIndex.INDEX_ID));
+    stamp = indexStamp(StubUpdatingIndex.INDEX_ID);
 
     WriteCommandAction.runWriteCommandAction(getProject(), (Computable<PsiElement>)() -> ((PsiJavaFile)file).getImportList()
       .add(JavaPsiFacade.getElementFactory(getProject()).createImportStatementOnDemand("java.io")));
     assertNotNull(findClass("Foo"));
-    assertTrue(stamp != FileBasedIndex.getInstance().getIndexModificationStamp(StubUpdatingIndex.INDEX_ID, getProject()));
-    stamp = FileBasedIndex.getInstance().getIndexModificationStamp(StubUpdatingIndex.INDEX_ID, getProject());
+    assertTrue(stamp != indexStamp(StubUpdatingIndex.INDEX_ID));
+    stamp = indexStamp(StubUpdatingIndex.INDEX_ID);
 
     WriteCommandAction.runWriteCommandAction(getProject(),
                                              () -> ((FileDocumentManagerImpl)FileDocumentManager.getInstance()).dropAllUnsavedDocuments());
     assertNotNull(findClass("Foo"));
-    assertTrue(stamp != FileBasedIndex.getInstance().getIndexModificationStamp(StubUpdatingIndex.INDEX_ID, getProject()));
+    assertTrue(stamp != indexStamp(StubUpdatingIndex.INDEX_ID));
   }
 
+  @Test
   public void test_loading_persistent_stub_after_dropping_unsaved_document() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     var diskText = "class Foo {}";
     var vFile = myFixture.addFileToProject("Foo.java", diskText).getVirtualFile();
     assertNotNull(findClass("Foo"));
-    var document = FileDocumentManager.getInstance().getDocument(vFile);
+    var document = getDocument(vFile);
     assertNotNull(document);
 
     WriteCommandAction.runWriteCommandAction(getProject(), () -> document.insertString(0, "class Bar {}\n"));
-    PsiDocumentManager.getInstance(getProject()).commitAllDocuments();
+    EdtTestUtil.runInEdtAndWait(() -> PsiDocumentManager.getInstance(getProject()).commitAllDocuments());
     assertNotNull(findClass("Bar"));
 
     WriteCommandAction.runWriteCommandAction(getProject(), () -> document.setText(diskText));
-    PsiDocumentManager.getInstance(getProject()).commitAllDocuments();
+    EdtTestUtil.runInEdtAndWait(() -> PsiDocumentManager.getInstance(getProject()).commitAllDocuments());
     WriteCommandAction.runWriteCommandAction(getProject(),
                                              () -> ((FileDocumentManagerImpl)FileDocumentManager.getInstance()).dropAllUnsavedDocuments());
-    var reloadedDocument = FileDocumentManager.getInstance().getDocument(vFile);
+    var reloadedDocument = getDocument(vFile);
     assertNotNull(reloadedDocument);
     assertEquals(diskText, reloadedDocument.getText());
-    assertNotNull(IndexUpToDateCheckIn.disableUpToDateCheckIn(() -> StubTreeLoader.getInstance().readFromVFile(getProject(), vFile)));
+    assertNotNull(ReadAction.computeBlocking(
+      () -> IndexUpToDateCheckIn.disableUpToDateCheckIn(() -> StubTreeLoader.getInstance().readFromVFile(getProject(), vFile))));
   }
 
+  @Test
   public void test_index_clear_increments_modification_stamp() throws IOException {
-    StringIndex index = createIndex(getTestName(false), new EnumeratorStringDescriptor(), false);
+    StringIndex index = createIndex(testName, new EnumeratorStringDescriptor(), false);
     try {
       long stamp = index.getModificationStamp();
       index.clear();
@@ -1301,14 +1475,16 @@ public class IndexTest extends JavaCodeInsightFixtureTestCase {
     }
   }
 
+  @Test
   public void test_loading_stub_after_clearing_index_with_unsaved_document() throws StorageException {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     var vFile = myFixture.addFileToProject("Foo.java", "class Foo {}").getVirtualFile();
     assertNotNull(findClass("Foo"));
-    var document = FileDocumentManager.getInstance().getDocument(vFile);
+    var document = getDocument(vFile);
     assertNotNull(document);
 
     WriteCommandAction.runWriteCommandAction(getProject(), () -> document.insertString(0, "class Bar {}\n"));
-    PsiDocumentManager.getInstance(getProject()).commitAllDocuments();
+    EdtTestUtil.runInEdtAndWait(() -> PsiDocumentManager.getInstance(getProject()).commitAllDocuments());
     assertNotNull(findClass("Bar"));
 
     var fileBasedIndex = (FileBasedIndexImpl)FileBasedIndex.getInstance();
@@ -1317,27 +1493,30 @@ public class IndexTest extends JavaCodeInsightFixtureTestCase {
       index.clear();
       fileBasedIndex.runUpdate(true, () -> {
         assertNoErrorLogged(() -> {
-          assertNull(IndexUpToDateCheckIn.disableUpToDateCheckIn(() -> StubTreeLoader.getInstance().readFromVFile(getProject(), vFile)));
+          assertNull(ReadAction.computeBlocking(
+            () -> IndexUpToDateCheckIn.disableUpToDateCheckIn(() -> StubTreeLoader.getInstance().readFromVFile(getProject(), vFile))));
         });
         return true;
       });
     }
     finally {
-      WriteAction.run(() -> fileBasedIndex.cleanupMemoryStorage(false));
+      WriteAction.runAndWait(() -> fileBasedIndex.cleanupMemoryStorage(false));
       fileBasedIndex.requestRebuild(StubUpdatingIndex.INDEX_ID);
       IndexingTestUtil.waitUntilIndexesAreReady(getProject());
     }
   }
 
+  @Test
   public void test_unsaved_document_is_reindexed_after_index_rebuild() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     var vFile = myFixture.addFileToProject("Foo.java", "class Foo {}").getVirtualFile();
     assertNotNull(findClass("Foo"));
     var fileDocumentManager = FileDocumentManager.getInstance();
-    var document = fileDocumentManager.getDocument(vFile);
+    var document = getDocument(vFile);
     assertNotNull(document);
 
     WriteCommandAction.runWriteCommandAction(getProject(), () -> document.insertString(0, "class Bar {}\n"));
-    PsiDocumentManager.getInstance(getProject()).commitAllDocuments();
+    EdtTestUtil.runInEdtAndWait(() -> PsiDocumentManager.getInstance(getProject()).commitAllDocuments());
     assertNotNull(findClass("Bar"));
     assertTrue(fileDocumentManager.isDocumentUnsaved(document));
 
@@ -1347,12 +1526,14 @@ public class IndexTest extends JavaCodeInsightFixtureTestCase {
     assertTrue(fileDocumentManager.isDocumentUnsaved(document));
     assertNotNull(findClass("Bar"));
     assertNotNull(findClass("Foo"));
-    assertNotNull(StubTreeLoader.getInstance().readFromVFile(getProject(), vFile));
+    assertNotNull(ReadAction.computeBlocking(() -> StubTreeLoader.getInstance().readFromVFile(getProject(), vFile)));
   }
 
+  @Test
   public void test_unsaved_document_is_still_indexed_on_dumb_mode_ignoring_access() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     PsiJavaFile file = (PsiJavaFile)myFixture.addFileToProject("Foo.java", "class Foo {}");
-    PsiIdentifier nameIdentifier = file.getClasses()[0].getNameIdentifier();
+    PsiIdentifier nameIdentifier = ReadAction.computeBlocking(() -> file.getClasses()[0].getNameIdentifier());
 
     Project project = getProject();
     VirtualFile virtualFile = file.getVirtualFile();
@@ -1367,7 +1548,8 @@ public class IndexTest extends JavaCodeInsightFixtureTestCase {
       WriteCommandAction.runWriteCommandAction(project,
                                                (Computable<PsiElement>)() -> nameIdentifier.replace(
                                                  JavaPsiFacade.getElementFactory(project).createIdentifier("Bar")));
-      assertTrue(FileDocumentManager.getInstance().isDocumentUnsaved(PsiDocumentManager.getInstance(project).getDocument(file)));
+      assertTrue(FileDocumentManager.getInstance().isDocumentUnsaved(
+        ReadAction.computeBlocking(() -> PsiDocumentManager.getInstance(project).getDocument(file))));
 
       assertTrue(findWordInDumbMode("Bar", virtualFile, true));
       assertFalse(findWordInDumbMode("Foo", virtualFile, true));
@@ -1377,7 +1559,9 @@ public class IndexTest extends JavaCodeInsightFixtureTestCase {
     assertFalse(findWordInDumbMode("Foo", virtualFile, false));
   }
 
+  @Test
   public void test_change_file_type_association_from_groovy_to_java() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     @Language("JAVA") String text = "class Foo { void m() {" + " String x = 'qwerty';" + "}}";
     PsiFile file = myFixture.addFileToProject("Foo.groovy", text);
     VirtualFile virtualFile = file.getVirtualFile();
@@ -1386,24 +1570,24 @@ public class IndexTest extends JavaCodeInsightFixtureTestCase {
     assertTrue(idIndexData.containsKey(new IdIndexEntry("Foo", false)));
     assertTrue(idIndexData.containsKey(new IdIndexEntry("qwerty", false)));
     assertEquals(UsageSearchContext.IN_STRINGS | UsageSearchContext.IN_CODE, idIndexData.get(new IdIndexEntry("qwerty", false)).intValue());
-    assertEquals(GroovyFileType.GROOVY_FILE_TYPE, FileTypeIndex.getIndexedFileType(virtualFile, getProject()));
-    ObjectStubTree<?> stub = StubTreeLoader.getInstance().readFromVFile(getProject(), virtualFile);
+    assertEquals(GroovyFileType.GROOVY_FILE_TYPE, ReadAction.computeBlocking(() -> FileTypeIndex.getIndexedFileType(virtualFile, getProject())));
+    ObjectStubTree<?> stub = ReadAction.computeBlocking(() -> StubTreeLoader.getInstance().readFromVFile(getProject(), virtualFile));
     assertStubLanguage(GroovyLanguage.INSTANCE, stub);
-    assertEquals(GroovyLanguage.INSTANCE, file.getLanguage());
+    assertEquals(GroovyLanguage.INSTANCE, ReadAction.computeBlocking(() -> file.getLanguage()));
     assertNotNull(findClass("Foo"));
     ExactFileNameMatcher matcher = new ExactFileNameMatcher("Foo.groovy");
     try {
       WriteCommandAction.runWriteCommandAction(getProject(), () -> FileTypeManager.getInstance().associate(JavaFileType.INSTANCE, matcher));
       IndexingTestUtil.waitUntilIndexesAreReady(getProject());
 
-      assertEquals(JavaFileType.INSTANCE, FileTypeIndex.getIndexedFileType(virtualFile, getProject()));
-      stub = StubTreeLoader.getInstance().readFromVFile(getProject(), virtualFile);
+      assertEquals(JavaFileType.INSTANCE, ReadAction.computeBlocking(() -> FileTypeIndex.getIndexedFileType(virtualFile, getProject())));
+      stub = ReadAction.computeBlocking(() -> StubTreeLoader.getInstance().readFromVFile(getProject(), virtualFile));
       assertStubLanguage(JavaLanguage.INSTANCE, stub);
       idIndexData = getIdIndexData(virtualFile);
       assertTrue(idIndexData.containsKey(new IdIndexEntry("Foo", false)));
       assertFalse(idIndexData.containsKey(new IdIndexEntry("qwerty", false)));
       PsiClass javaFooClass = findClass("Foo");
-      assertEquals(JavaLanguage.INSTANCE, javaFooClass.getLanguage());
+      assertEquals(JavaLanguage.INSTANCE, ReadAction.computeBlocking(() -> javaFooClass.getLanguage()));
     }
     finally {
       WriteCommandAction.runWriteCommandAction(getProject(),
@@ -1412,11 +1596,12 @@ public class IndexTest extends JavaCodeInsightFixtureTestCase {
   }
 
   public void _test_composite_index_with_snapshot_mappings_hash_id() throws IOException {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     int groovyFileId = ((VirtualFileWithId)myFixture.addFileToProject("Foo.groovy", "class Foo {}").getVirtualFile()).getId();
     int javaFileId = ((VirtualFileWithId)myFixture.addFileToProject("Foo.java", "class Foo {}").getVirtualFile()).getId();
 
     FileBasedIndex fbi = FileBasedIndex.getInstance();
-    fbi.ensureUpToDate(IdIndex.NAME, getProject(), GlobalSearchScope.allScope(getProject()));
+    ReadAction.runBlocking(() -> fbi.ensureUpToDate(IdIndex.NAME, getProject(), GlobalSearchScope.allScope(getProject())));
     UpdatableIndex<IdIndexEntry, Integer, FileContent, ?> idIndex =
       ((FileBasedIndexImpl)fbi).getIndex(IdIndex.NAME);
 
@@ -1436,32 +1621,36 @@ public class IndexTest extends JavaCodeInsightFixtureTestCase {
     FileBasedIndex fileBasedIndex = FileBasedIndex.getInstance();
     AtomicBoolean found = new AtomicBoolean(false);
     Runnable runnable = () -> found.set(fileBasedIndex.getContainingFiles(IdIndex.NAME, wordHash, scope).contains(file));
-    if (inDumbMode) {
-      fileBasedIndex.ignoreDumbMode(DumbModeAccessType.RAW_INDEX_DATA_ACCEPTABLE, runnable);
-    }
-    else {
-      runnable.run();
-    }
+    ReadAction.runBlocking(() -> {
+      if (inDumbMode) {
+        fileBasedIndex.ignoreDumbMode(DumbModeAccessType.RAW_INDEX_DATA_ACCEPTABLE, runnable);
+      }
+      else {
+        runnable.run();
+      }
+    });
 
     return found.get();
   }
 
   private static void assertStubLanguage(@NotNull com.intellij.lang.Language expectedLanguage, @NotNull ObjectStubTree<?> stub) {
     ParserDefinition parserDefinition = LanguageParserDefinitions.INSTANCE.forLanguage(expectedLanguage);
-    PsiFileStub fileStub = assertInstanceOf(stub.getPlainList().get(0), PsiFileStub.class);
+    PsiFileStub fileStub = assertInstanceOf(PsiFileStub.class, stub.getPlainList().get(0));
     assertEquals(parserDefinition.getFileNodeType(), fileStub.getFileElementType());
   }
 
   @NotNull
   private Map<IdIndexEntry, Integer> getIdIndexData(@NotNull VirtualFile file) {
-    return FileBasedIndex.getInstance().getFileData(IdIndex.NAME, file, getProject());
+    return ReadAction.computeBlocking(() -> FileBasedIndex.getInstance().getFileData(IdIndex.NAME, file, getProject()));
   }
 
+  @Test
   public void test_no_caching_for_index_queries_with_different_ignoreDumbMode_kinds() {
-    RecursionManager.disableMissedCacheAssertions(getTestRootDisposable());
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+    RecursionManager.disableMissedCacheAssertions(myFixture.getTestRootDisposable());
 
     PsiClass clazz = myFixture.addClass("class Foo {}");
-    assertEquals(clazz, myFixture.findClass("Foo"));
+    assertEquals(clazz, ReadAction.computeBlocking(() -> myFixture.findClass("Foo")));
 
     DumbModeTestUtils.runInDumbModeSynchronously(getProject(), () -> {
       AtomicInteger indexQueries = new AtomicInteger(0);
@@ -1485,51 +1674,57 @@ public class IndexTest extends JavaCodeInsightFixtureTestCase {
 
       // index queries aren't cached
       for (int i = 0; i < 5; i++) {
-        assertEquals(clazz, FileBasedIndex.getInstance().ignoreDumbMode(DumbModeAccessType.RELIABLE_DATA_ONLY, asComputable(stubQuery)));
+        assertEquals(clazz, ReadAction.computeBlocking(
+          () -> FileBasedIndex.getInstance().ignoreDumbMode(DumbModeAccessType.RELIABLE_DATA_ONLY, asComputable(stubQuery))));
       }
       assertTrue(indexQueries.get() >= 5);
 
       indexQueries.set(0);
-      assertTrue(FileBasedIndex.getInstance().ignoreDumbMode(DumbModeAccessType.RAW_INDEX_DATA_ACCEPTABLE, asComputable(idQuery)));
-      assertTrue(FileBasedIndex.getInstance().ignoreDumbMode(DumbModeAccessType.RELIABLE_DATA_ONLY, asComputable(idQuery)));
+      assertTrue(ReadAction.computeBlocking(
+        () -> FileBasedIndex.getInstance().ignoreDumbMode(DumbModeAccessType.RAW_INDEX_DATA_ACCEPTABLE, asComputable(idQuery))));
+      assertTrue(ReadAction.computeBlocking(
+        () -> FileBasedIndex.getInstance().ignoreDumbMode(DumbModeAccessType.RELIABLE_DATA_ONLY, asComputable(idQuery))));
       assertTrue(indexQueries.get() >= 2);
 
       // non-index queries should work as usual
       for (int i = 0; i < 3; i++) {
-        assertEquals("x",
-                     FileBasedIndex.getInstance().ignoreDumbMode(DumbModeAccessType.RAW_INDEX_DATA_ACCEPTABLE, asComputable(plainValue)));
-        assertEquals("x", FileBasedIndex.getInstance().ignoreDumbMode(DumbModeAccessType.RELIABLE_DATA_ONLY, asComputable(plainValue)));
+        assertEquals("x", ReadAction.computeBlocking(
+          () -> FileBasedIndex.getInstance().ignoreDumbMode(DumbModeAccessType.RAW_INDEX_DATA_ACCEPTABLE, asComputable(plainValue))));
+        assertEquals("x", ReadAction.computeBlocking(
+          () -> FileBasedIndex.getInstance().ignoreDumbMode(DumbModeAccessType.RELIABLE_DATA_ONLY, asComputable(plainValue))));
       }
       assertTrue(plainQueries.get() > 0 && plainQueries.get() < 3 * 2);
 
       // cache queries inside single ignoreDumbMode
       indexQueries.set(0);
-      getPsiManager().dropPsiCaches();
-      FileBasedIndex.getInstance()
+      EdtTestUtil.runInEdtAndWait(() -> getPsiManager().dropPsiCaches());
+      ReadAction.runBlocking(() -> FileBasedIndex.getInstance()
         .ignoreDumbMode(DumbModeAccessType.RAW_INDEX_DATA_ACCEPTABLE, () -> {
           for (int i = 0; i < 5; i++) {
             assertTrue(idQuery.getValue());
           }
           assertTrue(indexQueries.get() > 0 && indexQueries.get() < 5);
-        });
+        }));
 
       indexQueries.set(0);
-      getPsiManager().dropPsiCaches();
-      FileBasedIndex.getInstance()
+      EdtTestUtil.runInEdtAndWait(() -> getPsiManager().dropPsiCaches());
+      ReadAction.runBlocking(() -> FileBasedIndex.getInstance()
         .ignoreDumbMode(DumbModeAccessType.RELIABLE_DATA_ONLY, () -> {
           for (int i = 0; i < 5; i++) {
             assertEquals(clazz, stubQuery.getValue());
           }
           assertTrue(indexQueries.get() > 0 && indexQueries.get() < 5);
-        });
+        }));
     });
   }
 
+  @Test
   public void test_no_caching_on_write_action_inside_ignoreDumbMode() {
-    RecursionManager.disableMissedCacheAssertions(getTestRootDisposable());
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+    RecursionManager.disableMissedCacheAssertions(myFixture.getTestRootDisposable());
 
     PsiClass clazz = myFixture.addClass("class Foo {}");
-    assertEquals(clazz, myFixture.findClass("Foo"));
+    assertEquals(clazz, ReadAction.computeBlocking(() -> myFixture.findClass("Foo")));
 
     DumbModeTestUtils.runInDumbModeSynchronously(getProject(), () -> {
       CachedValue<PsiClass> stubQuery = CachedValuesManager.getManager(getProject()).createCachedValue(() -> {
@@ -1537,16 +1732,17 @@ public class IndexTest extends JavaCodeInsightFixtureTestCase {
                                                  PsiModificationTracker.MODIFICATION_COUNT);
       });
 
-      FileBasedIndex.getInstance().ignoreDumbMode(DumbModeAccessType.RELIABLE_DATA_ONLY, () -> {
+      EdtTestUtil.runInEdtAndWait(() -> FileBasedIndex.getInstance().ignoreDumbMode(DumbModeAccessType.RELIABLE_DATA_ONLY, () -> {
         assertEquals(clazz, stubQuery.getValue());
         WriteCommandAction.runWriteCommandAction(getProject(), (Computable<PsiElement>)() -> clazz.setName("Bar"));
         assertNull(stubQuery.getValue());
-      });
+      }));
     });
   }
 
+  @Test
   public void test_indexes_should_be_wiped_after_scratch_removal() {
-    WorkspaceEntityLifecycleSupporterUtils.INSTANCE.withAllEntitiesInWorkspaceFromProvidersDefinedOnEdt(getProject(), () -> {
+    withAllEntitiesInWorkspaceFromProvidersDefinedOnEdt(() -> {
       VirtualFile file =
         ScratchRootType.getInstance().createScratchFile(getProject(), "Foo.java", JavaLanguage.INSTANCE, "class Foo {}");
       int fileId = ((VirtualFileWithId)file).getId();
@@ -1555,44 +1751,61 @@ public class IndexTest extends JavaCodeInsightFixtureTestCase {
       FileBasedIndexImpl fileBasedIndex = (FileBasedIndexImpl)FileBasedIndex.getInstance();
       ID<Integer, Void> trigramId = TrigramIndex.INDEX_ID;
 
-      fileBasedIndex.ensureUpToDate(trigramId, getProject(), GlobalSearchScope.everythingScope(getProject()));
+      ReadAction.runBlocking(() -> fileBasedIndex.ensureUpToDate(trigramId, getProject(), GlobalSearchScope.everythingScope(getProject())));
       try {
-        assertNotEmpty(fileBasedIndex.getIndex(trigramId).getIndexedFileData(fileId).values());
+        assertThat(fileBasedIndex.getIndex(trigramId).getIndexedFileData(fileId).values()).isNotEmpty();
 
         WriteCommandAction.runWriteCommandAction(getProject(), (ThrowableComputable<?, IOException>)() -> {
           file.delete(null);
           return null;
         });
-        fileBasedIndex.ensureUpToDate(trigramId, getProject(), GlobalSearchScope.everythingScope(getProject()));
-        assertEmpty(fileBasedIndex.getIndex(trigramId).getIndexedFileData(fileId).values());
+        ReadAction.runBlocking(() -> fileBasedIndex.ensureUpToDate(trigramId, getProject(), GlobalSearchScope.everythingScope(getProject())));
+        assertThat(fileBasedIndex.getIndex(trigramId).getIndexedFileData(fileId).values()).isEmpty();
       }
       catch (StorageException | IOException e) {
         throw new RuntimeException(e);
       }
-      return Unit.INSTANCE;
     });
   }
 
+  @Test
   public void test_requestReindex() {
-    WorkspaceEntityLifecycleSupporterUtils.INSTANCE.withAllEntitiesInWorkspaceFromProvidersDefinedOnEdt(getProject(), () -> {
+    withAllEntitiesInWorkspaceFromProvidersDefinedOnEdt(() -> {
       VirtualFile file = ScratchRootType.getInstance().createScratchFile(getProject(), "Foo.java", JavaLanguage.INSTANCE, "class Foo {}");
       deleteOnTearDown(file);
 
-      CountingFileBasedIndexExtension.registerCountingFileBasedIndex(getTestRootDisposable());
+      EdtTestUtil.runInEdtAndWait(
+        () -> CountingFileBasedIndexExtension.registerCountingFileBasedIndex(codeInsightFixture.get().getTestRootDisposable()));
 
-      FileBasedIndex.getInstance().getFileData(CountingFileBasedIndexExtension.getINDEX_ID(), file, getProject());
+      ReadAction.runBlocking(
+        () -> FileBasedIndex.getInstance().getFileData(CountingFileBasedIndexExtension.getINDEX_ID(), file, getProject()));
       assertTrue(CountingFileBasedIndexExtension.getCOUNTER().get() > 0);
 
       CountingFileBasedIndexExtension.getCOUNTER().set(0);
       FileBasedIndex.getInstance().requestReindex(file);
 
-      FileBasedIndex.getInstance().getFileData(CountingFileBasedIndexExtension.getINDEX_ID(), file, getProject());
+      ReadAction.runBlocking(
+        () -> FileBasedIndex.getInstance().getFileData(CountingFileBasedIndexExtension.getINDEX_ID(), file, getProject()));
       assertTrue(CountingFileBasedIndexExtension.getCOUNTER().get() > 0);
-      return Unit.INSTANCE;
     });
   }
 
+  private void withAllEntitiesInWorkspaceFromProvidersDefinedOnEdt(Runnable block) {
+    EdtTestUtil.runInEdtAndWait(
+      () -> WorkspaceEntityLifecycleSupporterUtils.INSTANCE.setUpAllEntitiesInWorkspaceFromProvidersDefinedOnEdt(getProject()));
+    IndexingTestUtil.waitUntilIndexesAreReady(getProject());
+    try {
+      block.run();
+    }
+    finally {
+      EdtTestUtil.runInEdtAndWait(
+        () -> WorkspaceEntityLifecycleSupporterUtils.INSTANCE.tearDownAllEntitiesInWorkspaceFromProvidersDefinedOnEdt(getProject()));
+    }
+  }
+
+  @Test
   public void test_modified_excluded_file_not_present_in_index() throws StorageException, IOException {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     // we don't update excluded file index data, so we should wipe it to be consistent
     VirtualFile file = myFixture.addFileToProject("src/to_be_excluded/A.java", "class A {}").getVirtualFile();
     assertNotNull(findClass("A"));
@@ -1603,32 +1816,34 @@ public class IndexTest extends JavaCodeInsightFixtureTestCase {
     ID<Integer, Void> trigramId = TrigramIndex.INDEX_ID;
     UpdatableIndex<Integer, Void, FileContent, ?> trigramIndex = fileBasedIndex.getIndex(trigramId);
 
-    fileBasedIndex.ensureUpToDate(trigramId, project, GlobalSearchScope.everythingScope(project));
+    ReadAction.runBlocking(() -> fileBasedIndex.ensureUpToDate(trigramId, project, GlobalSearchScope.everythingScope(project)));
     assertFalse(
-      "trigramIndex[#" + fileId + "] must contain something",
-      trigramIndex.getIndexedFileData(fileId).isEmpty()
+      trigramIndex.getIndexedFileData(fileId).isEmpty(),
+      "trigramIndex[#" + fileId + "] must contain something"
     );
 
 
     VirtualFile parentDir = file.getParent();
     PsiTestUtil.addExcludedRoot(myFixture.getModule(), parentDir);
-    WriteAction.run(() -> VfsUtil.saveText(file, "class B {}"));
+    WriteAction.runAndWait(() -> VfsUtil.saveText(file, "class B {}"));
 
     //expect the file's data to be removed from index after the file belonging to excluded dir
-    fileBasedIndex.ensureUpToDate(trigramId, project, GlobalSearchScope.everythingScope(project));
+    ReadAction.runBlocking(() -> fileBasedIndex.ensureUpToDate(trigramId, project, GlobalSearchScope.everythingScope(project)));
     Map<Integer, Void> indexedDataForFile = trigramIndex.getIndexedFileData(fileId);
     assertTrue(
-      "trigramIndex[#" + fileId + "](=" + indexedDataForFile + ") must be empty (parent directory was marked as 'excluded')",
-      indexedDataForFile.isEmpty()
+      indexedDataForFile.isEmpty(),
+      "trigramIndex[#" + fileId + "](=" + indexedDataForFile + ") must be empty (parent directory was marked as 'excluded')"
     );
     IndexingRequestToken indexingRequest = project.getService(ProjectIndexingDependenciesService.class).getLatestIndexingRequestToken();
     assertFalse(
-      "file[#" + fileId + "] should _not_ be indexed (parent directory was marked as 'excluded')",
-      IndexingFlag.isFileIndexed(file, indexingRequest.getFileIndexingStamp(file))
+      IndexingFlag.isFileIndexed(file, indexingRequest.getFileIndexingStamp(file)),
+      "file[#" + fileId + "] should _not_ be indexed (parent directory was marked as 'excluded')"
     );
   }
 
+  @Test
   public void test_modified_excluded_file_not_present_in_indexable_files_filter() throws IOException {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     VirtualFile file = myFixture.addFileToProject("src/to_be_excluded/A.java", "class A {}").getVirtualFile();
     assertNotNull(findClass("A"));
 
@@ -1640,13 +1855,15 @@ public class IndexTest extends JavaCodeInsightFixtureTestCase {
 
     VirtualFile parentDir = file.getParent();
     PsiTestUtil.addExcludedRoot(myFixture.getModule(), parentDir);
-    WriteAction.run(() -> VfsUtil.saveText(file, "class B {}"));
+    WriteAction.runAndWait(() -> VfsUtil.saveText(file, "class B {}"));
 
     fileBasedIndex.getChangedFilesCollector().ensureUpToDate();
     assertNull(fileBasedIndex.getIndexableFilesFilterHolder().findProjectForFile(fileId));
   }
 
+  @Test
   public void test_dirty_file_transfers_between_collectors_in_fbi() throws IOException {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     VirtualFile file = myFixture.addFileToProject("A.java", "class A {}").getVirtualFile();
 
     FileBasedIndexImpl fileBasedIndex = (FileBasedIndexImpl)FileBasedIndex.getInstance();
@@ -1659,12 +1876,14 @@ public class IndexTest extends JavaCodeInsightFixtureTestCase {
     assertFalse(fileBasedIndex.getChangedFilesCollector().getDirtyFiles().getProjectDirtyFiles(getProject()).containsFile(fileId));
     assertTrue(fileBasedIndex.getFilesToUpdateCollector().getDirtyFiles().getProjectDirtyFiles(getProject()).containsFile(fileId));
 
-    WriteAction.run(() -> VfsUtil.saveText(file, "class B {}")); // add new file event
+    WriteAction.runAndWait(() -> VfsUtil.saveText(file, "class B {}")); // add new file event
     assertTrue(fileBasedIndex.getChangedFilesCollector().getDirtyFiles().getProjectDirtyFiles(getProject()).containsFile(fileId));
     assertTrue(fileBasedIndex.getFilesToUpdateCollector().getDirtyFiles().getProjectDirtyFiles(getProject()).containsFile(fileId));
   }
 
+  @Test
   public void test_stub_index_updated_after_language_level_change() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     VirtualFile file = myFixture.addFileToProject("src1/A.java", "class A {}").getVirtualFile();
     FilePropertyKey<LanguageLevel> javaLanguageLevelKey =
       FilePropertyPusher.EP_NAME.findExtension(JavaLanguageLevelPusher.class).getFilePropertyKey();
@@ -1678,14 +1897,14 @@ public class IndexTest extends JavaCodeInsightFixtureTestCase {
     // seems property pushers are crazy, we know it from its name
     javaLanguageLevelKey.setPersistentValue(file.getParent(), null);
     // fire any event
-    FileContentUtilCore.reparseFiles(file);
+    EdtTestUtil.runInEdtAndWait(() -> FileContentUtilCore.reparseFiles(file));
 
     assertNull(javaLanguageLevelKey.getPersistentValue(file.getParent()));
     assertNull(findClass("A"));
 
     // and return everything to a normal state
     javaLanguageLevelKey.setPersistentValue(file.getParent(), languageLevel);
-    FileContentUtilCore.reparseFiles(file);
+    EdtTestUtil.runInEdtAndWait(() -> FileContentUtilCore.reparseFiles(file));
 
     assertNotNull(javaLanguageLevelKey.getPersistentValue(file.getParent()));
     assertNotNull(findClass("A"));
@@ -1696,59 +1915,69 @@ public class IndexTest extends JavaCodeInsightFixtureTestCase {
   }
 
   private void deleteOnTearDown(VirtualFile fileOrDir) {
-    Disposer.register(myFixture.getTestRootDisposable(), () -> VfsTestUtil.deleteFile(fileOrDir));
+    Disposer.register(codeInsightFixture.get().getTestRootDisposable(), () -> VfsTestUtil.deleteFile(fileOrDir));
   }
 
+  @Test
   public void test_essential_GlobalSearchScopes_implement_VirtualFileEnumeration() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     VirtualFile src = myFixture.addFileToProject("src1/A.java", "class A { int xxxyyy;}").getVirtualFile();
     assertNotNull(findClass("A"));
     VirtualFile scratch = ScratchRootType.getInstance().createScratchFile(getProject(), "Foo.java", JavaLanguage.INSTANCE, "class Foo { }");
     deleteOnTearDown(scratch);
 
-    assertNotNull(VirtualFileEnumeration.extract(new ModuleWithDependentsScope(getProject(), Collections.singletonList(getModule()))));
-    assertNotNull(VirtualFileEnumeration.extract(getModule().getModuleWithDependenciesScope()));
-    assertNotNull(VirtualFileEnumeration.extract(getModule().getModuleWithDependentsScope()));
-    assertNotNull(VirtualFileEnumeration.extract(ScratchesSearchScope.getScratchesScope(getProject())));
-    assertNotNull(VirtualFileEnumeration.extract(getModule().getModuleScope()));
+    ReadAction.runBlocking(() -> {
+      assertNotNull(VirtualFileEnumeration.extract(new ModuleWithDependentsScope(getProject(), Collections.singletonList(getModule()))));
+      assertNotNull(VirtualFileEnumeration.extract(getModule().getModuleWithDependenciesScope()));
+      assertNotNull(VirtualFileEnumeration.extract(getModule().getModuleWithDependentsScope()));
+      assertNotNull(VirtualFileEnumeration.extract(ScratchesSearchScope.getScratchesScope(getProject())));
+      assertNotNull(VirtualFileEnumeration.extract(getModule().getModuleScope()));
 
-    VirtualFileEnumeration scratchEnum = VirtualFileEnumeration.extract(ScratchesSearchScope.getScratchesScope(getProject()));
-    assertTrue(scratchEnum.contains(((VirtualFileWithId)scratch).getId()));
-    assertFalse(scratchEnum.contains(((VirtualFileWithId)src).getId()));
-    VirtualFileEnumeration moduleEnum = VirtualFileEnumeration.extract(getModule().getModuleScope());
-    assertFalse(moduleEnum.contains(((VirtualFileWithId)scratch).getId()));
-    assertTrue(moduleEnum.contains(((VirtualFileWithId)src).getId()));
+      VirtualFileEnumeration scratchEnum = VirtualFileEnumeration.extract(ScratchesSearchScope.getScratchesScope(getProject()));
+      assertTrue(scratchEnum.contains(((VirtualFileWithId)scratch).getId()));
+      assertFalse(scratchEnum.contains(((VirtualFileWithId)src).getId()));
+      VirtualFileEnumeration moduleEnum = VirtualFileEnumeration.extract(getModule().getModuleScope());
+      assertFalse(moduleEnum.contains(((VirtualFileWithId)scratch).getId()));
+      assertTrue(moduleEnum.contains(((VirtualFileWithId)src).getId()));
 
-    // assert that union merges enumerations correctly
-    GlobalSearchScope scratchPlusSrc = getModule().getModuleScope().uniteWith(ScratchesSearchScope.getScratchesScope(getProject()));
-    VirtualFileEnumeration scratchPlusSrcEnum = VirtualFileEnumeration.extract(scratchPlusSrc);
-    assertNotNull(scratchPlusSrcEnum);
-    assertTrue(scratchPlusSrcEnum.contains(((VirtualFileWithId)scratch).getId()));
-    assertTrue(scratchPlusSrcEnum.contains(((VirtualFileWithId)src).getId()));
+      // assert that union merges enumerations correctly
+      GlobalSearchScope scratchPlusSrc = getModule().getModuleScope().uniteWith(ScratchesSearchScope.getScratchesScope(getProject()));
+      VirtualFileEnumeration scratchPlusSrcEnum = VirtualFileEnumeration.extract(scratchPlusSrc);
+      assertNotNull(scratchPlusSrcEnum);
+      assertTrue(scratchPlusSrcEnum.contains(((VirtualFileWithId)scratch).getId()));
+      assertTrue(scratchPlusSrcEnum.contains(((VirtualFileWithId)src).getId()));
+    });
 
     VirtualFile src2 = myFixture.addFileToProject("src1/B.java", "class B { }").getVirtualFile();
-    GlobalSearchScope files = GlobalSearchScope.filesScope(getProject(), Arrays.asList(src, src2));
-    GlobalSearchScope filesAndSrc = getModule().getModuleScope().intersectWith(files);
-    VirtualFileEnumeration filesAndSrcEnum = VirtualFileEnumeration.extract(filesAndSrc);
-    assertNotNull(filesAndSrcEnum);
-    assertFalse(filesAndSrcEnum.contains(((VirtualFileWithId)scratch).getId()));
-    assertTrue(filesAndSrcEnum.contains(((VirtualFileWithId)src).getId()));
-    assertTrue(filesAndSrcEnum.contains(((VirtualFileWithId)src2).getId()));
+    ReadAction.runBlocking(() -> {
+      GlobalSearchScope files = GlobalSearchScope.filesScope(getProject(), Arrays.asList(src, src2));
+      GlobalSearchScope filesAndSrc = getModule().getModuleScope().intersectWith(files);
+      VirtualFileEnumeration filesAndSrcEnum = VirtualFileEnumeration.extract(filesAndSrc);
+      assertNotNull(filesAndSrcEnum);
+      assertFalse(filesAndSrcEnum.contains(((VirtualFileWithId)scratch).getId()));
+      assertTrue(filesAndSrcEnum.contains(((VirtualFileWithId)src).getId()));
+      assertTrue(filesAndSrcEnum.contains(((VirtualFileWithId)src2).getId()));
+    });
 
     VirtualFile scratchTxt = ScratchRootType.getInstance().createScratchFile(getProject(), "Foo.txt", PlainTextLanguage.INSTANCE, "xxx");
-    assertTrue(ScratchesSearchScope.getScratchesScope(getProject()).contains(scratchTxt));
-    GlobalSearchScope scratchJava =
-      GlobalSearchScope.getScopeRestrictedByFileTypes(ScratchesSearchScope.getScratchesScope(getProject()), JavaFileType.INSTANCE);
-    assertFalse(scratchJava.contains(scratchTxt));
-    VirtualFileEnumeration scratchJavaEnum = VirtualFileEnumeration.extract(scratchJava);
-    assertNotNull(scratchJavaEnum);
-    assertTrue(scratchJavaEnum.contains(((VirtualFileWithId)scratch).getId()));
-    assertFalse(scratchJavaEnum.contains(((VirtualFileWithId)src).getId()));
-    assertFalse(scratchJavaEnum.contains(((VirtualFileWithId)src2).getId()));
+    ReadAction.runBlocking(() -> {
+      assertTrue(ScratchesSearchScope.getScratchesScope(getProject()).contains(scratchTxt));
+      GlobalSearchScope scratchJava =
+        GlobalSearchScope.getScopeRestrictedByFileTypes(ScratchesSearchScope.getScratchesScope(getProject()), JavaFileType.INSTANCE);
+      assertFalse(scratchJava.contains(scratchTxt));
+      VirtualFileEnumeration scratchJavaEnum = VirtualFileEnumeration.extract(scratchJava);
+      assertNotNull(scratchJavaEnum);
+      assertTrue(scratchJavaEnum.contains(((VirtualFileWithId)scratch).getId()));
+      assertFalse(scratchJavaEnum.contains(((VirtualFileWithId)src).getId()));
+      assertFalse(scratchJavaEnum.contains(((VirtualFileWithId)src2).getId()));
+    });
   }
 
+  @Test
   public void test_traceKeyHashToVirtualFileMapping() {
-    TracingFileBasedIndexExtension extension =
-      TracingFileBasedIndexExtension.registerTracingFileBasedIndex(myFixture.getTestRootDisposable());
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+    TracingFileBasedIndexExtension extension = EdtTestUtil.runInEdtAndGet(
+      () -> TracingFileBasedIndexExtension.registerTracingFileBasedIndex(myFixture.getTestRootDisposable()));
 
     myFixture.addFileToProject("src/TestFoo.java", "class TestFoo { }").getVirtualFile();
 
@@ -1769,18 +1998,18 @@ public class IndexTest extends JavaCodeInsightFixtureTestCase {
     };
 
     // process without a filter that should ignore a file, so we get 1 in the filter
-    fileBasedIndex.processAllKeys(extension.getName(), processor, getProject());
+    ReadAction.runBlocking(() -> fileBasedIndex.processAllKeys(extension.getName(), processor, getProject()));
     assertEquals(1, processor.processed.get());
 
     processor.reset();
 
     // process with a filter that should ignore a file, so we get 0 in the filter
     TracingIdFilter filter = TracingFileBasedIndexExtension.Companion.getIdFilter();
-    fileBasedIndex.processAllKeys(extension.getName(),
-                                  processor,
-                                  GlobalSearchScope.everythingScope(getProject()),
-                                  filter
-    );
+    ReadAction.runBlocking(() -> fileBasedIndex.processAllKeys(extension.getName(),
+                                                               processor,
+                                                               GlobalSearchScope.everythingScope(getProject()),
+                                                               filter
+    ));
 
     assertEquals(0, processor.processed.get());
   }
