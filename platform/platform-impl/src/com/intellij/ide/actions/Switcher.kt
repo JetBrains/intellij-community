@@ -42,6 +42,7 @@ import com.intellij.openapi.components.service
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.history.EditorHistoryManager
 import com.intellij.openapi.fileEditor.history.IdeDocumentHistory
+import com.intellij.openapi.fileEditor.impl.EditorComposite
 import com.intellij.openapi.fileEditor.impl.EditorTabPresentationUtil.getCustomEditorTabTitle
 import com.intellij.openapi.fileEditor.impl.EditorWindow
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
@@ -49,6 +50,7 @@ import com.intellij.openapi.fileEditor.impl.getOpenMode
 import com.intellij.openapi.fileEditor.workspace.EditorClosePurpose
 import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
 import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
+import com.intellij.openapi.fileEditor.workspace.ProjectFileEditorManager
 import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
 import com.intellij.openapi.fileEditor.workspace.inputEventTabPlace
 import com.intellij.openapi.keymap.KeymapUtil
@@ -530,7 +532,7 @@ object Switcher : BaseSwitcherAction(null) {
         val item = selectedList.model.getElementAt(selectedIndex)
         if (item is SwitcherVirtualFile) {
           val virtualFile: VirtualFile = item.file
-          if (closeSwitcherVirtualFile(project, virtualFile, item.window)) {
+          if (closeSwitcherVirtualFile(item.project, virtualFile, item.window, item.composite)) {
             ListUtil.removeItem(files.model, selectedIndex)
             if (item.window == null) {
               EditorHistoryManager.getInstance(project).removeFile(virtualFile)
@@ -696,15 +698,18 @@ object Switcher : BaseSwitcherAction(null) {
       else if (values[0] is SwitcherVirtualFile) {
         IdeFocusManager.getInstance(project).doWhenFocusSettlesDown(
           {
-            val manager = FileEditorManager.getInstance(project) as FileEditorManagerImpl
             if (mode === FileEditorManagerImpl.OpenMode.RIGHT_SPLIT) {
-              openInRightSplit(project = project, files = values.filterIsInstance<SwitcherVirtualFile>().map { it.file })
+              val filesByProject = values.filterIsInstance<SwitcherVirtualFile>().groupBy({ it.project }, { it.file })
+              for ((rowProject, files) in filesByProject) {
+                openInRightSplit(project = rowProject, files = files)
+              }
             }
             else {
               for (value in values) {
                 if (value !is SwitcherVirtualFile) {
                   continue
                 }
+                val manager = ProjectFileEditorManager.getInstance(value.project)
                 val file = value.file
                 if (mode == FileEditorManagerImpl.OpenMode.NEW_WINDOW) {
                   manager.openFileInNewWindow(file)
@@ -808,8 +813,7 @@ object Switcher : BaseSwitcherAction(null) {
 
     companion object {
       fun getFilesSelectedIndex(project: Project, filesList: JList<*>, forward: Boolean): Int {
-        val editorManager = FileEditorManager.getInstance(project) as FileEditorManagerImpl
-        val currentWindow = editorManager.currentWindow
+        val currentWindow = WorkspaceFileEditorManager.getInstance(project).currentWindow
         val currentFile = currentWindow?.selectedFile
         val model = filesList.model
         if (forward) {
@@ -845,8 +849,13 @@ object Switcher : BaseSwitcherAction(null) {
       }
 
       @TestOnly
-      fun closeVirtualFileForTest(project: Project, file: VirtualFile, window: EditorWindow?): Boolean {
-        return closeSwitcherVirtualFile(project, file, window)
+      fun closeVirtualFileForTest(project: Project, file: VirtualFile, window: EditorWindow?, composite: EditorComposite? = null): Boolean {
+        return closeSwitcherVirtualFile(project, file, window, composite)
+      }
+
+      @TestOnly
+      fun openVirtualFileForTest(project: Project, row: SwitcherVirtualFile) {
+        openSwitcherVirtualFile(project, row, FileEditorManagerImpl.OpenMode.DEFAULT)
       }
     }
   }
@@ -859,8 +868,8 @@ private fun getFilesToShow(project: Project, onlyEdited: Boolean, toolWindowsCou
   val editors = ArrayList<SwitcherVirtualFile>()
   val addedFiles = LinkedHashSet<VirtualFile>()
   if (!pinned) {
-    for (pair in (FileEditorManager.getInstance(project) as FileEditorManagerImpl).getSelectionHistoryList()) {
-      editors.add(SwitcherVirtualFile(project = project, file = pair.first, window = pair.second))
+    for ((window, composite) in WorkspaceFileEditorManager.getInstance(project).getTabSelectionHistory()) {
+      editors.add(SwitcherVirtualFile(project = composite.project, file = composite.file, window = window, composite = composite))
     }
 
     for (editor in editors) {
@@ -882,7 +891,7 @@ private fun getFilesToShow(project: Project, onlyEdited: Boolean, toolWindowsCou
     val maxFiles = max(editorFileCount, filesForInit.size)
     val minIndex = if (pinned) 0 else filesForInit.size - toolWindowsCount.coerceAtMost(maxFiles)
     for (i in filesForInit.size - 1 downTo minIndex) {
-      val info = SwitcherVirtualFile(project = project, file = filesForInit[i], window = null)
+      val info = SwitcherVirtualFile(project = project, file = filesForInit[i], window = null, composite = null)
       var add = true
       if (pinned) {
         for (fileInfo in filesData) {
@@ -955,15 +964,50 @@ private fun getIndexShortcut(index: Int): String? {
   return Strings.toUpperCase(index.toString(radix = (index + 1).coerceIn(2..36)))
 }
 
-private fun closeSwitcherVirtualFile(project: Project, file: VirtualFile, window: EditorWindow?): Boolean {
-  val fileEditorManager = FileEditorManager.getInstance(project) as FileEditorManagerImpl
-  val resolvedWindow = findAppropriateWindow(window)
-  if (resolvedWindow != null) {
-    return resolvedWindow.getComposite(file) == null || fileEditorManager.closeFileWithChecks(file, resolvedWindow)
+/** Opens the tab of [row] through the manager of the project of [row]. [project] is the project of the popup. */
+private fun openSwitcherVirtualFile(project: Project, row: SwitcherVirtualFile, mode: FileEditorManagerImpl.OpenMode) {
+  val manager = ProjectFileEditorManager.getInstance(row.project)
+  val file = row.file
+  if (mode == FileEditorManagerImpl.OpenMode.NEW_WINDOW) {
+    val place = EditorTabPlace.NewWindow(singleEditor = false)
+    manager.openBlocking(EditorOpenRequest(file, EditorTabActivation.FOCUS, place))
+  }
+  else if (row.window != null) {
+    val editorWindow = findAppropriateWindow(row.window)
+    if (editorWindow != null) {
+      manager.openBlocking(EditorOpenRequest(file, EditorTabActivation.FOCUS, editorWindow.tabPlace()))
+    }
+  }
+  else {
+    val settings = UISettings.getInstance().state
+    val oldValue = settings.reuseNotModifiedTabs
+    settings.reuseNotModifiedTabs = false
+    manager.openBlocking(EditorOpenRequest(file, EditorTabActivation.FOCUS, inputEventTabPlace(), reuseOpen = true))
+    if (LightEdit.owns(project)) {
+      LightEditFeatureUsagesUtil.logFileOpen(project, file, OpenPlace.RecentFiles)
+    }
+    if (oldValue) {
+      settings.reuseNotModifiedTabs = true
+    }
+  }
+}
+
+/** Closes the tab of [composite] in its window. With no [composite], closes the tabs of [file] of [project]. */
+private fun closeSwitcherVirtualFile(project: Project, file: VirtualFile, window: EditorWindow?, composite: EditorComposite?): Boolean {
+  val workspaceManager = WorkspaceFileEditorManager.getInstance(project)
+  if (composite != null) {
+    val compositeWindow = workspaceManager.windowOf(composite)
+    return compositeWindow == null || compositeWindow.closeTabs(listOf(composite), EditorClosePurpose.USER)
   }
 
-  val filesToClose = fileEditorManager.windows.mapNotNull { it.getComposite(file) }
-  return filesToClose.map { WorkspaceFileEditorManager.getInstance(project).windowOf(it)?.closeTabs(listOf(it), EditorClosePurpose.USER) ?: true }.all { it }
+  val resolvedWindow = findAppropriateWindow(window)
+  if (resolvedWindow != null) {
+    val tab = resolvedWindow.getComposite(project, file)
+    return tab == null || resolvedWindow.closeTabs(listOf(tab), EditorClosePurpose.USER)
+  }
+
+  val composites = workspaceManager.windows.mapNotNull { it.getComposite(project, file) }
+  return composites.map { workspaceManager.windowOf(it)?.closeTabs(listOf(it), EditorClosePurpose.USER) ?: true }.all { it }
 }
 
 private fun findAppropriateWindow(window: EditorWindow?): EditorWindow? {

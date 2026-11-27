@@ -2,6 +2,8 @@
 package com.intellij.openapi.fileEditor
 
 import com.intellij.ide.actions.CloseEditorAction
+import com.intellij.ide.actions.Switcher
+import com.intellij.ide.actions.SwitcherVirtualFile
 import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.actionSystem.impl.SimpleDataContext
 import com.intellij.openapi.application.UiWithModelAccess
@@ -253,6 +255,71 @@ internal class WorkspaceFileEditorManagerTwoProjectTest {
       assertThat(memberWindow.allComposites).doesNotContain(memberComposite)
       assertThat(setup.workspaceManager.windowOf(hostComposite)?.allComposites).contains(hostComposite)
     }
+
+  @Test
+  fun `a switcher row closes the tab of its composite`(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+    val setup = fixture.get()
+    val file = setup.createFile(setup.hostProject, "shared.txt")
+    setup.hostManager.open(EditorOpenRequest(file, EditorTabActivation.SELECT))
+    setup.memberManager.open(EditorOpenRequest(file, EditorTabActivation.SELECT))
+    setup.activate(setup.hostProject)
+    val hostComposite = checkNotNull(setup.hostManager.getComposite(file))
+    val memberComposite = checkNotNull(setup.memberManager.getComposite(file))
+    val memberWindow = checkNotNull(setup.workspaceManager.windowOf(memberComposite))
+
+    val closed = Switcher.SwitcherPanel.closeVirtualFileForTest(setup.memberProject, file, memberWindow, memberComposite)
+
+    assertThat(closed).isTrue()
+    assertThat(memberWindow.allComposites).doesNotContain(memberComposite)
+    assertThat(setup.workspaceManager.windowOf(hostComposite)?.allComposites).contains(hostComposite)
+  }
+
+  @Test
+  fun `a switcher row with no tab keeps the tab of the other project`(): Unit =
+    timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+      val setup = fixture.get()
+      val file = setup.createFile(setup.hostProject, "shared.txt")
+      setup.hostManager.open(EditorOpenRequest(file, EditorTabActivation.SELECT))
+      setup.memberManager.open(EditorOpenRequest(file, EditorTabActivation.SELECT))
+      setup.activate(setup.memberProject)
+      val memberComposite = checkNotNull(setup.memberManager.getComposite(file))
+      val memberWindow = checkNotNull(setup.workspaceManager.windowOf(memberComposite))
+
+      Switcher.SwitcherPanel.closeVirtualFileForTest(setup.hostProject, file, window = null)
+
+      assertThat(memberWindow.allComposites).contains(memberComposite)
+    }
+
+  @Test
+  fun `a switcher row opens the tab of its own project`(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+    val setup = fixture.get()
+    val file = setup.createFile(setup.hostProject, "shared.txt")
+    val other = setup.createFile(setup.hostProject, "other.txt")
+    for (manager in listOf(setup.hostManager, setup.memberManager)) {
+      manager.open(EditorOpenRequest(file, EditorTabActivation.SELECT))
+      manager.open(EditorOpenRequest(other, EditorTabActivation.SELECT))
+    }
+    val hostComposite = setup.hostManager.getAllComposites(file).single()
+    val memberComposite = setup.memberManager.getAllComposites(file).single()
+    val hostWindow = checkNotNull(setup.workspaceManager.windowOf(hostComposite))
+    val memberWindow = checkNotNull(setup.workspaceManager.windowOf(memberComposite))
+    val hostTabs = hostWindow.allComposites
+    val memberTabs = memberWindow.allComposites
+    setup.activate(setup.hostProject)
+
+    val memberRow = SwitcherVirtualFile(setup.memberProject, file, memberWindow, memberComposite)
+    Switcher.SwitcherPanel.openVirtualFileForTest(setup.hostProject, memberRow)
+
+    assertThat(memberWindow.selectedComposite).isSameAs(memberComposite)
+    assertThat(memberWindow.allComposites).containsExactlyElementsOf(memberTabs)
+    assertThat(hostWindow.selectedComposite).isNotSameAs(hostComposite)
+
+    val hostRow = SwitcherVirtualFile(setup.hostProject, file, hostWindow, hostComposite)
+    Switcher.SwitcherPanel.openVirtualFileForTest(setup.memberProject, hostRow)
+
+    assertThat(hostWindow.selectedComposite).isSameAs(hostComposite)
+    assertThat(hostWindow.allComposites).containsExactlyElementsOf(hostTabs)
+  }
 
   private suspend fun openOneFileInEachProject(setup: TwoProjectWorkspace): kotlin.Pair<VirtualFile, VirtualFile> {
     val a = setup.createFile(setup.hostProject, "a.txt")

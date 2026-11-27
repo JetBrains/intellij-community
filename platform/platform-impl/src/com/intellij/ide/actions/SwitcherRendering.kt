@@ -4,6 +4,7 @@ package com.intellij.ide.actions
 import com.intellij.ide.IdeBundle.message
 import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.ActionToolbar
+import com.intellij.openapi.fileEditor.impl.EditorComposite
 import com.intellij.openapi.fileEditor.impl.EditorWindow
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl.OpenMode
 import com.intellij.openapi.keymap.KeymapUtil.getShortcutText
@@ -134,7 +135,9 @@ internal class SwitcherToolWindow(val window: ToolWindow, shortcut: Boolean) : S
 class SwitcherVirtualFile(
   val project: Project,
   val file: VirtualFile,
-  val window: EditorWindow?
+  val window: EditorWindow?,
+  /** The composite of the tab of this row. `null`: the row is a recent file, not a tab. */
+  val composite: EditorComposite?,
 ) : SwitcherListItem, BackgroundSupplier {
 
   private val icon by lazy { IconUtil.getIcon(file, ICON_FLAG_READ_STATUS, project) }

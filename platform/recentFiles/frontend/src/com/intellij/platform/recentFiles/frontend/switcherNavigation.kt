@@ -9,6 +9,7 @@ import com.intellij.ide.ui.UISettings
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
+import com.intellij.openapi.fileEditor.workspace.EditorClosePurpose
 import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
 import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
 import com.intellij.openapi.fileEditor.workspace.inputEventTabPlace
@@ -105,7 +106,7 @@ internal fun closeEditorForFile(selectedFile: SwitcherVirtualFile, project: Proj
     fileEditorManager.closeFile(virtualFile, false, false)
   }
   else {
-    fileEditorManager.closeFile(virtualFile, window)
+    window.closeTabs(listOfNotNull(window.getComposite(virtualFile)), EditorClosePurpose.PROGRAM)
   }
 
   return fileEditorManager.getAllEditors(virtualFile).isEmpty()
