@@ -12,6 +12,7 @@ import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.asContextElement
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.openapi.wm.ToolWindow
@@ -24,6 +25,7 @@ import com.intellij.terminal.TerminalTitle
 import com.intellij.terminal.frontend.action.TerminalEmulatorBadgeAction
 import com.intellij.terminal.frontend.action.TerminalRenameTabAction
 import com.intellij.terminal.frontend.fus.TerminalFocusFusService
+import com.intellij.terminal.frontend.session.TerminalSessionsManager
 import com.intellij.terminal.frontend.session.persistentSessions.TerminalPersistentSessionsPolicy
 import com.intellij.terminal.frontend.toolwindow.TerminalRequestedProcessOptions
 import com.intellij.terminal.frontend.toolwindow.TerminalTabsManagerListener
@@ -345,11 +347,25 @@ class TerminalToolWindowTabsManagerImpl(
     content.description = StringUtil.escapeXmlEntities(title.buildSettingsAwareFullTitle())
     // Keep the resolved default name, so the built tab gets the same name.
     content.setPendingTerminalTab(storedTab.copy(name = title.userDefinedTitle ?: title.defaultTitle))
+    endPersistentSessionOnClose(content, storedTab)
 
     val contentManager = getToolWindow().contentManager
     contentManager.addContent(content, index)
     val tabCount = contentManager.contentsRecursively.size
     logInBackground { ReworkedTerminalUsageCollector.logTabOpened(project, TerminalTabOpeningWay.TABS_RESTORE, tabCount) }
+  }
+
+  /** A pending tab has no session, so its close ends the persistent session of [storedTab] here. A built tab ends it through its session. */
+  private fun endPersistentSessionOnClose(content: Content, storedTab: TerminalSessionPersistedTab) {
+    val id = storedTab.persistentSessionId?.let(::TerminalPersistentSessionId) ?: return
+    if (!TerminalPersistentSessionsPolicy.getInstance().shouldUsePersistentSessions(null)) return
+    // Now, not at the close: a manager that the close of the project creates misses the start of that close.
+    val sessionsManager = TerminalSessionsManager.getInstance(project)
+    Disposer.register(content) {
+      if (content.getPendingTerminalTab() != null) {
+        sessionsManager.terminatePersistentSessionOfClosedTab(id)
+      }
+    }
   }
 
   /** The first FUS call initializes the collector, which is slow. Read the values on the EDT and log in the background. */
