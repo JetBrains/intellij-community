@@ -29,6 +29,7 @@ import com.intellij.openapi.wm.impl.FrameTitleBuilder
 import com.intellij.openapi.wm.impl.PlatformFrameTitleBuilder
 import com.intellij.openapi.wm.impl.TitleInfoProvider.Companion.getProviders
 import com.intellij.openapi.wm.impl.customFrameDecorations.header.CustomHeader
+import com.intellij.openapi.workspace.workspace
 import com.intellij.platform.ide.CoreUiCoroutineScopeHolder
 import com.intellij.ui.AncestorListenerAdapter
 import com.intellij.util.ui.JBUI
@@ -238,7 +239,7 @@ internal open class SelectedEditorFilePath(frame: JFrame) {
     components = shrinkingPaths
     updateTitlePaths()
 
-    busConnection.subscribe(FileEditorManagerListener.FILE_EDITOR_MANAGER, object : FileEditorManagerListener {
+    project.workspace.messageBus.connect(disposable).subscribe(FileEditorManagerListener.WORKSPACE_FILE_EDITOR_MANAGER, object : FileEditorManagerListener {
       override fun fileOpened(source: FileEditorManager, file: VirtualFile) {
         schedulePathUpdate()
       }

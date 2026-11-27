@@ -1,6 +1,7 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.wm.impl.headertoolbar
 
+import com.intellij.codeWithMe.ClientId
 import com.intellij.ide.impl.ProjectUtil
 import com.intellij.ide.ui.UISettings
 import com.intellij.openapi.Disposable
@@ -11,10 +12,11 @@ import com.intellij.openapi.actionSystem.remoting.ActionRemoteBehaviorSpecificat
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.editor.colors.EditorColorsManager
 import com.intellij.openapi.fileEditor.FileEditorManager
-import com.intellij.openapi.fileEditor.FileEditorOpenRequest
 import com.intellij.openapi.fileEditor.FileEditorManagerEvent
 import com.intellij.openapi.fileEditor.FileEditorManagerListener
+import com.intellij.openapi.fileEditor.FileEditorOpenRequest
 import com.intellij.openapi.fileEditor.history.EditorHistoryManager.Companion.getInstance
+import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
 import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.popup.JBPopup
@@ -34,6 +36,7 @@ import com.intellij.openapi.wm.impl.FrameTitleBuilder
 import com.intellij.openapi.wm.impl.ListenableToolbarComboButton
 import com.intellij.openapi.wm.impl.ToolbarComboButton
 import com.intellij.openapi.wm.impl.ToolbarComboButtonModel
+import com.intellij.openapi.workspace.workspace
 import com.intellij.ui.ColorUtil
 import com.intellij.ui.JBColor
 import com.intellij.ui.UIBundle
@@ -56,8 +59,20 @@ class FilenameToolbarWidgetAction : ExpandableComboAction(), DumbAware, ActionRe
     val uiSettings = UISettings.getInstance()
     if (uiSettings.editorTabPlacement != UISettings.TABS_NONE && !(uiSettings.fullPathsInWindowHeader)) return
     val project = e.project ?: return
-    val file = FileEditorManager.getInstance(project).selectedFiles.firstOrNull() ?: return
-    updatePresentationFromFile(project, file, e.presentation)
+    val (fileProject, file) = selectedFileOf(project) ?: return
+    updatePresentationFromFile(fileProject, file, e.presentation)
+  }
+
+  /**
+   * The selected file of the active tree of the workspace, with its project. Any thread can call it.
+   * A remote client reads its own selection from the manager of [project].
+   */
+  private fun selectedFileOf(project: Project): Pair<Project, VirtualFile>? {
+    if (!ClientId.isCurrentlyUnderLocalId) {
+      return FileEditorManager.getInstance(project).selectedFiles.firstOrNull()?.let { project to it }
+    }
+    val composite = WorkspaceFileEditorManager.getInstance(project).selectedCompositeFlow.value ?: return null
+    return composite.project to composite.file
   }
 
   private fun updatePresentationFromFile(project: Project, file: VirtualFile, presentation: Presentation) {
@@ -121,10 +136,8 @@ class FilenameToolbarWidgetAction : ExpandableComboAction(), DumbAware, ActionRe
         e.consume()
         val project = ProjectUtil.getProjectForComponent(this@FilenameToolbarWidget)
         if (project != null) {
-          val files = FileEditorManager.getInstance(project).selectedFiles
-          if (files.isNotEmpty()) {
-            FileEditorManager.getInstance(project).closeFile(files[0])
-          }
+          val (fileProject, file) = selectedFileOf(project) ?: return
+          FileEditorManager.getInstance(fileProject).closeFile(file)
         }
         return
       }
@@ -153,7 +166,7 @@ class FilenameToolbarWidgetAction : ExpandableComboAction(), DumbAware, ActionRe
           updateWidgetAction()
         }
       }
-      project.messageBus.connect(disposable).subscribe(FileEditorManagerListener.FILE_EDITOR_MANAGER, editorListener)
+      project.workspace.messageBus.connect(disposable).subscribe(FileEditorManagerListener.WORKSPACE_FILE_EDITOR_MANAGER, editorListener)
     }
   }
 

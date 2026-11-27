@@ -39,6 +39,7 @@ import com.intellij.openapi.wm.StatusBarWidget
 import com.intellij.openapi.wm.StatusBarWidget.Multiframe
 import com.intellij.openapi.wm.StatusBarWidget.WidgetPresentation
 import com.intellij.openapi.wm.impl.status.TextPanel.WithIconAndArrows
+import com.intellij.openapi.workspace.workspace
 import com.intellij.platform.ide.progress.ModalTaskOwner
 import com.intellij.ui.ClickListener
 import com.intellij.ui.awt.RelativePoint
@@ -119,7 +120,7 @@ abstract class EditorBasedStatusBarPopup(
         .collectLatest(::doUpdate)
     }.cancelOnDispose(this)
 
-    myConnection.subscribe(FileEditorManagerListener.FILE_EDITOR_MANAGER, object : FileEditorManagerListener {
+    project.workspace.messageBus.connect(this).subscribe(FileEditorManagerListener.WORKSPACE_FILE_EDITOR_MANAGER, object : FileEditorManagerListener {
       override fun fileOpened(source: FileEditorManager, file: VirtualFile) {
         fileChanged(file)
       }
@@ -133,10 +134,8 @@ abstract class EditorBasedStatusBarPopup(
           return
         }
 
-        val newFile = event.newFile
-        val fileEditor = if (newFile == null) null else FileEditorManager.getInstance(project).getSelectedEditor(newFile)
-        editor = WeakReference((fileEditor as? TextEditor)?.editor)
-        fileChanged(newFile)
+        editor = WeakReference((event.newEditor as? TextEditor)?.editor)
+        fileChanged(event.newFile)
       }
     })
 
