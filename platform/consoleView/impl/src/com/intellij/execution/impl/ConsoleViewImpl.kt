@@ -47,6 +47,7 @@ import com.intellij.openapi.actionSystem.PlatformCoreDataKeys
 import com.intellij.openapi.actionSystem.PlatformDataKeys
 import com.intellij.openapi.actionSystem.UiCompatibleDataProvider
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.application.WriteIntentReadAction
@@ -80,6 +81,7 @@ import com.intellij.openapi.editor.impl.ContextMenuPopupHandler
 import com.intellij.openapi.editor.impl.DocumentImpl
 import com.intellij.openapi.editor.impl.DocumentMarkupModel
 import com.intellij.openapi.editor.impl.EditorImpl
+import com.intellij.openapi.editor.impl.awaitEditorClassesPreparation
 import com.intellij.openapi.editor.impl.softwrap.SoftWrapAppliancePlaces
 import com.intellij.openapi.editor.markup.RangeHighlighter
 import com.intellij.openapi.ide.CopyPasteManager
@@ -108,6 +110,7 @@ import com.intellij.util.DocumentUtil
 import com.intellij.util.ObjectUtils
 import com.intellij.util.SmartList
 import com.intellij.util.SystemProperties
+import com.intellij.util.cancelOnDispose
 import com.intellij.util.concurrency.AppExecutorUtil
 import com.intellij.util.concurrency.ThreadingAssertions
 import com.intellij.util.concurrency.annotations.RequiresEdt
@@ -116,6 +119,9 @@ import com.intellij.util.text.CharArrayUtil
 import com.intellij.util.ui.EDT
 import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.UIUtil
+import com.intellij.util.ui.initOnShow
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.NonNls
 import org.jetbrains.annotations.TestOnly
@@ -322,9 +328,8 @@ open class ConsoleViewImpl protected constructor(
 
   override fun clear() {
     synchronized(LOCK) {
-      if (editor == null) return
-      // real document content will be cleared on the next flush;
       myDeferredBuffer.clear()
+      if (editor == null) return
     }
     if (!flushAlarm.isDisposed) {
       cancelAllFlushRequests()
@@ -443,6 +448,22 @@ open class ConsoleViewImpl protected constructor(
     return this
   }
 
+  /**
+   * Creates the console editor when the console shows for the first time, after the BG preparation of the editor classes.
+   * Then [onEditorCreated] runs on the EDT.
+   * Until that time, the console keeps its output in the buffer.
+   */
+  @ApiStatus.Internal
+  inline fun initEditorOnShow(crossinline onEditorCreated: () -> Unit = {}) {
+    initOnShow("console editor initialization") {
+      awaitEditorClassesPreparation()
+      withContext(Dispatchers.EDT) {
+        getComponent()
+        onEditorCreated()
+      }
+    }.cancelOnDispose(this)
+  }
+
   protected open fun createCompositeFilter(): CompositeFilter {
     val compositeFilter = CompositeFilter(project, ContainerUtil.concat(myCustomFilters, predefinedFilters))
     compositeFilter.setForceUseAllFilters(true)
@@ -524,10 +545,10 @@ open class ConsoleViewImpl protected constructor(
       spareTimeAlarm.cancelAllRequests()
       disposeEditor()
       editor.putUserData(CONSOLE_VIEW_IN_EDITOR_VIEW, null)
-      synchronized(LOCK) {
-        myDeferredBuffer.clear()
-        myEditor = null
-      }
+    }
+    synchronized(LOCK) {
+      myDeferredBuffer.clear()
+      myEditor = null
     }
   }
 
@@ -1670,7 +1691,8 @@ open class ConsoleViewImpl protected constructor(
           return@EditorColorsListener
         }
 
-        ConsoleTokenUtil.updateAllTokenTextAttributes(editor!!, project)
+        val consoleEditor = editor ?: return@EditorColorsListener
+        ConsoleTokenUtil.updateAllTokenTextAttributes(consoleEditor, project)
       })
     if (usePredefinedMessageFilter) {
       if (!isCurrentlyUnderLocalId && predefinedFilters.isEmpty()) {

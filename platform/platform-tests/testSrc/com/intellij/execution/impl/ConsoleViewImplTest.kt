@@ -91,6 +91,19 @@ class ConsoleViewImplTest : LightPlatformTestCase() {
     }
   }
 
+  fun testClearBeforeEditorCreation() {
+    val view = ConsoleViewImpl(project, true)
+    Disposer.register(console, view)
+    view.print("old", ConsoleViewContentType.NORMAL_OUTPUT)
+    view.clear()
+    view.print("new", ConsoleViewContentType.NORMAL_OUTPUT)
+    assertNull(view.editor)
+
+    view.component
+    view.flushDeferredText()
+    assertEquals("new", view.text)
+  }
+
   fun testTypeText() {
     console.print("Initial", ConsoleViewContentType.NORMAL_OUTPUT)
     console.flushDeferredText()

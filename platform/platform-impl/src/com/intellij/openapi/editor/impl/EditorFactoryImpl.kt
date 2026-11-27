@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.editor.impl
 
+import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.ide.ui.UISettings
 import com.intellij.injected.editor.DocumentWindow
 import com.intellij.openapi.Disposable
@@ -70,7 +71,13 @@ class EditorFactoryImpl(private val coroutineScope: CoroutineScope) : EditorFact
     context = Dispatchers.Default + CoroutineName("editor classes preparation"),
     start = CoroutineStart.LAZY,
   ) {
-    warmUpEditorClasses(EP)
+    try {
+      warmUpEditorClasses(EP)
+    }
+    catch (e: Exception) {
+      rethrowControlFlowException(e)
+      LOG.warn("Cannot prepare editor classes", e)
+    }
   }
 
   init {

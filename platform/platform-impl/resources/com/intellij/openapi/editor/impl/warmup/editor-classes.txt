@@ -9,6 +9,7 @@ com.intellij.openapi.editor.impl.ScrollingModelImpl
 com.intellij.openapi.editor.impl.SoftWrapModelImpl
 com.intellij.openapi.editor.impl.EditorState
 com.intellij.openapi.editor.impl.EditorSettingsState
+com.intellij.openapi.editor.impl.FontInfo
 com.intellij.openapi.editor.impl.EditorAccessibilityCaret
 com.intellij.openapi.editor.impl.EditorAccessibilityDocument
 com.intellij.openapi.editor.impl.view.EditorView
@@ -183,6 +184,7 @@ com.intellij.openapi.editor.impl.CustomWrapModelImpl$CustomWrapTree
 com.intellij.openapi.editor.impl.DefaultEditorScrollableIncrementProvider
 com.intellij.openapi.editor.impl.DisplayedFoldingAnchor$Type
 com.intellij.openapi.editor.impl.DocumentListenerDisposable
+com.intellij.openapi.editor.impl.DocumentMarkupModel
 com.intellij.openapi.editor.impl.EditorAccessibleText$Companion
 com.intellij.openapi.editor.impl.EditorAccessibleText$Fold
 com.intellij.openapi.editor.impl.EditorColorSchemeDelegate
@@ -364,6 +366,7 @@ com.intellij.openapi.editor.impl.view.PositionedLineFragment
 com.intellij.openapi.editor.impl.view.SimpleGlyphFragment
 com.intellij.openapi.editor.impl.view.SpecialCharacterFragment
 com.intellij.openapi.editor.impl.view.SyntheticLineChunk
+com.intellij.openapi.editor.impl.view.TabFragment
 com.intellij.openapi.editor.impl.view.TextFonts
 com.intellij.openapi.editor.impl.view.TextFonts$Companion
 com.intellij.openapi.editor.impl.view.TextFonts$WidthCaches

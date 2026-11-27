@@ -52,7 +52,6 @@ import com.intellij.ui.content.impl.ContentImpl;
 import com.intellij.util.SingleEdtTaskScheduler;
 import com.intellij.util.SmartList;
 import com.intellij.util.concurrency.EdtExecutorService;
-import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.ui.EmptyIcon;
 import com.intellij.util.ui.JBUI;
 import com.intellij.util.ui.UIUtil;
@@ -75,7 +74,6 @@ import java.awt.BorderLayout;
 import java.awt.Toolkit;
 import java.awt.event.AWTEventListener;
 import java.awt.event.FocusEvent;
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -101,9 +99,7 @@ public final class MultipleBuildsViewImpl implements MultipleBuildsView {
 
   private final Project myProject;
   private final BuildContentManager myBuildContentManager;
-  private final AtomicBoolean isInitializeStarted;
   private final AtomicBoolean isFirstErrorShown = new AtomicBoolean();
-  private final List<Runnable> myPostponedRunnables;
   private final ProgressWatcher myProgressWatcher;
   private final OnePixelSplitter threeComponentsSplitter;
   private final JBList<BuildInfo> myBuildsList;
@@ -124,8 +120,6 @@ public final class MultipleBuildsViewImpl implements MultipleBuildsView {
     myBuildContentManager = buildContentManager;
     myViewManager = viewManager;
     myFocusWatcher = new FocusWatcher();
-    isInitializeStarted = new AtomicBoolean();
-    myPostponedRunnables = ContainerUtil.createConcurrentList();
     threeComponentsSplitter = new OnePixelSplitter(SPLITTER_PROPERTY, 0.25f);
     if (ExperimentalUI.isNewUI()) {
       ScrollableContentBorder.setup(threeComponentsSplitter, Side.LEFT);
@@ -184,7 +178,7 @@ public final class MultipleBuildsViewImpl implements MultipleBuildsView {
     List<Runnable> runOnEdt = new SmartList<>();
     BuildInfo buildInfo;
     if (event instanceof StartBuildEvent startBuildEvent) {
-      if (isInitializeStarted.get()) {
+      if (myContent != null) {
         clearOldBuilds(runOnEdt, startBuildEvent);
       }
       buildInfo = new BuildInfo(startBuildEvent.getBuildDescriptor());
@@ -302,66 +296,52 @@ public final class MultipleBuildsViewImpl implements MultipleBuildsView {
       }
     });
 
-    if (myContent == null) {
-      myPostponedRunnables.addAll(runOnEdt);
-      if (isInitializeStarted.compareAndSet(false, true)) {
-        EdtExecutorService.getInstance().execute(() -> {
-          if (myDisposed) return;
-          Toolkit.getDefaultToolkit().addAWTEventListener(myFocusWatcher, AWTEvent.FOCUS_EVENT_MASK);
-          myBuildsList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-          myBuildsList.addListSelectionListener(new ListSelectionListener() {
-            @Override
-            public void valueChanged(ListSelectionEvent e) {
-              BuildInfo selectedBuild = myBuildsList.getSelectedValue();
-              if (selectedBuild == null) return;
-              setActiveView(myViewMap.get(selectedBuild));
-            }
-          });
+    EdtExecutorService.getInstance().execute(() -> {
+      if (myDisposed) return;
+      if (myContent == null) initializeContent();
+      runOnEdt.forEach(Runnable::run);
+    });
+  }
 
-          final JComponent consoleComponent = new MultipleBuildsPanel();
-          consoleComponent.add(threeComponentsSplitter, BorderLayout.CENTER);
-          myToolbarActions = new DefaultActionGroup();
-          ActionToolbar tb = ActionManager.getInstance().createActionToolbar("BuildView", myToolbarActions, false);
-          tb.setTargetComponent(consoleComponent);
-          if (!ExperimentalUI.isNewUI()) {
-            tb.getComponent().setBorder(
-              JBUI.Borders.merge(tb.getComponent().getBorder(), JBUI.Borders.customLine(OnePixelDivider.BACKGROUND, 0, 0, 0, 1), true)
-            );
-          }
-          consoleComponent.add(tb.getComponent(), BorderLayout.WEST);
-
-          myContent = new ContentImpl(consoleComponent, myViewManager.getViewName(), true) {
-            @Override
-            public void dispose() {
-              super.dispose();
-              Disposer.dispose(MultipleBuildsViewImpl.this);
-              myViewManager.onBuildsViewRemove(MultipleBuildsViewImpl.this);
-            }
-          };
-
-          Icon contentIcon = myViewManager.getContentIcon();
-          if (contentIcon != null) {
-            myContent.setIcon(contentIcon);
-            myContent.putUserData(ToolWindow.SHOW_CONTENT_ICON, Boolean.TRUE);
-          }
-          myBuildContentManager.addContent(myContent);
-
-          List<Runnable> postponedRunnables = new ArrayList<>(myPostponedRunnables);
-          myPostponedRunnables.clear();
-          for (Runnable postponedRunnable : postponedRunnables) {
-            postponedRunnable.run();
-          }
-        });
+  private void initializeContent() {
+    Toolkit.getDefaultToolkit().addAWTEventListener(myFocusWatcher, AWTEvent.FOCUS_EVENT_MASK);
+    myBuildsList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+    myBuildsList.addListSelectionListener(new ListSelectionListener() {
+      @Override
+      public void valueChanged(ListSelectionEvent e) {
+        BuildInfo selectedBuild = myBuildsList.getSelectedValue();
+        if (selectedBuild == null) return;
+        setActiveView(myViewMap.get(selectedBuild));
       }
+    });
+
+    final JComponent consoleComponent = new MultipleBuildsPanel();
+    consoleComponent.add(threeComponentsSplitter, BorderLayout.CENTER);
+    myToolbarActions = new DefaultActionGroup();
+    ActionToolbar tb = ActionManager.getInstance().createActionToolbar("BuildView", myToolbarActions, false);
+    tb.setTargetComponent(consoleComponent);
+    if (!ExperimentalUI.isNewUI()) {
+      tb.getComponent().setBorder(
+        JBUI.Borders.merge(tb.getComponent().getBorder(), JBUI.Borders.customLine(OnePixelDivider.BACKGROUND, 0, 0, 0, 1), true)
+      );
     }
-    else {
-      EdtExecutorService.getInstance().execute(() -> {
-        if (myDisposed) return;
-        for (Runnable runnable : runOnEdt) {
-          runnable.run();
-        }
-      });
+    consoleComponent.add(tb.getComponent(), BorderLayout.WEST);
+
+    myContent = new ContentImpl(consoleComponent, myViewManager.getViewName(), true) {
+      @Override
+      public void dispose() {
+        super.dispose();
+        Disposer.dispose(MultipleBuildsViewImpl.this);
+        myViewManager.onBuildsViewRemove(MultipleBuildsViewImpl.this);
+      }
+    };
+
+    Icon contentIcon = myViewManager.getContentIcon();
+    if (contentIcon != null) {
+      myContent.setIcon(contentIcon);
+      myContent.putUserData(ToolWindow.SHOW_CONTENT_ICON, Boolean.TRUE);
     }
+    myBuildContentManager.addContent(myContent);
   }
 
   private void setActiveView(@Nullable BuildView view) {

@@ -475,7 +475,6 @@ kotlin.reflect.jvm.internal.types.ReflectTypeSystemContext
 kotlin.reflect.jvm.internal.impl.types.model.TypeSystemContext
 kotlin.reflect.jvm.internal.impl.types.model.TypeSystemOptimizationContext
 kotlin.reflect.jvm.internal.impl.types.model.TypeVariance
-com.intellij.openapi.editor.impl.DocumentMarkupModel
 com.intellij.openapi.editor.impl.DocumentMarkupModelManager
 com.intellij.application.options.codeStyle.cache.CodeStyleCachingService
 com.intellij.application.options.codeStyle.cache.CodeStyleCachingServiceImpl
@@ -690,7 +689,6 @@ com.intellij.openapi.editor.impl.view.TextLayoutCache
 com.intellij.openapi.editor.impl.view.DocumentLineState
 com.intellij.openapi.editor.impl.view.DocumentLineState$LeftToRightText
 com.intellij.openapi.editor.impl.view.CharWidthCache
-com.intellij.openapi.editor.impl.view.TabFragment
 com.intellij.openapi.editor.impl.view.LineFragment
 com.intellij.openapi.editor.impl.view.HighlighterVisualModel
 com.intellij.util.ui.UiScopeKt$launchOnShowFixed$1
@@ -1031,7 +1029,6 @@ java.text.CharacterIterator
 com.intellij.ui.EditorNotificationsImpl
 com.intellij.openapi.editor.ex.DocumentSnapshot
 com.intellij.ide.plugins.UnambiguousPluginSet
-com.intellij.openapi.editor.impl.FontInfo
 com.intellij.ide.plugins.UnambiguousPluginSet$Companion
 kotlin.coroutines.jvm.internal.RestrictedSuspendLambda
 kotlin.coroutines.jvm.internal.RestrictedContinuationImpl
