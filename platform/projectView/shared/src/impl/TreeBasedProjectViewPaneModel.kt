@@ -1156,6 +1156,9 @@ abstract class TreeBasedProjectViewPaneModel<T : ProjectViewNodeUserObject>(over
       if (oldModels == null) { // first time loaded, must send even if empty
         LOG.trace { "The children were loaded for the first time, applying as-is" }
         setNewChildren(parentModel, newChildren)
+        if (newChildren.isEmpty()) {
+          updateAfterEmptyFirstLoad(parentModel)
+        }
         return
       }
 
@@ -1324,6 +1327,19 @@ abstract class TreeBasedProjectViewPaneModel<T : ProjectViewNodeUserObject>(over
           }
         })
       }
+    }
+
+    /**
+     * Schedules an update of a non-leaf [node] whose first load gave no children.
+     *
+     * The load can teach the node that it has no children.
+     * For example, the listing of a remote directory fills the VFS cache that `PsiDirectoryNode.isAlwaysShowPlus` reads.
+     * The new model can then make the node a leaf.
+     */
+    private fun updateAfterEmptyFirstLoad(node: ProjectViewNodeModelImpl<T>) {
+      if (node.id == SUPER_ROOT_ID || node.presentation.isLeaf) return
+      LOG.debug { "The first load of ${n(node.id)} gave no children, updating the node" }
+      updateNode(node.id, options = null)
     }
 
     private suspend fun removeChildren(parent: BackendProjectViewNodeModel<T>?) {
