@@ -138,8 +138,6 @@ internal class LightweightDocumentCommitInvariantsTest {
   }
 
   /**
-   * AI-generated test.
-   *
    * `doCommitLightweight` must set the commit flag before it calls the document commit processor.
    *
    * ```
@@ -189,9 +187,6 @@ internal class LightweightDocumentCommitInvariantsTest {
     }
   }
 
-  /**
-   * AI-generated test.
-   */
   @Test
   fun `lightweight commit does not publish document commit side effects`(@TestDisposable disposable: Disposable) = runVersionedTest {
     val document = editor.document
@@ -249,8 +244,6 @@ internal class LightweightDocumentCommitInvariantsTest {
   }
 
   /**
-   * AI-generated test.
-   *
    * Smart pointers are not versioned, so a lightweight commit must leave every pointer of the main timeline alone. The
    * commit must not run `updatePointers`, which shifts a range by the pending events, and must not run
    * `updatePointerTargetsAfterReparse`, which re-anchors a pointer that has a cached element.
@@ -317,8 +310,6 @@ internal class LightweightDocumentCommitInvariantsTest {
   }
 
   /**
-   * AI-generated test.
-   *
    * The scenario that the separate state holder exists for. A forked timeline keeps its own last committed text, so a
    * later computation in the same timeline reparses from that text and not from the published one.
    *
@@ -391,8 +382,6 @@ internal class LightweightDocumentCommitInvariantsTest {
   }
 
   /**
-   * AI-generated test.
-   *
    * The main version counter advances in every write action, but the pending state of a document must not. It ends only
    * when the document is published.
    *
@@ -431,8 +420,6 @@ internal class LightweightDocumentCommitInvariantsTest {
   }
 
   /**
-   * AI-generated test.
-   *
    * A publish retires the event log that a forked watermark points into, so a publish must drop the baseline of every
    * forked timeline of that document.
    *
@@ -484,8 +471,6 @@ internal class LightweightDocumentCommitInvariantsTest {
   }
 
   /**
-   * AI-generated test.
-   *
    * A forked baseline belongs to one exclusive version, so a commit in one timeline must not commit another one.
    *
    * Note that `doForkTimeline` derives the forked version from the current main version. Two forks taken with no write
@@ -539,8 +524,6 @@ internal class LightweightDocumentCommitInvariantsTest {
   }
 
   /**
-   * AI-generated test.
-   *
    * The answer to "does this document wait for a commit?" belongs to one document, not to the whole timeline. A single
    * flag for every document reported one answer for all of them.
    *
@@ -581,8 +564,6 @@ internal class LightweightDocumentCommitInvariantsTest {
   }
 
   /**
-   * AI-generated test.
-   *
    * Both `performWhenAllCommitted` methods need the main timeline queue of uncommitted documents, and they schedule a
    * commit that publishes to the main timeline. A versioned computation must not use either.
    *
@@ -618,8 +599,6 @@ internal class LightweightDocumentCommitInvariantsTest {
   }
 
   /**
-   * AI-generated test
-   *
    * A publish must end the isolated timeline of the document.
    *
    * The forked version stays frozen as long as the timeline lives, and a frozen version holds the cleanup barrier of
@@ -663,8 +642,6 @@ internal class LightweightDocumentCommitInvariantsTest {
   }
 
   /**
-   * AI-generated test
-   *
    * A block that commits nothing must end the isolated timeline of the document.
    *
    * The document has no pending change here, so no lightweight commit records a forked baseline. A later call reads the
@@ -697,8 +674,6 @@ internal class LightweightDocumentCommitInvariantsTest {
   }
 
   /**
-   * AI-generated test
-   *
    * A second call for the same document must reuse the timeline of the first one, so it reparses from its own last
    * commit instead of the published text.
    *
@@ -776,8 +751,6 @@ internal class LightweightDocumentCommitInvariantsTest {
   }
 
   /**
-   * AI-generated test
-   *
    * Each document has its own isolated timeline, so a nested call for another document would run that document on a
    * timeline that does not belong to it.
    *
@@ -813,8 +786,6 @@ internal class LightweightDocumentCommitInvariantsTest {
   }
 
   /**
-   * AI-generated test.
-   *
    * The central invariant of a lightweight commit: the baseline that the fork records is the text that its committed PSI matches.
    *
    * ```
