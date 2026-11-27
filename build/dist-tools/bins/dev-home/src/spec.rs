@@ -127,14 +127,11 @@ fn validate(spec: &HomeSpec) -> Result<()> {
 }
 
 impl HomeSpec {
-    /// The source file of the layout file `destination`: a file of `files`, a file inside the deepest tree, or the
+    /// The source file of the layout file `destination`: a file of `files`, a file inside the deepest tree, or else the
     /// source of its `runfile` in `sources`.
     pub(crate) fn source(&self, destination: &str, runfile: Option<&str>) -> Result<PathBuf> {
         if let Some(file) = self.files.get(destination) {
             return Ok(file.clone());
-        }
-        if let Some(source) = runfile.and_then(|runfile| self.sources.get(runfile)) {
-            return Ok(source.clone());
         }
         let mut end = destination.len();
         while let Some(slash) = destination[..end].rfind('/') {
@@ -142,6 +139,9 @@ impl HomeSpec {
                 return Ok(tree.join(&destination[slash + 1..]));
             }
             end = slash;
+        }
+        if let Some(source) = runfile.and_then(|runfile| self.sources.get(runfile)) {
+            return Ok(source.clone());
         }
         bail!("the home spec names no source for {destination}")
     }

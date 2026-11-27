@@ -19,7 +19,8 @@
 //!
 //! The rule `context_plugin_dir` runs it with `--context-plugin-executables` and one `--component-manifest` per plugin
 //! component. Then the composer composes nothing and writes only the executable list of the pool, see
-//! [`context_plugins`].
+//! [`context_plugins`]. With `--context-plugin-tree`, `--tree-prefix` and one `--component-manifest`, it writes one
+//! subtree of the plugin directory of a component as a directory artifact, see [`context_plugin_tree`].
 
 use std::ffi::OsString;
 use std::fs;
@@ -33,6 +34,7 @@ use component::{classpath, manifest, paths};
 use crate::compose::{ComposeOptions, DevBuildComponent};
 
 mod compose;
+mod context_plugin_tree;
 mod context_plugins;
 mod fingerprint;
 mod ide_config;
@@ -60,6 +62,12 @@ fn run(args: impl IntoIterator<Item = OsString>, errors: &mut dyn Write) -> u8 {
     let Some(mut options) = cli::ok_or_report(errors, cli::parse(args)) else {
         return 1;
     };
+    let Some(tree) = cli::ok_or_report(errors, optional_path(&mut options, "--context-plugin-tree")) else {
+        return 1;
+    };
+    if let Some(output) = tree {
+        return cli::exit_code(errors, write_context_plugin_tree(options, &output), 1);
+    }
     let Some(executables) = cli::ok_or_report(errors, optional_path(&mut options, "--context-plugin-executables")) else {
         return 1;
     };
@@ -98,6 +106,15 @@ fn write_context_plugin_executables(mut options: cli::Options, output: &Path) ->
         .collect::<Result<Vec<_>>>()?;
     options.finish()?;
     context_plugins::write_executables(output, &manifests)
+}
+
+/// Writes the subtree `--tree-prefix` of one component of a context plugin pool into the tree artifact `output`, see
+/// [`context_plugin_tree`]. It refuses every other option.
+fn write_context_plugin_tree(mut options: cli::Options, output: &Path) -> Result<()> {
+    let tree_prefix = options.require("--tree-prefix")?;
+    let manifest = required_path(&mut options, "--component-manifest")?;
+    options.finish()?;
+    context_plugin_tree::write_tree(output, &tree_prefix, &manifest)
 }
 
 fn required_path(options: &mut cli::Options, name: &str) -> Result<PathBuf> {

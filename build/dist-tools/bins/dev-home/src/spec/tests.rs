@@ -85,7 +85,7 @@ fn a_file_below_a_tree_has_its_source_in_the_tree() {
 }
 
 /// A content module jar of an `ij_plugin` component has its source by its runfile, because the analysis does not know
-/// its destination. A file of `files` wins.
+/// its destination. A file of `files` and a file of a tree win.
 #[test]
 fn a_file_without_a_destination_has_its_source_by_its_runfile() {
     let mut fixture = Fixture::new("");
@@ -98,10 +98,15 @@ fn a_file_without_a_destination_has_its_source_by_its_runfile() {
             .unwrap(),
         jar
     );
-    fixture.spec.sources.insert("_main/lib/app.jar".to_owned(), jar);
+    fixture.spec.sources.insert("_main/lib/app.jar".to_owned(), jar.clone());
     assert_eq!(
         fixture.spec.source("lib/app.jar", Some("_main/lib/app.jar")).unwrap(),
         fixture.spec.files["lib/app.jar"]
+    );
+    fixture.spec.sources.insert("_main/jbr/bin/java".to_owned(), jar);
+    assert_eq!(
+        fixture.spec.source("jbr/bin/java", Some("_main/jbr/bin/java")).unwrap(),
+        fixture.spec.trees["jbr"].join("bin/java")
     );
 
     let mut value = spec_json(&fixture);

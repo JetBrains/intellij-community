@@ -29,7 +29,7 @@ pub(crate) struct Placement {
     /// The file destinations that need the executable bit.
     pub(crate) executables: Vec<String>,
     /// The sources, as the component manifest states them, of the files whose destination only the manifest states.
-    /// Such a file is not executable and has no exact mode.
+    /// Such a file is not executable and has no exact mode. A source of no manifest file places nothing.
     #[serde(default)]
     pub(crate) sources: Vec<String>,
 }
@@ -114,7 +114,7 @@ pub(crate) fn check_placement(manifests: &[&ComponentManifest], placement: &Plac
         }
     }
     for (source, count) in &sources {
-        if *count != 1 {
+        if *count > 1 {
             problems.push(format!(
                 "the placement names the source {source}, and {count} manifest entries come from it"
             ));

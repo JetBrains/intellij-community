@@ -189,13 +189,10 @@ fn a_file_placed_by_its_source_passes() {
     sourced.sources = vec!["out/a/intellij.cron.a.jar".to_owned()];
     check_placement(&[&manifest], &sourced).expect("the source places the jar");
 
+    // The bridge names every content module jar, and the layout or a mode refusal can leave one out of the manifest.
     let mut unused = sourced.clone();
     unused.sources.push("out/b/intellij.cron.b.jar".to_owned());
-    assert!(
-        error(&unused).contains("the placement names the source out/b/intellij.cron.b.jar, and 0 manifest entries come from it"),
-        "{}",
-        error(&unused)
-    );
+    check_placement(&[&manifest], &unused).expect("a placed source of no manifest entry");
 
     let mut twice = manifest;
     twice

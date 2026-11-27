@@ -424,3 +424,40 @@ fn compose_cli_writes_only_the_executable_list_of_a_context_plugin_pool() {
     let (code, errors) = run_cli(&mixed);
     assert_eq!((code, errors.as_str()), (1, "ERROR: unknown option: --output-dir\n"));
 }
+
+/// The tree mode writes the subtree of one component below its prefix and refuses an option of another mode.
+#[test]
+fn compose_cli_writes_the_plugin_tree_of_a_context_plugin() {
+    let _directory = WorkingDirectory::enter();
+    write_file("inputs/tool.jar", "jar");
+    write_file(
+        "components/tool.json",
+        concat!(
+            r#"{"kind":"tool","os":"","arch":"","plugin":true,"#,
+            r#""mainClass":null,"coreClassPath":[],"entries":["#,
+            r#"{"type":"component-file","relativePath":"plugins/tool/lib/modules/intellij.tool.a.jar","hash":4,"source":"inputs/tool.jar"}]}"#
+        ),
+    );
+    std::fs::create_dir("tree").unwrap();
+    let args = [
+        "--context-plugin-tree=tree",
+        "--tree-prefix=plugins/tool/lib",
+        "--component-manifest=components/tool.json",
+    ]
+    .map(str::to_owned);
+    let (code, errors) = run_cli(&args);
+    assert_eq!(code, 0, "{errors}");
+    assert_eq!(read_text("tree/modules/intellij.tool.a.jar"), "jar");
+
+    let mixed = [
+        args[0].clone(),
+        args[1].clone(),
+        args[2].clone(),
+        "--context-plugin-executables=x.txt".to_owned(),
+    ];
+    let (code, errors) = run_cli(&mixed);
+    assert_eq!(
+        (code, errors.as_str()),
+        (1, "ERROR: unknown option: --context-plugin-executables\n")
+    );
+}
