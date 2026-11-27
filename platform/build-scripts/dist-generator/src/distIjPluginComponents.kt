@@ -81,13 +81,37 @@ private fun generatedSection(buildFile: String, sectionName: String): String? {
 }
 
 /**
+ * The module declaration in the `build <module>` section of its `BUILD.bazel`. [packedDeps] says whether the section
+ * states `packed_deps`. The converter writes that attribute for a module whose libraries the plugin packs.
+ */
+internal class IjPluginModuleDeclaration(@JvmField val packedDeps: Boolean)
+
+/** The module declaration of [module] in the text [buildFile], or `null` when the file has no `build <module>` section. */
+internal fun readIjPluginModuleDeclaration(module: String, buildFile: String): IjPluginModuleDeclaration? {
+  val section = generatedSection(buildFile, "build $module") ?: return null
+  return IjPluginModuleDeclaration(packedDeps = section.contains("ij_plugin_module(") && PACKED_DEPS_ATTRIBUTE.containsMatchIn(section))
+}
+
+private val PACKED_DEPS_ATTRIBUTE = Regex("""\bpacked_deps\s*=""")
+
+/** What the descriptors and the `BUILD.bazel` files of the run state about a module of a plugin. */
+internal interface IjPluginModuleFacts {
+  /** Whether the `<module>.xml` of [module] declares `package`, or `null` when the run finds no such file. */
+  fun hasPackageAttribute(module: String): Boolean?
+
+  /** The module declaration of [module], or `null` when its package has no `build <module>` section. */
+  fun declaration(module: String): IjPluginModuleDeclaration?
+}
+
+/**
  * One way in which the layout of a plugin differs from what the bridge aspect over `ij_plugin` produces.
  *
  * [text] is one of a closed set, so the report ranks the reasons by the number of plugins each one stops. The
  * convention is the one of `IjPluginPackager`: the main jar is the main module name without `intellij.`, with `.`
  * replaced by `-`. Each jar of a packed library of the main module is its own `lib/` jar without the version. A content
- * module jar is `lib/<module>.jar` or `lib/modules/<module>.jar`. The `package` merge of a content module into the main
- * jar conforms, because the bridge keeps it.
+ * module jar is `lib/<module>.jar` for an `embedded` module and `lib/modules/<module>.jar` for any other. The bridge
+ * merges a content module into the main jar when it is not `embedded`, its `<module>.xml` declares `package`, and it has
+ * one jar, as `IjPluginPackager` does. A module has one jar when its build section states no `packed_deps`.
  *
  * A community plugin whose `<content>` names a module of the other half conforms, although its packaging is cross-half.
  * A community section cannot name such a module, and the `ij_plugin` target binds it through a `select`. Outside the
@@ -110,7 +134,8 @@ internal enum class IjPluginDeviation(@JvmField val text: String) {
   LIBRARY_OF_SEVERAL_JARS("a library of several jars merged into one jar"),
   UNKNOWN_LIBRARY("a library that the targets JSON does not record"),
   LIBRARY_JAR_NAME("a library jar name other than the convention"),
-  CONTENT_MODULE_JAR_PATH("a content module jar path other than the convention"),
+  CONTENT_MODULE_PLACEMENT("a content module placement other than the one its descriptors give"),
+  CONTENT_MODULE_FACTS("a content module whose descriptor or build section the generator cannot read"),
   RELOCATED_CONTENT_MODULE_JAR("a relocated content_module_jar"),
   CLASSPATH_ORDER("a classpath order other than the default order"),
   FILES_WITHOUT_NON_CLASSPATH_DATA("copied files, and the ij_plugin_module of the main module states no non_classpath_data"),
@@ -152,7 +177,8 @@ internal class IjPluginConformance(
  * nothing. [baseline] is the descriptor entry of the baseline products, or `null` when the plugin has no neutral one.
  * [foreign] says that the half states another section than the community half, see [foreignCommunitySections].
  * [productPackages] are the products that read the `dev_plugin` of the plugin from a product package. [libraryJars]
- * gives the jar file names of a library container label, or `null` for an unknown label.
+ * gives the jar file names of a library container label, or `null` for an unknown label. [moduleFacts] gives the
+ * `package` attribute and the module declaration of a content module.
  *
  * The check cannot see `packed_deps`. The library jars that the packaging states are only compared with the jar names of
  * the convention. `IjPluginDistributionEquivalenceTest` compares the content of an enrolled plugin.
@@ -167,6 +193,7 @@ internal fun checkIjPluginConformance(
   productPackages: Collection<String>,
   index: DistBazelIndex,
   libraryJars: (String) -> List<String>?,
+  moduleFacts: IjPluginModuleFacts,
 ): IjPluginConformance {
   val deviations = ArrayList<IjPluginDeviationRow>()
   fun add(deviation: IjPluginDeviation, detail: String = "") {
@@ -188,11 +215,10 @@ internal fun checkIjPluginConformance(
   if (productPackages.isNotEmpty()) {
     add(IjPluginDeviation.PRODUCT_PACKAGE, productPackages.sorted().joinToString())
   }
-  checkJars(mainModule = mainModule, packaging = packaging, contentModules = section?.contentModuleNames.orEmpty().toSet(), libraryJars = libraryJars, add = ::add)
-  for ((module, destination) in packaging.moduleJarPaths) {
-    if (destination != "lib/$module.jar") {
-      add(IjPluginDeviation.CONTENT_MODULE_JAR_PATH, "$module at $destination")
-    }
+  val contentModules = section?.contentModuleNames.orEmpty().toSet() + baseline?.contentModules.orEmpty().map { it.name }
+  checkJars(mainModule = mainModule, packaging = packaging, contentModules = contentModules, libraryJars = libraryJars, add = ::add)
+  if (baseline != null) {
+    checkPlacement(mainModule = mainModule, packaging = packaging, entry = baseline, moduleFacts = moduleFacts, add = ::add)
   }
   if (packaging.contentModuleJarLabels.isNotEmpty()) {
     add(IjPluginDeviation.RELOCATED_CONTENT_MODULE_JAR, packaging.contentModuleJarLabels.keys.joinToString())
@@ -218,6 +244,50 @@ internal fun checkIjPluginConformance(
     checkEntry(entry = baseline, boundPackages = boundPackages, index = index, add = ::add)
   }
   return IjPluginConformance(mainModule = mainModule, ijPluginLabel = declaration?.label, deviations = deviations.distinctBy { it.toString() })
+}
+
+/**
+ * Compares the destination of each content module of [entry] that [packaging] packs with the one its descriptors give:
+ * `lib/<module>.jar` for `loading="embedded"`, the main jar for the `package` merge, and `lib/modules/<module>.jar`
+ * otherwise. A content module that the packaging does not pack is the bridge's business: a refusal or an unbound module.
+ */
+private fun checkPlacement(
+  mainModule: String,
+  packaging: DistSimplePackaging,
+  entry: PluginDescriptorEntry,
+  moduleFacts: IjPluginModuleFacts,
+  add: (IjPluginDeviation, String) -> Unit,
+) {
+  val planned = HashMap<String, String>()
+  var mainJar: String? = null
+  for ((destination, tokens) in packaging.jars) {
+    if (mainModule in tokens) mainJar = destination
+    for (token in tokens) {
+      if (!isLabelToken(token)) planned.putIfAbsent(token, destination)
+    }
+  }
+  for (module in packaging.reusedModules) {
+    planned.putIfAbsent(module, packaging.moduleJarPaths.get(module) ?: "lib/modules/$module.jar")
+  }
+  for (contentModule in entry.contentModules) {
+    val module = contentModule.name
+    val destination = planned.get(module) ?: continue
+    val expected = if (contentModule.loading == "embedded") {
+      "lib/$module.jar"
+    }
+    else {
+      val hasPackage = moduleFacts.hasPackageAttribute(module)
+      val declaration = moduleFacts.declaration(module)
+      if (hasPackage == null || declaration == null) {
+        add(IjPluginDeviation.CONTENT_MODULE_FACTS, module)
+        continue
+      }
+      if (hasPackage && !declaration.packedDeps) mainJar ?: "the main jar" else "lib/modules/$module.jar"
+    }
+    if (destination != expected) {
+      add(IjPluginDeviation.CONTENT_MODULE_PLACEMENT, "$module at $destination, and its descriptors place it at $expected")
+    }
+  }
 }
 
 /**
@@ -261,7 +331,7 @@ private fun checkJars(
       if (destination != mainJar) {
         add(IjPluginDeviation.MAIN_JAR_NAME, "$destination, and the convention is $mainJar")
       }
-      // A content module in the main jar is the `package` merge, which the bridge keeps.
+      // A content module in the main jar is the `package` merge, which `checkPlacement` checks.
       val others = modules.filter { it != mainModule && it !in contentModules }
       if (others.isNotEmpty()) {
         add(IjPluginDeviation.MODULE_IN_OTHER_JAR, "$destination holds ${others.joinToString()}")
@@ -272,9 +342,10 @@ private fun checkJars(
       continue
     }
     if (modules.isNotEmpty()) {
-      // A content module jar that the plugin packs itself holds the module and its libraries, as `IjPluginPackager` packs it.
+      // A content module jar that the plugin packs itself holds the module and its libraries, as `IjPluginPackager` packs
+      // it. `checkPlacement` checks its destination.
       val module = modules.singleOrNull()
-      if (module == null || module !in contentModules || destination != "lib/$module.jar" && destination != "lib/modules/$module.jar") {
+      if (module == null || module !in contentModules) {
         add(IjPluginDeviation.MODULE_IN_OTHER_JAR, "$destination holds ${modules.joinToString()}")
       }
       continue

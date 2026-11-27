@@ -44,11 +44,21 @@ class DistIjPluginComponentsTest {
   }
 
   @Test
-  fun `a content module merged into the main jar conforms, and another module there does not`() {
-    val merged = check(packaging(jars = mapOf("lib/c.jar" to listOf("intellij.c", "intellij.c.content"))), contentModules = listOf("intellij.c.content"))
+  fun `a content module with a package and one jar conforms in the main jar, and another module there does not`() {
+    val merged = packaging(jars = mapOf("lib/c.jar" to listOf("intellij.c", "intellij.c.content")))
+    val separate = packaging(moduleJarPaths = mapOf("intellij.c.content" to "lib/modules/intellij.c.content.jar"))
     val helper = check(packaging(jars = mapOf("lib/c.jar" to listOf("intellij.c", "intellij.c.helper"))))
 
-    assertThat(merged.conforming).isTrue()
+    assertThat(check(merged, baseline = withContent(), moduleFacts = facts(packages = setOf("intellij.c.content"))).conforming).isTrue()
+    assertThat(check(separate, baseline = withContent(), moduleFacts = facts(packages = setOf("intellij.c.content"))).deviations.map { it.toString() })
+      .containsExactly("a content module placement other than the one its descriptors give: " +
+                       "intellij.c.content at lib/modules/intellij.c.content.jar, and its descriptors place it at lib/c.jar")
+    // A module with packed libraries has more than one jar, so the bridge does not merge it.
+    assertThat(check(merged, baseline = withContent(), moduleFacts = facts(packages = setOf("intellij.c.content"), packedDeps = setOf("intellij.c.content")))
+                 .deviations.map { it.toString() })
+      .containsExactly("a content module placement other than the one its descriptors give: " +
+                       "intellij.c.content at lib/c.jar, and its descriptors place it at lib/modules/intellij.c.content.jar")
+    assertThat(check(merged, baseline = withContent()).deviations.map { it.deviation }).containsExactly(IjPluginDeviation.CONTENT_MODULE_PLACEMENT)
     assertThat(helper.deviations.map { it.toString() })
       .containsExactly("a module in a jar other than the main jar or its content module jar: lib/c.jar holds intellij.c.helper")
   }
@@ -167,6 +177,7 @@ class DistIjPluginComponentsTest {
       productPackages = emptyList(),
       index = index,
       libraryJars = { null },
+      moduleFacts = facts(),
     )
     val crossHalf = check(packaging(crossHalf = true), productPackages = listOf("WebStorm", "Idea"))
     val noEntry = check(packaging(), baseline = null)
@@ -209,32 +220,57 @@ class DistIjPluginComponentsTest {
   }
 
   @Test
-  fun `a content module jar that the plugin packs itself conforms at the path of the convention`() {
-    val packed = check(
-      packaging(jars = mapOf(
-        "lib/c.jar" to listOf("intellij.c"),
-        "lib/modules/intellij.c.content.jar" to listOf("intellij.c.content", "@lib//:c-pair"),
-      )),
-      contentModules = listOf("intellij.c.content"),
-    )
-    val renamed = check(
-      packaging(jars = mapOf("lib/c.jar" to listOf("intellij.c"), "lib/content.jar" to listOf("intellij.c.content"))),
-      contentModules = listOf("intellij.c.content"),
-    )
+  fun `a content module jar conforms at lib for an embedded module and at lib modules for any other`() {
+    fun packed(destination: String) = packaging(jars = mapOf("lib/c.jar" to listOf("intellij.c"), destination to listOf("intellij.c.content", "@lib//:c-pair")))
+    fun reused(destination: String) = packaging(moduleJarPaths = mapOf("intellij.c.content" to destination))
+    val embedded = withContent(loading = "embedded")
 
-    assertThat(packed.conforming).isTrue()
-    assertThat(renamed.deviations.map { it.toString() })
-      .containsExactly("a module in a jar other than the main jar or its content module jar: lib/content.jar holds intellij.c.content")
+    assertThat(check(packed("lib/modules/intellij.c.content.jar"), baseline = withContent()).conforming).isTrue()
+    assertThat(check(reused("lib/modules/intellij.c.content.jar"), baseline = withContent()).conforming).isTrue()
+    assertThat(check(reused("lib/intellij.c.content.jar"), baseline = embedded).conforming).isTrue()
+    // An optional module that the plan places in `lib/` moves to `lib/modules/` under the bridge.
+    assertThat(check(reused("lib/intellij.c.content.jar"), baseline = withContent()).deviations.map { it.toString() })
+      .containsExactly("a content module placement other than the one its descriptors give: " +
+                       "intellij.c.content at lib/intellij.c.content.jar, and its descriptors place it at lib/modules/intellij.c.content.jar")
+    assertThat(check(packed("lib/content.jar"), baseline = embedded).deviations.map { it.toString() })
+      .containsExactly("a content module placement other than the one its descriptors give: " +
+                       "intellij.c.content at lib/content.jar, and its descriptors place it at lib/intellij.c.content.jar")
+    // A content module that the plan does not pack is no deviation: the bridge refuses it or does not bind it.
+    assertThat(check(packaging(), baseline = withContent()).conforming).isTrue()
   }
 
   @Test
-  fun `a content module jar path other than lib or lib modules does not conform`() {
-    val conformance = check(packaging(moduleJarPaths = mapOf("intellij.c.content" to "lib/content.jar")), contentModules = listOf("intellij.c.content"))
-    val embedded = check(packaging(moduleJarPaths = mapOf("intellij.c.content" to "lib/intellij.c.content.jar")), contentModules = listOf("intellij.c.content"))
+  fun `a content module whose descriptor or build section the generator cannot read does not conform`() {
+    val reused = packaging(moduleJarPaths = mapOf("intellij.c.content" to "lib/modules/intellij.c.content.jar"))
+    val unknown = object : IjPluginModuleFacts {
+      override fun hasPackageAttribute(module: String): Boolean? = null
+      override fun declaration(module: String): IjPluginModuleDeclaration? = IjPluginModuleDeclaration(packedDeps = false)
+    }
 
-    assertThat(conformance.deviations.map { it.toString() })
-      .containsExactly("a content module jar path other than the convention: intellij.c.content at lib/content.jar")
-    assertThat(embedded.conforming).isTrue()
+    assertThat(check(reused, baseline = withContent(), moduleFacts = unknown).deviations.map { it.toString() })
+      .containsExactly("a content module whose descriptor or build section the generator cannot read: intellij.c.content")
+  }
+
+  @Test
+  fun `the module declaration reads packed_deps of the build section`() {
+    val buildFile = """
+      |### auto-generated section `build intellij.c` start
+      |ij_plugin_module(
+      |    name = "c",
+      |    packed_deps = ["@lib//:c-utils"],
+      |)
+      |### auto-generated section `build intellij.c` end
+      |
+      |### auto-generated section `build intellij.c.content` start
+      |jvm_library(
+      |    name = "content",
+      |)
+      |### auto-generated section `build intellij.c.content` end
+    """.trimMargin()
+
+    assertThat(readIjPluginModuleDeclaration("intellij.c", buildFile)?.packedDeps).isTrue()
+    assertThat(readIjPluginModuleDeclaration("intellij.c.content", buildFile)?.packedDeps).isFalse()
+    assertThat(readIjPluginModuleDeclaration("intellij.d", buildFile)).isNull()
   }
 
   @Test
@@ -416,6 +452,7 @@ class DistIjPluginComponentsTest {
     productPackages: List<String> = emptyList(),
     leafLeftOut: DevSectionLeafLeftOut? = null,
     foreign: Boolean = false,
+    moduleFacts: IjPluginModuleFacts = facts(),
   ): IjPluginConformance {
     return checkIjPluginConformance(
       mainModule = "intellij.c",
@@ -427,7 +464,19 @@ class DistIjPluginComponentsTest {
       productPackages = productPackages,
       index = index,
       libraryJars = { libraryTokenJarNames(it, libraryJars) },
+      moduleFacts = moduleFacts,
     )
+  }
+
+  /** The facts of modules with a `package` attribute among [packages] and with `packed_deps` among [packedDeps]. */
+  private fun facts(packages: Set<String> = emptySet(), packedDeps: Set<String> = emptySet()): IjPluginModuleFacts = object : IjPluginModuleFacts {
+    override fun hasPackageAttribute(module: String): Boolean = module in packages
+    override fun declaration(module: String): IjPluginModuleDeclaration = IjPluginModuleDeclaration(packedDeps = module in packedDeps)
+  }
+
+  /** The entry of a plugin with the content module `intellij.c.content` of [loading]. */
+  private fun withContent(loading: String? = null): PluginDescriptorEntry {
+    return descriptorEntry(contentModules = listOf(DeclaredContentModule("intellij.c.content", isOptional = loading != "embedded", loading = loading)))
   }
 
   private fun section(contentModules: List<String> = emptyList(), leafLeftOut: DevSectionLeafLeftOut? = null): PendingDevSection {
@@ -488,6 +537,7 @@ class DistIjPluginComponentsTest {
     embedsContentModules: Boolean = true,
     exactVersion: Boolean = false,
     retainProductDescriptor: Boolean = false,
+    contentModules: List<DeclaredContentModule> = emptyList(),
   ): PluginDescriptorEntry {
     return PluginDescriptorEntry(
       mainModule = "intellij.c",
@@ -509,6 +559,7 @@ class DistIjPluginComponentsTest {
       retainProductDescriptor = retainProductDescriptor,
       directoryName = null,
       modeRefusedContentModules = modeRefusedContentModules,
+      contentModules = contentModules,
     )
   }
 }

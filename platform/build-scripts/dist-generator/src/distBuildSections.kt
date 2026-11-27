@@ -122,6 +122,8 @@ internal class DistBuildSections private constructor(
   private val ijPluginComponentPlugins: Set<String> = IJ_PLUGIN_COMPONENT_PLUGINS,
   /** The community plugins whose section this half states differently, see [foreignCommunitySections]. */
   private val foreignSections: Set<String> = emptySet(),
+  /** Whether a module descriptor file declares `package`, see [DistSectionInputs.hasPackageAttribute]. */
+  private val hasPackageAttribute: (Path) -> Boolean = { false },
 ) {
   private val canonicalOwnerIndex = DistCanonicalOwners(verdicts.contentModuleJarLabels.mapValues { it.value.canonicalArtifact }, index)
   private val completedPluginPlans = LinkedHashMap<DistPluginPlanKey, DistPluginPlanRecord>()
@@ -342,6 +344,7 @@ internal class DistBuildSections private constructor(
   private fun bindIjPluginComponents(entries: List<DistPluginPlanEntry>, packagings: Map<String, DistSimplePackaging?>) {
     val productsByPlugin = entries.groupBy(keySelector = { it.mainModule }, valueTransform = { it.product })
     val libraryJars = libraryJarFileNames(index.targets)
+    val moduleFacts = DistIjPluginModuleFacts()
     for ((mainModule, packaging) in packagings) {
       val productPackages = if (packaging == null || mainModule !in residueClasses) {
         emptyList()
@@ -359,6 +362,7 @@ internal class DistBuildSections private constructor(
         productPackages = productPackages,
         index = index,
         libraryJars = { libraryTokenJarNames(it, libraryJars) },
+        moduleFacts = moduleFacts,
       ))
     }
     ijPluginComponents.putAll(selectIjPluginComponents(ijPluginConformances.values, ijPluginComponentPlugins, half.name))
@@ -396,6 +400,24 @@ internal class DistBuildSections private constructor(
       }
     }
     return result
+  }
+
+  /** [IjPluginModuleFacts] over the descriptors and the `BUILD.bazel` files of this run, each read once. */
+  private inner class DistIjPluginModuleFacts : IjPluginModuleFacts {
+    private val buildFiles = HashMap<Path, String>()
+
+    override fun hasPackageAttribute(module: String): Boolean? {
+      val label = index.conventionalDescriptorLabel(module) ?: return null
+      val packagePath = label.substringAfter("//").substringBefore(':')
+      val root = if (label.startsWith(COMMUNITY_REPOSITORY_PREFIX)) index.communityRoot else index.projectRoot
+      val file = root.resolve(packagePath).resolve(label.substringAfter(':'))
+      return if (Files.isRegularFile(file)) hasPackageAttribute(file) else null
+    }
+
+    override fun declaration(module: String): IjPluginModuleDeclaration? {
+      val file = index.packageDir(module)?.resolve(BUILD_FILE_NAME)?.takeIf { Files.isRegularFile(it) } ?: return null
+      return readIjPluginModuleDeclaration(module, buildFiles.computeIfAbsent(file) { Files.readString(it) })
+    }
   }
 
   /** The `ij_plugin` target of [mainModule] as its `BUILD.bazel` states it, or `null` when the targets JSON names none. */
@@ -808,6 +830,7 @@ internal class DistBuildSections private constructor(
           registrySourceTrees = inputs.registrySourceTrees,
           updatePluginModules = inputs.updatePluginModules,
           foreignSections = foreignSections,
+          hasPackageAttribute = inputs.hasPackageAttribute,
         )
         buildSpan("dev sections: register plugin plans") { span ->
           val reusedGroups = registerGeneratedDistPluginPlans(
