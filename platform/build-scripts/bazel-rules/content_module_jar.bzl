@@ -196,7 +196,7 @@ def _packer_resources(os, _inputs_size):
     """One single-threaded packer process."""
     return {"cpu": 1, "memory": 192 if os == "windows" else 96}
 
-def pack_jar(ctx, output, spans, module_jars, library_jars, merged_module_names, mnemonic, progress_message, extra_flags = [], extra_outputs = [], descriptor = None, descriptor_module = None, descriptor_path = "META-INF/plugin.xml", patches = [], metadata = None):
+def pack_jar(ctx, output, spans, module_jars, library_jars, merged_module_names, mnemonic, progress_message, extra_flags = [], extra_outputs = [], descriptor = None, descriptor_module = None, descriptor_path = "META-INF/plugin.xml", patches = [], metadata = None, library_rules = {}, main_jar_merge = None):
     """Runs the packer over one jar, for either of this file's two rules and for `dev_plugin.bzl`.
 
     The rules differ in the jar's identity - its path, its mnemonic and its provider - and in nothing the packer
@@ -220,6 +220,11 @@ def pack_jar(ctx, output, spans, module_jars, library_jars, merged_module_names,
     `descriptor` replaces `descriptor_path` in the output of `descriptor_module`. `patches` is a list of
     `struct(path, file)` that replaces more entries of the same module output. Each patch is a `patch=` line before the
     `module=` line of that module, so the packer takes the patch and not the entry of the module output.
+
+    `library_rules` maps the path of a library jar to its `rename=` and `skip=` lines, which follow the `library=` line
+    of that jar. `main_jar_merge` is the merge of a plugin main jar, `struct(layout, candidates, unused_inputs_list)`:
+    the layout file, the `struct(module, jar)` of each content module the jar can merge, and the unused inputs list.
+    The packer reads the layout and merges the candidates it names, and the list gives Bazel the other candidates.
     """
     args = ctx.actions.args()
     args.set_param_file_format("multiline")
@@ -244,6 +249,14 @@ def pack_jar(ctx, output, spans, module_jars, library_jars, merged_module_names,
         # profile and the key `dist trace` joins this file by.
         outputs.append(spans)
     outputs.extend(extra_outputs)
+    merge_inputs = []
+    if main_jar_merge != None:
+        args.add(main_jar_merge.layout, format = "main-jar-layout=%s")
+        args.add(main_jar_merge.unused_inputs_list, format = "unused-inputs-list=%s")
+        for candidate in main_jar_merge.candidates:
+            args.add(candidate.jar, format = "merge-candidate=" + candidate.module + "=%s")
+        merge_inputs = [main_jar_merge.layout] + [candidate.jar for candidate in main_jar_merge.candidates]
+        outputs.append(main_jar_merge.unused_inputs_list)
 
     if descriptor == None and _keep_manifest(library_jars, merged_module_names):
         args.add("keep-manifest=true")
@@ -265,7 +278,12 @@ def pack_jar(ctx, output, spans, module_jars, library_jars, merged_module_names,
             for patch in patch_files:
                 args.add(patch.file, format = "patch=" + patch.path + "=%s")
         args.add(module_jar, format = "module=%s")
-    args.add_all(library_jars, format_each = "library=%s")
+    if library_rules:
+        for jar in library_jars:
+            args.add(jar, format = "library=%s")
+            args.add_all(list(library_rules.get(jar.path, ())))
+    else:
+        args.add_all(library_jars, format_each = "library=%s")
 
     ctx.actions.run(
         # The mnemonic selects a strategy or an execution-info override for every pack action that carries it. Three
@@ -273,8 +291,9 @@ def pack_jar(ctx, output, spans, module_jars, library_jars, merged_module_names,
         # override reaches all three. `common.bazelrc` adds `no-remote-cache` to `PackContentModuleJar` and to
         # `PackDevPluginJar`, so their outputs stay in the disk cache only. `build/openspec/specs/cache/spec.md` states the policy.
         mnemonic = mnemonic,
-        inputs = depset(library_jars + module_jars + [patch.file for patch in patch_files]),
+        inputs = depset(library_jars + module_jars + [patch.file for patch in patch_files] + merge_inputs),
         outputs = outputs,
+        unused_inputs_list = main_jar_merge.unused_inputs_list if main_jar_merge != None else None,
         executable = ctx.executable._packer,
         tools = dist_tool_inputs(ctx.attr._packer),
         # One process per action, not a persistent worker: the memory of each action is freed when it exits, and

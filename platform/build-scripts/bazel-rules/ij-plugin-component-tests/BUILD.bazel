@@ -1,0 +1,3 @@
+load("//platform/build-scripts/bazel-rules:ij_plugin_component_test.bzl", "ij_plugin_component_test_suite")
+
+ij_plugin_component_test_suite(name = "ij_plugin_component_tests")
