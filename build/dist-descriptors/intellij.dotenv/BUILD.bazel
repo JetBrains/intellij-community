@@ -39,20 +39,19 @@ dist_plugin_descriptor(
 
 dev_plugin(
     name = "intellij.dotenv_dev_plugin",
+    content_module_jars = [
+        "//plugins/env-files-support/java:java_content_module_jar",
+        "//plugins/env-files-support/kotlin:kotlin_content_module_jar",
+        "//plugins/env-files-support/python:python_content_module_jar",
+    ],
     descriptor = "//build/dist-descriptors/intellij.dotenv:intellij.dotenv_dev_descriptor",
     jars = {
         "lib/dotenv.jar": [
             "intellij.dotenv",
-            "intellij.dotenv.kotlin",
-            "intellij.dotenv.java",
-            "intellij.dotenv.python",
         ],
     },
     main_module = "intellij.dotenv",
     modules = {
-        "//plugins/env-files-support/java": "intellij.dotenv.java",
-        "//plugins/env-files-support/kotlin": "intellij.dotenv.kotlin",
-        "//plugins/env-files-support/python": "intellij.dotenv.python",
         "//plugins/env-files-support:dotenv": "intellij.dotenv",
     },
     plugin_directory = "plugins/dotenv",

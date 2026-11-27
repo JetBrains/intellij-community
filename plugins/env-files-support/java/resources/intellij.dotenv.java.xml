@@ -1,4 +1,4 @@
-<idea-plugin package="ru.adelf.idea.dotenv.java">
+<idea-plugin>
   <!-- region Generated dependencies - run `Generate Product Layouts` to regenerate -->
   <dependencies>
     <module name="intellij.java.backend"/>

@@ -1,4 +1,4 @@
-<idea-plugin package="ru.adelf.idea.dotenv.python">
+<idea-plugin>
   <dependencies>
     <plugin id="com.intellij.modules.python"/>
     <!-- region Generated dependencies - run `Generate Product Layouts` to regenerate -->
