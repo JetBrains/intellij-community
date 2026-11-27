@@ -271,6 +271,13 @@ public final class FileManagerImpl implements FileManagerEx {
 
   @Override
   public @NotNull List<FileViewProvider> findCachedViewProviders(@NotNull VirtualFile vFile) {
+    if (EagerViewProviderRevalidation.isEnabled()) {
+      List<FileViewProvider> providers = myVFileToViewProviderMap.getAllProvidersWithNoReanimation(vFile);
+      if (providers.isEmpty()) {
+        return myLightViewProviderCache.getAllProvidersWithNoReanimation(vFile);
+      }
+      return providers;
+    }
     List<FileViewProvider> providers = myVFileToViewProviderMap.getAllProvidersAndReanimateIfNecessary(vFile);
     if (providers.isEmpty()) {
       return myLightViewProviderCache.getAllProvidersAndReanimateIfNecessary(vFile);
@@ -285,13 +292,18 @@ public final class FileManagerImpl implements FileManagerEx {
 
   @Override
   public FileViewProvider findCachedViewProvider(@NotNull VirtualFile vFile, @NotNull CodeInsightContext context) {
-    FileViewProvider viewProvider = myVFileToViewProviderMap.getAndReanimateIfNecessary(vFile, context);
+    boolean pure = EagerViewProviderRevalidation.isEnabled();
+    FileViewProvider viewProvider = pure
+                                    ? myVFileToViewProviderMap.getWithNoReanimation(vFile, context)
+                                    : myVFileToViewProviderMap.getAndReanimateIfNecessary(vFile, context);
     if (InternalPsiVersioning.isInsideVersioningButNotLocks()) {
       return viewProvider;
     }
 
     if (viewProvider == null) {
-      return myLightViewProviderCache.getAndReanimateIfNecessary(vFile, context);
+      return pure
+             ? myLightViewProviderCache.getWithNoReanimation(vFile, context)
+             : myLightViewProviderCache.getAndReanimateIfNecessary(vFile, context);
     }
     return viewProvider;
   }
@@ -806,7 +818,11 @@ public final class FileManagerImpl implements FileManagerEx {
     ensureValidAndDispatchPendingEvents(vFile);
 
     FileViewProvider viewProvider = getRawCachedViewProvider(vFile, context);
-    if (viewProvider == null || PossibleInvalidationKt.isPossiblyInvalidated(viewProvider)) {
+    if (viewProvider == null) {
+      return null;
+    }
+    // with EagerViewProviderRevalidation, the mark does not mean that the PSI can be dead
+    if (!EagerViewProviderRevalidation.isEnabled() && PossibleInvalidationKt.isPossiblyInvalidated(viewProvider)) {
       return null;
     }
 

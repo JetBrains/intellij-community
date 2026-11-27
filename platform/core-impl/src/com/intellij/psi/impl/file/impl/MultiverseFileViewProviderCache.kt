@@ -90,6 +90,11 @@ internal class MultiverseFileViewProviderCache(
     return reanimated.allProviders
   }
 
+  override fun getAllProvidersWithNoReanimation(vFile: VirtualFile): List<FileViewProvider> {
+    myTempProviderStorage.get(vFile)?.let { return listOf(it) }
+    return getAllProvidersRaw(vFile)
+  }
+
   override fun getRaw(file: VirtualFile, context: CodeInsightContext): FileViewProvider? =
     cache[file]?.get(context)
 
@@ -100,6 +105,10 @@ internal class MultiverseFileViewProviderCache(
     val fileMap = cache[vFile] ?: return null
     val reanimated = reanimateIfNecessary(vFile, fileMap, context) ?: return null
     return reanimated[context]
+  }
+
+  override fun getWithNoReanimation(vFile: VirtualFile, context: CodeInsightContext): FileViewProvider? {
+    return myTempProviderStorage.get(vFile) ?: getRaw(vFile, context)
   }
 
   @RequiresReadLock(generateAssertion = false /* IJPL-115548 */)
@@ -310,7 +319,8 @@ internal class MultiverseFileViewProviderCache(
     vFile: VirtualFile,
     context: CodeInsightContext,
   ): FileViewProvider {
-    getAndReanimateIfNecessary(vFile, context)?.let {
+    val cached = if (EagerViewProviderRevalidation.isEnabled()) getWithNoReanimation(vFile, context) else getAndReanimateIfNecessary(vFile, context)
+    cached?.let {
       return it
     }
 

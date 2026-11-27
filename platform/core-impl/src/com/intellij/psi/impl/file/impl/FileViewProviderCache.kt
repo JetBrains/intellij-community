@@ -45,6 +45,17 @@ internal sealed interface FileViewProviderCache {
   fun getAndReanimateIfNecessary(vFile: VirtualFile, context: CodeInsightContext): FileViewProvider?
 
   /**
+   * Same as [getAndReanimateIfNecessary], but does not perform reanimation.
+   * Valid only with [EagerViewProviderRevalidation] flag.
+   *
+   * @param vFile The virtual file for which the view provider is being retrieved.
+   * @param context The code insight context associated with the requested view provider.
+   *
+   * @return The cached view provider for the given [vFile] and [context].
+   */
+  fun getWithNoReanimation(vFile: VirtualFile, context: CodeInsightContext): FileViewProvider?
+
+  /**
    * Returns the cached view provider for the specified [file] and [context], or caches and returns the provided [provider]
    * if there is no existing entry for the given [file] and [context].
    *
@@ -73,6 +84,11 @@ internal sealed interface FileViewProviderCache {
    * [MultiverseFileViewProviderCache] returns all existing providers for the given [vFile] which are cached for different contexts.
    */
   fun getAllProvidersAndReanimateIfNecessary(vFile: VirtualFile): List<FileViewProvider>
+
+  /**
+   * Same as [getAllProvidersAndReanimateIfNecessary], but does not try to reanimate the view providers.
+   */
+  fun getAllProvidersWithNoReanimation(vFile: VirtualFile): List<FileViewProvider>
 
   /**
    * Removes all existing view providers of [file] and returns them. Returns null if there are no existing view providers.
@@ -156,6 +172,7 @@ internal sealed interface FileViewProviderCache {
 
   /**
    * Return a file view provider of [vFile] and [context]. Creates it if it doesn't exist yet.
+   * With [EagerViewProviderRevalidation], it looks up the cached view provider with [getWithNoReanimation]. Else it uses [getAndReanimateIfNecessary].
    */
   fun findViewProvider(
     vFile: VirtualFile,

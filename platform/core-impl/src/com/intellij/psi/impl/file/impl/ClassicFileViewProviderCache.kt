@@ -71,8 +71,18 @@ internal class ClassicFileViewProviderCache(
     return evaluator.reanimateProviderIfNecessary(vFile, provider)
   }
 
+  override fun getWithNoReanimation(vFile: VirtualFile, context: CodeInsightContext): FileViewProvider? {
+    EagerViewProviderRevalidation.assertEnabled()
+    return myTempProviderStorage.get(vFile) ?: getRaw(vFile, context)
+  }
+
   override fun getAllProvidersAndReanimateIfNecessary(vFile: VirtualFile): List<FileViewProvider> {
     return listOfNotNull(getAndReanimateIfNecessary(vFile, defaultContext()))
+  }
+
+  override fun getAllProvidersWithNoReanimation(vFile: VirtualFile): List<FileViewProvider> {
+    EagerViewProviderRevalidation.assertEnabled()
+    return listOfNotNull(getWithNoReanimation(vFile, defaultContext()))
   }
 
   override fun removeAllFileViewProvidersAndSet(vFile: VirtualFile, viewProvider: FileViewProvider) {
@@ -110,7 +120,12 @@ internal class ClassicFileViewProviderCache(
     vFile: VirtualFile,
     context: CodeInsightContext,
   ): FileViewProvider {
-    getAndReanimateIfNecessary(vFile, context)?.let {
+    val cached = if (EagerViewProviderRevalidation.isEnabled()) {
+      getWithNoReanimation(vFile, context)
+    } else {
+      getAndReanimateIfNecessary(vFile, context)
+    }
+    cached?.let {
       return it
     }
 
