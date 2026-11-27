@@ -1194,9 +1194,10 @@ open class FileEditorManagerImpl(
     }
   }
 
-  private suspend fun openFileSuspending(file: VirtualFile, options: FileEditorOpenOptions): FileEditorComposite {
+  private suspend fun openFileSuspending(requestedFile: VirtualFile, options: FileEditorOpenOptions): FileEditorComposite {
     EditorHistoryManager.preloadHistory(project)
 
+    val file = getOriginalFile(requestedFile)
     if (!ClientId.isCurrentlyUnderLocalId) {
       return clientFileEditorManager?.openFileAsync(
         file = file,
@@ -1895,7 +1896,7 @@ open class FileEditorManagerImpl(
       normalizeFileEditorDescriptor(descriptor)
     }
     val composite = openFileSuspending(
-      file = effectiveDescriptor.file,
+      requestedFile = effectiveDescriptor.file,
       options = buildFileEditorOpenOptions(request),
     )
     val selectedEditor = withContext(Dispatchers.EDT) {

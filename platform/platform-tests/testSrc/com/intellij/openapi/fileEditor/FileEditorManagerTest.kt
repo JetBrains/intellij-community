@@ -920,6 +920,19 @@ class FileEditorManagerTest {
   }
 
   @Test
+  fun testSuspendingOpenUsesOriginalFile(): Unit = timeoutRunBlocking {
+    val original = getSourceFile("1.txt")
+    val wrapper = object : LightVirtualFile("wrapper.txt"), BackedVirtualFile {
+      override fun getOriginFile(): VirtualFile = original
+    }
+
+    assertThat(manager.openFile(wrapper, FileEditorOpenOptions()).allEditors).isNotEmpty()
+    withContext(Dispatchers.EDT) {
+      assertThat(manager.openFiles).containsExactly(original)
+    }
+  }
+
+  @Test
   @RegistryKey(key = "hyperlink.ide.decompiler.open.file", value = "true")
   fun testNavigationResolvesTargetAfterDecompilation(): Unit = timeoutRunBlocking {
     val fileType = object : UserBinaryFileType() {}
