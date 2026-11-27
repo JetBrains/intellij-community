@@ -161,8 +161,8 @@ internal class RunConfigurationsActionGroup : ActionGroup(), ActionRemoteBehavio
     val selectedFile = e.getData(PlatformDataKeys.LAST_ACTIVE_FILE_EDITOR)?.file
     val runProjects = FrameRunConfigurations.runProjectsOf(project)
     if (runProjects.size > 1) {
-      val activeProject = project.takeIf { it in runProjects } ?: runProjects.first()
-      return createFrameRunConfigurationsActionGroup(runProjects, activeProject, selectedFile).toTypedArray()
+      val currentFileProject = FrameRunConfigurations.currentFileProjectOf(project)
+      return createFrameRunConfigurationsActionGroup(runProjects, currentFileProject, selectedFile).toTypedArray()
     }
     return createRunConfigurationsActionGroup(runProjects.singleOrNull() ?: project, selectedFile).toTypedArray()
   }

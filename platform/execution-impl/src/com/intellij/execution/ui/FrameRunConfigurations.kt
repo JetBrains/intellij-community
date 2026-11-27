@@ -26,8 +26,10 @@ import org.jetbrains.annotations.ApiStatus
  * guests. A frame owner with [ProjectFrameCapability.SUPPRESS_OWN_RUN_CONFIGURATIONS] is not a run project.
  *
  * A frame has one current run configuration: the configuration that the Run widget shows, and that Run, Debug and Stop use.
- * It is the selected configuration of the current run project, see [currentRunProjectOf]. A frame with one run project has the
- * selected configuration of that project, so nothing changes for it.
+ * It is the selected configuration of the current run project, see [currentRunProjectOf]. A current run project with no selected
+ * configuration means "Current File": the frame runs the file of its selected editor, see [currentFileProjectOf].
+ * The active project of the frame does not change the current run configuration.
+ * A frame with one run project has the selected configuration of that project, so nothing changes for it.
  */
 @ApiStatus.Internal
 object FrameRunConfigurations {
@@ -45,29 +47,26 @@ object FrameRunConfigurations {
   }
 
   /**
-   * The current run project of the frame that shows [project].
+   * The current run project of the frame that shows [project]: the run project whose selected configuration is the current
+   * run configuration of the frame.
    *
-   * It is the run project that the user chose last, see [setCurrentRunProject], while that project is a run project of the frame
-   * and has a selected configuration.
-   * Else it is the active project of the frame, so "Current File" follows the project that the user works in.
-   * A frame with one run project gives that project.
+   * It is the run project that the user chose last, see [setCurrentRunProject], while that project is a run project of the frame.
+   * The choice stays when that project has no selected configuration: the user chose "Current File".
+   * Without a choice, it is the first run project with a selected configuration, else the first run project.
+   * A frame with one run project gives that project, and a frame without a run project gives [project].
    */
   @JvmStatic
-  fun currentRunProjectOf(project: Project): Project = currentRunProjectOf(project, runProjectsOf(project))
+  fun currentRunProjectOf(project: Project): Project = currentRunProjectOf(project, runProjectsOf(project)) ?: project
 
-  private fun currentRunProjectOf(project: Project, runProjects: List<Project>): Project {
+  private fun currentRunProjectOf(project: Project, runProjects: List<Project>): Project? {
     if (runProjects.size <= 1) {
-      return runProjects.singleOrNull() ?: project
+      return runProjects.singleOrNull()
     }
     val chosen = IdeFrameGuests.frameOwnerOf(project).service<FrameRunConfigurationState>().state.currentRunProject
-    if (chosen != null) {
-      val chosenProject = runProjects.firstOrNull { it.locationHash == chosen }
-      if (chosenProject != null && selectedConfigurationOf(chosenProject) != null) {
-        return chosenProject
-      }
-    }
-    val active = IdeFrameGuests.activeProjectOf(project)
-    return if (active in runProjects) active else runProjects.first()
+    val chosenProject = if (chosen == null) null else runProjects.firstOrNull { it.locationHash == chosen }
+    return chosenProject
+           ?: runProjects.firstOrNull { selectedConfigurationOf(it) != null }
+           ?: runProjects.first()
   }
 
   /**
@@ -76,11 +75,34 @@ object FrameRunConfigurations {
    */
   @JvmStatic
   fun currentConfigurationOf(project: Project): RunnerAndConfigurationSettings? {
+    return currentRunProjectOf(project, runProjectsOf(project))?.let(::selectedConfigurationOf)
+  }
+
+  /**
+   * The project of the current file of the frame that shows [project]. The current file is the file of the selected editor
+   * of the frame, and "Current File" runs it in this project, whatever the current run project is.
+   *
+   * A frame shows the editors of its active project, so this is the active project of the frame when it is a run project.
+   * Else it is the first run project.
+   */
+  @JvmStatic
+  fun currentFileProjectOf(project: Project): Project {
     val runProjects = runProjectsOf(project)
-    if (runProjects.isEmpty()) {
-      return null
+    if (runProjects.size <= 1) {
+      return runProjects.singleOrNull() ?: project
     }
-    return selectedConfigurationOf(currentRunProjectOf(project, runProjects))
+    val active = IdeFrameGuests.activeProjectOf(project)
+    return if (active in runProjects) active else runProjects.first()
+  }
+
+  /**
+   * The project that a start of the current run configuration of the frame runs in, for the code that looks for its processes:
+   * the current run project, or the project of the current file when the frame runs the current file.
+   */
+  @JvmStatic
+  fun startProjectOf(project: Project): Project {
+    val currentRunProject = currentRunProjectOf(project, runProjectsOf(project)) ?: return project
+    return if (selectedConfigurationOf(currentRunProject) != null) currentRunProject else currentFileProjectOf(project)
   }
 
   /**

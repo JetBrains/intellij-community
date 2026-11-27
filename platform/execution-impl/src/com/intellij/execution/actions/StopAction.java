@@ -298,7 +298,7 @@ public class StopAction extends DumbAwareAction implements ActionRemoteBehaviorS
 
   /**
    * The project whose processes the action stops in a global place, for example the main menu or a shortcut.
-   * It is the current run project of the frame, see {@link FrameRunConfigurations#currentRunProjectOf}.
+   * It is the project that the current run configuration of the frame starts in, see {@link FrameRunConfigurations#startProjectOf}.
    * A context with a run content descriptor gives the project of the event, because the user works in a run tool window of that project.
    */
   @ApiStatus.Internal
@@ -307,7 +307,7 @@ public class StopAction extends DumbAwareAction implements ActionRemoteBehaviorS
     if (project == null || project.isDisposed() || e.getData(ExecutionDataKeys.RUN_CONTENT_DESCRIPTOR) != null) {
       return project;
     }
-    return FrameRunConfigurations.currentRunProjectOf(project);
+    return FrameRunConfigurations.startProjectOf(project);
   }
 
   @ApiStatus.Internal

@@ -29,9 +29,9 @@ import kotlin.math.max
  *
  * A pinned or a recent row shows its project as grey text. Each configuration also has a flat row that only a search shows,
  * and the search finds a row by the name of its project too.
- * The item "Current File" works for [activeProject], the project that the user works in.
+ * The item "Current File" works for [currentFileProject], see [FrameRunConfigurations.currentFileProjectOf].
  */
-internal fun createFrameRunConfigurationsActionGroup(projects: List<Project>, activeProject: Project, selectedFile: VirtualFile?): List<AnAction> {
+internal fun createFrameRunConfigurationsActionGroup(projects: List<Project>, currentFileProject: Project, selectedFile: VirtualFile?): List<AnAction> {
   val registry = ExecutorRegistry.getInstance()
   val runExecutor = registry.getExecutorById(DefaultRunExecutor.EXECUTOR_ID) ?: error("No '${DefaultRunExecutor.EXECUTOR_ID}' executor found")
   val debugExecutor = registry.getExecutorById(ToolWindowId.DEBUG)
@@ -87,8 +87,8 @@ internal fun createFrameRunConfigurationsActionGroup(projects: List<Project>, ac
     }
   }
 
-  if (RunConfigurationsComboBoxAction.hasRunCurrentFileItem(activeProject)) {
-    actions.add(createCurrentFileWithInlineActions(activeProject, selectedFile, runExecutor, debugExecutor))
+  if (RunConfigurationsComboBoxAction.hasRunCurrentFileItem(currentFileProject)) {
+    actions.add(createCurrentFileWithInlineActions(currentFileProject, selectedFile, runExecutor, debugExecutor))
   }
   actions.add(Separator.create())
   actions.add(ActionManager.getInstance().getAction("editRunConfigurations"))

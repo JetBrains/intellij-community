@@ -5,6 +5,9 @@ import com.intellij.execution.ExecutionManager
 import com.intellij.execution.RunManager
 import com.intellij.execution.RunnerAndConfigurationSettings
 import com.intellij.execution.actions.ChooseRunConfigurationPopup
+import com.intellij.execution.actions.ConfigurationContext
+import com.intellij.execution.actions.LazyRunConfigurationProducer
+import com.intellij.execution.actions.RunConfigurationProducer
 import com.intellij.execution.actions.RunConfigurationsComboBoxAction
 import com.intellij.execution.actions.StopAction
 import com.intellij.execution.configurations.ConfigurationFactory
@@ -12,6 +15,7 @@ import com.intellij.execution.configurations.UnknownConfigurationType
 import com.intellij.execution.executors.DefaultRunExecutor
 import com.intellij.execution.impl.FakeConfigurationFactory
 import com.intellij.execution.impl.FakeProcessHandler
+import com.intellij.execution.impl.FakeRunConfiguration
 import com.intellij.execution.process.ProcessHandler
 import com.intellij.ide.OpenProjectImplOptions
 import com.intellij.ide.impl.OpenProjectTask
@@ -29,15 +33,22 @@ import com.intellij.openapi.actionSystem.impl.SimpleDataContext
 import com.intellij.openapi.actionSystem.impl.Utils
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.UI
+import com.intellij.openapi.application.runReadAction
+import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ProjectManager
 import com.intellij.openapi.project.ex.ProjectManagerEx
+import com.intellij.openapi.startup.StartupManager
 import com.intellij.openapi.util.Disposer
+import com.intellij.openapi.util.Ref
+import com.intellij.openapi.util.registry.Registry
+import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.wm.RegisterToolWindowTask
 import com.intellij.openapi.wm.ToolWindowId
 import com.intellij.openapi.wm.ToolWindowManager
 import com.intellij.openapi.wm.ex.WindowManagerEx
 import com.intellij.openapi.wm.impl.IdeFrameGuests
+import com.intellij.psi.PsiElement
 import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
@@ -47,6 +58,7 @@ import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.intellij.ui.content.ContentFactory
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
@@ -54,6 +66,7 @@ import org.junit.jupiter.api.Test
 import java.nio.file.Path
 import javax.swing.JPanel
 import kotlin.io.path.createDirectories
+import kotlin.io.path.writeText
 
 /** The current run configuration of a frame with guests, see [FrameRunConfigurations.currentRunProjectOf]. */
 @TestApplication
@@ -84,16 +97,19 @@ internal class FrameCurrentRunConfigurationTest {
   }
 
   @Test
-  fun `without a choice the frame follows its active project`(): Unit = timeoutRunBlocking {
+  fun `without a choice the frame has the configuration of its first run project that has one`(): Unit = timeoutRunBlocking {
     val owner = openOwner("owner")
     val guest = openGuest("guest", owner)
-    val ownerApp = addConfiguration(owner, "owner-app", select = true)
     val guestApp = addConfiguration(guest, "guest-app", select = true)
-
     activate(owner)
-    assertThat(FrameRunConfigurations.currentConfigurationOf(guest)).isSameAs(ownerApp)
-    activate(guest)
-    assertThat(FrameRunConfigurations.currentConfigurationOf(owner)).isSameAs(guestApp)
+    assertThat(FrameRunConfigurations.currentConfigurationOf(owner)).describedAs("the owner has no configuration").isSameAs(guestApp)
+
+    val ownerApp = addConfiguration(owner, "owner-app", select = true)
+
+    for (active in listOf(guest, owner)) {
+      activate(active)
+      assertThat(FrameRunConfigurations.currentConfigurationOf(guest)).describedAs("the active project is ${active.name}").isSameAs(ownerApp)
+    }
   }
 
   @Test
@@ -153,26 +169,24 @@ internal class FrameCurrentRunConfigurationTest {
   }
 
   @Test
-  fun `the frame follows its active project after the current run project left`(): Unit = timeoutRunBlocking {
+  fun `the frame has the configuration of its first run project after the current run project left`(): Unit = timeoutRunBlocking {
     val owner = openOwner("owner")
     val first = openGuest("first", owner)
     val second = openGuest("second", owner)
     val ownerApp = addConfiguration(owner, "owner-app", select = true)
     val firstApp = addConfiguration(first, "first-app", select = false)
-    val secondApp = addConfiguration(second, "second-app", select = true)
+    addConfiguration(second, "second-app", select = true)
     select(firstApp)
     activate(second)
     assertThat(FrameRunConfigurations.currentConfigurationOf(owner)).isSameAs(firstApp)
 
     withContext(Dispatchers.IO) { PlatformTestUtil.forceCloseProjectWithoutSaving(first) }
 
-    assertThat(FrameRunConfigurations.currentConfigurationOf(owner)).isSameAs(secondApp)
-    activate(owner)
-    assertThat(FrameRunConfigurations.currentConfigurationOf(second)).isSameAs(ownerApp)
+    assertThat(FrameRunConfigurations.currentConfigurationOf(second)).describedAs("the active project is second").isSameAs(ownerApp)
   }
 
   @Test
-  fun `Current File follows the active project`(): Unit = timeoutRunBlocking {
+  fun `Current File stays the pick of the frame on a switch of the active project`(): Unit = timeoutRunBlocking {
     val owner = openOwner("owner")
     val guest = openGuest("guest", owner)
     val ownerApp = addConfiguration(owner, "owner-app", select = true)
@@ -186,9 +200,35 @@ internal class FrameCurrentRunConfigurationTest {
     withContext(Dispatchers.EDT) { currentFile.actionPerformed(eventOf(currentFile, guest)) }
 
     assertThat(RunManager.getInstance(guest).selectedConfiguration).isNull()
-    assertThat(FrameRunConfigurations.currentConfigurationOf(owner)).describedAs("the active project runs its current file").isNull()
+    assertThat(FrameRunConfigurations.currentConfigurationOf(owner)).isNull()
     activate(owner)
-    assertThat(FrameRunConfigurations.currentConfigurationOf(guest)).isSameAs(ownerApp)
+    assertThat(FrameRunConfigurations.currentConfigurationOf(guest)).describedAs("the active project has a selected configuration").isNull()
+    assertThat(RunManager.getInstance(owner).selectedConfiguration).isSameAs(ownerApp)
+  }
+
+  @Test
+  fun `Current File runs the file of the selected editor of the frame`(): Unit = timeoutRunBlocking {
+    Registry.get("run.current.file.item.in.run.configurations.combobox").setValue(true, disposable)
+    RunConfigurationProducer.EP_NAME.point.registerExtension(FileNameProducer(), disposable)
+    val owner = openOwner("owner")
+    val guest = openGuest("guest", owner)
+    // no project has a configuration, so the frame runs the current file
+    openInEditor(owner, "owner.txt")
+    openInEditor(guest, "guest.txt")
+    val run = ActionManager.getInstance().getAction(IdeActions.ACTION_DEFAULT_RUNNER)
+    val stop = ActionManager.getInstance().getAction(IdeActions.ACTION_STOP_PROGRAM)
+
+    // the frame shows the editors of its active project
+    for ((shown, fileName) in listOf(guest to "guest.txt", owner to "owner.txt")) {
+      activate(shown)
+      val event = eventOf(run, owner)
+      Utils.initUpdateSession(event)
+      withContext(Dispatchers.EDT) { runReadAction { run.update(event) } }
+
+      assertThat(FrameRunConfigurations.currentConfigurationOf(owner)).isNull()
+      assertThat(event.presentation.text).describedAs("the frame shows $fileName").contains(fileName)
+      assertThat(StopAction.getProjectToStopIn(eventOf(stop, owner))).describedAs("the process of $fileName").isSameAs(shown)
+    }
   }
 
   @Test
@@ -207,8 +247,6 @@ internal class FrameCurrentRunConfigurationTest {
     // the guest joins the frame again at the same path, and its selected configuration is not a pick
     val guestAgain = openGuest("guest", owner)
     addConfiguration(guestAgain, "guest-app", select = true)
-    // with an active guest, a stale choice and no choice give the same configuration
-    activate(owner)
     assertThat(FrameRunConfigurations.currentConfigurationOf(owner))
       .describedAs("a stale choice of the guest gives the configuration of the guest")
       .isSameAs(ownerApp)
@@ -312,6 +350,21 @@ internal class FrameCurrentRunConfigurationTest {
     return configuration
   }
 
+  /** Opens a new file with [name] in an editor of [project], when the project can run its current file. */
+  private suspend fun openInEditor(project: Project, name: String) {
+    IndexingTestUtil.suspendUntilIndexesAreReady(project)
+    // the Run action computes no current file before the post-startup activities
+    while (!StartupManager.getInstance(project).postStartupActivityPassed()) {
+      delay(10)
+    }
+    val file = withContext(Dispatchers.IO) {
+      val path = Path.of(checkNotNull(project.basePath)).resolve(name)
+      path.writeText("content of $name")
+      checkNotNull(LocalFileSystem.getInstance().refreshAndFindFileByNioFile(path)) { "Can't find $path" }
+    }
+    withContext(Dispatchers.EDT) { FileEditorManager.getInstance(project).openFile(file, false) }
+  }
+
   private fun activate(project: Project) {
     WindowManagerEx.getInstanceEx().setActiveProject(project)
   }
@@ -358,4 +411,22 @@ internal class FrameCurrentRunConfigurationTest {
  */
 private object NoRunnerExecutor : DefaultRunExecutor() {
   override fun getId(): String = "FrameCurrentRunConfigurationTest"
+}
+
+/** Makes each file runnable: its configuration has the name of the file. */
+private class FileNameProducer : LazyRunConfigurationProducer<FakeRunConfiguration>() {
+  override fun getConfigurationFactory(): ConfigurationFactory = FakeConfigurationFactory.INSTANCE
+
+  override fun setupConfigurationFromContext(
+    configuration: FakeRunConfiguration,
+    context: ConfigurationContext,
+    sourceElement: Ref<PsiElement>,
+  ): Boolean {
+    val file = context.psiLocation?.containingFile ?: return false
+    configuration.name = file.name
+    sourceElement.set(file)
+    return true
+  }
+
+  override fun isConfigurationFromContext(configuration: FakeRunConfiguration, context: ConfigurationContext): Boolean = false
 }

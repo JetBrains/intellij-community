@@ -194,9 +194,10 @@ internal class RedesignedRunToolbarWrapper : WindowHeaderPlaceholder() {
   }
 
   private fun isSomeRunningNow(e: AnActionEvent): Boolean {
-    // the event has the active project of the frame, see the data context of the toolbar in createRunActionToolbar
-    val project = FrameRunConfigurations.currentRunProjectOf(e.project ?: return false)
-    val selectedConfiguration: RunnerAndConfigurationSettings? = RunManager.getInstanceIfCreated(project)?.selectedConfiguration
+    val eventProject = e.project ?: return false
+    val selectedConfiguration: RunnerAndConfigurationSettings? = FrameRunConfigurations.currentConfigurationOf(eventProject)
+    // the processes of the current run configuration, or of the current file, can belong to another project than the event
+    val project = FrameRunConfigurations.startProjectOf(eventProject)
 
     (selectedConfiguration?.configuration as? CompoundRunConfiguration)?.let {
       return it.hasRunningSingletons(null)
@@ -402,7 +403,7 @@ internal class InactiveStopActionPlaceholder : WindowHeaderPlaceholder() {
   override fun update(e: AnActionEvent) {
     super.update(e)
     e.presentation.icon = EmptyIcon.ICON_16
-    if (StopAction.getActiveStoppableDescriptors(e.project).isEmpty()) {
+    if (StopAction.getActiveStoppableDescriptors(StopAction.getProjectToStopIn(e)).isEmpty()) {
       e.presentation.isEnabled = false
       e.presentation.isVisible = true
     }
