@@ -3,6 +3,11 @@ package com.intellij.lsp.ui.frontend.settings
 
 import com.intellij.configurationStore.Property
 import com.intellij.execution.configuration.EnvironmentVariablesData
+import com.intellij.icons.AllIcons
+import com.intellij.lang.LangBundle
+import com.intellij.lsp.ui.frontend.ConfigurableLspIntegrationProvider
+import com.intellij.lsp.ui.frontend.LspUiBundle
+import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.components.BaseState
 import com.intellij.openapi.components.PersistentStateComponent
 import com.intellij.openapi.components.RoamingType
@@ -11,8 +16,13 @@ import com.intellij.openapi.components.Storage
 import com.intellij.openapi.components.StoragePathMacros
 import com.intellij.openapi.components.service
 import com.intellij.openapi.fileTypes.FileNameMatcher
+import com.intellij.openapi.options.ShowSettingsUtil
+import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.NlsSafe
+import com.intellij.platform.lang.lsWidget.impl.fus.LanguageServiceWidgetActionKind
+import com.intellij.platform.lang.lsWidget.impl.fus.LanguageServiceWidgetUsagesCollector
+import com.intellij.platform.lsp.api.LspClient
 import com.intellij.platform.lsp.api.LspPluginServerConfiguration
 import com.intellij.platform.lsp.api.LspIntegrationSettings
 import com.intellij.platform.lsp.api.LspIntegrationSettingsProvider
@@ -47,6 +57,23 @@ class LspIntegrationSettingsImpl : PersistentStateComponent<LspIntegrationSettin
     val provider = LspIntegrationSettingsProvider.EP_NAME.extensionList.firstOrNull { it.serverId == serverId }
                    ?: error("No LSP server settings provider is registered for '$serverId'")
     return getPluginConfiguration(provider)
+  }
+
+  override fun createOpenSettingsAction(client: LspClient): AnAction? {
+    // the name of the server in the list on the Language Servers page
+    val serverName = when (client.providerClass) {
+      // the list shows a server without a name under the default name
+      ConfigurableLspIntegrationProvider::class.java ->
+        client.descriptor.presentableName.ifEmpty { LspUiBundle.message("lsp.settings.default.name") }
+      else -> LspIntegrationSettingsProvider.EP_NAME.extensionList
+                .find { it.integrationProviderClass == client.providerClass }?.defaultConfiguration?.name ?: return null
+    }
+    val project = client.project
+    return DumbAwareAction.create(LangBundle.message("language.services.widget.open.settings.action"), AllIcons.General.Settings) {
+      val pageClass = LspServersConfigurable::class.java
+      LanguageServiceWidgetUsagesCollector.actionInvoked(project, LanguageServiceWidgetActionKind.OpenSettings, pageClass)
+      ShowSettingsUtil.getInstance().showSettingsDialog(project, pageClass) { page -> page.selectServer(serverName) }
+    }
   }
 
   internal fun getPluginConfiguration(provider: LspIntegrationSettingsProvider): LspPluginServerConfiguration {

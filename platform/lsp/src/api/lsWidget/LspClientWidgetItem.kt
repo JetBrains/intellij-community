@@ -21,6 +21,7 @@ import com.intellij.platform.lang.lsWidget.OpenSettingsAction
 import com.intellij.platform.lsp.api.LspBundle
 import com.intellij.platform.lsp.api.LspClient
 import com.intellij.platform.lsp.api.LspClientManager
+import com.intellij.platform.lsp.api.LspIntegrationSettings
 import com.intellij.platform.lsp.api.LspServerState
 import com.intellij.util.containers.addIfNotNull
 import org.jetbrains.annotations.ApiStatus
@@ -89,8 +90,9 @@ open class LspClientWidgetItem(
     }
 
   override fun createWidgetMainAction(): AnAction =
-    settingsPageClass?.let {
-      OpenSettingsAction(it, widgetActionText, icon)
+    createOpenSettingsAction()?.apply {
+      templatePresentation.text = widgetActionText
+      templatePresentation.icon = icon
     }
     ?: object : AnAction(widgetActionText, null, icon) {
       override fun actionPerformed(e: AnActionEvent) {
@@ -106,10 +108,15 @@ open class LspClientWidgetItem(
 
     actions.addAll(createAdditionalInlineActions())
     actions.addIfNotNull(createStopOrRestartAction())
-    settingsPageClass?.let { actions.add(OpenSettingsAction(it)) }
+    actions.addIfNotNull(createOpenSettingsAction())
 
     return actions
   }
+
+  /** The settings page of the plugin wins. Without it, the action opens the server on the Language Servers settings page, if it is there. */
+  private fun createOpenSettingsAction(): AnAction? =
+    settingsPageClass?.let { OpenSettingsAction(it) }
+    ?: LspIntegrationSettings.getInstanceOrNull(lspClient.project)?.createOpenSettingsAction(lspClient)
 
   protected open fun createStopOrRestartAction(): AnAction? {
     return if (widgetActionLocation == ForCurrentFile) {

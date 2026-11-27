@@ -56,6 +56,12 @@ internal class LspServersConfigurable(private val project: Project) :
 
   override fun getEmptySelectionString(): String = LspUiBundle.message("lsp.settings.empty.selection")
 
+  fun selectServer(name: String) {
+    // a page that is not shown yet has no nodes: its reset() adds them and selects the last edited one
+    myState.lastEditedConfigurable = name
+    findNodeByName(myRoot, name)?.let { selectNodeInTree(it) }
+  }
+
   override fun reInitWholePanelIfNeeded() {
     super.reInitWholePanelIfNeeded()
 
