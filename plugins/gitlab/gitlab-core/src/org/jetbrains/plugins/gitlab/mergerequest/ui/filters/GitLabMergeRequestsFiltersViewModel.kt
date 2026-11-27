@@ -42,6 +42,20 @@ interface GitLabMergeRequestsFiltersViewModel : ReviewListSearchPanelViewModel<G
   val labels: StateFlow<IncrementallyComputedValue<List<GitLabLabel>>>
 
   fun reloadData()
+
+  companion object {
+    internal fun create(
+      scope: CoroutineScope,
+      project: Project?,
+      historyModel: GitLabMergeRequestsFiltersHistoryModel,
+      currentUser: GitLabUserDTO,
+      avatarIconsProvider: IconsProvider<GitLabUserDTO>,
+      projectData: GitLabProject,
+    ): GitLabMergeRequestsFiltersViewModel =
+      GitLabMergeRequestsFiltersViewModelImpl(scope, project, historyModel, currentUser, avatarIconsProvider, projectData)
+
+    fun defaultQuickFilter(user: GitLabUserDTO): GitLabMergeRequestsQuickFilter = GitLabMergeRequestsQuickFilter.AssignedToMe(user)
+  }
 }
 
 @OptIn(FlowPreview::class)
@@ -57,7 +71,7 @@ internal class GitLabMergeRequestsFiltersViewModelImpl(
       scope,
       historyModel,
       emptySearch = GitLabMergeRequestsFiltersValue.EMPTY,
-      defaultFilter = defaultQuickFilter(currentUser).filter
+      defaultFilter = GitLabMergeRequestsFiltersViewModel.defaultQuickFilter(currentUser).filter
     ) {
   override fun GitLabMergeRequestsFiltersValue.withQuery(query: String?): GitLabMergeRequestsFiltersValue {
     return copy(searchQuery = query)
@@ -124,9 +138,5 @@ internal class GitLabMergeRequestsFiltersViewModelImpl(
         }
       }
     }
-  }
-
-  companion object {
-    fun defaultQuickFilter(user: GitLabUserDTO): GitLabMergeRequestsQuickFilter = GitLabMergeRequestsQuickFilter.AssignedToMe(user)
   }
 }

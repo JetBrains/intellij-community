@@ -88,7 +88,7 @@ internal class GitLabMergeRequestDetailsViewModelImpl(
     }
   }
 
-  override val detailsReviewFlowVm = GitLabMergeRequestReviewFlowViewModelImpl(
+  override val detailsReviewFlowVm = GitLabMergeRequestReviewFlowViewModel.create(
     project, cs, currentUser, projectData, mergeRequest, avatarIconsProvider
   )
   override val branchesVm = GitLabMergeRequestBranchesViewModel(

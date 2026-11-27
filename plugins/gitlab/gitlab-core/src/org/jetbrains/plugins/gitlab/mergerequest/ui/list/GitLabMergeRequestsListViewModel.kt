@@ -47,6 +47,17 @@ interface GitLabMergeRequestsListViewModel : ReviewListViewModel {
   val listUpdated: Flow<Unit>
 
   fun requestMore()
+
+  companion object {
+    fun create(
+      parentCs: CoroutineScope,
+      filterVm: GitLabMergeRequestsFiltersViewModel,
+      repository: String,
+      avatarIconsProvider: IconsProvider<GitLabUserDTO>,
+      loaderSupplier: (GitLabMergeRequestsFiltersValue) -> ComputableSequence<ListPart<GitLabMergeRequestDetails>>,
+    ): GitLabMergeRequestsListViewModel =
+      GitLabMergeRequestsListViewModelImpl(parentCs, filterVm, repository, avatarIconsProvider, loaderSupplier)
+  }
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)

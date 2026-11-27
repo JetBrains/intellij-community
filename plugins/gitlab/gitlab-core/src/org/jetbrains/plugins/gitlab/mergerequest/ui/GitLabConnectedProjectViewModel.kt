@@ -56,10 +56,9 @@ import org.jetbrains.plugins.gitlab.mergerequest.file.GitLabMergeRequestsFilesCo
 import org.jetbrains.plugins.gitlab.mergerequest.ui.details.model.GitLabMergeRequestDetailsViewModel
 import org.jetbrains.plugins.gitlab.mergerequest.ui.editor.GitLabMergeRequestEditorReviewViewModel
 import org.jetbrains.plugins.gitlab.mergerequest.ui.filters.GitLabMergeRequestsFiltersHistoryModel
-import org.jetbrains.plugins.gitlab.mergerequest.ui.filters.GitLabMergeRequestsFiltersViewModelImpl
+import org.jetbrains.plugins.gitlab.mergerequest.ui.filters.GitLabMergeRequestsFiltersViewModel
 import org.jetbrains.plugins.gitlab.mergerequest.ui.filters.GitLabMergeRequestsPersistentFiltersHistory
 import org.jetbrains.plugins.gitlab.mergerequest.ui.list.GitLabMergeRequestsListViewModel
-import org.jetbrains.plugins.gitlab.mergerequest.ui.list.GitLabMergeRequestsListViewModelImpl
 import org.jetbrains.plugins.gitlab.mergerequest.ui.timeline.GitLabMergeRequestTimelineViewModel
 import org.jetbrains.plugins.gitlab.mergerequest.util.GitLabMergeRequestBranchUtil
 import org.jetbrains.plugins.gitlab.util.GitLabStatistics
@@ -135,7 +134,7 @@ abstract class GitLabConnectedProjectViewModelBase(
   private val projectName: @Nls String = connection.repo.repository.projectPath.name
 
   override val listVm: GitLabMergeRequestsListViewModel = run {
-    val filterVm = GitLabMergeRequestsFiltersViewModelImpl(
+    val filterVm = GitLabMergeRequestsFiltersViewModel.create(
       cs,
       project,
       currentUser = connection.currentUser,
@@ -144,7 +143,7 @@ abstract class GitLabConnectedProjectViewModelBase(
       projectData = connection.projectData
     )
 
-    GitLabMergeRequestsListViewModelImpl(
+    GitLabMergeRequestsListViewModel.create(
       cs,
       filterVm = filterVm,
       repository = projectName,

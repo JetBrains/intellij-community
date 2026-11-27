@@ -23,7 +23,6 @@ import org.jetbrains.plugins.gitlab.mergerequest.ui.filters.GitLabMergeRequestsF
 import org.jetbrains.plugins.gitlab.mergerequest.ui.filters.GitLabMergeRequestsFiltersValue.MergeRequestsMemberFilterValue.MergeRequestsAuthorFilterValue
 import org.jetbrains.plugins.gitlab.mergerequest.ui.filters.GitLabMergeRequestsFiltersValue.MergeRequestsMemberFilterValue.MergeRequestsReviewerFilterValue
 import org.jetbrains.plugins.gitlab.mergerequest.ui.list.GitLabMergeRequestsListViewModel
-import org.jetbrains.plugins.gitlab.mergerequest.ui.list.GitLabMergeRequestsListViewModelImpl
 import org.junit.Test
 import org.junit.jupiter.api.Assertions.assertEquals
 
@@ -34,7 +33,7 @@ internal class GitLabMergeRequestsFiltersViewModelImplTest {
     every { username } returns "username"
     every { name } returns "name"
   }
-  private val defaultFilter: GitLabMergeRequestsFiltersValue = GitLabMergeRequestsFiltersViewModelImpl.defaultQuickFilter(mockedUser).filter
+  private val defaultFilter: GitLabMergeRequestsFiltersValue = GitLabMergeRequestsFiltersViewModel.defaultQuickFilter(mockedUser).filter
   private val emptyHistoryModel: GitLabMergeRequestsFiltersHistoryModel = mockk<GitLabMergeRequestsFiltersHistoryModel>(relaxed = true) {
     every { lastFilter } returns null
   }
@@ -46,15 +45,15 @@ internal class GitLabMergeRequestsFiltersViewModelImplTest {
       every { getLabelsBatches() } returns flow {}
       every { getMembersBatches() } returns flow {}
     }
-    val filterVm = GitLabMergeRequestsFiltersViewModelImpl(scope = backgroundScope, project = null,
-                                                           historyModel = emptyHistoryModel, currentUser = mockedUser,
-                                                           avatarIconsProvider = mockk(), projectData = projectData)
+    val filterVm = GitLabMergeRequestsFiltersViewModel.create(scope = backgroundScope, project = null,
+                                                              historyModel = emptyHistoryModel, currentUser = mockedUser,
+                                                              avatarIconsProvider = mockk(), projectData = projectData)
     val loaderSupplierMock = mockLoaderSupplier()
 
     // Init a list VM with mocked loader
-    val vm = GitLabMergeRequestsListViewModelImpl(parentCs = backgroundScope, filterVm = filterVm, repository = "",
-                                                  avatarIconsProvider = mockk(),
-                                                  loaderSupplier = loaderSupplierMock)
+    val vm = GitLabMergeRequestsListViewModel.create(parentCs = backgroundScope, filterVm = filterVm, repository = "",
+                                                     avatarIconsProvider = mockk(),
+                                                     loaderSupplier = loaderSupplierMock)
     vm.awaitLoader()
     verify { loaderSupplierMock.invoke(eq(defaultFilter)) }
 
@@ -87,15 +86,15 @@ internal class GitLabMergeRequestsFiltersViewModelImplTest {
       every { getLabelsBatches() } returns flow {}
       every { getMembersBatches() } returns flow {}
     }
-    val filterVm = GitLabMergeRequestsFiltersViewModelImpl(scope = backgroundScope, project = null,
-                                                           historyModel = emptyHistoryModel, currentUser = mockedUser,
-                                                           avatarIconsProvider = mockk(), projectData = projectData)
+    val filterVm = GitLabMergeRequestsFiltersViewModel.create(scope = backgroundScope, project = null,
+                                                              historyModel = emptyHistoryModel, currentUser = mockedUser,
+                                                              avatarIconsProvider = mockk(), projectData = projectData)
     val loaderSupplierMock = mockLoaderSupplier()
 
     // Init a list VM with mocked loader
-    val vm = GitLabMergeRequestsListViewModelImpl(parentCs = backgroundScope, filterVm = filterVm, repository = "",
-                                                  avatarIconsProvider = mockk(),
-                                                  loaderSupplier = loaderSupplierMock)
+    val vm = GitLabMergeRequestsListViewModel.create(parentCs = backgroundScope, filterVm = filterVm, repository = "",
+                                                     avatarIconsProvider = mockk(),
+                                                     loaderSupplier = loaderSupplierMock)
 
     val filterValueStateMerged = GitLabMergeRequestsFiltersValue(state = MergeRequestStateFilterValue.MERGED)
     filterVm.searchState.value = filterValueStateMerged
@@ -119,14 +118,14 @@ internal class GitLabMergeRequestsFiltersViewModelImplTest {
       every { getLabelsBatches() } returns flow {}
       every { getMembersBatches() } returns flow {}
     }
-    val filterVm = GitLabMergeRequestsFiltersViewModelImpl(scope = backgroundScope, project = null,
-                                                           historyModel = emptyHistoryModel, currentUser = mockedUser,
-                                                           avatarIconsProvider = mockk(), projectData = projectData)
+    val filterVm = GitLabMergeRequestsFiltersViewModel.create(scope = backgroundScope, project = null,
+                                                              historyModel = emptyHistoryModel, currentUser = mockedUser,
+                                                              avatarIconsProvider = mockk(), projectData = projectData)
     val loaderSupplierMock = mockLoaderSupplier()
 
-    val vm = GitLabMergeRequestsListViewModelImpl(parentCs = backgroundScope, filterVm = filterVm, repository = "",
-                                                  avatarIconsProvider = mockk(),
-                                                  loaderSupplier = loaderSupplierMock)
+    val vm = GitLabMergeRequestsListViewModel.create(parentCs = backgroundScope, filterVm = filterVm, repository = "",
+                                                     avatarIconsProvider = mockk(),
+                                                     loaderSupplier = loaderSupplierMock)
 
     val user = GitLabUserDTO(id = "", username = "", name = "", avatarUrl = "", webUrl = "")
     val member = GitLabMemberDTO(id = "", user = user, accessLevel = GitLabAccessLevel.GUEST)
@@ -157,9 +156,9 @@ internal class GitLabMergeRequestsFiltersViewModelImplTest {
       every { getLabelsBatches() } returns flow {}
       every { getMembersBatches() } returns flow {}
     }
-    val filterVm = GitLabMergeRequestsFiltersViewModelImpl(scope = backgroundScope, project = null,
-                                                           historyModel = emptyHistoryModel, currentUser = mockedUser,
-                                                           avatarIconsProvider = mockk(), projectData = projectData)
+    val filterVm = GitLabMergeRequestsFiltersViewModel.create(scope = backgroundScope, project = null,
+                                                              historyModel = emptyHistoryModel, currentUser = mockedUser,
+                                                              avatarIconsProvider = mockk(), projectData = projectData)
     assertEquals(filterVm.searchState.value, defaultFilter)
   }
 
@@ -170,9 +169,9 @@ internal class GitLabMergeRequestsFiltersViewModelImplTest {
       every { getLabelsBatches() } returns flow {}
       every { getMembersBatches() } returns flow {}
     }
-    val filterVm = GitLabMergeRequestsFiltersViewModelImpl(scope = backgroundScope, project = null,
-                                                           historyModel = emptyHistoryModel, currentUser = mockedUser,
-                                                           avatarIconsProvider = mockk(), projectData = projectData)
+    val filterVm = GitLabMergeRequestsFiltersViewModel.create(scope = backgroundScope, project = null,
+                                                              historyModel = emptyHistoryModel, currentUser = mockedUser,
+                                                              avatarIconsProvider = mockk(), projectData = projectData)
     assertEquals(filterVm.searchState.value, defaultFilter)
 
     filterVm.searchState.value = GitLabMergeRequestsFiltersValue.EMPTY
@@ -204,9 +203,9 @@ internal class GitLabMergeRequestsFiltersViewModelImplTest {
       every { getLabelsBatches() } returns flow {}
       every { getMembersBatches() } returns flow {}
     }
-    val filterVm = GitLabMergeRequestsFiltersViewModelImpl(scope = backgroundScope, project = null,
-                                                           historyModel = emptyHistoryModel, currentUser = mockedUser,
-                                                           avatarIconsProvider = mockk(), projectData = projectData)
+    val filterVm = GitLabMergeRequestsFiltersViewModel.create(scope = backgroundScope, project = null,
+                                                              historyModel = emptyHistoryModel, currentUser = mockedUser,
+                                                              avatarIconsProvider = mockk(), projectData = projectData)
     assertEquals(filterVm.searchState.value, defaultFilter)
 
     filterVm.searchState.value = GitLabMergeRequestsFiltersValue.EMPTY
@@ -218,7 +217,7 @@ internal class GitLabMergeRequestsFiltersViewModelImplTest {
 
   private suspend fun verifyFilterParticipantSelect(
     vm: GitLabMergeRequestsListViewModel,
-    filterVm: GitLabMergeRequestsFiltersViewModelImpl,
+    filterVm: GitLabMergeRequestsFiltersViewModel,
     loaderSupplier: (GitLabMergeRequestsFiltersValue) -> ComputableSequence<ListPart<GitLabMergeRequestDetails>>,
     filter: GitLabMergeRequestsFiltersValue,
   ) {

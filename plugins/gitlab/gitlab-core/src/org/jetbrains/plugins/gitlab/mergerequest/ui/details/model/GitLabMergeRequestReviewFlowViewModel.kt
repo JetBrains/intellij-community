@@ -117,6 +117,18 @@ interface GitLabMergeRequestReviewFlowViewModel : CodeReviewFlowViewModel<GitLab
     val squashCommitsReadonly: Boolean,
     val squashCommitMessageDefault: String?,
   )
+
+  companion object {
+    fun create(
+      project: Project,
+      parentScope: CoroutineScope,
+      currentUser: GitLabUserDTO,
+      projectData: GitLabProject,
+      mergeRequest: GitLabMergeRequest,
+      avatarIconsProvider: IconsProvider<GitLabUserDTO>,
+    ): GitLabMergeRequestReviewFlowViewModel =
+      GitLabMergeRequestReviewFlowViewModelImpl(project, parentScope, currentUser, projectData, mergeRequest, avatarIconsProvider)
+  }
 }
 
 private val LOG = logger<GitLabMergeRequestReviewFlowViewModel>()

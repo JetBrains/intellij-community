@@ -143,8 +143,8 @@ internal class GitLabMergeRequestsListViewModelImplTest {
     cs: CoroutineScope,
     loaderSupplier: LoaderSupplier,
     filterVm: GitLabMergeRequestsFiltersViewModel = mockFilterVm(MutableStateFlow(GitLabMergeRequestsFiltersValue.EMPTY)),
-  ): GitLabMergeRequestsListViewModelImpl =
-    GitLabMergeRequestsListViewModelImpl(
+  ): GitLabMergeRequestsListViewModel =
+    GitLabMergeRequestsListViewModel.create(
       parentCs = cs,
       filterVm = filterVm,
       repository = "",
