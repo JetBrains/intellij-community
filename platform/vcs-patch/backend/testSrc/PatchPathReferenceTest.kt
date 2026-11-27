@@ -7,6 +7,7 @@ import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.project.guessProjectDir
 import com.intellij.openapi.vfs.VfsUtilCore
+import com.intellij.openapi.vfs.limits.FileSizeLimit
 import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
 import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightProjectFixture
 import com.intellij.platform.vcs.patch.lang.psi.PatchFile
@@ -23,6 +24,7 @@ import com.intellij.testFramework.junit5.TestApplication
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -219,6 +221,15 @@ class PatchPathReferenceTest {
       myFixture.completeBasic()
       myFixture.checkResult("--- a/other")
     }
+  }
+
+  @Test
+  fun testPatchAboveDefaultIntellisenseLimitResolves() {
+    val preamble = ("x".repeat(99) + "\n").repeat(FileSizeLimit.getDefaultIntellisenseLimit() / 100 + 1)
+    val reference = referenceAt(preamble + "--- a/src/<caret>Foo.txt\n+++ b/src/Foo.txt\n@@ -1 +1 @@\n-foo\n+bar\n")
+    assertTrue(ReadAction.computeBlocking<Int, RuntimeException> { myFixture.file.textLength } > FileSizeLimit.getDefaultIntellisenseLimit())
+    assertInstanceOf(PatchFile::class.java, myFixture.file)
+    assertEquals(listOf("src/Foo.txt", "other/lib/Foo.txt"), relativePaths(reference))
   }
 
   /** Returns a mail with one diffstat line of [diffstatPath] and a file section for each of [sectionPaths]. */
