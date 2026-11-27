@@ -4,7 +4,9 @@ package com.intellij.java.util.indexing;
 import com.intellij.openapi.Disposable;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.WriteAction;
+import com.intellij.openapi.diagnostic.Attachment;
 import com.intellij.openapi.diagnostic.ExceptionWithAttachments;
+import com.intellij.openapi.diagnostic.RuntimeExceptionWithAttachments;
 import com.intellij.openapi.fileTypes.FileType;
 import com.intellij.openapi.progress.ProcessCanceledException;
 import com.intellij.openapi.project.Project;
@@ -13,7 +15,6 @@ import com.intellij.openapi.roots.impl.JavaLanguageLevelPusher;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiFile;
-import com.intellij.psi.PsiFileFactory;
 import com.intellij.psi.PsiMethod;
 import com.intellij.psi.SingleRootFileViewProvider;
 import com.intellij.psi.impl.java.stubs.index.JavaStubIndexKeys;
@@ -59,6 +60,7 @@ import static com.intellij.testFramework.junit5.fixture.FixturesKt.psiFileFixtur
 import static com.intellij.testFramework.junit5.fixture.FixturesKt.sourceRootFixture;
 import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.fail;
@@ -209,21 +211,18 @@ class StubInconsistencyRecoveryTest {
       var diagnostic = runReadActionBlocking(() -> {
         var pusher = requireNonNull(FilePropertyPusher.EP_NAME.findExtension(JavaLanguageLevelPusher.class));
         pusher.getFilePropertyKey().setPersistentValue(file.getVirtualFile(), pusher.getDefaultValue());
-        var differentFile = (PsiFileImpl)PsiFileFactory.getInstance(file.getProject())
-          .createFileFromText("Different.java", file.getFileType(), "class Different {}");
-        var inconsistentStubs = differentFile.calcStubTree();
         var provider = new SingleRootFileViewProvider(file.getManager(), file.getVirtualFile(), false) {
+          String contents = "class Different {}";
+
           @Override
-          protected @NotNull PsiFile createFile(@NotNull Project project, @NotNull VirtualFile virtualFile, @NotNull FileType fileType) {
-            return new PsiJavaFileImpl(this) {
-              @Override
-              public @NotNull StubTree calcStubTree() {
-                return inconsistentStubs;
-              }
-            };
+          public @NotNull CharSequence getContents() {
+            return contents;
           }
         };
         var inconsistentFile = (PsiFileImpl)requireNonNull(provider.getPsi(provider.getBaseLanguage()));
+        assertThat(inconsistentFile.getNode().getText()).isEqualTo(provider.contents);
+        provider.contents = requireNonNull(provider.getDocument()).getText();
+        assertThrows(RuntimeExceptionWithAttachments.class, inconsistentFile::getText);
         var descriptor = requireNonNull(inconsistentFile.getStubDescriptor());
         assertThat(descriptor.getStubDefinition().shouldBuildStubFor(file.getVirtualFile())).isTrue();
         return assertThrows(StubTextInconsistencyException.class,
@@ -233,10 +232,10 @@ class StubInconsistencyRecoveryTest {
       assertThat(diagnostic).hasMessageContaining("Stub is inconsistent with text");
       assertThat(diagnostic.getStubsFromText()).contains("Test");
       assertThat(diagnostic.getStubsFromPsi()).contains("Different");
-      assertThat(diagnostic.getAttachments()).anySatisfy(attachment -> {
-        assertThat(attachment.getPath()).isEqualTo("Test.java");
-        assertThat(attachment.getDisplayText()).isEqualTo("class Test {}");
-      });
+      assertThat(diagnostic.getAttachments()).extracting(Attachment::getPath, Attachment::getDisplayText).containsExactlyInAnyOrder(
+        tuple("Test.java", "class Test {}"),
+        tuple("stubsRestoredFromText.txt", diagnostic.getStubsFromText()),
+        tuple("stubsFromExistingPsi.txt", diagnostic.getStubsFromPsi()));
       if (recoveryAvailable) {
         assertRecovery(file, StubRecoveryExtraStep.DROP_PSI_CACHES, StubRecoveryExtraStep.REPARSE_FILE);
       }

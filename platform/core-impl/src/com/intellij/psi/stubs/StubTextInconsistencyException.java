@@ -28,12 +28,13 @@ public final class StubTextInconsistencyException extends RuntimeException imple
   private final String myFileName;
   private final String myFileText;
 
-  private StubTextInconsistencyException(String message, PsiFile file, List<PsiFileStub<?>> fromText, List<PsiFileStub<?>> fromPsi) {
+  private StubTextInconsistencyException(String message, String fileName, CharSequence fileText,
+                                         List<PsiFileStub<?>> fromText, List<PsiFileStub<?>> fromPsi) {
     super(message);
     myStubsFromText = StringUtil.join(fromText, DebugUtil::stubTreeToString, "\n");
     myStubsFromPsi = StringUtil.join(fromPsi, DebugUtil::stubTreeToString, "\n");
-    myFileName = file.getName();
-    myFileText = file.getText();
+    myFileName = fileName;
+    myFileText = fileText.toString();
   }
 
   public @NotNull String getStubsFromText() {
@@ -87,7 +88,8 @@ public final class StubTextInconsistencyException extends RuntimeException imple
       return;
     }
 
-    List<PsiFileStub<?>> fromText = restoreStubsFromText(viewProvider);
+    CharSequence fileText = viewProvider.getContents();
+    List<PsiFileStub<?>> fromText = restoreStubsFromText(viewProvider, fileText);
 
     List<PsiFileStub<?>> fromPsi = ContainerUtil
       .map(StubTreeBuilder.getStubbedRootDescriptors(viewProvider), p -> ((PsiFileImpl)p.getSecond()).calcStubTree().getRoot());
@@ -97,7 +99,7 @@ public final class StubTextInconsistencyException extends RuntimeException imple
       throw new StubTextInconsistencyException("Inconsistent stub roots: " +
                                                "PSI says it's " + ContainerUtil.map(fromPsi, s -> s.getElementType()) +
                                                " but re-parsing the text gives " + ContainerUtil.map(fromText, s -> s.getElementType()),
-                                               file, fromText, fromPsi);
+                                               file.getName(), fileText, fromText, fromPsi);
     }
 
     for (int i = 0; i < fromPsi.size(); i++) {
@@ -106,7 +108,7 @@ public final class StubTextInconsistencyException extends RuntimeException imple
       if (!DebugUtil.stubTreeToString(psiStub).equals(DebugUtil.stubTreeToString(textStub))) {
         reportInconsistency(file, reason, InconsistencyType.MismatchingPsiTree);
         throw new StubTextInconsistencyException("Stub is inconsistent with text in " + file.getLanguage(),
-                                                 file, fromText, fromPsi);
+                                                 file.getName(), fileText, fromText, fromPsi);
       }
     }
   }
@@ -122,11 +124,9 @@ public final class StubTextInconsistencyException extends RuntimeException imple
     }
   }
 
-  private static @NotNull List<PsiFileStub<?>> restoreStubsFromText(FileViewProvider viewProvider) {
+  private static @NotNull List<PsiFileStub<?>> restoreStubsFromText(FileViewProvider viewProvider, CharSequence fileText) {
     Project project = viewProvider.getManager().getProject();
-    FileContentImpl fc = (FileContentImpl)FileContentImpl.createByText(viewProvider.getVirtualFile(),
-                                                                       viewProvider.getContents(),
-                                                                       project);
+    FileContentImpl fc = (FileContentImpl)FileContentImpl.createByText(viewProvider.getVirtualFile(), fileText, project);
     fc.setProject(project);
     PsiFileStubImpl<?> copyTree = (PsiFileStubImpl<?>)StubTreeBuilder.buildStubTree(fc);
     return copyTree == null ? Collections.emptyList() : Arrays.asList(copyTree.getStubRoots());
