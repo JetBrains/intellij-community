@@ -345,6 +345,9 @@ class ProductPluginInitContext(
           if (sassBasicModulesExtractedFromSassPlugin.any { doesDependOnModule(descriptor, it) }) {
             yieldIfResolves(DependencyRef.of(SASS_PLUGIN_ID))
           }
+          if (descriptor.moduleDependencies.modules.any(::isDatabaseBasicModuleExtractedFromDatabasePlugin)) {
+            yieldIfResolves(DependencyRef.of(DATABASE_PLUGIN_ID))
+          }
         }
         for (depends in descriptor.pluginDependencies) {
           if (depends.subDescriptor != null) { // will be processed when invoked for the sub-descriptor
@@ -627,3 +630,30 @@ private val contentModulesExtractedInCorePluginInGateway = arrayOf(
   "intellij.gateway.ssh",
   "intellij.gateway.standalone",
 ).map { PluginModuleId(it, PluginModuleId.JETBRAINS_NAMESPACE) }
+
+private val DATABASE_PLUGIN_ID = PluginId.getId("com.intellij.database")
+
+private val databaseBasicBaseModulesExtractedFromDatabasePlugin = arrayOf(
+  "intellij.database.dbms",
+  "intellij.database.util",
+  "intellij.database.dasModel",
+  "intellij.database.dbPsi",
+  "intellij.database.basicModel",
+  "intellij.database.basicModel.type",
+  "intellij.database.sql.syntax",
+  "intellij.database.sql.psi",
+).map { PluginModuleId(it, PluginModuleId.JETBRAINS_NAMESPACE) }
+
+private val databaseBasicDialectModuleSuffixes = arrayOf(".syntax", ".model", ".psi")
+
+/**
+ * Tells if the module moved from the database plugin `com.intellij.database` to the plugin `com.intellij.database.basic`.
+ * The moved modules are the base modules and the `syntax`, `model` and `psi` modules of the SQL dialects.
+ * They were required content modules of the database plugin, so a dependency on one of them implied the database plugin.
+ * To keep compatibility, an external plugin that depends on one of them gets a soft dependency on the database plugin.
+ */
+private fun isDatabaseBasicModuleExtractedFromDatabasePlugin(moduleId: PluginModuleId): Boolean =
+  moduleId in databaseBasicBaseModulesExtractedFromDatabasePlugin ||
+  moduleId.namespace == PluginModuleId.JETBRAINS_NAMESPACE &&
+  moduleId.name.startsWith("intellij.database.dialects.") &&
+  databaseBasicDialectModuleSuffixes.any { moduleId.name.endsWith(it) }

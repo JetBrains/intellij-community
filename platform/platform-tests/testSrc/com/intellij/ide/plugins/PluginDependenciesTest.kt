@@ -1576,6 +1576,62 @@ internal class PluginDependenciesTest {
     }
 
     @Test
+    fun `external descriptor that depends on a database basic module gets soft dependency on database plugin`() {
+      `database basic plugin`()
+      `database plugin`()
+      plugin("external.consumer") {
+        dependencies { module("intellij.database.sql.psi") }
+        content {
+          module("external.consumer.module", ModuleLoadingRuleValue.REQUIRED) {
+            packagePrefix = "external.consumer.module"
+            dependencies { module("intellij.database.dialects.mysql.psi") }
+          }
+        }
+      }.installAt(pluginDirPath)
+      plugin("jetbrains.consumer") {
+        vendor = "JetBrains"
+        dependencies { module("intellij.database.sql.psi") }
+      }.installAt(pluginDirPath)
+
+      val pluginSet = buildPluginSet()
+      val database = pluginSet.getEnabledPlugin("com.intellij.database")
+      val sqlPsi = pluginSet.getEnabledModule("intellij.database.sql.psi")
+
+      assertThat(pluginSet.getEnabledPlugin("external.consumer")).hasExactDirectParentClassloaders(sqlPsi, database)
+      assertThat(pluginSet.getEnabledModule("external.consumer.module"))
+        .hasExactDirectParentClassloaders(pluginSet.getEnabledModule("intellij.database.dialects.mysql.psi"), database)
+      assertThat(pluginSet.getEnabledPlugin("jetbrains.consumer")).hasExactDirectParentClassloaders(sqlPsi)
+    }
+
+    @Test
+    fun `external descriptor that depends on a database basic module loads without database plugin`() {
+      `database basic plugin`()
+      plugin("external.consumer") {
+        dependencies { module("intellij.database.sql.psi") }
+      }.installAt(pluginDirPath)
+
+      val pluginSet = buildPluginSet()
+
+      assertThat(pluginSet).hasExactlyEnabledPlugins("com.intellij.database.basic", "external.consumer")
+      assertThat(pluginSet.getEnabledPlugin("external.consumer"))
+        .hasExactDirectParentClassloaders(pluginSet.getEnabledModule("intellij.database.sql.psi"))
+    }
+
+    private fun `database basic plugin`() = plugin("com.intellij.database.basic") {
+      vendor = "JetBrains"
+      content(namespace = "jetbrains") {
+        for (moduleName in listOf("intellij.database.sql.psi", "intellij.database.dialects.mysql.psi")) {
+          module(moduleName, ModuleLoadingRuleValue.REQUIRED) { packagePrefix = moduleName; moduleVisibility = ModuleVisibilityValue.PUBLIC }
+        }
+      }
+    }.installAt(pluginDirPath)
+
+    private fun `database plugin`() = plugin("com.intellij.database") {
+      vendor = "JetBrains"
+      dependencies { plugin("com.intellij.database.basic") }
+    }.installAt(pluginDirPath)
+
+    @Test
     @SystemProperty(propertyKey = "enable.implicit.json.dependency", propertyValue = "true")
     fun `non strict content module gets implicit json backend and collaboration tools`() {
       plugin("json.provider") {
