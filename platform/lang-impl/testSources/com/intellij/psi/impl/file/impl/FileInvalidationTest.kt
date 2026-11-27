@@ -11,7 +11,10 @@ import com.intellij.openapi.module.ModuleType
 import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.platform.testFramework.junit5.projectStructure.fixture.multiverseProjectFixture
 import com.intellij.psi.PsiManager
+import com.intellij.psi.impl.DebugUtil
+import com.intellij.psi.impl.PsiManagerEx
 import com.intellij.testFramework.PsiTestUtil
+import com.intellij.testFramework.assertNoErrorLogged
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.EnableTracingFor
 import com.intellij.testFramework.junit5.TestApplication
@@ -99,5 +102,29 @@ internal class FileInvalidationTest {
       "module2", moduleName3,
       "Step 4 (module1 roots removed): context should switch to 'module2', but got '$moduleName3'",
     )
+  }
+
+  /**
+   * Verifies that the deletion of a file removes its possibly invalidated view provider from the cache.
+   * A jar refresh can enter dumb mode between the cache fill and the deletion event, and so marks the provider first.
+   */
+  @Test
+  fun `test deleted file drops its possibly invalidated view provider`() = timeoutRunBlocking {
+    val root = readAction { VfsUtil.findFile(Path(project.basePath!!), false)!! }
+    val virtualFile = edtWriteAction { root.createFile("deleted.txt") }
+    val psiFile = readAction { PsiManager.getInstance(project).findFile(virtualFile)!! }
+    val fileManager = PsiManagerEx.getInstanceEx(project).fileManagerEx
+
+    edtWriteAction {
+      DebugUtil.performPsiModification<Throwable>("possibly invalidate before the deletion") {
+        fileManager.possiblyInvalidatePhysicalPsi()
+      }
+      virtualFile.delete(this)
+    }
+
+    edtWriteAction {
+      assertNoErrorLogged { fileManager.checkConsistency() }
+    }
+    Assertions.assertFalse(readAction { psiFile.isValid }, "The PSI file of the deleted file must be invalid")
   }
 }

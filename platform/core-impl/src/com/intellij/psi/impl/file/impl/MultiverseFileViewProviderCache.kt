@@ -124,8 +124,6 @@ internal class MultiverseFileViewProviderCache(
     context: CodeInsightContext?,
     fileMap: FileProviderMap,
   ): FileProviderMap? {
-    if (!vFile.isValid()) return null
-
     if (context != null) {
       val temp = myTempProviderStorage.get(vFile)
       if (temp != null) {    // todo check this if context == null
