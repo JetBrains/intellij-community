@@ -4,6 +4,7 @@ load("@bazel_skylib//lib:unittest.bzl", "analysistest", "asserts")
 load("@rules_java//java:defs.bzl", "JavaInfo")
 load("@rules_jvm//:jvm.bzl", "jvm_provided_library")
 load("@rules_kotlin//kotlin/internal:defs.bzl", _KtJvmInfo = "KtJvmInfo")
+load(":context_plugin_dir.bzl", "ContextPluginInfo", "context_plugin_dir")
 load(":dist_plugin_descriptor.bzl", "DIST_STAMP_CLASS_CONSUMER_ATTRS")
 load(":ij_plugin.bzl", "ij_plugin")
 load(":ij_plugin_component.bzl", "IJ_PLUGIN_COMPONENTS_ATTR", "IjPluginComponentInfo", "ij_plugin_component", "main_jar_destination")
@@ -141,6 +142,32 @@ def _main_jar_destination_test_impl(ctx):
 
 _main_jar_destination_test = analysistest.make(_main_jar_destination_test_impl)
 
+def _pool_test_impl(ctx):
+    env = analysistest.begin(ctx)
+    pool = analysistest.target_under_test(env)
+    info = pool[ContextPluginInfo]
+    actions = analysistest.target_actions(env)
+
+    # The fixture places its content module jars by their source, so the composer writes `lib/` of its plugin directory
+    # as one tree below the pool. The data of the descriptor module stays a link. Starter then finds one root, and each
+    # path ends with its destination.
+    directory = info.directories["test.component.plugin"]
+    asserts.equals(env, [directory + "/lib"], info.trees.keys())
+    asserts.equals(env, [directory + "/bin/tool"], info.files.keys())
+    asserts.equals(env, pool.label.name + "/" + directory + "/lib", info.trees[directory + "/lib"].short_path.rpartition(pool.label.package + "/")[2])
+    trees = [action for action in actions if action.mnemonic == "ContextPluginTree"]
+    asserts.equals(env, 1, len(trees))
+    for argument in ["--tree-prefix=plugins/%s/lib" % directory]:
+        asserts.true(env, argument in trees[0].argv, str(trees[0].argv))
+
+    # The manifest is an analysis output again, with the one tree line.
+    lists = [action for action in actions if action.mnemonic == "ContextPluginExecutables"]
+    asserts.equals(env, 1, len(lists))
+    asserts.equals(env, [], [argument for argument in lists[0].argv if argument.startswith("--context-plugin-manifest=")])
+    return analysistest.end(env)
+
+_pool_test = analysistest.make(_pool_test_impl)
+
 def ij_plugin_component_test_suite(name):
     """The fixture plugin and its tests.
 
@@ -209,6 +236,8 @@ def ij_plugin_component_test_suite(name):
         module_jars = ["descriptor.jar", "backend.jar", "exported.jar", "provided.jar", "plain.jar"],
     )
     _main_jar_destination_test(name = name + "_main_jar_destination", target_under_test = ":probe_default")
+    context_plugin_dir(name = "pool", ij_plugins = [":plugin"], stamp_class = "monolith", tags = ["manual"])
+    _pool_test(name = name + "_pool", target_under_test = ":pool")
     native.test_suite(
         name = name,
         tests = [
@@ -216,6 +245,7 @@ def ij_plugin_component_test_suite(name):
             name + "_default",
             name + "_frontend",
             name + "_main_jar_destination",
+            name + "_pool",
         ],
     )
 
