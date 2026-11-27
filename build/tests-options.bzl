@@ -167,6 +167,15 @@ TEST_FRAMEWORK_DEPS = [
     "@community//platform/testFramework/core",
 ]
 
+# The test framework of a jps_test with `minimal_test_framework = True`: the runner, its JUnit engines, and
+# `com.intellij.TestCaseLoader`, which the bucket filter of the runner loads. The test gets no IDE on its classpath.
+MINIMAL_TEST_FRAMEWORK_DEPS = [
+    "@community//platform/testFramework/bootstrap:tools-testsBootstrap",
+    "@community//platform/testFramework/core",
+    "@community//libraries/junit6-vintage",
+    "@community//libraries/junit6-launcher",
+]
+
 def _classes_duration_data():
     repo = native.repository_name()
     module = native.module_name()
@@ -185,7 +194,7 @@ def _classes_duration_data():
 
     fail("Unexpected repository/module combination for tests-options.bzl: repository_name=%r module_name=%r" % (repo, module))
 
-def jps_test(name, jvm_flags = [], runtime_deps = [], args = [], data = [], tags = [], sandbox = False, env = {}, junit_parallel = 0, test_jar = None, class_weights = None, **kwargs):
+def jps_test(name, jvm_flags = [], runtime_deps = [], args = [], data = [], tags = [], sandbox = False, env = {}, junit_parallel = 0, test_jar = None, class_weights = None, minimal_test_framework = False, **kwargs):
     """A JUnit test of the runtime jars of `runtime_deps`.
 
     Args:
@@ -202,6 +211,7 @@ def jps_test(name, jvm_flags = [], runtime_deps = [], args = [], data = [], tags
         package. Without it, the runner scans the jars of the package of the test.
       class_weights: the file of the share of each heavy test class, `<name>.class-weights.tsv` beside the BUILD file.
         Only the action of the test plan reads it, to divide the units over the shards, so it is no input of the test.
+      minimal_test_framework: gives the test `MINIMAL_TEST_FRAMEWORK_DEPS` in place of `TEST_FRAMEWORK_DEPS`.
       **kwargs: the other attributes of `java_test`, such as `shard_count` and `timeout`.
     """
     if type(junit_parallel) != "int" or junit_parallel < 0:
@@ -229,7 +239,8 @@ def jps_test(name, jvm_flags = [], runtime_deps = [], args = [], data = [], tags
             fail("{}: give the jar to `test_jar`, not to JB_TEST_JAR in env: the plan runner scans the jars of the test plan".format(name))
     if test_jar and "$" in test_jar:
         fail("{}: test_jar must name the jar as it is, without a make variable: {}".format(name, test_jar))
-    all_runtime_deps = depset(TEST_FRAMEWORK_DEPS + (PLAN_RUNNER_DEPS if plan_runner else []) + runtime_deps).to_list()
+    test_framework_deps = MINIMAL_TEST_FRAMEWORK_DEPS if minimal_test_framework else TEST_FRAMEWORK_DEPS
+    all_runtime_deps = depset(test_framework_deps + (PLAN_RUNNER_DEPS if plan_runner else []) + runtime_deps).to_list()
 
     # only what this macro contributes: the caller's `data` is concatenated at the end, so it may be
     # a select() - a target whose data depends on the platform, as the macOS-only dev-launch sets do
@@ -238,7 +249,8 @@ def jps_test(name, jvm_flags = [], runtime_deps = [], args = [], data = [], tags
 
     # required for com.intellij.openapi.projectRoots.impl.JavaSdkImpl.internalJdkAnnotationsPath
     # almost all tests in monorepo need it, so we add it to all tests
-    all_data.append("@community//java:mockJDK")
+    if not minimal_test_framework:
+        all_data.append("@community//java:mockJDK")
 
     # handled by com.intellij.tests.JUnit5BazelRunner.main. The union keeps the caller's `env` a select(), as `data`.
     all_env = env | {"JB_TEST_SANDBOX": str(sandbox)}
