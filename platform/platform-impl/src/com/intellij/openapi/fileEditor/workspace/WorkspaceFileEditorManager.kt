@@ -75,6 +75,20 @@ interface WorkspaceFileEditorManager {
   @RequiresEdt(generateAssertion = false)
   fun windowOf(composite: EditorComposite): EditorWindow?
 
+  /**
+   * Shows [tabs] in [window], the window of their prepare, in one EDT operation, with no suspension: the new composites,
+   * the order of the changes, the tab that the `currentInTab` entry selects, and the presentation of each new tab. A kept
+   * tab stays as the same tab. Each other tab closes with [EditorClosePurpose.PROGRAM], so copy the editor state of a
+   * replaced composite before this call. A window with no tab after the switch goes. A disposed [window] gets no tab. This
+   * call shows or releases each new composite of [tabs].
+   *
+   * `false`: [window] has a tab that no change names, or a change names a composite that [window] does not show. Then the
+   * tabs of [window] do not change.
+   */
+  @ApiStatus.Internal
+  @RequiresEdt
+  fun showTabs(window: EditorWindow, tabs: PreparedTabs): Boolean
+
   /** Pins or unpins each tab of [composite]. */
   @RequiresEdt
   fun setTabPinned(composite: EditorComposite, pinned: Boolean)

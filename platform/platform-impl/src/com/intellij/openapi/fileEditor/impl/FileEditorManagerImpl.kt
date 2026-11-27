@@ -99,6 +99,8 @@ import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
 import com.intellij.openapi.fileEditor.workspace.EditorTabPlace
 import com.intellij.openapi.fileEditor.workspace.EditorTabPreview
 import com.intellij.openapi.fileEditor.workspace.EditorWindowTabPlace
+import com.intellij.openapi.fileEditor.workspace.PreparedTabs
+import com.intellij.openapi.fileEditor.workspace.WindowTabChange
 import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
 import com.intellij.openapi.fileEditor.workspace.impl.EditorTabPresentation
 import com.intellij.openapi.fileEditor.workspace.impl.EditorTabSelectionEvent
@@ -109,11 +111,10 @@ import com.intellij.openapi.fileEditor.workspace.impl.RestoredTab
 import com.intellij.openapi.fileEditor.workspace.impl.SelectionHistory
 import com.intellij.openapi.fileEditor.workspace.impl.WorkspaceFileEditorManagerImpl
 import com.intellij.openapi.fileEditor.workspace.impl.closeTabsOf
-import com.intellij.openapi.fileEditor.workspace.impl.createRestoredTabInfo
+import com.intellij.openapi.fileEditor.workspace.impl.createRestoredTab
 import com.intellij.openapi.fileEditor.workspace.impl.fileEditorManager
 import com.intellij.openapi.fileEditor.workspace.impl.refreshTabPresentation
 import com.intellij.openapi.fileEditor.workspace.impl.restoreTabs
-import com.intellij.openapi.fileEditor.workspace.impl.restoreTabsOfWindow
 import com.intellij.openapi.fileEditor.workspace.impl.showTab
 import com.intellij.openapi.fileEditor.workspace.impl.trimToTabLimit
 import com.intellij.openapi.fileEditor.workspace.impl.windowToOpen
@@ -243,6 +244,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.atomic.LongAdder
+import javax.swing.Icon
 import javax.swing.JComponent
 import javax.swing.JTabbedPane
 import javax.swing.KeyStroke
@@ -2262,33 +2264,25 @@ open class FileEditorManagerImpl(
       return emptyList()
     }
 
-    val tabs = mutableListOf<TabToOpenOnStartup?>()
     val editorActionGroup = tabActionGroup ?: serviceAsync<ActionManager>().getAction("EditorTabActionGroup")
+    val restoredTabs = items.map { restoredTabOf(it.file, it.fileEntry, it.hint, it.cachedTabIcon, it.customizer, isLazyComposite) }
+    return createWindowTabs(window, restoredTabs, isLazyComposite, editorActionGroup)
+  }
 
+  /**
+   * Creates the composite and the tab of each of [restoredTabs] for [window], in the EDT context. The result has one item for
+   * each restored tab, in their order. `null`: no composite. The window does not get the tabs. A failure releases each
+   * new composite.
+   */
+  private suspend fun createWindowTabs(
+    window: EditorWindow,
+    restoredTabs: List<RestoredTab>,
+    isLazyComposite: Boolean,
+    editorActionGroup: AnAction,
+  ): List<TabToOpenOnStartup?> {
     val createdComposites = mutableListOf<EditorComposite>()
     try {
-      for (item in items) {
-        val fileEntry = item.fileEntry
-        val file = item.file
-        val composite = createRestoredComposite(file, window.owner.coroutineScope, fileEntry, item.hint, isLazyComposite)
-        if (composite == null) {
-          LOG.warn("Couldn't create composite for ${file.url}, file won't be reopened")
-          tabs.add(null)
-          continue
-        }
-
-        createdComposites.add(composite)
-        val tabInfo = createRestoredTabInfo(
-          composite = composite,
-          window = window,
-          file = file,
-          cachedTabIcon = item.cachedTabIcon,
-          waitForEditors = fileEntry.currentInTab || !isLazyComposite,
-          editorActionGroup = editorActionGroup,
-          customizer = item.customizer,
-        )
-        tabs.add(TabToOpenOnStartup(tab = tabInfo, fileEntry.currentInTab))
-      }
+      return restoredTabs.map { createRestoredTab(window, it, isLazyComposite, editorActionGroup, createdComposites) }
     }
     catch (e: Throwable) {
       // disposal runs plugin code that may check cancellation of this already cancelled coroutine
@@ -2301,7 +2295,6 @@ open class FileEditorManagerImpl(
       }
       throw e
     }
-    return tabs
   }
 
   /**
@@ -2364,24 +2357,72 @@ open class FileEditorManagerImpl(
   }
 
   /**
-   * Makes [entries] the tabs of the window of [place], in their order, with the pin, the selection and the editor state of
-   * each entry. A tab of this project that shows the file of an entry keeps its composite. Each other tab of the window
-   * closes. The [EditorTabPlace.Default] place is the current window. With no window, nothing changes.
+   * Prepares the new composite of each [WindowTabChange.Replace] of [changes] for [window], and the presentation of its
+   * tab. No window changes. [WorkspaceFileEditorManager.showTabs] shows the result in [window]. The scope of the splitters
+   * of [window] is the second parent of each new composite scope. A disposed [window], or a change whose composite the
+   * project cannot create, gets no new composite. On a throw or a cancellation, the function closes each new composite.
    */
   @ApiStatus.Internal
-  suspend fun restoreTabs(place: EditorTabPlace, entries: List<FileEntry>) {
-    val window = withContext(Dispatchers.EDT) {
-      when (place) {
-        is EditorWindowTabPlace -> place.window.takeUnless { it.isDisposed }
-        EditorTabPlace.Default -> currentWindow
+  suspend fun prepareTabs(window: EditorWindow, changes: List<WindowTabChange>): PreparedTabs {
+    val replacements = changes.filterIsInstance<WindowTabChange.Replace>()
+    val createdComposites = ArrayList<EditorComposite>()
+    try {
+      val newComposites = withContext(Dispatchers.EDT) {
+        val result = LinkedHashMap<WindowTabChange.Replace, EditorComposite>()
+        if (window.isDisposed) {
+          LOG.warn("No window to prepare ${replacements.size} tabs for")
+          return@withContext result
+        }
+        val tree = window.owner.coroutineScope
+        for (change in replacements) {
+          val composite = createRestoredComposite(change.file, tree, change.fileEntry, change.hint, isLazyComposite = false)
+          if (composite == null) {
+            LOG.warn("Couldn't create composite for ${change.file.url}, the old tab stays")
+          }
+          else {
+            createdComposites.add(composite)
+            result.put(change, composite)
+          }
+        }
+        result
       }
+      val presentations = newComposites.values.associateWith { computeTabPresentation(it, awaitIcon = true) }
+      return PreparedTabs(manager = this, window = window, changes = changes, newComposites = newComposites, presentations = presentations)
     }
-    if (window == null) {
-      LOG.warn("No window to restore ${entries.size} tabs into")
-      return
+    catch (e: Throwable) {
+      // disposal runs plugin code that may check cancellation of this already cancelled coroutine
+      withContext(NonCancellable + Dispatchers.EDT) {
+        for (composite in createdComposites) {
+          if (!composite.isDisposed()) {
+            closeUnusedPhantomComposite(composite)
+          }
+        }
+      }
+      throw e
     }
-    val tree = workspaceFileEditorManagerIfCreated()?.treeOf(project) ?: editorTree
-    tree.restoreTabsOfWindow(project, window, entries, restoredTabPreparation(tree = window.owner.coroutineScope, isLazyComposite = false))
+  }
+
+  /** Counts a change of the open file set that the workspace makes in a window of this manager. */
+  internal fun countOpenFileSetChange() {
+    openFileSetModificationCount.increment()
+  }
+
+  /** A restored tab of [file] whose promise is [createRestoredComposite]. */
+  private fun restoredTabOf(
+    file: VirtualFile,
+    fileEntry: FileEntry,
+    hint: FileEditorOpenOptionsHint?,
+    cachedTabIcon: Icon?,
+    customizer: (TabInfo) -> Unit,
+    isLazyComposite: Boolean,
+  ): RestoredTab {
+    return RestoredTab(
+      file = file,
+      fileEntry = fileEntry,
+      cachedTabIcon = cachedTabIcon,
+      customizer = customizer,
+      createComposite = { tree -> createRestoredComposite(file, tree, fileEntry, hint, isLazyComposite) },
+    )
   }
 
   /**
@@ -2409,13 +2450,7 @@ open class FileEditorManagerImpl(
         compositeScopes = compositeScopes,
         isLazyComposite = isLazyComposite,
       )?.let { prepared ->
-        RestoredTab(
-          file = prepared.file,
-          fileEntry = fileEntry,
-          cachedTabIcon = prepared.cachedTabIcon,
-          customizer = prepared.customizer,
-          createComposite = { tree -> createRestoredComposite(prepared.file, tree, fileEntry, prepared.hint, isLazyComposite) },
-        )
+        restoredTabOf(prepared.file, fileEntry, prepared.hint, prepared.cachedTabIcon, prepared.customizer, isLazyComposite)
       }
     }
   }

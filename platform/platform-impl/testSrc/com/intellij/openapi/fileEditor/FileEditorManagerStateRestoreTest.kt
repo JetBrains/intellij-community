@@ -12,9 +12,14 @@ import com.intellij.openapi.client.ClientSessionsManager
 import com.intellij.openapi.client.ClientType
 import com.intellij.openapi.components.service
 import com.intellij.openapi.editor.Document
+import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.openapi.extensions.LoadingOrder
+import com.intellij.openapi.fileEditor.impl.EditorComposite
+import com.intellij.openapi.fileEditor.impl.EditorCompositeProvider
 import com.intellij.openapi.fileEditor.impl.EditorSplitterState
 import com.intellij.openapi.fileEditor.impl.EditorTabTitleProvider
+import com.intellij.openapi.fileEditor.impl.FileEditorOpenOptionsHint
+import com.intellij.openapi.fileEditor.workspace.EditorClosePurpose
 import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
 import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
 import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
@@ -43,9 +48,12 @@ import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.registerServiceInstance
 import com.intellij.testFramework.replaceService
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.future.await
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.assertj.core.api.Assertions.assertThat
@@ -60,6 +68,8 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
+import javax.swing.SwingConstants
 import kotlin.time.Duration.Companion.seconds
 
 @TestApplication
@@ -337,44 +347,473 @@ class FileEditorManagerStateRestoreTest : FileEditorManagerTestBase() {
   @Test
   fun testRestoreOfOneWindowKeepsTheOrderAndThePin(): Unit = timeoutRunBlocking {
     val kept = LightVirtualFile("kept.txt", PlainTextFileType.INSTANCE, "kept")
+    val replaced = LightVirtualFile("replaced.txt", PlainTextFileType.INSTANCE, "replaced")
     val restored = LightVirtualFile("restored.txt", PlainTextFileType.INSTANCE, "restored")
     val closed = LightVirtualFile("closed.txt", PlainTextFileType.INSTANCE, "closed")
-    // installs the file lookup of the three files
-    createRestoreState(kept, restored, closed)
-    val entries = assertThatNotNull(EditorSplitterState(JDOMUtil.load("""
-      <component>
-        <leaf>
-          <file pinned="true"><entry file="${restored.url}" /></file>
-          <file current-in-tab="true"><entry file="${kept.url}" /></file>
-        </leaf>
-      </component>
-    """)).leaf).files
+    val (restoredEntry, keptEntry) = fileEntries(
+      """<file pinned="true"><entry file="${restored.url}" /></file>""",
+      """<file current-in-tab="true"><entry file="${kept.url}" /></file>""",
+    )
     try {
-      val (window, keptComposite) = withContext(Dispatchers.EDT) {
+      val window = withContext(Dispatchers.EDT) {
         manager.openFile(kept, true)
+        manager.openFile(replaced, true)
         manager.openFile(closed, true)
-        val window = currentWindow()
-        window to assertThatNotNull(window.getComposite(kept))
+        currentWindow()
       }
+      val (keptComposite, replacedComposite, closedComposite) = withContext(Dispatchers.EDT) {
+        listOf(kept, replaced, closed).map { assertThatNotNull(window.getComposite(it)) }
+      }
+      val changes = listOf(
+        replaceTab(replacedComposite, restored, restoredEntry),
+        keepTab(keptComposite, keptEntry),
+        closeTab(closedComposite),
+      )
 
-      manager.restoreTabs(window.tabPlace(), entries)
+      val prepared = manager.prepareTabs(window, changes)
 
       withContext(Dispatchers.EDT) {
+        assertThat(showTabs(window, prepared)).isTrue()
         assertThat(window.composites().map { it.file }.toList()).containsExactly(restored, kept)
         assertThat(window.getComposite(kept)).isSameAs(keptComposite)
         assertThat(assertThatNotNull(window.getComposite(restored)).isPinned).isTrue()
         assertThat(keptComposite.isPinned).isFalse()
         assertThat(window.selectedFile).isEqualTo(kept)
         assertThat(manager.isFileOpen(closed)).isFalse()
+        assertThat(manager.isFileOpen(replaced)).isFalse()
+        assertThat(replacedComposite.isDisposed()).isTrue()
         assertThat(manager.openFiles).contains(restored, kept)
       }
     }
     finally {
       withContext(Dispatchers.EDT) {
-        manager.closeFile(kept)
-        manager.closeFile(restored)
-        manager.closeFile(closed)
+        for (file in listOf(kept, replaced, restored, closed)) {
+          manager.closeFile(file)
+        }
       }
     }
+  }
+
+  @Test
+  fun testPreparedTabsLeaveTheOldTabsUntilTheSwitch(): Unit = timeoutRunBlocking {
+    val kept = LightVirtualFile("kept.txt", PlainTextFileType.INSTANCE, "kept")
+    val replaced = LightVirtualFile("replaced.txt", PlainTextFileType.INSTANCE, "replaced")
+    val restored = LightVirtualFile("restored.txt", PlainTextFileType.INSTANCE, "restored")
+    val (keptEntry, restoredEntry) = fileEntries(
+      """<file current-in-tab="true"><entry file="${kept.url}" /></file>""",
+      """<file><entry file="${restored.url}" /></file>""",
+    )
+    try {
+      val window = withContext(Dispatchers.EDT) {
+        manager.openFile(kept, true)
+        manager.openFile(replaced, true)
+        currentWindow()
+      }
+      val (keptComposite, keptTab, replacedComposite) = withContext(Dispatchers.EDT) {
+        val keptCompositeAndTab = assertThatNotNull(window.findCompositeAndTab(kept))
+        Triple(keptCompositeAndTab.first, keptCompositeAndTab.second, assertThatNotNull(window.getComposite(replaced)))
+      }
+      val replace = replaceTab(replacedComposite, restored, restoredEntry)
+
+      val prepared = manager.prepareTabs(window, listOf(keepTab(keptComposite, keptEntry), replace))
+
+      withContext(Dispatchers.EDT) {
+        val newComposite = assertThatNotNull(prepared.newComposite(replace))
+        assertThat(window.composites().toList()).containsExactly(keptComposite, replacedComposite)
+        assertThat(window.selectedFile).isEqualTo(replaced)
+        assertThat(window.getComposite(restored)).isNull()
+        assertThat(newComposite.isDisposed()).isFalse()
+
+        assertThat(showTabs(window, prepared)).isTrue()
+        assertThat(window.composites().toList()).containsExactly(keptComposite, newComposite)
+        assertThat(assertThatNotNull(window.findCompositeAndTab(kept)).second).isSameAs(keptTab)
+        assertThat(window.selectedFile).isEqualTo(kept)
+        assertThat(replacedComposite.isDisposed()).isTrue()
+      }
+    }
+    finally {
+      withContext(Dispatchers.EDT) {
+        for (file in listOf(kept, replaced, restored)) {
+          manager.closeFile(file)
+        }
+      }
+    }
+  }
+
+  @Test
+  fun testShowTabsRefusesAWindowWithANewTab(): Unit = timeoutRunBlocking {
+    val replaced = LightVirtualFile("replaced.txt", PlainTextFileType.INSTANCE, "replaced")
+    val restored = LightVirtualFile("restored.txt", PlainTextFileType.INSTANCE, "restored")
+    val added = LightVirtualFile("added.txt", PlainTextFileType.INSTANCE, "added")
+    val (restoredEntry) = fileEntries("""<file current-in-tab="true"><entry file="${restored.url}" /></file>""")
+    try {
+      val (window, replacedComposite) = withContext(Dispatchers.EDT) {
+        manager.openFile(replaced, true)
+        val window = currentWindow()
+        window to assertThatNotNull(window.getComposite(replaced))
+      }
+      val replace = replaceTab(replacedComposite, restored, restoredEntry)
+      val prepared = manager.prepareTabs(window, listOf(replace))
+
+      withContext(Dispatchers.EDT) {
+        val newComposite = assertThatNotNull(prepared.newComposite(replace))
+        manager.openFile(added, true)
+
+        assertThat(showTabs(window, prepared)).isFalse()
+        assertThat(window.composites().map { it.file }.toList()).containsExactly(replaced, added)
+        assertThat(replacedComposite.isDisposed()).isFalse()
+        assertThat(newComposite.isDisposed()).isTrue()
+        assertThat(manager.isFileOpen(restored)).isFalse()
+      }
+    }
+    finally {
+      withContext(Dispatchers.EDT) {
+        for (file in listOf(replaced, restored, added)) {
+          manager.closeFile(file)
+        }
+      }
+    }
+  }
+
+  @Test
+  fun testRemoteClientRestoreSkipsAMissingFile(): Unit = timeoutRunBlocking {
+    val first = LightVirtualFile("first.txt", PlainTextFileType.INSTANCE, "first")
+    val missing = LightVirtualFile("missing.txt", PlainTextFileType.INSTANCE, "missing")
+    val selected = LightVirtualFile("selected.txt", PlainTextFileType.INSTANCE, "selected")
+    val adapter = FileIdAdapter.getInstance()
+    ApplicationManager.getApplication().replaceService(FileIdAdapter::class.java, object : FileIdAdapter by adapter {
+      override fun getFile(fileEntry: FileEntry, virtualFileManager: VirtualFileManager, project: Project): VirtualFile? {
+        return listOf(first, selected).firstOrNull { it.url == fileEntry.url }
+      }
+    }, disposable)
+    val state = EditorSplitterState(JDOMUtil.load("""
+      <component>
+        <leaf>
+          <file><entry file="${first.url}" /></file>
+          <file><entry file="${missing.url}" /></file>
+          <file current-in-tab="true"><entry file="${selected.url}" /></file>
+        </leaf>
+      </component>
+    """))
+    val requests = CopyOnWriteArrayList<EditorOpenRequest>()
+    val errors = CopyOnWriteArrayList<String>()
+    val clientId = ClientId("remote-restore-test")
+    val session = ClientProjectSessionImpl(clientId, ClientType.GUEST, project as ProjectImpl)
+    session.registerServiceInstance(ClientFileEditorManager::class.java, recordingClientManager(requests))
+    val sessionDisposable = Disposer.newDisposable(disposable)
+    project.service<ClientSessionsManager<ClientProjectSession>>().registerSession(sessionDisposable, session)
+    try {
+      LoggedErrorProcessor.executeWith(object : LoggedErrorProcessor() {
+        override fun processError(category: String, message: String, details: Array<String>, t: Throwable?): Set<Action> {
+          errors.add(message)
+          return Action.NONE
+        }
+      }).use {
+        withContext(clientId.asContextElement()) {
+          assertThat(manager.restoreTabs(requestFocus = false, isLazyComposite = false, state = state)).isTrue()
+        }
+      }
+    }
+    finally {
+      withContext(Dispatchers.EDT) { Disposer.dispose(sessionDisposable) }
+    }
+
+    assertThat(requests.map { it.file }).containsExactly(first, selected)
+    assertThat(requests.map { it.activation }).containsExactly(EditorTabActivation.BACKGROUND, EditorTabActivation.SELECT)
+    assertThat(errors).containsExactly("No file exists: ${missing.url}")
+  }
+
+  /** A client manager that records each open request. Each other call gets `false`, an empty list or `null`. */
+  private fun recordingClientManager(requests: MutableList<EditorOpenRequest>): ClientFileEditorManager {
+    return Proxy.newProxyInstance(javaClass.classLoader, arrayOf(ClientFileEditorManager::class.java)) { proxy, method, args ->
+      when (method.name) {
+        "open", "openBlocking" -> {
+          requests.add(args[0] as EditorOpenRequest)
+          FileEditorComposite.EMPTY
+        }
+        "equals" -> proxy === args[0]
+        "hashCode" -> System.identityHashCode(proxy)
+        "toString" -> "RecordingClientFileEditorManager"
+        else -> when (method.returnType) {
+          java.lang.Boolean.TYPE -> false
+          List::class.java -> emptyList<Any>()
+          else -> null
+        }
+      }
+    } as ClientFileEditorManager
+  }
+
+  @Test
+  fun testShowTabsReordersTheKeptTabs(): Unit = timeoutRunBlocking {
+    val first = LightVirtualFile("first.txt", PlainTextFileType.INSTANCE, "first")
+    val second = LightVirtualFile("second.txt", PlainTextFileType.INSTANCE, "second")
+    val (secondEntry, firstEntry) = fileEntries(
+      """<file current-in-tab="true"><entry file="${second.url}" /></file>""",
+      """<file><entry file="${first.url}" /></file>""",
+    )
+    try {
+      val window = withContext(Dispatchers.EDT) {
+        manager.openFile(first, true)
+        manager.openFile(second, true)
+        currentWindow()
+      }
+      val (firstComposite, secondComposite) = withContext(Dispatchers.EDT) {
+        listOf(first, second).map { assertThatNotNull(window.getComposite(it)) }
+      }
+      val changes = listOf(keepTab(secondComposite, secondEntry), keepTab(firstComposite, firstEntry))
+      val prepared = manager.prepareTabs(window, changes)
+
+      withContext(Dispatchers.EDT) {
+        assertThat(window.selectedComposite).isSameAs(secondComposite)
+        assertThat(showTabs(window, prepared)).isTrue()
+        assertThat(window.composites().toList()).containsExactly(secondComposite, firstComposite)
+        assertThat(window.selectedComposite).isSameAs(secondComposite)
+      }
+    }
+    finally {
+      withContext(Dispatchers.EDT) {
+        manager.closeFile(first)
+        manager.closeFile(second)
+      }
+    }
+  }
+
+  @Test
+  fun testShowTabsSelectsTheKeptTabOfTheCurrentEntry(): Unit = timeoutRunBlocking {
+    val first = LightVirtualFile("first.txt", PlainTextFileType.INSTANCE, "first")
+    val second = LightVirtualFile("second.txt", PlainTextFileType.INSTANCE, "second")
+    val (firstEntry, secondEntry) = fileEntries(
+      """<file current-in-tab="true"><entry file="${first.url}" /></file>""",
+      """<file><entry file="${second.url}" /></file>""",
+    )
+    try {
+      val window = withContext(Dispatchers.EDT) {
+        manager.openFile(first, true)
+        manager.openFile(second, true)
+        currentWindow()
+      }
+      val (firstComposite, secondComposite) = withContext(Dispatchers.EDT) {
+        listOf(first, second).map { assertThatNotNull(window.getComposite(it)) }
+      }
+      val changes = listOf(keepTab(firstComposite, firstEntry), keepTab(secondComposite, secondEntry))
+      val prepared = manager.prepareTabs(window, changes)
+
+      withContext(Dispatchers.EDT) {
+        assertThat(window.selectedComposite).isSameAs(secondComposite)
+        assertThat(showTabs(window, prepared)).isTrue()
+        assertThat(window.composites().toList()).containsExactly(firstComposite, secondComposite)
+        assertThat(window.selectedComposite).isSameAs(firstComposite)
+      }
+    }
+    finally {
+      withContext(Dispatchers.EDT) {
+        manager.closeFile(first)
+        manager.closeFile(second)
+      }
+    }
+  }
+
+  @Test
+  fun testShowTabsReleasesEachReplacementOfAClosedTabOnce(): Unit = timeoutRunBlocking {
+    val closed = LightVirtualFile("closed.txt", PlainTextFileType.INSTANCE, "closed")
+    val kept = LightVirtualFile("kept.txt", PlainTextFileType.INSTANCE, "kept")
+    val restoredClosed = LightVirtualFile("restored-closed.txt", PlainTextFileType.INSTANCE, "restored closed")
+    val restoredKept = LightVirtualFile("restored-kept.txt", PlainTextFileType.INSTANCE, "restored kept")
+    val (closedEntry, keptEntry) = fileEntries(
+      """<file><entry file="${restoredClosed.url}" /></file>""",
+      """<file current-in-tab="true"><entry file="${restoredKept.url}" /></file>""",
+    )
+    try {
+      val window = withContext(Dispatchers.EDT) {
+        manager.openFile(closed, true)
+        manager.openFile(kept, true)
+        currentWindow()
+      }
+      val (closedComposite, keptComposite) = withContext(Dispatchers.EDT) {
+        listOf(closed, kept).map { assertThatNotNull(window.getComposite(it)) }
+      }
+      val replacements = listOf(replaceTab(closedComposite, restoredClosed, closedEntry), replaceTab(keptComposite, restoredKept, keptEntry))
+      val prepared = manager.prepareTabs(window, replacements)
+
+      withContext(Dispatchers.EDT) {
+        val disposals = replacements.map { disposalCounter(assertThatNotNull(prepared.newComposite(it))) }
+        manager.closeFile(closed)
+
+        assertThat(showTabs(window, prepared)).isFalse()
+        prepared.release()
+        assertThat(window.composites().toList()).containsExactly(keptComposite)
+        assertThat(manager.isFileOpen(closed)).isFalse()
+        assertThat(disposals.map { it.get() }).containsExactly(1, 1)
+      }
+    }
+    finally {
+      withContext(Dispatchers.EDT) {
+        for (file in listOf(closed, kept, restoredClosed, restoredKept)) {
+          manager.closeFile(file)
+        }
+      }
+    }
+  }
+
+  @Test
+  fun testShowTabsReleasesTheReplacementOfAClosedWindowOnce(): Unit = timeoutRunBlocking {
+    val replaced = LightVirtualFile("replaced.txt", PlainTextFileType.INSTANCE, "replaced")
+    val restored = LightVirtualFile("restored.txt", PlainTextFileType.INSTANCE, "restored")
+    val (restoredEntry) = fileEntries("""<file current-in-tab="true"><entry file="${restored.url}" /></file>""")
+    try {
+      val (window, replacedComposite) = withContext(Dispatchers.EDT) {
+        manager.openFile(replaced, true)
+        val split = assertThatNotNull(currentWindow().split(SwingConstants.VERTICAL, forceSplit = true, virtualFile = replaced, focusNew = false))
+        split to assertThatNotNull(split.getComposite(replaced))
+      }
+      val replace = replaceTab(replacedComposite, restored, restoredEntry)
+      val prepared = manager.prepareTabs(window, listOf(replace))
+
+      withContext(Dispatchers.EDT) {
+        val disposals = disposalCounter(assertThatNotNull(prepared.newComposite(replace)))
+        window.closeTabs(window.allComposites, EditorClosePurpose.PROGRAM)
+        assertThat(window.isDisposed).isTrue()
+
+        assertThat(showTabs(window, prepared)).isTrue()
+        prepared.release()
+        assertThat(disposals.get()).isEqualTo(1)
+        assertThat(manager.isFileOpen(restored)).isFalse()
+      }
+    }
+    finally {
+      withContext(Dispatchers.EDT) {
+        manager.closeFile(replaced)
+        manager.closeFile(restored)
+      }
+    }
+  }
+
+  @Test
+  fun testShowTabsLeavesTheTabsOfAnotherWindow(): Unit = timeoutRunBlocking {
+    val replaced = LightVirtualFile("replaced.txt", PlainTextFileType.INSTANCE, "replaced")
+    val restored = LightVirtualFile("restored.txt", PlainTextFileType.INSTANCE, "restored")
+    val other = LightVirtualFile("other.txt", PlainTextFileType.INSTANCE, "other")
+    val (restoredEntry) = fileEntries("""<file current-in-tab="true"><entry file="${restored.url}" /></file>""")
+    try {
+      val (window, otherWindow) = withContext(Dispatchers.EDT) {
+        manager.openFile(replaced, true)
+        manager.openFile(other, true)
+        val window = currentWindow()
+        val otherWindow = assertThatNotNull(window.split(SwingConstants.VERTICAL, forceSplit = true, virtualFile = other, focusNew = false))
+        window.closeTabs(listOfNotNull(window.getComposite(other)), EditorClosePurpose.PROGRAM)
+        window to otherWindow
+      }
+      val (replacedComposite, otherComposites) = withContext(Dispatchers.EDT) {
+        assertThatNotNull(window.getComposite(replaced)) to otherWindow.composites().toList()
+      }
+      val replace = replaceTab(replacedComposite, restored, restoredEntry)
+      val prepared = manager.prepareTabs(window, listOf(replace))
+
+      withContext(Dispatchers.EDT) {
+        val disposals = disposalCounter(assertThatNotNull(prepared.newComposite(replace)))
+        assertThat(showTabs(window, prepared)).isTrue()
+        assertThat(window.composites().map { it.file }.toList()).containsExactly(restored)
+        assertThat(otherWindow.composites().toList()).isEqualTo(otherComposites)
+        assertThat(disposals.get()).isEqualTo(0)
+      }
+    }
+    finally {
+      withContext(Dispatchers.EDT) {
+        for (file in listOf(replaced, restored, other)) {
+          manager.closeFile(file)
+        }
+      }
+    }
+  }
+
+  @Test
+  fun testPrepareTabsClosesTheNewCompositesWhenTheCallerIsCancelledInTheEdtBlock(): Unit = timeoutRunBlocking {
+    val first = LightVirtualFile("first.txt", PlainTextFileType.INSTANCE, "first")
+    val second = LightVirtualFile("second.txt", PlainTextFileType.INSTANCE, "second")
+    val restoredFirst = LightVirtualFile("restored-first.txt", PlainTextFileType.INSTANCE, "restored first")
+    val restoredSecond = LightVirtualFile("restored-second.txt", PlainTextFileType.INSTANCE, "restored second")
+    val (firstEntry, secondEntry) = fileEntries(
+      """<file current-in-tab="true"><entry file="${restoredFirst.url}" /></file>""",
+      """<file><entry file="${restoredSecond.url}" /></file>""",
+    )
+    val caller = AtomicReference<Job>()
+    ExtensionPointName.create<EditorCompositeProvider>("com.intellij.editorCompositeProvider").point.registerExtension(
+      object : EditorCompositeProvider {
+        override fun createComposite(
+          project: Project,
+          file: VirtualFile,
+          fileEntry: FileEntry?,
+          hint: FileEditorOpenOptionsHint?,
+        ): EditorComposite? {
+          if (file === restoredSecond) {
+            caller.get().cancel()
+          }
+          return null
+        }
+      }, LoadingOrder.FIRST, disposable,
+    )
+    try {
+      val window = withContext(Dispatchers.EDT) {
+        manager.openFile(first, true)
+        manager.openFile(second, true)
+        currentWindow()
+      }
+      val (firstComposite, secondComposite) = withContext(Dispatchers.EDT) {
+        listOf(first, second).map { assertThatNotNull(window.getComposite(it)) }
+      }
+      val changes = listOf(replaceTab(firstComposite, restoredFirst, firstEntry), replaceTab(secondComposite, restoredSecond, secondEntry))
+
+      val job = launch(start = CoroutineStart.LAZY) { manager.prepareTabs(window, changes) }
+      caller.set(job)
+      job.join()
+
+      assertThat(job.isCancelled).isTrue()
+      withContext(Dispatchers.EDT) {
+        assertThat(manager.openFiles).doesNotContain(restoredFirst, restoredSecond)
+        assertThat(window.composites().toList()).containsExactly(firstComposite, secondComposite)
+      }
+    }
+    finally {
+      withContext(Dispatchers.EDT) {
+        for (file in listOf(first, second, restoredFirst, restoredSecond)) {
+          manager.closeFile(file)
+        }
+      }
+    }
+  }
+
+  /** Shows [prepared] in [window] through the workspace manager of the project. */
+  private fun showTabs(window: com.intellij.openapi.fileEditor.impl.EditorWindow, prepared: com.intellij.openapi.fileEditor.workspace.PreparedTabs): Boolean {
+    return WorkspaceFileEditorManager.getInstance(project).showTabs(window, prepared)
+  }
+
+  /** Counts the disposals of [composite]. */
+  private fun disposalCounter(composite: com.intellij.openapi.fileEditor.impl.EditorComposite): AtomicInteger {
+    val count = AtomicInteger()
+    Disposer.register(composite) { count.incrementAndGet() }
+    return count
+  }
+
+  /** A change that replaces the tab of [composite] with a new composite of [file], with no hint. */
+  private fun replaceTab(
+    composite: com.intellij.openapi.fileEditor.impl.EditorComposite,
+    file: VirtualFile,
+    fileEntry: FileEntry,
+  ): com.intellij.openapi.fileEditor.workspace.WindowTabChange.Replace {
+    return com.intellij.openapi.fileEditor.workspace.WindowTabChange.Replace(
+      composite, file, fileEntry, hint = null,
+    )
+  }
+
+  private fun keepTab(composite: com.intellij.openapi.fileEditor.impl.EditorComposite, fileEntry: FileEntry) =
+    com.intellij.openapi.fileEditor.workspace.WindowTabChange.Keep(composite, fileEntry)
+
+  private fun closeTab(composite: com.intellij.openapi.fileEditor.impl.EditorComposite) =
+    com.intellij.openapi.fileEditor.workspace.WindowTabChange.Close(composite)
+
+  /** The saved entries of the `file` elements of [files], in their order. */
+  private fun fileEntries(vararg files: String): List<FileEntry> {
+    val state = EditorSplitterState(JDOMUtil.load("<component><leaf>${files.joinToString("")}</leaf></component>"))
+    return assertThatNotNull(state.leaf).files
   }
 }

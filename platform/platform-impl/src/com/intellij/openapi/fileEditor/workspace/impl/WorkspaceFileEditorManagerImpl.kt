@@ -11,6 +11,7 @@ import com.intellij.openapi.fileEditor.impl.EditorsSplittersStartupSkeleton
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
 import com.intellij.openapi.fileEditor.workspace.EditorCloseRequest
 import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
+import com.intellij.openapi.fileEditor.workspace.PreparedTabs
 import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.workspace.LegacyWorkspaceHostApi
@@ -172,6 +173,18 @@ internal class WorkspaceFileEditorManagerImpl(
     //  It searches only the windows of the tree of the project of the composite.
     //  The future form: `tree.windows.firstOrNull { it.findTabByComposite(composite) != null }`.
     return managerOf(composite.project)?.windows?.firstOrNull { it.findTabByComposite(composite) != null }
+  }
+
+  override fun showTabs(window: EditorWindow, tabs: PreparedTabs): Boolean {
+    // FIXME[khb]: per-project workaround, will be removed
+    //  The window gives the tree of its project.
+    //  The future form: `tree.showPreparedTabs(window, tabs)`.
+    val tree = treeOf(window)
+    if (tree == null) {
+      tabs.release()
+      return true
+    }
+    return tree.showPreparedTabs(window, tabs)
   }
 
   override fun setTabPinned(composite: EditorComposite, pinned: Boolean) {
