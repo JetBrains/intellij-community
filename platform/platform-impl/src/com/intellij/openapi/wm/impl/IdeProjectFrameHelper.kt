@@ -45,7 +45,7 @@ internal class IdeProjectFrameHelper(
   lateinit var toolWindowPane: ToolWindowPane
     private set
 
-  /** The editor area of the frame: the editors of the project, and a card per frame guest, see [FrameEditorArea]. */
+  /** The editor area of the frame, see [FrameEditorArea]. */
   @get:RequiresEdt
   lateinit var editorArea: FrameEditorArea
     private set
@@ -58,15 +58,6 @@ internal class IdeProjectFrameHelper(
     toolWindowPane = pane
     editorArea = FrameEditorArea(pane)
     return pane.buttonManager.wrapWithControls(pane)
-  }
-
-  override fun removeGuest(guest: Project) {
-    super.removeGuest(guest)
-    editorArea.removeGuestEditors(guest)
-  }
-
-  override fun setEditorAreaHeader(header: JComponent?) {
-    editorArea.setHeader(header)
   }
 
   override suspend fun setProject(project: Project) {

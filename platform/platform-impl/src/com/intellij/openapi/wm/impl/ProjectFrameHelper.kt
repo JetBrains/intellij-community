@@ -501,12 +501,6 @@ abstract class ProjectFrameHelper internal constructor(
     guest.putUserData(GUEST_STATUS_CONNECTION_KEY, null)
   }
 
-  /** Puts [header] above the editor area of this frame, or takes it away with `null`. A frame without an editor area ignores it. */
-  @Internal
-  @RequiresEdt
-  open fun setEditorAreaHeader(header: JComponent?) {
-  }
-
   // any activities that will not access a workspace model
   // without [initializesStatusBar], the caller calls [initializeStatusBar] later
   @Internal
