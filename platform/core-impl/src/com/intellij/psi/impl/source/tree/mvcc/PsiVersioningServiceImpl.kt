@@ -9,6 +9,8 @@ import com.intellij.openapi.application.WriteIntentReadAction
 import com.intellij.openapi.application.allowUsingFrozenPsi
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.application.runReadActionBlocking
+import com.intellij.openapi.components.Service
+import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.UserDataHolder
@@ -38,7 +40,7 @@ import java.util.function.Supplier
 import kotlin.coroutines.CoroutineContext
 import kotlin.time.Duration.Companion.milliseconds
 
-internal class PsiVersioningServiceImpl(private val coroutineScope: CoroutineScope) : PsiVersioningService {
+internal class PsiVersioningServiceImpl : PsiVersioningService {
 
   private companion object {
     private const val COMPUTATION_DELAY_REGISTRY_KEY = "psi.versioning.cached.value.computation.delay.ms"
@@ -204,7 +206,7 @@ internal class PsiVersioningServiceImpl(private val coroutineScope: CoroutineSco
     val key: Key<out CachedValue<T>> = CachedValuesManager.getGlobalKeyForClass(provider.javaClass)
     val upToDate = getUpToDateOrNull<T, PsiElement>(context.getUserData(key as Key<*>), context)
     if (upToDate == null) {
-      scheduleComputation(context, key) {
+      scheduleComputation(context.project, context, key) {
         CachedValuesManager.getCachedValue(context, provider)
       }
       recordRejection()
@@ -225,7 +227,7 @@ internal class PsiVersioningServiceImpl(private val coroutineScope: CoroutineSco
     }
     val upToDate = getUpToDateOrNull<T, Nothing?>(dataHolder.getUserData(key), null)
     if (upToDate == null) {
-      scheduleComputation(dataHolder, key) {
+      scheduleComputation(project, dataHolder, key) {
         CachedValuesManager.getManager(project).getCachedValue(dataHolder, key, provider, trackValue)
       }
       recordRejection()
@@ -247,7 +249,7 @@ internal class PsiVersioningServiceImpl(private val coroutineScope: CoroutineSco
     }
     val upToDate = getUpToDateOrNull<T, P>(dataHolder.getUserData(key), parameter)
     if (upToDate == null) {
-      scheduleComputation(dataHolder, key) {
+      scheduleComputation(project, dataHolder, key) {
         CachedValuesManager.getManager(project).getParameterizedCachedValue(dataHolder, key, provider, trackValue, parameter)
       }
       recordRejection()
@@ -280,12 +282,12 @@ internal class PsiVersioningServiceImpl(private val coroutineScope: CoroutineSco
    * It skips [computation] when [dataHolder] is a PSI element that became invalid.
    * The registry key [COMPUTATION_DELAY_REGISTRY_KEY] sets a synthetic delay in milliseconds before the read action.
    */
-  private fun scheduleComputation(dataHolder: UserDataHolder, key: Key<*>, computation: () -> Unit) {
+  private fun scheduleComputation(project: Project, dataHolder: UserDataHolder, key: Key<*>, computation: () -> Unit) {
     val scheduled = ScheduledComputation(dataHolder, key)
     if (!scheduledComputations.add(scheduled)) {
       return
     }
-    val job = coroutineScope.launch {
+    val job = project.service<ScopeService>().scope.launch {
       val delayMs = RegistryManager.getInstanceAsync().intValue(COMPUTATION_DELAY_REGISTRY_KEY, 0)
       if (delayMs > 0) {
         delay(delayMs.milliseconds)
@@ -327,4 +329,7 @@ internal class PsiVersioningServiceImpl(private val coroutineScope: CoroutineSco
       return 31 * System.identityHashCode(dataHolder) + key.hashCode()
     }
   }
+
+  @Service(Service.Level.PROJECT)
+  private class ScopeService(val scope: CoroutineScope)
 }
