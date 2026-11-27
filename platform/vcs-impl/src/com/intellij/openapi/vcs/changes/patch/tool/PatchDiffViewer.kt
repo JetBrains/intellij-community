@@ -6,6 +6,7 @@ import com.intellij.diff.DiffViewerEx
 import com.intellij.diff.EditorDiffViewer
 import com.intellij.diff.FrameDiffTool
 import com.intellij.diff.actions.impl.SetEditorSettingsActionGroup
+import com.intellij.diff.tools.fragmented.LineNumberConvertor
 import com.intellij.diff.tools.holders.EditorHolder
 import com.intellij.diff.tools.holders.TextEditorHolder
 import com.intellij.diff.tools.util.DiffDataKeys
@@ -33,6 +34,8 @@ import com.intellij.openapi.vcs.changes.patch.tool.PatchChangeBuilder.Companion.
 import com.intellij.openapi.vcs.changes.patch.tool.PatchChangeBuilder.Hunk
 import com.intellij.openapi.vcs.changes.patch.tool.PatchViewerHighlighters.createUnifiedViewerHighlighter
 import com.intellij.platform.util.coroutines.childScope
+import com.intellij.platform.vcs.patch.shared.navigation.PatchHunkLineNavigationHandler
+import com.intellij.pom.Navigatable
 import com.intellij.util.concurrency.annotations.RequiresEdt
 import it.unimi.dsi.fastutil.ints.IntConsumer
 import kotlinx.coroutines.CoroutineScope
@@ -55,6 +58,9 @@ internal class PatchDiffViewer(
   private val editorSettingsAction: SetEditorSettingsActionGroup
 
   private var hunks: List<Hunk> = mutableListOf()
+  private var lineConvertor1: LineNumberConvertor? = null
+  private var lineConvertor2: LineNumberConvertor? = null
+  private val sourceNavigation: PatchSourceNavigation? = project?.let { PatchSourceNavigation(it, diffRequest.patch, this) }
 
   @OptIn(DelicateCoroutinesApi::class)
   private val cs: CoroutineScope = GlobalScope.childScope("PatchDiffViewer")
@@ -84,6 +90,7 @@ internal class PatchDiffViewer(
         sink[DiffDataKeys.PREV_NEXT_DIFFERENCE_ITERABLE] = prevNextDifferenceIterable
         sink[DiffDataKeys.CURRENT_EDITOR] = editor
         sink[DiffDataKeys.CURRENT_CHANGE_RANGE] = prevNextDifferenceIterable.currentLineRange
+        sink[DiffDataKeys.NAVIGATABLE] = navigatable()
       }
     }
     editorSettingsAction = SetEditorSettingsActionGroup(TextDiffViewerUtil.getTextSettings(diffContext), editors)
@@ -120,6 +127,8 @@ internal class PatchDiffViewer(
   private fun onInit() {
     val state = PatchChangeBuilder().build(diffRequest.patch.hunks)
     hunks = state.hunks
+    lineConvertor1 = state.lineConvertor1
+    lineConvertor2 = state.lineConvertor2
 
     val patchDocument: Document = editor.getDocument()
     runWriteAction { patchDocument.setText(state.patchContent.toString()) }
@@ -140,6 +149,20 @@ internal class PatchDiffViewer(
       DiffDrawUtil.createUnifiedChunkHighlighters(editor, hunk.patchDeletionRange, hunk.patchInsertionRange, innerFragments)
     }
     editor.getGutterComponentEx().revalidateMarkup()
+  }
+
+  /**
+   * Returns the Jump to Source target of the caret line. The candidate lines are the after line, then the before line,
+   * like `PatchHunkLineNavigationHandler`. A side without an exact line gives the approximate line.
+   * A separator line has no exact line on any side, so it has no target.
+   */
+  private fun navigatable(): Navigatable? {
+    val navigation = sourceNavigation ?: return null
+    val convertor1 = lineConvertor1 ?: return null
+    val convertor2 = lineConvertor2 ?: return null
+    val line = editor.caretModel.logicalPosition.line
+    if (convertor1.convert(line) < 0 && convertor2.convert(line) < 0) return null
+    return navigation.navigatable(editor.document, line, listOf(convertor2.convertApproximate(line), convertor1.convertApproximate(line)))
   }
 
   @RequiresEdt

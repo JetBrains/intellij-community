@@ -10,6 +10,7 @@ import com.intellij.diff.actions.impl.SetEditorSettingsActionGroup
 import com.intellij.diff.comparison.ByWord
 import com.intellij.diff.comparison.ComparisonPolicy
 import com.intellij.diff.comparison.DiffTooBigException
+import com.intellij.diff.tools.fragmented.LineNumberConvertor
 import com.intellij.diff.tools.holders.EditorHolder
 import com.intellij.diff.tools.holders.TextEditorHolder
 import com.intellij.diff.tools.simple.AlignableChange
@@ -56,6 +57,7 @@ import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.vcs.changes.patch.tool.PatchChangeBuilder.PatchSideChange
 import com.intellij.openapi.vcs.changes.patch.tool.PatchViewerHighlighters.createSideBySideViewerHighlighter
 import com.intellij.platform.util.coroutines.childScope
+import com.intellij.pom.Navigatable
 import com.intellij.ui.DirtyUI
 import com.intellij.util.concurrency.annotations.RequiresEdt
 import it.unimi.dsi.fastutil.ints.IntConsumer
@@ -89,6 +91,8 @@ internal class SideBySidePatchDiffViewer(
   private var patchChanges: List<PatchSideChange> = mutableListOf()
   private var separatorLines1: IntList = IntList.of()
   private var separatorLines2: IntList = IntList.of()
+  private var lineConvertors: List<LineNumberConvertor> = emptyList()
+  private val sourceNavigation: PatchSourceNavigation? = project?.let { PatchSourceNavigation(it, diffRequest.patch, this) }
 
   @OptIn(DelicateCoroutinesApi::class)
   private val cs: CoroutineScope = GlobalScope.childScope("SideBySidePatchDiffViewer")
@@ -128,6 +132,7 @@ internal class SideBySidePatchDiffViewer(
         sink[DiffDataKeys.CURRENT_EDITOR] = currentEditor
         sink[DiffDataKeys.CURRENT_CHANGE_RANGE] = prevNextDifferenceIterable
           .getCurrentLineRangeByLine(currentEditor.getCaretModel().logicalPosition.line)
+        sink[DiffDataKeys.NAVIGATABLE] = navigatable()
       }
     }
 
@@ -193,6 +198,7 @@ internal class SideBySidePatchDiffViewer(
     patchChanges = state.changes
     separatorLines1 = state.separatorLines1
     separatorLines2 = state.separatorLines2
+    lineConvertors = listOf(state.lineConvertor1, state.lineConvertor2)
 
     val document1 = editor1.document
     val document2 = editor2.document
@@ -270,6 +276,22 @@ internal class SideBySidePatchDiffViewer(
 
       }
     }
+  }
+
+  /**
+   * Returns the Jump to Source target of the caret line of the current side. The candidate lines are the line of the
+   * current side, then the line of the other side at the same scroll position, like the sync scroll.
+   * A separator line has no line on the current side, so it has no target.
+   */
+  private fun navigatable(): Navigatable? {
+    val navigation = sourceNavigation ?: return null
+    if (lineConvertors.isEmpty()) return null
+    val side = currentSide
+    val line = currentEditor.caretModel.logicalPosition.line
+    val ownLine = side.select(lineConvertors).convert(line)
+    if (ownLine < 0) return null
+    val otherLine = side.other().select(lineConvertors).convertApproximate(syncScrollable.transfer(side, line))
+    return navigation.navigatable(currentEditor.document, line, listOf(ownLine, otherLine))
   }
 
   @RequiresEdt

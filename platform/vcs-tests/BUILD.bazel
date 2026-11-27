@@ -133,6 +133,7 @@ jvm_library(
         "//libraries/mockito",
         "//platform/testFramework",
         "//platform/testFramework/junit5",
+        "//platform/testFramework/junit5/codeInsight",
         "//libraries/junit6",
         "//platform/diff-impl",
         "//libraries/assertj-core",
