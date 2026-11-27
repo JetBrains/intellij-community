@@ -38,18 +38,23 @@ object JavaPluginLayout {
 
   /**
    * The layout of `com.intellij.java` and the layout of `com.intellij.java.basic`, in this order. [addition] goes to the
-   * Java layout.
+   * Java layout, and [basicAddition] goes to the basic layout.
    */
-  fun javaPluginLayouts(addition: ((PluginLayout.PluginLayoutSpec) -> Unit)? = null): PersistentList<PluginLayout> {
-    return persistentListOf(javaPlugin(addition), javaBasicPlugin())
+  fun javaPluginLayouts(
+    addition: ((PluginLayout.PluginLayoutSpec) -> Unit)? = null,
+    basicAddition: ((PluginLayout.PluginLayoutSpec) -> Unit)? = null,
+  ): PersistentList<PluginLayout> {
+    return persistentListOf(javaPlugin(addition), javaBasicPlugin(basicAddition))
   }
 
   /**
-   * The layout of `com.intellij.java.basic`.
+   * The layout of `com.intellij.java.basic`. [addition] customizes it.
    *
    * [javaPluginLayouts] registers it next to the Java layout. Register it alone only in a product without an explicit
    * Java layout, as the JetBrains Client does. The Java main module depends on [BASIC_PLUGIN_MAIN_MODULE_NAME], and the
    * name has the `intellij.java.` prefix. So without this layout, the `auto` Java layout packs the module as its own child.
    */
-  fun javaBasicPlugin(): PluginLayout = PluginLayout.pluginAuto(listOf(BASIC_PLUGIN_MAIN_MODULE_NAME))
+  fun javaBasicPlugin(addition: ((PluginLayout.PluginLayoutSpec) -> Unit)? = null): PluginLayout {
+    return PluginLayout.plugin(mainModuleName = BASIC_PLUGIN_MAIN_MODULE_NAME, auto = true) { spec -> addition?.invoke(spec) }
+  }
 }

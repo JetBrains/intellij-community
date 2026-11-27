@@ -17,6 +17,8 @@ import org.jetbrains.intellij.build.NativeBinaryDownloader
 import org.jetbrains.intellij.build.OsFamily
 import org.jetbrains.intellij.build.WindowsDistributionCustomizer
 import org.jetbrains.intellij.build.impl.BuildUtils.checkedReplace
+import org.jetbrains.intellij.build.impl.DescriptorMarker
+import org.jetbrains.intellij.build.impl.DescriptorMarkerPatcher
 import org.jetbrains.intellij.build.impl.PlatformLayout
 import org.jetbrains.intellij.build.impl.PluginLayout
 import org.jetbrains.intellij.build.impl.PluginVersionEvaluatorResult
@@ -103,7 +105,8 @@ class MPSProperties : JetBrainsProductProperties() {
 
         val previousPluginLayouts = productLayout.pluginLayouts
         productLayout.pluginLayouts = lazy {
-            (previousPluginLayouts.value + JavaPluginLayout.javaPluginLayouts(patchPluginXml())).toPersistentList()
+            val javaLayouts = JavaPluginLayout.javaPluginLayouts(addition = patchPluginXml(), basicAddition = patchJavaBasicPluginXml())
+            (previousPluginLayouts.value + javaLayouts).toPersistentList()
         }
 
         productLayout.addPlatformSpec { layout ->
@@ -255,13 +258,55 @@ class MPSProperties : JetBrainsProductProperties() {
     }
 
     private fun patchPluginXml(): (PluginLayout.PluginLayoutSpec) -> Unit = { spec ->
-      // The MPS version is not SemVer and not the IDE build scheme, so the descriptor version check must not run on it.
-      spec.semanticVersioning = false
-      spec.withCustomVersion { _, context ->
-        PluginVersionEvaluatorResult(pluginVersion = mpsJavaPluginVersion(context.pluginBuildNumber))
-      }
+      setMpsJavaPluginVersion(spec)
       spec.withRawPluginXmlPatcher { text, _ -> replaceJavaPluginTail(text) }
     }
+
+    private fun patchJavaBasicPluginXml(): (PluginLayout.PluginLayoutSpec) -> Unit = { spec ->
+      setMpsJavaPluginVersion(spec)
+      spec.withRawPluginXmlPatcher(DescriptorMarkerPatcher(javaBasicContentMarkers))
+    }
+}
+
+/**
+ * Gives a plugin of the Java support the MPS version, which marks the plugin as the MPS copy.
+ *
+ * The MPS version is not SemVer and not the IDE build scheme, so the descriptor version check must not run on it.
+ */
+private fun setMpsJavaPluginVersion(spec: PluginLayout.PluginLayoutSpec) {
+  spec.semanticVersioning = false
+  spec.withCustomVersion { _, context ->
+    PluginVersionEvaluatorResult(pluginVersion = mpsJavaPluginVersion(context.pluginBuildNumber))
+  }
+}
+
+/**
+ * Gives each content module of `com.intellij.java.basic` an empty descriptor, as the checked-in manifest of the Java plugin
+ * does for its modules. MPS then registers no extension of these modules.
+ *
+ * Each marker states the `<module>` element of the source descriptor. A module that the source descriptor adds keeps its
+ * own descriptor, so add a marker for it.
+ */
+private val javaBasicContentMarkers: List<DescriptorMarker> = listOf(
+  emptyContentModuleDescriptor("intellij.java.syntax"),
+  emptyContentModuleDescriptor("intellij.java.frontback.psi"),
+  emptyContentModuleDescriptor("intellij.java.frontback.psi.impl"),
+  emptyContentModuleDescriptor("intellij.java.psi"),
+  emptyContentModuleDescriptor("intellij.java.psi.impl"),
+  emptyContentModuleDescriptor("intellij.java.frontback.impl"),
+  emptyContentModuleDescriptor("intellij.java.basic.frontend", embedded = false),
+)
+
+/**
+ * Replaces the `<module>` element of [moduleName] with one that has an empty inline descriptor. The build embeds no
+ * descriptor into a `<module>` element that has a body.
+ */
+private fun emptyContentModuleDescriptor(moduleName: String, embedded: Boolean = true): DescriptorMarker {
+  val attributes = if (embedded) " loading=\"embedded\"" else ""
+  return DescriptorMarker(
+    literal = """<module name="$moduleName"$attributes/>""",
+    replacement = """<module name="$moduleName"$attributes><![CDATA[<idea-plugin visibility="public"></idea-plugin>]]></module>""",
+  )
 }
 
 /** `X.Y.Z` becomes `X.100Y.Z-MPS`. */
