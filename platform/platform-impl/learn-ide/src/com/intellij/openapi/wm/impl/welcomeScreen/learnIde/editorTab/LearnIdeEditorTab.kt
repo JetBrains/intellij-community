@@ -2,10 +2,9 @@
 package com.intellij.openapi.wm.impl.welcomeScreen.learnIde.editorTab
 
 import com.intellij.openapi.application.EDT
-import com.intellij.openapi.fileEditor.FileEditorManager
-import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx
 import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
 import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
+import com.intellij.openapi.fileEditor.workspace.ProjectFileEditorManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.wm.impl.welcomeScreen.learnIde.LearnTabPanel
 import com.intellij.openapi.wm.impl.welcomeScreen.learnIde.jbAcademy.JBAcademyWelcomeScreenBundle
@@ -20,7 +19,7 @@ object LearnIdeEditorTab {
     runWithModalProgressBlocking(project, JBAcademyWelcomeScreenBundle.message("welcome.editor.tab.open.progress")) {
       withContext(Dispatchers.EDT) {
         val settingsFile = LearnIdeVirtualFile(LearnTabPanel(project), project)
-        val fileEditorManager = FileEditorManager.getInstance(project) as FileEditorManagerEx
+        val fileEditorManager = ProjectFileEditorManager.getInstance(project)
         fileEditorManager.open(
           EditorOpenRequest(
             settingsFile, EditorTabActivation.SELECT, reuseOpen = true
