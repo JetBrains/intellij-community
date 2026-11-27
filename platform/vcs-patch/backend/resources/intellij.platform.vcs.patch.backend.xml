@@ -23,5 +23,9 @@
                             implementationClass="com.intellij.platform.vcs.patch.backend.PatchPathCompletionContributor"/>
     <highlightingPassFactory implementation="com.intellij.platform.vcs.patch.backend.PatchFenceFramePassFactory"/>
     <psi.referenceContributor language="Patch" implementation="com.intellij.platform.vcs.patch.backend.PatchPathReferenceContributor"/>
+    <psi.referenceContributor language="Patch"
+                              implementation="com.intellij.platform.vcs.patch.backend.PatchCommitHashReferenceContributor"/>
+    <platform.backend.documentation.psiTargetProvider
+      implementation="com.intellij.platform.vcs.patch.backend.PatchCommitHashDocumentationTargetProvider"/>
   </extensions>
 </idea-plugin>
