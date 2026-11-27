@@ -7,8 +7,7 @@ import com.intellij.openapi.application.readAction
 import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.thisLogger
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.roots.ModuleRootEvent
-import com.intellij.openapi.roots.ModuleRootListener
+import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.SystemInfo
 import com.intellij.platform.lsp.api.LspClientManager
 import com.intellij.python.lsp.core.PyLspService
@@ -25,9 +24,11 @@ import com.intellij.python.sdk.backend.PythonInterpreter
 import com.intellij.python.sdk.backend.detectedEnvironment
 import com.intellij.python.zuban.common.ZubanTypeCheckingMode
 import com.intellij.util.EnvironmentUtil
+import com.intellij.util.concurrency.annotations.RequiresReadLock
 import com.jetbrains.python.packaging.common.PythonPackageManagementListener
 import com.jetbrains.python.packaging.management.PythonPackageManager
 import com.jetbrains.python.project.PyProject
+import com.jetbrains.python.project.pyProjectRootsChanges
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 import org.jetbrains.annotations.ApiStatus
@@ -64,8 +65,8 @@ class ZubanLspIntegrationProvider : PyLspToolIntegrationProvider() {
 
   override fun subscribeOnChanges(pyTool: PyLspTool<*>, project: Project, parentDisposable: Disposable) {
     super.subscribeOnChanges(pyTool, project, parentDisposable)
+    watchSourceRoots(project, parentDisposable)
     val connection = project.messageBus.connect(parentDisposable)
-    connection.subscribe(ModuleRootListener.TOPIC, ZubanSourceRootListener(project))
     connection.subscribe(PythonPackageManager.PACKAGE_MANAGEMENT_TOPIC, ZubanPackageListener(project))
   }
 }
@@ -73,26 +74,27 @@ class ZubanLspIntegrationProvider : PyLspToolIntegrationProvider() {
 /**
  * Restarts the zuban servers when the source roots of a served module change.
  *
- * The source roots reach zuban through [MYPYPATH], which a running process cannot read again.
+ * The source roots reach zuban through [MYPYPATH], which a running process cannot read again. The current state comes
+ * first. A descriptor compares the roots with the roots it applied last, so a state without a change restarts nothing.
  */
-private class ZubanSourceRootListener(private val project: Project) : ModuleRootListener {
-  override fun rootsChanged(event: ModuleRootEvent) {
-    val manager = LspClientManager.getInstance(project)
-    if (manager.getClients(ZubanLspIntegrationProvider::class.java).isEmpty()) return
-    // `rootsChanged` runs inside a write action, and the roots are read after it.
-    project.service<PyLspService>().cs.launch {
+private fun watchSourceRoots(project: Project, parentDisposable: Disposable) {
+  val job = project.service<PyLspService>().cs.launch {
+    project.pyProjectRootsChanges().collect {
+      val manager = LspClientManager.getInstance(project)
+      if (manager.getClients(ZubanLspIntegrationProvider::class.java).isEmpty()) return@collect
       val changed = readAction {
         manager.getClients(ZubanLspIntegrationProvider::class.java)
           .mapNotNull { it.descriptor as? ZubanLspClientDescriptor }
-          .filter { it.refreshModuleRoots() }
+          .filter { it.refreshAppliedModuleRoots() }
       }
-      if (changed.isEmpty()) return@launch
+      if (changed.isEmpty()) return@collect
       project.service<PyLspService>().restartMutex.withLock {
         thisLogger().info("The source roots of a zuban module changed. Restarting the zuban servers.")
         manager.stopAndRestartClientsIfNeeded(ZubanLspIntegrationProvider::class.java)
       }
     }
   }
+  Disposer.register(parentDisposable) { job.cancel() }
 }
 
 /**
@@ -137,6 +139,17 @@ class ZubanLspClientDescriptor(
 
   override val usesSourceRoots: Boolean get() = true
 
+  /** Whether [resolveCommandLine] applied the source roots. Until then, the server has no roots to compare with. */
+  @Volatile
+  private var rootsApplied: Boolean = false
+
+  /**
+   * [refreshModuleRoots] for a server that applied its source roots. A server that did not resolve its command line
+   * yet reads the current roots then, so this reports no change and keeps the cache.
+   */
+  @RequiresReadLock
+  internal fun refreshAppliedModuleRoots(): Boolean = rootsApplied && refreshModuleRoots()
+
   /** The `pythonExecutable` of the initialization options, as [resolveCommandLine] last read it. */
   @Volatile
   private var pythonExecutable: String? = null
@@ -147,6 +160,8 @@ class ZubanLspClientDescriptor(
     pythonExecutable = pyLspInterpreterOf(pyProject)?.detectedEnvironment?.pythonBinaryPath?.let { zubanPythonExecutable(it) }
     val firstRoot = readAction {
       refreshModuleRoots()
+      // In the same read action, so a root change after this read finds the flag set.
+      rootsApplied = true
       roots.firstOrNull()?.let { it.fileSystem.getNioPath(it) }
     }
     val mypyPath = firstRoot?.let { zubanMypyPath(it, sourceRoots().map(Path::of), EnvironmentUtil.getValue(MYPYPATH)) }

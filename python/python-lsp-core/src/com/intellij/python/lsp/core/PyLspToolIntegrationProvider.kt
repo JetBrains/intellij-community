@@ -32,9 +32,6 @@ import com.intellij.openapi.progress.runBlockingMaybeCancellable
 import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.modules
-import com.intellij.openapi.roots.ModuleRootEvent
-import com.intellij.openapi.roots.ModuleRootListener
-import com.intellij.openapi.roots.ModuleRootManager
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.NlsActions
 import com.intellij.openapi.util.NlsSafe
@@ -82,8 +79,11 @@ import com.jetbrains.python.PythonPluginDisposable
 import com.jetbrains.python.packaging.common.PythonPackageManagementListener
 import com.jetbrains.python.packaging.management.PythonPackageManager
 import com.jetbrains.python.project.PyProject
+import com.jetbrains.python.project.contentRoots
+import com.jetbrains.python.project.excludeRoots
 import com.jetbrains.python.project.name
 import com.jetbrains.python.project.project
+import com.jetbrains.python.project.sourceRoots
 import com.jetbrains.python.sdk.ModuleOrProject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.currentCoroutineContext
@@ -246,7 +246,7 @@ abstract class PyLspToolIntegrationProvider : LspIntegrationProvider {
     if (followsToolPackage) {
       connection.subscribe(PythonPackageManager.PACKAGE_MANAGEMENT_TOPIC, LspPackageListener(pyTool, project, executableChanged))
     }
-    connection.subscribe(ModuleRootListener.TOPIC, LspFolderSetListener(project))
+    watchRoots(project, parentDisposable)
     watchInterpreters(project, interpreterChanged, parentDisposable)
     // A refresh of the serve keys lands without a project event, so it triggers the checks itself. A
     // server that started before the refresh can hold the wrong group, and a module that just got the
@@ -266,22 +266,22 @@ abstract class PyLspToolIntegrationProvider : LspIntegrationProvider {
   /**
    * Tells the running clients that the roots around their folders changed, see [PyLspToolDescriptor.projectChangedAround].
    *
-   * A source root or an excluded root moves no snapshot, so `rootsChanged` is the event for these. A Python project
-   * that arrives or leaves, and a new content root, land in a snapshot, and [watchInterpreters] checks the folder sets
-   * then.
+   * Each snapshot is the event, the current one too, because a source root and an excluded root move a snapshot. A
+   * descriptor compares the roots with the roots it applied last, so a snapshot without a change does nothing.
+   * [watchInterpreters] checks the folder sets on the same snapshots.
    */
-  inner class LspFolderSetListener(private val project: Project) : ModuleRootListener {
-    override fun rootsChanged(event: ModuleRootEvent) {
-      // A tool that runs one server for each module never grows a folder set, so it needs no restart.
-      if (!servesEveryModule) return
-      // `rootsChanged` runs inside a write action, and the roots are read after it.
-      project.service<PyLspService>().cs.launch {
+  private fun watchRoots(project: Project, parentDisposable: Disposable) {
+    val job = project.service<PyLspService>().cs.launch {
+      EvoPyProjectModel.getInstance(project).snapshotFlow().collect {
+        // A tool that runs one server for each module never grows a folder set, so it needs no restart.
+        if (!servesEveryModule) return@collect
         val providerClass = this@PyLspToolIntegrationProvider::class.java
         for (client in LspClientManager.getInstance(project).getClients(providerClass)) {
           (client.descriptor as? PyLspToolDescriptor)?.projectChangedAround(client)
         }
       }
     }
+    Disposer.register(parentDisposable) { job.cancel() }
   }
 
   /**
@@ -565,8 +565,8 @@ abstract class PyLspToolDescriptor(
 
   /**
    * The served Python projects that are still alive. A running client keeps its descriptor, and the descriptor keeps
-   * every served Python project, so its module can be disposed while this server still runs. Reading
-   * [ModuleRootManager] of a disposed module throws.
+   * every served Python project, so its module can be disposed while this server still runs. A read of a disposed
+   * module can throw.
    */
   val liveServedProjects: List<PyProject> get() = servedProjects.filterNot { it.residesOnModule.isDisposed }
 
@@ -631,7 +631,7 @@ abstract class PyLspToolDescriptor(
     }
     val scopeFile = findFileByUri(scopeUri)
     val served = scopeFile?.let { file ->
-      liveServedProjects.firstOrNull { ModuleRootManager.getInstance(it.residesOnModule).contentRoots.any { root -> root == file } }
+      liveServedProjects.firstOrNull { it.contentRoots.any { root -> root == file } }
     }
     if (served == null) {
       thisLogger().warn("$presentableName asked for the configuration of '$scopeUri', which is no served content root. " +
@@ -739,10 +739,10 @@ abstract class PyLspToolDescriptor(
   @RequiresReadLock
   fun refreshModuleRoots(): Boolean {
     if (!usesSourceRoots && !usesExcludedRoots) return false
-    val managers = liveServedProjects.map { ModuleRootManager.getInstance(it.residesOnModule) }
+    val served = liveServedProjects
     val fresh = ModuleRoots(
-      sourceRoots = if (usesSourceRoots) managers.flatMap { it.sourceRoots.mapNotNull(::absolutePathOf) }.distinct() else emptyList(),
-      excludedRoots = if (usesExcludedRoots) managers.flatMap { it.excludeRoots.mapNotNull(::absolutePathOf) }.distinct() else emptyList(),
+      sourceRoots = if (usesSourceRoots) served.flatMap { it.sourceRoots().mapNotNull(::absolutePathOf) }.distinct() else emptyList(),
+      excludedRoots = if (usesExcludedRoots) served.flatMap { it.excludeRoots.mapNotNull(::absolutePathOf) }.distinct() else emptyList(),
     )
     if (fresh == cachedModuleRoots) return false
     cachedModuleRoots = fresh

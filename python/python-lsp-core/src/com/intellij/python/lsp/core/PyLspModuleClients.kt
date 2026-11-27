@@ -26,6 +26,8 @@ import com.intellij.python.sdk.backend.isReadOnly
 import com.intellij.util.messages.Topic
 import com.jetbrains.python.packaging.management.PythonPackageManager
 import com.jetbrains.python.project.PyProject
+import com.jetbrains.python.project.asPyProjectCandidate
+import com.jetbrains.python.project.contentRoots
 import com.jetbrains.python.project.project
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -426,16 +428,16 @@ private fun List<PyProject>.withFallback(pyProject: PyProject, value: (PyProject
  * `PrimaryModuleManager`.
  */
 @ApiStatus.Internal
-fun pyLspWorkspaceRootOf(module: Module): String? {
-  val roots = ModuleRootManager.getInstance(module).contentRoots
-  val projectPath = module.project.basePath
-  if (projectPath != null && roots.any { sharesTreeWith(projectPath, it.path) }) return projectPath
-  return roots.minOfOrNull { it.path }
-}
+fun pyLspWorkspaceRootOf(module: Module): String? = module.asPyProjectCandidate()?.let(::pyLspWorkspaceRootOf)
 
 /** The workspace of the module of [pyProject], see [pyLspWorkspaceRootOf]. */
 @ApiStatus.Internal
-fun pyLspWorkspaceRootOf(pyProject: PyProject): String? = pyLspWorkspaceRootOf(pyProject.residesOnModule)
+fun pyLspWorkspaceRootOf(pyProject: PyProject): String? {
+  val roots = pyProject.contentRoots
+  val projectPath = pyProject.project.basePath
+  if (projectPath != null && roots.any { sharesTreeWith(projectPath, it.path) }) return projectPath
+  return roots.minOfOrNull { it.path }
+}
 
 /** Whether one of the two paths contains the other, or they are the same path. */
 private fun sharesTreeWith(one: String, other: String): Boolean =
@@ -461,8 +463,7 @@ fun pyLspToolVersionOf(interpreter: PythonInterpreter, project: Project, pyTool:
  */
 @ApiStatus.Internal
 fun pyLspContentRootsOf(pyProjects: List<PyProject>): Array<VirtualFile> =
-  pyProjects.map { it.residesOnModule }.filterNot { it.isDisposed }
-    .flatMap { ModuleRootManager.getInstance(it).contentRoots.asList() }
+  pyProjects.flatMap { it.contentRoots }
     .distinctBy { it.path }
     .sortedBy { it.path }
     .toTypedArray()

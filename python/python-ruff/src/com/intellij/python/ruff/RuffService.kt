@@ -10,7 +10,6 @@ import com.intellij.openapi.application.readAction
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.module.Module
-import com.intellij.openapi.module.ModuleManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.python.community.execService.Args
@@ -18,6 +17,7 @@ import com.intellij.python.pyproject.model.evolution.evoPyProjects
 import com.intellij.python.pytools.backend.PyTool
 import com.intellij.python.pytools.backend.runtime.executeTool
 import com.jetbrains.python.orLogException
+import com.jetbrains.python.project.findPyProjectByName
 import com.jetbrains.python.sdk.ModuleOrProject
 import kotlinx.coroutines.CoroutineScope
 import org.intellij.lang.annotations.Language
@@ -259,7 +259,7 @@ class RuffService(val project: Project, val cs: CoroutineScope) {
   }
 
   private suspend fun moduleExists(name: String): Boolean =
-    readAction { ModuleManager.getInstance(project).findModuleByName(name) } != null
+    readAction { project.findPyProjectByName(name) } != null
 
   /**
    * Where to run Ruff.
@@ -273,12 +273,12 @@ class RuffService(val project: Project, val cs: CoroutineScope) {
   @VisibleForTesting
   suspend fun queryScope(): ModuleOrProject {
     val name = answerSource.get()?.moduleName ?: return guessScope()
-    val module = readAction { ModuleManager.getInstance(project).findModuleByName(name) }
-    if (module == null) {
+    val pyProject = readAction { project.findPyProjectByName(name) }
+    if (pyProject == null) {
       LOG.debug("Module $name is gone; guessing the scope of the Ruff query")
       return guessScope()
     }
-    return ModuleOrProject.ModuleAndProject(module)
+    return ModuleOrProject.ModuleAndProject(pyProject)
   }
 
   /**

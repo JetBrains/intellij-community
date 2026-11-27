@@ -16,7 +16,6 @@ import com.intellij.openapi.components.Storage
 import com.intellij.openapi.module.ModuleUtil
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.guessProjectDir
-import com.intellij.openapi.roots.ModuleRootListener
 import com.intellij.openapi.roots.ModuleRootManager
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.util.registry.Registry
@@ -43,7 +42,7 @@ import java.io.File
 class PySourceRootDetectionService(
   private val project: Project,
   private val cs: CoroutineScope
-) : ModuleRootListener, SerializablePersistentStateComponent<PySourceRootDetectionService.HiddenSourcesState>(HiddenSourcesState()) {
+) : SerializablePersistentStateComponent<PySourceRootDetectionService.HiddenSourcesState>(HiddenSourcesState()) {
   init {
     cs.launch {
      collectWorkspaceModelChanges()
