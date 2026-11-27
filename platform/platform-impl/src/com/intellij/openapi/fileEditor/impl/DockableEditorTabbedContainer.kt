@@ -12,6 +12,7 @@ import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.ActionPlaces
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.DataContext
+import com.intellij.openapi.fileEditor.workspace.EditorClosePurpose
 import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
 import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
 import com.intellij.openapi.fileEditor.workspace.impl.EditorTabKeyImpl
@@ -373,14 +374,8 @@ class DockableEditorTabbedContainer internal constructor(
 
   override fun getContainerComponent(): JComponent = splitters
 
-  fun close(file: VirtualFile) {
-    splitters.closeFile(file, false)
-  }
-
   override fun closeAll() {
-    for (each in splitters.openFileList) {
-      close(each)
-    }
+    splitters.closeComposites(splitters.getAllComposites(), EditorClosePurpose.PROGRAM, moveFocus = false)
   }
 
   override fun addListener(listener: DockContainer.Listener, parent: Disposable) {

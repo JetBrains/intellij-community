@@ -7,6 +7,7 @@ import com.intellij.openapi.fileEditor.impl.EditorComposite
 import com.intellij.openapi.fileEditor.impl.EditorWindow
 import com.intellij.openapi.fileEditor.impl.EditorsSplitters
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
+import com.intellij.openapi.fileEditor.workspace.EditorCloseRequest
 import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
 import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
 import com.intellij.openapi.project.Project
@@ -14,6 +15,7 @@ import com.intellij.openapi.workspace.LegacyWorkspaceHostApi
 import com.intellij.openapi.workspace.Workspace
 import com.intellij.openapi.wm.impl.IdeFrameGuests
 import com.intellij.ui.docking.DockContainer
+import com.intellij.util.concurrency.annotations.RequiresEdt
 import com.intellij.util.messages.MessageBus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -123,6 +125,12 @@ internal class WorkspaceFileEditorManagerImpl(
     return managerOf(project)?.openTabInEdt(request)
   }
 
+  /** The EDT step of the close of a project. It finds the windows of the composites of [project], and holds no rule. */
+  @RequiresEdt
+  internal fun closeTabsOf(project: Project, request: EditorCloseRequest): Boolean {
+    return treeOf(project)?.closeTabsOf(project, request) ?: true
+  }
+
   override fun windowOf(composite: EditorComposite): EditorWindow? {
     // FIXME[khb]: per-project workaround, will be removed
     //  It searches only the windows of the tree of the project of the composite.
@@ -135,6 +143,7 @@ internal class WorkspaceFileEditorManagerImpl(
   }
 
   /** Applies [value] to each tab of [composite]. */
+  @RequiresEdt
   internal fun applyTabPresentation(composite: EditorComposite, value: EditorTabPresentation) {
     applyTabPresentation(windows = listOfNotNull(windowOf(composite)), composite = composite, value = value)
   }

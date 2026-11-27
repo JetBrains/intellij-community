@@ -53,6 +53,7 @@ import com.intellij.openapi.fileEditor.impl.blockingWaitForCompositeFileOpen
 import com.intellij.openapi.fileEditor.impl.getOrLoadDocumentUnderProgress
 import com.intellij.openapi.fileEditor.impl.text.AsyncEditorLoader
 import com.intellij.openapi.fileEditor.workspace.EditorClosePurpose
+import com.intellij.openapi.fileEditor.workspace.EditorCloseRequest
 import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
 import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
 import com.intellij.openapi.fileEditor.workspace.EditorTabPlace
@@ -153,6 +154,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import javax.swing.JComponent
 import javax.swing.JLabel
 import javax.swing.SwingConstants
+import kotlin.concurrent.thread
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -2774,6 +2776,91 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
 
     manager.open(EditorOpenRequest(file, EditorTabActivation.SELECT, reuseOpen = true))
     assertThat(secondaryWindow.fileList).doesNotContain(file)
+  }
+
+  @Test
+  fun testRefillSkipsACompositeOfTheRequest(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+    val (first, secondaryWindow) = createSecondaryWindowWithSecondFileSelected()
+    val primaryWindow = manager.windows.single { it !== secondaryWindow }
+    val second = getSourceFile("2.txt")
+    val closedFiles = mutableListOf<VirtualFile>()
+    project.messageBus.connect(disposable).subscribe(FileEditorManagerListener.FILE_EDITOR_MANAGER, object : FileEditorManagerListener {
+      override fun fileClosed(source: FileEditorManager, file: VirtualFile) {
+        closedFiles.add(file)
+      }
+    })
+    val composites = listOf(assertThatNotNull(primaryWindow.getComposite(first)), assertThatNotNull(secondaryWindow.getComposite(second)))
+
+    assertThat(manager.closeBlocking(EditorCloseRequest.Composites(composites, EditorClosePurpose.PROGRAM, moveFocus = true))).isTrue()
+
+    assertThat(closedFiles).containsExactly(first, second)
+    assertThat(manager.windows.flatMap { it.fileList }).isEmpty()
+  }
+
+  @Test
+  fun testRefilledTabCountsAsOpen(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+    val (first, secondaryWindow) = createSecondaryWindowWithSecondFileSelected()
+    val primaryWindow = manager.windows.single { it !== secondaryWindow }
+    val second = getSourceFile("2.txt")
+
+    manager.closeBlocking(EditorCloseRequest.Composites(listOf(assertThatNotNull(primaryWindow.getComposite(first))), EditorClosePurpose.PROGRAM, moveFocus = true))
+    assertThat(primaryWindow.fileList).containsExactly(second)
+    secondaryWindow.closeTabs(listOf(assertThatNotNull(secondaryWindow.getComposite(second))), EditorClosePurpose.PROGRAM)
+
+    assertThat(manager.windows.flatMap { it.fileList }).containsExactly(second)
+    assertThat(manager.hasOpenFiles()).isTrue()
+  }
+
+  @Test
+  fun testCloseFileClosesEachTab(): Unit = timeoutRunBlocking {
+    val file = withContext(Dispatchers.UiWithModelAccess) { openSourceFile("1.txt") }
+    manager.openFile(file, FileEditorOpenRequest.defaults().withOpenMode(FileEditorOpenMode.NEW_WINDOW))
+    withContext(Dispatchers.UiWithModelAccess) {
+      try {
+        assertThat(manager.getAllSplitters().filter { splitters -> splitters.windows().any { it.isFileOpen(file) } }).hasSize(2)
+
+        manager.closeFile(file)
+
+        assertThat(manager.getAllSplitters().flatMap { it.windows().toList() }.filter { it.isFileOpen(file) }).isEmpty()
+      }
+      finally {
+        manager.closeFile(file = file, moveFocus = false, closeAllCopies = true)
+      }
+    }
+  }
+
+  @Test
+  fun testCloseFileOffEdtWithNoJob(): Unit = timeoutRunBlocking {
+    val file = withContext(Dispatchers.UiWithModelAccess) { openSourceFile("1.txt") }
+    val closed = CompletableDeferred<Unit>()
+    // a raw thread has no job and no indicator
+    thread(name = "close with no job") {
+      try {
+        manager.closeFile(file)
+        closed.complete(Unit)
+      }
+      catch (t: Throwable) {
+        closed.completeExceptionally(t)
+      }
+    }
+
+    closed.await()
+
+    withContext(Dispatchers.UiWithModelAccess) {
+      assertThat(manager.isFileOpen(file)).isFalse()
+    }
+  }
+
+  @Test
+  fun testUnavailableCloseDoesNotRefill(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+    val (first, secondaryWindow) = createSecondaryWindowWithSecondFileSelected()
+    val primaryWindow = manager.windows.single { it !== secondaryWindow }
+    val second = getSourceFile("2.txt")
+
+    manager.closeBlocking(EditorCloseRequest.Composites(listOf(assertThatNotNull(primaryWindow.getComposite(first))), EditorClosePurpose.UNAVAILABLE, moveFocus = true))
+
+    assertThat(manager.windows).containsExactly(secondaryWindow)
+    assertThat(secondaryWindow.fileList).containsExactly(second)
   }
 
   /**

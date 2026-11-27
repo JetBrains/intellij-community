@@ -50,6 +50,7 @@ import com.intellij.openapi.fileEditor.TextEditor
 import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx
 import com.intellij.openapi.fileEditor.impl.skeleton.rendering.EditorSkeletonFadeIn
 import com.intellij.openapi.fileEditor.impl.text.FileEditorDropHandler
+import com.intellij.openapi.fileEditor.workspace.EditorClosePurpose
 import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
 import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
 import com.intellij.openapi.fileEditor.workspace.EditorTabPlace
@@ -59,6 +60,7 @@ import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
 import com.intellij.openapi.fileEditor.workspace.compositeScopeFor
 import com.intellij.openapi.fileEditor.workspace.impl.EditorTabUiListener
 import com.intellij.openapi.fileEditor.workspace.impl.WorkspaceFileEditorManagerImpl
+import com.intellij.openapi.fileEditor.workspace.impl.fileEditorManager
 import com.intellij.openapi.fileEditor.workspace.impl.refreshTabPresentation
 import com.intellij.openapi.fileEditor.workspace.impl.setBaseTabTitle
 import com.intellij.openapi.keymap.Keymap
@@ -1080,9 +1082,7 @@ open class EditorsSplitters internal constructor(
     }
 
     for (window in windows) {
-      for (file in window.files().toList()) {
-        window.closeFile(file = file, disposeIfNeeded = false, transferFocus = false)
-      }
+      window.closeTabs(window.composites().toList(), EditorClosePurpose.PROGRAM, keepEmptyWindow = true, transferFocus = false)
     }
     // should be not required - later we should add here assert
     if (oldWindow != null) {
@@ -1263,18 +1263,9 @@ open class EditorsSplitters internal constructor(
   val isEmptyVisible: Boolean
     get() = windows().all { it.isEmptyVisible }
 
-  private fun findNextFile(file: VirtualFile): VirtualFile? {
-    for (window in windows) {
-      for (composite in window.composites()) {
-        // FIXME[khb]: per-project workaround, will be removed
-        //  It filters the tabs by the project of the manager that owns the tree.
-        //  The future form: `ProjectEditorTree.closeTabsOf(project, request)`, which gets the project from its caller.
-        if (composite.project == manager.project && composite.file != file) {
-          return composite.file
-        }
-      }
-    }
-    return null
+  /** The first composite of [project] here whose file is not in [excludedFiles]: the next file of a refill. */
+  private fun findNextComposite(project: Project, excludedFiles: Set<VirtualFile>): EditorComposite? {
+    return windows.asSequence().flatMap { it.composites() }.firstOrNull { it.project === project && it.file !in excludedFiles }
   }
 
   /**
@@ -1282,50 +1273,46 @@ open class EditorsSplitters internal constructor(
    */
   @ApiStatus.Obsolete
   fun closeFile(file: VirtualFile, moveFocus: Boolean) {
-    closeFileInWindows(file = file, windows = findWindows(file), moveFocus = moveFocus)
+    closeComposites(composites = getAllComposites(file), purpose = EditorClosePurpose.PROGRAM, moveFocus = moveFocus)
   }
 
-  internal fun closeFileEditor(file: VirtualFile, editor: FileEditor, moveFocus: Boolean) {
-    // we can't close individual tab in EditorComposite
-    val windows = windows.filter { window ->
-      window.composites().any { composite ->
-        composite.allEditorsWithProviders.any { it.fileEditor == editor }
-      }
-    }
-    closeFileInWindows(file = file, windows = windows, moveFocus = moveFocus)
-  }
-
-  internal fun closeFileInWindows(file: VirtualFile, windows: List<EditorWindow>, moveFocus: Boolean) {
+  /**
+   * Closes each tab of [composites] here. With `PROGRAM` an empty window gets the next file that is not in the set.
+   * The caller runs the pre-close check of [EditorClosePurpose.USER].
+   */
+  @RequiresEdt
+  internal fun closeComposites(composites: Collection<EditorComposite>, purpose: EditorClosePurpose, moveFocus: Boolean) {
+    val windows = windows.filter { window -> composites.any { window.findTabByComposite(it) != null } }
     if (windows.isEmpty()) {
       return
     }
 
+    val closingFiles = composites.mapTo(HashSet()) { it.file }
+    // the next composite of each project, before the close removes the tabs
+    val nextComposites = composites.map { it.project }.distinct().associateWith { findNextComposite(it, closingFiles) }
+    val windowPurpose = if (purpose == EditorClosePurpose.USER) EditorClosePurpose.PROGRAM else purpose
     var isAnyProjectOpen = false
-    val nextFile = findNextFile(file)
     for (window in windows) {
-      // FIXME[khb]: per-project workaround, will be removed
-      //  It closes only the tabs of the project of the manager that owns the tree.
-      //  The future form: `ProjectEditorTree.closeTabsOf(project, request)`, which gets the project from its caller.
-      val composite = window.getComposite(manager.project, file) ?: continue
-      val isProjectOpen = composite.project.isOpen
-      isAnyProjectOpen = isAnyProjectOpen || isProjectOpen
-      window.closeFile(
-        file = file,
-        composite = composite,
-        disposeIfNeeded = isSingletonFileEditor(composite.selectedEditor),
-      )
-      if (isProjectOpen &&
-          window.tabCount == 0 &&
-          !window.isDisposed &&
-          nextFile != null && !FileEditorManagerImpl.forbidSplitFor(nextFile)) {
-        manager.createCompositeAndModel(file = nextFile, window = window)?.let {
-          window.addComposite(
-            composite = it,
-            file = it.file,
+      for (composite in composites) {
+        if (window.isDisposed || window.findTabByComposite(composite) == null) {
+          continue
+        }
+        val isProjectOpen = composite.project.isOpen
+        isAnyProjectOpen = isAnyProjectOpen || isProjectOpen
+        val next = nextComposites[composite.project]?.takeIf {
+          purpose == EditorClosePurpose.PROGRAM && isProjectOpen && !FileEditorManagerImpl.forbidSplitFor(it.file)
+        }
+        // only a window that gets a refill stays empty for a moment
+        val keepEmptyWindow = next != null && !isSingletonFileEditor(composite.selectedEditor)
+        window.closeTabs(listOf(composite), windowPurpose, keepEmptyWindow = keepEmptyWindow, transferFocus = moveFocus)
+        if (next != null && window.tabCount == 0 && !window.isDisposed) {
+          composite.project.fileEditorManager.openBlocking(EditorOpenRequest(
+            file = next.file,
             activation = if (moveFocus) EditorTabActivation.FOCUS else EditorTabActivation.SELECT,
-            isNewEditor = true,
-            preview = if (it.isPreview) EditorTabPreview.PREVIEW else EditorTabPreview.SETTINGS,
-          )
+            place = window.tabPlace(),
+            preview = if (next.isPreview) EditorTabPreview.PREVIEW else EditorTabPreview.SETTINGS,
+            waitForAvailability = false,
+          ))
         }
       }
     }

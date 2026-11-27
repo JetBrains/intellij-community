@@ -681,14 +681,13 @@ class EditorWindow internal constructor(
                                        (uiSettings.presentationMode && !Registry.`is`("ide.editor.tabs.visible.in.presentation.mode"))
   }
 
+  /**
+   * Closes each tab of this window, except the tabs of [selectedFile] and the pinned tabs. No pre-close check runs.
+   * Use `closeTabs` with [EditorClosePurpose.PROGRAM].
+   */
+  @ApiStatus.Obsolete
   fun closeAllExcept(selectedFile: VirtualFile?) {
-    runBulkTabChange(owner) {
-      for (file in files().toList()) {
-        if (file != selectedFile && !isFilePinned(file)) {
-          closeFile(file)
-        }
-      }
-    }
+    closeTabs(composites().filter { it.file != selectedFile && !it.isPinned }.toList(), EditorClosePurpose.PROGRAM)
   }
 
   internal fun dispose() {

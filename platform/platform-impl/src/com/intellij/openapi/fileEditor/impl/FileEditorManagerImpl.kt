@@ -106,6 +106,7 @@ import com.intellij.openapi.fileEditor.workspace.impl.LoadedEditorState
 import com.intellij.openapi.fileEditor.workspace.impl.ProjectEditorTree
 import com.intellij.openapi.fileEditor.workspace.impl.SelectionHistory
 import com.intellij.openapi.fileEditor.workspace.impl.WorkspaceFileEditorManagerImpl
+import com.intellij.openapi.fileEditor.workspace.impl.closeTabsOf
 import com.intellij.openapi.fileEditor.workspace.impl.refreshTabPresentation
 import com.intellij.openapi.fileEditor.workspace.inputEventTabPlace
 import com.intellij.openapi.fileTypes.FileTypeEvent
@@ -581,7 +582,7 @@ open class FileEditorManagerImpl(
       override fun projectClosing(project: Project) {
         if (this@FileEditorManagerImpl.project === project) {
           // Dispose created editors. We do not use closeEditor method because it fires events and changes history.
-          closeAllFiles(repaint = false)
+          closeBlocking(EditorCloseRequest.All(EditorClosePurpose.PROJECT_CLOSED))
         }
       }
     })
@@ -694,7 +695,7 @@ open class FileEditorManagerImpl(
         for (editor in openedComposites) {
           for ((_, provider) in editor.allEditorsWithProviders) {
             if (provider == removedProvider) {
-              closeFile(file = editor.file, moveFocus = false, closeAllCopies = true)
+              closeBlocking(EditorCloseRequest.File(editor.file, EditorClosePurpose.PROGRAM, moveFocus = false))
               break
             }
           }
@@ -792,7 +793,7 @@ open class FileEditorManagerImpl(
 
           openFileSetModificationCount.increment()
           runBulkTabChangeInEdt(window.owner) {
-            window.owner.closeFileInWindows(file, listOf(window), moveFocus = false)
+            window.owner.closeComposites(listOf(composite), EditorClosePurpose.PROGRAM, moveFocus = false)
           }
         }
       }
@@ -994,7 +995,7 @@ open class FileEditorManagerImpl(
     }
 
   override fun closeFile(file: VirtualFile) {
-    closeFile(file = file, moveFocus = true, closeAllCopies = false)
+    closeBlocking(EditorCloseRequest.File(file, EditorClosePurpose.PROGRAM, moveFocus = true))
   }
 
   @ApiStatus.Internal
@@ -1015,40 +1016,26 @@ open class FileEditorManagerImpl(
   @RequiresEdt(generateAssertion = false /* IJPL-115548 */)
   fun closeFile(file: VirtualFile, moveFocus: Boolean, closeAllCopies: Boolean) {
     if (closeAllCopies) {
-      ClientId.withExplicitClientId(ClientId.localId).use {
-        openFileSetModificationCount.increment()
-        for (each in getAllSplitters()) {
-          runBulkTabChangeInEdt(each) { each.closeFile(file = file, moveFocus = moveFocus) }
+      // the local tabs and the copies of each client, also under a remote client
+      val closed = ClientId.withExplicitClientId(ClientId.localId).use {
+        closeBlocking(EditorCloseRequest.File(file, EditorClosePurpose.PROGRAM, moveFocus))
+      }
+      // a pre-close check that keeps the local tab keeps the copies of the clients too
+      if (closed) {
+        for (manager in allClientFileEditorManagers) {
+          manager.closeFile(file = file, closeAllCopies = true)
         }
       }
-      for (manager in allClientFileEditorManagers) {
-        manager.closeFile(file = file, closeAllCopies = true)
+    }
+    else if (ClientId.isCurrentlyUnderLocalId) {
+      val activeSplitters = getActiveSplitterSync()
+      runBulkTabChangeInEdt(activeSplitters) {
+        val composites = activeSplitters.getAllComposites(file).filter { it.project === project }
+        activeSplitters.closeComposites(composites, EditorClosePurpose.PROGRAM, moveFocus)
       }
     }
     else {
-      if (ClientId.isCurrentlyUnderLocalId) {
-        openFileSetModificationCount.increment()
-        val activeSplitters = getActiveSplitterSync()
-        runBulkTabChangeInEdt(activeSplitters) {
-          activeSplitters.closeFile(file = file, moveFocus = moveFocus)
-        }
-      }
-      else {
-        clientFileEditorManager?.closeFile(file = file, closeAllCopies = false)
-      }
-    }
-  }
-
-  private fun closeFileEditor(editor: FileEditor, moveFocus: Boolean = true) {
-    val file = editor.file ?: return
-    if (ClientId.isCurrentlyUnderLocalId) {
-      openFileSetModificationCount.increment()
-      for (each in getAllSplitters()) {
-        runBulkTabChange(each) { each.closeFileEditor(file = file, editor = editor, moveFocus = moveFocus) }
-      }
-    }
-    else {
-      clientFileEditorManager?.closeFile(file, false) // todo pass editor inside ?
+      clientFileEditorManager?.closeFile(file = file, closeAllCopies = false)
     }
   }
 
@@ -2407,8 +2394,18 @@ open class FileEditorManagerImpl(
         }
       }
       else if (FileEditor.getPropValid() == propertyName) {
-        if (e.newValue == false) {
-          closeFileEditor(e.source as FileEditor)
+        val editor = e.source as FileEditor
+        val file = editor.file
+        if (e.newValue == false && file != null) {
+          // one editor of a composite cannot close alone, so each composite that holds it closes
+          val request = if (ClientId.isCurrentlyUnderLocalId) {
+            val composites = openedComposites.filter { composite -> composite.allEditorsWithProviders.any { it.fileEditor == editor } }
+            EditorCloseRequest.Composites(composites.toList(), EditorClosePurpose.PROGRAM, moveFocus = true)
+          }
+          else {
+            EditorCloseRequest.File(file, EditorClosePurpose.PROGRAM, moveFocus = true)
+          }
+          closeBlocking(request)
         }
       }
     }
@@ -2576,29 +2573,12 @@ open class FileEditorManagerImpl(
 
   @RequiresEdt
   override fun closeAllFiles() {
-    closeAllFiles(repaint = true)
-  }
-
-  @RequiresEdt
-  internal fun closeAllFiles(repaint: Boolean) {
-    openFileSetModificationCount.increment()
-    val splitters = getActiveSplitterSync()
-    if (repaint) {
-      runBulkTabChangeInEdt(splitters, splitters::closeAllFiles)
-    }
-    else {
-      splitters.closeAllFiles(repaint = false)
-    }
+    closeBlocking(EditorCloseRequest.All(EditorClosePurpose.PROGRAM))
   }
 
   override fun closeOpenedEditors() {
-    for (window in getAllSplitters().flatMap(EditorsSplitters::windows)) {
-      for (file in window.files().toList()) {
-        window.closeFile(file)
-      }
-    }
+    closeBlocking(EditorCloseRequest.Composites(openedComposites.toList(), EditorClosePurpose.PROGRAM, moveFocus = true))
   }
-
   override fun getSiblings(file: VirtualFile): Collection<VirtualFile> = openedFiles
 
   fun queueUpdateFile(file: VirtualFile) {
@@ -2773,7 +2753,8 @@ open class FileEditorManagerImpl(
   @RequiresBlockingContext
   override fun closeBlocking(request: EditorCloseRequest): Boolean {
     if (!EDT.isCurrentThreadEdt()) {
-      return runBlockingCancellable { close(request) }
+      // A caller with no job and no indicator closes with no error. A job or an indicator keeps the close cancellable.
+      return runBlockingMaybeCancellable { close(request) }
     }
     return closeRequestInEdt(request)
   }
@@ -2781,15 +2762,16 @@ open class FileEditorManagerImpl(
   /** The common body of [close] and [closeBlocking]. `false`: a pre-close check kept a tab. */
   @RequiresEdt
   private fun closeRequestInEdt(request: EditorCloseRequest): Boolean {
-    if (!ClientId.isCurrentlyUnderLocalId && request !is EditorCloseRequest.All) {
-      // a remote client has no tab UI here
+    if (!ClientId.isCurrentlyUnderLocalId && request.purpose != EditorClosePurpose.PROJECT_CLOSED) {
+      // a remote client has no tab UI here, so its own manager closes its tabs
+      val clientManager = clientFileEditorManager ?: return true
       val files = when (request) {
         is EditorCloseRequest.File -> listOf(request.file)
         is EditorCloseRequest.Composites -> request.composites.mapTo(LinkedHashSet()) { it.file }
-        is EditorCloseRequest.All -> emptyList()
+        is EditorCloseRequest.All -> clientManager.getAllFiles().toList()
       }
       for (file in files) {
-        clientFileEditorManager?.closeFile(file = file, closeAllCopies = false)
+        clientManager.closeFile(file = file, closeAllCopies = false)
       }
       return true
     }
@@ -2800,11 +2782,6 @@ open class FileEditorManagerImpl(
     }
     else {
       editorTree.closeTabsOf(project, request)
-    }
-    if (closed && request is EditorCloseRequest.File) {
-      for (manager in allClientFileEditorManagers) {
-        manager.closeFile(file = request.file, closeAllCopies = true)
-      }
     }
     return closed
   }

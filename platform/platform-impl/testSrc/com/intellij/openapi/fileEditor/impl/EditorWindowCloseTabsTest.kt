@@ -142,6 +142,35 @@ internal class EditorWindowCloseTabsTest {
     assertThat(file.getUserData(FileEditorManagerKeys.CLOSING_TO_REOPEN)).isNull()
   }
 
+  @Test
+  @Suppress("DEPRECATION")
+  fun `closeAllExcept keeps the given file and the pinned tabs`(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+    val kept = openTab(LightVirtualFile("kept.txt"))
+    val pinned = openTab(LightVirtualFile("pinned.txt"))
+    openTab(LightVirtualFile("closed.txt"))
+    val window = requireNotNull(manager.currentWindow)
+    window.setFilePinned(pinned, true)
+    val checks = registerCheck { false }
+
+    window.closeAllExcept(kept.file)
+
+    assertThat(window.composites().toList()).containsExactlyInAnyOrder(kept, pinned)
+    assertThat(checks.count).isZero()
+  }
+
+  @Test
+  @Suppress("DEPRECATION")
+  fun `closeAllExcept with no file keeps only the pinned tabs`(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+    val pinned = openTab(LightVirtualFile("pinned.txt"))
+    openTab(LightVirtualFile("closed.txt"))
+    val window = requireNotNull(manager.currentWindow)
+    window.setFilePinned(pinned, true)
+
+    window.closeAllExcept(null)
+
+    assertThat(window.composites().toList()).containsExactly(pinned)
+  }
+
   private fun openTab(file: VirtualFile): EditorComposite {
     manager.openFile(file, true)
     return requireNotNull(manager.currentWindow?.getComposite(file))
