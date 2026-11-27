@@ -12,6 +12,7 @@ import com.intellij.openapi.wm.ex.ToolWindowEx
 import com.intellij.platform.eel.provider.LocalEelDescriptor
 import com.intellij.platform.project.projectId
 import com.intellij.platform.util.coroutines.childScope
+import com.intellij.terminal.frontend.TerminalToolWindowEditorTabPersistenceProvider
 import com.intellij.terminal.frontend.session.TerminalSessionsManager
 import com.intellij.terminal.frontend.session.persistentSessions.TerminalPersistentProcessConnector
 import com.intellij.terminal.frontend.session.persistentSessions.TerminalPersistentSessionsPolicy
@@ -34,6 +35,7 @@ import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.intellij.util.PathUtil
 import com.intellij.util.asDisposable
+import com.intellij.util.xmlb.XmlSerializer
 import com.jediterm.core.util.TermSize
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -318,6 +320,22 @@ internal class TerminalPersistentSessionStartTest {
         assertThat(pending.getPendingTerminalTab()?.persistentSessionId).isEqualTo(running.id.uid)
         toolWindow.contentManager.removeContent(pending, true)
       }
+    }
+
+    running.assertExited()
+    assertThat(managerApi().getSession(project.projectId(), running.id)).isNull()
+  }
+
+  @Test
+  fun `the close of a restored editor tab before its first show ends its persistent session and its process`() = runTest {
+    allowPersistentSessions(scope.asDisposable())
+    val running = startLoopback()
+    running.awaitReady()
+    running.detach()
+
+    // The platform gives the stored state of an editor tab that closes before the restore of its content.
+    withContext(Dispatchers.EDT) {
+      TerminalToolWindowEditorTabPersistenceProvider().releasePendingState(project, XmlSerializer.serialize(storedTab(running.id)))
     }
 
     running.assertExited()
