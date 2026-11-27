@@ -3,6 +3,8 @@
 
 package com.intellij.psi.impl
 
+import com.intellij.diagnostic.PluginException
+import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.lang.ASTNode
 import com.intellij.lang.FileASTNode
 import com.intellij.openapi.application.ApplicationManager
@@ -88,8 +90,25 @@ internal class RangeReparser(
     changedStartOffset: Int,
     changedEnd: Int,
   ): NodeReparse? {
-    val firstChanged = findChildOf(node, leafAtStart)
-    val lastChanged = findChildOf(node, leafAtEnd)
+    try {
+      return doReparseChildren(node, reparseable, findChildOf(node, leafAtStart), findChildOf(node, leafAtEnd), changedStartOffset, changedEnd)
+    }
+    catch (e: Throwable) {
+      rethrowControlFlowException(e)
+      // A failure of the type costs the range reparse of this change, not the commit. The node reparse of the same node runs next.
+      LOG.error(PluginException.createByClass("The range reparse of ${node.elementType} failed", e, reparseable.javaClass))
+      return null
+    }
+  }
+
+  private fun doReparseChildren(
+    node: ASTNode,
+    reparseable: IReparseableChildrenElementType,
+    firstChanged: ASTNode,
+    lastChanged: ASTNode,
+    changedStartOffset: Int,
+    changedEnd: Int,
+  ): NodeReparse? {
     // A range reparse of a container below can find a deep tree and mark the file. Then the node reparse replaces a whole node.
     if (BlockSupport.isTooDeep(file)) {
       return null
