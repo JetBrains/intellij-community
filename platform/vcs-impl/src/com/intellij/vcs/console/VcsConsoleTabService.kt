@@ -7,11 +7,15 @@ import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.application.UiWithModelAccess
 import com.intellij.openapi.components.service
+import com.intellij.openapi.editor.impl.awaitEditorClassesPreparation
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.SimpleToolWindowPanel
+import com.intellij.openapi.util.Key
 import com.intellij.openapi.vcs.VcsBundle
 import com.intellij.openapi.vcs.VcsConsoleLine
 import com.intellij.openapi.vcs.changes.ui.ChangesViewContentManager
+import com.intellij.platform.vcs.impl.shared.ui.ToolWindowLazyContent
+import com.intellij.ui.content.Content
 import com.intellij.ui.content.impl.ContentImpl
 import com.intellij.util.cancelOnDispose
 import com.intellij.util.concurrency.annotations.RequiresEdt
@@ -21,7 +25,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.CalledInAny
@@ -89,6 +92,8 @@ class MockVcsConsoleTabService : VcsConsoleTabService {
  */
 private const val MAX_PENDING_LINES = 1000
 
+private val CONSOLE_VIEW: Key<VcsConsoleView> = Key.create("VcsConsoleTabService.consoleView")
+
 internal class VcsConsoleTabServiceImpl(
   private val project: Project,
   private val cs: CoroutineScope,
@@ -104,6 +109,10 @@ internal class VcsConsoleTabServiceImpl(
   init {
     cs.launch(Dispatchers.UiWithModelAccess) {
       showConsoleSignal.collect {
+        if (it.focusLatest) {
+          // show request creates the console editor, signal that comes during this wait changes nothing.
+          awaitEditorClassesPreparation()
+        }
         showConsoleTab(it.focusLatest)
       }
     }
@@ -147,13 +156,14 @@ internal class VcsConsoleTabServiceImpl(
   private fun showConsoleTab(selectContent: Boolean) {
     if (project.isDisposed || !isRealProject(project)) return
 
-    val contentTab = ChangesViewContentManager.getInstance(project).findContent(ChangesViewContentManager.CONSOLE)
-    if (contentTab == null) {
-      createConsoleContentTab()
-    }
+    val contentManager = ChangesViewContentManager.getInstance(project)
+    val contentTab = contentManager.findContent(ChangesViewContentManager.CONSOLE) ?: createConsoleContentTab()
 
     if (selectContent) {
-      ChangesViewContentManager.getInstance(project).selectContent(ChangesViewContentManager.CONSOLE)
+      // The console ignores a scroll request until it has an editor.
+      ToolWindowLazyContent.initLazyContent(contentTab)
+      contentTab.getUserData(CONSOLE_VIEW)?.requestScrollingToEnd()
+      contentManager.selectContent(ChangesViewContentManager.CONSOLE)
       ChangesViewContentManager.getToolWindowFor(project, ChangesViewContentManager.CONSOLE)?.activate(null)
     }
   }
@@ -164,26 +174,30 @@ internal class VcsConsoleTabServiceImpl(
   }
 
   @RequiresEdt
-  private fun createConsoleContentTab() {
+  private fun createConsoleContentTab(): Content {
     val consoleView = getOrCreateConsoleView()
 
     val panel = SimpleToolWindowPanel(false, true)
-    panel.setContent(consoleView.component)
-
-    val actionGroup = DefaultActionGroup(*consoleView.createConsoleActions())
-    val toolbar = ActionManager.getInstance().createActionToolbar("VcsManager", actionGroup, false)
-    toolbar.targetComponent = consoleView.component
-    panel.toolbar = toolbar.component
-
     val contentTab = ContentImpl(panel, VcsBundle.message("vcs.console.toolwindow.display.name"), true)
-    contentTab.setPreferredFocusedComponent { consoleView.preferredFocusableComponent }
+    ToolWindowLazyContent.setContentSupplier(contentTab) { content ->
+      // .component triggers creation
+      val component = consoleView.component
+      panel.setContent(component)
+      val actionGroup = DefaultActionGroup(*consoleView.createConsoleActions())
+      val toolbar = ActionManager.getInstance().createActionToolbar("VcsManager", actionGroup, false)
+      toolbar.targetComponent = component
+      panel.toolbar = toolbar.component
+      content.setPreferredFocusedComponent { consoleView.preferredFocusableComponent }
+    }
 
     contentTab.tabName = ChangesViewContentManager.CONSOLE //NON-NLS
     contentTab.putUserData(ChangesViewContentManager.ORDER_WEIGHT_KEY,
                            ChangesViewContentManager.TabOrderWeight.CONSOLE.weight)
     contentTab.setDisposer(consoleView)
+    contentTab.putUserData(CONSOLE_VIEW, consoleView)
 
     ChangesViewContentManager.getInstance(project).addContent(contentTab)
+    return contentTab
   }
 
   @OptIn(ExperimentalCoroutinesApi::class)
@@ -196,12 +210,6 @@ internal class VcsConsoleTabServiceImpl(
     cs.launch(Dispatchers.UiWithModelAccess + CoroutineName("VCS console printer")) {
       pendingMessages.collect {
         it.print(view)
-      }
-    }.cancelOnDispose(view)
-
-    cs.launch(Dispatchers.UiWithModelAccess + CoroutineName("VCS console scroller")) {
-      showConsoleSignal.filter { it.focusLatest }.collect {
-        view.requestScrollingToEnd()
       }
     }.cancelOnDispose(view)
 
