@@ -60,6 +60,7 @@ internal object GhosttySnapshot {
    * The terminal has no callbacks, and the library defaults for each option that the snapshot does not carry.
    *
    * @throws IllegalArgumentException if the library rejects [snapshot].
+   * @throws IllegalStateException if the library fails the decode for another reason, for example out of memory.
    * @throws RuntimeException if a native call fails.
    */
   fun decode(snapshot: ByteArray): MemorySegment {
@@ -86,7 +87,8 @@ internal object GhosttySnapshot {
           rethrowControlFlowException(t)
           throw RuntimeException("ghostty_snapshot_decoder_decode failed", t)
         }
-        require(decoded == GhosttyResult.SUCCESS) { "ghostty_snapshot_decoder_decode returned $decoded" }
+        require(decoded != GhosttyResult.INVALID_VALUE) { "ghostty_snapshot_decoder_decode rejected the snapshot" }
+        check(decoded == GhosttyResult.SUCCESS) { "ghostty_snapshot_decoder_decode returned $decoded" }
         return outTerminal.get(C_PTR, 0L)
       }
       finally {
