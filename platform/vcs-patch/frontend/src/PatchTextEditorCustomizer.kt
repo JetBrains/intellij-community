@@ -13,6 +13,7 @@ import kotlinx.coroutines.launch
 
 /**
  * Hides the caret row background in the editor of a patch file, and paints the hunks as rounded blocks with [PatchHunkBackground].
+ * Shows the counts of each collapsed hunk and section with [PatchFoldSummaryInlays].
  *
  * The background of the caret row hides the background of an added or a removed hunk line.
  */
@@ -24,6 +25,7 @@ internal class PatchTextEditorCustomizer : TextEditorCustomizer {
       editor.settings.isCaretRowShown = false
       if (editor is EditorEx) {
         PatchHunkBackground.install(editor)
+        PatchFoldSummaryInlays.install(editor, coroutineScope)
       }
     }
   }

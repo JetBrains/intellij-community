@@ -29,6 +29,7 @@
     <lang.syntaxHighlighterFactory language="Patch" implementationClass="com.intellij.platform.vcs.patch.shared.highlighting.syntax.PatchSyntaxHighlighterFactory"/>
     <colorSettingsPage implementation="com.intellij.platform.vcs.patch.shared.highlighting.PatchColorSettingsPage"/>
     <editorHighlighterProvider filetype="PATCH" implementationClass="com.intellij.platform.vcs.patch.shared.highlighting.editor.PatchEditorHighlighterProvider"/>
+    <lang.foldingBuilder language="Patch" implementationClass="com.intellij.platform.vcs.patch.shared.editor.PatchFoldingBuilder"/>
     <gotoDeclarationHandler implementation="com.intellij.platform.vcs.patch.shared.navigation.PatchHunkLineNavigationHandler"/>
   </extensions>
 </idea-plugin>

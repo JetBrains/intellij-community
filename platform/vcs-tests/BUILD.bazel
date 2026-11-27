@@ -187,6 +187,7 @@ jvm_library(
         "//platform/vcs-log/impl:vcs-log-impl-tests_test_lib",
         "//platform/vcs-patch/lang:vcs-patch-lang-tests_test_lib",
         "//platform/vcs-patch/backend:vcs-patch-backend-tests_test_lib",
+        "//platform/vcs-patch/frontend:vcs-patch-frontend-tests_test_lib",
         "//platform/vcs-patch/shared:vcs-patch-shared-tests_test_lib",
         "//platform/vcs-tests:vcs-tests_test_lib",
         "//plugins/tasks/tests/vcs:vcs_test_lib",

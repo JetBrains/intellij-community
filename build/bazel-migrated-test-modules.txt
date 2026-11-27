@@ -46,6 +46,7 @@ intellij.platform.tests.wsl
 intellij.platform.vcs.impl.shared.tests
 intellij.platform.vcs.impl.tests
 intellij.platform.vcs.patch.backend.tests
+intellij.platform.vcs.patch.frontend.tests
 intellij.platform.vcs.patch.lang.tests
 intellij.platform.vcs.patch.shared.tests
 intellij.platform.vcs.tests
