@@ -268,8 +268,8 @@ public final class JavaDifferentiateStrategy extends JvmDifferentiateStrategyImp
       context.affectUsage(new ClassNewUsage(changedClass.getReferenceID()));
     }
 
-    if (!changedClass.isAnonymous() && !changedClass.isPrivate() && classDiff.flagsChanged() && changedClass.isInnerClass()) {
-      debug(context, "Some modifiers (access flags) were changed for non-private inner class, adding class usage to affected usages");
+    if (!changedClass.isAnonymous() && !changedClass.isLocal() && classDiff.flagsChanged() && changedClass.isInnerClass()) {
+      debug(context, "Some modifiers (access flags) were changed for non-anonymous and non-local inner class, adding class usage to affected usages");
       context.affectUsage(new ClassUsage(changedClass.getReferenceID()));
     }
 

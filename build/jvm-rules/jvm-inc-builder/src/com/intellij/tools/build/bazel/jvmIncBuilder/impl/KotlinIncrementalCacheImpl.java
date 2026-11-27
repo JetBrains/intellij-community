@@ -58,8 +58,8 @@ public final class KotlinIncrementalCacheImpl implements IncrementalCache {
         if (clsMeta instanceof KotlinClassMetadata.FileFacade) {
           result.add(clsNode.getName());
         }
-        else if (clsMeta instanceof KotlinClassMetadata.MultiFileClassPart multiPart) {
-          result.add(multiPart.getFacadeClassName().replace('.', '/'));
+        else if (clsMeta instanceof KotlinClassMetadata.MultiFileClassPart) {
+          result.add(clsNode.getName());
         }
       }
     }

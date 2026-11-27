@@ -1,0 +1,18 @@
+================ Step #1 =================
+Cleaning output files:
+  ppp/A$P.class
+  ppp/A.class
+End of files
+Compiling files:
+  java/classModifiers/incPrivateNestedClassAccess/a/ppp/A.java
+End of files
+Cleaning output files:
+  ppp/B.class
+  ppp/C.class
+End of files
+Compiling files:
+  java/classModifiers/incPrivateNestedClassAccess/a/ppp/B.java
+  java/classModifiers/incPrivateNestedClassAccess/a/ppp/C.java
+End of files
+------------------------------------------
+Exit code: OK

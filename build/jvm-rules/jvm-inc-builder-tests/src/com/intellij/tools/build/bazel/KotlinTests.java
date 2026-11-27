@@ -1246,6 +1246,11 @@ public class KotlinTests extends BazelIncBuildTest {
   }
 
   @Test
+  public void testMultifileClassFileRemoved() throws Exception {
+    performTest("kotlin/withJava/other/multifileClassFileRemoved").assertSuccessful();
+  }
+
+  @Test
   public void testMultifileClassInlineFunction() throws Exception {
     performTest("kotlin/withJava/other/multifileClassInlineFunction").assertSuccessful();
   }

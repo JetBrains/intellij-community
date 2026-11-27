@@ -20,6 +20,8 @@ import org.jetbrains.jps.dependency.impl.PathSourceMapper;
 import org.jetbrains.jps.dependency.java.JVMClassNode;
 import org.jetbrains.jps.dependency.java.KotlinMeta;
 import org.jetbrains.jps.util.Iterators;
+import org.jetbrains.org.objectweb.asm.ClassReader;
+import org.jetbrains.org.objectweb.asm.util.TraceClassVisitor;
 import org.junit.AfterClass;
 import org.junit.BeforeClass;
 import org.junit.ComparisonFailure;
@@ -44,14 +46,19 @@ import java.nio.file.attribute.FileTime;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
+import java.util.HexFormat;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import java.util.zip.ZipInputStream;
@@ -236,10 +243,88 @@ public abstract class BazelIncBuildTest {
       throw new ComparisonFailure(collectDiagnostics(testOutputDir), expectedBuildLog, actualBuildLog);
     }
     if (result.isSuccessful()) {
-      // todo: rebuild from scratch and compare graphs
+      checkOutputIsSameAfterRebuild(bazelTarget, testOutputDir);
     }
 
     return result;
+  }
+
+  /**
+   * Rebuilds the test project from scratch and compares its output with the output of the incremental build.
+   * The output is the class files and the Kotlin module entries of each jar in the test output directory, the ABI jars included.
+   * The incremental build of a set of sources must give the same output as a rebuild of these sources from scratch.
+   */
+  private void checkOutputIsSameAfterRebuild(String bazelTarget, Path testOutputDir) throws Exception {
+    Map<String, byte[]> incrementalOutput = readOutput(testOutputDir);
+    String diagnostics = collectDiagnostics(testOutputDir); // the deletion removes the diagnostic data of the incremental builds
+
+    Utils.deleteRecursively(testOutputDir); // the builder finds no output and no build state, so it builds from scratch
+    assertFalse("The deletion of " + testOutputDir + " is not complete", Files.exists(testOutputDir));
+    ExecutionResult rebuildResult = runBazelBuild(bazelTarget);
+    assertTrue("The rebuild from scratch failed.\n" + rebuildResult.getOutput() + "\n" + diagnostics, rebuildResult.isSuccessful());
+
+    Map<String, byte[]> output = readOutput(testOutputDir);
+    String expected = describeOutput(output, incrementalOutput);
+    String actual = describeOutput(incrementalOutput, output);
+    if (!expected.equals(actual)) {
+      String message = "The output of the incremental build differs from the output of the rebuild from scratch.\n" +
+                       "The test output directory now holds the output of the rebuild.\n";
+      throw new ComparisonFailure(message + diagnostics, expected, actual);
+    }
+  }
+
+  /**
+   * @return the content of the class files and of the Kotlin module entries in the jars of a test output directory.
+   * The name of an entry has the form "a.jar!/p/A.class": the name of the jar, then the path of the entry in the jar.
+   */
+  private static Map<String, byte[]> readOutput(Path testOutputDir) throws IOException {
+    List<Path> jars;
+    try (Stream<Path> files = Files.list(testOutputDir)) {
+      jars = files.filter(path -> matches(path, ".jar")).toList();
+    }
+    Map<String, byte[]> output = new TreeMap<>();
+    for (Path jar : jars) {
+      try (ZipFile zip = new ZipFile(jar.toFile())) {
+        for (ZipElement element : ZipElement.fromZipFile(zip)) {
+          String path = element.getEntry().getName();
+          if (path.endsWith(".class") || path.startsWith("META-INF/") && path.endsWith(DataPaths.KOTLIN_MODULE_EXTENSION)) {
+            output.put(getFileName(jar) + "!/" + path, element.getContent());
+          }
+        }
+      }
+    }
+    return output;
+  }
+
+  /**
+   * @return the names of the given entries, each with the digest of its content.
+   * The text form of an entry follows its name, if {@code otherOutput} has different content for this name.
+   * So the comparison of two such descriptions shows how the entries differ.
+   */
+  private static String describeOutput(Map<String, byte[]> output, Map<String, byte[]> otherOutput) {
+    StringWriter description = new StringWriter();
+    PrintWriter out = new PrintWriter(description);
+    for (Map.Entry<String, byte[]> entry : output.entrySet()) {
+      byte[] content = entry.getValue();
+      out.append(entry.getKey()).append(' ').append(Long.toHexString(Utils.digestContent(List.of(content)))).append('\n');
+      byte[] otherContent = otherOutput.get(entry.getKey());
+      if (otherContent != null && !Arrays.equals(content, otherContent)) {
+        if (entry.getKey().endsWith(".class")) {
+          new ClassReader(content).accept(new TraceClassVisitor(out), 0);
+        }
+        else {
+          // a Kotlin module entry: the package parts, and then the bytes, because the same parts can have two encodings
+          for (Map.Entry<String, KmPackageParts> parts : KotlinModuleMetadata.read(content).getKmModule().getPackageParts().entrySet()) {
+            out.append("  package ").append(parts.getKey())
+              .append(": file facades ").append(String.valueOf(parts.getValue().getFileFacades()))
+              .append(", multifile class parts ").append(String.valueOf(parts.getValue().getMultiFileClassParts())).append('\n');
+          }
+          out.append("  ").append(HexFormat.of().formatHex(content)).append('\n');
+        }
+      }
+    }
+    out.flush();
+    return description.toString();
   }
 
   protected static @NotNull Path getTestOutputDir(String testDataPath) {
@@ -322,6 +407,7 @@ public abstract class BazelIncBuildTest {
     // 3. ConfigurationState with sources with empty digest (=> classes in the graph corresponding to these sources) form dirty scope
     //  4. if sources contain 1 or more kotlin files (= for Kotlin tests), kotlin_module must exist in the output
     //  5. kotlin_module must contain all facade classes from the output without facade classes from dirty scope
+    //  6. kotlin_module must contain all multifile class parts from the output, each with its facade class, without the parts from dirty scope
     for (BuildOutput output : BuildOutput.scanOutputs(testOutputDir)) {
       try (DependencyGraph graph = output.graph) {
         NodeSourceSnapshot srcSnapshot = output.configState.getSources();
@@ -337,6 +423,10 @@ public abstract class BazelIncBuildTest {
         Set<String> kotlinModuleFacadeClassNames = new HashSet<>();
         Set<String> graphFacadeClassNames = new HashSet<>();
         Set<String> graphDirtyFacadeClassNames = new HashSet<>();
+        // multifile class part name -> multifile class facade name
+        Map<String, String> kotlinModuleMultifileParts = new TreeMap<>();
+        Map<String, String> graphMultifileParts = new TreeMap<>();
+        Set<String> graphDirtyMultifilePartNames = new HashSet<>();
 
         for (NodeSource src : graph.getSources()) {
           boolean isSourceDirty = dirtySources.contains(src);
@@ -354,6 +444,10 @@ public abstract class BazelIncBuildTest {
                 }
                 else if (classMeta instanceof KotlinClassMetadata.MultiFileClassPart multiPart) {
                   facadeClassName = multiPart.getFacadeClassName().replace('.', '/');
+                  graphMultifileParts.put(clsNode.getName(), facadeClassName);
+                  if (isSourceDirty) {
+                    graphDirtyMultifilePartNames.add(clsNode.getName());
+                  }
                 }
                 if (facadeClassName != null) {
                   graphFacadeClassNames.add(facadeClassName);
@@ -378,6 +472,7 @@ public abstract class BazelIncBuildTest {
               for (KmPackageParts parts : module.getPackageParts().values()) {
                 kotlinModuleFacadeClassNames.addAll(parts.getFileFacades());
                 kotlinModuleFacadeClassNames.addAll(parts.getMultiFileClassParts().values());
+                kotlinModuleMultifileParts.putAll(parts.getMultiFileClassParts());
               }
             }
           }
@@ -394,6 +489,7 @@ public abstract class BazelIncBuildTest {
           assertEquals(allGraphClasses, allOutputClasses);
           if (hasKotlinBytecode) {
             assertEquals("Set of registered Kotlin facade classes in the dependency graph must be the same as in '.kotlin_module' output file", graphFacadeClassNames, kotlinModuleFacadeClassNames);
+            assertEquals("Multifile class parts in the dependency graph must be the same as in '.kotlin_module' output file", graphMultifileParts, kotlinModuleMultifileParts);
           }
         }
         else {
@@ -416,6 +512,15 @@ public abstract class BazelIncBuildTest {
               }
               else {
                 assertTrue("Facade classes from up-to-date sources must be in '.kotlin_module' file: " + graphClassName, kotlinModuleFacadeClassNames.contains(graphClassName));
+              }
+            }
+            assertTrue("All multifile class parts from the '.kotlin_module' file must be registered in the dependency graph", graphMultifileParts.entrySet().containsAll(kotlinModuleMultifileParts.entrySet()));
+            for (Map.Entry<String, String> graphPart : graphMultifileParts.entrySet()) {
+              if (graphDirtyMultifilePartNames.contains(graphPart.getKey())) {
+                assertFalse("Multifile class parts from modified or deleted sources must not be in '.kotlin_module' file: " + graphPart.getKey(), kotlinModuleMultifileParts.containsKey(graphPart.getKey()));
+              }
+              else {
+                assertEquals("Multifile class parts from up-to-date sources must be in '.kotlin_module' file: " + graphPart.getKey(), graphPart.getValue(), kotlinModuleMultifileParts.get(graphPart.getKey()));
               }
             }
           }

@@ -1926,6 +1926,11 @@ public class JavaTests extends BazelIncBuildTest {
   }
 
   @Test
+  public void testIncPrivateNestedClassAccess() throws Exception {
+    performTest("java/classModifiers/incPrivateNestedClassAccess").assertSuccessful();
+  }
+
+  @Test
   public void testReorderTypeParameters() throws Exception {
     performTest("java/generics/reorderTypeParameters").assertFailure();
   }

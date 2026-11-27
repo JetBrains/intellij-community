@@ -7,10 +7,12 @@ Compiling files:
   java/classModifiers/decNestedClassAccessScopes/a/ppp/Outer.java
 End of files
 Cleaning output files:
+  ppp/SamePkgUse.class
   ppp/Sub.class
   qqq/Use.class
 End of files
 Compiling files:
+  java/classModifiers/decNestedClassAccessScopes/a/ppp/SamePkgUse.java
   java/classModifiers/decNestedClassAccessScopes/a/ppp/Sub.java
   java/classModifiers/decNestedClassAccessScopes/a/qqq/Use.java
 End of files

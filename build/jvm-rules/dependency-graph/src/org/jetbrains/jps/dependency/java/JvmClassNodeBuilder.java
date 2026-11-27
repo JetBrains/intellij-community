@@ -57,6 +57,7 @@ public final class JvmClassNodeBuilder extends ClassVisitor implements NodeBuild
   private static final Iterable<JvmDifferentiateStrategy> ourDifferentiateStrategies = Iterators.collect(ServiceLoader.load(JvmDifferentiateStrategy.class), new ArrayList<>());
 
   public static final String LAMBDA_FACTORY_CLASS = "java/lang/invoke/LambdaMetafactory";
+  private static final String MH_LOOKUP_CLASS_NAME = "java/lang/invoke/MethodHandles$Lookup";
   private static final String KOTLIN_LAMBDA_USAGE_CLASS_MARKER = "$sam$";
   private static final int ASM_API_VERSION = Opcodes.API_VERSION;
 
@@ -438,6 +439,7 @@ public final class JvmClassNodeBuilder extends ClassVisitor implements NodeBuild
 
   private final Ref<String> myClassNameHolder = Ref.create();
   private final Ref<String> myOuterClassName = Ref.create();
+  private final Map<String, String> myMemberClassOwners = new HashMap<>(); // InnerClasses attribute: a member class -> the class that declares it
   private final Ref<Boolean> myLocalClassFlag = Ref.create(false);
   private final Ref<Boolean> myAnonymousClassFlag = Ref.create(false);
   private final Ref<Boolean> mySealedClassFlag = Ref.create(false);
@@ -554,6 +556,17 @@ public final class JvmClassNodeBuilder extends ClassVisitor implements NodeBuild
           addUsage(usage);
         }
       }
+      // a reference to a member class of another source; a class of the same nest always comes from the same source
+      Set<String> ownNest = new HashSet<>(); // this class and its enclosing classes
+      String enclosing = myName;
+      while (enclosing != null && ownNest.add(enclosing)) {
+        enclosing = enclosing.equals(myName)? myOuterClassName.get() : myMemberClassOwners.get(enclosing);
+      }
+      for (String memberClass : myMemberClassOwners.keySet()) {
+        if (!MH_LOOKUP_CLASS_NAME.equals(memberClass) && !isDeclaredIn(memberClass, ownNest)) {
+          addUsage(new ClassUsage(memberClass));
+        }
+      }
     }
 
     if (flags.isRecord()) {
@@ -572,6 +585,19 @@ public final class JvmClassNodeBuilder extends ClassVisitor implements NodeBuild
     return new JvmClass(
       flags, mySignature, myName, myFileName, mySuperClass, myOuterClassName.get(), myInterfaces, fields, methods, myAnnotations, myTypeAnnotations, myTargets, myRetentionPolicy, usages, myMetadata
     );
+  }
+
+  /**
+   * @return true, if the given class or a class that encloses it is in the given set. The enclosing classes come from the InnerClasses attribute only.
+   */
+  private boolean isDeclaredIn(String cls, Set<String> classes) {
+    for (int i = 0; cls != null && i <= myMemberClassOwners.size(); i++) { // the bound stops a cycle in a malformed attribute
+      if (classes.contains(cls)) {
+        return true;
+      }
+      cls = myMemberClassOwners.get(cls);
+    }
+    return false;
   }
 
   /**
@@ -1033,15 +1059,20 @@ public final class JvmClassNodeBuilder extends ClassVisitor implements NodeBuild
 
   @Override
   public void visitInnerClass(String name, String outerName, String innerName, int access) {
-    if (name != null && name.equals(myClassNameHolder.get())) {
-      // set outer class name only if we are parsing the real inner class and
-      // not the reference to inner class inside some top-level class
-      myAccess |= access; // information about some access flags for the inner class is missing from the mask passed to 'visit' method
-      if (outerName != null) {
-        myOuterClassName.set(outerName);
+    if (name != null) {
+      if (name.equals(myClassNameHolder.get())) {
+        // set outer class name only if we are parsing the real inner class and
+        // not the reference to inner class inside some top-level class
+        myAccess |= access; // information about some access flags for the inner class is missing from the mask passed to 'visit' method
+        if (outerName != null) {
+          myOuterClassName.set(outerName);
+        }
+        if (innerName == null) {
+          myAnonymousClassFlag.set(true);
+        }
       }
-      if (innerName == null) {
-        myAnonymousClassFlag.set(true);
+      if (outerName != null /*not local and not anonymous*/) {
+        myMemberClassOwners.put(name, outerName); // getResult() creates the usages, when all entries are known
       }
     }
   }

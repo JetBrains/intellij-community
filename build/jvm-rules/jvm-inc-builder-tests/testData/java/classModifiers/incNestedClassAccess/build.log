@@ -6,5 +6,11 @@ End of files
 Compiling files:
   java/classModifiers/incNestedClassAccess/a/ppp/Outer.java
 End of files
+Cleaning output files:
+  ppp/Use.class
+End of files
+Compiling files:
+  java/classModifiers/incNestedClassAccess/a/ppp/Use.java
+End of files
 ------------------------------------------
 Exit code: OK

@@ -54,12 +54,15 @@ import org.jetbrains.kotlin.metadata.deserialization.MetadataVersion;
 import org.jetbrains.kotlin.progress.CompilationCanceledException;
 import org.jetbrains.kotlin.progress.CompilationCanceledStatus;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.lang.ref.Reference;
 import java.lang.ref.WeakReference;
+import java.nio.ByteBuffer;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -241,7 +244,7 @@ public class KotlinCompilerRunner implements CompilerRunner {
     if (_parts.isEmpty()) {
       return moduleEntryContent;
     }
-    Set<String> obsoleteFacades = _parts instanceof Set? (Set<String>) _parts : collect(_parts, new HashSet<>());
+    Set<String> obsoletePackageParts = _parts instanceof Set? (Set<String>) _parts : collect(_parts, new HashSet<>());
     KotlinModuleMetadata moduleMeta = KotlinModuleMetadata.read(moduleEntryContent);
     Map<String, KmPackageParts> packageParts = moduleMeta.getKmModule().getPackageParts(); // mutable
     boolean changed = false;
@@ -250,10 +253,10 @@ public class KotlinCompilerRunner implements CompilerRunner {
       List<String> facades = parts.getFileFacades(); // mutable
       Map<String, String> multiFileParts = parts.getMultiFileClassParts(); // mutable
 
-      changed |= facades.removeAll(obsoleteFacades);
+      changed |= facades.removeAll(obsoletePackageParts);
       for (Iterator<Map.Entry<String, String>> it = multiFileParts.entrySet().iterator(); it.hasNext(); ) {
         Map.Entry<String, String> entry = it.next();
-        if (obsoleteFacades.contains(entry.getValue())) {
+        if (obsoletePackageParts.contains(entry.getKey())) {
           it.remove();
           changed = true;
         }
@@ -264,7 +267,37 @@ public class KotlinCompilerRunner implements CompilerRunner {
         changed = true;
       }
     }
-    return changed? moduleMeta.write() : moduleEntryContent;
+    return changed? replaceWrittenFields(moduleEntryContent, moduleMeta.write()) : moduleEntryContent;
+  }
+
+  /**
+   * {@link KotlinModuleMetadata#write()} writes only the package parts of a module entry, and its own flags into the header.
+   * The header and the other fields must stay as the Kotlin compiler wrote them.
+   *
+   * @param writtenContent the changed module entry, as {@link KotlinModuleMetadata#write()} gives it
+   * @return the old module entry, in which the bytes that {@link KotlinModuleMetadata#write()} writes come from {@code writtenContent}
+   */
+  private static byte[] replaceWrittenFields(byte[] moduleEntryContent, byte[] writtenContent) {
+    // KotlinModuleMetadata writes the first fields of the old module entry, and the Kotlin compiler wrote the other fields after them
+    byte[] writtenOldContent = KotlinModuleMetadata.read(moduleEntryContent).write();
+    int headerLength = getHeaderLength(moduleEntryContent);
+    int writtenHeaderLength = getHeaderLength(writtenOldContent);
+    int otherFieldsOffset = headerLength + writtenOldContent.length - writtenHeaderLength;
+    if (otherFieldsOffset > moduleEntryContent.length ||
+        !Arrays.equals(moduleEntryContent, headerLength, otherFieldsOffset, writtenOldContent, writtenHeaderLength, writtenOldContent.length)) {
+      return writtenContent; // the old module entry has another form, so the place of its other fields is not known
+    }
+    ByteArrayOutputStream result = new ByteArrayOutputStream(moduleEntryContent.length);
+    result.write(moduleEntryContent, 0, headerLength);
+    result.write(writtenContent, writtenHeaderLength, writtenContent.length - writtenHeaderLength);
+    result.write(moduleEntryContent, otherFieldsOffset, moduleEntryContent.length - otherFieldsOffset);
+    return result.toByteArray();
+  }
+
+  private static int getHeaderLength(byte[] moduleEntryContent) {
+    // The header: the count of the version numbers, the version numbers, the flags.
+    // KotlinModuleMetadata.write() fails for a version that has no flags.
+    return Integer.BYTES * (ByteBuffer.wrap(moduleEntryContent).getInt() + 2);
   }
 
   private record GeneratedClass(String jvmClassName, File source) {
