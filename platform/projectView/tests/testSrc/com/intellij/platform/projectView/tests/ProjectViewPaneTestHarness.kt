@@ -176,6 +176,9 @@ internal class ProjectViewPaneTester internal constructor(
   /** Asks the tree model to load the children of [node], as the children preloader does. Does not wait for the children. */
   fun preloadChildren(node: Node): Unit = model.treeModel.loadChildren(node.treePath)
 
+  /** Sends the request that the Swing pane sends when the user expands [node]. Does not wait for the children. */
+  fun expandNode(node: Node): Unit = model.requestLoadChildren(node.id)
+
   /** Returns the number of the load requests that the frontend sent for the children of [node]. */
   fun loadChildrenRequestCount(node: Node): Int = loadChildrenRequestCounts[node.id] ?: 0
 
