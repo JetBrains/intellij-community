@@ -130,7 +130,7 @@ private fun createRunActionToolbar(): ActionToolbar {
   }
   val toolbar = object : ActionToolbarImpl(ActionPlaces.NEW_UI_RUN_TOOLBAR, group, true) {
     // the actions of the toolbar work with the current run configuration of the frame, not with the active project
-    override fun getDataContext(): DataContext = FrameRunConfigurations.withCurrentProject(super.getDataContext())
+    override fun getDataContext(): DataContext = FrameRunConfigurations.withCurrentRunProject(super.getDataContext())
   }
   toolbar.targetComponent = null
   toolbar.isReservePlaceAutoPopupIcon = false
@@ -195,7 +195,7 @@ internal class RedesignedRunToolbarWrapper : WindowHeaderPlaceholder() {
 
   private fun isSomeRunningNow(e: AnActionEvent): Boolean {
     // the event has the active project of the frame, see the data context of the toolbar in createRunActionToolbar
-    val project = FrameRunConfigurations.currentProjectOf(e.project ?: return false)
+    val project = FrameRunConfigurations.currentRunProjectOf(e.project ?: return false)
     val selectedConfiguration: RunnerAndConfigurationSettings? = RunManager.getInstanceIfCreated(project)?.selectedConfiguration
 
     (selectedConfiguration?.configuration as? CompoundRunConfiguration)?.let {

@@ -51,7 +51,7 @@ public final class EditRunConfigAndRunCurrentFileExecutorAction extends RunCurre
     if (RunDialog.editConfiguration(project, runConfig, dialogTitle, myExecutor)) {
       // a temporary configuration becomes the selected configuration of its project
       RunManager.getInstance(project).setTemporaryConfiguration(runConfig);
-      FrameRunConfigurations.setCurrentProject(project);
+      FrameRunConfigurations.setCurrentRunProject(project);
       super.doRunCurrentFile(project, runConfig, dataContext);
     }
   }

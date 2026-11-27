@@ -62,8 +62,8 @@ internal class FrameRunConfigurable(
       current = current.parent
     }
     val projectNodes = projectNodes
-    val currentProject = FrameRunConfigurations.currentProjectOf(project)
-    return projectNodes.firstOrNull { (it.userObject as RunConfigurableProjectNode).project === currentProject }
+    val currentRunProject = FrameRunConfigurations.currentRunProjectOf(project)
+    return projectNodes.firstOrNull { (it.userObject as RunConfigurableProjectNode).project === currentRunProject }
            ?: projectNodes.firstOrNull()
            ?: root
   }
@@ -78,7 +78,7 @@ internal class FrameRunConfigurable(
       return
     }
     super.updateActiveConfigurationFromSelected()
-    FrameRunConfigurations.setCurrentProject(configurationProject)
+    FrameRunConfigurations.setCurrentRunProject(configurationProject)
   }
 }
 

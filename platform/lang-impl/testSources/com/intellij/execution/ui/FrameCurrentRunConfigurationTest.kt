@@ -55,7 +55,7 @@ import java.nio.file.Path
 import javax.swing.JPanel
 import kotlin.io.path.createDirectories
 
-/** The current run configuration of a frame with guests, see [FrameRunConfigurations.currentProjectOf]. */
+/** The current run configuration of a frame with guests, see [FrameRunConfigurations.currentRunProjectOf]. */
 @TestApplication
 internal class FrameCurrentRunConfigurationTest {
   private val directoryFixture = tempPathFixture()
@@ -79,7 +79,7 @@ internal class FrameCurrentRunConfigurationTest {
     val configuration = addConfiguration(alone, "alone-app", select = true)
     select(configuration)
 
-    assertThat(FrameRunConfigurations.currentProjectOf(alone)).isSameAs(alone)
+    assertThat(FrameRunConfigurations.currentRunProjectOf(alone)).isSameAs(alone)
     assertThat(FrameRunConfigurations.currentConfigurationOf(alone)).isSameAs(configuration)
   }
 
@@ -110,7 +110,7 @@ internal class FrameCurrentRunConfigurationTest {
 
     assertThat(RunManager.getInstance(second).selectedConfiguration).isSameAs(secondApp)
     for (project in listOf(owner, first, second)) {
-      assertThat(FrameRunConfigurations.currentProjectOf(project)).describedAs("asked for ${project.name}").isSameAs(second)
+      assertThat(FrameRunConfigurations.currentRunProjectOf(project)).describedAs("asked for ${project.name}").isSameAs(second)
       assertThat(FrameRunConfigurations.currentConfigurationOf(project)).isSameAs(secondApp)
     }
     activate(owner)

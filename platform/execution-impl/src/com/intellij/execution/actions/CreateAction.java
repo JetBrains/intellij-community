@@ -73,7 +73,7 @@ public class CreateAction extends BaseRunConfigurationAction {
         final RunManagerImpl runManager = (RunManagerImpl)context.getRunManager();
         runManager.addConfiguration(configuration);
         runManager.setSelectedConfiguration(configuration);
-        FrameRunConfigurations.setCurrentProject(context.getProject());
+        FrameRunConfigurations.setCurrentRunProject(context.getProject());
         RunConfigurationOptionUsagesCollector.logAddNew(context.getProject(), configuration.getType().getId(), context.getPlace());
       }
     }

@@ -26,7 +26,7 @@ import org.jetbrains.annotations.ApiStatus
  * guests. A frame owner with [ProjectFrameCapability.SUPPRESS_OWN_RUN_CONFIGURATIONS] is not a run project.
  *
  * A frame has one current run configuration: the configuration that the Run widget shows, and that Run, Debug and Stop use.
- * It is the selected configuration of the current run project, see [currentProjectOf]. A frame with one run project has the
+ * It is the selected configuration of the current run project, see [currentRunProjectOf]. A frame with one run project has the
  * selected configuration of that project, so nothing changes for it.
  */
 @ApiStatus.Internal
@@ -47,19 +47,19 @@ object FrameRunConfigurations {
   /**
    * The current run project of the frame that shows [project].
    *
-   * It is the run project that the user chose last, see [setCurrentProject], while that project is a run project of the frame
+   * It is the run project that the user chose last, see [setCurrentRunProject], while that project is a run project of the frame
    * and has a selected configuration.
    * Else it is the active project of the frame, so "Current File" follows the project that the user works in.
    * A frame with one run project gives that project.
    */
   @JvmStatic
-  fun currentProjectOf(project: Project): Project = currentProjectOf(project, runProjectsOf(project))
+  fun currentRunProjectOf(project: Project): Project = currentRunProjectOf(project, runProjectsOf(project))
 
-  private fun currentProjectOf(project: Project, runProjects: List<Project>): Project {
+  private fun currentRunProjectOf(project: Project, runProjects: List<Project>): Project {
     if (runProjects.size <= 1) {
       return runProjects.singleOrNull() ?: project
     }
-    val chosen = IdeFrameGuests.frameOwnerOf(project).service<FrameRunConfigurationState>().state.currentProject
+    val chosen = IdeFrameGuests.frameOwnerOf(project).service<FrameRunConfigurationState>().state.currentRunProject
     if (chosen != null) {
       val chosenProject = runProjects.firstOrNull { it.locationHash == chosen }
       if (chosenProject != null && selectedConfigurationOf(chosenProject) != null) {
@@ -80,7 +80,7 @@ object FrameRunConfigurations {
     if (runProjects.isEmpty()) {
       return null
     }
-    return selectedConfigurationOf(currentProjectOf(project, runProjects))
+    return selectedConfigurationOf(currentRunProjectOf(project, runProjects))
   }
 
   /**
@@ -90,7 +90,7 @@ object FrameRunConfigurations {
   @JvmStatic
   fun select(project: Project, settings: RunnerAndConfigurationSettings?) {
     RunManager.getInstance(project).selectedConfiguration = settings
-    setCurrentProject(project)
+    setCurrentRunProject(project)
   }
 
   /**
@@ -101,7 +101,7 @@ object FrameRunConfigurations {
    * that choice is for a run project that left the frame, and it must not come back with that project.
    */
   @JvmStatic
-  fun setCurrentProject(project: Project) {
+  fun setCurrentRunProject(project: Project) {
     if (project.isDisposed) {
       return
     }
@@ -110,7 +110,7 @@ object FrameRunConfigurations {
       return
     }
     val state = IdeFrameGuests.frameOwnerOf(project).service<FrameRunConfigurationState>().state
-    state.currentProject = if (runProjects.size > 1) project.locationHash else null
+    state.currentRunProject = if (runProjects.size > 1) project.locationHash else null
   }
 
   /**
@@ -127,9 +127,9 @@ object FrameRunConfigurations {
    * [context] with the current run project of its frame as the project, for the actions of the run toolbar.
    * These actions read the run manager of the project of their event.
    */
-  internal fun withCurrentProject(context: DataContext): DataContext {
+  internal fun withCurrentRunProject(context: DataContext): DataContext {
     val project = CommonDataKeys.PROJECT.getData(context)?.takeIf { !it.isDisposed } ?: return context
-    val current = currentProjectOf(project)
+    val current = currentRunProjectOf(project)
     if (current === project) {
       return context
     }
@@ -148,6 +148,6 @@ object FrameRunConfigurations {
 @State(name = "FrameRunConfiguration", storages = [Storage(StoragePathMacros.PRODUCT_WORKSPACE_FILE)])
 internal class FrameRunConfigurationState : SimplePersistentStateComponent<FrameRunConfigurationState.State>(State()) {
   class State : BaseState() {
-    var currentProject: String? by string()
+    var currentRunProject: String? by string()
   }
 }

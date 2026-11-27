@@ -79,7 +79,7 @@ public class RunContextAction extends BaseRunConfigurationAction {
                        DataContext dataContext) {
     if (runManager.shouldSetRunConfigurationFromContext()) {
       runManager.setSelectedConfiguration(configuration);
-      FrameRunConfigurations.setCurrentProject(configuration.getConfiguration().getProject());
+      FrameRunConfigurations.setCurrentRunProject(configuration.getConfiguration().getProject());
       RunConfigurationStartHistory.getInstance(configuration.getConfiguration().getProject()).register(configuration);
     }
 
