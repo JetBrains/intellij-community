@@ -16,6 +16,7 @@ jarpack
 memchr
 memmap2
 miniz_oxide
+pluginlayout
 same_file
 serde
 serde_core

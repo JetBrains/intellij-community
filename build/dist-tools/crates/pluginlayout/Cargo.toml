@@ -1,0 +1,20 @@
+[package]
+name = "pluginlayout"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+# The descriptor writer, the packer and the collector link this crate. A change re-keys their actions, so it holds the
+# layout format and its conventions, and nothing else.
+[dependencies]
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+testkit.workspace = true

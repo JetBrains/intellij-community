@@ -16,6 +16,11 @@
 //! Then `remainder` is the neutral part, which holds every other asset, and its `omitted` names each file asset that the
 //! neutral part packed and the mode of the component refuses. The collector drops those entries.
 //!
+//! A packed spec can name `layout`: the layout file that the descriptor writer wrote for an `ij_plugin` target. A jar
+//! of that spec can name its content `module` instead of its `destination`. The layout gives the destination, and a
+//! jar of a module that the layout merges into the main jar is not placed. A copied file or tree can state its `mode`,
+//! 0644 or 0755, which applies to each regular file.
+//!
 //! A prepared spec can name `refusedModules`: the content modules that the product mode of the component refuses. The
 //! packer omitted every asset whose modules are all refused, so the collector drops the reused jars of those modules
 //! from `independent` and expects no row for them. The packed shape lists only the placed jars, so it has no such key.
@@ -27,6 +32,7 @@ use anyhow::{Context, bail};
 use filemeta::{Entry, EntryType};
 use javaglob::JavaGlob;
 use planfile::contract::{self, Asset, AssetKind, Producer, TREE_VERSION};
+use pluginlayout::{Layout, Placement};
 use serde::Deserialize;
 
 use crate::inventory::{Classpath, SourcedFile};
@@ -43,7 +49,8 @@ struct SpecFile {
     independent: Option<Vec<Independent>>,
     refused_modules: Option<Vec<String>>,
     descriptor: Option<String>,
-    jars: Option<Vec<PackedJar>>,
+    layout: Option<String>,
+    jars: Option<Vec<PackedJarFile>>,
     files: Option<Vec<PackedFile>>,
     executables: Option<Vec<String>>,
 }
@@ -80,8 +87,19 @@ pub(crate) struct NativeTreeSource {
     pub(crate) metadata: String,
 }
 
+/// One jar of a packed spec as the file states it: its `destination`, or the content `module` whose destination the
+/// layout gives.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
+struct PackedJarFile {
+    destination: Option<String>,
+    module: Option<String>,
+    source: String,
+    metadata: String,
+}
+
+/// One jar that a packed plugin places.
+#[derive(Debug, Clone)]
 pub(crate) struct PackedJar {
     pub(crate) destination: String,
     pub(crate) source: String,
@@ -89,7 +107,7 @@ pub(crate) struct PackedJar {
 }
 
 /// One file or one tree that a packed plugin copies. No packer writes metadata for it, so the inventory hashes the
-/// source. It states no mode: [`Executables`] of the spec gives the executable bit.
+/// source. [`FileMode`] and [`Executables`] of the spec give the executable bit.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct PackedFile {
@@ -97,6 +115,17 @@ pub(crate) struct PackedFile {
     pub(crate) source: String,
     #[serde(default)]
     pub(crate) tree: bool,
+    /// The mode of the file, or of each regular file of the tree. `None` is 0644.
+    pub(crate) mode: Option<FileMode>,
+}
+
+/// The two modes of a copied file, as `non_classpath_data` of `ij_plugin_module` states them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+pub(crate) enum FileMode {
+    #[serde(rename = "0644")]
+    Regular,
+    #[serde(rename = "0755")]
+    Executable,
 }
 
 /// The `executables` of a spec: each pattern with its compiled glob, in the order of the spec.
@@ -176,6 +205,8 @@ pub(crate) struct PreparedSpec {
 pub(crate) struct PackedSpec {
     pub(crate) plugin_directory: String,
     pub(crate) descriptor: String,
+    /// The layout file that gave the destination of a module jar, an input of the overlap checks.
+    pub(crate) layout: Option<String>,
     pub(crate) jars: Vec<PackedJar>,
     pub(crate) files: Vec<PackedFile>,
     pub(crate) executables: Executables,
@@ -211,8 +242,8 @@ impl PluginComponentSpec {
             _ => bail!("unsupported plugin component version: {}", spec.version),
         };
         validate_plugin_directory(&spec.plugin_directory)?;
-        if spec.files.is_some() {
-            bail!("a prepared plugin component names no copied files");
+        if spec.files.is_some() || spec.layout.is_some() {
+            bail!("a prepared plugin component names no copied files and no layout");
         }
         let Some(descriptor) = spec.descriptor else {
             bail!("a prepared plugin component names its classpath descriptor");
@@ -274,10 +305,17 @@ impl PluginComponentSpec {
         {
             bail!("a packed plugin component names only its descriptor, jars and files");
         }
+        let jar_files = spec.jars.unwrap_or_default();
+        let layout = match &spec.layout {
+            Some(layout) => Some(Layout::read(Path::new(layout))?),
+            None => None,
+        };
+        let jars = packed_jars(jar_files, layout.as_ref())?;
         let spec = PackedSpec {
             plugin_directory: spec.plugin_directory,
             descriptor: spec.descriptor.unwrap_or_default(),
-            jars: spec.jars.unwrap_or_default(),
+            layout: spec.layout,
+            jars,
             files: spec.files.unwrap_or_default(),
             executables: Executables::compile(spec.executables.unwrap_or_default())?,
         };
@@ -285,6 +323,7 @@ impl PluginComponentSpec {
             bail!("a packed plugin component requires at least one jar");
         }
         let mut metadata = vec![file, spec.descriptor.as_str()];
+        metadata.extend(spec.layout.as_deref());
         let mut payload = Vec::with_capacity(spec.jars.len() + spec.files.len());
         let mut destinations = Vec::with_capacity(spec.jars.len() + spec.files.len());
         for jar in &spec.jars {
@@ -327,6 +366,45 @@ impl PluginComponentSpec {
             }
         }
     }
+}
+
+/// The jars that a packed plugin places, in spec order. A jar of a content module takes its destination from the
+/// layout, and a jar of a module that merges into the main jar is not placed. Each jar states its destination or its
+/// module, and a module jar needs a layout.
+fn packed_jars(files: Vec<PackedJarFile>, layout: Option<&Layout>) -> anyhow::Result<Vec<PackedJar>> {
+    let mut jars = Vec::with_capacity(files.len());
+    let mut module_jars = 0;
+    for file in files {
+        let destination = match (file.destination, file.module) {
+            (Some(destination), None) => destination,
+            (None, Some(module)) => {
+                module_jars += 1;
+                let Some(layout) = layout else {
+                    bail!("the jar {} names the module {module}, and the spec names no layout", file.source);
+                };
+                let Some(content_module) = layout.module(&module) else {
+                    bail!(
+                        "the jar {} names the module {module}, and the layout has no such content module",
+                        file.source
+                    );
+                };
+                match &content_module.placement {
+                    Placement::Jar(destination) => destination.clone(),
+                    Placement::MainJar => continue,
+                }
+            }
+            _ => bail!("the jar {} must state exactly one of destination and module", file.source),
+        };
+        jars.push(PackedJar {
+            destination,
+            source: file.source,
+            metadata: file.metadata,
+        });
+    }
+    if layout.is_some() && module_jars == 0 {
+        bail!("the spec names a layout, and no jar names a module");
+    }
+    Ok(jars)
 }
 
 /// Runs `collect` in `span`, records the byte count 0 and the file count, and marks the span as failed on an error.
@@ -860,11 +938,13 @@ fn collect_packed(spec: &PackedSpec) -> anyhow::Result<Vec<SourcedFile>> {
     }
     for copied in &spec.files {
         let destination = format!("{}/{}", spec.plugin_directory, copied.destination);
+        let executable = copied.mode == Some(FileMode::Executable);
         if copied.tree {
             let tree = CopiedTree {
                 source: &copied.source,
                 destination: &destination,
                 name: copied.source.rsplit('/').next().unwrap_or_default(),
+                executable,
             };
             // A Bazel sandbox can stage the root as a link to the directory, so the check follows a link.
             let root = Path::new(&copied.source);
@@ -875,22 +955,27 @@ fn collect_packed(spec: &PackedSpec) -> anyhow::Result<Vec<SourcedFile>> {
             tree.walk(root, "", &mut files)?;
             continue;
         }
-        files.push(SourcedFile::new(&copied.source, destination));
+        files.push(SourcedFile {
+            executable,
+            ..SourcedFile::new(&copied.source, destination)
+        });
     }
     Ok(files)
 }
 
 /// One copied tree of a packed plugin. `name` is the last name of the source, which a staging link repeats.
+/// `executable` is the mode 0755 of each regular file.
 struct CopiedTree<'a> {
     source: &'a str,
     destination: &'a str,
     name: &'a str,
+    executable: bool,
 }
 
 impl CopiedTree<'_> {
-    /// Adds one entry per directory and per regular file below `directory`, in byte order of the names. A copied tree
-    /// declares no executable file, so each file has the mode 0644 and each directory 0755. The walk reads no mode
-    /// from the disk. The inventory hashes each file.
+    /// Adds one entry per directory and per regular file below `directory`, in byte order of the names. Each file has
+    /// the mode of the tree, 0644 or 0755, and each directory 0755. The walk reads no mode from the disk. The inventory
+    /// hashes each file.
     fn walk(&self, directory: &Path, relative: &str, files: &mut Vec<SourcedFile>) -> anyhow::Result<()> {
         let mut entries = std::fs::read_dir(directory)
             .and_then(Iterator::collect::<std::io::Result<Vec<_>>>)
@@ -931,10 +1016,10 @@ impl CopiedTree<'_> {
                     self.destination
                 );
             }
-            files.push(SourcedFile::new(
-                format!("{}/{relative}", self.source),
-                format!("{}/{relative}", self.destination),
-            ));
+            files.push(SourcedFile {
+                executable: self.executable,
+                ..SourcedFile::new(format!("{}/{relative}", self.source), format!("{}/{relative}", self.destination))
+            });
         }
         Ok(())
     }

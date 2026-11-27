@@ -13,6 +13,8 @@ workspace = true
 component.workspace = true
 distpath.workspace = true
 planfile.workspace = true
+# The layout file of an `ij_plugin` target gives the destination of each content module jar.
+pluginlayout.workspace = true
 filemeta.workspace = true
 javaglob.workspace = true
 trace.workspace = true

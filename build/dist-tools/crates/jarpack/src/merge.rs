@@ -1,7 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
 use std::cell::OnceCell;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fs::{self, File};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -147,6 +147,26 @@ pub struct MergeSpec {
     pub validate_entry_names: bool,
     /// The natives mode of the group, or `None`. See [`NativeSpec`].
     pub native: Option<NativeSpec>,
+    /// The rules that rename or skip entries of the library sources, in recipe order. See [`EntryRule`].
+    pub entry_rules: Vec<EntryRule>,
+}
+
+/// One rule of `packed_deps_entry_renaming` of `ij_plugin_module` on one library source: it renames the entry `entry`
+/// to `target`, or skips it when `target` is `None`.
+///
+/// The rule applies before the entry filter, so the filter of the source sees the new name. `LibraryEntryRenaming.kt`
+/// applies the rules in the same order. A rule of a group of jars states one `id` on each jar of the group. The merge
+/// refuses an `id` whose entry is in none of its jars, as `checkAllRulesApplied` does.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EntryRule {
+    /// The rule of the group. The recipe writer gives one `id` to the rule on every jar of its group.
+    pub id: String,
+    /// The index of the library source in [`MergeSpec::sources`].
+    pub source: usize,
+    /// The entry name in the source jar.
+    pub entry: String,
+    /// The entry name in the output jar, or `None` to skip the entry.
+    pub target: Option<String>,
 }
 
 /// What a merge did.
@@ -219,6 +239,12 @@ impl MergeSpec {
         let mut duplicates: Vec<String> = Vec::new();
         let mut entities: Vec<String> = Vec::new();
         let mut module_manifest: Option<&Path> = None;
+        // The rules of each library source by the entry they name, and the groups that found their entry.
+        let mut rules: HashMap<usize, HashMap<&str, &EntryRule>> = HashMap::new();
+        for rule in &self.entry_rules {
+            rules.entry(rule.source).or_default().insert(rule.entry.as_str(), rule);
+        }
+        let mut applied: HashSet<&str> = HashSet::new();
 
         for (i, source) in self.sources.iter().enumerate() {
             let keep_manifest = source.keeps_manifest(self);
@@ -263,24 +289,35 @@ impl MergeSpec {
                 .as_ref()
                 .filter(|natives| natives.index == i)
                 .map(|natives| &natives.reserved);
+            let source_rules = rules.get(&i);
             for entry in jar.entries() {
+                // A rule renames or skips the entry before every other check, so each check reads the new name.
+                let name: &str = match source_rules.and_then(|rules| rules.get(entry.name)) {
+                    None => entry.name,
+                    Some(rule) => {
+                        applied.insert(rule.id.as_str());
+                        match &rule.target {
+                            Some(target) => target,
+                            None => continue,
+                        }
+                    }
+                };
                 if self.validate_entry_names {
-                    distpath::validate_entry_name(entry.name).with_context(|| path.display().to_string())?;
+                    distpath::validate_entry_name(name).with_context(|| path.display().to_string())?;
                 }
-                if self.reject_native_entries && is_residual_native_entry(entry.name) {
+                if self.reject_native_entries && is_residual_native_entry(name) {
                     bail!(
-                        "{} contains native entry {}; keep this jar with the Kotlin packer",
-                        path.display(),
-                        entry.name
+                        "{} contains native entry {name}; keep this jar with the Kotlin packer",
+                        path.display()
                     );
                 }
-                if self.merge_entities && entry.name == ENTITIES_ENTRY_NAME {
+                if self.merge_entities && name == ENTITIES_ENTRY_NAME {
                     let data = jar.data(&entry)?;
                     entities.push(trim_entity_list(&data, path)?.to_string());
                     continue;
                 }
-                let is_manifest = entry.name == MANIFEST_ENTRY_NAME;
-                if (is_manifest && !keep_manifest) || !filter.accepts(entry.name) {
+                let is_manifest = name == MANIFEST_ENTRY_NAME;
+                if (is_manifest && !keep_manifest) || !filter.accepts(name) {
                     continue;
                 }
                 let is_module_manifest = is_manifest && filter == EntryFilter::ModuleOutput;
@@ -307,22 +344,21 @@ impl MergeSpec {
                 // not a collision. The tree is written from the native library alone.
                 if let (Some(natives), Some(native)) = (&natives, &self.native)
                     && i != natives.index
-                    && nativelib::is_native_entry(entry.name)
+                    && nativelib::is_native_entry(name)
                 {
                     bail!(
-                        "{} contains native entry {} outside the native library {}",
+                        "{} contains native entry {name} outside the native library {}",
                         path.display(),
-                        entry.name,
                         native.lib_name
                     );
                 }
-                if !seen.insert(entry.name) {
-                    if !patched.remove(entry.name) {
-                        duplicates.push(entry.name.to_string());
+                if !seen.insert(name) {
+                    if !patched.remove(name) {
+                        duplicates.push(name.to_string());
                     }
                     continue;
                 }
-                if reserved.is_some_and(|reserved| reserved.contains(entry.name)) {
+                if reserved.is_some_and(|reserved| reserved.contains(name)) {
                     continue;
                 }
 
@@ -333,8 +369,16 @@ impl MergeSpec {
                 if is_module_manifest {
                     check_boot_class_path(&data, path, output, &jar_name)?;
                 }
-                at_output(writer.add(entry.name, &data, entry.crc, true), output)?;
+                at_output(writer.add(name, &data, entry.crc, true), output)?;
             }
+        }
+        if let Some(rule) = self.entry_rules.iter().find(|rule| !applied.contains(rule.id.as_str())) {
+            bail!(
+                "{}: the entry rule {} names '{}', and none of its jars has that entry",
+                output.display(),
+                rule.id,
+                rule.entry
+            );
         }
 
         if !entities.is_empty() {
@@ -374,6 +418,7 @@ impl MergeSpec {
                 );
             }
         }
+        self.validate_entry_rules()?;
         for source in &self.sources {
             match source {
                 Source::File { name, path, .. } => {
@@ -389,6 +434,56 @@ impl MergeSpec {
                         bail!("invalid archive source {path:?}");
                     }
                 }
+            }
+        }
+        Ok(())
+    }
+}
+
+impl MergeSpec {
+    /// Refuses an entry rule that names no library source, renames an entry to its own name, or names an entry that
+    /// another rule of the source names. A natives jar takes no rule, because its native names are reserved by name.
+    fn validate_entry_rules(&self) -> Result<()> {
+        if self.entry_rules.is_empty() {
+            return Ok(());
+        }
+        if self.native.is_some() {
+            bail!("{}: an entry rule cannot be combined with the natives mode", self.output.display());
+        }
+        let mut named: HashSet<(usize, &str)> = HashSet::new();
+        for rule in &self.entry_rules {
+            if rule.id.is_empty() || rule.entry.is_empty() || rule.target.as_ref().is_some_and(String::is_empty) {
+                bail!("{}: an entry rule states an empty id or entry name", self.output.display());
+            }
+            if !matches!(
+                self.sources.get(rule.source),
+                Some(Source::Jar {
+                    filter: EntryFilter::Library,
+                    ..
+                })
+            ) {
+                bail!("{}: the entry rule {} names no library source", self.output.display(), rule.id);
+            }
+            if rule.target.as_deref() == Some(rule.entry.as_str()) {
+                bail!(
+                    "{}: the entry rule {} renames '{}' to the same name",
+                    self.output.display(),
+                    rule.id,
+                    rule.entry
+                );
+            }
+            if !named.insert((rule.source, rule.entry.as_str())) {
+                bail!(
+                    "{}: two entry rules name '{}' of {}",
+                    self.output.display(),
+                    rule.entry,
+                    self.sources[rule.source].path().display()
+                );
+            }
+            if self.validate_entry_names
+                && let Some(target) = &rule.target
+            {
+                distpath::validate_entry_name(target)?;
             }
         }
         Ok(())

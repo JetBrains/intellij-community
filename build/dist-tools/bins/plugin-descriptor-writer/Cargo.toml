@@ -13,6 +13,8 @@ workspace = true
 appinfo.workspace = true
 # The reader of the packer reads the declared library jars.
 jarpack.workspace = true
+# The layout file of the `--bound-modules` mode.
+pluginlayout.workspace = true
 cli.workspace = true
 anyhow.workspace = true
 

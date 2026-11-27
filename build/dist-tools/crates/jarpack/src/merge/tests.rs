@@ -9,7 +9,7 @@ use crate::tests::testjar::{
     module_source_with_manifest, module_source_with_manifest_text, pack, pack_error, raw, read_entry, rule_manifest, write_raw_jar,
     write_zip_jar,
 };
-use crate::{EntryFilter, MANIFEST_ENTRY_NAME, ManifestMode, MergeSpec, Source, duplicate_line};
+use crate::{EntryFilter, EntryRule, MANIFEST_ENTRY_NAME, ManifestMode, MergeSpec, Source, duplicate_line};
 
 fn spec(output: &str, sources: Vec<Source>) -> MergeSpec {
     MergeSpec {
@@ -739,4 +739,113 @@ fn a_failed_write_names_the_jar() {
         .unwrap_or_else(|| panic!("not an I/O error: {error:?}"));
     assert_eq!(io_error.kind(), std::io::ErrorKind::FileTooLarge, "{text}");
     assert!(text.starts_with(&format!("{}: ", output.display())), "{text}");
+}
+
+fn rule(id: &str, source: usize, entry: &str, target: Option<&str>) -> EntryRule {
+    EntryRule {
+        id: id.to_owned(),
+        source,
+        entry: entry.to_owned(),
+        target: target.map(str::to_owned),
+    }
+}
+
+/// The two libraries of `packed_deps_entry_renaming`: both hold `shared.properties`, and the first holds one more file.
+fn renamed_libraries(scratch: &Scratch) -> (PathBuf, PathBuf) {
+    let first = write_zip_jar(
+        scratch,
+        "first.jar",
+        &[
+            entry("org/first/A.class", "a"),
+            entry("shared.properties", "first"),
+            entry("org/first/skipped.txt", "skipped"),
+        ],
+    );
+    let second = write_zip_jar(
+        scratch,
+        "second.jar",
+        &[entry("org/second/B.class", "b"), entry("shared.properties", "second")],
+    );
+    (first, second)
+}
+
+#[test]
+fn an_entry_rule_renames_or_skips_an_entry_of_its_library() {
+    let scratch = Scratch::new();
+    let (first, second) = renamed_libraries(&scratch);
+    let sources = vec![Source::library(&first), Source::library(&second)];
+    let (without, duplicates) = pack(&scratch, spec("plain.jar", sources.clone()));
+    assert_eq!(duplicates, ["shared.properties"]);
+    assert_eq!(read_entry(&without, "shared.properties"), "first");
+    assert!(entry_names(&without).iter().any(|name| name == "org/first/skipped.txt"));
+
+    let (data, duplicates) = pack(
+        &scratch,
+        MergeSpec {
+            entry_rules: vec![
+                rule("1", 1, "shared.properties", Some("shared-second.properties")),
+                rule("2", 0, "org/first/skipped.txt", None),
+            ],
+            ..spec("renamed.jar", sources)
+        },
+    );
+    assert_eq!(duplicates, Vec::<String>::new());
+    assert_eq!(read_entry(&data, "shared.properties"), "first");
+    assert_eq!(read_entry(&data, "shared-second.properties"), "second");
+    assert!(!entry_names(&data).iter().any(|name| name == "org/first/skipped.txt"));
+}
+
+/// A rule of a group of jars applies when one jar of the group has the entry, as `checkAllRulesApplied` states.
+#[test]
+fn an_entry_rule_of_a_group_needs_its_entry_in_one_jar() {
+    let scratch = Scratch::new();
+    let (first, second) = renamed_libraries(&scratch);
+    let sources = vec![Source::library(&first), Source::library(&second)];
+    let (data, _) = pack(
+        &scratch,
+        MergeSpec {
+            entry_rules: vec![
+                rule("1", 0, "org/first/skipped.txt", None),
+                rule("1", 1, "org/first/skipped.txt", None),
+            ],
+            ..spec("group.jar", sources.clone())
+        },
+    );
+    assert!(!entry_names(&data).iter().any(|name| name == "org/first/skipped.txt"));
+
+    let missing = MergeSpec {
+        entry_rules: vec![rule("7", 1, "org/first/skipped.txt", None)],
+        ..spec(scratch.dir().join("missing.jar").to_str().unwrap(), sources)
+    };
+    assert!(
+        pack_error(&missing).contains("the entry rule 7 names 'org/first/skipped.txt', and none of its jars has that entry"),
+        "{}",
+        pack_error(&missing)
+    );
+}
+
+#[test]
+fn an_entry_rule_that_cannot_apply_is_refused() {
+    let scratch = Scratch::new();
+    let (first, _) = renamed_libraries(&scratch);
+    let module = module_source(&scratch, "module.jar");
+    let output = scratch.dir().join("refused.jar");
+    for (name, rules, want) in [
+        ("a module source", vec![rule("1", 1, "a", None)], "names no library source"),
+        ("no source", vec![rule("1", 5, "a", None)], "names no library source"),
+        ("the same name", vec![rule("1", 0, "a", Some("a"))], "renames 'a' to the same name"),
+        (
+            "two rules of one entry",
+            vec![rule("1", 0, "a", None), rule("2", 0, "a", Some("b"))],
+            "two entry rules name 'a'",
+        ),
+        ("an empty id", vec![rule("", 0, "a", None)], "an empty id or entry name"),
+    ] {
+        let refused = MergeSpec {
+            entry_rules: rules,
+            ..spec(output.to_str().unwrap(), vec![Source::library(&first), Source::module(&module)])
+        };
+        let error = pack_error(&refused);
+        assert!(error.contains(want), "{name}: {error}");
+    }
 }

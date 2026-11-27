@@ -5,7 +5,7 @@ use std::path::{self, Path, PathBuf};
 
 use anyhow::{Context as _, Result, anyhow, bail};
 
-use crate::merge::{MergeSpec, Source};
+use crate::merge::{EntryRule, MergeSpec, Source};
 use crate::nativelib;
 use crate::natives::{NativeSpec, NativeTree};
 
@@ -17,6 +17,36 @@ pub struct FlagFile {
     /// The `trace-file=` destination, the span file of the run. Nothing about packing reads it. It comes in the flag
     /// file because a packing action passes no other argument.
     pub trace_file: Option<PathBuf>,
+    /// The merge of a main jar, or `None`. See [`MainJarMerge`].
+    pub main_jar: Option<MainJarMerge>,
+}
+
+/// The content modules that a main jar can merge. The layout file of the plugin selects them when the packer runs.
+///
+/// `main-jar-layout=` turns the merge on. Each `merge-candidate=<module>=<path>` line names the module output jar of a
+/// content module that the main jar can merge. The packer reads the layout, and it appends a `module=` source for each
+/// content module that the layout places in the main jar, in the order of the layout. `unused-inputs-list=` receives
+/// the candidates that the layout does not merge, so that Bazel can drop them from the key of the action.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct MainJarMerge {
+    /// The layout file of the plugin.
+    pub layout: PathBuf,
+    /// The candidates in recipe order.
+    pub candidates: Vec<MergeCandidate>,
+    /// The `unused_inputs_list` file of the action, or `None`.
+    pub unused_inputs_list: Option<PathBuf>,
+}
+
+/// One `merge-candidate=` line.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MergeCandidate {
+    /// The content module name.
+    pub module: String,
+    /// The resolved path of the module output jar.
+    pub path: PathBuf,
+    /// The path as the recipe writes it. The unused inputs list states this text, because Bazel compares it with the
+    /// exec path of an input.
+    pub recipe_path: String,
 }
 
 /// Reads the argument grammar of the packer: one `output=` line, then the `module=`, `library=` and `file=` lines that
@@ -32,6 +62,11 @@ pub struct FlagFile {
 /// are three lines because each is a different kind of value: an output path, a platform token and a library name.
 /// `native-lib=` alone only reserves the native entries of the library and writes no tree. Any other subset is a recipe
 /// that says one thing and packs another, so the parser refuses it.
+///
+/// `rename=<rule>=<entry>=<target>` and `skip=<rule>=<entry>` follow a `library=` line or another such line, and add
+/// an [`EntryRule`] to that library source. The cut is at each `=`, so no part holds one.
+///
+/// `main-jar-layout=`, `merge-candidate=` and `unused-inputs-list=` state a [`MainJarMerge`].
 ///
 /// The parser takes only the forms that the Starlark rules and the recipe replay write:
 ///
@@ -49,6 +84,9 @@ pub fn parse_flag_file(path: &Path, base_dir: &Path) -> Result<FlagFile> {
     let mut trace_file: Option<PathBuf> = None;
     let mut current: Option<MergeSpec> = None;
     let mut natives = NativeLines::default();
+    let mut main_jar = MainJarLines::default();
+    // The index of the library source that a rule line applies to. Every line but a rule line clears it.
+    let mut rule_source: Option<usize> = None;
 
     for line in content.split('\n') {
         let line = line.trim_end_matches('\r');
@@ -71,6 +109,14 @@ pub fn parse_flag_file(path: &Path, base_dir: &Path) -> Result<FlagFile> {
         let Some(spec) = current.as_mut() else {
             bail!("`{line}` before any `output=`");
         };
+        if option == "rename" || option == "skip" {
+            let Some(source) = rule_source else {
+                bail!("`{option}=` must follow a `library=` line, got {line:?}");
+            };
+            spec.entry_rules.push(parse_entry_rule(option, value, source, line)?);
+            continue;
+        }
+        rule_source = None;
         match option {
             "keep-manifest" => spec.keep_manifest = parse_true(option, value)?,
             "merge-entities" => spec.merge_entities = parse_true(option, value)?,
@@ -94,7 +140,25 @@ pub fn parse_flag_file(path: &Path, base_dir: &Path) -> Result<FlagFile> {
                 natives.set(option, value, base_dir)?;
             }
             "module" => spec.sources.push(Source::module(resolve(value)?)),
-            "library" => spec.sources.push(Source::library(resolve(value)?)),
+            "library" => {
+                spec.sources.push(Source::library(resolve(value)?));
+                rule_source = Some(spec.sources.len() - 1);
+            }
+            "main-jar-layout" => main_jar.set_layout(resolve(value)?)?,
+            "unused-inputs-list" => main_jar.set_unused_inputs_list(resolve(value)?)?,
+            "merge-candidate" => {
+                let Some((module, candidate)) = value
+                    .split_once('=')
+                    .filter(|(module, path)| !module.is_empty() && !path.is_empty())
+                else {
+                    bail!("expected `merge-candidate=<module>=<path>`, got {line:?}");
+                };
+                main_jar.candidates.push(MergeCandidate {
+                    module: module.to_owned(),
+                    path: resolve(candidate)?,
+                    recipe_path: candidate.to_owned(),
+                });
+            }
             "file" | "patch" => {
                 // `file=<entry name>=<path>`, cut at the first `=`. So the entry name has no `=` and the path can have
                 // one. A jar entry name has none, and a `bazel-out` path can have one.
@@ -118,8 +182,78 @@ pub fn parse_flag_file(path: &Path, base_dir: &Path) -> Result<FlagFile> {
         bail!("{}: the flag file has no `output=` line", path.display());
     };
     spec.native = natives.spec().with_context(|| spec.output.display().to_string())?;
-    check_destinations(&spec, trace_file.as_deref())?;
-    Ok(FlagFile { spec, trace_file })
+    let main_jar = main_jar.merge().with_context(|| spec.output.display().to_string())?;
+    check_destinations(&spec, trace_file.as_deref(), main_jar.as_ref())?;
+    Ok(FlagFile {
+        spec,
+        trace_file,
+        main_jar,
+    })
+}
+
+/// Reads `rename=<rule>=<entry>=<target>` or `skip=<rule>=<entry>` of the library source `source`.
+fn parse_entry_rule(option: &str, value: &str, source: usize, line: &str) -> Result<EntryRule> {
+    let parts: Vec<&str> = value.split('=').collect();
+    let (id, entry, target) = match (option, parts.as_slice()) {
+        ("rename", [id, entry, target]) => (*id, *entry, Some((*target).to_owned())),
+        ("skip", [id, entry]) => (*id, *entry, None),
+        _ => bail!("expected `rename=<rule>=<entry>=<target>` or `skip=<rule>=<entry>`, got {line:?}"),
+    };
+    if id.is_empty() || entry.is_empty() || target.as_ref().is_some_and(String::is_empty) {
+        bail!("`{option}=` states an empty part in {line:?}");
+    }
+    Ok(EntryRule {
+        id: id.to_owned(),
+        source,
+        entry: entry.to_owned(),
+        target,
+    })
+}
+
+/// The main-jar lines of the recipe.
+#[derive(Default)]
+struct MainJarLines {
+    layout: Option<PathBuf>,
+    candidates: Vec<MergeCandidate>,
+    unused_inputs_list: Option<PathBuf>,
+}
+
+impl MainJarLines {
+    fn set_layout(&mut self, path: PathBuf) -> Result<()> {
+        if self.layout.replace(path).is_some() {
+            bail!("expected one `main-jar-layout=` per output");
+        }
+        Ok(())
+    }
+
+    fn set_unused_inputs_list(&mut self, path: PathBuf) -> Result<()> {
+        if self.unused_inputs_list.replace(path).is_some() {
+            bail!("expected one `unused-inputs-list=` per output");
+        }
+        Ok(())
+    }
+
+    /// The [`MainJarMerge`] of the recipe, or `None` for a recipe with none of the three lines. A candidate or an unused
+    /// inputs list without a layout says nothing that the packer can act on, so the parser refuses it, and so a
+    /// candidate named twice.
+    fn merge(self) -> Result<Option<MainJarMerge>> {
+        let Some(layout) = self.layout else {
+            if !self.candidates.is_empty() || self.unused_inputs_list.is_some() {
+                bail!("`merge-candidate=` and `unused-inputs-list=` require `main-jar-layout=`");
+            }
+            return Ok(None);
+        };
+        for (index, candidate) in self.candidates.iter().enumerate() {
+            if self.candidates[..index].iter().any(|other| other.module == candidate.module) {
+                bail!("the merge candidate {} is named twice", candidate.module);
+            }
+        }
+        Ok(Some(MainJarMerge {
+            layout,
+            candidates: self.candidates,
+            unused_inputs_list: self.unused_inputs_list,
+        }))
+    }
 }
 
 /// Resolves a path of a recipe against `base_dir`, and keeps an absolute path as it is. It refuses a path with a `.` or
@@ -140,7 +274,7 @@ pub fn resolve_path(value: &str, base_dir: &Path) -> Result<PathBuf> {
     clippy::unnecessary_debug_formatting,
     reason = "the Debug form quotes the path, and a refusal keeps its text"
 )]
-fn check_destinations(spec: &MergeSpec, trace: Option<&Path>) -> Result<()> {
+fn check_destinations(spec: &MergeSpec, trace: Option<&Path>, main_jar: Option<&MainJarMerge>) -> Result<()> {
     if spec.sources.is_empty() {
         bail!("no inputs for {:?}", spec.output);
     }
@@ -160,15 +294,29 @@ fn check_destinations(spec: &MergeSpec, trace: Option<&Path>) -> Result<()> {
         ("a metadata destination", spec.metadata_file.as_deref()),
         ("a native tree destination", tree),
         ("a trace destination", trace),
+        (
+            "an unused inputs destination",
+            main_jar.and_then(|merge| merge.unused_inputs_list.as_deref()),
+        ),
     ];
+    let main_jar_inputs: Vec<&Path> = main_jar
+        .into_iter()
+        .flat_map(|merge| std::iter::once(merge.layout.as_path()).chain(merge.candidates.iter().map(|candidate| candidate.path.as_path())))
+        .collect();
     for (index, (kind, path)) in destinations.iter().enumerate() {
         let Some(path) = path else { continue };
         if destinations[..index].iter().any(|(_, other)| other == &Some(*path)) {
             bail!("{kind} is another output of the recipe: {}", path.display());
         }
-        if spec.sources.iter().any(|source| source.path() == *path) {
+        if spec.sources.iter().any(|source| source.path() == *path) || main_jar_inputs.contains(path) {
             bail!("{kind} is an input: {}", path.display());
         }
+    }
+    if main_jar.is_some() && spec.native.is_some() {
+        bail!(
+            "{}: a main jar merge cannot be combined with the natives mode",
+            spec.output.display()
+        );
     }
     Ok(())
 }

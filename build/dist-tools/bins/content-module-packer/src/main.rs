@@ -17,9 +17,13 @@
 //! regular file. At a link, the merge wrote the bytes into another file. The inventory reads and hashes each file of a
 //! tree.
 //!
+//! A recipe with `main-jar-layout=` packs the main jar of a plugin. [`main_jar`] reads the layout file of the plugin and
+//! adds the content modules that merge into the main jar.
+//!
 //! A Bazel action runs one process for one jar, so the command line of a failed action reproduces the failure.
 
 mod inventory;
+mod main_jar;
 mod options;
 mod pack;
 #[cfg(test)]
@@ -62,10 +66,16 @@ fn run(arguments: impl IntoIterator<Item = OsString>, base_dir: &Path, stderr: &
 
     // The recipe names the trace destination, so the parse comes before the tracer. Thus the parse is not in the root
     // span, and a recipe that does not parse writes no span file.
-    let recipe = match jarpack::parse_flag_file(&base_dir.join(&flag_file), base_dir) {
+    let mut recipe = match jarpack::parse_flag_file(&base_dir.join(&flag_file), base_dir) {
         Ok(recipe) => recipe,
         Err(error) => return report_failure(stderr, &error),
     };
+    // A main jar learns its merged content modules from the layout file, so the recipe is complete only after it.
+    if let Some(merge) = &recipe.main_jar
+        && let Err(error) = main_jar::resolve(&mut recipe.spec, merge)
+    {
+        return report_failure(stderr, &error);
+    }
 
     trace::run_traced(SERVICE_NAME, recipe.trace_file.as_deref(), FAILURE, stderr, |tracer, stderr| {
         let root = tracer.span("pack content modules");

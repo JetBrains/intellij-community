@@ -30,6 +30,9 @@ plan files through pluginpack. Each other input fails with an error that names i
 | `META-INF/listOfEntities.txt` with `merge_entities` | UTF-8 text | other bytes |
 | A native entry in `nativelib::select` | ASCII | other names. The family match folds ASCII case only. |
 | The native tree before the pack | an empty directory | an absent directory, or a directory that holds an entry |
+| `rename=<rule>=<entry>=<target>`, `skip=<rule>=<entry>` | right after a `library=` line or another rule line, with no empty part and no `=` in a part | a rule after any other line, an empty part, or a part with `=` |
+| An entry rule | a library source, an entry that one jar of its rule has, a new name | a module source, a natives jar, a rule that renames to the same name, two rules of one entry of one jar, and a rule whose entry no jar of the rule has |
+| `main-jar-layout=`, `merge-candidate=<module>=<path>`, `unused-inputs-list=` | one layout, candidates with distinct modules, one unused inputs list | a candidate or a list without a layout, a second layout or list, a module named twice, a natives jar, and a list that is an input or another output |
 
 The packer writes no directory record, and it refuses `directory-entries=` as an unknown option. A directory of a
 non-class file is an index row of `__index__`.
@@ -97,6 +100,20 @@ recipe, the `trace-file=` path included.
 `EntryFilter::ModuleOutput` is `module_output_name_filter`, and `EntryFilter::Library` is `library_name_filter`. The
 plan contract of pluginpack names the same two filters. A source has no entry overrides, because natives mode
 reserves its names inside the merge.
+
+## Entry rules
+
+An `EntryRule` of `MergeSpec::entry_rules` is one rule of `packed_deps_entry_renaming` of `ij_plugin_module` on one
+library source. It renames an entry or skips it before the entry filter, so the filter of the source reads the new name.
+A rule of a group of jars has one `id` on each jar of the group. The merge refuses an `id` whose entry no jar of the
+group has, as `LibraryEntryRenaming.checkAllRulesApplied` does.
+
+## Main jars
+
+`FlagFile::main_jar` states the merge of the main jar of a plugin. The candidates are no sources of the spec. The packer
+reads the layout file of the plugin with the `pluginlayout` crate, appends a `module=` source for each content module
+that the layout merges, in the order of the layout, and writes the other candidates to the unused inputs list. Each line
+of the list is the path as the recipe writes it.
 
 ## Natives
 

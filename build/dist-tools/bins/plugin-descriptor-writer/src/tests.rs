@@ -545,6 +545,7 @@ fn mode_selection() {
         (&["--product-descriptor", "--out=o"][..], Some(Mode::ProductDescriptor)),
         (&["--application-info", "--out=o"][..], Some(Mode::ApplicationInfo)),
         (&["--out=o", "--stamp-application-info"][..], Some(Mode::StampApplicationInfo)),
+        (&["--bound-modules", "--out=o"][..], Some(Mode::BoundModules)),
         // A value option of the frontend mode is not the mode of a product.
         (
             &["--application-info", "--product-application-info=p.xml"][..],
@@ -565,6 +566,8 @@ fn invalid_modes_are_refused() {
         &["--application-info", "--embedded-product"][..],
         &["--embedded-product", "--product-descriptor"][..],
         &["--application-info", "--stamp-application-info"][..],
+        &["--bound-modules", "--embedded-product"][..],
+        &["--bound-modules=true"][..],
         &["--product-descriptor=true"][..],
         &["--stamp-application-info="][..],
         &["--embedded-product=true"][..],

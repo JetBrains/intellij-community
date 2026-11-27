@@ -14,6 +14,8 @@ workspace = true
 filemeta.workspace = true
 jarpack.workspace = true
 trace.workspace = true
+# The packer reads the layout file of a plugin to merge its main jar.
+pluginlayout.workspace = true
 cli.workspace = true
 anyhow.workspace = true
 

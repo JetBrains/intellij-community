@@ -146,6 +146,7 @@ dependencies = [
  "cli",
  "filemeta",
  "jarpack",
+ "pluginlayout",
  "serde_json",
  "tempfile",
  "testkit",
@@ -255,6 +256,7 @@ dependencies = [
  "filemeta",
  "javaglob",
  "planfile",
+ "pluginlayout",
  "serde",
  "serde_json",
  "tempfile",
@@ -692,6 +694,7 @@ dependencies = [
  "appinfo",
  "cli",
  "jarpack",
+ "pluginlayout",
  "testkit",
  "zip",
 ]
@@ -711,6 +714,16 @@ dependencies = [
  "testkit",
  "walkdir",
  "zip",
+]
+
+[[package]]
+name = "pluginlayout"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "serde",
+ "serde_json",
+ "testkit",
 ]
 
 [[package]]

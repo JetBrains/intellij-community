@@ -1356,3 +1356,157 @@ fn prepared_component_reads_the_two_parts_of_a_split_remainder() {
         &["the descriptor part of a remainder omits no asset"],
     );
 }
+
+/// The layout of the packed fixture: the split module keeps its jar, and a second module merges into the main jar.
+const PACKED_LAYOUT: &str = r#"{
+  "version": 1,
+  "descriptorModule": "intellij.json",
+  "contentModules": [
+    {"name": "intellij.json.split", "loading": "optional", "placement": {"jar": "lib/modules/intellij.json.split.jar"}},
+    {"name": "intellij.json.merged", "loading": "required", "placement": "mainJar"}
+  ]
+}"#;
+
+/// The packed fixture of an `ij_plugin` target: the content module jars name their module, and the layout places them.
+fn layout_spec() -> Value {
+    let mut spec = packed_spec(false);
+    spec["layout"] = json!("metadata/layout.json");
+    spec["jars"][2] =
+        json!({"module": "intellij.json.split", "source": "payload/intellij.json.split.jar", "metadata": "metadata/split.json"});
+    spec["jars"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"module": "intellij.json.merged", "source": "payload/intellij.json.merged.jar", "metadata": "metadata/merged.json"}));
+    spec
+}
+
+fn write_layout_fixture(spec: &Value) {
+    write_packed_fixture(spec);
+    write_inventory("metadata/merged.json", &[file_entry("intellij.json.merged.jar", 40, 16, 0o644)]);
+    write_file("metadata/layout.json", PACKED_LAYOUT);
+}
+
+#[test]
+fn packed_component_places_a_module_jar_by_the_layout() {
+    let _directory = WorkingDirectory::enter();
+    write_layout_fixture(&layout_spec());
+    run_collector(&plugin_component_args()).assert_success();
+    let entries = manifest_entries("component.json");
+    let paths: Vec<&String> = entries.keys().collect();
+    // The merged module is in the main jar, so its own jar is not placed.
+    assert_eq!(
+        paths,
+        [
+            "plugins/json/lib/json-rpc-1.0.jar",
+            "plugins/json/lib/json.jar",
+            "plugins/json/lib/modules/intellij.json.split.jar"
+        ]
+    );
+    assert_eq!(
+        entries["plugins/json/lib/modules/intellij.json.split.jar"]["source"],
+        json!("payload/intellij.json.split.jar")
+    );
+}
+
+#[test]
+fn packed_component_refuses_a_module_jar_that_the_layout_cannot_place() {
+    type Change = fn(&mut Value);
+    let scenarios: [(&str, Change, &str); 5] = [
+        (
+            "no layout",
+            |spec| {
+                spec.as_object_mut().unwrap().remove("layout");
+            },
+            "names the module intellij.json.split, and the spec names no layout",
+        ),
+        (
+            "unknown module",
+            |spec| spec["jars"][2]["module"] = json!("intellij.json.absent"),
+            "the layout has no such content module",
+        ),
+        (
+            "destination and module",
+            |spec| spec["jars"][2]["destination"] = json!("lib/modules/intellij.json.split.jar"),
+            "must state exactly one of destination and module",
+        ),
+        (
+            "neither destination nor module",
+            |spec| {
+                spec["jars"][0].as_object_mut().unwrap().remove("destination");
+            },
+            "must state exactly one of destination and module",
+        ),
+        (
+            "a layout that no jar reads",
+            |spec| {
+                spec["jars"][2] = json!({"destination": "lib/modules/intellij.json.split.jar", "source": "payload/intellij.json.split.jar", "metadata": "metadata/split.json"});
+                spec["jars"].as_array_mut().unwrap().pop();
+            },
+            "the spec names a layout, and no jar names a module",
+        ),
+    ];
+    for (name, change, want) in scenarios {
+        let _directory = WorkingDirectory::enter();
+        let mut spec = layout_spec();
+        change(&mut spec);
+        write_layout_fixture(&spec);
+        let outcome = run_collector(&plugin_component_args());
+        assert_ne!(outcome.code, 0, "{name}: accepted");
+        assert!(outcome.errors.contains(want), "{name}: {}", outcome.errors);
+    }
+}
+
+#[test]
+fn packed_component_refuses_a_layout_that_is_no_input() {
+    let _directory = WorkingDirectory::enter();
+    let mut spec = layout_spec();
+    spec["layout"] = json!("payload/intellij.json.jar");
+    write_layout_fixture(&spec);
+    write_file("payload/intellij.json.jar", PACKED_LAYOUT);
+    run_collector(&plugin_component_args()).assert_error("overlaps payload");
+}
+
+#[test]
+fn packed_component_gives_a_copy_its_stated_mode() {
+    let _directory = WorkingDirectory::enter();
+    let mut spec = packed_spec(true);
+    spec.as_object_mut().unwrap().remove("executables");
+    spec["files"][0]["mode"] = json!("0755");
+    spec["files"][1]["mode"] = json!("0644");
+    write_packed_fixture(&spec);
+    run_collector(&plugin_component_args()).assert_success();
+    let entries = manifest_entries("component.json");
+    assert_eq!(entries["plugins/json/bin/helper.sh"]["executable"], json!(true));
+    assert_eq!(entries["plugins/json/openui/renderer.zip"].get("executable"), None);
+
+    spec["files"][0]["mode"] = json!("0700");
+    write_packed_fixture(&spec);
+    run_collector(&plugin_component_args()).assert_error("unknown variant `0700`");
+}
+
+#[cfg(unix)]
+#[test]
+fn packed_component_gives_each_file_of_a_tree_the_mode_of_the_tree() {
+    let _directory = WorkingDirectory::enter();
+    write_tree_fixture();
+    let mut spec = tree_spec();
+    spec["files"][0]["mode"] = json!("0755");
+    write_json("component-spec.json", &spec);
+    run_collector(&plugin_component_args()).assert_success();
+    let entries = manifest_entries("component.json");
+    for (path, entry) in entries.iter().filter(|(path, _)| path.starts_with("plugins/json/web")) {
+        let want = (entry["type"] == json!("component-file")).then_some(&json!(true));
+        assert_eq!(entry.get("executable"), want, "{path}");
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn prepared_component_refuses_a_layout() {
+    let _directory = WorkingDirectory::enter();
+    let fixture = Prepared::new();
+    let mut spec = fixture.spec;
+    spec["layout"] = json!("metadata/layout.json");
+    write_json("component-spec.json", &spec);
+    run_collector(&plugin_component_args()).assert_error("names no copied files and no layout");
+}

@@ -7,7 +7,7 @@ use crate::tests::testjar::{
     AGENT_MANIFEST, Scratch, agent_sources, digest, entry, entry_names, is_library, pack, parse_recipe, parse_recipe_file, read_entry,
     write_zip_jar,
 };
-use crate::{MANIFEST_ENTRY_NAME, MergeSpec, Source, resolve_path};
+use crate::{EntryRule, MANIFEST_ENTRY_NAME, MainJarMerge, MergeCandidate, MergeSpec, Source, resolve_path};
 
 fn at_root(relative: &str) -> PathBuf {
     Path::new("/exec/root").join(relative)
@@ -356,5 +356,154 @@ fn parse_flag_file_rejects_a_file_source_it_cannot_read() {
             parse_recipe(&scratch, lines).is_err(),
             "{name}: an error, not a source that packs the wrong bytes"
         );
+    }
+}
+
+#[test]
+fn parse_flag_file_reads_the_entry_rules_of_a_library_source() {
+    let scratch = Scratch::new();
+    let spec = parse_recipe(
+        &scratch,
+        "output=out/a.jar\nmodule=mod/a.jar\nlibrary=lib/b.jar\nrename=1=about.html=about-b.html\nskip=2=META-INF/B.SF\n\
+         library=lib/c.jar\nlibrary=lib/d.jar\nskip=2=META-INF/B.SF\n",
+    )
+    .unwrap();
+    let rule = |id: &str, source: usize, entry: &str, target: Option<&str>| EntryRule {
+        id: id.to_owned(),
+        source,
+        entry: entry.to_owned(),
+        target: target.map(str::to_owned),
+    };
+    assert_eq!(
+        spec.entry_rules,
+        [
+            rule("1", 1, "about.html", Some("about-b.html")),
+            rule("2", 1, "META-INF/B.SF", None),
+            rule("2", 3, "META-INF/B.SF", None),
+        ]
+    );
+}
+
+#[test]
+fn parse_flag_file_refuses_an_entry_rule_without_its_library() {
+    let scratch = Scratch::new();
+    for (name, lines, want) in [
+        (
+            "before a source",
+            "output=out/a.jar\nskip=1=a.txt\nlibrary=lib/b.jar\n",
+            "must follow a `library=` line",
+        ),
+        (
+            "after a module",
+            "output=out/a.jar\nmodule=mod/a.jar\nskip=1=a.txt\n",
+            "must follow a `library=` line",
+        ),
+        (
+            "after another line",
+            "output=out/a.jar\nlibrary=lib/b.jar\nmerge-entities=true\nskip=1=a.txt\n",
+            "must follow a `library=` line",
+        ),
+        (
+            "a rename without a target",
+            "output=out/a.jar\nlibrary=lib/b.jar\nrename=1=a.txt\n",
+            "expected `rename=",
+        ),
+        (
+            "a skip with a target",
+            "output=out/a.jar\nlibrary=lib/b.jar\nskip=1=a.txt=b.txt\n",
+            "expected `rename=",
+        ),
+        (
+            "an empty rule",
+            "output=out/a.jar\nlibrary=lib/b.jar\nskip==a.txt\n",
+            "states an empty part",
+        ),
+        (
+            "an empty target",
+            "output=out/a.jar\nlibrary=lib/b.jar\nrename=1=a.txt=\n",
+            "states an empty part",
+        ),
+    ] {
+        let error = parse_recipe(&scratch, lines).expect_err(name);
+        assert!(format!("{error:#}").contains(want), "{name}: {error:#}");
+    }
+}
+
+#[test]
+fn parse_flag_file_reads_a_main_jar_merge() {
+    let scratch = Scratch::new();
+    let flag_file = parse_recipe_file(
+        &scratch,
+        "output=out/cron.jar\nmain-jar-layout=out/layout.json\nunused-inputs-list=out/cron.unused\npatch=META-INF/plugin.xml=out/plugin.xml\n\
+         module=mod/cron.jar\nmerge-candidate=intellij.cron.a=mod/a.jar\nmerge-candidate=intellij.cron.b=mod/b.jar\n",
+    )
+    .unwrap();
+    assert_eq!(
+        flag_file.main_jar,
+        Some(MainJarMerge {
+            layout: at_root("out/layout.json"),
+            candidates: vec![
+                MergeCandidate {
+                    module: "intellij.cron.a".to_owned(),
+                    path: at_root("mod/a.jar"),
+                    recipe_path: "mod/a.jar".to_owned(),
+                },
+                MergeCandidate {
+                    module: "intellij.cron.b".to_owned(),
+                    path: at_root("mod/b.jar"),
+                    recipe_path: "mod/b.jar".to_owned(),
+                },
+            ],
+            unused_inputs_list: Some(at_root("out/cron.unused")),
+        })
+    );
+    // The candidates are no sources of the recipe. The packer adds the merged ones after it reads the layout.
+    assert_eq!(flag_file.spec.sources.len(), 2);
+    let plain = parse_recipe_file(&scratch, "output=out/a.jar\nmodule=mod/a.jar\n").unwrap();
+    assert_eq!(plain.main_jar, None);
+}
+
+#[test]
+fn parse_flag_file_refuses_a_main_jar_merge_that_says_one_thing_and_packs_another() {
+    let scratch = Scratch::new();
+    for (name, lines, want) in [
+        (
+            "a candidate without a layout",
+            "output=out/a.jar\nmodule=mod/a.jar\nmerge-candidate=m=mod/m.jar\n",
+            "require `main-jar-layout=`",
+        ),
+        (
+            "an unused list without a layout",
+            "output=out/a.jar\nmodule=mod/a.jar\nunused-inputs-list=out/u\n",
+            "require `main-jar-layout=`",
+        ),
+        (
+            "two layouts",
+            "output=out/a.jar\nmain-jar-layout=out/l.json\nmain-jar-layout=out/m.json\nmodule=mod/a.jar\n",
+            "one `main-jar-layout=`",
+        ),
+        (
+            "a candidate twice",
+            "output=out/a.jar\nmain-jar-layout=out/l.json\nmodule=mod/a.jar\nmerge-candidate=m=mod/m.jar\nmerge-candidate=m=mod/n.jar\n",
+            "the merge candidate m is named twice",
+        ),
+        (
+            "a candidate without a module",
+            "output=out/a.jar\nmain-jar-layout=out/l.json\nmodule=mod/a.jar\nmerge-candidate=mod/m.jar\n",
+            "expected `merge-candidate=<module>=<path>`",
+        ),
+        (
+            "an unused list that is the jar",
+            "output=out/a.jar\nmain-jar-layout=out/l.json\nunused-inputs-list=out/a.jar\nmodule=mod/a.jar\n",
+            "an unused inputs destination is another output",
+        ),
+        (
+            "an unused list that is a candidate",
+            "output=out/a.jar\nmain-jar-layout=out/l.json\nunused-inputs-list=mod/m.jar\nmodule=mod/a.jar\nmerge-candidate=m=mod/m.jar\n",
+            "an unused inputs destination is an input",
+        ),
+    ] {
+        let error = parse_recipe(&scratch, lines).expect_err(name);
+        assert!(format!("{error:#}").contains(want), "{name}: {error:#}");
     }
 }

@@ -6,6 +6,7 @@
 //! The `--product-descriptor` mode does the same for the product descriptor of the application-info module.
 //! The `--application-info` mode produces the application info of the embedded JetBrains Client.
 //! The `--stamp-application-info` mode stamps the application info of a product.
+//! The `--bound-modules` mode writes the descriptor and the layout file of an `ij_plugin` target, see [`bound_modules`].
 //!
 //! With no mode flag, it is the executor of the `dist_plugin_descriptor` rule
 //! (`community/platform/build-scripts/bazel-rules/dist_plugin_descriptor.bzl`), and the counterpart of
@@ -17,7 +18,7 @@
 //!
 //! ### The subset
 //!
-//! The writer covers what the four descriptor rules state and what the declared descriptors hold. It refuses the rest
+//! The writer covers what the descriptor rules state and what the declared descriptors hold. It refuses the rest
 //! with an error that names the input. The request is one `--flagfile=<file>` argument, because every rule passes
 //! its options that way. An option that no rule states is unknown here, and so is an option that the rules have but
 //! no target sets. The reader of [`descriptorxml`], in the `appinfo` crate, lists the XML constructs that it refuses. A refusal turns a new
@@ -53,6 +54,7 @@
 //! contains none of the four words, and a new name must also avoid them.
 
 mod application_info;
+mod bound_modules;
 mod compose;
 mod embedded_product;
 mod markers;
@@ -95,6 +97,7 @@ fn execute(arguments: impl IntoIterator<Item = OsString>) -> Result<()> {
         Some(Mode::ProductDescriptor) => product_descriptor::run(options),
         Some(Mode::ApplicationInfo) => application_info::run(options),
         Some(Mode::StampApplicationInfo) => stamp_application_info::run(options),
+        Some(Mode::BoundModules) => bound_modules::run(options),
         None => run_plugin_descriptor(options),
     }
 }
@@ -112,21 +115,23 @@ fn read_request(arguments: impl IntoIterator<Item = OsString>) -> Result<(Option
     Ok((mode, options))
 }
 
-/// The four mode flags. A request with none of them patches a plugin descriptor.
+/// The five mode flags. A request with none of them patches a plugin descriptor.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Mode {
     EmbeddedProduct,
     ProductDescriptor,
     ApplicationInfo,
     StampApplicationInfo,
+    BoundModules,
 }
 
 impl Mode {
-    const ALL: [Self; 4] = [
+    const ALL: [Self; 5] = [
         Self::EmbeddedProduct,
         Self::ProductDescriptor,
         Self::ApplicationInfo,
         Self::StampApplicationInfo,
+        Self::BoundModules,
     ];
 
     const fn flag(self) -> &'static str {
@@ -135,6 +140,7 @@ impl Mode {
             Self::ProductDescriptor => "--product-descriptor",
             Self::ApplicationInfo => "--application-info",
             Self::StampApplicationInfo => "--stamp-application-info",
+            Self::BoundModules => "--bound-modules",
         }
     }
 }
