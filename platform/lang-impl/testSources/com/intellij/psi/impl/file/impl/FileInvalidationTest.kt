@@ -14,6 +14,7 @@ import com.intellij.psi.FileViewProvider
 import com.intellij.psi.PsiManager
 import com.intellij.psi.impl.DebugUtil
 import com.intellij.psi.impl.PsiManagerEx
+import com.intellij.testFramework.PsiRevalidationTestUtil
 import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.assertNoErrorLogged
 import com.intellij.testFramework.common.timeoutRunBlocking
@@ -123,6 +124,8 @@ internal class FileInvalidationTest {
       }
       virtualFile.delete(this)
     }
+
+    PsiRevalidationTestUtil.awaitRevalidation(project)
 
     val cachedProviders = readAction {
       Assertions.assertNull(fileManager.findCachedViewProvider(virtualFile), "The lookup must give no view provider of the deleted file")

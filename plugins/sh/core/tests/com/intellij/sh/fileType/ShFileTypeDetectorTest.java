@@ -12,6 +12,7 @@ import com.intellij.psi.PsiDocumentManager;
 import com.intellij.psi.PsiFile;
 import com.intellij.sh.ShFileType;
 import com.intellij.testFramework.EdtTestUtil;
+import com.intellij.testFramework.PsiRevalidationTestUtil;
 import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
@@ -73,6 +74,7 @@ public class ShFileTypeDetectorTest {
         fileTypeManagerEx.makeFileTypesChange("sh file type detector test", EmptyRunnable.getInstance());
       });
     });
+    PsiRevalidationTestUtil.waitForRevalidation(myFixture.getProject());
     assertTrue(expectedFileType.isInstance(myFixture.getFile().getFileType()));
   }
 }

@@ -29,12 +29,14 @@ import com.intellij.psi.PsiTreeChangeListener;
 import com.intellij.psi.impl.PsiManagerEx;
 import com.intellij.psi.impl.PsiTreeChangeEventImpl;
 import com.intellij.psi.impl.PsiTreeChangePreprocessor;
+import com.intellij.psi.impl.file.impl.EagerViewProviderRevalidation;
 import com.intellij.psi.impl.file.impl.FileManager;
 import com.intellij.psi.impl.file.impl.FileManagerEx;
 import com.intellij.psi.search.GlobalSearchScope;
 import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.IndexingTestUtil;
 import com.intellij.testFramework.LoggedErrorProcessor;
+import com.intellij.testFramework.PsiRevalidationTestUtil;
 import com.intellij.testFramework.PsiTestUtil;
 import com.intellij.testFramework.SkipSlowTestLocally;
 import com.intellij.testFramework.VfsTestUtil;
@@ -207,6 +209,7 @@ public class PsiEventsTest {
     myPsiManager.addPsiTreeChangeListener(listener, myTestRootDisposable);
 
     VfsTestUtil.deleteFile(dir);
+    PsiRevalidationTestUtil.waitForRevalidation(myProject);
     VfsTestUtil.deleteFile(file);
 
     String string = listener.getEventsString();
@@ -217,9 +220,6 @@ public class PsiEventsTest {
       childRemoved
       """;
 
-    // TODO is the correct result, see IJPL-241524,
-    // assertEquals(expectedCorrect, string);
-
     String expectedDefacto = """
       beforeChildRemoval
       childRemoved
@@ -227,8 +227,9 @@ public class PsiEventsTest {
       propertyChanged propUnloadedPsi
       """;
 
-    // TODO is incorrect result, see IJPL-241524,
-    assertEquals(expectedDefacto, string);
+    // With eager view provider revalidation, revalidating `file` after deleting `dir` restores its cached parent directory
+    // before `file` is deleted; without it, the parent directory stays cleared (IJPL-241524).
+    assertEquals(EagerViewProviderRevalidation.isEnabled() ? expectedCorrect : expectedDefacto, string);
   }
 
   @Test

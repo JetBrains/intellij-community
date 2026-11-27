@@ -41,6 +41,7 @@ import com.intellij.psi.search.GlobalSearchScope;
 import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.IndexingTestUtil;
 import com.intellij.testFramework.PlatformTestUtil;
+import com.intellij.testFramework.PsiRevalidationTestUtil;
 import com.intellij.testFramework.PsiTestUtil;
 import com.intellij.testFramework.VfsTestUtil;
 import com.intellij.testFramework.junit5.TestApplication;
@@ -305,23 +306,27 @@ public class FileManagerTest {
   @Test
   public void testChangeFileTypes() {
     final VirtualFile file = createChildData(myPrjDir1, "aaa.txt");
+    FileManagerEx fileManager = myPsiManager.getFileManagerEx();
 
-    WriteCommandAction.writeCommandAction(myProject).run(() -> {
-      FileTypeManagerImpl fileTypeManager = (FileTypeManagerImpl)FileTypeManager.getInstance();
-      try {
-        FileManagerEx fileManager = myPsiManager.getFileManagerEx();
+
+    FileTypeManagerImpl fileTypeManager = (FileTypeManagerImpl)FileTypeManager.getInstance();
+    try {
+      WriteCommandAction.writeCommandAction(myProject).run(() -> {
         fileManager.findFile(file);
-
         fileTypeManager.removeAssociation(FileTypes.PLAIN_TEXT, new ExtensionFileNameMatcher("txt"));
         fileTypeManager.associate(JavaFileType.INSTANCE, new ExtensionFileNameMatcher("txt"));
-
+      });
+      PsiRevalidationTestUtil.waitForRevalidation(myProject);
+    }
+    finally {
+      WriteCommandAction.writeCommandAction(myProject).run(() -> {
         fileManager.checkConsistency();
-      }
-      finally {
+
         fileTypeManager.associate(FileTypes.PLAIN_TEXT, new ExtensionFileNameMatcher("txt"));
         fileTypeManager.removeAssociation(JavaFileType.INSTANCE, new ExtensionFileNameMatcher("txt"));
-      }
-    });
+      });
+      PsiRevalidationTestUtil.waitForRevalidation(myProject);
+    }
   }
 
   @Test

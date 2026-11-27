@@ -29,6 +29,7 @@ import com.intellij.psi.search.PackageScope;
 import com.intellij.psi.util.FindClassUtil;
 import com.intellij.testFramework.DumbModeTestUtils;
 import com.intellij.testFramework.IndexingTestUtil;
+import com.intellij.testFramework.PsiRevalidationTestUtil;
 import com.intellij.testFramework.PsiTestUtil;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
@@ -139,24 +140,36 @@ public class FindClassTest {
 
   @Test
   public void testClassUnderIgnoredFolder() {
+    PsiClass psiClass = ReadAction.computeBlocking(() -> {
+      PsiClass psiClazz = myJavaFacade.findClass("p.A", GlobalSearchScope.allScope(myProject));
+      assertNotNull(psiClazz);
+      assertEquals("p.A", psiClazz.getQualifiedName());
+
+      assertTrue(psiClazz.isValid());
+      return psiClazz;
+    });
+
+    FileTypeManager fileTypeManager = FileTypeManager.getInstance();
+    String ignoredFilesList = fileTypeManager.getIgnoredFilesList();
     WriteAction.runAndWait(() -> {
-      PsiClass psiClass = myJavaFacade.findClass("p.A", GlobalSearchScope.allScope(myProject));
-      assertEquals("p.A", psiClass.getQualifiedName());
-
-      assertTrue(psiClass.isValid());
-
-      FileTypeManager fileTypeManager = FileTypeManager.getInstance();
-      String ignoredFilesList = fileTypeManager.getIgnoredFilesList();
       fileTypeManager.setIgnoredFilesList(ignoredFilesList + ";p");
-      try {
-        assertFalse(psiClass.isValid());
-      }
-      finally {
+    });
+    try {
+      PsiRevalidationTestUtil.waitForRevalidation(myProject);
+      ReadAction.runBlocking(() -> assertFalse(psiClass.isValid()));
+    }
+    finally {
+      WriteAction.runAndWait(() -> {
         fileTypeManager.setIgnoredFilesList(ignoredFilesList);
-      }
+      });
+      PsiRevalidationTestUtil.waitForRevalidation(myProject);
+    }
 
-      psiClass = myJavaFacade.findClass("p.A");
-      assertTrue(psiClass.isValid());
+    IndexingTestUtil.waitUntilIndexesAreReady(myProject);
+    ReadAction.runBlocking(() -> {
+      PsiClass foundClass = myJavaFacade.findClass("p.A");
+      assertNotNull(foundClass);
+      assertTrue(foundClass.isValid());
     });
   }
 

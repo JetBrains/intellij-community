@@ -4,6 +4,7 @@ package com.intellij.psi.impl.file.impl
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.application.runWriteAction
+import com.intellij.openapi.util.Disposer
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiManager
 import com.intellij.psi.PsiTreeChangeAdapter
@@ -17,6 +18,10 @@ import com.intellij.testFramework.junit5.fixture.moduleFixture
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.sourceRootFixture
 import com.intellij.testFramework.junit5.fixture.virtualFileFixture
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotSame
 import org.junit.jupiter.api.Assertions.assertSame
@@ -115,6 +120,70 @@ internal class ViewProviderRevalidatorTest {
 
     assertTrue(psiFile.isValid)
     assertSame(psiFile, findFile())
+  }
+
+  @Test
+  fun `a write action does not deadlock when Dispatchers Default is saturated`() {
+    val cores = Runtime.getRuntime().availableProcessors()
+    val extraFiles = (1..maxOf(4, cores)).map { index ->
+      val vFile = runWriteAction { sourceRootFixture.get().virtualFile.createChildData(this, "extra-$index.txt") }
+      Disposer.register(disposable) { runWriteAction { if (vFile.isValid) vFile.delete(this) } }
+      runReadActionBlocking { PsiManager.getInstance(project).findFile(vFile)!! }
+    }
+    val psiFile = findFile()
+    substitutor.substitute = true
+    blockEvaluation()
+
+    val releaseDefault = CountDownLatch(1)
+    val preSaturateCount = maxOf(0, cores - 1)
+    val preSaturated = CountDownLatch(preSaturateCount)
+    val scope = CoroutineScope(Dispatchers.Default)
+    try {
+      repeat(preSaturateCount) {
+        scope.launch {
+          preSaturated.countDown()
+          releaseDefault.await(1, TimeUnit.MINUTES)
+        }
+      }
+      assertTrue(preSaturated.await(1, TimeUnit.MINUTES), "Default dispatcher did not pre-saturate")
+
+      markPossiblyInvalidated()
+      awaitBlockedEvaluation()
+
+      repeat(cores * 2) {
+        scope.launch {
+          releaseDefault.await(1, TimeUnit.MINUTES)
+        }
+      }
+
+      runWriteAction {}
+    }
+    finally {
+      releaseDefault.countDown()
+      releaseEvaluation()
+      scope.cancel()
+    }
+    PsiRevalidationTestUtil.waitForRevalidation(project)
+
+    assertFalse(psiFile.isValid)
+    assertTrue(extraFiles.all { it.isValid })
+  }
+
+  @Test
+  fun `revalidation drops cached view provider of a deleted file`() {
+    val vFile = runWriteAction { sourceRootFixture.get().virtualFile.createChildData(this, "to-delete.txt") }
+    val psiFile = runReadActionBlocking { PsiManager.getInstance(project).findFile(vFile)!! }
+
+    runWriteAction {
+      fileManager.possiblyInvalidatePhysicalPsi()
+      vFile.delete(this)
+    }
+    PsiRevalidationTestUtil.waitForRevalidation(project)
+
+    assertFalse(psiFile.isValid)
+    runWriteAction {
+      fileManager.checkConsistency()
+    }
   }
 
   private fun findFile(): PsiFile {
