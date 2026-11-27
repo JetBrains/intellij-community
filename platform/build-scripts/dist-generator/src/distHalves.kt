@@ -251,6 +251,9 @@ internal fun computeDistBazelFiles(
     if (upstream == null) DistBuildSections.fold(inputs, foreignSections = emptySet(), reuse = null) else computeUpstreamAwareSections(upstream, inputs)
   }
   upstream?.let(sections::requireResourcesDeclaredBy)
+  if (ijPluginReportRequested()) {
+    print(renderIjPluginConformanceReport(halfName = half.name, conformances = sections.ijPluginConformance.values))
+  }
   val communityProducts = if (upstream == null) {
     emptySet()
   }

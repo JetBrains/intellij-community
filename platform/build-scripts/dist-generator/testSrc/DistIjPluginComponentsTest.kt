@@ -1,0 +1,389 @@
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+package com.intellij.platform.buildScripts.distGenerator
+
+import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
+import org.assertj.core.api.Assertions.entry
+import org.jetbrains.intellij.build.impl.BazelTargetsInfo
+import org.jetbrains.jps.model.JpsElementFactory
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Path
+
+/** The `ij_plugin` conformance of a plugin layout and the report of a half. */
+class DistIjPluginComponentsTest {
+  @TempDir
+  lateinit var dir: Path
+
+  private val index: DistBazelIndex by lazy {
+    syntheticIndex(
+      dir,
+      "intellij.c" to "//plugins/c:c.jar",
+      "intellij.c.content" to "@community//plugins/c/content:content.jar",
+      "intellij.c.helper" to "//plugins/c/helper:helper.jar",
+    )
+  }
+
+  private val libraryJars = mapOf(
+    "@lib//:c-utils" to listOf("c-utils-1.2.3.jar"),
+    "@lib//:c-pair" to listOf("c-first-1.0.jar", "c-second-1.0.jar"),
+  )
+
+  private val declaration = IjPluginDeclaration(label = "//plugins/c:c_plugin", directoryName = null, statesNonClasspathData = false)
+
+  @Test
+  fun `a plugin with the jars of the convention conforms`() {
+    val conformance = check(packaging(jars = mapOf("lib/c.jar" to listOf("intellij.c"), "lib/c-utils.jar" to listOf("@lib//:c-utils"))))
+
+    assertThat(conformance.conforming).isTrue()
+    assertThat(conformance.ijPluginLabel).isEqualTo("//plugins/c:c_plugin")
+  }
+
+  @Test
+  fun `a content module merged into the main jar conforms, and another module there does not`() {
+    val merged = check(packaging(jars = mapOf("lib/c.jar" to listOf("intellij.c", "intellij.c.content"))), contentModules = listOf("intellij.c.content"))
+    val helper = check(packaging(jars = mapOf("lib/c.jar" to listOf("intellij.c", "intellij.c.helper"))))
+
+    assertThat(merged.conforming).isTrue()
+    assertThat(helper.deviations.map { it.toString() })
+      .containsExactly("a module in a jar other than the main jar or its content module jar: lib/c.jar holds intellij.c.helper")
+  }
+
+  @Test
+  fun `each jar that differs from the convention names its deviation`() {
+    val conformance = check(packaging(jars = mapOf(
+      "lib/c-plugin.jar" to listOf("intellij.c", "@lib//:c-utils"),
+      "lib/ext/c-utils.jar" to listOf("@lib//:c-utils"),
+      "lib/helper.jar" to listOf("intellij.c.helper"),
+      "lib/both.jar" to listOf("@lib//:c-utils", "@lib//:c-pair"),
+      "lib/pair.jar" to listOf("@lib//:c-pair"),
+      "lib/unknown.jar" to listOf("@lib//:unknown"),
+      "lib/c-utils-1.2.3.jar" to listOf("@lib//:c-utils"),
+    )))
+
+    assertThat(conformance.deviations.map { it.deviation }).containsExactly(
+      IjPluginDeviation.MAIN_JAR_NAME,
+      IjPluginDeviation.LIBRARY_IN_MAIN_JAR,
+      IjPluginDeviation.JAR_IN_SUBDIRECTORY,
+      IjPluginDeviation.MODULE_IN_OTHER_JAR,
+      IjPluginDeviation.LIBRARIES_IN_ONE_JAR,
+      IjPluginDeviation.LIBRARY_OF_SEVERAL_JARS,
+      IjPluginDeviation.UNKNOWN_LIBRARY,
+      IjPluginDeviation.LIBRARY_JAR_NAME,
+    )
+    assertThat(conformance.deviations.first().toString()).isEqualTo("a main jar name other than the convention: lib/c-plugin.jar, and the convention is lib/c.jar")
+    assertThat(conformance.deviations.last().toString())
+      .isEqualTo("a library jar name other than the convention: lib/c-utils-1.2.3.jar, and the convention is lib/c-utils.jar")
+  }
+
+  @Test
+  fun `a copied file conforms only when the ij_plugin_module states non_classpath_data`() {
+    val packaging = packaging(files = mapOf("bin" to "//plugins/c:dist_resources"), executables = listOf("bin/run.sh"))
+
+    assertThat(check(packaging).deviations.map { it.toString() })
+      .containsExactly("copied files, and the ij_plugin_module of the main module states no non_classpath_data: bin, bin/run.sh")
+    val withData = IjPluginDeclaration(label = declaration.label, directoryName = null, statesNonClasspathData = true)
+    assertThat(check(packaging, declaration = withData).conforming).isTrue()
+  }
+
+  @Test
+  fun `the plugin directory must be the one of the ij_plugin target`() {
+    val renamed = packaging(pluginDirectory = "custom")
+
+    assertThat(check(renamed).deviations.map { it.toString() })
+      .containsExactly("a plugin directory other than the one of the ij_plugin target: custom, and the ij_plugin target states c")
+    val stated = IjPluginDeclaration(label = declaration.label, directoryName = "custom", statesNonClasspathData = false)
+    assertThat(check(renamed, declaration = stated).conforming).isTrue()
+  }
+
+  @Test
+  fun `a product fact of the descriptor leaf does not conform`() {
+    val leaf = leaf(
+      variant = "darwin_aarch64",
+      markers = listOf("m"),
+      versionSuffix = ".1",
+      refusedContentModules = listOf("intellij.c.content"),
+      exactVersion = true,
+      compatibleBuildRange = "EXACT",
+      embedContentModules = false,
+      retainProductDescriptor = true,
+      libraryDescriptors = mapOf("@lib//:c-utils" to "META-INF/x.xml"),
+    )
+
+    assertThat(check(packaging(), leaf = leaf).deviations.map { it.deviation }).containsExactly(
+      IjPluginDeviation.VARIANTS,
+      IjPluginDeviation.MARKERS,
+      IjPluginDeviation.VERSION_SUFFIX,
+      IjPluginDeviation.REFUSED_CONTENT_MODULES,
+      IjPluginDeviation.RETAIN_PRODUCT_DESCRIPTOR,
+      IjPluginDeviation.EXACT_VERSION,
+      IjPluginDeviation.COMPATIBLE_BUILD_RANGE,
+      IjPluginDeviation.SCRAMBLE,
+      IjPluginDeviation.LIBRARY_DESCRIPTORS,
+    )
+  }
+
+  @Test
+  fun `the mode refusals and the separate jars conform, because the bridge computes them`() {
+    val leaf = leaf(modeRefusedContentModules = mapOf("frontend" to listOf("intellij.c.content")), separateJar = listOf("intellij.c.content"))
+
+    assertThat(check(packaging(), leaf = leaf, contentModules = listOf("intellij.c.content")).conforming).isTrue()
+  }
+
+  @Test
+  fun `an xi include of a plugin module package conforms, and one of another package does not`() {
+    val own = leaf(descriptors = mapOf(
+      "//plugins/c:resources/META-INF/c-extra.xml" to "META-INF/c-extra.xml",
+      "@community//plugins/c/content:resources/extra.xml" to "extra.xml",
+    ))
+    val foreign = leaf(descriptors = mapOf("//plugins/other:resources/META-INF/other.xml" to "META-INF/other.xml"))
+
+    assertThat(check(packaging(), leaf = own, contentModules = listOf("intellij.c.content")).conforming).isTrue()
+    assertThat(check(packaging(), leaf = foreign).deviations.map { it.toString() })
+      .containsExactly("an xi:include of a file outside the packages of the plugin modules: //plugins/other:resources/META-INF/other.xml")
+  }
+
+  @Test
+  fun `a plugin without an ij_plugin target, a complex chain and a product package do not conform`() {
+    val complex = checkIjPluginConformance(
+      mainModule = "intellij.c",
+      declaration = null,
+      packaging = null,
+      section = section(),
+      productPackages = emptyList(),
+      index = index,
+      libraryJars = { null },
+    )
+    val crossHalf = check(packaging(crossHalf = true), productPackages = listOf("WebStorm", "Idea"))
+
+    assertThat(complex.deviations.map { it.deviation }).containsExactly(IjPluginDeviation.NO_IJ_PLUGIN_TARGET, IjPluginDeviation.COMPLEX_CHAIN)
+    assertThat(complex.ijPluginLabel).isNull()
+    assertThat(crossHalf.deviations.map { it.toString() }).containsExactly(
+      "a cross-half dev_plugin in the product package",
+      "a product reads another descriptor leaf or packs the plugin differently: Idea, WebStorm",
+    )
+  }
+
+  @Test
+  fun `a content module jar that the plugin packs itself conforms at the path of the convention`() {
+    val packed = check(
+      packaging(jars = mapOf(
+        "lib/c.jar" to listOf("intellij.c"),
+        "lib/modules/intellij.c.content.jar" to listOf("intellij.c.content", "@lib//:c-pair"),
+      )),
+      contentModules = listOf("intellij.c.content"),
+    )
+    val renamed = check(
+      packaging(jars = mapOf("lib/c.jar" to listOf("intellij.c"), "lib/content.jar" to listOf("intellij.c.content"))),
+      contentModules = listOf("intellij.c.content"),
+    )
+
+    assertThat(packed.conforming).isTrue()
+    assertThat(renamed.deviations.map { it.toString() })
+      .containsExactly("a module in a jar other than the main jar or its content module jar: lib/content.jar holds intellij.c.content")
+  }
+
+  @Test
+  fun `a content module jar path other than lib or lib modules does not conform`() {
+    val conformance = check(packaging(moduleJarPaths = mapOf("intellij.c.content" to "lib/content.jar")), contentModules = listOf("intellij.c.content"))
+    val embedded = check(packaging(moduleJarPaths = mapOf("intellij.c.content" to "lib/intellij.c.content.jar")), contentModules = listOf("intellij.c.content"))
+
+    assertThat(conformance.deviations.map { it.toString() })
+      .containsExactly("a content module jar path other than the convention: intellij.c.content at lib/content.jar")
+    assertThat(embedded.conforming).isTrue()
+  }
+
+  @Test
+  fun `the declaration reads the directory name of the plugin section and the data of the build section`() {
+    val buildFile = """
+      |### auto-generated section `build intellij.c` start
+      |ij_plugin_module(
+      |    name = "c",
+      |    non_classpath_data = [":c_data"],
+      |)
+      |### auto-generated section `build intellij.c` end
+      |
+      |### auto-generated section `plugin intellij.c` start
+      |ij_plugin(
+      |    name = "c_plugin",
+      |    descriptor_module = ":c_plugin_module",
+      |    directory_name = "custom",
+      |)
+      |### auto-generated section `plugin intellij.c` end
+      |
+      |### auto-generated section `build intellij.other` start
+      |ij_plugin_module(
+      |    name = "other",
+      |    non_classpath_data = [":other_data"],
+      |)
+      |### auto-generated section `build intellij.other` end
+    """.trimMargin()
+
+    val stated = readIjPluginDeclaration(label = "//plugins/c:c_plugin", mainModule = "intellij.c", buildFile = buildFile)
+    val plain = readIjPluginDeclaration(label = "//plugins/d:d_plugin", mainModule = "intellij.d", buildFile = buildFile)
+
+    assertThat(stated.directoryName).isEqualTo("custom")
+    assertThat(stated.statesNonClasspathData).isTrue()
+    assertThat(plain.directoryName).isNull()
+    assertThat(plain.statesNonClasspathData).isFalse()
+  }
+
+  @Test
+  fun `the library jars are keyed by both spellings of a community label, and a jar label names its own file`() {
+    fun library(target: String, vararg jars: String) = BazelTargetsInfo.LibraryDescription(
+      target = target,
+      jars = jars.toList(),
+      jarTargets = emptyList(),
+      sourceJars = emptyList(),
+    )
+    val targets = BazelTargetsInfo.TargetsFile(
+      modules = mapOf("intellij.c" to BazelTargetsInfo.TargetsFileModuleDescription(
+        productionTargets = listOf("@community//plugins/c:c.jar"),
+        productionJars = emptyList(),
+        testTargets = emptyList(),
+        testJars = emptyList(),
+        moduleLibraries = mapOf("utils" to library("@community//plugins/c:utils", "external/lib/file/utils-2.0.jar")),
+      )),
+      projectLibraries = mapOf("kotlin" to library("@lib//:kotlin", "external/lib/file/kotlin-stdlib-2.3.jar")),
+      pluginDistributionTargets = emptyMap(),
+    )
+
+    val jars = libraryJarFileNames(targets)
+
+    assertThat(jars).containsOnly(
+      entry("@community//plugins/c:utils", listOf("utils-2.0.jar")),
+      entry("//plugins/c:utils", listOf("utils-2.0.jar")),
+      entry("@lib//:kotlin", listOf("kotlin-stdlib-2.3.jar")),
+    )
+    assertThat(libraryTokenJarNames("@lib//:kotlin", jars)).containsExactly("kotlin-stdlib-2.3.jar")
+    assertThat(libraryTokenJarNames("@lib//:org/x/x-1.0.jar", jars)).containsExactly("x-1.0.jar")
+    assertThat(libraryTokenJarNames("@lib//:unknown", jars)).isNull()
+  }
+
+  @Test
+  fun `the report states one line per plugin and the deviations by count`() {
+    val report = renderIjPluginConformanceReport(
+      halfName = "ultimate",
+      conformances = listOf(
+        IjPluginConformance(
+          mainModule = "intellij.d",
+          ijPluginLabel = null,
+          deviations = listOf(
+            IjPluginDeviationRow(IjPluginDeviation.NO_IJ_PLUGIN_TARGET, ""),
+            IjPluginDeviationRow(IjPluginDeviation.COMPLEX_CHAIN, ""),
+          ),
+        ),
+        IjPluginConformance(mainModule = "intellij.c", ijPluginLabel = "//plugins/c:c_plugin", deviations = emptyList()),
+        IjPluginConformance(
+          mainModule = "intellij.e",
+          ijPluginLabel = "//plugins/e:e_plugin",
+          deviations = listOf(IjPluginDeviationRow(IjPluginDeviation.COMPLEX_CHAIN, "")),
+        ),
+      ),
+    )
+
+    val lines = listOf(
+      listOf("ij-plugin", "ultimate", "intellij.c", "yes", "//plugins/c:c_plugin", ""),
+      listOf("ij-plugin", "ultimate", "intellij.d", "no", "-",
+             "no ij_plugin target, because the plugin.xml has no BUILD_USING_BAZEL_MARKER; a complex chain, because the plugin keeps its plan file"),
+      listOf("ij-plugin", "ultimate", "intellij.e", "no", "//plugins/e:e_plugin", "a complex chain, because the plugin keeps its plan file"),
+      listOf("ij-plugin-summary", "ultimate", "1", "conforming plugins of 3"),
+      listOf("ij-plugin-summary", "ultimate", "2", "a complex chain, because the plugin keeps its plan file (1 alone)"),
+      listOf("ij-plugin-summary", "ultimate", "1", "no ij_plugin target, because the plugin.xml has no BUILD_USING_BAZEL_MARKER (0 alone)"),
+    )
+    assertThat(report).isEqualTo(lines.joinToString(separator = "") { it.joinToString(separator = "\t") + "\n" })
+  }
+
+  private fun check(
+    packaging: DistSimplePackaging,
+    declaration: IjPluginDeclaration = this.declaration,
+    leaf: PluginDescriptorLeaf = leaf(),
+    contentModules: List<String> = emptyList(),
+    productPackages: List<String> = emptyList(),
+  ): IjPluginConformance {
+    return checkIjPluginConformance(
+      mainModule = "intellij.c",
+      declaration = declaration,
+      packaging = packaging,
+      section = section(leaf = leaf, contentModules = contentModules),
+      productPackages = productPackages,
+      index = index,
+      libraryJars = { libraryTokenJarNames(it, libraryJars) },
+    )
+  }
+
+  private fun section(leaf: PluginDescriptorLeaf = leaf(), contentModules: List<String> = emptyList()): PendingDevSection {
+    val context = DevSectionContext(
+      mainModule = "intellij.c",
+      isCommunity = false,
+      index = index,
+      outputProvider = SourceRootModuleOutputProvider(JpsElementFactory.getInstance().createModel().project),
+      warn = {},
+    )
+    return PendingDevSection(
+      context = context,
+      content = PluginContentModules(contentModules),
+      descriptors = listOf(leaf),
+      record = DevSectionRecord(descriptorTargets = emptyMap()),
+      loadStatements = emptyList(),
+    )
+  }
+
+  private fun packaging(
+    jars: Map<String, List<String>> = mapOf("lib/c.jar" to listOf("intellij.c")),
+    pluginDirectory: String = "c",
+    moduleJarPaths: Map<String, String> = emptyMap(),
+    crossHalf: Boolean = false,
+    files: Map<String, String> = emptyMap(),
+    executables: List<String> = emptyList(),
+  ): DistSimplePackaging {
+    return DistSimplePackaging(
+      mainModule = "intellij.c",
+      pluginDirectory = pluginDirectory,
+      jars = jars,
+      moduleJarPaths = moduleJarPaths,
+      reusedModules = moduleJarPaths.keys.toList(),
+      crossHalf = crossHalf,
+      contentModuleJarLabels = emptyMap(),
+      classpathJars = emptyList(),
+      files = files,
+      filePrefixes = emptyMap(),
+      executables = executables,
+      treeFiles = emptyList(),
+      testModules = emptyList(),
+    )
+  }
+
+  private fun leaf(
+    variant: String = "",
+    descriptors: Map<String, String> = emptyMap(),
+    libraryDescriptors: Map<String, String> = emptyMap(),
+    refusedContentModules: List<String> = emptyList(),
+    modeRefusedContentModules: Map<String, List<String>> = emptyMap(),
+    separateJar: List<String> = emptyList(),
+    markers: List<String> = emptyList(),
+    versionSuffix: String = "",
+    compatibleBuildRange: String? = null,
+    embedContentModules: Boolean = true,
+    exactVersion: Boolean = false,
+    retainProductDescriptor: Boolean = false,
+  ): PluginDescriptorLeaf {
+    return PluginDescriptorLeaf(
+      variant = variant,
+      descriptor = "resources/META-INF/plugin.xml",
+      descriptors = descriptors,
+      libraryDescriptors = libraryDescriptors,
+      refusedContentModules = refusedContentModules,
+      modeRefusedContentModules = modeRefusedContentModules,
+      separateJar = separateJar,
+      markers = markers,
+      versionSuffix = versionSuffix,
+      compatibleBuildRange = compatibleBuildRange,
+      directoryName = "",
+      embedContentModules = embedContentModules,
+      exactVersion = exactVersion,
+      retainProductDescriptor = retainProductDescriptor,
+      embeddedProductDescriptor = null,
+    )
+  }
+}

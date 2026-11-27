@@ -28,6 +28,7 @@ import org.jetbrains.intellij.build.productLayout.discovery.DiscoveredProduct
 import org.jetbrains.intellij.build.productLayout.stats.DistPlanFileResult
 import org.jetbrains.intellij.build.productLayout.util.DeferredFileUpdater
 import org.jetbrains.jps.model.JpsProject
+import java.nio.file.Files
 import java.nio.file.Path
 import java.util.Collections
 import java.util.IdentityHashMap
@@ -124,6 +125,7 @@ internal class DistBuildSections private constructor(
   private val simplePackagings = TreeMap<String, DistSimplePackaging?>()
   private val divergentPackagings = TreeMap<String, DistSimplePackaging>()
   private val renderedDevSections = TreeMap<String, String>()
+  private val ijPluginConformances = TreeMap<String, IjPluginConformance>()
   private val renderedResourceFilegroups = TreeMap<String, String>()
   private var resourceStatements: DistResourceStatements? = null
   private val pluginExecutionCalls = TreeMap<String, String>()
@@ -231,6 +233,16 @@ internal class DistBuildSections private constructor(
   val pluginPlanEntries: List<DistPluginPlanEntry>
     get() = checkNotNull(boundPluginPlanEntries) { "The plugin plan entries are not bound yet" }
 
+  /**
+   * The `ij_plugin` conformance of every plugin that a baseline product plans, keyed by main module and sorted, see
+   * [checkIjPluginConformance].
+   */
+  val ijPluginConformance: Map<String, IjPluginConformance>
+    get() {
+      check(boundPluginPlanEntries != null) { "The ij_plugin conformance is known after the plugin plan entries are bound" }
+      return Collections.unmodifiableMap(ijPluginConformances)
+    }
+
   /** The body of the `dev <main module>` section of every plugin that states content or a descriptor, keyed by main module. */
   val devSections: Map<String, String>
     get() {
@@ -303,10 +315,41 @@ internal class DistBuildSections private constructor(
       }
     }
     simplePackagings.putAll(byPlugin)
+    checkIjPluginConformances(entries = entries, packagings = byPlugin)
     for ((mainModule, draft) in pendingSections) {
       renderedDevSections.put(mainModule, draft.render(simplePackagings.get(mainModule)).body)
     }
     renderedResourceFilegroups.putAll(renderResourceFilegroups())
+  }
+
+  /** Checks the `ij_plugin` conformance of every plugin of [packagings], see [checkIjPluginConformance]. */
+  private fun checkIjPluginConformances(entries: List<DistPluginPlanEntry>, packagings: Map<String, DistSimplePackaging?>) {
+    val productsByPlugin = entries.groupBy(keySelector = { it.mainModule }, valueTransform = { it.product })
+    val libraryJars = libraryJarFileNames(index.targets)
+    for ((mainModule, packaging) in packagings) {
+      val productPackages = if (packaging == null || mainModule !in residueClasses) {
+        emptyList()
+      }
+      else {
+        productsByPlugin.get(mainModule).orEmpty().filter { readsProductPackage(mainModule, it) }
+      }
+      ijPluginConformances.put(mainModule, checkIjPluginConformance(
+        mainModule = mainModule,
+        declaration = ijPluginDeclaration(mainModule),
+        packaging = packaging,
+        section = pendingSections.get(mainModule),
+        productPackages = productPackages,
+        index = index,
+        libraryJars = { libraryTokenJarNames(it, libraryJars) },
+      ))
+    }
+  }
+
+  /** The `ij_plugin` target of [mainModule] as its `BUILD.bazel` states it, or `null` when the targets JSON names none. */
+  private fun ijPluginDeclaration(mainModule: String): IjPluginDeclaration? {
+    val label = index.targets.pluginDistributionTargets.get(mainModule)?.target ?: return null
+    val buildFile = index.packageDir(mainModule)?.resolve(BUILD_FILE_NAME)?.takeIf { Files.isRegularFile(it) }
+    return readIjPluginDeclaration(label = label, mainModule = mainModule, buildFile = buildFile?.let(Files::readString).orEmpty())
   }
 
   /**

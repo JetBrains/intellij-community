@@ -20,6 +20,8 @@ import kotlin.system.exitProcess
  * Arguments:
  * - `--check`: write nothing, print each file that is out of sync, and exit with 1 when a file is out of sync.
  * - `--verify-plan-units`: also compute the plan of each request and check it against its plan unit.
+ * - `--report-ij-plugin-components`: also print the `ij_plugin` conformance report of the half, see
+ *   [renderIjPluginConformanceReport]. It sets [IJ_PLUGIN_REPORT_PROPERTY].
  *
  * The binary writes only below the community root. It writes no Product DSL XML, because the ultimate tool
  * `bazel run //platform/buildScripts:plugin-model-tool` is the one writer of that XML. The ultimate tool also runs this
@@ -31,6 +33,9 @@ object CommunityDistGenerator {
   @JvmStatic
   fun main(args: Array<String>) {
     val options = parseCommunityDistOptions(args)
+    if (options.reportIjPluginComponents) {
+      System.setProperty(IJ_PLUGIN_REPORT_PROPERTY, "true")
+    }
     val communityRoot = findCommunityRoot(Path.of(System.getenv(BUILD_WORKSPACE_DIRECTORY_ENV) ?: System.getProperty("user.dir")))
     var outOfSync = false
     withoutTracer {
@@ -55,13 +60,25 @@ private const val BUILD_WORKSPACE_DIRECTORY_ENV: String = "BUILD_WORKSPACE_DIREC
 internal const val COMMUNITY_ROOT_MARKER: String = ".community.root.marker"
 
 /** The arguments of the community binary. */
-private class CommunityDistOptions(@JvmField val commit: Boolean, @JvmField val verifyPlanUnits: Boolean)
+private class CommunityDistOptions(
+  @JvmField val commit: Boolean,
+  @JvmField val verifyPlanUnits: Boolean,
+  @JvmField val reportIjPluginComponents: Boolean,
+)
+
+private const val REPORT_IJ_PLUGIN_COMPONENTS_OPTION = "--report-ij-plugin-components"
 
 /** Parses the arguments of [CommunityDistGenerator]. An unknown argument stops the run and names the argument. */
 private fun parseCommunityDistOptions(args: Array<String>): CommunityDistOptions {
-  val unknown = args.filterNot { it == "--check" || it == "--verify-plan-units" }
-  require(unknown.isEmpty()) { "Unknown arguments $unknown. The community binary accepts --check and --verify-plan-units." }
-  return CommunityDistOptions(commit = "--check" !in args, verifyPlanUnits = "--verify-plan-units" in args)
+  val unknown = args.filterNot { it == "--check" || it == "--verify-plan-units" || it == REPORT_IJ_PLUGIN_COMPONENTS_OPTION }
+  require(unknown.isEmpty()) {
+    "Unknown arguments $unknown. The community binary accepts --check, --verify-plan-units and $REPORT_IJ_PLUGIN_COMPONENTS_OPTION."
+  }
+  return CommunityDistOptions(
+    commit = "--check" !in args,
+    verifyPlanUnits = "--verify-plan-units" in args,
+    reportIjPluginComponents = REPORT_IJ_PLUGIN_COMPONENTS_OPTION in args,
+  )
 }
 
 /**

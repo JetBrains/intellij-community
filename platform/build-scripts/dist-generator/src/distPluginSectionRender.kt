@@ -63,6 +63,14 @@ internal class PendingDevSection(
   val refusedContentModules: Set<String>
     get() = descriptors.flatMapTo(HashSet()) { it.refusedContentModules }
 
+  /** The descriptor leaf of each variant that the section states, see [PluginDescriptorLeaf]. */
+  val descriptorLeaves: List<PluginDescriptorLeaf>
+    get() = descriptors
+
+  /** Whether the section is in a community package. */
+  val isCommunity: Boolean
+    get() = context.isCommunity
+
   /** The section with the packaging [packaging]. */
   fun render(packaging: DistSimplePackaging?): DevSectionRender {
     val body = checkNotNull(renderBody(context = context, content = content, descriptors = descriptors, packaging = packaging))
