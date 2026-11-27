@@ -83,7 +83,7 @@ internal class SystemPythonStartCountTest {
   @Test
   fun testDeadEelInCancellationIsForgotten(@TempDir dir: Path, @TestDisposable disposable: Disposable): Unit = timeoutRunBlocking(5.minutes) {
     val python = fakePython(dir, dir.resolve("starts.txt"))
-    val dead = CancellationException("The test environment is cancelled", EelUnavailableException.IntendedExit("The test environment is dead", null))
+    val dead = EelUnavailableException.IntendedExit("The test environment is dead", null)
     ApplicationManager.getApplication().registerExtension(SystemPythonProvider.EP, UnavailableOnceProvider(python, dead), disposable)
     val sut = SystemPythonServiceImpl(this)
     sut.state.userProvidedPythons.add(python.pathString)

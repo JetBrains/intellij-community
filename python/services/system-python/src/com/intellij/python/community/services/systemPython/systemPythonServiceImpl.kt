@@ -98,10 +98,7 @@ class SystemPythonServiceImpl internal constructor(
         Cache(scope, delayer) { eelDescriptor ->
           withContext(NON_INTERACTIVE_ROOT_TRACE_CONTEXT) {
             try {
-              // Eel can wrap its error into a CancellationException. Without the unwrap, the background update would stop silently.
-              EelUnavailableException.unwrapFromCancellationExceptions {
-                searchPythonsPhysicallyNoCache(eelDescriptor.toEelApi())
-              }
+              searchPythonsPhysicallyNoCache(eelDescriptor.toEelApi())
             }
             catch (e: EelUnavailableException) {
               when (e) {

@@ -47,4 +47,5 @@
     <orderEntry type="module" module-name="intellij.idea.community.customization" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.platform.eel.nioFs" scope="TEST" />
   </component>
+  <component name="TestModuleProperties" production-module="intellij.platform.eel" />
 </module>

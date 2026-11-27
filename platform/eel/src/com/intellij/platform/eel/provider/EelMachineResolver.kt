@@ -8,6 +8,7 @@ import com.intellij.platform.eel.EelDescriptor
 import com.intellij.platform.eel.EelMachine
 import com.intellij.platform.eel.EelMachineConnectionProvider
 import com.intellij.platform.eel.EelUnavailableException
+import com.intellij.platform.eel.impl.rethrowEelErrorFromForeignCancellation
 import org.jetbrains.annotations.ApiStatus
 import java.util.ServiceLoader
 
@@ -58,9 +59,10 @@ fun EelDescriptor.getResolvedEelMachine(): EelMachine? {
  */
 @ApiStatus.Experimental
 @Throws(EelUnavailableException::class)
-suspend fun EelDescriptor.toEelApi(): EelApi {
-  return resolveEelMachine().toEelApi(this)
-}
+suspend fun EelDescriptor.toEelApi(): EelApi =
+  rethrowEelErrorFromForeignCancellation {
+    resolveEelMachine().toEelApi(this)
+  }
 
 /**
  * Resolves the [EelMachine] behind this descriptor, holds a lease on its connection while [block] runs, and returns the result of [block].

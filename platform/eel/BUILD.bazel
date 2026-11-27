@@ -155,8 +155,8 @@ jvm_library(
         ],
         allow_empty = True,
     ),
+    associates = ["//platform/eel"],
     kotlinc_opts = ":custom_eel-tests",
-    module_name = "intellij.platform.eel.tests",
     visibility = ["//visibility:public"],
     runtime_deps = [
         # do not sort,
@@ -167,7 +167,6 @@ jvm_library(
     deps = [
         # do not sort,
         "@lib//:kotlin-stdlib",
-        "//platform/eel",
         "//platform/eel/testFramework",
         "//platform/eel-impl",
         "//libraries/kotlinx/coroutines/debug",
