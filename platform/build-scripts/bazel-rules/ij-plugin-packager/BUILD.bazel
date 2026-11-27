@@ -56,6 +56,7 @@ kt_jvm_library(
     kotlinc_opts = "@rules_jvm//:rules_jvm_bootstrap_kotlinc_options",
     visibility = ["//platform/build-scripts/bazel-rules/ij-plugin-packager/tests:__pkg__"],
     deps = [
+        "//libraries/commons/compress",
         "//platform/pluginSystem/parser/impl",
         "@community//build:zip",
         "@community//platform/util",

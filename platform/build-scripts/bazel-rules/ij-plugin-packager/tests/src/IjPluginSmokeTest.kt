@@ -28,6 +28,12 @@ internal class IjPluginSmokeTest {
           file("intellij.ijPluginPackagerSmoke.optional.jar")
         }
       }
+      dir("archive-data") {
+        dir("archive") {
+          file("first.txt", "first")
+          file("tool", "third")
+        }
+      }
       dir("bin") {
         dir("descriptor-data-tree") {
           dir("subdir") {
@@ -103,6 +109,7 @@ internal class IjPluginSmokeTest {
     val fileAttributes = BazelRunfiles.resolveRunfilePath(runfilePath)
     assertEquals(
       """
+        archive-data/archive/tool:0755
         bin/descriptor-data-tree/first.txt:0755
         bin/descriptor-data-tree/subdir/second.txt:0755
         bin/descriptor-data-tree/third.bin:0755

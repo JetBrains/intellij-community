@@ -7,6 +7,7 @@ kt_jvm_library(
     associates = ["//platform/build-scripts/bazel-rules/ij-plugin-packager:ij-plugin-packager-lib"],
     kotlinc_opts = "@rules_jvm//:rules_jvm_bootstrap_kotlinc_options",
     deps = [
+        "//libraries/commons/compress",
         "//libraries/junit6",
         "//platform/bazel-runfiles",
         "//platform/testFramework",

@@ -156,6 +156,11 @@ def _add_non_classpath_data(args, inputs, module_info, root_output_directory = "
         relative_path = data.relative_path
         if root_output_directory:
             relative_path = root_output_directory + "/" + relative_path
+        if hasattr(data, "archive"):
+            args.add("--non_classpath_archive")
+            args.add(data.archive, format = relative_path + ":" + str(data.strip_components) + ":%s")
+            inputs.append(data.archive)
+            continue
         args.add("--non_classpath_data")
 
         # A directory is one argument: the packager copies its tree and gives the mode to each regular file of it.
@@ -256,7 +261,7 @@ The `packed-modules.yaml` file names each jar in the distribution, and under eac
 The `file-attributes.txt` file states the mode of each regular file in the plugin directory that has a mode other than `0644`.
 Each line is `<relative path>:<mode>`, for example `bin/launcher.sh:0755`. The path is relative to the plugin directory and uses `/`.
 The mode has four octal digits. The lines are sorted by path. The file is empty when all files have the mode `0644`.
-The modes come from the `pkg_attributes` of `non_classpath_data`. Bazel writes each file of the plugin directory with the mode `0555`,
+The modes come from the `pkg_attributes` of `non_classpath_data`, and from the entries of an `ij_plugin_archive_data` archive. Bazel writes each file of the plugin directory with the mode `0555`,
 so a consumer must take the modes from this file and not from the disk.
 
 A plugin with platform-specific data has `platform_specific = True`. See the doc of that attribute.

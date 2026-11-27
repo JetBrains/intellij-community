@@ -1,8 +1,9 @@
-"""Tests for attributes in non-classpath data mappings."""
+"""Tests for attributes in non-classpath data mappings and for archive data."""
 
 load("@bazel_skylib//lib:unittest.bzl", "analysistest", "asserts")
 load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_filegroup", "pkg_files")
 load("//platform/build-scripts/bazel-rules:ij_plugin_module.bzl", "PluginModuleInfo", "ij_plugin_module")
+load("//platform/build-scripts/bazel-rules:ij_plugin_non_classpath_data.bzl", "ij_plugin_archive_data")
 
 def _attribute_test_impl(ctx):
     env = analysistest.begin(ctx)
@@ -28,6 +29,62 @@ _mode_test = analysistest.make(
     _mode_test_impl,
     attrs = {"expected_mode": attr.string(mandatory = True)},
 )
+
+def _archive_test_impl(ctx):
+    env = analysistest.begin(ctx)
+    data = analysistest.target_under_test(env)[PluginModuleInfo].non_classpath_data
+    asserts.equals(
+        env,
+        [("descriptor-data-tar.tar.gz", ctx.attr.expected_relative_path, 3)],
+        [(entry.archive.basename, entry.relative_path, entry.strip_components) for entry in data],
+    )
+    return analysistest.end(env)
+
+_archive_test = analysistest.make(
+    _archive_test_impl,
+    attrs = {"expected_relative_path": attr.string(mandatory = True)},
+)
+
+def _archive_data_tests(name):
+    """Checks the struct of an archive and rejects a bad destination."""
+    tests = []
+    cases = [
+        ("archive-nested", "data/archive", "", "data/archive"),
+        ("archive-root", "", "", "."),
+        ("archive-absolute", "/data", "unsupported destination", ""),
+        ("archive-trailing-slash", "data/", "unsupported destination", ""),
+        ("archive-colon", "da:ta", "unsupported destination", ""),
+    ]
+    for case_name, destination, expected_failure, expected_relative_path in cases:
+        prefix = name + "-" + case_name
+        ij_plugin_archive_data(
+            name = prefix + "-data",
+            archive = ":descriptor-data-tar",
+            destination = destination,
+            strip_components = 3,
+            tags = ["manual"],
+        )
+        ij_plugin_module(
+            name = prefix + "-module",
+            module_name = "intellij.test",
+            non_classpath_data = [":" + prefix + "-data"],
+            tags = ["manual"],
+        )
+        test_name = prefix + "-test"
+        if expected_failure:
+            _attribute_test(
+                name = test_name,
+                expected_failure = expected_failure,
+                target_under_test = ":" + prefix + "-data",
+            )
+        else:
+            _archive_test(
+                name = test_name,
+                expected_relative_path = expected_relative_path,
+                target_under_test = ":" + prefix + "-module_plugin_module",
+            )
+        tests.append(":" + test_name)
+    return tests
 
 def non_classpath_data_attribute_tests(name):
     """Checks the modes and rejects other attributes and bad modes in direct mappings and nested groups."""
@@ -87,6 +144,7 @@ def non_classpath_data_attribute_tests(name):
                     target_under_test = ":" + prefix + "-module_plugin_module",
                 )
                 tests.append(":" + mode_test_name)
+    tests.extend(_archive_data_tests(name))
     native.test_suite(
         name = name,
         tests = tests,

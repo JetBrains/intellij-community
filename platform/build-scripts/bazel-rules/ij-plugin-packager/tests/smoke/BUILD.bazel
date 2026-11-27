@@ -1,8 +1,10 @@
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_filegroup", "pkg_files", "strip_prefix")
+load("@rules_pkg//pkg:tar.bzl", "pkg_tar")
 load("@rules_pkg//pkg:zip.bzl", "pkg_zip")
 load("//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("//platform/build-scripts/bazel-rules:ij_plugin_module.bzl", "ij_plugin_module")
+load("//platform/build-scripts/bazel-rules:ij_plugin_non_classpath_data.bzl", "ij_plugin_archive_data")
 load("//platform/build-scripts/bazel-rules:unpack_archive.bzl", "unpack_zip_archive")
 load(":build_settings_test.bzl", "ij_plugin_settings_test_target")
 load(":directory_name_test.bzl", "directory_name_tests")
@@ -16,6 +18,7 @@ ij_plugin_module(
     name = "descriptor-module",
     module_name = "intellij.ijPluginPackagerSmoke",
     non_classpath_data = [
+        ":descriptor-archive-data",
         ":descriptor-data-dir",
         ":descriptor-data-root",
         ":descriptor-data",
@@ -93,6 +96,38 @@ pkg_files(
     srcs = [":descriptor-data-tree"],
     attributes = pkg_attributes(mode = "755"),
     prefix = "bin",
+)
+
+pkg_files(
+    name = "descriptor-archive-executable-file",
+    srcs = ["descriptor/data/third.bin"],
+    attributes = pkg_attributes(mode = "0755"),
+    renames = {"descriptor/data/third.bin": "root/archive/tool"},
+)
+
+# `pkg_tar` gives the mode `0555` to a file without a mode
+pkg_files(
+    name = "descriptor-archive-plain-file",
+    srcs = ["descriptor/data/first.txt"],
+    attributes = pkg_attributes(mode = "0644"),
+    prefix = "root/archive",
+)
+
+pkg_tar(
+    name = "descriptor-data-tar",
+    srcs = [
+        ":descriptor-archive-executable-file",
+        ":descriptor-archive-plain-file",
+    ],
+    extension = "tar.gz",
+)
+
+# the packager extracts the archive and takes the executable bit of each file from it
+ij_plugin_archive_data(
+    name = "descriptor-archive-data",
+    archive = ":descriptor-data-tar",
+    destination = "archive-data",
+    strip_components = 1,
 )
 
 pkg_filegroup(

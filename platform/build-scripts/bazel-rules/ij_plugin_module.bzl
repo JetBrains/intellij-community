@@ -3,12 +3,13 @@ load("@rules_jvm//:jvm.bzl", _jvm_library = "jvm_library", _jvm_platform_transit
 load("@rules_kotlin//kotlin/internal:defs.bzl", _KtJvmInfo = "KtJvmInfo")
 load("@rules_pkg//pkg:providers.bzl", "PackageFilegroupInfo", "PackageFilesInfo")
 load(":content_module_jar.bzl", _module_output_jar = "module_output_jar")
+load(":ij_plugin_non_classpath_data.bzl", "IjPluginArchiveDataInfo")
 
 PluginModuleInfo = provider(
     fields = {
         "module_name": "The module name (from the `<module>` tag for a content module, or the JPS module name for a plugin descriptor module).",
         "all_output_jars": "All JARs that should be packed together with the module inside the plugin distribution",
-        "non_classpath_data": "Files and directories to be copied to the plugin distribution; consists of structs with `file`, `relative_path` and `mode` properties",
+        "non_classpath_data": "Files, directories and archives to be put into the plugin distribution; consists of structs with `file`, `relative_path` and `mode` properties for a copy, and with `archive`, `relative_path` and `strip_components` properties for an archive to extract",
         "packed_jar_entry_renamings": "Entries of `packed_deps` JARs to rename or skip; consists of structs with `jars`, `renamed` (a dict of the source path to the new path) and `skipped` (a list of source paths) properties",
         "platform_specific": "Whether `non_classpath_data` is a `select()`, so the data depends on the target platform",
     },
@@ -20,6 +21,14 @@ _DEFAULT_MODE = "0644"
 def _collect_non_classpath_data(non_classpath_data):
     result = []
     for target in non_classpath_data:
+        if IjPluginArchiveDataInfo in target:
+            archive_data = target[IjPluginArchiveDataInfo]
+            result.append(struct(
+                archive = archive_data.archive,
+                relative_path = archive_data.destination or ".",
+                strip_components = archive_data.strip_components,
+            ))
+            continue
         if PackageFilegroupInfo in target:
             group = target[PackageFilegroupInfo]
             if group.pkg_dirs or group.pkg_symlinks:
@@ -169,8 +178,8 @@ _ij_plugin_module = rule(
             cfg = _jvm_platform_transition,
         ),
         "non_classpath_data": attr.label_list(
-            providers = [[PackageFilesInfo], [PackageFilegroupInfo]],
-            doc = """A list of `pkg_files` or `pkg_filegroup` targets from `@rules_pkg`.
+            providers = [[PackageFilesInfo], [PackageFilegroupInfo], [IjPluginArchiveDataInfo]],
+            doc = """A list of `pkg_files` or `pkg_filegroup` targets from `@rules_pkg`, or of `ij_plugin_archive_data` targets.
             The mappings specify relative output paths in the plugin distribution.
             Data for content modules goes under the `modules/<module.name>` directory in the plugin distribution.
             Groups must contain only file mappings; `pkg_mkdirs` and `pkg_mklink` are not supported.
@@ -178,6 +187,7 @@ _ij_plugin_module = rule(
             bits. The mode applies to each regular file that the target maps, also to each file of a mapped directory. The default mode is
             `0644`. The `ij_plugin` rule writes each mode other than `0644` to `file-attributes.txt`.
             Symbolic links pointing to files under the same directory are copied as symbolic links inside the distribution.
+            The packager extracts the entries of an `ij_plugin_archive_data` archive, and takes the mode of each file from the archive.
             For platform-specific data, use `select_for_target_platform` from `//platform/build-scripts/bazel-rules/ij-target-platforms:defs.bzl`.
             Its `default` value is the data of the cross-platform variant. The plugin then needs `platform_specific = True`.
             """,
@@ -231,6 +241,7 @@ def ij_plugin_module(
         module_name: Name of the content module or JPS module for the plugin descriptor module
         non_classpath_data: `pkg_files` or `pkg_filegroup` targets that map files and directories to paths in the distribution.
             A `pkg_files` target can state the mode of its files with `pkg_attributes(mode = ...)`.
+            An `ij_plugin_archive_data` target gives a TAR archive, which the packager extracts with the modes of its entries.
             For platform-specific data, use `select_for_target_platform` from `//platform/build-scripts/bazel-rules/ij-target-platforms:defs.bzl`.
             Its `default` value is the data of the cross-platform variant.
             A plugin with such a module needs `platform_specific = True`.
