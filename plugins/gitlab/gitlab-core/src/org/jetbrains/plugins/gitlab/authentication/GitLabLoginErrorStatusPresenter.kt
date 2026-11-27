@@ -10,11 +10,13 @@ import com.intellij.openapi.util.NlsContexts
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.util.text.HtmlBuilder
 import com.intellij.openapi.util.text.HtmlChunk
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.plugins.gitlab.util.GitLabBundle
 import java.net.ConnectException
 import javax.swing.Action
 
-internal class GitLabLoginErrorStatusPresenter(
+@ApiStatus.Internal
+class GitLabLoginErrorStatusPresenter(
   private val model: GitLabGitAuthorizationSignal,
   private val canLogInWithGit: Boolean,
 ) : ErrorStatusPresenter.HTML<Throwable> {
@@ -72,7 +74,8 @@ internal class GitLabLoginErrorStatusPresenter(
   }
 }
 
-internal object GitLabLoginErrorUtil {
+@ApiStatus.Internal
+object GitLabLoginErrorUtil {
   fun getLoginErrorMessage(error: Throwable): @NlsContexts.DialogMessage String =
     when (error) {
       is ConnectException -> CollaborationToolsBundle.message("clone.dialog.login.error.server")

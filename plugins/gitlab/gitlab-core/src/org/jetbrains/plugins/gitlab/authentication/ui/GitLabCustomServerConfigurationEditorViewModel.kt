@@ -11,11 +11,13 @@ import com.intellij.openapi.util.NlsContexts
 import com.intellij.util.io.URLUtil
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.plugins.gitlab.api.GitLabServerPath
 import org.jetbrains.plugins.gitlab.authentication.CustomServer
 import org.jetbrains.plugins.gitlab.util.GitLabBundle
 
-internal class GitLabCustomServerConfigurationEditorViewModel(serverToEdit: CustomServer?) {
+@ApiStatus.Internal
+class GitLabCustomServerConfigurationEditorViewModel(serverToEdit: CustomServer?) {
   private val _serverUri = MutableStateFlow(serverToEdit?.serverUri.orEmpty())
   private val _clientId = MutableStateFlow(serverToEdit?.clientId.orEmpty())
   private val _rootNamespaceId = MutableStateFlow(serverToEdit?.rootNamespaceId?.toString().orEmpty())

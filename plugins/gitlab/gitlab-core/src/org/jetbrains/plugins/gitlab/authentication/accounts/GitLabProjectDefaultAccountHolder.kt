@@ -10,12 +10,14 @@ import com.intellij.openapi.components.StoragePathMacros
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
 import kotlinx.coroutines.CoroutineScope
+import org.jetbrains.annotations.ApiStatus
 
 @Service(Service.Level.PROJECT)
 @State(name = "GitLabDefaultAccount", storages = [Storage(StoragePathMacros.WORKSPACE_FILE)], reportStatistic = false)
-internal class GitLabProjectDefaultAccountHolder(project: Project, parentCs: CoroutineScope)
+@ApiStatus.Internal
+class GitLabProjectDefaultAccountHolder(project: Project, parentCs: CoroutineScope)
   : PersistentDefaultAccountHolder<GitLabAccount>(project, parentCs.childScope(GitLabProjectDefaultAccountHolder::class)) {
-  override fun accountManager() = service<GitLabAccountManager>()
+  override fun accountManager(): GitLabAccountManager = service<GitLabAccountManager>()
   override fun notifyDefaultAccountMissing() {
 
   }

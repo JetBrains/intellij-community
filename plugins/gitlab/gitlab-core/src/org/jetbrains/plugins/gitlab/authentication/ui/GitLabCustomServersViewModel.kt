@@ -5,9 +5,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.plugins.gitlab.authentication.CustomServer
 
-internal class GitLabCustomServersViewModel(initial: List<CustomServer>) {
+@ApiStatus.Internal
+class GitLabCustomServersViewModel(initial: List<CustomServer>) {
   private val _servers = MutableStateFlow(initial)
   val servers: StateFlow<List<CustomServer>> = _servers.asStateFlow()
 

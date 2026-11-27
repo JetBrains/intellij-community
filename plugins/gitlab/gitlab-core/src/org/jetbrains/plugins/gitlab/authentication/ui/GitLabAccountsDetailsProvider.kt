@@ -30,7 +30,8 @@ class GitLabAccountsDetailsProvider private constructor(
   private val apiClientSupplier: suspend (GitLabAccount) -> GitLabApi,
 ) : LazyLoadingAccountsDetailsProvider<GitLabAccount, GitLabUserDTO>(scope, CollaborationToolsIcons.Review.DefaultAvatar) {
 
-  internal constructor(
+  @ApiStatus.Internal
+  constructor(
     scope: CoroutineScope,
     apiManager: GitLabApiManager,
     accountManager: GitLabAccountManager,

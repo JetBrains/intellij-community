@@ -13,6 +13,7 @@ import com.intellij.ui.components.JBScrollPane
 import com.intellij.util.ui.JBDimension
 import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.UIUtil
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.Nls
 import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccount
 import org.jetbrains.plugins.gitlab.util.GitLabBundle
@@ -21,15 +22,16 @@ import javax.swing.JComponent
 import javax.swing.JList
 import javax.swing.ListSelectionModel
 
-internal class GitLabChooseAccountDialog @JvmOverloads constructor(project: Project?, parentComponent: Component?,
-                                                                   accounts: Collection<GitLabAccount>,
-                                                                   showHosts: Boolean, allowDefault: Boolean,
-                                                                   title: @Nls(capitalization = Nls.Capitalization.Title) String
-                                                                   = GitLabBundle.message("account.choose.title"),
-                                                                   description: @Nls(capitalization = Nls.Capitalization.Sentence) String?
-                                                                   = null,
-                                                                   okText: @Nls(capitalization = Nls.Capitalization.Title) String
-                                                                   = GitLabBundle.message("account.choose.action"))
+@ApiStatus.Internal
+class GitLabChooseAccountDialog @JvmOverloads constructor(project: Project?, parentComponent: Component?,
+                                                          accounts: Collection<GitLabAccount>,
+                                                          showHosts: Boolean, allowDefault: Boolean,
+                                                          title: @Nls(capitalization = Nls.Capitalization.Title) String
+                                                          = GitLabBundle.message("account.choose.title"),
+                                                          description: @Nls(capitalization = Nls.Capitalization.Sentence) String?
+                                                          = null,
+                                                          okText: @Nls(capitalization = Nls.Capitalization.Title) String
+                                                          = GitLabBundle.message("account.choose.action"))
   : DialogWrapper(project, parentComponent, false, IdeModalityType.IDE) {
 
   private val description: JComponent? = description?.let { SimpleHtmlPane(it) }
@@ -76,5 +78,5 @@ internal class GitLabChooseAccountDialog @JvmOverloads constructor(project: Proj
       .apply { setDefaultCheckBox?.run(::addToBottom) }
   }
 
-  override fun getPreferredFocusedComponent() = accountsList
+  override fun getPreferredFocusedComponent(): JComponent = accountsList
 }

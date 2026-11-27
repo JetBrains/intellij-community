@@ -4,6 +4,8 @@ package org.jetbrains.plugins.gitlab.ui.util
 import com.intellij.collaboration.async.PluginScopeProviderBase
 import com.intellij.openapi.components.Service
 import kotlinx.coroutines.CoroutineScope
+import org.jetbrains.annotations.ApiStatus
 
 @Service(Service.Level.PROJECT)
-internal class GitLabPluginProjectScopeProvider(parentCs: CoroutineScope) : PluginScopeProviderBase(parentCs)
+@ApiStatus.Internal
+class GitLabPluginProjectScopeProvider(parentCs: CoroutineScope) : PluginScopeProviderBase(parentCs)

@@ -9,6 +9,7 @@ import com.intellij.openapi.components.Storage
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
 import kotlinx.serialization.Serializable
+import org.jetbrains.annotations.ApiStatus
 
 /**
  * Stores the OAuth application client IDs registered for GitLab servers.
@@ -19,7 +20,8 @@ import kotlinx.serialization.Serializable
        exportable = true,
        storages = [Storage(value = "gitlab-oauth.xml")],
        reportStatistic = false)
-internal class GitLabOAuthSettings :
+@ApiStatus.Internal
+class GitLabOAuthSettings :
   SerializablePersistentStateComponent<GitLabOAuthSettings.GitLabOAuthAppSettingsState>(GitLabOAuthAppSettingsState()) {
 
   @Serializable
@@ -48,7 +50,8 @@ internal class GitLabOAuthSettings :
 }
 
 @Serializable
-internal data class CustomServer(
+@ApiStatus.Internal
+data class CustomServer(
   val serverUri: String,
   val clientId: String? = null,
   val rootNamespaceId: Int? = null,
