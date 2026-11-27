@@ -1,7 +1,7 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.util.indexing
 
-import com.intellij.openapi.application.ReadAction
+import com.intellij.openapi.application.readActionUndispatched
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.fileTypes.FileType
 import com.intellij.openapi.fileTypes.ex.FileTypeManagerEx
@@ -9,18 +9,19 @@ import com.intellij.openapi.fileTypes.impl.FileTypeManagerImpl
 import com.intellij.openapi.progress.Cancellation
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.EmptyRunnable
-import com.intellij.openapi.util.ThrowableComputable
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileWithId
 import com.intellij.openapi.vfs.newvfs.impl.CachedFileType
 import com.intellij.psi.search.FileTypeIndex
 import com.intellij.util.SmartList
+import com.intellij.util.indexing.IndexingFlag.cleanProcessingFlag
 import com.intellij.util.indexing.IndexingFlag.isFileIndexed
 import com.intellij.util.indexing.IndexingFlag.setFileIndexed
 import com.intellij.util.indexing.dependencies.FileIndexingStamp
 import com.intellij.util.indexing.dependencies.ScanningRequestToken
 import org.jetbrains.annotations.ApiStatus
 import java.io.IOException
+import java.util.concurrent.Callable
 import java.util.function.BiPredicate
 
 @ApiStatus.Internal
@@ -116,14 +117,14 @@ class UnindexedFilesFinder(
     }
   }
 
-  fun getFileStatus(file: VirtualFile): UnindexedFileStatus? {
+  suspend fun getFileStatus(file: VirtualFile): UnindexedFileStatus? {
     val statusTime = System.nanoTime()
     val status = evaluateFileStatus(file) ?: return null
     status.timeTotalEvaluation = System.nanoTime() - statusTime
     return status.build()
   }
 
-  private fun evaluateFileStatus(file: VirtualFile): UnindexedFileStatusBuilder? {
+  private suspend fun evaluateFileStatus(file: VirtualFile): UnindexedFileStatusBuilder? {
     if (!file.isValid || file !is VirtualFileWithId) {
       return null
     }
@@ -139,9 +140,9 @@ class UnindexedFilesFinder(
     // snapshot after the file type detection, which can update the file mod count:
     // if file changes while being processed, we can detect this on the following scanning
     val indexingStamp = indexingRequest.getFileIndexingStamp(file)
-    return ReadAction.computeBlocking<UnindexedFileStatusBuilder?, RuntimeException>(ThrowableComputable {
+    return readActionUndispatched {
       if (project.isDisposed || !file.isValid) {
-        return@ThrowableComputable null
+        return@readActionUndispatched null
       }
       val fileType = if (checker.get()) cachedFileType else null
 
@@ -151,32 +152,15 @@ class UnindexedFilesFinder(
       val inputId = FileBasedIndex.getFileId(file)
 
       if (isFileIndexed(file, indexingStamp) && !shouldForceReindexing(indexedFile, indexingStamp)) {
-        var wasInvalidated = false
-        val ids = IndexingStamp.getNontrivialFileIndexedStates(inputId)
-        for (processor in stateProcessors) {
-          for (id in ids) {
-            if (fileBasedIndex.needsFileContentLoading(id)) {
-              val nowTime = System.nanoTime()
-              try {
-                if (!processor.processUpToDateFile(indexedFile, inputId, id)) {
-                  wasInvalidated = true
-                }
-              }
-              finally {
-                fileStatusBuilder.timeProcessingUpToDateFiles += System.nanoTime() - nowTime
-              }
-            }
-          }
-        }
-        if (!wasInvalidated) {
+        if (!invalidateUpToDateFileByInfrastructureExtensions(indexedFile, inputId, fileStatusBuilder)) {
           IndexingStamp.flushCache(inputId)
-          return@ThrowableComputable fileStatusBuilder
+          return@readActionUndispatched fileStatusBuilder
         }
       }
 
       val fileTypeManager = FileTypeManagerEx.getInstanceEx()
       if (fileTypeManager !is FileTypeManagerImpl) {
-        return@ThrowableComputable fileStatusBuilder
+        return@readActionUndispatched fileStatusBuilder
       }
       lateinit var finalization: Runnable
       fileTypeManager.freezeFileTypeTemporarilyWithProvidedValueIn(file, fileType) {
@@ -257,7 +241,40 @@ class UnindexedFilesFinder(
 
       fileStatusBuilder.explain(indexedFile, explanationLogger)
       fileStatusBuilder
-    })
+    }
+  }
+
+  /**
+   * Returns whether an infrastructure extension invalidated an index of the up-to-date file.
+   * The first invalidation clears the IndexingFlag of the file at once.
+   * So a restart of the read action after an invalidation takes the full path and sees the outdated index.
+   */
+  private fun invalidateUpToDateFileByInfrastructureExtensions(
+    indexedFile: IndexedFileImpl,
+    inputId: Int,
+    fileStatusBuilder: UnindexedFileStatusBuilder,
+  ): Boolean {
+    var wasInvalidated = false
+    val ids = IndexingStamp.getNontrivialFileIndexedStates(inputId)
+    for (processor in stateProcessors) {
+      for (id in ids) {
+        if (fileBasedIndex.needsFileContentLoading(id)) {
+          val nowTime = System.nanoTime()
+          try {
+            if (!processor.processUpToDateFile(indexedFile, inputId, id)) {
+              if (!wasInvalidated) {
+                cleanProcessingFlag(indexedFile.file)
+              }
+              wasInvalidated = true
+            }
+          }
+          finally {
+            fileStatusBuilder.timeProcessingUpToDateFiles += System.nanoTime() - nowTime
+          }
+        }
+      }
+    }
+    return wasInvalidated
   }
 
   private fun applyOrScheduleRequiredIndex(

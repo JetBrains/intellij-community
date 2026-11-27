@@ -25,6 +25,12 @@ public interface FileBasedIndexInfrastructureExtension {
 
     /**
      * Processes up to date file for given content-dependent index while "scanning files to index" in progress.
+     * <p>
+     * A write action can cancel the call, and the scanner then calls it again.
+     * So each state change must be complete before the next point where the call can be cancelled.
+     * Before the call returns false, it must store the invalidation, for example as an outdated indexing state of the index.
+     * Then a later call can return true, and the scanner still re-indexes the file.
+     *
      * @return true if the up-to-date file has been reviewed and it its indexing must be skipped,
      * false if the up-to-date file must be re-indexed because previously associated data is not valid anymore.
      */

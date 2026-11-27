@@ -3,11 +3,13 @@ package com.intellij.util.indexing
 
 import com.google.common.util.concurrent.SettableFuture
 import com.intellij.ide.plugins.PluginManagerCore
+import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.ReadWriteActionSupport
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.application.runInEdt
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.application.runWriteAction
+import com.intellij.openapi.application.ex.ApplicationManagerEx
 import com.intellij.openapi.components.service
 import com.intellij.openapi.fileTypes.ExtensionFileNameMatcher
 import com.intellij.openapi.fileTypes.FileType
@@ -30,6 +32,7 @@ import com.intellij.openapi.wm.ex.ProjectFrameCapabilitiesService
 import com.intellij.openapi.wm.ex.ProjectFrameCapability
 import com.intellij.openapi.wm.ex.ProjectFrameUiPolicy
 import com.intellij.openapi.wm.ex.isIndexingActivitiesSuppressedSync
+import com.intellij.psi.stubs.StubIndexKey
 import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.LoggedErrorProcessor
@@ -43,6 +46,7 @@ import com.intellij.util.ExceptionUtil
 import com.intellij.util.application
 import com.intellij.util.concurrency.ThreadingAssertions
 import com.intellij.util.indexing.dependencies.FileIndexingStamp
+import com.intellij.util.indexing.dependencies.ProjectIndexingDependenciesService
 import com.intellij.util.indexing.diagnostic.ProjectScanningHistory
 import com.intellij.util.indexing.diagnostic.ScanningType
 import com.intellij.util.indexing.diagnostic.dto.JsonScanningStatistics
@@ -72,6 +76,9 @@ import java.nio.file.Paths
 import java.time.Duration
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Future
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.locks.LockSupport
 import java.util.function.BiPredicate
 
@@ -423,6 +430,167 @@ class UnindexedFilesScannerTest {
   }
 
   @Test
+  fun `test scanner evaluates the file again when a write action cancels the evaluation`() {
+    val indexer = ConfigurableNoFiletypeFileIndexer(dependsOnContent = true)
+    registerIndexers(indexer)
+
+    val filesAndDirs = setupSimpleRepresentativeFolderForIndexing()
+    val targetFile = getRegularFiles(filesAndDirs).first()
+
+    val filterCallsForTarget = AtomicInteger()
+    val writeActionDone = AtomicBoolean()
+    indexer.additionalInputFilter = { file ->
+      if (file == targetFile && filterCallsForTarget.incrementAndGet() == 1) {
+        application.invokeLater({ runWriteAction { writeActionDone.set(true) } }, ModalityState.any())
+        waitUntilPendingWriteActionCancelsReadAction()
+      }
+      true
+    }
+
+    val (_, dirtyFiles) = scanFiles(filesAndDirs)
+
+    assertThat(writeActionDone.get())
+      .withFailMessage("The write action must run while the scanner evaluates the file")
+      .isTrue
+    assertThat(filterCallsForTarget.get())
+      .withFailMessage("The scanner must evaluate the file again after the cancellation")
+      .isGreaterThanOrEqualTo(2)
+    assertThat(dirtyFiles)
+      .withFailMessage("The file must be scheduled for indexing after the second evaluation")
+      .contains(targetFile)
+  }
+
+  @Test
+  fun `test scanner indexes the file when a write action cancels the evaluation after an up-to-date check invalidated an index`() {
+    // Two content indexes make the up-to-date check call the status processor twice for the file.
+    val indexers = listOf(ConfigurableNoFiletypeFileIndexer(dependsOnContent = true), ConfigurableNoFiletypeFileIndexer(dependsOnContent = true))
+    registerIndexers(indexers)
+
+    val filesAndDirs = setupSimpleRepresentativeFolderForIndexing()
+    scanAndIndexFiles(filesAndDirs)
+    // The scan of the indexed files sets the IndexingFlag
+    scanFiles(filesAndDirs)
+    val targetFile = getRegularFiles(filesAndDirs).first()
+    val stamp = project.service<ProjectIndexingDependenciesService>().getReadOnlyTokenForTest().getFileIndexingStamp(targetFile)
+    assertThat(IndexingFlag.isFileIndexed(targetFile, stamp))
+      .withFailMessage("The setup must mark the file as indexed, so that the scanner takes the up-to-date path")
+      .isTrue
+
+    // The processor acts as a rejected shared index chunk: the first call marks the index outdated and returns false.
+    // A later call finds no chunk and returns true, so only the outdated stamp keeps the invalidation.
+    // The second call queues a write action and waits until it is pending, so the cancellation comes after the invalidation.
+    val processorCallsForTarget = AtomicInteger()
+    val writeActionDone = AtomicBoolean()
+    registerFileIndexingStatusProcessor(object : FileBasedIndexInfrastructureExtension.FileIndexingStatusProcessor {
+      override fun shouldProcessUpToDateFiles(): Boolean = true
+
+      override fun processUpToDateFile(file: IndexedFile, inputId: Int, indexId: ID<*, *>): Boolean {
+        if (file.file != targetFile) return true
+        when (processorCallsForTarget.incrementAndGet()) {
+          1 -> {
+            (FileBasedIndex.getInstance() as FileBasedIndexImpl).dropNontrivialIndexedStates(inputId, indexId)
+            return false
+          }
+          2 -> {
+            application.invokeLater({ runWriteAction { writeActionDone.set(true) } }, ModalityState.any())
+            waitForPendingWriteAction()
+          }
+        }
+        return true
+      }
+
+      override fun tryIndexFileWithoutContent(file: IndexedFile, inputId: Int, indexId: ID<*, *>): Boolean = false
+
+      override fun hasIndexForFile(file: VirtualFile, inputId: Int, extension: FileBasedIndexExtension<*, *>): Boolean = false
+    })
+
+    val inputFilterCallsForTarget = AtomicInteger()
+    indexers.forEach { indexer ->
+      indexer.additionalInputFilter = { file ->
+        if (file == targetFile && processorCallsForTarget.get() >= 2) {
+          inputFilterCallsForTarget.incrementAndGet()
+          ProgressManager.checkCanceled()
+        }
+        true
+      }
+    }
+
+    // The trigger lets the file pass the fast check of the IndexingFlag once, so the scanner takes the up-to-date path.
+    val triggerCallsForTarget = AtomicInteger()
+    val forceReindexingTrigger = BiPredicate<IndexedFile, FileIndexingStamp> { file, _ ->
+      file.file == targetFile && triggerCallsForTarget.getAndIncrement() == 0
+    }
+
+    // The scan on project open uses a read-write token. Only such a token lets the scanner read the IndexingFlag.
+    val (_, dirtyFiles) = scanFiles(filesAndDirs, forceReindexingTrigger, onProjectOpen = true)
+
+    assertThat(writeActionDone.get())
+      .withFailMessage("The write action must run while the scanner evaluates the file")
+      .isTrue
+    assertThat(processorCallsForTarget.get())
+      .withFailMessage("The up-to-date check must call the processor a second time, after the invalidation")
+      .isGreaterThanOrEqualTo(2)
+    assertThat(inputFilterCallsForTarget.get())
+      .withFailMessage("The input filter must run again after cancellation")
+      .isGreaterThanOrEqualTo(2)
+    assertThat(dirtyFiles)
+      .withFailMessage("The invalidated index must make the scanner schedule the file for indexing")
+      .contains(targetFile)
+  }
+
+  private fun registerFileIndexingStatusProcessor(processor: FileBasedIndexInfrastructureExtension.FileIndexingStatusProcessor) {
+    val extension = object : FileBasedIndexInfrastructureExtension {
+      override fun createFileIndexingStatusProcessor(project: Project): FileBasedIndexInfrastructureExtension.FileIndexingStatusProcessor =
+        processor
+
+      override fun <K : Any?, V : Any?> combineIndex(
+        indexExtension: FileBasedIndexExtension<K, V>,
+        baseIndex: UpdatableIndex<K, V, FileContent, *>,
+      ): UpdatableIndex<K, V, FileContent, *> = baseIndex
+
+      override fun onFileBasedIndexVersionChanged(indexId: ID<*, *>) {}
+      override fun onStubIndexVersionChanged(indexId: StubIndexKey<*, *>) {}
+      override fun initialize(indexLayoutId: String?): FileBasedIndexInfrastructureExtension.InitializationResult =
+        FileBasedIndexInfrastructureExtension.InitializationResult.SUCCESSFULLY
+
+      override fun attachData(project: Project) {}
+      override fun resetPersistentState() {}
+      override fun resetPersistentState(indexId: ID<*, *>) {}
+      override fun shutdown() {}
+      override fun getVersion(): Int = 0
+    }
+    runInEdtAndWait {
+      application.registerExtension(FileBasedIndexInfrastructureExtension.EP_NAME, extension, testRootDisposable)
+    }
+  }
+
+  /** Waits until the queued write action is pending, then gives it 1 s to cancel the read action of the scanner. */
+  private fun waitForPendingWriteAction() {
+    val pendingDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30)
+    while (!ApplicationManagerEx.getApplicationEx().isWriteActionPending) {
+      ProgressManager.checkCanceled()
+      if (System.nanoTime() > pendingDeadline) {
+        throw AssertionError("The write action did not become pending")
+      }
+      LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(1))
+    }
+    val cancellationDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(1)
+    while (System.nanoTime() < cancellationDeadline) {
+      ProgressManager.checkCanceled()
+      LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(1))
+    }
+  }
+
+  private fun waitUntilPendingWriteActionCancelsReadAction() {
+    val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30)
+    while (System.nanoTime() < deadline) {
+      ProgressManager.checkCanceled()
+      LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(1))
+    }
+    throw AssertionError("A pending write action did not cancel the read action of the scanner")
+  }
+
+  @Test
   fun `test rebuild request resets index status when indexing activities are suppressed`() {
     // IJPL-257943: the welcome screen project suppresses scanning and stays in smart mode.
     // A rebuild request is application-wide, so the suppressed scan must still reset the index status.
@@ -588,8 +756,9 @@ class UnindexedFilesScannerTest {
   private fun scanFiles(
     filesAndDirs: SingleRootIndexableFilesIterator,
     forceReindexingTrigger: BiPredicate<IndexedFile, FileIndexingStamp>? = null,
+    onProjectOpen: Boolean = false,
   ): Pair<JsonScanningStatistics, Collection<VirtualFile>> {
-    val history = scanFiles(filesAndDirs as IndexableFilesIterator, forceReindexingTrigger)
+    val history = scanFiles(filesAndDirs as IndexableFilesIterator, forceReindexingTrigger, onProjectOpen)
 
     assertEquals(1, history.scanningStatistics.size)
     val scanningStat = history.scanningStatistics[0]
@@ -601,10 +770,11 @@ class UnindexedFilesScannerTest {
   private fun scanFiles(
     filesAndDirs: IndexableFilesIterator,
     forceReindexingTrigger: BiPredicate<IndexedFile, FileIndexingStamp>? = null,
+    onProjectOpen: Boolean = false,
   ): ProjectScanningHistory {
     return project.service<PerProjectIndexingQueue>().disableFlushingDuring {
       val parameters = CompletableDeferred(ScanningIterators("Test", listOf(filesAndDirs), null, ScanningType.PARTIAL))
-      val scanningTask = UnindexedFilesScanner(project, false, false, null, scanningParameters = parameters,
+      val scanningTask = UnindexedFilesScanner(project, onProjectOpen, false, null, scanningParameters = parameters,
                                                forceReindexingTrigger = forceReindexingTrigger)
       scanningTask.queue().get()
     }
