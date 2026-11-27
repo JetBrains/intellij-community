@@ -24,5 +24,6 @@
     <orderEntry type="module" module-name="intellij.python.pytools.backend" />
     <orderEntry type="module" module-name="intellij.python.sdk.backend" />
     <orderEntry type="module" module-name="intellij.python.zuban.common" />
+    <orderEntry type="module" module-name="intellij.python.pyproject" />
   </component>
 </module>

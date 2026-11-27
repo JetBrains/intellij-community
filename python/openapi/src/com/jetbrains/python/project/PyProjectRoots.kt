@@ -11,7 +11,6 @@ import com.intellij.openapi.roots.ModuleRootManager
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.util.concurrency.annotations.RequiresReadLock
 import com.jetbrains.python.project.impl.PyProjectService
-import kotlinx.coroutines.flow.Flow
 import org.jetbrains.annotations.ApiStatus
 
 /**
@@ -70,21 +69,5 @@ fun Module.asPyProjectWithoutJpsSync(): PyProject? = service.getPyProjectWithout
 /** The [PyProject] whose [PyProject.name] is [name], in the current workspace model, or `null`. */
 @ApiStatus.Internal
 fun Project.findPyProjectByName(name: String): PyProject? = getPyProjectsWithoutJpsSync().firstOrNull { it.name == name }
-
-/**
- * An event for the current snapshot of the Python projects, and then an event after each new snapshot: a [PyProject] is
- * added or removed, its interpreter changes, or its content roots, source roots or exclusions change. The snapshot is
- * the one of `EvoPyProjectModel`, so a reader of the model sees the new state when the event arrives. A root directory
- * that appears or disappears on disk with no change of the project model gives no event.
- *
- * The first event comes at once, so a collector loses no change between its first read and the subscription. A
- * collector compares the state that it reads with the state that it applied before, and does nothing when they are
- * equal. The collector holds no read lock.
- *
- * For a caller below `intellij.python.pyproject` that reads the roots or the [PyProject]s again on each change. A
- * caller that can see `EvoPyProjectModel` follows its `snapshotFlow()` instead.
- */
-@ApiStatus.Internal
-fun Project.pyProjectRootsChanges(): Flow<Unit> = service.pyProjectRootsChanges(this)
 
 private val service get() = ApplicationManager.getApplication().service<PyProjectService>()

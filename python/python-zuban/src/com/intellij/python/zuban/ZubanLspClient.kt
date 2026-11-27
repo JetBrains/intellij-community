@@ -10,6 +10,7 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.SystemInfo
 import com.intellij.platform.lsp.api.LspClientManager
+import com.intellij.python.pyproject.model.evolution.EvoPyProjectModel
 import com.intellij.python.lsp.core.PyLspService
 import com.intellij.python.lsp.core.PyLspTool
 import com.intellij.python.lsp.core.PyLspToolDescriptor
@@ -28,7 +29,6 @@ import com.intellij.util.concurrency.annotations.RequiresReadLock
 import com.jetbrains.python.packaging.common.PythonPackageManagementListener
 import com.jetbrains.python.packaging.management.PythonPackageManager
 import com.jetbrains.python.project.PyProject
-import com.jetbrains.python.project.pyProjectRootsChanges
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 import org.jetbrains.annotations.ApiStatus
@@ -79,7 +79,7 @@ class ZubanLspIntegrationProvider : PyLspToolIntegrationProvider() {
  */
 private fun watchSourceRoots(project: Project, parentDisposable: Disposable) {
   val job = project.service<PyLspService>().cs.launch {
-    project.pyProjectRootsChanges().collect {
+    EvoPyProjectModel.getInstance(project).snapshotFlow().collect {
       val manager = LspClientManager.getInstance(project)
       if (manager.getClients(ZubanLspIntegrationProvider::class.java).isEmpty()) return@collect
       val changed = readAction {

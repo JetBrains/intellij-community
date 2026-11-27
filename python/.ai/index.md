@@ -50,7 +50,7 @@ roots and their changes only through the facade, so that only the facade changes
 | `ModuleManager.getInstance(project).modules`, `project.modules` | `project.evoPyProjects()` or `EvoPyProjectModel.getInstance(project).snapshot()`. Without suspension: `snapshotOrNull()`, or `project.getPyProjectsWithoutJpsSync()` |
 | `ModuleManager.findModuleByName` | `project.findPyProjectByName(name)` |
 | `ModuleRootManager` content, source, test and excluded roots | `PyProject.contentRoots`, `sourceRoots()`, `testSourceRoots`, `excludeRoots`, `sourceAndContentRoots`, `containsFile()`, in a read action |
-| `ModuleListener`, `ModuleRootListener` | `EvoPyProjectModel.snapshotFlow()`. Below `intellij.python.pyproject`: `project.pyProjectRootsChanges()` |
+| `ModuleListener`, `ModuleRootListener` | `EvoPyProjectModel.snapshotFlow()` |
 
 * A `PyProject` already is a Python module. Do not filter the modules yourself.
 * Take `PyProject.residesOnModule` only at a platform API that needs a `Module`.

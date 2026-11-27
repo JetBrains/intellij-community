@@ -10,6 +10,7 @@ import com.intellij.openapi.roots.ModuleRootModificationUtil
 import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.python.junit5Tests.framework.pyProjectFixture
+import com.intellij.python.pyproject.model.evolution.EvoPyProjectModel
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.moduleFixture
@@ -23,7 +24,6 @@ import com.jetbrains.python.project.contentRoots
 import com.jetbrains.python.project.excludeRoots
 import com.jetbrains.python.project.findPyProjectByName
 import com.jetbrains.python.project.name
-import com.jetbrains.python.project.pyProjectRootsChanges
 import com.jetbrains.python.project.sourceAndContentRoots
 import com.jetbrains.python.project.sourceRoots
 import com.jetbrains.python.project.testSourceRoots
@@ -41,7 +41,8 @@ import kotlin.io.path.createFile
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * The roots, the module lookup, the name lookup and the change flow of a [com.jetbrains.python.project.PyProject].
+ * The roots, the module lookup and the name lookup of a [com.jetbrains.python.project.PyProject], and the new snapshot
+ * after a root change.
  * The Python project has its base dir as the content root and the production source root. Most tests add a test
  * source root `tests` and an excluded root `build`.
  */
@@ -173,15 +174,11 @@ internal class PyProjectRootsTest {
   }
 
   @Test
-  fun `the roots changes emit the current state at once`(): Unit = timeoutRunBlocking {
-    withTimeout(10.seconds) { projectFixture.get().pyProjectRootsChanges().first() }
-  }
-
-  @Test
-  fun `the roots changes emit after a source root is added to a Python module`(): Unit = timeoutRunBlocking {
+  fun `the snapshot flow emits after a source root is added to a Python module`(): Unit = timeoutRunBlocking {
     val src = newDir(rootFixture.get().resolve("src"))
-    // The unconfined start reads the current state before async returns, so the second event follows the change.
-    val change = async(Dispatchers.Unconfined) { projectFixture.get().pyProjectRootsChanges().drop(1).first() }
+    val snapshots = EvoPyProjectModel.getInstance(projectFixture.get()).snapshotFlow()
+    // The unconfined start reads the current snapshot before async returns, so the second snapshot follows the change.
+    val change = async(Dispatchers.Unconfined) { snapshots.drop(1).first() }
 
     ModuleRootModificationUtil.updateModel(pyProject.residesOnModule) { model ->
       model.contentEntries.single().addSourceFolder(src, false)

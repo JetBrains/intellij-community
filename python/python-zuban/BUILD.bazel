@@ -41,6 +41,7 @@ jvm_library(
         "//python/python-pytools/backend",
         "//python/python-sdk/backend",
         "//python/python-zuban/common",
+        "//python/python-pyproject:pyproject",
     ],
 )
 ### auto-generated section `build intellij.python.zuban` end

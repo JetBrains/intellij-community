@@ -81,7 +81,7 @@ private val AWAIT_INTERPRETER_TIMEOUT = 1.minutes
  * the module (for its type), its facets (for a Python facet on a module of another type) and its content roots (for
  * the base dir). A change to any of them can add, remove or move a `PyProject`, or repoint one at another interpreter,
  * which a module holds among its dependencies. The source roots and the exclusions are the other roots of a
- * `PyProject`, see `com.jetbrains.python.project.pyProjectRootsChanges`. A change to anything else cannot alter a
+ * `PyProject`, see `com.jetbrains.python.project.sourceRoots`. A change to anything else cannot alter a
  * snapshot.
  */
 private val PY_PROJECT_ENTITIES: List<Class<out WorkspaceEntity>> = listOf(
