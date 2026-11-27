@@ -67,6 +67,7 @@ import com.intellij.psi.PsiTypes;
 import com.intellij.psi.statistics.StatisticsManager;
 import com.intellij.psi.statistics.impl.StatisticsManagerImpl;
 import com.intellij.psi.util.InheritanceUtil;
+import com.intellij.refactoring.RefactorJBundle;
 import com.intellij.testFramework.IdeaTestUtil;
 import com.intellij.testFramework.LoggedErrorProcessor;
 import com.intellij.testFramework.NeedsIndex;
@@ -337,6 +338,18 @@ public class JavaAutoPopupTest {
       class Foo {}""");
     type("u");
     assertNotNull(getLookup());
+  }
+
+  @Test
+  public void test_autopopup_javadoc_stub_after_triple_slash() {
+    myFixture.configureByText("a.java", """
+      class Foo {
+        //<caret>
+        int foo(int a) { return a; }
+      }""");
+    type("/");
+    assertNotNull(getLookup());
+    assertEquals(List.of(RefactorJBundle.message("insert.javadoc.template")), myFixture.getLookupElementStrings());
   }
 
   @Test

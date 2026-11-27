@@ -942,9 +942,9 @@ public class JavadocCompletionTest {
   public void test_insert_link_to_imported_class() {
     LightJavaCodeInsightTestFixture myFixture = completion.get().getFixture();
     EdtTestUtil.runInEdtAndWait(() -> {
-      myFixture.configureByText("a.java", "import java.io.*; /** FileNotFoEx<caret> */ class A{}");
+      myFixture.configureByText("a.java", "import java.io.*; /** See FileNotFoEx<caret> */ class A{}");
       myFixture.completeBasic();
-      myFixture.checkResult("import java.io.*; /** {@link FileNotFoundException<caret>} */ class A{}");
+      myFixture.checkResult("import java.io.*; /** See {@link FileNotFoundException<caret>} */ class A{}");
     });
   }
 

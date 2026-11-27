@@ -2,8 +2,12 @@
 package com.intellij.java.codeInsight;
 
 import com.intellij.JavaTestUtil;
+import com.intellij.codeInsight.completion.CompletionItemLookupElement;
 import com.intellij.codeInsight.completion.LightCompletionFixture;
+import com.intellij.codeInsight.intention.preview.IntentionPreviewInfo;
 import com.intellij.codeInsight.lookup.LookupElement;
+import com.intellij.codeInsight.lookup.LookupElementCustomPreviewHolder;
+import com.intellij.modcommand.ActionContext;
 import com.intellij.openapi.util.registry.Registry;
 import com.intellij.openapi.util.registry.RegistryTestUtil;
 import com.intellij.refactoring.RefactorJBundle;
@@ -20,6 +24,7 @@ import java.util.Arrays;
 
 import static com.intellij.codeInsight.completion.LightCompletionFixtureKt.lightCompletionFixture;
 import static com.intellij.codeInsight.completion.LightCompletionFixtureKt.lightCompletionProjectFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.fail;
 
 /// Variant of [GenerateJavadocTest] to handle Markdown comment generation
@@ -64,6 +69,32 @@ public class GenerateJavadocMarkdownTest {
   /// Sanity check: verify template-less code path doesn't explode
   @Test
   public void testMethodFullNoTemplate() { doTestNoTemplates(); }
+
+  /// Special method, check whether the preview exists
+  @Test
+  public void testCompletionItemPreview() {
+    LightCompletionFixture completion = this.completion.get();
+    EdtTestUtil.runInEdtAndWait(() -> {
+      completion.configureByFile("methodFull.before.java");
+      completion.getFixture().completeBasic();
+      CompletionItemLookupElement item = completion.getItems()[0].as(CompletionItemLookupElement.class);
+      if (item == null) {
+        fail("completion item not available");
+        return;
+      }
+      if (!(item.item() instanceof LookupElementCustomPreviewHolder previewHolder)) {
+        fail("No preview available");
+        return;
+      }
+      IntentionPreviewInfo previewInfo =
+        previewHolder.preview(ActionContext.from(completion.getFixture().getEditor(), completion.getFixture().getFile()));
+      if (!(previewInfo instanceof IntentionPreviewInfo.Snippet snippet)) {
+        fail("IntentionPreviewInfo is not snippet");
+        return;
+      }
+      assertEquals("/// \n/// @param param1\n/// @param param2\n/// @return\n/// @throws RuntimeException", snippet.text());
+    });
+  }
 
   private void doTestNoTemplates() {
     RegistryTestUtil.withValue(Registry.get("java.javadoc.use.templates"), Boolean.FALSE, ()-> {
