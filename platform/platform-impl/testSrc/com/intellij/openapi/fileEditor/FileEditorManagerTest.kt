@@ -2024,6 +2024,25 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
 
   @ParameterizedTest
   @ValueSource(booleans = [false, true])
+  @Suppress("DEPRECATION")
+  fun testRightSplitActionWithoutFocus(existingSplit: Boolean): Unit = timeoutRunBlocking {
+    withContext(Dispatchers.EDT) {
+      manager.requestOpenFile(getSourceFile("1.txt")).await()
+      val originalWindow = manager.currentWindow
+      if (existingSplit) {
+        manager.open(EditorOpenRequest(getSourceFile("2.txt"), EditorTabActivation.SELECT, EditorTabPlace.RightSplit))
+        manager.currentWindow = originalWindow
+      }
+      val file = getSourceFile("Test.java")
+      val rightWindow = OpenInRightSplitAction.openInRightSplit(project, file, requestFocus = false)!!
+      assertThat(rightWindow.selectedFile).isEqualTo(file)
+      val expectedWindow = if (existingSplit) rightWindow else originalWindow
+      assertThat(manager.currentWindow).isSameAs(expectedWindow)
+    }
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = [false, true])
   fun testExplicitWindowValidationAndDisposal(suspending: Boolean): Unit = timeoutRunBlocking {
     withContext(Dispatchers.EDT) {
       manager.requestOpenFile(getSourceFile("1.txt")).await()

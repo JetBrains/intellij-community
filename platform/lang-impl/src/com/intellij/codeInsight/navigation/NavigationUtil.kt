@@ -378,8 +378,8 @@ private suspend fun activatePsiElementIfOpenAsync(element: PsiElement, searchFor
         val offset = text.caretModel.offset
         if (range.containsOffset(offset)) {
           if (wasAlreadyOpen) {
-            // select the file — composite is already open, the blocking call returns immediately
-            fileEditorManager.openBlocking(EditorOpenRequest(vFile, activation, inputEventTabPlace(), reuseOpen = searchForOpen))
+            // select the file — the composite is already open, so the open returns at once
+            fileEditorManager.open(openRequest)
           }
           return@withContext true
         }

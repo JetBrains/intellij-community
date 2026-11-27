@@ -4,6 +4,8 @@ package com.intellij.ide.browsers.actions
 import com.intellij.codeInsight.multiverse.EditorContextManager
 import com.intellij.icons.AllIcons
 import com.intellij.ide.IdeBundle
+import com.intellij.ide.actions.OpenInRightSplitAction
+import com.intellij.ide.actions.rightSplitActivation
 import com.intellij.ide.browsers.BrowserLauncher
 import com.intellij.ide.browsers.EditorTabWebBrowser
 import com.intellij.ide.browsers.EditorTabWebBrowserProvider
@@ -25,7 +27,11 @@ import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.actionSystem.DataContext
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.fileEditor.FileDocumentManager
-import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx
+import com.intellij.openapi.fileEditor.impl.EditorComposite
+import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
+import com.intellij.openapi.fileEditor.workspace.EditorTabPlace
+import com.intellij.openapi.fileEditor.workspace.ProjectFileEditorManager
+import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
 import com.intellij.openapi.keymap.KeymapUtil
 import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.Project
@@ -88,8 +94,15 @@ open class BaseOpenInBrowserAction(private val browser: WebBrowser) : DumbAwareA
      * @return `false` when no tab opened, for example when the editor has no current window
      */
     private fun openInRightSplit(project: Project, browser: EditorTabWebBrowser, url: String): Boolean {
+      val workspaceManager = WorkspaceFileEditorManager.getInstance(project)
+      if (workspaceManager.currentWindow == null) return false
       val file = browser.createEditorTabFile(project, url)
-      return FileEditorManagerEx.getInstanceEx(project).splitters.openInRightSplit(file, requestFocus = false) != null
+      if (!OpenInRightSplitAction.canOpenInRightSplit(project, file)) return false
+      val activation = rightSplitActivation(project, requestFocus = false)
+      val request = EditorOpenRequest(file, activation, EditorTabPlace.RightSplit, waitForAvailability = false)
+      val composite = ProjectFileEditorManager.getInstance(project)
+        .openBlocking(request) as? EditorComposite ?: return false
+      return workspaceManager.windowOf(composite) != null
     }
 
     internal fun openInBrowser(event: AnActionEvent, browser: WebBrowser?) {

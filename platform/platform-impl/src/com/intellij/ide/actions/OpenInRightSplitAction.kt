@@ -17,13 +17,18 @@ import com.intellij.openapi.actionSystem.remoting.ActionRemoteBehaviorSpecificat
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx
+import com.intellij.openapi.fileEditor.impl.EditorComposite
 import com.intellij.openapi.fileEditor.impl.EditorWindow
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
 import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
 import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
+import com.intellij.openapi.fileEditor.workspace.EditorTabPlace
+import com.intellij.openapi.fileEditor.workspace.ProjectFileEditorManager
+import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
 import com.intellij.openapi.fileEditor.workspace.inputEventTabPlace
 import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.ui.Splitter
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.backend.navigation.NavigationRequest
 import com.intellij.platform.ide.navigation.NavigationOptions
@@ -31,9 +36,11 @@ import com.intellij.platform.ide.navigation.RequestedEditor
 import com.intellij.platform.ide.navigation.requestNavigate
 import com.intellij.pom.Navigatable
 import com.intellij.psi.PsiFile
+import com.intellij.util.concurrency.annotations.RequiresEdt
 import org.jetbrains.annotations.ApiStatus.Internal
 import java.util.concurrent.CompletableFuture
 import javax.swing.JComponent
+import javax.swing.SwingUtilities
 
 @Internal
 class OpenInRightSplitAction : AnAction(), DumbAware, ActionRemoteBehaviorSpecification.Frontend {
@@ -124,7 +131,16 @@ class OpenInRightSplitAction : AnAction(), DumbAware, ActionRemoteBehaviorSpecif
         return null
       }
 
-      val editorWindow = fileEditorManager.splitters.openInRightSplit(file, requestFocus)
+      val workspaceManager = WorkspaceFileEditorManager.getInstance(project)
+      // the right split needs a current window, and an open file with a forbidden split stays in its window
+      val editorWindow = if (workspaceManager.currentWindow != null && canOpenInRightSplit(project, file)) {
+        val activation = rightSplitActivation(project, requestFocus)
+        (fileEditorManager.openBlocking(EditorOpenRequest(file, activation, EditorTabPlace.RightSplit, waitForAvailability = false)) as? EditorComposite)
+          ?.let { workspaceManager.windowOf(it) }
+      }
+      else {
+        null
+      }
       if (editorWindow == null) {
         element?.navigate(requestFocus) ?: fileEditorManager.openBlocking(EditorOpenRequest(
           file = file,
@@ -155,6 +171,26 @@ class OpenInRightSplitAction : AnAction(), DumbAware, ActionRemoteBehaviorSpecif
       }
     }
   }
+}
+
+/**
+ * The activation of a tab that opens in the right split. With no focus request, a right window of the current window
+ * selects the new tab, and a new split window gets the tab in the background.
+ */
+@RequiresEdt
+internal fun rightSplitActivation(project: Project, requestFocus: Boolean): EditorTabActivation {
+  return when {
+    requestFocus -> EditorTabActivation.FOCUS
+    hasRightWindow(WorkspaceFileEditorManager.getInstance(project).currentWindow) -> EditorTabActivation.SELECT
+    else -> EditorTabActivation.BACKGROUND
+  }
+}
+
+/** `true`: [window] is the first part of its splitter, and the second part is a window. */
+private fun hasRightWindow(window: EditorWindow?): Boolean {
+  val splitter = window?.component?.parent as? Splitter ?: return false
+  val second = splitter.secondComponent
+  return second !== window.component && window.owner.windows().any { SwingUtilities.isDescendingFrom(second, it.component) }
 }
 
 private fun rightSplitOptions(requestFocus: Boolean = true) = NavigationOptions
