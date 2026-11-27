@@ -291,8 +291,11 @@ class ToolWindowEditorTabManager(
     }
 
     ToolWindowEditorTabFileRegistry.getInstance().removeFile(file)
-    pendingStateByFile.remove(file)
+    val pendingState = pendingStateByFile.remove(file)
     sessionByFile.remove(file)?.close(releaseContent)
+    if (pendingState != null) {
+      ToolWindowEditorTabPersistenceProviderUtil.getProvider(file.toolWindowId)?.releasePendingState(project, pendingState.contentState)
+    }
 
     // remove file from recent files
     EditorHistoryManager.getInstance(project).removeFile(file)

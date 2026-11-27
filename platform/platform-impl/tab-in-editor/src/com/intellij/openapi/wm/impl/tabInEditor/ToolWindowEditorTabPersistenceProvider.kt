@@ -40,4 +40,11 @@ interface ToolWindowEditorTabPersistenceProvider {
    */
   @RequiresEdt
   fun deserialize(project: Project, element: Element): Content?
+
+  /**
+   * Releases what [element] refers to, when its editor tab closes before [deserialize] restores the content.
+   * The platform calls it where it releases the content of a restored tab, also at the project close.
+   */
+  @RequiresEdt
+  fun releasePendingState(project: Project, element: Element) {}
 }
