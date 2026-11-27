@@ -379,7 +379,7 @@ object GitLabLoginUtil {
     dialogTitle: @NlsContexts.DialogTitle String,
     isModalContext: Boolean,
   ) {
-    val message = getLoginErrorMessage(error)
+    val message = GitLabLoginErrorUtil.getLoginErrorMessage(error)
     if (isModalContext) {
       Messages.showErrorDialog(project, message, dialogTitle)
     }

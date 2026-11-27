@@ -25,7 +25,7 @@ internal class GitLabLoginErrorStatusPresenter(
     when (error) {
       is LoginException.UnsupportedServerVersion -> builder.customizeUnsupportedVersionError(error)
       is LoginException.InvalidTokenOrUnsupportedServerVersion -> builder.customizeInvalidTokenOrUnsupportedServerVersionError(error)
-      else -> builder.append(getLoginErrorMessage(error))
+      else -> builder.append(GitLabLoginErrorUtil.getLoginErrorMessage(error))
     }
 
     return builder.wrapWithHtmlBody().toString()
@@ -72,13 +72,15 @@ internal class GitLabLoginErrorStatusPresenter(
   }
 }
 
-internal fun getLoginErrorMessage(error: Throwable): @NlsContexts.DialogMessage String =
-  when (error) {
-    is ConnectException -> CollaborationToolsBundle.message("clone.dialog.login.error.server")
-    is LoginException.AccountAlreadyExists -> CollaborationToolsBundle.message("login.dialog.error.account.already.exists", error.username)
-    is LoginException.AccountUsernameMismatch ->
-      CollaborationToolsBundle.message("login.dialog.error.account.username.mismatch", error.requiredUsername, error.username)
-    is LoginException.UnsupportedServerVersion -> GitLabBundle.message("server.version.unsupported", error.earliestSupportedVersion)
-    is LoginException.InvalidTokenOrUnsupportedServerVersion -> GitLabBundle.message("invalid.token.or.server.version.unsupported")
-    else -> ExceptionUtil.getPresentableMessage(error)
-  }
+internal object GitLabLoginErrorUtil {
+  fun getLoginErrorMessage(error: Throwable): @NlsContexts.DialogMessage String =
+    when (error) {
+      is ConnectException -> CollaborationToolsBundle.message("clone.dialog.login.error.server")
+      is LoginException.AccountAlreadyExists -> CollaborationToolsBundle.message("login.dialog.error.account.already.exists", error.username)
+      is LoginException.AccountUsernameMismatch ->
+        CollaborationToolsBundle.message("login.dialog.error.account.username.mismatch", error.requiredUsername, error.username)
+      is LoginException.UnsupportedServerVersion -> GitLabBundle.message("server.version.unsupported", error.earliestSupportedVersion)
+      is LoginException.InvalidTokenOrUnsupportedServerVersion -> GitLabBundle.message("invalid.token.or.server.version.unsupported")
+      else -> ExceptionUtil.getPresentableMessage(error)
+    }
+}
