@@ -258,7 +258,8 @@ internal class TerminalPersistentSessionStartTest {
   }
 
   @Test
-  fun `a start that is cancelled during startSession ends the new persistent session and its process`() = runTest {
+  fun `a tab close during startSession ends the new persistent session and its process`() = runTest {
+    allowPersistentSessions(scope.asDisposable())
     val id = newId()
     val projectId = project.projectId()
     val api = managerApi()
@@ -271,7 +272,9 @@ internal class TerminalPersistentSessionStartTest {
     var process: ProcessHandle? = null
     try {
       // UNDISPATCHED: each call runs to its first suspension. The start waits for `startSession`, and the probe waits for the same start.
-      val start = scope.launch(start = CoroutineStart.UNDISPATCHED) { startPersistentTerminalSession(project, options, sessionScope) }
+      val start = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+        TerminalSessionsManager.getInstance(project).startSession(options, sessionScope)
+      }
       val probe = scope.async(start = CoroutineStart.UNDISPATCHED) { api.getSession(projectId, id) }
       start.cancelAndJoin()
 

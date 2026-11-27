@@ -18,6 +18,7 @@ import com.intellij.terminal.frontend.session.toDto
 import com.intellij.terminal.frontend.session.withDefaultInitialTermSize
 import com.intellij.util.execution.ParametersListUtil
 import fleet.rpc.client.durable
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancel
@@ -38,6 +39,7 @@ import org.jetbrains.plugins.terminal.session.impl.dto.TerminalGridGeometryDto
  * When that session runs, the new terminal session attaches to it. Otherwise, the backend starts the process.
  *
  * The end of [scope] does not end the process. [TerminalProcessConnector.close] of the result ends it.
+ * A cancellation of the start does not end the process either, because only the caller knows whether the project closes.
  */
 internal suspend fun startPersistentTerminalSession(
   project: Project,
@@ -68,9 +70,12 @@ internal suspend fun startPersistentTerminalSession(
     info = try {
       durable { TerminalPersistentSessionsManagerApi.getInstance().startSession(projectId, id, startOptions) }
     }
+    catch (e: CancellationException) {
+      throw e
+    }
     catch (e: Throwable) {
-      LOG.warn("The start of the persistent session $id failed or was cancelled, so the frontend ends the session")
-      // The backend can continue the start after a cancellation or a failure of the call. Nothing else ends that session.
+      LOG.warn("The start of the persistent session $id failed, so the frontend ends the session")
+      // The backend can continue the start after a failure of the call. Nothing else ends that session.
       // NonCancellable: the first call of `terminalApplicationScope` creates its service, and that fails in a cancelled context.
       withContext(NonCancellable) { terminatePersistentSession(projectId, id) }
       throw e
@@ -89,10 +94,12 @@ internal suspend fun startPersistentTerminalSession(
     )
   }
   catch (e: Throwable) {
-    LOG.warn("The terminal session of the persistent session $id failed to start")
-    // Nothing else ends a process that this start created. A process that was running before stays for the next attach.
-    if (runningInfo == null) {
-      runCatching { withContext(NonCancellable) { connector.close() } }.onFailure(e::addSuppressed)
+    if (e !is CancellationException) {
+      LOG.warn("The terminal session of the persistent session $id failed to start")
+      // Nothing else ends a process that this start created. A process that was running before stays for the next attach.
+      if (runningInfo == null) {
+        runCatching { withContext(NonCancellable) { connector.close() } }.onFailure(e::addSuppressed)
+      }
     }
     originalSessionScope.cancel()
     throw e
