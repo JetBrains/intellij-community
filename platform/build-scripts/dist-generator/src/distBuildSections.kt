@@ -131,6 +131,7 @@ internal class DistBuildSections private constructor(
   private val renderedDevSections = TreeMap<String, String>()
   private val ijPluginConformances = TreeMap<String, IjPluginConformance>()
   private val ijPluginComponents = TreeMap<String, String>()
+  private val droppedContentModuleJarCalls = TreeSet<String>()
   private val renderedResourceFilegroups = TreeMap<String, String>()
   private var resourceStatements: DistResourceStatements? = null
   private val pluginExecutionCalls = TreeMap<String, String>()
@@ -361,6 +362,40 @@ internal class DistBuildSections private constructor(
       ))
     }
     ijPluginComponents.putAll(selectIjPluginComponents(ijPluginConformances.values, ijPluginComponentPlugins, half.name))
+    droppedContentModuleJarCalls.addAll(unusedContentModuleJarCalls())
+  }
+
+  /**
+   * The modules of this half whose `content_module_jar` call only the plugins of [ijPluginComponents] read, sorted.
+   *
+   * The bridge packs a content module of such a plugin itself, so the call has no reader. A call stays when another
+   * plugin plan reuses the jar, or when a product packs the module into its platform. A community module keeps its call,
+   * because the community half cannot see the ultimate plugins that reuse the jar. A relocated call stays too.
+   */
+  private fun unusedContentModuleJarCalls(): Set<String> {
+    if (ijPluginComponents.isEmpty()) {
+      return emptySet()
+    }
+    val readers = HashMap<String, MutableSet<String>>()
+    for ((key, record) in completedPluginPlans) {
+      for (planned in record.plan.selectedPlan().assets) {
+        val module = planned.artifact?.module ?: continue
+        readers.computeIfAbsent(module) { HashSet() }.add(key.plugin)
+      }
+    }
+    val platformModules = HashSet<String>()
+    platformJars.platformJars.flatMapTo(platformModules) { it.members }
+    platformJars.platformContentModules.mapTo(platformModules) { it.module }
+    val result = TreeSet<String>()
+    for (mainModule in ijPluginComponents.keys) {
+      for (module in pendingSections.get(mainModule)?.contentModuleNames.orEmpty()) {
+        if (module in contentModuleJarCalls && module !in relocatedContentModuleJarCalls && module !in platformModules &&
+            index.isCommunity(module) == false && readers.get(module).orEmpty().all { it in ijPluginComponents }) {
+          result.add(module)
+        }
+      }
+    }
+    return result
   }
 
   /** The `ij_plugin` target of [mainModule] as its `BUILD.bazel` states it, or `null` when the targets JSON names none. */
@@ -691,7 +726,7 @@ internal class DistBuildSections private constructor(
    */
   fun sectionBody(module: String): String? {
     check(pluginExecutionsBound) { "The dev sections render after the plugin executions are bound" }
-    val call = contentModuleJarCalls.get(module)
+    val call = contentModuleJarCalls.get(module)?.takeIf { module !in droppedContentModuleJarCalls }
     val filegroup = renderedResourceFilegroups.get(module)
     val section = devSections.get(module)
     val complexPluginCalls = pluginExecutionCalls.get(module)
