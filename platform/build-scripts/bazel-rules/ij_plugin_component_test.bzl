@@ -268,3 +268,70 @@ def ij_plugin_mode_refusal_parity_test(name, plugin, descriptor, **kwargs):
         testonly = True,
     )
     _parity_test(name = name, target_under_test = ":" + name + "_probe", **kwargs)
+
+# Lists each `<mode>\t<path>` of the file entries of a component manifest below `prefix`, as `file-attributes.txt`
+# states a mode: only a mode other than 0644. The manifest has one key on each line.
+_MANIFEST_FILES_AWK = """
+/"type":/ { type = $2 }
+/"relativePath":/ { path = $2; gsub(/[",]/, "", path) }
+/"executable": true/ { executable = 1 }
+/^    }/ {
+  if (type == "\\"component-file\\"," && index(path, prefix) == 1) {
+    print substr(path, length(prefix) + 1) (executable ? ":0755" : "")
+  }
+  type = ""; path = ""; executable = 0
+}
+"""
+
+def _layout_parity_test_impl(ctx):
+    target = ctx.attr.plugin[0]
+    component = ij_plugin_component(target, ctx.attr.stamp_class)
+    outputs = target[DefaultInfo].files.to_list()
+    trees = [file for file in outputs if file.is_directory]
+    attributes = [file for file in outputs if file.basename == "file-attributes.txt"]
+    if len(trees) != 1 or len(attributes) != 1:
+        fail("%s gives no plugin directory and `file-attributes.txt`" % target.label)
+    tree = trees[0]
+    script = ctx.actions.declare_file(ctx.label.name + ".sh")
+    ctx.actions.write(script, """#!/bin/sh
+set -eu
+tree='{tree}'
+expected=$( (cd "$tree" && find -L . -type f) | sed 's|^[.]/||' | awk -F: -v attributes='{attributes}' 'BEGIN {{ while ((getline line < attributes) > 0) {{ split(line, part, ":"); mode[part[1]] = ":" part[2] }} }} {{ print $0 mode[$0] }}' | LC_ALL=C sort)
+actual=$(awk -v prefix='plugins/'"$(basename "$tree")"'/' '{awk}' '{manifest}' | LC_ALL=C sort)
+if [ "$expected" != "$actual" ]; then
+  echo "The bridge component of {label} places other files than the ij_plugin rule."
+  echo "--- the ij_plugin rule"; echo "$expected"
+  echo "--- the bridge"; echo "$actual"
+  exit 1
+fi
+""".format(
+        tree = tree.short_path,
+        attributes = attributes[0].short_path,
+        manifest = component.manifest.short_path,
+        awk = _MANIFEST_FILES_AWK,
+        label = target.label,
+    ), is_executable = True)
+    return [DefaultInfo(executable = script, runfiles = ctx.runfiles(files = [tree, attributes[0], component.manifest]))]
+
+_layout_parity_test = rule(
+    implementation = _layout_parity_test_impl,
+    test = True,
+    attrs = {
+        "plugin": IJ_PLUGIN_COMPONENTS_ATTR,
+    } | DIST_STAMP_CLASS_CONSUMER_ATTRS,
+)
+
+def ij_plugin_layout_parity_test(name, plugin, stamp_class = "monolith", **kwargs):
+    """Fails unless the bridge component of `plugin` places the files and modes of the `ij_plugin` rule.
+
+    The JVM packager of `ij_plugin` writes the plugin directory and `file-attributes.txt`. The test compares their paths
+    and modes with the file entries of the component manifest of the bridge. It reads no bytes, because the two packers
+    write other jar bytes and other version stamps.
+
+    Args:
+        name: the test.
+        plugin: the `ij_plugin` target.
+        stamp_class: the mode of the component.
+        **kwargs: common attributes of the test.
+    """
+    _layout_parity_test(name = name, plugin = [plugin], stamp_class = stamp_class, **kwargs)
