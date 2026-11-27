@@ -2,23 +2,35 @@
 package com.jetbrains.python.inspections;
 
 import com.intellij.idea.TestFor;
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.jetbrains.python.allure.Layers;
 import com.jetbrains.python.allure.Subsystems;
-import com.jetbrains.python.fixtures.PyInspectionTestCase;
-import org.jetbrains.annotations.NotNull;
+import com.jetbrains.python.fixtures.PyInspectionTestFixture;
+import org.junit.jupiter.api.Test;
 
+import static com.jetbrains.python.fixtures.PyInspectionTestFixtures.pyInspectionFixture;
+import static com.jetbrains.python.fixtures.PyTestFixture.fixme;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
+
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/inspections/PyArgumentListInspection")
 @Subsystems.Inspections
 @Layers.Functional
-public class Py3ArgumentListInspectionTest extends PyInspectionTestCase {
-  @NotNull
-  @Override
-  protected Class<? extends PyInspection> getInspectionClass() {
-    return PyArgumentListInspection.class;
-  }
+public class Py3ArgumentListInspectionTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyInspectionTestFixture> inspection = pyInspectionFixture(moduleFixture, PyArgumentListInspection.class);
+
 
   // PY-36158
+  @Test
   public void testDataclassesStarImportNoUnexpectedArgumentWarning() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from dataclasses import *
 
 
@@ -33,20 +45,23 @@ public class Py3ArgumentListInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-59198
+  @Test
   public void testAttrFieldAliasParameter() {
-    runWithAdditionalClassEntryInSdkRoots("packages", () -> {
-      doMultiFileTest();
+    inspection.get().runWithAdditionalClassEntryInSdkRoots("packages", () -> {
+      inspection.get().doMultiFileTest();
     });
   }
 
   // PY-54560
+  @Test
   public void testDataclassTransformFieldAliasParameter() {
-    doMultiFileTest();
+    inspection.get().doMultiFileTest();
   }
 
   // PY-50404
+  @Test
   public void testPassingKeywordArgumentsToParamSpec() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing import Callable,  ParamSpec
 
                    P = ParamSpec("P")
@@ -67,8 +82,9 @@ public class Py3ArgumentListInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-53611
+  @Test
   public void testTypedDictWithRequiredAndNotRequiredKeys() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing_extensions import TypedDict, Required, NotRequired
                    class A(TypedDict):
                        x: int
@@ -81,31 +97,36 @@ public class Py3ArgumentListInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-53671
+  @Test
   public void testBoundMethodExportedAsTopLevelFunctionImportedWithQualifiedImport() {
-    doMultiFileTest();
+    inspection.get().doMultiFileTest();
   }
 
   // PY-53671
+  @Test
   public void testBoundMethodExportedAsTopLevelFunctionImportedWithFromImport() {
-    doMultiFileTest();
+    inspection.get().doMultiFileTest();
   }
 
   // PY-53671
+  @Test
   public void testStaticMethodExportedAsTopLevelFunctionImportedWithQualifiedImport() {
-    doMultiFileTest();
+    inspection.get().doMultiFileTest();
   }
 
   // PY-53671
+  @Test
   public void testRandomRandint() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    import random
 
                    random.randint(1, 2)""");
   }
 
   // PY-53388
+  @Test
   public void testEnumAuto() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    import enum
 
                    class MyEnum(enum.Enum):
@@ -115,18 +136,21 @@ public class Py3ArgumentListInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-27398
+  @Test
   public void testInitializingDataclass() {
-    doMultiFileTest();
+    inspection.get().doMultiFileTest();
   }
 
   // PY-28957
+  @Test
   public void testDataclassesReplace() {
-    doMultiFileTest();
+    inspection.get().doMultiFileTest();
   }
 
   // PY-59760
+  @Test
   public void testNoWarningStarArgumentParamSpec() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    import logging
                    from typing import Callable, TypeVar
                    from typing import ParamSpec
@@ -153,8 +177,9 @@ public class Py3ArgumentListInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-70484
+  @Test
   public void testParamSpecInDecoratorReturnTypeCannotBeBoundFromArguments() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing import Callable, Any, ParamSpec
                                       
                    P = ParamSpec("P")
@@ -171,8 +196,9 @@ public class Py3ArgumentListInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-70484
+  @Test
   public void testParamSpecInDecoratorReturnTypeUnboundDueToUnresolvedArgument() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing import Callable, Any, ParamSpec
                                       
                    P = ParamSpec("P")
@@ -185,13 +211,15 @@ public class Py3ArgumentListInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-65385
+  @Test
   public void testImportedFunctionDecoratedWithAsyncContextManager() {
-    doMultiFileTest();
+    inspection.get().doMultiFileTest();
   }
 
   // PY-55044
+  @Test
   public void testTypedDictKwargsArgumentWithNonexistentKey() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing import TypedDict, Unpack
                                       
                    class Movie(TypedDict):
@@ -205,8 +233,9 @@ public class Py3ArgumentListInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-55044
+  @Test
   public void testTypedDictWithRequiredKeyKwargsArgument() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing import Required, TypedDict, Unpack
                                       
                    class Movie(TypedDict, total=False):
@@ -224,8 +253,9 @@ public class Py3ArgumentListInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-55044
+  @Test
   public void testTypedDictWithNotRequiredKeyKwargsArgument() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing import NotRequired, TypedDict, Unpack
                                       
                    class Movie(TypedDict):
@@ -243,8 +273,9 @@ public class Py3ArgumentListInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-53693
+  @Test
   public void testInitializingDataclassWithKwOnlyAttribute() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from dataclasses import dataclass, KW_ONLY
 
                    @dataclass
@@ -259,8 +290,9 @@ public class Py3ArgumentListInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-53693
+  @Test
   public void testInitializingDerivedDataclassWithKwOnlyAttribute() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from dataclasses import dataclass, KW_ONLY
 
                    @dataclass
@@ -282,8 +314,9 @@ public class Py3ArgumentListInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-53693
+  @Test
   public void testInitializingDerivedDataclassWithOverridenAttribute() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from dataclasses import dataclass, KW_ONLY
                                       
                    @dataclass
@@ -301,8 +334,9 @@ public class Py3ArgumentListInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-53693
+  @Test
   public void testInitializingDerivedDataclassWithOverridenKwOnlyAttribute() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from dataclasses import dataclass, KW_ONLY
 
                    @dataclass
@@ -330,8 +364,9 @@ public class Py3ArgumentListInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-23067
+  @Test
   public void testFunctoolsWraps() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    import functools
                                       
                    class MyClass:
@@ -356,25 +391,30 @@ public class Py3ArgumentListInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-23067
+  @Test
   public void testFunctoolsWrapsMultiFile() {
-    doMultiFileTest();
+    inspection.get().doMultiFileTest();
   }
 
+  @Test
   public void testInitByDataclassTransformOnDecorator() {
-    doMultiFileTest();
+    inspection.get().doMultiFileTest();
   }
 
+  @Test
   public void testInitByDataclassTransformOnBaseClass() {
-    doMultiFileTest();
+    inspection.get().doMultiFileTest();
   }
 
+  @Test
   public void testInitByDataclassTransformOnMetaClass() {
-    doMultiFileTest();
+    inspection.get().doMultiFileTest();
   }
 
   @TestFor(issues = "PY-79173")
+  @Test
   public void testInitSubclassUnexpectedAndUnfilledArguments() {
-    doTestByText(
+    inspection.get().doTestByText(
       """
         class A:
             def __init_subclass__(cls, a: int):
@@ -387,8 +427,9 @@ public class Py3ArgumentListInspectionTest extends PyInspectionTestCase {
   }
 
   @TestFor(issues = "PY-79173")
+  @Test
   public void testInitSubclassKeywordContainerAcceptsAnyArgument() {
-    doTestByText(
+    inspection.get().doTestByText(
       """
         class A:
             def __init_subclass__(cls, **kwargs): ...
@@ -400,8 +441,9 @@ public class Py3ArgumentListInspectionTest extends PyInspectionTestCase {
   }
 
   @TestFor(issues = "PY-79173")
+  @Test
   public void testInitSubclassCustomMetaClassConsumesArguments() {
-    doTestByText(
+    inspection.get().doTestByText(
       """
         class Meta(type):
             def __new__(mcs, name, bases, namespace, **kwargs):
@@ -419,22 +461,26 @@ public class Py3ArgumentListInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-76899
+  @Test
   public void testFieldInDataclassTransformInitIsSkippedDueToFieldSpecifierOverloadMultifile() {
-    doMultiFileTest();
+    inspection.get().doMultiFileTest();
   }
 
   // PY-42137
+  @Test
   public void testMismatchedOverloadsHaveBothTooFewAndTooManyParameters() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-42137
+  @Test
   public void testMismatchedConditionalImplementationsHaveBothTooFewAndTooManyParameters() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testNoTypeCheck() {
-    doTestByText(
+    inspection.get().doTestByText(
       """
         from typing import no_type_check
         
@@ -445,7 +491,7 @@ public class Py3ArgumentListInspectionTest extends PyInspectionTestCase {
         func(1, <warning descr="Unexpected argument">2</warning>)
         """
     );
-    doTestByText(
+    inspection.get().doTestByText(
       """
         from typing_extensions import no_type_check
         
@@ -459,41 +505,48 @@ public class Py3ArgumentListInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-79816
+  @Test
   public void testGenericDataclassExplicitType() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-79816
+  @Test
   public void testGenericDataclassExplicitTypeDeconstructed() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-79816
+  @Test
   public void testGenericClassExplicitTypeDeconstructed() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-79816
+  @Test
   public void testGenericDataclassDeconstructed() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-79816
+  @Test
   public void testClassWith__init__Deconstructed() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-83347
+  @Test
   public void testZipUnpackedArguments() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    lines: list[str] = []
                    zipped = zip(*lines)
                    """);
   }
 
   // PY-83347
+  @Test
   public void testPositionalOnlyParameterMappedToUnpackedArgument() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    def f(x, /):
                        pass
                    
@@ -502,8 +555,9 @@ public class Py3ArgumentListInspectionTest extends PyInspectionTestCase {
                    """);
   }
 
+  @Test
   public void testDecoratedClassMethod2() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing import TypeVar, Callable, Any, Generic
                    
                    T = TypeVar("T")
@@ -524,8 +578,9 @@ public class Py3ArgumentListInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-60104 PY-13276
+  @Test
   public void testTypedDecoratorNotChangingSignatureDoesNotSuppressWarnings() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    import functools
                    from typing import Callable
                    
@@ -547,8 +602,9 @@ public class Py3ArgumentListInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-13276
+  @Test
   public void testUntypedDecoratorNotChangingSignatureDoesNotSuppressWarnings() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    import functools
                    
                    def untyped_decorator_with_wraps(func):
@@ -569,8 +625,9 @@ public class Py3ArgumentListInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-13276
+  @Test
   public void testUntypedClassDecoratorDoesNotSuppressWarningsOnClassConstructor() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    def untyped_class_decorator(cls):
                        return cls
                    
@@ -586,8 +643,9 @@ public class Py3ArgumentListInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-13276
+  @Test
   public void testUnresolvedClassDecoratorDoesNotSuppressWarningsOnClassConstructor() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    @unresolved_dataclass
                    class Person:
                        name: str
@@ -598,8 +656,9 @@ public class Py3ArgumentListInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-13276
+  @Test
   public void testUnresolvedFunctionDecoratorDoesNotSuppressWarnings() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    @unresolved_decorator
                    def func():
                        pass
@@ -609,13 +668,15 @@ public class Py3ArgumentListInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-51768
+  @Test
   public void testImportedDecoratedFunctionWithParamSpec() {
-    doMultiFileTest();
+    inspection.get().doMultiFileTest();
   }
 
   // PY-85027
+  @Test
   public void testBoundMethodDecoratedWithParamSpec() {
-    doTestByText("""
+    inspection.get().doTestByText("""
       from typing import Callable
       
       def outer_decorator[**P, T](f: Callable[P, T]) -> Callable[P, T]:
@@ -631,8 +692,9 @@ public class Py3ArgumentListInspectionTest extends PyInspectionTestCase {
       """);
   }
 
+  @Test
   public void testPropertyMethodCallSet() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    class A:
                        def get_f(self) -> int:
                            return 1
@@ -646,13 +708,15 @@ public class Py3ArgumentListInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-88828
+  @Test
   public void testDataclassTransformDecoratorOnOverloadNotImplementation() {
-    doMultiFileTest();
+    inspection.get().doMultiFileTest();
   }
 
   // PY-88727
+  @Test
   public void testFixedTupleArgsTooFewArguments() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    def foo(*args: *tuple[int, str, float]) -> None: ...
 
                    foo(1, "hello", 3.14)
@@ -662,8 +726,9 @@ public class Py3ArgumentListInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-88727
+  @Test
   public void testFixedTupleArgsTooManyArguments() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    def foo(*args: *tuple[int, str]) -> None: ...
 
                    foo(1, "hello")
@@ -672,8 +737,9 @@ public class Py3ArgumentListInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-88727
+  @Test
   public void testFixedTupleArgsWithVariadicMiddleArgCount() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    def foo(*args: *tuple[int, *tuple[str, ...], float]) -> None: ...
                    
                    foo(<warning descr="Parameter '__p0' unfilled"><warning descr="Parameter '__p2' unfilled">)</warning></warning>
@@ -685,8 +751,9 @@ public class Py3ArgumentListInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-88727
+  @Test
   public void testFixedTupleArgsWithVariadicAtStart() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    def foo(*args: *tuple[*tuple[int, ...], str, bool]) -> None: ...
                    
                    foo(<warning descr="Parameter '__p1' unfilled"><warning descr="Parameter '__p2' unfilled">)</warning></warning>
@@ -698,8 +765,9 @@ public class Py3ArgumentListInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-76847
+  @Test
   public void testParamSpecSubstitutedWithUnpackedTypedDictKwargs() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing import Callable, TypedDict, Unpack
                    
                    def g[**P](fn: Callable[P, None]) -> Callable[P, None]:
@@ -719,8 +787,9 @@ public class Py3ArgumentListInspectionTest extends PyInspectionTestCase {
   }
 
   @TestFor(issues = "PY-12592")
+  @Test
   public void testKnownSpreadInFunctionCall() {
-    doTestByText(
+    inspection.get().doTestByText(
       """
         def f(a: str, b: str, c: int): ...
 
@@ -731,9 +800,10 @@ public class Py3ArgumentListInspectionTest extends PyInspectionTestCase {
   }
 
   @TestFor(issues = "PY-89177")
+  @Test
   public void testUnknownSpreadInFunctionCall() {
     fixme("not implemented", AssertionError.class, "f(*lst[<warning descr=\"Parameter 'c' unfilled\">)<warning>]", () ->
-      doTestByText(
+      inspection.get().doTestByText(
         """
           def f(a: str, b: str, c: int): ...
 
@@ -745,8 +815,9 @@ public class Py3ArgumentListInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-37275
+  @Test
   public void testFunctoolsPartialMissingArg() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    import functools
                    def foo(a: int, b: str) -> bool: ...
                    a_pos_bound = functools.partial(foo, 1)
@@ -760,8 +831,9 @@ public class Py3ArgumentListInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-37275
+  @Test
   public void testFunctoolsPartialAlreadyBoundArgNotExpectedAgain() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    import functools
                    def foo(a: int, b: str) -> bool: ...
                    a_pos_bound = functools.partial(foo, 1)
@@ -773,8 +845,9 @@ public class Py3ArgumentListInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-37275
+  @Test
   public void testFunctoolsPartialExtraPosArg() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    import functools
                    def foo(a: int, b: str) -> bool: ...
                    a_pos_bound = functools.partial(foo, 1)

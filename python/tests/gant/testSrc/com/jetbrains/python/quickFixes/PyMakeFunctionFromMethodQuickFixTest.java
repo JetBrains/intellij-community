@@ -15,78 +15,109 @@
  */
 package com.jetbrains.python.quickFixes;
 
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.jetbrains.python.PyPsiBundle;
-import com.jetbrains.python.PyQuickFixTestCase;
+import com.jetbrains.python.PyQuickFixTestFixture;
 import com.jetbrains.python.allure.Layers;
 import com.jetbrains.python.allure.Subsystems;
 import com.jetbrains.python.inspections.PyMethodMayBeStaticInspection;
+import org.junit.jupiter.api.Test;
 
+import static com.jetbrains.python.PyQuickFixTestFixtures.pyQuickFixFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
+
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/quickFixes/PyMakeFunctionFromMethodQuickFixTest")
 @Subsystems.QuickFixes
 @Layers.Functional
-public class PyMakeFunctionFromMethodQuickFixTest extends PyQuickFixTestCase {
+public class PyMakeFunctionFromMethodQuickFixTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyQuickFixTestFixture> quickFix = pyQuickFixFixture(moduleFixture);
 
+  @Test
   public void testOneParam() {
-    doQuickFixTest(PyMethodMayBeStaticInspection.class, PyPsiBundle.message("QFIX.NAME.make.function"));
+    quickFix.get().doQuickFixTest(PyMethodMayBeStaticInspection.class, PyPsiBundle.message("QFIX.NAME.make.function"));
   }
 
+  @Test
   public void testTwoParams() {
-    doQuickFixTest(PyMethodMayBeStaticInspection.class, PyPsiBundle.message("QFIX.NAME.make.function"));
+    quickFix.get().doQuickFixTest(PyMethodMayBeStaticInspection.class, PyPsiBundle.message("QFIX.NAME.make.function"));
   }
 
+  @Test
   public void testEmptyParam() {
-    doQuickFixTest(PyMethodMayBeStaticInspection.class, PyPsiBundle.message("QFIX.NAME.make.function"));
+    quickFix.get().doQuickFixTest(PyMethodMayBeStaticInspection.class, PyPsiBundle.message("QFIX.NAME.make.function"));
   }
 
+  @Test
   public void testFirstMethod() {
-    doQuickFixTest(PyMethodMayBeStaticInspection.class, PyPsiBundle.message("QFIX.NAME.make.function"));
+    quickFix.get().doQuickFixTest(PyMethodMayBeStaticInspection.class, PyPsiBundle.message("QFIX.NAME.make.function"));
   }
 
+  @Test
   public void testEmptyStatementList() {
-    doQuickFixTest(PyMethodMayBeStaticInspection.class, PyPsiBundle.message("QFIX.NAME.make.function"));
+    quickFix.get().doQuickFixTest(PyMethodMayBeStaticInspection.class, PyPsiBundle.message("QFIX.NAME.make.function"));
   }
 
+  @Test
   public void testNoSelf() {
-    doQuickFixTest(PyMethodMayBeStaticInspection.class, PyPsiBundle.message("QFIX.NAME.make.function"));
+    quickFix.get().doQuickFixTest(PyMethodMayBeStaticInspection.class, PyPsiBundle.message("QFIX.NAME.make.function"));
   }
 
+  @Test
   public void testUpdateUsage() {
-    doQuickFixTest(PyMethodMayBeStaticInspection.class, PyPsiBundle.message("QFIX.NAME.make.function"));
+    quickFix.get().doQuickFixTest(PyMethodMayBeStaticInspection.class, PyPsiBundle.message("QFIX.NAME.make.function"));
   }
 
+  @Test
   public void testUsageClassCallArgument() {
-    doQuickFixTest(PyMethodMayBeStaticInspection.class, PyPsiBundle.message("QFIX.NAME.make.function"));
+    quickFix.get().doQuickFixTest(PyMethodMayBeStaticInspection.class, PyPsiBundle.message("QFIX.NAME.make.function"));
   }
 
+  @Test
   public void testUsageAssignment() {
-    doQuickFixTest(PyMethodMayBeStaticInspection.class, PyPsiBundle.message("QFIX.NAME.make.function"));
+    quickFix.get().doQuickFixTest(PyMethodMayBeStaticInspection.class, PyPsiBundle.message("QFIX.NAME.make.function"));
   }
 
+  @Test
   public void testUsageImport() {
-    doMultifilesTest(PyMethodMayBeStaticInspection.class, PyPsiBundle.message("QFIX.NAME.make.function"), new String[]{"test.py"});
+    quickFix.get().doMultifilesTest(PyMethodMayBeStaticInspection.class, PyPsiBundle.message("QFIX.NAME.make.function"), new String[]{"test.py"});
   }
 
+  @Test
   public void testUsageImport1() {
-    doMultifilesTest(PyMethodMayBeStaticInspection.class, PyPsiBundle.message("QFIX.NAME.make.function"), new String[]{"test.py"});
+    quickFix.get().doMultifilesTest(PyMethodMayBeStaticInspection.class, PyPsiBundle.message("QFIX.NAME.make.function"), new String[]{"test.py"});
   }
 
+  @Test
   public void testUsageImport2() {
-    doMultifilesTest(PyMethodMayBeStaticInspection.class, PyPsiBundle.message("QFIX.NAME.make.function"), new String[]{"test.py"});
+    quickFix.get().doMultifilesTest(PyMethodMayBeStaticInspection.class, PyPsiBundle.message("QFIX.NAME.make.function"), new String[]{"test.py"});
   }
 
+  @Test
   public void testUsageSelf() {
-    doQuickFixTest(PyMethodMayBeStaticInspection.class, PyPsiBundle.message("QFIX.NAME.make.function"));
+    quickFix.get().doQuickFixTest(PyMethodMayBeStaticInspection.class, PyPsiBundle.message("QFIX.NAME.make.function"));
   }
 
+  @Test
   public void testLocalClass() {
-    doQuickFixTest(PyMethodMayBeStaticInspection.class, PyPsiBundle.message("QFIX.NAME.make.function"));
+    quickFix.get().doQuickFixTest(PyMethodMayBeStaticInspection.class, PyPsiBundle.message("QFIX.NAME.make.function"));
   }
 
+  @Test
   public void testRemoveQualifiers() {
-    doQuickFixTest(PyMethodMayBeStaticInspection.class, PyPsiBundle.message("QFIX.NAME.make.function"));
+    quickFix.get().doQuickFixTest(PyMethodMayBeStaticInspection.class, PyPsiBundle.message("QFIX.NAME.make.function"));
   }
 
   // EA-425763
+  @Test
   public void testInnerClassMethod() {
-    doQuickFixTest(PyMethodMayBeStaticInspection.class, PyPsiBundle.message("QFIX.NAME.make.function"));
+    quickFix.get().doQuickFixTest(PyMethodMayBeStaticInspection.class, PyPsiBundle.message("QFIX.NAME.make.function"));
   }
 }

@@ -17,190 +17,242 @@ package com.jetbrains.python.inspections;
 
 import com.intellij.codeInsight.dataflow.DFALimitExceededException;
 import com.intellij.idea.TestFor;
+import com.intellij.openapi.application.ReadAction;
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
 import com.intellij.psi.util.PsiTreeUtil;
+import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.containers.ContainerUtil;
 import com.jetbrains.python.PythonFileType;
 import com.jetbrains.python.allure.Layers;
 import com.jetbrains.python.allure.Subsystems;
-
 import com.jetbrains.python.codeInsight.controlflow.ControlFlowCache;
 import com.jetbrains.python.codeInsight.dataflow.scope.Scope;
 import com.jetbrains.python.codeInsight.dataflow.scope.impl.ScopeImpl;
-import com.jetbrains.python.fixtures.PyInspectionTestCase;
+import com.jetbrains.python.fixtures.PyInspectionTestFixture;
 import com.jetbrains.python.psi.LanguageLevel;
 import com.jetbrains.python.psi.PyFile;
 import com.jetbrains.python.psi.PyReferenceExpression;
 import com.jetbrains.python.psi.types.TypeEvalContext;
-import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Test;
 
 import java.lang.ref.Reference;
 import java.util.List;
 
+import static com.jetbrains.python.fixtures.PyInspectionTestFixtures.pyInspectionFixture;
+import static com.jetbrains.python.fixtures.PyTestFixture.fixme;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/inspections/PyUnboundLocalVariableInspection")
 @Subsystems.Inspections
 @Layers.Functional
-public class PyUnboundLocalVariableInspectionTest extends PyInspectionTestCase {
+public class PyUnboundLocalVariableInspectionTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyInspectionTestFixture> inspection =
+    pyInspectionFixture(moduleFixture, PyUnboundLocalVariableInspection.class, List.of(), false);
+
+  @Test
   public void testSimple() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-1138
+  @Test
   public void testControlFlowInAssert() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-1176
+  @Test
   public void testLocalFunctionAndVariable() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-1359
+  @Test
   public void testUnboundLoopVariable() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-1408
+  @Test
   public void testUnboundExceptAs() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-1434
+  @Test
   public void testClassLevelSameName() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-1435
+  @Test
   public void testInstanceFieldAndGlobal() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-3343
+  @Test
   public void testUnboundVariableFunctionCall() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-3407
+  @Test
   public void testUnboundNestedComprehension() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-3503
+  @Test
   public void testControlFlowInTryExceptFinally() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-3550
+  @Test
   public void testDefaultArgument() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-3583
+  @Test
   public void testUnboundConditionalImport() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-3603
+  @Test
   public void testUnboundNonLocal() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-3671
+  @Test
   public void testUnboundConditionalImportAlias() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-3665
+  @Test
   public void testUnboundConditionalImportQualified() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-3651
+  @Test
   public void testUnboundAugmentedAssignment() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-3702
+  @Test
   public void testSysExit() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-3895
+  @Test
   public void testDecoratorAndParameter() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-4102
+  @Test
   public void testDefinedInTryUsedAfter() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-4150
+  @Test
   public void testParamAfterTryExcept() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-4151
+  @Test
   public void testUnboundDefinedInTryUsedAfterExcept() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-4152
+  @Test
   public void testDefinedInTryAndExcept() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-4157
+  @Test
   public void testDefinedInTryElse() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-4197
+  @Test
   public void testUnboundSwapStrUnicode() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-4229
+  @Test
   public void testInstanceAttributeOutsideClass() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-4297
+  @Test
   public void testOuterFunctionsAndSelfAttributes() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-4623
+  @Test
   public void testBuiltinAndSelfAttribute() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-4609
+  @Test
   public void testImplicitIfNotNone() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-4239
+  @Test
   public void testForBreakElse() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-5592
+  @Test
   public void testStarImportTopLevel() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-7966
+  @Test
   public void testUseAfterWithAndRaise() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-13919
+  @Test
   public void testRaiseInsideWith() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-16419, PY-26417
+  @Test
   public void testExitPointInsideWith() {
-    doTestByText(
+    inspection.get().doTestByText(
       """
         class C(object):
             def __enter__(self):
@@ -247,41 +299,49 @@ public class PyUnboundLocalVariableInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-6114
+  @Test
   public void testUnboundUnreachable() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-1177
+  @Test
   public void testWhileTrueBreak() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testWhileOneBreak() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-14840
   // PY-22003
+  @Test
   public void testPositiveIteration() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testTooLargeToAnalyze() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testForwardReferenceInAnnotationsWithFromFutureImportAnnotationsBefore314() {
-    runWithLanguageLevel(LanguageLevel.PYTHON313, this::doTest);
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON313, () -> inspection.get().doTest());
   }
 
   // PY-80002
+  @Test
   public void testForwardReferenceInAnnotationsInPython314() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-23003
+  @Test
   public void testAccessInNestedLoop() {
-    doTestByText(
+    inspection.get().doTestByText(
       """
         for file in ['test_file']:
             for line in f:
@@ -296,14 +356,16 @@ public class PyUnboundLocalVariableInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-31834
+  @Test
   public void testTargetIsTypeHintNotDefinition() {
-    doTestByText("a: int\n" +
+    inspection.get().doTestByText("a: int\n" +
                  "print(<warning descr=\"Name 'a' can be undefined\">a</warning>)");
   }
 
   // PY-31834
+  @Test
   public void testTargetWithoutAssignedValueButInitialized() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    for var in range(10):
                        print(var)
 
@@ -312,8 +374,9 @@ public class PyUnboundLocalVariableInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-33886
+  @Test
   public void testAssignmentExpressions() {
-    doTestByText(
+    inspection.get().doTestByText(
       """
         def foo():
             if any((comment := line).startswith('#') for line in lines):
@@ -345,8 +408,9 @@ public class PyUnboundLocalVariableInspectionTest extends PyInspectionTestCase {
   }
   
   // PY-46592
+  @Test
   public void testUseParameterAfterDeletingAttribute() {
-    doTestByText("""
+    inspection.get().doTestByText("""
         def func(foo, bar):
             del foo.bar
             print(bar)  # false positive
@@ -354,73 +418,86 @@ public class PyUnboundLocalVariableInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-4537
+  @Test
   public void testReferencedAfterDeletion() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-4537
+  @Test
   public void testAfterDeletionByIndex() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-4537
+  @Test
   public void testAfterDeletionBySlice() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-4537
+  @Test
   public void testAfterDeletionGlobal() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-4537
+  @Test
   public void testAfterDeletionNonLocal() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-4537
+  @Test
   public void testConditionallyDeleted() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-39262
+  @Test
   public void testAssignmentExpressionInsideAndInIf() {
-    doTestByText("if undefined1 and (r := undefined2()):\n" +
+    inspection.get().doTestByText("if undefined1 and (r := undefined2()):\n" +
                  "    print(r)");
   }
 
   // PY-39262
+  @Test
   public void testAssignmentExpressionInsideBinaryInWhile() {
-    doTestByText("while undefined1 and (r := undefined2()):\n" +
+    inspection.get().doTestByText("while undefined1 and (r := undefined2()):\n" +
                  "    print(r)");
 
-    doTestByText("while undefined1 or (r := undefined2()):\n" +
+    inspection.get().doTestByText("while undefined1 or (r := undefined2()):\n" +
                  "    print(<warning descr=\"Name 'r' can be undefined\">r</warning>)");
   }
 
   // PY-48760
+  @Test
   public void testCapturePatternNameUsedAfterMatchStatement() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-48760
+  @Test
   public void testOrPatternAlternativesDefineDifferentNames() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-48760
+  @Test
   public void testNameDefinedInCaseClauseBodyUsedAfterMatchStatement() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-7758
+  @Test
   public void testVariableNotReportedAfterBuiltinExit() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testVariableReportedAfterNotBuiltinExit() {
-    runWithLanguageLevel(LanguageLevel.getLatest(), () -> {
-      doTestByText("""
+    inspection.get().runWithLanguageLevel(LanguageLevel.getLatest(), () -> {
+      inspection.get().doTestByText("""
                      def foo(x):
                        exit = lambda : 1
                        if x:
@@ -432,9 +509,10 @@ public class PyUnboundLocalVariableInspectionTest extends PyInspectionTestCase {
     });
   }
 
+  @Test
   public void testDoReportInFakeExit() {
-    runWithLanguageLevel(LanguageLevel.getLatest(), () -> {
-      doTestByText("""
+    inspection.get().runWithLanguageLevel(LanguageLevel.getLatest(), () -> {
+      inspection.get().doTestByText("""
                      def foo(x):
                        exit = lambda : 1
                        if x:
@@ -446,10 +524,10 @@ public class PyUnboundLocalVariableInspectionTest extends PyInspectionTestCase {
     });
   }
 
-
+  @Test
   public void testDoNoReportInUnreachableCode() {
-    runWithLanguageLevel(LanguageLevel.getLatest(), () -> {
-      doTestByText("""
+    inspection.get().runWithLanguageLevel(LanguageLevel.getLatest(), () -> {
+      inspection.get().doTestByText("""
                      def foo(x):
                        if x:
                           y = 1
@@ -461,9 +539,10 @@ public class PyUnboundLocalVariableInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-63357
+  @Test
   public void testFunctionParameterAnnotatedWithReferenceToTypeParameter() {
-    runWithLanguageLevel(LanguageLevel.PYTHON312, () -> {
-      doTestByText("""
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON312, () -> {
+      inspection.get().doTestByText("""
                    def foo[T](x: T):
                        pass
                    """);
@@ -471,8 +550,9 @@ public class PyUnboundLocalVariableInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-80733
+  @Test
   public void testTryExceptDoesNotRedirectBreak() {
-    doTestByText("""
+    inspection.get().doTestByText("""
       while True:
           try:
               foo = could_raise()
@@ -483,8 +563,9 @@ public class PyUnboundLocalVariableInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-80828
+  @Test
   public void testNoUnboundTryWith() {
-    doTestByText("""
+    inspection.get().doTestByText("""
       def check_access(test: str):
           try:
               with open(test, 'w+'):
@@ -494,8 +575,9 @@ public class PyUnboundLocalVariableInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-83501
+  @Test
   public void testExhaustiveIsInstanceChainNoUnboundWarning() {
-    doTestByText("""
+    inspection.get().doTestByText("""
       def f(value: int | str) -> int:
           if isinstance(value, str):
               out = 1
@@ -506,8 +588,9 @@ public class PyUnboundLocalVariableInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-82876
+  @Test
   public void testExhaustivePatternAssertNever() {
-    doTestByText("""
+    inspection.get().doTestByText("""
       from enum import Enum
       from typing import assert_never
 
@@ -528,8 +611,9 @@ public class PyUnboundLocalVariableInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-82876
+  @Test
   public void testExhaustivePatternAssertNeverMissingAssignmentInBranchWarns() {
-    doTestByText("""
+    inspection.get().doTestByText("""
       from enum import Enum
       from typing import assert_never
 
@@ -550,8 +634,9 @@ public class PyUnboundLocalVariableInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-82876
+  @Test
   public void testExhaustivePatternDefaultBranchNoAssertNeverNoWarning() {
-    doTestByText("""
+    inspection.get().doTestByText("""
       from enum import Enum
 
       class D(Enum):
@@ -571,8 +656,9 @@ public class PyUnboundLocalVariableInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-82876
+  @Test
   public void testExhaustivePatternAssertNeverUnionAlternativeNoWarning() {
-    doTestByText("""
+    inspection.get().doTestByText("""
       from enum import Enum
       from typing import assert_never
 
@@ -591,8 +677,9 @@ public class PyUnboundLocalVariableInspectionTest extends PyInspectionTestCase {
   }
 
   @TestFor(issues = "PY-72253")
+  @Test
   public void testExceptPartCallsAlwaysRaisingFunction() {
-    doTestByText("""
+    inspection.get().doTestByText("""
       def handle_error():
           raise ValueError()
 
@@ -606,9 +693,10 @@ public class PyUnboundLocalVariableInspectionTest extends PyInspectionTestCase {
   }
 
   @TestFor(issues = "PY-92729")
+  @Test
   public void testCallOfRaisingFunctionFromOtherFile() {
-    myFixture.addFileToProject("other.py", RAISING_FUNCTION);
-    doTestByText("""
+    inspection.get().getFixture().addFileToProject("other.py", RAISING_FUNCTION);
+    inspection.get().doTestByText("""
       from other import fail
 
       def func(flag: bool) -> None:
@@ -622,7 +710,9 @@ public class PyUnboundLocalVariableInspectionTest extends PyInspectionTestCase {
 
   @SuppressWarnings("deprecation")
   @TestFor(issues = "PY-92729", classes = ScopeImpl.class)
+  @Test
   public void testCallOfRaisingFunctionFromOtherFileAfterUserInitiatedQuery() throws DFALimitExceededException {
+    CodeInsightTestFixture myFixture = inspection.get().getFixture();
     myFixture.addFileToProject("other.py", RAISING_FUNCTION);
     PyFile file = (PyFile)myFixture.configureByText(PythonFileType.INSTANCE, """
       from other import fail
@@ -634,18 +724,18 @@ public class PyUnboundLocalVariableInspectionTest extends PyInspectionTestCase {
               fail()
           print(<caret>val)
       """);
-    PyReferenceExpression read = PsiTreeUtil.getParentOfType(file.findElementAt(myFixture.getCaretOffset()), PyReferenceExpression.class);
-    Scope scope = ControlFlowCache.getScope(file.findTopLevelFunction("func"));
-    scope.getDeclaredVariable(read, "val", TypeEvalContext.userInitiated(myFixture.getProject(), file));
+    PyReferenceExpression read = ReadAction.computeBlocking(() -> PsiTreeUtil.getParentOfType(file.findElementAt(myFixture.getCaretOffset()), PyReferenceExpression.class));
+    Scope scope = ReadAction.computeBlocking(() -> ControlFlowCache.getScope(file.findTopLevelFunction("func")));
+    ReadAction.runBlocking(() -> scope.getDeclaredVariable(read, "val", TypeEvalContext.userInitiated(myFixture.getProject(), file)));
 
-    myFixture.enableInspections(getInspectionClass());
+    myFixture.enableInspections(inspection.get().getInspectionClass());
     // javac cannot load the members of HighlightInfo in this module, so an info is matched by its text
     List<?> infos = myFixture.doHighlighting();
     // ControlFlowCache holds the scope by a soft reference
     Reference.reachabilityFence(scope);
     fixme("PY-92729 ScopeImpl caches the reaching definitions of the first context", AssertionError.class, "Highlighting: ", () -> {
-      assertTrue("Highlighting: " + infos, ContainerUtil.exists(
-        infos, info -> info.toString().contains("Local variable 'val' might be referenced before assignment")));
+      assertTrue(ContainerUtil.exists(
+        infos, info -> info.toString().contains("Local variable 'val' might be referenced before assignment")), "Highlighting: " + infos);
     });
   }
 
@@ -653,15 +743,4 @@ public class PyUnboundLocalVariableInspectionTest extends PyInspectionTestCase {
     def fail():
         raise RuntimeError()
     """;
-
-  @NotNull
-  @Override
-  protected Class<? extends PyInspection> getInspectionClass() {
-    return PyUnboundLocalVariableInspection.class;
-  }
-
-  @Override
-  protected boolean isLowerCaseTestFile() {
-    return false;
-  }
 }

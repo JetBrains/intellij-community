@@ -15,28 +15,44 @@
  */
 package com.jetbrains.python.quickFixes;
 
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
 import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.jetbrains.python.PyPsiBundle;
-import com.jetbrains.python.PyQuickFixTestCase;
+import com.jetbrains.python.PyQuickFixTestFixture;
 import com.jetbrains.python.allure.Layers;
 import com.jetbrains.python.allure.Subsystems;
 import com.jetbrains.python.inspections.PyDictDuplicateKeysInspection;
+import org.junit.jupiter.api.Test;
 
-@TestDataPath("$CONTENT_ROOT/../testData//quickFixes/PyRemoveDictKeyQuickFixTest/")
+import static com.jetbrains.python.PyQuickFixTestFixtures.pyQuickFixFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
+
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/quickFixes/PyRemoveDictKeyQuickFixTest")
 @Subsystems.QuickFixes
 @Layers.Functional
-public class PyRemoveDictKeyQuickFixTest extends PyQuickFixTestCase {
+public class PyRemoveDictKeyQuickFixTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyQuickFixTestFixture> quickFix = pyQuickFixFixture(moduleFixture);
 
+  @Test
   public void testFirst() {
-    doQuickFixTest(PyDictDuplicateKeysInspection.class, PyPsiBundle.message("QFIX.NAME.remove.dict.key"));
+    quickFix.get().doQuickFixTest(PyDictDuplicateKeysInspection.class, PyPsiBundle.message("QFIX.NAME.remove.dict.key"));
   }
 
+  @Test
   public void testLast() {
-    doQuickFixTest(PyDictDuplicateKeysInspection.class, PyPsiBundle.message("QFIX.NAME.remove.dict.key"));
+    quickFix.get().doQuickFixTest(PyDictDuplicateKeysInspection.class, PyPsiBundle.message("QFIX.NAME.remove.dict.key"));
   }
 
+  @Test
   public void testInTheMiddle() {
-    doQuickFixTest(PyDictDuplicateKeysInspection.class, PyPsiBundle.message("QFIX.NAME.remove.dict.key"));
+    quickFix.get().doQuickFixTest(PyDictDuplicateKeysInspection.class, PyPsiBundle.message("QFIX.NAME.remove.dict.key"));
   }
 
 }

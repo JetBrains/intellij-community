@@ -15,28 +15,37 @@
  */
 package com.jetbrains.python.inspections;
 
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.jetbrains.python.allure.Layers;
 import com.jetbrains.python.allure.Subsystems;
-
-import com.jetbrains.python.fixtures.PyInspectionTestCase;
+import com.jetbrains.python.fixtures.PyInspectionTestFixture;
 import com.jetbrains.python.psi.LanguageLevel;
-import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Test;
 
+import static com.jetbrains.python.fixtures.PyInspectionTestFixtures.pyInspectionFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
+
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/inspections/PyNamedTupleInspection")
 @Subsystems.Inspections
 @Layers.Functional
-public class PyNamedTupleInspectionTest extends PyInspectionTestCase {
+public class PyNamedTupleInspectionTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyInspectionTestFixture> inspection = pyInspectionFixture(moduleFixture, PyNamedTupleInspection.class);
 
+  @Test
   public void testTypingNTFieldsOrder() {
-    runWithLanguageLevel(LanguageLevel.PYTHON36, this::doTest);
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON36, () -> inspection.get().doTest());
   }
 
+  @Test
   public void testTypingNTFieldsOrderKWOnly() {
-    doTest();
-  }
-
-  @NotNull
-  @Override
-  protected Class<? extends PyInspection> getInspectionClass() {
-    return PyNamedTupleInspection.class;
+    inspection.get().doTest();
   }
 }

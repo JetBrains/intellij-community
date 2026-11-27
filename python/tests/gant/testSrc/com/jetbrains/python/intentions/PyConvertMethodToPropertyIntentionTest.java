@@ -15,41 +15,63 @@
  */
 package com.jetbrains.python.intentions;
 
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import com.jetbrains.python.PyPsiBundle;
 import com.jetbrains.python.allure.Components;
 import com.jetbrains.python.allure.Layers;
 import com.jetbrains.python.allure.Subsystems;
-import com.jetbrains.python.PyPsiBundle;
+import com.jetbrains.python.fixtures.PyIntentionTestFixture;
+import org.junit.jupiter.api.Test;
+
+import static com.jetbrains.python.fixtures.PyIntentionTestFixtures.pyIntentionFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
 
 /**
  * User : ktisha
  */
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/intentions/PyConvertMethodToPropertyIntentionTest")
 @Subsystems.CodeInsight
 @Components.Intentions
 @Layers.Functional
-public class PyConvertMethodToPropertyIntentionTest extends PyIntentionTestCase {
+public class PyConvertMethodToPropertyIntentionTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyIntentionTestFixture> intention = pyIntentionFixture(moduleFixture);
 
+  @Test
   public void testParamList() {
-    doNegativeTest(PyPsiBundle.message("INTN.convert.method.to.property"));
+    intention.get().doNegativeTest(PyPsiBundle.message("INTN.convert.method.to.property"));
   }
 
+  @Test
   public void testSimple() {
-    doIntentionTest(PyPsiBundle.message("INTN.convert.method.to.property"));
+    intention.get().doIntentionTest(PyPsiBundle.message("INTN.convert.method.to.property"));
   }
 
+  @Test
   public void testProperty() {
-    doNegativeTest(PyPsiBundle.message("INTN.convert.method.to.property"));
+    intention.get().doNegativeTest(PyPsiBundle.message("INTN.convert.method.to.property"));
   }
 
+  @Test
   public void testEmptyReturn() {
-    doNegativeTest(PyPsiBundle.message("INTN.convert.method.to.property"));
+    intention.get().doNegativeTest(PyPsiBundle.message("INTN.convert.method.to.property"));
   }
 
+  @Test
   public void testYield() {
-    doIntentionTest(PyPsiBundle.message("INTN.convert.method.to.property"));
+    intention.get().doIntentionTest(PyPsiBundle.message("INTN.convert.method.to.property"));
   }
 
+  @Test
   public void testNoReturn() {
-    doNegativeTest(PyPsiBundle.message("INTN.convert.method.to.property"));
+    intention.get().doNegativeTest(PyPsiBundle.message("INTN.convert.method.to.property"));
   }
 
 }

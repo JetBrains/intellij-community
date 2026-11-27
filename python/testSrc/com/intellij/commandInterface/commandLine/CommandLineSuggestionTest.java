@@ -16,27 +16,41 @@
 package com.intellij.commandInterface.commandLine;
 
 import com.intellij.codeInsight.lookup.LookupElement;
-import com.jetbrains.python.fixtures.PyTestCase;
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import com.jetbrains.python.fixtures.PyTestFixture;
+import org.hamcrest.MatcherAssert;
 import org.hamcrest.Matchers;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Assert;
+import org.junit.jupiter.api.Test;
 
 import java.util.HashSet;
 import java.util.Set;
 
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
 
 /**
  * Tests references provide correct suggestions for commands, options and argument in command line
  *
  * @author Ilya.Kazakevich
  */
-public final class CommandLineSuggestionTest extends PyTestCase {
+@TestApplication
+public final class CommandLineSuggestionTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyTestFixture> py = pyTestFixture(moduleFixture, CommandTestTools.TEST_PATH);
+
   /**
    * Ensures suggestions are correct
    */
+  @Test
   public void testSuggestions() {
-    CommandTestTools.initFileType(getTestRootDisposable());
-    CommandTestTools.createFileByText(myFixture, "command positional_ar --a");
+    CommandTestTools.initFileType(py.get().getTestRootDisposable());
+    CommandTestTools.createFileByText(py.get().getFixture(), "command positional_ar --a");
 
     ensureSuggestions("command", "command");
     ensureSuggestions("positional_ar", "positional_argument", "--option-no-argument", "--available-option");
@@ -48,19 +62,14 @@ public final class CommandLineSuggestionTest extends PyTestCase {
    * @param expectedSuggestions expected suggestions
    */
   private void ensureSuggestions(@NotNull final String initialPositionText, final String @NotNull ... expectedSuggestions) {
-    moveByText(initialPositionText);
+    py.get().moveByText(initialPositionText);
     final Set<String> completions = new HashSet<>();
-    for (final LookupElement element : myFixture.completeBasic()) {
+    for (final LookupElement element : py.get().getFixture().completeBasic()) {
       completions.add(element.getLookupString());
     }
 
-    Assert.assertThat("Bad suggestions", completions,
+    MatcherAssert.assertThat("Bad suggestions", completions,
                       Matchers.containsInAnyOrder(expectedSuggestions));
   }
 
-
-  @Override
-  protected String getTestDataPath() {
-    return CommandTestTools.TEST_PATH;
-  }
 }

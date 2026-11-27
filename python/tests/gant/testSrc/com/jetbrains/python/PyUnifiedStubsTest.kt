@@ -3,15 +3,25 @@
  */
 package com.jetbrains.python
 
+import com.intellij.openapi.application.runReadActionBlocking
 import com.jetbrains.python.allure.Components
 import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
 
+import com.intellij.openapi.application.WriteAction
 import com.intellij.psi.stubs.StubElement
 import com.intellij.psi.util.PsiTreeUtil
-import com.jetbrains.python.fixtures.PyTestCase
+import com.intellij.testFramework.TestDataPath
+import com.intellij.testFramework.junit5.TestApplication
+import com.jetbrains.python.fixtures.pyTestFixture
+import com.jetbrains.python.fixtures.pyTestModuleFixture
+import com.jetbrains.python.fixtures.pyTestProjectFixture
 import com.jetbrains.python.psi.LanguageLevel
 import com.jetbrains.python.psi.PyFile
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
 /**
  * Stubs should be language level independent.
@@ -19,74 +29,95 @@ import com.jetbrains.python.psi.PyFile
  *
  * @author traff
  */
+@TestApplication
+@TestDataPath($$"$PROJECT_ROOT/community/python/testData")
 @Subsystems.CodeInsight
 @Components.Parsing
 @Layers.Functional
-class PyUnifiedStubsTest : PyTestCase() {
-  override fun getTestDataPath() = PythonTestUtil.getTestDataPath()!!
+class PyUnifiedStubsTest {
+  companion object {
+    private val projectFixture = pyTestProjectFixture()
+    private val moduleFixture = projectFixture.pyTestModuleFixture()
+  }
+
+  private val py by pyTestFixture(moduleFixture, PythonTestUtil.getTestDataPath())
 
   private fun doTest(function: (languageLevel: LanguageLevel, file: PyFile) -> Boolean) {
     for (level in LanguageLevel.SUPPORTED_LEVELS) {
-      runWithLanguageLevel(level) {
+      py.runWithLanguageLevel(level) {
         val file = getFile()
 
-        val shouldContainErrors = function(level, file)
+        runReadActionBlocking {
+          val shouldContainErrors = function(level, file)
 
-        if (shouldContainErrors) {
-          assertTrue(PsiTreeUtil.hasErrorElements(file))
+          if (shouldContainErrors) {
+            assertTrue(PsiTreeUtil.hasErrorElements(file))
+          }
         }
       }
-      tearDown() // re-init fixture to avoid using cached psi
-      setUp()
+      deleteFile() // a new file for the next language level avoids the cached PSI
     }
   }
 
   private fun getFile(): PyFile {
-    val vf = myFixture.copyFileToProject("psi/unified/${getTestName(false)}.py")
-    return myFixture.psiManager.findFile(vf) as PyFile
+    val vf = py.fixture.copyFileToProject(testFilePath())
+    return runReadActionBlocking { py.fixture.psiManager.findFile(vf) as PyFile }
   }
 
+  private fun deleteFile() {
+    val vf = py.fixture.tempDirFixture.getFile(testFilePath()) ?: return
+    WriteAction.runAndWait<Throwable> { vf.delete(this) }
+  }
+
+  private fun testFilePath(): String = "psi/unified/${py.getTestName(false)}.py"
+
+  @Test
   fun testExecPy3() {
     doTest { level, file ->
-      assertEquals("Python $level", "exec", file.topLevelFunctions[0].name)
+      assertEquals("exec", file.topLevelFunctions[0].name, "Python $level")
       level.isPython2
     }
   }
 
+  @Test
   fun testStarParameter() {
     doTest { level, file ->
       val functionStub = file.topLevelFunctions[0].stub
       val paramListStub: StubElement<*> = functionStub!!.childrenStubs[0]
-      assertNotNull("Function should contain star argument stub", paramListStub.findChildStubByElementType(PyElementTypes.SINGLE_STAR_PARAMETER))
+      assertNotNull(paramListStub.findChildStubByElementType(PyElementTypes.SINGLE_STAR_PARAMETER), "Function should contain star argument stub")
       level.isPython2
     }
   }
 
+  @Test
   fun testAnnotations() {
     doTest { level, file ->
       val functionStub = file.topLevelFunctions[0].stub
-      assertNotNull("Function should contain annotation stub", functionStub!!.findChildStubByElementType(PyElementTypes.ANNOTATION))
+      assertNotNull(functionStub!!.findChildStubByElementType(PyElementTypes.ANNOTATION), "Function should contain annotation stub")
       level.isPython2
     }
   }
 
+  @Test
   fun testPrintWithEndArgument() {
     doTest { level, file ->
-      assertEquals("'end' argument shouldn't break tuple parsing for Python 2", 2, file.topLevelFunctions.size)
+      assertEquals(2, file.topLevelFunctions.size, "'end' argument shouldn't break tuple parsing for Python 2")
       level.isPython2
     }
   }
 
+  @Test
   fun testExecAsArgument() {
     doTest { level, file ->
-      assertEquals("'exec' used as an argument shouldn't break parser for Python 2", 2, file.topLevelFunctions.size)
+      assertEquals(2, file.topLevelFunctions.size, "'exec' used as an argument shouldn't break parser for Python 2")
       level.isPython2
     }
   }
 
+  @Test
   fun testAsyncDefWithDecorator() {
     doTest { level, file ->
-      assertEquals("Async keyword shouldn't break function parsing for Python <3.5", 1, file.topLevelClasses[0].methods.size)
+      assertEquals(1, file.topLevelClasses[0].methods.size, "Async keyword shouldn't break function parsing for Python <3.5")
       level.isOlderThan(LanguageLevel.PYTHON35)
     }
   }

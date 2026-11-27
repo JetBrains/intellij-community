@@ -1,20 +1,26 @@
 // Copyright 2000-2017 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.jetbrains.python.packaging;
 
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.python.requirements.PyPackageVersion;
 import com.intellij.python.requirements.PyRequirementImpl;
 import com.intellij.python.requirements.parser.PyRequirementParser;
+import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.containers.ContainerUtil;
 import com.jetbrains.python.allure.Layers;
 import com.jetbrains.python.allure.Subsystems;
-import com.jetbrains.python.fixtures.PyTestCase;
+import com.jetbrains.python.fixtures.PyTestFixture;
 import com.jetbrains.python.packaging.requirement.PyRequirementRelation;
 import com.jetbrains.python.packaging.requirement.PyRequirementVersionSpec;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -23,6 +29,10 @@ import java.util.List;
 import static com.intellij.python.requirements.PyRequirementsKt.pyRequirement;
 import static com.intellij.python.requirements.PyRequirementsKt.pyRequirementVersionSpec;
 import static com.intellij.python.requirements.parser.PyRequirementParser.fromLine;
+import static com.jetbrains.python.fixtures.PyTestFixture.getVirtualFileByName;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
 import static com.jetbrains.python.packaging.requirement.PyRequirementRelation.COMPATIBLE;
 import static com.jetbrains.python.packaging.requirement.PyRequirementRelation.EQ;
 import static com.jetbrains.python.packaging.requirement.PyRequirementRelation.GT;
@@ -33,14 +43,27 @@ import static com.jetbrains.python.packaging.requirement.PyRequirementRelation.N
 import static com.jetbrains.python.packaging.requirement.PyRequirementRelation.STR_EQ;
 import static java.util.Collections.emptyList;
 import static java.util.Collections.singletonList;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData")
 @Subsystems.PackagingRequirements
 @Layers.Functional
-public class PyRequirementTest extends PyTestCase {
+public class PyRequirementTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyTestFixture> py = pyTestFixture(moduleFixture);
+
   // REQUIREMENT
   // TODO: name normalization
   // TODO: hashes
   // https://www.python.org/dev/peps/pep-0508/#names
+  @Test
   public void testRequirement() {
     assertEquals(pyRequirement("Orange-Bioinformatics", null), fromLine("Orange-Bioinformatics"));
     assertEquals(pyRequirement("MOCPy", null), fromLine("MOCPy"));
@@ -54,6 +77,7 @@ public class PyRequirementTest extends PyTestCase {
   }
 
   // https://www.python.org/dev/peps/pep-0440/
+  @Test
   public void testRequirementVersion() {
     assertEquals(pyRequirement("Orange-Bioinformatics", EQ, "2.5a20"), fromLine("Orange-Bioinformatics==2.5a20"));
     assertEquals(pyRequirement("MOCPy", EQ, "0.1.0.dev0"), fromLine("MOCPy==0.1.0.dev0"));
@@ -66,6 +90,7 @@ public class PyRequirementTest extends PyTestCase {
     assertEquals(pyRequirement("no_limit_nester", EQ, "1.0+local.version.10"), fromLine("no_limit_nester==1.0+local.version.10"));
   }
 
+  @Test
   public void testRequirementVersionWithBraces() {
     assertEquals(pyRequirement("Orange-Bioinformatics", EQ, "2.5a20"), fromLine("Orange-Bioinformatics (==2.5a20)"));
     assertEquals(pyRequirement("MOCPy", EQ, "0.1.0.dev0"), fromLine("MOCPy (==0.1.0.dev0)"));
@@ -79,6 +104,7 @@ public class PyRequirementTest extends PyTestCase {
   }
 
   // https://www.python.org/dev/peps/pep-0440/#normalization
+  @Test
   public void testRequirementAlternatePreReleaseVersion() {
     doRequirementVersionNormalizationTest("1.9rc1", "1.9RC1");
 
@@ -136,6 +162,7 @@ public class PyRequirementTest extends PyTestCase {
   }
 
   // https://www.python.org/dev/peps/pep-0440/#normalization
+  @Test
   public void testRequirementAlternatePostReleaseVersion() {
     doRequirementVersionNormalizationTest("2.5.post20", "2.5-post20");
     doRequirementVersionNormalizationTest("2.5.post20", "2.5-post.20");
@@ -169,6 +196,7 @@ public class PyRequirementTest extends PyTestCase {
   }
 
   // https://www.python.org/dev/peps/pep-0440/#normalization
+  @Test
   public void testRequirementAlternateDevelopmentVersion() {
     doRequirementVersionNormalizationTest("2.5.dev20", "2.5-dev20");
     doRequirementVersionNormalizationTest("2.5.dev20", "2.5_dev20");
@@ -180,12 +208,14 @@ public class PyRequirementTest extends PyTestCase {
   }
 
   // https://www.python.org/dev/peps/pep-0440/#normalization
+  @Test
   public void testRequirementAlternateLocalVersion() {
     doRequirementVersionNormalizationTest("2.5+local.version", "2.5+local-version");
     doRequirementVersionNormalizationTest("2.5+local.version", "2.5+local_version");
   }
 
   // https://www.python.org/dev/peps/pep-0440/#normalization
+  @Test
   public void testRequirementAlternateVersionStart() {
     doRequirementVersionNormalizationTest("2.5a20", "v2.5a20");
     doRequirementVersionNormalizationTest("0.1.0.dev0", "v0.1.0.dev0");
@@ -199,22 +229,26 @@ public class PyRequirementTest extends PyTestCase {
   }
 
   // https://www.python.org/dev/peps/pep-0440/#normalization
+  @Test
   public void testRequirementAlternateVersionNumber() {
     doRequirementVersionNormalizationTest("900", "0900");
     doRequirementVersionNormalizationTest("201607251407", "0201607251407");
   }
 
   // https://www.python.org/dev/peps/pep-0440/#normalization
+  @Test
   public void testRequirementAlternateLocalVersionNumber() {
     doRequirementVersionNormalizationTest("1.0+foo0100", "1.0+foo0100");
   }
 
   // PY-20223
+  @Test
   public void testRequirementVersionWithBigInteger() {
     assertEquals(pyRequirement("pkg-name", EQ, "3.4.201607251407"), fromLine("pkg-name==3.4.201607251407"));
   }
 
   // PY-11835
+  @Test
   public void testRequirementNotNormalizableVersion() {
     final String name = "django_compressor";
     final String version = "dev";
@@ -226,6 +260,7 @@ public class PyRequirementTest extends PyTestCase {
   }
 
   // https://www.python.org/dev/peps/pep-0440/#version-specifiers
+  @Test
   public void testRequirementRelation() {
     doRequirementRelationTest(LT, release("1.4"));
     doRequirementRelationTest(LTE, release("1.4"));
@@ -254,6 +289,7 @@ public class PyRequirementTest extends PyTestCase {
 
   // https://www.python.org/dev/peps/pep-0508/#extras
   // PY-15674
+  @Test
   public void testRequirementExtras() {
     final String name = "MyProject1";
     final List<PyRequirementRelation> relations = emptyList();
@@ -266,6 +302,7 @@ public class PyRequirementTest extends PyTestCase {
 
   // https://www.python.org/dev/peps/pep-0508/#extras
   // PY-15674
+  @Test
   public void testRequirementExtrasAndRelation() {
     final String extras1 = "[PDF]";
     final String name1 = "MyPackage";
@@ -316,6 +353,7 @@ public class PyRequirementTest extends PyTestCase {
   }
 
   // https://pip.pypa.io/en/stable/reference/pip_install/#per-requirement-overrides
+  @Test
   public void testRequirementOptions() {
     final String name = "MyProject1";
     final String version = "1.2";
@@ -339,6 +377,7 @@ public class PyRequirementTest extends PyTestCase {
     assertEquals(new PyRequirementImpl(name, versionSpecs, installOptions2, "", null), fromLine(line2));
   }
 
+  @Test
   public void testMultilineRequirement() {
     final String name = "MyProject1";
     final String version = "1.2";
@@ -361,6 +400,7 @@ public class PyRequirementTest extends PyTestCase {
   }
 
   // PY-6355
+  @Test
   public void testTrailingZeroesInVersion() {
     final PyRequirement req = fromLine("foo==0.8.0");
     final PyPackage pkg = new PyPackage("foo", "0.8");
@@ -369,6 +409,7 @@ public class PyRequirementTest extends PyTestCase {
   }
 
   // PY-20242
+  @Test
   public void testVersionInterpretedAsString() {
     final PyRequirement req = fromLine("foo===version");
     final PyPackage pkg = new PyPackage("foo", "version");
@@ -377,6 +418,7 @@ public class PyRequirementTest extends PyTestCase {
   }
 
   // PY-20880
+  @Test
   public void testMatchingLocalVersions() {
     final PyPackage firstPackageWithLocalVersion = new PyPackage("foo", "1.0+foo0100");
     final PyPackage secondPackageWithLocalVersion = new PyPackage("foo", "1.0+foo0101");
@@ -392,6 +434,7 @@ public class PyRequirementTest extends PyTestCase {
 
   // https://www.python.org/dev/peps/pep-0440/#version-matching
   // PY-22275
+  @Test
   public void testMatchingStar() {
     final PyRequirement requirement = fromLine("foo==1.1.*");
     final PyPackage release = new PyPackage("foo", "1.1.2");
@@ -423,6 +466,7 @@ public class PyRequirementTest extends PyTestCase {
 
   // https://www.python.org/dev/peps/pep-0440/#compatible-release
   // PY-20522
+  @Test
   public void testMatchingCompatible() {
     final PyRequirement requirement = fromLine("foo~=2.2");
     final PyPackage release = new PyPackage("foo", "2.3");
@@ -443,6 +487,7 @@ public class PyRequirementTest extends PyTestCase {
 
   // https://www.python.org/dev/peps/pep-0440/#compatible-release
   // PY-20522
+  @Test
   public void testMatchingCompatibleWithTrailingZero() {
     final PyRequirement requirement = fromLine("foo~=2.20.0");
     final PyPackage release = new PyPackage("foo", "2.20.3");
@@ -462,6 +507,7 @@ public class PyRequirementTest extends PyTestCase {
   }
 
   // PY-27076
+  @Test
   public void testMatchingAsteriskAndCompatibleWithTwoTrailingZeros() {
     final PyRequirement requirement1 = fromLine("social-auth-app-django==2.0.*");
     final PyRequirement requirement2 = fromLine("social-auth-app-django~=2.0.0");
@@ -473,9 +519,9 @@ public class PyRequirementTest extends PyTestCase {
   }
 
   // OPTIONS
+  @Test
   public void testOptions() {
-    assertEmpty(
-      PyRequirementParser.fromText(
+    assertThat(PyRequirementParser.fromText(
         """
           -i URL
           --index-url URL
@@ -486,15 +532,15 @@ public class PyRequirementTest extends PyTestCase {
           --no-binary SMTH
           --only-binary SMTH
           --require-hashes"""
-      )
-    );
+      )).isEmpty();
   }
 
   // RECURSIVE REQUIREMENTS
   // PY-7011
   // PY-18543
+  @Test
   public void testRecursiveRequirements() {
-    final VirtualFile requirementsFile = getVirtualFileByName(getTestDataPath() + "/requirement/recursive/requirements.txt");
+    final VirtualFile requirementsFile = getVirtualFileByName(py.get().getTestDataPath() + "/requirement/recursive/requirements.txt");
     assertNotNull(requirementsFile);
 
     assertEquals(Arrays.asList(pyRequirement("bitly_api", null),
@@ -504,10 +550,12 @@ public class PyRequirementTest extends PyTestCase {
   }
 
   // COMMENTS
+  @Test
   public void testComment() {
     assertNull(fromLine("# comment"));
   }
 
+  @Test
   public void testCommentAtTheEnd() {
     final String name = "MyProject1";
     final String version = "2.5a20";
@@ -526,6 +574,7 @@ public class PyRequirementTest extends PyTestCase {
 
   // HASH OPTIONS
   // Test for parsing requirements with hash options
+  @Test
   public void testRequirementWithHash() {
     doTest("certifi", "2018.4.16", "certifi==2018.4.16 --hash=sha256:13e698f54293db9f89122b0581843a782ad0934a4fe0172d2a980ba77fc61bb7");
     doTest("certifi", "2018.4.16",
@@ -533,6 +582,7 @@ public class PyRequirementTest extends PyTestCase {
   }
 
   // Test for parsing requirements with hash options from text (including line continuation)
+  @Test
   public void testRequirementWithHashFromText() {
     final List<PyRequirement> requirements = PyRequirementParser.fromText(
       "certifi==2018.4.16 \\\n    --hash=sha256:13e698f54293db9f89122b0581843a782ad0934a4fe0172d2a980ba77fc61bb7 \\\n    --hash=sha256:9fa520c1bacfb634fa7af20a76bcbd3d5fb390481724c597da32c719a7dca4b0");

@@ -40,7 +40,6 @@ import com.intellij.psi.codeStyle.CodeStyleManager;
 import com.intellij.psi.codeStyle.CodeStyleSettings;
 import com.intellij.psi.codeStyle.CommonCodeStyleSettings;
 import com.intellij.psi.search.searches.ReferencesSearch;
-import com.intellij.python.community.testFramework.PyFixmeKt;
 import com.intellij.python.sdk.backend.PythonInterpreterDetails;
 import com.intellij.python.sdk.backend.PythonInterpreterExtKt;
 import com.intellij.refactoring.RefactoringActionHandler;
@@ -66,7 +65,6 @@ import com.jetbrains.python.PythonLanguage;
 import com.jetbrains.python.PythonTestUtil;
 import com.jetbrains.python.codeInsight.typing.PyTypeShed;
 import com.jetbrains.python.documentation.PyDocumentationSettings;
-import com.jetbrains.python.documentation.PythonDocumentationProvider;
 import com.jetbrains.python.documentation.docstrings.DocStringFormat;
 import com.jetbrains.python.namespacePackages.PyNamespacePackagesService;
 import com.jetbrains.python.packaging.common.PythonPackage;
@@ -76,16 +74,13 @@ import com.jetbrains.python.psi.PyFile;
 import com.jetbrains.python.psi.PyTypedElement;
 import com.jetbrains.python.psi.PyUtil;
 import com.jetbrains.python.psi.impl.IntentionalUnstubbing;
-import com.jetbrains.python.psi.impl.PyFileImpl;
 import com.jetbrains.python.psi.impl.PythonLanguageLevelPusher;
 import com.jetbrains.python.psi.types.PyAnyType;
-import com.jetbrains.python.psi.types.PyType;
 import com.jetbrains.python.psi.types.TypeEvalContext;
 import com.jetbrains.python.tools.sdkTools.PythonInterpreterFactsForTests;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.Assert;
-import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.lang.reflect.Method;
@@ -204,14 +199,10 @@ public abstract class PyTestCase extends UsefulTestCase {
     }
   }
 
+  /** See {@link PyTestFixture#getVirtualFileByName(String)}. */
   @Nullable
   protected static VirtualFile getVirtualFileByName(String fileName) {
-    final VirtualFile path = StandardFileSystems.local().findFileByPath(fileName.replace(File.separatorChar, '/'));
-    if (path != null) {
-      refreshRecursively(path);
-      return path;
-    }
-    return null;
+    return PyTestFixture.getVirtualFileByName(fileName);
   }
 
   /**
@@ -412,7 +403,7 @@ public abstract class PyTestCase extends UsefulTestCase {
   public static void enablePyiStubsForPackages(@NotNull Module module,
                                                @NotNull Disposable parentDisposable,
                                                String @NotNull ... packageNames) {
-    Disposer.register(parentDisposable, enablePyiStubs(module, packageNames)::run);
+    PyTestFixture.enablePyiStubsForPackages(module, parentDisposable, packageNames);
   }
 
   /** Adds the bundled stubs of {@code packageNames} to the interpreter of {@code module}, and returns the restore. */
@@ -491,21 +482,9 @@ public abstract class PyTestCase extends UsefulTestCase {
     }
   }
 
+  /** See {@link PyTestFixture#assertNotParsed(PsiFile)}. */
   protected static void assertNotParsed(PsiFile file) {
-    if (IntentionalUnstubbing.getForciblyUnstubbedFiles().contains(file)) {
-      return;
-    }
-    assertInstanceOf(file, PyFileImpl.class);
-    VirtualFile virtualFile = file.getVirtualFile();
-    String path = virtualFile.getPath();
-    String name = virtualFile.getName();
-    String errorMessage = "Operations should have been performed on stubs but caused file to be parsed: " + path;
-    String tip =
-      "As a starting point for an investigation, a breakpoint can be set in com.intellij.psi.impl.source.PsiFileImpl#loadTreeElement with a condition `getName().equals(\"" +
-      name +
-      "\")`.\nThen the stacktrace can be investigated to find the root cause.";
-    assertNull(errorMessage + "\n" + tip,
-               ((PyFileImpl)file).getTreeElement());
+    PyTestFixture.assertNotParsed(file);
   }
 
   /**
@@ -531,9 +510,7 @@ public abstract class PyTestCase extends UsefulTestCase {
    * @throws AssertionError if element not found
    */
   public static void moveByText(@NotNull final CodeInsightTestFixture fixture, @NotNull final String testToFind) {
-    final PsiElement element = fixture.findElementByText(testToFind, PsiElement.class);
-    assert element != null : "No element found by text: " + testToFind;
-    fixture.getEditor().getCaretModel().moveToOffset(element.getTextOffset());
+    PyTestFixture.moveByText(fixture, testToFind);
   }
 
   /**
@@ -710,17 +687,17 @@ public abstract class PyTestCase extends UsefulTestCase {
     return file.findElementAt(myFixture.getCaretOffset());
   }
 
+  /** See {@link PyTestFixture#assertType(String, PyTypedElement, TypeEvalContext)}. */
   public static void assertType(@NotNull String expectedType, @NotNull PyTypedElement element, @NotNull TypeEvalContext context) {
-    assertType("Failed in " + context + " context", expectedType, element, context);
+    PyTestFixture.assertType(expectedType, element, context);
   }
 
+  /** See {@link PyTestFixture#assertType(String, String, PyTypedElement, TypeEvalContext)}. */
   public static void assertType(@NotNull String message,
                                 @NotNull String expectedType,
                                 @NotNull PyTypedElement element,
                                 @NotNull TypeEvalContext context) {
-    final PyType actual = context.getType(element);
-    final String actualType = PythonDocumentationProvider.getTypeName(actual, context);
-    assertEquals(message, expectedType, actualType);
+    PyTestFixture.assertType(message, expectedType, element, context);
   }
 
   public void addExcludedRoot(String rootPath) {
@@ -749,24 +726,17 @@ public abstract class PyTestCase extends UsefulTestCase {
   }
 
   /**
-   * See {@link PyFixmeKt#fixme(String, Class, String, Runnable)}.
+   * See {@link PyTestFixture#fixme(String, Class, String, Runnable)}.
    */
   public static void fixme(@NotNull String comment,
                            @NotNull Class<? extends Throwable> expectedErrorClass,
                            @NotNull String anticipatedMessage,
                            @NotNull Runnable test) {
-    PyFixmeKt.fixme(comment, expectedErrorClass, anticipatedMessage, test);
+    PyTestFixture.fixme(comment, expectedErrorClass, anticipatedMessage, test);
   }
 
+  /** See {@link PyTestFixture#withNewAnyTypeEnabled(Runnable)}. */
   protected static void withNewAnyTypeEnabled(@NotNull Runnable test) {
-    var key = Registry.get(PyAnyType.REGISTRY_KEY);
-    var previousValue = key.asBoolean();
-    try {
-      key.setValue(true);
-      test.run();
-    }
-    finally {
-      key.setValue(previousValue);
-    }
+    PyTestFixture.withNewAnyTypeEnabled(test);
   }
 }

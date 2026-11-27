@@ -1,24 +1,41 @@
 package com.jetbrains.python.inspections
 
-import com.jetbrains.python.allure.Layers
-import com.jetbrains.python.allure.Subsystems
-
+import com.intellij.openapi.application.readAction
 import com.intellij.psi.PsiElement
 import com.intellij.psi.util.PsiTreeUtil
-import com.jetbrains.python.fixtures.PyTestCase
+import com.intellij.testFramework.TestDataPath
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import com.jetbrains.python.allure.Layers
+import com.jetbrains.python.allure.Subsystems
+import com.jetbrains.python.fixtures.pyTestFixture
+import com.jetbrains.python.fixtures.pyTestModuleFixture
+import com.jetbrains.python.fixtures.pyTestProjectFixture
 import com.jetbrains.python.psi.PyFile
-import junit.framework.TestCase
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
+@TestApplication
+@TestDataPath($$"$PROJECT_ROOT/community/python/testData")
 @Subsystems.Inspections
 @Layers.Functional
-class PyChangeLocalityDetectorTest : PyTestCase() {
+class PyChangeLocalityDetectorTest {
+  companion object {
+    private val projectFixture = pyTestProjectFixture()
+    private val moduleFixture = projectFixture.pyTestModuleFixture()
+  }
 
-  fun `test top level function body change`() = checkChangeScope("""
+  private val py by pyTestFixture(moduleFixture)
+
+  @Test
+  fun `test top level function body change`(): Unit = checkChangeScope("""
         def f():
             <selection>x = 1</selection>
     """, null)
 
-  fun `test top level function whitespace at the start change`() = checkChangeScope("""
+  @Test
+  fun `test top level function whitespace at the start change`(): Unit = checkChangeScope("""
         <selection>
         </selection>def f():
             x = 1
@@ -35,7 +52,8 @@ class PyChangeLocalityDetectorTest : PyTestCase() {
             pass
     """.trimIndent())
 
-  fun `test top level function whitespace at the end change`() = checkChangeScope("""
+  @Test
+  fun `test top level function whitespace at the end change`(): Unit = checkChangeScope("""
         def f():
             x = 1<selection>
         
@@ -49,7 +67,8 @@ class PyChangeLocalityDetectorTest : PyTestCase() {
             pass
     """.trimIndent())
 
-  fun `test top level class whitespace at the end change`() = checkChangeScope("""
+  @Test
+  fun `test top level class whitespace at the end change`(): Unit = checkChangeScope("""
         class A:
             x = 1<selection>
         
@@ -64,40 +83,44 @@ class PyChangeLocalityDetectorTest : PyTestCase() {
     """.trimIndent())
 
   private fun checkChangeScope(text: String, expectedScope: String?) {
-    myFixture.configureByText("main.py", text)
+    py.fixture.configureByText("main.py", text)
 
-    val selectionModel = myFixture.editor.selectionModel
-    assertTrue("changed item has to be specified in <selection></selection>", selectionModel.hasSelection())
+    timeoutRunBlocking {
+      readAction {
+        val selectionModel = py.fixture.editor.selectionModel
+        assertTrue(selectionModel.hasSelection(), "changed item has to be specified in <selection></selection>")
 
-    var element = PsiTreeUtil.findElementOfClassAtRange(
-      myFixture.file,
-      selectionModel.selectionStart,
-      selectionModel.selectionEnd,
-      PsiElement::class.java
-    ) ?: error("No PsiElement at selection range")
+        var element = PsiTreeUtil.findElementOfClassAtRange(
+          py.fixture.file,
+          selectionModel.selectionStart,
+          selectionModel.selectionEnd,
+          PsiElement::class.java
+        ) ?: error("No PsiElement at selection range")
 
-    val changeLocalityDetector = PyChangeLocalityDetector()
+        val changeLocalityDetector = PyChangeLocalityDetector()
 
-    /**
-     * Emulate [com.intellij.codeInsight.daemon.impl.PsiChangeHandler.updateByChange] logic
-     * by walking up the tree and calling [com.intellij.codeInsight.daemon.ChangeLocalityDetector.getChangeHighlightingDirtyScopeFor]
-     * until non-null is returned
-     */
-    while (element !is PyFile) {
-      val dirtyScope = changeLocalityDetector.getChangeHighlightingDirtyScopeFor(element)
-      if (dirtyScope != null) {
-        if (expectedScope == null) {
-          throw IllegalStateException("scope was calculated when no scope was expected")
+        /**
+         * Emulate [com.intellij.codeInsight.daemon.impl.PsiChangeHandler.updateByChange] logic
+         * by walking up the tree and calling [com.intellij.codeInsight.daemon.ChangeLocalityDetector.getChangeHighlightingDirtyScopeFor]
+         * until non-null is returned
+         */
+        while (element !is PyFile) {
+          val dirtyScope = changeLocalityDetector.getChangeHighlightingDirtyScopeFor(element)
+          if (dirtyScope != null) {
+            if (expectedScope == null) {
+              throw IllegalStateException("scope was calculated when no scope was expected")
+            }
+
+            assertEquals(expectedScope.trimIndent(), dirtyScope.text)
+            return@readAction
+          }
+          element = element.parent
         }
 
-        TestCase.assertEquals(expectedScope.trimIndent(), dirtyScope.text)
-        return
+        if (expectedScope != null) {
+          throw IllegalStateException("scope wasn't calculated")
+        }
       }
-      element = element.parent
-    }
-
-    if (expectedScope != null) {
-      throw IllegalStateException("scope wasn't calculated")
     }
   }
 }

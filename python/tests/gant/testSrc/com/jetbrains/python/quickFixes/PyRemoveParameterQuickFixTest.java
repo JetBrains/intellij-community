@@ -2,49 +2,71 @@
 package com.jetbrains.python.quickFixes;
 
 import com.intellij.codeInsight.intention.IntentionAction;
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
 import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.jetbrains.python.PyPsiBundle;
-import com.jetbrains.python.PyQuickFixTestCase;
+import com.jetbrains.python.PyQuickFixTestFixture;
 import com.jetbrains.python.allure.Layers;
 import com.jetbrains.python.allure.Subsystems;
 import com.jetbrains.python.documentation.docstrings.DocStringFormat;
 import com.jetbrains.python.inspections.unusedLocal.PyUnusedParameterInspection;
 import com.jetbrains.python.psi.LanguageLevel;
+import org.junit.jupiter.api.Test;
 
-@TestDataPath("$CONTENT_ROOT/../testData//quickFixes/PyRemoveParameterQuickFixTest/")
+import static com.jetbrains.python.PyQuickFixTestFixtures.pyQuickFixFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
+import static org.junit.jupiter.api.Assertions.assertNull;
+
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/quickFixes/PyRemoveParameterQuickFixTest")
 @Subsystems.QuickFixes
 @Layers.Functional
-public class PyRemoveParameterQuickFixTest extends PyQuickFixTestCase {
+public class PyRemoveParameterQuickFixTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyQuickFixTestFixture> quickFix = pyQuickFixFixture(moduleFixture);
 
+  @Test
   public void testParam() {
-    doQuickFixTest(PyUnusedParameterInspection.class, PyPsiBundle.message("QFIX.NAME.remove.parameter"));
+    quickFix.get().doQuickFixTest(PyUnusedParameterInspection.class, PyPsiBundle.message("QFIX.NAME.remove.parameter"));
   }
 
+  @Test
   public void testKwParam() {
-    doQuickFixTest(PyUnusedParameterInspection.class, PyPsiBundle.message("QFIX.NAME.remove.parameter"));
+    quickFix.get().doQuickFixTest(PyUnusedParameterInspection.class, PyPsiBundle.message("QFIX.NAME.remove.parameter"));
   }
 
+  @Test
   public void testDocstring() {
-    runWithDocStringFormat(DocStringFormat.REST, () ->
-      doQuickFixTest(PyUnusedParameterInspection.class, PyPsiBundle.message("QFIX.NAME.remove.parameter"))
+    quickFix.get().runWithDocStringFormat(DocStringFormat.REST, () ->
+      quickFix.get().doQuickFixTest(PyUnusedParameterInspection.class, PyPsiBundle.message("QFIX.NAME.remove.parameter"))
     );
   }
 
+  @Test
   public void testUsage() {
-    doQuickFixTest(PyUnusedParameterInspection.class, PyPsiBundle.message("QFIX.NAME.remove.parameter"));
+    quickFix.get().doQuickFixTest(PyUnusedParameterInspection.class, PyPsiBundle.message("QFIX.NAME.remove.parameter"));
   }
 
+  @Test
   public void testSingleStarTwoParam() {
-    runWithDocStringFormat(DocStringFormat.REST, () ->
-      doQuickFixTest(PyUnusedParameterInspection.class, PyPsiBundle.message("QFIX.NAME.remove.parameter"), LanguageLevel.PYTHON34)
+    quickFix.get().runWithDocStringFormat(DocStringFormat.REST, () ->
+      quickFix.get().doQuickFixTest(PyUnusedParameterInspection.class, PyPsiBundle.message("QFIX.NAME.remove.parameter"), LanguageLevel.PYTHON34)
     );
   }
 
+  @Test
   public void testSingleStar() {
-    runWithLanguageLevel(
+    CodeInsightTestFixture myFixture = quickFix.get().getFixture();
+    quickFix.get().runWithLanguageLevel(
       LanguageLevel.PYTHON34,
       () -> {
-        final String testFileName = getTestName(true);
+        final String testFileName = quickFix.get().getTestName(true);
         myFixture.enableInspections(PyUnusedParameterInspection.class);
         myFixture.configureByFile(testFileName + ".py");
         myFixture.checkHighlighting(true, false, false);
@@ -55,12 +77,14 @@ public class PyRemoveParameterQuickFixTest extends PyQuickFixTestCase {
   }
 
   // PY-22971
+  @Test
   public void testTopLevelOverloadsAndImplementation() {
-    doQuickFixTest(PyUnusedParameterInspection.class, PyPsiBundle.message("QFIX.NAME.remove.parameter"), LanguageLevel.PYTHON35);
+    quickFix.get().doQuickFixTest(PyUnusedParameterInspection.class, PyPsiBundle.message("QFIX.NAME.remove.parameter"), LanguageLevel.PYTHON35);
   }
 
   // PY-22971
+  @Test
   public void testOverloadsAndImplementationInClass() {
-    doQuickFixTest(PyUnusedParameterInspection.class, PyPsiBundle.message("QFIX.NAME.remove.parameter"), LanguageLevel.PYTHON35);
+    quickFix.get().doQuickFixTest(PyUnusedParameterInspection.class, PyPsiBundle.message("QFIX.NAME.remove.parameter"), LanguageLevel.PYTHON35);
   }
 }

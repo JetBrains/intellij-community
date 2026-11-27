@@ -15,76 +15,95 @@
  */
 package com.jetbrains.python.inspections;
 
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.jetbrains.python.allure.Layers;
 import com.jetbrains.python.allure.Subsystems;
+import com.jetbrains.python.fixtures.PyInspectionTestFixture;
+import org.junit.jupiter.api.Test;
 
-import com.jetbrains.python.fixtures.PyInspectionTestCase;
-import org.jetbrains.annotations.NotNull;
+import static com.jetbrains.python.fixtures.PyInspectionTestFixtures.pyInspectionFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
 
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/inspections/PyOverloadsInspection")
 @Subsystems.Inspections
 @Layers.Functional
-public class PyOverloadsInspectionTest extends PyInspectionTestCase {
+public class PyOverloadsInspectionTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyInspectionTestFixture> inspection = pyInspectionFixture(moduleFixture, PyOverloadsInspection.class);
 
   // PY-22971
+  @Test
   public void testCorrect() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-22971
+  @Test
   public void testNoImplementation() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-22971
+  @Test
   public void testOverloadAfterImplementation() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-22971
+  @Test
   public void testIncompatible() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testSingleOverload() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testStaticOrClassMethods() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testOverriddenMethods() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testFinalMethods() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-86525
+  @Test
   public void testOverlappingOverloads() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-86525
+  @Test
   public void testOverlappingOverloadsDifferentReturnType() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-86525
   // See https://github.com/python/typing/issues/253#issuecomment-389262904
+  @Test
   public void testDunderGetNotReported() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-86525
+  @Test
   public void testIncompatibleSelfType() {
-    doTest();
-  }
-
-  @NotNull
-  @Override
-  protected Class<? extends PyInspection> getInspectionClass() {
-    return PyOverloadsInspection.class;
+    inspection.get().doTest();
   }
 }

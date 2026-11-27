@@ -15,27 +15,45 @@
  */
 package com.jetbrains.python;
 
+import com.intellij.openapi.application.ReadAction;
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
+import com.intellij.psi.PsiElement;
+import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.jetbrains.python.allure.Components;
 import com.jetbrains.python.allure.Layers;
 import com.jetbrains.python.allure.Subsystems;
-
-import com.intellij.psi.PsiElement;
-import com.jetbrains.python.fixtures.PyTestCase;
+import com.jetbrains.python.fixtures.PyTestFixture;
 import com.jetbrains.python.psi.PyNumericLiteralExpression;
 import com.jetbrains.python.psi.PyUtil;
 import com.jetbrains.python.psi.types.PyType;
 import com.jetbrains.python.psi.types.TypeEvalContext;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
 
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData")
 @Subsystems.CodeInsight
 @Components.Parsing
 @Layers.Functional
-public class PyNumericLiteralTest extends PyTestCase {
+public class PyNumericLiteralTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyTestFixture> py = pyTestFixture(moduleFixture);
 
+  @Test
   public void testHexIntegers() {
     final int expectedInt = 38177486;
     final BigInteger expectedBigInt = new BigInteger("9223372037179284447");
@@ -56,7 +74,6 @@ public class PyNumericLiteralTest extends PyTestCase {
     doTestMoreThanLongIntegerLiteral("0x_8_00_000_0013_579BdFl", expectedBigInt);
     doTestMoreThanLongIntegerLiteral("0x_8_00_000_0013_579BdFL", expectedBigInt);
 
-
     doTestIntegerLiteral("0X02468AcE", expectedInt);
     doTestIntegerLiteral("0X02468AcEl", expectedInt);
     doTestIntegerLiteral("0X02468AcEL", expectedInt);
@@ -74,6 +91,7 @@ public class PyNumericLiteralTest extends PyTestCase {
     doTestMoreThanLongIntegerLiteral("0X_8_00_000_0013_579BdFL", expectedBigInt);
   }
 
+  @Test
   public void testOctIntegers() {
     final int expectedInt = 16434824;
     final BigInteger expectedBigInt = new BigInteger("9223372036871210632");
@@ -94,7 +112,6 @@ public class PyNumericLiteralTest extends PyTestCase {
     doTestMoreThanLongIntegerLiteral("0o_10_000_0000_00000_765432_10l", expectedBigInt);
     doTestMoreThanLongIntegerLiteral("0o_10_000_0000_00000_765432_10L", expectedBigInt);
 
-
     doTestIntegerLiteral("0O76543210", expectedInt);
     doTestIntegerLiteral("0O76543210l", expectedInt);
     doTestIntegerLiteral("0O76543210L", expectedInt);
@@ -110,7 +127,6 @@ public class PyNumericLiteralTest extends PyTestCase {
     doTestMoreThanLongIntegerLiteral("0O_10_000_0000_00000_765432_10", expectedBigInt);
     doTestMoreThanLongIntegerLiteral("0O_10_000_0000_00000_765432_10l", expectedBigInt);
     doTestMoreThanLongIntegerLiteral("0O_10_000_0000_00000_765432_10L", expectedBigInt);
-
 
     doTestIntegerLiteral("076543210", expectedInt);
     doTestIntegerLiteral("076543210l", expectedInt);
@@ -129,6 +145,7 @@ public class PyNumericLiteralTest extends PyTestCase {
     doTestMoreThanLongIntegerLiteral("0_10_000_0000_00000_765432_10L", expectedBigInt);
   }
 
+  @Test
   public void testBinIntegers() {
     final int expectedInt = 240;
     final BigInteger expectedBigInt = new BigInteger("9223372036854775808");
@@ -149,7 +166,6 @@ public class PyNumericLiteralTest extends PyTestCase {
     doTestMoreThanLongIntegerLiteral("0b_1_00_000_0000_000000000000000000000000000000000000000000000000000000l", expectedBigInt);
     doTestMoreThanLongIntegerLiteral("0b_1_00_000_0000_000000000000000000000000000000000000000000000000000000L", expectedBigInt);
 
-
     doTestIntegerLiteral("0B11110000", expectedInt);
     doTestIntegerLiteral("0B11110000l", expectedInt);
     doTestIntegerLiteral("0B11110000L", expectedInt);
@@ -167,6 +183,7 @@ public class PyNumericLiteralTest extends PyTestCase {
     doTestMoreThanLongIntegerLiteral("0B_1_00_000_0000_000000000000000000000000000000000000000000000000000000L", expectedBigInt);
   }
 
+  @Test
   public void testDecimalIntegers() {
     final int expectedInt = 123456789;
     final BigInteger expectedBigInt = new BigInteger("9223372036854775808");
@@ -188,12 +205,14 @@ public class PyNumericLiteralTest extends PyTestCase {
     doTestMoreThanLongIntegerLiteral("9_22_337_2036_85477_5808L", expectedBigInt);
   }
 
+  @Test
   public void testZero() {
     doTestIntegerLiteral("0", 0);
     doTestIntegerLiteral("0l", 0);
     doTestIntegerLiteral("0L", 0);
   }
 
+  @Test
   public void testPointFloatNumbers() {
     final int expectedInt = 10;
     final BigInteger expectedBigInt = new BigInteger("9223372036854775808");
@@ -204,10 +223,8 @@ public class PyNumericLiteralTest extends PyTestCase {
     doTestMoreThanLongFloatLiteral("9223372036854775808.", expectedBigInt, new BigDecimal("9223372036854775808."));
     doTestMoreThanLongFloatLiteral("9_22_337_2036_85477_5808.", expectedBigInt, new BigDecimal("9223372036854775808."));
 
-
     doTestFloatLiteral(".10", 0, new BigDecimal(".10"));
     doTestFloatLiteral(".1_0", 0, new BigDecimal(".10"));
-
 
     doTestFloatLiteral("10.10", expectedInt, new BigDecimal("10.10"));
     doTestFloatLiteral("1_0.1_0", expectedInt, new BigDecimal("10.10"));
@@ -216,6 +233,7 @@ public class PyNumericLiteralTest extends PyTestCase {
     doTestMoreThanLongFloatLiteral("9_22_337_2036_85477_5808.1_0", expectedBigInt, new BigDecimal("9223372036854775808.10"));
   }
 
+  @Test
   public void testExponentFloatNumbers() {
     final int expectedInt1 = 1000;
     final BigDecimal expectedFloatDecimal1 = new BigDecimal("1000.23");
@@ -248,7 +266,6 @@ public class PyNumericLiteralTest extends PyTestCase {
     doTestMoreThanLongFloatLiteral("9_22_337_2036_85477_59.e0_2", expectedInt3, expectedIntDecimal3);
     doTestMoreThanLongFloatLiteral("9_22_337_2036_85477_59.E0_2", expectedInt3, expectedIntDecimal3);
 
-
     doTestFloatLiteral("10.0023e+2", expectedInt1, expectedFloatDecimal1);
     doTestFloatLiteral("10.0023E+2", expectedInt1, expectedFloatDecimal1);
     doTestFloatLiteral("10.e+2", expectedInt1, expectedIntDecimal1);
@@ -268,7 +285,6 @@ public class PyNumericLiteralTest extends PyTestCase {
     doTestMoreThanLongFloatLiteral("9_22_337_2036_85477_59.0023E+0_2", expectedInt3, expectedFloatDecimal3);
     doTestMoreThanLongFloatLiteral("9_22_337_2036_85477_59.e+0_2", expectedInt3, expectedIntDecimal3);
     doTestMoreThanLongFloatLiteral("9_22_337_2036_85477_59.E+0_2", expectedInt3, expectedIntDecimal3);
-
 
     doTestFloatLiteral("10002.3e-1", expectedInt1, expectedFloatDecimal1);
     doTestFloatLiteral("10002.3E-1", expectedInt1, expectedFloatDecimal1);
@@ -290,7 +306,6 @@ public class PyNumericLiteralTest extends PyTestCase {
     doTestMoreThanLongFloatLiteral("9_22_337_2036_85477_590000.e-0_2", expectedInt3, expectedIntDecimal3);
     doTestMoreThanLongFloatLiteral("9_22_337_2036_85477_590000.E-0_2", expectedInt3, expectedIntDecimal3);
 
-
     doTestFloatLiteral("100023e1", expectedInt2, expectedIntDecimal2);
     doTestFloatLiteral("100023E1", expectedInt2, expectedIntDecimal2);
 
@@ -303,7 +318,6 @@ public class PyNumericLiteralTest extends PyTestCase {
     doTestMoreThanLongFloatLiteral("9_22_337_2036_85477_590e1", expectedInt3, expectedIntDecimal3);
     doTestMoreThanLongFloatLiteral("9_22_337_2036_85477_590E1", expectedInt3, expectedIntDecimal3);
 
-
     doTestFloatLiteral("100023e+1", expectedInt2, expectedIntDecimal2);
     doTestFloatLiteral("100023E+1", expectedInt2, expectedIntDecimal2);
 
@@ -315,7 +329,6 @@ public class PyNumericLiteralTest extends PyTestCase {
 
     doTestMoreThanLongFloatLiteral("9_22_337_2036_85477_590e+0_1", expectedInt3, expectedIntDecimal3);
     doTestMoreThanLongFloatLiteral("9_22_337_2036_85477_590E+0_1", expectedInt3, expectedIntDecimal3);
-
 
     doTestFloatLiteral("100023e-2", expectedInt1, expectedFloatDecimal1);
     doTestFloatLiteral("100023E-2", expectedInt1, expectedFloatDecimal1);
@@ -330,6 +343,7 @@ public class PyNumericLiteralTest extends PyTestCase {
     doTestMoreThanLongFloatLiteral("9_22_337_2036_85477_590023E-2", expectedInt3, expectedFloatDecimal3);
   }
 
+  @Test
   public void testImaginaryNumbers() {
     final int expectedInt1 = 1000;
     final BigDecimal expectedFloatDecimal1 = new BigDecimal("1000.23");
@@ -349,7 +363,6 @@ public class PyNumericLiteralTest extends PyTestCase {
     doTestMoreThanLongComplexLiteral("9_22_337_2036_85477_5808.1_0j", expectedInt2, new BigDecimal("9223372036854775808.10"));
     doTestMoreThanLongComplexLiteral("9_22_337_2036_85477_5808.1_0J", expectedInt2, new BigDecimal("9223372036854775808.10"));
 
-
     doTestComplexLiteral("10.0023e0_2j", expectedInt1, expectedFloatDecimal1);
     doTestComplexLiteral("10.0023e0_2J", expectedInt1, expectedFloatDecimal1);
 
@@ -361,7 +374,6 @@ public class PyNumericLiteralTest extends PyTestCase {
 
     doTestMoreThanLongComplexLiteral("9_22_337_2036_85477_580.810e0_1j", expectedInt2, new BigDecimal("9223372036854775808.10"));
     doTestMoreThanLongComplexLiteral("9_22_337_2036_85477_580.810e0_1J", expectedInt2, new BigDecimal("9223372036854775808.10"));
-
 
     doTestComplexLiteral("1000j", expectedInt1, expectedIntDecimal1);
     doTestComplexLiteral("1000J", expectedInt1, expectedIntDecimal1);
@@ -377,6 +389,7 @@ public class PyNumericLiteralTest extends PyTestCase {
   }
 
   // PY-14844
+  @Test
   public void testIntegerLiteralSuffix() {
     doTestSuffix("1000", "u");
     doTestSuffix("1000", "l");
@@ -440,7 +453,7 @@ public class PyNumericLiteralTest extends PyTestCase {
     assertEquals(expectedInt, literal.getBigIntegerValue());
     assertEquals(0, expectedDecimal.compareTo(literal.getBigDecimalValue()));
 
-    final PyType type = TypeEvalContext.codeInsightFallback(myFixture.getProject()).getType(literal);
+    final PyType type = ReadAction.computeBlocking(() -> TypeEvalContext.codeInsightFallback(py.get().getFixture().getProject()).getType(literal));
     assertNotNull(type);
     assertEquals(expectedType, type.getName());
   }
@@ -452,10 +465,10 @@ public class PyNumericLiteralTest extends PyTestCase {
 
   @NotNull
   private PyNumericLiteralExpression configureByText(@NotNull String text) {
-    final PsiElement element = myFixture.configureByText(PythonFileType.INSTANCE, text).findElementAt(0);
+    final PsiElement element = py.get().getFixture().configureByText(PythonFileType.INSTANCE, text).findElementAt(0);
     assertNotNull(element);
 
-    final PyNumericLiteralExpression numericLiteralExpression = PyUtil.as(element.getParent(), PyNumericLiteralExpression.class);
+    final PyNumericLiteralExpression numericLiteralExpression = ReadAction.computeBlocking(() -> PyUtil.as(element.getParent(), PyNumericLiteralExpression.class));
     assertNotNull(numericLiteralExpression);
 
     return numericLiteralExpression;

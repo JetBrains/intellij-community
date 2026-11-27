@@ -1,16 +1,29 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python
 
+import com.intellij.openapi.actionSystem.IdeActions
+import com.intellij.testFramework.TestDataPath
+import com.intellij.testFramework.junit5.TestApplication
 import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
+import com.jetbrains.python.fixtures.pyTestFixture
+import com.jetbrains.python.fixtures.pyTestModuleFixture
+import com.jetbrains.python.fixtures.pyTestProjectFixture
+import org.junit.jupiter.api.Test
 
-import com.intellij.openapi.actionSystem.IdeActions
-import com.jetbrains.python.fixtures.PyTestCase
-
+@TestApplication
+@TestDataPath($$"$PROJECT_ROOT/community/python/testData")
 @Subsystems.Editing
 @Layers.Functional
-class PyMoveElementLeftRightTest : PyTestCase() {
+class PyMoveElementLeftRightTest {
+  companion object {
+    private val projectFixture = pyTestProjectFixture()
+    private val moduleFixture = projectFixture.pyTestModuleFixture()
+  }
 
+  private val py by pyTestFixture(moduleFixture)
+
+  @Test
   fun testListElement() {
     doTest("""
       a = [1<caret>, 2, 3]
@@ -19,6 +32,7 @@ class PyMoveElementLeftRightTest : PyTestCase() {
     """.trimIndent())
   }
 
+  @Test
   fun testTupleListElement() {
     doTest("""
       a = 1<caret>, 2, 3
@@ -27,6 +41,7 @@ class PyMoveElementLeftRightTest : PyTestCase() {
     """.trimIndent())
   }
 
+  @Test
   fun testDictElement() {
     doTest("""
       a = {"a":<caret> 1, "b": 2, "c": 3}
@@ -35,6 +50,7 @@ class PyMoveElementLeftRightTest : PyTestCase() {
     """.trimIndent())
   }
 
+  @Test
   fun testFuncParameter() {
     doTest("""
       def foo(a<caret>, b, c):
@@ -45,6 +61,7 @@ class PyMoveElementLeftRightTest : PyTestCase() {
     """.trimIndent())
   }
 
+  @Test
   fun testFuncParameterWithTypeAnnotation() {
     doTest("""
       def foo(a<caret>: int, b: str, c: float):
@@ -55,6 +72,7 @@ class PyMoveElementLeftRightTest : PyTestCase() {
     """.trimIndent())
   }
 
+  @Test
   fun testFuncArgument() {
     doTest("""
       foo("a<caret>", "b", "c")
@@ -63,6 +81,7 @@ class PyMoveElementLeftRightTest : PyTestCase() {
     """.trimIndent())
   }
 
+  @Test
   fun testNamedFuncArgument() {
     doTest("""
       foo(a=<caret>"a", b="b", c="c")
@@ -71,6 +90,7 @@ class PyMoveElementLeftRightTest : PyTestCase() {
     """.trimIndent())
   }
 
+  @Test
   fun testFromImportStatementElement() {
     doTest("""
       from typing import List<caret>, Dict, Tuple
@@ -79,6 +99,7 @@ class PyMoveElementLeftRightTest : PyTestCase() {
     """.trimIndent())
   }
 
+  @Test
   fun testImportStatementElement() {
     doTest("""
       import typing<caret>, datetime, sys
@@ -87,6 +108,7 @@ class PyMoveElementLeftRightTest : PyTestCase() {
     """.trimIndent())
   }
 
+  @Test
   fun testMappingPatternElement() {
     doTest("""
       match x:
@@ -99,6 +121,7 @@ class PyMoveElementLeftRightTest : PyTestCase() {
     """.trimIndent())
   }
 
+  @Test
   fun testPatternArgumentListElement() {
     doTest("""
       match x:
@@ -111,6 +134,7 @@ class PyMoveElementLeftRightTest : PyTestCase() {
     """.trimIndent())
   }
 
+  @Test
   fun testWithStatementElement() {
     doTest("""
       with A()<caret> as a, B() as b, C() as c:
@@ -121,6 +145,7 @@ class PyMoveElementLeftRightTest : PyTestCase() {
     """.trimIndent())
   }
 
+  @Test
   fun testNonlocalStatementElement() {
     doTest("""
       def foo():
@@ -137,6 +162,7 @@ class PyMoveElementLeftRightTest : PyTestCase() {
     """.trimIndent())
   }
 
+  @Test
   fun testDelStatementElement() {
     doTest("""
       del a<caret>, b, c
@@ -146,8 +172,8 @@ class PyMoveElementLeftRightTest : PyTestCase() {
   }
   
   private fun doTest(text: String, expected: String) {
-    myFixture.configureByText(PythonFileType.INSTANCE, text)
-    myFixture.performEditorAction(IdeActions.MOVE_ELEMENT_RIGHT)
-    myFixture.checkResult(expected)
+    py.fixture.configureByText(PythonFileType.INSTANCE, text)
+    py.fixture.performEditorAction(IdeActions.MOVE_ELEMENT_RIGHT)
+    py.fixture.checkResult(expected)
   }
 }

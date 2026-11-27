@@ -15,77 +15,98 @@
  */
 package com.jetbrains.python.inspections;
 
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.jetbrains.python.allure.Layers;
 import com.jetbrains.python.allure.Subsystems;
-
-import com.jetbrains.python.fixtures.PyInspectionTestCase;
+import com.jetbrains.python.fixtures.PyInspectionTestFixture;
 import com.jetbrains.python.psi.LanguageLevel;
-import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Test;
 
+import static com.jetbrains.python.fixtures.PyInspectionTestFixtures.pyInspectionFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
+
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/inspections/PyAugmentAssignmentInspection")
 @Subsystems.Inspections
 @Layers.Functional
-public class PyAugmentAssignmentInspectionTest extends PyInspectionTestCase {
+public class PyAugmentAssignmentInspectionTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyInspectionTestFixture> inspection = pyInspectionFixture(moduleFixture, PyAugmentAssignmentInspection.class);
 
+  @Test
   public void testMult() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testAdd() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testNegativeAssignment() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testNegativeName() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testNegative() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testNegativeMinus() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testNegativeString() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testString() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testNumeric() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testList() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testDifferentOperations() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-7605
+  @Test
   public void testStrOrUnknownFirstArg() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-20244
+  @Test
   public void testSequenceConcatenation() {
-    runWithLanguageLevel(LanguageLevel.PYTHON35, this::doTest);
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON35, () -> inspection.get().doTest());
   }
 
   // PY-15985
-  public void testNotSuggestedForChainedTarget() { doTest(); }
-
-  @NotNull
-  @Override
-  protected Class<? extends PyInspection> getInspectionClass() {
-    return PyAugmentAssignmentInspection.class;
-  }
+  @Test
+  public void testNotSuggestedForChainedTarget() { inspection.get().doTest(); }
 }

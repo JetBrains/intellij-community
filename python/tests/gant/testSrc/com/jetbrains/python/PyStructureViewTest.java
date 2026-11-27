@@ -1,24 +1,31 @@
 // Copyright 2000-2017 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.jetbrains.python;
 
-import com.intellij.testFramework.StructureViewComponentTestUtil;
-import com.jetbrains.python.allure.Layers;
-import com.jetbrains.python.allure.Subsystems;
-
 import com.intellij.icons.AllIcons;
 import com.intellij.ide.util.treeView.smartTree.TreeElement;
 import com.intellij.idea.TestFor;
 import com.intellij.navigation.ItemPresentation;
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.command.WriteCommandAction;
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
 import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.testFramework.PlatformTestUtil;
+import com.intellij.testFramework.StructureViewComponentTestUtil;
+import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.ui.tree.TreeUtil;
-import com.jetbrains.python.fixtures.PyTestCase;
+import com.jetbrains.python.allure.Layers;
+import com.jetbrains.python.allure.Subsystems;
+import com.jetbrains.python.fixtures.PyTestFixture;
 import com.jetbrains.python.psi.PyClass;
 import com.jetbrains.python.psi.PyFile;
 import com.jetbrains.python.psi.PyFunction;
 import com.jetbrains.python.psi.PyTypeAliasStatement;
 import com.jetbrains.python.structureView.PyStructureViewElement;
+import org.junit.jupiter.api.Test;
 
 import javax.swing.Icon;
 import javax.swing.JTree;
@@ -26,14 +33,30 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static com.intellij.testFramework.PlatformTestUtil.assertTreeEqual;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData")
 @Subsystems.CodeInsight
 @Layers.Functional
-public class PyStructureViewTest extends PyTestCase {
+public class PyStructureViewTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyTestFixture> py = pyTestFixture(moduleFixture);
+
   private static final String TEST_DIRECTORY = "structureView/";
 
+  @Test
   public void testBaseClassNames() {
-    myFixture.configureByFiles(TEST_DIRECTORY + "baseClassNames.py",
+    py.get().getFixture().configureByFiles(TEST_DIRECTORY + "baseClassNames.py",
                                TEST_DIRECTORY + "lib1.py");
     doTest("""
              -baseClassNames.py
@@ -51,8 +74,9 @@ public class PyStructureViewTest extends PyTestCase {
   }
 
   // PY-3371
+  @Test
   public void testAttributes() {
-    myFixture.configureByFile(TEST_DIRECTORY + "attributes.py");
+    py.get().getFixture().configureByFile(TEST_DIRECTORY + "attributes.py");
     doTest("""
              -attributes.py
               -B(object)
@@ -79,8 +103,9 @@ public class PyStructureViewTest extends PyTestCase {
   }
 
   // PY-3936
+  @Test
   public void testInherited() {
-    myFixture.configureByFile(TEST_DIRECTORY + "inherited.py");
+    py.get().getFixture().configureByFile(TEST_DIRECTORY + "inherited.py");
     doTest("""
              -inherited.py
               -C(object)
@@ -114,23 +139,26 @@ public class PyStructureViewTest extends PyTestCase {
   }
 
   // EA-83566
+  @Test
   public void testInvalidatedElement() {
+    CodeInsightTestFixture myFixture = py.get().getFixture();
     myFixture.configureByText("a.py",
                               "def f():\n" +
                               "    pass");
-    final PyFunction function = myFixture.findElementByText("f", PyFunction.class);
+    final PyFunction function = ReadAction.computeBlocking(() -> myFixture.findElementByText("f", PyFunction.class));
     final PyStructureViewElement node = new PyStructureViewElement(function);
     WriteCommandAction.runWriteCommandAction(myFixture.getProject(), function::delete);
-    assertNull(node.getValue());
-    final ItemPresentation presentation = node.getPresentation();
+    ReadAction.runBlocking(() -> assertNull(node.getValue()));
+    final ItemPresentation presentation = ReadAction.computeBlocking(() -> node.getPresentation());
     assertNotNull(presentation);
     final Icon icon = presentation.getIcon(false);
     assertNull(icon);
   }
 
   // PY-19078
+  @Test
   public void testParentImportedWithAs() {
-    myFixture.configureByFiles(TEST_DIRECTORY + "parentImportedWithAs.py", TEST_DIRECTORY + "lib2.py");
+    py.get().getFixture().configureByFiles(TEST_DIRECTORY + "parentImportedWithAs.py", TEST_DIRECTORY + "lib2.py");
     doTest("""
              -parentImportedWithAs.py
               -CLS(P)
@@ -163,8 +191,9 @@ public class PyStructureViewTest extends PyTestCase {
   }
 
   // IJPL-255407
+  @Test
   public void testChildrenOfInheritedMembersAreInherited() {
-    final PyFile file = (PyFile)myFixture.configureByText("a.py", """
+    final PyFile file = (PyFile)py.get().getFixture().configureByText("a.py", """
       class Base:
           class Config:
               frozen = True
@@ -175,37 +204,40 @@ public class PyStructureViewTest extends PyTestCase {
           def own(self):
               pass
       """);
-    final PyClass cls = file.findTopLevelClass("A");
+    final PyClass cls = ReadAction.computeBlocking(() -> file.findTopLevelClass("A"));
     assertNotNull(cls);
 
-    final List<String> ownMembers = new ArrayList<>();
-    final List<String> notInheritedNestedInInherited = new ArrayList<>();
-    for (TreeElement child : new PyStructureViewElement(cls).getChildren()) {
-      final PyStructureViewElement member = (PyStructureViewElement)child;
-      if (!member.isInherited()) {
-        ownMembers.add(member.getPresentation().getPresentableText());
-        continue;
-      }
-      for (TreeElement nested : member.getChildren()) {
-        if (!((PyStructureViewElement)nested).isInherited()) {
-          notInheritedNestedInInherited.add(nested.getPresentation().getPresentableText());
+    ReadAction.runBlocking(() -> {
+      final List<String> ownMembers = new ArrayList<>();
+      final List<String> notInheritedNestedInInherited = new ArrayList<>();
+      for (TreeElement child : new PyStructureViewElement(cls).getChildren()) {
+        final PyStructureViewElement member = (PyStructureViewElement)child;
+        if (!member.isInherited()) {
+          ownMembers.add(member.getPresentation().getPresentableText());
+          continue;
+        }
+        for (TreeElement nested : member.getChildren()) {
+          if (!((PyStructureViewElement)nested).isInherited()) {
+            notInheritedNestedInInherited.add(nested.getPresentation().getPresentableText());
+          }
         }
       }
-    }
 
-    assertEquals(List.of("own(self)"), ownMembers);
-    assertEmpty(notInheritedNestedInInherited);
+      assertEquals(List.of("own(self)"), ownMembers);
+      assertThat(notInheritedNestedInInherited).isEmpty();
+    });
   }
 
   @TestFor(issues = "PY-92836")
+  @Test
   public void testTypeAliasStatement() {
-    myFixture.configureByText("a.py", """
+    py.get().getFixture().configureFromExistingVirtualFile(py.get().getFixture().addFileToProject("a.py", """
       type Pair[T] = tuple[T, T]
       class C:
           type Alias = int
       if True:
           type Conditional = str
-      """);
+      """).getVirtualFile());
     doTest("""
              -a.py
               Pair
@@ -217,18 +249,21 @@ public class PyStructureViewTest extends PyTestCase {
   }
 
   @TestFor(issues = "PY-92836")
+  @Test
   public void testTypeAliasStatementPresentation() {
+    CodeInsightTestFixture myFixture = py.get().getFixture();
     myFixture.configureByText("a.py", "type Pair[T] = tuple[T, T]\n");
     final PyTypeAliasStatement alias = PsiTreeUtil.findChildOfType(myFixture.getFile(), PyTypeAliasStatement.class);
     assertNotNull(alias);
-    final ItemPresentation presentation = new PyStructureViewElement(alias).getPresentation();
-    assertEquals("Pair", presentation.getPresentableText());
+    final ItemPresentation presentation = ReadAction.computeBlocking(() -> new PyStructureViewElement(alias).getPresentation());
+    ReadAction.runBlocking(() -> assertEquals("Pair", presentation.getPresentableText()));
     assertSame(AllIcons.Nodes.Type, presentation.getIcon(false));
   }
 
   @TestFor(issues = "PY-92836")
+  @Test
   public void testNamesBoundOutsideModuleLevelAssignment() {
-    myFixture.configureByText("a.py", """
+    py.get().getFixture().configureFromExistingVirtualFile(py.get().getFixture().addFileToProject("a.py", """
       x = 1
       a, b = 1, 2
       if (n := 10) > 5:
@@ -240,7 +275,7 @@ public class PyStructureViewTest extends PyTestCase {
       match x:
           case [p, q]:
               pass
-      """);
+      """).getVirtualFile());
     doTest("""
              -a.py
               x
@@ -249,7 +284,7 @@ public class PyStructureViewTest extends PyTestCase {
   }
 
   private void doTest(final String expected, final boolean inherited) {
-    StructureViewComponentTestUtil.testStructureView(myFixture, component -> {
+    StructureViewComponentTestUtil.testStructureView(py.get().getFixture(), component -> {
       component.setActionActive("SHOW_INHERITED", !inherited);
       final JTree tree = component.getTree();
       PlatformTestUtil.waitWhileBusy(tree);

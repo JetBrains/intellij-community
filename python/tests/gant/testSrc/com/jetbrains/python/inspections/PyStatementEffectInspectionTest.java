@@ -15,35 +15,47 @@
  */
 package com.jetbrains.python.inspections;
 
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.jetbrains.python.allure.Layers;
 import com.jetbrains.python.allure.Subsystems;
+import com.jetbrains.python.fixtures.PyInspectionTestFixture;
+import org.junit.jupiter.api.Test;
 
-import com.jetbrains.python.fixtures.PyInspectionTestCase;
-import org.jetbrains.annotations.NotNull;
+import static com.jetbrains.python.fixtures.PyInspectionTestFixtures.pyInspectionFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
 
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/inspections/PyStatementEffectInspection")
 @Subsystems.Inspections
 @Layers.Functional
-public class PyStatementEffectInspectionTest extends PyInspectionTestCase {
+public class PyStatementEffectInspectionTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyInspectionTestFixture> inspection = pyInspectionFixture(moduleFixture, PyStatementEffectInspection.class);
+
+  @Test
   public void testBasic() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testAwait() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testComparison() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-23057
+  @Test
   public void testFunctionWithEllipsis() {
-    doTest();
-  }
-
-  @NotNull
-  @Override
-  protected Class<? extends PyInspection> getInspectionClass() {
-    return PyStatementEffectInspection.class;
+    inspection.get().doTest();
   }
 }

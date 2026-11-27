@@ -1,14 +1,22 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.inspections;
 
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.jetbrains.python.allure.Layers;
 import com.jetbrains.python.allure.Subsystems;
-
-import com.intellij.testFramework.LightProjectDescriptor;
-import com.jetbrains.python.fixtures.PyInspectionTestCase;
+import com.jetbrains.python.fixtures.PyInspectionTestFixture;
 import com.jetbrains.python.psi.LanguageLevel;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+
+import static com.jetbrains.python.fixtures.PyInspectionTestFixtures.pyInspectionFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
 
 /**
  * Legacy, use a `PyCodeInsightTestCase` suite instead.
@@ -23,37 +31,30 @@ import org.jetbrains.annotations.Nullable;
  * <p>
  * NOTE: upon removal, remove the corresponding python fixtures
  */
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/inspections/PyTypeCheckerInspection")
 @Subsystems.Inspections
 @Layers.Functional
-public class PyTypeCheckerInspectionTest extends PyInspectionTestCase {
+public class PyTypeCheckerInspectionTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture, LanguageLevel.PYTHON27);
+  private final TestFixture<PyInspectionTestFixture> inspection =
+    pyInspectionFixture(moduleFixture, PyTypeCheckerInspection.class, List.of(), false);
 
-  @Override
-  protected @Nullable LightProjectDescriptor getProjectDescriptor() {
-    return ourPy2Descriptor;
-  }
-
-  @NotNull
-  @Override
-  protected Class<? extends PyInspection> getInspectionClass() {
-    return PyTypeCheckerInspection.class;
-  }
-
-  @Override
-  protected boolean isLowerCaseTestFile() {
-    return false;
-  }
-
+  @Test
   public void testNotImportedClassInDocString() {
-    doMultiFileTest();
+    inspection.get().doMultiFileTest();
   }
 
+  @Test
   public void testCallableInstanceAgainstCallable() {
-    runWithLanguageLevel(LanguageLevel.PYTHON35, this::doTest);
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON35, () -> inspection.get().doTest());
   }
 
   // PY-38412
+  @Test
   public void testTypedDictInStub() {
-    runWithLanguageLevel(LanguageLevel.getLatest(), this::doMultiFileTest);
+    inspection.get().runWithLanguageLevel(LanguageLevel.getLatest(), () -> inspection.get().doMultiFileTest());
   }
 
 }

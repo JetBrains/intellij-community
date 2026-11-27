@@ -15,51 +15,53 @@
  */
 package com.jetbrains.python.inspections;
 
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.jetbrains.python.allure.Layers;
 import com.jetbrains.python.allure.Subsystems;
-
-import com.intellij.testFramework.LightProjectDescriptor;
-import com.jetbrains.python.fixtures.PyInspectionTestCase;
+import com.jetbrains.python.fixtures.PyInspectionTestFixture;
 import com.jetbrains.python.psi.LanguageLevel;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+
+import static com.jetbrains.python.fixtures.PyInspectionTestFixtures.pyInspectionFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
 
 /**
  * User : catherine
  */
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/inspections/PyOldStyleClassesInspection")
 @Subsystems.Inspections
 @Layers.Functional
-public class PyOldStyleClassInspectionTest extends PyInspectionTestCase {
+public class PyOldStyleClassInspectionTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture, LanguageLevel.PYTHON27);
+  private final TestFixture<PyInspectionTestFixture> inspection =
+    pyInspectionFixture(moduleFixture, PyOldStyleClassesInspection.class, List.of(), false);
 
-  @Override
-  protected @Nullable LightProjectDescriptor getProjectDescriptor() {
-    return ourPy2Descriptor;
-  }
-
+  @Test
   public void testSlot() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testGetattr() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testSuper() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testSuper30() {
-    runWithLanguageLevel(LanguageLevel.PYTHON34, this::doTest);
-  }
-
-  @NotNull
-  @Override
-  protected Class<? extends PyInspection> getInspectionClass() {
-    return PyOldStyleClassesInspection.class;
-  }
-
-  @Override
-  protected boolean isLowerCaseTestFile() {
-    return false;
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON34, () -> inspection.get().doTest());
   }
 }

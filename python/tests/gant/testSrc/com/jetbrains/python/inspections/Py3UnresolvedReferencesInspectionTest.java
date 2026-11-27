@@ -1,23 +1,28 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.inspections;
 
-import com.jetbrains.python.allure.Layers;
-import com.jetbrains.python.allure.Subsystems;
-
 import com.intellij.idea.TestFor;
 import com.intellij.lang.FileASTNode;
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.module.Module;
 import com.intellij.openapi.project.Project;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.search.GlobalSearchScope;
 import com.intellij.testFramework.PsiTestUtil;
-import com.jetbrains.python.fixtures.PyInspectionTestCase;
+import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import com.jetbrains.python.allure.Layers;
+import com.jetbrains.python.allure.Subsystems;
+import com.jetbrains.python.fixtures.PyInspectionTestFixture;
 import com.jetbrains.python.inspections.unresolvedReference.PyUnresolvedReferencesInspection;
 import com.jetbrains.python.psi.LanguageLevel;
 import com.jetbrains.python.psi.PyClass;
 import com.jetbrains.python.psi.PyFile;
 import com.jetbrains.python.psi.stubs.PyClassNameIndex;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Test;
 
 import java.lang.ref.Reference;
 import java.util.Arrays;
@@ -25,30 +30,33 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 
+import static com.jetbrains.python.fixtures.PyInspectionTestFixtures.pyInspectionFixture;
+import static com.jetbrains.python.fixtures.PyTestFixture.assertNotParsed;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 /**
  * legacy suite. use `PyCodeInsightTestCase` suites instead
  */
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData")
 @Subsystems.Inspections
 @Layers.Functional
-public class Py3UnresolvedReferencesInspectionTest extends PyInspectionTestCase {
+public class Py3UnresolvedReferencesInspectionTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyInspectionTestFixture> inspectionFixture =
+    pyInspectionFixture(moduleFixture, PyUnresolvedReferencesInspection.class, List.of(), true, TEST_DIRECTORY);
+
   private static final String TEST_DIRECTORY = "inspections/PyUnresolvedReferencesInspection3K/";
 
-  @NotNull
-  @Override
-  protected Class<? extends PyInspection> getInspectionClass() {
-    return PyUnresolvedReferencesInspection.class;
-  }
-
-  @Override
-  protected String getTestCaseDirectory() {
-    return TEST_DIRECTORY;
-  }
-
   protected void doMultiFileTest(@NotNull String filename, @NotNull List<String> sourceRoots) {
-    doMultiFileTest(getTestName(false), filename, sourceRoots);
+    doMultiFileTest(inspectionFixture.get().getTestName(false), filename, sourceRoots);
   }
 
   protected void doMultiFileTest(@NotNull String testDirectory, @NotNull String filename, @NotNull List<String> sourceRoots) {
+    CodeInsightTestFixture myFixture = inspectionFixture.get().getFixture();
     myFixture.copyDirectoryToProject(TEST_DIRECTORY + testDirectory, "");
     final Module module = myFixture.getModule();
     for (String root : sourceRoots) {
@@ -56,10 +64,10 @@ public class Py3UnresolvedReferencesInspectionTest extends PyInspectionTestCase 
     }
     try {
       final PsiFile currentFile = myFixture.configureFromTempProjectFile(filename);
-      myFixture.enableInspections(getInspectionClass());
-      myFixture.checkHighlighting(isWarning(), isInfo(), isWeakWarning());
-      assertProjectFilesNotParsed(currentFile);
-      assertSdkRootsNotParsed(currentFile);
+      myFixture.enableInspections(inspectionFixture.get().getInspectionClass());
+      myFixture.checkHighlighting(true, false, true);
+      inspectionFixture.get().assertProjectFilesNotParsed(currentFile);
+      inspectionFixture.get().assertSdkRootsNotParsed(currentFile);
     }
     finally {
       for (String root : sourceRoots) {
@@ -68,38 +76,44 @@ public class Py3UnresolvedReferencesInspectionTest extends PyInspectionTestCase 
     }
   }
 
+  @Test
   public void testNamedTuple() {
-    doTest();
+    inspectionFixture.get().doTest();
   }
 
+  @Test
   public void testNamedTupleAssignment() {
-    doMultiFileTest("a.py");
+    inspectionFixture.get().doMultiFileTest("a.py");
   }
 
   // TODO: Currently there are no stubs for namedtuple() in the base classes list and no indicators for forcing stub->AST
   public void _testNamedTupleBaseStub() {
-    doMultiFileTest("a.py");
+    inspectionFixture.get().doMultiFileTest("a.py");
   }
 
   // PY-10208
+  @Test
   public void testMetaclassMethods() {
-    doTest();
+    inspectionFixture.get().doTest();
   }
 
   // PY-19702
+  @Test
   public void testMetaclassAttribute() {
-    doTest();
+    inspectionFixture.get().doTest();
   }
 
   // PY-19702
+  @Test
   public void testNonexistentMetaclassAttribute() {
-    doTest();
+    inspectionFixture.get().doTest();
   }
 
+  @Test
   public void testMetaclassStub() {
-    doMultiFileTest("a.py");
-    final Project project = myFixture.getProject();
-    Collection<PyClass> classes = PyClassNameIndex.find("M", project, GlobalSearchScope.allScope(project));
+    inspectionFixture.get().doMultiFileTest("a.py");
+    final Project project = inspectionFixture.get().getFixture().getProject();
+    Collection<PyClass> classes = ReadAction.computeBlocking(() -> PyClassNameIndex.find("M", project, GlobalSearchScope.allScope(project)));
     for (PyClass cls : classes) {
       final PsiFile file = cls.getContainingFile();
       if (file instanceof PyFile) {
@@ -109,163 +123,194 @@ public class Py3UnresolvedReferencesInspectionTest extends PyInspectionTestCase 
   }
 
   // PY-9011
+  @Test
   public void testDatetimeDateAttributesOutsideClass() {
-    doTest();
+    inspectionFixture.get().doTest();
   }
 
+  @Test
   public void testObjectNewAttributes() {
-    doTest();
+    inspectionFixture.get().doTest();
   }
 
+  @Test
   public void testEnumMemberAttributes() {
-    doMultiFileTest("a.py");
+    inspectionFixture.get().doMultiFileTest("a.py");
   }
 
   // PY-12864
+  @Test
   public void testAttributesOfUnresolvedTypeFile() {
-    doTest();
+    inspectionFixture.get().doTest();
   }
 
   // PY-14385
+  @Test
   public void testNotImportedSubmodulesOfNamespacePackage() {
-    doMultiFileTest("main.py");
+    inspectionFixture.get().doMultiFileTest("main.py");
   }
 
   // PY-15017
+  @Test
   public void testClassLevelReferenceInMethodAnnotation() {
-    doTest();
+    inspectionFixture.get().doTest();
   }
 
   // PY-17841
+  @Test
   public void testTypingParameterizedTypeIndexing() {
-    doTest();
+    inspectionFixture.get().doTest();
   }
 
   // PY-17841
+  @Test
   public void testMostDerivedMetaClass() {
-    doTest();
+    inspectionFixture.get().doTest();
   }
 
   // PY-17841
+  @Test
   public void testNoMostDerivedMetaClass() {
-    doTest();
+    inspectionFixture.get().doTest();
   }
 
   // PY-19028
+  @Test
   public void testDecodeBytesAfterSlicing() {
-    doTest();
+    inspectionFixture.get().doTest();
   }
 
   // PY-13734
+  @Test
   public void testDunderClass() {
-    doTest();
+    inspectionFixture.get().doTest();
   }
 
   // PY-19085
+  @Test
   public void testReAndRegexFullmatch() {
-    doTest();
+    inspectionFixture.get().doTest();
   }
 
   // PY-19775
+  @Test
   public void testAsyncInitMethod() {
-    doTest();
+    inspectionFixture.get().doTest();
   }
 
   // PY-19691
+  @Test
   public void testNestedPackageNamedAsSourceRoot() {
     doMultiFileTest("a.py", Collections.singletonList("lib1"));
   }
 
 
   //PY-28383
+  @Test
   public void testNamespacePackageInMultipleRoots() {
     doMultiFileTest("a.py", Arrays.asList("root1/src", "root2/src"));
   }
 
   // PY-18972
+  @Test
   public void testReferencesInFStringLiterals() {
-    doTest();
+    inspectionFixture.get().doTest();
   }
 
   // PY-11208
+  @Test
   public void testMockPatchObject() {
-    runWithAdditionalClassEntryInSdkRoots(
-      getTestDirectoryPath() + "/lib",
+    inspectionFixture.get().runWithAdditionalClassEntryInSdkRoots(
+      inspectionFixture.get().getTestDirectoryPath() + "/lib",
       () -> {
-        final PsiFile file = myFixture.configureByFile(getTestDirectoryPath() + "/a.py");
-        configureInspection();
-        assertSdkRootsNotParsed(file);
+        final PsiFile file = inspectionFixture.get().getFixture().configureByFile(inspectionFixture.get().getTestDirectoryPath() + "/a.py");
+        inspectionFixture.get().configureInspection();
+        inspectionFixture.get().assertSdkRootsNotParsed(file);
       }
     );
   }
 
   // PY-22525
+  @Test
   public void testTypingIterableDunderGetItem() {
-    doTest();
+    inspectionFixture.get().doTest();
   }
 
   // PY-22642
+  @Test
   public void testTypingGenericDunderGetItem() {
-    doTest();
+    inspectionFixture.get().doTest();
   }
 
   // PY-27102
+  @Test
   public void testTypingGenericIndirectInheritorGetItem() {
-    doTest();
+    inspectionFixture.get().doTest();
   }
 
   // PY-28177
+  @Test
   public void testTypingOpaqueNameDunderGetItem() {
-    doTest();
+    inspectionFixture.get().doTest();
   }
 
   // PY-21655
+  @Test
   public void testUsageOfFunctionDecoratedWithAsyncioCoroutine() {
-    doMultiFileTest("a.py");
+    inspectionFixture.get().doMultiFileTest("a.py");
   }
 
   // PY-21655
+  @Test
   public void testUsageOfFunctionDecoratedWithTypesCoroutine() {
-    doMultiFileTest("a.py");
+    inspectionFixture.get().doMultiFileTest("a.py");
   }
 
   // PY-22899, PY-22937
+  @Test
   public void testCallTypeGetAttributeAndSetAttrInInheritor() {
-    doTest();
+    inspectionFixture.get().doTest();
   }
 
   // PY-8936
+  @Test
   public void testDescriptorAttribute() {
-    doTest();
+    inspectionFixture.get().doTest();
   }
 
   // PY-13273
+  @Test
   public void testComprehensionInDecorator() {
-    doTest();
+    inspectionFixture.get().doTest();
   }
 
   // PY-28406
+  @Test
   public void testFromNamespacePackageImportInManySourceRoots() {
     doMultiFileTest("a.py", Arrays.asList("root1", "root2"));
   }
 
+  @Test
   public void testNamespacePackageRedundantUnion() {
     doMultiFileTest("a.py", Arrays.asList("root1", "root2"));
   }
 
   // PY-18629
+  @Test
   public void testPreferImportedModuleOverNamespacePackage() {
-    doMultiFileTest();
+    inspectionFixture.get().doMultiFileTest();
   }
 
   // PY-27964
+  @Test
   public void testUsingFunctoolsSingledispatch() {
-    doTest();
+    inspectionFixture.get().doTest();
   }
 
   // PY-27866
+  @Test
   public void testUnionOwnSlots() {
-    doTestByText("""
+    inspectionFixture.get().doTestByText("""
                    from typing import Union
 
                    class A:
@@ -279,52 +324,62 @@ public class Py3UnresolvedReferencesInspectionTest extends PyInspectionTestCase 
   }
 
   // PY-37755 PY-2700
+  @Test
   public void testGlobalAndNonlocalUnresolvedAttribute() {
-    doTest();
+    inspectionFixture.get().doTest();
   }
 
   // PY-44974
+  @Test
   public void testNoInspectionInBitwiseOrUnionNoneInt() {
-    doTestByText("print(None | int)");
+    inspectionFixture.get().doTestByText("print(None | int)");
   }
 
   // PY-44974
+  @Test
   public void testNoInspectionInBitwiseOrUnionIntNone() {
-    doTestByText("print(int | None)");
+    inspectionFixture.get().doTestByText("print(int | None)");
   }
 
   // PY-44974
+  @Test
   public void testNoInspectionInBitwiseOrUnionIntStrNone() {
-    doTestByText("print(int | str | None)");
+    inspectionFixture.get().doTestByText("print(int | str | None)");
   }
 
   // PY-44974
+  @Test
   public void testNoInspectionInBitwiseOrUnionNoneParIntStr() {
-    doTestByText("print(None | (int | str))");
+    inspectionFixture.get().doTestByText("print(None | (int | str))");
   }
 
   // PY-44974
+  @Test
   public void testNoInspectionInBitwiseOrUnionWithParentheses() {
-    doTestByText("bar: int | ((list | dict) | (float | str)) = \"\"");
+    inspectionFixture.get().doTestByText("bar: int | ((list | dict) | (float | str)) = \"\"");
   }
 
+  @Test
   public void testClassLevelDunderAll() {
-    doMultiFileTest("a.py");
+    inspectionFixture.get().doMultiFileTest("a.py");
   }
 
   // PY-50885
+  @Test
   public void testNamespacePackageReferenceInDocstringType() {
-    doMultiFileTest();
+    inspectionFixture.get().doMultiFileTest();
   }
 
   // PY-46257
+  @Test
   public void testNoWarningForTypeGetItem() {
-    doTestByText("expr: type[str]");
+    inspectionFixture.get().doTestByText("expr: type[str]");
   }
 
   // PY-35190
+  @Test
   public void testABCMetaRegisterMethod() {
-    doTestByText("""
+    inspectionFixture.get().doTestByText("""
                  from abc import ABCMeta
                  
                  class MyABC(metaclass=ABCMeta):
@@ -335,8 +390,9 @@ public class Py3UnresolvedReferencesInspectionTest extends PyInspectionTestCase 
   }
 
   // PY-54356
+  @Test
   public void testDunderOrResolvedForTypingCallable() {
-    doTestByText("""
+    inspectionFixture.get().doTestByText("""
                    from typing import Any, Callable
                    class C:
                        def a_method(self, key: str, decoder: Callable | None = None) -> Any | None:
@@ -345,9 +401,10 @@ public class Py3UnresolvedReferencesInspectionTest extends PyInspectionTestCase 
   }
 
   // PY-77168
+  @Test
   public void testReferenceFromUnderUnmatchedVersionCheck() {
-    runWithLanguageLevel(LanguageLevel.PYTHON312, () -> {
-      doTestByText("""
+    inspectionFixture.get().runWithLanguageLevel(LanguageLevel.PYTHON312, () -> {
+      inspectionFixture.get().doTestByText("""
                      import sys
                      from typing import overload
                      
@@ -383,8 +440,9 @@ public class Py3UnresolvedReferencesInspectionTest extends PyInspectionTestCase 
     });
   }
 
+  @Test
   public void testNewTypeCannotBeGeneric() {
-    doTestByText("""
+    inspectionFixture.get().doTestByText("""
                  from typing import NewType
                  
                  A = NewType("A", list)
@@ -393,8 +451,9 @@ public class Py3UnresolvedReferencesInspectionTest extends PyInspectionTestCase 
   }
 
   // PY-76895
+  @Test
   public void testUnresolvedReferenceReportedIfTypeVarHasBound() {
-    doTestByText("""
+    inspectionFixture.get().doTestByText("""
                  from typing import TypeVar, Generic
                  T = TypeVar("T", bound=str)
                  class Test(Generic[T]):
@@ -402,7 +461,7 @@ public class Py3UnresolvedReferencesInspectionTest extends PyInspectionTestCase 
                         x.capitalize()
                         x.<warning descr="Cannot find reference 'is_integer' in 'T'">is_integer</warning>()  # E
                  """);
-    doTestByText("""
+    inspectionFixture.get().doTestByText("""
                  class Test[T: str]:
                      def foo(self, x: T):
                          x.capitalize()
@@ -411,8 +470,9 @@ public class Py3UnresolvedReferencesInspectionTest extends PyInspectionTestCase 
   }
 
   // PY-76895
+  @Test
   public void testUnresolvedReferenceReportedIfTypeVarHasConstraints() {
-    doTestByText("""
+    inspectionFixture.get().doTestByText("""
                  from typing import TypeVar, Generic
                  T = TypeVar("T", int, str)
                  class Test(Generic[T]):
@@ -421,7 +481,7 @@ public class Py3UnresolvedReferencesInspectionTest extends PyInspectionTestCase 
                         x.is_integer()  # OK
                         x.<warning descr="Cannot find reference 'hex' in 'T'">hex</warning>()  # E
                  """);
-    doTestByText("""
+    inspectionFixture.get().doTestByText("""
                  class Test[T: (str, int)]:
                      def foo(self, x: T):
                          x.capitalize() # OK
@@ -432,8 +492,9 @@ public class Py3UnresolvedReferencesInspectionTest extends PyInspectionTestCase 
   }
 
   // PY-76895
+  @Test
   public void testUnresolvedReferenceReportedIfTypeVarHasDefault() {
-    doTestByText("""
+    inspectionFixture.get().doTestByText("""
                  from typing import TypeVar, Generic
                  T = TypeVar("T", default=str)
                  class Test(Generic[T]):
@@ -441,7 +502,7 @@ public class Py3UnresolvedReferencesInspectionTest extends PyInspectionTestCase 
                         x.capitalize()
                         x.<warning descr="Cannot find reference 'is_integer' in 'T'">is_integer</warning>()  # E
                  """);
-    doTestByText("""
+    inspectionFixture.get().doTestByText("""
                  class Test[T = str]:
                      def foo(self, x: T):
                          x.capitalize() # OK
@@ -450,9 +511,10 @@ public class Py3UnresolvedReferencesInspectionTest extends PyInspectionTestCase 
   }
 
   // PY-55691
+  @Test
   public void testAttrsClassMembersProviderAttrsProperty() {
-    runWithAdditionalClassEntryInSdkRoots("packages", () ->
-      doTestByText(
+    inspectionFixture.get().runWithAdditionalClassEntryInSdkRoots("packages", () ->
+      inspectionFixture.get().doTestByText(
           """
             import attrs
             
@@ -466,8 +528,9 @@ public class Py3UnresolvedReferencesInspectionTest extends PyInspectionTestCase 
   }
 
   // PY-82699
+  @Test
   public void testTypeParameterRebind() {
-    doTestByText("""
+    inspectionFixture.get().doTestByText("""
                    def outer1[T]() -> None:
                        print(<error descr="Unresolved reference 'T'">T</error>)
                        T = 1
@@ -479,23 +542,27 @@ public class Py3UnresolvedReferencesInspectionTest extends PyInspectionTestCase 
 
 
   // PY-24834
+  @Test
   public void testStrictUnionMemberAttributeAccess() {
-    doTest();
+    inspectionFixture.get().doTest();
   }
 
   // PY-24834
+  @Test
   public void testStrictUnionMemberOperatorAccess() {
-    doTest();
+    inspectionFixture.get().doTest();
   }
 
   // PY-24834
+  @Test
   public void testStrictUnionMemberExtendingAny() {
-    doTest();
+    inspectionFixture.get().doTest();
   }
 
   // PY-50642
+  @Test
   public void testTypeChecking() {
-    doTestByText("""
+    inspectionFixture.get().doTestByText("""
                    import typing
                    
                    if not typing.TYPE_CHECKING:
@@ -513,39 +580,45 @@ public class Py3UnresolvedReferencesInspectionTest extends PyInspectionTestCase 
   }
 
   // PY-83529
+  @Test
   public void testPackageAttributeInPresenceOfBinarySkeleton() {
-    runWithAdditionalClassEntryInSdkRoots(getTestDirectoryPath() + "/site-packages", () -> {
-      runWithAdditionalClassEntryInSdkRoots(getTestDirectoryPath() + "/python_stubs", () -> {
-        final PsiFile currentFile = myFixture.configureByFile(getTestDirectoryPath() + "/main.py");
-        configureInspection();
-        assertSdkRootsNotParsed(currentFile);
+    inspectionFixture.get().runWithAdditionalClassEntryInSdkRoots(inspectionFixture.get().getTestDirectoryPath() + "/site-packages", () -> {
+      inspectionFixture.get().runWithAdditionalClassEntryInSdkRoots(inspectionFixture.get().getTestDirectoryPath() + "/python_stubs", () -> {
+        final PsiFile currentFile = inspectionFixture.get().getFixture().configureByFile(inspectionFixture.get().getTestDirectoryPath() + "/main.py");
+        inspectionFixture.get().configureInspection();
+        inspectionFixture.get().assertSdkRootsNotParsed(currentFile);
       });
     });
   }
 
   // PY-55589
+  @Test
   public void testPartialStubPackageUser() {
-    doMultiFileTest("a.py");
+    inspectionFixture.get().doMultiFileTest("a.py");
   }
 
   // PY-55589
+  @Test
   public void testPartialStubPackageUserNested() {
-    doMultiFileTest("a/b.py");
+    inspectionFixture.get().doMultiFileTest("a/b.py");
   }
 
   // PY-55589
+  @Test
   public void testPartialStubPackageUserNestedWithSiblingStub() {
-    doMultiFileTest("a/b.py");
+    inspectionFixture.get().doMultiFileTest("a/b.py");
   }
 
   // PY-55589
+  @Test
   public void testPartialStubPackageUserNestedWithSiblingStubSourceRoot() {
     doMultiFileTest("PartialStubPackageUserNestedWithSiblingStub", "a/b.py", Collections.singletonList("mypackage-stubs"));
   }
 
   // PY-85880
+  @Test
   public void testLiteralUnionInTuple() {
-    doTestByText("""
+    inspectionFixture.get().doTestByText("""
                    from typing import Literal
                    
                    
@@ -555,8 +628,9 @@ public class Py3UnresolvedReferencesInspectionTest extends PyInspectionTestCase 
   }
 
   // PY-85941
+  @Test
   public void testSuperCallResultAttributes() {
-    doTestByText("""
+    inspectionFixture.get().doTestByText("""
                    from abc import ABC
                    
                    class A:
@@ -572,32 +646,38 @@ public class Py3UnresolvedReferencesInspectionTest extends PyInspectionTestCase 
   }
 
   // PY-76922
+  @Test
   public void testIntersectionMemberAttributeAccess() {
-    doTest();
+    inspectionFixture.get().doTest();
   }
 
   // PY-86608
+  @Test
   public void testFromImportComprehensionVariableLeak() {
-    doMultiFileTest();
+    inspectionFixture.get().doMultiFileTest();
   }
 
   // PY-86608
+  @Test
   public void testFromImportComprehensionVariableLeakUnstubbed() {
     doUnstubbedComprehensionVariableLeakTest("FromImportComprehensionVariableLeak");
   }
 
   @TestFor(issues = "PY-88569")
+  @Test
   public void testFromImportWalrusComprehensionVariableLeak() {
-    doMultiFileTest();
+    inspectionFixture.get().doMultiFileTest();
   }
 
   @TestFor(issues = "PY-88569")
+  @Test
   public void testFromImportWalrusComprehensionVariableLeakUnstubbed() {
     doUnstubbedComprehensionVariableLeakTest("FromImportWalrusComprehensionVariableLeak");
   }
 
   private void doUnstubbedComprehensionVariableLeakTest(@NotNull String testDirName) {
-    String testDir = getTestCaseDirectory() + testDirName;
+    CodeInsightTestFixture myFixture = inspectionFixture.get().getFixture();
+    String testDir = inspectionFixture.get().getTestCaseDirectory() + testDirName;
     myFixture.copyDirectoryToProject(testDir, "");
     PsiFile cPy = myFixture.configureFromTempProjectFile("c.py");
 
@@ -606,15 +686,16 @@ public class Py3UnresolvedReferencesInspectionTest extends PyInspectionTestCase 
 
     PsiFile aPy = myFixture.configureFromTempProjectFile("a.py");
 
-    configureInspection();
+    inspectionFixture.get().configureInspection();
 
-    assertSdkRootsNotParsed(aPy);
+    inspectionFixture.get().assertSdkRootsNotParsed(aPy);
     Reference.reachabilityFence(cPyNode);
   }
 
   // PY-87343
+  @Test
   public void testNewTypeUnion() {
-    doTestByText("""
+    inspectionFixture.get().doTestByText("""
                    from typing import NewType
                    
                    MyId = NewType("MyId", int)
@@ -624,8 +705,9 @@ public class Py3UnresolvedReferencesInspectionTest extends PyInspectionTestCase 
   }
 
   // PY-89245
+  @Test
   public void testFlakyLoop() {
-    doTestByText("""
+    inspectionFixture.get().doTestByText("""
                    class ListNode:
                        def __init__(self, val=0, next=None):
                            self.val = val
@@ -640,36 +722,43 @@ public class Py3UnresolvedReferencesInspectionTest extends PyInspectionTestCase 
   }
 
   // PY-40883
+  @Test
   public void testStrictClassAttributes() {
-    doTest();
+    inspectionFixture.get().doTest();
   }
 
   // PY-40883
+  @Test
   public void testStrictClassAttributesOff() {
+    CodeInsightTestFixture myFixture = inspectionFixture.get().getFixture();
     final PyUnresolvedReferencesInspection inspection = new PyUnresolvedReferencesInspection();
     inspection.strictClassAttributes = false;
     myFixture.enableInspections(inspection);
-    myFixture.configureByFile(getTestCaseDirectory() + getTestName(true) + ".py");
-    myFixture.checkHighlighting(isWarning(), isInfo(), isWeakWarning());
+    myFixture.configureByFile(inspectionFixture.get().getTestCaseDirectory() + inspectionFixture.get().getTestName(true) + ".py");
+    myFixture.checkHighlighting(true, false, true);
   }
 
   @TestFor(issues="PY-87799")
+  @Test
   public void testStrictInstanceAttributes() {
-    doTest();
+    inspectionFixture.get().doTest();
   }
 
   @TestFor(issues="PY-87799")
+  @Test
   public void testStrictInstanceAttributesOff() {
+    CodeInsightTestFixture myFixture = inspectionFixture.get().getFixture();
     final PyUnresolvedReferencesInspection inspection = new PyUnresolvedReferencesInspection();
     inspection.strictInstanceAttributes = false;
     myFixture.enableInspections(inspection);
-    myFixture.configureByFile(getTestCaseDirectory() + getTestName(true) + ".py");
-    myFixture.checkHighlighting(isWarning(), isInfo(), isWeakWarning());
+    myFixture.configureByFile(inspectionFixture.get().getTestCaseDirectory() + inspectionFixture.get().getTestName(true) + ".py");
+    myFixture.checkHighlighting(true, false, true);
   }
 
   @TestFor(issues="PY-82245")
+  @Test
   public void testStringInAnnotated() {
-    doTestByText(
+    inspectionFixture.get().doTestByText(
       """
         from typing import Annotated
         

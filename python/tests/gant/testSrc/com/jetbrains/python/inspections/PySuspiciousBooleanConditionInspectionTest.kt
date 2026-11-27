@@ -1,17 +1,29 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.inspections
 
+import com.intellij.testFramework.TestDataPath
+import com.intellij.testFramework.junit5.TestApplication
 import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
+import com.jetbrains.python.fixtures.pyInspectionFixture
+import com.jetbrains.python.fixtures.pyTestModuleFixture
+import com.jetbrains.python.fixtures.pyTestProjectFixture
+import org.junit.jupiter.api.Test
 
-import com.jetbrains.python.fixtures.PyInspectionTestCase
-
+@TestApplication
+@TestDataPath($$"$PROJECT_ROOT/community/python/testData/inspections/PySuspiciousBooleanConditionInspection")
 @Subsystems.Inspections
 @Layers.Functional
-class PySuspiciousBooleanConditionInspectionTest : PyInspectionTestCase() {
-  override fun getInspectionClass() = PySuspiciousBooleanConditionInspection::class.java
+class PySuspiciousBooleanConditionInspectionTest {
+  companion object {
+    private val projectFixture = pyTestProjectFixture()
+    private val moduleFixture = projectFixture.pyTestModuleFixture()
+  }
 
-  fun `test coroutine in if condition`() = doTestByText("""
+  private val inspection by pyInspectionFixture(moduleFixture, PySuspiciousBooleanConditionInspection::class.java)
+
+  @Test
+  fun `test coroutine in if condition`(): Unit = inspection.doTestByText("""
     async def f() -> bool:
         return True
 
@@ -21,7 +33,8 @@ class PySuspiciousBooleanConditionInspectionTest : PyInspectionTestCase() {
             print("hi")
     """.trimIndent())
 
-  fun `test coroutine in while condition`() = doTestByText("""
+  @Test
+  fun `test coroutine in while condition`(): Unit = inspection.doTestByText("""
     async def check() -> bool:
         return True
 
@@ -31,7 +44,8 @@ class PySuspiciousBooleanConditionInspectionTest : PyInspectionTestCase() {
             print("looping")
     """.trimIndent())
 
-  fun `test coroutine in conditional expression`() = doTestByText("""
+  @Test
+  fun `test coroutine in conditional expression`(): Unit = inspection.doTestByText("""
     async def condition() -> bool:
         return True
 
@@ -41,7 +55,8 @@ class PySuspiciousBooleanConditionInspectionTest : PyInspectionTestCase() {
         print(result)
     """.trimIndent())
 
-  fun `test coroutine in elif condition`() = doTestByText("""
+  @Test
+  fun `test coroutine in elif condition`(): Unit = inspection.doTestByText("""
     async def check1() -> bool:
         return True
 
@@ -59,7 +74,8 @@ class PySuspiciousBooleanConditionInspectionTest : PyInspectionTestCase() {
             print("neither")
     """.trimIndent())
 
-  fun `test coroutine variable in if condition`() = doTestByText("""
+  @Test
+  fun `test coroutine variable in if condition`(): Unit = inspection.doTestByText("""
     async def f() -> bool:
         return True
 
@@ -70,7 +86,8 @@ class PySuspiciousBooleanConditionInspectionTest : PyInspectionTestCase() {
             print("hi")
     """.trimIndent())
 
-  fun `test coroutine in assert statement`() = doTestByText("""
+  @Test
+  fun `test coroutine in assert statement`(): Unit = inspection.doTestByText("""
     async def check() -> bool:
         return True
 
@@ -79,7 +96,8 @@ class PySuspiciousBooleanConditionInspectionTest : PyInspectionTestCase() {
         assert <warning descr="Coroutine not awaited in boolean context">check()</warning>
     """.trimIndent())
 
-  fun `test coroutine with 'not' operator`() = doTestByText("""
+  @Test
+  fun `test coroutine with 'not' operator`(): Unit = inspection.doTestByText("""
     async def f() -> bool:
         return True
 
@@ -88,7 +106,8 @@ class PySuspiciousBooleanConditionInspectionTest : PyInspectionTestCase() {
         assert not <warning descr="Coroutine not awaited in boolean context">f()</warning>
     """.trimIndent())
 
-  fun `test coroutine variable with 'and' condition`() = doTestByText("""
+  @Test
+  fun `test coroutine variable with 'and' condition`(): Unit = inspection.doTestByText("""
     async def f() -> bool:
         return True
 
@@ -98,7 +117,8 @@ class PySuspiciousBooleanConditionInspectionTest : PyInspectionTestCase() {
         assert bool() and <warning descr="Coroutine not awaited in boolean context">coro</warning>
     """.trimIndent())
 
-  fun `test coroutine with 'or' condition`() = doTestByText("""
+  @Test
+  fun `test coroutine with 'or' condition`(): Unit = inspection.doTestByText("""
     async def f() -> bool:
         return True
 
@@ -111,7 +131,8 @@ class PySuspiciousBooleanConditionInspectionTest : PyInspectionTestCase() {
         )
     """.trimIndent())
 
-  fun `test coroutine with bare expression`() = doTestByText("""
+  @Test
+  fun `test coroutine with bare expression`(): Unit = inspection.doTestByText("""
     async def f() -> bool:
       return True
 
@@ -124,7 +145,8 @@ class PySuspiciousBooleanConditionInspectionTest : PyInspectionTestCase() {
         a = not <warning descr="Coroutine not awaited in boolean context">f()</warning>
   """.trimIndent())
 
-  fun `test awaited coroutine no warning`() = doTestByText("""
+  @Test
+  fun `test awaited coroutine no warning`(): Unit = inspection.doTestByText("""
     async def f() -> bool:
         return True
 
@@ -134,7 +156,8 @@ class PySuspiciousBooleanConditionInspectionTest : PyInspectionTestCase() {
             print("hi")
     """.trimIndent())
 
-  fun `test non coroutine no warning`() = doTestByText("""
+  @Test
+  fun `test non coroutine no warning`(): Unit = inspection.doTestByText("""
     def f() -> bool:
         return True
 
@@ -144,7 +167,8 @@ class PySuspiciousBooleanConditionInspectionTest : PyInspectionTestCase() {
             print("hi")
     """.trimIndent())
 
-  fun `test shape type no warning`() = doTestByText("""
+  @Test
+  fun `test shape type no warning`(): Unit = inspection.doTestByText("""
     def f(val):
       val[0]
       assert val

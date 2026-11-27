@@ -1,29 +1,46 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python;
 
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import com.jetbrains.python.PythonTestUtil;
 import com.jetbrains.python.allure.Components;
 import com.jetbrains.python.allure.Layers;
 import com.jetbrains.python.allure.Subsystems;
-
-import com.jetbrains.python.fixtures.PyTestCase;
+import com.jetbrains.python.fixtures.PyTestFixture;
 import com.jetbrains.python.psi.PyTypeAliasStatement;
+import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/gotoSymbol")
 @Subsystems.CodeInsight
 @Components.Navigation
 @Layers.Functional
-public class PyGotoSymbolTest extends PyTestCase {
-  @Override
-  protected String getTestDataPath() {
-    return super.getTestDataPath() + "/gotoSymbol/";
-  }
+public class PyGotoSymbolTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyTestFixture> py = pyTestFixture(moduleFixture, PythonTestUtil.getTestDataPath() + "/gotoSymbol/");
+
 
   // PY-78476
+  @Test
   public void testTypeAliasStatement() {
-    myFixture.configureByFile(getTestName(true) + ".py");
+    CodeInsightTestFixture myFixture = py.get().getFixture();
+    myFixture.configureByFile(py.get().getTestName(true) + ".py");
     List<Object> results = myFixture.getGotoSymbolResults("ExampleType", false, null);
     assertEquals(1, results.size());
-    assertInstanceOf(results.get(0), PyTypeAliasStatement.class);
+    assertInstanceOf(PyTypeAliasStatement.class, results.get(0));
   }
 }

@@ -2,16 +2,31 @@
 package com.jetbrains.python.inspections
 
 import com.intellij.idea.TestFor
+import com.intellij.testFramework.TestDataPath
+import com.intellij.testFramework.junit5.TestApplication
 import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
+import com.jetbrains.python.fixtures.pyInspectionFixture
+import com.jetbrains.python.fixtures.pyTestModuleFixture
+import com.jetbrains.python.fixtures.pyTestProjectFixture
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
-import com.jetbrains.python.fixtures.PyInspectionTestCase
-
+@TestApplication
+@TestDataPath($$"$PROJECT_ROOT/community/python/testData/inspections/PyAssertTypeInspection")
 @Subsystems.Inspections
 @Layers.Functional
-class PyAssertTypeInspectionTest : PyInspectionTestCase() {
+class PyAssertTypeInspectionTest {
+  companion object {
+    private val projectFixture = pyTestProjectFixture()
+    private val moduleFixture = projectFixture.pyTestModuleFixture()
+  }
+
+  private val inspection by pyInspectionFixture(moduleFixture, PyAssertTypeInspection::class.java)
+
+  @Test
   fun `test basic`() {
-    doTestByText(
+    inspection.doTestByText(
       """
         from typing import assert_type
 
@@ -26,8 +41,9 @@ class PyAssertTypeInspectionTest : PyInspectionTestCase() {
   }
 
   // PY-81606
+  @Test
   fun `test callable`() {
-    doTestByText("""
+    inspection.doTestByText("""
       from typing import assert_type, Callable
 
       def func1(x: int, /) -> int:
@@ -45,8 +61,9 @@ class PyAssertTypeInspectionTest : PyInspectionTestCase() {
   }
 
   // PY-76860
+  @Test
   fun `test type Self in class methods`() {
-    doTestByText("""
+    inspection.doTestByText("""
         from typing import Self, assert_type
         class Shape:
              @classmethod
@@ -67,8 +84,9 @@ class PyAssertTypeInspectionTest : PyInspectionTestCase() {
    * position too. An omitted type argument gives `Unknown`, the way `ty` and `basedpyright` show it.
    */
   @TestFor(issues = ["PY-91107"])
+  @Test
   fun `test Unknown matches Any in a nested position`() {
-    doTestByText("""
+    inspection.doTestByText("""
       from typing import Any, Generic, TypeVar, assert_type
 
       T = TypeVar("T")
@@ -89,11 +107,10 @@ class PyAssertTypeInspectionTest : PyInspectionTestCase() {
     """.trimIndent())
   }
 
-  override fun getInspectionClass(): Class<out PyInspection> = PyAssertTypeInspection::class.java
-
   @TestFor(issues = ["PY-92701"])
+  @Test
   fun `test failed assert_type offers no replacement and reveal_type offers no intention to write it`() {
-    doTestByText("""
+    inspection.doTestByText("""
       from typing import assert_type, reveal_type
 
       def f(x: int | None) -> None:
@@ -101,8 +118,8 @@ class PyAssertTypeInspectionTest : PyInspectionTestCase() {
           reveal_<caret>type(x)
       """.trimIndent())
     // FIXME: the fixes also have 'Replace with assert_type(x, int | None)'
-    assertEquals(listOf("Inspection 'Violated 'typing.assert_type'' options"), myFixture.getAllQuickFixes().map { it.text })
+    assertEquals(listOf("Inspection 'Violated 'typing.assert_type'' options"), inspection.fixture.getAllQuickFixes().map { it.text })
     // FIXME: an intention writes 'assert_type(x, int | None)'
-    assertEquals(emptyList<String>(), myFixture.availableIntentions.map { it.text }.filter { "assert_type(" in it })
+    assertEquals(emptyList<String>(), inspection.fixture.availableIntentions.map { it.text }.filter { "assert_type(" in it })
   }
 }

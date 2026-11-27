@@ -1,37 +1,55 @@
 // Copyright 2000-2019 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.jetbrains.python.codeInsight.mlcompletion
 
+import com.intellij.codeInsight.lookup.impl.LookupImpl
+import com.intellij.openapi.application.readAction
+import com.intellij.psi.util.PsiTreeUtil
+import com.intellij.testFramework.TestDataPath
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import com.jetbrains.python.PythonTestUtil
 import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
-
-import com.intellij.codeInsight.lookup.impl.LookupImpl
-import com.intellij.psi.util.PsiTreeUtil
 import com.jetbrains.python.codeInsight.mlcompletion.prev2calls.AssignmentVisitor
 import com.jetbrains.python.codeInsight.mlcompletion.prev2calls.ImportsVisitor
-import com.jetbrains.python.fixtures.PyTestCase
+import com.jetbrains.python.fixtures.pyTestFixture
+import com.jetbrains.python.fixtures.pyTestModuleFixture
+import com.jetbrains.python.fixtures.pyTestProjectFixture
 import com.jetbrains.python.psi.PyClass
 import com.jetbrains.python.psi.PyFile
 import com.jetbrains.python.psi.PyFunction
-import junit.framework.TestCase
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
+@TestApplication
+@TestDataPath($$"$PROJECT_ROOT/community/python/testData/codeInsight/mlcompletion/prev2calls")
 @Subsystems.CodeInsight
 @Layers.Functional
-class AssignmentVisitorTest: PyTestCase() {
-  override fun getTestDataPath(): String = super.getTestDataPath() + "/codeInsight/mlcompletion/prev2calls"
+class AssignmentVisitorTest {
+  companion object {
+    private val projectFixture = pyTestProjectFixture()
+    private val moduleFixture = projectFixture.pyTestModuleFixture()
+  }
 
-  fun testAssignmentVisitorOnePrevCall() = testAssignmentVisitor(arrayListOf(Pair("numpy", "arange")))
-  fun testAssignmentVisitorTwoPrevCalls() = testAssignmentVisitor(arrayListOf(
+  private val py by pyTestFixture(moduleFixture, PythonTestUtil.getTestDataPath() + "/codeInsight/mlcompletion/prev2calls")
+
+  @Test
+  fun testAssignmentVisitorOnePrevCall(): Unit = testAssignmentVisitor(arrayListOf(Pair("numpy", "arange")))
+  @Test
+  fun testAssignmentVisitorTwoPrevCalls(): Unit = testAssignmentVisitor(arrayListOf(
     Pair("numpy", "arange"),
     Pair("numpy.arange", "reshape")))
 
-  fun testAssignmentVisitorTwoDifferentPackages() = testAssignmentVisitor(arrayListOf(
+  @Test
+  fun testAssignmentVisitorTwoDifferentPackages(): Unit = testAssignmentVisitor(arrayListOf(
     Pair("matplotlib", "pyplot"),
     Pair("numpy", "random"),
     Pair("numpy.random", "normal"),
     Pair("matplotlib.pyplot", "hist"),
     Pair("matplotlib.pyplot", "show")))
 
-  fun testAssignmentVisitorTwoDifferentImportTypes() = testAssignmentVisitor(arrayListOf(
+  @Test
+  fun testAssignmentVisitorTwoDifferentImportTypes(): Unit = testAssignmentVisitor(arrayListOf(
     Pair("tensorflow", "contrib"),
     Pair("tensorflow.contrib", "factorization"),
     Pair("tensorflow.contrib.factorization", "KMeans"),
@@ -40,7 +58,8 @@ class AssignmentVisitorTest: PyTestCase() {
     Pair("tensorflow.contrib.factorization.KMeans", "training_graph"),
     Pair("", "print")))
 
-  fun testAssignmentVisitorTwoDifferentKindOfImportsAndPackages() = testAssignmentVisitor(arrayListOf(
+  @Test
+  fun testAssignmentVisitorTwoDifferentKindOfImportsAndPackages(): Unit = testAssignmentVisitor(arrayListOf(
     Pair("tensorflow", "examples"),
     Pair("tensorflow.examples", "tutorials"),
     Pair("tensorflow.examples.tutorials", "mnist"),
@@ -50,7 +69,8 @@ class AssignmentVisitorTest: PyTestCase() {
     Pair("tensorflow.examples.tutorials.mnist.input_data.read_data_sets", "train"),
     Pair("tensorflow.examples.tutorials.mnist.input_data.read_data_sets.train", "labels")))
 
-  fun testAssignmentVisitorCheckInArguments() = testAssignmentVisitor(arrayListOf(
+  @Test
+  fun testAssignmentVisitorCheckInArguments(): Unit = testAssignmentVisitor(arrayListOf(
     Pair("numpy", "argmax"),
     Pair("tensorflow", "convert_to_tensor"),
     Pair("tensorflow", "nn"),
@@ -63,13 +83,15 @@ class AssignmentVisitorTest: PyTestCase() {
     Pair("tensorflow", "cast"),
     Pair("tensorflow", "float32")))
 
-  fun testAssignmentVisitorCheckAnotherPackage() = testAssignmentVisitor(arrayListOf(
+  @Test
+  fun testAssignmentVisitorCheckAnotherPackage(): Unit = testAssignmentVisitor(arrayListOf(
     Pair("pandas", "read_csv"),
     Pair("pandas", "compat"),
     Pair("pandas.compat", "StringIO"),
     Pair("pandas.read_csv", "apply")))
 
-  fun testAssignmentVisitorCallArgumentsOrder() = testAssignmentVisitor(arrayListOf(
+  @Test
+  fun testAssignmentVisitorCallArgumentsOrder(): Unit = testAssignmentVisitor(arrayListOf(
     Pair("numpy", "arange"),
     Pair("numpy", "maximum"),
     Pair("numpy.arange", "reshape"),
@@ -77,11 +99,13 @@ class AssignmentVisitorTest: PyTestCase() {
     Pair("numpy", "absolute"),
     Pair("numpy.arange.reshape", "reshape")))
 
-  fun testAssignmentVisitorClassSelfFields() = testAssignmentVisitor(arrayListOf(
+  @Test
+  fun testAssignmentVisitorClassSelfFields(): Unit = testAssignmentVisitor(arrayListOf(
     Pair("numpy", "arange"),
     Pair("numpy.arange", "reshape")))
 
-  fun testAssignmentVisitorCallAndReferenceArgumentsOrder() = testAssignmentVisitor(arrayListOf(
+  @Test
+  fun testAssignmentVisitorCallAndReferenceArgumentsOrder(): Unit = testAssignmentVisitor(arrayListOf(
     Pair("elem", "call1"),
     Pair("elem", "field1"),
     Pair("elem.call1", "ref1"),
@@ -93,22 +117,26 @@ class AssignmentVisitorTest: PyTestCase() {
 
   private fun testAssignmentVisitor(expectedPrevCalls: ArrayList<Pair<String, String>>) {
     val lookup = invokeCompletionAndGetLookup()
-    val scope =
-      PsiTreeUtil.getParentOfType(lookup.psiElement!!, PyFunction::class.java, PyClass::class.java, PyFile::class.java)!!
-    val importsVisitor = ImportsVisitor()
-    lookup.psiFile!!.accept(importsVisitor)
-    val assignmentsVisitor = AssignmentVisitor(lookup.lookupStart, scope, importsVisitor.fullNames)
-    scope.accept(assignmentsVisitor)
-    val actualPrevCalls = ArrayList<Pair<String, String>>()
-    assignmentsVisitor.arrPrevCalls.forEachIndexed { i, it ->
-      actualPrevCalls.add(Pair(it.qualifier, it.reference))
+    timeoutRunBlocking {
+      readAction {
+        val scope =
+          PsiTreeUtil.getParentOfType(lookup.psiElement!!, PyFunction::class.java, PyClass::class.java, PyFile::class.java)!!
+        val importsVisitor = ImportsVisitor()
+        lookup.psiFile!!.accept(importsVisitor)
+        val assignmentsVisitor = AssignmentVisitor(lookup.lookupStart, scope, importsVisitor.fullNames)
+        scope.accept(assignmentsVisitor)
+        val actualPrevCalls = ArrayList<Pair<String, String>>()
+        assignmentsVisitor.arrPrevCalls.forEachIndexed { i, it ->
+          actualPrevCalls.add(Pair(it.qualifier, it.reference))
+        }
+        assertEquals(expectedPrevCalls, actualPrevCalls)
+      }
     }
-    TestCase.assertEquals(expectedPrevCalls, actualPrevCalls)
   }
 
   private fun invokeCompletionAndGetLookup(): LookupImpl {
-    myFixture.configureByFile(getTestName(true) + ".py")
-    myFixture.completeBasic()
-    return myFixture.lookup as LookupImpl
+    py.fixture.configureByFile(py.getTestName(true) + ".py")
+    py.fixture.completeBasic()
+    return py.fixture.lookup as LookupImpl
   }
 }

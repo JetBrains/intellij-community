@@ -1,98 +1,130 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python
 
-import com.jetbrains.python.allure.Layers
-import com.jetbrains.python.allure.Subsystems
-
 import com.intellij.idea.TestFor
 import com.intellij.python.community.testFramework.fixme
 import com.intellij.testFramework.TestDataPath
-import com.jetbrains.python.fixtures.PyTestCase
+import com.intellij.testFramework.junit5.TestApplication
+import com.jetbrains.python.allure.Layers
+import com.jetbrains.python.allure.Subsystems
+import com.jetbrains.python.fixtures.pyTestFixture
+import com.jetbrains.python.fixtures.pyTestModuleFixture
+import com.jetbrains.python.fixtures.pyTestProjectFixture
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Test
 
 // PY-40480
-@TestDataPath("\$CONTENT_ROOT/../testData/completion/literalType")
+@TestApplication
+@TestDataPath($$"$PROJECT_ROOT/community/python/testData/completion/literalType")
 @Subsystems.CodeCompletion
 @Layers.Functional
-class PyLiteralTypeCompletionTest : PyTestCase() {
+class PyLiteralTypeCompletionTest {
+  companion object {
+    private val projectFixture = pyTestProjectFixture()
+    private val moduleFixture = projectFixture.pyTestModuleFixture()
+  }
+
+  private val py by pyTestFixture(moduleFixture, PythonTestUtil.getTestDataPath() + "/completion/literalType")
+
+  @Test
   fun testInCallExpression() {
     doTestCompletionVariantsContains("inCallExpression.py", "\"1\"", "\"2\"", "\"foo\"", "\"5\"")
   }
 
   // PY-72661
+  @Test
   fun testNestedParenthesisInCallExpression() {
-    myFixture.testCompletionVariants("nestedParenthesisInCallExpression.py", "abb", "bac")
+    py.fixture.testCompletionVariants("nestedParenthesisInCallExpression.py", "abb", "bac")
   }
 
+  @Test
   fun testInKeywordArgument() {
     doTestCompletionVariantsContains("inKeywordArgument.py", "\"3\"", "\"foo\"", "\"5\"")
   }
 
   // PY-72661
+  @Test
   fun testNestedParenthesisInKeywordArgumentValue() {
     doTestCompletionVariantsContains("nestedParenthesisInKeywordArgumentValue.py", "\"-1\"", "\"foo\"", "\"6\"")
   }
 
+  @Test
   fun testInSubscriptionExpression() {
     doTestCompletionVariantsContains("inSubscriptionExpression.py", "\"1\"", "\"foo\"", "\"5\"")
   }
 
   // PY-72661
+  @Test
   fun testNestedParenthesisInSubscriptionExpression() {
-    myFixture.testCompletionVariants("nestedParenthesisInSubscriptionExpression.py", "1", "2", "foo", "5")
+    py.fixture.testCompletionVariants("nestedParenthesisInSubscriptionExpression.py", "1", "2", "foo", "5")
   }
 
+  @Test
   fun testInAssigment() {
     doTestCompletionVariantsContains("inAssignment.py", "\"1\"", "\"3\"", "\"foo\"", "\"5\"")
   }
 
   // PY-72661
+  @Test
   fun testNestedParenthesisInAssigment() {
     doTestCompletionVariantsContains("nestedParenthesisInAssigment.py", "\"0\"", "\"acc\"", "\"5\"")
   }
 
+  @Test
   fun testInDoubleQuotedString() {
-    myFixture.testCompletionVariants("inDoubleQuotedString.py", "bar", "foo")
+    py.fixture.testCompletionVariants("inDoubleQuotedString.py", "bar", "foo")
   }
 
+  @Test
   fun testInSingleQuotedString() {
-    myFixture.testCompletionVariants("inSingleQuotedString.py", "bar", "foo")
+    py.fixture.testCompletionVariants("inSingleQuotedString.py", "bar", "foo")
   }
 
+  @Test
   fun testLiteralWithSingleParameter() {
     doTestCompletionVariantsContains("literalWithSingleParameter.py", "\"zzz\"")
   }
 
+  @Test
   fun testLiteralWithDoubleQuotedStringParameter() {
     doTestCompletionVariantsContains("literalWithDoubleQuotedStringParameter.py", "\"yyy\"")
   }
 
+  @Test
   fun testLiteralWithSingleQuotedStringParameter() {
     doTestCompletionVariantsContains("literalWithSingleQuotedStringParameter.py", "'xxx'")
   }
 
+  @Test
   fun testVarargs() {
-    myFixture.testCompletionVariants("varargs.py", "aa", "bbb", "zzz")
+    py.fixture.testCompletionVariants("varargs.py", "aa", "bbb", "zzz")
   }
 
+  @Test
   fun testKVarargs() {
-    myFixture.testCompletionVariants("kvarargs.py", "aa", "bbb", "zzz")
+    py.fixture.testCompletionVariants("kvarargs.py", "aa", "bbb", "zzz")
   }
 
+  @Test
   fun testNestedArgumentLists() {
-    myFixture.testCompletionVariants("nestedArgumentLists.py")
+    py.fixture.testCompletionVariants("nestedArgumentLists.py")
   }
 
   // PY-83039
+  @Test
   fun testNoLiteralVariantsOnQualifiedReferenceInAssignmentValue() {
     doTestCompletionVariantsDoesNotContain("noLiteralVariantsOnQualifiedReferenceInAssignmentValue.py", "\"upper\"")
   }
 
   // PY-83039
+  @Test
   fun testNoLiteralVariantsOnQualifiedReferenceInCallArgument() {
     doTestCompletionVariantsDoesNotContain("noLiteralVariantsOnQualifiedReferenceInCallArgument.py", "\"upper\"")
   }
 
   @TestFor(issues = ["PY-92770"])
+  @Test
   fun testInStringComparedForEquality() {
     val variants = completionVariantsByText("""
       from typing import Literal
@@ -102,12 +134,13 @@ class PyLiteralTypeCompletionTest : PyTestCase() {
           if mode == "<caret>":
               pass
     """.trimIndent())
-    fixme<AssertionError>("PY-92770", "expected:<[r, w]> but was:<[]>") {
-      assertContainsElements(variants, "r", "w")
+    fixme<AssertionError>("PY-92770", "Expecting EmptyList:") {
+      assertThat(variants).contains("r", "w")
     }
   }
 
   @TestFor(issues = ["PY-92770"])
+  @Test
   fun testInStringComparedForInequality() {
     val variants = completionVariantsByText("""
       from typing import Literal
@@ -117,12 +150,13 @@ class PyLiteralTypeCompletionTest : PyTestCase() {
           if mode != "<caret>":
               pass
     """.trimIndent())
-    fixme<AssertionError>("PY-92770", "expected:<[r, w]> but was:<[]>") {
-      assertContainsElements(variants, "r", "w")
+    fixme<AssertionError>("PY-92770", "Expecting EmptyList:") {
+      assertThat(variants).contains("r", "w")
     }
   }
 
   @TestFor(issues = ["PY-92770"])
+  @Test
   fun testInStringOfContainerTestedForMembership() {
     val variants = completionVariantsByText("""
       from typing import Literal
@@ -132,12 +166,13 @@ class PyLiteralTypeCompletionTest : PyTestCase() {
           if mode in ("<caret>",):
               pass
     """.trimIndent())
-    fixme<AssertionError>("PY-92770", "expected:<[r, w]> but was:<[]>") {
-      assertContainsElements(variants, "r", "w")
+    fixme<AssertionError>("PY-92770", "Expecting EmptyList:") {
+      assertThat(variants).contains("r", "w")
     }
   }
 
   @TestFor(issues = ["PY-92770"])
+  @Test
   fun testInStringCasePattern() {
     val variants = completionVariantsByText("""
       from typing import Literal
@@ -148,30 +183,26 @@ class PyLiteralTypeCompletionTest : PyTestCase() {
               case "<caret>":
                   pass
     """.trimIndent())
-    fixme<AssertionError>("PY-92770", "expected:<[r, w]> but was:<[]>") {
-      assertContainsElements(variants, "r", "w")
+    fixme<AssertionError>("PY-92770", "Expecting EmptyList:") {
+      assertThat(variants).contains("r", "w")
     }
   }
 
-  override fun getTestDataPath(): String {
-    return super.getTestDataPath() + "/completion/literalType"
-  }
-
   private fun doTestCompletionVariantsContains(fileBefore: String, vararg items: String) {
-    val result = myFixture.getCompletionVariants(fileBefore)
+    val result = py.fixture.getCompletionVariants(fileBefore)
     assertNotNull(result)
-    assertContainsElements(result!!, *items)
+    assertThat(result!!).containsAll(items.asList())
   }
 
   private fun completionVariantsByText(text: String): List<String> {
-    myFixture.configureByText(PythonFileType.INSTANCE, text)
-    assertNotNull(myFixture.completeBasic())
-    return myFixture.lookupElementStrings!!
+    py.fixture.configureByText(PythonFileType.INSTANCE, text)
+    assertNotNull(py.fixture.completeBasic())
+    return py.fixture.lookupElementStrings!!
   }
 
   private fun doTestCompletionVariantsDoesNotContain(fileBefore: String, vararg items: String) {
-    val result = myFixture.getCompletionVariants(fileBefore)
+    val result = py.fixture.getCompletionVariants(fileBefore)
     assertNotNull(result)
-    assertDoesntContain(result!!, *items)
+    assertThat(result!!).doesNotContain(*items)
   }
 }

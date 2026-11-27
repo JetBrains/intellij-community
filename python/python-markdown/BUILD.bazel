@@ -83,8 +83,10 @@ jvm_library(
         "//python/python-psi-api:psi",
         "//python:python-community-tests_test_lib",
         "//platform/testFramework",
-        "//libraries/junit4",
         "//platform/scratch/plugin",
+        "//platform/testFramework/junit5",
+        "//libraries/junit6",
+        "//libraries/assertj-core",
     ],
 )
 ### auto-generated section `build intellij.python.markdown.tests` end

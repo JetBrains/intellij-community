@@ -1,14 +1,29 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.python.copyright
 
-import com.jetbrains.python.fixtures.PyTestCase
+import com.intellij.openapi.application.readAction
+import com.intellij.testFramework.TestDataPath
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import com.jetbrains.python.fixtures.pyTestFixture
+import com.jetbrains.python.fixtures.pyTestModuleFixture
+import com.jetbrains.python.fixtures.pyTestProjectFixture
 import com.maddyhome.idea.copyright.CopyrightProfile
 import com.maddyhome.idea.copyright.psi.UpdateCopyrightFactory
+import org.junit.jupiter.api.Test
 import java.util.Calendar
 
-class PyCopyrightTest : PyTestCase() {
+@TestApplication
+@TestDataPath($$"$PROJECT_ROOT/community/python/testData")
+class PyCopyrightTest {
+  companion object {
+    private val projectFixture = pyTestProjectFixture()
+    private val moduleFixture = projectFixture.pyTestModuleFixture()
+  }
 
+  private val py by pyTestFixture(moduleFixture)
 
+  @Test
   fun testCopyright() {
     doTest("""def foo():
   pass
@@ -20,7 +35,7 @@ def foo():
 """)
   }
 
-
+  @Test
   fun testCopyrightShebang() {
     doTest("""#!/usr/bin/env python
 
@@ -36,6 +51,7 @@ def foo():
 """)
   }
 
+  @Test
   fun testCopyrightEncoding() {
     doTest("""# coding=utf-8
 
@@ -51,6 +67,7 @@ def foo():
 """)
   }
 
+  @Test
   fun testCopyrightShebangAndEncoding() {
     doTest("""#!/usr/bin/env python
 # -*- coding: utf-8 -*-
@@ -68,7 +85,7 @@ def foo():
 """)
   }
 
-
+  @Test
   fun testExistingCopyrightUpdate() {
     doTest("""#  Copyright 2013
 #  All rights reserved
@@ -83,11 +100,10 @@ def foo():
 """)
   }
 
-
   private fun doTest(before: String, after: String) {
-    myFixture.configureByText(getTestName(false) + ".py", before)
+    py.fixture.configureByText(py.getTestName(false) + ".py", before)
     updateCopyright()
-    myFixture.checkResult(after)
+    py.fixture.checkResult(after)
   }
 
   private fun year(): Int = Calendar.getInstance().get(Calendar.YEAR)
@@ -98,9 +114,14 @@ def foo():
     options.notice = "Copyright \$today.year\nAll rights reserved"
     options.keyword = "Copyright"
     options.allowReplaceRegexp = "Copyright"
-    val updateCopyright = UpdateCopyrightFactory.createUpdateCopyright(myFixture.project, myFixture.module,
-                                                                       myFixture.file, options)
-    updateCopyright!!.prepare()
+    val updateCopyright = timeoutRunBlocking {
+      readAction {
+        val updateCopyright = UpdateCopyrightFactory.createUpdateCopyright(py.fixture.project, py.fixture.module,
+                                                                           py.fixture.file, options)
+        updateCopyright!!.prepare()
+        updateCopyright
+      }
+    }
     updateCopyright.complete()
   }
 

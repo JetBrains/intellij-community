@@ -4,21 +4,38 @@ package com.jetbrains.python.packaging
 import com.intellij.python.requirements.PyPackageVersion
 import com.intellij.python.requirements.PyPackageVersionComparator
 import com.intellij.python.requirements.PyPackageVersionNormalizer
-import com.jetbrains.python.allure.Subsystems
+import com.intellij.testFramework.TestDataPath
+import com.intellij.testFramework.junit5.TestApplication
 import com.jetbrains.python.allure.Layers
-import com.jetbrains.python.fixtures.PyTestCase
+import com.jetbrains.python.allure.Subsystems
+import com.jetbrains.python.fixtures.pyTestFixture
+import com.jetbrains.python.fixtures.pyTestModuleFixture
+import com.jetbrains.python.fixtures.pyTestProjectFixture
 import one.util.streamex.StreamEx
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
+@TestApplication
+@TestDataPath($$"$PROJECT_ROOT/community/python/testData")
 @Subsystems.PackagingRequirements
 @Layers.Functional
-class PyPackageVersionComparatorTest : PyTestCase() {
+class PyPackageVersionComparatorTest {
+  companion object {
+    private val projectFixture = pyTestProjectFixture()
+    private val moduleFixture = projectFixture.pyTestModuleFixture()
+  }
 
+  private val py by pyTestFixture(moduleFixture)
+
+  @Test
   fun testEpoch() {
     check(normalize("0!1.2.3"),
           normalize("0!1.2.3"),
           normalize("1!1.2.3"))
   }
 
+  @Test
   fun testSameLengthRelease() {
     check(normalize("1.2"),
           normalize("1.2"),
@@ -29,6 +46,7 @@ class PyPackageVersionComparatorTest : PyTestCase() {
           normalize("1.2.4"))
   }
 
+  @Test
   fun testDifferentLengthRelease() {
     check(normalize("1.2"),
           normalize("1.2.0"),
@@ -39,12 +57,14 @@ class PyPackageVersionComparatorTest : PyTestCase() {
           normalize("1.2.3.1"))
   }
 
+  @Test
   fun testPost() {
     check(normalize("1.2.post1"),
           normalize("1.2.post1"),
           normalize("1.2.post2"))
   }
 
+  @Test
   fun testPre() {
     check(normalize("1.2a1"),
           normalize("1.2a1"),
@@ -55,18 +75,21 @@ class PyPackageVersionComparatorTest : PyTestCase() {
           normalize("1.2a10"))
   }
 
+  @Test
   fun testDev() {
     check(normalize("1.2.dev1"),
           normalize("1.2.dev1"),
           normalize("1.2.dev2"))
   }
 
+  @Test
   fun testLocal() {
     check(normalize("1.2+abc"),
           normalize("1.2+abc"),
           normalize("1.2+def"))
   }
 
+  @Test
   fun testSameReleaseOrder() {
     checkOrder(
       listOf(
@@ -87,6 +110,7 @@ class PyPackageVersionComparatorTest : PyTestCase() {
     )
   }
 
+  @Test
   fun testDifferentReleaseOrder() {
     checkOrder(
       listOf(
@@ -121,6 +145,7 @@ class PyPackageVersionComparatorTest : PyTestCase() {
     )
   }
 
+  @Test
   fun testCompatible() {
     val pkg = normalize("1.*")
 
@@ -159,20 +184,20 @@ class PyPackageVersionComparatorTest : PyTestCase() {
     val message = "pkg1: $pkg1, pkg2: $pkg2"
 
     if (equal) {
-      assertFalse(message, pkg1 === pkg2)
+      assertFalse(pkg1 === pkg2, message)
 
-      assertTrue(message, PyPackageVersionComparator.compare(pkg1, pkg2) == 0)
-      assertTrue(message, PyPackageVersionComparator.STR_COMPARATOR.compare(pkg1.presentableText, pkg2.presentableText) == 0)
+      assertTrue(PyPackageVersionComparator.compare(pkg1, pkg2) == 0, message)
+      assertTrue(PyPackageVersionComparator.STR_COMPARATOR.compare(pkg1.presentableText, pkg2.presentableText) == 0, message)
 
-      assertTrue(message, PyPackageVersionComparator.compare(pkg2, pkg1) == 0)
-      assertTrue(message, PyPackageVersionComparator.STR_COMPARATOR.compare(pkg2.presentableText, pkg1.presentableText) == 0)
+      assertTrue(PyPackageVersionComparator.compare(pkg2, pkg1) == 0, message)
+      assertTrue(PyPackageVersionComparator.STR_COMPARATOR.compare(pkg2.presentableText, pkg1.presentableText) == 0, message)
     }
     else {
-      assertTrue(message, PyPackageVersionComparator.compare(pkg1, pkg2) < 0)
-      assertTrue(message, PyPackageVersionComparator.STR_COMPARATOR.compare(pkg1.presentableText, pkg2.presentableText) < 0)
+      assertTrue(PyPackageVersionComparator.compare(pkg1, pkg2) < 0, message)
+      assertTrue(PyPackageVersionComparator.STR_COMPARATOR.compare(pkg1.presentableText, pkg2.presentableText) < 0, message)
 
-      assertTrue(message, PyPackageVersionComparator.compare(pkg2, pkg1) > 0)
-      assertTrue(message, PyPackageVersionComparator.STR_COMPARATOR.compare(pkg2.presentableText, pkg1.presentableText) > 0)
+      assertTrue(PyPackageVersionComparator.compare(pkg2, pkg1) > 0, message)
+      assertTrue(PyPackageVersionComparator.STR_COMPARATOR.compare(pkg2.presentableText, pkg1.presentableText) > 0, message)
     }
   }
 }

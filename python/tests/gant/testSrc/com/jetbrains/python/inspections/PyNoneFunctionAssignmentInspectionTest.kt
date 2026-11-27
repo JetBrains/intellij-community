@@ -15,38 +15,57 @@
  */
 package com.jetbrains.python.inspections
 
+import com.intellij.idea.TestFor
+import com.intellij.testFramework.TestDataPath
+import com.intellij.testFramework.junit5.TestApplication
 import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
+import com.jetbrains.python.fixtures.pyInspectionFixture
+import com.jetbrains.python.fixtures.pyTestModuleFixture
+import com.jetbrains.python.fixtures.pyTestProjectFixture
+import org.junit.jupiter.api.Test
 
-import com.intellij.idea.TestFor
-import com.jetbrains.python.fixtures.PyInspectionTestCase
-
+@TestApplication
+@TestDataPath($$"$PROJECT_ROOT/community/python/testData/inspections/PyNoneFunctionAssignmentInspection")
 @Subsystems.Inspections
 @Layers.Functional
-class PyNoneFunctionAssignmentInspectionTest : PyInspectionTestCase() {
+class PyNoneFunctionAssignmentInspectionTest {
+  companion object {
+    private val projectFixture = pyTestProjectFixture()
+    private val moduleFixture = projectFixture.pyTestModuleFixture()
+  }
+
+  private val inspection by pyInspectionFixture(moduleFixture, PyNoneFunctionAssignmentInspection::class.java)
+
+  @Test
   fun testPass() {
-    doTest()
+    inspection.doTest()
   }
 
+  @Test
   fun testReturnNone() {
-    doTest()
+    inspection.doTest()
   }
 
+  @Test
   fun testNoReturn() {
-    doTest()
+    inspection.doTest()
   }
 
+  @Test
   fun testTrueNegative() {
-    doTest()
+    inspection.doTest()
   }
 
+  @Test
   fun testNoType() {
-    doTest()
+    inspection.doTest()
   }
 
   @TestFor(issues = ["PY-87677"])
+  @Test
   fun testTrailingCommentOutsideOfRange() {
-    doTestByText("""
+    inspection.doTestByText("""
       def f() -> None: ...
 
       <weak_warning descr="Function 'f' doesn't return anything">a = f()</weak_warning>  # comment
@@ -56,18 +75,21 @@ class PyNoneFunctionAssignmentInspectionTest : PyInspectionTestCase() {
   }
 
   // PY-10883
+  @Test
   fun testMethodWithInheritors() {
-    doTest()
+    inspection.doTest()
   }
 
   // PY-10883
+  @Test
   fun testDecoratedMethod() {
-    doTest()
+    inspection.doTest()
   }
 
   // PY-28729
+  @Test
   fun testGenericSubstitutedWithNone() {
-    doTestByText(
+    inspection.doTestByText(
       """
         test1 = max([])
         test2 = max([], default=None)
@@ -77,8 +99,9 @@ class PyNoneFunctionAssignmentInspectionTest : PyInspectionTestCase() {
   }
 
   // PY-30467
+  @Test
   fun testAssigningAbstractMethodResult() {
-    doTestByText(
+    inspection.doTestByText(
       """
                    from abc import ABC, abstractmethod
                    
@@ -96,8 +119,9 @@ class PyNoneFunctionAssignmentInspectionTest : PyInspectionTestCase() {
   }
 
   @TestFor(issues = ["PY-87768"])
+  @Test
   fun `test lambda expression`() {
-    doTestByText("""
+    inspection.doTestByText("""
              def f() -> None:
                  return None
              
@@ -106,8 +130,9 @@ class PyNoneFunctionAssignmentInspectionTest : PyInspectionTestCase() {
     )
   }
 
+  @Test
   fun `test lambda expression with used return value`() {
-    doTestByText("""
+    inspection.doTestByText("""
            def f() -> None:
                return None
        
@@ -117,8 +142,9 @@ class PyNoneFunctionAssignmentInspectionTest : PyInspectionTestCase() {
   }
 
   @TestFor(issues = ["PY-80351"])
+  @Test
   fun `test used in other contexts`() {
-    doTestByText("""
+    inspection.doTestByText("""
              def f() -> None:
                  return None
              
@@ -131,9 +157,5 @@ class PyNoneFunctionAssignmentInspectionTest : PyInspectionTestCase() {
              f()
              """.trimIndent()
     )
-  }
-
-  override fun getInspectionClass(): Class<out PyInspection?> {
-    return PyNoneFunctionAssignmentInspection::class.java
   }
 }

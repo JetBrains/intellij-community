@@ -1,144 +1,174 @@
 // Copyright 2000-2021 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.jetbrains.python.refactoring;
 
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
 import com.intellij.refactoring.util.CommonRefactoringUtil;
 import com.intellij.testFramework.TestDataPath;
-import com.jetbrains.python.psi.LanguageLevel;
-import com.jetbrains.python.psi.PyExpression;
-import com.jetbrains.python.refactoring.introduce.IntroduceHandler;
-import com.jetbrains.python.refactoring.introduce.constant.PyIntroduceConstantHandler;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import com.jetbrains.python.PythonTestUtil;
 import com.jetbrains.python.allure.Layers;
 import com.jetbrains.python.allure.Subsystems;
+import com.jetbrains.python.fixtures.PyIntroduceTestFixture;
+import com.jetbrains.python.psi.LanguageLevel;
+import com.jetbrains.python.psi.PyExpression;
+import com.jetbrains.python.refactoring.introduce.constant.PyIntroduceConstantHandler;
+import org.junit.jupiter.api.Test;
 
+import static com.jetbrains.python.fixtures.PyIntroduceTestFixtures.pyIntroduceFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
-@TestDataPath("$CONTENT_ROOT/../testData/refactoring/introduceConstant/")
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/refactoring/introduceConstant")
 @Subsystems.Refactoring
 @Layers.Functional
-public class PyIntroduceConstantTest extends PyIntroduceTestCase {
+public class PyIntroduceConstantTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyIntroduceTestFixture> introduce =
+    pyIntroduceFixture(moduleFixture, () -> new PyIntroduceConstantHandler(), PythonTestUtil.getTestDataPath() + "/refactoring/introduceConstant");
+
+  @Test
   public void testPy1840() {
-    doTest();
+    introduce.get().doTest();
   }
 
+  @Test
   public void testPy1840EntireLine() {
-    runWithLanguageLevel(LanguageLevel.PYTHON34, this::doTest);
+    introduce.get().runWithLanguageLevel(LanguageLevel.PYTHON34, () -> introduce.get().doTest());
   }
 
+  @Test
   public void testInsertAfterImport() {  // PY-2149
-    doTest();
+    introduce.get().doTest();
   }
 
+  @Test
   public void testInsertAfterDocstring() { // PY-3657
-    doTest();
+    introduce.get().doTest();
   }
 
+  @Test
   public void testSuggestUniqueNames() {  // PY-4409
-    doTestSuggestions(PyExpression.class, "L1");
+    introduce.get().doTestSuggestions(PyExpression.class, "L1");
   }
 
+  @Test
   public void testSuggestUniqueNamesGlobalScope() {  // PY-4409
-    doTestSuggestions(PyExpression.class, "S1");
+    introduce.get().doTestSuggestions(PyExpression.class, "S1");
   }
 
+  @Test
   public void testPy4414() {
-    doTestInplace(null);
+    introduce.get().doTestInplace(null);
   }
 
   // PY-13484
+  @Test
   public void testFromParameterDefaultValue() {
-    doTest();
+    introduce.get().doTest();
   }
 
   // PY-23500
+  @Test
   public void testInsertAfterGlobalVariableOnWhichDepends() {
-    doTest();
+    introduce.get().doTest();
   }
 
   // PY-23500
+  @Test
   public void testInsertAfterAllGlobalVariablesOnWhichDepends() {
-    doTest();
+    introduce.get().doTest();
   }
 
   // PY-23500
+  @Test
   public void testInsertAfterWithStatementOnWhichDependsRefactoringError() {
     doTestThrowsRefactoringErrorHintException();
   }
 
   // PY-23500
+  @Test
   public void testInsertAfterLocalVariableOnWhichDependsRefactoringError() {
     doTestThrowsRefactoringErrorHintException();
   }
 
   // PY-23500
+  @Test
   public void testInsertAfterFunctionParameterOnWhichDependsRefactoringError() {
     doTestThrowsRefactoringErrorHintException();
   }
 
   // PY-23500
+  @Test
   public void testInsertAfterForIteratorOnWhichDependsRefactoringError() {
     doTestThrowsRefactoringErrorHintException();
   }
 
   // PY-23500
+  @Test
   public void testInsertAfterLocalVariableInForLoopOnWhichDependsRefactoringError() {
     doTestThrowsRefactoringErrorHintException();
   }
 
   // PY-23500
+  @Test
   public void testInsertAfterIfElse() {
-    doTest();
+    introduce.get().doTest();
   }
 
   // PY-23500
+  @Test
   public void testFromImportTopLevel() {
-    doTest();
+    introduce.get().doTest();
   }
 
   // PY-23500
+  @Test
   public void testFromImportInFunctionRefactoringError() {
     doTestThrowsRefactoringErrorHintException();
   }
 
   // PY-23500
+  @Test
   public void testExpressionWithFunctionCall() {
-    doTest();
+    introduce.get().doTest();
   }
 
   // PY-23500
+  @Test
   public void testExpressionWithParameterRefactoringError() {
     doTestThrowsRefactoringErrorHintException();
   }
 
   // PY-23500
+  @Test
   public void testSubexpressionWithParameterRefactoringError() {
     doTestThrowsRefactoringErrorHintException();
   }
 
   // PY-23500
+  @Test
   public void testSubexpressionWithGlobal() {
-    doTest();
+    introduce.get().doTest();
   }
 
   // PY-23500
+  @Test
   public void testSubexpressionNotFullWordRefactoringError() {
     doTestThrowsRefactoringErrorHintException();
   }
 
   // PY-33843
+  @Test
   public void testStringLiteralArgumentInComprehension() {
-    doTest();
+    introduce.get().doTest();
   }
 
   private void doTestThrowsRefactoringErrorHintException() {
-    assertThrows(CommonRefactoringUtil.RefactoringErrorHintException.class, () -> doTest());
-  }
-
-  @Override
-  protected String getTestDataPath() {
-    return super.getTestDataPath() + "/refactoring/introduceConstant";
-  }
-
-  @Override
-  protected IntroduceHandler createHandler() {
-    return new PyIntroduceConstantHandler();
+    assertThrows(CommonRefactoringUtil.RefactoringErrorHintException.class, () -> introduce.get().doTest());
   }
 }

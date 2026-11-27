@@ -1,286 +1,342 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.inspections;
 
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.jetbrains.python.allure.Layers;
 import com.jetbrains.python.allure.Subsystems;
-
-import com.intellij.testFramework.LightProjectDescriptor;
-import com.jetbrains.python.fixtures.PyInspectionTestCase;
+import com.jetbrains.python.fixtures.PyInspectionTestFixture;
 import com.jetbrains.python.psi.LanguageLevel;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.Test;
+
+import static com.jetbrains.python.fixtures.PyInspectionTestFixtures.pyInspectionFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
 
 /**
  * legacy suite. use `PyCodeInsightTestCase` suites instead
  */
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/inspections/PyArgumentListInspection")
 @Subsystems.Inspections
 @Layers.Functional
-public class Py2ArgumentListInspectionTest extends PyInspectionTestCase {
+public class Py2ArgumentListInspectionTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture, LanguageLevel.PYTHON27);
+  private final TestFixture<PyInspectionTestFixture> inspection = pyInspectionFixture(moduleFixture, PyArgumentListInspection.class);
 
-  @Override
-  protected @Nullable LightProjectDescriptor getProjectDescriptor() {
-    return ourPy2Descriptor;
-  }
-
+  @Test
   public void testBadarglist() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-73886
+  @Test
   public void testBadarglistMultiFile() {
-    doMultiFileTest();
+    inspection.get().doMultiFileTest();
   }
   
+  @Test
   public void testKwargsMapToNothing() {
-    doTest();
+    inspection.get().doTest();
   }
   
+  @Test
   public void testDecorators() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testDecoratorsPy3K() {
-    runWithLanguageLevel(LanguageLevel.PYTHON34, this::doTest);
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON34, () -> inspection.get().doTest());
   }
 
   // PY-19130
+  @Test
   public void testClassDecoratedThroughDecorator() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-19130
+  @Test
   public void testClassDecoratedThroughCall() {
-    doTest();
+    inspection.get().doTest();
   }
   
+  @Test
   public void testTupleVsLiteralList() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-312
+  @Test
   public void testInheritedInit() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-428
+  @Test
   public void testBadDecorator() {
-    doTest();
+    inspection.get().doTest();
   }
   
+  @Test
   public void testImplicitResolveResult() {
-    doTest();
+    inspection.get().doTest();
   }
   
+  @Test
   public void testCallingClassDefinition() {
-    doTest();
+    inspection.get().doTest();
   }
   
+  @Test
   public void testPy1133() {
-    doTest();
+    inspection.get().doTest();
   }
   
+  @Test
   public void testPy2005() {
-    doTest();
+    inspection.get().doTest();
   }
   
+  @Test
   public void testPy1268() {
-    runWithLanguageLevel(LanguageLevel.PYTHON34, this::doTest);
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON34, () -> inspection.get().doTest());
   }
   
+  @Test
   public void testInstanceMethodAsLambda() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testClassMethodMultipleDecorators() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-19412
+  @Test
   public void testReassignedViaClassMethod() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-2294
+  @Test
   public void testTuples() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-2460
+  @Test
   public void testNestedClass() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-2622
+  @Test
   public void testReassignedMethod() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testConstructorQualifiedByModule() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-3623
+  @Test
   public void testFunctionStoredInInstance() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-4419
+  @Test
   public void testUnresolvedSuperclass() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-4897
+  @Test
   public void testMultipleInheritedConstructors() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testArgs() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-9080
+  @Test
   public void testMultipleInheritedConstructorsMRO() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-9978
+  @Test
   public void testXRange() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-9978
+  @Test
   public void testSlice() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testPy3k() {
-    runWithLanguageLevel(LanguageLevel.PYTHON34, this::doTest);
-  }
-
-  @NotNull
-  @Override
-  protected Class<? extends PyInspection> getInspectionClass() {
-    return PyArgumentListInspection.class;
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON34, () -> inspection.get().doTest());
   }
 
   // PY-9664
+  @Test
   public void testFloatConstructor() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-10601
+  @Test
   public void testDecoratedChangedParameters() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-9605
+  @Test
   public void testPropertyReturnsCallable() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-11162
+  @Test
   public void testUnicodeConstructor() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-11169
+  @Test
   public void testDictFromKeys() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-9934
+  @Test
   public void testParameterWithDefaultAfterKeywordContainer() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-10351
+  @Test
   public void testParameterWithDefaultAfterKeywordContainer2() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-18275
+  @Test
   public void testStrFormat() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-21083
+  @Test
   public void testFloatFromhex() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testMultiResolveWhenOneResultIsDecoratedFunction() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testMultiResolveWhenOneResultIsDunderInitInDecoratedClass() {
     // Implement after fixing PY-20057
   }
 
+  @Test
   public void testMultiResolveWhenOneResultDoesNotHaveUnmappedArguments() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testMultiResolveWhenOneResultDoesNotHaveUnmappedParameters() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testMultiResolveWhenAllResultsHaveUnmappedArguments() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testMultiResolveWhenAllResultsHaveUnmappedParameters() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testUnfilledSentinelInBuiltinIter() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testUnfilledDefaultInBuiltinNext() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testUnfilledIter4InBuiltinZip() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testUnfilledIter2InBuiltinMap() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-22507
+  @Test
   public void testTimetupleOnAssertedDate() {
-    doMultiFileTest("b.py");
+    inspection.get().doMultiFileTest("b.py");
   }
 
   // PY-23069
+  @Test
   public void testDunderNewCallInDictInheritor() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-22767
+  @Test
   public void testBuiltinZip() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-19293, PY-22102
+  @Test
   public void testInitializingTypingNamedTuple() {
-    runWithLanguageLevel(LanguageLevel.PYTHON36, this::doTest);
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON36, () -> inspection.get().doTest());
   }
 
   // PY-24099
+  @Test
   public void testInitializingTypingNamedTupleWithDefaultValues() {
-    runWithLanguageLevel(LanguageLevel.PYTHON36, this::doTest);
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON36, () -> inspection.get().doTest());
   }
 
   // PY-4344, PY-8422, PY-22269, PY-22740
+  @Test
   public void testInitializingCollectionsNamedTuple() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-26007
+  @Test
   public void testInitializingCollectionsNamedTupleInheritor() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from collections import namedtuple
 
                    nt = namedtuple("nt", "f1 f2")
@@ -294,133 +350,159 @@ public class Py2ArgumentListInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-22971
+  @Test
   public void testOverloadsAndImplementationInClass() {
-    runWithLanguageLevel(LanguageLevel.PYTHON35, this::doTest);
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON35, () -> inspection.get().doTest());
   }
 
   // PY-22971
+  @Test
   public void testTopLevelOverloadsAndImplementation() {
-    runWithLanguageLevel(LanguageLevel.PYTHON35, this::doTest);
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON35, () -> inspection.get().doTest());
   }
 
   // PY-22971
+  @Test
   public void testOverloadsAndImplementationInImportedClass() {
-    runWithLanguageLevel(LanguageLevel.PYTHON35, () -> doMultiFileTest("b.py"));
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON35, () -> inspection.get().doMultiFileTest("b.py"));
   }
 
   // PY-22971
+  @Test
   public void testOverloadsAndImplementationInImportedModule() {
-    runWithLanguageLevel(LanguageLevel.PYTHON35, () -> doMultiFileTest("b.py"));
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON35, () -> inspection.get().doMultiFileTest("b.py"));
   }
 
+  @Test
   public void testTypingCallableCall() {
-    runWithLanguageLevel(LanguageLevel.PYTHON35, this::doTest);
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON35, () -> inspection.get().doTest());
   }
 
   // PY-24286
+  @Test
   public void testBuiltinLong() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-24930
+  @Test
   public void testCallOperator() {
-    runWithLanguageLevel(LanguageLevel.PYTHON35, this::doTest);
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON35, () -> inspection.get().doTest());
   }
 
   // PY-16968
+  @Test
   public void testKwargsAgainstKeywordOnly() {
-    runWithLanguageLevel(LanguageLevel.PYTHON36, this::doTest);
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON36, () -> inspection.get().doTest());
   }
 
   // PY-26023
+  @Test
   public void testAbstractMethod() {
-    runWithLanguageLevel(LanguageLevel.PYTHON34, this::doTest);
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON34, () -> inspection.get().doTest());
   }
 
   // PY-27148
+  @Test
   public void testCollectionsNamedTupleReplace() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-27148
+  @Test
   public void testTypingNamedTupleReplace() {
-    runWithLanguageLevel(LanguageLevel.PYTHON36, this::doTest);
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON36, () -> inspection.get().doTest());
   }
 
+  @Test
   public void testInitializingImportedTypingNamedTupleInheritor() {
-    runWithLanguageLevel(LanguageLevel.PYTHON37, this::doMultiFileTest);
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON37, () -> inspection.get().doMultiFileTest());
   }
 
   // PY-29929
+  @Test
   public void testInitializingImportedDataclass() {
-    runWithLanguageLevel(LanguageLevel.PYTHON37, this::doMultiFileTest);
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON37, () -> inspection.get().doMultiFileTest());
   }
 
   // PY-25497
+  @Test
   public void testObjectMethodInPossiblyInheritanceChain() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-28127
+  @Test
   public void testInitializingTypeVar() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-30182
+  @Test
   public void testAnotherMethodIsWrappedIntoStatic() {
-    doMultiFileTest();
+    inspection.get().doMultiFileTest();
   }
 
   // PY-35512
+  @Test
   public void testPositionalOnlyParameters() {
-    runWithLanguageLevel(LanguageLevel.PYTHON38, this::doTest);
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON38, () -> inspection.get().doTest());
   }
 
   // PY-36008
+  @Test
   public void testTypedDict() {
-    runWithLanguageLevel(LanguageLevel.PYTHON38, this::doTest);
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON38, () -> inspection.get().doTest());
   }
 
   // PY-36008
+  @Test
   public void testTypedDictKeywordArguments() {
-    runWithLanguageLevel(LanguageLevel.PYTHON38, this::doTest);
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON38, () -> inspection.get().doTest());
   }
 
   // PY-36008
+  @Test
   public void testTypedDictMethods() {
-    runWithLanguageLevel(LanguageLevel.PYTHON38, this::doTest);
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON38, () -> inspection.get().doTest());
   }
 
   // PY-36008
+  @Test
   public void testTypedDictWithTotal() {
-    runWithLanguageLevel(LanguageLevel.PYTHON38, this::doTest);
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON38, () -> inspection.get().doTest());
   }
 
   // PY-36008
+  @Test
   public void testTypedDictWithInheritance() {
-    runWithLanguageLevel(LanguageLevel.PYTHON38, this::doTest);
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON38, () -> inspection.get().doTest());
   }
 
   // PY-36008
+  @Test
   public void testTypedDictAlternativeSyntaxDefinition() {
-    runWithLanguageLevel(LanguageLevel.PYTHON38, this::doTest);
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON38, () -> inspection.get().doTest());
   }
 
   // PY-36008
+  @Test
   public void testTypedDictAlternativeSyntaxUsage() {
-    runWithLanguageLevel(LanguageLevel.PYTHON38, this::doTest);
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON38, () -> inspection.get().doTest());
   }
 
   // PY-39404
+  @Test
   public void testImportedTypedDict() {
-    runWithLanguageLevel(LanguageLevel.PYTHON38, this::doMultiFileTest);
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON38, () -> inspection.get().doMultiFileTest());
   }
 
   // PY-17877
+  @Test
   public void testMetaclassHavingDunderCall() {
-    runWithLanguageLevel(
+    inspection.get().runWithLanguageLevel(
       LanguageLevel.getLatest(),
-      () -> doTestByText("""
+      () -> inspection.get().doTestByText("""
                            class MetaFoo(type):
                              def __call__(cls, p3, p4):
                                # type: (...) -> object
@@ -440,10 +522,11 @@ public class Py2ArgumentListInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-17877, PY-41380
+  @Test
   public void testNotMetaclassHavingSelfArgsKwargsDunderCall() {
-    runWithLanguageLevel(
+    inspection.get().runWithLanguageLevel(
       LanguageLevel.getLatest(),
-      () -> doTestByText("""
+      () -> inspection.get().doTestByText("""
                            class MetaFoo(type):
                              def __call__(cls, *args, **kwargs):
                                print(f'MetaFoo.__call__: {cls}, {args}, {kwargs}')
@@ -462,33 +545,39 @@ public class Py2ArgumentListInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-43915
+  @Test
   public void testWeakUnionClassMethodParameters() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-49946
+  @Test
   public void testInitializingDataclassKwOnlyOnClass() {
-    runWithLanguageLevel(LanguageLevel.PYTHON310, this::doTest);
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON310, () -> inspection.get().doTest());
   }
 
   // PY-49946
+  @Test
   public void testInitializingDataclassKwOnlyOnField() {
-    runWithLanguageLevel(LanguageLevel.PYTHON310, this::doTest);
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON310, () -> inspection.get().doTest());
   }
 
   // PY-78250
+  @Test
   public void testInitializingGenericDataclassWithDefaultType() {
-    runWithLanguageLevel(LanguageLevel.PYTHON313, this::doTest);
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON313, () -> inspection.get().doTest());
   }
 
   // PY-78250
+  @Test
   public void testInitializingGenericDataclassWithDefaultTypeNoArgument() {
-    runWithLanguageLevel(LanguageLevel.PYTHON313, this::doTest);
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON313, () -> inspection.get().doTest());
   }
 
   // PY-85421
+  @Test
   public void testTypedDictExtraItemsInArgumentList() {
-    runWithLanguageLevel(LanguageLevel.PYTHON313, () -> doTestByText(
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON313, () -> inspection.get().doTestByText(
       """
       from typing_extensions import TypedDict
       
@@ -507,8 +596,9 @@ public class Py2ArgumentListInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-85421
+  @Test
   public void testClosedTypedDictRejectsExtraKeywordArguments() {
-    runWithLanguageLevel(LanguageLevel.PYTHON313, () -> doTestByText(
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON313, () -> inspection.get().doTestByText(
       """
       from typing_extensions import TypedDict
       from typing import Never
@@ -529,7 +619,8 @@ public class Py2ArgumentListInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-73102
+  @Test
   public void testDeprecatedCall() {
-    doMultiFileTest("client.py");
+    inspection.get().doMultiFileTest("client.py");
   }
 }

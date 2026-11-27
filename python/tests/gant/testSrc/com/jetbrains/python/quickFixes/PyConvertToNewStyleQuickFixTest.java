@@ -15,31 +15,40 @@
  */
 package com.jetbrains.python.quickFixes;
 
-import com.intellij.testFramework.LightProjectDescriptor;
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
 import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.jetbrains.python.PyPsiBundle;
-import com.jetbrains.python.PyQuickFixTestCase;
+import com.jetbrains.python.PyQuickFixTestFixture;
 import com.jetbrains.python.allure.Layers;
 import com.jetbrains.python.allure.Subsystems;
 import com.jetbrains.python.inspections.PyOldStyleClassesInspection;
-import org.jetbrains.annotations.Nullable;
+import com.jetbrains.python.psi.LanguageLevel;
+import org.junit.jupiter.api.Test;
 
-@TestDataPath("$CONTENT_ROOT/../testData/quickFixes/PyConvertToNewStyleQuickFixTest/")
+import static com.jetbrains.python.PyQuickFixTestFixtures.pyQuickFixFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
+
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/quickFixes/PyConvertToNewStyleQuickFixTest")
 @Subsystems.QuickFixes
 @Layers.Functional
-public class PyConvertToNewStyleQuickFixTest extends PyQuickFixTestCase {
+public class PyConvertToNewStyleQuickFixTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture, LanguageLevel.PYTHON27);
+  private final TestFixture<PyQuickFixTestFixture> quickFix = pyQuickFixFixture(moduleFixture);
 
-  @Override
-  protected @Nullable LightProjectDescriptor getProjectDescriptor() {
-    return ourPy2Descriptor;
-  }
-
+  @Test
   public void testEmptySuperClassList() {
-    doQuickFixTest(PyOldStyleClassesInspection.class, PyPsiBundle.message("QFIX.convert.to.new.style"));
+    quickFix.get().doQuickFixTest(PyOldStyleClassesInspection.class, PyPsiBundle.message("QFIX.convert.to.new.style"));
   }
 
+  @Test
   public void testSlots() {
-    doQuickFixTest(PyOldStyleClassesInspection.class, PyPsiBundle.message("QFIX.convert.to.new.style"));
+    quickFix.get().doQuickFixTest(PyOldStyleClassesInspection.class, PyPsiBundle.message("QFIX.convert.to.new.style"));
   }
 
 }

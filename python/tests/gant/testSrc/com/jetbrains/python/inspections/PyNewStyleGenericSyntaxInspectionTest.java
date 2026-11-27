@@ -1,18 +1,33 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.inspections;
 
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.jetbrains.python.allure.Layers;
 import com.jetbrains.python.allure.Subsystems;
+import com.jetbrains.python.fixtures.PyInspectionTestFixture;
+import org.junit.jupiter.api.Test;
 
-import com.jetbrains.python.fixtures.PyInspectionTestCase;
-import org.jetbrains.annotations.NotNull;
+import static com.jetbrains.python.fixtures.PyInspectionTestFixtures.pyInspectionFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
 
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/inspections/PyNewStyleGenericSyntaxInspection")
 @Subsystems.Inspections
 @Layers.Functional
-public class PyNewStyleGenericSyntaxInspectionTest extends PyInspectionTestCase {
+public class PyNewStyleGenericSyntaxInspectionTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyInspectionTestFixture> inspection =
+    pyInspectionFixture(moduleFixture, PyNewStyleGenericSyntaxInspection.class);
 
+  @Test
   public void testGenericTypeReportedInTypeVarBound() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    class ClassA[V]:
                        class ClassB[T: dict[str, <error descr="Generic types are not allowed inside constraints and bounds of type parameters">V</error>]]: ...
                    
@@ -21,8 +36,9 @@ public class PyNewStyleGenericSyntaxInspectionTest extends PyInspectionTestCase 
                    """);
   }
 
+  @Test
   public void testOldStyleTypeVarReportedInSuperClass() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing import TypeVar
                    K = TypeVar("K")
                    
@@ -30,28 +46,32 @@ public class PyNewStyleGenericSyntaxInspectionTest extends PyInspectionTestCase 
                    """);
   }
 
+  @Test
   public void testExtendingGenericReportedInClassWithTypeParameterList() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing import TypeVar, Generic
                    class ClassA[T](<warning descr="Classes with an explicit type parameter list should not extend 'Generic'">Generic[T]</warning>): ...\s
                    """);
   }
 
+  @Test
   public void testParameterizingExtendedProtocolReportedInClassWithTypeParameterList() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing import Protocol
                    class ClassA[T](Protocol[<warning descr="Extending 'Protocol' does not need parameterization in classes with a type parameter list">T</warning>]): ...
                    """);
   }
 
+  @Test
   public void testStringLiteralNotReportedInTypeParameterBound() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    class ClassB[T: "ForwardReference"]: ...  # OK
                    """);
   }
 
+  @Test
   public void testOldStyleTypeVarReportedInTypeAliasStatement() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing import Annotated, TypeVar
                    T = TypeVar('T')
                    
@@ -63,8 +83,9 @@ public class PyNewStyleGenericSyntaxInspectionTest extends PyInspectionTestCase 
                    """);
   }
 
+  @Test
   public void testOldStyleTypeVarReportedInTypeAliasStatementWithTypeParameterList() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing import TypeVar
                    T = TypeVar('T')
                    
@@ -72,9 +93,9 @@ public class PyNewStyleGenericSyntaxInspectionTest extends PyInspectionTestCase 
                    """);
   }
 
-
+  @Test
   public void testOldStyleTypeVarReportedInParameterListOfFunctionWithTypeParameterList() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing import TypeVar
                    K = TypeVar("K")
                    
@@ -84,8 +105,9 @@ public class PyNewStyleGenericSyntaxInspectionTest extends PyInspectionTestCase 
                    """);
   }
 
+  @Test
   public void testMixingOldStyleAndNewStyleTypeParametersIsOkInFunctionWithoutTypeParameterList() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing import TypeVar
                    K = TypeVar("K")
                    
@@ -94,39 +116,45 @@ public class PyNewStyleGenericSyntaxInspectionTest extends PyInspectionTestCase 
                    """);
   }
 
+  @Test
   public void testAssignmentExpressionReportedInsideClassDeclarationWithTypeParameterList() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    class ClassA[T]((<error descr="Assignment expressions are not allowed inside declarations of classes, functions and type aliases having type parameter list">x := Sequence[T]</error>)): ...
                    """);
   }
 
+  @Test
   public void testAssignmentExpressionReportedInsideFunctionDeclarationWithTypeParameterList() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    def func1[T](val: (<error descr="Assignment expressions are not allowed inside declarations of classes, functions and type aliases having type parameter list">x := int</error>)): ...
                    """);
   }
 
+  @Test
   public void testAssignmentExpressionReportedInsideFunctionReturnTypeAnnotationWithTypeParameterList() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    def func1[T](val: (<error descr="Assignment expressions are not allowed inside declarations of classes, functions and type aliases having type parameter list">x := int</error>)): ...
                    """);
   }
 
+  @Test
   public void testAssignmentExpressionReportedInsideNewStyleTypeAliasDeclaration() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    type Alias1[T] = (<error descr="Assignment expressions are not allowed inside declarations of classes, functions and type aliases having type parameter list">x := list[T]</error>)
                    """);
   }
 
+  @Test
   public void testAssignmentExpressionNotReportedInFunctionParamDefaultValue() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    def f[T](x: int = (foo := 42)): ...
                    """);
   }
 
   // PY-71002
+  @Test
   public void testNonDefaultTypeVarsFollowingOnesWithDefaults() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    type Alias[DefaultT = int, <error descr="Non-default TypeVars cannot follow ones with defaults">T</error>] = tuple[DefaultT, T]
                    def generic_func[DefaultT = int, <error descr="Non-default TypeVars cannot follow ones with defaults">T</error>](x: DefaultT, y: T) -> None: ...
                    class GenericClass[DefaultT = int, <error descr="Non-default TypeVars cannot follow ones with defaults">T</error>]: ...
@@ -137,8 +165,9 @@ public class PyNewStyleGenericSyntaxInspectionTest extends PyInspectionTestCase 
   }
 
   // PY-75759
+  @Test
   public void testTypeVarCannotFollowTypeVarTuple() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    class ClassA[*Ts, <error descr="TypeVar with a default value cannot follow TypeVarTuple">T = int</error>]: ...
                    class ClassB[*Ts = *tuple[int], <error descr="TypeVar with a default value cannot follow TypeVarTuple">T = int</error>]: ...
                    class ClassC[*Ts, **P = [float, bool]]: ...
@@ -147,8 +176,9 @@ public class PyNewStyleGenericSyntaxInspectionTest extends PyInspectionTestCase 
   }
 
   // PY-75759
+  @Test
   public void testTypeVarDefaultsOutOfScopeReported() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing import Callable, Concatenate
                    
                    class A[K]:
@@ -169,8 +199,9 @@ public class PyNewStyleGenericSyntaxInspectionTest extends PyInspectionTestCase 
   }
 
   // PY-75759
+  @Test
   public void testTypeVarDefaultsOutOfScopeReportedForReferencesToOldStyleTypeVars() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing import TypeVar, Generic
                    
                    T1 = TypeVar('T1')
@@ -182,8 +213,9 @@ public class PyNewStyleGenericSyntaxInspectionTest extends PyInspectionTestCase 
   }
 
   // PY-75759
+  @Test
   public void testTypeVarDefaultOutOfScopeReportedForParamSpecs() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing import TypeVar, ParamSpec
                    T1 = TypeVar("T1")
                    P1 = ParamSpec("P1")
@@ -192,10 +224,5 @@ public class PyNewStyleGenericSyntaxInspectionTest extends PyInspectionTestCase 
                    class Clazz2[**P = <warning descr="Type variable 'P1' is out of scope">P1</warning>]: ...
                    class Clazz3[**P = [int, list[<warning descr="Type variable 'T1' is out of scope">T1</warning>]]]: ...
                    """);
-  }
-
-  @Override
-  protected @NotNull Class<? extends PyInspection> getInspectionClass() {
-    return PyNewStyleGenericSyntaxInspection.class;
   }
 }

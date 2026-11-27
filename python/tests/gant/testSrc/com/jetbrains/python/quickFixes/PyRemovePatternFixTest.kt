@@ -2,25 +2,40 @@
 package com.jetbrains.python.quickFixes
 
 import com.intellij.testFramework.TestDataPath
+import com.intellij.testFramework.junit5.TestApplication
 import com.jetbrains.python.PyPsiBundle
-import com.jetbrains.python.PyQuickFixTestCase
 import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
+import com.jetbrains.python.fixtures.pyTestModuleFixture
+import com.jetbrains.python.fixtures.pyTestProjectFixture
 import com.jetbrains.python.inspections.PyPatternInspection
+import com.jetbrains.python.pyQuickFixFixture
+import org.junit.jupiter.api.Test
 
-@TestDataPath($$"$CONTENT_ROOT/../testData/quickFixes/PyRemovePatternFixTest")
+@TestApplication
+@TestDataPath($$"$PROJECT_ROOT/community/python/testData/quickFixes/PyRemovePatternFixTest")
 @Subsystems.QuickFixes
 @Layers.Functional
-class PyRemovePatternFixTest : PyQuickFixTestCase() {
+class PyRemovePatternFixTest {
+  companion object {
+    private val projectFixture = pyTestProjectFixture()
+    private val moduleFixture = projectFixture.pyTestModuleFixture()
+  }
+
+  private val quickFix by pyQuickFixFixture(moduleFixture)
+
+  @Test
   fun testRemoveLastExtraPositional() {
-    doQuickFixTest(PyPatternInspection::class.java, PyPsiBundle.message("QFIX.remove.pattern"))
+    quickFix.doQuickFixTest(PyPatternInspection::class.java, PyPsiBundle.message("QFIX.remove.pattern"))
   }
 
+  @Test
   fun testRemoveConflictingKeyword() {
-    doQuickFixTest(PyPatternInspection::class.java, PyPsiBundle.message("QFIX.remove.pattern"))
+    quickFix.doQuickFixTest(PyPatternInspection::class.java, PyPsiBundle.message("QFIX.remove.pattern"))
   }
 
+  @Test
   fun testRemoveSingleExtraPositional() {
-    doQuickFixTest(PyPatternInspection::class.java, PyPsiBundle.message("QFIX.remove.pattern"))
+    quickFix.doQuickFixTest(PyPatternInspection::class.java, PyPsiBundle.message("QFIX.remove.pattern"))
   }
 }

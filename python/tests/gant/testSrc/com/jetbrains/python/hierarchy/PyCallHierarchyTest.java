@@ -15,31 +15,49 @@
  */
 package com.jetbrains.python.hierarchy;
 
-import com.jetbrains.python.allure.Subsystems;
-import com.jetbrains.python.allure.Layers;
-import com.jetbrains.python.allure.Components;
-
 import com.intellij.codeInsight.TargetElementUtil;
 import com.intellij.ide.hierarchy.HierarchyBrowserBaseEx;
+import com.intellij.openapi.application.ReadAction;
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
 import com.intellij.psi.PsiElement;
+import com.intellij.testFramework.PlatformTestUtil;
+import com.intellij.testFramework.TestDataPath;
 import com.intellij.testFramework.codeInsight.hierarchy.HierarchyViewTestFixture;
-import com.jetbrains.python.fixtures.PyTestCase;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import com.jetbrains.python.allure.Components;
+import com.jetbrains.python.allure.Layers;
+import com.jetbrains.python.allure.Subsystems;
+import com.jetbrains.python.fixtures.PyTestFixture;
 import com.jetbrains.python.hierarchy.call.PyCalleeFunctionTreeStructure;
 import com.jetbrains.python.hierarchy.call.PyCallerFunctionTreeStructure;
 import com.jetbrains.python.psi.PyFunction;
+import org.junit.jupiter.api.Test;
+
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
 
 /**
  * @author novokrest
  */
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData")
 @Subsystems.CodeInsight
 @Components.CallHierarchy
 @Layers.Functional
-public class PyCallHierarchyTest extends PyTestCase {
+public class PyCallHierarchyTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyTestFixture> py = pyTestFixture(moduleFixture);
+
   private static final String CALLER_VERIFICATION_SUFFIX = "_caller_verification.xml";
   private static final String CALLEE_VERIFICATION_SUFFIX = "_callee_verification.xml";
 
   private String getBasePath() {
-    return "hierarchy/call/Static/" + getTestName(false);
+    return "hierarchy/call/Static/" + py.get().getTestName(false);
   }
 
   private void configureByFiles(String ... fileNames) {
@@ -49,11 +67,11 @@ public class PyCallHierarchyTest extends PyTestCase {
       filePaths[i] = getBasePath() + "/" + fileName;
       i++;
     }
-    myFixture.configureByFiles(filePaths);
+    py.get().getFixture().configureByFiles(filePaths);
   }
 
   private String getVerificationFilePath(final String suffix) {
-    return getTestDataPath() + "/" + getBasePath() + "/" + getTestName(false) + suffix;
+    return py.get().getTestDataPath() + "/" + getBasePath() + "/" + py.get().getTestName(false) + suffix;
   }
 
   private String getVerificationCallerFilePath() {
@@ -65,20 +83,21 @@ public class PyCallHierarchyTest extends PyTestCase {
   }
 
   private void checkHierarchyTreeStructure(PyFunction function) {
-    final PyCallerFunctionTreeStructure callerStructure = new PyCallerFunctionTreeStructure(myFixture.getProject(), function,
-                                                                                            HierarchyBrowserBaseEx.SCOPE_PROJECT);
-    assertSameLinesWithFile(getVerificationCallerFilePath(), HierarchyViewTestFixture.dump(callerStructure, null, null,0));
-    final PyCalleeFunctionTreeStructure calleeStructure = new PyCalleeFunctionTreeStructure(myFixture.getProject(), function,
-                                                                                            HierarchyBrowserBaseEx.SCOPE_PROJECT);
-    assertSameLinesWithFile(getVerificationCalleeFilePath(), HierarchyViewTestFixture.dump(calleeStructure, null, null,0));
+    CodeInsightTestFixture myFixture = py.get().getFixture();
+    final PyCallerFunctionTreeStructure callerStructure = ReadAction.computeBlocking(() -> new PyCallerFunctionTreeStructure(myFixture.getProject(), function,
+                                                                                            HierarchyBrowserBaseEx.SCOPE_PROJECT));
+    ReadAction.runBlocking(() -> PlatformTestUtil.assertSameLinesWithFile(getVerificationCallerFilePath(), HierarchyViewTestFixture.dump(callerStructure, null, null,0)));
+    final PyCalleeFunctionTreeStructure calleeStructure = ReadAction.computeBlocking(() -> new PyCalleeFunctionTreeStructure(myFixture.getProject(), function,
+                                                                                            HierarchyBrowserBaseEx.SCOPE_PROJECT));
+    ReadAction.runBlocking(() -> PlatformTestUtil.assertSameLinesWithFile(getVerificationCalleeFilePath(), HierarchyViewTestFixture.dump(calleeStructure, null, null,0)));
   }
 
   private void doTestCallHierarchy(String ... fileNames) {
     configureByFiles(fileNames);
 
-    final PsiElement targetElement = TargetElementUtil
-      .findTargetElement(myFixture.getEditor(),
-                         TargetElementUtil.ELEMENT_NAME_ACCEPTED | TargetElementUtil.REFERENCED_ELEMENT_ACCEPTED);
+    final PsiElement targetElement = ReadAction.computeBlocking(() -> TargetElementUtil
+      .findTargetElement(py.get().getFixture().getEditor(),
+                         TargetElementUtil.ELEMENT_NAME_ACCEPTED | TargetElementUtil.REFERENCED_ELEMENT_ACCEPTED));
     assert targetElement != null : "Cannot find referenced element";
     assert targetElement instanceof PyFunction : "Referenced element is not PyFunction";
 
@@ -86,57 +105,70 @@ public class PyCallHierarchyTest extends PyTestCase {
     checkHierarchyTreeStructure(function);
   }
 
+  @Test
   public void testSimple() {
     doTestCallHierarchy("main.py");
   }
 
+  @Test
   public void testArgumentList() {
     doTestCallHierarchy("main.py", "file_1.py");
   }
 
+  @Test
   public void testDefaultValue() {
     doTestCallHierarchy("main.py");
   }
 
+  @Test
   public void testLambda() {
     doTestCallHierarchy("main.py", "file_1.py");
   }
 
+  @Test
   public void testNestedCall() {
     doTestCallHierarchy("main.py", "file_1.py");
   }
 
+  @Test
   public void testInheritance() {
     doTestCallHierarchy("main.py");
   }
 
+  @Test
   public void testOverriddenMethod() {
     doTestCallHierarchy("main.py", "file_1.py");
   }
 
+  @Test
   public void testInnerFunction() {
     doTestCallHierarchy("main.py");
   }
 
+  @Test
   public void testConstructor() {
     doTestCallHierarchy("main.py");
   }
 
+  @Test
   public void testParentheses() {
     doTestCallHierarchy("main.py", "file_1.py");
   }
 
   // PY-29841
+  @Test
   public void testSuper() {
     doTestCallHierarchy("main.py");
   }
 
   // PY-52034
+  @Test
   public void testQualifierDefinedInside() {
     doTestCallHierarchy("main.py");
   }
 
   // PY-21354
+  @Test
   public void testMultipleCallsInOneMethod() {
     doTestCallHierarchy("main.py");
   }

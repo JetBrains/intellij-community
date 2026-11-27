@@ -1,19 +1,32 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.inlayHints
 
-import com.jetbrains.python.allure.Subsystems
-import com.jetbrains.python.allure.Layers
-import com.jetbrains.python.allure.Components
-
 import com.intellij.codeInsight.hints.Option
+import com.intellij.testFramework.TestDataPath
+import com.intellij.testFramework.junit5.TestApplication
 import com.jetbrains.python.PythonFileType
-import com.jetbrains.python.fixtures.PyTestCase
+import com.jetbrains.python.allure.Components
+import com.jetbrains.python.allure.Layers
+import com.jetbrains.python.allure.Subsystems
+import com.jetbrains.python.fixtures.pyTestFixture
+import com.jetbrains.python.fixtures.pyTestModuleFixture
+import com.jetbrains.python.fixtures.pyTestProjectFixture
+import org.junit.jupiter.api.Test
 
+@TestApplication
+@TestDataPath($$"$PROJECT_ROOT/community/python/testData")
 @Subsystems.CodeInsight
 @Components.InlayHints
 @Layers.Functional
-class PyInlayParameterHintsTest : PyTestCase() {
+class PyInlayParameterHintsTest {
+  companion object {
+    private val projectFixture = pyTestProjectFixture()
+    private val moduleFixture = projectFixture.pyTestModuleFixture()
+  }
 
+  private val py by pyTestFixture(moduleFixture)
+
+  @Test
   fun testHintsShownForFunctionCallWithMultipleArguments() {
     doTest("""
       def foo(a, b, c):
@@ -23,6 +36,7 @@ class PyInlayParameterHintsTest : PyTestCase() {
     """.trimIndent())
   }
 
+  @Test
   fun testHintsNotShownForFunctionCallWithSingleArgument() {
     doTest("""
       def foo(a):
@@ -32,6 +46,7 @@ class PyInlayParameterHintsTest : PyTestCase() {
     """.trimIndent())
   }
 
+  @Test
   fun testHintsNotShownForKeywordArguments() {
     doTest("""
       def foo(a, b):
@@ -41,6 +56,7 @@ class PyInlayParameterHintsTest : PyTestCase() {
     """.trimIndent())
   }
 
+  @Test
   fun testHintsShownForClassConstructorCall() {
     doTestWithOptions("""
       class Clazz:
@@ -52,6 +68,7 @@ class PyInlayParameterHintsTest : PyTestCase() {
                       PythonInlayParameterHintsProvider.Helper.showForClassConstructorCalls)
   }
 
+  @Test
   fun testHintsShownOnlyForLiterals() {
     doTestWithOptions("""
       def foo(a, b):
@@ -64,6 +81,7 @@ class PyInlayParameterHintsTest : PyTestCase() {
                       enabled = false)
   }
 
+  @Test
   fun testHintsForNonKeywordArguments() {
     doTest("""
       def foo(*args):
@@ -73,6 +91,7 @@ class PyInlayParameterHintsTest : PyTestCase() {
     """.trimIndent())
   }
 
+  @Test
   fun testHintsNotShownWhenArgumentNameEqualsParameterName() {
     doTest("""
       def foo(a, b):
@@ -84,6 +103,7 @@ class PyInlayParameterHintsTest : PyTestCase() {
     """.trimIndent())
   }
 
+  @Test
   fun testHintsShownOnlyForArgumentsWithMismatchedNames() {
     doTest("""
       def foo(a, b, c):
@@ -94,6 +114,7 @@ class PyInlayParameterHintsTest : PyTestCase() {
     """.trimIndent())
   }
 
+  @Test
   fun testHintsForBuiltinFunctionCallsNotShownByDefault() {
     doTest("""
       class Clazz:
@@ -104,6 +125,7 @@ class PyInlayParameterHintsTest : PyTestCase() {
     """.trimIndent())
   }
 
+  @Test
   fun testHintsForPositionalArgumentAndKwargs() {
     doTest("""
       def fun(arg, **kwargs):
@@ -113,6 +135,7 @@ class PyInlayParameterHintsTest : PyTestCase() {
     """.trimIndent())
   }
 
+  @Test
   fun testsHintsNotShownForOverloads() {
     doTest("""
       from typing import overload, Any
@@ -132,6 +155,7 @@ class PyInlayParameterHintsTest : PyTestCase() {
     """.trimIndent())
   }
 
+  @Test
   fun testsHintsShownForOverloadsWithSameSignatures() {
     doTest("""
       from typing import overload, Any
@@ -155,6 +179,7 @@ class PyInlayParameterHintsTest : PyTestCase() {
     """.trimIndent())
   }
 
+  @Test
   fun testsHintsNotShownForOverloadsWithDifferentSignatures() {
     doTest("""
       from typing import overload, Any
@@ -178,6 +203,7 @@ class PyInlayParameterHintsTest : PyTestCase() {
     """.trimIndent())
   }
 
+  @Test
   fun testHintsShownForLiteralCollectionArguments() {
     doTestWithOptions("""
       def foo(a, b, c, d):
@@ -193,14 +219,14 @@ class PyInlayParameterHintsTest : PyTestCase() {
 
   private fun doTest(text: String) {
     enableAllHints()
-    myFixture.configureByText(PythonFileType.INSTANCE, text)
-    myFixture.testInlays()
+    py.fixture.configureByText(PythonFileType.INSTANCE, text)
+    py.fixture.testInlays()
   }
 
   private fun doTestWithOptions(text: String, vararg options: Option, enabled: Boolean = true) {
     options.forEach { option->  option.set(enabled) }
-    myFixture.configureByText(PythonFileType.INSTANCE, text)
-    myFixture.testInlays()
+    py.fixture.configureByText(PythonFileType.INSTANCE, text)
+    py.fixture.testInlays()
   }
 
   private fun enableAllHints() {

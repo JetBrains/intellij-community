@@ -15,157 +15,202 @@
  */
 package com.jetbrains.python.intentions;
 
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import com.jetbrains.python.PyPsiBundle;
 import com.jetbrains.python.allure.Components;
 import com.jetbrains.python.allure.Layers;
 import com.jetbrains.python.allure.Subsystems;
-import com.jetbrains.python.PyPsiBundle;
+import com.jetbrains.python.fixtures.PyIntentionTestFixture;
 import com.jetbrains.python.psi.LanguageLevel;
+import org.junit.jupiter.api.Test;
+
+import static com.jetbrains.python.fixtures.PyIntentionTestFixtures.pyIntentionFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
 
 /**
  * @author Mikhail Golubev
  */
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/intentions/PyConvertCollectionLiteralIntentionTest")
 @Subsystems.CodeInsight
 @Components.Intentions
 @Layers.Functional
-public class PyConvertCollectionLiteralIntentionTest extends PyIntentionTestCase {
+public class PyConvertCollectionLiteralIntentionTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyIntentionTestFixture> intention = pyIntentionFixture(moduleFixture);
+
   // PY-9419
+  @Test
   public void testConvertParenthesizedTupleToList() {
-    doIntentionTest(getConvertTupleToList());
+    intention.get().doIntentionTest(getConvertTupleToList());
   }
 
   // PY-9419
+  @Test
   public void testConvertTupleWithoutParenthesesToList() {
-    doIntentionTest(getConvertTupleToList());
+    intention.get().doIntentionTest(getConvertTupleToList());
   }
 
   // PY-9419
+  @Test
   public void testConvertTupleWithoutClosingParenthesisToList() {
-    doIntentionTest(getConvertTupleToList());
+    intention.get().doIntentionTest(getConvertTupleToList());
   }
 
   // PY-9419
+  @Test
   public void testConvertParenthesizedTupleToSet() {
-    doIntentionTest(getConvertTupleToSet());
+    intention.get().doIntentionTest(getConvertTupleToSet());
   }
 
   // PY-9419
+  @Test
   public void testConvertTupleToSetNotAvailableWithoutSetLiterals() {
-    runWithLanguageLevel(LanguageLevel.PYTHON26, () -> doNegativeTest(getConvertTupleToSet()));
+    intention.get().runWithLanguageLevel(LanguageLevel.PYTHON26, () -> intention.get().doNegativeTest(getConvertTupleToSet()));
   }
 
   // PY-9419
+  @Test
   public void testConvertTupleToSetNotAvailableInAssignmentTarget() {
-    doNegativeTest(getConvertTupleToSet());
+    intention.get().doNegativeTest(getConvertTupleToSet());
   }
 
   // PY-9419
+  @Test
   public void testConvertTupleToSetNotAvailableInForLoop() {
-    doNegativeTest(getConvertTupleToSet());
+    intention.get().doNegativeTest(getConvertTupleToSet());
   }
 
   // PY-9419
+  @Test
   public void testConvertTupleToSetNotAvailableInComprehension() {
-    doNegativeTest(getConvertTupleToSet());
+    intention.get().doNegativeTest(getConvertTupleToSet());
   }
 
   // PY-9419
+  @Test
   public void testConvertListToTuple() {
-    doIntentionTest(getConvertListToTuple());
+    intention.get().doIntentionTest(getConvertListToTuple());
   }
 
   // PY-9419
+  @Test
   public void testConvertListWithoutClosingBracketToTuple() {
-    doIntentionTest(getConvertListToTuple());
+    intention.get().doIntentionTest(getConvertListToTuple());
   }
 
   // PY-9419
+  @Test
   public void testConvertListToSet() {
-    doIntentionTest(getConvertListToSet());
+    intention.get().doIntentionTest(getConvertListToSet());
   }
 
   // PY-9419
+  @Test
   public void testConvertSetToTuple() {
-    doIntentionTest(getConvertSetToTuple());
+    intention.get().doIntentionTest(getConvertSetToTuple());
   }
 
   // PY-9419
+  @Test
   public void testConvertSetWithoutClosingBraceToTuple() {
-    doIntentionTest(getConvertSetToTuple());
+    intention.get().doIntentionTest(getConvertSetToTuple());
   }
 
   // PY-9419
+  @Test
   public void testConvertSetToList() {
-    doIntentionTest(getConvertSetToList());
+    intention.get().doIntentionTest(getConvertSetToList());
   }
 
   // PY-16335
+  @Test
   public void testConvertLiteralPreservesFormattingAndComments() {
-    doIntentionTest(getConvertTupleToList());
+    intention.get().doIntentionTest(getConvertTupleToList());
   }
 
   // PY-16553
+  @Test
   public void testConvertOneElementListToTuple() {
-    doIntentionTest(getConvertListToTuple());
+    intention.get().doIntentionTest(getConvertListToTuple());
   }
   
   // PY-16553
+  @Test
   public void testConvertOneElementIncompleteListToTuple() {
-    doIntentionTest(getConvertListToTuple());
+    intention.get().doIntentionTest(getConvertListToTuple());
   }
 
   // PY-16553
+  @Test
   public void testConvertOneElementListWithCommentToTuple() {
-    doIntentionTest(getConvertListToTuple());
+    intention.get().doIntentionTest(getConvertListToTuple());
   }
   
   // PY-16553
+  @Test
   public void testConvertOneElementListWithCommaAfterCommentToTuple() {
-    doIntentionTest(getConvertListToTuple());
+    intention.get().doIntentionTest(getConvertListToTuple());
   }
 
   // PY-16553
+  @Test
   public void testConvertOneElementTupleToList() {
-    doIntentionTest(getConvertTupleToList());
+    intention.get().doIntentionTest(getConvertTupleToList());
   }
 
   // PY-16553
+  @Test
   public void testConvertOneElementTupleWithoutParenthesesToSet() {
-    doIntentionTest(getConvertTupleToSet());
+    intention.get().doIntentionTest(getConvertTupleToSet());
   }
 
   // PY-16553
+  @Test
   public void testConvertOneElementTupleWithCommentToList() {
-    doIntentionTest(getConvertTupleToList());
+    intention.get().doIntentionTest(getConvertTupleToList());
   }
 
   // PY-19399
+  @Test
   public void testCannotConvertEmptyTupleToSet() {
-    doNegativeTest(getConvertTupleToSet());
+    intention.get().doNegativeTest(getConvertTupleToSet());
   }
   
   // PY-19399
+  @Test
   public void testCannotConvertEmptyListToSet() {
-    doNegativeTest(getConvertListToSet());
+    intention.get().doNegativeTest(getConvertListToSet());
   }
 
   // PY-49288
+  @Test
   public void testCannotConvertTupleInAnnotationToList() {
-    doNegativeTest(getConvertTupleToList());
+    intention.get().doNegativeTest(getConvertTupleToList());
   }
 
   // PY-49288
+  @Test
   public void testCannotConvertTupleInTypeCommentToSet() {
-    doNegativeTest(getConvertTupleToSet());
+    intention.get().doNegativeTest(getConvertTupleToSet());
   }
 
   // PY-49288
+  @Test
   public void testCannotConvertTupleInFunctionTypeCommentToSet() {
-    doNegativeTest(getConvertTupleToSet());
+    intention.get().doNegativeTest(getConvertTupleToSet());
   }
 
   // PY-49288
+  @Test
   public void testCannotConvertTupleInTypeAliasToSet() {
-    doNegativeTest(getConvertTupleToSet());
+    intention.get().doNegativeTest(getConvertTupleToSet());
   }
 
   private static String getConvertTupleToList() {

@@ -15,39 +15,57 @@
  */
 package com.jetbrains.python;
 
-import com.jetbrains.python.allure.Layers;
-import com.jetbrains.python.allure.Subsystems;
-
 import com.intellij.lang.injection.InjectedLanguageManager;
 import com.intellij.lexer.Lexer;
+import com.intellij.openapi.application.ReadAction;
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.util.TextRange;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiLanguageInjectionHost;
 import com.intellij.psi.util.PsiTreeUtil;
+import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import com.jetbrains.python.PythonTestUtil;
+import com.jetbrains.python.allure.Layers;
+import com.jetbrains.python.allure.Subsystems;
 import com.jetbrains.python.documentation.doctest.PyDoctestParserDefinition;
-import com.jetbrains.python.fixtures.PyTestCase;
+import com.jetbrains.python.fixtures.PyTestFixture;
+import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.fail;
+
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/doctests")
 @Subsystems.QuickDocumentation
 @Layers.Functional
-public class PyDocstringTest extends PyTestCase {
+public class PyDocstringTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyTestFixture> py = pyTestFixture(moduleFixture, PythonTestUtil.getTestDataPath() + "/doctests/");
 
-  @Override
-  protected String getTestDataPath() {
-    return super.getTestDataPath() + "/doctests/";
-  }
-
+  @Test
   public void testWelcome() {
     doTestLexer("  >>> foo()", "Py:SPACE", "Py:IDENTIFIER", "Py:LPAR", "Py:RPAR", "Py:STATEMENT_BREAK");
   }
 
+  @Test
   public void testDots() {
     doTestLexer(" >>> grouped == { 2:2,\n" +
                 "  ...              3:3}", "Py:SPACE", "Py:IDENTIFIER", "Py:SPACE", "Py:EQEQ", "Py:SPACE", "Py:LBRACE", "Py:SPACE", "Py:INTEGER_LITERAL", "Py:COLON", "Py:INTEGER_LITERAL", "Py:COMMA", "Py:LINE_BREAK", "Py:DOT", "Py:SPACE", "Py:INTEGER_LITERAL", "Py:COLON", "Py:INTEGER_LITERAL", "Py:RBRACE", "Py:STATEMENT_BREAK");
   }
 
+  @Test
   public void testComment() {  //PY-8505
     doTestLexer("""
                    >>> if True:
@@ -55,18 +73,20 @@ public class PyDocstringTest extends PyTestCase {
                    ...   pass\
                   """, "Py:SPACE", "Py:IF_KEYWORD", "Py:SPACE", "Py:IDENTIFIER", "Py:COLON", "Py:STATEMENT_BREAK", "Py:LINE_BREAK", "Py:END_OF_LINE_COMMENT", "Py:LINE_BREAK", "Py:INDENT", "Py:PASS_KEYWORD", "Py:STATEMENT_BREAK");
   }
+  @Test
   public void testFunctionName() {
     doCompletionTest();
   }
 
+  @Test
   public void testClassName() {
     doCompletionTest();
   }
 
   public void doCompletionTest() {
-    String inputDataFileName = getInputDataFileName(getTestName(true));
-    String expectedResultFileName = getExpectedResultFileName(getTestName(true));
-    myFixture.testCompletion(inputDataFileName, expectedResultFileName);
+    String inputDataFileName = getInputDataFileName(py.get().getTestName(true));
+    String expectedResultFileName = getExpectedResultFileName(py.get().getTestName(true));
+    py.get().getFixture().testCompletion(inputDataFileName, expectedResultFileName);
   }
 
   // util methods
@@ -78,30 +98,34 @@ public class PyDocstringTest extends PyTestCase {
     return testName + ".expected.docstring";
   }
 
+  @Test
   public void testNoErrors() {
     doTestIndentation(false);
   }
 
+  @Test
   public void testHasErrors() {
     doTestIndentation(true);
   }
 
   private void doTestIndentation(boolean hasErrors) {
-    String inputDataFileName = getTestName(true) + ".py";
+    CodeInsightTestFixture myFixture = py.get().getFixture();
+    String inputDataFileName = py.get().getTestName(true) + ".py";
     myFixture.configureByFile(inputDataFileName);
     final InjectedLanguageManager languageManager = InjectedLanguageManager.getInstance(myFixture.getProject());
-    final PsiLanguageInjectionHost host = languageManager.getInjectionHost(myFixture.getElementAtCaret());
-    assertNotNull(host);
-    final List<Pair<PsiElement,TextRange>> files = languageManager.getInjectedPsiFiles(host);
-    assertNotNull(files);
-    for (Pair<PsiElement,TextRange> pair : files) {
-      assertEquals(hasErrors, PsiTreeUtil.hasErrorElements(pair.getFirst()));
-    }
+    ReadAction.runBlocking(() -> {
+      final PsiLanguageInjectionHost host = languageManager.getInjectionHost(myFixture.getElementAtCaret());
+      assertNotNull(host);
+      final List<Pair<PsiElement,TextRange>> files = languageManager.getInjectedPsiFiles(host);
+      assertNotNull(files);
+      for (Pair<PsiElement,TextRange> pair : files) {
+        assertEquals(hasErrors, PsiTreeUtil.hasErrorElements(pair.getFirst()));
+      }
+    });
   }
 
-
   private void doTestLexer(final String text, String... expectedTokens) {
-    Lexer lexer = new PyDoctestParserDefinition().createLexer(myFixture.getProject());
+    Lexer lexer = new PyDoctestParserDefinition().createLexer(py.get().getFixture().getProject());
     lexer.start(text);
     int idx = 0;
     while (lexer.getTokenType() != null) {
@@ -116,7 +140,7 @@ public class PyDocstringTest extends PyTestCase {
         fail("Too many tokens. Following tokens: " + remainingTokens);
       }
       String tokenName = lexer.getTokenType().toString();
-      assertEquals("Token mismatch at position " + idx, expectedTokens[idx], tokenName);
+      assertEquals(expectedTokens[idx], tokenName, "Token mismatch at position " + idx);
       idx++;
       lexer.advance();
     }

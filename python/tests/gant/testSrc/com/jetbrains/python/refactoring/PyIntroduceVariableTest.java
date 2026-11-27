@@ -1,10 +1,21 @@
 // Copyright 2000-2021 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.jetbrains.python.refactoring;
 
+import com.intellij.openapi.application.ReadAction;
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
 import com.intellij.psi.PsiElement;
 import com.intellij.refactoring.util.CommonRefactoringUtil;
+import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.jetbrains.python.PythonFileType;
+import com.jetbrains.python.PythonTestUtil;
+import com.jetbrains.python.allure.Layers;
+import com.jetbrains.python.allure.Subsystems;
+import com.jetbrains.python.fixtures.PyIntroduceTestFixture;
 import com.jetbrains.python.psi.LanguageLevel;
 import com.jetbrains.python.psi.PyCallExpression;
 import com.jetbrains.python.psi.PyExpression;
@@ -14,298 +25,370 @@ import com.jetbrains.python.psi.PyUtil;
 import com.jetbrains.python.refactoring.introduce.IntroduceHandler;
 import com.jetbrains.python.refactoring.introduce.IntroduceOperation;
 import com.jetbrains.python.refactoring.introduce.variable.PyIntroduceVariableHandler;
-import com.jetbrains.python.allure.Layers;
-import com.jetbrains.python.allure.Subsystems;
+import org.junit.jupiter.api.Test;
 
 import java.util.Collection;
 
+import static com.jetbrains.python.fixtures.PyIntroduceTestFixtures.pyIntroduceFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-@TestDataPath("$CONTENT_ROOT/../testData/refactoring/introduceVariable/")
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/refactoring/introduceVariable")
 @Subsystems.Refactoring
 @Layers.Functional
-public class PyIntroduceVariableTest extends PyIntroduceTestCase {
+public class PyIntroduceVariableTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyIntroduceTestFixture> introduce =
+    pyIntroduceFixture(moduleFixture, () -> new PyIntroduceVariableHandler(), PythonTestUtil.getTestDataPath() + "/refactoring/introduceVariable");
+
+  @Test
   public void testSimple() {
-    doTest();
+    introduce.get().doTest();
   }
 
+  @Test
   public void testPy995() {
-    doTest();
+    introduce.get().doTest();
   }
 
+  @Test
   public void testSkipLeadingWhitespace() {  // PY-1338
-    doTest();
+    introduce.get().doTest();
   }
 
+  @Test
   public void testPy2862() {
-    doTest();
+    introduce.get().doTest();
   }
 
+  @Test
   public void testMultilineString() {  // PY-4962
-    doTest();
+    introduce.get().doTest();
   }
 
+  @Test
   public void testSuggestKeywordArgumentName() {   // PY-1260
-    doTestSuggestions(PyExpression.class, "extra_context");
+    introduce.get().doTestSuggestions(PyExpression.class, "extra_context");
   }
 
+  @Test
   public void testSuggestArgumentName() {   // PY-1260
-    doTestSuggestions(PyExpression.class, "extra_context");
+    introduce.get().doTestSuggestions(PyExpression.class, "extra_context");
   }
 
+  @Test
   public void testSuggestTypeName() {  // PY-1336
-    doTestSuggestions(PyCallExpression.class, "my_class");
+    introduce.get().doTestSuggestions(PyCallExpression.class, "my_class");
   }
 
+  @Test
   public void testSuggestStringConstantValue() { // PY-1276
-    doTestSuggestions(PyExpression.class, "foo_bar");
+    introduce.get().doTestSuggestions(PyExpression.class, "foo_bar");
   }
 
+  @Test
   public void testDontSuggestBuiltinTypeNames() {  // PY-4474
-    final Collection<String> strings = buildSuggestions(PyExpression.class);
+    final Collection<String> strings = introduce.get().buildSuggestions(PyExpression.class);
     assertTrue(strings.contains("s"));
     assertFalse(strings.contains("str"));
   }
 
+  @Test
   public void testDontSuggestBuiltinTypeNames2() {  // PY-5626
-    final Collection<String> strings = buildSuggestions(PyCallExpression.class);
+    final Collection<String> strings = introduce.get().buildSuggestions(PyCallExpression.class);
     assertTrue(strings.contains("d"));
     assertFalse(strings.contains("dict"));
   }
 
   // PY-13264
+  @Test
   public void testDontSuggestNameOfCalledFunction() {
-    final Collection<String> suggestions = buildSuggestions(PyCallExpression.class);
-    assertDoesntContain(suggestions, "select");
+    final Collection<String> suggestions = introduce.get().buildSuggestions(PyCallExpression.class);
+    assertThat(suggestions).doesNotContain("select");
   }
 
   // PY-17331
+  @Test
   public void testDontSuggestReservedName() {
-    final Collection<String> suggestions = buildSuggestions(PyCallExpression.class);
-    assertDoesntContain(suggestions, "class");
+    final Collection<String> suggestions = introduce.get().buildSuggestions(PyCallExpression.class);
+    assertThat(suggestions).doesNotContain("class");
   }
 
+  @Test
   public void testSuggestNamesNotInScope() {  // PY-4605
-    final Collection<String> strings = buildSuggestions(PyExpression.class);
+    final Collection<String> strings = introduce.get().buildSuggestions(PyExpression.class);
     assertTrue(strings.contains("myfunc1"));
     assertFalse(strings.contains("myfunc"));
   }
 
+  @Test
   public void testIncorrectSelection() {  // PY-4455
     doTestCannotPerform();
   }
 
+  @Test
   public void testOneSidedSelection() {  // PY-4456
     doTestCannotPerform();
   }
 
+  @Test
   public void testFunctionOccurrences() {  // PY-5062
-    doTest();
+    introduce.get().doTest();
   }
 
+  @Test
   public void testBackslash() {  // PY-6908
-    doTest();
+    introduce.get().doTest();
   }
 
+  @Test
   public void testMultipartString() {  // PY-6698
-    doTest();
+    introduce.get().doTest();
   }
 
   // PY-3654
+  @Test
   public void testSimpleSubstring() {
-    doTest();
+    introduce.get().doTest();
   }
 
   // PY-3654
+  @Test
   public void testLeftSubstring() {
-    doTest();
+    introduce.get().doTest();
   }
 
   // PY-3654
+  @Test
   public void testRightSubstring() {
-    doTest();
+    introduce.get().doTest();
   }
 
   // PY-3654
+  @Test
   public void testMiddleSubstring() {
-    doTest();
+    introduce.get().doTest();
   }
 
   // PY-3654
+  @Test
   public void testLeftQuoteSubstring() {
-    doTest();
+    introduce.get().doTest();
   }
 
   // PY-3654
+  @Test
   public void testSubstringInExpression() {
-    doTest();
+    introduce.get().doTest();
   }
 
   // PY-3654
+  @Test
   public void testSubstringInStatement() {
-    doTest();
+    introduce.get().doTest();
   }
 
   // PY-3654
+  @Test
   public void testTripleQuotedSubstring() {
-    doTest();
+    introduce.get().doTest();
   }
 
   // PY-3654
+  @Test
   public void testSubstringInExpressionStatement() {
-    doTest();
+    introduce.get().doTest();
   }
 
   // PY-3654
+  @Test
   public void testBytesSubstring() {
-    doTest();
+    introduce.get().doTest();
   }
 
   // PY-3654
+  @Test
   public void testSubstringContainsFormatChars() {
-    doTest();
+    introduce.get().doTest();
   }
 
   // PY-3654
+  @Test
   public void testSubstringBreaksFormatChars() {
     doTestCannotPerform();
   }
 
   // PY-3654
+  @Test
   public void testSubstringContainsEscapes() {
-    doTest();
+    introduce.get().doTest();
   }
 
   // PY-3654
+  @Test
   public void testSubstringBreaksEscapes() {
     doTestCannotPerform();
   }
 
   // PY-3654
+  @Test
   public void testSubstringBeforeFormatTuple() {
-    doTest();
+    introduce.get().doTest();
   }
 
   // PY-3654
+  @Test
   public void testSubstringInsideFormatTuple() {
-    doTest();
+    introduce.get().doTest();
   }
 
   // PY-3654
+  @Test
   public void testSubstringAfterFormatTuple() {
-    doTest();
+    introduce.get().doTest();
   }
 
   // PY-3654
+  @Test
   public void testSubstringAfterFormatTupleWithComma() {
-    doTest();
+    introduce.get().doTest();
   }
 
   // PY-3654
+  @Test
   public void testSubstringFromFormatDict() {
-    doTest();
+    introduce.get().doTest();
   }
 
+  @Test
   public void testSubstringFromFormatDictVariable() {
-    doTest();
+    introduce.get().doTest();
   }
 
   // PY-3654
+  @Test
   public void testSubstringFromFormatSingleValue() {
-    doTest();
+    introduce.get().doTest();
   }
 
   // PY-8372
+  @Test
   public void testSubstringBreaksNewStyleFormatChars() {
     doTestCannotPerform();
   }
 
   // PY-8372
+  @Test
   public void testSubstringNewStylePositional() {
-    doTest();
+    introduce.get().doTest();
   }
 
   // PY-8372
+  @Test
   public void testSubstringNewStyleAutomaticNumbering() {
-    doTest();
+    introduce.get().doTest();
   }
 
   // PY-8372
+  @Test
   public void testSubstringNewStyleKeywords() {
-    doTest();
+    introduce.get().doTest();
   }
 
   // PY-11909
+  @Test
   public void testGeneratorParameter() {
-    doTest();
+    introduce.get().doTest();
   }
 
   // PY-11909
+  @Test
   public void testNoRedundantParenthesisAroundGeneratorExpression() {
-    doTest();
+    introduce.get().doTest();
   }
 
   // PY-10964
+  @Test
   public void testMultiReference() {
-    myFixture.configureByFile(getTestName(true) + ".py");
-    boolean inplaceEnabled = myFixture.getEditor().getSettings().isVariableInplaceRenameEnabled();
-    try {
-      myFixture.getEditor().getSettings().setVariableInplaceRenameEnabled(true);
-      IntroduceHandler handler = createHandler();
-      final IntroduceOperation operation = new IntroduceOperation(myFixture.getProject(), myFixture.getEditor(), myFixture.getFile(), "a_");
-      operation.setReplaceAll(true);
-      handler.performAction(operation);
-      myFixture.checkResultByFile(getTestName(true) + ".after.py");
-    }
-    finally {
-      myFixture.getEditor().getSettings().setVariableInplaceRenameEnabled(inplaceEnabled);
-    }
+    CodeInsightTestFixture myFixture = introduce.get().getFixture();
+    myFixture.configureByFile(introduce.get().getTestName(true) + ".py");
+    EdtTestUtil.runInEdtAndWait(() -> {
+      boolean inplaceEnabled = myFixture.getEditor().getSettings().isVariableInplaceRenameEnabled();
+      try {
+        myFixture.getEditor().getSettings().setVariableInplaceRenameEnabled(true);
+        IntroduceHandler handler = introduce.get().createHandler();
+        final IntroduceOperation operation = new IntroduceOperation(myFixture.getProject(), myFixture.getEditor(), myFixture.getFile(), "a_");
+        operation.setReplaceAll(true);
+        handler.performAction(operation);
+        myFixture.checkResultByFile(introduce.get().getTestName(true) + ".after.py");
+      }
+      finally {
+        myFixture.getEditor().getSettings().setVariableInplaceRenameEnabled(inplaceEnabled);
+      }
+    });
   }
 
   // PY-5475
+  @Test
   public void testGeneratorExpressionWithCommentNotInlined() {
-    doTest();
+    introduce.get().doTest();
   }
 
   // PY-5475
+  @Test
   public void testFunctionCallWithCommentNotInlined() {
-    doTest();
+    introduce.get().doTest();
   }
 
+  @Test
   public void testSelectionBreaksBinaryOperator() {
-    runWithLanguageLevel(LanguageLevel.PYTHON27, this::doTest);
+    introduce.get().runWithLanguageLevel(LanguageLevel.PYTHON27, () -> introduce.get().doTest());
   }
 
   // PY-33843
+  @Test
   public void testIteratorVariableInComprehension() {
     doTestCannotPerform();
   }
 
   // PY-33843
+  @Test
   public void testIteratorDependentExpressionInComprehensionIfComponent() {
     doTestCannotPerform();
   }
 
   // PY-33843
+  @Test
   public void testIteratorDependentExpressionInComprehensionResult() {
     doTestCannotPerform();
   }
 
   // PY-33843
+  @Test
   public void testIteratorFreeExpressionInComprehensionIfComponent() {
-    doTest();
+    introduce.get().doTest();
   }
 
   // PY-33843
+  @Test
   public void testIteratorFreeExpressionInComprehensionResult() {
-    doTest();
+    introduce.get().doTest();
   }
 
   // PY-33843
+  @Test
   public void testExpressionInComprehensionIteratedList() {
-    doTest();
+    introduce.get().doTest();
   }
 
   // PY-33843
+  @Test
   public void testIteratorVariableDependentExpressionInComprehensionIteratedList() {
     doTestCannotPerform();
   }
@@ -313,7 +396,7 @@ public class PyIntroduceVariableTest extends PyIntroduceTestCase {
   private void doTestCannotPerform() {
     boolean thrownExpectedException = false;
     try {
-      doTest();
+      introduce.get().doTest();
     }
     catch (CommonRefactoringUtil.RefactoringErrorHintException e) {
       if (e.getMessage().equals("Cannot perform refactoring using the selected elements")) {
@@ -323,65 +406,65 @@ public class PyIntroduceVariableTest extends PyIntroduceTestCase {
     assertTrue(thrownExpectedException);
   }
 
+  @Test
   public void testAttributesAreNotConsideredAsUsedNames() {
+    CodeInsightTestFixture myFixture = introduce.get().getFixture();
     myFixture.configureByText(PythonFileType.INSTANCE, """
       def f<caret>unc():
           foo()
           baz.bar()
           return quux[42].spam + 'eggs'""");
-    final PsiElement element = myFixture.getElementAtCaret();
-    assertInstanceOf(element, PyFunction.class);
-    final Collection<String> usedNames = PyUtil.collectUsedNames(element);
-    assertSameElements(usedNames, "foo", "baz", "quux");
+    final PsiElement element = ReadAction.computeBlocking(myFixture::getElementAtCaret);
+    assertInstanceOf(PyFunction.class, element);
+    final Collection<String> usedNames = ReadAction.computeBlocking(() -> PyUtil.collectUsedNames(element));
+    assertThat(usedNames).containsExactlyInAnyOrder("foo", "baz", "quux");
   }
 
   // PY-13133
+  @Test
   public void testCaretAtExpressionEnd() {
-    doTest();
+    introduce.get().doTest();
   }
 
   // PY-17360
+  @Test
   public void testCallExpressionQualifier() {
-    doTest();
+    introduce.get().doTest();
   }
 
   // PY-25488
+  @Test
   public void testFormattingOfDictLiteralPreserved() {
-    doTest();
+    introduce.get().doTest();
   }
 
   // PY-25488
+  @Test
   public void testFormattingOfParenthesizedTuplePreserved() {
-    doTest();
+    introduce.get().doTest();
   }
 
   // PY-25488
+  @Test
   public void testNotParenthesizedTupleInlined() {
-    doTest();
+    introduce.get().doTest();
   }
 
   // PY-31991
+  @Test
   public void testNoExtraSpacesAroundFStringFragmentExpression() {
-    doTest();
+    introduce.get().doTest();
   }
 
   // PY-32827 EA-90746
+  @Test
   public void testInvalidElementAccessAfterPostReformatOfUsageSite() {
-    doTestInplace(null);
+    introduce.get().doTestInplace(null);
   }
 
   // PY-37555
+  @Test
   public void testArgumentToUnnamedParameter() {
-    doTestSuggestions(PyStringLiteralExpression.class, "value");
-  }
-
-  @Override
-  protected String getTestDataPath() {
-    return super.getTestDataPath() + "/refactoring/introduceVariable";
-  }
-
-  @Override
-  protected IntroduceHandler createHandler() {
-    return new PyIntroduceVariableHandler();
+    introduce.get().doTestSuggestions(PyStringLiteralExpression.class, "value");
   }
 }

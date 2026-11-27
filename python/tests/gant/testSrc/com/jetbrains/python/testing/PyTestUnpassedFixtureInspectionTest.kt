@@ -1,78 +1,93 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.testing
 
-import com.jetbrains.python.allure.Subsystems
+import com.intellij.testFramework.TestDataPath
+import com.intellij.testFramework.junit5.TestApplication
 import com.jetbrains.python.allure.Layers
-import com.intellij.testFramework.LightProjectDescriptor
-import com.jetbrains.python.fixtures.PyInspectionTestCase
-import com.jetbrains.python.inspections.PyInspection
+import com.jetbrains.python.allure.Subsystems
+import com.jetbrains.python.fixtures.pyInspectionFixture
+import com.jetbrains.python.fixtures.pyTestModuleFixture
+import com.jetbrains.python.fixtures.pyTestProjectFixture
 import com.jetbrains.python.testing.pyTestFixtures.PyTestUnpassedFixtureInspection
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
+@TestApplication
+@TestDataPath($$"$PROJECT_ROOT/community/python/testData/inspections/PyTestUnpassedFixtureInspection")
 @Subsystems.Inspections
 @Layers.Functional
-class PyTestUnpassedFixtureInspectionTest : PyInspectionTestCase() {
-  override fun getInspectionClass(): Class<out PyInspection> {
-    return PyTestUnpassedFixtureInspection::class.java
+class PyTestUnpassedFixtureInspectionTest {
+  companion object {
+    private val projectFixture = pyTestProjectFixture()
+    private val moduleFixture = projectFixture.pyTestModuleFixture()
   }
 
-  override fun setUp() {
-    super.setUp()
-    TestRunnerService.getInstance(myFixture.module).selectedFactory =
+  private val inspection by pyInspectionFixture(moduleFixture, PyTestUnpassedFixtureInspection::class.java, lowerCaseTestFile = false)
+
+  @BeforeEach
+  fun setUp() {
+    TestRunnerService.getInstance(inspection.fixture.module).selectedFactory =
       PythonTestConfigurationType.getInstance().pyTestFactory
-    myFixture.copyDirectoryToProject("", "")
+    inspection.fixture.copyDirectoryToProject("", "")
   }
 
-  override fun getProjectDescriptor(): LightProjectDescriptor? {
-    return ourPyLatestDescriptor
-  }
-
-  override fun isLowerCaseTestFile(): Boolean = false
-
+  @Test
   fun testFixtureInDecorator() {
-    doTest()
+    inspection.doTest()
   }
 
+  @Test
   fun testFixtureInParameters() {
-    doTest()
+    inspection.doTest()
   }
 
+  @Test
   fun testResolvedExpression() {
-    doTest()
+    inspection.doTest()
   }
 
+  @Test
   fun testResolvedExpressionFromImport() {
-    doTest()
+    inspection.doTest()
   }
 
+  @Test
   fun testSimpleUnpassedFixture() {
-    doTest()
+    inspection.doTest()
   }
 
+  @Test
   fun testUnpassedFixtureFromConftest() {
-    doTest()
+    inspection.doTest()
   }
 
+  @Test
   fun testUnpassedFixtureFromImport() {
-    doTest()
+    inspection.doTest()
   }
 
+  @Test
   fun testNoInspectCorrectCode() {
-    doTest()
+    inspection.doTest()
   }
 
+  @Test
   fun testWithShadowing() {
-    doTest()
+    inspection.doTest()
   }
 
+  @Test
   fun testAsyncWithShadowing() {
-    doTest()
+    inspection.doTest()
   }
 
+  @Test
   fun testAttributeShadowing() {
-    doTest()
+    inspection.doTest()
   }
 
+  @Test
   fun testQualifiedClassFixtureCall() {
-    doTest()
+    inspection.doTest()
   }
 }

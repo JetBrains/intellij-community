@@ -15,15 +15,20 @@
  */
 package com.jetbrains.python;
 
-import com.jetbrains.python.allure.Layers;
-import com.jetbrains.python.allure.Subsystems;
-
 import com.intellij.codeInsight.intention.IntentionAction;
 import com.intellij.codeInspection.LocalInspectionTool;
 import com.intellij.idea.TestFor;
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
 import com.intellij.testFramework.TestDataFile;
 import com.intellij.testFramework.TestDataPath;
-import com.jetbrains.python.fixtures.PyTestCase;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import com.jetbrains.python.PythonTestUtil;
+import com.jetbrains.python.allure.Layers;
+import com.jetbrains.python.allure.Subsystems;
+import com.jetbrains.python.fixtures.PyTestFixture;
 import com.jetbrains.python.inspections.PyAbstractClassInspection;
 import com.jetbrains.python.inspections.PyMissingConstructorInspection;
 import com.jetbrains.python.inspections.PyStatementEffectInspection;
@@ -31,105 +36,134 @@ import com.jetbrains.python.inspections.unresolvedReference.PyUnresolvedReferenc
 import com.jetbrains.python.psi.LanguageLevel;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
-@TestDataPath("$CONTENT_ROOT/../testData/inspections/")
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/inspections")
 @Subsystems.QuickFixes
 @Layers.Functional
-public class Py3QuickFixTest extends PyTestCase {
+public class Py3QuickFixTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyTestFixture> py = pyTestFixture(moduleFixture, PythonTestUtil.getTestDataPath() + "/inspections/");
 
   // PY-13685
+  @Test
   public void testReplacePrintEnd() {
     doInspectionTest(PyStatementEffectInspection.class, PyPsiBundle.message("QFIX.statement.effect"), true, true);
   }
 
   // PY-13685
+  @Test
   public void testReplacePrintComment() {
     doInspectionTest(PyStatementEffectInspection.class, PyPsiBundle.message("QFIX.statement.effect"), true, true);
   }
 
   // PY-13685
+  @Test
   public void testReplaceExecComment() {
     doInspectionTest(PyStatementEffectInspection.class, PyPsiBundle.message("QFIX.statement.effect"), true, true);
   }
 
   // PY-15867
+  @Test
   public void testAddCallSuperKeywordOnlyParamInSuperInit() {
     doInspectionTest(PyMissingConstructorInspection.class, PyPsiBundle.message("QFIX.add.super"), true, true);
   }
 
   // PY-15867
+  @Test
   public void testAddCallSuperKeywordOnlyParamInInit() {
     doInspectionTest(PyMissingConstructorInspection.class, PyPsiBundle.message("QFIX.add.super"), true, true);
   }
 
   // PY-15867
+  @Test
   public void testAddCallSuperSingleStarParamInSuperInit() {
     doInspectionTest(PyMissingConstructorInspection.class, PyPsiBundle.message("QFIX.add.super"), true, true);
   }
 
   // PY-15867
+  @Test
   public void testAddCallSuperSingleStarParamInSuperInitAndVarargInInit() {
     doInspectionTest(PyMissingConstructorInspection.class, PyPsiBundle.message("QFIX.add.super"), true, true);
   }
 
   // PY-11561
+  @Test
   public void testAddCallSuperTypeAnnotationsPreserved() {
     doInspectionTest(PyMissingConstructorInspection.class, PyPsiBundle.message("QFIX.add.super"), true, true);
   }
 
   // PY-16036, PY-11561
+  @Test
   public void testAddCallSuperSelfNameAndAnnotationPreserved() {
     doInspectionTest(PyMissingConstructorInspection.class, PyPsiBundle.message("QFIX.add.super"), true, true);
   }
 
   // PY-15867
+  @Test
   public void testAddCallSuperNoRequiredKeywordOnlyParamAfterSingleStarInSuperInit() {
     doInspectionTest(PyMissingConstructorInspection.class, PyPsiBundle.message("QFIX.add.super"), true, true);
   }
 
   // PY-16421
+  @Test
   public void testAddCallSuperSingleStarParamPreserved() {
     doInspectionTest(PyMissingConstructorInspection.class, PyPsiBundle.message("QFIX.add.super"), true, true);
   }
 
   // PY-15867
+  @Test
   public void testAddCallSuperRequiredKeywordOnlyParamAfterSingleStarInSuperInitIsMerged() {
     doInspectionTest(PyMissingConstructorInspection.class, PyPsiBundle.message("QFIX.add.super"), true, true);
   }
 
   // PY-16428 
+  @Test
   public void testAddParameterNotAvailableInsideAnnotation() {
     doInspectionTest(PyUnresolvedReferencesInspection.class,
                      PyPsiBundle.message("QFIX.unresolved.reference.add.param", "unresolved"), false, false);
   }
 
   // PY-8991
+  @Test
   public void testRemoveUnsupportedPrefixFromGluedStringNodesWithSlash() {
-    runWithLanguageLevel(LanguageLevel.PYTHON34, () -> {
-      myFixture.configureByFile(getTestName(false) + ".py");
+    CodeInsightTestFixture myFixture = py.get().getFixture();
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON34, () -> {
+      myFixture.configureByFile(py.get().getTestName(false) + ".py");
       myFixture.checkHighlighting(true, false, false);
       final IntentionAction intentionAction = myFixture.findSingleIntention(PyPsiBundle.message("QFIX.remove.string.prefix", "F"));
       assertNotNull(intentionAction);
       myFixture.launchAction(intentionAction);
-      myFixture.checkResultByFile(getTestName(false) + "_after.py");
+      myFixture.checkResultByFile(py.get().getTestName(false) + "_after.py");
     });
   }
 
   // PY-8990
+  @Test
   public void testRemoveUnsupportedPrefixFromGluedStringNodesInParenthesis() {
-    runWithLanguageLevel(LanguageLevel.PYTHON34, () -> {
-      myFixture.configureByFile(getTestName(false) + ".py");
+    CodeInsightTestFixture myFixture = py.get().getFixture();
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON34, () -> {
+      myFixture.configureByFile(py.get().getTestName(false) + ".py");
       myFixture.checkHighlighting(true, false, false);
       final IntentionAction intentionAction = myFixture.findSingleIntention(PyPsiBundle.message("QFIX.remove.string.prefix", "F"));
       assertNotNull(intentionAction);
       myFixture.launchAction(intentionAction);
-      myFixture.checkResultByFile(getTestName(false) + "_after.py");
+      myFixture.checkResultByFile(py.get().getTestName(false) + "_after.py");
     });
   }
 
   // PY-30789
+  @Test
   public void testAddABCToSuperclasses() {
     final String[] testFiles = {
       "PyAbstractClassInspection/quickFix/AddABCToSuperclasses/main.py",
@@ -144,6 +178,7 @@ public class Py3QuickFixTest extends PyTestCase {
   }
 
   // PY-30789
+  @Test
   public void testAddImportedABCToSuperclasses() {
     doInspectionTest("PyAbstractClassInspection/quickFix/AddImportedABCToSuperclasses/main.py",
                      PyAbstractClassInspection.class,
@@ -153,6 +188,7 @@ public class Py3QuickFixTest extends PyTestCase {
   }
 
   // PY-12132
+  @Test
   public void testAddABCToSuperclassesCaretAtAbstractMethod() {
     doInspectionTest("PyAbstractClassInspection/quickFix/AddABCToSuperclassesCaretAtAbstractMethod/main.py",
                      PyAbstractClassInspection.class,
@@ -162,6 +198,7 @@ public class Py3QuickFixTest extends PyTestCase {
   }
 
   @TestFor(issues = "PY-84718")
+  @Test
   public void testAddModuleImportedABCToSuperclasses() {
     doInspectionTest("PyAbstractClassInspection/quickFix/AddModuleImportedABCToSuperclasses/main.py",
                      PyAbstractClassInspection.class,
@@ -171,6 +208,7 @@ public class Py3QuickFixTest extends PyTestCase {
   }
 
   @TestFor(issues = "PY-84718")
+  @Test
   public void testAddAliasedModuleImportedABCToSuperclasses() {
     doInspectionTest("PyAbstractClassInspection/quickFix/AddAliasedModuleImportedABCToSuperclasses/main.py",
                      PyAbstractClassInspection.class,
@@ -180,6 +218,7 @@ public class Py3QuickFixTest extends PyTestCase {
   }
 
   @TestFor(issues = "PY-84718")
+  @Test
   public void testAddAliasedImportedABCToSuperclasses() {
     doInspectionTest("PyAbstractClassInspection/quickFix/AddAliasedImportedABCToSuperclasses/main.py",
                      PyAbstractClassInspection.class,
@@ -189,6 +228,7 @@ public class Py3QuickFixTest extends PyTestCase {
   }
 
   // PY-30789
+  @Test
   public void testSetABCMetaAsMetaclassPy3() {
     final String[] testFiles = {
       "PyAbstractClassInspection/quickFix/SetABCMetaAsMetaclassPy3/main.py",
@@ -203,6 +243,7 @@ public class Py3QuickFixTest extends PyTestCase {
   }
 
   // PY-30789
+  @Test
   public void testSetImportedABCMetaAsMetaclassPy3() {
     doInspectionTest("PyAbstractClassInspection/quickFix/SetImportedABCMetaAsMetaclassPy3/main.py",
                      PyAbstractClassInspection.class,
@@ -212,6 +253,7 @@ public class Py3QuickFixTest extends PyTestCase {
   }
 
   // PY-12132
+  @Test
   public void testSetABCMetaAsMetaclassPy3CaretAtAbstractMethod() {
     doInspectionTest("PyAbstractClassInspection/quickFix/SetABCMetaAsMetaclassPy3CaretAtAbstractMethod/main.py",
                      PyAbstractClassInspection.class,
@@ -220,17 +262,11 @@ public class Py3QuickFixTest extends PyTestCase {
                      true);
   }
 
-  @Override
-  @NonNls
-  protected String getTestDataPath() {
-    return PythonTestUtil.getTestDataPath() + "/inspections/";
-  }
-
   private void doInspectionTest(@NotNull Class<? extends LocalInspectionTool> inspectionClass,
                                 @NotNull String quickFixName,
                                 boolean applyFix,
                                 boolean available) {
-    doInspectionTest(getTestName(false) + ".py", inspectionClass, quickFixName, applyFix, available);
+    doInspectionTest(py.get().getTestName(false) + ".py", inspectionClass, quickFixName, applyFix, available);
   }
 
   protected void doInspectionTest(@TestDataFile @NonNls @NotNull String testFileName,
@@ -255,6 +291,7 @@ public class Py3QuickFixTest extends PyTestCase {
                                   @NonNls @NotNull String quickFixName,
                                   boolean applyFix,
                                   boolean available) {
+    CodeInsightTestFixture myFixture = py.get().getFixture();
     myFixture.enableInspections(inspectionClass);
     myFixture.configureByFiles(testFiles);
     myFixture.checkHighlighting(true, false, false);
@@ -272,7 +309,7 @@ public class Py3QuickFixTest extends PyTestCase {
       }
     }
     else {
-      assertEmpty("Quick fix \"" + quickFixName + "\" should not be available", intentionActions);
+      assertThat(intentionActions).as("Quick fix \"" + quickFixName + "\" should not be available").isEmpty();
     }
   }
 

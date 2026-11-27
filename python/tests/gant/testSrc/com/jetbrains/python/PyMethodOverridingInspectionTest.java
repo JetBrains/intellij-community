@@ -16,85 +16,116 @@
 package com.jetbrains.python;
 
 import com.intellij.idea.TestFor;
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.jetbrains.python.allure.Layers;
 import com.jetbrains.python.allure.Subsystems;
-
-import com.jetbrains.python.fixtures.PyInspectionTestCase;
-import com.jetbrains.python.inspections.PyInspection;
+import com.jetbrains.python.fixtures.PyInspectionTestFixture;
 import com.jetbrains.python.inspections.PyMethodOverridingInspection;
-import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
+import static com.jetbrains.python.fixtures.PyInspectionTestFixtures.pyInspectionFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
+
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/inspections/PyMethodOverridingInspection")
 @Subsystems.Inspections
 @Layers.Functional
-public class PyMethodOverridingInspectionTest extends PyInspectionTestCase {
+public class PyMethodOverridingInspectionTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyInspectionTestFixture> inspection =
+    pyInspectionFixture(moduleFixture, PyMethodOverridingInspection.class, List.of(), false);
+
+  @Test
   public void testArgsKwargsOverrideArg() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testNotOverridingMethod() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testInitNew() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testArgsKwargsAsAllowAnything() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-1083
+  @Test
   public void testExtraKwargs() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-6700
+  @Test
   public void testBothArgsKwargs() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-6700
+  @Test
   public void testArgAndKwargs() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-7157
+  @Test
   public void testDefaultArgument() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-7162
+  @Test
   public void testLessArgumentsPlusDefaults() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testLessParametersAndKwargs() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-7159
+  @Test
   public void testRequiredParameterAndKwargs() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-7725
+  @Test
   public void testPropertySetter() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-10229
+  @Test
   public void testInstanceCheck() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-23513
+  @Test
   public void testOverriddingAbstractStaticMethodWithExpandedArguments() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-32556
+  @Test
   public void testOverriddingWithDecorator() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    class BaseClass():
                        def method(self, arg1):
                            pass
@@ -110,28 +141,33 @@ public class PyMethodOverridingInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-28506
+  @Test
   public void testDunderPostInitInDataclassHierarchy() {
-    doMultiFileTest();
+    inspection.get().doMultiFileTest();
   }
 
   // PY-35512
+  @Test
   public void testPositionalOnlyParameters() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-17828
+  @Test
   public void testDunderPrepare() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-33917
+  @Test
   public void testInitSubclass() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-87372
+  @Test
   public void testIncompatibleTypeInSignature() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    class Base():
                        def method(self, arg1: int):
                            pass
@@ -143,8 +179,9 @@ public class PyMethodOverridingInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-87372
+  @Test
   public void testIncompatibleReturnType() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    class Base():
                        def method(self, arg1: int) -> float:
                            pass
@@ -160,8 +197,9 @@ public class PyMethodOverridingInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-87372
+  @Test
   public void testIncompatiblePosContainer() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    class Base():
                        def method(self, *args: int):
                            pass
@@ -173,8 +211,9 @@ public class PyMethodOverridingInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-87372
+  @Test
   public void testOptionalVsNonOptionalParamType() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    class Base():
                        def method(self, a: int | None):
                            pass
@@ -186,8 +225,9 @@ public class PyMethodOverridingInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-87372
+  @Test
   public void testParamWithDefaultValue() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    class Base:
                        def foo(self, x: int):
                            pass
@@ -207,8 +247,9 @@ public class PyMethodOverridingInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-87372
+  @Test
   public void testCovariantReturnType() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    class Base():
                        def method(self) -> "Base":
                            pass
@@ -220,8 +261,9 @@ public class PyMethodOverridingInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-87372
+  @Test
   public void testClassmethodIncompatibility() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    class Base():
                        @classmethod
                        def method(cls, x: int):
@@ -235,8 +277,9 @@ public class PyMethodOverridingInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-87372
+  @Test
   public void testNoReturnTypeAnnotationNotReported() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    class Base():
                        def method(self, x: int): ...
                    
@@ -246,8 +289,9 @@ public class PyMethodOverridingInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-76896
+  @Test
   public void testIncompatibleConstructorsWithOverrideDecorator() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing import override
 
                    class Base:
@@ -263,8 +307,9 @@ public class PyMethodOverridingInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-76896
+  @Test
   public void testIncompatibleConstructorsWithoutOverrideDecorator() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    class Base:
                        def __init__(self, x: int) -> None: ...
                        def __new__(cls, x: int) -> "Base": ...
@@ -287,8 +332,9 @@ public class PyMethodOverridingInspectionTest extends PyInspectionTestCase {
   // 2. Constrained Base e.g., Base.method(self: MixinProtocol):
   //    Base explicitly restricts its receiver (e.g., in mixins). Child overrides MUST honor this 
   //    contract, so we keep the receiver in the override compatibility check.
+  @Test
   public void testExplicitReceiverDomainNotHonored() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing import Protocol
 
                    class HasValue(Protocol):
@@ -303,8 +349,9 @@ public class PyMethodOverridingInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-76896
+  @Test
   public void testExplicitReceiverDomainHonored() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing import Protocol
 
                    class HasValue(Protocol):
@@ -321,8 +368,9 @@ public class PyMethodOverridingInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-76896
+  @Test
   public void testChildOnlyNarrowingReceiverIsNotThisInspectionsJob() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing import Protocol
 
                    class HasValue(Protocol):
@@ -337,8 +385,9 @@ public class PyMethodOverridingInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-76896
+  @Test
   public void testImplicitReceiverStillDroppedForGenericMetaclassCall() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing import TypeVar
 
                    T = TypeVar("T")
@@ -350,8 +399,9 @@ public class PyMethodOverridingInspectionTest extends PyInspectionTestCase {
   }
 
   @TestFor(classes = PyMethodOverridingInspection.class)
+  @Test
   public void testIncompatibleOverrideOfSecondBase() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    class BaseA:
                        def meth(self, x: int) -> int: ...
 
@@ -364,8 +414,9 @@ public class PyMethodOverridingInspectionTest extends PyInspectionTestCase {
   }
 
   @TestFor(issues = "PY-57603")
+  @Test
   public void testAsyncMismatch() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    class Base:
                        async def do_async(self):
                            ...
@@ -383,8 +434,9 @@ public class PyMethodOverridingInspectionTest extends PyInspectionTestCase {
   }
 
   @TestFor(issues = "PY-57603")
+  @Test
   public void testAsyncMismatchWithCompatibleReturnType() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing import Awaitable
 
                    async def fetch_value():
@@ -407,8 +459,9 @@ public class PyMethodOverridingInspectionTest extends PyInspectionTestCase {
   }
 
   @TestFor(issues = "PY-57603")
+  @Test
   public void testAsyncMismatchWithReturnAnnotationsReportedOnce() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    class Base:
                        def run(self) -> None:
                            ...
@@ -420,8 +473,9 @@ public class PyMethodOverridingInspectionTest extends PyInspectionTestCase {
   }
 
   @TestFor(issues = "PY-57603")
+  @Test
   public void testAsyncMismatchIgnoresPlaceholdersAndGenerators() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from contextlib import asynccontextmanager
 
                    class Base:
@@ -445,16 +499,5 @@ public class PyMethodOverridingInspectionTest extends PyInspectionTestCase {
                        def session(self):
                            return super().session()
                    """);
-  }
-
-  @NotNull
-  @Override
-  protected Class<? extends PyInspection> getInspectionClass() {
-    return PyMethodOverridingInspection.class;
-  }
-
-  @Override
-  protected boolean isLowerCaseTestFile() {
-    return false;
   }
 }

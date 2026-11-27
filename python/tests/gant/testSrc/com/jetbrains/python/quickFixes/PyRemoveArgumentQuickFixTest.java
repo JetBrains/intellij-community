@@ -15,43 +15,61 @@
  */
 package com.jetbrains.python.quickFixes;
 
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
 import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.jetbrains.python.PyPsiBundle;
-import com.jetbrains.python.PyQuickFixTestCase;
+import com.jetbrains.python.PyQuickFixTestFixture;
 import com.jetbrains.python.allure.Layers;
 import com.jetbrains.python.allure.Subsystems;
 import com.jetbrains.python.inspections.PyArgumentListInspection;
 import com.jetbrains.python.psi.LanguageLevel;
+import org.junit.jupiter.api.Test;
 
-@TestDataPath("$CONTENT_ROOT/../testData/quickFixes/PyRemoveArgumentQuickFixTest/")
+import static com.jetbrains.python.PyQuickFixTestFixtures.pyQuickFixFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
+
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/quickFixes/PyRemoveArgumentQuickFixTest")
 @Subsystems.QuickFixes
 @Layers.Functional
-public class PyRemoveArgumentQuickFixTest extends PyQuickFixTestCase {
+public class PyRemoveArgumentQuickFixTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyQuickFixTestFixture> quickFix = pyQuickFixFixture(moduleFixture);
 
+  @Test
   public void testDuplicate() {
-    doQuickFixTest(PyArgumentListInspection.class, PyPsiBundle.message("QFIX.NAME.remove.argument"));
+    quickFix.get().doQuickFixTest(PyArgumentListInspection.class, PyPsiBundle.message("QFIX.NAME.remove.argument"));
   }
 
+  @Test
   public void testDuplicateArg() {
-    doQuickFixTest(PyArgumentListInspection.class,
+    quickFix.get().doQuickFixTest(PyArgumentListInspection.class,
                    PyPsiBundle.message("QFIX.NAME.remove.argument"),
                    LanguageLevel.PYTHON27);
   }
 
+  @Test
   public void testDuplicateKWArg() {
-    doQuickFixTest(PyArgumentListInspection.class,
+    quickFix.get().doQuickFixTest(PyArgumentListInspection.class,
                    PyPsiBundle.message("QFIX.NAME.remove.argument"),
                    LanguageLevel.PYTHON27);
   }
 
+  @Test
   public void testPostKwArg() {
-    doQuickFixTest(PyArgumentListInspection.class,
+    quickFix.get().doQuickFixTest(PyArgumentListInspection.class,
                    PyPsiBundle.message("QFIX.NAME.remove.argument"),
                    LanguageLevel.PYTHON27);
   }
 
+  @Test
   public void testUnexpected() {
-    doQuickFixTest(PyArgumentListInspection.class, PyPsiBundle.message("QFIX.NAME.remove.argument"));
+    quickFix.get().doQuickFixTest(PyArgumentListInspection.class, PyPsiBundle.message("QFIX.NAME.remove.argument"));
   }
 
 }

@@ -1,19 +1,25 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python
 
-import com.jetbrains.python.allure.Components
-import com.jetbrains.python.allure.Layers
-import com.jetbrains.python.allure.Subsystems
-
 import com.intellij.codeInsight.navigation.actions.GotoDeclarationOrUsageHandler2
 import com.intellij.codeInsight.navigation.actions.GotoDeclarationOrUsageHandler2.GTDUOutcome
 import com.intellij.ide.util.gotoByName.GotoSymbolModel2
 import com.intellij.idea.TestFor
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.readAction
 import com.intellij.psi.PsiElement
 import com.intellij.psi.util.parentOfType
+import com.intellij.testFramework.TestDataPath
+import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.fixtures.CodeInsightTestUtil
+import com.intellij.testFramework.junit5.TestApplication
+import com.jetbrains.python.allure.Components
+import com.jetbrains.python.allure.Layers
+import com.jetbrains.python.allure.Subsystems
 import com.jetbrains.python.codeInsight.PyTypedDictGoToDeclarationProvider
-import com.jetbrains.python.fixtures.PyTestCase
+import com.jetbrains.python.fixtures.pyTestFixture
+import com.jetbrains.python.fixtures.pyTestModuleFixture
+import com.jetbrains.python.fixtures.pyTestProjectFixture
 import com.jetbrains.python.psi.PyClass
 import com.jetbrains.python.psi.PyFile
 import com.jetbrains.python.psi.PyFunction
@@ -23,13 +29,30 @@ import com.jetbrains.python.psi.impl.PyPsiUtils
 import com.jetbrains.python.psi.types.TypeEvalContext
 import com.jetbrains.python.pyi.PyiFile
 import com.jetbrains.python.pyi.PyiUtil
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertInstanceOf
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
+@TestApplication
+@TestDataPath($$"$PROJECT_ROOT/community/python/testData/navigation")
 @Subsystems.CodeInsight
 @Components.Navigation
 @Layers.Functional
-class PyNavigationTest : PyTestCase() {
+class PyNavigationTest {
+  companion object {
+    private val projectFixture = pyTestProjectFixture()
+    private val moduleFixture = projectFixture.pyTestModuleFixture()
+  }
+
+  private val py by pyTestFixture(moduleFixture, PythonTestUtil.getTestDataPath() + "/navigation")
 
   // PY-35129
+  @Test
   fun testGoToDeclarationOnPyiFile() {
     configureByDir("onPyiFile")
     val target = gotoDeclaration()
@@ -37,35 +60,47 @@ class PyNavigationTest : PyTestCase() {
   }
 
   // PY-35129
+  @Test
   fun testGoToImplementationOnPyiFile() {
     configureByDir("onPyiFile")
-    val gotoData = CodeInsightTestUtil.gotoImplementation(myFixture.editor, myFixture.file)
-    assertSize(1, gotoData.targets)
-    checkPyNotPyi(gotoData.targets[0])
+    timeoutRunBlocking {
+      withContext(Dispatchers.EDT) {
+        val gotoData = CodeInsightTestUtil.gotoImplementation(py.fixture.editor, py.fixture.file)
+        assertEquals(1, gotoData.targets.size)
+        checkPyNotPyi(gotoData.targets[0])
+      }
+    }
   }
 
   // PY-35129
+  @Test
   fun testGoToDeclarationForDirectory() {
-    runWithAdditionalFileInLibDir("collections/__init__.py", "") {
-      configureByDir(getTestName(true))
+    py.runWithAdditionalFileInLibDir("collections/__init__.py", "") {
+      configureByDir(py.getTestName(true))
       val target = gotoDeclaration()
       checkPyNotPyi(target)
     }
   }
 
+  @Test
   fun testGoToClassField() {
-    myFixture.configureByFile("${getTestName(true)}.py")
-    val model = GotoSymbolModel2(myFixture.project, myFixture.testRootDisposable)
-    val elements = model.getElementsByName("some_field", false, "")
-    assertSize(1, elements)
-    assertInstanceOf(elements.first(), PyTargetExpression::class.java)
-    val expression = elements.first() as PyTargetExpression
-    assertEquals("some_field", expression.name)
-    assertNotNull(expression.containingClass)
-    assertEquals("MyClass", expression.containingClass?.name)
+    py.fixture.configureByFile("${py.getTestName(true)}.py")
+    val model = GotoSymbolModel2(py.fixture.project, py.testRootDisposable)
+    timeoutRunBlocking {
+      readAction {
+        val elements = model.getElementsByName("some_field", false, "")
+        assertEquals(1, elements.size)
+        assertInstanceOf(PyTargetExpression::class.java, elements.first())
+        val expression = elements.first() as PyTargetExpression
+        assertEquals("some_field", expression.name)
+        assertNotNull(expression.containingClass)
+        assertEquals("MyClass", expression.containingClass?.name)
+      }
+    }
   }
 
   // PY-42823
+  @Test
   fun testGotoDeclarationOrUsagesOnVariableDefinitionShowsUsages() {
     doTestGotoDeclarationOrUsagesOutcome(GTDUOutcome.SU,
                                          "v<caret>ar = 42\n" +
@@ -74,6 +109,7 @@ class PyNavigationTest : PyTestCase() {
   }
 
   // PY-42823
+  @Test
   fun testGotoDeclarationOrUsagesOnVariableReassignmentNavigatesToDefinition() {
     doTestGotoDeclarationOrUsagesOutcome(GTDUOutcome.GTD,
                                          "var = 42\n" +
@@ -82,6 +118,7 @@ class PyNavigationTest : PyTestCase() {
   }
 
   // PY-42823
+  @Test
   fun testGotoDeclarationOrUsagesOnVariableUsageNavigatesToDefinition() {
     doTestGotoDeclarationOrUsagesOutcome(GTDUOutcome.GTD,
                                          "var = 42\n" +
@@ -90,6 +127,7 @@ class PyNavigationTest : PyTestCase() {
   }
 
   // PY-71972
+  @Test
   fun testGotToDeclarationOrUsagesOnInstanceAttributeDefinitionShowsUsages() {
     doTestGotoDeclarationOrUsagesOutcome(GTDUOutcome.SU, """
           class C:
@@ -102,19 +140,21 @@ class PyNavigationTest : PyTestCase() {
     )
   }
 
+  @Test
   fun testGotoDeclarationOnInitialization() {
-    myFixture.configureByText(
+    py.fixture.configureByText(
       "a.py",
       "class MyClass:\n" +
       "  pass\n" +
       "MyCla<caret>ss()"
     )
     val target = gotoDeclaration()
-    assertInstanceOf(target, PyClass::class.java)
+    assertInstanceOf(PyClass::class.java, target)
   }
 
+  @Test
   fun testGotoDeclarationOnInitializationWithDunderInit() {
-    myFixture.configureByText(
+    py.fixture.configureByText(
       "a.py",
       "class MyClass:\n" +
       "  def __init__(self):\n" +
@@ -122,11 +162,12 @@ class PyNavigationTest : PyTestCase() {
       "MyCla<caret>ss()"
     )
     val target = gotoDeclaration()
-    assertInstanceOf(target, PyFunction::class.java)
+    assertInstanceOf(PyFunction::class.java, target)
   }
 
+  @Test
   fun testGotoDeclarationOnInitializationWithMetaclassDunderCall() {
-    myFixture.configureByText(
+    py.fixture.configureByText(
       "a.py",
       "class MyMeta(type):\n" +
       "  def __call__(self, p1, p2):\n" +
@@ -136,11 +177,12 @@ class PyNavigationTest : PyTestCase() {
       "MyCla<caret>ss()"
     )
     val target = gotoDeclaration()
-    assertInstanceOf(target, PyClass::class.java)
+    assertInstanceOf(PyClass::class.java, target)
   }
 
+  @Test
   fun testGotoDeclarationOnInitializationWithDunderInitAndMetaclassDunderCall() {
-    myFixture.configureByText(
+    py.fixture.configureByText(
       "a.py",
       "class MyMeta(type):\n" +
       "  def __call__(self, p1, p2) -> object:\n" +
@@ -151,13 +193,14 @@ class PyNavigationTest : PyTestCase() {
       "MyCla<caret>ss()"
     )
     val target = gotoDeclaration()
-    assertInstanceOf(target, PyClass::class.java)
+    assertInstanceOf(PyClass::class.java, target)
   }
 
+  @Test
   fun testGotoDeclarationOnInitializationWithDunderInitOverloads() {
     // go to the first overload
 
-    myFixture.configureByText(
+    py.fixture.configureByText(
       "a.py",
       "from typing import overload\n" +
       "class A:\n" +
@@ -174,18 +217,23 @@ class PyNavigationTest : PyTestCase() {
     )
 
     val foo = gotoDeclaration() as PyFunction
-    assertEquals(PyNames.INIT, foo.name)
+    timeoutRunBlocking {
+      readAction {
+        assertEquals(PyNames.INIT, foo.name)
 
-    val context = TypeEvalContext.codeAnalysis(myFixture.project, myFixture.file)
-    PyiUtil
-      .getOverloads(foo, context)
-      .forEach { if (it !== foo) assertTrue(PyPsiUtils.isBefore(foo, it)) }
+        val context = TypeEvalContext.codeAnalysis(py.fixture.project, py.fixture.file)
+        PyiUtil
+          .getOverloads(foo, context)
+          .forEach { if (it !== foo) assertTrue(PyPsiUtils.isBefore(foo, it)) }
+      }
+    }
   }
 
+  @Test
   fun testGotoDeclarationOnInitializationWithDunderInitOverloadsAndImplementation() {
     // go to the implementation
 
-    myFixture.configureByText(
+    py.fixture.configureByText(
       "a.py",
       "from typing import overload\n" +
       "class A:\n" +
@@ -204,91 +252,109 @@ class PyNavigationTest : PyTestCase() {
     )
 
     val foo = gotoDeclaration() as PyFunction
-    assertEquals(PyNames.INIT, foo.name)
+    timeoutRunBlocking {
+      readAction {
+        assertEquals(PyNames.INIT, foo.name)
 
-    val context = TypeEvalContext.codeAnalysis(myFixture.project, myFixture.file)
-    assertFalse(PyiUtil.isOverload(foo, context))
+        val context = TypeEvalContext.codeAnalysis(py.fixture.project, py.fixture.file)
+        assertFalse(PyiUtil.isOverload(foo, context))
+      }
+    }
   }
 
   // PY-38636
+  @Test
   fun testClassInPyiAssignedToFunctionInPy() {
-    myFixture.copyDirectoryToProject(getTestName(true), "")
-    myFixture.configureByFile("test.py")
+    py.fixture.copyDirectoryToProject(py.getTestName(true), "")
+    py.fixture.configureByFile("test.py")
     val target = gotoDeclaration()
-    assertInstanceOf(target, PyTargetExpression::class.java)
+    assertInstanceOf(PyTargetExpression::class.java, target)
     checkPyNotPyi(target?.containingFile)
   }
 
   // PY-38636
+  @Test
   fun testStubInUserCode() {
-    myFixture.copyDirectoryToProject("importFile", "")
-    myFixture.configureByFile("test.py")
-    runWithAdditionalClassEntryInSdkRoots(myFixture.findFileInTempDir("addRoots")) {
+    py.fixture.copyDirectoryToProject("importFile", "")
+    py.fixture.configureByFile("test.py")
+    py.runWithAdditionalClassEntryInSdkRoots(py.fixture.findFileInTempDir("addRoots")) {
       val target = gotoDeclaration()
       checkPyNotPyi(target?.containingFile)
     }
   }
 
   // PY-38636
+  @Test
   fun testClassInPyiClassInPy() {
-    myFixture.copyDirectoryToProject(getTestName(true), "")
-    myFixture.configureByFile("test.py")
+    py.fixture.copyDirectoryToProject(py.getTestName(true), "")
+    py.fixture.configureByFile("test.py")
     val target = gotoDeclaration()
-    assertInstanceOf(target, PyFunction::class.java)
+    assertInstanceOf(PyFunction::class.java, target)
     checkPyNotPyi(target?.containingFile)
   }
 
   // PY-54905
+  @Test
   fun testGoToImplementationFunctionInPackageWithInitPy() {
     doTestGotoImplementationNavigatesToPyNotPyi()
   }
 
   // PY-54905
+  @Test
   fun testGoToImplementationClassInPackageWithInitPy() {
     doTestGotoImplementationNavigatesToPyNotPyi()
   }
 
   // PY-54905 PY-54620
+  @Test
   fun testGoToImplementationClassInPackageWithInitPyi() {
     doTestGotoImplementationNavigatesToPyNotPyi()
   }
 
   // PY-54905
+  @Test
   fun testGoToImplementationFunctionInPyNotPyi() {
     doTestGotoImplementationNavigatesToPyNotPyi(2)
   }
 
   // PY-54905
+  @Test
   fun testGoToImplementationNameReExportedThroughAssignmentInPyiStub() {
     doTestGotoImplementationNavigatesToPyNotPyi()
   }
 
   // PY-61740
+  @Test
   fun testGoToDeclarationNameReExportedThroughAssignmentInPyiStub() {
     doTestGotoDeclarationNavigatesToPyNotPyi()
   }
 
   // PY-61740
+  @Test
   fun testGoToDeclarationNameReExportedThroughAssignmentInPyiStubTwice() {
     doTestGotoDeclarationNavigatesToPyNotPyi()
   }
 
   // PY-54905
+  @Test
   fun testGoToImplementationFunctionOverrides() {
     doTestGotoImplementationNavigatesToPyNotPyi(2)
   }
 
   // PY-54905
+  @Test
   fun testGoToImplementationClassInherits() {
     doTestGotoImplementationNavigatesToPyNotPyi(2)
   }
 
   // PY-61740
+  @Test
   fun testGoToDeclarationClassInPackageWithInitPyi() {
     doTestGotoDeclarationNavigatesToPyNotPyi()
   }
 
   // PY-63372
+  @Test
   fun testGotoDeclarationOrUsagesOnNewStyleTypeAliasDefinitionShowsUsages() {
     doTestGotoDeclarationOrUsagesOutcome(GTDUOutcome.SU,
                                          """
@@ -298,8 +364,9 @@ class PyNavigationTest : PyTestCase() {
   }
 
   // PY-51687
+  @Test
   fun testNavigationToTypedDictClass() {
-    myFixture.configureByText(
+    py.fixture.configureByText(
       "a.py",
       "from typing import TypedDict\n" +
       "\n" +
@@ -311,16 +378,21 @@ class PyNavigationTest : PyTestCase() {
       "\n" +
       "f = F<caret>oo(bar=1, baz=\"baz\")"
     )
-    val target = PyTypedDictGoToDeclarationProvider().getGotoDeclarationTarget(elementAtCaret, myFixture.editor)
-    assertInstanceOf(target, PyClass::class.java)
-    assertEquals("Foo", (target as PyClass).name)
+    timeoutRunBlocking {
+      readAction {
+        val target = PyTypedDictGoToDeclarationProvider().getGotoDeclarationTarget(py.getElementAtCaret(), py.fixture.editor)
+        assertInstanceOf(PyClass::class.java, target)
+        assertEquals("Foo", (target as PyClass).name)
+      }
+    }
   }
 
   // PY-80432
+  @Test
   fun testGoToCollectionsAbc() {
     // ensure that `collections.abc` navigates to `_collections_abc.py`, not `collections/abc.pyi`
-    runWithAdditionalFileInLibDir("_collections_abc.py", "class Mapping: ...") {
-      myFixture.configureByFile(getTestName(true) + "/test.py")
+    py.runWithAdditionalFileInLibDir("_collections_abc.py", "class Mapping: ...") {
+      py.fixture.configureByFile(py.getTestName(true) + "/test.py")
       val target = gotoDeclaration()
       assertNotNull(target)
       assertEquals("_collections_abc.py", target!!.containingFile.name)
@@ -328,10 +400,11 @@ class PyNavigationTest : PyTestCase() {
   }
 
   // PY-38169
+  @Test
   fun testGoToRealDefinitionNotTypeshed() {
     // ensure that `collections.abc.Mapping` navigates to `_collections_abc.py`, not `typing.pyi`
-    runWithAdditionalFileInLibDir("_collections_abc.py", "class Mapping: ...") {
-      myFixture.configureByFile(getTestName(true) + "/test.py")
+    py.runWithAdditionalFileInLibDir("_collections_abc.py", "class Mapping: ...") {
+      py.fixture.configureByFile(py.getTestName(true) + "/test.py")
       val target = gotoDeclaration()
       assertNotNull(target)
       assertEquals("_collections_abc.py", target!!.containingFile.name)
@@ -339,6 +412,7 @@ class PyNavigationTest : PyTestCase() {
   }
 
   // PY-80931
+  @Test
   fun testUnionAttribute() {
     val (a, b) = checkMulti(
       """
@@ -354,14 +428,19 @@ class PyNavigationTest : PyTestCase() {
       2,
     )
 
-    assertInstanceOf<PyTargetExpression>(a)
-    assertEquals("A", a.parentOfType<PyClass>()!!.name)
+    timeoutRunBlocking {
+      readAction {
+        assertInstanceOf<PyTargetExpression>(a)
+        assertEquals("A", a.parentOfType<PyClass>()!!.name)
 
-    assertInstanceOf<PyTargetExpression>(b)
-    assertEquals("B", b.parentOfType<PyClass>()!!.name)
+        assertInstanceOf<PyTargetExpression>(b)
+        assertEquals("B", b.parentOfType<PyClass>()!!.name)
+      }
+    }
   }
 
   // PY-53288
+  @Test
   fun testOperators() {
     val (a, b) = checkMulti(
       """
@@ -376,19 +455,24 @@ class PyNavigationTest : PyTestCase() {
       2,
     )
 
-    assertInstanceOf<PyFunction>(a)
-    assertEquals("__add__", a.name)
-    assertEquals("A", a.parentOfType<PyClass>()!!.name)
+    timeoutRunBlocking {
+      readAction {
+        assertInstanceOf<PyFunction>(a)
+        assertEquals("__add__", a.name)
+        assertEquals("A", a.parentOfType<PyClass>()!!.name)
 
-    assertInstanceOf<PyFunction>(b)
-    assertEquals("__radd__", b.name)
-    assertEquals("B", b.parentOfType<PyClass>()!!.name)
+        assertInstanceOf<PyFunction>(b)
+        assertEquals("__radd__", b.name)
+        assertEquals("B", b.parentOfType<PyClass>()!!.name)
 
+      }
+    }
   }
 
   // PY-81789
+  @Test
   fun `test import isn't declaration and only one from other file`() {
-    runWithAdditionalFileInLibDir(
+    py.runWithAdditionalFileInLibDir(
       "a.py",
       """
       a = 1
@@ -408,8 +492,9 @@ class PyNavigationTest : PyTestCase() {
   }
 
   // PY-82962
+  @Test
   fun testGoToDeclarationOnNewTypeConstructorCall() {
-    myFixture.configureByText(
+    py.fixture.configureByText(
       "a.py",
       """
       from typing import NewType
@@ -421,13 +506,18 @@ class PyNavigationTest : PyTestCase() {
       """.trimIndent()
     )
     val target = gotoDeclaration()
-    val targetExpr = assertInstanceOf(target, PyTargetExpression::class.java)
-    assertEquals("JobId", targetExpr.name)
+    timeoutRunBlocking {
+      readAction {
+        val targetExpr = assertInstanceOf(PyTargetExpression::class.java, target)
+        assertEquals("JobId", targetExpr.name)
+      }
+    }
   }
 
   // PY-82962
+  @Test
   fun testGoToDeclarationOnCollectionsNamedTupleConstructorCall() {
-    myFixture.configureByText(
+    py.fixture.configureByText(
       "a.py",
       """
       from collections import namedtuple
@@ -439,13 +529,18 @@ class PyNavigationTest : PyTestCase() {
       """.trimIndent()
     )
     val target = gotoDeclaration()
-    val targetExpr = assertInstanceOf(target, PyTargetExpression::class.java)
-    assertEquals("Point", targetExpr.name)
+    timeoutRunBlocking {
+      readAction {
+        val targetExpr = assertInstanceOf(PyTargetExpression::class.java, target)
+        assertEquals("Point", targetExpr.name)
+      }
+    }
   }
 
   // PY-82962
+  @Test
   fun testGoToDeclarationOnTypingNamedTupleConstructorCall() {
-    myFixture.configureByText(
+    py.fixture.configureByText(
       "a.py",
       """
       from typing import NamedTuple
@@ -457,13 +552,18 @@ class PyNavigationTest : PyTestCase() {
       """.trimIndent()
     )
     val target = gotoDeclaration()
-    val targetExpr = assertInstanceOf(target, PyTargetExpression::class.java)
-    assertEquals("Point", targetExpr.name)
+    timeoutRunBlocking {
+      readAction {
+        val targetExpr = assertInstanceOf(PyTargetExpression::class.java, target)
+        assertEquals("Point", targetExpr.name)
+      }
+    }
   }
 
   // PY-82962
+  @Test
   fun testGoToDeclarationOnTypedDictConstructorCall() {
-    myFixture.configureByText(
+    py.fixture.configureByText(
       "a.py",
       """
       from typing import TypedDict
@@ -475,13 +575,18 @@ class PyNavigationTest : PyTestCase() {
       """.trimIndent()
     )
     val target = gotoDeclaration()
-    val targetExpr = assertInstanceOf(target, PyTargetExpression::class.java)
-    assertEquals("Movie", targetExpr.name)
+    timeoutRunBlocking {
+      readAction {
+        val targetExpr = assertInstanceOf(PyTargetExpression::class.java, target)
+        assertEquals("Movie", targetExpr.name)
+      }
+    }
   }
 
   // PY-82962
+  @Test
   fun testGoToDeclarationOnEnumConstructorCall() {
-    myFixture.configureByText(
+    py.fixture.configureByText(
       "a.py",
       """
       from enum import Enum
@@ -493,20 +598,25 @@ class PyNavigationTest : PyTestCase() {
       """.trimIndent()
     )
     val target = gotoDeclaration()
-    val targetExpr = assertInstanceOf(target, PyTargetExpression::class.java)
-    assertEquals("Color", targetExpr.name)
+    timeoutRunBlocking {
+      readAction {
+        val targetExpr = assertInstanceOf(PyTargetExpression::class.java, target)
+        assertEquals("Color", targetExpr.name)
+      }
+    }
   }
 
   // PY-82962
+  @Test
   fun testGoToDeclarationOnImportedCollectionsNamedTupleConstructorCall() {
-    myFixture.addFileToProject(
+    py.fixture.addFileToProject(
       "m.py",
       """
       from collections import namedtuple
       Point = namedtuple("Point", ["x", "y"]) 
       """.trimIndent()
     )
-    myFixture.configureByText(
+    py.fixture.configureByText(
       "main.py",
       """
       from m import Point
@@ -516,13 +626,18 @@ class PyNavigationTest : PyTestCase() {
       """.trimIndent()
     )
     val target = gotoDeclaration()
-    val targetExpr = assertInstanceOf(target, PyTargetExpression::class.java)
-    assertEquals("Point", targetExpr.name)
-    assertEquals("m.py", targetExpr.containingFile.name)
+    timeoutRunBlocking {
+      readAction {
+        val targetExpr = assertInstanceOf(PyTargetExpression::class.java, target)
+        assertEquals("Point", targetExpr.name)
+        assertEquals("m.py", targetExpr.containingFile.name)
+      }
+    }
   }
 
+  @Test
   fun `test multi with pyi`() {
-    myFixture.copyDirectoryToProject("test_multi_with_pyi", "")
+    py.fixture.copyDirectoryToProject("test_multi_with_pyi", "")
     val (stubbed, local) = checkMulti(
       """
       if bool():
@@ -535,14 +650,19 @@ class PyNavigationTest : PyTestCase() {
       """.trimIndent(),
       2
     )
-    checkPyNotPyi(stubbed.containingFile)
-    assertEquals("stubbed.py", stubbed.containingFile.name)
+    timeoutRunBlocking {
+      readAction {
+        checkPyNotPyi(stubbed.containingFile)
+        assertEquals("stubbed.py", stubbed.containingFile.name)
 
-    checkPyNotPyi(local.containingFile)
-    assertEquals("test.py", local.containingFile.name)
+        checkPyNotPyi(local.containingFile)
+        assertEquals("test.py", local.containingFile.name)
+      }
+    }
   }
 
   @TestFor(issues = ["PY-85012"])
+  @Test
   fun `test gtd for local variable`() {
     val (result) = checkMulti(
       """
@@ -553,12 +673,13 @@ class PyNavigationTest : PyTestCase() {
     """.trimIndent(),
       1,
     )
-    assertEquals("a = 2", result.parent.text)
+    assertEquals("a = 2", timeoutRunBlocking { readAction { result.parent.text } })
   }
 
   @TestFor(issues=["PY-82222"])
+  @Test
   fun `test gtd prefer pyi over skeleton`() {
-    myFixture.configureByText("a.py", "in<caret>t")
+    py.fixture.configureByText("a.py", "in<caret>t")
     val target = gotoDeclaration()
     assertNotNull(target)
 
@@ -570,56 +691,60 @@ class PyNavigationTest : PyTestCase() {
   }
 
   private fun doTestGotoDeclarationNavigatesToPyNotPyi() {
-    myFixture.copyDirectoryToProject(getTestName(true), "")
-    myFixture.configureByFile("test.py")
+    py.fixture.copyDirectoryToProject(py.getTestName(true), "")
+    py.fixture.configureByFile("test.py")
     val target = gotoDeclaration()
-    checkPyNotPyi(target!!.containingFile)
+    checkPyNotPyi(timeoutRunBlocking { readAction { target!!.containingFile } })
   }
 
-  private fun gotoDeclaration(): PsiElement? {
-    return PyGotoDeclarationHandler().getGotoDeclarationTarget(elementAtCaret, myFixture.editor)
+  private fun gotoDeclaration(): PsiElement? = timeoutRunBlocking {
+    readAction { PyGotoDeclarationHandler().getGotoDeclarationTarget(py.getElementAtCaret(), py.fixture.editor) }
   }
 
   private fun doTestGotoImplementationNavigatesToPyNotPyi(numTargets: Int = 1) {
-    myFixture.copyDirectoryToProject(getTestName(true), "")
-    myFixture.configureByFile("test.py")
-    val gotoData = CodeInsightTestUtil.gotoImplementation(myFixture.editor, myFixture.file)
-    assertSize(numTargets, gotoData.targets)
-    for (target in gotoData.targets) {
-      checkPyNotPyi(target.containingFile)
+    py.fixture.copyDirectoryToProject(py.getTestName(true), "")
+    py.fixture.configureByFile("test.py")
+    timeoutRunBlocking {
+      withContext(Dispatchers.EDT) {
+        val gotoData = CodeInsightTestUtil.gotoImplementation(py.fixture.editor, py.fixture.file)
+        assertEquals(numTargets, gotoData.targets.size)
+        for (target in gotoData.targets) {
+          checkPyNotPyi(target.containingFile)
+        }
+      }
     }
   }
 
   private fun doTestGotoDeclarationOrUsagesOutcome(expectedOutcome: GTDUOutcome, text: String) {
-    myFixture.configureByText("a.py", text)
-    val actualOutcome = GotoDeclarationOrUsageHandler2.testGTDUOutcomeInNonBlockingReadAction(myFixture.editor, myFixture.file,
-                                                                                              myFixture.caretOffset)
+    py.fixture.configureByText("a.py", text)
+    val caretOffset = timeoutRunBlocking { readAction { py.fixture.caretOffset } }
+    val actualOutcome = GotoDeclarationOrUsageHandler2.testGTDUOutcomeInNonBlockingReadAction(py.fixture.editor, py.fixture.file,
+                                                                                              caretOffset)
     assertEquals(expectedOutcome, actualOutcome)
   }
 
   private fun configureByDir(dirName: String) {
-    myFixture.copyDirectoryToProject(dirName, "")
-    myFixture.configureByFile("test.py")
-    assertTrue(myFixture.elementAtCaret is PyiFile)
+    py.fixture.copyDirectoryToProject(dirName, "")
+    py.fixture.configureByFile("test.py")
+    assertTrue(timeoutRunBlocking { readAction { py.fixture.elementAtCaret } } is PyiFile)
   }
 
-
   private fun checkMulti(text: String, expectedSize: Int?): List<PsiElement> {
-    myFixture.configureByText("test.py", text)
-    return PyGotoDeclarationHandler()
-      .getGotoDeclarationTargets(elementAtCaret, -1, myFixture.editor)!!
-      .toList()
+    py.fixture.configureByText("test.py", text)
+    return timeoutRunBlocking {
+      readAction {
+        PyGotoDeclarationHandler()
+          .getGotoDeclarationTargets(py.getElementAtCaret(), -1, py.fixture.editor)!!
+          .toList()
+      }
+    }
       .also {
-        if (expectedSize != null) assertSize(expectedSize, it)
+        if (expectedSize != null) assertEquals(expectedSize, it.size)
       }
   }
 
   private fun checkPyNotPyi(file: PsiElement?) {
     assertTrue(file is PyFile)
     assertTrue(file !is PyiFile)
-  }
-
-  override fun getTestDataPath(): String {
-    return super.getTestDataPath() + "/navigation"
   }
 }

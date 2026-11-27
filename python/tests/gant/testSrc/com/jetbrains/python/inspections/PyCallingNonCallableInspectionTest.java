@@ -2,23 +2,40 @@
 package com.jetbrains.python.inspections;
 
 import com.intellij.idea.TestFor;
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.jetbrains.python.allure.Layers;
 import com.jetbrains.python.allure.Subsystems;
-import com.jetbrains.python.fixtures.PyInspectionTestCase;
+import com.jetbrains.python.fixtures.PyInspectionTestFixture;
 import com.jetbrains.python.psi.LanguageLevel;
-import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Test;
 
+import static com.jetbrains.python.fixtures.PyInspectionTestFixtures.pyInspectionFixture;
+import static com.jetbrains.python.fixtures.PyTestFixture.fixme;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
 
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/inspections/PyCallingNonCallableInspection")
 @Subsystems.Inspections
 @Layers.Functional
-public class PyCallingNonCallableInspectionTest extends PyInspectionTestCase {
+public class PyCallingNonCallableInspectionTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyInspectionTestFixture> inspection = pyInspectionFixture(moduleFixture, PyCallingNonCallableInspection.class);
+
+  @Test
   public void testTupleNonCallable() {
-    doTest();
+    inspection.get().doTest();
   }
 
   @TestFor(issues = "PY-84004")
+  @Test
   public void testCallingOptionalCallable() {
-    doTestByText(
+    inspection.get().doTestByText(
       """
         from typing import Callable
 
@@ -27,108 +44,129 @@ public class PyCallingNonCallableInspectionTest extends PyInspectionTestCase {
         """);
   }
 
+  @Test
   public void testStaticMeth() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testConcealer() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testModule() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testClassAsCallable() {  // PY-4061
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testClassAssignments() {  // PY-4061
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testNamedTupleCallable() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-3892
   public void _testCallableCheck() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testClassMethodFirstParam() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-4090
+  @Test
   public void testDecorators() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-4608
+  @Test
   public void testUnionType() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-8416
+  @Test
   public void testCallAttributeAssignment() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-5905
+  @Test
   public void testCallableClassDecorator() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-8182
+  @Test
   public void testGetattrCallable() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-8801
+  @Test
   public void testQualifiedNamedTuple() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-13051
+  @Test
   public void testCallDictSubscriptionExpression() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-12004
+  @Test
   public void testLocalCallableClass() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testStructuralType() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-26555
+  @Test
   public void testAfterModifierWrappingCall() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-28626
+  @Test
   public void testFunctionDecoratedAsContextManager() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-24161
+  @Test
   public void testGenericClassObjectTypeAnnotation() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-24161
+  @Test
   public void testExplicitClassObjectTypeAnnotation() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-31943
+  @Test
   public void testTypeVarBoundedWithCallable() {
-    runWithLanguageLevel(
+    inspection.get().runWithLanguageLevel(
       LanguageLevel.PYTHON36,
-      () -> doTestByText("""
+      () -> inspection.get().doTestByText("""
                            from typing import TypeVar, Callable, Any
 
                            F = TypeVar('F', bound=Callable[[], Any])
@@ -138,9 +176,9 @@ public class PyCallingNonCallableInspectionTest extends PyInspectionTestCase {
                                func()
                                <warning descr="'non_func' is not callable">non_func()</warning>""")
     );
-    runWithLanguageLevel(
+    inspection.get().runWithLanguageLevel(
       LanguageLevel.PYTHON36,
-      () -> doTestByText("""
+      () -> inspection.get().doTestByText("""
                            from typing import TypeVar, Callable, Any
 
                            F = TypeVar('F', Callable[[], Any], Callable[[], int])
@@ -153,16 +191,18 @@ public class PyCallingNonCallableInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-41676
+  @Test
   public void testThereIsNoInspectionOnCallProtectedByHasattr() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    def test(obj):
                        if hasattr(obj, "anything"):
                            pkgs = obj.anything()""");
   }
 
   // PY-85470
+  @Test
   public void testExplicitTypeAliasCallability() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing import TypeAlias as TA
                    
                    ExplicitUnionAlias: TA = list | set
@@ -172,12 +212,13 @@ public class PyCallingNonCallableInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-76839
+  @Test
   public void testImplicitTypeAliasCallability() {
     fixme(
       "PY-76839",
       AssertionError.class,
       "'ImplicitUnionAlias' is not callable",
-      () -> doTestByText("""
+      () -> inspection.get().doTestByText("""
                            ImplicitUnionAlias = list | set
                            ImplicitSingleAlias = list
                            a = <warning descr="'ImplicitUnionAlias' is not callable">ImplicitUnionAlias()</warning>
@@ -186,17 +227,12 @@ public class PyCallingNonCallableInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-76851
+  @Test
   public void testTypeStatementAliasCallability() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    type UnionAliasStatement = list | set
                    type SingleAliasStatement = list
                    a = <warning descr="'TypeAliasType' object is not callable">UnionAliasStatement()</warning>
                    b = <warning descr="'TypeAliasType' object is not callable">SingleAliasStatement()</warning>""");
-  }
-
-  @NotNull
-  @Override
-  protected Class<? extends PyInspection> getInspectionClass() {
-    return PyCallingNonCallableInspection.class;
   }
 }

@@ -15,20 +15,30 @@
  */
 package com.jetbrains.python.inspections
 
+import com.intellij.testFramework.TestDataPath
+import com.intellij.testFramework.junit5.TestApplication
 import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
+import com.jetbrains.python.fixtures.pyInspectionFixture
+import com.jetbrains.python.fixtures.pyTestModuleFixture
+import com.jetbrains.python.fixtures.pyTestProjectFixture
+import org.junit.jupiter.api.Test
 
-import com.jetbrains.python.fixtures.PyInspectionTestCase
-
+@TestApplication
+@TestDataPath($$"$PROJECT_ROOT/community/python/testData/inspections/PyTypeAliasRedeclarationInspection")
 @Subsystems.Inspections
 @Layers.Functional
-class PyTypeAliasRedeclarationInspectionTest : PyInspectionTestCase() {
-  // PY-76851
-  fun testTypeAliasRedeclaration() {
-    doTest()
+class PyTypeAliasRedeclarationInspectionTest {
+  companion object {
+    private val projectFixture = pyTestProjectFixture()
+    private val moduleFixture = projectFixture.pyTestModuleFixture()
   }
 
-  override fun getInspectionClass(): Class<out PyInspection?> {
-    return PyTypeAliasRedeclarationInspection::class.java
+  private val inspection by pyInspectionFixture(moduleFixture, PyTypeAliasRedeclarationInspection::class.java)
+
+  // PY-76851
+  @Test
+  fun testTypeAliasRedeclaration() {
+    inspection.doTest()
   }
 }

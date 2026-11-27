@@ -60,21 +60,33 @@ fun awaitPythonInterpreters(project: Project) {
   // The report of a step that does not end. A completed job gives no value to its promise, so the report goes here.
   val report = AtomicReference<String?>()
   val job = PyPackageCoroutine.getScope(project).launch {
-    var step = "the snapshot of the current interpreters"
-    // Shorter than the wait below, so a step that does not end gives this report, not a bare timeout.
-    val done = withTimeoutOrNull(DEFAULT_TEST_TIMEOUT - 2.seconds) {
-      EvoPyProjectModel.getInstance(project).awaitCurrentInterpreters()
-      step = "the derived roots"
-      awaitDerivedRootsForTests(project)
-      step = "the push of the language levels"
-      // A push of a new layout starts a dumb mode, so a test that starts before it can run in dumb mode.
-      awaitPythonLanguageLevelsForTests(project)
-    }
-    if (done == null) report.set(describeWait(project, step))
+    report.set(awaitPythonInterpreterSteps(project))
   }
   job.asPromise().waitForPromiseAndPumpEdt(DEFAULT_TEST_TIMEOUT)
   report.get()?.let { throw AssertionError(it) }
   IndexingTestUtil.waitUntilIndexesAreReady(project)
+}
+
+/** The suspend form of [awaitPythonInterpreters], for a JUnit 5 fixture. It does not pump the EDT. */
+@TestOnly
+suspend fun awaitPythonInterpretersSuspending(project: Project) {
+  awaitPythonInterpreterSteps(project)?.let { throw AssertionError(it) }
+  IndexingTestUtil.suspendUntilIndexesAreReady(project)
+}
+
+/** The steps of [awaitPythonInterpreters]. Returns the report of a step that does not end, or `null`. */
+private suspend fun awaitPythonInterpreterSteps(project: Project): String? {
+  var step = "the snapshot of the current interpreters"
+  // Shorter than the wait of the caller, so a step that does not end gives this report, not a bare timeout.
+  val done = withTimeoutOrNull(DEFAULT_TEST_TIMEOUT - 2.seconds) {
+    EvoPyProjectModel.getInstance(project).awaitCurrentInterpreters()
+    step = "the derived roots"
+    awaitDerivedRootsForTests(project)
+    step = "the push of the language levels"
+    // A push of a new layout starts a dumb mode, so a test that starts before it can run in dumb mode.
+    awaitPythonLanguageLevelsForTests(project)
+  }
+  return if (done == null) describeWait(project, step) else null
 }
 
 /** The report of a wait of [awaitPythonInterpreters] that did not end in [step]: the states that each step waits for. */

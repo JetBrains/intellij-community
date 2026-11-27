@@ -3,22 +3,36 @@ package com.jetbrains.python.inspections.typeignore
 
 import com.intellij.idea.TestFor
 import com.intellij.openapi.options.advanced.AdvancedSettings
+import com.intellij.testFramework.TestDataPath
+import com.intellij.testFramework.junit5.TestApplication
 import com.jetbrains.python.PyPsiBundle
 import com.jetbrains.python.PythonFileType
 import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
-import com.jetbrains.python.fixtures.PyTestCase
+import com.jetbrains.python.fixtures.pyTestFixture
+import com.jetbrains.python.fixtures.pyTestModuleFixture
+import com.jetbrains.python.fixtures.pyTestProjectFixture
 import com.jetbrains.python.inspections.PyTypeCheckerInspection
 import com.jetbrains.python.inspections.quickfix.PySuppressWithTypeIgnoreFix
 import com.jetbrains.python.inspections.unresolvedReference.PyUnresolvedReferencesInspection
+import org.junit.jupiter.api.Test
 
+@TestApplication
+@TestDataPath($$"$PROJECT_ROOT/community/python/testData")
 @Subsystems.Inspections
 @Layers.Functional
 @TestFor(issues = ["PY-90780"])
-class PySuppressWithTypeIgnoreFixTest : PyTestCase() {
+class PySuppressWithTypeIgnoreFixTest {
+  companion object {
+    private val projectFixture = pyTestProjectFixture()
+    private val moduleFixture = projectFixture.pyTestModuleFixture()
+  }
+
+  private val py by pyTestFixture(moduleFixture)
 
   private val fixName = PyPsiBundle.message("INSP.python.suppressor.suppress.with.type.ignore")
 
+  @Test
   fun testInsertsCodedTrailingComment() {
     doFixTest(
       """
@@ -32,6 +46,7 @@ class PySuppressWithTypeIgnoreFixTest : PyTestCase() {
     )
   }
 
+  @Test
   fun testWithPyCharmNamespace() {
     doFixTest(
       """
@@ -46,6 +61,7 @@ class PySuppressWithTypeIgnoreFixTest : PyTestCase() {
     )
   }
 
+  @Test
   fun testBareWhenCodeExcluded() {
     doFixTest(
       """
@@ -60,6 +76,7 @@ class PySuppressWithTypeIgnoreFixTest : PyTestCase() {
     )
   }
 
+  @Test
   fun testMergesIntoExistingTypeIgnore() {
     doFixTest(
       """
@@ -74,6 +91,7 @@ class PySuppressWithTypeIgnoreFixTest : PyTestCase() {
   }
 
   @TestFor(issues = ["PY-90780", "PY-90627"])
+  @Test
   fun testMergesIntoExistingPyCharmIgnore() {
     doFixTest(
       """
@@ -88,6 +106,7 @@ class PySuppressWithTypeIgnoreFixTest : PyTestCase() {
   }
 
   /** The existing comment names a PyCharm code, so a bare comment would suppress more. The fix adds the code. */
+  @Test
   fun testAddsCodeToExistingIgnoreWhenCodeExcluded() {
     doFixTest(
       """
@@ -104,6 +123,7 @@ class PySuppressWithTypeIgnoreFixTest : PyTestCase() {
 
   /** The `# pycharm: ignore` directive already makes every code a PyCharm code. */
   @TestFor(issues = ["PY-90780", "PY-90627"])
+  @Test
   fun testNoNamespaceInPyCharmIgnore() {
     doFixTest(
       """
@@ -119,6 +139,7 @@ class PySuppressWithTypeIgnoreFixTest : PyTestCase() {
   }
 
   @TestFor(issues = ["PY-90780", "PY-90787"])
+  @Test
   fun testGranularTypeCheckerCode() {
     doFixTest(
       """
@@ -143,14 +164,14 @@ class PySuppressWithTypeIgnoreFixTest : PyTestCase() {
     AdvancedSettings.setBoolean(PySuppressWithTypeIgnoreFix.INCLUDE_CODE_SETTING, includeCode)
     AdvancedSettings.setBoolean(PySuppressWithTypeIgnoreFix.PYCHARM_NAMESPACE_SETTING, pycharmNamespace)
     try {
-      myFixture.enableInspections(inspection)
-      myFixture.configureByText(PythonFileType.INSTANCE, before.trimIndent())
-      myFixture.doHighlighting()
+      py.fixture.enableInspections(inspection)
+      py.fixture.configureByText(PythonFileType.INSTANCE, before.trimIndent())
+      py.fixture.doHighlighting()
       // The suppressor EP can offer the (identically named) action more than once for a single highlight; the
       // real Alt-Enter popup de-duplicates by text, so just take the first.
-      val intention = myFixture.filterAvailableIntentions(fixName).first()
-      myFixture.launchAction(intention)
-      myFixture.checkResult(after.trimIndent())
+      val intention = py.fixture.filterAvailableIntentions(fixName).first()
+      py.fixture.launchAction(intention)
+      py.fixture.checkResult(after.trimIndent())
     }
     finally {
       AdvancedSettings.setBoolean(PySuppressWithTypeIgnoreFix.INCLUDE_CODE_SETTING, oldInclude)

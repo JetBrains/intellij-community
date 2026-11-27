@@ -15,12 +15,18 @@
  */
 package com.jetbrains.python;
 
-import com.jetbrains.python.allure.Layers;
-import com.jetbrains.python.allure.Subsystems;
-
+import com.intellij.openapi.application.ReadAction;
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.search.PsiElementProcessor;
 import com.intellij.psi.util.PsiTreeUtil;
+import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import com.jetbrains.python.PythonTestUtil;
+import com.jetbrains.python.allure.Layers;
+import com.jetbrains.python.allure.Subsystems;
 import com.jetbrains.python.documentation.docstrings.DocStringFormat;
 import com.jetbrains.python.documentation.docstrings.DocStringParser;
 import com.jetbrains.python.documentation.docstrings.GoogleCodeStyleDocString;
@@ -28,25 +34,41 @@ import com.jetbrains.python.documentation.docstrings.NumpyDocString;
 import com.jetbrains.python.documentation.docstrings.SectionBasedDocString;
 import com.jetbrains.python.documentation.docstrings.SectionBasedDocString.Section;
 import com.jetbrains.python.documentation.docstrings.SectionBasedDocString.SectionField;
-import com.jetbrains.python.fixtures.PyTestCase;
+import com.jetbrains.python.fixtures.PyTestFixture;
 import com.jetbrains.python.psi.PyStringLiteralExpression;
 import com.jetbrains.python.toolbox.Substring;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.Test;
 
 import java.util.List;
+
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * @author Mikhail Golubev
  */
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/docstrings")
 @Subsystems.QuickDocumentation
 @Layers.Functional
-public class PySectionBasedDocStringTest extends PyTestCase {
+public class PySectionBasedDocStringTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyTestFixture> py = pyTestFixture(moduleFixture, PythonTestUtil.getTestDataPath() + "/docstrings");
 
+  @Test
   public void testSimpleGoogleDocString() {
     checkSimpleDocstringStructure(findAndParseGoogleStyleDocString());
   }
 
+  @Test
   public void testSimpleNumpyDocstring() {
     checkSimpleDocstringStructure(findAndParseNumpyStyleDocString());
   }
@@ -54,11 +76,11 @@ public class PySectionBasedDocStringTest extends PyTestCase {
   private static void checkSimpleDocstringStructure(@NotNull SectionBasedDocString docString) {
     assertEquals("Summary", docString.getSummary());
     final List<Section> sections = docString.getSections();
-    assertSize(3, sections);
+    assertEquals(3, sections.size());
 
     assertEquals("parameters", sections.get(0).getNormalizedTitle());
     final List<SectionField> paramFields = sections.get(0).getFields();
-    assertSize(2, paramFields);
+    assertEquals(2, paramFields.size());
     final SectionField param1 = paramFields.get(0);
     assertEquals("x", param1.getName());
     assertEquals("int", param1.getType());
@@ -66,30 +88,30 @@ public class PySectionBasedDocStringTest extends PyTestCase {
 
     final SectionField param2 = paramFields.get(1);
     assertEquals("y", param2.getName());
-    assertEmpty(param2.getType());
+    assertThat(param2.getType()).isNullOrEmpty();
     assertEquals("second parameter\n" +
                  "with longer description", param2.getDescription());
 
     assertEquals("raises", sections.get(1).getNormalizedTitle());
     final List<SectionField> exceptionFields = sections.get(1).getFields();
-    assertSize(1, exceptionFields);
+    assertEquals(1, exceptionFields.size());
     final SectionField exception1 = exceptionFields.get(0);
-    assertEmpty(exception1.getName());
+    assertThat(exception1.getName()).isNullOrEmpty();
     assertEquals("Exception", exception1.getType());
     assertEquals("if anything bad happens", exception1.getDescription());
 
     assertEquals("returns", sections.get(2).getNormalizedTitle());
     final List<SectionField> returnFields = sections.get(2).getFields();
-    assertSize(1, returnFields);
+    assertEquals(1, returnFields.size());
     final SectionField return1 = returnFields.get(0);
-    assertEmpty(return1.getName());
+    assertThat(return1.getName()).isNullOrEmpty();
     assertEquals("None", return1.getType());
     assertEquals("always", return1.getDescription());
   }
 
   @NotNull
   private Substring findAndParseDocString() {
-    myFixture.configureByFile(getTestName(true) + ".py");
+    py.get().getFixture().configureByFile(py.get().getTestName(true) + ".py");
     final String docStringText = findFirstDocString();
 
     assertNotNull(docStringText);
@@ -117,66 +139,69 @@ public class PySectionBasedDocStringTest extends PyTestCase {
         return true;
       }
     };
-    PsiTreeUtil.processElements(myFixture.getFile(), processor);
+    PsiTreeUtil.processElements(py.get().getFixture().getFile(), processor);
     if (!processor.isFound()) {
       return null;
     }
     final PsiElement foundElement = processor.getFoundElement();
     assertNotNull(foundElement);
-    return ((PyStringLiteralExpression)foundElement).getStringValue();
+    return ReadAction.computeBlocking(() -> ((PyStringLiteralExpression)foundElement).getStringValue());
   }
 
+  @Test
   public void testSectionStartAfterQuotes() {
     final GoogleCodeStyleDocString docString = findAndParseGoogleStyleDocString();
-    assertEmpty(docString.getSummary());
+    assertThat(docString.getSummary()).isNullOrEmpty();
 
-    assertSize(2, docString.getSections());
+    assertEquals(2, docString.getSections().size());
 
     final Section examplesSection = docString.getSections().get(0);
     assertEquals("examples", examplesSection.getNormalizedTitle());
-    assertSize(1, examplesSection.getFields());
+    assertEquals(1, examplesSection.getFields().size());
     final SectionField example1 = examplesSection.getFields().get(0);
-    assertEmpty(example1.getName());
-    assertEmpty(example1.getType());
+    assertThat(example1.getName()).isNullOrEmpty();
+    assertThat(example1.getType()).isNullOrEmpty();
     assertEquals("Useless call\n" +
                  "func() == func()", example1.getDescription());
 
     final Section notesSection = docString.getSections().get(1);
     assertEquals("notes", notesSection.getNormalizedTitle());
-    assertSize(1, notesSection.getFields());
+    assertEquals(1, notesSection.getFields().size());
     final SectionField note1 = notesSection.getFields().get(0);
-    assertEmpty(note1.getName());
-    assertEmpty(note1.getType());
+    assertThat(note1.getName()).isNullOrEmpty();
+    assertThat(note1.getType()).isNullOrEmpty();
     assertEquals("some\n" +
                  "notes", note1.getDescription());
   }
 
+  @Test
   public void testTypeReferences() {
     final GoogleCodeStyleDocString docString = findAndParseGoogleStyleDocString();
-    assertEmpty(docString.getSummary());
-    assertSize(2, docString.getSections());
+    assertThat(docString.getSummary()).isNullOrEmpty();
+    assertEquals(2, docString.getSections().size());
 
     final Section paramSection = docString.getSections().get(0);
-    assertSize(1, paramSection.getFields());
+    assertEquals(1, paramSection.getFields().size());
     final SectionField param1 = paramSection.getFields().get(0);
     assertEquals("a1", param1.getName());
     assertEquals(":class:`MyClass`", param1.getType());
     assertEquals("used to call :def:`my_function` and access :attr:`my_attr`", param1.getDescription());
 
     final Section raisesSection = docString.getSections().get(1);
-    assertSize(1, raisesSection.getFields());
+    assertEquals(1, raisesSection.getFields().size());
     final SectionField exception1 = raisesSection.getFields().get(0);
-    assertEmpty(exception1.getName());
+    assertThat(exception1.getName()).isNullOrEmpty();
     assertEquals(":class:`MyException`", exception1.getType());
     assertEquals("thrown in case of any error", exception1.getDescription());
   }
 
+  @Test
   public void testNestedIndentation() {
     final GoogleCodeStyleDocString docString = findAndParseGoogleStyleDocString();
-    assertSize(1, docString.getSections());
+    assertEquals(1, docString.getSections().size());
     final Section section1 = docString.getSections().get(0);
     assertEquals("parameters", section1.getNormalizedTitle());
-    assertSize(1, section1.getFields());
+    assertEquals(1, section1.getFields().size());
     final SectionField param1 = section1.getFields().get(0);
     assertEquals("x", param1.getName());
     assertEquals("int", param1.getType());
@@ -190,6 +215,7 @@ public class PySectionBasedDocStringTest extends PyTestCase {
                        assert func(42) is None""", param1.getDescription());
   }
 
+  @Test
   public void testMultilineSummary() {
     final GoogleCodeStyleDocString docString = findAndParseGoogleStyleDocString();
     assertEquals("""
@@ -198,13 +224,14 @@ public class PySectionBasedDocStringTest extends PyTestCase {
                    Third line""", docString.getSummary());
   }
 
+  @Test
   public void testNumpyNamedReturnsAndYields() {
     final NumpyDocString docString = findAndParseNumpyStyleDocString();
-    assertEmpty(docString.getSummary());
-    assertSize(2, docString.getSections());
+    assertThat(docString.getSummary()).isNullOrEmpty();
+    assertEquals(2, docString.getSections().size());
 
     final Section returnSection = docString.getSections().get(0);
-    assertSize(2, returnSection.getFields());
+    assertEquals(2, returnSection.getFields().size());
 
     final SectionField return1 = returnSection.getFields().get(0);
     assertEquals("status_code", return1.getName());
@@ -217,7 +244,7 @@ public class PySectionBasedDocStringTest extends PyTestCase {
     assertEquals("path to template in template roots", return2.getDescription());
 
     final Section yieldSection = docString.getSections().get(1);
-    assertSize(1, yieldSection.getFields());
+    assertEquals(1, yieldSection.getFields().size());
     final SectionField yield1 = yieldSection.getFields().get(0);
     assertEquals("progress", yield1.getName());
     assertEquals("float", yield1.getType());
@@ -225,21 +252,23 @@ public class PySectionBasedDocStringTest extends PyTestCase {
                  "of the task", yield1.getDescription());
   }
 
+  @Test
   public void testNumpySignature() {
     final NumpyDocString docString = findAndParseNumpyStyleDocString();
     assertEquals("a.diagonal(offset=0, axis1=0, axis2=1)", docString.getSignature());
     assertEquals("Return specified diagonals.", docString.getSummary());
   }
 
+  @Test
   public void testNumpySectionBlockBreaksOnDoubleEmptyLine() {
     final NumpyDocString docString = findAndParseNumpyStyleDocString();
-    assertSize(1, docString.getSections());
+    assertEquals(1, docString.getSections().size());
     final Section paramSection = docString.getSections().get(0);
     assertEquals("parameters", paramSection.getNormalizedTitle());
-    assertSize(1, paramSection.getFields());
+    assertEquals(1, paramSection.getFields().size());
     final SectionField param1 = paramSection.getFields().get(0);
     assertEquals("x", param1.getName());
-    assertEmpty(param1.getType());
+    assertThat(param1.getType()).isNullOrEmpty();
     assertEquals("""
                    First line
                    Second line
@@ -248,66 +277,73 @@ public class PySectionBasedDocStringTest extends PyTestCase {
   }
 
   // PY-21883
+  @Test
   public void testNumpyCombinesParamsAndOtherParamsSections() {
     final NumpyDocString docString = findAndParseNumpyStyleDocString();
     final List<String> parameters = docString.getParameters();
     assertEquals(List.of("x", "y", "z"), parameters);
   }
 
+  @Test
   public void testGoogleEmptyParamTypeInParenthesis() {
     final GoogleCodeStyleDocString docString = findAndParseGoogleStyleDocString();
-    assertSize(1, docString.getSections());
+    assertEquals(1, docString.getSections().size());
     final Section paramSection = docString.getSections().get(0);
     assertEquals("parameters", paramSection.getNormalizedTitle());
-    assertSize(1, paramSection.getFields());
+    assertEquals(1, paramSection.getFields().size());
     final SectionField param1 = paramSection.getFields().get(0);
     assertEquals("x", param1.getName());
-    assertEmpty(param1.getDescription());
-    assertEmpty(param1.getType());
+    assertThat(param1.getDescription()).isNullOrEmpty();
+    assertThat(param1.getType()).isNullOrEmpty();
     assertNotNull(param1.getTypeAsSubstring());
     assertEquals(26, param1.getTypeAsSubstring().getStartOffset());
     assertEquals(26, param1.getTypeAsSubstring().getEndOffset());
   }
 
+  @Test
   public void testGoogleReturnTypeNoDescription() {
     final GoogleCodeStyleDocString docString = findAndParseGoogleStyleDocString();
-    assertSize(1, docString.getSections());
+    assertEquals(1, docString.getSections().size());
     final Section returnSection = docString.getSections().get(0);
     assertEquals("returns", returnSection.getNormalizedTitle());
-    assertSize(1, returnSection.getFields());
+    assertEquals(1, returnSection.getFields().size());
     final SectionField return1 = returnSection.getFields().get(0);
-    assertEmpty(return1.getName());
-    assertEmpty(return1.getDescription());
+    assertThat(return1.getName()).isNullOrEmpty();
+    assertThat(return1.getDescription()).isNullOrEmpty();
     assertEquals("object", return1.getType());
     assertNotNull(return1.getTypeAsSubstring());
     assertEquals(20, return1.getTypeAsSubstring().getStartOffset());
     assertEquals(26, return1.getTypeAsSubstring().getEndOffset());
   }
 
+  @Test
   public void testGoogleNoEmptyLineAfterSummary() {
     final GoogleCodeStyleDocString docString = findAndParseGoogleStyleDocString();
     assertEquals("Summary.", docString.getSummary());
-    assertSize(1, docString.getSections());
-    assertSize(1, docString.getSections().get(0).getFields());
+    assertEquals(1, docString.getSections().size());
+    assertEquals(1, docString.getSections().get(0).getFields().size());
   }
 
+  @Test
   public void testGoogleParametersSectionWithoutSummary() {
     final GoogleCodeStyleDocString docString = findAndParseGoogleStyleDocString();
-    assertEmpty(docString.getSummary());
-    assertSize(1, docString.getSections());
+    assertThat(docString.getSummary()).isNullOrEmpty();
+    assertEquals(1, docString.getSections().size());
     final Section paramSection = docString.getSections().get(0);
     assertEquals("parameters", paramSection.getNormalizedTitle());
-    assertSize(1, paramSection.getFields());
+    assertEquals(1, paramSection.getFields().size());
   }
 
+  @Test
   public void testGoogleKeywordArgumentsSection() {
     final GoogleCodeStyleDocString docString = findAndParseGoogleStyleDocString();
-    assertEmpty(docString.getSummary());
-    assertSize(1, docString.getSections());
+    assertThat(docString.getSummary()).isNullOrEmpty();
+    assertEquals(1, docString.getSections().size());
     assertEquals("keyword arguments", docString.getSections().get(0).getNormalizedTitle());
   }
 
   // PY-16766
+  @Test
   public void testGoogleDocStringContentDetection() {
     assertTrue(DocStringParser.isLikeGoogleDocString(
       """
@@ -322,91 +358,99 @@ public class PySectionBasedDocStringTest extends PyTestCase {
         """));
   }
 
+  @Test
   public void testNumpyEmptySectionIndent() {
     final NumpyDocString docString = findAndParseNumpyStyleDocString();
-    assertSize(3, docString.getSections());
+    assertEquals(3, docString.getSections().size());
     final Section paramSection = docString.getSections().get(0);
     assertEquals("parameters", paramSection.getNormalizedTitle());
-    assertSize(2, paramSection.getFields());
+    assertEquals(2, paramSection.getFields().size());
     final Section exampleSection = docString.getSections().get(1);
-    assertSize(1, exampleSection.getFields());
+    assertEquals(1, exampleSection.getFields().size());
     assertEquals("First sentence.\n" +
                  "Second sentence.", exampleSection.getFields().get(0).getDescription());
     final Section returnSection = docString.getSections().get(2);
-    assertSize(1, returnSection.getFields());
+    assertEquals(1, returnSection.getFields().size());
     assertEquals("Something", returnSection.getFields().get(0).getType());
   }
 
+  @Test
   public void testGoogleParamNamedLikeSection() {
     final GoogleCodeStyleDocString docString = findAndParseGoogleStyleDocString();
-    assertSize(1, docString.getSections());
+    assertEquals(1, docString.getSections().size());
     final Section paramSection = docString.getSections().get(0);
-    assertSize(2, paramSection.getFields());
+    assertEquals(2, paramSection.getFields().size());
     assertEquals("x", paramSection.getFields().get(0).getName());
     assertEquals("args", paramSection.getFields().get(1).getName());
   }
 
+  @Test
   public void testGoogleNoColonAfterParameter() {
     final GoogleCodeStyleDocString docString = findAndParseGoogleStyleDocString();
-    assertSize(1, docString.getSections());
+    assertEquals(1, docString.getSections().size());
     final Section paramSection = docString.getSections().get(0);
-    assertSize(2, paramSection.getFields());
+    assertEquals(2, paramSection.getFields().size());
     final SectionField x = paramSection.getFields().get(0);
     assertEquals("x", x.getName());
-    assertEmpty(x.getType());
-    assertEmpty(x.getDescription());
+    assertThat(x.getType()).isNullOrEmpty();
+    assertThat(x.getDescription()).isNullOrEmpty();
 
     final SectionField y = paramSection.getFields().get(1);
     assertEquals("y", y.getName());
     assertEquals("int", y.getType());
-    assertEmpty(y.getDescription());
+    assertThat(y.getDescription()).isNullOrEmpty();
   }
 
+  @Test
   public void testNumpyMultipleReturns() {
     final NumpyDocString docString = findAndParseNumpyStyleDocString();
-    assertSize(1, docString.getSections());
+    assertEquals(1, docString.getSections().size());
     final Section returnSection = docString.getSections().get(0);
-    assertSize(2, returnSection.getFields());
+    assertEquals(2, returnSection.getFields().size());
   }
 
   // PY-16908
+  @Test
   public void testNumpyCombinedParamDeclarations() {
     final NumpyDocString docString = findAndParseNumpyStyleDocString();
-    assertSize(1, docString.getSections());
+    assertEquals(1, docString.getSections().size());
     final Section paramSection = docString.getSections().get(0);
-    assertSize(1, paramSection.getFields());
+    assertEquals(1, paramSection.getFields().size());
     final SectionField firstField = paramSection.getFields().get(0);
-    assertSameElements(firstField.getNames(), "x", "y", "args", "kwargs");
+    assertThat(firstField.getNames()).containsExactlyInAnyOrder("x", "y", "args", "kwargs");
     assertEquals(firstField.getType(), "Any");
     assertEquals(firstField.getDescription(), "description");
   }
 
   // PY-16991
+  @Test
   public void testGoogleMandatoryIndentationInsideSection() {
     final GoogleCodeStyleDocString docString = findAndParseGoogleStyleDocString();
-    assertSize(3, docString.getSections());
-    assertEmpty(docString.getSections().get(0).getFields());
-    assertSize(1, docString.getSections().get(1).getFields());
+    assertEquals(3, docString.getSections().size());
+    assertThat(docString.getSections().get(0).getFields()).isEmpty();
+    assertEquals(1, docString.getSections().get(1).getFields().size());
     final Section thirdSection = docString.getSections().get(2);
-    assertSize(1, thirdSection.getFields());
+    assertEquals(1, thirdSection.getFields().size());
     final SectionField firstExample = thirdSection.getFields().get(0);
-    assertEmpty(firstExample.getName());
-    assertEmpty(firstExample.getType());
+    assertThat(firstExample.getName()).isNullOrEmpty();
+    assertThat(firstExample.getType()).isNullOrEmpty();
     assertEquals("first line\n" +
                  "second line", firstExample.getDescription());
   }
 
   // PY-17002
+  @Test
   public void testGoogleNoClosingParenthesisAfterParamType() {
     final GoogleCodeStyleDocString docString = findAndParseGoogleStyleDocString();
-    assertSize(1, docString.getSections());
+    assertEquals(1, docString.getSections().size());
     final List<SectionField> params = docString.getSections().get(0).getFields();
-    assertSize(2, params);
+    assertEquals(2, params.size());
     assertEquals("Foo", params.get(0).getType());
     assertEquals("Bar", params.get(1).getType());
   }
 
   // PY-17657, PY-16303
+  @Test
   public void testNotGoogleFormatIfDocstringContainTags() {
     assertEquals(DocStringFormat.REST, DocStringParser.guessDocStringFormat("""
                                                                             ""\"
@@ -425,12 +469,14 @@ public class PySectionBasedDocStringTest extends PyTestCase {
   }
 
   // PY-31025
+  @Test
   public void testGoogleDescriptionOfReturnValueWithoutType() {
     final GoogleCodeStyleDocString docString = findAndParseGoogleStyleDocString();
     assertEquals("return value description", docString.getReturnDescription());
   }
 
   // PY-31025
+  @Test
   public void testGoogleMultilineDescriptionOfReturnValueWithoutType() {
     final GoogleCodeStyleDocString docString = findAndParseGoogleStyleDocString();
     assertEquals("return value description\n" +
@@ -438,13 +484,9 @@ public class PySectionBasedDocStringTest extends PyTestCase {
   }
 
   // PY-31025
+  @Test
   public void testGoogleDescriptionOfReturnValueOnNextLine() {
     final GoogleCodeStyleDocString docString = findAndParseGoogleStyleDocString();
     assertEquals("return value description", docString.getReturnDescription());
-  }
-
-  @Override
-  protected String getTestDataPath() {
-    return super.getTestDataPath() + "/docstrings";
   }
 }

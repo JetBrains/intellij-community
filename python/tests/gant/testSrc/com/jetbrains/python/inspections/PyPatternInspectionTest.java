@@ -1,18 +1,32 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.inspections;
 
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.jetbrains.python.allure.Layers;
 import com.jetbrains.python.allure.Subsystems;
+import com.jetbrains.python.fixtures.PyInspectionTestFixture;
+import org.junit.jupiter.api.Test;
 
-import com.jetbrains.python.fixtures.PyInspectionTestCase;
-import org.jetbrains.annotations.NotNull;
+import static com.jetbrains.python.fixtures.PyInspectionTestFixtures.pyInspectionFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
 
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/inspections/PyPatternInspection")
 @Subsystems.Inspections
 @Layers.Functional
-public class PyPatternInspectionTest extends PyInspectionTestCase {
+public class PyPatternInspectionTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyInspectionTestFixture> inspection = pyInspectionFixture(moduleFixture, PyPatternInspection.class);
 
+  @Test
   public void testNoMatchArgsPositional() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 class C:
     def __init__(self, a, b):
         self.a = a
@@ -26,8 +40,9 @@ match obj:
         """);
   }
 
+  @Test
   public void testTooManyPositional() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 class Point:
     __match_args__ = ("x", "y")
     def __init__(self, x, y, z=0):
@@ -42,8 +57,9 @@ def f(p):
         """);
   }
 
+  @Test
   public void testPositionalKeywordConflict() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 class Point:
     __match_args__ = ("x", "y")
     def __init__(self, x, y):
@@ -57,15 +73,17 @@ def f(p):
         """);
   }
 
+  @Test
   public void testInvalidMatchArgsType() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 class D:
     __match_args__ = <warning descr="Expected type 'tuple[str, ...]', got 'Literal[42]' instead">42</warning>
         """);
   }
 
+  @Test
   public void testSimplifyAsPattern() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 x = []
 
 match x:
@@ -74,8 +92,9 @@ match x:
         """);
   }
 
+  @Test
   public void testKeywordsOnlyNoMatchArgsShouldNotWarn() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 class C:
     def __init__(self, a, b):
         self.a = a
@@ -88,8 +107,9 @@ def f(obj):
     """);
   }
 
+  @Test
   public void testBuiltinClassPatternNoWarnings() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 x = []
 
 match x:
@@ -98,8 +118,9 @@ match x:
     """);
   }
 
+  @Test
   public void testZeroLengthMatchArgsAndTooMany() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 class Z:
     __match_args__ = ()
 
@@ -112,8 +133,9 @@ def f(z):
     """);
   }
 
+  @Test
   public void testConflictOnSecondPositional() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 class Point:
     __match_args__ = ("x", "y")
     def __init__(self, x, y):
@@ -127,8 +149,9 @@ def f(p):
     """);
   }
 
+  @Test
   public void testMultipleExtraPositionals() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 class A:
     __match_args__ = ("x",)
     def __init__(self, x):
@@ -141,8 +164,9 @@ def f(a):
     """);
   }
 
+  @Test
   public void testNonStringElementInSequenceNoTypeError() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 class D:
     def __init__(self):
         self.x = 0
@@ -150,8 +174,9 @@ class D:
     """);
   }
 
+  @Test
   public void testMatchArgsInheritedFromBase() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 class Base:
     __match_args__ = ("x",)
     def __init__(self, x):
@@ -167,8 +192,9 @@ def f(d):
     """);
   }
 
+  @Test
   public void testSimplifyAsPatternNoTarget() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 x = []
 
 match x:
@@ -177,8 +203,9 @@ match x:
     """);
   }
 
+  @Test
   public void testSimplifyAsPatternNonBuiltinNoWarning() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 class C:
     pass
 
@@ -189,8 +216,9 @@ match c:
     """);
   }
 
+  @Test
   public void testKeywordNotInMatchArgsWithExtraPositionalNoConflict() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 class P:
     __match_args__ = ("x", "y")
     def __init__(self, x, y):
@@ -204,8 +232,9 @@ def f(p):
     """);
   }
 
+  @Test
   public void testExactPositionalCountNoWarning() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 class P:
     __match_args__ = ("x", "y")
     def __init__(self, x, y):
@@ -219,8 +248,9 @@ def f(p):
     """);
   }
 
+  @Test
   public void testAllAttributesKnownInMatchArgs() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 class E:
     def __init__(self):
         self.x = 0
@@ -229,8 +259,9 @@ class E:
     """);
   }
 
+  @Test
   public void testSimplifyAsPatternInt() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 x = 42
 
 match x:
@@ -239,8 +270,9 @@ match x:
         """);
   }
 
+  @Test
   public void testSimplifyAsPatternDict() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 x = {}
 
 match x:
@@ -249,8 +281,9 @@ match x:
         """);
   }
 
+  @Test
   public void testSimplifyAsPatternWithArgumentsNoWarning() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 x = []
 
 match x:
@@ -259,36 +292,41 @@ match x:
     """);
   }
 
+  @Test
   public void testMatchArgsInvalidTypeList() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 class D:
     __match_args__ = <warning descr="Expected type 'tuple[str, ...]', got 'list[str]' instead">["x", "y"]</warning>
     """);
   }
 
+  @Test
   public void testMatchArgsInvalidTypeSet() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 class D:
     __match_args__ = <warning descr="Expected type 'tuple[str, ...]', got 'set[str]' instead">{"x", "y"}</warning>
     """);
   }
 
+  @Test
   public void testMatchArgsInvalidTypeNone() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 class D:
     __match_args__ = <warning descr="Expected type 'tuple[str, ...]', got 'None' instead">None</warning>
     """);
   }
 
+  @Test
   public void testMatchArgsInvalidTupleOfInts() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 class D:
     __match_args__ = (<warning descr="Expected type 'tuple[str, ...]', got 'tuple[Literal[1], Literal[2], Literal[3]]' instead">1, 2, 3</warning>)
     """);
   }
 
+  @Test
   public void testInheritedMatchArgsFromBase() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 class Base:
     __match_args__ = ("x",)
     def __init__(self, x):
@@ -304,8 +342,9 @@ def f(d):
     """);
   }
 
+  @Test
   public void testClassWithoutInitNoWarning() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 class C:
     pass
 
@@ -316,8 +355,9 @@ def f(c):
     """);
   }
 
+  @Test
   public void testEmptyClassWithPositionalPatternWarning() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 class C:
     pass
 
@@ -329,8 +369,9 @@ def f(c):
   }
 
   // PY-86019
+  @Test
   public void testFunctionPattern() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    def f():
                        pass
                    
@@ -341,8 +382,9 @@ def f(c):
   }
 
   // PY-86019
+  @Test
   public void testInstancePattern() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    x = 1
                    match 1:
                        case <warning descr="Class pattern requires a class, but 'x' can be 'Literal[1]'">x</warning>():
@@ -351,8 +393,9 @@ def f(c):
   }
 
   // PY-86019
+  @Test
   public void testUnionOfClassesPattern() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    class A: pass
                    class B: pass
                    
@@ -368,8 +411,9 @@ def f(c):
   }
 
   // PY-86019
+  @Test
   public void testUnionOfClassAndFunctionPattern() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    class A: pass
                    def f(): pass
                    
@@ -382,19 +426,14 @@ def f(c):
   }
 
   // PY-86019
+  @Test
   public void testAnyPattern() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing import Any
                    def g(c: Any):
                        match 1:
                            case c():
                                pass
                    """);
-  }
-
-  @NotNull
-  @Override
-  protected Class<? extends PyInspection> getInspectionClass() {
-    return PyPatternInspection.class;
   }
 }

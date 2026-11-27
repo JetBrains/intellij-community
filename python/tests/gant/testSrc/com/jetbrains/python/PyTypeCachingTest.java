@@ -1,19 +1,25 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python;
 
-import com.jetbrains.python.allure.Layers;
-import com.jetbrains.python.allure.Subsystems;
-
 import com.intellij.idea.TestFor;
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.command.WriteCommandAction;
+import com.intellij.openapi.module.Module;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.StandardFileSystems;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiFile;
+import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import com.jetbrains.python.PythonTestUtil;
+import com.jetbrains.python.allure.Layers;
+import com.jetbrains.python.allure.Subsystems;
 import com.jetbrains.python.codeInsight.PyCodeInsightCounters;
 import com.jetbrains.python.codeInsight.PyCodeInsightCounters.Counter;
 import com.jetbrains.python.documentation.PythonDocumentationProvider;
-import com.jetbrains.python.fixtures.PyTestCase;
+import com.jetbrains.python.fixtures.PyTestFixture;
 import com.jetbrains.python.inspections.PyTypeCheckerInspection;
 import com.jetbrains.python.psi.PyFunction;
 import com.jetbrains.python.psi.PyReferenceExpression;
@@ -23,71 +29,96 @@ import com.jetbrains.python.psi.types.TypeEvalConstraints;
 import com.jetbrains.python.psi.types.TypeEvalContext;
 import com.jetbrains.python.psi.types.TypeEvalContextCache;
 import kotlin.Unit;
-import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 
+import static com.jetbrains.python.fixtures.PyTestFixture.assertType;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/caching")
 @Subsystems.CodeInsight
 @Layers.Functional
-public final class PyTypeCachingTest extends PyTestCase {
+public final class PyTypeCachingTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyTestFixture> py = pyTestFixture(moduleFixture, PythonTestUtil.getTestDataPath() + "/caching/");
+
+  @Test
   public void testInspectionPassAfterUserInitiatedAction() {
+    CodeInsightTestFixture myFixture = py.get().getFixture();
     myFixture.copyDirectoryToProject("NonAnnotatedDefinitionInAnotherProjectFile", "");
     myFixture.configureFromTempProjectFile("a.py");
 
     // Here can be any action using TypeEvalContext with myAllowStubToAST==true
-    PyTargetExpression argument = myFixture.findElementByText("x", PyTargetExpression.class);
-    String argumentQuickDoc = new PythonDocumentationProvider().generateDoc(argument, argument);
+    PyTargetExpression argument = ReadAction.computeBlocking(() -> myFixture.findElementByText("x", PyTargetExpression.class));
+    String argumentQuickDoc = ReadAction.computeBlocking(() -> new PythonDocumentationProvider().generateDoc(argument, argument));
     assertTrue(argumentQuickDoc.contains("<span style=\"color:#000000;\">Literal[\"foo\"]</span>"));
-
 
     myFixture.enableInspections(PyTypeCheckerInspection.class);
     myFixture.checkHighlighting();
   }
 
+  @Test
   public void testUserInitiatedActionAfterInspectionPass() {
+    CodeInsightTestFixture myFixture = py.get().getFixture();
     myFixture.copyDirectoryToProject("NonAnnotatedDefinitionInAnotherProjectFile", "");
     myFixture.configureFromTempProjectFile("a.py");
 
     myFixture.enableInspections(PyTypeCheckerInspection.class);
     myFixture.checkHighlighting();
 
-    PyTargetExpression argument = myFixture.findElementByText("x", PyTargetExpression.class);
-    String argumentQuickDoc = new PythonDocumentationProvider().generateDoc(argument, argument);
+    PyTargetExpression argument = ReadAction.computeBlocking(() -> myFixture.findElementByText("x", PyTargetExpression.class));
+    String argumentQuickDoc = ReadAction.computeBlocking(() -> new PythonDocumentationProvider().generateDoc(argument, argument));
     assertTrue(argumentQuickDoc.contains("</span><span style=\"color:#000000;\">Literal[\"foo\"]</span>"));
   }
 
+  @Test
   public void testProjectPyiStubChangesLibraryType() {
-    final String libRootPath = getTestDataPath() + "/" + getTestName(false) + "/lib";
+    CodeInsightTestFixture myFixture = py.get().getFixture();
+    final String libRootPath = py.get().getTestDataPath() + "/" + py.get().getTestName(false) + "/lib";
     final VirtualFile libRoot = StandardFileSystems.local().findFileByPath(libRootPath);
-    runWithAdditionalClassEntryInSdkRoots(libRoot, () -> {
-      myFixture.copyDirectoryToProject(getTestName(false) + "/user", "");
+    py.get().runWithAdditionalClassEntryInSdkRoots(libRoot, () -> {
+      myFixture.copyDirectoryToProject(py.get().getTestName(false) + "/user", "");
       myFixture.configureFromTempProjectFile("main.py");
-      assertType("int", 
-                 myFixture.findElementByText("expr", PyTargetExpression.class), 
-                 TypeEvalContext.userInitiated(myFixture.getProject(), myFixture.getFile()));
+      ReadAction.runBlocking(() -> {
+        assertType("int", 
+                   myFixture.findElementByText("expr", PyTargetExpression.class), 
+                   TypeEvalContext.userInitiated(myFixture.getProject(), myFixture.getFile()));
+      });
 
       // Change the return type annotation in the project .pyi stub
       PsiFile userPyiStub = myFixture.configureFromTempProjectFile("mylib2.pyi");
-      PyReferenceExpression returnTypeHint = myFixture.findElementByText("int", PyReferenceExpression.class);
+      PyReferenceExpression returnTypeHint = ReadAction.computeBlocking(() -> myFixture.findElementByText("int", PyReferenceExpression.class));
       WriteCommandAction.runWriteCommandAction(myFixture.getProject(), () -> {
         PyUtil.updateDocumentUnblockedAndCommitted(userPyiStub, document -> {
           document.replaceString(returnTypeHint.getTextOffset(), returnTypeHint.getTextRange().getEndOffset(), "str");
         });  
       });
-      PyFunction func = myFixture.findElementByText("func", PyFunction.class);
+      PyFunction func = ReadAction.computeBlocking(() -> myFixture.findElementByText("func", PyFunction.class));
       assertType("def func() -> str", func, TypeEvalContext.userInitiated(myFixture.getProject(), myFixture.getFile()));
 
       myFixture.configureFromTempProjectFile("main.py");
-      assertType("str",
-                 myFixture.findElementByText("expr", PyTargetExpression.class),
-                 TypeEvalContext.userInitiated(myFixture.getProject(), myFixture.getFile()));
+      ReadAction.runBlocking(() -> {
+        assertType("str",
+                   myFixture.findElementByText("expr", PyTargetExpression.class),
+                   TypeEvalContext.userInitiated(myFixture.getProject(), myFixture.getFile()));
+      });
     });
   }
 
   @TestFor(issues = "PY-83189")
+  @Test
   public void testRepeatedContextLookupBuildsNoContext() {
+    CodeInsightTestFixture myFixture = py.get().getFixture();
     myFixture.configureByText("a.py", "x = 1");
     final Project project = myFixture.getProject();
     final PsiFile file = myFixture.getFile();
@@ -108,12 +139,7 @@ public final class PyTypeCachingTest extends PyTestCase {
         return Unit.INSTANCE;
       });
       assertSame(first, second[0]);
-      assertEquals("A cached context is found without building a new one", Long.valueOf(0), counts.get(Counter.CONTEXTS_CONSTRUCTED));
+      assertEquals(Long.valueOf(0), counts.get(Counter.CONTEXTS_CONSTRUCTED), "A cached context is found without building a new one");
     }
-  }
-
-  @Override
-  public @NotNull String getTestDataPath() {
-    return super.getTestDataPath() + "/caching/";
   }
 }

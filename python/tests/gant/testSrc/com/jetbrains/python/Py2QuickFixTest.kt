@@ -4,19 +4,23 @@ package com.jetbrains.python
 import com.intellij.codeInspection.LocalInspectionTool
 import com.intellij.codeInspection.ex.InspectionProfileImpl
 import com.intellij.idea.TestFor
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.impl.NonBlockingReadActionImpl
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.python.community.testFramework.fixme
-import com.intellij.testFramework.LightProjectDescriptor
 import com.intellij.testFramework.TestDataFile
 import com.intellij.testFramework.TestDataPath
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
 import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
 import com.jetbrains.python.codeInsight.PyCodeInsightBundle
 import com.jetbrains.python.codeInsight.PyCodeInsightSettings
 import com.jetbrains.python.documentation.docstrings.DocStringFormat
-import com.jetbrains.python.fixtures.PyTestCase
 import com.jetbrains.python.fixtures.awaitPythonInterpreters
+import com.jetbrains.python.fixtures.pyTestFixture
+import com.jetbrains.python.fixtures.pyTestModuleFixture
+import com.jetbrains.python.fixtures.pyTestProjectFixture
 import com.jetbrains.python.inspections.PyAbstractClassInspection
 import com.jetbrains.python.inspections.PyArgumentEqualDefaultInspection
 import com.jetbrains.python.inspections.PyArgumentListInspection
@@ -47,30 +51,41 @@ import com.jetbrains.python.inspections.PyUnnecessaryBackslashInspection
 import com.jetbrains.python.inspections.unresolvedReference.PyUnresolvedReferencesInspection
 import com.jetbrains.python.psi.LanguageLevel
 import com.jetbrains.python.quickFixes.PyRenameElementQuickFixTest
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.assertj.core.api.Assertions.assertThat
 import org.intellij.lang.regexp.inspection.RegExpRedundantEscapeInspection
 import org.jetbrains.annotations.NonNls
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
-@TestDataPath("\$CONTENT_ROOT/../testData/inspections/")
+@TestApplication
+@TestDataPath($$"$PROJECT_ROOT/community/python/testData/inspections")
 @Subsystems.QuickFixes
 @Layers.Functional
-class Py2QuickFixTest : PyTestCase() {
-  override fun getProjectDescriptor(): LightProjectDescriptor = ourPy2Descriptor
+class Py2QuickFixTest {
+  private val py by pyTestFixture(moduleFixture, PythonTestUtil.getTestDataPath() + "/inspections/")
 
   @Throws(Exception::class)
-  override fun setUp() {
-    super.setUp()
+  @BeforeEach
+  fun setUp() {
     InspectionProfileImpl.INIT_INSPECTIONS = true
-    myFixture.setCaresAboutInjection(false)
-    awaitPythonInterpreters(myFixture.project)
-    PyRenameElementQuickFixTest.registerTestNameSuggestionProvider(testRootDisposable)
+    py.fixture.setCaresAboutInjection(false)
+    awaitPythonInterpreters(py.fixture.project)
+    PyRenameElementQuickFixTest.registerTestNameSuggestionProvider(py.testRootDisposable)
   }
 
   @Throws(Exception::class)
-  override fun tearDown() {
+  @AfterEach
+  fun tearDown() {
     InspectionProfileImpl.INIT_INSPECTIONS = false
-    super.tearDown()
   }
 
+  @Test
   fun testAddImport() {
     doInspectionTest(
       arrayOf("AddImport.py", "ImportTarget.py"),
@@ -81,6 +96,7 @@ class Py2QuickFixTest : PyTestCase() {
     )
   }
 
+  @Test
   fun testAddImportDoc() {
     doInspectionTest(
       arrayOf("AddImportDoc.py", "ImportTarget.py"),
@@ -92,6 +108,7 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-728
+  @Test
   fun testAddImportDocComment() {
     doInspectionTest(
       arrayOf("AddImportDocComment.py", "ImportTarget.py"),
@@ -102,6 +119,7 @@ class Py2QuickFixTest : PyTestCase() {
     )
   }
 
+  @Test
   fun testImportFromModule() {
     doInspectionTest(
       arrayOf("importFromModule/foo/bar.py", "importFromModule/foo/baz.py", "importFromModule/foo/__init__.py"),
@@ -113,27 +131,30 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-14365
+  @Test
   fun testObjectBaseIsNotShownInAutoImportQuickfix() {
-    myFixture.copyDirectoryToProject("objectBaseIsNotShownInAutoImportQuickfix", "")
-    myFixture.configureByFile("main.py")
-    myFixture.enableInspections(PyUnresolvedReferencesInspection::class.java)
-    val intention = myFixture.findSingleIntention("Import")
+    py.fixture.copyDirectoryToProject("objectBaseIsNotShownInAutoImportQuickfix", "")
+    py.fixture.configureByFile("main.py")
+    py.fixture.enableInspections(PyUnresolvedReferencesInspection::class.java)
+    val intention = py.fixture.findSingleIntention("Import")
     assertNotNull(intention)
     assertEquals("Import 'module.MyOldStyleClass'", intention.text)
   }
 
   // PY-6302
+  @Test
   fun testImportFromModuleStar() {
-    myFixture.enableInspections(PyUnresolvedReferencesInspection::class.java)
-    myFixture.copyDirectoryToProject("importFromModuleStar", "")
-    myFixture.configureFromTempProjectFile("source.py")
-    myFixture.checkHighlighting(true, false, false)
-    val intentionAction = myFixture.findSingleIntention("Import 'target.xyzzy'")
+    py.fixture.enableInspections(PyUnresolvedReferencesInspection::class.java)
+    py.fixture.copyDirectoryToProject("importFromModuleStar", "")
+    py.fixture.configureFromTempProjectFile("source.py")
+    py.fixture.checkHighlighting(true, false, false)
+    val intentionAction = py.fixture.findSingleIntention("Import 'target.xyzzy'")
     assertNotNull(intentionAction)
-    myFixture.launchAction(intentionAction)
-    myFixture.checkResultByFile("importFromModuleStar/source_after.py")
+    py.fixture.launchAction(intentionAction)
+    py.fixture.checkResultByFile("importFromModuleStar/source_after.py")
   }
 
+  @Test
   fun testQualifyByImport() {
     val settings = PyCodeInsightSettings.getInstance()
     val oldPreferFrom = settings.PREFER_FROM_IMPORT
@@ -152,6 +173,7 @@ class Py2QuickFixTest : PyTestCase() {
     }
   }
 
+  @Test
   fun testAddToImportFromList() {
     doInspectionTest(
       arrayOf("AddToImportFromList.py", "AddToImportFromFoo.py"),
@@ -162,6 +184,7 @@ class Py2QuickFixTest : PyTestCase() {
     )
   }
 
+  @Test
   fun testAddSelf() {
     doInspectionTest(
       PyMethodParametersInspection::class.java,
@@ -171,6 +194,7 @@ class Py2QuickFixTest : PyTestCase() {
     )
   }
 
+  @Test
   fun testReplacePrint() {
     doInspectionTest(
       PyCompatibilityInspection::class.java,
@@ -181,6 +205,7 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-22045
+  @Test
   fun testBatchReplacePrintInsertsFutureImportOnlyOnce() {
     doInspectionTest(
       PyCompatibilityInspection::class.java,
@@ -191,6 +216,7 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-4556
+  @Test
   fun testAddSelfFunction() {
     doInspectionTest(
       "AddSelfFunction.py",
@@ -202,6 +228,7 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-9721
+  @Test
   fun testAddSelfToClassmethod() {
     doInspectionTest(
       "AddSelfToClassmethod.py",
@@ -212,6 +239,7 @@ class Py2QuickFixTest : PyTestCase() {
     )
   }
 
+  @Test
   fun testAddCls() {
     doInspectionTest(
       PyMethodParametersInspection::class.java,
@@ -221,6 +249,7 @@ class Py2QuickFixTest : PyTestCase() {
     )
   }
 
+  @Test
   fun testRenameToSelf() {
     doInspectionTest(
       PyMethodParametersInspection::class.java,
@@ -230,6 +259,7 @@ class Py2QuickFixTest : PyTestCase() {
     )
   }
 
+  @Test
   fun testRemoveTrailingSemicolon() {
     doInspectionTest(
       PyTrailingSemicolonInspection::class.java,
@@ -239,6 +269,7 @@ class Py2QuickFixTest : PyTestCase() {
     )
   }
 
+  @Test
   fun testDictCreation() {
     doInspectionTest(
       PyDictCreationInspection::class.java,
@@ -249,6 +280,7 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-6283
+  @Test
   fun testDictCreationTuple() {
     doInspectionTest(
       PyDictCreationInspection::class.java,
@@ -259,6 +291,7 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-7318
+  @Test
   fun testDictCreationDuplicate() {
     doInspectionTest(
       PyDictCreationInspection::class.java,
@@ -269,8 +302,9 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-40177
+  @Test
   fun testDictCreationWithDoubleStars() {
-    runWithLanguageLevel(LanguageLevel.getLatest()) {
+    py.runWithLanguageLevel(LanguageLevel.getLatest()) {
       doInspectionTest(
         PyDictCreationInspection::class.java,
         PyPsiBundle.message("QFIX.dict.creation"),
@@ -280,6 +314,7 @@ class Py2QuickFixTest : PyTestCase() {
     }
   }
 
+  @Test
   fun testTransformClassicClass() {
     doInspectionTest(
       PyClassicStyleClassInspection::class.java,
@@ -289,6 +324,7 @@ class Py2QuickFixTest : PyTestCase() {
     )
   }
 
+  @Test
   fun testAddGlobalStatement() {
     doInspectionTest(
       PyUnboundLocalVariableInspection::class.java,
@@ -298,6 +334,7 @@ class Py2QuickFixTest : PyTestCase() {
     )
   }
 
+  @Test
   fun testAddGlobalExistingStatement() {
     doInspectionTest(
       PyUnboundLocalVariableInspection::class.java,
@@ -307,6 +344,7 @@ class Py2QuickFixTest : PyTestCase() {
     )
   }
 
+  @Test
   fun testSimplifyBooleanCheck() {
     doInspectionTest(
       PySimplifyBooleanCheckInspection::class.java,
@@ -317,8 +355,9 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   @TestFor(issues = ["PY-89366"])
+  @Test
   fun testSimplifyBooleanCheckNegative() {
-    runWithLanguageLevel(LanguageLevel.getLatest()) {
+    py.runWithLanguageLevel(LanguageLevel.getLatest()) {
       doInspectionTest<PySimplifyBooleanCheckInspection>(
         PyPsiBundle.message("QFIX.simplify.boolean.expression", "not b"),
         true,
@@ -327,6 +366,7 @@ class Py2QuickFixTest : PyTestCase() {
     }
   }
 
+  @Test
   fun testMoveFromFutureImport() {
     doInspectionTest(
       PyFromFutureImportInspection::class.java,
@@ -337,6 +377,7 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-10080
+  @Test
   fun testMoveFromFutureImportDocString() {
     doInspectionTest(
       PyFromFutureImportInspection::class.java,
@@ -347,6 +388,7 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-23475
+  @Test
   fun testMoveFromFutureImportAboveModuleLevelDunder() {
     doInspectionTest(
       PyFromFutureImportInspection::class.java,
@@ -356,6 +398,7 @@ class Py2QuickFixTest : PyTestCase() {
     )
   }
 
+  @Test
   fun testComparisonWithNone() {
     doInspectionTest(
       PyComparisonWithNoneInspection::class.java,
@@ -365,6 +408,7 @@ class Py2QuickFixTest : PyTestCase() {
     )
   }
 
+  @Test
   fun testAddClassFix() {
     doInspectionTest(
       "AddClass.py",
@@ -376,8 +420,9 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-42389
+  @Test
   fun testAddClassFixPython3() {
-    runWithLanguageLevel(LanguageLevel.getLatest()) {
+    py.runWithLanguageLevel(LanguageLevel.getLatest()) {
       doInspectionTest(
         PyUnresolvedReferencesInspection::class.java,
         "Create class 'Xyzzy'",
@@ -388,6 +433,7 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-21204
+  @Test
   fun testAddClassFromTypeComment() {
     doInspectionTest(
       PyUnresolvedReferencesInspection::class.java,
@@ -398,8 +444,9 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-21204
+  @Test
   fun testAddClassFromFString() {
-    runWithLanguageLevel(LanguageLevel.PYTHON36) {
+    py.runWithLanguageLevel(LanguageLevel.PYTHON36) {
       doInspectionTest(
         PyUnresolvedReferencesInspection::class.java,
         "Create class 'MyClass'",
@@ -410,6 +457,7 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-33802
+  @Test
   fun testAddClassToImportedModule() {
     doMultiFilesInspectionTest(
       PyUnresolvedReferencesInspection::class.java,
@@ -419,6 +467,7 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-33802
+  @Test
   fun testAddClassToImportedPackage() {
     doMultiFilesInspectionTest(
       PyUnresolvedReferencesInspection::class.java,
@@ -428,6 +477,7 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-33802
+  @Test
   fun testAddClassToModuleInFromImport() {
     doMultiFilesInspectionTest(
       PyUnresolvedReferencesInspection::class.java,
@@ -437,6 +487,7 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-33802
+  @Test
   fun testAddClassToPackageInFromImport() {
     doMultiFilesInspectionTest(
       PyUnresolvedReferencesInspection::class.java,
@@ -446,8 +497,9 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-21204
+  @Test
   fun testAddFunctionFromFString() {
-    runWithLanguageLevel(LanguageLevel.PYTHON36) {
+    py.runWithLanguageLevel(LanguageLevel.PYTHON36) {
       doInspectionTest(
         PyUnresolvedReferencesInspection::class.java,
         PyPsiBundle.message("QFIX.NAME.unresolved.reference.create.function", "my_function"),
@@ -458,6 +510,7 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-1465
+  @Test
   fun testAddFunctionToModuleInImport() {
     doMultiFilesInspectionTest(
       PyUnresolvedReferencesInspection::class.java,
@@ -467,6 +520,7 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-34710
+  @Test
   fun testAddFunctionToModuleInFromImport() {
     doMultiFilesInspectionTest(
       PyUnresolvedReferencesInspection::class.java,
@@ -476,6 +530,7 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-34710
+  @Test
   fun testAddFunctionToPackageInFromImport() {
     doMultiFilesInspectionTest(
       PyUnresolvedReferencesInspection::class.java,
@@ -485,6 +540,7 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-84710
+  @Test
   fun testDoNotAddFunctionInsideImport() {
     doMultiFilesNegativeInspectionTest(
       PyUnresolvedReferencesInspection::class.java,
@@ -493,6 +549,7 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-84710
+  @Test
   fun testDoNotAddFunctionInsideFromImportSource() {
     doMultiFilesNegativeInspectionTest(
       PyUnresolvedReferencesInspection::class.java,
@@ -501,18 +558,20 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-1470
+  @Test
   fun testRedundantParentheses() {
     val testFiles = arrayOf("RedundantParentheses.py")
-    myFixture.enableInspections(PyRedundantParenthesesInspection::class.java)
-    myFixture.configureByFiles(*testFiles)
-    myFixture.checkHighlighting(true, false, true)
-    val intentionAction = myFixture.findSingleIntention(PyPsiBundle.message("QFIX.redundant.parentheses"))
+    py.fixture.enableInspections(PyRedundantParenthesesInspection::class.java)
+    py.fixture.configureByFiles(*testFiles)
+    py.fixture.checkHighlighting(true, false, true)
+    val intentionAction = py.fixture.findSingleIntention(PyPsiBundle.message("QFIX.redundant.parentheses"))
     assertNotNull(intentionAction)
-    myFixture.launchAction(intentionAction)
-    myFixture.checkResultByFile(graftBeforeExt(testFiles[0], "_after"))
+    py.fixture.launchAction(intentionAction)
+    py.fixture.checkResultByFile(graftBeforeExt(testFiles[0], "_after"))
   }
 
   // PY-3095
+  @Test
   fun testRedundantParenthesesBoolean() {
     doInspectionTest(
       PyRedundantParenthesesInspection::class.java,
@@ -523,6 +582,7 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-3239
+  @Test
   fun testRedundantParenthesesMore() {
     doInspectionTest(
       PyRedundantParenthesesInspection::class.java,
@@ -533,6 +593,7 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-12679
+  @Test
   fun testRedundantParenthesesParenthesizedExpression() {
     doInspectionTest(
       PyRedundantParenthesesInspection::class.java,
@@ -542,6 +603,7 @@ class Py2QuickFixTest : PyTestCase() {
     )
   }
 
+  @Test
   fun testRedundantParenthesesMultipleParentheses() {
     doInspectionTest(
       PyRedundantParenthesesInspection::class.java,
@@ -552,6 +614,7 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-15506
+  @Test
   fun testEmptyListOfBaseClasses() {
     doInspectionTest(
       PyRedundantParenthesesInspection::class.java,
@@ -562,6 +625,7 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-18203
+  @Test
   fun testRedundantParenthesesInTuples() {
     doInspectionTest(
       PyRedundantParenthesesInspection::class.java,
@@ -572,6 +636,7 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-1020
+  @Test
   fun testChainedComparisons() {
     doInspectionTest(
       PyChainedComparisonsInspection::class.java,
@@ -582,6 +647,7 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-3126
+  @Test
   fun testChainedComparison1() {
     doInspectionTest(
       PyChainedComparisonsInspection::class.java,
@@ -592,6 +658,7 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-3126
+  @Test
   fun testChainedComparison2() {
     doInspectionTest(
       PyChainedComparisonsInspection::class.java,
@@ -602,6 +669,7 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-3126
+  @Test
   fun testChainedComparison3() {
     doInspectionTest(
       PyChainedComparisonsInspection::class.java,
@@ -612,6 +680,7 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-5623
+  @Test
   fun testChainedComparison4() {
     doInspectionTest(
       PyChainedComparisonsInspection::class.java,
@@ -622,6 +691,7 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-6467
+  @Test
   fun testChainedComparison5() {
     doInspectionTest(
       PyChainedComparisonsInspection::class.java,
@@ -632,6 +702,7 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-20004
+  @Test
   fun testChainedComparison7() {
     doInspectionTest(
       PyChainedComparisonsInspection::class.java,
@@ -642,6 +713,7 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-14002
+  @Test
   fun testChainedComparisonWithCommonBinaryExpression() {
     doInspectionTest(
       PyChainedComparisonsInspection::class.java,
@@ -652,6 +724,7 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-19583
+  @Test
   fun testChainedComparison6() {
     doInspectionTest(
       PyChainedComparisonsInspection::class.java,
@@ -662,6 +735,7 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-24942
+  @Test
   fun testChainedComparison8() {
     doInspectionTest(
       PyChainedComparisonsInspection::class.java,
@@ -672,6 +746,7 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-29121
+  @Test
   fun testChainedComparison9() {
     doInspectionTest(
       PyChainedComparisonsInspection::class.java,
@@ -682,6 +757,7 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-1362, PY-2585
+  @Test
   fun testStatementEffect() {
     doInspectionTest(
       PyStatementEffectInspection::class.java,
@@ -692,6 +768,7 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-1265
+  @Test
   fun testStatementEffectIntroduceVariable() {
     doInspectionTest(
       PyStatementEffectInspection::class.java,
@@ -702,6 +779,7 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-2092
+  @Test
   fun testUnresolvedRefCreateFunction() {
     doInspectionTest(
       PyUnresolvedReferencesInspection::class.java,
@@ -711,8 +789,9 @@ class Py2QuickFixTest : PyTestCase() {
     )
   }
 
+  @Test
   fun testUnresolvedRefCreateAsyncFunction() {
-    runWithLanguageLevel(LanguageLevel.getLatest()) {
+    py.runWithLanguageLevel(LanguageLevel.getLatest()) {
       doInspectionTest(
         PyUnresolvedReferencesInspection::class.java,
         PyPsiBundle.message("QFIX.NAME.unresolved.reference.create.function", "ref"),
@@ -722,16 +801,18 @@ class Py2QuickFixTest : PyTestCase() {
     }
   }
 
+  @Test
   fun testUnresolvedRefNoCreateFunction() {
-    myFixture.enableInspections(PyUnresolvedReferencesInspection::class.java)
-    myFixture.configureByFile("UnresolvedRefNoCreateFunction.py")
-    myFixture.checkHighlighting(true, false, false)
-    val intentionAction = myFixture.getAvailableIntention(
+    py.fixture.enableInspections(PyUnresolvedReferencesInspection::class.java)
+    py.fixture.configureByFile("UnresolvedRefNoCreateFunction.py")
+    py.fixture.checkHighlighting(true, false, false)
+    val intentionAction = py.fixture.getAvailableIntention(
       PyPsiBundle.message("QFIX.NAME.unresolved.reference.create.function", "ref")
     )
     assertNull(intentionAction)
   }
 
+  @Test
   fun testReplaceNotEqOperator() {
     doInspectionTest(
       PyCompatibilityInspection::class.java,
@@ -741,6 +822,7 @@ class Py2QuickFixTest : PyTestCase() {
     )
   }
 
+  @Test
   fun testListCreation() {
     doInspectionTest(
       PyListCreationInspection::class.java,
@@ -751,6 +833,7 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-16194
+  @Test
   fun testListCreationOnlyConsecutiveAppends() {
     doInspectionTest(
       PyListCreationInspection::class.java,
@@ -761,8 +844,9 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-1445
+  @Test
   fun testConvertSingleQuotedDocstring() {
-    indentOptions.INDENT_SIZE = 2
+    py.getIndentOptions().INDENT_SIZE = 2
     doInspectionTest(
       PySingleQuotedDocstringInspection::class.java,
       PyPsiBundle.message("QFIX.convert.single.quoted.docstring"),
@@ -772,8 +856,9 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-8926
+  @Test
   fun testConvertSingleQuotedDocstringEscape() {
-    indentOptions.INDENT_SIZE = 2
+    py.getIndentOptions().INDENT_SIZE = 2
     doInspectionTest(
       PySingleQuotedDocstringInspection::class.java,
       PyPsiBundle.message("QFIX.convert.single.quoted.docstring"),
@@ -783,6 +868,7 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-3127
+  @Test
   fun testDefaultArgument() {
     doInspectionTest(
       PyDefaultArgumentInspection::class.java,
@@ -792,6 +878,7 @@ class Py2QuickFixTest : PyTestCase() {
     )
   }
 
+  @Test
   fun testDefaultArgumentEmptyList() {
     doInspectionTest(
       PyDefaultArgumentInspection::class.java,
@@ -802,6 +889,7 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-17392
+  @Test
   fun testDefaultArgumentCommentsInsideParameters() {
     doInspectionTest(
       PyDefaultArgumentInspection::class.java,
@@ -812,6 +900,7 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-3125
+  @Test
   fun testArgumentEqualDefault() {
     doInspectionTest(
       PyArgumentEqualDefaultInspection::class.java,
@@ -822,6 +911,7 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-3315
+  @Test
   fun testAddCallSuper() {
     doInspectionTest(
       PyMissingConstructorInspection::class.java,
@@ -832,6 +922,7 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-4017
+  @Test
   fun testAddCallSuper1() {
     doInspectionTest(
       PyMissingConstructorInspection::class.java,
@@ -842,6 +933,7 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-8654
+  @Test
   fun testAddCallSuperPass() {
     doInspectionTest(
       PyMissingConstructorInspection::class.java,
@@ -852,6 +944,7 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-15867
+  @Test
   fun testAddCallSuperOptionalAndRequiredParamsNameCollision() {
     doInspectionTest(
       PyMissingConstructorInspection::class.java,
@@ -862,6 +955,7 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-15927
+  @Test
   fun testAddCallSuperConflictingTupleParam() {
     doInspectionTest(
       PyMissingConstructorInspection::class.java,
@@ -872,6 +966,7 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-16036
+  @Test
   fun testAddCallSuperSelfNamePreserved() {
     doInspectionTest(
       PyMissingConstructorInspection::class.java,
@@ -882,6 +977,7 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-16420
+  @Test
   fun testAddCallSuperRepeatedOptionalParamsPassedToSuperConstructor() {
     doInspectionTest(
       PyMissingConstructorInspection::class.java,
@@ -892,6 +988,7 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-16420
+  @Test
   fun testAddCallSuperRepeatedOptionalTupleParamsPassedToSuperConstructor() {
     doInspectionTest(
       PyMissingConstructorInspection::class.java,
@@ -902,6 +999,7 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-16289
+  @Test
   fun testAddCallSuperCommentAfterColonPreserved() {
     doInspectionTest(
       PyMissingConstructorInspection::class.java,
@@ -912,6 +1010,7 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-16348
+  @Test
   fun testAddCallSuperCommentsInFunctionBodyPreserved() {
     doInspectionTest(
       PyMissingConstructorInspection::class.java,
@@ -922,6 +1021,7 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-491, PY-13297
+  @Test
   fun testAddEncoding() {
     doInspectionTest(
       PyMandatoryEncodingInspection::class.java,
@@ -932,6 +1032,7 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-13297
+  @Test
   fun testAddEncodingAtLastLine() {
     doInspectionTest(
       PyMandatoryEncodingInspection::class.java,
@@ -942,6 +1043,7 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-3348
+  @Test
   fun testRemoveDecorator() {
     doInspectionTest(
       PyDecoratorInspection::class.java,
@@ -951,6 +1053,7 @@ class Py2QuickFixTest : PyTestCase() {
     )
   }
 
+  @Test
   fun testAddParameter() {
     doInspectionTest(
       PyUnresolvedReferencesInspection::class.java,
@@ -961,6 +1064,7 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-6595
+  @Test
   fun testRenameUnresolvedReference() {
     doInspectionTest(
       PyUnresolvedReferencesInspection::class.java,
@@ -971,8 +1075,9 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-3120
+  @Test
   fun testSetFunctionToLiteral() {
-    runWithLanguageLevel(LanguageLevel.PYTHON27) {
+    py.runWithLanguageLevel(LanguageLevel.PYTHON27) {
       doInspectionTest(
         PySetFunctionToLiteralInspection::class.java,
         PyPsiBundle.message("QFIX.replace.function.set.with.literal"),
@@ -983,9 +1088,10 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-3394
+  @Test
   fun testDocstringParams() {
-    indentOptions.INDENT_SIZE = 2
-    runWithDocStringFormat(DocStringFormat.REST) {
+    py.getIndentOptions().INDENT_SIZE = 2
+    py.runWithDocStringFormat(DocStringFormat.REST) {
       doInspectionTest(
         PyIncorrectDocstringInspection::class.java,
         PyPsiBundle.message("QFIX.docstring.add.parameter", "b"),
@@ -995,9 +1101,10 @@ class Py2QuickFixTest : PyTestCase() {
     }
   }
 
+  @Test
   fun testDocstringParams1() {
-    indentOptions.INDENT_SIZE = 2
-    runWithDocStringFormat(DocStringFormat.REST) {
+    py.getIndentOptions().INDENT_SIZE = 2
+    py.runWithDocStringFormat(DocStringFormat.REST) {
       doInspectionTest(
         PyIncorrectDocstringInspection::class.java,
         PyPsiBundle.message("QFIX.docstring.remove.parameter", "c"),
@@ -1008,8 +1115,9 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-4964
+  @Test
   fun testDocstringParams2() {
-    runWithDocStringFormat(DocStringFormat.REST) {
+    py.runWithDocStringFormat(DocStringFormat.REST) {
       doInspectionTest(
         PyIncorrectDocstringInspection::class.java,
         PyPsiBundle.message("QFIX.docstring.add.parameter", "ham"),
@@ -1020,10 +1128,11 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   @TestFor(issues = ["PY-92775"])
+  @Test
   fun testDocstringFixUpdatesWholeDocstring() {
-    runWithDocStringFormat(DocStringFormat.REST) {
-      myFixture.enableInspections(PyIncorrectDocstringInspection::class.java)
-      myFixture.configureByText(PythonFileType.INSTANCE, """
+    py.runWithDocStringFormat(DocStringFormat.REST) {
+      py.fixture.enableInspections(PyIncorrectDocstringInspection::class.java)
+      py.fixture.configureByText(PythonFileType.INSTANCE, """
         def foo(<caret>a, b):
             '''Summary.
 
@@ -1032,9 +1141,9 @@ class Py2QuickFixTest : PyTestCase() {
             pass
       """.trimIndent())
       fixme<AssertionError>("PY-92775", "\"Update docstring\" not in") {
-        myFixture.launchAction(myFixture.findSingleIntention("Update docstring"))
+        py.fixture.launchAction(py.fixture.findSingleIntention("Update docstring"))
         NonBlockingReadActionImpl.waitForAsyncTaskCompletion()
-        myFixture.checkResult("""
+        py.fixture.checkResult("""
           def foo(a, b):
               '''Summary.
 
@@ -1048,8 +1157,9 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-9795
+  @Test
   fun testGoogleDocStringAddParam() {
-    runWithDocStringFormat(DocStringFormat.GOOGLE) {
+    py.runWithDocStringFormat(DocStringFormat.GOOGLE) {
       doInspectionTest(
         PyIncorrectDocstringInspection::class.java,
         PyPsiBundle.message("QFIX.docstring.add.parameter", "b"),
@@ -1060,8 +1170,9 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-9795
+  @Test
   fun testGoogleDocStringRemoveParam() {
-    runWithDocStringFormat(DocStringFormat.GOOGLE) {
+    py.runWithDocStringFormat(DocStringFormat.GOOGLE) {
       doInspectionTest(
         PyIncorrectDocstringInspection::class.java,
         PyPsiBundle.message("QFIX.docstring.remove.parameter", "c"),
@@ -1072,8 +1183,9 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-9795
+  @Test
   fun testGoogleDocStringRemoveParamWithSection() {
-    runWithDocStringFormat(DocStringFormat.GOOGLE) {
+    py.runWithDocStringFormat(DocStringFormat.GOOGLE) {
       doInspectionTest(
         PyIncorrectDocstringInspection::class.java,
         PyPsiBundle.message("QFIX.docstring.remove.parameter", "c"),
@@ -1084,8 +1196,9 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-16761
+  @Test
   fun testGoogleDocStringRemovePositionalVararg() {
-    runWithDocStringFormat(DocStringFormat.GOOGLE) {
+    py.runWithDocStringFormat(DocStringFormat.GOOGLE) {
       doInspectionTest(
         PyIncorrectDocstringInspection::class.java,
         PyPsiBundle.message("QFIX.docstring.remove.parameter", "args"),
@@ -1096,8 +1209,9 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-16761
+  @Test
   fun testGoogleDocStringRemoveKeywordVararg() {
-    runWithDocStringFormat(DocStringFormat.GOOGLE) {
+    py.runWithDocStringFormat(DocStringFormat.GOOGLE) {
       doInspectionTest(
         PyIncorrectDocstringInspection::class.java,
         PyPsiBundle.message("QFIX.docstring.remove.parameter", "kwargs"),
@@ -1108,8 +1222,9 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-16908
+  @Test
   fun testNumpyDocStringRemoveFirstOfCombinedParams() {
-    runWithDocStringFormat(DocStringFormat.NUMPY) {
+    py.runWithDocStringFormat(DocStringFormat.NUMPY) {
       doInspectionTest(
         PyIncorrectDocstringInspection::class.java,
         PyPsiBundle.message("QFIX.docstring.remove.parameter", "x"),
@@ -1120,8 +1235,9 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-16908
+  @Test
   fun testNumpyDocStringRemoveMidOfCombinedParams() {
-    runWithDocStringFormat(DocStringFormat.NUMPY) {
+    py.runWithDocStringFormat(DocStringFormat.NUMPY) {
       doInspectionTest(
         PyIncorrectDocstringInspection::class.java,
         PyPsiBundle.message("QFIX.docstring.remove.parameter", "y"),
@@ -1132,8 +1248,9 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-16908
+  @Test
   fun testNumpyDocStringRemoveLastOfCombinedParams() {
-    runWithDocStringFormat(DocStringFormat.NUMPY) {
+    py.runWithDocStringFormat(DocStringFormat.NUMPY) {
       doInspectionTest(
         PyIncorrectDocstringInspection::class.java,
         PyPsiBundle.message("QFIX.docstring.remove.parameter", "z"),
@@ -1144,8 +1261,9 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-16908
+  @Test
   fun testNumpyDocStringRemoveCombinedVarargParam() {
-    runWithDocStringFormat(DocStringFormat.NUMPY) {
+    py.runWithDocStringFormat(DocStringFormat.NUMPY) {
       doInspectionTest(
         PyIncorrectDocstringInspection::class.java,
         PyPsiBundle.message("QFIX.docstring.remove.parameter", "args"),
@@ -1155,18 +1273,20 @@ class Py2QuickFixTest : PyTestCase() {
     }
   }
 
+  @Test
   fun testUnnecessaryBackslash() {
     val testFiles = arrayOf("UnnecessaryBackslash.py")
-    myFixture.enableInspections(PyUnnecessaryBackslashInspection::class.java)
-    myFixture.configureByFiles(*testFiles)
-    myFixture.checkHighlighting(true, false, true)
-    val intentionAction = myFixture.getAvailableIntention(PyPsiBundle.message("QFIX.remove.unnecessary.backslash"))!!
+    py.fixture.enableInspections(PyUnnecessaryBackslashInspection::class.java)
+    py.fixture.configureByFiles(*testFiles)
+    py.fixture.checkHighlighting(true, false, true)
+    val intentionAction = py.fixture.getAvailableIntention(PyPsiBundle.message("QFIX.remove.unnecessary.backslash"))!!
     assertNotNull(intentionAction)
-    myFixture.launchAction(intentionAction)
-    myFixture.checkResultByFile(graftBeforeExt(testFiles[0], "_after"))
+    py.fixture.launchAction(intentionAction)
+    py.fixture.checkResultByFile(graftBeforeExt(testFiles[0], "_after"))
   }
 
   // PY-3051
+  @Test
   fun testUnresolvedRefTrueFalse() {
     doInspectionTest(
       PyUnresolvedReferencesInspection::class.java,
@@ -1176,50 +1296,55 @@ class Py2QuickFixTest : PyTestCase() {
     )
   }
 
+  @Test
   fun testUnnecessaryBackslashInArgumentList() {
     val testFiles = arrayOf("UnnecessaryBackslashInArguments.py")
-    myFixture.enableInspections(PyUnnecessaryBackslashInspection::class.java)
-    myFixture.configureByFiles(*testFiles)
-    myFixture.checkHighlighting(true, false, true)
-    val intentionAction = myFixture.getAvailableIntention(PyPsiBundle.message("QFIX.remove.unnecessary.backslash"))!!
+    py.fixture.enableInspections(PyUnnecessaryBackslashInspection::class.java)
+    py.fixture.configureByFiles(*testFiles)
+    py.fixture.checkHighlighting(true, false, true)
+    val intentionAction = py.fixture.getAvailableIntention(PyPsiBundle.message("QFIX.remove.unnecessary.backslash"))!!
     assertNotNull(intentionAction)
-    myFixture.launchAction(intentionAction)
-    myFixture.checkResultByFile(graftBeforeExt(testFiles[0], "_after"))
+    py.fixture.launchAction(intentionAction)
+    py.fixture.checkResultByFile(graftBeforeExt(testFiles[0], "_after"))
   }
 
   // PY-8788
+  @Test
   fun testRenameShadowingBuiltins() {
     val fileName = "RenameShadowingBuiltins.py"
-    myFixture.configureByFile(fileName)
-    myFixture.enableInspections(PyShadowingBuiltinsInspection::class.java)
-    myFixture.checkHighlighting(true, false, true)
-    val intentionAction = myFixture.getAvailableIntention(PyCodeInsightBundle.message("QFIX.NAME.rename.element"))!!
+    py.fixture.configureByFile(fileName)
+    py.fixture.enableInspections(PyShadowingBuiltinsInspection::class.java)
+    py.fixture.checkHighlighting(true, false, true)
+    val intentionAction = py.fixture.getAvailableIntention(PyCodeInsightBundle.message("QFIX.NAME.rename.element"))!!
     assertNotNull(intentionAction)
-    myFixture.launchAction(intentionAction)
-    myFixture.checkResultByFile(graftBeforeExt(fileName, "_after"))
+    py.fixture.launchAction(intentionAction)
+    py.fixture.checkResultByFile(graftBeforeExt(fileName, "_after"))
   }
 
   // PY-8788
+  @Test
   fun testRenameFunctionShadowingBuiltins() {
     val fileName = "RenameFunctionShadowingBuiltins.py"
-    myFixture.configureByFile(fileName)
-    myFixture.enableInspections(PyShadowingBuiltinsInspection::class.java)
-    myFixture.checkHighlighting(true, false, true)
-    val intentionAction = myFixture.getAvailableIntention(PyCodeInsightBundle.message("QFIX.NAME.rename.element"))!!
+    py.fixture.configureByFile(fileName)
+    py.fixture.enableInspections(PyShadowingBuiltinsInspection::class.java)
+    py.fixture.checkHighlighting(true, false, true)
+    val intentionAction = py.fixture.getAvailableIntention(PyCodeInsightBundle.message("QFIX.NAME.rename.element"))!!
     assertNotNull(intentionAction)
-    myFixture.launchAction(intentionAction)
-    myFixture.checkResultByFile(graftBeforeExt(fileName, "_after"))
+    py.fixture.launchAction(intentionAction)
+    py.fixture.checkResultByFile(graftBeforeExt(fileName, "_after"))
   }
 
+  @Test
   fun testIgnoreShadowingBuiltins() {
-    myFixture.configureByFile("IgnoreShadowingBuiltins.py")
-    myFixture.enableInspections(PyShadowingBuiltinsInspection::class.java)
-    val intentionAction = myFixture.getAvailableIntention("Ignore shadowed built-in name \"open\"")!!
+    py.fixture.configureByFile("IgnoreShadowingBuiltins.py")
+    py.fixture.enableInspections(PyShadowingBuiltinsInspection::class.java)
+    val intentionAction = py.fixture.getAvailableIntention("Ignore shadowed built-in name \"open\"")!!
     assertNotNull(intentionAction)
-    myFixture.launchAction(intentionAction)
-    myFixture.checkHighlighting(true, false, true)
+    py.fixture.launchAction(intentionAction)
+    py.fixture.checkHighlighting(true, false, true)
   }
 
+  @Test
   fun testImplementAbstractProperty() {
     doInspectionTest(
       "ImplementAbstractProperty.py",
@@ -1230,6 +1355,7 @@ class Py2QuickFixTest : PyTestCase() {
     )
   }
 
+  @Test
   fun testImplementAbstractProperty1() {
     doInspectionTest(
       "ImplementAbstractProperty.py",
@@ -1240,6 +1366,7 @@ class Py2QuickFixTest : PyTestCase() {
     )
   }
 
+  @Test
   fun testImplementAbstractOrder() {
     doInspectionTest(
       "ImplementAbstractOrder.py",
@@ -1251,47 +1378,52 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   @TestFor(issues = ["PY-53074"])
+  @Test
   fun testImplementAbstractAsyncMethodsInEmptyClass() {
-    runWithLanguageLevel(LanguageLevel.getLatest()) {
+    py.runWithLanguageLevel(LanguageLevel.getLatest()) {
       doInspectionTest(PyAbstractClassInspection::class.java, PyCodeInsightBundle.message("QFIX.NAME.implement.methods"), true, true)
     }
   }
 
   @TestFor(issues = ["PY-53074"])
+  @Test
   fun testImplementAbstractAsyncMethodsInEmptyNestedClass() {
-    runWithLanguageLevel(LanguageLevel.getLatest()) {
+    py.runWithLanguageLevel(LanguageLevel.getLatest()) {
       doInspectionTest(PyAbstractClassInspection::class.java, PyCodeInsightBundle.message("QFIX.NAME.implement.methods"), true, true)
     }
   }
 
+  @Test
   fun testRemovingUnderscoresInNumericLiterals() {
-    myFixture.configureByText(PythonFileType.INSTANCE, "1_0_0")
+    py.fixture.configureByText(PythonFileType.INSTANCE, "1_0_0")
 
-    val action = myFixture.findSingleIntention(PyPsiBundle.message("QFIX.NAME.remove.underscores.in.numeric"))
-    myFixture.launchAction(action)
+    val action = py.fixture.findSingleIntention(PyPsiBundle.message("QFIX.NAME.remove.underscores.in.numeric"))
+    py.fixture.launchAction(action)
 
-    myFixture.checkResult("100")
+    py.fixture.checkResult("100")
   }
 
   // PY-20452
+  @Test
   fun testRemoveRedundantEscapeInOnePartRegExp() {
-    myFixture.enableInspections(RegExpRedundantEscapeInspection())
-    myFixture.configureByText(PythonFileType.INSTANCE, "import re\nre.compile(\"(?P<foo>((<caret>\\/(?P<bar>.+))?))\")\")")
+    py.fixture.enableInspections(RegExpRedundantEscapeInspection())
+    py.fixture.configureByText(PythonFileType.INSTANCE, "import re\nre.compile(\"(?P<foo>((<caret>\\/(?P<bar>.+))?))\")\")")
 
-    val quickFixes = myFixture.getAllQuickFixes()
+    val quickFixes = py.fixture.getAllQuickFixes()
     assertEquals(1, quickFixes.size)
 
     val removeRedundantEscapeFix = quickFixes[0]
     assertEquals("Remove redundant escape", removeRedundantEscapeFix.text)
 
-    myFixture.launchAction(removeRedundantEscapeFix)
-    myFixture.checkResult("import re\nre.compile(\"(?P<foo>((/(?P<bar>.+))?))\")\")")
+    py.fixture.launchAction(removeRedundantEscapeFix)
+    py.fixture.checkResult("import re\nre.compile(\"(?P<foo>((/(?P<bar>.+))?))\")\")")
   }
 
   // PY-20452
+  @Test
   fun testRemoveRedundantEscapeInMultiPartRegExp() {
-    myFixture.enableInspections(RegExpRedundantEscapeInspection())
-    myFixture.configureByText(
+    py.fixture.enableInspections(RegExpRedundantEscapeInspection())
+    py.fixture.configureByText(
       PythonFileType.INSTANCE, """
             import re
             re.compile("(?P<foo>"
@@ -1299,14 +1431,14 @@ class Py2QuickFixTest : PyTestCase() {
         """.trimIndent()
     )
 
-    val quickFixes = myFixture.getAllQuickFixes()
+    val quickFixes = py.fixture.getAllQuickFixes()
     assertEquals(1, quickFixes.size)
 
     val removeRedundantEscapeFix = quickFixes[0]
     assertEquals("Remove redundant escape", removeRedundantEscapeFix.text)
 
-    myFixture.launchAction(removeRedundantEscapeFix)
-    myFixture.checkResult(
+    py.fixture.launchAction(removeRedundantEscapeFix)
+    py.fixture.checkResult(
       """
             import re
             re.compile("(?P<foo>"
@@ -1316,6 +1448,7 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-8174
+  @Test
   fun testChangeSignatureKeywordAndPositionalParameters() {
     doInspectionTest(
       PyArgumentListInspection::class.java,
@@ -1326,8 +1459,9 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-8174
+  @Test
   fun testChangeSignatureAddKeywordOnlyParameter() {
-    runWithLanguageLevel(LanguageLevel.PYTHON34) {
+    py.runWithLanguageLevel(LanguageLevel.PYTHON34) {
       doInspectionTest(
         PyArgumentListInspection::class.java,
         "<html>Change the signature of func(x, *args, foo)</html>",
@@ -1338,6 +1472,7 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-8174
+  @Test
   fun testChangeSignatureNewParametersNames() {
     doInspectionTest(
       PyArgumentListInspection::class.java,
@@ -1348,8 +1483,9 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-53671
+  @Test
   fun testChangeSignatureOfExportedBoundMethod() {
-    runWithLanguageLevel(LanguageLevel.getLatest()) {
+    py.runWithLanguageLevel(LanguageLevel.getLatest()) {
       doMultiFilesInspectionTest(
         PyArgumentListInspection::class.java,
         "<html>Change the signature of method(self, a, b)</html>",
@@ -1359,6 +1495,7 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-8174
+  @Test
   fun testChangeSignatureParametersDefaultValues() {
     doInspectionTest(
       PyArgumentListInspection::class.java,
@@ -1368,6 +1505,7 @@ class Py2QuickFixTest : PyTestCase() {
     )
   }
 
+  @Test
   fun testAddKwargsToNewMethodIncompatibleWithInit() {
     doInspectionTest(
       PyInitNewSignatureInspection::class.java,
@@ -1377,6 +1515,7 @@ class Py2QuickFixTest : PyTestCase() {
     )
   }
 
+  @Test
   fun testAddKwargsToIncompatibleOverridingMethod() {
     doInspectionTest(
       PyMethodOverridingInspection::class.java,
@@ -1387,6 +1526,7 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   // PY-30789
+  @Test
   fun testSetImportedABCMetaAsMetaclassPy2() {
     doInspectionTest(
       "PyAbstractClassInspection/quickFix/SetImportedABCMetaAsMetaclassPy2/main.py",
@@ -1398,14 +1538,13 @@ class Py2QuickFixTest : PyTestCase() {
   }
 
   @NonNls
-  override fun getTestDataPath(): String = PythonTestUtil.getTestDataPath() + "/inspections/"
 
   private inline fun <reified TLocalInspectionTool : LocalInspectionTool> doInspectionTest(
     quickFixName: String,
     applyFix: Boolean,
     available: Boolean,
   ) =
-    doInspectionTest(getTestName(false) + ".py", TLocalInspectionTool::class.java, quickFixName, applyFix, available)
+    doInspectionTest(py.getTestName(false) + ".py", TLocalInspectionTool::class.java, quickFixName, applyFix, available)
 
   private fun doInspectionTest(
     inspectionClass: Class<out LocalInspectionTool>,
@@ -1413,7 +1552,7 @@ class Py2QuickFixTest : PyTestCase() {
     applyFix: Boolean,
     available: Boolean,
   ) {
-    doInspectionTest(getTestName(false) + ".py", inspectionClass, quickFixName, applyFix, available)
+    doInspectionTest(py.getTestName(false) + ".py", inspectionClass, quickFixName, applyFix, available)
   }
 
   protected fun doInspectionTest(
@@ -1442,13 +1581,13 @@ class Py2QuickFixTest : PyTestCase() {
     applyFix: Boolean,
     available: Boolean,
   ) {
-    myFixture.enableInspections(inspectionClass)
-    myFixture.configureByFiles(*testFiles)
-    myFixture.checkHighlighting(true, false, false)
-    val intentionActions = myFixture.filterAvailableIntentions(quickFixName)
+    py.fixture.enableInspections(inspectionClass)
+    py.fixture.configureByFiles(*testFiles)
+    py.fixture.checkHighlighting(true, false, false)
+    val intentionActions = py.fixture.filterAvailableIntentions(quickFixName)
     if (available) {
       if (intentionActions.isEmpty()) {
-        val intentionNames = myFixture.availableIntentions.map({ it.text })
+        val intentionNames = py.fixture.availableIntentions.map({ it.text })
         throw AssertionError(
           "Quickfix starting with \"$quickFixName\" is not available. " +
           "Available intentions:\n${StringUtil.join(intentionNames, "\n")}"
@@ -1458,13 +1597,17 @@ class Py2QuickFixTest : PyTestCase() {
         throw AssertionError("There are more than one quickfix with the name \"$quickFixName\"")
       }
       if (applyFix) {
-        myFixture.launchAction(intentionActions[0])
-        NonBlockingReadActionImpl.waitForAsyncTaskCompletion()
-        myFixture.checkResultByFile(graftBeforeExt(testFiles[0], "_after"), true)
+        py.fixture.launchAction(intentionActions[0])
+        timeoutRunBlocking {
+          withContext(Dispatchers.EDT) {
+            NonBlockingReadActionImpl.waitForAsyncTaskCompletion()
+          }
+        }
+        py.fixture.checkResultByFile(graftBeforeExt(testFiles[0], "_after"), true)
       }
     }
     else {
-      assertEmpty("Quick fix \"$quickFixName\" should not be available", intentionActions)
+      assertThat(intentionActions).describedAs("Quick fix \"$quickFixName\" should not be available").isEmpty()
     }
   }
 
@@ -1473,30 +1616,32 @@ class Py2QuickFixTest : PyTestCase() {
     intentionStr: String,
     modifiedFile: String,
   ) {
-    myFixture.enableInspections(inspectionClass)
-    myFixture.copyDirectoryToProject(getTestName(true), "")
-    myFixture.configureFromTempProjectFile(getTestName(true) + ".py")
-    myFixture.checkHighlighting(true, false, false)
-    val intentionAction = myFixture.findSingleIntention(intentionStr)
+    py.fixture.enableInspections(inspectionClass)
+    py.fixture.copyDirectoryToProject(py.getTestName(true), "")
+    py.fixture.configureFromTempProjectFile(py.getTestName(true) + ".py")
+    py.fixture.checkHighlighting(true, false, false)
+    val intentionAction = py.fixture.findSingleIntention(intentionStr)
     assertNotNull(intentionAction)
-    myFixture.launchAction(intentionAction)
-    val expectedFile = getTestName(true) + "/" + graftBeforeExt(modifiedFile, "_after")
-    myFixture.checkResultByFile(modifiedFile, expectedFile, true)
+    py.fixture.launchAction(intentionAction)
+    val expectedFile = py.getTestName(true) + "/" + graftBeforeExt(modifiedFile, "_after")
+    py.fixture.checkResultByFile(modifiedFile, expectedFile, true)
   }
 
   private fun doMultiFilesNegativeInspectionTest(
     inspectionClass: Class<out LocalInspectionTool>,
     intentionStr: String,
   ) {
-    myFixture.enableInspections(inspectionClass)
-    myFixture.copyDirectoryToProject(getTestName(true), "")
-    myFixture.configureFromTempProjectFile(getTestName(true) + ".py")
-    myFixture.checkHighlighting(true, false, false)
-    val intentions = myFixture.filterAvailableIntentions(intentionStr)
-    assertEmpty("Quick fix \"$intentionStr\" should not be available", intentions)
+    py.fixture.enableInspections(inspectionClass)
+    py.fixture.copyDirectoryToProject(py.getTestName(true), "")
+    py.fixture.configureFromTempProjectFile(py.getTestName(true) + ".py")
+    py.fixture.checkHighlighting(true, false, false)
+    val intentions = py.fixture.filterAvailableIntentions(intentionStr)
+    assertThat(intentions).describedAs("Quick fix \"$intentionStr\" should not be available").isEmpty()
   }
 
   companion object {
+    private val projectFixture = pyTestProjectFixture()
+    private val moduleFixture = projectFixture.pyTestModuleFixture(LanguageLevel.PYTHON27)
     // Turns "name.ext" to "name_insertion.ext"
     @NonNls
     private fun graftBeforeExt(name: String, insertion: String): String {

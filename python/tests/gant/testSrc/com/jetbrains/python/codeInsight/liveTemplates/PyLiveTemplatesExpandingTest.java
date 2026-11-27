@@ -15,35 +15,52 @@
  */
 package com.jetbrains.python.codeInsight.liveTemplates;
 
-import com.jetbrains.python.allure.Layers;
-import com.jetbrains.python.allure.Subsystems;
-
 import com.intellij.codeInsight.template.Template;
 import com.intellij.codeInsight.template.TemplateManager;
-import com.jetbrains.python.fixtures.PyTestCase;
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.EdtTestUtil;
+import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import com.jetbrains.python.PythonTestUtil;
+import com.jetbrains.python.allure.Layers;
+import com.jetbrains.python.allure.Subsystems;
+import com.jetbrains.python.fixtures.PyTestFixture;
 import com.jetbrains.python.psi.LanguageLevel;
+import org.junit.jupiter.api.Test;
 
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
+
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/codeInsight/liveTemplates/expanding")
 @Subsystems.CodeInsight
 @Layers.Functional
-public class PyLiveTemplatesExpandingTest extends PyTestCase {
+public class PyLiveTemplatesExpandingTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyTestFixture> py =
+    pyTestFixture(moduleFixture, PythonTestUtil.getTestDataPath() + "/codeInsight/liveTemplates/expanding/");
 
-  @Override
-  protected String getTestDataPath() {
-    return super.getTestDataPath() + "/codeInsight/liveTemplates/expanding/";
-  }
-
+  @Test
   public void testIterableVariableFromImplicitImports() {
     doMultiFileTest();
   }
 
   private void doMultiFileTest() {
-    myFixture.copyDirectoryToProject(getTestName(false), "");
+    CodeInsightTestFixture myFixture = py.get().getFixture();
+    myFixture.copyDirectoryToProject(py.get().getTestName(false), "");
     myFixture.configureByFile("a.py");
     myFixture.type("\t");
-    myFixture.checkResultByFile(getTestName(false) + "/a_after.py");
+    myFixture.checkResultByFile(py.get().getTestName(false) + "/a_after.py");
   }
 
+  @Test
   public void testTrimCommentStart() {
+    CodeInsightTestFixture myFixture = py.get().getFixture();
     myFixture.configureByText("a.py", "<caret>");
 
     TemplateManager manager = TemplateManager.getInstance(myFixture.getProject());
@@ -51,60 +68,71 @@ public class PyLiveTemplatesExpandingTest extends PyTestCase {
     template.addVariable("S", "commentStart()", "", false);
     template.addVariable("E", "commentEnd()", "", false);
 
-    manager.startTemplate(myFixture.getEditor(), template);
+    EdtTestUtil.runInEdtAndWait(() -> manager.startTemplate(myFixture.getEditor(), template));
 
     myFixture.checkResult("# comment ");
   }
 
   // PY-43889
+  @Test
   public void testMainInDef() {
     doMultiFileTest();
   }
 
   // PY-43889
+  @Test
   public void testMainInImport() {
     doMultiFileTest();
   }
 
   // PY-43889
+  @Test
   public void testMainInMain() {
     doMultiFileTest();
   }
 
   // PY-43889
+  @Test
   public void testMainTopLevel() {
     doMultiFileTest();
   }
 
   // PY-26060
+  @Test
   public void testSuperTemplateWithPython2() {
-    runWithLanguageLevel(LanguageLevel.PYTHON27, () -> {
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON27, () -> {
       doMultiFileTest();
     });
   }
 
   // PY-26060
+  @Test
   public void testSuperTemplateWithPython3() {
-    runWithLanguageLevel(LanguageLevel.getLatest(), () -> {
+    py.get().runWithLanguageLevel(LanguageLevel.getLatest(), () -> {
       doMultiFileTest();
     });
   }
 
   // PY-36230
+  @Test
   public void testPropertyDecoratorNoDuplicate() {
+    CodeInsightTestFixture myFixture = py.get().getFixture();
     myFixture.configureByText("a.py", "class MyClass:\n    @prop<caret>");
     myFixture.type("\t");
     myFixture.checkResult("class MyClass:\n    @property\n    def <caret>(self):\n        return ");
   }
 
   // PY-36230
+  @Test
   public void testPropertyDecoratorNoAtSymbol() {
+    CodeInsightTestFixture myFixture = py.get().getFixture();
     myFixture.configureByText("a.py", "class MyClass:\n    prop<caret>");
     myFixture.type("\t");
     myFixture.checkResult("class MyClass:\n    @property\n    def <caret>(self):\n        return ");
   }
 
   // PY-41231
+  @Test
   public void testIterableVariableWithTypeAnnotation() {
     doMultiFileTest();
   }

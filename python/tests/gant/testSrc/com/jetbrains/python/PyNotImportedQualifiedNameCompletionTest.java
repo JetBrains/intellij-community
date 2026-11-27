@@ -1,69 +1,101 @@
 // Copyright 2000-2020 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.jetbrains.python;
 
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
+import com.intellij.psi.util.QualifiedName;
+import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import com.intellij.util.containers.ContainerUtil;
+import com.jetbrains.python.PythonTestUtil;
 import com.jetbrains.python.allure.Layers;
 import com.jetbrains.python.allure.Subsystems;
-
-import com.intellij.psi.util.QualifiedName;
-import com.intellij.util.containers.ContainerUtil;
-import com.jetbrains.python.fixtures.PyTestCase;
+import com.jetbrains.python.fixtures.PyTestFixture;
 import com.jetbrains.python.psi.stubs.PyQualifiedNameCompletionMatcher.QualifiedNameMatcher;
 import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/completion/notImportedQualifiedName")
 @Subsystems.CodeCompletion
 @Layers.Functional
-public class PyNotImportedQualifiedNameCompletionTest extends PyTestCase {
+public class PyNotImportedQualifiedNameCompletionTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyTestFixture> py =
+    pyTestFixture(moduleFixture, PythonTestUtil.getTestDataPath() + "/completion/notImportedQualifiedName/");
+
+  @Test
   public void testQualifiedNamesAlwaysMatchedByFirstComponentOfQualifier() {
-    myFixture.copyDirectoryToProject(getTestName(false), "");
+    CodeInsightTestFixture myFixture = py.get().getFixture();
+    myFixture.copyDirectoryToProject(py.get().getTestName(false), "");
     myFixture.configureByFile("main.py");
     myFixture.completeBasic();
     List<String> variants = myFixture.getLookupElementStrings();
     assertNotNull(variants);
-    assertDoesntContain(variants, "foo.bar.func");
-    assertContainsElements(variants, "bar.func", "baz.quux.func");
+    assertThat(variants).doesNotContain("foo.bar.func");
+    assertThat(variants).contains("bar.func", "baz.quux.func");
   }
 
+  @Test
   public void testQualifiedNamesAlwaysMatchedByFirstComponentOfQualifierWithEmptyAttributeName() {
-    myFixture.copyDirectoryToProject(getTestName(false), "");
+    CodeInsightTestFixture myFixture = py.get().getFixture();
+    myFixture.copyDirectoryToProject(py.get().getTestName(false), "");
     myFixture.configureByFile("main.py");
     myFixture.completeBasic();
     List<String> variants = myFixture.getLookupElementStrings();
     assertNotNull(variants);
-    assertDoesntContain(variants, "foo.bar.func");
-    assertContainsElements(variants, "bar.func", "bar.func1");
+    assertThat(variants).doesNotContain("foo.bar.func");
+    assertThat(variants).contains("bar.func", "bar.func1");
   }
 
   // PY-47281
+  @Test
   public void testVariantsFromInternalThirdPartyModulesExcludedUnlessExported() {
-    runWithAdditionalClassEntryInSdkRoots(getTestName(false) + "/site-packages", () -> {
-      myFixture.copyDirectoryToProject(getTestName(false) + "/src", "");
+    CodeInsightTestFixture myFixture = py.get().getFixture();
+    py.get().runWithAdditionalClassEntryInSdkRoots(py.get().getTestName(false) + "/site-packages", () -> {
+      myFixture.copyDirectoryToProject(py.get().getTestName(false) + "/src", "");
       myFixture.configureByFile("main.py");
       myFixture.completeBasic();
       List<String> variants = myFixture.getLookupElementStrings();
       assertNotNull(variants);
-      assertDoesntContain(variants, "mypackage._impl.func", "mypackage._vendor.lib.func");
-      assertContainsElements(variants, "mypackage.func_exported", "mypackage_util._impl.func");
+      assertThat(variants).doesNotContain("mypackage._impl.func", "mypackage._vendor.lib.func");
+      assertThat(variants).contains("mypackage.func_exported", "mypackage_util._impl.func");
     });
   }
 
   // PY-47281
+  @Test
   public void testVariantsFromInternalSkeletonsExcludedUnlessExported() {
-    String testName = getTestName(false);
-    runWithAdditionalClassEntryInSdkRoots(testName + "/site-packages", () -> {
-      runWithAdditionalClassEntryInSdkRoots(testName + "/python_stubs", () -> {
+    CodeInsightTestFixture myFixture = py.get().getFixture();
+    String testName = py.get().getTestName(false);
+    py.get().runWithAdditionalClassEntryInSdkRoots(testName + "/site-packages", () -> {
+      py.get().runWithAdditionalClassEntryInSdkRoots(testName + "/python_stubs", () -> {
         myFixture.copyDirectoryToProject(testName + "/src", "");
         myFixture.configureByFile("main.py");
         myFixture.completeBasic();
         List<String> variants = myFixture.getLookupElementStrings();
         assertNotNull(variants);
-        assertDoesntContain(variants, "mypackage._impl.func");
-        assertContainsElements(variants, "mypackage.func_exported", "mypackage_util._impl.func");
+        assertThat(variants).doesNotContain("mypackage._impl.func");
+        assertThat(variants).contains("mypackage.func_exported", "mypackage_util._impl.func");
       });
     });
   }
 
+  @Test
   public void testQualifiedNameMatcherTest() {
     QualifiedNameMatcher matcher = new QualifiedNameMatcher(QualifiedName.fromDottedString("foo.bar.baz"));
     assertTrue(matcher.prefixMatches("foo.bar.baz"));
@@ -82,125 +114,149 @@ public class PyNotImportedQualifiedNameCompletionTest extends PyTestCase {
     assertFalse(matcher.prefixMatches("nonfoo.foo.bar.baz"));
   }
 
+  @Test
   public void testImportForModuleFunction() {
     doTestBasicCompletion();
   }
 
+  @Test
   public void testImportForModuleClass() {
     doTestBasicCompletion();
   }
 
+  @Test
   public void testImportForAlias() {
     doTestBasicCompletion();
   }
 
+  @Test
   public void testImportForAliasWithNonEmptyAttribute() {
     doTestBasicCompletion();
   }
 
+  @Test
   public void testUseImportPriorityWhenAddingImport() {
     doTestBasicCompletion();
   }
 
   // PY-47304
+  @Test
   public void testDirectModuleAttributesSuggestedForNonEmptyAttributePrefix() {
     doTestBasicCompletion();
   }
 
   //PY-47247
+  @Test
   public void testNoImportForSubpackages() {
     doTestBasicCompletion();
   }
 
   //PY-47247
+  @Test
   public void testNoImportForSubmodules() {
     doTestBasicCompletion();
   }
 
   //PY-47247
+  @Test
   public void testShouldNotSuggestSubmodulesForAliases() {
     doTestBasicCompletion();
   }
 
   //PY-47253
+  @Test
   public void testShowOnlyImmediateAttributesForAliases() {
     doTestBasicCompletion();
   }
 
   //PY-47253
+  @Test
   public void testFuzzyResultsShouldBeAddedToAliasAttributesCompletion() {
-    final String testName = getTestName(false);
+    CodeInsightTestFixture myFixture = py.get().getFixture();
+    final String testName = py.get().getTestName(false);
     myFixture.copyDirectoryToProject(testName, "");
     myFixture.configureByFile("main.py");
     myFixture.completeBasic();
     List<String> variants = myFixture.getLookupElementStrings();
     assertEquals(2, variants.size());
-    assertContainsElements(variants, "np.invert", "nt_parser.input");
+    assertThat(variants).contains("np.invert", "nt_parser.input");
   }
 
   //PY-47253
+  @Test
   public void testAliasAttributesShouldNotBeDuplicated() {
     doTestBasicCompletion();
   }
 
   // PY-48220
+  @Test
   public void testAttributesFromPackageStubSuggested() {
-    assertContainsElements(doBasicCompletion(), "pkg.foo");
+    assertThat(doBasicCompletion()).contains("pkg.foo");
   }
 
   // PY-48220
+  @Test
   public void testAttributesFromModuleStubSuggested() {
-    assertContainsElements(doBasicCompletion(), "mod.foo");
+    assertThat(doBasicCompletion()).contains("mod.foo");
   }
 
   // PY-48219
+  @Test
   public void testAttributesNotLimitedByDunderAll() {
-    assertContainsElements(doBasicCompletion(), "mod.foo");
+    assertThat(doBasicCompletion()).contains("mod.foo");
   }
 
   // PY-48219
+  @Test
   public void testAliasAttributesNotLimitedByDunderAll() {
     doTestBasicCompletion();
   }
 
   // PY-48198
+  @Test
   public void testSubpackagesAndSubmodulesOfNamespacePackages() {
-    assertContainsElements(doBasicCompletion(), "nspkg.submod", "nspkg.subpkg");
+    assertThat(doBasicCompletion()).contains("nspkg.submod", "nspkg.subpkg");
   }
 
   // PY-47941
+  @Test
   public void testPytestMarkDefinedWithImportAlias() {
-    assertContainsElements(doBasicCompletion(), "pytest.mark", "pytest.param");
+    assertThat(doBasicCompletion()).contains("pytest.mark", "pytest.param");
   }
 
   // PY-81537
+  @Test
   public void testAttributeReExportedWithAlias() {
-    assertContainsElements(doBasicCompletion(), "foo.RENAMED", "foo.DIRECT");
+    assertThat(doBasicCompletion()).contains("foo.RENAMED", "foo.DIRECT");
   }
 
   // PY-47254
+  @Test
   public void testAlreadyImportedModulesNotSuggestedTwice() {
     List<String> variants = doBasicCompletion();
     assertEquals(1, ContainerUtil.count(variants, "foo"::equals));
   }
 
   // PY-47962
+  @Test
   public void testModuleNamesWithMiddleMatchNotSuggested() {
     List<String> variants = doBasicCompletion();
-    assertDoesntContain(variants, "mod_foo_bar", "mod_fb", "foobar");
-    assertContainsElements(variants, "fb", "fb_util", "foo_bar");
+    assertThat(variants).doesNotContain("mod_foo_bar", "mod_fb", "foobar");
+    assertThat(variants).contains("fb", "fb_util", "foo_bar");
   }
 
   // PY-47962
+  @Test
   public void testAttributesOfModulesWithMiddleMatchNotSuggested() {
     List<String> variants = doBasicCompletion();
-    assertDoesntContain(variants, "mod_foo_bar.var", "mod_fb.var", "foobar.var");
-    assertContainsElements(variants, "fb.var", "fb_util.var", "foo_bar.var");
+    assertThat(variants).doesNotContain("mod_foo_bar.var", "mod_fb.var", "foobar.var");
+    assertThat(variants).contains("fb.var", "fb_util.var", "foo_bar.var");
   }
 
   @Nullable
   private List<String> doBasicCompletion() {
-    myFixture.copyDirectoryToProject(getTestName(false), "");
+    CodeInsightTestFixture myFixture = py.get().getFixture();
+    myFixture.copyDirectoryToProject(py.get().getTestName(false), "");
     myFixture.configureByFile("main.py");
     myFixture.completeBasic();
     return myFixture.getLookupElementStrings();
@@ -208,11 +264,6 @@ public class PyNotImportedQualifiedNameCompletionTest extends PyTestCase {
 
   private void doTestBasicCompletion() {
     doBasicCompletion();
-    myFixture.checkResultByFile(getTestName(false) + "/main.after.py");
-  }
-
-  @Override
-  protected String getTestDataPath() {
-    return super.getTestDataPath() + "/completion/notImportedQualifiedName/";
+    py.get().getFixture().checkResultByFile(py.get().getTestName(false) + "/main.after.py");
   }
 }

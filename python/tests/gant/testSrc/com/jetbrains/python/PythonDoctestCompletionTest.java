@@ -15,52 +15,71 @@
  */
 package com.jetbrains.python;
 
+import com.intellij.codeInsight.lookup.LookupElement;
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import com.intellij.util.containers.ContainerUtil;
+import com.jetbrains.python.PythonTestUtil;
 import com.jetbrains.python.allure.Layers;
 import com.jetbrains.python.allure.Subsystems;
+import com.jetbrains.python.fixtures.PyTestFixture;
+import org.junit.jupiter.api.Test;
 
-import com.intellij.codeInsight.lookup.LookupElement;
-import com.intellij.util.containers.ContainerUtil;
-import com.jetbrains.python.fixtures.PyTestCase;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 /**
  * User : ktisha
  */
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/completion/doctest")
 @Subsystems.CodeCompletion
 @Layers.Functional
-public class PythonDoctestCompletionTest extends PyTestCase {
+public class PythonDoctestCompletionTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyTestFixture> py = pyTestFixture(moduleFixture, PythonTestUtil.getTestDataPath() + "/completion/doctest");
 
   private void doDoctestTest(String expected) {
-    final String testName = getTestName(true);
+    CodeInsightTestFixture myFixture = py.get().getFixture();
+    final String testName = py.get().getTestName(true);
     myFixture.configureByFile(testName + ".py");
     final LookupElement[] elements = myFixture.completeBasic();
     assertNotNull(elements);
-    assertContainsElements(ContainerUtil.map(elements, LookupElement::getLookupString), expected);
+    assertThat(ContainerUtil.map(elements, LookupElement::getLookupString)).contains(expected);
   }
 
+  @Test
   public void testForInDoctest() {
     doDoctestTest("for");
   }
 
+  @Test
   public void testImportInDoctest() {
     doDoctestTest("foo");
   }
 
+  @Test
   public void testFunctionInDoctest() {
     doDoctestTest("foo");
   }
 
   // PY-31517
+  @Test
   public void testFunctionDeclaredInDoctest() {
     doDoctestTest("foo");
   }
 
   // PY-31517
+  @Test
   public void testFunctionDeclaredInDoctestBefore() {
     doDoctestTest("foo");
-  }
-
-  @Override
-  protected String getTestDataPath() {
-    return super.getTestDataPath() + "/completion/doctest";
   }
 }

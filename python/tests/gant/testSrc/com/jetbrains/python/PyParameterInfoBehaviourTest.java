@@ -1,25 +1,44 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python;
 
-import com.jetbrains.python.allure.Layers;
-import com.jetbrains.python.allure.Subsystems;
-
 import com.intellij.codeInsight.hint.ParameterInfoControllerBase;
 import com.intellij.idea.TestFor;
 import com.intellij.openapi.actionSystem.IdeActions;
 import com.intellij.openapi.application.impl.NonBlockingReadActionImpl;
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.PlatformTestUtil;
+import com.intellij.testFramework.TestDataPath;
 import com.intellij.testFramework.fixtures.EditorHintFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.ui.UIUtil;
-import com.jetbrains.python.fixtures.PyTestCase;
+import com.jetbrains.python.allure.Layers;
+import com.jetbrains.python.allure.Subsystems;
+import com.jetbrains.python.fixtures.PyTestFixture;
 import com.jetbrains.python.psi.LanguageLevel;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.fail;
+
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData")
 @Subsystems.CodeInsight
 @Layers.Functional
-public class PyParameterInfoBehaviourTest extends PyTestCase {
+public class PyParameterInfoBehaviourTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyTestFixture> py = pyTestFixture(moduleFixture);
 
   private EditorHintFixture myHintFixture;
 
@@ -35,6 +54,7 @@ public class PyParameterInfoBehaviourTest extends PyTestCase {
     
     """;
 
+  @Test
   public void testOverloadsExpandedOnTheSecondCall() {
     configurePython(baseTestOverloadsText + "foo(<caret>)");
     showParameterInfo();
@@ -51,6 +71,7 @@ public class PyParameterInfoBehaviourTest extends PyTestCase {
                           """);
   }
 
+  @Test
   public void testOverloadsCollapsedAgainOnTheThirdCall() {
     configurePython(baseTestOverloadsText + "foo(<caret>)");
     showParameterInfo();
@@ -71,6 +92,7 @@ public class PyParameterInfoBehaviourTest extends PyTestCase {
                           -""");
   }
 
+  @Test
   public void testNoExtraDescriptionsOnFunctionWithoutOverloads() {
     configurePython("""
                       def foo(a, b, c, d): ...
@@ -82,6 +104,7 @@ public class PyParameterInfoBehaviourTest extends PyTestCase {
     checkParameterInfos("<html><b>a,</b> b, c, d</html>");
   }
 
+  @Test
   public void testAllOverloadsShownOnTheSecondActionCallWithOneFilledArgument() {
     configurePython(baseTestOverloadsText + "foo(1, <caret>)");
     showParameterInfo();
@@ -98,6 +121,7 @@ public class PyParameterInfoBehaviourTest extends PyTestCase {
                           """);
   }
 
+  @Test
   public void testOverloadsStayExpandedAfterMoveRight() {
     configurePython(baseTestOverloadsText + "foo(1<caret>, 2, 3)");
     showParameterInfo();
@@ -123,6 +147,7 @@ public class PyParameterInfoBehaviourTest extends PyTestCase {
 
   }
 
+  @Test
   public void testOverloadsStayExpandedAfterMoveLeft() {
     configurePython(baseTestOverloadsText + "foo(1, <caret>2, 3)");
     showParameterInfo();
@@ -147,6 +172,7 @@ public class PyParameterInfoBehaviourTest extends PyTestCase {
                           """);
   }
 
+  @Test
   public void testOverloadsDoNotCollapseOnMovingAcrossWhitespaces() {
     configurePython(baseTestOverloadsText + "foo(1, 2, 3<caret>              )");
     showParameterInfo();
@@ -171,6 +197,7 @@ public class PyParameterInfoBehaviourTest extends PyTestCase {
                           """);
   }
 
+  @Test
   public void testExpandOnBuiltinMax() {
     configurePython("max(<caret>)");
     showParameterInfo();
@@ -194,6 +221,7 @@ public class PyParameterInfoBehaviourTest extends PyTestCase {
   }
 
   @TestFor(issues = "PY-73402")
+  @Test
   public void testTypeParametersOfGenericClassFromTyping() {
     configurePython("""
                       from typing import Generator
@@ -205,6 +233,7 @@ public class PyParameterInfoBehaviourTest extends PyTestCase {
   }
 
   @TestFor(issues = "PY-73402")
+  @Test
   public void testCurrentTypeParameterHighlightedByPosition() {
     configurePython("""
                       from typing import Generator
@@ -215,6 +244,7 @@ public class PyParameterInfoBehaviourTest extends PyTestCase {
   }
 
   @TestFor(issues = "PY-73402")
+  @Test
   public void testTypeParametersOfBuiltinDict() {
     configurePython("x: dict[<caret>]");
     showParameterInfo();
@@ -222,6 +252,7 @@ public class PyParameterInfoBehaviourTest extends PyTestCase {
   }
 
   @TestFor(issues = "PY-73402")
+  @Test
   public void testTypeParametersOfUserGenericClassOldStyle() {
     configurePython("""
                       from typing import Generic, TypeVar
@@ -234,8 +265,8 @@ public class PyParameterInfoBehaviourTest extends PyTestCase {
     checkParameterInfos("<html><b>T,</b> S</html>");
   }
 
-
   @TestFor(issues = "PY-73402")
+  @Test
   public void testTypeParametersOfUserGenericClass() {
     configurePython("""
                       class C[T, S]: ...
@@ -246,6 +277,7 @@ public class PyParameterInfoBehaviourTest extends PyTestCase {
   }
 
   @TestFor(issues = "PY-73402")
+  @Test
   public void testTypeParameterDefaultIsShown() {
     configurePython("""
                       from typing import Generic, TypeVar
@@ -259,6 +291,7 @@ public class PyParameterInfoBehaviourTest extends PyTestCase {
   }
 
   @TestFor(issues = "PY-73402")
+  @Test
   public void testTypeParametersOfGenericTypeAliasOldStyle() {
     configurePython("""
                       from typing import TypeVar
@@ -271,6 +304,7 @@ public class PyParameterInfoBehaviourTest extends PyTestCase {
   }
 
   @TestFor(issues = "PY-73402")
+  @Test
   public void testTypeParametersOfNonParameterizedGenericClassNameAlias() {
     configurePython("""
                       from typing import TypeVar
@@ -283,6 +317,7 @@ public class PyParameterInfoBehaviourTest extends PyTestCase {
   }
 
   @TestFor(issues = "PY-73402")
+  @Test
   public void testTypeParametersOfGenericTypeAliasStatement() {
     configurePython("""
                       type Alias[T] = list[T]
@@ -293,6 +328,7 @@ public class PyParameterInfoBehaviourTest extends PyTestCase {
   }
 
   @TestFor(issues = "PY-73402")
+  @Test
   public void testNestedSubscriptionShowsInnerTypeParameters() {
     configurePython("x: dict[str, list[<caret>]]");
     showParameterInfo();
@@ -300,6 +336,7 @@ public class PyParameterInfoBehaviourTest extends PyTestCase {
   }
 
   @TestFor(issues = "PY-73402")
+  @Test
   public void testNoTypeParameterInfoForValueSubscription() {
     configurePython("""
                       d = {1: 2}
@@ -310,6 +347,7 @@ public class PyParameterInfoBehaviourTest extends PyTestCase {
   }
 
   @TestFor(issues = "PY-73402")
+  @Test
   public void testNoTypeParameterInfoForNonGenericClass() {
     configurePython("""
                       class P: ...
@@ -320,8 +358,9 @@ public class PyParameterInfoBehaviourTest extends PyTestCase {
   }
 
   @TestFor(issues = "PY-73402")
+  @Test
   public void testTypeParameterBoundAndDefault() {
-    runWithLanguageLevel(LanguageLevel.PYTHON313, () -> {
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON313, () -> {
       configurePython("""
                         class A[T: int = int, R: int = str]: ...
                         a: A[<caret>]
@@ -332,6 +371,7 @@ public class PyParameterInfoBehaviourTest extends PyTestCase {
   }
 
   @TestFor(issues = "PY-73402")
+  @Test
   public void testTypeParameterBoundFromLegacyTypeVar() {
     configurePython("""
                       from typing import Generic, TypeVar
@@ -344,8 +384,9 @@ public class PyParameterInfoBehaviourTest extends PyTestCase {
   }
 
   @TestFor(issues = "PY-73402")
+  @Test
   public void testParamSpecTypeParameter() {
-    runWithLanguageLevel(LanguageLevel.PYTHON312, () -> {
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON312, () -> {
       configurePython("""
                         class C[**P]: ...
                         c: C[<caret>]
@@ -356,8 +397,9 @@ public class PyParameterInfoBehaviourTest extends PyTestCase {
   }
 
   @TestFor(issues = "PY-92890")
+  @Test
   public void testParamSpecTypeParameterWithEllipsisDefault() {
-    runWithLanguageLevel(LanguageLevel.PYTHON313, () -> {
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON313, () -> {
       configurePython("""
                         class C[**P1 = [int, str], **P2 = ...]: ...
                         c: C[<caret>]
@@ -368,6 +410,7 @@ public class PyParameterInfoBehaviourTest extends PyTestCase {
   }
 
   @TestFor(issues = "PY-92890")
+  @Test
   public void testParamSpecTypeParameterWithEllipsisDefaultOldStyle() {
     configurePython("""
                       from typing import Generic, ParamSpec
@@ -381,8 +424,9 @@ public class PyParameterInfoBehaviourTest extends PyTestCase {
   }
 
   @TestFor(issues = "PY-73402")
+  @Test
   public void testTypeVarTupleTypeParameter() {
-    runWithLanguageLevel(LanguageLevel.PYTHON312, () -> {
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON312, () -> {
       configurePython("""
                         class C[*Ts]: ...
                         c: C[<caret>]
@@ -393,8 +437,9 @@ public class PyParameterInfoBehaviourTest extends PyTestCase {
   }
 
   @TestFor(issues = "PY-73402")
+  @Test
   public void testMixedTypeParametersWithVariadics() {
-    runWithLanguageLevel(LanguageLevel.PYTHON312, () -> {
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON312, () -> {
       configurePython("""
                         class C[T, *Ts, **P]: ...
                         c: C[<caret>]
@@ -405,6 +450,7 @@ public class PyParameterInfoBehaviourTest extends PyTestCase {
   }
 
   @TestFor(issues = "PY-73402")
+  @Test
   public void testCurrentTypeParameterHighlightedWhenCaretOnArgument() {
     configurePython("""
                       class C[T, S]: ...
@@ -415,6 +461,7 @@ public class PyParameterInfoBehaviourTest extends PyTestCase {
   }
 
   @TestFor(issues = "PY-73402")
+  @Test
   public void testCurrentTypeParameterHighlightedBeforeArgument() {
     configurePython("""
                       class C[T, S]: ...
@@ -425,6 +472,7 @@ public class PyParameterInfoBehaviourTest extends PyTestCase {
   }
 
   @TestFor(issues = "PY-73402")
+  @Test
   public void testCurrentTypeParameterHighlightedBeforeComma() {
     configurePython("""
                       class C[T, S]: ...
@@ -435,6 +483,7 @@ public class PyParameterInfoBehaviourTest extends PyTestCase {
   }
 
   @TestFor(issues = "PY-73402")
+  @Test
   public void testCurrentTypeParameterHighlightedAfterComma() {
     configurePython("""
                       class C[T, S]: ...
@@ -445,8 +494,9 @@ public class PyParameterInfoBehaviourTest extends PyTestCase {
   }
 
   @TestFor(issues = "PY-73402")
+  @Test
   public void testTrailingTypeVarTupleAbsorbsExtraArguments() {
-    runWithLanguageLevel(LanguageLevel.PYTHON312, () -> {
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON312, () -> {
       configurePython("""
                         class C[T, *Ts]: ...
                         c: C[int, str, <caret>]
@@ -457,6 +507,7 @@ public class PyParameterInfoBehaviourTest extends PyTestCase {
   }
 
   @TestFor(issues = "PY-73402")
+  @Test
   public void testTypeParametersOfExplicitTypeAlias() {
     configurePython("""
                       from typing import TypeAlias, TypeVar
@@ -470,6 +521,7 @@ public class PyParameterInfoBehaviourTest extends PyTestCase {
   }
 
   @TestFor(issues = "PY-73402")
+  @Test
   public void testTypeParametersOfTypingCollectionAlias() {
     configurePython("""
                       from typing import List
@@ -479,23 +531,22 @@ public class PyParameterInfoBehaviourTest extends PyTestCase {
     checkParameterInfos("<html><b>_T</b></html>");
   }
 
-  @Override
-  protected void setUp() throws Exception {
-    super.setUp();
-    myHintFixture = new EditorHintFixture(getTestRootDisposable());
+  @BeforeEach
+  void setUp() {
+    myHintFixture = new EditorHintFixture(py.get().getTestRootDisposable());
   }
 
   protected void configurePython(String text) {
-    myFixture.configureByText(PythonFileType.INSTANCE, text);
+    py.get().getFixture().configureByText(PythonFileType.INSTANCE, text);
   }
 
   protected void showParameterInfo() {
-    myFixture.performEditorAction(IdeActions.ACTION_EDITOR_SHOW_PARAMETER_INFO);
+    py.get().getFixture().performEditorAction(IdeActions.ACTION_EDITOR_SHOW_PARAMETER_INFO);
   }
 
   private void moveCaret(boolean right, int steps) {
     for (int i = 0; i < steps; i++) {
-      myFixture.performEditorAction(right ? IdeActions.ACTION_EDITOR_MOVE_CARET_RIGHT : IdeActions.ACTION_EDITOR_MOVE_CARET_LEFT);
+      py.get().getFixture().performEditorAction(right ? IdeActions.ACTION_EDITOR_MOVE_CARET_RIGHT : IdeActions.ACTION_EDITOR_MOVE_CARET_LEFT);
     }
   }
 
@@ -507,26 +558,30 @@ public class PyParameterInfoBehaviourTest extends PyTestCase {
   }
 
   private void checkParameterInfos(String hintText) {
-    try {
-      ParameterInfoControllerBase.waitForDelayedActions(myFixture.getEditor(), 1, TimeUnit.MINUTES);
-    }
-    catch (TimeoutException e) {
-      fail("Timed out waiting for parameter info update");
-    }
-    PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
-    waitForParameterInfo();
-    assertEquals(hintText.trim(), myHintFixture.getCurrentHintText());
+    EdtTestUtil.runInEdtAndWait(() -> {
+      try {
+        ParameterInfoControllerBase.waitForDelayedActions(py.get().getFixture().getEditor(), 1, TimeUnit.MINUTES);
+      }
+      catch (TimeoutException e) {
+        fail("Timed out waiting for parameter info update");
+      }
+      PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+      waitForParameterInfo();
+      assertEquals(hintText.trim(), myHintFixture.getCurrentHintText());
+    });
   }
 
   private void checkNoParameterInfo() {
-    try {
-      ParameterInfoControllerBase.waitForDelayedActions(myFixture.getEditor(), 1, TimeUnit.MINUTES);
-    }
-    catch (TimeoutException e) {
-      fail("Timed out waiting for parameter info update");
-    }
-    PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
-    waitForParameterInfo();
-    assertNull(myHintFixture.getCurrentHintText());
+    EdtTestUtil.runInEdtAndWait(() -> {
+      try {
+        ParameterInfoControllerBase.waitForDelayedActions(py.get().getFixture().getEditor(), 1, TimeUnit.MINUTES);
+      }
+      catch (TimeoutException e) {
+        fail("Timed out waiting for parameter info update");
+      }
+      PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+      waitForParameterInfo();
+      assertNull(myHintFixture.getCurrentHintText());
+    });
   }
 }

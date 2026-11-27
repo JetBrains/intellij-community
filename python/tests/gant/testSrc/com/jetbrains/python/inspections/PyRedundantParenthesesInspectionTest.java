@@ -1,133 +1,162 @@
 // Copyright 2000-2021 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.jetbrains.python.inspections;
 
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.jetbrains.python.allure.Layers;
 import com.jetbrains.python.allure.Subsystems;
-
-import com.jetbrains.python.fixtures.PyInspectionTestCase;
+import com.jetbrains.python.fixtures.PyInspectionTestFixture;
 import com.jetbrains.python.psi.LanguageLevel;
-import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Test;
 
+import java.util.List;
 
+import static com.jetbrains.python.fixtures.PyInspectionTestFixtures.pyInspectionFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
+
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/inspections/PyRedundantParenthesesInspection")
 @Subsystems.Inspections
 @Layers.Functional
-public class PyRedundantParenthesesInspectionTest extends PyInspectionTestCase {
-  @NotNull
-  @Override
-  protected Class<? extends PyInspection> getInspectionClass() {
-    return PyRedundantParenthesesInspection.class;
-  }
+public class PyRedundantParenthesesInspectionTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyInspectionTestFixture> inspection =
+    pyInspectionFixture(moduleFixture, PyRedundantParenthesesInspection.class, List.of(), false);
 
-  @Override
-  protected boolean isLowerCaseTestFile() {
-    return false;
-  }
-
+  @Test
   public void testBooleanMultiline() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testFormatting() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testIfElif() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testIfMultiline() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testStringMultiline() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testTryExcept() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testTryExceptNegate() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testWhile() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testYieldFrom() {       //PY-7410
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testYieldExpression() {       //PY-10420
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testBinaryInBinary() {       //PY-10420
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-31795
+  @Test
   public void testSyntaxErrorInside() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-31795
+  @Test
   public void testSingleLeftParenthesis() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testParenthesizedTupleInReturn() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testParenthesizedTupleInYield() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-33266
+  @Test
   public void testNestedParentheses() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-21530
+  @Test
   public void testReferenceExpression() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-20324
+  @Test
   public void testParenthesizedTupleWithUnpackingInReturnBefore38() {
-    runWithLanguageLevel(LanguageLevel.PYTHON37, this::doTest);
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON37, () -> inspection.get().doTest());
   }
 
   // PY-35961
+  @Test
   public void testParenthesizedTupleWithUnpackingInReturn() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-20324
+  @Test
   public void testParenthesizedTupleWithUnpackingInYieldBefore38() {
-    runWithLanguageLevel(LanguageLevel.PYTHON37, this::doTest);
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON37, () -> inspection.get().doTest());
   }
 
   // PY-35961
+  @Test
   public void testParenthesizedTupleWithUnpackingInYield() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-35961
+  @Test
   public void testParenthesizedTupleWithUnpackingInYieldFrom() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-34262
+  @Test
   public void testReturnOneElementTuple() {
-    doTestByText("def foo():\n" +
+    inspection.get().doTestByText("def foo():\n" +
                  "  return (1, )");
   }
 
   // PY-45143
+  @Test
   public void testNoInspectionWithYieldFrom() {
-    doTest();
+    inspection.get().doTest();
   }
 }

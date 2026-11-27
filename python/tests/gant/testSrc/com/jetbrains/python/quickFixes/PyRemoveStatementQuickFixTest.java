@@ -15,34 +15,51 @@
  */
 package com.jetbrains.python.quickFixes;
 
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
 import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.jetbrains.python.PyPsiBundle;
-import com.jetbrains.python.PyQuickFixTestCase;
+import com.jetbrains.python.PyQuickFixTestFixture;
 import com.jetbrains.python.allure.Layers;
 import com.jetbrains.python.allure.Subsystems;
 import com.jetbrains.python.inspections.PyReturnFromInitInspection;
 import com.jetbrains.python.inspections.unusedLocal.PyUnusedFunctionInspection;
 import com.jetbrains.python.inspections.unusedLocal.PyUnusedLocalVariableInspection;
+import org.junit.jupiter.api.Test;
 
-@TestDataPath("$CONTENT_ROOT/../testData//quickFixes/PyRemoveStatementQuickFixTest/")
+import static com.jetbrains.python.PyQuickFixTestFixtures.pyQuickFixFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
+
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/quickFixes/PyRemoveStatementQuickFixTest")
 @Subsystems.QuickFixes
 @Layers.Functional
-public class PyRemoveStatementQuickFixTest extends PyQuickFixTestCase {
+public class PyRemoveStatementQuickFixTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyQuickFixTestFixture> quickFix = pyQuickFixFixture(moduleFixture);
 
+  @Test
   public void testOnly() {
-    doQuickFixTest(PyReturnFromInitInspection.class, PyPsiBundle.message("QFIX.NAME.remove.statement"));
+    quickFix.get().doQuickFixTest(PyReturnFromInitInspection.class, PyPsiBundle.message("QFIX.NAME.remove.statement"));
   }
 
+  @Test
   public void testLastStatement() {
-    doQuickFixTest(PyReturnFromInitInspection.class, PyPsiBundle.message("QFIX.NAME.remove.statement"));
+    quickFix.get().doQuickFixTest(PyReturnFromInitInspection.class, PyPsiBundle.message("QFIX.NAME.remove.statement"));
   }
 
+  @Test
   public void testFunction() {
-    doQuickFixTest(PyUnusedFunctionInspection.class, PyPsiBundle.message("QFIX.NAME.remove.statement"));
+    quickFix.get().doQuickFixTest(PyUnusedFunctionInspection.class, PyPsiBundle.message("QFIX.NAME.remove.statement"));
   }
 
+  @Test
   public void testVariable() {
-    doQuickFixTest(PyUnusedLocalVariableInspection.class, PyPsiBundle.message("QFIX.NAME.remove.statement"));
+    quickFix.get().doQuickFixTest(PyUnusedLocalVariableInspection.class, PyPsiBundle.message("QFIX.NAME.remove.statement"));
   }
 
 }

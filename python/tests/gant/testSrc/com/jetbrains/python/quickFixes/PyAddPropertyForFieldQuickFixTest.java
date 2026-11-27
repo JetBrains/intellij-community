@@ -16,27 +16,47 @@
 package com.jetbrains.python.quickFixes;
 
 import com.intellij.codeInsight.intention.IntentionAction;
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
 import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.jetbrains.python.PyPsiBundle;
-import com.jetbrains.python.PyQuickFixTestCase;
+import com.jetbrains.python.PyQuickFixTestFixture;
 import com.jetbrains.python.allure.Layers;
 import com.jetbrains.python.allure.Subsystems;
 import com.jetbrains.python.inspections.PyProtectedMemberInspection;
+import org.junit.jupiter.api.Test;
 
-@TestDataPath("$CONTENT_ROOT/../testData/quickFixes/PyAddPropertyForFieldQuickFixTest")
+import static com.jetbrains.python.PyQuickFixTestFixtures.pyQuickFixFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
+import static org.junit.jupiter.api.Assertions.assertNull;
+
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/quickFixes/PyAddPropertyForFieldQuickFixTest")
 @Subsystems.QuickFixes
 @Layers.Functional
-public class PyAddPropertyForFieldQuickFixTest extends PyQuickFixTestCase {
+public class PyAddPropertyForFieldQuickFixTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyQuickFixTestFixture> quickFix = pyQuickFixFixture(moduleFixture);
+
+  @Test
   public void testProtectedMember() {
-    doQuickFixTest(PyProtectedMemberInspection.class, PyPsiBundle.message("QFIX.add.property"));
+    quickFix.get().doQuickFixTest(PyProtectedMemberInspection.class, PyPsiBundle.message("QFIX.add.property"));
   }
 
+  @Test
   public void testUseProperty() {
-    doQuickFixTest(PyProtectedMemberInspection.class, PyPsiBundle.message("QFIX.use.property"));
+    quickFix.get().doQuickFixTest(PyProtectedMemberInspection.class, PyPsiBundle.message("QFIX.use.property"));
   }
 
+  @Test
   public void testProtectedFunction() {
-    final String testFileName = getTestName(true);
+    CodeInsightTestFixture myFixture = quickFix.get().getFixture();
+    final String testFileName = quickFix.get().getTestName(true);
     myFixture.enableInspections(PyProtectedMemberInspection.class);
     myFixture.configureByFile(testFileName + ".py");
     myFixture.checkHighlighting(true, false, false);

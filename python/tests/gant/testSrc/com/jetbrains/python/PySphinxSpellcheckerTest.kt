@@ -4,9 +4,15 @@ package com.jetbrains.python
 import com.intellij.grazie.spellcheck.GrazieSpellCheckingInspection
 import com.intellij.idea.TestFor
 import com.intellij.openapi.util.registry.Registry
+import com.intellij.testFramework.TestDataPath
+import com.intellij.testFramework.junit5.TestApplication
 import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
-import com.jetbrains.python.fixtures.PyTestCase
+import com.jetbrains.python.fixtures.pyTestFixture
+import com.jetbrains.python.fixtures.pyTestModuleFixture
+import com.jetbrains.python.fixtures.pyTestProjectFixture
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
 private const val TQ = "\"\"\""
 
@@ -17,17 +23,26 @@ private const val TQ = "\"\"\""
  * spellchecking is off. The registry key defaults to on, so every test here turns it off. [PySpellCheckerTest]
  * covers the text-level path, which goes through [com.intellij.python.grazie.PythonTextExtractor] instead.
  */
+@TestApplication
+@TestDataPath($$"$PROJECT_ROOT/community/python/testData")
 @Subsystems.IDE
 @Layers.Functional
 @TestFor(issues = ["PY-27635"])
-class PySphinxSpellcheckerTest : PyTestCase() {
-
-  override fun setUp() {
-    super.setUp()
-    Registry.get("spellchecker.grazie.enabled").setValue(false, testRootDisposable)
-    myFixture.enableInspections(GrazieSpellCheckingInspection::class.java)
+class PySphinxSpellcheckerTest {
+  companion object {
+    private val projectFixture = pyTestProjectFixture()
+    private val moduleFixture = projectFixture.pyTestModuleFixture()
   }
 
+  private val py by pyTestFixture(moduleFixture)
+
+  @BeforeEach
+  fun setUp() {
+    Registry.get("spellchecker.grazie.enabled").setValue(false, py.testRootDisposable)
+    py.fixture.enableInspections(GrazieSpellCheckingInspection::class.java)
+  }
+
+  @Test
   fun testRoleInDocstringIsNotATypo() {
     doTest(
       """
@@ -38,6 +53,7 @@ class PySphinxSpellcheckerTest : PyTestCase() {
     )
   }
 
+  @Test
   fun testRoleInCommentIsNotATypo() {
     doTest(
       """
@@ -47,6 +63,7 @@ class PySphinxSpellcheckerTest : PyTestCase() {
     )
   }
 
+  @Test
   fun testNonPythonDomainRoleIsNotATypo() {
     doTest(
       """
@@ -58,6 +75,7 @@ class PySphinxSpellcheckerTest : PyTestCase() {
   }
 
   /** A markup range of the first part must not shift into the second part, which would give a negative offset. */
+  @Test
   fun testConcatenatedDocstringWithRole() {
     doTest(
       """
@@ -69,7 +87,7 @@ class PySphinxSpellcheckerTest : PyTestCase() {
   }
 
   private fun doTest(@org.intellij.lang.annotations.Language("Python") text: String) {
-    myFixture.configureByText("a.py", text.trimIndent())
-    myFixture.checkHighlighting(true, false, true)
+    py.fixture.configureByText("a.py", text.trimIndent())
+    py.fixture.checkHighlighting(true, false, true)
   }
 }

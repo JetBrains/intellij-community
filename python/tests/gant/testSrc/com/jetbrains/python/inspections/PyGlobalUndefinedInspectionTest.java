@@ -15,47 +15,60 @@
  */
 package com.jetbrains.python.inspections;
 
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.jetbrains.python.allure.Layers;
 import com.jetbrains.python.allure.Subsystems;
+import com.jetbrains.python.fixtures.PyInspectionTestFixture;
+import org.junit.jupiter.api.Test;
 
-import com.jetbrains.python.fixtures.PyInspectionTestCase;
-import org.jetbrains.annotations.NotNull;
+import static com.jetbrains.python.fixtures.PyInspectionTestFixtures.pyInspectionFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
 
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/inspections/PyGlobalUndefinedInspection")
 @Subsystems.Inspections
 @Layers.Functional
-public class PyGlobalUndefinedInspectionTest extends PyInspectionTestCase {
+public class PyGlobalUndefinedInspectionTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyInspectionTestFixture> inspection = pyInspectionFixture(moduleFixture, PyGlobalUndefinedInspection.class);
 
+  @Test
   public void testTruePositive() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testTrueNegative() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-37415
+  @Test
   public void testReassignedAndAbsent() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-37415
+  @Test
   public void testReassignedAndPresent() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-37623
+  @Test
   public void testSeveralGlobals() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-37755
+  @Test
   public void testSameNameMiddleTrueNegative() {
-    doTest();
-  }
-
-  @NotNull
-  @Override
-  protected Class<? extends PyInspection> getInspectionClass() {
-    return PyGlobalUndefinedInspection.class;
+    inspection.get().doTest();
   }
 }

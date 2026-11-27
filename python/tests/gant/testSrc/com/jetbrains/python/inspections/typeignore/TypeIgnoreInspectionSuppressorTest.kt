@@ -1,14 +1,17 @@
 // Copyright 2000-2021 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.jetbrains.python.inspections.typeignore
 
-import com.jetbrains.python.allure.Layers
-import com.jetbrains.python.allure.Subsystems
-
 import com.intellij.grazie.spellcheck.GrazieSpellCheckingInspection
 import com.intellij.idea.TestFor
 import com.intellij.psi.PsiFile
+import com.intellij.testFramework.TestDataPath
+import com.intellij.testFramework.junit5.TestApplication
 import com.jetbrains.python.PythonFileType
-import com.jetbrains.python.fixtures.PyTestCase
+import com.jetbrains.python.allure.Layers
+import com.jetbrains.python.allure.Subsystems
+import com.jetbrains.python.fixtures.pyTestFixture
+import com.jetbrains.python.fixtures.pyTestModuleFixture
+import com.jetbrains.python.fixtures.pyTestProjectFixture
 import com.jetbrains.python.inspections.PyArgumentListInspection
 import com.jetbrains.python.inspections.PyFinalInspection
 import com.jetbrains.python.inspections.PyProtocolInspection
@@ -18,11 +21,16 @@ import com.jetbrains.python.inspections.PyTypeHintsInspection
 import com.jetbrains.python.inspections.PyTypedDictInspection
 import com.jetbrains.python.inspections.unresolvedReference.PyUnresolvedReferencesInspection
 import com.jetbrains.python.inspections.unusedLocal.PyUnusedLocalVariableInspection
+import org.junit.jupiter.api.Test
 
+@TestApplication
+@TestDataPath($$"$PROJECT_ROOT/community/python/testData")
 @Subsystems.Inspections
 @Layers.Functional
-class TypeIgnoreInspectionSuppressorTest : PyTestCase() {
+class TypeIgnoreInspectionSuppressorTest {
+  private val py by pyTestFixture(moduleFixture)
 
+  @Test
   fun testCaseInsensitiveness() {
     doTestByText("""
       def foo(x: str):
@@ -30,6 +38,7 @@ class TypeIgnoreInspectionSuppressorTest : PyTestCase() {
     """)
   }
 
+  @Test
   fun testWhitespacesInsensitiveness() {
     doTestByText("""
       def foo(x: str):
@@ -37,6 +46,7 @@ class TypeIgnoreInspectionSuppressorTest : PyTestCase() {
     """)
   }
 
+  @Test
   fun testPlainTextCommentAfterwards() {
     doTestByText("""
       def foo(x: str):
@@ -44,6 +54,7 @@ class TypeIgnoreInspectionSuppressorTest : PyTestCase() {
     """)
   }
 
+  @Test
   fun testPlainTextAfterwards() {
     doTestByText("""
       def foo(x: str):
@@ -51,6 +62,7 @@ class TypeIgnoreInspectionSuppressorTest : PyTestCase() {
     """)
   }
 
+  @Test
   fun testSpaceAfterTypePrefix() {
     doTestByText("""
       def foo(x: str):
@@ -58,6 +70,7 @@ class TypeIgnoreInspectionSuppressorTest : PyTestCase() {
     """)
   }
 
+  @Test
   fun testTypeIgnoreD() {
     doTestByText("""
       def foo(x: str):
@@ -65,14 +78,16 @@ class TypeIgnoreInspectionSuppressorTest : PyTestCase() {
     """)
   }
 
+  @Test
   fun testWithNoqa() {
-    myFixture.enableInspections(GrazieSpellCheckingInspection::class.java)
+    py.fixture.enableInspections(GrazieSpellCheckingInspection::class.java)
     doTestByText("""
       def foo(x: str):
           print(x.bar + 'ajsd') # type: ignore # noqa
     """)
   }
 
+  @Test
   fun testTwoCodes() {
     doTestByText("""
       def foo(x: str):
@@ -80,6 +95,7 @@ class TypeIgnoreInspectionSuppressorTest : PyTestCase() {
     """)
   }
 
+  @Test
   fun testTypeIgnoreCodesIgnoredCurrently() {
     doTestByText("""
       def foo(x: str):
@@ -91,6 +107,7 @@ class TypeIgnoreInspectionSuppressorTest : PyTestCase() {
     """)
   }
 
+  @Test
   fun testIgnoreType() {
     doTestByText("""
       print(2 + 'foo') # type: ignore
@@ -98,6 +115,7 @@ class TypeIgnoreInspectionSuppressorTest : PyTestCase() {
     """)
   }
 
+  @Test
   fun testIgnoreUnresolvedReferenceAttribute() {
     doTestByText("""
       def foo(x: str):
@@ -106,6 +124,7 @@ class TypeIgnoreInspectionSuppressorTest : PyTestCase() {
     """)
   }
 
+  @Test
   fun testIgnoreUnresolvedReferenceImport() {
     doTestByText("""
       import frobnicate  # type: ignore
@@ -113,6 +132,7 @@ class TypeIgnoreInspectionSuppressorTest : PyTestCase() {
     """)
   }
 
+  @Test
   fun testTypeHint() {
     doTestByText("""
       class A:
@@ -122,6 +142,7 @@ class TypeIgnoreInspectionSuppressorTest : PyTestCase() {
     """)
   }
 
+  @Test
   fun testIgnoreUnexpectedArgument() {
     doTestByText("""
         def foo(s: str) -> None:
@@ -132,6 +153,7 @@ class TypeIgnoreInspectionSuppressorTest : PyTestCase() {
     """)
   }
 
+  @Test
   fun testIgnoreUnexpectedReturnType() {
     doTestByText("""
       def func(x: int) -> str:
@@ -142,6 +164,7 @@ class TypeIgnoreInspectionSuppressorTest : PyTestCase() {
     """)
   }
 
+  @Test
   fun testIgnoreRedeclaredWithoutUsage() {
     doTestByText("""
       class A:
@@ -155,6 +178,7 @@ class TypeIgnoreInspectionSuppressorTest : PyTestCase() {
     """)
   }
 
+  @Test
   fun testIgnoreFinal() {
     doTestByText("""
       from typing_extensions import final
@@ -170,6 +194,7 @@ class TypeIgnoreInspectionSuppressorTest : PyTestCase() {
     """)
   }
 
+  @Test
   fun testIgnoreProtocol() {
     doTestByText("""
       from typing import NewType, Protocol
@@ -182,6 +207,7 @@ class TypeIgnoreInspectionSuppressorTest : PyTestCase() {
       """)
   }
 
+  @Test
   fun testIgnoreTypedDict() {
     doTestByText("""
       from typing import TypedDict
@@ -194,16 +220,19 @@ class TypeIgnoreInspectionSuppressorTest : PyTestCase() {
     """)
   }
 
+  @Test
   fun testSpaceBeforeSquareBrackets() {
     doTestByText("""
       x: int = ""#type:ignore []      
     """.trimIndent())
   }
 
+  @Test
   fun testNoSpaceAfterIgnore() {
     doTestByText("""#type: <warning descr="Unresolved reference 'ignore'">ignore</warning>#""")
   }
 
+  @Test
   fun testTypeIgnoreAtFileLevel() {
     doTestByText("""
       # type:ignore
@@ -231,6 +260,7 @@ class TypeIgnoreInspectionSuppressorTest : PyTestCase() {
   }
 
   @TestFor(issues = ["PY-90290"])
+  @Test
   fun testSpecificCodeSuppressesOnlyNamedInspection() {
     doTestByText("""
       def foo(x: str):
@@ -239,6 +269,7 @@ class TypeIgnoreInspectionSuppressorTest : PyTestCase() {
   }
 
   @TestFor(issues = ["PY-90290"])
+  @Test
   fun testPyCharmNamespaceCodeEquivalentToBareCode() {
     doTestByText("""
       def foo(x: str):
@@ -247,6 +278,7 @@ class TypeIgnoreInspectionSuppressorTest : PyTestCase() {
   }
 
   @TestFor(issues = ["PY-90290"])
+  @Test
   fun testMultipleSpecificCodesSuppressEach() {
     doTestByText("""
       def foo(x: str):
@@ -255,8 +287,9 @@ class TypeIgnoreInspectionSuppressorTest : PyTestCase() {
   }
 
   @TestFor(issues = ["PY-90290"])
+  @Test
   fun testBareIgnoreSuppressesNonTypeInspection() {
-    myFixture.enableInspections(PyUnusedLocalVariableInspection::class.java)
+    py.fixture.enableInspections(PyUnusedLocalVariableInspection::class.java)
     doTestByText("""
       def foo():
           x = 1  # type: ignore
@@ -265,6 +298,7 @@ class TypeIgnoreInspectionSuppressorTest : PyTestCase() {
   }
 
   @TestFor(issues = ["PY-90290"])
+  @Test
   fun testForeignCodeSuppressesEveryInspection() {
     doTestByText("""
       print(2 + 'foo')  # type: ignore[attr-defined]
@@ -272,6 +306,7 @@ class TypeIgnoreInspectionSuppressorTest : PyTestCase() {
   }
 
   @TestFor(issues = ["PY-90290"])
+  @Test
   fun testFileLevelSpecificCodeAppliesPreciselyFileWide() {
     doTestByText("""
       # type: ignore[PyUnresolvedReferences]
@@ -284,6 +319,7 @@ class TypeIgnoreInspectionSuppressorTest : PyTestCase() {
   // PY-90787: short codes inside brackets.
 
   @TestFor(issues = ["PY-90787"])
+  @Test
   fun testGranularShortCodeSuppressesOnlyThatCategory() {
     doTestByText("""
       def foo(x: str):
@@ -292,6 +328,7 @@ class TypeIgnoreInspectionSuppressorTest : PyTestCase() {
   }
 
   @TestFor(issues = ["PY-90787"])
+  @Test
   fun testKebabAliasShortCodeSuppressesWholeInspection() {
     doTestByText("""
       def foo(x: str):
@@ -300,6 +337,7 @@ class TypeIgnoreInspectionSuppressorTest : PyTestCase() {
   }
 
   @TestFor(issues = ["PY-90787"])
+  @Test
   fun testDifferentGranularShortCodeDoesNotSuppress() {
     doTestByText("""
       print(2 + <warning descr="Expected type 'int', got 'Literal[\"foo\"]' instead">'foo'</warning>)  # type: ignore[bad-return]
@@ -307,6 +345,7 @@ class TypeIgnoreInspectionSuppressorTest : PyTestCase() {
   }
 
   @TestFor(issues = ["PY-90787"])
+  @Test
   fun testPyCharmNamespacedGranularShortCode() {
     doTestByText("""
       print(2 + 'foo')  # type: ignore[pycharm:unsupported-operator]
@@ -314,6 +353,7 @@ class TypeIgnoreInspectionSuppressorTest : PyTestCase() {
   }
 
   @TestFor(issues = ["PY-92114"])
+  @Test
   fun testUnknownNamespacedCodeSuppressesNothing() {
     doTestByText("""
       print(2 + <warning descr="Expected type 'int', got 'Literal[\"foo\"]' instead">'foo'</warning>)  # type: ignore[pycharm:amongus]
@@ -322,6 +362,7 @@ class TypeIgnoreInspectionSuppressorTest : PyTestCase() {
 
   /** A `Py` id that no loaded inspection owns targets only that id. It is not a blanket suppression. */
   @TestFor(issues = ["PY-92114"])
+  @Test
   fun testNamespacedPyIdOfNoLoadedInspectionSuppressesNothingElse() {
     doTestByText("""
       print(2 + <warning descr="Expected type 'int', got 'Literal[\"foo\"]' instead">'foo'</warning>)  # type: ignore[pycharm:PyNotLoadedInspection]
@@ -331,6 +372,7 @@ class TypeIgnoreInspectionSuppressorTest : PyTestCase() {
   // PY-90627: the `# pycharm: ignore[...]` directive.
 
   @TestFor(issues = ["PY-90627", "PY-90787"])
+  @Test
   fun testPyCharmIgnoreDirectiveGranularCode() {
     doTestByText("""
       print(2 + 'foo')  # pycharm: ignore[unsupported-operator]
@@ -339,6 +381,7 @@ class TypeIgnoreInspectionSuppressorTest : PyTestCase() {
   }
 
   @TestFor(issues = ["PY-90627"])
+  @Test
   fun testPyCharmIgnoreDirectiveWholeInspection() {
     doTestByText("""
       def foo(x: str):
@@ -348,6 +391,7 @@ class TypeIgnoreInspectionSuppressorTest : PyTestCase() {
   }
 
   @TestFor(issues = ["PY-90627"])
+  @Test
   fun testPyCharmIgnoreDirectiveAtFileLevel() {
     doTestByText("""
       # pycharm: ignore[PyUnresolvedReferences]
@@ -359,13 +403,15 @@ class TypeIgnoreInspectionSuppressorTest : PyTestCase() {
 
   private fun doTestByText(notTrimmedText: String) {
     val text = notTrimmedText.trimIndent()
-    myFixture.enableInspections(inspections)
-    val currentFile: PsiFile = myFixture.configureByText(PythonFileType.INSTANCE, text)
-    myFixture.checkHighlighting()
-    assertSdkRootsNotParsed(currentFile)
+    py.fixture.enableInspections(inspections)
+    val currentFile: PsiFile = py.fixture.configureByText(PythonFileType.INSTANCE, text)
+    py.fixture.checkHighlighting()
+    py.assertSdkRootsNotParsed(currentFile)
   }
 
   companion object {
+    private val projectFixture = pyTestProjectFixture()
+    private val moduleFixture = projectFixture.pyTestModuleFixture()
     private val inspections = listOf(PyUnresolvedReferencesInspection::class.java,
                                      PyTypeHintsInspection::class.java,
                                      PyTypeCheckerInspection::class.java,

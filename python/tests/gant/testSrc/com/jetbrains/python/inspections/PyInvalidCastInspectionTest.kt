@@ -3,21 +3,34 @@ package com.jetbrains.python.inspections
 
 import com.intellij.idea.TestFor
 import com.intellij.openapi.util.registry.Registry
-import com.jetbrains.python.allure.Layers
-import com.jetbrains.python.allure.Subsystems
-
+import com.intellij.testFramework.TestDataPath
+import com.intellij.testFramework.junit5.TestApplication
 import com.jetbrains.python.PyPsiBundle
 import com.jetbrains.python.PythonFileType
-import com.jetbrains.python.fixtures.PyInspectionTestCase
+import com.jetbrains.python.allure.Layers
+import com.jetbrains.python.allure.Subsystems
+import com.jetbrains.python.fixtures.PyTestFixture.Companion.fixme
+import com.jetbrains.python.fixtures.pyInspectionFixture
+import com.jetbrains.python.fixtures.pyTestModuleFixture
+import com.jetbrains.python.fixtures.pyTestProjectFixture
 import org.junit.ComparisonFailure
+import org.junit.jupiter.api.Test
 
+@TestApplication
+@TestDataPath($$"$PROJECT_ROOT/community/python/testData/inspections/PyInvalidCastInspection")
 @Subsystems.Inspections
 @Layers.Functional
-class PyInvalidCastInspectionTest : PyInspectionTestCase() {
-  override fun getInspectionClass() = PyInvalidCastInspection::class.java
+class PyInvalidCastInspectionTest {
+  companion object {
+    private val projectFixture = pyTestProjectFixture()
+    private val moduleFixture = projectFixture.pyTestModuleFixture()
+  }
 
+  private val inspectionFixture by pyInspectionFixture(moduleFixture, PyInvalidCastInspection::class.java)
+
+  @Test
   fun `test basic`() {
-    doTestByText(
+    inspectionFixture.doTestByText(
       """
         from typing import cast
 
@@ -34,8 +47,9 @@ class PyInvalidCastInspectionTest : PyInspectionTestCase() {
     )
   }
 
+  @Test
   fun `test Any`() {
-    doTestByText(
+    inspectionFixture.doTestByText(
       """
         from typing import cast
         
@@ -49,8 +63,9 @@ class PyInvalidCastInspectionTest : PyInspectionTestCase() {
   /**
    * test that the common super type is shown in the error message
    */
+  @Test
   fun `test common super type`() {
-    doTestByText(
+    inspectionFixture.doTestByText(
       """
         from typing import cast
         
@@ -65,10 +80,11 @@ class PyInvalidCastInspectionTest : PyInspectionTestCase() {
   }
 
   @TestFor(issues = ["PY-83156"])
+  @Test
   fun `test generic variance check enabled`() {
-    Registry.get("python.subtypechecks.respect.variance").setValue(true, testRootDisposable)
+    Registry.get("python.subtypechecks.respect.variance").setValue(true, inspectionFixture.testRootDisposable)
 
-    myFixture.configureByText(
+    inspectionFixture.fixture.configureByText(
       PythonFileType.INSTANCE,
       """
         from typing import cast, Sequence
@@ -81,17 +97,18 @@ class PyInvalidCastInspectionTest : PyInspectionTestCase() {
     )
     val inspection = PyInvalidCastInspection()
     inspection.ignoreGenericVariance = false
-    myFixture.enableInspections(inspection)
-    myFixture.checkHighlighting(isWarning, isInfo, isWeakWarning)
+    inspectionFixture.fixture.enableInspections(inspection)
+    inspectionFixture.fixture.checkHighlighting(true, false, true)
   }
 
   /**
    * test that invariant generics are reported when the "ignore variance" option is disabled
    */
+  @Test
   fun `test generic variance reported when option disabled`() {
     val inspection = PyInvalidCastInspection()
     inspection.ignoreGenericVariance = false
-    myFixture.configureByText(
+    inspectionFixture.fixture.configureByText(
       PythonFileType.INSTANCE,
       """
         from typing import cast, Sequence
@@ -102,19 +119,20 @@ class PyInvalidCastInspectionTest : PyInspectionTestCase() {
         cast(Sequence[object], lint)  # ok
       """.trimIndent()
     )
-    myFixture.enableInspections(inspection)
+    inspectionFixture.fixture.enableInspections(inspection)
     fixme("PY-89564", ComparisonFailure::class.java,
           "Cast of type 'list[int]' to type 'list[object]' may be a mistake because they are not in the same inheritance hierarchy. If this was intentional, cast the expression to 'object' first."
     ) {
-      myFixture.checkHighlighting(isWarning, isInfo, isWeakWarning)
+      inspectionFixture.fixture.checkHighlighting(true, false, true)
     }
   }
 
   /**
    * test that a TypedDict is treated as a dict by default, so casts between a dict and a TypedDict are allowed
    */
+  @Test
   fun `test typed dict treated as dict by default`() {
-    doTestByText(
+    inspectionFixture.doTestByText(
       """
         from typing import TypedDict, cast
 
@@ -131,10 +149,11 @@ class PyInvalidCastInspectionTest : PyInspectionTestCase() {
   /**
    * test that casting a dict to a TypedDict is reported when the "ignore TypedDict structure" option is disabled
    */
+  @Test
   fun `test typed dict reported when option disabled`() {
     val inspection = PyInvalidCastInspection()
     inspection.ignoreTypedDictStructure = false
-    myFixture.configureByText(
+    inspectionFixture.fixture.configureByText(
       PythonFileType.INSTANCE,
       """
         from typing import TypedDict, cast
@@ -146,10 +165,11 @@ class PyInvalidCastInspectionTest : PyInspectionTestCase() {
             <warning descr="Cast of type 'dict[str, object]' to type 'TD' may be a mistake because they are not in the same inheritance hierarchy. If this was intentional, cast the expression to 'object' first.">cast(TD, data)</warning>
       """.trimIndent()
     )
-    myFixture.enableInspections(inspection)
-    myFixture.checkHighlighting(isWarning, isInfo, isWeakWarning)
+    inspectionFixture.fixture.enableInspections(inspection)
+    inspectionFixture.fixture.checkHighlighting(true, false, true)
   }
 
+  @Test
   fun `test quickfix add intermediate cast`() {
     val text = """
         from typing import cast
@@ -161,12 +181,12 @@ class PyInvalidCastInspectionTest : PyInspectionTestCase() {
         
         <warning descr="Cast of type 'B1' to type 'B2' may be a mistake because they are not in the same inheritance hierarchy. If this was intentional, cast the expression to 'A' first."><caret>cast(B2, B1())</warning>
       """.trimIndent()
-    myFixture.configureByText(PythonFileType.INSTANCE, text)
-    configureInspection()
+    inspectionFixture.fixture.configureByText(PythonFileType.INSTANCE, text)
+    inspectionFixture.configureInspection()
     val hint = PyPsiBundle.message("QFIX.add.intermediate.cast", "A")
-    val action = myFixture.findSingleIntention(hint)
-    myFixture.launchAction(action)
-    myFixture.checkResult(
+    val action = inspectionFixture.fixture.findSingleIntention(hint)
+    inspectionFixture.fixture.launchAction(action)
+    inspectionFixture.fixture.checkResult(
       """
         from typing import cast
         
@@ -180,8 +200,9 @@ class PyInvalidCastInspectionTest : PyInspectionTestCase() {
     )
   }
 
+  @Test
   fun `test subtype-related unions`() {
-    doTestByText("""
+    inspectionFixture.doTestByText("""
       from typing import cast, Literal
       
       type AB = Literal["a", "b"]
@@ -202,10 +223,11 @@ class PyInvalidCastInspectionTest : PyInspectionTestCase() {
   }
 
   @TestFor(issues = ["PY-90323"])
+  @Test
   fun `test union with the largest number of members`() {
     val classes = (1..100).joinToString("\n") { "class B$it: ..." }
     val actual = (1..100).joinToString(" | ") { "B$it" }
-    doTestByText("""
+    inspectionFixture.doTestByText("""
       |from typing import cast
       |$classes
       |
@@ -215,10 +237,11 @@ class PyInvalidCastInspectionTest : PyInspectionTestCase() {
   }
 
   @TestFor(issues = ["PY-90323"])
+  @Test
   fun `test union with too many members is skipped`() {
     val classes = (1..101).joinToString("\n") { "class B$it: ..." }
     val actual = (1..101).joinToString(" | ") { "B$it" }
-    doTestByText("""
+    inspectionFixture.doTestByText("""
       |from typing import cast
       |$classes
       |
@@ -228,11 +251,12 @@ class PyInvalidCastInspectionTest : PyInspectionTestCase() {
   }
 
   @TestFor(issues = ["PY-90323"])
+  @Test
   fun `test unions with too many member pairs are skipped`() {
     val classes = (1..10).joinToString("\n") { "class A$it: ..." } + "\n" + (1..11).joinToString("\n") { "class B$it: ..." }
     val target = (1..10).joinToString(" | ") { "A$it" }
     val actual = (1..11).joinToString(" | ") { "B$it" }
-    doTestByText("""
+    inspectionFixture.doTestByText("""
       |from typing import cast
       |$classes
       |

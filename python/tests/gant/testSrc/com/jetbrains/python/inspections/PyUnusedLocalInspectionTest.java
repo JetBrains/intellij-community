@@ -15,59 +15,81 @@
  */
 package com.jetbrains.python.inspections;
 
-import com.intellij.codeInspection.LocalInspectionTool;
 import com.intellij.idea.TestFor;
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.jetbrains.python.allure.Layers;
 import com.jetbrains.python.allure.Subsystems;
-
-import com.jetbrains.python.fixtures.PyInspectionTestCase;
+import com.jetbrains.python.fixtures.PyInspectionTestFixture;
 import com.jetbrains.python.inspections.unusedLocal.PyUnusedFunctionInspection;
 import com.jetbrains.python.inspections.unusedLocal.PyUnusedLocalVariableInspection;
 import com.jetbrains.python.inspections.unusedLocal.PyUnusedParameterInspection;
 import com.jetbrains.python.psi.LanguageLevel;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
+import static com.jetbrains.python.fixtures.PyInspectionTestFixtures.pyInspectionFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
+
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/inspections/PyUnusedLocalVariableInspection")
 @Subsystems.Inspections
 @Layers.Functional
-public class PyUnusedLocalInspectionTest extends PyInspectionTestCase {
+public class PyUnusedLocalInspectionTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyInspectionTestFixture> inspectionFixture =
+    pyInspectionFixture(moduleFixture, PyUnusedLocalVariableInspection.class, List.of(PyUnusedParameterInspection.class, PyUnusedFunctionInspection.class));
 
+  @Test
   public void testPy2() {
     final PyUnusedLocalVariableInspection inspection = new PyUnusedLocalVariableInspection();
     inspection.ignoreTupleUnpacking = false;
     final PyUnusedParameterInspection parameterInspection = new PyUnusedParameterInspection();
     parameterInspection.ignoreLambdaParameters = false;
-    runWithLanguageLevel(LanguageLevel.PYTHON27, () -> doTest(inspection, parameterInspection));
+    inspectionFixture.get().runWithLanguageLevel(LanguageLevel.PYTHON27, () -> doTest(inspection, parameterInspection));
   }
 
+  @Test
   public void testNonlocal() {
-    doTest();
+    inspectionFixture.get().doTest();
   }
 
   // PY-1235
+  @Test
   public void testTupleUnpacking() {
-    doTest();
+    inspectionFixture.get().doTest();
   }
 
   // PY-959
+  @Test
   public void testUnusedFunction() {
-    doTest();
+    inspectionFixture.get().doTest();
   }
 
   // PY-9778
+  @Test
   public void testUnusedCoroutine() {
-    doMultiFileTest("b.py");
+    inspectionFixture.get().doMultiFileTest("b.py");
   }
 
   // PY-19491
+  @Test
   public void testArgsAndKwargsInDunderInit() {
-    doTest();
+    inspectionFixture.get().doTest();
   }
 
   // PY-88041
+  @Test
   public void testUnusedInitParameterWithNew() {
-    doTestByText("""
+    inspectionFixture.get().doTestByText("""
                    class A:
                        def __new__(cls, a: str):
                            instance = object.__new__(cls)
@@ -79,8 +101,9 @@ public class PyUnusedLocalInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-88041
+  @Test
   public void testUnusedInitParameterWithInheritedNew() {
-    doTestByText("""
+    inspectionFixture.get().doTestByText("""
                    class Base:
                        def __new__(cls, a):
                            instance = object.__new__(cls)
@@ -93,56 +116,67 @@ public class PyUnusedLocalInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-20805
+  @Test
   public void testFStringReferences() {
-    doTest();
+    inspectionFixture.get().doTest();
   }
 
   // PY-22087
+  @Test
   public void testFStringReferencesInComprehensions() {
-    doTest();
+    inspectionFixture.get().doTest();
   }
 
   // PY-8219
+  @Test
   public void testDoctestReference() {
-    doTest();
+    inspectionFixture.get().doTest();
   }
 
   // PY-22971
+  @Test
   public void testOverloadsAndImplementationInClass() {
-    doTest();
+    inspectionFixture.get().doTest();
   }
 
   // PY-22971
+  @Test
   public void testTopLevelOverloadsAndImplementation() {
-    doTest();
+    inspectionFixture.get().doTest();
   }
 
   // PY-23057
+  @Test
   public void testParameterInMethodWithEllipsis() {
-    doTest();
+    inspectionFixture.get().doTest();
   }
 
+  @Test
   public void testSingleUnderscore() {
-    doTest();
+    inspectionFixture.get().doTest();
   }
 
   // PY-3996
   // PY-27435
+  @Test
   public void testUnderscorePrefixed() {
-    doTest();
+    inspectionFixture.get().doTest();
   }
 
   // PY-20655
+  @Test
   public void testCallingLocalsLeadsToUnusedParameter() {
-    doTest();
+    inspectionFixture.get().doTest();
   }
 
   // PY-28017
+  @Test
   public void testModuleGetAttr() {
-    doTest();
+    inspectionFixture.get().doTest();
   }
 
   // PY-27435
+  @Test
   public void testVariableStartingWithUnderscore() {
     final PyUnusedLocalVariableInspection inspection = new PyUnusedLocalVariableInspection();
     inspection.ignoreVariablesStartingWithUnderscore = false;
@@ -150,6 +184,7 @@ public class PyUnusedLocalInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-20893
+  @Test
   public void testExceptionTargetStartingWithUnderscore() {
     final PyUnusedLocalVariableInspection inspection = new PyUnusedLocalVariableInspection();
     inspection.ignoreVariablesStartingWithUnderscore = true;
@@ -157,6 +192,7 @@ public class PyUnusedLocalInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-31388
+  @Test
   public void testIgnoringVariablesStartingWithUnderscore() {
     final PyUnusedLocalVariableInspection inspection = new PyUnusedLocalVariableInspection();
     inspection.ignoreVariablesStartingWithUnderscore = true;
@@ -166,8 +202,9 @@ public class PyUnusedLocalInspectionTest extends PyInspectionTestCase {
   }
   
   // PY-79910
+  @Test
   public void testTryExceptInsideIfInsideFunction() {
-    doTestByText("""
+    inspectionFixture.get().doTestByText("""
 def test():
     num = 7
     if num < 10:
@@ -184,8 +221,9 @@ def test():
   }
 
   // PY-16419, PY-26417
+  @Test
   public void testPotentiallySuppressedExceptions() {
-    doTestByText(
+    inspectionFixture.get().doTestByText(
       """
         class C(object):
             def __enter__(self):
@@ -241,63 +279,75 @@ def test():
     );
   }
   // PY-22204
+  @Test
   public void testForwardTypeDeclaration() {
-    doTest();
+    inspectionFixture.get().doTest();
   }
 
   // PY-22204
+  @Test
   public void testTypeDeclarationFollowsTargetBeforeItsFirstUsage() {
-    doTest();
+    inspectionFixture.get().doTest();
   }
 
   // PY-44102
+  @Test
   public void testUnusedMultiAssignmentTarget() {
-    doTest();
+    inspectionFixture.get().doTest();
   }
 
   // PY-44102
+  @Test
   public void testUnusedAssignmentExpression() {
-    doTest();
+    inspectionFixture.get().doTest();
   }
 
   // PY-48760
+  @Test
   public void testAllBindingsOfSameNameInOrPatternConsideredUsed() {
-    doTest();
+    inspectionFixture.get().doTest();
   }
 
   // PY-48760
+  @Test
   public void testUnusedCapturePatterns() {
-    doTest();
+    inspectionFixture.get().doTest();
   }
 
   // PY-50943
+  @Test
   public void testIncompleteFunctionWithoutName() {
-    doTest();
+    inspectionFixture.get().doTest();
   }
 
   // PY-78662
+  @Test
   public void testUnusedTypeAliasReferredToInOtherTypeAlias() {
-    doTest();
+    inspectionFixture.get().doTest();
   }
 
   // PY-78663
+  @Test
   public void testUnusedTypeParameterInTypeAlias() {
-    doTest();
+    inspectionFixture.get().doTest();
   }
 
   // PY-84107
+  @Test
   public void testNewStyleTypeParameterInFuncNotMarkedAsUnused() {
-    doTest();
+    inspectionFixture.get().doTest();
   }
 
   // PY-87075
+  @Test
   public void testUnusedTypeParameterInClass() {
-    doTest();
+    inspectionFixture.get().doTest();
   }
 
   @TestFor(issues="PY-39449")
+  @Test
   public void testDeletedParameterIsNotReportedAsUnused() {
-    doTestByText(
+    inspectionFixture.get().doTestByText(
       """
         def myfunction(arg):
             del arg
@@ -305,8 +355,9 @@ def test():
   }
 
   @TestFor(issues="PY-39449")
+  @Test
   public void testDeletedLocalVariableIsNotReportedAsUnused() {
-    doTestByText(
+    inspectionFixture.get().doTestByText(
       """
         def myfunction():
             value = 42
@@ -315,8 +366,9 @@ def test():
   }
 
   @TestFor(issues = "PY-93193")
+  @Test
   public void testReboundSelfReadBySuperWithoutArguments() {
-    doTestByText(
+    inspectionFixture.get().doTestByText(
       """
         class A:
             def foo(self):
@@ -364,8 +416,9 @@ def test():
   }
 
   @TestFor(issues = "PY-93193")
+  @Test
   public void testReboundSelfAfterSuperWithoutArguments() {
-    doTestByText(
+    inspectionFixture.get().doTestByText(
       """
         class A:
             def foo(self):
@@ -379,25 +432,15 @@ def test():
         """);
   }
 
-  @NotNull
-  @Override
-  protected Class<? extends PyInspection> getInspectionClass() {
-    return PyUnusedLocalVariableInspection.class;
-  }
-
   // Parameter and function reporting now live in separate inspections; enable them too so the shared testData keeps matching.
-  @NotNull
-  @Override
-  protected List<Class<? extends LocalInspectionTool>> getAdditionalInspectionClasses() {
-    return List.of(PyUnusedParameterInspection.class, PyUnusedFunctionInspection.class);
-  }
 
   private void doTest(@NotNull PyUnusedLocalVariableInspection inspection) {
     doTest(inspection, new PyUnusedParameterInspection());
   }
 
   private void doTest(@NotNull PyUnusedLocalVariableInspection inspection, @NotNull PyUnusedParameterInspection parameterInspection) {
-    final String path = "inspections/PyUnusedLocalVariableInspection/" + getTestName(true) + ".py";
+    CodeInsightTestFixture myFixture = inspectionFixture.get().getFixture();
+    final String path = "inspections/PyUnusedLocalVariableInspection/" + inspectionFixture.get().getTestName(true) + ".py";
     myFixture.configureByFile(path);
     myFixture.enableInspections(inspection, parameterInspection, new PyUnusedFunctionInspection());
     myFixture.checkHighlighting(true, false, true);

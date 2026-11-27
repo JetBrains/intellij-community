@@ -6,7 +6,7 @@ import com.intellij.testFramework.runInEdtAndWait
 import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
 import com.jetbrains.python.fixtures.PyCodeInsightTestCase
-import com.jetbrains.python.fixtures.PyParameterInfoTestCase
+import com.jetbrains.python.fixtures.PyParameterInfoTestFixture
 import org.intellij.lang.annotations.Language
 import org.junit.jupiter.api.Test
 
@@ -183,7 +183,7 @@ class PyParameterInfoParamSpecTest : PyCodeInsightTestCase() {
   ) {
     runInEdtAndWait {
       val file = configureWithCaret(code)
-      PyParameterInfoTestCase.feignCtrlP(myFixture.caretOffset, file, showAllHints, myFixture.editor)
+      PyParameterInfoTestFixture.feignCtrlP(myFixture.caretOffset, file, showAllHints, myFixture.editor)
         .check(expectedText, arrayOf(*expectedHighlighted))
     }
   }

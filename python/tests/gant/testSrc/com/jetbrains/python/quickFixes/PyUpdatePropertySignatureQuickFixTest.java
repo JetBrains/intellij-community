@@ -15,32 +15,49 @@
  */
 package com.jetbrains.python.quickFixes;
 
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
 import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.jetbrains.python.PyPsiBundle;
-import com.jetbrains.python.PyQuickFixTestCase;
+import com.jetbrains.python.PyQuickFixTestFixture;
 import com.jetbrains.python.allure.Layers;
 import com.jetbrains.python.allure.Subsystems;
 import com.jetbrains.python.inspections.PyPropertyDefinitionInspection;
+import org.junit.jupiter.api.Test;
 
-@TestDataPath("$CONTENT_ROOT/../testData//quickFixes/PyUpdatePropertySignatureQuickFixTest/")
+import static com.jetbrains.python.PyQuickFixTestFixtures.pyQuickFixFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
+
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/quickFixes/PyUpdatePropertySignatureQuickFixTest")
 @Subsystems.QuickFixes
 @Layers.Functional
-public class PyUpdatePropertySignatureQuickFixTest extends PyQuickFixTestCase {
+public class PyUpdatePropertySignatureQuickFixTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyQuickFixTestFixture> quickFix = pyQuickFixFixture(moduleFixture);
 
+  @Test
   public void testGetter() {
-    doQuickFixTest(PyPropertyDefinitionInspection.class, PyPsiBundle.message("QFIX.NAME.update.parameters"));
+    quickFix.get().doQuickFixTest(PyPropertyDefinitionInspection.class, PyPsiBundle.message("QFIX.NAME.update.parameters"));
   }
 
+  @Test
   public void testGetterNoPararm() {
-    doQuickFixTest(PyPropertyDefinitionInspection.class, PyPsiBundle.message("QFIX.NAME.update.parameters"));
+    quickFix.get().doQuickFixTest(PyPropertyDefinitionInspection.class, PyPsiBundle.message("QFIX.NAME.update.parameters"));
   }
 
+  @Test
   public void testSetter() {
-    doQuickFixTest(PyPropertyDefinitionInspection.class, PyPsiBundle.message("QFIX.NAME.update.parameters"));
+    quickFix.get().doQuickFixTest(PyPropertyDefinitionInspection.class, PyPsiBundle.message("QFIX.NAME.update.parameters"));
   }
 
+  @Test
   public void testSetterLessParam() {
-    doQuickFixTest(PyPropertyDefinitionInspection.class, PyPsiBundle.message("QFIX.NAME.update.parameters"));
+    quickFix.get().doQuickFixTest(PyPropertyDefinitionInspection.class, PyPsiBundle.message("QFIX.NAME.update.parameters"));
   }
 
 }

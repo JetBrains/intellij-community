@@ -1,16 +1,30 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.inspections
 
+import com.intellij.testFramework.TestDataPath
+import com.intellij.testFramework.junit5.TestApplication
 import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
+import com.jetbrains.python.fixtures.pyInspectionFixture
+import com.jetbrains.python.fixtures.pyTestModuleFixture
+import com.jetbrains.python.fixtures.pyTestProjectFixture
+import org.junit.jupiter.api.Test
 
-import com.jetbrains.python.fixtures.PyInspectionTestCase
-
+@TestApplication
+@TestDataPath($$"$PROJECT_ROOT/community/python/testData/inspections/PyEnumInspection")
 @Subsystems.Inspections
 @Layers.Functional
-class PyEnumInspectionTest : PyInspectionTestCase() {
+class PyEnumInspectionTest {
+  companion object {
+    private val projectFixture = pyTestProjectFixture()
+    private val moduleFixture = projectFixture.pyTestModuleFixture()
+  }
+
+  private val inspection by pyInspectionFixture(moduleFixture, PyEnumInspection::class.java)
+
+  @Test
   fun testEnumWithMembersCannotBeSubclassed() {
-    doTestByText(
+    inspection.doTestByText(
       """
         from enum import Enum, EnumType
         
@@ -33,8 +47,9 @@ class PyEnumInspectionTest : PyInspectionTestCase() {
     )
   }
 
+  @Test
   fun testEnumMemberAsInitSubclassArgument() {
-    doTestByText(
+    inspection.doTestByText(
       """
         from enum import Enum
         from typing import Any
@@ -53,8 +68,9 @@ class PyEnumInspectionTest : PyInspectionTestCase() {
     )
   }
 
+  @Test
   fun testDeclaredEnumMemberType() {
-    doTestByText(
+    inspection.doTestByText(
       """
         from enum import Enum
         
@@ -69,8 +85,9 @@ class PyEnumInspectionTest : PyInspectionTestCase() {
   }
 
   // PY-80565
+  @Test
   fun testEnumMemberAssignedToAuto() {
-    doTestByText(
+    inspection.doTestByText(
       """
         from enum import auto, Enum
         
@@ -86,8 +103,9 @@ class PyEnumInspectionTest : PyInspectionTestCase() {
   }
 
   // PY-80565
+  @Test
   fun testCustomGenerateNextValue() {
-    doTestByText(
+    inspection.doTestByText(
       """
         from enum import auto, Enum
         
@@ -108,13 +126,15 @@ class PyEnumInspectionTest : PyInspectionTestCase() {
   }
 
   // PY-80565
+  @Test
   fun testCustomGenerateNextValueMultiFile() {
-    doMultiFileTest()
+    inspection.doMultiFileTest()
   }
 
   // PY-80565
+  @Test
   fun testStrEnumMemberAssignedToAuto() {
-    doTestByText(
+    inspection.doTestByText(
       """
         from enum import auto, StrEnum
         
@@ -125,8 +145,9 @@ class PyEnumInspectionTest : PyInspectionTestCase() {
     )
   }
 
+  @Test
   fun testTypeAnnotationsForEnumMember() {
-    doTestByText(
+    inspection.doTestByText(
       """
         from enum import Enum
         
@@ -136,6 +157,4 @@ class PyEnumInspectionTest : PyInspectionTestCase() {
       """.trimIndent()
     )
   }
-
-  override fun getInspectionClass(): Class<out PyInspection> = PyEnumInspection::class.java
 }

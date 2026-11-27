@@ -1,56 +1,69 @@
 // Copyright 2000-2021 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.jetbrains.python.refactoring;
 
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
 import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.Consumer;
+import com.jetbrains.python.PythonTestUtil;
+import com.jetbrains.python.allure.Layers;
+import com.jetbrains.python.allure.Subsystems;
+import com.jetbrains.python.fixtures.PyIntroduceTestFixture;
 import com.jetbrains.python.psi.PyExpression;
 import com.jetbrains.python.refactoring.introduce.IntroduceHandler;
 import com.jetbrains.python.refactoring.introduce.IntroduceOperation;
 import com.jetbrains.python.refactoring.introduce.field.PyIntroduceFieldHandler;
-import com.jetbrains.python.allure.Layers;
-import com.jetbrains.python.allure.Subsystems;
+import org.junit.jupiter.api.Test;
 
+import static com.jetbrains.python.fixtures.PyIntroduceTestFixtures.pyIntroduceFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
 
-@TestDataPath("$CONTENT_ROOT/../testData/refactoring/introduceField/")
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/refactoring/introduceField")
 @Subsystems.Refactoring
 @Layers.Functional
-public class PyIntroduceFieldTest extends PyIntroduceTestCase {
+public class PyIntroduceFieldTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyIntroduceTestFixture> introduce =
+    pyIntroduceFixture(moduleFixture, () -> new PyIntroduceFieldHandler(), PythonTestUtil.getTestDataPath() + "/refactoring/introduceField/");
+
+  @Test
   public void testMetaClass() {  // PY-1580
-    doTest(new IntroduceOperationCustomizer(IntroduceHandler.InitPlace.SAME_METHOD, false));
+    introduce.get().doTest(new IntroduceOperationCustomizer(IntroduceHandler.InitPlace.SAME_METHOD, false));
   }
 
+  @Test
   public void testInConstructor() {  // PY-1983
-    doTest(new IntroduceOperationCustomizer(IntroduceHandler.InitPlace.CONSTRUCTOR, false));
+    introduce.get().doTest(new IntroduceOperationCustomizer(IntroduceHandler.InitPlace.CONSTRUCTOR, false));
   }
 
+  @Test
   public void testVariableToField() {
-    doTest(new IntroduceOperationCustomizer(IntroduceHandler.InitPlace.CONSTRUCTOR, false));
+    introduce.get().doTest(new IntroduceOperationCustomizer(IntroduceHandler.InitPlace.CONSTRUCTOR, false));
   }
 
+  @Test
   public void testUniqueName() {  // PY-4409
-    doTestSuggestions(PyExpression.class, "l1");
+    introduce.get().doTestSuggestions(PyExpression.class, "l1");
   }
 
+  @Test
   public void testPy4453() {
-    doTestInplace(null);
+    introduce.get().doTestInplace(null);
   }
 
+  @Test
   public void testPy4414() {
-    doTestInplace(null);
+    introduce.get().doTestInplace(null);
   }
 
+  @Test
   public void testPy4437() {
-    doTestInplace(new IntroduceOperationCustomizer(IntroduceHandler.InitPlace.CONSTRUCTOR, true));
-  }
-
-  @Override
-  protected IntroduceHandler createHandler() {
-    return new PyIntroduceFieldHandler();
-  }
-
-  @Override
-  protected String getTestDataPath() {
-    return super.getTestDataPath() + "/refactoring/introduceField/";
+    introduce.get().doTestInplace(new IntroduceOperationCustomizer(IntroduceHandler.InitPlace.CONSTRUCTOR, true));
   }
 
   private static final class IntroduceOperationCustomizer implements Consumer<IntroduceOperation> {

@@ -1,44 +1,61 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.inspections
 
+import com.intellij.testFramework.TestDataPath
+import com.intellij.testFramework.junit5.TestApplication
 import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
+import com.jetbrains.python.fixtures.pyInspectionFixture
+import com.jetbrains.python.fixtures.pyTestModuleFixture
+import com.jetbrains.python.fixtures.pyTestProjectFixture
+import org.junit.jupiter.api.Test
 
-import com.jetbrains.python.fixtures.PyInspectionTestCase
-
+@TestApplication
+@TestDataPath($$"$PROJECT_ROOT/community/python/testData/inspections/PyInconsistentReturnsInspection")
 @Subsystems.Inspections
 @Layers.Functional
-class PyInconsistentReturnsInspectionTest : PyInspectionTestCase() {
-  override fun getInspectionClass(): Class<out PyInspection> = PyInconsistentReturnsInspection::class.java
-  override fun doTestByText(text: String) = super.doTestByText(text.trimIndent())
+class PyInconsistentReturnsInspectionTest {
+  companion object {
+    private val projectFixture = pyTestProjectFixture()
+    private val moduleFixture = projectFixture.pyTestModuleFixture()
+  }
+
+  private val inspection by pyInspectionFixture(moduleFixture, PyInconsistentReturnsInspection::class.java)
+
+  private fun doTestByText(text: String) = inspection.doTestByText(text.trimIndent())
 
   // --------------------------
   // Basic Return Tests
   // --------------------------
 
-  fun testNoReturns() = doTestByText("""
+  @Test
+  fun testNoReturns(): Unit = doTestByText("""
         def f():
             x = 1
     """)
 
-  fun testOnlyExplicitReturn() = doTestByText("""
+  @Test
+  fun testOnlyExplicitReturn(): Unit = doTestByText("""
         def f():
             return 42
     """)
 
-  fun testOnlyImplicitNoneNoExplicit() = doTestByText("""
+  @Test
+  fun testOnlyImplicitNoneNoExplicit(): Unit = doTestByText("""
         def f():
             return
     """)
 
-  fun testExplicitReturnAndImplicitNone() = doTestByText("""
+  @Test
+  fun testExplicitReturnAndImplicitNone(): Unit = doTestByText("""
         def f(cond):
             if cond:
                 return 10
             <weak_warning descr="'return' without value is inconsistent with other paths">return</weak_warning>
     """)
 
-  fun testExplicitReturnAndImplicitStmt() = doTestByText("""
+  @Test
+  fun testExplicitReturnAndImplicitStmt(): Unit = doTestByText("""
         def f(cond):
             <weak_warning descr="Missing return statement on some paths">if cond:</weak_warning>
                 return 1
@@ -48,7 +65,8 @@ class PyInconsistentReturnsInspectionTest : PyInspectionTestCase() {
   // If Tests
   // --------------------------
 
-  fun testIfElse() = doTestByText("""
+  @Test
+  fun testIfElse(): Unit = doTestByText("""
         def f(cond, cond2, cond3):
             if cond:
                 return 'yes'
@@ -60,7 +78,8 @@ class PyInconsistentReturnsInspectionTest : PyInspectionTestCase() {
                 return 'no'
     """)
 
-  fun testIfNoElse() = doTestByText("""
+  @Test
+  fun testIfNoElse(): Unit = doTestByText("""
         def f(cond, cond2, cond3):
             <weak_warning descr="Missing return statement on some paths">if cond:</weak_warning>
                 return 'yes'
@@ -74,13 +93,15 @@ class PyInconsistentReturnsInspectionTest : PyInspectionTestCase() {
   // While Tests
   // --------------------------
 
-  fun testWhileTrueNoWarning() = doTestByText("""
+  @Test
+  fun testWhileTrueNoWarning(): Unit = doTestByText("""
         def f():
             while True:
                 do_something()
     """)
 
-  fun testWhile() = doTestByText("""
+  @Test
+  fun testWhile(): Unit = doTestByText("""
         def f():
             if x:
                 return 1
@@ -88,7 +109,8 @@ class PyInconsistentReturnsInspectionTest : PyInspectionTestCase() {
                 break
     """)
 
-  fun testWhileImplicitNone() = doTestByText("""
+  @Test
+  fun testWhileImplicitNone(): Unit = doTestByText("""
         def f():
             if x:
                 return 1
@@ -96,7 +118,8 @@ class PyInconsistentReturnsInspectionTest : PyInspectionTestCase() {
                 <weak_warning descr="'return' without value is inconsistent with other paths">return</weak_warning>
     """)
 
-  fun testWhileWithElse() = doTestByText("""
+  @Test
+  fun testWhileWithElse(): Unit = doTestByText("""
         def f():
             if x:
                 return 1
@@ -110,7 +133,8 @@ class PyInconsistentReturnsInspectionTest : PyInspectionTestCase() {
   // For Tests
   // --------------------------
 
-  fun testForNoElse() = doTestByText("""
+  @Test
+  fun testForNoElse(): Unit = doTestByText("""
         def f(x):
             if x:
                 return 1
@@ -119,7 +143,8 @@ class PyInconsistentReturnsInspectionTest : PyInspectionTestCase() {
                     <weak_warning descr="'return' without value is inconsistent with other paths">return</weak_warning>
     """)
 
-  fun testForLoopIncomplete() = doTestByText("""
+  @Test
+  fun testForLoopIncomplete(): Unit = doTestByText("""
         def x(y):
             for i in range(10):
                 if i > 10:
@@ -127,7 +152,8 @@ class PyInconsistentReturnsInspectionTest : PyInspectionTestCase() {
             <weak_warning descr="Missing return statement on some paths">pass</weak_warning>
   """)
 
-  fun testForLoopWithElsePrint() = doTestByText("""
+  @Test
+  fun testForLoopWithElsePrint(): Unit = doTestByText("""
         def x(y):
             if y:
                 return 1
@@ -142,21 +168,24 @@ class PyInconsistentReturnsInspectionTest : PyInspectionTestCase() {
   // Assert Tests
   // --------------------------
 
-  fun testAssertTrue() = doTestByText("""
+  @Test
+  fun testAssertTrue(): Unit = doTestByText("""
         def f(x):
             if x:
                 return 1
             <weak_warning descr="Missing return statement on some paths">assert True</weak_warning>
     """)
 
-  fun testAssertUndecidable() = doTestByText("""
+  @Test
+  fun testAssertUndecidable(): Unit = doTestByText("""
         def f(x):
             if x:
                 return 1
             <weak_warning descr="Missing return statement on some paths">assert x</weak_warning>
     """)
 
-  fun testAssertFalseNoWarning() = doTestByText("""
+  @Test
+  fun testAssertFalseNoWarning(): Unit = doTestByText("""
         def f(x):
             if x:
                 return 1
@@ -167,14 +196,16 @@ class PyInconsistentReturnsInspectionTest : PyInspectionTestCase() {
   // Function Call Tests
   // --------------------------
 
-  fun testNormalCallExpression() = doTestByText("""
+  @Test
+  fun testNormalCallExpression(): Unit = doTestByText("""
         def f(x):
             if x:
                 return 1
             <weak_warning descr="Missing return statement on some paths">foo()</weak_warning>
     """)
 
-  fun testNoReturnCall() = doTestByText("""
+  @Test
+  fun testNoReturnCall(): Unit = doTestByText("""
         import sys
         def f(x):
             if x:
@@ -187,7 +218,8 @@ class PyInconsistentReturnsInspectionTest : PyInspectionTestCase() {
   // Other Statement Tests
   // --------------------------
 
-  fun testTryExceptNoWarning() = doTestByText("""
+  @Test
+  fun testTryExceptNoWarning(): Unit = doTestByText("""
         def f(x):
             if x:
                 return 1
@@ -197,7 +229,8 @@ class PyInconsistentReturnsInspectionTest : PyInspectionTestCase() {
                 handle()
     """)
 
-  fun testMatchStatement() = doTestByText("""
+  @Test
+  fun testMatchStatement(): Unit = doTestByText("""
         def f(x):
             if x:
                 return 1
@@ -208,7 +241,8 @@ class PyInconsistentReturnsInspectionTest : PyInspectionTestCase() {
                     <weak_warning descr="Missing return statement on some paths">bar()</weak_warning>
     """)
 
-  fun testWithStatement() = doTestByText("""
+  @Test
+  fun testWithStatement(): Unit = doTestByText("""
         def f():
             if x:
                 return 1
@@ -216,7 +250,8 @@ class PyInconsistentReturnsInspectionTest : PyInspectionTestCase() {
                 <weak_warning descr="Missing return statement on some paths">body()</weak_warning>
     """)
 
-  fun testWithStatementSuppressingExceptions() = doTestByText("""
+  @Test
+  fun testWithStatementSuppressingExceptions(): Unit = doTestByText("""
         class ctx:
             def __enter__(self): ...
             def __exit__(self, exc_type, exc_val, exc_tb) -> bool: ...
@@ -228,7 +263,8 @@ class PyInconsistentReturnsInspectionTest : PyInspectionTestCase() {
                 body()
     """)
 
-  fun testNestedFunctions() = doTestByText("""
+  @Test
+  fun testNestedFunctions(): Unit = doTestByText("""
         def f(x):
             if x:
                 return 1
@@ -236,7 +272,8 @@ class PyInconsistentReturnsInspectionTest : PyInspectionTestCase() {
                 return 2
     """)
 
-  fun testNestedClass() = doTestByText("""
+  @Test
+  fun testNestedClass(): Unit = doTestByText("""
         def f(x):
             if x:
                 return 1
@@ -244,22 +281,24 @@ class PyInconsistentReturnsInspectionTest : PyInspectionTestCase() {
                 x = 5
     """)
 
-
-  fun testNonexistentFunctionCall() = doTestByText("""
+  @Test
+  fun testNonexistentFunctionCall(): Unit = doTestByText("""
     def func_unknown(x):
         if x > 0:
             return False
         <weak_warning descr="Missing return statement on some paths">no_such_function()</weak_warning>
 """)
 
-  fun testNoReturnFunction() = doTestByText("""
+  @Test
+  fun testNoReturnFunction(): Unit = doTestByText("""
     def func_no_noreturn(x):
         if x > 0:
             return False
         <weak_warning descr="Missing return statement on some paths">print("", end="")</weak_warning>
 """)
 
-  fun testMatchStatementInconsistentReturns() = doTestByText("""
+  @Test
+  fun testMatchStatementInconsistentReturns(): Unit = doTestByText("""
     def x(y):
         <weak_warning descr="Missing return statement on some paths">match y:</weak_warning>
             case 0:
@@ -269,7 +308,8 @@ class PyInconsistentReturnsInspectionTest : PyInspectionTestCase() {
 """)
 
   // PY-80524
-  fun testIfInsideTryExcept() = doTestByText("""
+  @Test
+  fun testIfInsideTryExcept(): Unit = doTestByText("""
     def fn():
         try:
             if some_condition():

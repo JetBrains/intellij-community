@@ -1,42 +1,55 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python;
 
-import com.jetbrains.python.allure.Components;
-import com.jetbrains.python.allure.Layers;
-import com.jetbrains.python.allure.Subsystems;
-
 import com.intellij.idea.TestFor;
 import com.intellij.openapi.editor.colors.EditorColorsManager;
 import com.intellij.openapi.editor.colors.EditorColorsScheme;
 import com.intellij.openapi.editor.colors.TextAttributesKey;
 import com.intellij.openapi.editor.markup.EffectType;
 import com.intellij.openapi.editor.markup.TextAttributes;
-import com.intellij.testFramework.LightProjectDescriptor;
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import com.jetbrains.python.PythonTestUtil;
+import com.jetbrains.python.allure.Components;
+import com.jetbrains.python.allure.Layers;
+import com.jetbrains.python.allure.Subsystems;
 import com.jetbrains.python.documentation.PyDocumentationSettings;
 import com.jetbrains.python.documentation.docstrings.DocStringFormat;
-import com.jetbrains.python.fixtures.PyTestCase;
+import com.jetbrains.python.fixtures.PyTestFixture;
 import com.jetbrains.python.psi.LanguageLevel;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.awt.Color;
 import java.awt.Font;
 
+import static com.jetbrains.python.fixtures.PyTestFixture.fixme;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
+
 /**
  * Test highlighting added by annotators.
  */
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/highlighting")
 @Subsystems.CodeInsight
 @Components.Highlighting
 @Layers.Functional
-public class PythonHighlightingTest extends PyTestCase {
+public class PythonHighlightingTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture, LanguageLevel.PYTHON27);
+  private final TestFixture<PyTestFixture> py = pyTestFixture(moduleFixture, PythonTestUtil.getTestDataPath() + "/highlighting/");
 
   private EditorColorsScheme myOriginalScheme;
 
-  @Override
-  protected @Nullable LightProjectDescriptor getProjectDescriptor() {
-    return ourPy2Descriptor;
-  }
-
+  @Test
   public void testBuiltins() {
     EditorColorsScheme scheme = createTemporaryColorScheme();
 
@@ -54,6 +67,7 @@ public class PythonHighlightingTest extends PyTestCase {
     doTest();
   }
 
+  @Test
   public void testDeclarations() {
     EditorColorsScheme scheme = createTemporaryColorScheme();
 
@@ -72,156 +86,192 @@ public class PythonHighlightingTest extends PyTestCase {
     doTest();
   }
 
+  @Test
   public void testAssignmentTargets() {
-    runWithLanguageLevel(LanguageLevel.PYTHON26, () -> doTest(true, false));
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON26, () -> doTest(true, false));
   }
 
+  @Test
   public void testAssignmentTargetWith() {  // PY-7529
-    runWithLanguageLevel(LanguageLevel.PYTHON27, () -> doTest(true, false));
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON27, () -> doTest(true, false));
   }
 
+  @Test
   public void testAssignmentTargets3K() {
     doTest(LanguageLevel.getLatest(), true, false);
   }
 
+  @Test
   public void testBreakOutsideOfLoop() {
     doTest(true, false);
   }
 
+  @Test
   public void testReturnOutsideOfFunction() {
     doTest();
   }
 
+  @Test
   public void testContinueOutsideOfLoop() {
     doTest(false, false);
   }
 
   // PY-36003
+  @Test
   public void testContinueInFinallyBlockBefore38() {
     doTest(LanguageLevel.PYTHON37, false, false);
   }
 
   // PY-36003
+  @Test
   public void testContinueInFinallyBlock() {
     doTest(LanguageLevel.PYTHON38, false, false);
   }
 
   // PY-80237
+  @Test
   public void testBreakInFinallyBlockBefore314() {
     doTest(LanguageLevel.PYTHON313, false, false);
   }
 
   // PY-80237
+  @Test
   public void testBreakInFinallyBlock() {
     doTest(LanguageLevel.PYTHON314, false, false);
   }
 
   // PY-80237
+  @Test
   public void testReturnInFinallyBlockBefore314() {
     doTest(LanguageLevel.PYTHON313, false, false);
   }
 
   // PY-80237
+  @Test
   public void testReturnInFinallyBlock() {
     doTest(LanguageLevel.PYTHON314, false, false);
   }
 
+  @Test
   public void testReturnWithArgumentsInGenerator() {
     doTest();
   }
 
+  @Test
   public void testYieldOutsideOfFunction() {
     doTest(LanguageLevel.PYTHON27, true, true);
   }
 
+  @Test
   public void testYieldInDefaultValue() {
     doTest(LanguageLevel.PYTHON34, true, false);
   }
 
   // PY-11663
+  @Test
   public void testYieldInLambda() {
     doTest();
   }
 
+  @Test
   public void testImportStarAtTopLevel() {
     doTest(true, false);
   }
 
+  @Test
   public void testMalformedStringUnterminated() {
     doTest();
   }
 
+  @Test
   public void testMalformedStringEscaped() {
     doTest(false, false);
   }
 
+  @Test
   public void testStringEscapedOK() {
     doTest();
   }
 
+  @Test
   public void testStringMixedSeparatorsOK() {   // PY-299
     doTest();
   }
 
+  @Test
   public void testStringBytesLiteralOK() {
     doTest(LanguageLevel.PYTHON26, true, true);
   }
 
+  @Test
   public void testArgumentList() {
     doTest(true, false);
   }
 
+  @Test
   public void testRegularAfterVarArgs() {
     doTest(LanguageLevel.PYTHON34, true, false);
   }
 
+  @Test
   public void testKeywordOnlyArguments() {
     doTest(LanguageLevel.PYTHON34, true, false);
   }
 
+  @Test
   public void testMalformedStringTripleQuoteUnterminated() {
     doTest();
   }
 
+  @Test
   public void testMixedTripleQuotes() {   // PY-2806
     doTest();
   }
 
+  @Test
   public void testOddNumberOfQuotes() {  // PY-2802
     doTest(true, false);
   }
 
+  @Test
   public void testEscapedBackslash() {  // PY-2994
     doTest(true, false);
   }
 
+  @Test
   public void testMultipleEscapedBackslashes() {
     doTest(true, false);
   }
 
+  @Test
   public void testUnsupportedFeaturesInPython3() {
     doTest(LanguageLevel.PYTHON34, true, false);
   }
 
   // PY-6703
+  @Test
   public void testUnicode33() {
     doTest(LanguageLevel.PYTHON34, true, false);
   }
 
+  @Test
   public void testParenthesizedGenerator() {
     doTest(false, false);
   }
 
+  @Test
   public void testStarInGenerator() {  // PY-10177
     doTest(LanguageLevel.PYTHON34, false, false);
   }
 
+  @Test
   public void testStarArgs() {  // PY-6456
     doTest(LanguageLevel.PYTHON34, true, false);
   }
 
+  @Test
   public void testDocstring() {  // PY-8025
-    PyDocumentationSettings documentationSettings = PyDocumentationSettings.getInstance(myFixture.getModule());
+    PyDocumentationSettings documentationSettings = PyDocumentationSettings.getInstance(py.get().getFixture().getModule());
     documentationSettings.setFormat(DocStringFormat.REST);
     try {
       doTest(false, true);
@@ -232,10 +282,12 @@ public class PythonHighlightingTest extends PyTestCase {
   }
 
   @TestFor(issues = "PY-27635")
+  @Test
   public void testSphinxRoleMarkers() {
     doTest(false, true);
   }
 
+  @Test
   public void testYieldInNestedFunction() {
     // highlight func declaration first, lest we get an "Extra fragment highlighted" error.
     EditorColorsScheme scheme = createTemporaryColorScheme();
@@ -248,6 +300,7 @@ public class PythonHighlightingTest extends PyTestCase {
   }
 
   // PY-33235
+  @Test
   public void testNestedFunction() {
     EditorColorsScheme scheme = createTemporaryColorScheme();
 
@@ -266,106 +319,128 @@ public class PythonHighlightingTest extends PyTestCase {
     doTest();
   }
 
+  @Test
   public void testAsync() {
     doTest(LanguageLevel.PYTHON36, true, true);
   }
 
+  @Test
   public void testAwait() {
     doTest(LanguageLevel.PYTHON36, true, true);
   }
 
+  @Test
   public void testAwaitInTuple() {
     doTest(LanguageLevel.PYTHON36, true, false);
   }
 
+  @Test
   public void testAwaitInGenerator() {
     doTest(LanguageLevel.PYTHON36, true, false);
   }
   // PY-20770
+  @Test
   public void testAwaitInListPy36() {
     doTest(LanguageLevel.PYTHON36, true, false);
   }
 
   // PY-20770
+  @Test
   public void testAwaitInSetPy36() {
     doTest(LanguageLevel.PYTHON36, true, false);
   }
 
   // PY-20770
+  @Test
   public void testAwaitInDictPy36() {
     doTest(LanguageLevel.PYTHON36, true, false);
   }
 
   // PY-20770
+  @Test
   public void testYieldInsideAsyncDefPy36() {
     doTest(LanguageLevel.PYTHON36, true, false);
   }
 
+  @Test
   public void testUnpackingStar() {
     doTest(LanguageLevel.PYTHON36, false, false);
   }
 
   // PY-52930
+  @Test
   public void testExceptionGroupsStarNoWarning() {
     doTest(LanguageLevel.getLatest(), false, false);
   }
 
   // PY-52930
+  @Test
   public void testExceptionGroupsStarOlderPythonWarning() {
     doTest(LanguageLevel.PYTHON310, false, false);
   }
 
   // PY-52930
+  @Test
   public void testExceptionGroupInExceptOk() {
     doTest(LanguageLevel.getLatest(), false, false);
   }
 
   // PY-52930
+  @Test
   public void testExceptionGroupInExceptStar() {
     doTest(LanguageLevel.getLatest(), false, false);
   }
 
   // PY-52930
+  @Test
   public void testExceptionGroupInTupleInExceptStar() {
     doTest(LanguageLevel.getLatest(), false, false);
   }
 
   // PY-52930
+  @Test
   public void testExceptStarAndExceptInTheSameTry() {
     doTest(LanguageLevel.getLatest(), false, false);
   }
 
   // PY-84077
+  @Test
   public void testExceptClauseMissingParentheses() {
     doTest(LanguageLevel.getLatest(), false, false);
   }
 
   // PY-52930
+  @Test
   public void testContinueBreakReturnInExceptStar() {
     doTest(LanguageLevel.getLatest(), false, false);
   }
 
   // PY-52930
+  @Test
   public void testContinueBreakInsideLoopInExceptStarPart() {
     doTest(LanguageLevel.getLatest(), false, false);
   }
 
   // PY-52930
+  @Test
   public void testReturnInsideFunctionInExceptStarPart() {
     doTest(LanguageLevel.getLatest(), false, false);
   }
 
   // PY-35961
+  @Test
   public void testUnpackingInNonParenthesizedTuplesInReturnAndYieldBefore38() {
     doTest(LanguageLevel.PYTHON36, false, false);
   }
 
   // PY-35961
+  @Test
   public void testUnpackingInNonParenthesizedTuplesInReturnAndYield() {
     doTest(LanguageLevel.PYTHON38, false, false);
   }
 
   // PY-19927
+  @Test
   public void testMagicMethods() {
     EditorColorsScheme scheme = createTemporaryColorScheme();
 
@@ -377,391 +452,471 @@ public class PythonHighlightingTest extends PyTestCase {
   }
 
   // PY-19775
+  @Test
   public void testAsyncBuiltinMethods() {
     doTest(LanguageLevel.PYTHON36, true, false);
   }
 
   // PY-28017
+  @Test
   public void testAsyncModuleBuiltinMethods() {
     doTest(LanguageLevel.PYTHON37, true, false);
   }
 
   // PY-28017
+  @Test
   public void testModuleBuiltinMethods() {
     doTest(LanguageLevel.PYTHON37, false, true);
   }
 
+  @Test
   public void testImplicitOctLongInteger() {
     doTest(LanguageLevel.PYTHON36, true, false);
   }
 
+  @Test
   public void testIllegalVariableAnnotationTarget() {
     doTest(LanguageLevel.PYTHON36, true, false);
   }
 
+  @Test
   public void testFStringLiterals() {
     doTest();
   }
 
   // PY-20770
+  @Test
   public void testAsyncComprehensionsPy36() {
     doTest(LanguageLevel.PYTHON36, true, false);
   }
 
   // PY-20775
+  @Test
   public void testFStringMissingRightBrace() {
-    runWithLanguageLevel(LanguageLevel.PYTHON36, () -> doTest(true, false));
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON36, () -> doTest(true, false));
   }
 
   // PY-20776
+  @Test
   public void testFStringEmptyExpressions() {
-    runWithLanguageLevel(LanguageLevel.PYTHON36, () -> doTest(true, false));
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON36, () -> doTest(true, false));
   }
 
   // PY-20778
+  @Test
   public void testFStringIllegalConversionCharacter() {
-    runWithLanguageLevel(LanguageLevel.PYTHON36, () -> doTest(true, false));
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON36, () -> doTest(true, false));
   }
 
   // PY-20773
+  @Test
   public void testFStringCommentsBefore312() {
-    runWithLanguageLevel(LanguageLevel.PYTHON36, () -> doTest(true, false));
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON36, () -> doTest(true, false));
   }
 
   // PY-20844
+  @Test
   public void testFStringBackslashesBefore312() {
-    runWithLanguageLevel(LanguageLevel.PYTHON36, () -> doTest(true, false));
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON36, () -> doTest(true, false));
   }
 
   // PY-20897
+  @Test
   public void testFStringSingleRightBraces() {
-    runWithLanguageLevel(LanguageLevel.PYTHON36, () -> doTest(true, false));
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON36, () -> doTest(true, false));
   }
 
   // PY-20901
+  @Test
   public void testFStringTooDeeplyNestedExpressionFragmentsBefore312() {
-    runWithLanguageLevel(LanguageLevel.PYTHON36, () -> doTest(true, false));
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON36, () -> doTest(true, false));
   }
 
   // PY-59594
+  @Test
   public void testFStringTerminatedByQuoteOfStringLiteralInFormatPartBefore312() {
-    runWithLanguageLevel(LanguageLevel.PYTHON311, () -> doTest(true, false));
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON311, () -> doTest(true, false));
   }
 
   // PY-59594
+  @Test
   public void testFStringTerminatedByQuoteOfNestedFStringLiteralInFormatPartBefore312() {
-    runWithLanguageLevel(LanguageLevel.PYTHON311, () -> doTest(true, false));
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON311, () -> doTest(true, false));
   }
 
   // PY-59594
+  @Test
   public void testMultilineFStringTerminatedByQuotesOfStringLiteralBefore312() {
-    runWithLanguageLevel(LanguageLevel.PYTHON311, () -> doTest(true, false));
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON311, () -> doTest(true, false));
   }
 
   // PY-59594
+  @Test
   public void testSingleQuotedFStringInsideMultilineFStringTerminatedByLineBreakInExpressionBefore312() {
-    runWithLanguageLevel(LanguageLevel.PYTHON311, () -> doTest(true, false));
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON311, () -> doTest(true, false));
   }
 
   // PY-59594
+  @Test
   public void testFStringTerminatedByQuoteOfStringLiteralBefore312() {
-    runWithLanguageLevel(LanguageLevel.PYTHON311, () -> doTest(true, false));
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON311, () -> doTest(true, false));
   }
 
   // PY-59594
+  @Test
   public void testFStringTerminatedByQuoteInsideNestedFStringLiteralInFormatPartBefore312() {
-    runWithLanguageLevel(LanguageLevel.PYTHON311, () -> doTest(true, false));
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON311, () -> doTest(true, false));
   }
 
   // PY-59594
+  @Test
   public void testFStringTerminatedByQuoteOfNestedFStringLiteralBefore312() {
-    runWithLanguageLevel(LanguageLevel.PYTHON311, () -> doTest(true, false));
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON311, () -> doTest(true, false));
   }
 
   // PY-59594
+  @Test
   public void testFStringTerminatedByQuoteInsideFStringLiteralBefore312() {
-    runWithLanguageLevel(LanguageLevel.PYTHON311, () -> doTest(true, false));
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON311, () -> doTest(true, false));
   }
 
   // PY-59594
+  @Test
   public void testNestedMultilineFStringsWithMultilineExpressionsBefore312() {
-    runWithLanguageLevel(LanguageLevel.PYTHON311, () -> doTest(true, false));
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON311, () -> doTest(true, false));
   }
 
   // PY-59594
+  @Test
   public void testFStringTerminatedByLineBreakInExpressionInFormatPartBefore312() {
-    runWithLanguageLevel(LanguageLevel.PYTHON311, () -> doTest(true, false));
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON311, () -> doTest(true, false));
   }
 
   // PY-59594
+  @Test
   public void testFStringTerminatedByQuoteOfNestedStringLiteralBefore312() {
-    runWithLanguageLevel(LanguageLevel.PYTHON311, () -> doTest(true, false));
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON311, () -> doTest(true, false));
   }
 
   // PY-59594
+  @Test
   public void testMultilineFStringTerminatedByQuotesInsideParenthesizedExpressionBefore312() {
-    runWithLanguageLevel(LanguageLevel.PYTHON311, () -> doTest(true, false));
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON311, () -> doTest(true, false));
   }
 
   // PY-59594
+  @Test
   public void testFStringTerminatedByLineBreakInNestedExpressionInFormatPartBefore312() {
-    runWithLanguageLevel(LanguageLevel.PYTHON311, () -> doTest(true, false));
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON311, () -> doTest(true, false));
   }
 
   // PY-59594
+  @Test
   public void testFStringTerminatedByLineBreakInExpressionBefore312() {
-    runWithLanguageLevel(LanguageLevel.PYTHON311, () -> doTest(true, false));
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON311, () -> doTest(true, false));
   }
 
   // PY-59594
+  @Test
   public void testFStringTerminatedByLineBreakInStringLiteralInFormatPartBefore312() {
-    runWithLanguageLevel(LanguageLevel.PYTHON311, () -> doTest(true, false));
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON311, () -> doTest(true, false));
   }
 
   // PY-59594
+  @Test
   public void testFStringTerminatedByQuoteInsideStringLiteralInFormatPartBefore312() {
-    runWithLanguageLevel(LanguageLevel.PYTHON311, () -> doTest(true, false));
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON311, () -> doTest(true, false));
   }
 
   // PY-59594
+  @Test
   public void testFStringTerminatedByQuoteInsideNestedStringLiteralBefore312() {
-    runWithLanguageLevel(LanguageLevel.PYTHON311, () -> doTest(true, false));
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON311, () -> doTest(true, false));
   }
 
   // PY-59594
+  @Test
   public void testMultilineFStringContainingMultilineExpressionAfterStatementBreakBefore312() {
-    runWithLanguageLevel(LanguageLevel.PYTHON311, () -> doTest(true, false));
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON311, () -> doTest(true, false));
   }
 
   // PY-59594
-  public void testFStringTerminatedByQuoteInNestedFormatPartBefore312() { runWithLanguageLevel(LanguageLevel.PYTHON311, () -> doTest(true, false)); }
+  @Test
+  public void testFStringTerminatedByQuoteInNestedFormatPartBefore312() { py.get().runWithLanguageLevel(LanguageLevel.PYTHON311, () -> doTest(true, false)); }
 
   // PY-59594
+  @Test
   public void testSingleQuotedFStringInsideMultilineFStringTerminatedByLineBreakInExpressionInParenthesesBefore312() {
-    runWithLanguageLevel(LanguageLevel.PYTHON311, () -> doTest(true, false));
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON311, () -> doTest(true, false));
   }
 
   // PY-59594
+  @Test
   public void testFStringTerminatedByQuoteInNestedLiteralPartBefore312() {
-    runWithLanguageLevel(LanguageLevel.PYTHON311, () -> doTest(true, false));
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON311, () -> doTest(true, false));
   }
 
   // PY-59594
+  @Test
   public void testFStringTerminatedByQuoteInsideStringLiteralBefore312() {
-    runWithLanguageLevel(LanguageLevel.PYTHON311, () -> doTest(true, false));
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON311, () -> doTest(true, false));
   }
 
   // PY-59594
-  public void testFStringEqualitySignBefore312() { runWithLanguageLevel(LanguageLevel.PYTHON311, () -> doTest(true, false)); }
+  @Test
+  public void testFStringEqualitySignBefore312() { py.get().runWithLanguageLevel(LanguageLevel.PYTHON311, () -> doTest(true, false)); }
 
   // PY-59594
+  @Test
   public void testFStringTerminatedByLineBreakInNestedExpressionBefore312() {
-    runWithLanguageLevel(LanguageLevel.PYTHON311, () -> doTest(true, false));
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON311, () -> doTest(true, false));
   }
 
   // PY-59594
+  @Test
   public void testFStringTerminatedByQuoteOfNestedStringLiteralInFormatPartBefore312() {
-    runWithLanguageLevel(LanguageLevel.PYTHON311, () -> doTest(true, false));
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON311, () -> doTest(true, false));
   }
 
   // PY-59594
+  @Test
   public void testFStringTerminatedByLineBreakInStringLiteralBefore312() {
-    runWithLanguageLevel(LanguageLevel.PYTHON311, () -> doTest(true, false));
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON311, () -> doTest(true, false));
   }
 
   // PY-59594
+  @Test
   public void testMultilineFStringContainingMultilineExpressionBefore312() {
-    runWithLanguageLevel(LanguageLevel.PYTHON311, () -> doTest(true, false));
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON311, () -> doTest(true, false));
   }
 
   // PY-59594
+  @Test
   public void testFStringTerminatedByQuoteOfFStringLiteralInFormatPartBefore312() {
-    runWithLanguageLevel(LanguageLevel.PYTHON311, () -> doTest(true, false));
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON311, () -> doTest(true, false));
   }
 
   // PY-59594
+  @Test
   public void testFStringTerminatedByQuoteInsideNestedFStringLiteralBefore312() {
-    runWithLanguageLevel(LanguageLevel.PYTHON311, () -> doTest(true, false));
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON311, () -> doTest(true, false));
   }
 
   // PY-59594
+  @Test
   public void testFStringTerminatedByQuoteOfFStringLiteralBefore312() {
-    runWithLanguageLevel(LanguageLevel.PYTHON311, () -> doTest(true, false));
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON311, () -> doTest(true, false));
   }
 
   // PY-59594
+  @Test
   public void testFStringTerminatedByQuoteInsideFStringLiteralInFormatPartBefore312() {
-    runWithLanguageLevel(LanguageLevel.PYTHON311, () -> doTest(true, false));
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON311, () -> doTest(true, false));
   }
 
   // PY-59594
+  @Test
   public void testFStringTerminatedByQuoteInsideNestedStringLiteralInFormatPartBefore312() {
-    runWithLanguageLevel(LanguageLevel.PYTHON311, () -> doTest(true, false));
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON311, () -> doTest(true, false));
   }
 
   // PY-12634
+  @Test
   public void testSpaceBetweenAtAndDecorator() {
     doTest(true, true);
   }
 
   // PY-41305
+  @Test
   public void testExpressionAsDecorator() {
-    runWithLanguageLevel(LanguageLevel.getLatest(), this::doTest);
+    py.get().runWithLanguageLevel(LanguageLevel.getLatest(), this::doTest);
   }
 
   // PY-25381
+  @Test
   public void testBuiltinDecorator() {
     doTest(true, true);
   }
 
   // PY-11418
+  @Test
   public void testFunctionCalls() {
     doTest();
   }
 
   // PY-20401
+  @Test
   public void testAnnotations() {
-    runWithLanguageLevel(LanguageLevel.PYTHON36, this::doTest);
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON36, this::doTest);
   }
 
   // PY-48749
+  @Test
   public void testCommentInsideMultilineAnnotation() {
-    runWithLanguageLevel(LanguageLevel.PYTHON36, this::doTest);
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON36, this::doTest);
   }
 
   // PY-22729
+  @Test
   public void testParametersWithAnnotationsAndDefaults() {
-    runWithLanguageLevel(LanguageLevel.PYTHON34, this::doTest);
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON34, this::doTest);
   }
 
   // PY-26491
+  @Test
   public void testMultiplePositionalContainers() {
     doTest(LanguageLevel.PYTHON36, true, false);
   }
 
   // PY-26491
+  @Test
   public void testMultipleKeywordContainers() {
     doTest(LanguageLevel.PYTHON36, true, false);
   }
 
   // PY-26510
+  @Test
   public void testEmptyRaise() {
     doTest(false, false);
   }
 
   // PY-28247
+  @Test
   public void testAsyncAndAwaitAsIdentifiersIn37() {
     doTest(LanguageLevel.PYTHON37, false, false);
   }
 
   // PY-27913
+  @Test
   public void testDunderClassGetItem() {
     doTest(LanguageLevel.PYTHON37, false, true);
   }
 
   // PY-28313
+  @Test
   public void testVarargs() {
     doTest();
   }
 
   // PY-28313
+  @Test
   public void testKwargs() {
     doTest();
   }
 
   // PY-20530
+  @Test
   public void testUnparsedTypeHints() {
     doTest(LanguageLevel.PYTHON36, false, false);
   }
 
   // PY-32321
+  @Test
   public void testMixedBytesAndNonBytes() {
     doTest(LanguageLevel.PYTHON36, false, false);
   }
 
   // PY-35512
+  @Test
   public void testInvalidPositionalOnlyParameters() {
     doTest(LanguageLevel.PYTHON38, false, false);
   }
 
   // PY-35512
+  @Test
   public void testUnsupportedPositionalOnlyParameters() {
     doTest(LanguageLevel.PYTHON37, false, false);
   }
 
   // PY-33886
+  @Test
   public void testInvalidAssignmentExpressions() {
     doTest(LanguageLevel.PYTHON38, false, false);
   }
 
   // PY-33886
+  @Test
   public void testUnsupportedAssignmentExpressions() {
     doTest(LanguageLevel.PYTHON37, false, false);
   }
 
   // PY-36004
+  @Test
   public void testNamedUnicodeBefore38() {
     doTest(LanguageLevel.PYTHON37, false, false);
   }
 
   // PY-36004
+  @Test
   public void testNamedUnicode() {
     doTest(LanguageLevel.PYTHON38, false, false);
   }
 
   // PY-36478
+  @Test
   public void testAssignmentExpressionAsATarget() {
     doTest(LanguageLevel.getLatest(), false, false);
   }
 
   // PY-43619
+  @Test
   public void testAssignmentExpressionInAnIterable() {
     doTest(LanguageLevel.getLatest(), false, false);
   }
 
   // PY-48008
+  @Test
   public void testMatchAndCaseKeywords() {
     doTest(LanguageLevel.PYTHON310, false, true);
   }
 
   // PY-24653
+  @Test
   public void testSelfHighlightingInInnerFunc() {
     doTest(LanguageLevel.getLatest(), false, true);
   }
 
   // PY-24653
+  @Test
   public void testNestedParamHighlightingInInnerFunc() {
     doTest(LanguageLevel.getLatest(), false, true);
   }
 
   // PY-32302
+  @Test
   public void testLocalVariables() {
     doTest(LanguageLevel.getLatest(), false, true);
   }
 
   // PY-32302
+  @Test
   public void testVariableAnnotatedWithNonLocalNotHighlightedAsLocal() {
     doTest(LanguageLevel.getLatest(), false, true);
   }
 
   // PY-32302
+  @Test
   public void testVariableAnnotatedWithGlobalNotHighlightedAsLocal() {
     doTest(LanguageLevel.getLatest(), false, true);
   }
 
   // PY-61856
+  @Test
   public void testTypeAliasStatement() {
     doTest(LanguageLevel.PYTHON312, false, true);
   }
 
   // PY-61856
+  @Test
   public void testTypeParameter() {
     doTest(LanguageLevel.PYTHON312, false, true);
   }
 
   @TestFor(issues = "PY-92697")
+  @Test
   public void testTypeParameterHighlightedAsTypeParameter() {
-    runWithLanguageLevel(LanguageLevel.PYTHON312, () -> {
+    CodeInsightTestFixture myFixture = py.get().getFixture();
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON312, () -> {
       myFixture.configureByText(PythonFileType.INSTANCE, """
         class <info descr="PY.CLASS_DEFINITION">Box</info>[<info descr="PY.TYPE_PARAMETER">U</info>]:
             pass
@@ -776,40 +931,48 @@ public class PythonHighlightingTest extends PyTestCase {
   }
 
   // PY-61856
+  @Test
   public void testTypeAliasStatementBefore312() {
     doTest(LanguageLevel.PYTHON311, false, true);
   }
 
   // PY-61856
+  @Test
   public void testTypeParameterListBefore312() {
     doTest(LanguageLevel.PYTHON311, false, true);
   }
 
+  @Test
   public void testParamSpecWithBoundsReported() {
     doTest(LanguageLevel.PYTHON312, true, false);
   }
 
   // PY-61857
+  @Test
   public void testTypeVarTupleWithBoundsReported() {
     doTest(LanguageLevel.PYTHON312, true, false);
   }
 
   // PY-61857
+  @Test
   public void testEmptyTypeParameterConstraintReported() {
     doTest(LanguageLevel.PYTHON312, true, false);
   }
 
   // PY-61857
+  @Test
   public void testOneTypeParameterConstraintReported() {
     doTest(LanguageLevel.PYTHON312, true, false);
   }
 
   // PY-61857
+  @Test
   public void testTypeParameterDuplicationReported() {
     doTest(LanguageLevel.PYTHON312, true, false);
   }
 
   // PY-76810
+  @Test
   public void testHistoricalPositionalOnlyParameters() {
     doTest(LanguageLevel.PYTHON312, true, false);
   }
@@ -825,7 +988,7 @@ public class PythonHighlightingTest extends PyTestCase {
 
   // ---
   private void doTest(final LanguageLevel languageLevel, final boolean checkWarnings, final boolean checkInfos) {
-    runWithLanguageLevel(languageLevel, () -> doTest(checkWarnings, checkInfos));
+    py.get().runWithLanguageLevel(languageLevel, () -> doTest(checkWarnings, checkInfos));
   }
 
   private void doTest() {
@@ -833,30 +996,16 @@ public class PythonHighlightingTest extends PyTestCase {
   }
 
   private void doTest(boolean checkWarnings, boolean checkInfos) {
-    myFixture.testHighlighting(checkWarnings, checkInfos, false, getTestName(true) + PyNames.DOT_PY);
+    py.get().getFixture().testHighlighting(checkWarnings, checkInfos, false, py.get().getTestName(true) + PyNames.DOT_PY);
   }
 
-  @Override
-  protected void setUp() throws Exception {
-    super.setUp();
+  @BeforeEach
+  void setUp() {
     myOriginalScheme = EditorColorsManager.getInstance().getGlobalScheme();
   }
 
-  @Override
-  protected void tearDown() throws Exception {
-    try {
-      EditorColorsManager.getInstance().setGlobalScheme(myOriginalScheme);
-    }
-    catch (Throwable e) {
-      addSuppressedException(e);
-    }
-    finally {
-      super.tearDown();
-    }
-  }
-
-  @Override
-  protected String getTestDataPath() {
-    return super.getTestDataPath() + "/highlighting/";
+  @AfterEach
+  void tearDown() {
+    EditorColorsManager.getInstance().setGlobalScheme(myOriginalScheme);
   }
 }

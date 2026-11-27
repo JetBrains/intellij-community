@@ -16,62 +16,85 @@
 package com.jetbrains.python.quickFixes;
 
 import com.intellij.idea.TestFor;
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
 import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.jetbrains.python.PyPsiBundle;
-import com.jetbrains.python.PyQuickFixTestCase;
+import com.jetbrains.python.PyQuickFixTestFixture;
 import com.jetbrains.python.allure.Layers;
 import com.jetbrains.python.allure.Subsystems;
 import com.jetbrains.python.inspections.unresolvedReference.PyUnresolvedReferencesInspection;
 import com.jetbrains.python.inspections.unusedLocal.PyUnusedParameterInspection;
 import com.jetbrains.python.psi.LanguageLevel;
+import org.junit.jupiter.api.Test;
 
-@TestDataPath("$CONTENT_ROOT/../testData//quickFixes/AddFieldQuickFixTest/")
+import static com.jetbrains.python.PyQuickFixTestFixtures.pyQuickFixFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
+
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/quickFixes/PyAddFieldQuickFixTest")
 @Subsystems.QuickFixes
 @Layers.Functional
-public class PyAddFieldQuickFixTest extends PyQuickFixTestCase {
+public class PyAddFieldQuickFixTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyQuickFixTestFixture> quickFix = pyQuickFixFixture(moduleFixture);
 
+  @Test
   public void testAddClassField() {
-    doQuickFixTest(PyUnresolvedReferencesInspection.class, PyPsiBundle.message("QFIX.add.field.to.class", "FIELD", "A"));
+    quickFix.get().doQuickFixTest(PyUnresolvedReferencesInspection.class, PyPsiBundle.message("QFIX.add.field.to.class", "FIELD", "A"));
   }
 
+  @Test
   public void testAddFieldFromMethod() {
-    doQuickFixTest(PyUnresolvedReferencesInspection.class, PyPsiBundle.message("QFIX.add.field.to.class", "y", "A"));
+    quickFix.get().doQuickFixTest(PyUnresolvedReferencesInspection.class, PyPsiBundle.message("QFIX.add.field.to.class", "y", "A"));
   }
 
+  @Test
   public void testAddFieldFromInstance() {
-    doQuickFixTest(PyUnresolvedReferencesInspection.class, PyPsiBundle.message("QFIX.add.field.to.class", "y", "A"));
+    quickFix.get().doQuickFixTest(PyUnresolvedReferencesInspection.class, PyPsiBundle.message("QFIX.add.field.to.class", "y", "A"));
   }
 
+  @Test
   public void testAddFieldAddConstructor() {
-    doQuickFixTest(PyUnresolvedReferencesInspection.class,
+    quickFix.get().doQuickFixTest(PyUnresolvedReferencesInspection.class,
                    PyPsiBundle.message("QFIX.add.field.to.class", "x", "B"),
                    LanguageLevel.PYTHON27);
   }
 
+  @Test
   public void testAddFieldNewConstructor() {
-    doQuickFixTest(PyUnresolvedReferencesInspection.class, PyPsiBundle.message("QFIX.add.field.to.class", "x", "B"));
+    quickFix.get().doQuickFixTest(PyUnresolvedReferencesInspection.class, PyPsiBundle.message("QFIX.add.field.to.class", "x", "B"));
   }
 
+  @Test
   public void testFromUnusedParameter() {  // PY-1398
-    doQuickFixTest(PyUnusedParameterInspection.class, "Add field 'foo' to class A");
+    quickFix.get().doQuickFixTest(PyUnusedParameterInspection.class, "Add field 'foo' to class A");
   }
 
   // PY-14733
+  @Test
   public void testAddFieldInitializationInsideEmptyInit() {
-    doQuickFixTest(PyUnusedParameterInspection.class, "Add field 'foo' to class A");
+    quickFix.get().doQuickFixTest(PyUnusedParameterInspection.class, "Add field 'foo' to class A");
   }
 
+  @Test
   public void testFromUnusedParameterKeyword() {  // PY-1602
-    doQuickFixTest(PyUnusedParameterInspection.class, "Add field 'foo' to class A");
+    quickFix.get().doQuickFixTest(PyUnusedParameterInspection.class, "Add field 'foo' to class A");
   }
 
   // PY-21284
+  @Test
   public void testAddFieldAddConstructorWithTypeAnnotation() {
-    doQuickFixTest(PyUnresolvedReferencesInspection.class, "Add field 'param' to class DerivedClass");
+    quickFix.get().doQuickFixTest(PyUnresolvedReferencesInspection.class, "Add field 'param' to class DerivedClass");
   }
 
   @TestFor(issues = "PY-54534")
+  @Test
   public void testAddFieldToEnum() {
-    doQuickFixTest(PyUnresolvedReferencesInspection.class, PyPsiBundle.message("QFIX.add.field.to.class", "is_good", "MyEnum"));
+    quickFix.get().doQuickFixTest(PyUnresolvedReferencesInspection.class, PyPsiBundle.message("QFIX.add.field.to.class", "is_good", "MyEnum"));
   }
 }

@@ -1,15 +1,21 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python;
 
-import com.jetbrains.python.allure.Layers;
-import com.jetbrains.python.allure.Subsystems;
-
+import com.intellij.openapi.application.ReadAction;
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Couple;
 import com.intellij.openapi.util.text.StringUtil;
+import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.containers.ContainerUtil;
+import com.jetbrains.python.allure.Layers;
+import com.jetbrains.python.allure.Subsystems;
 import com.jetbrains.python.codeInsight.typing.PyTypingTypeProvider;
 import com.jetbrains.python.documentation.PythonDocumentationProvider;
-import com.jetbrains.python.fixtures.PyTestCase;
+import com.jetbrains.python.fixtures.PyTestFixture;
 import com.jetbrains.python.psi.PyClass;
 import com.jetbrains.python.psi.PyFunction;
 import com.jetbrains.python.psi.PyTargetExpression;
@@ -24,21 +30,36 @@ import com.jetbrains.python.psi.types.PyTypeParameterMapping;
 import com.jetbrains.python.psi.types.TypeEvalContext;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.Test;
 
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.regex.Pattern;
 
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
 import static com.jetbrains.python.psi.types.PyTypeParameterMapping.Option.MAP_UNMATCHED_EXPECTED_TYPES_TO_ANY;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData")
 @Subsystems.CodeInsight
 @Layers.Functional
-public final class PyTypeParameterMappingTest extends PyTestCase {
+public final class PyTypeParameterMappingTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyTestFixture> py = pyTestFixture(moduleFixture);
+
   private static final Pattern TYPE_VAR_NAME = Pattern.compile("(?<!\\*)[A-Z_][A-Z0-9_]*\\b");
   private static final Pattern TYPE_VAR_TUPLE_NAME = Pattern.compile("(?<!\\*)\\*[A-Z_][A-Z0-9_]*s\\b");
   private static final Pattern PARAM_SPEC_NAME = Pattern.compile("\\*\\*[A-Z_][A-Z0-9_]*\\b");
 
+  @Test
   public void testCompleteMatchOfNonVariadicTypes() {
     doTestShapeMapping("int, T", "T2, str",
                        """
@@ -47,14 +68,17 @@ public final class PyTypeParameterMappingTest extends PyTestCase {
                          """);
   }
 
+  @Test
   public void testMatchingNoTypesToSomeTypes() {
     doNegativeShapeMappingTest("", "int");
   }
 
+  @Test
   public void testMatchingSomeTypesToNoTypes() {
     doNegativeShapeMappingTest("int", "");
   }
 
+  @Test
   public void testMatchingTypeVarTupleAtTheBeginning() {
     doTestShapeMapping("*Ts, T", "int, T2, str", """
       *Ts -> *tuple[int, T2]
@@ -62,6 +86,7 @@ public final class PyTypeParameterMappingTest extends PyTestCase {
       """);
   }
 
+  @Test
   public void testMatchingTypeVarTupleAtTheEnd() {
     doTestShapeMapping("T, *Ts", "int, T2, str", """
       T -> int
@@ -69,6 +94,7 @@ public final class PyTypeParameterMappingTest extends PyTestCase {
       """);
   }
 
+  @Test
   public void testMatchingTypeVarTupleInTheMiddle() {
     doTestShapeMapping("T, *Ts, int", "int, T2, str, int", """
       T -> int
@@ -77,6 +103,7 @@ public final class PyTypeParameterMappingTest extends PyTestCase {
       """);
   }
 
+  @Test
   public void testExtractingElementsFromUnboundTupleType() {
     doTestShapeMapping("T1, T2, str", "*tuple[int, ...], str", """
       T1 -> int
@@ -85,6 +112,7 @@ public final class PyTypeParameterMappingTest extends PyTestCase {
       """);
   }
 
+  @Test
   public void testFlatteningActualTypes() {
     doTestShapeMapping("T1, T2, T3", "*tuple[int, *tuple[str, *tuple[bool]]]", """
       T1 -> int
@@ -93,6 +121,7 @@ public final class PyTypeParameterMappingTest extends PyTestCase {
       """);
   }
 
+  @Test
   public void testFlatteningExpectedTypes() {
     doTestShapeMapping("T1, T2, T3", "*tuple[int, *tuple[str, *tuple[bool]]]", """
       T1 -> int
@@ -101,14 +130,17 @@ public final class PyTypeParameterMappingTest extends PyTestCase {
       """);
   }
 
+  @Test
   public void testSplittingTypeVarTupleIntoNonVariadicTypes() {
     doNegativeShapeMappingTest("T1, T2", "*Ts", MAP_UNMATCHED_EXPECTED_TYPES_TO_ANY);
   }
 
+  @Test
   public void testSplittingTypeVarTupleIntoNonVariadicAndVariadicTypes() {
     doNegativeShapeMappingTest("T1, *Es", "*Ts", MAP_UNMATCHED_EXPECTED_TYPES_TO_ANY);
   }
 
+  @Test
   public void testActualTypeVarTupleMatchedToNothing() {
     doTestShapeMapping("T1, T2", "int, *Ts, str", """
       T1 -> int
@@ -116,6 +148,7 @@ public final class PyTypeParameterMappingTest extends PyTestCase {
       """);
   }
 
+  @Test
   public void testActualUnboundUnpackedTupleMatchedToNothing() {
     doTestShapeMapping("T1, T2", "int, *tuple[int, ...], str", """
       T1 -> int
@@ -123,18 +156,22 @@ public final class PyTypeParameterMappingTest extends PyTestCase {
       """);
   }
 
+  @Test
   public void testMultipleExpectedTypeVarTuples() {
     doNegativeShapeMappingTest("int, *T1s, *T2s", "int, str, str");
   }
 
+  @Test
   public void testMultipleExpectedUnboundUnpackedTuples() {
     doNegativeShapeMappingTest("*tuple[int, ...], *tuple[str, ...]", "int, str");
   }
 
+  @Test
   public void testBothTypeVarTupleAndUnboundUnpackedTupleExpected() {
     doNegativeShapeMappingTest("*T1s, *tuple[int, ...]", "str, int");
   }
 
+  @Test
   public void testExpectedTypeVarTupleMappedToAnotherTypeVarTuple() {
     doTestShapeMapping("T1, *Ts, T2", "int, *Vs, str", """
       T1 -> int
@@ -143,6 +180,7 @@ public final class PyTypeParameterMappingTest extends PyTestCase {
       """);
   }
 
+  @Test
   public void testExpectedTypeVarTupleMappedToUnpackedTuple() {
     doTestShapeMapping("T1, *Ts, T2", "int, *tuple[bool, ...], str", """
       T1 -> int
@@ -151,6 +189,7 @@ public final class PyTypeParameterMappingTest extends PyTestCase {
       """);
   }
 
+  @Test
   public void testExpectedTypeVarTupleMappedToSingleRemainingType() {
     doTestShapeMapping("T1, *Ts, T2", "int, bool, str", """
       T1 -> int
@@ -159,6 +198,7 @@ public final class PyTypeParameterMappingTest extends PyTestCase {
       """);
   }
 
+  @Test
   public void testExpectedTypeVarTupleMappedToEmptyUnpackedTuple() {
     doTestShapeMapping("T1, *Ts, T2", "int, str", """
       T1 -> int
@@ -167,6 +207,7 @@ public final class PyTypeParameterMappingTest extends PyTestCase {
       """);
   }
 
+  @Test
   public void testExpectedUnboundUnpackedTupleMappedToEmptyUnpackedTuple() {
     doTestShapeMapping("T1, *tuple[bool, ...], T2", "int, str", """
       T1 -> int
@@ -175,6 +216,7 @@ public final class PyTypeParameterMappingTest extends PyTestCase {
       """);
   }
 
+  @Test
   public void testSingleUnmatchedExpectedTypeIsMappedToAny() {
     doTestShapeMapping("int, T", "int", """
       int -> int
@@ -182,6 +224,7 @@ public final class PyTypeParameterMappingTest extends PyTestCase {
       """, MAP_UNMATCHED_EXPECTED_TYPES_TO_ANY);
   }
 
+  @Test
   public void testTwoUnmatchedExpectedTypeAreMappedToAny() {
     doTestShapeMapping("int, T1, T2", "int", """
       int -> int
@@ -190,6 +233,7 @@ public final class PyTypeParameterMappingTest extends PyTestCase {
       """, MAP_UNMATCHED_EXPECTED_TYPES_TO_ANY);
   }
 
+  @Test
   public void testExtractingElementsFromUnboundTupleTypeFollowedByExpectedVariadic() {
     doTestShapeMapping("T, *Ts", "*tuple[float, ...]", """
       T -> float | int
@@ -197,6 +241,7 @@ public final class PyTypeParameterMappingTest extends PyTestCase {
       """);
   }
 
+  @Test
   public void testNonTrivialVariadicMatch() {
     doTestShapeMapping("int, T, *Ts, T1", "int, *tuple[float, ...], int, str", """
       int -> int
@@ -206,6 +251,7 @@ public final class PyTypeParameterMappingTest extends PyTestCase {
       """);
   }
 
+  @Test
   public void testMappingNonVariadicTypesToSameNumberOfPositionalParameters() {
     doTestParameterListMapping("int, T", "x: int, y: str", """
       int -> int
@@ -213,22 +259,27 @@ public final class PyTypeParameterMappingTest extends PyTestCase {
       """);
   }
 
+  @Test
   public void testMappingNonVariadicTypesToMoreRequiredPositionalParameters() {
     doNegativeParameterListMappingTest("int, T", "x: int, y: str, z: bool");
   }
 
+  @Test
   public void testMappingNonVariadicTypesToFewerPossiblePositionalParameters() {
     doNegativeParameterListMappingTest("int, T", "x: int");
   }
 
+  @Test
   public void testMappingNonVariadicTypesToNoPositionalParameters() {
     doNegativeParameterListMappingTest("int, T", "");
   }
 
+  @Test
   public void testMappingNoTypesToSomeRequiredPositionalParameters() {
     doNegativeParameterListMappingTest("", "x: int, y: str");
   }
 
+  @Test
   public void testMappingNonVariadicTypesIgnoringExtraDefaultParameter() {
     doTestParameterListMapping("int, T", "x: int, y: str, z: bool = True", """
       int -> int
@@ -236,6 +287,7 @@ public final class PyTypeParameterMappingTest extends PyTestCase {
       """);
   }
 
+  @Test
   public void testMappingNonVariadicTypesIgnoringPositionalVarargParameter() {
     doTestParameterListMapping("int, T", "x: int, y: str, *args: str", """
       int -> int
@@ -243,6 +295,7 @@ public final class PyTypeParameterMappingTest extends PyTestCase {
       """);
   }
 
+  @Test
   public void testMappingNonVariadicTypesIgnoringExtraKeywordOnlyParameters() {
     doTestParameterListMapping("int, T", "x: int, y: str, *, z: bool = True", """
       int -> int
@@ -250,6 +303,7 @@ public final class PyTypeParameterMappingTest extends PyTestCase {
       """);
   }
 
+  @Test
   public void testMappingNonVariadicTypesIgnoringKeywordVarargsParameter() {
     doTestParameterListMapping("int, T", "x: int, y: str, **kwargs: str", """
       int -> int
@@ -257,6 +311,7 @@ public final class PyTypeParameterMappingTest extends PyTestCase {
       """);
   }
 
+  @Test
   public void testMappingNonVariadicTypesWithPaddingFromPositionalVarargsParameter() {
     doTestParameterListMapping("int, T, str", "x: int, *args: str", """
       int -> int
@@ -265,6 +320,7 @@ public final class PyTypeParameterMappingTest extends PyTestCase {
       """);
   }
 
+  @Test
   public void testMappingVariadicTypeToOnePositionalParameter() {
     doTestParameterListMapping("int, *Ts, str", "x: int, y: str, z: bool", """
       int -> int
@@ -273,6 +329,7 @@ public final class PyTypeParameterMappingTest extends PyTestCase {
       """);
   }
 
+  @Test
   public void testMappingVariadicTypeToNoPositionalParameters() {
     doTestParameterListMapping("int, *Ts, str", "x: int, z: bool", """
       int -> int
@@ -281,12 +338,14 @@ public final class PyTypeParameterMappingTest extends PyTestCase {
       """);
   }
 
+  @Test
   public void testMappingVariadicTypeToEmptyParameters() {
     doTestParameterListMapping("*Ts", "", """
       *Ts -> *tuple[]
       """);
   }
 
+  @Test
   public void testMappingVariadicTypeToFewPositionalParameters() {
     doTestParameterListMapping("int, *Ts", "x: int, y: str, z: bool", """
       int -> int
@@ -294,10 +353,12 @@ public final class PyTypeParameterMappingTest extends PyTestCase {
       """);
   }
 
+  @Test
   public void testMappingTypeListToRequiredKeywordParameter() {
     doNegativeParameterListMappingTest("int, *Ts", "x: int, *, y: str");
   }
 
+  @Test
   public void testMappingVariadicTypeToPositionalVarargParameter() {
     doTestParameterListMapping("int, *Ts", "x: int, y: str = 'a', *args: bool, z: int = 42", """
       int -> int
@@ -305,6 +366,7 @@ public final class PyTypeParameterMappingTest extends PyTestCase {
       """);
   }
 
+  @Test
   public void testNonVariadicTypesToFixedSizePositionalVararg() {
     doTestParameterListMapping("int, str, bool", "x: int, *args: *tuple[str, bool]", """
       int -> int
@@ -313,6 +375,7 @@ public final class PyTypeParameterMappingTest extends PyTestCase {
       """);
   }
 
+  @Test
   public void testVariadicTypesToFixedSizePositionalVarargPrecededWithDefaults() {
     doTestParameterListMapping("int, *Ts, bool", "x: int, y: str = 'a', *args: *tuple[str, bool]", """
       int -> int
@@ -321,6 +384,7 @@ public final class PyTypeParameterMappingTest extends PyTestCase {
       """);
   }
 
+  @Test
   public void testTypeVarDefault() {
     doTestShapeMappingWithDefaults("T1, T2=str", "int", """
       T1 -> int
@@ -328,6 +392,7 @@ public final class PyTypeParameterMappingTest extends PyTestCase {
       """);
   }
 
+  @Test
   public void testTypeVarTupleDefault() {
     doTestShapeMappingWithDefaults("T1, *Ts=Unpack[tuple[int, str]]", "int", """
       T1 -> int
@@ -335,6 +400,7 @@ public final class PyTypeParameterMappingTest extends PyTestCase {
       """);
   }
 
+  @Test
   public void testParamSpecDefault() {
     doTestShapeMappingWithDefaults("T1, **P=[int, str]", "int", """
       T1 -> int
@@ -342,6 +408,7 @@ public final class PyTypeParameterMappingTest extends PyTestCase {
       """);
   }
 
+  @Test
   public void testMappingParamSpecWithIncompatibleTypes() {
     doNegativeShapeMappingTest("int", "**P");
 
@@ -352,6 +419,7 @@ public final class PyTypeParameterMappingTest extends PyTestCase {
     doNegativeShapeMappingTest("*tuple[int, ...]", "**P");
   }
 
+  @Test
   public void testCallableParameterListWithIncompatibleTypes() {
     doNegativeShapeMappingTest("[int, str]", "int");
     doNegativeShapeMappingTest("int", "[int, str]");
@@ -363,6 +431,7 @@ public final class PyTypeParameterMappingTest extends PyTestCase {
     doNegativeShapeMappingTest("*tuple[int, ...]", "[int, str]");
   }
 
+  @Test
   public void testParamSpecAfterTypeVarTuple() {
     doTestShapeMappingWithDefaults("*Ts, **P", "int, str, [bool]", """
       *Ts -> *tuple[int, str]
@@ -370,6 +439,7 @@ public final class PyTypeParameterMappingTest extends PyTestCase {
       """);
   }
 
+  @Test
   public void testSingleParamSpec() {
     doTestShapeMappingWithDefaults("**P", "int", """
       **P -> [int]
@@ -379,6 +449,7 @@ public final class PyTypeParameterMappingTest extends PyTestCase {
       """);
   }
 
+  @Test
   public void testParamSpecFollowingTypeVar() {
     doNegativeShapeMappingTest("T, T1, **P", "int, str, bool");
 
@@ -389,6 +460,7 @@ public final class PyTypeParameterMappingTest extends PyTestCase {
       """);
   }
 
+  @Test
   public void testParamSpecWithDefaultAfterTypeVarTupleWithoutDefault() {
     doTestShapeMappingWithDefaults("*Ts, **P=[float, bool]", "int, str", """
       *Ts -> *tuple[int, str]
@@ -401,6 +473,7 @@ public final class PyTypeParameterMappingTest extends PyTestCase {
       """);
   }
 
+  @Test
   public void testAllTypeParameterDefaults() {
     doTestShapeMappingWithDefaults("T=int, *Ts=Unpack[tuple[str, ...]], **P=[bool]", "", """
       T -> int
@@ -412,52 +485,56 @@ public final class PyTypeParameterMappingTest extends PyTestCase {
   private void doTestShapeMappingWithDefaults(@NotNull String genericTypeParameters,
                                               @NotNull String actualTypeArguments,
                                               @NotNull String expectedMapping) {
+    CodeInsightTestFixture myFixture = py.get().getFixture();
     String testData = "from typing import Unpack\n" +
                       "class Expected[" + genericTypeParameters + "]: ...\n" +
                       "actual: tuple[Sentinel, " + actualTypeArguments.replace("**", "") + "] = ...";
 
     TypeEvalContext context = TypeEvalContext.codeAnalysis(myFixture.getProject(), myFixture.getFile());
     myFixture.configureByText("a.py", testData);
+    ReadAction.runBlocking(() -> {
+      PyClass pyClass = myFixture.findElementByText("Expected", PyClass.class);
+      PyClassType expectedGenericClassType =
+        assertInstanceOf(PyClassType.class, new PyTypingTypeProvider().getGenericType(pyClass, context));
 
-    PyClass pyClass = myFixture.findElementByText("Expected", PyClass.class);
-    PyClassType expectedGenericClassType =
-      assertInstanceOf(new PyTypingTypeProvider().getGenericType(pyClass, context), PyClassType.class);
+      PyTargetExpression actualTuple = myFixture.findElementByText("actual", PyTargetExpression.class);
+      PyTupleType actualTupleType = assertInstanceOf(PyTupleType.class, context.getType(actualTuple));
 
-    PyTargetExpression actualTuple = myFixture.findElementByText("actual", PyTargetExpression.class);
-    PyTupleType actualTupleType = assertInstanceOf(context.getType(actualTuple), PyTupleType.class);
+      PyTypeParameterMapping mapping = PyTypeParameterMapping.mapByShape(
+        expectedGenericClassType.getTypeArguments(),
+        ContainerUtil.subList(actualTupleType.getElementTypes(), 1),
+        PyTypeParameterMapping.Option.USE_DEFAULTS
+      );
 
-    PyTypeParameterMapping mapping = PyTypeParameterMapping.mapByShape(
-      expectedGenericClassType.getTypeArguments(),
-      ContainerUtil.subList(actualTupleType.getElementTypes(), 1),
-      PyTypeParameterMapping.Option.USE_DEFAULTS
-    );
-
-    assertTypeMapping(expectedMapping, mapping, context);
+      assertTypeMapping(expectedMapping, mapping, context);
+    });
   }
 
   private void doTestParameterListMapping(@NotNull String expectedTypeList,
                                           @NotNull String functionParameterList,
                                           @NotNull String expectedMapping) {
+    CodeInsightTestFixture myFixture = py.get().getFixture();
     String testData = "def f[" + extractTypeParamList(expectedTypeList, functionParameterList) + "]():\n" +
                       "    expected: tuple[Sentinel, " + expectedTypeList.replace("**", "") + "] = ...\n" +
                       "    def actual(" + functionParameterList + "): ...\n";
 
     TypeEvalContext context = TypeEvalContext.codeAnalysis(myFixture.getProject(), myFixture.getFile());
     myFixture.configureByText("a.py", testData);
+    ReadAction.runBlocking(() -> {
+      PyTargetExpression expectedTuple = myFixture.findElementByText("expected", PyTargetExpression.class);
+      PyTupleType expectedTupleType = assertInstanceOf(PyTupleType.class, context.getType(expectedTuple));
 
-    PyTargetExpression expectedTuple = myFixture.findElementByText("expected", PyTargetExpression.class);
-    PyTupleType expectedTupleType = assertInstanceOf(context.getType(expectedTuple), PyTupleType.class);
+      PyFunction actualFunction = myFixture.findElementByText("actual", PyFunction.class);
+      PyFunctionType actualFunctionType = assertInstanceOf(PyFunctionType.class, context.getType(actualFunction));
 
-    PyFunction actualFunction = myFixture.findElementByText("actual", PyFunction.class);
-    PyFunctionType actualFunctionType = assertInstanceOf(context.getType(actualFunction), PyFunctionType.class);
+      List<PyCallableParameter> expectedParameters = ContainerUtil.map(ContainerUtil.subList(expectedTupleType.getElementTypes(), 1),
+                                                                       type -> PyCallableParameterImpl.nonPsi(type));
 
-    List<PyCallableParameter> expectedParameters = ContainerUtil.map(ContainerUtil.subList(expectedTupleType.getElementTypes(), 1),
-                                                                     type -> PyCallableParameterImpl.nonPsi(type));
+      PyTypeParameterMapping mapping =
+        PyCallableParameterMapping.mapCallableParameters(expectedParameters, actualFunctionType.getParameters(context), context);
 
-    PyTypeParameterMapping mapping =
-      PyCallableParameterMapping.mapCallableParameters(expectedParameters, actualFunctionType.getParameters(context), context);
-
-    assertTypeMapping(expectedMapping, mapping, context);
+      assertTypeMapping(expectedMapping, mapping, context);
+    });
   }
 
   private void doNegativeParameterListMappingTest(@NotNull String expectedTypeList,
@@ -469,6 +546,7 @@ public final class PyTypeParameterMappingTest extends PyTestCase {
                                   @NotNull String actualTypeList,
                                   @NotNull String expectedMapping,
                                   PyTypeParameterMapping.Option @NotNull ... options) {
+    CodeInsightTestFixture myFixture = py.get().getFixture();
 
     String testData = "def f[" + extractTypeParamList(expectedTypeList, actualTypeList) + "]():\n" +
                       // Add an artificial first type to handle empty parameter list cases
@@ -477,17 +555,18 @@ public final class PyTypeParameterMappingTest extends PyTestCase {
 
     TypeEvalContext context = TypeEvalContext.codeAnalysis(myFixture.getProject(), myFixture.getFile());
     myFixture.configureByText("a.py", testData);
+    ReadAction.runBlocking(() -> {
+      PyTargetExpression expectedTuple = myFixture.findElementByText("expected", PyTargetExpression.class);
+      PyTupleType expectedTupleType = assertInstanceOf(PyTupleType.class, context.getType(expectedTuple));
 
-    PyTargetExpression expectedTuple = myFixture.findElementByText("expected", PyTargetExpression.class);
-    PyTupleType expectedTupleType = assertInstanceOf(context.getType(expectedTuple), PyTupleType.class);
+      PyTargetExpression actualTuple = myFixture.findElementByText("actual", PyTargetExpression.class);
+      PyTupleType actualTupleType = assertInstanceOf(PyTupleType.class, context.getType(actualTuple));
 
-    PyTargetExpression actualTuple = myFixture.findElementByText("actual", PyTargetExpression.class);
-    PyTupleType actualTupleType = assertInstanceOf(context.getType(actualTuple), PyTupleType.class);
-
-    PyTypeParameterMapping mapping = PyTypeParameterMapping.mapByShape(ContainerUtil.subList(expectedTupleType.getElementTypes(), 1),
-                                                                       ContainerUtil.subList(actualTupleType.getElementTypes(), 1),
-                                                                       options);
-    assertTypeMapping(expectedMapping, mapping, context);
+      PyTypeParameterMapping mapping = PyTypeParameterMapping.mapByShape(ContainerUtil.subList(expectedTupleType.getElementTypes(), 1),
+                                                                         ContainerUtil.subList(actualTupleType.getElementTypes(), 1),
+                                                                         options);
+      assertTypeMapping(expectedMapping, mapping, context);
+    });
   }
 
   static void assertTypeMapping(@NotNull String expectedMappingDump,
@@ -497,7 +576,7 @@ public final class PyTypeParameterMappingTest extends PyTestCase {
       assertNull(actualMapping);
     }
     else {
-      assertNotNull("Expected a successful match, got no match", actualMapping);
+      assertNotNull(actualMapping, "Expected a successful match, got no match");
       StringBuilder actualMappingDump = new StringBuilder();
       for (Couple<PyType> typePair : actualMapping.getMappedTypes()) {
         actualMappingDump.append(PythonDocumentationProvider.getTypeName(typePair.getFirst(), context));
@@ -505,7 +584,7 @@ public final class PyTypeParameterMappingTest extends PyTestCase {
         actualMappingDump.append(PythonDocumentationProvider.getTypeName(typePair.getSecond(), context));
         actualMappingDump.append("\n");
       }
-      assertSameLines(expectedMappingDump, actualMappingDump.toString());
+      assertEquals(StringUtil.convertLineSeparators(expectedMappingDump.trim()), StringUtil.convertLineSeparators(actualMappingDump.toString().trim()));
     }
   }
 

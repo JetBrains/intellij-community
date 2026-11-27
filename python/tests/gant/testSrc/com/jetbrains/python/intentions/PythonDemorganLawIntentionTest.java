@@ -16,37 +16,59 @@
 
 package com.jetbrains.python.intentions;
 
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import com.jetbrains.python.PyPsiBundle;
 import com.jetbrains.python.allure.Components;
 import com.jetbrains.python.allure.Layers;
 import com.jetbrains.python.allure.Subsystems;
-import com.jetbrains.python.PyPsiBundle;
+import com.jetbrains.python.fixtures.PyIntentionTestFixture;
+import org.junit.jupiter.api.Test;
 
+import static com.jetbrains.python.fixtures.PyIntentionTestFixtures.pyIntentionFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
+
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/intentions/PythonDemorganLawIntentionTest")
 @Subsystems.CodeInsight
 @Components.Intentions
 @Layers.Functional
-public class PythonDemorganLawIntentionTest extends PyIntentionTestCase {
+public class PythonDemorganLawIntentionTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyIntentionTestFixture> intention = pyIntentionFixture(moduleFixture);
+
+  @Test
   public void testOr() {
     doTest();
   }
 
+  @Test
   public void testNotOr() {
     doTest();
   }
 
+  @Test
   public void testOrNot() {
     doTest();
   }
 
+  @Test
   public void testComplex() {
     doTest();
   }
 
   // PY-25605
+  @Test
   public void testMissingOperand() {
     doTest();
   }
 
   private void doTest() {
-    doIntentionTest(PyPsiBundle.message("INTN.NAME.demorgan.law"));
+    intention.get().doIntentionTest(PyPsiBundle.message("INTN.NAME.demorgan.law"));
   }
 }

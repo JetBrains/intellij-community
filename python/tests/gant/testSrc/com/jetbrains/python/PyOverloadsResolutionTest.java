@@ -1,18 +1,38 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python;
 
+import com.intellij.openapi.application.ReadAction;
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import com.jetbrains.python.PythonTestUtil;
 import com.jetbrains.python.allure.Layers;
 import com.jetbrains.python.allure.Subsystems;
-
-import com.jetbrains.python.fixtures.PyTestCase;
+import com.jetbrains.python.fixtures.PyTestFixture;
 import com.jetbrains.python.psi.LanguageLevel;
 import com.jetbrains.python.psi.PyExpression;
 import com.jetbrains.python.psi.types.TypeEvalContext;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Test;
 
+import static com.jetbrains.python.fixtures.PyTestFixture.assertType;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
+
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/types/overloads")
 @Subsystems.CodeInsight
 @Layers.Functional
-public class PyOverloadsResolutionTest extends PyTestCase {
+public class PyOverloadsResolutionTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyTestFixture> py = pyTestFixture(moduleFixture, PythonTestUtil.getTestDataPath() + "/types/overloads");
+
+  @Test
   public void testFirstMatchingFunctionOverloadSelectedInPyFile() {
     doTest("str",
            """
@@ -38,8 +58,9 @@ public class PyOverloadsResolutionTest extends PyTestCase {
   }
 
   // PY-34617
+  @Test
   public void testFunctionOverloadNotMatchingVersionCheckIsIgnoredInPyFile() {
-    runWithLanguageLevel(LanguageLevel.PYTHON34, () -> {
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON34, () -> {
       doTest("object",
              """
                from typing import overload
@@ -62,18 +83,22 @@ public class PyOverloadsResolutionTest extends PyTestCase {
     });
   }
 
+  @Test
   public void testFirstMatchingFunctionOverloadSelectedInSiblingPyiFile() {
     doMultiFileStubAwareTest("str");
   }
 
+  @Test
   public void testFirstMatchingFunctionOverloadSelectedInImportedPyFile() {
     doMultiFileStubAwareTest("str");
   }
 
+  @Test
   public void testFirstMatchingFunctionOverloadSelectedInImportedPyiFile() {
     doMultiFileStubAwareTest("str");
   }
 
+  @Test
   public void testFirstMatchingMethodOverloadSelectedInPyFile() {
     doTest("str",
            """
@@ -100,8 +125,9 @@ public class PyOverloadsResolutionTest extends PyTestCase {
   }
 
   // PY-34617
+  @Test
   public void testMethodOverloadNotMatchingVersionCheckIsIgnoredInPyFile() {
-    runWithLanguageLevel(LanguageLevel.PYTHON310, () -> {
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON310, () -> {
       doTest("object",
              """
                from typing import overload
@@ -124,18 +150,22 @@ public class PyOverloadsResolutionTest extends PyTestCase {
     });
   }
 
+  @Test
   public void testFirstMatchingMethodOverloadSelectedInSiblingPyiFile() {
     doMultiFileStubAwareTest("str");
   }
 
+  @Test
   public void testFirstMatchingMethodOverloadSelectedInImportedPyFile() {
     doMultiFileStubAwareTest("str");
   }
 
+  @Test
   public void testFirstMatchingMethodOverloadSelectedInImportedPyiFile() {
     doMultiFileStubAwareTest("str");
   }
 
+  @Test
   public void testFirstMatchingOverloadSelectedPerUnionElement() {
     doTest("int | str",
            """
@@ -165,6 +195,7 @@ public class PyOverloadsResolutionTest extends PyTestCase {
   }
 
   // PY-77167
+  @Test
   public void testFirstMatchingFunctionOverloadWhenNotFollowedByImplementationInPyFile() {
     doTest("str",
            """
@@ -187,29 +218,26 @@ public class PyOverloadsResolutionTest extends PyTestCase {
   }
 
   private void doTest(@NotNull String expectedType, @NotNull String text) {
+    CodeInsightTestFixture myFixture = py.get().getFixture();
     myFixture.configureByText(PythonFileType.INSTANCE, text);
-    final PyExpression expr = myFixture.findElementByText("expr", PyExpression.class);
-    final TypeEvalContext codeAnalysis = TypeEvalContext.codeAnalysis(expr.getProject(), expr.getContainingFile());
-    final TypeEvalContext userInitiated = TypeEvalContext.userInitiated(expr.getProject(), expr.getContainingFile()).withTracing();
+    final PyExpression expr = ReadAction.computeBlocking(() -> myFixture.findElementByText("expr", PyExpression.class));
+    final TypeEvalContext codeAnalysis = ReadAction.computeBlocking(() -> TypeEvalContext.codeAnalysis(expr.getProject(), expr.getContainingFile()));
+    final TypeEvalContext userInitiated = ReadAction.computeBlocking(() -> TypeEvalContext.userInitiated(expr.getProject(), expr.getContainingFile()).withTracing());
     assertType("Failed in code analysis context", expectedType, expr, codeAnalysis);
     assertType("Failed in user initiated context", expectedType, expr, userInitiated);
   }
 
   private void doMultiFileStubAwareTest(@NotNull String expectedType) {
-    myFixture.copyDirectoryToProject(getTestName(false), "");
+    CodeInsightTestFixture myFixture = py.get().getFixture();
+    myFixture.copyDirectoryToProject(py.get().getTestName(false), "");
     myFixture.configureByFile("main.py");
-    final PyExpression expr = myFixture.findElementByText("expr", PyExpression.class);
+    final PyExpression expr = ReadAction.computeBlocking(() -> myFixture.findElementByText("expr", PyExpression.class));
 
-    final TypeEvalContext codeAnalysis = TypeEvalContext.codeAnalysis(expr.getProject(), expr.getContainingFile());
+    final TypeEvalContext codeAnalysis = ReadAction.computeBlocking(() -> TypeEvalContext.codeAnalysis(expr.getProject(), expr.getContainingFile()));
     assertType("Failed in code analysis context", expectedType, expr, codeAnalysis);
-    assertProjectFilesNotParsed(expr.getContainingFile());
+    py.get().assertProjectFilesNotParsed(ReadAction.computeBlocking(() -> expr.getContainingFile()));
 
-    final TypeEvalContext userInitiated = TypeEvalContext.userInitiated(expr.getProject(), expr.getContainingFile()).withTracing();
+    final TypeEvalContext userInitiated = ReadAction.computeBlocking(() -> TypeEvalContext.userInitiated(expr.getProject(), expr.getContainingFile()).withTracing());
     assertType("Failed in user initiated context", expectedType, expr, userInitiated);
-  }
-
-  @Override
-  protected String getTestDataPath() {
-    return super.getTestDataPath() + "/types/overloads";
   }
 }

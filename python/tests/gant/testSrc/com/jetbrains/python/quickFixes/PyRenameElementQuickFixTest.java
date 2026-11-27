@@ -7,6 +7,7 @@ import com.intellij.lang.injection.MultiHostRegistrar;
 import com.intellij.openapi.Disposable;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.editor.Editor;
+import com.intellij.openapi.module.Module;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.util.TextRange;
@@ -17,11 +18,13 @@ import com.intellij.refactoring.rename.NameSuggestionProvider;
 import com.intellij.refactoring.rename.PreferrableNameSuggestionProvider;
 import com.intellij.testFramework.ServiceContainerUtil;
 import com.intellij.testFramework.TestDataPath;
-import com.jetbrains.python.PyQuickFixTestCase;
-import com.jetbrains.python.codeInsight.PyCodeInsightBundle;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import com.jetbrains.python.PyQuickFixTestFixture;
+import com.jetbrains.python.PythonLanguage;
 import com.jetbrains.python.allure.Layers;
 import com.jetbrains.python.allure.Subsystems;
-import com.jetbrains.python.PythonLanguage;
+import com.jetbrains.python.codeInsight.PyCodeInsightBundle;
 import com.jetbrains.python.inspections.PyCompatibilityInspection;
 import com.jetbrains.python.inspections.PyPep8NamingInspection;
 import com.jetbrains.python.inspections.PyProtectedMemberInspection;
@@ -30,22 +33,31 @@ import com.jetbrains.python.psi.LanguageLevel;
 import com.jetbrains.python.psi.PyStringLiteralExpression;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Set;
 
-@TestDataPath("$CONTENT_ROOT/../testData//quickFixes/RenameElementQuickFixTest/")
+import static com.jetbrains.python.PyQuickFixTestFixtures.pyQuickFixFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
+
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/quickFixes/PyRenameElementQuickFixTest")
 @Subsystems.QuickFixes
 @Layers.Functional
-public class PyRenameElementQuickFixTest extends PyQuickFixTestCase {
+public class PyRenameElementQuickFixTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyQuickFixTestFixture> quickFix = pyQuickFixFixture(moduleFixture);
 
   // The value renamed element will have after quick fix rename
   public static final String RENAME_RESULT_BY_RENAME_HANDLER = "A_NEW_NAME";
 
-  @Override
-  public void setUp() throws Exception {
-    super.setUp();
-    registerTestNameSuggestionProvider(getTestRootDisposable());
+  @BeforeEach
+  void setUp() {
+    registerTestNameSuggestionProvider(quickFix.get().getTestRootDisposable());
   }
 
   /**
@@ -77,70 +89,82 @@ public class PyRenameElementQuickFixTest extends PyQuickFixTestCase {
     };
   }
 
+  @Test
   public void testProtectedMember() {
-    doQuickFixTest(PyProtectedMemberInspection.class, PyCodeInsightBundle.message("QFIX.NAME.rename.element"));
+    quickFix.get().doQuickFixTest(PyProtectedMemberInspection.class, PyCodeInsightBundle.message("QFIX.NAME.rename.element"));
   }
 
   /**
    * Note that the renaming is performed by {@link com.intellij.refactoring.rename.inplace.VariableInplaceRenamer}
    * and therefore the result is different from {@link RENAME_RESULT_BY_RENAME_HANDLER}.
    */
+  @Test
   public void testPep8() {
-    doQuickFixTest(PyPep8NamingInspection.class, PyCodeInsightBundle.message("QFIX.NAME.rename.element"));
+    quickFix.get().doQuickFixTest(PyPep8NamingInspection.class, PyCodeInsightBundle.message("QFIX.NAME.rename.element"));
   }
 
+  @Test
   public void testPep8Class() {
-    doQuickFixTest(PyPep8NamingInspection.class, PyCodeInsightBundle.message("QFIX.NAME.rename.element"));
+    quickFix.get().doQuickFixTest(PyPep8NamingInspection.class, PyCodeInsightBundle.message("QFIX.NAME.rename.element"));
   }
 
+  @Test
   public void testPep8Function() {
-    doQuickFixTest(PyPep8NamingInspection.class, PyCodeInsightBundle.message("QFIX.NAME.rename.element"));
+    quickFix.get().doQuickFixTest(PyPep8NamingInspection.class, PyCodeInsightBundle.message("QFIX.NAME.rename.element"));
   }
 
+  @Test
   public void testShadowingBuiltins() {
-    doQuickFixTest(PyShadowingBuiltinsInspection.class, PyCodeInsightBundle.message("QFIX.NAME.rename.element"));
+    quickFix.get().doQuickFixTest(PyShadowingBuiltinsInspection.class, PyCodeInsightBundle.message("QFIX.NAME.rename.element"));
   }
 
   // PY-16098
+  @Test
   public void testRenameAsyncClassInPy36() {
-    runWithLanguageLevel(LanguageLevel.PYTHON36,
-                         () -> doQuickFixTest(PyCompatibilityInspection.class, PyCodeInsightBundle.message("QFIX.NAME.rename.element")));
+    quickFix.get().runWithLanguageLevel(LanguageLevel.PYTHON36,
+                         () -> quickFix.get().doQuickFixTest(PyCompatibilityInspection.class, PyCodeInsightBundle.message("QFIX.NAME.rename.element")));
   }
 
   // PY-16098
+  @Test
   public void testRenameAwaitClassInPy36() {
-    runWithLanguageLevel(LanguageLevel.PYTHON36,
-                         () -> doQuickFixTest(PyCompatibilityInspection.class, PyCodeInsightBundle.message("QFIX.NAME.rename.element")));
+    quickFix.get().runWithLanguageLevel(LanguageLevel.PYTHON36,
+                         () -> quickFix.get().doQuickFixTest(PyCompatibilityInspection.class, PyCodeInsightBundle.message("QFIX.NAME.rename.element")));
   }
 
   // PY-16098
+  @Test
   public void testRenameAsyncFunctionInPy36() {
-    runWithLanguageLevel(LanguageLevel.PYTHON36,
-                         () -> doQuickFixTest(PyCompatibilityInspection.class, PyCodeInsightBundle.message("QFIX.NAME.rename.element")));
+    quickFix.get().runWithLanguageLevel(LanguageLevel.PYTHON36,
+                         () -> quickFix.get().doQuickFixTest(PyCompatibilityInspection.class, PyCodeInsightBundle.message("QFIX.NAME.rename.element")));
   }
 
   // PY-16098
+  @Test
   public void testRenameAwaitFunctionInPy36() {
-    runWithLanguageLevel(LanguageLevel.PYTHON36,
-                         () -> doQuickFixTest(PyCompatibilityInspection.class, PyCodeInsightBundle.message("QFIX.NAME.rename.element")));
+    quickFix.get().runWithLanguageLevel(LanguageLevel.PYTHON36,
+                         () -> quickFix.get().doQuickFixTest(PyCompatibilityInspection.class, PyCodeInsightBundle.message("QFIX.NAME.rename.element")));
   }
 
   // PY-16098
+  @Test
   public void testRenameAsyncVariableInPy36() {
-    runWithLanguageLevel(LanguageLevel.PYTHON36,
-                         () -> doQuickFixTest(PyCompatibilityInspection.class, PyCodeInsightBundle.message("QFIX.NAME.rename.element")));
+    quickFix.get().runWithLanguageLevel(LanguageLevel.PYTHON36,
+                         () -> quickFix.get().doQuickFixTest(PyCompatibilityInspection.class, PyCodeInsightBundle.message("QFIX.NAME.rename.element")));
   }
 
   // PY-16098
+  @Test
   public void testRenameAwaitVariableInPy36() {
-    runWithLanguageLevel(LanguageLevel.PYTHON36,
-                         () -> doQuickFixTest(PyCompatibilityInspection.class, PyCodeInsightBundle.message("QFIX.NAME.rename.element")));
+    quickFix.get().runWithLanguageLevel(LanguageLevel.PYTHON36,
+                         () -> quickFix.get().doQuickFixTest(PyCompatibilityInspection.class, PyCodeInsightBundle.message("QFIX.NAME.rename.element")));
   }
 
   // PY-30827
+  @Test
   public void testRenameInInjectedFragment() {
     testInInjectedLanguageFragment(
-      () -> doQuickFixTest(PyPep8NamingInspection.class, PyCodeInsightBundle.message("QFIX.NAME.rename.element")));
+      () -> quickFix.get().doQuickFixTest(PyPep8NamingInspection.class, PyCodeInsightBundle.message("QFIX.NAME.rename.element")));
   }
 
   /**
@@ -159,7 +183,7 @@ public class PyRenameElementQuickFixTest extends PyQuickFixTestCase {
    * @param testDisposable {@link Disposable} to trigger language injector disposal
    */
   private void injectPythonLanguage(Disposable testDisposable) {
-    final InjectedLanguageManager manager = InjectedLanguageManager.getInstance(myFixture.getProject());
+    final InjectedLanguageManager manager = InjectedLanguageManager.getInstance(quickFix.get().getFixture().getProject());
 
     MultiHostInjector multiHostInjector = new MultiHostInjector() {
       @Override

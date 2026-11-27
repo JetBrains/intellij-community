@@ -1,17 +1,22 @@
 // Copyright 2000-2021 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.jetbrains.python;
 
-import com.jetbrains.python.allure.Layers;
-import com.jetbrains.python.allure.Subsystems;
-
 import com.intellij.codeInspection.InspectionProfileEntry;
 import com.intellij.codeInspection.LocalInspectionTool;
 import com.intellij.codeInspection.ex.LocalInspectionToolWrapper;
 import com.intellij.idea.TestFor;
-import com.intellij.testFramework.LightProjectDescriptor;
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.EdtTestUtil;
+import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import com.jetbrains.python.allure.Layers;
+import com.jetbrains.python.allure.Subsystems;
 import com.jetbrains.python.documentation.docstrings.DocStringFormat;
 import com.jetbrains.python.fixtures.PyProjectStructureTestUtilKt;
-import com.jetbrains.python.fixtures.PyTestCase;
+import com.jetbrains.python.fixtures.PyTestFixture;
 import com.jetbrains.python.inspections.PyArgumentEqualDefaultInspection;
 import com.jetbrains.python.inspections.PyBroadExceptionInspection;
 import com.jetbrains.python.inspections.PyByteLiteralInspection;
@@ -49,25 +54,30 @@ import com.jetbrains.python.inspections.PyTupleItemAssignmentInspection;
 import com.jetbrains.python.inspections.PyUnnecessaryBackslashInspection;
 import com.jetbrains.python.psi.LanguageLevel;
 import com.jetbrains.python.psi.impl.PyBuiltinCache;
-import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.Test;
 
+import static com.jetbrains.python.fixtures.PyTestFixture.fixme;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
 
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData")
 @Subsystems.Inspections
 @Layers.Functional
-public class PythonInspectionsTest extends PyTestCase {
+public class PythonInspectionsTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture, LanguageLevel.PYTHON27);
+  private final TestFixture<PyTestFixture> py = pyTestFixture(moduleFixture);
 
-  @Override
-  protected @Nullable LightProjectDescriptor getProjectDescriptor() {
-    return ourPy2Descriptor;
-  }
-
+  @Test
   public void testReturnValueFromInit() {
     LocalInspectionTool inspection = new PyReturnFromInitInspection();
-    doTest(getTestName(true), inspection);
+    doTest(py.get().getTestName(true), inspection);
   }
 
   private void doTest(String testName, LocalInspectionTool localInspectionTool) {
-    myFixture.testInspection("inspections/" + testName, new LocalInspectionToolWrapper(localInspectionTool));
+    EdtTestUtil.runInEdtAndWait(() -> py.get().getFixture().testInspection("inspections/" + testName, new LocalInspectionToolWrapper(localInspectionTool)));
   }
 
   private void doTestWithPy3k(String testName, LocalInspectionTool localInspectionTool) {
@@ -77,79 +87,96 @@ public class PythonInspectionsTest extends PyTestCase {
   private void doTestWithLanguageLevel(String testName,
                                        LocalInspectionTool localInspectionTool,
                                        LanguageLevel languageLevel) {
-    runWithLanguageLevel(languageLevel, () -> doTest(testName, localInspectionTool));
+    py.get().runWithLanguageLevel(languageLevel, () -> doTest(testName, localInspectionTool));
   }
 
+  @Test
   public void testPyMethodFirstArgAssignmentInspection() {
     LocalInspectionTool inspection = new PyMethodFirstArgAssignmentInspection();
-    doTest(getTestName(false), inspection);
+    doTest(py.get().getTestName(false), inspection);
   }
 
+  @Test
   public void testPyMethodParametersInspection() {
     doHighlightingTest(PyMethodParametersInspection.class);
   }
 
+  @Test
   public void testPyMethodParametersInspectionInitSubclass() {
     doHighlightingTest(PyMethodParametersInspection.class, LanguageLevel.PYTHON36);
   }
 
+  @Test
   public void testPyMethodParametersInspectionClassGetItem() {
     doHighlightingTest(PyMethodParametersInspection.class, LanguageLevel.PYTHON37);
   }
 
   // PY-14896
+  @Test
   public void testPyMethodParametersInspectionAbstractClassAndStaticMethods() {
     doHighlightingTest(PyMethodParametersInspection.class, LanguageLevel.PYTHON34);
   }
 
+  @Test
   public void testPyNestedDecoratorsInspection() {
     LocalInspectionTool inspection = new PyNestedDecoratorsInspection();
-    doTest(getTestName(false), inspection);
+    doTest(py.get().getTestName(false), inspection);
   }
 
+  @Test
   public void testPyTrailingSemicolonInspection() {
     LocalInspectionTool inspection = new PyTrailingSemicolonInspection();
-    doTest(getTestName(false), inspection);
+    doTest(py.get().getTestName(false), inspection);
   }
 
+  @Test
   public void testPyDictCreationInspection() {
     doHighlightingTest(PyDictCreationInspection.class, LanguageLevel.PYTHON26);
   }
 
+  @Test
   public void testPyClassicStyleClassInspection() {
     doHighlightingTest(PyClassicStyleClassInspection.class);
   }
 
+  @Test
   public void testPyExceptClausesOrderInspection() {
     doHighlightingTest(PyExceptClausesOrderInspection.class, LanguageLevel.PYTHON26);
   }
 
+  @Test
   public void testPyExceptionInheritInspection() {
     doHighlightingTest(PyExceptionInheritInspection.class);
   }
 
+  @Test
   public void testPyDefaultArgumentInspection() {
     doHighlightingTest(PyDefaultArgumentInspection.class);
   }
 
+  @Test
   public void testPyDocstringInspection() {
     LocalInspectionTool inspection = new PyMissingOrEmptyDocstringInspection();
-    doTest(getTestName(false), inspection);
+    doTest(py.get().getTestName(false), inspection);
   }
 
   //PY-3373
+  @Test
   public void testPyDocstringParametersInspection() {
-    runWithDocStringFormat(DocStringFormat.REST, () -> doHighlightingTest(PyIncorrectDocstringInspection.class, LanguageLevel.PYTHON34));
+    py.get().runWithDocStringFormat(DocStringFormat.REST, () -> doHighlightingTest(PyIncorrectDocstringInspection.class, LanguageLevel.PYTHON34));
   }
 
   // PY-9795
+  @Test
   public void testGoogleDocstringParametersInspection() {
-    runWithDocStringFormat(DocStringFormat.GOOGLE, () -> doHighlightingTest(PyIncorrectDocstringInspection.class, LanguageLevel.PYTHON34));
+    py.get().runWithDocStringFormat(DocStringFormat.GOOGLE, () -> doHighlightingTest(PyIncorrectDocstringInspection.class, LanguageLevel.PYTHON34));
   }
 
   @TestFor(issues = "PY-92707")
+  @Test
   public void testDocstringTypeContradictingAnnotationIsReported() {
-    runWithDocStringFormat(DocStringFormat.REST, () -> {
+    CodeInsightTestFixture myFixture = py.get().getFixture();
+    py.get().runWithDocStringFormat(DocStringFormat.REST, () -> {
       myFixture.configureByText(PythonFileType.INSTANCE, """
         def f(x: str):
             \"""
@@ -170,117 +197,141 @@ public class PythonInspectionsTest extends PyTestCase {
     });
   }
 
+  @Test
   public void testPySimplifyBooleanCheckInspection() {
     doHighlightingTest(PySimplifyBooleanCheckInspection.class, LanguageLevel.PYTHON26);
   }
 
+  @Test
   public void testPySimplifyBooleanCheckInspectionAnnotations() {
     doHighlightingTest(PySimplifyBooleanCheckInspection.class, LanguageLevel.PYTHON313);
   }
 
+  @Test
   public void testPyFromFutureImportInspection() {
     doHighlightingTest(PyFromFutureImportInspection.class, LanguageLevel.PYTHON26);
   }
 
+  @Test
   public void testPyFromFutureImportInspectionDocString() {
+    CodeInsightTestFixture myFixture = py.get().getFixture();
     myFixture.configureByFile("inspections/PyFromFutureImportInspection/module_docstring.py");
     myFixture.enableInspections(PyFromFutureImportInspection.class);
     myFixture.checkHighlighting(true, false, false);
   }
 
+  @Test
   public void testPyComparisonWithNoneInspection() {
     LocalInspectionTool inspection = new PyComparisonWithNoneInspection();
-    doTest(getTestName(false), inspection);
+    doTest(py.get().getTestName(false), inspection);
   }
 
+  @Test
   public void testPySuperArgumentsInspection() {
     LocalInspectionTool inspection = new PySuperArgumentsInspection();
-    doTest(getTestName(false), inspection);
+    doTest(py.get().getTestName(false), inspection);
   }
 
+  @Test
   public void testPyByteLiteralInspection() {
     doHighlightingTest(PyByteLiteralInspection.class);
   }
 
+  @Test
   public void testPyTupleItemAssignmentInspection() {
     LocalInspectionTool inspection = new PyTupleItemAssignmentInspection();
-    doTest(getTestName(false), inspection);
+    doTest(py.get().getTestName(false), inspection);
   }
 
   private void doHighlightingTest(final Class<? extends PyInspection> inspectionClass) {
-    myFixture.configureByFile("inspections/" + getTestName(false) + "/test.py");
+    CodeInsightTestFixture myFixture = py.get().getFixture();
+    myFixture.configureByFile("inspections/" + py.get().getTestName(false) + "/test.py");
     myFixture.enableInspections(inspectionClass);
     myFixture.checkHighlighting(true, false, true);
   }
 
   private void doHighlightingTest(final Class<? extends PyInspection> inspectionClass, final LanguageLevel languageLevel) {
-    runWithLanguageLevel(languageLevel, () -> doHighlightingTest(inspectionClass));
+    py.get().runWithLanguageLevel(languageLevel, () -> doHighlightingTest(inspectionClass));
   }
 
   private void doHighlightingTest(InspectionProfileEntry entry, final LanguageLevel languageLevel) {
-    runWithLanguageLevel(languageLevel, () -> doHighlightingTest(entry));
+    py.get().runWithLanguageLevel(languageLevel, () -> doHighlightingTest(entry));
   }
 
   private void doHighlightingTest(InspectionProfileEntry entry) {
-    myFixture.configureByFile("inspections/" + getTestName(false) + "/test.py");
+    CodeInsightTestFixture myFixture = py.get().getFixture();
+    myFixture.configureByFile("inspections/" + py.get().getTestName(false) + "/test.py");
     myFixture.enableInspections(entry);
     myFixture.checkHighlighting(true, false, true);
   }
 
+  @Test
   public void testPyPropertyDefinitionInspection26() {
     doHighlightingTest(PyPropertyDefinitionInspection.class, LanguageLevel.PYTHON26);
   }
 
   // PY-11426
+  @Test
   public void testPyPropertyDefinitionInspection33() {
     doHighlightingTest(PyPropertyDefinitionInspection.class, LanguageLevel.PYTHON34);
   }
 
   // PY-40180
+  @Test
   public void testEmptyProtocolProperty() {
     doHighlightingTest(PyPropertyDefinitionInspection.class, LanguageLevel.getLatest());
   }
 
+  @Test
   public void testInconsistentIndentation() {
     doHighlightingTest(PyInconsistentIndentationInspection.class, LanguageLevel.PYTHON26);
   }
 
+  @Test
   public void testPyChainedComparisonsInspection() {
     doHighlightingTest(PyChainedComparisonsInspection.class);
   }
 
+  @Test
   public void testPyChainedComparisonsInspectionWithConstantInTheMiddle() {
-    myFixture.configureByFile("inspections/" + getTestName(false) + "/test.py");
+    CodeInsightTestFixture myFixture = py.get().getFixture();
+    myFixture.configureByFile("inspections/" + py.get().getTestName(false) + "/test.py");
     PyChainedComparisonsInspection inspection = new PyChainedComparisonsInspection();
     myFixture.enableInspections(inspection);
     inspection.ignoreConstantInTheMiddle = true;
     myFixture.checkHighlighting(true, false, true);
   }
 
+  @Test
   public void testPyBroadExceptionInspection() {
     doHighlightingTest(PyBroadExceptionInspection.class);
   }
 
+  @Test
   public void testPyDictDuplicateKeysInspection() {
     doHighlightingTest(PyDictDuplicateKeysInspection.class, LanguageLevel.PYTHON37);
   }
 
+  @Test
   public void testPyListCreationInspection() {         //PY-2823
     doHighlightingTest(PyListCreationInspection.class);
   }
 
+  @Test
   public void testPyUnnecessaryBackslashInspection() {    //PY-2952
-    runWithLanguageLevel(LanguageLevel.PYTHON27, () -> doHighlightingTest(PyUnnecessaryBackslashInspection.class));
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON27, () -> doHighlightingTest(PyUnnecessaryBackslashInspection.class));
   }
 
+  @Test
   public void testPySingleQuotedDocstringInspection() {    //PY-1445
     doHighlightingTest(PySingleQuotedDocstringInspection.class);
   }
 
+  @Test
   public void testPyArgumentEqualDefaultInspection() {    //PY-3125
-    final LanguageLevel languageLevel = PyProjectStructureTestUtilKt.findLanguageLevelForTests(myFixture.getModule());
+    final LanguageLevel languageLevel = PyProjectStructureTestUtilKt.findLanguageLevelForTests(py.get().getFixture().getModule());
 
-    runWithAdditionalFileInLibDir(
+    py.get().runWithAdditionalFileInLibDir(
       PyBuiltinCache.getBuiltinsFileName(languageLevel),
       """
         class property(object):
@@ -292,37 +343,46 @@ public class PythonInspectionsTest extends PyTestCase {
     );
   }
 
+  @Test
   public void testPyArgumentEqualDefaultInspectionPy3() {
     doHighlightingTest(PyArgumentEqualDefaultInspection.class, LanguageLevel.PYTHON34);
   }
 
+  @Test
   public void testPyNonAsciiCharInspection() {    //PY-5868
     doHighlightingTest(PyNonAsciiCharInspection.class);
   }
 
+  @Test
   public void testPyNonAsciiCharReferenceInspection() {
     doHighlightingTest(PyNonAsciiCharInspection.class);
   }
 
+  @Test
   public void testPySetFunctionToLiteralInspection() {    //PY-3120
-    runWithLanguageLevel(LanguageLevel.PYTHON27, () -> doHighlightingTest(PySetFunctionToLiteralInspection.class));
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON27, () -> doHighlightingTest(PySetFunctionToLiteralInspection.class));
   }
 
+  @Test
   public void testPyDecoratorInspection() {    //PY-3348
     doHighlightingTest(PyDecoratorInspection.class);
   }
 
   // PY-5807
+  @Test
   public void testPyShadowingBuiltinsInspection() {
     doHighlightingTest(PyShadowingBuiltinsInspection.class);
   }
 
+  @Test
   public void testPyShadowingNamesInspection() {
     doHighlightingTest(PyShadowingNamesInspection.class);
   }
 
   // PY-21645
+  @Test
   public void testInspectionsDisabledInFunctionTypeComments() {
+    CodeInsightTestFixture myFixture = py.get().getFixture();
     myFixture.enableInspections(PyIncorrectDocstringInspection.class);
     myFixture.enableInspections(PyMissingOrEmptyDocstringInspection.class);
     myFixture.enableInspections(PySingleQuotedDocstringInspection.class);
@@ -330,11 +390,12 @@ public class PythonInspectionsTest extends PyTestCase {
     myFixture.enableInspections(PyMandatoryEncodingInspection.class);
     myFixture.enableInspections(PyNonAsciiCharInspection.class);
 
-    myFixture.configureByFile("inspections/" + getTestName(false) + "/test.py");
+    myFixture.configureByFile("inspections/" + py.get().getTestName(false) + "/test.py");
     myFixture.checkHighlighting(true, false, true);
   }
 
   // PY-32364
+  @Test
   public void testAddEncodingInDisabledPy3() {
     final PyMandatoryEncodingInspection inspection = new PyMandatoryEncodingInspection();
     inspection.myAllPythons = false;
@@ -342,6 +403,7 @@ public class PythonInspectionsTest extends PyTestCase {
   }
 
   // PY-32364
+  @Test
   public void testAddEncodingInEnabledPy3() {
     final PyMandatoryEncodingInspection inspection = new PyMandatoryEncodingInspection();
     inspection.myAllPythons = true;

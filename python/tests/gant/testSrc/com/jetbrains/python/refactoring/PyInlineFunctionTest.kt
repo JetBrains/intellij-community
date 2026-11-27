@@ -3,10 +3,20 @@ package com.jetbrains.python.refactoring
 
 import com.intellij.codeInsight.TargetElementUtil
 import com.intellij.idea.TestFor
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.WriteAction
+import com.intellij.openapi.application.readAction
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.refactoring.util.CommonRefactoringUtil
-import com.jetbrains.python.fixtures.PyTestCase
+import com.intellij.testFramework.TestDataPath
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import com.jetbrains.python.PythonTestUtil
+import com.jetbrains.python.allure.Layers
+import com.jetbrains.python.allure.Subsystems
+import com.jetbrains.python.fixtures.pyTestFixture
+import com.jetbrains.python.fixtures.pyTestModuleFixture
+import com.jetbrains.python.fixtures.pyTestProjectFixture
 import com.jetbrains.python.psi.LanguageLevel
 import com.jetbrains.python.psi.PyElement
 import com.jetbrains.python.psi.PyFunction
@@ -14,36 +24,52 @@ import com.jetbrains.python.pyi.PyiFile
 import com.jetbrains.python.pyi.PyiUtil
 import com.jetbrains.python.refactoring.inline.PyInlineFunctionHandler
 import com.jetbrains.python.refactoring.inline.PyInlineFunctionProcessor
-import com.jetbrains.python.allure.Layers
-import com.jetbrains.python.allure.Subsystems
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.assertj.core.api.Assertions.assertThatThrownBy
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.fail
 import java.io.IOException
 
 /**
  * @author Aleksei.Kniazev
  */
+@TestApplication
+@TestDataPath($$"$PROJECT_ROOT/community/python/testData/refactoring/inlineFunction")
 @Subsystems.Refactoring
 @Layers.Functional
-class PyInlineFunctionTest : PyTestCase() {
+class PyInlineFunctionTest {
+  companion object {
+    private val projectFixture = pyTestProjectFixture()
+    private val moduleFixture = projectFixture.pyTestModuleFixture()
+  }
 
-  override fun getTestDataPath(): String = super.getTestDataPath() + "/refactoring/inlineFunction"
+  private val py by pyTestFixture(moduleFixture, PythonTestUtil.getTestDataPath() + "/refactoring/inlineFunction")
 
   private fun doTest(inlineThis: Boolean = true, remove: Boolean = false, readOnlyFile: String? = null) {
-    val testName = getTestName(true)
+    val testName = py.getTestName(true)
     runInlineProcessor(testName, inlineThis, remove, readOnlyFile)
-    myFixture.checkResultByFile("$testName/main.after.py")
+    py.fixture.checkResultByFile("$testName/main.after.py")
   }
 
   private fun runInlineProcessor(testName: String, inlineThis: Boolean, remove: Boolean, readOnlyFile: String?) {
-    myFixture.copyDirectoryToProject(testName, "")
-    myFixture.configureByFile("main.py")
-    val readOnlyVFile = readOnlyFile?.let { myFixture.findFileInTempDir(it) ?: error("File $it is not found") }
+    py.fixture.copyDirectoryToProject(testName, "")
+    py.fixture.configureByFile("main.py")
+    val readOnlyVFile = readOnlyFile?.let { py.fixture.findFileInTempDir(it) ?: error("File $it is not found") }
     readOnlyVFile?.let { setWritable(it, false) }
     try {
-      var element = TargetElementUtil.findTargetElement(myFixture.editor, TargetElementUtil.getInstance().referenceSearchFlags)
-      if (element!!.containingFile is PyiFile) element = PyiUtil.getOriginalElement(element as PyElement)
-      val reference = TargetElementUtil.findReference(myFixture.editor)
-      assertTrue(element is PyFunction)
-      PyInlineFunctionProcessor(myFixture.project, myFixture.editor, element as PyFunction, reference, inlineThis, remove).run()
+      timeoutRunBlocking {
+        withContext(Dispatchers.EDT) {
+          var element = TargetElementUtil.findTargetElement(py.fixture.editor, TargetElementUtil.getInstance().referenceSearchFlags)
+          if (element!!.containingFile is PyiFile) element = PyiUtil.getOriginalElement(element as PyElement)
+          val reference = TargetElementUtil.findReference(py.fixture.editor)
+          assertTrue(element is PyFunction)
+          PyInlineFunctionProcessor(py.fixture.project, py.fixture.editor, element as PyFunction, reference, inlineThis, remove).run()
+        }
+      }
     }
     finally {
       readOnlyVFile?.let { setWritable(it, true) }
@@ -55,15 +81,19 @@ class PyInlineFunctionTest : PyTestCase() {
   }
 
   private fun doTestError(expectedError: String, isReferenceError: Boolean = false) {
-    myFixture.configureByFile("${getTestName(true)}.py")
-    val element = TargetElementUtil.findTargetElement(myFixture.editor, TargetElementUtil.getInstance().referenceSearchFlags)
+    py.fixture.configureByFile("${py.getTestName(true)}.py")
+    val element = timeoutRunBlocking { readAction { TargetElementUtil.findTargetElement(py.fixture.editor, TargetElementUtil.getInstance().referenceSearchFlags) } }
     try {
-      if (isReferenceError) {
-        val reference = TargetElementUtil.findReference(myFixture.editor)
-        PyInlineFunctionProcessor(myFixture.project, myFixture. editor, element as PyFunction, reference, myInlineThisOnly = true, removeDeclaration = false).run()
-      }
-      else {
-        PyInlineFunctionHandler.Helper.getInstance().inlineElement(myFixture.project, myFixture.editor, element)
+      timeoutRunBlocking {
+        withContext(Dispatchers.EDT) {
+          if (isReferenceError) {
+            val reference = TargetElementUtil.findReference(py.fixture.editor)
+            PyInlineFunctionProcessor(py.fixture.project, py.fixture. editor, element as PyFunction, reference, myInlineThisOnly = true, removeDeclaration = false).run()
+          }
+          else {
+            PyInlineFunctionHandler.Helper.getInstance().inlineElement(py.fixture.project, py.fixture.editor, element)
+          }
+        }
       }
       fail("Expected error: $expectedError, but got none")
     }
@@ -73,118 +103,186 @@ class PyInlineFunctionTest : PyTestCase() {
   }
 
   // PY-36803
-  fun testAlreadyImported() = doTest()
+  @Test
+  fun testAlreadyImported(): Unit = doTest()
 
   // PY-36803
-  fun testNameClashWithImport() = doTest()
+  @Test
+  fun testNameClashWithImport(): Unit = doTest()
 
-  fun testSimple() = doTest()
-  fun testNameClash() = doTest()
-  fun testLocalFunctionUse() = doTest()
-  fun testLocalClassUse() = doTest()
-  fun testCallAsDefaultValue() = doTest()
-  fun testArgumentExtraction() = doTest()
-  fun testMultipleReturns() = doTest()
-  fun testImporting() = doTest()
-  fun testImportAs() = doTest()
-  fun testMethodInsideClass() = doTest()
-  fun testMethodOutsideClass() = doTest()
-  fun testNoReturnsAsExpressionStatement() = doTest()
-  fun testNoReturnsAsCallExpression() = doTest()
-  fun testInlineAll() = doTest(inlineThis = false)
-  fun testRemoving() = doTest(inlineThis = false, remove = true)
-  fun testRemoveTypingOverrides() = doTest(inlineThis = false, remove = true)
-  fun testDefaultValues() = doTest()
-  fun testPositionalOnlyArgs() = doTest()
-  fun testKeywordOnlyArgs() = doTest()
-  fun testNestedCalls() = doTest(inlineThis = false, remove = true)
-  fun testCallFromStaticMethod() = doTest()
-  fun testCallFromClassMethod() = doTest()
-  fun testCallThroughClassName() = doTest()
-  fun testComplexQualifier() = doTest()
-  fun testRedundantQualifier() = doTest()
-  fun testFunctionWithLambda() = doTest()
-  fun testRefInDunderAll() = doTest(inlineThis = false, remove = true)
-  fun testRemovingDocstring() = doTest()
-  fun testRemovingTypeComment() = doTest()
-  fun testRemovingDocstringAndTypeComment() = doTest()
-  fun testRemovingDocstringOfEmptyFunction() = doTest()
-  fun testKeepingComments() = doTest()
-  fun testInvocationOnImport() = doTest(inlineThis = false, remove = true)
-  fun testImportedLocally() = doTest(inlineThis = false, remove = true)
-  fun testSelfUsageDetection() = doTest(inlineThis = false, remove = true)
-  fun testIgnoreSolePassStatement() = doTest()
-  fun testInlineDocstringOnlyFunction() = doTest()
-  fun testTurnDocstringOnlyFunctionIntoPass() = doTest()
+  @Test
+  fun testSimple(): Unit = doTest()
+  @Test
+  fun testNameClash(): Unit = doTest()
+  @Test
+  fun testLocalFunctionUse(): Unit = doTest()
+  @Test
+  fun testLocalClassUse(): Unit = doTest()
+  @Test
+  fun testCallAsDefaultValue(): Unit = doTest()
+  @Test
+  fun testArgumentExtraction(): Unit = doTest()
+  @Test
+  fun testMultipleReturns(): Unit = doTest()
+  @Test
+  fun testImporting(): Unit = doTest()
+  @Test
+  fun testImportAs(): Unit = doTest()
+  @Test
+  fun testMethodInsideClass(): Unit = doTest()
+  @Test
+  fun testMethodOutsideClass(): Unit = doTest()
+  @Test
+  fun testNoReturnsAsExpressionStatement(): Unit = doTest()
+  @Test
+  fun testNoReturnsAsCallExpression(): Unit = doTest()
+  @Test
+  fun testInlineAll(): Unit = doTest(inlineThis = false)
+  @Test
+  fun testRemoving(): Unit = doTest(inlineThis = false, remove = true)
+  @Test
+  fun testRemoveTypingOverrides(): Unit = doTest(inlineThis = false, remove = true)
+  @Test
+  fun testDefaultValues(): Unit = doTest()
+  @Test
+  fun testPositionalOnlyArgs(): Unit = doTest()
+  @Test
+  fun testKeywordOnlyArgs(): Unit = doTest()
+  @Test
+  fun testNestedCalls(): Unit = doTest(inlineThis = false, remove = true)
+  @Test
+  fun testCallFromStaticMethod(): Unit = doTest()
+  @Test
+  fun testCallFromClassMethod(): Unit = doTest()
+  @Test
+  fun testCallThroughClassName(): Unit = doTest()
+  @Test
+  fun testComplexQualifier(): Unit = doTest()
+  @Test
+  fun testRedundantQualifier(): Unit = doTest()
+  @Test
+  fun testFunctionWithLambda(): Unit = doTest()
+  @Test
+  fun testRefInDunderAll(): Unit = doTest(inlineThis = false, remove = true)
+  @Test
+  fun testRemovingDocstring(): Unit = doTest()
+  @Test
+  fun testRemovingTypeComment(): Unit = doTest()
+  @Test
+  fun testRemovingDocstringAndTypeComment(): Unit = doTest()
+  @Test
+  fun testRemovingDocstringOfEmptyFunction(): Unit = doTest()
+  @Test
+  fun testKeepingComments(): Unit = doTest()
+  @Test
+  fun testInvocationOnImport(): Unit = doTest(inlineThis = false, remove = true)
+  @Test
+  fun testImportedLocally(): Unit = doTest(inlineThis = false, remove = true)
+  @Test
+  fun testSelfUsageDetection(): Unit = doTest(inlineThis = false, remove = true)
+  @Test
+  fun testIgnoreSolePassStatement(): Unit = doTest()
+  @Test
+  fun testInlineDocstringOnlyFunction(): Unit = doTest()
+  @Test
+  fun testTurnDocstringOnlyFunctionIntoPass(): Unit = doTest()
+  @Test
   fun testOptimizeImportsAtDeclarationSite() {
     doTest(inlineThis = false, remove = true)
-    val testName = getTestName(true)
-    myFixture.checkResultByFile("src.py", "$testName/src.after.py",true)
+    val testName = py.getTestName(true)
+    py.fixture.checkResultByFile("src.py", "$testName/src.after.py",true)
   }
+  @Test
   fun testRemoveFunctionWithStub() {
     doTest(inlineThis = false, remove = true)
-    val testName = getTestName(true)
-    myFixture.checkResultByFile("main.pyi", "$testName/main.after.pyi",true)
+    val testName = py.getTestName(true)
+    py.fixture.checkResultByFile("main.pyi", "$testName/main.after.pyi",true)
   }
-  fun testGenerator() = doTestError("Cannot inline generators")
+  @Test
+  fun testGenerator(): Unit = doTestError("Cannot inline generators")
+  @Test
   fun testAsyncFunction()  {
-    runWithLanguageLevel(LanguageLevel.PYTHON37) {
+    py.runWithLanguageLevel(LanguageLevel.PYTHON37) {
       doTestError("Cannot inline async functions")
     }
   }
+  @Test
   fun testInvocationOnDeclaration() {
-    myFixture.configureByFile("${getTestName(true)}.py")
-    assertNull("Calling inline function on declaration should not return a reference, but did.",
-               PyInlineFunctionHandler.Helper.findReference(myFixture.editor)
+    py.fixture.configureByFile("${py.getTestName(true)}.py")
+    assertNull(timeoutRunBlocking { readAction { PyInlineFunctionHandler.Helper.findReference(py.fixture.editor) } },
+               "Calling inline function on declaration should not return a reference, but did."
     )
   }
-  fun testConstructor() = doTestError("Cannot inline constructor calls")
-  fun testBuiltin() = doTestError("Cannot inline builtin functions")
-  fun testSpecialMethod() = doTestError("Cannot inline special methods")
-  fun testDecorator() = doTestError("Cannot inline functions with decorators")
-  fun testRecursive() = doTestError("Cannot inline functions that reference themselves")
-  fun testStar() = doTestError("Cannot inline functions with * arguments")
-  fun testOverrides() = doTestError("Cannot inline methods that override other methods")
-  fun testOverridden() = doTestError("Cannot inline overridden methods")
-  fun testNested() = doTestError("Cannot inline functions with another function declaration")
-  fun testInterruptedFlow() = doTestError("Cannot inline functions that interrupt control flow")
+  @Test
+  fun testConstructor(): Unit = doTestError("Cannot inline constructor calls")
+  @Test
+  fun testBuiltin(): Unit = doTestError("Cannot inline builtin functions")
+  @Test
+  fun testSpecialMethod(): Unit = doTestError("Cannot inline special methods")
+  @Test
+  fun testDecorator(): Unit = doTestError("Cannot inline functions with decorators")
+  @Test
+  fun testRecursive(): Unit = doTestError("Cannot inline functions that reference themselves")
+  @Test
+  fun testStar(): Unit = doTestError("Cannot inline functions with * arguments")
+  @Test
+  fun testOverrides(): Unit = doTestError("Cannot inline methods that override other methods")
+  @Test
+  fun testOverridden(): Unit = doTestError("Cannot inline overridden methods")
+  @Test
+  fun testNested(): Unit = doTestError("Cannot inline functions with another function declaration")
+  @Test
+  fun testInterruptedFlow(): Unit = doTestError("Cannot inline functions that interrupt control flow")
+  @Test
   fun testFunctionFromBinaryStub() {
-    runWithAdditionalFileInSkeletonDir("sys.py", "def exit():\n  pass") {
+    py.runWithAdditionalFileInSkeletonDir("sys.py", "def exit():\n  pass") {
       doTestError("Cannot inline a function from the binary module")
     }
   }
-  fun testUsedAsDecorator() = doTestError("The function foo is used as a decorator and cannot be inlined. The function definition will not be removed", isReferenceError = true)
-  fun testUsedAsReference() = doTestError("The function foo is used as a reference and cannot be inlined. The function definition will not be removed", isReferenceError = true)
-  fun testUsesArgumentUnpacking() = doTestError("The function foo uses argument unpacking and cannot be inlined. The function definition will not be removed", isReferenceError = true)
-  fun testNestedIfElseIndentation() = doTest()
+  @Test
+  fun testUsedAsDecorator(): Unit = doTestError("The function foo is used as a decorator and cannot be inlined. The function definition will not be removed", isReferenceError = true)
+  @Test
+  fun testUsedAsReference(): Unit = doTestError("The function foo is used as a reference and cannot be inlined. The function definition will not be removed", isReferenceError = true)
+  @Test
+  fun testUsesArgumentUnpacking(): Unit = doTestError("The function foo uses argument unpacking and cannot be inlined. The function definition will not be removed", isReferenceError = true)
+  @Test
+  fun testNestedIfElseIndentation(): Unit = doTest()
 
   @TestFor(issues = ["PY-81983"])
-  fun testParameterReassigned() = doTest()
+  @Test
+  fun testParameterReassigned(): Unit = doTest()
 
   @TestFor(issues = ["PY-81983"])
-  fun testParameterReassignedInNestedScope() = doTest()
+  @Test
+  fun testParameterReassignedInNestedScope(): Unit = doTest()
 
   @TestFor(issues = ["PY-81983"])
-  fun testParameterReassignedNameClash() = doTest()
+  @Test
+  fun testParameterReassignedNameClash(): Unit = doTest()
 
   @TestFor(issues = ["PY-81983"])
-  fun testParameterAugmentedAssignment() = doTest()
+  @Test
+  fun testParameterAugmentedAssignment(): Unit = doTest()
 
   @TestFor(issues = ["PY-81983"])
-  fun testParameterDeleted() = doTest()
+  @Test
+  fun testParameterDeleted(): Unit = doTest()
 
   @TestFor(issues = ["PY-89262"])
-  fun testReadOnlyLibraryFunctionInlineThis() = doTest(readOnlyFile = "lib.py")
+  @Test
+  fun testReadOnlyLibraryFunctionInlineThis(): Unit = doTest(readOnlyFile = "lib.py")
 
   @TestFor(issues = ["PY-89262"])
-  fun testReadOnlyLibraryFunctionKeepDeclaration() = doTest(inlineThis = false, readOnlyFile = "lib.py")
+  @Test
+  fun testReadOnlyLibraryFunctionKeepDeclaration(): Unit = doTest(inlineThis = false, readOnlyFile = "lib.py")
 
   @TestFor(issues = ["PY-89262"])
+  @Test
   fun testReadOnlyLibraryFunctionRemoveDeclaration() {
-    val testName = getTestName(true)
-    assertThrows(RuntimeException::class.java, "lib.py is read-only") {
+    val testName = py.getTestName(true)
+    assertThatThrownBy({
       runInlineProcessor(testName, inlineThis = false, remove = true, readOnlyFile = "lib.py")
-    }
-    myFixture.checkResultByFile("$testName/main.py")
+    }).isInstanceOf(RuntimeException::class.java).hasMessageContaining("lib.py is read-only")
+    py.fixture.checkResultByFile("$testName/main.py")
   }
 }

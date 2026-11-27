@@ -15,94 +15,127 @@
  */
 package com.jetbrains.python;
 
-import com.jetbrains.python.allure.Layers;
-import com.jetbrains.python.allure.Subsystems;
-
 import com.intellij.lang.injection.InjectedLanguageManager;
+import com.intellij.openapi.application.ReadAction;
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiReference;
 import com.intellij.psi.util.PsiTreeUtil;
-import com.jetbrains.python.fixtures.PyResolveTestCase;
+import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import com.jetbrains.python.allure.Layers;
+import com.jetbrains.python.allure.Subsystems;
+import com.jetbrains.python.fixtures.PySingleFileResolveTestFixture;
 import com.jetbrains.python.psi.LanguageLevel;
 import com.jetbrains.python.psi.PyClass;
 import com.jetbrains.python.psi.PyReferenceOwner;
+import org.junit.jupiter.api.Test;
+
+import static com.jetbrains.python.fixtures.PyResolveTestFixture.findMarkerOffset;
+import static com.jetbrains.python.fixtures.PyResolveTestFixtures.pyResolveFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 /**
  * @author Mikhail Golubev
  */
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData")
 @Subsystems.CodeInsight
 @Layers.Functional
-public class PyInjectionResolveTest extends PyResolveTestCase {
-  @Override
-  protected PsiElement doResolve() {
-    myFixture.configureByFile("resolve/" + getTestName(false) + ".py");
+public class PyInjectionResolveTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PySingleFileResolveTestFixture> resolve = pyResolveFixture(moduleFixture, this::doResolve);
+
+  private PsiElement doResolve() {
+    CodeInsightTestFixture myFixture = resolve.get().getFixture();
+    myFixture.configureByFile("resolve/" + resolve.get().getTestName(false) + ".py");
     final PsiFile psiFile = myFixture.getFile();
     final int markerOffset = findMarkerOffset(psiFile);
     final InjectedLanguageManager manager = InjectedLanguageManager.getInstance(myFixture.getProject());
-    final PsiElement injectedElement = manager.findInjectedElementAt(psiFile, markerOffset);
-    assertNotNull("no injected element found at <ref> position", injectedElement);
-    PsiReference reference = null;
-    final PyReferenceOwner referenceOwner = PsiTreeUtil.getParentOfType(injectedElement, PyReferenceOwner.class);
-    if (referenceOwner != null) {
-      reference = referenceOwner.getReference();
-    }
-    assertNotNull("no reference found at <ref> position", reference);
-    return reference.resolve();
+    // The injected PSI and the resolve: both need a read action off the EDT.
+    return ReadAction.computeBlocking(() -> {
+      final PsiElement injectedElement = manager.findInjectedElementAt(psiFile, markerOffset);
+      assertNotNull(injectedElement, "no injected element found at <ref> position");
+      PsiReference reference = null;
+      final PyReferenceOwner referenceOwner = PsiTreeUtil.getParentOfType(injectedElement, PyReferenceOwner.class);
+      if (referenceOwner != null) {
+        reference = referenceOwner.getReference();
+      }
+      assertNotNull(reference, "no reference found at <ref> position");
+      return reference.resolve();
+    });
   }
 
+  @Test
   public void testTypeCommentReference() {
-    assertResolvesTo(PyClass.class, "MyClass");
+    resolve.get().assertResolvesTo(PyClass.class, "MyClass");
   }
 
   // PY-20863
+  @Test
   public void testQuotedTypeReferenceInsideClass() {
-    assertResolvesTo(LanguageLevel.PYTHON34, PyClass.class, "MyClass");
+    resolve.get().assertResolvesTo(LanguageLevel.PYTHON34, PyClass.class, "MyClass");
   }
   
   // PY-20863
+  @Test
   public void testQuotedTypeReferenceInsideFunction() {
-    assertResolvesTo(LanguageLevel.PYTHON34, PyClass.class, "MyClass");
+    resolve.get().assertResolvesTo(LanguageLevel.PYTHON34, PyClass.class, "MyClass");
   }
   
   // PY-20863
+  @Test
   public void testQuotedTypeReferenceTopLevel() {
-    assertResolvesTo(LanguageLevel.PYTHON34, PyClass.class, "MyClass");
+    resolve.get().assertResolvesTo(LanguageLevel.PYTHON34, PyClass.class, "MyClass");
   }
 
   // PY-20377
+  @Test
   public void testFunctionTypeCommentParamTypeReference() {
-    assertResolvesTo(PyClass.class, "MyClass");
+    resolve.get().assertResolvesTo(PyClass.class, "MyClass");
   }
 
   // PY-20377
+  @Test
   public void testFunctionTypeCommentReturnTypeReference() {
-    assertResolvesTo(PyClass.class, "MyClass");
+    resolve.get().assertResolvesTo(PyClass.class, "MyClass");
   }
 
   // PY-61858
+  @Test
   public void testNewStyleGenericClassBoundForwardReference() {
-    assertResolvesTo(PyClass.class, "MyClass");
+    resolve.get().assertResolvesTo(PyClass.class, "MyClass");
   }
 
   // PY-61858
+  @Test
   public void testNewStyleGenericFunctionBoundForwardReference() {
-    assertResolvesTo(PyClass.class, "MyClass");
+    resolve.get().assertResolvesTo(PyClass.class, "MyClass");
   }
 
   // PY-61858
+  @Test
   public void testNewStyleGenericTypeAliasForwardReference() {
-    assertResolvesTo(PyClass.class, "MyClass");
+    resolve.get().assertResolvesTo(PyClass.class, "MyClass");
   }
 
   // PY-59986
+  @Test
   public void testQuotedUnionTypeReferenceTopLevel() {
-    assertResolvesTo(PyClass.class, "int");
+    resolve.get().assertResolvesTo(PyClass.class, "int");
   }
 
   // PY-88670
+  @Test
   public void testQuotedTypeReferenceInTypeVar() {
-    assertResolvesTo(PyClass.class, "int");
+    resolve.get().assertResolvesTo(PyClass.class, "int");
   }
 
 }

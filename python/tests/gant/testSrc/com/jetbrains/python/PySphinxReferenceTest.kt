@@ -3,30 +3,55 @@ package com.jetbrains.python
 
 import com.intellij.idea.TestFor
 import com.intellij.lang.injection.InjectedLanguageManager
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.readAction
 import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiNamedElement
 import com.intellij.psi.PsiReference
 import com.intellij.psi.util.PsiTreeUtil
+import com.intellij.testFramework.TestDataPath
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
 import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
 import com.jetbrains.python.documentation.docstrings.SphinxReferences
-import com.jetbrains.python.fixtures.PyTestCase
+import com.jetbrains.python.fixtures.pyTestFixture
+import com.jetbrains.python.fixtures.pyTestModuleFixture
+import com.jetbrains.python.fixtures.pyTestProjectFixture
 import com.jetbrains.python.psi.PyClass
 import com.jetbrains.python.psi.PyFile
 import com.jetbrains.python.psi.PyFunction
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertInstanceOf
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
 private const val TQ = "\"\"\""
 
 /**
  * Tests for Sphinx Python-domain cross-references inside docstrings and line comments.
  */
+@TestApplication
+@TestDataPath($$"$PROJECT_ROOT/community/python/testData")
 @Subsystems.CodeInsight
 @Layers.Functional
 @TestFor(issues = ["PY-27635"])
-class PySphinxReferenceTest : PyTestCase() {
+class PySphinxReferenceTest {
+  companion object {
+    private val projectFixture = pyTestProjectFixture()
+    private val moduleFixture = projectFixture.pyTestModuleFixture()
+  }
 
-  fun testResolveClassRole() {
+  private val py by pyTestFixture(moduleFixture)
+
+  @Test
+  fun testResolveClassRole(): Unit = timeoutRunBlocking {
     configure(
       """
       class MyClass:
@@ -39,7 +64,8 @@ class PySphinxReferenceTest : PyTestCase() {
     assertResolvesTo("MyClass`", PyClass::class.java, "MyClass")
   }
 
-  fun testResolveFunctionRole() {
+  @Test
+  fun testResolveFunctionRole(): Unit = timeoutRunBlocking {
     configure(
       """
       def my_function():
@@ -52,7 +78,8 @@ class PySphinxReferenceTest : PyTestCase() {
     assertResolvesTo("my_function`", PyFunction::class.java, "my_function")
   }
 
-  fun testResolveQualifiedMethodRole() {
+  @Test
+  fun testResolveQualifiedMethodRole(): Unit = timeoutRunBlocking {
     configure(
       """
       class MyClass:
@@ -68,7 +95,8 @@ class PySphinxReferenceTest : PyTestCase() {
     assertResolvesTo("my_method`", PyFunction::class.java, "my_method")
   }
 
-  fun testResolveShortRole() {
+  @Test
+  fun testResolveShortRole(): Unit = timeoutRunBlocking {
     configure(
       """
       class MyClass:
@@ -81,7 +109,8 @@ class PySphinxReferenceTest : PyTestCase() {
     assertResolvesTo("MyClass`", PyClass::class.java, "MyClass")
   }
 
-  fun testResolveTildePrefixedRole() {
+  @Test
+  fun testResolveTildePrefixedRole(): Unit = timeoutRunBlocking {
     configure(
       """
       class MyClass:
@@ -95,7 +124,8 @@ class PySphinxReferenceTest : PyTestCase() {
     assertResolvesTo("my_method`", PyFunction::class.java, "my_method")
   }
 
-  fun testResolveExplicitTitleRole() {
+  @Test
+  fun testResolveExplicitTitleRole(): Unit = timeoutRunBlocking {
     configure(
       """
       class MyClass:
@@ -109,7 +139,8 @@ class PySphinxReferenceTest : PyTestCase() {
   }
 
   @TestFor(issues = ["PY-92432"])
-  fun testResolveInVariableDocstring() {
+  @Test
+  fun testResolveInVariableDocstring(): Unit = timeoutRunBlocking {
     configure(
       """
       class MyClass:
@@ -123,7 +154,8 @@ class PySphinxReferenceTest : PyTestCase() {
   }
 
   @TestFor(issues = ["PY-92432"])
-  fun testResolveInClassAttributeDocstring() {
+  @Test
+  fun testResolveInClassAttributeDocstring(): Unit = timeoutRunBlocking {
     configure(
       """
       class MyClass:
@@ -138,7 +170,8 @@ class PySphinxReferenceTest : PyTestCase() {
   }
 
   @TestFor(issues = ["PY-92432"])
-  fun testResolveInInstanceAttributeDocstring() {
+  @Test
+  fun testResolveInInstanceAttributeDocstring(): Unit = timeoutRunBlocking {
     configure(
       """
       class MyClass:
@@ -154,7 +187,8 @@ class PySphinxReferenceTest : PyTestCase() {
   }
 
   @TestFor(issues = ["PY-92432"])
-  fun testStringAfterLocalVariableHasNoReference() {
+  @Test
+  fun testStringAfterLocalVariableHasNoReference(): Unit = timeoutRunBlocking {
     configure(
       """
       class MyClass:
@@ -165,23 +199,25 @@ class PySphinxReferenceTest : PyTestCase() {
           $TQ:py:class:`MyClass`$TQ
       """
     )
-    val offset = myFixture.file.text.lastIndexOf("MyClass`")
-    assertNull(myFixture.file.findReferenceAt(offset))
+    val offset = py.fixture.file.text.lastIndexOf("MyClass`")
+    readAction { assertNull(py.fixture.file.findReferenceAt(offset)) }
   }
 
   @TestFor(issues = ["PY-92432"])
-  fun testParameterTagInVariableDocstringHasNoReference() {
+  @Test
+  fun testParameterTagInVariableDocstringHasNoReference(): Unit = timeoutRunBlocking {
     configure(
       """
       CALLBACK = print
       $TQ:param code: the exit code$TQ
       """
     )
-    val offset = myFixture.file.text.lastIndexOf("code:")
-    assertNull(myFixture.file.findReferenceAt(offset))
+    val offset = py.fixture.file.text.lastIndexOf("code:")
+    readAction { assertNull(py.fixture.file.findReferenceAt(offset)) }
   }
 
-  fun testSuppressedRoleHasNoReference() {
+  @Test
+  fun testSuppressedRoleHasNoReference(): Unit = timeoutRunBlocking {
     configure(
       """
       class MyClass:
@@ -191,11 +227,12 @@ class PySphinxReferenceTest : PyTestCase() {
           $TQ:py:class:`!MyClass`$TQ
       """
     )
-    val offset = myFixture.file.text.lastIndexOf("MyClass`")
-    assertNull(myFixture.file.findReferenceAt(offset))
+    val offset = py.fixture.file.text.lastIndexOf("MyClass`")
+    readAction { assertNull(py.fixture.file.findReferenceAt(offset)) }
   }
 
-  fun testFindUsagesIncludesDocstringRole() {
+  @Test
+  fun testFindUsagesIncludesDocstringRole(): Unit = timeoutRunBlocking {
     configure(
       """
       class MyClass:
@@ -205,12 +242,13 @@ class PySphinxReferenceTest : PyTestCase() {
           $TQ:py:class:`MyClass`$TQ
       """
     )
-    val cls = (myFixture.file as PyFile).findTopLevelClass("MyClass")!!
-    val usages = myFixture.findUsages(cls)
+    val cls = readAction { (py.fixture.file as PyFile).findTopLevelClass("MyClass")!! }
+    val usages = py.fixture.findUsages(cls)
     assertEquals(1, usages.size)
   }
 
-  fun testRenameClassUpdatesDocstringRole() {
+  @Test
+  fun testRenameClassUpdatesDocstringRole(): Unit = timeoutRunBlocking {
     configure(
       """
       class MyClass:
@@ -220,12 +258,13 @@ class PySphinxReferenceTest : PyTestCase() {
           $TQ:py:class:`MyClass`$TQ
       """
     )
-    val cls = (myFixture.file as PyFile).findTopLevelClass("MyClass")!!
-    myFixture.renameElement(cls, "Renamed")
-    assertTrue(myFixture.file.text, myFixture.file.text.contains(":py:class:`Renamed`"))
+    val cls = readAction { (py.fixture.file as PyFile).findTopLevelClass("MyClass")!! }
+    withContext(Dispatchers.EDT) { py.fixture.renameElement(cls, "Renamed") }
+    assertTrue(py.fixture.file.text.contains(":py:class:`Renamed`"), py.fixture.file.text)
   }
 
-  fun testRenameFromDocstringRole() {
+  @Test
+  fun testRenameFromDocstringRole(): Unit = timeoutRunBlocking {
     configure(
       """
       def my_function():
@@ -235,14 +274,15 @@ class PySphinxReferenceTest : PyTestCase() {
           $TQ:py:func:`my_function`$TQ
       """
     )
-    val offset = myFixture.file.text.lastIndexOf("my_function`")
-    val element = myFixture.file.findReferenceAt(offset)!!.resolve()!!
-    myFixture.renameElement(element, "renamed_function")
-    assertTrue(myFixture.file.text, myFixture.file.text.contains(":py:func:`renamed_function`"))
-    assertTrue(myFixture.file.text, myFixture.file.text.contains("def renamed_function():"))
+    val offset = py.fixture.file.text.lastIndexOf("my_function`")
+    val element = readAction { py.fixture.file.findReferenceAt(offset)!!.resolve()!! }
+    withContext(Dispatchers.EDT) { py.fixture.renameElement(element, "renamed_function") }
+    assertTrue(py.fixture.file.text.contains(":py:func:`renamed_function`"), py.fixture.file.text)
+    assertTrue(py.fixture.file.text.contains("def renamed_function():"), py.fixture.file.text)
   }
 
-  fun testResolveRoleInLineComment() {
+  @Test
+  fun testResolveRoleInLineComment(): Unit = timeoutRunBlocking {
     configure(
       """
       class MyClass:
@@ -255,7 +295,8 @@ class PySphinxReferenceTest : PyTestCase() {
     assertResolvesTo("MyClass`", PyClass::class.java, "MyClass")
   }
 
-  fun testRenameClassUpdatesLineComment() {
+  @Test
+  fun testRenameClassUpdatesLineComment(): Unit = timeoutRunBlocking {
     configure(
       """
       class MyClass:
@@ -265,13 +306,14 @@ class PySphinxReferenceTest : PyTestCase() {
       x = 1
       """
     )
-    val cls = (myFixture.file as PyFile).findTopLevelClass("MyClass")!!
-    myFixture.renameElement(cls, "Renamed")
-    assertTrue(myFixture.file.text, myFixture.file.text.contains("# see :py:class:`Renamed`"))
+    val cls = readAction { (py.fixture.file as PyFile).findTopLevelClass("MyClass")!! }
+    withContext(Dispatchers.EDT) { py.fixture.renameElement(cls, "Renamed") }
+    assertTrue(py.fixture.file.text.contains("# see :py:class:`Renamed`"), py.fixture.file.text)
   }
 
   @TestFor(issues = ["PY-62267"])
-  fun testCodeBlockArgumentIsNotAReference() {
+  @Test
+  fun testCodeBlockArgumentIsNotAReference(): Unit = timeoutRunBlocking {
     configure(
       """
       def f():
@@ -282,11 +324,12 @@ class PySphinxReferenceTest : PyTestCase() {
           $TQ
       """
     )
-    val offset = myFixture.file.text.lastIndexOf("python")
-    assertNull(myFixture.file.findReferenceAt(offset))
+    val offset = py.fixture.file.text.lastIndexOf("python")
+    readAction { assertNull(py.fixture.file.findReferenceAt(offset)) }
   }
 
-  fun testTagRangesCoverMarkersOnly() {
+  @Test
+  fun testTagRangesCoverMarkersOnly(): Unit = timeoutRunBlocking {
     configure(
       """
       def f():
@@ -296,14 +339,15 @@ class PySphinxReferenceTest : PyTestCase() {
           $TQ
       """
     )
-    val docstring = (myFixture.file as PyFile).findTopLevelFunction("f")!!.docStringExpression!!
+    val docstring = readAction { (py.fixture.file as PyFile).findTopLevelFunction("f")!!.docStringExpression!! }
     val text = docstring.text
-    val markers = SphinxReferences.findTagRanges(docstring).map { text.substring(it.startOffset, it.endOffset) }
-    assertSameElements(markers, ":py:class:", ":py:meth:", ".. py:function::")
+    val markers = readAction { SphinxReferences.findTagRanges(docstring).map { text.substring(it.startOffset, it.endOffset) } }
+    assertThat(markers).containsExactlyInAnyOrder(":py:class:", ":py:meth:", ".. py:function::")
   }
 
   @TestFor(issues = ["PY-62267"])
-  fun testRoleInAnInjectedCodeBlockIsNotAReference() {
+  @Test
+  fun testRoleInAnInjectedCodeBlockIsNotAReference(): Unit = timeoutRunBlocking {
     configure(
       """
       class MyClass:
@@ -317,13 +361,14 @@ class PySphinxReferenceTest : PyTestCase() {
           $TQ
       """
     )
-    val offset = myFixture.file.text.lastIndexOf("MyClass`")
-    assertNull(myFixture.file.findReferenceAt(offset))
+    val offset = py.fixture.file.text.lastIndexOf("MyClass`")
+    readAction { assertNull(py.fixture.file.findReferenceAt(offset)) }
     assertNull(findInjectedReferenceAt(offset))
   }
 
   @TestFor(issues = ["PY-62267"])
-  fun testRoleInADocstringOfAnInjectedCodeBlockIsNotAReference() {
+  @Test
+  fun testRoleInADocstringOfAnInjectedCodeBlockIsNotAReference(): Unit = timeoutRunBlocking {
     configure(
       """
       class MyClass:
@@ -338,12 +383,13 @@ class PySphinxReferenceTest : PyTestCase() {
           $TQ
       """
     )
-    val offset = myFixture.file.text.lastIndexOf("MyClass`")
-    assertNull(myFixture.file.findReferenceAt(offset))
+    val offset = py.fixture.file.text.lastIndexOf("MyClass`")
+    readAction { assertNull(py.fixture.file.findReferenceAt(offset)) }
     assertNull(findInjectedReferenceAt(offset))
   }
 
-  fun testResolveRoleInTheSecondPartOfAConcatenatedDocstring() {
+  @Test
+  fun testResolveRoleInTheSecondPartOfAConcatenatedDocstring(): Unit = timeoutRunBlocking {
     configure(
       """
       class MyClass:
@@ -356,19 +402,23 @@ class PySphinxReferenceTest : PyTestCase() {
     assertResolvesTo("MyClass`", PyClass::class.java, "MyClass")
   }
 
-  fun testNonPythonDomainRoleIsNotAReference() {
+  @Test
+  fun testNonPythonDomainRoleIsNotAReference(): Unit = timeoutRunBlocking {
     configure(
       """
       def f():
           $TQ:ref:`connection-guide` and :doc:`/topics/pooling`$TQ
       """
     )
-    assertNull(myFixture.file.findReferenceAt(myFixture.file.text.indexOf("connection-guide")))
-    assertNull(myFixture.file.findReferenceAt(myFixture.file.text.indexOf("topics")))
+    readAction {
+      assertNull(py.fixture.file.findReferenceAt(py.fixture.file.text.indexOf("connection-guide")))
+      assertNull(py.fixture.file.findReferenceAt(py.fixture.file.text.indexOf("topics")))
+    }
   }
 
   /** A module rename carries the file extension, which must not reach the qualified name. */
-  fun testRenameModuleUpdatesRoleWithoutTheFileExtension() {
+  @Test
+  fun testRenameModuleUpdatesRoleWithoutTheFileExtension(): Unit = timeoutRunBlocking {
     val module = addPyFile(
       "mod.py",
       """
@@ -384,11 +434,12 @@ class PySphinxReferenceTest : PyTestCase() {
           $TQ:py:class:`mod.Target`$TQ
       """
     )
-    myFixture.renameElement(module, "renamed.py")
-    assertTrue(myFixture.file.text, myFixture.file.text.contains(":py:class:`renamed.Target`"))
+    withContext(Dispatchers.EDT) { py.fixture.renameElement(module, "renamed.py") }
+    assertTrue(py.fixture.file.text.contains(":py:class:`renamed.Target`"), py.fixture.file.text)
   }
 
-  fun testBindToElementRewritesTheWholeTargetPath() {
+  @Test
+  fun testBindToElementRewritesTheWholeTargetPath(): Unit = timeoutRunBlocking {
     addPyFile("pkg/__init__.py", "")
     val module = addPyFile(
       "pkg/mod.py",
@@ -403,11 +454,12 @@ class PySphinxReferenceTest : PyTestCase() {
           $TQ:py:class:`Target`$TQ
       """
     )
-    bindReferenceAt("Target`", module.findTopLevelClass("Target")!!)
-    assertTrue(myFixture.file.text, myFixture.file.text.contains(":py:class:`pkg.mod.Target`"))
+    bindReferenceAt("Target`", readAction { module.findTopLevelClass("Target")!! })
+    assertTrue(py.fixture.file.text.contains(":py:class:`pkg.mod.Target`"), py.fixture.file.text)
   }
 
-  fun testBindToElementUsesTheCanonicalImportPath() {
+  @Test
+  fun testBindToElementUsesTheCanonicalImportPath(): Unit = timeoutRunBlocking {
     addPyFile(
       "pkg/__init__.py",
       """
@@ -427,11 +479,12 @@ class PySphinxReferenceTest : PyTestCase() {
           $TQ:py:class:`Target`$TQ
       """
     )
-    bindReferenceAt("Target`", module.findTopLevelClass("Target")!!)
-    assertTrue(myFixture.file.text, myFixture.file.text.contains(":py:class:`pkg.Target`"))
+    bindReferenceAt("Target`", readAction { module.findTopLevelClass("Target")!! })
+    assertTrue(py.fixture.file.text.contains(":py:class:`pkg.Target`"), py.fixture.file.text)
   }
 
-  fun testBindToElementKeepsTheMemberPathInsideTheCanonicalImportPath() {
+  @Test
+  fun testBindToElementKeepsTheMemberPathInsideTheCanonicalImportPath(): Unit = timeoutRunBlocking {
     addPyFile(
       "pkg/__init__.py",
       """
@@ -452,11 +505,12 @@ class PySphinxReferenceTest : PyTestCase() {
           $TQ:py:meth:`close`$TQ
       """
     )
-    bindReferenceAt("close`", module.findTopLevelClass("Target")!!.findMethodByName("close", false, null)!!)
-    assertTrue(myFixture.file.text, myFixture.file.text.contains(":py:meth:`pkg.Target.close`"))
+    bindReferenceAt("close`", readAction { module.findTopLevelClass("Target")!!.findMethodByName("close", false, null)!! })
+    assertTrue(py.fixture.file.text.contains(":py:meth:`pkg.Target.close`"), py.fixture.file.text)
   }
 
-  fun testBindToElementKeepsTheNestedClassPathInsideTheCanonicalImportPath() {
+  @Test
+  fun testBindToElementKeepsTheNestedClassPathInsideTheCanonicalImportPath(): Unit = timeoutRunBlocking {
     addPyFile(
       "pkg/__init__.py",
       """
@@ -478,13 +532,14 @@ class PySphinxReferenceTest : PyTestCase() {
           $TQ:py:meth:`close`$TQ
       """
     )
-    val inner = module.findTopLevelClass("Outer")!!.findNestedClass("Inner", false)!!
-    bindReferenceAt("close`", inner.findMethodByName("close", false, null)!!)
-    assertTrue(myFixture.file.text, myFixture.file.text.contains(":py:meth:`pkg.Outer.Inner.close`"))
+    val inner = readAction { module.findTopLevelClass("Outer")!!.findNestedClass("Inner", false)!! }
+    bindReferenceAt("close`", readAction { inner.findMethodByName("close", false, null)!! })
+    assertTrue(py.fixture.file.text.contains(":py:meth:`pkg.Outer.Inner.close`"), py.fixture.file.text)
   }
 
   /** A class that a function defines has no import path, so the markup stays as it is. */
-  fun testBindToElementKeepsTheTargetOfALocalClass() {
+  @Test
+  fun testBindToElementKeepsTheTargetOfALocalClass(): Unit = timeoutRunBlocking {
     val module = addPyFile(
       "pkg/_impl.py",
       """
@@ -500,40 +555,40 @@ class PySphinxReferenceTest : PyTestCase() {
           $TQ:py:class:`Local`$TQ
       """
     )
-    val local = PsiTreeUtil.findChildOfType(module.findTopLevelFunction("factory"), PyClass::class.java)!!
+    val local = readAction { PsiTreeUtil.findChildOfType(module.findTopLevelFunction("factory"), PyClass::class.java)!! }
     bindReferenceAt("Local`", local)
-    assertTrue(myFixture.file.text, myFixture.file.text.contains(":py:class:`Local`"))
+    assertTrue(py.fixture.file.text.contains(":py:class:`Local`"), py.fixture.file.text)
   }
 
   private fun configure(@org.intellij.lang.annotations.Language("Python") text: String) {
-    myFixture.configureByText("a.py", text.trimIndent())
+    py.fixture.configureByText("a.py", text.trimIndent())
   }
 
   private fun addPyFile(path: String, @org.intellij.lang.annotations.Language("Python") text: String): PyFile =
-    myFixture.addFileToProject(path, text.trimIndent()) as PyFile
+    py.fixture.addFileToProject(path, text.trimIndent()) as PyFile
 
   /** Binds the reference at the last occurrence of [needle] to [target] in a write command. */
-  private fun bindReferenceAt(needle: String, target: PsiElement) {
-    val reference = myFixture.file.findReferenceAt(myFixture.file.text.lastIndexOf(needle))!!
-    WriteCommandAction.runWriteCommandAction(myFixture.project) { reference.bindToElement(target) }
+  private suspend fun bindReferenceAt(needle: String, target: PsiElement) {
+    val reference = readAction { py.fixture.file.findReferenceAt(py.fixture.file.text.lastIndexOf(needle))!! }
+    WriteCommandAction.runWriteCommandAction(py.fixture.project) { reference.bindToElement(target) }
   }
 
   /** Returns the reference at a host [offset] inside an injected fragment. Fails when no fragment covers the offset. */
-  private fun findInjectedReferenceAt(offset: Int): PsiReference? {
-    val injectionManager = InjectedLanguageManager.getInstance(myFixture.project)
-    val leaf = injectionManager.findInjectedElementAt(myFixture.file, offset)
-    assertNotNull("No injected fragment at offset $offset", leaf)
+  private suspend fun findInjectedReferenceAt(offset: Int): PsiReference? = readAction {
+    val injectionManager = InjectedLanguageManager.getInstance(py.fixture.project)
+    val leaf = injectionManager.findInjectedElementAt(py.fixture.file, offset)
+    assertNotNull(leaf, "No injected fragment at offset $offset")
     val leafHostOffset = injectionManager.injectedToHost(leaf!!, leaf.textRange.startOffset)
-    return leaf.containingFile.findReferenceAt(leaf.textRange.startOffset + offset - leafHostOffset)
+    leaf.containingFile.findReferenceAt(leaf.textRange.startOffset + offset - leafHostOffset)
   }
 
-  private fun assertResolvesTo(needle: String, expectedClass: Class<out PsiElement>, expectedName: String) {
-    val offset = myFixture.file.text.lastIndexOf(needle)
-    assertTrue("Marker '$needle' not found", offset >= 0)
-    val reference = myFixture.file.findReferenceAt(offset)
-    assertNotNull("No reference at '$needle'", reference)
+  private suspend fun assertResolvesTo(needle: String, expectedClass: Class<out PsiElement>, expectedName: String): Unit = readAction {
+    val offset = py.fixture.file.text.lastIndexOf(needle)
+    assertTrue(offset >= 0, "Marker '$needle' not found")
+    val reference = py.fixture.file.findReferenceAt(offset)
+    assertNotNull(reference, "No reference at '$needle'")
     val resolved = reference!!.resolve()
-    assertInstanceOf(resolved, expectedClass)
+    assertInstanceOf(expectedClass, resolved)
     assertEquals(expectedName, (resolved as PsiNamedElement).name)
   }
 }

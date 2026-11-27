@@ -16,24 +16,43 @@
 package com.jetbrains.python.inspections;
 
 import com.intellij.idea.TestFor;
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.jetbrains.python.allure.Layers;
 import com.jetbrains.python.allure.Subsystems;
-
-import com.jetbrains.python.fixtures.PyInspectionTestCase;
+import com.jetbrains.python.fixtures.PyInspectionTestFixture;
 import com.jetbrains.python.psi.LanguageLevel;
-import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
+import static com.jetbrains.python.fixtures.PyInspectionTestFixtures.pyInspectionFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
+
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/inspections/PyUnreachableCodeInspection")
 @Subsystems.Inspections
 @Layers.Functional
-public class PyUnreachableCodeInspectionTest extends PyInspectionTestCase {
+public class PyUnreachableCodeInspectionTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyInspectionTestFixture> inspection =
+    pyInspectionFixture(moduleFixture, PyUnreachableCodeInspection.class, List.of(), false);
+
   // All previous unreachable tests, feel free to split them
+  @Test
   public void testUnreachable() {
-    runWithLanguageLevel(LanguageLevel.PYTHON26, () -> doTest());
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON26, () -> inspection.get().doTest());
   }
   
   // PY-83237
+  @Test
   public void testIrrefutablePatternWithGuardCondition() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 def foo(x):
     match x:
         case _ if x.isdigit():
@@ -45,11 +64,12 @@ def foo(x):
   }
 
   // PY-81676
+  @Test
   public void testUnreachableBranchesAreStillConnected() {
     // This test ensures that the unreachable branch still
     // has some edges to and from the main CFG, which allows us
     // to make an exception for assert_never or assert False
-    doTestByText("""
+    inspection.get().doTestByText("""
 from typing import assert_never
 
 if False:
@@ -76,8 +96,9 @@ def f(obj: int) -> None:
   }
 
   // PY-82712
+  @Test
   public void testIfInsideTryExcept() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 try:
     if a==1:
         print(0)
@@ -90,8 +111,9 @@ print("Reachable")
   }
 
   // PY-81608
+  @Test
   public void testWhileInsideTryExcept() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 try:
     x = True
     while x and not condition():
@@ -104,8 +126,9 @@ print('Reachable')
   }
 
   // PY-81482
+  @Test
   public void testTryAssertFinally() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 try:
     assert True
 finally:
@@ -115,8 +138,9 @@ print('Reachable')
   }
 
   // PY-83344
+  @Test
   public void testUnreachableWithLangLevel() {
-    runWithLanguageLevel(LanguageLevel.PYTHON310, () -> doTestByText(
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON310, () -> inspection.get().doTestByText(
       """
         import sys
 
@@ -133,8 +157,9 @@ print('Reachable')
   }
 
   // PY-81947
+  @Test
   public void testAnyOrNoneAfterIsNotNoneCast(){
-    doTestByText("""
+    inspection.get().doTestByText("""
 def func(x: Any | None = None):
     if x is not None:
         print("foo")
@@ -142,8 +167,9 @@ def func(x: Any | None = None):
   }
   
   // PY-82707
+  @Test
   public void testClassInheritingFromAny() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 from typing import Any
 
 class A(Any): ...
@@ -161,8 +187,9 @@ match a:
   }
 
   // PY-81729
+  @Test
   public void testTypeVarOrNoneAfterIsNotNoneCast(){
-    doTestByText("""
+    inspection.get().doTestByText("""
 def func[T](x: T | None = None) -> T | None:
     if x is not None:
         print("foo")
@@ -171,8 +198,9 @@ def func[T](x: T | None = None) -> T | None:
   }
 
   // PY-81674
+  @Test
   public void testFinallyEarlyExit() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 def f():
     try:
         print("Hello, world!")
@@ -185,8 +213,9 @@ def f():
   }
   
   // PY-81676
+  @Test
   public void testTerminatingInBranch() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 from enum import Enum
 from typing import assert_never
 
@@ -216,8 +245,9 @@ def f2(foo: Foo) -> None:
   }
   
   // PY-81674
+  @Test
   public void testConsecutiveTerminating() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 def f1():
     exit()
     <warning descr="This code is unreachable">raise Exception()</warning>
@@ -239,8 +269,9 @@ def f3():
   }
 
   // PY-81674
+  @Test
   public void testNoNestedWarnings() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 from enum import Enum
 
 class Foo(Enum):
@@ -260,8 +291,9 @@ print(exit())
   }
 
   // PY-81593
+  @Test
   public void testReachabilityLogicalOperatorChaining() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 def react(char1: str, char2: str) -> bool:
     return char1 != char2 and char1.lower() == char2.lower()
     #                         ^^^^^ Reachable
@@ -269,8 +301,9 @@ def react(char1: str, char2: str) -> bool:
   }
 
   // PY-81593
+  @Test
   public void testReachabilityInLoopWithImplicitTypeNarrowing() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 class Dot:
     def __init__(self):
         self.closest: int | None = None
@@ -286,8 +319,9 @@ def largest_area(dots: list[Dot]) -> int:
   }
   
   // PY-79986
+  @Test
   public void testForInsideFinally() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 def bar():
     try:
         return
@@ -299,8 +333,9 @@ def bar():
 
   // TODO: Test pattern matching more when we have Never type
   // PY-79770
+  @Test
   public void testBasicPatternMatching() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 def foo(param: int) -> int:
     match param:
         case _:
@@ -309,8 +344,9 @@ def foo(param: int) -> int:
   }
   
   // PY-80471
+  @Test
   public void testIfTrueForLoop() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 if True:
     for i in []:
         pass
@@ -320,8 +356,9 @@ else:
   }
 
   // PY-80471
+  @Test
   public void testIfTrueWhileLoop() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 if True:
     while expr:
         break
@@ -331,8 +368,9 @@ else:
   }
 
   // PY-51564
+  @Test
   public void testWithNotContext() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 class NotContext:
     pass
 
@@ -344,8 +382,9 @@ def no_context():
   }
 
   // PY-51564
+  @Test
   public void testWithContextlibUnittest() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 import contextlib
 from contextlib import suppress
 from unittest import TestCase
@@ -364,8 +403,9 @@ class A(TestCase):
   }
 
   // PY-51564
+  @Test
   public void testWith() {
-    doTestByText(
+    inspection.get().doTestByText(
       """
 from typing import Literal
 
@@ -439,8 +479,9 @@ def nosup2Assert(b):
   }
 
   // PY-51564
+  @Test
   public void testMiltipleWith() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 import contextlib
 
 @contextlib.contextmanager
@@ -470,8 +511,9 @@ def f3(p):
   }
 
   // PY-51564
+  @Test
   public void testAsyncWith() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 class AsyncSuppress:
     async def __aenter__(self): ...
     async def __aexit__(self, exc_type, exc_value, traceback) -> bool: ...
@@ -508,12 +550,14 @@ async def nosupAssertFalse(b):
   }
 
   // PY-25974
+  @Test
   public void testExprOrSysExitAssignedToVar() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testWhileTrue() {
-    doTestByText(
+    inspection.get().doTestByText(
       """
         while True:
             pass
@@ -523,13 +567,15 @@ async def nosupAssertFalse(b):
   }
 
   // PY-22184
+  @Test
   public void testWhileTrueTryBreakFinally() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-24750
+  @Test
   public void testIfFalse() {
-    doTestByText(
+    inspection.get().doTestByText(
       """
         if False:
             <warning descr="This code is unreachable">a = 1
@@ -553,8 +599,9 @@ async def nosupAssertFalse(b):
   }
 
   // PY-24750
+  @Test
   public void testIfTrue() {
-    doTestByText(
+    inspection.get().doTestByText(
       """
         if True:
             pass
@@ -578,8 +625,9 @@ async def nosupAssertFalse(b):
   }
 
   // PY-24750
+  @Test
   public void testIfElifTrue() {
-    doTestByText(
+    inspection.get().doTestByText(
       """
         if c:
             pass
@@ -598,8 +646,9 @@ async def nosupAssertFalse(b):
   }
 
   // PY-24750
+  @Test
   public void testIfElifFalse() {
-    doTestByText(
+    inspection.get().doTestByText(
       """
         if c:
             pass
@@ -618,8 +667,9 @@ async def nosupAssertFalse(b):
   }
 
   // PY-28972
+  @Test
   public void testWhileTrueElse() {
-    doTestByText(
+    inspection.get().doTestByText(
       """
         while True:
             pass
@@ -629,8 +679,9 @@ async def nosupAssertFalse(b):
   }
 
   // PY-29435
+  @Test
   public void testNoInspectionIfDunderDebug() {
-    doTestByText(
+    inspection.get().doTestByText(
       """
         if __debug__:
             print('why not?')
@@ -640,8 +691,9 @@ async def nosupAssertFalse(b):
   }
 
   // PY-29767
+  @Test
   public void testContinueInPositiveIterationWithExitPoint() {
-    doTestByText(
+    inspection.get().doTestByText(
       """
         import sys
 
@@ -654,8 +706,9 @@ async def nosupAssertFalse(b):
   }
 
   // PY-83625
+  @Test
   public void testNoUnreachableAfterIsBetweenLiteralUnionVariables() {
-    doTestByText(
+    inspection.get().doTestByText(
       """
         from typing import Literal
 
@@ -670,68 +723,81 @@ async def nosupAssertFalse(b):
   }
 
   // PY-48760
+  @Test
   public void testContinueInCaseClause() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-48760
+  @Test
   public void testBreakInCaseClause() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-48760
+  @Test
   public void testReturnInCaseClause() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-48760
+  @Test
   public void testUnreachablePatternAfterIrrefutableCaseClause() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-48760
+  @Test
   public void testUnreachablePatternAfterIrrefutableOrPatternAlternative() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-7758
+  @Test
   public void testUnreachableCodeReportedAfterBuiltinExit() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-23859
+  @Test
   public void testUnreachableCodeReportedAfterSelfFail() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-24273
+  @Test
   public void testUnreachableCodeReportedAfterNoReturnFunction() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testUnreachableCodeReportedAfterNoReturnWithQuotesFunction() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-24273
+  @Test
   public void testUnreachableCodeReportedAfterImportedNoReturnFunction() {
-    doMultiFileTest();
+    inspection.get().doMultiFileTest();
   }
 
+  @Test
   public void testUnreachableCodeReportedNoReturnInClassMember() {
-    doMultiFileTest();
+    inspection.get().doMultiFileTest();
   }
 
   // PY-53703
+  @Test
   public void testUnreachableCodeReportedAfterNever() {
-    runWithLanguageLevel(LanguageLevel.getLatest(), () -> {
-      doTest();
+    inspection.get().runWithLanguageLevel(LanguageLevel.getLatest(), () -> {
+      inspection.get().doTest();
     });
   }
 
   @TestFor(issues = "PY-72253")
+  @Test
   public void testUnreachableCodeReportedAfterUnannotatedAlwaysRaisingFunction() {
-    doTestByText(
+    inspection.get().doTestByText(
       """
         import sys
 
@@ -761,8 +827,9 @@ async def nosupAssertFalse(b):
   }
 
   @TestFor(issues = "PY-72253")
+  @Test
   public void testNoUnreachableCodeAfterUnannotatedFunctionThatCanReturn() {
-    doTestByText(
+    inspection.get().doTestByText(
       """
         def raise_conditionally(x):
             if x:
@@ -785,8 +852,9 @@ async def nosupAssertFalse(b):
   }
 
   @TestFor(issues = "PY-72253")
+  @Test
   public void testNoUnreachableCodeAfterCallThatDoesNotRunRaisingBody() {
-    doTestByText(
+    inspection.get().doTestByText(
       """
         import abc
 
@@ -828,8 +896,9 @@ async def nosupAssertFalse(b):
 
   // Only the body of a direct callee is inspected, so recursion between functions does not make the analysis loop.
   @TestFor(issues = "PY-72253")
+  @Test
   public void testNoUnreachableCodeAfterIndirectlyRaisingFunction() {
-    doTestByText(
+    inspection.get().doTestByText(
       """
         def raise_error():
             raise ValueError()
@@ -851,8 +920,9 @@ async def nosupAssertFalse(b):
   }
 
   // PY-50642
+  @Test
   public void testTypeChecking() {
-    doTestByText(
+    inspection.get().doTestByText(
       """
         from typing import TYPE_CHECKING
         
@@ -874,8 +944,9 @@ async def nosupAssertFalse(b):
    * {@link #testShortCircuitedConditionIsReportedUnreachable()}, which is the half that discriminates.
    */
   @TestFor(issues="PY-85200")
+  @Test
   public void testTypeCheckingCompoundCondition() {
-    doTestByText(
+    inspection.get().doTestByText(
       """
         from typing import TYPE_CHECKING
 
@@ -899,8 +970,9 @@ async def nosupAssertFalse(b):
    * covers the evaluator; this covers the inspection consuming its result.
    */
   @TestFor(issues="PY-85200")
+  @Test
   public void testShortCircuitedConditionIsReportedUnreachable() {
-    doTestByText(
+    inspection.get().doTestByText(
       """
         def use_extensions() -> bool: ...
 
@@ -915,8 +987,9 @@ async def nosupAssertFalse(b):
   }
 
   @TestFor(issues = "PY-93846")
+  @Test
   public void testFloorDivisionByZeroInCondition() {
-    doTestByText(
+    inspection.get().doTestByText(
       """
         if 1 // 0:
             print("maybe")
@@ -925,8 +998,9 @@ async def nosupAssertFalse(b):
   }
 
   @TestFor(issues = "PY-93846")
+  @Test
   public void testFloorDivisionOfNegativeNumberInCondition() {
-    doTestByText(
+    inspection.get().doTestByText(
       """
         if -7 // 2 == -4:
             print("always")
@@ -936,8 +1010,9 @@ async def nosupAssertFalse(b):
   }
 
   @TestFor(issues = "PY-93848")
+  @Test
   public void testStrMethodInCondition() {
-    doTestByText(
+    inspection.get().doTestByText(
       """
         if "abc".upper() == "ABC":
             print("always")
@@ -947,8 +1022,9 @@ async def nosupAssertFalse(b):
   }
 
   @TestFor(issues = "PY-93848")
+  @Test
   public void testChainedComparisonInCondition() {
-    doTestByText(
+    inspection.get().doTestByText(
       """
         if 3 > 2 > 1:
             print("always")
@@ -958,8 +1034,9 @@ async def nosupAssertFalse(b):
   }
 
   @TestFor(issues = "PY-93846")
+  @Test
   public void testInterpolatedFStringInCondition() {
-    doTestByText(
+    inspection.get().doTestByText(
       """
         def f(x: str):
             if f"{x}":
@@ -970,8 +1047,9 @@ async def nosupAssertFalse(b):
   }
 
   // PY-90011
+  @Test
   public void testIsInstanceIntWithIntEnumAnnotatedClassObject() {
-    doTestByText(
+    inspection.get().doTestByText(
       """
         from enum import IntEnum, Enum
 
@@ -992,8 +1070,9 @@ async def nosupAssertFalse(b):
   }
 
   // PY-83726
+  @Test
   public void testInspectionSuppressInElseBlock() {
-    doTestByText("""
+    inspection.get().doTestByText("""
       import typing as _tp
 
       def foo(v: _tp.Literal["foo", "bar"]):
@@ -1008,8 +1087,9 @@ async def nosupAssertFalse(b):
   }
 
   // PY-83726
+  @Test
   public void testInspectionSuppressInMatchCaseBlock() {
-    doTestByText("""
+    inspection.get().doTestByText("""
       def foo(error: ArithmeticError):
           match error:
               case OverflowError():
@@ -1023,16 +1103,5 @@ async def nosupAssertFalse(b):
                   err: str = f"Expected ArithmeticError, got {type(error).__name__}: {error}"
                   raise TypeError(err)
                    """);
-  }
-
-  @NotNull
-  @Override
-  protected Class<? extends PyInspection> getInspectionClass() {
-    return PyUnreachableCodeInspection.class;
-  }
-
-  @Override
-  protected boolean isLowerCaseTestFile() {
-    return false;
   }
 }

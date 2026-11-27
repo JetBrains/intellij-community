@@ -1,42 +1,62 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.refactoring.suggested
 
+import com.intellij.idea.TestFor
 import com.intellij.openapi.actionSystem.IdeActions
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.runWriteAction
 import com.intellij.openapi.command.CommandProcessor
 import com.intellij.openapi.command.executeCommand
-import com.intellij.idea.TestFor
 import com.intellij.openapi.util.TextRange
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.refactoring.RefactoringBundle
 import com.intellij.refactoring.suggested.SuggestedRefactoringChangeListener
 import com.intellij.refactoring.suggested.SuggestedRefactoringExecution
 import com.intellij.refactoring.suggested._suggestedChangeSignatureNewParameterValuesForTests
+import com.intellij.testFramework.TestDataPath
+import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.fixtures.impl.CodeInsightTestFixtureImpl
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.utils.coroutines.waitCoroutinesBlocking
 import com.jetbrains.python.PythonFileType
 import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
-import com.jetbrains.python.fixtures.PyTestCase
+import com.jetbrains.python.fixtures.pyTestFixture
+import com.jetbrains.python.fixtures.pyTestModuleFixture
+import com.jetbrains.python.fixtures.pyTestProjectFixture
 import com.jetbrains.python.psi.LanguageLevel
 import com.jetbrains.python.psi.PyElementGenerator
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
+@TestApplication
+@TestDataPath($$"$PROJECT_ROOT/community/python/testData")
 @Subsystems.Refactoring
 @Layers.Functional
-class PySuggestedRefactoringTest : PyTestCase() {
+class PySuggestedRefactoringTest {
+  companion object {
+    private val projectFixture = pyTestProjectFixture()
+    private val moduleFixture = projectFixture.pyTestModuleFixture()
+  }
 
-  override fun setUp() {
-    super.setUp()
+  private val py by pyTestFixture(moduleFixture)
+
+  @BeforeEach
+  fun setUp() {
     _suggestedChangeSignatureNewParameterValuesForTests = {
       SuggestedRefactoringExecution.NewParameterValue.Expression(
-        PyElementGenerator.getInstance(myFixture.project).createExpressionFromText(LanguageLevel.getLatest(), "$it")
+        PyElementGenerator.getInstance(py.fixture.project).createExpressionFromText(LanguageLevel.getLatest(), "$it")
       )
     }
   }
 
   // PY-42285
+  @Test
   fun testImportedClassRename() {
-    (myFixture as? CodeInsightTestFixtureImpl)?.canChangeDocumentDuringHighlighting(true)
+    (py.fixture as? CodeInsightTestFixtureImpl)?.canChangeDocumentDuringHighlighting(true)
     doRenameImportedTest(
       """
         class A<caret>C:
@@ -53,6 +73,7 @@ class PySuggestedRefactoringTest : PyTestCase() {
   }
 
   // PY-42285
+  @Test
   fun testImportedFunctionRename() {
     doRenameImportedTest(
       """
@@ -71,6 +92,7 @@ class PySuggestedRefactoringTest : PyTestCase() {
   }
 
   // PY-42285
+  @Test
   fun testMethodRename() {
     doRenameTest(
       """
@@ -97,6 +119,7 @@ class PySuggestedRefactoringTest : PyTestCase() {
   }
 
   // PY-49466
+  @Test
   fun testMethodRenameToStartingWithKeywordName() {
     doNoIntentionTest(
       """
@@ -110,6 +133,7 @@ class PySuggestedRefactoringTest : PyTestCase() {
   }
 
   // PY-42285
+  @Test
   fun testImportedVariableRename() {
     doRenameImportedTest(
       """
@@ -125,6 +149,7 @@ class PySuggestedRefactoringTest : PyTestCase() {
   }
 
   // PY-42285
+  @Test
   fun testInstanceVariableRename() {
     doRenameTest(
       """
@@ -150,6 +175,7 @@ class PySuggestedRefactoringTest : PyTestCase() {
   }
 
   // PY-42285
+  @Test
   fun testClassVariableRename() {
     doRenameTest(
       """
@@ -171,6 +197,7 @@ class PySuggestedRefactoringTest : PyTestCase() {
   }
 
   // PY-42285
+  @Test
   fun testParameterRename() {
     doRenameTest(
       """
@@ -189,6 +216,7 @@ class PySuggestedRefactoringTest : PyTestCase() {
   }
 
   // PY-42285
+  @Test
   fun testPropertySetterParameterRename() {
     doRenameTest(
       """
@@ -236,6 +264,7 @@ class PySuggestedRefactoringTest : PyTestCase() {
   }
 
   // PY-42285
+  @Test
   fun testPropertySetterParameterRetype() {
     // rename has no ability to track disappeared parameter
 
@@ -267,6 +296,7 @@ class PySuggestedRefactoringTest : PyTestCase() {
   }
 
   // PY-42285
+  @Test
   fun testReorderParametersWithDefaultValues() {
     doChangeSignatureTest(
       """
@@ -289,6 +319,7 @@ class PySuggestedRefactoringTest : PyTestCase() {
   }
 
   // PY-42285
+  @Test
   fun testAddPositionalOnlyMarkerAtTheEnd() {
     doChangeSignatureTest(
       """
@@ -312,6 +343,7 @@ class PySuggestedRefactoringTest : PyTestCase() {
   }
 
   // PY-42285
+  @Test
   fun testAddPositionalOnlyParameterWithDefaultValueAtTheBeginning() {
     _suggestedChangeSignatureNewParameterValuesForTests = { SuggestedRefactoringExecution.NewParameterValue.None }
 
@@ -336,6 +368,7 @@ class PySuggestedRefactoringTest : PyTestCase() {
   }
 
   // PY-42285
+  @Test
   fun testAddKeywordOnlyMarkerInTheMiddle() {
     doChangeSignatureTest(
       """
@@ -360,6 +393,7 @@ class PySuggestedRefactoringTest : PyTestCase() {
   }
 
   // PY-42285
+  @Test
   fun testRemoveDefaultValueNothingSpecifiedInstead() {
     _suggestedChangeSignatureNewParameterValuesForTests = { SuggestedRefactoringExecution.NewParameterValue.None }
 
@@ -382,6 +416,7 @@ class PySuggestedRefactoringTest : PyTestCase() {
   }
 
   // PY-42285
+  @Test
   fun testRemoveDefaultValue() {
     doChangeSignatureTest(
       """
@@ -402,6 +437,7 @@ class PySuggestedRefactoringTest : PyTestCase() {
   }
 
   // PY-42285
+  @Test
   fun testAddParameterBeforeKeywordContainer() {
     doChangeSignatureTest(
       """
@@ -426,6 +462,7 @@ class PySuggestedRefactoringTest : PyTestCase() {
   }
 
   // PY-42285
+  @Test
   fun testDontMergeWithParameterAfter1() {
     doChangeSignatureTest(
       """
@@ -447,6 +484,7 @@ class PySuggestedRefactoringTest : PyTestCase() {
   }
 
   // PY-42285
+  @Test
   fun testDontMergeWithParameterAfter2() {
     doChangeSignatureTest(
       """
@@ -468,6 +506,7 @@ class PySuggestedRefactoringTest : PyTestCase() {
   }
 
   // PY-42285
+  @Test
   fun testSpecifyAnotherDefaultValueInBalloon() {
     doChangeSignatureTest(
       """
@@ -488,6 +527,7 @@ class PySuggestedRefactoringTest : PyTestCase() {
   }
 
   // PY-42285
+  @Test
   fun testDontSpecifyDefaultValueInBalloon() {
     _suggestedChangeSignatureNewParameterValuesForTests = { SuggestedRefactoringExecution.NewParameterValue.None }
 
@@ -510,6 +550,7 @@ class PySuggestedRefactoringTest : PyTestCase() {
   }
 
   // PY-42285
+  @Test
   fun testPuttingOptionalBetweenOptionalAndSlash() {
     doChangeSignatureTest(
       """
@@ -527,7 +568,7 @@ class PySuggestedRefactoringTest : PyTestCase() {
     ) {
       performAction(IdeActions.ACTION_EDITOR_BACKSPACE)
       type("1")
-      myFixture.editor.caretModel.moveCaretRelatively(7, 0, false, false, false)
+      py.fixture.editor.caretModel.moveCaretRelatively(7, 0, false, false, false)
       type("p2=")
       type("N")
       type("o")
@@ -539,6 +580,7 @@ class PySuggestedRefactoringTest : PyTestCase() {
   }
 
   // PY-42285
+  @Test
   fun testPuttingNamedBetweenNamed() {
     doChangeSignatureTest(
       """
@@ -556,7 +598,7 @@ class PySuggestedRefactoringTest : PyTestCase() {
     ) {
       performAction(IdeActions.ACTION_EDITOR_BACKSPACE)
       type("1")
-      myFixture.editor.caretModel.moveCaretRelatively(2, 0, false, false, false)
+      py.fixture.editor.caretModel.moveCaretRelatively(2, 0, false, false, false)
       type("p")
       type("2")
       type(",")
@@ -565,6 +607,7 @@ class PySuggestedRefactoringTest : PyTestCase() {
   }
 
   // PY-42285
+  @Test
   fun testPuttingOptionalBetweenNamedAndOptional() {
     doChangeSignatureTest(
       """
@@ -582,7 +625,7 @@ class PySuggestedRefactoringTest : PyTestCase() {
     ) {
       performAction(IdeActions.ACTION_EDITOR_BACKSPACE)
       type("1")
-      myFixture.editor.caretModel.moveCaretRelatively(2, 0, false, false, false)
+      py.fixture.editor.caretModel.moveCaretRelatively(2, 0, false, false, false)
       type("p2=")
       type("N")
       type("o")
@@ -594,6 +637,7 @@ class PySuggestedRefactoringTest : PyTestCase() {
   }
 
   // PY-42285
+  @Test
   fun testRenamingParameterOnSeparateLine() {
     doChangeSignatureTest(
       """
@@ -619,6 +663,7 @@ class PySuggestedRefactoringTest : PyTestCase() {
   }
 
   // PY-42285
+  @Test
   fun testNoIntentionOnMakingFunctionAsync() {
     doNoIntentionTest(
       """
@@ -631,6 +676,7 @@ class PySuggestedRefactoringTest : PyTestCase() {
   }
 
   // PY-42285
+  @Test
   fun testNoIntentionOnMakingFunctionSync() {
     doNoIntentionTest(
       """
@@ -643,6 +689,7 @@ class PySuggestedRefactoringTest : PyTestCase() {
   }
 
   // PY-42285
+  @Test
   fun testRetypedFunctionName() {
     doChangeSignatureTest(
       """
@@ -664,6 +711,7 @@ class PySuggestedRefactoringTest : PyTestCase() {
   }
 
   // PY-42285
+  @Test
   fun testClassMethodSignature() {
     doChangeSignatureTest(
       """
@@ -690,6 +738,7 @@ class PySuggestedRefactoringTest : PyTestCase() {
   }
 
   // PY-42285
+  @Test
   fun testRetypedParameter1() {
     doChangeSignatureTest(
       """
@@ -709,6 +758,7 @@ class PySuggestedRefactoringTest : PyTestCase() {
   }
 
   // PY-42285
+  @Test
   fun testRetypedParameter2() {
     doChangeSignatureTest(
       """
@@ -728,6 +778,7 @@ class PySuggestedRefactoringTest : PyTestCase() {
   }
 
   // PY-42285
+  @Test
   fun testRetypedParameter3() {
     doChangeSignatureTest(
       """
@@ -747,6 +798,7 @@ class PySuggestedRefactoringTest : PyTestCase() {
   }
 
   // PY-42285
+  @Test
   fun testRenameToUnsupportedIdentifier() {
     doNoIntentionTest(
       """
@@ -763,6 +815,7 @@ class PySuggestedRefactoringTest : PyTestCase() {
   }
 
   // PY-42285
+  @Test
   fun testInvalidElementAccessOnNewParameter() {
     doChangeSignatureTest(
       """
@@ -793,7 +846,7 @@ class PySuggestedRefactoringTest : PyTestCase() {
         greeting(0, 12345432123, 1234, name_family="DIZEL")
       """.trimIndent()
     ) {
-      myFixture.performEditorAction(IdeActions.ACTION_EDITOR_START_NEW_LINE)
+      py.fixture.performEditorAction(IdeActions.ACTION_EDITOR_START_NEW_LINE)
       type("m")
       type("i")
       type("n")
@@ -809,11 +862,12 @@ class PySuggestedRefactoringTest : PyTestCase() {
   }
 
   // PY-42285
+  @Test
   fun testRenameParameterOfFunctionWithStub() {
-    val testDataPathPrefix = "refactoring/suggested/${getTestName(true)}"
+    val testDataPathPrefix = "refactoring/suggested/${py.getTestName(true)}"
     val source = "aaa.pyi"
 
-    myFixture.copyFileToProject("$testDataPathPrefix/$source", source)
+    py.fixture.copyFileToProject("$testDataPathPrefix/$source", source)
 
     doNoIntentionTest(
       """
@@ -827,6 +881,7 @@ class PySuggestedRefactoringTest : PyTestCase() {
   }
 
   // EA-252027
+  @Test
   fun testOverload() {
     doNoIntentionTest(
       """
@@ -844,8 +899,9 @@ class PySuggestedRefactoringTest : PyTestCase() {
   }
 
   @TestFor(issues = ["PY-85806"])
+  @Test
   fun testAddImportAliasUpdatesUsages() {
-    myFixture.addFileToProject("foo.py", "def bar(): pass")
+    py.fixture.addFileToProject("foo.py", "def bar(): pass")
     doRenameTest(
       "import foo<caret>\nfoo.bar()",
       "import foo as f\nf.bar()",
@@ -856,8 +912,9 @@ class PySuggestedRefactoringTest : PyTestCase() {
   }
 
   @TestFor(issues = ["PY-85806"])
+  @Test
   fun testAddFromImportAliasUpdatesUsages() {
-    myFixture.addFileToProject("mod.py", "def bar(): pass")
+    py.fixture.addFileToProject("mod.py", "def bar(): pass")
     doRenameTest(
       "from mod import bar<caret>\nbar()",
       "from mod import bar as b\nb()",
@@ -869,9 +926,10 @@ class PySuggestedRefactoringTest : PyTestCase() {
 
   // editing the imported module name (without adding an alias) must not offer to rename usages.
   @TestFor(issues = ["PY-85806"])
+  @Test
   fun testNoSuggestionWhenImportNameEdited() {
-    myFixture.addFileToProject("foo.py", "def bar(): pass")
-    myFixture.addFileToProject("fooo.py", "def bar(): pass")
+    py.fixture.addFileToProject("foo.py", "def bar(): pass")
+    py.fixture.addFileToProject("fooo.py", "def bar(): pass")
     doNoIntentionTest(
       """
         import foo<caret>
@@ -884,16 +942,20 @@ class PySuggestedRefactoringTest : PyTestCase() {
   }
 
   private fun doRenameTest(before: String, after: String, oldName: String, newName: String, type: String, intention: String? = null) {
-    myFixture.configureByText(PythonFileType.INSTANCE, before)
-    myFixture.checkHighlighting()
+    py.fixture.configureByText(PythonFileType.INSTANCE, before)
+    py.fixture.checkHighlighting()
 
-    type(type)
-    PsiDocumentManager.getInstance(myFixture.project).commitAllDocuments()
+    timeoutRunBlocking {
+      withContext(Dispatchers.EDT) {
+        type(type)
+        PsiDocumentManager.getInstance(py.fixture.project).commitAllDocuments()
 
-    executeIntention(intention ?: RefactoringBundle.message("suggested.refactoring.rename.intention.text", oldName, newName))
+        executeIntention(intention ?: RefactoringBundle.message("suggested.refactoring.rename.intention.text", oldName, newName))
+      }
+    }
 
-    myFixture.checkResult(after)
-    myFixture.checkHighlighting()
+    py.fixture.checkResult(after)
+    py.fixture.checkHighlighting()
   }
 
   private fun doRenameImportedTest(
@@ -904,12 +966,12 @@ class PySuggestedRefactoringTest : PyTestCase() {
     type: String,
     intention: String? = null
   ) {
-    val testDataPathPrefix = "refactoring/suggested/${getTestName(true)}"
+    val testDataPathPrefix = "refactoring/suggested/${py.getTestName(true)}"
     val source = "a.py"
 
-    myFixture.copyFileToProject("$testDataPathPrefix/$source", source)
+    py.fixture.copyFileToProject("$testDataPathPrefix/$source", source)
     doRenameTest(importedBefore, importedAfter, oldName, newName, type, intention)
-    myFixture.checkResultByFile(source, "$testDataPathPrefix/a.after.py", true)
+    py.fixture.checkResultByFile(source, "$testDataPathPrefix/a.after.py", true)
   }
 
   private fun doChangeSignatureTest(
@@ -917,36 +979,44 @@ class PySuggestedRefactoringTest : PyTestCase() {
     after: String,
     editingActions: () -> Unit
   ) {
-    myFixture.configureByText(PythonFileType.INSTANCE, before)
-    myFixture.checkHighlighting()
+    py.fixture.configureByText(PythonFileType.INSTANCE, before)
+    py.fixture.checkHighlighting()
 
-    editingActions()
-    PsiDocumentManager.getInstance(myFixture.project).commitAllDocuments()
+    timeoutRunBlocking {
+      withContext(Dispatchers.EDT) {
+        editingActions()
+        PsiDocumentManager.getInstance(py.fixture.project).commitAllDocuments()
 
-    executeIntention(changeSignatureIntention())
+        executeIntention(changeSignatureIntention())
+      }
+    }
 
-    myFixture.checkResult(after)
-    myFixture.checkHighlighting()
+    py.fixture.checkResult(after)
+    py.fixture.checkHighlighting()
   }
 
   private fun doNoIntentionTest(text: String, intention: String, editingActions: () -> Unit) {
-    myFixture.configureByText(PythonFileType.INSTANCE, text)
-    myFixture.checkHighlighting()
-    editingActions()
-    PsiDocumentManager.getInstance(myFixture.project).commitAllDocuments()
-    assertNull(myFixture.getAvailableIntention(intention))
+    py.fixture.configureByText(PythonFileType.INSTANCE, text)
+    py.fixture.checkHighlighting()
+    timeoutRunBlocking {
+      withContext(Dispatchers.EDT) {
+        editingActions()
+        PsiDocumentManager.getInstance(py.fixture.project).commitAllDocuments()
+        assertNull(py.fixture.getAvailableIntention(intention))
+      }
+    }
   }
 
   private fun executeIntention(intention: String) {
-    val project = myFixture.project
-    myFixture.findSingleIntention(intention).also {
+    val project = py.fixture.project
+    py.fixture.findSingleIntention(intention).also {
       CommandProcessor.getInstance().executeCommand(
-        project, { it.invoke(project, myFixture.editor, myFixture.file) }, it.text, null)
+        project, { it.invoke(project, py.fixture.editor, py.fixture.file) }, it.text, null)
     }
   }
 
   private fun replaceTextAtCaret(oldText: String, newText: String) = editAction {
-    val editor = myFixture.editor
+    val editor = py.fixture.editor
     val offset = editor.caretModel.offset
     val actualText = editor.document.getText(TextRange(offset, offset + oldText.length))
     require(actualText == oldText)
@@ -954,9 +1024,9 @@ class PySuggestedRefactoringTest : PyTestCase() {
   }
 
   private fun performAction(actionId: String) {
-    myFixture.performEditorAction(actionId)
-    PsiDocumentManager.getInstance(myFixture.project).commitDocument(myFixture.editor.document)
-    waitCoroutinesBlocking(SuggestedRefactoringChangeListener.getSignatureAnalysisScope(myFixture.project), 5000)
+    py.fixture.performEditorAction(actionId)
+    PsiDocumentManager.getInstance(py.fixture.project).commitDocument(py.fixture.editor.document)
+    waitCoroutinesBlocking(SuggestedRefactoringChangeListener.getSignatureAnalysisScope(py.fixture.project), 5000)
   }
 
   private fun changeSignatureIntention(): String {
@@ -965,17 +1035,17 @@ class PySuggestedRefactoringTest : PyTestCase() {
   }
   
   private fun type(text: String) {
-    myFixture.type(text)
-    PsiDocumentManager.getInstance(myFixture.project).commitDocument(myFixture.editor.document)
+    py.fixture.type(text)
+    PsiDocumentManager.getInstance(py.fixture.project).commitDocument(py.fixture.editor.document)
   }
 
   private fun editAction(action: () -> Unit) {
-    val psiDocumentManager = PsiDocumentManager.getInstance(myFixture.project)
+    val psiDocumentManager = PsiDocumentManager.getInstance(py.fixture.project)
     executeCommand {
       runWriteAction {
         action()
         psiDocumentManager.commitAllDocuments()
-        psiDocumentManager.doPostponedOperationsAndUnblockDocument(myFixture.editor.document)
+        psiDocumentManager.doPostponedOperationsAndUnblockDocument(py.fixture.editor.document)
       }
     }
   }

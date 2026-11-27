@@ -1,11 +1,9 @@
 // Copyright 2000-2021 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.jetbrains.python;
 
-import com.intellij.python.sdk.backend.PythonInterpreter;
-import com.jetbrains.python.allure.Layers;
-import com.jetbrains.python.allure.Subsystems;
-
 import com.google.common.collect.Lists;
+import com.intellij.openapi.application.ReadAction;
+import com.intellij.openapi.module.Module;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.roots.ModuleRootManager;
 import com.intellij.openapi.vfs.VfsUtilCore;
@@ -21,10 +19,14 @@ import com.intellij.psi.ResolveResult;
 import com.intellij.psi.impl.source.PsiFileImpl;
 import com.intellij.psi.search.GlobalSearchScope;
 import com.intellij.psi.util.QualifiedName;
+import com.intellij.python.sdk.backend.PythonInterpreter;
+import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import com.jetbrains.python.allure.Layers;
+import com.jetbrains.python.allure.Subsystems;
 import com.jetbrains.python.codeInsight.PyCustomMember;
-import com.jetbrains.python.fixtures.PyMultiFileResolveTestCase;
-import com.jetbrains.python.fixtures.PyResolveTestCase;
-import com.jetbrains.python.fixtures.PyTestCase;
+import com.jetbrains.python.fixtures.PyMultiFileResolveTestFixture;
 import com.jetbrains.python.psi.LanguageLevel;
 import com.jetbrains.python.psi.PyClass;
 import com.jetbrains.python.psi.PyCustomPackageIdentifier;
@@ -46,6 +48,7 @@ import com.jetbrains.python.psi.types.PyType;
 import com.jetbrains.python.psi.types.TypeEvalContext;
 import com.jetbrains.python.sdk.skeleton.PySkeletonUtil;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
 import java.util.List;
@@ -53,67 +56,93 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import static com.jetbrains.python.fixtures.PyResolveTestFixture.assertResolveResult;
+import static com.jetbrains.python.fixtures.PyResolveTestFixture.findReferenceByMarker;
+import static com.jetbrains.python.fixtures.PyResolveTestFixtures.pyMultiFileResolveFixture;
+import static com.jetbrains.python.fixtures.PyTestFixture.assertNotParsed;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/resolve/multiFile")
 @Subsystems.CodeInsight
 @Layers.Functional
-public class PyMultiFileResolveTest extends PyMultiFileResolveTestCase {
+public class PyMultiFileResolveTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyMultiFileResolveTestFixture> resolve = pyMultiFileResolveFixture(moduleFixture);
 
   private static void checkInitPyDir(PsiElement elt, String dirname) {
     assertTrue(elt instanceof PyFile);
     PyFile f = (PyFile)elt;
     assertEquals("__init__.py", f.getName());
-    assertEquals(dirname, f.getContainingDirectory().getName());
+    assertEquals(dirname, ReadAction.computeBlocking(f::getContainingDirectory).getName());
   }
 
+  @Test
   public void testSimple() {
-    PsiElement element = doResolve();
+    PsiElement element = resolve.get().doResolve();
     assertTrue(element instanceof PyFile);
     assertEquals("ImportedFile.py", ((PyFile)element).getName());
   }
 
+  @Test
   public void testFromImport() {
-    List<PsiElement> results = doMultiResolve();
-    assertSize(2, results); // func and import stmt
+    List<PsiElement> results = resolve.get().doMultiResolve();
+    assertEquals(2, results.size()); // func and import stmt
     PsiElement funcElt = results.get(0);
-    assertTrue("is PyFunction?", funcElt instanceof PyFunction);
-    assertEquals("named 'func'?", "func", ((PyFunction)funcElt).getName());
+    assertTrue(funcElt instanceof PyFunction, "is PyFunction?");
+    assertEquals("func", ((PyFunction)funcElt).getName(), "named 'func'?");
     PsiElement importElt = results.get(1);
-    assertTrue("is import?", importElt instanceof PyImportElement);
+    assertTrue(importElt instanceof PyImportElement, "is import?");
   }
 
+  @Test
   public void testFromImportStar() {
-    List<PsiElement> results = doMultiResolve();
-    assertSize(2, results); // func and import-* stmt
+    List<PsiElement> results = resolve.get().doMultiResolve();
+    assertEquals(2, results.size()); // func and import-* stmt
     PsiElement funcElt = results.get(0);
-    assertTrue("is PyFunction?", funcElt instanceof PyFunction);
-    assertEquals("named 'func'?", "func", ((PyFunction)funcElt).getName());
+    assertTrue(funcElt instanceof PyFunction, "is PyFunction?");
+    assertEquals("func", ((PyFunction)funcElt).getName(), "named 'func'?");
     PsiElement importElt = results.get(1);
-    assertTrue("is import?", importElt instanceof PyStarImportElement);
+    assertTrue(importElt instanceof PyStarImportElement, "is import?");
   }
 
+  @Test
   public void testFromPackageImport() {
-    PsiElement element = doResolve();
+    PsiElement element = resolve.get().doResolve();
     checkInitPyDir(element, "mypackage");
   }
 
+  @Test
   public void testFromPackageImportFile() {
-    PsiElement element = doResolve();
+    PsiElement element = resolve.get().doResolve();
     assertTrue(element instanceof PsiFile);
     assertEquals("myfile.py", ((PyFile)element).getName());
   }
 
+  @Test
   public void testFromQualifiedPackageImport() {
-    PsiElement element = doResolve();
+    PsiElement element = resolve.get().doResolve();
     checkInitPyDir(element, "mypackage");
   }
 
+  @Test
   public void testFromQualifiedFileImportClass() {
-    PsiElement element = doResolve();
+    PsiElement element = resolve.get().doResolve();
     assertTrue(element instanceof PsiFile);
     assertEquals("myfile.py", ((PsiFile)element).getName());
-    assertEquals("mypackage", ((PsiFile)element).getContainingDirectory().getName());
+    assertEquals("mypackage", ReadAction.computeBlocking(((PsiFile)element)::getContainingDirectory).getName());
   }
 
+  @Test
   public void testCustomPackageIdentifier() {
     PyCustomPackageIdentifier.EP_NAME.getPoint().registerExtension(new PyCustomPackageIdentifier() {
       @Override
@@ -125,309 +154,367 @@ public class PyMultiFileResolveTest extends PyMultiFileResolveTestCase {
       public boolean isPackageFile(PsiFile file) {
         return false;
       }
-    }, getTestRootDisposable());
-    PsiElement element = doResolve();
+    }, resolve.get().getTestRootDisposable());
+    PsiElement element = resolve.get().doResolve();
     assertTrue(element instanceof PsiFile);
     assertEquals("myfile.py", ((PyFile)element).getName());
   }
 
+  @Test
   public void testImportAs() {
-    PsiElement element = doResolve();
+    PsiElement element = resolve.get().doResolve();
     assertTrue(element instanceof PyFunction);
     assertEquals("func", ((PyFunction)element).getName());
   }
 
+  @Test
   public void testFromQualifiedPackageImportFile() {
-    PsiElement element = doResolve();
+    PsiElement element = resolve.get().doResolve();
     assertTrue(element instanceof PsiFile);
     assertEquals("testfile.py", ((PsiFile)element).getName());
   }
 
+  @Test
   public void testFromInitPyImportFunction() {
-    PsiElement element = doResolve();
+    PsiElement element = resolve.get().doResolve();
     assertTrue(element instanceof PyFunction);
   }
 
+  @Test
   public void testTransitiveImport() {
-    List<PsiElement> results = doMultiResolve();
-    assertSize(2, results); // func and import stmt
+    List<PsiElement> results = resolve.get().doMultiResolve();
+    assertEquals(2, results.size()); // func and import stmt
     PsiElement elt = results.get(0);
-    assertTrue("is target?", elt instanceof PyTargetExpression);
+    assertTrue(elt instanceof PyTargetExpression, "is target?");
   }
 
+  @Test
   public void testFromPackageImportIntoInit() {  // PY-6305
-    myFixture.copyDirectoryToProject("fromPackageImportIntoInit/pack", "pack");
-    final PsiFile psiFile = myFixture.configureByFile("pack/__init__.py");
-    final PsiElement result = doResolve(psiFile);
-    assertInstanceOf(result, PyFile.class);
+    resolve.get().getFixture().copyDirectoryToProject("fromPackageImportIntoInit/pack", "pack");
+    final PsiFile psiFile = resolve.get().getFixture().configureByFile("pack/__init__.py");
+    final PsiElement result = resolve.get().doResolve(psiFile);
+    assertInstanceOf(PyFile.class, result);
     assertEquals("mod.py", ((PyFile)result).getName());
   }
 
+  @Test
   public void testResolveInPkg() {
-    List<PsiElement> results = doMultiResolve();
-    assertSize(2, results); // func and import stmt
+    List<PsiElement> results = resolve.get().doMultiResolve();
+    assertEquals(2, results.size()); // func and import stmt
     final PsiElement funcElt = results.get(0);
-    assertTrue("is PyFunction?", funcElt instanceof PyFunction);
-    assertEquals("named 'token'?", "token", ((PyFunction)funcElt).getName());
+    assertTrue(funcElt instanceof PyFunction, "is PyFunction?");
+    assertEquals("token", ((PyFunction)funcElt).getName(), "named 'token'?");
     PsiElement importElt = results.get(1);
-    assertTrue("is import?", importElt instanceof PyImportElement);
+    assertTrue(importElt instanceof PyImportElement, "is import?");
   }
 
+  @Test
   public void testCircularImport() {
-    PsiElement element = doResolve();
-    assertTrue(element == null ? "resolve failed" : element.toString(), element instanceof PyTargetExpression);
+    PsiElement element = resolve.get().doResolve();
+    assertTrue(element instanceof PyTargetExpression, element == null ? "resolve failed" : element.toString());
   }
 
 
+  @Test
   public void testRelativeSimple() {
-    PsiElement element = doResolve();
+    PsiElement element = resolve.get().doResolve();
     assertTrue(element instanceof PyTargetExpression);
-    PsiElement value = ((PyTargetExpression)element).findAssignedValue();
-    assertEquals("local", ((PyStringLiteralExpression)value).getStringValue());
+    ReadAction.runBlocking(() -> {
+      PsiElement value = ((PyTargetExpression)element).findAssignedValue();
+      assertEquals("local", ((PyStringLiteralExpression)value).getStringValue());
+    });
   }
 
+  @Test
   public void testRelativeFromInit() {
-    PsiElement element = doResolve();
+    PsiElement element = resolve.get().doResolve();
     assertTrue(element instanceof PyTargetExpression);
-    PsiElement value = ((PyTargetExpression)element).findAssignedValue();
-    assertEquals("unimaginable", ((PyStringLiteralExpression)value).getStringValue());
+    ReadAction.runBlocking(() -> {
+      PsiElement value = ((PyTargetExpression)element).findAssignedValue();
+      assertEquals("unimaginable", ((PyStringLiteralExpression)value).getStringValue());
+    });
   }
 
+  @Test
   public void testRelativeDotsOnly() {
-    PsiElement element = doResolve();
+    PsiElement element = resolve.get().doResolve();
     assertTrue(element instanceof PyTargetExpression);
-    PsiElement value = ((PyTargetExpression)element).findAssignedValue();
-    assertEquals("silicate", ((PyStringLiteralExpression)value).getStringValue());
+    ReadAction.runBlocking(() -> {
+      PsiElement value = ((PyTargetExpression)element).findAssignedValue();
+      assertEquals("silicate", ((PyStringLiteralExpression)value).getStringValue());
+    });
   }
 
+  @Test
   public void testModuleValueCollision() {
-    PsiElement element = doResolve();
+    PsiElement element = resolve.get().doResolve();
     assertTrue(element instanceof PyTargetExpression);
-    PsiElement value = ((PyTargetExpression)element).findAssignedValue();
-    assertEquals("only kidding", ((PyStringLiteralExpression)value).getStringValue());
+    ReadAction.runBlocking(() -> {
+      PsiElement value = ((PyTargetExpression)element).findAssignedValue();
+      assertEquals("only kidding", ((PyStringLiteralExpression)value).getStringValue());
+    });
   }
 
+  @Test
   public void testModuleClassCollision() {
-    PsiElement element = doResolve();
+    PsiElement element = resolve.get().doResolve();
     assertTrue(element instanceof PyClass);
     assertEquals("boo", ((PyClass)element).getName());
   }
 
+  @Test
   public void testModulePackageCollision() {  // PY-3194
-    assertResolvesTo(PyFile.class, "module1.py");
+    resolve.get().assertResolvesTo(PyFile.class, "module1.py");
   }
 
+  @Test
   public void testDirectoryVsClass() {
-    assertResolvesTo(PyClass.class, "Context");
+    resolve.get().assertResolvesTo(PyClass.class, "Context");
   }
 
+  @Test
   public void testReimportStar() {
-    assertResolvesTo(PyClass.class, "CharField");
+    resolve.get().assertResolvesTo(PyClass.class, "CharField");
   }
 
+  @Test
   public void testStackOverflowOnEmptyFile() {
-    assertNull(doResolve());  // make sure we don't have a SOE here
+    assertNull(resolve.get().doResolve());  // make sure we don't have a SOE here
   }
 
+  @Test
   public void testResolveQualifiedSuperClass() {
-    assertResolvesTo(PyFunction.class, "copy");
+    resolve.get().assertResolvesTo(PyFunction.class, "copy");
   }
 
+  @Test
   public void testResolveQualifiedSuperClassInPackage() {
-    assertResolvesTo(PyFunction.class, "copy");
+    resolve.get().assertResolvesTo(PyFunction.class, "copy");
   }
 
+  @Test
   public void testNestedPackage() {
-    assertResolvesTo(PyFile.class, "__init__.py");
+    resolve.get().assertResolvesTo(PyFile.class, "__init__.py");
   }
 
+  @Test
   public void testNestedPackageElement() {
-    PsiElement element = doResolve();
-    element = element.getNavigationElement();
-    assertInstanceOf(element, PyFile.class);
+    PsiElement element = resolve.get().doResolve();
+    element = ReadAction.computeBlocking(element::getNavigationElement);
+    assertInstanceOf(PyFile.class, element);
     assertEquals("__init__.py", ((PyFile)element).getName());
   }
 
+  @Test
   public void testImportOsPath() {
-    assertResolvesTo(PyFunction.class, "makedir");
+    resolve.get().assertResolvesTo(PyFunction.class, "makedir");
   }
 
+  @Test
   public void testImportOsPath2() {
-    assertResolvesTo(PyFunction.class, "do_stuff");
+    resolve.get().assertResolvesTo(PyFunction.class, "do_stuff");
   }
 
   // PY-1153
   // TODO: This case requires collecting transitive imports in all imported submodules
   public void _testReimportExported() {
-    assertResolvesTo(PyFunction.class, "dostuff");
+    resolve.get().assertResolvesTo(PyFunction.class, "dostuff");
   }
 
+  @Test
   public void testFromImportExplicit() {
-    assertResolvesTo(PyFunction.class, "dostuff");
+    resolve.get().assertResolvesTo(PyFunction.class, "dostuff");
   }
 
+  @Test
   public void testLocalImport() {
-    assertResolvesTo(PyFunction.class, "dostuff");
+    resolve.get().assertResolvesTo(PyFunction.class, "dostuff");
   }
 
+  @Test
   public void testNameConflict() {
-    assertResolvesTo(PyFunction.class, "do_stuff", "/src/pack2.py");
+    resolve.get().assertResolvesTo(PyFunction.class, "do_stuff", "/src/pack2.py");
   }
 
+  @Test
   public void testDunderAll() {
-    assertResolvesTo(PyTargetExpression.class, "__all__");
+    resolve.get().assertResolvesTo(PyTargetExpression.class, "__all__");
   }
 
+  @Test
   public void testDunderAllConflict() {
-    assertResolvesTo(PyFunction.class, "do_stuff", "/src/mypackage1.py");
+    resolve.get().assertResolvesTo(PyFunction.class, "do_stuff", "/src/mypackage1.py");
   }
 
   // TODO: Create package attributes for its imported submodules
   public void _testImportPackageIntoSelf() {
-    assertResolvesTo(PyFunction.class, "foo", "/src/mygame/display.py");
+    resolve.get().assertResolvesTo(PyFunction.class, "foo", "/src/mygame/display.py");
   }
 
+  @Test
   public void testImportPackageIntoSelfInit() {
-    myTestFileName = "mygame/__init__.py";
+    resolve.get().setTestFileName("mygame/__init__.py");
     try {
-      assertResolvesTo(PyFile.class, "display.py");
+      resolve.get().assertResolvesTo(PyFile.class, "display.py");
     }
     finally {
-      myTestFileName = null;
+      resolve.get().setTestFileName(null);
     }
   }
 
+  @Test
   public void testFromImportPackageIntoSelf() {
-    myTestFileName = "mygame/__init__.py";
+    resolve.get().setTestFileName("mygame/__init__.py");
     try {
-      assertResolvesTo(PyFile.class, "display.py");
+      resolve.get().assertResolvesTo(PyFile.class, "display.py");
     }
     finally {
-      myTestFileName = null;
+      resolve.get().setTestFileName(null);
     }
   }
 
+  @Test
   public void testImportPrivateNameWithStar() { // PY-2717
-    PsiElement psiElement = doResolve();
+    PsiElement psiElement = resolve.get().doResolve();
     assertNull(psiElement);
   }
 
+  @Test
   public void testModulePackageConflict() {  // PY-6011
-    runWithLanguageLevel(LanguageLevel.PYTHON27, () -> assertResolvesTo(PyFunction.class, "foo"));
+    resolve.get().runWithLanguageLevel(LanguageLevel.PYTHON27, () -> resolve.get().assertResolvesTo(PyFunction.class, "foo"));
   }
 
+  @Test
   public void testRelativePackageStarImport() {   // PY-7204
-    myTestFileName = "b/c/__init__.py";
+    resolve.get().setTestFileName("b/c/__init__.py");
     try {
-      assertResolvesTo(PyFunction.class, "foo", "/src/b/__init__.py");
+      resolve.get().assertResolvesTo(PyFunction.class, "foo", "/src/b/__init__.py");
     }
     finally {
-      myTestFileName = null;
+      resolve.get().setTestFileName(null);
     }
   }
 
   // PY-2813
+  @Test
   public void testFromNamespacePackageImport() {
-    assertResolvesTo(PyFunction.class, "foo");
+    resolve.get().assertResolvesTo(PyFunction.class, "foo");
   }
 
   // PY-2813
+  @Test
   public void testNamespacePackage() {
-    assertResolvesTo(PsiDirectory.class, "p1");
+    resolve.get().assertResolvesTo(PsiDirectory.class, "p1");
   }
 
   // PY-2813
+  @Test
   public void testNamespacePackageImport() {
-    assertResolvesTo(PsiDirectory.class, "p1");
+    resolve.get().assertResolvesTo(PsiDirectory.class, "p1");
   }
 
   // PY-2813
+  @Test
   public void testFromNamespacePackageImportModule() {
-    assertResolvesTo(PyFile.class, "m1.py");
+    resolve.get().assertResolvesTo(PyFile.class, "m1.py");
   }
 
+  @Test
   public void testImportSubmodule() {
-    assertResolvesTo(PyFile.class, "m1.py");
+    resolve.get().assertResolvesTo(PyFile.class, "m1.py");
   }
 
   // PY-6575
+  @Test
   public void testRelativeFromSubmodule() {
-    assertResolvesTo(PyFile.class, "m2.py");
+    resolve.get().assertResolvesTo(PyFile.class, "m2.py");
   }
 
   public void _testImplicitFromImport() {   // PY-7929
-    assertResolvesTo(PyClass.class, "Database");
+    resolve.get().assertResolvesTo(PyClass.class, "Database");
   }
 
   // PY-6866
+  @Test
   public void testFunctionAndSubmoduleNamedIdentically() {
-    assertResolvesTo(PyFunction.class, "m1");
+    resolve.get().assertResolvesTo(PyFunction.class, "m1");
   }
 
   // PY-7026
+  @Test
   public void testFromImportStarReassignment() {
-    assertResolvesTo(PyFunction.class, "foo");
+    resolve.get().assertResolvesTo(PyFunction.class, "foo");
   }
 
   // PY-7156
+  @Test
   public void testPython33NamespacePackage() {
-    assertResolvesTo(PsiDirectory.class, "p1");
+    resolve.get().assertResolvesTo(PsiDirectory.class, "p1");
   }
 
   // PY-7156
+  @Test
   public void testFromPython33NamespacePackageImport() {
-    assertResolvesTo(PyFunction.class, "foo");
+    resolve.get().assertResolvesTo(PyFunction.class, "foo");
   }
 
   // PY-7775
+  @Test
   public void testProjectSourcesFirst() {
-    myTestFileName = "mod/" + getTestName(false) + ".py";
-    assertResolvesTo(PyFunction.class, "foobar");
+    resolve.get().setTestFileName("mod/" + resolve.get().getTestName(false) + ".py");
+    resolve.get().assertResolvesTo(PyFunction.class, "foobar");
   }
 
   // PY-6805
+  @Test
   public void testAttributeDefinedInNew() {
-    assertResolvesTo(PyTargetExpression.class, "foo");
+    resolve.get().assertResolvesTo(PyTargetExpression.class, "foo");
   }
 
   // PY-10819
+  @Test
   public void testFromPackageModuleImportElementNamedAsModule() {
-    assertResolvesTo(PyFunction.class, "foo");
-    final PsiManager psiManager = myFixture.getPsiManager();
-    PyTestCase.assertNotParsed(psiManager.findFile(myFixture.findFileInTempDir("p1/__init__.py")));
-    PyTestCase.assertNotParsed(psiManager.findFile(myFixture.findFileInTempDir("p1/foo.py")));
+    resolve.get().assertResolvesTo(PyFunction.class, "foo");
+    final PsiManager psiManager = resolve.get().getFixture().getPsiManager();
+    assertNotParsed(ReadAction.computeBlocking(() -> psiManager.findFile(resolve.get().getFixture().findFileInTempDir("p1/__init__.py"))));
+    assertNotParsed(ReadAction.computeBlocking(() -> psiManager.findFile(resolve.get().getFixture().findFileInTempDir("p1/foo.py"))));
   }
 
   // PY-10819
+  @Test
   public void testFromPackageModuleImportStarElementNamedAsModule() {
-    assertResolvesTo(PyFunction.class, "foo");
+    resolve.get().assertResolvesTo(PyFunction.class, "foo");
   }
 
   // PY-13140
+  @Test
   public void testModulePrivateName() {
-    assertNull(doResolve());
+    assertNull(resolve.get().doResolve());
   }
 
   // PY-13140
+  @Test
   public void testModulePrivateNameInDunderAll() {
-    assertResolvesTo(PyTargetExpression.class, "_private_name");
+    resolve.get().assertResolvesTo(PyTargetExpression.class, "_private_name");
   }
 
   // PY-7378
+  @Test
   public void testModuleInDeeplyNestedNamespacePackage() {
-    assertResolvesTo(PyFile.class, "m1.py");
+    resolve.get().assertResolvesTo(PyFile.class, "m1.py");
   }
 
+  @Test
   public void testKeywordArgument() {
-    final PsiFile file = prepareFile();
-    final PsiManager psiManager = myFixture.getPsiManager();
-    final VirtualFile dir = myFixture.findFileInTempDir("a.py");
-    final PsiFile psiFile = psiManager.findFile(dir);
+    final PsiFile file = resolve.get().prepareFile();
+    final PsiManager psiManager = resolve.get().getFixture().getPsiManager();
+    final VirtualFile dir = resolve.get().getFixture().findFileInTempDir("a.py");
+    final PsiFile psiFile = ReadAction.computeBlocking(() -> psiManager.findFile(dir));
     //noinspection ConstantConditions   we need to unstub a.py here
-    ((PsiFileImpl)psiFile).calcTreeElement();
+    ReadAction.runBlocking(() -> ((PsiFileImpl)psiFile).calcTreeElement());
     final PsiElement element;
     try {
-      element = doResolve(file);
+      element = resolve.get().doResolve(file);
     }
     catch (Exception e) {
       throw new RuntimeException(e);
@@ -435,259 +522,294 @@ public class PyMultiFileResolveTest extends PyMultiFileResolveTestCase {
     assertResolveResult(element, PyClass.class, "A");
   }
 
+  @Test
   public void testRelativeImport() {
-    assertResolvesTo(PyFile.class, "z.py");
+    resolve.get().assertResolvesTo(PyFile.class, "z.py");
   }
 
   // PY-11454
+  @Test
   public void testImportSubModuleDunderAll() {
-    assertResolvesTo(PyFile.class, "m1.py");
+    resolve.get().assertResolvesTo(PyFile.class, "m1.py");
   }
 
   // PY-11454
+  @Test
   public void testFromImportSubModuleDunderAll() {
-    assertResolvesTo(PyFile.class, "m1.py");
+    resolve.get().assertResolvesTo(PyFile.class, "m1.py");
   }
 
   // PY-17941
+  @Test
   public void testEmptyModuleNamesake() {
-    final PsiElement module = doResolve();
+    final PsiElement module = resolve.get().doResolve();
     assertNotNull(module);
-    final PythonInterpreter interpreter = getPythonInterpreter();
+    final PythonInterpreter interpreter = resolve.get().getPythonInterpreter();
     assertFalse(PySkeletonUtil.isStdLib(module.getContainingFile().getVirtualFile(), interpreter));
   }
 
   // PY-18626
+  @Test
   public void testManySourceRoots() {
-    myFixture.copyDirectoryToProject("manySourceRoots", "");
-    runWithSourceRoots(Lists.newArrayList(myFixture.findFileInTempDir("root1"), myFixture.findFileInTempDir("root2")), () -> {
-      final PsiFile psiFile = myFixture.configureByFile("a.py");
-      final PsiReference ref = PyResolveTestCase.findReferenceByMarker(psiFile);
-      assertInstanceOf(ref, PsiPolyVariantReference.class);
-      final List<PsiElement> elements = PyUtil.multiResolveTopPriority((PsiPolyVariantReference)ref);
+    resolve.get().getFixture().copyDirectoryToProject("manySourceRoots", "");
+    resolve.get().runWithSourceRoots(Lists.newArrayList(resolve.get().getFixture().findFileInTempDir("root1"), resolve.get().getFixture().findFileInTempDir("root2")), () -> {
+      final PsiFile psiFile = resolve.get().getFixture().configureByFile("a.py");
+      final PsiReference ref = findReferenceByMarker(psiFile);
+      assertInstanceOf(PsiPolyVariantReference.class, ref);
+      final List<PsiElement> elements = ReadAction.computeBlocking(() -> PyUtil.multiResolveTopPriority((PsiPolyVariantReference)ref));
       assertEquals(1, elements.size());
       final PsiElement element = elements.get(0);
-      assertInstanceOf(element, PyFile.class);
+      assertInstanceOf(PyFile.class, element);
       final VirtualFile file = ((PyFile)element).getVirtualFile();
       assertEquals("root1", file.getParent().getName());
     });
   }
 
   // PY-28321
+  @Test
   public void testImportManySourceRoots() {
-    myFixture.copyDirectoryToProject("importManySourceRoots", "");
-    runWithSourceRoots(Lists.newArrayList(myFixture.findFileInTempDir("root2"), myFixture.findFileInTempDir("root1")), () -> {
-      final PsiFile psiFile = myFixture.configureByFile("root1/pkg/a.py");
-      final PsiReference ref = PyResolveTestCase.findReferenceByMarker(psiFile);
-      assertInstanceOf(ref, PsiPolyVariantReference.class);
-      final List<PsiElement> elements = PyUtil.multiResolveTopPriority((PsiPolyVariantReference)ref);
+    resolve.get().getFixture().copyDirectoryToProject("importManySourceRoots", "");
+    resolve.get().runWithSourceRoots(Lists.newArrayList(resolve.get().getFixture().findFileInTempDir("root2"), resolve.get().getFixture().findFileInTempDir("root1")), () -> {
+      final PsiFile psiFile = resolve.get().getFixture().configureByFile("root1/pkg/a.py");
+      final PsiReference ref = findReferenceByMarker(psiFile);
+      assertInstanceOf(PsiPolyVariantReference.class, ref);
+      final List<PsiElement> elements = ReadAction.computeBlocking(() -> PyUtil.multiResolveTopPriority((PsiPolyVariantReference)ref));
       assertEquals(1, elements.size());
       final PsiElement element = elements.get(0);
-      assertInstanceOf(element, PyFile.class);
+      assertInstanceOf(PyFile.class, element);
       final VirtualFile file = ((PyFile)element).getVirtualFile();
       assertEquals("m1.py", file.getName());
     });
   }
 
   // PY-28321
+  @Test
   public void testImportManySourceRootsReverseRootOrder() {
-    myFixture.copyDirectoryToProject("importManySourceRoots", "");
-    runWithSourceRoots(Lists.newArrayList(myFixture.findFileInTempDir("root1"), myFixture.findFileInTempDir("root2")), () -> {
-      final PsiFile psiFile = myFixture.configureByFile("root1/pkg/a.py");
-      final PsiReference ref = PyResolveTestCase.findReferenceByMarker(psiFile);
-      assertInstanceOf(ref, PsiPolyVariantReference.class);
-      final List<PsiElement> elements = PyUtil.multiResolveTopPriority((PsiPolyVariantReference)ref);
+    resolve.get().getFixture().copyDirectoryToProject("importManySourceRoots", "");
+    resolve.get().runWithSourceRoots(Lists.newArrayList(resolve.get().getFixture().findFileInTempDir("root1"), resolve.get().getFixture().findFileInTempDir("root2")), () -> {
+      final PsiFile psiFile = resolve.get().getFixture().configureByFile("root1/pkg/a.py");
+      final PsiReference ref = findReferenceByMarker(psiFile);
+      assertInstanceOf(PsiPolyVariantReference.class, ref);
+      final List<PsiElement> elements = ReadAction.computeBlocking(() -> PyUtil.multiResolveTopPriority((PsiPolyVariantReference)ref));
       assertEquals(0, elements.size());
     });
   }
 
   // PY-16688
+  @Test
   public void testPkgResourcesNamespace() {
-    doTestResolveInNamespacePackage(getTestName(true));
+    doTestResolveInNamespacePackage(resolve.get().getTestName(true));
   }
 
   // PY-23087
+  @Test
   public void testPkgutilNamespace() {
-    doTestResolveInNamespacePackage(getTestName(true));
+    doTestResolveInNamespacePackage(resolve.get().getTestName(true));
   }
 
   // PY-38434
+  @Test
   public void testPkgutilNamespaceWithComments() {
-    doTestResolveInNamespacePackage(getTestName(true));
+    doTestResolveInNamespacePackage(resolve.get().getTestName(true));
   }
 
   // PY-39748
+  @Test
   public void testPkgResourcesNamespaceWithDocstring() {
-    doTestResolveInNamespacePackage(getTestName(true));
+    doTestResolveInNamespacePackage(resolve.get().getTestName(true));
   }
 
   // PY-39748
+  @Test
   public void testTryExceptNamespace() {
-    doTestResolveInNamespacePackage(getTestName(true));
+    doTestResolveInNamespacePackage(resolve.get().getTestName(true));
   }
 
   // PY-39748
+  @Test
   public void testTryExceptMultilineNamespace() {
-    doTestResolveInNamespacePackage(getTestName(true));
+    doTestResolveInNamespacePackage(resolve.get().getTestName(true));
   }
 
   private void doTestResolveInNamespacePackage(String namespace) {
-    myFixture.copyDirectoryToProject(namespace, "");
-    runWithSourceRoots(Lists.newArrayList(myFixture.findFileInTempDir("root1"), myFixture.findFileInTempDir("root2")), () -> {
-      final PsiFile psiFile = myFixture.configureByFile("root1/pkg/a.py");
-      final PsiReference ref = PyResolveTestCase.findReferenceByMarker(psiFile);
-      assertInstanceOf(ref, PsiPolyVariantReference.class);
-      final List<PsiElement> elements = PyUtil.multiResolveTopPriority((PsiPolyVariantReference)ref);
+    resolve.get().getFixture().copyDirectoryToProject(namespace, "");
+    resolve.get().runWithSourceRoots(Lists.newArrayList(resolve.get().getFixture().findFileInTempDir("root1"), resolve.get().getFixture().findFileInTempDir("root2")), () -> {
+      final PsiFile psiFile = resolve.get().getFixture().configureByFile("root1/pkg/a.py");
+      final PsiReference ref = findReferenceByMarker(psiFile);
+      assertInstanceOf(PsiPolyVariantReference.class, ref);
+      final List<PsiElement> elements = ReadAction.computeBlocking(() -> PyUtil.multiResolveTopPriority((PsiPolyVariantReference)ref));
       assertEquals(1, elements.size());
-      PsiFile root1 = myFixture.getPsiManager().findFile(myFixture.findFileInTempDir("root1/pkg/__init__.py"));
-      PsiFile root2 = myFixture.getPsiManager().findFile(myFixture.findFileInTempDir("root2/pkg/__init__.py"));
+      PsiFile root1 = ReadAction.computeBlocking(
+        () -> resolve.get().getFixture().getPsiManager().findFile(resolve.get().getFixture().findFileInTempDir("root1/pkg/__init__.py")));
+      PsiFile root2 = ReadAction.computeBlocking(
+        () -> resolve.get().getFixture().getPsiManager().findFile(resolve.get().getFixture().findFileInTempDir("root2/pkg/__init__.py")));
       assertNotParsed(root1);
       assertNotParsed(root2);
     });
   }
 
   // PY-22522
+  @Test
   public void testBothForeignAndSourceRootImportResultsReturned() {
-    myFixture.copyDirectoryToProject("bothForeignAndSourceRootImportResultsReturned", "");
+    resolve.get().getFixture().copyDirectoryToProject("bothForeignAndSourceRootImportResultsReturned", "");
 
-    VirtualFile vf = myFixture.findFileInTempDir("ext/m1.py");
+    VirtualFile vf = resolve.get().getFixture().findFileInTempDir("ext/m1.py");
 
-    runWithSourceRoots(Lists.newArrayList(myFixture.findFileInTempDir("root")), () -> {
-      final PsiFile extSource = myFixture.getPsiManager().findFile(vf);
+    resolve.get().runWithSourceRoots(Lists.newArrayList(resolve.get().getFixture().findFileInTempDir("root")), () -> {
+      final PsiFile extSource = ReadAction.computeBlocking(() -> resolve.get().getFixture().getPsiManager().findFile(vf));
       PyImportResolver foreignResolver = (name, context, withRoots) -> name.toString().equals("m1") ? extSource : null;
-      PyImportResolver.EP_NAME.getPoint().registerExtension(foreignResolver, getTestRootDisposable());
+      PyImportResolver.EP_NAME.getPoint().registerExtension(foreignResolver, resolve.get().getTestRootDisposable());
 
-      final PsiFile psiFile = myFixture.configureByFile("a.py");
-      final PsiReference ref = PyResolveTestCase.findReferenceByMarker(psiFile);
-      assertInstanceOf(ref, PsiPolyVariantReference.class);
-      final List<PsiElement> elements = PyUtil.multiResolveTopPriority((PsiPolyVariantReference)ref);
+      final PsiFile psiFile = resolve.get().getFixture().configureByFile("a.py");
+      final PsiReference ref = findReferenceByMarker(psiFile);
+      assertInstanceOf(PsiPolyVariantReference.class, ref);
+      final List<PsiElement> elements = ReadAction.computeBlocking(() -> PyUtil.multiResolveTopPriority((PsiPolyVariantReference)ref));
       assertEquals(2, elements.size());
       final Set<String> parentNames = elements.stream()
         .filter(e -> e instanceof PyFile)
         .map(e -> ((PyFile)e).getVirtualFile().getParent().getName()).collect(Collectors.toSet());
-      assertContainsElements(parentNames, "root", "ext");
+      assertThat(parentNames).contains("root", "ext");
     });
   }
 
   // PY-19989
+  @Test
   public void testAmbiguousImplicitRelativeImport() {
-    prepareTestDirectory();
-    assertSameElements(doMultiResolveAndGetFileUrls("pkg2/__init__.py"), "pkg2/mod.py");
-    assertSameElements(doMultiResolveAndGetFileUrls("pkg/__init__.py"), "pkg/mod.py");
+    resolve.get().prepareTestDirectory();
+    assertThat(doMultiResolveAndGetFileUrls("pkg2/__init__.py")).containsExactlyInAnyOrder("pkg2/mod.py");
+    assertThat(doMultiResolveAndGetFileUrls("pkg/__init__.py")).containsExactlyInAnyOrder("pkg/mod.py");
   }
 
   // PY-21088
+  @Test
   public void testDontResolveToMissingNameInDynamicDunderAll() {
-    assertNull(doResolve());
+    assertNull(resolve.get().doResolve());
   }
 
   @NotNull
   private List<String> doMultiResolveAndGetFileUrls(@NotNull String currentFilePath) {
-    myFixture.configureByFile(currentFilePath);
-    final PsiReference reference = PyResolveTestCase.findReferenceByMarker(myFixture.getFile());
-    final VirtualFile root = ModuleRootManager.getInstance(myFixture.getModule()).getSourceRoots()[0];
+    resolve.get().getFixture().configureByFile(currentFilePath);
+    final PsiReference reference = findReferenceByMarker(resolve.get().getFixture().getFile());
+    final VirtualFile root = ModuleRootManager.getInstance(resolve.get().getFixture().getModule()).getSourceRoots()[0];
 
-    final Stream<PsiFileSystemItem> fileSystemItems;
-    if (reference instanceof PsiPolyVariantReference) {
-      final ResolveResult[] results = ((PsiPolyVariantReference)reference).multiResolve(false);
-      fileSystemItems = Arrays.stream(results).map(r -> PyPsiUtils.getFileSystemItem(r.getElement()));
-    }
-    else {
-      fileSystemItems = Stream.of(PyPsiUtils.getFileSystemItem(reference.resolve()));
-    }
-    return fileSystemItems.map(f -> VfsUtilCore.getRelativeLocation(f.getVirtualFile(), root)).collect(Collectors.toList());
+    return ReadAction.computeBlocking(() -> {
+      final Stream<PsiFileSystemItem> fileSystemItems;
+      if (reference instanceof PsiPolyVariantReference) {
+        final ResolveResult[] results = ((PsiPolyVariantReference)reference).multiResolve(false);
+        fileSystemItems = Arrays.stream(results).map(r -> PyPsiUtils.getFileSystemItem(r.getElement()));
+      }
+      else {
+        fileSystemItems = Stream.of(PyPsiUtils.getFileSystemItem(reference.resolve()));
+      }
+      return fileSystemItems.map(f -> VfsUtilCore.getRelativeLocation(f.getVirtualFile(), root)).collect(Collectors.toList());
+    });
   }
 
+  @Test
   public void testCustomMemberTargetClass() {
-    prepareTestDirectory();
+    resolve.get().prepareTestDirectory();
 
     final PyCustomMember customMember = new PyCustomMember("Clazz").resolvesToClass("pkg.mod1.Clazz");
-    final PsiFile context = myFixture.configureByText("a.py", "");
+    final PsiFile context = resolve.get().getFixture().configureByText("a.py", "");
 
-    final TypeEvalContext typeEvalContext = TypeEvalContext.codeAnalysis(myFixture.getProject(), context);
+    final TypeEvalContext typeEvalContext = TypeEvalContext.codeAnalysis(resolve.get().getFixture().getProject(), context);
     final PyResolveContext resolveContext = PyResolveContext.defaultContext(typeEvalContext);
 
-    final PsiElement resolved = customMember.resolve(context, resolveContext);
-    assertInstanceOf(resolved, PyTypedElement.class);
+    ReadAction.runBlocking(() -> {
+      final PsiElement resolved = customMember.resolve(context, resolveContext);
+      assertInstanceOf(PyTypedElement.class, resolved);
 
-    final PyType type = typeEvalContext.getType((PyTypedElement)resolved);
-    assertInstanceOf(type, PyClassType.class);
+      final PyType type = typeEvalContext.getType((PyTypedElement)resolved);
+      assertInstanceOf(PyClassType.class, type);
+    });
   }
 
+  @Test
   public void testImportAliasTargetReference() {
-    assertResolvesTo(PyTargetExpression.class, "bar");
+    resolve.get().assertResolvesTo(PyTargetExpression.class, "bar");
   }
 
   //PY-28685
+  @Test
   public void testImplicitImportSelf() {
-    prepareTestDirectory();
-    assertSameElements(doMultiResolveAndGetFileUrls("pkg1/pkg2/mod1.py"), "pkg1/pkg2/mod1.py");
+    resolve.get().prepareTestDirectory();
+    assertThat(doMultiResolveAndGetFileUrls("pkg1/pkg2/mod1.py")).containsExactlyInAnyOrder("pkg1/pkg2/mod1.py");
   }
 
+  @Test
   public void testImportResolvesToPkgInit() {
-    prepareTestDirectory();
-    assertSameElements(doMultiResolveAndGetFileUrls("pkg1/pkg2/mod1.py"), "pkg1/pkg2/__init__.py");
+    resolve.get().prepareTestDirectory();
+    assertThat(doMultiResolveAndGetFileUrls("pkg1/pkg2/mod1.py")).containsExactlyInAnyOrder("pkg1/pkg2/__init__.py");
   }
 
   // EA-121262
+  @Test
   public void testIncompleteFromImport() {
-    assertUnresolved();
+    resolve.get().assertUnresolved();
   }
 
   // PY-38322
+  @Test
   public void testDunderAllDynamicallyBuiltInHelperFunction() {
-    assertResolvesTo(PyTargetExpression.class, "bar");
+    resolve.get().assertResolvesTo(PyTargetExpression.class, "bar");
   }
 
   // PY-38322 PY-39171
+  @Test
   public void testImportAttributeFromNestedBinarySubModule() {
-    final String testDir = getTestName(true);
-    runWithAdditionalClassEntryInSdkRoots(testDir + "/site-packages", () -> {
-      runWithAdditionalClassEntryInSdkRoots(testDir + "/python_stubs", () -> {
-        PsiFile file = myFixture.configureByFile(testDir + "/ImportAttributeFromNestedBinarySubModule.py");
-        assertResolveResult(doResolve(file), PyFunction.class, "func", "binary.py");
+    final String testDir = resolve.get().getTestName(true);
+    resolve.get().runWithAdditionalClassEntryInSdkRoots(testDir + "/site-packages", () -> {
+      resolve.get().runWithAdditionalClassEntryInSdkRoots(testDir + "/python_stubs", () -> {
+        PsiFile file = resolve.get().getFixture().configureByFile(testDir + "/ImportAttributeFromNestedBinarySubModule.py");
+        assertResolveResult(resolve.get().doResolve(file), PyFunction.class, "func", "binary.py");
       });
     });
   }
 
+  @Test
   public void testImportNestedBinarySubModule() {
-    final String testDir = getTestName(true);
-    runWithAdditionalClassEntryInSdkRoots(testDir + "/site-packages", () -> {
-      runWithAdditionalClassEntryInSdkRoots(testDir + "/python_stubs", () -> {
-        for (PsiFile file : myFixture.configureByFiles(testDir + "/import_binary.py",
+    final String testDir = resolve.get().getTestName(true);
+    resolve.get().runWithAdditionalClassEntryInSdkRoots(testDir + "/site-packages", () -> {
+      resolve.get().runWithAdditionalClassEntryInSdkRoots(testDir + "/python_stubs", () -> {
+        for (PsiFile file : resolve.get().getFixture().configureByFiles(testDir + "/import_binary.py",
                                                        testDir + "/import_and_reference_binary.py",
                                                        testDir + "/from_import_binary.py")) {
-          assertResolveResult(doResolve(file), PyFile.class, "binary.py", null);
+          assertResolveResult(resolve.get().doResolve(file), PyFile.class, "binary.py", null);
         }
       });
     });
   }
 
   // PY-45541
+  @Test
   public void testCanonicalNameOfNumpyNdarray() {
-    Project project = myFixture.getProject();
-    final String testDir = getTestName(true);
-    runWithAdditionalClassEntryInSdkRoots(testDir + "/site-packages", () -> {
-      runWithAdditionalClassEntryInSdkRoots(testDir + "/python_stubs", () -> {
-        PyClass ndarrayClass = assertOneElement(PyClassNameIndex.findByQualifiedName("numpy.core._multiarray_umath.ndarray",
-                                                                                     project, GlobalSearchScope.allScope(project)));
-        QualifiedName canonicalImportPath = QualifiedNameFinder.findCanonicalImportPath(ndarrayClass, null);
+    Project project = resolve.get().getFixture().getProject();
+    final String testDir = resolve.get().getTestName(true);
+    resolve.get().runWithAdditionalClassEntryInSdkRoots(testDir + "/site-packages", () -> {
+      resolve.get().runWithAdditionalClassEntryInSdkRoots(testDir + "/python_stubs", () -> {
+        QualifiedName canonicalImportPath = ReadAction.computeBlocking(() -> {
+          PyClass ndarrayClass = assertThat(PyClassNameIndex.findByQualifiedName("numpy.core._multiarray_umath.ndarray",
+                                                                                 project, GlobalSearchScope.allScope(project))).singleElement().actual();
+          return QualifiedNameFinder.findCanonicalImportPath(ndarrayClass, null);
+        });
         assertEquals(QualifiedName.fromDottedString("numpy"), canonicalImportPath);
       });
     });
   }
 
   // PY-49156
+  @Test
   public void testFromPackageImportIntoInitConflictWithAssignment() {
-    myFixture.copyDirectoryToProject("fromPackageImportIntoInitConflictWithAssignment/pack", "pack");
-    final PsiFile psiFile = myFixture.configureByFile("pack/__init__.py");
-    final PsiElement result = doResolve(psiFile);
-    assertInstanceOf(result, PyFile.class);
+    resolve.get().getFixture().copyDirectoryToProject("fromPackageImportIntoInitConflictWithAssignment/pack", "pack");
+    final PsiFile psiFile = resolve.get().getFixture().configureByFile("pack/__init__.py");
+    final PsiElement result = resolve.get().doResolve(psiFile);
+    assertInstanceOf(PyFile.class, result);
     assertEquals("mod.py", ((PyFile)result).getName());
   }
 
   // PY-17627
+  @Test
   public void testClassAttributeDefinedInClassMethodInOtherFile() {
-    assertResolvesTo(PyTargetExpression.class, "attr");
+    resolve.get().assertResolvesTo(PyTargetExpression.class, "attr");
   }
 }

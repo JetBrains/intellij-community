@@ -15,49 +15,71 @@
  */
 package com.jetbrains.python.quickFixes;
 
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.jetbrains.python.PyPsiBundle;
-import com.jetbrains.python.PyQuickFixTestCase;
+import com.jetbrains.python.PyQuickFixTestFixture;
 import com.jetbrains.python.allure.Layers;
 import com.jetbrains.python.allure.Subsystems;
 import com.jetbrains.python.inspections.PyClassHasNoInitInspection;
 import com.jetbrains.python.inspections.unresolvedReference.PyUnresolvedReferencesInspection;
 import com.jetbrains.python.psi.LanguageLevel;
+import org.junit.jupiter.api.Test;
 
+import static com.jetbrains.python.PyQuickFixTestFixtures.pyQuickFixFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
+
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/quickFixes/PyAddMethodQuickFixTest")
 @Subsystems.QuickFixes
 @Layers.Functional
-public class PyAddMethodQuickFixTest extends PyQuickFixTestCase {
+public class PyAddMethodQuickFixTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyQuickFixTestFixture> quickFix = pyQuickFixFixture(moduleFixture);
 
+  @Test
   public void testAddInit() {
-    doQuickFixTest(PyClassHasNoInitInspection.class,
+    quickFix.get().doQuickFixTest(PyClassHasNoInitInspection.class,
                    PyPsiBundle.message("QFIX.add.method.to.class", "__init__", "A"),
                    LanguageLevel.PYTHON27);
   }
 
+  @Test
   public void testAddInitAfterDocstring() {
-    doQuickFixTest(PyClassHasNoInitInspection.class,
+    quickFix.get().doQuickFixTest(PyClassHasNoInitInspection.class,
                    PyPsiBundle.message("QFIX.add.method.to.class", "__init__", "A"),
                    LanguageLevel.PYTHON27);
   }
 
+  @Test
   public void testAddMethodReplacePass() {
-    doQuickFixTest(PyUnresolvedReferencesInspection.class, PyPsiBundle.message("QFIX.add.method.to.class", "y", "A"));
+    quickFix.get().doQuickFixTest(PyUnresolvedReferencesInspection.class, PyPsiBundle.message("QFIX.add.method.to.class", "y", "A"));
   }
 
+  @Test
   public void testAddMethodFromInstance() {
-    doQuickFixTest(PyUnresolvedReferencesInspection.class, PyPsiBundle.message("QFIX.add.method.to.class", "y", "A"));
+    quickFix.get().doQuickFixTest(PyUnresolvedReferencesInspection.class, PyPsiBundle.message("QFIX.add.method.to.class", "y", "A"));
   }
 
   // PY-53120
+  @Test
   public void testAddAsyncMethodFromInstance() {
-    doQuickFixTest(PyUnresolvedReferencesInspection.class, PyPsiBundle.message("QFIX.add.method.to.class", "y", "A"));
+    quickFix.get().doQuickFixTest(PyUnresolvedReferencesInspection.class, PyPsiBundle.message("QFIX.add.method.to.class", "y", "A"));
   }
 
+  @Test
   public void testAddMethodFromMethod() {
-    doQuickFixTest(PyUnresolvedReferencesInspection.class, PyPsiBundle.message("QFIX.add.method.to.class", "y", "A"));
+    quickFix.get().doQuickFixTest(PyUnresolvedReferencesInspection.class, PyPsiBundle.message("QFIX.add.method.to.class", "y", "A"));
   }
 
   // PY-53120
+  @Test
   public void testAddAsyncMethodFromMethod() {
-    doQuickFixTest(PyUnresolvedReferencesInspection.class, PyPsiBundle.message("QFIX.add.method.to.class", "y", "A"));
+    quickFix.get().doQuickFixTest(PyUnresolvedReferencesInspection.class, PyPsiBundle.message("QFIX.add.method.to.class", "y", "A"));
   }
 }

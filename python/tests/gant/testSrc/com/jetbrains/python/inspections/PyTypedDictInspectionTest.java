@@ -1,19 +1,33 @@
 // Copyright 2000-2019 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.jetbrains.python.inspections;
 
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.jetbrains.python.allure.Layers;
 import com.jetbrains.python.allure.Subsystems;
-
-import com.jetbrains.python.fixtures.PyInspectionTestCase;
+import com.jetbrains.python.fixtures.PyInspectionTestFixture;
 import com.jetbrains.python.psi.LanguageLevel;
-import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Test;
 
+import static com.jetbrains.python.fixtures.PyInspectionTestFixtures.pyInspectionFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
+
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/inspections/PyTypedDictInspection")
 @Subsystems.Inspections
 @Layers.Functional
-public class PyTypedDictInspectionTest extends PyInspectionTestCase {
+public class PyTypedDictInspectionTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyInspectionTestFixture> inspection = pyInspectionFixture(moduleFixture, PyTypedDictInspection.class);
 
+  @Test
   public void testUnknownKey() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing import TypedDict
                    class Movie(TypedDict, total=False):
                        name: str
@@ -28,16 +42,18 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
                    """);
   }
 
+  @Test
   public void testMetaclass() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing import TypedDict
 
                    class Movie(TypedDict, <warning descr="Specifying a metaclass is not allowed in TypedDict">metaclass=Meta</warning>):
                        name: str""");
   }
 
+  @Test
   public void testExtraClassDeclarations() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing import TypedDict
                    class Movie(TypedDict):
                        name: str
@@ -48,16 +64,18 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
                                ...</warning>""");
   }
 
+  @Test
   public void testInitializer() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing import TypedDict
                    class Movie(TypedDict):
                        name: str
                        year: int = <warning descr="Right-hand side values are not supported in TypedDict">42</warning>""");
   }
 
+  @Test
   public void testPass() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing import TypedDict
                    class Movie(TypedDict):
                        ...
@@ -65,8 +83,9 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
                        pass""");
   }
 
+  @Test
   public void testNonTypedDictAsSuperclass() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing import TypedDict, NamedTuple
                    class Bastard:
                        pass
@@ -80,18 +99,21 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
                        a: str""");
   }
 
+  @Test
   public void testNameAndVariableNameDoNotMatch() {
-    doTestByText("from typing import TypedDict\n" +
+    inspection.get().doTestByText("from typing import TypedDict\n" +
                  "Movie2 = TypedDict(<warning descr=\"First argument has to match the variable name\">'Movie'</warning>, {'name': str, 'year': int}, total=False)");
   }
 
+  @Test
   public void testKeyTypesAlternativeSyntax() {
-    doTestByText("from typing import TypedDict, Any, Optional\n" +
+    inspection.get().doTestByText("from typing import TypedDict, Any, Optional\n" +
                  "Movie = TypedDict('Movie', {'name': Optional[int], 'smth': type, 'smthElse': Any, 'year': <weak_warning descr=\"Value must be a type\">2</weak_warning>}, total=False)");
   }
 
+  @Test
   public void testTypeHintInParenthesis() {
-    doTestByText(
+    inspection.get().doTestByText(
       """
         class B(TypedDict):
             a: (
@@ -100,8 +122,9 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
             )""");
   }
 
+  @Test
   public void testKeyTypes() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing import TypedDict, Any, Optional
                    class Movie(TypedDict):
                        name: Optional[int]
@@ -110,8 +133,9 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
                        year: <weak_warning descr="Value must be a type">2</weak_warning>""");
   }
 
+  @Test
   public void testFinalKey() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing import TypedDict, Final
                    class Movie(TypedDict):
                        name: str
@@ -121,8 +145,9 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
                    years_since_epoch = m[YEAR] - 1970""");
   }
 
+  @Test
   public void testStringVariableAsKey() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing import TypedDict, Final
                    class Movie(TypedDict):
                        name: str
@@ -135,8 +160,9 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
                    print(m[<warning descr="TypedDict key must be a string literal; expected one of ('name', 'year')">year</warning>])""");
   }
 
+  @Test
   public void testDelStatement() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing import TypedDict, Literal
                    class Movie(TypedDict):
                        name: str
@@ -153,8 +179,9 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
                        del m[k2]""");
   }
 
+  @Test
   public void testDictModificationMethods() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing import TypedDict
                    class Movie(TypedDict, total=False):
                        name: str
@@ -162,7 +189,7 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
                    m = Movie(name='Alien', year=1979)
                    m.<warning descr="This operation might break TypedDict consistency">clear</warning>()
                    m.<warning descr="This operation might break TypedDict consistency">popitem</warning>()""");
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing import TypedDict
                    class Movie(TypedDict):
                        name: str
@@ -178,8 +205,9 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
                    m.setdefault('based_on_book', <warning descr="Expected type 'bool', got 'Literal[42]' instead">42</warning>)""");
   }
 
+  @Test
   public void testUpdateMethods() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing import TypedDict, Optional
                    class Movie(TypedDict):
                        name: str
@@ -194,8 +222,9 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
                    m.update([('name',<warning descr="Expected type 'str', got 'Literal[1984]' instead">1984</warning>), ('year',None)])""");
   }
 
+  @Test
   public void testDocString() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing import TypedDict
                    class Cinema(TypedDict):
                        ""\"
@@ -203,8 +232,9 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
                        ""\"""");
   }
 
+  @Test
   public void testIncorrectTypedDictArguments() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing import TypedDict
                    BadTD1 = TypedDict("BadTD1", <warning descr="Expected dictionary literal">[1, 2, 3]</warning>)
                    
@@ -213,8 +243,9 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
                    """);
   }
 
+  @Test
   public void testTypedDictNonStringKey() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing import TypedDict
                    Movie = TypedDict('Movie', {'name': str, 'year': int}, total=False)
                    class Movie2(TypedDict, total=False):
@@ -226,8 +257,9 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
                    movie2[<warning descr="TypedDict key must be a string literal; expected one of ('name', 'year')">2</warning>]""");
   }
 
+  @Test
   public void testTypedDictKeyValueWrite() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing import TypedDict
                    Movie = TypedDict('Movie', {'name': str, 'year': int}, total=False)
                    class Movie2(TypedDict, total=False):
@@ -239,8 +271,9 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
                    """);
   }
 
+  @Test
   public void testTypedDictKeyValueWriteToTypedDictField() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing import TypedDict
                    X = TypedDict('X', {'d': dict}, total=False)
                    class X2(TypedDict, total=False):
@@ -250,33 +283,38 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
                    x['d']['k'], x2['d']['k'] = 'v', 'v'""");
   }
 
+  @Test
   public void testIncorrectTotalityValue() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing import TypedDict
                    class X(TypedDict, total=<warning descr="Value of 'total' must be True or False">1</warning>):
                        x: int
                    """);
   }
 
+  @Test
   public void testIncorrectTotalityValueAlternativeSyntax() {
-    doTestByText("from typing import TypedDict\n" +
+    inspection.get().doTestByText("from typing import TypedDict\n" +
                  "X = TypedDict('X', {'x': int}, total=<warning descr=\"Value of 'total' must be True or False\">1</warning>)");
   }
 
+  @Test
   public void testUnexpectedInitClassArgument() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing import TypedDict
                    class A(TypedDict, <warning descr="Unexpected argument 'ab' for __init_subclass__ of TypedDict">ab=False</warning>):
                        i: int""");
   }
 
+  @Test
   public void testUnexpectedArgumentAlternativeSyntax() {
-    doTestByText("from typing import TypedDict\n" +
+    inspection.get().doTestByText("from typing import TypedDict\n" +
                  "X = TypedDict('X', {'x': int}, abb=False)");
   }
 
+  @Test
   public void testGetWithIncorrectKeyType() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing import TypedDict
                    class X(TypedDict):
                        x: int
@@ -284,8 +322,9 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
                    x.get(<warning descr="Key should be string">42</warning>, 67)""");
   }
 
+  @Test
   public void testGetWithIncorrectKeyValue() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing import TypedDict
                    class X(TypedDict):
                        x: int
@@ -295,13 +334,15 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-39404
+  @Test
   public void testImportedTypedDict() {
-    doMultiFileTest();
+    inspection.get().doMultiFileTest();
   }
 
   // PY-40906
+  @Test
   public void testLiteralAsTypedDictKey() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing import TypedDict, Literal, Union
                    class Movie(TypedDict):
                        name: str
@@ -321,8 +362,9 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-44714
+  @Test
   public void testNoneAsType() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing import TypedDict
                    class X(TypedDict):
                        n: None
@@ -331,8 +373,9 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-50025
+  @Test
   public void testNoWarningInSubscriptionExpressionOnDictLiteral() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    ROMAN = {'I': 1, 'V': 5, 'X': 10, 'L': 50, 'C': 100, 'D': 500, 'M': 1000}
                    class Solution:
                        def romanToInt(self, roman: str) -> int:
@@ -343,14 +386,16 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-50113
+  @Test
   public void testNoWarningInGetMethodOnDictLiteral() {
-    doTestByText("def baz(param: str):\n" +
+    inspection.get().doTestByText("def baz(param: str):\n" +
                  "    {'a': 1}.get(param)");
   }
 
   // PY-43689
+  @Test
   public void testNoWarningOnTypesUsingForwardReferences() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing import TypedDict
                    class MyDict(TypedDict):
                        sub: 'SubDict'
@@ -359,16 +404,18 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-43689
+  @Test
   public void testNoWarningOnUnionTypesUsingBinaryOrOperator() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing import TypedDict
                    class A(TypedDict):
                        a: int | str""");
   }
 
   // PY-53611
+  @Test
   public void testRequiredOutsideTypedDictItems() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing_extensions import Required, NotRequired
                    x: <warning descr="'Required' can be used only in a TypedDict definition">Required</warning>[int]
                    y = print(<warning descr="'NotRequired' can be used only in a TypedDict definition">NotRequired</warning>[int])
@@ -377,8 +424,9 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-53611
+  @Test
   public void testNestedQualifiers() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing_extensions import TypedDict, Required, NotRequired, ReadOnly
                    
                    class A(TypedDict):
@@ -398,16 +446,18 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-53611
+  @Test
   public void testRequiredWithMultipleParameters() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing_extensions import TypedDict, Annotated, Required, NotRequired
                    Alternative = TypedDict("Alternative", {'x': Annotated[Required[int], "constraint"],
                                                            'y': NotRequired[<warning descr="'NotRequired' must have exactly one type argument">int, "constraint"</warning>]})""");
   }
 
   // PY-55092
+  @Test
   public void testGenericTypedDictNoWarnings() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing import TypeVar, TypedDict, Generic
                    T = TypeVar('T')
                    class Group(TypedDict, Generic[T]):
@@ -417,8 +467,9 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-64127, PY-64128
+  @Test
   public void testGenericTypedDictWithNewStyleSyntaxNoWarnings() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing import TypedDict
                    class Group[T](TypedDict):
                        key: T
@@ -427,8 +478,9 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-55044
+  @Test
   public void testTypedDictKwargsParameter() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing import TypedDict, Unpack
 
                    class Movie(TypedDict):
@@ -442,8 +494,9 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-73099
+  @Test
   public void testReadOnly() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing_extensions import TypedDict, Required, ReadOnly, Literal
                    
                    class Movie(TypedDict):
@@ -460,8 +513,9 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
                    """);
   }
 
+  @Test
   public void testOverridenReadOnly() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing_extensions import TypedDict, Required, ReadOnly
                    
                    class VisualArt(TypedDict):
@@ -476,8 +530,9 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
                    """);
   }
 
+  @Test
   public void testChainedQualifiers() {
-    doTestByText(
+    inspection.get().doTestByText(
       """
         from typing_extensions import NotRequired, ReadOnly, TypedDict, Required
 
@@ -491,8 +546,9 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
     );
   }
 
+  @Test
   public void testUpdateReadOnlyMember() {
-    doTestByText(
+    inspection.get().doTestByText(
       """
         from typing import TypedDict, NotRequired
         from typing_extensions import ReadOnly
@@ -508,8 +564,9 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
     );
   }
 
+  @Test
   public void testCorrectOverriden() {
-    doTestByText(
+    inspection.get().doTestByText(
       """
         from typing import TypedDict
         from typing_extensions import ReadOnly
@@ -527,9 +584,10 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-76878
+  @Test
   public void testMixedMutableAndReadOnlyFieldsMerging313() {
-    runWithLanguageLevel(LanguageLevel.PYTHON313, () -> {
-      doTestByText("""
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON313, () -> {
+      inspection.get().doTestByText("""
         from typing import TypedDict
         from typing_extensions import ReadOnly
         
@@ -548,9 +606,10 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-76878
+  @Test
   public void testReadOnlyMutableMergeConflict313() {
-    runWithLanguageLevel(LanguageLevel.PYTHON313, () -> {
-      doTestByText("""
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON313, () -> {
+      inspection.get().doTestByText("""
         from typing import TypedDict
         from typing_extensions import ReadOnly
         
@@ -567,9 +626,10 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-76878
+  @Test
   public void testMutableTypeMismatchMerging313() {
-    runWithLanguageLevel(LanguageLevel.PYTHON313, () -> {
-      doTestByText("""
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON313, () -> {
+      inspection.get().doTestByText("""
         from typing import TypedDict
         
         class Base1(TypedDict):
@@ -585,9 +645,10 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-76878
+  @Test
   public void testRequiredNotRequiredMergeConflict313() {
-    runWithLanguageLevel(LanguageLevel.PYTHON313, () -> {
-      doTestByText("""
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON313, () -> {
+      inspection.get().doTestByText("""
         from typing import TypedDict, NotRequired
         
         class Base1(TypedDict, total=False):
@@ -603,9 +664,10 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-76878
+  @Test
   public void testReadOnlyOverrideMutableRequired313() {
-    runWithLanguageLevel(LanguageLevel.PYTHON313, () -> {
-      doTestByText("""
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON313, () -> {
+      inspection.get().doTestByText("""
         from typing import TypedDict
         from typing_extensions import ReadOnly
         
@@ -619,9 +681,10 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-76878
+  @Test
   public void testOverrideMutableRequiredAsNotRequired313() {
-    runWithLanguageLevel(LanguageLevel.PYTHON313, () -> {
-      doTestByText("""
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON313, () -> {
+      inspection.get().doTestByText("""
         from typing import TypedDict, NotRequired
         
         class Base(TypedDict):
@@ -634,9 +697,10 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-76878
+  @Test
   public void testOverrideReadOnlyRequiredAsNotRequired313() {
-    runWithLanguageLevel(LanguageLevel.PYTHON313, () -> {
-      doTestByText("""
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON313, () -> {
+      inspection.get().doTestByText("""
         from typing import TypedDict, NotRequired
         from typing_extensions import ReadOnly
         
@@ -650,9 +714,10 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-76878
+  @Test
   public void testValidReadOnlyOverride313() {
-    runWithLanguageLevel(LanguageLevel.PYTHON313, () -> {
-      doTestByText("""
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON313, () -> {
+      inspection.get().doTestByText("""
         from typing import TypedDict
         from typing_extensions import ReadOnly
         
@@ -666,9 +731,10 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-76878
+  @Test
   public void testReadOnlyTypeMismatchOverride313() {
-    runWithLanguageLevel(LanguageLevel.PYTHON313, () -> {
-      doTestByText("""
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON313, () -> {
+      inspection.get().doTestByText("""
         from typing import TypedDict
         from typing_extensions import ReadOnly
         
@@ -682,9 +748,10 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-76878
+  @Test
   public void testMutableInvariantMismatchOverride313() {
-    runWithLanguageLevel(LanguageLevel.PYTHON313, () -> {
-      doTestByText("""
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON313, () -> {
+      inspection.get().doTestByText("""
         from typing import TypedDict
         
         class Base(TypedDict):
@@ -697,8 +764,9 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-78174
+  @Test
   public void testRawDictTypeInferredForDictLiteral() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    d = {'name': 'Matrix', 'year': 1999}
                    def f():
                        d['name'] = 1
@@ -706,8 +774,9 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-76878
+  @Test
   public void testReadonlyListInvarianceOverride313() {
-    runWithLanguageLevel(LanguageLevel.PYTHON313, () -> doTestByText("""
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON313, () -> inspection.get().doTestByText("""
     from typing import TypedDict
     from typing_extensions import ReadOnly
     
@@ -723,8 +792,9 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-76878
+  @Test
   public void testReadonlySequenceCovarianceOverride313() {
-    runWithLanguageLevel(LanguageLevel.PYTHON313, () -> doTestByText("""
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON313, () -> inspection.get().doTestByText("""
     from typing import TypedDict, Sequence
     from typing_extensions import ReadOnly
 
@@ -740,8 +810,9 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-76878
+  @Test
   public void testReadonlyDictInvarianceVsMappingCovariance313() {
-    runWithLanguageLevel(LanguageLevel.PYTHON313, () -> doTestByText("""
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON313, () -> inspection.get().doTestByText("""
     from typing import TypedDict, Mapping
     from typing_extensions import ReadOnly
 
@@ -763,8 +834,9 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-76878
+  @Test
   public void testReadonlyCallableVarianceOverride313() {
-    runWithLanguageLevel(LanguageLevel.PYTHON313, () -> doTestByText("""
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON313, () -> inspection.get().doTestByText("""
     from typing import TypedDict, Callable
     from typing_extensions import ReadOnly
 
@@ -783,8 +855,9 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-76878
+  @Test
   public void testReadonlyTupleCovarianceOverride313() {
-    runWithLanguageLevel(LanguageLevel.PYTHON313, () -> doTestByText("""
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON313, () -> inspection.get().doTestByText("""
     from typing import TypedDict
     from typing_extensions import ReadOnly
 
@@ -802,8 +875,9 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-76878
+  @Test
   public void testReadonlyMutableSequenceInvarianceOverride313() {
-    runWithLanguageLevel(LanguageLevel.PYTHON313, () -> doTestByText("""
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON313, () -> inspection.get().doTestByText("""
       from typing import TypedDict, MutableSequence
       from typing_extensions import ReadOnly
 
@@ -819,8 +893,9 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-76878
+  @Test
   public void testReadonlyMappingKeyInvarianceOverride313() {
-    runWithLanguageLevel(LanguageLevel.PYTHON313, () -> doTestByText("""
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON313, () -> inspection.get().doTestByText("""
       from typing import TypedDict, Mapping
       from typing_extensions import ReadOnly
 
@@ -836,8 +911,9 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-76878
+  @Test
   public void testReadonlySequenceVsCollectionCovarianceAndWidening313() {
-    runWithLanguageLevel(LanguageLevel.PYTHON313, () -> doTestByText("""
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON313, () -> inspection.get().doTestByText("""
       from typing import TypedDict, Sequence, Collection
       from typing_extensions import ReadOnly
 
@@ -859,8 +935,9 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-76878
+  @Test
   public void testReadonlyDequeInvarianceOverride313() {
-    runWithLanguageLevel(LanguageLevel.PYTHON313, () -> doTestByText("""
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON313, () -> inspection.get().doTestByText("""
       from typing import TypedDict, Deque
       from typing_extensions import ReadOnly
 
@@ -876,8 +953,9 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-76878
+  @Test
   public void testReadonlyMutableMappingInvarianceOverride313() {
-    runWithLanguageLevel(LanguageLevel.PYTHON313, () -> doTestByText("""
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON313, () -> inspection.get().doTestByText("""
       from typing import TypedDict, MutableMapping
       from typing_extensions import ReadOnly
 
@@ -893,8 +971,9 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-76878
+  @Test
   public void testReadonlyMappingFromDefaultDictIsOk313() {
-    runWithLanguageLevel(LanguageLevel.PYTHON313, () -> doTestByText("""
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON313, () -> inspection.get().doTestByText("""
       from typing import TypedDict, Mapping, DefaultDict
       from typing_extensions import ReadOnly
 
@@ -910,8 +989,9 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-76878
+  @Test
   public void testReadonlyIterableCovarianceAndWidening313() {
-    runWithLanguageLevel(LanguageLevel.PYTHON313, () -> doTestByText("""
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON313, () -> inspection.get().doTestByText("""
       from typing import TypedDict, Iterable
       from typing_extensions import ReadOnly
 
@@ -933,8 +1013,9 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-85421
+  @Test
   public void testClosedParameterRequiresBooleanValue() {
-    runWithLanguageLevel(LanguageLevel.PYTHON313, () -> doTestByText(
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON313, () -> inspection.get().doTestByText(
       """
       from typing_extensions import TypedDict
       
@@ -945,8 +1026,9 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-85421
+  @Test
   public void testClosedParameterInheritanceConstraints() {
-    runWithLanguageLevel(LanguageLevel.PYTHON313, () -> doTestByText(
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON313, () -> inspection.get().doTestByText(
       """
       from typing_extensions import TypedDict
   
@@ -966,8 +1048,9 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-85421
+  @Test
   public void testClosedPropertyInheritedFromSuperclass() {
-    runWithLanguageLevel(LanguageLevel.PYTHON313, () -> doTestByText(
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON313, () -> inspection.get().doTestByText(
       """
       from typing_extensions import TypedDict
       
@@ -996,8 +1079,9 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-85421
+  @Test
   public void testClosedTrueRequiresReadOnlyExtraItems() {
-    runWithLanguageLevel(LanguageLevel.PYTHON313, () -> doTestByText(
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON313, () -> inspection.get().doTestByText(
       """
       from typing import Never
       from typing_extensions import TypedDict, ReadOnly
@@ -1021,8 +1105,9 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-85421
+  @Test
   public void testExtraItemsCannotBeRequiredOrNotRequired() {
-    runWithLanguageLevel(LanguageLevel.PYTHON313, () -> doTestByText(
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON313, () -> inspection.get().doTestByText(
       """
       from typing import NotRequired, Required
       from typing_extensions import TypedDict
@@ -1037,8 +1122,9 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-85421
+  @Test
   public void testExtraItemsImplicitlyNotRequired() {
-    runWithLanguageLevel(LanguageLevel.PYTHON313, () -> doTestByText(
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON313, () -> inspection.get().doTestByText(
       """
       from typing_extensions import TypedDict
       
@@ -1053,8 +1139,9 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-85421
+  @Test
   public void testExtraItemsRedeclarationRequiresReadOnlyInSuperclass() {
-    runWithLanguageLevel(LanguageLevel.PYTHON313, () -> doTestByText(
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON313, () -> inspection.get().doTestByText(
       """
       from typing import ReadOnly
       
@@ -1079,8 +1166,9 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-85421
+  @Test
   public void testExtraItemsEnforcesNotRequiredForNewKeys() {
-    runWithLanguageLevel(LanguageLevel.PYTHON313, () -> doTestByText(
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON313, () -> inspection.get().doTestByText(
       """
       from typing_extensions import TypedDict, ReadOnly
       from typing import NotRequired
@@ -1107,8 +1195,9 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-85421
+  @Test
   public void testExtraItemsTypedDictAssignmentWithRequiredKeyMismatch() {
-    runWithLanguageLevel(LanguageLevel.PYTHON313, () -> doTestByText(
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON313, () -> inspection.get().doTestByText(
       """
       from typing_extensions import TypedDict
       from typing import NotRequired
@@ -1134,8 +1223,9 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-85421
+  @Test
   public void testExtraItemsAssignmentRequiresNotRequiredKeys() {
-    runWithLanguageLevel(LanguageLevel.PYTHON313, () -> doTestByText(
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON313, () -> inspection.get().doTestByText(
       """
       from typing_extensions import TypedDict
       
@@ -1158,8 +1248,9 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-85421
+  @Test
   public void testReadOnlyExtraItemsAllowNarrowerTypesInSubclass() {
-    runWithLanguageLevel(LanguageLevel.PYTHON313, () -> doTestByText(
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON313, () -> inspection.get().doTestByText(
       """
       from typing_extensions import TypedDict, ReadOnly
   
@@ -1187,8 +1278,9 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-85421
+  @Test
   public void testExtraItemsTypeCompatibilityCheckedInAssignment() {
-    runWithLanguageLevel(LanguageLevel.PYTHON313, () -> doTestByText(
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON313, () -> inspection.get().doTestByText(
       """
       from typing_extensions import TypedDict
   
@@ -1211,8 +1303,9 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-85421
+  @Test
   public void testNonClosedTypedDictHasImplicitReadOnlyObjectExtraItems() {
-    runWithLanguageLevel(LanguageLevel.PYTHON313, () -> doTestByText("""
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON313, () -> inspection.get().doTestByText("""
     from typing_extensions import TypedDict
 
     class MovieExtraInt(TypedDict, extra_items=int):
@@ -1229,8 +1322,9 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-89006
+  @Test
   public void testDictModificationMethodsAllowedWhenAssignableToDict() {
-    runWithLanguageLevel(LanguageLevel.PYTHON313, () -> doTestByText(
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON313, () -> inspection.get().doTestByText(
       """
       from typing import NotRequired
       from typing_extensions import TypedDict
@@ -1266,8 +1360,9 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-76847
+  @Test
   public void testParamOverlapsWithTypedDict() {
-    doTestByText("""
+    inspection.get().doTestByText("""
     from typing import TypedDict, Unpack
     class TD1(TypedDict):
         v1: Required[int]
@@ -1279,11 +1374,5 @@ public class PyTypedDictInspectionTest extends PyInspectionTestCase {
     def foo1(v1: int, v2: str, /, **kwargs: Unpack[TD1]) -> None: # pos-only OK
         ...
     """);
-  }
-
-  @NotNull
-  @Override
-  protected Class<? extends PyInspection> getInspectionClass() {
-    return PyTypedDictInspection.class;
   }
 }

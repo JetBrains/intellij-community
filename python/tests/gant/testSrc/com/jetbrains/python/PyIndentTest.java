@@ -1,58 +1,84 @@
 // Copyright 2000-2021 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.jetbrains.python;
 
-import com.jetbrains.python.allure.Layers;
-import com.jetbrains.python.allure.Subsystems;
-
 import com.intellij.application.options.CodeStyle;
 import com.intellij.idea.TestFor;
 import com.intellij.openapi.actionSystem.IdeActions;
-import com.jetbrains.python.fixtures.PyTestCase;
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.EdtTestUtil;
+import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import com.jetbrains.python.allure.Layers;
+import com.jetbrains.python.allure.Subsystems;
+import com.jetbrains.python.fixtures.PyTestFixture;
 import com.jetbrains.python.psi.LanguageLevel;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Test;
 
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
 
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData")
 @Subsystems.Editing
 @Layers.Functional
-public class PyIndentTest extends PyTestCase {
+public class PyIndentTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyTestFixture> py = pyTestFixture(moduleFixture);
+
   private void doTest(@NotNull String before, @NotNull String after) {
-    myFixture.configureByText(getTestName(false) + ".py", before);
-    pressButton(IdeActions.ACTION_EDITOR_ENTER);
+    CodeInsightTestFixture myFixture = py.get().getFixture();
+    myFixture.configureByText(py.get().getTestName(false) + ".py", before);
+    EdtTestUtil.runInEdtAndWait(() -> py.get().pressButton(IdeActions.ACTION_EDITOR_ENTER));
     myFixture.checkResult(after);
   }
 
+  @Test
   public void testSimpleIndent() {
     doTest("a=1<caret>", "a=1\n<caret>");
   }
 
+  @Test
   public void testIndentColon() {
     doTest("if a:<caret>", "if a:\n    <caret>");
   }
 
+  @Test
   public void testIndentStatementList() {
     doTest("if a:<caret>\n    print a", "if a:\n    <caret>\n    print a");
   }
 
+  @Test
   public void testIndentStatementList2() {
     doTest("while a:\n    print a<caret>", "while a:\n    print a\n    <caret>");
   }
 
+  @Test
   public void testIndentStatementList3() {
     doTest("if a:\n    print a<caret>\n\nprint b", "if a:\n    print a\n    <caret>\n\nprint b");
   }
 
+  @Test
   public void testIndentOneLineStatementList() {
     doTest("if a:\n    if b: print c<caret>\n    print d", "if a:\n    if b: print c\n    <caret>\n    print d");
   }
 
+  @Test
   public void testIndentOneLineStatementListBreak() {
     doTest("if a:\n    if b:<caret> print c\n    print d", "if a:\n    if b:\n        <caret>print c\n    print d");
   }
 
+  @Test
   public void testAlignInList() {
     doTest("__all__ = [a,<caret>", "__all__ = [a,\n" + "           <caret>");
   }
 
+  @Test
   public void testAlignInListMiddle() {
     doTest("__all__ = [a,<caret>\n" +
            "           c]",
@@ -62,6 +88,7 @@ public class PyIndentTest extends PyTestCase {
                         c]""");
   }
 
+  @Test
   public void testAlignInListMiddle2() {
     doTest("""
              __all__ = [a,
@@ -74,10 +101,12 @@ public class PyIndentTest extends PyTestCase {
                         c]""");
   }
 
+  @Test
   public void testAlignInListComp() {
     doTest("__all__ = [a for<caret>", "__all__ = [a for\n" + "           <caret>");
   }
 
+  @Test
   public void testAlignInListOnceMore() {  // PY-2407
     doTest("""
              for id in ["SEARCH_RESULT_ATTRIBUTES",\s
@@ -90,12 +119,14 @@ public class PyIndentTest extends PyTestCase {
                         <caret>]:""");
   }
 
+  @Test
   public void testAlignInDict() {
     doTest("some_call({'aaa': 'v1',<caret>})",
            "some_call({'aaa': 'v1',\n" +
            "           <caret>})");
   }
 
+  @Test
   public void testAlignInDictInParams() {  // PY-1947
     doTest("foobar({<caret>})",
            """
@@ -104,6 +135,7 @@ public class PyIndentTest extends PyTestCase {
              })""");
   }
 
+  @Test
   public void testIndentDictMissingValue() {  // PY-1469
     doTest("""
              some_dict = {
@@ -116,6 +148,7 @@ public class PyIndentTest extends PyTestCase {
              }""");
   }
 
+  @Test
   public void testIndentDictStringValue() {  // PY-1469
     doTest("""
              some_dict = {
@@ -128,6 +161,7 @@ public class PyIndentTest extends PyTestCase {
              }""");
   }
 
+  @Test
   public void testClass() {
     doTest("class A:\n" + "    print a<caret>", """
       class A:
@@ -135,6 +169,7 @@ public class PyIndentTest extends PyTestCase {
           <caret>""");
   }
 
+  @Test
   public void testClass2() {
     doTest("""
              class CombatExpertiseFeat(Ability):
@@ -147,6 +182,7 @@ public class PyIndentTest extends PyTestCase {
                      <caret>""");
   }
 
+  @Test
   public void testClass2_1() {
     doTest(
       """
@@ -163,6 +199,7 @@ public class PyIndentTest extends PyTestCase {
         class C2: pass""");
   }
 
+  @Test
   public void testMultiDedent() {
     doTest("""
              class CombatExpertiseFeat(Ability):
@@ -175,6 +212,7 @@ public class PyIndentTest extends PyTestCase {
                      <caret>""");
   }
 
+  @Test
   public void testMultiDedent1() {
     doTest("""
              class CombatExpertiseFeat(Ability):
@@ -187,6 +225,7 @@ public class PyIndentTest extends PyTestCase {
                          <caret>""");
   }
 
+  @Test
   public void testMultiDedent2() {
     doTest("class CombatExpertiseFeat(Ability):\n" + "    def getAvailableActions(self): result = ArrayList()<caret>",
            """
@@ -195,6 +234,7 @@ public class PyIndentTest extends PyTestCase {
                  <caret>""");
   }
 
+  @Test
   public void testIfElse() {
     doTest("""
              if a:<caret>
@@ -208,6 +248,7 @@ public class PyIndentTest extends PyTestCase {
                  c""");
   }
 
+  @Test
   public void testIfElse2() {
     doTest("""
              if a:
@@ -221,22 +262,27 @@ public class PyIndentTest extends PyTestCase {
                  c""");
   }
 
+  @Test
   public void testEnterInEmptyParens() {      // PY-433
     doTest("foo(<caret>)", "foo(\n    <caret>\n)");
   }
 
+  @Test
   public void testEnterInEmptyList() {
     doTest("[<caret>]", "[\n    <caret>\n]");
   }
 
+  @Test
   public void testEnterInEmptyDict() {
     doTest("{<caret>}", "{\n    <caret>\n}");
   }
 
+  @Test
   public void testEnterInEmptyTuple() {
     doTest("(<caret>)", "(\n    <caret>\n)");
   }
 
+  @Test
   public void testEnterInNonEmptyTuple() {
     doTest("""
              (
@@ -249,12 +295,14 @@ public class PyIndentTest extends PyTestCase {
              )""");
   }
 
+  @Test
   public void testEnterInNonEmptyArgList() {  // PY-1947
     doTest("Task(<caret>params=1)",
            "Task(\n" +
            "    <caret>params=1)");
   }
 
+  @Test
   public void testEnterInNonClosedArgList() {   // PY-4863
     doTest("""
              class C:
@@ -267,6 +315,7 @@ public class PyIndentTest extends PyTestCase {
                                                 <caret>""");
   }
 
+  @Test
   public void testEnterInSet() {  // PY-1947
     doTest("test_set = {<caret>'some_value'}",
            "test_set = {\n" +
@@ -274,12 +323,14 @@ public class PyIndentTest extends PyTestCase {
 
   }
 
+  @Test
   public void testEnterInList() {  // PY-1947
     doTest("test_list = [<caret>'some_value']",
            "test_list = [\n" +
            "    <caret>'some_value']");
   }
 
+  @Test
   public void testEnterInDictInTuple() {  // PY-1947
     doTest("td = ({<caret>})",
            """
@@ -288,16 +339,19 @@ public class PyIndentTest extends PyTestCase {
              })""");
   }
 
+  @Test
   public void testEnterInTuple() {  // PY-1947
     doTest("test_tuple = (<caret>'some_value')",
            "test_tuple = (\n" +
            "    <caret>'some_value')");
   }
 
+  @Test
   public void testIndentAfterComment() {   // PY-641
     doTest("def foo():\n    #some_call()<caret>\n    another_call()", "def foo():\n    #some_call()\n    <caret>\n    another_call()");
   }
 
+  @Test
   public void testUnindentAfterReturn() {  // PY-289
     doTest("""
              def foo():
@@ -310,6 +364,7 @@ public class PyIndentTest extends PyTestCase {
                  <caret>""");
   }
 
+  @Test
   public void testUnindentAfterReturnNotLast() {  // PY-289
     doTest("""
              def foo():
@@ -325,6 +380,7 @@ public class PyIndentTest extends PyTestCase {
     );
   }
 
+  @Test
   public void testIndentAfterTrailingComment() {  // PY-2137
     doTest("""
              def foo()
@@ -339,6 +395,7 @@ public class PyIndentTest extends PyTestCase {
              """);
   }
 
+  @Test
   public void testIndentAfterModuleLevelStatement() {  // PY-3572
     doTest("""
              def a(var):
@@ -357,6 +414,7 @@ public class PyIndentTest extends PyTestCase {
              """);
   }
 
+  @Test
   public void testNestedLists() {  // PY-4034
     doTest("""
              mat = [
@@ -373,14 +431,16 @@ public class PyIndentTest extends PyTestCase {
              ]""");
   }
 
+  @Test
   public void testAlignInCall() {  // PY-6360
-    CodeStyle.getSettings(myFixture.getProject())
+    CodeStyle.getSettings(py.get().getFixture().getProject())
              .getCommonSettings(PythonLanguage.getInstance()).ALIGN_MULTILINE_PARAMETERS_IN_CALLS = true;
     doTest("list(a,<caret>)",
            "list(a,\n" +
            "     <caret>)");
   }
 
+  @Test
   public void testRespectDedent() {  // PY-3009
     doTest("""
              if True:
@@ -393,6 +453,7 @@ public class PyIndentTest extends PyTestCase {
              <caret>""");
   }
 
+  @Test
   public void testIndentOnBackslash() {  // PY-7360
     doTest("def index():\n" +
            "    return 'some string' + \\<caret>",
@@ -402,11 +463,13 @@ public class PyIndentTest extends PyTestCase {
                      <caret>""");
   }
 
+  @Test
   public void testIndentOnBackslash2() {  // PY-6359
     doTest("a = b\\<caret>",
            "a = b\\\n    <caret>");
   }
 
+  @Test
   public void testAlignListBeforeEquals() {
       doTest("__all__ <caret>= [a,\n" +
              "           b]",
@@ -416,6 +479,7 @@ public class PyIndentTest extends PyTestCase {
                           b]""");
   }
 
+  @Test
   public void testAlignInIncompleteCall() {  // PY-6360
     doTest("""
              q = query.Nested(query.Term("type", "class"),<caret>
@@ -431,8 +495,9 @@ public class PyIndentTest extends PyTestCase {
   }
 
   // PY-24432
+  @Test
   public void testUnindentAfterEllipsis() {
-    runWithLanguageLevel(
+    py.get().runWithLanguageLevel(
       LanguageLevel.PYTHON34,
       () ->
         doTest("""
@@ -448,6 +513,7 @@ public class PyIndentTest extends PyTestCase {
   }
 
   @TestFor(issues = "PY-78251")
+  @Test
   public void testIndentAfterOnlyCommentInBlock() {
     doTest(
       """
@@ -462,6 +528,7 @@ public class PyIndentTest extends PyTestCase {
   }
 
   @TestFor(issues = "PY-78251")
+  @Test
   public void testIndentAfterOnlyCommentInFunctionFollowedByFunction() {
     doTest(
       """
@@ -484,6 +551,7 @@ public class PyIndentTest extends PyTestCase {
   }
 
   @TestFor(issues = "PY-78251")
+  @Test
   public void testIndentAfterOnlyCommentInBlockFollowedByDedentedStatement() {
     doTest(
       """
@@ -502,6 +570,7 @@ public class PyIndentTest extends PyTestCase {
   }
 
   @TestFor(issues = "PY-78251")
+  @Test
   public void testIndentAfterOnlyCommentInBlockAfterTrailingSpace() {
     doTest(
       "if True: \n    # Comment<caret>\nprint(1)\n",
@@ -509,6 +578,7 @@ public class PyIndentTest extends PyTestCase {
   }
 
   @TestFor(issues = "PY-78251")
+  @Test
   public void testIndentAfterSecondCommentInBlock() {
     doTest(
       """
@@ -527,6 +597,7 @@ public class PyIndentTest extends PyTestCase {
   }
 
   @TestFor(issues = "PY-78251")
+  @Test
   public void testIndentBeforeCommentInBlockOnSameLine() {
     doTest(
       """
@@ -541,6 +612,7 @@ public class PyIndentTest extends PyTestCase {
   }
 
   @TestFor(issues = "PY-78251")
+  @Test
   public void testIndentAfterCommentInBlockOnSameLine() {
     doTest(
       """

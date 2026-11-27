@@ -6,12 +6,14 @@ import com.jetbrains.python.allure.Components
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.components.service
 import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.RegistryKey
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.registerServiceInstance
 import com.intellij.util.io.write
 import com.jetbrains.python.Result
-import com.jetbrains.python.fixtures.PyTestCase
 import com.jetbrains.python.getOrThrow
 import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
 import org.mockito.Mockito
 import java.nio.file.attribute.FileTime
 import java.time.Duration
@@ -19,15 +21,13 @@ import java.time.Instant
 import kotlin.io.path.setLastModifiedTime
 import kotlin.time.Duration.Companion.minutes
 
+@TestApplication
+@RegistryKey(key = "disable.python.cache.memory.mapping", value = "true")
 @Subsystems.PackagingRequirements
 @Components.Pip
 @Layers.Functional
-class PypiPackageCacheTest : PyTestCase() {
-  override fun setUp() {
-    super.setUp()
-    setRegistryPropertyForTest("disable.python.cache.memory.mapping", "true")
-  }
-
+class PypiPackageCacheTest {
+  @Test
   fun testCacheShouldNotBeUpdatedIfLocalStorageIsntExpired(): Unit = timeoutRunBlocking(1.minutes) {
     withLocalStoredPackages(listOf("c-pkg", "a-pkg", "b-pkg"), Instant.now())
     withPypiLoaderThrowingError()
@@ -36,6 +36,7 @@ class PypiPackageCacheTest : PyTestCase() {
     assertThat(cache.search("").pages[0].contents().getOrThrow().toList()).contains("c-pkg", "a-pkg", "b-pkg")
   }
 
+  @Test
   fun testCacheShouldBeUpdatedIfLocalStorageIsExpired(): Unit = timeoutRunBlocking(1.minutes) {
     withLocalStoredPackages(listOf("a-pkg"), Instant.now().minus(Duration.ofDays(2)))
     withPypiPackages(listOf("c-pkg", "b-pkg", "a-pkg"))
@@ -44,6 +45,7 @@ class PypiPackageCacheTest : PyTestCase() {
     assertThat(cache.search("").pages[0].contents().getOrThrow().toList()).contains("c-pkg", "a-pkg", "b-pkg")
   }
 
+  @Test
   fun testBrokenLocalStorageShouldBeGracefullyHandled(): Unit = timeoutRunBlocking(1.minutes) {
     withBrokenLocalStorage()
     withPypiPackages(listOf("c-pkg", "b-pkg", "a-pkg"))

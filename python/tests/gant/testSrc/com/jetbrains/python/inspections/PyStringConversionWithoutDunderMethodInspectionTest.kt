@@ -1,51 +1,68 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.inspections
 
-import com.jetbrains.python.allure.Layers
-import com.jetbrains.python.allure.Subsystems
-
 import com.intellij.idea.TestFor
+import com.intellij.testFramework.TestDataPath
+import com.intellij.testFramework.junit5.TestApplication
 import com.jetbrains.python.PyPsiBundle
 import com.jetbrains.python.PythonFileType
-import com.jetbrains.python.fixtures.PyInspectionTestCase
+import com.jetbrains.python.allure.Layers
+import com.jetbrains.python.allure.Subsystems
+import com.jetbrains.python.fixtures.pyInspectionFixture
+import com.jetbrains.python.fixtures.pyTestModuleFixture
+import com.jetbrains.python.fixtures.pyTestProjectFixture
+import org.junit.jupiter.api.Test
 
+@TestApplication
+@TestDataPath($$"$PROJECT_ROOT/community/python/testData/inspections/PyStringConversionWithoutDunderMethodInspection")
 @Subsystems.Inspections
 @Layers.Functional
-class PyStringConversionWithoutDunderMethodInspectionTest : PyInspectionTestCase() {
+class PyStringConversionWithoutDunderMethodInspectionTest {
+  companion object {
+    private val projectFixture = pyTestProjectFixture()
+    private val moduleFixture = projectFixture.pyTestModuleFixture()
+  }
 
-  override fun getInspectionClass() = PyStringConversionWithoutDunderMethodInspection::class.java
+  private val inspection by pyInspectionFixture(moduleFixture, PyStringConversionWithoutDunderMethodInspection::class.java)
 
-  fun `test None`() = doTestByText("""
+  @Test
+  fun `test None`(): Unit = inspection.doTestByText("""
     f"{None}"  
   """.trimIndent())
 
-  fun `test generator`() = doTestByText("""
+  @Test
+  fun `test generator`(): Unit = inspection.doTestByText("""
     f"{<weak_warning descr="Type 'Generator[int, Unknown, None]' doesn't define '__str__', '__repr__', or '__format__', so the result might not be useful">(_ for _ in range(10))</weak_warning>}"
   """.trimIndent())
 
-  fun `test function`() = doTestByText("""
+  @Test
+  fun `test function`(): Unit = inspection.doTestByText("""
     def f(): ...
     f"{<weak_warning descr="Type 'FunctionType' string value might not be useful">f</weak_warning>}"
   """.trimIndent())
 
-  fun `test zip`() = doTestByText("""
+  @Test
+  fun `test zip`(): Unit = inspection.doTestByText("""
     def f(): ...
     f"{<weak_warning descr="Type 'zip[Any]' doesn't define '__str__', '__repr__', or '__format__', so the result might not be useful">zip()</weak_warning>}"
   """.trimIndent())
 
-  fun `test super`() = doTestByText("""
+  @Test
+  fun `test super`(): Unit = inspection.doTestByText("""
     def f(): ...
     f"{super()}"
   """.trimIndent())
 
-  fun `test str call without dunder methods`() = doTestByText("""
+  @Test
+  fun `test str call without dunder methods`(): Unit = inspection.doTestByText("""
     class A:
         pass
 
     str(<weak_warning descr="Type 'A' doesn't define '__str__' or '__repr__', so the result might not be useful">A()</weak_warning>)
     """.trimIndent())
 
-  fun `test str call with dunder str`() = doTestByText("""
+  @Test
+  fun `test str call with dunder str`(): Unit = inspection.doTestByText("""
     class A:
         def __str__(self):
             return "A instance"
@@ -53,7 +70,8 @@ class PyStringConversionWithoutDunderMethodInspectionTest : PyInspectionTestCase
     str(A())
     """.trimIndent())
 
-  fun `test str call with dunder repr`() = doTestByText("""
+  @Test
+  fun `test str call with dunder repr`(): Unit = inspection.doTestByText("""
     class A:
         def __repr__(self):
             return "A()"
@@ -61,7 +79,8 @@ class PyStringConversionWithoutDunderMethodInspectionTest : PyInspectionTestCase
     str(A())
     """.trimIndent())
 
-  fun `test str call with dunder format`() = doTestByText("""
+  @Test
+  fun `test str call with dunder format`(): Unit = inspection.doTestByText("""
     class A:
         def __format__(self, format_spec):
             return f"A formatted with {format_spec}"
@@ -69,28 +88,32 @@ class PyStringConversionWithoutDunderMethodInspectionTest : PyInspectionTestCase
     str(<weak_warning descr="Type 'A' doesn't define '__str__' or '__repr__', so the result might not be useful">A()</weak_warning>)
     """.trimIndent())
 
-  fun `test format call without dunder methods`() = doTestByText("""
+  @Test
+  fun `test format call without dunder methods`(): Unit = inspection.doTestByText("""
     class A:
         pass
 
     format(<weak_warning descr="Type 'A' doesn't define '__str__', '__repr__', or '__format__', so the result might not be useful">A()</weak_warning>)
     """.trimIndent())
 
-  fun `test format call with repr method`() = doTestByText("""
+  @Test
+  fun `test format call with repr method`(): Unit = inspection.doTestByText("""
     class A:
         def __repr__(self): ...
 
     format(A())
     """.trimIndent())
 
-  fun `test format call with str method`() = doTestByText("""
+  @Test
+  fun `test format call with str method`(): Unit = inspection.doTestByText("""
     class A:
         def __str__(self): ...
 
     format(A())
     """.trimIndent())
 
-  fun `test inherited dunder methods`() = doTestByText("""
+  @Test
+  fun `test inherited dunder methods`(): Unit = inspection.doTestByText("""
     class Base:
         def __str__(self):
             return "Base"
@@ -102,7 +125,8 @@ class PyStringConversionWithoutDunderMethodInspectionTest : PyInspectionTestCase
     """.trimIndent())
 
   @TestFor(issues = ["PY-91292"])
-  fun `test should not warn for builtin types`() = doTestByText("""
+  @Test
+  fun `test should not warn for builtin types`(): Unit = inspection.doTestByText("""
     repr(42)
     repr((1, 2, 3))
     repr([1, 2, 3])
@@ -113,7 +137,8 @@ class PyStringConversionWithoutDunderMethodInspectionTest : PyInspectionTestCase
     """.trimIndent())
 
   @TestFor(issues = ["PY-89082"])
-  fun `test should not warn for pathlib`() = doTestByText("""
+  @Test
+  fun `test should not warn for pathlib`(): Unit = inspection.doTestByText("""
     from pathlib import PurePath
 
     repr(PurePath())
@@ -121,22 +146,26 @@ class PyStringConversionWithoutDunderMethodInspectionTest : PyInspectionTestCase
     format(PurePath())
     """.trimIndent())
 
-  fun `test should warn for object`() = doTestByText("""
+  @Test
+  fun `test should warn for object`(): Unit = inspection.doTestByText("""
     repr(<weak_warning descr="Type 'object' string value might not be useful">object()</weak_warning>)
     """.trimIndent())
 
-  fun `test should warn for type`() = doTestByText("""
+  @Test
+  fun `test should warn for type`(): Unit = inspection.doTestByText("""
     str(<weak_warning descr="Type 'type' string value might not be useful">int</weak_warning>)
     """.trimIndent())
 
-  fun `test repr call without dunder methods`() = doTestByText("""
+  @Test
+  fun `test repr call without dunder methods`(): Unit = inspection.doTestByText("""
     class A:
         pass
 
     repr(<weak_warning descr="Type 'A' doesn't define '__repr__', so the result might not be useful">A()</weak_warning>)
     """.trimIndent())
 
-  fun `test repr call with dunder repr`() = doTestByText("""
+  @Test
+  fun `test repr call with dunder repr`(): Unit = inspection.doTestByText("""
     class A:
         def __repr__(self):
             return "A()"
@@ -144,7 +173,8 @@ class PyStringConversionWithoutDunderMethodInspectionTest : PyInspectionTestCase
     repr(A())
     """.trimIndent())
 
-  fun `test repr call with dunder str`() = doTestByText("""
+  @Test
+  fun `test repr call with dunder str`(): Unit = inspection.doTestByText("""
     class A:
         def __str__(self):
             return "A instance"
@@ -152,21 +182,24 @@ class PyStringConversionWithoutDunderMethodInspectionTest : PyInspectionTestCase
     repr(<weak_warning descr="Type 'A' doesn't define '__repr__', so the result might not be useful">A()</weak_warning>)
     """.trimIndent())
 
-  fun `test f-string without dunder methods`() = doTestByText("""
+  @Test
+  fun `test f-string without dunder methods`(): Unit = inspection.doTestByText("""
     class A:
         pass
 
     f"{<weak_warning descr="Type 'A' doesn't define '__str__', '__repr__', or '__format__', so the result might not be useful">A()</weak_warning>}"
     """.trimIndent())
 
-  fun `test f-string string`() = doTestByText("""
+  @Test
+  fun `test f-string string`(): Unit = inspection.doTestByText("""
     class A:
         def __format__(self, format_spec): ...
 
     f"{<weak_warning descr="Type 'A' doesn't define '__str__' or '__repr__', so the result might not be useful">A()</weak_warning>!s}"
     """.trimIndent())
 
-  fun `test f-string repr`() = doTestByText("""
+  @Test
+  fun `test f-string repr`(): Unit = inspection.doTestByText("""
     class A:
         def __str__(self): ...
         
@@ -175,7 +208,8 @@ class PyStringConversionWithoutDunderMethodInspectionTest : PyInspectionTestCase
     f"{<weak_warning descr="Type 'A' doesn't define '__repr__', so the result might not be useful">A()</weak_warning>!r}"
     """.trimIndent())
 
-  fun `test f-string debug`() = doTestByText("""
+  @Test
+  fun `test f-string debug`(): Unit = inspection.doTestByText("""
     class A:
         def __str__(self): ...
         
@@ -184,7 +218,8 @@ class PyStringConversionWithoutDunderMethodInspectionTest : PyInspectionTestCase
     f"{<weak_warning descr="Type 'A' doesn't define '__repr__', so the result might not be useful">A()</weak_warning>=}"
     """.trimIndent())
 
-  fun `test f-string with dunder str`() = doTestByText("""
+  @Test
+  fun `test f-string with dunder str`(): Unit = inspection.doTestByText("""
     class A:
         def __str__(self):
             return "A instance"
@@ -192,7 +227,8 @@ class PyStringConversionWithoutDunderMethodInspectionTest : PyInspectionTestCase
     f"{A()}"
     """.trimIndent())
 
-  fun `test f-string with dunder repr`() = doTestByText("""
+  @Test
+  fun `test f-string with dunder repr`(): Unit = inspection.doTestByText("""
     class A:
         def __repr__(self):
             return "A()"
@@ -200,7 +236,8 @@ class PyStringConversionWithoutDunderMethodInspectionTest : PyInspectionTestCase
     f"{A()}"
     """.trimIndent())
 
-  fun `test f-string with dunder format`() = doTestByText("""
+  @Test
+  fun `test f-string with dunder format`(): Unit = inspection.doTestByText("""
     class A:
         def __format__(self):
             return "A()"
@@ -208,14 +245,16 @@ class PyStringConversionWithoutDunderMethodInspectionTest : PyInspectionTestCase
     f"{A()}"
     """.trimIndent())
 
-  fun `test print call without dunder methods`() = doTestByText("""
+  @Test
+  fun `test print call without dunder methods`(): Unit = inspection.doTestByText("""
     class A:
         pass
 
     print(<weak_warning descr="Type 'A' doesn't define '__str__' or '__repr__', so the result might not be useful">A()</weak_warning>, <weak_warning descr="Type 'A' doesn't define '__str__' or '__repr__', so the result might not be useful">A()</weak_warning>)
     """.trimIndent())
 
-  fun `test print call with dunder str`() = doTestByText("""
+  @Test
+  fun `test print call with dunder str`(): Unit = inspection.doTestByText("""
     class A:
         def __str__(self):
             return "A instance"
@@ -223,7 +262,8 @@ class PyStringConversionWithoutDunderMethodInspectionTest : PyInspectionTestCase
     print(A())
     """.trimIndent())
 
-  fun `test print with keyword arguments`() = doTestByText("""
+  @Test
+  fun `test print with keyword arguments`(): Unit = inspection.doTestByText("""
     class A:
         pass
 
@@ -233,7 +273,8 @@ class PyStringConversionWithoutDunderMethodInspectionTest : PyInspectionTestCase
     )
     """.trimIndent())
 
-  fun `test union reports`() = doTestByText("""
+  @Test
+  fun `test union reports`(): Unit = inspection.doTestByText("""
     class A:
         def __str__(self): pass
     
@@ -244,7 +285,8 @@ class PyStringConversionWithoutDunderMethodInspectionTest : PyInspectionTestCase
         str(<weak_warning descr="Type 'B' doesn't define '__str__' or '__repr__', so the result might not be useful">ab</weak_warning>)
     """.trimIndent())
 
-  fun `test union doesn't report`() = doTestByText("""
+  @Test
+  fun `test union doesn't report`(): Unit = inspection.doTestByText("""
     class A:
         def __str__(self): pass
     
@@ -255,7 +297,8 @@ class PyStringConversionWithoutDunderMethodInspectionTest : PyInspectionTestCase
         str(ab)
     """.trimIndent())
 
-  fun `test intersection reports`() = doTestByText("""
+  @Test
+  fun `test intersection reports`(): Unit = inspection.doTestByText("""
     class A:
         pass
     
@@ -266,7 +309,8 @@ class PyStringConversionWithoutDunderMethodInspectionTest : PyInspectionTestCase
         str(<weak_warning descr="Type 'A & B' doesn't define '__str__' or '__repr__', so the result might not be useful">ab</weak_warning>)
     """.trimIndent())
 
-  fun `test intersection doesn't report`() = doTestByText("""
+  @Test
+  fun `test intersection doesn't report`(): Unit = inspection.doTestByText("""
     class A:
         def __str__(self): pass
     
@@ -277,7 +321,8 @@ class PyStringConversionWithoutDunderMethodInspectionTest : PyInspectionTestCase
         str(ab)
     """.trimIndent())
 
-  fun `test derived from a builtin`() = doTestByText("""
+  @Test
+  fun `test derived from a builtin`(): Unit = inspection.doTestByText("""
     class A(int): ...
     
     str(A())    
@@ -286,7 +331,8 @@ class PyStringConversionWithoutDunderMethodInspectionTest : PyInspectionTestCase
   // The MRO puts a base of the subclass after `zip`, so the walk must not stop at `zip`.
   // A parameter gives the type `MyZip`, because `zip.__new__` in typeshed returns a plain `zip`.
   @TestFor(issues = ["PY-89986"])
-  fun `test derived from a reported type and a base with dunder str`() = doTestByText("""
+  @Test
+  fun `test derived from a reported type and a base with dunder str`(): Unit = inspection.doTestByText("""
     class Named:
         def __str__(self): ...
 
@@ -299,36 +345,39 @@ class PyStringConversionWithoutDunderMethodInspectionTest : PyInspectionTestCase
         str(<weak_warning descr="Type 'PlainZip' doesn't define '__str__' or '__repr__', so the result might not be useful">plain</weak_warning>)
     """.trimIndent())
 
+  @Test
   fun `test quickfix add to ignored types removes warning`() {
-    myFixture.configureByText(PythonFileType.INSTANCE, """
+    inspection.fixture.configureByText(PythonFileType.INSTANCE, """
       class A: ...
       
       str(<caret>A())
     """.trimIndent())
-    myFixture.enableInspections(getAllInspectionClasses())
+    inspection.fixture.enableInspections(inspection.allInspectionClasses)
 
-    val action = myFixture.findSingleIntention(
+    val action = inspection.fixture.findSingleIntention(
       PyPsiBundle.message("INSP.string.conversion.add.to.ignored.types", "A"))
-    myFixture.launchAction(action)
+    inspection.fixture.launchAction(action)
 
-    myFixture.checkHighlighting(true, false, true)
+    inspection.fixture.checkHighlighting(true, false, true)
   }
 
+  @Test
   fun `test quickfix remove from reported types removes warning`() {
-    myFixture.configureByText(PythonFileType.INSTANCE, """
+    inspection.fixture.configureByText(PythonFileType.INSTANCE, """
       def f(): ...
       f"{<caret>f}"
     """.trimIndent())
-    myFixture.enableInspections(getAllInspectionClasses())
+    inspection.fixture.enableInspections(inspection.allInspectionClasses)
 
-    val action = myFixture.findSingleIntention(
+    val action = inspection.fixture.findSingleIntention(
       PyPsiBundle.message("INSP.string.conversion.remove.from.reported.types", "FunctionType"))
-    myFixture.launchAction(action)
+    inspection.fixture.launchAction(action)
 
-    myFixture.checkHighlighting(true, false, true)
+    inspection.fixture.checkHighlighting(true, false, true)
   }
 
-  fun `test dataclass reports`() = doTestByText("""
+  @Test
+  fun `test dataclass reports`(): Unit = inspection.doTestByText("""
     from dataclasses import dataclass
 
     @dataclass(repr=False)
@@ -337,7 +386,8 @@ class PyStringConversionWithoutDunderMethodInspectionTest : PyInspectionTestCase
     print(<weak_warning descr="Type 'ReprFalse' doesn't define '__str__' or '__repr__', so the result might not be useful">ReprFalse()</weak_warning>)
     """.trimIndent())
 
-  fun `test dataclass doesn't report`() = doTestByText("""
+  @Test
+  fun `test dataclass doesn't report`(): Unit = inspection.doTestByText("""
     from dataclasses import dataclass
 
     @dataclass
@@ -347,7 +397,8 @@ class PyStringConversionWithoutDunderMethodInspectionTest : PyInspectionTestCase
     """.trimIndent())
 
   @TestFor(issues = ["PY-91292"])
-  fun `test should not warn for a string literal`() = doTestByText("""
+  @Test
+  fun `test should not warn for a string literal`(): Unit = inspection.doTestByText("""
     print("hello world")
     str(123456)
     f"{1.5}"
@@ -355,7 +406,8 @@ class PyStringConversionWithoutDunderMethodInspectionTest : PyInspectionTestCase
     """.trimIndent())
 
   @TestFor(issues = ["PY-89218"])
-  fun `test should not warn for a regular expression`() = doTestByText("""
+  @Test
+  fun `test should not warn for a regular expression`(): Unit = inspection.doTestByText("""
     import re
 
     regex = re.compile("")
@@ -364,7 +416,8 @@ class PyStringConversionWithoutDunderMethodInspectionTest : PyInspectionTestCase
     """.trimIndent())
 
   @TestFor(issues = ["PY-89986"])
-  fun `test should not warn for an ip address`() = doTestByText("""
+  @Test
+  fun `test should not warn for an ip address`(): Unit = inspection.doTestByText("""
     from ipaddress import IPv4Address, IPv6Address
 
     str(IPv4Address("127.0.0.1"))
@@ -372,7 +425,8 @@ class PyStringConversionWithoutDunderMethodInspectionTest : PyInspectionTestCase
     """.trimIndent())
 
   @TestFor(issues = ["PY-89483"])
-  fun `test dunder new call is not a string conversion`() = doTestByText("""
+  @Test
+  fun `test dunder new call is not a string conversion`(): Unit = inspection.doTestByText("""
     class A(str):
         def __new__(cls):
             return super().__new__(cls)
@@ -382,7 +436,8 @@ class PyStringConversionWithoutDunderMethodInspectionTest : PyInspectionTestCase
 
   // A class declared in a .pyi stub usually omits __str__/__repr__/__format__ that the runtime .py defines.
   @TestFor(issues = ["PY-89004"])
-  fun testStubMethodResolvedToImplementation() = doMultiFileTestByText("""
+  @Test
+  fun testStubMethodResolvedToImplementation(): Unit = inspection.doMultiFileTestByText("""
       from mod import A, B
     
       class C(B): ...
@@ -394,14 +449,16 @@ class PyStringConversionWithoutDunderMethodInspectionTest : PyInspectionTestCase
 
   // A .pyi stub often flattens a private base that only the runtime .py declares.
   @TestFor(issues = ["PY-89986"])
-  fun testStubHidesImplementationBase() = doMultiFileTestByText("""
+  @Test
+  fun testStubHidesImplementationBase(): Unit = inspection.doMultiFileTestByText("""
       from mod import A
 
       str(A())
     """.trimIndent())
 
   @TestFor(issues = ["PY-89004"])
-  fun testStubMethodMissingInImplementation() = doMultiFileTestByText("""
+  @Test
+  fun testStubMethodMissingInImplementation(): Unit = inspection.doMultiFileTestByText("""
     from mod import A, B
     
     class C(B): ...
@@ -412,7 +469,8 @@ class PyStringConversionWithoutDunderMethodInspectionTest : PyInspectionTestCase
     """.trimIndent())
 
   @TestFor(issues = ["PY-92962"])
-  fun `test native stdlib types without skeletons`() = doTestByText("""
+  @Test
+  fun `test native stdlib types without skeletons`(): Unit = inspection.doTestByText("""
     import datetime
     import io
     import itertools

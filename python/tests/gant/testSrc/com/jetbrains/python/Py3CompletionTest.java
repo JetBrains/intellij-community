@@ -1,9 +1,6 @@
 // Copyright 2000-2021 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.jetbrains.python;
 
-import com.jetbrains.python.allure.Layers;
-import com.jetbrains.python.allure.Subsystems;
-
 import com.intellij.codeInsight.CodeInsightSettings;
 import com.intellij.codeInsight.completion.impl.CamelHumpMatcher;
 import com.intellij.codeInsight.lookup.Lookup;
@@ -12,13 +9,22 @@ import com.intellij.codeInsight.lookup.LookupElementPresentation;
 import com.intellij.codeInsight.lookup.LookupElementRenderer;
 import com.intellij.idea.TestFor;
 import com.intellij.openapi.application.AccessToken;
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.LoggedErrorProcessor;
 import com.intellij.testFramework.PsiTestUtil;
 import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
 import com.intellij.testFramework.fixtures.TestLookupElementPresentation;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.containers.ContainerUtil;
-import com.jetbrains.python.fixtures.PyTestCase;
+import com.jetbrains.python.PythonTestUtil;
+import com.jetbrains.python.allure.Layers;
+import com.jetbrains.python.allure.Subsystems;
+import com.jetbrains.python.fixtures.PyTestFixture;
 import com.jetbrains.python.formatter.PyCodeStyleSettings;
 import com.jetbrains.python.inspections.PyMethodParametersInspection;
 import com.jetbrains.python.psi.LanguageLevel;
@@ -26,28 +32,45 @@ import com.jetbrains.python.psi.types.PyNamedTupleType;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.Ignore;
+import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 
+import static com.jetbrains.python.fixtures.PyTestFixture.fixme;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-@TestDataPath("$CONTENT_ROOT/../testData/completion")
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/completion")
 @Subsystems.CodeCompletion
 @Layers.Functional
-public class Py3CompletionTest extends PyTestCase {
+public class Py3CompletionTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyTestFixture> py = pyTestFixture(moduleFixture, PythonTestUtil.getTestDataPath() + "/completion");
 
+  @Test
   public void testPropertyDecorator() {
     doTest();
   }
 
+  @Test
   public void testPropertyAfterAccessor() {  // PY-5951
     doTest();
   }
 
+  @Test
   public void testNamedTuple() {
-    final String testName = getTestName(true);
+    CodeInsightTestFixture myFixture = py.get().getFixture();
+    final String testName = py.get().getTestName(true);
     myFixture.configureByFile(testName + ".py");
     myFixture.completeBasic();
     final List<String> strings = myFixture.getLookupElementStrings();
@@ -56,77 +79,87 @@ public class Py3CompletionTest extends PyTestCase {
     assertTrue(strings.contains("long"));
   }
 
+  @Test
   public void testNamedTupleBaseClass() {
     doTest();
   }
 
   @TestFor(issues = "PY-88569")
+  @Test
   public void testWalrusVariableFromImportCompletion() {
-    myFixture.copyDirectoryToProject(getTestName(true), "");
+    CodeInsightTestFixture myFixture = py.get().getFixture();
+    myFixture.copyDirectoryToProject(py.get().getTestName(true), "");
     myFixture.configureByFile("a.py");
     myFixture.completeBasic();
     final List<String> strings = myFixture.getLookupElementStrings();
     assertNotNull(strings);
-    assertContainsElements(strings, "d", "y");
-    assertDoesntContain(strings, "x");
+    assertThat(strings).contains("d", "y");
+    assertThat(strings).doesNotContain("x");
   }
 
   @TestFor(issues = "PY-88569")
+  @Test
   public void testWalrusVariableQualifiedCompletion() {
-    myFixture.copyDirectoryToProject(getTestName(true), "");
+    CodeInsightTestFixture myFixture = py.get().getFixture();
+    myFixture.copyDirectoryToProject(py.get().getTestName(true), "");
     myFixture.configureByFile("a.py");
     myFixture.completeBasic();
     final List<String> strings = myFixture.getLookupElementStrings();
     assertNotNull(strings);
-    assertContainsElements(strings, "d", "y");
-    assertDoesntContain(strings, "x");
+    assertThat(strings).contains("d", "y");
+    assertThat(strings).doesNotContain("x");
   }
 
   // PY-13157
+  @Test
   public void testMetaClass() {
     doTestByText("""
                    class C(meta<caret>):
                        pass
                    """);
-    myFixture.checkResult("""
+    py.get().getFixture().checkResult("""
                             class C(metaclass=):
                                 pass
                             """);
   }
 
   private void doTest() {
-    CamelHumpMatcher.forceStartMatching(myFixture.getTestRootDisposable());
-    final String testName = getTestName(true);
+    CodeInsightTestFixture myFixture = py.get().getFixture();
+    CamelHumpMatcher.forceStartMatching(py.get().getTestRootDisposable());
+    final String testName = py.get().getTestName(true);
     myFixture.configureByFile(testName + ".py");
     myFixture.completeBasic();
     myFixture.checkResultByFile(testName + ".after.py");
   }
 
   private void doTabTest() {
-    myFixture.configureByFile(getTestName(true) + ".py");
+    CodeInsightTestFixture myFixture = py.get().getFixture();
+    myFixture.configureByFile(py.get().getTestName(true) + ".py");
     myFixture.completeBasic();
-    myFixture.finishLookup(Lookup.REPLACE_SELECT_CHAR);
-    myFixture.checkResultByFile(getTestName(true) + ".after.py");
+    EdtTestUtil.runInEdtAndWait(() -> myFixture.finishLookup(Lookup.REPLACE_SELECT_CHAR));
+    myFixture.checkResultByFile(py.get().getTestName(true) + ".after.py");
   }
 
   public void doNegativeTest() {
-    final String testName = getTestName(true);
+    CodeInsightTestFixture myFixture = py.get().getFixture();
+    final String testName = py.get().getTestName(true);
     myFixture.configureByFile(testName + ".py");
     LookupElement[] variants = myFixture.completeBasic();
-    assertNotNull("Expected no completion variants, but one item was auto-completed", variants);
-    assertEmpty(variants);
+    assertNotNull(variants, "Expected no completion variants, but one item was auto-completed");
+    assertThat(variants).isEmpty();
   }
 
   private void doMultiFileTest() {
-    myFixture.copyDirectoryToProject(getTestName(true), "");
+    CodeInsightTestFixture myFixture = py.get().getFixture();
+    myFixture.copyDirectoryToProject(py.get().getTestName(true), "");
     myFixture.configureByFile("a.py");
     myFixture.completeBasic();
-    myFixture.checkResultByFile(getTestName(true) + "/a.after.py");
+    myFixture.checkResultByFile(py.get().getTestName(true) + "/a.after.py");
   }
 
-
   protected void doMultiFileTest(@NotNull List<String> sourceRoots) {
-    myFixture.copyDirectoryToProject(getTestName(true), "");
+    CodeInsightTestFixture myFixture = py.get().getFixture();
+    myFixture.copyDirectoryToProject(py.get().getTestName(true), "");
     final Module module = myFixture.getModule();
     for (String root : sourceRoots) {
       PsiTestUtil.addSourceRoot(module, myFixture.findFileInTempDir(root));
@@ -134,7 +167,7 @@ public class Py3CompletionTest extends PyTestCase {
     try {
       myFixture.configureByFile("a.py");
       myFixture.completeBasic();
-      myFixture.checkResultByFile(getTestName(true) + "/a.after.py");
+      myFixture.checkResultByFile(py.get().getTestName(true) + "/a.after.py");
     }
     finally {
       for (String root : sourceRoots) {
@@ -145,90 +178,105 @@ public class Py3CompletionTest extends PyTestCase {
 
   @Nullable
   private List<String> doTestByText(@NotNull String text) {
+    CodeInsightTestFixture myFixture = py.get().getFixture();
     myFixture.configureByText(PythonFileType.INSTANCE, text);
     myFixture.completeBasic();
     return myFixture.getLookupElementStrings();
   }
 
   // PY-4073
+  @Test
   public void testSpecialFunctionAttributesPy3() {
     List<String> suggested = doTestByText("def func(): pass; func.func_<caret>");
     assertNotNull(suggested);
-    assertEmpty(suggested);
+    assertThat(suggested).isEmpty();
 
     suggested = doTestByText("def func(): pass; func.__<caret>");
     assertNotNull(suggested);
-    assertContainsElements(suggested, "__defaults__", "__globals__", "__closure__",
-                           "__code__", "__name__", "__doc__", "__dict__", "__module__");
-    assertContainsElements(suggested, "__annotations__", "__kwdefaults__");
+    assertThat(suggested).contains("__defaults__", "__globals__", "__closure__", "__code__", "__name__", "__doc__", "__dict__", "__module__");
+    assertThat(suggested).contains("__annotations__", "__kwdefaults__");
   }
 
   // PY-7375
+  @Test
   public void testImportNamespacePackage() {
     doMultiFileTest();
   }
 
   // PY-5422
+  @Test
   public void testImportQualifiedNamespacePackage() {
     doMultiFileTest();
   }
 
   // PY-6477
+  @Test
   public void testFromQualifiedNamespacePackageImport() {
     doMultiFileTest();
   }
 
+  @Test
   public void testImportNestedQualifiedNamespacePackage() {
     doMultiFileTest();
   }
 
   // PY-7376
+  @Test
   public void testRelativeFromImportInNamespacePackage() {
     doMultiFileTestInsideNamespacePackage();
   }
 
   // PY-7376
+  @Test
   public void testRelativeFromImportInNamespacePackage2() {
     doMultiFileTestInsideNamespacePackage();
   }
 
   private void doMultiFileTestInsideNamespacePackage() {
-    myFixture.copyDirectoryToProject(getTestName(true), "");
+    CodeInsightTestFixture myFixture = py.get().getFixture();
+    myFixture.copyDirectoryToProject(py.get().getTestName(true), "");
     myFixture.configureByFile("nspkg1/a.py");
     myFixture.completeBasic();
-    myFixture.checkResultByFile(getTestName(true) + "/nspkg1/a.after.py");
+    myFixture.checkResultByFile(py.get().getTestName(true) + "/nspkg1/a.after.py");
   }
 
   // PY-14385
+  @Test
   public void testNotImportedSubmodulesOfNamespacePackage() {
     doMultiFileTest();
   }
 
   // PY-15390
+  @Test
   public void testMatMul() {
     doTest();
   }
 
   // PY-11214
+  @Test
   public void testDunderNext() {
     doTest();
   }
 
+  @Test
   public void testAsync() {
     List<String> suggested = doTestByText("asy<caret>");
     assertNotNull(suggested);
-    assertContainsElements(suggested, "async", "async def", "async with", "async for");
+    assertThat(suggested).contains("async", "async def", "async with", "async for");
   }
 
+  @Test
   public void testAwait() {
     doTest();
   }
 
   // PY-17828
+  @Test
   public void testDunderPrepare() {
-    final String testName = getTestName(true);
+    CodeInsightTestFixture myFixture = py.get().getFixture();
+    final String testName = py.get().getTestName(true);
     myFixture.configureByFile(testName + ".py");
-    myFixture.completeBasicAllCarets(null);
+    EdtTestUtil.runInEdtAndWait(() -> myFixture.completeBasicAllCarets(null));
     myFixture.checkResultByFile(testName + ".after.py");
   }
 
@@ -236,22 +284,24 @@ public class Py3CompletionTest extends PyTestCase {
   // TODO: do we need this?
   @Ignore
   public void ignore_testDunderPrepareHonourInspectionSettings() {
+    CodeInsightTestFixture myFixture = py.get().getFixture();
     myFixture.enableInspections(PyMethodParametersInspection.class);
 
-    final String testName = getTestName(true);
+    final String testName = py.get().getTestName(true);
     myFixture.configureByFile(testName + ".py");
     myFixture.completeBasicAllCarets(null);
     myFixture.checkResultByFile(testName + ".after.py");
   }
 
   // PY-20279
+  @Test
   public void testImplicitDunderClass() {
     final List<String> inClassMethod = doTestByText("""
                                                       class First:
                                                           def foo(self):
                                                               print(__cl<caret>)""");
     assertNotNull(inClassMethod);
-    assertContainsElements(inClassMethod, PyNames.__CLASS__);
+    assertThat(inClassMethod).contains(PyNames.__CLASS__);
 
     final List<String> inStaticMethod = doTestByText("""
                                                        class First:
@@ -259,31 +309,35 @@ public class Py3CompletionTest extends PyTestCase {
                                                            def foo():
                                                                print(__cl<caret>)""");
     assertNotNull(inStaticMethod);
-    assertContainsElements(inStaticMethod, PyNames.__CLASS__);
+    assertThat(inStaticMethod).contains(PyNames.__CLASS__);
 
-    assertNullOrEmpty(doTestByText("class First:\n" +
-                                   "    print(__cl<caret>)"));
+    assertThat(doTestByText("class First:\n" +
+                                   "    print(__cl<caret>)")).isNullOrEmpty();
 
-    assertNullOrEmpty(doTestByText("def abc():\n" +
-                                   "    print(__cl<caret>)"));
+    assertThat(doTestByText("def abc():\n" +
+                                   "    print(__cl<caret>)")).isNullOrEmpty();
   }
 
   // PY-11208
+  @Test
   public void testMockPatchObject1() {
     doMultiFileTest();
   }
 
   // PY-11208
+  @Test
   public void testMockPatchObject2() {
     doMultiFileTest();
   }
 
   // PY-21060
+  @Test
   public void testGenericTypeInheritor() {
     doTest();
   }
 
   // PY-19702
+  @Test
   public void testMetaclassAttributeOnDefinition() {
     final List<String> suggested = doTestByText("""
                                                   class Meta(type):
@@ -295,10 +349,11 @@ public class Py3CompletionTest extends PyTestCase {
                                                   print(A.<caret>)""");
 
     assertNotNull(suggested);
-    assertContainsElements(suggested, "meta_attr");
+    assertThat(suggested).contains("meta_attr");
   }
 
   // PY-19702
+  @Test
   public void testMetaclassAttributeOnInstance() {
     final List<String> suggested = doTestByText("""
                                                   class Meta(type):
@@ -310,9 +365,10 @@ public class Py3CompletionTest extends PyTestCase {
                                                   print(A().<caret>)""");
 
     assertNotNull(suggested);
-    assertContainsElements(suggested, "meta_attr");
+    assertThat(suggested).contains("meta_attr");
   }
 
+  @Test
   public void testMetaclassMethodOnDefinition() {
     final List<String> suggested = doTestByText("""
                                                   class Meta(type):
@@ -323,9 +379,10 @@ public class Py3CompletionTest extends PyTestCase {
                                                   print(A.<caret>)""");
 
     assertNotNull(suggested);
-    assertContainsElements(suggested, "meta_method");
+    assertThat(suggested).contains("meta_method");
   }
 
+  @Test
   public void testMetaclassMethodOnInstance() {
     final List<String> suggested = doTestByText("""
                                                   class Meta(type):
@@ -336,32 +393,37 @@ public class Py3CompletionTest extends PyTestCase {
                                                   print(A().<caret>)""");
 
     assertNotNull(suggested);
-    assertDoesntContain(suggested, "meta_method");
+    assertThat(suggested).doesNotContain("meta_method");
   }
 
   // PY-27398
+  @Test
   public void testDataclassPostInit() {
     doMultiFileTest();
   }
 
   // PY-27398
+  @Test
   public void testDataclassWithInitVarPostInit() {
     doMultiFileTest();
   }
 
   // PY-78008
+  @Test
   public void testDataclassWithInheritedInitVarPostInit() {
     doMultiFileTest();
   }
 
   // PY-27398
+  @Test
   public void testDataclassPostInitNoInit() {
     doMultiFileTest();
   }
 
   // PY-26354
+  @Test
   public void testAttrsPostInit() {
-    runWithAdditionalClassEntryInSdkRoots(
+    py.get().runWithAdditionalClassEntryInSdkRoots(
       "../packages",
       () -> {
         doTestByText(
@@ -376,7 +438,7 @@ public class Py3CompletionTest extends PyTestCase {
                 def __attrs_<caret>"""
         );
 
-        myFixture.checkResult(
+        py.get().getFixture().checkResult(
           """
             import attr
 
@@ -392,11 +454,11 @@ public class Py3CompletionTest extends PyTestCase {
   }
 
   // PY-26354
+  @Test
   public void testAttrsPostInitNoInit() {
-    runWithAdditionalClassEntryInSdkRoots(
+    py.get().runWithAdditionalClassEntryInSdkRoots(
       "../packages",
-      () -> assertEmpty(
-        doTestByText(
+      () -> assertThat(doTestByText(
           """
             import attr
 
@@ -406,27 +468,29 @@ public class Py3CompletionTest extends PyTestCase {
                 y = attr.ib(init=False)
 
                 def __attrs_<caret>"""
-        )
-      )
+        )).isEmpty()
     );
   }
 
   // PY-26354
+  @Test
   public void testAttrsValidatorParameters() {
-    runWithAdditionalClassEntryInSdkRoots(
+    CodeInsightTestFixture myFixture = py.get().getFixture();
+    py.get().runWithAdditionalClassEntryInSdkRoots(
       "../packages",
       () -> {
-        final String testName = getTestName(true);
+        final String testName = py.get().getTestName(true);
         myFixture.configureByFile(testName + ".py");
-        myFixture.completeBasicAllCarets(null);
+        EdtTestUtil.runInEdtAndWait(() -> myFixture.completeBasicAllCarets(null));
         myFixture.checkResultByFile(testName + ".after.py");
       }
     );
   }
 
   // PY-55691
+  @Test
   public void testAttrsClassMembersProvider() {
-    runWithAdditionalClassEntryInSdkRoots(
+    py.get().runWithAdditionalClassEntryInSdkRoots(
       "../packages",
       () -> {
         doTestByText(
@@ -440,7 +504,7 @@ public class Py3CompletionTest extends PyTestCase {
              User().__at<caret>"""
         );
 
-        myFixture.checkResult(
+        py.get().getFixture().checkResult(
           """
              import attrs
              
@@ -455,18 +519,21 @@ public class Py3CompletionTest extends PyTestCase {
   }
 
   //PY-28332
+  @Test
   public void testImportNamespacePackageInMultipleRoots() {
     doMultiFileTest(Arrays.asList("root1/src", "root2/src"));
   }
 
   //PY-28332
+  @Test
   public void testImportNamespacePackageInMultipleRoots2() {
     doMultiFileTest(Arrays.asList("root1/src", "root2/src"));
   }
 
   // PY-27148
+  @Test
   public void testNamedTupleSpecial() {
-    runWithLanguageLevel(
+    py.get().runWithLanguageLevel(
       LanguageLevel.PYTHON37,
       () -> {
         final List<String> suggested = doTestByText("""
@@ -476,82 +543,98 @@ public class Py3CompletionTest extends PyTestCase {
                                                       c1 = Cat1("name", 5)
                                                       c1.<caret>""");
         assertNotNull(suggested);
-        assertContainsElements(suggested, PyNamedTupleType.getSpecialAttributes(LanguageLevel.PYTHON37));
+        assertThat(suggested).containsAll(PyNamedTupleType.getSpecialAttributes(LanguageLevel.PYTHON37));
       }
     );
   }
 
   // PY-33254, PY-12339, PY-40834
+  @Test
   public void testTypedParameterStringPath() {
-    myFixture.copyDirectoryToProject(getTestName(true), "");
+    CodeInsightTestFixture myFixture = py.get().getFixture();
+    myFixture.copyDirectoryToProject(py.get().getTestName(true), "");
     myFixture.configureByFile("a.py");
-    myFixture.completeBasicAllCarets(null);
-    myFixture.checkResultByFile(getTestName(true) + "/a.after.py");
+    EdtTestUtil.runInEdtAndWait(() -> myFixture.completeBasicAllCarets(null));
+    myFixture.checkResultByFile(py.get().getTestName(true) + "/a.after.py");
   }
 
   // PY-42700
+  @Test
   public void testFStringLikeCompletionInOrdinaryStringLiterals() {
     doTest();
   }
 
   // PY-42700
+  @Test
   public void testFStringLikeCompletionPreservesParenthesesForCallables() {
     doTest();
   }
 
   // PY-42700
+  @Test
   public void testFStringLikeCompletionNotAvailableBefore36() {
-    runWithLanguageLevel(LanguageLevel.PYTHON35, this::doNegativeTest);
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON35, this::doNegativeTest);
   }
 
   // PY-42700
+  @Test
   public void testFStringLikeCompletionNotAvailableInByteLiterals() {
     doNegativeTest();
   }
 
   // PY-42700
+  @Test
   public void testFStringLikeCompletionNotAvailableInUnicodeLiterals() {
     doNegativeTest();
   }
 
   // PY-42700
+  @Test
   public void testFStringLikeCompletionNotAvailableInStrFormatCalls() {
     doNegativeTest();
   }
 
   // PY-42700
+  @Test
   public void testFStringLikeCompletionNotAvailableAfterEscapedOpeningBrace() {
     doNegativeTest();
   }
 
   // PY-42700
+  @Test
   public void testFStringLikeCompletionAvailableAfterOpeningBraceFollowingEscapedOne() {
     doTest();
   }
 
   // PY-42700
+  @Test
   public void testFStringLikeCompletionDoesNotDuplicateClosingBrace() {
     doTest();
   }
 
   // PY-42700
+  @Test
   public void testFStringLikeCompletionOnMultipleCaretsDoesNotDuplicatePrefix() {
     doTest();
   }
 
   // PY-42700
+  @Test
   public void testFStringLikeCompletionDoesNotWorkInStringWithInjections() {
     doNegativeTest();
   }
 
   // EA-232631
+  @Test
   public void testFStringLikeCompletionNotAvailableInStringElementsInSyntacticallyIllegalPosition() {
     doNegativeTest();
   }
 
   // PY-45459
+  @Test
   public void testFStringLikeCompletionAvailableRightAfterOpeningBrace() {
-    myFixture.configureByFile(getTestName(true) + ".py");
+    CodeInsightTestFixture myFixture = py.get().getFixture();
+    myFixture.configureByFile(py.get().getTestName(true) + ".py");
     LookupElement[] variants = myFixture.completeBasic();
     assertNotNull(variants);
     assertTrue(variants.length > 0);
@@ -559,76 +642,91 @@ public class Py3CompletionTest extends PyTestCase {
   }
 
   // PY-46178
+  @Test
   public void testFStringLikeCompletionInsideUrl() {
-    final String testName = getTestName(true);
+    CodeInsightTestFixture myFixture = py.get().getFixture();
+    final String testName = py.get().getTestName(true);
     myFixture.configureByFile(testName + ".py");
     myFixture.completeBasic();
-    assertContainsElements(myFixture.getLookupElementStrings(), "city");
+    assertThat(myFixture.getLookupElementStrings()).contains("city");
   }
 
   // PY-48665
+  @Test
   public void testFStringLikeCompletionNotAvailableInLiteralPatterns() {
     doNegativeTest();
   }
 
   // PY-80850
+  @Test
   public void testFStringLikeCompletionAddsTPrefixWhereTemplateStringIsExpectedAsArgument() {
     doTest();
   }
 
   // PY-80850
+  @Test
   public void testFStringLikeCompletionAddsTPrefixWhereTemplateStringIsExpectedAsKeywordArgument() {
     doTest();
   }
 
   // PY-80850
+  @Test
   public void testFStringLikeCompletionAddsTPrefixWhereTemplateStringIsExpectedAsPositionalVarargArgument() {
     doTest();
   }
 
 
   // PY-80850
+  @Test
   public void testFStringLikeCompletionAddsTPrefixWhereTemplateStringIsExpectedAsKeywordVarargArgument() {
     doTest();
   }
 
   // PY-80850
+  @Test
   public void testFStringLikeCompletionAddsTPrefixWhereTemplateStringIsExpectedAsAssignedValue() {
     doTest();
   }
 
   // PY-80850
+  @Test
   public void testFStringLikeCompletionAddsTPrefixWhereTemplateStringIsExpectedAsAssignedValueWithUnpacking() {
     doTest();
   }
 
   // PY-85706
+  @Test
   public void testFStringLikeCompletionDoesNotAddTPrefixInsideUnresolvedFunctionCalls() {
     doTest();
   }
     
   // PY-46056
+  @Test
   public void testImportCompletionHintForSameDirectoryModuleInOrdinaryPackage() {
     doTestVariantTypeText("ordinaryPackage/sample.py", "logging", "");
   }
 
   // PY-46056
+  @Test
   public void testImportCompletionHintForSameDirectoryModuleInPlainDirectory() {
     doTestVariantTypeText("plainDirectory/sample.py", "logging", "plainDirectory");
   }
 
   // PY-46056
+  @Test
   public void testFromImportCompletionHintForSameDirectoryModuleInOrdinaryPackage() {
     doTestVariantTypeText("ordinaryPackage/sample.py", "logging", "");
   }
 
   // PY-46056
+  @Test
   public void testFromImportCompletionHintForSameDirectoryModuleInPlainDirectory() {
     doTestVariantTypeText("plainDirectory/sample.py", "logging", "plainDirectory");
   }
 
   private void doTestVariantTypeText(@NotNull String entryFilePath, @NotNull String variantName, @Nullable String typeText) {
-    myFixture.copyDirectoryToProject(getTestName(true), "");
+    CodeInsightTestFixture myFixture = py.get().getFixture();
+    myFixture.copyDirectoryToProject(py.get().getTestName(true), "");
     myFixture.configureByFile(entryFilePath);
     LookupElement[] variants = myFixture.completeBasic();
     assertNotNull(variants);
@@ -638,22 +736,26 @@ public class Py3CompletionTest extends PyTestCase {
     //noinspection unchecked
     LookupElementRenderer<LookupElement> expensiveRenderer = (LookupElementRenderer<LookupElement>)lookupElement.getExpensiveRenderer();
     if (expensiveRenderer != null) {
-      expensiveRenderer.renderElement(lookupElement, presentation);
+      ReadAction.runBlocking(() -> expensiveRenderer.renderElement(lookupElement, presentation));
     }
     assertEquals(typeText, presentation.getTypeText());
   }
 
   // PY-46054
+  @Test
   public void testFromImportFromSameDirectoryModule() {
-    myFixture.copyDirectoryToProject(getTestName(true), "");
+    CodeInsightTestFixture myFixture = py.get().getFixture();
+    myFixture.copyDirectoryToProject(py.get().getTestName(true), "");
     myFixture.configureByFile("foo_bar/sample.py");
     myFixture.completeBasic();
-    myFixture.checkResultByFile(getTestName(true) + "/foo_bar/sample.after.py");
+    myFixture.checkResultByFile(py.get().getTestName(true) + "/foo_bar/sample.after.py");
   }
 
   // PY-49156
+  @Test
   public void testHaveCompletionVariantsForOsPath() {
-    myFixture.configureByFile(getTestName(true) + ".py");
+    CodeInsightTestFixture myFixture = py.get().getFixture();
+    myFixture.configureByFile(py.get().getTestName(true) + ".py");
     LookupElement[] variants = myFixture.completeBasic();
     assertNotNull(variants);
     assertTrue(variants.length > 0);
@@ -661,33 +763,40 @@ public class Py3CompletionTest extends PyTestCase {
   }
 
   // PY-48012
+  @Test
   public void testInstanceAttributesSuggestedForKeywordPatterns() {
     doTest();
   }
 
   // PY-48012
+  @Test
   public void testClassAttributesSuggestedForKeywordPatterns() {
     doTest();
   }
 
   // PY-48012
+  @Test
   public void testInheritedAttributesSuggestedForKeywordPatterns() {
     doTest();
   }
 
   // PY-48012
+  @Test
   public void testPropertiesSuggestedForKeywordPatterns() {
     doTest();
   }
 
   // PY-48012
+  @Test
   public void testExistingKeywordPattern() {
     doTest();
   }
 
   // PY-48012
+  @Test
   public void testEqualSignRenderedInKeywordPatternVariant() {
-    myFixture.configureByFile(getTestName(true) + ".py");
+    CodeInsightTestFixture myFixture = py.get().getFixture();
+    myFixture.configureByFile(py.get().getTestName(true) + ".py");
     LookupElement[] variants = myFixture.completeBasic();
     assertNotNull(variants);
     TestLookupElementPresentation presentation = new TestLookupElementPresentation();
@@ -698,91 +807,109 @@ public class Py3CompletionTest extends PyTestCase {
   }
 
   // PY-48012
+  @Test
   public void testTabCompletionOverridesEqualSignInKeywordPattern() {
     doTabTest();
   }
 
   // PY-48012
+  @Test
   public void testInnerClassesNotSuggestedForKeywordPatterns() {
     doNegativeTest();
   }
 
   // PY-48012
+  @Test
   public void testMethodsNotSuggestedForKeywordPatterns() {
     doNegativeTest();
   }
 
   // PY-48012
+  @Test
   public void testSpecialAttributesNotSuggestedForKeywordPatterns() {
     doNegativeTest();
   }
 
   // PY-48012
+  @Test
   public void testClassPrivateAttributesNotSuggestedForKeywordPatterns() {
     doNegativeTest();
   }
 
   // EA-404000
+  @Test
   public void testUnresolvedClassPatternLeadsToNothingSuggestedForKeywordPatterns() {
     doNegativeTest();
   }
 
   // PY-48012
+  @Test
   public void testAttributesOfDataclassSuggestedForKeywordPatterns() {
-    final String testName = getTestName(true);
+    CodeInsightTestFixture myFixture = py.get().getFixture();
+    final String testName = py.get().getTestName(true);
     myFixture.configureByFile(testName + ".py");
     myFixture.completeBasic();
     List<String> variants = myFixture.getLookupElementStrings();
-    assertContainsElements(variants, "count=", "name=");
+    assertThat(variants).contains("count=", "name=");
   }
 
   // PY-48012
+  @Test
   public void testAttributesOfNamedTupleSuggestedForKeywordPatterns() {
-    final String testName = getTestName(true);
+    CodeInsightTestFixture myFixture = py.get().getFixture();
+    final String testName = py.get().getTestName(true);
     myFixture.configureByFile(testName + ".py");
     myFixture.completeBasic();
     List<String> variants = myFixture.getLookupElementStrings();
-    assertContainsElements(variants, "count=", "name=");
+    assertThat(variants).contains("count=", "name=");
   }
 
   // PY-48012
+  @Test
   public void testSpacesAroundEqualSignForKeywordPatternsIfEnabled() {
     getPythonCodeStyleSettings().SPACE_AROUND_EQ_IN_KEYWORD_ARGUMENT = true;
     doTest();
   }
 
   // PY-48012
+  @Test
   public void testTabCompletionOverridesSpacesAroundEqualSignInKeywordPatternIfEnabled() {
     getPythonCodeStyleSettings().SPACE_AROUND_EQ_IN_KEYWORD_ARGUMENT = true;
     doTabTest();
   }
 
   // PY-53104
+  @Test
   public void testOnSelf() {
     doTestVariants("foo", "bar");
   }
 
   // PY-53104
+  @Test
   public void testOnListSelf() {
     doTestVariants("foo", "bar");
   }
 
   // PY-53104
+  @Test
   public void testOnListSelfInNestedClass() {
     doTestVariants("foo", "bar");
   }
 
   // PY-53104
+  @Test
   public void testOnSelfInsideClassFunction() {
     doTestVariants("x", "foo");
   }
 
   // PY-53104
+  @Test
   public void testOnSelfInsideClassFunctionNestedFunction() {
     doTestVariants("x", "foo");
   }
 
   // PY-55044
+  @Test
   public void testTypedDictKwargsParameter() {
     List<String> suggested = doTestByText("""
       from typing import TypedDict, Unpack
@@ -791,10 +918,11 @@ public class Py3CompletionTest extends PyTestCase {
           year: int
       def foo(**x: Unpack[Movie]):
           x['<caret>']""");
-    assertSameElements(suggested, "name", "year");
+    assertThat(suggested).containsExactlyInAnyOrder("name", "year");
   }
 
   // PY-55044
+  @Test
   public void testTypedDictKwargsArgument() {
     List<String> suggested = doTestByText("""
       from typing import TypedDict, Unpack
@@ -804,52 +932,61 @@ public class Py3CompletionTest extends PyTestCase {
       def foo(**x: Unpack[Movie]):
           pass
       foo(<caret>)""");
-    assertContainsElements(suggested, "name=", "year=");
+    assertThat(suggested).contains("name=", "year=");
   }
 
   // PY-73246
+  @Test
   public void testSquareBracketsInsertedAfterImportedParameterizedTypesFromTypingInsideTypeHints() {
     doMultiFileTest();
   }
   
   // PY-73246
+  @Test
   public void testSquareBracketsInsertedAfterImportedGenericClassesInsideTypeHints() {
     doMultiFileTest();
   }
 
   // PY-73246
+  @Test
   public void testSquareBracketsNotInsertedAfterImportedGenericClassesOutsideTypeHints() {
     doMultiFileTest();
   }
 
   // PY-73246
+  @Test
   public void testSquareBracketsInsertedAfterBuiltinGenericTypesInsideTypeHints() {
     doMultiFileTest();
   }
 
   // PY-73246
+  @Test
   public void testSquareBracketsInsertedAfterBuiltinGenericTypesInsideTypeComments() {
     doMultiFileTest();
   }
   
   // PY-73246
+  @Test
   public void testSquareBracketsInsertedAfterBuiltinGenericTypesInsideOldStyleTypeAliases() {
     doMultiFileTest();
   }
 
   // PY-73246
+  @Test
   public void testSquareBracketsInsertedAfterBuiltinGenericTypesInsideNewStyleTypeAliases() {
     doMultiFileTest();
   }
 
   // PY-73246
+  @Test
   public void testSquareBracketsNotInsertedAfterAlreadyParameterizedGenericInsideTypeHints() {
     doMultiFileTest();
   }
 
   // PY-74116
+  @Test
   public void testParenthesesAreNotInsertedAfterNamesDefinedAsFunctionsInTypingPy() {
-    runWithAdditionalFileInLibDir("typing.py", """
+    py.get().runWithAdditionalFileInLibDir("typing.py", """
       def TypedDict(typename, fields=None, /, *, total=True, **kwargs):
           ...
       """, ignored -> {
@@ -858,8 +995,9 @@ public class Py3CompletionTest extends PyTestCase {
   }
 
   // PY-62208
+  @Test
   public void testImportableFunctionsFromTypingSuggestedInsideTypeHints() {
-    runWithAdditionalFileInLibDir("typing.py", """
+    py.get().runWithAdditionalFileInLibDir("typing.py", """
       def Final(self, parameters):
           ...
       """, ignored -> {
@@ -868,8 +1006,9 @@ public class Py3CompletionTest extends PyTestCase {
   }
 
   // PY-62208
+  @Test
   public void testImportableVariablesFromTypingSuggestedInsideTypeHints() {
-    runWithAdditionalFileInLibDir("typing.py", """
+    py.get().runWithAdditionalFileInLibDir("typing.py", """
       Tuple = _TupleType(tuple, -1, inst=False, name='Tuple')
       """, ignored -> {
       doTest();
@@ -877,6 +1016,7 @@ public class Py3CompletionTest extends PyTestCase {
   }
 
   // PY-81420
+  @Test
   public void testTypeVarDefaultType() {
     final List<String> suggested =
       doTestByText("""
@@ -887,12 +1027,13 @@ public class Py3CompletionTest extends PyTestCase {
                             x.<caret>
                      """);
     assertNotNull(suggested);
-    assertContainsElements(suggested, "find", "join");
+    assertThat(suggested).contains("find", "join");
   }
 
   // PY-81420
+  @Test
   public void testTypeVarDefaultTypeNewSyntax() {
-    runWithLanguageLevel(
+    py.get().runWithLanguageLevel(
       LanguageLevel.PYTHON312,
       () -> {
         final List<String> suggestedNew =
@@ -902,15 +1043,17 @@ public class Py3CompletionTest extends PyTestCase {
                              x.<caret>
                      """);
         assertNotNull(suggestedNew);
-        assertContainsElements(suggestedNew, "find", "join");
+        assertThat(suggestedNew).contains("find", "join");
       }
     );
   }
 
+  @Test
   public void testImportNestedBinarySubModule() {
-    final String testDir = getTestName(true);
-    runWithAdditionalClassEntryInSdkRoots(testDir + "/site-packages", () -> {
-      runWithAdditionalClassEntryInSdkRoots(testDir + "/python_stubs", () -> {
+    CodeInsightTestFixture myFixture = py.get().getFixture();
+    final String testDir = py.get().getTestName(true);
+    py.get().runWithAdditionalClassEntryInSdkRoots(testDir + "/site-packages", () -> {
+      py.get().runWithAdditionalClassEntryInSdkRoots(testDir + "/python_stubs", () -> {
         for (String fileName : List.of("import_binary",
                                        "from_import_binary",
                                        "import_attribute_from_binary",
@@ -923,10 +1066,12 @@ public class Py3CompletionTest extends PyTestCase {
     });
   }
 
+  @Test
   public void testImportNestedBinarySubModuleNoInitPy() {
-    final String testDir = getTestName(true);
-    runWithAdditionalClassEntryInSdkRoots(testDir + "/site-packages", () -> {
-      runWithAdditionalClassEntryInSdkRoots(testDir + "/python_stubs", () -> {
+    CodeInsightTestFixture myFixture = py.get().getFixture();
+    final String testDir = py.get().getTestName(true);
+    py.get().runWithAdditionalClassEntryInSdkRoots(testDir + "/site-packages", () -> {
+      py.get().runWithAdditionalClassEntryInSdkRoots(testDir + "/python_stubs", () -> {
         for (String fileName : List.of("import_binary",
                                        "from_import_binary",
                                        "import_attribute_from_binary",
@@ -940,7 +1085,9 @@ public class Py3CompletionTest extends PyTestCase {
   }
 
   @TestFor(issues = "PY-79283")
+  @Test
   public void testImportClassFromAttribute() {
+    CodeInsightTestFixture myFixture = py.get().getFixture();
     myFixture.configureByText("mod.py", """
       class Class:
           unique_attribute = 1
@@ -958,7 +1105,9 @@ public class Py3CompletionTest extends PyTestCase {
   }
 
   @TestFor(issues = "PY-79283")
+  @Test
   public void testImportClassFromMethod() {
+    CodeInsightTestFixture myFixture = py.get().getFixture();
     myFixture.configureByText("mod.py", """
       class Class:
           def unique_method(self): ...
@@ -973,7 +1122,9 @@ public class Py3CompletionTest extends PyTestCase {
   }
 
   @TestFor(issues = "PY-79283")
+  @Test
   public void testImportClassFromInnerClass() {
+    CodeInsightTestFixture myFixture = py.get().getFixture();
     myFixture.configureByText("mod.py", """
       class Class:
           class UniqueClass: ...
@@ -988,7 +1139,9 @@ public class Py3CompletionTest extends PyTestCase {
   }
 
   // PY-88016
+  @Test
   public void testQualifyClassAttributeViaExistingModuleImport() {
+    CodeInsightTestFixture myFixture = py.get().getFixture();
     myFixture.configureByText("mod.py", """
       class Class:
           unique_attribute = 1
@@ -1004,7 +1157,9 @@ public class Py3CompletionTest extends PyTestCase {
   }
 
   // PY-88016
+  @Test
   public void testQualifyClassAttributeViaExistingAliasedModuleImport() {
+    CodeInsightTestFixture myFixture = py.get().getFixture();
     myFixture.configureByText("mod.py", """
       class Class:
           unique_attribute = 1
@@ -1020,7 +1175,9 @@ public class Py3CompletionTest extends PyTestCase {
   }
 
   // PY-88016
+  @Test
   public void testQualifyNestedClassAttributeViaExistingModuleImport() {
+    CodeInsightTestFixture myFixture = py.get().getFixture();
     myFixture.configureByText("mod.py", """
       class Outer:
           class Inner:
@@ -1037,18 +1194,20 @@ public class Py3CompletionTest extends PyTestCase {
   }
 
   @TestFor(issues = "PY-90275")
+  @Test
   public void testDunderCallMethod() {
     doTestByText("""
       class A:
           def __call<caret>
       """);
-    myFixture.checkResult("""
+    py.get().getFixture().checkResult("""
       class A:
           def __call__(self, *args, **kwargs):
       """);
   }
 
   @TestFor(issues = "PY-90275")
+  @Test
   public void testDunderOperatorMethodFromType() {
     // `__or__` / `__ror__` are declared on `type`, but they are ordinary operator dunders and must still be suggested in
     // ordinary classes (unlike metaclass-only dunders such as `__prepare__`).
@@ -1056,18 +1215,20 @@ public class Py3CompletionTest extends PyTestCase {
       class A:
           def __or<caret>
       """);
-    myFixture.checkResult("""
+    py.get().getFixture().checkResult("""
       class A:
           def __or__(self, other):
       """);
   }
 
   // PY-88016
+  @Test
   public void testQualifyClassAttributeViaExistingFromImport() {
     doMultiFileTest();
   }
 
   @TestFor(issues = "PY-92746")
+  @Test
   public void testMembersOfClassGuessedFromUnknownQualifierName() {
     List<String> suggested = doTestByText("""
       class Foo:
@@ -1077,10 +1238,11 @@ public class Py3CompletionTest extends PyTestCase {
 
       foo.<caret>""");
     assertNotNull(suggested);
-    assertContainsElements(suggested, "bar", "baz");
+    assertThat(suggested).contains("bar", "baz");
   }
 
   @TestFor(issues = "PY-92746")
+  @Test
   public void testMemberGuessedFromUnknownQualifierNameInKeywordArgumentValue() {
     List<String> errors = new CopyOnWriteArrayList<>();
     LoggedErrorProcessor errorCollector = new LoggedErrorProcessor() {
@@ -1106,29 +1268,26 @@ public class Py3CompletionTest extends PyTestCase {
       }
     });
     fixme("PY-92746", AssertionError.class, "Null string for object", () -> {
-      assertTrue("Logged errors: " + errors, errors.isEmpty());
+      assertTrue(errors.isEmpty(), "Logged errors: " + errors);
       assertNotNull(suggested);
-      assertContainsElements(suggested, "bar");
+      assertThat(suggested).contains("bar");
     });
   }
 
   private void doTestVariants(String @NotNull ... expected) {
-    final String testName = getTestName(true);
+    CodeInsightTestFixture myFixture = py.get().getFixture();
+    final String testName = py.get().getTestName(true);
     myFixture.configureByFile(testName + ".py");
     myFixture.completeBasic();
     List<String> variants = myFixture.getLookupElementStrings();
-    assertContainsElements(variants, expected);
+    assertThat(variants).contains(expected);
   }
 
   private @NotNull PyCodeStyleSettings getPythonCodeStyleSettings() {
-    return getCodeStyleSettings().getCustomSettings(PyCodeStyleSettings.class);
+    return py.get().getCodeStyleSettings().getCustomSettings(PyCodeStyleSettings.class);
   }
 
-  @Override
-  protected String getTestDataPath() {
-    return super.getTestDataPath() + "/completion";
-  }
-
+  @Test
   public void testDataclassConstructorKeywordArgumentCompletion() {
     doTestByText("""
       from dataclasses import dataclass
@@ -1139,7 +1298,7 @@ public class Py3CompletionTest extends PyTestCase {
 
       Test(par<caret>)
       """);
-    myFixture.checkResult("""
+    py.get().getFixture().checkResult("""
       from dataclasses import dataclass
 
       @dataclass

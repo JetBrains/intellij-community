@@ -15,122 +15,144 @@
  */
 package com.jetbrains.python.inspections;
 
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.jetbrains.python.allure.Layers;
 import com.jetbrains.python.allure.Subsystems;
-
-import com.intellij.testFramework.LightProjectDescriptor;
-import com.jetbrains.python.fixtures.PyInspectionTestCase;
+import com.jetbrains.python.fixtures.PyInspectionTestFixture;
 import com.jetbrains.python.psi.LanguageLevel;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.Test;
 
+import static com.jetbrains.python.fixtures.PyInspectionTestFixtures.pyInspectionFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
+
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/inspections/PyMethodMayBeStaticInspection")
 @Subsystems.Inspections
 @Layers.Functional
-public class PyMethodMayBeStaticInspectionTest extends PyInspectionTestCase {
+public class PyMethodMayBeStaticInspectionTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture, LanguageLevel.PYTHON27);
+  private final TestFixture<PyInspectionTestFixture> inspection = pyInspectionFixture(moduleFixture, PyMethodMayBeStaticInspection.class);
 
-  @Override
-  protected @Nullable LightProjectDescriptor getProjectDescriptor() {
-    return ourPy2Descriptor;
-  }
-
+  @Test
   public void testTruePositive() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testTrueNegative() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testEmpty() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testInit() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testWithQualifier() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testStaticMethod() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testClassMethod() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testProperty() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testSelfName() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testNotImplemented() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testDecorated() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testOverwrittenMethod() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testSuperMethod() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testAbstractProperty() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testPropertyWithAlias() {
-    doTest();
+    inspection.get().doTest();
   }
 
   //PY-17671
+  @Test
   public void testMethodWithAttributes() {
-    doTest();
+    inspection.get().doTest();
   }
 
   //PY-17824
+  @Test
   public void testTestClasses() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-22091
+  @Test
   public void testFString() {
-    runWithLanguageLevel(LanguageLevel.PYTHON36, this::doTest);
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON36, () -> inspection.get().doTest());
   }
 
   // PY-18866
+  @Test
   public void testSuperSamePy3() {
-    runWithLanguageLevel(LanguageLevel.PYTHON34, () -> doTest());
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON34, () -> inspection.get().doTest());
   }
 
   // PY-18866
+  @Test
   public void testSuperNotSamePy3() {
-    runWithLanguageLevel(LanguageLevel.PYTHON34, () -> doTest());
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON34, () -> inspection.get().doTest());
   }
 
   // PY-24817
+  @Test
   public void testDocumentedEmpty() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-25076
+  @Test
   public void testAttributeNamedSelf() {
-    doTest();
-  }
-
-  @NotNull
-  @Override
-  protected Class<? extends PyInspection> getInspectionClass() {
-    return PyMethodMayBeStaticInspection.class;
+    inspection.get().doTest();
   }
 }

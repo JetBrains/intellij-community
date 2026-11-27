@@ -15,168 +15,215 @@
  */
 package com.jetbrains.python.inspections;
 
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.jetbrains.python.allure.Layers;
 import com.jetbrains.python.allure.Subsystems;
-
-import com.jetbrains.python.fixtures.PyInspectionTestCase;
+import com.jetbrains.python.fixtures.PyInspectionTestFixture;
 import com.jetbrains.python.psi.LanguageLevel;
-import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Test;
 
+import static com.jetbrains.python.fixtures.PyInspectionTestFixtures.pyInspectionFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
+
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/inspections/PyRedeclarationInspection")
 @Subsystems.Inspections
 @Layers.Functional
-public class PyRedeclarationInspectionTest extends PyInspectionTestCase {
+public class PyRedeclarationInspectionTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyInspectionTestFixture> inspection = pyInspectionFixture(moduleFixture, PyRedeclarationInspection.class);
 
+  @Test
   public void testRedeclaredClass() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testRedeclaredFunction() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testRedeclaredTopLevel() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testDecoratedFunction() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testLocalVariable() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testConditional() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testWhile() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testFor() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testForAndFunctionBefore() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testForBody() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testNestedComprehension() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-22971
+  @Test
   public void testTopLevelOverloadsAndImplementation() {
-    runWithLanguageLevel(LanguageLevel.PYTHON36, this::doTest);
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON36, () -> inspection.get().doTest());
   }
 
   // PY-22971
+  @Test
   public void testOverloadsAndImplementationInClass() {
-    runWithLanguageLevel(LanguageLevel.PYTHON36, this::doTest);
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON36, () -> inspection.get().doTest());
   }
 
   // PY-22971
+  @Test
   public void testTopLevelOverloadsAndImplementations() {
-    runWithLanguageLevel(LanguageLevel.PYTHON36, this::doTest);
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON36, () -> inspection.get().doTest());
   }
 
   // PY-22971
+  @Test
   public void testOverloadsAndImplementationsInClass() {
-    runWithLanguageLevel(LanguageLevel.PYTHON36, this::doTest);
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON36, () -> inspection.get().doTest());
   }
 
   // PY-22971
+  @Test
   public void testTopLevelOverloadImplementationOverloadImplementation() {
-    runWithLanguageLevel(LanguageLevel.PYTHON36, this::doTest);
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON36, () -> inspection.get().doTest());
   }
 
   // PY-22971
+  @Test
   public void testOverloadImplementationOverloadImplementationInClass() {
-    runWithLanguageLevel(LanguageLevel.PYTHON36, this::doTest);
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON36, () -> inspection.get().doTest());
   }
 
   // PY-18375, PY-24408
+  @Test
   public void testSingleUnderscore() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-3996
+  @Test
   public void testUnderscorePrefixed() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-23552
+  @Test
   public void testStaticMethodRedeclaresInstanceMethod() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-23552
+  @Test
   public void testClassMethodRedeclaresInstanceMethod() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-23552
+  @Test
   public void testStaticMethodRedeclaresAnotherStaticMethod() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-23552
+  @Test
   public void testClassMethodRedeclaresAnotherClassMethod() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-26591
+  @Test
   public void testQualifiedTarget() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-19856
+  @Test
   public void testPossiblyEmptyFor() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-19856
+  @Test
   public void testPossiblyEmptyWhile() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testIfFalseElse() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testIfTrue() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testPossiblyFalseIf() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testPossiblyTrueIf() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testAfterIfTrueElse() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testConditionalExpression() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-28593
+  @Test
   public void testRedeclarationInExcept() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-23003
+  @Test
   public void testVariableUsedInElIf() {
-    doTestByText(
+    inspection.get().doTestByText(
       """
         for file in ['test_file']:
             block = False
@@ -190,33 +237,32 @@ public class PyRedeclarationInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-22117
+  @Test
   public void testForwardTypeDeclaration() {
-    runWithLanguageLevel(LanguageLevel.PYTHON36, this::doTest);
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON36, () -> inspection.get().doTest());
   }
 
   // PY-22117
+  @Test
   public void testTypeDeclarationAfterDefinition() {
-    runWithLanguageLevel(LanguageLevel.PYTHON36, this::doTest);
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON36, () -> inspection.get().doTest());
   }
 
   // PY-22117
+  @Test
   public void testTypeDeclarationPrecedesRedeclaredDefinition() {
-    runWithLanguageLevel(LanguageLevel.PYTHON36, this::doTest);
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON36, () -> inspection.get().doTest());
   }
 
   // PY-48760
+  @Test
   public void testNotReportedForNameRedeclarationInOrPattern() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-48760
+  @Test
   public void testPatternBindsAndRepeatsName() {
-    doTest();
-  }
-
-  @NotNull
-  @Override
-  protected Class<? extends PyInspection> getInspectionClass() {
-    return PyRedeclarationInspection.class;
+    inspection.get().doTest();
   }
 }

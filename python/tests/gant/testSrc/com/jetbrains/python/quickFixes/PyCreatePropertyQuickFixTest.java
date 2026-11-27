@@ -15,27 +15,44 @@
  */
 package com.jetbrains.python.quickFixes;
 
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
 import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.jetbrains.python.PyPsiBundle;
-import com.jetbrains.python.PyQuickFixTestCase;
+import com.jetbrains.python.PyQuickFixTestFixture;
 import com.jetbrains.python.allure.Layers;
 import com.jetbrains.python.allure.Subsystems;
 import com.jetbrains.python.inspections.PyPropertyAccessInspection;
+import org.junit.jupiter.api.Test;
 
-@TestDataPath("$CONTENT_ROOT/../testData/quickFixes/PyCreatePropertyQuickFixTest")
+import static com.jetbrains.python.PyQuickFixTestFixtures.pyQuickFixFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
+
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/quickFixes/PyCreatePropertyQuickFixTest")
 @Subsystems.QuickFixes
 @Layers.Functional
-public class PyCreatePropertyQuickFixTest extends PyQuickFixTestCase {
+public class PyCreatePropertyQuickFixTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyQuickFixTestFixture> quickFix = pyQuickFixFixture(moduleFixture);
+
+  @Test
   public void testSetter() {
-    doQuickFixTest(PyPropertyAccessInspection.class, PyPsiBundle.message("QFIX.create.property"));
+    quickFix.get().doQuickFixTest(PyPropertyAccessInspection.class, PyPsiBundle.message("QFIX.create.property"));
   }
 
+  @Test
   public void testDeleter() {
-    doQuickFixTest(PyPropertyAccessInspection.class, PyPsiBundle.message("QFIX.create.property"));
+    quickFix.get().doQuickFixTest(PyPropertyAccessInspection.class, PyPsiBundle.message("QFIX.create.property"));
   }
 
+  @Test
   public void testGetter() {
-    doQuickFixTest(PyPropertyAccessInspection.class, PyPsiBundle.message("QFIX.create.property"));
+    quickFix.get().doQuickFixTest(PyPropertyAccessInspection.class, PyPsiBundle.message("QFIX.create.property"));
   }
 
 }

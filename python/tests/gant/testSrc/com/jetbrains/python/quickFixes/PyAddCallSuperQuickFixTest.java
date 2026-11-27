@@ -15,40 +15,50 @@
  */
 package com.jetbrains.python.quickFixes;
 
-import com.intellij.testFramework.LightProjectDescriptor;
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
 import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.jetbrains.python.PyPsiBundle;
-import com.jetbrains.python.PyQuickFixTestCase;
-import com.jetbrains.python.inspections.PyMissingConstructorInspection;
-import com.jetbrains.python.psi.LanguageLevel;
-import org.jetbrains.annotations.Nullable;
+import com.jetbrains.python.PyQuickFixTestFixture;
 import com.jetbrains.python.allure.Layers;
 import com.jetbrains.python.allure.Subsystems;
+import com.jetbrains.python.inspections.PyMissingConstructorInspection;
+import com.jetbrains.python.psi.LanguageLevel;
+import org.junit.jupiter.api.Test;
 
+import static com.jetbrains.python.PyQuickFixTestFixtures.pyQuickFixFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
+
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/quickFixes/PyAddCallSuperQuickFixTest")
 @Subsystems.QuickFixes
 @Layers.Functional
-@TestDataPath("$CONTENT_ROOT/../testData/quickFixes/PyAddCallSuperQuickFixTest/")
-public class PyAddCallSuperQuickFixTest extends PyQuickFixTestCase {
+public class PyAddCallSuperQuickFixTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture, LanguageLevel.PYTHON27);
+  private final TestFixture<PyQuickFixTestFixture> quickFix = pyQuickFixFixture(moduleFixture);
 
-  @Override
-  protected @Nullable LightProjectDescriptor getProjectDescriptor() {
-    return ourPy2Descriptor;
-  }
-
+  @Test
   public void testOldStyle() {
-    doQuickFixTest(PyMissingConstructorInspection.class, PyPsiBundle.message("QFIX.add.super"));
+    quickFix.get().doQuickFixTest(PyMissingConstructorInspection.class, PyPsiBundle.message("QFIX.add.super"));
   }
 
+  @Test
   public void testNewStyle() {
-    doQuickFixTest(PyMissingConstructorInspection.class, PyPsiBundle.message("QFIX.add.super"));
+    quickFix.get().doQuickFixTest(PyMissingConstructorInspection.class, PyPsiBundle.message("QFIX.add.super"));
   }
 
+  @Test
   public void testKwargs() {
-    doQuickFixTest(PyMissingConstructorInspection.class, PyPsiBundle.message("QFIX.add.super"));
+    quickFix.get().doQuickFixTest(PyMissingConstructorInspection.class, PyPsiBundle.message("QFIX.add.super"));
   }
 
   // PY-35512
+  @Test
   public void testPositionalOnlyParameters() {
-    doQuickFixTest(PyMissingConstructorInspection.class, PyPsiBundle.message("QFIX.add.super"), LanguageLevel.PYTHON38);
+    quickFix.get().doQuickFixTest(PyMissingConstructorInspection.class, PyPsiBundle.message("QFIX.add.super"), LanguageLevel.PYTHON38);
   }
 }

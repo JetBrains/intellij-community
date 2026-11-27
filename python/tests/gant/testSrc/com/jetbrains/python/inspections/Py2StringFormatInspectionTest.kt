@@ -4,129 +4,188 @@ package com.jetbrains.python.inspections
 import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
 
-import com.intellij.testFramework.LightProjectDescriptor
-import com.jetbrains.python.fixtures.PyInspectionTestCase
+import com.intellij.testFramework.TestDataPath
+import com.intellij.testFramework.junit5.TestApplication
+import com.jetbrains.python.fixtures.pyInspectionFixture
+import com.jetbrains.python.fixtures.pyTestModuleFixture
+import com.jetbrains.python.fixtures.pyTestProjectFixture
+import com.jetbrains.python.psi.LanguageLevel
+import org.junit.jupiter.api.Test
 
+@TestApplication
+@TestDataPath($$"$PROJECT_ROOT/community/python/testData/inspections/PyStringFormatInspection")
 @Subsystems.Inspections
 @Layers.Functional
-class Py2StringFormatInspectionTest : PyInspectionTestCase() {
-  override fun getProjectDescriptor(): LightProjectDescriptor? = ourPy2Descriptor
+class Py2StringFormatInspectionTest {
+  companion object {
+    private val projectFixture = pyTestProjectFixture()
+    private val moduleFixture = projectFixture.pyTestModuleFixture(LanguageLevel.PYTHON27)
+  }
 
-  fun testBasic() = doTest()
+  private val inspection by pyInspectionFixture(moduleFixture, PyStringFormatInspection::class.java, lowerCaseTestFile = false)
+
+  @Test
+  fun testBasic(): Unit = inspection.doTest()
 
   // PY-2836
-  fun testDictionaryArgument() = doTest()
+  @Test
+  fun testDictionaryArgument(): Unit = inspection.doTest()
 
   // PY-4647
-  fun testTupleMultiplication() = doTest()
+  @Test
+  fun testTupleMultiplication(): Unit = inspection.doTest()
 
   // PY-6756
-  fun testSlice() = doTest()
+  @Test
+  fun testSlice(): Unit = inspection.doTest()
 
   // PY-18954
-  fun testOneElementDict() = doTest()
+  @Test
+  fun testOneElementDict(): Unit = inspection.doTest()
 
   // PY-18725
-  fun testDictWithReferenceKeys() = doTest()
+  @Test
+  fun testDictWithReferenceKeys(): Unit = inspection.doTest()
 
-  fun testTooFewArgumentsNewStyleFormat() = doTest()
+  @Test
+  fun testTooFewArgumentsNewStyleFormat(): Unit = inspection.doTest()
 
-  fun testTooManyArgumentsNewStyleFormat() = doTest()
+  @Test
+  fun testTooManyArgumentsNewStyleFormat(): Unit = inspection.doTest()
 
-  fun testUnusedMappingNewStyleFormat() = doTest()
+  @Test
+  fun testUnusedMappingNewStyleFormat(): Unit = inspection.doTest()
 
-  fun testIncompatibleTypesNewStyleFormat() = doTest()
+  @Test
+  fun testIncompatibleTypesNewStyleFormat(): Unit = inspection.doTest()
 
-  fun testNewStyleMappingKeyWithSubscriptionListArg() = doTest()
+  @Test
+  fun testNewStyleMappingKeyWithSubscriptionListArg(): Unit = inspection.doTest()
 
-  fun testNewStyleMappingKeyWithSubscriptionRefArgs() = doTest()
+  @Test
+  fun testNewStyleMappingKeyWithSubscriptionRefArgs(): Unit = inspection.doTest()
 
-  fun testNewStyleMappingKeyWithSubscriptionDictArg() = doTest()
+  @Test
+  fun testNewStyleMappingKeyWithSubscriptionDictArg(): Unit = inspection.doTest()
 
-  fun testNewStyleMappingKeyWithSubscriptionRefDictArg() = doTest()
+  @Test
+  fun testNewStyleMappingKeyWithSubscriptionRefDictArg(): Unit = inspection.doTest()
 
-  fun testNewStyleMappingKeyWithSubscriptionParenArg() = doTest()
+  @Test
+  fun testNewStyleMappingKeyWithSubscriptionParenArg(): Unit = inspection.doTest()
 
-  fun testNewStyleMappingKeyWithSubscriptionDictCall() = doTest()
+  @Test
+  fun testNewStyleMappingKeyWithSubscriptionDictCall(): Unit = inspection.doTest()
 
-  fun testNewStyleStringWithPercentSymbol() = doTest()
+  @Test
+  fun testNewStyleStringWithPercentSymbol(): Unit = inspection.doTest()
 
-  fun testNewStylePackedAndNonPackedArgs() = doTest()
+  @Test
+  fun testNewStylePackedAndNonPackedArgs(): Unit = inspection.doTest()
 
-  fun testNewStyleEmptyDictArg() = doTest()
+  @Test
+  fun testNewStyleEmptyDictArg(): Unit = inspection.doTest()
 
-  fun testNewStyleDictLiteralExprInsideDictCall() = doTest()
+  @Test
+  fun testNewStyleDictLiteralExprInsideDictCall(): Unit = inspection.doTest()
 
-  fun testNewStylePositionalSubstitutionWithDictArg() = doTest()
+  @Test
+  fun testNewStylePositionalSubstitutionWithDictArg(): Unit = inspection.doTest()
 
-  fun testNewStylePackedReference() = doTest()
+  @Test
+  fun testNewStylePackedReference(): Unit = inspection.doTest()
 
-  fun testNewStylePackedFunctionCall() = doTest()
+  @Test
+  fun testNewStylePackedFunctionCall(): Unit = inspection.doTest()
 
-  fun testNewStyleStringRegularExpression() = doTest()
+  @Test
+  fun testNewStyleStringRegularExpression(): Unit = inspection.doTest()
 
-  fun testNewStyleStringMapArg() = doTest()
+  @Test
+  fun testNewStyleStringMapArg(): Unit = inspection.doTest()
 
-  fun testNewStyleDictLiteralWithReferenceKeys() = doTest()
+  @Test
+  fun testNewStyleDictLiteralWithReferenceKeys(): Unit = inspection.doTest()
 
-  fun testNewStyleDictLiteralWithNumericKeys() = doTest()
+  @Test
+  fun testNewStyleDictLiteralWithNumericKeys(): Unit = inspection.doTest()
 
-  fun testNewStyleCallExpressionArgument() = doTest()
+  @Test
+  fun testNewStyleCallExpressionArgument(): Unit = inspection.doTest()
 
   // PY-27601
-  fun testNewStylePositionalSubstitutionAfterKeywordSubstitution() = doTest()
+  @Test
+  fun testNewStylePositionalSubstitutionAfterKeywordSubstitution(): Unit = inspection.doTest()
 
-  fun testNewStyleAutomaticAfterManualNumbering() = doTest()
+  @Test
+  fun testNewStyleAutomaticAfterManualNumbering(): Unit = inspection.doTest()
 
-  fun testNewStyleManualAfterAutomaticNumbering() = doTest()
+  @Test
+  fun testNewStyleManualAfterAutomaticNumbering(): Unit = inspection.doTest()
 
-  fun testPercentStringWithFormatStringReplacementSymbols() = doTest()
+  @Test
+  fun testPercentStringWithFormatStringReplacementSymbols(): Unit = inspection.doTest()
 
-  fun testPercentStringPositionalWithEmptyDictArg() = doTest()
+  @Test
+  fun testPercentStringPositionalWithEmptyDictArg(): Unit = inspection.doTest()
 
-  fun testPercentStringWithDictElement() = doTest()
+  @Test
+  fun testPercentStringWithDictElement(): Unit = inspection.doTest()
 
-  fun testPercentStringWithDictCall() = doTest()
+  @Test
+  fun testPercentStringWithDictCall(): Unit = inspection.doTest()
 
-  fun testPercentStringWithDictArgument() = doTest()
+  @Test
+  fun testPercentStringWithDictArgument(): Unit = inspection.doTest()
 
-  fun testPercentStringPositionalListArgument() = doTest()
+  @Test
+  fun testPercentStringPositionalListArgument(): Unit = inspection.doTest()
 
-  fun testPercentStringPositionalDictArgument() = doTest()
+  @Test
+  fun testPercentStringPositionalDictArgument(): Unit = inspection.doTest()
 
-  fun testPercentStringKeywordSetArgument() = doTest()
+  @Test
+  fun testPercentStringKeywordSetArgument(): Unit = inspection.doTest()
 
-  fun testPercentStringKeywordListArgument() = doTest()
+  @Test
+  fun testPercentStringKeywordListArgument(): Unit = inspection.doTest()
 
-  fun testPercentStringCallUnionArgument() = doTest()
+  @Test
+  fun testPercentStringCallUnionArgument(): Unit = inspection.doTest()
 
-  fun testPercentStringCallArgument() = doTest()
+  @Test
+  fun testPercentStringCallArgument(): Unit = inspection.doTest()
 
-  fun testMultilineString() = doTest()
+  @Test
+  fun testMultilineString(): Unit = inspection.doTest()
 
   // PY-8325
-  fun testTooFewMappingKeys() = doTest()
+  @Test
+  fun testTooFewMappingKeys(): Unit = inspection.doTest()
 
-  fun testEscapedString() = doTest()
+  @Test
+  fun testEscapedString(): Unit = inspection.doTest()
 
   //PY-21166
-  fun testUnsupportedFormatSpecifierNewStyleFormatting() = doTest()
+  @Test
+  fun testUnsupportedFormatSpecifierNewStyleFormatting(): Unit = inspection.doTest()
 
   // PY-21156
-  fun testPackedStringTooFewArguments() = doTest()
+  @Test
+  fun testPackedStringTooFewArguments(): Unit = inspection.doTest()
 
   // PY-21156
-  fun testPackedDictCallUnusedMappingKey() = doTest()
+  @Test
+  fun testPackedDictCallUnusedMappingKey(): Unit = inspection.doTest()
 
-  fun testUnionCallType() = doTest()
+  @Test
+  fun testUnionCallType(): Unit = inspection.doTest()
 
   // PY-26028
-  fun testSOEOnReassignedFormatArgument() = doTest()
+  @Test
+  fun testSOEOnReassignedFormatArgument(): Unit = inspection.doTest()
 
   // PY-33218
-  fun testNoTypeMismatchOnElementsOfTupleDeclaration() = doTest()
-
-  override fun getInspectionClass() = PyStringFormatInspection::class.java
-
-  override fun isLowerCaseTestFile() = false
+  @Test
+  fun testNoTypeMismatchOnElementsOfTupleDeclaration(): Unit = inspection.doTest()
 }

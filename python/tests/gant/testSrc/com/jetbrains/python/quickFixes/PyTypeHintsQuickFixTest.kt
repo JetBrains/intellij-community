@@ -1,161 +1,200 @@
 // Copyright 2000-2018 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.jetbrains.python.quickFixes
 
-import com.jetbrains.python.PyQuickFixTestCase
+import com.intellij.testFramework.TestDataPath
+import com.intellij.testFramework.junit5.TestApplication
 import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
+import com.jetbrains.python.fixtures.pyTestModuleFixture
+import com.jetbrains.python.fixtures.pyTestProjectFixture
 import com.jetbrains.python.inspections.PyTypeHintsInspection
 import com.jetbrains.python.psi.LanguageLevel
+import com.jetbrains.python.pyQuickFixFixture
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
 
+@TestApplication
+@TestDataPath($$"$PROJECT_ROOT/community/python/testData/quickFixes/PyTypeHintsQuickFixTest")
 @Subsystems.QuickFixes
 @Layers.Functional
-class PyTypeHintsQuickFixTest : PyQuickFixTestCase() {
+class PyTypeHintsQuickFixTest {
+  companion object {
+    private val projectFixture = pyTestProjectFixture()
+    private val moduleFixture = projectFixture.pyTestModuleFixture()
+  }
+
+  private val quickFix by pyQuickFixFixture(moduleFixture)
 
   // PY-16853
+  @Test
   fun testParenthesesAndTyping() {
-    doQuickFixTest(PyTypeHintsInspection::class.java, "Replace with square brackets", LanguageLevel.PYTHON35)
+    quickFix.doQuickFixTest(PyTypeHintsInspection::class.java, "Replace with square brackets", LanguageLevel.PYTHON35)
   }
 
   // PY-16853
+  @Test
   fun testParenthesesAndTypingNoArguments() {
-    doQuickFixTest(PyTypeHintsInspection::class.java, "Replace with square brackets", LanguageLevel.PYTHON35)
+    quickFix.doQuickFixTest(PyTypeHintsInspection::class.java, "Replace with square brackets", LanguageLevel.PYTHON35)
   }
 
   // PY-16853
+  @Test
   fun testParenthesesAndCustom() {
-    doQuickFixTest(PyTypeHintsInspection::class.java, "Replace with square brackets", LanguageLevel.PYTHON35)
+    quickFix.doQuickFixTest(PyTypeHintsInspection::class.java, "Replace with square brackets", LanguageLevel.PYTHON35)
   }
 
   // PY-16853
+  @Test
   fun testParenthesesAndCustomNoArguments() {
-    doQuickFixTest(PyTypeHintsInspection::class.java, "Replace with square brackets", LanguageLevel.PYTHON35)
+    quickFix.doQuickFixTest(PyTypeHintsInspection::class.java, "Replace with square brackets", LanguageLevel.PYTHON35)
   }
 
   // PY-16853
+  @Test
   fun testParenthesesAndCustomTarget() {
-    doQuickFixTest(PyTypeHintsInspection::class.java, "Replace with square brackets", LanguageLevel.PYTHON35)
+    quickFix.doQuickFixTest(PyTypeHintsInspection::class.java, "Replace with square brackets", LanguageLevel.PYTHON35)
   }
 
   // PY-28243
+  @Test
   fun testTypeVarAndTargetName() {
-    doQuickFixTest(PyTypeHintsInspection::class.java, "Replace with the target name")
+    quickFix.doQuickFixTest(PyTypeHintsInspection::class.java, "Replace with the target name")
   }
 
   // PY-28249
+  @Test
   fun testInstanceCheckOnCallable() {
-    doQuickFixTest(PyTypeHintsInspection::class.java, "Remove generic parameters")
+    quickFix.doQuickFixTest(PyTypeHintsInspection::class.java, "Remove generic parameters")
   }
 
   // PY-28249
+  @Test
   fun testInstanceCheckOnCustom() {
-    doQuickFixTest(PyTypeHintsInspection::class.java, "Remove generic parameters")
+    quickFix.doQuickFixTest(PyTypeHintsInspection::class.java, "Remove generic parameters")
   }
 
   // PY-28249
+  @Test
   fun testInstanceCheckOnReference() {
-    myFixture.enableInspections(PyTypeHintsInspection::class.java)
-    myFixture.configureByFile("${getTestName(true)}.py")
-    myFixture.checkHighlighting(true, false, false)
+    quickFix.fixture.enableInspections(PyTypeHintsInspection::class.java)
+    quickFix.fixture.configureByFile("${quickFix.getTestName(true)}.py")
+    quickFix.fixture.checkHighlighting(true, false, false)
 
-    assertEmpty(myFixture.filterAvailableIntentions("Remove generic parameters"))
+    assertThat(quickFix.fixture.filterAvailableIntentions("Remove generic parameters")).isEmpty()
   }
 
   // PY-28249
+  @Test
   fun testInstanceCheckOnOperandReference() {
-    doQuickFixTest(PyTypeHintsInspection::class.java, "Remove generic parameters")
+    quickFix.doQuickFixTest(PyTypeHintsInspection::class.java, "Remove generic parameters")
   }
 
   // PY-20530
+  @Test
   fun testCallableMoreThanTwoElements() {
-    doQuickFixTest(PyTypeHintsInspection::class.java, "Surround with square brackets", LanguageLevel.PYTHON37)
+    quickFix.doQuickFixTest(PyTypeHintsInspection::class.java, "Surround with square brackets", LanguageLevel.PYTHON37)
   }
 
   // PY-20530
+  @Test
   fun testCallableTwoElements() {
-    doQuickFixTest(PyTypeHintsInspection::class.java, "Surround with square brackets", LanguageLevel.PYTHON37)
+    quickFix.doQuickFixTest(PyTypeHintsInspection::class.java, "Surround with square brackets", LanguageLevel.PYTHON37)
   }
 
   // PY-20530
+  @Test
   fun testCallableTwoElementsTupleAsFirst() {
-    doQuickFixTest(PyTypeHintsInspection::class.java, "Replace with square brackets", LanguageLevel.PYTHON37)
+    quickFix.doQuickFixTest(PyTypeHintsInspection::class.java, "Replace with square brackets", LanguageLevel.PYTHON37)
   }
 
   // PY-20530
+  @Test
   fun testCallableTwoElementsParenthesizedAsFirst() {
-    doQuickFixTest(PyTypeHintsInspection::class.java, "Replace with square brackets", LanguageLevel.PYTHON37)
+    quickFix.doQuickFixTest(PyTypeHintsInspection::class.java, "Replace with square brackets", LanguageLevel.PYTHON37)
   }
 
   // PY-20530
+  @Test
   fun testSelfInAnnotation() {
-    doQuickFixTest(PyTypeHintsInspection::class.java, "Replace with the type name", LanguageLevel.PYTHON37)
+    quickFix.doQuickFixTest(PyTypeHintsInspection::class.java, "Replace with the type name", LanguageLevel.PYTHON37)
   }
 
   // PY-20530
+  @Test
   fun testSelfInTypeComment() {
-    doQuickFixTest(PyTypeHintsInspection::class.java, "Replace with the type name")
+    quickFix.doQuickFixTest(PyTypeHintsInspection::class.java, "Replace with the type name")
   }
 
   // PY-20530
+  @Test
   fun testFunctionAnnotationAndTypeComment() {
-    doQuickFixTest(PyTypeHintsInspection::class.java, "Remove function annotations", LanguageLevel.PYTHON35)
+    quickFix.doQuickFixTest(PyTypeHintsInspection::class.java, "Remove function annotations", LanguageLevel.PYTHON35)
   }
 
   // PY-20530
+  @Test
   fun testOneElementListAsTypingMemberParameter() {
-    doQuickFixTest(PyTypeHintsInspection::class.java, "Remove square brackets", LanguageLevel.PYTHON37)
+    quickFix.doQuickFixTest(PyTypeHintsInspection::class.java, "Remove square brackets", LanguageLevel.PYTHON37)
   }
 
   // PY-20530
+  @Test
   fun testMultipleElementListAsTypingMemberParameter() {
-    doQuickFixTest(PyTypeHintsInspection::class.java, "Remove square brackets", LanguageLevel.PYTHON37)
+    quickFix.doQuickFixTest(PyTypeHintsInspection::class.java, "Remove square brackets", LanguageLevel.PYTHON37)
   }
 
   // PY-20530
+  @Test
   fun testOneElementListInTupleAsTypingMemberParameter() {
-    doQuickFixTest(PyTypeHintsInspection::class.java, "Remove square brackets", LanguageLevel.PYTHON37)
+    quickFix.doQuickFixTest(PyTypeHintsInspection::class.java, "Remove square brackets", LanguageLevel.PYTHON37)
   }
 
   // PY-20530
+  @Test
   fun testMultipleElementListInTupleAsTypingMemberParameter() {
-    doQuickFixTest(PyTypeHintsInspection::class.java, "Remove square brackets", LanguageLevel.PYTHON37)
+    quickFix.doQuickFixTest(PyTypeHintsInspection::class.java, "Remove square brackets", LanguageLevel.PYTHON37)
   }
 
   // PY-20530
+  @Test
   fun testReferenceToListAsTypingMemberParameter() {
-    runWithLanguageLevel(
+    quickFix.runWithLanguageLevel(
       LanguageLevel.PYTHON37,
       {
-        myFixture.enableInspections(PyTypeHintsInspection::class.java)
-        myFixture.configureByFile("${getTestName(true)}.py")
-        myFixture.checkHighlighting(true, false, false)
+        quickFix.fixture.enableInspections(PyTypeHintsInspection::class.java)
+        quickFix.fixture.configureByFile("${quickFix.getTestName(true)}.py")
+        quickFix.fixture.checkHighlighting(true, false, false)
 
-        assertEmpty(myFixture.filterAvailableIntentions("Remove square brackets"))
+        assertThat(quickFix.fixture.filterAvailableIntentions("Remove square brackets")).isEmpty()
       }
     )
   }
 
   // PY-20530
+  @Test
   fun testReferenceToListInTupleAsTypingMemberParameter() {
-    runWithLanguageLevel(
+    quickFix.runWithLanguageLevel(
       LanguageLevel.PYTHON37,
       {
-        myFixture.enableInspections(PyTypeHintsInspection::class.java)
-        myFixture.configureByFile("${getTestName(true)}.py")
-        myFixture.checkHighlighting(true, false, false)
+        quickFix.fixture.enableInspections(PyTypeHintsInspection::class.java)
+        quickFix.fixture.configureByFile("${quickFix.getTestName(true)}.py")
+        quickFix.fixture.checkHighlighting(true, false, false)
 
-        assertEmpty(myFixture.filterAvailableIntentions("Remove square brackets"))
+        assertThat(quickFix.fixture.filterAvailableIntentions("Remove square brackets")).isEmpty()
       }
     )
   }
 
   // PY-42418
+  @Test
   fun testReplacingParameterizedBuiltinWithItsTypingAliasBefore39() {
-    doQuickFixTest(PyTypeHintsInspection::class.java,"Replace with typing alias", LanguageLevel.PYTHON38)
+    quickFix.doQuickFixTest(PyTypeHintsInspection::class.java,"Replace with typing alias", LanguageLevel.PYTHON38)
   }
 
   // PY-42418
+  @Test
   fun testBatchReplacingParameterizedBuiltinsWithTheirTypingAliasesBefore39() {
-    doQuickFixTest(PyTypeHintsInspection::class.java,
+    quickFix.doQuickFixTest(PyTypeHintsInspection::class.java,
                    "Fix all 'Invalid type hints definitions and usages' problems in file",
                    LanguageLevel.PYTHON38)
   }

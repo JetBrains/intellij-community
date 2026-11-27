@@ -3,73 +3,95 @@ package com.jetbrains.python
 
 import com.intellij.codeInsight.template.impl.TemplateManagerImpl
 import com.intellij.openapi.command.WriteCommandAction
+import com.intellij.testFramework.TestDataPath
+import com.intellij.testFramework.junit5.TestApplication
 import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
-import com.jetbrains.python.fixtures.PyTestCase
+import com.jetbrains.python.fixtures.pyTestFixture
+import com.jetbrains.python.fixtures.pyTestModuleFixture
+import com.jetbrains.python.fixtures.pyTestProjectFixture
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
+@TestApplication
+@TestDataPath($$"$PROJECT_ROOT/community/python/testData")
 @Subsystems.CodeCompletion
 @Layers.Functional
-class PyClassFormCompletionTest : PyTestCase() {
+class PyClassFormCompletionTest {
+  companion object {
+    private val projectFixture = pyTestProjectFixture()
+    private val moduleFixture = projectFixture.pyTestModuleFixture()
+  }
 
+  private val py by pyTestFixture(moduleFixture)
+
+  @Test
   fun testDataclass() {
     val text = doComplete("data<caret>", "dataclass")
-    assertTrue(text, text.contains("from dataclasses import dataclass"))
-    assertTrue(text, text.contains("@dataclass"))
-    assertTrue(text, text.contains("class"))
+    assertTrue(text.contains("from dataclasses import dataclass"), text)
+    assertTrue(text.contains("@dataclass"), text)
+    assertTrue(text.contains("class"), text)
     // The import must precede the scaffold that uses it. Regression guard: when completing at the very start of a
     // file the scaffold used to be inserted above its own freshly added import.
-    assertTrue(text, text.indexOf("from dataclasses import dataclass") < text.indexOf("@dataclass"))
+    assertTrue(text.indexOf("from dataclasses import dataclass") < text.indexOf("@dataclass"), text)
   }
 
+  @Test
   fun testEnum() {
     val text = doComplete("Enu<caret>", "Enum")
-    assertTrue(text, text.contains("from enum import Enum"))
-    assertTrue(text, text.contains("(Enum):"))
+    assertTrue(text.contains("from enum import Enum"), text)
+    assertTrue(text.contains("(Enum):"), text)
   }
 
+  @Test
   fun testTypedDict() {
     val text = doComplete("TypedDi<caret>", "TypedDict")
-    assertTrue(text, text.contains("from typing import TypedDict"))
-    assertTrue(text, text.contains("(TypedDict):"))
+    assertTrue(text.contains("from typing import TypedDict"), text)
+    assertTrue(text.contains("(TypedDict):"), text)
   }
 
+  @Test
   fun testNamedTuple() {
     val text = doComplete("NamedTup<caret>", "NamedTuple")
-    assertTrue(text, text.contains("from typing import NamedTuple"))
-    assertTrue(text, text.contains("(NamedTuple):"))
+    assertTrue(text.contains("from typing import NamedTuple"), text)
+    assertTrue(text.contains("(NamedTuple):"), text)
   }
 
+  @Test
   fun testProtocol() {
     val text = doComplete("Proto<caret>", "Protocol")
-    assertTrue(text, text.contains("from typing import Protocol"))
-    assertTrue(text, text.contains("(Protocol):"))
+    assertTrue(text.contains("from typing import Protocol"), text)
+    assertTrue(text.contains("(Protocol):"), text)
   }
 
+  @Test
   fun testCaseInsensitivePrefix() {
     val text = doComplete("typeddict<caret>", "TypedDict")
-    assertTrue(text, text.contains("from typing import TypedDict"))
-    assertTrue(text, text.contains("(TypedDict):"))
+    assertTrue(text.contains("from typing import TypedDict"), text)
+    assertTrue(text.contains("(TypedDict):"), text)
   }
 
+  @Test
   fun testNotOfferedForQualifiedReference() {
-    myFixture.configureByText("a.py", "import foo\nfoo.dat<caret>")
-    myFixture.completeBasic()
-    assertDoesntContain(myFixture.lookupElementStrings ?: emptyList(), "dataclass")
+    py.fixture.configureByText("a.py", "import foo\nfoo.dat<caret>")
+    py.fixture.completeBasic()
+    assertThat(py.fixture.lookupElementStrings ?: emptyList()).doesNotContain("dataclass")
   }
 
   private fun doComplete(source: String, variant: String): String {
-    TemplateManagerImpl.setTemplateTesting(testRootDisposable)
-    myFixture.configureByText("a.py", source)
-    val elements = myFixture.completeBasic()
-    val lookup = myFixture.lookup
+    TemplateManagerImpl.setTemplateTesting(py.testRootDisposable)
+    py.fixture.configureByText("a.py", source)
+    val elements = py.fixture.completeBasic()
+    val lookup = py.fixture.lookup
     if (lookup != null && elements != null && elements.size > 1) {
       // Pick our scaffolding element: its object is the lookup string itself, unlike symbol completions.
       lookup.currentItem = elements.first { it.lookupString == variant && it.`object` == variant }
-      myFixture.type('\n')
+      py.fixture.type('\n')
     }
-    WriteCommandAction.runWriteCommandAction(myFixture.project) {
-      TemplateManagerImpl.getTemplateState(myFixture.editor)?.gotoEnd(false)
+    WriteCommandAction.runWriteCommandAction(py.fixture.project) {
+      TemplateManagerImpl.getTemplateState(py.fixture.editor)?.gotoEnd(false)
     }
-    return myFixture.file.text
+    return py.fixture.file.text
   }
 }

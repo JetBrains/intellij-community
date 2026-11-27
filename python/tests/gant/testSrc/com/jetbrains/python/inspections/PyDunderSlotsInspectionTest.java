@@ -1,260 +1,320 @@
 // Copyright 2000-2017 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.jetbrains.python.inspections;
 
-import com.jetbrains.python.allure.Layers;
-import com.jetbrains.python.allure.Subsystems;
-
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.application.WriteAction;
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.jetbrains.python.PyPsiBundle;
 import com.jetbrains.python.PythonFileType;
-import com.jetbrains.python.fixtures.PyInspectionTestCase;
+import com.jetbrains.python.allure.Layers;
+import com.jetbrains.python.allure.Subsystems;
+import com.jetbrains.python.fixtures.PyInspectionTestFixture;
 import com.jetbrains.python.psi.LanguageLevel;
 import com.jetbrains.python.psi.PyClass;
 import com.jetbrains.python.psi.PyFile;
 import com.jetbrains.python.psi.types.TypeEvalContext;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.List;
 
+import static com.jetbrains.python.fixtures.PyInspectionTestFixtures.pyInspectionFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/inspections/PyDunderSlotsInspection")
 @Subsystems.Inspections
 @Layers.Functional
-public class PyDunderSlotsInspectionTest extends PyInspectionTestCase {
+public class PyDunderSlotsInspectionTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyInspectionTestFixture> inspection = pyInspectionFixture(moduleFixture, PyDunderSlotsInspection.class);
 
   // PY-12773
+  @Test
   public void testClassAttrAssignmentAndSlots() {
     doTestPy2();
     doTest();
   }
 
   // PY-12773
+  @Test
   public void testClassAttrAssignmentAndSlotsWithDict() {
     doTestPy2();
     doTest();
   }
 
   // PY-12773
+  @Test
   public void testClassAttrAssignmentAndSlotsWithAttrPy2() {
     doTestPy2();
   }
 
   // PY-12773
+  @Test
   public void testClassAttrAssignmentAndSlotsWithAttrPy3() {
     doTest();
   }
 
   // PY-12773
+  @Test
   public void testInheritedClassAttrAssignmentAndInheritedSlots() {
     doTestPy2();
     doTest();
   }
 
   // PY-12773
+  @Test
   public void testClassAttrAssignmentAndInheritedSlots() {
     doTestPy2();
     doTest();
   }
 
   // PY-12773
+  @Test
   public void testInheritedClassAttrAssignmentAndOwnSlots() {
     doTestPy2();
     doTest();
   }
 
   // PY-12773
+  @Test
   public void testClassAttrAssignmentAndOwnSlotsAndEmptyParent() {
     doTestPy2();
     doTest();
   }
 
   // PY-12773
+  @Test
   public void testClassAttrAssignmentAndOwnAndInheritedSlots() {
     doTestPy2();
     doTest();
   }
 
   // PY-12773
+  @Test
   public void testClassAttrAssignmentAndOwnWithDictAndInheritedSlots() {
     doTestPy2();
     doTest();
   }
 
   // PY-12773
+  @Test
   public void testClassAttrAssignmentAndOwnWithDictAndInheritedWithAttrSlots() {
     doTestPy2();
     doTest();
   }
 
   // PY-12773
+  @Test
   public void testClassAttrAssignmentAndOwnAndInheritedWithDictSlots() {
     doTestPy2();
     doTest();
   }
 
   // PY-12773
+  @Test
   public void testClassAttrAssignmentAndOwnWithAttrAndInheritedSlotsPy2() {
     doTestPy2();
   }
 
   // PY-12773
+  @Test
   public void testClassAttrAssignmentAndOwnWithAttrAndInheritedSlotsPy3() {
     doTest();
   }
 
   // PY-12773
+  @Test
   public void testClassAttrAssignmentAndOwnAndInheritedWithAttrSlots() {
     doTestPy2();
     doTest();
   }
 
   // PY-12773
+  @Test
   public void testClassAttrAssignmentAndOwnAndInheritedWithAttrAndDictSlots() {
     doTestPy2();
     doTest();
   }
 
   // PY-12773
+  @Test
   public void testInheritedClassAttrAssignmentAndOwnAndInheritedSlots() {
     doTestPy2();
     doTest();
   }
 
   // PY-12773
+  @Test
   public void testInheritedClassAttrAssignmentAndOwnWithAttrAndInheritedSlots() {
     doTestPy2();
     doTest();
   }
 
   // PY-12773
+  @Test
   public void testInheritedClassAttrAssignmentAndOwnWithDictAndInheritedSlots() {
     doTestPy2();
     doTest();
   }
 
   // PY-12773
+  @Test
   public void testInheritedClassAttrAssignmentAndOwnWithAttrAndDictAndInheritedSlots() {
     doTestPy2();
     doTest();
   }
 
   // PY-12773
+  @Test
   public void testInheritedClassAttrAssignmentAndOwnAndInheritedWithAttrSlotsPy2() {
     doTestPy2();
   }
 
   // PY-12773
+  @Test
   public void testInheritedClassAttrAssignmentAndOwnAndInheritedWithAttrSlotsPy3() {
     doTest();
   }
 
   // PY-12773
+  @Test
   public void testInheritedClassAttrAssignmentAndOwnAndInheritedWithDictSlots() {
     doTestPy2();
     doTest();
   }
 
   // PY-12773
+  @Test
   public void testInheritedClassAttrAssignmentAndOwnAndInheritedWithAttrAndDictSlotsPy2() {
     doTestPy2();
   }
 
   // PY-12773
+  @Test
   public void testInheritedClassAttrAssignmentAndOwnAndInheritedWithAttrAndDictSlotsPy3() {
     doTest();
   }
 
   // PY-12773
+  @Test
   public void testInheritedClassAttrAssignmentAndOwnWithAttrAndInheritedWithDictSlots() {
     doTestPy2();
     doTest();
   }
 
   // PY-12773
+  @Test
   public void testInheritedClassAttrAssignmentAndOwnWithDictAndInheritedWithAttrSlotsPy2() {
     doTestPy2();
   }
 
   // PY-12773
+  @Test
   public void testInheritedClassAttrAssignmentAndOwnWithDictAndInheritedWithAttrSlotsPy3() {
     doTest();
   }
 
   // PY-19956
+  @Test
   public void testWriteToAttrInSlots() {
     doTestPy2();
     doTest();
   }
 
   // PY-20280
+  @Test
   public void testSlotInListAndClassVar() {
     doTest();
   }
 
   // PY-20280
+  @Test
   public void testSlotInTupleAndClassVar() {
     doTest();
   }
 
   // PY-20280
+  @Test
   public void testSlotAndClassVar() {
     doTest();
   }
 
   // PY-20280
+  @Test
   public void testTwoSlotsInListAndClassVar() {
     doTest();
   }
 
   // PY-20280
+  @Test
   public void testTwoSlotsInTupleAndClassVar() {
     doTest();
   }
 
   // PY-20280
+  @Test
   public void testSlotsInBaseAndClassVarInDerived() {
     doTest();
   }
 
   // PY-20280
+  @Test
   public void testClassVarInBaseAndSlotsInDerived() {
     doTest();
   }
 
   // PY-20280
+  @Test
   public void testSlotsInBaseAndDerivedClassVarInDerived() {
     doTest();
   }
 
   // PY-20280
+  @Test
   public void testSlotsInBaseAndDerivedClassVarInBase() {
     doTest();
   }
 
   // PY-22716
+  @Test
   public void testWriteToInheritedSlot() {
     doTestPy2();
     doTest();
   }
 
   // PY-26319
+  @Test
   public void testWriteToProperty() {
     doTestPy2();
     doTest();
   }
 
   // PY-26319
+  @Test
   public void testWriteToInheritedProperty() {
     doTestPy2();
     doTest();
   }
 
   // PY-29230
+  @Test
   public void testWriteToOldStyleClass() {
-    runWithLanguageLevel(
+    inspection.get().runWithLanguageLevel(
       LanguageLevel.PYTHON27,
-      () -> doTestByText("""
+      () -> inspection.get().doTestByText("""
                            class A:
                                __slots__ = ['bar']
                               \s
@@ -272,17 +332,19 @@ public class PyDunderSlotsInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-29234
+  @Test
   public void testSlotAndAnnotatedClassVar() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    class MyClass:
                        __slots__ = ['a']
                        a: int""");
   }
 
   // PY-29268
+  @Test
   public void testWriteToNewStyleInheritedFromOldStyle() {
-    runWithLanguageLevel(LanguageLevel.PYTHON27, () -> {
-      doTestByText("""
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON27, () -> {
+      inspection.get().doTestByText("""
                      class A:
                          __slots__ = ['a']
 
@@ -294,8 +356,9 @@ public class PyDunderSlotsInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-29268
+  @Test
   public void testWriteToNewStyleInheritedFromUnknown() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    class B(A, object):
                        __slots__ = ['b']
 
@@ -303,8 +366,9 @@ public class PyDunderSlotsInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-31066
+  @Test
   public void testWriteToSlotAndAnnotatedClassVar() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    class A:
                        __slots__ = ['a']
                        a: int
@@ -314,8 +378,9 @@ public class PyDunderSlotsInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-76811
+  @Test
   public void testDataclassSlotsEnabledTwice() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from dataclasses import dataclass
                    
                    @dataclass(<warning descr="A data class that explicitly defines '__slots__' must not be configured with 'slots=True'">slots=True</warning>)
@@ -325,7 +390,9 @@ public class PyDunderSlotsInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-76811
+  @Test
   public void testDataclassSlotsEnabledTwiceQuickFix() {
+    CodeInsightTestFixture myFixture = inspection.get().getFixture();
     String before = """
       from dataclasses import dataclass
       
@@ -343,13 +410,14 @@ public class PyDunderSlotsInspectionTest extends PyInspectionTestCase {
       """;
 
     myFixture.configureByText(PythonFileType.INSTANCE, before);
-    configureInspection();
+    inspection.get().configureInspection();
     var action = myFixture.findSingleIntention(PyPsiBundle.message("QFIX.dunder.slots.enabled.twice"));
     myFixture.launchAction(action);
     myFixture.checkResult(after);
   }
 
   // PY-76811
+  @Test
   public void testDataclassSlotsExcludesInitVarClassVarUnannotatedAndNonFields() {
     String code = """
       from dataclasses import dataclass, InitVar
@@ -372,16 +440,17 @@ public class PyDunderSlotsInspectionTest extends PyInspectionTestCase {
       """;
 
     PyClass cls = loadClass("C1", code);
-    TypeEvalContext ctx = TypeEvalContext.codeAnalysis(myFixture.getProject(), cls.getContainingFile());
+    TypeEvalContext ctx = ReadAction.computeBlocking(() -> TypeEvalContext.codeAnalysis(inspection.get().getFixture().getProject(), cls.getContainingFile()));
 
-    List<String> slots = cls.getSlots(ctx);
-    assertNotNull("Slots should be computed for dataclass(slots=True)", slots);
+    List<String> slots = ReadAction.computeBlocking(() -> cls.getSlots(ctx));
+    assertNotNull(slots, "Slots should be computed for dataclass(slots=True)");
 
     // Only 'a' should be present
     assertEquals(List.of("a"), slots);
   }
 
   // PY-76811
+  @Test
   public void testDataclassSlotsExcludesInitVarAndClassVarViaAliases() {
     String code = """
       import dataclasses as dc
@@ -396,24 +465,26 @@ public class PyDunderSlotsInspectionTest extends PyInspectionTestCase {
       """;
 
     PyClass cls = loadClass("C2", code);
-    TypeEvalContext ctx = TypeEvalContext.codeAnalysis(myFixture.getProject(), cls.getContainingFile());
+    TypeEvalContext ctx = ReadAction.computeBlocking(() -> TypeEvalContext.codeAnalysis(inspection.get().getFixture().getProject(), cls.getContainingFile()));
 
-    List<String> slots = cls.getSlots(ctx);
-    assertNotNull("Slots should be computed for dataclass(slots=True)", slots);
+    List<String> slots = ReadAction.computeBlocking(() -> cls.getSlots(ctx));
+    assertNotNull(slots, "Slots should be computed for dataclass(slots=True)");
 
     assertEquals(List.of("ok"), slots);
   }
 
   private @NotNull PyClass loadClass(@NotNull String className, @NotNull String code) {
+    CodeInsightTestFixture myFixture = inspection.get().getFixture();
     myFixture.configureByText(PythonFileType.INSTANCE, code);
     PyFile pyFile = (PyFile)myFixture.getFile();
-    PyClass cls = pyFile.findTopLevelClass(className);
-    assertNotNull("Class " + className + " should be found", cls);
+    PyClass cls = ReadAction.computeBlocking(() -> pyFile.findTopLevelClass(className));
+    assertNotNull(cls, "Class " + className + " should be found");
     return cls;
   }
 
+  @Test
   public void testDataclassSlotsAttrIsWritable() {
-    doTestByText("""
+    inspection.get().doTestByText("""
       from dataclasses import dataclass
       
       @dataclass(slots=True)
@@ -425,21 +496,13 @@ public class PyDunderSlotsInspectionTest extends PyInspectionTestCase {
       """);
   }
 
-
   private void doTestPy2() {
-    runWithLanguageLevel(LanguageLevel.PYTHON27, this::doTest);
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON27, this::doTest);
   }
 
-  @NotNull
-  @Override
-  protected Class<? extends PyInspection> getInspectionClass() {
-    return PyDunderSlotsInspection.class;
-  }
-
-  @Override
-  protected void doTest() {
-    final String path = getTestFilePath();
-    final VirtualFile file = myFixture.getTempDirFixture().getFile(path);
+  private void doTest() {
+    final String path = inspection.get().getTestFilePath();
+    final VirtualFile file = inspection.get().getFixture().getTempDirFixture().getFile(path);
     if (file != null) {
       try {
         WriteAction.run(() -> file.delete(this));
@@ -448,6 +511,6 @@ public class PyDunderSlotsInspectionTest extends PyInspectionTestCase {
         throw new UncheckedIOException(e);
       }
     }
-    super.doTest();
+    inspection.get().doTest();
   }
 }

@@ -15,84 +15,114 @@
  */
 package com.jetbrains.python.inspections;
 
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.jetbrains.python.allure.Layers;
 import com.jetbrains.python.allure.Subsystems;
+import com.jetbrains.python.fixtures.PyInspectionTestFixture;
+import org.junit.jupiter.api.Test;
 
-import com.jetbrains.python.fixtures.PyInspectionTestCase;
-import org.jetbrains.annotations.NotNull;
+import static com.jetbrains.python.fixtures.PyInspectionTestFixtures.pyInspectionFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
 
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/inspections/PyAttributeOutsideInitInspection")
 @Subsystems.Inspections
 @Layers.Functional
-public class PyAttributeOutsideInitInspectionTest extends PyInspectionTestCase {
+public class PyAttributeOutsideInitInspectionTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyInspectionTestFixture> inspection =
+    pyInspectionFixture(moduleFixture, PyAttributeOutsideInitInspection.class);
 
+  @Test
   public void testTruePositive() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testTrueNegative() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testDefinedInSuperClass() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testTestClass() {
-    myFixture.configureByFile("packages/unittest/unittest.py");
-    doTest();
+    inspection.get().getFixture().configureByFile("packages/unittest/unittest.py");
+    inspection.get().doTest();
   }
 
+  @Test
   public void testUnitTest() {
-    myFixture.configureByFile("packages/unittest/unittest.py");
-    doTest();
+    inspection.get().getFixture().configureByFile("packages/unittest/unittest.py");
+    inspection.get().doTest();
   }
 
+  @Test
   public void testFromSuperClassWithoutInit() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testFromSuperHierarchy() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testClassAttrs() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testBaseClassAttrs() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testInnerClass() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testStaticMethod() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testPrivateMethod() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-25263
+  @Test
   public void testProperty() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-25263
+  @Test
   public void testPropertyAnnotation() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-25263
+  @Test
   public void testPropertyNotSetInInit() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-32585
+  @Test
   public void testUpdatingInheritedProperty() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    class Foo:
                        def __init__(self):
                            self._test = None
@@ -116,18 +146,14 @@ public class PyAttributeOutsideInitInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-31049
+  @Test
   public void testAttributesOfProperty() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-31376
+  @Test
   public void testLocalVarInProperty() {
-    doTest();
-  }
-
-  @NotNull
-  @Override
-  protected Class<? extends PyInspection> getInspectionClass() {
-    return PyAttributeOutsideInitInspection.class;
+    inspection.get().doTest();
   }
 }

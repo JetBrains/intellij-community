@@ -62,7 +62,7 @@ To run one checker by hand: `uvx ty check test.py`, `uvx pyrefly check test.py`,
 
 - Write new inspection / code-insight tests against `PyCodeInsightTestCase`
   (Kotlin, JUnit5, inline assertion mini-language) — not the older
-  `PyInspectionTestCase` / `PyTestCase`.
+  `PyInspectionTestFixture` / `PyTestFixture` or `PyTestCase`.
 - It is new and may not yet cover every scenario. If it lacks a capability your
   test needs, **enhance `PyCodeInsightTestCase` itself** rather than falling
   back to an older base class.

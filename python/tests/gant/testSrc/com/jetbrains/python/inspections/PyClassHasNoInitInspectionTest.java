@@ -15,62 +15,79 @@
  */
 package com.jetbrains.python.inspections;
 
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.jetbrains.python.allure.Layers;
 import com.jetbrains.python.allure.Subsystems;
-
-import com.jetbrains.python.fixtures.PyInspectionTestCase;
+import com.jetbrains.python.fixtures.PyInspectionTestFixture;
 import com.jetbrains.python.psi.LanguageLevel;
-import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Test;
 
+import static com.jetbrains.python.fixtures.PyInspectionTestFixtures.pyInspectionFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
+
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/inspections/PyClassHasNoInitInspection")
 @Subsystems.Inspections
 @Layers.Functional
-public class PyClassHasNoInitInspectionTest extends PyInspectionTestCase {
+public class PyClassHasNoInitInspectionTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyInspectionTestFixture> inspection = pyInspectionFixture(moduleFixture, PyClassHasNoInitInspection.class);
 
+  @Test
   public void testClass() {
-    runWithLanguageLevel(LanguageLevel.PYTHON27, this::doTest);
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON27, () -> inspection.get().doTest());
   }
 
+  @Test
   public void testTrueNegative() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testParentClass() {
-    runWithLanguageLevel(LanguageLevel.PYTHON27, this::doTest);
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON27, () -> inspection.get().doTest());
   }
 
+  @Test
   public void testInitInParentClass() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testUnresolvedParent() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testNew() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testMeta() {
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testUnresolvedAncestor() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-24436
+  @Test
   public void testAInheritsBAndBInheritsImportedAWithDunderInit() {
-    doMultiFileTest();
+    inspection.get().doMultiFileTest();
   }
 
   // PY-36008
+  @Test
   public void testTypedDict() {
-    doTest();
-  }
-
-  @NotNull
-  @Override
-  protected Class<? extends PyInspection> getInspectionClass() {
-    return PyClassHasNoInitInspection.class;
+    inspection.get().doTest();
   }
 }

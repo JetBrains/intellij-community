@@ -15,23 +15,38 @@
  */
 package com.jetbrains.python.quickFixes;
 
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
 import com.intellij.testFramework.TestDataPath;
-import com.jetbrains.python.PyQuickFixTestCase;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import com.jetbrains.python.PyQuickFixTestFixture;
 import com.jetbrains.python.allure.Layers;
 import com.jetbrains.python.allure.Subsystems;
 import com.jetbrains.python.inspections.PyExceptClausesOrderInspection;
+import org.junit.jupiter.api.Test;
 
-@TestDataPath("$CONTENT_ROOT/../testData//quickFixes/PyMoveExceptQuickFixTest/")
+import static com.jetbrains.python.PyQuickFixTestFixtures.pyQuickFixFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
+
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/quickFixes/PyMoveExceptQuickFixTest")
 @Subsystems.QuickFixes
 @Layers.Functional
-public class PyMoveExceptQuickFixTest extends PyQuickFixTestCase {
+public class PyMoveExceptQuickFixTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyQuickFixTestFixture> quickFix = pyQuickFixFixture(moduleFixture);
 
+  @Test
   public void testSimple() {
-    doQuickFixTest(PyExceptClausesOrderInspection.class, "Move except clause up");
+    quickFix.get().doQuickFixTest(PyExceptClausesOrderInspection.class, "Move except clause up");
   }
 
+  @Test
   public void testExceptChain() {
-    doQuickFixTest(PyExceptClausesOrderInspection.class, "Move except clause up");
+    quickFix.get().doQuickFixTest(PyExceptClausesOrderInspection.class, "Move except clause up");
   }
 
 }

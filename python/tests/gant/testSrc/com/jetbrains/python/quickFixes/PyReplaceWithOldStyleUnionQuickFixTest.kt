@@ -1,66 +1,89 @@
 // Copyright 2000-2021 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.jetbrains.python.quickFixes
 
+import com.intellij.testFramework.TestDataPath
+import com.intellij.testFramework.junit5.TestApplication
 import com.jetbrains.python.PyPsiBundle
-import com.jetbrains.python.PyQuickFixTestCase
 import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
+import com.jetbrains.python.fixtures.pyTestModuleFixture
+import com.jetbrains.python.fixtures.pyTestProjectFixture
 import com.jetbrains.python.inspections.PyCompatibilityInspection
+import com.jetbrains.python.pyQuickFixFixture
+import org.junit.jupiter.api.Test
 
+@TestApplication
+@TestDataPath($$"$PROJECT_ROOT/community/python/testData/quickFixes/PyReplaceWithOldStyleUnionQuickFixTest")
 @Subsystems.QuickFixes
 @Layers.Functional
-class PyReplaceWithOldStyleUnionQuickFixTest: PyQuickFixTestCase() {
+class PyReplaceWithOldStyleUnionQuickFixTest {
+  companion object {
+    private val projectFixture = pyTestProjectFixture()
+    private val moduleFixture = projectFixture.pyTestModuleFixture()
+  }
+
+  private val quickFix by pyQuickFixFixture(moduleFixture)
+
   // PY-44974
+  @Test
   fun testBitwiseOrUnionReplacedByOldSyntaxInReturn() {
-    doQuickFixTest(PyCompatibilityInspection::class.java,
+    quickFix.doQuickFixTest(PyCompatibilityInspection::class.java,
                    PyPsiBundle.message("QFIX.replace.with.old.union.style"))
   }
 
   // PY-44974
+  @Test
   fun testBitwiseOrUnionReplacedByOldSyntaxInReturnComplexType() {
-    doQuickFixTest(PyCompatibilityInspection::class.java,
+    quickFix.doQuickFixTest(PyCompatibilityInspection::class.java,
                    PyPsiBundle.message("QFIX.replace.with.old.union.style"))
   }
 
   // PY-44974
+  @Test
   fun testBitwiseOrUnionReplacedByOldSyntaxInIsInstance() {
-    doQuickFixTest(PyCompatibilityInspection::class.java,
+    quickFix.doQuickFixTest(PyCompatibilityInspection::class.java,
                    PyPsiBundle.message("QFIX.replace.with.old.union.style"))
   }
 
   // PY-44974
+  @Test
   fun testBitwiseOrUnionReplacedByOldSyntaxInIsSubclass() {
-    doQuickFixTest(PyCompatibilityInspection::class.java,
+    quickFix.doQuickFixTest(PyCompatibilityInspection::class.java,
                    PyPsiBundle.message("QFIX.replace.with.old.union.style"))
   }
 
   // PY-44974
+  @Test
   fun testBitwiseOrUnionReplacedByOldSyntaxIntNoneWithOptional() {
-    doQuickFixTest(PyCompatibilityInspection::class.java,
+    quickFix.doQuickFixTest(PyCompatibilityInspection::class.java,
                    PyPsiBundle.message("QFIX.replace.with.old.union.style"))
   }
 
   // PY-44974
+  @Test
   fun testBitwiseOrUnionReplacedByOldSyntaxNoneIntWithOptional() {
-    doQuickFixTest(PyCompatibilityInspection::class.java,
+    quickFix.doQuickFixTest(PyCompatibilityInspection::class.java,
                    PyPsiBundle.message("QFIX.replace.with.old.union.style"))
   }
 
   // PY-44974
+  @Test
   fun testBitwiseOrUnionReplacedByOldSyntaxIntNoneStrWithUnion() {
-    doQuickFixTest(PyCompatibilityInspection::class.java,
+    quickFix.doQuickFixTest(PyCompatibilityInspection::class.java,
                    PyPsiBundle.message("QFIX.replace.with.old.union.style"))
   }
 
   // PY-44974
+  @Test
   fun testBitwiseOrUnionReplacedByOldSyntaxIntStrNoneWithUnion() {
-    doQuickFixTest(PyCompatibilityInspection::class.java,
+    quickFix.doQuickFixTest(PyCompatibilityInspection::class.java,
                    PyPsiBundle.message("QFIX.replace.with.old.union.style"))
   }
 
   // PY-44974
+  @Test
   fun testBitwiseOrUnionReplacedByOldSyntaxParenthesizedUnions() {
-    doQuickFixTest(PyCompatibilityInspection::class.java,
+    quickFix.doQuickFixTest(PyCompatibilityInspection::class.java,
                    PyPsiBundle.message("QFIX.replace.with.old.union.style"))
   }
 }

@@ -1,16 +1,30 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.inspections
 
+import com.intellij.testFramework.TestDataPath
+import com.intellij.testFramework.junit5.TestApplication
 import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
+import com.jetbrains.python.fixtures.pyInspectionFixture
+import com.jetbrains.python.fixtures.pyTestModuleFixture
+import com.jetbrains.python.fixtures.pyTestProjectFixture
+import org.junit.jupiter.api.Test
 
-import com.jetbrains.python.fixtures.PyInspectionTestCase
-
+@TestApplication
+@TestDataPath($$"$PROJECT_ROOT/community/python/testData/inspections/PyNewTypeInspection")
 @Subsystems.Inspections
 @Layers.Functional
-class PyNewTypeInspectionTest : PyInspectionTestCase() {
+class PyNewTypeInspectionTest {
+  companion object {
+    private val projectFixture = pyTestProjectFixture()
+    private val moduleFixture = projectFixture.pyTestModuleFixture()
+  }
+
+  private val inspection by pyInspectionFixture(moduleFixture, PyNewTypeInspection::class.java)
+
+  @Test
   fun testNewTypeCannotBeSubclassed() {
-    doTestByText(
+    inspection.doTestByText(
       """
         from typing import NewType
       
@@ -27,8 +41,9 @@ class PyNewTypeInspectionTest : PyInspectionTestCase() {
     )
   }
 
+  @Test
   fun testNewTypeInstanceAsInitSubclassArgument() {
-    doTestByText(
+    inspection.doTestByText(
       """
         from typing import NewType
 
@@ -44,8 +59,9 @@ class PyNewTypeInspectionTest : PyInspectionTestCase() {
     )
   }
 
+  @Test
   fun testVariableNameDoesNotMatchNewTypeName() {
-    doTestByText(
+    inspection.doTestByText(
       """
         from typing import NewType
         
@@ -55,8 +71,9 @@ class PyNewTypeInspectionTest : PyInspectionTestCase() {
     )
   }
 
+  @Test
   fun testType() {
-    doTestByText(
+    inspection.doTestByText(
       """
         from typing import NewType, Literal, TypedDict, TypeVar
         
@@ -77,8 +94,9 @@ class PyNewTypeInspectionTest : PyInspectionTestCase() {
   }
 
   // PY-88802
+  @Test
   fun testFloatAndComplexClassReferencesAsNewTypeBases() {
-    doTestByText(
+    inspection.doTestByText(
       """
         from typing import NewType
 
@@ -87,6 +105,4 @@ class PyNewTypeInspectionTest : PyInspectionTestCase() {
       """.trimIndent()
     )
   }
-
-  override fun getInspectionClass(): Class<out PyInspection> = PyNewTypeInspection::class.java
 }

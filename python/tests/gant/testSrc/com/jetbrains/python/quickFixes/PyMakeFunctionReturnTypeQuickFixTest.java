@@ -15,70 +15,93 @@
  */
 package com.jetbrains.python.quickFixes;
 
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
 import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.jetbrains.python.PyPsiBundle;
-import com.jetbrains.python.PyQuickFixTestCase;
+import com.jetbrains.python.PyQuickFixTestFixture;
 import com.jetbrains.python.allure.Layers;
 import com.jetbrains.python.allure.Subsystems;
 import com.jetbrains.python.inspections.PyTypeCheckerInspection;
 import com.jetbrains.python.psi.LanguageLevel;
+import org.junit.jupiter.api.Test;
+
+import static com.jetbrains.python.PyQuickFixTestFixtures.pyQuickFixFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
 
 /**
  * @author lada
  */
-@TestDataPath("$CONTENT_ROOT/../testData/quickFixes/PyMakeFunctionReturnTypeQuickFixTest/")
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/quickFixes/PyMakeFunctionReturnTypeQuickFixTest")
 @Subsystems.QuickFixes
 @Layers.Functional
-public class PyMakeFunctionReturnTypeQuickFixTest extends PyQuickFixTestCase {
+public class PyMakeFunctionReturnTypeQuickFixTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyQuickFixTestFixture> quickFix = pyQuickFixFixture(moduleFixture);
+
+    @Test
     public void testOneReturn() {
-      doQuickFixTest(PyTypeCheckerInspection.class, PyPsiBundle.message("QFIX.make.function.return.type", "f", "int"), LanguageLevel.PYTHON27);
+      quickFix.get().doQuickFixTest(PyTypeCheckerInspection.class, PyPsiBundle.message("QFIX.make.function.return.type", "f", "int"), LanguageLevel.PYTHON27);
     }
 
+    @Test
     public void testPy3OneReturn() {
-      doQuickFixTest(PyTypeCheckerInspection.class, PyPsiBundle.message("QFIX.make.function.return.type", "f", "int"), LanguageLevel.PYTHON34);
+      quickFix.get().doQuickFixTest(PyTypeCheckerInspection.class, PyPsiBundle.message("QFIX.make.function.return.type", "f", "int"), LanguageLevel.PYTHON34);
     }
 
   // PY-27128
+  @Test
   public void testPy39UnionTypeImports() {
-    runWithLanguageLevel(LanguageLevel.PYTHON39, () -> {
-      doMultiFileTest(PyTypeCheckerInspection.class, PyPsiBundle.message("QFIX.make.function.return.type", "foo", "type[Union[X, Y]]"));
+    quickFix.get().runWithLanguageLevel(LanguageLevel.PYTHON39, () -> {
+      quickFix.get().doMultiFileTest(PyTypeCheckerInspection.class, PyPsiBundle.message("QFIX.make.function.return.type", "foo", "type[Union[X, Y]]"));
     });
   }
 
   // PY-27128
+  @Test
   public void testPy39BitwiseOrUnionFromFutureAnnotationsUnionTypeImports() {
-    runWithLanguageLevel(LanguageLevel.PYTHON39, () -> {
-      doMultiFileTest(PyTypeCheckerInspection.class, PyPsiBundle.message("QFIX.make.function.return.type", "foo", "type[X | Y]"));
+    quickFix.get().runWithLanguageLevel(LanguageLevel.PYTHON39, () -> {
+      quickFix.get().doMultiFileTest(PyTypeCheckerInspection.class, PyPsiBundle.message("QFIX.make.function.return.type", "foo", "type[X | Y]"));
     });
   }
 
   // PY-27128
+  @Test
   public void testBitwiseOrUnionTypeImports() {
-    doMultiFileTest(PyTypeCheckerInspection.class, PyPsiBundle.message("QFIX.make.function.return.type", "foo", "type[X | Y]"));
+    quickFix.get().doMultiFileTest(PyTypeCheckerInspection.class, PyPsiBundle.message("QFIX.make.function.return.type", "foo", "type[X | Y]"));
   }
 
   // PY-27128
+  @Test
   public void testAncestorAndInheritorReturn() {
-    doMultiFileTest(PyTypeCheckerInspection.class, PyPsiBundle.message("QFIX.make.function.return.type", "foo", "type[X | Y]"));
+    quickFix.get().doMultiFileTest(PyTypeCheckerInspection.class, PyPsiBundle.message("QFIX.make.function.return.type", "foo", "type[X | Y]"));
   }
 
   // PY-27128 PY-48466
+  @Test
   public void testLambda() {
-    doQuickFixTest(PyTypeCheckerInspection.class,
+    quickFix.get().doQuickFixTest(PyTypeCheckerInspection.class,
                    PyPsiBundle.message("QFIX.make.function.return.type", "func", "Callable[..., int]"),
                    LanguageLevel.getLatest());
   }
 
   // PY-20710
+  @Test
   public void testChangeGenerator() {
-      doQuickFixTest(PyTypeCheckerInspection.class, 
+      quickFix.get().doQuickFixTest(PyTypeCheckerInspection.class, 
                      PyPsiBundle.message("QFIX.make.function.return.type", "gen", "Generator[str, bool, int]"),
                      LanguageLevel.getLatest());
   }
 
   // PY-20710
+  @Test
   public void testMakeGenerator() {
-    doQuickFixTest(PyTypeCheckerInspection.class,
+    quickFix.get().doQuickFixTest(PyTypeCheckerInspection.class,
                    PyPsiBundle.message("QFIX.make.function.return.type", "gen", "AsyncGenerator[str | float, bool]"),
                    LanguageLevel.getLatest());
   }

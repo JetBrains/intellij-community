@@ -1,196 +1,253 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.parsing;
 
-import com.jetbrains.python.allure.Subsystems;
-import com.jetbrains.python.allure.Layers;
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.jetbrains.python.PythonTestUtil;
+import com.jetbrains.python.allure.Layers;
+import com.jetbrains.python.allure.Subsystems;
+import com.jetbrains.python.fixtures.PythonIncrementalParsingTestFixture;
+import org.junit.jupiter.api.Test;
 
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
+import static com.jetbrains.python.fixtures.PythonIncrementalParsingTestFixtures.pythonIncrementalParsingFixture;
+
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/psi/incrementalParsing")
 @Subsystems.Parsing
 @Layers.Functional
-public class PythonIncrementalParsingTest extends PythonIncrementalParsingTestCase {
+public class PythonIncrementalParsingTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PythonIncrementalParsingTestFixture> parsing =
+    pythonIncrementalParsingFixture(moduleFixture, PythonTestUtil.getTestDataPath() + "/psi/incrementalParsing");
 
-  @Override
-  protected String getTestDataPath() {
-    return PythonTestUtil.getTestDataPath() + "/psi/incrementalParsing";
-  }
-
+  @Test
   public void testStatementListAddElement() {
-    doTest();
+    parsing.get().doTest();
   }
 
+  @Test
   public void testStatementListRemoveElement() {
-    doTest();
+    parsing.get().doTest();
   }
 
+  @Test
   public void testStatementListTypeInTryExcept() {
-    doTest();
+    parsing.get().doTest();
   }
 
+  @Test
   public void testStatementListAddElementOnParentIndentationLevel() {
-    doTest(true, false);
+    parsing.get().doTest(true, false);
   }
 
+  @Test
   public void testStatementListAddElementWithUnexpectedIndent() {
-    doTest(true, false);
+    parsing.get().doTest(true, false);
   }
 
+  @Test
   public void testStatementListLeaveStatementListEmpty() {
-    doTest(true, false);
+    parsing.get().doTest(true, false);
   }
 
+  @Test
   public void testStatementListNoReparseAfterRestoringIndentationLevel() {
-    doTest(false, true);
+    parsing.get().doTest(false, true);
   }
 
+  @Test
   public void testStatementListOnTheSameLineAfterColon() {
-    doTest();
+    parsing.get().doTest();
   }
 
+  @Test
   public void testStatementListReplaceMethodWithMultipleMethods() {
-    doTest();
+    parsing.get().doTest();
   }
 
+  @Test
   public void testStatementListMoveMethodToParentIndentationLevel() {
-    doTest();
+    parsing.get().doTest();
   }
 
+  @Test
   public void testStatementListMoveMethodToChildIndentationLevel() {
-    doTest();
+    parsing.get().doTest();
   }
 
+  @Test
   public void testStatementListEditInNestedFunction() {
-    doTest();
+    parsing.get().doTest();
   }
 
+  @Test
   public void testStatementListEditInNestedIfElse() {
-    doTest();
+    parsing.get().doTest();
   }
 
+  @Test
   public void testStatementListEditIn3LevelNesting() {
-    doTest();
+    parsing.get().doTest();
   }
 
+  @Test
   public void testStatementListAddInExceptBlock() {
-    doTest();
+    parsing.get().doTest();
   }
 
+  @Test
   public void testStatementListAddInFinallyBlock() {
-    doTest();
+    parsing.get().doTest();
   }
 
+  @Test
   public void testStatementListEditClassBody() {
-    doTest();
+    parsing.get().doTest();
   }
 
+  @Test
   public void testStatementListAddMethodToClass() {
-    doTest();
+    parsing.get().doTest();
   }
 
+  @Test
   public void testStatementListReplacePassWithStatement() {
-    doTest();
+    parsing.get().doTest();
   }
 
+  @Test
   public void testStatementListEditInWithBody() {
-    doTest();
+    parsing.get().doTest();
   }
 
+  @Test
   public void testStatementListEditInsideParentheses() {
-    doTest();
+    parsing.get().doTest();
   }
 
+  @Test
   public void testStatementListAddCommentOnlyLine() {
-    doTest();
+    parsing.get().doTest();
   }
 
+  @Test
   public void testStatementListEditSameLineIf() {
-    doTest();
+    parsing.get().doTest();
   }
 
+  @Test
   public void testStatementListBackslashContinuation() {
-    doTest();
+    parsing.get().doTest();
   }
 
+  @Test
   public void testStatementListEditMultilineString() {
-    doTest();
+    parsing.get().doTest();
   }
 
+  @Test
   public void testStatementListEditInNestedClass() {
-    doTest();
+    parsing.get().doTest();
   }
 
+  @Test
   public void testStatementListEditOuterWithNestedClass() {
-    doTest();
+    parsing.get().doTest();
   }
 
+  @Test
   public void testStatementListEditInDeeplyNestedClassMethod() {
-    doTest();
+    parsing.get().doTest();
   }
 
+  @Test
   public void testStatementListInsertEntireFunction() {
-    doTest();
+    parsing.get().doTest();
   }
 
+  @Test
   public void testStatementListDeleteEntireFunction() {
-    doTest();
+    parsing.get().doTest();
   }
 
+  @Test
   public void testStatementListInsertClassIntoClass() {
-    doTest();
+    parsing.get().doTest();
   }
 
+  @Test
   public void testStatementListDeleteMultipleStatements() {
-    doTest();
+    parsing.get().doTest();
   }
 
+  @Test
   public void testStatementListInsertMultipleFunctions() {
-    doTest();
+    parsing.get().doTest();
   }
 
+  @Test
   public void testStatementListDeleteNestedFunctionBody() {
-    doTest();
+    parsing.get().doTest();
   }
 
+  @Test
   public void testStatementListEditFunctionFirstStatement() {
-    doTest();
+    parsing.get().doTest();
   }
 
+  @Test
   public void testStatementListEditFunctionLastStatement() {
-    doTest();
+    parsing.get().doTest();
   }
 
+  @Test
   public void testStatementListEditBetweenMethods() {
-    doTest();
+    parsing.get().doTest();
   }
 
+  @Test
   public void testStatementListAddEmptyLineInBlock() {
-    doTest();
+    parsing.get().doTest();
   }
 
+  @Test
   public void testStatementListEditNearFunctionDef() {
-    doTest();
+    parsing.get().doTest();
   }
 
+  @Test
   public void testStatementListEditAfterDecorator() {
-    doTest();
+    parsing.get().doTest();
   }
 
+  @Test
   public void testStatementListDedentDeeplyNestedToZero() {
-    doTest(true, false);
+    parsing.get().doTest(true, false);
   }
 
+  @Test
   public void testStatementListOverIndentDeeplyNested() {
-    doTest(true, false);
+    parsing.get().doTest(true, false);
   }
 
+  @Test
   public void testStatementListDedentMiddleOfBlock() {
-    doTest(true, false);
+    parsing.get().doTest(true, false);
   }
 
+  @Test
   public void testStatementListIndentEntireBlock() {
-    doTest(true, false);
+    parsing.get().doTest(true, false);
   }
 
+  @Test
   public void testStatementListMoveStatementAcrossBlocks() {
-    doTest(true, false);
+    parsing.get().doTest(true, false);
   }
 }

@@ -1,55 +1,73 @@
 // Copyright 2000-2022 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.inspections;
 
+import com.intellij.idea.TestFor;
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.jetbrains.python.allure.Layers;
 import com.jetbrains.python.allure.Subsystems;
-
-import com.intellij.idea.TestFor;
-import com.jetbrains.python.fixtures.PyInspectionTestCase;
+import com.jetbrains.python.fixtures.PyInspectionTestFixture;
 import com.jetbrains.python.psi.LanguageLevel;
-import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Test;
 
+import static com.jetbrains.python.fixtures.PyInspectionTestFixtures.pyInspectionFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
+
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/inspections/PyClassVarInspection")
 @Subsystems.Inspections
 @Layers.Functional
-public class PyClassVarInspectionTest extends PyInspectionTestCase {
+public class PyClassVarInspectionTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyInspectionTestFixture> inspection = pyInspectionFixture(moduleFixture, PyClassVarInspection.class);
 
+  @Test
   public void testCanAssignOnClassAttribute() {
-    runWithLanguageLevel(LanguageLevel.getLatest(),
-                         () -> doTestByText("""
+    inspection.get().runWithLanguageLevel(LanguageLevel.getLatest(),
+                         () -> inspection.get().doTestByText("""
                                               from typing import ClassVar
                                               class A:
                                                   x = 1  # type: ClassVar[int]
                                               A.x = 2"""));
   }
 
+  @Test
   public void testCanNotAssignOnInstance() {
-    runWithLanguageLevel(LanguageLevel.getLatest(),
-                         () -> doTestByText("""
+    inspection.get().runWithLanguageLevel(LanguageLevel.getLatest(),
+                         () -> inspection.get().doTestByText("""
                                               from typing import ClassVar
                                               class A:
                                                   x = 1  # type: ClassVar[int]
                                               <warning descr="Cannot assign to class variable 'x' via instance">A().x</warning> = 2"""));
   }
 
+  @Test
   public void testCanNotAssignOutsideOfClassWithTypeComment() {
-    runWithLanguageLevel(LanguageLevel.getLatest(),
-                         () -> doTestByText("""
+    inspection.get().runWithLanguageLevel(LanguageLevel.getLatest(),
+                         () -> inspection.get().doTestByText("""
                                               from typing import ClassVar
                                               x = 1  <warning descr="'ClassVar' can only be used in class body"># type: ClassVar[int]</warning>
                                               """));
   }
 
+  @Test
   public void testCanNotAssignOutsideOfClassWithAnnotation() {
-    runWithLanguageLevel(LanguageLevel.getLatest(),
-                         () -> doTestByText("""
+    inspection.get().runWithLanguageLevel(LanguageLevel.getLatest(),
+                         () -> inspection.get().doTestByText("""
                                               from typing import ClassVar
                                               x: <warning descr="'ClassVar' can only be used in class body">ClassVar[int]</warning> = 1
                                               """));
   }
 
+  @Test
   public void testCannotAssignOnSubclassInstance() {
-    runWithLanguageLevel(LanguageLevel.getLatest(),
-                         () -> doTestByText("""
+    inspection.get().runWithLanguageLevel(LanguageLevel.getLatest(),
+                         () -> inspection.get().doTestByText("""
                                               from typing import ClassVar
                                               class A:
                                                   x = 1  # type: ClassVar[int]
@@ -58,9 +76,10 @@ public class PyClassVarInspectionTest extends PyInspectionTestCase {
                                               <warning descr="Cannot assign to class variable 'x' via instance">B().x</warning> = 2"""));
   }
 
+  @Test
   public void testCanNotOverrideOnSelf() {
-    runWithLanguageLevel(LanguageLevel.getLatest(),
-                         () -> doTestByText("""
+    inspection.get().runWithLanguageLevel(LanguageLevel.getLatest(),
+                         () -> inspection.get().doTestByText("""
                                               from typing import ClassVar
                                               class A:
                                                   x = None  # type: ClassVar[int]
@@ -68,9 +87,10 @@ public class PyClassVarInspectionTest extends PyInspectionTestCase {
                                                       <warning descr="Cannot assign to class variable 'x' via instance">self.x</warning> = 1"""));
   }
 
+  @Test
   public void testCanNotOverrideOnSelfInSubclass() {
-    runWithLanguageLevel(LanguageLevel.getLatest(),
-                         () -> doTestByText("""
+    inspection.get().runWithLanguageLevel(LanguageLevel.getLatest(),
+                         () -> inspection.get().doTestByText("""
                                               from typing import ClassVar
                                               class A:
                                                   x = None  # type: ClassVar[int]
@@ -79,9 +99,10 @@ public class PyClassVarInspectionTest extends PyInspectionTestCase {
                                                       <warning descr="Cannot assign to class variable 'x' via instance">self.x</warning> = 0"""));
   }
 
+  @Test
   public void testCanNotAssignOnClassInstanceFromType() {
-    runWithLanguageLevel(LanguageLevel.getLatest(),
-                         () -> doTestByText("""
+    inspection.get().runWithLanguageLevel(LanguageLevel.getLatest(),
+                         () -> inspection.get().doTestByText("""
                                               from typing import ClassVar, Type
                                               class A:
                                                   x = None  # type: ClassVar[int]
@@ -89,9 +110,10 @@ public class PyClassVarInspectionTest extends PyInspectionTestCase {
                                                   <warning descr="Cannot assign to class variable 'x' via instance">a().x</warning> = 0"""));
   }
 
+  @Test
   public void testCanAssignOnClassObjectFromType() {
-    runWithLanguageLevel(LanguageLevel.getLatest(),
-                         () -> doTestByText("""
+    inspection.get().runWithLanguageLevel(LanguageLevel.getLatest(),
+                         () -> inspection.get().doTestByText("""
                                               from typing import ClassVar, Type
                                               class A:
                                                   x = None  # type: ClassVar[int]
@@ -99,9 +121,10 @@ public class PyClassVarInspectionTest extends PyInspectionTestCase {
                                                   a.x = 0"""));
   }
 
+  @Test
   public void testCanNotOverrideClassVarWithNormalAttribute() {
-    runWithLanguageLevel(LanguageLevel.getLatest(),
-                         () -> doTestByText("""
+    inspection.get().runWithLanguageLevel(LanguageLevel.getLatest(),
+                         () -> inspection.get().doTestByText("""
                                               from typing import ClassVar
                                               class A:
                                                   x = 1  # type: ClassVar[int]
@@ -109,9 +132,10 @@ public class PyClassVarInspectionTest extends PyInspectionTestCase {
                                                   <warning descr="Cannot override class variable 'x' (previously declared in base class 'A') with instance variable">x</warning> = 2  # type: int"""));
   }
 
+  @Test
   public void testCanNotOverrideNormalAttributeWithClassVar() {
-    runWithLanguageLevel(LanguageLevel.getLatest(),
-                         () -> doTestByText("""
+    inspection.get().runWithLanguageLevel(LanguageLevel.getLatest(),
+                         () -> inspection.get().doTestByText("""
                                               from typing import ClassVar
                                               class A:
                                                   x = 1  # type: int
@@ -122,9 +146,10 @@ public class PyClassVarInspectionTest extends PyInspectionTestCase {
   // A final attribute initialized in a class body must be inferred as a class variable, but it makes more sense
   // to report it in PyFinalInspection
   @TestFor(issues = "PY-88933")
+  @Test
   public void testOverrideClassVarWithFinalNotReportedAsInstanceVariable() {
-    runWithLanguageLevel(LanguageLevel.getLatest(),
-                         () -> doTestByText("""
+    inspection.get().runWithLanguageLevel(LanguageLevel.getLatest(),
+                         () -> inspection.get().doTestByText("""
                                               from typing import ClassVar, Final
                                               class A:
                                                   x: ClassVar[int]
@@ -132,14 +157,15 @@ public class PyClassVarInspectionTest extends PyInspectionTestCase {
                                                   x: Final[int] = 1"""));
   }
 
+  @Test
   public void testOverrideClassVarWithImplicitThenExplicitMultiFile() {
-    runWithLanguageLevel(LanguageLevel.getLatest(), this::doMultiFileTest);
+    inspection.get().runWithLanguageLevel(LanguageLevel.getLatest(), () -> inspection.get().doMultiFileTest());
   }
 
-
+  @Test
   public void testCanNotOverrideMultiBaseClassVar() {
-    runWithLanguageLevel(LanguageLevel.getLatest(),
-                         () -> doTestByText("""
+    inspection.get().runWithLanguageLevel(LanguageLevel.getLatest(),
+                         () -> inspection.get().doTestByText("""
                                               from typing import ClassVar
                                               class A:
                                                   x = 1  # type: ClassVar[int]
@@ -149,9 +175,10 @@ public class PyClassVarInspectionTest extends PyInspectionTestCase {
                                                   <warning descr="Cannot override instance variable 'x' (previously declared in base class 'B') with class variable">x</warning> = 3  # type: ClassVar[int]"""));
   }
 
+  @Test
   public void testCanOverrideClassVarWithImplicitClassVar() {
-    runWithLanguageLevel(LanguageLevel.getLatest(),
-                         () -> doTestByText("""
+    inspection.get().runWithLanguageLevel(LanguageLevel.getLatest(),
+                         () -> inspection.get().doTestByText("""
                                               from typing import ClassVar
                                               class A:
                                                   x = 1  # type: ClassVar[int]
@@ -159,9 +186,10 @@ public class PyClassVarInspectionTest extends PyInspectionTestCase {
                                                   x = 2"""));
   }
 
+  @Test
   public void testOverrideClassVarWithImplicitThenExplicit() {
-    runWithLanguageLevel(LanguageLevel.getLatest(),
-                         () -> doTestByText("""
+    inspection.get().runWithLanguageLevel(LanguageLevel.getLatest(),
+                         () -> inspection.get().doTestByText("""
                                               from typing import ClassVar
                                               class A:
                                                   x = 1  # type: ClassVar[int]
@@ -173,27 +201,30 @@ public class PyClassVarInspectionTest extends PyInspectionTestCase {
                                                   x = 4  # type: ClassVar[int]"""));
   }
 
+  @Test
   public void testClassVarCanNotBeUsedAsFunctionParameterAnnotation() {
-    runWithLanguageLevel(LanguageLevel.getLatest(),
-                         () -> doTestByText("""
+    inspection.get().runWithLanguageLevel(LanguageLevel.getLatest(),
+                         () -> inspection.get().doTestByText("""
                                               from typing import ClassVar
 
                                               def foo(a: <warning descr="'ClassVar' cannot be used in annotations for function parameters">ClassVar</warning>):
                                                   pass"""));
   }
 
+  @Test
   public void testClassVarCanNotBeUsedAsFunctionReturnParameter() {
-    runWithLanguageLevel(LanguageLevel.getLatest(),
-                         () -> doTestByText("""
+    inspection.get().runWithLanguageLevel(LanguageLevel.getLatest(),
+                         () -> inspection.get().doTestByText("""
                                               from typing import ClassVar
 
                                               def foo() ->  <warning descr="'ClassVar' cannot be used in annotation for a function return value">ClassVar</warning>:
                                                   pass"""));
   }
 
+  @Test
   public void testClassVarCanNotBeDeclaredInFunctionBody() {
-    runWithLanguageLevel(LanguageLevel.getLatest(),
-                         () -> doTestByText("""
+    inspection.get().runWithLanguageLevel(LanguageLevel.getLatest(),
+                         () -> inspection.get().doTestByText("""
                                               from typing import ClassVar
                                               class Cls:
                                                   def foo(self):
@@ -201,9 +232,10 @@ public class PyClassVarInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-54540
+  @Test
   public void testCanNotUseTypeVarInAnnotation() {
-    runWithLanguageLevel(LanguageLevel.getLatest(),
-                         () -> doTestByText("""
+    inspection.get().runWithLanguageLevel(LanguageLevel.getLatest(),
+                         () -> inspection.get().doTestByText("""
                                               from typing import ClassVar, TypeVar, Generic, List, Set
 
                                               T = TypeVar("T")
@@ -214,9 +246,10 @@ public class PyClassVarInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-54540
+  @Test
   public void testCanNotUseTypeVarInTypeComment() {
-    runWithLanguageLevel(LanguageLevel.getLatest(),
-                         () -> doTestByText("""
+    inspection.get().runWithLanguageLevel(LanguageLevel.getLatest(),
+                         () -> inspection.get().doTestByText("""
                                               from typing import ClassVar, TypeVar, Generic, List, Set
 
                                               T = TypeVar("T")
@@ -227,9 +260,10 @@ public class PyClassVarInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-54540
+  @Test
   public void testCanNotUseTypeVarInTuple() {
-    runWithLanguageLevel(LanguageLevel.getLatest(),
-                         () -> doTestByText("""
+    inspection.get().runWithLanguageLevel(LanguageLevel.getLatest(),
+                         () -> inspection.get().doTestByText("""
                                               from typing import ClassVar, TypeVar, Generic, Tuple
 
                                               T = TypeVar("T")
@@ -240,9 +274,10 @@ public class PyClassVarInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-54540
+  @Test
   public void testTypeVarInComplexType() {
-    runWithLanguageLevel(LanguageLevel.getLatest(),
-                         () -> doTestByText("""
+    inspection.get().runWithLanguageLevel(LanguageLevel.getLatest(),
+                         () -> inspection.get().doTestByText("""
                                               from typing import ClassVar, TypeVar, Generic
 
                                               T1 = TypeVar('T1')
@@ -258,9 +293,10 @@ public class PyClassVarInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-76913
+  @Test
   public void testClassVarAcceptsOnlyOneArgument() {
-    runWithLanguageLevel(LanguageLevel.getLatest(),
-                         () -> doTestByText("""
+    inspection.get().runWithLanguageLevel(LanguageLevel.getLatest(),
+                         () -> inspection.get().doTestByText("""
                                               from typing import ClassVar
                                               
                                               class Clazz:
@@ -269,9 +305,10 @@ public class PyClassVarInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-76913
+  @Test
   public void testClassVarParameterizationIllegalType() {
-    runWithLanguageLevel(LanguageLevel.getLatest(),
-                         () -> doTestByText("""
+    inspection.get().runWithLanguageLevel(LanguageLevel.getLatest(),
+                         () -> inspection.get().doTestByText("""
                                               from typing import ClassVar
                                               
                                               class Clazz:
@@ -281,9 +318,10 @@ public class PyClassVarInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-76913
+  @Test
   public void testClassVarContainsParamSpec() {
-    runWithLanguageLevel(LanguageLevel.getLatest(),
-                         () -> doTestByText("""
+    inspection.get().runWithLanguageLevel(LanguageLevel.getLatest(),
+                         () -> inspection.get().doTestByText("""
                                               from typing import ClassVar, ParamSpec, Callable, Any
                                               P = ParamSpec("P")
                                               class Clazz:
@@ -292,9 +330,10 @@ public class PyClassVarInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-76913
+  @Test
   public void testClassVarCannotBeNested() {
-    runWithLanguageLevel(LanguageLevel.getLatest(),
-                         () -> doTestByText("""
+    inspection.get().runWithLanguageLevel(LanguageLevel.getLatest(),
+                         () -> inspection.get().doTestByText("""
                                               from typing import ClassVar, Final
                                               
                                               class Clazz:
@@ -307,9 +346,10 @@ public class PyClassVarInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-76913
+  @Test
   public void testClassVarCannotBeNestedNotReportedInsideTypingAnnotated() {
-    runWithLanguageLevel(LanguageLevel.getLatest(),
-                         () -> doTestByText("""
+    inspection.get().runWithLanguageLevel(LanguageLevel.getLatest(),
+                         () -> inspection.get().doTestByText("""
                                               from typing import Annotated, ClassVar
                                               
                                               class Clazz:
@@ -318,9 +358,10 @@ public class PyClassVarInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-76913
+  @Test
   public void testSelfAnnotatedWithClassVar() {
-    runWithLanguageLevel(LanguageLevel.getLatest(),
-                         () -> doTestByText("""
+    inspection.get().runWithLanguageLevel(LanguageLevel.getLatest(),
+                         () -> inspection.get().doTestByText("""
                                               from typing import ClassVar
                                               
                                               class Clazz:
@@ -330,9 +371,10 @@ public class PyClassVarInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-76913
+  @Test
   public void testClassVarParameterizedWithSelfTypeNotReported() {
-    runWithLanguageLevel(LanguageLevel.getLatest(),
-                         () -> doTestByText("""
+    inspection.get().runWithLanguageLevel(LanguageLevel.getLatest(),
+                         () -> inspection.get().doTestByText("""
                                               from typing import ClassVar, Self
                                               
                                               class Clazz:
@@ -342,9 +384,10 @@ public class PyClassVarInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-76913
+  @Test
   public void testClassVarIsNotAllowedInTypeAlias() {
-    runWithLanguageLevel(LanguageLevel.getLatest(),
-                         () -> doTestByText("""
+    inspection.get().runWithLanguageLevel(LanguageLevel.getLatest(),
+                         () -> inspection.get().doTestByText("""
                                               from typing import ClassVar, TypeAlias
                                               
                                               class Clazz:
@@ -353,9 +396,10 @@ public class PyClassVarInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-76913
+  @Test
   public void testClassVarAssignedValueMismatch() {
-    runWithLanguageLevel(LanguageLevel.getLatest(),
-                         () -> doTestByText("""
+    inspection.get().runWithLanguageLevel(LanguageLevel.getLatest(),
+                         () -> inspection.get().doTestByText("""
                                               from typing import ClassVar
                                               
                                               class Clazz:
@@ -367,9 +411,10 @@ public class PyClassVarInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-76913
+  @Test
   public void testClassVarCorrectAssignedValues() {
-    runWithLanguageLevel(LanguageLevel.getLatest(),
-                         () -> doTestByText("""
+    inspection.get().runWithLanguageLevel(LanguageLevel.getLatest(),
+                         () -> inspection.get().doTestByText("""
                                               from typing import ClassVar
                                               
                                               class Clazz:
@@ -381,10 +426,5 @@ public class PyClassVarInspectionTest extends PyInspectionTestCase {
                                                   f: ClassVar[dict[str, int]] = {}
                                                   g: ClassVar[list[int]] = []
                                               """));
-  }
-
-  @Override
-  protected @NotNull Class<? extends PyInspection> getInspectionClass() {
-    return PyClassVarInspection.class;
   }
 }

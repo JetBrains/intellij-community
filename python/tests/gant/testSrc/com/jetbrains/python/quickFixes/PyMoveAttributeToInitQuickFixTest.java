@@ -16,56 +16,79 @@
 package com.jetbrains.python.quickFixes;
 
 import com.intellij.codeInsight.intention.IntentionAction;
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
 import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.jetbrains.python.PyPsiBundle;
-import com.jetbrains.python.PyQuickFixTestCase;
+import com.jetbrains.python.PyQuickFixTestFixture;
 import com.jetbrains.python.allure.Layers;
 import com.jetbrains.python.allure.Subsystems;
 import com.jetbrains.python.inspections.PyAttributeOutsideInitInspection;
 import com.jetbrains.python.psi.LanguageLevel;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Test;
 
 import java.util.Collection;
 import java.util.List;
 
-@TestDataPath("$CONTENT_ROOT/../testData/quickFixes/PyMoveAttributeToInitQuickFixTest")
+import static com.jetbrains.python.PyQuickFixTestFixtures.pyQuickFixFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
+import static org.assertj.core.api.Assertions.assertThat;
+
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/quickFixes/PyMoveAttributeToInitQuickFixTest")
 @Subsystems.QuickFixes
 @Layers.Functional
-public class PyMoveAttributeToInitQuickFixTest extends PyQuickFixTestCase {
+public class PyMoveAttributeToInitQuickFixTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyQuickFixTestFixture> quickFix = pyQuickFixFixture(moduleFixture);
 
+  @Test
   public void testMoveToInit() {
-    doQuickFixTest(PyAttributeOutsideInitInspection.class, PyPsiBundle.message("QFIX.move.attribute"));
+    quickFix.get().doQuickFixTest(PyAttributeOutsideInitInspection.class, PyPsiBundle.message("QFIX.move.attribute"));
   }
 
+  @Test
   public void testCreateInit() {
-    doQuickFixTest(PyAttributeOutsideInitInspection.class, PyPsiBundle.message("QFIX.move.attribute"));
+    quickFix.get().doQuickFixTest(PyAttributeOutsideInitInspection.class, PyPsiBundle.message("QFIX.move.attribute"));
   }
 
+  @Test
   public void testAddPass() {
-    doQuickFixTest(PyAttributeOutsideInitInspection.class, PyPsiBundle.message("QFIX.move.attribute"));
+    quickFix.get().doQuickFixTest(PyAttributeOutsideInitInspection.class, PyPsiBundle.message("QFIX.move.attribute"));
   }
 
+  @Test
   public void testRemovePass() {
-    doQuickFixTest(PyAttributeOutsideInitInspection.class, PyPsiBundle.message("QFIX.move.attribute"));
+    quickFix.get().doQuickFixTest(PyAttributeOutsideInitInspection.class, PyPsiBundle.message("QFIX.move.attribute"));
   }
 
+  @Test
   public void testSkipDocstring() {
-    doQuickFixTest(PyAttributeOutsideInitInspection.class, PyPsiBundle.message("QFIX.move.attribute"));
+    quickFix.get().doQuickFixTest(PyAttributeOutsideInitInspection.class, PyPsiBundle.message("QFIX.move.attribute"));
   }
 
+  @Test
   public void testAddSuperCall() {
-    runWithLanguageLevel(LanguageLevel.PYTHON27, () -> {
-      doQuickFixTest(PyAttributeOutsideInitInspection.class, PyPsiBundle.message("QFIX.move.attribute"));
+    quickFix.get().runWithLanguageLevel(LanguageLevel.PYTHON27, () -> {
+      quickFix.get().doQuickFixTest(PyAttributeOutsideInitInspection.class, PyPsiBundle.message("QFIX.move.attribute"));
     });
   }
 
+  @Test
   public void testAddSuperCallOldStyle() {
-    runWithLanguageLevel(LanguageLevel.PYTHON27, () -> {
-      doQuickFixTest(PyAttributeOutsideInitInspection.class, PyPsiBundle.message("QFIX.move.attribute"));
+    quickFix.get().runWithLanguageLevel(LanguageLevel.PYTHON27, () -> {
+      quickFix.get().doQuickFixTest(PyAttributeOutsideInitInspection.class, PyPsiBundle.message("QFIX.move.attribute"));
     });
   }
 
   // PY-33055
+  @Test
   public void testAddFieldButNotMoveIfParameterAssigned() {
     doCheckSuggestedQuickFixes(PyAttributeOutsideInitInspection.class,
                                List.of(PyPsiBundle.message("QFIX.add.field.to.class", "y", "Classifier")),
@@ -73,6 +96,7 @@ public class PyMoveAttributeToInitQuickFixTest extends PyQuickFixTestCase {
   }
 
   // PY-33055
+  @Test
   public void testBothAddFieldAndMoveIfCallAssigned() {
     doCheckSuggestedQuickFixes(PyAttributeOutsideInitInspection.class,
                                List.of(PyPsiBundle.message("QFIX.move.attribute"),
@@ -81,6 +105,7 @@ public class PyMoveAttributeToInitQuickFixTest extends PyQuickFixTestCase {
   }
 
   // PY-33055
+  @Test
   public void testAddFieldButNotMoveIfLocalVariableAssigned() {
     doCheckSuggestedQuickFixes(PyAttributeOutsideInitInspection.class,
                                List.of(PyPsiBundle.message("QFIX.add.field.to.class", "x", "Clazz")),
@@ -88,6 +113,7 @@ public class PyMoveAttributeToInitQuickFixTest extends PyQuickFixTestCase {
   }
 
   // PY-33055
+  @Test
   public void testAddFieldButNotMoveIfLocalFunctionAssigned() {
     doCheckSuggestedQuickFixes(PyAttributeOutsideInitInspection.class,
                                List.of(PyPsiBundle.message("QFIX.add.field.to.class", "x", "Clazz")),
@@ -95,6 +121,7 @@ public class PyMoveAttributeToInitQuickFixTest extends PyQuickFixTestCase {
   }
 
   // PY-33055
+  @Test
   public void testBothAddFieldAndMoveIfAssignedValueHasReferenceToSelf() {
     doCheckSuggestedQuickFixes(PyAttributeOutsideInitInspection.class,
                                List.of(PyPsiBundle.message("QFIX.move.attribute"),
@@ -103,6 +130,7 @@ public class PyMoveAttributeToInitQuickFixTest extends PyQuickFixTestCase {
   }
 
   // PY-33055
+  @Test
   public void testBothAddFieldAndMoveIfTopLevelVarAssigned() {
     doCheckSuggestedQuickFixes(PyAttributeOutsideInitInspection.class,
                                List.of(PyPsiBundle.message("QFIX.move.attribute"),
@@ -111,6 +139,7 @@ public class PyMoveAttributeToInitQuickFixTest extends PyQuickFixTestCase {
   }
 
   // PY-33055
+  @Test
   public void testAddFieldButNotMoveIfImportInMethodBody() {
     doCheckSuggestedQuickFixes(PyAttributeOutsideInitInspection.class,
                                List.of(PyPsiBundle.message("QFIX.add.field.to.class", "attr", "C")),
@@ -120,7 +149,8 @@ public class PyMoveAttributeToInitQuickFixTest extends PyQuickFixTestCase {
   protected void doCheckSuggestedQuickFixes(@NotNull Class inspectionClass,
                                             @NotNull Collection<String> presentHints,
                                             @NotNull Collection<String> absentHints) {
-    final String testFileName = getTestName(true);
+    CodeInsightTestFixture myFixture = quickFix.get().getFixture();
+    final String testFileName = quickFix.get().getTestName(true);
     myFixture.enableInspections(inspectionClass);
     myFixture.configureByFile(testFileName + ".py");
     myFixture.checkHighlighting(true, false, false);
@@ -129,16 +159,18 @@ public class PyMoveAttributeToInitQuickFixTest extends PyQuickFixTestCase {
     }
     for (String hint: absentHints) {
       List<IntentionAction> ints = myFixture.filterAvailableIntentions(hint);
-      assertEmpty(ints);
+      assertThat(ints).isEmpty();
     }
   }
 
+  @Test
   public void testPropertyNegative() {
-    doInspectionTest(PyAttributeOutsideInitInspection.class);
+    quickFix.get().doInspectionTest(PyAttributeOutsideInitInspection.class);
   }
 
+  @Test
   public void testPy3K() {
-    doQuickFixTest(PyAttributeOutsideInitInspection.class, PyPsiBundle.message("QFIX.move.attribute"));
+    quickFix.get().doQuickFixTest(PyAttributeOutsideInitInspection.class, PyPsiBundle.message("QFIX.move.attribute"));
   }
 
 }

@@ -1,20 +1,34 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.inspections;
 
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.jetbrains.python.allure.Layers;
 import com.jetbrains.python.allure.Subsystems;
-
-import com.jetbrains.python.fixtures.PyInspectionTestCase;
+import com.jetbrains.python.fixtures.PyInspectionTestFixture;
 import com.jetbrains.python.psi.LanguageLevel;
-import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Test;
 
+import static com.jetbrains.python.fixtures.PyInspectionTestFixtures.pyInspectionFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
+
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/inspections/PyDisjointBaseInspection")
 @Subsystems.Inspections
 @Layers.Functional
-public class PyDisjointBaseInspectionTest extends PyInspectionTestCase {
-  
+public class PyDisjointBaseInspectionTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyInspectionTestFixture> inspection = pyInspectionFixture(moduleFixture, PyDisjointBaseInspection.class);
+
   // PY-89915
+  @Test
   public void testFunction() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing_extensions import disjoint_base
                    
                    <warning descr="'disjoint_base' cannot be used on a function">@disjoint_base</warning>
@@ -24,8 +38,9 @@ public class PyDisjointBaseInspectionTest extends PyInspectionTestCase {
   }
   
   // PY-89915
+  @Test
   public void testTypedDict() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing_extensions import disjoint_base
                    from typing import TypedDict
                    
@@ -38,8 +53,9 @@ public class PyDisjointBaseInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-89915
+  @Test
   public void testProtocol() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing_extensions import disjoint_base
                    from typing import Protocol
                    
@@ -51,8 +67,9 @@ public class PyDisjointBaseInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-84827
+  @Test
   public void testExplicitlySlottedBasesConflict() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    class A:
                        __slots__ = ('x',)
 
@@ -64,8 +81,9 @@ public class PyDisjointBaseInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-84827
+  @Test
   public void testSingleDisjointBaseDoesNotConflict() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    class A:
                        __slots__ = ('x',)
 
@@ -77,8 +95,9 @@ public class PyDisjointBaseInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-84827
+  @Test
   public void testEmptySlotsAreIgnored() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    class A:
                        __slots__ = ()
 
@@ -90,8 +109,9 @@ public class PyDisjointBaseInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-84827
+  @Test
   public void testSharedDisjointBaseDoesNotConflict() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    class Base:
                        __slots__ = ('x',)
 
@@ -106,8 +126,9 @@ public class PyDisjointBaseInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-84827
+  @Test
   public void testSubclassOfOtherBaseDoesNotConflict() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    class A:
                        __slots__ = ('x',)
 
@@ -119,8 +140,9 @@ public class PyDisjointBaseInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-84827
+  @Test
   public void testTypingExtensionsDisjointBaseDecoratorsConflict() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing_extensions import disjoint_base
 
                    @disjoint_base
@@ -136,8 +158,9 @@ public class PyDisjointBaseInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-84827
+  @Test
   public void testDisjointBaseDecoratorHierarchyDoesNotConflict() {
-    runWithLanguageLevel(LanguageLevel.PYTHON315, () -> doTestByText("""
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON315, () -> inspection.get().doTestByText("""
                    from typing import disjoint_base
 
                    @disjoint_base
@@ -152,15 +175,17 @@ public class PyDisjointBaseInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-84827
+  @Test
   public void testBuiltinDisjointBases() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    class <warning descr="'int' and 'str' have incompatible disjoint base classes">C</warning>(int, str):
                        pass""");
   }
 
   // PY-84827
+  @Test
   public void testInheritedDisjointBasesConflict() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    class Base1:
                        __slots__ = ('x',)
 
@@ -178,8 +203,9 @@ public class PyDisjointBaseInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-84827
+  @Test
   public void testSlottedDataclassesConflict() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from dataclasses import dataclass
 
                    @dataclass(slots=True)
@@ -195,8 +221,9 @@ public class PyDisjointBaseInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-84827
+  @Test
   public void testSlottedSubclassOfRegularBaseConflictsWithBuiltin() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    class Base:
                        pass
 
@@ -208,8 +235,9 @@ public class PyDisjointBaseInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-84827
+  @Test
   public void testSlottedDataclassSiblingsWithSharedBaseDoNotConflict() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from dataclasses import dataclass
 
                    @dataclass(slots=True)
@@ -229,8 +257,9 @@ public class PyDisjointBaseInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-84827
+  @Test
   public void testSlottedDataclassTransformClassesConflict() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing import dataclass_transform
 
                    @dataclass_transform()
@@ -250,8 +279,9 @@ public class PyDisjointBaseInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-84827
+  @Test
   public void testDataclassTransformWithoutSlotsDoesNotConflict() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing import dataclass_transform
 
                    @dataclass_transform()
@@ -268,11 +298,5 @@ public class PyDisjointBaseInspectionTest extends PyInspectionTestCase {
 
                    class C(A, B):
                        pass""");
-  }
-
-  @NotNull
-  @Override
-  protected Class<? extends PyInspection> getInspectionClass() {
-    return PyDisjointBaseInspection.class;
   }
 }

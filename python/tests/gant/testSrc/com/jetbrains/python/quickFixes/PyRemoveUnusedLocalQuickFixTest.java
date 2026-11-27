@@ -16,77 +16,105 @@
 package com.jetbrains.python.quickFixes;
 
 import com.intellij.codeInsight.intention.IntentionAction;
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
 import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.jetbrains.python.PyPsiBundle;
-import com.jetbrains.python.PyQuickFixTestCase;
+import com.jetbrains.python.PyQuickFixTestFixture;
 import com.jetbrains.python.allure.Layers;
 import com.jetbrains.python.allure.Subsystems;
 import com.jetbrains.python.inspections.unusedLocal.PyUnusedLocalVariableInspection;
 import com.jetbrains.python.psi.LanguageLevel;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Test;
 
-@TestDataPath("$CONTENT_ROOT/../testData/quickFixes/PyRemoveUnusedLocalQuickFixTest/")
+import static com.jetbrains.python.PyQuickFixTestFixtures.pyQuickFixFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/quickFixes/PyRemoveUnusedLocalQuickFixTest")
 @Subsystems.QuickFixes
 @Layers.Functional
-public class PyRemoveUnusedLocalQuickFixTest extends PyQuickFixTestCase {
+public class PyRemoveUnusedLocalQuickFixTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyQuickFixTestFixture> quickFix = pyQuickFixFixture(moduleFixture);
+
   // PY-20893
+  @Test
   public void testExcept() {
-    doQuickFixTest(PyUnusedLocalVariableInspection.class, PyPsiBundle.message("QFIX.NAME.remove.exception.target"));
+    quickFix.get().doQuickFixTest(PyUnusedLocalVariableInspection.class, PyPsiBundle.message("QFIX.NAME.remove.exception.target"));
   }
 
   // PY-20893
+  @Test
   public void testExcept2() {
-    runWithLanguageLevel(LanguageLevel.PYTHON27,
-                         () -> doQuickFixTest(PyUnusedLocalVariableInspection.class, PyPsiBundle.message("QFIX.NAME.remove.exception.target")));
+    quickFix.get().runWithLanguageLevel(LanguageLevel.PYTHON27,
+                         () -> quickFix.get().doQuickFixTest(PyUnusedLocalVariableInspection.class, PyPsiBundle.message("QFIX.NAME.remove.exception.target")));
   }
 
   // PY-26418
+  @Test
   public void testWithOneTarget() {
-    doQuickFixTest(PyUnusedLocalVariableInspection.class, PyPsiBundle.message("QFIX.NAME.remove.with.target"));
+    quickFix.get().doQuickFixTest(PyUnusedLocalVariableInspection.class, PyPsiBundle.message("QFIX.NAME.remove.with.target"));
   }
 
   // PY-26418
+  @Test
   public void testWithTwoTargets() {
-    doQuickFixTest(PyUnusedLocalVariableInspection.class, PyPsiBundle.message("INSP.unused.locals.replace.with.wildcard"));
+    quickFix.get().doQuickFixTest(PyUnusedLocalVariableInspection.class, PyPsiBundle.message("INSP.unused.locals.replace.with.wildcard"));
   }
 
   // PY-26418
+  @Test
   public void testTwoWithItemsFirstUnused() {
-    doQuickFixTest(PyUnusedLocalVariableInspection.class, PyPsiBundle.message("QFIX.NAME.remove.with.target"));
+    quickFix.get().doQuickFixTest(PyUnusedLocalVariableInspection.class, PyPsiBundle.message("QFIX.NAME.remove.with.target"));
   }
 
   // PY-26418
+  @Test
   public void testTwoWithItemsSecondUnused() {
-    doQuickFixTest(PyUnusedLocalVariableInspection.class, PyPsiBundle.message("QFIX.NAME.remove.with.target"));
+    quickFix.get().doQuickFixTest(PyUnusedLocalVariableInspection.class, PyPsiBundle.message("QFIX.NAME.remove.with.target"));
   }
 
   // PY-17901
+  @Test
   public void testRemoveAssignmentStatementTarget() {
-    doQuickFixTest(PyUnusedLocalVariableInspection.class, PyPsiBundle.message("QFIX.NAME.remove.assignment.target"));
+    quickFix.get().doQuickFixTest(PyUnusedLocalVariableInspection.class, PyPsiBundle.message("QFIX.NAME.remove.assignment.target"));
   }
 
   // PY-28782
+  @Test
   public void testRemoveChainedAssignmentStatementFirstTarget() {
-    doQuickFixTest(PyUnusedLocalVariableInspection.class, PyPsiBundle.message("QFIX.NAME.remove.assignment.target"));
+    quickFix.get().doQuickFixTest(PyUnusedLocalVariableInspection.class, PyPsiBundle.message("QFIX.NAME.remove.assignment.target"));
   }
 
   // PY-28782
+  @Test
   public void testRemoveChainedAssignmentStatementSecondTarget() {
-    doQuickFixTest(PyUnusedLocalVariableInspection.class, PyPsiBundle.message("QFIX.NAME.remove.assignment.target"));
+    quickFix.get().doQuickFixTest(PyUnusedLocalVariableInspection.class, PyPsiBundle.message("QFIX.NAME.remove.assignment.target"));
   }
 
   // PY-28782
+  @Test
   public void testRemoveChainedAssignmentStatementUnpackingFirstTarget() {
     doTestNotIgnoreTupleUnpacking(PyPsiBundle.message("INSP.unused.locals.replace.with.wildcard"));
   }
 
   // PY-28782
+  @Test
   public void testRemoveChainedAssignmentStatementUnpackingSecondTarget() {
     doTestNotIgnoreTupleUnpacking(PyPsiBundle.message("INSP.unused.locals.replace.with.wildcard"));
   }
 
   private void doTestNotIgnoreTupleUnpacking(@NotNull String hint) {
-    final String testFileName = getTestName(true);
+    CodeInsightTestFixture myFixture = quickFix.get().getFixture();
+    final String testFileName = quickFix.get().getTestName(true);
     final PyUnusedLocalVariableInspection inspection = new PyUnusedLocalVariableInspection();
     inspection.ignoreTupleUnpacking = false;
     myFixture.configureByFile(testFileName + ".py");
@@ -99,24 +127,28 @@ public class PyRemoveUnusedLocalQuickFixTest extends PyQuickFixTestCase {
   }
 
   // PY-32037
+  @Test
   public void testGeneratorIterator() {
-    doQuickFixTest(PyUnusedLocalVariableInspection.class, PyPsiBundle.message("INSP.unused.locals.replace.with.wildcard"));
+    quickFix.get().doQuickFixTest(PyUnusedLocalVariableInspection.class, PyPsiBundle.message("INSP.unused.locals.replace.with.wildcard"));
   }
 
   // PY-32037
+  @Test
   public void testComprehensionIterator() {
-    doQuickFixTest(PyUnusedLocalVariableInspection.class, PyPsiBundle.message("INSP.unused.locals.replace.with.wildcard"));
+    quickFix.get().doQuickFixTest(PyUnusedLocalVariableInspection.class, PyPsiBundle.message("INSP.unused.locals.replace.with.wildcard"));
   }
 
   // PY-85080
+  @Test
   public void testRemoveUnusedTypeParameterInFunction() {
-    runWithLanguageLevel(LanguageLevel.PYTHON312,
-                         () -> doQuickFixTest(PyUnusedLocalVariableInspection.class, PyPsiBundle.message("QFIX.NAME.remove.type.parameter")));
+    quickFix.get().runWithLanguageLevel(LanguageLevel.PYTHON312,
+                         () -> quickFix.get().doQuickFixTest(PyUnusedLocalVariableInspection.class, PyPsiBundle.message("QFIX.NAME.remove.type.parameter")));
   }
 
   // PY-85080
+  @Test
   public void testRemoveUnusedTypeParameterInTypeAlias() {
-    runWithLanguageLevel(LanguageLevel.PYTHON312,
-                         () -> doQuickFixTest(PyUnusedLocalVariableInspection.class, PyPsiBundle.message("QFIX.NAME.remove.type.parameter")));
+    quickFix.get().runWithLanguageLevel(LanguageLevel.PYTHON312,
+                         () -> quickFix.get().doQuickFixTest(PyUnusedLocalVariableInspection.class, PyPsiBundle.message("QFIX.NAME.remove.type.parameter")));
   }
 }

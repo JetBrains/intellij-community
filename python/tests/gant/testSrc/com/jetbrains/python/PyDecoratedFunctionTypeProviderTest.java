@@ -1,29 +1,47 @@
 // Copyright 2000-2020 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.jetbrains.python;
 
+import com.google.common.collect.ImmutableList;
+import com.intellij.openapi.application.ReadAction;
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
+import com.intellij.openapi.util.RecursionManager;
+import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.jetbrains.python.allure.Layers;
 import com.jetbrains.python.allure.Subsystems;
-
-import com.google.common.collect.ImmutableList;
-import com.intellij.openapi.util.RecursionManager;
-import com.jetbrains.python.fixtures.PyTestCase;
+import com.jetbrains.python.fixtures.PyTestFixture;
 import com.jetbrains.python.psi.PyExpression;
 import com.jetbrains.python.psi.types.TypeEvalContext;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
+import static com.jetbrains.python.fixtures.PyTestFixture.assertType;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
+
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData")
 @Subsystems.CodeInsight
 @Layers.Functional
-public class PyDecoratedFunctionTypeProviderTest extends PyTestCase {
+public class PyDecoratedFunctionTypeProviderTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyTestFixture> py = pyTestFixture(moduleFixture);
 
-  @Override
-  protected void setUp() throws Exception {
-    super.setUp();
+  @BeforeEach
+  void setUp() {
 
-    RecursionManager.assertOnRecursionPrevention(getTestRootDisposable());
+    RecursionManager.assertOnRecursionPrevention(py.get().getTestRootDisposable());
   }
 
+  @Test
   public void testAnnotatedDecoratorTurnsFunctionIntoConstant() {
     doTest("Any", "int",
            """
@@ -38,6 +56,7 @@ public class PyDecoratedFunctionTypeProviderTest extends PyTestCase {
              dec_func = func""");
   }
 
+  @Test
   public void testNotAnnotatedDecoratorTurningFunctionIntoConstantIsIgnored() {
     doTest("float", "def func() -> float",
            """
@@ -52,6 +71,7 @@ public class PyDecoratedFunctionTypeProviderTest extends PyTestCase {
              dec_func = func""");
   }
 
+  @Test
   public void testAnnotatedDecoratorChangesFunctionSignature() {
     doTest("int", "(str) -> int",
            """
@@ -70,6 +90,7 @@ public class PyDecoratedFunctionTypeProviderTest extends PyTestCase {
              dec_func = func""");
   }
 
+  @Test
   public void testNotAnnotatedDecoratorChangingFunctionSignatureIsIgnored() {
     doTest("float", "def func() -> float",
            """
@@ -88,6 +109,7 @@ public class PyDecoratedFunctionTypeProviderTest extends PyTestCase {
              dec_func = func""");
   }
 
+  @Test
   public void testAnnotatedDecoratorWithParameterChangesFunctionSignature() {
     doTest("str", "(str) -> str",
            """
@@ -108,6 +130,7 @@ public class PyDecoratedFunctionTypeProviderTest extends PyTestCase {
              dec_func = func""");
   }
 
+  @Test
   public void testAnnotatedGenericDecoratorChangesFunctionSignature() {
     doTest("str", "(int) -> str",
            """
@@ -129,6 +152,7 @@ public class PyDecoratedFunctionTypeProviderTest extends PyTestCase {
              dec_func = func""");
   }
 
+  @Test
   public void testFunctoolWrapsIsIgnoredWithExplicitAnnotation() {
     doTest("str", "(str) -> str",
            """
@@ -150,6 +174,7 @@ public class PyDecoratedFunctionTypeProviderTest extends PyTestCase {
              dec_func = func""");
   }
 
+  @Test
   public void testDecoratorTurnsFunctionIntoClass() {
     doTest("str", "PZFunc[int, str]",
            """
@@ -173,6 +198,7 @@ public class PyDecoratedFunctionTypeProviderTest extends PyTestCase {
              dec_func = func""");
   }
 
+  @Test
   public void testStackOfAnnotatedDecoratorsChangesFunctionSignature() {
     doTest("int", "(str) -> Literal[1]",
            """
@@ -202,6 +228,7 @@ public class PyDecoratedFunctionTypeProviderTest extends PyTestCase {
              dec_func = func""");
   }
 
+  @Test
   public void testInStackOfDecoratorsChangingFunctionSignatureOnlyAnnotatedAreConsidered() {
     doTest("tuple[str, tuple[bool, None]]", "(str, bool) -> tuple[str, tuple[bool, None]]",
            """
@@ -237,6 +264,7 @@ public class PyDecoratedFunctionTypeProviderTest extends PyTestCase {
              """);
   }
 
+  @Test
   public void testInStackOfDecoratorsChangingFunctionSignatureOnlyAnnotatedAreConsideredClassMethod() {
     doTest("tuple[A, tuple[bool, None]]", "(bool) -> tuple[A, tuple[bool, None]]",
            """
@@ -273,6 +301,7 @@ public class PyDecoratedFunctionTypeProviderTest extends PyTestCase {
              """);
   }
 
+  @Test
   public void testDecorateTurnsClassIntoFunction() {
     doTest("str", "(int) -> str",
            """
@@ -292,6 +321,7 @@ public class PyDecoratedFunctionTypeProviderTest extends PyTestCase {
   }
 
   // PY-60104
+  @Test
   public void testNotAnnotatedClassDecoratorIsIgnored() {
     doTest("C", "type[C]", """
       from typing import reveal_type
@@ -312,14 +342,17 @@ public class PyDecoratedFunctionTypeProviderTest extends PyTestCase {
       """);
   }
 
+  @Test
   public void testImportDecoratedFunctionType() {
     doMultiFileTest("int", "(i: int) -> int");
   }
 
+  @Test
   public void testImportDecoratedWithArgFunctionType() {
     doMultiFileTest("str", "(int) -> str");
   }
 
+  @Test
   public void testImportDecoratedWithGenericArgFunctionType() {
     initMultiFileTest();
     checkMultiFileTest("str", "(Unknown) -> str", Context.ANALYSIS);
@@ -327,21 +360,25 @@ public class PyDecoratedFunctionTypeProviderTest extends PyTestCase {
   }
 
   // PY-60104
+  @Test
   public void testImportedNotAnnotatedDecoratorChangingFunctionSignatureIsIgnored() {
     doMultiFileTest("int", "def func(i: str) -> int");
   }
 
   // PY-60104
+  @Test
   public void testImportedAnnotatedDecoratorChangesFunctionSignature() {
     doMultiFileTest("str", "(int, bool) -> str");
   }
 
   // PY-60104
+  @Test
   public void testInStackOfImportedDecoratorsChangingFunctionSignatureOnlyAnnotatedAreConsidered() {
     doMultiFileTest("tuple[str, tuple[bool, None]]", "(str, bool) -> tuple[str, tuple[bool, None]]");
   }
 
   // PY-49935
+  @Test
   public void testParamSpec() {
     doTest("int", "(x: int, y: str) -> int",
            """
@@ -375,6 +412,7 @@ public class PyDecoratedFunctionTypeProviderTest extends PyTestCase {
   }
 
   // PY-49935
+  @Test
   public void testParamSpecAndConcatenate() {
     doTest("int", "(x: int, y: str) -> int",
            """
@@ -407,6 +445,7 @@ public class PyDecoratedFunctionTypeProviderTest extends PyTestCase {
              """);
   }
 
+  @Test
   public void testUntypedFunctionDecoratedWithTypedDecorator() {
     doTest("str", "() -> Literal[\"foo\"]", """
       from typing import Callable, TypeVar
@@ -426,6 +465,7 @@ public class PyDecoratedFunctionTypeProviderTest extends PyTestCase {
   }
 
   // PY-79622
+  @Test
   public void testDecoratedTransformsReturnTypeOneOverload() {
     doTest("str", "() -> str", """
       from typing import Callable, overload
@@ -448,6 +488,7 @@ public class PyDecoratedFunctionTypeProviderTest extends PyTestCase {
   }
 
   // PY-79622
+  @Test
   public void testDecoratedTransformsReturnTypeTwoMatchingOverloadsChoseFirst() {
     doTest("str", "(str) -> str", """
       from typing import Any, Callable, overload
@@ -474,6 +515,7 @@ public class PyDecoratedFunctionTypeProviderTest extends PyTestCase {
   }
 
   // PY-79622
+  @Test
   public void testDecoratedTransformsReturnTypeTwoMatchingOverloadsChoseSecond() {
     doTest("bool", "(bool) -> bool", """
       from typing import Any, Callable, overload
@@ -500,20 +542,24 @@ public class PyDecoratedFunctionTypeProviderTest extends PyTestCase {
   }
 
   // PY-79622
+  @Test
   public void testDecoratedTransformsReturnTypeOneImportedOverload() {
     doMultiFileTest("str", "() -> str");
   }
 
   // PY-79622
+  @Test
   public void testDecoratedTransformsReturnTypeTwoMatchingImportedOverloadsChoseFirst() {
     doMultiFileTest("str", "(str) -> str");
   }
 
   // PY-79622
+  @Test
   public void testDecoratedTransformsReturnTypeTwoMatchingImportedOverloadsChoseSecond() {
     doMultiFileTest("bool", "(bool) -> bool");
   }
 
+  @Test
   public void testDecoratedClassMethodGenericDecoratorIdentity() {
     doTest("bool", "(a: bool) -> bool", """
       from typing import TypeVar, Callable, Any
@@ -533,6 +579,7 @@ public class PyDecoratedFunctionTypeProviderTest extends PyTestCase {
       """);
   }
 
+  @Test
   public void testDecoratedClassMethodGenericDecoratorSameType() {
     doTest("bool", "(bool) -> bool", """
       from typing import Callable
@@ -555,7 +602,7 @@ public class PyDecoratedFunctionTypeProviderTest extends PyTestCase {
   }
 
   private void doTest(@NotNull String expectedValueType, @NotNull String expectedFuncType, @NotNull String text) {
-    myFixture.configureByText(PythonFileType.INSTANCE, text);
+    py.get().getFixture().configureByText(PythonFileType.INSTANCE, text);
     checkTypes(expectedValueType, expectedFuncType, allContexts());
   }
 
@@ -565,7 +612,8 @@ public class PyDecoratedFunctionTypeProviderTest extends PyTestCase {
   }
 
   private void initMultiFileTest() {
-    myFixture.copyDirectoryToProject("/types/" + getTestName(false), "");
+    CodeInsightTestFixture myFixture = py.get().getFixture();
+    myFixture.copyDirectoryToProject("/types/" + py.get().getTestName(false), "");
     myFixture.configureFromTempProjectFile("a.py");
   }
 
@@ -578,16 +626,16 @@ public class PyDecoratedFunctionTypeProviderTest extends PyTestCase {
     checkTypes(expectedValueType, expectedFuncType, contexts);
   }
 
-
   private void checkTypes(@NotNull String expectedValueType, @NotNull String expectedFuncType, @NotNull List<TypeEvalContext> contexts) {
     for (TypeEvalContext context : contexts) {
       //assertType(expectedValueType, myFixture.findElementByText("value", PyExpression.class), context);
-      assertType(expectedFuncType, myFixture.findElementByText("dec_func", PyExpression.class), context);
-      assertProjectFilesNotParsed(context);
+      ReadAction.runBlocking(() -> assertType(expectedFuncType, py.get().getFixture().findElementByText("dec_func", PyExpression.class), context));
+      py.get().assertProjectFilesNotParsed(context);
     }
   }
 
   private List<TypeEvalContext> allContexts() {
+    CodeInsightTestFixture myFixture = py.get().getFixture();
     return ImmutableList.of(
       TypeEvalContext.codeAnalysis(myFixture.getProject(), myFixture.getFile()).withTracing(),
       TypeEvalContext.userInitiated(myFixture.getProject(), myFixture.getFile()).withTracing()
@@ -595,12 +643,14 @@ public class PyDecoratedFunctionTypeProviderTest extends PyTestCase {
   }
 
   private List<TypeEvalContext> analysisContext() {
+    CodeInsightTestFixture myFixture = py.get().getFixture();
     return ImmutableList.of(
       TypeEvalContext.codeAnalysis(myFixture.getProject(), myFixture.getFile()).withTracing()
     );
   }
 
   private List<TypeEvalContext> userInitiatedContext() {
+    CodeInsightTestFixture myFixture = py.get().getFixture();
     return ImmutableList.of(
       TypeEvalContext.userInitiated(myFixture.getProject(), myFixture.getFile()).withTracing()
     );

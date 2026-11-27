@@ -1,33 +1,40 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.types
 
+import com.intellij.idea.TestFor
+import com.intellij.testFramework.TestDataPath
+import com.intellij.testFramework.junit5.TestApplication
 import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
-
-import com.intellij.codeInspection.LocalInspectionTool
-import com.intellij.idea.TestFor
-import com.jetbrains.python.fixtures.PyInspectionTestCase
+import com.jetbrains.python.fixtures.pyInspectionFixture
+import com.jetbrains.python.fixtures.pyTestModuleFixture
+import com.jetbrains.python.fixtures.pyTestProjectFixture
 import com.jetbrains.python.inspections.PyArgumentListInspection
 import com.jetbrains.python.inspections.PyAssertTypeInspection
 import com.jetbrains.python.inspections.PyTypeCheckerInspection
 import com.jetbrains.python.inspections.unresolvedReference.PyUnresolvedReferencesInspection
 import com.jetbrains.python.psi.impl.PyCallExpressionHelper
+import org.junit.jupiter.api.Test
 
+@TestApplication
+@TestDataPath($$"$PROJECT_ROOT/community/python/testData/inspections/PyConstructorType")
 @Subsystems.CodeInsight
 @Layers.Functional
-class PyConstructorTypeTest : PyInspectionTestCase() {
-  override fun getInspectionClass(): Class<PyAssertTypeInspection> = PyAssertTypeInspection::class.java
+class PyConstructorTypeTest {
+  companion object {
+    private val projectFixture = pyTestProjectFixture()
+    private val moduleFixture = projectFixture.pyTestModuleFixture()
+  }
 
-  override fun getAdditionalInspectionClasses(): List<Class<out LocalInspectionTool>> = listOf(
+  private val inspection by pyInspectionFixture(moduleFixture, PyAssertTypeInspection::class.java, listOf(
     PyArgumentListInspection::class.java,
     PyTypeCheckerInspection::class.java,
     PyUnresolvedReferencesInspection::class.java
-  )
+  ), testCaseDirectory = "inspections/PyConstructorType/")
 
-  override fun getTestCaseDirectory(): String = "inspections/PyConstructorType/"
-
+  @Test
   fun `test metaclass __call__ with incompatible return type`() {
-    doTestByText("""
+    inspection.doTestByText("""
       from typing import assert_type, Self
 
       class Meta(type):
@@ -49,8 +56,9 @@ class PyConstructorTypeTest : PyInspectionTestCase() {
     )
   }
 
+  @Test
   fun `test metaclass __call__ returns type var`() {
-    doTestByText("""
+    inspection.doTestByText("""
       from typing import assert_type, Self
       
       class Meta(type):
@@ -64,8 +72,9 @@ class PyConstructorTypeTest : PyInspectionTestCase() {
       """.trimIndent())
   }
 
+  @Test
   fun `test metaclass __call__ returns derived class instance`() {
-    doTestByText("""
+    inspection.doTestByText("""
       from typing import assert_type, Self
       
       class Meta(type):
@@ -81,8 +90,9 @@ class PyConstructorTypeTest : PyInspectionTestCase() {
       """.trimIndent())
   }
 
+  @Test
   fun `test metaclass __call__ returns object`() {
-    doTestByText("""
+    inspection.doTestByText("""
       from typing import assert_type, Self
       
       class Meta(type):
@@ -98,12 +108,14 @@ class PyConstructorTypeTest : PyInspectionTestCase() {
       """.trimIndent())
   }
 
+  @Test
   fun testMetaclassCallReturnsObjectMultifile() {
-    doMultiFileTest("a.py")
+    inspection.doMultiFileTest("a.py")
   }
 
+  @Test
   fun `test metaclass __call__ not annotated`() {
-    doTestByText("""
+    inspection.doTestByText("""
       from typing import assert_type, Self
       
       class Meta(type):
@@ -118,8 +130,9 @@ class PyConstructorTypeTest : PyInspectionTestCase() {
   }
 
   @TestFor(issues = ["PY-77611"])
+  @Test
   fun `test __new__ with incompatible return type`() {
-    doTestByText("""
+    inspection.doTestByText("""
       from typing import assert_type
 
       class C:
@@ -144,8 +157,9 @@ class PyConstructorTypeTest : PyInspectionTestCase() {
     """.trimIndent())
   }
 
+  @Test
   fun `test generic class __new__ with compatible return type`() {
-    doTestByText("""
+    inspection.doTestByText("""
       from typing import assert_type, Self
       
       class MyClass[T]:
@@ -162,8 +176,9 @@ class PyConstructorTypeTest : PyInspectionTestCase() {
     )
   }
 
+  @Test
   fun `test generic class __new__ with incompatible return type`() {
-    doTestByText("""
+    inspection.doTestByText("""
       from typing import assert_type
       
       class MyClass[T]:
@@ -180,8 +195,9 @@ class PyConstructorTypeTest : PyInspectionTestCase() {
     )
   }
 
+  @Test
   fun `test __new__ attribute assignment`() {
-    doTestByText("""
+    inspection.doTestByText("""
       from typing import assert_type
 
       def func(x: type[Class], y: int) -> str:
@@ -195,8 +211,9 @@ class PyConstructorTypeTest : PyInspectionTestCase() {
     """.trimIndent())
   }
 
+  @Test
   fun `test __init__ solves type vars left unsolved by __new__`() {
-    doTestByText("""
+    inspection.doTestByText("""
       from typing import assert_type, Self
 
       class MyClass[T]:
@@ -212,8 +229,9 @@ class PyConstructorTypeTest : PyInspectionTestCase() {
   }
 
   @TestFor(issues = ["PY-88644"])
+  @Test
   fun `test __new__ overrides generic type parameter`() {
-    doTestByText("""
+    inspection.doTestByText("""
       from typing import assert_type
 
       class MyClass[T]:
@@ -225,8 +243,9 @@ class PyConstructorTypeTest : PyInspectionTestCase() {
     )
   }
 
+  @Test
   fun `test generic class __init__`() {
-    doTestByText("""
+    inspection.doTestByText("""
       from typing import assert_type
       
       class MyClass[T]:
@@ -242,8 +261,9 @@ class PyConstructorTypeTest : PyInspectionTestCase() {
     )
   }
 
+  @Test
   fun `test annotated self in generic class __init__`() {
-    doTestByText("""
+    inspection.doTestByText("""
       class MyClass[T]:
           def __init__(self: "MyClass[int]") -> None: ...
                    
@@ -253,8 +273,9 @@ class PyConstructorTypeTest : PyInspectionTestCase() {
       """.trimIndent())
   }
 
+  @Test
   fun `test __init__ attribute assignment`() {
-    doTestByText("""
+    inspection.doTestByText("""
       from typing import assert_type
 
       class Class[T]:
@@ -268,8 +289,9 @@ class PyConstructorTypeTest : PyInspectionTestCase() {
   }
 
   @TestFor(issues = ["PY-89873"])
+  @Test
   fun `test class call with __call__ defined`() {
-    doTestByText("""
+    inspection.doTestByText("""
       from typing import assert_type
 
       class M(type): ...
@@ -284,8 +306,9 @@ class PyConstructorTypeTest : PyInspectionTestCase() {
   }
 
   @TestFor(classes = [PyCallExpressionHelper::class])
+  @Test
   fun `test __new__ parameters are checked when __init__ accepts anything`() {
-    doTestByText("""
+    inspection.doTestByText("""
       from typing import Any, Self
 
       class Cls:
@@ -298,8 +321,9 @@ class PyConstructorTypeTest : PyInspectionTestCase() {
   }
 
   @TestFor(classes = [PyCallExpressionHelper::class])
+  @Test
   fun `test metaclass __call__ parameters are checked`() {
-    doTestByText("""
+    inspection.doTestByText("""
       from typing import Any, Self
 
       class Meta(type):

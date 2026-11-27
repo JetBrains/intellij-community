@@ -7,7 +7,7 @@ import com.intellij.testFramework.runInEdtAndWait
 import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
 import com.jetbrains.python.fixtures.PyCodeInsightTestCase
-import com.jetbrains.python.fixtures.PyParameterInfoTestCase
+import com.jetbrains.python.fixtures.PyParameterInfoTestFixture
 import org.intellij.lang.annotations.Language
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -199,7 +199,7 @@ class PyParamSpecForwardedParametersTest : PyCodeInsightTestCase() {
   private fun assertParameterInfo(@Language("Python") code: String, expectedText: String, vararg expectedHighlighted: String) {
     runInEdtAndWait {
       val file = configureWithCaret(code)
-      PyParameterInfoTestCase.checkParameters(myFixture.caretOffset, file, expectedText, arrayOf(*expectedHighlighted), myFixture.editor)
+      PyParameterInfoTestFixture.checkParameters(myFixture.caretOffset, file, expectedText, arrayOf(*expectedHighlighted), myFixture.editor)
     }
   }
 

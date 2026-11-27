@@ -9,48 +9,55 @@ import com.intellij.openapi.util.registry.Registry
 import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.IndexingTestUtil
-import com.intellij.testFramework.LightPlatformTestCase
 import com.intellij.testFramework.TestDataPath
 import com.intellij.testFramework.executeSomeCoroutineTasksAndDispatchAllInvocationEvents
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.runInEdtAndWait
-import com.jetbrains.python.PyQuickFixTestCase
 import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
+import com.jetbrains.python.fixtures.pyTestModuleFixture
+import com.jetbrains.python.fixtures.pyTestProjectFixture
 import com.jetbrains.python.inspections.unresolvedReference.PyUnresolvedReferencesInspection
 import com.jetbrains.python.module.PySourceRootDetectionService
+import com.jetbrains.python.pyQuickFixFixture
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
-@TestDataPath("\$CONTENT_ROOT/../testData/quickFixes/PyMarkDirectoryAsSourceRootQuickFixTest")
+@TestApplication
+@TestDataPath($$"$PROJECT_ROOT/community/python/testData/quickFixes/PyMarkDirectoryAsSourceRootQuickFixTest")
 @Subsystems.QuickFixes
 @Layers.Functional
-internal class PyMarkDirectoryAsSourceRootQuickFixTest:PyQuickFixTestCase() {
-  override fun runInDispatchThread() = false
+internal class PyMarkDirectoryAsSourceRootQuickFixTest {
+  private val quickFix by pyQuickFixFixture(moduleFixture)
 
-  @Throws(Exception::class)
-  override fun setUp() {
-    super.setUp()
-    myFixture.copyDirectoryToProject("", "")
+  @BeforeEach
+  fun setUp() {
+    quickFix.fixture.copyDirectoryToProject("", "")
     // cleanupSourceRoots in tearDown modifies source roots, triggering async reindexing
     // that may not complete before the next test's checkHighlighting runs.
-    IndexingTestUtil.waitUntilIndexesAreReady(myFixture.project)
+    IndexingTestUtil.waitUntilIndexesAreReady(quickFix.fixture.project)
     Registry.get("python.source.root.suggest.quickfix.auto.apply").setValue(true)
     Registry.get("python.source.root.suggest.quickfix").setValue(true)
   }
 
-  override fun tearDown() {
+  @AfterEach
+  fun tearDown() {
     cleanupSourceRoots()
-    myFixture.project.service<PySourceRootDetectionService>().resetState()
-    super.tearDown()
+    quickFix.fixture.project.service<PySourceRootDetectionService>().resetState()
   }
 
   private fun cleanupSourceRoots() {
     WriteAction.run<Throwable> {
-      val moduleRootManager = ModuleRootManager.getInstance(myFixture.module)
-      val defaultRoot = LightPlatformTestCase.getSourceRoot()
+      val moduleRootManager = ModuleRootManager.getInstance(quickFix.fixture.module)
+      val defaultRoot = sourceRoot()
       val sourceRootsToCleanUp = moduleRootManager.sourceRoots.filter {
         it != defaultRoot
       }
 
-      val model = ModuleRootManager.getInstance(myFixture.module).modifiableModel
+      val model = ModuleRootManager.getInstance(quickFix.fixture.module).modifiableModel
       sourceRootsToCleanUp.forEach { sourceRoot ->
         val entry = MarkRootsManager.findContentEntry(model, sourceRoot) ?: return@forEach
         val toRemove = entry.sourceFolders.firstOrNull { it.file == this || it.url == sourceRoot.url }
@@ -62,6 +69,7 @@ internal class PyMarkDirectoryAsSourceRootQuickFixTest:PyQuickFixTestCase() {
     }
   }
 
+  @Test
   fun testNoChangesBecauseFeatureDisabled() {
     Registry.get("python.source.root.suggest.quickfix").setValue(false)
 
@@ -72,6 +80,7 @@ internal class PyMarkDirectoryAsSourceRootQuickFixTest:PyQuickFixTestCase() {
     testSourceRoot(expectedSourceRootPaths = emptySet())
   }
 
+  @Test
   fun testAutoFixDisabled() {
     Registry.get("python.source.root.suggest.quickfix.auto.apply").setValue(false)
 
@@ -82,6 +91,7 @@ internal class PyMarkDirectoryAsSourceRootQuickFixTest:PyQuickFixTestCase() {
     testSourceRoot(expectedSourceRootPaths = setOf("/src/mysrc"))
   }
 
+  @Test
   fun testUpdatesSourceRootsAutomatically() {
     testSourceRoot(expectedSourceRootPaths = emptySet())
     openFileAndWaitForAutoApply("mysrc/foo/abc_auto.py")
@@ -91,6 +101,7 @@ internal class PyMarkDirectoryAsSourceRootQuickFixTest:PyQuickFixTestCase() {
     testSourceRoot(expectedSourceRootPaths = setOf("/src/mysrc"))
   }
 
+  @Test
   fun testDoesNotUpdateSourceRootsAutomaticallyIfWasHidden() {
     testSourceRoot(expectedSourceRootPaths = emptySet())
     openFileAndWaitForAutoApply("mysrc/foo/abc_auto.py")
@@ -107,6 +118,7 @@ internal class PyMarkDirectoryAsSourceRootQuickFixTest:PyQuickFixTestCase() {
     testSourceRoot(expectedSourceRootPaths = setOf("/src/mysrc"))
   }
 
+  @Test
   fun testNoQuickFixBecauseSourceRootNotFound() {
     testSourceRoot(expectedSourceRootPaths = emptySet())
     openAndHighlightFile("mysrc/foo/abc_no_src.py")
@@ -116,6 +128,7 @@ internal class PyMarkDirectoryAsSourceRootQuickFixTest:PyQuickFixTestCase() {
     testSourceRoot(expectedSourceRootPaths = emptySet())
   }
 
+  @Test
   fun testNoQuickFixBecauseResolvedToFolderWithoutInitPy() {
     testSourceRoot(expectedSourceRootPaths = emptySet())
     openAndHighlightFile("mysrc/foo/abc_folder_no_init.py")
@@ -124,6 +137,7 @@ internal class PyMarkDirectoryAsSourceRootQuickFixTest:PyQuickFixTestCase() {
     testSourceRoot(expectedSourceRootPaths = setOf("/src/mysrc"))
   }
 
+  @Test
   fun testNoQuickFixBecauseResolvedToFolderWithInitPy() {
     testSourceRoot(expectedSourceRootPaths = emptySet())
     openFileAndWaitForAutoApply("mysrc/foo/abc_folder_with_init.py")
@@ -134,17 +148,17 @@ internal class PyMarkDirectoryAsSourceRootQuickFixTest:PyQuickFixTestCase() {
   }
 
   private fun testSourceRoot(expectedSourceRootPaths: Set<String>) {
-    val moduleRootManager = ModuleRootManager.getInstance(myFixture.module)
+    val moduleRootManager = ModuleRootManager.getInstance(quickFix.fixture.module)
     val detectedSourceRoots = moduleRootManager.sourceRoots.map {
-      "/" + relativePath(it, LightPlatformTestCase.getSourceRoot().parent)
+      "/" + relativePath(it, sourceRoot().parent)
     }.toSet() - DEFAULT_ROOT
     assertEquals(expectedSourceRootPaths, detectedSourceRoots)
   }
 
   private fun openAndHighlightFile(pyFilePath: String) {
-    myFixture.enableInspections(PyUnresolvedReferencesInspection::class.java)
-    myFixture.configureByFile(pyFilePath)
-    myFixture.checkHighlighting(true, false, false)
+    quickFix.fixture.enableInspections(PyUnresolvedReferencesInspection::class.java)
+    quickFix.fixture.configureByFile(pyFilePath)
+    quickFix.fixture.checkHighlighting(true, false, false)
   }
 
   /**
@@ -153,27 +167,30 @@ internal class PyMarkDirectoryAsSourceRootQuickFixTest:PyQuickFixTestCase() {
    * See PY-88598.
    */
   private fun openFileAndWaitForAutoApply(pyFilePath: String) {
-    myFixture.enableInspections(PyUnresolvedReferencesInspection::class.java)
-    myFixture.configureByFile(pyFilePath)
-    myFixture.doHighlighting()
+    quickFix.fixture.enableInspections(PyUnresolvedReferencesInspection::class.java)
+    quickFix.fixture.configureByFile(pyFilePath)
+    quickFix.fixture.doHighlighting()
     runInEdtAndWait {
-      executeSomeCoroutineTasksAndDispatchAllInvocationEvents(myFixture.project)
+      executeSomeCoroutineTasksAndDispatchAllInvocationEvents(quickFix.fixture.project)
     }
-    IndexingTestUtil.waitUntilIndexesAreReady(myFixture.project)
-    myFixture.checkHighlighting(true, false, false)
+    IndexingTestUtil.waitUntilIndexesAreReady(quickFix.fixture.project)
+    quickFix.fixture.checkHighlighting(true, false, false)
   }
 
   private fun findAndExecuteSourcesQuickFix(isQuickFixExpected: Boolean, filePath: String? = "mysrc/foo/abc.py") {
-    val intentionAction = myFixture.filterAvailableIntentions(QUICK_FIX_NAME_BEGINNING)
+    val intentionAction = quickFix.fixture.filterAvailableIntentions(QUICK_FIX_NAME_BEGINNING)
     if (!isQuickFixExpected) {
-      assertEmpty(intentionAction)
+      assertThat(intentionAction).isEmpty()
       return
     }
-    assertSize(1, intentionAction)
-    myFixture.launchAction(intentionAction[0])
-    val filePathInSourceRoot = relativePath(myFixture.file.virtualFile, LightPlatformTestCase.getSourceRoot())
-    myFixture.checkResultByFile(filePathInSourceRoot.removeSuffix(".py") + "_after.py", true)
+    assertThat(intentionAction).hasSize(1)
+    quickFix.fixture.launchAction(intentionAction[0])
+    val filePathInSourceRoot = relativePath(quickFix.fixture.file.virtualFile, sourceRoot())
+    quickFix.fixture.checkResultByFile(filePathInSourceRoot.removeSuffix(".py") + "_after.py", true)
   }
+
+  /** The source root of the module: the `src` directory of the module fixture. */
+  private fun sourceRoot(): VirtualFile = requireNotNull(quickFix.fixture.tempDirFixture.getFile(""))
 
   /**
    * The source root is in `temp:///` or in a temporary directory on the local file system.
@@ -183,6 +200,9 @@ internal class PyMarkDirectoryAsSourceRootQuickFixTest:PyQuickFixTestCase() {
     requireNotNull(VfsUtilCore.getRelativePath(file, ancestor)) { "$file is not under $ancestor" }
 
   companion object {
+    private val projectFixture = pyTestProjectFixture()
+    private val moduleFixture = projectFixture.pyTestModuleFixture()
+
     // A path from the parent of the source root
     private const val DEFAULT_ROOT = "/src"
     // QFIX.add.source.root.for.unresolved.import.name

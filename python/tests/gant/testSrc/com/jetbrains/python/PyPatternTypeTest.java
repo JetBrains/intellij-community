@@ -1,36 +1,43 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python;
 
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.jetbrains.python.allure.Layers;
 import com.jetbrains.python.allure.Subsystems;
-
-import com.jetbrains.python.fixtures.PyInspectionTestCase;
+import com.jetbrains.python.fixtures.PyInspectionTestFixture;
 import com.jetbrains.python.inspections.PyAssertTypeInspection;
-import com.jetbrains.python.inspections.PyInspection;
-import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
+import static com.jetbrains.python.fixtures.PyInspectionTestFixtures.pyInspectionFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
+
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/inspections/PyPatternTypeTest")
 @Subsystems.CodeInsight
 @Layers.Functional
-public class PyPatternTypeTest extends PyInspectionTestCase {
+public class PyPatternTypeTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyInspectionTestFixture> inspection =
+    pyInspectionFixture(moduleFixture, PyAssertTypeInspection.class, List.of(), true, "inspections/PyPatternTypeTest/");
 
-  @Override
-  protected @NotNull Class<? extends PyInspection> getInspectionClass() {
-    return PyAssertTypeInspection.class;
-  }
-
-  @Override
-  protected String getTestCaseDirectory() {
-    return "inspections/PyPatternTypeTest/";
-  }
-  
+  @Test
   public void testPyrightMatchClass1() {
     // matchClass1.py test from pyright repo, adjusted to our system.
     // Parts that are commented out are WIP
-    doTest();
+    inspection.get().doTest();
   }
 
+  @Test
   public void testMatchCapturePatternType() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 from typing import assert_type
 class A: ...
 m: A
@@ -41,8 +48,9 @@ match m:
         """);
   }
 
+  @Test
   public void testMatchLiteralPatternNarrows() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 from typing import assert_type, Literal
 m: object
 
@@ -52,8 +60,9 @@ match m:
         """);
   }
 
+  @Test
   public void testMatchLiteralPatternNarrowsWalrus() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 from typing import assert_type, Literal
 
 match m := input():
@@ -62,8 +71,9 @@ match m := input():
         """);
   }
 
+  @Test
   public void testMatchValuePatternNarrows() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 from typing import assert_type
 class B:
     b: int
@@ -76,8 +86,9 @@ match m:
         """);
   }
 
+  @Test
   public void testMatchValuePatternAlreadyNarrower() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 from typing import assert_type
 class B:
     b: int
@@ -90,8 +101,9 @@ match m:
   }
 
   // PY-83197
+  @Test
   public void testMatchValuePatternExcludeOnlyLiteral() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 from typing import assert_type, Literal
 
 class X:
@@ -120,8 +132,9 @@ match x.v:
                    """);
   }
 
+  @Test
   public void testMatchSequencePatternCaptures() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 from typing import assert_type
 m: list[int]
 
@@ -131,8 +144,9 @@ match m:
         """);
   }
 
+  @Test
   public void testMatchSequencePatternCapturesStarred() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 from typing import assert_type
 from typing import Sequence
 m: Sequence[int]
@@ -144,8 +158,9 @@ match m:
         """);
   }
 
+  @Test
   public void testMatchSequencePatternNarrowsInner() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 from typing import assert_type
 from typing import Sequence
 m: Sequence[object]
@@ -156,8 +171,9 @@ match m:
         """);
   }
 
+  @Test
   public void testMatchSequencePatternNarrowsOuter() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 from typing import assert_type
 from typing import Sequence
 m: object
@@ -168,8 +184,9 @@ match m:
         """);
   }
 
+  @Test
   public void testMatchSequencePatternAlreadyNarrowerInner() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 from typing import assert_type
 from typing import Sequence
 m: Sequence[bool]
@@ -180,9 +197,9 @@ match m:
         """);
   }
 
-
+  @Test
   public void testMatchSequencePatternNarrowSubjectItems() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 from typing import assert_type, Literal
 m: int
 n: str
@@ -200,8 +217,9 @@ match m, n, o:
         """);
   }
 
+  @Test
   public void testMatchSequencePatternNarrowSubjectItemsRecursive() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 from typing import assert_type, Literal
 m: int
 n: int
@@ -221,8 +239,9 @@ match m, (n, o), (p, (q, r)):
         """);
   }
 
+  @Test
   public void testMatchSequencePatternSequencesLengthMismatchNoNarrowing() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 m: int
 n: str
 o: bool
@@ -239,8 +258,9 @@ match m, n, o:
         """);
   }
 
+  @Test
   public void testMatchNestedSequencePatternNarrowsInner() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 from typing import assert_type
 from typing import Sequence
 m: Sequence[Sequence[object]]
@@ -251,8 +271,9 @@ match m:
         """);
   }
 
+  @Test
   public void testMatchNestedSequencePatternNarrowsOuter() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 from typing import assert_type
 from typing import Sequence
 m: object
@@ -263,8 +284,9 @@ match m:
         """);
   }
 
+  @Test
   public void testMatchSequencePatternMatches() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 from typing import assert_type
 import array, collections
 from typing import Sequence, Iterable
@@ -328,8 +350,9 @@ match m11:
         """);
   }
 
+  @Test
   public void testMatchSequencePatternCapturesTuple() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 from typing import assert_type
 m: tuple[int, str, bool]
 
@@ -342,8 +365,9 @@ match m:
         """);
   }
 
+  @Test
   public void testMatchSequencePatternTupleNarrows() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 from typing import assert_type, Literal
 m: tuple[object, object]
 
@@ -353,8 +377,9 @@ match m:
         """);
   }
 
+  @Test
   public void testMatchSequencePatternTupleStarred() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 from typing import assert_type, Literal
 m: tuple[int, str, bool]
 
@@ -367,8 +392,9 @@ match m:
         """);
   }
 
+  @Test
   public void testMatchSequencePatternTupleStarredUnion() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 from typing import assert_type
 m: tuple[int, str, float, bool]
 
@@ -381,8 +407,9 @@ match m:
         """);
   }
 
+  @Test
   public void testMatchSequenceUnionSkip() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 from typing import assert_type
 from typing import List, Union
 m: Union[List[List[str]], str]
@@ -393,8 +420,9 @@ match m:
         """);
   }
   
+  @Test
   public void testMatchSequenceNotNamedElement() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 from typing import assert_type
 def func():
     match [10]:
@@ -405,8 +433,9 @@ assert_type(func(), int)
                    """);
   }
 
+  @Test
   public void testMatchHomogeneousTuplePattern() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 from typing import assert_type
 m: tuple[int, ...]
 
@@ -424,9 +453,9 @@ match m:
         """);
   }
 
-
+  @Test
   public void testMatchNotHomogeneousTuplePattern() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 from typing import assert_type, Never
 m: tuple[int, str]
 
@@ -441,8 +470,9 @@ match m:
         """);
   }
 
+  @Test
   public void testMatchMappingPatternCaptures() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 from typing import Dict, assert_type
 class B:
     b: str
@@ -458,8 +488,9 @@ match m:
                    """);
   }
 
+  @Test
   public void testMatchMappingPatternCapturesTypedDict() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 from typing import TypedDict, Literal, assert_type
 
 class A(TypedDict):
@@ -486,8 +517,9 @@ match m:
                    """);
   }
 
+  @Test
   public void testMatchMappingPatternCapturesUnion() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 from typing import TypedDict, Literal, assert_type
 
 class A(TypedDict):
@@ -510,8 +542,9 @@ match m:
                    """);
   }
 
+  @Test
   public void testMatchMappingPatternCaptureRest() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 from typing import Mapping, assert_type
 
 m: object
@@ -528,8 +561,9 @@ match n:
                    """);
   }
 
+  @Test
   public void testMatchClassPatternCapturePositional() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 from typing import assert_type
 
 class A:
@@ -546,8 +580,9 @@ match m:
                    """);
   }
 
+  @Test
   public void testMatchClassPatternCaptureKeyword() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 from typing import assert_type
 
 class A:
@@ -566,8 +601,9 @@ match m:
   }
 
   // PY-79716
+  @Test
   public void testMatchClassPatternShadowingCapture() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 from typing import assert_type
 
 class C:
@@ -582,8 +618,9 @@ def f(x):
   }
 
   // PY-82963
+  @Test
   public void testMatchClassPatternShadowingCaptureMultipleSubjects() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 from typing import assert_type
 
 class C:
@@ -598,8 +635,9 @@ def f(a, b):
                    """);
   }
   
+  @Test
   public void testMatchClassPatternNegativeNarrow() {
-      doTestByText("""
+      inspection.get().doTestByText("""
 from typing import assert_type, Never
 
 class A:
@@ -617,8 +655,9 @@ match m:
                    """);
     }
 
+  @Test
   public void testMatchClassPatternCaptureSelf() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 from typing import assert_type
 
 m: object
@@ -650,8 +689,9 @@ match m:
     );
   }
 
+  @Test
   public void testMatchClassPatternNarrowSelfCapture() {
-    doTestByText("""
+    inspection.get().doTestByText("""
  from typing import assert_type
 
  m: object
@@ -682,9 +722,9 @@ match m:
     );
   }
 
-
+  @Test
   public void testMatchClassPatternCaptureDataclass() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 from dataclasses import dataclass
 from typing import assert_type
 
@@ -702,8 +742,9 @@ match m:
                    """);
   }
 
+  @Test
   public void testMatchClassPatternCaptureDataclassNoMatchArgs() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 from dataclasses import dataclass
 from typing import assert_type
 
@@ -721,8 +762,9 @@ match m:
                    """);
   }
 
+  @Test
   public void testMatchClassPatternCaptureDataclassTransform() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 from typing import dataclass_transform, Callable
 
 
@@ -745,8 +787,9 @@ match x:
   }
   
   // PY-81861
+  @Test
   public void testDataclassPartialCapture() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 from dataclasses import dataclass
 from typing import assert_type
 
@@ -765,8 +808,9 @@ match x:
   }
 
   // PY-79832
+  @Test
   public void testMatchClassPatternSelfCaptureParameterized() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 def flip(pair: list[int]):
     match pair:
         case list([x, y]):
@@ -777,8 +821,9 @@ def flip(pair: list[int]):
                    """);
   }
 
+  @Test
   public void testTypeNarrowingUnionOfTuples() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 from typing import assert_type
 
 
@@ -791,8 +836,9 @@ def func(val: tuple[int] | tuple[int, str]):
                    """);
   }
 
+  @Test
   public void testTypeNarrowingUnpackedTupleOfSizeOneAtTheStart() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 from typing import assert_type
 
 
@@ -803,8 +849,9 @@ def func(val: tuple[*tuple[str], int]):
                    """);
   }
 
+  @Test
   public void testTypeNarrowingUnpackedTupleOfSizeTwoAtTheStart() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 from typing import assert_type
 
 
@@ -815,8 +862,9 @@ def func(val: tuple[*tuple[str, int], int]):
                    """);
   }
 
+  @Test
   public void testTypeNarrowingTwoUnpackedTuples() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 from typing import assert_type
 
 
@@ -827,8 +875,9 @@ def func(val: tuple[*tuple[str, int], str, *tuple[int, str]]):
                    """);
   }
 
+  @Test
   public void testTypeNarrowingUnboundUnpackedTupleAtTheStart() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 from typing import assert_type
 
 
@@ -843,8 +892,9 @@ def func(val: tuple[*tuple[str, ...], int]):
                    """);
   }
 
+  @Test
   public void testTypeNarrowingUnboundUnpackedTupleInTheMiddle() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 from typing import assert_type
 
 
@@ -859,8 +909,9 @@ def func(val: tuple[int, *tuple[str, ...], int]):
                    """);
   }
 
+  @Test
   public void testTypeNarrowingUnboundUnpackedTupleAtTheEnd() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 from typing import assert_type
 
 
@@ -875,8 +926,9 @@ def func(val: tuple[int, int] | tuple[int, *tuple[str, ...]]):
                    """);
   }
 
+  @Test
   public void testTypeNarrowingUnboundUnpackedAndBoundUnpackedTuple() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 from typing import assert_type
 
 
@@ -891,8 +943,9 @@ def func(val: tuple[*tuple[str, ...], *tuple[int, str]]):
                    """);
   }
 
+  @Test
   public void testTypeNarrowingDeepUnboundUnpackedTuple() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 from typing import assert_type
 
 
@@ -907,8 +960,9 @@ def func(val: tuple[*tuple[str, *tuple[int, ...]]]):
                    """);
   }
 
+  @Test
   public void testTypeNarrowingTwoUnboundUnpackedTuples() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 from typing import assert_type
 
 
@@ -922,8 +976,9 @@ def func(val: tuple[*tuple[str, ...], *tuple[int, ...]]):
   }
 
   // PY-53880
+  @Test
   public void testGuardConditionDoesNotExcludePattern() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 from typing import assert_type
 
 
@@ -937,8 +992,9 @@ def excluding_conditional_pattern(p: int):
   }
 
   // PY-53880
+  @Test
   public void testClassPatternTypeTypeNotExhaustive() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 from typing import assert_type, Never
 
 class A:
@@ -956,8 +1012,9 @@ def check_pattern(clazz: type[A], obj: A):
   }
   
   // PY-53880
+  @Test
   public void testListNotExhaustive() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 from typing import assert_type
 
 
@@ -971,8 +1028,9 @@ def excluding_fixed_size_list(p: list[str]):
   }
 
   // PY-83206
+  @Test
   public void testMatchClassPatternNumbers() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    arg: bool | int | float | complex
                    
                    match arg:
@@ -984,8 +1042,9 @@ def excluding_fixed_size_list(p: list[str]):
   }
 
   // PY-79834
+  @Test
   public void testMatchNamedTuplePositionalArgs() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 from typing import NamedTuple, assert_type
 
 class Point(NamedTuple):
@@ -1003,8 +1062,9 @@ match p:
   }
 
   // PY-79834 
+  @Test
   public void testMatchNamedTupleKeywordArgs() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 from typing import NamedTuple, assert_type
 
 class Point(NamedTuple):
@@ -1022,8 +1082,9 @@ match p:
   }
 
   // PY-79834 
+  @Test
   public void testMatchNamedTupleMixedArgs() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 from typing import NamedTuple, assert_type
 
 class Point(NamedTuple):
@@ -1043,8 +1104,9 @@ match p:
   }
 
   // PY-79834 
+  @Test
   public void testMatchNamedTupleOutOfOrderKeywordArgs() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 from typing import NamedTuple, assert_type
 
 class Point(NamedTuple):
@@ -1064,8 +1126,9 @@ match p:
   }
 
   // PY-79834 
+  @Test
   public void testMatchFunctionCollectionsNamedTuple() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 from collections import namedtuple
 
 Point = namedtuple('Point', ['x', 'y'])
@@ -1080,8 +1143,9 @@ match p1:
   }
 
   // PY-79834 
+  @Test
   public void testMatchFunctionTypingNamedTuple() {
-    doTestByText("""
+    inspection.get().doTestByText("""
 from typing import NamedTuple, assert_type
 
 ColorPoint = NamedTuple('ColorPoint', [('x', int), ('y', int), ('color', str)])
@@ -1097,8 +1161,9 @@ match p2:
   }
 
   // PY-85990
+  @Test
   public void testClassAttributeValuePatternDoesNotNarrow() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing import assert_type
                    
                    class A:
@@ -1114,8 +1179,9 @@ match p2:
   }
 
   // PY-85990
+  @Test
   public void testOrPatternWithNonLiteralDoesNotNarrow() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing import assert_type
                    
                    class A:
@@ -1131,8 +1197,9 @@ match p2:
   }
 
   // PY-85990
+  @Test
   public void testSequencePatternWithNonExhaustiveElementDoesNotNarrow() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing import assert_type
                    
                    class A:
@@ -1148,8 +1215,9 @@ match p2:
   }
 
   // PY-85990
+  @Test
   public void testMappingPatternWithDoubleStarIsExhaustive() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing import assert_type, Never
                    
                    def func(x: dict[str, int]):
@@ -1164,8 +1232,9 @@ match p2:
   }
 
   // PY-85990
+  @Test
   public void testSequencePatternWithSingleStarIsExhaustive() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing import assert_type, Never
                    
                    def func(x: list[int]):
@@ -1180,8 +1249,9 @@ match p2:
   }
 
   // PY-85990
+  @Test
   public void testClassPatternWithNonExhaustiveArgumentDoesNotNarrow() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing import assert_type
                    
                    class B:
@@ -1201,8 +1271,9 @@ match p2:
   }
 
   // PY-85990
+  @Test
   public void testClassPatternWithNonExhaustiveKeywordArgumentDoesNotNarrow() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing import assert_type
                    
                    class B:
@@ -1221,8 +1292,9 @@ match p2:
   }
 
   // PY-85990
+  @Test
   public void testSpecialBuiltinWithNonExhaustiveArgumentDoesNotNarrow() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing import assert_type
                    
                    def func(x: str):

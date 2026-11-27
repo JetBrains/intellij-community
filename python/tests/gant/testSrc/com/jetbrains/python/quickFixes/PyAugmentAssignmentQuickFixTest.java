@@ -15,40 +15,62 @@
  */
 package com.jetbrains.python.quickFixes;
 
-import com.jetbrains.python.PyQuickFixTestCase;
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import com.jetbrains.python.PyQuickFixTestFixture;
 import com.jetbrains.python.allure.Layers;
 import com.jetbrains.python.allure.Subsystems;
 import com.jetbrains.python.inspections.PyAugmentAssignmentInspection;
+import org.junit.jupiter.api.Test;
 
+import static com.jetbrains.python.PyQuickFixTestFixtures.pyQuickFixFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
+
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/quickFixes/PyAugmentAssignmentQuickFixTest")
 @Subsystems.QuickFixes
 @Layers.Functional
-public class PyAugmentAssignmentQuickFixTest extends PyQuickFixTestCase {
+public class PyAugmentAssignmentQuickFixTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyQuickFixTestFixture> quickFix = pyQuickFixFixture(moduleFixture);
 
+  @Test
   public void testSimple() {  // PY-1415
-    doInspectionTest(PyAugmentAssignmentInspection.class);
+    quickFix.get().doInspectionTest(PyAugmentAssignmentInspection.class);
   }
 
+  @Test
   public void testWithContext() {  // PY-2481
-    doInspectionTest(PyAugmentAssignmentInspection.class);
+    quickFix.get().doInspectionTest(PyAugmentAssignmentInspection.class);
   }
 
+  @Test
   public void testPercent() {  // PY-3197
-    doInspectionTest(PyAugmentAssignmentInspection.class);
+    quickFix.get().doInspectionTest(PyAugmentAssignmentInspection.class);
   }
 
+  @Test
   public void testDivision() {  // PY-5037
-    doInspectionTest(PyAugmentAssignmentInspection.class);
+    quickFix.get().doInspectionTest(PyAugmentAssignmentInspection.class);
   }
 
+  @Test
   public void testReferences() {  // PY-6331
-    doInspectionTest(PyAugmentAssignmentInspection.class);
+    quickFix.get().doInspectionTest(PyAugmentAssignmentInspection.class);
   }
 
+  @Test
   public void testFunction() {  // PY-6678
-    doInspectionTest(PyAugmentAssignmentInspection.class);
+    quickFix.get().doInspectionTest(PyAugmentAssignmentInspection.class);
   }
 
+  @Test
   public void testSubscription() {  // PY-7715
-    doInspectionTest(PyAugmentAssignmentInspection.class);
+    quickFix.get().doInspectionTest(PyAugmentAssignmentInspection.class);
   }
 }

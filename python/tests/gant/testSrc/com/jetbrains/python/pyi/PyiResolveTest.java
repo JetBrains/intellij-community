@@ -15,81 +15,109 @@
  */
 package com.jetbrains.python.pyi;
 
-import com.jetbrains.python.allure.Subsystems;
-import com.jetbrains.python.allure.Layers;
-import com.jetbrains.python.allure.Components;
+import com.intellij.openapi.application.ReadAction;
+import com.intellij.openapi.module.Module;
 import com.intellij.openapi.project.Project;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.search.GlobalSearchScope;
 import com.intellij.psi.util.QualifiedName;
+import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.jetbrains.python.PythonTestUtil;
-import com.jetbrains.python.fixtures.PyMultiFileResolveTestCase;
+import com.jetbrains.python.allure.Components;
+import com.jetbrains.python.allure.Layers;
+import com.jetbrains.python.allure.Subsystems;
+import com.jetbrains.python.fixtures.PyMultiFileResolveTestFixture;
 import com.jetbrains.python.psi.PyClass;
 import com.jetbrains.python.psi.PyTargetExpression;
 import com.jetbrains.python.psi.resolve.QualifiedNameFinder;
 import com.jetbrains.python.psi.stubs.PyClassNameIndex;
+import org.junit.jupiter.api.Test;
 
+import static com.jetbrains.python.fixtures.PyResolveTestFixtures.pyMultiFileResolveFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/pyi/resolve")
 @Subsystems.CodeInsight
 @Components.Stubs
 @Layers.Functional
-public class PyiResolveTest extends PyMultiFileResolveTestCase {
-  @Override
-  protected String getTestDataPath() {
-    return PythonTestUtil.getTestDataPath() + "/pyi/resolve";
-  }
+public class PyiResolveTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyMultiFileResolveTestFixture> resolve =
+    pyMultiFileResolveFixture(moduleFixture, PythonTestUtil.getTestDataPath() + "/pyi/resolve");
 
+  @Test
   public void testClassInsidePyiFile() {
-    assertResolvesTo(PyClass.class, "C");
+    resolve.get().assertResolvesTo(PyClass.class, "C");
   }
 
+  @Test
   public void testBuiltinInt() {
-    assertResolvesTo(PyClass.class, "int");
+    resolve.get().assertResolvesTo(PyClass.class, "int");
   }
 
+  @Test
   public void testFromPyiToClassInPy() {
-    assertResolvesTo(PyClass.class, "C");
+    resolve.get().assertResolvesTo(PyClass.class, "C");
   }
 
+  @Test
   public void testModuleAttribute() {
-    assertResolvesTo(PyTargetExpression.class, "foo");
+    resolve.get().assertResolvesTo(PyTargetExpression.class, "foo");
   }
 
   // PY-21231
+  @Test
   public void testModuleAttributePyiOverPy() {
-    final PsiElement result = doResolve();
-    assertInstanceOf(result, PyTargetExpression.class);
+    final PsiElement result = resolve.get().doResolve();
+    assertInstanceOf(PyTargetExpression.class, result);
     final PyTargetExpression target = (PyTargetExpression)result;
     assertEquals("foo", target.getName());
     final PsiFile containingFile = target.getContainingFile();
-    assertInstanceOf(containingFile, PyiFile.class);
+    assertInstanceOf(PyiFile.class, containingFile);
   }
 
   // PY-21231
+  @Test
   public void testGenericAttribute() {
-    assertResolvesTo(PyTargetExpression.class, "foo");
+    resolve.get().assertResolvesTo(PyTargetExpression.class, "foo");
   }
 
+  @Test
   public void testForwardReference() {
-    assertResolvesTo(PyClass.class, "C");
+    resolve.get().assertResolvesTo(PyClass.class, "C");
   }
 
+  @Test
   public void testCanonicalName() {
-    myFixture.copyDirectoryToProject(getTestName(true), "");
+    CodeInsightTestFixture myFixture = resolve.get().getFixture();
+    myFixture.copyDirectoryToProject(resolve.get().getTestName(true), "");
     Project project = myFixture.getProject();
-    PyClass exportedClass = assertOneElement(PyClassNameIndex.findByQualifiedName("pkg.mod.Exported", project, 
-                                                                                  GlobalSearchScope.allScope(project)));
-    QualifiedName exportedCanonicalImportPath = QualifiedNameFinder.findCanonicalImportPath(exportedClass, null);
-    assertEquals(QualifiedName.fromDottedString("pkg"), exportedCanonicalImportPath);
+    ReadAction.runBlocking(() -> {
+      PyClass exportedClass = assertThat(PyClassNameIndex.findByQualifiedName("pkg.mod.Exported", project, 
+                                                                                    GlobalSearchScope.allScope(project))).singleElement().actual();
+      QualifiedName exportedCanonicalImportPath = QualifiedNameFinder.findCanonicalImportPath(exportedClass, null);
+      assertEquals(QualifiedName.fromDottedString("pkg"), exportedCanonicalImportPath);
 
-    PyClass internalClass = assertOneElement(PyClassNameIndex.findByQualifiedName("pkg.mod.Internal", project, 
-                                                                                  GlobalSearchScope.allScope(project)));
-    QualifiedName internalCanonicalImportPath = QualifiedNameFinder.findCanonicalImportPath(internalClass, null);
-    assertEquals(QualifiedName.fromDottedString("pkg.mod"), internalCanonicalImportPath);
+      PyClass internalClass = assertThat(PyClassNameIndex.findByQualifiedName("pkg.mod.Internal", project, 
+                                                                                    GlobalSearchScope.allScope(project))).singleElement().actual();
+      QualifiedName internalCanonicalImportPath = QualifiedNameFinder.findCanonicalImportPath(internalClass, null);
+      assertEquals(QualifiedName.fromDottedString("pkg.mod"), internalCanonicalImportPath);
+    });
   }
 
   // PY-77940
+  @Test
   public void testUnderscoredName() {
-    assertResolvesTo(PyTargetExpression.class, "_Placeholder");
+    resolve.get().assertResolvesTo(PyTargetExpression.class, "_Placeholder");
   }
 }

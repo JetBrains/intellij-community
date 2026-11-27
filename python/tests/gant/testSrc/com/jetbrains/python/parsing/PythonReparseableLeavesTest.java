@@ -1,173 +1,224 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.parsing;
 
-import com.jetbrains.python.allure.Subsystems;
-import com.jetbrains.python.allure.Layers;
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.jetbrains.python.PythonTestUtil;
+import com.jetbrains.python.allure.Layers;
+import com.jetbrains.python.allure.Subsystems;
+import com.jetbrains.python.fixtures.PythonIncrementalParsingTestFixture;
+import org.junit.jupiter.api.Test;
 
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
+import static com.jetbrains.python.fixtures.PythonIncrementalParsingTestFixtures.pythonIncrementalParsingFixture;
+
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/psi/incrementalParsing/reparseableLeaves")
 @Subsystems.Parsing
 @Layers.Functional
-public class PythonReparseableLeavesTest extends PythonIncrementalParsingTestCase {
+public class PythonReparseableLeavesTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PythonIncrementalParsingTestFixture> parsing =
+    pythonIncrementalParsingFixture(moduleFixture, PythonTestUtil.getTestDataPath() + "/psi/incrementalParsing/reparseableLeaves");
 
-  @Override
-  protected String getTestDataPath() {
-    return PythonTestUtil.getTestDataPath() + "/psi/incrementalParsing/reparseableLeaves";
-  }
-
+  @Test
   public void testIdentifierInClassName() {
-    doTest();
+    parsing.get().doTest();
   }
 
+  @Test
   public void testIdentifierInMethodName() {
-    doTest();
+    parsing.get().doTest();
   }
 
+  @Test
   public void testIdentifierKeywordInMethodName() {
-    doTest(true, false);
+    parsing.get().doTest(true, false);
   }
 
+  @Test
   public void testEmptyIdentifier() {
-    doTest(true, false);
+    parsing.get().doTest(true, false);
   }
 
+  @Test
   public void testIdentifierInAssignment() {
-    doTest();
+    parsing.get().doTest();
   }
 
+  @Test
   public void testIdentifierInParameterList() {
-    doTest();
+    parsing.get().doTest();
   }
 
+  @Test
   public void testIdentifierInParameterListChangedToKwarg() {
-    doTest();
+    parsing.get().doTest();
   }
 
+  @Test
   public void testIdentifierInParameterListChangedToStarArg() {
-    doTest();
+    parsing.get().doTest();
   }
 
+  @Test
   public void testIdentifierWhitespaceAfter() {
-    doTest();
+    parsing.get().doTest();
   }
 
+  @Test
   public void testIdentifierWhitespaceBefore() {
-    doTest();
+    parsing.get().doTest();
   }
 
+  @Test
   public void testIdentifierWhitespaceInTheMiddle() {
-    doTest(true, false);
+    parsing.get().doTest(true, false);
   }
 
+  @Test
   public void testSingleQuotationMarksStringSimpleChange() {
-    doTest();
+    parsing.get().doTest();
   }
 
+  @Test
   public void testDoubleQuotationMarksStringSimpleChange() {
-    doTest();
+    parsing.get().doTest();
   }
 
+  @Test
   public void testDoubleQuotationMarksTripleQuotedStringSimpleChange() {
-    doTest();
+    parsing.get().doTest();
   }
 
+  @Test
   public void testStringChangedToReference() {
-    doTest();
+    parsing.get().doTest();
   }
 
+  @Test
   public void testSingleQuotedStringChangedToTripleQuoted() {
-    doTest();
+    parsing.get().doTest();
   }
 
+  @Test
   public void testSingleQuotedStringChangedToTripleQuotedWithDoubleQuotationMarks() {
-    doTest();
+    parsing.get().doTest();
   }
 
+  @Test
   public void testTripleQuotedStringChangedToSingleQuoted() {
-    doTest();
+    parsing.get().doTest();
   }
 
+  @Test
   public void testSimpleEndOfLineComment() {
-    doTest();
+    parsing.get().doTest();
   }
 
+  @Test
   public void testSingleLineCommentReplacedWithMultilineStringLiteral() {
-    doTest();
+    parsing.get().doTest();
   }
 
+  @Test
   public void testSingleQuotedStringChangedToMultipleTokens() {
-    doTest();
+    parsing.get().doTest();
   }
 
+  @Test
   public void testTripleQuotedStringChangedToMultipleTokens() {
-    doTest();
+    parsing.get().doTest();
   }
 
+  @Test
   public void testSimpleDocstring() {
-    doTest();
+    parsing.get().doTest();
   }
 
+  @Test
   public void testEndOfLineCommentWithNewExpressionOnTheNextLine() {
-    doTest();
+    parsing.get().doTest();
   }
 
+  @Test
   public void testMultilineTripleQuotedStringChangedToSingleLineSingleQuoted() {
-    doTest();
+    parsing.get().doTest();
   }
 
+  @Test
   public void testFStringNotReparsed() {
-    doTest();
+    parsing.get().doTest();
   }
   
+  @Test
   public void testSingleQuotedStringReparsedInsideFString() {
-    doTest();
+    parsing.get().doTest();
   }
   
+  @Test
   public void testIdentifierReparsedInsideFString() {
-    doTest();
+    parsing.get().doTest();
   }
   
+  @Test
   public void testIdentifierBeforeFloatingPointFormatReparsedInFSting() {
-    doTest();
+    parsing.get().doTest();
   }
 
+  @Test
   public void testTripleQuotedStringReparsedInsideFString() {
-    doTest();
+    parsing.get().doTest();
   }
 
+  @Test
   public void testMultilineTripleQuotedStringReparsedInsideFString() {
-    doTest();
+    parsing.get().doTest();
   }
 
+  @Test
   public void testNewQuoteBeforeSingleQuotedString() {
-    doTest(true, false);
+    parsing.get().doTest(true, false);
   }
 
+  @Test
   public void testNewQuoteBeforeDoubleQuotedString() {
-    doTest(true, false);
+    parsing.get().doTest(true, false);
   }
 
+  @Test
   public void testNewQuoteBeforeSingleQuotedStringRecovery() {
-    doTest(false, true);
+    parsing.get().doTest(false, true);
   }
 
+  @Test
   public void testNewQuoteBeforeDoubleQuotedStringRecovery() {
-    doTest(false, true);
+    parsing.get().doTest(false, true);
   }
 
+  @Test
   public void testTripleQuotedStringChangedToThreeQuotesSingleQuotationMarks() {
-    doTest(true, false);
+    parsing.get().doTest(true, false);
   }
 
+  @Test
   public void testStringWithTwoQuotationMarksInTheBeginningChangedToTripleQuoted() {
-    doTest(false, true);
+    parsing.get().doTest(false, true);
   }
 
   // Checks if the identifier (e.g. `Noe`) correctly re-highlighted into the None keyword and transformed into the Py:NONE_KEYWORD
+  @Test
   public void testNoneKeyWordHighlighted() {
-    doTest();
+    parsing.get().doTest();
   }
 
+  @Test
   public void testTrueKeyWordHighlighted() {
-    doTest();
+    parsing.get().doTest();
   }
 }

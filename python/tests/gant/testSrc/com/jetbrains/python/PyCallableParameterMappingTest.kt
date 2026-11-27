@@ -1,20 +1,37 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python
 
+import com.intellij.openapi.application.readAction
+import com.intellij.testFramework.TestDataPath
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
 import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
-
-import com.jetbrains.python.fixtures.PyTestCase
+import com.jetbrains.python.fixtures.pyTestFixture
+import com.jetbrains.python.fixtures.pyTestModuleFixture
+import com.jetbrains.python.fixtures.pyTestProjectFixture
 import com.jetbrains.python.psi.PyFunction
 import com.jetbrains.python.psi.PyTargetExpression
 import com.jetbrains.python.psi.types.PyCallableType
 import com.jetbrains.python.psi.types.PyTypeChecker
 import com.jetbrains.python.psi.types.TypeEvalContext
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Test
 
+@TestApplication
+@TestDataPath($$"$PROJECT_ROOT/community/python/testData")
 @Subsystems.CodeInsight
 @Layers.Functional
-class PyCallableParameterMappingTest : PyTestCase() {
+class PyCallableParameterMappingTest {
+  companion object {
+    private val projectFixture = pyTestProjectFixture()
+    private val moduleFixture = projectFixture.pyTestModuleFixture()
+  }
 
+  private val py by pyTestFixture(moduleFixture)
+
+  @Test
   fun testEmpty() {
     checkMatch("()", "()")
     checkMatch("(/)", "(/)")
@@ -22,6 +39,7 @@ class PyCallableParameterMappingTest : PyTestCase() {
     checkMatch("(/)", "()")
   }
 
+  @Test
   fun testSimple() {
     checkMatch("(a)", "(a)")
     checkMatch("(a, b, c)", "(a, b, c)")
@@ -29,6 +47,7 @@ class PyCallableParameterMappingTest : PyTestCase() {
     checkMatch("(a: int)", "(a: int, b: str = 'default')")
   }
 
+  @Test
   fun testKeywordOnlyVsStandard() {
     checkMatch("(*, a: int)", "(a: int)")
     checkNotMatch("(*, a: int)", "(b: int)") // extra b, missing a (names don't match)
@@ -42,6 +61,7 @@ class PyCallableParameterMappingTest : PyTestCase() {
     checkNotMatch("(*, b: int, a: str)", "(x: str, y: int)") // Names don't match
   }
 
+  @Test
   fun testKeywordOnlyVsStandardWithDefaults() {
     checkMatch("(*, a: int)", "(a: int = 1)") // OK
     checkMatch("(*, a: int)", "(a: int, b: str = 'str')") // OK, b ignored
@@ -52,6 +72,7 @@ class PyCallableParameterMappingTest : PyTestCase() {
     checkMatch("(*, a: int = 1, b: str = 'str')", "(a: int = 1, b: str = 'str')") // OK
   }
 
+  @Test
   fun testKeywordOnlyVsKeywordOnly() {
     checkMatch("(*, a: int, b: str)", "(*, b: str, a: int)") // OK, order is not important
     checkNotMatch("(*, a: int, b: str)", "(*, x: str, y: int)") // Names mismatch
@@ -60,6 +81,7 @@ class PyCallableParameterMappingTest : PyTestCase() {
     checkNotMatch("(*, a: int, b: str, c: float)", "(*, c: float, a: bool, b: str)") // Types mismatch
   }
 
+  @Test
   fun testKeywordOnlyVsKeywordOnlyWithDefault() {
     checkNotMatch("(*, a: int = 1)", "(a: int)") // a is missing default
     checkMatch("(*, a: int)", "(*, a: int = 1)") // OK
@@ -73,18 +95,21 @@ class PyCallableParameterMappingTest : PyTestCase() {
     checkMatch("(*, a: int)", "(*, a: int, b: str = 'str', c: bool = True)") // OK, all missing have defaults
   }
 
+  @Test
   fun testKeywordOnlyVsPositionalOnly() {
     checkNotMatch("(*, a: int)", "(a: int, /)") // Missing keyword-only parameter a
     checkNotMatch("(*, a: int = 1)", "(a: int, /)") // Missing keyword-only parameter a
     checkNotMatch("(*, a: int = 1)", "(a: int = 1, /)") // Missing keyword-only parameter a
   }
 
+  @Test
   fun testStandardVsKeywordOnly() {
     checkNotMatch("(a: int)", "(*, a: int)") // extra parameter a
     checkNotMatch("(a: int)", "(*, a: int, b: str)") // extra parameters a, b
     checkNotMatch("(a: int)", "(*, a: int, b: str, c: float)") // extra parameters a, b, c
   }
 
+  @Test
   fun testStandardVsKeywordOnlyWithDefaults() {
     checkMatch("()", "(x: int = 0)") // OK, x ignored
     checkNotMatch("(a: int = 1)", "(*, a: int)") // extra parameter a
@@ -92,6 +117,7 @@ class PyCallableParameterMappingTest : PyTestCase() {
     checkNotMatch("(a: int = 1)", "(*, a: int = 1)") // too many positionals
   }
 
+  @Test
   fun testStandardVsStandard() {
     checkNotMatch("()", "(a: int)") // a is missing
     checkMatch("(a: int)", "(a: int)")
@@ -102,6 +128,7 @@ class PyCallableParameterMappingTest : PyTestCase() {
     checkNotMatch("()", "(a: int, b: str)") // extra parameters a, b
   }
 
+  @Test
   fun testStandardVsStandardWithDefaults() {
     checkMatch("(a: int, b: str)", "(a: int, b: str, c: bool = True)") // OK, c ignored
     checkNotMatch("(a: int, b: str, c: bool = True)", "(a: int, b: str)") // expected 2 but received 3
@@ -111,17 +138,20 @@ class PyCallableParameterMappingTest : PyTestCase() {
     checkMatch("(a: int, b: str)", "(a: int = 1, b: str = 'str')") // OK
   }
 
+  @Test
   fun testStandardVsPosOnly() {
     checkNotMatch("(a: int)", "(a: int, /)") // a is not pos-only
     checkNotMatch("(a: int, b: str)", "(a: int, /)") // a, b are not pos-only
   }
 
+  @Test
   fun testStandardVsPosOnlyWithDefaults() {
     checkNotMatch("(a: int)", "(a: int = 1, /)")
     checkNotMatch("(a: int = 1)", "(a: int = 1, /)")
     checkNotMatch("(a: int = 1)", "(a: int, /)")
   }
 
+  @Test
   fun testPosOnlyVsStandard() {
     checkMatch("(a: int, /)", "(a: int)") // OK
     checkMatch("(a: int, /)", "(b: int)") // OK, name doesn't matter
@@ -131,6 +161,7 @@ class PyCallableParameterMappingTest : PyTestCase() {
     checkNotMatch("(a: int, /)", "(x: int, y: str)") // Extra param y
   }
 
+  @Test
   fun testPosOnlyVsStandardWithDefaults() {
     checkMatch("(a: int, /)", "(a: int = 1)") // OK
     checkMatch("(a: int = 1, /)", "(a: int = 1)") // OK
@@ -142,6 +173,7 @@ class PyCallableParameterMappingTest : PyTestCase() {
     checkNotMatch("(a: int = 1, b: str = 'str', /)", "(x: int, y: str = 'str')") // x is missing default
   }
 
+  @Test
   fun testPosOnlyVsPosOnly() {
     checkMatch("(/)", "(/)") // OK
     checkMatch("(a: int, /)", "(a: int, /)") // OK
@@ -151,6 +183,7 @@ class PyCallableParameterMappingTest : PyTestCase() {
     checkNotMatch("(a: int, b: str, /)", "(x: int, /)") // Too few positionals
   }
 
+  @Test
   fun testPosOnlyVsPosOnlyWithDefaults() {
     checkMatch("(a: int, /)", "(a: int = 1, /)") // OK
     checkMatch("(a: int = 1, /)", "(a: int = 1, /)") // OK
@@ -161,17 +194,20 @@ class PyCallableParameterMappingTest : PyTestCase() {
     checkMatch("(a: int, b: str, /)", "(a: int, b: str = 'default', /)") // OK
   }
 
+  @Test
   fun testPosOnlyVsKeywordOnly() {
     checkNotMatch("(a: int, /)", "(*, a: int)")
     checkNotMatch("(a: int, b: str, /)", "(*, a: int, b: str)")
     checkNotMatch("(a: int = 1, b: str = 'str', /)", "(*, a: int = 1, b: str = 'str')")
   }
 
+  @Test
   fun testUnionType() {
     checkMatch("(a: int)", "(a: int | str)")
     checkNotMatch("(a: int | str)", "(a: int)")
   }
 
+  @Test
   fun testKeywordOnlyWithKwargs() {
     checkNotMatch("(*, a: int, b: str)", "(**kwargs: int)") // types mismatch
     checkMatch("(*, a: int, b: str)", "(**kwargs: int | str)") // OK
@@ -186,6 +222,7 @@ class PyCallableParameterMappingTest : PyTestCase() {
     checkNotMatch("(a: int, b: str)", "(*, a: int, **kwargs: str)") // not keyword-only
   }
 
+  @Test
   fun testStandardVsVararg() {
     checkNotMatch("(a: int, *args)", "(a: int)")
     checkMatch("(a: int)", "(a: int, *args)")
@@ -193,6 +230,7 @@ class PyCallableParameterMappingTest : PyTestCase() {
     checkNotMatch("(a: int, b: str)", "(a: int, *args)")
   }
 
+  @Test
   fun testArgsVsStandardOrPositionalWithArgs() {
     checkMatch("(*args)", "(a = 1, *args)") // OK
     checkNotMatch("(*args)", "(a, *args)") // Missing default
@@ -206,6 +244,7 @@ class PyCallableParameterMappingTest : PyTestCase() {
     checkMatch("(*args: int)", "(a: int = 1, b: int = 1, /, *args: int)") // OK
   }
 
+  @Test
   fun testKwargsVsStandardOrKeywordOnly() {
     checkMatch("(**kwargs)", "(a = 1, **kwargs)") // OK
     checkNotMatch("(**kwargs)", "(a, **kwargs)") // Missing default
@@ -222,11 +261,13 @@ class PyCallableParameterMappingTest : PyTestCase() {
     checkMatch("(**kwargs: int)", "(*, a: int = 1, b: int = 1, **kwargs: int)") // OK
   }
 
+  @Test
   fun testMixedPositionalAndKeyword() {
     checkMatch("(a: int, b: str, /, c: float, *, d: bool)", "(a: int, b: str, c: float, d: bool)")
     checkNotMatch("(a: int, b: str, c: float, d: bool)", "(a: int, b: str, /, c: float, *, d: bool)")
   }
 
+  @Test
   fun testStandardBetweenPosOnlyAndKwOnly() {
     checkMatch("(a: int, /, b: str, *args, c: float)", "(a: int, /, b: str, *args, c: float = 1.0)")
     checkMatch("(a: int, /, b: str, c: str, *args, d: float)", "(a: int, /, b: str, c: str, *args, d: float = 1.0)")
@@ -235,6 +276,7 @@ class PyCallableParameterMappingTest : PyTestCase() {
     checkMatch("(a: int, /, b: str = 'str', *args, c: float)", "(a: int, /, b: str = 'str', *args, c: float = 1.0)")
   }
 
+  @Test
   fun testComplexSignatures() {
     // OK
     checkMatch("(a: int, b: str, /, c: float, *, d: bool)",
@@ -288,6 +330,7 @@ class PyCallableParameterMappingTest : PyTestCase() {
     checkNotMatch("(**kwargs: int)", "(a: str = '', /, b: int = 1, *, c: str = '', **kwargs: int)")
   }
 
+  @Test
   fun testKwargsTypeCompatibility() {
     checkMatch("(*, a: int, b: str)", "(**kwargs: int | str)")
     checkMatch("(*, a: int, b: str)", "(*, a: int, **kwargs: str)")
@@ -299,6 +342,7 @@ class PyCallableParameterMappingTest : PyTestCase() {
     checkMatch("(**kwargs: int)", "(**kwargs: int | str)")
   }
 
+  @Test
   fun testArgsTypeCompatibility() {
     checkNotMatch("(*args: int | str)", "(a: int, /, *args: str)")
     checkMatch("(*args: int)", "(a: int = 1, /, *args: int | str)")
@@ -310,6 +354,7 @@ class PyCallableParameterMappingTest : PyTestCase() {
     checkNotMatch("(*args: int)", "(*args: str)")
   }
 
+  @Test
   fun testKeyWordOnlyAfterArgs() {
     checkMatch("(*args, a: int, b: str, c: float)", "(*args, a: int = 1, b: str = 'x', c: float = 1.0)")
     checkNotMatch("(*args, a: int = 1, b: str = 'x', c: float = 1.0)", "(*args, a: int, b: str, c: float)") // missing defaults
@@ -317,6 +362,7 @@ class PyCallableParameterMappingTest : PyTestCase() {
     checkNotMatch("(*args, a: int, b: str, c: float)", "(*args, a: int, b: str, x: float)") // missing c, extra x
   }
 
+  @Test
   fun testIntStrKwargs() {
     // Test compatibility between **kwargs with different type annotations
 
@@ -332,6 +378,7 @@ class PyCallableParameterMappingTest : PyTestCase() {
     checkMatch("(**kwargs: int | str)", "(**kwargs: int | str)")
   }
 
+  @Test
   fun testCallableParameterTypeContravariance() {
     checkMatch("(a: int)", "(a: float)")
     checkNotMatch("(a: float)", "(a: int)")
@@ -361,6 +408,7 @@ class PyCallableParameterMappingTest : PyTestCase() {
                   "(a: int, b: str, c: float, *args: int, d: str, **kwargs: str)")
   }
 
+  @Test
   fun testArgsParameter() {
     // If a callable B has a signature with a *args parameter, callable A
     // must also have a *args parameter to be a subtype of B, and the type of
@@ -379,6 +427,7 @@ class PyCallableParameterMappingTest : PyTestCase() {
     checkNotMatch("(*args: float)", "(*args: int)")
   }
 
+  @Test
   fun testPositionalOnlyWithArgs() {
     // If a callable B has a signature with one or more positional-only parameters,
     // a callable A is a subtype of B if A has an *args parameter whose type is a
@@ -400,6 +449,7 @@ class PyCallableParameterMappingTest : PyTestCase() {
     checkNotMatch("(a: int, b: str)", "(a: int, /, *args: str)")
   }
 
+  @Test
   fun testKwargsParameter() {
     checkMatch("()", "(**kwargs: int)")
     checkMatch("()", "(**kwargs: float)")
@@ -411,11 +461,13 @@ class PyCallableParameterMappingTest : PyTestCase() {
     checkNotMatch("(**kwargs: float)", "(**kwargs: int)")
   }
 
+  @Test
   fun testEmptyWithArgs() {
     checkMatch("()", "(*args)")
     checkNotMatch("(*args)", "()")
   }
 
+  @Test
   fun testMixedParametersWithDefault() {
     checkMatch("(a: int, b: str, /)", "(a: int, b: str = 'default', /)") // OK
     checkNotMatch("(a: int, b: str = 'default', /)", "(a: int, b: str, /)") // b is missing default
@@ -426,6 +478,7 @@ class PyCallableParameterMappingTest : PyTestCase() {
                   "(a: int, /, b: str, *, c: float)") // a, b, c are missing default
   }
 
+  @Test
   fun testDefaultWithArgsKwargs() {
     checkMatch("(a: int, *args)", "(a: int = 0, *args)") // OK
     checkNotMatch("(a: int = 0, *args)", "(a: int, *args)") // a is missing default
@@ -439,6 +492,7 @@ class PyCallableParameterMappingTest : PyTestCase() {
                   "(a: int, /, b: str, *args, c: float, **kwargs)") // a, b, c are missing default
   }
 
+  @Test
   fun testArgsKwargs() {
     checkMatch("(*args: int, **kwargs: str)", "(*args: int, **kwargs: str)")
     checkNotMatch("(*args: int, **kwargs: str)", "(*args: int, **kwargs: int)")
@@ -447,6 +501,7 @@ class PyCallableParameterMappingTest : PyTestCase() {
     checkNotMatch("(a: int, *args: str, **kwargs: str)", "(a: str, *args: int, **kwargs: str)")
   }
 
+  @Test
   fun testArgsKwargsWithTuple() {
     checkMatch("(*args: *tuple[int, ...], **kwargs: str)", "(a: int = 1, b: int = 1, *args: *tuple[int, ...], **kwargs: str)")
     checkMatch("(*args: *tuple[int, str], **kwargs: str)", "(*args: *tuple[int, str], **kwargs: str)")
@@ -459,6 +514,7 @@ class PyCallableParameterMappingTest : PyTestCase() {
   }
 
   // PY-88727
+  @Test
   fun testFixedTupleExpansionToPositionalOnly() {
     // *tuple[int, str] expands to __p0: int, __p1: str
     checkMatch("(*args: *tuple[int, str])", "(a: int, b: str)")
@@ -468,6 +524,7 @@ class PyCallableParameterMappingTest : PyTestCase() {
   }
 
   // PY-88727
+  @Test
   fun testFixedTupleWithVariadicInTheMiddleExpansion() {
     // *tuple[int, *tuple[str, ...], float] expands to: __p0: int, *args: str, __p1: float
     checkMatch("(*args: *tuple[int, *tuple[str, ...], float])", "(__a: int, *args: str, __b: float)")
@@ -477,6 +534,7 @@ class PyCallableParameterMappingTest : PyTestCase() {
     checkNotMatch("(*args: *tuple[int, *tuple[str, ...], float])", "(*args: *tuple[int, *tuple[int, ...], float])")
   }
 
+  @Test
   fun testDefaultValueEdgeCases() {
     checkMatch("()", "(a: int = 0, b: str = 'default', c: float = 1.0)")
     checkMatch("(a: int)", "(a: int = 0, b: str = 'default', c: float = 1.0)")
@@ -487,12 +545,14 @@ class PyCallableParameterMappingTest : PyTestCase() {
     checkNotMatch("(a: int = 0, b: str, c: float)", "(a: int, b: str, c: float)")
   }
 
+  @Test
   fun testDunderGetParamsConsideredPosOnly() {
     checkMatch("(__a)", "(b)")
     checkMatch("(__k, __v)", "(a, b)") // Names are not important here
     checkMatch("(__a: int, __b: str)", "(*args: int | str)")
   }
 
+  @Test
   fun testCallableWithTypeVarTupleVsRealFunc() {
     checkMatch("[int, str, *Ts, str]", "(a: int, b: str, c: int, d: int, e: float, x: str, y: str)")
     checkMatch("[int, str, *Ts, str]", "(a: int, b: str, c: int, d: int, e: float, x: str)")
@@ -513,6 +573,7 @@ class PyCallableParameterMappingTest : PyTestCase() {
     checkMatch("[*Ts]", "(a: int, b: str, c: float, /)")
   }
 
+  @Test
   fun testCallableWithTypeVarTupleVsCallableWithTypeVarTuple() {
     checkMatch("[int, str, *Ts, str]", "[int, str, *Ts, str]")
     checkMatch("[int, str, *Ts, str]", "[int, str, *Ts, bool, str]")
@@ -522,6 +583,7 @@ class PyCallableParameterMappingTest : PyTestCase() {
     checkNotMatch("[int, str, *Ts, str]", "[*Ts]")
   }
 
+  @Test
   fun testRealFuncVsTypingCallable() {
     checkMatch("()", "[]")
     checkMatch("(a: int, b: str, /)", "[int, str]")
@@ -533,6 +595,7 @@ class PyCallableParameterMappingTest : PyTestCase() {
     checkNotMatch("(a: int, b: str, c: bool = True, /)", "[int, str, bool]")
   }
 
+  @Test
   fun testTypingCallableVsTypingCallable() {
     checkMatch("[]", "[]")
 
@@ -553,6 +616,7 @@ class PyCallableParameterMappingTest : PyTestCase() {
     checkMatch("[int, str]", "[int | float, str]")
   }
 
+  @Test
   fun testTypingCallableVsRealFunc() {
     checkMatch("[]", "()")
     checkMatch("[]", "(a: int = 0)")
@@ -565,6 +629,7 @@ class PyCallableParameterMappingTest : PyTestCase() {
     checkMatch("[int]", "(a: int = 0, /)")
   }
 
+  @Test
   fun testPositionalOrKeywordVsWildcardSignature() {
     checkMatch("(a)", "(*args, **kwargs)")
     checkMatch("(a, b)", "(a, *args, **kwargs)")
@@ -576,10 +641,12 @@ class PyCallableParameterMappingTest : PyTestCase() {
     checkNotMatch("(a, *args)", "(a=1, /, *args, **kwargs)")
   }
 
+  @Test
   fun testKeywordOnlyVsAnotherOptionalKeywordOnlyAndKwargs() {
     checkMatch("(*, a)", "(*, b=None, **kwargs)")
   }
 
+  @Test
   fun testWildcardSignatures() {
     checkMatch("(*args, **kwargs)", "()")
     checkMatch("()", "(*args, **kwargs)")
@@ -610,6 +677,7 @@ class PyCallableParameterMappingTest : PyTestCase() {
   }
 
   // PY-87556
+  @Test
   fun testKwargsVsPrecedingOptionalPositionalOnlyParameter() {
     checkMatch("(**kwargs)", "(a=1, /, **kwargs)")
     checkNotMatch("(**kwargs)", "(a, /, **kwargs)")
@@ -618,6 +686,7 @@ class PyCallableParameterMappingTest : PyTestCase() {
   }
 
   // PY-87771
+  @Test
   fun testKwargsVsPrecedingPositionalContainer() {
     checkMatch("(**kwargs: str)", "(*args: int, **kwargs: str)") // type of *args should be omitted
     checkMatch("(**kwargs: str)", "(a: bool = True, /, *args: int, **kwargs: str)") // type of *args and a should be omitted
@@ -653,20 +722,24 @@ class PyCallableParameterMappingTest : PyTestCase() {
       $actualSubstitution
     """.trimIndent()
 
-    myFixture.configureByText(PythonFileType.INSTANCE, fileText)
+    py.fixture.configureByText(PythonFileType.INSTANCE, fileText)
 
-    val expectedElementClass = if (expectedIsTypingCallable) PyTargetExpression::class.java else PyFunction::class.java
-    val expected = myFixture.findElementByText("my_callable1", expectedElementClass)
-    assertNotNull(expected)
-    val actualElementClass = if (actualIsTypingCallable) PyTargetExpression::class.java else PyFunction::class.java
-    val actual = myFixture.findElementByText("my_callable2", actualElementClass)
-    assertNotNull(actual)
-    val context = TypeEvalContext.codeAnalysis(myFixture.getProject(), myFixture.getFile())
-    val expectedCallable = context.getType(expected) as? PyCallableType
-    assertNotNull(expectedCallable)
-    val actualCallable = context.getType(actual) as? PyCallableType
-    assertNotNull(actualCallable)
-    val match = PyTypeChecker.match(expectedCallable!!, actualCallable!!, context)
-    assertEquals(shouldMatch, match)
+    timeoutRunBlocking {
+      readAction {
+        val expectedElementClass = if (expectedIsTypingCallable) PyTargetExpression::class.java else PyFunction::class.java
+        val expected = py.fixture.findElementByText("my_callable1", expectedElementClass)
+        assertNotNull(expected)
+        val actualElementClass = if (actualIsTypingCallable) PyTargetExpression::class.java else PyFunction::class.java
+        val actual = py.fixture.findElementByText("my_callable2", actualElementClass)
+        assertNotNull(actual)
+        val context = TypeEvalContext.codeAnalysis(py.fixture.getProject(), py.fixture.getFile())
+        val expectedCallable = context.getType(expected) as? PyCallableType
+        assertNotNull(expectedCallable)
+        val actualCallable = context.getType(actual) as? PyCallableType
+        assertNotNull(actualCallable)
+        val match = PyTypeChecker.match(expectedCallable!!, actualCallable!!, context)
+        assertEquals(shouldMatch, match)
+      }
+    }
   }
 }

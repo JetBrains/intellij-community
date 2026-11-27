@@ -2,11 +2,16 @@
 package com.jetbrains.python;
 
 import com.google.common.collect.ImmutableList;
+import com.intellij.openapi.application.ReadAction;
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.RecursionManager;
-import com.intellij.testFramework.LightProjectDescriptor;
+import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.jetbrains.python.allure.Layers;
 import com.jetbrains.python.allure.Subsystems;
-import com.jetbrains.python.fixtures.PyTestCase;
+import com.jetbrains.python.fixtures.PyTestFixture;
 import com.jetbrains.python.psi.LanguageLevel;
 import com.jetbrains.python.psi.PyExpression;
 import com.jetbrains.python.psi.impl.PyBuiltinCache;
@@ -20,24 +25,34 @@ import com.jetbrains.python.psi.types.PyTypingNewTypeFactoryType;
 import com.jetbrains.python.psi.types.TypeEvalContext;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.Test;
 
 import java.util.Collections;
 import java.util.List;
 
+import static com.jetbrains.python.fixtures.PyTestFixture.assertType;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+
 /**
  * legacy, use a `PyCodeInsightTestCase` suite
  */
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/types")
 @Subsystems.CodeInsight
 @Layers.Functional
-public class Py2TypeTest extends PyTestCase {
+public class Py2TypeTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture, LanguageLevel.PYTHON27);
+  private final TestFixture<PyTestFixture> py = pyTestFixture(moduleFixture);
 
-  @Override
-  protected @Nullable LightProjectDescriptor getProjectDescriptor() {
-    return ourPy2Descriptor;
-  }
-
+  @Test
   public void testParameterFromUsages() {
-    RecursionManager.assertOnRecursionPrevention(myFixture.getTestRootDisposable());
+    RecursionManager.assertOnRecursionPrevention(py.get().getTestRootDisposable());
     final String text = """
       def foo(bar):
           expr = bar
@@ -48,12 +63,13 @@ public class Py2TypeTest extends PyTestCase {
       """;
     final PyExpression expr = parseExpr(text);
     assertNotNull(expr);
-    doTest("UnsafeUnion[Union[Literal[3], str], Unknown]", expr, TypeEvalContext.codeCompletion(expr.getProject(), expr.getContainingFile()));
+    ReadAction.runBlocking(() -> doTest("UnsafeUnion[Union[Literal[3], str], Unknown]", expr, TypeEvalContext.codeCompletion(expr.getProject(), expr.getContainingFile())));
   }
 
   // PY-91387
+  @Test
   public void testMutuallyRecursiveFunctionsWithUnannotatedParameters() {
-    RecursionManager.assertOnRecursionPrevention(myFixture.getTestRootDisposable());
+    RecursionManager.assertOnRecursionPrevention(py.get().getTestRootDisposable());
     final String text = """
       def _comma_texts_first_val(self, kind, source_name):
           _decode_kind(self, kind, source_name)
@@ -77,14 +93,17 @@ public class Py2TypeTest extends PyTestCase {
       """;
     final PyExpression expr = parseExpr(text);
     assertNotNull(expr);
-    doTest("Unknown", expr, TypeEvalContext.codeAnalysis(expr.getProject(), expr.getContainingFile()));
-    doTest("Unknown", expr, TypeEvalContext.userInitiated(expr.getProject(), expr.getContainingFile()));
-    doTest("Unknown", expr, TypeEvalContext.codeCompletion(expr.getProject(), expr.getContainingFile()));
+    ReadAction.runBlocking(() -> {
+      doTest("Unknown", expr, TypeEvalContext.codeAnalysis(expr.getProject(), expr.getContainingFile()));
+      doTest("Unknown", expr, TypeEvalContext.userInitiated(expr.getProject(), expr.getContainingFile()));
+      doTest("Unknown", expr, TypeEvalContext.codeCompletion(expr.getProject(), expr.getContainingFile()));
+    });
   }
 
   // PY-91387
+  @Test
   public void testSelfRecursiveFunctionWithUnannotatedParameter() {
-    RecursionManager.assertOnRecursionPrevention(myFixture.getTestRootDisposable());
+    RecursionManager.assertOnRecursionPrevention(py.get().getTestRootDisposable());
     final String text = """
       def f(x):
           f(x)
@@ -92,9 +111,11 @@ public class Py2TypeTest extends PyTestCase {
       """;
     final PyExpression expr = parseExpr(text);
     assertNotNull(expr);
-    doTest("Unknown", expr, TypeEvalContext.codeAnalysis(expr.getProject(), expr.getContainingFile()));
-    doTest("Unknown", expr, TypeEvalContext.userInitiated(expr.getProject(), expr.getContainingFile()));
-    doTest("Unknown", expr, TypeEvalContext.codeCompletion(expr.getProject(), expr.getContainingFile()));
+    ReadAction.runBlocking(() -> {
+      doTest("Unknown", expr, TypeEvalContext.codeAnalysis(expr.getProject(), expr.getContainingFile()));
+      doTest("Unknown", expr, TypeEvalContext.userInitiated(expr.getProject(), expr.getContainingFile()));
+      doTest("Unknown", expr, TypeEvalContext.codeCompletion(expr.getProject(), expr.getContainingFile()));
+    });
   }
 
   // TODO: enable this test when properties will be calculated with TypeEvalContext
@@ -109,8 +130,9 @@ public class Py2TypeTest extends PyTestCase {
              expr = D().foo""");
   }
 
+  @Test
   public void testTypingNTInheritor() {
-    runWithLanguageLevel(
+    py.get().runWithLanguageLevel(
       LanguageLevel.PYTHON36,
       () -> {
         final PyExpression definition = parseExpr("""
@@ -120,15 +142,17 @@ public class Py2TypeTest extends PyTestCase {
                                                         level: int = 0
                                                     expr = User""");
 
-        for (TypeEvalContext context : getTypeEvalContexts(definition)) {
-          final PyType type = context.getType(definition);
-          assertInstanceOf(type, PyClassType.class);
+        ReadAction.runBlocking(() -> {
+          for (TypeEvalContext context : getTypeEvalContexts(definition)) {
+            final PyType type = context.getType(definition);
+            assertInstanceOf(PyClassType.class, type);
 
-          final List<PyClassLikeType> superClassTypes = ((PyClassType)type).getSuperClassTypes(context);
-          assertEquals(1, superClassTypes.size());
+            final List<PyClassLikeType> superClassTypes = ((PyClassType)type).getSuperClassTypes(context);
+            assertEquals(1, superClassTypes.size());
 
-          assertInstanceOf(superClassTypes.get(0), PyClassType.class);
-        }
+            assertInstanceOf(PyClassType.class, superClassTypes.get(0));
+          }
+        });
 
         final PyExpression instance = parseExpr("""
                                                   from typing import NamedTuple
@@ -137,21 +161,24 @@ public class Py2TypeTest extends PyTestCase {
                                                       level: int = 0
                                                   expr = User("name")""");
 
-        for (TypeEvalContext context : getTypeEvalContexts(instance)) {
-          final PyType type = context.getType(instance);
-          assertInstanceOf(type, PyClassType.class);
+        ReadAction.runBlocking(() -> {
+          for (TypeEvalContext context : getTypeEvalContexts(instance)) {
+            final PyType type = context.getType(instance);
+            assertInstanceOf(PyClassType.class, type);
 
-          final List<PyClassLikeType> superClassTypes = ((PyClassType)type).getSuperClassTypes(context);
-          assertEquals(1, superClassTypes.size());
+            final List<PyClassLikeType> superClassTypes = ((PyClassType)type).getSuperClassTypes(context);
+            assertEquals(1, superClassTypes.size());
 
-          assertInstanceOf(superClassTypes.get(0), PyClassType.class);
-        }
+            assertInstanceOf(PyClassType.class, superClassTypes.get(0));
+          }
+        });
       }
     );
   }
 
+  @Test
   public void testTypingNTTarget() {
-    runWithLanguageLevel(
+    py.get().runWithLanguageLevel(
       LanguageLevel.PYTHON36,
       () -> {
         final PyExpression definition = parseExpr("""
@@ -159,24 +186,29 @@ public class Py2TypeTest extends PyTestCase {
                                                     User = NamedTuple("User", name=str, level=int)
                                                     expr = User""");
 
-        for (TypeEvalContext context : getTypeEvalContexts(definition)) {
-          assertInstanceOf(context.getType(definition), PyNamedTupleType.class);
-        }
+        ReadAction.runBlocking(() -> {
+          for (TypeEvalContext context : getTypeEvalContexts(definition)) {
+            assertInstanceOf(PyNamedTupleType.class, context.getType(definition));
+          }
+        });
 
         final PyExpression instance = parseExpr("""
                                                   from typing import NamedTuple
                                                   User = NamedTuple("User", name=str, level=int)
                                                   expr = User("name")""");
 
-        for (TypeEvalContext context : getTypeEvalContexts(instance)) {
-          assertInstanceOf(context.getType(instance), PyNamedTupleType.class);
-        }
+        ReadAction.runBlocking(() -> {
+          for (TypeEvalContext context : getTypeEvalContexts(instance)) {
+            assertInstanceOf(PyNamedTupleType.class, context.getType(instance));
+          }
+        });
       }
     );
   }
 
+  @Test
   public void testCollectionsNTInheritor() {
-    runWithLanguageLevel(
+    py.get().runWithLanguageLevel(
       LanguageLevel.PYTHON36,
       () -> {
         final PyExpression definition = parseExpr("""
@@ -185,15 +217,17 @@ public class Py2TypeTest extends PyTestCase {
                                                         pass
                                                     expr = User""");
 
-        for (TypeEvalContext context : getTypeEvalContexts(definition)) {
-          final PyType type = context.getType(definition);
-          assertInstanceOf(type, PyClassType.class);
+        ReadAction.runBlocking(() -> {
+          for (TypeEvalContext context : getTypeEvalContexts(definition)) {
+            final PyType type = context.getType(definition);
+            assertInstanceOf(PyClassType.class, type);
 
-          final List<PyClassLikeType> superClassTypes = ((PyClassType)type).getSuperClassTypes(context);
-          assertEquals(1, superClassTypes.size());
+            final List<PyClassLikeType> superClassTypes = ((PyClassType)type).getSuperClassTypes(context);
+            assertEquals(1, superClassTypes.size());
 
-          assertInstanceOf(superClassTypes.get(0), PyNamedTupleType.class);
-        }
+            assertInstanceOf(PyNamedTupleType.class, superClassTypes.get(0));
+          }
+        });
 
         final PyExpression instance = parseExpr("""
                                                   from collections import namedtuple
@@ -201,21 +235,24 @@ public class Py2TypeTest extends PyTestCase {
                                                       pass
                                                   expr = User('MrRobot')""");
 
-        for (TypeEvalContext context : getTypeEvalContexts(instance)) {
-          final PyType type = context.getType(instance);
-          assertInstanceOf(type, PyClassType.class);
+        ReadAction.runBlocking(() -> {
+          for (TypeEvalContext context : getTypeEvalContexts(instance)) {
+            final PyType type = context.getType(instance);
+            assertInstanceOf(PyClassType.class, type);
 
-          final List<PyClassLikeType> superClassTypes = ((PyClassType)type).getSuperClassTypes(context);
-          assertEquals(1, superClassTypes.size());
+            final List<PyClassLikeType> superClassTypes = ((PyClassType)type).getSuperClassTypes(context);
+            assertEquals(1, superClassTypes.size());
 
-          assertInstanceOf(superClassTypes.get(0), PyClassTypeImpl.class);
-        }
+            assertInstanceOf(PyClassTypeImpl.class, superClassTypes.get(0));
+          }
+        });
       }
     );
   }
 
+  @Test
   public void testCollectionsNTTarget() {
-    runWithLanguageLevel(
+    py.get().runWithLanguageLevel(
       LanguageLevel.PYTHON36,
       () -> {
         final PyExpression definition = parseExpr("""
@@ -223,18 +260,22 @@ public class Py2TypeTest extends PyTestCase {
                                                     User = namedtuple("User", "name level")
                                                     expr = User""");
 
-        for (TypeEvalContext context : getTypeEvalContexts(definition)) {
-          assertInstanceOf(context.getType(definition), PyNamedTupleType.class);
-        }
+        ReadAction.runBlocking(() -> {
+          for (TypeEvalContext context : getTypeEvalContexts(definition)) {
+            assertInstanceOf(PyNamedTupleType.class, context.getType(definition));
+          }
+        });
 
         final PyExpression instance = parseExpr("""
                                                   from collections import namedtuple
                                                   User = namedtuple("User", "name level")
                                                   expr = User('MrRobot')""");
 
-        for (TypeEvalContext context : getTypeEvalContexts(instance)) {
-          assertInstanceOf(context.getType(instance), PyNamedTupleType.class);
-        }
+        ReadAction.runBlocking(() -> {
+          for (TypeEvalContext context : getTypeEvalContexts(instance)) {
+            assertInstanceOf(PyNamedTupleType.class, context.getType(instance));
+          }
+        });
       }
     );
   }
@@ -242,7 +283,7 @@ public class Py2TypeTest extends PyTestCase {
   // PY-24960
   // TODO Re-enable once PY-61090 is fixed
   public void _testOperatorReturnsAny() {
-    runWithLanguageLevel(
+    py.get().runWithLanguageLevel(
       LanguageLevel.PYTHON35,
       () -> doTest("Union[bool, Any]",
                    """
@@ -255,8 +296,9 @@ public class Py2TypeTest extends PyTestCase {
   }
 
   // PY-24240
+  @Test
   public void testImplicitSuper() {
-    runWithLanguageLevel(
+    py.get().runWithLanguageLevel(
       LanguageLevel.PYTHON34,
       () -> {
         final PyExpression expression = parseExpr("""
@@ -264,20 +306,23 @@ public class Py2TypeTest extends PyTestCase {
                                                         pass
                                                     expr = A""");
 
-        for (TypeEvalContext context : getTypeEvalContexts(expression)) {
-          final PyType type = context.getType(expression);
-          assertInstanceOf(type, PyClassType.class);
+        ReadAction.runBlocking(() -> {
+          for (TypeEvalContext context : getTypeEvalContexts(expression)) {
+            final PyType type = context.getType(expression);
+            assertInstanceOf(PyClassType.class, type);
 
-          final PyClassType objectType = PyBuiltinCache.getInstance(expression).getObjectType();
-          assertNotNull(objectType);
+            final PyClassType objectType = PyBuiltinCache.getInstance(expression).getObjectType();
+            assertNotNull(objectType);
 
-          assertEquals(Collections.singletonList(objectType.toClass()), ((PyClassType)type).getSuperClassTypes(context));
-        }
+            assertEquals(Collections.singletonList(objectType.toClass()), ((PyClassType)type).getSuperClassTypes(context));
+          }
+        });
       }
     );
   }
 
   // PY-25751
+  @Test
   public void testNotImportedModuleInDunderAll() {
     doMultiFileTest("Union[pkg.aaa, Unknown]",
                     "from pkg import *\n" +
@@ -285,6 +330,7 @@ public class Py2TypeTest extends PyTestCase {
   }
 
   // PY-25751
+  @Test
   public void testNotImportedPackageInDunderAll() {
     doMultiFileTest("Union[pkg.aaa, Unknown]",
                     "from pkg import *\n" +
@@ -292,8 +338,9 @@ public class Py2TypeTest extends PyTestCase {
   }
 
   // PY-21302
+  @Test
   public void testNewTypeReferenceTarget() {
-    runWithLanguageLevel(
+    py.get().runWithLanguageLevel(
       LanguageLevel.PYTHON36,
       () -> {
         final PyExpression definition = parseExpr("""
@@ -301,29 +348,35 @@ public class Py2TypeTest extends PyTestCase {
                                                     UserId = NewType('UserId', int)
                                                     expr = UserId""");
 
-        for (TypeEvalContext context : getTypeEvalContexts(definition)) {
-          assertInstanceOf(context.getType(definition), PyTypingNewTypeFactoryType.class);
-        }
+        ReadAction.runBlocking(() -> {
+          for (TypeEvalContext context : getTypeEvalContexts(definition)) {
+            assertInstanceOf(PyTypingNewTypeFactoryType.class, context.getType(definition));
+          }
+        });
 
         final PyExpression instance = parseExpr("""
                                                   from typing import NewType
                                                   UserId = NewType('UserId', int)
                                                   expr = UserId(12)""");
 
-        for (TypeEvalContext context : getTypeEvalContexts(instance)) {
-          assertInstanceOf(context.getType(instance), PyTypingNewType.class);
-        }
+        ReadAction.runBlocking(() -> {
+          for (TypeEvalContext context : getTypeEvalContexts(instance)) {
+            assertInstanceOf(PyTypingNewType.class, context.getType(instance));
+          }
+        });
       }
     );
   }
 
   // PY-28227
+  @Test
   public void testTypeVarTargetStub() {
     doMultiFileTest("TypeVar",
                     "from a import T\n" +
                     "expr = T");
   }
 
+  @Test
   public void testGeneratorNextType() {
     doTest("Literal[10]", """
       def f():
@@ -333,14 +386,15 @@ public class Py2TypeTest extends PyTestCase {
   }
 
   private static List<TypeEvalContext> getTypeEvalContexts(@NotNull PyExpression element) {
-    return ImmutableList.of(TypeEvalContext.codeAnalysis(element.getProject(), element.getContainingFile()).withTracing(),
-                            TypeEvalContext.userInitiated(element.getProject(), element.getContainingFile()).withTracing());
+    return ReadAction.computeBlocking(
+      () -> ImmutableList.of(TypeEvalContext.codeAnalysis(element.getProject(), element.getContainingFile()).withTracing(),
+                             TypeEvalContext.userInitiated(element.getProject(), element.getContainingFile()).withTracing()));
   }
 
   @Nullable
   private PyExpression parseExpr(@NotNull String text) {
-    myFixture.configureByText(PythonFileType.INSTANCE, text);
-    return myFixture.findElementByText("expr", PyExpression.class);
+    py.get().getFixture().configureByText(PythonFileType.INSTANCE, text);
+    return ReadAction.computeBlocking(() -> py.get().getFixture().findElementByText("expr", PyExpression.class));
   }
 
   private static void doTest(final String expectedType, final PyExpression expr, final TypeEvalContext context) {
@@ -355,14 +409,14 @@ public class Py2TypeTest extends PyTestCase {
     assertNotNull(expr);
     for (TypeEvalContext context : getTypeEvalContexts(expr)) {
       assertType(expectedType, expr, context);
-      assertProjectFilesNotParsed(context);
+      py.get().assertProjectFilesNotParsed(context);
     }
   }
 
   public static final String TEST_DIRECTORY = "/types/";
 
   private void doMultiFileTest(@NotNull final String expectedType, @NotNull final String text) {
-    myFixture.copyDirectoryToProject(TEST_DIRECTORY + getTestName(false), "");
+    py.get().getFixture().copyDirectoryToProject(TEST_DIRECTORY + py.get().getTestName(false), "");
     checkTypes(expectedType, parseExpr(text));
   }
 }

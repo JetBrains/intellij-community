@@ -15,191 +15,244 @@
  */
 package com.jetbrains.python.breadcrumbs;
 
-import com.jetbrains.python.allure.Subsystems;
-import com.jetbrains.python.allure.Layers;
-
+import com.intellij.openapi.application.ReadAction;
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.PlatformTestUtil;
+import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.ui.components.breadcrumbs.Crumb;
-import com.jetbrains.python.fixtures.PyTestCase;
+import com.jetbrains.python.PythonTestUtil;
+import com.jetbrains.python.allure.Layers;
+import com.jetbrains.python.allure.Subsystems;
+import com.jetbrains.python.fixtures.PyTestFixture;
 import com.jetbrains.python.psi.LanguageLevel;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
+
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/breadcrumbs")
 @Subsystems.CodeInsight
 @Layers.Functional
-public class PyBreadcrumbsTest extends PyTestCase {
+public class PyBreadcrumbsTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyTestFixture> py = pyTestFixture(moduleFixture, PythonTestUtil.getTestDataPath() + "/breadcrumbs");
 
-  @Override
-  protected String getTestDataPath() {
-    return super.getTestDataPath() + "/breadcrumbs";
-  }
-
+  @Test
   public void testDictKey() {
     doTest();
   }
 
+  @Test
   public void testLambda() {
     doTest();
   }
 
+  @Test
   public void testLargeLambda() {
     doTest();
   }
 
+  @Test
   public void testTry() {
     doTest();
   }
 
+  @Test
   public void testExcept() {
     doTest();
   }
 
+  @Test
   public void testExceptAll() {
     doTest();
   }
 
+  @Test
   public void testExceptAs() {
     doTest();
   }
 
+  @Test
   public void testFinally() {
     doTest();
   }
 
+  @Test
   public void testTryElse() {
     doTest();
   }
 
+  @Test
   public void testIf() {
     doTest();
   }
 
+  @Test
   public void testElif() {
     doTest();
   }
 
+  @Test
   public void testIfElse() {
     doTest();
   }
 
+  @Test
   public void testFor() {
     doTest();
   }
 
+  @Test
   public void testAsyncFor() {
-    runWithLanguageLevel(LanguageLevel.PYTHON35, this::doTest);
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON35, this::doTest);
   }
 
+  @Test
   public void testForElse() {
     doTest();
   }
 
+  @Test
   public void testWhile() {
     doTest();
   }
 
+  @Test
   public void testWhileElse() {
     doTest();
   }
 
+  @Test
   public void testWith() {
     doTest();
   }
 
+  @Test
   public void testWithAs() {
     doTest();
   }
 
+  @Test
   public void testSeveralWith() {
     doTest();
   }
 
+  @Test
   public void testSeveralWithAs() {
     doTest();
   }
 
+  @Test
   public void testAsyncWith() {
-    runWithLanguageLevel(LanguageLevel.PYTHON35, this::doTest);
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON35, this::doTest);
   }
 
+  @Test
   public void testAsyncWithAs() {
-    runWithLanguageLevel(LanguageLevel.PYTHON35, this::doTest);
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON35, this::doTest);
   }
 
+  @Test
   public void testAsyncSeveralWith() {
-    runWithLanguageLevel(LanguageLevel.PYTHON35, this::doTest);
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON35, this::doTest);
   }
 
+  @Test
   public void testAsyncSeveralWithAs() {
-    runWithLanguageLevel(LanguageLevel.PYTHON35, this::doTest);
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON35, this::doTest);
   }
 
+  @Test
   public void testClass() {
     doTest();
   }
 
+  @Test
   public void testMethod() {
     doTest();
   }
 
+  @Test
   public void testFunction() {
     doTest();
   }
 
+  @Test
   public void testFunctionBodySpaceCaret() {
     doTest();
   }
 
+  @Test
   public void testFunctionBodyCaret() {
     doTest();
   }
 
+  @Test
   public void testFunctionBodySpaceCaretNewLineFunction() {
     doTest();
   }
 
+  @Test
   public void testFunctionNewLineSpaceCaretNewLineFunction() {
     doTest();
   }
 
+  @Test
   public void testFunctionNewLineCaretNewLineFunction() {
     doTest();
   }
 
+  @Test
   public void testFunctionNewLineSpaceCaretSpaceFunction() {
     doTest();
   }
 
+  @Test
   public void testFunctionNewLineCaretSpaceFunction() {
     doTest();
   }
 
+  @Test
   public void testMultiLineDictLiteralCaretAfterFirstKeyValueExpression() {
     doTest();
   }
 
+  @Test
   public void testSingleLineDictLiteralCaretAfterFirstKeyValueExpression() {
     doTest();
   }
 
+  @Test
   public void testSingleLineDictLiteralCaretAfterComma() {
     doTest();
   }
 
+  @Test
   public void testSingleLineDictLiteralCaretAfterSecondKeyValueExpression() {
     doTest();
   }
 
   private void doTest() {
-    final String testName = getTestName(true);
+    CodeInsightTestFixture myFixture = py.get().getFixture();
+    final String testName = py.get().getTestName(true);
 
     myFixture.configureByFile(testName + ".py");
 
-    final String breadcrumbsAndTooltips = getBreadcrumbsAndTooltips(myFixture.getBreadcrumbsAtCaret());
+    final String breadcrumbsAndTooltips = ReadAction.computeBlocking(() -> getBreadcrumbsAndTooltips(myFixture.getBreadcrumbsAtCaret()));
 
-    assertSameLinesWithFile(getTestDataPath() + "/" + testName + "_crumbs.txt", breadcrumbsAndTooltips);
+    PlatformTestUtil.assertSameLinesWithFile(py.get().getTestDataPath() + "/" + testName + "_crumbs.txt", breadcrumbsAndTooltips);
   }
 
   @NotNull

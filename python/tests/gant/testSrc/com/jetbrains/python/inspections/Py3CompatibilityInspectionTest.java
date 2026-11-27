@@ -15,22 +15,39 @@
  */
 package com.jetbrains.python.inspections;
 
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.jetbrains.python.allure.Layers;
 import com.jetbrains.python.allure.Subsystems;
-
-import com.jetbrains.python.fixtures.PyInspectionTestCase;
+import com.jetbrains.python.fixtures.PyInspectionTestFixture;
 import com.jetbrains.python.psi.LanguageLevel;
-import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
+import static com.jetbrains.python.fixtures.PyInspectionTestFixtures.pyInspectionFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
+
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/inspections/PyCompatibilityInspection3K")
 @Subsystems.Inspections
 @Layers.Functional
-public class Py3CompatibilityInspectionTest extends PyInspectionTestCase {
+public class Py3CompatibilityInspectionTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyInspectionTestFixture> inspection =
+    pyInspectionFixture(moduleFixture, PyCompatibilityInspection.class, List.of(), true, "inspections/PyCompatibilityInspection3K/");
 
   // PY-80237
+  @Test
   public void testBreakInFinallyBlock() {
-    runWithLanguageLevel(
+    inspection.get().runWithLanguageLevel(
       LanguageLevel.PYTHON313,
-      () -> doTestByText("""
+      () -> inspection.get().doTestByText("""
         while True:
           try:
             print("a")
@@ -40,10 +57,11 @@ public class Py3CompatibilityInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-80237
+  @Test
   public void testReturnInFinallyBlock() {
-    runWithLanguageLevel(
+    inspection.get().runWithLanguageLevel(
       LanguageLevel.PYTHON313,
-      () -> doTestByText("""
+      () -> inspection.get().doTestByText("""
         def foo():
           try:
             pass
@@ -54,8 +72,9 @@ public class Py3CompatibilityInspectionTest extends PyInspectionTestCase {
 
 
   // PY-80237
+  @Test
   public void testReturnInFunctionDefinitionInFinallyBlock() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                  try:
                    pass
                  finally:
@@ -65,8 +84,9 @@ public class Py3CompatibilityInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-80237
+  @Test
   public void testBreakInLoopInFinallyBlock() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                  try:
                    pass
                  finally:
@@ -76,26 +96,30 @@ public class Py3CompatibilityInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-90738
+  @Test
   public void testCPythonTestSuiteModule() {
-    doTestByText("import test");
+    inspection.get().doTestByText("import test");
   }
 
   // PY-18965
+  @Test
   public void testExec() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-44974
+  @Test
   public void testBitwiseOrUnionOnReturnType() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    def foo() -> <warning descr="Python versions 2.7, 3.7, 3.8, 3.9 do not allow writing union types as X | Y">int | str</warning>:
                        return 42
                    """);
   }
 
   // PY-44974
+  @Test
   public void testBitwiseOrUnionOnReturnTypeFromFeatureAnnotations() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from __future__ import annotations
                    def foo() -> int | str:
                        return 42
@@ -103,8 +127,9 @@ public class Py3CompatibilityInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-44974
+  @Test
   public void testBitwiseOrUnionOnIsInstance() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    class A:
                        pass
 
@@ -113,13 +138,15 @@ public class Py3CompatibilityInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-44974
+  @Test
   public void testBitwiseOrUnionInPrint() {
-    doTestByText("print(<warning descr=\"Python versions 2.7, 3.7, 3.8, 3.9 do not allow writing union types as X | Y\">int | str | dict</warning>)");
+    inspection.get().doTestByText("print(<warning descr=\"Python versions 2.7, 3.7, 3.8, 3.9 do not allow writing union types as X | Y\">int | str | dict</warning>)");
   }
 
   // PY-44974
+  @Test
   public void testBitwiseOrUnionInOverloadedOperator() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    class A:
                      def __or__(self, other) -> int: return 5
                     \s
@@ -127,31 +154,23 @@ public class Py3CompatibilityInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-44974
+  @Test
   public void testBitwiseOrUnionInParenthesizedUnionOfUnions() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    def foo() -> <warning descr="Python versions 2.7, 3.7, 3.8, 3.9 do not allow writing union types as X | Y">int | ((list | dict) | (float | str))</warning>:
                        pass
                    """);
   }
 
   // PY-48012
+  @Test
   public void testMatchStatement() {
-    doTest();
+    inspection.get().doTest();
   }
 
   // PY-81022
+  @Test
   public void testCollectionsAbc() {
-    doTestByText("import <warning descr=\"Python version 2.7 does not have module collections.abc\">collections.abc</warning>");
-  }
-
-  @NotNull
-  @Override
-  protected Class<? extends PyInspection> getInspectionClass() {
-    return PyCompatibilityInspection.class;
-  }
-
-  @Override
-  protected String getTestCaseDirectory() {
-    return "inspections/PyCompatibilityInspection3K/";
+    inspection.get().doTestByText("import <warning descr=\"Python version 2.7 does not have module collections.abc\">collections.abc</warning>");
   }
 }

@@ -15,40 +15,48 @@
  */
 package com.jetbrains.python.codeInsight;
 
-import com.intellij.codeInsight.daemon.impl.LineMarkersPass;
-import com.jetbrains.python.allure.Layers;
-import com.jetbrains.python.allure.Subsystems;
-
 import com.intellij.codeInsight.daemon.DaemonCodeAnalyzerSettings;
 import com.intellij.codeInsight.daemon.GutterIconNavigationHandler;
 import com.intellij.codeInsight.daemon.LineMarkerInfo;
+import com.intellij.codeInsight.daemon.impl.LineMarkersPass;
 import com.intellij.idea.TestFor;
 import com.intellij.lang.ASTNode;
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.fileEditor.FileDocumentManager;
 import com.intellij.openapi.fileEditor.FileEditorManager;
 import com.intellij.openapi.extensions.ExtensionPointName;
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiNamedElement;
 import com.intellij.psi.SyntaxTraverser;
 import com.intellij.psi.tree.TokenSet;
 import com.intellij.psi.util.PsiTreeUtil;
+import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.ExtensionTestUtil;
 import com.intellij.testFramework.NavigationTestUtil;
+import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.Consumer;
 import com.intellij.util.QueryExecutor;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.jetbrains.python.PyTokenTypes;
-import com.jetbrains.python.fixtures.PyTestCase;
+import com.jetbrains.python.PythonTestUtil;
+import com.jetbrains.python.allure.Layers;
+import com.jetbrains.python.allure.Subsystems;
+import com.jetbrains.python.fixtures.PyTestFixture;
 import com.jetbrains.python.psi.PyClass;
 import com.jetbrains.python.psi.PyFile;
 import com.jetbrains.python.psi.PyFunction;
 import com.jetbrains.python.psi.search.PyClassInheritorsSearch;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.junit.Assert;
+import org.junit.jupiter.api.Test;
 
 import javax.swing.JLabel;
 import java.awt.event.MouseEvent;
@@ -56,13 +64,27 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import static com.jetbrains.python.fixtures.PyTestFixture.fixme;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * @author Ilya.Kazakevich
  */
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/lineMarkers")
 @Subsystems.CodeInsight
 @Layers.Functional
-public final class PyLineMarkerProviderTest extends PyTestCase {
+public final class PyLineMarkerProviderTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyTestFixture> py = pyTestFixture(moduleFixture, PythonTestUtil.getTestDataPath() + "/lineMarkers/");
+
   private static final int SUBCLASS_COUNT = 20;
   private static final ExtensionPointName<QueryExecutor<PyClass, PyClassInheritorsSearch.SearchParameters>> INHERITORS_SEARCH_EP =
     ExtensionPointName.create("Pythonid.pyClassInheritorsSearch");
@@ -70,31 +92,36 @@ public final class PyLineMarkerProviderTest extends PyTestCase {
   /**
    * Checks method has "up" arrow when overrides, and this arrow works
    */
+  @Test
   public void testOverriding() {
-    myFixture.copyDirectoryToProject(getTestName(true), "");
+    CodeInsightTestFixture myFixture = py.get().getFixture();
+    myFixture.copyDirectoryToProject(py.get().getTestName(true), "");
     myFixture.configureByFile("spam.py");
 
-    final ASTNode functionNode = myFixture.getElementAtCaret().getNode();
+    final ASTNode functionNode = ReadAction.computeBlocking(() -> myFixture.getElementAtCaret().getNode());
     // We need IDENTIFIER node
     final ASTNode[] functionChildren = functionNode.getChildren(TokenSet.create(PyTokenTypes.IDENTIFIER));
     assert functionChildren.length == 1 : "Wrong number of identifiers: " + functionChildren.length;
     final PsiElement element = functionChildren[0].getPsi();
-    LineMarkerInfo<?> lineMarkerInfo = new PyLineMarkerProvider().getLineMarkerInfo(element);
-    Assert.assertNotNull("No gutter displayed", lineMarkerInfo);
+    LineMarkerInfo<?> lineMarkerInfo = ReadAction.computeBlocking(() -> new PyLineMarkerProvider().getLineMarkerInfo(element));
+    assertNotNull(lineMarkerInfo, "No gutter displayed");
     GutterIconNavigationHandler<PsiElement> handler = (GutterIconNavigationHandler<PsiElement>)lineMarkerInfo.getNavigationHandler();
-    Assert.assertNotNull("Gutter has no navigation handle", handler);
-    handler.navigate(new MouseEvent(new JLabel(), 0, 0, 0, 0, 0, 0, false), element);
-    NavigationTestUtil.awaitPendingNavigation(myFixture.getProject());
-    final Editor editor = FileEditorManager.getInstance(myFixture.getProject()).getSelectedTextEditor();
-    Assert.assertNotNull("No editor is open", editor);
+    assertNotNull(handler, "Gutter has no navigation handle");
+    final Editor editor = EdtTestUtil.runInEdtAndGet(() -> {
+      handler.navigate(new MouseEvent(new JLabel(), 0, 0, 0, 0, 0, 0, false), element);
+      NavigationTestUtil.awaitPendingNavigation(myFixture.getProject());
+      return FileEditorManager.getInstance(myFixture.getProject()).getSelectedTextEditor();
+    });
+    assertNotNull(editor, "No editor is open");
     final VirtualFile file = FileDocumentManager.getInstance().getFile(editor.getDocument());
-    Assert.assertNotNull("The editor has no file", file);
-    Assert.assertEquals("The gutter icon did not navigate to the super method", "eggs.py", file.getName());
-    Assert.assertEquals("The caret did not land on Eggs.ham",
-                        editor.getDocument().getText().indexOf("ham(self)"), editor.getCaretModel().getOffset());
+    assertNotNull(file, "The editor has no file");
+    assertEquals("eggs.py", file.getName(), "The gutter icon did not navigate to the super method");
+    assertEquals(editor.getDocument().getText().indexOf("ham(self)"), EdtTestUtil.runInEdtAndGet(() -> editor.getCaretModel().getOffset()),
+                 "The caret did not land on Eggs.ham");
   }
 
   // PY-4311
+  @Test
   public void testSeparatorsNotDisplayedForNestedFunctions() {
     doSingleFileLineMarkersTest(lineMarkers -> {
       assertHasNoSeparator(findElementByName("top_level1", PyFunction.class), lineMarkers);
@@ -115,6 +142,7 @@ public final class PyLineMarkerProviderTest extends PyTestCase {
   }
 
   // PY-4311
+  @Test
   public void testSeparatorsNotDisplayedForNestedClasses() {
     doSingleFileLineMarkersTest(lineMarkers -> {
       assertHasNoSeparator(findElementByName("TopLevel1", PyClass.class), lineMarkers);
@@ -131,6 +159,7 @@ public final class PyLineMarkerProviderTest extends PyTestCase {
     });
   }
 
+  @Test
   public void testLineMarkersOnDecoratedDeclarations() {
     doSingleFileLineMarkersTest(lineMarkers -> {
       assertHasNoSeparator(findElementByName("decorator", PyFunction.class), lineMarkers);
@@ -140,14 +169,16 @@ public final class PyLineMarkerProviderTest extends PyTestCase {
   }
 
   @TestFor(issues = "PY-92743", classes = PyLineMarkerProvider.class)
+  @Test
   public void testOverridingMethodsSearchStopsAtFirstOverridingSubclass() {
     assertEquals(1, countSubclassesVisitedByOverridingMethodsSearch(false));
   }
 
   @TestFor(issues = "PY-92743", classes = PyLineMarkerProvider.class)
+  @Test
   public void testOverridingMethodsSearchStopsAtFirstOverridingSubclassWithAnotherClassInBatch() {
     fixme("PY-92743 the search continues while another class in the batch has unmatched methods",
-          AssertionError.class, "expected:<1> but was:<" + SUBCLASS_COUNT + ">",
+          AssertionError.class, "expected: <1> but was: <" + SUBCLASS_COUNT + ">",
           () -> assertEquals(1, countSubclassesVisitedByOverridingMethodsSearch(true)));
   }
 
@@ -173,12 +204,14 @@ public final class PyLineMarkerProviderTest extends PyTestCase {
     for (int i = 2; i <= SUBCLASS_COUNT; i++) {
       text.append("class A").append(i).append("(A): ...\n");
     }
-    final PyFile file = (PyFile)myFixture.configureByText("a.py", text.toString());
-    final PyClass a = file.findTopLevelClass("A");
+    final PyFile file = (PyFile)py.get().getFixture().configureByText("a.py", text.toString());
+    final PyClass a = ReadAction.computeBlocking(() -> file.findTopLevelClass("A"));
     final List<PyClass> subclasses = new ArrayList<>();
-    for (int i = 1; i <= SUBCLASS_COUNT; i++) {
-      subclasses.add(file.findTopLevelClass("A" + i));
-    }
+    ReadAction.runBlocking(() -> {
+      for (int i = 1; i <= SUBCLASS_COUNT; i++) {
+        subclasses.add(file.findTopLevelClass("A" + i));
+      }
+    });
     final AtomicInteger visited = new AtomicInteger();
     final QueryExecutor<PyClass, PyClassInheritorsSearch.SearchParameters> executor = (parameters, consumer) -> {
       if (parameters.getSuperClass() != a) return true;
@@ -188,21 +221,24 @@ public final class PyLineMarkerProviderTest extends PyTestCase {
       }
       return true;
     };
-    ExtensionTestUtil.maskExtensions(INHERITORS_SEARCH_EP, List.of(executor), myFixture.getTestRootDisposable());
+    ExtensionTestUtil.maskExtensions(INHERITORS_SEARCH_EP, List.of(executor), py.get().getTestRootDisposable());
 
     final List<PsiElement> methods = new ArrayList<>();
-    methods.add(a.findMethodByName("m", false, null));
+    ReadAction.runBlocking(() -> methods.add(a.findMethodByName("m", false, null)));
     if (withSecondClass) {
-      methods.add(file.findTopLevelClass("B").findMethodByName("n", false, null));
+      ReadAction.runBlocking(() -> methods.add(file.findTopLevelClass("B").findMethodByName("n", false, null)));
     }
     final List<LineMarkerInfo<?>> markers = new ArrayList<>();
-    new PyLineMarkerProvider().collectSlowLineMarkers(methods, markers);
-    assertEquals("The overriding marker of A.m", 1, markers.size());
+    ReadAction.runBlocking(() -> {
+      new PyLineMarkerProvider().collectSlowLineMarkers(methods, markers);
+    });
+    assertEquals(1, markers.size(), "The overriding marker of A.m");
     return visited.get();
   }
 
   private void doSingleFileLineMarkersTest(@SuppressWarnings("BoundedWildcard") Consumer<List<? extends LineMarkerInfo<?>>> consumer) {
-    myFixture.configureByFile(getTestName(false) + ".py");
+    CodeInsightTestFixture myFixture = py.get().getFixture();
+    myFixture.configureByFile(py.get().getTestName(false) + ".py");
     final DaemonCodeAnalyzerSettings analyzer = DaemonCodeAnalyzerSettings.getInstance();
     analyzer.SHOW_METHOD_SEPARATORS = true;
     try {
@@ -216,32 +252,26 @@ public final class PyLineMarkerProviderTest extends PyTestCase {
     }
   }
 
-
   @Nullable
   private <T extends PsiNamedElement> T findElementByName(@NotNull String name, @NotNull Class<? extends T> cls) {
-    return SyntaxTraverser
-      .psiTraverser(myFixture.getFile())
+    return ReadAction.computeBlocking(() -> SyntaxTraverser
+      .psiTraverser(py.get().getFixture().getFile())
       .filter(cls)
       .filter(e -> name.equals(e.getName()))
-      .first();
+      .first());
   }
 
   private static void assertHasNoSeparator(@NotNull PsiElement element, @NotNull List<? extends LineMarkerInfo<?>> lineMarkers) {
-    assertFalse("Element " + element + " shouldn't have a method separator", hasSeparator(element, lineMarkers));
+    ReadAction.runBlocking(() -> assertFalse(hasSeparator(element, lineMarkers), "Element " + element + " shouldn't have a method separator"));
   }
 
   private static void assertHasSeparator(@NotNull PsiElement element, @NotNull List<? extends LineMarkerInfo<?>> lineMarkers) {
-    assertTrue("Element " + element + " should have a method separator", hasSeparator(element, lineMarkers));
+    ReadAction.runBlocking(() -> assertTrue(hasSeparator(element, lineMarkers), "Element " + element + " should have a method separator"));
   }
 
   private static boolean hasSeparator(@NotNull PsiElement element, @NotNull List<? extends LineMarkerInfo<?>> lineMarkers) {
     final PsiElement separatorAnchor = PsiTreeUtil.getDeepestFirst(element);
-    final LineMarkerInfo<?> marker = ContainerUtil.find(lineMarkers, maker -> maker.getElement() == separatorAnchor);
+    final LineMarkerInfo<?> marker = ReadAction.computeBlocking(() -> ContainerUtil.find(lineMarkers, maker -> maker.getElement() == separatorAnchor));
     return marker != null && marker.separatorPlacement != null;
-  }
-
-  @Override
-  protected String getTestDataPath() {
-    return super.getTestDataPath() + "/lineMarkers/";
   }
 }

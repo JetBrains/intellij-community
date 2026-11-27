@@ -1,30 +1,45 @@
 // Copyright 2000-2019 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.jetbrains.python.inspections;
 
+import com.intellij.idea.TestFor;
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
+import com.intellij.psi.PsiFile;
+import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.jetbrains.python.allure.Layers;
 import com.jetbrains.python.allure.Subsystems;
-
-import com.intellij.idea.TestFor;
-import com.intellij.psi.PsiFile;
-import com.jetbrains.python.fixtures.PyInspectionTestCase;
+import com.jetbrains.python.fixtures.PyInspectionTestFixture;
 import com.jetbrains.python.psi.LanguageLevel;
 import com.jetbrains.python.pyi.PyiFileType;
-import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Test;
 
+import static com.jetbrains.python.fixtures.PyInspectionTestFixtures.pyInspectionFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
+
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/inspections/PyFinalInspection")
 @Subsystems.Inspections
 @Layers.Functional
-public class PyFinalInspectionTest extends PyInspectionTestCase {
+public class PyFinalInspectionTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private final TestFixture<PyInspectionTestFixture> inspection = pyInspectionFixture(moduleFixture, PyFinalInspection.class);
 
   // PY-79743
+  @Test
   public void testImportedVariableFinalReassignment() {
-    doMultiFileTest();
+    inspection.get().doMultiFileTest();
   }
 
   // PY-34945
+  @Test
   public void testSubclassingFinalClass() {
-    doMultiFileTest();
+    inspection.get().doMultiFileTest();
 
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing_extensions import final
                    @final
                    class A:
@@ -32,7 +47,7 @@ public class PyFinalInspectionTest extends PyInspectionTestCase {
                    class <warning descr="'A' is marked as '@final' and should not be subclassed">B</warning>(A):
                        pass""");
 
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing_extensions import final
                    @final
                    class A:
@@ -45,10 +60,11 @@ public class PyFinalInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-34945
+  @Test
   public void testFinalClassAsMetaclass() {
-    runWithLanguageLevel(
+    inspection.get().runWithLanguageLevel(
       LanguageLevel.PYTHON30,
-      () -> doTestByText("""
+      () -> inspection.get().doTestByText("""
                            from typing_extensions import final
 
                            @final
@@ -61,10 +77,11 @@ public class PyFinalInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-34945
+  @Test
   public void testOverridingFinalMethod() {
-    doMultiFileTest();
+    inspection.get().doMultiFileTest();
 
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing_extensions import final
                    class C:
                        @final
@@ -76,8 +93,9 @@ public class PyFinalInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-34945
+  @Test
   public void testOverridingFinalMethodWithoutQualifiedName() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing_extensions import final
                    def output():
                        class Output:
@@ -92,12 +110,13 @@ public class PyFinalInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-34945
+  @Test
   public void testOverridingOverloadedFinalMethod() {
-    doMultiFileTest();
+    inspection.get().doMultiFileTest();
 
-    runWithLanguageLevel(
+    inspection.get().runWithLanguageLevel(
       LanguageLevel.PYTHON35,
-      () -> doTestByText("""
+      () -> inspection.get().doTestByText("""
                            from typing_extensions import final
                            from typing import overload
 
@@ -118,8 +137,9 @@ public class PyFinalInspectionTest extends PyInspectionTestCase {
     );
   }
 
+  @Test
   public void testOverridingOverloadedFinalMethod2() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing import final, overload
       
                    class Base:
@@ -144,8 +164,9 @@ public class PyFinalInspectionTest extends PyInspectionTestCase {
                            pass""");
   }
 
+  @Test
   public void testOverridingOverloadedFinalMethodNoImplementation() {
-    final PsiFile currentFile = myFixture.configureByText(PyiFileType.INSTANCE, """
+    final PsiFile currentFile = inspection.get().getFixture().configureByText(PyiFileType.INSTANCE, """
       from typing import final, overload
       
       class Base:
@@ -163,13 +184,14 @@ public class PyFinalInspectionTest extends PyInspectionTestCase {
           @overload
           def foo(self, x: str) -> str: ..."""
     );
-    configureInspection();
-    assertSdkRootsNotParsed(currentFile);
+    inspection.get().configureInspection();
+    inspection.get().assertSdkRootsNotParsed(currentFile);
   }
 
   // PY-34945
+  @Test
   public void testFinalNonMethodFunction() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing_extensions import final
                    @final
                    def <warning descr="Non-method function cannot be marked as '@final'">foo</warning>():
@@ -177,10 +199,11 @@ public class PyFinalInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-34945
+  @Test
   public void testOmittedAssignedValueOnModuleLevel() {
-    runWithLanguageLevel(
+    inspection.get().runWithLanguageLevel(
       LanguageLevel.PYTHON36,
-      () -> doTestByText("""
+      () -> inspection.get().doTestByText("""
                            from typing_extensions import Final
 
                            <warning descr="'Final' name should be initialized with a value">a</warning>: Final[int]
@@ -193,10 +216,11 @@ public class PyFinalInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-34945
+  @Test
   public void testOmittedAssignedValueOnClassLevel() {
-    runWithLanguageLevel(
+    inspection.get().runWithLanguageLevel(
       LanguageLevel.PYTHON36,
-      () -> doTestByText("""
+      () -> inspection.get().doTestByText("""
                            from typing_extensions import Final
 
                            class A:
@@ -211,10 +235,11 @@ public class PyFinalInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-34945
+  @Test
   public void testOmittedAssignedValueOnFunctionLevel() {
-    runWithLanguageLevel(
+    inspection.get().runWithLanguageLevel(
       LanguageLevel.PYTHON36,
-      () -> doTestByText("""
+      () -> inspection.get().doTestByText("""
                            from typing_extensions import Final
 
                            def foo(self):
@@ -226,24 +251,27 @@ public class PyFinalInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-34945
+  @Test
   public void testOmittedAssignedValueInStubOnModuleLevel() {
-    final PsiFile currentFile = myFixture.configureByFile(getTestFilePath() + "i");
-    configureInspection();
-    assertSdkRootsNotParsed(currentFile);
+    final PsiFile currentFile = inspection.get().getFixture().configureByFile(inspection.get().getTestFilePath() + "i");
+    inspection.get().configureInspection();
+    inspection.get().assertSdkRootsNotParsed(currentFile);
   }
 
   // PY-34945
+  @Test
   public void testOmittedAssignedValueInStubOnClassLevel() {
-    final PsiFile currentFile = myFixture.configureByFile(getTestFilePath() + "i");
-    configureInspection();
-    assertSdkRootsNotParsed(currentFile);
+    final PsiFile currentFile = inspection.get().getFixture().configureByFile(inspection.get().getTestFilePath() + "i");
+    inspection.get().configureInspection();
+    inspection.get().assertSdkRootsNotParsed(currentFile);
   }
 
   // PY-34945
+  @Test
   public void testFinalParameter() {
-    runWithLanguageLevel(
+    inspection.get().runWithLanguageLevel(
       LanguageLevel.PYTHON35,
-      () -> doTestByText("""
+      () -> inspection.get().doTestByText("""
                            from typing_extensions import Final
 
                            def foo(a: <warning descr="'Final' cannot be used in function parameter annotations">Final</warning>) -> None:
@@ -260,8 +288,9 @@ public class PyFinalInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-34945
+  @Test
   public void testOuterMostFinal() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing_extensions import Final, TypeAlias
 
                    a1: Final[int] = 10
@@ -283,10 +312,11 @@ public class PyFinalInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-34945
+  @Test
   public void testRedeclarationOnModuleLevel() {
-    runWithLanguageLevel(
+    inspection.get().runWithLanguageLevel(
       LanguageLevel.PYTHON36,
-      () -> doTestByText("""
+      () -> inspection.get().doTestByText("""
                            from typing_extensions import Final
 
                            a: Final[int] = 10
@@ -304,10 +334,11 @@ public class PyFinalInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-34945
+  @Test
   public void testRedeclarationOnClassLevel() {
-    runWithLanguageLevel(
+    inspection.get().runWithLanguageLevel(
       LanguageLevel.PYTHON36,
-      () -> doTestByText("""
+      () -> inspection.get().doTestByText("""
                            from typing_extensions import Final
 
                            class A:
@@ -326,10 +357,11 @@ public class PyFinalInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-34945
+  @Test
   public void testRedeclarationOnFunctionLevel() {
-    runWithLanguageLevel(
+    inspection.get().runWithLanguageLevel(
       LanguageLevel.PYTHON36,
-      () -> doTestByText("""
+      () -> inspection.get().doTestByText("""
                            from typing_extensions import Final
 
                            def foo():
@@ -348,10 +380,11 @@ public class PyFinalInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-34945
+  @Test
   public void testFinalInstanceAttributes() {
-    runWithLanguageLevel(
+    inspection.get().runWithLanguageLevel(
       LanguageLevel.PYTHON36,
-      () -> doTestByText("""
+      () -> inspection.get().doTestByText("""
                            from typing_extensions import Final
 
                            class A:
@@ -365,10 +398,11 @@ public class PyFinalInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-34945
+  @Test
   public void testSameNameClassAndInstanceLevelFinals() {
-    runWithLanguageLevel(
+    inspection.get().runWithLanguageLevel(
       LanguageLevel.PYTHON36,
-      () -> doTestByText(
+      () -> inspection.get().doTestByText(
         """
           from typing_extensions import Final
 
@@ -385,10 +419,11 @@ public class PyFinalInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-34945
+  @Test
   public void testModuleFinalReassignment() {
-    runWithLanguageLevel(
+    inspection.get().runWithLanguageLevel(
       LanguageLevel.PYTHON36,
-      () -> doTestByText("""
+      () -> inspection.get().doTestByText("""
                            from typing_extensions import Final
 
                            a: Final[int] = 1
@@ -403,15 +438,17 @@ public class PyFinalInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-34945
+  @Test
   public void testImportedModuleFinalReassignment() {
-    runWithLanguageLevel(LanguageLevel.PYTHON36, this::doMultiFileTest);
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON36, () -> inspection.get().doMultiFileTest());
   }
 
   // PY-34945
+  @Test
   public void testClassFinalReassignment() {
-    runWithLanguageLevel(
+    inspection.get().runWithLanguageLevel(
       LanguageLevel.PYTHON36,
-      () -> doTestByText("""
+      () -> inspection.get().doTestByText("""
                            from typing_extensions import Final
 
                            class A:
@@ -450,15 +487,17 @@ public class PyFinalInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-34945
+  @Test
   public void testImportedClassFinalReassignment() {
-    runWithLanguageLevel(LanguageLevel.PYTHON36, this::doMultiFileTest);
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON36, () -> inspection.get().doMultiFileTest());
   }
 
   // PY-34945
+  @Test
   public void testInstanceFinalReassignment() {
-    runWithLanguageLevel(
+    inspection.get().runWithLanguageLevel(
       LanguageLevel.PYTHON36,
-      () -> doTestByText("""
+      () -> inspection.get().doTestByText("""
                            from typing_extensions import Final
 
                            class A:
@@ -503,15 +542,17 @@ public class PyFinalInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-34945
+  @Test
   public void testImportedInstanceFinalReassignment() {
-    runWithLanguageLevel(LanguageLevel.PYTHON36, this::doMultiFileTest);
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON36, () -> inspection.get().doMultiFileTest());
   }
 
   // PY-34945
+  @Test
   public void testFunctionLevelFinalReassignment() {
-    runWithLanguageLevel(
+    inspection.get().runWithLanguageLevel(
       LanguageLevel.PYTHON36,
-      () -> doTestByText("""
+      () -> inspection.get().doTestByText("""
                            from typing_extensions import Final
 
                            def foo():
@@ -525,10 +566,11 @@ public class PyFinalInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-34945
+  @Test
   public void testNonLocalReassignment() {
-    runWithLanguageLevel(
+    inspection.get().runWithLanguageLevel(
       LanguageLevel.PYTHON36,
-      () -> doTestByText("""
+      () -> inspection.get().doTestByText("""
                            from typing import List
                            from typing_extensions import Final
 
@@ -544,10 +586,11 @@ public class PyFinalInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-34945
+  @Test
   public void testGlobalReassignment() {
-    runWithLanguageLevel(
+    inspection.get().runWithLanguageLevel(
       LanguageLevel.PYTHON36,
-      () -> doTestByText("""
+      () -> inspection.get().doTestByText("""
                            from typing import List
                            from typing_extensions import Final
 
@@ -561,10 +604,11 @@ public class PyFinalInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-34945
+  @Test
   public void testMutableReassignment() {
-    runWithLanguageLevel(
+    inspection.get().runWithLanguageLevel(
       LanguageLevel.PYTHON36,
-      () -> doTestByText("""
+      () -> inspection.get().doTestByText("""
                            from typing import List
                            from typing_extensions import Final
 
@@ -575,10 +619,11 @@ public class PyFinalInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-34945
+  @Test
   public void testClassFinalOverriding() {
-    runWithLanguageLevel(
+    inspection.get().runWithLanguageLevel(
       LanguageLevel.PYTHON36,
-      () -> doTestByText("""
+      () -> inspection.get().doTestByText("""
                            from typing_extensions import Final
 
                            class A:
@@ -591,15 +636,17 @@ public class PyFinalInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-34945
+  @Test
   public void testImportedClassFinalOverriding() {
-    runWithLanguageLevel(LanguageLevel.PYTHON36, this::doMultiFileTest);
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON36, () -> inspection.get().doMultiFileTest());
   }
 
   @TestFor(issues = "PY-88933")
+  @Test
   public void testCanNotOverrideClassVarWithFinal() {
-    runWithLanguageLevel(
+    inspection.get().runWithLanguageLevel(
       LanguageLevel.getLatest(),
-      () -> doTestByText("""
+      () -> inspection.get().doTestByText("""
                            from typing import ClassVar, Final
 
                            class A:
@@ -612,10 +659,11 @@ public class PyFinalInspectionTest extends PyInspectionTestCase {
   }
 
   @TestFor(issues = "PY-88933")
+  @Test
   public void testCanNotOverrideNonFinalAttributeWithFinal() {
-    runWithLanguageLevel(
+    inspection.get().runWithLanguageLevel(
       LanguageLevel.getLatest(),
-      () -> doTestByText("""
+      () -> inspection.get().doTestByText("""
                            from typing import Final
 
                            class A:
@@ -628,10 +676,11 @@ public class PyFinalInspectionTest extends PyInspectionTestCase {
   }
 
   @TestFor(issues = "PY-88933")
+  @Test
   public void testCanOverrideNonFinalUntypedAttributeWithFinal() {
-    runWithLanguageLevel(
+    inspection.get().runWithLanguageLevel(
       LanguageLevel.getLatest(),
-      () -> doTestByText("""
+      () -> inspection.get().doTestByText("""
                            from typing import Final
 
                            class A:
@@ -644,10 +693,11 @@ public class PyFinalInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-34945
+  @Test
   public void testInstanceFinalOverriding() {
-    runWithLanguageLevel(
+    inspection.get().runWithLanguageLevel(
       LanguageLevel.PYTHON36,
-      () -> doTestByText("""
+      () -> inspection.get().doTestByText("""
                            from typing_extensions import Final
 
                            class A:
@@ -671,15 +721,17 @@ public class PyFinalInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-34945
+  @Test
   public void testImportedInstanceFinalOverriding() {
-    runWithLanguageLevel(LanguageLevel.PYTHON36, this::doMultiFileTest);
+    inspection.get().runWithLanguageLevel(LanguageLevel.PYTHON36, () -> inspection.get().doMultiFileTest());
   }
 
   // PY-34945
+  @Test
   public void testFinalInsideLoop() {
-    runWithLanguageLevel(
+    inspection.get().runWithLanguageLevel(
       LanguageLevel.PYTHON36,
-      () -> doTestByText("""
+      () -> inspection.get().doTestByText("""
                            from typing_extensions import Final
 
                            for i in undefined:
@@ -698,10 +750,11 @@ public class PyFinalInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-34945
+  @Test
   public void testFinalReturnValue() {
-    runWithLanguageLevel(
+    inspection.get().runWithLanguageLevel(
       LanguageLevel.PYTHON35,
-      () -> doTestByText("""
+      () -> inspection.get().doTestByText("""
                            from typing_extensions import Final
 
                            def foo1() <warning descr="'Final' cannot be used in a function return type annotation">-> Final[int]</warning>:
@@ -714,8 +767,9 @@ public class PyFinalInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-34945
+  @Test
   public void testMixingFinalAndAbstractDecorators() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing_extensions import final
                    from abc import ABC, abstractmethod
 
@@ -738,8 +792,9 @@ public class PyFinalInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-34945
+  @Test
   public void testMixingFinalMethodAndClass() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing_extensions import final
 
                    @final
@@ -750,13 +805,15 @@ public class PyFinalInspectionTest extends PyInspectionTestCase {
   }
 
   // PY-85519
+  @Test
   public void testImportAsFinal() {
-    doMultiFileTest();
+    inspection.get().doMultiFileTest();
   }
 
   @TestFor(classes = PyFinalInspection.class)
+  @Test
   public void testFinalMethodOfSecondBaseOverridden() {
-    doTestByText("""
+    inspection.get().doTestByText("""
                    from typing import final
 
                    class BaseA:
@@ -769,11 +826,5 @@ public class PyFinalInspectionTest extends PyInspectionTestCase {
                    class Child(BaseA, BaseB):
                        def meth(self) -> int: ...  # FIXME: 'BaseB.meth' is marked as '@final' and should not be overridden
                    """);
-  }
-
-  @NotNull
-  @Override
-  protected Class<? extends PyInspection> getInspectionClass() {
-    return PyFinalInspection.class;
   }
 }

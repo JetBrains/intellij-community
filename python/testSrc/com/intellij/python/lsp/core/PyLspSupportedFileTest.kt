@@ -3,17 +3,23 @@ package com.intellij.python.lsp.core
 
 import com.intellij.lang.Language
 import com.intellij.testFramework.LightVirtualFile
+import com.intellij.testFramework.junit5.TestApplication
 import com.jetbrains.python.PythonFileType
 import com.jetbrains.python.PythonLanguage
-import com.jetbrains.python.fixtures.PyTestCase
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
-class PyLspSupportedFileTest : PyTestCase() {
+@TestApplication
+class PyLspSupportedFileTest {
+  @Test
   fun testPythonSourceIsSupported() {
     val pythonFile = LightVirtualFile("test.py", PythonFileType.INSTANCE, "x = 1")
 
     assertTrue(isPythonFile(pythonFile))
   }
 
+  @Test
   fun testNotebookIsNotSupportedWhenGlobalNotebookLspIsDisabled() {
     val notebook = LightVirtualFile("test.ipynb")
 
@@ -22,6 +28,7 @@ class PyLspSupportedFileTest : PyTestCase() {
     )
   }
 
+  @Test
   fun testNotebookIsNotSupportedWhenDescriptorDoesNotSupportNotebooks() {
     val notebook = LightVirtualFile("test.ipynb")
 

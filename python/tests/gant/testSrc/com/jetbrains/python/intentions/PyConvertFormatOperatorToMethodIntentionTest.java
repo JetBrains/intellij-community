@@ -15,104 +15,130 @@
  */
 package com.jetbrains.python.intentions;
 
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import com.jetbrains.python.PyPsiBundle;
 import com.jetbrains.python.allure.Components;
 import com.jetbrains.python.allure.Layers;
 import com.jetbrains.python.allure.Subsystems;
-import com.intellij.testFramework.LightProjectDescriptor;
-import com.jetbrains.python.PyPsiBundle;
+import com.jetbrains.python.fixtures.PyIntentionTestFixture;
 import com.jetbrains.python.psi.LanguageLevel;
-import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.Test;
+
+import static com.jetbrains.python.fixtures.PyIntentionTestFixtures.pyIntentionFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
+import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
 
 /**
  * User : ktisha
  */
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/python/testData/intentions/PyConvertFormatOperatorToMethodIntentionTest")
 @Subsystems.CodeInsight
 @Components.Intentions
 @Layers.Functional
-public class PyConvertFormatOperatorToMethodIntentionTest extends PyIntentionTestCase {
+public class PyConvertFormatOperatorToMethodIntentionTest {
+  private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
+  private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture, LanguageLevel.PYTHON27);
+  private final TestFixture<PyIntentionTestFixture> intention = pyIntentionFixture(moduleFixture);
 
-  @Override
-  protected @Nullable LightProjectDescriptor getProjectDescriptor() {
-    return ourPy2Descriptor;
-  }
-
+  @Test
   public void testSimple() {
-    doTest(PyPsiBundle.message("INTN.replace.with.method"), LanguageLevel.PYTHON26);
+    intention.get().doTest(PyPsiBundle.message("INTN.replace.with.method"), LanguageLevel.PYTHON26);
   }
 
+  @Test
   public void testMulti() {
-    doTest(PyPsiBundle.message("INTN.replace.with.method"), LanguageLevel.PYTHON26);
+    intention.get().doTest(PyPsiBundle.message("INTN.replace.with.method"), LanguageLevel.PYTHON26);
   }
 
+  @Test
   public void testEscaped() {
-    doTest(PyPsiBundle.message("INTN.replace.with.method"), LanguageLevel.PYTHON26);
+    intention.get().doTest(PyPsiBundle.message("INTN.replace.with.method"), LanguageLevel.PYTHON26);
   }
 
+  @Test
   public void testUnicode() {
-    doTest(PyPsiBundle.message("INTN.replace.with.method"), LanguageLevel.PYTHON26);
+    intention.get().doTest(PyPsiBundle.message("INTN.replace.with.method"), LanguageLevel.PYTHON26);
   }
 
   // PY-9176
+  @Test
   public void testConcatenated() {
-    doTest(PyPsiBundle.message("INTN.replace.with.method"), LanguageLevel.PYTHON26);
+    intention.get().doTest(PyPsiBundle.message("INTN.replace.with.method"), LanguageLevel.PYTHON26);
   }
   
   // PY-20752
+  @Test
   public void testTupleReference() {
-    doTest(PyPsiBundle.message("INTN.replace.with.method"), LanguageLevel.PYTHON26);
+    intention.get().doTest(PyPsiBundle.message("INTN.replace.with.method"), LanguageLevel.PYTHON26);
   }
   
   // PY-20798
+  @Test
   public void testDictReference() {
-    doTest(PyPsiBundle.message("INTN.replace.with.method"), LanguageLevel.PYTHON26);    
+    intention.get().doTest(PyPsiBundle.message("INTN.replace.with.method"), LanguageLevel.PYTHON26);    
   }
 
   // PY-20798
+  @Test
   public void testDictCallReference() {
-    doTest(PyPsiBundle.message("INTN.replace.with.method"), LanguageLevel.PYTHON26);
+    intention.get().doTest(PyPsiBundle.message("INTN.replace.with.method"), LanguageLevel.PYTHON26);
   }
   
   // PY-20754
+  @Test
   public void testBytes() {
-    doNegativeTest(PyPsiBundle.message("INTN.replace.with.method"));
+    intention.get().doNegativeTest(PyPsiBundle.message("INTN.replace.with.method"));
   }
 
   // PY-20800
+  @Test
   public void testRepr() {
-    doTest(PyPsiBundle.message("INTN.replace.with.method"), LanguageLevel.PYTHON26);
+    intention.get().doTest(PyPsiBundle.message("INTN.replace.with.method"), LanguageLevel.PYTHON26);
   }
   
   // PY-20803
+  @Test
   public void testStarWidth() {
-    doNegativeTest(PyPsiBundle.message("INTN.replace.with.method"));
+    intention.get().doNegativeTest(PyPsiBundle.message("INTN.replace.with.method"));
   }
   
   // PY-20803
+  @Test
   public void testStarPrecision() {
-    doNegativeTest(PyPsiBundle.message("INTN.replace.with.method"));
+    intention.get().doNegativeTest(PyPsiBundle.message("INTN.replace.with.method"));
   }
 
   // PY-20803
+  @Test
   public void testStarWidthPrecision() {
-    doNegativeTest(PyPsiBundle.message("INTN.replace.with.method"));    
+    intention.get().doNegativeTest(PyPsiBundle.message("INTN.replace.with.method"));    
   }
   
   // PY-20876
+  @Test
   public void testSet() {
-    doTest(PyPsiBundle.message("INTN.replace.with.method"), LanguageLevel.PYTHON26);
+    intention.get().doTest(PyPsiBundle.message("INTN.replace.with.method"), LanguageLevel.PYTHON26);
   }
   
   // PY-20917
+  @Test
   public void testSetCall() {
-    doTest(PyPsiBundle.message("INTN.replace.with.method"), LanguageLevel.PYTHON26);    
+    intention.get().doTest(PyPsiBundle.message("INTN.replace.with.method"), LanguageLevel.PYTHON26);    
   }
 
   // PY-20917
+  @Test
   public void testCallWithNoneReturnType() {
-    doTest(PyPsiBundle.message("INTN.replace.with.method"), LanguageLevel.PYTHON26);
+    intention.get().doTest(PyPsiBundle.message("INTN.replace.with.method"), LanguageLevel.PYTHON26);
   }
   
+  @Test
   public void testDictSubclass() {
-    doTest(PyPsiBundle.message("INTN.replace.with.method"), LanguageLevel.PYTHON26);    
+    intention.get().doTest(PyPsiBundle.message("INTN.replace.with.method"), LanguageLevel.PYTHON26);    
   }
 }
