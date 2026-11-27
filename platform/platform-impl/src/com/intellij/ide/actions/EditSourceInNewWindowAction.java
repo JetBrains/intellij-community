@@ -8,6 +8,9 @@ import com.intellij.openapi.actionSystem.remoting.ActionRemoteBehaviorSpecificat
 import com.intellij.openapi.fileEditor.FileEditorManager;
 import com.intellij.openapi.fileEditor.FileEditorManagerKeys;
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl;
+import com.intellij.openapi.fileEditor.workspace.EditorOpenRequests;
+import com.intellij.openapi.fileEditor.workspace.EditorTabActivation;
+import com.intellij.openapi.fileEditor.workspace.EditorTabPlace;
 import com.intellij.openapi.project.DumbAwareAction;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.VirtualFile;
@@ -29,7 +32,7 @@ public final class EditSourceInNewWindowAction extends DumbAwareAction implement
     VirtualFile file = getVirtualFiles(e)[0];
     file.putUserData(FileEditorManagerKeys.CLOSING_TO_REOPEN, true);
     try {
-      manager.openFileInNewWindow(file);
+      manager.openBlocking(EditorOpenRequests.of(file, EditorTabActivation.FOCUS, new EditorTabPlace.NewWindow(false)));
     }
     finally {
       file.putUserData(FileEditorManagerKeys.CLOSING_TO_REOPEN, false);

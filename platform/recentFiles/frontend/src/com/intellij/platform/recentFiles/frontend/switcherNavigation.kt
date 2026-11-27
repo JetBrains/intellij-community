@@ -10,8 +10,11 @@ import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
 import com.intellij.openapi.fileEditor.workspace.EditorClosePurpose
+import com.intellij.openapi.fileEditor.workspace.EditorCloseRequest
 import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
 import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
+import com.intellij.openapi.fileEditor.workspace.EditorTabPlace
+import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
 import com.intellij.openapi.fileEditor.workspace.inputEventTabPlace
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.wm.IdeFocusManager
@@ -70,7 +73,8 @@ internal fun openEditorForFile(
           }
         }
         else if (mode == FileEditorManagerImpl.OpenMode.NEW_WINDOW) {
-          manager.openFileInNewWindow(file, reuseOpen = true)
+          val place = EditorTabPlace.NewWindow(singleEditor = false)
+          manager.openBlocking(EditorOpenRequest(file, EditorTabActivation.FOCUS, place, reuseOpen = true))
         }
         else if (value.editorWindow != null) {
           val editorWindow = findAppropriateWindow(value.editorWindow)
@@ -103,7 +107,9 @@ internal fun closeEditorForFile(selectedFile: SwitcherVirtualFile, project: Proj
   val maybePreservedItemWindow = selectedFile.editorWindow
   val window = findAppropriateWindow(maybePreservedItemWindow)
   if (window == null) {
-    fileEditorManager.closeFile(virtualFile, false, false)
+    // the tabs of the file in the splitters of the current window
+    val composites = WorkspaceFileEditorManager.getInstance(project).currentWindow?.owner?.getAllComposites(virtualFile).orEmpty()
+    fileEditorManager.closeBlocking(EditorCloseRequest.Composites(composites, EditorClosePurpose.PROGRAM, moveFocus = false))
   }
   else {
     window.closeTabs(listOfNotNull(window.getComposite(virtualFile)), EditorClosePurpose.PROGRAM)

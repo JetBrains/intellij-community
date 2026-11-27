@@ -50,6 +50,7 @@ import com.intellij.openapi.fileEditor.impl.getOpenMode
 import com.intellij.openapi.fileEditor.workspace.EditorClosePurpose
 import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
 import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
+import com.intellij.openapi.fileEditor.workspace.EditorTabPlace
 import com.intellij.openapi.fileEditor.workspace.ProjectFileEditorManager
 import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
 import com.intellij.openapi.fileEditor.workspace.inputEventTabPlace
@@ -709,29 +710,7 @@ object Switcher : BaseSwitcherAction(null) {
                 if (value !is SwitcherVirtualFile) {
                   continue
                 }
-                val manager = ProjectFileEditorManager.getInstance(value.project)
-                val file = value.file
-                if (mode == FileEditorManagerImpl.OpenMode.NEW_WINDOW) {
-                  manager.openFileInNewWindow(file)
-                }
-                else if (value.window != null) {
-                  val editorWindow = findAppropriateWindow(value.window)
-                  if (editorWindow != null) {
-                    manager.openBlocking(EditorOpenRequest(file, EditorTabActivation.FOCUS, editorWindow.tabPlace()))
-                  }
-                }
-                else {
-                  val settings = UISettings.getInstance().state
-                  val oldValue = settings.reuseNotModifiedTabs
-                  settings.reuseNotModifiedTabs = false
-                  manager.openBlocking(EditorOpenRequest(file, EditorTabActivation.FOCUS, inputEventTabPlace(), reuseOpen = true))
-                  if (LightEdit.owns(project)) {
-                    LightEditFeatureUsagesUtil.logFileOpen(project, file, OpenPlace.RecentFiles)
-                  }
-                  if (oldValue) {
-                    settings.reuseNotModifiedTabs = true
-                  }
-                }
+                openSwitcherVirtualFile(project, value, mode)
               }
             }
           },

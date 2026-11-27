@@ -5,12 +5,12 @@ import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.FileEditorManagerKeys
-import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx
 import com.intellij.openapi.fileEditor.impl.EditorWindow
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
 import com.intellij.openapi.fileEditor.workspace.EditorClosePurpose
 import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
 import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
+import com.intellij.openapi.fileEditor.workspace.ProjectFileEditorManager
 import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
 import com.intellij.openapi.fileEditor.workspace.inputEventTabPlace
 import com.intellij.openapi.project.Project
@@ -53,7 +53,7 @@ internal class ToolWindowEditorTabTransferController(private val project: Projec
     val place = window?.takeIf { !it.isDisposed }?.tabPlace() ?: inputEventTabPlace()
     // The open waits for the editors, so the `isFileOpen` check below sees the final result and does not race an asynchronous open.
     val request = EditorOpenRequest(file, EditorTabActivation.FOCUS, place)
-    FileEditorManagerEx.getInstanceEx(project).openBlocking(request)
+    ProjectFileEditorManager.getInstance(project).openBlocking(request)
 
     // Restore the content to the tool window if opening the editor tab failed. This is unexpected, but still possible.
     if (!FileEditorManager.getInstance(project).isFileOpen(file)) {
