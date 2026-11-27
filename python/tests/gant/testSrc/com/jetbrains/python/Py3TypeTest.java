@@ -3,9 +3,11 @@ package com.jetbrains.python;
 
 import com.intellij.idea.TestFor;
 import com.intellij.openapi.application.ReadAction;
+import com.intellij.openapi.application.WriteAction;
 import com.intellij.openapi.module.Module;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.RecursionManager;
+import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiFile;
 import com.intellij.testFramework.TestDataPath;
 import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
@@ -33,6 +35,8 @@ import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
 import org.opentest4j.AssertionFailedError;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.List;
 import java.util.Map;
 
@@ -339,6 +343,13 @@ public class Py3TypeTest {
           import pkg.subpkg
           expr = pkg
           """);
+        VirtualFile firstFile = ReadAction.computeBlocking(() -> py.get().getFixture().getFile().getVirtualFile());
+        try {
+          WriteAction.runAndWait(() -> firstFile.delete(this));
+        }
+        catch (IOException e) {
+          throw new UncheckedIOException(e);
+        }
         doTest("pkg.subpkg", """
           import pkg.subpkg
           expr = pkg.subpkg
