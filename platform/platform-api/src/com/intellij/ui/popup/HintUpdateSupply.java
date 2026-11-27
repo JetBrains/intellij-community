@@ -123,13 +123,16 @@ public abstract class HintUpdateSupply {
 
         TreePath path = tree.getSelectionPath();
         if (path != null) {
-          PsiVersioningService.freezePsiVersion(() -> {
-            final PsiElement psiElement = getPsiElementForHint(path.getLastPathComponent());
-            if (psiElement != null && psiElement.isValid()) {
-              updateHint(psiElement);
-            }
-            return null;
-          });
+          // The provider can take a lock, so call it outside the frozen PSI version.
+          var psiElement = getPsiElementForHint(path.getLastPathComponent());
+          if (psiElement != null) {
+            PsiVersioningService.freezePsiVersion(() -> {
+              if (psiElement.isValid()) {
+                updateHint(psiElement);
+              }
+              return null;
+            });
+          }
         }
       }
     });
