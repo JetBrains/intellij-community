@@ -33,12 +33,9 @@ import org.jetbrains.plugins.gitlab.mergerequest.ui.details.model.GitLabMergeReq
 import org.jetbrains.plugins.gitlab.mergerequest.ui.details.model.GitLabMergeRequestDetailsViewModelImpl
 import org.jetbrains.plugins.gitlab.mergerequest.ui.editor.GitLabMergeRequestEditorReviewViewModel
 import org.jetbrains.plugins.gitlab.mergerequest.ui.review.GitLabMergeRequestDiscussionsViewModels
-import org.jetbrains.plugins.gitlab.mergerequest.ui.review.GitLabMergeRequestDiscussionsViewModelsImpl
 import org.jetbrains.plugins.gitlab.mergerequest.ui.timeline.GitLabMergeRequestTimelineViewModel
-import org.jetbrains.plugins.gitlab.mergerequest.ui.timeline.LoadAllGitLabMergeRequestTimelineViewModel
 import org.jetbrains.plugins.gitlab.ui.GitLabMarkdownToHtmlConverter
 import org.jetbrains.plugins.gitlab.ui.GitLabViewModelWithTextCompletion
-import org.jetbrains.plugins.gitlab.ui.GitLabViewModelWithTextCompletionImpl
 import org.jetbrains.plugins.gitlab.util.GitLabStatistics
 
 private val LOG = logger<GitLabMergeRequestViewModels>()
@@ -62,7 +59,7 @@ internal class GitLabMergeRequestViewModels(
 ) {
 
   private val textCompletionViewModel: GitLabViewModelWithTextCompletion by lazy {
-    GitLabViewModelWithTextCompletionImpl(project, cs, projectData, mergeRequest, avatarIconProvider, preferredProjectAndAccount.second)
+    GitLabViewModelWithTextCompletion.create(project, cs, projectData, mergeRequest, avatarIconProvider, preferredProjectAndAccount.second)
   }
 
   private val htmlConverter: GitLabMarkdownToHtmlConverter =
@@ -85,20 +82,20 @@ internal class GitLabMergeRequestViewModels(
   val detailsVm: GitLabMergeRequestDetailsViewModel by lazyDetailsVm
 
   val timelineVm: GitLabMergeRequestTimelineViewModel by lazy {
-    LoadAllGitLabMergeRequestTimelineViewModel(project,
-                                               cs,
-                                               projectData,
-                                               GitLabReviewSettings.getInstance(project),
-                                               currentUser,
-                                               mergeRequest,
-                                               htmlConverter,
-                                               textCompletionViewModel).also {
+    GitLabMergeRequestTimelineViewModel.create(project,
+                                                cs,
+                                                projectData,
+                                                GitLabReviewSettings.getInstance(project),
+                                                currentUser,
+                                                mergeRequest,
+                                                htmlConverter,
+                                                textCompletionViewModel).also {
       setupTimelineVm(it)
     }
   }
 
   private val discussionsVms: GitLabMergeRequestDiscussionsViewModels by lazy {
-    GitLabMergeRequestDiscussionsViewModelsImpl(project, cs, projectData, currentUser, mergeRequest, htmlConverter, textCompletionViewModel)
+    GitLabMergeRequestDiscussionsViewModels.create(project, cs, projectData, currentUser, mergeRequest, htmlConverter, textCompletionViewModel)
   }
 
   private val _diffVm by lazy {
@@ -169,7 +166,7 @@ internal class GitLabMergeRequestViewModels(
     }
   }
 
-  private fun setupTimelineVm(vm: LoadAllGitLabMergeRequestTimelineViewModel) {
+  private fun setupTimelineVm(vm: GitLabMergeRequestTimelineViewModel) {
     cs.launchNow {
       vm.diffRequests.collect {
         _diffVm.showChanges(ListSelection.createAt(it.changes, it.selectedIdx), it.location)

@@ -29,6 +29,17 @@ interface GitLabViewModelWithTextCompletion {
 
   companion object {
     val MENTIONS_COMPLETION_KEY: Key<GitLabViewModelWithTextCompletion> = Key.create("GitLab.Chat.MentionsContextViewModel")
+
+    @ApiStatus.Internal
+    fun create(
+      project: Project,
+      parentCs: CoroutineScope,
+      projectData: GitLabProject,
+      mergeRequest: GitLabMergeRequest,
+      avatarIconsProvider: IconsProvider<GitLabUserDTO>,
+      account: GitLabAccount,
+    ): GitLabViewModelWithTextCompletion =
+      GitLabViewModelWithTextCompletionImpl(project, parentCs, projectData, mergeRequest, avatarIconsProvider, account)
   }
 }
 

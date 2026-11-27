@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.plugins.gitlab.api.dto.GitLabUserDTO
 import org.jetbrains.plugins.gitlab.mergerequest.GitLabReviewSettings
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabMergeRequest
@@ -52,7 +53,25 @@ interface GitLabMergeRequestTimelineViewModel : GitLabMergeRequestViewModel {
 
   val serverUrl: URL
 
+  val diffRequests: Flow<ChangesSelection.Precise>
+
   fun setShowEvents(show: Boolean)
+
+  companion object {
+    @ApiStatus.Internal
+    fun create(
+      project: Project,
+      parentCs: CoroutineScope,
+      projectData: GitLabProject,
+      settings: GitLabReviewSettings,
+      currentUser: GitLabUserDTO,
+      mergeRequest: GitLabMergeRequest,
+      htmlConverter: GitLabMarkdownToHtmlConverter,
+      textCompletionViewModel: GitLabViewModelWithTextCompletion,
+    ): GitLabMergeRequestTimelineViewModel =
+      LoadAllGitLabMergeRequestTimelineViewModel(project, parentCs, projectData, settings, currentUser, mergeRequest, htmlConverter,
+                                                 textCompletionViewModel)
+  }
 }
 
 private val LOG = logger<GitLabMergeRequestTimelineViewModel>()
@@ -112,7 +131,7 @@ internal class LoadAllGitLabMergeRequestTimelineViewModel(
   override val serverUrl: URL = mergeRequest.serverPath.toURL()
 
   private val _diffRequests = MutableSharedFlow<ChangesSelection.Precise>()
-  val diffRequests: Flow<ChangesSelection.Precise> = _diffRequests.asSharedFlow()
+  override val diffRequests: Flow<ChangesSelection.Precise> = _diffRequests.asSharedFlow()
 
   override fun setShowEvents(show: Boolean) {
     _showEvents.value = show

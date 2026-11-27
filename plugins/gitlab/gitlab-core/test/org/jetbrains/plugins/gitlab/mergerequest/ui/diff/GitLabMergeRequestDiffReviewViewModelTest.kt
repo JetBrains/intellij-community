@@ -30,8 +30,8 @@ import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabNewDiscussionPositio
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabNoteLocation
 import org.jetbrains.plugins.gitlab.mergerequest.diff.GitLabMergeRequestDiffViewModel
 import org.jetbrains.plugins.gitlab.mergerequest.ui.GitLabInlayDiffDataUtil
+import org.jetbrains.plugins.gitlab.mergerequest.ui.review.GitLabMergeRequestDiscussionsViewModels
 import org.jetbrains.plugins.gitlab.mergerequest.ui.review.GitLabMergeRequestDiscussionsViewModels.NewDiscussionPosition
-import org.jetbrains.plugins.gitlab.mergerequest.ui.review.GitLabMergeRequestDiscussionsViewModelsImpl
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -169,7 +169,7 @@ internal class GitLabMergeRequestDiffReviewViewModelTest {
       every { canAddPositionalDraftNotes } returns true
       every { canAddMultilinePositionalNotes } returns true
     }
-    val discussionsContainer = GitLabMergeRequestDiscussionsViewModelsImpl(
+    val discussionsContainer = GitLabMergeRequestDiscussionsViewModels.create(
       project, cs, mockk(), mockk(), mergeRequest, mockk(), mockk()
     )
     private val mappedNewDiscussions = discussionsContainer.newDiscussions.mapState { notes ->

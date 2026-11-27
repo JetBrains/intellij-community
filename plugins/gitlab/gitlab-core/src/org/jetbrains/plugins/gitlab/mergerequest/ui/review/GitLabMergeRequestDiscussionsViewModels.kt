@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.plugins.gitlab.api.dto.GitLabUserDTO
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabMergeRequest
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabMergeRequestNewDiscussionPosition
@@ -89,6 +90,21 @@ interface GitLabMergeRequestDiscussionsViewModels {
     }
 
     override fun hashCode(): Int = position.hashCode()
+  }
+
+  companion object {
+    @ApiStatus.Internal
+    fun create(
+      project: Project,
+      parentCs: CoroutineScope,
+      projectData: GitLabProject,
+      currentUser: GitLabUserDTO,
+      mergeRequest: GitLabMergeRequest,
+      htmlConverter: GitLabMarkdownToHtmlConverter,
+      textCompletionViewModel: GitLabViewModelWithTextCompletion,
+    ): GitLabMergeRequestDiscussionsViewModels =
+      GitLabMergeRequestDiscussionsViewModelsImpl(project, parentCs, projectData, currentUser, mergeRequest, htmlConverter,
+                                                  textCompletionViewModel)
   }
 }
 
