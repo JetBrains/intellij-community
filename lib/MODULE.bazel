@@ -3410,17 +3410,17 @@ http_file(
 )
 
 http_file(
-    name = "org_jetbrains_intellij_deps-jb-jdi-2_49_http",
-    downloaded_file_path = "jb-jdi-2.49.jar",
-    sha256 = "6da216e7b90a59176809a0dfa5811f2a83c86bdbd66cdc33de95b629438832b9",
-    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/intellij/deps/jb-jdi/2.49/jb-jdi-2.49.jar",
+    name = "org_jetbrains_intellij_deps-jb-jdi-2_50_http",
+    downloaded_file_path = "jb-jdi-2.50.jar",
+    sha256 = "f8d01cad8212907ce6e77a4dde2fd6b937cf93a772417c1c7b4a50db05f0fb30",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/intellij/deps/jb-jdi/2.50/jb-jdi-2.50.jar",
 )
 
 http_file(
-    name = "org_jetbrains_intellij_deps-jb-jdi-2_49-sources_http",
-    downloaded_file_path = "jb-jdi-2.49-sources.jar",
-    sha256 = "24fa10d6249ddd7d43db520245b6162513c80993ba7e1a0f238addfd5334d832",
-    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/intellij/deps/jb-jdi/2.49/jb-jdi-2.49-sources.jar",
+    name = "org_jetbrains_intellij_deps-jb-jdi-2_50-sources_http",
+    downloaded_file_path = "jb-jdi-2.50-sources.jar",
+    sha256 = "aba8af72cba02b48bdda5be7b3f28b7294097c0c7a1a6368cff4e454f073ccfc",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/intellij/deps/jb-jdi/2.50/jb-jdi-2.50-sources.jar",
 )
 
 http_file(

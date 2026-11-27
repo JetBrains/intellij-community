@@ -155,6 +155,12 @@ public final class DebuggerUtilsAsync {
     return completedFuture(vm.allThreads());
   }
 
+  public static CompletableFuture<Boolean> isVirtual(ThreadReference thread) {
+    if (thread instanceof ThreadReferenceImpl threadReference && isAsyncEnabled()) {
+      return rescheduleIfNeeded(threadReference.isVirtualAsync());
+    }
+    return toCompletableFuture(thread::isVirtual);
+  }
 
   public static CompletableFuture<Integer> length(ArrayReference ref) {
     if (ref instanceof ArrayReferenceImpl reference && isAsyncEnabled()) {
