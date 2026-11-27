@@ -56,11 +56,13 @@ class UnindexedFilesFinder(
     val removers: List<SingleIndexValueRemover>
       get() = removerList ?: emptyList()
 
-    fun addOrRunRemover(remover: SingleIndexValueRemover): Boolean =
+    fun addRemover(remover: SingleIndexValueRemover) {
       (removerList ?: SmartList<SingleIndexValueRemover>().also { removerList = it }).add(remover)
+    }
 
-    fun addOrRunApplier(applier: SingleIndexValueApplier<*>): Boolean =
+    fun addApplier(applier: SingleIndexValueApplier<*>) {
       (applierList ?: SmartList<SingleIndexValueApplier<*>>().also { applierList = it }).add(applier)
+    }
 
     fun addUnindexedState(state: FileIndexingStateWithExplanation, id: ID<*, *>) {
       (unindexedStates ?: ArrayList<Pair<FileIndexingStateWithExplanation, ID<*, *>>>().also { unindexedStates = it }).add(state to id)
@@ -344,10 +346,7 @@ class UnindexedFilesFinder(
   ) {
     val remover = fileBasedIndex.createSingleIndexRemover(indexId, indexedFile.file, IndexedFileWrapper(indexedFile), inputId,
                                                           fileStatusBuilder.applicationMode) ?: return
-    if (!fileStatusBuilder.addOrRunRemover(remover)) {
-      LOG.error("Failed to remove value from index $indexId for file ${indexedFile.file}, " +
-                "applicationMode=${fileStatusBuilder.applicationMode}")
-    }
+    fileStatusBuilder.addRemover(remover)
   }
 
   private fun tryIndexWithoutContent(
@@ -372,12 +371,8 @@ class UnindexedFilesFinder(
 
     val applier = fileBasedIndex.createSingleIndexValueApplier<Any?>(indexId, indexedFile.file, inputId, IndexedFileWrapper(indexedFile))
                   ?: return true
-    val updated = fileStatusBuilder.addOrRunApplier(applier)
-    if (!updated) {
-      LOG.error("Failed to apply contentless indexer $indexId to file ${indexedFile.file}, " +
-                "applicationMode =${fileStatusBuilder.applicationMode}")
-    }
-    return updated
+    fileStatusBuilder.addApplier(applier)
+    return true
   }
 
   private fun finishGettingStatus(
