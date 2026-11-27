@@ -9,7 +9,7 @@ use super::*;
 use crate::test_support::{lines, mode_request, require_refused_request, run_request};
 
 /// The request of the vagrant plugin: one content module with `packed_deps`, two without.
-const REQUEST: [&str; 13] = [
+const REQUEST: [&str; 11] = [
     "--bound-modules",
     "--out=out/vagrant.plugin.xml",
     "--layout=out/vagrant.layout.json",
@@ -19,10 +19,8 @@ const REQUEST: [&str; 13] = [
     "--content-module=intellij.vagrant.core=bazel-out/core.jar",
     "--content-module-with-packed-deps=intellij.vagrant.remoteRun",
     "--skip-unbound-optional-modules",
-    "--plugin-version=$build_number_from_file",
-    "--since-build=$build_number_from_file",
-    "--until-build=263.*",
     "--build-number-file=build.txt",
+    "--compatible-build-range=NEWER_WITH_SAME_BASELINE",
 ];
 
 fn parsed(request: &[&str]) -> BoundRequest {
@@ -63,29 +61,26 @@ fn the_whole_request_is_read() {
                 module("intellij.vagrant.core", "bazel-out/core.jar", false),
             ],
             skip_unbound_optional_modules: true,
-            plugin_version: BuildValue::FromFile,
-            since_build: BuildValue::FromFile,
-            until_build: BuildValue::Stated("263.*".to_owned()),
-            build_number_file: Some(PathBuf::from("build.txt")),
+            build_number_file: PathBuf::from("build.txt"),
+            compatible_build_range: CompatibleBuildRange::NewerWithSameBaseline,
         }
     );
 }
 
 #[test]
-fn a_request_without_content_modules_and_build_number_is_read() {
+fn a_request_without_content_modules_is_read() {
     let request = parsed(&[
         "--bound-modules",
         "--out=o.xml",
         "--reserialized-output=c.xml",
         "--layout=l.json",
         "--descriptor-module=intellij.cron=cron.jar",
-        "--plugin-version=1.0",
-        "--since-build=263.1",
-        "--until-build=263.1",
+        "--build-number-file=build.txt",
+        "--compatible-build-range=EXACT",
     ]);
     assert_eq!(request.content_modules, Vec::new());
     assert_eq!(request.reserialized_output, Some(PathBuf::from("c.xml")));
-    assert_eq!(request.build_number_file, None);
+    assert_eq!(request.compatible_build_range, CompatibleBuildRange::Exact);
     assert!(!request.skip_unbound_optional_modules);
 }
 
@@ -96,20 +91,11 @@ fn a_request_the_bridge_cannot_state_is_refused() {
     let unknown_packed = changed("", &["--content-module-with-packed-deps=intellij.vagrant.absent"]);
     let packed_twice = changed("", &["--content-module-with-packed-deps=intellij.vagrant.remoteRun"]);
     let no_file = changed("--build-number-file", &[]);
-    let unneeded_file = changed("--plugin-version", &["--plugin-version=1.0"]);
-    let unneeded_file: Vec<String> = unneeded_file
-        .into_iter()
-        .map(|line| {
-            if line.starts_with("--since-build") {
-                "--since-build=263.1".to_owned()
-            } else {
-                line
-            }
-        })
-        .collect();
+    let no_range = changed("--compatible-build-range", &[]);
+    let restricted = changed("--compatible-build-range", &["--compatible-build-range=RESTRICTED_TO_SAME_RELEASE"]);
+    let old_stamp = changed("", &["--since-build=263.1"]);
     let no_jar = changed("--descriptor-module", &["--descriptor-module=intellij.vagrant="]);
     let slash = changed("--descriptor-module", &["--descriptor-module=intellij/vagrant=v.jar"]);
-    let blank = changed("--until-build", &["--until-build=263.* "]);
     let unknown = changed("", &["--embed-content-modules=true"]);
     let no_layout = changed("--layout", &[]);
     let valued_flag = changed("--skip-unbound-optional-modules", &["--skip-unbound-optional-modules=true"]);
@@ -131,14 +117,15 @@ fn a_request_the_bridge_cannot_state_is_refused() {
         ),
         ("packed deps twice", &packed_twice, "names 'intellij.vagrant.remoteRun' twice"),
         ("no build number file", &no_file, "--build-number-file is required"),
+        ("no range", &no_range, "--compatible-build-range is required"),
         (
-            "an unneeded build number file",
-            &unneeded_file,
-            "--build-number-file is stated, and no stamp",
+            "a range no rule states",
+            &restricted,
+            "'RESTRICTED_TO_SAME_RELEASE' is not supported",
         ),
+        ("a stamp of the ij_plugin rule", &old_stamp, "unknown option: --since-build"),
         ("a binding without a jar", &no_jar, "is '<module>=<jar>'"),
         ("a module name with a slash", &slash, "is not a module name"),
-        ("a stamp with white space", &blank, "--until-build must not hold white space"),
         ("an option of the plugin mode", &unknown, "unknown option: --embed-content-modules"),
         ("no layout", &no_layout, "--layout is required"),
         ("a valued flag", &valued_flag, "--skip-unbound-optional-modules takes no value"),
@@ -149,21 +136,27 @@ fn a_request_the_bridge_cannot_state_is_refused() {
 }
 
 #[test]
-fn the_stamps_take_the_build_number_where_the_rule_asks_for_it() {
-    let request = parsed(&REQUEST);
+fn the_stamps_are_those_of_the_plugin_mode() {
+    let mut request = parsed(&REQUEST);
+    let stamps = |version: &str, since: &str, until: &str| Stamps {
+        version: version.to_owned(),
+        since_build: since.to_owned(),
+        until_build: until.to_owned(),
+    };
     assert_eq!(
-        resolve_stamps(&request, Some("263.SNAPSHOT")).expect("resolves"),
-        Stamps {
-            version: "263.99999999.0".to_owned(),
-            since_build: "263.SNAPSHOT".to_owned(),
-            until_build: "263.*".to_owned(),
-        }
+        resolve_stamps(&request, "263.SNAPSHOT").expect("resolves"),
+        stamps("263.99999999.0", "263.SNAPSHOT", "263.SNAPSHOT")
     );
-    require_error(resolve_stamps(&request, None), "the request reads no build number");
-    require_error(
-        resolve_stamps(&request, Some("abc")),
-        "is expected to match the Semantic Versioning",
+    assert_eq!(
+        resolve_stamps(&request, "263.1234.5").expect("resolves"),
+        stamps("263.1234.5", "263.1234", "263.*")
     );
+    request.compatible_build_range = CompatibleBuildRange::Exact;
+    assert_eq!(
+        resolve_stamps(&request, "263.1234.5").expect("resolves"),
+        stamps("263.1234.5", "263.1234.5", "263.1234.5")
+    );
+    require_error(resolve_stamps(&request, "abc"), "is expected to match the Semantic Versioning");
 }
 
 fn element(name: &str, loading: Loading) -> ContentElement {

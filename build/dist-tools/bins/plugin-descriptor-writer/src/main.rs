@@ -361,7 +361,7 @@ fn parse_plugin_request(mut options: cli::Options) -> Result<PluginRequest> {
 /// Reads the range that the rule states. A distribution that Bazel builds stamps `NEWER_WITH_SAME_BASELINE`, and a
 /// layout with an exact version stamps `EXACT`. No rule states `RESTRICTED_TO_SAME_RELEASE`, so it is refused like an
 /// unknown name.
-fn parse_compatible_build_range(value: &str) -> Result<CompatibleBuildRange> {
+pub(crate) fn parse_compatible_build_range(value: &str) -> Result<CompatibleBuildRange> {
     match value {
         "EXACT" => Ok(CompatibleBuildRange::Exact),
         "NEWER_WITH_SAME_BASELINE" => Ok(CompatibleBuildRange::NewerWithSameBaseline),

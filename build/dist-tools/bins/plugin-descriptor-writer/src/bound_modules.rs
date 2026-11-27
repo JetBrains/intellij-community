@@ -12,9 +12,9 @@
 //! with `--skip-unbound-optional-modules`, an unbound `optional` or `on-demand` module leaves the descriptor and goes
 //! to `skippedModules` of the layout. An unbound `required` or `embedded` module always fails.
 //!
-//! The version stamps follow the `ij_plugin` rule. The rule computes `$auto` and `$since_build` during the analysis,
-//! and a value that needs the build number is [`BUILD_NUMBER_FROM_FILE`]. The writer reads that value from
-//! `--build-number-file`.
+//! The version stamps are those of the plugin mode, so the descriptor has the bytes that `dist_plugin` gives. The
+//! version comes from `--build-number-file`, and `--compatible-build-range` gives `since-build` and `until-build`. The
+//! bridge states `EXACT` for `until_build = "$since_build"`, and `NEWER_WITH_SAME_BASELINE` otherwise.
 //!
 //! [`plan_layout`] decides the layout of the content modules. `pluginlayout` states the conventions.
 
@@ -24,11 +24,7 @@ use std::path::PathBuf;
 use anyhow::{Result, bail};
 use pluginlayout::{ContentModule, Layout, Loading, Placement, check_module_name, content_module_destination, merges_into_main_jar};
 
-use crate::stamps;
-
-/// The value of `--plugin-version`, `--since-build` or `--until-build` that the build number answers. It is the
-/// `$build_number_from_file` marker of `ij_plugin.bzl` and `IjPluginPackager.kt`.
-pub(crate) const BUILD_NUMBER_FROM_FILE: &str = "$build_number_from_file";
+use crate::stamps::{self, CompatibleBuildRange};
 
 /// The request of one `ij_plugin` target, as the bridge rule states it.
 #[derive(Debug, PartialEq, Eq)]
@@ -43,11 +39,8 @@ pub(crate) struct BoundRequest {
     /// The bound content modules, in the order of the request.
     pub(crate) content_modules: Vec<BoundModule>,
     pub(crate) skip_unbound_optional_modules: bool,
-    pub(crate) plugin_version: BuildValue,
-    pub(crate) since_build: BuildValue,
-    pub(crate) until_build: BuildValue,
-    /// Required when a value is [`BuildValue::FromFile`], and refused otherwise.
-    pub(crate) build_number_file: Option<PathBuf>,
+    pub(crate) build_number_file: PathBuf,
+    pub(crate) compatible_build_range: CompatibleBuildRange,
 }
 
 /// One module that the plugin binds to a target.
@@ -61,26 +54,7 @@ pub(crate) struct BoundModule {
     pub(crate) has_packed_deps: bool,
 }
 
-/// A version stamp: a value that the rule states, or the build number.
-#[derive(Debug, PartialEq, Eq)]
-pub(crate) enum BuildValue {
-    Stated(String),
-    FromFile,
-}
-
-impl BuildValue {
-    fn parse(name: &str, value: String) -> Result<Self> {
-        if value == BUILD_NUMBER_FROM_FILE {
-            return Ok(Self::FromFile);
-        }
-        if value.trim() != value || value.contains(['\n', '\r']) {
-            bail!("{name} must not hold white space at an end or a line break: {value:?}");
-        }
-        Ok(Self::Stated(value))
-    }
-}
-
-/// The three stamps after the build number replaced each marker.
+/// The three version stamps of the descriptor.
 #[derive(Debug, PartialEq, Eq)]
 #[cfg_attr(
     not(test),
@@ -124,16 +98,8 @@ pub(crate) fn parse(mut options: cli::Options) -> Result<BoundRequest> {
     }
 
     let skip_unbound_optional_modules = options.flag("--skip-unbound-optional-modules")?;
-    let plugin_version = BuildValue::parse("--plugin-version", options.require("--plugin-version")?)?;
-    let since_build = BuildValue::parse("--since-build", options.require("--since-build")?)?;
-    let until_build = BuildValue::parse("--until-build", options.require("--until-build")?)?;
-    let reads_build_number = [&plugin_version, &since_build, &until_build].contains(&&BuildValue::FromFile);
-    let build_number_file = match (options.take("--build-number-file")?, reads_build_number) {
-        (Some(value), true) if !value.is_empty() => Some(PathBuf::from(value)),
-        (None, false) => None,
-        (_, true) => bail!("--build-number-file is required, because a stamp is {BUILD_NUMBER_FROM_FILE}"),
-        (Some(_), false) => bail!("--build-number-file is stated, and no stamp is {BUILD_NUMBER_FROM_FILE}"),
-    };
+    let build_number_file = options.require("--build-number-file")?.into();
+    let compatible_build_range = crate::parse_compatible_build_range(&options.require("--compatible-build-range")?)?;
     options.finish()?;
     Ok(BoundRequest {
         output,
@@ -142,10 +108,8 @@ pub(crate) fn parse(mut options: cli::Options) -> Result<BoundRequest> {
         descriptor_module,
         content_modules,
         skip_unbound_optional_modules,
-        plugin_version,
-        since_build,
-        until_build,
         build_number_file,
+        compatible_build_range,
     })
 }
 
@@ -162,31 +126,18 @@ fn parse_binding(option: &str, value: &str) -> Result<BoundModule> {
     })
 }
 
-/// Replaces each [`BuildValue::FromFile`] with the build number, as `IjPluginPackager.kt` does. The plugin version
-/// takes the build number through [`stamps::plugin_build_number`], so `263.SNAPSHOT` gives `263.99999999.0`.
+/// The stamps of the build number, as the plugin mode computes them. `263.SNAPSHOT` gives the version `263.99999999.0`.
+/// `NEWER_WITH_SAME_BASELINE` gives `263.1234` and `263.*` for `263.1234.5`, and the build number for a `.SNAPSHOT` one.
 #[cfg_attr(
     not(test),
     expect(dead_code, reason = "the run of the mode calls it with the descriptor patch over the bound jars")
 )]
-pub(crate) fn resolve_stamps(request: &BoundRequest, build_number: Option<&str>) -> Result<Stamps> {
-    let number = || match build_number {
-        Some(number) => Ok(number),
-        None => bail!("a stamp is {BUILD_NUMBER_FROM_FILE}, and the request reads no build number"),
-    };
-    let stated = |value: &BuildValue| -> Result<String> {
-        match value {
-            BuildValue::Stated(value) => Ok(value.clone()),
-            BuildValue::FromFile => Ok(number()?.to_owned()),
-        }
-    };
-    let version = match &request.plugin_version {
-        BuildValue::Stated(value) => value.clone(),
-        BuildValue::FromFile => stamps::plugin_build_number(number()?)?,
-    };
+pub(crate) fn resolve_stamps(request: &BoundRequest, build_number: &str) -> Result<Stamps> {
+    let (since_build, until_build) = stamps::compatible_platform_version_range(request.compatible_build_range, build_number);
     Ok(Stamps {
-        version,
-        since_build: stated(&request.since_build)?,
-        until_build: stated(&request.until_build)?,
+        version: stamps::plugin_build_number(build_number)?,
+        since_build,
+        until_build,
     })
 }
 
