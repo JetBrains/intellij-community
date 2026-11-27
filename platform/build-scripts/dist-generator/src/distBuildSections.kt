@@ -416,6 +416,13 @@ internal class DistBuildSections private constructor(
   /** Whether the component of [mainModule] is its `ij_plugin` target, see [pluginComponentLabel]. */
   fun isIjPluginComponent(mainModule: String): Boolean = ijPluginComponents.containsKey(mainModule)
 
+  /** The main modules of the plugins whose component is their `ij_plugin` target, sorted. */
+  val ijPluginComponentModules: Set<String>
+    get() {
+      check(boundPluginPlanEntries != null) { "The ij_plugin components are known after the plugin plan entries are bound" }
+      return Collections.unmodifiableSet(ijPluginComponents.keys)
+    }
+
   /**
    * The resource statements of every package a plan names, keyed by the module whose section carries them.
    *

@@ -107,13 +107,31 @@ internal class CrossHalfDescriptorPackages(
    * its package, keyed by the package path. [complexPluginCalls] adds the rendered `dist_complex_plugin` calls of a
    * community complex plugin to its plugin package, keyed the same way. A package without a descriptor leaf gets one
    * for the target or the calls.
+   *
+   * [ijPluginComponents] are the plugins whose component is their `ij_plugin` target, see [IJ_PLUGIN_COMPONENT_PLUGINS].
+   * Only the `dev_plugin` of such a plugin reads its leaf, so its plugin package is left out. Such a plugin has no product
+   * package, because a product package does not conform, see [checkIjPluginConformance].
    */
-  fun files(pluginTargets: Map<String, String>, complexPluginCalls: Map<String, String> = emptyMap()): Map<String, String> {
+  fun files(
+    pluginTargets: Map<String, String>,
+    complexPluginCalls: Map<String, String> = emptyMap(),
+    ijPluginComponents: Set<String> = emptySet(),
+  ): Map<String, String> {
     val result = LinkedHashMap<String, String>()
     val paths = LinkedHashSet(descriptorTargets.keys)
     paths.addAll(pluginTargets.keys)
     paths.addAll(complexPluginCalls.keys)
+    val leftOut = ijPluginComponents.mapTo(HashSet()) { crossHalfPackagePath(mainModule = it, product = null) }
     for (path in paths.sorted()) {
+      if (path in leftOut) {
+        check(!pluginTargets.containsKey(path) && !complexPluginCalls.containsKey(path)) {
+          "The package '$path' of a plugin whose component is its ij_plugin target holds a dev_plugin target or a complex plugin call"
+        }
+        continue
+      }
+      check(productOfPackagePath(path) == null || mainModuleOfPackagePath(path) !in ijPluginComponents) {
+        "The plugin of the product package '$path' has its ij_plugin target as its component"
+      }
       val calls = complexPluginCalls.get(path)
       check(calls == null || productOfPackagePath(path) == null) { "The product package '$path' cannot hold a complex plugin call" }
       check(calls == null || !pluginTargets.containsKey(path)) { "The package '$path' holds a dev_plugin target and a complex plugin call" }
@@ -135,8 +153,13 @@ internal class CrossHalfDescriptorPackages(
    * own section. It is also the product package of a product that states the plugin like the baseline again. And it is
    * every package of a product that left the split products. The root package itself is never listed.
    */
-  fun stale(projectRoot: Path, pluginTargets: Map<String, String>, complexPluginCalls: Map<String, String> = emptyMap()): List<String> {
-    val present = files(pluginTargets, complexPluginCalls).keys
+  fun stale(
+    projectRoot: Path,
+    pluginTargets: Map<String, String>,
+    complexPluginCalls: Map<String, String> = emptyMap(),
+    ijPluginComponents: Set<String> = emptySet(),
+  ): List<String> {
+    val present = files(pluginTargets, complexPluginCalls, ijPluginComponents).keys
     return crossHalfDescriptorPackagesOnDisk(projectRoot).filterNot { it in present }.sorted()
   }
 }
@@ -266,6 +289,11 @@ internal fun crossHalfPackageDirectory(mainModule: String, product: String?): St
 }
 
 /** The product of a product package path, or `null` for a plugin package path. */
+/** The main module of the package [crossHalfPackagePath] names. */
+private fun mainModuleOfPackagePath(path: String): String {
+  return path.removePrefix("$CROSS_HALF_DESCRIPTOR_PACKAGE_ROOT/").removeSuffix("/BUILD.bazel").substringBefore('/')
+}
+
 private fun productOfPackagePath(path: String): String? {
   val segments = path.removePrefix("$CROSS_HALF_DESCRIPTOR_PACKAGE_ROOT/").removeSuffix("/BUILD.bazel").split('/')
   return when (segments.size) {

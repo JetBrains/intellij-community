@@ -559,6 +559,35 @@ class DistUnplannablePluginsTest {
   }
 
   @Test
+  fun `the plugin package of an ij_plugin component is left out and swept`() {
+    val plans = listOf<PluginDescriptorPlan>(descriptorPlan("idea", plainLayout("intellij.x")))
+    val classes = computeDescriptorResidueClasses(plans, productOrder = listOf("idea"))
+    val packages = collectCrossHalfDescriptorPackages(verdicts(ownLeaf = null), classes, planLabel = { it }, conventionalLabel = { null }, half = CommunityDistHalf)
+    Files.createDirectories(dir.resolve(pluginPackage).parent)
+    Files.writeString(dir.resolve(pluginPackage), "")
+
+    // The plan still reads the declaration, and only the package file goes.
+    assertThat(packages.sharedDeclaration(plans.single().plugins.single())?.label).isEqualTo("//build/dist-descriptors/intellij.x:intellij.x_dev_descriptor")
+    assertThat(packages.files(emptyMap(), ijPluginComponents = setOf("intellij.x"))).isEmpty()
+    assertThat(packages.stale(dir, emptyMap(), ijPluginComponents = setOf("intellij.x"))).containsExactly(pluginPackage)
+    assertThat(packages.stale(dir, emptyMap())).isEmpty()
+    assertThatThrownBy { packages.files(mapOf(pluginPackage to "dev_plugin(name = \"intellij.x_dev_plugin\")\n"), ijPluginComponents = setOf("intellij.x")) }
+      .isInstanceOf(IllegalStateException::class.java)
+      .hasMessage("The package '$pluginPackage' of a plugin whose component is its ij_plugin target holds a dev_plugin target or a complex plugin call")
+  }
+
+  @Test
+  fun `a product package of an ij_plugin component stops the run`() {
+    val plans = listOf<PluginDescriptorPlan>(descriptorPlan("idea", plainLayout("intellij.x")), descriptorPlan("server", markedLayout()))
+    val classes = computeDescriptorResidueClasses(plans, productOrder = listOf("idea", "server"))
+    val packages = collectCrossHalfDescriptorPackages(verdicts(ownLeaf = "//plugins/x:intellij.x_dev_descriptor"), classes, planLabel = { it }, conventionalLabel = { null }, half = CommunityDistHalf)
+
+    assertThatThrownBy { packages.files(emptyMap(), ijPluginComponents = setOf("intellij.x")) }
+      .isInstanceOf(IllegalStateException::class.java)
+      .hasMessage("The plugin of the product package 'build/dist-descriptors/intellij.x/server/BUILD.bazel' has its ij_plugin target as its component")
+  }
+
+  @Test
   fun `a cross-half leaf states the conventional row of each content module in the recorded form`() {
     val plain = descriptorEntry(plainLayout("intellij.x"))
     val a = "@community//plugins/x/a:resources/intellij.x.a.xml"

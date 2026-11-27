@@ -488,7 +488,7 @@ internal fun computeDistPlan(
         sharedDistributions = !half.writesCommunityPackages,
       ))
       add(DIST_DISTRIBUTION_INDEX_RELATIVE_PATH to renderDistDistributionIndex(runConfigurations, indexProducts, half.generatorCommand))
-      addAll(crossHalfDescriptorPackages.files(crossHalfPluginTargets, crossHalfPluginCalls).toList())
+      addAll(crossHalfDescriptorPackages.files(crossHalfPluginTargets, crossHalfPluginCalls, sections.ijPluginComponentModules).toList())
       productDescriptorFiles.entries.mapTo(this) { it.key to it.value }
       collected.platformPatches?.renderPackage()?.entries?.mapTo(this) { it.key to it.value }
       relocatedContentModuleJarPackage?.let { add(relocatedContentModuleJarPackagePath to it) }
@@ -512,7 +512,7 @@ internal fun computeDistPlan(
   pluginPlans.updates.results.forEach { half.requireWritable(it.relativePath) }
   buildSpan("distribution plan: sweep stale files") {
     // The run deletes every descriptor package on disk that it does not write, see `CrossHalfDescriptorPackages.stale`.
-    val stalePackages = crossHalfDescriptorPackages.stale(projectRoot, crossHalfPluginTargets, crossHalfPluginCalls)
+    val stalePackages = crossHalfDescriptorPackages.stale(projectRoot, crossHalfPluginTargets, crossHalfPluginCalls, sections.ijPluginComponentModules)
     for (relativePath in stalePackages) {
       updater.delete(projectRoot.resolve(relativePath))
     }
@@ -596,6 +596,8 @@ private fun renderCrossHalfDevPluginTargets(sections: DistBuildSections): Map<St
   val plans = sections.descriptorPlans.associateBy(PluginDescriptorPlan::platformPrefix)
   val result = TreeMap<String, String>()
   for (entry in sections.pluginPlanEntries) {
+    // The component of such a plugin is its `ij_plugin` target, so the plugin has no `dev_plugin`.
+    if (sections.isIjPluginComponent(entry.mainModule)) continue
     val packaging = sections.simplePackaging(entry.mainModule, entry.product) ?: continue
     val path = when {
       sections.readsProductPackage(entry.mainModule, entry.product) -> {
