@@ -25,6 +25,7 @@ import com.intellij.lang.parameterInfo.ParameterInfoUIContext;
 import com.intellij.lang.parameterInfo.ParameterInfoUtils;
 import com.intellij.lang.parameterInfo.UpdateParameterInfoContext;
 import com.intellij.openapi.application.WriteAction;
+import com.intellij.openapi.application.WriteIntentReadAction;
 import com.intellij.openapi.editor.Caret;
 import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.editor.Editor;
@@ -934,7 +935,7 @@ public final class MethodParameterInfoHandler
       return;
     }
 
-    EditorUtil.performBeforeCommandEnd(() -> {
+    EditorUtil.performBeforeCommandEnd(() -> WriteIntentReadAction.run(() -> {
       if (project.isDisposed() || editor.isDisposed()) return;
       // repeat the check, just in case
       int countAgain = getInlaysBeforeCaretWithComma(editor);
@@ -953,7 +954,7 @@ public final class MethodParameterInfoHandler
       if (call == null || !call.isValid()) return;
       int index = ParameterInfoUtils.getCurrentParameterIndex(exprList.getNode(), editor.getCaretModel().getOffset(), JavaTokenType.COMMA);
       asyncHighlightHints(editor, (PsiExpressionList)exprList, index, context.getCustomContext());
-    });
+    }));
   }
 
   private static boolean isAfterComma(@NotNull Editor editor) {
@@ -963,17 +964,17 @@ public final class MethodParameterInfoHandler
   }
 
   private void updateHintsBeforeCommandEnd(@NotNull UpdateParameterInfoContext context) {
-    if (!(context.getParameterOwner() instanceof PsiExpressionList exprList) || !exprList.isValid() ||
-        !(exprList.getParent() instanceof PsiCallExpression call) || !JavaMethodCallElement.isCompletionMode(call)) {
-      return;
-    }
     Project project = context.getProject();
     Editor editor = context.getEditor();
-    EditorUtil.performBeforeCommandEnd(() -> {
+    EditorUtil.performBeforeCommandEnd(() -> WriteIntentReadAction.run(() -> {
       if (project.isDisposed() || editor.isDisposed()) return;
+      if (!(context.getParameterOwner() instanceof PsiExpressionList exprList) || !exprList.isValid() ||
+          !(exprList.getParent() instanceof PsiCallExpression call) || !JavaMethodCallElement.isCompletionMode(call)) {
+        return;
+      }
       PsiDocumentManager.getInstance(project).commitDocument(editor.getDocument());
       if (exprList.isValid()) processFoundElementForUpdatingParameterInfo(exprList, context);
-    });
+    }));
   }
 
   private static int getInlaysBeforeCaretWithComma(@NotNull Editor editor) {
