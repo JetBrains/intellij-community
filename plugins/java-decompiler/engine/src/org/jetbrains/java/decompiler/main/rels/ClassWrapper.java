@@ -20,6 +20,7 @@ import org.jetbrains.java.decompiler.struct.attr.StructLocalVariableTableAttribu
 import org.jetbrains.java.decompiler.struct.attr.StructMethodParametersAttribute;
 import org.jetbrains.java.decompiler.struct.gen.MethodDescriptor;
 import org.jetbrains.java.decompiler.util.InterpreterUtil;
+import org.jetbrains.java.decompiler.util.TextUtil;
 import org.jetbrains.java.decompiler.util.VBStyleCollection;
 
 import java.util.HashSet;
@@ -147,7 +148,7 @@ public class ClassWrapper {
         int index = varProc.getFirstParameterVarIndex();
         for (int i = varProc.getFirstParameterPosition(); i < entries.size(); i++) {
           StructMethodParametersAttribute.Entry entry = entries.get(i);
-          if (entry.myName != null) {
+          if (entry.myName != null && TextUtil.isValidIdentifier(entry.myName, mt.getBytecodeVersion())) {
             varProc.setVarName(new VarVersion(index, 0), entry.myName);
           }
           if ((entry.myAccessFlags & CodeConstants.ACC_FINAL) != 0) {

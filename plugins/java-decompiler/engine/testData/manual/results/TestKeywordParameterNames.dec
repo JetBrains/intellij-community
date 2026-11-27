@@ -1,0 +1,19 @@
+package pkg;
+
+public class TestKeywordParameterNames {
+   public int sum(int x, int var2) {
+      return x + var2;// 6
+   }
+}
+
+class 'pkg/TestKeywordParameterNames' {
+   method 'sum (II)I' {
+      0      4
+      1      4
+      2      4
+      3      4
+   }
+}
+
+Lines mapping:
+6 <-> 5

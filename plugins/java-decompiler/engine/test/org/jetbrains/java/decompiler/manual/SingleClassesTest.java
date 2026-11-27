@@ -50,6 +50,7 @@ public class SingleClassesTest extends SingleClassesTestBase {
   @Test public void testExtendsList() { doTest("pkg/TestExtendsList"); }
   @Test public void testMethodParameters() { doTest("pkg/TestMethodParameters"); }
   @Test public void testMethodParametersAttr() { doTest("pkg/TestMethodParametersAttr"); }
+  @Test public void testKeywordParameterNames() { doTest("pkg/TestKeywordParameterNames"); }
   @Test public void testCodeConstructs() { doTest("pkg/TestCodeConstructs"); }
   @Test public void testConstantsAsIs() { doTest("pkg/TestConstantsAsIs"); }
   @Test public void testConstants() {
