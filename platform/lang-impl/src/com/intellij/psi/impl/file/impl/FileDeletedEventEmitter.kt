@@ -65,6 +65,10 @@ internal class FileDeletedEventEmitter(
 
     val parentDir = fileManager.getCachedDirectoryNullable(parent)
     fileManager.setViewProvider(vFile, null)
+    if (parentDir == null) {
+      listener.handleVfsChangeWithoutPsi(parent)
+      return
+    }
     for (psiFile in cachedPsiFiles) {
       fireChildRemoved(psiFile, parentDir)
     }
