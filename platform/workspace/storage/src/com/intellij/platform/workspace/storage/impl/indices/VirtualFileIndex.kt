@@ -161,6 +161,31 @@ public open class VirtualFileIndex internal constructor(
      */
     private lateinit var urlsWithMutableInnerMap: ObjectOpenCustomHashSet<VirtualFileUrl>
 
+    /**
+     * The map of the index that this index was made from. Nothing changes it: [startWrite] makes a copy before the first write.
+     */
+    private val initialVfu2EntityId: Vfu2EntityId = vfu2EntityId
+
+    /**
+     * The URLs of [getNewUrls], or `null` before [trackNewUrls].
+     */
+    private var newUrls: ObjectOpenCustomHashSet<VirtualFileUrl>? = null
+
+    /**
+     * Starts to collect the URLs that enter this index.
+     */
+    @Synchronized
+    internal fun trackNewUrls() {
+      if (newUrls == null) newUrls = ObjectOpenCustomHashSet(vfu2EntityId.strategy())
+    }
+
+    /**
+     * Returns the URLs that entered this index after [trackNewUrls] and that the initial index did not hold.
+     * The URL of an entity source is not in the result. A URL that left the index again can be in the result.
+     */
+    @Synchronized
+    internal fun getNewUrls(): List<VirtualFileUrl> = newUrls?.toList() ?: emptyList()
+
     @Synchronized
     override fun index(entity: WorkspaceEntity.Builder<out WorkspaceEntity>, propertyName: String, virtualFileUrl: VirtualFileUrl?) {
       index(entity.asBase().id, propertyName, virtualFileUrl)
@@ -316,6 +341,13 @@ public open class VirtualFileIndex internal constructor(
     }
 
     private fun indexVirtualFileUrl(id: EntityId, propertyName: String, virtualFileUrl: VirtualFileUrl) {
+      val newUrls = newUrls
+      if (newUrls != null
+          && propertyName != VIRTUAL_FILE_INDEX_ENTITY_SOURCE_PROPERTY
+          && !initialVfu2EntityId.containsKey(virtualFileUrl)) {
+        newUrls.add(virtualFileUrl)
+      }
+
       val property2Vfu = entityId2VirtualFileUrl[id]
       
       if (property2Vfu != null) {

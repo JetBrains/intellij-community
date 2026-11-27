@@ -25,10 +25,13 @@ import com.intellij.platform.backend.workspace.StorageReplacement
 import com.intellij.platform.backend.workspace.WorkspaceModelCache
 import com.intellij.platform.backend.workspace.WorkspaceModelPreUpdateHandler
 import com.intellij.platform.backend.workspace.WorkspaceModelTopics
+import com.intellij.platform.backend.workspace.impl.VirtualFileUrlWithVirtualFile
 import com.intellij.platform.backend.workspace.impl.WorkspaceModelInternal
+import com.intellij.platform.backend.workspace.virtualFile
 import com.intellij.platform.diagnostic.telemetry.helpers.Milliseconds
 import com.intellij.platform.diagnostic.telemetry.helpers.MillisecondsMeasurer
 import com.intellij.platform.eel.provider.getEelMachine
+import com.intellij.platform.util.coroutines.forEachConcurrent
 import com.intellij.platform.workspace.storage.EntityChange
 import com.intellij.platform.workspace.storage.EntityStorage
 import com.intellij.platform.workspace.storage.ImmutableEntityStorage
@@ -42,9 +45,11 @@ import com.intellij.platform.workspace.storage.instrumentation.MutableEntityStor
 import com.intellij.platform.workspace.storage.query.CollectionQuery
 import com.intellij.platform.workspace.storage.query.StorageQuery
 import com.intellij.platform.workspace.storage.toBuilder
+import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 import com.intellij.platform.workspace.storage.url.VirtualFileUrlManager
 import com.intellij.serviceContainer.AlreadyDisposedException
 import com.intellij.util.concurrency.ThreadingAssertions
+import com.intellij.util.io.URLUtil
 import com.intellij.util.messages.impl.MessageBusImpl
 import com.intellij.util.ui.EDT
 import com.intellij.workspaceModel.core.fileIndex.EntityStorageKind
@@ -56,11 +61,15 @@ import com.intellij.workspaceModel.ide.impl.reactive.WmReactive
 import io.opentelemetry.api.metrics.Meter
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.NonNls
 import org.jetbrains.annotations.TestOnly
@@ -71,6 +80,16 @@ import kotlin.system.measureTimeMillis
 import kotlin.time.Duration.Companion.minutes
 
 private val EP_NAME: ExtensionPointName<BridgeInitializer> = ExtensionPointName("com.intellij.workspace.bridgeInitializer")
+
+/**
+ * The number of coroutines that find files in VFS before an update. `RefreshWorker` has the same default for its threads.
+ */
+private val PRELOAD_PARALLELISM = minOf(6, Runtime.getRuntime().availableProcessors())
+
+/**
+ * Each coroutine of the preload gets this number of chunks, so a coroutine with slow files does not hold the others.
+ */
+private const val PRELOAD_CHUNKS_PER_COROUTINE = 8
 
 @ApiStatus.Internal
 open class WorkspaceModelImpl : WorkspaceModelInternal {
@@ -269,6 +288,7 @@ open class WorkspaceModelImpl : WorkspaceModelInternal {
     }
   }
 
+  @OptIn(EntityStorageInstrumentationApi::class)
   suspend fun updateWithRetry(
     description: String,
     maxRetryAttempts: Int = 3,
@@ -282,15 +302,20 @@ open class WorkspaceModelImpl : WorkspaceModelInternal {
     val generalTime = measureTimeMillis {
       for (attempt in 1..<maxRetryAttempts) {
         val builderSnapshot = getBuilderSnapshot()
+        val builder = builderSnapshot.builder as MutableEntityStorageInstrumentation
+        builder.trackNewVirtualFileUrls()
         val updaterTime = measureTimeMillis {
-          updater(builderSnapshot.builder)
+          updater(builder)
         }
         if (!builderSnapshot.areEntitiesChanged()) {
           success = true
           break
         }
         checkCanceled()
-        val replacement = builderSnapshot.getStorageReplacement()
+        val replacement = coroutineScope {
+          launch { preloadVirtualFiles(builder.getNewVirtualFileUrls()) }
+          builderSnapshot.getStorageReplacement()
+        }
         log.info("Workspace model update attempt $attempt/$maxRetryAttempts, updater took $updaterTime ms: $description  (project=${project.name}, locationHash=${project.locationHash})")
         success = backgroundWriteAction { replaceWorkspaceModel(description, replacement) }
         if (success) {
@@ -307,6 +332,45 @@ open class WorkspaceModelImpl : WorkspaceModelInternal {
     else {
       log.info("Workspace model updated in $generalTime ms: $description (project=${project.name}, locationHash=${project.locationHash})")
     }
+  }
+
+  /**
+   * Finds the files of [urls] in VFS.
+   * The search can read the disk for a file that VFS does not know.
+   * A later search for the same file in the write action then reads only the memory.
+   */
+  private suspend fun preloadVirtualFiles(urls: List<VirtualFileUrl>) {
+    val urlsToFind = urls.filter { (it as? VirtualFileUrlWithVirtualFile)?.getCachedVirtualFile() == null }
+    if (urlsToFind.isEmpty()) return
+
+    // The files of one directory wait for the same lock of VFS, so one coroutine finds all of them.
+    val urlsByDirectory = urlsToFind.groupBy { it.url.removeSuffix(URLUtil.JAR_SEPARATOR).substringBeforeLast('/') }.values
+    // A coroutine switch costs more than the search of a file that VFS knows, so one coroutine takes many directories.
+    val chunks = urlsByDirectory.chunked(maxOf(1, urlsByDirectory.size / (PRELOAD_PARALLELISM * PRELOAD_CHUNKS_PER_COROUTINE)))
+    val time = measureTimeMillis {
+      withContext(Dispatchers.IO) {
+        chunks.forEachConcurrent(PRELOAD_PARALLELISM) { chunk ->
+          for (directoryUrls in chunk) {
+            for (url in directoryUrls) {
+              ensureActive()
+              try {
+                url.virtualFile
+              }
+              catch (e: AssertionError) {
+                // In a test, VFS rejects a file outside the roots of the project. A new root enters the project only with this update.
+                log.debug("VFS rejects the file of $url before the update", e)
+              }
+              catch (e: Exception) {
+                rethrowControlFlowException(e)
+                log.warn("Cannot find the file of $url", e)
+              }
+            }
+          }
+        }
+      }
+    }
+    val message = "Preloaded the files of ${urlsToFind.size} new URLs in $time ms (project=${project.name})"
+    if (time > 1000) log.info(message) else log.debug { message }
   }
 
   suspend fun updateUnderWriteAction(description: String, updater: (MutableEntityStorage) -> Unit) {

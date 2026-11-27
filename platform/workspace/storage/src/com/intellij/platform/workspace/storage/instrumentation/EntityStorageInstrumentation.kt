@@ -11,6 +11,7 @@ import com.intellij.platform.workspace.storage.ReferenceChange
 import com.intellij.platform.workspace.storage.WorkspaceEntity
 import com.intellij.platform.workspace.storage.impl.EntityId
 import com.intellij.platform.workspace.storage.impl.asString
+import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 import org.jetbrains.annotations.ApiStatus
 
 /**
@@ -96,6 +97,20 @@ public interface MutableEntityStorageInstrumentation : MutableEntityStorage, Ent
 
   @ApiStatus.Internal
   public fun collectSymbolicEntityIdsChanges(): Set<ReferenceChange<*>>
+
+  /**
+   * Starts to collect the URLs for [getNewVirtualFileUrls].
+   */
+  @ApiStatus.Internal
+  public fun trackNewVirtualFileUrls()
+
+  /**
+   * Returns the URLs that entered [VirtualFileUrlIndex][com.intellij.platform.workspace.storage.url.VirtualFileUrlIndex] of this storage
+   * after [trackNewVirtualFileUrls], and that the index of the original storage did not hold.
+   * The URL of an entity source is not in the result. A URL that left the index again can be in the result.
+   */
+  @ApiStatus.Internal
+  public fun getNewVirtualFileUrls(): List<VirtualFileUrl>
 
   /**
    * Replaces existing children of a given parent with a new list of children.

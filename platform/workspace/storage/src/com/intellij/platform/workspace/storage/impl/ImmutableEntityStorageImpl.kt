@@ -37,6 +37,7 @@ import com.intellij.platform.workspace.storage.instrumentation.ImmutableEntitySt
 import com.intellij.platform.workspace.storage.instrumentation.MutableEntityStorageInstrumentation
 import com.intellij.platform.workspace.storage.query.StorageQuery
 import com.intellij.platform.workspace.storage.url.MutableVirtualFileUrlIndex
+import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 import com.intellij.platform.workspace.storage.url.VirtualFileUrlIndex
 import com.intellij.util.ConcurrencyUtil
 import com.intellij.util.ExceptionUtil
@@ -763,6 +764,12 @@ public class MutableEntityStorageImpl(
   }
 
   override fun hasChanges(): Boolean = changeLog.changeLog.isNotEmpty()
+
+  override fun trackNewVirtualFileUrls() {
+    indexes.virtualFileIndex.trackNewUrls()
+  }
+
+  override fun getNewVirtualFileUrls(): List<VirtualFileUrl> = indexes.virtualFileIndex.getNewUrls()
 
   override fun applyChangesFrom(builder: MutableEntityStorage): Unit = applyChangesFromTimeMs.addMeasuredTime {
     try {

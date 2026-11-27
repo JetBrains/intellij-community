@@ -4,6 +4,7 @@ package com.intellij.platform.workspace.storage.tests
 import com.intellij.platform.workspace.storage.impl.ImmutableEntityStorageImpl
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.url.VirtualFileUrlManagerImpl
+import com.intellij.platform.workspace.storage.instrumentation.MutableEntityStorageInstrumentation
 import com.intellij.platform.workspace.storage.testEntities.entities.DataClassWithVfus
 import com.intellij.platform.workspace.storage.testEntities.entities.EntityWithDataClassWithVfu
 import com.intellij.platform.workspace.storage.testEntities.entities.EntityWithUnindexedVfu
@@ -11,6 +12,7 @@ import com.intellij.platform.workspace.storage.testEntities.entities.ListVFUEnti
 import com.intellij.platform.workspace.storage.testEntities.entities.NullableVFUEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.SampleEntitySource
 import com.intellij.platform.workspace.storage.testEntities.entities.VFUEntity
+import com.intellij.platform.workspace.storage.testEntities.entities.VFUEntitySource
 import com.intellij.platform.workspace.storage.testEntities.entities.VFUWithTwoPropertiesEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.modifyEntityWithDataClassWithVfu
 import com.intellij.platform.workspace.storage.testEntities.entities.modifyNullableVFUEntity
@@ -350,5 +352,43 @@ class VirtualFileIndexTest {
     assertEquals(0, vfuIndex.findEntitiesByUrl(unindexedDataClass.vfus.first()).count())
     assertEquals(1, vfuIndex.findEntitiesByUrl(indexedDataClass.vfu).count())
     assertEquals(0, vfuIndex.findEntitiesByUrl(unindexedDataClass.vfu).count())
+  }
+
+  @Test
+  fun `new urls are the urls that the original storage does not hold`() {
+    val oldUrl = virtualFileManager.storeAndGet("/user/opt/app/old.txt")
+    val newUrl = virtualFileManager.storeAndGet("/user/opt/app/new.txt")
+    val sourceUrl = virtualFileManager.storeAndGet("/user/opt/app/source.xml")
+    val original = createEmptyBuilder()
+    original addEntity VFUEntity("old", oldUrl, SampleEntitySource("test"))
+
+    val builder = original.toSnapshot().toBuilder() as MutableEntityStorageInstrumentation
+    builder.trackNewVirtualFileUrls()
+    builder.removeEntity(builder.entities(VFUEntity::class.java).single())
+    builder addEntity VFUEntity("old again", oldUrl, SampleEntitySource("test"))
+    builder addEntity VFUEntity("new", newUrl, VFUEntitySource(sourceUrl))
+
+    assertEquals(listOf(newUrl), builder.getNewVirtualFileUrls())
+  }
+
+  @Test
+  fun `new urls include the urls of applied changes`() {
+    val newUrl = virtualFileManager.storeAndGet("/user/opt/app/new.txt")
+    val changes = createEmptyBuilder()
+    changes addEntity VFUEntity("new", newUrl, SampleEntitySource("test"))
+
+    val builder = createEmptyBuilder().toSnapshot().toBuilder() as MutableEntityStorageInstrumentation
+    builder.trackNewVirtualFileUrls()
+    builder.applyChangesFrom(changes)
+
+    assertEquals(listOf(newUrl), builder.getNewVirtualFileUrls())
+  }
+
+  @Test
+  fun `a builder collects no new urls by default`() {
+    val builder = createEmptyBuilder()
+    builder addEntity VFUEntity("new", virtualFileManager.storeAndGet("/user/opt/app/new.txt"), SampleEntitySource("test"))
+
+    assertEquals(emptyList(), builder.getNewVirtualFileUrls())
   }
 }
