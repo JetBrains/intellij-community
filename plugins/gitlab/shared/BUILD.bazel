@@ -70,6 +70,10 @@ jvm_library(
         "//platform/projectModel-api:projectModel",
         "//platform/platform-util-io:ide-util-io",
         "//platform/progress/shared:ide-progress",
+        "//platform/analysis-api:analysis",
+        "//platform/analysis-impl",
+        "//platform/platform-impl/dnd",
+        "//platform/lang-api:lang",
     ],
 )
 ### auto-generated section `build intellij.vcs.gitlab.shared` end
