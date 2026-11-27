@@ -207,7 +207,7 @@ public final class PatchReader {
         mySyntaxException = new PatchSyntaxException(iterator.previousIndex(), VcsBundle.message("patch.empty.additional.info.header"));
         return;
       }
-      while (true) {
+      while (iterator.hasNext()) {
         final String header = iterator.next();
         final int idxHead = header.indexOf(PatchFormatConstants.ADD_INFO_HEADER);
         if (idxHead == -1) {

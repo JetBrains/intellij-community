@@ -63,6 +63,11 @@ internal class PatchReaderBrokenPatchTest {
     assertEquals(listOf("ADD a true"), hunk.lines.map { "${it.type} ${it.text} ${it.isSuppressNewLine}" })
   }
 
+  @Test
+  fun `the additional info at the end of the text is a syntax error`() {
+    assertSyntaxError("Index: a.txt\nIDEA additional info:\nSubsystem: com.intellij.openapi.diff.impl.patch.CharsetEP\n<+>UTF-8\n")
+  }
+
   private fun singleHunk(text: String): PatchHunk = (readSingle(text) as TextFilePatch).hunks.single()
 
   private fun assertSyntaxError(text: String) {
