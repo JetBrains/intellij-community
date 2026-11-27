@@ -327,7 +327,7 @@ internal class EditorEmptyStateComponentController(
     request.settled.invokeOnCompletion {
       focusManager.removePropertyChangeListener("focusOwner", focusOwnerListener)
     }
-    val project = splitters.manager.project
+    val project = splitters.hostProject
     IdeFocusManager.getInstance(project).requestFocusInProject(target, project).doWhenRejected(Runnable {
       request.settled.complete(Unit)
     })

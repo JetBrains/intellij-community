@@ -3164,7 +3164,10 @@ internal fun isSingletonFileEditor(fileEditor: FileEditor?): Boolean =
 
 internal fun isSingletonDockWindow(window: EditorWindow): Boolean {
   val windowDockContainer = getWindowDockContainer(window)
-  if (windowDockContainer == null || windowDockContainer == window.manager.dockContainer) {
+  // FIXME[khb]: per-project workaround, will be removed
+  //  The workspace manager gives the dock container of the active project, and the manager of the window is the fallback.
+  //  The future form: `window.owner.mainDockContainer`, the dock container of the one tree.
+  if (windowDockContainer == null || windowDockContainer == (window.owner.workspaceManager?.dockContainer ?: window.manager.dockContainer)) {
     return false
   }
   return window.tabCount == 1 && window.composites().all { composite ->

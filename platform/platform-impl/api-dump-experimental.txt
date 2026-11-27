@@ -369,6 +369,10 @@ a:com.intellij.openapi.fileEditor.history.IdeDocumentHistory
 - *sf:Companion:com.intellij.openapi.fileEditor.impl.EditorTabPreCloseCheck$Companion
 - a:filterTabsToClose(java.util.List):java.util.List
 *f:com.intellij.openapi.fileEditor.impl.EditorTabPreCloseCheck$Companion
+c:com.intellij.openapi.fileEditor.impl.EditorsSplitters
+- javax.swing.JPanel
+- com.intellij.ide.ui.UISettingsListener
+- *f:getWorkspace():com.intellij.openapi.workspace.Workspace
 f:com.intellij.openapi.fileEditor.impl.HTMLEditorProvider
 - com.intellij.openapi.fileEditor.FileEditorProvider
 - com.intellij.openapi.project.DumbAware

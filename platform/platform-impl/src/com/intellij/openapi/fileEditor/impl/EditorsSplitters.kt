@@ -55,6 +55,7 @@ import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
 import com.intellij.openapi.fileEditor.workspace.EditorTabPlace
 import com.intellij.openapi.fileEditor.workspace.EditorTabPreview
 import com.intellij.openapi.fileEditor.workspace.ProjectFileEditorManager
+import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
 import com.intellij.openapi.fileEditor.workspace.compositeScopeFor
 import com.intellij.openapi.fileEditor.workspace.impl.WorkspaceFileEditorManagerImpl
 import com.intellij.openapi.keymap.Keymap
@@ -91,6 +92,9 @@ import com.intellij.openapi.wm.impl.IdeFrameImpl
 import com.intellij.openapi.wm.impl.ProjectFrameHelper
 import com.intellij.openapi.wm.impl.ToolWindowManagerImpl
 import com.intellij.openapi.workspace.LegacyWorkspaceHostApi
+import com.intellij.openapi.workspace.Workspace
+import com.intellij.openapi.workspace.workspace
+import com.intellij.openapi.workspace.workspaceOrNull
 import com.intellij.platform.diagnostic.telemetry.impl.span
 import com.intellij.platform.fileEditor.FileEntry
 import com.intellij.platform.fileEditor.parseFileEntry
@@ -225,6 +229,11 @@ open class EditorsSplitters internal constructor(
   @get:Internal
   val manager: FileEditorManagerImpl
     get() = treeOwner as FileEditorManagerImpl
+
+  /** The workspace of the tree. `null` where the project of the tree has no workspace. */
+  @get:ApiStatus.Experimental
+  val workspace: Workspace?
+    get() = workspaceManager?.workspace
 
   // FIXME[khb]: per-project workaround, will be removed
   //  The future form: `tree.hostProject`.
@@ -492,7 +501,7 @@ open class EditorsSplitters internal constructor(
     }
     noEditorsToRestore = false
     if (EditorEmptyTextPainter.isEnabled() && showEmptyText()) {
-      FileEditorCollector.logEditorEmptyState(manager.project, EmptyStateCause.NO_EDITORS_TO_RESTORE)
+      FileEditorCollector.logEditorEmptyState(hostProject, EmptyStateCause.NO_EDITORS_TO_RESTORE)
     }
   }
 
@@ -1188,14 +1197,15 @@ open class EditorsSplitters internal constructor(
     val frameOwner = frame.project
     fun showsThisProject(): Boolean = frameOwner == null || IdeFrameGuests.activeProjectOf(frameOwner) === project
     if (!showsThisProject()) return
-    val file = currentCompositeFlow.value?.file
-    if (file == null) {
+    val composite = currentCompositeFlow.value
+    if (composite == null) {
       withContext(Dispatchers.EDT) {
         if (showsThisProject()) frame.setFileTitle(null, null)
       }
     }
     else {
-      val title = serviceAsync<FrameTitleBuilder>().getFileTitleAsync(project, file)
+      val file = composite.file
+      val title = serviceAsync<FrameTitleBuilder>().getFileTitleAsync(composite.project, file)
       val ioFile = try {
         if (file is LightVirtualFileBase) null else Path.of(file.presentableUrl)
       }
@@ -1263,7 +1273,7 @@ open class EditorsSplitters internal constructor(
       // The closed editor's focus is inherited by what replaces it, and on an area with nothing left that is its empty state; the
       // request is dropped again if this turns out to be a close that another editor takes over (a preview replacement, say).
       // The tool window manager stands down for this claim, so a claim that finds nothing to focus hands that focus back to it.
-      requestEmptyStateFocusWhenPresented(onFocusUnclaimed = { focusDefaultToolWindowOnEmptiedArea(manager) })
+      requestEmptyStateFocusWhenPresented(onFocusUnclaimed = { focusDefaultToolWindowOnEmptiedArea(this) })
     }
     updateEmptyStateComponent()
   }
@@ -1333,14 +1343,15 @@ open class EditorsSplitters internal constructor(
       return
     }
 
-    val isProjectOpen = manager.project.isOpen
-
+    var isAnyProjectOpen = false
     val nextFile = findNextFile(file)
     for (window in windows) {
       // FIXME[khb]: per-project workaround, will be removed
       //  It closes only the tabs of the project of the manager that owns the tree.
       //  The future form: `ProjectEditorTree.closeTabsOf(project, request)`, which gets the project from its caller.
       val composite = window.getComposite(manager.project, file) ?: continue
+      val isProjectOpen = composite.project.isOpen
+      isAnyProjectOpen = isAnyProjectOpen || isProjectOpen
       window.closeFile(
         file = file,
         composite = composite,
@@ -1363,7 +1374,7 @@ open class EditorsSplitters internal constructor(
     }
 
     // cleanup windows with no tabs
-    if (isProjectOpen) {
+    if (isAnyProjectOpen) {
       for (window in windows) {
         if (window.isDisposed) { // call to window.unsplit() which might make its sibling disposed
           continue
@@ -1733,7 +1744,7 @@ private class MyFocusTraversalPolicy(private val splitters: EditorsSplitters) : 
     } ?: getPreferredFocusedComponent(splitters, this)
   }
 
-  override fun getProject() = splitters.manager.project
+  override fun getProject(): Project? = null
 }
 
 private class MyTransferHandler(private val splitters: EditorsSplitters) : TransferHandler() {
@@ -1741,7 +1752,7 @@ private class MyTransferHandler(private val splitters: EditorsSplitters) : Trans
 
   override fun importData(comp: JComponent, t: Transferable): Boolean {
     if (fileDropHandler.canHandleDrop(t.transferDataFlavors)) {
-      fileDropHandler.handleDrop(t, splitters.manager.project, splitters.currentWindow)
+      fileDropHandler.handleDrop(t, splitters.activeProject, splitters.currentWindow)
       return true
     }
     return false
@@ -2348,11 +2359,11 @@ private fun getSplitCount(component: JComponent): Int {
  * later. This is the other half of standing down — the claim found nothing to focus, so the focus goes where it would have gone.
  */
 @RequiresEdt
-private fun focusDefaultToolWindowOnEmptiedArea(manager: FileEditorManagerImpl) {
-  val project = manager.project
+private fun focusDefaultToolWindowOnEmptiedArea(splitters: EditorsSplitters) {
+  val project = splitters.activeProject
   // `hasOpenFiles` is the condition the tool window manager stood down under, so this hands back exactly the focus it gave up: an area
   // this one shares an editor with — a docked editor window — is one it never stood down for
-  if (project.isDisposed || manager.hasOpenFiles()) {
+  if (project.isDisposed || FileEditorManager.getInstance(project).hasOpenFiles()) {
     return
   }
   (ToolWindowManager.getInstance(project) as? ToolWindowManagerImpl)?.focusDefaultToolWindow(emptyStateClaimsFocus = false)
@@ -2384,22 +2395,36 @@ private fun getSplittersToFocus(suggestedProject: Project?): EditorsSplitters? {
 
   // getSplitters is not implemented in unit test mode
   if (project != null && !project.isDefault && !project.isDisposed && !ApplicationManager.getApplication().isUnitTestMode) {
-    return FileEditorManagerEx.getInstanceEx(project).splitters
+    val workspaceManager = workspaceFileEditorManagerOrNull(project) ?: return FileEditorManagerEx.getInstanceEx(project).splitters
+    return workspaceManager.activeSplitters
   }
   return null
 }
 
 private fun getSplittersForProject(activeWindow: Window, project: Project?): EditorsSplitters? {
-  val fileEditorManager = (if (project == null || project.isDisposed) null else FileEditorManagerEx.getInstanceEx(project)) ?: return null
-  return fileEditorManager.getSplittersFor(activeWindow) ?: fileEditorManager.splitters
+  if (project == null || project.isDisposed) return null
+  val workspaceManager = workspaceFileEditorManagerOrNull(project)
+  if (workspaceManager == null) {
+    val fileEditorManager = FileEditorManagerEx.getInstanceEx(project)
+    return fileEditorManager.getSplittersFor(activeWindow) ?: fileEditorManager.splitters
+  }
+  return if (workspaceManager.getAllSplitters().isEmpty()) null else workspaceManager.getSplittersFor(activeWindow)
 }
 
 // When the tool window is hidden by a shortcut, we want focus to return to previously focused splitters.
 // When it's hidden by clicking on stripe button, we want focus to stay in the current window.
 private fun getSplittersToActivate(activeWindow: Window, project: Project?): EditorsSplitters? {
   if (project == null || project.isDisposed) return null
+  val workspaceManager = workspaceFileEditorManagerOrNull(project)
+  if (workspaceManager != null && workspaceManager.getAllSplitters().isEmpty()) return null
   if (IdeEventQueue.getInstance().trueCurrentEvent is KeyEvent) {
-    (FileEditorManagerEx.getInstanceEx(project) as? FileEditorManagerImpl)?.getLastFocusedSplitters()?.let {
+    val lastFocusedSplitters = if (workspaceManager == null) {
+      (FileEditorManagerEx.getInstanceEx(project) as? FileEditorManagerImpl)?.getLastFocusedSplitters()
+    }
+    else {
+      workspaceManager.getLastFocusedSplitters()
+    }
+    lastFocusedSplitters?.let {
       return it
     }
   }
@@ -2413,6 +2438,11 @@ internal fun createEditorsSplitter(split: EditorSplitterStateSplitter): Splitter
   val splitter = createSplitter(isVertical = split.isVertical, proportion = split.proportion, minProp = 0.1f, maxProp = 0.9f)
   splitter.putClientProperty(EditorsSplitters.SPLITTER_KEY, true)
   return splitter
+}
+
+/** The workspace manager of the workspace of [project]. `null` where the project has no workspace. */
+internal fun workspaceFileEditorManagerOrNull(project: Project): WorkspaceFileEditorManagerImpl? {
+  return project.workspaceOrNull?.let { WorkspaceFileEditorManager.getInstance(it) as? WorkspaceFileEditorManagerImpl }
 }
 
 @Internal
