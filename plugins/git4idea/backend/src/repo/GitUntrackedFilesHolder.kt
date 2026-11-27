@@ -24,7 +24,6 @@ import com.intellij.platform.vcs.impl.shared.SingleTaskRunner
 import com.intellij.vcsUtil.VcsUtil
 import git4idea.GitContentRevision
 import git4idea.GitRefreshUsageCollector.logUntrackedRefresh
-import git4idea.commands.GitCommand
 import git4idea.ignore.GitRepositoryIgnoredFilesHolder
 import git4idea.index.LightFileStatus.StatusRecord
 import git4idea.index.getFileStatus

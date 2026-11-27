@@ -8,6 +8,7 @@ import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.roots.ex.ProjectRootManagerEx
 import com.intellij.openapi.vfs.newvfs.RefreshQueue
 import com.intellij.openapi.vfs.newvfs.monitoring.VfsUsageCollector
+import com.intellij.platform.ide.productMode.IdeProductMode
 import com.intellij.util.AwaitCancellationAndInvoke
 import com.intellij.util.application
 import com.intellij.util.awaitCancellationAndInvoke
@@ -108,7 +109,11 @@ class InitialVfsRefreshService(private val project: Project, private val corouti
 
   fun isInitialVfsRefreshFinished(): Boolean = job.isCompleted
 
-  suspend fun awaitInitialVfsRefreshFinished(): Unit = job.await()
+  suspend fun awaitInitialVfsRefreshFinished() {
+    // A light process never runs the indexing scan that completes this refresh, so waiting for it would hang forever.
+    if (IdeProductMode.isLight) return
+    job.await()
+  }
 
   companion object {
     fun getInstance(project: Project): InitialVfsRefreshService = project.service()
