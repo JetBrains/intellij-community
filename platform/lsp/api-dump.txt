@@ -96,6 +96,7 @@ com.intellij.platform.lsp.api.LspIntegrationProvider
 - createWidgetItem(com.intellij.platform.lsp.api.LspClient,com.intellij.openapi.vfs.VirtualFile):com.intellij.platform.lsp.api.lsWidget.LspClientWidgetItem
 - createWidgetItems(com.intellij.openapi.project.Project,com.intellij.openapi.vfs.VirtualFile):java.util.List
 - a:fileOpened(com.intellij.openapi.project.Project,com.intellij.openapi.vfs.VirtualFile,com.intellij.platform.lsp.api.LspIntegrationProvider$LspClientStarter):V
+- isWorkspaceSymbolSearchAvailable(com.intellij.openapi.project.Project):Z
 f:com.intellij.platform.lsp.api.LspIntegrationProvider$Companion
 - f:getEP_NAME():com.intellij.openapi.extensions.ExtensionPointName
 com.intellij.platform.lsp.api.LspIntegrationProvider$LspClientStarter

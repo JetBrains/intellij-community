@@ -7,6 +7,7 @@ import com.intellij.openapi.progress.runBlockingCancellable
 import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.Project
 import com.intellij.platform.lsp.api.LspClient
+import com.intellij.platform.lsp.api.LspIntegrationProvider
 import com.intellij.platform.lsp.api.customization.LspWorkspaceSymbolSupport
 import com.intellij.platform.lsp.impl.LspClientImpl
 import com.intellij.platform.lsp.impl.LspClientManagerImpl
@@ -23,8 +24,14 @@ import org.eclipse.lsp4j.WorkspaceSymbol
 
 internal abstract class LspWorkspaceSymbolContributor : ChooseByNameContributorEx2, DumbAware {
 
+  /**
+   * True while a client starts or runs, or an integration can still start one, see
+   * [LspIntegrationProvider.isWorkspaceSymbolSearchAvailable]. The second check keeps the Go to Class and Go to Symbol
+   * tabs available before the first matching editor opens.
+   */
   override fun isAvailableNow(project: Project): Boolean =
-    LspClientManagerImpl.getInstanceImpl(project).hasInitializingOrRunningClients()
+    LspClientManagerImpl.getInstanceImpl(project).hasInitializingOrRunningClients() ||
+    LspIntegrationProvider.getAllExtensions().any { it.isWorkspaceSymbolSearchAvailable(project) }
 
   override fun processNames(processor: Processor<in String>, parameters: FindSymbolParameters) {
     val project = parameters.project

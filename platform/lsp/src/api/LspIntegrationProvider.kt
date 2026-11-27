@@ -101,6 +101,16 @@ interface LspIntegrationProvider {
   @RequiresBackgroundThread(generateAssertion = false /* IJPL-115548 */)
   fun fileOpened(project: Project, file: VirtualFile, clientStarter: LspClientStarter)
 
+  /**
+   * Tells whether this integration can start a client for the [project] whose server answers the `workspace/symbol` request.
+   *
+   * A `true` answer keeps Go to Class, Go to Symbol and the Search Everywhere tabs available before the first matching
+   * editor opens and starts a client. The default is `false`: then only a running client makes them available.
+   *
+   * The function may run on the EDT during an action update, so the answer must be fast.
+   */
+  fun isWorkspaceSymbolSearchAvailable(project: Project): Boolean = false
+
   fun createWidgetItems(project: Project, currentFile: VirtualFile?): List<LanguageServiceWidgetItem> =
     LspClientManager.getInstance(project).getClients(javaClass).mapNotNull { createWidgetItem(it, currentFile) }
 
