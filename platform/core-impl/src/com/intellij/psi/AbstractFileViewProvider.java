@@ -37,7 +37,9 @@ import com.intellij.psi.impl.PsiTreeChangeEventImpl;
 import com.intellij.psi.impl.file.PsiBinaryFileImpl;
 import com.intellij.psi.impl.file.PsiLargeBinaryFileImpl;
 import com.intellij.psi.impl.file.PsiLargeTextFileImpl;
+import com.intellij.psi.impl.file.impl.EagerViewProviderRevalidation;
 import com.intellij.psi.impl.file.impl.FileManager;
+import com.intellij.psi.impl.file.impl.FileManagerImpl;
 import com.intellij.psi.impl.file.impl.PossibleInvalidationKt;
 import com.intellij.psi.impl.source.PsiFileImpl;
 import com.intellij.psi.impl.source.PsiPlainTextFileImpl;
@@ -480,6 +482,18 @@ public abstract class AbstractFileViewProvider extends UserDataHolderBase implem
     invalidateCachedPsi();
     for (AbstractFileViewProvider copy : getKnownCopies()) {
       PossibleInvalidationKt.markPossiblyInvalidated(copy);
+    }
+  }
+
+  /**
+   * Clears the PSI caches of each known copy. It marks no PSI file and no copy.
+   * The final invalidation of this view provider drops its copies, so a copy needs no mark of its own.
+   * Used instead of {@link #markPossiblyInvalidated()} when {@link EagerViewProviderRevalidation} is on.
+   */
+  @ApiStatus.Internal
+  public final void clearPsiCachesOfKnownCopies() {
+    for (AbstractFileViewProvider copy : getKnownCopies()) {
+      FileManagerImpl.clearPsiCaches(copy);
     }
   }
 

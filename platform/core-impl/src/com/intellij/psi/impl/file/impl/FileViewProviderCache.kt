@@ -155,9 +155,19 @@ internal sealed interface FileViewProviderCache {
 
   /**
    * see documentation of [FileManagerEx.possiblyInvalidatePhysicalPsi]
+   * This function makes sense only with [EagerViewProviderRevalidation] flag disabled.
    */
   @RequiresWriteLock
   fun markPossiblyInvalidated()
+
+  /**
+   * Same as [markPossiblyInvalidated], but for lookups that do not perform reanimation.
+   * Valid only with [EagerViewProviderRevalidation] flag.
+   * The view providers get no mark. The caller gives [ReanimationRequest.providersToRevalidate] to [ViewProviderRevalidator].
+   * [MultiverseFileViewProviderCache] moves the view providers to the current contexts here.
+   */
+  @RequiresWriteLock
+  fun getCandidatesForRevalidation(): ReanimationRequest
 
   /**
    * Checks if [viewProvider] is still valid or not after it was marked as possibly invalidated.
@@ -191,6 +201,23 @@ internal sealed interface FileViewProviderCache {
    */
   @Contract(pure = true)
   fun getRecreationFailureReason(viewProvider: AbstractFileViewProvider): String?
+
+  /**
+   * Evaluates the cached view providers of [vFile] for [ViewProviderRevalidator].
+   * Explains why they cannot be resurrected, or returns `null` when they can or when the cache has no view provider of [vFile].
+   * Does one blocking call on the current thread, because the evaluation keeps the new view provider in a thread-local storage.
+   */
+  @RequiresReadLock
+  fun getRecreationFailureReason(vFile: VirtualFile): String?
+
+  /**
+   * @property providersToRevalidate the cached view providers that [ViewProviderRevalidator] must evaluate.
+   * @property excessProviders the view providers that the cache removed and that the caller must invalidate.
+   */
+  class ReanimationRequest(
+    val providersToRevalidate: List<FileViewProvider>,
+    val excessProviders: List<FileViewProvider>,
+  )
 
   fun interface CacheEntryConsumer {
     fun consume(file: VirtualFile, context: CodeInsightContext, provider: FileViewProvider)

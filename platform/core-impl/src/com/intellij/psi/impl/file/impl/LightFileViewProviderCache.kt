@@ -110,6 +110,9 @@ internal class LightFileViewProviderCache(
 
   override fun markPossiblyInvalidated() = throw UnsupportedOperationException()
 
+  override fun getCandidatesForRevalidation(): FileViewProviderCache.ReanimationRequest =
+    throw UnsupportedOperationException()
+
   override fun evaluateValidity(viewProvider: AbstractFileViewProvider): Boolean =
     evaluator.evaluateValidity(viewProvider)
 
@@ -140,6 +143,11 @@ internal class LightFileViewProviderCache(
 
   override fun getRecreationFailureReason(viewProvider: AbstractFileViewProvider): String? {
     return evaluator.getRecreationFailureReason(viewProvider.virtualFile, viewProvider, viewProvider.codeInsightContext)
+  }
+
+  override fun getRecreationFailureReason(vFile: VirtualFile): String? {
+    val provider = getRaw(vFile, defaultContext()) as? AbstractFileViewProvider ?: return null
+    return getRecreationFailureReason(provider)
   }
 
   private fun checkLightFileHasNoOtherPsi(vFile: VirtualFile) {

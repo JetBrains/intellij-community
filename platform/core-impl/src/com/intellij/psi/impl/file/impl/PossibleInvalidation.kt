@@ -33,6 +33,18 @@ internal fun FileViewProvider.markPossiblyInvalidated() {
   FileManagerImpl.clearPsiCaches(this)
 }
 
+/**
+ * Same as [markPossiblyInvalidated], but for [EagerViewProviderRevalidation].
+ * Call it in the marking write action.
+ * It sets no mark: the caller gives the view provider to [ViewProviderRevalidator] in an explicit list.
+ * The PSI files stay valid: only the revalidation pass can invalidate them, in a write action.
+ */
+internal fun FileViewProvider.dropCaches() {
+  LOG.assertTrue(this !is FreeThreadedFileViewProvider)
+  (this as AbstractFileViewProvider).clearPsiCachesOfKnownCopies()
+  FileManagerImpl.clearPsiCaches(this)
+}
+
 internal fun FileViewProvider.unmarkPossiblyInvalidated() {
   putUserData(IN_COMA, null)
 }
