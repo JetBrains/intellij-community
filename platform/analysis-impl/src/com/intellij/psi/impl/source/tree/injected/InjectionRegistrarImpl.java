@@ -46,9 +46,11 @@ import com.intellij.psi.impl.PsiManagerEx;
 import com.intellij.psi.impl.smartPointers.Identikit;
 import com.intellij.psi.impl.smartPointers.SelfElementInfo;
 import com.intellij.psi.impl.smartPointers.SmartPointerManagerEx;
+import com.intellij.psi.impl.source.DummyHolderFactory;
 import com.intellij.psi.impl.source.PsiFileImpl;
 import com.intellij.psi.impl.source.resolve.FileContextUtil;
 import com.intellij.psi.impl.source.tree.FileElement;
+import com.intellij.psi.impl.source.tree.TreeElement;
 import com.intellij.psi.impl.source.tree.TreeUtil;
 import com.intellij.psi.impl.source.tree.mvcc.InternalPsiVersioning;
 import com.intellij.psi.injection.ReferenceInjector;
@@ -624,6 +626,7 @@ public final class InjectionRegistrarImpl implements MultiHostRegistrar {
    *      (have to do all that manually because smart pointers are not yet updated)
    * - find similar PsiLanguageInjectionHost in the {@code newRoot} at these ranges
    *   (since newRoot is a non-physical copy of hostPsiFile with PSI diff applied, we have to do that semi-manually too)
+   *   (if the host contains oldRoot, for example a leaf of a string literal, take a copy of the host with newRoot in place of oldRoot)
    * - create fake injection using this new injection host (along with characters decoding/leaf patching)
    *   (see call to {@link #parseFile(Language, Language, DocumentWindowImpl, VirtualFile, DocumentEx, PsiFile, Project, CharSequence, List, StringBuilder, String, PsiDocumentManagerBase)} )
    * - feed two injections, the old and the new created fake to the standard tree diff
@@ -663,24 +666,43 @@ public final class InjectionRegistrarImpl implements MultiHostRegistrar {
     // and create literal escaper from that new (dummy) psi
     List<PlaceInfo> placeInfos = new SmartList<>();
     StringBuilder chars = new StringBuilder();
+    PsiElement oldRootPsi = oldRoot.getPsi();
+    // consecutive shreds of one host share one copy of the host
+    PsiLanguageInjectionHost previousOldHost = null;
+    PsiLanguageInjectionHost previousHostCopy = null;
     for (PsiLanguageInjectionHost.Shred shred : oldPlace) {
       PsiLanguageInjectionHost oldHost = shred.getHost();
       if (oldHost == null) {
         return null;
       }
-      SmartPsiElementPointer<PsiLanguageInjectionHost> hostPointer = ((ShredImpl)shred).getSmartPointer();
-      Segment hostPsiRange = hostPointer.getPsiRange();
-      Segment newInjectionHostRange = SelfElementInfo.calcActualRangeAfterDocumentEvents(hostPsiFile, hostDocument, hostPsiRange, true);
-      if (newInjectionHostRange == null) {
-        return null;
+      PsiLanguageInjectionHost newDummyInjectionHost;
+      TextRange newInjectionHostRange;
+      if (oldRootPsi != null && PsiTreeUtil.isAncestor(oldHost, oldRootPsi, true)) {
+        newDummyInjectionHost =
+          oldHost == previousOldHost ? previousHostCopy : copyHostWithNewRoot(oldHost, oldRootPsi, newRoot);
+        if (newDummyInjectionHost == null) {
+          return null;
+        }
+        previousOldHost = oldHost;
+        previousHostCopy = newDummyInjectionHost;
+        newInjectionHostRange = TextRange.from(oldHost.getTextRange().getStartOffset(), newDummyInjectionHost.getTextLength());
       }
-      Pair<PsiLanguageInjectionHost, TextRange> newHost =
-        findNewInjectionHost(hostPsiFile, oldRoot, newRoot, oldHost, newInjectionHostRange);
-      if (newHost == null) {
-        return null;
+      else {
+        SmartPsiElementPointer<PsiLanguageInjectionHost> hostPointer = ((ShredImpl)shred).getSmartPointer();
+        Segment hostPsiRange = hostPointer.getPsiRange();
+        Segment hostRangeAfterEvents =
+          SelfElementInfo.calcActualRangeAfterDocumentEvents(hostPsiFile, hostDocument, hostPsiRange, true);
+        if (hostRangeAfterEvents == null) {
+          return null;
+        }
+        Pair<PsiLanguageInjectionHost, TextRange> newHost =
+          findNewInjectionHost(hostPsiFile, oldRoot, newRoot, oldHost, hostRangeAfterEvents);
+        if (newHost == null) {
+          return null;
+        }
+        newDummyInjectionHost = newHost.first;
+        newInjectionHostRange = newHost.second;
       }
-      PsiLanguageInjectionHost newDummyInjectionHost = newHost.first;
-      newInjectionHostRange = newHost.second;
       Segment hostInjectionRange = shred.getHostRangeMarker(); // in the new document
       if (hostInjectionRange == null) {
         return null;
@@ -827,6 +849,26 @@ public final class InjectionRegistrarImpl implements MultiHostRegistrar {
     }
 
     return parsedNodes;
+  }
+
+  /**
+   * Returns a copy of {@code oldHost} in which a copy of {@code newRoot} replaces {@code oldRoot}.
+   * The copy has the new text of the host. The result is null if the copy has another structure.
+   * The copy is a clone of the AST, so no copy handler runs and the physical host stays unchanged.
+   */
+  private static @Nullable PsiLanguageInjectionHost copyHostWithNewRoot(@NotNull PsiLanguageInjectionHost oldHost,
+                                                                        @NotNull PsiElement oldRoot,
+                                                                        @NotNull ASTNode newRoot) {
+    return InternalPsiVersioning.runModificationOfVersionedPsi(() -> {
+      TreeElement hostClone = (TreeElement)oldHost.getNode().clone();
+      DummyHolderFactory.createHolder(oldHost.getManager(), hostClone, oldHost.getParent(), null);
+      if (!(hostClone.getPsi() instanceof PsiLanguageInjectionHost copyHost)) return null;
+      PsiElement rootInCopy = PsiTreeUtil.findSameElementInCopy(oldRoot, oldHost, copyHost);
+      if (rootInCopy == null || !(rootInCopy.getNode() instanceof TreeElement oldCopy)) return null;
+      TreeElement newCopy = (TreeElement)newRoot.clone();
+      DebugUtil.performPsiModification("injection host copy", () -> oldCopy.rawReplaceWithList(newCopy));
+      return copyHost;
+    });
   }
 
   /**
