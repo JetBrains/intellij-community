@@ -60,6 +60,7 @@ import com.intellij.openapi.fileEditor.workspace.compositeScopeFor
 import com.intellij.openapi.fileEditor.workspace.impl.EditorTabUiListener
 import com.intellij.openapi.fileEditor.workspace.impl.WorkspaceFileEditorManagerImpl
 import com.intellij.openapi.fileEditor.workspace.impl.refreshTabPresentation
+import com.intellij.openapi.fileEditor.workspace.impl.setBaseTabTitle
 import com.intellij.openapi.keymap.Keymap
 import com.intellij.openapi.keymap.KeymapManagerListener
 import com.intellij.openapi.keymap.KeymapUtil
@@ -2214,7 +2215,7 @@ fun setupFileTab(
         }
         val title = tabTitleTask.await()
         withContext(Dispatchers.EDT + ModalityState.any().asContextElement()) {
-          tab.setText(title)
+          setBaseTabTitle(tab, title)
           tab.setTooltipText(tooltipText)
         }
       }

@@ -51,7 +51,10 @@ import com.intellij.openapi.fileEditor.history.IdeDocumentHistory
 import com.intellij.openapi.fileEditor.impl.tabActions.CloseTab
 import com.intellij.openapi.fileEditor.workspace.EditorClosePurpose
 import com.intellij.openapi.fileEditor.workspace.impl.EditorTabKeyImpl
+import com.intellij.openapi.fileEditor.workspace.impl.baseTabTitle
 import com.intellij.openapi.fileEditor.workspace.impl.refreshTabPresentation
+import com.intellij.openapi.fileEditor.workspace.impl.refreshTabTitles
+import com.intellij.openapi.fileEditor.workspace.impl.setBaseTabTitle
 import com.intellij.openapi.options.advanced.AdvancedSettings
 import com.intellij.openapi.util.ActionCallback
 import com.intellij.openapi.util.Disposer
@@ -77,6 +80,7 @@ import com.intellij.ui.tabs.JBTabsPosition
 import com.intellij.ui.tabs.TabInfo
 import com.intellij.ui.tabs.TabInfo.DragOutDelegate
 import com.intellij.ui.tabs.TabInfoIconHolder
+import com.intellij.ui.tabs.TabsListener
 import com.intellij.ui.tabs.UiDecorator
 import com.intellij.ui.tabs.UiDecorator.UiDecoration
 import com.intellij.ui.tabs.impl.DragHelper
@@ -165,6 +169,11 @@ class EditorTabbedContainer internal constructor(
 
       override fun selectionChanged(event: FileEditorManagerEvent) {
         editorTabs.updateActive()
+      }
+    })
+    editorTabs.addListener(object : TabsListener {
+      override fun tabRemoved(tabToRemove: TabInfo) {
+        refreshTabTitles(window.owner, setOf(baseTabTitle(tabToRemove)))
       }
     })
     editorTabs.component.isFocusable = false
@@ -289,7 +298,7 @@ class EditorTabbedContainer internal constructor(
       window = window,
       editorActionGroup = ActionManager.getInstance().getAction("EditorTabActionGroup"),
       customizer = {
-        it.setText(file.presentableName)
+        setBaseTabTitle(it, file.presentableName)
         it.setTooltipText(tooltip)
         if (UISettings.getInstance().showFileIconInTabs) {
           it.setIconHolder(holderCreator(it)).setIcon(icon)

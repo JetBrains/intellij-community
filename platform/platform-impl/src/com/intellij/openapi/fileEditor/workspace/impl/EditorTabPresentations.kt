@@ -4,10 +4,20 @@ package com.intellij.openapi.fileEditor.workspace.impl
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.fileEditor.impl.EditorComposite
 import com.intellij.openapi.fileEditor.impl.EditorWindow
+import com.intellij.openapi.fileEditor.impl.EditorWindowHolder
+import com.intellij.openapi.fileEditor.impl.EditorsSplitters
+import com.intellij.openapi.fileEditor.impl.editorTabKeyImpl
 import com.intellij.openapi.fileEditor.impl.workspaceFileEditorManagerOrNull
+import com.intellij.openapi.util.Key
+import com.intellij.openapi.util.NlsContexts
+import com.intellij.ui.ClientProperty
+import com.intellij.ui.ComponentUtil
+import com.intellij.ui.tabs.TabInfo
 import com.intellij.util.concurrency.annotations.RequiresEdt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+
+private val EDITOR_TAB_BASE_TITLE: Key<String> = Key.create("EditorTabBaseTitle")
 
 /** Computes the presentation of a composite in its project and applies it to its tabs. */
 internal suspend fun refreshTabPresentation(composite: EditorComposite) {
@@ -27,12 +37,61 @@ internal suspend fun refreshTabPresentation(composite: EditorComposite) {
 /** Applies a presentation to each tab of a composite in the given windows. */
 @RequiresEdt
 internal fun applyTabPresentation(windows: List<EditorWindow>, composite: EditorComposite, value: EditorTabPresentation) {
+  val titlesBySplitters = LinkedHashMap<EditorsSplitters, MutableSet<String>>()
   for (window in windows) {
     val tab = window.findTabByComposite(composite) ?: continue
-    tab.setText(value.title)
+    val titles = titlesBySplitters.getOrPut(window.owner) { HashSet() }
+    titles.add(baseTabTitle(tab))
+    titles.add(value.title)
+    storeBaseTabTitle(tab, value.title)
     tab.setIcon(value.icon)
     tab.setTooltipText(value.tooltip)
     tab.setTabColor(value.backgroundColor)
     tab.setDefaultForegroundAndAttributes(value.foregroundColor, value.textAttributes)
   }
+  for ((splitters, titles) in titlesBySplitters) {
+    refreshTabTitles(splitters, titles)
+  }
+}
+
+/**
+ * Sets the title of a tab before the project qualifier.
+ * When the tab is in a window, the tabs of its splitters with the new or the old title get their qualifier again.
+ */
+@RequiresEdt
+internal fun setBaseTabTitle(tab: TabInfo, title: @NlsContexts.TabTitle String) {
+  val oldTitle = baseTabTitle(tab)
+  storeBaseTabTitle(tab, title)
+  val splitters = ComponentUtil.getParentOfType(EditorWindowHolder::class.java, tab.tabLabel)?.editorWindow?.owner ?: return
+  refreshTabTitles(splitters, setOf(oldTitle, title))
+}
+
+/** The title of a tab before the project qualifier. A tab with no stored title gives its text. */
+internal fun baseTabTitle(tab: TabInfo): @NlsContexts.TabTitle String {
+  return ClientProperty.get(tab.component, EDITOR_TAB_BASE_TITLE) ?: tab.text
+}
+
+/** Adds or removes the project name on the tabs of a splitters that show one title. */
+@RequiresEdt
+internal fun refreshTabTitles(splitters: EditorsSplitters, titles: Set<String>) {
+  val tabs = splitters.windows()
+    .flatMap { it.tabbedPane.tabs.tabs }
+    .filter { it.editorTabKeyImpl != null && baseTabTitle(it) in titles }
+    .toList()
+  val texts = qualifyTabTitles(
+    tabs = tabs,
+    baseTitle = ::baseTabTitle,
+    projectKey = { requireNotNull(it.editorTabKeyImpl).composite.project },
+    projectName = { requireNotNull(it.editorTabKeyImpl).composite.project.name },
+  )
+  for ((tab, text) in texts) {
+    if (tab.text != text) {
+      tab.setText(text)
+    }
+  }
+}
+
+private fun storeBaseTabTitle(tab: TabInfo, title: @NlsContexts.TabTitle String) {
+  ClientProperty.put(tab.component, EDITOR_TAB_BASE_TITLE, title)
+  tab.setText(title)
 }
