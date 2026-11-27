@@ -220,7 +220,7 @@ open class PositionManagerImpl(private val myDebugProcess: DebugProcessImpl) : P
         if (method == null) {
           return null
         }
-        else if (((method is PsiMethod && myExpectedMethodName == JVMNameUtil.getCompiledMethodName(method)) ||
+        else if (((method is PsiMethod && !method.isConstructor() && myExpectedMethodName == JVMNameUtil.getJVMMethodName(method)) ||
                   (method is PsiLambdaExpression && DebuggerUtilsEx.isLambdaName(myExpectedMethodName))) &&
                  insideBody(element!!, DebuggerUtilsEx.getBody(method))
         ) {

@@ -174,6 +174,7 @@ class IdeaDecompiler : ClassFileDecompilers.Light() {
       if (mapping != null) {
         file.putUserData(LineNumbersMapping.LINE_NUMBERS_MAPPING_KEY, LineNumbersMapping.ArrayBasedMapping(mapping))
       }
+      file.putUserData(ORIGINAL_METHOD_NAMES_KEY, saver.originalMethodNames.ifEmpty { null })
 
       return saver.result
     }
@@ -207,11 +208,24 @@ class IdeaDecompiler : ClassFileDecompilers.Light() {
   private class MyResultSaver : IResultSaver {
     var result = ""
     var mapping: IntArray? = null
+    var originalMethodNames: Map<String, Map<String, String>> = emptyMap()
 
     override fun saveClassFile(path: String, qualifiedName: String, entryName: String, content: String, mapping: IntArray?) {
+      saveClassFile(path, qualifiedName, entryName, content, mapping, emptyMap())
+    }
+
+    override fun saveClassFile(
+      path: String,
+      qualifiedName: String,
+      entryName: String,
+      content: String,
+      mapping: IntArray?,
+      originalMethodNames: Map<String, Map<String, String>>,
+    ) {
       if (result.isEmpty()) {
         result = content
         this.mapping = mapping
+        this.originalMethodNames = originalMethodNames
       }
     }
 

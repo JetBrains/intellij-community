@@ -439,7 +439,10 @@ public class LineBreakpoint<P extends JavaBreakpointProperties> extends Breakpoi
     if (file instanceof PsiClassOwner) {
       return ReadAction.compute(() -> {
         PsiMethod method = DebuggerUtilsEx.findPsiMethod(file, offset);
-        return method != null ? JVMNameUtil.getCompiledMethodName(method) : null;
+        if (method == null) {
+          return null;
+        }
+        return method.isConstructor() ? method.getName() : JVMNameUtil.getJVMMethodName(method);
       });
     }
     return null;

@@ -14,6 +14,7 @@ import com.intellij.openapi.progress.ProcessCanceledException;
 import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.util.Ref;
 import com.intellij.openapi.util.text.StringUtil;
+import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.JavaRecursiveElementVisitor;
 import com.intellij.psi.PsiAnonymousClass;
 import com.intellij.psi.PsiArrayType;
@@ -29,6 +30,7 @@ import com.intellij.psi.PsiModifier;
 import com.intellij.psi.PsiParameter;
 import com.intellij.psi.PsiPrimitiveType;
 import com.intellij.psi.PsiType;
+import com.intellij.psi.compiled.ClassFileDecompilers;
 import com.intellij.psi.impl.compiled.ClsElementImpl;
 import com.intellij.psi.util.ClassUtil;
 import com.intellij.psi.util.PsiTreeUtil;
@@ -41,6 +43,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 public final class JVMNameUtil {
@@ -322,16 +325,33 @@ public final class JVMNameUtil {
     return getJVMSignature(method, method.isConstructor(), method.getContainingClass());
   }
 
-  public static @NotNull String getJVMMethodName(@NotNull PsiMethod method) {
-    return method.isConstructor() ? CONSTRUCTOR_NAME : getCompiledMethodName(method);
-  }
-
   /**
    * Returns the name of the method in the class file.
-   * A method of the decompiled text can have an escaped name, for example {@code $$byte} for {@code byte}.
+   * The decompiled text can rename a method, for example {@code $$byte} for {@code byte}.
+   * A method of a local or anonymous class in the decompiled text has no {@link ClsElementImpl#COMPILED_ELEMENT},
+   * so this method takes its name from {@link ClassFileDecompilers.Light#ORIGINAL_METHOD_NAMES_KEY}.
    */
-  public static @NotNull String getCompiledMethodName(@NotNull PsiMethod method) {
-    return method.getUserData(ClsElementImpl.COMPILED_ELEMENT) instanceof PsiMethod compiled ? compiled.getName() : method.getName();
+  public static @NotNull String getJVMMethodName(@NotNull PsiMethod method) {
+    if (method.isConstructor()) {
+      return CONSTRUCTOR_NAME;
+    }
+    if (method.getUserData(ClsElementImpl.COMPILED_ELEMENT) instanceof PsiMethod compiled) {
+      return compiled.getName();
+    }
+    String name = method.getName();
+    PsiFile file = method.getContainingFile();
+    VirtualFile classFile = file != null ? file.getOriginalFile().getVirtualFile() : null;
+    Map<String, Map<String, String>> originalNames =
+      classFile != null ? classFile.getUserData(ClassFileDecompilers.Light.ORIGINAL_METHOD_NAMES_KEY) : null;
+    if (originalNames != null) {
+      String className = getClassVMName(method.getContainingClass());
+      Map<String, String> classNames = className != null ? originalNames.get(className.replace('.', '/')) : null;
+      String originalName = classNames != null ? classNames.get(name) : null;
+      if (originalName != null) {
+        return originalName;
+      }
+    }
+    return name;
   }
 
   private static @NotNull JVMName getJVMSignature(@Nullable PsiMethod method, boolean constructor, @Nullable PsiClass declaringClass) {

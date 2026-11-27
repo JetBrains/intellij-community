@@ -31,13 +31,19 @@ import com.intellij.openapi.util.registry.withValue
 import com.intellij.openapi.util.removeUserData
 import com.intellij.openapi.vfs.JarFileSystem
 import com.intellij.openapi.vfs.StandardFileSystems
+import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileVisitor
 import com.intellij.platform.bazel.runfiles.BazelLabel
 import com.intellij.pom.Navigatable
+import com.intellij.psi.PsiArrayInitializerMemberValue
+import com.intellij.psi.PsiClassObjectAccessExpression
 import com.intellij.psi.PsiCompiledFile
 import com.intellij.psi.PsiManager
+import com.intellij.psi.PsiMethod
+import com.intellij.psi.compiled.ClassFileDecompilers
+import com.intellij.psi.impl.compiled.ClsElementImpl
 import com.intellij.psi.impl.compiled.ClsFileImpl
 import com.intellij.testFramework.IdeaTestUtil
 import com.intellij.testFramework.PlatformTestUtil
@@ -59,6 +65,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -154,17 +161,10 @@ class IdeaDecompilerTest {
 
   @Test
   fun testStubCompatibility(): Unit = timeoutRunBlocking(timeout = 2.minutes) {
-    val classesPath = if (BazelTestUtil.isUnderBazelTest) {
-      val label = BazelLabel.fromString("@community//plugins/java-decompiler/engine:testData")
-      BazelTestUtil.getFileFromBazelRuntime(label).resolve("manual/classes").absolutePathString()
-    }
-    else {
-      "${PluginPathManager.getPluginHomePath("java-decompiler")}/engine/testData/manual/classes"
-    }
     val visitor = MyFileVisitor(PsiManager.getInstance(myFixture.project))
     val roots = listOf(
       getTestFile("${JavaTestUtil.getJavaTestDataPath()}/psi/cls/mirror"),
-      getTestFile(classesPath),
+      getTestFile(getEngineClassesPath()),
       getTestFile("${IdeaTestUtil.getMockJdk18Path().path}/jre/lib/rt.jar!/java/lang"),
     )
     readActionBlocking {
@@ -186,6 +186,45 @@ class IdeaDecompilerTest {
       assertEquals("evidence", psiFile.findElementAt(offset)?.text)
       assertTrue(text.contains("Outer.\$less\$colon\$less<String> evidence, Outer.Middle.Inner nested"), text)
     }
+  }
+
+  @Test
+  fun testKeywordMethodNameMirror(): Unit = timeoutRunBlocking(timeout = 2.minutes) {
+    val file = VfsUtil.findFileByURL(KeywordMethods::class.java.getResource("KeywordMethods.class")!!)!!
+    readAction {
+      val psiFile = PsiManager.getInstance(myFixture.project).findFile(file) as ClsFileImpl
+      BinaryFileTypeDecompilers.getInstance().allowDecompilerSlowOperation {
+        val text = psiFile.mirror.text
+        val method = psiFile.classes.single().findMethodsByName("final", false).single()
+        val identifier = psiFile.findElementAt(method.textOffset)!!
+        assertEquals("\$\$final", identifier.text)
+        assertSame(method, (identifier.parent as PsiMethod).getUserData(ClsElementImpl.COMPILED_ELEMENT))
+        assertEquals("Object", method.returnTypeElement!!.textRange.substring(text))
+      }
+    }
+  }
+
+  @Test
+  fun testAnnotationArrayClassValuesMirror(): Unit = timeoutRunBlocking(timeout = 2.minutes) {
+    val file = getTestFile("${getEngineClassesPath()}/pkg/TestAnnotationArrayClassValues.class")
+    readAction {
+      val psiFile = PsiManager.getInstance(myFixture.project).findFile(file) as ClsFileImpl
+      BinaryFileTypeDecompilers.getInstance().allowDecompilerSlowOperation {
+        val text = psiFile.mirror.text
+        val annotation = psiFile.classes.single().findMethodsByName("m", false).single().modifierList.annotations.single()
+        val classValues = (annotation.findAttributeValue("value") as PsiArrayInitializerMemberValue).initializers
+        val operandTexts = classValues.map { (it as PsiClassObjectAccessExpression).operand.textRange.substring(text) }
+        assertEquals(listOf("String[]", "int[]", "String", "int[][]"), operandTexts)
+      }
+    }
+  }
+
+  @Test
+  fun testOriginalMethodNames() {
+    val file = getTestFile("${getEngineClassesPath()}/pkg/TestKeywordMethodNames.class")
+    BinaryFileTypeDecompilers.getInstance().allowDecompilerSlowOperation { IdeaDecompiler().getText(file) }
+    val expected = mapOf("pkg/TestKeywordMethodNames" to mapOf("\$\$byte" to "byte", "\$\$do" to "do"))
+    assertEquals(expected, file.getUserData(ClassFileDecompilers.Light.ORIGINAL_METHOD_NAMES_KEY))
   }
 
   @Test
@@ -430,6 +469,14 @@ class IdeaDecompilerTest {
     }
   }
 
+  private fun getEngineClassesPath(): String {
+    if (BazelTestUtil.isUnderBazelTest) {
+      val label = BazelLabel.fromString("@community//plugins/java-decompiler/engine:testData")
+      return BazelTestUtil.getFileFromBazelRuntime(label).resolve("manual/classes").absolutePathString()
+    }
+    return "${PluginPathManager.getPluginHomePath("java-decompiler")}/engine/testData/manual/classes"
+  }
+
   private fun getTestFile(name: String): VirtualFile {
     val path = if (FileUtil.isAbsolute(name)) name else "${myFixture.testDataPath}/${name}"
     val fs = if (path.contains(URLUtil.JAR_SEPARATOR)) StandardFileSystems.jar() else StandardFileSystems.local()
@@ -484,4 +531,9 @@ class IdeaDecompilerTest {
       return true
     }
   }
+}
+
+private interface KeywordMethods {
+  @Throws(Throwable::class)
+  fun `final`(): Any
 }

@@ -11,6 +11,7 @@ import org.jetbrains.java.decompiler.util.DataInputFullStream;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.jar.JarFile;
 import java.util.jar.Manifest;
 
@@ -105,7 +106,8 @@ public class ContextUnit {
               if (DecompilerContext.getOption(IFernflowerPreferences.BYTECODE_SOURCE_MAPPING)) {
                 mapping = DecompilerContext.getBytecodeSourceMapper().getOriginalLinesMapping();
               }
-              resultSaver.saveClassFile(filename, cl.qualifiedName, entryName, content, mapping);
+              Map<String, Map<String, String>> originalMethodNames = DecompilerContext.getBytecodeSourceMapper().getOriginalMethodNames();
+              resultSaver.saveClassFile(filename, cl.qualifiedName, entryName, content, mapping, originalMethodNames);
             }
           }
         }

@@ -6,10 +6,13 @@ import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.components.Service;
 import com.intellij.openapi.extensions.ExtensionPointName;
 import com.intellij.openapi.fileTypes.BinaryFileTypeDecompilers;
+import com.intellij.openapi.util.Key;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.FileViewProvider;
 import com.intellij.psi.PsiManager;
 import org.jetbrains.annotations.NotNull;
+
+import java.util.Map;
 
 /**
  * An API to extend default IDEA .class file decompiler and handle files compiled from sources other than Java.
@@ -36,6 +39,13 @@ public final class ClassFileDecompilers {
    * attribute to avoid interfering with other decompilers.</p>
    */
   public abstract static class Light implements Decompiler {
+    /**
+     * The methods that the text of a light decompiler renamed, for example {@code $$byte} for the class file name {@code byte}.
+     * The decompiler puts the map on the decompiled class file.
+     * The map goes from an internal class name, for example {@code pkg/Outer$1Local}, to the map from the decompiled name to the class file name.
+     */
+    public static final Key<Map<String, Map<String, String>>> ORIGINAL_METHOD_NAMES_KEY = Key.create("decompiler.original.method.names");
+
     public static class CannotDecompileException extends RuntimeException {
       public CannotDecompileException(String message, Throwable cause) {
         super(message, cause);

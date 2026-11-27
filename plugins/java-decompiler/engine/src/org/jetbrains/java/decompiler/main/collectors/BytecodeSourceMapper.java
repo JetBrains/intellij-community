@@ -7,6 +7,7 @@ import org.jetbrains.java.decompiler.util.TextBuffer;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -24,6 +25,30 @@ public class BytecodeSourceMapper {
   // original line to decompiled line
   private final Map<Integer, Integer> linesMapping = new HashMap<>();
   private final Set<Integer> unmappedLines = new TreeSet<>();
+
+  // class, method name in the decompiled text, method names in the class file
+  private final Map<String, Map<String, Set<String>>> methodNames = new HashMap<>();
+
+  public void addMethodName(String className, String decompiledName, String bytecodeName) {
+    methodNames.computeIfAbsent(className, k -> new HashMap<>()).computeIfAbsent(decompiledName, k -> new HashSet<>()).add(bytecodeName);
+  }
+
+  /**
+   * Returns the methods that the decompiled text renamed: a class name to the map from the decompiled name to the class file name.
+   * A decompiled name that stands for more than one class file name is not in the map.
+   */
+  public Map<String, Map<String, String>> getOriginalMethodNames() {
+    Map<String, Map<String, String>> result = new HashMap<>();
+    for (Entry<String, Map<String, Set<String>>> classEntry : methodNames.entrySet()) {
+      for (Entry<String, Set<String>> nameEntry : classEntry.getValue().entrySet()) {
+        Set<String> bytecodeNames = nameEntry.getValue();
+        if (bytecodeNames.size() == 1 && !bytecodeNames.contains(nameEntry.getKey())) {
+          result.computeIfAbsent(classEntry.getKey(), k -> new HashMap<>()).put(nameEntry.getKey(), bytecodeNames.iterator().next());
+        }
+      }
+    }
+    return result;
+  }
 
   public void addMapping(String className, String methodName, int bytecodeOffset, int sourceLine) {
     Map<String, Map<Integer, Integer>> class_mapping = mapping.computeIfAbsent(className, k -> new LinkedHashMap<>()); // need to preserve order
