@@ -15,7 +15,7 @@ private val LOG = logger<EditorTabPreCloseCheck>()
 /**
  * A check before a request closes editor tabs, for example a confirmation dialog.
  *
- * The check runs only for a close with checks, see [FileEditorManagerImpl.closeFilesWithChecks].
+ * The check runs only for a close with the user purpose, see [EditorWindow.closeTabs] and [EditorWindow.closableTabs].
  */
 @Experimental
 interface EditorTabPreCloseCheck {

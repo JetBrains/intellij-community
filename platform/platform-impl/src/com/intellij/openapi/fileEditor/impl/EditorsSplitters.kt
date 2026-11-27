@@ -47,7 +47,6 @@ import com.intellij.openapi.fileEditor.impl.text.FileEditorDropHandler
 import com.intellij.openapi.fileEditor.workspace.EditorClosePurpose
 import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
 import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
-import com.intellij.openapi.fileEditor.workspace.EditorTabPlace
 import com.intellij.openapi.fileEditor.workspace.EditorTabPreview
 import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
 import com.intellij.openapi.fileEditor.workspace.impl.ProjectEditorTree
@@ -1247,14 +1246,6 @@ open class EditorsSplitters internal constructor(
   }
 
   /**
-   * Use `FileEditorManager.closeFile(file)`.
-   */
-  @ApiStatus.Obsolete
-  fun closeFile(file: VirtualFile, moveFocus: Boolean) {
-    closeComposites(composites = getAllComposites(file), purpose = EditorClosePurpose.PROGRAM, moveFocus = moveFocus)
-  }
-
-  /**
    * Closes each tab of [composites] here. With `PROGRAM` an empty window gets the next file that is not in the set.
    * The caller runs the pre-close check of [EditorClosePurpose.USER].
    */
@@ -1572,39 +1563,6 @@ open class EditorsSplitters internal constructor(
       previousFocusGainedTime = 0L
       focusOrderChanges.tryEmit(Unit)
     }
-  }
-
-  /**
-   * Use `OpenInRightSplitAction.openInRightSplit(project, listOf(file), requestFocus)`.
-   */
-  @ApiStatus.Obsolete
-  @JvmOverloads
-  @RequiresEdt
-  fun openInRightSplit(file: VirtualFile, requestFocus: Boolean = true, forceFocus: Boolean = false): EditorWindow? {
-    val window = currentWindow ?: return null
-    val project = window.selectedComposite?.project ?: activeProject
-    val projectManager = project.fileEditorManager
-    if (!FileEditorManagerImpl.canOpenInSplit(projectManager, file, allowSplitCopy = false)) return null
-    // a new split window takes the focus only on request, and a right window that exists becomes current
-    val activation = when {
-      !requestFocus -> if (findRightSplitWindow(window) != null) EditorTabActivation.SELECT else EditorTabActivation.BACKGROUND
-      forceFocus -> EditorTabActivation.FORCE_FOCUS
-      else -> EditorTabActivation.FOCUS
-    }
-    val composite = projectManager.openBlocking(
-      EditorOpenRequest(
-        file, activation, EditorTabPlace.RightSplit, waitForAvailability = false
-      )
-    ) as? EditorComposite
-                    ?: return null
-    return windows().firstOrNull { it.findTabByComposite(composite) != null }
-  }
-
-  private fun findRightSplitWindow(window: EditorWindow): EditorWindow? {
-    val parent = window.component.parent as? Splitter ?: return null
-    val component = parent.secondComponent
-    if (component === window.component) return null
-    return windows.find { SwingUtilities.isDescendingFrom(component, it.component) }
   }
 }
 

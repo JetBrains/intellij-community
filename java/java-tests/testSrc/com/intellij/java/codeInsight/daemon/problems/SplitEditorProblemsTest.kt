@@ -16,6 +16,7 @@ import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
 import com.intellij.openapi.fileEditor.impl.FileEditorProviderManagerImpl
 import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
 import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
+import com.intellij.openapi.fileEditor.workspace.EditorTabPlace
 import com.intellij.openapi.wm.IdeFocusManager
 import com.intellij.platform.util.coroutines.childScope
 import com.intellij.psi.JavaPsiFacade
@@ -76,8 +77,12 @@ internal class SplitEditorProblemsTest {
 
       val parentEditor = withContext(Dispatchers.EDT) {
         val editorManager = manager!!
-        editorManager.openFileInNewWindow(childClass.containingFile.virtualFile)
-        (editorManager.openFileInNewWindow(parentClass.containingFile.virtualFile).first[0] as TextEditor).editor
+        val newWindow = EditorTabPlace.NewWindow(singleEditor = false)
+        editorManager.openBlocking(EditorOpenRequest(childClass.containingFile.virtualFile, EditorTabActivation.FOCUS, newWindow))
+        val parentComposite = editorManager.openBlocking(
+          EditorOpenRequest(parentClass.containingFile.virtualFile, EditorTabActivation.FOCUS, newWindow)
+        )
+        (parentComposite.allEditors.first() as TextEditor).editor
       }
       rehighlight(parentEditor)
 

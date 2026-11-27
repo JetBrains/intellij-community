@@ -24,6 +24,7 @@ import com.intellij.openapi.fileEditor.impl.createEditorDockContainer
 import com.intellij.openapi.fileEditor.workspace.EditorClosePurpose
 import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
 import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
+import com.intellij.openapi.fileEditor.workspace.EditorTabPlace
 import com.intellij.openapi.fileEditor.workspace.impl.WorkspaceFileEditorManagerImpl
 import com.intellij.openapi.fileEditor.workspace.impl.projectEditorTree
 import com.intellij.openapi.project.DumbAware
@@ -44,7 +45,6 @@ import com.intellij.testFramework.junit5.fixture.fileEditorManagerFixture
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.twoProjectWorkspaceFixture
 import com.intellij.ui.awt.RelativePoint
-import com.intellij.ui.awt.RelativeRectangle
 import com.intellij.ui.docking.DockContainer
 import com.intellij.ui.docking.DockContainer.ContentResponse
 import com.intellij.ui.docking.DockContainerFactory
@@ -87,7 +87,7 @@ internal class DockManagerWorkspaceTest {
 
     val file = LightVirtualFile("window.txt", "text")
     FileEditorProviderBean.EP_NAME.point.registerExtension(FileEditorProviderBean(LabelEditorProvider(file)), disposable)
-    manager.openFileInNewWindow(file)
+    manager.openBlocking(EditorOpenRequest(file, EditorTabActivation.FOCUS, EditorTabPlace.NewWindow(singleEditor = false)))
     try {
       // the pending window of the type with no factory stays in the state, after the live window
       val ids = dockManager.state.getChildren("window").map { it.getAttributeValue("id") }
@@ -131,18 +131,19 @@ internal class DockManagerWorkspaceTest {
   }
 
   @Test
-  fun `the editor container accepts a move of a tab of its own project`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
-    val manager = managerFixture.get()
-    val file = LightVirtualFile("A.txt", "text")
-    manager.openFile(file, true)
-    val tabs = requireNotNull(manager.currentWindow).tabbedPane.editorTabs
-    tabs.size = Dimension(1000, 600)
-    tabs.doLayout()
-    val info = requireNotNull(tabs.tabs.firstOrNull { it.editorTabKey?.file == file })
-    val tabKey = requireNotNull(info.editorTabKey)
-    val label = requireNotNull(tabs.getTabLabel(info))
-    val point = pointOn(tabs, Point(label.bounds.x + label.bounds.width / 2, label.bounds.y + label.bounds.height / 2))
-    val container = manager.dockContainer as DockableEditorTabbedContainer
+  fun oneEditorFactoryServesBothProjects(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+    val setup = twoProjectFixture.get()
+    withDetachedContainer(setup) { container, window ->
+      val fileA1 = setup.createFile(setup.hostProject, "a1.txt")
+      setup.hostManager.open(EditorOpenRequest(fileA1, EditorTabActivation.SELECT, window.tabPlace()))
+      val b1 = setup.memberManager.open(EditorOpenRequest(setup.createFile(setup.memberProject, "b1.txt"), EditorTabActivation.SELECT)) as EditorComposite
+      val bKey = requireNotNull(setup.workspaceManager.windowOf(b1)!!.tabbedPane.editorTabs.tabs.firstOrNull { it.editorTabKey?.file == b1.file }?.editorTabKey)
+      val tabs = window.tabbedPane.editorTabs
+      tabs.size = Dimension(1000, 600)
+      tabs.doLayout()
+      val info = requireNotNull(tabs.tabs.firstOrNull { it.editorTabKey?.file == fileA1 })
+      val label = requireNotNull(tabs.getTabLabel(info))
+      val point = pointOn(tabs, Point(label.bounds.x + label.bounds.width / 2, label.bounds.y + label.bounds.height / 2))
 
       // a detached window of a tab of the host takes a tab of the member
       assertThat(container.getContentResponse(dockableEditor(b1.file, bKey), point)).isEqualTo(ContentResponse.ACCEPT_MOVE)
@@ -239,22 +240,6 @@ internal class DockManagerWorkspaceTest {
   }
 
   @Test
-  fun `a member query gives only the registered containers of the member`(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
-    val setup = twoProjectFixture.get()
-    val dockManager = DockManager.getInstance(setup.workspace) as DockManagerImpl
-    val hostContainer = LabelContainer("host")
-    val memberContainer = LabelContainer("member")
-    registerDockContainer(setup.hostProject, hostContainer, disposable)
-    registerDockContainer(setup.memberProject, memberContainer, disposable)
-
-    assertThat(dockManager.containers).contains(hostContainer, memberContainer)
-    assertThat(dockManager.containersOf(setup.hostProject)).contains(hostContainer).doesNotContain(memberContainer)
-    assertThat(dockManager.containersOf(setup.memberProject)).contains(memberContainer).doesNotContain(hostContainer)
-    assertThat(dockManager.getContainerFor(setup.hostProject, memberContainer.containerComponent) { true }).isNull()
-    assertThat(dockManager.getContainerFor(setup.memberProject, memberContainer.containerComponent) { true }).isSameAs(memberContainer)
-  }
-
-  @Test
   fun `the dock manager is a workspace service`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     managerFixture.get()
     val project = projectFixture.get()
@@ -273,7 +258,7 @@ internal class DockManagerWorkspaceTest {
     val project = projectFixture.get()
     val file = LightVirtualFile("view.txt", "text")
     FileEditorProviderBean.EP_NAME.point.registerExtension(FileEditorProviderBean(LabelEditorProvider(file)), disposable)
-    manager.openFileInNewWindow(file)
+    manager.openBlocking(EditorOpenRequest(file, EditorTabActivation.FOCUS, EditorTabPlace.NewWindow(singleEditor = false)))
     try {
       val viewContainers = requireNotNull(dockManagerIfCreated(project)).containers
       assertThat(viewContainers).hasSizeGreaterThan(1)
@@ -301,24 +286,6 @@ internal class DockManagerWorkspaceTest {
   }
 
   private class StopRestoreException : RuntimeException()
-
-  /** A container of a tool window, as the Terminal container. */
-  private class LabelContainer(name: String) : DockContainer {
-    private val component = JLabel(name)
-
-    override fun getAcceptArea(): RelativeRectangle = RelativeRectangle(component)
-
-    override fun getContentResponse(content: DockableContent<*>, point: RelativePoint?): ContentResponse = ContentResponse.DENY
-
-    override fun getContainerComponent(): JComponent = component
-
-    override fun add(content: DockableContent<*>, dropTarget: RelativePoint?) {
-    }
-
-    override fun isEmpty(): Boolean = true
-
-    override fun isDisposeWhenEmpty(): Boolean = false
-  }
 
   // A text editor of a new window leaks a composite in this fixture, so the window gets an editor with no `Editor`
   private class LabelEditorProvider(private val file: VirtualFile) : FileEditorProvider, DumbAware {

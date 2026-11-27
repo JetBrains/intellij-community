@@ -15,6 +15,7 @@ import com.intellij.openapi.fileEditor.impl.editorTabKeyImpl
 import com.intellij.openapi.fileEditor.impl.tabActions.CloseTab
 import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
 import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
+import com.intellij.openapi.fileEditor.workspace.impl.projectEditorTree
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFilePreCloseCheck
 import com.intellij.testFramework.common.timeoutRunBlocking
@@ -137,8 +138,8 @@ class FileEditorManagerTabPlacementTest : FileEditorManagerTestBase() {
       assertThat(tab.editorTabKeyImpl!!.composite.project).isSameAs(project)
     }
 
-    val tabOfFirst = tabs.first { it.editorTabKeyImpl?.composite?.file == getSourceFile("1.txt") }
-    (tabOfFirst.`object` as EditorTabKey).close()
+    val tabOfFirst = tabs.first { it.editorTabKey?.file == getSourceFile("1.txt") }
+    tabOfFirst.editorTabKey!!.close()
 
     assertOpenFiles("2.txt")
   }
@@ -153,20 +154,20 @@ class FileEditorManagerTabPlacementTest : FileEditorManagerTestBase() {
       secondWindow.closeFile(composite.file, composite, disposeIfNeeded = false)
     }
 
-    val tabOfFirst = firstWindow.tabbedPane.editorTabs.tabs.first { it.editorTabKeyImpl?.composite?.file == getSourceFile("1.txt") }
-    val tabOfSecond = firstWindow.tabbedPane.editorTabs.tabs.first { it.editorTabKeyImpl?.composite?.file == getSourceFile("2.txt") }
-    val oldKey = tabOfFirst.`object` as EditorTabKey
+    val tabOfFirst = firstWindow.tabbedPane.editorTabs.tabs.first { it.editorTabKey?.file == getSourceFile("1.txt") }
+    val tabOfSecond = firstWindow.tabbedPane.editorTabs.tabs.first { it.editorTabKey?.file == getSourceFile("2.txt") }
+    val oldKey = tabOfFirst.editorTabKey!!
     val composite = assertThatNotNull(tabOfFirst.editorTabKeyImpl?.composite)
     assertThat(firstWindow.detachComposite(composite)).isSameAs(tabOfFirst)
     assertThat(firstWindow.detachComposite(assertThatNotNull(tabOfSecond.editorTabKeyImpl?.composite))).isSameAs(tabOfSecond)
-    manager.openTabsOnStartup(
+    requireNotNull(projectEditorTree(manager.project)).openTabsOnStartup(
       window = secondWindow,
       requestFocus = false,
       windowAdded = {},
       openedFiles = listOf(TabToOpenOnStartup(tabOfFirst, isCurrentTab = false), TabToOpenOnStartup(tabOfSecond, isCurrentTab = true)),
     )
 
-    val newKey = tabOfFirst.`object` as EditorTabKey
+    val newKey = tabOfFirst.editorTabKey!!
     assertThat(newKey).isNotSameAs(oldKey)
     newKey.select(requestFocus = true)
     assertThat(secondWindow.selectedComposite).isSameAs(composite)
@@ -188,13 +189,13 @@ class FileEditorManagerTabPlacementTest : FileEditorManagerTestBase() {
   @RegistryKey(key = "ide.editor.tabs.interactive.pin.button", value = "true")
   fun testPinButtonUnpinsWithTheKey(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
     openSourceFiles("1.txt", "2.txt")
-    val tab = currentWindow().tabbedPane.editorTabs.tabs.first { it.editorTabKeyImpl?.composite?.file == getSourceFile("1.txt") }
-    (tab.`object` as EditorTabKey).setPinned(true)
+    val tab = currentWindow().tabbedPane.editorTabs.tabs.first { it.editorTabKey?.file == getSourceFile("1.txt") }
+    tab.editorTabKey!!.setPinned(true)
     val closeTab = (tab.tabLabelActions as DefaultActionGroup).getChildActionsOrStubs().filterIsInstance<CloseTab>().single()
 
     closeTab.actionPerformed(AnActionEvent.createEvent(closeTab, DataContext.EMPTY_CONTEXT, null, ActionPlaces.EDITOR_TAB, ActionUiKind.NONE, null))
 
-    assertThat((tab.`object` as EditorTabKey).isPinned).isFalse()
+    assertThat(tab.editorTabKey!!.isPinned).isFalse()
     assertOpenFiles("1.txt", "2.txt")
   }
 
@@ -263,7 +264,7 @@ class FileEditorManagerTabPlacementTest : FileEditorManagerTestBase() {
     val editorTabs = window.tabbedPane.editorTabs
     editorTabs.setBounds(0, 0, 1000, 500)
     editorTabs.doLayout()
-    val label = editorTabs.getTabLabel(editorTabs.tabs.first { it.editorTabKeyImpl?.composite?.file == file })!!
+    val label = editorTabs.getTabLabel(editorTabs.tabs.first { it.editorTabKey?.file == file })!!
     val event = MouseEvent(label, MouseEvent.MOUSE_RELEASED, System.currentTimeMillis(), modifiers,
                            label.width / 2, label.height / 2, 1, false, MouseEvent.BUTTON1)
     label.dispatchEvent(event)

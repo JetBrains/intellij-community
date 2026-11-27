@@ -14,6 +14,7 @@ import com.intellij.openapi.fileEditor.impl.EditorComposite
 import com.intellij.openapi.fileEditor.impl.EditorSplitterState
 import com.intellij.openapi.fileEditor.impl.EditorWindow
 import com.intellij.openapi.fileEditor.impl.EditorsSplitters
+import com.intellij.openapi.fileEditor.impl.EditorsSplittersStartupSkeleton
 import com.intellij.openapi.fileEditor.impl.TabToOpenOnStartup
 import com.intellij.openapi.fileEditor.impl.createTabInfo
 import com.intellij.openapi.project.Project
@@ -36,7 +37,7 @@ private val LOG = logger<ProjectEditorTree>()
  * Restores [state] into [splitters] of this tree: the splits, the windows, and one `setTabs` for each window. [prepareTab]
  * of [project] prepares each saved tab of [project]. [readyMemberTab] gives the preparation of a member whose restore
  * started already, by its member key. Each saved tab of another member becomes a [PendingTabEntry] of its window at its
- * saved index.
+ * saved index. [skeleton] is the root of the startup skeleton of [splitters], or `null`.
  */
 internal suspend fun ProjectEditorTree.restoreTabs(
   project: Project,
@@ -46,6 +47,7 @@ internal suspend fun ProjectEditorTree.restoreTabs(
   isLazyComposite: Boolean,
   prepareTab: suspend (FileEntry, windowAdded: Deferred<Unit>) -> RestoredTab?,
   readyMemberTab: (memberKey: String) -> (suspend (FileEntry, windowAdded: Deferred<Unit>) -> RestoredTab?)? = { null },
+  skeleton: EditorsSplittersStartupSkeleton.Node? = null,
 ) {
   UiBuilder(
     splitters = splitters,
@@ -55,7 +57,7 @@ internal suspend fun ProjectEditorTree.restoreTabs(
     prepareTab = prepareTab,
     readyMemberTab = readyMemberTab,
   )
-    .process(state = state, requestFocus = requestFocus) {
+    .process(state = state, skeleton = skeleton, requestFocus = requestFocus) {
       splitters.addEditorComponent(it)
       InternalUICustomization.getInstance()?.installEditorBackground(it)
     }

@@ -102,7 +102,6 @@ import com.intellij.openapi.fileEditor.workspace.impl.EditorTabPresentation
 import com.intellij.openapi.fileEditor.workspace.impl.EditorTabSelectionEvent
 import com.intellij.openapi.fileEditor.workspace.impl.EditorTabUiListener
 import com.intellij.openapi.fileEditor.workspace.impl.RestoredTab
-import com.intellij.openapi.fileEditor.workspace.impl.SelectionState
 import com.intellij.openapi.fileEditor.workspace.impl.WorkspaceFileEditorManagerImpl
 import com.intellij.openapi.fileEditor.workspace.impl.closeTabsOf
 import com.intellij.openapi.fileEditor.workspace.impl.createRestoredTab
@@ -200,7 +199,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.future.asCompletableFuture
@@ -345,32 +343,6 @@ open class FileEditorManagerImpl(
   private fun currentWorkspaceManager(): WorkspaceFileEditorManagerImpl? {
     return if (project.workspace.isDisposed) null else workspaceManager
   }
-
-  // FIXME[khb]: per-project workaround, will be removed
-  //  The future form: no guard. The workspace manager owns the one tree, and each call of this manager goes to it.
-  /**
-   * The workspace manager while it holds the tree of this manager. The open, the restore, the close and the selection of
-   * this manager go to it. `null` after the end of the workspace, and for a manager that is not the file editor manager of
-   * [project] now, as a manager that a test replaced. Such a manager uses its own tree.
-   */
-  private fun treeWorkspaceManager(): WorkspaceFileEditorManagerImpl? {
-    return currentWorkspaceManager()?.takeIf { it.treeOf(project) === editorTree }
-  }
-
-  // FIXME[khb]: per-project workaround, will be removed
-  //  Each project manager creates and keeps a tree of its own.
-  //  The future form: `private val workspaceManager: WorkspaceFileEditorManagerImpl`. The workspace manager owns the one tree, and each `W`
-  //  member of this class delegates to the workspace manager.
-  /** The tree of this manager. The first access creates it. Each `W` member of this class delegates to it. */
-  internal val editorTree: ProjectEditorTree by lazy { ProjectEditorTree(this, coroutineScope) }
-
-  // FIXME[khb]: per-project workaround, will be removed
-  //  The tree asks its project manager for the dock container.
-  //  The future form: the tree reads the dock manager of the host project, and this member goes.
-  /** The editor dock container of [focusOwner], for the tree. */
-  internal fun dockContainerFor(focusOwner: Component?): DockableEditorTabbedContainer? = getDockContainer(focusOwner)
-
-  private var contentFactory: DockableEditorContainerFactory? = null
 
   val mainSplitters: EditorsSplitters
     get() = workspaceManager.tree.mainSplitters
@@ -923,7 +895,7 @@ open class FileEditorManagerImpl(
       if (!initJob.isCompleted) {
         return null
       }
-      val workspaceManager = treeWorkspaceManager() ?: return getActiveSplitterSync().currentFile
+      val workspaceManager = currentWorkspaceManager() ?: return null
       val composite = if (EDT.isCurrentThreadEdt()) workspaceManager.selectedComposite else workspaceManager.selectedCompositeFlow.value
       return composite?.takeIf { it.project === project }?.file
     }
@@ -956,29 +928,19 @@ open class FileEditorManagerImpl(
     }
   }
 
+  /**
+   * Closes [file] in the local tabs and in the copies of each client, also under a remote client. A pre-close check that
+   * keeps the local tab keeps the copies of the clients too.
+   */
   @RequiresEdt(generateAssertion = false /* IJPL-115548 */)
-  fun closeFile(file: VirtualFile, moveFocus: Boolean, closeAllCopies: Boolean) {
-    if (closeAllCopies) {
-      // the local tabs and the copies of each client, also under a remote client
-      val closed = ClientId.withExplicitClientId(ClientId.localId).use {
-        closeBlocking(EditorCloseRequest.File(file, EditorClosePurpose.PROGRAM, moveFocus))
-      }
-      // a pre-close check that keeps the local tab keeps the copies of the clients too
-      if (closed) {
-        for (manager in allClientFileEditorManagers) {
-          manager.closeFile(file = file, closeAllCopies = true)
-        }
-      }
+  internal fun closeAllCopies(file: VirtualFile, moveFocus: Boolean) {
+    val closed = ClientId.withExplicitClientId(ClientId.localId).use {
+      closeBlocking(EditorCloseRequest.File(file, EditorClosePurpose.PROGRAM, moveFocus))
     }
-    else if (ClientId.isCurrentlyUnderLocalId) {
-      val activeSplitters = getActiveSplitterSync()
-      runBulkTabChangeInEdt(activeSplitters) {
-        val composites = activeSplitters.getAllComposites(file).filter { it.project === project }
-        activeSplitters.closeComposites(composites, EditorClosePurpose.PROGRAM, moveFocus)
+    if (closed) {
+      for (manager in allClientFileEditorManagers) {
+        manager.closeFile(file = file, closeAllCopies = true)
       }
-    }
-    else {
-      clientFileEditorManager?.closeFile(file = file, closeAllCopies = false)
     }
   }
 
@@ -1057,16 +1019,6 @@ open class FileEditorManagerImpl(
     return targetSplitters.findCurrentWindow(file)
   }
 
-  @JvmOverloads
-  fun openFileInNewWindow(file: VirtualFile, reuseOpen: Boolean = false): Pair<Array<FileEditor>, Array<FileEditorProvider>> {
-    return openBlocking(EditorOpenRequest(
-      file = file,
-      activation = EditorTabActivation.FOCUS,
-      place = EditorTabPlace.NewWindow(singleEditor = false),
-      reuseOpen = reuseOpen,
-    )).retrofit()
-  }
-
   /**
    * Returns the last sibling group of [window] if it contains [file],
    * or `null` otherwise.
@@ -1107,13 +1059,6 @@ open class FileEditorManagerImpl(
         )
       )
     }
-  }
-
-  @Suppress("DeprecatedCallableAddReplaceWith")
-  @Deprecated("Use public API.", level = DeprecationLevel.ERROR)
-  fun openFileImpl2(window: EditorWindow, file: VirtualFile, focusEditor: Boolean): Pair<Array<FileEditor>, Array<FileEditorProvider>> {
-    val activation = if (focusEditor) EditorTabActivation.FOCUS else EditorTabActivation.SELECT
-    return openBlocking(EditorOpenRequest(file, activation, window.tabPlace())).retrofit()
   }
 
   private val clientFileEditorManager: ClientFileEditorManager?
@@ -1159,13 +1104,7 @@ open class FileEditorManagerImpl(
       createCompositeForOpen(request.file, tree, fileEntry, request.hint).also { created = it }?.composite
     }
     val composite = try {
-      val workspaceManager = treeWorkspaceManager()
-      if (workspaceManager != null) {
-        workspaceManager.showTab(project, request, promise)
-      }
-      else {
-        editorTree.showTab(project, request, promise)
-      }
+      workspaceManager.showTab(project, request, promise)
     }
     catch (e: Throwable) {
       created?.let { discardFailedOpen(it.composite) }
@@ -1234,16 +1173,6 @@ open class FileEditorManagerImpl(
 
     // update frame and tab title
     scheduleUpdateFileName(request.file)
-  }
-
-  @RequiresEdt
-  fun createCompositeAndModel(
-    file: VirtualFile,
-    window: EditorWindow,
-    fileEntry: FileEntry? = null,
-    source: FileEditorOpenOptionsHint? = null,
-  ): EditorComposite? {
-    return createCompositeAndModelImpl(file, window.owner.coroutineScope, fileEntry, source, prepareDocument = false)?.composite
   }
 
   private class CompositeCreation(val composite: EditorComposite, val documentPreparation: EditorDocumentPreparation?)
@@ -1549,9 +1478,8 @@ open class FileEditorManagerImpl(
     IntentionPreviewUtils.getPreviewEditor()?.let { return it }
 
     val readsFlow = isLockFree || !EDT.isCurrentThreadEdt()
-    val workspaceManager = treeWorkspaceManager()
+    val workspaceManager = currentWorkspaceManager() ?: return null
     val composite = when {
-      workspaceManager == null -> (if (readsFlow) mainSplitters else getActiveSplitterSync()).currentCompositeFlow.value
       readsFlow -> workspaceManager.selectedCompositeFlow.value
       else -> workspaceManager.selectedComposite
     }
@@ -1624,20 +1552,8 @@ open class FileEditorManagerImpl(
         return (clientFileEditorManager ?: return VirtualFile.EMPTY_ARRAY).getSelectedFiles().toTypedArray()
       }
 
-      val selectedFiles = LinkedHashSet<VirtualFile>()
-      val workspaceManager = treeWorkspaceManager()
-      if (workspaceManager == null) {
-        val activeSplitters = splitters
-        selectedFiles.addAll(activeSplitters.selectedFiles)
-        for (each in getAllSplitters()) {
-          if (each !== activeSplitters) {
-            selectedFiles.addAll(each.selectedFiles)
-          }
-        }
-      }
-      else {
-        workspaceManager.selectedComposites.filter { it.project === project }.mapTo(selectedFiles) { it.file }
-      }
+      val workspaceManager = currentWorkspaceManager() ?: return VirtualFile.EMPTY_ARRAY
+      val selectedFiles = workspaceManager.selectedComposites.filter { it.project === project }.mapTo(LinkedHashSet()) { it.file }
       return VfsUtilCore.toVirtualFileArray(selectedFiles)
     }
 
@@ -1655,15 +1571,8 @@ open class FileEditorManagerImpl(
     if (!ClientId.isCurrentlyUnderLocalId) {
       return clientFileEditorManager?.getSelectedEditors() ?: emptyList()
     }
-    val workspaceManager = treeWorkspaceManager()
-    if (workspaceManager != null) {
-      return workspaceManager.selectedComposites.filter { it.project === project }.mapNotNullTo(LinkedHashSet()) { it.selectedEditor }
-    }
-    val selectedEditors = SmartHashSet<FileEditor>()
-    for (splitters in getAllSplitters()) {
-      splitters.addSelectedEditorsTo(selectedEditors)
-    }
-    return selectedEditors
+    val workspaceManager = currentWorkspaceManager() ?: return emptyList()
+    return workspaceManager.selectedComposites.filter { it.project === project }.mapNotNullTo(LinkedHashSet()) { it.selectedEditor }
   }
 
   override val splitters: EditorsSplitters
@@ -1678,53 +1587,10 @@ open class FileEditorManagerImpl(
   override val selectedEditor: FileEditor?
     get() = selectedEditorOf { selectedCompositeOfWorkspace() }
 
-  /**
-   * The selected composite of the workspace, or of the own tree when the workspace manager does not hold it.
-   * Off the EDT, it reads the flow of the workspace selection.
-   */
+  /** The selected composite of the workspace. Off the EDT, the value of its selection flow. `null`: the end of the workspace. */
   private fun selectedCompositeOfWorkspace(): EditorComposite? {
-    val workspaceManager = treeWorkspaceManager() ?: return splitters.currentWindow?.selectedComposite
+    val workspaceManager = currentWorkspaceManager() ?: return null
     return if (EDT.isCurrentThreadEdt()) workspaceManager.selectedComposite else workspaceManager.selectedCompositeFlow.value
-  }
-
-  /**
-   * Reports the selection of the main splitters to the workspace manager while it holds the tree of this manager.
-   * Each collector reports `null` at its end, so a closed project leaves no selection.
-   */
-  private fun reportSelectionToWorkspace(selectionFlow: StateFlow<SelectionState?>) {
-    coroutineScope.launch(Dispatchers.Unconfined) {
-      try {
-        splitterFlow.flatMapLatest { it.currentCompositeFlow }.collect { composite ->
-          treeWorkspaceManager()?.reportComposite(project, composite)
-        }
-      }
-      finally {
-        treeWorkspaceManager()?.reportComposite(project, null)
-      }
-    }
-    coroutineScope.launch(Dispatchers.Unconfined) {
-      try {
-        selectionFlow.collect { state ->
-          treeWorkspaceManager()?.reportSelection(project, state)
-        }
-      }
-      finally {
-        treeWorkspaceManager()?.reportSelection(project, null)
-      }
-    }
-  }
-
-  /**
-   * Gives the selection of the own tree to the workspace manager in place of the selection that reported last.
-   * The workspace manager calls it when the frame makes [project] its active project.
-   */
-  @RequiresEdt
-  internal fun showTreeSelectionInWorkspace() {
-    val workspaceManager = treeWorkspaceManager() ?: return
-    // the flows of the tree can still hold the tab before the last switch, so it reads the tree
-    val composite = if (initJob.isCompleted) editorTree.splitters.currentWindow?.selectedComposite else null
-    val state = composite?.selectedWithProvider?.let { SelectionState(composite = composite, fileEditorProvider = it) }
-    workspaceManager.replaceSelection(composite, state)
   }
 
   @Deprecated("The selection belongs to the workspace. Use WorkspaceFileEditorManager.getInstance(project).selectedCompositeFlow. It gives null for a selection of another project.")
@@ -1961,7 +1827,7 @@ open class FileEditorManagerImpl(
       val file = event.file
       for (openedFile in openFilesWithRemotes.asReversed()) {
         if (VfsUtilCore.isAncestor(file, openedFile, false)) {
-          closeFile(file = openedFile, moveFocus = true, closeAllCopies = true)
+          closeAllCopies(file = openedFile, moveFocus = true)
         }
       }
     }
@@ -2325,13 +2191,7 @@ open class FileEditorManagerImpl(
     }
 
     val prepareTab = restoredTabPreparation(tree = splitters.coroutineScope, isLazyComposite = isLazyComposite)
-    val workspaceManager = treeWorkspaceManager()
-    if (workspaceManager != null) {
-      workspaceManager.restoreTabs(project, splitters, state, requestFocus, isLazyComposite, prepareTab, skeleton)
-    }
-    else {
-      editorTree.restoreTabs(splitters, state, requestFocus, isLazyComposite, prepareTab, skeleton)
-    }
+    workspaceManager.restoreTabs(project, splitters, state, requestFocus, isLazyComposite, prepareTab, skeleton)
   }
 
   /** A remote client opens each saved tab of [state] through its own manager, and the step of the tree does not run. */
@@ -2620,6 +2480,23 @@ open class FileEditorManagerImpl(
     return FileEditorComposite.EMPTY
   }
 
+  /** Opens each saved tab of [state] in the current window, with no split and no dock window. */
+  @ApiStatus.Internal
+  suspend fun openSavedTabs(state: EditorSplitterState) {
+    val place = workspaceManager.currentWindow?.tabPlace() ?: EditorTabPlace.Default
+    val virtualFileManager = VirtualFileManager.getInstance()
+    for (entry in state.fileEntries) {
+      val file = virtualFileManager.findFileByUrl(entry.url) ?: continue
+      open(EditorOpenRequest(
+        file = file,
+        activation = if (entry.currentInTab) EditorTabActivation.SELECT else EditorTabActivation.BACKGROUND,
+        place = place,
+        pin = entry.pinned,
+        fileEntry = entry,
+      ))
+    }
+  }
+
   override suspend fun close(request: EditorCloseRequest): Boolean {
     return withContext(Dispatchers.EDT) {
       closeRequestInEdt(request)
@@ -2652,13 +2529,7 @@ open class FileEditorManagerImpl(
       return true
     }
 
-    val workspaceManager = treeWorkspaceManager()
-    val closed = if (workspaceManager != null) {
-      workspaceManager.closeTabsOf(project, request)
-    }
-    else {
-      editorTree.closeTabsOf(project, request)
-    }
+    val closed = workspaceManager.closeTabsOf(project, request)
     return closed
   }
 

@@ -41,6 +41,7 @@ import com.intellij.openapi.extensions.PluginId
 import com.intellij.openapi.extensions.TechnologyFilter
 import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx
 import com.intellij.openapi.fileEditor.ex.FileEditorWithProvider
+import com.intellij.openapi.fileEditor.ex.toEditorOpenRequest
 import com.intellij.openapi.fileEditor.impl.DefaultPlatformFileEditorProvider
 import com.intellij.openapi.fileEditor.impl.EditorComposite
 import com.intellij.openapi.fileEditor.impl.EditorCompositeModel
@@ -1817,8 +1818,7 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
     val primaryWindow = currentWindow(exManager)
     val secondaryWindow = createVerticalSplitter(primaryWindow, exManager)
     val request = FileEditorOpenRequest.withFocus(true).withPin(true)
-    val composite = if (suspending) exManager.openFileInWindow(file2, secondaryWindow, request)
-                    else exManager.requestOpenFileInWindow(file2, secondaryWindow, request).await()
+    val composite = openInWindow(file2, secondaryWindow, request, suspending)
     assertThat(composite.allEditors).isNotEmpty()
     assertThat(secondaryWindow.isFileOpen(file2)).isTrue()
     assertThat(secondaryWindow.getComposite(file2)!!.isPinned).isTrue()
@@ -1974,11 +1974,12 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
       manager.requestOpenFile(getSourceFile("1.txt")).await()
       val originalWindow = manager.currentWindow
       if (existingSplit) {
-        manager.splitters.openInRightSplit(getSourceFile("2.txt"), false)
+        openInRightSplit(getSourceFile("2.txt"), selectAsCurrent = true)
         manager.currentWindow = originalWindow
       }
       val file = getSourceFile("Test.java")
-      val rightWindow = manager.splitters.openInRightSplit(file, false)!!
+      // a right window that exists becomes current, and a new split window does not take the selection
+      val rightWindow = openInRightSplit(file, selectAsCurrent = existingSplit)!!
       assertThat(rightWindow.selectedFile).isEqualTo(file)
       val expectedWindow = if (existingSplit) rightWindow else originalWindow
       assertThat(manager.currentWindow).isSameAs(expectedWindow)
@@ -2008,22 +2009,16 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
 
   @ParameterizedTest
   @ValueSource(booleans = [false, true])
-  fun testExplicitWindowValidationAndDisposal(suspending: Boolean): Unit = timeoutRunBlocking {
+  fun testOpenAtTheDisposedWindowUsesTheDefaultPlace(suspending: Boolean): Unit = timeoutRunBlocking {
     withContext(Dispatchers.EDT) {
       manager.requestOpenFile(getSourceFile("1.txt")).await()
       val file = getSourceFile("2.txt")
-      val window = manager.splitters.openInRightSplit(file, false)!!
+      val window = openInRightSplit(file, selectAsCurrent = false)!!
       val request = FileEditorOpenRequest.defaults()
-      // each window is of the one tree of the workspace, so no manager refuses a window
-      assertFailsWith<IllegalArgumentException> {
-        val conflictingRequest = request.withOpenMode(FileEditorOpenMode.RIGHT_SPLIT)
-        if (suspending) manager.openFileInWindow(file, window, conflictingRequest)
-        else manager.requestOpenFileInWindow(file, window, conflictingRequest)
-      }
-      window.closeFile(file)
+      window.closeTabs(listOfNotNull(window.getComposite(project, file)), EditorClosePurpose.PROGRAM)
       assertThat(window.isDisposed).isTrue()
-      val composite = if (suspending) manager.openFileInWindow(file, window, request)
-                      else manager.requestOpenFileInWindow(file, window, request).await()
+      // the place of a disposed window is the default place
+      val composite = openInWindow(file, window, request, suspending)
       assertThat(manager.currentWindow!!.getComposite(file)).isSameAs(composite)
       assertThat(manager.currentWindow).isNotSameAs(window)
     }
@@ -2193,7 +2188,7 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
       assertThat(composite).isSameAs(originalComposite)
       assertThat(manager.windows).hasSize(1)
       withContext(Dispatchers.UiWithModelAccess) {
-        assertThat(manager.splitters.openInRightSplit(file, false)).isNull()
+        assertThat(FileEditorManagerImpl.canOpenInSplit(manager, file, allowSplitCopy = false)).isFalse()
       }
       assertThat(manager.windows).hasSize(1)
     }
@@ -2402,8 +2397,7 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
     lateinit var opening: Deferred<FileEditorComposite>
     dispatchOpenInRightSplitGesture(disposable) {
       opening = async(start = CoroutineStart.UNDISPATCHED) {
-        if (suspending) manager.openFileInWindow(file, targetWindow, request)
-        else manager.requestOpenFileInWindow(file, targetWindow, request).await()
+        openInWindow(file, targetWindow, request, suspending)
       }
     }
     opening.await()
@@ -2856,7 +2850,7 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
         assertThat(manager.getAllSplitters().flatMap { it.windows().toList() }.filter { it.isFileOpen(file) }).isEmpty()
       }
       finally {
-        manager.closeFile(file = file, moveFocus = false, closeAllCopies = true)
+        manager.closeBlocking(EditorCloseRequest.File(file, EditorClosePurpose.PROGRAM, moveFocus = false))
       }
     }
   }
@@ -3043,6 +3037,28 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
     val tertiaryWindow = createVerticalSplitter(secondaryWindow)
     manager.openBlocking(EditorOpenRequest(file, EditorTabActivation.FOCUS, tertiaryWindow.tabPlace()))
     assertThat(currentWindow()).isSameAs(tertiaryWindow)
+  }
+
+  /** Opens [file] at the place of [window]: in a coroutine, or with the blocking form and a wait for the editors. */
+  private suspend fun openInWindow(
+    file: VirtualFile,
+    window: EditorWindow,
+    request: FileEditorOpenRequest,
+    suspending: Boolean,
+  ): FileEditorComposite {
+    if (suspending) {
+      return manager.open(request.toEditorOpenRequest(file, window.tabPlace()))
+    }
+    val composite = manager.openBlocking(request.toEditorOpenRequest(file, window.tabPlace()).copy(waitForAvailability = false))
+    (composite as? EditorComposite)?.waitForAvailable()
+    return composite
+  }
+
+  /** Opens [file] in the right split with no focus. `null`: no window shows the composite. */
+  private fun openInRightSplit(file: VirtualFile, selectAsCurrent: Boolean): EditorWindow? {
+    val activation = if (selectAsCurrent) EditorTabActivation.SELECT else EditorTabActivation.BACKGROUND
+    val composite = manager.openBlocking(EditorOpenRequest(file, activation, EditorTabPlace.RightSplit, waitForAvailability = false)) as? EditorComposite ?: return null
+    return manager.windows.firstOrNull { composite in it.composites() }
   }
 
   private fun assertFileOpenOnlyIn(file: VirtualFile, window: EditorWindow) {

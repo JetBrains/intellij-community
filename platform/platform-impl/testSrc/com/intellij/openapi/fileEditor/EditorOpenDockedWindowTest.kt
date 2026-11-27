@@ -4,7 +4,10 @@ package com.intellij.openapi.fileEditor
 import com.intellij.ide.impl.OpenProjectTask
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.EDT
+import com.intellij.openapi.fileEditor.ex.toEditorOpenRequest
 import com.intellij.openapi.fileEditor.impl.createEditorDockContainer
+import com.intellij.openapi.fileEditor.workspace.EditorClosePurpose
+import com.intellij.openapi.fileEditor.workspace.EditorCloseRequest
 import com.intellij.openapi.fileEditor.workspace.impl.projectEditorTree
 import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.Project
@@ -79,7 +82,7 @@ class EditorOpenDockedWindowTest {
         windows.single().getAttributeValue("withNorthPanel")
       }
       finally {
-        manager.closeFile(file, moveFocus = false, closeAllCopies = true)
+        manager.closeBlocking(EditorCloseRequest.File(file, EditorClosePurpose.PROGRAM, moveFocus = false))
       }
     }
   }
@@ -138,8 +141,8 @@ class EditorOpenDockedWindowTest {
       try {
         val file = LightVirtualFile("first.txt", "first")
         val otherFile = LightVirtualFile("second.txt", "second")
-        val original = manager.requestOpenFileInWindow(file, window, FileEditorOpenRequest.defaults()).await()
-        manager.requestOpenFileInWindow(otherFile, window, FileEditorOpenRequest.defaults()).await()
+        val original = manager.open(FileEditorOpenRequest.defaults().toEditorOpenRequest(file, window.tabPlace()))
+        manager.open(FileEditorOpenRequest.defaults().toEditorOpenRequest(otherFile, window.tabPlace()))
         val request = FileEditorOpenRequest.defaults().withOpenMode(FileEditorOpenMode.NEW_WINDOW)
           .withReuseOpen(true).withPin(true).withSelectAsCurrent(selectAsCurrent)
         val result = if (suspending) manager.openFile(file, request) else manager.requestOpenFile(file, request).await()
@@ -149,7 +152,7 @@ class EditorOpenDockedWindowTest {
         assertThat(container.splitters.splitCount).isEqualTo(1)
       }
       finally {
-        window.fileList.toList().forEach { window.closeFile(it) }
+        window.closeTabs(window.composites().toList(), EditorClosePurpose.PROGRAM)
         Disposer.dispose(dockDisposable)
       }
     }

@@ -4,6 +4,7 @@ package com.intellij.openapi.fileEditor.impl
 import com.intellij.ide.impl.OpenProjectTask
 import com.intellij.openapi.application.UiWithModelAccess
 import com.intellij.openapi.fileEditor.FileEditorManagerKeys
+import com.intellij.openapi.fileEditor.workspace.EditorClosePurpose
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
@@ -31,7 +32,7 @@ internal class EditorWindowClosedTabsTest {
     manager.openFile(file, true)
     manager.openFile(LightVirtualFile("open.txt"), true)
     val window = requireNotNull(manager.currentWindow)
-    window.closeFile(file)
+    window.closeTabs(listOfNotNull(window.getComposite(manager.project, file)), EditorClosePurpose.PROGRAM)
     assertThat(window.hasClosedTabs()).isTrue()
 
     URLClassLoader(emptyArray(), javaClass.classLoader).use { otherClassLoader ->

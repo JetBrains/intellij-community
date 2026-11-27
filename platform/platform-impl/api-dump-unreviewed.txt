@@ -3528,10 +3528,6 @@ f:com.intellij.openapi.fileEditor.impl.EditorTabbedContainer
 f:com.intellij.openapi.fileEditor.impl.EditorWindow
 - sf:DATA_KEY:com.intellij.openapi.actionSystem.DataKey
 - f:changeOrientation():V
-- f:closeFile(com.intellij.openapi.vfs.VirtualFile,Z):V
-- f:closeFile(com.intellij.openapi.vfs.VirtualFile,Z,Z):V
-- bs:closeFile$default(com.intellij.openapi.fileEditor.impl.EditorWindow,com.intellij.openapi.vfs.VirtualFile,Z,I,java.lang.Object):V
-- bs:closeFile$default(com.intellij.openapi.fileEditor.impl.EditorWindow,com.intellij.openapi.vfs.VirtualFile,Z,Z,I,java.lang.Object):V
 - f:composites():kotlin.sequences.Sequence
 - f:findCompositeAndTab(com.intellij.openapi.vfs.VirtualFile):kotlin.Pair
 - f:getSize():java.awt.Dimension
@@ -3560,13 +3556,9 @@ c:com.intellij.openapi.fileEditor.impl.EditorsSplitters
 - f:clear():V
 - f:closeAllFiles(Z):V
 - bs:closeAllFiles$default(com.intellij.openapi.fileEditor.impl.EditorsSplitters,Z,I,java.lang.Object):V
-- f:closeFile(com.intellij.openapi.vfs.VirtualFile,Z):V
 - sf:focusDefaultComponentInSplittersIfPresent(com.intellij.openapi.project.Project):Z
 - f:getTabsAt(com.intellij.ui.awt.RelativePoint):com.intellij.ui.tabs.JBTabs
 - f:isEmptyVisible():Z
-- f:openInRightSplit(com.intellij.openapi.vfs.VirtualFile,Z):com.intellij.openapi.fileEditor.impl.EditorWindow
-- f:openInRightSplit(com.intellij.openapi.vfs.VirtualFile,Z,Z):com.intellij.openapi.fileEditor.impl.EditorWindow
-- bs:openInRightSplit$default(com.intellij.openapi.fileEditor.impl.EditorsSplitters,com.intellij.openapi.vfs.VirtualFile,Z,Z,I,java.lang.Object):com.intellij.openapi.fileEditor.impl.EditorWindow
 - p:paintComponent(java.awt.Graphics):V
 - f:trimToSize():V
 - uiSettingsChanged(com.intellij.ide.ui.UISettings):V

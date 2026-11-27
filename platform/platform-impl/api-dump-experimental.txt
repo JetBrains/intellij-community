@@ -341,12 +341,10 @@ a:com.intellij.openapi.fileEditor.ex.FileEditorManagerEx
 - com.intellij.openapi.fileEditor.FileEditorManager
 - *f:awaitLoaded(com.intellij.openapi.editor.Editor,kotlin.coroutines.Continuation):java.lang.Object
 - *:openFile(com.intellij.openapi.vfs.VirtualFile,com.intellij.openapi.fileEditor.FileEditorOpenRequest,kotlin.coroutines.Continuation):java.lang.Object
-- *f:openFileInWindow(com.intellij.openapi.vfs.VirtualFile,com.intellij.openapi.fileEditor.impl.EditorWindow,com.intellij.openapi.fileEditor.FileEditorOpenRequest,kotlin.coroutines.Continuation):java.lang.Object
 - *:openTextEditor(com.intellij.openapi.fileEditor.OpenFileDescriptor,com.intellij.openapi.fileEditor.FileEditorOpenRequest,kotlin.coroutines.Continuation):java.lang.Object
 - *:requestOpenEditor(com.intellij.openapi.fileEditor.FileEditorNavigatable,com.intellij.openapi.fileEditor.FileEditorOpenRequest):java.util.concurrent.CompletableFuture
 - *f:requestOpenFile(com.intellij.openapi.vfs.VirtualFile):java.util.concurrent.CompletableFuture
 - *:requestOpenFile(com.intellij.openapi.vfs.VirtualFile,com.intellij.openapi.fileEditor.FileEditorOpenRequest):java.util.concurrent.CompletableFuture
-- *f:requestOpenFileInWindow(com.intellij.openapi.vfs.VirtualFile,com.intellij.openapi.fileEditor.impl.EditorWindow,com.intellij.openapi.fileEditor.FileEditorOpenRequest):java.util.concurrent.CompletableFuture
 - *:requestOpenTextEditor(com.intellij.openapi.fileEditor.OpenFileDescriptor,com.intellij.openapi.fileEditor.FileEditorOpenRequest):java.util.concurrent.CompletableFuture
 a:com.intellij.openapi.fileEditor.history.IdeDocumentHistory
 - *a:reallyExcludeCurrentCommandAsNavigation():V

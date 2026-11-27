@@ -226,6 +226,7 @@ abstract class FileEditorManagerEx : FileEditorManager(), ProjectFileEditorManag
 
   /** The request of an old blocking open of [file]: the current input event names the place. */
   private fun inputEventRequest(file: VirtualFile, focusEditor: Boolean, reuseOpen: Boolean = false): EditorOpenRequest {
+    require(file.isValid) { "file is not valid: $file" }
     return EditorOpenRequest(
       file = file,
       activation = if (focusEditor) EditorTabActivation.FOCUS else EditorTabActivation.SELECT,
@@ -246,41 +247,6 @@ abstract class FileEditorManagerEx : FileEditorManager(), ProjectFileEditorManag
   override fun requestOpenFile(file: VirtualFile, request: FileEditorOpenRequest): CompletableFuture<FileEditorComposite> =
     requestOpen(resolveOpenMode(request).toEditorOpenRequest(file))
 
-  /**
-   * Opens in [window] ignoring the input event.
-   * The request must use [FileEditorOpenMode.MANAGED] or [FileEditorOpenMode.DEFAULT].
-   * A disposed window uses the normal window selection.
-   * Remote Development managers ignore the local window placement.
-   */
-  @Deprecated("Use ProjectFileEditorManager.open(request.toEditorOpenRequest(file, window.tabPlace())) in a coroutine.")
-  @ApiStatus.Experimental
-  fun requestOpenFileInWindow(file: VirtualFile, window: EditorWindow, request: FileEditorOpenRequest): CompletableFuture<FileEditorComposite> {
-    require(request.openMode == FileEditorOpenMode.MANAGED || request.openMode == FileEditorOpenMode.DEFAULT) {
-      "An explicit window requires MANAGED or DEFAULT placement"
-    }
-    return requestOpen(request.toEditorOpenRequest(file, window.tabPlace()))
-  }
-
-  /**
-   * Opens in [window] and waits for the composite. The request must use [FileEditorOpenMode.MANAGED] or [FileEditorOpenMode.DEFAULT].
-   * A disposed window uses the normal window selection. Remote Development managers ignore the local window placement.
-   */
-  @Deprecated(
-    "Use ProjectFileEditorManager.open(request.toEditorOpenRequest(file, window.tabPlace())).",
-    ReplaceWith(
-      "open(request.toEditorOpenRequest(file, window.tabPlace()))",
-      "com.intellij.openapi.fileEditor.workspace.ProjectFileEditorManager",
-      "com.intellij.openapi.fileEditor.ex.toEditorOpenRequest",
-    ),
-  )
-  @ApiStatus.Experimental
-  suspend fun openFileInWindow(file: VirtualFile, window: EditorWindow, request: FileEditorOpenRequest): FileEditorComposite {
-    require(request.openMode == FileEditorOpenMode.MANAGED || request.openMode == FileEditorOpenMode.DEFAULT) {
-      "An explicit window requires MANAGED or DEFAULT placement"
-    }
-    return open(request.toEditorOpenRequest(file, window.tabPlace()))
-  }
-
   @ApiStatus.Experimental
   override suspend fun openFile(file: VirtualFile, request: FileEditorOpenRequest): FileEditorComposite =
     open(request.toEditorOpenRequest(file))
@@ -296,6 +262,7 @@ abstract class FileEditorManagerEx : FileEditorManager(), ProjectFileEditorManag
   private fun requestOpen(request: EditorOpenRequest): CompletableFuture<FileEditorComposite> {
     return EditorOpenTracker.getInstance(project).launchEditorOpenFuture(submitContext()) {
       val composite = withContext(Dispatchers.EDT) {
+        require(request.file.isValid) { "file is not valid: ${request.file}" }
         openBlocking(request.copy(waitForAvailability = false))
       }
       if (composite is EditorComposite) {
@@ -326,22 +293,6 @@ abstract class FileEditorManagerEx : FileEditorManager(), ProjectFileEditorManag
   }
 
   private fun submitContext() = ModalityState.defaultModalityState().asContextElement() + ClientId.coroutineContext()
-
-  /**
-   * Opens the file, waits for the composite, and navigates the first editor that accepts the descriptor.
-   * NB: the returned composite is available, but a text editor inside it may still be loading.
-   *
-   * For external plugins use [openEditor] or [openTextEditor].
-   */
-  @Internal
-  open suspend fun openInEditor(
-    descriptor: FileEditorNavigatable,
-    focusEditor: Boolean,
-    openMode: FileEditorOpenMode = FileEditorOpenMode.DEFAULT,
-  ): FileEditorComposite {
-    return openEditor(descriptor, FileEditorOpenRequest.fromDescriptor(descriptor)
-      .withRequestFocus(focusEditor).withOpenMode(openMode))
-  }
 
   /**
    * Legacy synchronous API.
@@ -375,6 +326,7 @@ abstract class FileEditorManagerEx : FileEditorManager(), ProjectFileEditorManag
   fun openFileWithProviders(file: VirtualFile,
                             focusEditor: Boolean,
                             window: EditorWindow): Pair<Array<FileEditor>, Array<FileEditorProvider>> {
+    require(file.isValid) { "file is not valid: $file" }
     return openBlocking(EditorOpenRequest(
       file = file,
       activation = if (focusEditor) EditorTabActivation.FOCUS else EditorTabActivation.SELECT,

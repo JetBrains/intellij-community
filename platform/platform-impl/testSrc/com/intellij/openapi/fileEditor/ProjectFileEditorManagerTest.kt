@@ -199,7 +199,7 @@ internal class ProjectFileEditorManagerTest {
     val (_, window) = openTab(manager, file)
     val count = FileEditorManagerImpl.OPEN_FILE_SET_MODIFICATION_COUNT.modificationCount
 
-    window.closeFile(file)
+    window.closeTabs(listOfNotNull(window.getComposite(manager.project, file)), EditorClosePurpose.PROGRAM)
 
     assertThat(window.isFileOpen(file)).isFalse()
     assertThat(FileEditorManagerImpl.OPEN_FILE_SET_MODIFICATION_COUNT.modificationCount).isGreaterThan(count)

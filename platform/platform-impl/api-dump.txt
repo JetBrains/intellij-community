@@ -3187,6 +3187,10 @@ f:com.intellij.openapi.fileEditor.impl.EditorTabbedContainer
 f:com.intellij.openapi.fileEditor.impl.EditorWindow
 - f:closeAllExcept(com.intellij.openapi.vfs.VirtualFile):V
 - f:closeFile(com.intellij.openapi.vfs.VirtualFile):V
+- f:closeFile(com.intellij.openapi.vfs.VirtualFile,Z):V
+- f:closeFile(com.intellij.openapi.vfs.VirtualFile,Z,Z):V
+- bs:closeFile$default(com.intellij.openapi.fileEditor.impl.EditorWindow,com.intellij.openapi.vfs.VirtualFile,Z,I,java.lang.Object):V
+- bs:closeFile$default(com.intellij.openapi.fileEditor.impl.EditorWindow,com.intellij.openapi.vfs.VirtualFile,Z,Z,I,java.lang.Object):V
 - f:findFileComposite(com.intellij.openapi.vfs.VirtualFile):com.intellij.openapi.fileEditor.impl.EditorWithProviderComposite
 - f:findSiblings():com.intellij.openapi.fileEditor.impl.EditorWindow[]
 - f:getAllComposites():java.util.List
@@ -3223,7 +3227,6 @@ c:com.intellij.openapi.fileEditor.impl.EditorsSplitters
 - f:getWindows():com.intellij.openapi.fileEditor.impl.EditorWindow[]
 - isFloating():Z
 - f:openFilesAsync(Z):kotlinx.coroutines.Job
-- f:openInRightSplit(com.intellij.openapi.vfs.VirtualFile):com.intellij.openapi.fileEditor.impl.EditorWindow
 f:com.intellij.openapi.fileEditor.impl.EditorsSplitters$Companion
 - f:focusDefaultComponentInSplittersIfPresent(com.intellij.openapi.project.Project):Z
 c:com.intellij.openapi.fileEditor.impl.FileDocumentManagerImpl

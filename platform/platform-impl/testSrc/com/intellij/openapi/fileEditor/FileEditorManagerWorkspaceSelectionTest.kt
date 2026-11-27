@@ -15,6 +15,7 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ex.ProjectManagerEx
 import com.intellij.openapi.util.UserDataHolderBase
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.testFramework.LoggedErrorProcessor
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.common.waitUntil
 import com.intellij.testFramework.junit5.TestApplication
@@ -30,6 +31,7 @@ import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import java.beans.PropertyChangeListener
+import java.util.concurrent.CopyOnWriteArrayList
 import javax.swing.JComponent
 import javax.swing.JPanel
 import kotlin.time.Duration.Companion.milliseconds
@@ -192,6 +194,54 @@ internal class FileEditorManagerWorkspaceSelectionTest {
     chain.cancel()
 
     assertThat(notifications).isEmpty()
+  }
+
+  @Test
+  fun `a closing project loses the selection, and a later editor switch of its tab does not bring it back`(@TestDisposable disposable: Disposable): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+    val setup = fixture.get()
+    val host = setup.hostProject
+    val a = setup.createFile(host, "a.txt")
+    registerRecordingEditors(disposable, setOf(a), FileEditorPolicy.PLACE_AFTER_DEFAULT_EDITOR)
+    setup.hostManager.open(EditorOpenRequest(a, EditorTabActivation.FOCUS))
+    val composite = checkNotNull(setup.hostManager.getComposite(a)) { "No composite of $a" }
+    composite.waitForAvailable()
+    val workspaceManager = setup.workspaceManager as WorkspaceFileEditorManagerImpl
+    waitUntil(timeout = 5.seconds) { workspaceManager.editorSelectionFlow.value?.composite === composite }
+
+    // the close of the host keeps its tabs, so the tab of `a` stays the selected tab of the tree
+    workspaceManager.memberClosing(host)
+    waitUntil(timeout = 5.seconds) { workspaceManager.editorSelectionFlow.value == null }
+    composite.setSelectedEditor(composite.allEditorsWithProviders.first { it.fileEditor is RecordingEditor })
+    waitUntil(timeout = 5.seconds) { composite.selectedEditor is RecordingEditor }
+    // the derivation of the selection runs on a background thread
+    withContext(Dispatchers.Default) { delay(200.milliseconds) }
+
+    assertThat(workspaceManager.selectedCompositeFlow.value).isNull()
+    assertThat(workspaceManager.editorSelectionFlow.value).isNull()
+  }
+
+  @Test
+  fun `a background read of the selected editor logs no warning`(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+    val setup = fixture.get()
+    val a = setup.createFile(setup.hostProject, "a.txt")
+    setup.hostManager.open(EditorOpenRequest(a, EditorTabActivation.FOCUS))
+    waitUntil(timeout = 5.seconds) { setup.workspaceManager.selectedCompositeFlow.value?.file == a }
+    val warnings = CopyOnWriteArrayList<String>()
+    val processor = object : LoggedErrorProcessor() {
+      override fun processWarn(category: String, message: String, t: Throwable?): Boolean {
+        if (message.startsWith("Requesting getCurrentWindow() on BGT")) {
+          warnings.add(message)
+        }
+        return super.processWarn(category, message, t)
+      }
+    }
+
+    val editor = LoggedErrorProcessor.executeWith(processor).use {
+      withContext(Dispatchers.Default) { setup.hostManager.selectedEditor }
+    }
+
+    assertThat(editor?.file).isEqualTo(a)
+    assertThat(warnings).isEmpty()
   }
 
   private fun accessContext(): String {

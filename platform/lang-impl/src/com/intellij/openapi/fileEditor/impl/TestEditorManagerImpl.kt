@@ -132,7 +132,6 @@ internal class TestEditorManagerImpl(override val project: Project) : FileEditor
     return doOpenFile(descriptor = OpenFileDescriptor(project, request.file), request = request)
   }
 
-  // the editors of a light test are ready when the open returns
   // editor creation is EDT-confined, while the suspending API contract allows calls from any thread
   override suspend fun open(request: EditorOpenRequest): FileEditorComposite =
     EditorOpenTracker.getInstance(project).runWithTracking {
@@ -151,12 +150,6 @@ internal class TestEditorManagerImpl(override val project: Project) : FileEditor
     }
     return true
   }
-
-  override suspend fun openInEditor(
-    descriptor: FileEditorNavigatable,
-    focusEditor: Boolean,
-    openMode: FileEditorOpenMode,
-  ): FileEditorComposite = openEditor(descriptor, FileEditorOpenRequest.defaults().withRequestFocus(focusEditor))
 
   override suspend fun openTextEditor(
     descriptor: OpenFileDescriptor,

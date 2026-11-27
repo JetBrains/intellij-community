@@ -18,6 +18,7 @@ import com.intellij.openapi.fileEditor.impl.EditorComposite
 import com.intellij.openapi.fileEditor.impl.EditorSplitterState
 import com.intellij.openapi.fileEditor.impl.EditorWindow
 import com.intellij.openapi.fileEditor.impl.EditorsSplitters
+import com.intellij.openapi.fileEditor.impl.EditorsSplittersStartupSkeleton
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
 import com.intellij.openapi.fileEditor.impl.TabToOpenOnStartup
 import com.intellij.openapi.fileEditor.impl.composite
@@ -425,7 +426,8 @@ internal class WorkspaceFileEditorManagerImpl(
    * Restores [state] of [project] into [splitters]: the splits, the windows, and one `setTabs` for each window. The manager
    * of [project] prepares each saved tab of [project] with [prepareTab], and the workspace never calls it for a composite.
    * A saved tab of a member whose restore started gets a live tab. Each other saved tab of a member becomes a pending tab
-   * of its window. The restore of the main splitters ends the layout restore, also when it fails.
+   * of its window. The restore of the main splitters ends the layout restore, also when it fails. [skeleton] is the root of
+   * the startup skeleton of [splitters], or `null`.
    */
   internal suspend fun restoreTabs(
     project: Project,
@@ -434,9 +436,10 @@ internal class WorkspaceFileEditorManagerImpl(
     requestFocus: Boolean,
     isLazyComposite: Boolean,
     prepareTab: suspend (FileEntry, windowAdded: Deferred<Unit>) -> RestoredTab?,
+    skeleton: EditorsSplittersStartupSkeleton.Node? = null,
   ) {
     try {
-      tree.restoreTabs(project, splitters, state, requestFocus, isLazyComposite, prepareTab, readyMemberTab = readyMembers::get)
+      tree.restoreTabs(project, splitters, state, requestFocus, isLazyComposite, prepareTab, readyMemberTab = readyMembers::get, skeleton = skeleton)
     }
     finally {
       if (splitters === tree.mainSplitters) {
