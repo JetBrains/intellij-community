@@ -50,9 +50,10 @@ public final class EditRunConfigurationsAction extends DumbAwareAction {
     // we always show it enabled even in DumbMode,
     // 99% chances there will be some editable run configuration inside
     // and we don't want to check heavy conditions here
+    // without a project, the action opens the templates of the default project
     Project project = e.getProject();
     // a frame without a run project has only the configurations of its frame owner, and they are not for the user
-    presentation.setEnabled(project == null || project.isDisposed() || !FrameRunConfigurations.runProjectsOf(project).isEmpty());
+    presentation.setEnabled(project == null || (!project.isDisposed() && !FrameRunConfigurations.runProjectsOf(project).isEmpty()));
 
     if (e.getData(RunToolbarPopupKt.RUN_CONFIGURATION_KEY) != null) {
       presentation.setText(ExecutionBundle.message("choose.run.popup.edit"));

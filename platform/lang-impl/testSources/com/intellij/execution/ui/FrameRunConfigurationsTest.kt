@@ -120,6 +120,18 @@ internal class FrameRunConfigurationsTest {
   }
 
   @Test
+  fun `Edit Configurations is enabled without a project and disabled for a closed project`(): Unit = timeoutRunBlocking {
+    val owner = openOwner("owner")
+    val guest = openGuest("guest", owner)
+    assertThat(isEnabled(IdeActions.ACTION_EDIT_RUN_CONFIGURATIONS, guest)).isTrue()
+
+    withContext(Dispatchers.IO) { PlatformTestUtil.forceCloseProjectWithoutSaving(guest) }
+
+    assertThat(isEnabled(IdeActions.ACTION_EDIT_RUN_CONFIGURATIONS, guest)).describedAs("a closed project").isFalse()
+    assertThat(isEnabled(IdeActions.ACTION_EDIT_RUN_CONFIGURATIONS, null)).describedAs("the templates of the default project").isTrue()
+  }
+
+  @Test
   fun `the run projects follow the project order of the frame`(): Unit = timeoutRunBlocking {
     val owner = openOwner("owner")
     val first = openGuest("first", owner)
@@ -162,7 +174,7 @@ internal class FrameRunConfigurationsTest {
   }
 
   /** Tells if the action with the id [actionId] is enabled for an event of the main menu with [project]. */
-  private suspend fun isEnabled(actionId: String, project: Project): Boolean {
+  private suspend fun isEnabled(actionId: String, project: Project?): Boolean {
     val action = ActionManager.getInstance().getAction(actionId)
     val event = eventOf(action, project)
     Utils.initUpdateSession(event)
@@ -170,7 +182,7 @@ internal class FrameRunConfigurationsTest {
     return event.presentation.isEnabled
   }
 
-  private fun eventOf(action: AnAction, project: Project): AnActionEvent {
+  private fun eventOf(action: AnAction, project: Project?): AnActionEvent {
     val context = DataContext { dataId -> if (CommonDataKeys.PROJECT.`is`(dataId)) project else null }
     return AnActionEvent.createEvent(action, context, null, ActionPlaces.MAIN_MENU, ActionUiKind.NONE, null)
   }
