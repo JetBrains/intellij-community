@@ -9,6 +9,19 @@ import java.nio.file.Path
 import java.util.TreeMap
 
 /**
+ * The plugins whose component is their `ij_plugin` target, by main module.
+ *
+ * The generator writes no `dev` section for such a plugin. The component table names the `ij_plugin` label in place of
+ * `<main module>_dev_plugin`, and the bridge aspect of `ij_plugin_component.bzl` packs the plugin. A plugin of this
+ * list must conform to the `ij_plugin` layout convention, see [checkIjPluginConformance], or the run fails.
+ */
+internal val IJ_PLUGIN_COMPONENT_PLUGINS: Set<String> = linkedSetOf(
+  "intellij.cron",
+  "intellij.javascript.bun",
+  "intellij.vagrant",
+)
+
+/**
  * The system property that asks the run for the `ij_plugin` conformance report of each half, see
  * [renderIjPluginConformanceReport]. The run prints the report to stdout when the value is `true`.
  *
@@ -314,20 +327,53 @@ internal fun libraryTokenJarNames(token: String, libraryJars: Map<String, List<S
 }
 
 /**
+ * The `ij_plugin` label of each plugin of [allowlist] that [conformances] holds, keyed by main module and sorted.
+ *
+ * A plugin of [allowlist] outside [conformances] is not planned by this half, so it gets no entry. A plugin of
+ * [allowlist] that does not conform stops the run, and the message names its deviations. [halfName] names the half in
+ * that message.
+ */
+internal fun selectIjPluginComponents(
+  conformances: Collection<IjPluginConformance>,
+  allowlist: Set<String>,
+  halfName: String,
+): Map<String, String> {
+  val result = TreeMap<String, String>()
+  val failures = ArrayList<String>()
+  for (conformance in conformances) {
+    if (conformance.mainModule !in allowlist) {
+      continue
+    }
+    val label = conformance.ijPluginLabel
+    if (!conformance.conforming || label == null) {
+      failures.add("${conformance.mainModule}: ${conformance.deviations.joinToString(separator = "; ")}")
+      continue
+    }
+    result.put(conformance.mainModule, label)
+  }
+  check(failures.isEmpty()) {
+    "The ${halfName} half cannot take the ij_plugin target as the component of these plugins of IJ_PLUGIN_COMPONENT_PLUGINS, " +
+    "because their layout does not conform to the ij_plugin convention:\n" + failures.sorted().joinToString(separator = "\n") { "  $it" }
+  }
+  return result
+}
+
+/**
  * The `ij_plugin` conformance report of one half, as tab-separated lines.
  *
- * Each line of a plugin is `ij-plugin`, the half, the main module, `yes` or `no`, the `ij_plugin` label or `-`, and the
- * deviations separated by `; `. The plugins are sorted by main module. Each summary line is `ij-plugin-summary`, the
+ * Each line of a plugin is `ij-plugin`, the half, the main module, `yes` or `no`, `component` for a plugin of [allowlist]
+ * or `section` for another one, the `ij_plugin` label or `-`, and the deviations separated by `; `. The plugins are sorted by main module. Each summary line is `ij-plugin-summary`, the
  * half, a count and a text: first the conforming plugins, then each deviation by the number of plugins it stops, most
  * common first. A plugin with several deviations counts under each of them. The `alone` count is the number of plugins
- * with no other deviation.
+ * with no other deviation. [allowlist] names the plugins whose component is their `ij_plugin` target.
  */
-internal fun renderIjPluginConformanceReport(halfName: String, conformances: Collection<IjPluginConformance>): String {
+internal fun renderIjPluginConformanceReport(halfName: String, conformances: Collection<IjPluginConformance>, allowlist: Set<String>): String {
   val sorted = conformances.sortedBy { it.mainModule }
   return buildString {
     for (conformance in sorted) {
       append("ij-plugin\t").append(halfName).append('\t').append(conformance.mainModule).append('\t')
       append(if (conformance.conforming) "yes" else "no").append('\t')
+      append(if (conformance.mainModule in allowlist) "component" else "section").append('\t')
       append(conformance.ijPluginLabel ?: "-").append('\t')
       append(conformance.deviations.joinToString(separator = "; ")).append('\n')
     }

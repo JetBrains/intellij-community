@@ -969,7 +969,8 @@ internal fun distBundledModules(components: List<GeneratedPluginComponent>): Dis
  * plan file sits in another package than the call.
  *
  * A plugin with a simple packaging has no chain here. Its component is the `dev_plugin` target its own section or its
- * product package declares, and the index names that label. The component map states no bundled tier for a product
+ * product package declares, and the index names that label. A plugin of [IJ_PLUGIN_COMPONENT_PLUGINS] has its
+ * `ij_plugin` target as its component, see [DistBuildSections.pluginComponentLabel]. The component map states no bundled tier for a product
  * of [communityProducts], see [distCommunityProducts].
  */
 internal fun renderGeneratedDistPluginExecutions(
@@ -1040,7 +1041,13 @@ internal fun renderGeneratedDistPluginExecutions(
   }
   val components = groupPluginComponents(owner.pluginPlanEntries, product = { it.product }, tier = { it.tier }) { entry ->
     val packaging = owner.simplePackaging(entry.mainModule, entry.product)
-    if (packaging != null) GeneratedPluginComponent(entry.mainModule, label = owner.devPluginLabel(packaging, entry.product))
+    if (packaging != null) {
+      GeneratedPluginComponent(
+        entry.mainModule,
+        label = owner.pluginComponentLabel(packaging, entry.product),
+        ijPlugin = owner.isIjPluginComponent(entry.mainModule),
+      )
+    }
     else complexComponents.getValue(entry.product to entry.mainModule)
   }
   checkComponentMembership(components)
@@ -1207,13 +1214,19 @@ private fun renderEmbeddedProductDescriptorCall(
 
 /**
  * One plugin component, keyed by its main module: one label for every platform, or one label per platform for a
- * platform-specific plugin. The component name is the main module, so it is not stated.
+ * platform-specific plugin. The component name is the main module, so it is not stated. [ijPlugin] says that [label]
+ * is the `ij_plugin` target of the plugin, see [IJ_PLUGIN_COMPONENT_PLUGINS].
  */
 internal class GeneratedPluginComponent(
   @JvmField val mainModule: String,
   @JvmField val label: String? = null,
   @JvmField val labels: Map<String, String> = emptyMap(),
-)
+  @JvmField val ijPlugin: Boolean = false,
+) {
+  init {
+    require(!ijPlugin || label != null) { "The ij_plugin component of '$mainModule' has no label" }
+  }
+}
 /**
  * The components of [entries], keyed by product and then by tier of [DIST_COMPONENT_TIERS]. Every product of
  * [entries] has every component tier.
@@ -1272,9 +1285,10 @@ private fun checkComponentMembership(products: Map<String, Map<DistPluginTier, L
  *
  * The text states the map in the compact tables of `plugin_components` in `dist_plugin_components.bzl`, which expands
  * them at load time. The component of a plugin in most products goes into `_LABELS` or `_PLATFORM_STEMS` once, see
- * [ComponentForm]. `DIST_IJ_PLUGIN_LABELS` maps the main module of each plugin whose component is its `ij_plugin`
- * target to that label, and it is empty in a map without such a plugin, so a consumer can load it from either half.
- * A product lists the main modules of each tier in order. The override tables hold each component
+ * [ComponentForm]. The `ij_plugin` target of a plugin of [IJ_PLUGIN_COMPONENT_PLUGINS] goes into `_IJ_PLUGIN_LABELS`.
+ * `DIST_IJ_PLUGIN_LABELS` maps the main module of each such plugin to that label, and it is empty in a map without such
+ * a plugin, so a consumer can load it from either half and give the label to an attribute without the stamp class
+ * transition. A product lists the main modules of each tier in order. The override tables hold each component
  * that differs from the one of the plugin. The caller writes the `load` statement.
  */
 internal fun renderPluginComponents(
@@ -1303,6 +1317,12 @@ internal fun renderPluginComponents(
   }
   // The form of most products. The first form wins a tie, so the choice follows the product order.
   val shared = formCounts.mapValuesTo(TreeMap()) { (_, counts) -> counts.entries.maxBy { it.value }.key }
+  // `_IJ_PLUGIN_LABELS` has no override table, so an `ij_plugin` component is the component of every product.
+  for ((mainModule, counts) in formCounts) {
+    check(counts.keys.none { it is ComponentForm.IjPluginLabel } || counts.size == 1) {
+      "The plugin '$mainModule' has its ij_plugin target as the component of some products only: ${counts.keys}"
+    }
+  }
   val productLabels = LinkedHashMap<String, List<Pair<String, ComponentForm>>>()
   val productPlatformStems = LinkedHashMap<String, List<Pair<String, ComponentForm>>>()
   for ((product, tiers) in tiersByProduct) {
@@ -1314,7 +1334,7 @@ internal fun renderPluginComponents(
   append("# The component of each plugin in most products, keyed by main module.\n")
   append("_LABELS = {\n")
   for ((mainModule, form) in shared) {
-    if (form !is ComponentForm.PlatformStem) {
+    if (form !is ComponentForm.PlatformStem && form !is ComponentForm.IjPluginLabel) {
       appendComponent(mainModule, form, indent = "    ")
     }
   }
@@ -1327,6 +1347,15 @@ internal fun renderPluginComponents(
     }
   }
   append("}\n\n")
+  val ijPluginLabels = shared.filterValues { it is ComponentForm.IjPluginLabel }
+  if (ijPluginLabels.isNotEmpty()) {
+    append("# The `ij_plugin` target of each plugin whose component in every product is that target, keyed by main module.\n")
+    append("_IJ_PLUGIN_LABELS = {\n")
+    for ((mainModule, form) in ijPluginLabels) {
+      appendComponent(mainModule, form, indent = "    ")
+    }
+    append("}\n\n")
+  }
   append("# The main modules of each tier, by product key. The bundled tier is in composition order.\n")
   append("_PRODUCTS = {\n")
   for ((product, tiers) in tiersByProduct) {
@@ -1359,6 +1388,9 @@ internal fun renderPluginComponents(
   if (productPlatformStems.isNotEmpty()) {
     append("    product_platform_stems = _PRODUCT_PLATFORM_STEMS,\n")
   }
+  if (ijPluginLabels.isNotEmpty()) {
+    append("    ij_plugin_labels = _IJ_PLUGIN_LABELS,\n")
+  }
   append(")\n")
   append("\n")
   append("# The `ij_plugin` target of each plugin whose component in every product is that target, keyed by main module.\n")
@@ -1373,13 +1405,16 @@ internal fun renderPluginComponents(
 private sealed interface ComponentForm {
   data class Label(@JvmField val label: String) : ComponentForm
 
+  /** The `ij_plugin` target of the plugin, which `_IJ_PLUGIN_LABELS` states. */
+  data class IjPluginLabel(@JvmField val label: String) : ComponentForm
+
   data class PlatformStem(@JvmField val stem: String) : ComponentForm
 
   data class PlatformLabels(@JvmField val labels: Map<String, String>) : ComponentForm
 }
 
 private fun componentForm(component: GeneratedPluginComponent, planLabel: (String) -> String): ComponentForm {
-  component.label?.let { return ComponentForm.Label(planLabel(it)) }
+  component.label?.let { return if (component.ijPlugin) ComponentForm.IjPluginLabel(planLabel(it)) else ComponentForm.Label(planLabel(it)) }
   val labels = component.labels.entries.associateTo(TreeMap()) { (platform, label) -> platform to planLabel(label) }
   if (labels.keys == HOST_PLATFORMS.toSet()) {
     val (firstPlatform, firstLabel) = labels.firstEntry()
@@ -1395,6 +1430,7 @@ private fun StringBuilder.appendComponent(mainModule: String, form: ComponentFor
   append(indent).append("\"").append(mainModule).append("\": ")
   when (form) {
     is ComponentForm.Label -> append("\"").append(form.label).append("\",\n")
+    is ComponentForm.IjPluginLabel -> append("\"").append(form.label).append("\",\n")
     is ComponentForm.PlatformStem -> append("\"").append(form.stem).append("\",\n")
     is ComponentForm.PlatformLabels -> {
       append("{\n")

@@ -118,6 +118,8 @@ internal class DistBuildSections private constructor(
   private val registrySourceTrees: Map<String, List<DeclaredResourceSource>> = emptyMap(),
   /** The planned update plugins of each updater product, see [DistSectionInputs.updatePluginModules]. */
   @JvmField val updatePluginModules: Map<String, List<String>> = emptyMap(),
+  /** The plugins whose component is their `ij_plugin` target, see [IJ_PLUGIN_COMPONENT_PLUGINS]. */
+  private val ijPluginComponentPlugins: Set<String> = IJ_PLUGIN_COMPONENT_PLUGINS,
 ) {
   private val canonicalOwnerIndex = DistCanonicalOwners(verdicts.contentModuleJarLabels.mapValues { it.value.canonicalArtifact }, index)
   private val completedPluginPlans = LinkedHashMap<DistPluginPlanKey, DistPluginPlanRecord>()
@@ -126,6 +128,7 @@ internal class DistBuildSections private constructor(
   private val divergentPackagings = TreeMap<String, DistSimplePackaging>()
   private val renderedDevSections = TreeMap<String, String>()
   private val ijPluginConformances = TreeMap<String, IjPluginConformance>()
+  private val ijPluginComponents = TreeMap<String, String>()
   private val renderedResourceFilegroups = TreeMap<String, String>()
   private var resourceStatements: DistResourceStatements? = null
   private val pluginExecutionCalls = TreeMap<String, String>()
@@ -243,7 +246,10 @@ internal class DistBuildSections private constructor(
       return Collections.unmodifiableMap(ijPluginConformances)
     }
 
-  /** The body of the `dev <main module>` section of every plugin that states content or a descriptor, keyed by main module. */
+  /**
+   * The body of the `dev <main module>` section of every plugin that states content or a descriptor, keyed by main module.
+   * A plugin whose component is its `ij_plugin` target has no body, see [pluginComponentLabel].
+   */
   val devSections: Map<String, String>
     get() {
       check(boundPluginPlanEntries != null) { "The dev sections render after the plugin plan entries are bound" }
@@ -315,15 +321,22 @@ internal class DistBuildSections private constructor(
       }
     }
     simplePackagings.putAll(byPlugin)
-    checkIjPluginConformances(entries = entries, packagings = byPlugin)
+    bindIjPluginComponents(entries = entries, packagings = byPlugin)
     for ((mainModule, draft) in pendingSections) {
+      if (mainModule in ijPluginComponents) {
+        continue
+      }
       renderedDevSections.put(mainModule, draft.render(simplePackagings.get(mainModule)).body)
     }
     renderedResourceFilegroups.putAll(renderResourceFilegroups())
   }
 
-  /** Checks the `ij_plugin` conformance of every plugin of [packagings], see [checkIjPluginConformance]. */
-  private fun checkIjPluginConformances(entries: List<DistPluginPlanEntry>, packagings: Map<String, DistSimplePackaging?>) {
+  /**
+   * Checks the `ij_plugin` conformance of every plugin of [packagings], and takes the `ij_plugin` target as the component
+   * of each plugin of [ijPluginComponentPlugins]. Such a plugin renders no section, and its plans name no resource
+   * statement. A plugin of the list that does not conform stops the run, see [selectIjPluginComponents].
+   */
+  private fun bindIjPluginComponents(entries: List<DistPluginPlanEntry>, packagings: Map<String, DistSimplePackaging?>) {
     val productsByPlugin = entries.groupBy(keySelector = { it.mainModule }, valueTransform = { it.product })
     val libraryJars = libraryJarFileNames(index.targets)
     for ((mainModule, packaging) in packagings) {
@@ -343,6 +356,7 @@ internal class DistBuildSections private constructor(
         libraryJars = { libraryTokenJarNames(it, libraryJars) },
       ))
     }
+    ijPluginComponents.putAll(selectIjPluginComponents(ijPluginConformances.values, ijPluginComponentPlugins, half.name))
   }
 
   /** The `ij_plugin` target of [mainModule] as its `BUILD.bazel` states it, or `null` when the targets JSON names none. */
@@ -353,9 +367,21 @@ internal class DistBuildSections private constructor(
   }
 
   /**
+   * The component label of the simple plugin of [packaging] for [product]: the `ij_plugin` target of a plugin of
+   * [ijPluginComponentPlugins], else its `dev_plugin`, see [devPluginLabel]. The label is in the recorded form.
+   */
+  fun pluginComponentLabel(packaging: DistSimplePackaging, product: String): String {
+    return ijPluginComponents.get(packaging.mainModule) ?: devPluginLabel(packaging, product)
+  }
+
+  /** Whether the component of [mainModule] is its `ij_plugin` target, see [pluginComponentLabel]. */
+  fun isIjPluginComponent(mainModule: String): Boolean = ijPluginComponents.containsKey(mainModule)
+
+  /**
    * The resource statements of every package a plan names, keyed by the module whose section carries them.
    *
-   * The plan of every registered plugin takes part, whatever its tier. A complex plugin's chain reads the inputs through
+   * The plan of every registered plugin takes part, whatever its tier. A plugin whose component is its `ij_plugin`
+   * target takes no part, because it has no `dev` section to read them. A complex plugin's chain reads the inputs through
    * its plan file, and a simple plugin's `dev_plugin` reads them through its `files`, so both need the same statements.
    */
   private fun renderResourceFilegroups(): Map<String, String> {
@@ -364,6 +390,9 @@ internal class DistBuildSections private constructor(
       statements.addDirectory(absolutePackage = absolutePackage, packageRelativePath = packageRelativePath, requester = "the ${half.name} asset binder")
     }
     for ((key, record) in completedPluginPlans) {
+      if (key.plugin in ijPluginComponents) {
+        continue
+      }
       statements.addPlanInputs(plugin = key.plugin, inputs = record.plan.requiredRawInputs)
     }
     for ((plugin, sources) in registrySourceTrees) {

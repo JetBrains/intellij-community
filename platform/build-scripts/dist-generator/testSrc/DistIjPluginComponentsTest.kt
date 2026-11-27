@@ -10,7 +10,10 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
-/** The `ij_plugin` conformance of a plugin layout and the report of a half. */
+/**
+ * The `ij_plugin` conformance of a plugin layout, the allowlist of the plugins whose component is their `ij_plugin`
+ * target, and the report of a half.
+ */
 class DistIjPluginComponentsTest {
   @TempDir
   lateinit var dir: Path
@@ -261,6 +264,70 @@ class DistIjPluginComponentsTest {
   }
 
   @Test
+  fun `the allowlist takes the ij_plugin target of a conforming plugin, and a plugin outside the half is left out`() {
+    val conforming = IjPluginConformance(mainModule = "intellij.c", ijPluginLabel = "//plugins/c:c_plugin", deviations = emptyList())
+    val other = IjPluginConformance(mainModule = "intellij.d", ijPluginLabel = "//plugins/d:d_plugin", deviations = emptyList())
+
+    val components = selectIjPluginComponents(listOf(conforming, other), allowlist = setOf("intellij.c", "intellij.absent"), halfName = "ultimate")
+
+    assertThat(components).containsExactly(entry("intellij.c", "//plugins/c:c_plugin"))
+  }
+
+  @Test
+  fun `a plugin of the allowlist that does not conform stops the run and names its deviations`() {
+    val complex = IjPluginConformance(
+      mainModule = "intellij.c",
+      ijPluginLabel = "//plugins/c:c_plugin",
+      deviations = listOf(IjPluginDeviationRow(IjPluginDeviation.COMPLEX_CHAIN, "")),
+    )
+
+    assertThatThrownBy { selectIjPluginComponents(listOf(complex), allowlist = setOf("intellij.c"), halfName = "ultimate") }
+      .isInstanceOf(IllegalStateException::class.java)
+      .hasMessage("The ultimate half cannot take the ij_plugin target as the component of these plugins of IJ_PLUGIN_COMPONENT_PLUGINS, " +
+                  "because their layout does not conform to the ij_plugin convention:\n" +
+                  "  intellij.c: a complex chain, because the plugin keeps its plan file")
+  }
+
+  @Test
+  fun `the component map states an ij_plugin component in its own table`() {
+    val components = mapOf(
+      "Idea" to mapOf(
+        DistPluginTier.BUNDLED to listOf(
+          GeneratedPluginComponent("intellij.c", label = "//plugins/c:c_plugin", ijPlugin = true),
+          GeneratedPluginComponent("intellij.d", label = "//plugins/d:intellij.d_dev_plugin"),
+        ),
+        DistPluginTier.ADDITIONAL to emptyList(),
+      ),
+    )
+
+    val text = renderPluginComponents(components, planLabel = { it }, communityProducts = emptySet()) { emptyList() }
+
+    assertThat(text).contains("_LABELS = {\n    \"intellij.d\": \"//plugins/d:intellij.d_dev_plugin\",\n}\n")
+    assertThat(text).contains("_IJ_PLUGIN_LABELS = {\n    \"intellij.c\": \"//plugins/c:c_plugin\",\n}\n")
+    assertThat(text).contains("            \"intellij.c\",\n            \"intellij.d\",\n")
+    assertThat(text).contains("    products = _PRODUCTS,\n    ij_plugin_labels = _IJ_PLUGIN_LABELS,\n)\n")
+  }
+
+  @Test
+  fun `a component map without an ij_plugin component states no ij_plugin table`() {
+    val components = mapOf(
+      "Idea" to mapOf(
+        DistPluginTier.BUNDLED to listOf(GeneratedPluginComponent("intellij.d", label = "//plugins/d:intellij.d_dev_plugin")),
+        DistPluginTier.ADDITIONAL to emptyList(),
+      ),
+    )
+
+    val text = renderPluginComponents(components, planLabel = { it }, communityProducts = emptySet()) { emptyList() }
+
+    assertThat(text).doesNotContain("\n_IJ_PLUGIN_LABELS = ").doesNotContain("ij_plugin_labels = ")
+  }
+
+  @Test
+  fun `the pilot plugins are the allowlist`() {
+    assertThat(IJ_PLUGIN_COMPONENT_PLUGINS).containsExactly("intellij.cron", "intellij.javascript.bun", "intellij.vagrant")
+  }
+
+  @Test
   fun `the report states one line per plugin and the deviations by count`() {
     val report = renderIjPluginConformanceReport(
       halfName = "ultimate",
@@ -280,13 +347,14 @@ class DistIjPluginComponentsTest {
           deviations = listOf(IjPluginDeviationRow(IjPluginDeviation.COMPLEX_CHAIN, "")),
         ),
       ),
+      allowlist = setOf("intellij.c"),
     )
 
     val lines = listOf(
-      listOf("ij-plugin", "ultimate", "intellij.c", "yes", "//plugins/c:c_plugin", ""),
-      listOf("ij-plugin", "ultimate", "intellij.d", "no", "-",
+      listOf("ij-plugin", "ultimate", "intellij.c", "yes", "component", "//plugins/c:c_plugin", ""),
+      listOf("ij-plugin", "ultimate", "intellij.d", "no", "section", "-",
              "no ij_plugin target, because the plugin.xml has no BUILD_USING_BAZEL_MARKER; a complex chain, because the plugin keeps its plan file"),
-      listOf("ij-plugin", "ultimate", "intellij.e", "no", "//plugins/e:e_plugin", "a complex chain, because the plugin keeps its plan file"),
+      listOf("ij-plugin", "ultimate", "intellij.e", "no", "section", "//plugins/e:e_plugin", "a complex chain, because the plugin keeps its plan file"),
       listOf("ij-plugin-summary", "ultimate", "1", "conforming plugins of 3"),
       listOf("ij-plugin-summary", "ultimate", "2", "a complex chain, because the plugin keeps its plan file (1 alone)"),
       listOf("ij-plugin-summary", "ultimate", "1", "no ij_plugin target, because the plugin.xml has no BUILD_USING_BAZEL_MARKER (0 alone)"),
