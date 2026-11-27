@@ -16,6 +16,11 @@ import java.util.List;
  * Listener for {@link FileEditorManager} events. All methods are invoked in EDT.
  */
 public interface FileEditorManagerListener extends EventListener {
+  /**
+   * The editor events of one project. A move of the selection between two projects gives each project a filtered
+   * {@link #selectionChanged} event, with only the side of that project. For the selection and the pin of a workspace,
+   * subscribe to {@link #WORKSPACE_FILE_EDITOR_MANAGER}.
+   */
   @Topic.ProjectLevel
   Topic<FileEditorManagerListener> FILE_EDITOR_MANAGER = new Topic<>(FileEditorManagerListener.class, Topic.BroadcastDirection.TO_PARENT);
 
