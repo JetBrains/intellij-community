@@ -318,12 +318,11 @@ class WindowManagerImpl : WindowManagerEx(), PersistentStateComponentWithModific
     }
   }
 
-  /** Shows the new active project in its frame. A later change wins, and a frame that is gone shows nothing. */
+  /** Updates the actions for the new active project of a frame. A later change wins, and a frame that is gone updates nothing. */
   @RequiresEdt
   private fun applyActiveProject(change: ActiveProjectChange) {
     if (frameRegistry.activeProjectOf(change.frameOwner) !== change.active) return
-    val frameHelper = frameRegistry.frameHelperOf(change.frameOwner) ?: return
-    frameHelper.showActiveProject(change.active)
+    if (frameRegistry.frameHelperOf(change.frameOwner) == null) return
     ActivityTracker.getInstance().inc()
   }
 

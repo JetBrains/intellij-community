@@ -38,7 +38,6 @@ import com.intellij.openapi.vfs.isFile
 import com.intellij.openapi.vfs.newvfs.BulkFileListenerBackgroundable
 import com.intellij.openapi.vfs.newvfs.events.VFileDeleteEvent
 import com.intellij.openapi.vfs.newvfs.events.VFileEvent
-import com.intellij.openapi.wm.ex.WindowManagerEx
 import com.intellij.openapi.wm.impl.IdeFrameGuests
 import com.intellij.openapi.workspace.LegacyWorkspaceHostApi
 import com.intellij.openapi.workspace.Workspace
@@ -629,9 +628,6 @@ class WorkspaceDocumentHistory @VisibleForTesting constructor(
   }
 
   private fun goto(info: HistoryPlaceInfo, target: IdeDocumentHistoryImpl, requestFocus: Boolean) {
-    if (target !== activeExecutor()) {
-      WindowManagerEx.getInstanceEx().setActiveProject(target.memberProject)
-    }
     target.open(info, requestFocus)
   }
 

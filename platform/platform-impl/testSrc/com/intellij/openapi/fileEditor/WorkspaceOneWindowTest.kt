@@ -14,7 +14,9 @@ import com.intellij.openapi.fileEditor.workspace.impl.WorkspaceFileEditorManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.openapi.wm.ex.WindowManagerEx
 import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.common.waitUntil
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.TwoProjectWorkspace
 import com.intellij.testFramework.junit5.fixture.twoProjectWorkspaceFixture
@@ -117,6 +119,38 @@ internal class WorkspaceOneWindowTest {
     finally {
       Disposer.dispose(disposable)
     }
+  }
+
+  @Test
+  fun selectionMakesTheProjectActive(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+    val setup = fixture.get()
+    val (a, b) = openOneTabInEachProject(setup)
+    val window = setup.workspaceManager.windowOf(b)!!
+    window.setSelectedComposite(a, focusEditor = false)
+    awaitActiveProject(setup, setup.hostProject)
+
+    window.setSelectedComposite(b, focusEditor = false)
+
+    awaitActiveProject(setup, setup.memberProject)
+  }
+
+  @Test
+  fun openWithFocusMakesTheProjectActive(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+    val setup = fixture.get()
+    val (a, b) = openOneTabInEachProject(setup)
+    awaitActiveProject(setup, setup.memberProject)
+
+    setup.hostManager.open(EditorOpenRequest(a.file, EditorTabActivation.FOCUS))
+
+    assertThat(setup.workspaceManager.windowOf(a)).isNotNull().isSameAs(setup.workspaceManager.windowOf(b))
+    awaitActiveProject(setup, setup.hostProject)
+  }
+
+  private fun activeProjectOf(setup: TwoProjectWorkspace): Project = WindowManagerEx.getInstanceEx().getActiveProject(setup.hostProject)
+
+  /** Waits until [expected] is the active project. The selection reaches the active project later, on a thread of the scope of the tree. */
+  private suspend fun awaitActiveProject(setup: TwoProjectWorkspace, expected: Project) {
+    waitUntil({ "The active project is ${activeProjectOf(setup)}, not $expected" }) { activeProjectOf(setup) === expected }
   }
 
   private suspend fun openOneTabInEachProject(setup: TwoProjectWorkspace): kotlin.Pair<EditorComposite, EditorComposite> {

@@ -1144,16 +1144,12 @@ open class EditorsSplitters internal constructor(
   }
 
   internal suspend fun updateFrameTitle() {
-    val project = manager.project
     val frame = getFrame() ?: return
-    // the frame shows the editors of its active project; the editors of another project of the frame leave the title alone
-    val frameOwner = frame.project
-    fun showsThisProject(): Boolean = frameOwner == null || IdeFrameGuests.activeProjectOf(frameOwner) === project
-    if (!showsThisProject()) return
+    // the tree is the tree of the frame, so the title names the file of the selected tab of any project
     val composite = currentCompositeFlow.value
     if (composite == null) {
       withContext(Dispatchers.EDT) {
-        if (showsThisProject()) frame.setFileTitle(null, null)
+        frame.setFileTitle(null, null)
       }
     }
     else {
@@ -1166,8 +1162,7 @@ open class EditorsSplitters internal constructor(
         null
       }
       withContext(Dispatchers.EDT) {
-        // the active project can change while the title is computed; the title of the former active project stays out of the frame
-        if (showsThisProject()) frame.setFileTitle(title, ioFile)
+        frame.setFileTitle(title, ioFile)
       }
     }
   }

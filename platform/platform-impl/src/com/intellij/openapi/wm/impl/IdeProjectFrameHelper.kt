@@ -7,7 +7,6 @@ import com.intellij.openapi.application.UiWithModelAccess
 import com.intellij.openapi.application.asContextElement
 import com.intellij.openapi.components.serviceAsync
 import com.intellij.openapi.extensions.trackEachExtensionSafe
-import com.intellij.openapi.fileEditor.workspace.impl.projectEditorTree
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.wm.IdeRootPaneNorthExtension
@@ -59,21 +58,6 @@ internal class IdeProjectFrameHelper(
     toolWindowPane = pane
     editorArea = FrameEditorArea(pane)
     return pane.buttonManager.wrapWithControls(pane)
-  }
-
-  override fun showActiveProject(active: Project) {
-    if (active === getProject()) {
-      editorArea.showOwnerEditors()
-    }
-    else {
-      editorArea.showGuestEditors(active)
-    }
-    // the title of the frame names the file of the active project
-    coroutineScope.launch(CoroutineName("frame title update on active project change")) {
-      val tree = projectEditorTree(active) ?: return@launch
-      tree.initJob.join()
-      tree.mainSplitters.updateFrameTitle()
-    }
   }
 
   override fun removeGuest(guest: Project) {

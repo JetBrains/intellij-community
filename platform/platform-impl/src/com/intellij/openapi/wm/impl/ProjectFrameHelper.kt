@@ -501,11 +501,6 @@ abstract class ProjectFrameHelper internal constructor(
     guest.putUserData(GUEST_STATUS_CONNECTION_KEY, null)
   }
 
-  /** Shows [active], the new active project of this frame, see `WindowManagerEx.setActiveProject`. */
-  @RequiresEdt
-  internal open fun showActiveProject(active: Project) {
-  }
-
   /** Puts [header] above the editor area of this frame, or takes it away with `null`. A frame without an editor area ignores it. */
   @Internal
   @RequiresEdt

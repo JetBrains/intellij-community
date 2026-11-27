@@ -25,10 +25,10 @@ import org.junit.jupiter.api.Timeout
 import kotlin.io.path.writeText
 
 /**
- * An open with the focus makes its project the active project of the frame, see `WindowManagerEx.setActiveProject`.
+ * The project of the selected tab is the active project of the frame, see `WindowManagerEx.setActiveProject`.
  *
- * A frame with guests shows the editors of one project at a time. The test project owns the frame, and a mock project
- * is its guest, so the frame shows the guest until an editor of the owner takes the focus.
+ * The test project owns the frame, and a mock project is its guest. The guest stays active until a tab of the owner
+ * becomes the selected tab.
  */
 @TestApplication
 @Timeout(30)
@@ -79,23 +79,23 @@ class FileEditorManagerActiveProjectTest {
   }
 
   @Test
-  fun `a second open of an open tab with the focus makes the project active again`(): Unit = timeoutRunBlocking {
-    val file = createFile("reopened.txt")
-    manager.open(EditorOpenRequest(file, EditorTabActivation.FOCUS))
+  fun `a selection of another tab makes the project active again`(): Unit = timeoutRunBlocking {
+    manager.open(EditorOpenRequest(createFile("first.txt"), EditorTabActivation.FOCUS))
     windowManager.setActiveProject(guest)
 
-    manager.open(EditorOpenRequest(file, EditorTabActivation.FOCUS))
+    manager.open(EditorOpenRequest(createFile("second.txt"), EditorTabActivation.SELECT))
 
-    assertSame(project, windowManager.getActiveProject(project), "The frame shows the project of the tab that takes the focus")
+    assertSame(project, windowManager.getActiveProject(project), "The frame shows the project of the selected tab, also with no focus")
   }
 
   @Test
-  fun `an open without the focus leaves the active project alone`(): Unit = timeoutRunBlocking {
-    val file = createFile("background.txt")
+  fun `an open that keeps the selected tab leaves the active project alone`(): Unit = timeoutRunBlocking {
+    manager.open(EditorOpenRequest(createFile("selected.txt"), EditorTabActivation.FOCUS))
+    windowManager.setActiveProject(guest)
 
-    manager.open(EditorOpenRequest(file, EditorTabActivation.SELECT))
+    manager.open(EditorOpenRequest(createFile("background.txt"), EditorTabActivation.BACKGROUND))
 
-    assertSame(guest, windowManager.getActiveProject(project), "A background open shows no other project")
+    assertSame(guest, windowManager.getActiveProject(project), "An open that selects no tab shows no other project")
   }
 
   private fun createFile(name: String): VirtualFile {

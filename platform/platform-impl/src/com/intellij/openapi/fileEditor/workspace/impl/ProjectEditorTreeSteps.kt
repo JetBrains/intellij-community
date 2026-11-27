@@ -18,7 +18,6 @@ import com.intellij.openapi.options.advanced.AdvancedSettings
 import com.intellij.openapi.ui.Splitter
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
-import com.intellij.openapi.wm.ex.WindowManagerEx
 import com.intellij.openapi.workspace.workspace
 import com.intellij.platform.fileEditor.FileEntry
 import com.intellij.ui.docking.DockManager
@@ -29,9 +28,9 @@ import kotlinx.coroutines.CoroutineScope
 import javax.swing.JSplitPane
 import javax.swing.SwingUtilities
 
-/** The window of an open at the [EditorTabPlace.Default] place. */
+/** The window of an open of [manager] at the [EditorTabPlace.Default] place. */
 @RequiresEdt
-internal fun ProjectEditorTree.windowToOpen(request: EditorOpenRequest): EditorWindow {
+internal fun ProjectEditorTree.windowToOpen(manager: FileEditorManagerImpl, request: EditorOpenRequest): EditorWindow {
   val forceUseActiveSplitter = !AdvancedSettings.getBoolean(FileEditorManagerImpl.EDITOR_OPEN_INACTIVE_SPLITTER)
   val existingWindow = when {
     forceUseActiveSplitter -> getActiveSplitterSync().currentWindow
@@ -112,10 +111,6 @@ private fun ProjectEditorTree.showTabInWindow(
       }
       throw e
     }
-    if (request.activation >= EditorTabActivation.FOCUS) {
-      // a frame with guests shows the editors of one project at a time, see FrameEditorArea
-      WindowManagerEx.getInstanceEx().setActiveProject(project)
-    }
     if (!isNewEditor && request.fileEntry != null) {
       window.owner.afterFileOpen(file)
     }
@@ -166,16 +161,16 @@ private fun ProjectEditorTree.showTabInNewWindow(
  * with one editor, or the right window of the current window. `null`: the open needs a new split window.
  */
 @RequiresEdt
-private fun ProjectEditorTree.rightSplitTargetOf(file: VirtualFile): EditorWindow? {
-  val isRightSplitAvailable = FileEditorManagerImpl.canOpenInSplit(manager, file, allowSplitCopy = false)
+private fun ProjectEditorTree.rightSplitTargetOf(project: Project, file: VirtualFile): EditorWindow? {
+  val isRightSplitAvailable = FileEditorManagerImpl.canOpenInSplit(project.fileEditorManager, file, allowSplitCopy = false)
   if (!isRightSplitAvailable) {
     // the file has one editor, so the open editor is selected in its window
-    windows.firstOrNull { it.getComposite(manager.project, file) != null }?.let { return it }
+    windows.firstOrNull { it.getComposite(project, file) != null }?.let { return it }
   }
   val window = splitters.currentWindow ?: return null
   if (window.inSplitter()) {
     val target = window.siblings().lastOrNull()
-    if (target != null && target.getComposite(manager.project, file) != null) {
+    if (target != null && target.getComposite(project, file) != null) {
       // already in right splitter
       return target
     }
@@ -216,8 +211,8 @@ private fun ProjectEditorTree.showTabInSplitWindow(
 
 /**
  * The EDT step of the close of a project. It finds the windows of the composites of [project], and holds no rule. A tab of
- * another project stays. [EditorCloseRequest.All] with [EditorClosePurpose.PROJECT_CLOSED] closes the tabs of [project] in
- * each splitters, and each other purpose closes them in the active splitters.
+ * another project stays. [EditorCloseRequest.All] closes the tabs of [project] in each splitters. A user close keeps each
+ * vetoed tab and gives `false`. [EditorClosePurpose.PROJECT_CLOSED] and a closed project skip the check.
  */
 @RequiresEdt
 internal fun ProjectEditorTree.closeTabsOf(project: Project, request: EditorCloseRequest): Boolean {
@@ -225,16 +220,10 @@ internal fun ProjectEditorTree.closeTabsOf(project: Project, request: EditorClos
     is EditorCloseRequest.All -> {
       if (request.purpose == EditorClosePurpose.PROJECT_CLOSED || !project.isOpen) {
         // a closed project disposes its editors with no refill and no pre-close check, also in its disposed windows
-        val splitters = getActiveSplitterSync()
-        if (request.purpose == EditorClosePurpose.PROJECT_CLOSED) {
-          splitters.closeAllFiles(repaint = false)
-        }
-        else {
-          runBulkTabChange(splitters) { splitters.closeAllFiles(repaint = true) }
-        }
+        closeAllTabsOf(project, request.purpose)
         return true
       }
-      // the tabs of the main window and of each dock window. All files close, so no window gets a refill.
+      // the own tabs of the main window and of each dock window, with no focus move
       getAllSplitters().flatMap { splitters -> splitters.windows().flatMap { it.composites() } } to false
     }
     is EditorCloseRequest.File -> getAllComposites(request.file) to request.moveFocus
