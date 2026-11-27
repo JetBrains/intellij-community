@@ -13,6 +13,7 @@ import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.edtWriteAction
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.application.writeAction
+import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.fileTypes.PlainTextFileType
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
@@ -46,6 +47,7 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import java.lang.ref.Reference
 import kotlin.io.path.Path
 
 /**
@@ -65,6 +67,7 @@ internal class SmartPointerGenerationInvalidationTest {
   private val droppedContextJavaFile by sourceRoot.virtualFileFixture("D.java", "class D {}")
   private val remappedContextJavaFile by sourceRoot.virtualFileFixture("E.java", "class E {}")
   private val copiedTextFile by sourceRoot.virtualFileFixture("F.txt", "text")
+  private val detachedDocumentJavaFile by sourceRoot.virtualFileFixture("G.java", "class G {}")
   private val disposable by disposableFixture()
 
   /**
@@ -409,6 +412,54 @@ internal class SmartPointerGenerationInvalidationTest {
       assertEquals(contextA, contextOf(pointerA), "The live context must stay")
       assertNull(pointerB.containingFile, "The pointer of the dead context must not resolve")
     }
+  }
+
+  /**
+   * A detached context-aware pointer must return `null` from `containingFile` even when the virtual file has a cached document.
+   * Without the guard, `SmartPsiElementPointerImpl.getContainingFile` falls back to `PsiDocumentManager.getPsiFile(doc)` and returns
+   * a file from a different context.
+   */
+  @Test
+  fun `detached pointer returns null containingFile when document is cached`() = timeoutRunBlocking {
+    val contextA = TestContext("A")
+    val contextB = TestContext("B")
+    val twoContexts = Disposer.newDisposable(disposable, "G.java has the contexts A and B")
+    replaceContexts(detachedDocumentJavaFile, listOf(contextA, contextB), twoContexts, invalidate = false)
+
+    val document = readAction { FileDocumentManager.getInstance().getDocument(detachedDocumentJavaFile) }
+    assertNotNull(document, "Precondition: the file must have a document")
+
+    val pointerA = readAction {
+      val psiFileA = PsiManager.getInstance(project).findFile(detachedDocumentJavaFile, contextA)!!
+      SmartPointerManager.createPointer(psiFileA.firstChild)
+    }
+    val pointerB = readAction {
+      val psiFileB = PsiManager.getInstance(project).findFile(detachedDocumentJavaFile, contextB)!!
+      SmartPointerManager.createPointer(psiFileB.firstChild)
+    }
+    val filePointerB = readAction {
+      val psiFileB = PsiManager.getInstance(project).findFile(detachedDocumentJavaFile, contextB)!!
+      SmartPointerManager.createPointer(psiFileB)
+    }
+
+    readAction {
+      assertEquals(contextA, pointerA.containingFile?.codeInsightContext, "Precondition: pointer A resolves in context A")
+      assertEquals(contextB, pointerB.containingFile?.codeInsightContext, "Precondition: pointer B resolves in context B")
+      assertNotNull(filePointerB.containingFile, "Precondition: file pointer B resolves before context removal")
+    }
+
+    Disposer.dispose(twoContexts)
+    replaceContexts(detachedDocumentJavaFile, listOf(contextA), disposable)
+
+    readAction {
+      assertNotNull(FileDocumentManager.getInstance().getCachedDocument(detachedDocumentJavaFile),
+                    "Precondition: the document must stay cached")
+      assertEquals(contextA, pointerA.containingFile?.codeInsightContext, "The pointer in the live context must keep its context")
+      assertNull(pointerB.element, "The detached element pointer must not resolve to an element")
+      assertNull(pointerB.containingFile, "The detached element pointer must not fall back to the cached document")
+      assertNull(filePointerB.containingFile, "The detached file pointer must return null from containingFile")
+    }
+    Reference.reachabilityFence(document)
   }
 
   /**

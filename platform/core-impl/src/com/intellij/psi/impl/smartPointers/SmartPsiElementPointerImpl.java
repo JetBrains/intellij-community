@@ -133,6 +133,12 @@ public class SmartPsiElementPointerImpl<E extends PsiElement> implements SmartPo
       return file;
     }
 
+    // if the associated FileHolder does not have a context, we don't know which PsiFile we need to return
+    // hence we avoid returning a containign PsiFile for such detached pointers.
+    if (myElementInfo instanceof ContextAwareInfo && !((ContextAwareInfo)myElementInfo).hasContext()) {
+      return null;
+    }
+
     Document doc = myElementInfo.getDocumentToSynchronize();
     if (doc == null) {
       E resolved = getElement();

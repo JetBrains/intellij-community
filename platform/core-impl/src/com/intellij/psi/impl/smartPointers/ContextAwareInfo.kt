@@ -3,4 +3,6 @@ package com.intellij.psi.impl.smartPointers
 
 internal interface ContextAwareInfo : SmartPointerElementInfo {
   var fileHolder: FileHolder
+
+  fun hasContext(): Boolean = fileHolder.context != null
 }
