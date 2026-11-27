@@ -782,12 +782,14 @@ def _compose_components_impl(ctx):
     if (ctx.attr.plugin_components or ctx.attr.ij_plugin_components) and not ctx.attr.stamp_class:
         fail("%s composes plugin components and states no stamp_class" % ctx.label, attr = "stamp_class")
 
-    # The plugin components follow the platform components. The composer checks the set of kinds, not their order.
-    return _compose(
-        ctx,
-        _component_views(ctx.attr.components + ctx.attr.plugin_components) +
-        _ij_plugin_views(ctx.attr.ij_plugin_components, ctx.attr.stamp_class),
-    )
+    # The plugin components follow the platform components. The composer checks the set of kinds, not their order, and
+    # it writes `plugin-classpath.txt` in the order of the components. So an `ij_plugin` component takes its place of
+    # `expect_components`, which lists the components in the order of the catalogue.
+    plugins = _component_views(ctx.attr.plugin_components) + _ij_plugin_views(ctx.attr.ij_plugin_components, ctx.attr.stamp_class)
+    if ctx.attr.ij_plugin_components and ctx.attr.expect_components:
+        order = {name: index for index, name in enumerate(ctx.attr.expect_components)}
+        plugins = sorted(plugins, key = lambda view: order.get(view.info.name, len(order)))
+    return _compose(ctx, _component_views(ctx.attr.components) + plugins)
 
 intellij_components_dist = rule(
     implementation = _compose_components_impl,
