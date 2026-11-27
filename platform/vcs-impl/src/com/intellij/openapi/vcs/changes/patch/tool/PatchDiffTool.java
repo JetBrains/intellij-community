@@ -7,10 +7,12 @@ import com.intellij.diff.FrameDiffTool;
 import com.intellij.diff.requests.DiffRequest;
 import com.intellij.openapi.diff.impl.patch.TextFilePatch;
 import com.intellij.openapi.vcs.VcsBundle;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 
-final class PatchDiffTool {
-  static class Unified implements FrameDiffTool {
+@ApiStatus.Internal
+public final class PatchDiffTool {
+  public static final class Unified implements FrameDiffTool {
     @Override
     public @NotNull String getName() {
       return VcsBundle.message("patch.content.viewer.name");
@@ -32,7 +34,7 @@ final class PatchDiffTool {
     }
   }
 
-  static class SideBySide implements FrameDiffTool {
+  public static final class SideBySide implements FrameDiffTool {
     @Override
     public @NotNull String getName() {
       return VcsBundle.message("patch.content.viewer.side.by.side.name");
