@@ -174,14 +174,7 @@ internal class MultipleFileMergeModel(
             reportSequentialProgress(files.size) { reporter ->
               for ([index, file] in files.withIndex()) {
                 reporter.itemStep(VcsBundle.message("multiple.file.merge.modal.progress.resolving.file", index + 1, files.size)) {
-                  val modelResult = try {
-                    prepareMergeModel(file)
-                  }
-                  catch (e: VcsException) {
-                    errors.add(MergeConflictsMessage.LoadError(e))
-                    return@itemStep
-                  }
-                  when (modelResult) {
+                  when (val modelResult = prepareMergeModel(file)) {
                     is MergeModelResult.Prepared -> edtWriteAction {
                       changeModels(listOf(file)) { modelResult.model.resolveAllChangesAutomatically() }
                     }
@@ -302,27 +295,36 @@ internal class MultipleFileMergeModel(
    */
   private suspend fun showMergeViewer(file: VirtualFile, from: FileOpenedFrom, howOpened: FileOpenedHow): MergeResult {
     var mergeResult: MergeResult? = null
-    val [mergeRequest, modelResult] = withModalProgress(modalTaskOwner,
-                                                        VcsBundle.message("multiple.file.merge.dialog.progress.title.loading.revisions"),
-                                                        TaskCancellation.cancellable()) {
-      val request = mergeRequestBuilder(file).withTitles().withCallback { result: MergeResult ->
-        mergeResult = result
-        val resolution = applyViewerResult(file, result)
-        if (resolution != null) {
-          runWithModalProgressBlocking(modalTaskOwner,
-                                       VcsBundle.message("multiple.file.merge.dialog.progress.title.resolving.conflicts")) {
-            markFilesProcessed(listOf(file), resolution)
+    val result = withModalProgress(modalTaskOwner,
+                                   VcsBundle.message("multiple.file.merge.dialog.progress.title.loading.revisions"),
+                                   TaskCancellation.cancellable()) {
+      val requestResult = loadMergeRequest(file, configure = {
+        withTitles()
+        withCallback { result: MergeResult ->
+          mergeResult = result
+          val resolution = applyViewerResult(file, result)
+          if (resolution != null) {
+            runWithModalProgressBlocking(modalTaskOwner,
+                                         VcsBundle.message("multiple.file.merge.dialog.progress.title.resolving.conflicts")) {
+              markFilesProcessed(listOf(file), resolution)
+            }
           }
         }
-      }.build().getOrThrow()
-      request to prepareMergeModel(file, request)
+      })
+      when (requestResult) {
+        is MergeRequestResult.Loaded -> when (val modelResult = prepareMergeModel(file, requestResult.request)) {
+          // The merge viewer shows the file also without a merge model
+          is MergeModelResult.Prepared, MergeModelResult.Skipped -> requestResult
+          is MergeModelResult.Failed -> MergeRequestResult.Failed(modelResult.message)
+        }
+        is MergeRequestResult.Failed -> requestResult
+      }
     }
-    when (modelResult) {
-      // The merge viewer shows the file also without a merge model
-      is MergeModelResult.Prepared, MergeModelResult.Skipped -> Unit
-      is MergeModelResult.Failed -> {
+    val mergeRequest = when (result) {
+      is MergeRequestResult.Loaded -> result.request
+      is MergeRequestResult.Failed -> {
         // The run stops, as after a cancel of the merge viewer
-        state.update { it.copy(message = modelResult.message) }
+        state.update { it.copy(message = result.message) }
         return MergeResult.CANCEL
       }
     }
@@ -363,23 +365,14 @@ internal class MultipleFileMergeModel(
 
   /**
    * Runs the [operation] of an action of the user, unless another operation runs. Publishes the run in
-   * [MergeConflictsState.isOperationRunning] from this call to the end of the operation, and an error of loading a file in
-   * [MergeConflictsState.message].
+   * [MergeConflictsState.isOperationRunning] from this call to the end of the operation.
    */
   @RequiresEdt
   private fun launchOperation(operation: suspend () -> Unit) {
     // Publish the run before the coroutine starts, so that a close or a Revert in between sees it
     if (state.getAndUpdate { it.copy(isOperationRunning = true) }.isOperationRunning) return
     coroutineScope.launch(Dispatchers.Default + ModalityState.current().asContextElement()) {
-      try {
-        operation()
-      }
-      catch (e: VcsException) {
-        state.update { it.copy(message = MergeConflictsMessage.LoadError(e)) }
-      }
-      catch (e: InvalidDiffRequestException) {
-        state.update { it.copy(message = MergeConflictsMessage.LoadError(e)) }
-      }
+      operation()
     }.invokeOnCompletion(handler = { _ ->
       // The handler ends the run also when the coroutine never starts, because its scope is cancelled
       state.update { it.copy(isOperationRunning = false) }
@@ -422,23 +415,32 @@ internal class MultipleFileMergeModel(
     }.distinct().filter { current[it]?.canMerge == true }
   }
 
-  private suspend fun mergeRequestBuilder(file: VirtualFile): MergeRequestBuilder {
-    val mergeData = withContext(Dispatchers.IO) { mergeProvider.loadRevisions(file) }
-    return MergeRequestBuilder(project, mergeProvider, mergeDialogCustomizer, file, mergeData)
+  /**
+   * Loads the revisions of the [file] and builds its merge request. The [configure] function sets the titles and the callback of the
+   * merge viewer.
+   */
+  private suspend fun loadMergeRequest(file: VirtualFile, configure: MergeRequestBuilder.() -> Unit = {}): MergeRequestResult {
+    val mergeData = try {
+      withContext(Dispatchers.IO) { mergeProvider.loadRevisions(file) }
+    }
+    catch (e: VcsException) {
+      // The merge provider reports an error of the load with an exception
+      return MergeRequestResult.Failed(MergeConflictsMessage.LoadError(e))
+    }
+    return MergeRequestBuilder(project, mergeProvider, mergeDialogCustomizer, file, mergeData).apply(configure).build()
   }
 
   /**
-   * Prepares the merge model of the [file]. A file that the merge session cannot merge by its content, and a file whose merge request
-   * cannot be built, are [MergeModelResult.Skipped]. Accept Yours/Theirs resolves a file without a merge model through the merge
-   * session.
-   *
-   * @throws VcsException when the revisions of the file do not load.
+   * Prepares the merge model of the [file]. A file that the merge session cannot merge by its content is [MergeModelResult.Skipped].
+   * Accept Yours/Theirs resolves a file without a merge model through the merge session.
    */
   @VisibleForTesting
   suspend fun prepareMergeModel(file: VirtualFile): MergeModelResult {
     if (!mergeSession.canMerge(file)) return MergeModelResult.Skipped
-    val request = mergeRequestBuilder(file).build().getOrNull() ?: return MergeModelResult.Skipped
-    return prepareMergeModel(file, request)
+    return when (val requestResult = loadMergeRequest(file)) {
+      is MergeRequestResult.Loaded -> prepareMergeModel(file, requestResult.request)
+      is MergeRequestResult.Failed -> MergeModelResult.Failed(requestResult.message)
+    }
   }
 
   /**
@@ -459,7 +461,8 @@ internal class MultipleFileMergeModel(
 
   /**
    * Sorts the [files] of an Accept Yours/Theirs by the way that accepts their side. A text file that the iterative resolution
-   * supports gets a merge model. A binary file, a file that cannot be merged by its content, and any other file get none.
+   * supports gets a merge model. A binary file, a file that cannot be merged by its content, a file that does not load, and any other
+   * file get none.
    */
   @VisibleForTesting
   suspend fun prepareSideAcceptance(files: List<VirtualFile>): SideAcceptance {
@@ -663,7 +666,7 @@ internal class MergeRequestBuilder(
 
   fun withCallback(cb: (MergeResult) -> Unit) = apply { callback = cb }
 
-  fun build(requestFactory: DiffRequestFactory = DiffRequestFactory.getInstance()): Result<MergeRequest> {
+  fun build(requestFactory: DiffRequestFactory = DiffRequestFactory.getInstance()): MergeRequestResult {
     val byteContents = listOf(mergeData.CURRENT, mergeData.ORIGINAL, mergeData.LAST)
     val request = try {
       if (mergeProvider.isBinary(file)) {
@@ -675,15 +678,24 @@ internal class MergeRequestBuilder(
     }
     catch (e: InvalidDiffRequestException) {
       LOG.warn("Cannot build the merge request for ${file.presentableUrl}. The file cannot load into the merge dialog.", e)
-      return Result.failure(e)
+      return MergeRequestResult.Failed(MergeConflictsMessage.LoadError(e))
     }
 
     MergeUtils.putRevisionInfos(request, mergeData)
     titleCustomizers?.run {
       DiffUtil.addTitleCustomizers(request, listOf(leftTitleCustomizer, centerTitleCustomizer, rightTitleCustomizer))
     }
-    return Result.success(request)
+    return MergeRequestResult.Loaded(request)
   }
+}
+
+/**
+ * The merge request of a file, or the message about why it did not load.
+ */
+internal sealed interface MergeRequestResult {
+  data class Loaded(val request: MergeRequest) : MergeRequestResult
+
+  data class Failed(val message: MergeConflictsMessage) : MergeRequestResult
 }
 
 /**
@@ -693,8 +705,8 @@ internal sealed interface MergeModelResult {
   data class Prepared(val model: MergeConflictModel) : MergeModelResult
 
   /**
-   * The file has no merge model, and the user needs no message. The merge session cannot merge the file by its content, its merge
-   * request cannot be built, the iterative resolution does not support it, or its diff is too big.
+   * The file has no merge model, and the user needs no message. The merge session cannot merge the file by its content, the iterative
+   * resolution does not support it, or its diff is too big.
    */
   data object Skipped : MergeModelResult
 
