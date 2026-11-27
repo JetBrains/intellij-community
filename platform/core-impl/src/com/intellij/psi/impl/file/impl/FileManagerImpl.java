@@ -473,7 +473,36 @@ public final class FileManagerImpl implements FileManagerEx {
   @Override
   public void possiblyInvalidatePhysicalPsi() {
     removeInvalidDirs();
-    myVFileToViewProviderMap.markPossiblyInvalidated();
+    if (!EagerViewProviderRevalidation.isEnabled()) {
+      myVFileToViewProviderMap.markPossiblyInvalidated();
+      return;
+    }
+    FileViewProviderCache.ReanimationRequest markResult = myVFileToViewProviderMap.getCandidatesForRevalidation();
+    List<FileViewProvider> excessProviders = markResult.getExcessProviders();
+    if (!excessProviders.isEmpty()) {
+      DebugUtil.performPsiModification("invalidate excess view providers", () -> {
+        for (FileViewProvider provider : excessProviders) {
+          markInvalidated(provider);
+        }
+      });
+    }
+    // the service is created on the first mark, so a core environment that never marks starts no coroutine
+    ViewProviderRevalidator.getInstance(myManager.getProject()).requestBulkRevalidation(markResult.getProvidersToRevalidate());
+  }
+
+  /**
+   * @return {@code true} if the cache still has one of {@code providers} for {@code vFile}
+   */
+  boolean hasAnyCachedViewProvider(@NotNull VirtualFile vFile, @NotNull List<? extends FileViewProvider> providers) {
+    return ContainerUtil.exists(myVFileToViewProviderMap.getAllProvidersRaw(vFile), provider -> providers.contains(provider));
+  }
+
+  /**
+   * @see FileViewProviderCache#getRecreationFailureReason(VirtualFile)
+   */
+  @RequiresReadLock
+  @Nullable String getRecreationFailureReason(@NotNull VirtualFile vFile) {
+    return myVFileToViewProviderMap.getRecreationFailureReason(vFile);
   }
 
   @Override

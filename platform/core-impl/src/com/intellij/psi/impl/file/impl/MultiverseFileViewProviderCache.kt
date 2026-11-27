@@ -282,6 +282,7 @@ internal class MultiverseFileViewProviderCache(
 
   @RequiresWriteLock
   override fun markPossiblyInvalidated() {
+    EagerViewProviderRevalidation.assertDisabled()
     SmartPointerManagerEx.getInstanceEx(project).possiblyInvalidationModCounter.incModificationCount()
     doIfInitialized { map ->
       map.forEach { (_, map: FileProviderMap?) ->

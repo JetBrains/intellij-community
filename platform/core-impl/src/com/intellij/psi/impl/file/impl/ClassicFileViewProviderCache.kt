@@ -111,6 +111,7 @@ internal class ClassicFileViewProviderCache(
   }
 
   override fun markPossiblyInvalidated() {
+    EagerViewProviderRevalidation.assertDisabled()
     forEach { _, _, provider ->
       provider.markPossiblyInvalidated()
     }

@@ -104,6 +104,10 @@ public interface FileManagerEx extends FileManager {
    * Then, when someone calls "isValid" (hopefully not for all cached PSI at once, and hopefully in a background thread),
    * we check if the old PSI is equivalent to the one that would be re-created in its place.
    * If yes, we return valid. If no, we invalidate the old PSI forever and return the new one.
+   * <p>
+   * {@link EagerViewProviderRevalidation} switches to another model, in which {@code isValid} takes no lock and does no IO.
+   * In this model, this function schedules a revalidation process in a background thread and applies its result in a later write action.
+   * Until the pass ends, a changed file keeps its old PSI.
    */
   @RequiresWriteLock
   void possiblyInvalidatePhysicalPsi();
