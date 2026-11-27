@@ -3,18 +3,24 @@ package com.intellij.compiler;
 
 import com.intellij.compiler.impl.TreeBasedMap;
 import com.intellij.util.containers.Interner;
-import junit.framework.TestCase;
+import org.junit.jupiter.api.Test;
 
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.Set;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 /**
  * @author Eugene Zhuravlev
  */
-public class TreeBasedMapTest extends TestCase {
+public class TreeBasedMapTest {
 
+  @Test
   public void testMapSize() {
     final TreeBasedMap<String> map = new TreeBasedMap<>(Interner.createStringInterner(), '/');
 
@@ -32,6 +38,7 @@ public class TreeBasedMapTest extends TestCase {
     assertEquals("ValueAAABBBCCC", map.get("aaa/bbb/ccc"));
   }
 
+  @Test
   public void testMapAdd() {
     final TreeBasedMap<String> map = new TreeBasedMap<>(Interner.createStringInterner(), '/');
     map.put("", "ValueEmpty");
@@ -57,6 +64,7 @@ public class TreeBasedMapTest extends TestCase {
     assertNull(map.get("/a/b/c"));
   }
 
+  @Test
   public void testMapRemove() {
     final TreeBasedMap<String> map = new TreeBasedMap<>(Interner.createStringInterner(), '/');
     map.put("", "ValueEmpty");
@@ -91,6 +99,7 @@ public class TreeBasedMapTest extends TestCase {
     assertEquals("ValueAAABC", map.get("aaa/b/c"));
   }
 
+  @Test
   public void testMapIterate() {
     final TreeBasedMap<String> map = new TreeBasedMap<>(Interner.createStringInterner(), '/');
     map.put("", "ValueEmpty");
@@ -131,6 +140,7 @@ public class TreeBasedMapTest extends TestCase {
     assertEquals("ValueAAABC", checkMap.get("aaa/b/c"));
   }
 
+  @Test
   public void testMapIterate1() {
     final TreeBasedMap<String> map = new TreeBasedMap<>(Interner.createStringInterner(), '/');
     map.put("/a/b/c", "ABC");
@@ -153,6 +163,7 @@ public class TreeBasedMapTest extends TestCase {
     assertEquals("ABC1", checkMap.get("/a/b/c/"));
   }
 
+  @Test
   public void testMapIterateAfterRemoved() {
     final TreeBasedMap<String> map = new TreeBasedMap<>(Interner.createStringInterner(), '/');
     map.put("/a/b/c", "ABC");

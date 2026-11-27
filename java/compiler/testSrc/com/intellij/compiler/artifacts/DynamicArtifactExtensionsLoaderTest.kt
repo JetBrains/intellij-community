@@ -2,6 +2,7 @@
 package com.intellij.compiler.artifacts
 
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.application.runWriteAction
 import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.openapi.module.impl.ProjectLoadingErrorsHeadlessNotifier
@@ -22,49 +23,69 @@ import com.intellij.packaging.impl.artifacts.PlainArtifactType
 import com.intellij.packaging.ui.ArtifactEditorContext
 import com.intellij.packaging.ui.ArtifactPropertiesEditor
 import com.intellij.packaging.ui.PackagingElementPresentation
-import com.intellij.testFramework.HeavyPlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.util.ui.EmptyIcon
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import java.util.function.Supplier
 import javax.swing.Icon
 
-class DynamicArtifactExtensionsLoaderTest : HeavyPlatformTestCase() {
+@TestApplication
+class DynamicArtifactExtensionsLoaderTest {
+  private val projectFixture = projectFixture(openAfterCreation = true)
+
+  @TestDisposable
+  lateinit var testRootDisposable: Disposable
+
+  @BeforeEach
+  fun setUp() {
+    ProjectLoadingErrorsHeadlessNotifier.setErrorHandler(testRootDisposable) {}
+  }
+
+  @Test
   fun `test unload and load artifact type`() {
     ProjectLoadingErrorsHeadlessNotifier.setErrorHandler(testRootDisposable) {}
-    val artifactManager = ArtifactManager.getInstance(myProject)
+    val artifactManager = ArtifactManager.getInstance(projectFixture.get())
     runWithRegisteredExtension(MockArtifactType(), ArtifactType.EP_NAME) {
       artifactManager.addArtifact("mock", MockArtifactType.getInstance(), PackagingElementFactory.getInstance().createArtifactRootElement())
     }
 
-    val invalid = assertOneElement(artifactManager.allArtifactsIncludingInvalid)
+    val invalid = assertThat(runReadAction { artifactManager.allArtifactsIncludingInvalid }).singleElement().actual()
     assertEquals(InvalidArtifactType.getInstance(), invalid.artifactType)
     assertEquals("mock", invalid.name)
     registerExtension(MockArtifactType(), ArtifactType.EP_NAME, testRootDisposable)
-    assertOneElement(artifactManager.allArtifactsIncludingInvalid)
-    val artifact = assertOneElement(artifactManager.getArtifactsByType(MockArtifactType.getInstance()))
+    assertThat(runReadAction { artifactManager.allArtifactsIncludingInvalid }).hasSize(1)
+    val artifact = assertThat(runReadAction { artifactManager.getArtifactsByType(MockArtifactType.getInstance()) }).singleElement().actual()
     assertEquals("mock", artifact.name)
   }
 
+  @Test
   fun `test unload and load packaging element type`() {
-    val artifactManager = ArtifactManager.getInstance(myProject)
+    val artifactManager = ArtifactManager.getInstance(projectFixture.get())
     runWithRegisteredExtension(MockPackagingElementType(), PackagingElementType.EP_NAME) {
       val root = PackagingElementFactory.getInstance().createArtifactRootElement()
       root.addFirstChild(MockPackagingElement().apply { this.state.data = "data" })
       artifactManager.addArtifact("mock", PlainArtifactType.getInstance(), root)
     }
 
-    val invalid = assertOneElement(artifactManager.allArtifactsIncludingInvalid)
+    val invalid = assertThat(runReadAction { artifactManager.allArtifactsIncludingInvalid }).singleElement().actual()
     assertEquals(InvalidArtifactType.getInstance(), invalid.artifactType)
     assertEquals("mock", invalid.name)
 
     registerExtension(MockPackagingElementType(), PackagingElementType.EP_NAME, testRootDisposable)
-    assertOneElement(artifactManager.allArtifactsIncludingInvalid)
-    val artifact = assertOneElement(artifactManager.getArtifactsByType(PlainArtifactType.getInstance()))
+    assertThat(runReadAction { artifactManager.allArtifactsIncludingInvalid }).hasSize(1)
+    val artifact = assertThat(runReadAction { artifactManager.getArtifactsByType(PlainArtifactType.getInstance()) }).singleElement().actual()
     assertEquals("mock", artifact.name)
-    assertEmpty(artifact.rootElement.children)
+    assertThat(runReadAction { artifact.rootElement.children }).isEmpty()
   }
 
+  @Test
   fun `test unload and load artifact properties`() {
-    val artifactManager = ArtifactManager.getInstance(myProject)
+    val artifactManager = ArtifactManager.getInstance(projectFixture.get())
     runWithRegisteredExtension(MockArtifactPropertiesProvider(), ArtifactPropertiesProvider.EP_NAME) {
       val model = artifactManager.createModifiableModel()
       val artifact = model.addArtifact("mock", PlainArtifactType.getInstance())
@@ -72,15 +93,16 @@ class DynamicArtifactExtensionsLoaderTest : HeavyPlatformTestCase() {
       runWriteAction { model.commit() }
     }
 
-    val invalid = assertOneElement(artifactManager.allArtifactsIncludingInvalid)
+    val invalid = assertThat(runReadAction { artifactManager.allArtifactsIncludingInvalid }).singleElement().actual()
     assertEquals(InvalidArtifactType.getInstance(), invalid.artifactType)
     assertEquals("mock", invalid.name)
 
     registerExtension(MockArtifactPropertiesProvider(), ArtifactPropertiesProvider.EP_NAME, testRootDisposable)
-    assertOneElement(artifactManager.allArtifactsIncludingInvalid)
-    val artifact = assertOneElement(artifactManager.getArtifactsByType(PlainArtifactType.getInstance()))
+    assertThat(runReadAction { artifactManager.allArtifactsIncludingInvalid }).hasSize(1)
+    val artifact = assertThat(runReadAction { artifactManager.getArtifactsByType(PlainArtifactType.getInstance()) }).singleElement().actual()
     assertEquals("mock", artifact.name)
-    assertEquals("data", (artifact.getProperties(MockArtifactPropertiesProvider.getInstance()) as MockArtifactProperties).data)
+    val properties = runReadAction { artifact.getProperties(MockArtifactPropertiesProvider.getInstance()) }
+    assertEquals("data", (properties as MockArtifactProperties).data)
   }
 
   private inline fun <T : Any> runWithRegisteredExtension(extension: T, extensionPoint: ExtensionPointName<T>, action: () -> Unit) {
@@ -102,11 +124,6 @@ class DynamicArtifactExtensionsLoaderTest : HeavyPlatformTestCase() {
       }
     })
     extensionPointName.point.registerExtension(type, artifactTypeDisposable)
-  }
-
-  override fun setUp() {
-    super.setUp()
-    ProjectLoadingErrorsHeadlessNotifier.setErrorHandler(testRootDisposable) {}
   }
 }
 

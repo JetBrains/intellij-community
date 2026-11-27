@@ -5,7 +5,7 @@
 package com.intellij.compiler;
 
 import com.intellij.util.io.IOUtil;
-import junit.framework.TestCase;
+import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -15,10 +15,12 @@ import java.io.DataOutput;
 import java.io.DataOutputStream;
 import java.io.IOException;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
 /**
  * @author Eugene Zhuravlev
  */
-public class IOUtilTest extends TestCase {
+public class IOUtilTest {
 
   private interface IO {
     void save(String str, DataOutput out) throws IOException;
@@ -48,6 +50,7 @@ public class IOUtilTest extends TestCase {
   };
 
 
+  @Test
   public void testReadWriteCompilerIOUtil() throws IOException {
     final String strL = Character.toString('\u0141'); 
     assertEquals(strL, load(save(strL, COMPILER_IO_UTIL_SAVE), COMPILER_IO_UTIL_SAVE));
@@ -56,6 +59,7 @@ public class IOUtilTest extends TestCase {
     assertEquals(strA, load(save(strA, COMPILER_IO_UTIL_SAVE), COMPILER_IO_UTIL_SAVE));
   }
 
+  @Test
   public void testReadWriteIOUtil() throws IOException {
     final String strL = Character.toString('\u0141');
     assertEquals(strL, load(save(strL, IO_UTIL_SAVE), IO_UTIL_SAVE));

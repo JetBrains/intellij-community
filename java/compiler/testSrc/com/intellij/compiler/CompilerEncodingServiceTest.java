@@ -1,17 +1,24 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.compiler;
 
+import com.intellij.codeInsight.HeavyJavaCodeInsightFixture;
 import com.intellij.openapi.application.WriteAction;
 import com.intellij.openapi.fileEditor.impl.LoadTextUtil;
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Ref;
 import com.intellij.openapi.util.registry.Registry;
 import com.intellij.openapi.util.registry.RegistryValue;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.vfs.encoding.EncodingProjectManager;
-import com.intellij.testFramework.JavaPsiTestCase;
 import com.intellij.testFramework.PsiTestUtil;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.ArrayUtil;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.nio.charset.Charset;
@@ -20,30 +27,34 @@ import java.util.Collection;
 import java.util.HashSet;
 import java.util.Set;
 
+import static com.intellij.codeInsight.HeavyJavaCodeInsightFixture.createChildDirectory;
+import static com.intellij.codeInsight.HeavyJavaCodeInsightFixture.heavyJavaCodeInsightFixture;
 import static java.nio.charset.StandardCharsets.ISO_8859_1;
 import static java.nio.charset.StandardCharsets.UTF_8;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
-public class CompilerEncodingServiceTest extends JavaPsiTestCase {
+@TestApplication
+public class CompilerEncodingServiceTest {
   private static final Charset WINDOWS_1251 = Charset.forName("windows-1251");
   private static final Charset WINDOWS_1252 = Charset.forName("windows-1252");
 
-  @Override
-  protected void setUp() throws Exception {
-    super.setUp();
+  private final TestFixture<HeavyJavaCodeInsightFixture> heavyFixture = heavyJavaCodeInsightFixture("");
+  private Project myProject;
+  private Module myModule;
+
+  @BeforeEach
+  void setUp() {
+    HeavyJavaCodeInsightFixture fixture = heavyFixture.get();
+    myProject = fixture.getProject();
+    myModule = fixture.getModule();
     Registry.get("properties.file.encoding.legacy.support").setValue(false);
   }
 
-  @Override
-  protected void tearDown() throws Exception {
-    try {
-      Registry.get("properties.file.encoding.legacy.support").resetToDefault();
-    }
-    catch (Throwable e) {
-      addSuppressedException(e);
-    }
-    finally {
-      super.tearDown();
-    }
+  @AfterEach
+  void tearDown() {
+    Registry.get("properties.file.encoding.legacy.support").resetToDefault();
   }
 
   private Collection<Charset> projectDefaultPlus(Charset @NotNull ... charsets) {
@@ -53,30 +64,34 @@ public class CompilerEncodingServiceTest extends JavaPsiTestCase {
     return result;
   }
 
+  @Test
   public void testDefaultEncoding() {
-    assertSameElements(getService().getAllModuleEncodings(myModule), getProjectDefault());
+    assertThat(getService().getAllModuleEncodings(myModule)).containsExactlyInAnyOrder(getProjectDefault());
     assertEquals(getProjectDefault(), getService().getPreferredModuleEncoding(myModule));
   }
 
+  @Test
   public void testJavaFileEncoding() {
-    assertSameElements(getService().getAllModuleEncodings(myModule), getProjectDefault());
+    assertThat(getService().getAllModuleEncodings(myModule)).containsExactlyInAnyOrder(getProjectDefault());
     final VirtualFile file = createFile("A.java");
     assertEquals(getProjectDefault(), file.getCharset());
-    assertSameElements(getService().getAllModuleEncodings(myModule), getProjectDefault());
+    assertThat(getService().getAllModuleEncodings(myModule)).containsExactlyInAnyOrder(getProjectDefault());
     EncodingProjectManager.getInstance(myProject).setEncoding(file, WINDOWS_1251);
 
-    assertSameElements(getService().getAllModuleEncodings(myModule), projectDefaultPlus(WINDOWS_1251));
+    assertThat(getService().getAllModuleEncodings(myModule)).containsExactlyInAnyOrderElementsOf(projectDefaultPlus(WINDOWS_1251));
   }
 
+  @Test
   public void testPropertiesEncodingTest() {
     final VirtualFile file = createFile("A.properties");
     assertEquals(UTF_8, file.getCharset());
     EncodingProjectManager.getInstance(myProject).setEncoding(file, WINDOWS_1251);
 
-    assertSameElements(getService().getAllModuleEncodings(myModule), getProjectDefault());
+    assertThat(getService().getAllModuleEncodings(myModule)).containsExactlyInAnyOrder(getProjectDefault());
   }
 
   @SuppressWarnings({"TextBlockMigration", "NonAsciiCharacters"})
+  @Test
   public void testPropertiesAutoEncoding() throws IOException {
     //
     final Ref<byte[]> content = Ref.create();
@@ -109,6 +124,7 @@ public class CompilerEncodingServiceTest extends JavaPsiTestCase {
     assertEquals(ISO_8859_1, file.getCharset());
   }
 
+  @Test
   public void testBigPropertiesAutoEncoding() throws IOException {
     final VirtualFile file = createFile("test.properties");
 
@@ -141,10 +157,10 @@ public class CompilerEncodingServiceTest extends JavaPsiTestCase {
 
       for (int i = 1; i < bytes.length; i++) {
         CharSequence text = LoadTextUtil.loadText(file, i);
-        assertEquals("Text encoding mismatch: expected UTF-8 the entire file. " +
-                     "Found: " + file.getCharset() + " in part of content: '" + text + "'",
-                     UTF_8,
-                     file.getCharset());
+        assertEquals(UTF_8,
+                     file.getCharset(),
+                     "Text encoding mismatch: expected UTF-8 the entire file. " +
+                     "Found: " + file.getCharset() + " in part of content: '" + text + "'");
       }
     }
 
@@ -169,14 +185,15 @@ public class CompilerEncodingServiceTest extends JavaPsiTestCase {
 
       for (int i = 1; i < bytes.length; i++) {
         CharSequence text = LoadTextUtil.loadText(file, i);
-        assertEquals("Text encoding mismatch: expected ISO-8859-1 for the entire file. " +
-                     "Found: " + file.getCharset() + " in part of content: '" + text + "'",
-                     ISO_8859_1,
-                     file.getCharset());
+        assertEquals(ISO_8859_1,
+                     file.getCharset(),
+                     "Text encoding mismatch: expected ISO-8859-1 for the entire file. " +
+                     "Found: " + file.getCharset() + " in part of content: '" + text + "'");
       }
     }
   }
 
+  @Test
   public void testPropertiesEncodingFeatureFlagTest() {
     RegistryValue registryValue = Registry.get("properties.file.encoding.legacy.support");
     try {
@@ -185,7 +202,7 @@ public class CompilerEncodingServiceTest extends JavaPsiTestCase {
       assertEquals(ISO_8859_1, file.getCharset());
       EncodingProjectManager.getInstance(myProject).setEncoding(file, WINDOWS_1251);
 
-      assertSameElements(getService().getAllModuleEncodings(myModule), getProjectDefault());
+      assertThat(getService().getAllModuleEncodings(myModule)).containsExactlyInAnyOrder(getProjectDefault());
     }
     finally {
       registryValue.resetToDefault();
@@ -193,6 +210,7 @@ public class CompilerEncodingServiceTest extends JavaPsiTestCase {
   }
 
 
+  @Test
   public void testTwoJavaFilesWithDifferentEncodings() {
     final VirtualFile fileA = createFile("A.java");
     final VirtualFile fileB = createFile("B.java");
@@ -201,9 +219,10 @@ public class CompilerEncodingServiceTest extends JavaPsiTestCase {
     EncodingProjectManager.getInstance(myProject).setEncoding(fileA, WINDOWS_1251);
     EncodingProjectManager.getInstance(myProject).setEncoding(fileB, WINDOWS_1252);
 
-    assertSameElements(getService().getAllModuleEncodings(myModule), projectDefaultPlus(WINDOWS_1251, WINDOWS_1252));
+    assertThat(getService().getAllModuleEncodings(myModule)).containsExactlyInAnyOrderElementsOf(projectDefaultPlus(WINDOWS_1251, WINDOWS_1252));
   }
 
+  @Test
   public void testJavaAndNonJavaFilesWithDifferentEncodings() {
     final VirtualFile fileA = createFile("A.java");
     final VirtualFile fileB = createFile("B.properties");
@@ -212,9 +231,10 @@ public class CompilerEncodingServiceTest extends JavaPsiTestCase {
     EncodingProjectManager.getInstance(myProject).setEncoding(fileA, WINDOWS_1251);
     EncodingProjectManager.getInstance(myProject).setEncoding(fileB, WINDOWS_1252);
 
-    assertSameElements(getService().getAllModuleEncodings(myModule), projectDefaultPlus(WINDOWS_1251));
+    assertThat(getService().getAllModuleEncodings(myModule)).containsExactlyInAnyOrderElementsOf(projectDefaultPlus(WINDOWS_1251));
   }
 
+  @Test
   public void testJavaAndNonJavaFilesWithDifferentEncodingsFeatureFlag() {
     RegistryValue registryValue = Registry.get("properties.file.encoding.legacy.support");
     try {
@@ -227,38 +247,40 @@ public class CompilerEncodingServiceTest extends JavaPsiTestCase {
       EncodingProjectManager.getInstance(myProject).setEncoding(fileA, WINDOWS_1251);
       EncodingProjectManager.getInstance(myProject).setEncoding(fileB, WINDOWS_1252);
 
-      assertSameElements(getService().getAllModuleEncodings(myModule), projectDefaultPlus(WINDOWS_1251));
+      assertThat(getService().getAllModuleEncodings(myModule)).containsExactlyInAnyOrderElementsOf(projectDefaultPlus(WINDOWS_1251));
     }
     finally {
       registryValue.resetToDefault();
     }
   }
 
+  @Test
   public void testSourceRootEncodingDominatesOnFileEncoding() {
     final VirtualFile file = createFile("A.java");
     assertEquals(getProjectDefault(), file.getCharset());
     EncodingProjectManager.getInstance(myProject).setEncoding(file, WINDOWS_1251);
-    assertSameElements(getService().getAllModuleEncodings(myModule), projectDefaultPlus(WINDOWS_1251));
+    assertThat(getService().getAllModuleEncodings(myModule)).containsExactlyInAnyOrderElementsOf(projectDefaultPlus(WINDOWS_1251));
     assertEquals(WINDOWS_1251, getService().getPreferredModuleEncoding(myModule));
 
     EncodingProjectManager.getInstance(myProject).setEncoding(file.getParent(), WINDOWS_1252);
 
-    assertSameElements(getService().getAllModuleEncodings(myModule), WINDOWS_1251, WINDOWS_1252);
+    assertThat(getService().getAllModuleEncodings(myModule)).containsExactlyInAnyOrder(WINDOWS_1251, WINDOWS_1252);
     assertEquals(WINDOWS_1252, getService().getPreferredModuleEncoding(myModule));
   }
 
+  @Test
   public void testUseContentRootEncodingIfEncodingForSourceRootIsNotSpecified() throws IOException {
-    VirtualFile contentRoot = getVirtualFile(createTempDir("contentRoot"));
+    VirtualFile contentRoot = heavyFixture.get().createTempVirtualDir();
     PsiTestUtil.addContentRoot(myModule, contentRoot);
     VirtualFile srcDir = createChildDirectory(contentRoot, "src");
     PsiTestUtil.addSourceRoot(myModule, srcDir);
     EncodingProjectManager.getInstance(myProject).setEncoding(contentRoot, WINDOWS_1251);
-    assertSameElements(getService().getAllModuleEncodings(myModule), WINDOWS_1251);
+    assertThat(getService().getAllModuleEncodings(myModule)).containsExactlyInAnyOrder(WINDOWS_1251);
   }
 
   private VirtualFile createFile(final String fileName) {
     try {
-      final VirtualFile file = createFile(fileName, "").getVirtualFile();
+      final VirtualFile file = heavyFixture.get().createFile(fileName, "").getVirtualFile();
       assertNotNull(file);
       return file;
     }
@@ -269,7 +291,7 @@ public class CompilerEncodingServiceTest extends JavaPsiTestCase {
 
   @NotNull
   private Charset getProjectDefault() {
-    return EncodingProjectManager.getInstance(getProject()).getDefaultCharset();
+    return EncodingProjectManager.getInstance(myProject).getDefaultCharset();
   }
 
   private CompilerEncodingService getService() {

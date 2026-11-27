@@ -18,16 +18,18 @@ package com.intellij.compiler;
 import com.intellij.compiler.impl.javaCompiler.javac.JavacOutputParser;
 import com.intellij.compiler.impl.javaCompiler.javac.JavacParserAction;
 import com.intellij.openapi.diagnostic.Logger;
-import junit.framework.TestCase;
+import org.junit.jupiter.api.Test;
 
 import java.util.ResourceBundle;
 import java.util.regex.Matcher;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * @author Eugene Zhuravlev
  */
 @SuppressWarnings({"HardCodedStringLiteral"})
-public class JavacOutputParserTest extends TestCase {
+public class JavacOutputParserTest {
   private static final Logger LOG = Logger.getInstance(JavacOutputParserTest.class);
   private static final ResourceBundle ourBundle;
 
@@ -70,6 +72,7 @@ LIne read: #[loading C:\java\jdk150_04\jre\lib\rt.jar(java/lang/Error.class)]#
 LIne read: #[loading C:\java\jdk150_04\jre\lib\rt.jar(java/lang/RuntimeException.class)]#
 LIne read: #[wrote C:\temp\rmiTest\classes\mycompany\TTT.class]#
   */
+  @Test
   public void testFilePathMatcher() {
     if (ourBundle != null) {
       MyJavacParserAction action = new MyJavacParserAction(JavacOutputParser.createMatcher(ourBundle.getString("compiler.misc.verbose.parsing.started")));
@@ -106,7 +109,7 @@ LIne read: #[wrote C:\temp\rmiTest\classes\mycompany\TTT.class]#
 
     @Override
     protected void doExecute(final String line, final String dta, final OutputParser.Callback callback) {
-      assertEquals("Expected: #" + myExpected + "#, but was: #" + dta + "#", myExpected, dta);
+      assertEquals(myExpected, dta, "Expected: #" + myExpected + "#, but was: #" + dta + "#");
     }
   }
 }

@@ -14,22 +14,22 @@ import com.intellij.packaging.elements.PackagingElementType
 import com.intellij.packaging.impl.artifacts.PlainArtifactType
 import com.intellij.packaging.ui.ArtifactEditorContext
 import com.intellij.packaging.ui.PackagingElementPresentation
-import com.intellij.testFramework.ApplicationRule
 import com.intellij.testFramework.PlatformTestUtil
-import com.intellij.testFramework.rules.ProjectModelRule
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.rules.ProjectModelExtension
 import com.intellij.ui.SimpleTextAttributes
 import com.intellij.util.xmlb.annotations.Attribute
-import org.junit.Assert
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Assertions
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
 import java.io.File
 import java.util.function.Supplier
 
+@TestApplication
 class ArtifactsWithCustomElementsTest {
-  @Rule
   @JvmField
-  val projectModel = ProjectModelRule()
+  @RegisterExtension
+  val projectModel = ProjectModelExtension()
 
   @Test
   fun `create custom artifact`() {
@@ -94,14 +94,8 @@ class ArtifactsWithCustomElementsTest {
   }
 
   private fun assertArtifactFileTextEquals(expectedText: String) {
-    Assert.assertEquals(StringUtil.convertLineSeparators(expectedText),
-                        StringUtil.convertLineSeparators(File(projectModel.baseProjectDir.root, ".idea/artifacts/Artifact.xml").readText()))
-  }
-
-  companion object {
-    @JvmField
-    @ClassRule
-    val appRule = ApplicationRule()
+    Assertions.assertEquals(StringUtil.convertLineSeparators(expectedText),
+                            StringUtil.convertLineSeparators(File(projectModel.baseProjectDir.root, ".idea/artifacts/Artifact.xml").readText()))
   }
 }
 

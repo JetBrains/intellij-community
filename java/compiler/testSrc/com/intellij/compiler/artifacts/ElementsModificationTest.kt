@@ -11,20 +11,20 @@ import com.intellij.packaging.impl.artifacts.PlainArtifactType
 import com.intellij.packaging.impl.elements.ExtractedDirectoryPackagingElement
 import com.intellij.packaging.impl.elements.FileCopyPackagingElement
 import com.intellij.packaging.impl.elements.LibraryPackagingElement
-import com.intellij.testFramework.ApplicationRule
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.VfsTestUtil
-import com.intellij.testFramework.rules.ProjectModelRule
-import org.junit.Assert.assertEquals
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.rules.ProjectModelExtension
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
 import java.io.File
 
+@TestApplication
 class ElementsModificationTest {
-  @Rule
   @JvmField
-  val projectModel = ProjectModelRule()
+  @RegisterExtension
+  val projectModel = ProjectModelExtension()
 
   @Test
   fun `create library artifact`() {
@@ -399,11 +399,5 @@ class ElementsModificationTest {
   private fun assertArtifactFileTextEquals(expectedText: String) {
     assertEquals(StringUtil.convertLineSeparators(expectedText),
                  StringUtil.convertLineSeparators(File(projectModel.baseProjectDir.root, ".idea/artifacts/Artifact.xml").readText()))
-  }
-
-  companion object {
-    @JvmField
-    @ClassRule
-    val appRule = ApplicationRule()
   }
 }

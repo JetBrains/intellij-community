@@ -15,56 +15,65 @@
  */
 package com.intellij.compiler;
 
+import com.intellij.codeInsight.HeavyJavaCodeInsightFixture;
 import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.roots.DependencyScope;
 import com.intellij.openapi.roots.ModuleRootModificationUtil;
-import com.intellij.testFramework.JavaModuleTestCase;
 import com.intellij.testFramework.PsiTestUtil;
 import com.intellij.testFramework.fixtures.TempDirTestFixture;
 import com.intellij.testFramework.fixtures.impl.TempDirTestFixtureImpl;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.Chunk;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.List;
 
-public class ModuleCompilerUtilTest extends JavaModuleTestCase {
+import static com.intellij.codeInsight.HeavyJavaCodeInsightFixture.heavyJavaCodeInsightFixture;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+@TestApplication
+public class ModuleCompilerUtilTest {
+  private final TestFixture<HeavyJavaCodeInsightFixture> heavyFixture = heavyJavaCodeInsightFixture("");
   private TempDirTestFixture myTempDirTestFixture;
 
-  @Override
-  protected void setUp() throws Exception {
-    super.setUp();
+  @BeforeEach
+  void setUp() throws Exception {
     myTempDirTestFixture = new TempDirTestFixtureImpl();
     myTempDirTestFixture.setUp();
   }
 
-  @Override
-  protected void tearDown() throws Exception {
-    try {
-      myTempDirTestFixture.tearDown();
-    }
-    catch (Throwable e) {
-      addSuppressedException(e);
-    }
-    finally {
-      super.tearDown();
-    }
+  @AfterEach
+  void tearDown() throws Exception {
+    myTempDirTestFixture.tearDown();
   }
 
+  @Test
   public void testNoCyclicDependencies() throws IOException {
-    Module a = createModule("a");
-    Module b = createModule("b");
+    HeavyJavaCodeInsightFixture fixture = heavyFixture.get();
+    Project myProject = fixture.getProject();
+    Module a = fixture.createModule("a");
+    Module b = fixture.createModule("b");
     PsiTestUtil.addSourceRoot(a, myTempDirTestFixture.findOrCreateDir("a-main"));
     PsiTestUtil.addSourceRoot(a, myTempDirTestFixture.findOrCreateDir("a-tests"), true);
     PsiTestUtil.addSourceRoot(b, myTempDirTestFixture.findOrCreateDir("b-main"));
     PsiTestUtil.addSourceRoot(b, myTempDirTestFixture.findOrCreateDir("b-tests"), true);
     ModuleRootModificationUtil.addDependency(a, b);
-    assertEmpty(ModuleCompilerUtil.getCyclicDependencies(myProject, Arrays.asList(a, b)));
+    assertThat(ModuleCompilerUtil.getCyclicDependencies(myProject, Arrays.asList(a, b))).isEmpty();
   }
 
+  @Test
   public void testDoNotReportTestsCyclesIncludedIntoProductionCycles() throws IOException {
-    Module a = createModule("a");
-    Module b = createModule("b");
+    HeavyJavaCodeInsightFixture fixture = heavyFixture.get();
+    Project myProject = fixture.getProject();
+    Module a = fixture.createModule("a");
+    Module b = fixture.createModule("b");
     PsiTestUtil.addSourceRoot(a, myTempDirTestFixture.findOrCreateDir("a-main"));
     PsiTestUtil.addSourceRoot(a, myTempDirTestFixture.findOrCreateDir("a-tests"), true);
     PsiTestUtil.addSourceRoot(b, myTempDirTestFixture.findOrCreateDir("b-main"));
@@ -75,14 +84,17 @@ public class ModuleCompilerUtilTest extends JavaModuleTestCase {
     assertEquals(1, cycles.size());
   }
 
+  @Test
   public void testIgnoreEmptySourceSets() throws IOException {
-    Module a = createModule("a");
-    Module b = createModule("b");
+    HeavyJavaCodeInsightFixture fixture = heavyFixture.get();
+    Project myProject = fixture.getProject();
+    Module a = fixture.createModule("a");
+    Module b = fixture.createModule("b");
     PsiTestUtil.addSourceRoot(a, myTempDirTestFixture.findOrCreateDir("a-main"));
     PsiTestUtil.addSourceRoot(b, myTempDirTestFixture.findOrCreateDir("b-main"));
     PsiTestUtil.addSourceRoot(b, myTempDirTestFixture.findOrCreateDir("b-tests"), true);
     ModuleRootModificationUtil.addDependency(a, b);
     ModuleRootModificationUtil.addDependency(b, a, DependencyScope.TEST, false);
-    assertEmpty(ModuleCompilerUtil.getCyclicDependencies(myProject, Arrays.asList(a, b)));
+    assertThat(ModuleCompilerUtil.getCyclicDependencies(myProject, Arrays.asList(a, b))).isEmpty();
   }
 }
