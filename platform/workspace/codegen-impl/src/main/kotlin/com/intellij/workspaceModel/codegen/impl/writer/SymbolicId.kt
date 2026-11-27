@@ -49,15 +49,8 @@ private data class SymbolicIdRepresentation(val javaType: QualifiedName, val arg
   }
 }
 
-private fun isModuleEntitySymbolicId(property: ObjProperty<*, *>): Boolean {
-  return property.receiver.name == "ModuleEntity" && property.receiver.module.name == "com.intellij.platform.workspace.jps.entities"
-}
-
 private fun GeneratorContext.symbolicIdPropertyToRepresentation(property: OwnProperty<*, *>): SymbolicIdRepresentation? {
   val symbolicIdType = getJavaType(property)
-  if (isModuleEntitySymbolicId(property)) {
-    return SymbolicIdRepresentation(javaType = symbolicIdType, args = listOf("name"))
-  }
   val propertyAsComputable = property.valueKind as? ObjProperty.ValueKind.Computable ?: run {
     val errorMessage = "${property.receiver.name}#${property.name} is expected to be a computable symbolicId"
     reportPropertyError(errorMessage, property)
@@ -101,9 +94,10 @@ fun CodeContext.symbolicIdIsInitializedCode(objClass: ObjClass<*>) {
 
 fun CodeContext.symbolicIdBuilderCode(objClass: ObjClass<*>) {
   val property = objClass.symbolicIdProperty ?: return
-  val expression = (property.valueKind as? ObjProperty.ValueKind.Computable)?.expression ?: return
-  if (expression == "null") return
-  val returnType = getJavaType(property)
-  +"${explicitApiModifier}val ${property.javaName}: $returnType"
-  +"get() = $expression"
+  val symbolicIdType = getJavaType(property)
+  // no error reporting, since the same will be executed in `symbolicIdPropertyToRepresentation` while generating Impl
+  val propertyAsComputable = (property.valueKind as? ObjProperty.ValueKind.Computable) ?: return
+  val args = propertyAsComputable.expression.dropWhile { it != '(' }.trim()
+  +"${explicitApiModifier}val ${property.javaName}: $symbolicIdType"
+  +"get() = $symbolicIdType$args"
 }

@@ -25,7 +25,8 @@ internal fun GeneratorContext.checkSuperTypes(objClass: ObjClass<*>) {
 internal fun GeneratorContext.checkSymbolicId(objClass: ObjClass<*>) {
   if (!objClass.isEntityWithSymbolicId) return
   if (objClass.openness == ObjClass.Openness.abstract) return
-  val property = objClass.symbolicIdProperty
+  // not objClass.symbolicIdProperty, because that will find the property from the super
+  val property = objClass.fields.firstOrNull { it.name == symbolicIdPropertyName }
   if (property == null) {
     reportClassError("Class extends '${WorkspaceEntityWithSymbolicId.simpleName}' but " +
                      "doesn't override 'WorkspaceEntityWithSymbolicId.getSymbolicId' property", objClass)
