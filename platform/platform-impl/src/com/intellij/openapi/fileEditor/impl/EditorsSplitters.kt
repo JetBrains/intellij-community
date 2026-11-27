@@ -3,7 +3,6 @@
 
 package com.intellij.openapi.fileEditor.impl
 
-import com.intellij.codeWithMe.ClientId
 import com.intellij.diagnostic.Activity
 import com.intellij.diagnostic.ActivityCategory
 import com.intellij.diagnostic.ActivityImpl
@@ -18,7 +17,6 @@ import com.intellij.icons.AllIcons
 import com.intellij.ide.IdeEventQueue
 import com.intellij.ide.ui.UISettings
 import com.intellij.ide.ui.UISettingsListener
-import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.IdeActions
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.EDT
@@ -28,10 +26,7 @@ import com.intellij.openapi.application.UiWithModelAccess
 import com.intellij.openapi.application.asContextElement
 import com.intellij.openapi.application.impl.InternalUICustomization
 import com.intellij.openapi.application.readAction
-import com.intellij.openapi.client.ClientProjectSession
-import com.intellij.openapi.client.ClientSessionsManager
 import com.intellij.openapi.components.serviceAsync
-import com.intellij.openapi.components.serviceOrNull
 import com.intellij.openapi.diagnostic.debug
 import com.intellij.openapi.diagnostic.getOrLogException
 import com.intellij.openapi.diagnostic.logger
@@ -41,7 +36,6 @@ import com.intellij.openapi.editor.colors.ColorKey
 import com.intellij.openapi.editor.colors.EditorColorsManager
 import com.intellij.openapi.editor.colors.EditorColorsScheme
 import com.intellij.openapi.editor.markup.TextAttributes
-import com.intellij.openapi.fileEditor.ClientFileEditorManager
 import com.intellij.openapi.fileEditor.FileEditor
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.FileEditorManagerKeys
@@ -141,7 +135,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
@@ -192,7 +185,6 @@ import java.awt.event.KeyEvent
 import java.beans.PropertyChangeListener
 import java.nio.file.InvalidPathException
 import java.nio.file.Path
-import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.atomic.AtomicReference
 import javax.swing.Icon
@@ -904,10 +896,7 @@ open class EditorsSplitters internal constructor(
         return
       }
 
-      UiBuilder(this, isLazyComposite = false).process(state = state, requestFocus = requestFocus) {
-        addEditorComponent(it)
-        InternalUICustomization.getInstance()?.installEditorBackground(it)
-      }
+      manager.restoreTabs(splitters = this, state = state, requestFocus = requestFocus, isLazyComposite = false)
       withContext(Dispatchers.EDT) {
         validate()
 
@@ -1007,16 +996,13 @@ open class EditorsSplitters internal constructor(
         return
       }
 
-      UiBuilder(splitters = this, isLazyComposite = System.getProperty("idea.delayed.editor.composite", "true").toBoolean())
-        .process(
-          state = state,
-          skeleton = startupSkeleton?.root,
-          requestFocus = true,
-          addChild = {
-            addEditorComponent(it)
-            InternalUICustomization.getInstance()?.installEditorBackground(it)
-          },
-        )
+      manager.restoreTabs(
+        splitters = this,
+        state = state,
+        requestFocus = true,
+        isLazyComposite = System.getProperty("idea.delayed.editor.composite", "true").toBoolean(),
+        skeleton = startupSkeleton?.root,
+      )
 
       // One EDT block for the count check, the removal and the end of the restore: another coroutine can open a tab into an empty
       // window while a dispatcher switch is pending, and each switch waits behind the EDT queue that the editor creation fills.
@@ -1754,230 +1740,8 @@ class EditorSplitterState(element: Element) {
   }
 }
 
-private class UiBuilder(private val splitters: EditorsSplitters, private val isLazyComposite: Boolean) {
-  /**
-   * Builds the editor windows of [state]. [skeleton] is the node of the startup skeleton for [state], or `null`.
-   * A split takes the splitter of its node, so the restore replaces only the leaves of the skeleton.
-   */
-  suspend fun process(
-    state: EditorSplitterState,
-    skeleton: EditorsSplittersStartupSkeleton.Node? = null,
-    requestFocus: Boolean,
-    addChild: (child: JComponent) -> Unit,
-  ) {
-    val splitState = state.splitters
-    if (splitState == null) {
-      val leaf = state.leaf
-      val files = leaf?.files ?: emptyList()
-      val trimmedFiles: List<FileEntry>
-      var toRemove = files.count { !it.isExcludedFromTabLimit } - EditorWindow.tabLimit
-      if (toRemove <= 0) {
-        trimmedFiles = files
-      }
-      else {
-        trimmedFiles = ArrayList(files.size)
-        // trim to EDITOR_TAB_LIMIT, ignoring CLOSE_NON_MODIFIED_FILES_FIRST policy
-        for (fileElement in files) {
-          if (toRemove <= 0 || fileElement.pinned || fileElement.isExcludedFromTabLimit) {
-            trimmedFiles.add(fileElement)
-          }
-          else {
-            toRemove--
-          }
-        }
-      }
-
-      processFiles(
-        fileEntries = trimmedFiles,
-        tabSizeLimit = leaf?.tabSizeLimit ?: Int.MAX_VALUE,
-        addChild = addChild,
-        requestFocus = requestFocus,
-      )
-    }
-    else {
-      val skeletonSplit = when (skeleton) {
-        is EditorsSplittersStartupSkeleton.Split -> skeleton.takeIf { it.state === state }
-        is EditorsSplittersStartupSkeleton.Leaf, null -> null
-      }
-      val (splitter, takenSplit) = withContext(Dispatchers.EDT) {
-        // the splitter of the skeleton is still in place unless the area was cleared before the restore
-        val takenSplit = skeletonSplit?.takeIf { it.splitter.parent != null }
-        if (takenSplit != null) {
-          takenSplit.splitter to takenSplit
-        } else {
-          val splitter = createEditorsSplitter(splitState)
-          addChild(splitter)
-          splitter to null
-        }
-      }
-
-      process(state = splitState.firstSplitter, skeleton = takenSplit?.first, requestFocus = requestFocus) {
-        splitter.firstComponent = it
-      }
-      process(state = splitState.secondSplitter, skeleton = takenSplit?.second, requestFocus = requestFocus) {
-        splitter.secondComponent = it
-      }
-    }
-  }
-
-  @OptIn(ExperimentalCoroutinesApi::class)
-  private suspend fun processFiles(
-    fileEntries: List<FileEntry>,
-    tabSizeLimit: Int,
-    addChild: (child: JComponent) -> Unit,
-    requestFocus: Boolean,
-  ) {
-    val fileEditorManager = splitters.manager
-    val session = fileEditorManager.project.serviceAsync<ClientSessionsManager<ClientProjectSession>>().getSession(ClientId.current)
-    val virtualFileManager = VirtualFileManager.getInstance()
-    if (session != null && !session.isLocal) {
-      for (fileEntry in fileEntries) {
-        val file = resolveFileOrLogError(fileEntry, virtualFileManager, fileEditorManager.project) ?: return
-        session.serviceOrNull<ClientFileEditorManager>()?.open(EditorOpenRequest(
-          file = file,
-          activation = if (fileEntry.currentInTab) EditorTabActivation.SELECT else EditorTabActivation.BACKGROUND,
-          pin = fileEntry.pinned,
-          preview = if (fileEntry.isPreview) EditorTabPreview.PREVIEW else EditorTabPreview.SETTINGS,
-        ))
-      }
-      return
-    }
-
-    val windowCoroutineScope = splitters.coroutineScope.childScope("EditorWindow")
-    var windowCreationStarted = false
-
-    val windowDeferred = windowCoroutineScope.async(Dispatchers.UI + ModalityState.any().asContextElement()) {
-      splitters.insideChange++
-      windowCreationStarted = true
-      val editorWindow = EditorWindow(owner = splitters, coroutineScope = windowCoroutineScope)
-      editorWindow.component.isFocusable = false
-      if (tabSizeLimit != 1) {
-        editorWindow.tabbedPane.component.putClientProperty(JBTabsImpl.SIDE_TABS_SIZE_LIMIT_KEY, tabSizeLimit)
-      }
-      editorWindow
-    }
-
-    val delayedTasks = ConcurrentLinkedQueue<Job>()
-    val compositeScopes = ConcurrentLinkedQueue<CoroutineScope>()
-    val openedFiles = mutableListOf<TabToOpenOnStartup>()
-    val windowAddedDeferred = CompletableDeferred<Unit>()
-    try {
-      val items = span("editor file entries compute") {
-        coroutineScope {
-          val placeholderIcon by lazy { EmptyIcon.create(AllIcons.FileTypes.Text) }
-          fileEntries.map { fileEntry ->
-            async(CoroutineName("editor file entry compute")) {
-              computeFileEntry(
-                virtualFileManager = virtualFileManager,
-                fileEntry = fileEntry,
-                fileEditorManager = fileEditorManager,
-                delayedTasks = delayedTasks,
-                placeholderIcon = placeholderIcon,
-                splitters = splitters,
-                windowAdded = windowAddedDeferred,
-                compositeScopes = compositeScopes,
-                isLazyComposite = isLazyComposite,
-              )
-            }
-          }
-        }.mapNotNull { it.getCompleted() }
-      }
-
-      // resolved off the EDT: a suspension inside the EDT block costs a second EDT round trip
-      val editorActionGroup = serviceAsync<ActionManager>().getAction("EditorTabActionGroup")
-      span("file opening in EDT", Dispatchers.EDT) {
-        var window: EditorWindow? = null
-        try {
-          window = windowDeferred.await()
-          fileEditorManager.prepareFilesOnStartupForOpen(
-            items = items,
-            window = window,
-            isLazyComposite = isLazyComposite,
-            tabActionGroup = editorActionGroup,
-          ).filterNotNullTo(openedFiles)
-          fileEditorManager.openTabsOnStartup(
-            window = window,
-            requestFocus = requestFocus,
-            windowAdded = suspend { windowAddedDeferred.await() },
-            openedFiles = openedFiles,
-          )
-          window.updateTabsVisibility()
-          addChild(window.component)
-          splitters.addWindow(window)
-          windowAddedDeferred.complete(Unit)
-        }
-        finally {
-          if (windowCreationStarted) {
-            splitters.insideChange--
-            windowCreationStarted = false
-          }
-          if (window != null && windowAddedDeferred.isCompleted) {
-            splitters.validate()
-
-            window.tabbedPane.editorTabs.updateListeners()
-
-            window.coroutineScope.launch {
-              // every tab update lays out the whole tab strip, so the restored editor comes first
-              StartupUiGate.awaitEditorsShown()
-              for (delayedTask in delayedTasks) {
-                delayedTask.start()
-              }
-            }
-          }
-        }
-      }
-    }
-    finally {
-      if (!windowAddedDeferred.isCompleted) {
-        windowAddedDeferred.cancel()
-        windowCoroutineScope.cancel()
-        for (scope in compositeScopes) {
-          scope.cancel()
-        }
-        withContext(NonCancellable + Dispatchers.EDT) {
-          windowDeferred.join()
-          if (windowCreationStarted) {
-            splitters.insideChange--
-          }
-          val window = if (windowDeferred.isCancelled) null else windowDeferred.getCompleted()
-          disposeFailedRestore(window, openedFiles.map { it.composite })
-        }
-      }
-    }
-  }
-
-  @RequiresEdt
-  private fun disposeFailedRestore(window: EditorWindow?, composites: List<EditorComposite>) {
-    val fileEditorManager = splitters.manager
-    for (composite in composites) {
-      if (!composite.isDisposeStarted) {
-        splitters.releaseComposite(composite)
-      }
-    }
-    if (window == null) {
-      return
-    }
-    for (composite in composites) {
-      fileEditorManager.removeSelectionRecord(composite.file, window)
-    }
-    window.tabbedPane.editorTabs.removeAllTabs()
-
-    when (val parent = window.component.parent) {
-      is Splitter -> {
-        if (parent.firstComponent === window.component) {
-          parent.firstComponent = null
-        }
-        else if (parent.secondComponent === window.component) {
-          parent.secondComponent = null
-        }
-      }
-      else -> parent?.remove(window.component)
-    }
-    window.dispose()
-  }
-}
-
-private suspend fun computeFileEntry(
+/** Prepares one saved tab off the EDT: the file, the composite scope, the model of the startup and the tab customizer. */
+internal suspend fun computeFileEntry(
   virtualFileManager: VirtualFileManager,
   fileEntry: FileEntry,
   fileEditorManager: FileEditorManagerImpl,
@@ -2224,7 +1988,7 @@ data class FileToOpen(
   @JvmField val customizer: (TabInfo) -> Unit,
 )
 
-private fun resolveFileOrLogError(fileEntry: FileEntry, virtualFileManager: VirtualFileManager, project: Project): VirtualFile? {
+internal fun resolveFileOrLogError(fileEntry: FileEntry, virtualFileManager: VirtualFileManager, project: Project): VirtualFile? {
   val fileIdAdapter = FileIdAdapter.getInstance()
 
   // In the case of the JetBrains client, it's better to get the file by its ID to avoid a blocking protocol call inside

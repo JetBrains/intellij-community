@@ -272,7 +272,7 @@ com.intellij.openapi.editor.ex.util.SegmentArray
 javax.swing.SizeRequirements
 com.intellij.openapi.editor.ex.util.IntArrayDataStorage
 com.intellij.openapi.editor.ex.util.LexerEditorHighlighter$TokenProcessor
-com.intellij.openapi.fileEditor.impl.UiBuilder$processFiles$2$2
+com.intellij.openapi.fileEditor.workspace.impl.UiBuilder$processFiles$2$2
 com.intellij.util.text.CharSequenceSubSequence
 com.intellij.openapi.fileEditor.impl.EditorsSplitters$createEditors$4
 java.awt.Robot
@@ -7949,7 +7949,7 @@ com.intellij.openapi.fileEditor.impl.EditorsSplittersKt$setupFileTab$1$2
 com.intellij.openapi.fileEditor.impl.EditorsSplittersKt$setupFileTab$1$3
 com.intellij.openapi.fileEditor.impl.EditorsSplittersKt$setupFileTab$1$4
 com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl$prepareFilesOnStartupForOpen$2
-com.intellij.openapi.fileEditor.impl.UiBuilder$processFiles$2$1
+com.intellij.openapi.fileEditor.workspace.impl.UiBuilder$processFiles$2$1
 com.intellij.ui.tabs.impl.TabLabel$createLabel$label$1
 com.intellij.openapi.util.text.MarkupText
 com.intellij.util.ui.Centerizer
@@ -8994,7 +8994,7 @@ com.intellij.util.messages.impl.ToParentMessagePublisher
 com.intellij.codeHighlighting.HighlightDisplayLevelColoredIcon
 com.intellij.codeHighlighting.HighlightDisplayLevelColorizedIcon
 com.intellij.codeHighlighting.HighlightDisplayLevelColorizedIcon$baseIcon$1
-com.intellij.openapi.fileEditor.impl.UiBuilder
+com.intellij.openapi.fileEditor.workspace.impl.UiBuilder
 com.intellij.platform.ModuleAttachProcessor
 com.intellij.platform.ModuleAttachProcessorKt
 com.intellij.platform.workspace.jps.entities.LibraryPropertiesEntity
@@ -9004,7 +9004,7 @@ com.intellij.ui.icons.CustomColorPatcherStrategy
 com.intellij.util.ui.update.DisposableUpdate
 com.intellij.util.ui.update.Update
 com.intellij.openapi.fileEditor.impl.EditorWindow$Companion
-com.intellij.openapi.fileEditor.impl.UiBuilder$process$1
+com.intellij.openapi.fileEditor.workspace.impl.UiBuilder$process$1
 com.intellij.platform.backend.workspace.UseNewWorkspaceModelApiKt
 com.intellij.platform.backend.workspace.WorkspaceModel$Companion
 com.intellij.platform.backend.workspace.WorkspaceModelTopics
@@ -9017,15 +9017,15 @@ com.intellij.platform.workspace.storage.query.StorageQuery
 com.intellij.psi.impl.file.impl.CancellableSynchronizer
 com.intellij.psi.impl.file.impl.TemporaryProviderStorageImpl
 com.intellij.util.AtomicMapCache
-com.intellij.openapi.fileEditor.impl.UiBuilder$processFiles$1
-com.intellij.openapi.fileEditor.impl.UiBuilder$processFiles$items$1
-com.intellij.openapi.fileEditor.impl.UiBuilder$processFiles$items$1$1
-com.intellij.openapi.fileEditor.impl.UiBuilder$processFiles$windowDeferred$1
+com.intellij.openapi.fileEditor.workspace.impl.UiBuilder$processFiles$1
+com.intellij.openapi.fileEditor.workspace.impl.UiBuilder$processFiles$items$1
+com.intellij.openapi.fileEditor.workspace.impl.UiBuilder$processFiles$items$1$1
+com.intellij.openapi.fileEditor.workspace.impl.UiBuilder$processFiles$windowDeferred$1
 com.intellij.openapi.vfs.WatchRoots
 com.intellij.psi.impl.source.tree.mvcc.VersionedPayloadMap0
 it.unimi.dsi.fastutil.ints.IntList
 it.unimi.dsi.fastutil.ints.IntSet
-com.intellij.openapi.fileEditor.impl.UiBuilder$processFiles$items$1$1$1$1
+com.intellij.openapi.fileEditor.workspace.impl.UiBuilder$processFiles$items$1$1$1$1
 com.intellij.openapi.vfs.LocalFileSystem$WatchRequest
 com.intellij.openapi.vfs.WatchRoots$Token
 com.intellij.openapi.vfs.impl.local.WatchRootsUtil
@@ -9432,7 +9432,7 @@ org.slf4j.helpers.Reporter$TargetChoice
 org.slf4j.jul.JDK14LoggerAdapter
 org.slf4j.jul.JDK14LoggerFactory
 org.slf4j.jul.JULServiceProvider
-com.intellij.openapi.fileEditor.impl.UiBuilder$processFiles$2
+com.intellij.openapi.fileEditor.workspace.impl.UiBuilder$processFiles$2
 com.intellij.openapi.progress.impl.PlatformTaskSupport$subscribeToTaskCancellation$1$1
 com.intellij.openapi.progress.impl.PlatformTaskSupport$subscribeToTaskUpdates$1$1
 com.intellij.openapi.util.ExtensionsKt

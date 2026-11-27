@@ -4,8 +4,10 @@ package com.intellij.openapi.fileEditor.workspace.impl
 import com.intellij.openapi.components.serviceOrNull
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.impl.EditorComposite
+import com.intellij.openapi.fileEditor.impl.EditorSplitterState
 import com.intellij.openapi.fileEditor.impl.EditorWindow
 import com.intellij.openapi.fileEditor.impl.EditorsSplitters
+import com.intellij.openapi.fileEditor.impl.EditorsSplittersStartupSkeleton
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
 import com.intellij.openapi.fileEditor.workspace.EditorCloseRequest
 import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
@@ -19,6 +21,7 @@ import com.intellij.ui.docking.DockContainer
 import com.intellij.util.concurrency.annotations.RequiresEdt
 import com.intellij.util.messages.MessageBus
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.awt.Component
@@ -139,6 +142,23 @@ internal class WorkspaceFileEditorManagerImpl(
     createComposite: (tree: CoroutineScope, fileEntry: FileEntry?) -> EditorComposite?,
   ): EditorComposite? {
     return treeOf(project)?.showTab(project, request, createComposite)
+  }
+
+  /**
+   * Restores [state] of [project] into [splitters]: the splits, the windows, and one `setTabs` for each window. The manager
+   * of [project] prepares each saved tab with [prepareTab], and the workspace never calls it for a composite.
+   * [skeleton] is the root of the startup skeleton of [splitters], or `null`.
+   */
+  internal suspend fun restoreTabs(
+    project: Project,
+    splitters: EditorsSplitters,
+    state: EditorSplitterState,
+    requestFocus: Boolean,
+    isLazyComposite: Boolean,
+    prepareTab: suspend (FileEntry, windowAdded: Deferred<Unit>) -> RestoredTab?,
+    skeleton: EditorsSplittersStartupSkeleton.Node? = null,
+  ) {
+    treeOf(project)?.restoreTabs(splitters, state, requestFocus, isLazyComposite, prepareTab, skeleton)
   }
 
   /** The EDT step of the close of a project. It finds the windows of the composites of [project], and holds no rule. */

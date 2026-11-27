@@ -11,6 +11,7 @@ import com.intellij.codeWithMe.ClientId.Companion.isLocal
 import com.intellij.codeWithMe.asContextElement
 import com.intellij.diagnostic.PerformanceWatcher
 import com.intellij.featureStatistics.fusCollectors.FileEditorCollector
+import com.intellij.icons.AllIcons
 import com.intellij.ide.IdeEventQueue
 import com.intellij.ide.lightEdit.LightEdit
 import com.intellij.ide.ui.UISettings
@@ -64,7 +65,6 @@ import com.intellij.openapi.extensions.TechnologyAwareExtensionPointName
 import com.intellij.openapi.extensions.TechnologyFilter
 import com.intellij.openapi.extensions.TechnologyFilterListener
 import com.intellij.openapi.fileEditor.ClientFileEditorManager
-import com.intellij.openapi.fileEditor.CompositeTabIconHolderCreator
 import com.intellij.openapi.fileEditor.EditorOpenFuture
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.fileEditor.FileEditor
@@ -103,11 +103,15 @@ import com.intellij.openapi.fileEditor.workspace.impl.EditorTabSelectionEvent
 import com.intellij.openapi.fileEditor.workspace.impl.EditorTabUiListener
 import com.intellij.openapi.fileEditor.workspace.impl.LoadedEditorState
 import com.intellij.openapi.fileEditor.workspace.impl.ProjectEditorTree
+import com.intellij.openapi.fileEditor.workspace.impl.RestoredTab
 import com.intellij.openapi.fileEditor.workspace.impl.SelectionHistory
 import com.intellij.openapi.fileEditor.workspace.impl.WorkspaceFileEditorManagerImpl
 import com.intellij.openapi.fileEditor.workspace.impl.closeTabsOf
+import com.intellij.openapi.fileEditor.workspace.impl.createRestoredTabInfo
 import com.intellij.openapi.fileEditor.workspace.impl.fileEditorManager
 import com.intellij.openapi.fileEditor.workspace.impl.refreshTabPresentation
+import com.intellij.openapi.fileEditor.workspace.impl.restoreTabs
+import com.intellij.openapi.fileEditor.workspace.impl.restoreTabsOfWindow
 import com.intellij.openapi.fileEditor.workspace.impl.showTab
 import com.intellij.openapi.fileEditor.workspace.impl.windowToOpen
 import com.intellij.openapi.fileEditor.workspace.inputEventTabPlace
@@ -178,6 +182,7 @@ import com.intellij.util.containers.toArray
 import com.intellij.util.messages.Topic
 import com.intellij.util.messages.impl.MessageListenerList
 import com.intellij.util.ui.EDT
+import com.intellij.util.ui.EmptyIcon
 import com.intellij.util.ui.UIUtil
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -228,6 +233,8 @@ import java.beans.PropertyChangeEvent
 import java.beans.PropertyChangeListener
 import java.util.EventListener
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
@@ -2233,8 +2240,6 @@ open class FileEditorManagerImpl(
       return emptyList()
     }
 
-    val uiSettings = UISettings.getInstance()
-
     val tabs = mutableListOf<TabToOpenOnStartup?>()
     val editorActionGroup = tabActionGroup ?: serviceAsync<ActionManager>().getAction("EditorTabActionGroup")
 
@@ -2243,9 +2248,7 @@ open class FileEditorManagerImpl(
       for (item in items) {
         val fileEntry = item.fileEntry
         val file = item.file
-        // In the case of the JetBrains client, the editor composite is requested from the backend
-        val composite = createCompositeAndModel(file, window, fileEntry, source = item.hint)
-
+        val composite = createRestoredComposite(file, window.owner.coroutineScope, fileEntry, item.hint, isLazyComposite)
         if (composite == null) {
           LOG.warn("Couldn't create composite for ${file.url}, file won't be reopened")
           tabs.add(null)
@@ -2253,57 +2256,16 @@ open class FileEditorManagerImpl(
         }
 
         createdComposites.add(composite)
-        if (fileEntry.currentInTab) {
-          // the selected tab replaces a leaf of the startup skeleton, and a later tab starts its own fade-in
-          window.owner.startupSkeletonFadeIn?.let(composite::continueSkeletonFadeIn)
-        }
-        composite.preparationVisibleInStatusBar = false
-        val isInitializedNow = fileEntry.currentInTab || !isLazyComposite
-        if (isInitializedNow) {
-          composite.showPreparationProgress = false
-          composite.initDeferred.complete(Unit)
-        }
-
-        if (fileEntry.pinned) {
-          composite.isPinned = true
-        }
-        else {
-          if (when {
-              !uiSettings.openInPreviewTabIfPossible -> false
-              fileEntry.isPreview -> true
-              !fileEntry.currentInTab -> false
-              else -> false
-            }) {
-            composite.isPreview = true
-          }
-        }
-        val customizer = { tab: TabInfo ->
-          tab.setIconHolder(CompositeTabIconHolderCreator.getInstance().createTabIconHolder(
-            composite = composite,
-            owner = tab,
-            startupIcon = item.cachedTabIcon,
-            waitForEditors = isInitializedNow,
-          ))
-          item.customizer(tab)
-        }
-
-        val tabInfo = createTabInfo(
-          component = composite.component,
-          file = file,
-          parentDisposable = composite,
+        val tabInfo = createRestoredTabInfo(
+          composite = composite,
           window = window,
+          file = file,
+          cachedTabIcon = item.cachedTabIcon,
+          waitForEditors = fileEntry.currentInTab || !isLazyComposite,
           editorActionGroup = editorActionGroup,
-          customizer = customizer,
+          customizer = item.customizer,
         )
         tabs.add(TabToOpenOnStartup(tab = tabInfo, fileEntry.currentInTab))
-
-        val editorCompositeEntry = EditorCompositeEntry(composite = composite, delayedState = fileEntry)
-        openedCompositeEntries.add(editorCompositeEntry)
-        composite.coroutineScope.launch {
-          // remove delayed state as soon as composite can provide state
-          composite.waitForAvailableWithoutTriggeringInit()
-          editorCompositeEntry.delayedState = null
-        }
       }
     }
     catch (e: Throwable) {
@@ -2318,6 +2280,153 @@ open class FileEditorManagerImpl(
       throw e
     }
     return tabs
+  }
+
+  /**
+   * Restores the saved tabs of this project into the main splitters. `false`: no state. `state = null`: the saved state of
+   * the project, which [init] gives one time.
+   */
+  @ApiStatus.Internal
+  suspend fun restoreTabs(requestFocus: Boolean, isLazyComposite: Boolean, state: EditorSplitterState? = null): Boolean {
+    val stateToRestore = state ?: init().second ?: return false
+    restoreTabs(splitters = mainSplitters, state = stateToRestore, requestFocus = requestFocus, isLazyComposite = isLazyComposite)
+    return true
+  }
+
+  /**
+   * Restores [state] into [splitters] of the tree of this project. This manager prepares each saved tab, and the step of the
+   * tree creates each composite through the promise of the tab. [skeleton] is the root of the startup skeleton of
+   * [splitters], or `null`.
+   */
+  internal suspend fun restoreTabs(
+    splitters: EditorsSplitters,
+    state: EditorSplitterState,
+    requestFocus: Boolean,
+    isLazyComposite: Boolean,
+    skeleton: EditorsSplittersStartupSkeleton.Node? = null,
+  ) {
+    val prepareTab = restoredTabPreparation(splitters = splitters, isLazyComposite = isLazyComposite)
+    val workspaceManager = treeWorkspaceManager()
+    if (workspaceManager != null) {
+      workspaceManager.restoreTabs(project, splitters, state, requestFocus, isLazyComposite, prepareTab, skeleton)
+    }
+    else {
+      editorTree.restoreTabs(splitters, state, requestFocus, isLazyComposite, prepareTab, skeleton)
+    }
+  }
+
+  /**
+   * Makes [entries] the tabs of the window of [place], in their order, with the pin, the selection and the editor state of
+   * each entry. A tab of this project that shows the file of an entry keeps its composite. Each other tab of the window
+   * closes. The [EditorTabPlace.Default] place is the current window. With no window, nothing changes.
+   */
+  @ApiStatus.Internal
+  suspend fun restoreTabs(place: EditorTabPlace, entries: List<FileEntry>) {
+    val window = withContext(Dispatchers.EDT) {
+      when (place) {
+        is EditorWindowTabPlace -> place.window.takeUnless { it.isDisposed }
+        EditorTabPlace.Default -> currentWindow
+      }
+    }
+    if (window == null) {
+      LOG.warn("No window to restore ${entries.size} tabs into")
+      return
+    }
+    val tree = workspaceFileEditorManagerIfCreated()?.treeOf(project) ?: editorTree
+    tree.restoreTabsOfWindow(project, window, entries, restoredTabPreparation(splitters = window.owner, isLazyComposite = false))
+  }
+
+  /**
+   * The preparation of one saved tab for the restore step, off the EDT. Each window of the step has its own `windowAdded`.
+   * The delayed tab tasks of a window start after it and after the editors are shown. A cancel of it cancels the composite
+   * scopes of the window.
+   */
+  private fun restoredTabPreparation(
+    splitters: EditorsSplitters,
+    isLazyComposite: Boolean,
+  ): suspend (FileEntry, Deferred<Unit>) -> RestoredTab? {
+    val virtualFileManager = VirtualFileManager.getInstance()
+    val placeholderIcon by lazy { EmptyIcon.create(AllIcons.FileTypes.Text) }
+    val windows = ConcurrentHashMap<Deferred<Unit>, kotlin.Pair<MutableCollection<Job>, MutableCollection<CoroutineScope>>>()
+    return { fileEntry, windowAdded ->
+      val (delayedTasks, compositeScopes) = windows.computeIfAbsent(windowAdded) { startRestoredWindow(it) }
+      computeFileEntry(
+        virtualFileManager = virtualFileManager,
+        fileEntry = fileEntry,
+        fileEditorManager = this,
+        delayedTasks = delayedTasks,
+        placeholderIcon = placeholderIcon,
+        splitters = splitters,
+        windowAdded = windowAdded,
+        compositeScopes = compositeScopes,
+        isLazyComposite = isLazyComposite,
+      )?.let { prepared ->
+        RestoredTab(
+          file = prepared.file,
+          fileEntry = fileEntry,
+          cachedTabIcon = prepared.cachedTabIcon,
+          customizer = prepared.customizer,
+          createComposite = { tree -> createRestoredComposite(prepared.file, tree, fileEntry, prepared.hint, isLazyComposite) },
+        )
+      }
+    }
+  }
+
+  private fun startRestoredWindow(windowAdded: Deferred<Unit>): kotlin.Pair<MutableCollection<Job>, MutableCollection<CoroutineScope>> {
+    val delayedTasks = ConcurrentLinkedQueue<Job>()
+    val compositeScopes = ConcurrentLinkedQueue<CoroutineScope>()
+    windowAdded.invokeOnCompletion { cause ->
+      if (cause == null) {
+        coroutineScope.launch {
+          // every tab update lays out the whole tab strip, so the restored editor comes first
+          StartupUiGate.awaitEditorsShown()
+          for (delayedTask in delayedTasks) {
+            delayedTask.start()
+          }
+        }
+      }
+      else {
+        for (scope in compositeScopes) {
+          scope.cancel()
+        }
+      }
+    }
+    return delayedTasks to compositeScopes
+  }
+
+  /** The promise of a restored tab: a new composite in the open set, with the pin, the preview and the delayed state of [fileEntry]. */
+  @RequiresEdt
+  private fun createRestoredComposite(
+    file: VirtualFile,
+    tree: CoroutineScope,
+    fileEntry: FileEntry,
+    hint: FileEditorOpenOptionsHint?,
+    isLazyComposite: Boolean,
+  ): EditorComposite? {
+    // In the case of the JetBrains client, the editor composite is requested from the backend
+    val composite = createCompositeAndModelImpl(file, tree, fileEntry, hint, prepareDocument = false)?.composite ?: return null
+    composite.preparationVisibleInStatusBar = false
+    if (fileEntry.currentInTab || !isLazyComposite) {
+      composite.showPreparationProgress = false
+      composite.initDeferred.complete(Unit)
+    }
+
+    if (fileEntry.pinned) {
+      composite.isPinned = true
+    }
+    else if (UISettings.getInstance().openInPreviewTabIfPossible && fileEntry.isPreview) {
+      composite.isPreview = true
+    }
+
+    val editorCompositeEntry = EditorCompositeEntry(composite = composite, delayedState = fileEntry)
+    openedCompositeEntries.add(editorCompositeEntry)
+    composite.coroutineScope.launch {
+      // remove delayed state as soon as composite can provide state
+      composite.waitForAvailableWithoutTriggeringInit()
+      editorCompositeEntry.delayedState = null
+    }
+    openFileSetModificationCount.increment()
+    return composite
   }
 
   /**

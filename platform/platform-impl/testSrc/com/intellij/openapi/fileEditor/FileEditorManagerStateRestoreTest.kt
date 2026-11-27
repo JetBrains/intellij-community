@@ -297,4 +297,69 @@ class FileEditorManagerStateRestoreTest : FileEditorManagerTestBase() {
       }
     }
   }
+
+  @Test
+  fun testRestoreStartsAtTheProjectManager(): Unit = timeoutRunBlocking {
+    val first = LightVirtualFile("first.txt", PlainTextFileType.INSTANCE, "first")
+    val second = LightVirtualFile("second.txt", PlainTextFileType.INSTANCE, "second")
+    val state = createRestoreState(first, second)
+    try {
+      assertThat(manager.restoreTabs(requestFocus = false, isLazyComposite = false, state = state)).isTrue()
+      withContext(Dispatchers.EDT) {
+        val window = manager.windows.single { it.getComposite(first) != null }
+        assertThat(window.composites().map { it.file }.toList()).containsExactly(first, second)
+        assertThat(manager.openFiles).contains(first, second)
+      }
+    }
+    finally {
+      withContext(Dispatchers.EDT) {
+        manager.closeFile(first)
+        manager.closeFile(second)
+      }
+    }
+  }
+
+  @Test
+  fun testRestoreOfOneWindowKeepsTheOrderAndThePin(): Unit = timeoutRunBlocking {
+    val kept = LightVirtualFile("kept.txt", PlainTextFileType.INSTANCE, "kept")
+    val restored = LightVirtualFile("restored.txt", PlainTextFileType.INSTANCE, "restored")
+    val closed = LightVirtualFile("closed.txt", PlainTextFileType.INSTANCE, "closed")
+    // installs the file lookup of the three files
+    createRestoreState(kept, restored, closed)
+    val entries = assertThatNotNull(EditorSplitterState(JDOMUtil.load("""
+      <component>
+        <leaf>
+          <file pinned="true"><entry file="${restored.url}" /></file>
+          <file current-in-tab="true"><entry file="${kept.url}" /></file>
+        </leaf>
+      </component>
+    """)).leaf).files
+    try {
+      val (window, keptComposite) = withContext(Dispatchers.EDT) {
+        manager.openFile(kept, true)
+        manager.openFile(closed, true)
+        val window = currentWindow()
+        window to assertThatNotNull(window.getComposite(kept))
+      }
+
+      manager.restoreTabs(window.tabPlace(), entries)
+
+      withContext(Dispatchers.EDT) {
+        assertThat(window.composites().map { it.file }.toList()).containsExactly(restored, kept)
+        assertThat(window.getComposite(kept)).isSameAs(keptComposite)
+        assertThat(assertThatNotNull(window.getComposite(restored)).isPinned).isTrue()
+        assertThat(keptComposite.isPinned).isFalse()
+        assertThat(window.selectedFile).isEqualTo(kept)
+        assertThat(manager.isFileOpen(closed)).isFalse()
+        assertThat(manager.openFiles).contains(restored, kept)
+      }
+    }
+    finally {
+      withContext(Dispatchers.EDT) {
+        manager.closeFile(kept)
+        manager.closeFile(restored)
+        manager.closeFile(closed)
+      }
+    }
+  }
 }
