@@ -80,7 +80,7 @@ internal class FakeToolWindowEditorTabSupport(
  * [canSerializeResult] controls the [canSerialize] behavior. A test can change it after a tab is created
  * to emulate content that can no longer be serialized.
  * [serializeAction] and [deserializeAction] can emulate specific conversion logic and return custom results.
- * [serializeInvocations] and [deserializeInvocations] record the arguments passed to the provider,
+ * [serializeInvocations], [deserializeInvocations] and [releasePendingStateInvocations] record the arguments passed to the provider,
  * allowing tests to verify that the platform attempts to save/restore the correct contents.
  */
 internal class FakeToolWindowEditorTabPersistenceProvider(
@@ -91,6 +91,7 @@ internal class FakeToolWindowEditorTabPersistenceProvider(
 
   val serializeInvocations: MutableList<Content> = mutableListOf()
   val deserializeInvocations: MutableList<Element> = mutableListOf()
+  val releasePendingStateInvocations: MutableList<Element> = mutableListOf()
 
   override fun canSerialize(content: Content): Boolean {
     return canSerializeResult
@@ -104,6 +105,10 @@ internal class FakeToolWindowEditorTabPersistenceProvider(
   override fun deserialize(project: Project, element: Element): Content? {
     deserializeInvocations += element
     return deserializeAction?.invoke(project, element)
+  }
+
+  override fun releasePendingState(project: Project, element: Element) {
+    releasePendingStateInvocations += element
   }
 }
 
