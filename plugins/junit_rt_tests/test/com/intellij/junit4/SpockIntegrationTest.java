@@ -7,31 +7,39 @@ import com.intellij.execution.process.ProcessOutputTypes;
 import com.intellij.execution.testframework.sm.runner.GeneralIdBasedToSMTRunnerEventsConvertor;
 import com.intellij.execution.testframework.sm.runner.OutputToGeneralTestEventsConverter;
 import com.intellij.execution.testframework.sm.runner.SMTestProxy;
-import com.intellij.java.execution.AbstractTestFrameworkCompilingIntegrationTest;
+import com.intellij.java.execution.ConfigurationTestFixture;
+import com.intellij.java.execution.TestFrameworkIntegrationUtil.ProcessOutput;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.vfs.VfsUtilCore;
 import com.intellij.psi.PsiClass;
 import com.intellij.testFramework.PlatformTestUtil;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import jetbrains.buildServer.messages.serviceMessages.ServiceMessage;
 import org.jetbrains.idea.maven.aether.ArtifactRepositoryManager;
 import org.jetbrains.jps.model.library.JpsMavenRepositoryLibraryDescriptor;
-import org.junit.Test;
-import org.junit.runner.RunWith;
-import org.junit.runners.Parameterized;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.Parameter;
+import org.junit.jupiter.params.ParameterizedClass;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.stream.Collectors;
 
-@RunWith(Parameterized.class)
-public class SpockIntegrationTest extends AbstractTestFrameworkCompilingIntegrationTest {
+import static com.intellij.java.execution.ConfigurationTestFixture.configurationTestFixture;
+import static com.intellij.java.execution.TestFrameworkIntegrationUtil.addMavenLibs;
+import static com.intellij.java.execution.TestFrameworkIntegrationUtil.doStartTestsProcess;
+import static com.intellij.java.execution.TestFrameworkIntegrationUtil.getRepoManager;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-  @Override
-  protected String getTestContentRoot() {
-    return VfsUtilCore.pathToUrl(PlatformTestUtil.getCommunityPath() + "/plugins/junit_rt_tests/testData/integration/spock");
-  }
-
-  @Parameterized.Parameters(name = "{0}, {1}")
+@TestApplication
+@ParameterizedClass(name = "{0}, {1}", quoteTextArguments = false)
+@MethodSource("data")
+public class SpockIntegrationTest {
   public static Collection<Object[]> data() {
     return Arrays.asList(new Object[]{"2.0-groovy-3.0", "org.codehaus.groovy:groovy:3.0.25"},
                          new Object[]{"2.3-groovy-3.0", "org.codehaus.groovy:groovy:3.0.25"},
@@ -39,27 +47,37 @@ public class SpockIntegrationTest extends AbstractTestFrameworkCompilingIntegrat
     );
   }
 
-  @Parameterized.Parameter
+  @Parameter(0)
   public String spockVersion;
 
-  @Parameterized.Parameter(1)
+  @Parameter(1)
   public String groovyCoordinate;
 
-  @Override
-  protected void setupModule() throws Exception {
-    super.setupModule();
+  private final TestFixture<ConfigurationTestFixture> fixture = configurationTestFixture(
+    ConfigurationTestFixture.Options.compiling(
+        _ -> VfsUtilCore.pathToUrl(PlatformTestUtil.getCommunityPath() + "/plugins/junit_rt_tests/testData/integration/spock"))
+      .withSetUpModule(f -> setupModule(f)));
+  private ConfigurationTestFixture myFixture;
+
+  @BeforeEach
+  void setUp() {
+    myFixture = fixture.get();
+  }
+
+  private void setupModule(ConfigurationTestFixture f) throws Exception {
+    f.setUpDefaultModule();
     ArtifactRepositoryManager repoManager = getRepoManager();
-    addMavenLibs(myModule, new JpsMavenRepositoryLibraryDescriptor(groovyCoordinate), repoManager);
-    addMavenLibs(myModule, new JpsMavenRepositoryLibraryDescriptor("org.spockframework:spock-core:" + spockVersion), repoManager);
-    addMavenLibs(myModule, new JpsMavenRepositoryLibraryDescriptor("org.junit.jupiter", "junit-jupiter-api", "5.4.0"), repoManager);
-    addMavenLibs(myModule, new JpsMavenRepositoryLibraryDescriptor("org.junit.platform", "junit-platform-engine", "1.4.0"), repoManager);
+    addMavenLibs(f.getModule(), new JpsMavenRepositoryLibraryDescriptor(groovyCoordinate), repoManager);
+    addMavenLibs(f.getModule(), new JpsMavenRepositoryLibraryDescriptor("org.spockframework:spock-core:" + spockVersion), repoManager);
+    addMavenLibs(f.getModule(), new JpsMavenRepositoryLibraryDescriptor("org.junit.jupiter", "junit-jupiter-api", "5.4.0"), repoManager);
+    addMavenLibs(f.getModule(), new JpsMavenRepositoryLibraryDescriptor("org.junit.platform", "junit-platform-engine", "1.4.0"), repoManager);
   }
 
   @Test
   public void testRunClass() throws ExecutionException {
-    PsiClass psiClass = findClass(myModule, "TestSpec");
+    PsiClass psiClass = myFixture.findClass(myFixture.getModule(), "TestSpec");
     assertNotNull(psiClass);
-    JUnitConfiguration configuration = createConfiguration(psiClass);
+    JUnitConfiguration configuration = myFixture.createConfiguration(psiClass);
     ProcessOutput processOutput = doStartTestsProcess(configuration);
 
     assertTrue(processOutput.out.toString().contains("Test1"));
@@ -111,12 +129,12 @@ public class SpockIntegrationTest extends AbstractTestFrameworkCompilingIntegrat
 
   @Test
   public void testFailingIterationFailsFeature() throws ExecutionException {
-    PsiClass psiClass = findClass(myModule, "TestSpec");
+    PsiClass psiClass = myFixture.findClass(myFixture.getModule(), "TestSpec");
     assertNotNull(psiClass);
-    ProcessOutput processOutput = doStartTestsProcess(createConfiguration(psiClass));
+    ProcessOutput processOutput = doStartTestsProcess(myFixture.createConfiguration(psiClass));
 
     SMTestProxy.SMRootTestProxy root = new SMTestProxy.SMRootTestProxy();
-    GeneralIdBasedToSMTRunnerEventsConvertor processor = new GeneralIdBasedToSMTRunnerEventsConvertor(getProject(), root, "JUnit");
+    GeneralIdBasedToSMTRunnerEventsConvertor processor = new GeneralIdBasedToSMTRunnerEventsConvertor(myFixture.getProject(), root, "JUnit");
     OutputToGeneralTestEventsConverter converter = new OutputToGeneralTestEventsConverter("JUnit", false, false, false);
     try {
       converter.setProcessor(processor);

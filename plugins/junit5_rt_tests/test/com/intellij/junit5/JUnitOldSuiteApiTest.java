@@ -3,12 +3,16 @@ package com.intellij.junit5;
 
 import com.intellij.execution.configurations.RunConfiguration;
 import com.intellij.execution.junit.JUnitConfiguration;
-import com.intellij.java.execution.AbstractTestFrameworkCompilingIntegrationTest;
+import com.intellij.java.execution.ConfigurationTestFixture;
+import com.intellij.java.execution.TestFrameworkIntegrationUtil.ProcessOutput;
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.roots.ModuleRootModificationUtil;
 import com.intellij.openapi.vfs.VfsUtilCore;
 import com.intellij.psi.JavaPsiFacade;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.search.GlobalSearchScope;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import jetbrains.buildServer.messages.serviceMessages.BaseTestMessage;
 import jetbrains.buildServer.messages.serviceMessages.ServiceMessage;
 import jetbrains.buildServer.messages.serviceMessages.TestFailed;
@@ -17,9 +21,11 @@ import jetbrains.buildServer.messages.serviceMessages.TestStarted;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.idea.maven.aether.ArtifactRepositoryManager;
 import org.jetbrains.jps.model.library.JpsMavenRepositoryLibraryDescriptor;
-import org.junit.Test;
-import org.junit.runner.RunWith;
-import org.junit.runners.Parameterized;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.Parameter;
+import org.junit.jupiter.params.ParameterizedClass;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import java.util.Arrays;
 import java.util.Collection;
@@ -28,41 +34,54 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-@RunWith(Parameterized.class)
-public class JUnitOldSuiteApiTest extends AbstractTestFrameworkCompilingIntegrationTest {
-  @Parameterized.Parameters(name = "junit-jupiter-{0}")
+import static com.intellij.java.execution.ConfigurationTestFixture.configurationTestFixture;
+import static com.intellij.java.execution.TestFrameworkIntegrationUtil.addMavenLibs;
+import static com.intellij.java.execution.TestFrameworkIntegrationUtil.doStartTestsProcess;
+import static com.intellij.java.execution.TestFrameworkIntegrationUtil.getRepoManager;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+
+@TestApplication
+@ParameterizedClass(name = "junit-jupiter-{0}", quoteTextArguments = false)
+@MethodSource("data")
+public class JUnitOldSuiteApiTest {
   public static Collection<Object[]> data() {
     return Arrays.asList(new Object[]{JUnitRtConstants.JUNIT5_VERSION, JUnitRtConstants.JUNIT5_PLATFORM_VERSION},
                          new Object[]{JUnitRtConstants.JUNIT6_VERSION, JUnitRtConstants.JUNIT6_PLATFORM_VERSION});
   }
 
-  @Parameterized.Parameter
+  @Parameter(0)
   public String myJupiterVersion;
 
-  @Parameterized.Parameter(1)
+  @Parameter(1)
   public String myPlatformVersion;
 
-  @Override
-  protected String getTestContentRoot() {
-    return VfsUtilCore.pathToUrl(JUnitTestData.getTestDataPath() + "/integration/oldSuiteApi");
+  private final TestFixture<ConfigurationTestFixture> fixture = configurationTestFixture(
+    ConfigurationTestFixture.Options.compiling(_ -> VfsUtilCore.pathToUrl(JUnitTestData.getTestDataPath() + "/integration/oldSuiteApi"))
+      .withSetUpModule(f -> setupModule(f)));
+  private ConfigurationTestFixture myFixture;
+
+  @BeforeEach
+  void setUp() {
+    myFixture = fixture.get();
   }
 
-  @Override
-  protected void setupModule() throws Exception {
-    super.setupModule();
-    ModuleRootModificationUtil.updateModel(myModule, model -> model.addContentEntry(getTestContentRoot())
-      .addSourceFolder(getTestContentRoot() + "/test", true));
+  private void setupModule(ConfigurationTestFixture f) throws Exception {
+    f.setUpDefaultModule();
+    ModuleRootModificationUtil.updateModel(f.getModule(), model -> model.addContentEntry(f.getTestContentRoot())
+      .addSourceFolder(f.getTestContentRoot() + "/test", true));
     final ArtifactRepositoryManager repoManager = getRepoManager();
-    addMavenLibs(myModule, new JpsMavenRepositoryLibraryDescriptor("org.junit.jupiter", "junit-jupiter-api", myJupiterVersion), repoManager);
-    addMavenLibs(myModule, new JpsMavenRepositoryLibraryDescriptor("org.junit.platform", "junit-platform-suite-api", myPlatformVersion),
+    addMavenLibs(f.getModule(), new JpsMavenRepositoryLibraryDescriptor("org.junit.jupiter", "junit-jupiter-api", myJupiterVersion), repoManager);
+    addMavenLibs(f.getModule(), new JpsMavenRepositoryLibraryDescriptor("org.junit.platform", "junit-platform-suite-api", myPlatformVersion),
                  repoManager);
   }
 
   @Test
   public void runClass() throws Exception {
     ProcessOutput processOutput = doStartTestsProcess(createRunClassConfiguration("org.example.impl.MyTest"));
-    assertEmpty(processOutput.out);
-    assertEmpty(processOutput.err);
+    assertEquals(List.of(), processOutput.out);
+    assertEquals(List.of(), processOutput.err);
 
     List<ServiceMessage> messages = processOutput.messages;
 
@@ -75,11 +94,11 @@ public class JUnitOldSuiteApiTest extends AbstractTestFrameworkCompilingIntegrat
 
   @NotNull
   private RunConfiguration createRunClassConfiguration(final String className) {
-    PsiClass aClass = JavaPsiFacade.getInstance(myProject).findClass(className, GlobalSearchScope.projectScope(myProject));
+    PsiClass aClass = ReadAction.computeBlocking(() -> JavaPsiFacade.getInstance(myFixture.getProject()).findClass(className, GlobalSearchScope.projectScope(myFixture.getProject())));
     assertNotNull(aClass);
 
-    RunConfiguration configuration = createConfiguration(aClass);
-    assertInstanceOf(configuration, JUnitConfiguration.class);
+    RunConfiguration configuration = myFixture.createConfiguration(aClass);
+    assertInstanceOf(JUnitConfiguration.class, configuration);
     return configuration;
   }
 

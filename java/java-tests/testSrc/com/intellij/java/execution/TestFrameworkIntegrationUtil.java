@@ -37,11 +37,13 @@ import com.intellij.openapi.vfs.JarFileSystem;
 import com.intellij.openapi.vfs.StandardFileSystems;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.platform.testFramework.io.ExternalResourcesChecker;
+import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.IndexingTestUtil;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.util.containers.ContainerUtil;
 import jetbrains.buildServer.messages.serviceMessages.ServiceMessage;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.TestOnly;
 import org.jetbrains.idea.maven.aether.ArtifactRepositoryManager;
 import org.jetbrains.idea.maven.aether.ProgressConsumer;
 import org.jetbrains.jps.model.library.JpsMavenRepositoryLibraryDescriptor;
@@ -56,18 +58,19 @@ import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
 
-public abstract class AbstractTestFrameworkIntegrationTest extends BaseConfigurationTestCase {
-  public static ProcessOutput doStartTestsProcess(RunConfiguration configuration) throws ExecutionException {
-    return doStartTestsProcess(configuration, Collections.emptySet());
+/**
+ * Starts a test run configuration in a real JVM and adds Maven libraries to a module.
+ * <p>
+ * Call a helper from the test thread or from the EDT.
+ * A helper moves to the EDT only for the calls that need it: the creation of the process and the dispatch of the EDT events.
+ */
+@TestOnly
+public final class TestFrameworkIntegrationUtil {
+  private TestFrameworkIntegrationUtil() {
   }
 
-  @SuppressWarnings("SameParameterValue")
-  private static ProcessOutput wait(ProcessOutput processOutput, long timeoutInMilliseconds) {
-    OSProcessHandler process = processOutput.process;
-    PlatformTestUtil.dispatchAllEventsInIdeEventQueue();
-    process.waitFor(timeoutInMilliseconds);
-    process.destroyProcess();
-    return processOutput;
+  public static ProcessOutput doStartTestsProcess(RunConfiguration configuration) throws ExecutionException {
+    return doStartTestsProcess(configuration, Collections.emptySet());
   }
 
   public static ProcessOutput doStartTestsProcess(RunConfiguration configuration, Consumer<JavaParameters> parametersCustomizer)
@@ -83,9 +86,29 @@ public abstract class AbstractTestFrameworkIntegrationTest extends BaseConfigura
     return doStartTestsProcessAsync(configuration, tests, null);
   }
 
+  /**
+   * Starts the tests of {@code configuration} and returns the output, which the process fills while it runs.
+   * The helper runs on the EDT, because the search for the tests schedules its end on the EDT.
+   */
   public static ProcessOutput doStartTestsProcessAsync(RunConfiguration configuration,
                                                        Set<String> tests,
                                                        Consumer<JavaParameters> parametersCustomizer)
+    throws ExecutionException {
+    return EdtTestUtil.runInEdtAndGet(() -> doStartTestsProcessOnEdt(configuration, tests, parametersCustomizer));
+  }
+
+  @SuppressWarnings("SameParameterValue")
+  private static ProcessOutput wait(ProcessOutput processOutput, long timeoutInMilliseconds) {
+    OSProcessHandler process = processOutput.process;
+    EdtTestUtil.runInEdtAndWait(() -> PlatformTestUtil.dispatchAllEventsInIdeEventQueue());
+    process.waitFor(timeoutInMilliseconds);
+    process.destroyProcess();
+    return processOutput;
+  }
+
+  private static ProcessOutput doStartTestsProcessOnEdt(RunConfiguration configuration,
+                                                        Set<String> tests,
+                                                        Consumer<JavaParameters> parametersCustomizer)
     throws ExecutionException {
     List<SMTestProxy> proxies = ContainerUtil.map(tests, hint -> {
       String path = hint.substring(hint.indexOf("://") + 3);
@@ -177,13 +200,13 @@ public abstract class AbstractTestFrameworkIntegrationTest extends BaseConfigura
   }
 
   public static void addMavenLibs(Module module,
-                                     JpsMavenRepositoryLibraryDescriptor descriptor) throws Exception {
+                                  JpsMavenRepositoryLibraryDescriptor descriptor) throws Exception {
     addMavenLibs(module, descriptor, getRepoManager());
   }
 
-  protected static void addMavenLibs(Module module,
-                                     JpsMavenRepositoryLibraryDescriptor descriptor,
-                                     ArtifactRepositoryManager repoManager) throws Exception {
+  public static void addMavenLibs(Module module,
+                                  JpsMavenRepositoryLibraryDescriptor descriptor,
+                                  ArtifactRepositoryManager repoManager) throws Exception {
 
     Collection<File> files = null;
     try {
@@ -193,17 +216,21 @@ public abstract class AbstractTestFrameworkIntegrationTest extends BaseConfigura
     catch (Exception e) {
       ExternalResourcesChecker.reportUnavailability("Maven artifact " + descriptor.getMavenId(), e);
     }
-    assertFalse("No files retrieved for: " + descriptor.getGroupId(), files.isEmpty());
+    if (files.isEmpty()) {
+      throw new AssertionError("No files retrieved for: " + descriptor.getGroupId());
+    }
     for (File artifact : files) {
       VirtualFile libJarLocal = StandardFileSystems.local().findFileByPath(artifact.getAbsolutePath());
-      assertNotNull(libJarLocal);
+      if (libJarLocal == null) {
+        throw new AssertionError(artifact.getAbsolutePath());
+      }
       VirtualFile jarRoot = JarFileSystem.getInstance().getJarRootForLocalFile(libJarLocal);
       ModuleRootModificationUtil.addModuleLibrary(module, jarRoot.getUrl());
     }
     IndexingTestUtil.waitUntilIndexesAreReady(module.getProject());
   }
 
-  protected static ArtifactRepositoryManager getRepoManager() {
+  public static ArtifactRepositoryManager getRepoManager() {
     File localRepo = new File(JpsMavenSettings.getMavenRepositoryPath());
     return new ArtifactRepositoryManager(
       localRepo,
@@ -217,6 +244,9 @@ public abstract class AbstractTestFrameworkIntegrationTest extends BaseConfigura
     );
   }
 
+  /**
+   * The output of a process that {@link #doStartTestsProcessAsync} starts.
+   */
   public static final class ProcessOutput {
     public List<String> out = new ArrayList<>();
     public List<String> err = new ArrayList<>();

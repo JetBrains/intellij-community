@@ -7,9 +7,9 @@ import com.intellij.execution.configurations.JavaParameters;
 import com.intellij.execution.configurations.ParamsGroup;
 import com.intellij.execution.junit.JUnitConfiguration;
 import com.intellij.execution.junit.TestObject;
-import com.intellij.java.execution.AbstractTestFrameworkIntegrationTest;
-import com.intellij.java.execution.BaseConfigurationTestCase;
-import com.intellij.openapi.application.PathManager;
+import com.intellij.java.execution.ConfigurationTestFixture;
+import com.intellij.java.execution.TestFrameworkIntegrationUtil;
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.application.WriteAction;
 import com.intellij.openapi.module.Module;
 import com.intellij.openapi.projectRoots.ProjectJdkTable;
@@ -23,21 +23,41 @@ import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiClass;
 import com.intellij.rt.junit.JUnitStarter;
 import com.intellij.testFramework.IdeaTestUtil;
-import com.intellij.testFramework.common.BazelTestUtil;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.PathUtil;
 import com.intellij.util.PathsList;
 import com.intellij.util.containers.ContainerUtil;
-import org.jetbrains.annotations.NotNull;
 import org.jetbrains.jps.model.java.JavaSourceRootType;
 import org.jetbrains.jps.model.library.JpsMavenRepositoryLibraryDescriptor;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
 import java.util.List;
 
-public class JUnitModulePathTest extends BaseConfigurationTestCase {
+import static com.intellij.execution.junit.configuration.JUnitConfigurationTestUtil.testDataPath;
+import static com.intellij.java.execution.ConfigurationTestFixture.configurationTestFixture;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+@TestApplication
+public class JUnitModulePathTest {
+  private final TestFixture<ConfigurationTestFixture> fixture =
+    configurationTestFixture(ConfigurationTestFixture.Options.configuration().withTestDataPath(testDataPath()));
+  private ConfigurationTestFixture myFixture;
+
+  @BeforeEach
+  void setUp() {
+    myFixture = fixture.get();
+  }
+
+  @Test
   public void testModuleInfoInProductionNonModularizedJunit() throws Exception {
-    Module module = createEmptyModule();
+    Module module = myFixture.createEmptyModule();
     JpsMavenRepositoryLibraryDescriptor nonModularizedJupiterDescription =
       new JpsMavenRepositoryLibraryDescriptor("org.junit.jupiter", "junit-jupiter-api", "5.3.0");
     JUnitConfiguration configuration = setupConfiguration(nonModularizedJupiterDescription, "modulePath/prod1", module);
@@ -53,12 +73,12 @@ public class JUnitModulePathTest extends BaseConfigurationTestCase {
 
     //production module output is on the module path
     PathsList modulePath = params4Tests.getModulePath();
-    assertTrue("module path: " + modulePath.getPathsString(),
-                        modulePath.getPathList().contains(getCompilerOutputPath(module)));
+    assertTrue(modulePath.getPathList().contains(getCompilerOutputPath(module)), "module path: " + modulePath.getPathsString());
   }
 
+  @Test
   public void testModuleInfoInProductionModularizedJUnit() throws Exception {
-    Module module = createEmptyModule();
+    Module module = myFixture.createEmptyModule();
     JUnitConfiguration configuration = setupConfiguration(
       new JpsMavenRepositoryLibraryDescriptor("org.junit.jupiter", "junit-jupiter-engine", "5.5.2"),
       "modulePath/prod1", module);
@@ -74,16 +94,14 @@ public class JUnitModulePathTest extends BaseConfigurationTestCase {
 
     PathsList modulePath = params4Tests.getModulePath();
     //production module output is on the module path
-    assertTrue("module path: " + modulePath.getPathsString(),
-                        modulePath.getPathList().contains(getCompilerOutputPath(module)));
+    assertTrue(modulePath.getPathList().contains(getCompilerOutputPath(module)), "module path: " + modulePath.getPathsString());
     // engine is moved to module path when isModularized=true to avoid unnamed-module split
-    assertTrue("engine should be on module path: " + modulePath.getPathsString(),
-               ContainerUtil.exists(modulePath.getPathList(), p -> p.contains("junit-jupiter-engine")));
+    assertTrue(ContainerUtil.exists(modulePath.getPathList(), p -> p.contains("junit-jupiter-engine")), "engine should be on module path: " + modulePath.getPathsString());
     //test output on the classpath
-    assertFalse("module path: " + modulePath.getPathsString(),
-                         modulePath.getPathList().contains(getCompilerOutputPath(module, true)));
+    assertFalse(modulePath.getPathList().contains(getCompilerOutputPath(module, true)), "module path: " + modulePath.getPathsString());
   }
 
+  @Test
   public void testModuleInfoInProductionModularizedJUnitNoEngineDependency() throws Exception {
     doTestModuleInfoInProductionModularizedJUnit(
       new JpsMavenRepositoryLibraryDescriptor("org.junit.jupiter", "junit-jupiter-api", "5.5.2"));
@@ -91,7 +109,7 @@ public class JUnitModulePathTest extends BaseConfigurationTestCase {
 
   private void doTestModuleInfoInProductionModularizedJUnit(JpsMavenRepositoryLibraryDescriptor modularizedJupiterDescription)
     throws Exception {
-    Module module = createEmptyModule();
+    Module module = myFixture.createEmptyModule();
     JUnitConfiguration configuration = setupConfiguration(modularizedJupiterDescription, "modulePath/prod1", module);
     JavaParameters params4Tests = configuration.getTestObject().createJavaParameters4Tests();
     ParamsGroup moduleOptions = JavaTestFrameworkRunnableState.getJigsawOptions(params4Tests);
@@ -106,12 +124,10 @@ public class JUnitModulePathTest extends BaseConfigurationTestCase {
 
     //production module output is on the module path
     PathsList modulePath = params4Tests.getModulePath();
-    assertTrue("module path: " + modulePath.getPathsString(),
-                        modulePath.getPathList().contains(getCompilerOutputPath(module)));
+    assertTrue(modulePath.getPathList().contains(getCompilerOutputPath(module)), "module path: " + modulePath.getPathsString());
 
     //test output on the classpath
-    assertFalse("module path: " + modulePath.getPathsString(),
-                         modulePath.getPathList().contains(getCompilerOutputPath(module, true)));
+    assertFalse(modulePath.getPathList().contains(getCompilerOutputPath(module, true)), "module path: " + modulePath.getPathsString());
   }
 
   private static void checkLibrariesOnPathList(Module module, PathsList classPath) {
@@ -121,12 +137,12 @@ public class JUnitModulePathTest extends BaseConfigurationTestCase {
         .withoutSdk()
         .recursively().exportedOnly().classes().usingCache().getRoots())
       .map(f -> PathUtil.getLocalPath(JarFileSystem.getInstance().getVirtualFileForJar(f)))
-      .forEach(path -> assertTrue("path " + path + " is located on the classpath: " + classPath.getPathsString(),
-                                           classPath.getPathList().contains(path)));
+      .forEach(path -> assertTrue(classPath.getPathList().contains(path), "path " + path + " is located on the classpath: " + classPath.getPathsString()));
   }
 
+  @Test
   public void testNonModularizedProject() throws Exception {
-    Module module = createEmptyModule();
+    Module module = myFixture.createEmptyModule();
     JUnitConfiguration configuration = setupConfiguration(new JpsMavenRepositoryLibraryDescriptor("org.junit.jupiter", "junit-jupiter-api", "5.5.2"),
                                                           "modulePath/prod1", module);
     ModuleRootModificationUtil.updateModel(module, model -> {
@@ -134,12 +150,13 @@ public class JUnitModulePathTest extends BaseConfigurationTestCase {
       entry.removeSourceFolder(entry.getSourceFolders(JavaSourceRootType.SOURCE).getFirst());
     });
     JavaParameters params4Tests = configuration.getTestObject().createJavaParameters4Tests();
-    assertEmpty(params4Tests.getModulePath().getPathList());
+    assertThat(params4Tests.getModulePath().getPathList()).isEmpty();
     assertFalse(params4Tests.getVMParametersList().getParametersString().contains("--add-modules"));
   }
 
+  @Test
   public void testModuleInfoInTestNonModularizedJunit() throws Exception {
-    Module module = createEmptyModule();
+    Module module = myFixture.createEmptyModule();
     JpsMavenRepositoryLibraryDescriptor nonModularizedJupiterDescription =
       new JpsMavenRepositoryLibraryDescriptor("org.junit.jupiter", "junit-jupiter-api", "5.3.0");
     JUnitConfiguration configuration = setupConfiguration(nonModularizedJupiterDescription, "modulePath/test1", module);
@@ -150,22 +167,20 @@ public class JUnitModulePathTest extends BaseConfigurationTestCase {
 
     PathsList modulePath = params4Tests.getModulePath();
 
-    assertTrue("module path: " + modulePath.getPathsString(),
-               ContainerUtil.exists(modulePath.getPathList(), filePath -> filePath.contains("junit-jupiter-api")));
+    assertTrue(ContainerUtil.exists(modulePath.getPathList(), filePath -> filePath.contains("junit-jupiter-api")), "module path: " + modulePath.getPathsString());
     //production module output is not on the module path
-    assertFalse("module path: " + modulePath.getPathsString(),
-                         modulePath.getPathList().contains(getCompilerOutputPath(module)));
+    assertFalse(modulePath.getPathList().contains(getCompilerOutputPath(module)), "module path: " + modulePath.getPathsString());
     //test module output is on the module path
-    assertTrue("module path: " + modulePath.getPathsString(),
-                        modulePath.getPathList().contains(getCompilerOutputPath(module, true)));
-    assertSize(2, modulePath.getPathList());
+    assertTrue(modulePath.getPathList().contains(getCompilerOutputPath(module, true)), "module path: " + modulePath.getPathsString());
+    assertThat(modulePath.getPathList()).hasSize(2);
 
     //launcher should be put on the classpath
     assertTrue(ContainerUtil.exists(params4Tests.getClassPath().getPathList(), filePath -> filePath.contains("launcher")));
   }
 
+  @Test
   public void testModuleInfoInTestModularizedJunit() throws Exception {
-    Module module = createEmptyModule();
+    Module module = myFixture.createEmptyModule();
     JpsMavenRepositoryLibraryDescriptor nonModularizedJupiterDescription =
       new JpsMavenRepositoryLibraryDescriptor("org.junit.jupiter", "junit-jupiter-api", "5.5.2");
     JUnitConfiguration configuration = setupConfiguration(nonModularizedJupiterDescription, "modulePath/test1", module);
@@ -176,25 +191,24 @@ public class JUnitModulePathTest extends BaseConfigurationTestCase {
                           " --add-modules org.junit.platform.launcher", moduleOptions.getParametersList().getParametersString());
 
     PathsList classPath = params4Tests.getClassPath();
-    assertContainsElements(classPath.getPathList(), TestObject.getJUnitRtPath().getPath());
-    assertContainsElements(classPath.getPathList(), TestObject.getJUnitRtFile(JUnitStarter.JUNIT5_PARAMETER).getPath());
+    assertThat(classPath.getPathList()).contains(TestObject.getJUnitRtPath().getPath());
+    assertThat(classPath.getPathList()).contains(TestObject.getJUnitRtFile(JUnitStarter.JUNIT5_PARAMETER).getPath());
 
     PathsList modulePath = params4Tests.getModulePath();
     checkLibrariesOnPathList(module, modulePath);
     //production module output is not on the module path
     List<String> modulePathList = modulePath.getPathList();
-    assertFalse("module path: " + modulePath.getPathsString(),
-                         modulePathList.contains(getCompilerOutputPath(module)));
+    assertFalse(modulePathList.contains(getCompilerOutputPath(module)), "module path: " + modulePath.getPathsString());
     //test module output is on the module path
-    assertTrue("module path: " + modulePath.getPathsString(),
-                        modulePathList.contains(getCompilerOutputPath(module, true)));
+    assertTrue(modulePathList.contains(getCompilerOutputPath(module, true)), "module path: " + modulePath.getPathsString());
     assertTrue(ContainerUtil.exists(modulePathList, filePath -> filePath.contains("launcher")));
   }
   
+  @Test
   public void testModuleInfoInTestModularizedJunitDependencyOnAnotherModule() throws Exception {
-    Module module1 = createEmptyModule();
+    Module module1 = myFixture.createEmptyModule();
     setupModule("modulePath/prod1", module1);
-    Module module = createEmptyModule();
+    Module module = myFixture.createEmptyModule();
     ModuleRootModificationUtil.updateModel(module, model -> {
       model.addModuleOrderEntry(module1);
     });
@@ -208,39 +222,36 @@ public class JUnitModulePathTest extends BaseConfigurationTestCase {
                           " --add-modules org.junit.platform.launcher", moduleOptions.getParametersList().getParametersString());
 
     PathsList classPath = params4Tests.getClassPath();
-    assertContainsElements(classPath.getPathList(), TestObject.getJUnitRtPath().getPath());
-    assertContainsElements(classPath.getPathList(), TestObject.getJUnitRtFile(JUnitStarter.JUNIT6_PARAMETER).getPath());
+    assertThat(classPath.getPathList()).contains(TestObject.getJUnitRtPath().getPath());
+    assertThat(classPath.getPathList()).contains(TestObject.getJUnitRtFile(JUnitStarter.JUNIT6_PARAMETER).getPath());
 
     PathsList modulePath = params4Tests.getModulePath();
     checkLibrariesOnPathList(module, modulePath);
     List<String> modulePathList = modulePath.getPathList();
-    assertFalse("module path: " + modulePath.getPathsString(),
-                         modulePathList.contains(getCompilerOutputPath(module)));
-    assertTrue("module path: " + modulePath.getPathsString(),
-                        modulePathList.contains(getCompilerOutputPath(module1)));
+    assertFalse(modulePathList.contains(getCompilerOutputPath(module)), "module path: " + modulePath.getPathsString());
+    assertTrue(modulePathList.contains(getCompilerOutputPath(module1)), "module path: " + modulePath.getPathsString());
     //test module output is on the module path
-    assertTrue("module path: " + modulePath.getPathsString(),
-                        modulePathList.contains(getCompilerOutputPath(module, true)));
+    assertTrue(modulePathList.contains(getCompilerOutputPath(module, true)), "module path: " + modulePath.getPathsString());
     assertTrue(ContainerUtil.exists(modulePathList, filePath -> filePath.contains("launcher")));
   }
 
   private JUnitConfiguration setupConfiguration(JpsMavenRepositoryLibraryDescriptor libraryDescriptor, String sources, Module module) throws Exception {
     setupModule(sources, module);
-    AbstractTestFrameworkIntegrationTest.addMavenLibs(module, libraryDescriptor);
+    TestFrameworkIntegrationUtil.addMavenLibs(module, libraryDescriptor);
 
     Sdk mockJdk = IdeaTestUtil.getMockJdk9();
-    WriteAction.runAndWait(() -> ProjectJdkTable.getInstance().addJdk(mockJdk, getTestRootDisposable()));
+    WriteAction.runAndWait(() -> ProjectJdkTable.getInstance().addJdk(mockJdk, myFixture.getTestRootDisposable()));
     ModuleRootModificationUtil.setModuleSdk(module, mockJdk);
 
-    PsiClass aClass = findClass(module, "p.MyTest");
+    PsiClass aClass = myFixture.findClass(module, "p.MyTest");
     assertNotNull(aClass);
-    assertNotNull(TestFrameworks.detectFramework(aClass));
+    assertNotNull(ReadAction.computeBlocking(() -> TestFrameworks.detectFramework(aClass)));
 
-    return createConfiguration(aClass);
+    return myFixture.createConfiguration(aClass);
   }
 
   private void setupModule(String sources, Module module) {
-    VirtualFile contentRoot = findFile(sources);
+    VirtualFile contentRoot = myFixture.findFile(sources);
     ModuleRootModificationUtil.updateModel(module, model -> {
       ContentEntry contentEntry = model.addContentEntry(contentRoot);
       contentEntry.addSourceFolder(contentRoot.getUrl() + "/src", false);
@@ -263,11 +274,4 @@ public class JUnitModulePathTest extends BaseConfigurationTestCase {
                                           : moduleExtension.getCompilerOutputPath());
   }
 
-  @Override
-  protected @NotNull String getTestDataPath() {
-    if (BazelTestUtil.isUnderBazelTest()) {
-      return BazelTestUtil.getFileFromBazelRuntime("@community//plugins/junit/java-tests:testData").toString();
-    }
-    return PathManager.getCommunityHomePath() + "/plugins/junit/java-tests/testData";
-  }
 }

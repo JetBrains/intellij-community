@@ -997,7 +997,7 @@ open class HeavyJavaCodeInsightFixture(context: Context, val testDataPath: Strin
 
     /**
      * Creates a sub-fixture of [HeavyJavaCodeInsightFixture] with [create], with a new project for each test.
-     * The fixture calls `setUp` before the test and `tearDown` after it.
+     * The fixture calls `setUp` before the test and `tearDown` after it. When `setUp` fails, the fixture calls `tearDown` at once.
      *
      * By default, the project is new and empty. When [testDataProjectDir] is set, it gets the test name
      * without the `test` prefix and with a lowercase first letter, and returns a directory with an `.ipr` project.
@@ -1070,7 +1070,14 @@ open class HeavyJavaCodeInsightFixture(context: Context, val testDataPath: Strin
         }
         val context = Context(project, tempRoot, extensionContext.requiredTestClass, testMethod, testDataProjectDir != null)
         val fixture = create(context)
-        fixture.setUp()
+        try {
+          fixture.setUp()
+        }
+        catch (e: Throwable) {
+          runCatching { fixture.tearDown() }.exceptionOrNull()?.let { e.addSuppressed(it) }
+          runInEdtAndWait { Disposer.dispose(projectDisposable) }
+          throw e
+        }
         initialized(fixture) {
           try {
             fixture.tearDown()

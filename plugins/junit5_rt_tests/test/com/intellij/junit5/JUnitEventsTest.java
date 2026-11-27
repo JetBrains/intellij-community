@@ -6,7 +6,9 @@ import com.intellij.execution.junit.JUnitConfiguration;
 import com.intellij.execution.process.OSProcessHandler;
 import com.intellij.execution.process.OSProcessUtil;
 import com.intellij.idea.IJIgnore;
-import com.intellij.java.execution.AbstractTestFrameworkCompilingIntegrationTest;
+import com.intellij.java.execution.ConfigurationTestFixture;
+import com.intellij.java.execution.TestFrameworkIntegrationUtil.ProcessOutput;
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.roots.ModuleRootModificationUtil;
 import com.intellij.openapi.vfs.VfsUtilCore;
 import com.intellij.psi.JavaPsiFacade;
@@ -14,15 +16,19 @@ import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiMethod;
 import com.intellij.psi.search.GlobalSearchScope;
 import com.intellij.testFramework.PlatformTestUtil;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import jetbrains.buildServer.messages.serviceMessages.BaseTestMessage;
 import jetbrains.buildServer.messages.serviceMessages.ServiceMessage;
 import jetbrains.buildServer.messages.serviceMessages.TestStarted;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.idea.maven.aether.ArtifactRepositoryManager;
 import org.jetbrains.jps.model.library.JpsMavenRepositoryLibraryDescriptor;
-import org.junit.Test;
-import org.junit.runner.RunWith;
-import org.junit.runners.Parameterized;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.Parameter;
+import org.junit.jupiter.params.ParameterizedClass;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -34,43 +40,59 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import static com.intellij.java.execution.ConfigurationTestFixture.configurationTestFixture;
+import static com.intellij.java.execution.TestFrameworkIntegrationUtil.addMavenLibs;
+import static com.intellij.java.execution.TestFrameworkIntegrationUtil.doStartTestsProcess;
+import static com.intellij.java.execution.TestFrameworkIntegrationUtil.doStartTestsProcessAsync;
+import static com.intellij.java.execution.TestFrameworkIntegrationUtil.getRepoManager;
 import static com.intellij.junit5.ServiceMessageUtil.normalizedTestOutput;
+import static com.intellij.testFramework.EdtTestUtil.runInEdtAndWait;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 /**
  * Parameterized integration test that launches the same scenarios on different JUnit Jupiter runtimes.
  * The test sources and the expected TeamCity service-message output are shared; only the Maven coordinates differ.
  */
-@RunWith(Parameterized.class)
+@TestApplication
+@ParameterizedClass(name = "junit-jupiter-{0}", quoteTextArguments = false)
+@MethodSource("data")
 @SuppressWarnings("SSBasedInspection")
-public class JUnitEventsTest extends AbstractTestFrameworkCompilingIntegrationTest {
-  @Parameterized.Parameters(name = "junit-jupiter-{0}")
+public class JUnitEventsTest {
   public static Collection<Object[]> data() {
     return Arrays.asList(new Object[]{JUnitRtConstants.JUNIT5_VERSION},
                          new Object[]{JUnitRtConstants.JUNIT6_VERSION});
   }
 
-  @Parameterized.Parameter
+  @Parameter
   public String myJupiterVersion;
 
-  @Override
-  protected String getTestContentRoot() {
-    return VfsUtilCore.pathToUrl(JUnitTestData.getTestDataPath() + "/integration/events");
+  private final TestFixture<ConfigurationTestFixture> fixture = configurationTestFixture(
+    ConfigurationTestFixture.Options.compiling(_ -> VfsUtilCore.pathToUrl(JUnitTestData.getTestDataPath() + "/integration/events"))
+      .withSetUpModule(f -> setupModule(f)));
+  private ConfigurationTestFixture myFixture;
+
+  @BeforeEach
+  void setUp() {
+    myFixture = fixture.get();
   }
 
-  @Override
-  protected void setupModule() throws Exception {
-    super.setupModule();
-    ModuleRootModificationUtil.updateModel(myModule, model -> model.addContentEntry(getTestContentRoot())
-      .addSourceFolder(getTestContentRoot() + "/test", true));
+  private void setupModule(ConfigurationTestFixture f) throws Exception {
+    f.setUpDefaultModule();
+    ModuleRootModificationUtil.updateModel(f.getModule(), model -> model.addContentEntry(f.getTestContentRoot())
+      .addSourceFolder(f.getTestContentRoot() + "/test", true));
     final ArtifactRepositoryManager repoManager = getRepoManager();
-    addMavenLibs(myModule, new JpsMavenRepositoryLibraryDescriptor("org.junit.jupiter", "junit-jupiter-api", myJupiterVersion),
+    addMavenLibs(f.getModule(), new JpsMavenRepositoryLibraryDescriptor("org.junit.jupiter", "junit-jupiter-api", myJupiterVersion),
                  repoManager);
   }
 
   @Test
   public void multipleFailures() throws Exception {
     ProcessOutput output = doStartTestsProcess(createRunMethodConfiguration("com.intellij.junit.rt.testData.MyTestClass", "test1"));
-    assertEmpty(output.err);
+    assertEquals(List.of(), output.err);
 
     String tests = output.messages.stream().filter(m -> m instanceof BaseTestMessage)
       .map(m -> normalizedTestOutput(m, Map.of("details", (value) -> {
@@ -92,7 +114,7 @@ public class JUnitEventsTest extends AbstractTestFrameworkCompilingIntegrationTe
   @Test
   public void containerFailure() throws Exception {
     ProcessOutput output = doStartTestsProcess(createRunMethodConfiguration("com.intellij.junit.rt.testData.MyTestClass", "brokenStream"));
-    assertEmpty(output.err);
+    assertEquals(List.of(), output.err);
 
     // Expect a configuration failure
     String test = output.messages.stream().filter(BaseTestMessage.class::isInstance)
@@ -113,7 +135,7 @@ public class JUnitEventsTest extends AbstractTestFrameworkCompilingIntegrationTe
   @Test
   public void containerDisabled() throws Exception {
     ProcessOutput output = doStartTestsProcess(createRunClassConfiguration("com.intellij.junit.rt.testData.MyTestClass"));
-    assertEmpty(output.err);
+    assertEquals(List.of(), output.err);
 
     String tests = output.messages.stream().filter(m -> m instanceof BaseTestMessage)
       .map(m -> normalizedTestOutput(m, Map.of(
@@ -142,7 +164,7 @@ public class JUnitEventsTest extends AbstractTestFrameworkCompilingIntegrationTe
   @Test
   public void failWithMessage() throws Exception {
     ProcessOutput output = doStartTestsProcess(createRunClassConfiguration("com.intellij.junit.rt.testData.SimpleFailTest"));
-    assertEmpty(output.err);
+    assertEquals(List.of(), output.err);
 
     String tests = output.messages.stream().filter(m -> m instanceof BaseTestMessage)
       .map(m -> normalizedTestOutput(m, Map.of("details", (value) -> {
@@ -164,7 +186,7 @@ public class JUnitEventsTest extends AbstractTestFrameworkCompilingIntegrationTe
   @Test
   public void escaping() throws Exception {
     ProcessOutput output = doStartTestsProcess(createRunMethodConfiguration("com.intellij.junit.rt.testData.AnnotationsTestClass", "test1"));
-    assertEmpty(output.err);
+    assertEquals(List.of(), output.err);
 
     Map<String, TestStarted> tests = getStartedTests(output.messages);
     TestStarted started = tests.values().stream()
@@ -177,20 +199,20 @@ public class JUnitEventsTest extends AbstractTestFrameworkCompilingIntegrationTe
 
   @NotNull
   private RunConfiguration createRunMethodConfiguration(final String className, final String methodName) {
-    PsiClass aClass = JavaPsiFacade.getInstance(myProject).findClass(className, GlobalSearchScope.projectScope(myProject));
+    PsiClass aClass = ReadAction.computeBlocking(() -> JavaPsiFacade.getInstance(myFixture.getProject()).findClass(className, GlobalSearchScope.projectScope(myFixture.getProject())));
     assertNotNull(aClass);
-    PsiMethod method = aClass.findMethodsByName(methodName, false)[0];
-    RunConfiguration configuration = createConfiguration(method);
-    assertInstanceOf(configuration, JUnitConfiguration.class);
+    PsiMethod method = ReadAction.computeBlocking(() -> aClass.findMethodsByName(methodName, false)[0]);
+    RunConfiguration configuration = myFixture.createConfiguration(method);
+    assertInstanceOf(JUnitConfiguration.class, configuration);
     return configuration;
   }
 
   @NotNull
   private RunConfiguration createRunClassConfiguration(final String className) {
-    PsiClass aClass = JavaPsiFacade.getInstance(myProject).findClass(className, GlobalSearchScope.projectScope(myProject));
+    PsiClass aClass = ReadAction.computeBlocking(() -> JavaPsiFacade.getInstance(myFixture.getProject()).findClass(className, GlobalSearchScope.projectScope(myFixture.getProject())));
     assertNotNull(aClass);
-    RunConfiguration configuration = createConfiguration(aClass);
-    assertInstanceOf(configuration, JUnitConfiguration.class);
+    RunConfiguration configuration = myFixture.createConfiguration(aClass);
+    assertInstanceOf(JUnitConfiguration.class, configuration);
     return configuration;
   }
 
@@ -220,7 +242,7 @@ public class JUnitEventsTest extends AbstractTestFrameworkCompilingIntegrationTe
       unlock(lock);
 
       // wait finalization
-      PlatformTestUtil.dispatchAllEventsInIdeEventQueue();
+      runInEdtAndWait(() -> PlatformTestUtil.dispatchAllEventsInIdeEventQueue());
       process.waitFor(10000);
       process.destroyProcess();
     }
@@ -230,7 +252,7 @@ public class JUnitEventsTest extends AbstractTestFrameworkCompilingIntegrationTe
         "details", (_) -> "##details##"
       ))).collect(Collectors.joining("\n"));
 
-    assertEmpty(output.err);
+    assertEquals(List.of(), output.err);
     assertEquals(
       """
         ##TC[testStarted id='|[engine:junit-jupiter|]/|[class:com.intellij.junit.rt.testData.CancelCheckTest|]/|[method:test1()|]' name='test1()' nodeId='|[engine:junit-jupiter|]/|[class:com.intellij.junit.rt.testData.CancelCheckTest|]/|[method:test1()|]' parentNodeId='0' locationHint='java:test://com.intellij.junit.rt.testData.CancelCheckTest/test1' metainfo='']
@@ -242,7 +264,7 @@ public class JUnitEventsTest extends AbstractTestFrameworkCompilingIntegrationTe
         ##TC[testIgnored id='|[engine:junit-jupiter|]/|[class:com.intellij.junit.rt.testData.CancelCheckTest|]/|[method:test3()|]' name='test3()' nodeId='|[engine:junit-jupiter|]/|[class:com.intellij.junit.rt.testData.CancelCheckTest|]/|[method:test3()|]' parentNodeId='0' message='##message##']
         ##TC[testFinished id='|[engine:junit-jupiter|]/|[class:com.intellij.junit.rt.testData.CancelCheckTest|]/|[method:test3()|]' name='test3()' nodeId='|[engine:junit-jupiter|]/|[class:com.intellij.junit.rt.testData.CancelCheckTest|]/|[method:test3()|]' parentNodeId='0']""",
       tests);
-    assertTrue("@AfterAll must finish the tests correctly", output.out.contains("finish"));
+    assertTrue(output.out.contains("finish"), "@AfterAll must finish the tests correctly");
   }
 
   private static void unlock(@NotNull Path lock) throws IOException {

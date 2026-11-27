@@ -26,7 +26,7 @@ import com.intellij.execution.testframework.SearchForTestsTask
 import com.intellij.execution.testframework.export.TestResultsXmlFormatter
 import com.intellij.execution.testframework.sm.runner.ui.SMTRunnerConsoleView
 import com.intellij.execution.ui.RunContentDescriptor
-import com.intellij.java.execution.AbstractTestFrameworkIntegrationTest
+import com.intellij.java.execution.TestFrameworkIntegrationUtil
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.ReadAction
@@ -332,7 +332,7 @@ abstract class CommonJavaTargetTestBase(protected val executionMode: ExecutionMo
       JpsMavenRepositoryLibraryDescriptor("org.junit.platform", "junit-platform-launcher", "1.7.0"),
     )
     libraryDescriptors.forEach { libraryDescriptor ->
-      AbstractTestFrameworkIntegrationTest.addMavenLibs(module, libraryDescriptor)
+      TestFrameworkIntegrationUtil.addMavenLibs(module, libraryDescriptor)
     }
 
     ModuleRootModificationUtil.updateModel(module) { model: ModifiableRootModel ->

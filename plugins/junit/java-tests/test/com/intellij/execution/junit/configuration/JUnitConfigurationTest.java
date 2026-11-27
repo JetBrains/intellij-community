@@ -39,7 +39,8 @@ import com.intellij.openapi.Disposable;
 import com.intellij.openapi.actionSystem.ActionPlaces;
 import com.intellij.openapi.actionSystem.CommonDataKeys;
 import com.intellij.openapi.actionSystem.PlatformCoreDataKeys;
-import com.intellij.openapi.application.PathManager;
+import com.intellij.java.execution.ConfigurationTestFixture;
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.application.impl.NonBlockingReadActionImpl;
 import com.intellij.openapi.compiler.CompilerMessage;
 import com.intellij.openapi.compiler.CompilerMessageCategory;
@@ -72,6 +73,7 @@ import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiManager;
 import com.intellij.psi.PsiMethod;
 import com.intellij.psi.PsiPackage;
+import com.intellij.psi.PsiQualifiedNamedElement;
 import com.intellij.psi.search.GlobalSearchScope;
 import com.intellij.rt.ant.execution.SegmentedOutputStream;
 import com.intellij.rt.execution.junit.RepeatCount;
@@ -81,13 +83,17 @@ import com.intellij.testFramework.IdeaTestUtil;
 import com.intellij.testFramework.MapDataContext;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.PsiTestUtil;
-import com.intellij.testFramework.common.BazelTestUtil;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.PathUtil;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.ui.UIUtil;
 import junit.framework.TestCase;
 import org.jdom.Element;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import javax.swing.JComponent;
 import java.io.File;
@@ -100,29 +106,45 @@ import java.util.Collections;
 import java.util.List;
 import java.util.StringTokenizer;
 
+import static com.intellij.execution.junit.configuration.JUnitConfigurationTestUtil.checkClassName;
+import static com.intellij.execution.junit.configuration.JUnitConfigurationTestUtil.checkMethodName;
+import static com.intellij.execution.junit.configuration.JUnitConfigurationTestUtil.checkPackage;
+import static com.intellij.execution.junit.configuration.JUnitConfigurationTestUtil.checkTestObject;
+import static com.intellij.execution.junit.configuration.JUnitConfigurationTestUtil.createJUnitConfiguration;
+import static com.intellij.execution.junit.configuration.JUnitConfigurationTestUtil.testDataPath;
+import static com.intellij.java.execution.ConfigurationTestFixture.configurationTestFixture;
+import static com.intellij.testFramework.EdtTestUtil.runInEdtAndGet;
+import static com.intellij.testFramework.EdtTestUtil.runInEdtAndWait;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
-public class JUnitConfigurationTest extends JUnitConfigurationTestCase {
+@TestApplication
+public class JUnitConfigurationTest {
   private Sdk myJdk;
   private static final String INNER_TEST_NAME = "test1.InnerTest.Inner";
   private static final String RT_INNER_TEST_NAME = "test1.InnerTest$Inner";
 
-  @Override
-  protected Sdk getTestProjectJdk() {
-    return IdeaTestUtil.getMockJdk21();
+  private final TestFixture<ConfigurationTestFixture> fixture = configurationTestFixture(
+    ConfigurationTestFixture.Options.configuration().withTestDataPath(testDataPath()).withTestProjectJdk(() -> IdeaTestUtil.getMockJdk21()));
+  private ConfigurationTestFixture myFixture;
+
+  @BeforeEach
+  void setUp() {
+    myFixture = fixture.get();
+    myFixture.addModule("module1");
+    myFixture.addModule("module2");
+    myFixture.addModule("module3");
+    assignJdk(myFixture.getModule1());
   }
 
-  @Override
-  protected void setUp() throws Exception {
-    super.setUp();
-    addModule("module1");
-    addModule("module2");
-    addModule("module3");
-    assignJdk(getModule1());
-  }
-
+  @Test
   public void testSearchScope() throws Exception {
-    JUnitConfiguration foo = new JUnitConfiguration("foo", getProject());
+    JUnitConfiguration foo = new JUnitConfiguration("foo", myFixture.getProject());
     Element element = JDOMUtil.load("""
                                       <configuration default="false" name="DjangoTests (1.6)" type="JUnit" factoryName="JUnit">
                                           <option name="TEST_SEARCH_SCOPE">
@@ -133,87 +155,94 @@ public class JUnitConfigurationTest extends JUnitConfigurationTestCase {
     assertEquals(TestSearchScope.MODULE_WITH_DEPENDENCIES, foo.getPersistentData().getScope());
   }
 
+  @Test
   public void testCreateConfiguration() throws ExecutionException {
-    Module module1 = getModule1();
+    Module module1 = myFixture.getModule1();
     PsiClass psiClass = findTestA(module1);
-    JUnitConfiguration configuration = createConfiguration(psiClass);
+    JUnitConfiguration configuration = myFixture.createConfiguration(psiClass);
     assertThat(configuration.getModules()).containsExactlyInAnyOrder(module1);
-    checkClassName(psiClass.getQualifiedName(), configuration);
-    assertEquals(psiClass.getName(), configuration.getName());
+    checkClassName(qualifiedName(psiClass), configuration);
+    assertEquals(ReadAction.computeBlocking(() -> psiClass.getName()), configuration.getName());
     checkTestObject(JUnitConfiguration.TEST_CLASS, configuration);
-    Module module2 = getModule2();
-    assertThat(configuration.getValidModules()).containsExactlyInAnyOrder(module1, module2);
+    Module module2 = myFixture.getModule2();
+    JUnitConfiguration classConfiguration = configuration;
+    assertThat(runInEdtAndGet(() -> classConfiguration.getValidModules())).containsExactlyInAnyOrder(module1, module2);
 
-    PsiClass innerTest = findClass(module1, INNER_TEST_NAME);
-    configuration = createJUnitConfiguration(innerTest, TestInClassConfigurationProducer.class, new MapDataContext());
+    PsiClass innerTest = myFixture.findClass(module1, INNER_TEST_NAME);
+    configuration = createJUnitConfiguration(myFixture, innerTest, TestInClassConfigurationProducer.class, new MapDataContext());
     checkClassName(RT_INNER_TEST_NAME, configuration);
     checkCanRun(configuration);
 
-    PsiMethod[] testMethod = innerTest.findMethodsByName("test", false);
+    PsiMethod[] testMethod = findMethodsByName(innerTest, "test", false);
     assertEquals(1, testMethod.length);
-    configuration = createConfiguration(testMethod[0]);
+    configuration = myFixture.createConfiguration(testMethod[0]);
     checkClassName(RT_INNER_TEST_NAME, configuration);
     checkMethodName("test", configuration);
     checkTestObject(JUnitConfiguration.TEST_METHOD, configuration);
     checkCanRun(configuration);
 
-    PsiMethod mainMethod = innerTest.findMethodsByName("main", false)[0];
-    ApplicationConfiguration appConfiguration = createConfiguration(mainMethod);
+    PsiMethod mainMethod = findMethodsByName(innerTest, "main", false)[0];
+    ApplicationConfiguration appConfiguration = myFixture.createConfiguration(mainMethod);
     assertEquals(INNER_TEST_NAME, appConfiguration.getMainClassName());
     checkCanRun(configuration);
   }
 
+  @Test
   public void testModulesSelector() throws ConfigurationException {
     if (PlatformTestUtil.COVERAGE_ENABLED_BUILD) return;
 
-    Module module1 = getModule1();
-    Module module2 = getModule2();
-    JUnitConfiguration configuration = createConfiguration(findTestA(module2));
-    JUnitSettingsEditor editor = new JUnitSettingsEditor(configuration);
-    try {
-      JComponent root = editor.getComponent(); // To get all the watchers installed.
-      initRunnerAndConfigurationFragments(editor, configuration);
-      Configurable configurable = new RunConfigurationConfigurableAdapter<>(editor, configuration);
-      ModuleClasspathCombo comboBox = findIn(root, ModuleClasspathCombo.class);
-      configurable.reset();
-      flushEditorAsync();
-      assertFalse(configurable.isModified());
-      assertEquals(module2.getName(), comboBox.getSelectedModuleName());
-      assertEquals(ModuleManager.getInstance(myProject).getModules().length + 1, comboBox.getModel().getSize()); //no module
-      comboBox.setSelectedModule(module1);
-      assertTrue(configurable.isModified());
-      flushEditorAsync();
-      configurable.apply();
-      flushEditorAsync();
-      assertFalse(configurable.isModified());
-      assertEquals(Collections.singleton(module1), ContainerUtil.newHashSet(configuration.getModules()));
-    }
-    finally {
-      Disposer.dispose(editor);
-    }
+    Module module1 = myFixture.getModule1();
+    Module module2 = myFixture.getModule2();
+    JUnitConfiguration configuration = myFixture.createConfiguration(findTestA(module2));
+    runInEdtAndWait(() -> {
+      JUnitSettingsEditor editor = new JUnitSettingsEditor(configuration);
+      try {
+        JComponent root = editor.getComponent(); // To get all the watchers installed.
+        initRunnerAndConfigurationFragments(editor, configuration);
+        Configurable configurable = new RunConfigurationConfigurableAdapter<>(editor, configuration);
+        ModuleClasspathCombo comboBox = findIn(root, ModuleClasspathCombo.class);
+        configurable.reset();
+        flushEditorAsync();
+        assertFalse(configurable.isModified());
+        assertEquals(module2.getName(), comboBox.getSelectedModuleName());
+        assertEquals(ModuleManager.getInstance(myFixture.getProject()).getModules().length + 1, comboBox.getModel().getSize()); //no module
+        comboBox.setSelectedModule(module1);
+        assertTrue(configurable.isModified());
+        flushEditorAsync();
+        configurable.apply();
+        flushEditorAsync();
+        assertFalse(configurable.isModified());
+        assertEquals(Collections.singleton(module1), ContainerUtil.newHashSet(configuration.getModules()));
+      }
+      finally {
+        Disposer.dispose(editor);
+      }
+    });
   }
 
+  @Test
   public void testCantCreateConfiguration() {
     PsiClass objectClass =
-      JavaPsiFacade.getInstance(myProject).findClass(CommonClassNames.JAVA_LANG_OBJECT, GlobalSearchScope.allScope(myProject));
-    assertNull(createConfiguration(objectClass));
-    assertNull(createConfiguration(JUnitUtil.getContainingPackage(objectClass)));
+      myFixture.findClass(CommonClassNames.JAVA_LANG_OBJECT, GlobalSearchScope.allScope(myFixture.getProject()));
+    assertNull(myFixture.createConfiguration(objectClass));
+    assertNull(myFixture.createConfiguration(ReadAction.computeBlocking(() -> JUnitUtil.getContainingPackage(objectClass))));
   }
 
+  @Test
   public void testRunningJUnit() throws ExecutionException {
     RegistryValue registryValue = Registry.get("idea.test.graceful.shutdown.timeout.seconds");
     int timeout = registryValue.asInteger();
     try {
       registryValue.setValue(400);
 
-      PsiClass testA = findTestA(getModule1());
-      JUnitConfiguration configuration = createConfiguration(testA);
+      PsiClass testA = findTestA(myFixture.getModule1());
+      JUnitConfiguration configuration = myFixture.createConfiguration(testA);
       JavaParameters parameters = checkCanRun(configuration);
       assertEquals("[-ea, -Didea.test.cyclic.buffer.size=1048576, -Didea.test.graceful.shutdown.timeout.seconds=400]", parameters.getVMParametersList().toString());
       final SegmentedOutputStream notifications = new SegmentedOutputStream(System.out);
       assertTrue(JUnitStarter.checkVersion(parameters.getProgramParametersList().getArray(),
                                            new PrintStream(notifications, false, StandardCharsets.UTF_8)));
-      assertTrue(parameters.getProgramParametersList().getList().contains(testA.getQualifiedName()));
+      assertTrue(parameters.getProgramParametersList().getList().contains(qualifiedName(testA)));
       assertEquals(JUnitStarter.class.getName(), parameters.getMainClass());
       assertEquals(myJdk.getHomeDirectory().getPresentableUrl(), parameters.getJdkPath());
     }
@@ -223,131 +252,141 @@ public class JUnitConfigurationTest extends JUnitConfigurationTestCase {
   }
 
 
+  @Test
   public void testRunAllInPackageJUnit5() throws ExecutionException, IOException {
     
-    VirtualFile module1Content = findFile("module7");
+    VirtualFile module1Content = myFixture.findFile("module7");
     createModuleWithJUnit5(module1Content);
-    Module module = getModule(3);
-    PsiPackage psiPackage = JavaPsiFacade.getInstance(myProject).findPackage("tests1");
+    Module module = myFixture.getModule(3);
+    PsiPackage psiPackage = findPackage("tests1");
     JUnitConfiguration configuration = createConfiguration(psiPackage, module);
     configuration.setSearchScope(TestSearchScope.SINGLE_MODULE);
     JavaParameters parameters = checkCanRun(configuration);
     List<String> lines = extractAllInPackageTests(parameters, psiPackage);
     assertEquals(Arrays.asList("", //category
                                "" //filters
-                 ), 
-                               lines);
+                 ), lines);
   }
 
+  @Test
   public void testPatternConfigurationWith() throws ExecutionException {
 
-    VirtualFile module1Content = findFile("moduleWithBothVersions");
+    VirtualFile module1Content = myFixture.findFile("moduleWithBothVersions");
     createModuleWithJUnit5(module1Content);
 
-    Module module = getModule(3);
+    Module module = myFixture.getModule(3);
     IntelliJProjectConfiguration.LibraryRoots junit4Library = IntelliJProjectConfiguration.getModuleLibrary("intellij.libraries.junit4", "JUnit4");
     ModuleRootModificationUtil.addModuleLibrary(module, "JUnit4", junit4Library.getClassesUrls(), junit4Library.getSourcesUrls());
 
-    JUnitConfiguration configuration = new JUnitConfiguration("", myProject);
+    JUnitConfiguration configuration = new JUnitConfiguration("", myFixture.getProject());
     configuration.getPersistentData().TEST_OBJECT = JUnitConfiguration.TEST_PATTERN;
     configuration.getPersistentData().setPatterns(ContainerUtil.newLinkedHashSet("with4.TestCaseInheritor", "with4.TestCaseInheritorMultipleConstructor"));
     configuration.setModule(module);
 
     JavaParameters parameters = checkCanRun(configuration);
     ParametersList parametersList = parameters.getProgramParametersList();
-    assertTrue("Expected to run as junit4 but program parameters are: " + parametersList.getParametersString(), parametersList.getList().contains("-junit4"));
+    assertTrue(parametersList.getList().contains("-junit4"), "Expected to run as junit4 but program parameters are: " + parametersList.getParametersString());
   }
 
+  @Test
   public void testPackageRunnerPreferredForJUnit3Class() throws ExecutionException {
-    createModule(findFile("moduleWithBothVersions"), true, "JUnit6",
+    myFixture.createModule(myFixture.findFile("moduleWithBothVersions"), true, "JUnit6",
                  IntelliJProjectConfiguration.getModuleLibrary("intellij.libraries.junit6", "JUnit6"));
-    Module module = getModule(3);
+    Module module = myFixture.getModule(3);
     IntelliJProjectConfiguration.LibraryRoots junit4Library =
       IntelliJProjectConfiguration.getModuleLibrary("intellij.libraries.junit4", "JUnit4");
     ModuleRootModificationUtil.addModuleLibrary(module, "JUnit4", junit4Library.getClassesUrls(), junit4Library.getSourcesUrls());
-    PsiClass testClass = findClass(module, "with4.TestCaseInheritor");
+    PsiClass testClass = myFixture.findClass(module, "with4.TestCaseInheritor");
     assertNotNull(testClass);
-    JUnitConfiguration configuration = createConfiguration(testClass);
+    JUnitConfiguration configuration = myFixture.createConfiguration(testClass);
     assertNotNull(configuration);
 
     List<String> parameters = checkCanRun(configuration).getProgramParametersList().getList();
-    assertTrue("Expected to run as junit4 but program parameters are: " + parameters, parameters.contains("-junit4"));
+    assertTrue(parameters.contains("-junit4"), "Expected to run as junit4 but program parameters are: " + parameters);
 
-    JUnitRunnerSelectionPolicy.EP_NAME.getPoint().registerExtension((project, testModule) -> true, getTestRootDisposable());
+    JUnitRunnerSelectionPolicy.EP_NAME.getPoint().registerExtension((project, testModule) -> true, myFixture.getTestRootDisposable());
 
     parameters = checkCanRun(configuration).getProgramParametersList().getList();
-    assertTrue("Expected to run as junit6 but program parameters are: " + parameters, parameters.contains("-junit6"));
+    assertTrue(parameters.contains("-junit6"), "Expected to run as junit6 but program parameters are: " + parameters);
   }
 
+  @Test
   public void testPackageRunnerNotPreferredForAbstractClass() throws ExecutionException {
-    createModule(findFile("moduleWithBothVersions"), true, "JUnit6",
+    myFixture.createModule(myFixture.findFile("moduleWithBothVersions"), true, "JUnit6",
                  IntelliJProjectConfiguration.getModuleLibrary("intellij.libraries.junit6", "JUnit6"));
-    Module module = getModule(3);
+    Module module = myFixture.getModule(3);
     IntelliJProjectConfiguration.LibraryRoots junit4Library =
       IntelliJProjectConfiguration.getModuleLibrary("intellij.libraries.junit4", "JUnit4");
     ModuleRootModificationUtil.addModuleLibrary(module, "JUnit4", junit4Library.getClassesUrls(), junit4Library.getSourcesUrls());
-    PsiClass testClass = findClass(module, "with4.AbstractTestCaseWithInners");
+    PsiClass testClass = myFixture.findClass(module, "with4.AbstractTestCaseWithInners");
     assertNotNull(testClass);
-    JUnitConfiguration configuration = createConfiguration(testClass);
+    JUnitConfiguration configuration = myFixture.createConfiguration(testClass);
     assertNotNull(configuration);
 
-    JUnitRunnerSelectionPolicy.EP_NAME.getPoint().registerExtension((project, testModule) -> true, getTestRootDisposable());
+    JUnitRunnerSelectionPolicy.EP_NAME.getPoint().registerExtension((project, testModule) -> true, myFixture.getTestRootDisposable());
 
     List<String> parameters = checkCanRun(configuration).getProgramParametersList().getList();
-    assertTrue("Expected to run as junit4 but program parameters are: " + parameters, parameters.contains("-junit4"));
+    assertTrue(parameters.contains("-junit4"), "Expected to run as junit4 but program parameters are: " + parameters);
   }
 
+  @Test
   public void testRunningAllInPackage() throws IOException, ExecutionException {
-    Module module1 = getModule1();
+    Module module1 = myFixture.getModule1();
     GlobalSearchScope module1AndLibraries = GlobalSearchScope.moduleWithLibrariesScope(module1);
-    PsiClass testCase = findClass(TestCase.class.getName(), module1AndLibraries);
+    PsiClass testCase = myFixture.findClass(TestCase.class.getName(), module1AndLibraries);
     PsiClass psiClass = findTestA(module1);
-    PsiClass psiClass2 = findTestA(getModule2());
-    PsiClass derivedTest = findClass(module1, "test1.DerivedTest");
-    PsiClass baseTestCase = findClass("test1.ThirdPartyTest", module1AndLibraries);
-    PsiClass testB = findClass(getModule3(), "test1.TestB");
+    PsiClass psiClass2 = findTestA(myFixture.getModule2());
+    PsiClass derivedTest = myFixture.findClass(module1, "test1.DerivedTest");
+    PsiClass baseTestCase = myFixture.findClass("test1.ThirdPartyTest", module1AndLibraries);
+    PsiClass testB = myFixture.findClass(myFixture.getModule3(), "test1.TestB");
     assertNotNull(testCase);
     assertNotNull(derivedTest);
     assertNotNull(psiClass);
-    assertTrue(psiClass.isInheritor(testCase, false));
-    assertEquals(baseTestCase, derivedTest.getSuperClass());
-    assertTrue(baseTestCase.isInheritor(testCase, true));
-    assertTrue(derivedTest.isInheritor(testCase, true));
-    PsiPackage psiPackage = JUnitUtil.getContainingPackage(psiClass);
+    ReadAction.runBlocking(() -> {
+      assertTrue(psiClass.isInheritor(testCase, false));
+      assertEquals(baseTestCase, derivedTest.getSuperClass());
+      assertTrue(baseTestCase.isInheritor(testCase, true));
+      assertTrue(derivedTest.isInheritor(testCase, true));
+    });
+    PsiPackage psiPackage = ReadAction.computeBlocking(() -> JUnitUtil.getContainingPackage(psiClass));
     JUnitConfiguration configuration = createConfiguration(psiPackage, module1);
     JavaParameters parameters = checkCanRun(configuration);
     List<String> lines = extractAllInPackageTests(parameters, psiPackage);
     assertThat(lines).containsExactlyInAnyOrder(
       //category, filters, classNames...
-      "", "", psiClass.getQualifiedName(),
-        derivedTest.getQualifiedName(), RT_INNER_TEST_NAME,
+      "", "", qualifiedName(psiClass),
+        qualifiedName(derivedTest), RT_INNER_TEST_NAME,
         "test1.nested.TestA",
         "test1.nested.TestWithJunit4",
         "test1.ThirdPartyTest",
-        testB.getQualifiedName(),
-        psiClass2.getQualifiedName());
+        qualifiedName(testB),
+        qualifiedName(psiClass2));
   }
 
+  @Test
   public void testConfiguredFromAnotherModuleWhenInitialConfigurationProvidesNoModule() {
-    PsiPackage psiPackage = JavaPsiFacade.getInstance(myProject).findPackage("");
-    JUnitConfiguration allInProjectConfiguration = createConfiguration(psiPackage, (Module)null);
-    Module module1 = getModule1();
+    PsiPackage psiPackage = findPackage("");
+    JUnitConfiguration allInProjectConfiguration = createConfiguration(psiPackage, null);
+    Module module1 = myFixture.getModule1();
     MapDataContext context = new MapDataContext();
     VirtualFile root = ModuleRootManager.getInstance(module1).getContentRoots()[0];
-    PsiDirectory psiDirectory = PsiManager.getInstance(myProject).findDirectory(root);
+    PsiDirectory psiDirectory = ReadAction.computeBlocking(() -> PsiManager.getInstance(myFixture.getProject()).findDirectory(root));
     context.put(PlatformCoreDataKeys.PSI_ELEMENT_ARRAY, new PsiElement[] {psiDirectory});
-    context.put(CommonDataKeys.PROJECT, myProject);
+    context.put(CommonDataKeys.PROJECT, myFixture.getProject());
     context.put(PlatformCoreDataKeys.MODULE, module1);
-    assertFalse(new AllInPackageConfigurationProducer().isConfigurationFromContext(allInProjectConfiguration, ConfigurationContext.getFromContext(context, ActionPlaces.UNKNOWN)));
+    assertFalse(ReadAction.computeBlocking(() -> new AllInPackageConfigurationProducer().isConfigurationFromContext(
+      allInProjectConfiguration, ConfigurationContext.getFromContext(context, ActionPlaces.UNKNOWN))));
   }
 
+  @Test
   public void testRunningAllInDirectory() throws IOException, ExecutionException {
-    Module module1 = getModule1();
+    Module module1 = myFixture.getModule1();
     PsiClass psiClass = findTestA(module1);
 
-    JUnitConfiguration configuration = new JUnitConfiguration("", myProject);
+    JUnitConfiguration configuration = new JUnitConfiguration("", myFixture.getProject());
     configuration.getPersistentData().TEST_OBJECT = JUnitConfiguration.TEST_DIRECTORY;
-    configuration.getPersistentData().setDirName(psiClass.getContainingFile().getContainingDirectory().getVirtualFile().getParent().getPath());
+    configuration.getPersistentData().setDirName(
+      ReadAction.computeBlocking(() -> psiClass.getContainingFile().getContainingDirectory().getVirtualFile().getParent().getPath()));
     configuration.setModule(module1);
     JavaParameters parameters = checkCanRun(configuration);
     String filePath = ContainerUtil.find(parameters.getProgramParametersList().getArray(),
@@ -356,7 +395,7 @@ public class JUnitConfigurationTest extends JUnitConfigurationTestCase {
     lines.removeFirst();
     assertThat(lines).containsAll(
       //category, filters, classNames...
-      List.of("", "pattern.TestA", "abstractPattern.TestB", "abstractPattern.TestC", psiClass.getQualifiedName(),
+      List.of("", "pattern.TestA", "abstractPattern.TestB", "abstractPattern.TestC", qualifiedName(psiClass),
             "test1.DerivedTest", RT_INNER_TEST_NAME,
             "test1.nested.TestA",
             "test1.nested.TestWithJunit4",
@@ -364,10 +403,11 @@ public class JUnitConfigurationTest extends JUnitConfigurationTestCase {
             "TestA"));
   }
   
+  @Test
   public void testPattern() throws IOException, ExecutionException {
-    Module module1 = getModule1();
+    Module module1 = myFixture.getModule1();
 
-    JUnitConfiguration configuration = new JUnitConfiguration("", myProject);
+    JUnitConfiguration configuration = new JUnitConfiguration("", myFixture.getProject());
     configuration.getPersistentData().TEST_OBJECT = JUnitConfiguration.TEST_PATTERN;
     configuration.getPersistentData().setPatterns(ContainerUtil.newLinkedHashSet("pattern.TestA,test1"));
     configuration.setModule(module1);
@@ -381,10 +421,11 @@ public class JUnitConfigurationTest extends JUnitConfigurationTestCase {
       "", "", "pattern.TestA,test1");
   }
 
+  @Test
   public void testSameMethodPattern() throws IOException, ExecutionException {
-    Module module1 = getModule1();
+    Module module1 = myFixture.getModule1();
 
-    JUnitConfiguration configuration = new JUnitConfiguration("", myProject);
+    JUnitConfiguration configuration = new JUnitConfiguration("", myFixture.getProject());
     configuration.getPersistentData().TEST_OBJECT = JUnitConfiguration.TEST_PATTERN;
     configuration.getPersistentData().setPatterns(ContainerUtil.newLinkedHashSet("abstractPattern.TestB,test1", "abstractPattern.TestC,test1"));
     configuration.setModule(module1);
@@ -398,62 +439,66 @@ public class JUnitConfigurationTest extends JUnitConfigurationTestCase {
       "", "", "abstractPattern.TestB,test1", "abstractPattern.TestC,test1");
   }
 
+  @Test
   public void testRunAllInPackageWhenPackageIsEmptyInModule() throws ExecutionException {
-    assignJdk(getModule2());
-    JUnitConfiguration configuration = new JUnitConfiguration("", myProject);
+    assignJdk(myFixture.getModule2());
+    JUnitConfiguration configuration = new JUnitConfiguration("", myFixture.getProject());
     configuration.getPersistentData().TEST_OBJECT = JUnitConfiguration.TEST_PACKAGE;
     configuration.getPersistentData().PACKAGE_NAME = "test2";
     configuration.getPersistentData().setScope(TestSearchScope.WHOLE_PROJECT);
-    assertEmpty(configuration.getModules());
+    assertThat(configuration.getModules()).isEmpty();
     checkCanRun(configuration);
     configuration.getPersistentData().PACKAGE_NAME = "com.abcent";
     assertThat(cantRunReason(configuration)).startsWith("Package 'com.abcent' does not exist");
   }
 
+  @Test
   public void testAllInPackageForCommonAncestorModule() throws IOException, ExecutionException {
-    disposeModule(getModule2());
-    addModule("module5", true);
-    Module ancestor = getModule1();
-    Module child1 = getModule2();
-    Module child2 = getModule3();
-    addDependency(ancestor, child1);
-    addDependency(ancestor, child2);
-    PsiPackage psiPackage = JavaPsiFacade.getInstance(myProject).findPackage("test1");
-    JUnitConfiguration configuration = createJUnitConfiguration(psiPackage, AllInPackageConfigurationProducer.class, new MapDataContext());
+    myFixture.disposeModule(myFixture.getModule2());
+    myFixture.addModule("module5", true);
+    Module ancestor = myFixture.getModule1();
+    Module child1 = myFixture.getModule2();
+    Module child2 = myFixture.getModule3();
+    myFixture.addDependency(ancestor, child1);
+    myFixture.addDependency(ancestor, child2);
+    PsiPackage psiPackage = findPackage("test1");
+    JUnitConfiguration configuration = createJUnitConfiguration(myFixture, psiPackage, AllInPackageConfigurationProducer.class, new MapDataContext());
     configuration.getPersistentData().setScope(TestSearchScope.WHOLE_PROJECT);
     assertNotNull(configuration);
-    checkPackage(psiPackage.getQualifiedName(), configuration);
-    assertEmpty(configuration.getModules());
+    checkPackage(qualifiedName(psiPackage), configuration);
+    assertThat(configuration.getModules()).isEmpty();
     JavaParameters parameters = checkCanRun(configuration);
     List<String> tests = extractAllInPackageTests(parameters, psiPackage);
-    String childTest1 = findClass(child1, "test1.TestB").getQualifiedName();
-    String childTest2 = findClass(child2, "test1.Test5").getQualifiedName();
-    String ancestorTest = findClass(ancestor, "test1.TestA").getQualifiedName();
+    String childTest1 = qualifiedName(myFixture.findClass(child1, "test1.TestB"));
+    String childTest2 = qualifiedName(myFixture.findClass(child2, "test1.Test5"));
+    String ancestorTest = qualifiedName(myFixture.findClass(ancestor, "test1.TestA"));
     assertThat(tests).containsAll(List.of(ancestorTest, childTest1, childTest2));
   }
 
+  @Test
   public void testConstructors() throws IOException, ExecutionException {
-    addModule("module6", true);
-    PsiPackage psiPackage = JavaPsiFacade.getInstance(myProject).findPackage("test1");
-    JUnitConfiguration configuration = createJUnitConfiguration(psiPackage, AllInPackageConfigurationProducer.class, new MapDataContext());
+    myFixture.addModule("module6", true);
+    PsiPackage psiPackage = findPackage("test1");
+    JUnitConfiguration configuration = createJUnitConfiguration(myFixture, psiPackage, AllInPackageConfigurationProducer.class, new MapDataContext());
     configuration.getPersistentData().setScope(TestSearchScope.SINGLE_MODULE);
-    configuration.setModule(getModule(3));
+    configuration.setModule(myFixture.getModule(3));
     assertNotNull(configuration);
-    checkPackage(psiPackage.getQualifiedName(), configuration);
+    checkPackage(qualifiedName(psiPackage), configuration);
     JavaParameters parameters = checkCanRun(configuration);
     List<String> tests = extractAllInPackageTests(parameters, psiPackage);
     assertThat(tests).containsAll(List.of("test1.TestCaseInheritor"));
   }
 
+  @Test
   public void testClasspathConfiguration() throws CantRunException {
     JavaParameters parameters = new JavaParameters();
-    RunConfigurationModule module = new JavaRunConfigurationModule(myProject, false);
-    Module module1 = getModule1();
-    Module module2 = getModule2();
-    addDependency(module1, module2);
-    Module module3 = getModule3();
-    addDependency(module2, module3);
-    addDependency(module1, module3);
+    RunConfigurationModule module = new JavaRunConfigurationModule(myFixture.getProject(), false);
+    Module module1 = myFixture.getModule1();
+    Module module2 = myFixture.getModule2();
+    myFixture.addDependency(module1, module2);
+    Module module3 = myFixture.getModule3();
+    myFixture.addDependency(module2, module3);
+    myFixture.addDependency(module1, module3);
     addOutputs(module1, 1);
     addOutputs(module2, 2);
     addOutputs(module3, 3);
@@ -478,12 +523,13 @@ public class JUnitConfigurationTest extends JUnitConfigurationTestCase {
     }
   }
 
+  @Test
   public void testExternalizeJUnitConfiguration() {
-    Module module = getModule1();
-    JUnitConfiguration oldRc = createConfiguration(findTestA(module));
+    Module module = myFixture.getModule1();
+    JUnitConfiguration oldRc = myFixture.createConfiguration(findTestA(module));
     oldRc.setWorkingDirectory(module.getModuleFilePath());
 
-    RunManagerImpl runManager = new RunManagerImpl(myProject);
+    RunManagerImpl runManager = new RunManagerImpl(myFixture.getProject());
     Element element = new RunnerAndConfigurationSettingsImpl(runManager, oldRc, false).writeScheme();
 
     RunnerAndConfigurationSettingsImpl settings = new RunnerAndConfigurationSettingsImpl(runManager);
@@ -495,23 +541,24 @@ public class JUnitConfigurationTest extends JUnitConfigurationTestCase {
     checkClassName(oldRc.getPersistentData().getMainClassName(), newRc);
   }
 
+  @Test
   public void testTestClassPathWhenRunningConfigurations() throws ExecutionException {
-    addModule("module4", false);
-    Module module4 = getModule4();
+    myFixture.addModule("module4", false);
+    Module module4 = myFixture.getModule4();
     assignJdk(module4);
     addSourcePath(module4, "testSrc", true);
     addSourcePath(module4, "src", false);
     String output = setCompilerOutput(module4, "classes", false);
     String testOuput = setCompilerOutput(module4, "testClasses", true);
 
-    ApplicationConfiguration applicationConfiguration = createConfiguration(findClass(module4, "Application"));
+    ApplicationConfiguration applicationConfiguration = myFixture.createConfiguration(myFixture.findClass(module4, "Application"));
     JavaParameters parameters = checkCanRun(applicationConfiguration);
     String classPath = parameters.getClassPath().getPathsString();
     assertThat(classPath).doesNotContain(testOuput);
     assertThat(classPath).contains(output);
 
     JUnitConfiguration junitConfiguration =
-      createJUnitConfiguration(findClass(module4, "TestApplication"), TestInClassConfigurationProducer.class, new MapDataContext());
+      createJUnitConfiguration(myFixture, myFixture.findClass(module4, "TestApplication"), TestInClassConfigurationProducer.class, new MapDataContext());
     parameters = checkCanRun(junitConfiguration);
     classPath = parameters.getClassPath().getPathsString();
     assertThat(classPath).contains(testOuput);
@@ -523,66 +570,71 @@ public class JUnitConfigurationTest extends JUnitConfigurationTestCase {
     assertThat(classPath).contains(output);
   }
 
+  @Test
   public void testSameTestAndCommonOutput() throws ExecutionException {
-    addModule("module4", false);
-    Module module = getModule4();
+    myFixture.addModule("module4", false);
+    Module module = myFixture.getModule4();
     assignJdk(module);
     addSourcePath(module, "src", false);
     addSourcePath(module, "testSrc", false);
     String output = setCompilerOutput(module, "classes", false);
     assertEquals(output, setCompilerOutput(module, "classes", true));
 
-    RunConfiguration configuration = createConfiguration(findClass(module, "Application"));
+    RunConfiguration configuration = myFixture.createConfiguration(myFixture.findClass(module, "Application"));
     JavaParameters javaParameters = checkCanRun(configuration);
     assertThat(javaParameters.getClassPath().getPathsString()).contains(output);
 
-    configuration = createConfiguration(findClass(module, "TestApplication"));
+    configuration = myFixture.createConfiguration(myFixture.findClass(module, "TestApplication"));
     javaParameters = checkCanRun(configuration);
     assertThat(javaParameters.getClassPath().getPathsString()).contains(output);
   }
 
+  @Test
   public void testCreateInnerPackageLocalApplication() throws ExecutionException {
-    PsiClass psiClass = findClass(getModule1(), "test2.NotATest.InnerApplication");
+    PsiClass psiClass = myFixture.findClass(myFixture.getModule1(), "test2.NotATest.InnerApplication");
     assertNotNull(psiClass);
-    ApplicationConfiguration configuration = createConfiguration(psiClass);
+    ApplicationConfiguration configuration = myFixture.createConfiguration(psiClass);
     assertEquals("test2.NotATest.InnerApplication", configuration.getMainClassName());
     checkCanRun(configuration);
   }
 
+  @Test
   public void testEditJUnitConfiguration() throws ConfigurationException {
     if (PlatformTestUtil.COVERAGE_ENABLED_BUILD) return;
 
-    PsiClass testA = findTestA(getModule2());
-    JUnitConfiguration configuration = createConfiguration(testA);
-    JUnitSettingsEditor editor = new JUnitSettingsEditor(configuration);
-    try {
-      JComponent root = editor.getComponent();
-      initRunnerAndConfigurationFragments(editor, configuration);
-      Configurable configurable = new RunConfigurationConfigurableAdapter<>(editor, configuration);
-      // The fragment editor applies the class name through the ClassEditorField branch of
-      // JUnitConfigurationModel#applyTo, unlike the old tabbed editor which resolved the class itself.
-      ClassEditorField component = findIn(root, ClassEditorField.class);
-      configurable.reset();
-      flushEditorAsync();
-      assertEquals(testA.getQualifiedName(), component.getText());
-      PsiClass otherTest = findClass(getModule2(), "test2.Test2");
-      component.setText(otherTest.getQualifiedName());
-      configurable.apply();
-      flushEditorAsync();
-      assertEquals(otherTest.getName(), configuration.getName());
-      String specialName = "My name";
-      configuration.setName(specialName);
-      configuration.setNameChangedByUser(true);
-      configurable.reset();
-      flushEditorAsync();
-      component.setText(testA.getQualifiedName());
-      configurable.apply();
-      flushEditorAsync();
-      assertEquals(specialName, configuration.getName());
-    }
-    finally {
-      Disposer.dispose(editor);
-    }
+    PsiClass testA = findTestA(myFixture.getModule2());
+    JUnitConfiguration configuration = myFixture.createConfiguration(testA);
+    runInEdtAndWait(() -> {
+      JUnitSettingsEditor editor = new JUnitSettingsEditor(configuration);
+      try {
+        JComponent root = editor.getComponent();
+        initRunnerAndConfigurationFragments(editor, configuration);
+        Configurable configurable = new RunConfigurationConfigurableAdapter<>(editor, configuration);
+        // The fragment editor applies the class name through the ClassEditorField branch of
+        // JUnitConfigurationModel#applyTo, unlike the old tabbed editor which resolved the class itself.
+        ClassEditorField component = findIn(root, ClassEditorField.class);
+        configurable.reset();
+        flushEditorAsync();
+        assertEquals(qualifiedName(testA), component.getText());
+        PsiClass otherTest = myFixture.findClass(myFixture.getModule2(), "test2.Test2");
+        component.setText(qualifiedName(otherTest));
+        configurable.apply();
+        flushEditorAsync();
+        assertEquals(ReadAction.computeBlocking(() -> otherTest.getName()), configuration.getName());
+        String specialName = "My name";
+        configuration.setName(specialName);
+        configuration.setNameChangedByUser(true);
+        configurable.reset();
+        flushEditorAsync();
+        component.setText(qualifiedName(testA));
+        configurable.apply();
+        flushEditorAsync();
+        assertEquals(specialName, configuration.getName());
+      }
+      finally {
+        Disposer.dispose(editor);
+      }
+    });
   }
 
   /**
@@ -592,39 +644,42 @@ public class JUnitConfigurationTest extends JUnitConfigurationTestCase {
    * therefore not break the whole editor, and must not survive a trip through the dialog either: the fragment
    * writes back whatever it holds, so the editor clamps the stored value to one it can actually offer.
    */
+  @Test
   public void testUnknownForkAndRepeatModeAreNormalizedByEditor() throws ConfigurationException {
     if (PlatformTestUtil.COVERAGE_ENABLED_BUILD) return;
 
-    JUnitConfiguration configuration = createConfiguration(findTestA(getModule2()));
+    JUnitConfiguration configuration = myFixture.createConfiguration(findTestA(myFixture.getModule2()));
     configuration.setForkMode("bogusForkMode");
     configuration.setRepeatMode("Bogus Repeat Mode");
-    JUnitSettingsEditor editor = new JUnitSettingsEditor(configuration);
-    try {
-      editor.getComponent();
-      initRunnerAndConfigurationFragments(editor, configuration);
-      Configurable configurable = new RunConfigurationConfigurableAdapter<>(editor, configuration);
-      configurable.reset();
-      flushEditorAsync();
-      configurable.apply();
-      flushEditorAsync();
-      assertEquals(JUnitConfiguration.FORK_NONE, configuration.getForkMode());
-      assertEquals(RepeatCount.ONCE, configuration.getRepeatMode());
-    }
-    finally {
-      Disposer.dispose(editor);
-    }
+    runInEdtAndWait(() -> {
+      JUnitSettingsEditor editor = new JUnitSettingsEditor(configuration);
+      try {
+        editor.getComponent();
+        initRunnerAndConfigurationFragments(editor, configuration);
+        Configurable configurable = new RunConfigurationConfigurableAdapter<>(editor, configuration);
+        configurable.reset();
+        flushEditorAsync();
+        configurable.apply();
+        flushEditorAsync();
+        assertEquals(JUnitConfiguration.FORK_NONE, configuration.getForkMode());
+        assertEquals(RepeatCount.ONCE, configuration.getRepeatMode());
+      }
+      finally {
+        Disposer.dispose(editor);
+      }
+    });
   }
 
+  @Test
   public void testUnknownForkAndRepeatModeNamesAreNotRejected() {
     assertNotNull(JUnitConfigurationModel.getForkModeName("bogusForkMode"));
     assertNotNull(JUnitConfigurationModel.getRepeatModeName("Bogus Repeat Mode"));
     // the known values keep their localized presentation
-    assertEquals(JUnitBundle.message("junit.configuration.fork.mode.method"),
-                 JUnitConfigurationModel.getForkModeName(JUnitConfiguration.FORK_METHOD));
-    assertEquals(JUnitBundle.message("junit.configuration.repeat.mode.n.times"),
-                 JUnitConfigurationModel.getRepeatModeName(RepeatCount.N));
+    assertEquals(JUnitBundle.message("junit.configuration.fork.mode.method"), JUnitConfigurationModel.getForkModeName(JUnitConfiguration.FORK_METHOD));
+    assertEquals(JUnitBundle.message("junit.configuration.repeat.mode.n.times"), JUnitConfigurationModel.getRepeatModeName(RepeatCount.N));
   }
 
+  @Test
   public void testUnknownForkAndRepeatModesAreClampedToDefaults() {
     assertEquals(JUnitConfiguration.FORK_NONE, JUnitConfigurationModel.normalizeForkMode("bogusForkMode"));
     assertEquals(JUnitConfiguration.FORK_NONE, JUnitConfigurationModel.normalizeForkMode(null));
@@ -637,29 +692,31 @@ public class JUnitConfigurationTest extends JUnitConfigurationTestCase {
     assertEquals(RepeatCount.UNLIMITED, JUnitConfigurationModel.normalizeRepeatMode(RepeatCount.UNLIMITED));
   }
 
+  @Test
   public void testRunThirdPartyApplication() throws ExecutionException {
-    assertNotNull(findClass(getModule1(), "third.party.Main"));
-    ApplicationConfiguration configuration = new ApplicationConfiguration("Third party", myProject);
-    configuration.setModule(getModule1());
+    assertNotNull(myFixture.findClass(myFixture.getModule1(), "third.party.Main"));
+    ApplicationConfiguration configuration = new ApplicationConfiguration("Third party", myFixture.getProject());
+    configuration.setModule(myFixture.getModule1());
     configuration.setMainClassName("third.party.Main");
     checkCanRun(configuration);
   }
 
+  @Test
   public void testAllInPackageForProject() throws ExecutionException {
     // module1 -> module2 -> module3
     // module5
-    addModule("module5");
-    addDependency(getModule1(), getModule2());
-    addDependency(getModule2(), getModule3());
+    myFixture.addModule("module5");
+    myFixture.addDependency(myFixture.getModule1(), myFixture.getModule2());
+    myFixture.addDependency(myFixture.getModule2(), myFixture.getModule3());
     String[][] outputs = new String[4][];
     for (int i = 0; i < 4; i++) {
-      outputs[i] = addOutputs(getModule(i), i + 1);
+      outputs[i] = addOutputs(myFixture.getModule(i), i + 1);
     }
 
 
-    PsiPackage defaultPackage = JavaPsiFacade.getInstance(myProject).findPackage("");
+    PsiPackage defaultPackage = findPackage("");
     JUnitConfiguration configuration =
-      createJUnitConfiguration(defaultPackage, AllInPackageConfigurationProducer.class, new MapDataContext());
+      createJUnitConfiguration(myFixture, defaultPackage, AllInPackageConfigurationProducer.class, new MapDataContext());
     configuration.getPersistentData().setScope(TestSearchScope.WHOLE_PROJECT);
     JavaParameters javaParameters = checkCanRun(configuration);
     String classPath = javaParameters.getClassPath().getPathsString();
@@ -671,15 +728,16 @@ public class JUnitConfigurationTest extends JUnitConfigurationTestCase {
     }
   }
 
+  @Test
   public void testRunningAllInDirectoryAboveTestSourceRoot() throws IOException, ExecutionException {
-    addModule("module4", false);
-    Module module4 = getModule4();
+    myFixture.addModule("module4", false);
+    Module module4 = myFixture.getModule4();
     assignJdk(module4);
     addSourcePath(module4, "testSrc", true);
 
     VirtualFile contentRoot = ModuleRootManager.getInstance(module4).getContentRoots()[0];
 
-    JUnitConfiguration configuration = new JUnitConfiguration("", myProject);
+    JUnitConfiguration configuration = new JUnitConfiguration("", myFixture.getProject());
     configuration.getPersistentData().TEST_OBJECT = JUnitConfiguration.TEST_DIRECTORY;
     configuration.getPersistentData().setDirName(contentRoot.getPath());
     configuration.setModule(module4);
@@ -700,7 +758,7 @@ public class JUnitConfigurationTest extends JUnitConfigurationTestCase {
    * dialog uses. Without it their {@code isInitiallyVisible} throws on the first reset.
    */
   private void initRunnerAndConfigurationFragments(JUnitSettingsEditor editor, JUnitConfiguration configuration) {
-    editor.resetEditorFrom(new RunnerAndConfigurationSettingsImpl(RunManagerImpl.getInstanceImpl(myProject), configuration, false));
+    editor.resetEditorFrom(new RunnerAndConfigurationSettingsImpl(RunManagerImpl.getInstanceImpl(myFixture.getProject()), configuration, false));
     flushEditorAsync();
   }
 
@@ -720,12 +778,12 @@ public class JUnitConfigurationTest extends JUnitConfigurationTestCase {
    */
   private static <T extends JComponent> T findIn(JComponent root, Class<T> cls) {
     T component = UIUtil.findComponentOfType(root, cls);
-    assertNotNull(cls.getSimpleName() + " not found in " + JUnitSettingsEditor.class.getSimpleName(), component);
+    assertNotNull(component, cls.getSimpleName() + " not found in " + JUnitSettingsEditor.class.getSimpleName());
     return component;
   }
 
   private void assignJdk(Module module) {
-    myJdk = ModuleRootManager.getInstance(myModule).getSdk();
+    myJdk = ModuleRootManager.getInstance(myFixture.getModule()).getSdk();
     ModuleRootModificationUtil.setModuleSdk(module, myJdk);
   }
 
@@ -743,13 +801,13 @@ public class JUnitConfigurationTest extends JUnitConfigurationTestCase {
   private String[] addOutputs(Module module, int index) {
     String[] outputs = new String[2];
     String prefix = "outputs" + File.separatorChar;
-    VirtualFile generalOutput = findFile(prefix + "general " + index);
-    VirtualFile testOutput = findFile(prefix + "tests" + index);
+    VirtualFile generalOutput = myFixture.findFile(prefix + "general " + index);
+    VirtualFile testOutput = myFixture.findFile(prefix + "tests" + index);
     outputs[0] = generalOutput.getPresentableUrl();
     outputs[1] = testOutput.getPresentableUrl();
     PsiTestUtil.setCompilerOutputPath(module, generalOutput.getUrl(), false);
     PsiTestUtil.setCompilerOutputPath(module, testOutput.getUrl(), true);
-    Disposer.register(getTestRootDisposable(), new Disposable() {
+    Disposer.register(myFixture.getTestRootDisposable(), new Disposable() {
       @Override
       public void dispose() {
         for (File file : new File(outputs[1]).listFiles()) {
@@ -764,7 +822,7 @@ public class JUnitConfigurationTest extends JUnitConfigurationTestCase {
   private JavaParameters checkCanRun(RunConfiguration configuration) throws ExecutionException {
     ExecutionEnvironment executionEnvironment =
       ExecutionEnvironmentBuilder.create(DefaultRunExecutor.getRunExecutorInstance(), configuration).build();
-    Disposer.register(getTestRootDisposable(), executionEnvironment);
+    Disposer.register(myFixture.getTestRootDisposable(), executionEnvironment);
     RunProfileState state = executionEnvironment.getState();
     assertNotNull(state);
     assertTrue(state instanceof JavaCommandLine);
@@ -778,17 +836,16 @@ public class JUnitConfigurationTest extends JUnitConfigurationTestCase {
       Project project = configuration.getProject();
       try {
         if (Registry.is("junit4.search.4.tests.all.in.scope")) {
-          task.startSearch();
+          ReadAction.runBlocking(() -> task.startSearch());
         }
         else {
           CompilerTester tester = new CompilerTester(project, Arrays.asList(ModuleManager.getInstance(project).getModules()), null);
           try {
             List<CompilerMessage> messages = tester.make();
-            assertFalse(messages.stream().filter(message -> message.getCategory() == CompilerMessageCategory.ERROR)
+            assertFalse(ContainerUtil.exists(messages, message -> message.getCategory() == CompilerMessageCategory.ERROR), messages.stream().filter(message -> message.getCategory() == CompilerMessageCategory.ERROR)
                           .map(message -> message.getMessage())
-                          .findFirst().orElse("Compiles fine"),
-                        ContainerUtil.exists(messages, message -> message.getCategory() == CompilerMessageCategory.ERROR));
-            task.startSearch();
+                          .findFirst().orElse("Compiles fine"));
+            ReadAction.runBlocking(() -> task.startSearch());
           }
           finally {
             tester.tearDown();
@@ -800,7 +857,7 @@ public class JUnitConfigurationTest extends JUnitConfigurationTestCase {
       }
     }
     try {
-      configuration.checkConfiguration();
+      ReadAction.runBlocking(() -> configuration.checkConfiguration());
     }
     catch (RuntimeConfigurationError e) {
       fail("cannot run: " + e.getLocalizedMessage());
@@ -818,13 +875,13 @@ public class JUnitConfigurationTest extends JUnitConfigurationTestCase {
    */
   private String cantRunReason(RunConfiguration configuration) throws ExecutionException {
     try {
-      configuration.checkConfiguration();
+      ReadAction.runBlocking(() -> configuration.checkConfiguration());
     }
     catch (RuntimeConfigurationException e) {
       return e.getLocalizedMessage();
     }
 
-    RunProfileState state = configuration.getState(DefaultRunExecutor.getRunExecutorInstance(), new ExecutionEnvironmentBuilder(myProject, DefaultRunExecutor.getRunExecutorInstance()).runProfile(configuration).build());
+    RunProfileState state = configuration.getState(DefaultRunExecutor.getRunExecutorInstance(), new ExecutionEnvironmentBuilder(myFixture.getProject(), DefaultRunExecutor.getRunExecutorInstance()).runProfile(configuration).build());
     assertTrue(state instanceof JavaCommandLine);
 
     try {
@@ -846,7 +903,7 @@ public class JUnitConfigurationTest extends JUnitConfigurationTestCase {
   }
 
   private void createModuleWithJUnit5(VirtualFile moduleContent) {
-    createModule(moduleContent, true, "JUnit5",
+    myFixture.createModule(moduleContent, true, "JUnit5",
                  IntelliJProjectConfiguration.getModuleLibrary("intellij.junit.v5.rt", "JUnit5.rt"));
   }
 
@@ -858,16 +915,28 @@ public class JUnitConfigurationTest extends JUnitConfigurationTestCase {
   }
 
   private JUnitConfiguration createConfiguration(PsiPackage psiPackage, Module module) {
-    JUnitConfiguration configuration = new JUnitConfiguration("", myProject);
+    JUnitConfiguration configuration = new JUnitConfiguration("", myFixture.getProject());
     configuration.getPersistentData().TEST_OBJECT = JUnitConfiguration.TEST_PACKAGE;
-    configuration.getPersistentData().PACKAGE_NAME = psiPackage.getQualifiedName();
+    configuration.getPersistentData().PACKAGE_NAME = qualifiedName(psiPackage);
     configuration.getPersistentData().setScope(TestSearchScope.WHOLE_PROJECT);
     configuration.setModule(module);
     return configuration;
   }
 
+  private static String qualifiedName(PsiQualifiedNamedElement element) {
+    return ReadAction.computeBlocking(() -> element.getQualifiedName());
+  }
+
+  private static PsiMethod[] findMethodsByName(PsiClass psiClass, String name, boolean checkBases) {
+    return ReadAction.computeBlocking(() -> psiClass.findMethodsByName(name, checkBases));
+  }
+
+  private PsiPackage findPackage(String qualifiedName) {
+    return ReadAction.computeBlocking(() -> JavaPsiFacade.getInstance(myFixture.getProject()).findPackage(qualifiedName));
+  }
+
   private PsiClass findTestA(Module module) {
-    return findClass(module, "test1.TestA");
+    return myFixture.findClass(module, "test1.TestA");
   }
 
   private static List<String> extractAllInPackageTests(JavaParameters parameters, PsiPackage psiPackage)
@@ -875,23 +944,15 @@ public class JUnitConfigurationTest extends JUnitConfigurationTestCase {
     String filePath = ContainerUtil.find(parameters.getProgramParametersList().getArray(),
                                          value -> StringUtil.startsWithChar(value, '@') && !StringUtil.startsWith(value, "@w@")).substring(1);
     List<String> lines = FileUtilRt.loadLines(new File(filePath));
-    assertEquals(psiPackage.getQualifiedName(), lines.getFirst());
+    assertEquals(qualifiedName(psiPackage), lines.getFirst());
     //lines.remove(0);
     lines.removeFirst();
     return lines;
   }
 
-  @Override
-  protected void tearDown() throws Exception {
+  @AfterEach
+  void tearDown() {
     myJdk = null;
-    super.tearDown();
   }
 
-  @Override
-  protected @NotNull String getTestDataPath() {
-    if (BazelTestUtil.isUnderBazelTest()) {
-      return BazelTestUtil.getFileFromBazelRuntime("@community//plugins/junit/java-tests:testData").toString();
-    }
-    return PathManager.getCommunityHomePath() + "/plugins/junit/java-tests/testData";
-  }
 }

@@ -62,7 +62,7 @@ jvm_library(
         "//platform/code-style-api:codeStyle",
         "//platform/testRunner",
         "//platform/statistics",
-        "//libraries/junit4",
+        "//libraries/junit6-params",
     ],
 )
 ### auto-generated section `build intellij.junit.rt.tests.integration` end

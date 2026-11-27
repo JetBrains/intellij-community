@@ -25,136 +25,161 @@ import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiClass;
 import com.intellij.testFramework.IdeaTestUtil;
 import com.intellij.testFramework.IndexingTestUtil;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.PathUtil;
 import com.intellij.util.PathsList;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 
-public class ApplicationModulePathTest extends BaseConfigurationTestCase {
+import static com.intellij.java.execution.ConfigurationTestFixture.configurationTestFixture;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@TestApplication
+public class ApplicationModulePathTest {
+  private final TestFixture<ConfigurationTestFixture> fixture = configurationTestFixture(ConfigurationTestFixture.Options.configuration());
+  private ConfigurationTestFixture myFixture;
+
+  @BeforeEach
+  void setUp() {
+    myFixture = fixture.get();
+  }
+
+  @Test
   public void testAdditionalModules() throws Exception {
-    ApplicationConfiguration configuration = setupConfiguration(getTestName(true), myModule);
+    ApplicationConfiguration configuration = setupConfiguration(myFixture.getTestName(true), myFixture.getModule());
     configuration.setVMParameters("--add-modules java.se,java.xml.bind");
     ExecutionEnvironment environment =
-      ExecutionEnvironmentBuilder.create(myProject, DefaultRunExecutor.getRunExecutorInstance(), configuration).build();
-    Disposer.register(getTestRootDisposable(), environment);
+      ExecutionEnvironmentBuilder.create(myFixture.getProject(), DefaultRunExecutor.getRunExecutorInstance(), configuration).build();
+    Disposer.register(myFixture.getTestRootDisposable(), environment);
     JavaParameters params4Tests =
       new ApplicationConfiguration.JavaApplicationCommandLineState<>(configuration, environment).createJavaParameters4Test();
 
     PathsList modulePath = params4Tests.getModulePath();
-    assertTrue("module path: " + modulePath.getPathsString(),
-               modulePath.getPathList().contains(getCompilerOutputPath(myModule)));
+    assertTrue(modulePath.getPathList().contains(getCompilerOutputPath(myFixture.getModule())),
+               "module path: " + modulePath.getPathsString());
     //this module and se & xml.bind
-    assertSize(3, modulePath.getPathList());
+    assertThat(modulePath.getPathList()).hasSize(3);
 
     assertEquals("additional.modules", params4Tests.getModuleName());
     String commandLine = params4Tests.toCommandLine().getCommandLineString();
 
-    assertTrue("Command line should contain the module name flag (-m or --module) with the correct module name",
-               commandLine.contains("-m additional.modules/p.Main") || commandLine.contains("--module additional.modules/p.Main"));
-    assertTrue("Command line should contain the added modules: --add-modules java.se,java.xml.bind",
-               commandLine.contains("--add-modules java.se,java.xml.bind"));
-    assertTrue("Command line should contain the module path flag (-p or --module-path)",
-               commandLine.contains("-p") || commandLine.contains("--module-path"));
+    assertTrue(commandLine.contains("-m additional.modules/p.Main") || commandLine.contains("--module additional.modules/p.Main"),
+               "Command line should contain the module name flag (-m or --module) with the correct module name");
+    assertTrue(commandLine.contains("--add-modules java.se,java.xml.bind"),
+               "Command line should contain the added modules: --add-modules java.se,java.xml.bind");
+    assertTrue(commandLine.contains("-p") || commandLine.contains("--module-path"),
+               "Command line should contain the module path flag (-p or --module-path)");
   }
 
+  @Test
   public void testServices() throws ExecutionException {
-    Module module2 = createEmptyModule();
-    setupModule(getTestName(true) + "/dep", module2, getTestRootDisposable());
+    Module module2 = myFixture.createEmptyModule();
+    setupModule(myFixture.getTestName(true) + "/dep", module2, myFixture.getTestRootDisposable());
 
-    Module module3 = createEmptyModule();
-    setupModule(getTestName(true) + "/dep1", module3, getTestRootDisposable());
+    Module module3 = myFixture.createEmptyModule();
+    setupModule(myFixture.getTestName(true) + "/dep1", module3, myFixture.getTestRootDisposable());
 
-    ApplicationConfiguration configuration = setupConfiguration(getTestName(true), myModule);
-    ModuleRootModificationUtil.updateModel(myModule, model -> model.addModuleOrderEntry(module2));
+    ApplicationConfiguration configuration = setupConfiguration(myFixture.getTestName(true), myFixture.getModule());
+    ModuleRootModificationUtil.updateModel(myFixture.getModule(), model -> model.addModuleOrderEntry(module2));
     ModuleRootModificationUtil.updateModel(module2, model -> model.addModuleOrderEntry(module3));
 
     ExecutionEnvironment environment =
-      ExecutionEnvironmentBuilder.create(myProject, DefaultRunExecutor.getRunExecutorInstance(), configuration).build();
-    Disposer.register(getTestRootDisposable(), environment);
+      ExecutionEnvironmentBuilder.create(myFixture.getProject(), DefaultRunExecutor.getRunExecutorInstance(), configuration).build();
+    Disposer.register(myFixture.getTestRootDisposable(), environment);
     JavaParameters params4Tests =
       new ApplicationConfiguration.JavaApplicationCommandLineState<>(configuration, environment).createJavaParameters4Test();
 
     PathsList modulePath = params4Tests.getModulePath();
-    assertSize(3, modulePath.getPathList());
+    assertThat(modulePath.getPathList()).hasSize(3);
   }
 
+  @Test
   public void testExcludedModuleInfo() throws ExecutionException {
-    ApplicationConfiguration configuration = setupConfiguration(getTestName(true), myModule);
+    ApplicationConfiguration configuration = setupConfiguration(myFixture.getTestName(true), myFixture.getModule());
 
-    VirtualFile moduleInfoFile = getContentRoot(getTestName(true))
+    VirtualFile moduleInfoFile = getContentRoot(myFixture.getTestName(true))
       .findFileByRelativePath("src/module-info.java");
-    assertNotNull("The file 'src/module-info.java' should exist", moduleInfoFile);
+    assertNotNull(moduleInfoFile, "The file 'src/module-info.java' should exist");
 
-    CompilerConfiguration compilerConfiguration = CompilerConfiguration.getInstance(myProject);
-    ExcludeEntryDescription excludeEntry = new ExcludeEntryDescription(moduleInfoFile, true, false, myProject);
+    CompilerConfiguration compilerConfiguration = CompilerConfiguration.getInstance(myFixture.getProject());
+    ExcludeEntryDescription excludeEntry = new ExcludeEntryDescription(moduleInfoFile, true, false, myFixture.getProject());
     WriteAction.runAndWait(() -> compilerConfiguration.getExcludedEntriesConfiguration().addExcludeEntryDescription(excludeEntry));
 
     ExecutionEnvironment environment =
-      ExecutionEnvironmentBuilder.create(myProject, DefaultRunExecutor.getRunExecutorInstance(), configuration).build();
-    Disposer.register(getTestRootDisposable(), environment);
+      ExecutionEnvironmentBuilder.create(myFixture.getProject(), DefaultRunExecutor.getRunExecutorInstance(), configuration).build();
+    Disposer.register(myFixture.getTestRootDisposable(), environment);
     JavaParameters params4Tests =
       new ApplicationConfiguration.JavaApplicationCommandLineState<>(configuration, environment).createJavaParameters4Test();
 
-    assertNull("The module name should be empty", params4Tests.getModuleName());
+    assertNull(params4Tests.getModuleName(), "The module name should be empty");
     String commandLine = params4Tests.toCommandLine().getCommandLineString();
 
-    assertTrue("The command line should not contain the module name flag (-m or --module)",
-               !commandLine.contains("-m") && !commandLine.contains("--module"));
-    assertTrue("The command line should not contain the module path flag (-p or --module-path)",
-               !commandLine.contains("-p") && !commandLine.contains("--module-path"));
+    assertTrue(!commandLine.contains("-m") && !commandLine.contains("--module"),
+               "The command line should not contain the module name flag (-m or --module)");
+    assertTrue(!commandLine.contains("-p") && !commandLine.contains("--module-path"),
+               "The command line should not contain the module path flag (-p or --module-path)");
   }
 
+  @Test
   public void testLightModule() throws ExecutionException {
-    ApplicationConfiguration configuration = setupConfiguration(getTestName(true), myModule);
+    ApplicationConfiguration configuration = setupConfiguration(myFixture.getTestName(true), myFixture.getModule());
     configuration.setMainClassName("my.test.launcher.Launcher");
 
-    VirtualFile moduleInfoFile = getContentRoot(getTestName(true))
+    VirtualFile moduleInfoFile = getContentRoot(myFixture.getTestName(true))
       .findFileByRelativePath("src/module-info.java");
-    assertNotNull("The file 'src/module-info.java' should exist", moduleInfoFile);
+    assertNotNull(moduleInfoFile, "The file 'src/module-info.java' should exist");
 
-    CompilerConfiguration compilerConfiguration = CompilerConfiguration.getInstance(myProject);
-    ExcludeEntryDescription excludeEntry = new ExcludeEntryDescription(moduleInfoFile, true, false, myProject);
+    CompilerConfiguration compilerConfiguration = CompilerConfiguration.getInstance(myFixture.getProject());
+    ExcludeEntryDescription excludeEntry = new ExcludeEntryDescription(moduleInfoFile, true, false, myFixture.getProject());
     WriteAction.runAndWait(() -> compilerConfiguration.getExcludedEntriesConfiguration().addExcludeEntryDescription(excludeEntry));
 
     ExecutionEnvironment environment =
-      ExecutionEnvironmentBuilder.create(myProject, DefaultRunExecutor.getRunExecutorInstance(), configuration).build();
-    Disposer.register(getTestRootDisposable(), environment);
+      ExecutionEnvironmentBuilder.create(myFixture.getProject(), DefaultRunExecutor.getRunExecutorInstance(), configuration).build();
+    Disposer.register(myFixture.getTestRootDisposable(), environment);
     JavaParameters params4Tests = new ApplicationConfiguration.JavaApplicationCommandLineState<>(configuration, environment)
       .createJavaParameters4Test();
 
     String commandLine = params4Tests.toCommandLine().getCommandLineString();
 
     assertEquals("my.test.launcher", params4Tests.getModuleName());
-    assertTrue("The command line should contain the launcher from a light module", commandLine.contains("-m my.test.launcher/my.test.launcher.Launcher"));
+    assertTrue(commandLine.contains("-m my.test.launcher/my.test.launcher.Launcher"), "The command line should contain the launcher from a light module");
   }
 
+  @Test
   public void testDisabledModulePath() throws ExecutionException {
-    ApplicationConfiguration configuration = setupConfiguration("additionalModules", myModule);
+    ApplicationConfiguration configuration = setupConfiguration("additionalModules", myFixture.getModule());
     configuration.setUseModulePath(false);
     ExecutionEnvironment environment =
-      ExecutionEnvironmentBuilder.create(myProject, DefaultRunExecutor.getRunExecutorInstance(), configuration).build();
-    Disposer.register(getTestRootDisposable(), environment);
+      ExecutionEnvironmentBuilder.create(myFixture.getProject(), DefaultRunExecutor.getRunExecutorInstance(), configuration).build();
+    Disposer.register(myFixture.getTestRootDisposable(), environment);
     JavaParameters params4Tests =
       new ApplicationConfiguration.JavaApplicationCommandLineState<>(configuration, environment).createJavaParameters4Test();
 
-    assertEmpty("Module path should be empty when isUseModulePath is false",
-                params4Tests.getModulePath().getPathList());
-    assertNull("Module name should be null when isUseModulePath is false", params4Tests.getModuleName());
+    assertThat(params4Tests.getModulePath().getPathList()).as("Module path should be empty when isUseModulePath is false").isEmpty();
+    assertNull(params4Tests.getModuleName(), "Module name should be null when isUseModulePath is false");
     String commandLine = params4Tests.toCommandLine().getCommandLineString();
-    assertFalse("Command line should not contain --module-path when isUseModulePath is false",
-                commandLine.contains("-p ") || commandLine.contains("--module-path"));
+    assertFalse(commandLine.contains("-p ") || commandLine.contains("--module-path"),
+                "Command line should not contain --module-path when isUseModulePath is false");
   }
 
   private ApplicationConfiguration setupConfiguration(String sources, Module module) {
-    setupModule(sources, module, getTestRootDisposable());
+    setupModule(sources, module, myFixture.getTestRootDisposable());
 
 
-    PsiClass aClass = findClass(module, "p.Main");
+    PsiClass aClass = myFixture.findClass(module, "p.Main");
     assertNotNull(aClass);
 
-    return createConfiguration(aClass);
+    return myFixture.createConfiguration(aClass);
   }
 
   private static void setupModule(String sources, Module module, Disposable parentDisposable) {

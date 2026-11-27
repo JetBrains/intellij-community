@@ -1,33 +1,45 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.junit4;
 
 import com.intellij.execution.ExecutionException;
 import com.intellij.execution.junit.JUnitConfiguration;
-import com.intellij.java.execution.AbstractTestFrameworkCompilingIntegrationTest;
+import com.intellij.java.execution.ConfigurationTestFixture;
+import com.intellij.java.execution.TestFrameworkIntegrationUtil.ProcessOutput;
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.vfs.VfsUtilCore;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiMethod;
 import com.intellij.testFramework.PlatformTestUtil;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.jetbrains.jps.model.library.JpsMavenRepositoryLibraryDescriptor;
-import org.junit.Test;
-import org.junit.runner.RunWith;
-import org.junit.runners.Parameterized;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.Parameter;
+import org.junit.jupiter.params.ParameterizedClass;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 
-@RunWith(Parameterized.class)
-public class JUnit4CustomParameterizedIntegrationTest extends AbstractTestFrameworkCompilingIntegrationTest {
+import static com.intellij.java.execution.ConfigurationTestFixture.configurationTestFixture;
+import static com.intellij.java.execution.TestFrameworkIntegrationUtil.addMavenLibs;
+import static com.intellij.java.execution.TestFrameworkIntegrationUtil.doStartTestsProcess;
+import static com.intellij.java.execution.TestFrameworkIntegrationUtil.getRepoManager;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@TestApplication
+@ParameterizedClass(name = "{1}", quoteTextArguments = false)
+@MethodSource("data")
+public class JUnit4CustomParameterizedIntegrationTest {
 
   public static final String CLASS_NAME = "a.Test1";
   private static final String METHOD_NAME = "simple";
-  @Override
-  protected String getTestContentRoot() {
-    return VfsUtilCore.pathToUrl(PlatformTestUtil.getCommunityPath() + "/plugins/junit_rt_tests/testData/integration/params/") + mySrc;
-  }
 
-  @Parameterized.Parameters(name = "{1}")
   public static Collection<Object[]> data() {
     return Arrays.asList(createParams("com.tngtech.junit.dataprovider:junit4-dataprovider:2.6", "dataProvider", "[1: 1]"),
                          createParams("com.carrotsearch.randomizedtesting:randomizedtesting-runner:2.7.8", "randomizedtesting", "[value=1]"),
@@ -40,21 +52,31 @@ public class JUnit4CustomParameterizedIntegrationTest extends AbstractTestFramew
     return new Object[]{mavenId, src, paramString};
   }
 
-  @Parameterized.Parameter
+  @Parameter(0)
   public String myMavenId;
 
-  @Parameterized.Parameter(1)
+  @Parameter(1)
   public String mySrc;
 
-  @Parameterized.Parameter(2)
+  @Parameter(2)
   public String myParamString;
 
-  @Override
-  protected void setupModule() throws Exception {
-    super.setupModule();
-    addMavenLibs(myModule, new JpsMavenRepositoryLibraryDescriptor("com.google.guava:guava:33.5.0-jre"), getRepoManager());
-    addMavenLibs(myModule, new JpsMavenRepositoryLibraryDescriptor(myMavenId), getRepoManager());
-    addMavenLibs(myModule, new JpsMavenRepositoryLibraryDescriptor("junit:junit:4.12"), getRepoManager());
+  private final TestFixture<ConfigurationTestFixture> fixture = configurationTestFixture(
+    ConfigurationTestFixture.Options.compiling(
+        _ -> VfsUtilCore.pathToUrl(PlatformTestUtil.getCommunityPath() + "/plugins/junit_rt_tests/testData/integration/params/") + mySrc)
+      .withSetUpModule(f -> setupModule(f)));
+  private ConfigurationTestFixture myFixture;
+
+  @BeforeEach
+  void setUp() {
+    myFixture = fixture.get();
+  }
+
+  private void setupModule(ConfigurationTestFixture f) throws Exception {
+    f.setUpDefaultModule();
+    addMavenLibs(f.getModule(), new JpsMavenRepositoryLibraryDescriptor("com.google.guava:guava:33.5.0-jre"), getRepoManager());
+    addMavenLibs(f.getModule(), new JpsMavenRepositoryLibraryDescriptor(myMavenId), getRepoManager());
+    addMavenLibs(f.getModule(), new JpsMavenRepositoryLibraryDescriptor("junit:junit:4.12"), getRepoManager());
   }
 
   @Test
@@ -62,8 +84,8 @@ public class JUnit4CustomParameterizedIntegrationTest extends AbstractTestFramew
     ProcessOutput processOutput = doStartProcess(myParamString);
     String testOutput = processOutput.out.toString();
     emptyError(processOutput);
-    assertTrue(testOutput, testOutput.contains("Test1"));
-    assertFalse(testOutput, testOutput.contains("Test2"));
+    assertTrue(testOutput.contains("Test1"), testOutput);
+    assertFalse(testOutput.contains("Test2"), testOutput);
   }
 
   @Test
@@ -71,21 +93,21 @@ public class JUnit4CustomParameterizedIntegrationTest extends AbstractTestFramew
     ProcessOutput processOutput = doStartProcess(null);
     String testOutput = processOutput.out.toString();
     emptyError(processOutput);
-    assertTrue(testOutput, testOutput.contains("Test1"));
-    assertTrue(testOutput, testOutput.contains("Test2"));
+    assertTrue(testOutput.contains("Test1"), testOutput);
+    assertTrue(testOutput.contains("Test2"), testOutput);
   }
 
   private ProcessOutput doStartProcess(String paramString) throws ExecutionException {
-    PsiClass psiClass = findClass(myModule, CLASS_NAME);
+    PsiClass psiClass = myFixture.findClass(myFixture.getModule(), CLASS_NAME);
     assertNotNull(psiClass);
-    PsiMethod testMethod = psiClass.findMethodsByName(METHOD_NAME, false)[0];
-    JUnitConfiguration configuration = createConfiguration(testMethod);
+    PsiMethod testMethod = ReadAction.computeBlocking(() -> psiClass.findMethodsByName(METHOD_NAME, false)[0]);
+    JUnitConfiguration configuration = myFixture.createConfiguration(testMethod);
     configuration.setProgramParameters(paramString);
     return doStartTestsProcess(configuration);
   }
-  
+
   private static void emptyError(ProcessOutput out) {
     List<String> errors = out.err.stream().filter(s -> !s.startsWith("WARNING: ")).toList();
-    assertEmpty(errors);
+    assertEquals(List.of(), errors);
   }
 }
