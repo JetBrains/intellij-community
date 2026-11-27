@@ -17,9 +17,7 @@ import java.util.concurrent.atomic.LongAdder
  * and the inference variables added to them, which tell a larger problem from a problem built more than once.
  * For the pytest support, it counts the stub index scans for the fixture decorators.
  * For the modifier of a function, it counts the siblings visited in the search for an assignment such as `f = staticmethod(f)`.
- * For the type parameters of a generic class, it counts the queries, the walks that answer them, and the queries that
- * the state of the context rather than the type context decides, which together tell a query that repeats an answer
- * from one that needs a new walk.
+ * For generic classes, it counts type parameter queries, evaluations, and cache bypasses.
  * [Counter] is a closed set, so the counters of a plugin that builds on the Python support are here too.
  *
  * The counting is off by default. Then each hook costs one volatile read. A test turns the counting on with [enable],
