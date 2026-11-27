@@ -33,4 +33,10 @@ class Kernel32LayoutTest {
     assertEquals(88, Kernel32.STARTUPINFOW_STD_OUTPUT_OFFSET)
     assertEquals(96, Kernel32.STARTUPINFOW_STD_ERROR_OFFSET)
   }
+
+  @Test
+  fun startupInfoExLayout() {
+    assertEquals(112, Kernel32.STARTUPINFOEXW.byteSize())
+    assertEquals(104, Kernel32.STARTUPINFOEXW_ATTRIBUTE_LIST_OFFSET)
+  }
 }

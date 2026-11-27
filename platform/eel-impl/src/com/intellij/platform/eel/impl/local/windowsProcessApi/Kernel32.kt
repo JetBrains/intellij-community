@@ -15,14 +15,16 @@ import java.lang.foreign.SymbolLookup
 import java.lang.foreign.ValueLayout.ADDRESS
 import java.lang.foreign.ValueLayout.JAVA_CHAR
 import java.lang.foreign.ValueLayout.JAVA_INT
+import java.lang.foreign.ValueLayout.JAVA_LONG
 import java.lang.foreign.ValueLayout.JAVA_SHORT
 import java.lang.invoke.MethodHandle
 
 /**
  * The `kernel32.dll` downcalls of a [WindowsProcess] and its streams. Windows only: the first call loads the library.
  *
- * A `HANDLE` and every pointer travel as an address. A `BOOL` and a `DWORD` travel as an `int`. A call that can fail takes a
- * call-state segment of [CALL_STATE] first and writes its `GetLastError` code there. Read the code with [lastError].
+ * A `HANDLE` and every pointer travel as an address. A `BOOL` and a `DWORD` travel as an `int`. A `SIZE_T` and a `DWORD_PTR` travel
+ * as a `long`. A call that can fail takes a call-state segment of [CALL_STATE] first and writes its `GetLastError` code there. Read
+ * the code with [lastError].
  *
  * The layouts are for a 64-bit target: a pointer follows a 4-byte field after 4 bytes of padding. They are plain data and load on
  * every OS. The calls that more than one class needs live in [WindowsKernel32].
@@ -87,6 +89,16 @@ object Kernel32 {
   val STARTUPINFOW_STD_OUTPUT_OFFSET: Long = STARTUPINFOW.byteOffset(groupElement("hStdOutput"))
   val STARTUPINFOW_STD_ERROR_OFFSET: Long = STARTUPINFOW.byteOffset(groupElement("hStdError"))
 
+  /**
+   * `STARTUPINFOEXW { STARTUPINFOW StartupInfo; LPPROC_THREAD_ATTRIBUTE_LIST lpAttributeList; }`: 112 bytes. `StartupInfo` is the
+   * first member, so the `STARTUPINFOW` offsets address this structure too.
+   */
+  val STARTUPINFOEXW: StructLayout = MemoryLayout.structLayout(
+    STARTUPINFOW.withName("StartupInfo"),
+    ADDRESS.withName("lpAttributeList"),
+  )
+  val STARTUPINFOEXW_ATTRIBUTE_LIST_OFFSET: Long = STARTUPINFOEXW.byteOffset(groupElement("lpAttributeList"))
+
   /** `STARTF_USESTDHANDLES`: the three standard handles of the `STARTUPINFOW` are in use. */
   const val STARTF_USESTDHANDLES: Int = 0x100
 
@@ -96,6 +108,15 @@ object Kernel32 {
   const val CREATE_NEW_CONSOLE: Int = 0x10
   const val CREATE_NEW_PROCESS_GROUP: Int = 0x200
   const val CREATE_NO_WINDOW: Int = 0x08000000
+
+  /** `EXTENDED_STARTUPINFO_PRESENT`: the startup information is a `STARTUPINFOEXW`, and Windows reads its attribute list. */
+  const val EXTENDED_STARTUPINFO_PRESENT: Int = 0x00080000
+
+  /**
+   * `PROC_THREAD_ATTRIBUTE_HANDLE_LIST`: the attribute value is an array of the handles that the child inherits. The key is
+   * `ProcThreadAttributeHandleList` (2) with `PROC_THREAD_ATTRIBUTE_INPUT` (0x20000).
+   */
+  const val PROC_THREAD_ATTRIBUTE_HANDLE_LIST: Long = 0x00020002
 
   const val GENERIC_READ: Int = 0x80000000.toInt()
   const val GENERIC_WRITE: Int = 0x40000000
@@ -108,8 +129,6 @@ object Kernel32 {
   /** `DUPLICATE_SAME_ACCESS` from `winnt.h`: the copy gets the access of the source handle. */
   const val DUPLICATE_SAME_ACCESS: Int = 0x2
 
-  /** `INFINITE`: `WaitForSingleObject` waits until the object signals. */
-  const val INFINITE: Int = -1
   const val WAIT_OBJECT_0: Int = 0
   const val WAIT_ABANDONED: Int = 0x80
   const val WAIT_TIMEOUT: Int = 0x102
@@ -159,6 +178,46 @@ object Kernel32 {
       callState, application, commandLine, MemorySegment.NULL, MemorySegment.NULL, if (inheritHandles) 1 else 0, creationFlags,
       environment, currentDirectory, startupInfo, processInformation,
     ) as Int != 0
+
+  /**
+   * `BOOL InitializeProcThreadAttributeList(LPPROC_THREAD_ATTRIBUTE_LIST, DWORD attributeCount, DWORD flags, PSIZE_T size)`, with
+   * no flags.
+   *
+   * With [MemorySegment.NULL] for [attributeList], the call fails and writes the size of a list for [attributeCount] attributes
+   * into [size].
+   *
+   * @param size a `SIZE_T` that holds the size of [attributeList] in bytes
+   */
+  fun initializeProcThreadAttributeList(
+    callState: MemorySegment,
+    attributeList: MemorySegment,
+    attributeCount: Int,
+    size: MemorySegment,
+  ): Boolean =
+    Handles.INITIALIZE_PROC_THREAD_ATTRIBUTE_LIST.invokeExact(callState, attributeList, attributeCount, 0, size) as Int != 0
+
+  /**
+   * `BOOL UpdateProcThreadAttribute(LPPROC_THREAD_ATTRIBUTE_LIST, DWORD flags, DWORD_PTR attribute, PVOID value, SIZE_T size,
+   * PVOID previousValue, PSIZE_T returnSize)`, with no flags. The last two parameters are reserved.
+   *
+   * @param value the list keeps this pointer, so the memory must live until [deleteProcThreadAttributeList]
+   * @param size the size of [value] in bytes
+   */
+  fun updateProcThreadAttribute(
+    callState: MemorySegment,
+    attributeList: MemorySegment,
+    attribute: Long,
+    value: MemorySegment,
+    size: Long,
+  ): Boolean =
+    Handles.UPDATE_PROC_THREAD_ATTRIBUTE.invokeExact(
+      callState, attributeList, 0, attribute, value, size, MemorySegment.NULL, MemorySegment.NULL,
+    ) as Int != 0
+
+  /** `VOID DeleteProcThreadAttributeList(LPPROC_THREAD_ATTRIBUTE_LIST)`, for a list that [initializeProcThreadAttributeList] made. */
+  fun deleteProcThreadAttributeList(attributeList: MemorySegment) {
+    Handles.DELETE_PROC_THREAD_ATTRIBUTE_LIST.invokeExact(attributeList)
+  }
 
   /** `BOOL CreatePipe(PHANDLE readPipe, PHANDLE writePipe, LPSECURITY_ATTRIBUTES, DWORD size)`, with the default buffer size. */
   fun createPipe(callState: MemorySegment, readPipe: MemorySegment, writePipe: MemorySegment, pipeAttributes: MemorySegment): Boolean =
@@ -263,6 +322,21 @@ object Kernel32 {
       FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, ADDRESS, ADDRESS, JAVA_INT, JAVA_INT, ADDRESS, ADDRESS, ADDRESS, ADDRESS),
       CAPTURE_LAST_ERROR,
     )
+
+    val INITIALIZE_PROC_THREAD_ATTRIBUTE_LIST: MethodHandle = LINKER.downcallHandle(
+      KERNEL32.findOrThrow("InitializeProcThreadAttributeList"),
+      FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT, JAVA_INT, ADDRESS),
+      CAPTURE_LAST_ERROR,
+    )
+
+    val UPDATE_PROC_THREAD_ATTRIBUTE: MethodHandle = LINKER.downcallHandle(
+      KERNEL32.findOrThrow("UpdateProcThreadAttribute"),
+      FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT, JAVA_LONG, ADDRESS, JAVA_LONG, ADDRESS, ADDRESS),
+      CAPTURE_LAST_ERROR,
+    )
+
+    val DELETE_PROC_THREAD_ATTRIBUTE_LIST: MethodHandle = LINKER.downcallHandle(
+      KERNEL32.findOrThrow("DeleteProcThreadAttributeList"), FunctionDescriptor.ofVoid(ADDRESS))
 
     val CREATE_PIPE: MethodHandle = LINKER.downcallHandle(
       KERNEL32.findOrThrow("CreatePipe"), FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, ADDRESS, JAVA_INT), CAPTURE_LAST_ERROR)

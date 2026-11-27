@@ -12,6 +12,7 @@ import java.lang.foreign.Arena
 import java.lang.foreign.MemorySegment
 import java.lang.foreign.ValueLayout.ADDRESS
 import java.lang.foreign.ValueLayout.JAVA_INT
+import java.lang.foreign.ValueLayout.JAVA_LONG
 import java.lang.ref.Cleaner
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.TimeUnit
@@ -22,6 +23,8 @@ import java.util.concurrent.TimeUnit
  *
  * The JVM builds the command line itself, so `ProcessBuilder` cannot pass one raw string to Windows. This class can, and it also
  * reaches two flags the JVM hides: `CREATE_SUSPENDED` and `CREATE_NEW_CONSOLE`.
+ *
+ * The child inherits the handles of its three standard streams, and no other handle of this process.
  *
  * The design follows the .NET implementation of `System.Diagnostics.Process` on Windows. Every Win32 call goes through [Kernel32].
  *
@@ -65,10 +68,6 @@ internal class WindowsProcess(
     data class Exited(val code: Int) : State
   }
 
-  /**
-   * A dead process stays dead, so remember the exit when the OS reports it. Then [closeHandles] can run at once, and [exitValue]
-   * keeps answering afterwards. Only [recordExit] sets this field.
-   */
   @Volatile
   private var state: State = State.Running
 
@@ -102,69 +101,72 @@ internal class WindowsProcess(
     val useStdHandles = !newConsole
     Arena.ofConfined().use { arena ->
       val callState = arena.allocate(Kernel32.CALL_STATE)
-      val startupInfo = arena.allocate(Kernel32.STARTUPINFOW)
-      startupInfo.set(JAVA_INT, Kernel32.STARTUPINFOW_CB_OFFSET, Kernel32.STARTUPINFOW.byteSize().toInt())
+      // A STARTUPINFOEXW begins with a STARTUPINFOW, so one segment serves a start with an attribute list and a start without one.
+      val startupInfo = arena.allocate(Kernel32.STARTUPINFOEXW)
       val processInfo = arena.allocate(Kernel32.PROCESS_INFORMATION)
+      @Suppress("CanBeVal") var attributeList = MemorySegment.NULL
       try {
-        fun createProcess(): Boolean {
-          if (useStdHandles) {
-            val stdInHandle = when (val stdIn = redirection.stdIn) {
-              EelExecApi.Redirect.Pipe -> createPipe(arena,
-                                                     callState,
-                                                     childHandles,
-                                                     parentReads = false,
-                                                     name = "stdin") { parentEnds.stdIn = it }
-              EelExecApi.Redirect.Null -> openForReading(arena, callState, NUL_DEVICE, childHandles)
-              is EelExecApi.Redirect.File -> openForReading(arena, callState, stdIn.path.toString(), childHandles)
-            }
-            val stdOutHandle = when (val stdOut = redirection.stdOut) {
-              EelExecApi.Redirect.Pipe -> createPipe(arena,
-                                                     callState,
-                                                     childHandles,
-                                                     parentReads = true,
-                                                     name = "stdout") { parentEnds.stdOut = it }
-              EelExecApi.Redirect.Null -> openForWriting(arena, callState, NUL_DEVICE, childHandles)
-              is EelExecApi.Redirect.File -> openForWriting(arena, callState, stdOut.path.toString(), childHandles)
-            }
-            val stdErrHandle = when (val stdErr = redirection.stdErr) {
-              EelExecApi.RedirectStdErrTo.Pipe -> createPipe(arena,
-                                                             callState,
-                                                             childHandles,
-                                                             parentReads = true,
-                                                             name = "stderr") { parentEnds.stdErr = it }
-              EelExecApi.RedirectStdErrTo.Null -> openForWriting(arena, callState, NUL_DEVICE, childHandles)
-              EelExecApi.RedirectStdErrTo.Stdout -> stdOutHandle
-              is EelExecApi.RedirectStdErrTo.File -> openForWriting(arena, callState, stdErr.path.toString(), childHandles)
-            }
-            startupInfo.set(ADDRESS, Kernel32.STARTUPINFOW_STD_INPUT_OFFSET, stdInHandle)
-            startupInfo.set(ADDRESS, Kernel32.STARTUPINFOW_STD_OUTPUT_OFFSET, stdOutHandle)
-            startupInfo.set(ADDRESS, Kernel32.STARTUPINFOW_STD_ERROR_OFFSET, stdErrHandle)
-            startupInfo.set(JAVA_INT, Kernel32.STARTUPINFOW_FLAGS_OFFSET, Kernel32.STARTF_USESTDHANDLES)
+        if (useStdHandles) {
+          val stdInHandle = when (val stdIn = redirection.stdIn) {
+            EelExecApi.Redirect.Pipe -> createPipe(arena,
+                                                   callState,
+                                                   childHandles,
+                                                   parentReads = false,
+                                                   name = "stdin") { parentEnds.stdIn = it }
+            EelExecApi.Redirect.Null -> openForReading(arena, callState, NUL_DEVICE, childHandles)
+            is EelExecApi.Redirect.File -> openForReading(arena, callState, stdIn.path.toString(), childHandles)
           }
+          val stdOutHandle = when (val stdOut = redirection.stdOut) {
+            EelExecApi.Redirect.Pipe -> createPipe(arena,
+                                                   callState,
+                                                   childHandles,
+                                                   parentReads = true,
+                                                   name = "stdout") { parentEnds.stdOut = it }
+            EelExecApi.Redirect.Null -> openForWriting(arena, callState, NUL_DEVICE, childHandles)
+            is EelExecApi.Redirect.File -> openForWriting(arena, callState, stdOut.path.toString(), childHandles)
+          }
+          val stdErrHandle = when (val stdErr = redirection.stdErr) {
+            EelExecApi.RedirectStdErrTo.Pipe -> createPipe(arena,
+                                                           callState,
+                                                           childHandles,
+                                                           parentReads = true,
+                                                           name = "stderr") { parentEnds.stdErr = it }
+            EelExecApi.RedirectStdErrTo.Null -> openForWriting(arena, callState, NUL_DEVICE, childHandles)
+            EelExecApi.RedirectStdErrTo.Stdout -> stdOutHandle
+            is EelExecApi.RedirectStdErrTo.File -> openForWriting(arena, callState, stdErr.path.toString(), childHandles)
+          }
+          startupInfo.set(ADDRESS, Kernel32.STARTUPINFOW_STD_INPUT_OFFSET, stdInHandle)
+          startupInfo.set(ADDRESS, Kernel32.STARTUPINFOW_STD_OUTPUT_OFFSET, stdOutHandle)
+          startupInfo.set(ADDRESS, Kernel32.STARTUPINFOW_STD_ERROR_OFFSET, stdErrHandle)
+          startupInfo.set(JAVA_INT, Kernel32.STARTUPINFOW_FLAGS_OFFSET, Kernel32.STARTF_USESTDHANDLES)
 
-          val creationFlags = Kernel32.CREATE_UNICODE_ENVIRONMENT or
-            (if (startSuspended) Kernel32.CREATE_SUSPENDED else 0) or
-            (if (newConsole) Kernel32.CREATE_NEW_CONSOLE or Kernel32.CREATE_NEW_PROCESS_GROUP else Kernel32.CREATE_NO_WINDOW)
-
-          val created = Kernel32.createProcess(
-            callState = callState,
-            application = arena.allocateFrom(exePath, StandardCharsets.UTF_16LE),
-            // CreateProcessW may write into lpCommandLine, so give it a buffer of its own.
-            commandLine = arena.allocateFrom(commandLine.trimEnd(Char.MIN_VALUE), StandardCharsets.UTF_16LE),
-            inheritHandles = useStdHandles,
-            creationFlags = creationFlags,
-            environment = environmentBlock(arena),
-            currentDirectory = directory?.let { arena.allocateFrom(it, StandardCharsets.UTF_16LE) } ?: MemorySegment.NULL,
-            startupInfo = startupInfo,
-            processInformation = processInfo,
-          )
-          return created
+          // `bInheritHandles` alone gives the child every inheritable handle of this process. That includes the handles that another
+          // thread makes for another child at the same moment. The handle list limits the child to its own handles.
+          attributeList = newAttributeList(arena, callState)
+          inheritOnly(arena, callState, attributeList, childHandles)
+          startupInfo.set(ADDRESS, Kernel32.STARTUPINFOEXW_ATTRIBUTE_LIST_OFFSET, attributeList)
         }
+        // Windows reads `cb` bytes of the structure, and it reads the attribute list only with EXTENDED_STARTUPINFO_PRESENT.
+        val startupInfoLayout = if (useStdHandles) Kernel32.STARTUPINFOEXW else Kernel32.STARTUPINFOW
+        startupInfo.set(JAVA_INT, Kernel32.STARTUPINFOW_CB_OFFSET, startupInfoLayout.byteSize().toInt())
 
-        // To avoid handle leaks, we need to synchronize on processCreationGlobalLock when using std handles.
-        // See: https://web.archive.org/web/20130610174104/http://support.microsoft.com/kb/315939
-        val created = if(useStdHandles) synchronized(processCreationGlobalLock) { createProcess() } else createProcess()
+        val creationFlags = Kernel32.CREATE_UNICODE_ENVIRONMENT or
+          (if (useStdHandles) Kernel32.EXTENDED_STARTUPINFO_PRESENT else 0) or
+          (if (startSuspended) Kernel32.CREATE_SUSPENDED else 0) or
+          (if (newConsole) Kernel32.CREATE_NEW_CONSOLE or Kernel32.CREATE_NEW_PROCESS_GROUP else Kernel32.CREATE_NO_WINDOW)
 
+        val created = Kernel32.createProcess(
+          callState = callState,
+          application = arena.allocateFrom(exePath, StandardCharsets.UTF_16LE),
+          // CreateProcessW may write into lpCommandLine, so give it a buffer of its own.
+          commandLine = arena.allocateFrom(commandLine.trimEnd(Char.MIN_VALUE), StandardCharsets.UTF_16LE),
+          inheritHandles = useStdHandles,
+          creationFlags = creationFlags,
+          environment = environmentBlock(arena),
+          currentDirectory = directory?.let { arena.allocateFrom(it, StandardCharsets.UTF_16LE) } ?: MemorySegment.NULL,
+          startupInfo = startupInfo,
+          processInformation = processInfo,
+        )
         if (!created) {
           val lastError = Kernel32.lastError(callState)
           throw WindowsProcessCreationException(Kernel32.formatWin32Error("CreateProcessW", lastError), lastError)
@@ -181,6 +183,9 @@ internal class WindowsProcess(
         }
       }
       finally {
+        if (attributeList.address() != 0L) {
+          Kernel32.deleteProcThreadAttributeList(attributeList)
+        }
         for (handle in childHandles) {
           closeHandle(callState, handle)
         }
@@ -221,17 +226,6 @@ internal class WindowsProcess(
     isSuspended = false
   }
 
-  /**
-   * Closes the process and the thread handle. It does not stop the process. Idempotent, and the [Cleaner] calls it anyway once this
-   * object becomes unreachable.
-   *
-   * Call it only after [waitFor], [isAlive] or [exitValue] saw the process exit. This object then remembers the exit code. Before
-   * that, every later call that needs the process handle fails.
-   */
-  fun closeHandles() {
-    cleanable.clean()
-  }
-
   override fun getOutputStream(): OutputStream = processOutputStream
 
   override fun getInputStream(): InputStream = processInputStream
@@ -242,41 +236,25 @@ internal class WindowsProcess(
 
   override fun supportsNormalTermination(): Boolean = false
 
+  @Throws(InterruptedException::class)
   override fun waitFor(): Int {
     when (val known = state) {
       is State.Exited -> return known.code
       State.Running -> Unit
     }
-    Arena.ofConfined().use { arena ->
-      val callState = arena.allocate(Kernel32.CALL_STATE)
-      when (val result = Kernel32.waitForSingleObject(callState, processHandle, Kernel32.INFINITE)) {
-        Kernel32.WAIT_OBJECT_0 -> Unit
-        Kernel32.WAIT_FAILED -> throwWaitFailed(callState)
-        else -> throw WindowsProcessException("WaitForSingleObject answered $result", 0)
-      }
-    }
+    waitForExit(timeoutNanos = null)
     return recordExit().code
   }
 
+  @Throws(InterruptedException::class)
   override fun waitFor(timeout: Long, unit: TimeUnit): Boolean {
     when (state) {
       is State.Exited -> return true
       State.Running -> Unit
     }
-    // INFINITE is 0xFFFFFFFF, so keep the timeout below it to never wait forever by accident.
-    val millis = unit.toMillis(timeout).coerceIn(0L, 0xFFFF_FFFEL)
-    Arena.ofConfined().use { arena ->
-      val callState = arena.allocate(Kernel32.CALL_STATE)
-      return when (val result = Kernel32.waitForSingleObject(callState, processHandle, millis.toInt())) {
-        Kernel32.WAIT_OBJECT_0 -> {
-          recordExit()
-          true
-        }
-        Kernel32.WAIT_TIMEOUT -> false
-        Kernel32.WAIT_FAILED -> throwWaitFailed(callState)
-        else -> throw WindowsProcessException("WaitForSingleObject answered $result", 0)
-      }
-    }
+    if (!waitForExit(unit.toNanos(timeout))) return false
+    recordExit()
+    return true
   }
 
   override fun isAlive(): Boolean =
@@ -335,6 +313,37 @@ internal class WindowsProcess(
     }
   }
 
+  /**
+   * Waits until the process exits or [timeoutNanos] pass. `null` sets no limit.
+   *
+   * `WaitForSingleObject` does not see an interrupt of the Java thread. So the wait runs in slices of [WAIT_SLICE_MILLIS], and it
+   * reads the interrupt flag before each slice. An exit ends a slice at once.
+   *
+   * @return `true` when the process exited, `false` when the time passed first
+   * @throws InterruptedException when another thread interrupts this thread. The interrupt flag is then clear.
+   */
+  @Throws(InterruptedException::class)
+  private fun waitForExit(timeoutNanos: Long?): Boolean {
+    val limitNanos = timeoutNanos?.coerceAtLeast(0L)
+    val sliceNanos = TimeUnit.MILLISECONDS.toNanos(WAIT_SLICE_MILLIS)
+    val start = System.nanoTime()
+    Arena.ofConfined().use { arena ->
+      val callState = arena.allocate(Kernel32.CALL_STATE)
+      while (true) {
+        if (Thread.interrupted()) throw InterruptedException()
+        val remainingNanos = if (limitNanos == null) sliceNanos else limitNanos - (System.nanoTime() - start)
+        // Round up to a millisecond, so the wait never ends before its time.
+        val sliceMillis = TimeUnit.NANOSECONDS.toMillis(remainingNanos.coerceIn(0L, sliceNanos) + TimeUnit.MILLISECONDS.toNanos(1) - 1)
+        when (val result = Kernel32.waitForSingleObject(callState, processHandle, sliceMillis.toInt())) {
+          Kernel32.WAIT_OBJECT_0 -> return true
+          Kernel32.WAIT_TIMEOUT -> if (limitNanos != null && System.nanoTime() - start >= limitNanos) return false
+          Kernel32.WAIT_FAILED -> throwWaitFailed(callState)
+          else -> throw WindowsProcessException("WaitForSingleObject answered $result", 0)
+        }
+      }
+    }
+  }
+
   private fun throwWaitFailed(callState: MemorySegment): Nothing {
     val lastError = Kernel32.lastError(callState)
     throw WindowsProcessException(Kernel32.formatWin32Error("WaitForSingleObject", lastError), lastError)
@@ -350,6 +359,43 @@ internal class WindowsProcess(
     // `allocateFrom` appends the final null character itself.
     val text = sorted.entries.joinToString("") { (key, value) -> "$key=$value${Char.MIN_VALUE}" }
     return arena.allocateFrom(text, StandardCharsets.UTF_16LE)
+  }
+
+  /**
+   * Makes an empty `PROC_THREAD_ATTRIBUTE_LIST` with room for one attribute. The memory of the list lives in [arena]. The caller
+   * deletes the list with `DeleteProcThreadAttributeList`.
+   */
+  private fun newAttributeList(arena: Arena, callState: MemorySegment): MemorySegment {
+    // Windows does not publish the size of the list. A call without a list fails by design, and it reports the size.
+    val size = arena.allocate(JAVA_LONG)
+    Kernel32.initializeProcThreadAttributeList(callState, MemorySegment.NULL, 1, size)
+    val attributeList = arena.allocate(size.get(JAVA_LONG, 0), ADDRESS.byteAlignment())
+    if (!Kernel32.initializeProcThreadAttributeList(callState, attributeList, 1, size)) {
+      val lastError = Kernel32.lastError(callState)
+      throw WindowsProcessCreationException(Kernel32.formatWin32Error("InitializeProcThreadAttributeList", lastError), lastError)
+    }
+    return attributeList
+  }
+
+  /**
+   * Makes [handles] the only handles that the child inherits. Each of them must be inheritable.
+   *
+   * [attributeList] keeps a pointer to the array of the handles, so the array lives in [arena], as long as the list.
+   */
+  private fun inheritOnly(arena: Arena, callState: MemorySegment, attributeList: MemorySegment, handles: List<MemorySegment>) {
+    val handleArray = arena.allocate(ADDRESS, handles.size.toLong())
+    handles.forEachIndexed { index, handle -> handleArray.setAtIndex(ADDRESS, index.toLong(), handle) }
+    val updated = Kernel32.updateProcThreadAttribute(
+      callState = callState,
+      attributeList = attributeList,
+      attribute = Kernel32.PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
+      value = handleArray,
+      size = handleArray.byteSize(),
+    )
+    if (!updated) {
+      val lastError = Kernel32.lastError(callState)
+      throw WindowsProcessCreationException(Kernel32.formatWin32Error("UpdateProcThreadAttribute", lastError), lastError)
+    }
   }
 
   /**
@@ -476,6 +522,10 @@ internal class WindowsProcess(
 
     private const val NUL_DEVICE = "NUL"
 
+    // An exit ends a wait at once, so this value bounds only the delay of an interrupt. We chose 100 ms at random. No benchmark
+    // backs this value, so you can change it freely.
+    private const val WAIT_SLICE_MILLIS = 100L
+
     /** Answers whether the process behind [processHandle] still runs. */
     private fun isProcessAlive(processHandle: MemorySegment): Boolean {
       Arena.ofConfined().use { arena ->
@@ -517,5 +567,3 @@ class WindowsProcessCreationException(message: String, val errorCode: Int, cause
 /** An operation on a running [WindowsProcess] failed. [errorCode] is the Win32 code, or 0 when there is none. */
 @ApiStatus.Internal
 class WindowsProcessException(message: String, val errorCode: Int, cause: Throwable? = null) : IOException(message, cause)
-
-private val processCreationGlobalLock = Any()
