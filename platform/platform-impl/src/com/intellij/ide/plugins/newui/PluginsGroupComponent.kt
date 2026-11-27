@@ -2,17 +2,25 @@
 package com.intellij.ide.plugins.newui
 
 import com.intellij.accessibility.AccessibilityUtils
+import com.intellij.ide.CopyProvider
+import com.intellij.ide.DataManager
 import com.intellij.ide.plugins.ListPluginModel
 import com.intellij.ide.plugins.PluginManagerConfigurable
+import com.intellij.openapi.actionSystem.ActionUpdateThread
+import com.intellij.openapi.actionSystem.DataContext
+import com.intellij.openapi.actionSystem.PlatformDataKeys
+import com.intellij.openapi.ide.CopyPasteManager
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.ui.JBColor
 import com.intellij.ui.components.JBPanelWithEmptyText
+import com.intellij.ui.components.JBScrollPane
 import com.intellij.ui.components.panels.NonOpaquePanel
 import com.intellij.ui.components.panels.OpaquePanel
 import com.intellij.ui.scale.JBUIScale
 import com.intellij.util.concurrency.annotations.RequiresEdt
 import com.intellij.util.containers.ContainerUtil
 import com.intellij.util.ui.JBUI
+import com.intellij.util.ui.TextTransferable
 import com.intellij.util.ui.UIUtil
 import com.intellij.util.ui.table.ComponentsListFocusTraversalPolicy
 import org.jetbrains.annotations.ApiStatus
@@ -31,6 +39,7 @@ import javax.accessibility.AccessibleRole
 import javax.swing.JLabel
 import javax.swing.JPanel
 import javax.swing.JScrollBar
+import javax.swing.ScrollPaneConstants
 import javax.swing.SwingUtilities
 
 @ApiStatus.Internal
@@ -90,6 +99,34 @@ abstract class PluginsGroupComponent @RequiresEdt constructor(eventHandler: Even
 
   val selection: List<ListPluginComponent>
     get() = myEventHandler.getSelection()
+
+  fun registerCopyProvider() {
+    val copyProvider = object : CopyProvider {
+      override fun performCopy(dataContext: DataContext) {
+        val text = selection.joinToString("\n") { component ->
+          val model = component.getPluginModel()
+          "${model.name} (${model.version})"
+        }
+        CopyPasteManager.getInstance().setContents(TextTransferable(text as String?))
+      }
+
+      override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.EDT
+
+      override fun isCopyEnabled(dataContext: DataContext): Boolean = selection.isNotEmpty()
+
+      override fun isCopyVisible(dataContext: DataContext): Boolean = true
+    }
+    DataManager.registerDataProvider(this) { dataId ->
+      if (PlatformDataKeys.COPY_PROVIDER.`is`(dataId)) copyProvider else null
+    }
+  }
+
+  fun createScrollPane(): JBScrollPane {
+    val pane = JBScrollPane(this, ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED, ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER)
+    pane.border = JBUI.Borders.empty()
+    initialSelection()
+    return pane
+  }
 
   fun setSelection(component: ListPluginComponent) {
     myEventHandler.setSelection(component)

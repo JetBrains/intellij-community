@@ -5,7 +5,6 @@ import com.intellij.CommonBundle
 import com.intellij.ide.IdeBundle
 import com.intellij.ide.plugins.ListPluginModel
 import com.intellij.ide.plugins.PluginManagerConfigurable
-import com.intellij.ide.plugins.PluginManagerConfigurablePanel.Companion.createScrollPane
 import com.intellij.ide.plugins.PluginManagerCore
 import com.intellij.ide.plugins.newui.ListPluginComponent
 import com.intellij.ide.plugins.newui.PluginUiModel
@@ -278,7 +277,7 @@ private class IncompatiblePluginsDialog(
 
   override fun createLeftPanel(): JComponent {
     val result = JPanel(BorderLayout())
-    result.add(createScrollPane(myPluginsPanel, true))
+    result.add(myPluginsPanel.createScrollPane())
 
     banner = InlineBanner(EditorNotificationPanel.Status.Warning)
     banner.showCloseButton(false)

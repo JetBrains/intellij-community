@@ -7,7 +7,6 @@ import com.intellij.ide.plugins.ListPluginModel;
 import com.intellij.ide.plugins.PluginDependencyImpl;
 import com.intellij.ide.plugins.PluginManagementPolicy;
 import com.intellij.ide.plugins.PluginManagerConfigurable;
-import com.intellij.ide.plugins.PluginManagerConfigurablePanel;
 import com.intellij.ide.plugins.PluginManagerMain;
 import com.intellij.ide.plugins.PluginNode;
 import com.intellij.ide.plugins.PluginsGroupType;
@@ -145,7 +144,7 @@ public class PluginUpdateDialog extends DialogWrapper {
         return createListPluginComponent(model, group, listPluginModel, installedPlugins.get(model.getPluginId()));
       }
     };
-    PluginManagerConfigurablePanel.registerCopyProvider(myPluginsPanel);
+    myPluginsPanel.registerCopyProvider();
     myPluginsPanel.setSelectionListener(_ -> myDetailsPage.showPlugins(myPluginsPanel.getSelection()));
 
     for (PluginUiModel descriptor : updates) {
@@ -442,7 +441,7 @@ public class PluginUpdateDialog extends DialogWrapper {
 
   protected @NotNull JComponent createLeftPanel() {
     JPanel leftPanel = new JPanel(new BorderLayout());
-    leftPanel.add(PluginManagerConfigurablePanel.createScrollPane(myPluginsPanel, true));
+    leftPanel.add(myPluginsPanel.createScrollPane());
 
     var banner = PluginAutoUpdateMonolithEnabler.INSTANCE.createBannerIfNeeded();
     if (banner != null) {
