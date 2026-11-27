@@ -9,19 +9,23 @@ import com.intellij.openapi.application.WriteAction
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.fileEditor.FileDocumentManager
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.TextRange
 import com.intellij.psi.JavaPsiFacade
 import com.intellij.psi.PsiClass
 import com.intellij.psi.PsiElement
+import com.intellij.psi.PsiField
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiJavaCodeReferenceElement
 import com.intellij.psi.PsiJavaFile
 import com.intellij.psi.PsiLabeledStatement
 import com.intellij.psi.PsiLocalVariable
+import com.intellij.psi.PsiMethod
 import com.intellij.psi.PsiPackage
 import com.intellij.psi.PsiParameter
 import com.intellij.psi.SmartPointerManager
 import com.intellij.psi.SmartPsiFileRange
+import com.intellij.psi.impl.PsiDocumentManagerEx
 import com.intellij.psi.impl.source.PsiJavaCodeReferenceElementImpl
 import com.intellij.psi.impl.source.PsiJavaCodeReferenceElementImpl.ChangedClassForm
 import com.intellij.psi.impl.source.resolve.ChangedClassView
@@ -54,7 +58,19 @@ import com.intellij.refactoring.rename.naming.ConstructorParameterOnFieldRenameR
 import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.ModPlanRenameTestSupport
 import com.intellij.testFramework.PlatformTestUtil
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
+import com.intellij.testFramework.fixtures.lightJavaCodeInsightFixture
+import com.intellij.testFramework.fixtures.lightJavaProjectFixture
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.runInEdtAndGet
+import com.intellij.testFramework.runInEdtAndWait
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertInstanceOf
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 import java.util.concurrent.Callable
 
 /**
@@ -63,11 +79,19 @@ import java.util.concurrent.Callable
  * The usages in other files matter most here: an edit writes a copy of one file, and a reference in that copy resolves into the other files
  * as they were before the rename.
  */
-class ModPlanJavaRenameTest : LightJavaCodeInsightFixtureTestCase() {
+@TestApplication
+class ModPlanJavaRenameTest {
+  private val myFixture by lightJavaCodeInsightFixture(projectFixture)
 
+  private val project: Project
+    get() = myFixture.project
+
+  @Test
   fun testLocalScopeFindsTheUsagesOfTheLegacyRename() {
     myFixture.configureByText("Main.java", SCOPE_TEXT)
-    val statement = PsiTreeUtil.findChildrenOfType(myFixture.file, com.intellij.psi.PsiExpressionStatement::class.java).first()
+    val statement = runReadActionBlocking {
+      PsiTreeUtil.findChildrenOfType(myFixture.file, com.intellij.psi.PsiExpressionStatement::class.java).first()
+    }
 
     val legacy = renamedByLegacy { LocalSearchScope(statement) }
     val modPlan = renamedByModPlan { LocalSearchScope(statement) }
@@ -76,10 +100,11 @@ class ModPlanJavaRenameTest : LightJavaCodeInsightFixtureTestCase() {
     assertEquals(2, "renamed(".toRegex(RegexOption.LITERAL).findAll(modPlan).count())
   }
 
+  @Test
   fun testEditorSelectionScopeFindsTheUsagesOfTheLegacyRename() {
     myFixture.configureByText("Main.java", SCOPE_TEXT)
-    val selectionStart = myFixture.file.text.indexOf("m();")
-    myFixture.editor.selectionModel.setSelection(selectionStart, selectionStart + "m();".length)
+    val selectionStart = textOf(myFixture.file).indexOf("m();")
+    runInEdtAndWait { myFixture.editor.selectionModel.setSelection(selectionStart, selectionStart + "m();".length) }
 
     val legacy = renamedByLegacy { EditorSelectionLocalSearchScope(myFixture.editor, project, "Selection") }
     val modPlan = renamedByModPlan { EditorSelectionLocalSearchScope(myFixture.editor, project, "Selection") }
@@ -89,26 +114,27 @@ class ModPlanJavaRenameTest : LightJavaCodeInsightFixtureTestCase() {
   }
 
   private fun renamedByLegacy(scope: () -> SearchScope): String {
-    val original = myFixture.file.text
-    val method = runReadActionBlocking { findClass("Main").findMethodsByName("m", false).single() }
-    RenameProcessor(project, method, "renamed", scope(), false, false).run()
-    val renamed = myFixture.file.text
+    val original = textOf(myFixture.file)
+    val method = methodsOf("Main", "m").single()
+    runInEdtAndWait { RenameProcessor(project, method, "renamed", scope(), false, false).run() }
+    val renamed = textOf(myFixture.file)
     WriteCommandAction.runWriteCommandAction(project) { myFixture.editor.document.setText(original) }
-    com.intellij.psi.PsiDocumentManager.getInstance(project).commitAllDocuments()
+    runInEdtAndWait { com.intellij.psi.PsiDocumentManager.getInstance(project).commitAllDocuments() }
     return renamed
   }
 
   private fun renamedByModPlan(scope: () -> SearchScope): String {
-    val method = runReadActionBlocking { findClass("Main").findMethodsByName("m", false).single() }
+    val method = methodsOf("Main", "m").single()
     val request = runReadActionBlocking {
       val values = ModPlanOptionValues.EMPTY.with(ModPlanRenameOptions.NEW_NAME, "renamed").with(ModPlanRenameOptions.SUBSTITUTE_TARGET, true)
       ModPlanRequest(project, listOf(com.intellij.model.SymbolPointer.of(method)), values, ModPlanRequest.searchScopeSupplier(scope()))
     }
     val ready = inBackground { ModPlanRenameRefactoring.getInstance().plan(request) } as ModPlan.AcceptedPlan
-    assertInstanceOf(ModPlanExecutor.execute(ready.execution, true), ModPlanExecutionResult.Applied::class.java)
-    return myFixture.file.text
+    assertInstanceOf(ModPlanExecutionResult.Applied::class.java, execute(ready))
+    return textOf(myFixture.file)
   }
 
+  @Test
   fun testMethodWithUsagesInTwoFilesAndOverride() {
     myFixture.addFileToProject("Worker.java", """
       public class Worker {
@@ -132,13 +158,13 @@ class ModPlanJavaRenameTest : LightJavaCodeInsightFixtureTestCase() {
 
     rename(runMethod("Worker"), "execute")
 
-    assertSize(1, findClass("Worker").findMethodsByName("execute", false))
+    assertThat(methodsOf("Worker", "execute")).hasSize(1)
     assertEquals("""
       public class Sub extends Worker {
         @Override
         public void execute() {}
       }
-      """.trimIndent(), sub.text)
+      """.trimIndent(), textOf(sub))
     assertEquals("""
       public class Main {
         void f(Worker w, Sub s) {
@@ -146,19 +172,21 @@ class ModPlanJavaRenameTest : LightJavaCodeInsightFixtureTestCase() {
           s.execute();
         }
       }
-      """.trimIndent(), main.text)
+      """.trimIndent(), textOf(main))
   }
 
+  @Test
   fun testOverrideRenamesItsBaseMethodByDefault() {
     myFixture.addFileToProject("Worker.java", "public class Worker { public void run() {} }")
     myFixture.addFileToProject("Sub.java", "public class Sub extends Worker { @Override public void run() {} }")
 
     rename(runMethod("Sub"), "execute")
 
-    assertSize(1, findClass("Worker").findMethodsByName("execute", false))
-    assertSize(1, findClass("Sub").findMethodsByName("execute", false))
+    assertThat(methodsOf("Worker", "execute")).hasSize(1)
+    assertThat(methodsOf("Sub", "execute")).hasSize(1)
   }
 
+  @Test
   fun testOverrideIsRenamedAloneWhenTheBaseMethodIsNot() {
     myFixture.addFileToProject("Worker.java", "public class Worker { public void run() {} }")
     myFixture.addFileToProject("Sub.java", "public class Sub extends Worker { @Override public void run() {} }")
@@ -168,10 +196,11 @@ class ModPlanJavaRenameTest : LightJavaCodeInsightFixtureTestCase() {
     rename(runMethod("Sub"), "execute", ModPlanOptionValues.EMPTY.with(ModPlanJavaRenameOptions.RENAME_BASE_METHOD, false))
 
     assertEquals(listOf<ModPlanOption<*>>(ModPlanJavaRenameOptions.RENAME_BASE_METHOD), (question as ModPlanQuestion.Custom).options())
-    assertSize(1, findClass("Worker").findMethodsByName("run", false))
-    assertSize(1, findClass("Sub").findMethodsByName("execute", false))
+    assertThat(methodsOf("Worker", "run")).hasSize(1)
+    assertThat(methodsOf("Sub", "execute")).hasSize(1)
   }
 
+  @Test
   fun testSiblingThatASubclassInheritsForAnInterfaceAsksAboutTheBaseMethod() {
     myFixture.addFileToProject("Runner.java", "public interface Runner { void run(); }")
     myFixture.addFileToProject("Worker.java", "public class Worker { public void run() {} }")
@@ -182,10 +211,11 @@ class ModPlanJavaRenameTest : LightJavaCodeInsightFixtureTestCase() {
     rename(runMethod("Worker"), "execute", ModPlanOptionValues.EMPTY.with(ModPlanJavaRenameOptions.RENAME_BASE_METHOD, false))
 
     assertEquals(listOf<ModPlanOption<*>>(ModPlanJavaRenameOptions.RENAME_BASE_METHOD), (questions.first() as ModPlanQuestion.Custom).options())
-    assertSize(1, findClass("Runner").findMethodsByName("run", false))
-    assertSize(1, findClass("Worker").findMethodsByName("execute", false))
+    assertThat(methodsOf("Runner", "run")).hasSize(1)
+    assertThat(methodsOf("Worker", "execute")).hasSize(1)
   }
 
+  @Test
   fun testClassUsedInAnotherFileIsRenamedWithItsFile() {
     myFixture.addFileToProject("p/Old.java", """
       package p;
@@ -207,14 +237,14 @@ class ModPlanJavaRenameTest : LightJavaCodeInsightFixtureTestCase() {
     rename(findClass("p.Old"), "New")
 
     val renamed = findClass("p.New")
-    assertEquals("New.java", renamed.containingFile.name)
+    assertEquals("New.java", runReadActionBlocking { renamed.containingFile.name })
     assertEquals("""
       package p;
 
       public class New {
         public New() {}
       }
-      """.trimIndent(), renamed.containingFile.text)
+      """.trimIndent(), runReadActionBlocking { renamed.containingFile.text })
     assertEquals("""
       package q;
 
@@ -223,10 +253,11 @@ class ModPlanJavaRenameTest : LightJavaCodeInsightFixtureTestCase() {
       public class User {
         New o = new New();
       }
-      """.trimIndent(), user.text)
+      """.trimIndent(), textOf(user))
   }
 
   /** The legacy rename qualifies the call after the write, when the call resolves to the method of the inner class. */
+  @Test
   fun testCallHiddenByAMethodOfAnInnerClassInAnotherFileIsQualified() {
     myFixture.addFileToProject("A.java", """
       public class A {
@@ -251,10 +282,11 @@ class ModPlanJavaRenameTest : LightJavaCodeInsightFixtureTestCase() {
           void f() { Outer.this.execute(); }
         }
       }
-      """.trimIndent(), outer.text)
+      """.trimIndent(), textOf(outer))
   }
 
   /** The legacy rename keeps the referent of the references in the file of the class, which the class with the new name would take. */
+  @Test
   fun testClassRenamedToTheNameOfAnotherClassQualifiesItsReferences() {
     val old = myFixture.addFileToProject("Old.java", """
       public class Old {
@@ -270,13 +302,14 @@ class ModPlanJavaRenameTest : LightJavaCodeInsightFixtureTestCase() {
         java.lang.String s;
         java.lang.String get() { return java.lang.String.valueOf(1); }
       }
-      """.trimIndent(), old.text)
+      """.trimIndent(), textOf(old))
   }
 
   /**
    * The legacy rename binds the references after the write, which qualifies the ones that a class of the new name takes, and deletes the
    * import that no reference uses then.
    */
+  @Test
   fun testReferenceInAnotherFileThatAnInnerClassOfTheNewNameTakesIsQualified() {
     myFixture.addFileToProject("p/Old.java", """
       package p;
@@ -305,10 +338,11 @@ class ModPlanJavaRenameTest : LightJavaCodeInsightFixtureTestCase() {
         static class New {}
         p.New o = new p.New();
       }
-      """.trimIndent(), user.text)
+      """.trimIndent(), textOf(user))
   }
 
   /** The decision about the import is made again for the references that are left: no reference is qualified, so the import stays. */
+  @Test
   fun testImportStaysWhenTheExcludedReferencesWereTheOnesToQualify() {
     myFixture.addFileToProject("p/Old.java", """
       package p;
@@ -327,15 +361,17 @@ class ModPlanJavaRenameTest : LightJavaCodeInsightFixtureTestCase() {
         Old o = new Old();
       }
       """.trimIndent())
-    val excludedPlaces = Regex("Old").findAll(user.text).drop(1).map { match ->
-      SmartPointerManager.getInstance(project).createSmartPsiFileRangePointer(user, TextRange.from(match.range.first, "Old".length))
+    val excludedPlaces = Regex("Old").findAll(textOf(user)).drop(1).map { match ->
+      runReadActionBlocking {
+        SmartPointerManager.getInstance(project).createSmartPsiFileRangePointer(user, TextRange.from(match.range.first, "Old".length))
+      }
     }.toList()
 
     plan(findClass("p.Old"), "New")
     val ready = inBackground { planWithout(excludedPlaces) } as ModPlan.AcceptedPlan
-    assertInstanceOf(ModPlanExecutor.execute(ready.execution, true), ModPlanExecutionResult.Applied::class.java)
+    assertInstanceOf(ModPlanExecutionResult.Applied::class.java, execute(ready))
 
-    assertSize(2, excludedPlaces)
+    assertThat(excludedPlaces).hasSize(2)
     assertEquals("""
       package q;
 
@@ -345,10 +381,11 @@ class ModPlanJavaRenameTest : LightJavaCodeInsightFixtureTestCase() {
         static class New {}
         Old o = new Old();
       }
-      """.trimIndent(), user.text)
+      """.trimIndent(), textOf(user))
   }
 
   /** The legacy rename qualifies a reference to a static import that the renamed variable hides, and imports the class of the member. */
+  @Test
   fun testVariableHidingAStaticImportQualifiesItsUsagesWithAnImport() {
     val user = myFixture.addFileToProject("User.java", """
       import static java.io.File.separatorChar;
@@ -360,7 +397,7 @@ class ModPlanJavaRenameTest : LightJavaCodeInsightFixtureTestCase() {
         }
       }
       """.trimIndent())
-    val local = PsiTreeUtil.findChildrenOfType(user, PsiLocalVariable::class.java).first { it.name == "local" }
+    val local = runReadActionBlocking { PsiTreeUtil.findChildrenOfType(user, PsiLocalVariable::class.java).first { it.name == "local" } }
 
     rename(local, "separatorChar")
 
@@ -373,10 +410,11 @@ class ModPlanJavaRenameTest : LightJavaCodeInsightFixtureTestCase() {
           int c = File.separatorChar;
         }
       }
-      """.trimIndent(), user.text)
+      """.trimIndent(), textOf(user))
   }
 
   /** No processor claims a label, so the default processor renames it, as in the legacy rename. */
+  @Test
   fun testLabelIsRenamedWithItsBreaks() {
     val user = myFixture.addFileToProject("User.java", """
       public class User {
@@ -389,7 +427,7 @@ class ModPlanJavaRenameTest : LightJavaCodeInsightFixtureTestCase() {
       }
       """.trimIndent())
 
-    rename(PsiTreeUtil.findChildOfType(user, PsiLabeledStatement::class.java)!!, "loop")
+    rename(runReadActionBlocking { PsiTreeUtil.findChildOfType(user, PsiLabeledStatement::class.java)!! }, "loop")
 
     assertEquals("""
       public class User {
@@ -400,9 +438,10 @@ class ModPlanJavaRenameTest : LightJavaCodeInsightFixtureTestCase() {
           }
         }
       }
-      """.trimIndent(), user.text)
+      """.trimIndent(), textOf(user))
   }
 
+  @Test
   fun testLambdaAndCatchParametersAreRenamed() {
     val user = myFixture.addFileToProject("User.java", """
       import java.util.function.IntUnaryOperator;
@@ -419,7 +458,7 @@ class ModPlanJavaRenameTest : LightJavaCodeInsightFixtureTestCase() {
         }
       }
       """.trimIndent())
-    fun parameter(name: String) = PsiTreeUtil.findChildrenOfType(user, PsiParameter::class.java).first { it.name == name }
+    fun parameter(name: String) = runReadActionBlocking { PsiTreeUtil.findChildrenOfType(user, PsiParameter::class.java).first { it.name == name } }
 
     rename(parameter("x"), "value")
     rename(parameter("e"), "error")
@@ -438,9 +477,10 @@ class ModPlanJavaRenameTest : LightJavaCodeInsightFixtureTestCase() {
           }
         }
       }
-      """.trimIndent(), user.text)
+      """.trimIndent(), textOf(user))
   }
 
+  @Test
   fun testCommentIsRenamedWhenTheOptionSaysSo() {
     val bean = myFixture.addFileToProject("Bean.java", """
       public class Bean {
@@ -450,7 +490,7 @@ class ModPlanJavaRenameTest : LightJavaCodeInsightFixtureTestCase() {
       }
       """.trimIndent())
 
-    rename(findClass("Bean").findFieldByName("count", false)!!, "total", ModPlanOptionValues.EMPTY.with(ModPlanRenameOptions.SEARCH_IN_COMMENTS, true))
+    rename(fieldOf("Bean", "count")!!, "total", ModPlanOptionValues.EMPTY.with(ModPlanRenameOptions.SEARCH_IN_COMMENTS, true))
 
     assertEquals("""
       public class Bean {
@@ -458,9 +498,10 @@ class ModPlanJavaRenameTest : LightJavaCodeInsightFixtureTestCase() {
         private int total;
         int get() { return total; }
       }
-      """.trimIndent(), bean.text)
+      """.trimIndent(), textOf(bean))
   }
 
+  @Test
   fun testAnExcludedOccurrenceInCommentsKeepsItsName() {
     val bean = myFixture.addFileToProject("Bean.java", """
       public class Bean {
@@ -470,17 +511,19 @@ class ModPlanJavaRenameTest : LightJavaCodeInsightFixtureTestCase() {
         int get() { return count; }
       }
       """.trimIndent())
-    val excludedPlace = SmartPointerManager.getInstance(project)
-      .createSmartPsiFileRangePointer(bean, TextRange.from(bean.text.indexOf("count again"), "count".length))
+    val excludedOffset = textOf(bean).indexOf("count again")
+    val excludedPlace = runReadActionBlocking {
+      SmartPointerManager.getInstance(project).createSmartPsiFileRangePointer(bean, TextRange.from(excludedOffset, "count".length))
+    }
     val options = ModPlanOptionValues.EMPTY.with(ModPlanRenameOptions.SEARCH_IN_COMMENTS, true)
-    val field = findClass("Bean").findFieldByName("count", false)!!
+    val field = fieldOf("Bean", "count")!!
 
     val plan = plan(field, "total", options) as ModPlan.AcceptedPlan
     val ready = inBackground { planWithout(listOf(excludedPlace)) } as ModPlan.AcceptedPlan
-    assertInstanceOf(ModPlanExecutor.execute(ready.execution, true), ModPlanExecutionResult.Applied::class.java)
+    assertInstanceOf(ModPlanExecutionResult.Applied::class.java, execute(ready))
 
-    assertContainsElements(plan.usages, excludedPlace)
-    assertDoesntContain(ready.usages, excludedPlace)
+    assertThat(plan.usages).contains(excludedPlace)
+    assertThat(ready.usages).doesNotContain(excludedPlace)
     assertEquals("""
       public class Bean {
         // the total of items
@@ -488,10 +531,11 @@ class ModPlanJavaRenameTest : LightJavaCodeInsightFixtureTestCase() {
         // count again
         int get() { return total; }
       }
-      """.trimIndent(), bean.text)
+      """.trimIndent(), textOf(bean))
   }
 
   /** A caller that asked what is renamed with its own UI gets it renamed as it is: here the override, not its base method. */
+  @Test
   fun testRequestedTargetIsRenamedAsItIs() {
     myFixture.addFileToProject("Worker.java", "public class Worker { public void run() {} }")
     myFixture.addFileToProject("Sub.java", "public class Sub extends Worker { @Override public void run() {} }")
@@ -499,13 +543,14 @@ class ModPlanJavaRenameTest : LightJavaCodeInsightFixtureTestCase() {
 
     val questions = askedQuestions(request)
     val ready = inBackground { ModPlanRenameRefactoring.getInstance().plan(request) } as ModPlan.AcceptedPlan
-    assertInstanceOf(ModPlanExecutor.execute(ready.execution, true), ModPlanExecutionResult.Applied::class.java)
+    assertInstanceOf(ModPlanExecutionResult.Applied::class.java, execute(ready))
 
-    assertDoesntContain(questions.filterIsInstance<ModPlanQuestion.Custom>().flatMap { it.options() }, ModPlanJavaRenameOptions.RENAME_BASE_METHOD)
-    assertSize(1, findClass("Worker").findMethodsByName("run", false))
-    assertSize(1, findClass("Sub").findMethodsByName("execute", false))
+    assertThat(questions.filterIsInstance<ModPlanQuestion.Custom>().flatMap { it.options() }).doesNotContain(ModPlanJavaRenameOptions.RENAME_BASE_METHOD)
+    assertThat(methodsOf("Worker", "run")).hasSize(1)
+    assertThat(methodsOf("Sub", "execute")).hasSize(1)
   }
 
+  @Test
   fun testCommentIsKeptByDefault() {
     val bean = myFixture.addFileToProject("Bean.java", """
       public class Bean {
@@ -515,7 +560,7 @@ class ModPlanJavaRenameTest : LightJavaCodeInsightFixtureTestCase() {
       }
       """.trimIndent())
 
-    rename(findClass("Bean").findFieldByName("count", false)!!, "total")
+    rename(fieldOf("Bean", "count")!!, "total")
 
     assertEquals("""
       public class Bean {
@@ -523,9 +568,10 @@ class ModPlanJavaRenameTest : LightJavaCodeInsightFixtureTestCase() {
         private int total;
         int get() { return total; }
       }
-      """.trimIndent(), bean.text)
+      """.trimIndent(), textOf(bean))
   }
 
+  @Test
   fun testVariableNamedAfterTheClassKeepsItsNameByDefault() {
     myFixture.addFileToProject("Foo.java", "public class Foo {}")
     val user = myFixture.addFileToProject("User.java", """
@@ -540,9 +586,10 @@ class ModPlanJavaRenameTest : LightJavaCodeInsightFixtureTestCase() {
       public class User {
         void f() { Bar foo = new Bar(); }
       }
-      """.trimIndent(), user.text)
+      """.trimIndent(), textOf(user))
   }
 
+  @Test
   fun testVariableNamedAfterTheClassIsRenamedWhenTheSwitchIsOn() {
     myFixture.addFileToProject("Foo.java", "public class Foo {}")
     val user = myFixture.addFileToProject("User.java", """
@@ -557,9 +604,10 @@ class ModPlanJavaRenameTest : LightJavaCodeInsightFixtureTestCase() {
       public class User {
         void f() { Bar bar = new Bar(); }
       }
-      """.trimIndent(), user.text)
+      """.trimIndent(), textOf(user))
   }
 
+  @Test
   fun testOnlyTheChosenRelatedRenamesAreMadeWithTheirNames() {
     myFixture.addFileToProject("Foo.java", "public class Foo {}")
     val user = myFixture.addFileToProject("User.java", """
@@ -568,7 +616,7 @@ class ModPlanJavaRenameTest : LightJavaCodeInsightFixtureTestCase() {
         void f() { Foo foo = new Foo(); }
       }
       """.trimIndent())
-    val myFoo = findClass("User").findFieldByName("myFoo", false)!!
+    val myFoo = fieldOf("User", "myFoo")!!
     val chosen = runReadActionBlocking { ModPlanRenameOptions.relatedRename(variablesId(), myFoo, "myBaz") }!!
 
     rename(findClass("Foo"), "Bar", variablesOn().with(ModPlanRenameOptions.RELATED_RENAMES, chosen))
@@ -578,10 +626,11 @@ class ModPlanJavaRenameTest : LightJavaCodeInsightFixtureTestCase() {
         Bar myBaz;
         void f() { Bar foo = new Bar(); }
       }
-      """.trimIndent(), user.text)
+      """.trimIndent(), textOf(user))
   }
 
   /** As the legacy rename, ModPlan leaves out an automatic rename whose new name collides, with no conflict, and renames the rest. */
+  @Test
   fun testRelatedRenameThatCollidesIsLeftOut() {
     myFixture.addFileToProject("Foo.java", "public class Foo {}")
     val user = myFixture.addFileToProject("User.java", """
@@ -590,18 +639,19 @@ class ModPlanJavaRenameTest : LightJavaCodeInsightFixtureTestCase() {
       }
       """.trimIndent())
 
-    val ready = assertInstanceOf(plan(findClass("Foo"), "Bar", variablesOn()), ModPlan.AcceptedPlan::class.java)
+    val ready = assertInstanceOf(ModPlan.AcceptedPlan::class.java, plan(findClass("Foo"), "Bar", variablesOn()))
 
-    assertEmpty(ready.conflicts.conflicts)
-    assertInstanceOf(ModPlanExecutor.execute(ready.execution, true), ModPlanExecutionResult.Applied::class.java)
+    assertThat(ready.conflicts.conflicts).isEmpty()
+    assertInstanceOf(ModPlanExecutionResult.Applied::class.java, execute(ready))
     assertEquals("""
       public class User {
         void f() { Bar foo = new Bar(); int bar = 0; }
       }
-      """.trimIndent(), user.text)
+      """.trimIndent(), textOf(user))
   }
 
   /** A renamer with no option, such as the one of the constructor parameter of a field, runs with the related renames, as in the legacy rename. */
+  @Test
   fun testConstructorParameterOfARenamedFieldIsRenamed() {
     val point = myFixture.addFileToProject("Point.java", """
       public class Point {
@@ -610,7 +660,7 @@ class ModPlanJavaRenameTest : LightJavaCodeInsightFixtureTestCase() {
       }
       """.trimIndent())
 
-    rename(findClass("Point").findFieldByName("x", false)!!, "left",
+    rename(fieldOf("Point", "x")!!, "left",
            ModPlanRenameTestSupport.withRenamersOf(ConstructorParameterOnFieldRenameRenamerFactory::class.java))
 
     assertEquals("""
@@ -618,10 +668,11 @@ class ModPlanJavaRenameTest : LightJavaCodeInsightFixtureTestCase() {
         private final int left;
         Point(int left) { this.left = left; }
       }
-      """.trimIndent(), point.text)
+      """.trimIndent(), textOf(point))
   }
 
   /** A caller with no user renames the element alone: the related renames are off by default. */
+  @Test
   fun testRelatedElementsKeepTheirNamesByDefault() {
     val point = myFixture.addFileToProject("Point.java", """
       public class Point {
@@ -630,16 +681,17 @@ class ModPlanJavaRenameTest : LightJavaCodeInsightFixtureTestCase() {
       }
       """.trimIndent())
 
-    rename(findClass("Point").findFieldByName("x", false)!!, "left")
+    rename(fieldOf("Point", "x")!!, "left")
 
     assertEquals("""
       public class Point {
         private final int left;
         Point(int x) { this.left = x; }
       }
-      """.trimIndent(), point.text)
+      """.trimIndent(), textOf(point))
   }
 
+  @Test
   fun testTheOptionsOfTheFactoriesAreAskedBeforeTheRelatedRenames() {
     myFixture.addFileToProject("Foo.java", "public class Foo {}")
     myFixture.addFileToProject("User.java", """
@@ -653,87 +705,102 @@ class ModPlanJavaRenameTest : LightJavaCodeInsightFixtureTestCase() {
       if (option == ModPlanRenameOptions.RENAMERS) { ModPlanRenameOptions.withRenamers(values, listOf(variablesId())) } else { withAnswerOff(values, option) }
     }
 
-    assertContainsElements(asked.filterIsInstance<ModPlanQuestion.Form>().flatMap { it.options() }, ModPlanRenameOptions.RENAMERS)
-    assertContainsElements(asked.filterIsInstance<ModPlanQuestion.Custom>().flatMap { it.options() }, ModPlanRenameOptions.RELATED_RENAMES)
+    assertThat(asked.filterIsInstance<ModPlanQuestion.Form>().flatMap { it.options() }).contains(ModPlanRenameOptions.RENAMERS)
+    assertThat(asked.filterIsInstance<ModPlanQuestion.Custom>().flatMap { it.options() }).contains(ModPlanRenameOptions.RELATED_RENAMES)
     assertTrue(asked.indexOfFirst { it is ModPlanQuestion.Custom } > asked.indexOfLast { it is ModPlanQuestion.Form })
   }
 
+  @Test
   fun testJavaModuleIsRenamed() {
     val moduleInfo = myFixture.addFileToProject("module-info.java", "module old.name { }") as PsiJavaFile
 
-    rename(moduleInfo.moduleDeclaration!!, "other.name")
+    rename(runReadActionBlocking { moduleInfo.moduleDeclaration!! }, "other.name")
 
-    assertEquals("module other.name { }", moduleInfo.text)
+    assertEquals("module other.name { }", textOf(moduleInfo))
   }
 
+  @Test
   fun testPackageIsRenamedWithItsDirectory() {
     myFixture.addFileToProject("pack1/Widget.java", "package pack1;\n\npublic class Widget {}")
 
     rename(findPackage("pack1"), "pack2")
 
-    val widget = findClass("pack2.Widget").containingFile as PsiJavaFile
-    assertEquals("pack2", widget.packageName)
-    assertEquals("pack2", widget.containingDirectory!!.name)
+    val (packageName, directoryName) = runReadActionBlocking {
+      val widget = findClass("pack2.Widget").containingFile as PsiJavaFile
+      widget.packageName to widget.containingDirectory!!.name
+    }
+    assertEquals("pack2", packageName)
+    assertEquals("pack2", directoryName)
   }
 
   /** A directory of a package is renamed as the package, as DirectoryAsPackageRenameHandler does for a package of one directory. */
+  @Test
   fun testPackageDirectoryIsRenamedAsItsPackage() {
     val wheel = myFixture.addFileToProject("pack6/Wheel.java", "package pack6;\n\npublic class Wheel {}")
 
-    rename(wheel.containingDirectory!!, "pack7")
+    rename(runReadActionBlocking { wheel.containingDirectory!! }, "pack7")
 
-    val moved = findClass("pack7.Wheel").containingFile as PsiJavaFile
-    assertEquals("pack7", moved.packageName)
-    assertEquals("pack7", moved.containingDirectory!!.name)
+    val (packageName, directoryName) = runReadActionBlocking {
+      val moved = findClass("pack7.Wheel").containingFile as PsiJavaFile
+      moved.packageName to moved.containingDirectory!!.name
+    }
+    assertEquals("pack7", packageName)
+    assertEquals("pack7", directoryName)
   }
 
   /**
    * The provider of a directory renames it as its package with no headless processor. A processor of another language, such as the Go one,
    * may claim every directory before the Java one, so the Java processor comes first here.
    */
+  @Test
   fun testDirectoryOfOnePackageIsRenamedAsThePackage() {
-    ExtensionTestUtil.maskExtensions(HeadlessRenamePsiElementProcessor.EP_NAME, emptyList(), testRootDisposable)
+    ExtensionTestUtil.maskExtensions(HeadlessRenamePsiElementProcessor.EP_NAME, emptyList(), myFixture.testRootDisposable)
     val processors = RenamePsiElementProcessorBase.EP_NAME.extensionList
     val directoryProcessor = processors.first { it.javaClass == RenamePsiDirectoryProcessor::class.java }
     ExtensionTestUtil.maskExtensions(RenamePsiElementProcessorBase.EP_NAME, listOf(directoryProcessor) + (processors - directoryProcessor),
-                                     testRootDisposable)
+                                     myFixture.testRootDisposable)
     val a = myFixture.addFileToProject("p/A.java", "package p; public class A {}")
     val main = myFixture.addFileToProject("Main.java", "import p.A; class Main { A a; }")
 
-    ModPlanRenameTestSupport.renameOnModPlan(project, a.containingDirectory!!, "q", ModPlanOptionValues.EMPTY)
+    val directory = runReadActionBlocking { a.containingDirectory!! }
+    runInEdtAndWait { ModPlanRenameTestSupport.renameOnModPlan(project, directory, "q", ModPlanOptionValues.EMPTY) }
 
-    assertEquals("import q.A; class Main { A a; }", main.text)
-    assertTrue(findClass("q.A").containingFile.text.startsWith("package q;"))
+    assertEquals("import q.A; class Main { A a; }", textOf(main))
+    assertTrue(runReadActionBlocking { findClass("q.A").containingFile.text }.startsWith("package q;"))
   }
 
+  @Test
   fun testInvalidPackageNameIsRefused() {
     myFixture.addFileToProject("pack3/Meter.java", "package pack3;\n\npublic class Meter {}")
 
-    val refused = assertInstanceOf(plan(findPackage("pack3"), "1bad"), ModPlan.RefusedPlan::class.java)
+    val refused = assertInstanceOf(ModPlan.RefusedPlan::class.java, plan(findPackage("pack3"), "1bad"))
 
     assertEquals(ModPlanAnalysisResult.RefusedReason.NOT_APPLICABLE, refused.reason)
-    assertNotNull("a refusal must name its reason", refused.message)
+    assertNotNull(refused.message, "a refusal must name its reason")
   }
 
   /** A qualified name with the parent of the package renames it to the short name, as the rename dialog does. */
+  @Test
   fun testQualifiedPackageNameWithTheSameParentIsRenamed() {
     myFixture.addFileToProject("outer/inner/Gear.java", "package outer.inner;\n\npublic class Gear {}")
 
     rename(findPackage("outer.inner"), "outer.renamed")
 
-    assertEquals("outer.renamed", (findClass("outer.renamed.Gear").containingFile as PsiJavaFile).packageName)
+    assertEquals("outer.renamed", runReadActionBlocking { (findClass("outer.renamed.Gear").containingFile as PsiJavaFile).packageName })
   }
 
   /** A qualified name with another parent asks for a move, which the rename does not do. */
+  @Test
   fun testQualifiedPackageNameThatMovesIsAConflict() {
     myFixture.addFileToProject("pack8/Axle.java", "package pack8;\n\npublic class Axle {}")
 
-    val accepted = assertInstanceOf(plan(findPackage("pack8"), "other.pack9"), ModPlan.AcceptedPlan::class.java)
+    val accepted = assertInstanceOf(ModPlan.AcceptedPlan::class.java, plan(findPackage("pack8"), "other.pack9"))
 
-    assertTrue("a move must be a conflict", accepted.conflicts.needsConfirmation())
-    assertEmpty("a move must edit nothing", accepted.execution.affectedFiles)
+    assertTrue(accepted.conflicts.needsConfirmation(), "a move must be a conflict")
+    assertThat(accepted.execution.affectedFiles).describedAs("a move must edit nothing").isEmpty()
   }
 
+  @Test
   fun testInvalidNameIsRefused() {
     myFixture.addFileToProject("Worker.java", """
       public class Worker {
@@ -741,11 +808,12 @@ class ModPlanJavaRenameTest : LightJavaCodeInsightFixtureTestCase() {
       }
       """.trimIndent())
 
-    val refused = assertInstanceOf(plan(runMethod("Worker"), "1run"), ModPlan.RefusedPlan::class.java)
+    val refused = assertInstanceOf(ModPlan.RefusedPlan::class.java, plan(runMethod("Worker"), "1run"))
 
     assertEquals(ModPlanAnalysisResult.RefusedReason.NOT_APPLICABLE, refused.reason)
   }
 
+  @Test
   fun testExistingMethodWithTheNewNameIsABrokenConflict() {
     myFixture.addFileToProject("Worker.java", """
       public class Worker {
@@ -754,12 +822,13 @@ class ModPlanJavaRenameTest : LightJavaCodeInsightFixtureTestCase() {
       }
       """.trimIndent())
 
-    val ready = assertInstanceOf(plan(runMethod("Worker"), "execute"), ModPlan.AcceptedPlan::class.java)
+    val ready = assertInstanceOf(ModPlan.AcceptedPlan::class.java, plan(runMethod("Worker"), "execute"))
 
     assertTrue(ready.conflicts.conflicts.any { it.kind == ModPlanConflictKind.BROKEN })
   }
 
   /** As bindToElement in the legacy rename: a reference that the package qualifies is shortened, and the file gets one import. */
+  @Test
   fun testPackageQualifiedReferencesInOneFileGetOneImport() {
     myFixture.addFileToProject("p/Old.java", "package p;\n\npublic class Old {}")
     val user = myFixture.addFileToProject("q/User.java", """
@@ -782,9 +851,10 @@ class ModPlanJavaRenameTest : LightJavaCodeInsightFixtureTestCase() {
         New a;
         New b = new New();
       }
-      """.trimIndent(), user.text)
+      """.trimIndent(), textOf(user))
   }
 
+  @Test
   fun testSingleImportStaysForAPackageQualifiedReferenceThatGetsTheShortName() {
     myFixture.addFileToProject("p/Old.java", "package p;\n\npublic class Old {}")
     val user = myFixture.addFileToProject("q/User.java", """
@@ -815,9 +885,10 @@ class ModPlanJavaRenameTest : LightJavaCodeInsightFixtureTestCase() {
           p.New b;
         }
       }
-      """.trimIndent(), user.text)
+      """.trimIndent(), textOf(user))
   }
 
+  @Test
   fun testExcludedOnlyPackageQualifiedReferenceAddsNoImport() {
     myFixture.addFileToProject("p/Old.java", "package p;\n\npublic class Old {}")
     val userText = """
@@ -830,16 +901,17 @@ class ModPlanJavaRenameTest : LightJavaCodeInsightFixtureTestCase() {
     val user = myFixture.addFileToProject("q/User.java", userText)
 
     val plan = plan(findClass("p.Old"), "New") as ModPlan.AcceptedPlan
-    val excludedPlaces = placesAt(plan, user, user.text.indexOf("Old a"))
+    val excludedPlaces = placesAt(plan, user, textOf(user).indexOf("Old a"))
     val ready = inBackground { planWithout(excludedPlaces) } as ModPlan.AcceptedPlan
-    assertInstanceOf(ModPlanExecutor.execute(ready.execution, true), ModPlanExecutionResult.Applied::class.java)
+    assertInstanceOf(ModPlanExecutionResult.Applied::class.java, execute(ready))
 
-    assertSize(1, excludedPlaces)
-    assertEquals(userText, user.text)
+    assertThat(excludedPlaces).hasSize(1)
+    assertEquals(userText, textOf(user))
     assertNotNull(findClass("p.New"))
   }
 
   /** A reference that the package qualifies in the package of the class needs no import: it gets the short name. */
+  @Test
   fun testPackageQualifiedReferenceInThePackageOfTheClassGetsTheShortName() {
     myFixture.addFileToProject("p/Old.java", "package p;\n\npublic class Old {}")
     val user = myFixture.addFileToProject("p/User.java", """
@@ -858,10 +930,11 @@ class ModPlanJavaRenameTest : LightJavaCodeInsightFixtureTestCase() {
       public class User {
         New a;
       }
-      """.trimIndent(), user.text)
+      """.trimIndent(), textOf(user))
   }
 
   /** In the file of the class the copy of the class has the new name already when the reference binds. */
+  @Test
   fun testReferenceToTheClassInItsOwnFileGetsTheNewName() {
     val file = myFixture.addFileToProject("p/Loader.java", """
       package p;
@@ -881,10 +954,11 @@ class ModPlanJavaRenameTest : LightJavaCodeInsightFixtureTestCase() {
         Reader next;
         Reader other;
       }
-      """.trimIndent(), file.text)
+      """.trimIndent(), textOf(file))
   }
 
   /** The delete of the colliding import and the edit of another reference of the file come before the bind of the qualified reference. */
+  @Test
   fun testEarlierEditsOfTheFileComeBeforeTheBind() {
     myFixture.addFileToProject("pack1/MyList.java", "package pack1;\n\npublic class MyList {}")
     val usage = myFixture.addFileToProject("pack2/Usage.java", """
@@ -912,13 +986,14 @@ class ModPlanJavaRenameTest : LightJavaCodeInsightFixtureTestCase() {
         List a;
         List b;
       }
-      """.trimIndent(), usage.text)
+      """.trimIndent(), textOf(usage))
   }
 
   /**
    * The plan decides the form on the code before the write, with the colliding import ignored. The write decides it again in the copy,
    * where that import is deleted. Both forms are the same in the data of [RenameClassTest.testCollision].
    */
+  @Test
   fun testFormOfThePlanIsTheFormOfTheWrite() {
     myFixture.testDataPath = JavaTestUtil.getJavaTestDataPath() + "/refactoring/renameClass/collision"
     myFixture.copyDirectoryToProject("before", "")
@@ -927,23 +1002,27 @@ class ModPlanJavaRenameTest : LightJavaCodeInsightFixtureTestCase() {
                               "Usage2" to listOf(ChangedClassForm.KEPT),
                               "Usage3" to listOf(ChangedClassForm.IMPORTED))
     for ([className, expected] in expectedForms) {
-      val file = findClass("pack2.$className").containingFile as PsiJavaFile
-      val references = PsiTreeUtil.findChildrenOfType(file, PsiJavaCodeReferenceElement::class.java).filter { it.referenceName == "MyList" }
-      val collidingImports = listOfNotNull(file.importList!!.findSingleClassImportStatement("java.util.List"))
-      val planView = ChangedClassView(aClass, "List", collidingImports, null)
-      val planForms = references.map { PsiJavaCodeReferenceElementImpl.formAfterChange(it, planView) }
       val writeForms = ArrayList<ChangedClassForm>()
-      ModCommand.psiUpdate(ActionContext.from(null, file)) { updater ->
-        val copies = references.map { updater.getWritable(it) }
-        collidingImports.map { updater.getWritable(it) }.forEach { it.delete() }
-        copies.mapTo(writeForms) { PsiJavaCodeReferenceElementImpl.formAfterChange(it, ChangedClassView(aClass, "List", listOf(), null)) }
+      val planForms = runReadActionBlocking {
+        val file = findClass("pack2.$className").containingFile as PsiJavaFile
+        val references = PsiTreeUtil.findChildrenOfType(file, PsiJavaCodeReferenceElement::class.java).filter { it.referenceName == "MyList" }
+        val collidingImports = listOfNotNull(file.importList!!.findSingleClassImportStatement("java.util.List"))
+        val planView = ChangedClassView(aClass, "List", collidingImports, null)
+        val planForms = references.map { PsiJavaCodeReferenceElementImpl.formAfterChange(it, planView) }
+        ModCommand.psiUpdate(ActionContext.from(null, file)) { updater ->
+          val copies = references.map { updater.getWritable(it) }
+          collidingImports.map { updater.getWritable(it) }.forEach { it.delete() }
+          copies.mapTo(writeForms) { PsiJavaCodeReferenceElementImpl.formAfterChange(it, ChangedClassView(aClass, "List", listOf(), null)) }
+        }
+        planForms
       }
-      assertEquals(className, expected, planForms)
-      assertEquals(className, planForms, writeForms)
+      assertEquals(expected, planForms, className)
+      assertEquals(planForms, writeForms, className)
     }
   }
 
   /** A reference that a field of an inner class takes under the new name is qualified; the excluded one keeps the old text. */
+  @Test
   fun testExcludedReferenceHiddenByAFieldOfTheNewNameKeepsItsText() {
     val outer = myFixture.addFileToProject("Outer.java", """
       public class Outer {
@@ -956,12 +1035,12 @@ class ModPlanJavaRenameTest : LightJavaCodeInsightFixtureTestCase() {
       }
       """.trimIndent())
 
-    val plan = plan(findClass("Outer").findFieldByName("count", false)!!, "total") as ModPlan.AcceptedPlan
-    val excludedPlaces = placesAt(plan, outer, outer.text.indexOf("count; }"))
+    val plan = plan(fieldOf("Outer", "count")!!, "total") as ModPlan.AcceptedPlan
+    val excludedPlaces = placesAt(plan, outer, textOf(outer).indexOf("count; }"))
     val ready = inBackground { planWithout(excludedPlaces) } as ModPlan.AcceptedPlan
-    assertInstanceOf(ModPlanExecutor.execute(ready.execution, true), ModPlanExecutionResult.Applied::class.java)
+    assertInstanceOf(ModPlanExecutionResult.Applied::class.java, execute(ready))
 
-    assertSize(1, excludedPlaces)
+    assertThat(excludedPlaces).hasSize(1)
     assertEquals("""
       public class Outer {
         int total;
@@ -971,10 +1050,11 @@ class ModPlanJavaRenameTest : LightJavaCodeInsightFixtureTestCase() {
           int twice() { return Outer.this.total * 2; }
         }
       }
-      """.trimIndent(), outer.text)
+      """.trimIndent(), textOf(outer))
   }
 
   /** As in the legacy rename: the static import keeps the overload that keeps its name, and the call of the renamed one is qualified. */
+  @Test
   fun testStaticImportOfTwoOverloadsStaysWhenOneIsRenamed() {
     myFixture.addFileToProject("p/A.java", """
       package p;
@@ -996,7 +1076,7 @@ class ModPlanJavaRenameTest : LightJavaCodeInsightFixtureTestCase() {
         }
       }
       """.trimIndent())
-    val intOverload = findClass("p.A").findMethodsByName("m", false).first { it.parameterList.parameters[0].type.canonicalText == "int" }
+    val intOverload = runReadActionBlocking { methodsOf("p.A", "m").first { it.parameterList.parameters[0].type.canonicalText == "int" } }
 
     rename(intOverload, "n")
 
@@ -1013,13 +1093,14 @@ class ModPlanJavaRenameTest : LightJavaCodeInsightFixtureTestCase() {
           m("s");
         }
       }
-      """.trimIndent(), user.text)
+      """.trimIndent(), textOf(user))
   }
 
   /**
    * A call through a static import that a method of the new name takes is a collision and a reference at one place. The exclusion of the
    * place removes both, as in the legacy preview: the call keeps its text, and the other call is qualified.
    */
+  @Test
   fun testExcludedPlaceOfACollisionWithAStaticImportKeepsItsText() {
     myFixture.addFileToProject("p/A.java", "package p;\n\npublic class A {\n  public static void foo() {}\n}")
     val user = myFixture.addFileToProject("q/User.java", """
@@ -1036,12 +1117,12 @@ class ModPlanJavaRenameTest : LightJavaCodeInsightFixtureTestCase() {
       }
       """.trimIndent())
 
-    val plan = plan(findClass("p.A").findMethodsByName("foo", false).single(), "bar") as ModPlan.AcceptedPlan
-    val excludedPlaces = placesAt(plan, user, user.text.indexOf("foo();"))
+    val plan = plan(methodsOf("p.A", "foo").single(), "bar") as ModPlan.AcceptedPlan
+    val excludedPlaces = placesAt(plan, user, textOf(user).indexOf("foo();"))
     val ready = inBackground { planWithout(excludedPlaces) } as ModPlan.AcceptedPlan
-    assertInstanceOf(ModPlanExecutor.execute(ready.execution, true), ModPlanExecutionResult.Applied::class.java)
+    assertInstanceOf(ModPlanExecutionResult.Applied::class.java, execute(ready))
 
-    assertSize(1, excludedPlaces)
+    assertThat(excludedPlaces).hasSize(1)
     assertEquals("""
       package q;
 
@@ -1054,10 +1135,11 @@ class ModPlanJavaRenameTest : LightJavaCodeInsightFixtureTestCase() {
           A.bar();
         }
       }
-      """.trimIndent(), user.text)
+      """.trimIndent(), textOf(user))
   }
 
   /** As the legacy preview: the excluded single import of the renamed class stays, and the file gets an import of the new name. */
+  @Test
   fun testExcludedSingleImportOfTheRenamedClass() {
     myFixture.addFileToProject("p/Old.java", "package p;\n\npublic class Old {}")
     val user = myFixture.addFileToProject("q/User.java", """
@@ -1071,11 +1153,11 @@ class ModPlanJavaRenameTest : LightJavaCodeInsightFixtureTestCase() {
       """.trimIndent())
 
     val plan = plan(findClass("p.Old"), "New") as ModPlan.AcceptedPlan
-    val excludedPlaces = placesAt(plan, user, user.text.indexOf("Old;"))
+    val excludedPlaces = placesAt(plan, user, textOf(user).indexOf("Old;"))
     val ready = inBackground { planWithout(excludedPlaces) } as ModPlan.AcceptedPlan
-    assertInstanceOf(ModPlanExecutor.execute(ready.execution, true), ModPlanExecutionResult.Applied::class.java)
+    assertInstanceOf(ModPlanExecutionResult.Applied::class.java, execute(ready))
 
-    assertSize(1, excludedPlaces)
+    assertThat(excludedPlaces).hasSize(1)
     assertEquals("""
       package q;
 
@@ -1085,10 +1167,11 @@ class ModPlanJavaRenameTest : LightJavaCodeInsightFixtureTestCase() {
       public class User {
         New o = new New();
       }
-      """.trimIndent(), user.text)
+      """.trimIndent(), textOf(user))
   }
 
   /** One comment names the class and a variable that the variable renamer renames: both subjects write the comment. */
+  @Test
   fun testCommentThatNamesTwoRenamedElementsGetsBothNewNames() {
     myFixture.addFileToProject("Foo.java", "public class Foo {}")
     val user = myFixture.addFileToProject("User.java", """
@@ -1109,13 +1192,14 @@ class ModPlanJavaRenameTest : LightJavaCodeInsightFixtureTestCase() {
           Bar bar = new Bar();
         }
       }
-      """.trimIndent(), user.text)
+      """.trimIndent(), textOf(user))
   }
 
   /**
    * The reference to the field holds the reference to the class. The class is written first and gets a longer name, so the reference to the
    * field moves.
    */
+  @Test
   fun testReferenceThatAnEarlierSubjectMakesLongerGetsItsNewName() {
     myFixture.addFileToProject("Foo.java", """
       public class Foo {
@@ -1134,9 +1218,10 @@ class ModPlanJavaRenameTest : LightJavaCodeInsightFixtureTestCase() {
       public class User {
         Object o = FooBar.fooBar;
       }
-      """.trimIndent(), user.text)
+      """.trimIndent(), textOf(user))
   }
 
+  @Test
   fun testFieldAndItsUsageAreRenamed() {
     myFixture.addFileToProject("Counter.java", """
       public class Counter {
@@ -1151,19 +1236,20 @@ class ModPlanJavaRenameTest : LightJavaCodeInsightFixtureTestCase() {
       }
       """.trimIndent())
 
-    rename(findClass("Counter").findFieldByName("hits", false)!!, "count")
+    rename(fieldOf("Counter", "hits")!!, "count")
 
-    assertNotNull(findClass("Counter").findFieldByName("count", false))
-    assertNull(findClass("Counter").findFieldByName("hits", false))
+    assertNotNull(fieldOf("Counter", "count"))
+    assertNull(fieldOf("Counter", "hits"))
     assertEquals("""
       public class Reader {
         int read(Counter counter) {
           return counter.count;
         }
       }
-      """.trimIndent(), reader.text)
+      """.trimIndent(), textOf(reader))
   }
 
+  @Test
   fun testAnalyzeWritesNothing() {
     val plain = myFixture.addFileToProject("Plain.java", """
       public class Plain {
@@ -1177,17 +1263,18 @@ class ModPlanJavaRenameTest : LightJavaCodeInsightFixtureTestCase() {
         }
       }
       """.trimIndent())
-    val plainText = plain.text
-    val readerText = reader.text
+    val plainText = textOf(plain)
+    val readerText = textOf(reader)
 
-    val ready = assertInstanceOf(plan(findClass("Plain").findFieldByName("hits", false)!!, "count"), ModPlan.AcceptedPlan::class.java)
+    val ready = assertInstanceOf(ModPlan.AcceptedPlan::class.java, plan(fieldOf("Plain", "hits")!!, "count"))
 
-    assertContainsElements(ready.execution.affectedFiles, plain.virtualFile, reader.virtualFile)
-    assertEquals(plainText, plain.text)
-    assertEquals(readerText, reader.text)
-    assertNotNull(findClass("Plain").findFieldByName("hits", false))
+    assertThat(ready.execution.affectedFiles).contains(plain.virtualFile, reader.virtualFile)
+    assertEquals(plainText, textOf(plain))
+    assertEquals(readerText, textOf(reader))
+    assertNotNull(fieldOf("Plain", "hits"))
   }
 
+  @Test
   fun testUsageInAReadOnlyFileIsRefused() {
     myFixture.addFileToProject("Signal.java", """
       public class Signal {
@@ -1202,22 +1289,23 @@ class ModPlanJavaRenameTest : LightJavaCodeInsightFixtureTestCase() {
       }
       """.trimIndent())
     val lockedFile = locked.virtualFile
-    val lockedText = locked.text
-    val ready = assertInstanceOf(plan(findClass("Signal").findFieldByName("hits", false)!!, "count"), ModPlan.AcceptedPlan::class.java)
+    val lockedText = textOf(locked)
+    val ready = assertInstanceOf(ModPlan.AcceptedPlan::class.java, plan(fieldOf("Signal", "hits")!!, "count"))
 
     WriteAction.runAndWait<Exception> { lockedFile.isWritable = false }
     try {
-      val result = assertInstanceOf(ModPlanExecutor.execute(ready.execution, true), ModPlanExecutionResult.ReadOnly::class.java)
+      val result = assertInstanceOf(ModPlanExecutionResult.ReadOnly::class.java, execute(ready))
 
-      assertContainsElements(result.files, lockedFile)
+      assertThat(result.files).contains(lockedFile)
     }
     finally {
       WriteAction.runAndWait<Exception> { lockedFile.isWritable = true }
     }
-    assertNotNull(findClass("Signal").findFieldByName("hits", false))
-    assertEquals(lockedText, locked.text)
+    assertNotNull(fieldOf("Signal", "hits"))
+    assertEquals(lockedText, textOf(locked))
   }
 
+  @Test
   fun testAReadOnlyDeclarationIsRefused() {
     val sealed = myFixture.addFileToProject("Sealed.java", """
       public class Sealed {
@@ -1225,22 +1313,23 @@ class ModPlanJavaRenameTest : LightJavaCodeInsightFixtureTestCase() {
       }
       """.trimIndent())
     val sealedFile = sealed.virtualFile
-    val sealedText = sealed.text
-    val ready = assertInstanceOf(plan(findClass("Sealed").findFieldByName("hits", false)!!, "count"), ModPlan.AcceptedPlan::class.java)
+    val sealedText = textOf(sealed)
+    val ready = assertInstanceOf(ModPlan.AcceptedPlan::class.java, plan(fieldOf("Sealed", "hits")!!, "count"))
 
     WriteAction.runAndWait<Exception> { sealedFile.isWritable = false }
     try {
-      val result = assertInstanceOf(ModPlanExecutor.execute(ready.execution, true), ModPlanExecutionResult.ReadOnly::class.java)
+      val result = assertInstanceOf(ModPlanExecutionResult.ReadOnly::class.java, execute(ready))
 
-      assertContainsElements(result.files, sealedFile)
+      assertThat(result.files).contains(sealedFile)
     }
     finally {
       WriteAction.runAndWait<Exception> { sealedFile.isWritable = true }
     }
-    assertNotNull(findClass("Sealed").findFieldByName("hits", false))
-    assertEquals(sealedText, sealed.text)
+    assertNotNull(fieldOf("Sealed", "hits"))
+    assertEquals(sealedText, textOf(sealed))
   }
 
+  @Test
   fun testAReadOnlyUsageIsSkippedWithTheOption() {
     myFixture.addFileToProject("Meter.java", """
       public class Meter {
@@ -1255,23 +1344,24 @@ class ModPlanJavaRenameTest : LightJavaCodeInsightFixtureTestCase() {
       }
       """.trimIndent())
     val viewerFile = viewer.virtualFile
-    val viewerText = viewer.text
+    val viewerText = textOf(viewer)
 
     WriteAction.runAndWait<Exception> { viewerFile.isWritable = false }
     try {
       val options = ModPlanOptionValues.EMPTY.with(ModPlanRenameOptions.SKIP_READ_ONLY_USAGES, true)
-      val ready = assertInstanceOf(plan(findClass("Meter").findFieldByName("hits", false)!!, "count", options), ModPlan.AcceptedPlan::class.java)
+      val ready = assertInstanceOf(ModPlan.AcceptedPlan::class.java, plan(fieldOf("Meter", "hits")!!, "count", options))
 
       assertFalse(ready.usages.any { it.virtualFile == viewerFile })
-      assertInstanceOf(ModPlanExecutor.execute(ready.execution, true), ModPlanExecutionResult.Applied::class.java)
+      assertInstanceOf(ModPlanExecutionResult.Applied::class.java, execute(ready))
     }
     finally {
       WriteAction.runAndWait<Exception> { viewerFile.isWritable = true }
     }
-    assertNotNull(findClass("Meter").findFieldByName("count", false))
-    assertEquals(viewerText, viewer.text)
+    assertNotNull(fieldOf("Meter", "count"))
+    assertEquals(viewerText, textOf(viewer))
   }
 
+  @Test
   fun testAReadOnlyUsageRefusesTheWriteWithoutTheOption() {
     myFixture.addFileToProject("Meter.java", """
       public class Meter {
@@ -1289,16 +1379,17 @@ class ModPlanJavaRenameTest : LightJavaCodeInsightFixtureTestCase() {
 
     WriteAction.runAndWait<Exception> { viewerFile.isWritable = false }
     try {
-      val ready = assertInstanceOf(plan(findClass("Meter").findFieldByName("hits", false)!!, "count"), ModPlan.AcceptedPlan::class.java)
+      val ready = assertInstanceOf(ModPlan.AcceptedPlan::class.java, plan(fieldOf("Meter", "hits")!!, "count"))
 
-      assertInstanceOf(ModPlanExecutor.execute(ready.execution, true), ModPlanExecutionResult.ReadOnly::class.java)
+      assertInstanceOf(ModPlanExecutionResult.ReadOnly::class.java, execute(ready))
     }
     finally {
       WriteAction.runAndWait<Exception> { viewerFile.isWritable = true }
     }
-    assertNotNull(findClass("Meter").findFieldByName("hits", false))
+    assertNotNull(fieldOf("Meter", "hits"))
   }
 
+  @Test
   fun testAReadOnlyDeclarationRefusesTheWriteWithTheOption() {
     val meter = myFixture.addFileToProject("Meter.java", """
       public class Meter {
@@ -1310,16 +1401,17 @@ class ModPlanJavaRenameTest : LightJavaCodeInsightFixtureTestCase() {
     WriteAction.runAndWait<Exception> { meterFile.isWritable = false }
     try {
       val options = ModPlanOptionValues.EMPTY.with(ModPlanRenameOptions.SKIP_READ_ONLY_USAGES, true)
-      val ready = assertInstanceOf(plan(findClass("Meter").findFieldByName("hits", false)!!, "count", options), ModPlan.AcceptedPlan::class.java)
+      val ready = assertInstanceOf(ModPlan.AcceptedPlan::class.java, plan(fieldOf("Meter", "hits")!!, "count", options))
 
-      assertInstanceOf(ModPlanExecutor.execute(ready.execution, true), ModPlanExecutionResult.ReadOnly::class.java)
+      assertInstanceOf(ModPlanExecutionResult.ReadOnly::class.java, execute(ready))
     }
     finally {
       WriteAction.runAndWait<Exception> { meterFile.isWritable = true }
     }
-    assertNotNull(findClass("Meter").findFieldByName("hits", false))
+    assertNotNull(fieldOf("Meter", "hits"))
   }
 
+  @Test
   fun testACollisionOfARelatedRenameLeavesTheVariableOut() {
     myFixture.addFileToProject("Gear.java", """
       public class Gear {
@@ -1343,24 +1435,26 @@ class ModPlanJavaRenameTest : LightJavaCodeInsightFixtureTestCase() {
           int cog = 0;
         }
       }
-      """.trimIndent(), box.text)
+      """.trimIndent(), textOf(box))
   }
 
+  @Test
   fun testAnInvalidNewNameIsRefused() {
     val gauge = myFixture.addFileToProject("Gauge.java", """
       public class Gauge {
         int hits;
       }
       """.trimIndent())
-    val gaugeText = gauge.text
+    val gaugeText = textOf(gauge)
 
-    val refused = assertInstanceOf(plan(findClass("Gauge").findFieldByName("hits", false)!!, "not a name"), ModPlan.RefusedPlan::class.java)
+    val refused = assertInstanceOf(ModPlan.RefusedPlan::class.java, plan(fieldOf("Gauge", "hits")!!, "not a name"))
 
     assertEquals(ModPlanAnalysisResult.RefusedReason.NOT_APPLICABLE, refused.reason)
-    assertEquals(gaugeText, gauge.text)
-    assertNotNull(findClass("Gauge").findFieldByName("hits", false))
+    assertEquals(gaugeText, textOf(gauge))
+    assertNotNull(fieldOf("Gauge", "hits"))
   }
 
+  @Test
   fun testARenameOfTheCaseRenamesTheFile() {
     myFixture.addFileToProject("gauge.java", """
       public class gauge {
@@ -1369,48 +1463,52 @@ class ModPlanJavaRenameTest : LightJavaCodeInsightFixtureTestCase() {
 
     rename(findClass("gauge"), "Gauge")
 
-    assertEquals("Gauge.java", findClass("Gauge").containingFile.name)
+    assertEquals("Gauge.java", runReadActionBlocking { findClass("Gauge").containingFile.name })
   }
 
+  @Test
   fun testPlanRunsOnlyOnce() {
     myFixture.addFileToProject("Once.java", """
       public class Once {
         int hits;
       }
       """.trimIndent())
-    val ready = assertInstanceOf(plan(findClass("Once").findFieldByName("hits", false)!!, "count"), ModPlan.AcceptedPlan::class.java)
-    assertInstanceOf(ModPlanExecutor.execute(ready.execution, true), ModPlanExecutionResult.Applied::class.java)
+    val ready = assertInstanceOf(ModPlan.AcceptedPlan::class.java, plan(fieldOf("Once", "hits")!!, "count"))
+    assertInstanceOf(ModPlanExecutionResult.Applied::class.java, execute(ready))
 
-    val second = ModPlanExecutor.execute(ready.execution, true)
+    val second = execute(ready)
 
-    assertInstanceOf(second, ModPlanExecutionResult.Stale::class.java)
-    assertNotNull(findClass("Once").findFieldByName("count", false))
+    assertInstanceOf(ModPlanExecutionResult.Stale::class.java, second)
+    assertNotNull(fieldOf("Once", "count"))
   }
 
+  @Test
   fun testAnUncommittedChangeStopsThePlan() {
     val pulse = myFixture.addFileToProject("Pulse.java", """
       public class Pulse {
         int hits;
       }
       """.trimIndent())
-    val ready = assertInstanceOf(plan(findClass("Pulse").findFieldByName("hits", false)!!, "count"), ModPlan.AcceptedPlan::class.java)
-    val document = FileDocumentManager.getInstance().getDocument(pulse.virtualFile)!!
+    val ready = assertInstanceOf(ModPlan.AcceptedPlan::class.java, plan(fieldOf("Pulse", "hits")!!, "count"))
+    val document = runReadActionBlocking { FileDocumentManager.getInstance().getDocument(pulse.virtualFile)!! }
+    (com.intellij.psi.PsiDocumentManager.getInstance(project) as PsiDocumentManagerEx).disableBackgroundCommit(myFixture.testRootDisposable)
 
     WriteCommandAction.runWriteCommandAction(project) { document.insertString(0, "// a note\n") }
-    assertTrue("the fixture committed the change, so this test proves nothing",
-               com.intellij.psi.PsiDocumentManager.getInstance(project).isUncommited(document))
+    assertTrue(runReadActionBlocking { com.intellij.psi.PsiDocumentManager.getInstance(project).isUncommited(document) },
+               "the fixture committed the change, so this test proves nothing")
 
-    assertInstanceOf(ModPlanExecutor.execute(ready.execution, true), ModPlanExecutionResult.Stale::class.java)
-    assertTrue(document.text.contains("int hits;"))
-    assertNotNull(findClass("Pulse").findFieldByName("hits", false))
+    assertInstanceOf(ModPlanExecutionResult.Stale::class.java, execute(ready))
+    assertTrue(runReadActionBlocking { document.text }.contains("int hits;"))
+    assertNotNull(fieldOf("Pulse", "hits"))
   }
 
   /** @return the places of [plan] in [file] that hold [offset] */
-  private fun placesAt(plan: ModPlan.AcceptedPlan, file: PsiFile, offset: Int): List<SmartPsiFileRange> =
+  private fun placesAt(plan: ModPlan.AcceptedPlan, file: PsiFile, offset: Int): List<SmartPsiFileRange> = runReadActionBlocking {
     plan.usages.filter { place ->
       val range = place.range
       place.virtualFile == file.virtualFile && range != null && range.startOffset <= offset && offset < range.endOffset
     }
+  }
 
   private fun <T> inBackground(action: () -> T): T {
     return PlatformTestUtil.waitForFuture(ApplicationManager.getApplication().executeOnPooledThread(Callable { runReadActionBlocking(action) }))
@@ -1473,22 +1571,36 @@ class ModPlanJavaRenameTest : LightJavaCodeInsightFixtureTestCase() {
       is ModPlan.AcceptedPlan -> plan
     }
     val messages = ready.conflicts.conflicts.map { it.messages }
-    assertFalse("unexpected conflicts: $messages", ready.conflicts.needsConfirmation())
-    assertInstanceOf(ModPlanExecutor.execute(ready.execution, true), ModPlanExecutionResult.Applied::class.java)
+    assertFalse(ready.conflicts.needsConfirmation(), "unexpected conflicts: $messages")
+    assertInstanceOf(ModPlanExecutionResult.Applied::class.java, execute(ready))
   }
 
   private fun variablesOn(): ModPlanOptionValues = ModPlanRenameTestSupport.withRenamersOf(AutomaticVariableRenamerFactory::class.java)
 
   private fun variablesId(): String = ModPlanRenameTestSupport.renamerIdOf(AutomaticVariableRenamerFactory::class.java)
 
-  private fun runMethod(className: String) = findClass(className).findMethodsByName("run", false).single()
+  /** Writes the files of [ready] on the EDT, as [ModPlanExecutor.execute] needs. */
+  private fun execute(ready: ModPlan.AcceptedPlan): ModPlanExecutionResult = runInEdtAndGet { ModPlanExecutor.execute(ready.execution, true) }
 
-  private fun findClass(name: String): PsiClass =
+  private fun textOf(file: PsiFile): String = runReadActionBlocking { file.text }
+
+  private fun methodsOf(className: String, name: String): Array<PsiMethod> = runReadActionBlocking {
+    findClass(className).findMethodsByName(name, false)
+  }
+
+  private fun fieldOf(className: String, name: String): PsiField? = runReadActionBlocking { findClass(className).findFieldByName(name, false) }
+
+  private fun runMethod(className: String) = methodsOf(className, "run").single()
+
+  private fun findClass(name: String): PsiClass = runReadActionBlocking {
     JavaPsiFacade.getInstance(project).findClass(name, GlobalSearchScope.projectScope(project))!!
+  }
 
-  private fun findPackage(name: String): PsiPackage = JavaPsiFacade.getInstance(project).findPackage(name)!!
+  private fun findPackage(name: String): PsiPackage = runReadActionBlocking { JavaPsiFacade.getInstance(project).findPackage(name)!! }
 
   private companion object {
+    private val projectFixture = lightJavaProjectFixture()
+
     const val SCOPE_TEXT = """
       public class Main {
         void m() {}

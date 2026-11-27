@@ -17,104 +17,110 @@
 package com.intellij.java.refactoring;
 
 import com.intellij.JavaTestUtil;
+import com.intellij.codeInsight.EditorInfo;
+import com.intellij.codeInsight.HeavyJavaCodeInsightFixture;
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.application.WriteAction;
 import com.intellij.openapi.fileEditor.FileDocumentManager;
 import com.intellij.openapi.module.Module;
 import com.intellij.openapi.projectRoots.ProjectJdkTable;
 import com.intellij.openapi.projectRoots.Sdk;
+import com.intellij.openapi.roots.LanguageLevelModuleExtension;
 import com.intellij.openapi.roots.ModuleRootModificationUtil;
 import com.intellij.openapi.vfs.VfsUtilCore;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.pom.java.LanguageLevel;
+import com.intellij.psi.JavaPsiFacade;
+import com.intellij.psi.PsiDirectory;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiPackage;
 import com.intellij.refactoring.move.moveFilesOrDirectories.MoveFilesOrDirectoriesProcessor;
 import com.intellij.refactoring.util.RefactoringConflictsUtil;
+import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.IdeaTestUtil;
-import com.intellij.testFramework.UsefulTestCase;
-import com.intellij.testFramework.builders.JavaModuleFixtureBuilder;
-import com.intellij.testFramework.fixtures.IdeaProjectTestFixture;
-import com.intellij.testFramework.fixtures.IdeaTestFixtureFactory;
-import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture;
-import com.intellij.testFramework.fixtures.JavaTestFixtureFactory;
-import com.intellij.testFramework.fixtures.TestFixtureBuilder;
+import com.intellij.testFramework.IndexingTestUtil;
+import com.intellij.testFramework.VfsTestUtil;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.usageView.UsageInfo;
 import com.intellij.util.containers.MultiMap;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.util.Collections;
+import java.util.List;
+import java.util.Map;
 
-public class MultipleJdksMoveClassTest extends UsefulTestCase {
-  private JavaCodeInsightTestFixture myFixture;
-  private Module myJava7Module;
-  private Module myJava8Module;
+import static com.intellij.codeInsight.HeavyJavaCodeInsightFixture.heavyJavaCodeInsightFixture;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
-  @Override
-  protected void tearDown() throws Exception {
-    try {
-      myFixture.tearDown();
-    }
-    catch (Throwable e) {
-      addSuppressedException(e);
-    }
-    finally {
-      myFixture = null;
-      myJava7Module = null;
-      myJava8Module = null;
-      super.tearDown();
-    }
+@TestApplication
+public class MultipleJdksMoveClassTest {
+  private final TestFixture<HeavyJavaCodeInsightFixture> heavyFixture =
+    heavyJavaCodeInsightFixture(JavaTestUtil.getJavaTestDataPath() + "/refactoring/multipleJdks");
+  private HeavyJavaCodeInsightFixture myFixture;
+  private VirtualFile myTempDir;
+
+  @BeforeEach
+  void setUp() {
+    myFixture = heavyFixture.get();
+    myTempDir = myFixture.createTempVirtualDir();
+    Module java7Module = myFixture.createModule("java7");
+    Module java8Module = myFixture.createModule("java8");
+    setUpModule(java7Module, IdeaTestUtil.getMockJdk17(), LanguageLevel.JDK_1_7, "java7");
+    setUpModule(java8Module, IdeaTestUtil.getMockJdk18(), LanguageLevel.JDK_1_8, "java8");
   }
-  
-  @Override
-  public void setUp() throws Exception {
-    super.setUp();
-    TestFixtureBuilder<IdeaProjectTestFixture> projectBuilder = IdeaTestFixtureFactory.getFixtureFactory().createFixtureBuilder(getName());
-    myFixture = JavaTestFixtureFactory.getFixtureFactory().createCodeInsightFixture(projectBuilder.getFixture());
-    myFixture.setTestDataPath(JavaTestUtil.getJavaTestDataPath() + "/refactoring/multipleJdks");
-    JavaModuleFixtureBuilder<?> builder7 = projectBuilder.addModule(JavaModuleFixtureBuilder.class).setLanguageLevel(LanguageLevel.JDK_1_7);
-    JavaModuleFixtureBuilder<?> builder8 = projectBuilder.addModule(JavaModuleFixtureBuilder.class).setLanguageLevel(LanguageLevel.JDK_1_8);
-    myFixture.setUp();
-    myJava7Module = builder7.getFixture().getModule();
-    myJava8Module = builder8.getFixture().getModule();
 
-    ModuleRootModificationUtil.updateModel(myJava7Module, model -> {
-      Sdk mockJdk17 = IdeaTestUtil.getMockJdk17();
-      WriteAction.runAndWait(() -> ProjectJdkTable.getInstance().addJdk(mockJdk17, myFixture.getProject()));
-      model.setSdk(mockJdk17);
-      String contentUrl = VfsUtilCore.pathToUrl(myFixture.getTempDirPath()) + "/java7";
-      model.addContentEntry(contentUrl).addSourceFolder(contentUrl, false);
-    });
-
-    ModuleRootModificationUtil.updateModel(myJava8Module, model -> {
-      Sdk mockJdk18 = IdeaTestUtil.getMockJdk18();
-      WriteAction.runAndWait(() -> ProjectJdkTable.getInstance().addJdk(mockJdk18, myFixture.getProject()));
-      model.setSdk(mockJdk18);
-      String contentUrl = VfsUtilCore.pathToUrl(myFixture.getTempDirPath()) + "/java8";
+  private void setUpModule(Module module, Sdk jdk, LanguageLevel languageLevel, String contentDir) {
+    ModuleRootModificationUtil.updateModel(module, model -> {
+      model.getModuleExtension(LanguageLevelModuleExtension.class).setLanguageLevel(languageLevel);
+      WriteAction.runAndWait(() -> ProjectJdkTable.getInstance().addJdk(jdk, myFixture.getProject()));
+      model.setSdk(jdk);
+      String contentUrl = myTempDir.getUrl() + "/" + contentDir;
       model.addContentEntry(contentUrl).addSourceFolder(contentUrl, false);
     });
   }
 
-
+  @Test
   public void testConflictStringUsage() {
-    final PsiFile[] files = myFixture.configureByFiles("java7/p/Main.java", "java8/p/Foo.java");
+    Map<VirtualFile, EditorInfo> editorInfos = myFixture.copyFilesFillingEditorInfos("", myTempDir, "java7/p/Main.java", "java8/p/Foo.java");
+    List<VirtualFile> copies = List.copyOf(editorInfos.keySet());
+    myFixture.openEditors(Map.of(copies.get(0), editorInfos.get(copies.get(0))));
+    IndexingTestUtil.waitUntilIndexesAreReady(myFixture.getProject());
     final MultiMap<PsiElement, String> conflicts = new MultiMap<>();
-    RefactoringConflictsUtil.getInstance().analyzeModuleConflicts(files[0].getProject(), Collections.singletonList(files[0]),
-                                                                  UsageInfo.EMPTY_ARRAY, files[1].getVirtualFile(), conflicts);
-    
-    assertEmpty(conflicts.keySet());
+    ReadAction.runBlocking(() -> {
+      PsiFile main = myFixture.getPsiManager().findFile(copies.get(0));
+      PsiFile foo = myFixture.getPsiManager().findFile(copies.get(1));
+      RefactoringConflictsUtil.getInstance().analyzeModuleConflicts(main.getProject(), Collections.singletonList(main),
+                                                                    UsageInfo.EMPTY_ARRAY, foo.getVirtualFile(), conflicts);
+    });
+
+    assertThat(conflicts.keySet()).isEmpty();
   }
 
+  @Test
   public void testMoveBetweenDifferentLanguageLevels() throws IOException {
-    PsiFile src = myFixture.addFileToProject("java7/p/Some.java", "package p; class Some {}");
+    VirtualFile srcFile = VfsTestUtil.createFile(myTempDir, "java7/p/Some.java", "package p; class Some {}");
 
-    VirtualFile dst = myFixture.getTempDirFixture().findOrCreateDir("java8/p2");
-    PsiPackage dstPackage = myFixture.findPackage("p2");
+    VirtualFile dst = VfsTestUtil.createDir(myTempDir, "java8/p2");
+    IndexingTestUtil.waitUntilIndexesAreReady(myFixture.getProject());
+    PsiDirectory srcDir = ReadAction.computeBlocking(() -> myFixture.getPsiManager().findFile(srcFile).getContainingDirectory());
+    PsiDirectory[] dstDirectories = ReadAction.computeBlocking(() -> {
+      PsiPackage dstPackage = JavaPsiFacade.getInstance(myFixture.getProject()).findPackage("p2");
+      assertNotNull(dstPackage);
+      return dstPackage.getDirectories();
+    });
+    assertThat(dstDirectories).hasSize(1);
 
-    new MoveFilesOrDirectoriesProcessor(myFixture.getProject(), new PsiElement[]{src.getContainingDirectory()},
-                                        assertOneElement(dstPackage.getDirectories()),
-                                        true, true, null, null).run();
-    FileDocumentManager.getInstance().saveAllDocuments();
+    EdtTestUtil.runInEdtAndWait(() -> {
+      new MoveFilesOrDirectoriesProcessor(myFixture.getProject(), new PsiElement[]{srcDir}, dstDirectories[0],
+                                          true, true, null, null).run();
+      FileDocumentManager.getInstance().saveAllDocuments();
+    });
 
     assertEquals("package p2.p; class Some {}", VfsUtilCore.loadText(dst.findChild("p").findChild("Some.java")));
   }
