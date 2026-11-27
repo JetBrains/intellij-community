@@ -9,6 +9,8 @@ import io.opentelemetry.api.common.AttributeKey
 import io.opentelemetry.api.common.Attributes
 import io.opentelemetry.api.trace.Span
 import org.jetbrains.intellij.build.BuildContext
+import org.jetbrains.intellij.build.JvmArchitecture
+import org.jetbrains.intellij.build.OsFamily
 import org.jetbrains.intellij.build.PLUGIN_XML_RELATIVE_PATH
 import org.jetbrains.intellij.build.SearchableOptionSetDescriptor
 import org.jetbrains.intellij.build.classPath.PluginBuildResult
@@ -57,7 +59,8 @@ internal fun partitionPluginsByBuildingMethod(pluginLayouts: Collection<PluginLa
     val bazelTargetDescription = outputProvider.findPluginDistributionTargetDescription(layout.mainModule)
     // An entry with no `target` is one that only records the plugin's distribution content target, which says
     // nothing about whether Bazel can package the plugin - `ij_plugin` is what does, and it is opt-in per descriptor.
-    if (bazelTargetDescription != null && bazelTargetDescription.target.isNotEmpty()) {
+    // The `ij_plugin` target gives the cross-platform variant here, so a layout for some platforms only stays with the build scripts.
+    if (bazelTargetDescription != null && bazelTargetDescription.target.isNotEmpty() && !isPlatformSpecific(layout)) {
       pluginsToBuildByBazel.add(PluginBuiltByBazelDescriptor(layout.mainModule, bazelTargetDescription.target, buildContext.paths.projectHome.resolve(bazelTargetDescription.distributionDirectory)))
     }
     else {
@@ -65,6 +68,11 @@ internal fun partitionPluginsByBuildingMethod(pluginLayouts: Collection<PluginLa
     }
   }
   return PluginsSplitByBuildingMethod(pluginsToBuildByScripts, pluginsToBuildByBazel)
+}
+
+private fun isPlatformSpecific(layout: PluginLayout): Boolean {
+  val restrictions = layout.bundlingRestrictions
+  return restrictions.supportedOs != OsFamily.ALL || restrictions.supportedArch != JvmArchitecture.ALL
 }
 
 internal fun buildPluginsByBazel(

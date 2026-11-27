@@ -50,6 +50,9 @@ import kotlin.io.path.readText
  * * `--plugin_version version`: updates `<version>` tag in `plugin.xml` with the provided version;
  * * `--since_build build`: updates `since-build` attribute in `<idea-version>` tag in `plugin.xml` with the provided value;
  * * `--until_build build`: updates `until-build` attribute in `<idea-version>` tag in `plugin.xml` with the provided value;
+ * * `--target_platform os_arch`: builds the variant of a platform-specific plugin for an entry of `IJ_TARGET_PLATFORMS`, for example
+ *   `linux_x64`. The version gets the `-<os>-<arch>` suffix in the Marketplace names, for example `-linux-x86_64`, and `<dependencies>` in
+ *   `plugin.xml` gets the OS and architecture plugins, see [TargetPlatform];
  * * `--build_number_file path`: provides a path to a file with a build number that will be used as a value for `--plugin_version`, `--since_build` and `--until_build` if the
  *   corresponding arguments use `$build_number_from_file` placeholder. If it's used in `--plugin_version version`, `SNAPSHOT` text is replaced by a big number to follow SemVer
  *   format.
@@ -80,6 +83,7 @@ object IjPluginPackager {
     var sinceBuild: String? = null
     var untilBuild: String? = null
     var buildNumberFile: Path? = null
+    var targetPlatform: TargetPlatform? = null
     var skipUnresolvedOptionalModules = false
     var index = 1
     while (index < args.size) {
@@ -124,6 +128,10 @@ object IjPluginPackager {
           require(untilBuild == null) { "--until_build must be specified only once" }
           untilBuild = args[index + 1]
         }
+        "--target_platform" -> {
+          require(targetPlatform == null) { "--target_platform must be specified only once" }
+          targetPlatform = TargetPlatform.parse(args[index + 1])
+        }
         "--build_number_file" -> {
           require(buildNumberFile == null) { "--build_number_file must be specified only once" }
           buildNumberFile = baseDir.resolve(args[index + 1])
@@ -137,6 +145,7 @@ object IjPluginPackager {
     val libDirectory = outputDirectory.resolve("lib")
     Files.createDirectories(libDirectory)
     val descriptorModuleArgument = requireNotNull(descriptorModule) { "--descriptor_module must be specified" }
+    require(targetPlatform == null || pluginVersion != null) { "--target_platform requires --plugin_version" }
     for (moduleName in libraryEntryRenamings.keys) {
       require(moduleName == descriptorModuleArgument.name || contentModuleArguments.containsKey(moduleName)) {
         "--renamed_library_entry or --skipped_library_entry specifies an unknown module '$moduleName'"
@@ -183,12 +192,13 @@ object IjPluginPackager {
     PluginJarPackager(descriptorOutputJar).use { packager ->
       val patchedPluginXmlContent = patchPluginDescriptor(
         originalContent = originalPluginXmlContent,
-        pluginVersion = computePluginVersion(pluginVersion, buildNumberFromFile),
+        pluginVersion = computePluginVersion(pluginVersion, buildNumberFromFile)?.let { it + (targetPlatform?.versionSuffix ?: "") },
         sinceBuild = substituteBuildNumber(sinceBuild, buildNumberFromFile),
         untilBuild = substituteBuildNumber(untilBuild, buildNumberFromFile),
         contentModules = contentModules.associateBy { it.moduleElement.name },
         skippedContentModuleNames = skippedContentModuleNames,
         descriptorJar = descriptorJar,
+        targetPlatform = targetPlatform,
       )
       packager.addFile(PLUGIN_DESCRIPTOR_ENTRY_NAME, patchedPluginXmlContent, presentableOrigin = descriptorJar.pathString)
       packager.addEntriesFromJar(descriptorJar) { filePath, dataFetcher ->

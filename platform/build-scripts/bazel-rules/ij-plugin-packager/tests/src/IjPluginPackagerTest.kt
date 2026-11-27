@@ -1209,6 +1209,133 @@ internal class IjPluginPackagerTest {
     )
   }
 
+  @Test
+  fun replacesOsArchPlaceholderAndAddsVersionSuffixForTargetPlatform(@TempDir tempDirectory: Path) {
+    val pluginXml = """
+      <idea-plugin>
+        <id>my.plugin</id>
+        <dependencies>
+          <!-- OS/ARCH-DEPENDENCY-PLACEHOLDER -->
+          <plugin id="com.intellij.modules.platform"/>
+        </dependencies>
+      </idea-plugin>
+    """.trimIndent()
+
+    val patchedPluginXml = packPluginForTargetPlatform(tempDirectory, pluginXml, targetPlatform = "darwin_aarch64")
+
+    assertEquals(
+      """
+        <idea-plugin>
+          <id>my.plugin</id>
+          <version>1.2.3-mac-arm64</version>
+          <dependencies>
+            <plugin id="com.intellij.modules.os.mac" />
+            <plugin id="com.intellij.modules.arch.arm64" />
+            <plugin id="com.intellij.modules.platform" />
+          </dependencies>
+        </idea-plugin>
+      """.trimIndent(),
+      patchedPluginXml,
+    )
+  }
+
+  @Test
+  fun addsOsArchDependenciesToTheEndOfDependenciesWithoutPlaceholder(@TempDir tempDirectory: Path) {
+    val pluginXml = """
+      <idea-plugin>
+        <id>my.plugin</id>
+        <dependencies>
+          <plugin id="com.intellij.modules.platform"/>
+        </dependencies>
+      </idea-plugin>
+    """.trimIndent()
+
+    val patchedPluginXml = packPluginForTargetPlatform(tempDirectory, pluginXml, targetPlatform = "linux_x64")
+
+    assertEquals(
+      """
+        <idea-plugin>
+          <id>my.plugin</id>
+          <version>1.2.3-linux-x86_64</version>
+          <dependencies>
+            <plugin id="com.intellij.modules.platform" />
+            <plugin id="com.intellij.modules.os.linux" />
+            <plugin id="com.intellij.modules.arch.x86_64" />
+          </dependencies>
+        </idea-plugin>
+      """.trimIndent(),
+      patchedPluginXml,
+    )
+  }
+
+  @Test
+  fun createsDependenciesTagForTargetPlatform(@TempDir tempDirectory: Path) {
+    val patchedPluginXml = packPluginForTargetPlatform(tempDirectory, "<idea-plugin><id>my.plugin</id></idea-plugin>", targetPlatform = "windows_x64")
+
+    assertEquals(
+      """
+        <idea-plugin>
+          <id>my.plugin</id>
+          <version>1.2.3-windows-x86_64</version>
+          <dependencies>
+            <plugin id="com.intellij.modules.os.windows" />
+            <plugin id="com.intellij.modules.arch.x86_64" />
+          </dependencies>
+        </idea-plugin>
+      """.trimIndent(),
+      patchedPluginXml,
+    )
+  }
+
+  @Test
+  fun reportsErrorIfTargetPlatformIsUnknown(@TempDir tempDirectory: Path) {
+    val error = assertThrows(IjPluginPackagingException::class.java) {
+      packPluginForTargetPlatform(tempDirectory, "<idea-plugin><id>my.plugin</id></idea-plugin>", targetPlatform = "linux_riscv64")
+    }
+
+    assertEquals(
+      "Unknown target platform 'linux_riscv64'; expected <os>_<arch> with os in [darwin, linux, windows] and arch in [x64, aarch64]",
+      error.message,
+    )
+  }
+
+  @Test
+  fun reportsErrorIfTargetPlatformIsSpecifiedWithoutPluginVersion(@TempDir tempDirectory: Path) {
+    createDescriptorJar(tempDirectory.resolve("input"))
+
+    val error = assertThrows(IllegalArgumentException::class.java) {
+      IjPluginPackager.packPlugin(
+        args = listOf("output", "--descriptor_module", "descriptor:input/descriptor.jar", "--target_platform", "linux_x64"),
+        baseDir = tempDirectory,
+      )
+    }
+
+    assertEquals("--target_platform requires --plugin_version", error.message)
+  }
+
+  private fun packPluginForTargetPlatform(tempDirectory: Path, pluginXml: String, targetPlatform: String): String? {
+    directoryContent {
+      zip("descriptor.jar") {
+        dir("META-INF") {
+          file("plugin.xml", pluginXml)
+        }
+      }
+    }.generate(tempDirectory.resolve("input"))
+    IjPluginPackager.packPlugin(
+      args = listOf(
+        "output",
+        "--descriptor_module",
+        "descriptor:input/descriptor.jar",
+        "--plugin_version",
+        "1.2.3",
+        "--target_platform",
+        targetPlatform,
+      ),
+      baseDir = tempDirectory,
+    )
+    return readZipEntry(tempDirectory.resolve("output/lib/descriptor.jar"), "META-INF/plugin.xml")
+  }
+
   private fun createDescriptorJar(inputDirectory: Path) {
     directoryContent {
       zip("descriptor.jar") {

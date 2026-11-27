@@ -1,0 +1,38 @@
+load(":defs.bzl", "IJ_TARGET_PLATFORMS", "IJ_TARGET_PLATFORM_CONSTRAINTS", "ij_target_platform_info", "select_for_target_platform")
+
+# The target platforms of the IDE, one for each entry of `IJ_TARGET_PLATFORMS`.
+# Give one of them to `--platforms` to build a platform-specific `ij_plugin` target for that OS and architecture:
+#
+#     bazel build //plugins/jcef/plugin:plugin_plugin --platforms=@community//platform/build-scripts/bazel-rules/ij-target-platforms:ij_target_linux_x64
+#
+# Like the `jvm` platform of `@rules_jvm`, these platforms have no `parents`, so no native toolchain resolves for them.
+# The name of a platform is the name of its output directory, for example `bazel-out/ij_target_linux_x64-fastbuild`,
+# so the names have the `ij_target_` prefix.
+[
+    platform(
+        name = "ij_target_" + target_platform,
+        constraint_values = IJ_TARGET_PLATFORM_CONSTRAINTS[target_platform],
+        visibility = ["//visibility:public"],
+    )
+    for target_platform in IJ_TARGET_PLATFORMS
+]
+
+# The settings that match the OS and CPU of the target platform. Use them through `select_for_target_platform` in `defs.bzl`.
+[
+    config_setting(
+        name = target_platform,
+        constraint_values = IJ_TARGET_PLATFORM_CONSTRAINTS[target_platform],
+        visibility = ["//visibility:public"],
+    )
+    for target_platform in IJ_TARGET_PLATFORMS
+]
+
+# The `IJ_TARGET_PLATFORMS` entry of the target platform, or an empty string for another platform. `ij_plugin` reads it.
+ij_target_platform_info(
+    name = "target_platform",
+    platform = select_for_target_platform(
+        {target_platform: target_platform for target_platform in IJ_TARGET_PLATFORMS},
+        default = "",
+    ),
+    visibility = ["//visibility:public"],
+)

@@ -21,6 +21,8 @@ kt_jvm_library(
 jps_test(
     name = "ij-plugin-packager-tests",
     data = [
+        "//platform/build-scripts/bazel-rules/ij-plugin-packager/tests/smoke:platform-specific-data-tests-plugin-cross_platform",
+        "//platform/build-scripts/bazel-rules/ij-plugin-packager/tests/smoke:platform-specific-data-tests-plugin-linux_x64",
         "//platform/build-scripts/bazel-rules/ij-plugin-packager/tests/smoke:smoke-plugin-default-settings",
         "//platform/build-scripts/bazel-rules/ij-plugin-packager/tests/smoke:smoke-plugin-eap-settings",
         "//platform/build-scripts/bazel-rules/ij-plugin-packager/tests/smoke:smoke-plugin-exact-settings",
@@ -39,6 +41,8 @@ jps_test(
         "-Dij.plugin.packager.test.release=$(rlocationpath //platform/build-scripts/bazel-rules/ij-plugin-packager/tests/smoke:smoke-plugin-release-settings)",
         "-Dij.plugin.packager.test.restricted.range.in.release=$(rlocationpath //platform/build-scripts/bazel-rules/ij-plugin-packager/tests/smoke:smoke-plugin-with-restricted-compatibility-range-in-release)",
         "-Dij.plugin.packager.test.smoke=$(rlocationpath //platform/build-scripts/bazel-rules/ij-plugin-packager/tests/smoke:smoke-plugin-default-settings)",
+        "-Dij.plugin.packager.test.platform.specific.cross_platform=$(rlocationpath //platform/build-scripts/bazel-rules/ij-plugin-packager/tests/smoke:platform-specific-data-tests-plugin-cross_platform)",
+        "-Dij.plugin.packager.test.platform.specific.linux_x64=$(rlocationpath //platform/build-scripts/bazel-rules/ij-plugin-packager/tests/smoke:platform-specific-data-tests-plugin-linux_x64)",
         "-Dij.plugin.packager.test.smoke.file.attributes=$(rlocationpath //platform/build-scripts/bazel-rules/ij-plugin-packager/tests/smoke:smoke-plugin-file-attributes)",
     ],
     runtime_deps = [":ij-plugin-packager-tests-lib"],

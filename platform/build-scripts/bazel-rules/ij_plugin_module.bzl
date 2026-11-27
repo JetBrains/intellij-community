@@ -1,5 +1,5 @@
 load("@rules_java//java:defs.bzl", "JavaInfo")
-load("@rules_jvm//:jvm.bzl", _jvm_library = "jvm_library")
+load("@rules_jvm//:jvm.bzl", _jvm_library = "jvm_library", _jvm_platform_transition = "jvm_platform_transition")
 load("@rules_kotlin//kotlin/internal:defs.bzl", _KtJvmInfo = "KtJvmInfo")
 load("@rules_pkg//pkg:providers.bzl", "PackageFilegroupInfo", "PackageFilesInfo")
 load(":content_module_jar.bzl", _module_output_jar = "module_output_jar")
@@ -10,6 +10,7 @@ PluginModuleInfo = provider(
         "all_output_jars": "All JARs that should be packed together with the module inside the plugin distribution",
         "non_classpath_data": "Files and directories to be copied to the plugin distribution; consists of structs with `file`, `relative_path` and `mode` properties",
         "packed_jar_entry_renamings": "Entries of `packed_deps` JARs to rename or skip; consists of structs with `jars`, `renamed` (a dict of the source path to the new path) and `skipped` (a list of source paths) properties",
+        "platform_specific": "Whether `non_classpath_data` is a `select()`, so the data depends on the target platform",
     },
 )
 
@@ -132,7 +133,8 @@ def _check_entry_path(path, label):
         )
 
 def _ij_plugin_module_impl(ctx):
-    module = ctx.attr.module
+    # the `jvm` transition of the attribute makes it a list
+    module = ctx.attr.module[0]
     kt_jvm_info = module[_KtJvmInfo]
 
     module_jar = _module_output_jar(module)
@@ -152,15 +154,19 @@ def _ij_plugin_module_impl(ctx):
             all_output_jars = all_output_jars,
             non_classpath_data = _collect_non_classpath_data(ctx.attr.non_classpath_data),
             packed_jar_entry_renamings = _collect_entry_renamings(ctx.attr.packed_deps_entry_renaming, jars_by_label),
+            platform_specific = ctx.attr.platform_specific,
         ),
     ]
 
+# `module`, `packed_deps` and `packed_deps_entry_renaming` have the `jvm` transition, so each variant of a platform-specific plugin
+# shares one compilation of the module. `non_classpath_data` has no transition, so its `select()` sees the target platform of the plugin.
 _ij_plugin_module = rule(
     implementation = _ij_plugin_module_impl,
     attrs = {
         "module": attr.label(
             mandatory = True,
             providers = [[JavaInfo, _KtJvmInfo]],
+            cfg = _jvm_platform_transition,
         ),
         "non_classpath_data": attr.label_list(
             providers = [[PackageFilesInfo], [PackageFilegroupInfo]],
@@ -172,10 +178,17 @@ _ij_plugin_module = rule(
             bits. The mode applies to each regular file that the target maps, also to each file of a mapped directory. The default mode is
             `0644`. The `ij_plugin` rule writes each mode other than `0644` to `file-attributes.txt`.
             Symbolic links pointing to files under the same directory are copied as symbolic links inside the distribution.
+            For platform-specific data, use `select_for_target_platform` from `//platform/build-scripts/bazel-rules/ij-target-platforms:defs.bzl`.
+            Its `default` value is the data of the cross-platform variant. The plugin then needs `platform_specific = True`.
             """,
+        ),
+        "platform_specific": attr.bool(
+            doc = "Whether `non_classpath_data` is a `select()`. The `ij_plugin_module` macro sets it.",
+            default = False,
         ),
         "packed_deps": attr.label_list(
             providers = [JavaInfo],
+            cfg = _jvm_platform_transition,
             doc = """Dependencies that are packed together with this module in the plugin distribution.
 
             For a content module, the packager merges these JARs into the content module JAR.
@@ -184,6 +197,7 @@ _ij_plugin_module = rule(
             """,
         ),
         "packed_deps_entry_renaming": attr.label_keyed_string_dict(
+            cfg = _jvm_platform_transition,
             doc = """Entries of the `packed_deps` JARs that the packager renames or skips.
 
             Each key is a label from `packed_deps`. Each value is a JSON object that maps the path of an entry in the JARs of that label
@@ -217,6 +231,9 @@ def ij_plugin_module(
         module_name: Name of the content module or JPS module for the plugin descriptor module
         non_classpath_data: `pkg_files` or `pkg_filegroup` targets that map files and directories to paths in the distribution.
             A `pkg_files` target can state the mode of its files with `pkg_attributes(mode = ...)`.
+            For platform-specific data, use `select_for_target_platform` from `//platform/build-scripts/bazel-rules/ij-target-platforms:defs.bzl`.
+            Its `default` value is the data of the cross-platform variant.
+            A plugin with such a module needs `platform_specific = True`.
         packed_deps: Dependencies that should be packed together with this module in the plugin distribution
         packed_deps_entry_renaming: A dict that maps a label from `packed_deps` to a dict of entry paths in its JARs.
             The inner dict maps the path of an entry to its new path, or to `$skip` to leave the entry out.
@@ -243,6 +260,7 @@ def ij_plugin_module(
         name = name + "_plugin_module",
         module = name,
         non_classpath_data = non_classpath_data,
+        platform_specific = type(non_classpath_data) == "select",
         packed_deps = packed_deps,
         packed_deps_entry_renaming = encoded_entry_renaming,
         tags = kwargs.get("tags", []),

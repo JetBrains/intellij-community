@@ -1097,6 +1097,7 @@ internal class BazelBuildFileGenerator(
         }
       }
       insertManuallyWrittenAttributes(manuallyWrittenAttributes.getManuallyWrittenAttributes(moduleDescriptor, DIRECTORY_NAME_ATTRIBUTE, pluginTargetName))
+      insertManuallyWrittenAttributes(manuallyWrittenAttributes.getManuallyWrittenAttributes(moduleDescriptor, PLATFORM_SPECIFIC_ATTRIBUTE, pluginTargetName))
       // the distribution is consumed from other packages: by the build scripts building this plugin by Bazel,
       // and by the test comparing the result with the build scripts' own output
       visibility(arrayOf("//visibility:public"))

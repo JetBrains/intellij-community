@@ -41,9 +41,12 @@ def _unpack_tar_archive_impl(ctx):
     archive = ctx.file.archive
     directory = ctx.actions.declare_directory(ctx.label.name)
     bsdtar = ctx.toolchains[_TAR_TOOLCHAIN_TYPE]
+    arguments = ["-x", "-f", archive.path, "-C", directory.path]
+    if ctx.attr.strip_components:
+        arguments.extend(["--strip-components", str(ctx.attr.strip_components)])
     ctx.actions.run(
         executable = bsdtar.tarinfo.binary,
-        arguments = ["-x", "-f", archive.path, "-C", directory.path],
+        arguments = arguments,
         inputs = [archive],
         tools = bsdtar.default.files,
         outputs = [directory],
@@ -64,6 +67,10 @@ unpack_tar_archive = rule(
             mandatory = True,
             allow_single_file = [".tar", ".tar.gz", ".tgz"],
             doc = "The archive to unpack, for example the `files` target of a `download_repo` repository.",
+        ),
+        "strip_components": attr.int(
+            doc = "The number of leading path components to remove from each entry. An entry with fewer components is not unpacked.",
+            default = 0,
         ),
     },
     toolchains = [_TAR_TOOLCHAIN_TYPE],

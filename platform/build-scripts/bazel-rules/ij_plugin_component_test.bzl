@@ -70,6 +70,7 @@ def _fixture_plugin_module_impl(ctx):
             all_output_jars = jars,
             non_classpath_data = data,
             packed_jar_entry_renamings = renamings,
+            platform_specific = False,
         ),
     ]
 

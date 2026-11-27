@@ -14,6 +14,7 @@ import kotlin.io.path.pathString
  * and bodies of content module descriptors are inlined in the corresponding 'module' tags wrapped into CDATA.
  * The `xi:include` elements of `plugin.xml` and of the inlined content module descriptors are replaced, see [inlineXIncludes].
  * The descriptor file in the JAR of a content module stays unchanged.
+ * If [targetPlatform] is not `null`, `<dependencies>` gets its OS and architecture plugins, see [loadWithOsArchDependencies].
  * @param descriptorJar the JAR with `plugin.xml`
  * @param contentModules maps from a name of a content module to the text of its descriptor
  * @param skippedContentModuleNames names of content modules which are not included in the distribution; their 'module' tags are removed
@@ -26,8 +27,9 @@ internal fun patchPluginDescriptor(
   contentModules: Map<String, ContentModuleData>,
   skippedContentModuleNames: Set<String>,
   descriptorJar: Path,
+  targetPlatform: TargetPlatform?,
 ): ByteArray {
-  val pluginDescriptorRoot = JDOMUtil.load(originalContent)
+  val pluginDescriptorRoot = if (targetPlatform == null) JDOMUtil.load(originalContent) else loadWithOsArchDependencies(originalContent, targetPlatform)
   inlineXIncludes(pluginDescriptorRoot, descriptorJar, PLUGIN_DESCRIPTOR_ENTRY_NAME)
   insertVersionAndCompatibilityRange(pluginDescriptorRoot, pluginVersion = pluginVersion, sinceBuild = sinceBuild, untilBuild = untilBuild)
   embedContentModules(pluginDescriptorRoot, contentModules, skippedContentModuleNames, descriptorJar.pathString)
@@ -175,6 +177,25 @@ private fun insertVersionAndCompatibilityRange(rootElement: Element, pluginVersi
   if (pluginVersion != null) {
     getOrCreateTag(rootElement, "version").text = pluginVersion
   }
+}
+
+/**
+ * Loads the descriptor and adds the OS and architecture `plugin` elements of [targetPlatform] to `<dependencies>`.
+ * The elements replace [OS_ARCH_DEPENDENCY_PLACEHOLDER], as in the build scripts. The replacement is in the raw text, because
+ * [JDOMUtil.load] drops comments. Without the placeholder, the elements go to the end of `<dependencies>`, and the tag is created if it is absent.
+ */
+private fun loadWithOsArchDependencies(originalContent: ByteArray, targetPlatform: TargetPlatform): Element {
+  val originalText = originalContent.toString(Charsets.UTF_8)
+  if (originalText.contains(OS_ARCH_DEPENDENCY_PLACEHOLDER)) {
+    val dependenciesText = targetPlatform.dependencyPluginIds.joinToString("\n") { "<plugin id=\"$it\"/>" }
+    return JDOMUtil.load(originalText.replace(OS_ARCH_DEPENDENCY_PLACEHOLDER, dependenciesText))
+  }
+  val rootElement = JDOMUtil.load(originalContent)
+  val dependenciesElement = getOrCreateTag(rootElement, "dependencies")
+  for (pluginId in targetPlatform.dependencyPluginIds) {
+    dependenciesElement.addContent(Element("plugin").setAttribute("id", pluginId))
+  }
+  return rootElement
 }
 
 private fun getOrCreateTag(rootElement: Element, tagName: String): Element {

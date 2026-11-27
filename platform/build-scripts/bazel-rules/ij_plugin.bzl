@@ -5,13 +5,20 @@ load(
     _IdeStabilityLevelProvider = "IdeStabilityLevelProvider",
     _PluginVersionProvider = "PluginVersionProvider",
 )
+load(
+    "@community//platform/build-scripts/bazel-rules/ij-target-platforms:defs.bzl",
+    "IJ_TARGET_HOST_PLATFORM",
+    "IJ_TARGET_PLATFORMS",
+    _IjTargetPlatformInfo = "IjTargetPlatformInfo",
+    _ij_target_platform = "ij_target_platform",
+)
 load("@rules_java//java/common:java_common.bzl", "java_common")
-load("@rules_jvm//:jvm.bzl", _jvm_platform_transition = "jvm_platform_transition")
 load("@rules_kotlin//kotlin/internal:defs.bzl", _KtJvmInfo = "KtJvmInfo")
 load("//platform/build-scripts/bazel-rules:ij_plugin_module.bzl", _PluginModuleInfo = "PluginModuleInfo")
 load(":content_module_jar.bzl", _module_output_jar = "module_output_jar")
 
 def _ij_plugin_impl(ctx):
+    _check_platform_specific_modules(ctx)
     plugin_descriptor_module_info = _plugin_module_info(ctx.attr.descriptor_module)
     dir_name = _computeDirectoryName(ctx.attr.directory_name, plugin_descriptor_module_info.module_name)
     dist_dir_name = ctx.label.name + _DIST_DIRECTORY_SUFFIX
@@ -50,6 +57,11 @@ def _ij_plugin_impl(ctx):
         args.add("--build_number_file")
         args.add(default_ide_build_number_file)
         inputs.append(default_ide_build_number_file)
+
+    target_platform = ctx.attr._target_platform[_IjTargetPlatformInfo].platform
+    if ctx.attr.platform_specific and target_platform:
+        args.add("--target_platform")
+        args.add(target_platform)
 
     args.add("--packed_modules")
     args.add(packed_modules_file)
@@ -113,6 +125,17 @@ def _ij_plugin_impl(ctx):
         DefaultInfo(files = depset([output_dir, packed_modules_file, file_attributes_file])),
     ]
 
+def _check_platform_specific_modules(ctx):
+    if ctx.attr.platform_specific:
+        return
+    for target in [ctx.attr.descriptor_module] + ctx.attr.content_modules:
+        if _PluginModuleInfo in target and target[_PluginModuleInfo].platform_specific:
+            fail(
+                "%s has platform-specific data, so the plugin must have `platform_specific = True`. " % target.label +
+                "Without it, the plugin is always built for the `jvm` platform, and the data of each platform is left out.",
+                attr = "platform_specific",
+            )
+
 def _plugin_module_info(target):
     if _PluginModuleInfo in target:
         return target[_PluginModuleInfo]
@@ -125,6 +148,7 @@ def _plugin_module_info(target):
         all_output_jars = [module_jar],
         non_classpath_data = [],
         packed_jar_entry_renamings = [],
+        platform_specific = False,
     )
 
 def _add_non_classpath_data(args, inputs, module_info, root_output_directory = ""):
@@ -197,6 +221,30 @@ def _module_name_to_directory_name(module_name):
         module_name = module_name[:-len(".plugin")]
     return module_name.replace(".", "-")
 
+# The target platforms of the variants of a platform-specific plugin. See `//platform/build-scripts/bazel-rules/ij-target-platforms`.
+_VARIANT_PLATFORMS = [_ij_target_platform(platform) for platform in IJ_TARGET_PLATFORMS]
+
+_JVM_PLATFORM = Label("@rules_jvm//rules/impl/platforms:jvm")
+
+# The variant for the OS and CPU of the machine that runs Bazel.
+_HOST_VARIANT_PLATFORM = _ij_target_platform(IJ_TARGET_HOST_PLATFORM) if IJ_TARGET_HOST_PLATFORM else _JVM_PLATFORM
+
+def _ij_plugin_platform_transition_impl(settings, attr):
+    if not attr.platform_specific:
+        return {"//command_line_option:platforms": [_JVM_PLATFORM]}
+    platforms = settings["//command_line_option:platforms"]
+    if len(platforms) == 1 and (platforms[0] in _VARIANT_PLATFORMS or platforms[0] == _JVM_PLATFORM):
+        return {"//command_line_option:platforms": platforms}
+    return {"//command_line_option:platforms": [_HOST_VARIANT_PLATFORM]}
+
+# For a platform-specific plugin, keeps a variant platform or the `jvm` platform, and changes each other platform to the host variant.
+# For another plugin, sets the `jvm` platform.
+_ij_plugin_platform_transition = transition(
+    implementation = _ij_plugin_platform_transition_impl,
+    inputs = ["//command_line_option:platforms"],
+    outputs = ["//command_line_option:platforms"],
+)
+
 ij_plugin = rule(
     doc = """\
 Builds a directory containing a plugin distribution for IntelliJ-based IDEs.
@@ -210,6 +258,8 @@ Each line is `<relative path>:<mode>`, for example `bin/launcher.sh:0755`. The p
 The mode has four octal digits. The lines are sorted by path. The file is empty when all files have the mode `0644`.
 The modes come from the `pkg_attributes` of `non_classpath_data`. Bazel writes each file of the plugin directory with the mode `0555`,
 so a consumer must take the modes from this file and not from the disk.
+
+A plugin with platform-specific data has `platform_specific = True`. See the doc of that attribute.
 
 This rule is experimental, and its API may change. Do not migrate plugins to it yet.
 """,
@@ -233,6 +283,11 @@ This rule is experimental, and its API may change. Do not migrate plugins to it 
         "_tool_java_runtime": attr.label(
             default = Label("@bazel_tools//tools/jdk:current_java_runtime"),
             cfg = "exec",
+        ),
+        # No `cfg`, so the target platform is the one that `_ij_plugin_platform_transition` gives.
+        "_target_platform": attr.label(
+            default = Label("//platform/build-scripts/bazel-rules/ij-target-platforms:target_platform"),
+            providers = [_IjTargetPlatformInfo],
         ),
         "_default_ide_build_number_file": attr.label(
             allow_single_file = True,
@@ -283,6 +338,32 @@ For example, `intellij.foo.bar.plugin` gives `foo-bar`.
 """,
             default = "$auto",
         ),
+        "platform_specific": attr.bool(
+            doc = """\
+Whether a module of the plugin has platform-specific data.
+
+A module states such data in `non_classpath_data` with `select_for_target_platform` from
+`//platform/build-scripts/bazel-rules/ij-target-platforms:defs.bzl`.
+The rule reports an error if a module has a `select()` there and this attribute is `False`.
+
+If the value is `False`, the target platform of the plugin is always the `jvm` platform.
+If the value is `True`, the target platform depends on the platform of the configuration:
+
+- One of the `ij_target_<platform>` platforms in `//platform/build-scripts/bazel-rules/ij-target-platforms`: the rule keeps it.
+  The plugin contains the data of that platform, and its output is in the `bazel-out/ij_target_<platform>-fastbuild` directory.
+  The version in `plugin.xml` gets the `-<os>-<arch>` suffix, for example `-linux-x86_64`, and `<dependencies>` gets the
+  `com.intellij.modules.os.<os>` and `com.intellij.modules.arch.<arch>` plugins, as the build scripts do for a layout of one platform.
+  These dependencies replace the `<!-- OS/ARCH-DEPENDENCY-PLACEHOLDER -->` comment. Without the comment, they go to the end of `<dependencies>`.
+  The command line or the transition of a consuming target can set the platform.
+- The `jvm` platform of `@rules_jvm`: the rule keeps it, and the output is in the `bazel-out/jvm-fastbuild` directory.
+  The `jvm` platform has no OS, so the default branch of each `select()` gives the data of this cross-platform variant.
+- Any other platform, for example the host platform of a build without `--platforms`: the rule uses the `ij_target_<platform>`
+  platform of the OS and CPU of the machine that runs Bazel.
+
+`jps-to-bazel` keeps a manually written value of this attribute in `BUILD.bazel`.
+""",
+            default = False,
+        ),
         "since_build": attr.string(
             doc = """\
 The minimum IDE build number compatible with the plugin.
@@ -316,5 +397,5 @@ The following placeholders are supported:
         ),
     },
     implementation = _ij_plugin_impl,
-    cfg = _jvm_platform_transition,
+    cfg = _ij_plugin_platform_transition,
 )
