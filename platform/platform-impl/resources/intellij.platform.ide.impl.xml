@@ -598,8 +598,6 @@
     <statistics.counterUsagesCollector implementationClass="com.intellij.platform.ide.menu.MainMenuCollector"/>
     <editorEmptyStateComponentProvider implementation="com.intellij.openapi.fileEditor.impl.EditorEmptyTextComponentProvider" order="last"/>
     <editorEmptyTextProvider implementation="com.intellij.openapi.fileEditor.impl.DefaultEditorEmptyTextProvider" order="last"/>
-    <registryKey key="plugin.manager.unified.page" defaultValue="true"
-                 description="Enable the unified Plugins settings page"/>
     <registryKey key="plugin.manager.unified.page.standalone.dialog" defaultValue="true"
                  description="Open the unified Plugins page in its own dialog from the toolbar, menu, search, and welcome screen"
                  restartRequired="false"/>

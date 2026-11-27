@@ -2,7 +2,6 @@
 package com.intellij.ide.plugins
 
 import com.intellij.ide.plugins.marketplace.statistics.enums.PluginManagerOpenSourceEnum
-import com.intellij.ide.plugins.newui.TabbedPaneHeaderComponent
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.DialogBuilder
 import com.intellij.openapi.util.NlsSafe
@@ -23,11 +22,7 @@ object PluginManagerConfigurableUtils {
       dialogBuilder.centerPanel(
         JBUI.Panels.simplePanel(configurable.createComponent().apply {
           border = JBUI.Borders.customLine(JBColor.border(), 0, 1, 1, 1)
-        }).addToTop(configurable.topComponent.apply {
-          if (this is TabbedPaneHeaderComponent) {
-            setWelcomeScreen(true)
-          }
-        })
+        }).addToTop(configurable.topComponent)
       )
       dialogBuilder.addOkAction()
       dialogBuilder.addCancelAction()

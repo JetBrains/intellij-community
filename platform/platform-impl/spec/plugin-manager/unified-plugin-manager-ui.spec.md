@@ -2,11 +2,9 @@
 name: Unified Plugin Manager UI
 description: Stable behavior for the unified Plugins page, its sources, and its navigation.
 targets:
-  - ../../src/com/intellij/ide/plugins/InstalledPluginsTabSearchResultPanel.kt
   - ../../src/com/intellij/ide/plugins/PluginCategoryPromotionProvider.kt
   - ../../src/com/intellij/ide/plugins/PluginManagerConfigurable.kt
   - ../../src/com/intellij/ide/plugins/PluginManagerConfigurableTreeRenderer.java
-  - ../../src/com/intellij/ide/plugins/PluginsPageSession.kt
   - ../../src/com/intellij/ide/plugins/UnifiedPluginsPageFeature.kt
   - ../../src/com/intellij/ide/plugins/UnifiedPluginsPageSession.kt
   - ../../src/com/intellij/ide/plugins/marketplace/statistics/UnifiedPluginSearchStatistics.kt
@@ -96,7 +94,6 @@ This specification covers the page structure, section model, search, source load
 ### Non-goals
 
 - This specification does not define incidental insets, exact spacing, or Swing implementation classes.
-- This specification does not require the legacy search completion popup or its shortcut.
 - This specification does not define the rollout mechanism.
 - This specification does not assign classes to architecture layers.
 - This specification does not define loading problem classification or notification reporting.
@@ -124,17 +121,15 @@ This specification covers the page structure, section model, search, source load
   )
 
 - With the standalone dialog switch enabled, the toolbar, File menu, action search, and local welcome buttons must open the unified Plugins page without the Settings tree.
-- The Settings tree must keep Plugins. The legacy page must keep its current entry-point route.
+- The Settings tree must keep Plugins.
 - The standalone entry-point dialog must prefer a content width of 900 scaled pixels and use its own saved window size.
 - The standalone entry-point dialog must show Apply so users can save plugin changes without closing it.
   [@test] ../../testSrc/com/intellij/ide/plugins/UnifiedPluginsPageFeatureTest.kt (
-    `standalone dialog is available when both switches are enabled`;
-    `standalone dialog switch restores the Settings route`;
-    `legacy page does not use the standalone entry point`
+    `standalone dialog is available when its switch is enabled`;
+    `standalone dialog switch restores the Settings route`
   )
   [@test] ../../testSrc/com/intellij/ide/plugins/PluginManagerConfigurableRoutingTest.kt (
     `standalone entry point prefers a wider unified page`;
-    `standalone entry point does not widen the legacy page`;
     `entry point opens a standalone dialog with Apply and its own size key`;
     `welcome entry point keeps the Settings route when the switch is off`
   )
@@ -255,7 +250,8 @@ Untested: Product welcome buttons on a remote backend keep the Settings route be
     `query scope changes source intent without changing visible query`
   )
   [@test] ../../testSrc/com/intellij/ide/plugins/PluginManagerConfigurableRoutingTest.kt (
-    `unified Installed navigation applies immediately`
+    `unified Installed navigation applies immediately`;
+    `deprecated tab methods navigate the unified page`
   )
 
 - An initial Marketplace navigation must start its search without loading Suggested.
@@ -818,10 +814,8 @@ Untested: No focused test verifies Shift-selection across sections.
 - Install, Update, and Restart actions must use the secondary button style in unified rows and details.
 - In Islands, secondary row buttons must use the theme's border color for accented surfaces.
 - A row button with a custom border color must use that color.
-- The legacy Plugins page must keep its existing action button style.
   [@test] ../../testSrc/com/intellij/ide/plugins/unified/LegacyPluginRowFactoryTest.kt (
-    `unified host uses secondary plugin action buttons`;
-    `legacy plugin action buttons keep custom colors`
+    `unified host uses secondary plugin action buttons`
   )
 
 - Suggested must show a “More on JetBrains Marketplace” link after its plugin rows.
@@ -864,7 +858,7 @@ Untested: No focused test verifies Shift-selection across sections.
     `density variant selects 32 pixel icons`
   )
 
-- Plugin names must use regular font weight in both Plugins lists.
+- Plugin names in the list must use regular font weight.
 
 Untested: No focused test verifies the font weight of plugin names.
 
@@ -892,7 +886,7 @@ Untested: No focused test verifies the font weight of plugin names.
     `details page spacing is enabled only for the unified page`
   )
 
-- In both Plugins pages, Additional Info must let users select text and copy it with the standard shortcut.
+- Additional Info must let users select text and copy it with the standard shortcut.
 - This applies to the plugin ID, version, rating, download count, size, date, required plugins, and internal repository field.
 
 Untested: No focused test verifies text selection and copying in Additional Info.

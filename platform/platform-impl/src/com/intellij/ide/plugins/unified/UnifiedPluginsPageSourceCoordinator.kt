@@ -2,7 +2,6 @@
 package com.intellij.ide.plugins.unified
 
 import com.intellij.core.CoreBundle
-import com.intellij.ide.plugins.InstalledPluginsTabSearchResultPanel
 import com.intellij.ide.plugins.MarketplaceTabSearchSortByOptions
 import com.intellij.ide.plugins.newui.MyPluginModel
 import com.intellij.ide.plugins.newui.PluginPreparedUpdateState
@@ -726,13 +725,32 @@ private fun filterPluginItems(
     .mapNotNull { item ->
       val searchQuery = parser.searchQuery ?: return@mapNotNull LocalPluginSearchMatch(item, 0.0)
       val model = item.modelHandle?.model ?: return@mapNotNull null
-      InstalledPluginsTabSearchResultPanel.computeSearchQueryRelevance(model, searchQuery)
+      computeSearchQueryRelevance(model, searchQuery)
         ?.let { LocalPluginSearchMatch(item, it) }
     }
     .toList()
   cancellationCheck()
   return matches.sortedWith(localPluginComparator(sortBy, categoryRelevance, hasTextSearch = parser.searchQuery != null))
     .map(LocalPluginSearchMatch::item)
+}
+
+private fun computeSearchQueryRelevance(descriptor: PluginUiModel, searchQuery: String): Double? {
+  val name = descriptor.name
+  if (name != null && StringUtil.containsIgnoreCase(name, searchQuery)) {
+    return 100.0 + (searchQuery.length / name.length.coerceAtLeast(1).toDouble())
+  }
+
+  val description = descriptor.description
+  if (description != null && StringUtil.containsIgnoreCase(description, searchQuery)) {
+    return 50.0 + (searchQuery.length / description.length.coerceAtLeast(1).toDouble())
+  }
+
+  val pluginId = descriptor.pluginId.idString
+  if (StringUtil.containsIgnoreCase(pluginId, searchQuery)) {
+    return 20.0 + (searchQuery.length / pluginId.length.coerceAtLeast(1).toDouble())
+  }
+
+  return null
 }
 
 private data class LocalPluginSearchMatch(
@@ -840,7 +858,7 @@ private fun filterRepositoryPluginItems(
     .mapNotNull { item ->
       val searchQuery = parser.searchQuery ?: return@mapNotNull 0.0 to item
       val model = item.modelHandle?.model ?: return@mapNotNull null
-      InstalledPluginsTabSearchResultPanel.computeSearchQueryRelevance(model, searchQuery)?.let { it to item }
+      computeSearchQueryRelevance(model, searchQuery)?.let { it to item }
     }
     .sortedByDescending(Pair<Double, PluginItemState>::first)
     .map(Pair<Double, PluginItemState>::second)
@@ -867,7 +885,7 @@ private fun filterInternalPluginItems(
     .mapNotNull { item ->
       val searchQuery = parser.searchQuery ?: return@mapNotNull LocalPluginSearchMatch(item, 0.0)
       val model = item.modelHandle?.model ?: return@mapNotNull null
-      InstalledPluginsTabSearchResultPanel.computeSearchQueryRelevance(model, searchQuery)
+      computeSearchQueryRelevance(model, searchQuery)
         ?.let { LocalPluginSearchMatch(item, it) }
     }
     .toList()

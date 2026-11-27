@@ -17,7 +17,6 @@ import com.intellij.openapi.options.newEditor.SettingsFilter
 import com.intellij.openapi.options.newEditor.SpotlightPainter
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
-import com.intellij.openapi.util.registry.Registry
 import com.intellij.testFramework.replaceService
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.RegistryKey
@@ -54,31 +53,27 @@ internal class PluginManagerConfigurableRoutingTest {
   }
 
   @Test
-  @RegistryKey(key = UnifiedPluginsPageFeature.REGISTRY_KEY, value = "false")
-  fun `disabled flag creates legacy session`(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
-    val session = createPluginsPageSession(null, PluginManagerOpenSourceEnum.OTHER)
+  @Suppress("DEPRECATION")
+  fun `deprecated tab methods navigate the unified page`(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+    val configurable = PluginManagerConfigurable()
     try {
-      assertThat(session).isInstanceOf(PluginManagerConfigurablePanel::class.java)
+      assertThat(configurable.isMarketplaceTabShowing()).isFalse()
+      assertThat(configurable.isInstalledTabShowing()).isFalse()
+
+      configurable.openMarketplaceTab("Marketplace query")
+      assertThat(searchField(configurable).text).isEqualTo("Marketplace query")
+      assertThat(configurable.isMarketplaceTabShowing()).isTrue()
+      assertThat(configurable.isInstalledTabShowing()).isTrue()
+
+      configurable.openInstalledTab("Installed query")
+      assertThat(searchField(configurable).text).isEqualTo("Installed query")
     }
     finally {
-      Disposer.dispose(session)
+      configurable.disposeUIResources()
     }
   }
 
   @Test
-  @RegistryKey(key = UnifiedPluginsPageFeature.REGISTRY_KEY, value = "true")
-  fun `enabled flag creates unified session`(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
-    val session = createPluginsPageSession(null, PluginManagerOpenSourceEnum.OTHER)
-    try {
-      assertThat(session).isInstanceOf(UnifiedPluginsPageSession::class.java)
-    }
-    finally {
-      Disposer.dispose(session)
-    }
-  }
-
-  @Test
-  @RegistryKey(key = UnifiedPluginsPageFeature.REGISTRY_KEY, value = "true")
   fun `standalone entry point prefers a wider unified page`(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
     val embedded = PluginManagerConfigurable()
     val standalone = PluginManagerConfigurable.createForStandaloneEntryPoint(PluginManagerOpenSourceEnum.TOOLBAR)
@@ -97,19 +92,6 @@ internal class PluginManagerConfigurableRoutingTest {
   }
 
   @Test
-  @RegistryKey(key = UnifiedPluginsPageFeature.REGISTRY_KEY, value = "false")
-  fun `standalone entry point does not widen the legacy page`(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
-    val configurable = PluginManagerConfigurable.createForStandaloneEntryPoint(PluginManagerOpenSourceEnum.TOOLBAR)
-    try {
-      assertThat(configurable.createComponent().preferredSize.width).isEqualTo(JBUI.scale(800))
-    }
-    finally {
-      configurable.disposeUIResources()
-    }
-  }
-
-  @Test
-  @RegistryKey(key = UnifiedPluginsPageFeature.REGISTRY_KEY, value = "true")
   @RegistryKey(key = UnifiedPluginsPageFeature.STANDALONE_DIALOG_REGISTRY_KEY, value = "true")
   fun `entry point opens a standalone dialog with Apply and its own size key`(@TestDisposable disposable: Disposable): Unit =
     timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
@@ -125,7 +107,6 @@ internal class PluginManagerConfigurableRoutingTest {
     }
 
   @Test
-  @RegistryKey(key = UnifiedPluginsPageFeature.REGISTRY_KEY, value = "true")
   @RegistryKey(key = UnifiedPluginsPageFeature.STANDALONE_DIALOG_REGISTRY_KEY, value = "false")
   fun `welcome entry point keeps the Settings route when the switch is off`(@TestDisposable disposable: Disposable): Unit =
     timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
@@ -139,7 +120,6 @@ internal class PluginManagerConfigurableRoutingTest {
     }
 
   @Test
-  @RegistryKey(key = UnifiedPluginsPageFeature.REGISTRY_KEY, value = "true")
   fun `unified enableSearch applies only when its action runs`(): Unit =
     timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
       val configurable = PluginManagerConfigurable()
@@ -159,7 +139,6 @@ internal class PluginManagerConfigurableRoutingTest {
     }
 
   @Test
-  @RegistryKey(key = UnifiedPluginsPageFeature.REGISTRY_KEY, value = "true")
   fun `unified navigation ignores Spotlight refresh until Settings search starts`(): Unit =
     timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
       val configurable = PluginManagerConfigurable()
@@ -185,7 +164,6 @@ internal class PluginManagerConfigurableRoutingTest {
     }
 
   @Test
-  @RegistryKey(key = UnifiedPluginsPageFeature.REGISTRY_KEY, value = "true")
   fun `unified Installed navigation applies immediately`(): Unit =
     timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
       val configurable = PluginManagerConfigurable()
@@ -200,7 +178,6 @@ internal class PluginManagerConfigurableRoutingTest {
     }
 
   @Test
-  @RegistryKey(key = UnifiedPluginsPageFeature.REGISTRY_KEY, value = "true")
   fun `action from a disposed unified session does not affect a new session`(): Unit =
     timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
       val configurable = PluginManagerConfigurable()
@@ -219,44 +196,6 @@ internal class PluginManagerConfigurableRoutingTest {
     }
 
   @Test
-  @RegistryKey(key = UnifiedPluginsPageFeature.REGISTRY_KEY, value = "false")
-  fun `legacy Installed search remains deferred`(): Unit =
-    timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
-      val configurable = PluginManagerConfigurable()
-      try {
-        val action = configurable.openInstalledTabWithSearch("Installed query")!!
-
-        assertThat(configurable.isInstalledTabShowing()).isTrue()
-        assertThat(settingsSearchAction(configurable, "")).isNull()
-
-        action.run()
-
-        assertThat(settingsSearchAction(configurable, "")).isNotNull()
-      }
-      finally {
-        configurable.disposeUIResources()
-      }
-    }
-
-  @Test
-  fun `registry changes do not replace an open session`(@TestDisposable disposable: Disposable): Unit =
-    timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
-      val enabledOverride = Disposer.newDisposable(disposable, "unified page enabled")
-      Registry.get(UnifiedPluginsPageFeature.REGISTRY_KEY).setValue(true, enabledOverride)
-      val configurable = PluginManagerConfigurable()
-      try {
-        val firstComponent = configurable.createComponent()
-        Disposer.dispose(enabledOverride)
-
-        assertThat(configurable.createComponent()).isSameAs(firstComponent)
-      }
-      finally {
-        configurable.disposeUIResources()
-      }
-    }
-
-  @Test
-  @RegistryKey(key = UnifiedPluginsPageFeature.REGISTRY_KEY, value = "true")
   fun `unified page hides shared header status controls`(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
     val configurable = PluginManagerConfigurable()
     try {
@@ -274,10 +213,9 @@ internal class PluginManagerConfigurableRoutingTest {
   }
 
   @Test
-  @RegistryKey(key = UnifiedPluginsPageFeature.REGISTRY_KEY, value = "true")
   fun `standalone unified page aligns the Islands search border with section titles`(): Unit =
     timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
-      val session = createPluginsPageSession(null, PluginManagerOpenSourceEnum.NOTIFICATION, isStandaloneConfigurable = true)
+      val session = UnifiedPluginsPageSession(null, PluginManagerOpenSourceEnum.NOTIFICATION, isStandaloneConfigurable = true)
       try {
         val controller = RecordingTopController()
         val header = session.getCenterComponent(controller)
@@ -301,25 +239,6 @@ internal class PluginManagerConfigurableRoutingTest {
     }
 
   @Test
-  @RegistryKey(key = UnifiedPluginsPageFeature.REGISTRY_KEY, value = "false")
-  fun `legacy page keeps shared header status controls`(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
-    val configurable = PluginManagerConfigurable()
-    try {
-      val controller = RecordingTopController()
-
-      configurable.getCenterComponent(controller)
-
-      assertThat(controller.progressIndicatorVisible).isNull()
-      assertThat(controller.resetActionVisible).isNull()
-      assertThat(controller.centerComponentGap).isNull()
-    }
-    finally {
-      configurable.disposeUIResources()
-    }
-  }
-
-  @Test
-  @RegistryKey(key = UnifiedPluginsPageFeature.REGISTRY_KEY, value = "true")
   fun `unified header keeps controls after the title`(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
     val configurable = PluginManagerConfigurable()
     try {
@@ -342,14 +261,12 @@ internal class PluginManagerConfigurableRoutingTest {
   }
 
   @Test
-  @RegistryKey(key = UnifiedPluginsPageFeature.REGISTRY_KEY, value = "true")
   fun `unified session supports content before center construction`() =
     timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
       assertComponentConstructionOrder(createContentFirst = true)
     }
 
   @Test
-  @RegistryKey(key = UnifiedPluginsPageFeature.REGISTRY_KEY, value = "true")
   fun `unified session supports center before content construction`() =
     timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
       assertComponentConstructionOrder(createContentFirst = false)

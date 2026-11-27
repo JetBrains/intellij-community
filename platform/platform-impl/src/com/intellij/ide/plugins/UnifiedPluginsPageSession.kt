@@ -65,6 +65,7 @@ import com.intellij.ide.plugins.unified.loadUnifiedPluginInternalGroup
 import com.intellij.ide.plugins.unified.pluginDetailsMode
 import com.intellij.ide.plugins.unified.unifiedPluginSearchStatistics
 import com.intellij.ide.plugins.unified.withEnrichmentReadiness
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.DataContext
 import com.intellij.openapi.actionSystem.DataSink
@@ -152,7 +153,7 @@ internal class UnifiedPluginsPageSession @RequiresEdt constructor(
   private val unifiedSearchLogger: (UnifiedPluginSearchStatistics, Int) -> Unit = { statistics, searchIndex ->
     PluginManagerUsageCollector.performUnifiedSearch(getActiveProject(), statistics, searchIndex)
   },
-) : PluginsPageSession {
+) : Disposable {
   private val pageReadyStart = TimeSource.Monotonic.markNow()
   private val uiTracker = PluginManagerUiTracker()
   private val categoryPromotionProviders = activeCategoryPromotionProviders()
@@ -405,7 +406,7 @@ internal class UnifiedPluginsPageSession @RequiresEdt constructor(
   }
 
   @RequiresEdt
-  override fun getCenterComponent(controller: Configurable.TopComponentController): JComponent {
+  fun getCenterComponent(controller: Configurable.TopComponentController): JComponent {
     controller.showProgressIndicator(false)
     controller.showResetAction(false)
     controller.setCenterComponentGap(JBUI.scale(if (isStandaloneConfigurable) 13 else -2))
@@ -414,19 +415,15 @@ internal class UnifiedPluginsPageSession @RequiresEdt constructor(
     return headerComponent
   }
 
-  override fun getComponent(): JComponent = contentComponent
+  fun getComponent(): JComponent = contentComponent
 
-  override fun getPreferredFocusedComponent(): JComponent = view.preferredFocusedComponent
+  fun getPreferredFocusedComponent(): JComponent = view.preferredFocusedComponent
 
-  override fun isMarketplaceTabShowing(): Boolean = true
-
-  override fun isInstalledTabShowing(): Boolean = true
-
-  override fun setInstallSource(source: FUSEventSource?) {
+  fun setInstallSource(source: FUSEventSource?) {
     host.setInstallSource(source)
   }
 
-  override fun cancel() {
+  fun cancel() {
     if (disposed || !applyState.resetWithSessionRemovalStarted()) return
     val resetJob = try {
       host.cancel(contentComponent)
@@ -440,11 +437,11 @@ internal class UnifiedPluginsPageSession @RequiresEdt constructor(
     }
   }
 
-  override fun isModified(): Boolean {
+  fun isModified(): Boolean {
     return !disposed && (actions.isModified() || host.isModified())
   }
 
-  override fun scheduleApply() {
+  fun scheduleApply() {
     synchronized(callbackLock) {
       if (applyScheduled || disposed) return
       applyScheduled = true
@@ -471,7 +468,7 @@ internal class UnifiedPluginsPageSession @RequiresEdt constructor(
   }
 
   @Throws(ConfigurationException::class)
-  override fun apply() {
+  fun apply() {
     check(!disposed) { "Unified plugins page is disposed" }
     actions.apply()
     applyState.operationStarted()
@@ -507,18 +504,18 @@ internal class UnifiedPluginsPageSession @RequiresEdt constructor(
     }
   }
 
-  override fun reset() {
+  fun reset() {
     if (disposed) return
     actions.reset()
     host.reset(contentComponent)
   }
 
-  override fun selectAndEnable(descriptors: Set<IdeaPluginDescriptor>) {
+  fun selectAndEnable(descriptors: Set<IdeaPluginDescriptor>) {
     host.enable(descriptors)
     select(descriptors.map(IdeaPluginDescriptor::getPluginId))
   }
 
-  override fun select(pluginIds: Collection<PluginId>) {
+  fun select(pluginIds: Collection<PluginId>) {
     if (disposed) return
     pendingSelection = PendingPluginSelection(pluginIds.toSet()).takeUnless { it.pluginIds.isEmpty() }
     if (applyPendingSelection()) {
@@ -527,10 +524,7 @@ internal class UnifiedPluginsPageSession @RequiresEdt constructor(
   }
 
   @RequiresEdt
-  override fun enableSearch(option: String?): Runnable? = enableSearch(option, ignoreTagMarketplaceTab = false)
-
-  @RequiresEdt
-  override fun enableSearch(option: String?, ignoreTagMarketplaceTab: Boolean): Runnable? {
+  fun enableSearch(option: String?, ignoreTagMarketplaceTab: Boolean = false): Runnable? {
     val query = option.orEmpty()
     val calledFromSpotlight = isCalledFromSpotlightPainter()
     // SpotlightPainter calls enableSearch("") when Settings opens. Ignore this refresh before it invalidates a pending navigation request.
@@ -553,7 +547,7 @@ internal class UnifiedPluginsPageSession @RequiresEdt constructor(
   }
 
   @RequiresEdt
-  override fun openMarketplaceTab(option: String) {
+  fun openMarketplaceTab(option: String) {
     applyQueryIntent(
       normalizeMarketplaceNavigationQuery(option),
       requestFocus = true,
@@ -562,18 +556,12 @@ internal class UnifiedPluginsPageSession @RequiresEdt constructor(
   }
 
   @RequiresEdt
-  override fun openInstalledTab(option: String) {
+  fun openInstalledTab(option: String) {
     applyQueryIntent(
       option,
       requestFocus = true,
       scope = PluginsQueryScope.Installed,
     )
-  }
-
-  @RequiresEdt
-  override fun openInstalledTabWithSearch(option: String): Runnable? {
-    openInstalledTab(option)
-    return null
   }
 
   @RequiresEdt
@@ -1023,6 +1011,16 @@ private data class PendingUnifiedSearch(
   val searchIndex: Int,
   val start: TimeMark,
 )
+
+internal data class PluginsPageInitialNavigation(
+  val query: String,
+  val target: PluginsPageInitialNavigationTarget,
+)
+
+internal enum class PluginsPageInitialNavigationTarget {
+  Marketplace,
+  Installed,
+}
 
 private fun PluginsPageInitialNavigation?.toQueryState(): PluginsQueryState {
   if (this == null) return initialPluginsQueryState("")

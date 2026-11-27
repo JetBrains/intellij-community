@@ -46,7 +46,7 @@ Add or change a requirement in the same changelist as its implementation. Keep f
 
 ## Scope
 
-This specification covers loading problems in both Plugins pages and startup notifications.
+This specification covers loading problems in the Plugins page and startup notifications.
 
 The [UI contract](./unified-plugin-manager-ui.spec.md) owns page layout, search, ordering, and source request failures.
 The [operation contract](./plugin-operations.spec.md) owns action execution, Apply, Reset, and installation failures.

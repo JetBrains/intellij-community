@@ -6,13 +6,11 @@ import com.intellij.ide.plugins.PluginManagerConfigurable
 import com.intellij.ide.plugins.PluginManagerCore
 import com.intellij.ide.plugins.PluginUtils
 import com.intellij.ide.plugins.RepositoryHelper
-import com.intellij.ide.plugins.UnifiedPluginsPageFeature
 import com.intellij.ide.plugins.newui.SearchWords
 import com.intellij.notification.NotificationGroupManager
 import com.intellij.notification.NotificationType
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
-import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.diagnostic.getOrHandleException
 import com.intellij.openapi.diagnostic.thisLogger
 import com.intellij.openapi.extensions.PluginDescriptor
@@ -76,17 +74,7 @@ object PluginsMissingUpdateSourceNotifier {
           project,
           configurable,
           Runnable {
-            if (UnifiedPluginsPageFeature.isEnabled()) {
-              configurable.navigateToInstalled(SearchWords.PLUGIN_UPDATE_SOURCE.value + null.getPresentableName())
-            }
-            else {
-              configurable.navigateToInstalled("")
-              @Suppress("DEPRECATION")  //case will be removed after full switching to UnifiedPluginsPageFeature
-              val search = configurable.enableSearch(SearchWords.PLUGIN_UPDATE_SOURCE.value + null.getPresentableName())
-              if (search != null) {
-                ApplicationManager.getApplication().invokeLater(search)
-              }
-            }
+            configurable.navigateToInstalled(SearchWords.PLUGIN_UPDATE_SOURCE.value + null.getPresentableName())
           }
         )
       }

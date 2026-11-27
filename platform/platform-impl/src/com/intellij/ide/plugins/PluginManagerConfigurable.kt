@@ -40,7 +40,7 @@ import javax.swing.JComponent
 
 @ApiStatus.Internal
 class PluginManagerConfigurable() : SearchableConfigurable, Configurable.NoScroll, Configurable.NoMargin, Configurable.TopComponentProvider {
-  private var myPanel: PluginsPageSession? = null
+  private var myPanel: UnifiedPluginsPageSession? = null
   private var openSource: PluginManagerOpenSourceEnum? = null
   private var isStandaloneConfigurable = false
   private var useWideStandaloneDefault = false
@@ -77,7 +77,7 @@ class PluginManagerConfigurable() : SearchableConfigurable, Configurable.NoScrol
     }
 
     val component = panel.getComponent()
-    if (useWideStandaloneDefault && panel is UnifiedPluginsPageSession) {
+    if (useWideStandaloneDefault) {
       val preferredSize = component.preferredSize
       component.preferredSize = Dimension(JBUI.scale(900), preferredSize.height)
     }
@@ -87,16 +87,12 @@ class PluginManagerConfigurable() : SearchableConfigurable, Configurable.NoScrol
   override fun getPreferredFocusedComponent(): JComponent? = myPanel?.getPreferredFocusedComponent()
 
   @RequiresEdt
-  private fun createPanelIfNeeded(
-    searchQuery: String? = null,
-    initialNavigation: PluginsPageInitialNavigation? = null,
-  ): PluginsPageSession {
+  private fun createPanelIfNeeded(initialNavigation: PluginsPageInitialNavigation? = null): UnifiedPluginsPageSession {
     if (myPanel == null) {
-      myPanel = createPluginsPageSession(
-        searchQuery,
+      myPanel = UnifiedPluginsPageSession(
+        initialNavigation,
         openSource ?: PluginManagerOpenSourceEnum.OTHER,
         isStandaloneConfigurable,
-        initialNavigation,
       )
     }
     return myPanel!!
@@ -153,21 +149,21 @@ class PluginManagerConfigurable() : SearchableConfigurable, Configurable.NoScrol
   @RequiresEdt
   @Deprecated("Use Settings.select with an option or a plugin navigation method.")
   override fun enableSearch(option: String?): Runnable? {
-    return createPanelIfNeeded(option).enableSearch(option)
+    return createPanelIfNeeded().enableSearch(option)
   }
 
   @RequiresEdt
   @Deprecated("Use Settings.select with an option or a plugin navigation method.")
   fun enableSearch(option: String?, ignoreTagMarketplaceTab: Boolean): Runnable? {
-    return createPanelIfNeeded(option).enableSearch(option, ignoreTagMarketplaceTab)
+    return createPanelIfNeeded().enableSearch(option, ignoreTagMarketplaceTab)
   }
 
   fun isMarketplaceTabShowing(): Boolean {
-    return myPanel != null && myPanel!!.isMarketplaceTabShowing()
+    return myPanel != null
   }
 
   fun isInstalledTabShowing(): Boolean {
-    return myPanel != null && myPanel!!.isInstalledTabShowing()
+    return myPanel != null
   }
 
   @RequiresEdt
@@ -179,35 +175,21 @@ class PluginManagerConfigurable() : SearchableConfigurable, Configurable.NoScrol
 
   @RequiresEdt
   fun navigateToInstalled(query: String) {
-    val search = openInstalledTabWithSearch(query)
-    if (search != null) {
-      ApplicationManager.getApplication().invokeLater(search)
-    }
+    createPanelIfNeeded(
+      initialNavigation = PluginsPageInitialNavigation(query, PluginsPageInitialNavigationTarget.Installed),
+    ).openInstalledTab(query)
   }
 
   @RequiresEdt
   @Deprecated("Use navigateToMarketplace(option).", ReplaceWith("navigateToMarketplace(option)"))
   fun openMarketplaceTab(option: String) {
-    createPanelIfNeeded(
-      searchQuery = option,
-      initialNavigation = PluginsPageInitialNavigation(option, PluginsPageInitialNavigationTarget.Marketplace),
-    ).openMarketplaceTab(option)
+    navigateToMarketplace(option)
   }
 
   @RequiresEdt
   @Deprecated("Use navigateToInstalled(option).", ReplaceWith("navigateToInstalled(option)"))
   fun openInstalledTab(option: String) {
-    createPanelIfNeeded(
-      searchQuery = option,
-      initialNavigation = PluginsPageInitialNavigation(option, PluginsPageInitialNavigationTarget.Installed),
-    ).openInstalledTab(option)
-  }
-
-  @RequiresEdt
-  internal fun openInstalledTabWithSearch(option: String): Runnable? {
-    return createPanelIfNeeded(
-      initialNavigation = PluginsPageInitialNavigation(option, PluginsPageInitialNavigationTarget.Installed),
-    ).openInstalledTabWithSearch(option)
+    navigateToInstalled(option)
   }
 
   @RequiresEdt
@@ -227,7 +209,6 @@ class PluginManagerConfigurable() : SearchableConfigurable, Configurable.NoScrol
 
   companion object {
     const val ID: String = "preferences.pluginManager"
-    const val SELECTION_TAB_KEY: String = "PluginConfigurable.selectionTab"
     private const val STANDALONE_DIALOG_DIMENSION_KEY: String = "UnifiedPluginsPage.StandaloneDialog"
 
     @JvmField

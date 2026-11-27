@@ -9,29 +9,14 @@ import org.junit.jupiter.api.Test
 @TestApplication
 internal class UnifiedPluginsPageFeatureTest {
   @Test
-  @RegistryKey(key = UnifiedPluginsPageFeature.REGISTRY_KEY, value = "true")
-  fun `unified page can be enabled for the next page session`() {
-    assertThat(UnifiedPluginsPageFeature.isEnabled()).isTrue()
-  }
-
-  @Test
-  @RegistryKey(key = UnifiedPluginsPageFeature.REGISTRY_KEY, value = "true")
   @RegistryKey(key = UnifiedPluginsPageFeature.STANDALONE_DIALOG_REGISTRY_KEY, value = "true")
-  fun `standalone dialog is available when both switches are enabled`() {
+  fun `standalone dialog is available when its switch is enabled`() {
     assertThat(UnifiedPluginsPageFeature.isStandaloneDialogEnabled()).isTrue()
   }
 
   @Test
-  @RegistryKey(key = UnifiedPluginsPageFeature.REGISTRY_KEY, value = "true")
   @RegistryKey(key = UnifiedPluginsPageFeature.STANDALONE_DIALOG_REGISTRY_KEY, value = "false")
   fun `standalone dialog switch restores the Settings route`() {
-    assertThat(UnifiedPluginsPageFeature.isStandaloneDialogEnabled()).isFalse()
-  }
-
-  @Test
-  @RegistryKey(key = UnifiedPluginsPageFeature.REGISTRY_KEY, value = "false")
-  @RegistryKey(key = UnifiedPluginsPageFeature.STANDALONE_DIALOG_REGISTRY_KEY, value = "true")
-  fun `legacy page does not use the standalone entry point`() {
     assertThat(UnifiedPluginsPageFeature.isStandaloneDialogEnabled()).isFalse()
   }
 

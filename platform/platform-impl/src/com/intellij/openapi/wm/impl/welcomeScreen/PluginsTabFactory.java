@@ -6,7 +6,6 @@ import com.intellij.ide.plugins.CountComponent;
 import com.intellij.ide.plugins.PluginManagerConfigurable;
 import com.intellij.ide.plugins.newui.PluginUpdatesService;
 import com.intellij.ide.plugins.newui.PluginUpdateSubscription;
-import com.intellij.ide.plugins.newui.TabbedPaneHeaderComponent;
 import com.intellij.openapi.Disposable;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.util.NlsSafe;
@@ -93,9 +92,6 @@ public final class PluginsTabFactory implements WelcomeTabFactory {
         }
       }
     });
-    if (topComponent instanceof TabbedPaneHeaderComponent tabbedPanel) {
-      tabbedPanel.setWelcomeScreen(true);
-    }
     return pluginsPanel;
   }
 }

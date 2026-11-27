@@ -162,8 +162,6 @@ internal class UnifiedPluginsPageSessionTest {
         assertThat(searchField.text).isEqualTo("initial query")
         assertThat(session.getPreferredFocusedComponent()).isSameAs(searchField.textEditor)
         assertThat(searchField.textEditor.actionListeners).isNotEmpty()
-        assertThat(session.isMarketplaceTabShowing()).isTrue()
-        assertThat(session.isInstalledTabShowing()).isTrue()
 
         session.enableSearch("enabled query")!!.run()
         assertThat(searchField.text).isEqualTo("enabled query")
@@ -1325,7 +1323,7 @@ internal class UnifiedPluginsPageSessionTest {
       val marketplaceProvider = FixedMarketplaceDataProvider()
       val session = createSession(null, provider, marketplaceProvider)
       try {
-        session.openInstalledTabWithSearch("Local Plugin")
+        session.openInstalledTab("Local Plugin")
 
         waitForPluginIds(session.getComponent(), setOf("local.plugin"))
         assertThat(marketplaceProvider.searchQueries).isEmpty()

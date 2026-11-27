@@ -1,7 +1,6 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.ide.plugins.newui
 
-import com.intellij.ide.plugins.marketplace.PluginSearchResult
 import com.intellij.ide.plugins.marketplace.CheckErrorsResult
 import com.intellij.ide.plugins.marketplace.SetEnabledStateResult
 import com.intellij.openapi.actionSystem.AnAction
@@ -146,28 +145,6 @@ internal object PluginModelAsyncOperationsExecutor {
   ): PluginUiModel? {
     if (customizer == null || descriptor.detailsLoaded) return descriptor
     return UiPluginManager.getInstance().loadPluginDetails(descriptor)
-  }
-
-  suspend fun performMarketplaceSearch(
-    query: String,
-  ): PluginSearchResult {
-    return withContext(Dispatchers.IO) {
-      val pluginManager = UiPluginManager.getInstance()
-      pluginManager.executeMarketplaceQuery(query, 10000, true)
-    }
-  }
-
-  suspend fun getCustomRepositoriesPluginMap(): Map<String, List<PluginUiModel>> {
-    return withContext(Dispatchers.IO) {
-      val pluginManager = UiPluginManager.getInstance()
-      pluginManager.getCustomRepositoryPluginMap()
-    }
-  }
-
-  suspend fun loadUpdates(): List<PluginUiModel> {
-    return withContext(Dispatchers.IO) {
-      PluginUpdatesService.getInstance().awaitUpdates().toList()
-    }
   }
 
   @JvmOverloads
