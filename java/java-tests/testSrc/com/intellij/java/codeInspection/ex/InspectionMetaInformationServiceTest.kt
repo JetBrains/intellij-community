@@ -4,44 +4,33 @@ package com.intellij.java.codeInspection.ex
 import com.intellij.codeInspection.ex.InspectionMetaInformationService
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
-import com.intellij.testFramework.ApplicationRule
-import com.intellij.testFramework.InitInspectionRule
-import com.intellij.testFramework.TemporaryDirectory
+import com.intellij.testFramework.TemporaryDirectoryExtension
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.loadAndUseProjectInLoadComponentStateMode
-import com.intellij.testFramework.statement
+import com.intellij.testFramework.runInInitMode
 import kotlinx.coroutines.runBlocking
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.rules.TestRule
-import org.junit.runner.Description
-import org.junit.runners.model.Statement
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
 import java.nio.file.Paths
 
+@TestApplication
 class InspectionMetaInformationServiceTest {
+  @JvmField
+  @RegisterExtension
+  val tempDirManager = TemporaryDirectoryExtension()
 
-  companion object {
-    @JvmField
-    @ClassRule
-    val appRule = ApplicationRule()
+  @AfterEach
+  fun invalidateMetaInformationService() {
+    service<InspectionMetaInformationService>().invalidateState()
   }
 
-  @Rule
-  @JvmField
-  val tempDirManager = TemporaryDirectory()
-
-  @Rule
-  @JvmField
-  val initInspectionRule = InitInspectionRule()
-
-  @Rule
-  @JvmField
-  val invalidateMetaInformationServiceRule = InvalidateMetaInformationServiceRule()
-
   private fun doTest(task: suspend (Project) -> Unit) {
-    runBlocking {
-      loadAndUseProjectInLoadComponentStateMode(tempDirManager, { Paths.get(it.path) }, task)
+    runInInitMode {
+      runBlocking {
+        loadAndUseProjectInLoadComponentStateMode(tempDirManager, { Paths.get(it.path) }, task)
+      }
     }
   }
 
@@ -53,15 +42,4 @@ class InspectionMetaInformationServiceTest {
       assertEquals(listOf(476, 754), state.inspections["NullableProblems"]?.cweIds)
     }
   }
-
-  class InvalidateMetaInformationServiceRule : TestRule {
-    override fun apply(base: Statement, description: Description): Statement = statement {
-      try {
-        base.evaluate()
-      } finally {
-        service<InspectionMetaInformationService>().invalidateState()
-      }
-    }
-  }
-
 }

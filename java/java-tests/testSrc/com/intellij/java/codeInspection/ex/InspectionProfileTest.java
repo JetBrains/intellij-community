@@ -22,8 +22,11 @@ import com.intellij.codeInspection.incorrectFormatting.IncorrectFormattingInspec
 import com.intellij.codeInspection.unusedSymbol.UnusedSymbolLocalInspection;
 import com.intellij.diagnostic.ThreadDumper;
 import com.intellij.execution.junit.codeInspection.naming.TestClassNamingConvention;
+import com.intellij.ide.impl.OpenProjectTask;
 import com.intellij.ide.plugins.PluginManagerCore;
+import com.intellij.openapi.Disposable;
 import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.util.JDOMUtil;
 import com.intellij.profile.ProfileChangeAdapter;
@@ -34,7 +37,10 @@ import com.intellij.profile.codeInspection.ui.header.InspectionProfileSchemesPan
 import com.intellij.psi.PsiModifier;
 import com.intellij.psi.search.scope.packageSet.NamedScope;
 import com.intellij.testFramework.InspectionsKt;
-import com.intellij.testFramework.LightIdeaTestCase;
+import com.intellij.testFramework.TestApplicationManager;
+import com.intellij.testFramework.TestDataProvider;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.ConcurrencyUtil;
 import com.intellij.util.containers.ContainerUtil;
 import com.siyeh.ig.naming.ClassNamingConvention;
@@ -46,6 +52,9 @@ import org.jdom.Element;
 import org.jdom.JDOMException;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -57,35 +66,45 @@ import java.util.concurrent.TimeoutException;
 import java.util.stream.Collectors;
 
 import static com.intellij.testFramework.assertions.Assertions.assertThat;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.disposableFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.tempPathFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
-public class InspectionProfileTest extends LightIdeaTestCase {
+@TestApplication
+public class InspectionProfileTest {
   private static final String PROFILE = "ToConvert";
 
-  @Override
-  protected void setUp() throws Exception {
+  @SuppressWarnings("deprecation")
+  private static final TestFixture<Project> projectFixture = projectFixture(tempPathFixture(), OpenProjectTask.build(), true);
+
+  private final TestFixture<Disposable> disposableFixture = disposableFixture();
+
+  @BeforeEach
+  void setUp() {
     //noinspection AssignmentToStaticFieldFromInstanceMethod
     InspectionProfileImpl.INIT_INSPECTIONS = true;
-    super.setUp();
+    TestApplicationManager.getInstance().setDataProvider(new TestDataProvider(projectFixture.get()), disposableFixture.get());
     InspectionToolRegistrar.getInstance().createTools();
   }
 
-  @Override
-  protected void tearDown() throws Exception {
-    try {
-      //noinspection SuperTearDownInFinally
-      super.tearDown();
-    }
-    finally {
-      //noinspection AssignmentToStaticFieldFromInstanceMethod
-      InspectionProfileImpl.INIT_INSPECTIONS = false;
-      getApplicationProfileManager().deleteProfile(PROFILE);
-    }
+  @AfterEach
+  void tearDown() {
+    //noinspection AssignmentToStaticFieldFromInstanceMethod
+    InspectionProfileImpl.INIT_INSPECTIONS = false;
+    getApplicationProfileManager().deleteProfile(PROFILE);
   }
 
   private static @NotNull BaseInspectionProfileManager getApplicationProfileManager() {
     return (BaseInspectionProfileManager)InspectionProfileManager.getInstance();
   }
 
+  @Test
   public void testCopytProfile() throws Exception {
     final Element element = loadProfile();
     final InspectionProfileImpl profile = createProfile();
@@ -110,9 +129,9 @@ public class InspectionProfileTest extends LightIdeaTestCase {
     return root;
   }
 
-  private @NotNull InspectionProfileImpl importProfile(Element toImportElement) {
+  private static @NotNull InspectionProfileImpl importProfile(Element toImportElement) {
     InspectionProfileImpl profile =
-      InspectionProfileSchemesPanel.importInspectionProfile(toImportElement, getApplicationProfileManager(), getProject());
+      InspectionProfileSchemesPanel.importInspectionProfile(toImportElement, getApplicationProfileManager(), projectFixture.get());
     return Objects.requireNonNull(profile);
   }
 
@@ -124,21 +143,23 @@ public class InspectionProfileTest extends LightIdeaTestCase {
     return new InspectionProfileImpl(PROFILE, InspectionToolRegistrar.getInstance(), base);
   }
 
+  @Test
   public void testModificationWithoutModification() {
     InspectionProfileImpl profile = createProfile();
-    assertNotEmpty(profile.getAllTools());
+    assertThat(profile.getAllTools()).isNotEmpty();
     assertTrue(profile.wasInitialized());
     profile.modifyProfile(_ -> {});
     assertTrue(profile.wasInitialized());
-    assertNotEmpty(profile.getAllTools());
+    assertThat(profile.getAllTools()).isNotEmpty();
   }
 
+  @Test
   public void testSameNameSharedProfile() {
     BaseInspectionProfileManager profileManager = getApplicationProfileManager();
     InspectionProfileImpl localProfile = createProfile();
     updateProfile(profileManager, localProfile);
 
-    ProjectInspectionProfileManager projectProfileManager = ProjectInspectionProfileManager.getInstance(getProject());
+    ProjectInspectionProfileManager projectProfileManager = ProjectInspectionProfileManager.getInstance(projectFixture.get());
     try {
       // normally on open project profile wrappers are init for both managers
       updateProfile(profileManager, localProfile);
@@ -153,9 +174,10 @@ public class InspectionProfileTest extends LightIdeaTestCase {
     }
   }
 
+  @Test
   public void testProfileChangeAdapter() {
     boolean[] called = new boolean[1];
-    getProject().getMessageBus().connect(getTestRootDisposable()).subscribe(ProfileChangeAdapter.TOPIC, new ProfileChangeAdapter() {
+    projectFixture.get().getMessageBus().connect(disposableFixture.get()).subscribe(ProfileChangeAdapter.TOPIC, new ProfileChangeAdapter() {
       @Override
       public void profileActivated(@Nullable InspectionProfile oldProfile, @Nullable InspectionProfile profile) {
         called[0] = true;
@@ -168,7 +190,7 @@ public class InspectionProfileTest extends LightIdeaTestCase {
     applicationProfileManager.setRootProfile(PROFILE);
     assertTrue(called[0]);
 
-    ProjectInspectionProfileManager projectProfileManager = ProjectInspectionProfileManager.getInstance(getProject());
+    ProjectInspectionProfileManager projectProfileManager = ProjectInspectionProfileManager.getInstance(projectFixture.get());
     try {
       called[0] = false;
       final InspectionProfileImpl profile2 = createProfile();
@@ -181,12 +203,13 @@ public class InspectionProfileTest extends LightIdeaTestCase {
     }
   }
 
+  @Test
   public void testSetProfileWithSameName() {
     final InspectionProfileImpl applicationProfile = createProfile();
     final BaseInspectionProfileManager applicationProfileManager = getApplicationProfileManager();
     applicationProfileManager.addProfile(applicationProfile);
 
-    ProjectInspectionProfileManager projectProfileManager = ProjectInspectionProfileManager.getInstance(getProject());
+    ProjectInspectionProfileManager projectProfileManager = ProjectInspectionProfileManager.getInstance(projectFixture.get());
     try {
       applicationProfileManager.setRootProfile(PROFILE);
       projectProfileManager.useApplicationProfile(PROFILE); // see ProjectInspectionToolsConfigurable.applyRootProfile()
@@ -208,6 +231,7 @@ public class InspectionProfileTest extends LightIdeaTestCase {
     profileManager.fireProfileChanged(localProfile);
   }
 
+  @Test
   public void testCustomTextAttributes() throws IOException, JDOMException {
     @Language("XML") String content = """
       <profile version="1.0">
@@ -216,7 +240,7 @@ public class InspectionProfileTest extends LightIdeaTestCase {
       </profile>""";
     var profile = createProfile();
     readFromXml(profile, content);
-    var tool = profile.getInspectionTool("Convert2Lambda", getProject());
+    var tool = profile.getInspectionTool("Convert2Lambda", projectFixture.get());
     assertNotNull(tool);
     var editorAttributes = profile.getEditorAttributes("Convert2Lambda", null);
     assertNotNull(editorAttributes);
@@ -224,6 +248,7 @@ public class InspectionProfileTest extends LightIdeaTestCase {
     assertThat(profile.writeScheme()).isEqualTo(JDOMUtil.load(content));
   }
 
+  @Test
   public void testConvertOldProfile() throws Exception {
     @Language("XML") String content = """
       <inspections version="1.0">
@@ -304,6 +329,7 @@ public class InspectionProfileTest extends LightIdeaTestCase {
                            </profile>""");
   }
 
+  @Test
   public void testReloadProfileWithUnknownScopes() throws Exception {
     @Language("XML") String content = "<profile version=\"1.0\">\n" +
                                       "  <option name=\"myName\" value=\"" +
@@ -324,10 +350,12 @@ public class InspectionProfileTest extends LightIdeaTestCase {
     assertThat(profile.writeScheme()).isEqualTo(element);
   }
 
+  @Test
   public void testDefaultScope(){
 
   }
 
+  @Test
   public void testMergeUnusedDeclarationAndUnusedSymbol() throws Exception {
     //no specific settings
     InspectionProfileImpl profile = createEmptyProfile();
@@ -360,7 +388,7 @@ public class InspectionProfileTest extends LightIdeaTestCase {
     profile.readExternal(unusedProfile);
     InspectionToolRegistrar.getInstance().createTools();
     profile.modifyProfile(it -> {
-      InspectionToolWrapper<?, ?> toolWrapper = it.getInspectionTool("unused", getProject());
+      InspectionToolWrapper<?, ?> toolWrapper = it.getInspectionTool("unused", projectFixture.get());
       UnusedDeclarationInspectionBase tool = (UnusedDeclarationInspectionBase)toolWrapper.getTool();
       tool.ADD_NONJAVA_TO_ENTRIES = true;
       UnusedSymbolLocalInspection inspectionTool = tool.getSharedLocalInspectionTool();
@@ -398,6 +426,7 @@ public class InspectionProfileTest extends LightIdeaTestCase {
     assertThat(importedProfile.writeScheme()).isEqualTo(mergedElement);
   }
 
+  @Test
   public void testDefaultScopeDisabled() throws Exception {
     @Language("XML") String content = """
       <inspections version="1.0">
@@ -408,10 +437,11 @@ public class InspectionProfileTest extends LightIdeaTestCase {
       </inspections>""";
     InspectionProfileImpl profile = createProfile();
     readFromXml(profile, content);
-    ToolsImpl tools = profile.getTools("MissingJavadoc", getProject());
+    ToolsImpl tools = profile.getTools("MissingJavadoc", projectFixture.get());
     assertFalse(tools.getDefaultState().isEnabled());
   }
 
+  @Test
   public void testDefaultScopeEnabled() throws Exception {
     @Language("XML") String content = """
       <inspections version="1.0">
@@ -422,10 +452,11 @@ public class InspectionProfileTest extends LightIdeaTestCase {
       </inspections>""";
     InspectionProfileImpl profile = createProfile();
     readFromXml(profile, content);
-    ToolsImpl tools = profile.getTools("MissingJavadoc", getProject());
+    ToolsImpl tools = profile.getTools("MissingJavadoc", projectFixture.get());
     assertTrue(tools.getDefaultState().isEnabled());
   }
 
+  @Test
   public void testScopesInNamingConventions() throws Exception {
     @Language("XML") String unchanged = """
       <profile version="1.0">
@@ -479,10 +510,10 @@ public class InspectionProfileTest extends LightIdeaTestCase {
     InspectionProfileImpl profile = createProfile(new InspectionProfileImpl("foo"));
     readFromXml(profile, unchanged);
     assertEquals(unchanged, serialize(profile));
-    ToolsImpl tools = profile.getToolsOrNull("NewClassNamingConvention", getProject());
+    ToolsImpl tools = profile.getToolsOrNull("NewClassNamingConvention", projectFixture.get());
     assertTrue(tools.isEnabled());
     for (ScopeToolState toolState : tools.getTools()) {
-      NamedScope scope = toolState.getScope(getProject());
+      NamedScope scope = toolState.getScope(projectFixture.get());
       assertNotNull(scope);
       String scopeName = scope.getScopeId();
       NewClassNamingConventionInspection tool = (NewClassNamingConventionInspection)toolState.getTool().getTool();
@@ -498,6 +529,7 @@ public class InspectionProfileTest extends LightIdeaTestCase {
     }
   }
 
+  @Test
   public void testMergeNamingConventions() throws Exception {
     //no specific settings
     InspectionProfileImpl profile = createEmptyProfile();
@@ -565,7 +597,7 @@ public class InspectionProfileTest extends LightIdeaTestCase {
       </profile>""";
     profile.readExternal(JDOMUtil.load(customSettingsText));
     assertEquals(customSettingsText, serialize(profile));
-    InspectionToolWrapper<?, ?> wrapper = profile.getInspectionTool("NewClassNamingConvention", getProject());
+    InspectionToolWrapper<?, ?> wrapper = profile.getInspectionTool("NewClassNamingConvention", projectFixture.get());
     assertNotNull(wrapper);
     NewClassNamingConventionInspection tool = (NewClassNamingConventionInspection)wrapper.getTool();
     assertEquals(256, tool.getNamingConventionBean("AnnotationNamingConvention").m_maxLength);
@@ -585,6 +617,7 @@ public class InspectionProfileTest extends LightIdeaTestCase {
     assertThat(importedProfile.writeScheme()).isEqualTo(mergedElement);
   }
 
+  @Test
   public void testKeepUnloadedMergeNamingConventions() throws Exception {
       String unchanged = """
         <profile version="1.0">
@@ -615,6 +648,7 @@ public class InspectionProfileTest extends LightIdeaTestCase {
       assertEquals(unchanged, serialize(profile));
     }
 
+  @Test
   public void testMergeMethodNamingConventions() throws Exception {
     var profile = createEmptyProfile();
 
@@ -639,7 +673,7 @@ public class InspectionProfileTest extends LightIdeaTestCase {
     readFromXml(profile, customSettingsText);
     assertEquals(customSettingsText, serialize(profile));
 
-    var wrapper = profile.getInspectionTool("NewMethodNamingConvention", getProject());
+    var wrapper = profile.getInspectionTool("NewMethodNamingConvention", projectFixture.get());
     assertNotNull(wrapper);
     var tool = (NewMethodNamingConventionInspection)wrapper.getTool();
     assertEquals("i_[a-z][A-Za-z\\d]*", tool.getNamingConventionBean("InstanceMethodNamingConvention").m_regex);
@@ -659,6 +693,7 @@ public class InspectionProfileTest extends LightIdeaTestCase {
     assertThat(importedProfile.writeScheme()).isEqualTo(mergedElement);
   }
 
+  @Test
   public void testMergeFieldNamingConventions() throws Exception {
     var profile = createEmptyProfile();
 
@@ -682,7 +717,7 @@ public class InspectionProfileTest extends LightIdeaTestCase {
     readFromXml(profile, customSettingsText);
     assertEquals(customSettingsText, serialize(profile));
 
-    var wrapper = profile.getInspectionTool("FieldNamingConvention", getProject());
+    var wrapper = profile.getInspectionTool("FieldNamingConvention", projectFixture.get());
     assertNotNull(wrapper);
     var tool = (FieldNamingConventionInspection)wrapper.getTool();
     assertTrue(profile.isToolEnabled(HighlightDisplayKey.find("FieldNamingConvention"), null));
@@ -701,6 +736,7 @@ public class InspectionProfileTest extends LightIdeaTestCase {
     assertThat(importedProfile.writeScheme()).isEqualTo(mergedElement);
   }
 
+  @Test
   public void testDisabledNamingConvention() throws Exception {
     InspectionProfileImpl profile = createEmptyProfile();
     @Language("XML") String customSettingsText = """
@@ -714,13 +750,14 @@ public class InspectionProfileTest extends LightIdeaTestCase {
     readFromXml(profile, customSettingsText);
     assertEquals(customSettingsText, serialize(profile));
 
-    InspectionToolWrapper<?, ?> wrapper = profile.getInspectionTool("NewClassNamingConvention", getProject());
+    InspectionToolWrapper<?, ?> wrapper = profile.getInspectionTool("NewClassNamingConvention", projectFixture.get());
     assertNotNull(wrapper);
     NewClassNamingConventionInspection tool = (NewClassNamingConventionInspection)wrapper.getTool();
     assertTrue(new TestClassNamingConvention().isEnabledByDefault());
     assertFalse(tool.isConventionEnabled("JUnitTestClassNamingConvention"));
   }
 
+  @Test
   public void testStoredMemberVisibility() throws Exception {
     InspectionProfileImpl profile = createProfile(new InspectionProfileImpl("foo"));
     profile.readExternal(JDOMUtil.load("""
@@ -739,7 +776,7 @@ public class InspectionProfileTest extends LightIdeaTestCase {
                                            </inspection_tool>
                                          </profile>"""));
     profile.modifyProfile(it -> {
-      InspectionToolWrapper<?, ?> toolWrapper = it.getInspectionTool("unused", getProject());
+      InspectionToolWrapper<?, ?> toolWrapper = it.getInspectionTool("unused", projectFixture.get());
       UnusedDeclarationInspectionBase tool = (UnusedDeclarationInspectionBase)toolWrapper.getTool();
       UnusedSymbolLocalInspection inspectionTool = tool.getSharedLocalInspectionTool();
       inspectionTool.setClassVisibility(PsiModifier.PUBLIC);
@@ -764,6 +801,7 @@ public class InspectionProfileTest extends LightIdeaTestCase {
     assertEquals(mergedText, serialize(profile));
   }
 
+  @Test
   public void testDisabledUnusedDeclarationWithoutChanges() throws Exception {
     checkMergedNoChanges("<profile version=\"1.0\">\n" +
                          "  <option name=\"myName\" value=\"" + PROFILE + "\" />\n" +
@@ -776,6 +814,7 @@ public class InspectionProfileTest extends LightIdeaTestCase {
                          "</profile>");
   }
 
+  @Test
   public void testJUnitMalformedMemberInspections() throws Exception {
     checkMergedNoChanges("<profile version=\"1.0\">\n" +
                          "  <option name=\"myName\" value=\"" + PROFILE + "\" />\n" +
@@ -798,6 +837,7 @@ public class InspectionProfileTest extends LightIdeaTestCase {
                          "</profile>");
   }
 
+  @Test
   public void testTestInProductSourceInspections() throws Exception {
     checkMergedNoChanges("<profile version=\"1.0\">\n" +
                          "  <option name=\"myName\" value=\"" + PROFILE + "\" />\n" +
@@ -810,6 +850,7 @@ public class InspectionProfileTest extends LightIdeaTestCase {
                          "</profile>");
   }
 
+  @Test
   public void testMergedMethodDoesntCallSuperMethodInspections() throws Exception {
     checkMergedNoChanges("<profile version=\"1.0\">\n" +
                          "  <option name=\"myName\" value=\"" + PROFILE + "\" />\n" +
@@ -827,6 +868,7 @@ public class InspectionProfileTest extends LightIdeaTestCase {
                          "</profile>");
   }
 
+  @Test
   public void testMergedThrowableNotThrownInspections() throws Exception {
     checkMergedNoChanges("<profile version=\"1.0\">\n" +
                          "  <option name=\"myName\" value=\"" + PROFILE + "\" />\n" +
@@ -839,6 +881,7 @@ public class InspectionProfileTest extends LightIdeaTestCase {
                          "</profile>");
   }
 
+  @Test
   public void testMergedRedundantStringOperationsInspections() throws Exception {
     InspectionProfileImpl profile = checkMergedNoChanges("<profile version=\"1.0\">\n" +
                                                          "  <option name=\"myName\" value=\"" + PROFILE + "\" />\n" +
@@ -852,24 +895,27 @@ public class InspectionProfileTest extends LightIdeaTestCase {
     assertFalse(profile.isToolEnabled(HighlightDisplayKey.find("StringOperationCanBeSimplified"), null));
   }
 
+  @Test
   public void testMergedReformatInspection() throws Exception {
     var profile = checkMergedNoChanges("<profile version=\"1.0\">\n" +
                                        "  <option name=\"myName\" value=\"" + PROFILE + "\" />\n" +
                                        "  <inspection_tool class=\"Reformat\" enabled=\"true\" level=\"WARNING\" enabled_by_default=\"true\" />\n" +
                                        "</profile>");
-    var toolWrapper = profile.getInspectionTool("IncorrectFormatting", getProject()); //call to initialize inspections
+    var toolWrapper = profile.getInspectionTool("IncorrectFormatting", projectFixture.get()); //call to initialize inspections
     assertTrue(profile.isToolEnabled(HighlightDisplayKey.find("IncorrectFormatting"), null));
     var tool = (IncorrectFormattingInspection)toolWrapper.getTool();
-    assertTrue("Should be enabled for kotlin only", tool.kotlinOnly);
+    assertTrue(tool.kotlinOnly, "Should be enabled for kotlin only");
   }
   
+  @Test
   public void testMergedReformatInspectionDisabled() throws Exception {
     InspectionProfileImpl profile = checkMergedNoChanges("<profile version=\"1.0\">\n" +
                                                          "  <option name=\"myName\" value=\"" + PROFILE + "\" />\n" +
                                                          "</profile>");
-    assertFalse("Should be disabled by default", profile.isToolEnabled(HighlightDisplayKey.find("IncorrectFormatting"), null));
+    assertFalse(profile.isToolEnabled(HighlightDisplayKey.find("IncorrectFormatting"), null), "Should be disabled by default");
   }
 
+  @Test
   public void testSecondMergedRedundantStringOperationsInspections() throws Exception {
     InspectionProfileImpl bothDisabled = checkMergedNoChanges("""
                                                                 <profile version="1.0">
@@ -892,6 +938,7 @@ public class InspectionProfileTest extends LightIdeaTestCase {
     assertTrue(oneEnabled.isToolEnabled(HighlightDisplayKey.find("StringOperationCanBeSimplified"), null));
   }
 
+  @Test
   public void testMergedCallToSuspiciousStringMethodInspections() throws Exception {
     checkMergedNoChanges("<profile version=\"1.0\">\n" +
                          "  <option name=\"myName\" value=\"" + PROFILE + "\" />\n" +
@@ -901,6 +948,7 @@ public class InspectionProfileTest extends LightIdeaTestCase {
                          "</profile>" );
   }
 
+  @Test
   public void testMergedMisspelledInspections() throws Exception {
     checkMergedNoChanges("<profile version=\"1.0\">\n" +
                          "  <option name=\"myName\" value=\"" + PROFILE + "\" />\n" +
@@ -917,6 +965,7 @@ public class InspectionProfileTest extends LightIdeaTestCase {
                          "</profile>");
   }
 
+  @Test
   public void testDisabledUnusedDeclarationWithChanges() throws Exception {
     checkMergedNoChanges("<profile version=\"1.0\">\n" +
                          "  <option name=\"myName\" value=\"" + PROFILE + "\" />\n" +
@@ -929,6 +978,7 @@ public class InspectionProfileTest extends LightIdeaTestCase {
                          "</profile>");
   }
 
+  @Test
   public void testEnabledUnusedDeclarationWithChanges() throws Exception {
     checkMergedNoChanges("<profile version=\"1.0\">\n" +
                          "  <option name=\"myName\" value=\"" + PROFILE + "\" />\n" +
@@ -941,6 +991,7 @@ public class InspectionProfileTest extends LightIdeaTestCase {
                          "</profile>");
   }
 
+  @Test
   public void testDisabledUnusedSymbolWithoutChanges() throws Exception {
     checkMergedNoChanges("<profile version=\"1.0\">\n" +
                          "  <option name=\"myName\" value=\"" +
@@ -957,6 +1008,7 @@ public class InspectionProfileTest extends LightIdeaTestCase {
                          "</profile>");
   }
 
+  @Test
   public void testEnabledUnusedSymbolWithChanges() throws Exception {
     checkMergedNoChanges("<profile version=\"1.0\">\n" +
                          "  <option name=\"myName\" value=\"" +
@@ -980,22 +1032,23 @@ public class InspectionProfileTest extends LightIdeaTestCase {
     return profile;
   }
 
+  @Test
   public void testLockProfile() {
     List<InspectionToolWrapper<?, ?>> list = new ArrayList<>();
     list.add(createTool("foo", true));
 
     InspectionToolsSupplier.Simple toolSupplier = new InspectionToolsSupplier.Simple(list);
-    Disposer.register(getTestRootDisposable(), toolSupplier);
+    Disposer.register(disposableFixture.get(), toolSupplier);
     InspectionProfileImpl profile = createProfile(toolSupplier);
 
     List<ScopeToolState> tools = profile.getAllTools();
     assertEquals(1, tools.size());
     assertTrue(profile.isToolEnabled(HighlightDisplayKey.find("foo")));
-    assertTrue(profile.getToolDefaultState("foo", getProject()).isEnabled());
+    assertTrue(profile.getToolDefaultState("foo", projectFixture.get()).isEnabled());
 
     profile.modifyProfile(it -> {
       it.lockProfile(true);
-      it.initInspectionTools(getProject()); // todo commit should take care of initialization
+      it.initInspectionTools(projectFixture.get()); // todo commit should take care of initialization
     });
 
     assertEquals("""
@@ -1020,8 +1073,8 @@ public class InspectionProfileTest extends LightIdeaTestCase {
     assertFalse(profile.isToolEnabled(HighlightDisplayKey.find("bar")));
     assertFalse(profile.isToolEnabled(HighlightDisplayKey.find("disabled")));
 
-    assertFalse(profile.getToolDefaultState("bar", getProject()).isEnabled());
-    assertFalse(profile.getToolDefaultState("disabled", getProject()).isEnabled());
+    assertFalse(profile.getToolDefaultState("bar", projectFixture.get()).isEnabled());
+    assertFalse(profile.getToolDefaultState("disabled", projectFixture.get()).isEnabled());
 
     assertEquals("""
                    <profile version="1.0" is_locked="true">
@@ -1041,20 +1094,22 @@ public class InspectionProfileTest extends LightIdeaTestCase {
     return new InspectionProfileImpl("Foo", toolSupplier, base);
   }
 
+  @Test
   public void testGlobalInspectionContext() {
     InspectionProfileImpl profile = new InspectionProfileImpl("Foo");
     InspectionsKt.disableAllTools(profile);
-    profile.enableTool(new UnusedDeclarationInspectionBase(true).getShortName(), getProject());
+    profile.enableTool(new UnusedDeclarationInspectionBase(true).getShortName(), projectFixture.get());
 
-    GlobalInspectionContextImpl context = ((InspectionManagerEx)InspectionManager.getInstance(getProject())).createNewGlobalContext();
+    GlobalInspectionContextImpl context = ((InspectionManagerEx)InspectionManager.getInstance(projectFixture.get())).createNewGlobalContext();
     context.setExternalProfile(profile);
     context.initializeTools(new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
   }
 
+  @Test
   public void testInspectionsInitialization() {
     InspectionProfileImpl foo = new InspectionProfileImpl("foo");
     assertEquals(0, countInitializedTools(foo));
-    foo.initInspectionTools(getProject());
+    foo.initInspectionTools(projectFixture.get());
     assertEquals(0, countInitializedTools(foo));
 
     InspectionProfileModifiableModel model = foo.getModifiableModel();
@@ -1075,6 +1130,7 @@ public class InspectionProfileTest extends LightIdeaTestCase {
     assertEquals(0, countInitializedTools(model));
   }
 
+  @Test
   public void testMissingDisplayNameIsComputedLazily() {
     String shortName = "ijpl257488LazyDisplayName";
     LocalInspectionEP ep = new LocalInspectionEP();
@@ -1085,10 +1141,10 @@ public class InspectionProfileTest extends LightIdeaTestCase {
     ep.setPluginDescriptor(PluginManagerCore.getPlugin(PluginManagerCore.CORE_ID));
     LocalInspectionToolWrapper wrapper = new LocalInspectionToolWrapper(ep);
     InspectionToolsSupplier.Simple toolSupplier = new InspectionToolsSupplier.Simple(List.of(wrapper));
-    Disposer.register(getTestRootDisposable(), toolSupplier);
+    Disposer.register(disposableFixture.get(), toolSupplier);
 
     try {
-      createProfile(toolSupplier).initInspectionTools(getProject());
+      createProfile(toolSupplier).initInspectionTools(projectFixture.get());
       assertFalse(wrapper.isInitialized());
 
       HighlightDisplayKey key = HighlightDisplayKey.find(shortName);
@@ -1101,21 +1157,23 @@ public class InspectionProfileTest extends LightIdeaTestCase {
     }
   }
 
+  @Test
   public void testDoNotInstantiateOnSave() {
     InspectionProfileImpl profile = new InspectionProfileImpl("profile", InspectionToolRegistrar.getInstance(), (InspectionProfileImpl)null);
     assertEquals(0, countInitializedTools(profile));
     List<InspectionToolWrapper<?, ?>> toolWrappers = profile.getInspectionTools(null);
     assertFalse(toolWrappers.isEmpty());
-    InspectionToolWrapper<?, ?> toolWrapper = profile.getInspectionTool(new DataFlowInspection().getShortName(), getProject());
+    InspectionToolWrapper<?, ?> toolWrapper = profile.getInspectionTool(new DataFlowInspection().getShortName(), projectFixture.get());
     assertNotNull(toolWrapper);
     String id = toolWrapper.getShortName();
     profile.setToolEnabled(id, !profile.isToolEnabled(HighlightDisplayKey.findById(id)));
     assertThat(countInitializedTools(profile)).isEqualTo(0);
     profile.writeScheme();
     var initializedTools = getInitializedTools(profile);
-    assertEmpty(initializedTools.stream().map(InspectionToolWrapper::getShortName).collect(Collectors.joining(", ")), initializedTools);
+    assertThat(initializedTools).as(initializedTools.stream().map(InspectionToolWrapper::getShortName).collect(Collectors.joining(", "))).isEmpty();
   }
 
+  @Test
   public void testInspectionInitializationForSerialization() throws Exception {
     String shortName = "ijpl257488LazyDefaultSettings";
     InspectionToolsSupplier toolSupplier = createLazySettingsToolSupplier(shortName);
@@ -1130,10 +1188,10 @@ public class InspectionProfileTest extends LightIdeaTestCase {
                                         </profile>""");
     try {
       profile.readExternal(settings);
-      profile.initInspectionTools(getProject());
+      profile.initInspectionTools(projectFixture.get());
       assertEquals(0, countInitializedTools(profile));
 
-      InspectionToolWrapper<?, ?> wrapper = profile.getInspectionTool(shortName, getProject());
+      InspectionToolWrapper<?, ?> wrapper = profile.getInspectionTool(shortName, projectFixture.get());
       assertNotNull(wrapper);
       assertFalse(wrapper.isInitialized());
       assertThat(profile.writeScheme()).isEqualTo(settings);
@@ -1148,14 +1206,17 @@ public class InspectionProfileTest extends LightIdeaTestCase {
     }
   }
 
+  @Test
   public void testUnchangedDefaultSettingsArePreserved() throws Exception {
     checkUnchangedDefaultSettingsArePreserved(false, false);
   }
 
+  @Test
   public void testInitializedDefaultSettingsArePreserved() throws Exception {
     checkUnchangedDefaultSettingsArePreserved(true, false);
   }
 
+  @Test
   public void testInitializedDefaultScopeSettingsArePreserved() throws Exception {
     checkUnchangedDefaultSettingsArePreserved(true, true);
   }
@@ -1184,10 +1245,10 @@ public class InspectionProfileTest extends LightIdeaTestCase {
     }
     try {
       profile.readExternal(settings);
-      profile.initInspectionTools(getProject());
+      profile.initInspectionTools(projectFixture.get());
       assertEquals(0, countInitializedTools(profile));
       if (initialize) {
-        profile.getTools(shortName, getProject()).getInspectionTool(null).getTool();
+        profile.getTools(shortName, projectFixture.get()).getInspectionTool(null).getTool();
       }
       profile.modifyProfile(model -> model.setToolEnabled(otherName, false));
       var expected = settings.clone();
@@ -1205,6 +1266,7 @@ public class InspectionProfileTest extends LightIdeaTestCase {
     }
   }
 
+  @Test
   public void testChangedSettingsCanReturnToDefaults() throws Exception {
     var shortName = "ijpl259054ChangedSettings";
     var profile = createProfile(createLazySettingsToolSupplier(shortName));
@@ -1218,7 +1280,7 @@ public class InspectionProfileTest extends LightIdeaTestCase {
         </profile>"""));
       profile.modifyProfile(model -> {
         model.setToolEnabled(shortName, true);
-        ((LazySettingsTool)model.getTools(shortName, getProject()).getTool().getTool()).option = true;
+        ((LazySettingsTool)model.getTools(shortName, projectFixture.get()).getTool().getTool()).option = true;
       });
       assertThat(profile.writeScheme()).isEqualTo(JDOMUtil.load("""
         <profile version="1.0">
@@ -1230,6 +1292,7 @@ public class InspectionProfileTest extends LightIdeaTestCase {
     }
   }
 
+  @Test
   public void testResetToBaseRemovesExplicitDefaults() throws Exception {
     var shortName = "ijpl259054ResetSettings";
     var profile = createProfile(createLazySettingsToolSupplier(shortName));
@@ -1239,7 +1302,7 @@ public class InspectionProfileTest extends LightIdeaTestCase {
           <option name="myName" value="Foo" />
           <inspection_tool class="ijpl259054ResetSettings" enabled="true" level="ERROR" enabled_by_default="true" />
         </profile>"""));
-      profile.modifyProfile(model -> model.resetToBase(getProject()));
+      profile.modifyProfile(model -> model.resetToBase(projectFixture.get()));
       assertThat(profile.writeScheme()).isEqualTo(JDOMUtil.load("""
         <profile version="1.0">
           <option name="myName" value="Foo" />
@@ -1250,6 +1313,7 @@ public class InspectionProfileTest extends LightIdeaTestCase {
     }
   }
 
+  @Test
   public void testChangedScopeNameIsSaved() throws Exception {
     var shortName = "ijpl259054ScopeSettings";
     var profile = createProfile(createLazySettingsToolSupplier(shortName));
@@ -1265,7 +1329,7 @@ public class InspectionProfileTest extends LightIdeaTestCase {
     try {
       profile.readExternal(settings);
       profile.modifyProfile(model -> {
-        var tools = model.getTools(shortName, getProject());
+        var tools = model.getTools(shortName, projectFixture.get());
         var state = tools.getNonDefaultTools().getFirst();
         tools.removeAllScopes();
         tools.addTool("Other scope", state.getTool(), state.isEnabled(), state.getLevel());
@@ -1279,6 +1343,7 @@ public class InspectionProfileTest extends LightIdeaTestCase {
     }
   }
 
+  @Test
   public void testScopeSettingsAreReadLazily() throws Exception {
     String shortName = "ijpl257488LazyScopeSettings";
     InspectionToolsSupplier toolSupplier = createLazySettingsToolSupplier(shortName);
@@ -1295,13 +1360,13 @@ public class InspectionProfileTest extends LightIdeaTestCase {
                                         </profile>""");
     try {
       profile.readExternal(settings);
-      profile.initInspectionTools(getProject());
+      profile.initInspectionTools(projectFixture.get());
 
-      ToolsImpl tools = profile.getToolsOrNull(shortName, getProject());
+      ToolsImpl tools = profile.getToolsOrNull(shortName, projectFixture.get());
       assertNotNull(tools);
       List<ScopeToolState> scopeStates = tools.getNonDefaultTools();
       assertNotNull(scopeStates);
-      assertSize(1, scopeStates);
+      assertThat(scopeStates).hasSize(1);
       InspectionToolWrapper<?, ?> scopeWrapper = scopeStates.getFirst().getTool();
       assertFalse(scopeWrapper.isInitialized());
       assertEquals(0, countInitializedTools(profile));
@@ -1323,6 +1388,7 @@ public class InspectionProfileTest extends LightIdeaTestCase {
    * A loaded agent can fail to interleave the threads, so this test can pass without a real race. It is a
    * regression net, not a reproduction.
    */
+  @Test
   public void testConcurrentInitializationKeepsEveryTool() throws Exception {
     String shortName = "ijpl235583Concurrent";
     int profileCount = 8;
@@ -1347,7 +1413,7 @@ public class InspectionProfileTest extends LightIdeaTestCase {
       }
 
       for (InspectionProfileImpl profile : profiles) {
-        assertNotNull("the profile lost " + shortName, profile.getInspectionTool(shortName, getProject()));
+        assertNotNull(profile.getInspectionTool(shortName, projectFixture.get()), "the profile lost " + shortName);
       }
     }
     finally {
@@ -1378,7 +1444,7 @@ public class InspectionProfileTest extends LightIdeaTestCase {
         });
       }
     };
-    Disposer.register(getTestRootDisposable(), supplier);
+    Disposer.register(disposableFixture.get(), supplier);
     return supplier;
   }
 

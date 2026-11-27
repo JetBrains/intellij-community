@@ -12,52 +12,44 @@ import com.intellij.openapi.vfs.findVirtualFileOrDirectory
 import com.intellij.profile.codeInspection.PROFILE_DIR
 import com.intellij.profile.codeInspection.ProjectInspectionProfileManager
 import com.intellij.project.stateStore
-import com.intellij.testFramework.ApplicationRule
-import com.intellij.testFramework.InitInspectionRule
 import com.intellij.testFramework.PsiTestUtil
-import com.intellij.testFramework.TemporaryDirectory
+import com.intellij.testFramework.TemporaryDirectoryExtension
 import com.intellij.testFramework.assertions.Assertions.assertThat
 import com.intellij.testFramework.createOrLoadProject
 import com.intellij.testFramework.disableAllTools
 import com.intellij.testFramework.loadAndUseProjectInLoadComponentStateMode
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.refreshProjectConfigDir
+import com.intellij.testFramework.runInInitMode
 import com.intellij.testFramework.writeChild
 import com.intellij.util.io.createDirectories
 import com.intellij.util.io.delete
 import com.intellij.util.io.write
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
 import java.nio.file.Path
 import java.nio.file.Paths
 import kotlin.io.path.readText
 
+@TestApplication
 class ProjectInspectionManagerTest {
-  companion object {
-    @JvmField
-    @ClassRule
-    val appRule = ApplicationRule()
-  }
-
-  @Rule
   @JvmField
-  val tempDirManager = TemporaryDirectory()
-
-  @Rule
-  @JvmField
-  val initInspectionRule = InitInspectionRule()
+  @RegisterExtension
+  val tempDirManager = TemporaryDirectoryExtension()
 
   private fun doTest(task: suspend (Project) -> Unit) {
-    runBlocking(Dispatchers.Default) {
-      createOrLoadProject(
-        tempDirManager = tempDirManager,
-        projectCreator = { Path.of(it.path) },
-        task = task,
-        runPostStartUpActivities = true,
-        loadComponentState = true,
-      )
+    runInInitMode {
+      runBlocking(Dispatchers.Default) {
+        createOrLoadProject(
+          tempDirManager = tempDirManager,
+          projectCreator = { Path.of(it.path) },
+          task = task,
+          runPostStartUpActivities = true,
+          loadComponentState = true,
+        )
+      }
     }
   }
 
@@ -245,47 +237,49 @@ class ProjectInspectionManagerTest {
   }
 
   @Test
-  fun ipr() = runBlocking {
-    val emptyProjectFile = """
-      <?xml version="1.0" encoding="UTF-8"?>
-      <project version="4">
-      </project>""".trimIndent()
-    loadAndUseProjectInLoadComponentStateMode(tempDirManager, {
-      Paths.get(it.writeChild("test${ProjectFileType.DOT_DEFAULT_EXTENSION}", emptyProjectFile).path)
-    }) { project ->
-      val projectInspectionProfileManager = ProjectInspectionProfileManager.getInstance(project)
-      projectInspectionProfileManager.forceLoadSchemes()
+  fun ipr(): Unit = runInInitMode {
+    runBlocking {
+      val emptyProjectFile = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <project version="4">
+        </project>""".trimIndent()
+      loadAndUseProjectInLoadComponentStateMode(tempDirManager, {
+        Paths.get(it.writeChild("test${ProjectFileType.DOT_DEFAULT_EXTENSION}", emptyProjectFile).path)
+      }) { project ->
+        val projectInspectionProfileManager = ProjectInspectionProfileManager.getInstance(project)
+        projectInspectionProfileManager.forceLoadSchemes()
 
-      assertThat(projectInspectionProfileManager.state).isEmpty()
+        assertThat(projectInspectionProfileManager.state).isEmpty()
 
-      val currentProfile = projectInspectionProfileManager.currentProfile
-      assertThat(currentProfile.isProjectLevel).isTrue()
-      currentProfile.setToolEnabled("Convert2Diamond", false)
-      currentProfile.profileChanged()
+        val currentProfile = projectInspectionProfileManager.currentProfile
+        assertThat(currentProfile.isProjectLevel).isTrue()
+        currentProfile.setToolEnabled("Convert2Diamond", false)
+        currentProfile.profileChanged()
 
-      project.stateStore.save()
-      val projectFile = project.stateStore.projectFilePath
+        project.stateStore.save()
+        val projectFile = project.stateStore.projectFilePath
 
-      assertThat(projectFile.parent.resolve(".inspectionProfiles")).doesNotExist()
+        assertThat(projectFile.parent.resolve(".inspectionProfiles")).doesNotExist()
 
-      val expected = """
-      <?xml version="1.0" encoding="UTF-8"?>
-      <project version="4">
-        <component name="InspectionProjectProfileManager">
-          <profile version="1.0">
-            <option name="myName" value="Project Default" />
-            <inspection_tool class="Convert2Diamond" enabled="false" level="WARNING" enabled_by_default="false" />
-          </profile>
-          <version value="1.0" />
-        </component>
-      </project>""".trimIndent()
-      assertThat(projectFile.readText()).isEqualTo(expected)
+        val expected = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <project version="4">
+          <component name="InspectionProjectProfileManager">
+            <profile version="1.0">
+              <option name="myName" value="Project Default" />
+              <inspection_tool class="Convert2Diamond" enabled="false" level="WARNING" enabled_by_default="false" />
+            </profile>
+            <version value="1.0" />
+          </component>
+        </project>""".trimIndent()
+        assertThat(projectFile.readText()).isEqualTo(expected)
 
-      currentProfile.disableAllTools()
-      currentProfile.profileChanged()
-      project.stateStore.save()
-      assertThat(projectFile.readText()).isNotEqualTo(expected)
-      assertThat(projectFile.parent.resolve(".inspectionProfiles")).doesNotExist()
+        currentProfile.disableAllTools()
+        currentProfile.profileChanged()
+        project.stateStore.save()
+        assertThat(projectFile.readText()).isNotEqualTo(expected)
+        assertThat(projectFile.parent.resolve(".inspectionProfiles")).doesNotExist()
+      }
     }
   }
 }

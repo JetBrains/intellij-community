@@ -3,7 +3,7 @@ package com.intellij.java.codeInspection;
 
 import com.intellij.JavaTestUtil;
 import com.intellij.analysis.AnalysisScope;
-import com.intellij.codeInsight.JavaCodeInsightTestCase;
+import com.intellij.codeInsight.HeavyJavaCodeInsightFixture;
 import com.intellij.codeInsight.daemon.impl.DaemonProgressIndicator;
 import com.intellij.codeInspection.CommonProblemDescriptor;
 import com.intellij.codeInspection.GlobalInspectionContext;
@@ -38,6 +38,7 @@ import com.intellij.ide.highlighter.JavaFileType;
 import com.intellij.ide.plugins.PluginManagerCore;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.ModalityState;
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.application.WriteAction;
 import com.intellij.openapi.application.ex.ApplicationEx;
 import com.intellij.openapi.fileTypes.PlainTextFileType;
@@ -55,11 +56,15 @@ import com.intellij.psi.PsiMethod;
 import com.intellij.testFramework.InspectionsKt;
 import com.intellij.testFramework.LoggedErrorProcessor;
 import com.intellij.testFramework.PlatformTestUtil;
-import com.intellij.util.concurrency.ThreadingAssertions;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.containers.ContainerUtil;
 import org.intellij.lang.annotations.Language;
 import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import javax.swing.SwingUtilities;
 import java.util.ArrayList;
@@ -70,48 +75,79 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
-public class GlobalInspectionContextTest extends JavaCodeInsightTestCase {
-  @Override
-  public void setUp() throws Exception {
-    super.setUp();
+import static com.intellij.codeInsight.HeavyJavaCodeInsightFixture.heavyJavaCodeInsightFixture;
+import static com.intellij.testFramework.EdtTestUtil.runInEdtAndGet;
+import static com.intellij.testFramework.EdtTestUtil.runInEdtAndWait;
+import static com.intellij.testFramework.assertions.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
+
+@TestApplication
+public class GlobalInspectionContextTest {
+  private final TestFixture<HeavyJavaCodeInsightFixture> heavyFixture =
+    heavyJavaCodeInsightFixture(JavaTestUtil.getJavaTestDataPath() + "/inspection/globalContext/");
+
+  @BeforeEach
+  void setUp() {
     InspectionProfileImpl.INIT_INSPECTIONS = true;
-    ThreadingAssertions.assertEventDispatchThread();
     assertFalse(ApplicationManager.getApplication().isWriteAccessAllowed());
   }
 
-  @Override
-  public void tearDown() throws Exception {
+  @AfterEach
+  void tearDown() {
     InspectionProfileImpl.INIT_INSPECTIONS = false;
-    super.tearDown();
   }
 
-  @NotNull
-  @Override
-  protected String getTestDataPath() {
-    return JavaTestUtil.getJavaTestDataPath() + "/inspection/globalContext/";
+  /**
+   * Starts the global inspection of {@code scope} and runs the queued EDT events until the inspection ends.
+   * It runs on the EDT. {@code doInspections} cleans the tools and closes the old result view, and the event dispatch needs the EDT.
+   * The dispatch runs the start of the inspection and its progress events, as the JUnit 3 test did.
+   */
+  private static void runInspectionsOnEdt(GlobalInspectionContextImpl context, AnalysisScope scope) {
+    runInEdtAndWait(() -> {
+      context.doInspections(scope);
+      PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue(); // wait for launchInspections in invoke later
+    });
   }
 
+  /**
+   * Cleans the context on the EDT. The context changes its tools and its result view only on the EDT.
+   */
+  private static void cleanupOnEdt(GlobalInspectionContextImpl context) {
+    runInEdtAndWait(context::cleanup);
+  }
+
+  private static AnalysisScope fileScope(PsiFile file) {
+    return ReadAction.computeBlocking(() -> new AnalysisScope(file));
+  }
+
+  @Test
   public void testProblemDuplication() throws Exception {
+    HeavyJavaCodeInsightFixture fixture = heavyFixture.get();
     String shortName = new VisibilityInspection().getShortName();
     InspectionProfileImpl profile = new InspectionProfileImpl("Foo");
     InspectionsKt.disableAllTools(profile);
-    profile.enableTool(shortName, getProject());
+    profile.enableTool(shortName, fixture.getProject());
 
-    GlobalInspectionContextImpl context = ((InspectionManagerEx)InspectionManager.getInstance(getProject())).createNewGlobalContext();
+    GlobalInspectionContextImpl context = ((InspectionManagerEx)InspectionManager.getInstance(fixture.getProject())).createNewGlobalContext();
     context.setExternalProfile(profile);
-    configureByFile("Foo.java");
+    fixture.configureByFile("Foo.java");
 
-    AnalysisScope scope = new AnalysisScope(getFile());
-    context.doInspections(scope);
-    PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue(); // wait for launchInspections in invoke later
+    AnalysisScope scope = fileScope(fixture.getFile());
+    runInspectionsOnEdt(context, scope);
 
     Tools tools = context.getTools().get(shortName);
     GlobalInspectionToolWrapper toolWrapper = (GlobalInspectionToolWrapper)tools.getTool();
     InspectionToolPresentation presentation = context.getPresentation(toolWrapper);
     assertEquals(1, presentation.getProblemDescriptors().size());
 
-    context.doInspections(scope);
-    PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue(); // wait for launchInspections in invoke later
+    runInspectionsOnEdt(context, scope);
 
     tools = context.getTools().get(shortName);
     toolWrapper = (GlobalInspectionToolWrapper)tools.getTool();
@@ -119,7 +155,9 @@ public class GlobalInspectionContextTest extends JavaCodeInsightTestCase {
     assertEquals(1, presentation.getProblemDescriptors().size());
   }
 
+  @Test
   public void testBatchInspectionMustBeRunUnderDaemonProgressIndicatorToAvoidSpammingStatusBarWithIrrelevantMessages() throws Throwable {
+    HeavyJavaCodeInsightFixture fixture = heavyFixture.get();
     AtomicBoolean run = new AtomicBoolean();
     AtomicReference<Throwable> throwable = new AtomicReference<>();
     LocalInspectionTool tool = new LocalInspectionTool() {
@@ -158,27 +196,28 @@ public class GlobalInspectionContextTest extends JavaCodeInsightTestCase {
         };
       }
     };
-    InspectionProfileImpl profile = InspectionsKt.configureInspections(new InspectionProfileEntry[]{tool}, getProject(), getTestRootDisposable());
+    InspectionProfileImpl profile = InspectionsKt.configureInspections(new InspectionProfileEntry[]{tool}, fixture.getProject(), fixture.getTestRootDisposable());
 
-    GlobalInspectionContextImpl context = ((InspectionManagerEx)InspectionManager.getInstance(getProject())).createNewGlobalContext();
+    GlobalInspectionContextImpl context = ((InspectionManagerEx)InspectionManager.getInstance(fixture.getProject())).createNewGlobalContext();
     context.setExternalProfile(profile);
-    configureByText(PlainTextFileType.INSTANCE, "blah");
+    fixture.configureByText(PlainTextFileType.INSTANCE, "blah");
 
-    AnalysisScope scope = new AnalysisScope(getFile());
-    context.doInspections(scope);
-    PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue(); // wait for launchInspections in invoke later
+    AnalysisScope scope = fileScope(fixture.getFile());
+    runInspectionsOnEdt(context, scope);
 
     assertTrue(run.get());
     if (throwable.get() != null) throw throwable.get();
   }
 
+  @Test
   public void testRunInspectionContext() {
+    HeavyJavaCodeInsightFixture fixture = heavyFixture.get();
     InspectionProfile profile = new InspectionProfileImpl("foo");
     List<InspectionToolWrapper<?, ?>> tools = profile.getInspectionTools(null);
-    PsiFile file = createDummyFile("xx.txt", "xxx");
+    PsiFile file = ReadAction.computeBlocking(() -> fixture.createDummyFile("xx.txt", "xxx"));
     for (InspectionToolWrapper<?, ?> toolWrapper : tools) {
       if (!toolWrapper.isEnabledByDefault()) {
-        InspectionManagerEx instance = (InspectionManagerEx)InspectionManager.getInstance(myProject);
+        InspectionManagerEx instance = (InspectionManagerEx)InspectionManager.getInstance(fixture.getProject());
         GlobalInspectionContextImpl context = RunInspectionIntention.createContext(toolWrapper, instance, file);
         context.initializeTools(new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
         assertEquals(1, context.getTools().size());
@@ -188,7 +227,9 @@ public class GlobalInspectionContextTest extends JavaCodeInsightTestCase {
     fail("No disabled tools found: " + tools);
   }
 
+  @Test
   public void testToolThatCannotBeInstantiatedIsSkipped() {
+    HeavyJavaCodeInsightFixture fixture = heavyFixture.get();
     LocalInspectionEP ep = new LocalInspectionEP();
     ep.shortName = ep.displayName = ep.groupDisplayName = "BrokenTestInspection";
     ep.level = "WARNING";
@@ -199,20 +240,20 @@ public class GlobalInspectionContextTest extends JavaCodeInsightTestCase {
     LocalInspectionToolWrapper workingWrapper = new LocalInspectionToolWrapper(new WorkingTestInspection());
 
     InspectionToolsSupplier.Simple toolSupplier = new InspectionToolsSupplier.Simple(List.of(brokenWrapper, workingWrapper));
-    Disposer.register(getTestRootDisposable(), toolSupplier);
+    Disposer.register(fixture.getTestRootDisposable(), toolSupplier);
     InspectionProfileImpl profile = new InspectionProfileImpl("Foo", toolSupplier, (InspectionProfileImpl)null);
-    profile.enableTool(brokenWrapper.getShortName(), getProject());
-    profile.enableTool(workingWrapper.getShortName(), getProject());
+    profile.enableTool(brokenWrapper.getShortName(), fixture.getProject());
+    profile.enableTool(workingWrapper.getShortName(), fixture.getProject());
 
-    GlobalInspectionContextImpl context = ((InspectionManagerEx)InspectionManager.getInstance(getProject())).createNewGlobalContext();
+    GlobalInspectionContextImpl context = ((InspectionManagerEx)InspectionManager.getInstance(fixture.getProject())).createNewGlobalContext();
     context.setExternalProfile(profile);
     List<Tools> localTools = new ArrayList<>();
     Throwable error = LoggedErrorProcessor.executeAndReturnLoggedError(
       () -> context.initializeTools(new ArrayList<>(), localTools, new ArrayList<>()));
 
-    assertInstanceOf(error, PluginException.class);
+    assertInstanceOf(PluginException.class, error);
     assertEquals(PluginManagerCore.CORE_ID, ((PluginException)error).getPluginId());
-    assertTrue(error.getMessage(), error.getMessage().contains(brokenWrapper.getShortName()));
+    assertTrue(error.getMessage().contains(brokenWrapper.getShortName()), error.getMessage());
     Map<String, Tools> tools = context.getTools();
     assertFalse(tools.containsKey(brokenWrapper.getShortName()));
     assertTrue(tools.containsKey(workingWrapper.getShortName()));
@@ -222,61 +263,77 @@ public class GlobalInspectionContextTest extends JavaCodeInsightTestCase {
   public static final class WorkingTestInspection extends LocalInspectionTool {
   }
 
+  @Test
   public void testJavaMethodExternalization() throws Exception {
-    PsiFile file = createFile("Foo.java", """
+    HeavyJavaCodeInsightFixture fixture = heavyFixture.get();
+    PsiFile file = fixture.createFile("Foo.java", """
       public class Foo {
           <T> void foo(T t) {
           }
       }""");
-    GlobalInspectionContextImpl context = ((InspectionManagerEx)InspectionManager.getInstance(getProject())).createNewGlobalContext();
-    context.setCurrentScope(new AnalysisScope(file));
+    GlobalInspectionContextImpl context = ((InspectionManagerEx)InspectionManager.getInstance(fixture.getProject())).createNewGlobalContext();
+    context.setCurrentScope(fileScope(file));
     context.initializeTools(new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
-    PsiClass[] classes = ((PsiClassOwner)file).getClasses();
-    PsiClass fooClass = classes[0];
-    PsiMethod fooMethod = fooClass.findMethodsByName("foo", false)[0];
-    RefElement refMethod = context.getRefManager().getReference(fooMethod);
-    String externalName = refMethod.getExternalName();
-    PsiMethod deserialized = RefMethodImpl.findPsiMethod(fooMethod.getManager(), externalName);
+    RefManager refManager = context.getRefManager();
+    PsiMethod fooMethod = ReadAction.computeBlocking(() -> {
+      PsiClass[] classes = ((PsiClassOwner)file).getClasses();
+      PsiClass fooClass = classes[0];
+      return fooClass.findMethodsByName("foo", false)[0];
+    });
+    PsiMethod deserialized = ReadAction.computeBlocking(() -> {
+      RefElement refMethod = refManager.getReference(fooMethod);
+      String externalName = refMethod.getExternalName();
+      return RefMethodImpl.findPsiMethod(fooMethod.getManager(), externalName);
+    });
     assertEquals(deserialized, fooMethod);
   }
 
+  @Test
   public void testGlobalInspectionContinuesAfterWriteAction() {
     doTestGlobalInspectionProgress(false, true, false);
   }
 
+  @Test
   public void testGlobalInspectionExternalUsagesContinueAfterWriteAction() {
     doTestGlobalInspectionProgress(true, true, false);
   }
 
+  @Test
   public void testGlobalInspectionCompletesWithoutWriteAction() {
     doTestGlobalInspectionProgress(false, false, false);
   }
 
+  @Test
   public void testGlobalInspectionGetsCancelledByUser() {
     doTestGlobalInspectionProgress(false, false, true);
   }
 
+  @Test
   public void testGlobalInspectionExternalUsagesGetCancelledByUser() {
     doTestGlobalInspectionProgress(true, false, true);
   }
 
+  @Test
   public void testGlobalInspectionRestartsAndFinishesAfterTyping() {
     doTestGlobalInspectionTyping(1, false);
   }
 
+  @Test
   public void testGlobalInspectionRestartsAndFinishesAfterRepeatedTyping() {
     doTestGlobalInspectionTyping(2, false);
   }
 
+  @Test
   public void testGlobalInspectionGetsCancelledAfterRestart() {
     doTestGlobalInspectionTyping(1, true);
   }
 
   private void doTestGlobalInspectionTyping(int typingCount, boolean cancelAfterRestart) {
-    configureByText(JavaFileType.INSTANCE, "class Foo {<caret>}");
+    HeavyJavaCodeInsightFixture fixture = heavyFixture.get();
+    fixture.configureByText(JavaFileType.INSTANCE, "class Foo {<caret>}");
     var application = ApplicationManager.getApplication();
-    var modalityState = ModalityState.current();
-    var document = getEditor().getDocument();
+    var modalityState = runInEdtAndGet(ModalityState::current);
+    var document = fixture.getEditor().getDocument();
     var inspectionStarted = new AtomicInteger();
     var interruptedAttemptsExited = new AtomicInteger();
     var interruptedAttemptCompletedNormally = new AtomicBoolean();
@@ -318,9 +375,9 @@ public class GlobalInspectionContextTest extends JavaCodeInsightTestCase {
         ApplicationManager.getApplication().assertReadAccessAllowed();
         int attempt = inspectionRuns.incrementAndGet();
         var refManager = globalContext.getRefManager();
-        assertTrue("The reference graph must be built for each attempt", ((RefManagerImpl)refManager).isDeclarationsFound());
-        assertNotSame("A restart must replace the reference manager", previousRefManager.getAndSet(refManager), refManager);
-        assertEquals("A restart must clean the inspection", attempt - 1, cleanupCount.get());
+        assertTrue(((RefManagerImpl)refManager).isDeclarationsFound(), "The reference graph must be built for each attempt");
+        assertNotSame(previousRefManager.getAndSet(refManager), refManager, "A restart must replace the reference manager");
+        assertEquals(attempt - 1, cleanupCount.get(), "A restart must clean the inspection");
         if (attempt <= typingCount || cancelAfterRestart) {
           processor.addProblemElement(refManager.getRefProject(), manager.createProblemDescriptor("Partial result"));
           inspectionStarted.set(attempt);
@@ -338,7 +395,7 @@ public class GlobalInspectionContextTest extends JavaCodeInsightTestCase {
           }
           return;
         }
-        inspectedText.set(getFile().getText());
+        inspectedText.set(fixture.getFile().getText());
         processor.addProblemElement(globalContext.getRefManager().getRefProject(),
                                     manager.createProblemDescriptor("Finished after typing"));
         inspectionCompleted.set(true);
@@ -352,8 +409,8 @@ public class GlobalInspectionContextTest extends JavaCodeInsightTestCase {
         return false;
       }
     };
-    var profile = InspectionsKt.configureInspections(new InspectionProfileEntry[]{tool}, getProject(), getTestRootDisposable());
-    var context = ((InspectionManagerEx)InspectionManager.getInstance(getProject())).createNewGlobalContext();
+    var profile = InspectionsKt.configureInspections(new InspectionProfileEntry[]{tool}, fixture.getProject(), fixture.getTestRootDisposable());
+    var context = ((InspectionManagerEx)InspectionManager.getInstance(fixture.getProject())).createNewGlobalContext();
     context.setExternalProfile(profile);
     try {
       application.invokeLater(new Runnable() {
@@ -369,7 +426,7 @@ public class GlobalInspectionContextTest extends JavaCodeInsightTestCase {
             return;
           }
           if (typingCompleted.get() < typingCount) {
-            type(' ');
+            fixture.type(' ');
             typingCompleted.incrementAndGet();
             if (typingCompleted.get() < typingCount || cancelAfterRestart) {
               application.invokeLater(this, modalityState);
@@ -381,39 +438,39 @@ public class GlobalInspectionContextTest extends JavaCodeInsightTestCase {
           }
         }
       }, modalityState);
-      context.doInspections(new AnalysisScope(getFile()));
-      PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+      runInspectionsOnEdt(context, fileScope(fixture.getFile()));
 
-      assertEquals("The user must type during each interrupted attempt", typingCount, typingCompleted.get());
+      assertEquals(typingCount, typingCompleted.get(), "The user must type during each interrupted attempt");
       var expectedText = "class Foo {" + " ".repeat(typingCount) + "}";
-      assertEquals(expectedText, document.getText());
+      assertEquals(expectedText, ReadAction.computeBlocking(() -> document.getText()));
       assertEquals(typingCount + 1, inspectionRuns.get());
       assertEquals(typingCount + (cancelAfterRestart ? 1 : 0), interruptedAttemptsExited.get());
-      assertFalse("An interrupted attempt must not complete normally", interruptedAttemptCompletedNormally.get());
+      assertFalse(interruptedAttemptCompletedNormally.get(), "An interrupted attempt must not complete normally");
       assertEquals(!cancelAfterRestart, inspectionCompleted.get());
       assertEquals(cancelAfterRestart ? null : expectedText, inspectedText.get());
       assertEquals(!cancelAfterRestart, queryCompleted.get());
       assertEquals(cancelAfterRestart, inspectionIndicator.get().isCanceled());
       assertEquals(!cancelAfterRestart, context.areToolsInitialized());
-      var wrapper = profile.getInspectionTool(tool.getShortName(), getProject());
+      var wrapper = profile.getInspectionTool(tool.getShortName(), fixture.getProject());
       var descriptors = context.getPresentation(wrapper).getProblemDescriptors();
       if (cancelAfterRestart) {
         assertNull(context.getCurrentScope());
-        assertEmpty(descriptors);
+        assertThat(descriptors).isEmpty();
       }
       else {
         assertNotNull(context.getCurrentScope());
         assertEquals(typingCount, cleanupCount.get());
-        assertEquals("Finished after typing", assertOneElement(descriptors).getDescriptionTemplate());
+        assertEquals("Finished after typing", assertThat(descriptors).singleElement().actual().getDescriptionTemplate());
       }
     }
     finally {
       testActive.set(false);
-      context.cleanup();
+      cleanupOnEdt(context);
     }
   }
 
   private void doTestGlobalInspectionProgress(boolean blockInQuery, boolean requestWrite, boolean cancelInspection) {
+    HeavyJavaCodeInsightFixture fixture = heavyFixture.get();
     var application = (ApplicationEx)ApplicationManager.getApplication();
     var inspectionStarted = new AtomicBoolean();
     var inspectionIndicator = new AtomicReference<ProgressIndicator>();
@@ -433,7 +490,7 @@ public class GlobalInspectionContextTest extends JavaCodeInsightTestCase {
           Thread.onSpinWait();
         }
         ProgressManager.checkCanceled();
-        assertFalse("The inspection must stop when the user cancels it", cancelInspection);
+        assertFalse(cancelInspection, "The inspection must stop when the user cancels it");
         fail("The write action must cancel the inspection attempt");
       }
     };
@@ -478,7 +535,7 @@ public class GlobalInspectionContextTest extends JavaCodeInsightTestCase {
           }
         }
         else if (requestWrite) {
-          assertTrue("The write action must finish before the next inspection", writeCompleted.get());
+          assertTrue(writeCompleted.get(), "The write action must finish before the next inspection");
         }
         inspectionCompleted.set(true);
       }
@@ -498,10 +555,10 @@ public class GlobalInspectionContextTest extends JavaCodeInsightTestCase {
       }
     }
     var tools = new InspectionProfileEntry[]{new TestInspection("GlobalProgressTestOne"), new TestInspection("GlobalProgressTestTwo")};
-    var profile = InspectionsKt.configureInspections(tools, getProject(), getTestRootDisposable());
-    var context = ((InspectionManagerEx)InspectionManager.getInstance(getProject())).createNewGlobalContext();
+    var profile = InspectionsKt.configureInspections(tools, fixture.getProject(), fixture.getTestRootDisposable());
+    var context = ((InspectionManagerEx)InspectionManager.getInstance(fixture.getProject())).createNewGlobalContext();
     context.setExternalProfile(profile);
-    configureByText(JavaFileType.INSTANCE, "class Foo {}");
+    fixture.configureByText(JavaFileType.INSTANCE, "class Foo {}");
 
     if (requestWrite || cancelInspection) {
       SwingUtilities.invokeLater(new Runnable() {
@@ -526,8 +583,7 @@ public class GlobalInspectionContextTest extends JavaCodeInsightTestCase {
       });
     }
     try {
-      context.doInspections(new AnalysisScope(getFile()));
-      PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+      runInspectionsOnEdt(context, fileScope(fixture.getFile()));
 
       assertEquals(cancelInspection ? 1 : requestWrite ? 3 : 2, inspectionRuns.get());
       assertEquals(cancelInspection ? blockInQuery ? 1 : 0 : requestWrite && blockInQuery ? 3 : 2, queryRuns.get());
@@ -543,23 +599,25 @@ public class GlobalInspectionContextTest extends JavaCodeInsightTestCase {
         assertNotNull(context.getCurrentScope());
       }
       for (var tool : tools) {
-        var wrapper = profile.getInspectionTool(tool.getShortName(), getProject());
+        var wrapper = profile.getInspectionTool(tool.getShortName(), fixture.getProject());
         var descriptors = context.getPresentation(wrapper).getProblemDescriptors();
         if (cancelInspection) {
-          assertEmpty(descriptors);
+          assertThat(descriptors).isEmpty();
         }
         else {
-          assertEquals("Result", assertOneElement(descriptors).getDescriptionTemplate());
+          assertEquals("Result", assertThat(descriptors).singleElement().actual().getDescriptionTemplate());
         }
       }
     }
     finally {
       testActive.set(false);
-      context.cleanup();
+      cleanupOnEdt(context);
     }
   }
 
+  @Test
   public void testGlobalSimpleInspectionGetsInterruptedOnWriteActionStart() {
+    HeavyJavaCodeInsightFixture fixture = heavyFixture.get();
     AtomicBoolean inspectionStarted = new AtomicBoolean();
     AtomicBoolean doRunInspection = new AtomicBoolean(true);
     GlobalSimpleInspectionTool myTool = new GlobalSimpleInspectionTool() {
@@ -589,18 +647,18 @@ public class GlobalInspectionContextTest extends JavaCodeInsightTestCase {
       }
     };
     String shortName = myTool.getShortName();
-    InspectionProfileImpl profile = new InspectionProfileImpl("myTestProfile:"+getTestName(false));
+    InspectionProfileImpl profile = new InspectionProfileImpl("myTestProfile:"+fixture.getTestName(false));
     InspectionsKt.disableAllTools(profile);
-    profile.addTool(getProject(), new GlobalInspectionToolWrapper(myTool), null);
-    profile.enableTool(shortName, getProject());
+    profile.addTool(fixture.getProject(), new GlobalInspectionToolWrapper(myTool), null);
+    profile.enableTool(shortName, fixture.getProject());
 
-    GlobalInspectionContextImpl context = ((InspectionManagerEx)InspectionManager.getInstance(getProject())).createNewGlobalContext();
+    GlobalInspectionContextImpl context = ((InspectionManagerEx)InspectionManager.getInstance(fixture.getProject())).createNewGlobalContext();
     context.setExternalProfile(profile);
     @Language("JAVA")
     String text = "class Foo {}";
-    configureByText(JavaFileType.INSTANCE, text);
+    fixture.configureByText(JavaFileType.INSTANCE, text);
 
-    AnalysisScope scope = new AnalysisScope(getFile());
+    AnalysisScope scope = fileScope(fixture.getFile());
     //noinspection SSBasedInspection
     SwingUtilities.invokeLater(new Runnable() {
       @Override
@@ -622,14 +680,12 @@ public class GlobalInspectionContextTest extends JavaCodeInsightTestCase {
       }
     });
 
-    context.doInspections(scope);
-
-    PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+    runInspectionsOnEdt(context, scope);
 
     Tools tools = context.getTools().get(shortName);
     GlobalInspectionToolWrapper toolWrapper = (GlobalInspectionToolWrapper)tools.getTool();
     InspectionToolPresentation presentation = context.getPresentation(toolWrapper);
-    CommonProblemDescriptor descriptor = assertOneElement(presentation.getProblemDescriptors());
+    CommonProblemDescriptor descriptor = assertThat(presentation.getProblemDescriptors()).singleElement().actual();
     assertEquals("Finished: "+shortName, descriptor.getDescriptionTemplate());
   }
 }
