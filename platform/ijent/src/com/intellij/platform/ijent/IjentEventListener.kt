@@ -12,6 +12,7 @@ import com.intellij.platform.util.annotations.VisibleToClasses
   "com.intellij.platform.ijent.impl.base.IjentSessionImpl",
   "com.intellij.platform.ijent.spi.TestShellStrategy",
   "com.intellij.platform.ijent.ssh.AbstractIjentSshManagerTest",
+  "com.intellij.platform.ijent.ssh.JetBrainsDaemonClientIsolationTest",
 )
 interface IjentEventBus {
   val counter: IjentStatCounter
