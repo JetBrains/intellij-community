@@ -33,6 +33,18 @@ class EditorOpenTracker(private val coroutineScope: CoroutineScope) : AsyncTaskT
    */
   public override suspend fun <T> runWithTracking(action: suspend () -> T): T = super.runWithTracking(action)
 
+  /** The blocking form of [runWithTracking]: tracks [action] until it returns or throws. */
+  fun <T> runBlockingWithTracking(action: () -> T): T {
+    val task = Job()
+    register(task)
+    try {
+      return action()
+    }
+    finally {
+      task.complete()
+    }
+  }
+
   /**
    * Starts [block] as a tracked editor open.
    * Pass [scope] to bind it to a lifetime shorter than the project's, such as a composite's.

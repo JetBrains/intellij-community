@@ -1045,69 +1045,6 @@ open class FileEditorManagerImpl(
     return isFileOpen(file) || allClientFileEditorManagers.any { it.isFileOpen(file) }
   }
 
-  override fun openBlocking(request: EditorOpenRequest): FileEditorComposite = openInBlockingContext(request)
-
-  /** The body of [openBlocking]. */
-  private fun openInBlockingContext(request: EditorOpenRequest): FileEditorComposite {
-    val file = request.file
-    require(file.isValid) { "file is not valid: $file" }
-
-    val windowPlace = request.liveWindowPlace()
-    if (windowPlace != null) {
-      return openFileImpl(window = windowPlace.window, request = request, index = windowPlace.index)
-    }
-    // the step chooses the window by the place of the request
-    return openInPlace(request)
-  }
-
-  override suspend fun open(request: EditorOpenRequest): FileEditorComposite {
-    return EditorOpenTracker.getInstance(project).runWithTracking {
-      openFileSuspending(request)
-    }
-  }
-
-  /** The body of [open]. */
-  private suspend fun openFileSuspending(requestedOpen: EditorOpenRequest): FileEditorComposite {
-    val requestedFile = requestedOpen.file
-    val request = requestedOpen.copy(file = getOriginalFile(requestedFile))
-    EditorHistoryManager.preloadHistory(project)
-
-    val file = getOriginalFile(requestedFile)
-    if (!ClientId.isCurrentlyUnderLocalId) {
-      val clientManager = clientFileEditorManager ?: return FileEditorComposite.EMPTY
-      // it used to be passed as forceCreate=false there, so we need to pass it as reuseOpen=true
-      // otherwise, any navigation will open a new editor composite which is invisible in RD mode
-      val clientRequest = request.copy(reuseOpen = true)
-      return clientManager.open(clientRequest)
-    }
-    return doOpen(request)
-  }
-
-  private suspend fun doOpen(request: EditorOpenRequest): FileEditorComposite {
-    // the place of a window takes precedence; a disposed window is the default place
-    val (window, composite) = withContext(Dispatchers.EDT) {
-      val composite = showTabInEdt(request)
-      composite?.let { windowOfTab(request, it) } to composite
-    }
-
-    // same as sync path
-    if (composite is EditorComposite) {
-      if (request.waitForAvailability) {
-        composite.waitForAvailable()
-        if (composite.providerSequence.none()) {
-          withContext(Dispatchers.EDT) {
-            windowOfTab(request, composite)?.closeTabs(listOf(composite), EditorClosePurpose.UNAVAILABLE)
-          }
-          return FileEditorComposite.EMPTY
-        }
-      }
-      else if (window != null) {
-        scheduleCloseIfEmpty(window, composite)
-      }
-    }
-    return composite ?: FileEditorComposite.EMPTY
-  }
-
   /** The live window of the place of [request], else the window that shows the tab of [composite]. */
   @RequiresEdt
   private fun windowOfTab(request: EditorOpenRequest, composite: EditorComposite): EditorWindow? {
@@ -1279,91 +1216,24 @@ open class FileEditorManagerImpl(
       }
     }
 
-  /**
-   * This method can be invoked from background thread. Of course, UI for returned editors should be accessed from EDT in any case.
-   */
-  @Suppress("DuplicatedCode")
+  /** The blocking open into [window], for EW `split` and `restoreClosedTab` until they call [openBlocking]. */
   @JvmName("openFileImpl")
   internal fun openFileImpl(
     window: EditorWindow,
     request: EditorOpenRequest,
     index: Int,
-  ): FileEditorComposite = openInPlace(request.copy(place = window.tabPlace(index)))
+  ): FileEditorComposite = openInBlockingContext(request.copy(place = window.tabPlace(index)))
 
-  /** The blocking open into the place of [request]. A [EditorTabPlace.Default] place gives the step the choice of the window. */
-  private fun openInPlace(
-    request: EditorOpenRequest,
-  ): FileEditorComposite {
-    assert(EDT.isCurrentThreadEdt() || !ApplicationManager.getApplication().isReadAccessAllowed) {
-      "must not attempt opening files under read action"
-    }
-
-    val file = getOriginalFile(request.file)
-    if (!ClientId.isCurrentlyUnderLocalId) {
-      val clientManager = clientFileEditorManager ?: return FileEditorComposite.EMPTY
-      // it used to be passed as forceCreate=false there, so we need to pass it as reuseOpen=true
-      // otherwise, any navigation will open a new editor composite which is invisible in RD mode
-      val clientRequest = request.copy(file = file, reuseOpen = true)
-      return clientManager.openBlocking(clientRequest)
-    }
-
-    if (!file.isValid) {
-      LOG.error(InvalidVirtualFileAccessException(file))
-    }
-
-    val effectiveRequest = request.copy(file = file)
-    if (EDT.isCurrentThreadEdt()) {
-      val composite = showTabInEdt(effectiveRequest) ?: return FileEditorComposite.EMPTY
-      if (request.waitForAvailability) {
-        blockingWaitForCompositeFileOpen(composite)
-        if (composite.providerSequence.none()) {
-          windowOfTab(effectiveRequest, composite)?.closeTabs(listOf(composite), EditorClosePurpose.UNAVAILABLE)
-          return FileEditorComposite.EMPTY
-        }
-      }
-      else {
-        windowOfTab(effectiveRequest, composite)?.let { scheduleCloseIfEmpty(it, composite) }
-      }
-      return composite
-    }
-    else {
-      return runBlockingCancellable {
-        val (window, composite) = withContext(Dispatchers.EDT) {
-          val composite = showTabInEdt(effectiveRequest)
-          composite?.let { windowOfTab(effectiveRequest, it) } to composite
-        }
-        if (composite == null) {
-          return@runBlockingCancellable FileEditorComposite.EMPTY
-        }
-        if (request.waitForAvailability) {
-          composite.waitForAvailable()
-          if (composite.providerSequence.none()) {
-            withContext(Dispatchers.EDT) {
-              windowOfTab(effectiveRequest, composite)?.closeTabs(listOf(composite), EditorClosePurpose.UNAVAILABLE)
-            }
-            return@runBlockingCancellable FileEditorComposite.EMPTY
-          }
-        }
-        else if (window != null) {
-          scheduleCloseIfEmpty(window, composite)
-        }
-        composite
-      }
-    }
-  }
-
-  internal fun scheduleCloseIfEmpty(
-    window: EditorWindow,
-    composite: EditorComposite,
-  ) {
-    window.coroutineScope.launch {
+  /** Closes the tab of a composite that opens with no editor. */
+  private fun closeIfEmptyLater(composite: EditorComposite) {
+    coroutineScope.launch {
       composite.waitForAvailable()
       if (composite.providerSequence.none()) {
         attachAsChildTo(composite.coroutineScope)
         LOG.warn("Composite is closed because empty (composite=$composite)")
         withContext(Dispatchers.EDT) {
           if (composite.providerSequence.none()) {
-            window.closeTabs(listOf(composite), EditorClosePurpose.UNAVAILABLE)
+            closeRequestInEdt(EditorCloseRequest.Composites(listOf(composite), EditorClosePurpose.UNAVAILABLE, moveFocus = true))
           }
         }
       }
@@ -1660,7 +1530,7 @@ open class FileEditorManagerImpl(
     val effectiveDescriptor = readAction {
       normalizeFileEditorDescriptor(descriptor)
     }
-    val composite = openFileSuspending(request.toEditorOpenRequest(effectiveDescriptor.file))
+    val composite = open(request.toEditorOpenRequest(effectiveDescriptor.file))
     val selectedEditor = withContext(Dispatchers.EDT) {
       navigateToDescriptor(composite, effectiveDescriptor)
     }
@@ -1692,6 +1562,7 @@ open class FileEditorManagerImpl(
   private fun openEditorImpl(descriptor: FileEditorNavigatable, focusEditor: Boolean): kotlin.Pair<List<FileEditor>, FileEditor?> {
     val effectiveDescriptor = runReadActionBlocking { normalizeFileEditorDescriptor(descriptor) }
     val file = effectiveDescriptor.file
+    require(file.isValid) { "file is not valid: $file" }
     val composite: FileEditorComposite = openBlocking(EditorOpenRequest(
       file = file,
       activation = if (focusEditor) EditorTabActivation.FOCUS else EditorTabActivation.SELECT,
@@ -2543,6 +2414,75 @@ open class FileEditorManagerImpl(
   ) {
     openFileSetModificationCount.increment()
     editorTree.openTabsOnStartup(window = window, requestFocus = requestFocus, windowAdded = windowAdded, openedFiles = openedFiles)
+  }
+
+  override suspend fun open(request: EditorOpenRequest): FileEditorComposite {
+    // a wrapper file opens as its original file, as in the blocking open
+    val originalFile = getOriginalFile(request.file)
+    val effectiveRequest = if (originalFile == request.file) request else request.copy(file = originalFile)
+    return EditorOpenTracker.getInstance(project).runWithTracking {
+      EditorHistoryManager.preloadHistory(project)
+      if (!ClientId.isCurrentlyUnderLocalId) {
+        val clientManager = clientFileEditorManager ?: return@runWithTracking FileEditorComposite.EMPTY
+        // it used to be passed as forceCreate=false there, so we need to pass it as reuseOpen=true
+        // otherwise, any navigation will open a new editor composite which is invisible in RD mode
+        return@runWithTracking clientManager.open(effectiveRequest.copy(reuseOpen = true))
+      }
+
+      val composite = withContext(Dispatchers.EDT) { showTabInEdt(effectiveRequest) } ?: return@runWithTracking FileEditorComposite.EMPTY
+      if (!effectiveRequest.waitForAvailability) {
+        closeIfEmptyLater(composite)
+        return@runWithTracking composite
+      }
+      composite.waitForAvailable()
+      withContext(Dispatchers.EDT) { closeIfEmpty(composite) }
+    }
+  }
+
+  @RequiresBlockingContext
+  override fun openBlocking(request: EditorOpenRequest): FileEditorComposite {
+    assert(EDT.isCurrentThreadEdt() || !ApplicationManager.getApplication().isReadAccessAllowed) {
+      "must not attempt opening files under read action"
+    }
+
+    val file = getOriginalFile(request.file)
+    val effectiveRequest = if (file == request.file) request else request.copy(file = file)
+    if (!ClientId.isCurrentlyUnderLocalId) {
+      val clientManager = clientFileEditorManager ?: return FileEditorComposite.EMPTY
+      // it used to be passed as forceCreate=false there, so we need to pass it as reuseOpen=true
+      // otherwise, any navigation will open a new editor composite which is invisible in RD mode
+      return clientManager.openBlocking(effectiveRequest.copy(reuseOpen = true))
+    }
+
+    if (!file.isValid) {
+      LOG.error(InvalidVirtualFileAccessException(file))
+    }
+
+    if (!EDT.isCurrentThreadEdt()) {
+      return runBlockingCancellable { open(effectiveRequest) }
+    }
+
+    return EditorOpenTracker.getInstance(project).runBlockingWithTracking {
+      // the EDT form of the history preload of the suspending open
+      EditorHistoryManager.getInstance(project)
+      val composite = showTabInEdt(effectiveRequest) ?: return@runBlockingWithTracking FileEditorComposite.EMPTY
+      if (!effectiveRequest.waitForAvailability) {
+        closeIfEmptyLater(composite)
+        return@runBlockingWithTracking composite
+      }
+      blockingWaitForCompositeFileOpen(composite)
+      closeIfEmpty(composite)
+    }
+  }
+
+  /** The end of an open that waits: [composite], else [FileEditorComposite.EMPTY] after the close of its tab with no editor. */
+  @RequiresEdt
+  private fun closeIfEmpty(composite: EditorComposite): FileEditorComposite {
+    if (composite.providerSequence.any()) {
+      return composite
+    }
+    closeRequestInEdt(EditorCloseRequest.Composites(listOf(composite), EditorClosePurpose.UNAVAILABLE, moveFocus = true))
+    return FileEditorComposite.EMPTY
   }
 
   override suspend fun close(request: EditorCloseRequest): Boolean {

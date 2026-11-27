@@ -1670,6 +1670,33 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
   }
 
   @Test
+  fun testSuspendAndBlockingOpenUseOneStep(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+    val calls = AtomicInteger()
+    ExtensionPointName.create<EditorCompositeProvider>("com.intellij.editorCompositeProvider").point.registerExtension(
+      object : EditorCompositeProvider {
+        override fun createComposite(
+          project: Project,
+          file: VirtualFile,
+          fileEntry: FileEntry?,
+          hint: FileEditorOpenOptionsHint?,
+        ): EditorComposite? {
+          calls.incrementAndGet()
+          return null
+        }
+      }, LoadingOrder.FIRST, disposable,
+    )
+    val suspendFile = getSourceFile("1.txt")
+    val suspendComposite = manager.open(EditorOpenRequest(suspendFile, EditorTabActivation.SELECT))
+    assertThat(calls.get()).isEqualTo(1)
+    assertThat(currentWindow().getComposite(project, suspendFile)).isSameAs(suspendComposite)
+
+    val blockingFile = getSourceFile("2.txt")
+    val blockingComposite = manager.openBlocking(EditorOpenRequest(blockingFile, EditorTabActivation.SELECT))
+    assertThat(calls.get()).isEqualTo(2)
+    assertThat(currentWindow().getComposite(project, blockingFile)).isSameAs(blockingComposite)
+  }
+
+  @Test
   fun testHideDefaultEditor(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
     val file = createTempFooBar()
 
