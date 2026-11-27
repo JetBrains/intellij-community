@@ -1,7 +1,10 @@
 load("@community//build:jps_module.bzl", "jps_module")
-load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
+load("@community//platform/build-scripts/bazel-rules:ij_plugin_module.bzl", "ij_plugin_module")
+load("@community//platform/build-scripts/bazel-rules:ij_plugin_non_classpath_data.bzl", "ij_plugin_archive_data")
 load("//platform/build-scripts/bazel-rules:dev_plugin_remainder.bzl", "dist_complex_plugin")
 load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
+load("//platform/build-scripts/bazel-rules/ij-target-platforms:defs.bzl", "IJ_TARGET_PLATFORMS", "select_for_target_platform")
 load(":downloads_test.bzl", "downloads_test_suite")
 
 ### auto-generated section `dev intellij.jcef.plugin` start
@@ -62,14 +65,33 @@ dist_complex_plugin(
 
 downloads_test_suite(name = "downloads_test")
 
+# The JCEF archive has the `<root>/jcef` prefix in each entry.
+[
+    ij_plugin_archive_data(
+        name = "jcef-files-" + platform,
+        archive = "@jcef_%s//:files" % platform,
+        destination = "jcef",
+        strip_components = 2,
+    )
+    for platform in IJ_TARGET_PLATFORMS
+]
+
+# The binaries of the target platform. The cross-platform variant of the plugin has no binaries.
+JCEF_FILES = select_for_target_platform(
+    {platform: [":jcef-files-" + platform] for platform in IJ_TARGET_PLATFORMS},
+    default = [],
+)
+
 ### auto-generated section `build intellij.jcef.plugin` start
-jvm_library(
+ij_plugin_module(
     name = "plugin",
     srcs = glob(
         [],
         allow_empty = True,
     ),
     module_name = "intellij.jcef.plugin",
+    # manually written attribute
+    non_classpath_data = JCEF_FILES,
     resource_strip_prefix = "resources",
     resources = glob(
         ["resources/**/*"],
@@ -79,10 +101,30 @@ jvm_library(
 )
 ### auto-generated section `build intellij.jcef.plugin` end
 
+### auto-generated section `plugin intellij.jcef.plugin` start
+ij_plugin(
+    name = "plugin_plugin",
+    descriptor_module = ":plugin_plugin_module",
+    content_modules = [
+        # do not sort,
+        "//libraries/jcef:jcef_plugin_module",
+        "//platform/ui.jcef",
+        "//platform/platform-impl/jcef",
+        "//platform/new-ui-onboarding/jcef",
+        "//plugins/jcef/frontend",
+        "//platform/platform-impl/internal/jcef",
+    ],
+    # manually written attribute
+    platform_specific = True,
+    visibility = ["//visibility:public"],
+)
+### auto-generated section `plugin intellij.jcef.plugin` end
+
 ### auto-generated section `iml intellij.jcef.plugin` start
 jps_module(
     name = "intellij.jcef.plugin",
     descriptors = ["resources/META-INF/plugin.xml"],
+    plugin = True,
     target = "plugin",
 )
 ### auto-generated section `iml intellij.jcef.plugin` end
