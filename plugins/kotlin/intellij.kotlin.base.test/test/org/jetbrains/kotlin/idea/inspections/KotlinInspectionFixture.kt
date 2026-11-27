@@ -3,7 +3,6 @@ package org.jetbrains.kotlin.idea.inspections
 
 import org.jetbrains.annotations.TestOnly
 import org.junit.jupiter.api.Assumptions.abort
-import java.io.File
 import java.nio.file.Path
 import kotlin.io.path.extension
 
@@ -14,7 +13,7 @@ interface KotlinInspectionFixture {
      * Checks the PROBLEM and HIGHLIGHT directives at the caret.
      * Leaves compiler errors and quick fixes for the existing IDE tests.
      */
-    fun checkWarnings(testFile: File)
+    fun checkWarnings(testFile: Path)
 }
 
 /** Skips tests with unsupported directives, selections, or file types. */

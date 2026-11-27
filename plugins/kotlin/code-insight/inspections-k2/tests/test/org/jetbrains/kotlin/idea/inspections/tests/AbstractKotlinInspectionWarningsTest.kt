@@ -38,6 +38,6 @@ abstract class AbstractKotlinInspectionWarningsTest {
     private val inspection by KotlinHostFixtures.current().inspectionFixture(project)
 
     protected fun runTest(testDataFilePath: String) {
-        inspection.checkWarnings(moduleRoot.get().resolve(testDataFilePath).toFile())
+        inspection.checkWarnings(moduleRoot.get().resolve(testDataFilePath))
     }
 }

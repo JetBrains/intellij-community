@@ -14,7 +14,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jetbrains.kotlin.idea.test.KotlinLightProjectDescriptor
 import org.jetbrains.kotlin.test.util.invalidateCaches
-import java.io.File
+import java.nio.file.Path
+import kotlin.io.path.name
 
 internal class IdeKotlinHostFixtures : KotlinHostFixtures {
     override val host: AnalysisHostTest.Host = AnalysisHostTest.Host.IDE
@@ -35,10 +36,9 @@ internal class IdeKotlinHostFixtures : KotlinHostFixtures {
             val fixture = lightJavaCodeInsightFixture(lightProject).init()
 
             initialized(object : KotlinInspectionFixture {
-                override fun checkWarnings(testFile: File): Unit = timeoutRunBlocking {
-                    val testPath = testFile.toPath()
-                    val test = InspectionWarningTestData(testPath)
-                    skipUnsupportedWarningTestData(testPath, test)
+                override fun checkWarnings(testFile: Path): Unit = timeoutRunBlocking {
+                    val test = InspectionWarningTestData(testFile)
+                    skipUnsupportedWarningTestData(testFile, test)
 
                     val expectedProblem = test.expectedProblem
                     val expectedHighlightType = test.expectedHighlightType
@@ -49,7 +49,7 @@ internal class IdeKotlinHostFixtures : KotlinHostFixtures {
 
                     withContext(Dispatchers.EDT) {
                         val inspection = Class.forName(inspectionClassName).getDeclaredConstructor().newInstance() as LocalInspectionTool
-                        fixture.testDataPath = testFile.parent
+                        fixture.testDataPath = testFile.parent.toString()
                         fixture.setCaresAboutInjection(!test.useHostEditor)
                         fixture.configureByFiles(testFile.name, *extraFileNames.toTypedArray())
                         fixture.configureLocalInspection(inspection, settings)
