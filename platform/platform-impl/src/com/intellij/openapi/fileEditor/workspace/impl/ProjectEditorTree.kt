@@ -30,6 +30,7 @@ import com.intellij.platform.util.coroutines.childScope
 import com.intellij.ui.docking.DockContainer
 import com.intellij.ui.docking.DockManager
 import com.intellij.ui.docking.impl.dockManagerIfCreated
+import com.intellij.ui.tabs.TabInfo
 import com.intellij.util.StartupUiGate
 import com.intellij.util.concurrency.annotations.RequiresEdt
 import kotlinx.coroutines.CompletableDeferred
@@ -75,6 +76,12 @@ internal class ProjectEditorTree(
     private set
 
   val initJob: Job
+
+  /**
+   * The host restored the saved layout of this tree, or has no saved layout. A member waits for it before it opens its
+   * pending tabs.
+   */
+  val layoutRestored: CompletableDeferred<Unit> = CompletableDeferred()
 
   private val dockable: Lazy<DockableEditorTabbedContainer> = lazy {
     DockableEditorTabbedContainer(
@@ -128,7 +135,12 @@ internal class ProjectEditorTree(
   /** The main splitters and the saved editor state, once. The frame allocator restores the state, see `restoreEditors`. */
   suspend fun init(): kotlin.Pair<EditorsSplitters, EditorSplitterState?> {
     initJob.join()
-    return mainSplitters to state.getAndSet(null)?.splitterState
+    val savedState = state.getAndSet(null)?.splitterState
+    if (savedState == null) {
+      // no layout to restore, so a member opens its pending tabs at once
+      layoutRestored.complete(Unit)
+    }
+    return mainSplitters to savedState
   }
 
   suspend fun waitInitialization() {
@@ -327,24 +339,30 @@ internal class ProjectEditorTree(
     )
 
     for (tab in tabs) {
-      val composite = tab.composite
-      window.owner.afterFileOpen(file = composite.file)
-      selectionHistory.addRecord(composite.file to window)
-
-      composite.coroutineScope.launch {
-        StartupUiGate.awaitEditorsShown()
-        val color = readAction { EditorTabPresentationUtil.getEditorTabBackgroundColor(composite.project, composite.file) }
-        withContext(Dispatchers.EDT + ModalityState.any().asContextElement()) {
-          tab.setTabColor(color)
-        }
-      }
-
-      window.watchForTabActions(composite = composite, tab = tab)
+      restoredTabAdded(window, tab)
     }
 
     tabToSelect?.let {
       selectionHistory.addRecord(it.composite.file to window)
     }
+  }
+
+  /** Tells the splitters of [window] about the restored [tab], records it in the selection history and starts its tab tasks. */
+  @RequiresEdt
+  fun restoredTabAdded(window: EditorWindow, tab: TabInfo) {
+    val composite = tab.composite
+    window.owner.afterFileOpen(file = composite.file)
+    selectionHistory.addRecord(composite.file to window)
+
+    composite.coroutineScope.launch {
+      StartupUiGate.awaitEditorsShown()
+      val color = readAction { EditorTabPresentationUtil.getEditorTabBackgroundColor(composite.project, composite.file) }
+      withContext(Dispatchers.EDT + ModalityState.any().asContextElement()) {
+        tab.setTabColor(color)
+      }
+    }
+
+    window.watchForTabActions(composite = composite, tab = tab)
   }
 
   /** Updates the tab placement and the tab limit of this tree, and the presentation of the files of [manager]. */

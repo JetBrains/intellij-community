@@ -892,9 +892,29 @@ class EditorWindow internal constructor(
     if (tabCount != 0) {
       return false
     }
+    val isRemoved = inSplitter()
     removeFromSplitter()
+    when {
+      // the current window of the splitters is the sibling now
+      isRemoved -> owner.currentWindow?.takePendingTabsOf(this)
+      // an empty detached window closes
+      !owner.isMainTree -> owner.workspaceManager.mainSplitters.currentWindow?.takePendingTabsOf(this)
+    }
     logEmptyStateIfMainSplitter(cause)
     return true
+  }
+
+  /** Appends the pending tabs of [window], which leaves its splitters, at the end of the saved tabs of this window. */
+  @RequiresEdt
+  private fun takePendingTabsOf(window: EditorWindow) {
+    if (window === this || window.pendingTabs.isEmpty()) {
+      return
+    }
+    var index = tabCount + pendingTabs.size
+    for (pendingTab in window.pendingTabs.sortedBy { it.index }) {
+      pendingTabs.add(PendingTabEntry(memberKey = pendingTab.memberKey, index = index++, element = pendingTab.element, fileEntry = pendingTab.fileEntry))
+    }
+    window.pendingTabs.clear()
   }
 
   private fun logEmptyStateIfMainSplitter(cause: EmptyStateCause) {
@@ -1006,6 +1026,7 @@ class EditorWindow internal constructor(
           owner.releaseComposite(siblingComposite)
         }
       }
+      takePendingTabsOf(siblingWindow)
       siblingWindow.dispose()
     }
 

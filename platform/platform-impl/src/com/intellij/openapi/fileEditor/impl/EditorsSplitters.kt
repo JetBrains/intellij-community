@@ -1007,7 +1007,10 @@ open class EditorsSplitters internal constructor(
       // window while a dispatcher switch is pending, and each switch waits behind the EDT queue that the editor creation fills.
       withContext(Dispatchers.EDT) {
         for (window in windows) {
-          window.removeIfEmpty(cause = EmptyStateCause.PROJECT_OPENED)
+          // a window with only the pending tabs of a member keeps their place until the member restores them
+          if (window.pendingTabs.isEmpty()) {
+            window.removeIfEmpty(cause = EmptyStateCause.PROJECT_OPENED)
+          }
         }
         finishStartupEditorRestore()
         finished = true
@@ -1018,6 +1021,10 @@ open class EditorsSplitters internal constructor(
         withContext(NonCancellable + Dispatchers.EDT) {
           finishStartupEditorRestore()
         }
+      }
+      if (isMainTree) {
+        // also with no restore of the tabs here, so a member never waits for ever
+        tree.layoutRestored.complete(Unit)
       }
     }
   }

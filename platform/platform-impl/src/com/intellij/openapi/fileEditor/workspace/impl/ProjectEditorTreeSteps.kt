@@ -269,7 +269,9 @@ internal fun ProjectEditorTree.closeTabsOf(project: Project, request: EditorClos
 private fun ProjectEditorTree.closeAllTabsOf(project: Project, purpose: EditorClosePurpose) {
   val activeSplitters = getActiveSplitterSync()
   val allSplitters = if (purpose == EditorClosePurpose.PROJECT_CLOSED) getAllSplitters() else setOf(activeSplitters)
-  if (allSplitters.all { splitters -> splitters.getAllComposites().all { it.project === project } }) {
+  val keepsWindows = purpose == EditorClosePurpose.PROJECT_CLOSED && allSplitters.any { splitters -> splitters.windows().any { it.pendingTabs.isNotEmpty() } }
+  // a window with a pending tab stays, so the close of a project with pending tabs removes only the tabs
+  if (!keepsWindows && allSplitters.all { splitters -> splitters.getAllComposites().all { it.project === project } }) {
     // a refill would open a closing file again, so the splitters dispose their windows first
     if (purpose == EditorClosePurpose.PROJECT_CLOSED) {
       allSplitters.forEach { it.closeAllFiles(repaint = false) }

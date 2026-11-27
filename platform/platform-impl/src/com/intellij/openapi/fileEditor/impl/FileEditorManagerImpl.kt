@@ -2318,12 +2318,30 @@ open class FileEditorManagerImpl(
 
   /**
    * Restores the saved tabs of this project into the main splitters. `false`: no state. `state = null`: the saved state of
-   * the project, which [init] gives one time.
+   * the project, which [init] gives one time. A member of a workspace has no saved state of its own: with `state = null` it
+   * opens its pending tabs in the tree of the workspace.
    */
   @ApiStatus.Internal
   suspend fun restoreTabs(requestFocus: Boolean, isLazyComposite: Boolean, state: EditorSplitterState? = null): Boolean {
+    if (state == null && !workspaceManager.isHost(project)) {
+      return openPendingTabs(isLazyComposite)
+    }
     val stateToRestore = state ?: init().second ?: return false
     restoreTabs(splitters = mainSplitters, state = stateToRestore, requestFocus = requestFocus, isLazyComposite = isLazyComposite)
+    return true
+  }
+
+  /** Opens the pending tabs of this member at their saved place, after the host restored the layout. `false`: no tree. */
+  private suspend fun openPendingTabs(isLazyComposite: Boolean): Boolean {
+    val workspaceManager = currentWorkspaceManager() ?: return false
+    val session = project.serviceAsync<ClientSessionsManager<ClientProjectSession>>().getSession(ClientId.current)
+    if (session != null && !session.isLocal) {
+      // the layout of a remote client has no pending tabs
+      return false
+    }
+    workspaceManager.waitInitialization()
+    val prepareTab = restoredTabPreparation(tree = mainSplitters.coroutineScope, isLazyComposite = isLazyComposite)
+    workspaceManager.openPendingTabsOf(project, isLazyComposite, prepareTab)
     return true
   }
 

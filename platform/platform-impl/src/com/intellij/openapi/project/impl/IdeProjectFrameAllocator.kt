@@ -784,28 +784,24 @@ internal fun CoroutineScope.preloadDaemonServices(project: Project) {
 }
 
 /**
- * Restores the editors of a frame guest from its saved state, or presents the empty state of its editor area when there is none.
+ * Opens the pending tabs of a frame guest in the tree of the workspace, at their saved place. The host restores the
+ * layout and owns the empty state of the tree, so a guest that runs first waits for it.
  *
  * The frame belongs to another project, so the gates of the startup UI, the startup measurements and the focus of a restored
  * editor stay with [restoreEditors] of the frame owner. The caller puts the editor area of the guest into the frame first.
  */
 internal suspend fun restoreFrameGuestEditors(project: Project, tree: ProjectEditorTree) {
-  // `init` gives the saved state once, and the splitters it gives are the main splitters
-  val editorState = tree.init().second
   val editorComponent = tree.mainSplitters
   // the hold may mount or dispose the empty state, so this runs where the write-intent lock may be taken, see `restoreEditors`
   withContext(NonCancellable + Dispatchers.EDT + ModalityState.any().asContextElement()) {
     editorComponent.beginStartupEmptyStatePresentationHold()
-    if (editorState == null) {
-      editorComponent.markNoEditorsToRestore()
-      editorComponent.finishStartupEditorRestore()
-    }
   }
   try {
-    if (editorState != null) {
-      span("frame guest editor restoring") {
-        editorComponent.createEditors(state = editorState)
-      }
+    span("frame guest editor restoring") {
+      (project.serviceAsync<FileEditorManager>() as? FileEditorManagerImpl)?.restoreTabs(
+        requestFocus = false,
+        isLazyComposite = System.getProperty("idea.delayed.editor.composite", "true").toBoolean(),
+      )
     }
   }
   finally {

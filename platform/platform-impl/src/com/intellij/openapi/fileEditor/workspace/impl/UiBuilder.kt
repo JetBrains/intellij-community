@@ -30,12 +30,14 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
+import java.util.IdentityHashMap
 import javax.swing.JComponent
 
 /**
  * The tab UI half of the startup restore: the splits, the windows, and one `setTabs` for each window.
  * [prepareTab] of the project manager prepares each saved tab of [memberKey], and the promise of the tab creates its
- * composite. Each saved tab of another key becomes a [PendingTabEntry] of its window.
+ * composite. [readyMemberTab] prepares each saved tab of a member whose restore started already. Each other saved tab of
+ * another key becomes a [PendingTabEntry] of its window.
  */
 internal class UiBuilder(
   private val splitters: EditorsSplitters,
@@ -44,6 +46,7 @@ internal class UiBuilder(
   private val memberKey: String?,
   private val isLazyComposite: Boolean,
   private val prepareTab: suspend (FileEntry, windowAdded: Deferred<Unit>) -> RestoredTab?,
+  private val readyMemberTab: (memberKey: String) -> (suspend (FileEntry, windowAdded: Deferred<Unit>) -> RestoredTab?)?,
 ) {
   /**
    * Builds the editor windows of [state]. [skeleton] is the node of the startup skeleton for [state], or `null`.
@@ -59,20 +62,28 @@ internal class UiBuilder(
     if (splitState == null) {
       val leaf = state.leaf
       val pendingTabs = ArrayList<PendingTabEntry>()
-      val ownEntries = ArrayList<FileEntry>()
+      val liveEntries = ArrayList<FileEntry>()
+      val preparations = IdentityHashMap<FileEntry, suspend (FileEntry, Deferred<Unit>) -> RestoredTab?>()
       if (leaf != null) {
         for ((index, fileEntry) in leaf.files.withIndex()) {
           val entryMemberKey = fileEntry.memberKey
-          when {
-            entryMemberKey == memberKey -> ownEntries.add(fileEntry)
+          val preparation = when {
+            entryMemberKey == memberKey -> prepareTab
             // a tab of the host in a state that a member restores: only the host restores it
-            entryMemberKey == null -> {}
-            else -> pendingTabs.add(PendingTabEntry(memberKey = entryMemberKey, index = index, element = leaf.fileElements[index], fileEntry = fileEntry))
+            entryMemberKey == null -> continue
+            else -> readyMemberTab(entryMemberKey)
+          }
+          if (preparation == null) {
+            pendingTabs.add(PendingTabEntry(memberKey = entryMemberKey!!, index = index, element = leaf.fileElements[index], fileEntry = fileEntry))
+          }
+          else {
+            liveEntries.add(fileEntry)
+            preparations[fileEntry] = preparation
           }
         }
       }
       processFiles(
-        fileEntries = trimToTabLimit(ownEntries),
+        fileEntries = trimToTabLimit(liveEntries).map { it to preparations.getValue(it) },
         pendingTabs = pendingTabs,
         tabSizeLimit = leaf?.tabSizeLimit ?: Int.MAX_VALUE,
         addChild = addChild,
@@ -108,7 +119,7 @@ internal class UiBuilder(
 
   @OptIn(ExperimentalCoroutinesApi::class)
   private suspend fun processFiles(
-    fileEntries: List<FileEntry>,
+    fileEntries: List<kotlin.Pair<FileEntry, suspend (FileEntry, Deferred<Unit>) -> RestoredTab?>>,
     pendingTabs: List<PendingTabEntry>,
     tabSizeLimit: Int,
     addChild: (child: JComponent) -> Unit,
@@ -133,9 +144,9 @@ internal class UiBuilder(
     try {
       val items = span("editor file entries compute") {
         coroutineScope {
-          fileEntries.map { fileEntry ->
+          fileEntries.map { (fileEntry, preparation) ->
             async(CoroutineName("editor file entry compute")) {
-              prepareTab(fileEntry, windowAddedDeferred)
+              preparation(fileEntry, windowAddedDeferred)
             }
           }
         }.mapNotNull { it.getCompleted() }

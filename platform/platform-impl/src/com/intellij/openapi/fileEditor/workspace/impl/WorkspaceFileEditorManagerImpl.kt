@@ -75,6 +75,12 @@ internal class WorkspaceFileEditorManagerImpl(
   @Volatile
   private var loadedState: EditorSplitterState? = null
 
+  /**
+   * The preparation of the saved tabs of each member whose restore started, by its member key. The restore of the host
+   * gives a live tab to each saved tab of such a member, and makes each other tab of a member pending.
+   */
+  private val readyMembers = ConcurrentHashMap<String, suspend (FileEntry, Deferred<Unit>) -> RestoredTab?>()
+
   /** `true` when [project] is the host project of the workspace. Only the host restores the saved layout. */
   @OptIn(LegacyWorkspaceHostApi::class)
   internal fun isHost(project: Project): Boolean = workspace.hostProject === project
@@ -233,7 +239,8 @@ internal class WorkspaceFileEditorManagerImpl(
   /**
    * Restores [state] of [project] into [splitters]: the splits, the windows, and one `setTabs` for each window. The manager
    * of [project] prepares each saved tab of [project] with [prepareTab], and the workspace never calls it for a composite.
-   * Each saved tab of another member becomes a pending tab of its window.
+   * A saved tab of a member whose restore started gets a live tab. Each other saved tab of a member becomes a pending tab
+   * of its window. The restore of the main splitters ends the layout restore, also when it fails.
    */
   internal suspend fun restoreTabs(
     project: Project,
@@ -243,13 +250,80 @@ internal class WorkspaceFileEditorManagerImpl(
     isLazyComposite: Boolean,
     prepareTab: suspend (FileEntry, windowAdded: Deferred<Unit>) -> RestoredTab?,
   ) {
-    treeOf(project)?.restoreTabs(project, splitters, state, requestFocus, isLazyComposite, prepareTab)
+    try {
+      tree.restoreTabs(project, splitters, state, requestFocus, isLazyComposite, prepareTab, readyMemberTab = readyMembers::get)
+    }
+    finally {
+      if (splitters === tree.mainSplitters) {
+        tree.layoutRestored.complete(Unit)
+      }
+    }
+  }
+
+  /**
+   * Opens the pending tabs of the member [project] at their saved place. [prepareTab] of the manager of [project] prepares
+   * each saved tab. It waits until the host restored the layout. A restore of the host that runs later gives each saved
+   * tab of [project] a live tab with [prepareTab]. The host has no pending tabs, so nothing happens for it.
+   */
+  internal suspend fun openPendingTabsOf(
+    project: Project,
+    isLazyComposite: Boolean,
+    prepareTab: suspend (FileEntry, windowAdded: Deferred<Unit>) -> RestoredTab?,
+  ) {
+    val memberKey = workspace.memberKey(project) ?: return
+    readyMembers[memberKey] = prepareTab
+    tree.layoutRestored.await()
+    tree.restorePendingTabs(memberKey, isLazyComposite, prepareTab) { readyMembers[memberKey] === prepareTab }
   }
 
   /** The EDT step of the close of a project. It finds the windows of the composites of [project], and holds no rule. */
   @RequiresEdt
   internal fun closeTabsOf(project: Project, request: EditorCloseRequest): Boolean {
-    return treeOf(project)?.closeTabsOf(project, request) ?: true
+    if (request.purpose == EditorClosePurpose.PROJECT_CLOSED) {
+      val composites = when (request) {
+        is EditorCloseRequest.All -> null
+        is EditorCloseRequest.File -> tree.getAllComposites(request.file)
+        is EditorCloseRequest.Composites -> request.composites
+      }
+      recordPendingTabs(tree, project, composites)
+    }
+    return tree.closeTabsOf(project, request)
+  }
+
+  /**
+   * Records each tab of the member [project] in [composites] as a pending tab of its window, before the close of the
+   * member removes the tab. `null` [composites]: each tab of [project]. The index of a pending tab is its place among the
+   * saved tabs of its window, live and pending. The host has no pending tabs.
+   */
+  @RequiresEdt
+  private fun recordPendingTabs(tree: ProjectEditorTree, project: Project, composites: Collection<EditorComposite>?) {
+    val memberKey = workspace.memberKey(project) ?: return
+    val delayedStates = fileEditorManagerOf(project)?.delayedEditorStates() ?: emptyMap()
+    for (window in tree.getAllSplitters().flatMap { it.windows() }) {
+      val closingTabs = window.tabbedPane.tabs.tabs.filter { tab ->
+        tab.composite.project === project && (composites == null || tab.composite in composites)
+      }
+      if (closingTabs.isEmpty()) {
+        continue
+      }
+      // the saved tabs of the window in the order of the save, see `writeWindow`
+      val places = ArrayList<Any>(window.tabbedPane.tabs.tabs)
+      for (pendingTab in window.pendingTabs.sortedBy { it.index }) {
+        places.add(pendingTab.index.coerceIn(0, places.size), pendingTab)
+      }
+      val pendingTabs = ArrayList<PendingTabEntry>()
+      for ((index, place) in places.withIndex()) {
+        if (place is PendingTabEntry) {
+          pendingTabs.add(PendingTabEntry(memberKey = place.memberKey, index = index, element = place.element, fileEntry = place.fileEntry))
+        }
+        else if (place is TabInfo && place in closingTabs) {
+          val element = writeFileEntry(project = project, tab = place, isSelected = false, delayedStates = delayedStates)
+          pendingTabs.add(PendingTabEntry(memberKey = memberKey, index = index, element = element, fileEntry = parseFileEntry(element, ideFingerprint())))
+        }
+      }
+      window.pendingTabs.clear()
+      window.pendingTabs.addAll(pendingTabs)
+    }
   }
 
   override fun windowOf(composite: EditorComposite): EditorWindow? {

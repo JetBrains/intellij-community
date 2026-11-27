@@ -344,6 +344,12 @@ class EditorTabbedContainer internal constructor(
     return tab
   }
 
+  /** Adds the restored [tab] at [index]. The tab gets the drag-out delegate of this window. */
+  internal fun addRestoredTab(tab: TabInfo, index: Int) {
+    tab.setDragOutDelegate(dragOutDelegate)
+    editorTabs.addTab(tab, index)
+  }
+
   /** Each tab gets a new key of this window. */
   internal fun setTabs(tabs: List<TabInfo>) {
     for (tab in tabs) {
