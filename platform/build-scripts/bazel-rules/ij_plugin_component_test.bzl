@@ -123,6 +123,8 @@ def _component_test_impl(ctx):
     payload = _basenames(component.payload.to_list())
     asserts.equals(env, sorted(ctx.attr.payload), payload)
     asserts.equals(env, sorted(ctx.attr.module_jars), _basenames(component.content.module_jars.to_list()))
+    asserts.equals(env, "test.component.plugin", component.runtime_layout.descriptor_module)
+    asserts.equals(env, "plugin.classpath.xml", component.runtime_layout.descriptor.basename)
     return analysistest.end(env)
 
 _component_test = analysistest.make(_component_test_impl, attrs = {
@@ -194,7 +196,16 @@ def ij_plugin_component_test_suite(name):
     _component_test(
         name = name + "_frontend",
         target_under_test = ":probe_frontend",
-        payload = ["BUILD.bazel", "test.component.plain.jar", "test.component.provided.jar", "test-component-plugin.jar", "tool.jar"],
+        # The collector drops the jar of a refused optional module, and only the layout knows the loading of a module.
+        payload = [
+            "BUILD.bazel",
+            "test.component.backend.jar",
+            "test.component.exported.jar",
+            "test.component.plain.jar",
+            "test.component.provided.jar",
+            "test-component-plugin.jar",
+            "tool.jar",
+        ],
         module_jars = ["descriptor.jar", "backend.jar", "exported.jar", "provided.jar", "plain.jar"],
     )
     _main_jar_destination_test(name = name + "_main_jar_destination", target_under_test = ":probe_default")

@@ -291,10 +291,14 @@ def _write_descriptor(ctx, stem, descriptor_module, content_modules):
     )
     return struct(descriptor = descriptor, classpath_descriptor = classpath_descriptor, layout = layout)
 
-def _pack_plugin_jar(ctx, stem, destination, **kwargs):
-    """Packs one jar of the plugin at `<stem>/<destination>`, its metadata at `<stem>.metadata/<destination>.json`."""
+def _pack_plugin_jar(ctx, stem, destination, members, **kwargs):
+    """Packs one jar of the plugin at `<stem>/<destination>`, its metadata at `<stem>.metadata/<destination>.json`.
+
+    `members` are the members of the jar in the runtime layout part.
+    """
     jar = struct(
         destination = destination,
+        members = members,
         jar = ctx.actions.declare_file(stem + "/" + destination),
         metadata = ctx.actions.declare_file(stem + ".metadata/" + destination + ".json"),
         spans = declare_spans(ctx, stem + "/" + destination[:-len(".jar")]),
@@ -321,6 +325,7 @@ def _plugin_jars(ctx, stem, descriptor_module, content_modules, written):
         ctx,
         stem,
         main_jar_destination(descriptor_module.name),
+        members = [{"module": descriptor_module.name}],
         module_jars = [descriptor_module.jar],
         library_jars = [],
         merged_module_names = [descriptor_module.name],
@@ -344,6 +349,7 @@ def _plugin_jars(ctx, stem, descriptor_module, content_modules, written):
                 ctx,
                 stem,
                 destination,
+                members = [{"library": library.label, "jars": [file.path]}],
                 module_jars = [],
                 library_jars = [file],
                 merged_module_names = [],
@@ -377,21 +383,36 @@ def _copies(ctx, descriptor_module, content_modules):
             copies[destination] = struct(file = data.file, entry = entry)
     return [copies[destination] for destination in sorted(copies)]
 
-def _collect(ctx, stem, mode, main_module, plugin_directory, written, jars, content_jars, copies):
-    """Declares `CollectDevPluginComponent` of one mode, and returns the component of that mode."""
+def _content_jar_members(module):
+    return [{"module": module.name}] + [{"library": library.label, "jars": [jar.path for jar in library.jars]} for library in module.libraries]
+
+def _collect(ctx, stem, mode, main_module, plugin_directory, written, jars, content_modules, refused, copies):
+    """Declares `CollectDevPluginComponent` of one mode, and returns the component of that mode.
+
+    The spec names every content module jar. The collector places each one where the layout puts it, and it drops the
+    jar of a module in `refused` when the layout states it optional or on-demand.
+    """
     name = stem + "." + (mode or "default")
     spec = ctx.actions.declare_file(name + ".packed.json")
+    content_jars = [module.content_jar for module in content_modules]
     spec_content = {
         "version": 1,
         "pluginDirectory": plugin_directory,
         "descriptor": written.classpath_descriptor.path,
-        "jars": [{"destination": jar.destination, "source": jar.jar.path, "metadata": jar.metadata.path} for jar in jars] +
-                [{"module": module, "source": jar.jar.path, "metadata": jar.metadata.path} for module, jar in content_jars],
+        "jars": [
+            {"destination": jar.destination, "source": jar.jar.path, "metadata": jar.metadata.path, "members": jar.members}
+            for jar in jars
+        ] + [
+            {"module": module.name, "source": module.content_jar.jar.path, "metadata": module.content_jar.metadata.path, "members": _content_jar_members(module)}
+            for module in content_modules
+        ],
     }
 
     # The collector refuses a layout that no jar of the spec reads, so a plugin without content modules names none.
-    if content_jars:
+    if content_modules:
         spec_content["layout"] = written.layout.path
+    if refused:
+        spec_content["refusedModules"] = refused
 
     # Absent, and not empty, for a plugin without a copy, as `dev_plugin` writes it.
     if copies:
@@ -400,12 +421,14 @@ def _collect(ctx, stem, mode, main_module, plugin_directory, written, jars, cont
 
     manifest = ctx.actions.declare_file(name + ".component.json")
     classpath = ctx.actions.declare_file(name + ".plugin-classpath-part")
-    outputs = [manifest, classpath]
+    runtime_layout = ctx.actions.declare_file(name + ".runtime-layout.json")
+    outputs = [manifest, classpath, runtime_layout]
     spans = []
     arguments = ctx.actions.args()
     arguments.add(spec, format = "--plugin-component=%s")
     arguments.add(manifest, format = "--component-manifest=%s")
     arguments.add(classpath, format = "--plugin-classpath-part=%s")
+    arguments.add(runtime_layout, format = "--runtime-layout-part=%s")
     arguments.add(main_module, format = "--kind=%s")
     arguments.add("--platform-neutral")
     if ctx.attr._trace_spans[BuildSettingInfo].value:
@@ -413,7 +436,7 @@ def _collect(ctx, stem, mode, main_module, plugin_directory, written, jars, cont
         spans.append(trace)
         outputs.append(trace)
         arguments.add(trace, format = "--trace-file=%s")
-    all_jars = list(jars) + [jar for _, jar in content_jars]
+    all_jars = list(jars) + content_jars
     copied_files = [copy.file for copy in copies]
     ctx.actions.run(
         mnemonic = "CollectDevPluginComponent",
@@ -433,6 +456,8 @@ def _collect(ctx, stem, mode, main_module, plugin_directory, written, jars, cont
         payload = payload,
         plugin_classpath_part = classpath,
         plugin_classpath_prefix = None,
+        # The fields of `DistRuntimeLayoutInfo`.
+        runtime_layout = struct(part = runtime_layout, descriptor = written.classpath_descriptor, descriptor_module = main_module),
         output_groups = struct(
             dist_plugin_outputs = depset([manifest, classpath], transitive = [payload]),
             dist_plugin_classpath = depset([classpath]),
@@ -464,8 +489,8 @@ def _plugin_component(ctx):
     jars = _plugin_jars(ctx, stem, descriptor_module, content_modules, written)
     copies = _copies(ctx, descriptor_module, content_modules)
 
-    # The run time excludes a refused content module, so the component of its mode places no jar of it. The descriptor
-    # keeps the module, and its bytes are the same for every mode.
+    # The run time excludes a refused content module, so the component of its mode places no jar of an optional one. The
+    # descriptor keeps the module, and its bytes are the same for every mode.
     mode_refusals = {}
     for mode in _INCOMPATIBLE_ROOT_MODULES:
         refused = [module.name for module in content_modules if mode in module.modes]
@@ -473,9 +498,7 @@ def _plugin_component(ctx):
             mode_refusals[mode] = refused
     components = {}
     for mode in [""] + sorted(mode_refusals):
-        refused = mode_refusals.get(mode, [])
-        content_jars = [(module.name, module.content_jar) for module in content_modules if module.name not in refused]
-        components[mode] = _collect(ctx, stem, mode, main_module, plugin_directory, written, jars, content_jars, copies)
+        components[mode] = _collect(ctx, stem, mode, main_module, plugin_directory, written, jars, content_modules, mode_refusals.get(mode, []), copies)
 
     modules = [descriptor_module] + content_modules
     return [IjPluginComponentInfo(
@@ -524,8 +547,9 @@ def ij_plugin_component(target, stamp_class):
     """The component of the `ij_plugin` target `target` in the mode `stamp_class`.
 
     Returns:
-        `struct(name, manifest, payload, plugin_classpath_part, plugin_classpath_prefix, output_groups, content)`. The
-        first five are the fields of `IntellijDevComponentInfo`, and `content` has the fields of `DistContentInfo`.
+        `struct(name, manifest, payload, plugin_classpath_part, plugin_classpath_prefix, runtime_layout, output_groups,
+        content)`. The first five are the fields of `IntellijDevComponentInfo`, `runtime_layout` has the fields of
+        `DistRuntimeLayoutInfo`, and `content` has the fields of `DistContentInfo`.
     """
     if IjPluginComponentInfo not in target:
         fail("%s is no `ij_plugin` target" % target.label)
@@ -537,6 +561,7 @@ def ij_plugin_component(target, stamp_class):
         payload = component.payload,
         plugin_classpath_part = component.plugin_classpath_part,
         plugin_classpath_prefix = component.plugin_classpath_prefix,
+        runtime_layout = component.runtime_layout,
         output_groups = component.output_groups,
         content = info.content,
     )

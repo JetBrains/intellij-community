@@ -13,15 +13,17 @@ load(":dist_content.bzl", "DistPlatformPayloadInfo")
 load(":dist_platform_jar_order.bzl", "platform_jar_order")
 load(":dist_plugin_descriptor.bzl", "DIST_STAMP_CLASS_CONSUMER_ATTRS", "dist_stamp_class_consumer_transition")
 load(":dist_tool_info.bzl", "dist_tool_inputs")
+load(":ij_plugin_component.bzl", "IJ_PLUGIN_COMPONENTS_ATTR", "ij_plugin_component")
 load(":intellij_dist.bzl", "IntellijProjectModelTreeInfo")
 
 DistRuntimeLayoutPartsInfo = provider(
     doc = "The layout parts of the plugin components of one product, configured for that product.",
-    fields = {"plugins": "list of `DistRuntimeLayoutInfo`, in the order of the components."},
+    fields = {"plugins": "list of `DistRuntimeLayoutInfo`, or a struct of its fields, in the order of the components."},
 )
 
 def _dist_runtime_layout_parts_impl(ctx):
     plugins = [target[DistRuntimeLayoutInfo] for target in ctx.attr.plugins]
+    plugins.extend([ij_plugin_component(target, ctx.attr.stamp_class).runtime_layout for target in ctx.attr.ij_plugins])
     return [
         DefaultInfo(files = depset([info.part for info in plugins] + [info.descriptor for info in plugins])),
         DistRuntimeLayoutPartsInfo(plugins = plugins),
@@ -40,6 +42,7 @@ dist_runtime_layout_parts = rule(
             cfg = dist_stamp_class_consumer_transition,
             providers = [DistRuntimeLayoutInfo],
         ),
+        "ij_plugins": IJ_PLUGIN_COMPONENTS_ATTR,
     } | DIST_STAMP_CLASS_CONSUMER_ATTRS,
 )
 
