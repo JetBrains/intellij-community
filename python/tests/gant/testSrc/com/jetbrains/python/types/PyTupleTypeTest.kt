@@ -451,9 +451,96 @@ class PyTupleTypeTest : PyCodeInsightTestCase() {
 
     @Test
     @TestFor(issues = ["PY-51542"])
-    fun `two for clauses give a tuple of variable length`() = test("""
+    fun `two for clauses give the product of the items`() = test("""
       expr = tuple(v for v in (1, 2) for w in (3, 4))
-      #└ TYPE tuple[Literal[1, 2], ...]
+      #└ TYPE tuple[Literal[1], Literal[1], Literal[2], Literal[2]]
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-51542"])
+    fun `element of the inner for clause`() = test("""
+      expr = tuple(w for v in (1, 2) for w in (3, 4))
+      #└ TYPE tuple[Literal[3], Literal[4], Literal[3], Literal[4]]
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-51542"])
+    fun `condition between the for clauses filters the outer items`() = test("""
+      expr = tuple(w for v in (0, 1) if v for w in ("a", "b"))
+      #└ TYPE tuple[Literal["a"], Literal["b"]]
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-51542"])
+    fun `inner iterable from the outer target of one tuple type`() = test("""
+      expr = tuple(w for v in ((1, 2), (1, 2)) for w in v)
+      #└ TYPE tuple[Literal[1], Literal[2], Literal[1], Literal[2]]
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-51542"])
+    fun `inner iterable from the outer target of different lengths gives a tuple of variable length`() = test("""
+      expr = tuple(w for v in ((1, 2), (3,)) for w in v)
+      #└ TYPE tuple[Literal[1, 2, 3], ...]
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-51542"])
+    fun `two for clauses with the same target name give a tuple of variable length`() = test("""
+      expr = tuple(v for v in (1, 2) for v in (3, 4))
+      #└ TYPE tuple[Literal[3, 4], ...]
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-51542"])
+    fun `condition after the inner for clause on the inner target`() = test("""
+      expr = tuple(w for v in (1, 2) for w in (0, 3) if w)
+      #└ TYPE tuple[Literal[3], Literal[3]]
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-51542"])
+    fun `condition after the inner for clause on the outer target`() = test("""
+      expr = tuple(w for v in (0, 1) for w in (5, 6) if v)
+      #└ TYPE tuple[Literal[5], Literal[6]]
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-51542"])
+    fun `empty inner loop gives an empty tuple`() = test("""
+      expr = tuple(v for v in (1, 2) for w in ())
+      #└ TYPE tuple[()]
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-51542"])
+    fun `three for clauses give the items in the order of the nested loops`() = test("""
+      expr = tuple((u) for u in (1, 2) for v in (3,) for w in ("a", "b"))
+      #└ TYPE tuple[Literal[1], Literal[1], Literal[2], Literal[2]]
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-51542"])
+    fun `unknown condition between the for clauses decides once for each outer item`() = test("""
+      def f(c: bool):
+          expr = tuple(w for v in (1, 2, 3, 4) if c for w in (5, 6))
+      #   └ TYPE tuple[()] | tuple[Literal[5], Literal[6]] | tuple[Literal[5], Literal[6], Literal[5], Literal[6]] | tuple[Literal[5], Literal[6], Literal[5], Literal[6], Literal[5], Literal[6]] | tuple[Literal[5], Literal[6], Literal[5], Literal[6], Literal[5], Literal[6], Literal[5], Literal[6]]
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-51542"])
+    fun `first iterable with the name of a later target is the outer variable`() = test("""
+      w = (1, 2)
+      expr = tuple(v for v in w for w in (3, 4))
+      #└ TYPE tuple[Literal[1], Literal[1], Literal[2], Literal[2]]
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-51542"])
+    fun `product of more than 256 items gives a tuple of variable length`() = test("""
+      def f(t: tuple[int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int]):
+          expr = tuple(v for v in t for w in t)
+      #   └ TYPE tuple[int, ...]
       """.trimIndent())
 
     @Test
