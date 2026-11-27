@@ -36,6 +36,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.plugins.gitlab.mergerequest.GitLabReviewSettings
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabNoteLocation
 import org.jetbrains.plugins.gitlab.util.GitLabStatistics
@@ -43,7 +44,8 @@ import org.jetbrains.plugins.gitlab.util.GitLabStatistics
 /**
  * A wrapper over [GitLabMergeRequestEditorReviewFileViewModel] to encapsulate LST integration
  */
-internal class GitLabMergeRequestEditorReviewUIModel internal constructor(
+@ApiStatus.Internal
+class GitLabMergeRequestEditorReviewUIModel(
   private val cs: CoroutineScope,
   private val project: Project,
   private val settings: GitLabReviewSettings,

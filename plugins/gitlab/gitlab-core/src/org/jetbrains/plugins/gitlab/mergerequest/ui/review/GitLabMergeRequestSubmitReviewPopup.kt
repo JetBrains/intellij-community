@@ -19,12 +19,14 @@ import com.intellij.util.ui.UIUtil
 import git4idea.i18n.GitBundle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.combine
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.plugins.gitlab.util.GitLabBundle
 import javax.swing.JButton
 import javax.swing.JLabel
 import javax.swing.JPanel
 
-internal object GitLabMergeRequestSubmitReviewPopup : CodeReviewSubmitPopupHandler<GitLabMergeRequestSubmitReviewViewModel>() {
+@ApiStatus.Internal
+object GitLabMergeRequestSubmitReviewPopup : CodeReviewSubmitPopupHandler<GitLabMergeRequestSubmitReviewViewModel>() {
   override fun CoroutineScope.createActionsComponent(vm: GitLabMergeRequestSubmitReviewViewModel): JPanel {
     val cs = this
     val approveButton = object : InstallButton(GitLabBundle.message("merge.request.approve.action"), true) {

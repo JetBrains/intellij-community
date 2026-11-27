@@ -7,11 +7,13 @@ import com.intellij.openapi.components.State
 import com.intellij.openapi.components.Storage
 import com.intellij.openapi.components.StoragePathMacros
 import kotlinx.serialization.Serializable
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.plugins.gitlab.mergerequest.ui.filters.GitLabMergeRequestsPersistentFiltersHistory.HistoryState
 
 @Service(Service.Level.PROJECT)
 @State(name = "GitLabMergeRequestFiltersHistory", storages = [Storage(StoragePathMacros.WORKSPACE_FILE)], reportStatistic = false)
-internal class GitLabMergeRequestsPersistentFiltersHistory : SerializablePersistentStateComponent<HistoryState>(HistoryState()) {
+@ApiStatus.Internal
+class GitLabMergeRequestsPersistentFiltersHistory : SerializablePersistentStateComponent<HistoryState>(HistoryState()) {
 
   @Serializable
   data class HistoryState(

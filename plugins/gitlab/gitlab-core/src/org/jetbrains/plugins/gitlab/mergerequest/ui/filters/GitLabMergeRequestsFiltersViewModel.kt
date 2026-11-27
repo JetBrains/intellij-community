@@ -44,7 +44,7 @@ interface GitLabMergeRequestsFiltersViewModel : ReviewListSearchPanelViewModel<G
   fun reloadData()
 
   companion object {
-    internal fun create(
+    fun create(
       scope: CoroutineScope,
       project: Project?,
       historyModel: GitLabMergeRequestsFiltersHistoryModel,

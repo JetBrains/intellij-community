@@ -5,6 +5,8 @@ import com.intellij.collaboration.ui.codereview.list.search.ReviewListSearchValu
 import com.intellij.openapi.util.NlsSafe
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
+import org.jetbrains.annotations.ApiStatus
+import org.jetbrains.annotations.VisibleForTesting
 import org.jetbrains.plugins.gitlab.api.SinceGitLab
 import java.net.URLEncoder
 
@@ -70,7 +72,9 @@ data class GitLabMergeRequestsFiltersValue(
     override fun queryValue(): String = username
 
     @Serializable
-    internal data class MergeRequestsAuthorFilterValue(
+    @ApiStatus.Internal
+    @VisibleForTesting
+    data class MergeRequestsAuthorFilterValue(
       override val username: @NlsSafe String,
       override val fullname: @NlsSafe String
     ) : MergeRequestsMemberFilterValue() {
@@ -78,7 +82,9 @@ data class GitLabMergeRequestsFiltersValue(
     }
 
     @Serializable
-    internal data class MergeRequestsAssigneeFilterValue(
+    @ApiStatus.Internal
+    @VisibleForTesting
+    data class MergeRequestsAssigneeFilterValue(
       override val username: @NlsSafe String,
       override val fullname: @NlsSafe String
     ) : MergeRequestsMemberFilterValue() {
@@ -86,7 +92,9 @@ data class GitLabMergeRequestsFiltersValue(
     }
 
     @Serializable
-    internal data class MergeRequestsReviewerFilterValue(
+    @ApiStatus.Internal
+    @VisibleForTesting
+    data class MergeRequestsReviewerFilterValue(
       override val username: @NlsSafe String,
       override val fullname: @NlsSafe String
     ) : MergeRequestsMemberFilterValue() {

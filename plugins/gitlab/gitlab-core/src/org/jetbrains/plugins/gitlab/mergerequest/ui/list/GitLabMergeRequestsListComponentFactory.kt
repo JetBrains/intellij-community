@@ -14,13 +14,15 @@ import com.intellij.openapi.util.NlsSafe
 import com.intellij.ui.CollectionListModel
 import com.intellij.ui.components.JBList
 import icons.CollaborationToolsIcons
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.plugins.gitlab.api.dto.GitLabUserDTO
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabMergeRequestDetails
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabMergeRequestState
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabMergeStatus
 import org.jetbrains.plugins.gitlab.util.GitLabBundle
 
-internal object GitLabMergeRequestsListComponentFactory {
+@ApiStatus.Internal
+object GitLabMergeRequestsListComponentFactory {
   fun create(
     listModel: CollectionListModel<GitLabMergeRequestDetails>,
     avatarIconsProvider: IconsProvider<GitLabUserDTO>,

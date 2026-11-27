@@ -2,8 +2,10 @@
 package org.jetbrains.plugins.gitlab.mergerequest.ui.filters
 
 import com.intellij.collaboration.ui.codereview.list.search.PersistingReviewListSearchHistoryModel
+import org.jetbrains.annotations.ApiStatus
 
-internal class GitLabMergeRequestsFiltersHistoryModel(
+@ApiStatus.Internal
+class GitLabMergeRequestsFiltersHistoryModel(
   private val persistentHistoryComponent: GitLabMergeRequestsPersistentFiltersHistory
 ) : PersistingReviewListSearchHistoryModel<GitLabMergeRequestsFiltersValue>() {
   override var lastFilter: GitLabMergeRequestsFiltersValue?

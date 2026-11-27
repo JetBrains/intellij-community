@@ -12,6 +12,7 @@ import com.intellij.ui.awt.RelativePoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.Nls
 import org.jetbrains.plugins.gitlab.api.dto.GitLabUserDTO
 import org.jetbrains.plugins.gitlab.mergerequest.ui.filters.GitLabMergeRequestsFiltersValue.LabelFilterValue
@@ -24,7 +25,8 @@ import org.jetbrains.plugins.gitlab.mergerequest.util.GitLabMergeRequestChoosers
 import org.jetbrains.plugins.gitlab.util.GitLabBundle
 import javax.swing.JComponent
 
-internal class GitLabFiltersPanelFactory(
+@ApiStatus.Internal
+class GitLabFiltersPanelFactory(
   viewModel: GitLabMergeRequestsFiltersViewModel
 ) : ReviewListSearchPanelFactory<GitLabMergeRequestsFiltersValue, GitLabMergeRequestsQuickFilter, GitLabMergeRequestsFiltersViewModel>(
   viewModel

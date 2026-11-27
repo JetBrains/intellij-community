@@ -17,6 +17,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.plugins.gitlab.mergerequest.action.GitLabMergeRequestCloseAction
 import org.jetbrains.plugins.gitlab.mergerequest.action.GitLabMergeRequestMergeAction
 import org.jetbrains.plugins.gitlab.mergerequest.action.GitLabMergeRequestPostReviewAction
@@ -35,7 +36,8 @@ import javax.swing.Action
 import javax.swing.JButton
 import javax.swing.JComponent
 
-internal object GitLabMergeRequestDetailsActionsComponentFactory {
+@ApiStatus.Internal
+object GitLabMergeRequestDetailsActionsComponentFactory {
   private const val BUTTONS_GAP = 10
 
   fun create(scope: CoroutineScope, reviewFlowVm: GitLabMergeRequestReviewFlowViewModel): JComponent {

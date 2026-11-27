@@ -5,11 +5,13 @@ import com.intellij.collaboration.async.combineAndCollect
 import com.intellij.collaboration.messages.CollaborationToolsBundle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.plugins.gitlab.mergerequest.ui.details.model.GitLabMergeRequestReviewFlowViewModel
 import java.awt.event.ActionEvent
 import javax.swing.AbstractAction
 
-internal class GitLabMergeRequestRebaseAction(
+@ApiStatus.Internal
+class GitLabMergeRequestRebaseAction(
   scope: CoroutineScope,
   private val reviewFlowVm: GitLabMergeRequestReviewFlowViewModel
 ) : AbstractAction(CollaborationToolsBundle.message("review.details.action.rebase")) {
@@ -21,5 +23,5 @@ internal class GitLabMergeRequestRebaseAction(
     }
   }
 
-  override fun actionPerformed(e: ActionEvent?) = reviewFlowVm.rebase()
+  override fun actionPerformed(e: ActionEvent?): Unit = reviewFlowVm.rebase()
 }

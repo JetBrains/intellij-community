@@ -12,10 +12,12 @@ import com.intellij.collaboration.util.IncrementallyComputedValue
 import com.intellij.ui.awt.RelativePoint
 import com.intellij.util.ui.ColorIcon
 import kotlinx.coroutines.flow.StateFlow
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.plugins.gitlab.api.dto.GitLabUserDTO
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabLabel
 
-internal object GitLabMergeRequestChoosersUtil {
+@ApiStatus.Internal
+object GitLabMergeRequestChoosersUtil {
   suspend fun chooseUser(
     point: RelativePoint,
     users: StateFlow<IncrementallyComputedValue<List<GitLabUserDTO>>>,

@@ -62,7 +62,7 @@ import java.util.EventListener
 private val LOG = logger<GitLabMergeRequestEditorReviewViewModel>()
 
 @ApiStatus.Internal
-class GitLabMergeRequestEditorReviewViewModel internal constructor(
+class GitLabMergeRequestEditorReviewViewModel(
   parentCs: CoroutineScope,
   project: Project,
   private val localRepository: GitLabLocalRepository,

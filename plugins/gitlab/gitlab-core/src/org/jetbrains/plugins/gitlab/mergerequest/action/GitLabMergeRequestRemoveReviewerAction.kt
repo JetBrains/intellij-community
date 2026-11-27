@@ -5,12 +5,14 @@ import com.intellij.collaboration.async.combineAndCollect
 import com.intellij.collaboration.messages.CollaborationToolsBundle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.plugins.gitlab.api.dto.GitLabUserDTO
 import org.jetbrains.plugins.gitlab.mergerequest.ui.details.model.GitLabMergeRequestReviewFlowViewModel
 import java.awt.event.ActionEvent
 import javax.swing.AbstractAction
 
-internal class GitLabMergeRequestRemoveReviewerAction(
+@ApiStatus.Internal
+class GitLabMergeRequestRemoveReviewerAction(
   scope: CoroutineScope,
   private val reviewFlowVm: GitLabMergeRequestReviewFlowViewModel,
   private val reviewer: GitLabUserDTO
@@ -23,5 +25,5 @@ internal class GitLabMergeRequestRemoveReviewerAction(
     }
   }
 
-  override fun actionPerformed(event: ActionEvent) = reviewFlowVm.removeReviewer(reviewer)
+  override fun actionPerformed(event: ActionEvent): Unit = reviewFlowVm.removeReviewer(reviewer)
 }

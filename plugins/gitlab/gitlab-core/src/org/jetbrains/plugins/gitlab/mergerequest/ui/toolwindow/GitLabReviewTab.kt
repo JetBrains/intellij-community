@@ -2,9 +2,11 @@
 package org.jetbrains.plugins.gitlab.mergerequest.ui.toolwindow
 
 import com.intellij.collaboration.ui.toolwindow.ReviewTab
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.NonNls
 
-internal sealed interface GitLabReviewTab : ReviewTab {
+@ApiStatus.Internal
+sealed interface GitLabReviewTab : ReviewTab {
   data class ReviewSelected(val mrIid: String) : GitLabReviewTab {
     override val id: @NonNls String = "ReviewDetails!${mrIid}"
     override val reuseTabOnRequest: Boolean = true
