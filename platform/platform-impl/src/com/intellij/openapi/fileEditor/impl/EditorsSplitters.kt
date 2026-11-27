@@ -198,7 +198,6 @@ import java.util.concurrent.atomic.AtomicReference
 import javax.swing.Icon
 import javax.swing.JComponent
 import javax.swing.JPanel
-import javax.swing.JSplitPane
 import javax.swing.SwingUtilities
 import javax.swing.TransferHandler
 import javax.swing.UIManager
@@ -1604,38 +1603,23 @@ open class EditorsSplitters internal constructor(
   @JvmOverloads
   @RequiresEdt
   fun openInRightSplit(file: VirtualFile, requestFocus: Boolean = true, forceFocus: Boolean = false): EditorWindow? {
+    val window = currentWindow ?: return null
+    val project = window.selectedComposite?.project ?: activeProject
+    val projectManager = project.fileEditorManager
+    if (!FileEditorManagerImpl.canOpenInSplit(projectManager, file, allowSplitCopy = false)) return null
+    // a new split window takes the focus only on request, and a right window that exists becomes current
     val activation = when {
-      !requestFocus -> EditorTabActivation.SELECT
+      !requestFocus -> if (findRightSplitWindow(window) != null) EditorTabActivation.SELECT else EditorTabActivation.BACKGROUND
       forceFocus -> EditorTabActivation.FORCE_FOCUS
       else -> EditorTabActivation.FOCUS
     }
-    return openInRightSplit(
+    val composite = projectManager.openBlocking(
       EditorOpenRequest(
         file, activation, EditorTabPlace.RightSplit, waitForAvailability = false
-      ),
-      newWindowRequest = null
-    )
-  }
-
-  /** Opens the tab of [request] in the window on the right of the current window, or in a new split. `null`: no split. */
-  internal fun openInRightSplit(request: EditorOpenRequest): EditorWindow? =
-    openInRightSplit(request, newWindowRequest = request)
-
-  private fun openInRightSplit(request: EditorOpenRequest, newWindowRequest: EditorOpenRequest?): EditorWindow? {
-    val file = request.file
-    if (!FileEditorManagerImpl.canOpenInSplit(manager, file, allowSplitCopy = false)) return null
-    val window = currentWindow ?: return null
-    findRightSplitWindow(window)?.let { rightSplitWindow ->
-      val windowRequest = request.copy(place = rightSplitWindow.tabPlace())
-      manager.openBlocking(windowRequest)
-      return rightSplitWindow
-    }
-    return window.split(orientation = JSplitPane.HORIZONTAL_SPLIT,
-                        forceSplit = true,
-                        virtualFile = file,
-                        focusNew = request.activation >= EditorTabActivation.FOCUS,
-                        forceFocus = request.activation == EditorTabActivation.FORCE_FOCUS,
-                        request = newWindowRequest)
+      )
+    ) as? EditorComposite
+                    ?: return null
+    return windows().firstOrNull { it.findTabByComposite(composite) != null }
   }
 
   private fun findRightSplitWindow(window: EditorWindow): EditorWindow? {

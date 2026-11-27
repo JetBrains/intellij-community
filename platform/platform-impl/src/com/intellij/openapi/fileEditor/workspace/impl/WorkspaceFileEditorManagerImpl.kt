@@ -123,7 +123,8 @@ internal class WorkspaceFileEditorManagerImpl(
   }
 
   override fun openTab(project: Project, request: EditorOpenRequest): kotlin.Pair<EditorWindow, EditorComposite>? {
-    return managerOf(project)?.openTabInEdt(request)
+    val composite = managerOf(project)?.openTabInEdt(request) ?: return null
+    return windowOf(composite)?.let { it to composite }
   }
 
   /**
@@ -136,7 +137,7 @@ internal class WorkspaceFileEditorManagerImpl(
     request: EditorOpenRequest,
     createComposite: (fileEntry: FileEntry?) -> EditorComposite?,
   ): EditorComposite? {
-    return treeOf(project)?.showTab(project, request, createComposite)
+    return treeOf(project)?.showTab(project, request) { _, fileEntry -> createComposite(fileEntry) }
   }
 
   /** The EDT step of the close of a project. It finds the windows of the composites of [project], and holds no rule. */

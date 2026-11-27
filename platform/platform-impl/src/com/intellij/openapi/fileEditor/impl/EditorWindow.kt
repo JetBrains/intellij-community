@@ -560,30 +560,8 @@ class EditorWindow internal constructor(
       return target
     }
 
-    if (tabCount == 0) {
-      return null
-    }
-
-    val splitter = createSplitter(isVertical = orientation == JSplitPane.VERTICAL_SPLIT, proportion = 0.5f, minProp = 0.1f, maxProp = 0.9f)
-    splitter.putClientProperty(EditorsSplitters.SPLITTER_KEY, true)
-
     val selectedComposite = selectedComposite
-    val existingEditor = tabbedPane.component
-
-    val newWindow = EditorWindow(owner = owner, coroutineScope = owner.coroutineScope.childScope("EditorWindow"))
-    owner.addWindow(newWindow)
-
-    swapComponents(parent = existingEditor.parent as JPanel, toAdd = splitter, toRemove = existingEditor)
-    if (fileIsSecondaryComponent) {
-      splitter.firstComponent = existingEditor
-      splitter.secondComponent = newWindow.component
-    }
-    else {
-      splitter.firstComponent = newWindow.component
-      splitter.secondComponent = existingEditor
-    }
-    InternalUICustomization.getInstance()?.installEditorBackground(newWindow.component)
-    normalizeProportionsIfNeed(existingEditor)
+    val newWindow = createSplitWindow(orientation, fileIsSecondaryComponent) ?: return null
 
     // open only selected file in the new splitter instead of opening all tabs
     val nextFile = virtualFile ?: selectedComposite!!.file
@@ -612,6 +590,35 @@ class EditorWindow internal constructor(
       }
     }
     component.revalidate()
+    return newWindow
+  }
+
+  /** The Swing part of [split], for [split] and for the right split of `showTab`. `null`: no tab. */
+  @RequiresEdt
+  internal fun createSplitWindow(orientation: Int, fileIsSecondaryComponent: Boolean): EditorWindow? {
+    if (tabCount == 0) {
+      return null
+    }
+
+    val splitter = createSplitter(isVertical = orientation == JSplitPane.VERTICAL_SPLIT, proportion = 0.5f, minProp = 0.1f, maxProp = 0.9f)
+    splitter.putClientProperty(EditorsSplitters.SPLITTER_KEY, true)
+
+    val existingEditor = tabbedPane.component
+
+    val newWindow = EditorWindow(owner = owner, coroutineScope = owner.coroutineScope.childScope("EditorWindow"))
+    owner.addWindow(newWindow)
+
+    swapComponents(parent = existingEditor.parent as JPanel, toAdd = splitter, toRemove = existingEditor)
+    if (fileIsSecondaryComponent) {
+      splitter.firstComponent = existingEditor
+      splitter.secondComponent = newWindow.component
+    }
+    else {
+      splitter.firstComponent = newWindow.component
+      splitter.secondComponent = existingEditor
+    }
+    InternalUICustomization.getInstance()?.installEditorBackground(newWindow.component)
+    normalizeProportionsIfNeed(existingEditor)
     return newWindow
   }
 

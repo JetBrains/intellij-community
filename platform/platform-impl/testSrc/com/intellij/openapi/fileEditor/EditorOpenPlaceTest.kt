@@ -8,6 +8,7 @@ import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
 import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
 import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
 import com.intellij.openapi.fileEditor.workspace.EditorTabPlace
+import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
 import com.intellij.openapi.fileEditor.workspace.inputEventTabPlace
 import com.intellij.openapi.options.advanced.AdvancedSettings
 import com.intellij.openapi.options.advanced.AdvancedSettingsImpl
@@ -195,7 +196,7 @@ class EditorOpenPlaceTest : FileEditorManagerTestBase() {
     }
 
   @ParameterizedTest
-  @EnumSource(OpenForm::class, names = ["OPEN_BLOCKING"], mode = EnumSource.Mode.EXCLUDE)
+  @EnumSource(OpenForm::class)
   fun `the new window place opens a dock window and reuses its tab with reuseOpen`(form: OpenForm): Unit =
     timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
       val openFile = openSourceFile("1.txt")
@@ -228,7 +229,7 @@ class EditorOpenPlaceTest : FileEditorManagerTestBase() {
     }
 
   @ParameterizedTest
-  @EnumSource(OpenForm::class, names = ["OPEN_BLOCKING"], mode = EnumSource.Mode.EXCLUDE)
+  @EnumSource(OpenForm::class)
   fun `the new window place does not reuse a tab of the main window`(form: OpenForm): Unit =
     timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
       val file = openSourceFile("1.txt")
@@ -246,6 +247,30 @@ class EditorOpenPlaceTest : FileEditorManagerTestBase() {
 
         assertThat(dockWindows().single().fileList).containsExactly(file)
         assertThat(main.fileList).containsExactly(file)
+      }
+      finally {
+        closeEachTab(file)
+      }
+    }
+
+  @Test
+  fun `openTab of the workspace reuses the tab of a dock window and keeps one history entry`(): Unit =
+    timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+      openSourceFile("1.txt")
+      val file = getSourceFile("2.txt")
+      val place = EditorTabPlace.NewWindow(singleEditor = false)
+      try {
+        val composite = manager.openBlocking(EditorOpenRequest(file, EditorTabActivation.SELECT, place))
+        val dockWindow = dockWindows().single()
+        val workspaceManager = WorkspaceFileEditorManager.getInstance(project)
+
+        val step = workspaceManager.openTab(project, EditorOpenRequest(file, EditorTabActivation.SELECT, place, reuseOpen = true))
+
+        assertThat(step).isEqualTo(dockWindow to composite)
+        assertThat(dockWindows()).containsExactly(dockWindow)
+        val history = workspaceManager.getTabSelectionHistory()
+        assertThat(history.first()).isEqualTo(dockWindow to composite)
+        assertThat(history.filter { it.second === composite }).hasSize(1)
       }
       finally {
         closeEachTab(file)
