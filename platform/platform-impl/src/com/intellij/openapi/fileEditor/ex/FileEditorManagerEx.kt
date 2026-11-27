@@ -42,7 +42,7 @@ import org.jetbrains.annotations.ApiStatus.Internal
 import java.awt.Component
 import javax.swing.JComponent
 
-@Suppress("OVERRIDE_DEPRECATION")
+@Suppress("OVERRIDE_DEPRECATION", "DEPRECATION")
 abstract class FileEditorManagerEx : FileEditorManager(), ProjectFileEditorManager {
   companion object {
     @JvmStatic
@@ -55,12 +55,20 @@ abstract class FileEditorManagerEx : FileEditorManager(), ProjectFileEditorManag
     }
   }
 
+  @Deprecated(
+    "The tab UI is a workspace service. Use WorkspaceFileEditorManager.dockContainer.",
+    ReplaceWith("WorkspaceFileEditorManager.getInstance(project).dockContainer", "com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager"),
+  )
   open val dockContainer: DockContainer?
     get() = null
 
   /**
    * @return `JComponent` which represent the place where all editors are located
    */
+  @Deprecated(
+    "The tab UI is a workspace service. Use WorkspaceFileEditorManager.mainSplitters. It answers null when the tree has no main splitters yet.",
+    ReplaceWith("WorkspaceFileEditorManager.getInstance(project).mainSplitters", "com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager"),
+  )
   abstract val component: JComponent?
 
   /**
@@ -78,11 +86,16 @@ abstract class FileEditorManagerEx : FileEditorManager(), ProjectFileEditorManag
    * Synchronous version of [.getActiveWindow]. Will return `null` if invoked not from EDT.
    * @return current window in splitters
    */
+  @Deprecated(
+    "The tab UI is a workspace service. Use WorkspaceFileEditorManager.currentWindow to read the window. To set it, call EditorWindow.setAsCurrentWindow(true).",
+    ReplaceWith("WorkspaceFileEditorManager.getInstance(project).currentWindow", "com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager"),
+  )
   abstract var currentWindow: EditorWindow?
 
   /**
    * Asynchronous version of [.getCurrentWindow]. Execution happens after focus settles down. Can be invoked on any thread.
    */
+  @Deprecated("The tab UI is a workspace service. Use WorkspaceFileEditorManager.currentWindow in the EDT. It does not wait until the focus settles down.")
   abstract val activeWindow: CompletableFuture<EditorWindow?>
 
   /**
@@ -106,12 +119,28 @@ abstract class FileEditorManagerEx : FileEditorManager(), ProjectFileEditorManag
     return window.closeTabs(listOf(window.getComposite(project, file) ?: return false), EditorClosePurpose.USER)
   }
 
+  @Deprecated(
+    "The tab UI is a workspace service. Use WorkspaceFileEditorManager.currentWindow and EditorWindow.unsplitAll().",
+    ReplaceWith("WorkspaceFileEditorManager.getInstance(project).currentWindow?.unsplitAll()", "com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager"),
+  )
   abstract fun unsplitAllWindow()
 
+  @Deprecated(
+    "The tab UI is a workspace service. Use WorkspaceFileEditorManager.currentWindow and EditorsSplitters.splitCount. It counts the splitters of the current window.",
+    ReplaceWith("WorkspaceFileEditorManager.getInstance(project).currentWindow?.owner?.splitCount ?: 0", "com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager"),
+  )
   abstract val windowSplitCount: Int
 
+  @Deprecated(
+    "The tab UI is a workspace service. Use WorkspaceFileEditorManager.hasSplitOrUndockedWindows().",
+    ReplaceWith("WorkspaceFileEditorManager.getInstance(project).hasSplitOrUndockedWindows()", "com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager"),
+  )
   abstract fun hasSplitOrUndockedWindows(): Boolean
 
+  @Deprecated(
+    "The tab UI is a workspace service. Use WorkspaceFileEditorManager.windows.",
+    ReplaceWith("WorkspaceFileEditorManager.getInstance(project).windows", "com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager"),
+  )
   abstract val windows: Array<EditorWindow>
 
   /**
@@ -120,10 +149,22 @@ abstract class FileEditorManagerEx : FileEditorManager(), ProjectFileEditorManag
    */
   abstract fun getSiblings(file: VirtualFile): Collection<VirtualFile>
 
+  @Deprecated(
+    "The tab UI is a workspace service. Use WorkspaceFileEditorManager.currentWindow and EditorWindow.split().",
+    ReplaceWith("(window ?: WorkspaceFileEditorManager.getInstance(project).currentWindow)?.split(orientation, true, null, false)", "com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager"),
+  )
   abstract fun createSplitter(orientation: Int, window: EditorWindow?)
 
+  @Deprecated(
+    "The tab UI is a workspace service. Use WorkspaceFileEditorManager.currentWindow and EditorWindow.changeOrientation().",
+    ReplaceWith("WorkspaceFileEditorManager.getInstance(project).currentWindow?.changeOrientation()", "com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager"),
+  )
   abstract fun changeSplitterOrientation()
 
+  @Deprecated(
+    "The tab UI is a workspace service. Use WorkspaceFileEditorManager.currentWindow and EditorWindow.inSplitter().",
+    ReplaceWith("WorkspaceFileEditorManager.getInstance(project).currentWindow?.inSplitter() == true", "com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager"),
+  )
   abstract val isInSplitter: Boolean
 
   abstract fun hasOpenedFile(): Boolean
@@ -168,8 +209,13 @@ abstract class FileEditorManagerEx : FileEditorManager(), ProjectFileEditorManag
   @Internal
   override fun getComposite(editor: FileEditor): EditorComposite? = null
 
+  @Deprecated("The tab UI is a workspace service. Use the owner of WorkspaceFileEditorManager.currentWindow for the active splitters, or WorkspaceFileEditorManager.mainSplitters.")
   abstract val splitters: EditorsSplitters
 
+  @Deprecated(
+    "The tab UI is a workspace service. Use WorkspaceFileEditorManager.currentWindow and EditorsSplitters.getAllComposites(). The list is empty when no window is current.",
+    ReplaceWith("WorkspaceFileEditorManager.getInstance(project).currentWindow?.owner?.getAllComposites().orEmpty()", "com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager"),
+  )
   @get:RequiresEdt(generateAssertion = false /* IJPL-115548 */)
   open val activeSplittersComposites: List<EditorComposite>
     get() = splitters.getAllComposites()
@@ -331,14 +377,26 @@ abstract class FileEditorManagerEx : FileEditorManager(), ProjectFileEditorManag
 
   abstract fun isChanged(editor: EditorComposite): Boolean
 
+  @Deprecated(
+    "The tab UI is a workspace service. Use EditorsSplitters.getNextWindow of window.owner. It orders the windows of window.owner, not of the active splitters.",
+    ReplaceWith("window.owner.getNextWindow(window)"),
+  )
   abstract fun getNextWindow(window: EditorWindow): EditorWindow?
 
+  @Deprecated(
+    "The tab UI is a workspace service. Use EditorsSplitters.getPrevWindow of window.owner. It orders the windows of window.owner, not of the active splitters.",
+    ReplaceWith("window.owner.getPrevWindow(window)"),
+  )
   abstract fun getPrevWindow(window: EditorWindow): EditorWindow?
 
   open fun updateFileName(file: VirtualFile) {}
 
   open fun refreshIcons() {}
 
+  @Deprecated(
+    "The tab UI is a workspace service. Use WorkspaceFileEditorManager.getSplittersFor(component). It answers null when the tree has no main splitters yet.",
+    ReplaceWith("WorkspaceFileEditorManager.getInstance(project).getSplittersFor(component)", "com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager"),
+  )
   abstract fun getSplittersFor(component: Component): EditorsSplitters?
 
   abstract fun notifyPublisher(runnable: Runnable)
