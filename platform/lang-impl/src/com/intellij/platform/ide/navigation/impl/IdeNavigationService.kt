@@ -26,11 +26,11 @@ import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
 import com.intellij.openapi.fileEditor.impl.FileEditorOpenOptions
 import com.intellij.openapi.fileEditor.impl.navigateAndSelectEditor
 import com.intellij.openapi.fileEditor.impl.withProgressReport
+import com.intellij.openapi.fileEditor.knownFileType
 import com.intellij.openapi.fileEditor.navigateInProjectView
 import com.intellij.openapi.fileTypes.FileType
 import com.intellij.openapi.fileTypes.FileTypeManager
 import com.intellij.openapi.fileTypes.INativeFileType
-import com.intellij.openapi.fileTypes.UnknownFileType
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.openapi.vfs.VirtualFile
@@ -430,20 +430,6 @@ private suspend fun adjustCaret(project: Project, target: RawCaretTarget) {
 private fun PsiFile.findLeafEndAtOffset(offset: Int): Int? {
   val leaf = findElementAt(offset) ?: return null
   return leaf.textRange.endOffset.takeIf { leaf.textRange.startOffset == offset }
-}
-
-/**
- * Resolves the type of the file without the EDT: an unknown type is resolved by the file content, which means reading the file,
- * and reading it on the EDT freezes the IDE, see IJPL-249536.
- *
- * @return the type of the file, or `null` for a directory and for a file whose type stays unknown: asking the user to associate
- * a type with it is only possible on the EDT
- */
-private suspend fun VirtualFile.knownFileType(): FileType? {
-  if (isDirectory) {
-    return null
-  }
-  return readAction { fileType.takeIf { it != UnknownFileType.INSTANCE } }
 }
 
 private suspend fun navigateToSourceImpl(

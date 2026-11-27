@@ -13,16 +13,20 @@ import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.fileEditor.ex.resolveOpenMode
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
 import com.intellij.openapi.fileTypes.BinaryFileTypeDecompilers
+import com.intellij.openapi.fileTypes.FileType
 import com.intellij.openapi.fileTypes.FileTypeManager
 import com.intellij.openapi.fileTypes.INativeFileType
 import com.intellij.openapi.fileTypes.UnknownFileType
+import com.intellij.openapi.fileTypes.ex.FileTypeChooser
 import com.intellij.openapi.util.registry.Registry
+import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.wm.IdeFocusManager
 import com.intellij.platform.ide.progress.runWithModalProgressBlocking
 import com.intellij.platform.ide.progress.withBackgroundProgress
 import com.intellij.util.concurrency.annotations.RequiresEdt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.ApiStatus.Internal
 
 @Internal
@@ -47,31 +51,15 @@ open class FileNavigatorImpl : FileNavigator {
     }
   }
 
+  @ApiStatus.Experimental
   open override suspend fun navigate(descriptor: OpenFileDescriptor, requestFocus: Boolean, requestedEditor: Editor?) {
-    val file = descriptor.file
     check(canNavigate(descriptor)) {
       "target not valid"
     }
-    if (!file.isDirectory) {
-      val knownType = readAction { file.fileType }
-      val type = if (knownType == UnknownFileType.INSTANCE) {
-        // only the EDT can ask the user to associate a type with the file
-        withContext(Dispatchers.EDT) { FileTypeManager.getInstance().getKnownFileTypeOrAssociate(file, descriptor.project) }
-      }
-      else {
-        knownType
-      }
-      if (file.isValid && type != null) {
-        val navigated = if (type is INativeFileType) {
-          withContext(Dispatchers.EDT) { type.openFileInAssociatedApplication(descriptor.project, file) }
-        }
-        else {
-          navigateInEditorAsync(descriptor, requestFocus, requestedEditor)
-        }
-        if (navigated) return
-      }
+    if (!descriptor.file.isDirectory && navigateInEditorOrNativeAppAsync(descriptor, requestFocus, requestedEditor)) {
+      return
     }
-    descriptor.project.serviceAsync<ProjectFileNavigatorImpl>().scheduleNavigateInProjectView(file, requestFocus)
+    descriptor.project.serviceAsync<ProjectFileNavigatorImpl>().scheduleNavigateInProjectView(descriptor.file, requestFocus)
   }
 
   private fun navigateInEditorOrNativeApp(descriptor: OpenFileDescriptor, requestFocus: Boolean, requestedEditor: Editor?): Boolean {
@@ -80,11 +68,39 @@ open class FileNavigatorImpl : FileNavigator {
       return false
     }
 
-    if (type is INativeFileType) {
-      return type.openFileInAssociatedApplication(descriptor.project, descriptor.file)
+    return if (type is INativeFileType) {
+      type.openFileInAssociatedApplication(descriptor.project, descriptor.file)
     }
     else {
-      return navigateInEditor(descriptor, requestFocus, requestedEditor)
+      navigateInEditor(descriptor, requestFocus, requestedEditor)
+    }
+  }
+
+  /**
+   * The same as [navigateInEditorOrNativeApp], but it does not wait for the editors on the EDT.
+   */
+  private suspend fun navigateInEditorOrNativeAppAsync(
+    descriptor: OpenFileDescriptor,
+    requestFocus: Boolean,
+    requestedEditor: Editor?,
+  ): Boolean {
+    val file = descriptor.file
+    val project = descriptor.project
+    // only the EDT can ask the user to associate a type with a file of an unknown type
+    val type = file.knownFileType() ?: withContext(Dispatchers.EDT) {
+      FileTypeChooser.getKnownFileTypeOrAssociate(file.name)
+    }
+    if (type == null || !file.isValid) {
+      return false
+    }
+
+    return if (type is INativeFileType) {
+      withContext(Dispatchers.EDT) {
+        type.openFileInAssociatedApplication(project, file)
+      }
+    }
+    else {
+      navigateInEditorAsync(descriptor, requestFocus, requestedEditor)
     }
   }
 
@@ -172,6 +188,18 @@ open class FileNavigatorImpl : FileNavigator {
   companion object {
     private val LOG: Logger = logger<FileNavigatorImpl>()
   }
+}
+
+/**
+ * @return the type of the file, or `null` for a directory and for a file whose type stays unknown: asking the user to associate
+ * a type with it is only possible on the EDT
+ */
+@Internal
+suspend fun VirtualFile.knownFileType(): FileType? {
+  if (isDirectory) {
+    return null
+  }
+  return readAction { fileType.takeIf { it != UnknownFileType.INSTANCE } }
 }
 
 /**

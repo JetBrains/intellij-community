@@ -24,6 +24,7 @@ import org.jetbrains.annotations.ApiStatus
 class IdeNavigationServiceExecutor {
   companion object {
     fun getInstance(project: Project): IdeNavigationServiceExecutor = project.service<IdeNavigationServiceExecutor>()
+    suspend fun getInstanceAsync(project: Project): IdeNavigationServiceExecutor = project.serviceAsync<IdeNavigationServiceExecutor>()
   }
 
   suspend fun navigate(request: RawNavigationRequest, options: NavigationOptions.Impl) {
