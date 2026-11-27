@@ -490,6 +490,13 @@ public final class FileManagerImpl implements FileManagerEx {
     ViewProviderRevalidator.getInstance(myManager.getProject()).requestBulkRevalidation(markResult.getProvidersToRevalidate());
   }
 
+  @TestOnly
+  @Override
+  public boolean isRevalidationInProgress() {
+    ViewProviderRevalidator revalidator = myManager.getProject().getServiceIfCreated(ViewProviderRevalidator.class);
+    return revalidator != null && revalidator.isBusy();
+  }
+
   /**
    * @return {@code true} if the cache still has one of {@code providers} for {@code vFile}
    */

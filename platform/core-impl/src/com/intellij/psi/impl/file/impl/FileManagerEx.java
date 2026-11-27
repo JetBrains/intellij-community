@@ -112,6 +112,15 @@ public interface FileManagerEx extends FileManager {
   @RequiresWriteLock
   void possiblyInvalidatePhysicalPsi();
 
+  /**
+   * @return {@code true} while a revalidation of {@link EagerViewProviderRevalidation} waits or runs.
+   * @see #possiblyInvalidatePhysicalPsi()
+   */
+  @TestOnly
+  default boolean isRevalidationInProgress() {
+    return false;
+  }
+
   void dispatchPendingEvents();
 
   @TestOnly
