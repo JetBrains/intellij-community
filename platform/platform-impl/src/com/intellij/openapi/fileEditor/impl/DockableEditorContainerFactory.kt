@@ -1,6 +1,7 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.fileEditor.impl
 
+import com.intellij.openapi.fileEditor.workspace.impl.workspaceFileEditorManagerOf
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.util.coroutines.childScope
 import com.intellij.ui.docking.DockContainer
@@ -46,7 +47,15 @@ internal fun createEditorDockContainer(
   isSingletonEditorInWindow: Boolean,
 ): DockableEditorTabbedContainer {
   var container: DockableEditorTabbedContainer? = null
-  val splitters = object : EditorsSplitters(manager = fileEditorManager, coroutineScope = coroutineScope) {
+  val splitters = object : EditorsSplitters(
+    workspaceManager = workspaceFileEditorManagerOf(fileEditorManager),
+    // FIXME[khb]: per-project workaround, will be removed
+    //  A dock window belongs to the project manager of its factory.
+    //  The future form: `tree = tree`. A dock window is a part of the one tree.
+    treeOwner = fileEditorManager,
+    isMainTree = false,
+    coroutineScope = coroutineScope,
+  ) {
     override val isSingletonEditorInWindow: Boolean
       get() = isSingletonEditorInWindow
 

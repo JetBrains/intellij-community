@@ -31,6 +31,7 @@ import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
 import com.intellij.openapi.fileEditor.workspace.EditorTabPlace
 import com.intellij.openapi.fileEditor.workspace.EditorTabPreview
 import com.intellij.openapi.fileEditor.workspace.EditorWindowTabPlace
+import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
 import com.intellij.openapi.fileEditor.workspace.impl.EditorTabKeyImpl
 import com.intellij.openapi.options.advanced.AdvancedSettings
 import com.intellij.openapi.project.Project
@@ -91,7 +92,8 @@ class EditorWindow internal constructor(
 ) {
   @Internal
   @TestOnly
-  constructor(manager: FileEditorManagerImpl, coroutineScope: CoroutineScope) : this(owner = manager.mainSplitters, coroutineScope = coroutineScope)
+  constructor(workspaceManager: WorkspaceFileEditorManager, coroutineScope: CoroutineScope) :
+    this(owner = checkNotNull(workspaceManager.mainSplitters), coroutineScope = coroutineScope)
 
   @Internal
   companion object {
@@ -145,9 +147,13 @@ class EditorWindow internal constructor(
   @JvmOverloads
   fun tabPlace(index: Int = -1): EditorTabPlace = EditorWindowTabPlace(this, index)
 
+  // FIXME[khb]: per-project workaround, will be removed
+  //  A site of the tab UI can still read the project manager that owns the tree of the window.
+  //  The future form: no `manager`. A window holds the tabs of several projects, and a site reads the project of a composite.
+  @Deprecated("The tab UI has no project manager. Use the project of a composite.")
   @get:Internal
   val manager: FileEditorManagerImpl
-    get() = owner.manager
+    @Suppress("DEPRECATION") get() = owner.manager
 
   val tabCount: Int
     get() = tabbedPane.tabCount
@@ -884,8 +890,8 @@ class EditorWindow internal constructor(
 
   private fun logEmptyStateIfMainSplitter(cause: EmptyStateCause) {
     require(tabCount == 0) { "Tab count expected to be zero" }
-    if (EditorEmptyTextPainter.isEnabled() && component.parent === manager.mainSplitters) {
-      FileEditorCollector.logEditorEmptyState(manager.project, cause)
+    if (EditorEmptyTextPainter.isEnabled() && owner.isMainTree && component.parent === owner) {
+      FileEditorCollector.logEditorEmptyState(owner.hostProject, cause)
     }
   }
 

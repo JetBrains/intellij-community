@@ -75,6 +75,11 @@ internal class WorkspaceFileEditorManagerTest {
   }
 
   @Test
+  fun `the splitters give the workspace of the project`(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+    assertThat(manager.mainSplitters.workspace).isSameAs(project.workspace)
+  }
+
+  @Test
   fun `the service gives the manager and the tree of the project`(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
     val implementation = workspaceManager as WorkspaceFileEditorManagerImpl
     assertThat(implementation.managerOf(project)).isSameAs(manager)

@@ -28,7 +28,7 @@ import java.awt.Component
  */
 @Suppress("NonDefaultConstructor")
 internal class WorkspaceFileEditorManagerImpl(
-  private val workspace: Workspace,
+  internal val workspace: Workspace,
   @Suppress("unused") private val coroutineScope: CoroutineScope,
 ) : WorkspaceFileEditorManager {
   /**

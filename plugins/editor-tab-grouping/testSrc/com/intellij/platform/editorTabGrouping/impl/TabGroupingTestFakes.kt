@@ -5,6 +5,7 @@ import com.intellij.mock.MockProjectEx
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.fileEditor.impl.EditorWindow
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
+import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.ContentIterator
@@ -14,6 +15,7 @@ import com.intellij.openapi.roots.impl.RootDescriptor
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileFilter
+import com.intellij.openapi.workspace.workspace
 import com.intellij.platform.workspace.jps.entities.LibraryEntity
 import com.intellij.platform.workspace.jps.entities.SdkEntity
 import com.intellij.ui.SimpleColoredComponent
@@ -109,7 +111,7 @@ internal fun createTestEditorWindow(project: Project, parentDisposable: Disposab
   // The constructor registers a listener under the manager itself. Without a parent the manager
   // stays under the root disposable and the leak check fails after the test class.
   Disposer.register(parentDisposable, manager)
-  return EditorWindow(manager, coroutineScope)
+  return EditorWindow(WorkspaceFileEditorManager.getInstance(project.workspace), coroutineScope)
 }
 
 /** Resolves the groups at once, or after the [gate] completes. */

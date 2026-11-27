@@ -54,7 +54,9 @@ import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
 import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
 import com.intellij.openapi.fileEditor.workspace.EditorTabPlace
 import com.intellij.openapi.fileEditor.workspace.EditorTabPreview
+import com.intellij.openapi.fileEditor.workspace.ProjectFileEditorManager
 import com.intellij.openapi.fileEditor.workspace.compositeScopeFor
+import com.intellij.openapi.fileEditor.workspace.impl.WorkspaceFileEditorManagerImpl
 import com.intellij.openapi.keymap.Keymap
 import com.intellij.openapi.keymap.KeymapManagerListener
 import com.intellij.openapi.keymap.KeymapUtil
@@ -88,6 +90,7 @@ import com.intellij.openapi.wm.impl.IdeBackgroundUtil
 import com.intellij.openapi.wm.impl.IdeFrameImpl
 import com.intellij.openapi.wm.impl.ProjectFrameHelper
 import com.intellij.openapi.wm.impl.ToolWindowManagerImpl
+import com.intellij.openapi.workspace.LegacyWorkspaceHostApi
 import com.intellij.platform.diagnostic.telemetry.impl.span
 import com.intellij.platform.fileEditor.FileEntry
 import com.intellij.platform.fileEditor.parseFileEntry
@@ -205,9 +208,35 @@ internal const val NON_TEXT_EDITOR_RESTORING_TILL_PAINT: @NonNls String = "non-t
 @Suppress("LeakingThis", "IdentifierGrammar")
 @DirtyUI
 open class EditorsSplitters internal constructor(
-  @Internal val manager: FileEditorManagerImpl,
+  /** The workspace manager of the tree, or `null` with no workspace. */
+  @Internal internal val workspaceManager: WorkspaceFileEditorManagerImpl?,
+  // FIXME[khb]: per-project workaround, will be removed
+  //  The splitters belong to the tree of one project manager, and their workspace manager can be `null`.
+  //  The future form: `private val tree: ProjectEditorTree`, the one tree. It gives `workspaceManager`, never `null`, and `hostProject`.
+  private val treeOwner: ProjectFileEditorManager,
+  /** `true` for the main splitters of a tree, `false` for a dock window. */
+  @Internal internal val isMainTree: Boolean,
   @Internal @JvmField val coroutineScope: CoroutineScope,
 ) : JPanel(EditorsSplittersLayout()), UISettingsListener {
+  // FIXME[khb]: per-project workaround, will be removed
+  //  A site of the tab UI can still read the project manager that owns the tree.
+  //  The future form: no `manager`. A site reads the project of a composite, `hostProject` or `activeProject`.
+  @Deprecated("The tab UI has no project manager. Use the project of a composite.")
+  @get:Internal
+  val manager: FileEditorManagerImpl
+    get() = treeOwner as FileEditorManagerImpl
+
+  // FIXME[khb]: per-project workaround, will be removed
+  //  The future form: `tree.hostProject`.
+  /** The project that owns the frame of the tree. */
+  @OptIn(LegacyWorkspaceHostApi::class)
+  internal val hostProject: Project
+    get() = workspaceManager?.workspace?.hostProject ?: treeOwner.project
+
+  /** The active project of the frame, for a drop and an action with no tab. */
+  internal val activeProject: Project
+    get() = IdeFrameGuests.activeProjectOf(hostProject)
+
   companion object {
     const val SPLITTER_KEY: @NonNls String = "EditorsSplitters"
 
@@ -496,7 +525,7 @@ open class EditorsSplitters internal constructor(
     if (!coroutineScope.isActive) {
       return
     }
-    reportStartupPaint = manager.initJob.isCompleted && this === manager.mainSplitters
+    reportStartupPaint = isMainTree
     // a JetBrains Client restores no editor of its own, so its editors come later, and the daemon reports them
     ownsStartupContent = reportStartupPaint && shouldReopenEditorsOnStartup()
     if (reportStartupPaint) {
@@ -508,8 +537,7 @@ open class EditorsSplitters internal constructor(
         endStartupPaintReportOnTimeout()
       }
     }
-    // `mainSplitters` is a lateinit assigned inside `initJob`, so it must not be touched before that job completes
-    if (manager.initJob.isCompleted && this === manager.mainSplitters && shouldReopenEditorsOnStartup()) {
+    if (isMainTree && shouldReopenEditorsOnStartup()) {
       enableRichEmptyStateComponents()
     }
     // restoring disposes whatever was there before it started, so an update is due whether or not this enabled anything
