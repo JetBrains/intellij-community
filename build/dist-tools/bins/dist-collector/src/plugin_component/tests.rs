@@ -1013,7 +1013,7 @@ fn a_spec_takes_only_the_keys_of_its_shape() {
     let mut spec = packed_spec(false);
     spec["refusedModules"] = json!([]);
     write_json("component-spec.json", &spec);
-    run_collector(&plugin_component_args()).assert_error("names only its descriptor, jars and files");
+    run_collector(&plugin_component_args()).assert_error("names refused modules only with a layout");
     write_json(
         "component-spec.json",
         &json!({"version": 1, "pluginDirectory": "plugins/demo", "extra": 1}),
@@ -1620,4 +1620,79 @@ fn packed_component_refuses_a_runtime_layout_part_that_is_an_input() {
     args.retain(|arg| !arg.starts_with("--runtime-layout-part="));
     args.push("--runtime-layout-part=metadata/layout.json".into());
     run_collector(&args).assert_error("conflicts with metadata path metadata/layout.json");
+}
+
+/// The mode refuses the optional split module and the required merged one. The jar of the split module is not placed,
+/// and the part names it nowhere. The required module stays in the main jar.
+#[test]
+fn packed_component_drops_the_jar_of_a_refused_optional_module() {
+    let _directory = WorkingDirectory::enter();
+    let mut spec = member_spec();
+    spec["refusedModules"] = json!(["intellij.json.split", "intellij.json.merged"]);
+    write_layout_fixture(&spec);
+    run_collector(&runtime_layout_args()).assert_success();
+    let entries = manifest_entries("component.json");
+    let paths: Vec<&String> = entries.keys().collect();
+    assert_eq!(paths, ["plugins/json/lib/json-rpc-1.0.jar", "plugins/json/lib/json.jar"]);
+    let part = read_json("component.runtime-layout.json");
+    assert_eq!(
+        part["jars"],
+        json!([
+            {"destination": "lib/json-rpc-1.0.jar", "members": [{"library": "@lib//:json-rpc", "jars": ["external/lib/json-rpc-1.0.jar"]}]},
+            {"destination": "lib/json.jar", "members": [{"module": "intellij.json"}, {"module": "intellij.json.merged"}]},
+        ])
+    );
+}
+
+/// A refused optional module that the main jar merges stays in the bytes of the main jar, and the part leaves it out.
+#[test]
+fn packed_component_leaves_a_refused_merged_module_out_of_the_part() {
+    let _directory = WorkingDirectory::enter();
+    let mut spec = member_spec();
+    spec["refusedModules"] = json!(["intellij.json.merged"]);
+    write_layout_fixture(&spec);
+    write_file("metadata/layout.json", PACKED_LAYOUT.replace("\"required\"", "\"on-demand\""));
+    run_collector(&runtime_layout_args()).assert_success();
+    let part = read_json("component.runtime-layout.json");
+    assert_eq!(
+        part["jars"][1],
+        json!({"destination": "lib/json.jar", "members": [{"module": "intellij.json"}]})
+    );
+    assert_eq!(part["jars"].as_array().unwrap().len(), 3);
+}
+
+#[test]
+fn packed_component_refuses_a_refusal_it_cannot_apply() {
+    type Change = fn(&mut Value);
+    let scenarios: [(&str, Change, &str); 3] = [
+        (
+            "no layout",
+            |spec| {
+                spec.as_object_mut().unwrap().remove("layout");
+                spec["jars"][2] = json!({"destination": "lib/modules/intellij.json.split.jar", "source": "payload/intellij.json.split.jar", "metadata": "metadata/split.json"});
+                spec["jars"].as_array_mut().unwrap().pop();
+                spec["refusedModules"] = json!(["intellij.json.split"]);
+            },
+            "names refused modules only with a layout",
+        ),
+        (
+            "a stale module",
+            |spec| spec["refusedModules"] = json!(["intellij.json.split", "intellij.json.gone"]),
+            "the spec refuses the modules [intellij.json.gone], and the layout has no such module",
+        ),
+        (
+            "a module twice",
+            |spec| spec["refusedModules"] = json!(["intellij.json.split", "intellij.json.split"]),
+            "is named twice",
+        ),
+    ];
+    for (name, change, want) in scenarios {
+        let _directory = WorkingDirectory::enter();
+        let mut spec = layout_spec();
+        change(&mut spec);
+        write_layout_fixture(&spec);
+        let outcome = run_collector(&plugin_component_args());
+        assert_ne!(outcome.code, 0, "{name}: accepted");
+        assert!(outcome.errors.contains(want), "{name}: {}", outcome.errors);
+    }
 }

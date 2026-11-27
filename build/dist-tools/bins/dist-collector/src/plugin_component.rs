@@ -26,7 +26,14 @@
 //!
 //! A prepared spec can name `refusedModules`: the content modules that the product mode of the component refuses. The
 //! packer omitted every asset whose modules are all refused, so the collector drops the reused jars of those modules
-//! from `independent` and expects no row for them. The packed shape lists only the placed jars, so it has no such key.
+//! from `independent` and expects no row for them.
+//!
+//! A packed spec with a `layout` can name `refusedModules` too: the content modules that the product mode refuses, as
+//! the bridge of an `ij_plugin` target computes them. The descriptor and the jars are the same for every mode, so only
+//! the collector reads the refusals. It does not place the jar of a refused `optional` or `on-demand` module, and the
+//! runtime layout part leaves such a module out. A refused `required` or `embedded` module stays, because the plugin
+//! cannot load without it. That is `DeclaredContentModule.isOptional` of the generator. A packed spec without a layout
+//! lists only the placed jars, so it names no refusal.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
@@ -397,12 +404,7 @@ impl PluginComponentSpec {
             bail!("unsupported packed plugin component version: {}", spec.version);
         }
         validate_plugin_directory(&spec.plugin_directory)?;
-        if spec.remainder.is_some()
-            || spec.descriptor_remainder.is_some()
-            || spec.assets.is_some()
-            || spec.independent.is_some()
-            || spec.refused_modules.is_some()
-        {
+        if spec.remainder.is_some() || spec.descriptor_remainder.is_some() || spec.assets.is_some() || spec.independent.is_some() {
             bail!("a packed plugin component names only its descriptor, jars and files");
         }
         let jar_files = spec.jars.unwrap_or_default();
@@ -410,7 +412,12 @@ impl PluginComponentSpec {
             Some(layout) => Some(Layout::read(Path::new(layout))?),
             None => None,
         };
-        let jars = packed_jars(jar_files, layout.as_ref())?;
+        let refused = match (spec.refused_modules, &layout) {
+            (None, _) => HashSet::new(),
+            (Some(_), None) => bail!("a packed plugin component names refused modules only with a layout"),
+            (Some(modules), Some(layout)) => dropped_modules(refused_modules(modules)?, layout)?,
+        };
+        let jars = packed_jars(jar_files, layout.as_ref(), &refused)?;
         let states_members = jars.iter().any(|jar| !jar.members.is_empty());
         if states_members != outputs.runtime_layout_part.is_some() {
             bail!("the jars of the spec state their members exactly when the run writes --runtime-layout-part");
@@ -418,7 +425,11 @@ impl PluginComponentSpec {
         let main_jar_merge = layout.as_ref().map(|layout| {
             (
                 layout.descriptor_module.clone(),
-                layout.main_jar_modules().map(str::to_owned).collect(),
+                layout
+                    .main_jar_modules()
+                    .filter(|module| !refused.contains(*module))
+                    .map(str::to_owned)
+                    .collect(),
             )
         });
         let spec = PackedSpec {
@@ -479,10 +490,31 @@ impl PluginComponentSpec {
     }
 }
 
+/// The refused modules that the component drops: the `optional` and `on-demand` content modules of the layout. Every
+/// refused module must be a content module or a skipped module of the layout, so a stale refusal fails.
+fn dropped_modules(refused: HashSet<String>, layout: &Layout) -> anyhow::Result<HashSet<String>> {
+    let mut stale: Vec<&str> = refused
+        .iter()
+        .map(String::as_str)
+        .filter(|module| layout.module(module).is_none() && !layout.skipped_modules.iter().any(|skipped| skipped == module))
+        .collect();
+    if !stale.is_empty() {
+        stale.sort_unstable();
+        bail!(
+            "the spec refuses the modules [{}], and the layout has no such module",
+            stale.join(", ")
+        );
+    }
+    Ok(refused
+        .into_iter()
+        .filter(|module| layout.module(module).is_some_and(|module| module.loading.is_optional()))
+        .collect())
+}
+
 /// The jars that a packed plugin places, in spec order. A jar of a content module takes its destination from the
-/// layout, and a jar of a module that merges into the main jar is not placed. Each jar states its destination or its
-/// module, and a module jar needs a layout.
-fn packed_jars(files: Vec<PackedJarFile>, layout: Option<&Layout>) -> anyhow::Result<Vec<PackedJar>> {
+/// layout, and a jar of a module that merges into the main jar or that the mode drops is not placed. Each jar states
+/// its destination or its module, and a module jar needs a layout.
+fn packed_jars(files: Vec<PackedJarFile>, layout: Option<&Layout>, dropped: &HashSet<String>) -> anyhow::Result<Vec<PackedJar>> {
     let mut jars = Vec::with_capacity(files.len());
     let mut module_jars = 0;
     for file in files {
@@ -509,6 +541,9 @@ fn packed_jars(files: Vec<PackedJarFile>, layout: Option<&Layout>) -> anyhow::Re
                         file.source
                     );
                 };
+                if dropped.contains(&module) {
+                    continue;
+                }
                 match &content_module.placement {
                     Placement::Jar(destination) => destination.clone(),
                     Placement::MainJar => continue,
