@@ -462,7 +462,8 @@ public final class PatchReader {
       //throw new PatchSyntaxException(iterator.previousIndex(), "Unexpected patch end");
       //}
       List<String> afterLines = readContextDiffLines(iterator);
-      PatchHunk hunk = new PatchHunk(startLineBefore - 1, endLineBefore - 1, startLineAfter - 1, endLineAfter - 1);
+      PatchHunk hunk = new PatchHunk(startLineBefore - 1, Math.max(startLineBefore, endLineBefore) - 1,
+                                     startLineAfter - 1, Math.max(startLineAfter, endLineAfter) - 1);
 
       int beforeLineIndex = 0;
       int afterLineIndex = 0;

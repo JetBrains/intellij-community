@@ -64,6 +64,13 @@ internal class PatchReaderBrokenPatchTest {
   }
 
   @Test
+  fun `a context hunk range with the end before the start ends at the start`() {
+    val hunk = singleHunk("*** a/x\n--- b/x\n***************\n*** 5,1 ****\n- a\n--- 9,2 ----\n")
+    val ranges = listOf(hunk.startLineBefore, hunk.endLineBefore, hunk.startLineAfter, hunk.endLineAfter)
+    assertEquals(listOf(4, 4, 8, 8), ranges)
+  }
+
+  @Test
   fun `the additional info at the end of the text is a syntax error`() {
     assertSyntaxError("Index: a.txt\nIDEA additional info:\nSubsystem: com.intellij.openapi.diff.impl.patch.CharsetEP\n<+>UTF-8\n")
   }
