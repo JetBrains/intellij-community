@@ -1,8 +1,11 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.fileEditor
 
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.components.service
 import com.intellij.openapi.editor.Editor
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.ApiStatus
 
 interface FileNavigator {
@@ -22,10 +25,14 @@ interface FileNavigator {
    * falling back to a platform-chosen editor otherwise.
    *
    * Pass `null` as [requestedEditor] when no specific editor is provided.
+   *
+   * The default implementation calls the blocking [navigate] on the EDT and ignores [requestedEditor].
    */
   @ApiStatus.Experimental
-  fun navigate(descriptor: OpenFileDescriptor, requestFocus: Boolean, requestedEditor: Editor?) {
-    navigate(descriptor, requestFocus)
+  suspend fun navigate(descriptor: OpenFileDescriptor, requestFocus: Boolean, requestedEditor: Editor?) {
+    withContext(Dispatchers.EDT) {
+      navigate(descriptor, requestFocus)
+    }
   }
 
   fun navigateInEditor(descriptor: OpenFileDescriptor, requestFocus: Boolean): Boolean

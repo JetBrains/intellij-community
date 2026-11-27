@@ -314,7 +314,7 @@ private suspend fun tryNavigateToSource(
     is RawNavigationRequest -> {
       if (request.canNavigateToSource) {
         val caretTarget = rawCaretTarget(project = project, request = request, placement = options.caretPlacement)
-        project.serviceAsync<IdeNavigationServiceExecutor>().navigate(request = request, requestFocus = options.requestFocus)
+        project.serviceAsync<IdeNavigationServiceExecutor>().navigate(request = request, options = options)
         caretTarget?.let { adjustCaret(project = project, target = it) }
         return true
       }
@@ -337,7 +337,7 @@ private suspend fun navigateNonSource(project: Project, request: NavigationReque
     }
     is RawNavigationRequest -> {
       check(!request.canNavigateToSource)
-      project.serviceAsync<IdeNavigationServiceExecutor>().navigate(request, options.requestFocus)
+      project.serviceAsync<IdeNavigationServiceExecutor>().navigate(request, options)
     }
     else -> {
       error("Non-source request expected here, got: $request")
@@ -577,7 +577,7 @@ private suspend fun openFile(
       for (editor in fileEditors) {
         // try to navigate opened editor
         if (editor is NavigatableFileEditor) {
-          val navigated = withContext(Dispatchers.EDT) {
+          val navigatedInEditor = withContext(Dispatchers.EDT) {
             //todo: try read action only
             writeIntentReadAction {
               editorComposite?.coroutineScope?.ensureActive()
@@ -591,16 +591,18 @@ private suspend fun openFile(
                 editor.canNavigateTo(descriptor) -> {
                   navigateAndSelectEditor(editor, descriptor, editorComposite)
                 }
-                fileNavigator.canNavigate(descriptor) -> {
-                  // NAVIGATE_IN_EDITOR of the current data context is unrelated to this navigation
-                  fileNavigator.navigate(descriptor, options.requestFocus, requestedEditor = null)
-                  true
-                }
+                // the navigator suspends, so it navigates after this block
+                fileNavigator.canNavigate(descriptor) -> null
                 else -> false
               }
             }
           }
-          if (navigated) {
+          if (navigatedInEditor == null) {
+            // NAVIGATE_IN_EDITOR of the current data context is unrelated to this navigation
+            fileNavigator.navigate(descriptor, options.requestFocus, requestedEditor = null)
+            return true
+          }
+          if (navigatedInEditor) {
             return true
           }
         }

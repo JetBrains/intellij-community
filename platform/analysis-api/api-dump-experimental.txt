@@ -518,7 +518,7 @@ Fa:com.intellij.openapi.fileEditor.FileEditorManager
 - f:fromDescriptor(com.intellij.openapi.fileEditor.FileEditorNavigatable):com.intellij.openapi.fileEditor.FileEditorOpenRequest
 - f:withFocus(Z):com.intellij.openapi.fileEditor.FileEditorOpenRequest
 com.intellij.openapi.fileEditor.FileNavigator
-- *:navigate(com.intellij.openapi.fileEditor.OpenFileDescriptor,Z,com.intellij.openapi.editor.Editor):V
+- *:navigate(com.intellij.openapi.fileEditor.OpenFileDescriptor,Z,com.intellij.openapi.editor.Editor,kotlin.coroutines.Continuation):java.lang.Object
 c:com.intellij.openapi.fileEditor.OpenFileDescriptor
 - com.intellij.openapi.fileEditor.FileEditorNavigatable
 - java.lang.Comparable

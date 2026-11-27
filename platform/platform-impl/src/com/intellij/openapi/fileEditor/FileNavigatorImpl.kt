@@ -10,12 +10,16 @@ import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.diagnostic.debug
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.editor.Editor
+import com.intellij.openapi.fileEditor.ex.resolveOpenMode
+import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
 import com.intellij.openapi.fileTypes.BinaryFileTypeDecompilers
 import com.intellij.openapi.fileTypes.FileTypeManager
 import com.intellij.openapi.fileTypes.INativeFileType
+import com.intellij.openapi.fileTypes.UnknownFileType
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.openapi.wm.IdeFocusManager
 import com.intellij.platform.ide.progress.runWithModalProgressBlocking
+import com.intellij.platform.ide.progress.withBackgroundProgress
 import com.intellij.util.concurrency.annotations.RequiresEdt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -34,17 +38,40 @@ open class FileNavigatorImpl : FileNavigator {
   }
 
   override fun navigate(descriptor: OpenFileDescriptor, requestFocus: Boolean) {
-    navigate(descriptor, requestFocus, requestedEditor = contextEditor)
-  }
-
-  open override fun navigate(descriptor: OpenFileDescriptor, requestFocus: Boolean, requestedEditor: Editor?) {
     check(canNavigate(descriptor)) { "target not valid" }
-    if (!descriptor.file.isDirectory && navigateInEditorOrNativeApp(descriptor, requestFocus, requestedEditor)) {
+    if (!descriptor.file.isDirectory && navigateInEditorOrNativeApp(descriptor, requestFocus, contextNavigationEditor())) {
       return
     }
     else {
       ProjectFileNavigatorImpl.getInstance(descriptor.project).scheduleNavigateInProjectView(descriptor.file, requestFocus)
     }
+  }
+
+  open override suspend fun navigate(descriptor: OpenFileDescriptor, requestFocus: Boolean, requestedEditor: Editor?) {
+    val file = descriptor.file
+    check(canNavigate(descriptor)) {
+      "target not valid"
+    }
+    if (!file.isDirectory) {
+      val knownType = readAction { file.fileType }
+      val type = if (knownType == UnknownFileType.INSTANCE) {
+        // only the EDT can ask the user to associate a type with the file
+        withContext(Dispatchers.EDT) { FileTypeManager.getInstance().getKnownFileTypeOrAssociate(file, descriptor.project) }
+      }
+      else {
+        knownType
+      }
+      if (file.isValid && type != null) {
+        val navigated = if (type is INativeFileType) {
+          withContext(Dispatchers.EDT) { type.openFileInAssociatedApplication(descriptor.project, file) }
+        }
+        else {
+          navigateInEditorAsync(descriptor, requestFocus, requestedEditor)
+        }
+        if (navigated) return
+      }
+    }
+    descriptor.project.serviceAsync<ProjectFileNavigatorImpl>().scheduleNavigateInProjectView(file, requestFocus)
   }
 
   private fun navigateInEditorOrNativeApp(descriptor: OpenFileDescriptor, requestFocus: Boolean, requestedEditor: Editor?): Boolean {
@@ -62,30 +89,11 @@ open class FileNavigatorImpl : FileNavigator {
   }
 
   open override fun navigateInEditor(descriptor: OpenFileDescriptor, requestFocus: Boolean): Boolean {
-    return navigateInEditor(descriptor, requestFocus, contextEditor)
+    return navigateInEditor(descriptor, requestFocus, contextNavigationEditor())
   }
 
   private fun navigateInEditor(descriptor: OpenFileDescriptor, requestFocus: Boolean, requestedEditor: Editor?): Boolean {
     return navigateInRequestedEditor(descriptor, requestedEditor, requestFocus) || navigateInAnyFileEditor(descriptor, requestFocus)
-  }
-
-  /**
-   * @see editorSuppressionCoroutineContext
-   */
-  private val contextEditor: Editor?
-    get() {
-      if (isContextEditorSuppressed) {
-        return null
-      }
-      @Suppress("DEPRECATION")
-      val dataContext = DataManager.getInstance().dataContext
-      val e = OpenFileDescriptor.NAVIGATE_IN_EDITOR.getData(dataContext) ?: return null
-      if (e.isDisposed) {
-        // a disposed editor in the current data context means the context itself is stale
-        LOG.error("Disposed editor returned for NAVIGATE_IN_EDITOR from $dataContext")
-        return null
-      }
-      return e
   }
 
   private fun navigateInRequestedEditor(descriptor: OpenFileDescriptor, requestedEditor: Editor?, requestFocus: Boolean = false): Boolean {
@@ -93,6 +101,41 @@ open class FileNavigatorImpl : FileNavigator {
       return false
     }
     return navigateInEditorIfShowsFile(descriptor, requestedEditor, FileDocumentManager.getInstance(), requestFocus)
+  }
+
+  private suspend fun navigateInEditorAsync(descriptor: OpenFileDescriptor, requestFocus: Boolean, requestedEditor: Editor?): Boolean {
+    val manager = FileEditorManager.getInstance(descriptor.project)
+    if (manager !is FileEditorManagerImpl) {
+      // Another manager, such as the one of a light test, keeps its blocking open.
+      // That open ignores a flag of the descriptor that the manager does not support.
+      return withContext(Dispatchers.EDT) {
+        navigateInEditor(descriptor, requestFocus, requestedEditor)
+      }
+    }
+
+    val documentManager = serviceAsync<FileDocumentManager>()
+    val request = withContext(Dispatchers.EDT) {
+      if (requestedEditor != null && navigateInEditorIfShowsFile(descriptor, requestedEditor, documentManager, requestFocus)) {
+        return@withContext null
+      }
+      resolveOpenMode(FileEditorOpenRequest.fromDescriptor(descriptor).withRequestFocus(requestFocus))
+    }
+    if (request == null) {
+      return true
+    }
+
+    val file = descriptor.file
+    val shouldDecompile = readAction {
+      shouldDecompile(descriptor) && documentManager.getCachedDocument(file) == null
+    }
+
+    if (shouldDecompile) {
+      decompileInBackground(descriptor, documentManager)
+    }
+    val composite = manager.openEditor(descriptor, request)
+    return withContext(Dispatchers.EDT) {
+      unfoldCurrentLine(manager, composite.allEditors)
+    }
   }
 
   suspend fun navigateInRequestedEditorAsync(
@@ -131,6 +174,28 @@ open class FileNavigatorImpl : FileNavigator {
   }
 }
 
+/**
+ * @return the editor in which the current data context asks to navigate, see [OpenFileDescriptor.NAVIGATE_IN_EDITOR],
+ * or `null` when the context has none or the caller suppresses it
+ * @see editorSuppressionCoroutineContext
+ */
+@Internal
+@RequiresEdt
+fun contextNavigationEditor(): Editor? {
+  if (isContextEditorSuppressed) {
+    return null
+  }
+  @Suppress("DEPRECATION")
+  val dataContext = DataManager.getInstance().dataContext
+  val e = OpenFileDescriptor.NAVIGATE_IN_EDITOR.getData(dataContext) ?: return null
+  if (e.isDisposed) {
+    // a disposed editor in the current data context means the context itself is stale
+    logger<FileNavigatorImpl>().error("Disposed editor returned for NAVIGATE_IN_EDITOR from $dataContext")
+    return null
+  }
+  return e
+}
+
 @RequiresEdt
 private fun navigateInEditorAndMaybeFocus(descriptor: OpenFileDescriptor, editor: Editor, requestFocus: Boolean) {
   OpenFileDescriptor.navigateInEditor(descriptor, editor)
@@ -142,8 +207,7 @@ private fun navigateInEditorAndMaybeFocus(descriptor: OpenFileDescriptor, editor
 @RequiresEdt
 private fun navigateInAnyFileEditor(descriptor: OpenFileDescriptor, focusEditor: Boolean): Boolean {
   val fileEditorManager = FileEditorManager.getInstance(descriptor.project)
-  if (BinaryFileTypeDecompilers.getInstance().hasDecompiler(descriptor.file) &&
-      Registry.`is`("hyperlink.ide.decompiler.open.file")) {
+  if (shouldDecompile(descriptor)) {
     runWithModalProgressBlocking(descriptor.project, IdeBundle.message("progress.title.preparing.navigation")) {
       readAction {
         FileDocumentManager.getInstance().getDocument(descriptor.file) //force decompilation
@@ -151,10 +215,28 @@ private fun navigateInAnyFileEditor(descriptor: OpenFileDescriptor, focusEditor:
     }
   }
   val editors = fileEditorManager.openFileEditor(descriptor, focusEditor)
+  return unfoldCurrentLine(fileEditorManager, editors)
+}
+
+/**
+ * Loads the document of a file with a decompiler, under a background progress.
+ */
+private suspend fun decompileInBackground(descriptor: OpenFileDescriptor, documentManager: FileDocumentManager) {
+  withBackgroundProgress(descriptor.project, IdeBundle.message("progress.title.preparing.navigation.background")) {
+    readAction { documentManager.getDocument(descriptor.file) }
+  }
+}
+
+private fun shouldDecompile(descriptor: OpenFileDescriptor): Boolean =
+  Registry.`is`("hyperlink.ide.decompiler.open.file") && BinaryFileTypeDecompilers.getInstance().hasDecompiler(descriptor.file)
+
+@RequiresEdt
+private fun unfoldCurrentLine(fileEditorManager: FileEditorManager, editors: List<FileEditor>): Boolean {
   for (editor in editors) {
-    if (editor is TextEditor) {
+    // the suspending navigation gets here in a later EDT event, and the tab can be closed by then
+    if (editor is TextEditor && !editor.editor.isDisposed) {
       fileEditorManager.runWhenLoaded(editor.editor) { OpenFileDescriptor.unfoldCurrentLine(editor.editor) }
     }
   }
-  return !editors.isEmpty()
+  return editors.isNotEmpty()
 }
