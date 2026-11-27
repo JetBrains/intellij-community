@@ -25,6 +25,7 @@ import com.intellij.ui.docking.DockManager
 import com.intellij.ui.docking.impl.DockManagerImpl
 import com.intellij.util.concurrency.annotations.RequiresEdt
 import com.intellij.util.containers.sequenceOfNotNull
+import kotlinx.coroutines.CoroutineScope
 import javax.swing.JSplitPane
 import javax.swing.SwingUtilities
 
@@ -45,13 +46,13 @@ internal fun ProjectEditorTree.windowToOpen(request: EditorOpenRequest): EditorW
 
 /**
  * The EDT step of an open. It chooses the window, looks up the tab by [project] and the file, and calls [createComposite]
- * at most one time, only for a new tab, with the chosen window. `null`: no composite.
+ * at most one time, only for a new tab, with the scope of the splitters of the chosen window. `null`: no composite.
  */
 @RequiresEdt
 internal fun ProjectEditorTree.showTab(
   project: Project,
   request: EditorOpenRequest,
-  createComposite: (window: EditorWindow, fileEntry: FileEntry?) -> EditorComposite?,
+  createComposite: (tree: CoroutineScope, fileEntry: FileEntry?) -> EditorComposite?,
 ): EditorComposite? {
   when (val place = request.place) {
     is EditorWindowTabPlace -> {
@@ -84,7 +85,7 @@ private fun ProjectEditorTree.showTabInWindow(
   window: EditorWindow,
   index: Int,
   request: EditorOpenRequest,
-  createComposite: (window: EditorWindow, fileEntry: FileEntry?) -> EditorComposite?,
+  createComposite: (tree: CoroutineScope, fileEntry: FileEntry?) -> EditorComposite?,
 ): EditorComposite? {
   val file = request.file
   if (FileEditorManagerImpl.forbidSplitFor(file) && window.getComposite(project, file) == null) {
@@ -92,7 +93,7 @@ private fun ProjectEditorTree.showTabInWindow(
   }
   return runBulkTabChange(window.owner) {
     val existing = window.composites().firstOrNull { it.project === project && it.file == file }
-    val composite = existing ?: createComposite(window, request.fileEntry) ?: return null
+    val composite = existing ?: createComposite(window.owner.coroutineScope, request.fileEntry) ?: return null
     val isNewEditor = existing == null
     try {
       window.addComposite(
@@ -129,7 +130,7 @@ private fun ProjectEditorTree.showTabInNewWindow(
   project: Project,
   place: EditorTabPlace.NewWindow,
   request: EditorOpenRequest,
-  createComposite: (window: EditorWindow, fileEntry: FileEntry?) -> EditorComposite?,
+  createComposite: (tree: CoroutineScope, fileEntry: FileEntry?) -> EditorComposite?,
 ): EditorComposite? {
   val file = request.file
   if (request.reuseOpen) {
@@ -198,7 +199,7 @@ private fun ProjectEditorTree.showTabInSplitWindow(
   source: EditorWindow,
   newWindow: EditorWindow,
   request: EditorOpenRequest,
-  createComposite: (window: EditorWindow, fileEntry: FileEntry?) -> EditorComposite?,
+  createComposite: (tree: CoroutineScope, fileEntry: FileEntry?) -> EditorComposite?,
 ): EditorComposite? {
   val file = request.file
   val splitRequest = request.copy(

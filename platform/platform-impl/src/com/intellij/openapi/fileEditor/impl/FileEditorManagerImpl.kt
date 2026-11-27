@@ -1405,12 +1405,17 @@ open class FileEditorManagerImpl(
     }
     var created: CompositeCreation? = null
     // the scope of the tree of the chosen window is the second parent of the composite scope
-    val promise = { window: EditorWindow, fileEntry: FileEntry? ->
-      createCompositeForOpen(request.file, window.owner.coroutineScope, fileEntry, request.hint).also { created = it }?.composite
+    val promise = { tree: CoroutineScope, fileEntry: FileEntry? ->
+      createCompositeForOpen(request.file, tree, fileEntry, request.hint).also { created = it }?.composite
     }
     val composite = try {
-      // the workspace manager holds this same tree. The step of the tree gives the promise the chosen window.
-      editorTree.showTab(project, request, promise)
+      val workspaceManager = treeWorkspaceManager()
+      if (workspaceManager != null) {
+        workspaceManager.showTab(project, request, promise)
+      }
+      else {
+        editorTree.showTab(project, request, promise)
+      }
     }
     catch (e: Throwable) {
       created?.let { discardFailedOpen(it.composite) }

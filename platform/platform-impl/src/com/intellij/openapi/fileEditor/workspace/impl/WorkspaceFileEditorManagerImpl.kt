@@ -129,15 +129,16 @@ internal class WorkspaceFileEditorManagerImpl(
 
   /**
    * Shows the tab of [request] for [project], on the EDT, with no wait. It chooses the window, looks up the tab by the
-   * project and the file, and calls [createComposite] at most one time, only for a new tab. `null`: no composite.
+   * project and the file, and calls [createComposite] at most one time, only for a new tab. `tree` is the scope of the
+   * splitters of the chosen window. `null`: no composite.
    */
   @RequiresEdt
   internal fun showTab(
     project: Project,
     request: EditorOpenRequest,
-    createComposite: (fileEntry: FileEntry?) -> EditorComposite?,
+    createComposite: (tree: CoroutineScope, fileEntry: FileEntry?) -> EditorComposite?,
   ): EditorComposite? {
-    return treeOf(project)?.showTab(project, request) { _, fileEntry -> createComposite(fileEntry) }
+    return treeOf(project)?.showTab(project, request, createComposite)
   }
 
   /** The EDT step of the close of a project. It finds the windows of the composites of [project], and holds no rule. */
