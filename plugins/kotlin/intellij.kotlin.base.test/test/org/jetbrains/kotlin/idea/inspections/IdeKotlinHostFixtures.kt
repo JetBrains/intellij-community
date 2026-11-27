@@ -50,6 +50,7 @@ internal class IdeKotlinHostFixtures : KotlinHostFixtures {
                     withContext(Dispatchers.EDT) {
                         val inspection = Class.forName(inspectionClassName).getDeclaredConstructor().newInstance() as LocalInspectionTool
                         fixture.testDataPath = testFile.parent
+                        fixture.setCaresAboutInjection(!test.useHostEditor)
                         fixture.configureByFiles(testFile.name, *extraFileNames.toTypedArray())
                         fixture.configureLocalInspection(inspection, settings)
 

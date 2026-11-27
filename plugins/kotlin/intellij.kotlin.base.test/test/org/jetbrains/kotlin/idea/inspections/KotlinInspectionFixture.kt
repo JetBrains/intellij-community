@@ -10,7 +10,10 @@ import kotlin.io.path.extension
 /** Checks inspection warnings through the selected host. */
 @TestOnly
 interface KotlinInspectionFixture {
-    /** Checks the PROBLEM and HIGHLIGHT directives at the caret. Leaves quick fixes for the existing IDE tests. */
+    /**
+     * Checks the PROBLEM and HIGHLIGHT directives at the caret.
+     * Leaves compiler errors and quick fixes for the existing IDE tests.
+     */
     fun checkWarnings(testFile: File)
 }
 
@@ -18,6 +21,7 @@ interface KotlinInspectionFixture {
 @TestOnly
 fun skipUnsupportedWarningTestData(testFile: Path, data: InspectionWarningTestData) {
     val unsupportedDirective = data.directiveNames.firstOrNull { it !in SUPPORTED_WARNING_DIRECTIVES }
+        ?: "WITH_STDLIB".takeIf { data.stdlibVersion != null }
     if (unsupportedDirective != null) {
         abort<Unit>("The warning fixture does not support $unsupportedDirective in $testFile")
     }
@@ -26,4 +30,6 @@ fun skipUnsupportedWarningTestData(testFile: Path, data: InspectionWarningTestDa
     }
 }
 
-private val SUPPORTED_WARNING_DIRECTIVES = setOf("PROBLEM", "HIGHLIGHT", "FIX", "NO_FIX")
+private val SUPPORTED_WARNING_DIRECTIVES = setOf(
+    "PROBLEM", "HIGHLIGHT", "FIX", "NO_FIX", "HOST_EDITOR", "WITH_STDLIB", "ERROR", "K2_ERROR", "AFTER_ERROR", "K2_AFTER_ERROR"
+)

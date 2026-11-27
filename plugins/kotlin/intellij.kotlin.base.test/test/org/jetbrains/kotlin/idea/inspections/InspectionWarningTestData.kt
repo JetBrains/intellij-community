@@ -31,6 +31,12 @@ class InspectionWarningTestData(file: Path) {
     val hasSelection: Boolean
         get() = "<selection>" in markedText
 
+    val useHostEditor: Boolean
+        get() = "HOST_EDITOR" in directiveNames
+
+    val stdlibVersion: String?
+        get() = InTextDirectivesUtils.findStringWithPrefixes(markedText, "WITH_STDLIB:", "WITH_STDLIB")?.takeIf { it.isNotBlank() }
+
     val expectedProblem: String?
         get() = InTextDirectivesUtils.findStringWithPrefixes(markedText, "// PROBLEM: ")
 

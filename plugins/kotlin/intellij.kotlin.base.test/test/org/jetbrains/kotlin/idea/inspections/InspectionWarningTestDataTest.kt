@@ -4,6 +4,7 @@ package org.jetbrains.kotlin.idea.inspections
 import org.jetbrains.kotlin.idea.base.test.InTextDirectivesUtils
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -41,12 +42,42 @@ class InspectionWarningTestDataTest {
     }
 
     @Test
+    fun rejectsColonSeparatedStdlibVersion() {
+        val file = testFile("    // WITH_STDLIB: 1.7.0")
+        assertEquals("1.7.0", InspectionWarningTestData(file).stdlibVersion)
+        assertUnsupportedDirective(file, "WITH_STDLIB")
+    }
+
+    @Test
+    fun acceptsTheDefaultStdlib() {
+        val file = testFile("    // WITH_STDLIB")
+        val data = InspectionWarningTestData(file)
+        assertNull(data.stdlibVersion)
+        skipUnsupportedWarningTestData(file, data)
+    }
+
+    @Test
+    fun readsHostEditorDirective() {
+        val file = testFile("    // HOST_EDITOR")
+        val data = InspectionWarningTestData(file)
+        assertTrue(data.useHostEditor)
+        skipUnsupportedWarningTestData(file, data)
+    }
+
+    @Test
+    fun acceptsCompilerErrorExpectationsForWarningChecks() {
+        val file = testFile("// ERROR: an error\n// K2_ERROR: AN_ERROR\n// AFTER_ERROR: an error\n// K2_AFTER_ERROR: AN_ERROR")
+        skipUnsupportedWarningTestData(file, InspectionWarningTestData(file))
+    }
+
+    @Test
     fun acceptsSupportedDirectives() {
         val file = testFile("    // PROBLEM: none\n\t// FIX: none\n// HIGHLIGHT: WARNING\n// NO_FIX")
         val data = InspectionWarningTestData(file)
         skipUnsupportedWarningTestData(file, data)
         assertEquals(listOf("PROBLEM", "FIX", "HIGHLIGHT", "NO_FIX"), data.directiveNames.toList())
         assertFalse(data.hasSelection)
+        assertFalse(data.useHostEditor)
         assertEquals("none", data.expectedProblem)
         assertEquals("WARNING", data.expectedHighlightType)
     }
