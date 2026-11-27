@@ -2,7 +2,8 @@
 //! Bazel already put it. The collector copies nothing, and it reads a payload only to hash a file without metadata.
 //!
 //! Three modes exist. `intellij_packed_jars_component` (`intellij_dist.bzl`) uses `--jars-file` with
-//! `--metadata-catalogue` and `--files-file`. `_dev_plugin` and `dev_plugin_component` use `--plugin-component`.
+//! `--metadata-catalogue` and `--files-file`. `_dev_plugin` and `dev_plugin_component` use `--plugin-component`. The
+//! component of an `ij_plugin` target adds `--runtime-layout-part`, because only the layout file knows its jars.
 //!
 //! [`inventory`] builds the manifest of each mode. [`plugin_classpath`] gives and checks the classpath record of a plugin
 //! component.
@@ -32,10 +33,11 @@ enum Mode {
     Files {
         files_file: String,
     },
-    /// The checked plugin component spec and the path of the classpath record.
+    /// The checked plugin component spec, the path of the classpath record and of the runtime layout part.
     PluginComponent {
         spec: Box<PluginComponentSpec>,
         classpath: String,
+        runtime_layout_part: Option<String>,
     },
 }
 
@@ -111,18 +113,26 @@ fn collect(options: &Options, root: &trace::Span) -> anyhow::Result<()> {
             let result = collect::explicit_files(files_file, &options.os);
             (record_collection(&span, "fileCount", result)?, None)
         }
-        Mode::PluginComponent { spec, classpath } => {
+        Mode::PluginComponent {
+            spec,
+            classpath,
+            runtime_layout_part,
+        } => {
             let (files, record) = spec.collect(root)?;
-            (files, Some((classpath, record)))
+            let mut extra = vec![(classpath.as_str(), record)];
+            if let (Some(part), PluginComponentSpec::Packed(packed)) = (runtime_layout_part, spec.as_ref()) {
+                extra.push((part.as_str(), packed.runtime_layout_part(&options.kind)?));
+            }
+            (files, Some(extra))
         }
     };
     write_manifest(options, &files, root)?;
-    if let Some((classpath_part, record)) = classpath {
-        let classpath_part = Path::new(classpath_part);
-        if let Some(parent) = classpath_part.parent().filter(|parent| !parent.as_os_str().is_empty()) {
+    for (output, bytes) in classpath.into_iter().flatten() {
+        let output = Path::new(output);
+        if let Some(parent) = output.parent().filter(|parent| !parent.as_os_str().is_empty()) {
             std::fs::create_dir_all(parent).with_context(|| format!("create {}", parent.display()))?;
         }
-        std::fs::write(classpath_part, record).with_context(|| format!("write {}", classpath_part.display()))?;
+        std::fs::write(output, bytes).with_context(|| format!("write {}", output.display()))?;
     }
     Ok(())
 }
@@ -178,6 +188,7 @@ fn parse_options(args: impl IntoIterator<Item = OsString>) -> anyhow::Result<Opt
     let catalogue = value(&mut options, "--metadata-catalogue")?;
     let plugin_classpath = value(&mut options, "--plugin-classpath-part")?;
     let trace_file = value(&mut options, "--trace-file")?;
+    let runtime_layout_part = value(&mut options, "--runtime-layout-part")?;
     let main_class = value(&mut options, "--main-class")?;
     options.finish()?;
     if plugin_component.is_some() != plugin_classpath.is_some() {
@@ -218,9 +229,14 @@ fn parse_options(args: impl IntoIterator<Item = OsString>) -> anyhow::Result<Opt
                 manifest: &manifest,
                 classpath: &classpath,
                 trace_file: trace_file.as_deref(),
+                runtime_layout_part: runtime_layout_part.as_deref(),
             };
             let spec = Box::new(PluginComponentSpec::read(&spec, &outputs)?);
-            Mode::PluginComponent { spec, classpath }
+            Mode::PluginComponent {
+                spec,
+                classpath,
+                runtime_layout_part,
+            }
         }
         _ => bail!("exactly one of --jars-file, --files-file and --plugin-component is required"),
     };

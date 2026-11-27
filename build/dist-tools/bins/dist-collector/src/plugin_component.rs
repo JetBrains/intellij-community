@@ -21,6 +21,9 @@
 //! jar of a module that the layout merges into the main jar is not placed. A copied file or tree can state its `mode`,
 //! 0644 or 0755, which applies to each regular file.
 //!
+//! A jar of a packed spec can state its `members`, the modules and the libraries that it merges. Then the collector
+//! writes the runtime layout part of the plugin, see [`PackedSpec::runtime_layout_part`].
+//!
 //! A prepared spec can name `refusedModules`: the content modules that the product mode of the component refuses. The
 //! packer omitted every asset whose modules are all refused, so the collector drops the reused jars of those modules
 //! from `independent` and expects no row for them. The packed shape lists only the placed jars, so it has no such key.
@@ -33,7 +36,7 @@ use filemeta::{Entry, EntryType};
 use javaglob::JavaGlob;
 use planfile::contract::{self, Asset, AssetKind, Producer, TREE_VERSION};
 use pluginlayout::{Layout, Placement};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::inventory::{Classpath, SourcedFile};
 
@@ -96,6 +99,7 @@ struct PackedJarFile {
     module: Option<String>,
     source: String,
     metadata: String,
+    members: Option<Vec<Member>>,
 }
 
 /// One jar that a packed plugin places.
@@ -104,6 +108,24 @@ pub(crate) struct PackedJar {
     pub(crate) destination: String,
     pub(crate) source: String,
     pub(crate) metadata: String,
+    /// The members that the spec states, in merge order. Empty when the spec states none.
+    pub(crate) members: Vec<Member>,
+    /// The jar of a content module, which the layout places. The runtime layout part marks it reused.
+    pub(crate) module_jar: bool,
+}
+
+/// One module or one library that a jar merges, in the form of a member of a runtime layout part.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct Member {
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub(crate) module: String,
+    /// The label of a library container.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub(crate) library: String,
+    /// The files of the library in execution-root form.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) jars: Vec<String>,
 }
 
 /// One file or one tree that a packed plugin copies. No packer writes metadata for it, so the inventory hashes the
@@ -210,6 +232,80 @@ pub(crate) struct PackedSpec {
     pub(crate) jars: Vec<PackedJar>,
     pub(crate) files: Vec<PackedFile>,
     pub(crate) executables: Executables,
+    /// The descriptor module of the layout and the content modules that the layout merges into its main jar.
+    pub(crate) main_jar_merge: Option<(String, Vec<String>)>,
+}
+
+/// The runtime layout part of a packed plugin, the part format of `runtime-layout`.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct RuntimeLayoutPart<'a> {
+    descriptor_module: &'a str,
+    directory: &'a str,
+    order: &'static str,
+    descriptor: &'a str,
+    jars: Vec<PartJar<'a>>,
+}
+
+#[derive(Debug, Serialize)]
+struct PartJar<'a> {
+    destination: &'a str,
+    members: Vec<Member>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    reused: bool,
+}
+
+impl PackedSpec {
+    /// The runtime layout part: the jars in spec order, each with its members. The main jar takes the content modules
+    /// that the layout merges into it, after its stated members. A jar of a content module is reused, because the
+    /// run time places it by the `<content>` order. `descriptor_module` is the `--kind` of the component.
+    pub(crate) fn runtime_layout_part(&self, descriptor_module: &str) -> anyhow::Result<Vec<u8>> {
+        let mut jars = Vec::with_capacity(self.jars.len());
+        let main_jar = self
+            .main_jar_merge
+            .as_ref()
+            .map(|(module, merged)| (pluginlayout::main_jar_destination(module), merged));
+        let mut merged_placed = false;
+        for jar in &self.jars {
+            if jar.members.is_empty() {
+                bail!(
+                    "the jar {} states no members, and the runtime layout part needs them",
+                    jar.destination
+                );
+            }
+            let mut members = jar.members.clone();
+            if let Some((destination, merged)) = &main_jar
+                && *destination == jar.destination
+            {
+                members.extend(merged.iter().map(|module| Member {
+                    module: module.clone(),
+                    ..Member::default()
+                }));
+                merged_placed = true;
+            }
+            jars.push(PartJar {
+                destination: &jar.destination,
+                members,
+                reused: jar.module_jar,
+            });
+        }
+        if let Some((destination, merged)) = &main_jar
+            && !merged.is_empty()
+            && !merged_placed
+        {
+            bail!("the layout merges content modules into {destination}, and the spec places no such jar");
+        }
+        let part = RuntimeLayoutPart {
+            descriptor_module,
+            directory: &self.plugin_directory,
+            order: "plugin",
+            descriptor: &self.descriptor,
+            jars,
+        };
+        let mut text = serde_json::to_vec(&part)?;
+        text.push(b'\n');
+        Ok(text)
+    }
 }
 
 #[derive(Debug)]
@@ -223,6 +319,7 @@ pub(crate) struct Outputs<'a> {
     pub(crate) manifest: &'a str,
     pub(crate) classpath: &'a str,
     pub(crate) trace_file: Option<&'a str>,
+    pub(crate) runtime_layout_part: Option<&'a str>,
 }
 
 impl PluginComponentSpec {
@@ -244,6 +341,9 @@ impl PluginComponentSpec {
         validate_plugin_directory(&spec.plugin_directory)?;
         if spec.files.is_some() || spec.layout.is_some() {
             bail!("a prepared plugin component names no copied files and no layout");
+        }
+        if outputs.runtime_layout_part.is_some() {
+            bail!("--runtime-layout-part applies only to a packed plugin component");
         }
         let Some(descriptor) = spec.descriptor else {
             bail!("a prepared plugin component names its classpath descriptor");
@@ -311,6 +411,16 @@ impl PluginComponentSpec {
             None => None,
         };
         let jars = packed_jars(jar_files, layout.as_ref())?;
+        let states_members = jars.iter().any(|jar| !jar.members.is_empty());
+        if states_members != outputs.runtime_layout_part.is_some() {
+            bail!("the jars of the spec state their members exactly when the run writes --runtime-layout-part");
+        }
+        let main_jar_merge = layout.as_ref().map(|layout| {
+            (
+                layout.descriptor_module.clone(),
+                layout.main_jar_modules().map(str::to_owned).collect(),
+            )
+        });
         let spec = PackedSpec {
             plugin_directory: spec.plugin_directory,
             descriptor: spec.descriptor.unwrap_or_default(),
@@ -318,6 +428,7 @@ impl PluginComponentSpec {
             jars,
             files: spec.files.unwrap_or_default(),
             executables: Executables::compile(spec.executables.unwrap_or_default())?,
+            main_jar_merge,
         };
         if spec.jars.is_empty() {
             bail!("a packed plugin component requires at least one jar");
@@ -375,6 +486,16 @@ fn packed_jars(files: Vec<PackedJarFile>, layout: Option<&Layout>) -> anyhow::Re
     let mut jars = Vec::with_capacity(files.len());
     let mut module_jars = 0;
     for file in files {
+        let members = file.members.unwrap_or_default();
+        for member in &members {
+            if member.module.is_empty() == member.library.is_empty() {
+                bail!("a member of the jar {} must name one module or one library", file.source);
+            }
+            if !member.module.is_empty() && !member.jars.is_empty() {
+                bail!("the module {} of the jar {} states library jars", member.module, file.source);
+            }
+        }
+        let module_jar = file.module.is_some();
         let destination = match (file.destination, file.module) {
             (Some(destination), None) => destination,
             (None, Some(module)) => {
@@ -399,6 +520,8 @@ fn packed_jars(files: Vec<PackedJarFile>, layout: Option<&Layout>) -> anyhow::Re
             destination,
             source: file.source,
             metadata: file.metadata,
+            members,
+            module_jar,
         });
     }
     if layout.is_some() && module_jars == 0 {
@@ -450,6 +573,7 @@ fn validate_plugin_directory(plugin_directory: &str) -> anyhow::Result<()> {
 fn validate_artifact_paths(outputs: &Outputs<'_>, metadata: &[&str], payload: &[&str]) -> anyhow::Result<()> {
     let mut output_paths = vec![outputs.manifest, outputs.classpath];
     output_paths.extend(outputs.trace_file);
+    output_paths.extend(outputs.runtime_layout_part);
     for path in metadata.iter().chain(payload).chain(&output_paths) {
         validate_declared_artifact_path(path)?;
     }
