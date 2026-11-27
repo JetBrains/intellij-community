@@ -7,22 +7,28 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ProjectManager
 import com.intellij.openapi.project.ProjectManagerListener
 import com.intellij.platform.ide.progress.runWithModalProgressBlocking
+import com.intellij.platform.project.projectId
 import com.intellij.terminal.frontend.session.persistentSessions.TerminalPersistentProcessConnector
 import com.intellij.terminal.frontend.session.persistentSessions.TerminalPersistentSessionsPolicy
 import com.intellij.terminal.frontend.session.persistentSessions.startPersistentTerminalSession
+import com.intellij.terminal.frontend.session.persistentSessions.terminatePersistentSession
 import com.intellij.util.AwaitCancellationAndInvoke
 import com.intellij.util.awaitCancellationAndInvoke
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.job
+import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.plugins.terminal.ShellStartupOptions
 import org.jetbrains.plugins.terminal.TerminalBundle
 import org.jetbrains.plugins.terminal.TerminalEelProcessConnector
 import org.jetbrains.plugins.terminal.TerminalProcessConnector
 import org.jetbrains.plugins.terminal.block.reworked.session.rpc.TerminalSessionId
+import org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentSessionId
 import org.jetbrains.plugins.terminal.session.impl.TerminalSession
 import org.jetbrains.plugins.terminal.util.CONNECTOR_CLOSING_TIMEOUT
 import org.jetbrains.plugins.terminal.util.closeAndWaitFor
@@ -80,7 +86,7 @@ class TerminalSessionsManager(private val project: Project) {
     val started = when {
       options.persistentSessionId == null -> startStandardTerminalSession(project = project, options = options, scope = scope)
       TerminalPersistentSessionsPolicy.getInstance().shouldUsePersistentSessions(options.emulatorType) -> {
-        startPersistentTerminalSession(project = project, options = options, scope = scope)
+        startPersistentSession(options, scope)
       }
       else -> {
         LOG.error("The start options have the id of a persistent session, but TerminalPersistentSessionsPolicy does not allow it " +
@@ -98,6 +104,26 @@ class TerminalSessionsManager(private val project: Project) {
       sessionId,
       started.processConnector,
     )
+  }
+
+  /**
+   * Ends the persistent session [id] of a tab that closes before it has a connector. Does nothing at the project close.
+   * Then the session stays, as the session of an open tab does, so that the tab attaches to it after a hard reconnect.
+   */
+  internal fun terminatePersistentSessionOfClosedTab(id: TerminalPersistentSessionId) {
+    if (!isProjectClosing) terminatePersistentSession(project.projectId(), id)
+  }
+
+  private suspend fun startPersistentSession(options: ShellStartupOptions, scope: CoroutineScope): StandardTerminalSessionStartResult {
+    try {
+      return startPersistentTerminalSession(project = project, options = options, scope = scope)
+    }
+    catch (e: CancellationException) {
+      // The tab closed during the start, so no connector of the tab ends the session.
+      // NonCancellable: the first call of `terminalApplicationScope` creates its service, and that fails in a cancelled context.
+      withContext(NonCancellable) { terminatePersistentSessionOfClosedTab(checkNotNull(options.persistentSessionId)) }
+      throw e
+    }
   }
 
   fun getSession(id: TerminalSessionId): TerminalSession? {
