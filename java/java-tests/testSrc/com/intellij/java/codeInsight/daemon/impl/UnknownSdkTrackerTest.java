@@ -319,7 +319,7 @@ public class UnknownSdkTrackerTest {
 
     List<String> infos = new ArrayList<>();
     EditorNotificationPanel sdkNotification =
-      EdtTestUtil.runInEdtAndGet(() -> SdkSetupNotificationTestBase.runOnText(myFixture, "Sample.java", "class Sample { java.lang.String foo; }"));
+      EdtTestUtil.runInEdtAndGet(() -> SdkSetupNotificationTestUtil.runOnText(myFixture, "Sample.java", "class Sample { java.lang.String foo; }"));
     if (sdkNotification != null) {
       infos.add("SdkSetupNotification:" + sdkNotification.getText());
     }
