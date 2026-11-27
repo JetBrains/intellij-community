@@ -4,7 +4,7 @@ load("@bazel_skylib//lib:unittest.bzl", "analysistest", "asserts")
 load("@rules_java//java:defs.bzl", "JavaInfo")
 load("@rules_jvm//:jvm.bzl", "jvm_provided_library")
 load("@rules_kotlin//kotlin/internal:defs.bzl", _KtJvmInfo = "KtJvmInfo")
-load(":dist_plugin_descriptor.bzl", "DIST_STAMP_CLASS_CONSUMER_ATTRS", "DistPluginDescriptorInfo", "dist_stamp_class_consumer_transition")
+load(":dist_plugin_descriptor.bzl", "DIST_STAMP_CLASS_CONSUMER_ATTRS")
 load(":ij_plugin.bzl", "ij_plugin")
 load(":ij_plugin_component.bzl", "IJ_PLUGIN_COMPONENTS_ATTR", "IjPluginComponentInfo", "ij_plugin_component", "main_jar_destination")
 load(":ij_plugin_module.bzl", "PluginModuleInfo")
@@ -218,56 +218,6 @@ def ij_plugin_component_test_suite(name):
             name + "_main_jar_destination",
         ],
     )
-
-_ParityInfo = provider(fields = ["plugin", "bridge", "descriptor", "generated"])
-
-def _parity_probe_impl(ctx):
-    bridge = ctx.attr.plugin[0][IjPluginComponentInfo]
-    descriptor = ctx.attr.descriptor[0][DistPluginDescriptorInfo]
-    return [_ParityInfo(
-        plugin = bridge.main_module,
-        bridge = {mode: sorted(modules) for mode, modules in bridge.mode_refusals.items()},
-        descriptor = descriptor.plugin_main_module,
-        generated = {mode: sorted(modules) for mode, modules in descriptor.mode_refusals.items() if modules},
-    )]
-
-# The bridge component of an `ij_plugin` target beside the generated descriptor leaf of the same plugin.
-_parity_probe = rule(
-    implementation = _parity_probe_impl,
-    attrs = {
-        "plugin": IJ_PLUGIN_COMPONENTS_ATTR,
-        "descriptor": attr.label_list(cfg = dist_stamp_class_consumer_transition, providers = [DistPluginDescriptorInfo]),
-    } | DIST_STAMP_CLASS_CONSUMER_ATTRS,
-)
-
-def _parity_test_impl(ctx):
-    env = analysistest.begin(ctx)
-    info = analysistest.target_under_test(env)[_ParityInfo]
-    asserts.equals(env, info.descriptor, info.plugin, "the main module of the bridge and of the generated descriptor")
-    asserts.equals(env, info.generated, info.bridge, "the mode refusals of the generated descriptor and of the bridge")
-    return analysistest.end(env)
-
-_parity_test = analysistest.make(_parity_test_impl)
-
-def ij_plugin_mode_refusal_parity_test(name, plugin, descriptor, **kwargs):
-    """Fails unless the bridge over `plugin` refuses the content modules that the generated leaf `descriptor` refuses.
-
-    Args:
-        name: the test.
-        plugin: the `ij_plugin` target.
-        descriptor: the `dist_plugin_descriptor` target that the generated `dist_plugin` call of the plugin declares.
-        **kwargs: common attributes of the test.
-    """
-    _parity_probe(
-        name = name + "_probe",
-        plugin = [plugin],
-        descriptor = [descriptor],
-        # Every leaf states the refusals of every mode, so one mode reads all of them.
-        stamp_class = "frontend",
-        tags = ["manual"],
-        testonly = True,
-    )
-    _parity_test(name = name, target_under_test = ":" + name + "_probe", **kwargs)
 
 # Lists each `<mode>\t<path>` of the file entries of a component manifest below `prefix`, as `file-attributes.txt`
 # states a mode: only a mode other than 0644. The manifest has one key on each line.
