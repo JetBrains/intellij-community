@@ -5,6 +5,7 @@ import com.intellij.build.BuildProgressListener
 import com.intellij.build.BuildViewSettingsProvider
 import com.intellij.build.DefaultBuildDescriptor
 import com.intellij.build.events.BuildEvent
+import com.intellij.build.events.MessageEvent
 import com.intellij.build.events.impl.SuccessResultImpl
 import com.intellij.build.output.BuildOutputInstantReader
 import com.intellij.build.output.BuildOutputParser
@@ -16,11 +17,16 @@ import com.intellij.openapi.externalSystem.model.task.ExternalSystemTaskId
 import com.intellij.openapi.externalSystem.model.task.ExternalSystemTaskType
 import com.intellij.platform.externalSystem.testFramework.ExternalSystemTestUtil.TEST_EXTERNAL_SYSTEM_ID
 import com.intellij.testFramework.ExtensionTestUtil
+import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.disposableFixture
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.testFixture
 import com.intellij.util.concurrency.Semaphore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -118,6 +124,58 @@ class ExternalSystemEventDispatcherTest(useSingleConsole: Boolean) {
       .isEmpty()
   }
 
+  @Test
+  fun `test the events of the build tool and of the output parsers are dispatched one at a time`(): Unit = timeoutRunBlocking {
+
+    val numEventsPerReporter = 100
+    val outputTypes = listOf(ProcessOutputType.STDOUT, ProcessOutputType.STDERR)
+    val numReporters = 1 + outputTypes.size
+    val numOutputEvents = if (settings.isSingleBuildConsoleView) (outputTypes.size * numEventsPerReporter) else 0
+    val numEvents = numReporters * numEventsPerReporter + numOutputEvents
+
+    val listenerEvents = ArrayList<BuildEvent>()
+    val eventCounter = UnsafeCounter()
+    val listener = BuildProgressListener { _, event ->
+      eventCounter.slowIncrement()
+      listenerEvents.add(event)
+    }
+
+    val parser = BuildOutputParser { line, _, messageConsumer ->
+      messageConsumer.accept(MessageEvent.builder(line, MessageEvent.Kind.INFO).build())
+      true
+    }
+    val parsers = TestOutputParserProvider(listOf(parser))
+    ExtensionTestUtil.maskExtensions(ExternalSystemOutputParserProvider.EP_NAME, listOf(parsers), disposable)
+
+    val taskId = ExternalSystemTaskId.create(TEST_EXTERNAL_SYSTEM_ID, ExternalSystemTaskType.EXECUTE_TASK, project)
+    ExternalSystemEventDispatcher(taskId, listener, settings).use { dispatcher ->
+      withContext(Dispatchers.IO.limitedParallelism(numReporters)) {
+        val start = Job()
+        launch {
+          start.join()
+          repeat(numEventsPerReporter) { index ->
+            dispatcher.notifyBuildEvent(taskId, MessageEvent.builder("event $index", MessageEvent.Kind.INFO).build())
+          }
+        }
+        for (outputType in outputTypes) {
+          launch {
+            start.join()
+            repeat(numEventsPerReporter) { index ->
+              dispatcher.notifyTextAvailable("line $outputType-$index\n", outputType)
+            }
+          }
+        }
+        start.complete()
+      }
+    }
+
+    assertThat(eventCounter.getValue())
+      .describedAs("The dispatching of two events overlapped")
+      .isEqualTo(numEvents)
+    assertThat(listenerEvents)
+      .hasSize(numEvents)
+  }
+
   private class RecordingBuildProgressListener : BuildProgressListener {
 
     val messages = CopyOnWriteArrayList<String>()
@@ -140,5 +198,18 @@ class ExternalSystemEventDispatcherTest(useSingleConsole: Boolean) {
   private class TestOutputParserProvider(val parsers: List<BuildOutputParser>) : ExternalSystemOutputParserProvider {
     override fun getExternalSystemId(): ProjectSystemId = TEST_EXTERNAL_SYSTEM_ID
     override fun getBuildOutputParsers(taskId: ExternalSystemTaskId): List<BuildOutputParser> = parsers
+  }
+
+  private class UnsafeCounter {
+
+    private var value: Int = 0
+
+    fun getValue(): Int = value
+
+    fun slowIncrement() {
+      val current = value
+      Thread.yield()
+      value = current + 1
+    }
   }
 }

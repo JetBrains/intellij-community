@@ -28,7 +28,6 @@ import org.jetbrains.plugins.gradle.util.GradleConstants
 import java.lang.reflect.InvocationHandler
 import java.lang.reflect.Method
 import java.lang.reflect.Proxy
-import java.util.concurrent.ConcurrentHashMap
 import kotlin.enums.enumEntries
 
 @Internal
@@ -56,9 +55,9 @@ class GradleOutputDispatcherFactory : ExternalSystemOutputDispatcherFactory {
     consoleSettings: BuildViewSettingsProvider,
   ) : AbstractExternalSystemOutputMessageDispatcher(buildId, multicaster, parsers, consoleSettings) {
 
-    private val tasksEventIds: MutableMap<TaskNameId, StartId> = ConcurrentHashMap()
-    private val deferredTaskEvents: MutableMap<TaskNameId, MutableList<BuildEvent>> = ConcurrentHashMap()
-    private val lineProcessors: MutableMap<ProcessOutputType, GradleOutputLineProcessor> = ConcurrentHashMap()
+    private val tasksEventIds = HashMap<TaskNameId, StartId>()
+    private val deferredTaskEvents = HashMap<TaskNameId, MutableList<BuildEvent>>()
+    private val lineProcessors = HashMap<ProcessOutputType, GradleOutputLineProcessor>()
 
     private var currentTaskId: StartId = buildId
 
@@ -66,7 +65,7 @@ class GradleOutputDispatcherFactory : ExternalSystemOutputDispatcherFactory {
       private val outputType: ProcessOutputType,
     ) {
 
-      private val parserDispatchers: MutableMap<StartId, BuildOutputParserDispatcher> = ConcurrentHashMap()
+      private val parserDispatchers = HashMap<StartId, BuildOutputParserDispatcher>()
 
       private val delegate = BuildOutputLineProcessor { line ->
         val cleanLine = removeLoggerPrefix(line)
@@ -127,7 +126,7 @@ class GradleOutputDispatcherFactory : ExternalSystemOutputDispatcherFactory {
       }
     }
 
-    override fun notifyBuildEvent(event: BuildEvent) {
+    override fun notifyBuildEventImpl(event: BuildEvent) {
       val buildEvent = when (val parentId = event.parentId) {
         buildId -> event
         is TaskNameId -> {
@@ -154,7 +153,7 @@ class GradleOutputDispatcherFactory : ExternalSystemOutputDispatcherFactory {
         else -> event
       }
 
-      super.notifyBuildEvent(buildEvent)
+      super.notifyBuildEventImpl(buildEvent)
 
       if (event.parentId == buildId && event is StartEvent) {
         val taskEventId = event.id
@@ -163,7 +162,7 @@ class GradleOutputDispatcherFactory : ExternalSystemOutputDispatcherFactory {
 
         val deferredEvents = deferredTaskEvents.remove(taskNameId) ?: emptyList()
         for (deferredEvent in deferredEvents) {
-          notifyBuildEvent(deferredEvent)
+          notifyBuildEventImpl(deferredEvent)
         }
       }
     }
@@ -177,7 +176,7 @@ class GradleOutputDispatcherFactory : ExternalSystemOutputDispatcherFactory {
       }
     }
 
-    override suspend fun notifyParserTextAvailable(text: BuildOutputText, outputType: ProcessOutputType) {
+    override suspend fun notifyTextAvailableImpl(text: BuildOutputText, outputType: ProcessOutputType) {
       lineProcessors.getOrPut(outputType) { GradleOutputLineProcessor(outputType) }
         .notifyTextAvailable(text)
     }

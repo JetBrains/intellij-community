@@ -10,7 +10,6 @@ import com.intellij.build.output.BuildOutputText
 import com.intellij.execution.process.ProcessOutputType
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.annotations.ApiStatus.Internal
-import java.util.concurrent.ConcurrentHashMap
 
 @Internal
 class ExternalSystemOutputMessageDispatcherImpl(
@@ -20,9 +19,9 @@ class ExternalSystemOutputMessageDispatcherImpl(
   consoleSettings: BuildViewSettingsProvider,
 ) : AbstractExternalSystemOutputMessageDispatcher(buildId, multicaster, parsers, consoleSettings) {
 
-  private val parserDispatchers: MutableMap<ProcessOutputType, BuildOutputParserDispatcher> = ConcurrentHashMap()
+  private val parserDispatchers = HashMap<ProcessOutputType, BuildOutputParserDispatcher>()
 
-  override suspend fun notifyParserTextAvailable(text: BuildOutputText, outputType: ProcessOutputType) {
+  override suspend fun notifyTextAvailableImpl(text: BuildOutputText, outputType: ProcessOutputType) {
     parserDispatchers.getOrPut(outputType) { createParserDispatcher(buildId) }
       .notifyTextAvailable(text)
   }

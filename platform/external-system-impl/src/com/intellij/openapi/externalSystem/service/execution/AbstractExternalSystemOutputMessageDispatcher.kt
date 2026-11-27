@@ -23,7 +23,9 @@ import com.intellij.util.containers.ContainerUtil
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.annotations.ApiStatus.Internal
 import org.jetbrains.annotations.ApiStatus.OverrideOnly
+import java.util.concurrent.locks.ReentrantLock
 import java.util.function.Consumer
+import kotlin.concurrent.withLock
 
 @Internal
 @OverrideOnly
@@ -39,6 +41,9 @@ abstract class AbstractExternalSystemOutputMessageDispatcher(
 
   private val onCompletionHandlers = ContainerUtil.createConcurrentList<Consumer<in Throwable?>>()
 
+  private val buildEventLock = ReentrantLock()
+  private val parserTextLock = ReentrantLock()
+
   private val parserMulticaster = object : BuildOutputMulticaster {
     override fun notifyBuildEvent(event: BuildEvent) {
       this@AbstractExternalSystemOutputMessageDispatcher.notifyBuildEvent(event)
@@ -50,9 +55,9 @@ abstract class AbstractExternalSystemOutputMessageDispatcher(
   protected fun createParserDispatcher(parentEventId: StartId): BuildOutputParserDispatcher =
     BuildOutputParserDispatcherImpl(parentEventId, lineParsers, parserMulticaster)
 
-  abstract suspend fun notifyParserTextAvailable(text: BuildOutputText, outputType: ProcessOutputType)
+  abstract suspend fun notifyTextAvailableImpl(text: BuildOutputText, outputType: ProcessOutputType)
 
-  override fun notifyTextAvailable(text: @NlsSafe String, outputType: ProcessOutputType) {
+  final override fun notifyTextAvailable(text: @NlsSafe String, outputType: ProcessOutputType) {
     if (consoleSettings.isSingleBuildConsoleView) {
       val outputId = OutputId()
 
@@ -61,21 +66,29 @@ abstract class AbstractExternalSystemOutputMessageDispatcher(
         .withOutputType(outputType)
         .build())
 
-      notifyParserTextAvailableImpl(BuildOutputText.createOutputText(outputId, text), outputType)
+      notifyTextAvailable(BuildOutputText.createOutputText(outputId, text), outputType)
     }
     else {
-      notifyParserTextAvailableImpl(BuildOutputText.createOutputText(text), outputType)
+      notifyTextAvailable(BuildOutputText.createOutputText(text), outputType)
     }
   }
 
-  private fun notifyParserTextAvailableImpl(text: BuildOutputText, outputType: ProcessOutputType) {
+  private fun notifyTextAvailable(text: BuildOutputText, outputType: ProcessOutputType) {
     if (outputType == ProcessOutputType.SYSTEM) return
-    @Suppress("RAW_RUN_BLOCKING") runBlocking {
-      notifyParserTextAvailable(text, outputType)
+    parserTextLock.withLock {
+      @Suppress("RAW_RUN_BLOCKING") runBlocking {
+        notifyTextAvailableImpl(text, outputType)
+      }
     }
   }
 
-  override fun notifyBuildEvent(event: BuildEvent) {
+  final override fun notifyBuildEvent(event: BuildEvent) {
+    buildEventLock.withLock {
+      notifyBuildEventImpl(event)
+    }
+  }
+
+  protected open fun notifyBuildEventImpl(event: BuildEvent) {
     when (event) {
       is FinishBuildEvent -> invokeOnCompletion {
         multicaster.notifyBuildEvent(event)
