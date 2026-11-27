@@ -182,6 +182,10 @@ class DistOwnershipTest {
           products = _PRODUCTS,
       )
 
+      # The `ij_plugin` target of each plugin whose component in every product is that target, keyed by main module.
+      # A consumer gives such a label to an attribute without the stamp class transition.
+      DIST_IJ_PLUGIN_LABELS = {}
+
       """.trimIndent()
     )
   }
