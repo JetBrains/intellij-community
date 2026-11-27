@@ -47,6 +47,7 @@ import com.intellij.psi.impl.PsiManagerEx;
 import com.intellij.psi.impl.ResolveScopeManager;
 import com.intellij.psi.impl.SharedPsiElementImplUtil;
 import com.intellij.psi.impl.file.PsiFileImplUtil;
+import com.intellij.psi.impl.file.impl.EagerViewProviderRevalidation;
 import com.intellij.psi.impl.file.impl.FileManagerEx;
 import com.intellij.psi.impl.file.impl.FileManagerImpl;
 import com.intellij.psi.impl.source.codeStyle.CodeEditUtil;
@@ -134,7 +135,9 @@ public abstract class PsiFileImpl extends ElementBase implements PsiFileEx, PsiF
   private volatile FileTrees myTrees;
   // We are attempting to avoid the logic with resurrection of PsiFiles in versioned environment.
   // For this reason, invalidation of psi files in versioned env is tracked without the involvement of `myPossiblyInvalidated`
-  // because `myPossiblyInvalidated` can change from `true` to `false`
+  // because `myPossiblyInvalidated` can change from `true` to `false`.
+  // With EagerViewProviderRevalidation, only the final invalidation sets this reference, and it never goes back.
+  // So isValid reads it with no lock and no IO, and a frozen PSI version sees the value of its own version.
   private final VersionedPsiReference<Object> versionedInvalidationTrace = new VersionedPsiReference<>();
   private volatile boolean myPossiblyInvalidated;
   protected final PsiManagerEx myManager;
@@ -215,6 +218,9 @@ public abstract class PsiFileImpl extends ElementBase implements PsiFileEx, PsiF
       // but there's temporary disposed project in tests, which doesn't actually dispose its components :(
       return false;
     }
+    if (EagerViewProviderRevalidation.isEnabled()) {
+      return isValidPure();
+    }
     if (InternalPsiVersioning.isInsideVersioningButNotLocks()) {
       // todo: rework after lazy validation happens in a dumb task: IJPL-250756
       return true;
@@ -242,6 +248,18 @@ public abstract class PsiFileImpl extends ElementBase implements PsiFileEx, PsiF
       return true;
     }
     return false;
+  }
+
+  private boolean isValidPure() {
+    if (versionedInvalidationTrace.get() != null) {
+      return false;
+    }
+    if (InternalPsiVersioning.isInsideVersioningButNotLocks()) {
+      // a frozen PSI version does not touch the VFS
+      return true;
+    } else {
+      return myViewProvider.getVirtualFile().isValid();
+    }
   }
 
   @Override

@@ -24,8 +24,11 @@ import com.intellij.psi.impl.PsiElementBase;
 import com.intellij.psi.impl.PsiFileEx;
 import com.intellij.psi.impl.PsiManagerEx;
 import com.intellij.psi.impl.PsiManagerImpl;
+import com.intellij.psi.impl.file.impl.EagerViewProviderRevalidation;
 import com.intellij.psi.impl.file.impl.FileManagerEx;
 import com.intellij.psi.impl.source.resolve.FileContextUtil;
+import com.intellij.psi.impl.source.tree.mvcc.InternalPsiVersioning;
+import com.intellij.psi.impl.source.tree.mvcc.VersionedPsiReference;
 import com.intellij.psi.search.PsiElementProcessor;
 import com.intellij.util.ArrayUtilRt;
 import com.intellij.util.IncorrectOperationException;
@@ -42,6 +45,8 @@ public class PsiBinaryFileImpl extends PsiElementBase implements PsiBinaryFile, 
   private byte[] myContents; // for myFile == null only
   private final AbstractFileViewProvider myViewProvider;
   private volatile boolean myPossiblyInvalidated;
+  // With EagerViewProviderRevalidation, only the final invalidation sets this reference, and it never goes back.
+  private final VersionedPsiReference<Object> versionedInvalidationTrace = new VersionedPsiReference<>();
 
   public PsiBinaryFileImpl(@NotNull PsiManagerEx manager, @NotNull FileViewProvider viewProvider) {
     myViewProvider = (AbstractFileViewProvider)viewProvider;
@@ -244,6 +249,11 @@ public class PsiBinaryFileImpl extends PsiElementBase implements PsiBinaryFile, 
   @Override
   public boolean isValid() {
     if (isCopy()) return true; // "dummy" file
+    if (EagerViewProviderRevalidation.isEnabled()) {
+      if (myManager.getProject().isDisposed() || versionedInvalidationTrace.get() != null) return false;
+      // a frozen PSI version does not touch the VFS
+      return InternalPsiVersioning.isInsideVersioningButNotLocks() || getVirtualFile().isValid();
+    }
     if (!getVirtualFile().isValid() || myManager.getProject().isDisposed()) return false;
 
 
@@ -325,6 +335,7 @@ public class PsiBinaryFileImpl extends PsiElementBase implements PsiBinaryFile, 
   @Override
   public void markInvalidated() {
     myPossiblyInvalidated = true;
-    DebugUtil.onInvalidated(this);
+    Object invalidation = DebugUtil.onInvalidated(this);
+    versionedInvalidationTrace.set(invalidation == null ? new Throwable("unknown reason") : invalidation);
   }
 }
