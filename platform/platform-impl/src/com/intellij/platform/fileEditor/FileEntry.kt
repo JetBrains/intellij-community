@@ -17,6 +17,8 @@ import com.intellij.openapi.fileEditor.impl.composite
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.vfs.FileIdAdapter
+import com.intellij.openapi.workspace.impl.memberKey
+import com.intellij.openapi.workspace.workspaceOrNull
 import com.intellij.platform.ide.IdeFingerprint
 import com.intellij.platform.ide.ideFingerprint
 import com.intellij.ui.tabs.TabInfo
@@ -32,6 +34,7 @@ import org.jetbrains.annotations.NonNls
 private const val PINNED: @NonNls String = "pinned"
 private const val CURRENT_IN_TAB = "current-in-tab"
 private const val EXCLUDED_FROM_TAB_LIMIT = "excluded-from-tab-limit"
+private const val MEMBER = "member"
 
 @Internal
 class FileEntry(
@@ -47,6 +50,8 @@ class FileEntry(
   @JvmField val isPreview: Boolean,
   @JvmField val providers: Map<String, Element?>,
   @JvmField val isExcludedFromTabLimit: Boolean,
+  /** The key of the project of the tab, `Workspace.memberKey`. `null`: the host project. */
+  @JvmField val memberKey: String? = null,
 )
 
 private const val TAB = "tab"
@@ -89,11 +94,13 @@ internal fun parseFileEntry(fileElement: Element, storedIdeFingerprint: IdeFinge
     ideFingerprint = storedIdeFingerprint,
     managingFsCreationTimestamp = historyElement.getAttributeValue(HistoryEntry.MANAGING_FS_ATTRIBUTE)?.toLongOrNull(),
     protocol = historyElement.getAttributeValue(HistoryEntry.PROTOCOL_ATTRIBUTE),
-    isExcludedFromTabLimit = fileElement.getAttributeBooleanValue(EXCLUDED_FROM_TAB_LIMIT)
+    isExcludedFromTabLimit = fileElement.getAttributeBooleanValue(EXCLUDED_FROM_TAB_LIMIT),
+    memberKey = fileElement.getAttributeValue(MEMBER),
   )
 }
 
-private fun writeFileEntry(
+/** Writes the `file` element of [tab]. A tab of a workspace member gets the key of its project in `member`. */
+internal fun writeFileEntry(
   project: Project,
   tab: TabInfo,
   isSelected: Boolean,
@@ -117,6 +124,9 @@ private fun writeFileEntry(
   if (isSelected) {
     fileElement.setAttribute(CURRENT_IN_TAB, "true")
   }
+  memberKeyOf(composite.project)?.let {
+    fileElement.setAttribute(MEMBER, it)
+  }
 
   if (!EditorAutoClosingHandler.isClosingAllowed(composite)) {
     fileElement.setAttribute(EXCLUDED_FROM_TAB_LIMIT, "true")
@@ -134,6 +144,11 @@ private fun writeFileEntry(
   return fileElement
 }
 
+/** The [memberKey] of [project]. `null` also where the project has no workspace, as in codeServer. */
+private fun memberKeyOf(project: Project): String? {
+  return project.workspaceOrNull?.memberKey(project)
+}
+
 private fun writeWindowEntries(window: EditorWindow, delayedStates: Map<EditorComposite, FileEntry>): List<Element> {
   val selectedComposite = window.selectedComposite
 
@@ -142,8 +157,13 @@ private fun writeWindowEntries(window: EditorWindow, delayedStates: Map<EditorCo
     .map { tab -> writeFileEntry(tab.composite.project, tab, tab.composite === selectedComposite, delayedStates) }
 }
 
+/** Writes the tabs of [window] into [result]. Each pending tab of the window goes back to its saved index. */
 internal fun writeWindow(result: Element, window: EditorWindow, delayedStates: Map<EditorComposite, FileEntry>) {
-  val fileElements = writeWindowEntries(window, delayedStates)
+  val fileElements = writeWindowEntries(window, delayedStates).toMutableList()
+  for (pendingTab in window.pendingTabs.sortedBy { it.index }) {
+    // the window keeps the element for the next save, so the result gets a copy
+    fileElements.add(pendingTab.index.coerceIn(0, fileElements.size), pendingTab.element.clone())
+  }
   for (element in fileElements) {
     result.addContent(element)
   }

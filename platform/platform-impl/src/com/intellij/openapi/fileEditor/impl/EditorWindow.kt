@@ -34,6 +34,7 @@ import com.intellij.openapi.fileEditor.workspace.EditorTabPreview
 import com.intellij.openapi.fileEditor.workspace.EditorWindowTabPlace
 import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
 import com.intellij.openapi.fileEditor.workspace.impl.EditorTabKeyImpl
+import com.intellij.openapi.fileEditor.workspace.impl.PendingTabEntry
 import com.intellij.openapi.fileEditor.workspace.impl.fileEditorManager
 import com.intellij.openapi.fileEditor.workspace.impl.refreshTabPresentation
 import com.intellij.openapi.options.advanced.AdvancedSettings
@@ -138,6 +139,9 @@ class EditorWindow internal constructor(
     get() = !coroutineScope.isActive
 
   private val removedTabs = ArrayDeque<RemovedTabInfo>()
+
+  /** The pending tabs of this window. The save writes them at their index. Use it only on the EDT. */
+  internal val pendingTabs: MutableList<PendingTabEntry> = ArrayList()
 
   val isShowing: Boolean
     get() = component.isShowing
