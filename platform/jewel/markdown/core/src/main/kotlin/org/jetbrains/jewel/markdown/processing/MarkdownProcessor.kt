@@ -455,7 +455,7 @@ public class MarkdownProcessor(
 
     /** Creates a copy of this [MarkdownProcessor] with the same properties, plus the provided [extension]. */
     public fun withExtension(extension: MarkdownProcessorExtension): MarkdownProcessor =
-        MarkdownProcessor(extensions + extension, markdownMode, commonMarkParser)
+        MarkdownProcessor(extensions + extension, markdownMode, commonMarkParser, parseEmbeddedHtml)
 
     /** Store parsed blocks and previous text to find changed characters */
     private data class State(val text: String, val blocks: List<Block>)

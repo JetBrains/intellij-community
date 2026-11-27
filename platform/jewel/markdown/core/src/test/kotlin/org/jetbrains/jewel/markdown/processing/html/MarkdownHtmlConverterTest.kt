@@ -5,6 +5,7 @@ import org.jetbrains.jewel.markdown.DimensionSize
 import org.jetbrains.jewel.markdown.InlineMarkdown
 import org.jetbrains.jewel.markdown.MarkdownBlock
 import org.jetbrains.jewel.markdown.assertEquals
+import org.jetbrains.jewel.markdown.extensions.MarkdownProcessorExtension
 import org.jetbrains.jewel.markdown.processing.MarkdownProcessor
 import org.junit.Test
 
@@ -705,5 +706,21 @@ public class MarkdownHtmlConverterTest {
                     ),
             )
         )
+    }
+
+    @Test
+    public fun `withExtension keeps the parsing of embedded HTML`() {
+        val extended = processor.withExtension(object : MarkdownProcessorExtension {})
+
+        val parsed = extended.processMarkdownDocument("<p>Hello, world!</p>")
+        parsed.assertEquals(MarkdownBlock.Paragraph(listOf(InlineMarkdown.Text("Hello, world!"))))
+    }
+
+    @Test
+    public fun `plus keeps the parsing of embedded HTML`() {
+        val extended = processor + object : MarkdownProcessorExtension {}
+
+        val parsed = extended.processMarkdownDocument("<p>Hello, world!</p>")
+        parsed.assertEquals(MarkdownBlock.Paragraph(listOf(InlineMarkdown.Text("Hello, world!"))))
     }
 }

@@ -6,19 +6,19 @@ import org.junit.Test
 
 class DetektRunnerTest {
     @Test
-    fun `parseOptInAnnotations extracts opt_in list values, deduped and sorted`() {
+    fun `parseOptInAnnotations extracts x_optin list values, deduped and sorted`() {
         val xml =
             """
             <?xml version="1.0" encoding="UTF-8" standalone="no"?>
             <query>
               <rule class="kt_kotlinc_options" name="//platform/jewel/foundation:custom_foundation">
-                <list name="opt_in">
+                <list name="x_optin">
                   <string value="org.jetbrains.jewel.foundation.ExperimentalJewelApi"/>
                   <string value="org.jetbrains.jewel.foundation.InternalJewelApi"/>
                 </list>
               </rule>
               <rule class="kt_kotlinc_options" name="//platform/jewel/ui:custom_ui">
-                <list name="opt_in">
+                <list name="x_optin">
                   <string value="org.jetbrains.jewel.foundation.InternalJewelApi"/>
                   <string value="androidx.compose.ui.ExperimentalComposeUiApi"/>
                 </list>
@@ -43,7 +43,7 @@ class DetektRunnerTest {
     }
 
     @Test
-    fun `parseOptInAnnotations returns an empty list when no opt_in list is present`() {
+    fun `parseOptInAnnotations returns an empty list when no x_optin list is present`() {
         val xml =
             """
             <?xml version="1.0" encoding="UTF-8" standalone="no"?>
