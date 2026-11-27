@@ -5,14 +5,25 @@ import com.intellij.build.events.OutputId
 import org.jetbrains.annotations.ApiStatus.Internal
 import java.util.concurrent.atomic.AtomicReference
 
+/**
+ * Splits the build process output into lines.
+ *
+ * The process writes its output in chunks that do not follow the line boundaries,
+ * but the output parsers and the markup of the output work with whole lines.
+ * The processor collects the chunks and passes each complete line to the [multicaster].
+ *
+ * A carriage return overwrites the collected part of the line, as a terminal does for the progress output.
+ * A line keeps the output ids of all the chunks that make it up, see [BuildOutputText.ids].
+ * [close] passes the last unterminated line.
+ */
 @Internal
 class BuildOutputLineProcessor(
   private val multicaster: LineMulticaster,
-) {
+) : BuildOutputTextDispatcher {
 
   private val buffer = AtomicReference(BuildOutputBuffer())
 
-  suspend fun notifyTextAvailable(text: BuildOutputText) {
+  override suspend fun notifyTextAvailable(text: BuildOutputText) {
     val lines = text.text.split('\n')
     for (line in lines.dropLast(1)) {
       notifyLineOrPrefixAvailable(text.ids, line, isLine = true)
@@ -43,7 +54,7 @@ class BuildOutputLineProcessor(
     }
   }
 
-  suspend fun close() {
+  override suspend fun close() {
     val buffer = buffer.getAndSet(null) ?: throw ClosedException()
     buffer.flush(skipEmptyLine = true)
   }

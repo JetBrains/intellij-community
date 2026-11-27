@@ -8,7 +8,7 @@ import java.util.LinkedList
 class BuildOutputReplayableLineReaderImpl(
   linesBufferSize: Int = 64,
   private val pushBackBufferSize: Int = 50,
-) : BuildOutputReplayableLineReader {
+) : BuildOutputReplayableLineReader, BuildOutputTextDispatcher {
 
   private val reader = BuildOutputLineReaderImpl(linesBufferSize)
 
@@ -18,7 +18,7 @@ class BuildOutputReplayableLineReaderImpl(
   // >= 0 means "we are replaying from the buffer at this index"; -1 means "read from reader".
   private var readLinesBufferPosition = -1
 
-  suspend fun notifyTextAvailable(text: BuildOutputText) {
+  override suspend fun notifyTextAvailable(text: BuildOutputText) {
     reader.notifyTextAvailable(text)
   }
 
@@ -43,7 +43,7 @@ class BuildOutputReplayableLineReaderImpl(
     }
   }
 
-  suspend fun close() {
+  override suspend fun close() {
     reader.close()
   }
 }

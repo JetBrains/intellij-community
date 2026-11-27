@@ -7,7 +7,7 @@ import org.jetbrains.annotations.ApiStatus.Internal
 @Internal
 class BuildOutputLineReaderImpl(
   linesBufferSize: Int = 64,
-) : BuildOutputLineReader {
+) : BuildOutputLineReader, BuildOutputTextDispatcher {
 
   private val channel = Channel<BuildOutputText>(linesBufferSize)
 
@@ -15,7 +15,7 @@ class BuildOutputLineReaderImpl(
     channel.send(BuildOutputText.createOutputText(it.ids, it.text.removeSuffix("\n")))
   }
 
-  suspend fun notifyTextAvailable(text: BuildOutputText) {
+  override suspend fun notifyTextAvailable(text: BuildOutputText) {
     lineProcessor.notifyTextAvailable(text)
   }
 
@@ -23,7 +23,7 @@ class BuildOutputLineReaderImpl(
     return channel.receiveCatching().getOrNull()
   }
 
-  suspend fun close() {
+  override suspend fun close() {
     lineProcessor.close()
     channel.close()
   }

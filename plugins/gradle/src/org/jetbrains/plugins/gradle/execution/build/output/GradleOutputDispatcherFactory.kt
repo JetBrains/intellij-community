@@ -13,6 +13,7 @@ import com.intellij.build.output.BuildOutputLineProcessor
 import com.intellij.build.output.BuildOutputParser
 import com.intellij.build.output.BuildOutputParserDispatcher
 import com.intellij.build.output.BuildOutputText
+import com.intellij.build.output.BuildOutputTextDispatcher
 import com.intellij.execution.process.ProcessOutputType
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.externalSystem.model.ProjectSystemId
@@ -63,7 +64,7 @@ class GradleOutputDispatcherFactory : ExternalSystemOutputDispatcherFactory {
 
     private inner class GradleOutputLineProcessor(
       private val outputType: ProcessOutputType,
-    ) {
+    ) : BuildOutputTextDispatcher {
 
       private val parserDispatchers = HashMap<StartId, BuildOutputParserDispatcher>()
 
@@ -113,11 +114,11 @@ class GradleOutputDispatcherFactory : ExternalSystemOutputDispatcherFactory {
           .notifyTextAvailable(cleanLine)
       }
 
-      suspend fun notifyTextAvailable(text: BuildOutputText) {
+      override suspend fun notifyTextAvailable(text: BuildOutputText) {
         delegate.notifyTextAvailable(text)
       }
 
-      suspend fun close() {
+      override suspend fun close() {
         delegate.close()
 
         for (parserDispatcher in parserDispatchers.values) {

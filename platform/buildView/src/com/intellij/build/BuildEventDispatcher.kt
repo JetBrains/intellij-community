@@ -24,13 +24,21 @@ interface BuildEventDispatcher : AutoCloseable {
 
   /**
    * Dispatches an event of the build process.
+   *
+   * The events of one build must not be reported concurrently: an event of a build happens before the next event of the same build.
+   * The events of different builds may be reported concurrently.
+   *
+   * @param buildId the build event stream ID that produced [event].
    */
   fun notifyBuildEvent(buildId: BuildId, event: BuildEvent)
 
   /**
    * Dispatches a chunk of the build process output.
    *
-   * @param outputType the output stream that produced the `text`.
+   * The chunks of one output type must not be reported concurrently: a chunk happens before the next chunk of the same output type.
+   * The chunks of different output types may be reported concurrently.
+   *
+   * @param outputType the output stream ID that produced [text].
    */
   fun notifyTextAvailable(text: String, outputType: ProcessOutputType)
 
@@ -41,6 +49,8 @@ interface BuildEventDispatcher : AutoCloseable {
 
   /**
    * Executes completion handlers and finalizes the build process orchestration.
+   *
+   * All the `notify*` calls must complete before the call of this function.
    */
   override fun close()
 
