@@ -22,7 +22,6 @@ import com.intellij.openapi.editor.impl.EditorImpl
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.isFocusAncestor
 import com.intellij.openapi.util.Disposer
-import com.intellij.openapi.util.registry.Registry
 import com.intellij.openapi.wm.IdeFocusManager
 import com.intellij.platform.eel.EelDescriptor
 import com.intellij.platform.ide.productMode.IdeProductMode
@@ -51,7 +50,6 @@ import com.intellij.terminal.frontend.view.hyperlinks.installOsc8HyperlinksProce
 import com.intellij.terminal.frontend.view.impl.dnd.TerminalViewDropHandler
 import com.intellij.terminal.frontend.view.inlineCompletion.TerminalInlineCompletionController
 import com.intellij.terminal.frontend.view.typeahead.TerminalTypeAhead
-import com.intellij.terminal.frontend.view.typeahead.TerminalTypeAheadOutputModelControllerV1
 import com.intellij.terminal.frontend.view.typeahead.TerminalTypeAheadOutputModelControllerV2
 import com.intellij.terminal.refreshVfsOnFocusChange
 import com.intellij.ui.components.JBLayeredPane
@@ -569,11 +567,8 @@ class TerminalViewImpl(
     return if (IdeProductMode.isMonolith) {
       TerminalOutputModelControllerImpl(project, outputModel)
     }
-    else if (Registry.`is`("terminal.type.ahead.v2", false)) {
-      TerminalTypeAheadOutputModelControllerV2(project, outputModel, shellIntegrationDeferred, coroutineScope)
-    }
     else {
-      TerminalTypeAheadOutputModelControllerV1(project, outputModel, shellIntegrationDeferred, coroutineScope)
+      TerminalTypeAheadOutputModelControllerV2(project, outputModel, shellIntegrationDeferred, coroutineScope)
     }
   }
 
