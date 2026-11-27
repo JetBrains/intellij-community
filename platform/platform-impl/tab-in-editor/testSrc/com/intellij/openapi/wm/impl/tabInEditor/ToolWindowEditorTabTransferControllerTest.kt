@@ -84,8 +84,14 @@ class ToolWindowEditorTabTransferControllerTest {
 
   private fun createRegisteredToolWindow(): ToolWindowImpl = registerLocalToolWindow(project, toolWindowId, disposable)
 
-  private fun createDetachedTabFile(content: Content = createTabContent()): ToolWindowEditorTabFile =
-    createTabFile(project = project, toolWindowId = toolWindowId, content = content)
+  /**
+   * Creates a tab file with [content] attached, but not open in an editor. No content manager and no editor own
+   * [content], so the case disposes it with [disposable].
+   */
+  private fun createDetachedTabFile(content: Content = createTabContent()): ToolWindowEditorTabFile {
+    Disposer.register(disposable, content)
+    return createTabFile(project = project, toolWindowId = toolWindowId, content = content)
+  }
 
   /**
    * Two editor windows that both show [plainFile], as a user gets them from the "Split Right" action.
