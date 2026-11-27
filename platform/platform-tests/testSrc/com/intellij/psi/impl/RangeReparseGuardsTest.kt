@@ -57,6 +57,31 @@ class RangeReparseGuardsTest {
     assertTrue(logged.message!!.contains(container.elementType.toString()), logged.message)
   }
 
+  @Test
+  fun testSafePointsThatTheParserDeclaresPassTheCheck() = runInEdtAndWait {
+    val type = FakeContainerType(isSafePoint = { true }, declares = { true })
+    val (_, container) = tree(type, "a b c }")
+    assertNull(RangeReparseVerifier.checkSafePoints(container))
+  }
+
+  @Test
+  fun testSafePointWithoutADeclarationOfTheParserFailsTheCheck() = runInEdtAndWait {
+    // The parser declares no safe point at `c`, but the type says yes for it.
+    val type = FakeContainerType(isSafePoint = { true }, declares = { it != "c" })
+    val (_, container) = tree(type, "a b c }")
+    val problem = RangeReparseVerifier.checkSafePoints(container)!!
+    assertTrue(problem.contains("declares no safe point"), problem)
+    assertTrue(problem.contains("at 4"), problem)
+  }
+
+  @Test
+  fun testRangeParseThatDiffersFromTheFullParseFailsTheCheck() = runInEdtAndWait {
+    val type = FakeContainerType(isSafePoint = { true }, declares = { true }, tokenTypeOf = { if (it == "b") OTHER_TOKEN else TOKEN })
+    val (_, container) = tree(type, "a b c }")
+    val problem = RangeReparseVerifier.checkSafePoints(container)!!
+    assertTrue(problem.contains("differs from the full parse"), problem)
+  }
+
   /** A dummy holder with one node of [type] whose children are the space-separated tokens of [text] and the spaces. */
   private fun tree(type: FakeContainerType, text: String): Pair<DummyHolder, ASTNode> {
     val holder = DummyHolderFactory.createHolder(PsiManager.getInstance(project), null)

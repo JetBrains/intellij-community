@@ -290,7 +290,7 @@ private fun startsWithTrivia(item: ASTNode): Boolean {
  * But the range of the old children ends at the start of the child.
  * So at a child that starts with a comment, the fragment and the child after the range both hold that comment.
  */
-private fun isCut(type: IReparseableChildrenElementType, container: ASTNode, child: ASTNode): Boolean =
+internal fun isCut(type: IReparseableChildrenElementType, container: ASTNode, child: ASTNode): Boolean =
   isOldSafePoint(type, container, child) && !startsWithTrivia(child)
 
 /**
@@ -298,7 +298,7 @@ private fun isCut(type: IReparseableChildrenElementType, container: ASTNode, chi
  * An old safe point is a child with a text, no whitespace and no comment.
  * An item of the container starts there by [IReparseableChildrenElementType.isSafePoint].
  */
-private fun isOldSafePoint(type: IReparseableChildrenElementType, container: ASTNode, child: ASTNode): Boolean =
+internal fun isOldSafePoint(type: IReparseableChildrenElementType, container: ASTNode, child: ASTNode): Boolean =
   child.textLength > 0 && !TreeUtil.isWhitespaceOrComment(child) && type.isSafePoint(container, child)
 
 /** Returns [child] or the nearest child before it that is an old safe point of [container], or null. */

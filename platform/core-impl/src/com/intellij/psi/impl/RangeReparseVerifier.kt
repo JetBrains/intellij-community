@@ -11,14 +11,19 @@ import com.intellij.psi.PsiErrorElement
 import com.intellij.psi.TokenType
 import com.intellij.psi.impl.source.PsiFileImpl
 import com.intellij.psi.impl.source.tree.CompositeElement
+import com.intellij.psi.impl.source.tree.SharedImplUtil
+import com.intellij.psi.impl.source.tree.TreeUtil
 import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.IReparseableChildrenElementType
 import org.jetbrains.annotations.ApiStatus
+import org.jetbrains.annotations.VisibleForTesting
+import java.util.BitSet
 import kotlin.math.min
 
 /**
- * The check of a range reparse of [IReparseableChildrenElementType] against a full parse.
+ * The checks of a range reparse of [IReparseableChildrenElementType] against a full parse and against the parser of the type.
  * In unit tests, [RangeReparser] compares each accepted range reparse with a full parse of the new text, see [verify].
+ * A test of a language runs [checkSafePoints] on each container of a new parse.
  */
 @ApiStatus.Internal
 object RangeReparseVerifier {
@@ -61,13 +66,12 @@ object RangeReparseVerifier {
     val freshRoot = BlockSupportImpl.parseFileCopy(file, oldFileNode, newFileText)
     val freshNode = findNodeAt(freshRoot, node.startOffset, newLength, type)
     val expected = if (freshNode == null) null else children(freshNode.firstChildNode, null)
-    val actual = ArrayList(children(node.firstChildNode, reparsed.firstOldChild))
-    val firstNew = reparsed.firstNewChild
-    if (firstNew != null) {
-      actual.addAll(children(firstNew, checkNotNull(reparsed.lastNewChild).treeNext))
-    }
-    actual.addAll(children(reparsed.lastOldChild.treeNext, null))
+    val actual = mergedChildren(reparsed)
     if (freshNode != null && expected != null && sameChildren(expected, actual)) {
+      val problem = checkSafePoints(freshNode)
+      if (problem != null) {
+        LOG.error(problem)
+      }
       return true
     }
     // The old children outside the range keep their text. When the old tree differs from the last committed text, they differ from the new text.
@@ -109,6 +113,20 @@ object RangeReparseVerifier {
       result.add(child)
       child = child.treeNext
     }
+    return result
+  }
+
+  /**
+   * The children of the node of [reparsed] after the merge of the range.
+   * These are the old children before the range, the new children of the fragment, and the old children after the range.
+   */
+  private fun mergedChildren(reparsed: NodeReparse.RangeReplaced): List<ASTNode> {
+    val result = ArrayList(children(reparsed.oldNode.firstChildNode, reparsed.firstOldChild))
+    val firstNew = reparsed.firstNewChild
+    if (firstNew != null) {
+      result.addAll(children(firstNew, checkNotNull(reparsed.lastNewChild).treeNext))
+    }
+    result.addAll(children(reparsed.lastOldChild.treeNext, null))
     return result
   }
 
@@ -174,5 +192,106 @@ object RangeReparseVerifier {
       childB = childB.treeNext
     }
     return childA == null && childB == null
+  }
+
+  /**
+   * Checks the safe points of [container], a node of [IReparseableChildrenElementType] in the tree of a full parse, against its parser.
+   * It parses the text from the first old safe point up to the last one, as [IReparseableChildrenElementType.reparseChildren] does for a range.
+   * The stop of that parse records each safe point that the parser declares. The check finds two problems:
+   * - The children of the parse differ from the children of [container]. The type parses a range with another rule than the full parse.
+   * - [IReparseableChildrenElementType.isSafePoint] says yes for a child where the parser declares no safe point.
+   *   A range reparse that ends at that child gives a wrong tree.
+   *
+   * The unit test oracle runs it on the node of each accepted range reparse.
+   * A test of a language runs it on each container of a new parse.
+   *
+   * @return a description of the first problem, or null when the type agrees with the parser, or the type refuses the parse
+   */
+  @JvmStatic
+  @VisibleForTesting
+  fun checkSafePoints(container: ASTNode): String? {
+    if (container !is CompositeElement) {
+      return null
+    }
+    val type = container.elementType as? IReparseableChildrenElementType ?: return null
+    var first: ASTNode? = null
+    var last: ASTNode? = null
+    var child: ASTNode? = container.firstChildNode
+    while (child != null) {
+      if (isCut(type, container, child)) {
+        if (first == null) {
+          first = child
+        }
+        last = child
+      }
+      child = child.treeNext
+    }
+    if (first == null || last == null || first === last) {
+      return null
+    }
+    val containerStart = container.startOffset
+    val start = first.startOffset - containerStart
+    val end = last.startOffset + last.textLength - containerStart
+    val stop = RecordingStop(last, last.startOffset - containerStart - start)
+    val fragment = type.reparseChildren(container, first, container.chars.subSequence(start, end), stop)
+    if (fragment == null || stop.getCutChild() == null) {
+      return null
+    }
+    if (fragment.treeParent == null) {
+      BlockSupportImpl.addToDummyHolder(fragment, container, SharedImplUtil.getManagerByTree(container),
+                                        SharedImplUtil.findCharTableByTree(container))
+    }
+    val expected = children(first, last)
+    val actual = children(fragment.firstChildNode, null)
+    if (!sameChildren(expected, actual)) {
+      return "The parse of the children of $type from ${first.elementType} to ${last.elementType}" +
+             " differs from the full parse\n--- the full parse\n${dump(expected)}--- the parse of the range\n${dump(actual)}"
+    }
+    for (item in expected) {
+      if (item !== first && isOldSafePoint(type, container, item) && !stop.isDeclaredAt(firstTokenOffset(item) - containerStart - start)) {
+        return "isSafePoint of $type says yes for ${item.elementType} at ${item.startOffset}" +
+               ", and the parser declares no safe point there\n--- the children\n${dump(expected)}"
+      }
+    }
+    return null
+  }
+
+  /**
+   * The start offset of the first token of [node].
+   * That token is the first leaf after the leading whitespace, the comments, a doc comment node and the empty nodes.
+   * The parser declares a safe point at that token. Returns the start of [node] when it has no such token.
+   */
+  private fun firstTokenOffset(node: ASTNode): Int {
+    var current = node
+    while (current is CompositeElement) {
+      var child: ASTNode? = current.firstChildNode
+      while (child != null && (child.textLength == 0 || TreeUtil.isWhitespaceOrComment(child))) {
+        child = child.treeNext
+      }
+      if (child == null) {
+        return node.startOffset
+      }
+      current = child
+    }
+    return current.startOffset
+  }
+
+  /** The stop of [checkSafePoints]: it records each safe point that the parser declares, and it stops at [stopOffset]. */
+  private class RecordingStop(private val last: ASTNode, private val stopOffset: Int) : ChildrenReparseStop {
+    private val declared = BitSet()
+    private var cut: ASTNode? = null
+
+    override fun isStopAt(offset: Int): Boolean {
+      declared.set(offset)
+      if (cut == null && offset == stopOffset) {
+        cut = last
+        return true
+      }
+      return false
+    }
+
+    fun isDeclaredAt(offset: Int): Boolean = offset >= 0 && declared.get(offset)
+
+    override fun getCutChild(): ASTNode? = cut
   }
 }
