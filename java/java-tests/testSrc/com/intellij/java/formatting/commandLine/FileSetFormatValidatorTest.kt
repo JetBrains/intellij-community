@@ -2,31 +2,48 @@
 package com.intellij.java.formatting.commandLine
 
 import com.intellij.formatting.commandLine.FileSetFormatValidator
-import junit.framework.TestCase
+import com.intellij.openapi.application.EDT
+import com.intellij.testFramework.LightProjectDescriptor
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.fixtures.lightJavaProjectFixture
+import com.intellij.testFramework.junit5.TestApplication
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotSame
+import org.junit.jupiter.api.Test
 import java.io.File
 
 
-class FileSetFormatValidatorTest : FileSetCodeStyleProcessorTestBase() {
+@TestApplication
+class FileSetFormatValidatorTest {
+  companion object {
+    private val projectFixture = lightJavaProjectFixture(LightProjectDescriptor.EMPTY_PROJECT_DESCRIPTOR)
+  }
 
+  private val fixture by fileSetCodeStyleProcessorFixture(projectFixture)
+
+  @Test
   fun testFormatDryRun_needsFormatting() {
-    FileSetFormatValidator(messageOutput!!, true, defaultCodeStyle = codeStyleSettings, project = project).let {
+    FileSetFormatValidator(fixture.messageOutput, true, defaultCodeStyle = fixture.codeStyleSettings, project = fixture.project).let {
       it.addFileMask(Regex(".*\\.java"))
-      val sourceDir = createSourceDir("baseTest/original")
+      val sourceDir = fixture.createSourceDir("baseTest/original")
       it.addEntry(sourceDir.canonicalPath)
-      it.processFiles()
+      timeoutRunBlocking { withContext(Dispatchers.EDT) { it.processFiles() } }
       compareDirs(File(BASE_PATH).resolve("baseTest/original"), sourceDir) // No modifications expected
       assertNotSame(it.processed, it.succeeded)
     }
   }
 
+  @Test
   fun testFormatDryRun_wellFormatted() {
-    FileSetFormatValidator(messageOutput!!, true, defaultCodeStyle = codeStyleSettings, project = project).let {
+    FileSetFormatValidator(fixture.messageOutput, true, defaultCodeStyle = fixture.codeStyleSettings, project = fixture.project).let {
       it.addFileMask(Regex(".*\\.java"))
-      val sourceDir = createSourceDir("baseTest/expected")
+      val sourceDir = fixture.createSourceDir("baseTest/expected")
       it.addEntry(sourceDir.canonicalPath)
-      it.processFiles()
+      timeoutRunBlocking { withContext(Dispatchers.EDT) { it.processFiles() } }
       compareDirs(File(BASE_PATH).resolve("baseTest/expected"), sourceDir) // No modifications expected
-      TestCase.assertEquals(it.processed, it.succeeded)
+      assertEquals(it.processed, it.succeeded)
     }
   }
 
