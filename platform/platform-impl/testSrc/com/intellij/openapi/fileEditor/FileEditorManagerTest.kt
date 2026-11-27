@@ -2915,6 +2915,30 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
     assertThat(secondaryWindow.fileList).containsExactly(second)
   }
 
+  @Test
+  fun testSelectionOfAnotherProjectIsNull(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+    val file = openSourceFile("1.txt")
+    assertThat(manager.selectedEditor?.file).isEqualTo(file)
+
+    val windowManager = com.intellij.openapi.wm.ex.WindowManagerEx.getInstanceEx()
+    val guestDisposable = Disposer.newDisposable()
+    val guest = com.intellij.mock.MockProject(null, guestDisposable)
+    windowManager.addFrameGuest(project, guest)
+    try {
+      windowManager.setActiveProject(guest)
+      assertThat(windowManager.getActiveProject(project)).isSameAs(guest)
+
+      assertThat(manager.selectedEditor).isNull()
+      assertThat(manager.selectedTextEditor).isNull()
+      assertThat(manager.currentFile).isNull()
+      assertThat(manager.selectedFiles).isEmpty()
+    }
+    finally {
+      windowManager.removeFrameGuest(guest)
+      Disposer.dispose(guestDisposable)
+    }
+  }
+
   /**
    * [FileEditorManagerImpl.findWindowToReuse] returns the window where `openBlocking` and `openFile` reuse the editor tab of a file.
    * The query rejects a wrapper of the file.

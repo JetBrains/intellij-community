@@ -23,7 +23,6 @@ import com.intellij.util.concurrency.annotations.RequiresEdt
 import com.intellij.util.messages.MessageBus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.awt.Component
 
@@ -64,11 +63,23 @@ internal class WorkspaceFileEditorManagerImpl(
   /** The tree of the manager of [project]. `null`: [project] has no file editor manager. */
   internal fun treeOf(project: Project): ProjectEditorTree? = managerOf(project)?.editorTree
 
-  // FIXME[khb]: per-project workaround, will be removed
-  //  A temporary flow. Before an active manager finishes its init, the getter has no splitters flow, and a StateFlow must hold a value.
-  //  A collector that gets this flow does not see a later selection.
-  //  The future form: `compositeSelection.flow`, one selection state of the workspace. The virtual branch fem-flows removes this flow.
-  private val noSelectionFlow: StateFlow<EditorComposite?> = MutableStateFlow(null)
+  private val compositeSelection = WorkspaceTreeSelection<EditorComposite> { it.project }
+
+  private val editorSelection = WorkspaceTreeSelection<SelectionState> { it.composite.project }
+
+  /** The selected editor of the main splitters that reported last. `null` with no selection. */
+  internal val editorSelectionFlow: StateFlow<SelectionState?>
+    get() = editorSelection.flow
+
+  /** Takes the selected composite of the main splitters of [project]. A `null` clears only a composite of [project]. */
+  internal fun reportComposite(project: Project, composite: EditorComposite?) {
+    compositeSelection.report(project, composite)
+  }
+
+  /** Takes the selected editor of the main splitters of [project]. A `null` clears only a state of [project]. */
+  internal fun reportSelection(project: Project, state: SelectionState?) {
+    editorSelection.report(project, state)
+  }
 
   // FIXME[khb]: per-project workaround, will be removed
   //  A member with no window parameter answers only for the active project of the frame.
@@ -203,10 +214,7 @@ internal class WorkspaceFileEditorManagerImpl(
     get() = activeManager()?.currentWindow?.selectedComposite
 
   override val selectedCompositeFlow: StateFlow<EditorComposite?>
-    // FIXME[khb]: per-project workaround, will be removed
-    //  Each read gives the flow of the project that is active at the read. A collector does not follow a change of the active project.
-    //  The future form: `compositeSelection.flow`.
-    get() = activeManager()?.takeIf { it.initJob.isCompleted }?.mainSplitters?.currentCompositeFlow ?: noSelectionFlow
+    get() = compositeSelection.flow
 
   override val selectedComposites: List<EditorComposite>
     get() {

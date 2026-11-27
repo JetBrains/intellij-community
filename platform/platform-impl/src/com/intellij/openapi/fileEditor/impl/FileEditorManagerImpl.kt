@@ -109,6 +109,7 @@ import com.intellij.openapi.fileEditor.workspace.impl.LoadedEditorState
 import com.intellij.openapi.fileEditor.workspace.impl.ProjectEditorTree
 import com.intellij.openapi.fileEditor.workspace.impl.RestoredTab
 import com.intellij.openapi.fileEditor.workspace.impl.SelectionHistory
+import com.intellij.openapi.fileEditor.workspace.impl.SelectionState
 import com.intellij.openapi.fileEditor.workspace.impl.WorkspaceFileEditorManagerImpl
 import com.intellij.openapi.fileEditor.workspace.impl.closeTabsOf
 import com.intellij.openapi.fileEditor.workspace.impl.createRestoredTab
@@ -158,6 +159,7 @@ import com.intellij.openapi.vfs.newvfs.events.VFileMoveEvent
 import com.intellij.openapi.vfs.newvfs.events.VFilePropertyChangeEvent
 import com.intellij.openapi.wm.IdeFocusManager
 import com.intellij.openapi.wm.ex.WindowManagerEx
+import com.intellij.openapi.workspace.workspace
 import com.intellij.platform.diagnostic.telemetry.IntelliJTracer
 import com.intellij.platform.diagnostic.telemetry.Scope
 import com.intellij.platform.diagnostic.telemetry.TelemetryManager
@@ -465,6 +467,10 @@ open class FileEditorManagerImpl(
 
   private val _selectedEditorFlow: StateFlow<FileEditor?>
 
+  /** The workspace manager of the workspace of this project. `null` after the end of the workspace. */
+  private val selectionWorkspace: WorkspaceFileEditorManagerImpl?
+    get() = currentWorkspaceManager()
+
   override val dockContainer: DockContainer?
     get() = editorTree.dockContainer
 
@@ -526,8 +532,15 @@ open class FileEditorManagerImpl(
         .collect()
     }
 
+    if (selectionWorkspace != null) {
+      reportSelectionToWorkspace(selectionFlow)
+    }
+
+    // each change of the own selection chooses the source again: the selection of the workspace manager, or the own
+    // selection after the end of the workspace
     _selectedEditorFlow = selectionFlow
-      .map { it?.fileEditorProvider?.fileEditor }
+      .flatMapLatest { ownState -> selectionWorkspace?.editorSelectionFlow ?: flowOf(ownState) }
+      .map { state -> state?.takeIf { it.composite.project === project }?.fileEditorProvider?.fileEditor }
       .stateIn(coroutineScope, SharingStarted.Eagerly, null)
 
     coroutineScope.launch {
@@ -994,7 +1007,9 @@ open class FileEditorManagerImpl(
       if (!initJob.isCompleted) {
         return null
       }
-      return getActiveSplitterSync().currentFile
+      val workspaceManager = treeWorkspaceManager() ?: return getActiveSplitterSync().currentFile
+      val composite = if (EDT.isCurrentThreadEdt()) workspaceManager.selectedComposite else workspaceManager.selectedCompositeFlow.value
+      return composite?.takeIf { it.project === project }?.file
     }
 
   override val activeWindow: CompletableFuture<EditorWindow?>
@@ -1617,12 +1632,14 @@ open class FileEditorManagerImpl(
 
     IntentionPreviewUtils.getPreviewEditor()?.let { return it }
 
-    if (!isLockFree) {
-      EDT.isCurrentThreadEdt()
+    val readsFlow = isLockFree || !EDT.isCurrentThreadEdt()
+    val workspaceManager = treeWorkspaceManager()
+    val composite = when {
+      workspaceManager == null -> (if (readsFlow) mainSplitters else getActiveSplitterSync()).currentCompositeFlow.value
+      readsFlow -> workspaceManager.selectedCompositeFlow.value
+      else -> workspaceManager.selectedComposite
     }
-
-    val selectedEditor = ((if (isLockFree || !EDT.isCurrentThreadEdt()) mainSplitters else getActiveSplitterSync())
-      .currentCompositeFlow.value)?.selectedEditor
+    val selectedEditor = composite?.takeIf { it.project === project }?.selectedEditor
     return (selectedEditor as? TextEditor)?.editor
   }
 
@@ -1692,12 +1709,18 @@ open class FileEditorManagerImpl(
       }
 
       val selectedFiles = LinkedHashSet<VirtualFile>()
-      val activeSplitters = splitters
-      selectedFiles.addAll(activeSplitters.selectedFiles)
-      for (each in getAllSplitters()) {
-        if (each !== activeSplitters) {
-          selectedFiles.addAll(each.selectedFiles)
+      val workspaceManager = treeWorkspaceManager()
+      if (workspaceManager == null) {
+        val activeSplitters = splitters
+        selectedFiles.addAll(activeSplitters.selectedFiles)
+        for (each in getAllSplitters()) {
+          if (each !== activeSplitters) {
+            selectedFiles.addAll(each.selectedFiles)
+          }
         }
+      }
+      else {
+        workspaceManager.selectedComposites.filter { it.project === project }.mapTo(selectedFiles) { it.file }
       }
       return VfsUtilCore.toVirtualFileArray(selectedFiles)
     }
@@ -1716,6 +1739,10 @@ open class FileEditorManagerImpl(
     if (!ClientId.isCurrentlyUnderLocalId) {
       return clientFileEditorManager?.getSelectedEditors() ?: emptyList()
     }
+    val workspaceManager = treeWorkspaceManager()
+    if (workspaceManager != null) {
+      return workspaceManager.selectedComposites.filter { it.project === project }.mapNotNullTo(LinkedHashSet()) { it.selectedEditor }
+    }
     val selectedEditors = SmartHashSet<FileEditor>()
     for (splitters in getAllSplitters()) {
       splitters.addSelectedEditorsTo(selectedEditors)
@@ -1733,7 +1760,43 @@ open class FileEditorManagerImpl(
   fun getLastFocusedSplitters(): EditorsSplitters? = editorTree.getLastFocusedSplitters()
 
   override val selectedEditor: FileEditor?
-    get() = getSelectedEditor { splitters }
+    get() = selectedEditorOf { selectedCompositeOfWorkspace() }
+
+  /**
+   * The selected composite of the workspace, or of the own tree when the workspace manager does not hold it.
+   * Off the EDT, it reads the flow of the workspace selection.
+   */
+  private fun selectedCompositeOfWorkspace(): EditorComposite? {
+    val workspaceManager = treeWorkspaceManager() ?: return splitters.currentWindow?.selectedComposite
+    return if (EDT.isCurrentThreadEdt()) workspaceManager.selectedComposite else workspaceManager.selectedCompositeFlow.value
+  }
+
+  /**
+   * Reports the selection of the main splitters to the workspace manager while it holds the tree of this manager.
+   * Each collector reports `null` at its end, so a closed project leaves no selection.
+   */
+  private fun reportSelectionToWorkspace(selectionFlow: StateFlow<SelectionState?>) {
+    coroutineScope.launch(Dispatchers.Unconfined) {
+      try {
+        splitterFlow.flatMapLatest { it.currentCompositeFlow }.collect { composite ->
+          treeWorkspaceManager()?.reportComposite(project, composite)
+        }
+      }
+      finally {
+        treeWorkspaceManager()?.reportComposite(project, null)
+      }
+    }
+    coroutineScope.launch(Dispatchers.Unconfined) {
+      try {
+        selectionFlow.collect { state ->
+          treeWorkspaceManager()?.reportSelection(project, state)
+        }
+      }
+      finally {
+        treeWorkspaceManager()?.reportSelection(project, null)
+      }
+    }
+  }
 
   override val selectedEditorFlow: StateFlow<FileEditor?>
     get() {
@@ -1741,7 +1804,17 @@ open class FileEditorManagerImpl(
     }
 
   @ApiStatus.Internal
-  fun getLastFocusedEditor(): FileEditor? = getSelectedEditor { getLastFocusedSplitters() ?: splitters }
+  fun getLastFocusedEditor(): FileEditor? {
+    return selectedEditorOf {
+      val lastFocusedSplitters = getLastFocusedSplitters()
+      if (lastFocusedSplitters == null) {
+        selectedCompositeOfWorkspace()
+      }
+      else {
+        lastFocusedSplitters.currentWindow?.selectedComposite
+      }
+    }
+  }
 
   private inline fun getSelectedEditor(splitters: () -> EditorsSplitters): FileEditor? {
     return when {
@@ -1749,6 +1822,18 @@ open class FileEditorManagerImpl(
       !initJob.isCompleted -> null
       else -> splitters().currentWindow?.selectedComposite?.selectedEditor ?: super.selectedEditor
     }
+  }
+
+  /** A composite of another project gives `null`. No composite gives the answer of the default implementation. */
+  private inline fun selectedEditorOf(selectedComposite: () -> EditorComposite?): FileEditor? {
+    if (!ClientId.isCurrentlyUnderLocalId) {
+      return clientFileEditorManager?.getSelectedEditor()
+    }
+    if (!initJob.isCompleted) {
+      return null
+    }
+    val composite = selectedComposite() ?: return super.selectedEditor
+    return if (composite.project === project) composite.selectedEditor else null
   }
 
   @RequiresEdt(generateAssertion = false /* IJPL-115548 */)
@@ -1786,6 +1871,10 @@ open class FileEditorManagerImpl(
     return if (list.isEmpty()) FileEditor.EMPTY_ARRAY else (list as java.util.Collection<FileEditor>).toArray(FileEditor.EMPTY_ARRAY)
   }
 
+  @Deprecated(
+    "The current window belongs to the workspace. For the composites of this project, use getAllComposites(file). An action with a tab uses the composite of the tab.",
+    ReplaceWith("getAllComposites(file).firstOrNull()"),
+  )
   @RequiresEdt(generateAssertion = false /* IJPL-115548 */)
   override fun getComposite(file: VirtualFile): EditorComposite? {
     val originalFile = getOriginalFile(file)
@@ -1797,7 +1886,8 @@ open class FileEditorManagerImpl(
       return null
     }
 
-    return splitters.currentWindow?.getComposite(originalFile) ?: openedComposites.firstOrNull { it.file == originalFile }
+    return splitters.currentWindow?.composites()?.firstOrNull { it.project === project && it.file == originalFile }
+           ?: openedComposites.firstOrNull { it.file == originalFile }
   }
 
   override fun getAllComposites(file: VirtualFile): List<EditorComposite> {
@@ -1898,7 +1988,7 @@ open class FileEditorManagerImpl(
   }
 
   private suspend fun fireSelectionChanged(
-    newState: SelectionState?,
+    newState: EditorSelectionState?,
     oldEditorWithProvider: FileEditorWithProvider?,
     newEditorWithProvider: FileEditorWithProvider?,
     publisher: FileEditorManagerListener,
@@ -2732,11 +2822,6 @@ open class EditorWithProviderComposite @ApiStatus.Internal constructor(
   project: Project,
   coroutineScope: CoroutineScope,
 ) : EditorComposite(file = file, coroutineScope = coroutineScope, model = model, project = project)
-
-private class SelectionState(
-  @JvmField val composite: EditorComposite,
-  @JvmField val fileEditorProvider: FileEditorWithProvider,
-)
 
 @ApiStatus.Internal
 suspend fun waitForFullyCompleted(composite: FileEditorComposite) {

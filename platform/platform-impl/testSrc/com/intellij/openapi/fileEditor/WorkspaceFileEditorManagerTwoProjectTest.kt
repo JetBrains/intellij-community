@@ -25,6 +25,7 @@ import com.intellij.openapi.workspace.LegacyWorkspaceHostApi
 import com.intellij.openapi.workspace.WorkspaceMembersListener
 import com.intellij.openapi.workspace.impl.memberKey
 import com.intellij.openapi.workspace.workspace
+import com.intellij.testFramework.LoggedErrorProcessor
 import com.intellij.testFramework.TestActionEvent
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.common.waitUntil
@@ -32,8 +33,10 @@ import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.TwoProjectWorkspace
 import com.intellij.testFramework.junit5.fixture.twoProjectWorkspaceFixture
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import java.util.Collections
 
 // FIXME[khb]: per-project workaround, will be removed
 //  The future form: the two projects share one tree, and each assertion with the comment `one tree per project` changes.
@@ -121,6 +124,48 @@ internal class WorkspaceFileEditorManagerTwoProjectTest {
     assertThat(ProjectFileEditorManager.getInstance(setup.hostProject).getAllComposites(file)).containsExactly(hostComposite)
     assertThat(ProjectFileEditorManager.getInstance(setup.memberProject).getAllComposites(file)).containsExactly(memberComposite)
   }
+
+  @Test
+  fun `the suggested replacement of getComposite gives the composite of its own project`(): Unit =
+    timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+      val setup = fixture.get()
+      val file = setup.createFile(setup.hostProject, "shared.txt")
+      setup.hostManager.open(EditorOpenRequest(file, EditorTabActivation.SELECT))
+      setup.memberManager.open(EditorOpenRequest(file, EditorTabActivation.SELECT))
+      setup.activate(setup.memberProject)
+
+      val hostComposite = checkNotNull(setup.hostManager.getComposite(file))
+      assertThat(projectOf(hostComposite)).isSameAs(setup.hostProject)
+      assertThat(setup.hostManager.getAllComposites(file).firstOrNull()).isSameAs(hostComposite)
+      assertThat(setup.memberManager.getAllComposites(file).firstOrNull()).isSameAs(setup.memberManager.getComposite(file))
+    }
+
+  @Test
+  fun `a background read of the selected editor gives the workspace selection with no warning`(): Unit =
+    timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+      val setup = fixture.get()
+      val b = setup.createFile(setup.memberProject, "b.txt")
+      val a = setup.createFile(setup.hostProject, "a.txt")
+      // the tab of the host opens last, so it is the selected tab of the workspace
+      setup.memberManager.open(EditorOpenRequest(b, EditorTabActivation.SELECT))
+      setup.hostManager.open(EditorOpenRequest(a, EditorTabActivation.SELECT))
+      setup.activate(setup.hostProject)
+      waitUntil("The workspace selection must hold $a") { setup.workspaceManager.selectedCompositeFlow.value?.file == a }
+      val warnings = Collections.synchronizedList(mutableListOf<String>())
+      val processor = object : LoggedErrorProcessor() {
+        override fun processWarn(category: String, message: String, t: Throwable?): Boolean {
+          warnings.add(message)
+          return true
+        }
+      }
+
+      val selected = LoggedErrorProcessor.executeWith(processor).use {
+        withContext(Dispatchers.Default) { setup.hostManager.selectedEditor }
+      }
+
+      assertThat(selected?.file).isEqualTo(a)
+      assertThat(warnings.filter { it.contains("getCurrentWindow() on BGT") }).isEmpty()
+    }
 
   @Test
   fun `a closed member leaves the other tabs alone`(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
