@@ -3,9 +3,11 @@ package com.jetbrains.python.psi.impl.stubs
 
 import com.intellij.psi.StubBuilder
 import com.intellij.psi.stubs.LanguageStubDefinition
+import org.jetbrains.annotations.ApiStatus
 
 /** The stub support of the Python and the PythonStub languages. */
-internal class PyLanguageStubDefinition : LanguageStubDefinition {
+@ApiStatus.Internal
+class PyLanguageStubDefinition : LanguageStubDefinition {
   override val stubVersion: Int
     get() = STUB_VERSION
 
@@ -16,6 +18,8 @@ internal class PyLanguageStubDefinition : LanguageStubDefinition {
     /**
      * The version of the Python stub tree. `PyFileElementType` returns it for the file of a dialect.
      * After a change of the number, update the version of each index that uses the changed stub elements.
+     *
+     * must also bump the version in PyStubVersionTest
      */
     const val STUB_VERSION: Int = 127
   }
