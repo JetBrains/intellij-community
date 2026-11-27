@@ -1,0 +1,13 @@
+LineBreakpoint created at objectFieldArrayElementCast.kt:8
+Run Java
+Connected to the target VM
+objectFieldArrayElementCast.kt:8
+Compile bytecode for obj.arr[1]
+Compile bytecode for (obj.list.get(0) as IntArray)[1]
+Compile bytecode for (anyObj as Holder).arr[1]
+Compile bytecode for (anyObj as Holder).list.get(0)[1]
+Compile bytecode for (p.first as IntArray)[0]
+Compile bytecode for (p.second as Array<kotlin.String>)[0]
+Disconnected from the target VM
+
+Process finished with exit code 0

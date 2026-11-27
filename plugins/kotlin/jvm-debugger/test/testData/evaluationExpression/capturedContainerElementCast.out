@@ -1,0 +1,10 @@
+LineBreakpoint created at capturedContainerElementCast.kt:13
+Run Java
+Connected to the target VM
+capturedContainerElementCast.kt:13
+Compile bytecode for (aia as Array<IntArray>)[0][1]
+Compile bytecode for ((lia as kotlin.collections.List<*>).get(0) as IntArray)[1]
+Compile bytecode for (foos as Array<Foo>)[0].n
+Disconnected from the target VM
+
+Process finished with exit code 0

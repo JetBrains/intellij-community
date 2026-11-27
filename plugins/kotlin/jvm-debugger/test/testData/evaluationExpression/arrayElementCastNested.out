@@ -1,0 +1,24 @@
+LineBreakpoint created at arrayElementCastNested.kt:23
+Run Java
+Connected to the target VM
+arrayElementCastNested.kt:23
+Compile bytecode for ia[1]
+Compile bytecode for ai[1]
+Compile bytecode for (aia[0] as IntArray)[1]
+Compile bytecode for (aaia[0] as Array<IntArray>)[1][2]
+Compile bytecode for (aas[0] as Array<kotlin.String>)[1]
+Compile bytecode for (foos[0] as Foo).n
+Compile bytecode for (boxes[0] as Box<*>).value
+Compile bytecode for (anyIa as IntArray)[1]
+Compile bytecode for (anyAi as Array<kotlin.Int>)[1]
+Compile bytecode for (anyAia as Array<IntArray>)[0][1]
+Compile bytecode for (anyAaia as Array<Array<IntArray>>)[0][1][2]
+Compile bytecode for (anyAas as Array<Array<kotlin.String>>)[0][1]
+Compile bytecode for (anyFoos as Array<Foo>)[0].n
+Compile bytecode for (anyBoxes as Array<Box<*>>)[0].value
+Compile bytecode for (anyLists as Array<kotlin.collections.List<*>>)[0].get(0)
+Compile bytecode for (anyObjects as Array<kotlin.Any>)[0]
+Compile bytecode for (anyEntries as Array<kotlin.collections.Map.Entry<*, *>>)[0].key
+Disconnected from the target VM
+
+Process finished with exit code 0

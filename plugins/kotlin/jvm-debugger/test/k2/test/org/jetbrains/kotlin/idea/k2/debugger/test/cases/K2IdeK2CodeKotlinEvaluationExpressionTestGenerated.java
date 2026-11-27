@@ -43,6 +43,11 @@ public class K2IdeK2CodeKotlinEvaluationExpressionTestGenerated extends Abstract
         runTest("../testData/evaluationExpression/arrayElementCast.kt");
     }
 
+    @TestMetadata("arrayElementCastNested.kt")
+    public void testArrayElementCastNested() throws Exception {
+        runTest("../testData/evaluationExpression/arrayElementCastNested.kt");
+    }
+
     @TestMetadata("atomicfuPrefill.kt")
     public void testAtomicfuPrefill() throws Exception {
         runTest("../testData/evaluationExpression/atomicfuPrefill.kt");
@@ -56,6 +61,16 @@ public class K2IdeK2CodeKotlinEvaluationExpressionTestGenerated extends Abstract
     @TestMetadata("capturedArrayElementInLambda.kt")
     public void testCapturedArrayElementInLambda() throws Exception {
         runTest("../testData/evaluationExpression/capturedArrayElementInLambda.kt");
+    }
+
+    @TestMetadata("capturedContainerElementCast.kt")
+    public void testCapturedContainerElementCast() throws Exception {
+        runTest("../testData/evaluationExpression/capturedContainerElementCast.kt");
+    }
+
+    @TestMetadata("capturedContainerElementCastInInlineCall.kt")
+    public void testCapturedContainerElementCastInInlineCall() throws Exception {
+        runTest("../testData/evaluationExpression/capturedContainerElementCastInInlineCall.kt");
     }
 
     @TestMetadata("capturedInAnonymousObject.kt")
@@ -111,6 +126,11 @@ public class K2IdeK2CodeKotlinEvaluationExpressionTestGenerated extends Abstract
     @TestMetadata("castToInnerClassInPackage.kt")
     public void testCastToInnerClassInPackage() throws Exception {
         runTest("../testData/evaluationExpression/castToInnerClassInPackage.kt");
+    }
+
+    @TestMetadata("collectionElementCast.kt")
+    public void testCollectionElementCast() throws Exception {
+        runTest("../testData/evaluationExpression/collectionElementCast.kt");
     }
 
     @TestMetadata("genericCastBoundedParameters.kt")
@@ -191,6 +211,11 @@ public class K2IdeK2CodeKotlinEvaluationExpressionTestGenerated extends Abstract
     @TestMetadata("nestedClassCast.kt")
     public void testNestedClassCast() throws Exception {
         runTest("../testData/evaluationExpression/nestedClassCast.kt");
+    }
+
+    @TestMetadata("objectFieldArrayElementCast.kt")
+    public void testObjectFieldArrayElementCast() throws Exception {
+        runTest("../testData/evaluationExpression/objectFieldArrayElementCast.kt");
     }
 
     @TestMetadata("redundantCastOnCollectionElement.kt")

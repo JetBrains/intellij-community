@@ -1,0 +1,12 @@
+LineBreakpoint created at collectionElementCast.kt:8
+Run Java
+Connected to the target VM
+collectionElementCast.kt:8
+Compile bytecode for (lia.get(0) as IntArray)[1]
+Compile bytecode for (lli.get(0) as kotlin.collections.List<*>).get(1)
+Compile bytecode for (alai.get(0) as Array<kotlin.Int>)[1]
+Compile bytecode for (mla.get(0) as IntArray)[0]
+Compile bytecode for (ali[0] as kotlin.collections.List<*>).get(1)
+Disconnected from the target VM
+
+Process finished with exit code 0
