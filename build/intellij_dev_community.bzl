@@ -53,6 +53,8 @@ _DECLARATIONS = intellij_dist_declarations(struct(
     platform_jar_orders = DIST_PLATFORM_JAR_ORDERS,
     component_inputs = DIST_COMPONENT_INPUTS,
     plugin_components = DIST_PLUGIN_COMPONENTS,
+    # The component map names no `ij_plugin` component of this half.
+    ij_plugin_labels = {},
     product = dist_product,
     platform_lib_component = PLATFORM_LIB_COMPONENT,
     runtime_module_repository_component = PLATFORM_RUNTIME_MODULE_REPOSITORY_COMPONENT,

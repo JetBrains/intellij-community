@@ -223,7 +223,7 @@ dist_plugin_components = rule(
     } | DIST_STAMP_CLASS_CONSUMER_ATTRS,
 )
 
-def dist_plugin_component_builds(components, modes):
+def dist_plugin_component_builds(components, modes, ij_plugin_labels = {}):
     """Declares one `<product>_plugin_components` target per product, so that each component builds once.
 
     A component serves every product of its stamp class, so the first product that names a component builds it.
@@ -231,19 +231,24 @@ def dist_plugin_component_builds(components, modes):
     Args:
         components: The component map, `{product: {tier: {main module: label or {platform: label}}}}`.
         modes: The mode of each product of the map, keyed by the product key. It is the stamp class of the product.
+        ij_plugin_labels: The main module to the label of its `ij_plugin` target, for each plugin whose component is
+            that target. Such a label goes to `ij_plugins`.
     """
+    ij_labels = {label: True for label in ij_plugin_labels.values()}
     claimed = {}
     for product, tiers in components.items():
         plugins = []
+        ij_plugins = []
         for entries in tiers.values():
             for value in entries.values():
                 for label in (value.values() if type(value) == "dict" else [value]):
                     if label not in claimed:
                         claimed[label] = True
-                        plugins.append(label)
-        if plugins:
+                        (ij_plugins if label in ij_labels else plugins).append(label)
+        if plugins or ij_plugins:
             dist_plugin_components(
                 name = product + "_plugin_components",
                 plugins = plugins,
+                ij_plugins = ij_plugins,
                 stamp_class = modes[product],
             )

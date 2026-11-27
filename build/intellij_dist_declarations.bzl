@@ -149,13 +149,17 @@ def _product_descriptor(tables, product):
         fail("The plan of '%s' names no product descriptor, so its runtime module repository has no core plugin descriptor" % product)
     return prefix.removesuffix(".plugin-classpath-prefix") + ".classpath.xml"
 
-def _plugin_components(target_platform, entries, selected_modules = None):
+def _plugin_components(tables, target_platform, entries, selected_modules = None):
     """Selects the generated components of the given catalogue entries.
 
     The result lists the neutral entries in entry order, then the per-platform entries in entry order. A neutral
     component is listed directly. A per-platform component takes the label of `target_platform` when one is set, and
     a `select` over the host platform otherwise. A per-platform plugin absent from a platform contributes nothing on
     that platform. `selected_modules` keeps the entries of the named main modules only.
+
+    The label of an `ij_plugin` component, which `tables.ij_plugin_labels` names, goes to `ij_plugins` and not to
+    `labels`, because a consumer reaches such a target without the stamp class transition. `modules` names every
+    component.
     """
     if selected_modules != None:
         selected = {module: True for module in selected_modules}
@@ -163,10 +167,11 @@ def _plugin_components(target_platform, entries, selected_modules = None):
 
     neutral = [entry for entry in entries if entry.labels == None]
     per_platform = [entry for entry in entries if entry.labels != None]
-    labels = [entry.label for entry in neutral]
+    ij_plugins = [entry.label for entry in neutral if _is_ij_plugin(tables, entry)]
+    labels = [entry.label for entry in neutral if not _is_ij_plugin(tables, entry)]
     modules = [entry.main_module for entry in neutral]
     if not per_platform:
-        return struct(labels = labels, modules = modules)
+        return struct(labels = labels, modules = modules, ij_plugins = ij_plugins)
 
     if target_platform:
         if target_platform not in HOST_PLATFORMS:
@@ -175,6 +180,7 @@ def _plugin_components(target_platform, entries, selected_modules = None):
         return struct(
             labels = labels + [entry.labels[target_platform] for entry in present],
             modules = modules + [entry.main_module for entry in present],
+            ij_plugins = ij_plugins,
         )
 
     def by_host(field):
@@ -190,7 +196,17 @@ def _plugin_components(target_platform, entries, selected_modules = None):
     return struct(
         labels = labels + by_host("label"),
         modules = modules + by_host("main_module"),
+        ij_plugins = ij_plugins,
     )
+
+def _is_ij_plugin(tables, entry):
+    """Whether the neutral component of `entry` is the `ij_plugin` target that `tables.ij_plugin_labels` names."""
+    label = tables.ij_plugin_labels.get(entry.main_module)
+    if label == None:
+        return False
+    if label != entry.label:
+        fail("The component map names '%s' for '%s', and ij_plugin_labels names '%s'" % (entry.label, entry.main_module, label))
+    return True
 
 # The `DevMainKt` property of a run configuration that asks for the runtime module repository. A row states it as an
 # attribute, because the row composes another distribution. The plan generator (`distRunConfigurations.kt`) takes
@@ -479,9 +495,11 @@ def _platform_set(tables, product, name, target_platform, visibility):
         # its two files in `modules/`. Returns the label of the component.
         catalogue = _plugin_component_catalogue(tables, product)
         repository = name + "_runtime_module_repository_files"
+        bundled_components = _plugin_components(tables, target_platform, catalogue.bundled)
         dist_runtime_layout_parts(
             name = repository + "_parts",
-            plugins = _plugin_components(target_platform, catalogue.bundled).labels,
+            plugins = bundled_components.labels,
+            ij_plugins = bundled_components.ij_plugins,
             stamp_class = tables.product_mode(product),
             tags = ["manual"],
         )
@@ -496,9 +514,11 @@ def _platform_set(tables, product, name, target_platform, visibility):
             frontend_order = tables.platform_jar_orders[frontend]
             bundled = {entry.main_module: True for entry in catalogue.bundled}
             frontend_only = [entry.main_module for entry in frontend_catalogue.bundled if entry.main_module not in bundled]
+            frontend_components = _plugin_components(tables, target_platform, frontend_catalogue.bundled, selected_modules = frontend_only)
             dist_runtime_layout_parts(
                 name = repository + "_frontend_parts",
-                plugins = _plugin_components(target_platform, frontend_catalogue.bundled, selected_modules = frontend_only).labels,
+                plugins = frontend_components.labels,
+                ij_plugins = frontend_components.ij_plugins,
                 stamp_class = tables.product_mode(product),
                 tags = ["manual"],
             )
@@ -737,7 +757,7 @@ def _declare_components_dist(
     sibling vmoptions attributes of `export_vm_options` in `intellij_dev.bzl`. `export_visibility`, when set, is the
     visibility of the export instead of `visibility`.
     """
-    bundled_components = _plugin_components(target_platform, catalogue.bundled)
+    bundled_components = _plugin_components(tables, target_platform, catalogue.bundled)
 
     # The distribution composes every bundled component, and the additional components its `additional_modules`
     # name. A bundled module that `additional_modules` also names is composed once, as a bundled component.
@@ -755,6 +775,7 @@ def _declare_components_dist(
             continue
         additional_component_modules.append(module)
     additional_components = _plugin_components(
+        tables,
         target_platform,
         catalogue.additional,
         selected_modules = additional_component_modules,
@@ -784,6 +805,7 @@ def _declare_components_dist(
             components = components,
             platform_prefix = product,
             plugin_components = plugin_components,
+            ij_plugin_components = bundled_components.ij_plugins + additional_components.ij_plugins,
             stamp_class = _product_mode(tables, product),
             expect_components = expect_components,
             additional_modules = additional_modules,
@@ -1089,6 +1111,8 @@ def intellij_dist_declarations(tables):
       `struct(source, host, replacements)`, where `host` and `replacements` are present only when set.
     - `component_inputs`: the generated input table, keyed by product.
     - `plugin_components`: the generated component catalogue, keyed by product.
+    - `ij_plugin_labels`: the main module to the label of its `ij_plugin` target, for each plugin of the catalogue
+      whose component is that target. `DIST_IJ_PLUGIN_LABELS` of the generated component map.
     - `product(key)`: the product entry, with its `platform_set`. It fails for an unknown product.
     - `platform_lib_component`, `runtime_module_repository_component`: the payload names of the input tables.
     - `platform_lib_payload(product)`: the `struct(packed, module_system_loaded)` of the packing targets of the `lib/`
