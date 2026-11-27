@@ -15,6 +15,7 @@ import com.intellij.openapi.roots.ModuleRootModificationUtil
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.ex.temp.TempFileSystem
+import com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess
 import com.intellij.pom.java.LanguageLevel
 import com.intellij.testFramework.IdeaTestUtil
 import com.intellij.testFramework.IndexingTestUtil
@@ -129,8 +130,10 @@ object MultiModuleJava9ProjectDescriptor : DefaultLightProjectDescriptor() {
     ModuleRootModificationUtil.addModuleLibrary(m2, "${libDir()}/lib-auto-1.0.jar!/")
     ModuleRootModificationUtil.addModuleLibrary(m4, "${libDir()}/lib-auto-2.0.jar!/")
     ModuleRootModificationUtil.addModuleLibrary(m6, "${libDir()}/lib-named-2.0.jar!/")
+    val sourcesArchive = "${JavaTestUtil.getJavaTestDataPath()}/codeInsight/jigsaw/lib-with-module-info-sources.zip"
+    VfsRootAccess.allowRootAccess(m8, sourcesArchive)
     ModuleRootModificationUtil.addModuleLibrary(m8, "lib-with-module-info", listOf("${libDir()}/lib-with-module-info.jar!/"),
-                                                listOf("${libDir()}/lib-with-module-info-sources.zip!/src"))
+                                                listOf("jar://$sourcesArchive!/src"))
     return modules
   }
 

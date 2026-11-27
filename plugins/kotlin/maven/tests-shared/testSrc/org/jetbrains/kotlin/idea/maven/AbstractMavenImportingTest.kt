@@ -41,6 +41,7 @@ import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.TestInfo
+import java.io.File
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.atomic.AtomicInteger
@@ -115,14 +116,20 @@ abstract class AbstractMavenImportingTest(
 
   private fun getTestName(): String = UsefulTestCase.getTestName(testMethodName, true)
 
+  /**
+   * The test data directory, absolute or relative to the Kotlin plugin directory.
+   */
   protected abstract val testRoot: String
 
-  private fun getTestDataRoot() =
-    if (BazelTestUtil.isUnderBazelTest) {
+  private fun getTestDataRoot(): File {
+    val root = File(testRoot)
+    if (root.isAbsolute) return root
+    return if (BazelTestUtil.isUnderBazelTest) {
       BazelTestUtil.getFileFromBazelRuntime("@community//plugins/kotlin:$testRoot").toFile()
     } else {
       KotlinRoot.DIR.resolve(testRoot)
     }
+  }
 
   protected fun getTestDataPath(): String =
     getTestDataRoot().resolve(getTestName().substringBefore('_')).path

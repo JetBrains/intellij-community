@@ -1,5 +1,7 @@
+load("@community//build:bazel_targets_json.bzl", "current_bazel_targets_json")
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//build:tests-options.bzl", "jps_test")
+load("@community//plugins/kotlin:kotlin_test_dependencies.bzl", "all_test_dep_targets")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 load("//build:compiler-options.bzl", "create_kotlinc_options")
 
@@ -14,6 +16,19 @@ jps_test(
 )
 
 ### skip generation section `test intellij.platform.eel.tests`
+
+BAZEL_TARGETS_JSON = current_bazel_targets_json()
+
+jps_test(
+    name = "eel-codegen_test",
+    data = all_test_dep_targets + [BAZEL_TARGETS_JSON],
+    jvm_flags = [
+        "-Dintellij.build.bazel.targets.json.file=$(rlocationpath %s)" % BAZEL_TARGETS_JSON,
+    ],
+    tags = ["tests-with-kotlin-k2"],
+    runtime_deps = [":eel-codegen_test_lib"],
+)
+### skip generation section `test intellij.platform.eel.codegen`
 
 ### auto-generated section `build intellij.platform.eel` start
 create_kotlinc_options(
@@ -129,13 +144,6 @@ jps_module(
     target = "eel-codegen_test_lib",
 )
 ### auto-generated section `iml intellij.platform.eel.codegen` end
-
-### auto-generated section `test intellij.platform.eel.codegen` start
-jps_test(
-    name = "eel-codegen_test",
-    runtime_deps = [":eel-codegen_test_lib"],
-)
-### auto-generated section `test intellij.platform.eel.codegen` end
 
 ### auto-generated section `build intellij.platform.eel.tests` start
 create_kotlinc_options(

@@ -1,6 +1,17 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//build:tests-options.bzl", "jps_test")
+load("@community//plugins/kotlin:kotlin_test_dependencies.bzl", "all_test_dep_targets")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
+
+jps_test(
+    name = "kotlin-fir-tests_test",
+    data = all_test_dep_targets + [
+        "@community//plugins/kotlin/idea/tests:testData",
+    ],
+    tags = ["tests-with-kotlin-k2"],
+    runtime_deps = [":kotlin-fir-tests_test_lib"],
+)
+### skip generation section `test intellij.devkit.kotlin.fir.tests`
 
 ### auto-generated section `build intellij.devkit.kotlin.fir.tests` start
 jvm_library(
@@ -88,10 +99,3 @@ jps_module(
     target = "kotlin-fir-tests_test_lib",
 )
 ### auto-generated section `iml intellij.devkit.kotlin.fir.tests` end
-
-### auto-generated section `test intellij.devkit.kotlin.fir.tests` start
-jps_test(
-    name = "kotlin-fir-tests_test",
-    runtime_deps = [":kotlin-fir-tests_test_lib"],
-)
-### auto-generated section `test intellij.devkit.kotlin.fir.tests` end

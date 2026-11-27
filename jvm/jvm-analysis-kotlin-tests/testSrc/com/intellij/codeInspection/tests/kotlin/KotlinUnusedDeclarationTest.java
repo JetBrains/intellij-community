@@ -1,7 +1,7 @@
 package com.intellij.codeInspection.tests.kotlin;
 
+import com.intellij.JavaTestUtil;
 import com.intellij.java.codeInspection.UnusedDeclarationFixture;
-import com.intellij.openapi.application.ex.PathManagerEx;
 import com.intellij.testFramework.fixtures.LightJavaProject;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
@@ -14,7 +14,7 @@ import static com.intellij.testFramework.JavaInspectionFixtureKt.javaInspectionP
 public class KotlinUnusedDeclarationTest {
   private static final TestFixture<LightJavaProject> projectFixture = javaInspectionProjectFixture();
   private final TestFixture<UnusedDeclarationFixture> unusedDeclaration =
-    unusedDeclarationFixture(projectFixture, PathManagerEx.getTestDataPath(UnusedDeclarationFixture.class) + "/inspection/jvm");
+    unusedDeclarationFixture(projectFixture, JavaTestUtil.getJavaTestDataPath() + "/inspection/jvm");
 
   @Test
   public void testSingleton() {
