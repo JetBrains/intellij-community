@@ -21,6 +21,7 @@ import one.util.streamex.StreamEx;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Set;
 
@@ -53,7 +54,7 @@ public final class PySearchScopeBuilder {
   private boolean myExcludeThirdPartyBundledDeps = false;
   private boolean myExcludeThirdPartyTests = false;
   private final @NotNull ModuleOrProject myModuleOrProject;
-  private final @NotNull List<PythonInterpreter> myEffectiveInterpreters;
+  private final @NotNull Collection<PythonInterpreter> myEffectiveInterpreters;
 
   /**
    * Creates a new builder for the given Python SDK.
@@ -154,7 +155,7 @@ public final class PySearchScopeBuilder {
       .reduce(GlobalSearchScope.EMPTY_SCOPE, GlobalSearchScope::union);
   }
 
-  private static @NotNull List<PythonInterpreter> findEffectiveInterpreters(@NotNull ModuleOrProject moduleOrProject) {
+  private static @NotNull Collection<PythonInterpreter> findEffectiveInterpreters(@NotNull ModuleOrProject moduleOrProject) {
     if (moduleOrProject instanceof ModuleOrProject.ModuleAndProject moduleAndProject) {
       PythonInterpreter interpreter = MainPythonSdkKt.pythonInterpreterIfReady(moduleAndProject.getModule());
       if (interpreter != null) {
@@ -165,7 +166,7 @@ public final class PySearchScopeBuilder {
       // If there is no "active" Module for the scope, exclude stdlib tests for all configured project SDKs
       Set<PythonInterpreter> interpreters = EvoPyProjectModelKt.pythonInterpretersIfReady(moduleOrProject.getProject());
       if (interpreters != null) {
-        return List.copyOf(interpreters);
+        return interpreters;
       }
     }
     PythonInterpreter mainInterpreter = MainPythonSdkKt.mainPythonInterpreter(moduleOrProject.getProject());
