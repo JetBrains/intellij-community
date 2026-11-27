@@ -918,6 +918,10 @@ public final class PyStdlibTypeProvider extends PyTypeProviderBase {
     if (arguments.length != 1) return null;
 
     final PyExpression argument = arguments[0];
+    final PyType comprehensionType = PyTupleFromComprehensionType.getCallType(call, argument, context);
+    if (comprehensionType != null) {
+      return Ref.create(comprehensionType);
+    }
     final PyType argumentType = context.getType(argument);
 
     if (argumentType instanceof PyTupleType) {
