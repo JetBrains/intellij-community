@@ -27,6 +27,7 @@ import com.jetbrains.python.psi.PyTypedElement
 import com.jetbrains.python.psi.PyUtil
 import com.jetbrains.python.psi.PyUtil.isObjectClass
 import com.jetbrains.python.psi.impl.PyBuiltinCache
+import com.jetbrains.python.psi.impl.PyConstantFolder
 import com.jetbrains.python.psi.impl.PyTargetExpressionImpl
 import com.jetbrains.python.psi.impl.PyTypeProvider
 import com.jetbrains.python.psi.resolve.PyResolveContext
@@ -862,8 +863,8 @@ object PyTypeUtil {
     if (type == null) return ThreeState.UNSURE
     if (type.isNoneType) return ThreeState.NO
     if (type is PyLiteralType) {
-      type.boolValue?.let { return ThreeState.fromBoolean(it) }
-      type.intValue?.let { return ThreeState.fromBoolean(it.signum() != 0) }
+      type.constantValue?.let { return ThreeState.fromBoolean(PyConstantFolder.isTruthy(it)) }
+      // A `bytes` literal has no constant value
       type.stringValue?.let { return ThreeState.fromBoolean(it.isNotEmpty()) }
       return ThreeState.UNSURE
     }

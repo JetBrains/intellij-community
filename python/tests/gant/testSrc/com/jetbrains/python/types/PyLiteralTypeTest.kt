@@ -14,9 +14,13 @@ import com.jetbrains.python.fixtures.PyCodeInsightTestCase
 import com.jetbrains.python.inspections.PyUnreachableCodeInspection
 import com.jetbrains.python.psi.LanguageLevel
 import com.jetbrains.python.psi.PyFile
+import com.jetbrains.python.psi.impl.PyConstantValue
 import com.jetbrains.python.psi.types.PyLiteralType
+import com.jetbrains.python.psi.types.TypeEvalContext
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
@@ -1539,6 +1543,39 @@ class PyLiteralTypeTest : PyCodeInsightTestCase() {
       assertNotEquals(instanceForm, classForm)
       assertEquals(instanceForm, classForm.toInstance())
       assertEquals(instanceForm.hashCode(), classForm.toInstance().hashCode())
+    }
+  }
+
+  @Test
+  @TestFor(issues = ["PY-94530"], classes = [PyLiteralType::class])
+  fun `constant value of a literal type`() {
+    val file = myFixture.configureByText("a.py", """
+      from enum import Enum
+      from typing import Literal
+
+      class Color(Enum):
+          RED = 1
+
+      def f(text: Literal['a'], number: Literal[-1], flag: Literal[True], data: Literal[b'a'], member: Literal[Color.RED]): ...
+      """.trimIndent()) as PyFile
+    runReadActionBlocking {
+      val context = TypeEvalContext.codeAnalysis(file.project, file)
+      val parameters = file.findTopLevelFunction("f")!!.parameterList
+      fun literalType(name: String) =
+        assertInstanceOf(PyLiteralType::class.java, context.getType(parameters.findParameterByName(name)!!), name)
+
+      val values = mapOf(
+        "text" to PyConstantValue.Str("a"),
+        "number" to PyConstantValue.Int(BigInteger.ONE.negate()),
+        "flag" to PyConstantValue.Bool(true),
+      )
+      for ((name, value) in values) {
+        assertEquals(value, literalType(name).constantValue, name)
+        assertEquals(literalType(name), PyLiteralType.fromConstantValue(file, value), name)
+      }
+      assertNull(literalType("data").constantValue)
+      assertNull(literalType("member").constantValue)
+      assertNull(PyLiteralType.fromConstantValue(file, PyConstantValue.Sequence(emptyList(), PyConstantValue.SequenceKind.TUPLE)))
     }
   }
 }

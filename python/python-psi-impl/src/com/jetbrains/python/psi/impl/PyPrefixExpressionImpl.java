@@ -29,7 +29,6 @@ import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -127,23 +126,18 @@ public class PyPrefixExpressionImpl extends PyElementImpl implements PyPrefixExp
       return null;
     }
     final PyElementType operator = getOperator();
-    final BigInteger intValue = literalType.getIntValue();
-    if (intValue != null) {
-      if (operator == PyTokenTypes.PLUS) {
-        return literalType;
-      }
-      if (operator == PyTokenTypes.MINUS) {
-        return PyLiteralType.intLiteral(this, intValue.negate());
-      }
-      if (operator == PyTokenTypes.TILDE) {
-        return PyLiteralType.intLiteral(this, intValue.not());
-      }
+    final PyConstantValue operand = literalType.getConstantValue();
+    final boolean folds = operator == PyTokenTypes.NOT_KEYWORD
+                          ? operand instanceof PyConstantValue.Bool
+                          : operand instanceof PyConstantValue.Int;
+    if (!folds) {
+      return null;
     }
-    final Boolean boolValue = literalType.getBoolValue();
-    if (boolValue != null && operator == PyTokenTypes.NOT_KEYWORD) {
-      return PyLiteralType.boolLiteral(this, !boolValue);
+    if (operator == PyTokenTypes.PLUS) {
+      return literalType;
     }
-    return null;
+    final PyConstantValue result = PyConstantFolder.INSTANCE.prefix(operator, operand);
+    return result != null ? PyLiteralType.fromConstantValue(this, result) : null;
   }
 
   private static @Nullable Ref<PyType> getGeneratorReturnType(@Nullable PyType type) {
