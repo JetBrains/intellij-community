@@ -52,6 +52,7 @@ internal class VersionedCachedValuesTest {
   private companion object {
     private const val TEXT = "class Small {}"
     private const val VALUE = "value"
+    private const val REFUSED_VALUE = "refused"
   }
 
   private val _project = projectFixture(openAfterCreation = true)
@@ -457,6 +458,35 @@ internal class VersionedCachedValuesTest {
     Assertions.assertEquals(Refused, outer.value)
     Assertions.assertEquals(3, outer.rejections, "An enclosing countRejections must count the nested rejections and no earlier rejections")
     awaitStoredValues(getters)
+  }
+
+  @Test
+  fun `cached value stores no result that depends on a refused cached value`() = timeoutRunBlocking {
+    val innerProvider = CountingProvider(tracker)
+    val psiClass = smallClass()
+    val innerGetter = { PsiVersioningService.Caches.getCachedValueMaybeCompute(psiClass, innerProvider) }
+    val outerKey = Key.create<CachedValue<String>>("VersionedCachedValuesTest.dependsOnRefused")
+    val outerComputations = AtomicInteger()
+    // The provider must not capture the test instance, because the fixtures of the test instance hold PSI.
+    val dependency = tracker
+    val outerProvider = CachedValueProvider {
+      outerComputations.incrementAndGet()
+      val inner = innerGetter()
+      CachedValueProvider.Result.create(if (inner is Available) inner.value else REFUSED_VALUE, dependency)
+    }
+    val outerGetter = { CachedValuesManager.getManager(project).getCachedValue(psiClass, outerKey, outerProvider, false) }
+
+    val counted = inFrozenPsiVersion { PsiVersioningService.Caches.countRejections(outerGetter) }
+    Assertions.assertEquals(REFUSED_VALUE, counted.value)
+    Assertions.assertEquals(1, counted.rejections, "The rejection inside the cached value must reach the enclosing countRejections")
+    Assertions.assertFalse(readAction { psiClass.getUserData(outerKey)?.hasUpToDateValue() ?: false },
+                           "The cached value must not store a result that depends on a refused cached value")
+    awaitStoredValues(listOf(innerGetter))
+
+    Assertions.assertEquals(VALUE, inFrozenPsiVersion(outerGetter))
+    Assertions.assertEquals(2, outerComputations.get())
+    Assertions.assertEquals(VALUE, inFrozenPsiVersion(outerGetter))
+    Assertions.assertEquals(2, outerComputations.get(), "A result without rejections must be cached")
   }
 
   @Test

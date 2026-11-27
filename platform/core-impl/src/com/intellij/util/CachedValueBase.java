@@ -14,6 +14,7 @@ import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.util.CachedValueProfiler;
 import com.intellij.psi.util.CachedValueProvider;
 import com.intellij.psi.util.PsiModificationTracker;
+import com.intellij.psi.util.PsiVersioningService;
 import com.intellij.util.containers.NotNullList;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -302,11 +303,14 @@ public abstract class CachedValueBase<T> {
     RecursionGuard.StackStamp stamp = RecursionManager.markStack();
 
     Computable<Data<T>> calcData = () -> computeData(() -> doCompute(param));
-    data = RecursionManager.doPreventingRecursion(this, true, calcData);
+    PsiVersioningService.Caches.CountedRejections<Data<T>> counted =
+      PsiVersioningService.Caches.countRejections(() -> RecursionManager.doPreventingRecursion(this, true, calcData));
+    data = counted.getValue();
     if (data == null) {
       data = calcData.compute();
     }
-    else if (stamp.mayCacheNow()) {
+    // a result that depends on a refused cached value is incomplete, so it must not be cached
+    else if (stamp.mayCacheNow() && !counted.getHasRejections()) {
       while (true) {
         Data<T> alreadyComputed = getRawData();
         boolean reuse = alreadyComputed != null && checkUpToDate(alreadyComputed);
