@@ -21,6 +21,7 @@ import com.intellij.platform.ide.progress.runWithModalProgressBlocking
 import com.intellij.util.asSafely
 import com.intellij.util.concurrency.annotations.RequiresEdt
 import com.intellij.util.ui.UIUtil
+import kotlinx.coroutines.flow.StateFlow
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.Nls
 import org.jetbrains.plugins.gitlab.api.GitLabServerPath
@@ -40,8 +41,19 @@ import java.awt.Component
 import java.util.concurrent.CancellationException
 import javax.swing.JComponent
 
+private val accountManager: GitLabAccountManager get() = service()
+
 object GitLabLoginUtil {
   private val LOG = logger<GitLabLoginUtil>()
+
+  @JvmStatic
+  val accounts: Set<GitLabAccount>
+    get() = accountManager.accountsState.value
+
+  @JvmStatic
+  val accountsState: StateFlow<Set<GitLabAccount>>
+    get() = accountManager.accountsState
+
 
   @RequiresEdt
   internal fun logInViaOAuth(
