@@ -128,7 +128,7 @@ import kotlin.math.max
 private const val RUN: String = DefaultRunExecutor.EXECUTOR_ID
 private const val DEBUG: String = ToolWindowId.DEBUG
 
-internal val recentLimit: Int
+private val recentLimit: Int
   get() = AdvancedSettings.getInt("max.recent.run.configurations")
 
 @ApiStatus.Internal
@@ -162,7 +162,7 @@ internal class RunConfigurationsActionGroup : ActionGroup(), ActionRemoteBehavio
     val runProjects = FrameRunConfigurations.runProjectsOf(project)
     if (runProjects.size > 1) {
       val currentFileProject = FrameRunConfigurations.currentFileProjectOf(project)
-      return createFrameRunConfigurationsActionGroup(runProjects, currentFileProject, selectedFile).toTypedArray()
+      return createFrameRunConfigurationsActionGroup(runProjects, currentFileProject, selectedFile, recentLimit).toTypedArray()
     }
     return createRunConfigurationsActionGroup(runProjects.singleOrNull() ?: project, selectedFile).toTypedArray()
   }

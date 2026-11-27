@@ -25,13 +25,18 @@ import kotlin.math.max
 
 /**
  * The rows of the Run widget popup for a frame with several run projects, see [FrameRunConfigurations.runProjectsOf]:
- * the pinned configurations, the recent configurations of all [projects], then one directory for each project.
+ * the pinned configurations, at most [recentLimit] recent configurations of all [projects], then one directory for each project.
  *
  * A pinned or a recent row shows its project as grey text. Each configuration also has a flat row that only a search shows,
  * and the search finds a row by the name of its project too.
  * The item "Current File" works for [currentFileProject], see [FrameRunConfigurations.currentFileProjectOf].
  */
-internal fun createFrameRunConfigurationsActionGroup(projects: List<Project>, currentFileProject: Project, selectedFile: VirtualFile?): List<AnAction> {
+internal fun createFrameRunConfigurationsActionGroup(
+  projects: List<Project>,
+  currentFileProject: Project,
+  selectedFile: VirtualFile?,
+  recentLimit: Int,
+): List<AnAction> {
   val registry = ExecutorRegistry.getInstance()
   val runExecutor = registry.getExecutorById(DefaultRunExecutor.EXECUTOR_ID) ?: error("No '${DefaultRunExecutor.EXECUTOR_ID}' executor found")
   val debugExecutor = registry.getExecutorById(ToolWindowId.DEBUG)
