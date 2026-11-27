@@ -144,14 +144,6 @@ class UiPluginManager {
     return getController().findInstalledPlugins(plugins)
   }
 
-  fun findInstalledPluginsSync(plugins: Set<PluginId>): Map<PluginId, PluginUiModel> {
-    return runBlockingMaybeCancellable { findInstalledPlugins(plugins) }
-  }
-
-  fun getInstallationStatesSync(): Map<PluginId, PluginInstallationState> {
-    return runBlockingMaybeCancellable { getInstallationStates() }
-  }
-
   suspend fun getInstallationStates(): Map<PluginId, PluginInstallationState> {
     return getController().getPluginInstallationStates()
   }
