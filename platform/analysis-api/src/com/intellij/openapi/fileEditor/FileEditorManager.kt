@@ -1,11 +1,7 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.fileEditor
 
-import com.intellij.codeWithMe.ClientId
 import com.intellij.openapi.application.EDT
-import com.intellij.openapi.application.ModalityState
-import com.intellij.openapi.application.asContextElement
-import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.components.serviceAsync
 import com.intellij.openapi.editor.Editor
@@ -15,10 +11,8 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.util.concurrency.annotations.RequiresBlockingContext
 import com.intellij.util.concurrency.annotations.RequiresEdt
 import com.intellij.util.ui.UIUtil
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.Unmodifiable
@@ -89,7 +83,7 @@ abstract class FileEditorManager {
    */
   @ApiStatus.Experimental
   open fun requestOpenFile(file: VirtualFile, request: FileEditorOpenRequest): CompletableFuture<FileEditorComposite> {
-    return submitOpen { openFile(file, request) }
+    return submitEditorRequest(project) { openFile(file, request) }
   }
 
   /**
@@ -101,7 +95,7 @@ abstract class FileEditorManager {
    */
   @ApiStatus.Experimental
   open fun requestOpenEditor(descriptor: FileEditorNavigatable, request: FileEditorOpenRequest): CompletableFuture<FileEditorComposite> {
-    return submitOpen { openEditor(descriptor, request) }
+    return submitEditorRequest(project) { openEditor(descriptor, request) }
   }
 
   /**
@@ -113,7 +107,7 @@ abstract class FileEditorManager {
    */
   @ApiStatus.Experimental
   open fun requestOpenTextEditor(descriptor: OpenFileDescriptor, request: FileEditorOpenRequest): CompletableFuture<Editor?> {
-    return submitOpen { openTextEditor(descriptor, request) }
+    return submitEditorRequest(project) { openTextEditor(descriptor, request) }
   }
 
   /**
@@ -454,25 +448,6 @@ abstract class FileEditorManager {
   @ApiStatus.Experimental
   abstract suspend fun awaitLoaded(editor: Editor)
 
-  private inline fun <T> submitOpen(crossinline action: suspend () -> T): CompletableFuture<T> {
-    val future = EditorOpenFuture<T>()
-    if (project.isDisposed) {
-      future.cancel(false)
-      return future
-    }
-    val context = ModalityState.defaultModalityState().asContextElement() + ClientId.coroutineContext()
-    val job = project.service<EditorOpenRequestScope>().coroutineScope.launch(context + Dispatchers.EDT) {
-      future.complete(action())
-    }
-    job.invokeOnCompletion { cause ->
-      if (cause != null) future.completeExceptionally(cause)
-    }
-    future.whenComplete { _, _ ->
-      if (future.isCancelled) job.cancel()
-    }
-    return future
-  }
-
   /**
    * Refreshes the text, colors, and icon of the editor tabs representing the specified file.
    *
@@ -519,6 +494,3 @@ abstract class FileEditorManager {
       return if (editor != null && UIUtil.isFocusAncestor(editor.component)) editor else null
     }
 }
-
-@Service(Service.Level.PROJECT)
-private class EditorOpenRequestScope(val coroutineScope: CoroutineScope)
