@@ -1,11 +1,14 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.terminal.tests.reworked.frontend.session.persistentSessions
 
+import com.intellij.ide.trustedProjects.TrustedProjects
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.ui.TestDialog
 import com.intellij.openapi.ui.TestDialogManager
 import com.intellij.openapi.wm.RegisterToolWindowTask
+import com.intellij.openapi.wm.ToolWindow
 import com.intellij.openapi.wm.ToolWindowManager
+import com.intellij.openapi.wm.ex.ToolWindowEx
 import com.intellij.platform.eel.provider.LocalEelDescriptor
 import com.intellij.platform.project.projectId
 import com.intellij.platform.util.coroutines.childScope
@@ -13,6 +16,9 @@ import com.intellij.terminal.frontend.session.TerminalSessionsManager
 import com.intellij.terminal.frontend.session.persistentSessions.TerminalPersistentProcessConnector
 import com.intellij.terminal.frontend.session.persistentSessions.TerminalPersistentSessionsPolicy
 import com.intellij.terminal.frontend.session.persistentSessions.startPersistentTerminalSession
+import com.intellij.terminal.frontend.toolwindow.TerminalToolWindowTabsManager
+import com.intellij.terminal.frontend.toolwindow.impl.TerminalToolWindowTabsManagerImpl
+import com.intellij.terminal.frontend.toolwindow.impl.getPendingTerminalTab
 import com.intellij.terminal.tests.reworked.frontend.withTerminalToolWindowManager
 import com.intellij.terminal.tests.reworked.util.ESC
 import com.intellij.terminal.tests.reworked.util.TerminalOutputEventCollector
@@ -50,6 +56,7 @@ import org.jetbrains.plugins.terminal.TerminalEmulatorType
 import org.jetbrains.plugins.terminal.TerminalEngine
 import org.jetbrains.plugins.terminal.TerminalProcessOutput
 import org.jetbrains.plugins.terminal.TerminalToolWindowFactory
+import org.jetbrains.plugins.terminal.TerminalToolWindowInitializer
 import org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentSessionId
 import org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentSessionsManagerApi
 import org.jetbrains.plugins.terminal.runner.LocalShellIntegrationInjector
@@ -69,6 +76,8 @@ import org.jetbrains.plugins.terminal.session.impl.TerminalWriteBytesEvent
 import org.jetbrains.plugins.terminal.session.impl.dto.CellPixelSizeDto
 import org.jetbrains.plugins.terminal.session.impl.dto.TerminalGridGeometryDto
 import org.jetbrains.plugins.terminal.session.impl.dto.TerminalStateDto
+import org.jetbrains.plugins.terminal.settings.impl.TerminalSessionPersistedTab
+import org.jetbrains.plugins.terminal.settings.impl.TerminalTabsStorage
 import org.jetbrains.plugins.terminal.startup.TerminalProcessType
 import org.junit.jupiter.api.Assumptions
 import org.junit.jupiter.api.Test
@@ -292,6 +301,27 @@ internal class TerminalPersistentSessionStartTest {
         sessionScope.coroutineContext.job.cancelAndJoin()
       }
     }
+  }
+
+  @Test
+  fun `the close of a pending tab ends its persistent session and its process`() = runTest {
+    allowPersistentSessions(scope.asDisposable())
+    val running = startLoopback()
+    running.awaitReady()
+    // As after a reopen of the project: the persistent session runs with no frontend session.
+    running.detach()
+
+    withContext(Dispatchers.EDT) {
+      val toolWindow = restoreStoredTabs(storedTab(newId()), storedTab(running.id))
+      withTerminalToolWindowManager(project) {
+        val pending = toolWindow.contentManager.contents[1]
+        assertThat(pending.getPendingTerminalTab()?.persistentSessionId).isEqualTo(running.id.uid)
+        toolWindow.contentManager.removeContent(pending, true)
+      }
+    }
+
+    running.assertExited()
+    assertThat(managerApi().getSession(project.projectId(), running.id)).isNull()
   }
 
   @Test
@@ -538,6 +568,36 @@ internal class TerminalPersistentSessionStartTest {
       val exited = withTimeoutOrNull(10.seconds) { process.onExit().await() } != null
       assertThat(exited).describedAs("The process $processId is alive").isTrue()
     }
+  }
+
+  private fun storedTab(id: TerminalPersistentSessionId): TerminalSessionPersistedTab = TerminalSessionPersistedTab(
+    name = null,
+    isUserDefinedName = false,
+    shellCommand = listOf("/bin/sh", "-c", "exec cat -u"),
+    workingDirectory = tempDir.toString(),
+    envVariables = emptyMap(),
+    processType = TerminalProcessType.NON_SHELL,
+    persistentSessionId = id.uid,
+  )
+
+  /**
+   * Stores [tabs] and shows the tool window, so it has a content for each stored tab, as `TerminalToolWindowTabsPersistenceTest` does.
+   * Only the selected tab is built. It starts no session, because the headless tool window never shows its UI.
+   */
+  @Suppress("JavaDefaultMethodsNotOverriddenByDelegation")
+  private suspend fun TestContext.restoreStoredTabs(vararg tabs: TerminalSessionPersistedTab): ToolWindow {
+    TerminalTestUtil.setTerminalEngineForTest(TerminalEngine.REWORKED, scope.asDisposable())
+    TrustedProjects.setProjectTrusted(project, true)
+    TerminalTabsStorage.getInstance(project).updateStoredTabs(tabs.toList())
+    val toolWindow = ToolWindowManager.getInstance(project)
+      .registerToolWindow(RegisterToolWindowTask(id = TerminalToolWindowFactory.TOOL_WINDOW_ID))
+    TerminalToolWindowInitializer.performInitialization(toolWindow)
+    // The headless tool window is never visible and sends no event, so the test sends it for a visible tool window.
+    val visibleToolWindow = object : ToolWindowEx by (toolWindow as ToolWindowEx) {
+      override fun isVisible(): Boolean = true
+    }
+    (TerminalToolWindowTabsManager.getInstance(project) as TerminalToolWindowTabsManagerImpl).onToolWindowShown(visibleToolWindow)
+    return toolWindow
   }
 
   private fun startupOptions(id: TerminalPersistentSessionId): ShellStartupOptions.Builder {
