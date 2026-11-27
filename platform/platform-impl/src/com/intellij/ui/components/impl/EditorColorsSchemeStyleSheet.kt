@@ -9,6 +9,7 @@ import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.html.CssAttributesEx
 import java.awt.Color
 import java.awt.Font
+import java.lang.ref.WeakReference
 import javax.swing.text.Element
 import javax.swing.text.Style
 import javax.swing.text.StyleConstants
@@ -16,8 +17,13 @@ import javax.swing.text.html.CSS
 import javax.swing.text.html.HTML
 import javax.swing.text.html.StyleSheet
 
-internal class EditorColorsSchemeStyleSheet(private val editorColorsScheme: EditorColorsScheme) : StyleSheet() {
+/**
+ * Holds the scheme weakly, because the JDK `CSS.styleSheet` of a shared style sheet can keep this one after its pane is gone.
+ * A strong reference would then keep the editor of that pane.
+ */
+internal class EditorColorsSchemeStyleSheet(editorColorsScheme: EditorColorsScheme) : StyleSheet() {
 
+  private val editorColorsSchemeRef = WeakReference(editorColorsScheme)
   private val computedStyles = mutableMapOf<String, Style>()
 
   override fun getRule(selector: String): Style? {
@@ -37,10 +43,13 @@ internal class EditorColorsSchemeStyleSheet(private val editorColorsScheme: Edit
     return null
   }
 
-  private fun getTokenRule(token: String): Style =
-    computedStyles.computeIfAbsent(token) { createTokenRule(it) }
+  private fun getTokenRule(token: String): Style? {
+    computedStyles[token]?.let { return it }
+    val editorColorsScheme = editorColorsSchemeRef.get() ?: return null
+    return createTokenRule(editorColorsScheme, token).also { computedStyles[token] = it }
+  }
 
-  private fun createTokenRule(token: String): Style {
+  private fun createTokenRule(editorColorsScheme: EditorColorsScheme, token: String): Style {
     val attributes = editorColorsScheme.getAttributes(TextAttributesKey.createTextAttributesKey(token), true)
     val result = NamedStyle(token, null)
     attributes.foregroundColor?.let { result.addAttribute(CSS.Attribute.COLOR, colorValue(it)) }

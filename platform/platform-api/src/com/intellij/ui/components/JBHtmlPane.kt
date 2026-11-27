@@ -127,6 +127,11 @@ open class JBHtmlPane : JEditorPane, Disposable, ExtendableHTMLViewFactory.Scale
   private val service: ImplService = ApplicationManager.getApplication().service()
   private var myText: @Nls String = "" // getText() surprisingly crashes…, let's cache the text
   private var myCurrentDefaultStyleSheet: StyleSheet? = null
+
+  /**
+   * Keeps the scheme of [myCurrentDefaultStyleSheet], because [ImplService.getEditorColorsSchemeStyleSheet] holds it weakly.
+   */
+  private var myCurrentColorsScheme: EditorColorsScheme? = null
   private val mutableBackgroundFlow: MutableStateFlow<Color> = MutableStateFlow(background)
   private val myStyleConfiguration: JBHtmlPaneStyleConfiguration
   private val myPaneConfiguration: JBHtmlPaneConfiguration
@@ -291,7 +296,9 @@ open class JBHtmlPane : JEditorPane, Disposable, ExtendableHTMLViewFactory.Scale
     val baseFontSize = (font.size / contentsScaleFactor).roundToInt()
 
     newStyleSheet.addStyleSheet(service.getDefaultStyleSheet(background, contentsScaleFactor, baseFontSize, myStyleConfiguration))
-    newStyleSheet.addStyleSheet(service.getEditorColorsSchemeStyleSheet(myStyleConfiguration.colorSchemeProvider()))
+    val colorsScheme = myStyleConfiguration.colorSchemeProvider()
+      .also { myCurrentColorsScheme = it }
+    newStyleSheet.addStyleSheet(service.getEditorColorsSchemeStyleSheet(colorsScheme))
     myPaneConfiguration.customStyleSheetProviders.forEach {
       newStyleSheet.addStyleSheet(it(this))
     }
