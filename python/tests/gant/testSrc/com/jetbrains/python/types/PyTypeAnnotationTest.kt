@@ -6537,7 +6537,7 @@ class PyTypeAnnotationTest : PyCodeInsightTestCase() {
 
   @Test
   @TestFor(issues = ["PY-87570"])
-  // The base names the class, so the type parameters of the class go through a cycle and are not cached
+  // The base refers to its own class, so recursion prevents caching.
   @TestCaseOptions(assertRecursionPrevention = false, assertMissedCache = false)
   fun `base class parameterized with quoted reference to its subclass`() = test(
     """

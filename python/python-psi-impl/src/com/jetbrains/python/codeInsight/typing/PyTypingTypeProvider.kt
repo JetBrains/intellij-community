@@ -1127,20 +1127,12 @@ class PyTypingTypeProvider : PyTypeProviderWithCustomContext<Context?>() {
 
     private fun collectTypeParameters(cls: PyClass, context: Context): List<PyTypeParameterType> {
       PyCodeInsightCounters.inc(PyCodeInsightCounters.Counter.TYPE_PARAMETER_QUERIES)
-      // A type alias on the stack, a disabled scope and the type representation mode each change what the walk
-      // answers, and none of them is part of the key, so such a query is answered by walking. Keying by the state
-      // as well would make the first two cacheable, and it breaks the cycle that
-      // getAncestorTypesWithMetaClassInstances closes by re-entering itself: `Generic metaclasses are not
-      // supported` then fails. The counter says how many queries this costs.
+      // This context state affects the result but is absent from the cache key.
       if (!context.isTypeAliasStackEmpty || !context.isComputeTypeParameterScopeEnabled) {
         PyCodeInsightCounters.inc(PyCodeInsightCounters.Counter.TYPE_PARAMETER_BYPASSES)
         return computeTypeParameters(cls, context)
       }
-      // The walk reads the bases of the class and the type parameters of each, and gives the same answer for the
-      // same class in the same type context. The helper keeps no answer that a recursion guard cut short, which
-      // is what a partial walk through a cycle would be.
       return PyUtil.getParameterizedCachedValueOutsideRecursion(cls, context.typeContext) {
-        // The callers share the list, so it must not change
         Collections.unmodifiableList(computeTypeParameters(cls, context))
       }
     }

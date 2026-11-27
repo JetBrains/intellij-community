@@ -244,7 +244,7 @@ abstract class PyCodeInsightTestCase {
     val enableInfos: Boolean = false,
     val languageLevel: LanguageLevel = LanguageLevel.PYTHON316,
     val assertRecursionPrevention: Boolean = true,
-    /** False lets a cache skip a value that a prevented recursion computed. A test with an expected cycle sets it. */
+    /** Set to false when expected recursion prevents caching. */
     val assertMissedCache: Boolean = true,
     val assertSdkRootsNotParsed: Boolean = true,
     val enablePyAnyType: Boolean = true,

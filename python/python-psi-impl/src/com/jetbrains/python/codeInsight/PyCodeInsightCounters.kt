@@ -14,9 +14,8 @@ import java.util.concurrent.atomic.LongAdder
  * For the Django template support of the Django plugin, it counts the scans of the tag libraries and of the `{% load %}`
  * tags of a template, and the scans for the calls that get the value of an assignment. For the constraint solver of the
  * native type inference, it counts the constraint problems built and the inference variables added to them, which tell
- * a larger problem from a problem built more than once. For the type parameters of a generic class, it counts the
- * queries, the walks that answer them, and the queries that the state of the context rather than the type context
- * decides, which together tell a query that repeats an answer from one that needs a new walk.
+ * a larger problem from a problem built more than once.
+ * For generic classes, it counts type parameter queries, evaluations, and cache bypasses.
  * For the pytest support, it counts the stub index scans for the fixture decorators.
  * [Counter] is a closed set, so the counters of a plugin that builds on the Python support are here too.
  *
