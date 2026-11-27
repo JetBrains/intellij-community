@@ -39,34 +39,27 @@ internal fun ijPluginReportRequested(): Boolean = System.getProperty(IJ_PLUGIN_R
  * What the `BUILD.bazel` of a plugin states about its `ij_plugin` target.
  *
  * [label] is the `ij_plugin` target in the recorded form of the targets JSON. [directoryName] is the `directory_name`
- * attribute of the target, or `null` for `$auto`. [statesNonClasspathData] says whether the `ij_plugin_module` of the
- * main module states `non_classpath_data`.
+ * attribute of the target, or `null` for `$auto`.
  */
 internal class IjPluginDeclaration(
   @JvmField val label: String,
   @JvmField val directoryName: String?,
-  @JvmField val statesNonClasspathData: Boolean,
 )
 
 /**
  * The declaration of the `ij_plugin` target [label] of [mainModule] in the text [buildFile] of its `BUILD.bazel`.
  *
- * The converter writes `directory_name` into the `plugin <main module>` section and `non_classpath_data` into the
- * `build <main module>` section, as a person states them. So a read of the two sections finds both attributes.
+ * The converter writes `directory_name` into the `plugin <main module>` section, as a person states it.
  */
 internal fun readIjPluginDeclaration(label: String, mainModule: String, buildFile: String): IjPluginDeclaration {
   val pluginSection = generatedSection(buildFile, "plugin $mainModule").orEmpty()
-  val buildSection = generatedSection(buildFile, "build $mainModule").orEmpty()
   return IjPluginDeclaration(
     label = label,
     directoryName = DIRECTORY_NAME_ATTRIBUTE.find(pluginSection)?.groupValues?.get(1)?.takeIf { it != "\$auto" },
-    statesNonClasspathData = buildSection.contains("ij_plugin_module(") && NON_CLASSPATH_DATA_ATTRIBUTE.containsMatchIn(buildSection),
   )
 }
 
 private val DIRECTORY_NAME_ATTRIBUTE = Regex("""\bdirectory_name\s*=\s*"([^"]*)"""")
-
-private val NON_CLASSPATH_DATA_ATTRIBUTE = Regex("""\bnon_classpath_data\s*=""")
 
 /** The text of the generated section [sectionName] of [buildFile], or `null` when the file has no such section. */
 private fun generatedSection(buildFile: String, sectionName: String): String? {
@@ -83,13 +76,188 @@ private fun generatedSection(buildFile: String, sectionName: String): String? {
 /**
  * The module declaration in the `build <module>` section of its `BUILD.bazel`. [packedDeps] says whether the section
  * states `packed_deps`. The converter writes that attribute for a module whose libraries the plugin packs.
+ *
+ * [copies] are the files that the `non_classpath_data` of the module copies into the plugin directory. [unreadCopies]
+ * names each `non_classpath_data` entry that the generator cannot read, so the copies of the module are unknown.
  */
-internal class IjPluginModuleDeclaration(@JvmField val packedDeps: Boolean)
+internal class IjPluginModuleDeclaration(
+  @JvmField val packedDeps: Boolean,
+  @JvmField val copies: List<IjPluginCopy> = emptyList(),
+  @JvmField val unreadCopies: List<String> = emptyList(),
+)
 
-/** The module declaration of [module] in the text [buildFile], or `null` when the file has no `build <module>` section. */
-internal fun readIjPluginModuleDeclaration(module: String, buildFile: String): IjPluginModuleDeclaration? {
+/**
+ * One copy into the plugin directory: a file or a directory tree at [destination], from [source], with [mode].
+ * [mode] is `420` for `0644` and `493` for `0755`.
+ */
+internal data class IjPluginCopy(
+  @JvmField val destination: String,
+  @JvmField val source: Path,
+  @JvmField val directory: Boolean,
+  @JvmField val mode: Int,
+) {
+  override fun toString(): String = (if (directory) "tree " else "file ") + destination + " from " + source + (if (directory) "" else " mode " + Integer.toOctalString(mode))
+}
+
+/**
+ * The module declaration of [module] in the text [buildFile] of the package at [packageDir], or `null` when the file
+ * has no `build <module>` section.
+ *
+ * The converter copies `non_classpath_data` into the build section as a person states it. The generator reads an entry
+ * that names a `pkg_files` target in one of two forms. A tree copy is `srcs` as a `glob` of one pattern that takes every
+ * file below a directory, with `strip_prefix = strip_prefix.from_pkg` of that directory or of a directory above it. A
+ * file copy is `srcs` as a list of files. Each may state `prefix` and `attributes = pkg_attributes(mode = "...")`. Any
+ * other entry or attribute is an unread copy. [otherPackage] gives the text and the directory of the `BUILD.bazel` of
+ * an absolute package label such as `//pkg`, or `null` when the run cannot read it.
+ */
+internal fun readIjPluginModuleDeclaration(
+  module: String,
+  buildFile: String,
+  packageDir: Path,
+  otherPackage: (String) -> Pair<String, Path>? = { null },
+): IjPluginModuleDeclaration? {
   val section = generatedSection(buildFile, "build $module") ?: return null
-  return IjPluginModuleDeclaration(packedDeps = section.contains("ij_plugin_module(") && PACKED_DEPS_ATTRIBUTE.containsMatchIn(section))
+  val isPluginModule = section.contains("ij_plugin_module(")
+  val copies = ArrayList<IjPluginCopy>()
+  val unread = ArrayList<String>()
+  val data = if (isPluginModule) NON_CLASSPATH_DATA_ATTRIBUTE.find(section) else null
+  if (data != null) {
+    val list = STRING_LITERAL.findAll(data.groupValues[1]).map { it.groupValues[1] }.toList()
+    for (entry in list) {
+      val (text, directory) = when {
+        entry.startsWith(":") -> buildFile to packageDir
+        entry.startsWith("//") || entry.startsWith(COMMUNITY_REPOSITORY_PREFIX) -> otherPackage(entry.substringBefore(':'))
+        else -> null
+      } ?: (null to null)
+      val name = if (':' in entry) entry.substringAfter(':') else entry.substringAfterLast('/')
+      val call = if (text == null) null else findPkgFilesCall(text, name)
+      val parsed = if (call == null || directory == null) null else readPkgFiles(call, directory)
+      if (parsed == null) unread.add(entry) else copies.addAll(parsed)
+    }
+  }
+  return IjPluginModuleDeclaration(
+    packedDeps = isPluginModule && PACKED_DEPS_ATTRIBUTE.containsMatchIn(section),
+    copies = copies,
+    unreadCopies = unread,
+  )
+}
+
+private val NON_CLASSPATH_DATA_ATTRIBUTE = Regex("""\bnon_classpath_data\s*=\s*\[([^\]]*)\]""")
+
+private val STRING_LITERAL = Regex(""""([^"]*)"""")
+
+private val PKG_FILES_ATTRIBUTES = setOf("name", "srcs", "prefix", "strip_prefix", "attributes", "visibility")
+
+/** The argument text of the `pkg_files(...)` call named [name] in [buildFile], or `null` when there is none. */
+private fun findPkgFilesCall(buildFile: String, name: String): String? {
+  var from = 0
+  while (true) {
+    val start = buildFile.indexOf("pkg_files(", from)
+    if (start == -1) return null
+    val open = start + "pkg_files".length
+    val close = matchingParenthesis(buildFile, open) ?: return null
+    val arguments = buildFile.substring(open + 1, close)
+    if (topLevelArguments(arguments).get("name") == "\"$name\"") return arguments
+    from = close
+  }
+}
+
+/** The index of the parenthesis that closes the one at [open], or `null` when the text does not close it. */
+private fun matchingParenthesis(text: String, open: Int): Int? {
+  var depth = 0
+  var inString = false
+  for (i in open until text.length) {
+    val c = text[i]
+    if (inString) {
+      if (c == '"' && text[i - 1] != '\\') inString = false
+      continue
+    }
+    when (c) {
+      '"' -> inString = true
+      '(', '[', '{' -> depth++
+      ')', ']', '}' -> {
+        depth--
+        if (depth == 0) return i
+      }
+    }
+  }
+  return null
+}
+
+/** The keyword arguments of a call text, keyed by name, each value trimmed. A positional argument gets the key `""`. */
+private fun topLevelArguments(arguments: String): Map<String, String> {
+  val result = LinkedHashMap<String, String>()
+  var depth = 0
+  var inString = false
+  var start = 0
+  fun flush(end: Int) {
+    val part = arguments.substring(start, end).trim()
+    if (part.isEmpty() || part.startsWith("#")) return
+    val equals = part.indexOf('=')
+    if (equals == -1 || part.substring(0, equals).trim().any { !it.isLetterOrDigit() && it != '_' }) result.put("", part)
+    else result.put(part.substring(0, equals).trim(), part.substring(equals + 1).trim())
+  }
+  for ((i, c) in arguments.withIndex()) {
+    if (inString) {
+      if (c == '"' && arguments[i - 1] != '\\') inString = false
+      continue
+    }
+    when (c) {
+      '"' -> inString = true
+      '(', '[', '{' -> depth++
+      ')', ']', '}' -> depth--
+      ',' -> if (depth == 0) {
+        flush(i)
+        start = i + 1
+      }
+    }
+  }
+  flush(arguments.length)
+  return result
+}
+
+private val GLOB_ONE_TREE = Regex("""^glob\(\s*\[\s*"([^"*]+)/\*\*"\s*,?\s*]\s*,?\s*\)$""")
+
+private val FILE_LIST = Regex("""^\[\s*("[^"*]+"\s*,?\s*)+]$""")
+
+private val STRIP_FROM_PACKAGE = Regex("""^strip_prefix\.from_pkg\(\s*(?:"([^"]*)")?\s*\)$""")
+
+private val PKG_MODE = Regex("""^pkg_attributes\(\s*mode\s*=\s*"(0?[0-7]{3})"\s*,?\s*\)$""")
+
+/** The copies of one `pkg_files` call, or `null` when it has a form that [readIjPluginModuleDeclaration] does not read. */
+private fun readPkgFiles(arguments: String, packageDir: Path): List<IjPluginCopy>? {
+  val values = topLevelArguments(arguments)
+  if (values.keys.any { it !in PKG_FILES_ATTRIBUTES }) return null
+  val prefix = values.get("prefix")?.let { STRING_LITERAL.matchEntire(it)?.groupValues?.get(1) ?: return null }.orEmpty().trim('/')
+  val mode = values.get("attributes")?.let { attributes -> PKG_MODE.matchEntire(attributes)?.groupValues?.get(1)?.toInt(8) ?: return null } ?: 420
+  val strip = values.get("strip_prefix")?.let { STRIP_FROM_PACKAGE.matchEntire(it) ?: return null }
+  val stripDirectory = strip?.groupValues?.get(1)?.trim('/')
+  val srcs = values.get("srcs") ?: return null
+  fun destination(relative: String) = if (prefix.isEmpty()) relative else "$prefix/$relative"
+  GLOB_ONE_TREE.matchEntire(srcs)?.let { tree ->
+    val directory = tree.groupValues[1].trim('/')
+    if (strip == null) return null
+    val below = when {
+      stripDirectory.isNullOrEmpty() -> directory
+      directory == stripDirectory -> ""
+      directory.startsWith("$stripDirectory/") -> directory.removePrefix("$stripDirectory/")
+      else -> return null
+    }
+    val treeDestination = listOf(prefix, below).filter { it.isNotEmpty() }.joinToString("/")
+    return listOf(IjPluginCopy(destination = treeDestination, source = packageDir.resolve(directory).normalize(), directory = true, mode = mode))
+  }
+  if (!FILE_LIST.matches(srcs)) return null
+  val result = ArrayList<IjPluginCopy>()
+  for (file in STRING_LITERAL.findAll(srcs).map { it.groupValues[1] }) {
+    val relative = when {
+      strip == null -> file.substringAfterLast('/')
+      stripDirectory.isNullOrEmpty() -> file
+      file.startsWith("$stripDirectory/") -> file.removePrefix("$stripDirectory/")
+      else -> return null
+    }
+    result.add(IjPluginCopy(destination = destination(relative), source = packageDir.resolve(file).normalize(), directory = false, mode = mode))
+  }
+  return result
 }
 
 private val PACKED_DEPS_ATTRIBUTE = Regex("""\bpacked_deps\s*=""")
@@ -138,7 +306,8 @@ internal enum class IjPluginDeviation(@JvmField val text: String) {
   CONTENT_MODULE_FACTS("a content module whose descriptor or build section the generator cannot read"),
   RELOCATED_CONTENT_MODULE_JAR("a relocated content_module_jar"),
   CLASSPATH_ORDER("a classpath order other than the default order"),
-  FILES_WITHOUT_NON_CLASSPATH_DATA("copied files, and the ij_plugin_module of the main module states no non_classpath_data"),
+  COPIES_DIFFER("copied files that the non_classpath_data of the plugin modules states differently"),
+  UNREAD_COPIES("a copy or a non_classpath_data entry that the generator cannot compare"),
   DIRECTORY_NAME("a plugin directory other than the one of the ij_plugin target"),
   VARIANTS("layout variants"),
   MARKERS("descriptor markers"),
@@ -226,10 +395,7 @@ internal fun checkIjPluginConformance(
   if (packaging.classpathJars.isNotEmpty()) {
     add(IjPluginDeviation.CLASSPATH_ORDER, packaging.classpathJars.joinToString())
   }
-  val copies = packaging.files.keys + packaging.executables
-  if (copies.isNotEmpty() && declaration?.statesNonClasspathData != true) {
-    add(IjPluginDeviation.FILES_WITHOUT_NON_CLASSPATH_DATA, copies.sorted().joinToString())
-  }
+  checkCopies(mainModule = mainModule, packaging = packaging, entry = baseline, index = index, moduleFacts = moduleFacts, add = ::add)
   val directoryName = declaration?.directoryName ?: derivedPluginDirectoryName(mainModule)
   if (packaging.pluginDirectory != directoryName) {
     add(IjPluginDeviation.DIRECTORY_NAME, "${packaging.pluginDirectory}, and the ij_plugin target states $directoryName")
@@ -288,6 +454,119 @@ private fun checkPlacement(
       add(IjPluginDeviation.CONTENT_MODULE_PLACEMENT, "$module at $destination, and its descriptors place it at $expected")
     }
   }
+}
+
+/**
+ * Compares the copies of [packaging] with the copies that the `non_classpath_data` of the main module and of each
+ * content module of [entry] states, because the bridge copies exactly those. The comparison is file by file: a tree
+ * copy stands for each file below its directory, and a directory with a `BUILD.bazel` of its own is another package.
+ * A file of a tree copy of the plan keeps its source mode. A directory artifact, an executable pattern, a copy of a
+ * target and an unread `non_classpath_data` entry are deviations, because the generator cannot compare them.
+ */
+private fun checkCopies(
+  mainModule: String,
+  packaging: DistSimplePackaging,
+  entry: PluginDescriptorEntry?,
+  index: DistBazelIndex,
+  moduleFacts: IjPluginModuleFacts,
+  add: (IjPluginDeviation, String) -> Unit,
+) {
+  val planned = HashSet<IjPluginCopy>()
+  val unread = ArrayList<String>()
+  for ((destination, label) in packaging.files) {
+    val prefix = packaging.filePrefixes.get(destination)
+    when {
+      destination in packaging.treeFiles -> unread.add("the directory artifact $label at $destination")
+      prefix != null -> planned.add(IjPluginCopy(destination = destination, source = repositoryPath(prefix, index), directory = true, mode = 420))
+      else -> {
+        val source = labelPath(label, index)
+        if (source == null || !Files.isRegularFile(source)) {
+          unread.add("the target $label at $destination")
+          continue
+        }
+        val mode = if (destination in packaging.executables) 493 else 420
+        planned.add(IjPluginCopy(destination = destination, source = source, directory = false, mode = mode))
+      }
+    }
+  }
+  packaging.executables.filter { it !in packaging.files }.mapTo(unread) { "the executable pattern $it" }
+  val declared = HashSet<IjPluginCopy>()
+  val modules = linkedSetOf(mainModule) + entry?.contentModules.orEmpty().map { it.name }.filter { index.location(it) != null }
+  for (module in modules) {
+    val declaration = moduleFacts.declaration(module)
+    if (declaration == null) {
+      if (module == mainModule) unread.add("the build section of $module")
+      continue
+    }
+    declaration.unreadCopies.mapTo(unread) { "the non_classpath_data entry $it of $module" }
+    declared.addAll(declaration.copies)
+  }
+  if (unread.isNotEmpty()) {
+    add(IjPluginDeviation.UNREAD_COPIES, unread.joinToString())
+  }
+  val plannedFiles = expandCopies(planned, keepSourceModes = true)
+  val declaredFiles = expandCopies(declared, keepSourceModes = false)
+  if (plannedFiles != declaredFiles) {
+    val plannedOnly = (plannedFiles - declaredFiles).map { it.toString() }.sorted()
+    val declaredOnly = (declaredFiles - plannedFiles).map { it.toString() }.sorted()
+    fun shown(files: List<String>) = files.take(SHOWN_COPIES).joinToString() + if (files.size > SHOWN_COPIES) " and ${files.size - SHOWN_COPIES} more" else ""
+    add(IjPluginDeviation.COPIES_DIFFER, "only the plan copies [${shown(plannedOnly)}], only the non_classpath_data copies [${shown(declaredOnly)}]")
+  }
+}
+
+private const val SHOWN_COPIES = 3
+
+/**
+ * Each file that [copies] place, as a file copy. A tree copy takes each regular file below its directory and stops at a
+ * directory with a `BUILD.bazel` or a `BUILD` of its own. With [keepSourceModes], a file of a tree takes `0755` when its
+ * source is executable, else the mode of the copy.
+ */
+private fun expandCopies(copies: Collection<IjPluginCopy>, keepSourceModes: Boolean): Set<IjPluginCopy> {
+  val result = HashSet<IjPluginCopy>()
+  for (copy in copies) {
+    if (!copy.directory) {
+      result.add(copy)
+      continue
+    }
+    if (!Files.isDirectory(copy.source)) continue
+    Files.walkFileTree(copy.source, object : java.nio.file.SimpleFileVisitor<Path>() {
+      override fun preVisitDirectory(dir: Path, attrs: java.nio.file.attribute.BasicFileAttributes): java.nio.file.FileVisitResult {
+        if (dir != copy.source && (Files.exists(dir.resolve("BUILD.bazel")) || Files.exists(dir.resolve("BUILD")))) {
+          return java.nio.file.FileVisitResult.SKIP_SUBTREE
+        }
+        return java.nio.file.FileVisitResult.CONTINUE
+      }
+
+      override fun visitFile(file: Path, attrs: java.nio.file.attribute.BasicFileAttributes): java.nio.file.FileVisitResult {
+        if (attrs.isRegularFile) {
+          val relative = copy.source.relativize(file).toString().replace('\\', '/')
+          val destination = if (copy.destination.isEmpty()) relative else "${copy.destination}/$relative"
+          val mode = if (keepSourceModes && Files.isExecutable(file)) 493 else copy.mode
+          result.add(IjPluginCopy(destination = destination, source = file.normalize(), directory = false, mode = mode))
+        }
+        return java.nio.file.FileVisitResult.CONTINUE
+      }
+    })
+  }
+  return result
+}
+
+/** The file of a repository-relative path of the run: a path below `community/` against the community root. */
+private fun repositoryPath(relativePath: String, index: DistBazelIndex): Path {
+  val communityPath = index.communityRelativePath(relativePath)
+  return (if (communityPath == null) index.projectRoot.resolve(relativePath) else index.communityRoot.resolve(communityPath)).normalize()
+}
+
+/** The file of a source label in the recorded form, or `null` for a label of another repository. */
+private fun labelPath(label: String, index: DistBazelIndex): Path? {
+  val root = when {
+    label.startsWith(COMMUNITY_REPOSITORY_PREFIX) -> index.communityRoot
+    label.startsWith("//") -> index.projectRoot
+    else -> return null
+  }
+  val packagePath = label.substringAfter("//").substringBefore(':')
+  val name = if (':' in label) label.substringAfter(':') else packagePath.substringAfterLast('/')
+  return root.resolve(packagePath).resolve(name).normalize()
 }
 
 /**

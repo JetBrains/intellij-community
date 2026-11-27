@@ -415,8 +415,16 @@ internal class DistBuildSections private constructor(
     }
 
     override fun declaration(module: String): IjPluginModuleDeclaration? {
-      val file = index.packageDir(module)?.resolve(BUILD_FILE_NAME)?.takeIf { Files.isRegularFile(it) } ?: return null
-      return readIjPluginModuleDeclaration(module, buildFiles.computeIfAbsent(file) { Files.readString(it) })
+      val packageDir = index.packageDir(module) ?: return null
+      val file = packageDir.resolve(BUILD_FILE_NAME).takeIf { Files.isRegularFile(it) } ?: return null
+      val isCommunity = index.isCommunity(module) == true
+      return readIjPluginModuleDeclaration(module, buildFiles.computeIfAbsent(file) { Files.readString(it) }, packageDir) { label ->
+        // A `//pkg` label of a community package names a community package.
+        val root = if (label.startsWith(COMMUNITY_REPOSITORY_PREFIX) || isCommunity) index.communityRoot else index.projectRoot
+        val directory = root.resolve(label.substringAfter("//"))
+        val other = directory.resolve(BUILD_FILE_NAME)
+        if (Files.isRegularFile(other)) buildFiles.computeIfAbsent(other) { Files.readString(it) } to directory else null
+      }
     }
   }
 

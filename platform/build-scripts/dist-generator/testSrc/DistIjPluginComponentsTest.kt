@@ -33,7 +33,7 @@ class DistIjPluginComponentsTest {
     "@lib//:c-pair" to listOf("c-first-1.0.jar", "c-second-1.0.jar"),
   )
 
-  private val declaration = IjPluginDeclaration(label = "//plugins/c:c_plugin", directoryName = null, statesNonClasspathData = false)
+  private val declaration = IjPluginDeclaration(label = "//plugins/c:c_plugin", directoryName = null)
 
   @Test
   fun `a plugin with the jars of the convention conforms`() {
@@ -91,13 +91,107 @@ class DistIjPluginComponentsTest {
   }
 
   @Test
-  fun `a copied file conforms only when the ij_plugin_module states non_classpath_data`() {
-    val packaging = packaging(files = mapOf("bin" to "//plugins/c:dist_resources"), executables = listOf("bin/run.sh"))
+  fun `a tree copy conforms only when the non_classpath_data states the same tree at the same destination`() {
+    for (file in listOf("plugins/c/dist/adapter/main.js", "plugins/c/dist/adapter/lib/util.js", "plugins/c/dist/adapter/nested/BUILD.bazel")) {
+      Files.createDirectories(dir.resolve(file).parent)
+      Files.writeString(dir.resolve(file), "")
+    }
+    val packaging = packaging(files = mapOf("adapter" to "//plugins/c:dist_resources"), filePrefixes = mapOf("adapter" to "plugins/c/dist/adapter"))
+    val tree = IjPluginCopy(destination = "adapter", source = dir.resolve("plugins/c/dist/adapter"), directory = true, mode = 420)
+    // A tree of the parent directory at the plugin root places the same files.
+    val parentTree = IjPluginCopy(destination = "", source = dir.resolve("plugins/c/dist"), directory = true, mode = 420)
 
-    assertThat(check(packaging).deviations.map { it.toString() })
-      .containsExactly("copied files, and the ij_plugin_module of the main module states no non_classpath_data: bin, bin/run.sh")
-    val withData = IjPluginDeclaration(label = declaration.label, directoryName = null, statesNonClasspathData = true)
-    assertThat(check(packaging, declaration = withData).conforming).isTrue()
+    assertThat(check(packaging, moduleFacts = facts(copies = listOf(tree))).conforming).isTrue()
+    assertThat(check(packaging(files = mapOf("dist" to "//plugins/c:dist_resources"), filePrefixes = mapOf("dist" to "plugins/c/dist")),
+                     moduleFacts = facts(copies = listOf(parentTree.copy(destination = "dist")))).conforming).isTrue()
+    assertThat(check(packaging, moduleFacts = facts(copies = listOf(tree.copy(destination = "other")))).deviations.map { it.deviation })
+      .containsExactly(IjPluginDeviation.COPIES_DIFFER)
+    // The file of the nested package is outside the tree.
+    assertThat(check(packaging).deviations.map { it.toString() }).containsExactly(
+      "copied files that the non_classpath_data of the plugin modules states differently: only the plan copies [" +
+      "file adapter/lib/util.js from ${dir.resolve("plugins/c/dist/adapter/lib/util.js")} mode 644, " +
+      "file adapter/main.js from ${dir.resolve("plugins/c/dist/adapter/main.js")} mode 644], only the non_classpath_data copies []",
+    )
+    // A copy that only the non_classpath_data states would reach the plugin directory under the bridge.
+    assertThat(check(packaging(), moduleFacts = facts(copies = listOf(tree))).deviations.map { it.deviation }).containsExactly(IjPluginDeviation.COPIES_DIFFER)
+  }
+
+  @Test
+  fun `a file copy conforms only with the same source and mode`() {
+    Files.createDirectories(dir.resolve("plugins/c/bin"))
+    Files.writeString(dir.resolve("plugins/c/bin/run.sh"), "")
+    val packaging = packaging(files = mapOf("bin/run.sh" to "//plugins/c:bin/run.sh"), executables = listOf("bin/run.sh"))
+    val file = IjPluginCopy(destination = "bin/run.sh", source = dir.resolve("plugins/c/bin/run.sh"), directory = false, mode = 493)
+
+    assertThat(check(packaging, moduleFacts = facts(copies = listOf(file))).conforming).isTrue()
+    assertThat(check(packaging, moduleFacts = facts(copies = listOf(file.copy(mode = 420)))).deviations.map { it.deviation })
+      .containsExactly(IjPluginDeviation.COPIES_DIFFER)
+  }
+
+  @Test
+  fun `a copy that the generator cannot compare does not conform`() {
+    val tree = packaging(files = mapOf("natives" to "//plugins/c:natives"), treeFiles = listOf("natives"))
+    val pattern = packaging(executables = listOf("bin/*.sh"))
+    val target = packaging(files = mapOf("bin/tool" to "//plugins/c:generated_tool"))
+    val unreadData = facts(unread = listOf(":rename"))
+
+    assertThat(check(tree).deviations.map { it.toString() }).contains("a copy or a non_classpath_data entry that the generator cannot compare: the directory artifact //plugins/c:natives at natives")
+    assertThat(check(pattern).deviations.map { it.toString() }).containsExactly("a copy or a non_classpath_data entry that the generator cannot compare: the executable pattern bin/*.sh")
+    assertThat(check(target).deviations.map { it.toString() }).contains("a copy or a non_classpath_data entry that the generator cannot compare: the target //plugins/c:generated_tool at bin/tool")
+    assertThat(check(packaging(), moduleFacts = unreadData).deviations.map { it.toString() })
+      .containsExactly("a copy or a non_classpath_data entry that the generator cannot compare: the non_classpath_data entry :rename of intellij.c")
+  }
+
+  @Test
+  fun `the module declaration reads the copies of the pkg_files targets of non_classpath_data`() {
+    val buildFile = """
+      |pkg_files(
+      |    name = "tree",
+      |    srcs = glob(["dist/adapter/**"]),
+      |    prefix = "adapter",
+      |    strip_prefix = strip_prefix.from_pkg("dist/adapter"),
+      |)
+      |
+      |pkg_files(
+      |    name = "js",
+      |    srcs = glob(["gen/js/**"]),
+      |    strip_prefix = strip_prefix.from_pkg("gen"),
+      |)
+      |
+      |pkg_files(
+      |    name = "tools",
+      |    srcs = ["bin/run.sh", "bin/stop.sh"],
+      |    prefix = "bin",
+      |    attributes = pkg_attributes(mode = "0755"),
+      |)
+      |
+      |pkg_files(
+      |    name = "renamed",
+      |    srcs = ["bin/run.sh"],
+      |    renames = {"bin/run.sh": "go.sh"},
+      |)
+      |
+      |### auto-generated section `build intellij.c` start
+      |ij_plugin_module(
+      |    name = "c",
+      |    non_classpath_data = [":tree", ":js", ":tools", ":renamed", "//other:data", "//shared:icons", "@external//:data"],
+      |)
+      |### auto-generated section `build intellij.c` end
+    """.trimMargin()
+
+    val shared = dir.resolve("shared")
+    val sharedBuildFile = "pkg_files(\n    name = \"icons\",\n    srcs = [\"icons/a.svg\"],\n    prefix = \"icons\",\n)\n"
+    val declaration = checkNotNull(readIjPluginModuleDeclaration("intellij.c", buildFile, dir) { if (it == "//shared") sharedBuildFile to shared else null })
+
+    assertThat(declaration.copies).containsExactly(
+      IjPluginCopy(destination = "adapter", source = dir.resolve("dist/adapter"), directory = true, mode = 420),
+      IjPluginCopy(destination = "js", source = dir.resolve("gen/js"), directory = true, mode = 420),
+      IjPluginCopy(destination = "bin/run.sh", source = dir.resolve("bin/run.sh"), directory = false, mode = 493),
+      IjPluginCopy(destination = "bin/stop.sh", source = dir.resolve("bin/stop.sh"), directory = false, mode = 493),
+      IjPluginCopy(destination = "icons/a.svg", source = shared.resolve("icons/a.svg"), directory = false, mode = 420),
+    )
+    assertThat(declaration.unreadCopies).containsExactly(":renamed", "//other:data", "@external//:data")
+    assertThat(declaration.packedDeps).isFalse()
   }
 
   @Test
@@ -106,7 +200,7 @@ class DistIjPluginComponentsTest {
 
     assertThat(check(renamed).deviations.map { it.toString() })
       .containsExactly("a plugin directory other than the one of the ij_plugin target: custom, and the ij_plugin target states c")
-    val stated = IjPluginDeclaration(label = declaration.label, directoryName = "custom", statesNonClasspathData = false)
+    val stated = IjPluginDeclaration(label = declaration.label, directoryName = "custom")
     assertThat(check(renamed, declaration = stated).conforming).isTrue()
   }
 
@@ -268,13 +362,13 @@ class DistIjPluginComponentsTest {
       |### auto-generated section `build intellij.c.content` end
     """.trimMargin()
 
-    assertThat(readIjPluginModuleDeclaration("intellij.c", buildFile)?.packedDeps).isTrue()
-    assertThat(readIjPluginModuleDeclaration("intellij.c.content", buildFile)?.packedDeps).isFalse()
-    assertThat(readIjPluginModuleDeclaration("intellij.d", buildFile)).isNull()
+    assertThat(readIjPluginModuleDeclaration("intellij.c", buildFile, dir)?.packedDeps).isTrue()
+    assertThat(readIjPluginModuleDeclaration("intellij.c.content", buildFile, dir)?.packedDeps).isFalse()
+    assertThat(readIjPluginModuleDeclaration("intellij.d", buildFile, dir)).isNull()
   }
 
   @Test
-  fun `the declaration reads the directory name of the plugin section and the data of the build section`() {
+  fun `the declaration reads the directory name of the plugin section`() {
     val buildFile = """
       |### auto-generated section `build intellij.c` start
       |ij_plugin_module(
@@ -303,9 +397,7 @@ class DistIjPluginComponentsTest {
     val plain = readIjPluginDeclaration(label = "//plugins/d:d_plugin", mainModule = "intellij.d", buildFile = buildFile)
 
     assertThat(stated.directoryName).isEqualTo("custom")
-    assertThat(stated.statesNonClasspathData).isTrue()
     assertThat(plain.directoryName).isNull()
-    assertThat(plain.statesNonClasspathData).isFalse()
   }
 
   @Test
@@ -468,10 +560,25 @@ class DistIjPluginComponentsTest {
     )
   }
 
-  /** The facts of modules with a `package` attribute among [packages] and with `packed_deps` among [packedDeps]. */
-  private fun facts(packages: Set<String> = emptySet(), packedDeps: Set<String> = emptySet()): IjPluginModuleFacts = object : IjPluginModuleFacts {
+  /**
+   * The facts of modules with a `package` attribute among [packages] and with `packed_deps` among [packedDeps]. The main
+   * module states [copies] and [unread] as its `non_classpath_data`.
+   */
+  private fun facts(
+    packages: Set<String> = emptySet(),
+    packedDeps: Set<String> = emptySet(),
+    copies: List<IjPluginCopy> = emptyList(),
+    unread: List<String> = emptyList(),
+  ): IjPluginModuleFacts = object : IjPluginModuleFacts {
     override fun hasPackageAttribute(module: String): Boolean = module in packages
-    override fun declaration(module: String): IjPluginModuleDeclaration = IjPluginModuleDeclaration(packedDeps = module in packedDeps)
+    override fun declaration(module: String): IjPluginModuleDeclaration {
+      val main = module == "intellij.c"
+      return IjPluginModuleDeclaration(
+        packedDeps = module in packedDeps,
+        copies = if (main) copies else emptyList(),
+        unreadCopies = if (main) unread else emptyList(),
+      )
+    }
   }
 
   /** The entry of a plugin with the content module `intellij.c.content` of [loading]. */
@@ -504,6 +611,8 @@ class DistIjPluginComponentsTest {
     crossHalf: Boolean = false,
     crossHalfCauses: Set<DistCrossHalfCause> = emptySet(),
     files: Map<String, String> = emptyMap(),
+    filePrefixes: Map<String, String> = emptyMap(),
+    treeFiles: List<String> = emptyList(),
     executables: List<String> = emptyList(),
   ): DistSimplePackaging {
     return DistSimplePackaging(
@@ -516,9 +625,9 @@ class DistIjPluginComponentsTest {
       contentModuleJarLabels = emptyMap(),
       classpathJars = emptyList(),
       files = files,
-      filePrefixes = emptyMap(),
+      filePrefixes = filePrefixes,
       executables = executables,
-      treeFiles = emptyList(),
+      treeFiles = treeFiles,
       testModules = emptyList(),
       crossHalfCauses = crossHalfCauses,
     )
