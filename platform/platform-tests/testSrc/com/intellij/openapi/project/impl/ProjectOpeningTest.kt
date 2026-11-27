@@ -6,6 +6,7 @@ import com.intellij.ide.impl.ProjectUtil
 import com.intellij.ide.impl.ProjectUtilCore
 import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.openapi.module.Module
+import com.intellij.openapi.module.ModuleManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ProjectManager
 import com.intellij.openapi.project.ProjectManagerListener
@@ -18,6 +19,7 @@ import com.intellij.openapi.wm.ex.ProjectFrameCapabilitiesService
 import com.intellij.openapi.wm.ex.ProjectFrameCapability
 import com.intellij.openapi.wm.ex.ProjectFrameUiPolicy
 import com.intellij.platform.DirectoryProjectConfigurator
+import com.intellij.platform.PlatformProjectOpenProcessor
 import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.assertions.Assertions.assertThat
@@ -140,6 +142,43 @@ class ProjectOpeningTest : BareTestFixtureTestCase() {
     assertThat(suppressedProject).isNotNull()
     suppressedProject!!.useProject { }
     assertThat(configuratorInvoked.get()).isFalse()
+  }
+
+  @Test
+  fun runDirectoryProjectConfiguratorsCreatesANonPersistentModule() {
+    val configuratorModule = Ref<Module>()
+    val configurator = object : DirectoryProjectConfigurator {
+      override fun configureProject(project: Project, baseDir: VirtualFile, moduleRef: Ref<Module>, isProjectCreatedWithWizard: Boolean) {
+        configuratorModule.set(moduleRef.get())
+      }
+    }
+    ExtensionTestUtil.maskExtensions(
+      ExtensionPointName.create<DirectoryProjectConfigurator>("com.intellij.directoryProjectConfigurator"),
+      listOf(configurator),
+      testRootDisposable,
+      fireEvents = false,
+    )
+
+    val projectDir = tempDir.root.toPath().resolve("non-persistent-module").createDirectories()
+    val project = runBlocking {
+      ProjectManagerEx.getInstanceEx().openProjectAsync(projectDir, OpenProjectTask { isNewProject = true })
+    }
+    assertThat(project).isNotNull()
+    project!!.useProject {
+      val module = runBlocking {
+        PlatformProjectOpenProcessor.runDirectoryProjectConfigurators(
+          projectFile = projectDir,
+          project = it,
+          newProject = false,
+          createModule = true,
+          persistentModule = false,
+        )
+      }
+      assertThat(module).isNotNull()
+      assertThat(module!!.canStoreSettings()).isFalse()
+      assertThat(configuratorModule.get()).isSameAs(module)
+      assertThat(ModuleManager.getInstance(it).modules).containsExactly(module)
+    }
   }
 
   @Test

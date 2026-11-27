@@ -355,12 +355,14 @@ class PlatformProjectOpenProcessor : ProjectOpenProcessor(), CommandLineProjectO
       return project
     }
 
+    /** With [persistentModule] false, the created module is non-persistent: it reaches no `.iml` file and vanishes with the process. */
     @JvmOverloads
     suspend fun runDirectoryProjectConfigurators(
       projectFile: Path,
       project: Project,
       newProject: Boolean,
-      createModule: Boolean = true
+      createModule: Boolean = true,
+      persistentModule: Boolean = true,
     ): Module? {
       project.putUserData(PROJECT_CONFIGURED_BY_PLATFORM_PROCESSOR, true)
 
@@ -369,7 +371,12 @@ class PlatformProjectOpenProcessor : ProjectOpenProcessor(), CommandLineProjectO
 
       val moduleRef = Ref<Module>()
       if (createModule) {
-        moduleRef.set(createFakeModuleForDirectoryProjectConfigurators(projectVirtualFile = virtualFile, moduleManager = project.serviceAsync(), projectFile = projectFile))
+        moduleRef.set(createFakeModuleForDirectoryProjectConfigurators(
+          projectVirtualFile = virtualFile,
+          moduleManager = project.serviceAsync(),
+          projectFile = projectFile,
+          persistentModule = persistentModule,
+        ))
       }
 
       for (configurator in EP_NAME.lazySequence()) {

@@ -4259,7 +4259,8 @@ f:com.intellij.platform.PlatformProjectOpenProcessor$Companion
 - f:getInstance():com.intellij.platform.PlatformProjectOpenProcessor
 - f:runDirectoryProjectConfigurators(java.nio.file.Path,com.intellij.openapi.project.Project,Z,kotlin.coroutines.Continuation):java.lang.Object
 - f:runDirectoryProjectConfigurators(java.nio.file.Path,com.intellij.openapi.project.Project,Z,Z,kotlin.coroutines.Continuation):java.lang.Object
-- bs:runDirectoryProjectConfigurators$default(com.intellij.platform.PlatformProjectOpenProcessor$Companion,java.nio.file.Path,com.intellij.openapi.project.Project,Z,Z,kotlin.coroutines.Continuation,I,java.lang.Object):java.lang.Object
+- f:runDirectoryProjectConfigurators(java.nio.file.Path,com.intellij.openapi.project.Project,Z,Z,Z,kotlin.coroutines.Continuation):java.lang.Object
+- bs:runDirectoryProjectConfigurators$default(com.intellij.platform.PlatformProjectOpenProcessor$Companion,java.nio.file.Path,com.intellij.openapi.project.Project,Z,Z,Z,kotlin.coroutines.Continuation,I,java.lang.Object):java.lang.Object
 e:com.intellij.platform.PlatformProjectOpenProcessor$Option
 - java.lang.Enum
 com.intellij.platform.ProjectGeneratorPeer

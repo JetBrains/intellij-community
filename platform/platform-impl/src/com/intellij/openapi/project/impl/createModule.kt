@@ -50,11 +50,12 @@ internal suspend fun createFakeModuleForDirectoryProjectConfigurators(
   projectVirtualFile: VirtualFile,
   moduleManager: ModuleManager,
   projectFile: Path?,
+  persistentModule: Boolean = true,
 ): Module {
   existingModule(moduleManager)?.let {
     return it
   }
-  val imlPath = fakeModuleImlPath(projectVirtualFile, projectFile)
+  val imlPath = if (persistentModule) fakeModuleImlPath(projectVirtualFile, projectFile) else null
   return backgroundWriteAction {
     createFakeModule(projectVirtualFile, moduleManager, imlPath)
   }
@@ -70,8 +71,7 @@ private fun existingModule(moduleManager: ModuleManager): Module? {
 }
 
 private fun fakeModuleImlPath(projectVirtualFile: VirtualFile, projectFile: Path?): String {
-  // correct module name when opening root of drive as project (RUBY-5181)
-  val moduleName = projectVirtualFile.getName().replace(":", "")
+  val moduleName = fakeModuleName(projectVirtualFile)
   if (projectFile != null) {
     ProjectStorePathManager.getInstance().getStoreDescriptor(projectFile).dotIdea?.let {
       return it.invariantSeparatorsPathString + '/' + moduleName + ModuleFileType.DOT_DEFAULT_EXTENSION
@@ -80,9 +80,18 @@ private fun fakeModuleImlPath(projectVirtualFile: VirtualFile, projectFile: Path
   return projectVirtualFile.getPath() + "/.idea/" + moduleName + ModuleFileType.DOT_DEFAULT_EXTENSION
 }
 
+// correct module name when opening root of drive as project (RUBY-5181)
+private fun fakeModuleName(projectVirtualFile: VirtualFile): String = projectVirtualFile.getName().replace(":", "")
+
 @RequiresWriteLock
-private fun createFakeModule(projectVirtualFile: VirtualFile, moduleManager: ModuleManager, imlPath: String): Module {
-  val module = moduleManager.newModule(imlPath, ModuleTypeManager.getInstance()?.getDefaultModuleType()?.id ?: "unknown")
+private fun createFakeModule(projectVirtualFile: VirtualFile, moduleManager: ModuleManager, imlPath: String?): Module {
+  val moduleTypeId = ModuleTypeManager.getInstance()?.getDefaultModuleType()?.id ?: "unknown"
+  val module = if (imlPath == null) {
+    moduleManager.newNonPersistentModule(fakeModuleName(projectVirtualFile), moduleTypeId)
+  }
+  else {
+    moduleManager.newModule(imlPath, moduleTypeId)
+  }
   val model = ModuleRootManager.getInstance(module).getModifiableModel()
   try {
     val contentRoots = model.getContentRoots()
