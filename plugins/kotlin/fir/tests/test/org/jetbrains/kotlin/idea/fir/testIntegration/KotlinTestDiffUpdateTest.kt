@@ -4,15 +4,16 @@ package org.jetbrains.kotlin.idea.fir.testIntegration
 
 import com.intellij.idea.TestFor
 import com.intellij.openapi.editor.Document
-import com.intellij.testFramework.builders.JavaModuleFixtureBuilder
-import com.intellij.java.testIntegration.JvmTestDiffUpdateTest
+import com.intellij.java.testIntegration.jvmTestDiffUpdateFixture
+import com.intellij.testFramework.junit5.TestApplication
 import org.intellij.lang.annotations.Language
 import org.jetbrains.kotlin.idea.artifacts.TestKotlinArtifacts
+import org.junit.jupiter.api.Test
 
 @Suppress("NewClassNamingConvention", "SameParameterValue")
-class KotlinTestDiffUpdateTest : JvmTestDiffUpdateTest() {
-    override fun tuneFixture(moduleBuilder: JavaModuleFixtureBuilder<*>) {
-        super.tuneFixture(moduleBuilder)
+@TestApplication
+class KotlinTestDiffUpdateTest {
+    private val diff by jvmTestDiffUpdateFixture { moduleBuilder ->
         moduleBuilder.addLibrary("kotlin-stdlib", TestKotlinArtifacts.kotlinStdlib.toString())
     }
 
@@ -23,7 +24,7 @@ class KotlinTestDiffUpdateTest : JvmTestDiffUpdateTest() {
         expected: String,
         actual: String,
         stackTrace: String
-    ) = checkHasNoDiff(before, testClass, testName, expected, actual, stackTrace, fileExt)
+    ) = diff.checkHasNoDiff(before, testClass, testName, expected, actual, stackTrace, fileExt)
 
     private fun checkAcceptFullDiff(
         @Language("kotlin") before: String,
@@ -34,7 +35,7 @@ class KotlinTestDiffUpdateTest : JvmTestDiffUpdateTest() {
         actual: String,
         stackTrace: String,
         location: String? = null,
-    ) = checkAcceptFullDiff(before, after, testClass, testName, expected, actual, stackTrace, fileExt, location)
+    ) = diff.checkAcceptFullDiff(before, after, testClass, testName, expected, actual, stackTrace, fileExt, location)
 
     private fun checkPhysicalDiff(
         @Language("kotlin") before: String,
@@ -46,10 +47,11 @@ class KotlinTestDiffUpdateTest : JvmTestDiffUpdateTest() {
         actual: String,
         stackTrace: String,
         change: (Document) -> Unit
-    ) = checkPhysicalDiff(before, after, diffAfter, testClass, testName, expected, actual, stackTrace, fileExt, change)
+    ) = diff.checkPhysicalDiff(before, after, diffAfter, testClass, testName, expected, actual, stackTrace, fileExt, change)
 
+    @Test
     fun `test the diff numbers its lines as the lines of the expected literal`() {
-        checkFirstLineNumber(
+        diff.checkFirstLineNumber(
             """
             import org.junit.Assert
             import org.junit.Test
@@ -68,6 +70,7 @@ class KotlinTestDiffUpdateTest : JvmTestDiffUpdateTest() {
         )
     }
 
+    @Test
     fun `test accept string literal diff`() {
         checkAcceptFullDiff(
             """
@@ -98,6 +101,7 @@ class KotlinTestDiffUpdateTest : JvmTestDiffUpdateTest() {
         )
     }
 
+    @Test
     fun `test accept string literal diff with actual call`() {
         checkAcceptFullDiff(
             """
@@ -136,6 +140,7 @@ class KotlinTestDiffUpdateTest : JvmTestDiffUpdateTest() {
         )
     }
 
+    @Test
     fun `test accept diff is not available when expected is not a string literal`() {
         checkHasNoDiff(
             """
@@ -158,6 +163,7 @@ class KotlinTestDiffUpdateTest : JvmTestDiffUpdateTest() {
         )
     }
 
+    @Test
     fun `test accept diff is not available when actual is not a string literal`() {
         checkHasNoDiff(
             """
@@ -180,6 +186,7 @@ class KotlinTestDiffUpdateTest : JvmTestDiffUpdateTest() {
         )
     }
 
+    @Test
     fun `test physical string literal change sync`() {
         checkPhysicalDiff(
             """
@@ -207,9 +214,10 @@ class KotlinTestDiffUpdateTest : JvmTestDiffUpdateTest() {
             at org.junit.Assert.assertEquals(Assert.java:146)
             at MyJUnitTest.testFoo(MyJUnitTest.kt:7)
         """.trimIndent()
-        ) { document -> document.insertString(myFixture.editor.caretModel.offset, "Foo") }
+        ) { document -> document.insertString(diff.fixture.editor.caretModel.offset, "Foo") }
     }
 
+    @Test
     fun `test physical non-string literal change sync`() {
         checkPhysicalDiff(
             """
@@ -237,9 +245,10 @@ class KotlinTestDiffUpdateTest : JvmTestDiffUpdateTest() {
             at org.junit.Assert.assertEquals(Assert.java:146)
             at MyJUnitTest.testFoo(MyJUnitTest.kt:7)
         """.trimIndent()
-        ) { document -> document.insertString(myFixture.editor.caretModel.offset, "Foo") }
+        ) { document -> document.insertString(diff.fixture.editor.caretModel.offset, "Foo") }
     }
 
+    @Test
     fun `test accept string literal diff with escape`() {
         checkAcceptFullDiff(
             """
@@ -270,6 +279,7 @@ class KotlinTestDiffUpdateTest : JvmTestDiffUpdateTest() {
         )
     }
 
+    @Test
     fun `test accept parameter reference diff`() {
         checkAcceptFullDiff(
             """
@@ -309,6 +319,7 @@ class KotlinTestDiffUpdateTest : JvmTestDiffUpdateTest() {
         )
     }
 
+    @Test
     fun `test accept parameter reference diff in named call`() {
         checkAcceptFullDiff(
             """
@@ -348,6 +359,7 @@ class KotlinTestDiffUpdateTest : JvmTestDiffUpdateTest() {
         )
     }
 
+    @Test
     fun `test accept parameter reference diff with multiple calls on same line`() {
         checkAcceptFullDiff(
             """
@@ -391,6 +403,7 @@ class KotlinTestDiffUpdateTest : JvmTestDiffUpdateTest() {
         )
     }
 
+    @Test
     fun `test accept local variable reference diff`() {
         checkAcceptFullDiff(
             """
@@ -423,6 +436,7 @@ class KotlinTestDiffUpdateTest : JvmTestDiffUpdateTest() {
         )
     }
 
+    @Test
     fun `test accept field reference diff`() {
         checkAcceptFullDiff(
             """
@@ -457,6 +471,7 @@ class KotlinTestDiffUpdateTest : JvmTestDiffUpdateTest() {
         )
     }
 
+    @Test
     fun `test accept parameter reference diff found using value search`() {
         checkAcceptFullDiff(
             """
@@ -502,6 +517,7 @@ class KotlinTestDiffUpdateTest : JvmTestDiffUpdateTest() {
         )
     }
 
+    @Test
     fun `test no diff parameter reference search found on duplicate expected literal`() {
         checkHasNoDiff("""
             import org.junit.Assert
@@ -564,6 +580,7 @@ class KotlinTestDiffUpdateTest : JvmTestDiffUpdateTest() {
         )
     }
 
+    @Test
     fun `test accept raw string literal diff without trimIndent`() {
         checkAcceptFullDiff(
             """
@@ -596,6 +613,7 @@ class KotlinTestDiffUpdateTest : JvmTestDiffUpdateTest() {
         )
     }
 
+    @Test
     fun `test accept raw string literal diff through trimIndent`() {
         checkAcceptFullDiff(
             """
@@ -632,6 +650,7 @@ class KotlinTestDiffUpdateTest : JvmTestDiffUpdateTest() {
         )
     }
 
+    @Test
     fun `test accept raw string literal diff keeps blank lines and gains a line`() {
         checkAcceptFullDiff(
             """
@@ -673,6 +692,7 @@ class KotlinTestDiffUpdateTest : JvmTestDiffUpdateTest() {
 
     // A real stack trace continues below the test method into the test runner and the JDK.
     // These frames have no project source.
+    @Test
     fun `test accept raw string literal diff from an expression bodied test method`() {
         checkAcceptFullDiff(
             """
@@ -729,6 +749,7 @@ class KotlinTestDiffUpdateTest : JvmTestDiffUpdateTest() {
     }
 
     // PyCodeInsightTestCase fails in this shape. The JUnit 5 assert takes the message last.
+    @Test
     fun `test accept raw string literal diff from a junit5 assert with a message`() {
         checkAcceptFullDiff(
             """
@@ -789,6 +810,7 @@ class KotlinTestDiffUpdateTest : JvmTestDiffUpdateTest() {
     // The expected value goes through a trimmed local, and one frame name has Kotlin's name mangling.
     // The inner class calls the private `test` through the synthetic `access$test`.
     // The frame of `access$test` has only the line of the class declaration.
+    @Test
     fun `test accept raw string literal diff from a nested inner class with a backticked name`() {
         checkAcceptFullDiff(
             """
@@ -860,6 +882,7 @@ class KotlinTestDiffUpdateTest : JvmTestDiffUpdateTest() {
 
     // A call that omits a default argument goes through the synthetic `doTest$default`.
     // Its frame has only the line of the declaration, and the default value on that line is a call.
+    @Test
     fun `test accept raw string literal diff through a default argument bridge`() {
         checkAcceptFullDiff(
             """
@@ -915,6 +938,7 @@ class KotlinTestDiffUpdateTest : JvmTestDiffUpdateTest() {
 
     // Two arguments of the test call hold the expected text.
     // Only the parameter that the trimmed local carries on tells which literal to update.
+    @Test
     fun `test accept raw string literal diff tracks the parameter through a trimmed local`() {
         checkAcceptFullDiff(
             """
@@ -973,8 +997,9 @@ class KotlinTestDiffUpdateTest : JvmTestDiffUpdateTest() {
         )
     }
 
+    @Test
     fun `test accept raw string literal diff with a partial change`() {
-        checkChangeDiff(
+        diff.checkChangeDiff(
             """
             import org.junit.Assert
             import org.junit.Test
@@ -1013,6 +1038,7 @@ class KotlinTestDiffUpdateTest : JvmTestDiffUpdateTest() {
     }
 
     // The literal keeps its empty blank line, and the new blank line holds whitespace.
+    @Test
     fun `test accept raw string literal diff with a whitespace only line`() {
         checkAcceptFullDiff(
             """
@@ -1054,6 +1080,7 @@ class KotlinTestDiffUpdateTest : JvmTestDiffUpdateTest() {
     }
 
     // No `trimIndent()` literal has a value with a common indent, so the literal does not change.
+    @Test
     fun `test accept raw string literal diff keeps the literal for a value that trimIndent cannot give`() {
         val source = """
             import org.junit.Assert
@@ -1078,6 +1105,7 @@ class KotlinTestDiffUpdateTest : JvmTestDiffUpdateTest() {
     }
 
     // The diff shows the trimmed value of the literal after a change in the source file.
+    @Test
     fun `test physical raw string literal change sync through trimIndent`() {
         checkPhysicalDiff(
             """
@@ -1111,9 +1139,10 @@ class KotlinTestDiffUpdateTest : JvmTestDiffUpdateTest() {
             at org.junit.Assert.assertEquals(Assert.java:146)
             at MyJUnitTest.testFoo(MyJUnitTest.kt:7)
         """.trimIndent()
-        ) { document -> document.insertString(myFixture.editor.caretModel.offset, "Foo") }
+        ) { document -> document.insertString(diff.fixture.editor.caretModel.offset, "Foo") }
     }
 
+    @Test
     fun `test accept raw string literal diff through helpers that invoke a lambda`() {
         checkAcceptFullDiff(
             """
@@ -1209,6 +1238,7 @@ class KotlinTestDiffUpdateTest : JvmTestDiffUpdateTest() {
         )
     }
 
+    @Test
     fun `test accept raw string literal diff through trimMargin`() {
         checkAcceptFullDiff(
             """
@@ -1246,6 +1276,7 @@ class KotlinTestDiffUpdateTest : JvmTestDiffUpdateTest() {
         )
     }
 
+    @Test
     fun `test accept raw string literal diff through trimMargin with a custom prefix`() {
         checkAcceptFullDiff(
             """
@@ -1282,6 +1313,7 @@ class KotlinTestDiffUpdateTest : JvmTestDiffUpdateTest() {
         )
     }
 
+    @Test
     fun `test accept diff is not available for trimMargin with a computed prefix`() {
         checkHasNoDiff(
             """
@@ -1309,6 +1341,7 @@ class KotlinTestDiffUpdateTest : JvmTestDiffUpdateTest() {
 
     // The IDE cannot write an edit back to a literal that does not start with a line break.
     @TestFor(issues = ["KTIJ-24923"])
+    @Test
     fun `test accept diff is not available for a single line trimIndent literal`() {
         checkHasNoDiff(
             """
@@ -1331,6 +1364,7 @@ class KotlinTestDiffUpdateTest : JvmTestDiffUpdateTest() {
 
     // The value text of a regular string literal holds escapes, not line breaks.
     @TestFor(issues = ["KTIJ-24923"])
+    @Test
     fun `test accept diff is not available for a trimIndent string literal with escapes`() {
         checkHasNoDiff(
             """
@@ -1353,6 +1387,7 @@ class KotlinTestDiffUpdateTest : JvmTestDiffUpdateTest() {
 
     // The literal closes on its last line, so it needs a blank line to keep a trailing line break.
     @TestFor(issues = ["KTIJ-24923"])
+    @Test
     fun `test accept raw string literal diff through trimIndent adds a trailing line break`() {
         checkAcceptFullDiff(
             """
@@ -1391,6 +1426,7 @@ class KotlinTestDiffUpdateTest : JvmTestDiffUpdateTest() {
 
     // A raw literal on one line has no line break either.
     @TestFor(issues = ["KTIJ-24923"])
+    @Test
     fun `test accept diff is not available for a single line trimMargin literal`() {
         checkHasNoDiff(
             """

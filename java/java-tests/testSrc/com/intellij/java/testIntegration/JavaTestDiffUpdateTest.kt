@@ -2,10 +2,15 @@
 package com.intellij.java.testIntegration
 
 import com.intellij.openapi.editor.Document
+import com.intellij.testFramework.junit5.TestApplication
 import org.intellij.lang.annotations.Language
+import org.junit.jupiter.api.Test
 
 @Suppress("AssertBetweenInconvertibleTypes", "NewClassNamingConvention", "SameParameterValue")
-class JavaTestDiffUpdateTest : JvmTestDiffUpdateTest() {
+@TestApplication
+class JavaTestDiffUpdateTest {
+  private val diff by jvmTestDiffUpdateFixture()
+
   @Suppress("SameParameterValue")
   private fun checkHasNoDiff(
     @Language("Java") before: String,
@@ -14,7 +19,7 @@ class JavaTestDiffUpdateTest : JvmTestDiffUpdateTest() {
     expected: String,
     actual: String,
     stackTrace: String
-  ) = checkHasNoDiff(before, testClass, testName, expected, actual, stackTrace, fileExt)
+  ) = diff.checkHasNoDiff(before, testClass, testName, expected, actual, stackTrace, fileExt)
 
   @Suppress("SameParameterValue")
   private fun checkAcceptFullDiff(
@@ -25,7 +30,7 @@ class JavaTestDiffUpdateTest : JvmTestDiffUpdateTest() {
     expected: String,
     actual: String,
     stackTrace: String
-  ) = checkAcceptFullDiff(before, after, testClass, testName, expected, actual, stackTrace, fileExt)
+  ) = diff.checkAcceptFullDiff(before, after, testClass, testName, expected, actual, stackTrace, fileExt)
 
   private fun checkPhysicalDiff(
     @Language("Java") before: String,
@@ -37,8 +42,9 @@ class JavaTestDiffUpdateTest : JvmTestDiffUpdateTest() {
     actual: String,
     stackTrace: String,
     change: (Document) -> Unit
-  ) = checkPhysicalDiff(before, after, diffAfter, testClass, testName, expected, actual, stackTrace, fileExt, change)
+  ) = diff.checkPhysicalDiff(before, after, diffAfter, testClass, testName, expected, actual, stackTrace, fileExt, change)
 
+  @Test
   fun `test failure when stacktrace is corrupted`() {
     checkAcceptFullDiff("""
       import org.junit.Assert;
@@ -67,6 +73,7 @@ class JavaTestDiffUpdateTest : JvmTestDiffUpdateTest() {
       """.trimIndent())
   }
 
+  @Test
   fun `test accept string literal diff`() {
     checkAcceptFullDiff("""
       import org.junit.Assert;
@@ -95,6 +102,7 @@ class JavaTestDiffUpdateTest : JvmTestDiffUpdateTest() {
     """.trimIndent())
   }
 
+  @Test
   fun `test accept string literal diff with actual call`() {
     checkAcceptFullDiff("""
       import org.junit.Assert;
@@ -131,6 +139,7 @@ class JavaTestDiffUpdateTest : JvmTestDiffUpdateTest() {
     """.trimIndent())
   }
 
+  @Test
   fun `test accept string literal diff with newlines in expected`() {
     checkAcceptFullDiff("""
       import org.junit.Assert;
@@ -159,6 +168,7 @@ class JavaTestDiffUpdateTest : JvmTestDiffUpdateTest() {
     """.trimIndent())
   }
 
+  @Test
   fun `test accept string literal diff with carriage return and line feed in expected`() {
     checkAcceptFullDiff("""
       import org.junit.Assert;
@@ -187,6 +197,7 @@ class JavaTestDiffUpdateTest : JvmTestDiffUpdateTest() {
     """.trimIndent())
   }
 
+  @Test
   fun `test accept diff is not available when expected is not a string literal`() {
     checkHasNoDiff("""
       import org.junit.Assert;
@@ -207,6 +218,7 @@ class JavaTestDiffUpdateTest : JvmTestDiffUpdateTest() {
     """.trimIndent())
   }
 
+  @Test
   fun `test accept diff is not available when actual is not a string literal`() {
     checkHasNoDiff("""
       import org.junit.Assert;
@@ -227,6 +239,7 @@ class JavaTestDiffUpdateTest : JvmTestDiffUpdateTest() {
     """.trimIndent())
   }
 
+  @Test
   fun `test accept text block diff`() {
     checkAcceptFullDiff("""
       import org.junit.Assert;
@@ -257,6 +270,7 @@ class JavaTestDiffUpdateTest : JvmTestDiffUpdateTest() {
     """.trimIndent())
   }
 
+  @Test
   fun `test accept text block diff with multiline actual`() {
     checkAcceptFullDiff("""
       import org.junit.Assert;
@@ -288,6 +302,7 @@ class JavaTestDiffUpdateTest : JvmTestDiffUpdateTest() {
     """.trimIndent())
   }
 
+  @Test
   fun `test accept text block diff with trailing newline`() {
     checkAcceptFullDiff("""
       import org.junit.Assert;
@@ -321,6 +336,7 @@ class JavaTestDiffUpdateTest : JvmTestDiffUpdateTest() {
     """.trimIndent())
   }
 
+  @Test
   fun `test physical string literal change sync`() {
     checkPhysicalDiff("""
       import org.junit.Assert;
@@ -346,9 +362,10 @@ class JavaTestDiffUpdateTest : JvmTestDiffUpdateTest() {
       at org.junit.Assert.assertEquals(Assert.java:117)
       at org.junit.Assert.assertEquals(Assert.java:146)
       at MyJUnitTest.testFoo(MyJUnitTest.java:7)
-    """.trimIndent()) { document -> document.insertString(myFixture.editor.caretModel.offset, "Foo") }
+    """.trimIndent()) { document -> document.insertString(diff.fixture.editor.caretModel.offset, "Foo") }
   }
 
+  @Test
   fun `test physical string literal with newlines change sync`() {
     checkPhysicalDiff("""
       import org.junit.Assert;
@@ -374,9 +391,10 @@ class JavaTestDiffUpdateTest : JvmTestDiffUpdateTest() {
       at org.junit.Assert.assertEquals(Assert.java:117)
       at org.junit.Assert.assertEquals(Assert.java:146)
       at MyJUnitTest.testFoo(MyJUnitTest.java:7)
-    """.trimIndent()) { document -> document.insertString(myFixture.editor.caretModel.offset, "\\n4") }
+    """.trimIndent()) { document -> document.insertString(diff.fixture.editor.caretModel.offset, "\\n4") }
   }
 
+  @Test
   fun `test physical non-string literal change sync`() {
     checkPhysicalDiff(before = """
       import org.junit.Assert;
@@ -402,9 +420,10 @@ class JavaTestDiffUpdateTest : JvmTestDiffUpdateTest() {
         at org.junit.Assert.assertEquals(Assert.java:117)
         at org.junit.Assert.assertEquals(Assert.java:146)
         at MyJUnitTest.testFoo(MyJUnitTest.java:7)
-      """.trimIndent()) { document -> document.insertString(myFixture.editor.caretModel.offset, "Foo") }
+      """.trimIndent()) { document -> document.insertString(diff.fixture.editor.caretModel.offset, "Foo") }
   }
 
+  @Test
   fun `test accept string literal diff with escape`() {
     checkAcceptFullDiff("""
       import org.junit.Assert;
@@ -433,6 +452,7 @@ class JavaTestDiffUpdateTest : JvmTestDiffUpdateTest() {
     """.trimIndent())
   }
 
+  @Test
   fun `test accept parameter reference diff`() {
     checkAcceptFullDiff("""
       import org.junit.Assert;
@@ -470,6 +490,7 @@ class JavaTestDiffUpdateTest : JvmTestDiffUpdateTest() {
     """.trimIndent())
   }
 
+  @Test
   fun `test accept parameter reference diff multiple calls on same line`() {
     checkAcceptFullDiff("""
       import org.junit.Assert;
@@ -511,6 +532,7 @@ class JavaTestDiffUpdateTest : JvmTestDiffUpdateTest() {
     """.trimIndent())
   }
 
+  @Test
   fun `test accept local variable reference diff`() {
     checkAcceptFullDiff("""
       import org.junit.Assert;
@@ -541,6 +563,7 @@ class JavaTestDiffUpdateTest : JvmTestDiffUpdateTest() {
     """.trimIndent())
   }
 
+  @Test
   fun `test accept field reference diff`() {
     checkAcceptFullDiff("""
       import org.junit.Assert;
@@ -573,6 +596,7 @@ class JavaTestDiffUpdateTest : JvmTestDiffUpdateTest() {
     """.trimIndent())
   }
 
+  @Test
   fun `test accept parameter reference diff found using value search`() {
     checkAcceptFullDiff("""
       import org.junit.Assert;
@@ -636,6 +660,7 @@ class JavaTestDiffUpdateTest : JvmTestDiffUpdateTest() {
     """.trimIndent())
   }
 
+  @Test
   fun `test no diff parameter reference search found on duplicate expected literal`() {
     checkHasNoDiff("""
       import org.junit.Assert;
@@ -678,6 +703,7 @@ class JavaTestDiffUpdateTest : JvmTestDiffUpdateTest() {
     """.trimIndent())
   }
 
+  @Test
   fun `test no diff parameter reference dif with modified parameter`() {
     checkHasNoDiff("""
       import org.junit.Assert;
@@ -702,6 +728,7 @@ class JavaTestDiffUpdateTest : JvmTestDiffUpdateTest() {
     """.trimIndent())
   }
 
+  @Test
   fun `test accept text block diff with backslash actual`() {
     checkAcceptFullDiff("""
       import org.junit.Assert;
@@ -734,6 +761,7 @@ class JavaTestDiffUpdateTest : JvmTestDiffUpdateTest() {
     """.trimIndent())
   }
 
+  @Test
   fun `test accept text block diff with double quote actual`() {
     checkAcceptFullDiff("""
       import org.junit.Assert;
@@ -764,6 +792,7 @@ class JavaTestDiffUpdateTest : JvmTestDiffUpdateTest() {
     """.trimIndent())
   }
 
+  @Test
   fun `test accept text block diff with trailing spaces actual`() {
     checkAcceptFullDiff("""
       import org.junit.Assert;
@@ -795,6 +824,7 @@ class JavaTestDiffUpdateTest : JvmTestDiffUpdateTest() {
     """.trimIndent())
   }
 
+  @Test
   fun `test accept text block diff update with existing trailing space marker`() {
     checkAcceptFullDiff("""
       import org.junit.Assert;
@@ -826,6 +856,7 @@ class JavaTestDiffUpdateTest : JvmTestDiffUpdateTest() {
     """.trimIndent())
   }
 
+  @Test
   fun `test accept text block diff update with existing ending space marker`() {
     checkAcceptFullDiff("""
       import org.junit.Assert;
@@ -857,6 +888,7 @@ class JavaTestDiffUpdateTest : JvmTestDiffUpdateTest() {
     """.trimIndent())
   }
 
+  @Test
   fun `test accept parameter reference diff with frames below the test method`() {
     checkAcceptFullDiff("""
       import org.junit.Assert;
@@ -893,6 +925,7 @@ class JavaTestDiffUpdateTest : JvmTestDiffUpdateTest() {
   }
 
   // The precise tracking ends at `data.trim()`, so the search compares the literal arguments of the frames above the runner.
+  @Test
   fun `test accept string literal diff found using value search with frames below the test method`() {
     checkAcceptFullDiff("""
       import org.junit.Assert;
@@ -930,6 +963,7 @@ class JavaTestDiffUpdateTest : JvmTestDiffUpdateTest() {
     """.trimIndent()))
   }
 
+  @Test
   fun `test no diff on duplicate expected literal with frames below the test method`() {
     checkHasNoDiff("""
       import org.junit.Assert;
