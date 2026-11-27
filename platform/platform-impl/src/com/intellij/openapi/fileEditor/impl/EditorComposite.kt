@@ -486,7 +486,7 @@ open class EditorComposite internal constructor(
     state: FileEntry?,
   ): List<FileEditorState?> {
     val states = fileEditorWithProviders.map { (_, provider) ->
-      if (state == null) {
+      if (state == null || state.providers.isEmpty()) {
         // We have to try to get state from the history only in case of the editor is not opened.
         // Otherwise, history entry might have a state out of sync with the current editor state.
         EditorHistoryManager.getInstance(project).getState(file, provider)
@@ -658,7 +658,7 @@ open class EditorComposite internal constructor(
     }
 
   private suspend fun getSelectedEditor(fileEditorWithProviders: List<FileEditorWithProvider>, state: FileEntry?): FileEditorProvider? {
-    return if (state != null) {
+    return if (state != null && state.providers.isNotEmpty()) {
       state.selectedProvider?.let { selectedProvider ->
         fileEditorWithProviders.firstOrNull { it.provider.editorTypeId == selectedProvider }?.provider
       }
@@ -689,7 +689,7 @@ open class EditorComposite internal constructor(
   }
 
   private suspend fun getEditorState(provider: FileEditorProvider, state: FileEntry?): FileEditorState? {
-    return if (state != null) {
+    return if (state != null && state.providers.isNotEmpty()) {
       readSavedEditorState(provider, state)
     }
     else {

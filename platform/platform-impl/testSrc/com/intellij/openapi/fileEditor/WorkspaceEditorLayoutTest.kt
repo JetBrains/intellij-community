@@ -2,8 +2,12 @@
 package com.intellij.openapi.fileEditor
 
 import com.intellij.openapi.application.UiWithModelAccess
+import com.intellij.openapi.fileEditor.history.HistoryEntry
+import com.intellij.openapi.fileEditor.history.PROVIDER_ELEMENT
 import com.intellij.openapi.fileEditor.impl.EditorComposite
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
+import com.intellij.openapi.fileEditor.workspace.EditorClosePurpose
+import com.intellij.openapi.fileEditor.workspace.EditorCloseRequest
 import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
 import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
 import com.intellij.openapi.util.io.FileUtil
@@ -41,9 +45,34 @@ internal class WorkspaceEditorLayoutTest {
     assertThat(parseFileEntry(memberElement, ideFingerprint()).memberKey).isEqualTo(memberKey)
   }
 
+  @Test
+  fun entryHasNoEditorState(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+    val setup = fixture.get()
+    val manager = setup.hostManager
+    val file = setup.createFile(setup.hostProject, "c.txt", "0123456789")
+    val composite = manager.open(EditorOpenRequest(file, EditorTabActivation.SELECT)) as EditorComposite
+    composite.waitForAvailable()
+    (composite.selectedEditor as TextEditor).editor.caretModel.moveToOffset(5)
+
+    val element = writtenFileElement(setup, composite)
+    assertThat(element.getChild(HistoryEntry.TAG).getChildren(PROVIDER_ELEMENT)).isEmpty()
+
+    // the close records the editor state in the history of the project
+    manager.close(EditorCloseRequest.File(file, EditorClosePurpose.PROGRAM, moveFocus = true))
+    val fileEntry = parseFileEntry(element, ideFingerprint())
+    val restored = manager.open(EditorOpenRequest(file, EditorTabActivation.SELECT, fileEntry = fileEntry)) as EditorComposite
+    restored.waitForAvailable()
+    assertThat((restored.selectedEditor as TextEditor).editor.caretModel.offset).isEqualTo(5)
+  }
+
   /** Opens [file] through [manager] and gives the `file` element that the save of its window writes. */
   private suspend fun writtenFileElement(setup: TwoProjectWorkspace, manager: FileEditorManagerImpl, file: VirtualFile): Element {
-    val composite = manager.open(EditorOpenRequest(file, EditorTabActivation.SELECT)) as EditorComposite
+    return writtenFileElement(setup, manager.open(EditorOpenRequest(file, EditorTabActivation.SELECT)) as EditorComposite)
+  }
+
+  /** Gives the `file` element of [composite] that the save of its window writes. */
+  private fun writtenFileElement(setup: TwoProjectWorkspace, composite: EditorComposite): Element {
+    val file = composite.file
     val window = setup.workspaceManager.windowOf(composite)!!
     val leaf = Element("leaf")
     writeWindow(leaf, window, emptyMap())

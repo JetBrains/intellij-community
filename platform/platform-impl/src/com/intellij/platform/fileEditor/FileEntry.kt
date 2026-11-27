@@ -99,7 +99,11 @@ internal fun parseFileEntry(fileElement: Element, storedIdeFingerprint: IdeFinge
   )
 }
 
-/** Writes the `file` element of [tab]. A tab of a workspace member gets the key of its project in `member`. */
+/**
+ * Writes the `file` element of [tab]. A tab of a workspace member gets the key of its project in `member`.
+ * The `entry` element holds a `provider` element with the editor state for each editor of the tab.
+ * A restore reads this state first and `EditorHistoryManager` second.
+ */
 internal fun writeFileEntry(
   project: Project,
   tab: TabInfo,
