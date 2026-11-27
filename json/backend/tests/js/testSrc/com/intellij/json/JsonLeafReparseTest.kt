@@ -1,9 +1,11 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.json
 
+import com.intellij.json.psi.JsonArray
 import com.intellij.json.psi.JsonFile
 import com.intellij.lang.ASTNode
 import com.intellij.openapi.application.EDT
+import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
 import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightProjectFixture
 import com.intellij.psi.PsiDocumentManager
@@ -14,15 +16,19 @@ import com.intellij.psi.impl.ChangedPsiRangeUtil
 import com.intellij.psi.impl.DebugUtil
 import com.intellij.psi.impl.source.PsiFileImpl
 import com.intellij.psi.impl.source.tree.LeafElement
+import com.intellij.psi.text.BlockSupport
 import com.intellij.psi.tree.IReparseableLeafElementType
 import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.util.DocumentUtil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 /**
@@ -161,6 +167,34 @@ class JsonLeafReparseTest {
   fun testTypingInAComment() = onEdt {
     checkTyping("""[1, // c<caret>
       2]""", " more", leafReparse = true)
+  }
+
+  /**
+   * A bulk change makes the commit replace the reparsed leaf as a whole.
+   * This replace does not mark the file, so the next commit reparses the file incrementally.
+   */
+  @Test
+  fun testLeafReparseInABulkChangeKeepsTheIncrementalReparse() = onEdt {
+    myFixture.configureByText("a.json", """{"a": "value", "b": [1, 2]}""")
+    val file = myFixture.file as JsonFile
+    val document = myFixture.editor.document
+    val documentManager = PsiDocumentManager.getInstance(myFixture.project)
+    val array = file.findElementAt(document.text.indexOf('['))!!.parent
+    assertTrue(array is JsonArray, "the element at '[' must be the array, not $array")
+
+    WriteCommandAction.runWriteCommandAction(myFixture.project) {
+      DocumentUtil.executeInBulk(document) { document.insertString(document.text.indexOf("value") + 3, "x") }
+    }
+    documentManager.commitDocument(document)
+    assertEquals("""{"a": "valxue", "b": [1, 2]}""", file.text)
+    assertFalse(BlockSupport.isTooDeep(file), "the whole replace of a leaf must not mark the file")
+
+    WriteCommandAction.runWriteCommandAction(myFixture.project) {
+      document.insertString(document.text.indexOf("valxue") + 3, "y")
+    }
+    documentManager.commitDocument(document)
+    assertEquals("""{"a": "valyxue", "b": [1, 2]}""", file.text)
+    assertTrue(array.isValid, "the commit after the bulk change must keep the PSI outside the changed leaf")
   }
 
   private fun assertAccepts(text: String, newText: String, fileName: String = "a.json") {
