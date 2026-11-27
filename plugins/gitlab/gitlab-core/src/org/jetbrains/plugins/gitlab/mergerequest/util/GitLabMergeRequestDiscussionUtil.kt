@@ -7,13 +7,15 @@ import com.intellij.collaboration.ui.codereview.diff.DiscussionsViewOption
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabMergeRequest
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabMergeRequestDiscussion
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabMergeRequestDraftNote
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabMergeRequestNote
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabNotePosition
 
-internal object GitLabMergeRequestDiscussionUtil {
+@ApiStatus.Internal
+object GitLabMergeRequestDiscussionUtil {
   /**
    * @return `true` if any discussion in a merge request is unresolved. `false` otherwise.
    */

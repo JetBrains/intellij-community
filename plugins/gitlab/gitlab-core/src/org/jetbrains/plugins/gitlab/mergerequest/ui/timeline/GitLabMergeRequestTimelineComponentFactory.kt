@@ -40,6 +40,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.Nls
 import org.jetbrains.plugins.gitlab.api.dto.GitLabLabelRestDTO
 import org.jetbrains.plugins.gitlab.api.dto.GitLabMilestoneDTO
@@ -63,7 +64,8 @@ import org.jetbrains.plugins.gitlab.util.GitLabBundle
 import org.jetbrains.plugins.gitlab.util.GitLabStatistics
 import javax.swing.JComponent
 
-internal object GitLabMergeRequestTimelineComponentFactory {
+@ApiStatus.Internal
+object GitLabMergeRequestTimelineComponentFactory {
   fun create(project: Project,
              cs: CoroutineScope,
              timelineVm: GitLabMergeRequestTimelineViewModel,

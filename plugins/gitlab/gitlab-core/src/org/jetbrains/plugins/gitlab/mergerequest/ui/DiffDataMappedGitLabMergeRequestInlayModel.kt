@@ -41,7 +41,8 @@ interface DiffDataMappedGitLabMergeRequestInlayModel {
   )
 }
 
-internal object GitLabInlayDiffDataUtil {
+@ApiStatus.Internal
+object GitLabInlayDiffDataUtil {
   @OptIn(ExperimentalCoroutinesApi::class)
   inline fun <reified T : DiffDataMappedGitLabMergeRequestInlayModel> filterInFile(
     models: Flow<Collection<T>>,

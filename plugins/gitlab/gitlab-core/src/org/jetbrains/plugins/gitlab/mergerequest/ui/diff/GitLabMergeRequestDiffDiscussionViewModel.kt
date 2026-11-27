@@ -10,6 +10,7 @@ import com.intellij.collaboration.ui.codereview.diff.DiscussionsViewOption
 import com.intellij.diff.util.Side
 import git4idea.changes.GitTextFilePatchWithHistory
 import kotlinx.coroutines.flow.StateFlow
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabMergeRequestNewDiscussionPosition
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabNewDiscussionPositionFactory
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabNoteLocation
@@ -29,7 +30,7 @@ interface DiffDataMappedGitLabMergeRequestDiffInlayViewModel
   val isVisible: StateFlow<Boolean>
 }
 
-class GitLabMergeRequestDiffDiscussionViewModel internal constructor(
+class GitLabMergeRequestDiffDiscussionViewModel @ApiStatus.Internal constructor(
   base: GitLabMergeRequestDiscussionViewModel,
   override val diffData: StateFlow<DiffDataMappedGitLabMergeRequestInlayModel.DiffData?>,
   discussionsViewOption: StateFlow<DiscussionsViewOption>,
@@ -45,7 +46,7 @@ class GitLabMergeRequestDiffDiscussionViewModel internal constructor(
   }
 }
 
-class GitLabMergeRequestDiffDraftNoteViewModel internal constructor(
+class GitLabMergeRequestDiffDraftNoteViewModel @ApiStatus.Internal constructor(
   base: GitLabMergeRequestStandaloneDraftNoteViewModelBase,
   override val diffData: StateFlow<DiffDataMappedGitLabMergeRequestInlayModel.DiffData?>,
   discussionsViewOption: StateFlow<DiscussionsViewOption>,
@@ -60,7 +61,7 @@ class GitLabMergeRequestDiffDraftNoteViewModel internal constructor(
   }
 }
 
-class GitLabMergeRequestDiffNewDiscussionViewModel internal constructor(
+class GitLabMergeRequestDiffNewDiscussionViewModel @ApiStatus.Internal constructor(
   private val base: NewGitLabNoteViewModelWithAdjustablePosition,
   override val diffData: StateFlow<DiffDataMappedGitLabMergeRequestInlayModel.DiffData?>,
   discussionsViewOption: StateFlow<DiscussionsViewOption>
@@ -98,5 +99,6 @@ internal fun GitLabNotePosition.mapToDiffLocation(diffData: GitTextFilePatchWith
 /**
  * Maps the position to the end line in the diff viewer.
  */
-internal fun GitLabNotePosition.mapToDiffLineLocation(diffData: GitTextFilePatchWithHistory): DiffLineLocation? =
+@ApiStatus.Internal
+fun GitLabNotePosition.mapToDiffLineLocation(diffData: GitTextFilePatchWithHistory): DiffLineLocation? =
   mapToDiffLocation(diffData)?.let { (val side, val lineIdx) -> DiffLineLocation(side, lineIdx) }

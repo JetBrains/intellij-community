@@ -53,7 +53,7 @@ class GitLabMergeRequestEditorDiscussionViewModel(
 }
 
 @ApiStatus.Internal
-class GitLabMergeRequestEditorDraftNoteViewModel internal constructor(
+class GitLabMergeRequestEditorDraftNoteViewModel(
   base: GitLabMergeRequestStandaloneDraftNoteViewModelBase,
   override val diffData: StateFlow<DiffDataMappedGitLabMergeRequestInlayModel.DiffData?>,
   discussionsViewOption: StateFlow<DiscussionsViewOption>,
@@ -71,7 +71,7 @@ class GitLabMergeRequestEditorDraftNoteViewModel internal constructor(
 }
 
 @ApiStatus.Internal
-class GitLabMergeRequestEditorNewDiscussionViewModel internal constructor(
+class GitLabMergeRequestEditorNewDiscussionViewModel(
   private val base: NewGitLabNoteViewModelWithAdjustablePosition,
   override val diffData: StateFlow<DiffDataMappedGitLabMergeRequestInlayModel.DiffData?>,
   discussionsViewOption: StateFlow<DiscussionsViewOption>,
@@ -115,5 +115,6 @@ internal fun GitLabNotePosition.mapToEditorLocation(diffData: GitTextFilePatchWi
 /**
  * Maps the position to the end line in the editor.
  */
-internal fun GitLabNotePosition.mapToEditorLine(diffData: GitTextFilePatchWithHistory): Int? =
+@ApiStatus.Internal
+fun GitLabNotePosition.mapToEditorLine(diffData: GitTextFilePatchWithHistory): Int? =
   mapToEditorLocation(diffData)?.lineIdx

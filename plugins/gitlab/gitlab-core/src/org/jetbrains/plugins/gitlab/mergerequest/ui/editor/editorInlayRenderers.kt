@@ -19,7 +19,7 @@ import org.jetbrains.plugins.gitlab.util.GitLabStatistics
 import javax.swing.JComponent
 
 @ApiStatus.Internal
-class GitLabMergeRequestDiscussionInlayRenderer internal constructor(
+class GitLabMergeRequestDiscussionInlayRenderer(
   cs: CoroutineScope,
   project: Project,
   editor: Editor,
@@ -36,7 +36,7 @@ class GitLabMergeRequestDiscussionInlayRenderer internal constructor(
 )
 
 @ApiStatus.Internal
-class GitLabMergeRequestDraftNoteInlayRenderer internal constructor(
+class GitLabMergeRequestDraftNoteInlayRenderer(
   cs: CoroutineScope,
   project: Project,
   editor: Editor,
@@ -53,7 +53,7 @@ class GitLabMergeRequestDraftNoteInlayRenderer internal constructor(
 )
 
 @ApiStatus.Internal
-class GitLabMergeRequestNewDiscussionInlayRenderer internal constructor(
+class GitLabMergeRequestNewDiscussionInlayRenderer(
   cs: CoroutineScope,
   project: Project,
   editor: Editor,
