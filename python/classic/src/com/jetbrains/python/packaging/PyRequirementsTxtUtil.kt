@@ -19,7 +19,6 @@ import com.intellij.openapi.fileTypes.FileTypeManager
 import com.intellij.openapi.fileTypes.UnknownFileType
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.roots.ModuleRootManager
 import com.intellij.openapi.util.NlsContexts
 import com.intellij.openapi.util.io.toNioPathOrNull
 import com.intellij.openapi.vfs.VirtualFile
@@ -48,6 +47,8 @@ import com.jetbrains.python.packaging.requirementsTxt.PyRequirementsSyncService
 import com.jetbrains.python.packaging.requirementsTxt.PythonRequirementTxtSdkUtils
 import com.jetbrains.python.packaging.utils.PyPackageCoroutine
 import com.jetbrains.python.project.PyProject.Companion.asPyProject
+import com.jetbrains.python.project.asPyProjectWithoutJpsSync
+import com.jetbrains.python.project.contentRoots
 import com.jetbrains.python.psi.PyFile
 import com.jetbrains.python.sdk.PySdkPopupFactory
 import com.jetbrains.python.statistics.SyncPythonRequirementsIdsHolder.Companion.ANALYZE_ENTRIES_IN_REQUIREMENTS_FILE_FAILED
@@ -265,7 +266,7 @@ private fun showSyncSettingsDialog(
   // Scope the browse dialog to the module's content roots so the default directory is the project root,
   // not the IDE-wide last-chosen directory (PY-84976).
   val descriptor = FileChooserDescriptor(true, false, false, false, false, false)
-    .withRoots(*ModuleRootManager.getInstance(module).contentRoots)
+    .withRoots(module.asPyProjectWithoutJpsSync()?.contentRoots.orEmpty())
   val panel = panel {
     row(PyBundle.message("form.integrated.tools.package.requirements.file")) {
       textFieldWithBrowseButton(project = project, fileChooserDescriptor = descriptor)

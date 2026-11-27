@@ -6,7 +6,6 @@ import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.module.Module;
 import com.intellij.openapi.project.Project;
-import com.intellij.openapi.roots.ModuleRootManager;
 import com.intellij.openapi.roots.ProjectFileIndex;
 import com.intellij.openapi.roots.ProjectRootManager;
 import com.intellij.openapi.util.text.StringUtil;
@@ -23,6 +22,8 @@ import com.jetbrains.python.configuration.PyModuleInterpreterReader;
 import com.jetbrains.python.packaging.requirementsTxt.PythonRequirementTxtSdkUtils;
 import com.jetbrains.python.packaging.requirementsTxt.RequirementsTxtManipulationHelper;
 import com.jetbrains.python.packaging.setupPy.SetupPyHelpers;
+import com.jetbrains.python.project.PyProject;
+import com.jetbrains.python.project.PyProjectRootsKt;
 import com.jetbrains.python.psi.LanguageLevel;
 import com.jetbrains.python.psi.PyCallExpression;
 import com.jetbrains.python.psi.PyFile;
@@ -57,8 +58,9 @@ public final class PyPackageUtil {
 
   @ApiStatus.Internal
   public static @Nullable VirtualFile findSetupPyFile(@NotNull Module module) {
-    var contentRoots = ModuleRootManager.getInstance(module).getContentRoots();
-    for (VirtualFile root : contentRoots) {
+    final PyProject pyProject = PyProjectRootsKt.asPyProjectWithoutJpsSync(module);
+    if (pyProject == null) return null;
+    for (VirtualFile root : PyProjectRootsKt.getContentRoots(pyProject)) {
       VirtualFile setupPy = VfsUtil.findRelativeFile(root, SETUP_PY);
       if (setupPy != null) {
         return setupPy;
@@ -136,9 +138,11 @@ public final class PyPackageUtil {
     // TODO: Cache found module packages, clear cache on module updates
     final List<String> packageNames = new ArrayList<>();
     final Project project = module.getProject();
-    VirtualFile[] roots = ModuleRootManager.getInstance(module).getSourceRoots();
-    if (roots.length == 0) {
-      roots = ModuleRootManager.getInstance(module).getContentRoots();
+    final PyProject pyProject = PyProjectRootsKt.asPyProjectWithoutJpsSync(module);
+    if (pyProject == null) return packageNames;
+    List<VirtualFile> roots = PyProjectRootsKt.sourceRoots(pyProject, true);
+    if (roots.isEmpty()) {
+      roots = PyProjectRootsKt.getContentRoots(pyProject);
     }
     for (VirtualFile root : roots) {
       collectPackageNames(project, root, packageNames);

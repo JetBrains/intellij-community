@@ -5,7 +5,6 @@ import com.intellij.openapi.module.Module
 import com.intellij.python.sdk.backend.languageLevel
 import com.intellij.python.sdk.backend.PythonInterpreter
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.roots.ModuleRootManager
 import com.intellij.openapi.roots.ProjectRootManager
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiDirectory
@@ -16,6 +15,9 @@ import com.intellij.psi.util.QualifiedName
 import com.intellij.python.pyproject.model.evolution.findEvoPyProjectIfReady
 import com.intellij.python.sdk.backend.PythonInterpreterRoots
 import com.jetbrains.python.PyNames
+import com.jetbrains.python.project.asPyProjectWithoutJpsSync
+import com.jetbrains.python.project.contentRoots
+import com.jetbrains.python.project.sourceRoots
 import com.jetbrains.python.psi.PyClass
 import com.jetbrains.python.psi.LanguageLevel
 import com.jetbrains.python.psi.PyFile
@@ -51,8 +53,8 @@ class ModuleBasedContextAnchor(val module: Module) : ContextAnchor {
   override val qualifiedNameResolveContext: PyQualifiedNameResolveContext = fromModule(module)
   override val scope: GlobalSearchScope = module.moduleContentScope
   override fun getRoots(): Array<VirtualFile> {
-    val manager = ModuleRootManager.getInstance(module)
-    return super.getRoots() + manager.contentRoots + manager.sourceRoots
+    val pyProject = module.asPyProjectWithoutJpsSync()
+    return super.getRoots() + pyProject?.contentRoots.orEmpty() + pyProject?.sourceRoots().orEmpty()
   }
 }
 

@@ -2,7 +2,6 @@
 package com.jetbrains.python.psi.search;
 
 import com.intellij.openapi.module.Module;
-import com.intellij.openapi.module.ModuleManager;
 import com.intellij.openapi.module.ModuleUtilCore;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.VirtualFile;
@@ -10,6 +9,7 @@ import com.intellij.psi.PsiElement;
 import com.intellij.psi.search.GlobalSearchScope;
 import com.intellij.psi.search.GlobalSearchScopesCore;
 import com.intellij.psi.util.QualifiedName;
+import com.intellij.python.pyproject.model.evolution.EvoPyProjectModelKt;
 import com.intellij.util.containers.ContainerUtil;
 import com.jetbrains.python.PyNames;
 import com.intellij.python.sdk.backend.PythonInterpreter;
@@ -163,13 +163,9 @@ public final class PySearchScopeBuilder {
     }
     else {
       // If there is no "active" Module for the scope, exclude stdlib tests for all configured project SDKs
-      ModuleManager moduleManager = ModuleManager.Companion.getInstanceIfDefined(moduleOrProject.getProject());
-      if (moduleManager != null) {
-        return StreamEx.of(moduleManager.getModules())
-          .map(m -> MainPythonSdkKt.pythonInterpreterIfReady(m))
-          .nonNull()
-          .distinct()
-          .toList();
+      Set<PythonInterpreter> interpreters = EvoPyProjectModelKt.pythonInterpretersIfReady(moduleOrProject.getProject());
+      if (interpreters != null) {
+        return List.copyOf(interpreters);
       }
     }
     PythonInterpreter mainInterpreter = MainPythonSdkKt.mainPythonInterpreter(moduleOrProject.getProject());

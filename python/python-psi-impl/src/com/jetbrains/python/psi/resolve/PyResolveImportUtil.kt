@@ -9,7 +9,6 @@ import com.intellij.python.sdk.backend.skeletonsDirectory
 import com.intellij.python.sdk.backend.PythonInterpreter
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.module.Module
-import com.intellij.openapi.module.ModuleUtilCore
 import com.intellij.openapi.project.DumbService
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.FileIndexFacade
@@ -31,6 +30,8 @@ import com.jetbrains.python.codeInsight.typing.isInPartialStubPackage
 import com.jetbrains.python.codeInsight.typing.isInStubPackage
 import com.jetbrains.python.facet.PythonPathContributingFacet
 import com.jetbrains.python.module.PyModuleService
+import com.jetbrains.python.project.asPyProjectWithoutJpsSync
+import com.jetbrains.python.project.containsFile
 import com.jetbrains.python.psi.LanguageLevel
 import com.jetbrains.python.psi.PyFile
 import com.jetbrains.python.psi.PyUtil
@@ -493,7 +494,7 @@ private fun isInProvidedSdk(element: PsiElement): Boolean =
 private fun isUserFile(element: PsiElement, module: Module?): Boolean {
   if (module == null || element !is PsiFileSystemItem) return false
   val virtualFile = element.virtualFile ?: return false
-  return ModuleUtilCore.moduleContainsFile(module, virtualFile, false)
+  return module.asPyProjectWithoutJpsSync()?.containsFile(virtualFile) == true
 }
 
 private fun isInTypeShed(element: PsiElement): Boolean {

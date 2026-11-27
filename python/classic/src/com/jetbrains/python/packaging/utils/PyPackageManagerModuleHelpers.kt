@@ -2,8 +2,9 @@
 package com.jetbrains.python.packaging.utils
 
 import com.intellij.openapi.module.Module
-import com.intellij.openapi.module.ModuleUtilCore
 import com.intellij.psi.PsiDirectory
+import com.jetbrains.python.project.asPyProjectWithoutJpsSync
+import com.jetbrains.python.project.containsFile
 import com.jetbrains.python.psi.PyExpression
 
 object PyPackageManagerModuleHelpers {
@@ -12,11 +13,11 @@ object PyPackageManagerModuleHelpers {
     val element = reference.resolve() ?: return false
 
     if (element is PsiDirectory) {
-      return ModuleUtilCore.moduleContainsFile(module, element.virtualFile, false)
+      return module.asPyProjectWithoutJpsSync()?.containsFile(element.virtualFile) == true
     }
 
     val file = element.containingFile ?: return false
     val virtualFile = file.virtualFile ?: return false
-    return ModuleUtilCore.moduleContainsFile(module, virtualFile, false)
+    return module.asPyProjectWithoutJpsSync()?.containsFile(virtualFile) == true
   }
 }

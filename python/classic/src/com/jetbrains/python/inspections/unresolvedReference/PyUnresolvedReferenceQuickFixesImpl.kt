@@ -2,14 +2,13 @@
 package com.jetbrains.python.inspections.unresolvedReference
 
 import com.intellij.codeInspection.LocalQuickFix
-import com.intellij.ide.projectView.actions.MarkRootsManager
 import com.intellij.lang.injection.InjectedLanguageManager
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.module.ModuleUtilCore
 import com.intellij.openapi.progress.runBlockingCancellable
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.roots.ModuleRootManager
 import com.intellij.openapi.util.registry.Registry
+import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiDirectory
 import com.intellij.psi.PsiElement
@@ -43,6 +42,9 @@ import com.jetbrains.python.module.PySourceRootDetectionService
 import com.jetbrains.python.packaging.isPackageManagementEnabled
 import com.jetbrains.python.packaging.management.PythonPackageManager
 import com.jetbrains.python.packaging.management.isNotInstalledAndCanBeInstalled
+import com.jetbrains.python.project.asPyProjectWithoutJpsSync
+import com.jetbrains.python.project.contentRoots
+import com.jetbrains.python.project.sourceRoots
 import com.jetbrains.python.psi.PyCallExpression
 import com.jetbrains.python.psi.PyClass
 import com.jetbrains.python.psi.PyElement
@@ -181,10 +183,11 @@ open class PyUnresolvedReferenceQuickFixesImpl(private val suggestInstallingPack
   }
 
   private fun getSourceRootStatus(virtualFile: VirtualFile, module: Module): SourceRootStatus {
-    val model = ModuleRootManager.getInstance(module).modifiableModel
-    val entry = MarkRootsManager.findContentEntry(model, virtualFile)
-                ?: return SourceRootStatus.DOES_NOT_BELONG_TO_CONTENT_OF_PROVIDED_MODULE
-    val hasSourceRoot = entry.getSourceFolders().any { it.file == virtualFile }
+    val pyProject = module.asPyProjectWithoutJpsSync()
+    if (pyProject == null || pyProject.contentRoots.none { VfsUtilCore.isAncestor(it, virtualFile, false) }) {
+      return SourceRootStatus.DOES_NOT_BELONG_TO_CONTENT_OF_PROVIDED_MODULE
+    }
+    val hasSourceRoot = virtualFile in pyProject.sourceRoots()
     if (hasSourceRoot) {
       return SourceRootStatus.ALREADY_SOURCE_ROOT
     }

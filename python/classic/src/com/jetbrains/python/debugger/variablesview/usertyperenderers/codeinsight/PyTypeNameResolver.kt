@@ -1,13 +1,13 @@
 // Copyright 2000-2021 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.jetbrains.python.debugger.variablesview.usertyperenderers.codeinsight
 
-import com.intellij.openapi.module.ModuleManager
 import com.intellij.openapi.project.Project
 import com.intellij.psi.PsiDirectory
 import com.intellij.psi.PsiElement
 import com.intellij.psi.util.QualifiedName
 import com.intellij.util.containers.init
 import com.jetbrains.python.PyNames
+import com.jetbrains.python.project.getPyProjectsWithoutJpsSync
 import com.jetbrains.python.psi.AccessDirection
 import com.jetbrains.python.psi.PyClass
 import com.jetbrains.python.psi.PyFile
@@ -72,8 +72,9 @@ fun getElementsFromModule(moduleComponents: List<String>, project: Project): Lis
   val qualifiedName = QualifiedName.fromComponents(moduleComponents)
   val elements = mutableListOf<PsiElement>()
 
-  for (module in ModuleManager.getInstance(project).modules) {
-    val context = fromModule(module)
+  for (pyProject in project.getPyProjectsWithoutJpsSync()) {
+    @Suppress("DEPRECATION") // The resolve context needs a module.
+    val context = fromModule(pyProject.residesOnModule)
     val psiElements = resolveQualifiedName(qualifiedName, context)
 
     for (element in psiElements) {

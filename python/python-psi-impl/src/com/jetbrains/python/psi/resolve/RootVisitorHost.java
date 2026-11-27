@@ -5,7 +5,6 @@ import com.intellij.python.sdk.backend.PythonInterpreter;
 import com.intellij.python.sdk.backend.PythonInterpreterExtKt;
 import com.intellij.python.sdk.backend.PyInterpreterLibraryKt;
 import com.intellij.openapi.module.Module;
-import com.intellij.openapi.module.ModuleManager;
 import com.intellij.openapi.module.ModuleUtilCore;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.roots.ContentEntry;
@@ -21,6 +20,8 @@ import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
 import com.jetbrains.python.PythonRuntimeService;
+import com.jetbrains.python.project.PyProject;
+import com.jetbrains.python.project.PyProjectKt;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 
@@ -49,9 +50,10 @@ public final class RootVisitorHost {
     }
   }
 
+  @SuppressWarnings("deprecation") // The order entries need the module.
   public static void visitRootsInAllModules(@NotNull Project project, @NotNull RootVisitor visitor) {
-    for (Module mod : ModuleManager.getInstance(project).getModules()) {
-      visitRoots(mod, true, false, visitor);
+    for (PyProject pyProject : PyProjectKt.getPyProjectsWithoutJpsSync(project)) {
+      visitRoots(pyProject.getResidesOnModule(), true, false, visitor);
     }
   }
 

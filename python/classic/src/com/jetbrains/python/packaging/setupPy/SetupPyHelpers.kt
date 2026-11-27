@@ -4,13 +4,14 @@ package com.jetbrains.python.packaging.setupPy
 import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.module.Module
-import com.intellij.openapi.roots.ModuleRootManager
 import com.intellij.openapi.util.Ref
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiManager
 import com.jetbrains.python.PyBundle
 import com.jetbrains.python.codeInsight.controlflow.ScopeOwner
 import com.jetbrains.python.packaging.PyRequirement
+import com.jetbrains.python.project.asPyProjectWithoutJpsSync
+import com.jetbrains.python.project.contentRoots
 import com.intellij.python.requirements.parser.PyRequirementParser
 import com.jetbrains.python.psi.LanguageLevel
 import com.jetbrains.python.psi.PyCallExpression
@@ -43,7 +44,7 @@ object SetupPyHelpers {
 
   @JvmStatic
   fun detectSetupPyInModule(module: Module): PyFile? {
-    val file = ModuleRootManager.getInstance(module).contentRoots.firstNotNullOfOrNull {
+    val file = module.asPyProjectWithoutJpsSync()?.contentRoots.orEmpty().firstNotNullOfOrNull {
       it.findChild(SETUP_PY)
     } ?: return null
 

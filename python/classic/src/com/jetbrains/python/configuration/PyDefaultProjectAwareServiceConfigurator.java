@@ -4,12 +4,10 @@ package com.jetbrains.python.configuration;
 import com.intellij.openapi.application.Application;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.module.Module;
-import com.intellij.openapi.module.ModuleManager;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Ref;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.platform.DirectoryProjectConfigurator;
-import com.jetbrains.python.module.PyModuleServiceKt;
 import com.jetbrains.python.ReSTService;
 import com.jetbrains.python.defaultProjectAwareService.PyDefaultProjectAwareModuleConfiguratorImpl;
 import com.jetbrains.python.defaultProjectAwareService.PyDefaultProjectAwareService;
@@ -17,6 +15,8 @@ import com.jetbrains.python.defaultProjectAwareService.PyDefaultProjectAwareServ
 import com.jetbrains.python.documentation.PyDocumentationSettings;
 import com.jetbrains.python.documentation.PyDocumentationSettingsDetector;
 import com.jetbrains.python.packaging.PyPackageRequirementsSettings;
+import com.jetbrains.python.project.PyProject;
+import com.jetbrains.python.project.PyProjectKt;
 import com.jetbrains.python.testing.TestRunnerService;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -39,6 +39,7 @@ final class PyDefaultProjectAwareServiceConfigurator implements DirectoryProject
   }
 
   @Override
+  @SuppressWarnings("deprecation") // The configurators set up a module.
   public void configureProject(@NotNull Project project,
                                @NotNull VirtualFile baseDir,
                                @NotNull Ref<Module> moduleRef,
@@ -48,11 +49,9 @@ final class PyDefaultProjectAwareServiceConfigurator implements DirectoryProject
       return;
     }
 
-    for (final Module module : ModuleManager.getInstance(project).getModules()) {
-      if (PyModuleServiceKt.isPythonModule(module)) {
-        updateServices(module, isProjectCreatedWithWizard);
-        break;
-      }
+    final List<PyProject> pyProjects = PyProjectKt.getPyProjectsWithoutJpsSync(project);
+    if (!pyProjects.isEmpty()) {
+      updateServices(pyProjects.get(0).getResidesOnModule(), isProjectCreatedWithWizard);
     }
   }
 

@@ -4,7 +4,6 @@ package com.jetbrains.python.testing;
 import com.intellij.execution.Location;
 import com.intellij.execution.actions.ConfigurationContext;
 import com.intellij.openapi.module.Module;
-import com.intellij.openapi.module.ModuleManager;
 import com.intellij.openapi.module.ModuleUtilCore;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.roots.ProjectRootManager;
@@ -21,6 +20,9 @@ import com.intellij.util.ThreeState;
 import com.jetbrains.python.ast.PyAstIfStatement;
 import com.jetbrains.python.ast.impl.PyUtilCore;
 import com.jetbrains.python.module.PyModuleService;
+import com.jetbrains.python.project.PyProject;
+import com.jetbrains.python.project.PyProjectKt;
+import com.jetbrains.python.project.PyProjectRootsKt;
 import com.jetbrains.python.psi.PyClass;
 import com.jetbrains.python.psi.PyElement;
 import com.jetbrains.python.psi.PyFile;
@@ -221,9 +223,8 @@ public abstract class PythonTestLegacyConfigurationProducer<T extends AbstractPy
   protected boolean isTestFolder(final @NotNull VirtualFile virtualFile, final @NotNull Project project) {
     final @NonNls String name = virtualFile.getName();
     final HashSet<VirtualFile> roots = new HashSet<>();
-    final Module[] modules = ModuleManager.getInstance(project).getModules();
-    for (Module module : modules) {
-      roots.addAll(PyUtil.getSourceRoots(module));
+    for (PyProject pyProject : PyProjectKt.getPyProjectsWithoutJpsSync(project)) {
+      roots.addAll(PyProjectRootsKt.getSourceAndContentRoots(pyProject));
     }
     Collections.addAll(roots, ProjectRootManager.getInstance(project).getContentRoots());
     return StringUtil.toLowerCase(name).contains("test") || roots.contains(virtualFile);

@@ -12,7 +12,6 @@ import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.actionSystem.DataContext
 import com.intellij.openapi.actionSystem.PlatformCoreDataKeys
 import com.intellij.openapi.module.Module
-import com.intellij.openapi.roots.ModuleRootManager
 import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.util.Comparing
 import com.intellij.openapi.util.text.StringUtil
@@ -25,6 +24,8 @@ import com.intellij.util.SystemProperties
 import com.jetbrains.python.PyBundle
 import com.jetbrains.python.PythonFileType
 import com.jetbrains.python.packaging.PyPackageUtil
+import com.jetbrains.python.project.asPyProjectWithoutJpsSync
+import com.jetbrains.python.project.sourceRoots
 import com.jetbrains.python.psi.PyUtil
 import com.jetbrains.python.psi.resolve.PackageAvailabilitySpec
 import com.jetbrains.python.psi.resolve.isPackageAvailable
@@ -128,7 +129,7 @@ private fun getPackageList(dataContext: DataContext): String {
 private fun getPackageDirs(dataContext: DataContext): String {
   val module = PlatformCoreDataKeys.MODULE.getData(dataContext)
   if (module != null) {
-    val sourceRoots = ModuleRootManager.getInstance(module).getSourceRoots()
+    val sourceRoots = module.asPyProjectWithoutJpsSync()?.sourceRoots().orEmpty()
     for (sourceRoot in sourceRoots) {
       // TODO notify if we have multiple source roots and can't build mapping automatically
       val contentRoot = ProjectFileIndex.getInstance(module.getProject()).getContentRootForFile(sourceRoot)

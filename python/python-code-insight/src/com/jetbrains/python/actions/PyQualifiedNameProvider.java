@@ -2,12 +2,12 @@
 package com.jetbrains.python.actions;
 
 import com.intellij.ide.actions.QualifiedNameProvider;
-import com.intellij.openapi.module.Module;
-import com.intellij.openapi.module.ModuleManager;
 import com.intellij.openapi.project.Project;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.search.GlobalSearchScope;
 import com.intellij.psi.util.QualifiedName;
+import com.jetbrains.python.project.PyProject;
+import com.jetbrains.python.project.PyProjectKt;
 import com.jetbrains.python.psi.PyClass;
 import com.jetbrains.python.psi.PyFile;
 import com.jetbrains.python.psi.PyFunction;
@@ -90,10 +90,11 @@ public final class PyQualifiedNameProvider implements QualifiedNameProvider {
    * Resolves a module/package qualified name (e.g. {@code collections}) to its file, turning a package
    * directory into its {@code __init__} file so navigation lands on the module rather than the directory.
    */
+  @SuppressWarnings("deprecation") // The resolve context needs a module.
   private static @Nullable PyFile qualifiedNameToModule(@NotNull String fqn, @NotNull Project project) {
     QualifiedName qualifiedName = QualifiedName.fromDottedString(fqn);
-    for (Module module : ModuleManager.getInstance(project).getModules()) {
-      PyQualifiedNameResolveContext context = PyResolveImportUtil.fromModule(module);
+    for (PyProject pyProject : PyProjectKt.getPyProjectsWithoutJpsSync(project)) {
+      PyQualifiedNameResolveContext context = PyResolveImportUtil.fromModule(pyProject.getResidesOnModule());
       for (PsiElement resolved : PyResolveImportUtil.resolveQualifiedName(qualifiedName, context)) {
         if (PyUtil.turnDirIntoInit(resolved) instanceof PyFile file) {
           return file;
