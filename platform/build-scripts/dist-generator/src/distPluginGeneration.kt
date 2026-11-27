@@ -1395,7 +1395,7 @@ internal fun renderPluginComponents(
   append("\n")
   append("# The `ij_plugin` target of each plugin whose component in every product is that target, keyed by main module.\n")
   append("# A consumer gives such a label to an attribute without the stamp class transition.\n")
-  append("DIST_IJ_PLUGIN_LABELS = {}\n")
+  append("DIST_IJ_PLUGIN_LABELS = ").append(if (ijPluginLabels.isEmpty()) "{}" else "_IJ_PLUGIN_LABELS").append("\n")
 }
 
 /**

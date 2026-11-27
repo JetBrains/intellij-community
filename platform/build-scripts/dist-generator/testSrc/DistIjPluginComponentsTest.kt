@@ -306,6 +306,7 @@ class DistIjPluginComponentsTest {
     assertThat(text).contains("_IJ_PLUGIN_LABELS = {\n    \"intellij.c\": \"//plugins/c:c_plugin\",\n}\n")
     assertThat(text).contains("            \"intellij.c\",\n            \"intellij.d\",\n")
     assertThat(text).contains("    products = _PRODUCTS,\n    ij_plugin_labels = _IJ_PLUGIN_LABELS,\n)\n")
+    assertThat(text).endsWith("DIST_IJ_PLUGIN_LABELS = _IJ_PLUGIN_LABELS\n")
   }
 
   @Test
@@ -320,6 +321,7 @@ class DistIjPluginComponentsTest {
     val text = renderPluginComponents(components, planLabel = { it }, communityProducts = emptySet()) { emptyList() }
 
     assertThat(text).doesNotContain("\n_IJ_PLUGIN_LABELS = ").doesNotContain("ij_plugin_labels = ")
+    assertThat(text).endsWith("DIST_IJ_PLUGIN_LABELS = {}\n")
   }
 
   @Test
