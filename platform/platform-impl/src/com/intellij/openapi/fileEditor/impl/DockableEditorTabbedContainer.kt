@@ -273,7 +273,7 @@ class DockableEditorTabbedContainer internal constructor(
         null,
         DataContext.EMPTY_CONTEXT
       )
-      recordActionInvoked(splitters.manager.project, ActionManager.getInstance().getAction(actionId), event) { eventPairs ->
+      recordActionInvoked(splitters.activeProject, ActionManager.getInstance().getAction(actionId), event) { eventPairs ->
         eventPairs.add(ActionsEventLogGroup.ADDITIONAL.with(ObjectEventData(DragEditorTabsFusEventFields.SAME_WINDOW.with(sameWindow))))
       }
     }

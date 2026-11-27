@@ -178,13 +178,14 @@ class EditorTabbedContainer internal constructor(
       .addTabMouseListener(TabMouseListener(window = window, editorTabs = editorTabs)).presentation
       .setTabLabelActionsMouseDeadzone(TimedDeadzone.NULL).setTabLabelActionsAutoHide(false)
 
-    editorTabs.setSelectionChangeHandler { _, _, doChangeSelection ->
+    editorTabs.setSelectionChangeHandler { info, _, doChangeSelection ->
       if (window.isDisposed) {
         return@setSelectionChangeHandler ActionCallback.DONE
       }
       val result = ActionCallback()
-      val ideDocumentHistory = IdeDocumentHistory.getInstance(project)
-      CommandProcessor.getInstance().executeCommand(project, {
+      val tabProject = info.composite.project
+      val ideDocumentHistory = IdeDocumentHistory.getInstance(tabProject)
+      CommandProcessor.getInstance().executeCommand(tabProject, {
         ideDocumentHistory.onSelectionChanged()
         result.notify(doChangeSelection.run())
       }, "EditorChange", null)
@@ -220,7 +221,7 @@ class EditorTabbedContainer internal constructor(
   fun removeTabAt(componentIndex: Int, indexToSelect: Int) {
     val info = editorTabs.getTabAt(componentIndex)
     // removing the hidden tab happens at the end of the drag-out, we've already selected the correct tab for this case in dragOutStarted
-    if (info.isHidden || !window.manager.project.isOpen || window.isDisposed) {
+    if (info.isHidden || !info.composite.project.isOpen || window.isDisposed) {
       editorTabs.removeTabWithoutChangingSelection(info = info)
     }
     else {
@@ -496,7 +497,7 @@ internal class EditorTabbedContainerDragOutDelegate(private val window: EditorWi
     presentation.icon = info.icon
     val editors = info.composite.allEditors
     val isSingletonEditorInWindow = isSingletonEditorInWindow(editors)
-    session = DockManager.getInstance(window.manager.project).createDragSession(
+    session = DockManager.getInstance(info.composite.project).createDragSession(
       mouseEvent,
       DockableEditor(
         img = img,
@@ -548,7 +549,7 @@ internal class EditorTabbedContainerDragOutDelegate(private val window: EditorWi
       source.isHidden = false
     }
     else {
-      val dockContainer = DockManager.getInstance(window.manager.project)
+      val dockContainer = DockManager.getInstance(source.composite.project)
         .getContainerFor(editorTabs) { it is DockableEditorTabbedContainer } as? DockableEditorTabbedContainer
       if (!source.isHidden && dockContainer?.isSameWindowCenterDrop(editorTabs) == true) {
         session!!.cancel()
@@ -600,7 +601,7 @@ internal fun createTabInfo(
 private class EditorTabbedContainerTransferHandler(private val window: EditorWindow) : TransferHandler() {
   override fun importData(comp: JComponent, t: Transferable): Boolean {
     if (containsFileDropTargets(t.transferDataFlavors)) {
-      window.manager.project.service<FileDropManager>().scheduleDrop(transferable = t, editor = null, editorWindowCandidate = window)
+      window.owner.activeProject.service<FileDropManager>().scheduleDrop(transferable = t, editor = null, editorWindowCandidate = window)
       return true
     }
     return false
@@ -637,7 +638,7 @@ open class EditorTabs(
   tabListOptions = tabListOptions,
 ), ComponentWithMnemonics, EditorWindowHolder, CloseTarget {
   constructor(coroutineScope: CoroutineScope, parentDisposable: Disposable, window: EditorWindow) : this(
-    project = window.manager.project,
+    project = window.owner.hostProject,
     parentDisposable = parentDisposable,
     coroutineScope = coroutineScope,
     tabListOptions = createEditorTabListOptions(),
@@ -724,7 +725,7 @@ open class EditorTabs(
 
   override fun uiDataSnapshot(sink: DataSink) {
     super.uiDataSnapshot(sink)
-    sink[CommonDataKeys.PROJECT] = window.owner.manager.project
+    sink[CommonDataKeys.PROJECT] = window.selectedComposite?.project
     sink[EditorWindow.DATA_KEY] = window
     sink[CloseTarget.KEY] = if (selectedInfo == null) null else this
 

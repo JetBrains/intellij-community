@@ -373,8 +373,7 @@ class EditorWindow internal constructor(
     pin: Boolean = false,
     index: Int = -1,
   ) {
-    val isPreviewMode = (isNewEditor || composite.isPreview) &&
-                        shouldReservePreview(composite.file, activation, preview, owner.manager.project)
+    val isPreviewMode = (isNewEditor || composite.isPreview) && shouldReservePreview(composite.file, activation, preview)
     composite.isPreview = isPreviewMode
     if (isNewEditor) {
       owner.scheduleUpdateFileIcon(file)
@@ -620,7 +619,10 @@ class EditorWindow internal constructor(
     }
 
     val hierarchyStack = LinkedHashMap<Splitter, Boolean>()
-    while (component !== manager.component) {
+    // FIXME[khb]: per-project workaround, will be removed
+    //  The root of the walk is the main splitters of the active project, or of the manager that owns the tree.
+    //  The future form: `owner.treeComponent`, the main splitters of the one tree.
+    while (component !== (owner.workspaceManager?.getAllSplitters()?.firstOrNull() ?: manager.component)) {
       val parent = component.parent
       if (parent is Splitter) {
         if (isVertical === null) {
@@ -819,7 +821,7 @@ class EditorWindow internal constructor(
           }
 
           val info = editorTabs.getTabAt(componentIndex)
-          if (isDisposed || !manager.project.isOpen) {
+          if (isDisposed || !composite.project.isOpen) {
             editorTabs.removeTabWithoutChangingSelection(info)
           }
           else {
@@ -1229,18 +1231,18 @@ class EditorWindow internal constructor(
   }
 
   private fun shouldCloseSelected(file: VirtualFile, fileToIgnore: VirtualFile?): Boolean {
-    if (!UISettings.getInstance().reuseNotModifiedTabs || !owner.manager.project.isInitialized) {
+    if (!UISettings.getInstance().reuseNotModifiedTabs) {
       return false
     }
 
     val composite = getComposite(file) ?: return false
-    if (composite.isPinned || file == fileToIgnore) {
+    if (!composite.project.isInitialized || composite.isPinned || file == fileToIgnore) {
       return false
     }
 
     // don't check focus in unit test mode
     if (!ApplicationManager.getApplication().isUnitTestMode) {
-      val owner = IdeFocusManager.getInstance(owner.manager.project).focusOwner
+      val owner = IdeFocusManager.getGlobalInstance().focusOwner
       if (owner == null) {
         return false
       }
@@ -1286,7 +1288,7 @@ class EditorWindow internal constructor(
   }
 }
 
-private fun shouldReservePreview(file: VirtualFile, activation: EditorTabActivation, preview: EditorTabPreview, project: Project): Boolean {
+private fun shouldReservePreview(file: VirtualFile, activation: EditorTabActivation, preview: EditorTabPreview): Boolean {
   return when {
     FileEditorManagerKeys.FORBID_PREVIEW_TAB.get(file, false) -> false
     preview == EditorTabPreview.FORCED_PREVIEW -> true
@@ -1294,7 +1296,7 @@ private fun shouldReservePreview(file: VirtualFile, activation: EditorTabActivat
     preview == EditorTabPreview.PREVIEW -> true
     activation != EditorTabActivation.SELECT -> false
     else -> {
-      val focusOwner = IdeFocusManager.getInstance(project).focusOwner ?: return false
+      val focusOwner = IdeFocusManager.getGlobalInstance().focusOwner ?: return false
       hasClientPropertyInHierarchy(focusOwner, FileEditorManagerKeys.OPEN_IN_PREVIEW_TAB)
     }
   }
