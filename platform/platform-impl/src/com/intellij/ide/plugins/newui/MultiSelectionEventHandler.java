@@ -254,15 +254,6 @@ public final class MultiSelectionEventHandler extends EventHandler {
   }
 
   @Override
-  public void handleUpDown(@NotNull KeyEvent event) {
-    if (myComponents.isEmpty()) {
-      return;
-    }
-
-    myComponents.get(0).onSelection(() -> myKeyListener.keyPressed(event));
-  }
-
-  @Override
   public void connect(@NotNull PluginsGroupComponent container) {
     myContainer = container;
     myLayout = (PagePluginLayout)container.getLayout();
