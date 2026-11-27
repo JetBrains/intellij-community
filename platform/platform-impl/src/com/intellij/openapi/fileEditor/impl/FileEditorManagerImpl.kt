@@ -98,7 +98,6 @@ import com.intellij.openapi.fileEditor.workspace.EditorTabPlace
 import com.intellij.openapi.fileEditor.workspace.EditorTabPreview
 import com.intellij.openapi.fileEditor.workspace.EditorWindowTabPlace
 import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
-import com.intellij.openapi.fileEditor.workspace.compositeScopeFor
 import com.intellij.openapi.fileEditor.workspace.impl.EditorTabPresentation
 import com.intellij.openapi.fileEditor.workspace.impl.EditorTabSelectionEvent
 import com.intellij.openapi.fileEditor.workspace.impl.EditorTabUiListener
@@ -108,6 +107,8 @@ import com.intellij.openapi.fileEditor.workspace.impl.SelectionHistory
 import com.intellij.openapi.fileEditor.workspace.impl.WorkspaceFileEditorManagerImpl
 import com.intellij.openapi.fileEditor.workspace.impl.closeTabsOf
 import com.intellij.openapi.fileEditor.workspace.impl.refreshTabPresentation
+import com.intellij.openapi.fileEditor.workspace.impl.showTab
+import com.intellij.openapi.fileEditor.workspace.impl.windowToOpen
 import com.intellij.openapi.fileEditor.workspace.inputEventTabPlace
 import com.intellij.openapi.fileTypes.FileTypeEvent
 import com.intellij.openapi.fileTypes.FileTypeListener
@@ -1255,10 +1256,7 @@ open class FileEditorManagerImpl(
         closeFile(file)
       }
 
-      @Suppress("DuplicatedCode")
-      window to runBulkTabChangeInEdt(window.owner) {
-        doOpenInEdt(window = window, file = file, request = request, index = windowPlace?.index ?: -1, fileEntry = request.fileEntry)
-      }
+      window to showTabInEdt(request.copy(place = window.tabPlace(windowPlace?.index ?: -1)))
     }
 
     // same as sync path
@@ -1497,15 +1495,7 @@ open class FileEditorManagerImpl(
     }
 
     fun open(): FileEditorComposite {
-      return runBulkTabChangeInEdt(window.owner) {
-        doOpenInEdt(
-          window = window,
-          file = file,
-          fileEntry = entry,
-          request = request,
-          index = index,
-        ) ?: FileEditorComposite.EMPTY
-      }
+      return showTabInEdt(request.copy(file = file, place = window.tabPlace(index), fileEntry = entry)) ?: FileEditorComposite.EMPTY
     }
 
     if (EDT.isCurrentThreadEdt()) {
@@ -1607,7 +1597,7 @@ open class FileEditorManagerImpl(
       // IJPL-183875: Explicitly set a composite to open a backend supplied composite
       val created = createCompositeAndModelImpl(
         file = file,
-        window = window,
+        tree = window.owner.coroutineScope,
         fileEntry = fileEntry,
         source = request.hint,
         prepareDocument = fileEntry == null && ClientId.isCurrentlyUnderLocalId,
@@ -1686,6 +1676,93 @@ open class FileEditorManagerImpl(
     return composite
   }
 
+  /** The EDT body of an open: the tab step with the promise of a composite, then the after-part. No wait. */
+  @RequiresEdt
+  private fun showTabInEdt(request: EditorOpenRequest): EditorComposite? {
+    var created: CompositeCreation? = null
+    // the scope of the tree of the place is the second parent of the composite scope (F8)
+    val tree = request.liveWindowPlace()?.window?.owner?.coroutineScope ?: coroutineScope
+    val promise = { fileEntry: FileEntry? ->
+      createCompositeForOpen(request.file, tree, fileEntry, request.hint).also { created = it }?.composite
+    }
+    val composite = try {
+      val workspaceManager = workspaceFileEditorManagerIfCreated()
+      if (workspaceManager != null && workspaceManager.treeOf(project) === editorTree) {
+        workspaceManager.showTab(project, request, promise)
+      }
+      else {
+        editorTree.showTab(project, request, promise)
+      }
+    }
+    catch (e: Throwable) {
+      created?.let { discardFailedOpen(it.composite) }
+      throw e
+    }
+    if (composite != null) {
+      afterTabOpened(composite, request, isNewEditor = created != null)
+    }
+    return composite
+  }
+
+  /** The promise of an open: a new composite in the open set, with its document preparation started. */
+  @RequiresEdt
+  private fun createCompositeForOpen(
+    file: VirtualFile,
+    tree: CoroutineScope,
+    fileEntry: FileEntry?,
+    hint: FileEditorOpenOptionsHint?,
+  ): CompositeCreation? {
+    val created = createCompositeAndModelImpl(
+      file = file,
+      tree = tree,
+      fileEntry = fileEntry,
+      source = hint,
+      prepareDocument = fileEntry == null && ClientId.isCurrentlyUnderLocalId,
+    ) ?: return null
+    openedCompositeEntries.add(EditorCompositeEntry(composite = created.composite, delayedState = null))
+    created.documentPreparation?.start()
+    openFileSetModificationCount.increment()
+    return created
+  }
+
+  /** Releases a composite of the promise when the tab step failed after the promise. */
+  private fun discardFailedOpen(composite: EditorComposite) {
+    openedCompositeEntries.removeIf { it.composite === composite }
+    if (!Disposer.isDisposed(composite)) {
+      Disposer.dispose(composite)
+    }
+  }
+
+  /** The after-part of an open: the editor state of a reused tab, and the update of the title. */
+  @RequiresEdt
+  private fun afterTabOpened(composite: EditorComposite, request: EditorOpenRequest, isNewEditor: Boolean) {
+    val fileEntry = request.fileEntry
+    if (!isNewEditor && fileEntry != null) {
+      for (editorWithProvider in composite.allEditorsWithProviders) {
+        val state = fileEntry.providers.get(editorWithProvider.provider.editorTypeId)
+          ?.let { editorWithProvider.provider.readState(it, project, lazyOf(request.file)) }
+        if (state != null && state !== FileEditorState.INSTANCE && state !== FileEditorState.NO_STATE) {
+          restoreEditorState(
+            fileEditorWithProvider = editorWithProvider,
+            state = state,
+            exactState = false,
+            project = project,
+          )
+        }
+      }
+
+      // restore selected editor
+      val provider = (FileEditorProviderManager.getInstance() as FileEditorProviderManagerImpl)
+        .getSelectedFileEditorProvider(composite = composite, project = project)
+      if (provider != null) {
+        composite.setSelectedEditor(provider)
+      }
+    }
+
+    // update frame and tab title
+    scheduleUpdateFileName(request.file)
+  }
+
   @RequiresEdt
   fun createCompositeAndModel(
     file: VirtualFile,
@@ -1693,27 +1770,28 @@ open class FileEditorManagerImpl(
     fileEntry: FileEntry? = null,
     source: FileEditorOpenOptionsHint? = null,
   ): EditorComposite? {
-    return createCompositeAndModelImpl(file, window, fileEntry, source, prepareDocument = false)?.composite
+    return createCompositeAndModelImpl(file, window.owner.coroutineScope, fileEntry, source, prepareDocument = false)?.composite
   }
 
   private class CompositeCreation(val composite: EditorComposite, val documentPreparation: EditorDocumentPreparation?)
 
+  /** [tree] is the scope of the tree of the tab, the second parent of the composite scope. */
   private fun createCompositeAndModelImpl(
     file: VirtualFile,
-    window: EditorWindow,
+    tree: CoroutineScope,
     fileEntry: FileEntry?,
     source: FileEditorOpenOptionsHint?,
     prepareDocument: Boolean,
   ): CompositeCreation? {
     val providerComposite = COMPOSITE_PROVIDER_EP.computeSafeIfAny {
-      it.createComposite(project, file, window, fileEntry, source)
+      it.createComposite(project, file, fileEntry, source)
     }
     if (providerComposite != null) {
       EditorOpenTracker.getInstance(project).trackComposite(providerComposite)
       return CompositeCreation(providerComposite, null)
     }
 
-    val compositeCoroutineScope = compositeScopeFor(project, window.owner, "EditorComposite(file=${file.name})")
+    val compositeCoroutineScope = compositeScope("EditorComposite(file=${file.name})", tree)
     var composite: EditorComposite? = null
     var created = false
     try {

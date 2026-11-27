@@ -4,11 +4,81 @@ package com.intellij.openapi.fileEditor.workspace.impl
 import com.intellij.openapi.fileEditor.impl.EditorComposite
 import com.intellij.openapi.fileEditor.impl.EditorWindow
 import com.intellij.openapi.fileEditor.impl.EditorsSplitters
+import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
+import com.intellij.openapi.fileEditor.impl.isSingletonDockWindow
 import com.intellij.openapi.fileEditor.impl.runBulkTabChange
 import com.intellij.openapi.fileEditor.workspace.EditorClosePurpose
 import com.intellij.openapi.fileEditor.workspace.EditorCloseRequest
+import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
+import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
+import com.intellij.openapi.fileEditor.workspace.EditorTabPlace
+import com.intellij.openapi.fileEditor.workspace.EditorWindowTabPlace
+import com.intellij.openapi.options.advanced.AdvancedSettings
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.wm.ex.WindowManagerEx
+import com.intellij.platform.fileEditor.FileEntry
 import com.intellij.util.concurrency.annotations.RequiresEdt
+
+/** The window of an open at the [EditorTabPlace.Default] place. */
+@RequiresEdt
+internal fun ProjectEditorTree.windowToOpen(request: EditorOpenRequest): EditorWindow {
+  val forceUseActiveSplitter = !AdvancedSettings.getBoolean(FileEditorManagerImpl.EDITOR_OPEN_INACTIVE_SPLITTER)
+  val existingWindow = when {
+    forceUseActiveSplitter -> getActiveSplitterSync().currentWindow
+    request.reuseOpen -> findWindowInAllSplitters(request.file)
+    else -> null
+  }
+  if (existingWindow != null && !isSingletonDockWindow(existingWindow)) {
+    return existingWindow
+  }
+  return manager.getOrCreateCurrentWindow(request.file)
+}
+
+/**
+ * The EDT step of an open. It chooses the window, looks up the tab by [project] and the file, and calls [createComposite]
+ * at most one time, only for a new tab. `null`: no composite.
+ */
+@RequiresEdt
+internal fun ProjectEditorTree.showTab(
+  project: Project,
+  request: EditorOpenRequest,
+  createComposite: (fileEntry: FileEntry?) -> EditorComposite?,
+): EditorComposite? {
+  val file = request.file
+  val place = (request.place as? EditorWindowTabPlace)?.takeIf { !it.window.isDisposed }
+  val window = place?.window ?: windowToOpen(request)
+  return runBulkTabChange(window.owner) {
+    val existing = window.composites().firstOrNull { it.project === project && it.file == file }
+    val composite = existing ?: createComposite(request.fileEntry) ?: return null
+    val isNewEditor = existing == null
+    try {
+      window.addComposite(
+        composite = composite,
+        file = composite.file,
+        activation = request.activation,
+        isNewEditor = isNewEditor,
+        preview = request.preview,
+        pin = request.pin,
+        index = place?.index ?: -1,
+      )
+    }
+    catch (e: Throwable) {
+      if (isNewEditor && window.findTabByComposite(composite) != null) {
+        window.closeTabs(listOf(composite), EditorClosePurpose.PROGRAM)
+      }
+      throw e
+    }
+    if (request.activation >= EditorTabActivation.FOCUS) {
+      // a frame with guests shows the editors of one project at a time, see FrameEditorArea
+      WindowManagerEx.getInstanceEx().setActiveProject(project)
+    }
+    if (!isNewEditor && request.fileEntry != null) {
+      window.owner.afterFileOpen(file)
+    }
+    selectionHistory.addRecord(file to window)
+    composite
+  }
+}
 
 /** The EDT step of the close of a project. It finds the windows of the composites of [project], and holds no rule. */
 @RequiresEdt

@@ -8,7 +8,6 @@ import com.intellij.openapi.extensions.LoadingOrder
 import com.intellij.openapi.fileEditor.ex.FileEditorWithProvider
 import com.intellij.openapi.fileEditor.impl.EditorComposite
 import com.intellij.openapi.fileEditor.impl.EditorCompositeProvider
-import com.intellij.openapi.fileEditor.impl.EditorWindow
 import com.intellij.openapi.fileEditor.impl.FileEditorOpenOptionsHint
 import com.intellij.openapi.fileEditor.impl.text.TextEditorProvider
 import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
@@ -51,7 +50,6 @@ class FileEditorManagerCompositeScopeTest : FileEditorManagerTestBase() {
         override fun createComposite(
           project: Project,
           file: VirtualFile,
-          window: EditorWindow,
           fileEntry: FileEntry?,
           hint: FileEditorOpenOptionsHint?,
         ): EditorComposite? {

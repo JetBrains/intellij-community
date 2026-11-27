@@ -2460,7 +2460,6 @@ internal class StartupEditorCompositeProvider : EditorCompositeProvider {
   override fun createComposite(
     project: Project,
     file: VirtualFile,
-    window: EditorWindow,
     fileEntry: FileEntry?,
     hint: FileEditorOpenOptionsHint?,
   ): EditorComposite? {

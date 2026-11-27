@@ -14,6 +14,7 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.workspace.LegacyWorkspaceHostApi
 import com.intellij.openapi.workspace.Workspace
 import com.intellij.openapi.wm.impl.IdeFrameGuests
+import com.intellij.platform.fileEditor.FileEntry
 import com.intellij.ui.docking.DockContainer
 import com.intellij.util.concurrency.annotations.RequiresEdt
 import com.intellij.util.messages.MessageBus
@@ -123,6 +124,19 @@ internal class WorkspaceFileEditorManagerImpl(
 
   override fun openTab(project: Project, request: EditorOpenRequest): kotlin.Pair<EditorWindow, EditorComposite>? {
     return managerOf(project)?.openTabInEdt(request)
+  }
+
+  /**
+   * Shows the tab of [request] for [project], on the EDT, with no wait. It chooses the window, looks up the tab by the
+   * project and the file, and calls [createComposite] at most one time, only for a new tab. `null`: no composite.
+   */
+  @RequiresEdt
+  internal fun showTab(
+    project: Project,
+    request: EditorOpenRequest,
+    createComposite: (fileEntry: FileEntry?) -> EditorComposite?,
+  ): EditorComposite? {
+    return treeOf(project)?.showTab(project, request, createComposite)
   }
 
   /** The EDT step of the close of a project. It finds the windows of the composites of [project], and holds no rule. */

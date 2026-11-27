@@ -35,6 +35,7 @@ import com.intellij.openapi.editor.EditorFactory
 import com.intellij.openapi.editor.FileDropManager
 import com.intellij.openapi.extensions.DefaultPluginDescriptor
 import com.intellij.openapi.extensions.ExtensionPointName
+import com.intellij.openapi.extensions.LoadingOrder
 import com.intellij.openapi.extensions.PluginDescriptor
 import com.intellij.openapi.extensions.PluginId
 import com.intellij.openapi.extensions.TechnologyFilter
@@ -1642,6 +1643,30 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
     val secondEditor = manager.requestOpenTextEditor(OpenFileDescriptor(project, file, 2), request).await()
     assertThat(secondEditor).isNotNull()
     assertThat(selectedEditorName(file)).isEqualTo("two")
+  }
+
+  @Test
+  fun testOpenCreatesTheCompositeOnce(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+    val file = getSourceFile("Test.java")
+    val calls = AtomicInteger()
+    ExtensionPointName.create<EditorCompositeProvider>("com.intellij.editorCompositeProvider").point.registerExtension(
+      object : EditorCompositeProvider {
+        override fun createComposite(
+          project: Project,
+          file: VirtualFile,
+          fileEntry: FileEntry?,
+          hint: FileEditorOpenOptionsHint?,
+        ): EditorComposite? {
+          calls.incrementAndGet()
+          return null
+        }
+      }, LoadingOrder.FIRST, disposable,
+    )
+    val first = manager.open(EditorOpenRequest(file, EditorTabActivation.SELECT))
+    assertThat(calls.get()).isEqualTo(1)
+    val second = manager.open(EditorOpenRequest(file, EditorTabActivation.SELECT))
+    assertThat(calls.get()).isEqualTo(1)
+    assertThat(second).isSameAs(first)
   }
 
   @Test
