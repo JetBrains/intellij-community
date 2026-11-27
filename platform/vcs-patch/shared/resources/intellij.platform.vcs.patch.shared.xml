@@ -30,6 +30,9 @@
     <colorSettingsPage implementation="com.intellij.platform.vcs.patch.shared.highlighting.PatchColorSettingsPage"/>
     <editorHighlighterProvider filetype="PATCH" implementationClass="com.intellij.platform.vcs.patch.shared.highlighting.editor.PatchEditorHighlighterProvider"/>
     <lang.foldingBuilder language="Patch" implementationClass="com.intellij.platform.vcs.patch.shared.editor.PatchFoldingBuilder"/>
+    <breadcrumbsInfoProvider implementation="com.intellij.platform.vcs.patch.shared.editor.PatchBreadcrumbsProvider"/>
+    <fileBreadcrumbsCollector implementation="com.intellij.platform.vcs.patch.shared.editor.PatchBreadcrumbsCollector"
+                              order="before PsiFileBreadcrumbsCollector"/>
     <gotoDeclarationHandler implementation="com.intellij.platform.vcs.patch.shared.navigation.PatchHunkLineNavigationHandler"/>
   </extensions>
 </idea-plugin>
