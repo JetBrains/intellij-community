@@ -10,9 +10,7 @@ Consider marking inspections with _safe-only_ fixes ready for _Code | Code Clean
 (`com.intellij.codeInspection.CleanupLocalInspectionTool`).
 
 Inspections should avoid running whenever they are not applicable in the current context.
-Add `projectType="INTELLIJ_PLUGIN"` in `plugin.xml` registration to avoid loading inspection in non-plugin projects.
-
-Additional contexts include:
+Contexts include:
 
 - requires minimum platform version (`org.jetbrains.idea.devkit.util.PluginPlatformInfo`)
 - requires present platform API class (only available in newer platform versions).

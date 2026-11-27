@@ -62,7 +62,6 @@
     <registryKey key="devkit.workspaceModel.code.generation" defaultValue="false" restartRequired="false"
                  description="Enable code generation for workspace model entities"/>
     <localInspection language="kotlin"
-                     projectType="INTELLIJ_PLUGIN"
                      groupBundle="messages.DevKitWorkspaceModelBundle"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.workspace.model"
                      runForWholeFile="true"
@@ -70,7 +69,6 @@
                      implementationClass="com.intellij.devkit.workspaceModel.inspections.WorkspaceEntityMutableFieldInspection"
                      key="inspection.workspace.mutable.field.display.name"/>
     <localInspection language="kotlin"
-                     projectType="INTELLIJ_PLUGIN"
                      groupBundle="messages.DevKitWorkspaceModelBundle"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.workspace.model"
                      runForWholeFile="true"
@@ -79,7 +77,6 @@
                      key="inspection.workspace.inheritance.display.name"/>
     <localInspection language="kotlin"
                      shortName="WorkspaceImplAbsent"
-                     projectType="INTELLIJ_PLUGIN"
                      groupBundle="messages.DevKitWorkspaceModelBundle"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.workspace.model"
                      runForWholeFile="true"
@@ -87,7 +84,6 @@
                      implementationClass="com.intellij.devkit.workspaceModel.inspections.WorkspaceCodeAbsentInspection"
                      key="inspection.workspace.impl.generation.display.name"/>
     <localInspection language="kotlin"
-                     projectType="INTELLIJ_PLUGIN"
                      groupBundle="messages.DevKitWorkspaceModelBundle"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.workspace.model"
                      runForWholeFile="true"

@@ -29,7 +29,6 @@ import com.intellij.lang.Language;
 import com.intellij.lang.annotation.HighlightSeverity;
 import com.intellij.lang.annotation.ProblemGroup;
 import com.intellij.lang.injection.InjectedLanguageManager;
-import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.editor.colors.EditorColorsScheme;
@@ -42,7 +41,6 @@ import com.intellij.openapi.project.DumbService;
 import com.intellij.openapi.project.IndexNotReadyException;
 import com.intellij.openapi.project.PossiblyDumbAware;
 import com.intellij.openapi.project.Project;
-import com.intellij.openapi.project.ProjectTypeService;
 import com.intellij.openapi.util.Condition;
 import com.intellij.openapi.util.NlsContexts;
 import com.intellij.openapi.util.NlsSafe;
@@ -498,13 +496,9 @@ final class LocalInspectionsPass extends ProgressableTextEditorHighlightingPass 
     }
 
     List<InspectionToolWrapper<?, ?>> enabled = new ArrayList<>();
-    Set<String> projectTypes = ProjectTypeService.getProjectTypeIds(myProject);
-    boolean isTests = ApplicationManager.getApplication().isUnitTestMode();
 
     for (InspectionToolWrapper<?, ?> toolWrapper : toolWrappers) {
       ProgressManager.checkCanceled();
-
-      if (!isTests && !toolWrapper.isApplicable(projectTypes)) continue;
 
       HighlightDisplayKey key = toolWrapper.getDisplayKey();
       if (!profile.isToolEnabled(key, getFile())) continue;

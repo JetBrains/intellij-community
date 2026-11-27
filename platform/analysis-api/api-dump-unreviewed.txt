@@ -738,7 +738,6 @@ a:com.intellij.codeInspection.ex.InspectionToolWrapper
 - a:getJobDescriptors(com.intellij.codeInspection.GlobalInspectionContext):com.intellij.codeInspection.ex.JobDescriptor[]
 - getMainToolId():java.lang.String
 - getStaticDescription():java.lang.String
-- isApplicable(java.util.Set):Z
 - isCleanupTool():Z
 - isInitialized():Z
 f:com.intellij.codeInspection.ex.InspectionToolsRegistrarCore

@@ -16,21 +16,18 @@
 
   <extensions defaultExtensionNs="com.intellij">
     <localInspection language="UAST" shortName="McpToolMissingDescription"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.code"
                      groupBundle="messages.DevKitBundle"
                      enabledByDefault="true" level="ERROR"
                      implementationClass="com.intellij.devkit.mcp.inspections.McpToolMissingDescriptionInspection"
                      key="inspection.mcp.tool.missing.description.display.name"/>
     <localInspection language="UAST" shortName="McpToolParameterMissingDescription"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.code"
                      groupBundle="messages.DevKitBundle"
                      enabledByDefault="true" level="ERROR"
                      implementationClass="com.intellij.devkit.mcp.inspections.McpToolParameterMissingDescriptionInspection"
                      key="inspection.mcp.tool.parameter.missing.description.display.name"/>
     <localInspection language="UAST" shortName="McpToolProjectPathParameter"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.code"
                      groupBundle="messages.DevKitBundle"
                      enabledByDefault="true" level="ERROR"

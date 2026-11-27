@@ -22,7 +22,6 @@ import com.intellij.openapi.extensions.TechnologyFilter;
 import com.intellij.openapi.options.SchemeState;
 import com.intellij.openapi.progress.ProcessCanceledException;
 import com.intellij.openapi.project.Project;
-import com.intellij.openapi.project.ProjectTypeService;
 import com.intellij.openapi.util.Comparing;
 import com.intellij.openapi.util.Computable;
 import com.intellij.openapi.util.Disposer;
@@ -551,16 +550,11 @@ public class InspectionProfileImpl extends NewInspectionProfile {
     initInspectionTools();
 
     List<Tools> result = new ArrayList<>();
-    Set<String> projectTypes = ProjectTypeService.getProjectTypeIds(project);
-    boolean isTests = ApplicationManager.getApplication().isUnitTestMode();
     Project filterProject = getReadFilterProject(project);
 
     for (ToolsImpl toolList : myTools.values()) {
       if (toolList.isEnabled()) {
         InspectionToolWrapper<?, ?> toolWrapper = toolList.getTool();
-        if (!isTests && !toolWrapper.isApplicable(projectTypes)) {
-          continue;
-        }
         if (filterProject != null && !isApplicableToProject(toolWrapper, filterProject)) {
           continue;
         }

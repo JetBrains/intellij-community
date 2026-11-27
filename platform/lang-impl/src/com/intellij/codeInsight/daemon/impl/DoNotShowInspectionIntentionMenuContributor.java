@@ -19,13 +19,11 @@ import com.intellij.concurrency.ConcurrencyUtils;
 import com.intellij.ide.lightEdit.LightEdit;
 import com.intellij.ide.scratch.ScratchUtil;
 import com.intellij.lang.annotation.HighlightSeverity;
-import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.diagnostic.Attachment;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.project.DumbService;
 import com.intellij.openapi.project.Project;
-import com.intellij.openapi.project.ProjectTypeService;
 import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.util.TextRange;
 import com.intellij.openapi.vfs.VirtualFile;
@@ -99,14 +97,9 @@ final class DoNotShowInspectionIntentionMenuContributor implements IntentionMenu
       return;
     }
 
-    Set<String> projectTypes = ProjectTypeService.getProjectTypeIds(project);
-    boolean isTests = ApplicationManager.getApplication().isUnitTestMode();
-
     List<InspectionToolWrapper<?, ?>> intentionToolCandidates = new ArrayList<>();
     InspectionProfile profile = InspectionProjectProfileManager.getInstance(project).getInspectionProfile();
     for (InspectionToolWrapper<?, ?> toolWrapper : profile.getInspectionTools(hostFile)) {
-      if (!isTests && !toolWrapper.isApplicable(projectTypes)) continue;
-
       HighlightDisplayKey key = HighlightDisplayKey.find(toolWrapper.getShortName());
       if (profile.isToolEnabled(key, hostFile) &&
           HighlightDisplayLevel.DO_NOT_SHOW.equals(profile.getErrorLevel(key, hostFile))) {

@@ -328,13 +328,4 @@ public abstract class InspectionToolWrapper<T extends InspectionProfileEntry, E 
     }
     return key;
   }
-
-  public boolean isApplicable(Set<String> projectTypes) {
-    if (myEP == null) return true;
-
-    String projectType = myEP.projectType;
-    if (projectType == null) return true;
-
-    return projectTypes.contains(projectType);
-  }
 }

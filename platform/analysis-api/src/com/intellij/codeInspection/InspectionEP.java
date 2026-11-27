@@ -52,10 +52,11 @@ public class InspectionEP extends LanguageExtensionPoint<InspectionProfileEntry>
   public String shortName;
 
   /**
-   * Shows that the inspection is only applicable in certain project types, e.g. Android.
+   * Has no effect. The platform does not filter inspections by the project type.
    *
-   * @see com.intellij.openapi.project.ProjectTypeService
+   * @deprecated Do not use this attribute in a new inspection registration.
    */
+  @Deprecated
   @Attribute("projectType")
   public String projectType;
 

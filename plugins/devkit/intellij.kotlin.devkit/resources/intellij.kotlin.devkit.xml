@@ -42,7 +42,6 @@
 
   <extensions defaultExtensionNs="com.intellij">
     <localInspection language="XML" applyToDialects="false" id="KotlinObjectExtensionRegistrationInspection"
-                     projectType="INTELLIJ_PLUGIN"
                      groupBundle="messages.DevKitBundle"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.descriptor"
                      enabledByDefault="true" level="ERROR"
@@ -50,7 +49,6 @@
                      key="inspections.plugin.extension.registers.kotlin.object"/>
 
     <localInspection language="kotlin" id="KotlinObjectRegisteredAsExtensionInspection"
-                     projectType="INTELLIJ_PLUGIN"
                      groupBundle="messages.DevKitBundle"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.code"
                      enabledByDefault="true" level="ERROR"
@@ -58,7 +56,6 @@
                      key="inspections.plugin.kotlin.object.registered.as.extension"/>
 
     <localInspection language="kotlin" id="ForbiddenInSuspectContextMethodInspection"
-                     projectType="INTELLIJ_PLUGIN"
                      groupBundle="messages.DevKitBundle"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.code"
                      enabledByDefault="true" level="WARNING"
@@ -66,7 +63,6 @@
                      key="inspections.forbidden.method.in.suspend.context"/>
 
     <localInspection language="kotlin" id="CompanionObjectInExtensionInspection"
-                     projectType="INTELLIJ_PLUGIN"
                      groupBundle="messages.DevKitBundle"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.code"
                      enabledByDefault="true" level="WARNING"
@@ -74,7 +70,6 @@
                      key="inspections.companion.object.in.extension"/>
 
     <localInspection language="kotlin"
-                     projectType="INTELLIJ_PLUGIN"
                      groupBundle="messages.DevKitBundle"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.code"
                      enabledByDefault="true" level="ERROR"
@@ -82,7 +77,6 @@
                      key="inspection.use.platform.process.await.exit.display.name"/>
 
     <localInspection language="UAST" shortName="InstanceIElementTypeField"
-                     projectType="INTELLIJ_PLUGIN"
                      groupBundle="messages.DevKitBundle"
                      key="inspection.instance.ielement.type.field.display.name"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.code"
@@ -90,7 +84,6 @@
                      implementationClass="org.jetbrains.idea.devkit.kotlin.inspections.InstanceIElementTypeFieldInspection"/>
 
     <localInspection language="kotlin"
-                     projectType="INTELLIJ_PLUGIN"
                      groupBundle="messages.DevKitBundle"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.code"
                      enabledByDefault="true" level="WARNING"
@@ -98,7 +91,6 @@
                      key="inspection.public.extension.function.in.test.display.name"/>
 
     <localInspection language="JVM" shortName="ObsoleteDispatchersEdt"
-                     projectType="INTELLIJ_PLUGIN"
                      groupBundle="messages.DevKitBundle"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.code"
                      enabledByDefault="false" level="WEAK WARNING"
@@ -117,7 +109,6 @@
 
     <localInspection isInternal="true"
                      language="kotlin"
-                     projectType="INTELLIJ_PLUGIN"
                      groupBundle="messages.DevKitBundle"
                      groupPathKey="inspections.group.path"
                      groupKey="inspections.group.code"
@@ -127,7 +118,6 @@
 
     <localInspection isInternal="true"
                      language="kotlin"
-                     projectType="INTELLIJ_PLUGIN"
                      groupBundle="messages.DevKitBundle"
                      groupPathKey="inspections.group.path"
                      groupKey="inspections.group.code"
@@ -136,7 +126,6 @@
                      key="inspection.remote.dev.rpc.interface.does.not.extend.remote.api.name"/>
 
     <localInspection language="kotlin" shortName="PrivateExtensionClass"
-                     projectType="INTELLIJ_PLUGIN"
                      groupBundle="messages.DevKitBundle"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.code"
                      enabledByDefault="true" level="WARNING"
@@ -144,7 +133,6 @@
                      key="inspection.private.extension.class"/>
 
     <localInspection language="kotlin" shortName="KotlinPolySymbolPropertyType"
-                     projectType="INTELLIJ_PLUGIN"
                      groupBundle="messages.DevKitBundle"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.code"
                      enabledByDefault="true" level="ERROR"
@@ -152,7 +140,6 @@
                      key="inspection.polySymbol.property.type.mismatch.display.name"/>
 
     <localInspection language="kotlin" shortName="KotlinApplicableInspectionBaseSimpleCallExpression"
-                     projectType="INTELLIJ_PLUGIN"
                      groupBundle="messages.DevKitBundle"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.code"
                      enabledByDefault="true" level="WARNING"

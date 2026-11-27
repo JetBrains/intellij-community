@@ -142,7 +142,6 @@
     <!-- JSON -->
     <!--suppress PluginXmlCapitalization -->
     <localInspection language="JSON"
-                     projectType="INTELLIJ_PLUGIN"
                      groupKey="inspections.group.name"
                      enabledByDefault="true" level="ERROR"
                      implementationClass="com.intellij.devkit.ide.metaInformation.UnknownIdInMetaInformationInspection"

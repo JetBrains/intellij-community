@@ -130,7 +130,6 @@
     <dom.fileMetaData implementation="org.jetbrains.idea.devkit.dom.impl.productModules.ProductModulesDomFileDescription"
                       rootTagName="product-modules"/>
     <localInspection language="XML" applyToDialects="false"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.descriptor"
                      enabledByDefault="true" level="ERROR"
                      isInternal="true"
@@ -141,7 +140,6 @@
 
     <dom.fileMetaData implementation="org.jetbrains.idea.devkit.dom.keymap.KeymapDomFileDescription" rootTagName="keymap"/>
     <localInspection language="XML" applyToDialects="false"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.descriptor"
                      enabledByDefault="true" level="ERROR"
                      implementationClass="org.jetbrains.idea.devkit.inspections.KeymapXmlDomInspection"
@@ -193,80 +191,67 @@
                  description="Limits DevKit split-mode inspections to modules listed in the Qodana analysis scope file."/>
 
     <localInspection language="XML" shortName="PluginXmlValidity" applyToDialects="false"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.descriptor"
                      enabledByDefault="true" level="ERROR"
                      implementationClass="org.jetbrains.idea.devkit.inspections.PluginXmlDomInspection"
                      key="inspection.plugin.xml.validity.display.name"/>
     <localInspection isInternal="true"
                      language="XML" applyToDialects="false"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.descriptor"
                      enabledByDefault="true" level="ERROR"
                      implementationClass="org.jetbrains.idea.devkit.inspections.PluginXmlRegistrationCheckInspection"
                      key="inspection.plugin.xml.registration.check.display.name"/>
     <localInspection language="XML" applyToDialects="false"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.descriptor"
                      enabledByDefault="true" level="WEAK WARNING"
                      implementationClass="org.jetbrains.idea.devkit.inspections.PluginXmlPluginLogoInspection"
                      key="inspection.plugin.xml.plugin.logo.display.name"/>
     <localInspection language="XML" shortName="SplitModeXmlApiUsage" applyToDialects="false"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.descriptor"
                      enabledByDefault="true" level="WARNING"
                      implementationClass="org.jetbrains.idea.devkit.inspections.remotedev.SplitModeXmlApiUsageInspection"
                      key="inspection.split.mode.xml.api.usage.display.name"/>
     <localInspection language="XML" shortName="SplitModeMixedDependencies" applyToDialects="false"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.descriptor"
                      enabledByDefault="true" level="ERROR"
                      implementationClass="org.jetbrains.idea.devkit.inspections.remotedev.SplitModeMixedDependenciesInspection"
                      key="inspection.split.mode.mixed.dependencies.display.name"/>
     <localInspection language="XML" shortName="SplitModeImplicitModuleKind" applyToDialects="false"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.descriptor"
                      enabledByDefault="true" level="WEAK WARNING"
                      implementationClass="org.jetbrains.idea.devkit.inspections.remotedev.SplitModeImplicitModuleKindInspection"
                      key="inspection.split.mode.implicit.module.kind.display.name"/>
     <localInspection language="XML" shortName="BackendActionInFrontendGroup" applyToDialects="false"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.descriptor"
                      enabledByDefault="false" level="ERROR"
                      implementationClass="org.jetbrains.idea.devkit.inspections.remotedev.BackendActionInFrontendGroupInspection"
                      key="inspection.remote.dev.backend.action.in.frontend.group.name"/>
     <localInspection language="XML" applyToDialects="false"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.descriptor"
                      enabledByDefault="true" level="WARNING"
                      implementationClass="org.jetbrains.idea.devkit.inspections.PluginXmlDynamicPluginInspection"
                      key="inspection.plugin.xml.dynamic.plugin.display.name"/>
     <localInspection language="XML" applyToDialects="false"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.descriptor"
                      enabledByDefault="true" level="WARNING"
                      implementationClass="org.jetbrains.idea.devkit.inspections.PluginXmlExtensionRegistrationInspection"
                      key="inspection.plugin.xml.extension.registration.display.name"/>
     <localInspection language="XML" applyToDialects="false"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.descriptor"
                      enabledByDefault="true" level="ERROR"
                      implementationClass="org.jetbrains.idea.devkit.inspections.PluginXmlReferencesModuleReachabilityInspection"
                      key="inspection.plugin.xml.references.module.reachability.display.name"/>
     <localInspection language="XML" shortName="JetBrainsInternalExtensionsUsage" applyToDialects="false"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.descriptor"
                      enabledByDefault="true" level="ERROR"
                      implementationClass="org.jetbrains.idea.devkit.inspections.JetBrainsInternalExtensionsUsageInspection"
                      key="inspection.jetbrains.internal.extensions.usage.display.name"/>
     <localInspection language="XML" shortName="UnstableExtensionsUsage" applyToDialects="false"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.descriptor"
                      enabledByDefault="true" level="WEAK WARNING"
                      implementationClass="org.jetbrains.idea.devkit.inspections.UnstableExtensionsUsageInspection"
                      key="inspection.jetbrains.unstable.extensions.usage.display.name"/>
     <localInspection language="UAST" shortName="JetBrainsInternalApiUsage"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.code"
                      enabledByDefault="true" level="ERROR"
                      implementationClass="org.jetbrains.idea.devkit.inspections.JetBrainsInternalApiUsageInspection"
@@ -275,43 +260,36 @@
       implementation="org.jetbrains.idea.devkit.inspections.JetBrainsInternalApiUsageFilter"/>
 
     <localInspection language="JVM" shortName="ComponentNotRegistered"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path"
                      key="inspections.component.not.registered.name" groupKey="inspections.group.code" enabledByDefault="true"
                      level="WARNING" implementationClass="org.jetbrains.idea.devkit.inspections.ComponentNotRegisteredInspection"/>
     <localInspection language="JVM" shortName="StatisticsCollectorNotRegistered"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path"
                      key="inspections.statistics.collector.not.registered.name" groupKey="inspections.group.code" enabledByDefault="false"
                      level="WARNING"
                      implementationClass="org.jetbrains.idea.devkit.inspections.internal.StatisticsCollectorNotRegisteredInspection"
                      isInternal="true"/>
     <localInspection language="JVM" shortName="InspectionDescriptionNotFoundInspection"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.description.file"
                      enabledByDefault="true" level="ERROR"
                      implementationClass="org.jetbrains.idea.devkit.inspections.InspectionDescriptionNotFoundInspection"
                      key="inspection.inspection.description.not.found.inspection.display.name"/>
     <localInspection language="UAST" shortName="InspectionUsingGrayColors"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.code"
                      enabledByDefault="true" level="WARNING" cleanupTool="true"
                      implementationClass="org.jetbrains.idea.devkit.inspections.UseGrayInspection"
                      key="inspection.inspection.using.gray.colors.display.name"/>
     <localInspection language="UAST" shortName="UnspecifiedActionsPlace"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.code"
                      enabledByDefault="true" level="WARNING"
                      implementationClass="org.jetbrains.idea.devkit.inspections.UnspecifiedActionsPlaceInspection"
                      key="inspection.inspection.unspecified.actions.place.display.name"/>
     <localInspection language="JVM" shortName="IntentionDescriptionNotFoundInspection"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.description.file"
                      enabledByDefault="true" level="ERROR"
                      implementationClass="org.jetbrains.idea.devkit.inspections.IntentionDescriptionNotFoundInspection"
                      key="inspection.intention.description.not.found.inspection.display.name"/>
     <localInspection language="JVM"
-                     projectType="INTELLIJ_PLUGIN"
                      key="inspections.component.postfix.template.not.found.description.name"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.description.file"
                      enabledByDefault="true"
@@ -319,185 +297,155 @@
                      implementationClass="org.jetbrains.idea.devkit.inspections.PostfixTemplateDescriptionNotFoundInspection"/>
     <!--suppress PluginXmlCapitalization -->
     <localInspection language="UAST" shortName="ComponentRegistrationProblems"
-                     projectType="INTELLIJ_PLUGIN"
                      key="inspections.registration.problems.name"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.code"
                      enabledByDefault="true" level="ERROR"
                      implementationClass="org.jetbrains.idea.devkit.inspections.RegistrationProblemsInspection"/>
 
     <localInspection language="UAST" shortName="UndesirableClassUsage"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.code"
                      enabledByDefault="true" level="WARNING"
                      implementationClass="org.jetbrains.idea.devkit.inspections.internal.UndesirableClassUsageInspection"
                      key="inspection.undesirable.class.usage.display.name"/>
 
     <localInspection language="UAST" shortName="SplitModeApiUsage"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.code"
                      enabledByDefault="true" level="WARNING"
                      implementationClass="org.jetbrains.idea.devkit.inspections.remotedev.SplitModeApiUsageInspection"
                      key="inspection.split.mode.api.usage.display.name"/>
     <localInspection language="UAST" shortName="FileEqualsUsage"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.code"
                      enabledByDefault="true" level="WARNING"
                      implementationClass="org.jetbrains.idea.devkit.inspections.internal.FileEqualsUsageInspection"
                      key="inspection.file.equals.usage.display.name"/>
     <localInspection language="UAST" shortName="MissingAccessibleContext"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.code"
                      enabledByDefault="true" level="WARNING"
                      implementationClass="org.jetbrains.idea.devkit.inspections.MissingAccessibleContextInspection"
                      key="inspection.missing.accessible.context.display.name"/>
     <localInspection language="UAST" shortName="UnsafeVfsRecursion"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.code"
                      enabledByDefault="true" level="WARNING"
                      implementationClass="org.jetbrains.idea.devkit.inspections.internal.UnsafeVfsRecursionInspection"
                      key="inspection.unsafe.vfs.recursion.display.name"/>
     <localInspection language="UAST" shortName="UseJBColor"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.code"
                      enabledByDefault="true" level="WARNING" cleanupTool="true"
                      implementationClass="org.jetbrains.idea.devkit.inspections.internal.UseJBColorInspection"
                      key="inspection.use.JB.color.display.name"/>
     <localInspection language="UAST"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.code"
                      enabledByDefault="true" level="WARNING"
                      implementationClass="org.jetbrains.idea.devkit.inspections.UseIntelliJVirtualThreadsInspection"
                      key="inspection.use.intellij.virtual.threads.display.name"/>
     <localInspection language="UAST" shortName="UseHtmlChunkToolTip"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.code"
                      enabledByDefault="true" level="WARNING"
                      implementationClass="org.jetbrains.idea.devkit.inspections.UseHtmlChunkToolTipInspection"
                      key="inspection.use.html.chunk.tooltip.display.name"/>
     <localInspection language="UAST" shortName="UseVirtualFileToVirtualFileUrlConversion"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.code"
                      enabledByDefault="true" level="WARNING"
                      implementationClass="org.jetbrains.idea.devkit.inspections.UseVirtualFileToVirtualFileUrlConversionInspection"
                      key="inspection.use.virtual.file.to.virtual.file.url.conversion.display.name"/>
     <localInspection language="UAST" shortName="UseVirtualFileUrlToVirtualFileConversion"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.code"
                      enabledByDefault="true" level="WARNING"
                      implementationClass="org.jetbrains.idea.devkit.inspections.UseVirtualFileUrlToVirtualFileConversionInspection"
                      key="inspection.use.virtual.file.url.to.virtual.file.conversion.display.name"/>
     <localInspection language="UAST" shortName="UseDPIAwareInsets"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.code"
                      enabledByDefault="true" level="WARNING" cleanupTool="true"
                      implementationClass="org.jetbrains.idea.devkit.inspections.internal.UseDPIAwareInsetsInspection"
                      key="inspection.use.DPI.aware.insets.display.name"/>
     <localInspection language="UAST" shortName="UseDPIAwareBorders"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.code"
                      enabledByDefault="true" level="WARNING" cleanupTool="true"
                      implementationClass="org.jetbrains.idea.devkit.inspections.internal.UseDPIAwareEmptyBorderInspection"
                      key="inspection.use.DPI.aware.borders.display.name"/>
     <!--suppress PluginXmlCapitalization -->
     <localInspection language="UAST" shortName="UseVirtualFileEquals"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.code"
                      enabledByDefault="true" level="WARNING" cleanupTool="true"
                      implementationClass="org.jetbrains.idea.devkit.inspections.internal.UseVirtualFileEqualsInspection"
                      key="inspection.use.virtual.file.equals.display.name"/>
     <localInspection language="UAST" shortName="UsePluginIdEquals"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.code"
                      enabledByDefault="true" level="WARNING" cleanupTool="true"
                      implementationClass="org.jetbrains.idea.devkit.inspections.internal.UsePluginIdEqualsInspection"
                      key="inspection.use.plugin.id.equals.display.name"/>
     <localInspection language="UAST" shortName="UnsafeReturnStatementVisitor"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.code"
                      enabledByDefault="true" level="WARNING"
                      implementationClass="org.jetbrains.idea.devkit.inspections.internal.UnsafeReturnStatementVisitorInspection"
                      key="inspection.unsafe.return.statement.visitor.display.name"/>
     <localInspection language="UAST" shortName="StatefulEp"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.code"
                      enabledByDefault="true" level="WARNING"
                      implementationClass="org.jetbrains.idea.devkit.inspections.StatefulEpInspection"
                      key="inspection.stateful.ep.display.name"/>
     <localInspection language="UAST" shortName="UastHintedVisitorAdapterHints"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.code"
                      enabledByDefault="true" level="WARNING"
                      implementationClass="org.jetbrains.idea.devkit.inspections.UastHintedVisitorAdapterHintsInspection"
                      key="inspection.uast.hinted.visitor.adapter.hints.problem.display.name"/>
     <localInspection language="UAST" shortName="UElementAsPsi"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.code"
                      enabledByDefault="true" level="WARNING"
                      implementationClass="org.jetbrains.idea.devkit.inspections.UElementAsPsiInspection"
                      key="inspection.u.element.as.psi.display.name"/>
     <localInspection language="UAST" shortName="UsePrimitiveTypes"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.code"
                      enabledByDefault="true" level="WARNING" cleanupTool="true"
                      implementationClass="org.jetbrains.idea.devkit.inspections.internal.UsePrimitiveTypesEqualsInspection"
                      key="inspection.use.primitive.types.equals.display.name"/>
     <localInspection language="UAST" shortName="QuickFixGetFamilyNameViolation"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.code"
                      enabledByDefault="true"
                      level="WARNING"
                      implementationClass="org.jetbrains.idea.devkit.inspections.QuickFixGetFamilyNameViolationInspection"
                      key="inspection.quick.fix.get.family.name.violation.display.name"/>
     <localInspection language="UAST" shortName="ActionIsNotPreviewFriendly"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.code"
                      enabledByDefault="true" level="WARNING"
                      implementationClass="org.jetbrains.idea.devkit.inspections.ActionIsNotPreviewFriendlyInspection"
                      key="inspection.action.is.not.preview.friendly.display.name"/>
     <localInspection language="JAVA" shortName="PsiElementConcatenation"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.code"
                      enabledByDefault="true" level="WARNING" cleanupTool="true"
                      implementationClass="org.jetbrains.idea.devkit.inspections.PsiElementConcatenationInspection"
                      key="inspection.psi.element.concatenation.display.name"/>
     <localInspection language="UAST" shortName="MigrateToOptControl"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.code"
                      enabledByDefault="true" level="WARNING"
                      implementationClass="org.jetbrains.idea.devkit.inspections.MigrateToOptControlInspection"
                      key="inspection.migrate.to.opt.control.display.name"/>
     <localInspection language="JVM" shortName="LightServiceMustBeFinal"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.code"
                      enabledByDefault="true" level="ERROR"
                      implementationClass="org.jetbrains.idea.devkit.inspections.LightServiceMustBeFinalInspection"
                      key="inspection.light.service.must.be.final.display.name"/>
     <localInspection language="JVM" shortName="MismatchedLightServiceLevelAndCtor"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.code"
                      enabledByDefault="true" level="WARNING"
                      implementationClass="org.jetbrains.idea.devkit.inspections.MismatchedLightServiceLevelAndCtorInspection"
                      key="inspection.mismatched.light.service.level.and.ctor.display.name"/>
     <localInspection language="UAST"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.code"
                      enabledByDefault="true" level="ERROR"
                      implementationClass="org.jetbrains.idea.devkit.inspections.IncorrectServiceRetrievingInspection"
                      key="inspection.incorrect.service.retrieving.display.name"/>
     <localInspection language="UAST" shortName="UnsafeOpenServiceCast"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.code"
                      enabledByDefault="true" level="WARNING"
                      implementationClass="org.jetbrains.idea.devkit.inspections.UnsafeOpenServiceCastInspection"
                      key="inspection.unsafe.open.service.cast.display.name"/>
     <localInspection language="UAST"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.code"
                      enabledByDefault="true" level="WEAK WARNING"
                      implementationClass="org.jetbrains.idea.devkit.inspections.SimplifiableServiceRetrievingInspection"
                      key="inspection.simplifiable.service.retrieving.display.name"/>
     <localInspection language="JVM" shortName="ExtensionClassShouldBeFinalAndNonPublic"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.code"
                      enabledByDefault="false" level="WARNING"
                      implementationClass="org.jetbrains.idea.devkit.inspections.ExtensionClassShouldBeFinalAndNonPublicInspection"
@@ -508,141 +456,118 @@
                      implementationClass="org.jetbrains.idea.devkit.inspections.LightProjectDescriptorEqualsHashCodeInspection"
                      key="inspection.light.project.descriptor.equals.hashcode.display.name"/>
     <localInspection language="XML" applyToDialects="false" shortName="LightServiceMigrationXML"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.descriptor"
                      enabledByDefault="true" level="WARNING"
                      implementationClass="org.jetbrains.idea.devkit.inspections.LightServiceMigrationXMLInspection"
                      key="inspection.light.service.migration.display.name"/>
     <localInspection language="UAST" shortName="LightServiceMigrationCode"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.code"
                      enabledByDefault="true" level="WARNING"
                      implementationClass="org.jetbrains.idea.devkit.inspections.LightServiceMigrationCodeInspection"
                      key="inspection.light.service.migration.display.name"/>
     <localInspection language="UAST" shortName="ActionPresentationInstantiatedInCtor"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.code"
                      enabledByDefault="true" level="WARNING"
                      implementationClass="org.jetbrains.idea.devkit.inspections.ActionPresentationInstantiatedInCtorInspection"
                      key="inspection.action.presentation.instantiated.in.ctor.display.name"/>
     <localInspection language="UAST" shortName="NonDefaultConstructor"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.code"
                      enabledByDefault="true" level="ERROR"
                      implementationClass="org.jetbrains.idea.devkit.inspections.NonDefaultConstructorInspection"
                      key="inspection.non.default.constructor.display.name"/>
     <localInspection language="UAST" shortName="PresentationAnnotation"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.code"
                      enabledByDefault="true" level="ERROR"
                      implementationClass="org.jetbrains.idea.devkit.inspections.PresentationAnnotationInspection"
                      key="inspection.presentation.annotation.display.name"/>
     <localInspection language="UAST" shortName="MissingRecentApi"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.code"
                      enabledByDefault="true" level="ERROR"
                      implementationClass="org.jetbrains.idea.devkit.inspections.missingApi.MissingRecentApiInspection"
                      key="inspection.missing.recent.api.display.name"/>
     <localInspection language="UAST" shortName="SerializableCtor"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.code"
                      enabledByDefault="false" level="WARNING"
                      implementationClass="org.jetbrains.idea.devkit.inspections.internal.SerializableCtorInspection"
                      key="inspection.serializable.ctor.display.name"/>
     <localInspection language="UAST" shortName="IncorrectParentDisposable"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.code"
                      enabledByDefault="true" level="WARNING"
                      implementationClass="org.jetbrains.idea.devkit.inspections.IncorrectParentDisposableInspection"
                      key="inspection.incorrect.parent.disposable.display.name"/>
     <localInspection language="UAST"
-                     projectType="INTELLIJ_PLUGIN"
                      key="inspections.leakable.map.key.name"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.code"
                      enabledByDefault="true" level="WARNING"
                      implementationClass="org.jetbrains.idea.devkit.inspections.LeakableMapKeyInspection"/>
     <localInspection language="UAST"
-                     projectType="INTELLIJ_PLUGIN"
                      key="inspections.unresolved.plugin.config.reference"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.code"
                      enabledByDefault="true" level="ERROR"
                      implementationClass="org.jetbrains.idea.devkit.inspections.UnresolvedPluginConfigReferenceInspection"/>
     <localInspection language="JVM" shortName="MissingActionUpdateThread"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path"
                      key="inspections.action.update.thread.display.name" groupKey="inspections.group.code" enabledByDefault="true"
                      level="WARNING" implementationClass="org.jetbrains.idea.devkit.inspections.MissingActionUpdateThread"/>
     <localInspection language="JVM"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path"
                      key="inspections.jcomponent.data.provider.display.name" groupKey="inspections.group.code" enabledByDefault="true"
                      level="WARNING" implementationClass="org.jetbrains.idea.devkit.inspections.JComponentDataProviderInspection"/>
 
     <localInspection language="JVM" enabledByDefault="true" level="ERROR" shortName="ExtensionRegisteredAsServiceOrComponent"
-                     projectType="INTELLIJ_PLUGIN"
                      key="inspection.extension.registered.as.service.or.component.display.name"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.code"
                      implementationClass="org.jetbrains.idea.devkit.inspections.ExtensionRegisteredAsServiceOrComponentInspection"/>
 
     <localInspection language="UAST" key="inspection.cancellation.check.in.loops.display.name" shortName="CancellationCheckInLoops"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.code"
                      enabledByDefault="false" level="WARNING"
                      implementationClass="org.jetbrains.idea.devkit.inspections.CancellationCheckInLoopsInspection"/>
 
     <localInspection language="UAST" shortName="ApplicationServiceAsStaticFinalFieldOrProperty" groupPathKey="inspections.group.path"
-                     projectType="INTELLIJ_PLUGIN"
                      key="inspections.application.service.as.static.final.field.or.property.display.name" groupKey="inspections.group.code"
                      enabledByDefault="true" level="WARNING"
                      implementationClass="org.jetbrains.idea.devkit.inspections.ApplicationServiceAsStaticFinalFieldOrPropertyInspection"/>
 
     <localInspection language="UAST" shortName="PersistentStatePropertyNotSerialized" groupPathKey="inspections.group.path"
-                     projectType="INTELLIJ_PLUGIN"
                      key="inspection.persistent.state.property.not.serialized.display.name" groupKey="inspections.group.code"
                      enabledByDefault="true" level="WARNING"
                      implementationClass="org.jetbrains.idea.devkit.inspections.PersistentStatePropertyNotSerializedInspection"/>
 
     <localInspection language="UAST" enabledByDefault="false" level="ERROR"
-                     projectType="INTELLIJ_PLUGIN"
                      key="inspection.threading.concurrency.display.name"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.code"
                      implementationClass="org.jetbrains.idea.devkit.inspections.ThreadingConcurrencyInspection"/>
 
     <localInspection language="UAST" shortName="TokenSetInParserDefinition"
-                     projectType="INTELLIJ_PLUGIN"
                      key="inspection.token.set.in.parser.definition.display.name"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.code"
                      enabledByDefault="true" level="WARNING"
                      implementationClass="org.jetbrains.idea.devkit.inspections.TokenSetInParserDefinitionInspection"/>
 
     <localInspection language="UAST" enabledByDefault="false" level="WEAK WARNING"
-                     projectType="INTELLIJ_PLUGIN"
                      key="inspections.calling.method.should.be.rbc.annotated"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.code"
                      shortName="CallingMethodShouldBeRequiresBlockingContext"
                      implementationClass="org.jetbrains.idea.devkit.inspections.CallingMethodShouldBeRequiresBlockingContextInspection"/>
     <localInspection language="UAST"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.code"
                      enabledByDefault="true" level="ERROR"
                      implementationClass="org.jetbrains.idea.devkit.inspections.IncorrectCancellationExceptionHandlingInspection"
                      key="inspections.incorrect.cancellation.exception.handling.display.name"/>
 
     <localInspection language="UAST" shortName="ControlFlowExceptionManualRethrow"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.code"
                      enabledByDefault="true" level="WEAK WARNING"
                      implementationClass="org.jetbrains.idea.devkit.inspections.ControlFlowExceptionManualRethrowInspection"
                      key="inspections.control.flow.exception.manual.rethrow.display.name"/>
 
     <localInspection language="UAST" shortName="StaticInitializationInExtensions" groupPathKey="inspections.group.path"
-                     projectType="INTELLIJ_PLUGIN"
                      key="inspections.static.initialization.in.extensions.name" groupKey="inspections.group.code"
                      enabledByDefault="true" level="WARNING"
                      implementationClass="org.jetbrains.idea.devkit.inspections.StaticInitializationInExtensionsInspection"/>
 
     <localInspection language="JVM" groupPathKey="inspections.group.path"
-                     projectType="INTELLIJ_PLUGIN"
                      key="inspections.listener.implementation.must.not.be.disposable.name" groupKey="inspections.group.code"
                      enabledByDefault="true" level="ERROR"
                      implementationClass="org.jetbrains.idea.devkit.inspections.ListenerImplementationMustNotBeDisposableInspection"/>
@@ -656,7 +581,6 @@
     <localInspection language="UAST"
                      key="inspection.potential.deadlock.during.service.init.display.name"
                      shortName="PotentialDeadlockInServiceInitialization"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path"
                      groupKey="inspections.group.code"
                      enabledByDefault="false"
@@ -664,14 +588,12 @@
                      implementationClass="org.jetbrains.idea.devkit.inspections.PotentialDeadlockInServiceInitializationInspection"/>
 
     <localInspection language="UAST" shortName="PathAnnotationInspection"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.code"
                      enabledByDefault="false" level="WARNING"
                      implementationClass="org.jetbrains.idea.devkit.inspections.path.PathAnnotationInspection"
                      key="inspection.path.annotation.display.name"/>
 
     <localInspection language="JVM"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.code"
                      enabledByDefault="false" level="WEAK WARNING"
                      implementationClass="org.jetbrains.idea.devkit.inspections.CanBeDumbAwareInspection"
@@ -680,7 +602,6 @@
     <localInspection isInternal="true"
                      shortName="MissingFrontendOrBackendRuntimeDependency"
                      language="XML" applyToDialects="false"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.descriptor"
                      enabledByDefault="true" level="ERROR"
                      implementationClass="org.jetbrains.idea.devkit.inspections.remotedev.MissingFrontendOrBackendRuntimeDependencyInspection"
@@ -688,48 +609,42 @@
 
     <localInspection isInternal="true"
                      language="XML" applyToDialects="false"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.descriptor"
                      enabledByDefault="true" level="ERROR"
                      implementationClass="org.jetbrains.idea.devkit.inspections.ModuleNotRegisteredAsPluginContentInspection"
                      key="inspection.module.not.registered.as.plugin.content.name"/>
 
     <localInspection language="XML" applyToDialects="false"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.descriptor"
                      enabledByDefault="true" level="ERROR"
                      implementationClass="org.jetbrains.idea.devkit.inspections.ContentModuleVisibilityInspection"
                      key="inspection.content.module.visibility.name"/>
 
     <localInspection language="XML" applyToDialects="false"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.descriptor"
                      enabledByDefault="true" level="ERROR"
                      implementationClass="org.jetbrains.idea.devkit.inspections.ContentModuleNamespaceInspection"
                      key="inspection.content.module.namespace.name"/>
 
     <localInspection language="XML" applyToDialects="false"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.descriptor"
                      enabledByDefault="true" level="WARNING"
                      implementationClass="org.jetbrains.idea.devkit.inspections.ContentModuleWithoutDedicatedJpsModuleInspection"
                      key="inspection.content.module.without.dedicated.jps.module.name"/>
 
-    <localInspection language="" projectType="INTELLIJ_PLUGIN"
+    <localInspection language=""
                      groupPathKey="inspections.group.path" groupKey="inspections.group.descriptor"
                      enabledByDefault="true" level="WARNING"
                      implementationClass="org.jetbrains.idea.devkit.inspections.ToolWindowStripeTitleInspection"
                      key="inspection.tool.window.stripe.title.display.name"/>
 
     <localInspection language="XML" applyToDialects="false"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.descriptor"
                      enabledByDefault="true" level="WARNING"
                      implementationClass="org.jetbrains.idea.devkit.inspections.AllContentModulesOptionalLoadingRuleInspection"
                      key="inspection.all.content.modules.default.loading.rule.name"/>
 
     <localInspection language="XML" applyToDialects="false"
-                     projectType="INTELLIJ_PLUGIN"
                      isInternal="true"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.descriptor"
                      enabledByDefault="false" level="WARNING"
@@ -737,21 +652,18 @@
                      key="inspection.optional.dependency.declared.by.depends.tag.name"/>
 
     <localInspection language="XML" applyToDialects="false"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.descriptor"
                      enabledByDefault="true" level="WARNING"
                      implementationClass="org.jetbrains.idea.devkit.inspections.EmptyPluginXmlTagInspection"
                      key="inspection.empty.plugin.xml.tag.name"/>
 
     <localInspection language="XML" applyToDialects="false"
-                     projectType="INTELLIJ_PLUGIN"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.descriptor"
                      enabledByDefault="true" level="ERROR"
                      implementationClass="org.jetbrains.idea.devkit.inspections.WrongPluginModuleAliasInspection"
                      key="inspection.plugin.module.alias.name"/>
 
     <localInspection language="UAST"
-                     projectType="INTELLIJ_PLUGIN"
                      enabledByDefault="true"
                      level="WARNING"
                      implementationClass="org.jetbrains.idea.devkit.inspections.eel.UseOptimizedEelFunctions"
@@ -760,7 +672,6 @@
                      key="inspection.use.optimized.eel.functions.display.name"/>
 
     <localInspection language="UAST"
-                     projectType="INTELLIJ_PLUGIN"
                      enabledByDefault="true"
                      level="WARNING"
                      implementationClass="org.jetbrains.idea.devkit.inspections.eel.TargetProcessBuilderInspection"
@@ -769,7 +680,6 @@
                      key="inspection.target.process.builder.display.name"/>
 
     <localInspection language="UAST"
-                     projectType="INTELLIJ_PLUGIN"
                      enabledByDefault="true"
                      level="WARNING"
                      implementationClass="org.jetbrains.idea.devkit.inspections.eel.TargetGeneralCommandLineInspection"
@@ -778,7 +688,6 @@
                      key="inspection.target.general.command.line.display.name"/>
 
     <localInspection language="UAST"
-                     projectType="INTELLIJ_PLUGIN"
                      enabledByDefault="true"
                      level="WARNING"
                      implementationClass="org.jetbrains.idea.devkit.inspections.eel.TargetSystemInfoInspection"
@@ -786,7 +695,7 @@
                      groupKey="inspections.group.code"
                      key="inspection.target.system.info.display.name"/>
 
-    <localInspection language="UAST" projectType="INTELLIJ_PLUGIN" enabledByDefault="true" level="WARNING" shortName="EventLogDescription"
+    <localInspection language="UAST" enabledByDefault="true" level="WARNING" shortName="EventLogDescription"
                      groupPathKey="inspections.group.path" groupKey="inspections.group.code" key="inspections.event.log.description.display.name"
                      implementationClass="org.jetbrains.idea.devkit.inspections.EventLogDescriptionInspection"/>
 
