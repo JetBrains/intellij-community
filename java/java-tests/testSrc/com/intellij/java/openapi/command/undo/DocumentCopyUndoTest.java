@@ -1,50 +1,65 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.java.openapi.command.undo;
 
+import com.intellij.openapi.application.WriteAction;
 import com.intellij.openapi.command.undo.UndoManager;
 import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.editor.EditorFactory;
 import com.intellij.openapi.fileEditor.FileDocumentManager;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.testFramework.EdtTestUtil;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
-public class DocumentCopyUndoTest extends UndoTestCase {
+import static com.intellij.codeInsight.HeavyJavaCodeInsightFixture.createChildData;
+import static com.intellij.java.openapi.command.undo.EditorUndoTestFixture.getText;
+import static com.intellij.java.openapi.command.undo.UndoTestFixture.undoTestFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+@TestApplication
+public class DocumentCopyUndoTest {
+  private final TestFixture<UndoTestFixture> undoFixture = undoTestFixture();
+
   private Editor myEditor;
   private Editor myEditorCopy1;
   private Editor myEditorCopy2;
 
-  @Override
-  protected void setUpInWriteAction() throws Exception {
-    super.setUpInWriteAction();
-    VirtualFile f = createChildData(myRoot, "f.java");
+  @BeforeEach
+  void setUp() {
+    UndoTestFixture myFixture = undoFixture.get();
+    WriteAction.runAndWait(() -> {
+      VirtualFile f = createChildData(myFixture.getRoot(), "f.java");
 
-    Document doc = FileDocumentManager.getInstance().getDocument(f);
-    Document docCopy1 = getEditorFactory().createDocument("");
-    Document docCopy2 = getEditorFactory().createDocument("");
+      Document doc = FileDocumentManager.getInstance().getDocument(f);
+      Document docCopy1 = getEditorFactory().createDocument("");
+      Document docCopy2 = getEditorFactory().createDocument("");
 
-    myEditor = getEditorFactory().createEditor(doc);
-    myEditorCopy1 = getEditorFactory().createEditor(docCopy1);
-    myEditorCopy2 = getEditorFactory().createEditor(docCopy2);
+      myEditor = getEditorFactory().createEditor(doc);
+      myEditorCopy1 = getEditorFactory().createEditor(docCopy1);
+      myEditorCopy2 = getEditorFactory().createEditor(docCopy2);
 
-    docCopy1.putUserData(UndoManager.ORIGINAL_DOCUMENT, doc);
-    docCopy2.putUserData(UndoManager.ORIGINAL_DOCUMENT, doc);
+      docCopy1.putUserData(UndoManager.ORIGINAL_DOCUMENT, doc);
+      docCopy2.putUserData(UndoManager.ORIGINAL_DOCUMENT, doc);
+    });
   }
 
-  @Override
-  protected void tearDown() throws Exception {
+  @AfterEach
+  void tearDown() {
     try {
-      getEditorFactory().releaseEditor(myEditor);
-      getEditorFactory().releaseEditor(myEditorCopy1);
-      getEditorFactory().releaseEditor(myEditorCopy2);
-    }
-    catch (Throwable e) {
-      addSuppressedException(e);
+      EdtTestUtil.runInEdtAndWait(() -> {
+        if (myEditor != null) getEditorFactory().releaseEditor(myEditor);
+        if (myEditorCopy1 != null) getEditorFactory().releaseEditor(myEditorCopy1);
+        if (myEditorCopy2 != null) getEditorFactory().releaseEditor(myEditorCopy2);
+      });
     }
     finally {
       myEditor = null;
       myEditorCopy1 = null;
       myEditorCopy2 = null;
-      super.tearDown();
     }
   }
 
@@ -52,73 +67,89 @@ public class DocumentCopyUndoTest extends UndoTestCase {
     return EditorFactory.getInstance();
   }
 
+  @Test
   public void testEditingOriginalDocAffectsAllItsCopies() {
+    UndoTestFixture myFixture = undoFixture.get();
     assertUndoNotAvailableInAllEditors();
 
-    typeInText(myEditor, "hello");
+    myFixture.typeInText(myEditor, "hello");
     assertUndoIsAvailableInAllEditors();
   }
 
+  @Test
   public void testEditingOriginalDocAffectsAllItsCopiesAfterCommandMergerWasFlushed() {
-    typeInText(myEditor, "hello");
-    myManager.flushCurrentCommandMerger();
+    UndoTestFixture myFixture = undoFixture.get();
+    myFixture.typeInText(myEditor, "hello");
+    EdtTestUtil.runInEdtAndWait(() -> myFixture.getManager().flushCurrentCommandMerger());
 
     assertUndoIsAvailableInAllEditors();
   }
 
+  @Test
   public void testEditingCopyDoesNotAffectNeitherOriginalDocNorAnyItsCopies() {
+    UndoTestFixture myFixture = undoFixture.get();
     assertUndoNotAvailableInAllEditors();
 
-    typeInText(myEditorCopy1, "hello");
-    typeInText(myEditorCopy2, "hello");
+    myFixture.typeInText(myEditorCopy1, "hello");
+    myFixture.typeInText(myEditorCopy2, "hello");
     assertUndoNotAvailableInAllEditors();
   }
 
+  @Test
   public void testUndoingOriginalDocDoesNotAffectCopies() {
-    typeInText(myEditor, "hello");
-    typeInText(myEditorCopy1, "hello1");
-    typeInText(myEditorCopy2, "hello2");
+    UndoTestFixture myFixture = undoFixture.get();
+    myFixture.typeInText(myEditor, "hello");
+    myFixture.typeInText(myEditorCopy1, "hello1");
+    myFixture.typeInText(myEditorCopy2, "hello2");
 
-    undo(myEditor);
+    myFixture.undo(myEditor);
 
-    assertEquals("", myEditor.getDocument().getText());
-    assertEquals("hello1", myEditorCopy1.getDocument().getText());
-    assertEquals("hello2", myEditorCopy2.getDocument().getText());
+    assertEquals("", getText(myEditor));
+    assertEquals("hello1", getText(myEditorCopy1));
+    assertEquals("hello2", getText(myEditorCopy2));
   }
 
+  @Test
   public void testUndoingCopyAfterEditingOriginalDocChangesOnlyOriginalDoc() {
-    typeInText(myEditor, "hello");
-    typeInText(myEditorCopy1, "hello1");
-    typeInText(myEditorCopy2, "hello2");
+    UndoTestFixture myFixture = undoFixture.get();
+    myFixture.typeInText(myEditor, "hello");
+    myFixture.typeInText(myEditorCopy1, "hello1");
+    myFixture.typeInText(myEditorCopy2, "hello2");
 
-    undo(myEditorCopy1);
+    myFixture.undo(myEditorCopy1);
 
-    assertEquals("", myEditor.getDocument().getText());
-    assertEquals("hello1", myEditorCopy1.getDocument().getText());
-    assertEquals("hello2", myEditorCopy2.getDocument().getText());
+    assertEquals("", getText(myEditor));
+    assertEquals("hello1", getText(myEditorCopy1));
+    assertEquals("hello2", getText(myEditorCopy2));
   }
 
+  @Test
   public void testUndoNotAvailableInAllEditorsAfterUndoStackBecomesEmptyInOriginalDoc() {
-    typeInText(myEditor, "hello");
-    undo(myEditor);
+    UndoTestFixture myFixture = undoFixture.get();
+    myFixture.typeInText(myEditor, "hello");
+    myFixture.undo(myEditor);
     assertUndoNotAvailableInAllEditors();
   }
 
+  @Test
   public void testUndoNotAvailableInAllEditorsAfterUndoStackBecomesEmptyInDocCopy() {
-    typeInText(myEditor, "hello");
-    undo(myEditorCopy1);
+    UndoTestFixture myFixture = undoFixture.get();
+    myFixture.typeInText(myEditor, "hello");
+    myFixture.undo(myEditorCopy1);
     assertUndoNotAvailableInAllEditors();
   }
 
   private void assertUndoIsAvailableInAllEditors() {
-    assertUndoIsAvailable(myEditor);
-    assertUndoIsAvailable(myEditorCopy1);
-    assertUndoIsAvailable(myEditorCopy2);
+    UndoTestFixture myFixture = undoFixture.get();
+    myFixture.assertUndoIsAvailable(myEditor);
+    myFixture.assertUndoIsAvailable(myEditorCopy1);
+    myFixture.assertUndoIsAvailable(myEditorCopy2);
   }
 
   private void assertUndoNotAvailableInAllEditors() {
-    assertUndoNotAvailable(myEditor);
-    assertUndoNotAvailable(myEditorCopy1);
-    assertUndoNotAvailable(myEditorCopy2);
+    UndoTestFixture myFixture = undoFixture.get();
+    myFixture.assertUndoNotAvailable(myEditor);
+    myFixture.assertUndoNotAvailable(myEditorCopy1);
+    myFixture.assertUndoNotAvailable(myEditorCopy2);
   }
 }

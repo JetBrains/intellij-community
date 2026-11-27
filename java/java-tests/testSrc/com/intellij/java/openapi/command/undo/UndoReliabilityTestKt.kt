@@ -10,32 +10,43 @@ import com.intellij.openapi.command.undo.UndoManager
 import com.intellij.openapi.fileEditor.FileEditor
 import com.intellij.openapi.fileEditor.impl.CurrentEditorProvider
 import com.intellij.openapi.progress.ProgressManager
+import com.intellij.java.openapi.command.undo.EditorUndoTestFixture.editorUndoTestFixture
+import com.intellij.java.openapi.command.undo.UndoTestFixture.getFileEditor
 import com.intellij.openapi.project.Project
 import com.intellij.testFramework.executeSomeCoroutineTasksAndDispatchAllInvocationEvents
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.runInEdtAndWait
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import org.junit.jupiter.api.Test
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.EmptyCoroutineContext
 
-class UndoReliabilityTestKt : EditorUndoTestCase() {
+@TestApplication
+class UndoReliabilityTestKt {
+  private val myFixture by editorUndoTestFixture()
 
+  @Test
   fun `test undo is valid if cancellation happens inside a command`() {
     newCoroutineScope().launch(Dispatchers.EDT) {
       runUndoTransparentWriteAction {
-        firstEditor.document.insertString(0, "A")
+        myFixture.firstEditor.document.insertString(0, "A")
         coroutineContext.cancel()
-        firstEditor.document.insertString(1, "B")
+        myFixture.firstEditor.document.insertString(1, "B")
       }
     }
-    executeSomeCoroutineTasksAndDispatchAllInvocationEvents()
-    checkEditorText("AB")
-    assertUndoInFirstEditorIsAvailable()
-    undoFirstEditor()
-    checkEditorText("")
+    runInEdtAndWait {
+      executeSomeCoroutineTasksAndDispatchAllInvocationEvents()
+    }
+    myFixture.checkEditorText("AB")
+    myFixture.assertUndoInFirstEditorIsAvailable()
+    myFixture.undoFirstEditor()
+    myFixture.checkEditorText("")
   }
 
+  @Test
   fun `test undo is valid if cancellation happens during command start`() {
     newCoroutineScope().launch(Dispatchers.EDT) {
       val cancellationInjected = AtomicBoolean(false)
@@ -45,22 +56,24 @@ class UndoReliabilityTestKt : EditorUndoTestCase() {
             coroutineContext.cancel()
           }
           ProgressManager.checkCanceled()
-          return getFileEditor(firstEditor)
+          return getFileEditor(myFixture.firstEditor)
         }
       }
       withEditorProvider(cancellationDuringCommandStart) {
-        CommandProcessor.getInstance().executeCommand(myProject, {
+        CommandProcessor.getInstance().executeCommand(myFixture.project, {
           runWriteActionAfterCancellationInjected(cancellationInjected) {
-            firstEditor.document.insertString(0, "A")
+            myFixture.firstEditor.document.insertString(0, "A")
           }
         }, "test", null)
       }
     }
-    executeSomeCoroutineTasksAndDispatchAllInvocationEvents()
-    checkEditorText("A")
-    assertUndoInFirstEditorIsAvailable()
-    undoFirstEditor()
-    checkEditorText("")
+    runInEdtAndWait {
+      executeSomeCoroutineTasksAndDispatchAllInvocationEvents()
+    }
+    myFixture.checkEditorText("A")
+    myFixture.assertUndoInFirstEditorIsAvailable()
+    myFixture.undoFirstEditor()
+    myFixture.checkEditorText("")
   }
 
   private fun runWriteActionAfterCancellationInjected(cancellationInjected: AtomicBoolean, action: () -> Unit) {
@@ -75,12 +88,12 @@ class UndoReliabilityTestKt : EditorUndoTestCase() {
   private fun withEditorProvider(editorProvider: CurrentEditorProvider, task: () -> Unit) {
     val globalUndoManager = UndoManager.getGlobalInstance() as UndoManagerImpl
     globalUndoManager.setOverriddenEditorProvider(editorProvider)
-    myManager.setOverriddenEditorProvider(editorProvider)
+    myFixture.manager.setOverriddenEditorProvider(editorProvider)
     try {
       task.invoke()
     } finally {
       globalUndoManager.setOverriddenEditorProvider(null)
-      myManager.setOverriddenEditorProvider(null)
+      myFixture.manager.setOverriddenEditorProvider(null)
     }
   }
 

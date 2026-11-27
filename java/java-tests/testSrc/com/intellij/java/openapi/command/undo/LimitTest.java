@@ -2,45 +2,59 @@
 package com.intellij.java.openapi.command.undo;
 
 import com.intellij.openapi.command.impl.UndoManagerImpl;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.Test;
+
+import static com.intellij.java.openapi.command.undo.EditorUndoTestFixture.editorUndoTestFixture;
 
 /**
  * author: lesya
  */
-public class LimitTest extends EditorUndoTestCase {
+@TestApplication
+public class LimitTest {
   private static final int MORE_THEN_LOCAL_LIMIT = UndoManagerImpl.getDocumentUndoLimit() + 1;
 
+  private final TestFixture<EditorUndoTestFixture> undoFixture = editorUndoTestFixture();
+
+  @Test
   public void testLocalUndoLimit() {
+    EditorUndoTestFixture myFixture = undoFixture.get();
 
     for (int i = 0; i < MORE_THEN_LOCAL_LIMIT; i++) {
       doAnyLocalChanges();
     }
 
     for (int i = 0; i < UndoManagerImpl.getDocumentUndoLimit(); i++) {
-      undoFirstEditor();
+      myFixture.undoFirstEditor();
     }
 
-    assertUndoInFirstEditorNotAvailable();
+    myFixture.assertUndoInFirstEditorNotAvailable();
   }
 
+  @Test
   public void testGlobalUndoLimit() {
+    EditorUndoTestFixture myFixture = undoFixture.get();
 
     for (int i = 0; i < MORE_THEN_LOCAL_LIMIT; i++) {
       doAnyGlobalChanges();
     }
 
     for (int i = 0; i < UndoManagerImpl.getGlobalUndoLimit(); i++) {
-      undoFirstEditor();
+      myFixture.undoFirstEditor();
     }
 
-    assertGlobalUndoNotAvailable();
+    myFixture.assertGlobalUndoNotAvailable();
   }
 
   private void doAnyGlobalChanges() {
-    typeInTextToAllDocuments("1");
+    EditorUndoTestFixture myFixture = undoFixture.get();
+    myFixture.typeInTextToAllDocuments("1");
   }
 
   private void doAnyLocalChanges() {
-    typeInText("1");
-    enter();
+    EditorUndoTestFixture myFixture = undoFixture.get();
+    myFixture.typeInText("1");
+    myFixture.enter();
   }
 }

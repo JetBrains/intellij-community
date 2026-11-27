@@ -2,57 +2,77 @@
 package com.intellij.java.openapi.command.undo;
 
 import com.intellij.openapi.editor.CaretModel;
-import com.intellij.openapi.editor.Inlay;
+import com.intellij.openapi.editor.LogicalPosition;
+import com.intellij.openapi.editor.VisualPosition;
+import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.EditorTestUtil;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.Test;
 
-public class EditorInlayUndoTest extends EditorUndoTestCase {
-  @Override
-  protected String initialDocText() {
-    return "ab";
-  }
+import static com.intellij.java.openapi.command.undo.EditorUndoTestFixture.RIGHT;
+import static com.intellij.java.openapi.command.undo.EditorUndoTestFixture.editorUndoTestFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
+@TestApplication
+public class EditorInlayUndoTest {
+  private final TestFixture<EditorUndoTestFixture> undoFixture = editorUndoTestFixture("ab");
+
+  @Test
   public void testUndoWithCaretBeforeInlay() {
+    EditorUndoTestFixture myFixture = undoFixture.get();
     addInlay(1);
-    moveCaret(RIGHT, false);
-    backspace(getFirstEditor());
-    checkEditorText("b");
-    undoFirstEditor();
-    checkEditorText("ab");
+    myFixture.moveCaret(RIGHT, false);
+    myFixture.backspace(myFixture.getFirstEditor());
+    myFixture.checkEditorText("b");
+    myFixture.undoFirstEditor();
+    myFixture.checkEditorText("ab");
     checkCaretPosition(1, 1, 1);
   }
 
+  @Test
   public void testUndoWithCaretAfterInlay() {
+    EditorUndoTestFixture myFixture = undoFixture.get();
     addInlay(1);
-    moveCaret(2, RIGHT, false);
-    delete(getFirstEditor());
-    checkEditorText("a");
-    undoFirstEditor();
-    checkEditorText("ab");
+    myFixture.moveCaret(2, RIGHT, false);
+    myFixture.delete(myFixture.getFirstEditor());
+    myFixture.checkEditorText("a");
+    myFixture.undoFirstEditor();
+    myFixture.checkEditorText("ab");
     checkCaretPosition(1, 1, 2);
   }
 
+  @Test
   public void testUndoTypingBetweenAdjacentInlays() {
+    EditorUndoTestFixture myFixture = undoFixture.get();
     addInlay(1);
     addInlay(1);
-    moveCaret(2, RIGHT, false);
-    typeInChar(' ');
-    checkEditorText("a b");
+    myFixture.moveCaret(2, RIGHT, false);
+    myFixture.typeInChar(' ');
+    myFixture.checkEditorText("a b");
     checkCaretPosition(2, 2, 3);
-    undoFirstEditor();
-    checkEditorText("ab");
+    myFixture.undoFirstEditor();
+    myFixture.checkEditorText("ab");
     checkCaretPosition(1, 1, 2);
   }
 
-  private Inlay addInlay(int offset) {
-    return EditorTestUtil.addInlay(getFirstEditor(), offset);
+  private void addInlay(int offset) {
+    EditorUndoTestFixture myFixture = undoFixture.get();
+    EdtTestUtil.runInEdtAndWait(() -> EditorTestUtil.addInlay(myFixture.getFirstEditor(), offset));
   }
 
   private void checkCaretPosition(int offset, int logicalColumn, int visualColumn) {
-    CaretModel caretModel = getFirstEditor().getCaretModel();
-    assertEquals(offset, caretModel.getOffset());
-    assertEquals(0, caretModel.getLogicalPosition().line);
-    assertEquals(logicalColumn, caretModel.getLogicalPosition().column);
-    assertEquals(0, caretModel.getVisualPosition().line);
-    assertEquals(visualColumn, caretModel.getVisualPosition().column);
+    EditorUndoTestFixture myFixture = undoFixture.get();
+    CaretModel caretModel = myFixture.getFirstEditor().getCaretModel();
+    CaretState state = EdtTestUtil.runInEdtAndGet(
+      () -> new CaretState(caretModel.getOffset(), caretModel.getLogicalPosition(), caretModel.getVisualPosition()));
+    assertEquals(offset, state.offset());
+    assertEquals(0, state.logical().line);
+    assertEquals(logicalColumn, state.logical().column);
+    assertEquals(0, state.visual().line);
+    assertEquals(visualColumn, state.visual().column);
+  }
+
+  private record CaretState(int offset, LogicalPosition logical, VisualPosition visual) {
   }
 }

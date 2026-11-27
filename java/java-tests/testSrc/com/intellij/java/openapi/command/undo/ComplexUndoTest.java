@@ -8,33 +8,51 @@ import com.intellij.openapi.vfs.CharsetToolkit;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.vfs.encoding.EncodingManager;
 import com.intellij.openapi.vfs.encoding.EncodingProjectManager;
+import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.EditorTestUtil;
 import com.intellij.testFramework.PlatformTestUtil;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.Test;
 
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 
-public class ComplexUndoTest extends EditorUndoTestCase {
+import static com.intellij.java.openapi.command.undo.EditorUndoTestFixture.UP;
+import static com.intellij.java.openapi.command.undo.EditorUndoTestFixture.editorUndoTestFixture;
+import static com.intellij.java.openapi.command.undo.EditorUndoTestFixture.getText;
+import static com.intellij.java.openapi.command.undo.UndoTestFixture.assertStartsWith;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.fail;
+
+@TestApplication
+public class ComplexUndoTest {
   private static final Charset WINDOWS_1251 = Charset.forName("windows-1251");
 
+  private final TestFixture<EditorUndoTestFixture> undoFixture = editorUndoTestFixture();
+
+  @Test
   public void testEditAllDocument() {
-    typeInTextToAllDocuments("text1");
-    typeInTextToAllDocuments("text2");
-    undoFirstEditor();
+    EditorUndoTestFixture myFixture = undoFixture.get();
+    myFixture.typeInTextToAllDocuments("text1");
+    myFixture.typeInTextToAllDocuments("text2");
+    myFixture.undoFirstEditor();
     checkEditorsText("text1");
-    redoFirstEditor();
+    myFixture.redoFirstEditor();
     checkEditorsText("text1text2");
   }
 
+  @Test
   public void testChangeAnyDocumentAfterComplexAction() {
-    typeInTextToAllDocuments("text");
+    EditorUndoTestFixture myFixture = undoFixture.get();
+    myFixture.typeInTextToAllDocuments("text");
 
-    selectSecondEditor();
-    typeInText(getSecondEditor(), "ttt");
-    selectFirstEditor();
+    myFixture.selectSecondEditor();
+    myFixture.typeInText(myFixture.getSecondEditor(), "ttt");
+    myFixture.selectFirstEditor();
 
     try {
-      undoFirstEditor();
+      myFixture.undoFirstEditor();
       fail("Exception expected");
     }
     catch (Exception e) {
@@ -42,91 +60,104 @@ public class ComplexUndoTest extends EditorUndoTestCase {
     }
   }
 
+  @Test
   public void testDoesNotResetGlobalRedoOnDocumentChanges() {
+    EditorUndoTestFixture myFixture = undoFixture.get();
     // Files are usually created with focus outside an editor (e.g. in the Project View), so the creation command
     // does not attach any editor document; a later local document change must not reset the global redo.
-    unfocusEditors();
-    createFileInCommand("f.java");
+    myFixture.unfocusEditors();
+    myFixture.createFileInCommand("f.java");
 
-    globalUndo();
-    assertGlobalRedoIsAvailable();
+    myFixture.globalUndo();
+    myFixture.assertGlobalRedoIsAvailable();
 
-    selectFirstEditor();
-    typeInText("hello");
+    myFixture.selectFirstEditor();
+    myFixture.typeInText("hello");
 
-    assertGlobalRedoIsAvailable();
+    myFixture.assertGlobalRedoIsAvailable();
   }
 
+  @Test
   public void testDoesNotResetDocumentRedoOnGlobalChanges() {
-    typeInText("hello");
+    EditorUndoTestFixture myFixture = undoFixture.get();
+    myFixture.typeInText("hello");
 
-    undoFirstEditor();
-    assertRedoInFirstEditorIsAvailable();
+    myFixture.undoFirstEditor();
+    myFixture.assertRedoInFirstEditorIsAvailable();
 
     // Files are usually created with focus outside an editor (e.g. in the Project View), so the creation command
     // does not attach the first editor's document and must not reset its local redo.
-    unfocusEditors();
-    createFileInCommand("f.java");
+    myFixture.unfocusEditors();
+    myFixture.createFileInCommand("f.java");
 
-    assertRedoInFirstEditorIsAvailable();
+    myFixture.assertRedoInFirstEditorIsAvailable();
   }
 
+  @Test
   public void testResetGlobalRedoOnComplexDocumentChanges() {
-    createFileInCommand("f.java");
+    EditorUndoTestFixture myFixture = undoFixture.get();
+    myFixture.createFileInCommand("f.java");
 
-    globalUndo();
-    assertGlobalRedoIsAvailable();
+    myFixture.globalUndo();
+    myFixture.assertGlobalRedoIsAvailable();
 
-    typeInTextToAllDocuments("hello");
+    myFixture.typeInTextToAllDocuments("hello");
 
-    assertGlobalRedoNotAvailable();
+    myFixture.assertGlobalRedoNotAvailable();
   }
 
+  @Test
   public void testDoesNotLoseCharset() {
-    char utf8character = '\u00e9';
-    EditorTestUtil.saveEncodingsIn(myProject, null, WINDOWS_1251, () -> PlatformTestUtil.withEncoding(WINDOWS_1251, () -> {
+    EditorUndoTestFixture myFixture = undoFixture.get();
+    char utf8character = 'é';
+    EditorTestUtil.saveEncodingsIn(myFixture.getProject(), null, WINDOWS_1251, () -> PlatformTestUtil.withEncoding(WINDOWS_1251, () -> {
       assertEquals(CharsetToolkit.UTF8, EncodingManager.getInstance().getDefaultCharsetName());
-      VirtualFile virtualFile = createFileInCommand("f.java");
-      VirtualFile virtualFile2 = createFileInCommand("g.java");
+      VirtualFile virtualFile = myFixture.createFileInCommand("f.java");
+      VirtualFile virtualFile2 = myFixture.createFileInCommand("g.java");
       assertEquals(WINDOWS_1251, virtualFile.getCharset());
       assertEquals(WINDOWS_1251, virtualFile2.getCharset());
-      EncodingProjectManager.getInstance(myProject).setEncoding(virtualFile, StandardCharsets.UTF_8);
-      PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+      EdtTestUtil.runInEdtAndWait(() -> {
+        EncodingProjectManager.getInstance(myFixture.getProject()).setEncoding(virtualFile, StandardCharsets.UTF_8);
+        PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+      });
       assertEquals(StandardCharsets.UTF_8, virtualFile.getCharset());
       assertEquals(WINDOWS_1251, virtualFile2.getCharset());
-      Editor editor = getEditor(virtualFile);
-      Editor editor2 = getEditor(virtualFile2);
+      Editor editor = myFixture.getEditor(virtualFile);
+      Editor editor2 = myFixture.getEditor(virtualFile2);
       String string = StringUtil.repeat(String.valueOf(utf8character), 1024);
-      typeInText(editor, string);
-      typeInText(editor2, string);
-      WriteCommandAction.runWriteCommandAction(getProject(), () -> editor.getDocument().deleteString(0, editor.getDocument().getTextLength()));
-      undo(editor);
-      PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
-      assertEquals(utf8character, (int)editor.getDocument().getText().charAt(0));
-      WriteCommandAction.runWriteCommandAction(getProject(), () -> editor2.getDocument().deleteString(0, editor2.getDocument().getTextLength()));
-      undo(editor2);
-      PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
-      assertEquals(utf8character, (int)editor2.getDocument().getText().charAt(0));
+      myFixture.typeInText(editor, string);
+      myFixture.typeInText(editor2, string);
+      WriteCommandAction.runWriteCommandAction(myFixture.getProject(), () -> editor.getDocument().deleteString(0, editor.getDocument().getTextLength()));
+      myFixture.undo(editor);
+      EdtTestUtil.runInEdtAndWait(() -> PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue());
+      assertEquals(utf8character, (int)getText(editor).charAt(0));
+      WriteCommandAction.runWriteCommandAction(myFixture.getProject(), () -> editor2.getDocument().deleteString(0, editor2.getDocument().getTextLength()));
+      myFixture.undo(editor2);
+      EdtTestUtil.runInEdtAndWait(() -> PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue());
+      assertEquals(utf8character, (int)getText(editor2).charAt(0));
     }));
   }
 
+  @Test
   public void testUndoDoesntRestorePositionInWrongEditor() {
-    typeInText(getFirstEditor(), "a\nb\nc\nd\ne\nf");
-    typeInText(getSecondEditor(), "a\nb\nc\nd\ne\nf");
-    WriteCommandAction.runWriteCommandAction(myProject, () -> {
-      getFirstEditor().getDocument().insertString(0, " ");
-      getSecondEditor().getDocument().insertString(0, " ");
+    EditorUndoTestFixture myFixture = undoFixture.get();
+    myFixture.typeInText(myFixture.getFirstEditor(), "a\nb\nc\nd\ne\nf");
+    myFixture.typeInText(myFixture.getSecondEditor(), "a\nb\nc\nd\ne\nf");
+    WriteCommandAction.runWriteCommandAction(myFixture.getProject(), () -> {
+      myFixture.getFirstEditor().getDocument().insertString(0, " ");
+      myFixture.getSecondEditor().getDocument().insertString(0, " ");
     });
-    selectSecondEditor();
-    moveCaret(getSecondEditor(), UP, false);
-    undo(getSecondEditor());
-    checkEditorText("a\nb\nc\nd\ne\nf", getSecondEditor());
-    assertEquals(9, getSecondEditor().getCaretModel().getOffset());
+    myFixture.selectSecondEditor();
+    myFixture.moveCaret(myFixture.getSecondEditor(), UP, false);
+    myFixture.undo(myFixture.getSecondEditor());
+    myFixture.checkEditorText("a\nb\nc\nd\ne\nf", myFixture.getSecondEditor());
+    assertEquals(9, (int)EdtTestUtil.runInEdtAndGet(() -> myFixture.getSecondEditor().getCaretModel().getOffset()));
   }
 
   private void checkEditorsText(String text) {
-    for (Editor e : myEditors) {
-      checkEditorText(text, e);
+    EditorUndoTestFixture myFixture = undoFixture.get();
+    for (Editor e : myFixture.getEditors()) {
+      myFixture.checkEditorText(text, e);
     }
   }
 }
