@@ -68,6 +68,8 @@ jvm_library(
         "//platform/util/coroutines",
         "//platform/platform-api:ide",
         "//platform/projectModel-api:projectModel",
+        "//platform/platform-util-io:ide-util-io",
+        "//platform/progress/shared:ide-progress",
     ],
 )
 ### auto-generated section `build intellij.vcs.gitlab.shared` end
