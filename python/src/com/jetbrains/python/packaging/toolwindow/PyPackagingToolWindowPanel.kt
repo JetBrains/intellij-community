@@ -8,8 +8,6 @@ import com.intellij.openapi.actionSystem.DataSink
 import com.intellij.openapi.application.EDT
 import com.intellij.util.concurrency.annotations.RequiresEdt
 import com.intellij.openapi.components.service
-import com.intellij.openapi.module.Module
-import com.intellij.openapi.project.ModuleListener
 import com.intellij.openapi.project.Project
 import com.intellij.python.sdk.backend.PythonInterpreter
 import com.intellij.openapi.ui.SimpleToolWindowPanel
@@ -17,6 +15,8 @@ import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.wm.ToolWindowAnchor
 import com.intellij.openapi.wm.ToolWindowManager
 import com.intellij.openapi.wm.ex.ToolWindowManagerListener
+import com.intellij.platform.util.coroutines.childScope
+import com.intellij.python.pyproject.model.evolution.EvoPyProjectModel
 import com.intellij.openapi.wm.impl.content.ToolWindowContentUi
 import com.intellij.ui.OnePixelSplitter
 import com.intellij.ui.components.fields.ExtendableTextComponent
@@ -39,6 +39,8 @@ import com.jetbrains.python.packaging.toolwindow.packages.PyPackagesListPanel
 import com.jetbrains.python.packaging.toolwindow.ui.PyInstallPackageDialog
 import com.jetbrains.python.packaging.toolwindow.ui.PyPackagesUiComponents
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.intellij.lang.annotations.Language
 import org.jetbrains.annotations.ApiStatus
@@ -220,11 +222,11 @@ class PyPackagingToolWindowPanel(private val project: Project) : SimpleToolWindo
   }
 
   private fun trackModules() {
-    project.messageBus.connect(moduleController).subscribe(ModuleListener.TOPIC, object : ModuleListener {
-      override fun modulesAdded(project: Project, modules: List<Module?>) = recreateModulePanel()
-
-      override fun moduleRemoved(project: Project, module: Module) = recreateModulePanel()
-    })
+    val scope = project.service<PyPackagingToolWindowService>().serviceScope.childScope("Packages tool window Python projects")
+    Disposer.register(moduleController) { scope.cancel() }
+    scope.launch {
+      EvoPyProjectModel.getInstance(project).snapshotFlow().collect { recreateModulePanel() }
+    }
   }
 
   private fun recreateModulePanel() {

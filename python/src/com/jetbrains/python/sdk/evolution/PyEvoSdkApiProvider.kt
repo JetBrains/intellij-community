@@ -30,7 +30,6 @@ import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.roots.ModuleRootManager
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.util.io.toNioPathOrNull
 import com.intellij.platform.eel.provider.toEelApi
@@ -111,6 +110,7 @@ import com.jetbrains.python.packaging.PyVersionSpecifiers
 import com.jetbrains.python.packaging.management.PythonPackageManager
 import com.jetbrains.python.project.PyProject
 import com.jetbrains.python.project.PyProject.Companion.asPyProject
+import com.jetbrains.python.project.contentRoots
 import com.jetbrains.python.project.eelDescriptor
 import com.jetbrains.python.project.name
 import com.jetbrains.python.project.project
@@ -510,7 +510,6 @@ private object PyEvoSdkApiImpl : PyEvoSdkApi {
    *
    * Under a read action, because the content roots of a module are project-model state.
    */
-  @Suppress("DEPRECATION")
   private fun EvoPyProjectModel.Snapshot.toDtos(): List<EvoPyProjectDto> = workspaces.flatMap { workspace ->
     workspace.members.map { member ->
       EvoPyProjectDto(
@@ -526,12 +525,9 @@ private object PyEvoSdkApiImpl : PyEvoSdkApi {
         // even when the project lives on an SSH host (PY-94224).
         toolsEnabled = areToolsEnabledFor(member.pyProject.eelDescriptor),
         // A frontend with no module model of its own matches the open file against these (PY-94235). A generation
-        // can outlive a module, and asking a disposed one throws, so it states no roots and is matched by its key
-        // alone — the same rejection `Snapshot.forModule` makes.
-        contentRoots = member.pyProject.residesOnModule
-          .takeUnless { it.isDisposed }
-          ?.let { ModuleRootManager.getInstance(it).contentRoots.map { root -> root.path } }
-          .orEmpty(),
+        // can outlive a module. A project whose module is gone states no roots and is matched by its key alone — the
+        // same rejection `Snapshot.forModule` makes.
+        contentRoots = member.pyProject.contentRoots.map { root -> root.path },
       )
     }
   }

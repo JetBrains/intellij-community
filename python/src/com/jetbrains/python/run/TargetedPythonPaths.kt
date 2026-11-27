@@ -9,6 +9,7 @@ import com.intellij.execution.target.local.LocalTargetEnvironmentRequest
 import com.intellij.execution.target.value.TargetEnvironmentFunction
 import com.intellij.execution.target.value.constant
 import com.intellij.execution.target.value.targetPath
+import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.module.ModuleUtilCore
 import com.intellij.openapi.project.Project
@@ -26,6 +27,9 @@ import com.intellij.util.PlatformUtils
 import com.jetbrains.python.PYTHONPATH
 import com.jetbrains.python.facet.LibraryContributingFacet
 import com.jetbrains.python.library.PythonLibraryType
+import com.jetbrains.python.project.asPyProjectWithoutJpsSync
+import com.jetbrains.python.project.contentRoots
+import com.jetbrains.python.project.sourceRoots
 import com.jetbrains.python.remote.PyRemotePathMapper
 import com.jetbrains.python.run.target.getTargetPathForPythonConsoleExecution
 import org.jetbrains.annotations.ApiStatus
@@ -75,14 +79,15 @@ private fun collectPythonPath(context: Context,
   if (module != null) {
     val dependencies: MutableSet<Module> = HashSet()
     ModuleUtilCore.getDependencies(module, dependencies)
+    val pyProject = module.asPyProjectWithoutJpsSync()
     if (addContentRoots) {
-      addRoots(context, pythonPathList, ModuleRootManager.getInstance(module).contentRoots)
+      addRoots(context, pythonPathList, runReadAction { pyProject?.contentRoots.orEmpty() }.toTypedArray())
       for (dependency in dependencies) {
         addRoots(context, pythonPathList, ModuleRootManager.getInstance(dependency).contentRoots)
       }
     }
     if (addSourceRoots) {
-      addRoots(context, pythonPathList, ModuleRootManager.getInstance(module).sourceRoots)
+      addRoots(context, pythonPathList, runReadAction { pyProject?.sourceRoots().orEmpty() }.toTypedArray())
       for (dependency in dependencies) {
         addRoots(context, pythonPathList, ModuleRootManager.getInstance(dependency).sourceRoots)
       }

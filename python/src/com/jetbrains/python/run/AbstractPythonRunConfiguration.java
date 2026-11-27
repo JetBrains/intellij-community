@@ -13,13 +13,12 @@ import com.intellij.execution.configurations.RunProfileWithCompileBeforeLaunchOp
 import com.intellij.execution.configurations.RuntimeConfigurationError;
 import com.intellij.execution.configurations.RuntimeConfigurationException;
 import com.intellij.execution.testframework.sm.runner.GeneralIdBasedToSMTRunnerEventsConvertor;
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.module.Module;
-import com.intellij.openapi.module.ModuleManager;
 import com.intellij.openapi.options.SettingsEditor;
 import com.intellij.openapi.options.SettingsEditorGroup;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.projectRoots.Sdk;
-import com.intellij.openapi.roots.ModuleRootManager;
 import com.intellij.openapi.util.InvalidDataException;
 import com.intellij.openapi.util.JDOMExternalizerUtil;
 import com.intellij.openapi.util.WriteExternalException;
@@ -36,6 +35,9 @@ import com.intellij.python.sdk.backend.PythonInterpreterExtKt;
 import com.intellij.python.sdk.backend.PythonInterpreterSdkBoundaryKt;
 import com.jetbrains.python.configuration.PyModuleInterpreterReader;
 import com.jetbrains.python.debugger.settings.PyDebuggerSettings;
+import com.jetbrains.python.project.PyProject;
+import com.jetbrains.python.project.PyProjectKt;
+import com.jetbrains.python.project.PyProjectRootsKt;
 import com.jetbrains.python.run.features.PyRunToolData;
 import com.jetbrains.python.sdk.PythonEnvUtil;
 import com.jetbrains.python.sdk.PythonSdkType;
@@ -122,9 +124,9 @@ public abstract class AbstractPythonRunConfiguration<T extends AbstractPythonRun
   }
 
   public static List<Module> getValidModules(Project project) {
-    final Module[] modules = ModuleManager.getInstance(project).getModules();
     List<Module> result = new ArrayList<>();
-    for (Module module : modules) {
+    for (PyProject pyProject : PyProjectKt.getPyProjectsWithoutJpsSync(project)) {
+      @SuppressWarnings("deprecation") Module module = pyProject.getResidesOnModule();
       if (PyModuleInterpreterReader.findModuleInterpreterIfReady(module) != null) {
         result.add(module);
       }
@@ -553,8 +555,12 @@ public abstract class AbstractPythonRunConfiguration<T extends AbstractPythonRun
     if (module == null) {
       return null;
     }
-    final VirtualFile[] roots = ModuleRootManager.getInstance(module).getContentRoots();
-    return roots.length > 0 ? roots[0].getPath() : null;
+    final PyProject pyProject = PyProjectRootsKt.asPyProjectWithoutJpsSync(module);
+    if (pyProject == null) {
+      return null;
+    }
+    final List<VirtualFile> roots = ReadAction.compute(() -> PyProjectRootsKt.getContentRoots(pyProject));
+    return !roots.isEmpty() ? roots.getFirst().getPath() : null;
   }
 
   @Override

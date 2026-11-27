@@ -22,12 +22,11 @@ import com.intellij.execution.target.value.TargetValue
 import com.intellij.execution.target.value.constant
 import com.intellij.execution.target.value.getRelativeTargetPath
 import com.intellij.execution.target.value.joinToStringFunction
+import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.diagnostic.fileLogger
-import com.intellij.openapi.module.Module
 import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.projectRoots.Sdk
-import com.intellij.openapi.roots.ModuleRootManager
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.python.sdk.backend.PythonEnvironmentContext
 import com.intellij.python.sdk.backend.PythonInterpreter
@@ -39,6 +38,8 @@ import com.jetbrains.python.PYTHONIOENCODING
 import com.jetbrains.python.PYTHONPATH
 import com.jetbrains.python.PyBundle
 import com.jetbrains.python.packaging.PyExecutionException
+import com.jetbrains.python.project.PyProject
+import com.jetbrains.python.project.contentRoots
 import com.jetbrains.python.psi.LanguageLevel
 import com.jetbrains.python.run.features.PyRunToolParameters
 import com.jetbrains.python.run.target.HelpersAwareTargetEnvironmentRequest
@@ -396,18 +397,18 @@ fun TargetedCommandLine.execute(env: TargetEnvironment, indicator: ProgressIndic
 
 /**
  * Checks whether the base directory of [project] is registered in [this] request. Adds it if it is not.
- * You can also provide [modules] to add its content roots and [Sdk] for which user added custom paths
+ * You can also provide [pyProjects] to add their content roots and [Sdk] for which user added custom paths
  */
 
 @ApiStatus.Internal
-fun TargetEnvironmentRequest.ensureProjectSdkAndModuleDirsAreOnTarget(project: Project, vararg modules: Module) {
+fun TargetEnvironmentRequest.ensureProjectSdkAndModuleDirsAreOnTarget(project: Project, vararg pyProjects: PyProject) {
   fun TargetEnvironmentRequest.addPathToVolume(basePath: Path) {
     if (uploadVolumes.none { basePath.startsWith(it.localRootPath) }) {
       uploadVolumes += UploadRoot(localRootPath = basePath, targetRootPath = TargetPath.Temporary())
     }
   }
-  for (module in modules) {
-    ModuleRootManager.getInstance(module).contentRoots.forEach {
+  for (pyProject in pyProjects) {
+    runReadAction { pyProject.contentRoots }.forEach {
       try {
         addPathToVolume(it.toNioPath())
       }

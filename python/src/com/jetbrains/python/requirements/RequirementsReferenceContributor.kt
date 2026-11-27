@@ -8,8 +8,6 @@ import com.intellij.lang.injection.InjectedLanguageManager
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.fileEditor.OpenFileDescriptor
 import com.intellij.openapi.fileEditor.impl.HTMLEditorProvider
-import com.intellij.openapi.module.ModuleManager
-import com.intellij.openapi.roots.ModuleRootManager
 import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.util.TextRange
@@ -35,6 +33,9 @@ import com.intellij.psi.impl.FakePsiElement
 import com.intellij.util.ProcessingContext
 import com.jetbrains.python.PyBundle
 import com.jetbrains.python.packaging.PyPackageName
+import com.jetbrains.python.project.contentRoots
+import com.jetbrains.python.project.getPyProjectsWithoutJpsSync
+import com.jetbrains.python.project.name
 import com.intellij.python.requirements.parser.PyRequirementParser
 import com.jetbrains.python.packaging.common.preferredProjectUrl
 import com.jetbrains.python.packaging.conda.CondaPackage
@@ -98,9 +99,9 @@ class RequirementsReferenceContributor : PsiReferenceContributor() {
             return arrayOf(LocalRequirementReference(element, range, localFile))
           }
 
-          val moduleDir = ModuleManager.getInstance(element.project).modules
+          val moduleDir = element.project.getPyProjectsWithoutJpsSync()
             .firstOrNull { PyPackageName.from(it.name).name == normalized }
-            ?.let { ModuleRootManager.getInstance(it).contentRoots.firstOrNull() }
+            ?.contentRoots?.firstOrNull()
 
           if (moduleDir != null) {
             return arrayOf(LocalRequirementReference(element, range, moduleDir))

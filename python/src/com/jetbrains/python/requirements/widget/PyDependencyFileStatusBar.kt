@@ -5,13 +5,12 @@ import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.FileEditorOpenRequest
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.roots.ModuleRootEvent
-import com.intellij.openapi.roots.ModuleRootListener
 import com.intellij.openapi.wm.IconWidgetPresentation
 import com.intellij.openapi.wm.StatusBarWidgetFactory
 import com.intellij.openapi.wm.WidgetPresentation
 import com.intellij.openapi.wm.WidgetPresentationDataContext
 import com.intellij.openapi.wm.WidgetPresentationFactory
+import com.intellij.python.pyproject.model.evolution.EvoPyProjectModel
 import com.intellij.python.pyproject.model.evolution.findEvoPyProject
 import com.intellij.python.pyproject.model.evolution.findMainEvoPyProject
 import com.jetbrains.python.packaging.management.PythonPackageManager
@@ -19,12 +18,9 @@ import com.jetbrains.python.requirements.PyDependenciesFile
 import com.jetbrains.python.requirements.PyRequirementsBundle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.merge
-import kotlinx.coroutines.flow.onStart
 import java.awt.event.MouseEvent
 import javax.swing.Icon
 
@@ -49,18 +45,8 @@ private class PyDependenciesFileWidget(private val context: WidgetPresentationDa
   private data class State(val module: Module, val file: PyDependenciesFile)
 
   override fun icon(): Flow<Icon?> {
-    val rootsChangedTicks = callbackFlow {
-      val connection = project.messageBus.connect(this)
-      connection.subscribe(ModuleRootListener.TOPIC, object : ModuleRootListener {
-        override fun rootsChanged(event: ModuleRootEvent) {
-          trySend(Unit)
-        }
-      })
-      awaitClose { connection.disconnect() }
-    }.onStart { emit(Unit) }
-
     @OptIn(ExperimentalCoroutinesApi::class)
-    return merge(context.currentFileEditor, rootsChangedTicks).mapLatest {
+    return merge(context.currentFileEditor, EvoPyProjectModel.getInstance(project).snapshotFlow()).mapLatest {
       val state = computeState()
       currentState = state
       state?.file?.icon

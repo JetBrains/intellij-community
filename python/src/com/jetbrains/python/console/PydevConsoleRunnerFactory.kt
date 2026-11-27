@@ -9,11 +9,11 @@ import com.intellij.execution.target.value.getTargetEnvironmentValueForLocalPath
 import com.intellij.execution.target.value.joinToStringFunction
 import com.intellij.execution.target.value.targetPath
 import com.intellij.openapi.application.readAction
+import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.diagnostic.thisLogger
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.roots.ModuleRootManager
 import com.intellij.openapi.roots.ProjectRootManager
 import com.intellij.util.PathMapper
 import com.intellij.util.SystemProperties
@@ -22,6 +22,8 @@ import com.intellij.python.sdk.backend.targetEnvironmentRequest
 import com.intellij.python.sdk.backend.createMapper
 import com.jetbrains.python.console.PyConsoleOptions.PyConsoleSettings
 import com.jetbrains.python.debugger.PyDebuggerOptionsProvider
+import com.jetbrains.python.project.asPyProjectWithoutJpsSync
+import com.jetbrains.python.project.contentRoots
 import com.jetbrains.python.remote.PyRemotePathMapper
 import com.jetbrains.python.run.EnvironmentController
 import com.jetbrains.python.run.PlainEnvironmentController
@@ -189,9 +191,9 @@ open class PydevConsoleRunnerFactory : PyConsoleRunnerFactoryAsync() {
       if (workingDirectoryInSettings.isNotEmpty()) {
         return workingDirectoryInSettings
       }
-      val module = moduleOrProject.moduleIfExists
-      if (module != null && ModuleRootManager.getInstance(module).contentRoots.isNotEmpty()) {
-        return ModuleRootManager.getInstance(module).contentRoots[0].path
+      val moduleContentRoot = runReadAction { moduleOrProject.moduleIfExists?.asPyProjectWithoutJpsSync()?.contentRoots?.firstOrNull() }
+      if (moduleContentRoot != null) {
+        return moduleContentRoot.path
       }
       val projectRoots = ProjectRootManager.getInstance(moduleOrProject.project).contentRoots
       for (root in projectRoots) {

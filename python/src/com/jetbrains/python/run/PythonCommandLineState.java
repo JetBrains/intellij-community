@@ -38,8 +38,8 @@ import com.intellij.execution.target.local.LocalTargetEnvironment;
 import com.intellij.execution.target.value.TargetEnvironmentFunctions;
 import com.intellij.execution.ui.ConsoleView;
 import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.module.Module;
-import com.intellij.openapi.module.ModuleManager;
 import com.intellij.openapi.module.ModuleUtilCore;
 import com.intellij.openapi.progress.EmptyProgressIndicator;
 import com.intellij.openapi.progress.ProgressIndicator;
@@ -84,6 +84,8 @@ import com.jetbrains.python.debugger.PyTargetPathMapper;
 import com.jetbrains.python.facet.LibraryContributingFacet;
 import com.jetbrains.python.library.PythonLibraryType;
 import com.jetbrains.python.packaging.PyExecutionException;
+import com.jetbrains.python.project.PyProject;
+import com.jetbrains.python.project.PyProjectRootsKt;
 import com.jetbrains.python.remote.PyRemotePathMapper;
 import com.jetbrains.python.run.features.PyRunToolParameters;
 import com.jetbrains.python.run.target.HelpersAwareTargetEnvironmentRequest;
@@ -453,11 +455,13 @@ public abstract class PythonCommandLineState extends CommandLineState {
     initEnvironment(myConfig.getProject(), pythonExecution, myConfig, createRemotePathMapper(), isDebug(), helpersAwareTargetRequest,
                     shouldAddPyCharmHosted(interpreter));
     customizePythonExecutionEnvironmentVars(helpersAwareTargetRequest, pythonExecution.getEnvs(), myConfig.isPassParentEnvs());
+    Module module = myConfig.getModule();
+    PyProject pyProject = module != null ? PyProjectRootsKt.asPyProjectWithoutJpsSync(module) : null;
     PythonScripts.ensureProjectSdkAndModuleDirsAreOnTarget(targetEnvironmentRequest,
                                                            myConfig.getProject(),
-                                                           myConfig.getModule() != null
-                                                           ? new Module[]{myConfig.getModule()}
-                                                           : Module.EMPTY_ARRAY);
+                                                           pyProject != null
+                                                           ? new PyProject[]{pyProject}
+                                                           : new PyProject[0]);
     return pythonExecution;
   }
 
@@ -1026,7 +1030,9 @@ public abstract class PythonCommandLineState extends CommandLineState {
 
   private static @Nullable Module getModule(Project project, PythonRunParams config) {
     String name = config.getModuleName();
-    return StringUtil.isEmpty(name) ? null : ModuleManager.getInstance(project).findModuleByName(name);
+    PyProject pyProject = StringUtil.isEmpty(name) ? null : PyProjectRootsKt.findPyProjectByName(project, name);
+    @SuppressWarnings("deprecation") Module module = pyProject == null ? null : pyProject.getResidesOnModule();
+    return module;
   }
 
   @ApiStatus.Internal
@@ -1040,15 +1046,20 @@ public abstract class PythonCommandLineState extends CommandLineState {
     if (module != null) {
       Set<Module> dependencies = new HashSet<>();
       ModuleUtilCore.getDependencies(module, dependencies);
+      PyProject pyProject = PyProjectRootsKt.asPyProjectWithoutJpsSync(module);
 
       if (addContentRoots) {
-        addRoots(pythonPathList, ModuleRootManager.getInstance(module).getContentRoots());
+        if (pyProject != null) {
+          addRoots(pythonPathList, ReadAction.compute(() -> PyProjectRootsKt.getContentRoots(pyProject)).toArray(VirtualFile.EMPTY_ARRAY));
+        }
         for (Module dependency : dependencies) {
           addRoots(pythonPathList, ModuleRootManager.getInstance(dependency).getContentRoots());
         }
       }
       if (addSourceRoots) {
-        addRoots(pythonPathList, ModuleRootManager.getInstance(module).getSourceRoots());
+        if (pyProject != null) {
+          addRoots(pythonPathList, ReadAction.compute(() -> PyProjectRootsKt.sourceRoots(pyProject, true)).toArray(VirtualFile.EMPTY_ARRAY));
+        }
         for (Module dependency : dependencies) {
           addRoots(pythonPathList, ModuleRootManager.getInstance(dependency).getSourceRoots());
         }

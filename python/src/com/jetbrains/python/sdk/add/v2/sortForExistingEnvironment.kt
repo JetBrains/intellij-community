@@ -2,9 +2,10 @@
 package com.jetbrains.python.sdk.add.v2
 
 import com.jetbrains.python.project.asPyProjectCandidate
+import com.jetbrains.python.project.contentRoots
+import com.intellij.openapi.application.readAction
 import com.intellij.openapi.diagnostic.fileLogger
 import com.intellij.openapi.module.Module
-import com.intellij.openapi.roots.ModuleRootManager
 import com.jetbrains.python.venvReader.VirtualEnvReader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -56,6 +57,7 @@ suspend fun <P : PathHolder> sortForExistingEnvironment(
   val venvRoot = withContext(Dispatchers.IO) {
     venvReader.getVEnvRootDir()
   }.toString()
+  val moduleContentRoots = module?.let { readAction { it.asPyProjectCandidate()?.contentRoots.orEmpty() } }.orEmpty()
   return withContext(Dispatchers.Default) {
     // A detected Python at the path of an existing interpreter is that interpreter, so only the interpreter is listed.
     val existingPaths = pythons.filterIsInstance<ExistingSelectableInterpreter<P>>().mapTo(HashSet()) { it.homePath }
@@ -68,7 +70,7 @@ suspend fun <P : PathHolder> sortForExistingEnvironment(
             val homePath = it.homePath
             when (homePath) {
               is PathHolder.Eel -> {
-                if (ModuleRootManager.getInstance(module).contentRoots.any { root -> homePath.path.startsWith(root.toNioPath()) }) {
+                if (moduleContentRoots.any { root -> homePath.path.startsWith(root.toNioPath()) }) {
                   return@groupBy Group.ASSOC_WITH_PROJ_ROOT
                 }
               }

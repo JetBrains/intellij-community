@@ -5,6 +5,7 @@ import com.jetbrains.python.sdk.add.v2.addInterpreterByBinary
 import com.jetbrains.python.sdk.add.v2.toEelFileSystem
 import com.intellij.python.venv.PipPyTool
 import com.intellij.openapi.application.edtWriteAction
+import com.intellij.openapi.application.readAction
 import com.intellij.openapi.diagnostic.fileLogger
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.module.ModuleManager
@@ -13,7 +14,6 @@ import com.intellij.openapi.project.ProjectBundle
 import com.intellij.openapi.project.guessProjectDir
 import com.intellij.openapi.project.modules
 import com.intellij.openapi.project.rootManager
-import com.intellij.openapi.roots.ModuleRootManager
 import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.eel.EelDescriptor
@@ -42,6 +42,7 @@ import com.jetbrains.python.sdk.ModuleOrProject
 import com.jetbrains.python.sdk.add.v2.PathHolder
 import com.intellij.python.pyproject.model.evolution.setPythonInterpreter
 import com.jetbrains.python.project.asPyProjectOrCandidate
+import com.jetbrains.python.project.contentRoots
 import com.jetbrains.python.sdk.createSdk
 import com.jetbrains.python.sdk.flavors.PythonSdkFlavor
 import com.jetbrains.python.sdk.moduleIfExists
@@ -75,9 +76,8 @@ suspend fun createVenvAndSdk(
     explicitPath?.let { return@run explicitPath }
 
     val module = moduleOrProject.moduleIfExists ?: project.modules.firstOrNull()
-    val contentRoot = module?.let {
-      ModuleRootManager.getInstance(it).contentRoots.firstOrNull()
-    }
+    val pyProject = module?.asPyProjectOrCandidate()
+    val contentRoot = pyProject?.let { readAction { it.contentRoots.firstOrNull() } }
 
     contentRoot ?: withContext(Dispatchers.IO) {
       project.guessProjectDir()

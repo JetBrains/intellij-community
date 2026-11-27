@@ -6,7 +6,6 @@ import com.intellij.openapi.components.State
 import com.intellij.openapi.components.Storage
 import com.intellij.openapi.components.StoragePathMacros
 import com.intellij.openapi.module.Module
-import com.intellij.openapi.module.ModuleManager
 import com.intellij.openapi.project.Project
 import com.intellij.python.sdk.backend.PythonInterpreter
 import com.intellij.util.PathMappingSettings
@@ -17,6 +16,7 @@ import com.intellij.util.xmlb.annotations.Transient
 import com.intellij.util.xmlb.annotations.XCollection
 import com.intellij.util.xmlb.annotations.XMap
 import com.jetbrains.python.console.actions.CommandQueueForPythonConsoleService
+import com.jetbrains.python.project.findPyProjectByName
 import com.jetbrains.python.run.AbstractPyCommonOptionsForm
 import com.jetbrains.python.run.AbstractPythonRunConfigurationParams
 import com.jetbrains.python.run.PythonRunParams
@@ -211,7 +211,8 @@ class PyConsoleOptions(private val project: Project) : PersistentStateComponent<
       }
 
       myModuleName?.let {
-        form.module = ModuleManager.getInstance(project).findModuleByName(it)
+        @Suppress("DEPRECATION")
+        form.module = project.findPyProjectByName(it)?.residesOnModule
       }
 
       form.module?.takeIf { moduleWasAutoselected }?.let {

@@ -2,16 +2,18 @@
 package com.intellij.pycharm.community.ide.impl.newProjectWizard.impl.emptyProject
 
 import com.intellij.openapi.application.edtWriteAction
+import com.intellij.openapi.application.readAction
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.FileEditorOpenRequest
 import com.intellij.openapi.module.Module
-import com.intellij.openapi.project.rootManager
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.pycharm.community.ide.impl.newProjectWizard.welcome.PyWelcome
 import com.intellij.pycharm.community.ide.impl.newProjectWizard.welcome.PyWelcomeSettings
 import com.intellij.python.sdk.backend.PythonInterpreter
 import com.jetbrains.python.errorProcessing.PyResult
 import com.jetbrains.python.newProjectWizard.PyV3ProjectTypeSpecificSettings
+import com.jetbrains.python.project.asPyProjectCandidate
+import com.jetbrains.python.project.sourceRoots
 
 class PyV3EmptyProjectSettings(
   var generateWelcomeScript: Boolean = PyWelcomeSettings.instance.createWelcomeScriptForEmptyProject,
@@ -22,7 +24,7 @@ class PyV3EmptyProjectSettings(
     if (!generateWelcomeScript)
       return PyResult.success(Unit)
 
-    val sourceRoot = module.rootManager.sourceRoots.firstOrNull() ?: baseDir
+    val sourceRoot = readAction { module.asPyProjectCandidate()?.sourceRoots()?.firstOrNull() } ?: baseDir
     val project = module.project
     val file = edtWriteAction {
       PyWelcome.prepareFile(project, sourceRoot).virtualFile

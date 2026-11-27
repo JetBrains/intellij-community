@@ -47,7 +47,6 @@ import com.intellij.openapi.editor.actionSystem.EditorWriteActionHandler;
 import com.intellij.openapi.editor.actions.SplitLineAction;
 import com.intellij.openapi.fileEditor.FileDocumentManager;
 import com.intellij.openapi.module.Module;
-import com.intellij.openapi.module.ModuleManager;
 import com.intellij.openapi.progress.EmptyProgressIndicator;
 import com.intellij.openapi.progress.ProgressIndicator;
 import com.intellij.openapi.progress.ProgressManager;
@@ -102,6 +101,9 @@ import com.jetbrains.python.debugger.PyVariableViewSettings;
 import com.jetbrains.python.debugger.ValuesPolicy;
 import com.jetbrains.python.debugger.settings.PyDebuggerSettings;
 import com.jetbrains.python.parser.icons.PythonParserIcons;
+import com.jetbrains.python.project.PyProject;
+import com.jetbrains.python.project.PyProjectKt;
+import com.jetbrains.python.project.PyProjectRootsKt;
 import com.jetbrains.python.run.ProcessHandlerWithPyPositionConverterKt;
 import com.jetbrains.python.run.PythonCommandLineState;
 import com.jetbrains.python.run.PythonExecution;
@@ -594,17 +596,17 @@ public class PydevConsoleRunnerImpl implements PydevConsoleRunner {
    */
   private void addProjectAndModuleToRequest(@NotNull TargetEnvironmentRequest targetEnvironmentRequest) {
     var module = getModule();
-    Module[] modules;
+    List<PyProject> pyProjects;
     if (module != null) {
       // Use module if provided
-      modules = new Module[1];
-      modules[0] = module;
+      PyProject pyProject = PyProjectRootsKt.asPyProjectWithoutJpsSync(module);
+      pyProjects = pyProject != null ? List.of(pyProject) : List.of();
     }
     else {
       // Use all modules otherwise
-      modules = ModuleManager.getInstance(myProject).getModules();
+      pyProjects = PyProjectKt.getPyProjectsWithoutJpsSync(myProject);
     }
-    PythonScripts.ensureProjectSdkAndModuleDirsAreOnTarget(targetEnvironmentRequest, myProject, modules);
+    PythonScripts.ensureProjectSdkAndModuleDirsAreOnTarget(targetEnvironmentRequest, myProject, pyProjects.toArray(new PyProject[0]));
   }
 
   public static int getRemotePortFromProcess(@NotNull Process process) throws ExecutionException {

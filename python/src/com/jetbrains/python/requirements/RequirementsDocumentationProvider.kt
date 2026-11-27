@@ -11,9 +11,7 @@ import com.intellij.model.Pointer
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.fileEditor.impl.HTMLEditorProvider
-import com.intellij.openapi.module.ModuleManager
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.roots.ModuleRootManager
 import com.intellij.openapi.util.NlsContexts
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.vfs.VirtualFileManager
@@ -27,11 +25,15 @@ import com.intellij.psi.PsiElement
 import com.intellij.psi.SmartPointerManager
 import com.intellij.psi.SmartPsiElementPointer
 import com.intellij.psi.util.PsiTreeUtil
+import com.intellij.python.pyproject.model.evolution.evoPyProjects
 import com.intellij.python.pyproject.model.evolution.findEvoPyProjectIfReady
 import com.intellij.python.pyproject.model.evolution.findPythonInterpreter
 import com.jetbrains.python.PyBundle
 import com.jetbrains.python.packaging.PyPackageName
 import com.jetbrains.python.packaging.PyRequirement
+import com.jetbrains.python.project.contentRoots
+import com.jetbrains.python.project.getPyProjectsWithoutJpsSync
+import com.jetbrains.python.project.name
 import com.intellij.python.requirements.parser.PyRequirementParser
 import com.jetbrains.python.packaging.common.ProjectUrl
 import com.jetbrains.python.packaging.common.PythonPackage
@@ -107,7 +109,7 @@ internal class RequirementDocumentationTarget(
                            ?.let { PythonPackageManager.forPythonInterpreter(it) }
     val packageName = pyRequirement.name
 
-    val isLocal = ModuleManager.getInstance(project).modules.any { PyPackageName.from(it.name).name == packageName }
+    val isLocal = project.getPyProjectsWithoutJpsSync().any { PyPackageName.from(it.name).name == packageName }
     val installed = packageManager?.listInstalledPackagesSnapshot()?.firstOrNull { it.name == packageName }
     val metadata = installed?.let { packageManager.listInstalledPackagesMetadataSnapshot()[PyPackageName.from(it.name)] }
 
@@ -146,10 +148,11 @@ internal class RequirementDocumentationTarget(
     val packageName = pyRequirement.name
     val installed = packageManager?.listInstalledPackages()?.firstOrNull { it.name == packageName }
     // Names matching a project module are local packages — mirrors NonModulePackageName.create.
+    val evoPyProjects = project.evoPyProjects()
     val localPackagePath = readAction {
-      ModuleManager.getInstance(project).modules
-        .firstOrNull { PyPackageName.from(it.name).name == packageName }
-        ?.let { ModuleRootManager.getInstance(it).contentRoots.firstOrNull()?.toNioPath() }
+      evoPyProjects
+        .firstOrNull { PyPackageName.from(it.pyProject.name).name == packageName }
+        ?.let { it.pyProject.contentRoots.firstOrNull()?.toNioPath() }
     }
 
     val repository = packageManager?.findPackageSpecification(installed?.name ?: packageName, installed?.version)?.repository

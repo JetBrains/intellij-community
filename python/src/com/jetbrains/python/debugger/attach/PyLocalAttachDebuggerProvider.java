@@ -6,8 +6,6 @@ import com.intellij.execution.RunManager;
 import com.intellij.execution.RunnerAndConfigurationSettings;
 import com.intellij.execution.configurations.RunConfiguration;
 import com.intellij.execution.process.ProcessInfo;
-import com.intellij.openapi.module.Module;
-import com.intellij.openapi.module.ModuleManager;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Key;
 import com.intellij.openapi.util.NlsSafe;
@@ -97,9 +95,7 @@ public class PyLocalAttachDebuggerProvider implements XAttachDebuggerProvider {
       candidates.add(configuration.getPythonInterpreter());
     }
     candidates.add(PyLocalAttachInterpretersKt.mainProjectInterpreterIfReady(project));
-    for (Module module : ModuleManager.getInstance(project).getModules()) {
-      candidates.add(PyModuleInterpreterReader.findModuleInterpreterIfReady(module));
-    }
+    candidates.addAll(PyModuleInterpreterReader.findAllInterpretersIfReady(project));
 
     for (PythonInterpreter interpreter : candidates) {
       if (isLocal(interpreter) && PythonInterpreterExtKt.getPythonInfo(interpreter).getSuccessOrNull() != null) {
