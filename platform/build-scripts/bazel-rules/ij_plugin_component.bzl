@@ -244,14 +244,16 @@ def _compatible_build_range(ctx):
     """The `--compatible-build-range` of the plugin, as `_compatible_build_range` of `dist_plugin_descriptor.bzl` gives it.
 
     A bundled plugin has the range of its product, so the writer stamps the version and the range from the build number,
-    as it stamps a `dist_plugin` descriptor. `until_build = "$since_build"` is `exact_version`. A stated value is no
-    range of a bundled plugin, so the bridge refuses it.
+    as it stamps a `dist_plugin` descriptor. `until_build = "$since_build"` is `exact_version`, and so is the flag
+    `ij_plugin_force_exact_build_compatibility`, as `ij_plugin` reads it. A stated value is no range of a bundled
+    plugin, so the bridge refuses it.
     """
     since_build = ctx.rule.attr.since_build
     until_build = ctx.rule.attr.until_build
     if since_build != "$auto" or until_build not in ["$auto", "$since_build"]:
         fail("%s states since_build = '%s' and until_build = '%s'. A bundled plugin takes the range of its product, so the bridge takes only `$auto`, and `$since_build` for `until_build`" % (ctx.label, since_build, until_build))
-    return "EXACT" if until_build == "$since_build" else "NEWER_WITH_SAME_BASELINE"
+    exact = until_build == "$since_build" or ctx.attr._force_exact_build_compatibility[BuildSettingInfo].value
+    return "EXACT" if exact else "NEWER_WITH_SAME_BASELINE"
 
 def _write_descriptor(ctx, stem, descriptor_module, content_modules):
     """Declares `DistPluginDescriptor`: the descriptor, the classpath descriptor and the layout of the plugin."""
@@ -543,6 +545,10 @@ On an `ij_plugin` target it returns `IjPluginComponentInfo`. It reaches the modu
     requires = [ij_plugin_mode_reach_aspect],
     attrs = {
         "_build_number_file": attr.label(allow_single_file = True, default = Label("@community//:build.txt")),
+        "_force_exact_build_compatibility": attr.label(
+            default = Label("@community//platform/build-scripts/bazel-rules/ij-ide-build-settings:ij_plugin_force_exact_build_compatibility"),
+            providers = [BuildSettingInfo],
+        ),
         "_collector": attr.label(default = "//platform/build-scripts/bazel-rules:dist_collector", executable = True, cfg = "exec"),
         "_inside_ultimate": attr.label(default = Label("@community//build:inside_ultimate"), providers = [BuildSettingInfo]),
         "_packer": attr.label(default = "//platform/build-scripts/bazel-rules:content_module_packer", executable = True, cfg = "exec"),
