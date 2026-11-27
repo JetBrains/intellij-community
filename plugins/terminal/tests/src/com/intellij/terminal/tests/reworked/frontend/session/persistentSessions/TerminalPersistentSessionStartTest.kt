@@ -88,6 +88,7 @@ import org.junit.jupiter.api.condition.OS
 import java.nio.file.Path
 import java.util.UUID
 import java.util.concurrent.ConcurrentLinkedQueue
+import kotlin.io.path.createFile
 import kotlin.io.path.exists
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -442,6 +443,60 @@ internal class TerminalPersistentSessionStartTest {
     finally {
       collection.cancel()
     }
+  }
+
+  @Test
+  fun `the connector drops the oldest input that the backend does not take, and logs one warning`() = runTest {
+    val id = newId()
+    val gate = tempDir.resolve("gate-${UUID.randomUUID()}")
+    // The process reads no input before the gate exists. Then the PTY, the backend and the connector fill with input.
+    val first = startLoopback(id, main = "while [ ! -e '$gate' ]; do sleep 0.05; done; exec cat -u")
+    first.awaitReady()
+    val info = checkNotNull(managerApi().getSession(project.projectId(), id))
+    first.detach()
+
+    val connector = TerminalPersistentProcessConnector(project.projectId(), info, LocalEelDescriptor, GEOMETRY)
+    val attached = CompletableDeferred<Unit>()
+    val text = StringBuffer()
+    val collection = scope.launch {
+      connector.output.collect { item ->
+        when (item) {
+          is TerminalProcessOutput.Snapshot -> attached.complete(Unit)
+          is TerminalProcessOutput.Text -> text.append(item.text)
+        }
+      }
+    }
+    val warnings = ConcurrentLinkedQueue<String>()
+    val warningProcessor = object : LoggedErrorProcessor() {
+      override fun processWarn(category: String, message: String, t: Throwable?): Boolean {
+        if (category.endsWith("TerminalPersistentProcessConnector")) warnings += message
+        return true
+      }
+    }
+    try {
+      attached.await()
+      // 4000 items of 64 bytes are more than the buffers of the PTY, of the backend and of the connector together.
+      LoggedErrorProcessor.executeWith(warningProcessor).use {
+        for (i in 0 until 4000) {
+          connector.write("e%05d".format(i).padEnd(64, 'x').encodeToByteArray())
+        }
+        gate.createFile()
+        while (!text.contains("e03999")) delay(10.milliseconds)
+      }
+    }
+    finally {
+      collection.cancel()
+    }
+
+    val received = Regex("e(\\d{5})").findAll(text).map { it.groupValues[1].toInt() }.toList()
+    // The connector keeps the newest 1000 items. The items before them reached the backend before the drop.
+    // A full PTY input queue on macOS can lose some of those, so only their order is certain.
+    assertThat(received.takeLast(1000)).isEqualTo((3000 until 4000).toList())
+    val beforeDrop = received.dropLast(1000)
+    assertThat(beforeDrop).isNotEmpty().isSorted()
+    assertThat(beforeDrop.last()).isLessThan(2999)
+    assertThat(warnings).containsExactly("The backend does not take the input of the persistent session $id in time. " +
+                                         "The oldest input drops, and the last 1000 items stay")
   }
 
   // ---- the queries ----

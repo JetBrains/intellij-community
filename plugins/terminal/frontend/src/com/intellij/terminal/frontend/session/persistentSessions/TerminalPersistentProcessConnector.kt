@@ -10,6 +10,7 @@ import fleet.rpc.client.durable
 import fleet.rpc.core.Blob
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
@@ -50,9 +51,22 @@ internal class TerminalPersistentProcessConnector(
 
   /**
    * The input of all attaches. The forwarder of the current attach sends it to the backend.
-   * Uses a limited capacity as a buffer for cases when connection drops.
+   * The capacity is a buffer for a lost connection. When it is full, the oldest input drops, so the last keys of the user stay.
    */
-  private val input = Channel<TerminalPersistentSessionInputEvent>(1000)
+  private val input = Channel<TerminalPersistentSessionInputEvent>(INPUT_CAPACITY, BufferOverflow.DROP_OLDEST, ::onInputDropped)
+
+  /** True from the first dropped input until the forwarder takes all buffered input. */
+  private val isDroppingInput = AtomicBoolean(false)
+
+  /** True when a dropped input was a resize. Then the forwarder sends the current size after the buffered input. */
+  @Volatile
+  private var isResizeDropped: Boolean = false
+
+  /**
+   * The input that the forwarder took from [input] and did not send, because its attach ended. The next forwarder sends it first.
+   * Only the forwarders use it, and they do not overlap: `durable` waits for the forwarder of an attach before the next attach.
+   */
+  private var unsentInput: TerminalPersistentSessionInputEvent? = null
 
   /** The size for the next attach. */
   @Volatile
@@ -88,7 +102,12 @@ internal class TerminalPersistentProcessConnector(
       // ATOMIC: the backend forwards the channel until the client closes it, so the finally block must run.
       val forwarding = launch(Dispatchers.Default, start = CoroutineStart.ATOMIC) {
         try {
-          for (event in input) remoteInput.send(event)
+          while (true) {
+            val event = unsentInput ?: nextInput()
+            unsentInput = event
+            remoteInput.send(event)
+            unsentInput = null
+          }
         }
         finally {
           remoteInput.close()
@@ -130,6 +149,30 @@ internal class TerminalPersistentProcessConnector(
       finally {
         forwarding.cancel()
       }
+    }
+  }
+
+  /** Takes the next input for the forwarder. When [input] is empty, the drop of input ends. */
+  private suspend fun nextInput(): TerminalPersistentSessionInputEvent {
+    input.tryReceive().getOrNull()?.let { return it }
+    isDroppingInput.set(false)
+    if (isResizeDropped) {
+      isResizeDropped = false
+      return TerminalPersistentSessionInputEvent.Resize(geometry)
+    }
+    return input.receive()
+  }
+
+  /**
+   * Called for an input that the backend does not get: the oldest input of a full [input],
+   * or an input that the forwarder took when its attach ended.
+   */
+  private fun onInputDropped(event: TerminalPersistentSessionInputEvent) {
+    if (exited) return
+    if (event is TerminalPersistentSessionInputEvent.Resize) isResizeDropped = true
+    if (isDroppingInput.compareAndSet(false, true)) {
+      LOG.warn("The backend does not take the input of the persistent session $id in time. The oldest input drops, " +
+               "and the last $INPUT_CAPACITY items stay")
     }
   }
 
@@ -226,3 +269,5 @@ private class PersistentProcessInfo(
 }
 
 private val LOG = logger<TerminalPersistentProcessConnector>()
+
+private const val INPUT_CAPACITY: Int = 1000
