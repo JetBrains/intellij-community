@@ -121,7 +121,7 @@ public class PyClassNameCompletionTest extends PyTestCase {
 
   // PY-20976
   public void testOrderingLexicographicalBaseline() {
-    doTestCompletionOrder("a.foo", "b.foo");
+    assertSameElements(doCompletionForQualifiedNames(), "builtins.format", "a.foo", "b.foo");
   }
 
   // PY-20976
@@ -268,13 +268,16 @@ public class PyClassNameCompletionTest extends PyTestCase {
   }
 
   private void doTestCompletionOrder(String @NotNull ... expected) {
+    assertContainsInRelativeOrder(doCompletionForQualifiedNames(), expected);
+  }
+
+  private @NotNull List<String> doCompletionForQualifiedNames() {
     LookupElement[] lookupElements = doExtendedCompletion();
-    List<String> qNames = StreamEx.of(lookupElements)
+    return StreamEx.of(lookupElements)
       .map(LookupElement::getPsiElement)
       .nonNull()
       .map(PyClassNameCompletionTest::extractQualifiedName)
       .toList();
-    assertContainsInRelativeOrder(qNames, expected);
   }
 
   private LookupElement @Nullable [] doExtendedCompletion() {
