@@ -8,8 +8,7 @@ import com.intellij.collaboration.ui.codereview.reactions.CodeReviewReactionPill
 import com.intellij.collaboration.ui.codereview.reactions.CodeReviewReactionsUIUtil
 import com.intellij.collaboration.ui.util.bindVisibilityIn
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import org.jetbrains.plugins.gitlab.api.dto.GitLabUserDTO
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabReaction
@@ -32,10 +31,9 @@ internal object GitLabReactionsComponentFactory {
   }
 
   private fun createReactionLabel(cs: CoroutineScope, reaction: GitLabReaction, reactionsVm: GitLabReactionsViewModel): JComponent {
-    val state: Flow<CodeReviewReactionPillPresentation> = reactionsVm.reactionsWithInfo.mapNotNull { reactionsWithInfo ->
-      reactionsWithInfo[reaction]?.let {
-        Presentation(reaction, it)
-      }
+    val state: StateFlow<CodeReviewReactionPillPresentation> = reactionsVm.reactionsWithInfo.mapState { reactionsWithInfo ->
+      val reactionInfo = reactionsWithInfo[reaction] ?: ReactionInfo(users = emptyList(), isReactedByCurrentUser = false)
+      Presentation(reaction, reactionInfo)
     }
     return CodeReviewReactionComponent.createReactionButtonIn(cs, state) {
       reactionsVm.toggle(reaction)
