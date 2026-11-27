@@ -699,6 +699,8 @@
                               Otherwise only the affected files will be refreshed.
                               Affects only a subset of Git operations.
                               The option is needed to debug possible &quot;incomplete VFS refresh&quot; reports, if they appear."/>
+    <registryKey key="git.refresh.on.toolwindow.activation" defaultValue="true"
+                 description="Refresh the .git directories in the VFS when the Commit or Version Control tool window gets focus."/>
     <registryKey key="git.log.use.index.for.find.picked.commits" defaultValue="true"
                  description="Find cherry-picked commits not only looking at patches using 'git cherry'
                               but also by matching commit author, author time and &quot;cherry picked from commit &lt;hash&gt;&quot; suffix."/>
@@ -1167,6 +1169,9 @@
               topic="git4idea.config.GitVcsSettings$GitVcsSettingsListener"/>
     <listener os="windows" class="git4idea.config.GitNewVersionCheckerStarter"
               topic="com.intellij.openapi.vcs.VcsMappingListener"/>
+    <listener class="git4idea.repo.GitToolWindowActivationListener"
+              topic="com.intellij.openapi.wm.ex.ToolWindowManagerListener"
+              activeInHeadlessMode="false" activeInTestMode="false"/>
 
   </projectListeners>
 </idea-plugin>
