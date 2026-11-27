@@ -15,6 +15,7 @@ import com.intellij.debugger.engine.ContextUtil;
 import com.intellij.debugger.engine.DebugProcessImpl;
 import com.intellij.debugger.engine.DebuggerManagerThreadImpl;
 import com.intellij.debugger.engine.InstrumentationBreakpointState;
+import com.intellij.debugger.engine.JVMNameUtil;
 import com.intellij.debugger.impl.DebuggerUtilsEx;
 import com.intellij.debugger.jdi.MethodBytecodeUtil;
 import com.intellij.debugger.source.DebuggerSourceFileResolver;
@@ -75,7 +76,6 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.regex.Pattern;
-import java.util.stream.Stream;
 
 public class LineBreakpoint<P extends JavaBreakpointProperties> extends BreakpointWithHighlighter<P> {
   private final boolean myIgnoreSameLineLocations;
@@ -439,7 +439,7 @@ public class LineBreakpoint<P extends JavaBreakpointProperties> extends Breakpoi
     if (file instanceof PsiClassOwner) {
       return ReadAction.compute(() -> {
         PsiMethod method = DebuggerUtilsEx.findPsiMethod(file, offset);
-        return method != null ? method.getName() : null;
+        return method != null ? JVMNameUtil.getCompiledMethodName(method) : null;
       });
     }
     return null;

@@ -1,0 +1,24 @@
+package pkg;
+
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+
+public class TestAnnotationArrayClassValues {
+   @TestAnnotationArrayClassValues.Types({String[].class, int[].class, String.class, int[][].class})
+   public void m() {
+   }// 8
+
+   @Retention(RetentionPolicy.RUNTIME)
+   @interface Types {
+      Class<?>[] value();
+   }
+}
+
+class 'pkg/TestAnnotationArrayClassValues' {
+   method 'm ()V' {
+      0      8
+   }
+}
+
+Lines mapping:
+8 <-> 9

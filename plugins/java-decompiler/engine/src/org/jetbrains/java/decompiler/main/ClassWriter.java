@@ -54,6 +54,7 @@ import org.jetbrains.java.decompiler.struct.gen.generics.GenericMethodDescriptor
 import org.jetbrains.java.decompiler.struct.gen.generics.GenericType;
 import org.jetbrains.java.decompiler.util.InterpreterUtil;
 import org.jetbrains.java.decompiler.util.TextBuffer;
+import org.jetbrains.java.decompiler.util.TextUtil;
 
 import java.util.AbstractMap;
 import java.util.ArrayList;
@@ -859,7 +860,7 @@ public class ClassWriter {
           buffer.append(' ');
         }
 
-        buffer.append(toValidJavaIdentifier(name));
+        buffer.append(toValidJavaIdentifier(name, mt.getBytecodeVersion()));
         if (!compact) {
         buffer.append('(');
 
@@ -1272,8 +1273,11 @@ public class ClassWriter {
     }
   }
 
-  private static String toValidJavaIdentifier(String name) {
+  private static String toValidJavaIdentifier(String name, int version) {
     if (name == null || name.isEmpty()) return name;
+    if (TextUtil.isKeyword(name, version)) {
+      return "$$" + name + "/* $FF was: " + name + "*/";
+    }
 
     boolean changed = false;
     StringBuilder res = new StringBuilder(name.length());

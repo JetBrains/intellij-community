@@ -67,7 +67,7 @@ public final class TextUtil {
     return true;
   }
 
-  private static boolean isKeyword(String id, int version) {
+  public static boolean isKeyword(String id, int version) {
     return KEYWORDS.contains(id) || version >= CodeConstants.BYTECODE_JAVA_5 && "enum".equals(id);
   }
 

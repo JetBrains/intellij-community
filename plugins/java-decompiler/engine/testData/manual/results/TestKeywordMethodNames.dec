@@ -1,0 +1,41 @@
+package pkg;
+
+public class TestKeywordMethodNames {
+   public Void $$byte/* $FF was: byte*/() {
+      return null;// 6
+   }
+
+   public Object $$do/* $FF was: do*/(int var1) {
+      return var1;// 10
+   }
+
+   public String after() {
+      return "";// 14
+   }
+}
+
+class 'pkg/TestKeywordMethodNames' {
+   method 'byte ()Ljava/lang/Void;' {
+      0      4
+      1      4
+   }
+
+   method 'do (I)Ljava/lang/Object;' {
+      0      8
+      1      8
+      2      8
+      3      8
+      4      8
+   }
+
+   method 'after ()Ljava/lang/String;' {
+      0      12
+      1      12
+      2      12
+   }
+}
+
+Lines mapping:
+6 <-> 5
+10 <-> 9
+14 <-> 13

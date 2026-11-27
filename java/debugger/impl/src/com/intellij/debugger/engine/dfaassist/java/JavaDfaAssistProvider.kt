@@ -58,8 +58,7 @@ internal class JavaDfaAssistProvider : DfaAssistProvider {
     return readAction {
       when (val context = DebuggerUtilsEx.getContainingMethod(element)) {
         is PsiMethod -> {
-          val name = if (context.isConstructor()) "<init>" else context.getName()
-          name == methodName && context.getParameterList().getParametersCount() == methodArgumentsSize
+          JVMNameUtil.getJVMMethodName(context) == methodName && context.getParameterList().getParametersCount() == methodArgumentsSize
         }
         is PsiLambdaExpression -> {
           isLambda && methodArgumentsSize >= context.getParameterList().getParametersCount()

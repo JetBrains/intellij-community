@@ -29,6 +29,7 @@ import com.intellij.psi.PsiModifier;
 import com.intellij.psi.PsiParameter;
 import com.intellij.psi.PsiPrimitiveType;
 import com.intellij.psi.PsiType;
+import com.intellij.psi.impl.compiled.ClsElementImpl;
 import com.intellij.psi.util.ClassUtil;
 import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.psi.util.PsiUtil;
@@ -322,7 +323,15 @@ public final class JVMNameUtil {
   }
 
   public static @NotNull String getJVMMethodName(@NotNull PsiMethod method) {
-    return method.isConstructor() ? CONSTRUCTOR_NAME : method.getName();
+    return method.isConstructor() ? CONSTRUCTOR_NAME : getCompiledMethodName(method);
+  }
+
+  /**
+   * Returns the name of the method in the class file.
+   * A method of the decompiled text can have an escaped name, for example {@code $$byte} for {@code byte}.
+   */
+  public static @NotNull String getCompiledMethodName(@NotNull PsiMethod method) {
+    return method.getUserData(ClsElementImpl.COMPILED_ELEMENT) instanceof PsiMethod compiled ? compiled.getName() : method.getName();
   }
 
   private static @NotNull JVMName getJVMSignature(@Nullable PsiMethod method, boolean constructor, @Nullable PsiClass declaringClass) {

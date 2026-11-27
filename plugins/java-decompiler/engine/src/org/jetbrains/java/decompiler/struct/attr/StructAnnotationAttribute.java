@@ -90,7 +90,7 @@ public class StructAnnotationAttribute extends StructGeneralAttribute {
         String descriptor = pool.getPrimitiveConstant(data.readUnsignedShort()).getString();
         VarType type = FieldDescriptor.parseDescriptor(descriptor).type;
 
-        String value = switch (type.getType()) {
+        String value = type.getArrayDim() > 0 ? descriptor : switch (type.getType()) {
           case CodeConstants.TYPE_OBJECT -> type.getValue();
           case CodeConstants.TYPE_BYTE -> byte.class.getName();
           case CodeConstants.TYPE_CHAR -> char.class.getName();
