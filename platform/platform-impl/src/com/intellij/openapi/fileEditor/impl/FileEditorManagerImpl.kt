@@ -110,7 +110,6 @@ import com.intellij.openapi.fileEditor.workspace.impl.fileEditorManager
 import com.intellij.openapi.fileEditor.workspace.impl.refreshTabPresentation
 import com.intellij.openapi.fileEditor.workspace.impl.showTab
 import com.intellij.openapi.fileEditor.workspace.impl.trimToTabLimit
-import com.intellij.openapi.fileEditor.workspace.impl.windowToOpen
 import com.intellij.openapi.fileEditor.workspace.inputEventTabPlace
 import com.intellij.openapi.fileTypes.FileTypeEvent
 import com.intellij.openapi.fileTypes.FileTypeListener
@@ -1190,7 +1189,7 @@ open class FileEditorManagerImpl(
       file = file,
       tree = tree,
       fileEntry = fileEntry,
-      source = hint,
+      hint = hint,
       prepareDocument = fileEntry == null && ClientId.isCurrentlyUnderLocalId,
     ) ?: return null
     openedCompositeEntries.add(EditorCompositeEntry(composite = created.composite, delayedState = null))
@@ -1254,10 +1253,10 @@ open class FileEditorManagerImpl(
     file: VirtualFile,
     tree: CoroutineScope,
     fileEntry: FileEntry?,
-    source: FileEditorOpenOptionsHint?,
+    hint: FileEditorOpenOptionsHint?,
     prepareDocument: Boolean,
   ): CompositeCreation? {
-    val providerComposite = createProviderComposite(file, fileEntry, source)
+    val providerComposite = createProviderComposite(file, fileEntry, hint)
     if (providerComposite != null) {
       return CompositeCreation(providerComposite, null)
     }

@@ -38,3 +38,13 @@ fun projectEditorSplitters(project: Project): EditorsSplitters {
   val tree = projectEditorTree(project) ?: error("No editor tree for $project")
   return tree.mainSplitters
 }
+
+/**
+ * `true` when a window of the tree of [project] keeps a pending tab of a closed member.
+ * `false` also when [project] has no tree.
+ */
+@ApiStatus.Internal
+fun projectEditorTreeHasPendingTabs(project: Project): Boolean {
+  val tree = projectEditorTree(project) ?: return false
+  return tree.getAllSplitters().any { splitters -> splitters.windows().any { it.pendingTabs.isNotEmpty() } }
+}

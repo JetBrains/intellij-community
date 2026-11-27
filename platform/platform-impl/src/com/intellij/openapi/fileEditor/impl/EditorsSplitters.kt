@@ -96,6 +96,7 @@ import com.intellij.openapi.workspace.workspaceOrNull
 import com.intellij.platform.diagnostic.telemetry.impl.span
 import com.intellij.platform.fileEditor.FileEntry
 import com.intellij.platform.fileEditor.parseFileEntry
+import com.intellij.platform.fileEditor.writeFileEntry
 import com.intellij.platform.fileEditor.writeWindow
 import com.intellij.platform.ide.IdeFingerprint
 import com.intellij.platform.ide.ideFingerprint
@@ -869,9 +870,19 @@ open class EditorsSplitters internal constructor(
       skeleton.writeSavedState(element)
       return
     }
+    writeExternal(element) { result, window -> writeWindow(result = result, window = window, delayedStates = delayedStates) }
+  }
+
+  /** Writes the tree with the tabs of [project] only. */
+  @Internal
+  fun writeExternal(element: Element, project: Project) {
+    writeExternal(element) { result, window -> writeTabsOf(project, result, window) }
+  }
+
+  private fun writeExternal(element: Element, writeLeaf: (Element, EditorWindow) -> Unit) {
     val component = editorRootComponent() ?: return
     try {
-      element.addContent(writePanel(component, delayedStates))
+      element.addContent(writePanel(component, writeLeaf))
     }
     catch (e: Throwable) {
       LOG.error(e)
@@ -1612,16 +1623,27 @@ open class EditorsSplitters internal constructor(
   }
 }
 
-private fun writePanel(component: Component, delayedStates: Map<EditorComposite, FileEntry>): Element {
+/** Writes the `file` elements of the tabs of [window] that belong to [project]. A pending tab is not written. */
+private fun writeTabsOf(project: Project, result: Element, window: EditorWindow) {
+  val selectedComposite = window.selectedComposite
+  for (tab in window.tabbedPane.tabs.tabs) {
+    val composite = tab.composite
+    if (composite.project === project && FileIdAdapter.getInstance().shouldSaveEditorState(composite.file)) {
+      result.addContent(writeFileEntry(project, tab, composite === selectedComposite, emptyMap()))
+    }
+  }
+}
+
+private fun writePanel(component: Component, writeLeaf: (Element, EditorWindow) -> Unit): Element {
   return when (component) {
     is Splitter -> {
       val result = Element("splitter")
       result.setAttribute("split-orientation", if (component.orientation) "vertical" else "horizontal")
       result.setAttribute("split-proportion", component.proportion.toString())
       val first = Element("split-first")
-      first.addContent(writePanel(component.firstComponent, delayedStates))
+      first.addContent(writePanel(component.firstComponent, writeLeaf))
       val second = Element("split-second")
-      second.addContent(writePanel(component.secondComponent, delayedStates))
+      second.addContent(writePanel(component.secondComponent, writeLeaf))
       result.addContent(first)
       result.addContent(second)
       result
@@ -1635,7 +1657,7 @@ private fun writePanel(component: Component, delayedStates: Map<EditorComposite,
         result.setAttribute(JBTabsImpl.SIDE_TABS_SIZE_LIMIT_KEY.toString(), limit.toString())
       }
       measureCompositeInsets(window)?.let { result.setAttribute(COMPOSITE_INSETS_ATTRIBUTE, it) }
-      writeWindow(result = result, window = window, delayedStates = delayedStates)
+      writeLeaf(result, window)
       result
     }
     else -> throw IllegalArgumentException(component.javaClass.name)
@@ -1706,6 +1728,10 @@ class EditorSplitterState(element: Element) {
 
   @JvmField
   internal val hasFileEntries: Boolean
+
+  /** The saved tabs of each leaf, in the order of the tree. */
+  internal val fileEntries: List<FileEntry>
+    get() = leaf?.files ?: splitters?.let { it.firstSplitter.fileEntries + it.secondSplitter.fileEntries } ?: emptyList()
 
   init {
     val splitterElement = element.getChild("splitter")
