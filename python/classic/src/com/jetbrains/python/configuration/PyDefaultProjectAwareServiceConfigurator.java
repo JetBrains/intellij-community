@@ -8,6 +8,7 @@ import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Ref;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.platform.DirectoryProjectConfigurator;
+import com.intellij.util.containers.ContainerUtil;
 import com.jetbrains.python.ReSTService;
 import com.jetbrains.python.defaultProjectAwareService.PyDefaultProjectAwareModuleConfiguratorImpl;
 import com.jetbrains.python.defaultProjectAwareService.PyDefaultProjectAwareService;
@@ -49,9 +50,9 @@ final class PyDefaultProjectAwareServiceConfigurator implements DirectoryProject
       return;
     }
 
-    final List<PyProject> pyProjects = PyProjectKt.getPyProjectsWithoutJpsSync(project);
-    if (!pyProjects.isEmpty()) {
-      updateServices(pyProjects.get(0).getResidesOnModule(), isProjectCreatedWithWizard);
+    final PyProject pyProject = ContainerUtil.getFirstItem(PyProjectKt.getPyProjectsWithoutJpsSync(project));
+    if (pyProject != null) {
+      updateServices(pyProject.getResidesOnModule(), isProjectCreatedWithWizard);
     }
   }
 
