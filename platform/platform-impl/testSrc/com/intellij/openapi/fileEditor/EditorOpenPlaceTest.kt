@@ -254,7 +254,7 @@ class EditorOpenPlaceTest : FileEditorManagerTestBase() {
     }
 
   @Test
-  fun `openTab of the workspace reuses the tab of a dock window and keeps one history entry`(): Unit =
+  fun `a reuse open reuses the tab of a dock window and keeps one history entry`(): Unit =
     timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
       openSourceFile("1.txt")
       val file = getSourceFile("2.txt")
@@ -262,13 +262,11 @@ class EditorOpenPlaceTest : FileEditorManagerTestBase() {
       try {
         val composite = manager.openBlocking(EditorOpenRequest(file, EditorTabActivation.SELECT, place))
         val dockWindow = dockWindows().single()
-        val workspaceManager = WorkspaceFileEditorManager.getInstance(project)
+        val reopened = manager.openBlocking(EditorOpenRequest(file, EditorTabActivation.SELECT, place, reuseOpen = true))
 
-        val step = workspaceManager.openTab(project, EditorOpenRequest(file, EditorTabActivation.SELECT, place, reuseOpen = true))
-
-        assertThat(step).isEqualTo(dockWindow to composite)
+        assertThat(reopened).isSameAs(composite)
         assertThat(dockWindows()).containsExactly(dockWindow)
-        val history = workspaceManager.getTabSelectionHistory()
+        val history = WorkspaceFileEditorManager.getInstance(project).getTabSelectionHistory()
         assertThat(history.first()).isEqualTo(dockWindow to composite)
         assertThat(history.filter { it.second === composite }).hasSize(1)
       }
