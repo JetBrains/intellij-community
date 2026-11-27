@@ -108,7 +108,7 @@ public final class PyNamespacePackagesService {
   }
 
   public static boolean isEnabled() {
-    return Registry.is("python.explicit.namespace.packages");
+    return Registry.is("python.explicit.namespace.packages", true);
   }
 
   private void removeInvalidNamespacePackageFolders() {

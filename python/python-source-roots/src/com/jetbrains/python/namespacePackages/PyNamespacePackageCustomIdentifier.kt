@@ -18,7 +18,7 @@ class PyNamespacePackageCustomIdentifier : PyCustomPackageIdentifier {
 
   override fun isPackage(directory: PsiDirectory?): Boolean {
     if (directory == null) return false
-    if (!Registry.`is`("python.explicit.namespace.packages")) return false
+    if (!Registry.`is`("python.explicit.namespace.packages", true)) return false
     val module = ModuleUtilCore.findModuleForPsiElement(directory) ?: return false
     return PyNamespacePackagesService.getInstance(module).isNamespacePackage(directory.virtualFile)
   }

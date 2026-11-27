@@ -14,4 +14,4 @@ private const val INTERPRETER_LIBRARY_FLOW_KEY = "python.interpreter.library.ent
  * The key needs a restart, so one session keeps one flow.
  */
 @ApiStatus.Internal
-fun isInterpreterLibraryFlowEnabled(): Boolean = Registry.`is`(INTERPRETER_LIBRARY_FLOW_KEY)
+fun isInterpreterLibraryFlowEnabled(): Boolean = Registry.`is`(INTERPRETER_LIBRARY_FLOW_KEY, true)

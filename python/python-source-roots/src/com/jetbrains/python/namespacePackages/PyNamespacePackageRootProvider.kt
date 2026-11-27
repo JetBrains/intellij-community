@@ -26,7 +26,7 @@ class PyNamespacePackageRootProvider: PyRootTypeProvider() {
   private val myNamespacePackages = MultiMap<ContentEntry, VirtualFilePointer>()
 
   init {
-    if (!Registry.`is`("python.explicit.namespace.packages")) {
+    if (!Registry.`is`("python.explicit.namespace.packages", true)) {
       throw ExtensionNotApplicableException.create()
     }
   }

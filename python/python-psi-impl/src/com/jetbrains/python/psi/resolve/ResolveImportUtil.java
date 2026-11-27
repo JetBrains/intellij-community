@@ -66,7 +66,7 @@ public final class ResolveImportUtil {
       if (file instanceof PyFile pyFile) {
         if (pyFile.getLanguageLevel().isPy3K()) {
           PsiElement originalFoothold = CompletionUtilCoreImpl.getOriginalOrSelf(foothold);
-          if (foothold.getManager().isInProject(originalFoothold) && Registry.is("python.explicit.namespace.packages")) {
+          if (foothold.getManager().isInProject(originalFoothold) && Registry.is("python.explicit.namespace.packages", true)) {
             return false;
           }
           return true;
