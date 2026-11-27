@@ -4,8 +4,10 @@ import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.project.ProjectCloseListener
 import com.intellij.openapi.project.ProjectManager
 import com.intellij.openapi.project.ProjectManagerListener
+import com.intellij.openapi.util.Key
 import com.intellij.platform.ide.progress.runWithModalProgressBlocking
 import com.intellij.platform.project.projectId
 import com.intellij.terminal.frontend.session.persistentSessions.TerminalPersistentProcessConnector
@@ -44,21 +46,8 @@ class TerminalSessionsManager(private val project: Project) {
   private val connectors = Collections.synchronizedList<TerminalEelProcessConnector>(ArrayList())
   private val persistentSessions: MutableSet<TerminalSession> = ConcurrentHashMap.newKeySet()
 
-  /**
-   * Set before the save of a project close, so before the close of the editors and the end of the session scopes.
-   * A close that stops after the save leaves it set.
-   */
-  @Volatile
-  private var isProjectClosing: Boolean = false
-
   init {
     project.messageBus.connect().subscribe(ProjectManager.TOPIC, object : ProjectManagerListener {
-      override fun projectClosingBeforeSave(project: Project) {
-        if (project == this@TerminalSessionsManager.project) {
-          isProjectClosing = true
-        }
-      }
-
       override fun projectClosing(project: Project) {
         if (project != this@TerminalSessionsManager.project) {
           return
@@ -106,14 +95,6 @@ class TerminalSessionsManager(private val project: Project) {
     )
   }
 
-  /**
-   * Ends the persistent session [id] of a tab that closes before it has a connector. Does nothing at the project close.
-   * Then the session stays, as the session of an open tab does, so that the tab attaches to it after a hard reconnect.
-   */
-  internal fun terminatePersistentSessionOfClosedTab(id: TerminalPersistentSessionId) {
-    if (!isProjectClosing) terminatePersistentSession(project.projectId(), id)
-  }
-
   private suspend fun startPersistentSession(options: ShellStartupOptions, scope: CoroutineScope): StandardTerminalSessionStartResult {
     try {
       return startPersistentTerminalSession(project = project, options = options, scope = scope)
@@ -121,7 +102,7 @@ class TerminalSessionsManager(private val project: Project) {
     catch (e: CancellationException) {
       // The tab closed during the start, so no connector of the tab ends the session.
       // NonCancellable: the first call of `terminalApplicationScope` creates its service, and that fails in a cancelled context.
-      withContext(NonCancellable) { terminatePersistentSessionOfClosedTab(checkNotNull(options.persistentSessionId)) }
+      withContext(NonCancellable) { terminatePersistentSessionOfClosedTab(project, checkNotNull(options.persistentSessionId)) }
       throw e
     }
   }
@@ -158,7 +139,7 @@ class TerminalSessionsManager(private val project: Project) {
         persistentSessions.add(session)
         scope.awaitCancellationAndInvoke {
           persistentSessions.remove(session)
-          if (!isProjectClosing) connector.close()
+          if (!isProjectClosing(project)) connector.close()
         }
       }
     }
@@ -181,6 +162,32 @@ class TerminalSessionsManager(private val project: Project) {
     fun getInstance(project: Project): TerminalSessionsManager = project.service()
   }
 }
+
+/**
+ * Ends the persistent session [id] of a tab that closes before it has a connector.
+ * Does nothing at the project close. Then the session stays, as the session of an open tab does, so that the tab attaches to it
+ * after a hard reconnect. Does nothing also when [TerminalPersistentSessionsPolicy] does not allow persistent sessions now.
+ * It uses no project service, so a close at the dispose of the project can call it.
+ */
+internal fun terminatePersistentSessionOfClosedTab(project: Project, id: TerminalPersistentSessionId) {
+  if (isProjectClosing(project) || !TerminalPersistentSessionsPolicy.getInstance().shouldUsePersistentSessions(null)) return
+  terminatePersistentSession(project.projectId(), id)
+}
+
+/**
+ * Marks a project before the save of its close, so before the close of the editors and the end of the session scopes.
+ * The mark is in the project, not in [TerminalSessionsManager], because the close can create the manager after this event.
+ * A close that stops after the save leaves the mark.
+ */
+internal class TerminalProjectClosingListener : ProjectCloseListener {
+  override fun projectClosingBeforeSave(project: Project) {
+    project.putUserData(PROJECT_CLOSING_KEY, true)
+  }
+}
+
+private val PROJECT_CLOSING_KEY: Key<Boolean> = Key.create("TerminalProjectClosing")
+
+private fun isProjectClosing(project: Project): Boolean = project.getUserData(PROJECT_CLOSING_KEY) == true
 
 @ApiStatus.Internal
 data class TerminalSessionStartResult(

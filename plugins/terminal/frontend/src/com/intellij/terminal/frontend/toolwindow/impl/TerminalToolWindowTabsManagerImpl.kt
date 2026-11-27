@@ -26,8 +26,8 @@ import com.intellij.terminal.TerminalTitle
 import com.intellij.terminal.frontend.action.TerminalEmulatorBadgeAction
 import com.intellij.terminal.frontend.action.TerminalRenameTabAction
 import com.intellij.terminal.frontend.fus.TerminalFocusFusService
-import com.intellij.terminal.frontend.session.TerminalSessionsManager
 import com.intellij.terminal.frontend.session.persistentSessions.TerminalPersistentSessionsPolicy
+import com.intellij.terminal.frontend.session.terminatePersistentSessionOfClosedTab
 import com.intellij.terminal.frontend.toolwindow.TerminalRequestedProcessOptions
 import com.intellij.terminal.frontend.toolwindow.TerminalTabsManagerListener
 import com.intellij.terminal.frontend.toolwindow.TerminalToolWindowTab
@@ -339,12 +339,9 @@ class TerminalToolWindowTabsManagerImpl(
   /** A pending tab has no session, so its close ends the persistent session of [storedTab] here. A built tab ends it through its session. */
   private fun endPersistentSessionOnClose(content: Content, storedTab: TerminalSessionPersistedTab) {
     val id = storedTab.persistentSessionId?.let(::TerminalPersistentSessionId) ?: return
-    if (!TerminalPersistentSessionsPolicy.getInstance().shouldUsePersistentSessions(null)) return
-    // Now, not at the close: a manager that the close of the project creates misses the start of that close.
-    val sessionsManager = TerminalSessionsManager.getInstance(project)
     Disposer.register(content) {
       if (content.getPendingTerminalTab() != null) {
-        sessionsManager.terminatePersistentSessionOfClosedTab(id)
+        terminatePersistentSessionOfClosedTab(project, id)
       }
     }
   }

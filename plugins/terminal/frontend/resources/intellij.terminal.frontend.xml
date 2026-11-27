@@ -295,5 +295,7 @@
   <applicationListeners>
     <listener class="com.intellij.terminal.frontend.toolwindow.impl.TerminalProcessesClosingNotifierInstaller"
               topic="com.intellij.ide.AppLifecycleListener"/>
+    <listener class="com.intellij.terminal.frontend.session.TerminalProjectClosingListener"
+              topic="com.intellij.openapi.project.ProjectCloseListener"/>
   </applicationListeners>
 </idea-plugin>
