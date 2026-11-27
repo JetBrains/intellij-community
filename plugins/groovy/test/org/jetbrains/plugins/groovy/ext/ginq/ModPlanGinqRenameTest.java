@@ -14,8 +14,8 @@ import org.junit.jupiter.api.Test;
 
 import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaProjectFixture;
 import static org.jetbrains.plugins.groovy.LightGroovyFixtures.lightGroovyFixture;
-import static org.jetbrains.plugins.groovy.refactoring.rename.GroovyModPlanRenameTests.assertOwner;
-import static org.jetbrains.plugins.groovy.refactoring.rename.GroovyModPlanRenameTests.rename;
+import static org.jetbrains.plugins.groovy.refactoring.rename.GroovyModPlanRenameTestUtil.assertOwner;
+import static org.jetbrains.plugins.groovy.refactoring.rename.GroovyModPlanRenameTestUtil.rename;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;

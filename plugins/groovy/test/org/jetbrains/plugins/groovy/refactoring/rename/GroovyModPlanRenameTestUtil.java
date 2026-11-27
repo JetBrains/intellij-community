@@ -17,8 +17,8 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 /** The rename of Groovy elements on the ModPlan engine in a test, see {@link ModPlanRenameTestSupport}. */
-public final class GroovyModPlanRenameTests {
-  private GroovyModPlanRenameTests() {
+public final class GroovyModPlanRenameTestUtil {
+  private GroovyModPlanRenameTestUtil() {
   }
 
   /** @return the plan of the rename of {@code element}, see {@link ModPlanRenameTestSupport#planOnModPlan} */
