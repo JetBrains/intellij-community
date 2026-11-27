@@ -20,7 +20,8 @@ object PathUnescapeUtil {
   @JvmStatic
   fun unescape(path: String): String {
     val quote = "\""
-    val unquotedPath = if (path.startsWith(quote) && path.endsWith(quote)) path.substring(1, path.length - 1) else path
+    val quoted = path.length >= 2 && path.startsWith(quote) && path.endsWith(quote)
+    val unquotedPath = if (quoted) path.substring(1, path.length - 1) else path
     return decodeEscapes(unquotedPath)
   }
 

@@ -29,6 +29,11 @@ internal class PathUnescapeUtilTest {
   }
 
   @Test
+  fun `a single quote stays`() {
+    assertEquals("\"", unescape("\""))
+  }
+
+  @Test
   fun `an escaped quote is unescaped`() {
     assertEquals("\"quote", unescape("\"\\\"quote\""))
   }
