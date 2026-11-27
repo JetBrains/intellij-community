@@ -27,13 +27,11 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.updateSettings.impl.PluginUpdateExclusionService.Exclusion
 import com.intellij.openapi.updateSettings.impl.PluginUpdateSource
 import com.intellij.openapi.util.registry.Registry
-import com.intellij.util.concurrency.annotations.RequiresBackgroundThread
 import fleet.rpc.client.RpcClientDisconnectedException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.ApiStatus
 import java.util.UUID
@@ -181,16 +179,6 @@ class UiPluginManager {
     return getController().enableRequiredPlugins(sessionId, pluginId)
   }
 
-  //Not going to block EDT, because no real IO operations are needed
-  @Suppress("RAW_RUN_BLOCKING")
-  fun getCustomRepoTags(): Set<String> {
-    return runBlocking { getController().getCustomRepoTags() }
-  }
-
-  suspend fun getCustomRepositoryPluginMap(): Map<String, List<PluginUiModel>> {
-    return getController().getCustomRepositoryPluginMap()
-  }
-
   suspend fun getCustomPluginRepositories(): List<CustomPluginRepository> {
     return getController().getCustomPluginRepositories()
   }
@@ -247,17 +235,6 @@ class UiPluginManager {
     return getController().getMarketplaceVendors()
   }
 
-  fun updateDescriptorsForInstalledPlugins() {
-    launchRpcTask {
-      getController().updateDescriptorsForInstalledPlugins()
-    }
-  }
-
-  @RequiresBackgroundThread(generateAssertion = false)
-  fun isNeedUpdate(pluginId: PluginId): Boolean {
-    return runBlockingMaybeCancellable { PluginUpdatesService.getInstance().awaitHasUpdate(pluginId) }
-  }
-
   suspend fun getPluginInstallationState(pluginId: PluginId): PluginInstallationState {
     return getController().getPluginInstallationState(pluginId)
   }
@@ -267,11 +244,6 @@ class UiPluginManager {
       return UiPluginManagerController.EP_NAME.extensionList.firstOrNull { it.isEnabled() } ?: DefaultUiPluginManagerController
     }
     return DefaultUiPluginManagerController
-  }
-
-  fun subscribeToPluginUpdatesFiltered(sessionId: String, callback: (List<PluginUiModel>) -> Unit): PluginUpdateSubscription {
-    val session = PluginManagerSessionService.getInstance().createSession(sessionId)
-    return PluginUpdatesService.getInstance().subscribe { updatedPlugins -> callback(updatedPlugins.all.filter { session.isPluginEnabled(it.pluginId) }) }
   }
 
   private fun launchRpcTask(block: suspend () -> Unit): Job {
