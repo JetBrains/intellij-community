@@ -902,7 +902,7 @@ The Runs page, the run page and the trace page are in
   The replay keeps a still that differs and names it, and that file replaces the golden one.
 - Regenerate the server's transcript after a route change with
   `UPDATE_EXPECT=1 cargo test -p air-trace the_routes_answer_what_the_site_reads`, from `community/tools/vm`.
-  Then run the site's reader of it with `pnpm run test:scripts`, from `plugins/air/docs`.
+  Then run the site's reader of it with `pnpm run check`, from `plugins/air/docs`.
 - Browse the bundles on this machine with `./community/tools/trace.cmd serve`, or keep one server for the
   machine in the background with `./community/tools/trace.cmd serve --detach`.
 - Ask what to run with `./community/tools/trace.cmd plan <input>`.
@@ -925,7 +925,7 @@ The Runs page, the run page and the trace page are in
 
 ## References
 
-- [ADR 0155](../../../../plugins/air/docs/decisions/0155-a-ui-scenario-leaves-a-trace.md), the rationale of the trace
+- [A UI scenario leaves one self-contained trace bundle, and the run brings it home as each test ends](../../../../plugins/air/openspec/changes/archive/2026-10-09-a-ui-scenario-leaves-one-trace-bundle-that-the-run-brings-home/design.md), the rationale of the trace
 - [VM guide](../docs/vm-ui-tests.md), section Traces
 - [Flow UI Scenario Traces](../../../../plugins/air/spec/docs/flow-trace.spec.md)
 - [The UI-lane Controller](lane-controller.spec.md)

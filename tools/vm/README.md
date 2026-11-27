@@ -2,8 +2,8 @@
 
 A cargo workspace (`Cargo.toml`, `Cargo.lock`, `rust-toolchain`) that Bazel builds too, through `avl.MODULE.bazel`
 (repository `@avl`) and `avl.bzl`. The workspace is a package of the community module, beside BT. How to operate the
-controller is the `vm-ui-tests` skill; the model behind it is `docs/vm-ui-tests.md`. ADR 0059 records the port from Go, and ADR 0186 records the native
-Windows host. ADR 0074 records the rework: the crate rule, the closures, the error model and the command line.
+controller is the `vm-ui-tests` skill; the model behind it is `docs/vm-ui-tests.md`. [The UI-lane tooling is one Rust implementation in one cargo workspace that Bazel builds](openspec/changes/archive/2026-09-26-the-ui-lane-tooling-is-rust/design.md) records the port from Go, and [A Windows host runs the controller natively](docs/a-windows-host-runs-the-controller-natively-plan.md) records the native
+Windows host. [The UI-lane crates follow the re-key domains, and the audience of each binary picks its error model](openspec/changes/archive/2026-10-02-the-ui-lane-crates-follow-the-re-key-domains/design.md) records the rework: the crate rule, the closures, the error model and the command line.
 
 `avl` stands for Air VM Lane; `avl.MODULE.bazel` says why the name is short. An agent that changes this workspace
 follows [`AGENTS.md`](AGENTS.md).
@@ -12,8 +12,8 @@ follows [`AGENTS.md`](AGENTS.md).
 
 - [`docs/`](docs) holds the guide to the UI lanes, `vm-ui-tests.md`, and the notes on the Linux guest, the Windows
   lane and the open work.
-- [`docs/decisions/`](docs/decisions) holds the ADRs of the controller. Its [`README.md`](docs/decisions/README.md)
-  states how a record takes its number.
+- [`openspec/`](openspec/README.md) is the OpenSpec root of the workspace. A decision is the `design.md` of a change
+  there, and the archive `openspec/changes/archive/` keeps it.
 - [`spec/`](spec) holds the specs of the controller and the recorder. Its [`README.md`](spec/README.md) states the
   path conventions and the gate.
 
@@ -57,11 +57,11 @@ and `:air-trace` natively.
 
 ## The Docker image
 
-`docker/` holds the image of the Linux worker (`--backend docker`, ADR 0183): the `Dockerfile` and its
+`docker/` holds the image of the Linux worker (`--backend docker`, [The Linux worker is a Docker container built from the repository, and it is the default worker](openspec/changes/archive/2026-10-08-the-linux-worker-is-a-docker-container-and-the-default/design.md)): the `Dockerfile` and its
 entrypoint `air-display`. The entrypoint starts the X display and the window manager. The image carries the guest
-Node ([the Docker image carries Node, and the Tart Linux worker is retired](docs/decisions/2026-10-08-the-docker-image-carries-node-and-the-tart-linux-worker-is-retired.md)). `avl-vm` embeds both files and
+Node ([the Docker image carries Node, and the Tart Linux worker is retired](openspec/changes/archive/2026-10-08-the-linux-worker-is-a-docker-container-and-the-default/design.md)). `avl-vm` embeds both files and
 builds the image; nobody builds it by hand. The base is `DOCKER_BASE_IMAGE` in `community/tools/vm/provision/versions.env`.
-`container.MODULE.bazel` pins Apple `container`, the engine of a Mac on macOS 26 or newer ([Apple container is a second engine of the Docker backend](docs/decisions/2026-10-09-apple-container-is-a-second-engine-of-the-docker-backend.md), ADR 0224).
+`container.MODULE.bazel` pins Apple `container`, the engine of a Mac on macOS 26 or newer ([The Docker backend runs on the engine of the host or on Apple container, by the macOS version](openspec/changes/archive/2026-11-18-the-docker-backend-runs-on-the-host-engine-or-apple-container/design.md)).
 `docker.MODULE.bazel` pins the Docker CLI and its `docker-buildx` plugin, which a Mac runs against the engine of its
 host environment.
 
@@ -89,7 +89,7 @@ A crate exists when two binaries share it, or when it is the frozen-bytes engine
 `avl-report` writes the bytes an agent reads. Code that one binary uses is a module of that binary. So the `vm`
 controller holds the modules `bench`, `console`, `daemon`, `lane`, `report` and `worker`, and `air-trace` holds `serve`,
 `plan` and `publish`.
-`build/docs/decisions/0043-the-crate-boundaries-follow-the-re-key-domains.md` states the same rule for the dev-dist tools.
+`build/openspec/changes/archive/2026-10-01-every-dist-tool-is-a-rust-binary/design.md` states the same rule for the distribution tools.
 The crates form a DAG with the contracts at the bottom. `avl-wire`,
 `avl-trace`, `avl-control` and `avl-testkit` depend on no sibling, and `avl-trace-tools` and `avl-bridge` stand on `avl-trace` alone.
 `avl-junit` stands on `avl-wire` and on `serde`, `serde_json` and `jiff`, which the guest agent links already. So the guest agent can write the JUnit XML and the IJ Perf file.
@@ -102,12 +102,12 @@ so they send one token header and follow one deadline rule.
 which takes the class pattern of BT from it. The tests of `avl-junit` read back its XML with it. The agent links no
 crate of BT. `bt-core` is linked by `avl-affected` and by the
 two crates that resolve a lane or a selector, `avl-vm` and `air-trace`.
-`avl-host-sys`, `avl-trace-tools`, `air-trace` and `avl-vm` link `fscopy` of the dev-dist tools for the
+`avl-host-sys`, `avl-trace-tools`, `air-trace` and `avl-vm` link `fscopy` of the distribution tools for the
 real path. `refusal` of BT's workspace holds the refusal type, and `avl-base`, `avl-affected`, `air-trace` and
-`avl-guest` link it. `avl-affected` also links `distpath` of the dev-dist tools for the slash paths of BT, and `checkout-files` of the
-dev-dist tools, which `bt-core` links for the file listing of a checkout. rules_rs finds the path of such a crate
+`avl-guest` link it. `avl-affected` also links `distpath` of the distribution tools for the slash paths of BT, and `checkout-files` of the
+distribution tools, which `bt-core` links for the file listing of a checkout. rules_rs finds the path of such a crate
 only in a dependency of a member of this workspace, so `avl-affected` names it. `avl-guest`
-links `dev-launch` of the dev-dist tools, which composes the argument file of the lane IDE. Through it the agent links
+links `dev-launch` of the distribution tools, which composes the argument file of the lane IDE. Through it the agent links
 `java-properties` and a regex engine.
 `avl.bzl` maps each of these seven crates to its label in the community module
 (`_CROSS_MODULE_CRATES`), so Bazel builds it once. That build links the community module's `serde` and `regex`, so a value crosses as JSON text, and
@@ -115,7 +115,7 @@ links `dev-launch` of the dev-dist tools, which composes the argument file of th
 dev-dependency, and nothing depends on `avl-vm`.
 
 The crates with `portable = True` in their `BUILD.bazel` also build and test on Windows, x86_64 and arm64. Every
-crate is portable except `avl-guest`, which runs only inside a Linux or macOS guest (ADR 0186). A Windows host
+crate is portable except `avl-guest`, which runs only inside a Linux or macOS guest ([A Windows host runs the controller natively](docs/a-windows-host-runs-the-controller-natively-plan.md)). A Windows host
 drives the Docker backend only, so the Tart and Parallels modules of `avl-vm`'s `worker` are `cfg(unix)`. A test whose
 fixture is a Tart or Parallels pool, or a shell script, is `cfg(unix)` too. The library of `avl-guest` carries no
 platform constraint and is tagged `manual`, because rules_rs analyzes a binary's dependencies in the exec
@@ -157,16 +157,16 @@ and copy `<bin>_closure.txt` from `out/bazel-bin` over `closure.txt`.
 | | `avl-control` | the proxy side of the fake-agent control channel in the IDE, which the spawner of the guest agent and the fake agent speak: the WebSocket of RFC 6455 as a server and as a client, base64 in its two alphabets and SHA-1, and the control protocol of one agent process with its `hello`, its identity, its envelopes and its commands. It links `serde_json` alone, because the guest agent pins its closure |
 | base | `avl-base` | the exit vocabulary `Exit` and the controller's refusal, `refusal::Refusal<Exit>` with the constructors of `RefusalExt`, the `{ok,…}` envelope, the `AIR_VM_*` settings and their per-guest defaults (`src/config.rs`), phase timing, ids, the journal and history, atomic file publication. The image pins are read from `community/tools/vm/provision/versions.env` at compile time |
 | guest | `avl-guest` | the guest half and the agent binary: the run supervisor, the Linux boot and macOS image verbs, the lane IDE contexts (the preparation checks its document and lays out the directories of one context, the launch checks its document, writes the argument file and the launch record, and starts the IDE run in the closed environment of its context, `ide-gc` stops IDE runs and removes old logs, and `cancel --thread-dump` writes a thread dump before the kill), `trace-pack-ready`, the `relay` verb that bridges its stdin and stdout to a loopback port inside the guest, the `runfiles-tree` verb that builds the runfiles tree of the host's MANIFEST with the copies of the staged runfiles, the `read-file` verb that writes one file on stdout unchanged for a pull, and the `lane-daemon` verb (`src/lane`): the control channel of the lane daemon, the owner of the lane IDE and its readiness, the lane services with the fake agent package, and the context files |
-| host system | `avl-host-sys` | subprocesses, each with its timeout, and the byte stream of an exec channel child, the one wait loop with its budget and backoff (`Poll`), the batched lookup of the pinned files (`external_files`), the process-wide interrupt service and the operation context, locks and the one host-process identity that the Tart pid receipt, the lock record and the run marker share (`ProcessIdentity`), private files, the one mapping of host paths to guest paths (`GuestPaths`), the choice of a runfiles tree or a MANIFEST and the plan of the guest tree with its staged runfiles (`HostRunfiles`); what a guest must be to run host-built outputs (the read-only share set and its mount, the parity layout, TCC admission, the agent install, the run supervisor, the Linux guest's packages); the detached trace viewer: its probe and the one start of a detached server, which `air-trace serve --detach` and the controller share (`viewer`) |
+| host system | `avl-host-sys` | subprocesses, each with its timeout, the responsible process of a child on macOS (`Responsibility`), and the byte stream of an exec channel child, the one wait loop with its budget and backoff (`Poll`), the batched lookup of the pinned files (`external_files`), the process-wide interrupt service and the operation context, locks and the one host-process identity that the Tart pid receipt, the lock record and the run marker share (`ProcessIdentity`), the process table of a macOS host with the responsible process and the memory of each process (`host_processes`, `process_memory`), private files, the one mapping of host paths to guest paths (`GuestPaths`), the choice of a runfiles tree or a MANIFEST and the plan of the guest tree with its staged runfiles (`HostRunfiles`); what a guest must be to run host-built outputs (the read-only share set and its mount, the parity layout, TCC admission, the agent install, the run supervisor, the Linux guest's packages); the detached trace viewer: its probe and the one start of a detached server, which `air-trace serve --detach` and the controller share (`viewer`) |
 | workers | `avl-vm` (`worker`) | the four backends, Tart, Parallels, Docker and `container-linux`, of which a Windows host has Docker and `container-linux` (the binaries, the share grammars, the sealed golden, worker provenance, the Docker image and its containers), the Apple `container` engine and its CLI dialect, one dispatch for each lifecycle operation, the one resolver of the pinned tools (`PinnedTools`), readiness gates and the `pool` commands, lease ownership, receipts, the run marker that names the run in flight on each worker (`run.json`) and the `lease` commands |
 | reports | `avl-report` | the content digests that decide whether a warm iteration reuses the lane daemon, its IDE and its shares, report assembly, the TeamCity service messages from the run stream, the shard merge ladder and the flake arithmetic |
 | | `avl-junit` | the JUnit XML of a run from its run stream, the fold of the stream into cases that the report and the TeamCity messages read too, one TeamCity service message, and the IJ Perf file of a scenario with its plan. The controller and the guest agent both write the XML and the IJ Perf file, so the crate links no controller code and does no file I/O. The recorded stream, the golden of its XML and the golden of the IJ Perf file are its `testdata` |
 | lanes | `avl-vm` (`lane`) | lane and selector resolution for the controller, the `suites` command, the host Bazel build, the guest launch environment, the lane IDEs that the controller stops or keeps and the check that no IDE runs from the shares (`ide`), and `exec`, `peekaboo`, `pull`, `ls`, `vnc`, `status` |
 | runs | `avl-vm` (`daemon`) | `run`, `shard`, `flake` and `daemon`: the HTTP client that reaches the guest daemon through the relay, the daemon start, the push of the files of the build, iterations, the verdict, the pull of each iteration's traces beside its report, the shard split and the flake trial chains, and the leased-run driver the three share: build first, lease, one body per worker, release, and the interrupt policy |
 | run time | `avl-vm` (`report`) | `report time`: where the time of a run went, from its journal, its iteration reports and the spans of its trace bundles, with no worker; `--baseline` adds the ratio of each test class |
-| bench | `avl-vm` (`bench`) | `vm bench`, the start-up measurement of the IDE on this host: the generation of a dev distribution, the Starter-shaped IDE launch and its supervision, the session, the readers of the files the IDE writes (the start-up report, the trace, the FUS log, the class log, the CPU profile), the gate, the summary and the digest |
+| bench | `avl-vm` (`bench`) | `vm bench`, the start-up measurement of the IDE on this host: the generation of a dev distribution, the Starter-shaped IDE launch and its supervision, the session, the readers of the files the IDE writes (the start-up report, the trace, the FUS log, the class log, the CPU profile), the memory sample at the gate, the gate, the summary and the digest |
 | | `avl-vm` | the `vm` binary: the clap command tree, which renders the help, the global arguments and the dispatch, the output form and renderer the descriptors allow, the live terminal dashboard of `run`, `shard` and `flake` (`console`), `image validate\|build`, and the viewer a prose run starts (`ensure_viewer`, through `avl_host_sys::viewer`) |
-| suites | `avl-affected` | which suites a changed path reaches (the suite's own files, the lane harness, the flow tags, the specs' `[@test]` links, the JPS modules), the UI lanes a VM worker runs with their test labels (`lanes`, which the controller and the planner share), and the bridge: the Air area that `bt.json` of the checkout names, read at the start of each program (`plugins/air/tests/integration/lanes.json`, with each UI lane's test label, which `AirIntegrationTagTest`, `AirTestTargetDeclarationTest`, the architecture gate test `air-architecture-model_test` and the flow generator `docs/scripts/flowCatalog.ts` read too), and a BT refusal as the controller's |
+| suites | `avl-affected` | which suites a changed path reaches (the suite's own files, the lane harness, the flow tags, the specs' `[@test]` links, the JPS modules), the UI lanes a VM worker runs with their test labels (`lanes`, which the controller and the planner share), and the bridge: the Air area that `bt.json` of the checkout names, read at the start of each program (`plugins/air/tests/integration/lanes.json`, with each UI lane's test label, which the architecture gate tests `air-architecture-model_test` and `air-docs-model_test` and the flow generator `docs/scripts/flowCatalog.ts` read too), and a BT refusal as the controller's |
 | agents | `avl-fake-agent` | the fake ACP agent, the `acp-fake-agent` binary, std-only and blocking: the controlled proxy, which passes each line of the IDE to the control server and applies each command of the test process, the deterministic agent with its fixed answers, whose forms are the golden `testdata/answers.json` that a Kotlin test reads, the terminal sign-in and TUI modes, and the MCP client of a session over streamable HTTP and stdio. It links `avl-control` alone of the siblings |
 | traces | `avl-record` | the recorder that the lane daemon starts, the `air-trace-record` binary: the protocol's state machine, the bundle writer, the Allure result of each bundle when a run asks for it, the snapshots, the `idea.log` slice; where the pixels come from (X11 over MIT-SHM, else the IDE's paint route), the stills, lossless WebP or, when the scenario has a video, lossy AVIF from libaom (`aom/`), the H.264 video the recorder encodes itself, its fragmented MP4 and frame index; ffmpeg only for a Mac's screen |
 | | `air-trace` | the `air-trace` binary: dispatch to `pack`, which is `avl-trace-tools`', and the modules `serve` and `plan`. `air-trace serve`: the bundles discovery finds, by byte range and live, the planner route, the bundles of a TeamCity build (`--teamcity`), and the docs site; `air-trace teamcity-publish`: after a Bazel test on TeamCity, the one archive artifact `air-traces.zip` with the viewer page, `runs.json` in the listing form of `serve` and one zip for each bundle, the messages that publish it and link each test to its trace, which `avl-report` writes, the viewer, which it builds as `serve` builds the site when `--viewer` is absent, and the build from the agent's property files; `air-trace plan`: from a bundle, a flow text, a profile, a `test.xml`, a report, a path or a name to the scenarios, the bundles the input names, the bundles of those scenarios on disk, and the commands |
@@ -175,28 +175,38 @@ and copy `<bin>_closure.txt` from `out/bazel-bin` over `closure.txt`.
 
 ## The bench
 
-`vm bench` measures the start-up of the IDE on a macOS host. ADR 0193 records why the verb is in `vm`.
-`vm.cmd bench --help` states what a session does and the exit codes. `vm.cmd bench <verb> --help` states the grammar
-and the defaults of the verb.
+`vm bench` measures the start-up of the IDE on a macOS host, and one search workload after the start-up: Find in
+Files. [The start-up bench is a vm verb, and every IDE run starts from a staged generation](openspec/changes/archive/2026-10-01-the-start-up-bench-is-a-vm-verb-over-a-staged-generation/design.md) records why the verb is in `vm`.
+
+The help is the one guide to its use. `./community/tools/vm.cmd bench --help` states the verb for each question, the
+order of a class attribution, the measurement of a change, the host and the exit codes. The help of a verb states its
+grammar and its defaults. This section states only the measurement model and the files of a session.
 
 Every run is an integration test, as every run of the IDE Starter is, so a welcome run measures what the perf test of
 the welcome screen measures. `session.json` names this measurement model, and
-[a welcome run measures what the perf test measures](docs/decisions/2026-10-12-a-welcome-run-measures-what-the-perf-test-measures.md)
+[a welcome run measures what the perf test measures](openspec/changes/archive/2026-10-12-a-welcome-run-measures-what-the-perf-test-measures/design.md)
 records it. A metric of a welcome span or of a modal span is the sum of the spans of its name, as the perf test sums them, and a name that
 repeats is a note of the run. The digest shows these sums in the groups `welcome spans` and `modal spans`. The group
 `span ends (ms from the process start)` holds the end of the first span of each start-up step, on the clock of the
 anchors such as `welcomeBecameVisible`. That clock starts at the load of `com.intellij.idea.Main` in `class-load.log`,
 the metric `jvm.processStart`. The report's `jvm.loadingTime` starts it about 100 ms too early, and only a log without
 the main class uses it. The record
-[The bench clock starts at the load of the main class](docs/decisions/2026-10-22-the-bench-clock-starts-at-the-load-of-the-main-class.md)
+[The bench clock starts at the load of the main class](openspec/changes/archive/2026-10-22-the-class-count-of-a-bench-run-is-the-jvm-class-load-log/design.md)
 states why. A modal run opens no project, so the IDE writes its start-up report at the exit, and
 the record reads it after the quit. Its `totalDuration` is negative or missing, so it is a note of the run and no
 metric.
 
-`--suppress-plugin <id>` of `welcome` and `project` adds a twin after each arm, such as `project-without-<id>`. A
-run of a twin passes `-Didea.suppressed.plugins.id=<id>`, so the IDE loads no plugin of that id. The twin has its own
-prime run and sandbox, and its runs interleave with the runs of its arm. Every verb that reads a session takes the
-twin as an arm, and the noise check of `compare` uses the plain arms only.
+The IDE of a run starts as its own responsible process of macOS, as an app that Launch Services starts. After the
+gate and before the thread dump, the run writes `memory.json`. It holds the physical footprint and the resident size
+of the IDE, of each descendant, and of each process whose responsible process is the IDE. The WebKit XPC processes of a
+web view are children of launchd, so only the responsible process names them. The record
+[The bench finds the WebKit processes of the IDE by the responsible process](openspec/changes/archive/2026-11-20-the-bench-finds-webkit-processes-by-the-responsible-process/design.md)
+states why. The digest group `memory at the gate (MB)` holds the footprint of the IDE, of the JCEF processes
+(`cef_server` and its helpers), of the WebKit processes, of the other processes and of all, and the resident size of
+the IDE and of all. An MB is 2^20 bytes, as Activity Monitor counts it. The group `processes at the gate (count)`
+holds the processes of each group. A failed sample is a note of the run. The empty-editor arm opens no Markdown file,
+so the IDE starts no Markdown preview. The project arm opens a Markdown file of its project, so its memory holds the
+preview when the IDE shows one.
 
 A module is the main module or a content module of a plugin, and each module has its own class loader. The debug log
 `plugin-classes.txt` names the module and the `findClass` nanos of each class. With the first class of a module, it
@@ -215,8 +225,8 @@ loaded before the anchor.
 The trigger frame of a module is the frame nearest to the top of its stack whose class has another owner. The search
 skips the frames of the runtime, the language libraries, the service container, the extension points and the message
 bus. A class without an owner in the log is a platform class. A log from a distribution before this shape has no time
-and no stack, so the tables print `-` and say so. The decision record
-[The bench names the trigger of each plugin loader](docs/decisions/2026-10-19-the-bench-names-the-trigger-of-each-plugin-loader.md)
+and no stack, so the tables print `-` and say so. The decision
+[The bench names the trigger of each plugin loader](openspec/changes/archive/2026-10-19-the-bench-names-the-trigger-of-each-plugin-loader/design.md)
 states the rule.
 
 `--profile` of `welcome` and `project` samples the CPU with async-profiler from the JVM start to the gate of each run. When the gate passes, the
@@ -230,61 +240,62 @@ about half a second of CPU. A full buffer stalls the logging thread and drops no
 The profile leaves out the stacks under `Profiler::dlopen_hook`, where async-profiler parses the symbols of each library
 that the JVM loads, and the digest notes how many samples it left out.
 
-| verb | the question it answers | its output |
-| --- | --- | --- |
-| `welcome` | How long does the IDE take to show the welcome screen, in the modal and the non-modal arm? | A session directory with its `summary.json`, and a text digest. |
-| `open-project <project>` | How long does a running IDE take to open a project and paint its editor? | A session with the open-project arm. |
-| `project <project>` | How long does the IDE take from its start on a project to the highlighted editor, or, with `--arm empty-editor`, to the built Air composer of an empty editor area? With `--arm cargo-sync` and `--target //build:rustrover_dist`, to the first Cargo sync, as the RustRover perf test measures it. `--cold` starts each empty-editor run with empty caches. | A session with the project arm, the empty-editor arm, both, or the cargo-sync arm. |
-| `replay <session>` | What does a finished session give when the controller parses it again? | A new `summary.json` and the digest, without an IDE. |
-| `trace <session>` | What runs between the frame and the welcome paint? | The anchors of one run, and one line per span in the window. |
-| `activities <session>` | Which post-startup activities run while the welcome panel paints? | One table by class and one table by plugin for one run. |
-| `classes <session>` | Which classes did the JVM load before an anchor, and which plugin and module own them? | The class totals of one arm, one table by plugin with its modules and its EDT and BG ms, and one table by module. `--plugin` adds the rank of a plugin. |
-| `classes <session> --span <name>` | Which classes did the EDT load inside a span? | The window of each run, the loads by plugin, by module and by package, and with `--timeline` the loads of each bucket. |
-| `triggers <session>` | Which code pulled each module of a plugin? | One row per trigger frame of one run, with its modules, their classes, their EDT ms and the first load, then the modules of each trigger. |
-| `compare <session> <session>...` | Did the change move the medians by more than the noise of the host? | The medians per arm with the delta to A, and one noise check per session. |
-| `ls` | Which sessions does this host have? | One line per session, newest first, with a name that the other verbs accept. |
-| `gc` | Which generations can go? | One line per removed generation, with its size. |
-
 A session stages a generation under `<runtime root>/bench/generations/<digest>/`. The generation holds the clone of
-the `.dist` directory, the dist config and `OpenedPackages.txt`. The home in the `.dist` directory holds the JBR at
+the `.dist` directory, the dist config, `OpenedPackages.txt` and `bench-preferences.jar`, the in-memory Java preferences
+of `@community//tools/vm/bench-preferences`. The home in the `.dist` directory holds the JBR at
 `jbr/Contents/Home`, as a macOS production distribution does, and every run starts with that JBR. The digest of these
-three inputs is the key, so a generation that exists is reused. Its files are read-only. Its `generation.json`
+four inputs is the key, so a generation that exists is reused. Its files are read-only. Its `generation.json`
 names the commit of the checkout that built it. A run starts from the home that the dist config names: the `.dist`
 directory, or its `Contents` for a macOS app.
+The sandbox template takes the license `out/dev-data/idea/config/idea.key` of the checkout, or of the main checkout when
+the checkout is a linked worktree without a license.
+Besides the config and the system of its sandbox, each run gives the IDE the `home` of the sandbox as `user.home`, the
+Java preferences in its memory and the passwords in its memory, so the IDE sees no account, no preferences and no common
+data of the host, as a lane with a fresh home does. A cargo-sync run keeps the `user.home` of the host, because the
+Rust plugin finds the toolchain in `~/.cargo` below it. The record
+[A bench run sees no account and no data of the host](openspec/changes/archive/2026-11-22-a-bench-run-sees-no-account-and-no-data-of-the-host/design.md)
+states why.
 
-`--generation` takes the start of a digest and runs the session over that generation, with no build and no stage. The
-session names the commit that built the generation, so `ls` and `compare` show the commit of the measured bytes. An
-A/B/A run sets a change against the noise of this host: A1 measures the base, B the change, and A2 the bytes of A1
-again. The second line of the digest of A1 names its digest, and `bench ls` names each session:
-
-```bash
-./community/tools/vm.cmd bench welcome                             # A1, on the base commit
-./community/tools/vm.cmd bench welcome                             # B, after the change
-./community/tools/vm.cmd bench welcome --generation 5f1c0d9e2b7a   # A2, over the generation of A1
-./community/tools/vm.cmd bench compare aaaa1111 bbbb2222 cccc3333  # A1, B and A2 by a part of their names
-```
-
-`compare` sets B against A1, and A2 against A1 is the A/A run that tells the noise.
+A session with `--generation` runs over a generation that exists, with no build and no stage. It names the commit that
+built the generation, so `ls` and `compare` show the commit of the measured bytes.
 
 A session directory holds:
 
 | file | what it holds |
 | --- | --- |
 | `events.ndjson` | the run journal |
-| `session.json` | the inputs, with the generation, its digest, the measurement model `measureModel`, which `compare` notes when two sessions differ in it, and the `suppressedPlugin` of the twin arms |
+| `session.json` | the inputs, with the generation, its digest, the measurement model `measureModel`, which `compare` notes when two sessions differ in it, and the `suppressedPlugin` and the `withProperty` of the twin arms |
 | `build.log`, `template/`, `template-log/` | the host build, the sandbox template with the FUS test scheme, and its headless run |
-| `<arm>-prime/`, `<arm>-run-NN/` | one run, by the label of its arm, such as `project-without-<id>-run-01` for a twin: `sandbox/`, `log/`, `launch.args`, `launch.log`, the files the IDE writes, `class-load.log` of the JVM, `threads.txt`, `plugin-classes.txt`, `fus.jsonl`, `result.json` with the class maps by plugin and by module and the activation of each module, and with `--profile` the profile `cpu-gate.collapsed` and the log `profile-stop.log` of its stop |
+| `<arm>-prime/`, `<arm>-run-NN/` | one run, by the label of its arm, such as `project-without-<id>-run-01` for a twin: `sandbox/`, `log/`, `launch.args`, `launch.log`, the files the IDE writes, `class-load.log` of the JVM, `threads.txt`, `memory.json`, `plugin-classes.txt`, `fus.jsonl`, `result.json` with the class maps by plugin and by module and the activation of each module, and with `--profile` the profile `cpu-gate.collapsed` and the log `profile-stop.log` of its stop |
 | `<arm>-sandbox/` | the sandbox of the run that is running now, at one path per arm |
 | `summary.json` | `distDigest`, `measureModel`, `maxLoad`, `warnings`, the runs and the median, min and max of each metric per arm, and the non-modal minus modal `delta` |
 
 The lock of a session and of `gc` is `<runtime root>/bench/session.lock`.
 
-What a session cannot measure yet:
-
-- `open-project` reports no number yet. The IDE opens the second project through the socket lock without a trace
-  span, and `editor highlighting completed` is only an instant event of the start-up report, which the IDE writes
-  once. So each run fails with a named reason, and the verb exits with 6. That is a gap of the product, not of the
-  verb.
+A run of the find-in-files arm writes the script `find-in-files.ijperf` of the performance plugin into its run
+directory. The script is the line `%findInFiles -headless -project=<project> <query>;<query>`, and
+`-Dtestscript.filename` names it. `-Dperformance.execute.script.right.after.ide.opened=true` runs it once the first
+project opened: JetBrains Light holds the dumb mode, and the plugin would wait for the smart mode. `-headless` runs each
+search to its last usage without the popup, because the popup search of JetBrains Light does not finish in a bench run.
+`-project=<project>` runs the searches in the project of the project directory, after it opened and its
+`FindInProjectDirectoriesProvider` gave its directories. JetBrains Light opens the project as a member project of a
+workspace, because the workspace feature is on by default. It opens the host project of the workspace first, and the
+script starts there, but the frame gives the member project to Find in Files. The gate is the span
+`findInFiles#search: <query>` of each query. The metric `findInFiles.search` is the sum of the searches. `--directory
+<dir>` adds a second pass over that directory of the project, with its subdirectories: the line `%findInFiles -headless
+-project=<project> -directory=<path> <query>;<query>`, the spans `findInFiles#searchInDirectory: <query>` and their sum
+`findInFiles.searchInDirectory`. The two passes take two paths through Find in Files, and the digest shows both. A
+directory pass in the project directories skips the walk of the tree once accio covered all candidates. With
+`--property ijlight.workspace.enabled=false`, the project opens outside a workspace, the IDE logs "No project directory
+found for search", and the directory pass walks the whole tree of its directory. A run with that line in `idea.log` is
+not valid, and its reason names the property. Each search is a metric with its duration, and `<span> results` holds its
+result count, so a twin of `--with-property ijlight.accio.enabled=false` shows whether accio and the platform walk find
+the same. The session builds the pool of `--context-plugins` from the working tree, also with `--generation`, and copies
+its plugin directories into the `plugins` directory of the template. Each run gets the environment of `vm.cmd`, so the
+accio of `PATH` answers the searches of the accio plugin. `--property accio.binary=<path>` and
+`--property accio.home=<dir>` name another accio and its index for every run. For numbers that compare across
+sessions, pass `accio.home` and index it before the session with `ACCIO_HOME=<dir> <accio> index --project <project>`,
+so every session searches with an index that is ready.
 
 ## Verification
 
@@ -344,7 +355,7 @@ The extension watches only the workspace `Cargo.toml` and `Cargo.lock`. A depend
 `Cargo.toml`, for example with a comment line, and run the command again.
 
 A member names a crate of another workspace by path: `bt-core`, `bt-junit` and `refusal` of BT, and `dev-launch`,
-`distpath` and `fscopy` of the dev-dist tools. rules_rs finds such a path only from a direct dependency of a member, so each member
+`distpath` and `fscopy` of the distribution tools. rules_rs finds such a path only from a direct dependency of a member, so each member
 that uses the crate names it. rules_rs also reads the `Cargo.toml` of the crate without its own workspace. So that
 crate spells its `[package]` values inline, with no `.workspace = true`. A fetch of its repository proves it:
 

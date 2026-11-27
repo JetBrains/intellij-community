@@ -37,6 +37,8 @@ pub(crate) const RESULT_FILE: &str = "result.json";
 pub(crate) const TRACE_FILE: &str = "opentelemetry.json";
 /// The JVM class-load log of a run, which `-Xlog:class+load` writes. See [`super::classload`].
 pub(crate) const CLASS_LOAD_LOG: &str = "class-load.log";
+/// The JVM log of the Java stack of each class load of a run, which `--class-causes` turns on. See [`super::causes`].
+pub(crate) const CLASS_CAUSE_LOG: &str = "class-causes.log";
 pub(crate) const TEMPLATE_DIR: &str = "template";
 
 /// The directory below the runtime root that holds the bench state: `generations/` and `runs/`.
@@ -50,6 +52,15 @@ pub(crate) const GENERAL_SETTINGS: &str = r#"<application>
   <component name="GeneralSettings">
     <option name="confirmExit" value="false" />
     <option name="showTipsOnStartup" value="false" />
+  </component>
+</application>
+"#;
+
+/// The password settings of a sandbox template: the IDE keeps each password in its memory and reads no keychain of the
+/// host, as the IDE Starter does on Linux.
+pub(crate) const SECURITY_SETTINGS: &str = r#"<application>
+  <component name="PasswordSafe">
+    <option name="PROVIDER" value="MEMORY_ONLY" />
   </component>
 </application>
 "#;
@@ -144,6 +155,25 @@ pub(crate) struct SessionInfo {
     /// twin, and a session from before the option, has none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) suppressed_plugin: Option<String>,
+    /// The property `<name>=<value>` that the twin arms of `--with-property` set. Each twin is in `arms` too. A session
+    /// without such a twin, and a session from before the option, has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) with_property: Option<String>,
+    /// The queries of the find-in-files arm, in their order. A session without that arm has none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) queries: Vec<String>,
+    /// The directory of the second pass of the find-in-files arm, relative to the project. A session without
+    /// `--directory` has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) directory: Option<String>,
+    /// The properties `<name>=<value>` of every run of the session, see `--property`. A session without the option has
+    /// none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) properties: Vec<String>,
+    /// The label of the `context_plugin_dir` whose plugin directories each sandbox of the session holds. A session
+    /// without `--context-plugins` has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) context_plugins: Option<String>,
     /// What the session changed or dropped, such as the agent of the profile.
     pub(crate) warnings: Vec<String>,
 }
@@ -153,8 +183,10 @@ pub(crate) struct SessionInfo {
 pub(crate) const MEASURE_MODEL_NAME: &str = "integration-test";
 
 /// The version of [`MEASURE_MODEL_NAME`]. A change of what every run passes to the IDE takes the next version. Version 2
-/// adds the thread lines to the class-load log and the thread dump after the gate.
-pub(crate) const MEASURE_MODEL_VERSION: u32 = 2;
+/// adds the thread lines to the class-load log and the thread dump after the gate. Version 3 gives the IDE no account,
+/// no Java preferences and no common data of the host: the home of its sandbox, the in-memory preferences of the
+/// generation and the passwords in its memory.
+pub(crate) const MEASURE_MODEL_VERSION: u32 = 3;
 
 /// What every measured run of a session passes that changes the IDE it measures, as a name and a version. `compare`
 /// notes two sessions of two models, because a delta between them mixes the change under test with the model.
@@ -211,7 +243,7 @@ pub(crate) struct GenerationRef {
     pub(crate) dist_digest: String,
 }
 
-/// The three directories of an IDE sandbox.
+/// The directories of an IDE sandbox: the config, the system, the plugins and the home of the user.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Sandbox {
     pub(crate) root: PathBuf,
@@ -234,6 +266,12 @@ impl Sandbox {
         self.root.join("plugins")
     }
 
+    /// The `user.home` of the IDE, so the common data of the platform, such as the pins of the Air mobile control, is
+    /// below the sandbox and not below the home of the host.
+    pub(crate) fn home(&self) -> PathBuf {
+        self.root.join("home")
+    }
+
     /// The FUS test scheme that lets the validator keep the welcome event ids.
     pub(crate) fn test_scheme(&self) -> PathBuf {
         self.config().join("event-log-metadata").join("fus").join("test-events-scheme.json")
@@ -247,13 +285,14 @@ pub(crate) fn license_file_name(platform_prefix: Option<&str>) -> String {
     format!("{}.key", platform_prefix.unwrap_or("idea").to_lowercase())
 }
 
-/// Writes the sandbox template: the general settings and the license, see [`license_file_name`]. The FUS test scheme
-/// comes from a headless run.
+/// Writes the sandbox template: the general settings, the password settings, the license, see [`license_file_name`],
+/// and an empty home. The FUS test scheme comes from a headless run.
 pub(crate) fn write_template(template: &Sandbox, license: &Path, platform_prefix: Option<&str>) -> anyhow::Result<()> {
     files::write_text(&template.config().join("options").join("ide.general.xml"), GENERAL_SETTINGS)?;
+    files::write_text(&template.config().join("options").join("security.xml"), SECURITY_SETTINGS)?;
     let target = template.config().join(license_file_name(platform_prefix));
     std::fs::copy(license, &target).with_context(|| format!("cannot copy the license {}", license.display()))?;
-    for dir in [template.system(), template.plugins()] {
+    for dir in [template.system(), template.plugins(), template.home()] {
         std::fs::create_dir_all(&dir).with_context(|| format!("cannot create {}", dir.display()))?;
     }
     Ok(())
@@ -266,14 +305,20 @@ pub(crate) enum ProjectSource {
     Markdown,
     /// A copy of a directory.
     Dir(PathBuf),
+    /// A directory that every run opens where it is, with no copy: a tree too large to copy, such as a checkout. The
+    /// IDE writes its project files into the `.idea` of the tree.
+    InPlace(PathBuf),
 }
 
-/// The project of a `project` session: `<sandbox>/projects/<name>` in each sandbox, and its first file.
+/// The project of a `project` session: `<sandbox>/projects/<name>` in each sandbox, or the directory of an in-place
+/// project, and its first file.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Project {
     pub(crate) name: String,
     /// The file that the prime run opens, relative to the project directory.
     pub(crate) file: PathBuf,
+    /// The directory of a [`ProjectSource::InPlace`] project. A project inside each sandbox has none.
+    pub(crate) place: Option<PathBuf>,
 }
 
 /// The paths of a [`Project`] inside one sandbox.
@@ -284,9 +329,12 @@ pub(crate) struct ProjectPaths {
 }
 
 impl Project {
-    /// The paths of the project inside `sandbox`.
+    /// The paths of the project inside `sandbox`, or the paths of an in-place project, which every sandbox shares.
     pub(crate) fn paths(&self, sandbox: &Sandbox) -> ProjectPaths {
-        let dir = sandbox.root.join(PROJECTS_DIR).join(&self.name);
+        let dir = match &self.place {
+            Some(place) => place.clone(),
+            None => sandbox.root.join(PROJECTS_DIR).join(&self.name),
+        };
         ProjectPaths {
             file: dir.join(&self.file),
             dir,
@@ -295,13 +343,15 @@ impl Project {
 }
 
 /// Writes the project into the template, so each sandbox copy carries it. The prime run then writes the editor
-/// state into it, and each measured run starts from a copy of that state.
+/// state into it, and each measured run starts from a copy of that state. An in-place project is not written: every run
+/// opens the directory itself.
 pub(crate) fn write_project(template: &Sandbox, source: &ProjectSource) -> anyhow::Result<Project> {
     match source {
         ProjectSource::Markdown => {
             let project = Project {
                 name: MARKDOWN_PROJECT.to_owned(),
                 file: PathBuf::from("README.md"),
+                place: None,
             };
             let dir = project.paths(template).dir;
             for (name, text) in markdown_files() {
@@ -310,15 +360,28 @@ pub(crate) fn write_project(template: &Sandbox, source: &ProjectSource) -> anyho
             Ok(project)
         }
         ProjectSource::Dir(source) => {
-            let file = first_file(source)?.with_context(|| format!("the project {} has no file to open", source.display()))?;
-            let name = source
-                .file_name()
-                .map_or_else(|| "project".to_owned(), |name| name.to_string_lossy().into_owned());
-            let project = Project { name, file };
+            let project = Project {
+                place: None,
+                ..project_of(source)?
+            };
             files::copy_dir(source, &project.paths(template).dir)?;
             Ok(project)
         }
+        ProjectSource::InPlace(source) => project_of(source),
     }
+}
+
+/// The project of the directory `source`: its name, its first file, and the directory as its place.
+fn project_of(source: &Path) -> anyhow::Result<Project> {
+    let file = first_file(source)?.with_context(|| format!("the project {} has no file to open", source.display()))?;
+    let name = source
+        .file_name()
+        .map_or_else(|| "project".to_owned(), |name| name.to_string_lossy().into_owned());
+    Ok(Project {
+        name,
+        file,
+        place: Some(source.to_path_buf()),
+    })
 }
 
 /// The file of `dir` that the prime run opens: the first `*.md` file in name order, else the first regular file. A
