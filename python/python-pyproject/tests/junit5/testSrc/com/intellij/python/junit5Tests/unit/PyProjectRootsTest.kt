@@ -12,6 +12,7 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.python.junit5Tests.framework.pyProjectFixture
 import com.intellij.python.pyproject.model.evolution.EvoPyProjectModel
 import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.util.PlatformUtils
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.moduleFixture
 import com.intellij.testFramework.junit5.fixture.projectFixture
@@ -160,8 +161,9 @@ internal class PyProjectRootsTest {
   }
 
   @Test
-  fun `a module of another type without an interpreter is no Python project`() {
-    assertThat(otherModuleFixture.get().asPyProjectWithoutJpsSync()).isNull()
+  fun `a module of another type without an interpreter is a Python project only in PyCharm`() {
+    // In PyCharm every module with a content root is a Python project.
+    assertThat(otherModuleFixture.get().asPyProjectWithoutJpsSync() != null).isEqualTo(PlatformUtils.isPyCharm())
   }
 
   @Test
@@ -169,7 +171,7 @@ internal class PyProjectRootsTest {
     val project = projectFixture.get()
 
     assertThat(project.findPyProjectByName(pyProject.name)).isEqualTo(pyProject)
-    assertThat(project.findPyProjectByName(otherModuleFixture.get().name)).isNull()
+    assertThat(project.findPyProjectByName(otherModuleFixture.get().name) != null).isEqualTo(PlatformUtils.isPyCharm())
     assertThat(project.findPyProjectByName("no such project")).isNull()
   }
 
