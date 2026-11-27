@@ -22,6 +22,7 @@ import com.intellij.terminal.tests.reworked.util.indexOfEvent
 import com.intellij.terminal.tests.reworked.util.promptFinishedOsc
 import com.intellij.terminal.tests.reworked.util.promptStartedOsc
 import com.intellij.terminal.tests.reworked.util.shellIntegrationInitializedOsc
+import com.intellij.testFramework.LoggedErrorProcessor
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import kotlinx.coroutines.Dispatchers
@@ -118,12 +119,22 @@ internal class GhosttyTerminalSessionSnapshotTest {
   }
 
   @Test
-  fun `a snapshot that fails to decode keeps the previous emulator`() = runSnapshotTest { _, connector, collector ->
-    connector.send(TerminalProcessOutput.Text("before"))
-    connector.send(TerminalProcessOutput.Snapshot(byteArrayOf(1, 2, 3), TerminalShellIntegrationState()))
-    connector.send(TerminalProcessOutput.Text("\r\nafter"))
+  fun `a snapshot that fails to decode logs an error and keeps the previous emulator`() = runSnapshotTest { _, connector, collector ->
+    val errors = CopyOnWriteArrayList<String>()
+    val errorProcessor = object : LoggedErrorProcessor() {
+      override fun processError(category: String, message: String, details: Array<String>, t: Throwable?): Set<Action> {
+        errors += message
+        return Action.NONE
+      }
+    }
+    LoggedErrorProcessor.executeWith(errorProcessor).use {
+      connector.send(TerminalProcessOutput.Text("before"))
+      connector.send(TerminalProcessOutput.Snapshot(byteArrayOf(1, 2, 3), TerminalShellIntegrationState()))
+      connector.send(TerminalProcessOutput.Text("\r\nafter"))
 
-    collector.awaitEvent<TerminalContentUpdatedEvent> { it.text.contains("after") }
+      collector.awaitEvent<TerminalContentUpdatedEvent> { it.text.contains("after") }
+    }
+    assertThat(errors).containsExactly("Failed to restore the terminal emulator from a snapshot of 3 bytes. The terminal keeps its state")
     assertThat(collector.documentText()).isEqualTo("before\nafter")
   }
 

@@ -321,7 +321,7 @@ class GhosttyTerminalSession internal constructor(
   /**
    * Replaces [holder] with a holder over the emulator that [snapshot] restores, with the configuration of the previous holder.
    * Then brings the shell integration to the state of [snapshot]. The first projection of the new holder replaces the whole output.
-   * If the decode fails, the previous holder stays.
+   * If the restore fails, the previous holder stays, and the output after the snapshot goes into it.
    */
   private fun onSnapshot(snapshot: TerminalProcessOutput.Snapshot) {
     val cellSize = emulatorLock.withLock { holder.configuration.geometry.cellSize }
@@ -331,7 +331,7 @@ class GhosttyTerminalSession internal constructor(
     }
     catch (t: Throwable) {
       rethrowControlFlowException(t)
-      LOG.warn("Failed to restore the terminal emulator from a snapshot of ${snapshot.bytes.size} bytes", t)
+      LOG.error("Failed to restore the terminal emulator from a snapshot of ${snapshot.bytes.size} bytes. The terminal keeps its state", t)
       return
     }
     var responses: List<ByteArray> = emptyList()
@@ -343,7 +343,15 @@ class GhosttyTerminalSession internal constructor(
           return
         }
         val previous = holder
-        holder = GhosttyTerminalEmulatorHolder(restored, previous.configuration, shellIntegrationController, settings)
+        holder = try {
+          GhosttyTerminalEmulatorHolder(restored, previous.configuration, shellIntegrationController, settings)
+        }
+        catch (t: Throwable) {
+          rethrowControlFlowException(t)
+          restored.close()
+          LOG.error("Failed to set up the terminal emulator from a snapshot. The terminal keeps its state", t)
+          return
+        }
         // The batches of the previous holder are earlier deltas. The first projection of the new holder follows them.
         batches = previous.takeBatches()
         // The new holder can have the size report of its resize.

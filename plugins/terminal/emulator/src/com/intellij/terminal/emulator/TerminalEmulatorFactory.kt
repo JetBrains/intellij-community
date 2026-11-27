@@ -37,6 +37,7 @@ fun createTerminalEmulator(
  *
  * @param cellSize the cell pixel size for the size queries. Each [TerminalEmulator.resize] replaces it.
  * @throws IllegalArgumentException if the engine rejects [snapshot], for example a snapshot of another engine build.
+ * @throws IllegalStateException if the engine fails the decode for another reason, for example out of memory.
  */
 @ApiStatus.Internal
 fun restoreTerminalEmulator(snapshot: ByteArray, cellSize: CellPixelSize): TerminalEmulator =
