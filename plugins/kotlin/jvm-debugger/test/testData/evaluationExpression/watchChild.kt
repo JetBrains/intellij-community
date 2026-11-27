@@ -45,7 +45,7 @@ fun main() {
 // EVAL_RESULT: 1
 
 // VARIABLE_PATH: {strings}.0
-// EVAL_EXPRESSION: ((strings) as Array<java.lang.String>)[0]
+// EVAL_EXPRESSION: ((strings) as Array<kotlin.String>)[0]
 // EVAL_RESULT: str
 
 // VARIABLE_PATH: {nested}.0.0

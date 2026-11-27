@@ -15,12 +15,12 @@ fun main() {
 // IDEA-379138: a variable captured in a lambda body must be evaluated by its source name, not `$a`.
 // VARIABLE_PATH: a
 // EVAL_EXPRESSION: a
+// EVAL_RESULT: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 
 // VARIABLE_PATH: a.0
 // EVAL_EXPRESSION: (a as IntArray)[0]
-
-// VARIABLE_PATH: b
-// EVAL_EXPRESSION: b
+// EVAL_RESULT: 0
 
 // VARIABLE_PATH: b.0
-// EVAL_EXPRESSION: (b as Array<java.lang.Integer>)[0]
+// EVAL_EXPRESSION: (b as Array<kotlin.Int>)[0]
+// EVAL_RESULT: 1

@@ -1,0 +1,10 @@
+LineBreakpoint created at capturedArrayElementInInlineLambda.kt:11
+Run Java
+Connected to the target VM
+capturedArrayElementInInlineLambda.kt:11
+Compile bytecode for a
+Compile bytecode for (a as IntArray)[0]
+Compile bytecode for (b as Array<kotlin.Int>)[0]
+Disconnected from the target VM
+
+Process finished with exit code 0

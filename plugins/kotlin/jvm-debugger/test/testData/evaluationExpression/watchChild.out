@@ -12,7 +12,7 @@ Compile bytecode for holder?.box
 Compile bytecode for ints
 Compile bytecode for ((ints) as IntArray)[0]
 Compile bytecode for strings
-Compile bytecode for ((strings) as Array<java.lang.String>)[0]
+Compile bytecode for ((strings) as Array<kotlin.String>)[0]
 Compile bytecode for nested
 Compile bytecode for ((nested) as Array<IntArray>)[0][0]
 Compile bytecode for (x as IntArray)[0]

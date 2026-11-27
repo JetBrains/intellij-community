@@ -38,9 +38,19 @@ public class K2IdeK2CodeKotlinEvaluationExpressionTestGenerated extends Abstract
         runTest("../testData/evaluationExpression/anonymousObjectWithoutSupertype.kt");
     }
 
+    @TestMetadata("arrayElementCast.kt")
+    public void testArrayElementCast() throws Exception {
+        runTest("../testData/evaluationExpression/arrayElementCast.kt");
+    }
+
     @TestMetadata("atomicfuPrefill.kt")
     public void testAtomicfuPrefill() throws Exception {
         runTest("../testData/evaluationExpression/atomicfuPrefill.kt");
+    }
+
+    @TestMetadata("capturedArrayElementInInlineLambda.kt")
+    public void testCapturedArrayElementInInlineLambda() throws Exception {
+        runTest("../testData/evaluationExpression/capturedArrayElementInInlineLambda.kt");
     }
 
     @TestMetadata("capturedArrayElementInLambda.kt")

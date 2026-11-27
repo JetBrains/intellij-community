@@ -32,6 +32,7 @@ import org.jetbrains.kotlin.analysis.api.types.isMarkedNullable
 import org.jetbrains.kotlin.builtins.jvm.JavaToKotlinClassMap
 import org.jetbrains.kotlin.idea.KotlinFileType
 import org.jetbrains.kotlin.lexer.KtTokens
+import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.psi.KtBinaryExpression
 import org.jetbrains.kotlin.psi.KtBlockExpression
 import org.jetbrains.kotlin.psi.KtCodeFragment
@@ -228,19 +229,27 @@ internal class KotlinEvaluationExpressionConverter : DebuggerEvaluationExpressio
     }
 
     /**
-     * Renders a Java array type as Kotlin: `int[]` as `IntArray`, `Foo[]` as `Array<a.Foo>`, `int[][]` as `Array<IntArray>`.
+     * Renders a Java array type as Kotlin: `int[]` as `IntArray`, `Integer[]` as `Array<kotlin.Int>`, `Foo[]` as `Array<a.Foo>`,
+     * `int[][]` as `Array<IntArray>`.
      * The element class gets its qualified name: the imports of a runtime cast name the array type, not its element class.
+     * A Java class with a Kotlin builtin counterpart gets the builtin, for example `kotlin.collections.List<*>` for `java.util.List`.
      */
     private fun renderArrayType(type: PsiArrayType, context: PsiTypeElement): String? =
         when (val component = type.componentType) {
             is PsiPrimitiveType -> component.name.replaceFirstChar { it.uppercaseChar() } + "Array"
             is PsiArrayType -> renderArrayType(component, context)?.let { "Array<$it>" }
             is PsiClassType -> {
-                val psiClass = component.resolve() ?: findImportedClass(component.className, context)
-                psiClass?.qualifiedName?.let { renderClass(psiClass, it) }?.let { "Array<$it>" }
+                val psiClass = component.resolve() ?: findImportedClass(component.className, context) ?: return null
+                val element = renderKotlinBuiltinClass(psiClass) ?: psiClass.qualifiedName?.let { renderClass(psiClass, it) }
+                element?.let { "Array<$it>" }
             }
             else -> null
         }
+
+    private fun renderKotlinBuiltinClass(psiClass: PsiClass): String? {
+        val classId = psiClass.qualifiedName?.let { JavaToKotlinClassMap.mapJavaToKotlin(FqName(it)) } ?: return null
+        return classId.asSingleFqName().asString() + starProjections(psiClass)
+    }
 
     /** Adds the star projections of the generic [psiClass] (or of its generic outer classes) to its name [text]. */
     private fun renderClass(psiClass: PsiClass, text: String): String? {
