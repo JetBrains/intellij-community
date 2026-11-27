@@ -13,7 +13,6 @@ import com.intellij.spellchecker.inspections.Splitter;
 import com.intellij.spellchecker.tokenizer.SpellcheckingStrategy;
 import com.intellij.spellchecker.tokenizer.TokenConsumer;
 import com.intellij.spellchecker.tokenizer.Tokenizer;
-import com.intellij.util.containers.ContainerUtil;
 import com.jetbrains.python.PyStringFormatParser;
 import com.jetbrains.python.PyTokenTypes;
 import com.jetbrains.python.documentation.docstrings.DocStringUtil;
@@ -57,7 +56,7 @@ public final class PythonSpellcheckerStrategy extends SpellcheckingStrategy impl
             escapeAwareRanges = Collections.singletonList(literalPartRange);
           }
           else {
-            escapeAwareRanges = ContainerUtil.map(decoder.decodeRange(literalPartRange), x -> x.getFirst());
+            escapeAwareRanges = decoder.getTextRanges(literalPartRange);
           }
           for (TextRange escapeAwareRange : escapeAwareRanges) {
             for (TextRange range : excludeMarkup(escapeAwareRange, markupRanges, stringElementShift)) {

@@ -76,6 +76,20 @@ public class PyStringLiteralDecoder {
     return decodeFragment(range.substring(myNode.getText()), range.getStartOffset());
   }
 
+  /**
+   * Returns the ranges of the fragments in {@code range} that are not an escape sequence, such as {@code \n} or {@code \N{NAME}}.
+   */
+  public @NotNull List<TextRange> getTextRanges(@NotNull TextRange range) {
+    final String text = myNode.getText();
+    final List<TextRange> result = new ArrayList<>();
+    for (Pair<TextRange, String> fragment : decodeRange(range)) {
+      if (!PATTERN_ESCAPE.matcher(fragment.getFirst().substring(text)).matches()) {
+        result.add(fragment.getFirst());
+      }
+    }
+    return result;
+  }
+
   private @NotNull List<Pair<TextRange, String>> decodeFragment(@NotNull String encoded, int offset) {
     final boolean raw = myNode.isRaw();
     final boolean python2 = LanguageLevel.forElement(myNode).isPython2();

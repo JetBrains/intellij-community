@@ -46,7 +46,7 @@ internal class PythonTextExtractor : TextExtractor() {
         val decoder = PyStringLiteralDecoder(element)
         val containsEscapes = element.textContains('\\')
         ranges.forEach { range ->
-          val escapeAwareRanges = if (element.isRaw || !containsEscapes) listOf(range) else decoder.decodeRange(range).map { it.first }
+          val escapeAwareRanges = if (element.isRaw || !containsEscapes) listOf(range) else decoder.getTextRanges(range)
           escapeAwareRanges.forEach { escapeAwareRange ->
             val domain = getDomain(element)
             TextContentBuilder.FromPsi

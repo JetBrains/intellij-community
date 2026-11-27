@@ -53,6 +53,11 @@ public class PySpellCheckerTest {
     py.get().runWithLanguageLevel(LanguageLevel.PYTHON27, this::doTest);
   }
 
+  @TestFor(issues = "PY-94130")
+  public void testIgnoreNamedUnicodeEscape() {
+    doTest();
+  }
+
   // PY-20824
   @Test
   public void testFStringPrefix() {
