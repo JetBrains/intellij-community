@@ -5,7 +5,7 @@ distribution and the launcher in `intellij_dev.bzl`.
 """
 
 load("@intellij_add_opens//:intellij_add_opens.bzl", "INTELLIJ_ADD_OPENS")
-load("@rules_java//java:defs.bzl", "java_test")
+load("@rules_java//java:defs.bzl", "java_library", "java_test")
 load(
     ":dev_launch_dependencies.bzl",
     "preloaded_downloads_data",
@@ -32,7 +32,10 @@ def intellij_dev_test(
         preloaded_downloads_exhaustive_on,
         sandbox = False,
         tags = [],
+        target_compatible_with = [],
         add_opens = [],
+        env_inherit = [],
+        test_library = None,
         main_class = "org.jetbrains.intellij.build.devServer.JUnitDevMainKt",
         main_class_module = _LEGACY_LAUNCHER_MODULE):
     """Tests inside a dev build of a product, with production class loaders: the Bazel form of a `unitTesting.runners`
@@ -58,7 +61,12 @@ def intellij_dev_test(
             undeclared URL is an error and not a download.
         sandbox: as the `jps_test` parameter of the same name.
         tags: extra tags.
+        target_compatible_with: the constraints of the platforms that the test runs on.
         add_opens: packages to open beyond `INTELLIJ_ADD_OPENS`, as `module/package`.
+        env_inherit: the environment variables that the test takes from the environment of the caller.
+        test_library: the library that compiles the tests of `test_module`, or None. The test gets it as a `neverlink`
+            runtime dependency, which adds no jar to the class path. The Bazel plugin finds a test through such an edge,
+            so a run gutter in a file of the library runs this test.
         main_class: the runner's `mainClass`.
         main_class_module: the label of the runner's `mainClassModule`.
     """
@@ -96,11 +104,21 @@ def intellij_dev_test(
             all_tags.append("no-sandbox")
         all_tags.append("exclusive-if-local")
 
+    runtime_deps = [main_class_module]
+    if test_library:
+        java_library(
+            name = name + "_test_library",
+            testonly = True,
+            neverlink = True,
+            exports = [test_library],
+        )
+        runtime_deps.append(":" + name + "_test_library")
+
     java_test(
         name = name,
         visibility = visibility,
         main_class = main_class,
-        runtime_deps = [main_class_module],
+        runtime_deps = runtime_deps,
         data = data + [bazel_targets_json] + preloaded_data,
         jvm_flags = all_jvm_flags,
         add_opens = INTELLIJ_ADD_OPENS + add_opens,
@@ -108,7 +126,9 @@ def intellij_dev_test(
             "JB_TEST_SANDBOX": str(sandbox),
             "JB_TEST_JAR": test_module + ".jar",
         } | env,
+        env_inherit = env_inherit,
         size = "enormous",
         tags = all_tags,
+        target_compatible_with = target_compatible_with,
         use_testrunner = False,
     )

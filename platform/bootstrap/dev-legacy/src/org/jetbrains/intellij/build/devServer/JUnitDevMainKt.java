@@ -40,6 +40,7 @@ public final class JUnitDevMainKt {
     System.setProperty("idea.vendor.name", "JetBrains");
     System.setProperty("idea.use.dev.build.server", "true");
     System.setProperty("idea.build.pack.test.source.enabled", "true");
+    setBazelTestDirs();
     // idea.platform.prefix should be set
     if (System.getProperty("idea.platform.prefix") == null) {
       System.err.println("'idea.platform.prefix' is not set");
@@ -109,6 +110,25 @@ public final class JUnitDevMainKt {
 
     classLoader.reset(newClassPath);
     return true;
+  }
+
+  /**
+   * Under `bazel test`, puts the config and system dirs into `TEST_TMPDIR`, as `BazelTestRun` does for a flat classpath.
+   * The product reads them before the test runner starts. A value that the caller set stays.
+   */
+  private static void setBazelTestDirs() {
+    String testTmpDir = System.getenv("TEST_TMPDIR");
+    if (testTmpDir == null || testTmpDir.isBlank()) {
+      return;
+    }
+
+    Path tempDir = Path.of(testTmpDir).toAbsolutePath();
+    if (System.getProperty("idea.config.path") == null) {
+      System.setProperty("idea.config.path", tempDir.resolve("config").toString());
+    }
+    if (System.getProperty("idea.system.path") == null) {
+      System.setProperty("idea.system.path", tempDir.resolve("system").toString());
+    }
   }
 
   /**
