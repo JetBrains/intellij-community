@@ -3464,8 +3464,8 @@ a:com.intellij.openapi.fileEditor.ex.FileEditorManagerEx
 - sf:Companion:com.intellij.openapi.fileEditor.ex.FileEditorManagerEx$Companion
 - <init>():V
 - a:changeSplitterOrientation():V
-- a:closeFile(com.intellij.openapi.vfs.VirtualFile,com.intellij.openapi.fileEditor.impl.EditorWindow):V
-- a:closeFileWithChecks(com.intellij.openapi.vfs.VirtualFile,com.intellij.openapi.fileEditor.impl.EditorWindow):Z
+- closeFile(com.intellij.openapi.vfs.VirtualFile,com.intellij.openapi.fileEditor.impl.EditorWindow):V
+- closeFileWithChecks(com.intellij.openapi.vfs.VirtualFile,com.intellij.openapi.fileEditor.impl.EditorWindow):Z
 - closeOpenedEditors():V
 - a:createSplitter(I,com.intellij.openapi.fileEditor.impl.EditorWindow):V
 - getActiveSplittersComposites():java.util.List

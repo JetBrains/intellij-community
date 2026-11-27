@@ -5,12 +5,15 @@ import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.openapi.extensions.LoadingOrder
+import com.intellij.openapi.fileEditor.ex.FileEditorWithProvider
 import com.intellij.openapi.fileEditor.impl.EditorComposite
 import com.intellij.openapi.fileEditor.impl.EditorCompositeProvider
 import com.intellij.openapi.fileEditor.impl.EditorWindow
 import com.intellij.openapi.fileEditor.impl.FileEditorOpenOptionsHint
+import com.intellij.openapi.fileEditor.impl.text.TextEditorProvider
 import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
 import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
+import com.intellij.openapi.fileEditor.workspace.compositeScopeFor
 import com.intellij.openapi.fileTypes.PlainTextFileType
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
@@ -21,14 +24,17 @@ import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.ui.docking.DockManager
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertFailsWith
+import kotlin.time.Duration.Companion.seconds
 
 @TestApplication
 @Suppress("DEPRECATION")
@@ -70,6 +76,96 @@ class FileEditorManagerCompositeScopeTest : FileEditorManagerTestBase() {
     finally {
       withContext(NonCancellable + Dispatchers.EDT) {
         created?.let { Disposer.dispose(it) }
+      }
+    }
+  }
+
+  @Test
+  fun testProviderWithNoWindowCreatesTheComposite(): Unit = timeoutRunBlocking {
+    val provided = LightVirtualFile("provided.txt", PlainTextFileType.INSTANCE, "provided")
+    val created = mutableListOf<EditorComposite>()
+    ExtensionPointName.create<EditorCompositeProvider>("com.intellij.editorCompositeProvider").point.registerExtension(
+      object : EditorCompositeProvider {
+        override fun createComposite(
+          project: Project,
+          file: VirtualFile,
+          fileEntry: FileEntry?,
+          hint: FileEditorOpenOptionsHint?,
+        ): EditorComposite? {
+          if (file !== provided) {
+            return null
+          }
+          val textEditorProvider = TextEditorProvider.getInstance()
+          val editor = FileEditorWithProvider(textEditorProvider.createEditor(project, file), textEditorProvider)
+          val composite = manager.createCompositeInstance(
+            file = file,
+            model = manager.createPrecomputedCompositeModelByProvidedList(listOf(editor)),
+            coroutineScope = compositeScopeFor(project, "EditorComposite(file=${file.name})"),
+          )
+          composite?.initDeferred?.complete(Unit)
+          composite?.let { created.add(it) }
+          return composite
+        }
+      }, LoadingOrder.FIRST, disposable,
+    )
+    try {
+      manager.open(EditorOpenRequest(provided, EditorTabActivation.SELECT))
+      withContext(Dispatchers.EDT) {
+        assertThat(created).hasSize(1)
+        assertThat(manager.getComposite(provided)).isSameAs(created.single())
+      }
+    }
+    finally {
+      withContext(NonCancellable + Dispatchers.EDT) {
+        manager.closeFile(provided)
+      }
+    }
+  }
+
+  @Test
+  fun testBlockingOpenOfPrecomputedCompositePublishesFileOpened(): Unit = timeoutRunBlocking {
+    val provided = LightVirtualFile("precomputed.txt", PlainTextFileType.INSTANCE, "precomputed")
+    ExtensionPointName.create<EditorCompositeProvider>("com.intellij.editorCompositeProvider").point.registerExtension(
+      object : EditorCompositeProvider {
+        override fun createComposite(
+          project: Project,
+          file: VirtualFile,
+          fileEntry: FileEntry?,
+          hint: FileEditorOpenOptionsHint?,
+        ): EditorComposite? {
+          if (file !== provided) {
+            return null
+          }
+          // the sync composite of the split mode frontend: the editors exist, the init is not started
+          val textEditorProvider = TextEditorProvider.getInstance()
+          val editor = FileEditorWithProvider(textEditorProvider.createEditor(project, file), textEditorProvider)
+          return manager.createCompositeInstance(
+            file = file,
+            model = manager.createPrecomputedCompositeModelByProvidedList(listOf(editor)),
+            coroutineScope = compositeScopeFor(project, "EditorComposite(file=${file.name})"),
+          )
+        }
+      }, LoadingOrder.FIRST, disposable,
+    )
+    val fileOpened = CompletableDeferred<Unit>()
+    project.messageBus.connect(disposable).subscribe(FileEditorManagerListener.FILE_EDITOR_MANAGER, object : FileEditorManagerListener {
+      override fun fileOpened(source: FileEditorManager, file: VirtualFile) {
+        if (file === provided) {
+          fileOpened.complete(Unit)
+        }
+      }
+    })
+    try {
+      val composite = withContext(Dispatchers.EDT) {
+        manager.openBlocking(EditorOpenRequest(provided, EditorTabActivation.SELECT))
+      }
+      assertThat(composite).isInstanceOf(EditorComposite::class.java)
+      assertThat(withTimeoutOrNull(5.seconds) { fileOpened.await() }).describedAs("fileOpened of the precomputed composite").isNotNull()
+      assertThat((composite as EditorComposite).initDeferred.isCompleted).isTrue()
+    }
+    finally {
+      withContext(NonCancellable + Dispatchers.EDT) {
+        manager.closeFile(provided)
       }
     }
   }

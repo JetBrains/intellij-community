@@ -580,14 +580,9 @@ internal class EditorTabbedContainerDragOutDelegate(private val window: EditorWi
         session = null
         return
       }
-      val file = file!!
-      file.putUserData(FileEditorManagerImpl.CLOSING_TO_REOPEN, true)
-      window.closeTabs(listOf(source.composite), EditorClosePurpose.PROGRAM)
+      window.closeTabs(listOf(source.composite), EditorClosePurpose.REOPEN)
     }
     session!!.process(event)
-    if (!copy) {
-      file!!.putUserData(FileEditorManagerImpl.CLOSING_TO_REOPEN, null)
-    }
     file = null
     session = null
   }

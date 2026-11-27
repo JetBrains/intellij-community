@@ -24,6 +24,7 @@ import com.intellij.openapi.fileEditor.impl.launchEditorOpenFuture
 import com.intellij.openapi.fileEditor.impl.selectPreferredTextEditor
 import com.intellij.openapi.fileEditor.impl.text.AsyncEditorLoader
 import com.intellij.openapi.fileEditor.impl.text.AsyncEditorLoader.Companion.performWhenLoaded
+import com.intellij.openapi.fileEditor.workspace.EditorClosePurpose
 import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
 import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
 import com.intellij.openapi.fileEditor.workspace.ProjectFileEditorManager
@@ -88,7 +89,10 @@ abstract class FileEditorManagerEx : FileEditorManager(), ProjectFileEditorManag
    * Close editors for the file opened in a particular window.
    * @param file file to be closed. Cannot be null.
    */
-  abstract fun closeFile(file: VirtualFile, window: EditorWindow)
+  @RequiresEdt
+  open fun closeFile(file: VirtualFile, window: EditorWindow) {
+    window.closeTabs(listOf(window.getComposite(project, file) ?: return), EditorClosePurpose.PROGRAM)
+  }
 
   /**
    * Close editors for the file opened in a particular window.
@@ -97,7 +101,10 @@ abstract class FileEditorManagerEx : FileEditorManager(), ProjectFileEditorManag
    * @param file file to be closed. Cannot be null.
    * @return true if the window was closed; false otherwise
    */
-  abstract fun closeFileWithChecks(file: VirtualFile, window: EditorWindow): Boolean
+  @RequiresEdt
+  open fun closeFileWithChecks(file: VirtualFile, window: EditorWindow): Boolean {
+    return window.closeTabs(listOf(window.getComposite(project, file) ?: return false), EditorClosePurpose.USER)
+  }
 
   abstract fun unsplitAllWindow()
 

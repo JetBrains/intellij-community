@@ -1268,7 +1268,7 @@ class EditorWindow internal constructor(
   }
 
   private fun defaultCloseFile(file: VirtualFile, transferFocus: Boolean) {
-    closeFile(file = file, disposeIfNeeded = true, transferFocus = transferFocus)
+    closeTabs(listOfNotNull(getComposite(file)), EditorClosePurpose.PROGRAM, transferFocus = transferFocus)
   }
 
   private fun fileCanBeClosed(file: VirtualFile, fileToIgnore: VirtualFile?): Boolean {

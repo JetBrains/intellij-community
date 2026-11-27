@@ -698,7 +698,7 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
     ExtensionPointName.create<EditorCompositeProvider>("com.intellij.editorCompositeProvider").point.registerExtension(
       object : EditorCompositeProvider {
         override fun createComposite(
-          project: Project, file: VirtualFile, window: EditorWindow, fileEntry: FileEntry?, hint: FileEditorOpenOptionsHint?,
+          project: Project, file: VirtualFile, fileEntry: FileEntry?, hint: FileEditorOpenOptionsHint?,
         ): EditorComposite? {
           if (file != target) return null
           val model = flow {

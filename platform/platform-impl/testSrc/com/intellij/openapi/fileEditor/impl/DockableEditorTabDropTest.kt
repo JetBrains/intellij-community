@@ -5,9 +5,13 @@ import com.intellij.ide.impl.OpenProjectTask
 import com.intellij.openapi.actionSystem.Presentation
 import com.intellij.openapi.application.UiWithModelAccess
 import com.intellij.openapi.fileEditor.EditorTabKey
+import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.FileEditorManagerKeys
+import com.intellij.openapi.fileEditor.FileEditorManagerListener
 import com.intellij.openapi.fileEditor.editorTabKey
 import com.intellij.openapi.fileEditor.workspace.EditorClosePurpose
+import com.intellij.openapi.util.Disposer
+import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.common.waitUntil
@@ -15,6 +19,8 @@ import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.fileEditorManagerFixture
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.ui.awt.RelativePoint
+import com.intellij.ui.docking.DockContainer
+import com.intellij.ui.docking.DragSession
 import com.intellij.ui.tabs.JBTabs
 import com.intellij.ui.tabs.JBTabsPosition
 import com.intellij.ui.tabs.TabInfo
@@ -29,6 +35,7 @@ import java.awt.Rectangle
 import java.awt.event.InputEvent
 import java.awt.event.MouseEvent
 import javax.swing.JLabel
+import javax.swing.JSplitPane
 
 /**
  * Tests a tab drop into the editor window that the drag started from.
@@ -244,6 +251,58 @@ internal class DockableEditorTabDropTest {
     assertThat(window.isFilePinned(fileB)).isFalse()
   }
 
+  @Test
+  fun `drag out clears the reopen flag before the drop`(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+    val manager = managerFixture.get()
+    val fileA = LightVirtualFile("A.txt")
+    val fileB = LightVirtualFile("B.txt")
+    manager.openFile(fileA, true)
+    manager.openFile(fileB, true)
+    val window = requireNotNull(manager.currentWindow)
+    val tabs = window.tabbedPane.editorTabs
+    val flags = mutableListOf<String>()
+    val disposable = Disposer.newDisposable()
+    try {
+      projectFixture.get().messageBus.connect(disposable).subscribe(FileEditorManagerListener.FILE_EDITOR_MANAGER, object : FileEditorManagerListener {
+        override fun fileOpened(source: FileEditorManager, file: VirtualFile) {
+          if (file === fileB) {
+            flags.add("opened: ${file.getUserData(FileEditorManagerKeys.CLOSING_TO_REOPEN)}")
+          }
+        }
+
+        override fun fileClosed(source: FileEditorManager, file: VirtualFile) {
+          if (file === fileB) {
+            flags.add("closed: ${file.getUserData(FileEditorManagerKeys.CLOSING_TO_REOPEN)}")
+          }
+        }
+      })
+      val source = tabs.tabs.first { it.composite.file == fileB }
+      val delegate = source.dragOutDelegate as EditorTabbedContainerDragOutDelegate
+      delegate.hideDragSource(source)
+      // a headless test cannot start a drag session, so the session of the test drops the tab as a side drop does
+      val session = object : DragSession {
+        override fun getResponse(e: MouseEvent): DockContainer.ContentResponse = DockContainer.ContentResponse.ACCEPT_MOVE
+
+        override fun process(e: MouseEvent) {
+          flags.add("drop: ${fileB.getUserData(FileEditorManagerKeys.CLOSING_TO_REOPEN)}")
+          window.split(orientation = JSplitPane.HORIZONTAL_SPLIT, forceSplit = true, virtualFile = fileB, focusNew = true)
+        }
+
+        override fun cancel() {
+        }
+      }
+      EditorTabbedContainerDragOutDelegate::class.java.getDeclaredField("session").apply { isAccessible = true }.set(delegate, session)
+      val release = MouseEvent(tabs, MouseEvent.MOUSE_RELEASED, System.currentTimeMillis(), 0, 0, 0, 1, false, MouseEvent.BUTTON1)
+      delegate.dragOutFinished(release, source)
+      waitUntil { flags.size == 3 }
+
+      assertThat(flags).containsExactly("closed: true", "drop: null", "opened: null")
+    }
+    finally {
+      Disposer.dispose(disposable)
+    }
+  }
+
   /**
    * Opens the tabs `A`, `B`, `C`, `D`, drags the [dragged] tab out, and moves the pointer twice to the point that [dropPoint] returns.
    *
@@ -339,11 +398,9 @@ internal class DockableEditorTabDropTest {
     tabs.processDropOver(dropInfo, point)
     tabs.doLayout()
 
-    file.putUserData(FileEditorManagerKeys.CLOSING_TO_REOPEN, true)
-    window.closeTabs(listOf(source.composite), EditorClosePurpose.PROGRAM)
+    window.closeTabs(listOf(source.composite), EditorClosePurpose.REOPEN)
     container.add(content, point)
     container.resetDropOver(content)
-    file.putUserData(FileEditorManagerKeys.CLOSING_TO_REOPEN, null)
 
     waitUntil { window.fileList.size == files.size }
     assertThat(window.selectedComposite?.file).isEqualTo(files.getValue("D"))

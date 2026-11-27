@@ -993,16 +993,6 @@ open class FileEditorManagerImpl(
       editorTree.currentWindow = window
     }
 
-  @RequiresEdt
-  override fun closeFileWithChecks(file: VirtualFile, window: EditorWindow): Boolean {
-    return window.closeTabs(listOf(window.getComposite(file) ?: return false), EditorClosePurpose.USER)
-  }
-
-  @RequiresEdt
-  override fun closeFile(file: VirtualFile, window: EditorWindow) {
-    window.closeTabs(listOf(window.getComposite(file) ?: return), EditorClosePurpose.PROGRAM)
-  }
-
   override fun closeFile(file: VirtualFile) {
     closeFile(file = file, moveFocus = true, closeAllCopies = false)
   }
@@ -2315,8 +2305,9 @@ open class FileEditorManagerImpl(
   /**
    * A child scope of this manager for a composite, with [tree] as its second parent.
    * The composite lives no longer than its project manager and no longer than its tree.
+   * With no [tree], the scope has only this manager as its parent.
    */
-  internal fun compositeScope(name: String, tree: CoroutineScope): CoroutineScope {
+  internal fun compositeScope(name: String, tree: CoroutineScope = coroutineScope): CoroutineScope {
     val scope = coroutineScope.childScope(name)
     if (tree.coroutineContext.job !== coroutineScope.coroutineContext.job) {
       scope.attachAsChildTo(tree)
@@ -3277,12 +3268,22 @@ interface EditorCompositeProvider {
    */
   fun canOpenFile(file: VirtualFile): Boolean = false
 
+  /** Creates the composite of [file] for an open, with no window. `null`: this provider does not open [file]. */
+  fun createComposite(
+    project: Project,
+    file: VirtualFile,
+    fileEntry: FileEntry?,
+    hint: FileEditorOpenOptionsHint?,
+  ): EditorComposite? = null
+
+  @Deprecated("A composite does not depend on its window. Override createComposite(project, file, fileEntry, hint).",
+              ReplaceWith("createComposite(project, file, fileEntry, hint)"))
   fun createComposite(
     project: Project, file: VirtualFile,
     window: EditorWindow,
     fileEntry: FileEntry?,
     hint: FileEditorOpenOptionsHint?,
-  ): EditorComposite?
+  ): EditorComposite? = createComposite(project, file, fileEntry, hint)
 }
 
 @ApiStatus.Internal
