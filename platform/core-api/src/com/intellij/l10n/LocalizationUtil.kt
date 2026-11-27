@@ -147,10 +147,18 @@ object LocalizationUtil {
     return result
   }
 
+  /**
+   * Returns the paths of [path] in the localization folders of the locale, the region folder first.
+   * The list is empty for the default locale and for [Locale.ROOT], because a localization folder needs a language.
+   */
   @Internal
   @JvmOverloads
   fun getFolderLocalizedPaths(path: String, specialLocale: Locale? = null): List<String> {
-    val locale = specialLocale ?: getLocaleOrNullForDefault() ?: return emptyList()
+    val locale = specialLocale ?: getLocaleOrNullForDefault()
+    if (locale == null || locale == Locale.ROOT) {
+      return emptyList()
+    }
+
     return listOf(
       //localizations/zh/CN/inspectionDescriptions/name.html
       convertToLocalizationFolderUsage(path, locale, true),
