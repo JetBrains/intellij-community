@@ -12,7 +12,7 @@ import org.jetbrains.annotations.ApiStatus
  * The product that has technologies implements this application service. Without the service, every extension applies to every project.
  * The code that asks for the extensions of a project uses [TechnologyAwareExtensionPointName], not this service.
  */
-@ApiStatus.Internal
+@ApiStatus.Experimental
 interface TechnologyFilter {
   /**
    * `false` when every extension applies to [project].

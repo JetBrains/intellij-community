@@ -3,6 +3,7 @@ package com.intellij.platform.lsp.api
 
 import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.openapi.extensions.ExtensionPointName.Companion.create
+import com.intellij.openapi.extensions.TechnologyAware
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.lang.lsWidget.LanguageServiceWidgetItem
@@ -16,6 +17,7 @@ import com.intellij.util.concurrency.annotations.RequiresReadLock
   "Renamed to LspIntegrationProvider",
   ReplaceWith("LspIntegrationProvider", "com.intellij.platform.lsp.api.LspIntegrationProvider"),
 )
+@TechnologyAware
 interface LspServerSupportProvider : LspIntegrationProvider {
   @Deprecated(
     "Renamed to LspIntegrationProvider.LspClientStarter",

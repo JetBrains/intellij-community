@@ -4,10 +4,12 @@ package com.intellij.openapi.wm.ext;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.extensions.ExtensionPointName;
+import com.intellij.openapi.extensions.TechnologyAware;
 import com.intellij.openapi.progress.ProcessCanceledException;
 import com.intellij.openapi.wm.ToolWindowEP;
 import com.intellij.util.xmlb.annotations.Attribute;
 
+@TechnologyAware
 public final class LibraryDependentToolWindow extends ToolWindowEP {
   public static final ExtensionPointName<LibraryDependentToolWindow> EXTENSION_POINT_NAME =
     new ExtensionPointName<>("com.intellij.library.toolWindow");

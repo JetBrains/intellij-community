@@ -11,6 +11,7 @@ import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.extensions.ExtensionPointName;
 import com.intellij.openapi.extensions.PluginDescriptor;
+import com.intellij.openapi.extensions.TechnologyAware;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.serviceContainer.NonInjectable;
 import com.intellij.util.ArrayUtil;
@@ -26,6 +27,7 @@ import java.util.ResourceBundle;
  * @author Dmitry Avdeev
  * @see LocalInspectionEP
  */
+@TechnologyAware
 public class InspectionEP extends LanguageExtensionPoint<InspectionProfileEntry> implements InspectionProfileEntry.DefaultNameProvider {
   private static final Logger LOG = Logger.getInstance(InspectionEP.class);
 

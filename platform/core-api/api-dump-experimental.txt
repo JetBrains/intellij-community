@@ -242,6 +242,8 @@ c:com.intellij.openapi.editor.markup.TextAttributes
 c:com.intellij.openapi.editor.markup.UnmodifiableTextAttributes
 - com.intellij.openapi.editor.markup.TextAttributes
 - *:setFontFamilies(com.intellij.openapi.editor.markup.FontFamilies):V
+*@:com.intellij.openapi.extensions.TechnologyAware
+- java.lang.annotation.Annotation
 *f:com.intellij.openapi.extensions.TechnologyAwareExtensionPointName
 - com.intellij.openapi.extensions.TechnologyAwareExtensions
 - <init>(com.intellij.openapi.extensions.ExtensionPointName):V
@@ -264,6 +266,14 @@ c:com.intellij.openapi.editor.markup.UnmodifiableTextAttributes
 - <init>(java.lang.String):V
 - f:addChangeListener(com.intellij.openapi.project.Project,com.intellij.openapi.Disposable,com.intellij.openapi.extensions.TechnologyAwareExtensions$ApplicableExtensionsListener):V
 - f:addChangeListener(com.intellij.openapi.project.Project,kotlinx.coroutines.CoroutineScope,com.intellij.openapi.extensions.TechnologyAwareExtensions$ApplicableExtensionsListener):V
+*:com.intellij.openapi.extensions.TechnologyFilter
+- *sf:Companion:com.intellij.openapi.extensions.TechnologyFilter$Companion
+- sf:TOPIC:com.intellij.util.messages.Topic
+- *s:getInstance():com.intellij.openapi.extensions.TechnologyFilter
+- a:isApplicable(com.intellij.openapi.extensions.PluginDescriptor,com.intellij.openapi.project.Project):Z
+- a:isRestricted(com.intellij.openapi.project.Project):Z
+*f:com.intellij.openapi.extensions.TechnologyFilter$Companion
+- f:getInstance():com.intellij.openapi.extensions.TechnologyFilter
 a:com.intellij.openapi.fileEditor.FileDocumentManager
 - com.intellij.openapi.vfs.SavingRequestor
 - *:overrideConflictResolution(com.intellij.openapi.fileEditor.FileDocumentManager$ConflictResolution,com.intellij.openapi.Disposable):V

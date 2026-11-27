@@ -4,6 +4,7 @@ package com.intellij.platform.lsp.api
 import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.openapi.extensions.ExtensionPointName.Companion.create
 import com.intellij.openapi.extensions.LazyExtension
+import com.intellij.openapi.extensions.TechnologyAware
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.lang.lsWidget.LanguageServiceWidgetItem
@@ -20,6 +21,7 @@ import org.jetbrains.annotations.ApiStatus
  * @see [fileOpened]
  * @see [https://microsoft.github.io/language-server-protocol/](https://microsoft.github.io/language-server-protocol/)
  */
+@TechnologyAware
 interface LspIntegrationProvider {
   /**
    * Instance of [LspClientStarter] is passed to the plugin's implementation of the [LspIntegrationProvider.fileOpened] function.

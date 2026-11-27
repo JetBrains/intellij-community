@@ -2,6 +2,7 @@
 package com.intellij.ui;
 
 import com.intellij.openapi.extensions.ProjectExtensionPointName;
+import com.intellij.openapi.extensions.TechnologyAware;
 import com.intellij.openapi.fileEditor.FileEditor;
 import com.intellij.openapi.project.PossiblyDumbAware;
 import com.intellij.openapi.project.Project;
@@ -24,6 +25,7 @@ import java.util.function.Function;
  *
  * @see EditorNotifications#updateNotifications
  */
+@TechnologyAware
 public interface EditorNotificationProvider extends PossiblyDumbAware {
   ProjectExtensionPointName<EditorNotificationProvider> EP_NAME =
     new ProjectExtensionPointName<>("com.intellij.editorNotificationProvider");

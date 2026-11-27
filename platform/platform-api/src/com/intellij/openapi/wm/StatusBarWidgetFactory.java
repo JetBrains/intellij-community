@@ -2,6 +2,7 @@
 package com.intellij.openapi.wm;
 
 import com.intellij.openapi.extensions.ExtensionPointName;
+import com.intellij.openapi.extensions.TechnologyAware;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.util.NlsContexts;
@@ -18,6 +19,7 @@ import org.jetbrains.annotations.NotNull;
  *
  * @see <a href="https://plugins.jetbrains.com/docs/intellij/status-bar-widgets.html">Status Bar Widgets (IntelliJ Platform Docs)</a>
  */
+@TechnologyAware
 public interface StatusBarWidgetFactory {
   ExtensionPointName<StatusBarWidgetFactory> EP_NAME = new ExtensionPointName<>("com.intellij.statusBarWidgetFactory");
 

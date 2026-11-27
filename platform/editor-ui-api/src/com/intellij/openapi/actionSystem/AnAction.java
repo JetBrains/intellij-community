@@ -6,6 +6,7 @@ import com.intellij.diagnostic.PluginException;
 import com.intellij.openapi.Disposable;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.diagnostic.Logger;
+import com.intellij.openapi.extensions.TechnologyAware;
 import com.intellij.openapi.project.PossiblyDumbAware;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Disposer;
@@ -56,6 +57,7 @@ import static com.intellij.openapi.util.NlsActions.ActionText;
  * @see com.intellij.openapi.actionSystem.ex.ActionUtil
  * @see com.intellij.openapi.project.DumbAwareAction
  */
+@TechnologyAware
 public abstract class AnAction implements PossiblyDumbAware, ActionUpdateThreadAware {
   private static final Logger LOG = Logger.getInstance(AnAction.class);
 

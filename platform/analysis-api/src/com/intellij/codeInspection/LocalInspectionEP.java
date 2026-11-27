@@ -2,11 +2,13 @@
 package com.intellij.codeInspection;
 
 import com.intellij.openapi.extensions.ExtensionPointName;
+import com.intellij.openapi.extensions.TechnologyAware;
 import com.intellij.util.xmlb.annotations.Attribute;
 
 /**
  * @author Dmitry Avdeev
  */
+@TechnologyAware
 public class LocalInspectionEP extends InspectionEP implements LocalInspectionTool.LocalDefaultNameProvider {
   public static final ExtensionPointName<LocalInspectionEP> LOCAL_INSPECTION = ExtensionPointName.create("com.intellij.localInspection");
 

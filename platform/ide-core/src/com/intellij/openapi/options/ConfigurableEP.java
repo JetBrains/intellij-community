@@ -10,6 +10,7 @@ import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.extensions.ExtensionNotApplicableException;
 import com.intellij.openapi.extensions.PluginAware;
 import com.intellij.openapi.extensions.PluginDescriptor;
+import com.intellij.openapi.extensions.TechnologyAware;
 import com.intellij.openapi.progress.ProcessCanceledException;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.IconLoader;
@@ -39,6 +40,7 @@ import java.util.function.Supplier;
  *
  * @see Configurable
  */
+@TechnologyAware
 @Tag("configurable")
 public class ConfigurableEP<T extends UnnamedConfigurable> implements PluginAware {
   private static final Logger LOG = Logger.getInstance(ConfigurableEP.class);
