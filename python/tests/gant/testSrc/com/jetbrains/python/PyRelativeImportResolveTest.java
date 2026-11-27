@@ -41,7 +41,6 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
-import static com.jetbrains.python.fixtures.PyTestFixture.fixme;
 import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestFixture;
 import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestModuleFixture;
 import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
@@ -221,8 +220,7 @@ public class PyRelativeImportResolveTest {
 
       cache.clearCache();
       resolveModulePaths("mod", inLib);
-      fixme("PY-92766 the path cache key omits the foothold", AssertionError.class, "but was: <[mod.py, lib/mod.py]>",
-            () -> assertEquals(cold, resolveModulePaths("mod", inRoot)));
+      assertEquals(cold, resolveModulePaths("mod", inRoot));
     });
   }
 

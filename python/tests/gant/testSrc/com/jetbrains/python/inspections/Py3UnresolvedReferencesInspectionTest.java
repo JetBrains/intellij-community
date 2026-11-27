@@ -8,6 +8,7 @@ import com.intellij.openapi.module.Module;
 import com.intellij.openapi.project.Project;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.search.GlobalSearchScope;
+import com.intellij.psi.util.QualifiedName;
 import com.intellij.testFramework.PsiTestUtil;
 import com.intellij.testFramework.TestDataPath;
 import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
@@ -20,6 +21,7 @@ import com.jetbrains.python.inspections.unresolvedReference.PyUnresolvedReferenc
 import com.jetbrains.python.psi.LanguageLevel;
 import com.jetbrains.python.psi.PyClass;
 import com.jetbrains.python.psi.PyFile;
+import com.jetbrains.python.psi.resolve.PyResolveImportUtil;
 import com.jetbrains.python.psi.stubs.PyClassNameIndex;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
@@ -299,6 +301,19 @@ public class Py3UnresolvedReferencesInspectionTest {
   @Test
   public void testPreferImportedModuleOverNamespacePackage() {
     inspectionFixture.get().doMultiFileTest();
+  }
+
+  // PY-92766
+  // An absolute resolve of `c` fills the path cache before the import resolves.
+  @Test
+  public void testPreferImportedModuleOverNamespacePackageAfterAbsoluteResolve() {
+    CodeInsightTestFixture myFixture = inspectionFixture.get().getFixture();
+    myFixture.copyDirectoryToProject(TEST_DIRECTORY + "PreferImportedModuleOverNamespacePackage", "");
+    PsiFile currentFile = myFixture.configureFromTempProjectFile("a.py");
+    ReadAction.computeBlocking(() -> PyResolveImportUtil.resolveQualifiedName(QualifiedName.fromDottedString("c"),
+                                                                              PyResolveImportUtil.fromFoothold(currentFile)));
+    myFixture.enableInspections(inspectionFixture.get().getInspectionClass());
+    myFixture.checkHighlighting(true, false, true);
   }
 
   // PY-27964

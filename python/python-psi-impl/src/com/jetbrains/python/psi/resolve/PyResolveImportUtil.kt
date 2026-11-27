@@ -68,20 +68,12 @@ fun resolveQualifiedName(name: QualifiedName, context: PyQualifiedNameResolveCon
   val foundRelativeImport = relativeDirectory != null &&
                             relativeResults.any { isSameDirectoryOrRelativeImportResult(name, relativeDirectory, it, context) }
 
-  val cache = findCache(context)
-  val mayCache = cache != null && !foundRelativeImport
+  val cache = if (foundRelativeImport) null else findCache(context)
   val key = cachePrefix(context).append(name)
 
-  if (mayCache) {
-    val cachedResults = cache.get(key)
-    if (cachedResults != null) {
-      return (relativeResults + cachedResults).distinct()
-    }
-  }
-
-  val foreignResults = foreignResults(name, context)
+  val foreignResults = cache.getOrPut(QualifiedName.fromComponents(FOREIGN_RESULTS_KEY).append(key)) { foreignResults(name, context) }
   val pythonResults = listOf(relativeResults,
-                             resolveModuleFromRoots(name, context),
+                             cache.getOrPut(key) { resolveModuleFromRoots(name, context) },
                              relativeResultsFromSkeletons(name, context)).flatten().distinct()
   val (sameDirectoryPython3Results, notSameDirectoryPython3Results) = pythonResults.partition {
     if (relativeDirectory == null || LanguageLevel.forElement(relativeDirectory).isPython2) {
@@ -99,15 +91,23 @@ fun resolveQualifiedName(name: QualifiedName, context: PyQualifiedNameResolveCon
     filterTopPriorityResultsWithFallback(sameDirectoryPython3Results, notSameDirectoryPython3Results, foreignResults, name, context)
   }
 
-  val results = allResults
+  return allResults
     .filterNot { it is PsiFileSystemItem && isInSkeletons(it) }
     .ifEmpty { allResults }
+}
 
-  if (mayCache) {
-    cache.put(key, results)
-  }
+/**
+ * The cache key prefix of the [foreignResults]. The hyphen keeps it apart from a Python name.
+ */
+private const val FOREIGN_RESULTS_KEY = "foreign-results"
 
-  return results
+/**
+ * Returns the cached results for [key], or computes them with [compute] and caches them.
+ * The cache keeps only the results that do not depend on the foothold.
+ */
+private fun PythonPathCache?.getOrPut(key: QualifiedName, compute: () -> List<PsiElement>): List<PsiElement> {
+  if (this == null) return compute()
+  return get(key) ?: compute().also { put(key, it) }
 }
 
 /**
