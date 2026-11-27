@@ -30,7 +30,7 @@ public class EditorMultiCaretStateRestoreTest {
   private final TestFixture<Project> projectFixture = codeInsightProjectFixture();
   private final TestFixture<CodeInsightTestFixture> codeInsightFixture = codeInsightFixture(projectFixture);
   @SuppressWarnings("unused")
-  private final TestFixture<FileEditorManagerImpl> editorManagerFixture = fileEditorManagerFixture(projectFixture, false);
+  private final TestFixture<FileEditorManagerImpl> editorManagerFixture = fileEditorManagerFixture(projectFixture);
 
   @Test
   public void testRestoreState() {

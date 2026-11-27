@@ -43,7 +43,7 @@ public class EditorLoadTest {
   @SuppressWarnings("deprecation")
   private static final TestFixture<Project> projectFixture = projectFixture(tempPathFixture(), OpenProjectTask.build(), true);
 
-  private final TestFixture<FileEditorManagerImpl> managerFixture = fileEditorManagerFixture(projectFixture, false);
+  private final TestFixture<FileEditorManagerImpl> managerFixture = fileEditorManagerFixture(projectFixture);
 
   @TestDisposable
   private Disposable testRootDisposable;

@@ -4,7 +4,6 @@ package com.intellij.openapi.fileEditor.impl
 import com.intellij.ide.impl.OpenProjectTask
 import com.intellij.openapi.actionSystem.Presentation
 import com.intellij.openapi.application.UiWithModelAccess
-import com.intellij.openapi.fileEditor.EditorTabKey
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.FileEditorManagerKeys
 import com.intellij.openapi.fileEditor.FileEditorManagerListener
@@ -50,7 +49,7 @@ internal class DockableEditorTabDropTest {
     },
     openAfterCreation = true,
   )
-  private val managerFixture = projectFixture.fileEditorManagerFixture(initDockableContentFactory = true)
+  private val managerFixture = projectFixture.fileEditorManagerFixture()
 
   @Test
   fun `drop on the preview after the last tab moves the tab to the end`(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
@@ -149,7 +148,7 @@ internal class DockableEditorTabDropTest {
     val container = manager.dockContainer as DockableEditorTabbedContainer
     val dropInfo = TabInfo(JLabel()).setText("B").setObject(sourceB.`object`)
     val content = DockableEditor(img = null, file = fileB, presentation = Presentation("B"), preferredSize = Dimension(),
-                                 isPinned = false, isSingletonEditorInWindow = false, tabKey = sourceB.`object` as EditorTabKey,
+                                 isPinned = false, isSingletonEditorInWindow = false, tabKey = sourceB.editorTabKey!!,
                                  dragStartIndex = dragStartIndex, dragSourceTabsHash = System.identityHashCode(tabs))
     container.setDropTarget(tabs, dropInfo, content)
     val samePlacePoint = pointOn(tabs, center(tabs.labelBounds("B")))
@@ -335,7 +334,7 @@ internal class DockableEditorTabDropTest {
     val dropInfo = TabInfo(JLabel()).setText(dragged).setObject(source.`object`)
     val content = DockableEditor(img = null, file = file, presentation = Presentation(dragged), preferredSize = Dimension(),
                                  isPinned = source.composite.isPinned, isSingletonEditorInWindow = false,
-                                 tabKey = source.`object` as EditorTabKey, dragStartIndex = dragStartIndex,
+                                 tabKey = source.editorTabKey!!, dragStartIndex = dragStartIndex,
                                  dragSourceTabsHash = System.identityHashCode(tabs))
     container.setDropTarget(tabs, dropInfo, content)
     val point = pointOn(tabs, dropPoint(tabs))
@@ -388,7 +387,7 @@ internal class DockableEditorTabDropTest {
     val dropInfo = TabInfo(JLabel()).setText(dragged).setObject(source.`object`)
     val content = DockableEditor(img = null, file = file, presentation = Presentation(dragged), preferredSize = Dimension(),
                                  isPinned = isPinned, isSingletonEditorInWindow = false, isSelected = isSelected,
-                                 tabKey = source.`object` as EditorTabKey, dragStartIndex = dragStartIndex,
+                                 tabKey = source.editorTabKey!!, dragStartIndex = dragStartIndex,
                                  dragSourceTabsHash = System.identityHashCode(tabs))
     container.setDropTarget(tabs, dropInfo, content)
     val point = pointOn(tabs, dropPoint(tabs))

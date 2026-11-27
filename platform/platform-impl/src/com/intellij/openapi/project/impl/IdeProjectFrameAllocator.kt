@@ -245,7 +245,7 @@ internal class IdeProjectFrameAllocator(
             span("frame document component install", Dispatchers.UiWithModelAccess) {
               frameHelper.editorArea.setOwnerEditors(tree.mainSplitters)
               // the restore of the saved editors waits for the project init, and the skeleton fills the editor area until then
-              tree.manager.showStartupSkeleton()
+              tree.workspaceManager.showStartupSkeleton()
             }
           }
 

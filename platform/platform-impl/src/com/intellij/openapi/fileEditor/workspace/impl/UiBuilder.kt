@@ -214,7 +214,7 @@ internal class UiBuilder(
   private fun disposeFailedRestore(window: EditorWindow?, composites: List<EditorComposite>) {
     for (composite in composites) {
       if (!composite.isDisposeStarted) {
-        splitters.releaseComposite(composite)
+        splitters.workspaceManager.releaseComposite(composite)
       }
     }
     if (window == null) {

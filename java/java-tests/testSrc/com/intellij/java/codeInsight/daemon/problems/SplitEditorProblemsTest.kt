@@ -50,7 +50,7 @@ internal class SplitEditorProblemsTest {
     project.putUserData(FileEditorManagerKeys.ALLOW_IN_LIGHT_PROJECT, true)
     project.putUserData(CodeVisionHost.isCodeVisionTestKey, true)
     withContext(Dispatchers.EDT) {
-      manager = FileEditorManagerImpl(project, (project as ComponentManagerEx).getCoroutineScope().childScope()).also { it.initDockableContentFactory() }
+      manager = FileEditorManagerImpl(project, (project as ComponentManagerEx).getCoroutineScope().childScope())
       project.replaceService(FileEditorManager::class.java, manager!!, myFixture.testRootDisposable)
       (FileEditorProviderManager.getInstance() as FileEditorProviderManagerImpl).clearSelectedProviders()
     }

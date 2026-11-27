@@ -45,7 +45,7 @@ public class JavaFileEditorManagerTest {
   private static final TestFixture<Project> projectFixture = projectFixture(tempPathFixture(), OpenProjectTask.build(), true);
 
   private final TestFixture<CodeInsightTestFixture> codeInsightFixture = codeInsightModuleFixture(projectFixture);
-  private final TestFixture<FileEditorManagerImpl> managerFixture = fileEditorManagerFixture(projectFixture, false);
+  private final TestFixture<FileEditorManagerImpl> managerFixture = fileEditorManagerFixture(projectFixture);
 
   @Test
   public void testAsyncOpening() {

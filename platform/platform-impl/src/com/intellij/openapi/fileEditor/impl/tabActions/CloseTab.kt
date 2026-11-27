@@ -135,11 +135,8 @@ class CloseTab(
 
     val file = tab.composite.file
     val fileEditorManager = tab.composite.project.fileEditorManager
-    // FIXME[khb]: per-project workaround, will be removed
-    //  The workspace manager gives the current window of the active project, and the manager of the tab is the fallback.
-    //  The future form: `workspaceManager.currentWindow`, the current window of the one tree.
     val window = if (ActionPlaces.EDITOR_TAB == e.place) key.window
-    else key.window.owner.workspaceManager?.currentWindow ?: fileEditorManager.currentWindow
+    else key.window.owner.workspaceManager.currentWindow
     if (window != null) {
       if (isAltClick(e)) {
         val composites = window.fileList.mapNotNull { candidateFile ->

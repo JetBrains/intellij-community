@@ -79,7 +79,7 @@ public class NonProjectFileAccessTest {
   private final TestFixture<Project> projectFixture = FileBasedProjectFixtureKt.fileBasedProjectFixture();
   private final TestFixture<Module> moduleFixture = moduleFixture(projectFixture, tempPathFixture(), true);
   @SuppressWarnings("unused")
-  private final TestFixture<FileEditorManagerImpl> editorManagerFixture = fileEditorManagerFixture(projectFixture, false);
+  private final TestFixture<FileEditorManagerImpl> editorManagerFixture = fileEditorManagerFixture(projectFixture);
 
   @TempDir
   Path tempDir;

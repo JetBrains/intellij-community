@@ -39,7 +39,7 @@ public final class HTMLEditorProviderTest {
   private static final TestFixture<Project> projectFixture = projectFixture(tempPathFixture(), OpenProjectTask.build(), true);
 
   private final TestFixture<CodeInsightTestFixture> codeInsightFixture = codeInsightModuleFixture(projectFixture);
-  private final TestFixture<FileEditorManagerImpl> managerFixture = fileEditorManagerFixture(projectFixture, false);
+  private final TestFixture<FileEditorManagerImpl> managerFixture = fileEditorManagerFixture(projectFixture);
 
   @TestDisposable
   private Disposable testRootDisposable;

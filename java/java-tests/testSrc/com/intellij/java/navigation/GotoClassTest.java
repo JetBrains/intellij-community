@@ -33,7 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 public class GotoClassTest {
   private static final TestFixture<Project> projectFixture = javaSharedModuleProjectFixture();
 
-  private final TestFixture<FileEditorManagerImpl> editorManagerFixture = fileEditorManagerFixture(projectFixture, false);
+  private final TestFixture<FileEditorManagerImpl> editorManagerFixture = fileEditorManagerFixture(projectFixture);
   private final TestFixture<JavaCodeInsightTestFixture> codeInsightFixture =
     javaSourceRootCodeInsightFixture(projectFixture, PathManager.getHomePath());
 

@@ -47,7 +47,7 @@ class ToolWindowEditorTabFileTest {
     },
     openAfterCreation = true,
   )
-  private val fileEditorManagerFixture = projectFixture.fileEditorManagerFixture(initDockableContentFactory = true)
+  private val fileEditorManagerFixture = projectFixture.fileEditorManagerFixture()
 
   private val project: Project get() = projectFixture.get()
   private val manager: FileEditorManagerImpl get() = fileEditorManagerFixture.get()

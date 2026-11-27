@@ -132,7 +132,7 @@ private suspend fun ProjectEditorTree.restorePendingTabsOfWindow(
       withContext(NonCancellable + Dispatchers.EDT + ModalityState.any().asContextElement()) {
         for (composite in createdComposites) {
           if (window.findTabByComposite(composite) == null && !composite.isDisposeStarted) {
-            window.owner.releaseComposite(composite)
+            workspaceManager.releaseComposite(composite)
           }
         }
       }

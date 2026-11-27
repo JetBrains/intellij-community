@@ -49,7 +49,7 @@ class ToolWindowEditorTabPersistenceTest {
     },
     openAfterCreation = true,
   )
-  private val fileEditorManagerFixture = projectFixture.fileEditorManagerFixture(initDockableContentFactory = true)
+  private val fileEditorManagerFixture = projectFixture.fileEditorManagerFixture()
   private val registryFixture = registryKeyFixture(ToolWindowEditorTabSupportUtil.REGISTRY_KEY) { setValue(true) }
 
   private val project: Project get() = projectFixture.get()

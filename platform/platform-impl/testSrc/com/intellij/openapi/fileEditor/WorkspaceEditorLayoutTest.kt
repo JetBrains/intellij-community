@@ -186,7 +186,7 @@ internal class WorkspaceEditorLayoutTest {
     // with no current window, the splitters show the empty state above the tabs
     val window = setup.workspaceManager.windows.single()
     assertThat(window.composites().map { it.file }.toList()).containsExactly(b)
-    assertThat(setup.workspaceManager.mainSplitters.currentWindow).isSameAs(window)
+    assertThat(setup.workspaceManager.mainSplitters?.currentWindow).isSameAs(window)
   }
 
   @Test

@@ -46,7 +46,7 @@ import javax.swing.RootPaneContainer
 
 internal class DockWindow(
   private val dockManager: DockManagerImpl,
-  /** The project of the tree of the window. */
+  /** The host project of the workspace. */
   val project: Project,
   dimensionKey: String?,
   val id: String,

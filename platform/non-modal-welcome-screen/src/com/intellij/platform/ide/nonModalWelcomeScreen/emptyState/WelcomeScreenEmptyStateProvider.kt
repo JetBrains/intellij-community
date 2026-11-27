@@ -8,8 +8,10 @@ import com.intellij.openapi.application.asContextElement
 import com.intellij.openapi.fileEditor.impl.EditorEmptyStateComponentProvider
 import com.intellij.openapi.fileEditor.impl.EditorsSplitters
 import com.intellij.openapi.fileEditor.impl.buildEditorEmptyStateComponentOnUiThread
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.Key
+import com.intellij.openapi.workspace.LegacyWorkspaceHostApi
 import com.intellij.platform.ide.nonModalWelcomeScreen.isNonModalWelcomeScreenEnabled
 import com.intellij.platform.ide.nonModalWelcomeScreen.isWelcomeExperienceProjectSync
 import com.intellij.platform.ide.nonModalWelcomeScreen.rightTab.WelcomeRightTabContentProvider
@@ -25,11 +27,15 @@ import javax.swing.JComponent
 
 private val TAB_KEY = Key<WelcomeScreenRightTabImpl>("EMPTY_PROVIDER")
 
+/** The host project of the workspace of [splitters]. `null`: the splitters have no workspace. */
+@OptIn(LegacyWorkspaceHostApi::class)
+private fun hostProjectOf(splitters: EditorsSplitters): Project? = splitters.workspace?.hostProject
+
 internal class WelcomeScreenEmptyStateProvider : EditorEmptyStateComponentProvider {
   override fun isAvailable(splitters: EditorsSplitters): Boolean {
-    val project = splitters.manager.project
+    val project = hostProjectOf(splitters)
     val provider = WelcomeRightTabContentProvider.getSingleExtension()
-    val result = provider != null && isNonModalWelcomeScreenEnabled &&
+    val result = project != null && provider != null && isNonModalWelcomeScreenEnabled &&
                  (project.isWelcomeExperienceProjectSync() || PlatformUtils.isDataGrip() || provider.isShownIn(project))
     // The answer of `isShownIn` changes while the project is open, so the property goes when the tab goes. The
     // providers of plugins, which read the property, come after this provider of the platform.
@@ -47,7 +53,7 @@ internal class WelcomeScreenEmptyStateProvider : EditorEmptyStateComponentProvid
     }
 
     val provider = WelcomeRightTabContentProvider.getSingleExtension() ?: return null
-    val project = splitters.manager.project
+    val project = hostProjectOf(splitters) ?: return null
     // Owns every resource of the tab from the first one. The tab registers itself under it on the UI thread.
     val owner = Disposer.newDisposable("welcome right tab")
     var handedOver = false

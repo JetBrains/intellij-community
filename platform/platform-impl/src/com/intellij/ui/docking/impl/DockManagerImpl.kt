@@ -19,19 +19,16 @@ import com.intellij.openapi.components.serviceIfCreated
 import com.intellij.openapi.fileEditor.FileEditor
 import com.intellij.openapi.fileEditor.FileEditorComposite
 import com.intellij.openapi.fileEditor.FileEditorManagerKeys
-import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx
 import com.intellij.openapi.fileEditor.impl.DockableEditor
-import com.intellij.openapi.fileEditor.impl.DockableEditorContainerFactory
 import com.intellij.openapi.fileEditor.impl.DockableEditorTabbedContainer
 import com.intellij.openapi.fileEditor.impl.EditorComposite
 import com.intellij.openapi.fileEditor.impl.EditorWindow
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
 import com.intellij.openapi.fileEditor.impl.createEditorDockContainer
 import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
-import com.intellij.openapi.fileEditor.workspace.impl.EDITOR_DOCK_MEMBER_ATTRIBUTE
-import com.intellij.openapi.fileEditor.workspace.impl.WorkspaceEditorDockContainerFactory
+import com.intellij.openapi.fileEditor.workspace.impl.WorkspaceFileEditorManagerImpl
+import com.intellij.openapi.fileEditor.workspace.impl.projectEditorTree
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.project.ProjectCloseListener
 import com.intellij.openapi.project.ProjectManager
 import com.intellij.openapi.ui.popup.PopupCornerType
 import com.intellij.openapi.util.ActionCallback
@@ -46,7 +43,6 @@ import com.intellij.openapi.wm.ex.WindowManagerEx
 import com.intellij.openapi.wm.impl.executeOnCancelInEdt
 import com.intellij.openapi.workspace.LegacyWorkspaceHostApi
 import com.intellij.openapi.workspace.Workspace
-import com.intellij.openapi.workspace.impl.memberKey
 import com.intellij.openapi.workspace.workspaceOrNull
 import com.intellij.platform.util.coroutines.childScope
 import com.intellij.ui.ComponentUtil
@@ -91,7 +87,7 @@ import javax.swing.JLabel
 import javax.swing.SwingConstants
 import javax.swing.SwingUtilities
 
-/** The detached windows of a workspace. Until the trees join, each window has the project of its tree. */
+/** The detached windows of a workspace. Each window has the host project of the workspace and can hold the tabs of each member. */
 @ApiStatus.Internal
 @Suppress("NonDefaultConstructor")
 @State(name = "WorkspaceDockManager", storages = [Storage(StoragePathMacros.PRODUCT_WORKSPACE_FILE)], getStateRequiresEdt = true)
@@ -118,21 +114,6 @@ class DockManagerImpl(@JvmField internal val workspace: Workspace, private val c
 
   /** The saved windows that no factory restored yet: of a type with no factory, or of a member that is not open. */
   private val pendingWindows = ArrayList<Element>()
-
-  /** The projects that close. [pendingWindows] holds their windows, so [getState] skips the live ones. */
-  private val closingProjects = HashSet<Project>()
-
-  init {
-    ApplicationManager.getApplication().messageBus.connect(coroutineScope).subscribe(ProjectCloseListener.TOPIC, object : ProjectCloseListener {
-      override fun projectClosingBeforeSave(project: Project) {
-        keepWindowsOf(project)
-      }
-
-      override fun projectClosed(project: Project) {
-        closingProjects.remove(project)
-      }
-    })
-  }
 
   companion object {
     @Deprecated("Prefer using FileEditorManagerKeys.SHOW_NORTH_PANEL",
@@ -568,8 +549,7 @@ class DockManagerImpl(@JvmField internal val workspace: Workspace, private val c
     val window = createWindowFor(dimensionKey = getWindowDimensionKey(content = content),
                                  id = null,
                                  container = container,
-                                 canReopenWindow = canReopenWindow,
-                                 project = projectOf(container))
+                                 canReopenWindow = canReopenWindow)
 
     val isSingletonEditorInWindow = (content as? DockableEditor)?.isSingletonEditorInWindow ?: false
     if (!isSingletonEditorInWindow) {
@@ -604,7 +584,7 @@ class DockManagerImpl(@JvmField internal val workspace: Workspace, private val c
     openFile: (EditorWindow) -> FileEditorComposite,
   ): FileEditorComposite {
     val container = createEditorDockContainer(
-      fileEditorManager = fileEditorManager,
+      tree = checkNotNull(projectEditorTree(fileEditorManager.project)) { "No editor tree for ${fileEditorManager.project}" },
       loadingState = false,
       coroutineScope = coroutineScope.childScope(),
       isSingletonEditorInWindow = isSingletonEditorInWindow,
@@ -616,8 +596,7 @@ class DockManagerImpl(@JvmField internal val workspace: Workspace, private val c
     val window = createWindowFor(dimensionKey = getWindowDimensionKey(file = file),
                                  id = null,
                                  container = container,
-                                 canReopenWindow = FileEditorManagerKeys.REOPEN_WINDOW.get(file, true),
-                                 project = projectOf(container))
+                                 canReopenWindow = FileEditorManagerKeys.REOPEN_WINDOW.get(file, true))
     if (!ApplicationManager.getApplication().isHeadlessEnvironment && !ApplicationManager.getApplication().isUnitTestMode) {
       window.show(true)
     }
@@ -658,17 +637,18 @@ class DockManagerImpl(@JvmField internal val workspace: Workspace, private val c
     return result
   }
 
+  // a window holds the tabs of each member, so it takes the host project, the owner of the frame
+  @OptIn(LegacyWorkspaceHostApi::class)
   private fun createWindowFor(
     dimensionKey: String?,
     id: String?,
     container: DockContainer,
     canReopenWindow: Boolean,
-    project: Project,
   ): DockWindow {
     val windowId = id ?: (windowIdCounter++).toString()
     val coroutineScope = coroutineScope.childScope("DockWindow #$windowId")
     val window = DockWindow(dockManager = this,
-                            project = project,
+                            project = workspace.hostProject,
                             coroutineScope = coroutineScope,
                             dimensionKey = dimensionKey,
                             id = windowId,
@@ -685,16 +665,8 @@ class DockManagerImpl(@JvmField internal val workspace: Workspace, private val c
     return window
   }
 
-  /** The project of the tree of [container]: the project of an editor container, else the host project of the workspace. */
-  // a container with no editor tree is in the frame of the host project
-  @OptIn(LegacyWorkspaceHostApi::class)
-  private fun projectOf(container: DockContainer): Project {
-    return (container as? DockableEditorTabbedContainer)?.splitters?.manager?.project ?: workspace.hostProject
-  }
-
   private fun getOrCreateWindowFor(id: String, container: DockContainer): DockWindow {
-    val containerProject = projectOf(container)
-    val existingWindow = containerToWindow.values.firstOrNull { it.id == id && it.project === containerProject }
+    val existingWindow = containerToWindow.values.firstOrNull { it.id == id }
     if (existingWindow != null) {
       val oldContainer = existingWindow.replaceContainer(container)
       containerToWindow.remove(oldContainer)
@@ -704,16 +676,13 @@ class DockManagerImpl(@JvmField internal val workspace: Workspace, private val c
       }
       return existingWindow
     }
-    return createWindowFor(dimensionKey = null, id = id, container = container, canReopenWindow = true, project = containerProject)
+    return createWindowFor(dimensionKey = null, id = id, container = container, canReopenWindow = true)
   }
 
   override fun getState(): Element {
     val root = Element("state")
     for (container in getAllContainers()) {
       val window = containerToWindow.get(container) ?: continue
-      if (window.project in closingProjects) {
-        continue
-      }
       windowElement(container, window)?.let(root::addContent)
     }
     for (pendingWindow in pendingWindows) {
@@ -732,20 +701,9 @@ class DockManagerImpl(@JvmField internal val workspace: Workspace, private val c
     eachWindowElement.setAttribute("withToolWindowPane", (window.toolWindowPane != null).toString())
     val content = Element("content")
     content.setAttribute("type", container.dockContainerType)
-    workspace.memberKey(window.project)?.let { content.setAttribute(EDITOR_DOCK_MEMBER_ATTRIBUTE, it) }
     content.addContent(container.state)
     eachWindowElement.addContent(content)
     return eachWindowElement
-  }
-
-  /** Keeps the windows of [project] in [pendingWindows], so the state holds them after the windows close. */
-  private fun keepWindowsOf(project: Project) {
-    for ((container, window) in containerToWindow) {
-      if (window.project === project) {
-        windowElement(container, window)?.let(pendingWindows::add)
-      }
-    }
-    closingProjects.add(project)
   }
 
   private fun getAllContainers(): Sequence<DockContainer> {
@@ -812,10 +770,6 @@ class DockManagerImpl(@JvmField internal val workspace: Workspace, private val c
   }
 
   private fun contentTypeOf(windowElement: Element): String? = windowElement.getChild("content")?.getAttributeValue("type")
-
-  private fun memberKeyOf(windowElement: Element): String? {
-    return windowElement.getChild("content")?.getAttributeValue(EDITOR_DOCK_MEMBER_ATTRIBUTE)
-  }
 
   private fun restoreWindows(windows: List<Element>, requestFocus: Boolean) {
     for (windowElement in windows) {

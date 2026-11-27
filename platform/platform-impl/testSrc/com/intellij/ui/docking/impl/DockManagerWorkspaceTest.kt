@@ -18,18 +18,28 @@ import com.intellij.openapi.fileEditor.FileEditorState
 import com.intellij.openapi.fileEditor.editorTabKey
 import com.intellij.openapi.fileEditor.impl.DockableEditor
 import com.intellij.openapi.fileEditor.impl.DockableEditorTabbedContainer
+import com.intellij.openapi.fileEditor.impl.EditorComposite
+import com.intellij.openapi.fileEditor.impl.EditorWindow
+import com.intellij.openapi.fileEditor.impl.createEditorDockContainer
+import com.intellij.openapi.fileEditor.workspace.EditorClosePurpose
 import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
 import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
+import com.intellij.openapi.fileEditor.workspace.impl.WorkspaceFileEditorManagerImpl
+import com.intellij.openapi.fileEditor.workspace.impl.projectEditorTree
 import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ex.ProjectManagerEx
+import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.UserDataHolderBase
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.openapi.workspace.impl.memberKey
 import com.intellij.openapi.workspace.workspace
+import com.intellij.platform.util.coroutines.childScope
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.TwoProjectWorkspace
 import com.intellij.testFramework.junit5.fixture.fileEditorManagerFixture
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.twoProjectWorkspaceFixture
@@ -41,6 +51,7 @@ import com.intellij.ui.docking.DockContainerFactory
 import com.intellij.ui.docking.DockManager
 import com.intellij.ui.docking.DockableContent
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
 import org.assertj.core.api.Assertions.assertThat
 import org.jdom.Element
 import org.junit.jupiter.api.Test
@@ -63,7 +74,7 @@ internal class DockManagerWorkspaceTest {
     },
     openAfterCreation = true,
   )
-  private val managerFixture = projectFixture.fileEditorManagerFixture(initDockableContentFactory = true)
+  private val managerFixture = projectFixture.fileEditorManagerFixture()
   private val twoProjectFixture = twoProjectWorkspaceFixture()
 
   @Test
@@ -89,7 +100,7 @@ internal class DockManagerWorkspaceTest {
 
   // A restored window needs the frame of the project, and this fixture has none. So the factory stops the restore at its first load
   @Test
-  fun `a member restores only the windows of its key`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+  fun `a task context restores the window of another key`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     managerFixture.get()
     val project = projectFixture.get()
     val dockManager = DockManager.getInstance(project) as DockManagerImpl
@@ -101,8 +112,9 @@ internal class DockManagerWorkspaceTest {
 
     val error = runCatching { dockManager.restoreWindowsOf(project, state, false) }.exceptionOrNull()
 
+    // a window holds the tabs of each member, so the key of the window filters nothing
     assertThat(error).isInstanceOf(StopRestoreException::class.java)
-    assertThat(factory.loadedNames).containsExactly("own")
+    assertThat(factory.loadedNames).containsExactly("other")
   }
 
   @Test
@@ -132,30 +144,65 @@ internal class DockManagerWorkspaceTest {
     val point = pointOn(tabs, Point(label.bounds.x + label.bounds.width / 2, label.bounds.y + label.bounds.height / 2))
     val container = manager.dockContainer as DockableEditorTabbedContainer
 
-    assertThat(container.getContentResponse(dockableEditor(file, tabKey), point)).isEqualTo(ContentResponse.ACCEPT_MOVE)
+      // a detached window of a tab of the host takes a tab of the member
+      assertThat(container.getContentResponse(dockableEditor(b1.file, bKey), point)).isEqualTo(ContentResponse.ACCEPT_MOVE)
+    }
   }
 
   @Test
-  fun `the editor container denies a tab of another member`(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+  fun detachedWindowStaysOpenWhenAMemberCloses(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
     val setup = twoProjectFixture.get()
-    val hostFile = setup.createFile(setup.hostProject, "a.txt")
-    val memberFile = setup.createFile(setup.memberProject, "b.txt")
-    setup.hostManager.open(EditorOpenRequest(hostFile, EditorTabActivation.SELECT))
-    setup.memberManager.open(EditorOpenRequest(memberFile, EditorTabActivation.SELECT))
-    val tabs = requireNotNull(setup.hostManager.currentWindow).tabbedPane.editorTabs
-    tabs.size = Dimension(1000, 600)
-    tabs.doLayout()
-    val info = requireNotNull(tabs.tabs.firstOrNull { it.editorTabKey?.file == hostFile })
-    val hostKey = requireNotNull(info.editorTabKey)
-    val memberTabs = requireNotNull(setup.memberManager.currentWindow).tabbedPane.editorTabs
-    val memberKey = requireNotNull(memberTabs.tabs.firstOrNull { it.editorTabKey?.file == memberFile }?.editorTabKey)
-    val label = requireNotNull(tabs.getTabLabel(info))
-    val point = pointOn(tabs, Point(label.bounds.x + label.bounds.width / 2, label.bounds.y + label.bounds.height / 2))
-    val container = setup.hostManager.dockContainer as DockableEditorTabbedContainer
+    withDetachedContainer(setup) { container, window ->
+      val fileA1 = setup.createFile(setup.hostProject, "a1.txt")
+      val a1 = setup.hostManager.open(EditorOpenRequest(fileA1, EditorTabActivation.SELECT, window.tabPlace())) as EditorComposite
+      val fileB1 = setup.createFile(setup.memberProject, "b1.txt")
+      setup.memberManager.open(EditorOpenRequest(fileB1, EditorTabActivation.SELECT, window.tabPlace()))
 
-    // the same point takes a tab of the host, so only the project of the member tab denies it
-    assertThat(container.getContentResponse(dockableEditor(hostFile, hostKey), point)).isEqualTo(ContentResponse.ACCEPT_MOVE)
-    assertThat(container.getContentResponse(dockableEditor(memberFile, memberKey), point)).isEqualTo(ContentResponse.DENY)
+      (setup.workspaceManager as WorkspaceFileEditorManagerImpl).memberClosing(setup.memberProject)
+
+      assertThat(window.composites().toList()).containsExactly(a1)
+      assertThat(DockManager.getInstance(setup.hostProject).containers).contains(container)
+    }
+  }
+
+  // A restored window needs the frame of the project, and this fixture has none. So the case checks the saved half only
+  @Test
+  fun savedWindowHoldsTheTabsOfBothProjects(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+    val setup = twoProjectFixture.get()
+    withDetachedContainer(setup) { container, window ->
+      val fileA1 = setup.createFile(setup.hostProject, "a1.txt")
+      setup.hostManager.open(EditorOpenRequest(fileA1, EditorTabActivation.SELECT, window.tabPlace()))
+      val fileB1 = setup.createFile(setup.memberProject, "b1.txt")
+      setup.memberManager.open(EditorOpenRequest(fileB1, EditorTabActivation.SELECT, window.tabPlace()))
+
+      val files = fileElementsOf(container.state)
+
+      assertThat(files).hasSize(2)
+      assertThat(files.map { it.getAttributeValue("member") }).containsExactly(null, setup.memberProject.workspace.memberKey(setup.memberProject))
+    }
+  }
+
+  /** Runs [action] with a detached editor container of the one tree of [setup], registered in the dock manager. */
+  private suspend fun withDetachedContainer(
+    setup: TwoProjectWorkspace,
+    action: suspend (DockableEditorTabbedContainer, EditorWindow) -> Unit,
+  ) {
+    coroutineScope {
+      val container = createEditorDockContainer(requireNotNull(projectEditorTree(setup.hostManager.project)), false, childScope("test dock"), false)
+      val dockDisposable = Disposer.newDisposable(disposable)
+      Disposer.register(dockDisposable, container)
+      try {
+        DockManager.getInstance(setup.hostProject).register(container, dockDisposable)
+        action(container, requireNotNull(container.splitters.currentWindow))
+      }
+      finally {
+        // a text editor is released on the EDT, so the tabs close before the container ends
+        for (window in container.splitters.windows().toList()) {
+          window.closeTabs(window.composites().toList(), EditorClosePurpose.PROGRAM)
+        }
+        Disposer.dispose(dockDisposable)
+      }
+    }
   }
 
   @Test
@@ -313,6 +360,11 @@ internal class DockManagerWorkspaceTest {
     override fun dispose() {
     }
   }
+}
+
+/** The `file` elements of [element] and of each element in it. */
+private fun fileElementsOf(element: Element): List<Element> {
+  return (if (element.name == "file") listOf(element) else emptyList()) + element.children.flatMap { fileElementsOf(it) }
 }
 
 private fun recordingWindow(id: String, name: String): Element {

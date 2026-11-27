@@ -19,7 +19,7 @@ import com.intellij.openapi.application.asContextElement
 import com.intellij.openapi.application.runWriteAction
 import com.intellij.openapi.fileEditor.FileEditorManagerKeys
 import com.intellij.openapi.fileEditor.history.HistoryEntry
-import com.intellij.openapi.fileEditor.workspace.impl.workspaceFileEditorManagerOf
+import com.intellij.openapi.fileEditor.workspace.impl.projectEditorTree
 import com.intellij.openapi.keymap.Keymap
 import com.intellij.openapi.keymap.KeymapManager
 import com.intellij.openapi.keymap.KeymapUtil
@@ -203,8 +203,7 @@ internal class EditorEmptyTextPainterTest {
     registerComponentProvider(disposable, disposedComponents)
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val splitters = EditorsSplitters(
-      workspaceManager = workspaceFileEditorManagerOf(manager),
-      treeOwner = manager,
+      tree = requireNotNull(projectEditorTree(manager.project)),
       isMainTree = false,
       coroutineScope = scope,
     )

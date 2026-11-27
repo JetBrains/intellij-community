@@ -10,6 +10,7 @@ import com.intellij.openapi.fileEditor.workspace.EditorCloseRequest
 import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
 import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
 import com.intellij.openapi.fileEditor.workspace.EditorTabPlace
+import com.intellij.openapi.fileEditor.workspace.EditorTabPreview
 import com.intellij.openapi.fileEditor.workspace.impl.WorkspaceFileEditorManagerImpl
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
@@ -71,6 +72,24 @@ internal class WorkspaceOneWindowTest {
 
     assertThat(setup.workspaceManager.windows.flatMap { it.composites().toList() }).containsExactly(a)
     assertThat(b.isDisposeStarted).isTrue()
+    assertThat(setup.memberManager.openFiles).isEmpty()
+  }
+
+  @Test
+  fun trimToSizeClosesThePreviewTabOfTheMemberAndKeepsThePinnedTabOfTheHost(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+    val setup = fixture.get()
+    val file = setup.createFile(setup.hostProject, "shared.txt")
+    val a = setup.hostManager.open(EditorOpenRequest(file, EditorTabActivation.SELECT, pin = true)) as EditorComposite
+    val b = setup.memberManager.open(EditorOpenRequest(file, EditorTabActivation.SELECT, preview = EditorTabPreview.FORCED_PREVIEW)) as EditorComposite
+    val window = setup.workspaceManager.windowOf(a)!!
+    assertThat(window.composites().toList()).containsExactly(a, b)
+    assertThat(a.isPinned).isTrue()
+    assertThat(b.isPreview).isTrue()
+
+    window.trimToSize(fileToIgnore = null, transferFocus = false)
+
+    assertThat(window.composites().toList()).containsExactly(a)
+    assertThat(setup.hostManager.openFiles).containsExactly(file)
     assertThat(setup.memberManager.openFiles).isEmpty()
   }
 

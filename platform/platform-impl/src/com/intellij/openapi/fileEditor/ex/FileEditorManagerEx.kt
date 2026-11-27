@@ -258,7 +258,6 @@ abstract class FileEditorManagerEx : FileEditorManager(), ProjectFileEditorManag
     require(request.openMode == FileEditorOpenMode.MANAGED || request.openMode == FileEditorOpenMode.DEFAULT) {
       "An explicit window requires MANAGED or DEFAULT placement"
     }
-    require(window.manager === this) { "The window belongs to another editor manager" }
     return requestOpen(request.toEditorOpenRequest(file, window.tabPlace()))
   }
 
@@ -279,7 +278,6 @@ abstract class FileEditorManagerEx : FileEditorManager(), ProjectFileEditorManag
     require(request.openMode == FileEditorOpenMode.MANAGED || request.openMode == FileEditorOpenMode.DEFAULT) {
       "An explicit window requires MANAGED or DEFAULT placement"
     }
-    require(window.manager === this) { "The window belongs to another editor manager" }
     return open(request.toEditorOpenRequest(file, window.tabPlace()))
   }
 

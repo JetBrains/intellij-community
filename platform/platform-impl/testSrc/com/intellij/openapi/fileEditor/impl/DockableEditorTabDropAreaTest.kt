@@ -40,7 +40,7 @@ internal class DockableEditorTabDropAreaTest {
     },
     openAfterCreation = true,
   )
-  private val managerFixture = projectFixture.fileEditorManagerFixture(initDockableContentFactory = true)
+  private val managerFixture = projectFixture.fileEditorManagerFixture()
 
   @Test
   fun `the placeholder covers the header when the first tab is dragged to a side`(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {

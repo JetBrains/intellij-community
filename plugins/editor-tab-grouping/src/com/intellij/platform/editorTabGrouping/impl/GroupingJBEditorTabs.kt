@@ -583,9 +583,9 @@ internal open class GroupingJBEditorTabs(
 }
 
 internal class GroupingEditorTabsFactory : EditorTabsFactory {
-  override fun create(coroutineScope: CoroutineScope, parentDisposable: Disposable, window: EditorWindow): EditorTabs =
+  override fun create(coroutineScope: CoroutineScope, parentDisposable: Disposable, window: EditorWindow, hostProject: Project): EditorTabs =
     GroupingJBEditorTabs(
-      project = window.manager.project,
+      project = hostProject,
       parentDisposable = parentDisposable,
       coroutineScope = coroutineScope,
       tabListOptions = createEditorTabListOptions(),

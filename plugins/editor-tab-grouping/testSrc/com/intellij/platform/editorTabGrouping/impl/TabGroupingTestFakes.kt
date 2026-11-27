@@ -5,6 +5,7 @@ import com.intellij.configurationStore.NonPersistentStore
 import com.intellij.mock.MockProjectEx
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.components.impl.stores.IComponentStore
+import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.impl.EditorWindow
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
 import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
@@ -118,6 +119,10 @@ internal fun createTestEditorWindow(project: MockProjectEx, parentDisposable: Di
   // The constructor registers a listener under the manager itself. Without a parent the manager
   // stays under the root disposable and the leak check fails after the test class.
   Disposer.register(parentDisposable, manager)
+  // a test reads the manager of the project as the source of a file event, as the window has no manager
+  if (project.getService(FileEditorManager::class.java) == null) {
+    project.registerService(FileEditorManager::class.java, manager)
+  }
   return EditorWindow(WorkspaceFileEditorManager.getInstance(project.workspace), coroutineScope)
 }
 

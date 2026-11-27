@@ -5,6 +5,7 @@ import com.intellij.ide.impl.OpenProjectTask
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.fileEditor.impl.createEditorDockContainer
+import com.intellij.openapi.fileEditor.workspace.impl.projectEditorTree
 import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
@@ -129,7 +130,7 @@ class EditorOpenDockedWindowTest {
   private fun checkReuse(suspending: Boolean, selectAsCurrent: Boolean): Unit = timeoutRunBlocking {
     withContext(Dispatchers.EDT) {
       val manager = managerFixture.get()
-      val container = createEditorDockContainer(manager, false, this@timeoutRunBlocking.childScope("test dock"), false)
+      val container = createEditorDockContainer(requireNotNull(projectEditorTree(manager.project)), false, this@timeoutRunBlocking.childScope("test dock"), false)
       val dockDisposable = Disposer.newDisposable(disposable)
       Disposer.register(dockDisposable, container)
       DockManager.getInstance(projectFixture.get()).register(container, dockDisposable)

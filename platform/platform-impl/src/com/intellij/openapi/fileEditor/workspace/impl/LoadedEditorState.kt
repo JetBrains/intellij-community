@@ -5,7 +5,6 @@ import com.intellij.openapi.fileEditor.impl.EditorSplitterState
 import org.jdom.Element
 
 /**
- * The saved editor state that [com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl.loadState] read, and the element
- * that it read it from.
+ * The saved editor state that [WorkspaceFileEditorManagerImpl.loadState] read, and the element that it read it from.
  */
 internal class LoadedEditorState(val splitterState: EditorSplitterState, val element: Element)

@@ -2049,11 +2049,7 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
       val file = getSourceFile("2.txt")
       val window = manager.splitters.openInRightSplit(file, false)!!
       val request = FileEditorOpenRequest.defaults()
-      val foreignManager = Mock.MyFileEditorManager()
-      assertFailsWith<IllegalArgumentException> {
-        if (suspending) foreignManager.openFileInWindow(file, window, request)
-        else foreignManager.requestOpenFileInWindow(file, window, request)
-      }
+      // each window is of the one tree of the workspace, so no manager refuses a window
       assertFailsWith<IllegalArgumentException> {
         val conflictingRequest = request.withOpenMode(FileEditorOpenMode.RIGHT_SPLIT)
         if (suspending) manager.openFileInWindow(file, window, conflictingRequest)

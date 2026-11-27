@@ -9,6 +9,7 @@ import com.intellij.openapi.actionSystem.ActionPlaces
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.application.EDT
+import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.FileEditorManagerListener
 import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.util.Disposer
@@ -333,7 +334,7 @@ class GroupTabCollapseBehaviorTest {
       val tabs = makeTabsWithAlphaGroup()
       val beta2 = tabs.tabByText("beta2")
       tabs.select(tabs.tabByText("beta1"), false)
-      val manager = tabs.editorWindow.manager
+      val manager = FileEditorManager.getInstance(project)
       val file = beta2.`object` as VirtualFile
 
       project.messageBus.syncPublisher(FileEditorManagerListener.Before.FILE_EDITOR_MANAGER).beforeFileClosed(manager, file)
@@ -486,7 +487,7 @@ class GroupTabCollapseBehaviorTest {
       tabs.select(tabs.tabByText("beta1"), false)
       animation.finishNow()
       tabs.doLayout()
-      val manager = tabs.editorWindow.manager
+      val manager = FileEditorManager.getInstance(project)
       val file = beta2.`object` as VirtualFile
 
       project.messageBus.syncPublisher(FileEditorManagerListener.Before.FILE_EDITOR_MANAGER).beforeFileClosed(manager, file)
@@ -511,7 +512,7 @@ class GroupTabCollapseBehaviorTest {
       // The selected tab is in the one group, so no group is collapsed when the close starts.
       tabs.select(alpha3, false)
       tabs.doLayout()
-      val manager = tabs.editorWindow.manager
+      val manager = FileEditorManager.getInstance(project)
       val file = alpha3.`object` as VirtualFile
       val hiddenStates = ArrayList<Boolean>()
       tabs.addListener(object : TabsListener {

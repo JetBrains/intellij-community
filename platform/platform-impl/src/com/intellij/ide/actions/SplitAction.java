@@ -5,6 +5,7 @@ import com.intellij.openapi.actionSystem.ActionUpdateThread;
 import com.intellij.openapi.actionSystem.AnAction;
 import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.actionSystem.remoting.ActionRemoteBehaviorSpecification;
+import com.intellij.openapi.fileEditor.FileEditorManager;
 import com.intellij.openapi.fileEditor.FileEditorManagerKeys;
 import com.intellij.openapi.fileEditor.impl.EditorComposite;
 import com.intellij.openapi.fileEditor.impl.EditorWindow;
@@ -12,6 +13,7 @@ import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl;
 import com.intellij.openapi.fileEditor.impl.FileEditorSplitCopy;
 import com.intellij.openapi.fileEditor.workspace.EditorClosePurpose;
 import com.intellij.openapi.project.DumbAware;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Key;
 import com.intellij.openapi.vfs.VirtualFile;
 import org.jetbrains.annotations.NotNull;
@@ -46,7 +48,10 @@ public abstract class SplitAction extends AnAction implements DumbAware, ActionR
 
     VirtualFile file = window.getContextFile();
     if (!closeSource && file != null && FileEditorManagerImpl.forbidSplitFor(file)) {
-      FileEditorSplitCopy.open(window.getManager().getProject(), file, copy -> window.split(orientation, true, copy, true));
+      Project project = projectOfTab(window, file);
+      if (project != null) {
+        FileEditorSplitCopy.open(project, file, copy -> window.split(orientation, true, copy, true));
+      }
       return;
     }
 
@@ -86,10 +91,19 @@ public abstract class SplitAction extends AnAction implements DumbAware, ActionR
     if (file == null || window == null) {
       return false;
     }
-    if (!closeSource && !FileEditorManagerImpl.canOpenInSplit(window.getManager(), file, /* allowSplitCopy = */ true)) {
-      return false;
+    if (!closeSource) {
+      Project project = projectOfTab(window, file);
+      if (project == null || !FileEditorManagerImpl.canOpenInSplit(FileEditorManager.getInstance(project), file, /* allowSplitCopy = */ true)) {
+        return false;
+      }
     }
     int minimum = closeSource ? 2 : 1;
     return window.getTabCount() >= minimum;
+  }
+
+  /** The project of the tab of {@code file} in {@code window}. A window of a workspace holds the tabs of several projects. */
+  private static @Nullable Project projectOfTab(@NotNull EditorWindow window, @NotNull VirtualFile file) {
+    EditorComposite composite = window.getComposite(file);
+    return composite == null ? null : composite.project;
   }
 }

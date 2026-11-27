@@ -8,6 +8,7 @@ import com.intellij.openapi.fileEditor.impl.EditorComposite
 import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
 import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
 import com.intellij.openapi.fileEditor.workspace.impl.SelectionState
+import com.intellij.openapi.fileEditor.workspace.impl.WorkspaceFileEditorManagerImpl
 import com.intellij.openapi.fileEditor.workspace.impl.collectEditorSelectionChanges
 import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.Project
@@ -21,6 +22,7 @@ import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.twoProjectWorkspaceFixture
 import com.intellij.util.ui.EDT
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -30,6 +32,7 @@ import org.junit.jupiter.api.Test
 import java.beans.PropertyChangeListener
 import javax.swing.JComponent
 import javax.swing.JPanel
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 /** The selection events of the workspace manager with two real project managers. */
@@ -197,14 +200,25 @@ internal class FileEditorManagerWorkspaceSelectionTest {
     return "$thread, $lock"
   }
 
-  /** Registers an editor of each file of [files]. Each editor adds its `selectNotify` and `deselectNotify` calls to the result. */
-  private fun registerRecordingEditors(disposable: Disposable, files: Set<VirtualFile>): MutableList<String> {
+  /**
+   * Registers an editor of each file of [files] with [policy]. Each editor adds its `selectNotify` and `deselectNotify` calls
+   * to the result.
+   */
+  private fun registerRecordingEditors(
+    disposable: Disposable,
+    files: Set<VirtualFile>,
+    policy: FileEditorPolicy = FileEditorPolicy.HIDE_DEFAULT_EDITOR,
+  ): MutableList<String> {
     val notifications = mutableListOf<String>()
-    FileEditorProviderBean.EP_NAME.point.registerExtension(FileEditorProviderBean(RecordingProvider(files, notifications)), disposable)
+    FileEditorProviderBean.EP_NAME.point.registerExtension(FileEditorProviderBean(RecordingProvider(files, notifications, policy)), disposable)
     return notifications
   }
 
-  private class RecordingProvider(private val files: Set<VirtualFile>, private val notifications: MutableList<String>) : FileEditorProvider, DumbAware {
+  private class RecordingProvider(
+    private val files: Set<VirtualFile>,
+    private val notifications: MutableList<String>,
+    private val policy: FileEditorPolicy,
+  ) : FileEditorProvider, DumbAware {
     override fun accept(project: Project, file: VirtualFile): Boolean = file in files
 
     override fun acceptRequiresReadAction(): Boolean = false
@@ -213,7 +227,7 @@ internal class FileEditorManagerWorkspaceSelectionTest {
 
     override fun getEditorTypeId(): String = "workspace-selection-recording"
 
-    override fun getPolicy(): FileEditorPolicy = FileEditorPolicy.HIDE_DEFAULT_EDITOR
+    override fun getPolicy(): FileEditorPolicy = policy
   }
 
   private class RecordingEditor(private val file: VirtualFile, private val notifications: MutableList<String>) : UserDataHolderBase(), FileEditor {

@@ -11,6 +11,8 @@ import com.intellij.openapi.application.UI
 import com.intellij.openapi.application.asContextElement
 import com.intellij.openapi.application.impl.InternalUICustomization
 import com.intellij.openapi.application.readAction
+import com.intellij.openapi.components.service
+import com.intellij.openapi.components.serviceIfCreated
 import com.intellij.openapi.fileEditor.FileEditor
 import com.intellij.openapi.fileEditor.impl.DockableEditorTabbedContainer
 import com.intellij.openapi.fileEditor.impl.EditorComposite
@@ -22,14 +24,16 @@ import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
 import com.intellij.openapi.fileEditor.impl.TabToOpenOnStartup
 import com.intellij.openapi.fileEditor.impl.composite
 import com.intellij.openapi.fileEditor.impl.isSingletonFileEditor
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Pair
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.wm.IdeFocusManager
+import com.intellij.openapi.workspace.LegacyWorkspaceHostApi
+import com.intellij.openapi.workspace.Workspace
 import com.intellij.platform.util.coroutines.childScope
 import com.intellij.ui.docking.DockContainer
 import com.intellij.ui.docking.DockManager
-import com.intellij.ui.docking.impl.dockManagerIfCreated
 import com.intellij.ui.tabs.TabInfo
 import com.intellij.util.StartupUiGate
 import com.intellij.util.concurrency.annotations.RequiresEdt
@@ -41,10 +45,14 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.future.asCompletableFuture
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -55,20 +63,17 @@ import java.util.concurrent.atomic.AtomicReference
 import javax.swing.JComponent
 import javax.swing.JTabbedPane
 
-/**
- * The one UI tree of a workspace, kept by the workspace manager. It holds the tabs of each member project.
- * A project manager with no workspace keeps a tree of its own.
- */
+/** The one UI tree of a workspace, kept by the workspace manager. It holds the tabs of each member project. */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class ProjectEditorTree(
   val coroutineScope: CoroutineScope,
+  /** The workspace manager that keeps this tree. */
+  val workspaceManager: WorkspaceFileEditorManagerImpl,
   useUiInHeadlessMode: Boolean,
-  /**
-   * The project manager that asked for the tree first. The splitters and the dock reads of this tree use it until the
-   * one tree readers move to the workspace.
-   */
-  private val splittersOwner: FileEditorManagerImpl,
 ) {
+  private val workspace: Workspace
+    get() = workspaceManager.workspace
+
   // temporarily used during initialization
   val state: AtomicReference<LoadedEditorState?> = AtomicReference<LoadedEditorState?>()
 
@@ -83,6 +88,9 @@ internal class ProjectEditorTree(
    */
   val layoutRestored: CompletableDeferred<Unit> = CompletableDeferred()
 
+  // before the init block, because the init block registers the dock factory in the unit test mode
+  private var isDockFactoryRegistered = false
+
   private val dockable: Lazy<DockableEditorTabbedContainer> = lazy {
     DockableEditorTabbedContainer(
       splitters = mainSplitters,
@@ -94,6 +102,21 @@ internal class ProjectEditorTree(
   val selectionHistory: SelectionHistory = SelectionHistory()
 
   val splitterFlow: MutableSharedFlow<EditorsSplitters> = MutableSharedFlow<EditorsSplitters>(replay = 1, onBufferOverflow = BufferOverflow.DROP_LATEST)
+
+  private val _closingProjects = MutableStateFlow<Set<Project>>(emptySet())
+
+  /** The projects whose close started while this tree can still hold their tabs. The selection of the workspace skips their tabs. */
+  val closingProjects: StateFlow<Set<Project>> = _closingProjects.asStateFlow()
+
+  /** Makes the selection of the workspace skip each tab of [project] from now on. */
+  fun addClosingProject(project: Project) {
+    _closingProjects.update { it + project }
+  }
+
+  /** Forgets [project] after its tabs left this tree, so this tree keeps no reference to the closed project. */
+  fun removeClosingProject(project: Project) {
+    _closingProjects.update { it - project }
+  }
 
   val dockContainer: DockContainer?
     get() = dockable.value
@@ -117,12 +140,14 @@ internal class ProjectEditorTree(
 
     if (ApplicationManager.getApplication().isUnitTestMode || useUiInHeadlessMode) {
       initJob = CompletableDeferred(value = Unit)
-      mainSplitters = createEditorsSplitters(manager = splittersOwner, coroutineScope = coroutineScope)
+      mainSplitters = createEditorsSplitters(tree = this, coroutineScope = coroutineScope)
       check(splitterFlow.tryEmit(mainSplitters))
+      // no frame restores the saved windows here
+      initDockableContentFactory()
     }
     else {
       initJob = coroutineScope.launch(Dispatchers.UI + ModalityState.any().asContextElement()) {
-        val component = createEditorsSplitters(manager = splittersOwner, coroutineScope = coroutineScope)
+        val component = createEditorsSplitters(tree = this@ProjectEditorTree, coroutineScope = coroutineScope)
         component.isFocusable = false
         InternalUICustomization.getInstance()?.configureEditorsSplitters(component)
         // prepare for toolwindow manager
@@ -147,9 +172,20 @@ internal class ProjectEditorTree(
     initJob.join()
   }
 
-  /** Registers the editor dock factory of [splittersOwner]. Each other project manager registers its own factory. */
+  /**
+   * Registers the one editor dock factory of this tree, one time. The registration restores the saved detached windows,
+   * so the frame allocator calls it after the restore of the editors. A tree with no dock manager registers nothing.
+   */
+  // the workspace of the default project has no frame, and only its host project is the default project
+  @OptIn(LegacyWorkspaceHostApi::class)
+  @RequiresEdt(generateAssertion = false /* IJPL-115548 */)
   fun initDockableContentFactory() {
-    splittersOwner.initDockableContentFactory()
+    if (isDockFactoryRegistered || workspace.hostProject.isDefault) {
+      return
+    }
+    val dockManager = workspace.service<DockManager>()
+    isDockFactoryRegistered = true
+    registerEditorDockFactory(tree = this, dockManager = dockManager, coroutineScope = coroutineScope)
   }
 
   val component: JComponent?
@@ -160,7 +196,7 @@ internal class ProjectEditorTree(
       return emptySet()
     }
 
-    val dockContainers = dockManagerIfCreated(splittersOwner.project)?.containers ?: emptyList()
+    val dockContainers = workspace.serviceIfCreated<DockManager>()?.containers ?: emptyList()
     if (dockContainers.isEmpty() || (dockContainers.singleOrNull() as? DockableEditorTabbedContainer)?.splitters === mainSplitters) {
       return setOf(mainSplitters)
     }
@@ -176,11 +212,13 @@ internal class ProjectEditorTree(
     return result
   }
 
+  // the frame of the tree closes with the host project
+  @OptIn(LegacyWorkspaceHostApi::class)
   private fun getActiveSplittersAsync(): Deferred<EditorsSplitters?> {
     val result = CompletableDeferred<EditorsSplitters?>()
     val focusManager = IdeFocusManager.getGlobalInstance()
     focusManager.doWhenFocusSettlesDown {
-      result.complete(if (splittersOwner.project.isDisposed) null else getDockContainer(focusManager.focusOwner)?.splitters ?: mainSplitters)
+      result.complete(if (workspace.hostProject.isDisposed) null else getDockContainer(focusManager.focusOwner)?.splitters ?: mainSplitters)
     }
     return result
   }
@@ -200,7 +238,9 @@ internal class ProjectEditorTree(
     return container?.splitters ?: mainSplitters
   }
 
-  private fun getDockContainer(focusOwner: Component?): DockableEditorTabbedContainer? = splittersOwner.dockContainerFor(focusOwner)
+  private fun getDockContainer(focusOwner: Component?): DockableEditorTabbedContainer? {
+    return workspace.serviceIfCreated<DockManager>()?.getContainerFor(focusOwner) { it is DockableEditorTabbedContainer } as DockableEditorTabbedContainer?
+  }
 
   val windowSplitCount: Int
     get() = getActiveSplitterSync().splitCount
@@ -303,7 +343,7 @@ internal class ProjectEditorTree(
   }
 
   fun getSplittersFor(component: Component): EditorsSplitters {
-    val dockContainer = DockManager.getInstance(splittersOwner.project).getContainerFor(component) { it is DockableEditorTabbedContainer }
+    val dockContainer = workspace.service<DockManager>().getContainerFor(component) { it is DockableEditorTabbedContainer }
     return if (dockContainer is DockableEditorTabbedContainer) dockContainer.splitters else mainSplitters
   }
 

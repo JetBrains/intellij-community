@@ -63,6 +63,7 @@ import com.intellij.openapi.util.SystemInfoRt
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.openapi.util.text.HtmlChunk
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.openapi.workspace.LegacyWorkspaceHostApi
 import com.intellij.toolWindow.ToolWindowHeader
 import com.intellij.ui.ColorUtil
 import com.intellij.ui.ComponentWithMnemonics
@@ -153,13 +154,15 @@ class EditorTabbedContainer internal constructor(
     }
 
     val editorTabsFactory = EditorTabsFactory.EP_NAME.extensionList.firstOrNull()
-    editorTabs = editorTabsFactory?.create(coroutineScope, disposable, window)
+    // the tab row shows the tabs of each project, and the factory takes one project: the host project of the frame
+    @OptIn(LegacyWorkspaceHostApi::class)
+    val hostProject = window.owner.workspace.hostProject
+    editorTabs = editorTabsFactory?.create(coroutineScope, disposable, window, hostProject)
                  ?: EditorTabs(coroutineScope = coroutineScope, parentDisposable = disposable, window = window)
 
     dragOutDelegate = EditorTabbedContainerDragOutDelegate(window = window, editorTabs = editorTabs)
 
-    val workspace = window.owner.workspace
-    workspace?.messageBus?.connect(coroutineScope)?.subscribe(FileEditorManagerListener.WORKSPACE_FILE_EDITOR_MANAGER, object : FileEditorManagerListener {
+    window.owner.workspace.messageBus.connect(coroutineScope).subscribe(FileEditorManagerListener.WORKSPACE_FILE_EDITOR_MANAGER, object : FileEditorManagerListener {
       override fun fileOpened(source: FileEditorManager, file: VirtualFile) {
         editorTabs.updateActive()
       }
@@ -170,29 +173,6 @@ class EditorTabbedContainer internal constructor(
 
       override fun selectionChanged(event: FileEditorManagerEvent) {
         editorTabs.updateActive()
-      }
-    })
-    // FIXME[khb]: per-project workaround, will be removed
-    //  With no workspace, the tab row still listens to the bus of the project that owns its tree. With a workspace, this listener does nothing.
-    //  The future form: the tab row listens only to `WORKSPACE_FILE_EDITOR_MANAGER` on the workspace bus.
-    val project = window.manager.project
-    project.messageBus.connect(coroutineScope).subscribe(FileEditorManagerListener.FILE_EDITOR_MANAGER, object : FileEditorManagerListener {
-      override fun fileOpened(source: FileEditorManager, file: VirtualFile) {
-        if (workspace == null) {
-          editorTabs.updateActive()
-        }
-      }
-
-      override fun fileClosed(source: FileEditorManager, file: VirtualFile) {
-        if (workspace == null) {
-          editorTabs.updateActive()
-        }
-      }
-
-      override fun selectionChanged(event: FileEditorManagerEvent) {
-        if (workspace == null) {
-          editorTabs.updateActive()
-        }
       }
     })
     editorTabs.addListener(object : TabsListener {
@@ -646,7 +626,8 @@ private const val EDITOR_TABS_ENTRY_POINT_ACTION_GROUP_ID: String = "EditorTabsE
 
 @Internal
 interface EditorTabsFactory {
-  fun create(coroutineScope: CoroutineScope, parentDisposable: Disposable, window: EditorWindow): EditorTabs
+  /** Creates the tab row of [window]. [hostProject] is the project that owns the frame of the window. */
+  fun create(coroutineScope: CoroutineScope, parentDisposable: Disposable, window: EditorWindow, hostProject: Project): EditorTabs
 
   companion object {
     @Internal
@@ -668,8 +649,10 @@ open class EditorTabs(
   coroutineScope = coroutineScope,
   tabListOptions = tabListOptions,
 ), ComponentWithMnemonics, EditorWindowHolder, CloseTarget {
+  // the tab row shows the tabs of each project, and JBEditorTabs takes one project: the host project of the frame
+  @OptIn(LegacyWorkspaceHostApi::class)
   constructor(coroutineScope: CoroutineScope, parentDisposable: Disposable, window: EditorWindow) : this(
-    project = window.owner.hostProject,
+    project = window.owner.workspace.hostProject,
     parentDisposable = parentDisposable,
     coroutineScope = coroutineScope,
     tabListOptions = createEditorTabListOptions(),

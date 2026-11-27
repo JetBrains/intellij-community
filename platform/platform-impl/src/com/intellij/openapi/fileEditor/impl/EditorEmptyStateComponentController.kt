@@ -14,6 +14,7 @@ import com.intellij.openapi.editor.impl.awaitEditorClassesPreparation
 import com.intellij.openapi.extensions.PluginDescriptor
 import com.intellij.openapi.fileEditor.FileEditorManagerKeys
 import com.intellij.openapi.wm.IdeFocusManager
+import com.intellij.openapi.workspace.LegacyWorkspaceHostApi
 import com.intellij.toolWindow.InternalDecoratorImpl
 import com.intellij.ui.ClientProperty
 import com.intellij.ui.ComponentUtil
@@ -302,6 +303,8 @@ internal class EditorEmptyStateComponentController(
    * Requested through [IdeFocusManager] rather than by [JComponent.requestFocus], for the same reason [focusEditorOnComposite] does:
    * this runs while the frame may still be settling its own focus.
    */
+  // the focus request takes the project of the frame, the host project
+  @OptIn(LegacyWorkspaceHostApi::class)
   private fun focusClaimedComponent(request: EmptyStateFocusRequest): FocusOutcome {
     val target = preferredFocusedComponent()
     if (target == null) {
@@ -327,7 +330,7 @@ internal class EditorEmptyStateComponentController(
     request.settled.invokeOnCompletion {
       focusManager.removePropertyChangeListener("focusOwner", focusOwnerListener)
     }
-    val project = splitters.hostProject
+    val project = splitters.workspace.hostProject
     IdeFocusManager.getInstance(project).requestFocusInProject(target, project).doWhenRejected(Runnable {
       request.settled.complete(Unit)
     })

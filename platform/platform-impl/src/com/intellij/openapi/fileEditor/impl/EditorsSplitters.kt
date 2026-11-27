@@ -49,11 +49,11 @@ import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
 import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
 import com.intellij.openapi.fileEditor.workspace.EditorTabPlace
 import com.intellij.openapi.fileEditor.workspace.EditorTabPreview
-import com.intellij.openapi.fileEditor.workspace.ProjectFileEditorManager
 import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
-import com.intellij.openapi.fileEditor.workspace.impl.EditorTabUiListener
+import com.intellij.openapi.fileEditor.workspace.impl.ProjectEditorTree
 import com.intellij.openapi.fileEditor.workspace.impl.WorkspaceFileEditorManagerImpl
 import com.intellij.openapi.fileEditor.workspace.impl.fileEditorManager
+import com.intellij.openapi.fileEditor.workspace.impl.fileEditorManagerOf
 import com.intellij.openapi.fileEditor.workspace.impl.refreshTabPresentation
 import com.intellij.openapi.fileEditor.workspace.impl.setBaseTabTitle
 import com.intellij.openapi.keymap.Keymap
@@ -64,7 +64,6 @@ import com.intellij.openapi.project.ProjectLocator
 import com.intellij.openapi.ui.Divider
 import com.intellij.openapi.ui.OnePixelDivider
 import com.intellij.openapi.ui.Splitter
-import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.Iconable
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.io.FileTooBigException
@@ -112,6 +111,7 @@ import com.intellij.ui.ExperimentalUI
 import com.intellij.ui.JBColor
 import com.intellij.ui.LayeredIcon
 import com.intellij.ui.awt.RelativePoint
+import com.intellij.ui.docking.DockContainer
 import com.intellij.ui.icons.decodeCachedImageIconFromByteArray
 import com.intellij.ui.scale.JBUIScale
 import com.intellij.ui.tabs.JBTabs
@@ -208,55 +208,45 @@ internal const val NON_TEXT_EDITOR_RESTORING_TILL_PAINT: @NonNls String = "non-t
 @Suppress("LeakingThis", "IdentifierGrammar")
 @DirtyUI
 open class EditorsSplitters internal constructor(
-  /** The workspace manager of the tree, or `null` with no workspace. */
-  @Internal internal val workspaceManager: WorkspaceFileEditorManagerImpl?,
-  // FIXME[khb]: per-project workaround, will be removed
-  //  The splitters belong to the tree of one project manager, and their workspace manager can be `null`.
-  //  The future form: `private val tree: ProjectEditorTree`, the one tree. It gives `workspaceManager`, never `null`, and `hostProject`.
-  private val treeOwner: ProjectFileEditorManager,
+  /** The tree of these splitters. */
+  private val tree: ProjectEditorTree,
   /** `true` for the main splitters of a tree, `false` for a dock window. */
   @Internal internal val isMainTree: Boolean,
   @Internal @JvmField val coroutineScope: CoroutineScope,
 ) : JPanel(EditorsSplittersLayout()), UISettingsListener {
-  // FIXME[khb]: per-project workaround, will be removed
-  //  A site of the tab UI can still read the project manager that owns the tree.
-  //  The future form: no `manager`. A site reads the project of a composite, `hostProject` or `activeProject`.
-  @Deprecated("The tab UI has no project manager. Use the project of a composite.")
+  /** The workspace manager of the tree. */
   @get:Internal
-  val manager: FileEditorManagerImpl
-    get() = treeOwner as FileEditorManagerImpl
+  internal val workspaceManager: WorkspaceFileEditorManagerImpl
+    get() = tree.workspaceManager
 
-  /** The workspace of the tree. `null` where the project of the tree has no workspace. */
+  /** The workspace of the tree. */
   @get:ApiStatus.Experimental
-  val workspace: Workspace?
-    get() = workspaceManager?.workspace
-
-  // FIXME[khb]: per-project workaround, will be removed
-  //  The future form: `tree.hostProject`.
-  /** The project that owns the frame of the tree. */
-  @OptIn(LegacyWorkspaceHostApi::class)
-  internal val hostProject: Project
-    get() = workspaceManager?.workspace?.hostProject ?: treeOwner.project
+  val workspace: Workspace
+    get() = workspaceManager.workspace
 
   /** The active project of the frame, for a drop and an action with no tab. */
   internal val activeProject: Project
-    get() = IdeFrameGuests.activeProjectOf(hostProject)
+    // the frame keeps its active project under the host project
+    @OptIn(LegacyWorkspaceHostApi::class)
+    get() = IdeFrameGuests.activeProjectOf(workspace.hostProject)
 
-  // FIXME[khb]: per-project workaround, will be removed
-  //  With no workspace manager, the splitters call the listener of the project manager that owns the tree.
-  //  The future form: the tab UI publishes only through `workspaceManager.tabUiPublisher`.
-  /** The publisher of the tab UI events on the workspace bus. With no workspace, the listener of the manager of the tree. */
-  internal val tabUiPublisher: EditorTabUiListener
-    get() = workspaceManager?.tabUiPublisher ?: manager.tabUiListener
+  /** The root component of the tree: its main splitters. */
+  internal val treeComponent: JComponent?
+    get() = tree.component
 
-  /** Tells the listeners that the tab UI holds [composite] no more. When no listener disposed it, this call disposes it. */
-  @RequiresEdt(generateAssertion = false /* IJPL-115548 */)
-  internal fun releaseComposite(composite: EditorComposite) {
-    tabUiPublisher.compositeReleased(composite)
-    if (!composite.isDisposeStarted) {
-      Disposer.dispose(composite)
-    }
+  /** Removes the record of [file] in [window] from the selection history of the tree. */
+  internal fun removeSelectionRecord(file: VirtualFile, window: EditorWindow) {
+    tree.removeSelectionRecord(file, window)
   }
+
+  /** The editor dock container of the main splitters of the tree. */
+  internal val mainDockContainer: DockContainer?
+    get() = tree.dockContainer
+
+  /** The project manager of the host project, which restores the saved layout of the tree. */
+  // the saved layout of the tree is in the state of the host project
+  @OptIn(LegacyWorkspaceHostApi::class)
+  private fun hostManager(): FileEditorManagerImpl? = fileEditorManagerOf(workspace.hostProject)
 
   companion object {
     const val SPLITTER_KEY: @NonNls String = "EditorsSplitters"
@@ -501,13 +491,15 @@ open class EditorsSplitters internal constructor(
   /**
    * Reports the empty state once, when startup restored no editors and project open opened none of its own.
    */
+  // the statistics event takes a project, and the empty state belongs to the frame of the host project
+  @OptIn(LegacyWorkspaceHostApi::class)
   private fun logEmptyStateIfNoEditorsWereRestored() {
     if (!noEditorsToRestore) {
       return
     }
     noEditorsToRestore = false
     if (EditorEmptyTextPainter.isEnabled() && showEmptyText()) {
-      FileEditorCollector.logEditorEmptyState(hostProject, EmptyStateCause.NO_EDITORS_TO_RESTORE)
+      FileEditorCollector.logEditorEmptyState(workspace.hostProject, EmptyStateCause.NO_EDITORS_TO_RESTORE)
     }
   }
 
@@ -533,6 +525,8 @@ open class EditorsSplitters internal constructor(
    *
    * Whether it is also shown right away is decided separately, by [beginStartupEmptyStatePresentationHold] and its release.
    */
+  // the frame allocator keeps the startup activity on the host project
+  @OptIn(LegacyWorkspaceHostApi::class)
   @RequiresEdt
   internal fun finishStartupEditorRestore() {
     disposeStartupSkeleton()
@@ -544,7 +538,7 @@ open class EditorsSplitters internal constructor(
     // a JetBrains Client restores no editor of its own, so its editors come later, and the daemon reports them
     ownsStartupContent = reportStartupPaint && shouldReopenEditorsOnStartup()
     if (reportStartupPaint) {
-      startupContentStart = (manager.project.getUserData(OPEN_FILES_ACTIVITY) as? ActivityImpl)?.start ?: StartUpMeasurer.getCurrentTime()
+      startupContentStart = (workspace.hostProject.getUserData(OPEN_FILES_ACTIVITY) as? ActivityImpl)?.start ?: StartUpMeasurer.getCurrentTime()
       // the selected editor can stay hidden, and `isPaintingOrigin` must not stay true for the life of the frame
       val context = Dispatchers.UI + ModalityState.any().asContextElement() + CoroutineName("EditorSplitters startup paint report timeout")
       coroutineScope.launch(context) {
@@ -682,6 +676,8 @@ open class EditorsSplitters internal constructor(
         .conflate()
         .collect {
           withContext(Dispatchers.EDT) {
+            // a tree of several projects reports the manager of the host project
+            val manager = hostManager() ?: return@withContext
             runCatching { publisher.currentWindowChanged(manager) }.getOrLogException(LOG)
           }
         }
@@ -733,6 +729,8 @@ open class EditorsSplitters internal constructor(
    * the start-up report that the content is ready after the highlighting. Any other kind also ends its activity and tells the start-up
    * report that the content is ready.
    */
+  // the frame allocator keeps the startup activity on the host project
+  @OptIn(LegacyWorkspaceHostApi::class)
   private fun reportStartupPaintIfSelectedEditorShown() {
     if (!ownsStartupContent && windows.isEmpty()) {
       reportStartupPaint = false
@@ -777,7 +775,7 @@ open class EditorsSplitters internal constructor(
 
     reportStartupPaint = false
     // a text editor that paints later is not the startup content, so it must not end `editor restoring till paint`
-    manager.project.putUserData(OPEN_FILES_ACTIVITY, null)
+    workspace.hostProject.putUserData(OPEN_FILES_ACTIVITY, null)
     val activityName = startupContent?.activityName ?: if (windows.isEmpty()) null else NON_TEXT_EDITOR_RESTORING_TILL_PAINT
     if (activityName != null) {
       StartUpMeasurer.addCompletedActivity(startupContentStart, StartUpMeasurer.getCurrentTime(), activityName, ActivityCategory.DEFAULT, null)
@@ -810,6 +808,8 @@ open class EditorsSplitters internal constructor(
     }
   }
 
+  // the frame allocator keeps the startup activity on the host project
+  @OptIn(LegacyWorkspaceHostApi::class)
   private fun endStartupPaintReportOnTimeout() {
     if (!reportStartupPaint) {
       return
@@ -823,7 +823,7 @@ open class EditorsSplitters internal constructor(
 
     LOG.warn("The startup content of the editor area is not shown in $startupPaintReportTimeout, so the start-up report gets no activity for it")
     StartUpMeasurer.addInstantEvent("startup content timeout")
-    manager.project.putUserData(OPEN_FILES_ACTIVITY, null)
+    workspace.hostProject.putUserData(OPEN_FILES_ACTIVITY, null)
     StartUpPerformanceService.getInstance().startupContentReady()
   }
 
@@ -895,6 +895,7 @@ open class EditorsSplitters internal constructor(
         return
       }
 
+      val manager = hostManager() ?: return
       manager.restoreTabs(splitters = this, state = state, requestFocus = requestFocus, isLazyComposite = false)
       withContext(Dispatchers.EDT) {
         validate()
@@ -935,16 +936,19 @@ open class EditorsSplitters internal constructor(
    * The frame calls it when it puts this area into the frame, before the project is ready for the restore.
    * Nothing happens when the area shows a component already, or when [state] has no editor to restore.
    */
+  // the saved layout belongs to the workspace, and the host project restores it
+  @OptIn(LegacyWorkspaceHostApi::class)
   @RequiresEdt
   internal fun showStartupSkeleton(state: EditorSplitterState, savedState: Element) {
+    val project = workspace.hostProject
     if (startupSkeleton != null || editorRootComponent() != null || !shouldDelayEmptyStatePresentation(state) ||
-        !EditorSkeletonPolicy.shouldShowStartupSkeleton(manager.project)) {
+        !EditorSkeletonPolicy.shouldShowStartupSkeleton(project)) {
       return
     }
     val skeleton = EditorsSplittersStartupSkeleton.create(
       state = state,
       savedState = savedState,
-      project = manager.project,
+      project = project,
       parentScope = coroutineScope,
     )
     startupSkeleton = skeleton
@@ -980,6 +984,8 @@ open class EditorsSplitters internal constructor(
     }
   }
 
+  // the frame allocator keeps the startup activity on the host project
+  @OptIn(LegacyWorkspaceHostApi::class)
   internal suspend fun createEditors(state: EditorSplitterState, emptyStateHidden: Boolean = false) {
     if (!emptyStateHidden && shouldDelayEmptyStatePresentation(state)) {
       withContext(Dispatchers.EDT) {
@@ -987,7 +993,7 @@ open class EditorsSplitters internal constructor(
         updateEmptyStateComponent()
       }
     }
-    startOpenFilesActivity(manager.project)
+    startOpenFilesActivity(workspace.hostProject)
     var finished = false
     try {
       if (!shouldReopenEditorsOnStartup()) {
@@ -995,6 +1001,7 @@ open class EditorsSplitters internal constructor(
         return
       }
 
+      val manager = hostManager() ?: return
       manager.restoreTabs(
         splitters = this,
         state = state,
@@ -1029,8 +1036,10 @@ open class EditorsSplitters internal constructor(
     }
   }
 
+  // the frame allocator sets this flag on the project that opens the frame, the host project
+  @OptIn(LegacyWorkspaceHostApi::class)
   private fun shouldReopenEditorsOnStartup(): Boolean {
-    if (FileEditorManagerKeys.DO_NOT_REOPEN_FILES.isIn(manager.project)) {
+    if (FileEditorManagerKeys.DO_NOT_REOPEN_FILES.isIn(workspace.hostProject)) {
       return false
     }
     if (PlatformUtils.isJetBrainsClient()) {
@@ -1401,10 +1410,7 @@ open class EditorsSplitters internal constructor(
     return windows().flatMap { window -> window.composites().filter { it.file == file } }.toList()
   }
 
-  // FIXME[khb]: per-project workaround, will be removed
-  //  It finds only the windows with a tab of the project of the manager that owns the tree.
-  //  The future form: `ProjectEditorTree.closeTabsOf(project, request)`, which gets the project from its caller.
-  private fun findWindows(file: VirtualFile): List<EditorWindow> = windows.filter { it.getComposite(manager.project, file) != null }
+  private fun findWindows(file: VirtualFile): List<EditorWindow> = windows.filter { window -> window.composites().any { it.file == file } }
 
   fun getWindows(): Array<EditorWindow> = windows.toTypedArray()
 
@@ -2091,7 +2097,7 @@ private fun getSplittersForProject(activeWindow: Window, project: Project?): Edi
     val fileEditorManager = FileEditorManagerEx.getInstanceEx(project)
     return fileEditorManager.getSplittersFor(activeWindow) ?: fileEditorManager.splitters
   }
-  return if (workspaceManager.getAllSplitters().isEmpty()) null else workspaceManager.getSplittersFor(activeWindow)
+  return workspaceManager.getSplittersFor(activeWindow)
 }
 
 // When the tool window is hidden by a shortcut, we want focus to return to previously focused splitters.

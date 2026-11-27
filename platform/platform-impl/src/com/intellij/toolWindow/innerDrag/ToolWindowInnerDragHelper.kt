@@ -551,10 +551,8 @@ internal class ToolWindowInnerDragHelper(parent: Disposable, val pane: JComponen
     val project = sourceDecorator.toolWindow.project
     if (!canDropIntoEditor(sourceDecorator, content, project)) return null
 
-    val editorManager = WorkspaceFileEditorManager.getInstance(project)
-    if (editorManager.getAllSplitters().isEmpty()) return null
-    val splitters = editorManager.getSplittersFor(pane)
-    return splitters.takeIf { UIUtil.getRootPane(it) === pane.rootPane }
+    val splitters = WorkspaceFileEditorManager.getInstance(project).getSplittersFor(pane)
+    return splitters?.takeIf { UIUtil.getRootPane(it) === pane.rootPane }
   }
 
   private fun highlightHintDropArea(dropLocation: DropLocation?) {

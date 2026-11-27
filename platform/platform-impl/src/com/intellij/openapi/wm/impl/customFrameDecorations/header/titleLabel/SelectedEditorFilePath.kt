@@ -307,7 +307,7 @@ internal open class SelectedEditorFilePath(frame: JFrame) {
     val fileEditorManager = FileEditorManager.getInstance(project)
     val file = withContext(Dispatchers.EDT) {
       val workspaceManager = if (fileEditorManager is FileEditorManagerImpl) WorkspaceFileEditorManager.getInstance(project) else null
-      val splitters = if (workspaceManager == null || workspaceManager.getAllSplitters().isEmpty()) null else workspaceManager.getSplittersFor(view)
+      val splitters = workspaceManager?.getSplittersFor(view)
       val file = splitters?.currentFile ?: fileEditorManager?.selectedEditor?.file
       if (file == null) {
         classTitle.classPath = ""
