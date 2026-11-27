@@ -63,14 +63,6 @@ interface WorkspaceFileEditorManager {
   /** The splitters that hold [component], else the main splitters. `null`: the tree has no main splitters yet. */
   fun getSplittersFor(component: Component): EditorsSplitters?
 
-  /**
-   * Interim: the open of the split mode frontend, with no wait. The manager of [project] opens the tab, and the place of
-   * [request] gives the window. `null`: no manager of [project], or no composite.
-   */
-  @ApiStatus.Internal
-  @RequiresEdt
-  fun openTab(project: Project, request: EditorOpenRequest): kotlin.Pair<EditorWindow, EditorComposite>?
-
   /** The window that shows the tab of [composite]. `null`: no window shows it. */
   @RequiresEdt(generateAssertion = false)
   fun windowOf(composite: EditorComposite): EditorWindow?

@@ -278,7 +278,7 @@ internal class ProjectFileEditorManagerTest {
   }
 
   private fun openTab(fileEditorManager: FileEditorManagerImpl, file: VirtualFile): Pair<EditorComposite, EditorWindow> {
-    fileEditorManager.openFile(file, true)
+    fileEditorManager.openBlocking(EditorOpenRequest(file, EditorTabActivation.FOCUS))
     val window = requireNotNull(fileEditorManager.currentWindow)
     return requireNotNull(window.getComposite(file)) to window
   }

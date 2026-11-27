@@ -13,8 +13,6 @@ import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
 import com.intellij.openapi.fileEditor.impl.editorTabKeyImpl
 import com.intellij.openapi.fileEditor.workspace.EditorClosePurpose
 import com.intellij.openapi.fileEditor.workspace.EditorCloseRequest
-import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
-import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
 import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
 import com.intellij.openapi.fileEditor.workspace.impl.WorkspaceFileEditorManagerImpl
 import com.intellij.openapi.fileEditor.workspace.impl.projectEditorSplitters
@@ -118,27 +116,6 @@ internal class WorkspaceFileEditorManagerTest {
     firstWindow.closeTabs(listOf(firstComposite), EditorClosePurpose.PROGRAM)
     assertThat(workspaceManager.windowOf(firstComposite)).isNull()
     assertThat(workspaceManager.windowOf(secondComposite)).isSameAs(secondWindow)
-  }
-
-  @Test
-  fun `openTab opens in the window of the place`(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
-    val file = LightVirtualFile("opened.txt")
-    manager.openBlocking(EditorOpenRequest(file, EditorTabActivation.SELECT))
-    val window = requireNotNull(manager.currentWindow)
-
-    manager.createSplitter(SwingConstants.VERTICAL, window)
-    val otherWindow = manager.windows.single { it !== window }
-    val second = LightVirtualFile("second.txt")
-    val secondComposite = manager.openBlocking(EditorOpenRequest(second, EditorTabActivation.SELECT, place = otherWindow.tabPlace()))
-    assertThat(otherWindow.getComposite(second)).isSameAs(secondComposite)
-
-    val step = workspaceManager.openTab(project, EditorOpenRequest(second, EditorTabActivation.SELECT, place = otherWindow.tabPlace()))
-    assertThat(step).isEqualTo(otherWindow to secondComposite)
-
-    val third = LightVirtualFile("third.txt")
-    val (thirdWindow, thirdComposite) = requireNotNull(workspaceManager.openTab(project, EditorOpenRequest(third, EditorTabActivation.SELECT, place = window.tabPlace())))
-    assertThat(thirdWindow).isSameAs(window)
-    assertThat(window.getComposite(third)).isSameAs(thirdComposite)
   }
 
   @Test

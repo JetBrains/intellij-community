@@ -220,11 +220,6 @@ internal class WorkspaceFileEditorManagerImpl(
     return activeTree()?.takeIf { it.initJob.isCompleted }?.getSplittersFor(component)
   }
 
-  override fun openTab(project: Project, request: EditorOpenRequest): kotlin.Pair<EditorWindow, EditorComposite>? {
-    val composite = managerOf(project)?.openTabInEdt(request) ?: return null
-    return windowOf(composite)?.let { it to composite }
-  }
-
   /**
    * Shows the tab of [request] for [project], on the EDT, with no wait. It chooses the window, looks up the tab by the
    * project and the file, and calls [createComposite] at most one time, only for a new tab. `tree` is the scope of the

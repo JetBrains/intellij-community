@@ -158,7 +158,6 @@ import com.intellij.openapi.vfs.newvfs.events.VFileEvent
 import com.intellij.openapi.vfs.newvfs.events.VFileMoveEvent
 import com.intellij.openapi.vfs.newvfs.events.VFilePropertyChangeEvent
 import com.intellij.openapi.wm.IdeFocusManager
-import com.intellij.openapi.wm.ex.WindowManagerEx
 import com.intellij.openapi.workspace.workspace
 import com.intellij.platform.diagnostic.telemetry.IntelliJTracer
 import com.intellij.platform.diagnostic.telemetry.Scope
@@ -1783,6 +1782,7 @@ open class FileEditorManagerImpl(
     workspaceManager.replaceSelection(composite, state)
   }
 
+  @Deprecated("The selection belongs to the workspace. Use WorkspaceFileEditorManager.getInstance(project).selectedCompositeFlow. It gives null for a selection of another project.")
   override val selectedEditorFlow: StateFlow<FileEditor?>
     get() {
       return _selectedEditorFlow
@@ -2716,10 +2716,6 @@ open class FileEditorManagerImpl(
     close(EditorCloseRequest.File(file, EditorClosePurpose.PROGRAM, moveFocus = true))
   }
 
-  /** Opens the tab of [request] with the steps of [open], with no wait. `null`: no composite. */
-  @RequiresEdt
-  internal fun openTabInEdt(request: EditorOpenRequest): EditorComposite? = showTabInEdt(request)
-
   /** The presentation of the tab of [composite]. [awaitIcon]: the icon is evaluated, so a new tab shows no placeholder icon. */
   internal suspend fun computeTabPresentation(composite: EditorComposite, awaitIcon: Boolean = false): EditorTabPresentation {
     val file = composite.file
@@ -3159,16 +3155,7 @@ interface EditorCompositeProvider {
     file: VirtualFile,
     fileEntry: FileEntry?,
     hint: FileEditorOpenOptionsHint?,
-  ): EditorComposite? = null
-
-  @Deprecated("A composite does not depend on its window. Override createComposite(project, file, fileEntry, hint).",
-              ReplaceWith("createComposite(project, file, fileEntry, hint)"))
-  fun createComposite(
-    project: Project, file: VirtualFile,
-    window: EditorWindow,
-    fileEntry: FileEntry?,
-    hint: FileEditorOpenOptionsHint?,
-  ): EditorComposite? = createComposite(project, file, fileEntry, hint)
+  ): EditorComposite?
 }
 
 @ApiStatus.Internal

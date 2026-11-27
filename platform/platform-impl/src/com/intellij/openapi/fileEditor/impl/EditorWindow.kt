@@ -807,9 +807,9 @@ class EditorWindow internal constructor(
     return tab
   }
 
+  /** The close of one tab of [closeTabs], with no check. */
   @RequiresEdt(generateAssertion = false /* IJPL-115548 */)
-  @Internal
-  fun closeFile(file: VirtualFile, composite: EditorComposite, disposeIfNeeded: Boolean = true, transferFocus: Boolean = true) {
+  internal fun closeFile(file: VirtualFile, composite: EditorComposite, disposeIfNeeded: Boolean = true, transferFocus: Boolean = true) {
     runBulkTabChange(owner) {
       val fileEditorManager = manager
       try {

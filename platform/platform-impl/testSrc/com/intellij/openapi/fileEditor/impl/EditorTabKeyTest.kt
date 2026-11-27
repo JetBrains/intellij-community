@@ -10,6 +10,8 @@ import com.intellij.openapi.application.UiWithModelAccess
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.FileEditorManagerKeys
 import com.intellij.openapi.fileEditor.FileEditorManagerListener
+import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
+import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
 import com.intellij.openapi.fileEditor.workspace.impl.EditorTabKeyImpl
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFilePreCloseCheck
@@ -110,7 +112,7 @@ internal class EditorTabKeyTest {
 
   private fun openTab(name: String): Pair<EditorWindow, EditorComposite> {
     val file = LightVirtualFile(name)
-    manager.openFile(file, true)
+    manager.openBlocking(EditorOpenRequest(file, EditorTabActivation.FOCUS))
     val window = requireNotNull(manager.currentWindow)
     val composite = requireNotNull(window.getComposite(file)) { "no composite of $name" }
     return window to composite
