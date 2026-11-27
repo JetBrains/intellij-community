@@ -5,6 +5,8 @@ import com.intellij.ide.actions.CloseEditorAction
 import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.actionSystem.impl.SimpleDataContext
 import com.intellij.openapi.application.UiWithModelAccess
+import com.intellij.openapi.components.service
+import com.intellij.openapi.fileEditor.history.WorkspaceEditorHistory
 import com.intellij.openapi.fileEditor.impl.EditorComposite
 import com.intellij.openapi.fileEditor.impl.EditorWindow
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
@@ -20,9 +22,12 @@ import com.intellij.openapi.project.ex.ProjectManagerEx
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.wm.impl.IdeFrameGuests
 import com.intellij.openapi.workspace.LegacyWorkspaceHostApi
+import com.intellij.openapi.workspace.WorkspaceMembersListener
+import com.intellij.openapi.workspace.impl.memberKey
 import com.intellij.openapi.workspace.workspace
 import com.intellij.testFramework.TestActionEvent
 import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.common.waitUntil
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.TwoProjectWorkspace
 import com.intellij.testFramework.junit5.fixture.twoProjectWorkspaceFixture
@@ -146,6 +151,38 @@ internal class WorkspaceFileEditorManagerTwoProjectTest {
     assertThat(IdeFrameGuests.activeProjectOf(setup.hostProject)).isSameAs(setup.hostProject)
     assertThat(setup.hostManager.getComposite(a)).isNotNull()
     assertThat(setup.workspaceManager.windows).containsExactly(*setup.hostManager.windows)
+  }
+
+  @Test
+  fun `a closed member leaves the workspace order and keeps its saved records`(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+    val setup = fixture.get()
+    val a1 = setup.createFile(setup.hostProject, "a1.txt")
+    val b1 = setup.createFile(setup.memberProject, "b1.txt")
+    val a2 = setup.createFile(setup.hostProject, "a2.txt")
+    for ((manager, file) in listOf(setup.hostManager to a1, setup.memberManager to b1, setup.hostManager to a2)) {
+      manager.open(EditorOpenRequest(file, EditorTabActivation.SELECT))
+    }
+    val files = listOf(a1, b1, a2)
+    val history = setup.workspace.service<WorkspaceEditorHistory>()
+    // the history records a selection later
+    waitUntil({ "The workspace order is ${history.entries().map { it.file.name }}" }) {
+      history.entries().map { it.file }.filter { it in files } == files
+    }
+    val memberKey = setup.workspace.memberKey(setup.memberProject)
+
+    // a real workspace tells its members listeners after the close of a member, see `WorkspaceImpl.publishMembersChanged`
+    ProjectManagerEx.getInstanceEx().forceCloseProjectAsync(setup.memberProject, save = false)
+    setup.workspace.messageBus.syncPublisher(WorkspaceMembersListener.TOPIC).memberRemoved(setup.memberProject)
+
+    assertThat(history.entries().filter { it.file in files }).containsExactly(
+      WorkspaceEditorHistory.Entry(setup.hostProject, a1),
+      WorkspaceEditorHistory.Entry(setup.hostProject, a2),
+    )
+    assertThat(history.state.entries.filter { item -> files.any { it.url == item.url } }).containsExactly(
+      WorkspaceEditorHistory.Item(project = null, url = a1.url),
+      WorkspaceEditorHistory.Item(project = memberKey, url = b1.url),
+      WorkspaceEditorHistory.Item(project = null, url = a2.url),
+    )
   }
 
   @Test

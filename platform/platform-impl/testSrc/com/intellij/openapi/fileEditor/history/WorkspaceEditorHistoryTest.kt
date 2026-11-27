@@ -55,6 +55,18 @@ internal class WorkspaceEditorHistoryTest {
   }
 
   @Test
+  fun `the order registers the project of the workspace with no call of the project history`() {
+    val (x, y) = files("x", "y")
+    history.loadState(WorkspaceEditorHistory.State(listOf(
+      WorkspaceEditorHistory.Item(project = null, url = x.url),
+      WorkspaceEditorHistory.Item(project = keyOfB(), url = y.url),
+    )))
+
+    // project B is not in the workspace of project A, so its record waits for a registration
+    assertThat(history.entries()).containsExactly(WorkspaceEditorHistory.Entry(projectA, x))
+  }
+
+  @Test
   fun `a saved record keeps its position at the join and a new file goes to the oldest end`() {
     val (x, y, z, w) = files("x", "y", "z", "w")
     history.loadState(WorkspaceEditorHistory.State(listOf(
