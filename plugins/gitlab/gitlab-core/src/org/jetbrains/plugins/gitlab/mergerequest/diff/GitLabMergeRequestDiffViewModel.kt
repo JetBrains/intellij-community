@@ -42,7 +42,7 @@ import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabLocalRepository
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabMergeRequest
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabMergeRequestChanges
 import org.jetbrains.plugins.gitlab.mergerequest.data.loadRevisionsAndParseChanges
-import org.jetbrains.plugins.gitlab.mergerequest.ui.createDiffDataFlow
+import org.jetbrains.plugins.gitlab.mergerequest.ui.GitLabInlayDiffDataUtil
 import org.jetbrains.plugins.gitlab.mergerequest.ui.diff.DiffDataMappedGitLabMergeRequestDiffInlayViewModel
 import org.jetbrains.plugins.gitlab.mergerequest.ui.diff.GitLabMergeRequestDiffDiscussionViewModel
 import org.jetbrains.plugins.gitlab.mergerequest.ui.diff.GitLabMergeRequestDiffDraftNoteViewModel
@@ -139,7 +139,7 @@ internal class GitLabMergeRequestDiffProcessorViewModelImpl(
     discussionsContainer.discussions.transformConsecutiveSuccesses {
       map { list ->
         list.map { vm ->
-          val diffDataFlow = createDiffDataFlow(vm.position, selectedChanges)
+          val diffDataFlow = GitLabInlayDiffDataUtil.createDiffDataFlow(vm.position, selectedChanges)
           GitLabMergeRequestDiffDiscussionViewModel(vm, diffDataFlow, discussionsViewOption)
         }
       }
@@ -148,7 +148,7 @@ internal class GitLabMergeRequestDiffProcessorViewModelImpl(
     discussionsContainer.draftNotes.transformConsecutiveSuccesses {
       map { list ->
         list.map { vm ->
-          val diffDataFlow = createDiffDataFlow(vm.position, selectedChanges)
+          val diffDataFlow = GitLabInlayDiffDataUtil.createDiffDataFlow(vm.position, selectedChanges)
           GitLabMergeRequestDiffDraftNoteViewModel(vm, diffDataFlow, discussionsViewOption)
         }
       }
@@ -157,7 +157,7 @@ internal class GitLabMergeRequestDiffProcessorViewModelImpl(
   override val newDiscussions: NewDiscussionsFlow =
     discussionsContainer.newDiscussions.map { newDiscussions ->
       newDiscussions.map { vm ->
-        val diffDataFlow = createDiffDataFlow(vm.position.mapState { it.position }, selectedChanges)
+        val diffDataFlow = GitLabInlayDiffDataUtil.createDiffDataFlow(vm.position.mapState { it.position }, selectedChanges)
         GitLabMergeRequestDiffNewDiscussionViewModel(vm, diffDataFlow, discussionsViewOption)
       }
     }.stateInNow(cs, emptyList())

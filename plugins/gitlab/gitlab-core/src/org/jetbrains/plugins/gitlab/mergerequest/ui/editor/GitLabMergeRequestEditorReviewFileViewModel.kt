@@ -35,7 +35,7 @@ import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabMergeRequest
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabMergeRequestNewDiscussionPosition
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabNewDiscussionPositionFactory
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabNoteLocation
-import org.jetbrains.plugins.gitlab.mergerequest.ui.filterInFile
+import org.jetbrains.plugins.gitlab.mergerequest.ui.GitLabInlayDiffDataUtil
 import org.jetbrains.plugins.gitlab.mergerequest.ui.review.GitLabMergeRequestDiscussionsViewModels
 import org.jetbrains.plugins.gitlab.mergerequest.util.GitLabMergeRequestDiscussionUtil
 import org.jetbrains.plugins.gitlab.mergerequest.util.toLines
@@ -103,14 +103,14 @@ internal class GitLabMergeRequestEditorReviewFileViewModelImpl(
 
   override val discussions: StateFlow<ComputedResult<Collection<GitLabMergeRequestEditorDiscussionViewModel>>> =
     reviewVm.discussions
-      .transformConsecutiveSuccesses { filterInFile(change) }
+      .transformConsecutiveSuccesses { GitLabInlayDiffDataUtil.filterInFile(this, change) }
       .stateInNow(cs, ComputedResult.loading())
   override val draftNotes: StateFlow<ComputedResult<Collection<GitLabMergeRequestEditorDraftNoteViewModel>>> =
     reviewVm.draftNotes
-      .transformConsecutiveSuccesses { filterInFile(change) }
+      .transformConsecutiveSuccesses { GitLabInlayDiffDataUtil.filterInFile(this, change) }
       .stateInNow(cs, ComputedResult.loading())
   override val newDiscussions: StateFlow<Collection<GitLabMergeRequestEditorNewDiscussionViewModel>> =
-    reviewVm.newDiscussions.filterInFile(change).stateInNow(cs, emptyList())
+    GitLabInlayDiffDataUtil.filterInFile(reviewVm.newDiscussions, change).stateInNow(cs, emptyList())
 
   override val linesWithDiscussions: StateFlow<Set<Int>> =
     GitLabMergeRequestDiscussionUtil

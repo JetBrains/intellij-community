@@ -53,7 +53,7 @@ import org.jetbrains.plugins.gitlab.mergerequest.GitLabReviewSettings
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabLocalRepository
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabMergeRequest
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabMergeRequestParsedChanges
-import org.jetbrains.plugins.gitlab.mergerequest.ui.createDiffDataFlow
+import org.jetbrains.plugins.gitlab.mergerequest.ui.GitLabInlayDiffDataUtil
 import org.jetbrains.plugins.gitlab.mergerequest.ui.review.GitLabMergeRequestDiscussionsViewModels
 import org.jetbrains.plugins.gitlab.mergerequest.ui.review.GitLabMergeRequestReviewViewModelBase
 import org.jetbrains.plugins.gitlab.util.GitLabStatistics
@@ -105,7 +105,7 @@ class GitLabMergeRequestEditorReviewViewModel internal constructor(
     discussionsVms.discussions.transformConsecutiveSuccesses {
       map { discussions ->
         discussions.map { discussion ->
-          val diffDataFlow = createDiffDataFlow(discussion.position, patchesByChangeFlow)
+          val diffDataFlow = GitLabInlayDiffDataUtil.createDiffDataFlow(discussion.position, patchesByChangeFlow)
           GitLabMergeRequestEditorDiscussionViewModel(discussion, diffDataFlow, discussionsViewOption)
         }
       }
@@ -114,7 +114,7 @@ class GitLabMergeRequestEditorReviewViewModel internal constructor(
     discussionsVms.draftNotes.transformConsecutiveSuccesses {
       map { draftNotes ->
         draftNotes.map { draftNote ->
-          val diffDataFlow = createDiffDataFlow(draftNote.position, patchesByChangeFlow)
+          val diffDataFlow = GitLabInlayDiffDataUtil.createDiffDataFlow(draftNote.position, patchesByChangeFlow)
           GitLabMergeRequestEditorDraftNoteViewModel(draftNote, diffDataFlow, discussionsViewOption)
         }
       }
@@ -122,7 +122,7 @@ class GitLabMergeRequestEditorReviewViewModel internal constructor(
   internal val newDiscussions: StateFlow<Collection<GitLabMergeRequestEditorNewDiscussionViewModel>> =
     discussionsVms.newDiscussions.map { newDiscussions ->
       newDiscussions.map { vm ->
-        val diffDataFlow = createDiffDataFlow(vm.position.mapState { it.position }, patchesByChangeFlow)
+        val diffDataFlow = GitLabInlayDiffDataUtil.createDiffDataFlow(vm.position.mapState { it.position }, patchesByChangeFlow)
         GitLabMergeRequestEditorNewDiscussionViewModel(vm, diffDataFlow, discussionsViewOption)
       }
     }.stateInNow(cs, emptyList())

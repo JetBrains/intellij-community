@@ -26,8 +26,8 @@ import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabMergeRequestNewDiscu
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabNewDiscussionPositionFactory
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabNoteLocation
 import org.jetbrains.plugins.gitlab.mergerequest.diff.GitLabMergeRequestDiffViewModel
+import org.jetbrains.plugins.gitlab.mergerequest.ui.GitLabInlayDiffDataUtil
 import org.jetbrains.plugins.gitlab.mergerequest.ui.details.model.GitLabPersistentMergeRequestChangesViewedState
-import org.jetbrains.plugins.gitlab.mergerequest.ui.filterInFile
 import org.jetbrains.plugins.gitlab.mergerequest.ui.review.GitLabMergeRequestDiscussionsViewModels
 import org.jetbrains.plugins.gitlab.mergerequest.util.GitLabMergeRequestDiscussionUtil
 import org.jetbrains.plugins.gitlab.mergerequest.util.toLocations
@@ -84,14 +84,14 @@ internal class GitLabMergeRequestDiffReviewViewModelImpl(
 
   override val discussions: StateFlow<ComputedResult<Collection<GitLabMergeRequestDiffDiscussionViewModel>>> =
     diffVm.discussions
-      .transformConsecutiveSuccesses { filterInFile(change) }
+      .transformConsecutiveSuccesses { GitLabInlayDiffDataUtil.filterInFile(this, change) }
       .stateInNow(cs, ComputedResult.loading())
   override val draftDiscussions: StateFlow<ComputedResult<Collection<GitLabMergeRequestDiffDraftNoteViewModel>>> =
     diffVm.draftDiscussions
-      .transformConsecutiveSuccesses { filterInFile(change) }
+      .transformConsecutiveSuccesses { GitLabInlayDiffDataUtil.filterInFile(this, change) }
       .stateInNow(cs, ComputedResult.loading())
   override val newDiscussions: StateFlow<Collection<GitLabMergeRequestDiffNewDiscussionViewModel>> =
-    diffVm.newDiscussions.filterInFile(change).stateInNow(cs, emptyList())
+    GitLabInlayDiffDataUtil.filterInFile(diffVm.newDiscussions, change).stateInNow(cs, emptyList())
 
   override val locationsWithDiscussions: StateFlow<Set<DiffLineLocation>> = GitLabMergeRequestDiscussionUtil
     .createDiscussionsPositionsFlow(mergeRequest, discussionsViewOption)

@@ -41,45 +41,50 @@ interface DiffDataMappedGitLabMergeRequestInlayModel {
   )
 }
 
-@OptIn(ExperimentalCoroutinesApi::class)
-internal inline fun <reified T : DiffDataMappedGitLabMergeRequestInlayModel> Flow<Collection<T>>.filterInFile(change: RefComparisonChange): Flow<Collection<T>> =
-  flatMapLatestEach { value ->
-    value.diffData.map { diffData -> if (diffData?.change == change) value else null }.distinctUntilChanged()
-  }.map {
-    it.filterNotNull()
-  }
+internal object GitLabInlayDiffDataUtil {
+  @OptIn(ExperimentalCoroutinesApi::class)
+  inline fun <reified T : DiffDataMappedGitLabMergeRequestInlayModel> filterInFile(
+    models: Flow<Collection<T>>,
+    change: RefComparisonChange,
+  ): Flow<Collection<T>> =
+    models.flatMapLatestEach { value ->
+      value.diffData.map { diffData -> if (diffData?.change == change) value else null }.distinctUntilChanged()
+    }.map {
+      it.filterNotNull()
+    }
 
-internal fun createDiffDataFlow(
-  position: GitLabNotePosition,
-  changesState: StateFlow<Map<RefComparisonChange, GitTextFilePatchWithHistory>?>,
-): StateFlow<DiffDataMappedGitLabMergeRequestInlayModel.DiffData?> =
-  changesState.mapState { changesOrNull ->
-    val sha = position.sha
-    val filePath = position.filePath
+  fun createDiffDataFlow(
+    position: GitLabNotePosition,
+    changesState: StateFlow<Map<RefComparisonChange, GitTextFilePatchWithHistory>?>,
+  ): StateFlow<DiffDataMappedGitLabMergeRequestInlayModel.DiffData?> =
+    changesState.mapState { changesOrNull ->
+      val sha = position.sha
+      val filePath = position.filePath
 
-    val changes = changesOrNull ?: return@mapState null
+      val changes = changesOrNull ?: return@mapState null
 
-    changes.mapNotNull { (change, diffData) ->
-      if (diffData.contains(sha, filePath))
-        DiffDataMappedGitLabMergeRequestInlayModel.DiffData(change, diffData)
-      else null
-    }.lastOrNull()
-  }
+      changes.mapNotNull { (change, diffData) ->
+        if (diffData.contains(sha, filePath))
+          DiffDataMappedGitLabMergeRequestInlayModel.DiffData(change, diffData)
+        else null
+      }.lastOrNull()
+    }
 
-internal fun createDiffDataFlow(
-  positionState: StateFlow<GitLabNotePosition?>,
-  changesState: StateFlow<Map<RefComparisonChange, GitTextFilePatchWithHistory>?>,
-): StateFlow<DiffDataMappedGitLabMergeRequestInlayModel.DiffData?> =
-  combineStates(
-    positionState.mapState { it?.let { position -> position.sha to position.filePath } }, // less events
-    changesState
-  ) { positionOrNull, changesOrNull ->
-    val (sha, filePath) = positionOrNull ?: return@combineStates null
-    val changes = changesOrNull ?: return@combineStates null
+  fun createDiffDataFlow(
+    positionState: StateFlow<GitLabNotePosition?>,
+    changesState: StateFlow<Map<RefComparisonChange, GitTextFilePatchWithHistory>?>,
+  ): StateFlow<DiffDataMappedGitLabMergeRequestInlayModel.DiffData?> =
+    combineStates(
+      positionState.mapState { it?.let { position -> position.sha to position.filePath } }, // less events
+      changesState
+    ) { positionOrNull, changesOrNull ->
+      val (sha, filePath) = positionOrNull ?: return@combineStates null
+      val changes = changesOrNull ?: return@combineStates null
 
-    changes.mapNotNull { (change, diffData) ->
-      if (diffData.contains(sha, filePath))
-        DiffDataMappedGitLabMergeRequestInlayModel.DiffData(change, diffData)
-      else null
-    }.lastOrNull()
-  }
+      changes.mapNotNull { (change, diffData) ->
+        if (diffData.contains(sha, filePath))
+          DiffDataMappedGitLabMergeRequestInlayModel.DiffData(change, diffData)
+        else null
+      }.lastOrNull()
+    }
+}

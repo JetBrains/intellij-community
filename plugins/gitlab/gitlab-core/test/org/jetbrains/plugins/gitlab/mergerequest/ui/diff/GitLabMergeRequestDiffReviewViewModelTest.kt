@@ -29,7 +29,7 @@ import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabMergeRequest
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabNewDiscussionPositionFactory
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabNoteLocation
 import org.jetbrains.plugins.gitlab.mergerequest.diff.GitLabMergeRequestDiffViewModel
-import org.jetbrains.plugins.gitlab.mergerequest.ui.createDiffDataFlow
+import org.jetbrains.plugins.gitlab.mergerequest.ui.GitLabInlayDiffDataUtil
 import org.jetbrains.plugins.gitlab.mergerequest.ui.review.GitLabMergeRequestDiscussionsViewModels.NewDiscussionPosition
 import org.jetbrains.plugins.gitlab.mergerequest.ui.review.GitLabMergeRequestDiscussionsViewModelsImpl
 import org.junit.jupiter.api.AfterEach
@@ -174,7 +174,7 @@ internal class GitLabMergeRequestDiffReviewViewModelTest {
     )
     private val mappedNewDiscussions = discussionsContainer.newDiscussions.mapState { notes ->
       notes.map { note ->
-        val mappedDiffData = createDiffDataFlow(note.position.mapState { it.position }, changes)
+        val mappedDiffData = GitLabInlayDiffDataUtil.createDiffDataFlow(note.position.mapState { it.position }, changes)
         GitLabMergeRequestDiffNewDiscussionViewModel(note, mappedDiffData, discussionsViewOption)
       }
     }
