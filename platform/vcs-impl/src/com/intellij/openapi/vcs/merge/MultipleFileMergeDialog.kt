@@ -4,20 +4,15 @@ package com.intellij.openapi.vcs.merge
 import com.intellij.CommonBundle
 import com.intellij.configurationStore.StoreReloadManager
 import com.intellij.diff.DiffManager
-import com.intellij.diff.InvalidDiffRequestException
 import com.intellij.diff.merge.MergeRequest
 import com.intellij.diff.statistics.MergeStatisticsCollector
 import com.intellij.diff.statistics.SideAppliedFrom
 import com.intellij.diff.util.Side
 import com.intellij.openapi.application.EDT
-import com.intellij.openapi.diagnostic.Logger
-import com.intellij.openapi.diff.DiffBundle
-import com.intellij.openapi.editor.ReadOnlyModificationException
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.DialogWrapper
 import com.intellij.openapi.ui.MessageDialogBuilder
 import com.intellij.openapi.ui.Messages
-import com.intellij.openapi.util.io.FileTooBigException
 import com.intellij.openapi.vcs.VcsBundle
 import com.intellij.openapi.vcs.VcsConfiguration
 import com.intellij.openapi.vfs.VirtualFile
@@ -27,6 +22,7 @@ import com.intellij.util.ui.launchOnShow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.jetbrains.annotations.Nls
 import org.jetbrains.annotations.NonNls
 import org.jetbrains.annotations.VisibleForTesting
 import java.awt.event.ComponentAdapter
@@ -159,18 +155,33 @@ class MultipleFileMergeDialog @JvmOverloads constructor(
   private fun showMessage(message: MergeConflictsMessage) {
     // Dismiss the message first, so that the next state does not show it again
     model.dismissMessage()
-    when (message) {
-      is MergeConflictsMessage.AcceptSideError -> {
-        Messages.showErrorDialog(contentPanel,
-                                 VcsBundle.message("multiple.file.merge.dialog.message.error.saving.merged.data", message.error.message))
+    Messages.showErrorDialog(contentPanel, getMessageText(message))
+  }
+
+  private fun getMessageText(message: MergeConflictsMessage): @Nls String {
+    val [text, details] = when (message) {
+      is MergeConflictsMessage.RevisionsNotLoaded -> {
+        VcsBundle.message("multiple.file.merge.dialog.message.revisions.not.loaded", message.file.presentableUrl) to message.details
       }
-      is MergeConflictsMessage.LoadError -> showLoadError(message.error)
-      MergeConflictsMessage.ReadOnlyFile -> {
-        Messages.showErrorDialog(contentPanel,
-                                 DiffBundle.message("error.cant.resolve.conflicts.in.a.read.only.file"),
-                                 VcsBundle.message("multiple.file.merge.dialog.title.can.t.show.merge.dialog"))
+      is MergeConflictsMessage.SideNotAccepted -> {
+        val files = message.files.joinToString { it.presentableUrl }
+        VcsBundle.message("multiple.file.merge.dialog.message.changes.not.accepted", files) to message.details
+      }
+      is MergeConflictsMessage.FileTooBig -> {
+        VcsBundle.message("multiple.file.merge.dialog.message.file.too.big", message.file.presentableUrl) to null
+      }
+      is MergeConflictsMessage.CannotReadFile -> {
+        VcsBundle.message("multiple.file.merge.dialog.message.file.not.read", message.file.presentableUrl) to null
+      }
+      is MergeConflictsMessage.ReadOnlyFile -> {
+        VcsBundle.message("multiple.file.merge.dialog.message.file.read.only", message.file.presentableUrl) to null
+      }
+      is MergeConflictsMessage.CannotWriteFile -> {
+        VcsBundle.message("multiple.file.merge.dialog.message.file.not.written", message.file.presentableUrl) to null
       }
     }
+    // The details are the text of the VCS on a line of their own
+    return if (details.isNullOrBlank()) text else VcsBundle.message("multiple.file.merge.dialog.message.with.details", text, details)
   }
 
   /**
@@ -215,32 +226,6 @@ class MultipleFileMergeDialog @JvmOverloads constructor(
       .ask(project)
   }
 
-  private fun showLoadError(error: Exception) {
-    if (error !is InvalidDiffRequestException) {
-      Messages.showErrorDialog(contentPanel,
-                               VcsBundle.message("multiple.file.merge.dialog.error.loading.revisions.to.merge", error.message))
-      return
-    }
-    when (error.cause) {
-      is FileTooBigException -> {
-        Messages.showErrorDialog(contentPanel,
-                                 VcsBundle.message("multiple.file.merge.dialog.message.file.too.big.to.be.loaded"),
-                                 VcsBundle.message("multiple.file.merge.dialog.title.can.t.show.merge.dialog"))
-      }
-      is ReadOnlyModificationException -> {
-        Messages.showErrorDialog(contentPanel,
-                                 DiffBundle.message("error.cant.resolve.conflicts.in.a.read.only.file"),
-                                 VcsBundle.message("multiple.file.merge.dialog.title.can.t.show.merge.dialog"))
-      }
-      else -> {
-        LOG.error(error)
-        Messages.showErrorDialog(contentPanel,
-                                 error.message,
-                                 VcsBundle.message("multiple.file.merge.dialog.title.can.t.show.merge.dialog"))
-      }
-    }
-  }
-
   /**
    * Returns false when the user keeps the dialog open. Asks only when the close loses a partial resolution.
    */
@@ -278,5 +263,3 @@ class MultipleFileMergeDialog @JvmOverloads constructor(
     acceptAndFinish()
   }
 }
-
-private val LOG = Logger.getInstance(MultipleFileMergeDialog::class.java)

@@ -1,9 +1,8 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.vcs.merge
 
-import com.intellij.diff.InvalidDiffRequestException
 import com.intellij.diff.merge.MergeRequest
-import com.intellij.openapi.vcs.VcsException
+import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.vfs.VirtualFile
 
 /**
@@ -109,12 +108,25 @@ internal sealed interface AutoResolveState {
  * A message for the user from an operation of [MultipleFileMergeModel].
  */
 internal sealed interface MergeConflictsMessage {
-  /** The merge session could not accept a side. */
-  data class AcceptSideError(val error: Throwable) : MergeConflictsMessage
+  /**
+   * The merge provider could not load the revisions of the [file]. The [details] are the text of the VCS, which the IDE cannot localize.
+   */
+  data class RevisionsNotLoaded(val file: VirtualFile, val details: @NlsSafe String?) : MergeConflictsMessage
 
-  /** A file could not load. The [error] is a [VcsException] or an [InvalidDiffRequestException]. */
-  data class LoadError(val error: Exception) : MergeConflictsMessage
+  /**
+   * The merge session could not accept a side for the [files]. The [details] are the text of the VCS, which the IDE cannot localize.
+   */
+  data class SideNotAccepted(val files: List<VirtualFile>, val details: @NlsSafe String?) : MergeConflictsMessage
 
-  /** The output of a file is read-only, so its merge model cannot write into it. */
-  data object ReadOnlyFile : MergeConflictsMessage
+  /** The [file] is too big to load. */
+  data class FileTooBig(val file: VirtualFile) : MergeConflictsMessage
+
+  /** The [file] cannot be read into a merge request. */
+  data class CannotReadFile(val file: VirtualFile) : MergeConflictsMessage
+
+  /** The [file] is read-only, so its conflicts cannot be resolved. */
+  data class ReadOnlyFile(val file: VirtualFile) : MergeConflictsMessage
+
+  /** The content of the accepted side cannot be written into the [file]. */
+  data class CannotWriteFile(val file: VirtualFile) : MergeConflictsMessage
 }

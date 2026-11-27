@@ -27,11 +27,11 @@ import com.intellij.openapi.application.asContextElement
 import com.intellij.openapi.application.edtWriteAction
 import com.intellij.openapi.application.runWriteAction
 import com.intellij.openapi.command.WriteCommandAction.writeCommandAction
-import com.intellij.openapi.diagnostic.getOrHandleException
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.NlsContexts
+import com.intellij.openapi.util.io.FileTooBigException
 import com.intellij.openapi.vcs.VcsBundle
 import com.intellij.openapi.vcs.VcsConfiguration
 import com.intellij.openapi.vcs.VcsException
@@ -44,7 +44,6 @@ import com.intellij.platform.ide.progress.runWithModalProgressBlocking
 import com.intellij.platform.ide.progress.withModalProgress
 import com.intellij.platform.util.progress.reportSequentialProgress
 import com.intellij.platform.util.progress.withProgressText
-import com.intellij.ui.UIBundle
 import com.intellij.util.concurrency.annotations.RequiresBackgroundThread
 import com.intellij.util.concurrency.annotations.RequiresEdt
 import com.intellij.util.concurrency.annotations.RequiresWriteLock
@@ -248,15 +247,12 @@ internal class MultipleFileMergeModel(
         withContext(Dispatchers.EDT) { acceptSideForModels(side, acceptance.filesWithModel) }
         val filesWithoutModel = acceptance.filesWithoutModel
         if (filesWithoutModel.isEmpty() || !beforeResolve(filesWithoutModel)) return@withModalProgress
-        runCatching {
-          // A MergeSessionEx runs a VCS command. Any other session gets the content of the side.
-          when (val session = mergeSession) {
-            is MergeSessionEx -> acceptSideWithSession(session, side, filesWithoutModel)
-            else -> acceptSideViaContent(side, filesWithoutModel)
-          }
-        }.getOrHandleException { error ->
-          state.update { it.copy(message = MergeConflictsMessage.AcceptSideError(error)) }
+        // A MergeSessionEx runs a VCS command. Any other session gets the content of the side.
+        val errors = when (val session = mergeSession) {
+          is MergeSessionEx -> acceptSideWithSession(session, side, filesWithoutModel)
+          else -> acceptSideViaContent(side, filesWithoutModel)
         }
+        state.update { it.copy(message = errors.firstOrNull() ?: it.message) }
       }
     }
   }
@@ -425,7 +421,7 @@ internal class MultipleFileMergeModel(
     }
     catch (e: VcsException) {
       // The merge provider reports an error of the load with an exception
-      return MergeRequestResult.Failed(MergeConflictsMessage.LoadError(e))
+      return MergeRequestResult.Failed(MergeConflictsMessage.RevisionsNotLoaded(file, e.message))
     }
     return MergeRequestBuilder(project, mergeProvider, mergeDialogCustomizer, file, mergeData).apply(configure).build()
   }
@@ -455,7 +451,7 @@ internal class MultipleFileMergeModel(
       MergeModelPreparation.Unsupported -> MergeModelResult.Skipped
       is MergeModelPreparation.Failed -> when (preparation.failure) {
         MergeRediffResult.TooBig -> MergeModelResult.Skipped
-        MergeRediffResult.ReadOnlyOutput -> MergeModelResult.Failed(MergeConflictsMessage.ReadOnlyFile)
+        MergeRediffResult.ReadOnlyOutput -> MergeModelResult.Failed(MergeConflictsMessage.ReadOnlyFile(file))
       }
     }
 
@@ -478,37 +474,63 @@ internal class MultipleFileMergeModel(
     return SideAcceptance(filesWithModel, filesWithoutModel)
   }
 
-  private fun acceptSideWithSession(session: MergeSessionEx, side: Side, files: List<VirtualFile>) {
+  /**
+   * Accepts the [side] for the [files] with a command of the VCS. Returns the message about the files when the command fails.
+   */
+  private fun acceptSideWithSession(session: MergeSessionEx, side: Side, files: List<VirtualFile>): List<MergeConflictsMessage> {
     val resolution = side.toMergeResolution()
-    session.acceptFilesRevisions(files, resolution)
+    try {
+      session.acceptFilesRevisions(files, resolution)
+    }
+    catch (e: VcsException) {
+      // The VCS reports an error of the command with an exception
+      return listOf(MergeConflictsMessage.SideNotAccepted(files, e.message))
+    }
     for (file in files) {
       checkMarkModifiedProject(project, file)
     }
 
     markFilesProcessed(files, resolution)
+    return emptyList()
   }
 
-  private suspend fun acceptSideViaContent(side: Side, files: List<VirtualFile>) {
+  /**
+   * Writes the content of the [side] into each of the [files]. A file that fails keeps its conflict, and the accept goes on with the
+   * next file. Returns the messages about the files that failed.
+   */
+  private suspend fun acceptSideViaContent(side: Side, files: List<VirtualFile>): List<MergeConflictsMessage> {
     val resolution = side.toMergeResolution()
-    for (file in files) {
-      val data = mergeProvider.loadRevisions(file)
-      withContext(Dispatchers.EDT) {
-        writeSideContent(file, side, data)
+    return files.mapNotNull { file ->
+      val data = try {
+        mergeProvider.loadRevisions(file)
       }
+      catch (e: VcsException) {
+        // The merge provider reports an error of the load with an exception
+        return@mapNotNull MergeConflictsMessage.RevisionsNotLoaded(file, e.message)
+      }
+      withContext(Dispatchers.EDT) { writeSideContent(file, side, data) }?.let { return@mapNotNull it }
       checkMarkModifiedProject(project, file)
       markFilesProcessed(listOf(file), resolution)
+      null
     }
   }
 
+  /**
+   * Writes the content of the [side] into the [file]. Returns the message about the file when it cannot be written.
+   */
   @RequiresEdt
-  private fun writeSideContent(file: VirtualFile, side: Side, data: MergeData) {
-    if (!DiffUtil.makeWritable(project, file)) {
-      throw IOException(UIBundle.message("file.is.read.only.message.text", file.presentableUrl))
+  private fun writeSideContent(file: VirtualFile, side: Side, data: MergeData): MergeConflictsMessage? {
+    if (!DiffUtil.makeWritable(project, file)) return MergeConflictsMessage.ReadOnlyFile(file)
+    try {
+      writeCommandAction(project).withName(side.acceptCommandName).run<IOException> {
+        file.setBinaryContent(side.select(data.CURRENT, data.LAST))
+      }
     }
-
-    writeCommandAction(project).withName(side.acceptCommandName).run<Exception> {
-      file.setBinaryContent(side.select(data.CURRENT, data.LAST))
+    catch (e: IOException) {
+      LOG.warn("Cannot write the accepted side into ${file.presentableUrl}", e)
+      return MergeConflictsMessage.CannotWriteFile(file)
     }
+    return null
   }
 
   // Under the hood this is calling [com.intellij.dvcs.repo.VcsRepositoryManager.getRepositoryForRoot(com.intellij.openapi.vfs.VirtualFile)]
@@ -678,7 +700,12 @@ internal class MergeRequestBuilder(
     }
     catch (e: InvalidDiffRequestException) {
       LOG.warn("Cannot build the merge request for ${file.presentableUrl}. The file cannot load into the merge dialog.", e)
-      return MergeRequestResult.Failed(MergeConflictsMessage.LoadError(e))
+      // The request factory fails only when it cannot read the file. It also falls back to a binary request for a read-only output.
+      val message = when (e.cause) {
+        is FileTooBigException -> MergeConflictsMessage.FileTooBig(file)
+        else -> MergeConflictsMessage.CannotReadFile(file)
+      }
+      return MergeRequestResult.Failed(message)
     }
 
     MergeUtils.putRevisionInfos(request, mergeData)

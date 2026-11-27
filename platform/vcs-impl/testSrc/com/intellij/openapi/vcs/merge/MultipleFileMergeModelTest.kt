@@ -193,7 +193,7 @@ internal class MultipleFileMergeModelTest {
       val model = createModel(listOf(file), TestMergeProvider(mergeable = setOf(file), loadErrors = mapOf(file to error)), disposable)
 
       model.runOperation { showMergeViewers(listOf(file), FileOpenedFrom.RESOLVE_BUTTON) }
-      assertEquals(MergeConflictsMessage.LoadError(error), model.state.value.message)
+      assertEquals(MergeConflictsMessage.RevisionsNotLoaded(file, error.message), model.state.value.message)
 
       withContext(Dispatchers.EDT) { model.dismissMessage() }
       assertNull(model.state.value.message)
@@ -207,21 +207,47 @@ internal class MultipleFileMergeModelTest {
   fun resolveSimpleConflictsGoesOnAfterAFileThatDoesNotLoad(): Unit = timeoutRunBlocking {
     val disposable = Disposer.newDisposable()
     try {
-      // The table order puts the file that does not load first
-      val failing = LightVirtualFile("a.txt", "")
+      // The table order puts a file that does not load first, and another one last
+      val first = LightVirtualFile("a.txt", "")
       val text = LightVirtualFile("b.txt", "")
-      val error = VcsException("The revisions do not load")
-      val provider = createPartlyResolvableProvider(text, loadErrors = mapOf(failing to error))
-      val model = createModel(listOf(failing, text), provider, disposable)
+      val last = LightVirtualFile("c.txt", "")
+      val firstError = VcsException("The revisions of the first file do not load")
+      val lastError = VcsException("The revisions of the last file do not load")
+      val provider = createPartlyResolvableProvider(text, loadErrors = mapOf(first to firstError, last to lastError))
+      val model = createModel(listOf(first, text, last), provider, disposable)
 
       model.runOperation { resolveSimpleConflicts() }
 
       assertEquals(2, model.state.value[text]!!.changes!!.resolved)
-      assertEquals(MergeConflictsMessage.LoadError(error), model.state.value.message)
+      // The dialog shows the error of the first file only
+      assertEquals(MergeConflictsMessage.RevisionsNotLoaded(first, firstError.message), model.state.value.message)
       // The action can run again for the file that did not load
       assertEquals(AutoResolveState.Finished(resolvedChanges = 2, unresolvedChanges = 1, filesWithUnresolvedChanges = 1,
                                              canRunAgain = true),
                    model.state.value.autoResolve)
+    }
+    finally {
+      withContext(Dispatchers.EDT) { Disposer.dispose(disposable) }
+    }
+  }
+
+  @Test
+  fun acceptGoesOnAfterAFileThatDoesNotLoad(): Unit = timeoutRunBlocking {
+    val disposable = Disposer.newDisposable()
+    try {
+      // Neither file gets a merge model, so the merge session takes the content of the side for both
+      val failing = LightVirtualFile("a.txt", "")
+      val binary = LightVirtualFile("b.png", "")
+      val error = VcsException("The revisions do not load")
+      val provider = TestMergeProvider(mergeable = setOf(failing, binary), binary = setOf(binary), loadErrors = mapOf(failing to error))
+      val model = createModel(listOf(failing, binary), provider, disposable)
+
+      model.runOperation { acceptSide(listOf(failing, binary), Side.LEFT, SideAppliedFrom.CONTEXT_MENU) }
+
+      assertEquals(MergeConflictsMessage.RevisionsNotLoaded(failing, error.message), model.state.value.message)
+      assertFalse(model.state.value[failing]!!.isProcessed)
+      assertTrue(model.state.value[binary]!!.isProcessed)
+      assertEquals("yours\n", String(binary.contentsToByteArray()))
     }
     finally {
       withContext(Dispatchers.EDT) { Disposer.dispose(disposable) }
