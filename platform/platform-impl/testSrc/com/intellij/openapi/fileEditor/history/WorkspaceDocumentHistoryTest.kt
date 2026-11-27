@@ -166,6 +166,21 @@ internal class WorkspaceDocumentHistoryTest {
     }
   }
 
+  @Test
+  fun `a place of a member with no executor is opened by no executor`(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+    withHistory { history, executorA, executorB ->
+      activeProject = projectB
+      makeNavigationChange(executorB, NamedState("next"))
+      val placeOfB = history.getBackPlaces().single { it.project == projectB }
+      activeProject = projectA
+
+      history.unregister(executorB)
+      history.gotoPlaceInfo(placeOfB, false)
+
+      assertThat(executorA.opens).isEmpty()
+    }
+  }
+
   /**
    * Runs [action] with a new history of project A and the executors of the projects A and B. The history ends after [action].
    */

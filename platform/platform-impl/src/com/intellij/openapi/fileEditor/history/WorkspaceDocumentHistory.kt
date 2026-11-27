@@ -76,6 +76,9 @@ private val CHANGE_QUEUE_LIMIT = intValue("editor.navigation.history.stack.size"
  * Back and Forward of a workspace: the places, the marks of the current command, and the changed files.
  * An executor of each member opens a place of its project.
  *
+ * The [IdeDocumentHistoryImpl] of each project delegates to this history. So a caller of the history of one project
+ * reads and runs the places of the whole workspace. The executor of the project of a place opens that place.
+ *
  * [cacheProject] gives the cache path of the timestamps of the viewed files.
  * [activeProject] gives the active project of the frame. Its executor gives the current place.
  */
@@ -238,8 +241,11 @@ class WorkspaceDocumentHistory @VisibleForTesting constructor(
     return activeProject()?.let { executors[it] } ?: executors.values.singleOrNull()
   }
 
+  /** The executor of the project of [place]. A place with no project goes to the active executor. */
   private fun executorOf(place: HistoryPlaceInfo): IdeDocumentHistoryImpl? {
-    return place.project?.let { executors[it] } ?: activeExecutor()
+    if (place.isProjectGone) return null
+    val project = place.project ?: return activeExecutor()
+    return executors[project]
   }
 
   fun appendTimestamp(appender: InplaceCommentAppender, file: VirtualFile) {
