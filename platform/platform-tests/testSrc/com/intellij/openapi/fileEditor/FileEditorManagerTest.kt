@@ -1062,6 +1062,45 @@ class FileEditorManagerTest {
   }
 
   @Test
+  fun testRequestNavigateDoesNotWaitForEditors(): Unit = timeoutRunBlocking {
+    val file = LightVirtualFile("request.txt", PlainTextFileType.INSTANCE, "abcdef")
+    try {
+      val navigation = withContext(Dispatchers.EDT) {
+        FileNavigator.getInstance().requestNavigate(OpenFileDescriptor(project, file, 3), true).also {
+          // the open needs the EDT, which this block still holds
+          assertThat(it.isDone).isFalse()
+        }
+      }
+      navigation.await()
+      withContext(Dispatchers.EDT) {
+        val editor = assertThatNotNull(manager.selectedTextEditor)
+        EditorTestUtil.waitForLoading(editor)
+        assertThat(manager.selectedFiles).containsExactly(file)
+        assertThat(editor.caretModel.offset).isEqualTo(3)
+      }
+    }
+    finally {
+      withContext(Dispatchers.EDT) { manager.closeFile(file) }
+    }
+  }
+
+  @Test
+  fun testRequestNavigateUsesBlockingNavigateByDefault(): Unit = timeoutRunBlocking {
+    val descriptor = OpenFileDescriptor(project, getSourceFile("1.txt"))
+    val calledOnEdt = mutableListOf<Boolean>()
+    val navigator = object : FileNavigator {
+      override fun navigate(descriptor: OpenFileDescriptor, requestFocus: Boolean) {
+        calledOnEdt.add(ApplicationManager.getApplication().isDispatchThread)
+      }
+
+      override fun navigateInEditor(descriptor: OpenFileDescriptor, requestFocus: Boolean): Boolean = false
+    }
+
+    navigator.requestNavigate(descriptor, true).await()
+    assertThat(calledOnEdt).containsExactly(true)
+  }
+
+  @Test
   fun testDescriptorUsesCustomFileNavigator(): Unit = timeoutRunBlocking {
     val file = getSourceFile("1.txt")
     val descriptor = OpenFileDescriptor(project, file)

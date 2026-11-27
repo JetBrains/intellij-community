@@ -24,10 +24,12 @@ import com.intellij.openapi.wm.IdeFocusManager
 import com.intellij.platform.ide.progress.runWithModalProgressBlocking
 import com.intellij.platform.ide.progress.withBackgroundProgress
 import com.intellij.util.concurrency.annotations.RequiresEdt
+import com.intellij.util.ui.EDT
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.ApiStatus.Internal
+import java.util.concurrent.CompletableFuture
 
 @Internal
 open class FileNavigatorImpl : FileNavigator {
@@ -48,6 +50,15 @@ open class FileNavigatorImpl : FileNavigator {
     }
     else {
       ProjectFileNavigatorImpl.getInstance(descriptor.project).scheduleNavigateInProjectView(descriptor.file, requestFocus)
+    }
+  }
+
+  override fun requestNavigate(descriptor: OpenFileDescriptor, requestFocus: Boolean): CompletableFuture<Void?> {
+    // the editor that the blocking `navigate` takes, read while the data context of the caller is current
+    val editor = if (EDT.isCurrentThreadEdt()) contextNavigationEditor() else null
+    return submitEditorRequest(descriptor.project) {
+      navigate(descriptor, requestFocus, editor)
+      null
     }
   }
 

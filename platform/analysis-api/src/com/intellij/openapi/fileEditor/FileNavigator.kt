@@ -7,6 +7,7 @@ import com.intellij.openapi.editor.Editor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.ApiStatus
+import java.util.concurrent.CompletableFuture
 
 interface FileNavigator {
   companion object {
@@ -19,6 +20,20 @@ interface FileNavigator {
   fun canNavigateToSource(descriptor: OpenFileDescriptor): Boolean = descriptor.file.isValid
 
   fun navigate(descriptor: OpenFileDescriptor, requestFocus: Boolean)
+
+  /**
+   * Submits the navigation to [descriptor] and returns at once. Use it from code that cannot suspend.
+   *
+   * The future completes when the navigation ends, and it completes exceptionally when the navigation fails.
+   * The future is canceled when the project closes. Canceling the future cancels the navigation, but it does not close an open tab.
+   */
+  @ApiStatus.Experimental
+  fun requestNavigate(descriptor: OpenFileDescriptor, requestFocus: Boolean): CompletableFuture<Void?> {
+    return submitEditorRequest(descriptor.project) {
+      navigate(descriptor, requestFocus, requestedEditor = null)
+      null
+    }
+  }
 
   /**
    * Navigates [descriptor] in [requestedEditor] if it shows the requested file,
