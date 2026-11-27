@@ -1187,14 +1187,6 @@ open class FileEditorManagerImpl(
       }
     }
 
-  /** The blocking open into [window], for `MoveEditorToOppositeTabGroupAction` until it calls [openBlocking]. */
-  @JvmName("openFileImpl")
-  internal fun openFileImpl(
-    window: EditorWindow,
-    request: EditorOpenRequest,
-    index: Int,
-  ): FileEditorComposite = openInBlockingContext(request.copy(place = window.tabPlace(index)))
-
   /** Closes the tab of a composite that opens with no editor. */
   private fun closeIfEmptyLater(composite: EditorComposite) {
     coroutineScope.launch {

@@ -3,13 +3,21 @@ package com.intellij.openapi.fileEditor.impl
 
 import com.intellij.ide.impl.OpenProjectTask
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.actionSystem.AnActionEvent
+import com.intellij.openapi.actionSystem.CommonDataKeys
+import com.intellij.openapi.actionSystem.impl.SimpleDataContext
 import com.intellij.openapi.application.UiWithModelAccess
+import com.intellij.openapi.extensions.ExtensionPointName
+import com.intellij.openapi.extensions.LoadingOrder
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.FileEditorManagerKeys
 import com.intellij.openapi.fileEditor.FileEditorManagerListener
 import com.intellij.openapi.fileEditor.workspace.EditorClosePurpose
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.platform.fileEditor.FileEntry
 import com.intellij.testFramework.LightVirtualFile
+import com.intellij.testFramework.TestActionEvent
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
@@ -19,6 +27,8 @@ import kotlinx.coroutines.Dispatchers
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import javax.swing.SwingConstants
+import kotlinx.coroutines.CancellationException
+import org.assertj.core.api.Assertions.assertThatThrownBy
 
 @TestApplication
 internal class EditorWindowCloseTabsTest {
@@ -171,6 +181,61 @@ internal class EditorWindowCloseTabsTest {
     assertThat(window.composites().toList()).containsExactly(pinned)
   }
 
+  @Test
+  fun `a move to the opposite window closes the source with the reopen flag`(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+    val (moved, sourceWindow, targetWindow) = openWithOneSibling()
+    val flags = mutableListOf<Boolean?>()
+    projectFixture.get().messageBus.connect(disposable).subscribe(FileEditorManagerListener.FILE_EDITOR_MANAGER, object : FileEditorManagerListener {
+      override fun fileClosed(source: FileEditorManager, closedFile: VirtualFile) {
+        flags.add(closedFile.getUserData(FileEditorManagerKeys.CLOSING_TO_REOPEN))
+      }
+    })
+
+    MoveEditorToOppositeTabGroupAction().actionPerformed(eventOf(moved, sourceWindow))
+
+    assertThat(flags).containsExactly(true)
+    assertThat(sourceWindow.isFileOpen(moved)).isFalse()
+    assertThat(targetWindow.isFileOpen(moved)).isTrue()
+    assertThat(moved.getUserData(FileEditorManagerKeys.CLOSING_TO_REOPEN)).isNull()
+  }
+
+  @Test
+  fun `a failed open of the moved tab leaves the reopen flag clear`(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+    val (moved, sourceWindow, _) = openWithOneSibling()
+    ExtensionPointName.create<EditorCompositeProvider>("com.intellij.editorCompositeProvider").point.registerExtension(
+      object : EditorCompositeProvider {
+        override fun createComposite(
+          project: Project,
+          file: VirtualFile,
+          fileEntry: FileEntry?,
+          hint: FileEditorOpenOptionsHint?,
+        ): EditorComposite? {
+          if (file === moved) {
+            throw CancellationException("The open of the moved tab fails")
+          }
+          return null
+        }
+      }, LoadingOrder.FIRST, disposable,
+    )
+
+    assertThatThrownBy { MoveEditorToOppositeTabGroupAction().actionPerformed(eventOf(moved, sourceWindow)) }
+      .isInstanceOf(CancellationException::class.java)
+
+    assertThat(moved.getUserData(FileEditorManagerKeys.CLOSING_TO_REOPEN)).isNull()
+  }
+
+  @Test
+  fun `a copy to the opposite window keeps the source tab`(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+    val (copied, sourceWindow, targetWindow) = openWithOneSibling()
+    val sourceComposite = requireNotNull(sourceWindow.getComposite(copied))
+
+    OpenEditorInOppositeTabGroupAction().actionPerformed(eventOf(copied, sourceWindow))
+
+    assertThat(sourceWindow.getComposite(copied)).isSameAs(sourceComposite)
+    assertThat(targetWindow.isFileOpen(copied)).isTrue()
+    assertThat(copied.getUserData(FileEditorManagerKeys.CLOSING_TO_REOPEN)).isNull()
+  }
+
   private fun openTab(file: VirtualFile): EditorComposite {
     manager.openFile(file, true)
     return requireNotNull(manager.currentWindow?.getComposite(file))
@@ -183,6 +248,27 @@ internal class EditorWindowCloseTabsTest {
     val otherWindow = manager.windows.single { it !== window }
     assertThat(otherWindow.isFileOpen(file)).isTrue()
     return window to otherWindow
+  }
+
+  /** Opens a file and a second file in one window and splits it. The new window shows only the second file. */
+  private fun openWithOneSibling(): Triple<VirtualFile, EditorWindow, EditorWindow> {
+    val file = LightVirtualFile("moved.txt")
+    openTab(file)
+    openTab(LightVirtualFile("second.txt"))
+    val sourceWindow = requireNotNull(manager.currentWindow)
+    manager.createSplitter(SwingConstants.VERTICAL, sourceWindow)
+    val targetWindow = manager.windows.single { it !== sourceWindow }
+    assertThat(targetWindow.isFileOpen(file)).isFalse()
+    return Triple(file, sourceWindow, targetWindow)
+  }
+
+  private fun eventOf(file: VirtualFile, window: EditorWindow): AnActionEvent {
+    val context = SimpleDataContext.builder()
+      .add(CommonDataKeys.PROJECT, projectFixture.get())
+      .add(CommonDataKeys.VIRTUAL_FILE, file)
+      .add(EditorWindow.DATA_KEY, window)
+      .build()
+    return TestActionEvent.createTestEvent(context)
   }
 
   private fun registerCheck(canClose: (VirtualFile) -> Boolean): CountingPreCloseCheck {

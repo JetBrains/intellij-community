@@ -8,10 +8,10 @@ import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.actionSystem.remoting.ActionRemoteBehaviorSpecification
-import com.intellij.openapi.fileEditor.FileEditorManagerKeys
-import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx
+import com.intellij.openapi.fileEditor.workspace.EditorClosePurpose
 import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
 import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
+import com.intellij.openapi.fileEditor.workspace.impl.fileEditorManager
 import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
@@ -33,25 +33,23 @@ internal open class MoveEditorToOppositeTabGroupAction(
       return
     }
 
-    val fileEditorManager = FileEditorManagerEx.getInstanceEx(project) as FileEditorManagerImpl
     if (!closeSource && FileEditorManagerImpl.forbidSplitFor(vFile)) {
       FileEditorSplitCopy.open(project, vFile) { copy ->
-        fileEditorManager.openFileImpl(window = siblings.get(0), request = EditorOpenRequest(copy, EditorTabActivation.FOCUS), index = -1)
+        project.fileEditorManager.openBlocking(EditorOpenRequest(copy, EditorTabActivation.FOCUS, siblings.get(0).tabPlace()))
       }
       return
     }
 
     val entry = window.selectedComposite?.currentStateAsFileEntry()
-    vFile.putUserData(FileEditorManagerKeys.CLOSING_TO_REOPEN, true)
     if (closeSource) {
-      window.closeFile(file = vFile, disposeIfNeeded = true, transferFocus = false)
+      window.getComposite(vFile)?.let { window.closeTabs(listOf(it), EditorClosePurpose.REOPEN, transferFocus = false) }
     }
-    fileEditorManager.openFileImpl(
-      window = siblings.get(0),
-      request = EditorOpenRequest(vFile, EditorTabActivation.FOCUS, fileEntry = entry),
-      index = -1,
-    )
-    vFile.putUserData(FileEditorManagerKeys.CLOSING_TO_REOPEN, null)
+    project.fileEditorManager.openBlocking(EditorOpenRequest(
+      file = vFile,
+      activation = EditorTabActivation.FOCUS,
+      place = siblings.get(0).tabPlace(),
+      fileEntry = entry,
+    ))
   }
 
   override fun update(e: AnActionEvent) {
@@ -71,7 +69,7 @@ internal open class MoveEditorToOppositeTabGroupAction(
   override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.BGT
 
   private fun isEnabled(project: Project, vFile: VirtualFile, window: EditorWindow): Boolean {
-    if (!closeSource && !FileEditorManagerImpl.canOpenInSplit(FileEditorManagerEx.getInstanceEx(project), vFile, allowSplitCopy = true)) {
+    if (!closeSource && !FileEditorManagerImpl.canOpenInSplit(project.fileEditorManager, vFile, allowSplitCopy = true)) {
       return false
     }
     return window.getSiblings().size == 1

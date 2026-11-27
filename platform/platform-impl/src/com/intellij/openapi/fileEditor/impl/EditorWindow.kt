@@ -528,16 +528,6 @@ class EditorWindow internal constructor(
     focusNew: Boolean,
     fileIsSecondaryComponent: Boolean = true,
     forceFocus: Boolean = false,
-  ): EditorWindow? = split(orientation, forceSplit, virtualFile, focusNew, fileIsSecondaryComponent, forceFocus, null)
-
-  internal fun split(
-    orientation: Int,
-    forceSplit: Boolean,
-    virtualFile: VirtualFile?,
-    focusNew: Boolean,
-    fileIsSecondaryComponent: Boolean = true,
-    forceFocus: Boolean = false,
-    request: EditorOpenRequest?,
   ): EditorWindow? {
     checkConsistency()
     if (tabCount < 1) {
@@ -563,25 +553,22 @@ class EditorWindow internal constructor(
 
     // open only selected file in the new splitter instead of opening all tabs
     val nextFile = virtualFile ?: selectedComposite!!.file
-    val fileEntry = selectedComposite?.takeIf { it.file == nextFile }?.currentStateAsFileEntry()
-    val pinned = getComposite(nextFile)?.isPinned == true
-    val newWindowRequest = request?.copy(file = nextFile, place = newWindow.tabPlace(), pin = request.pin || pinned, fileEntry = fileEntry)
-                           ?: EditorOpenRequest(
-                             file = nextFile,
-                             activation = splitActivation(focus = focusNew, forceFocus = forceFocus, noFocus = EditorTabActivation.BACKGROUND),
-                             place = newWindow.tabPlace(),
-                             pin = pinned,
-                             fileEntry = fileEntry,
-                           )
     // the new window is empty, so the step creates a new composite; a split does not wait for the editors
-    val composite = (selectedComposite?.project ?: owner.activeProject).fileEditorManager.openBlocking(newWindowRequest.copy(waitForAvailability = false))
+    val composite = (selectedComposite?.project ?: owner.activeProject).fileEditorManager.openBlocking(EditorOpenRequest(
+      file = nextFile,
+      activation = splitActivation(focus = focusNew, forceFocus = forceFocus, noFocus = EditorTabActivation.BACKGROUND),
+      place = newWindow.tabPlace(),
+      pin = getComposite(nextFile)?.isPinned ?: false,
+      fileEntry = selectedComposite?.takeIf { it.file == nextFile }?.currentStateAsFileEntry(),
+      waitForAvailability = false,
+    ))
     if (composite === FileEditorComposite.EMPTY) {
       return newWindow
     }
     if (composite is EditorComposite && newWindow.selectedComposite == null) {
       newWindow.setCurrentCompositeAndSelectTab(composite)
     }
-    if (!focusNew && request == null) {
+    if (!focusNew) {
       LOG.assertTrue(currentCompositeFlow.value == selectedComposite)
       IdeFocusManager.getGlobalInstance().doWhenFocusSettlesDown {
         selectedComposite?.preferredFocusedComponent?.let {
