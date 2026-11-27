@@ -75,8 +75,10 @@ private val CHANGE_QUEUE_LIMIT = intValue("editor.navigation.history.stack.size"
  * Back and Forward of a workspace: the places, the marks of the current command, and the changed files.
  * An executor of each member opens a place of its project.
  *
- * The [IdeDocumentHistoryImpl] of each project delegates to this history. So a caller of the history of one project
- * reads and runs the places of the whole workspace. The executor of the project of a place opens that place.
+ * Each place holds its project. So the project of a place comes from one lookup, the executor of the place, and no
+ * member reads a fallback project. A place of another member opens in that member. Its tab then becomes the selected
+ * tab, and the active project of the frame follows the selection.
+ * The state keeps the name `IdeDocumentHistory` of the project history.
  *
  * [cacheProject] gives the cache path of the timestamps of the viewed files.
  * [activeProject] gives the active project of the frame. Its executor gives the current place.

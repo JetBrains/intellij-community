@@ -10,6 +10,7 @@ import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.State
 import com.intellij.openapi.components.Storage
 import com.intellij.openapi.components.StoragePathMacros
+import com.intellij.openapi.fileEditor.impl.EditorWindow
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.vfs.VirtualFile
@@ -30,7 +31,13 @@ import org.jetbrains.annotations.ApiStatus
  * then gives its files, and a file with no record goes to the oldest end.
  *
  * The list is oldest first, as the entries of [EditorHistoryManager]. The order holds no editor state.
- * A record of a member that is not registered keeps only the key of its project and the URL of its file.
+ * Each record keeps the key of its project and a [VirtualFilePointer] to its file, as a [HistoryEntry] does.
+ * A record of a member that is not registered has no project.
+ *
+ * The workspace keeps its own order, because the order of one project has no value that compares with the order of
+ * another project. [EditorHistoryManager] stays the service of one project for the editor state. It sends its events
+ * here, and its order members answer from this order with a filter by its project. The close order of the tab limit
+ * and the selection after a close in [EditorWindow] read this order.
  */
 @ApiStatus.Internal
 @Suppress("NonDefaultConstructor", "MismatchedLightServiceLevelAndCtor")

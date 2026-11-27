@@ -87,7 +87,16 @@ import javax.swing.JLabel
 import javax.swing.SwingConstants
 import javax.swing.SwingUtilities
 
-/** The detached windows of a workspace. Each window has the host project of the workspace and can hold the tabs of each member. */
+/**
+ * The detached windows of a workspace. Each window has the host project of the workspace and can hold the tabs of each member.
+ *
+ * It is one workspace service. [DockManager.getInstance] of each project of the workspace gives it. One editor
+ * factory builds the detached trees of each project. In production the frame allocator of the host registers that
+ * factory, because the registration restores the saved windows, and a restored window needs the frame. A window does not
+ * close with a member. The close of a member removes the tabs of the member, and a window with no tab closes.
+ *
+ * The state name is `WorkspaceDockManager`. No code reads the old state `DockManager`.
+ */
 @ApiStatus.Internal
 @Suppress("NonDefaultConstructor")
 @State(name = "WorkspaceDockManager", storages = [Storage(StoragePathMacros.PRODUCT_WORKSPACE_FILE)], getStateRequiresEdt = true)
@@ -100,8 +109,6 @@ class DockManagerImpl(@JvmField internal val workspace: Workspace, private val c
 
   private val containers = HashSet<DockContainer>()
 
-  /** The member project that registered each container through [register] with a project. */
-  private val containerOwners = HashMap<DockContainer, Project>()
   private val containerToWindow = HashMap<DockContainer, DockWindow>()
   private var currentDragSession: MyDragSession? = null
   private val dragSessionListeners = CopyOnWriteArrayList<DockDragSessionListener>()
@@ -147,7 +154,6 @@ class DockManagerImpl(@JvmField internal val workspace: Workspace, private val c
 
   internal fun removeContainer(container: DockContainer) {
     containers.remove(container)
-    containerOwners.remove(container)
   }
 
   fun addDragSessionListener(listener: DockDragSessionListener, parentDisposable: Disposable) {
@@ -168,13 +174,6 @@ class DockManagerImpl(@JvmField internal val workspace: Workspace, private val c
   override fun register(container: DockContainer, parentDisposable: Disposable) {
     containers.add(container)
     Disposer.register(parentDisposable) { containers.remove(container) }
-  }
-
-  /** Registers [container] of [project]. Only the containers of [project] and the workspace query give it. */
-  fun register(container: DockContainer, project: Project, parentDisposable: Disposable) {
-    containers.add(container)
-    containerOwners.put(container, project)
-    Disposer.register(parentDisposable) { removeContainer(container) }
   }
 
   fun register(container: DockContainer, coroutineScope: CoroutineScope) {
@@ -207,56 +206,18 @@ class DockManagerImpl(@JvmField internal val workspace: Workspace, private val c
     }
   }
 
-  /** Adds the editor factory of [project] and restores the windows of its key. */
-  internal fun registerEditorFactory(project: Project, factory: DockableEditorContainerFactory, parentDisposable: Disposable) {
-    val type = DockableEditorContainerFactory.TYPE
-    val dispatcher = factories.get(type) as? WorkspaceEditorDockContainerFactory
-                     ?: WorkspaceEditorDockContainerFactory(workspace).also { factories.put(type, it) }
-    dispatcher.add(project, factory)
-    Disposer.register(parentDisposable) {
-      dispatcher.remove(project, factory)
-      if (dispatcher.isEmpty) {
-        factories.remove(type, dispatcher)
-      }
-    }
-    val key = workspace.memberKey(project)
-    restoreWindows(takePendingWindows { contentTypeOf(it) == type && memberKeyOf(it) == key }, requestFocus = true)
-  }
-
   /**
-   * The containers of the main window, the registered containers and the detached windows of [project].
-   * A container registered with no project is in the result of each project.
-   * The query creates no file editor manager: before the editor startup of [project], the result has no main container.
+   * The containers of the workspace. Each window of the workspace can hold the tabs of [project], so no filter applies.
+   * The query reads the editor dock container only when the editor tree exists, so it starts no file editor service.
    */
-  fun containersOf(project: Project): Set<DockContainer> {
-    val result = LinkedHashSet<DockContainer>()
-    if (!project.isDefault) {
-      FileEditorManagerEx.getInstanceExIfCreated(project)?.dockContainer?.let(result::add)
-    }
-    for (container in containers) {
-      val owner = containerOwners.get(container)
-      if (owner == null || owner === project) {
-        result.add(container)
-      }
-    }
-    for ((container, window) in containerToWindow) {
-      if (window.project === project) {
-        result.add(container)
-      }
-    }
-    return result
+  fun containersOf(@Suppress("unused") project: Project): Set<DockContainer> {
+    val editorContainer = (workspace.serviceIfCreated<WorkspaceFileEditorManager>() as? WorkspaceFileEditorManagerImpl)?.dockContainerIfCreated
+    return (sequenceOfNotNull(editorContainer) + containers.asSequence() + containerToWindow.keys).toSet()
   }
 
-  /** The container of [c] among the containers of [project]. */
-  @Contract("_, null, _ -> null")
-  fun getContainerFor(project: Project, c: Component?, filter: Predicate<in DockContainer>): DockContainer? {
-    return findContainerFor(containersOf(project).asSequence(), c, filter)
-  }
-
-  /** Restores the windows of [project] from a task context. */
-  fun restoreWindowsOf(project: Project, state: Element, requestFocus: Boolean) {
-    val key = workspace.memberKey(project)
-    val windows = state.getChildren("window").filter { memberKeyOf(it) == key }
+  /** Restores the windows of the task context of [project]. */
+  fun restoreWindowsOf(@Suppress("unused") project: Project, state: Element, requestFocus: Boolean) {
+    val windows = state.getChildren("window")
     skipSavedWindowIds(windows)
     restoreWindows(windows, requestFocus)
   }

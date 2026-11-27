@@ -12,6 +12,14 @@ import org.jetbrains.annotations.ApiStatus
 /**
  * One editor tab of one window: its file, its pin and preview flags, and the operations of a user on it.
  * Two keys are equal only when they are the same object.
+ *
+ * `TabInfo.object` of an editor tab holds its key, not its file. So a lookup of a tab by file finds no editor tab, and
+ * cannot give the tab of another project. The key gives no composite and no window. A reader outside the tab UI calls an
+ * operation of the key, or reads [file] to compute a fact of the tab.
+ *
+ * Read the key from its tab at each use. A move to another window gives the tab a new key, and the old key acts on the old
+ * window. To find the tab of a file, ask the window with the project and the file. Two projects can show one file in one
+ * window, so a match on [file] alone can give the tab of the other project.
  */
 @ApiStatus.Experimental
 @ApiStatus.NonExtendable

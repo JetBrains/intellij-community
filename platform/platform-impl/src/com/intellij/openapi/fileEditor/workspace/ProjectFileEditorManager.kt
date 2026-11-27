@@ -13,6 +13,18 @@ import org.jetbrains.annotations.ApiStatus
 /**
  * The open, the close and the open set of one project. The open and the close have a suspend form and a blocking form.
  * A composite can be in the open set before a window shows it, so [WorkspaceFileEditorManager.windowOf] can give `null`.
+ *
+ * The project manager knows no UI. It loads with no frame, no window and no tab UI. It owns the composites of its
+ * project. The scope of a composite is a child of the scope of the project manager, and the scope of the splitters of
+ * the tab is its second parent. So a composite ends with its project or with its tree. The tree of
+ * [com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager] shows the tabs of the project manager. A project with
+ * no workspace has a tree of its own.
+ *
+ * A request names no window. [EditorOpenRequest.place] names the place of the tab. The project manager prepares an open
+ * off the EDT, and goes to the EDT only for the Swing part. Each blocking open and close member of
+ * [com.intellij.openapi.fileEditor.ex.FileEditorManagerEx] is a wrapper of this interface.
+ *
+ * [FileEditorManagerEx] implements this interface until it goes away.
  */
 @ApiStatus.Internal
 interface ProjectFileEditorManager {

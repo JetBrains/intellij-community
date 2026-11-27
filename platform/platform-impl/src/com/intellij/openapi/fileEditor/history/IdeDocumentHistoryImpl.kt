@@ -41,6 +41,9 @@ private val CACHED_CARET_MARKER_KEY = Key.create<RangeMarker>("CACHED_CARET_MARK
 /**
  * The Back and Forward of [project]. It opens a place of its project, runs the command of the place and sends
  * the events of the place. [WorkspaceDocumentHistory] holds the places.
+ *
+ * It stays the project service behind [IdeDocumentHistory.getInstance], and it is the executor of its project in the
+ * workspace history. It registers in that history when it starts. A project with no workspace gets a history of its own.
  */
 @ApiStatus.Internal
 open class IdeDocumentHistoryImpl @ApiStatus.Internal @VisibleForTesting constructor(

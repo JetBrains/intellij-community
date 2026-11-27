@@ -7,6 +7,7 @@ import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.impl.EditorComposite
 import com.intellij.openapi.fileEditor.impl.EditorWindow
 import com.intellij.openapi.fileEditor.impl.EditorsSplitters
+import com.intellij.openapi.fileEditor.workspace.impl.EditorTabUiListener
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.workspace.Workspace
 import com.intellij.openapi.workspace.workspace
@@ -18,6 +19,24 @@ import java.awt.Component
 
 /**
  * The editor tabs of all projects of a workspace, in one tree. A window can hold tabs of several projects.
+ *
+ * The workspace manager owns the UI of the tabs: the main splitters, the windows, the editor dock containers, the
+ * selection, the selection history and the saved layout. [FileEditorManager.getInstance] stays the service of one
+ * project. That [ProjectFileEditorManager] owns the composites, their scopes, the lookup of the composites by file, the
+ * editor providers and the events of its project.
+ *
+ * The tab UI publishes the UI events of the tabs of all projects on [EditorTabUiListener.TOPIC] of the workspace bus.
+ * Each project manager subscribes for its life and takes the events of the tabs of its project. A tab of a project with
+ * no manager leaves its window with no event.
+ *
+ * The selection is one state of the workspace. [selectedComposite] and [selectedCompositeFlow] can give a tab of each
+ * project. A project manager answers its own selection from this state with a filter by its project, and answers `null`
+ * when a tab of another project is selected. The workspace manager publishes `selectionChanged` and
+ * `filePinStateChanged` on [com.intellij.openapi.fileEditor.FileEditorManagerListener.WORKSPACE_FILE_EDITOR_MANAGER]. The project of the
+ * selected tab becomes the active project of the frame. That change comes after the selection, not in the same call.
+ *
+ * When the tabs of two projects show the same title in one splitters, each of these tabs gets the name of its project
+ * before the title.
  *
  * The [ProjectFileEditorManager] of each project owns its composites and the lookup by file.
  *
