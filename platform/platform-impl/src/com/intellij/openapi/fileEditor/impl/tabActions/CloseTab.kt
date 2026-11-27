@@ -16,6 +16,7 @@ import com.intellij.openapi.fileEditor.impl.composite
 import com.intellij.openapi.fileEditor.impl.editorTabKeyImpl
 import com.intellij.openapi.fileEditor.workspace.EditorClosePurpose
 import com.intellij.openapi.fileEditor.workspace.impl.EditorTabKeyImpl
+import com.intellij.openapi.fileEditor.workspace.impl.fileEditorManager
 import com.intellij.openapi.keymap.KeymapUtil
 import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.ui.ShadowAction
@@ -133,8 +134,12 @@ class CloseTab(
     }
 
     val file = tab.composite.file
-    val fileEditorManager = editorWindow.manager
-    val window = if (ActionPlaces.EDITOR_TAB == e.place) editorWindow else fileEditorManager.currentWindow
+    val fileEditorManager = tab.composite.project.fileEditorManager
+    // FIXME[khb]: per-project workaround, will be removed
+    //  The workspace manager gives the current window of the active project, and the manager of the tab is the fallback.
+    //  The future form: `workspaceManager.currentWindow`, the current window of the one tree.
+    val window = if (ActionPlaces.EDITOR_TAB == e.place) key.window
+    else key.window.owner.workspaceManager?.currentWindow ?: fileEditorManager.currentWindow
     if (window != null) {
       if (isAltClick(e)) {
         val composites = window.fileList.mapNotNull { candidateFile ->

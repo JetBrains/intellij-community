@@ -33,6 +33,7 @@ import com.intellij.openapi.fileEditor.workspace.EditorTabPreview
 import com.intellij.openapi.fileEditor.workspace.EditorWindowTabPlace
 import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
 import com.intellij.openapi.fileEditor.workspace.impl.EditorTabKeyImpl
+import com.intellij.openapi.fileEditor.workspace.impl.fileEditorManager
 import com.intellij.openapi.options.advanced.AdvancedSettings
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ReadmeShownUsageCollector.README_OPENED_ON_START_TS
@@ -541,7 +542,7 @@ class EditorWindow internal constructor(
       val target = siblings().first()
       val selectedComposite = selectedComposite
       if (virtualFile != null && selectedComposite != null) {
-        owner.manager.openFileImpl(
+        selectedComposite.project.fileEditorManager.openFileImpl(
           window = target,
           request = EditorOpenRequest(
             file = virtualFile,
@@ -590,7 +591,10 @@ class EditorWindow internal constructor(
                              pin = pinned,
                              fileEntry = fileEntry,
                            )
-    val composite = owner.manager.openFileInNewCompositeInEdt(window = newWindow, request = newWindowRequest) ?: return newWindow
+    val composite = (selectedComposite?.project ?: owner.activeProject).fileEditorManager.openFileInNewCompositeInEdt(
+      window = newWindow,
+      request = newWindowRequest,
+    ) ?: return newWindow
     if (composite is EditorComposite && newWindow.selectedComposite == null) {
       newWindow.setCurrentCompositeAndSelectTab(composite)
     }
@@ -806,7 +810,7 @@ class EditorWindow internal constructor(
     runBulkTabChange(owner) {
       val fileEditorManager = manager
       try {
-        fileEditorManager.tabUiListener.beforeTabClosed(composite)
+        owner.tabUiPublisher.beforeTabClosed(composite)
         val componentIndex = findComponentIndex(composite)
         val editorTabs = tabbedPane.editorTabs
         // composite could close itself on decomposition
@@ -828,7 +832,7 @@ class EditorWindow internal constructor(
             val toSelect = getTabToSelect(tabBeingClosed = info, fileBeingClosed = file, componentIndex = componentIndex)
             editorTabs.removeTab(info = info, forcedSelectionTransfer = toSelect, transferFocus = transferFocus)
           }
-          fileEditorManager.tabUiListener.compositeReleased(composite)
+          owner.releaseComposite(composite)
         }
 
         if (!(disposeIfNeeded && removeIfEmpty(cause = EmptyStateCause.ALL_TABS_CLOSED))) {
@@ -849,7 +853,7 @@ class EditorWindow internal constructor(
         }
 
         fileEditorManager.removeSelectionRecord(file = file, window = this)
-        fileEditorManager.tabUiListener.tabClosed(composite)
+        owner.tabUiPublisher.tabClosed(composite)
         owner.afterFileClosed(file)
       }
     }
@@ -996,7 +1000,7 @@ class EditorWindow internal constructor(
           )
         }
         else {
-          manager.tabUiListener.compositeReleased(siblingComposite)
+          owner.releaseComposite(siblingComposite)
         }
       }
       siblingWindow.dispose()
@@ -1132,7 +1136,7 @@ class EditorWindow internal constructor(
       owner.scheduleUpdateFileColor(composite.file)
     }
     if (wasPinned != pinned && EDT.isCurrentThreadEdt()) {
-      owner.manager.tabUiListener.tabPinStateChanged(composite)
+      owner.tabUiPublisher.tabPinStateChanged(composite)
       (tabbedPane.tabs as? JBTabsImpl)?.doLayout()
       (tabbedPane.tabs as? EditorTabs)?.tabsChanged()
     }

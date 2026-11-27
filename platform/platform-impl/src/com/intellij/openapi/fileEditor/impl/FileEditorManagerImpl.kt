@@ -253,57 +253,80 @@ open class FileEditorManagerImpl(
   private val providersChanged = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_LATEST)
   private val providersChangedEventCount = AtomicInteger()
 
-  /** The listener of the tab UI events of this project. The workspace manager reads it from the manager of the project. */
+  /** `true` for a tab of the project of this manager. */
+  private fun isOwnTab(composite: EditorComposite): Boolean = composite.project === project
+
+  /**
+   * The listener of the tab UI events of the workspace. It subscribes for the life of this manager. With no workspace,
+   * the tab UI calls it directly.
+   */
   internal val tabUiListener: EditorTabUiListener = object : EditorTabUiListener {
     @RequiresEdt(generateAssertion = false /* IJPL-115548 */)
     override fun beforeTabClosed(composite: EditorComposite) {
-      openFileSetModificationCount.increment()
-      WriteIntentReadAction.run {
-        project.messageBus.syncPublisher(FileEditorManagerListener.Before.FILE_EDITOR_MANAGER)
-          .beforeFileClosed(this@FileEditorManagerImpl, composite.file)
+      if (isOwnTab(composite)) {
+        countAndPublishBeforeClose(composite)
       }
     }
 
     @RequiresEdt(generateAssertion = false /* IJPL-115548 */)
     override fun compositeReleased(composite: EditorComposite) {
-      if (!ClientId.isCurrentlyUnderLocalId) {
-        clientFileEditorManager?.removeComposite(composite)
-        return
+      if (isOwnTab(composite)) {
+        releaseComposite(composite)
       }
-
-      openedCompositeEntries.removeIf { it.composite == composite }
-      composite.selectedEditorWithProvider.value?.fileEditor?.deselectNotify()
-      splitters.onDisposeComposite(composite)
-
-      for ((fileEditor, provider) in composite.allEditorsWithProviders.asReversed()) {
-        fileEditor.removePropertyChangeListener(editorPropertyChangeListener)
-        provider.disposeEditor(fileEditor)
-      }
-      Disposer.dispose(composite)
     }
 
     @RequiresEdt(generateAssertion = false /* IJPL-115548 */)
     override fun tabClosed(composite: EditorComposite) {
-      if (!project.isDisposed) {
+      if (isOwnTab(composite)) {
         project.messageBus.syncPublisher(FileEditorManagerListener.FILE_EDITOR_MANAGER).fileClosed(this@FileEditorManagerImpl, composite.file)
       }
     }
 
     @RequiresEdt
     override fun tabPinStateChanged(composite: EditorComposite) {
-      project.messageBus.syncPublisher(FileEditorManagerListener.FILE_EDITOR_MANAGER)
-        .filePinStateChanged(this@FileEditorManagerImpl, composite.file)
-    }
-
-    override suspend fun selectionChanged(event: EditorTabSelectionEvent) {
-      withContext(Dispatchers.EDT) {
-        project.messageBus.syncPublisher(FileEditorManagerListener.FILE_EDITOR_MANAGER).selectionChanged(FileEditorManagerEvent(
-          manager = this@FileEditorManagerImpl,
-          oldEditorWithProvider = event.oldEditorWithProvider,
-          newEditorWithProvider = event.newEditorWithProvider,
-        ))
+      if (isOwnTab(composite)) {
+        project.messageBus.syncPublisher(FileEditorManagerListener.FILE_EDITOR_MANAGER).filePinStateChanged(this@FileEditorManagerImpl, composite.file)
       }
     }
+
+    @RequiresEdt
+    override fun selectionChanged(event: EditorTabSelectionEvent) {
+      val isOld = event.oldComposite?.let(::isOwnTab) == true
+      val isNew = event.newComposite?.let(::isOwnTab) == true
+      if (!isOld && !isNew) {
+        return
+      }
+      project.messageBus.syncPublisher(FileEditorManagerListener.FILE_EDITOR_MANAGER).selectionChanged(FileEditorManagerEvent(
+        manager = this@FileEditorManagerImpl,
+        oldEditorWithProvider = event.oldEditorWithProvider.takeIf { isOld },
+        newEditorWithProvider = event.newEditorWithProvider.takeIf { isNew },
+      ))
+    }
+  }
+
+  /** Counts the change of the open set, then publishes `beforeFileClosed` for [composite] of this manager. */
+  @RequiresEdt(generateAssertion = false /* IJPL-115548 */)
+  private fun countAndPublishBeforeClose(composite: EditorComposite) {
+    openFileSetModificationCount.increment()
+    project.messageBus.syncPublisher(FileEditorManagerListener.Before.FILE_EDITOR_MANAGER).beforeFileClosed(this, composite.file)
+  }
+
+  /** Removes [composite] of this manager from the open set and disposes its editors and the composite, with no event. */
+  @RequiresEdt(generateAssertion = false /* IJPL-115548 */)
+  private fun releaseComposite(composite: EditorComposite) {
+    if (!ClientId.isCurrentlyUnderLocalId) {
+      clientFileEditorManager?.removeComposite(composite)
+      return
+    }
+
+    openedCompositeEntries.removeIf { it.composite == composite }
+    composite.selectedEditorWithProvider.value?.fileEditor?.deselectNotify()
+
+    for ((fileEditor, provider) in composite.allEditorsWithProviders.asReversed()) {
+      fileEditor.removePropertyChangeListener(editorPropertyChangeListener)
+      provider.disposeEditor(fileEditor)
+    }
+    Disposer.dispose(composite)
   }
 
   @ApiStatus.Internal
@@ -501,6 +524,11 @@ open class FileEditorManagerImpl(
         }
       }
     }
+
+    workspaceFileEditorManagerOrNull(project)
+      ?.messageBus
+      ?.connect(coroutineScope)
+      ?.subscribe(EditorTabUiListener.TOPIC, tabUiListener)
   }
 
   private fun postInit() {
@@ -990,7 +1018,10 @@ open class FileEditorManagerImpl(
   fun closeUnusedPhantomComposite(composite: EditorComposite) {
     require(!composite.isDisposed())
     require(windows.none { it.composites().any { it == composite } })
-    countAndPublishBeforeClose(composite)
+    // the Light mode migration calls this function with no write-intent lock
+    WriteIntentReadAction.run {
+      countAndPublishBeforeClose(composite)
+    }
     releaseComposite(composite)
     WriteIntentReadAction.run {
       project.messageBus.syncPublisher(FileEditorManagerListener.FILE_EDITOR_MANAGER)

@@ -14,6 +14,8 @@ import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.DataContext
 import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
 import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
+import com.intellij.openapi.fileEditor.workspace.impl.EditorTabKeyImpl
+import com.intellij.openapi.fileEditor.workspace.impl.fileEditorManager
 import com.intellij.openapi.options.advanced.AdvancedSettings.Companion.getBoolean
 import com.intellij.openapi.ui.AbstractPainter
 import com.intellij.openapi.util.Disposer
@@ -252,7 +254,8 @@ class DockableEditorTabbedContainer internal constructor(
         activation = if (selectAsCurrent) EditorTabActivation.FOCUS else EditorTabActivation.BACKGROUND,
         pin = pinFromDrag == true || (dropInBetweenPinnedTabs ?: dockableEditor.isPinned),
       )
-      splitters.manager.checkForbidSplitAndOpenFile(window = window, request = request, index = index)
+      ((dockableEditor.tabKey as? EditorTabKeyImpl)?.composite?.project ?: splitters.activeProject).fileEditorManager
+        .checkForbidSplitAndOpenFile(window = window, request = request, index = index)
     }
   }
 

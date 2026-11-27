@@ -57,6 +57,7 @@ import com.intellij.openapi.fileEditor.workspace.EditorTabPreview
 import com.intellij.openapi.fileEditor.workspace.ProjectFileEditorManager
 import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
 import com.intellij.openapi.fileEditor.workspace.compositeScopeFor
+import com.intellij.openapi.fileEditor.workspace.impl.EditorTabUiListener
 import com.intellij.openapi.fileEditor.workspace.impl.WorkspaceFileEditorManagerImpl
 import com.intellij.openapi.keymap.Keymap
 import com.intellij.openapi.keymap.KeymapManagerListener
@@ -66,6 +67,7 @@ import com.intellij.openapi.project.ProjectLocator
 import com.intellij.openapi.ui.Divider
 import com.intellij.openapi.ui.OnePixelDivider
 import com.intellij.openapi.ui.Splitter
+import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.Iconable
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.io.FileTooBigException
@@ -245,6 +247,22 @@ open class EditorsSplitters internal constructor(
   /** The active project of the frame, for a drop and an action with no tab. */
   internal val activeProject: Project
     get() = IdeFrameGuests.activeProjectOf(hostProject)
+
+  // FIXME[khb]: per-project workaround, will be removed
+  //  With no workspace manager, the splitters call the listener of the project manager that owns the tree.
+  //  The future form: the tab UI publishes only through `workspaceManager.tabUiPublisher`.
+  /** The publisher of the tab UI events on the workspace bus. With no workspace, the listener of the manager of the tree. */
+  internal val tabUiPublisher: EditorTabUiListener
+    get() = workspaceManager?.tabUiPublisher ?: manager.tabUiListener
+
+  /** Tells the listeners that the tab UI holds [composite] no more. When no listener disposed it, this call disposes it. */
+  @RequiresEdt(generateAssertion = false /* IJPL-115548 */)
+  internal fun releaseComposite(composite: EditorComposite) {
+    tabUiPublisher.compositeReleased(composite)
+    if (!composite.isDisposeStarted) {
+      Disposer.dispose(composite)
+    }
+  }
 
   companion object {
     const val SPLITTER_KEY: @NonNls String = "EditorsSplitters"
@@ -1458,12 +1476,6 @@ open class EditorsSplitters internal constructor(
     }
   }
 
-  internal fun onDisposeComposite(composite: EditorComposite) {
-    if (currentCompositeFlow.value == composite) {
-      setCurrentWindow(_currentWindowFlow.value)
-    }
-  }
-
   internal fun addWindow(window: EditorWindow) {
     windows.add(window)
     cancelEmptyStateComponentCreation()
@@ -2028,7 +2040,7 @@ private class UiBuilder(private val splitters: EditorsSplitters, private val isL
     val fileEditorManager = splitters.manager
     for (composite in composites) {
       if (!composite.isDisposeStarted) {
-        fileEditorManager.tabUiListener.compositeReleased(composite)
+        splitters.releaseComposite(composite)
       }
     }
     if (window == null) {

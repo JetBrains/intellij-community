@@ -16,6 +16,7 @@ import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
 import com.intellij.openapi.fileEditor.workspace.ProjectFileEditorManager
 import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
 import com.intellij.openapi.fileEditor.workspace.impl.EditorTabSelectionEvent
+import com.intellij.openapi.fileEditor.workspace.impl.WorkspaceFileEditorManagerImpl
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.workspace.workspace
 import com.intellij.testFramework.LightVirtualFile
@@ -178,8 +179,9 @@ internal class ProjectFileEditorManagerTest {
       }
     })
 
-    manager.tabUiListener.tabPinStateChanged(composite)
-    manager.tabUiListener.selectionChanged(EditorTabSelectionEvent(
+    val listener = requireNotNull((workspaceManager as WorkspaceFileEditorManagerImpl).tabUiPublisher)
+    listener.tabPinStateChanged(composite)
+    listener.selectionChanged(EditorTabSelectionEvent(
       oldComposite = otherComposite,
       oldEditorWithProvider = otherEditor,
       newComposite = composite,

@@ -14,6 +14,7 @@ import com.intellij.openapi.workspace.LegacyWorkspaceHostApi
 import com.intellij.openapi.workspace.Workspace
 import com.intellij.openapi.wm.impl.IdeFrameGuests
 import com.intellij.ui.docking.DockContainer
+import com.intellij.util.messages.MessageBus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -42,6 +43,14 @@ internal class WorkspaceFileEditorManagerImpl(
     }
     return project.serviceOrNull<FileEditorManager>() as? FileEditorManagerImpl
   }
+
+  /** The bus of the workspace. */
+  internal val messageBus: MessageBus
+    get() = workspace.messageBus
+
+  /** The publisher of the tab UI events on the bus of the workspace. `null` after the end of the workspace. */
+  internal val tabUiPublisher: EditorTabUiListener?
+    get() = if (workspace.isDisposed) null else messageBus.syncPublisher(EditorTabUiListener.TOPIC)
 
   // FIXME[khb]: per-project workaround, will be removed
   //  The future form: `tree`, the one tree of the workspace. It needs no project and is never `null`.
