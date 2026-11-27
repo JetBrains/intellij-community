@@ -3,7 +3,6 @@ package com.intellij.platform.eel
 
 import org.jetbrains.annotations.ApiStatus
 import java.io.IOException
-import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * Thrown when an EEL cannot be accessed or initialized.
@@ -86,33 +85,4 @@ sealed class EelUnavailableException(
    */
   @ApiStatus.Internal
   abstract fun copyForCaller(): EelUnavailableException
-
-  companion object {
-    // TODO Not the best place for these functions.
-    @ApiStatus.Internal
-    @JvmStatic
-    inline fun <T> unwrapFromCancellationExceptions(body: () -> T): T =
-      try {
-        body()
-      }
-      catch (initialError: Throwable) {
-        throw unwrapFromCancellationExceptions(initialError) ?: initialError
-      }
-
-    @ApiStatus.Internal
-    @JvmStatic
-    fun unwrapFromCancellationExceptions(initialError: Throwable): EelUnavailableException? {
-      var err: Throwable? = initialError
-      while (true) {
-        when (err) {
-          is CancellationException -> err = err.cause
-
-          is EelUnavailableException -> return err
-
-          else -> break
-        }
-      }
-      return null
-    }
-  }
 }

@@ -506,11 +506,9 @@ f:com.intellij.platform.eel.EelTunnelsApiKt
 - com.intellij.platform.eel.EelTunnelsApi
 *a:com.intellij.platform.eel.EelUnavailableException
 - java.io.IOException
-- *sf:Companion:com.intellij.platform.eel.EelUnavailableException$Companion
 - getMessage():java.lang.String
 *c:com.intellij.platform.eel.EelUnavailableException$CommunicationFailure
 - com.intellij.platform.eel.EelUnavailableException
-*f:com.intellij.platform.eel.EelUnavailableException$Companion
 *a:com.intellij.platform.eel.EelUnavailableException$Conclusive
 - com.intellij.platform.eel.EelUnavailableException
 *c:com.intellij.platform.eel.EelUnavailableException$IntendedExit

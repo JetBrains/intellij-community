@@ -57,6 +57,6 @@ internal class RethrowEelErrorFromForeignCancellationTest {
     caller.join()
 
     // The stack trace recovery of kotlinx.coroutines can wrap the exception into a copy, so read the cause chain.
-    EelUnavailableException.unwrapFromCancellationExceptions(error) shouldBeSameInstanceAs eelError
+    unwrapFromCancellationExceptions(error) shouldBeSameInstanceAs eelError
   }
 }

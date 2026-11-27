@@ -7,6 +7,7 @@ import com.intellij.execution.wsl.WslIjentManager
 import com.intellij.openapi.project.Project
 import com.intellij.platform.eel.EelDescriptor
 import com.intellij.platform.eel.EelUnavailableException
+import com.intellij.platform.eel.impl.unwrapFromCancellationExceptions
 import com.intellij.platform.eel.provider.getEelDescriptor
 import com.intellij.platform.ijent.IjentPosixApi
 import com.intellij.platform.ijent.IjentSession
@@ -105,7 +106,7 @@ class ProductionWslIjentManager(private val scope: CoroutineScope) : WslIjentMan
             }
           }
           catch (err: Throwable) {
-            val cause = EelUnavailableException.unwrapFromCancellationExceptions(err) ?: err
+            val cause = unwrapFromCancellationExceptions(err) ?: err
             slot.mutableSessionState.value = if (!currentCoroutineContext().isActive) {
               IjentSessionState.NotDeployed
             }

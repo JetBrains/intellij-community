@@ -9,6 +9,7 @@ import com.intellij.platform.eel.ReadResult.NOT_EOF
 import com.intellij.platform.eel.SafeDeferred
 import com.intellij.platform.eel.channels.EelChannelException
 import com.intellij.platform.eel.channels.sendWholeBuffer
+import com.intellij.platform.eel.impl.unwrapFromCancellationExceptions
 import com.intellij.platform.eel.provider.utils.consumeAsEelChannel
 import com.intellij.platform.eel.provider.utils.sendWholeText
 import com.intellij.platform.ijent.IjentDeploymentFailed
@@ -445,7 +446,7 @@ private class ShellProcessWrapper(
     }
     val processFailure =
       if (processCompleted && !processTerminationWasRequested) {
-        EelUnavailableException.unwrapFromCancellationExceptions(job.getCancellationException())
+        unwrapFromCancellationExceptions(job.getCancellationException())
       }
       else null
     CleanupResult(processFailure, cleanupFailure)
@@ -631,7 +632,7 @@ private suspend fun <T : Any> ShellSession.execCommand(block: suspend ShellSessi
     block()
   }
   catch (initialErrorFromStack: Exception) {
-    val errorFromStack = EelUnavailableException.unwrapFromCancellationExceptions(initialErrorFromStack)
+    val errorFromStack = unwrapFromCancellationExceptions(initialErrorFromStack)
     val deploymentFailure = deploymentFailureOf(errorFromStack ?: initialErrorFromStack, "Deployment shell command failed")
     val cleanup = io.process.destroyForciblyAndGetError(deploymentFailure)
 

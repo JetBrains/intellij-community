@@ -3,7 +3,6 @@ package com.intellij.platform.ijent
 
 import com.intellij.openapi.diagnostic.Attachment
 import com.intellij.platform.eel.EelUnavailableException
-import org.jetbrains.annotations.ApiStatus.Internal
 import org.jetbrains.annotations.Nls
 
 /**
@@ -25,16 +24,4 @@ class IjentUnavailableException(message: @Nls String) : EelUnavailableException.
     cause: Throwable?,
     private vararg val attachments: Attachment,
   ) : EelUnavailableException.CommunicationFailure(message, cause)
-
-  companion object {
-    @Internal
-    @JvmStatic
-    inline fun <T> unwrapFromCancellationExceptions(body: () -> T): T =
-      EelUnavailableException.unwrapFromCancellationExceptions(body)
-
-    @Internal
-    @JvmStatic
-    fun unwrapFromCancellationExceptions(initialError: Throwable): EelUnavailableException? =
-      EelUnavailableException.unwrapFromCancellationExceptions(initialError)
-  }
 }
