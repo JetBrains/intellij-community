@@ -1628,6 +1628,258 @@ class PyLiteralTypeTest : PyCodeInsightTestCase() {
       """.trimIndent())
   }
 
+  @Nested
+  inner class BuiltinCallsOnLiterals {
+    @Test
+    @TestFor(issues = ["PY-94525"])
+    fun `builtin calls on literal arguments`() = test("""
+      expr = len("abc")
+      #└ TYPE Literal[3]
+      expr = len("日本")
+      #└ TYPE Literal[2]
+      expr = len("😀")
+      #└ TYPE Literal[1]
+      expr = ord("a")
+      #└ TYPE Literal[97]
+      expr = chr(97)
+      #└ TYPE Literal["a"]
+      expr = str(12)
+      #└ TYPE Literal["12"]
+      expr = str(True)
+      #└ TYPE Literal["True"]
+      expr = int("7")
+      #└ TYPE Literal[7]
+      expr = int(True)
+      #└ TYPE Literal[1]
+      expr = bool("")
+      #└ TYPE Literal[False]
+      expr = bool(3)
+      #└ TYPE Literal[True]
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-94525"])
+    fun `builtin class called through an alias`() = test("""
+      S = str
+      expr = S(12)
+      #└ TYPE Literal["12"]
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-94525"])
+    fun `builtin class called through an imported alias`() {
+      test("""
+        from typing import Literal
+        from lib import S
+
+        a: Literal["12"] = S(12)
+        b: Literal["13"] = S(12)
+        #                  ^^^^^ WARNING Expected type 'Literal["13"]', got 'Literal["12"]' instead
+        """.trimIndent(), "lib.py" to "S = str")
+      assertFileNotParsed("lib.py")
+    }
+
+    @Test
+    @TestFor(issues = ["PY-94525"])
+    fun `len of a tuple of fixed length`() = test("""
+      def f(p: tuple[int, str], q: tuple[int, ...], *args: int):
+          expr = len(p)
+      #   └ TYPE Literal[2]
+          expr = len(())
+      #   └ TYPE Literal[0]
+          expr = len((p, q))
+      #   └ TYPE Literal[2]
+          expr = len(q)
+      #   └ TYPE int
+          expr = len(args)
+      #   └ TYPE int
+          expr = len((1, *args))
+      #   └ TYPE int
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-94525"])
+    fun `len of a named tuple`() = test("""
+      from typing import NamedTuple
+
+      class P(NamedTuple):
+          x: int
+          y: str
+
+      class Measured(NamedTuple):
+          x: int
+
+          def __len__(self) -> int:
+              return 5
+
+      def f(p: P, s: Measured):
+          expr = len(p)
+      #   └ TYPE Literal[2]
+          expr = len(P)
+      #   └ TYPE int
+          expr = len(s)
+      #   └ TYPE int
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-94525"])
+    fun `bool of a value with a known truthiness`() = test("""
+      from typing import Literal
+
+      class Falsy:
+          def __bool__(self) -> Literal[False]: ...
+
+      def f(falsy: Falsy, i: int, s: Literal["", "a"]):
+          expr = bool(None)
+      #   └ TYPE Literal[False]
+          expr = bool(falsy)
+      #   └ TYPE Literal[False]
+          expr = bool(i)
+      #   └ TYPE bool
+          expr = bool(s)
+      #   └ TYPE bool
+          expr = bool(int)
+      #   └ TYPE bool
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-94525"])
+    fun `builtin call on a union of literals folds each member`() = test("""
+      from typing import Literal
+
+      def f(x: Literal["a", "bc"], n: Literal[1, 2], digits: Literal["7", "x"], mixed: Literal["a"] | str):
+          expr = len(x)
+      #   └ TYPE Literal[1, 2]
+          expr = str(n)
+      #   └ TYPE Literal["1", "2"]
+          expr = int(digits)
+      #   └ TYPE int
+          expr = len(mixed)
+      #   └ TYPE int
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-94525"])
+    fun `builtin call on a union of literals folds up to 64 results`() {
+      val atCap = (1..64).joinToString { "\"${"a".repeat(it)}\"" }
+      val aboveCap = (1..65).joinToString { "\"${"a".repeat(it)}\"" }
+      val sameLength = (0 until 65).joinToString { "\"${'a' + it / 10}${it % 10}\"" }
+      test("""
+        from typing import Literal
+
+        def f(at_cap: Literal[$atCap], above_cap: Literal[$aboveCap], same_length: Literal[$sameLength]):
+            expr = len(at_cap)
+        #   └ TYPE Literal[${(1..64).joinToString()}]
+            expr = len(above_cap)
+        #   └ TYPE int
+            expr = len(same_length)
+        #   └ TYPE Literal[2]
+        """.trimIndent())
+    }
+
+    @Test
+    @TestFor(issues = ["PY-94525"])
+    fun `builtin call with an error keeps the return type`() = test("""
+      expr = chr(-1)
+      #└ TYPE str
+      expr = int("x")
+      #└ TYPE int
+      expr = ord("ab")
+      #└ TYPE int
+      expr = len(b"abc")
+      #└ TYPE int
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-94525"])
+    fun `builtin call with a keyword, a star or a second argument keeps the return type`() = test("""
+      expr = int("7", base=10)
+      #└ TYPE int
+      expr = int("7", 10)
+      #└ TYPE int
+      expr = len(*["abc"])
+      #└ TYPE int
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-94525"])
+    fun `call of a shadowed builtin keeps its return type`() = test("""
+      def len(o: object) -> int: ...
+
+      expr = len("abc")
+      #└ TYPE int
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-94525"])
+    fun `call of an imported function with a builtin name keeps its return type`() = test("""
+      from lib import len
+
+      expr = len("abc")
+      #└ TYPE int
+      """.trimIndent(), "lib.py" to "def len(o: object) -> int: ...")
+
+    @Test
+    @TestFor(issues = ["PY-94525"])
+    fun `call of a subclass of a builtin class keeps the subclass`() = test("""
+      class MyStr(str): ...
+      class MyInt(int): ...
+
+      expr = MyStr(12)
+      #└ TYPE MyStr
+      expr = MyInt("7")
+      #└ TYPE MyInt
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-94525"])
+    fun `call of a builtin class through a value of a class type keeps the return type`() = test("""
+      def f(c: type[str], x: str):
+          expr = c(12)
+      #   └ TYPE str
+          expr = type(x)(12)
+      #   └ TYPE str
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-94525"])
+    fun `builtin calls do not fold without literal inference`(@TestDisposable disposable: Disposable) {
+      Registry.get("python.typing.literal.types.for.literals").setValue(false, disposable)
+      test("""
+        def f(p: tuple[int, str]):
+            expr = len(p)
+        #   └ TYPE int
+            expr = bool(None)
+        #   └ TYPE bool
+        """.trimIndent())
+    }
+
+    @Test
+    @TestFor(issues = ["PY-94525"])
+    fun `type checker accepts folded builtin calls`() = test("""
+      from typing import Literal
+
+      a: Literal[3] = len("abc")
+      b: Literal["a"] = chr(97)
+      c: Literal[False] = bool("")
+      d: Literal[4] = len("abc")
+      #               ^^^^^^^^^^ WARNING Expected type 'Literal[4]', got 'Literal[3]' instead
+      len("abc")
+      ord("a")
+      chr(97)
+      str(12)
+      int("7")
+      bool("")
+      int("7", base=10)
+      chr(-1)
+      int("x")
+
+      def f(p: tuple[int, str], x: Literal["a", "bc"]):
+          e: Literal[2] = len(p)
+          g: Literal[1, 2] = len(x)
+      """.trimIndent())
+  }
+
   @Test
   @TestFor(issues = ["PY-92769"])
   fun `union of a literal type and its class form keeps both forms`() = test("""

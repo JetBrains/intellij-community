@@ -874,6 +874,12 @@ public final class PyStdlibTypeProvider extends PyTypeProviderBase {
   public @Nullable Ref<PyType> getCallType(@NotNull PyFunction function,
                                            @NotNull PyCallSiteExpression callSite,
                                            @NotNull TypeEvalContext context) {
+    if (callSite instanceof PyCallExpression call) {
+      final PyType literalType = PyBuiltinLiteralCallType.getCallType(function, call, context);
+      if (literalType != null) {
+        return Ref.create(literalType);
+      }
+    }
     final String qname = PyNames.FQN.unqualifyBuiltinName(function.getQualifiedName());
     if (qname != null) {
       if ("tuple.__new__".equals(qname) && callSite instanceof PyCallExpression) {

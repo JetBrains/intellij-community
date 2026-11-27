@@ -606,7 +606,7 @@ class PyTypeAliasAndFormsTest : PyCodeInsightTestCase() {
     fun `LiteralString format with str argument`() = test("""
       from typing_extensions import LiteralString
       name: LiteralString = "foo"
-      age = str(42)
+      age = input()
       string: LiteralString = "Hello, {name}. You are {age}"
       expr = string.format(name=name.capitalize(), age=age)
       #└ TYPE str

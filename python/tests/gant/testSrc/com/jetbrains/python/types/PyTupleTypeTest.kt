@@ -443,10 +443,10 @@ class PyTupleTypeTest : PyCodeInsightTestCase() {
       """.trimIndent())
 
     @Test
-    @TestFor(issues = ["PY-51542"])
+    @TestFor(issues = ["PY-51542", "PY-94525"])
     fun `element other than the target gives a tuple of variable length`() = test("""
       expr = tuple(str(v) for v in (1, 2))
-      #└ TYPE tuple[str, ...]
+      #└ TYPE tuple[Literal["1", "2"], ...]
       """.trimIndent())
 
     @Test
