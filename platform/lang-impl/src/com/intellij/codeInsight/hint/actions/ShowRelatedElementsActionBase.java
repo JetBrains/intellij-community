@@ -1,4 +1,4 @@
-// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.codeInsight.hint.actions;
 
 import com.intellij.codeInsight.hint.ImplementationPopupManager;
@@ -104,7 +104,7 @@ public abstract class ShowRelatedElementsActionBase extends DumbAwareAction impl
     if (newSession != null) {
       ensureValid(newSession, lookupItemObject);
       Disposer.dispose(session);
-      showImplementations(newSession, false, false);
+      showOrUpdatePopup(newSession, false, false, true);
     }
   }
 
@@ -119,6 +119,13 @@ public abstract class ShowRelatedElementsActionBase extends DumbAwareAction impl
   protected void showImplementations(@NotNull ImplementationViewSession session,
                                      boolean invokedFromEditor,
                                      boolean invokedByShortcut) {
+    showOrUpdatePopup(session, invokedFromEditor, invokedByShortcut, false);
+  }
+
+  private void showOrUpdatePopup(@NotNull ImplementationViewSession session,
+                                 boolean invokedFromEditor,
+                                 boolean invokedByShortcut,
+                                 boolean updateOnly) {
     List<ImplementationViewElement> impls = session.getImplementationElements();
     if (impls.isEmpty()) return;
 
@@ -139,7 +146,7 @@ public abstract class ShowRelatedElementsActionBase extends DumbAwareAction impl
     ImplementationPopupManager.getInstance()
       .showImplementationsPopup(session, impls, index,
                                 getPopupTitle(session), couldPinPopup(),
-                                invokedFromEditor, invokedByShortcut,
+                                invokedFromEditor, invokedByShortcut, updateOnly,
                                 lookupItemObject -> {
                                   updateElementImplementations(lookupItemObject, session);
                                   return Unit.INSTANCE;

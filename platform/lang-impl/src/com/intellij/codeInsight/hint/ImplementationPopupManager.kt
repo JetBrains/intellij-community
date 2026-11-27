@@ -5,9 +5,15 @@ import com.intellij.codeInsight.documentation.DocumentationManager
 import com.intellij.codeInsight.lookup.LookupManager
 import com.intellij.codeInsight.navigation.BackgroundUpdaterTaskBase
 import com.intellij.codeInsight.navigation.ImplementationSearcher
+import com.intellij.codeWithMe.ClientId
+import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.ide.DataManager
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.ModalityState
+import com.intellij.openapi.application.asContextElement
 import com.intellij.openapi.components.service
+import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.progress.impl.BackgroundableProcessIndicator
@@ -18,6 +24,8 @@ import com.intellij.openapi.ui.popup.LightweightWindowEvent
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.NlsContexts.PopupTitle
 import com.intellij.openapi.util.Ref
+import com.intellij.platform.util.coroutines.childScope
+import com.intellij.psi.PsiElement
 import com.intellij.reference.SoftReference
 import com.intellij.ui.WindowMoveListener
 import com.intellij.ui.popup.AbstractPopup
@@ -25,14 +33,22 @@ import com.intellij.ui.popup.PopupPositionManager
 import com.intellij.ui.popup.PopupUpdateProcessor
 import com.intellij.usages.Usage
 import com.intellij.usages.UsageView
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.ApiStatus
 import java.lang.ref.Reference
 import java.lang.ref.WeakReference
 import java.util.Collections
 import java.util.function.Consumer
 
+private val LOG = logger<ImplementationPopupManager>()
+
 @ApiStatus.Internal
-class ImplementationPopupManager {
+class ImplementationPopupManager(private val coroutineScope: CoroutineScope) {
   private var currentPopup: Reference<JBPopup>? = null
   private var currentTask: Reference<ImplementationsUpdaterTask>? = null
 
@@ -43,6 +59,7 @@ class ImplementationPopupManager {
                                couldPinPopup: Boolean,
                                invokedFromEditor: Boolean,
                                invokedByShortcut: Boolean,
+                               updateOnly: Boolean,
                                updatePopup: (lookupItemObject: Any?) -> Unit) {
     val usageView = Ref<UsageView?>()
     val showInFindWindowProcessor = if (couldPinPopup) {
@@ -56,7 +73,7 @@ class ImplementationPopupManager {
     }
 
     var popup = SoftReference.dereference(currentPopup)
-    if (popup is AbstractPopup && popup.isVisible()) {
+    if (popup is AbstractPopup && (if (updateOnly) !popup.isDisposed else popup.isVisible())) {
       val component = popup.component as? ImplementationViewComponent
       if (component != null) {
         component.update(implementationElements, elementIndex)
@@ -67,6 +84,10 @@ class ImplementationPopupManager {
         }
         return
       }
+    }
+    if (updateOnly) {
+      Disposer.dispose(session)
+      return
     }
 
     val component = ImplementationViewComponent(implementationElements, elementIndex).apply {
@@ -87,9 +108,10 @@ class ImplementationPopupManager {
                           invokedFromEditor: Boolean,
                           updatePopup: (lookupItemObject: Any?) -> Unit,
   ): JBPopup {
+    val lookupItemObjects = Channel<Any?>(Channel.CONFLATED)
     val updateProcessor: PopupUpdateProcessor = object : PopupUpdateProcessor(session.project) {
       override fun updatePopup(lookupItemObject: Any?) {
-        updatePopup(lookupItemObject)
+        lookupItemObjects.trySend(lookupItemObject)
       }
 
       override fun onClosed(event: LightweightWindowEvent) {
@@ -117,6 +139,24 @@ class ImplementationPopupManager {
     val popup = popupBuilder.createPopup()
     Disposer.register(popup, session)
     Disposer.register(popup, Disposable { listener.uninstallFrom(component) })
+
+    val updateScope = coroutineScope.childScope("Quick Definition popup update")
+    Disposer.register(popup, Disposable { updateScope.cancel() })
+    updateScope.launch(ModalityState.current().asContextElement() + ClientId.coroutineContext()) {
+      for (lookupItemObject in lookupItemObjects) {
+        withContext(Dispatchers.EDT) {
+          if (popup.isDisposed) return@withContext
+          if (lookupItemObject is PsiElement && !lookupItemObject.isValid) return@withContext
+          try {
+            updatePopup(lookupItemObject)
+          }
+          catch (e: Throwable) {
+            rethrowControlFlowException(e)
+            LOG.error(e)
+          }
+        }
+      }
+    }
 
     return popup
   }
