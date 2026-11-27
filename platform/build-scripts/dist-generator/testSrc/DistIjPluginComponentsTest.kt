@@ -129,17 +129,68 @@ class DistIjPluginComponentsTest {
   }
 
   @Test
+  fun `the copies of a content module go below modules and its name, as ij_plugin places them`() {
+    val source = dir.resolve("community/plugins/c/content/config.json")
+    Files.createDirectories(source.parent)
+    Files.writeString(source, "")
+    val copy = IjPluginCopy(destination = "config.json", source = source, directory = false, mode = 420)
+    val contentFacts = object : IjPluginModuleFacts {
+      override fun hasPackageAttribute(module: String): Boolean = false
+      override fun declaration(module: String): IjPluginModuleDeclaration {
+        return IjPluginModuleDeclaration(packedDeps = false, copies = if (module == "intellij.c.content") listOf(copy) else emptyList())
+      }
+    }
+    fun planned(destination: String) = packaging(files = mapOf(destination to "@community//plugins/c/content:config.json"))
+
+    assertThat(check(planned("modules/intellij.c.content/config.json"), baseline = withContent(), moduleFacts = contentFacts).conforming).isTrue()
+    assertThat(check(planned("config.json"), baseline = withContent(), moduleFacts = contentFacts).deviations.map { it.deviation })
+      .containsExactly(IjPluginDeviation.COPIES_DIFFER)
+  }
+
+  @Test
+  fun `a non_classpath_data that is no plain list of labels is an unread copy`() {
+    fun buildFile(value: String) = """
+      |pkg_files(
+      |    name = "a",
+      |    srcs = ["a.txt"],
+      |)
+      |
+      |### auto-generated section `build intellij.c` start
+      |ij_plugin_module(
+      |    name = "c",
+      |    # do not sort, a comment with a "quote"
+      |    non_classpath_data = $value,
+      |    packed_deps = ["@lib//:c-utils"],
+      |)
+      |### auto-generated section `build intellij.c` end
+    """.trimMargin()
+
+    val concatenation = checkNotNull(readIjPluginModuleDeclaration("intellij.c", buildFile("[\":a\"] + [\":b\"]"), dir))
+    val selected = checkNotNull(readIjPluginModuleDeclaration("intellij.c", buildFile("select({\"//conditions:default\": [\":a\"]})"), dir))
+    val variable = checkNotNull(readIjPluginModuleDeclaration("intellij.c", buildFile("EXTRA_DATA"), dir))
+    val plain = checkNotNull(readIjPluginModuleDeclaration("intellij.c", buildFile("[\n        \":a\",\n    ]"), dir))
+
+    assertThat(concatenation.unreadCopies).containsExactly("the expression [\":a\"] + [\":b\"]")
+    assertThat(concatenation.copies).isEmpty()
+    assertThat(selected.unreadCopies).containsExactly("the expression select({\"//conditions:default\": [\":a\"]})")
+    assertThat(variable.unreadCopies).containsExactly("the expression EXTRA_DATA")
+    assertThat(plain.unreadCopies).isEmpty()
+    assertThat(plain.copies).containsExactly(IjPluginCopy(destination = "a.txt", source = dir.resolve("a.txt"), directory = false, mode = 420))
+    assertThat(plain.packedDeps).isTrue()
+  }
+
+  @Test
   fun `a copy that the generator cannot compare does not conform`() {
     val tree = packaging(files = mapOf("natives" to "//plugins/c:natives"), treeFiles = listOf("natives"))
     val pattern = packaging(executables = listOf("bin/*.sh"))
     val target = packaging(files = mapOf("bin/tool" to "//plugins/c:generated_tool"))
-    val unreadData = facts(unread = listOf(":rename"))
+    val unreadData = facts(unread = listOf("the entry :rename"))
 
     assertThat(check(tree).deviations.map { it.toString() }).contains("a copy or a non_classpath_data entry that the generator cannot compare: the directory artifact //plugins/c:natives at natives")
     assertThat(check(pattern).deviations.map { it.toString() }).containsExactly("a copy or a non_classpath_data entry that the generator cannot compare: the executable pattern bin/*.sh")
     assertThat(check(target).deviations.map { it.toString() }).contains("a copy or a non_classpath_data entry that the generator cannot compare: the target //plugins/c:generated_tool at bin/tool")
     assertThat(check(packaging(), moduleFacts = unreadData).deviations.map { it.toString() })
-      .containsExactly("a copy or a non_classpath_data entry that the generator cannot compare: the non_classpath_data entry :rename of intellij.c")
+      .containsExactly("a copy or a non_classpath_data entry that the generator cannot compare: the entry :rename of the non_classpath_data of intellij.c")
   }
 
   @Test
@@ -190,7 +241,7 @@ class DistIjPluginComponentsTest {
       IjPluginCopy(destination = "bin/stop.sh", source = dir.resolve("bin/stop.sh"), directory = false, mode = 493),
       IjPluginCopy(destination = "icons/a.svg", source = shared.resolve("icons/a.svg"), directory = false, mode = 420),
     )
-    assertThat(declaration.unreadCopies).containsExactly(":renamed", "//other:data", "@external//:data")
+    assertThat(declaration.unreadCopies).containsExactly("the entry :renamed", "the entry //other:data", "the entry @external//:data")
     assertThat(declaration.packedDeps).isFalse()
   }
 

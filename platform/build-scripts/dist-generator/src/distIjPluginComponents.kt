@@ -78,7 +78,8 @@ private fun generatedSection(buildFile: String, sectionName: String): String? {
  * states `packed_deps`. The converter writes that attribute for a module whose libraries the plugin packs.
  *
  * [copies] are the files that the `non_classpath_data` of the module copies into the plugin directory. [unreadCopies]
- * names each `non_classpath_data` entry that the generator cannot read, so the copies of the module are unknown.
+ * names each entry or expression of `non_classpath_data` that the generator cannot read, so the copies of the module
+ * are unknown.
  */
 internal class IjPluginModuleDeclaration(
   @JvmField val packedDeps: Boolean,
@@ -117,12 +118,28 @@ internal fun readIjPluginModuleDeclaration(
   otherPackage: (String) -> Pair<String, Path>? = { null },
 ): IjPluginModuleDeclaration? {
   val section = generatedSection(buildFile, "build $module") ?: return null
-  val isPluginModule = section.contains("ij_plugin_module(")
+  val callStart = section.indexOf("ij_plugin_module(")
+  val isPluginModule = callStart != -1
   val copies = ArrayList<IjPluginCopy>()
   val unread = ArrayList<String>()
-  val data = if (isPluginModule) NON_CLASSPATH_DATA_ATTRIBUTE.find(section) else null
-  if (data != null) {
-    val list = STRING_LITERAL.findAll(data.groupValues[1]).map { it.groupValues[1] }.toList()
+  val call = if (isPluginModule) {
+    val text = stripComments(section)
+    val open = text.indexOf("ij_plugin_module(") + "ij_plugin_module".length
+    matchingParenthesis(text, open)?.let { close -> topLevelArguments(text.substring(open + 1, close)) }
+  }
+  else {
+    null
+  }
+  if (isPluginModule && call == null) {
+    unread.add("the ij_plugin_module call")
+  }
+  val data = call?.get("non_classpath_data")
+  // Only one list of string literals is read. A concatenation, a `select` or a variable is an unread copy.
+  if (data != null && !STRING_LIST.matches(data)) {
+    unread.add("the expression ${data.replace(WHITESPACE, " ")}")
+  }
+  else if (data != null) {
+    val list = STRING_LITERAL.findAll(data).map { it.groupValues[1] }.toList()
     for (entry in list) {
       val (text, directory) = when {
         entry.startsWith(":") -> buildFile to packageDir
@@ -132,17 +149,44 @@ internal fun readIjPluginModuleDeclaration(
       val name = if (':' in entry) entry.substringAfter(':') else entry.substringAfterLast('/')
       val call = if (text == null) null else findPkgFilesCall(text, name)
       val parsed = if (call == null || directory == null) null else readPkgFiles(call, directory)
-      if (parsed == null) unread.add(entry) else copies.addAll(parsed)
+      if (parsed == null) unread.add("the entry $entry") else copies.addAll(parsed)
     }
   }
   return IjPluginModuleDeclaration(
-    packedDeps = isPluginModule && PACKED_DEPS_ATTRIBUTE.containsMatchIn(section),
+    packedDeps = call?.containsKey("packed_deps") ?: (isPluginModule && PACKED_DEPS_ATTRIBUTE.containsMatchIn(section)),
     copies = copies,
     unreadCopies = unread,
   )
 }
 
-private val NON_CLASSPATH_DATA_ATTRIBUTE = Regex("""\bnon_classpath_data\s*=\s*\[([^\]]*)\]""")
+private val STRING_LIST = Regex("""^\[\s*(?:"[^"]*"\s*,\s*)*(?:"[^"]*"\s*)?]$""")
+
+private val WHITESPACE = Regex("""\s+""")
+
+/** [text] without its `#` comments. A `#` inside a string literal stays. */
+private fun stripComments(text: String): String {
+  val result = StringBuilder(text.length)
+  var inString = false
+  var inComment = false
+  for ((i, c) in text.withIndex()) {
+    when {
+      inComment -> if (c == '\n') {
+        inComment = false
+        result.append(c)
+      }
+      inString -> {
+        result.append(c)
+        if (c == '"' && text[i - 1] != '\\') inString = false
+      }
+      c == '#' -> inComment = true
+      else -> {
+        if (c == '"') inString = true
+        result.append(c)
+      }
+    }
+  }
+  return result.toString()
+}
 
 private val STRING_LITERAL = Regex(""""([^"]*)"""")
 
@@ -458,7 +502,8 @@ private fun checkPlacement(
 
 /**
  * Compares the copies of [packaging] with the copies that the `non_classpath_data` of the main module and of each
- * content module of [entry] states, because the bridge copies exactly those. The comparison is file by file: a tree
+ * content module of [entry] states, because the bridge copies exactly those. The copies of a content module go below
+ * `modules/<module>/`, as `ij_plugin` places them. The comparison is file by file: a tree
  * copy stands for each file below its directory, and a directory with a `BUILD.bazel` of its own is another package.
  * A file of a tree copy of the plan keeps its source mode. A directory artifact, an executable pattern, a copy of a
  * target and an unread `non_classpath_data` entry are deviations, because the generator cannot compare them.
@@ -498,8 +543,12 @@ private fun checkCopies(
       if (module == mainModule) unread.add("the build section of $module")
       continue
     }
-    declaration.unreadCopies.mapTo(unread) { "the non_classpath_data entry $it of $module" }
-    declared.addAll(declaration.copies)
+    declaration.unreadCopies.mapTo(unread) { "$it of the non_classpath_data of $module" }
+    // `ij_plugin` copies the data of a content module below `modules/<module>/`.
+    val prefix = if (module == mainModule) "" else "modules/$module"
+    declaration.copies.mapTo(declared) { copy ->
+      if (prefix.isEmpty()) copy else copy.copy(destination = if (copy.destination.isEmpty()) prefix else "$prefix/${copy.destination}")
+    }
   }
   if (unread.isNotEmpty()) {
     add(IjPluginDeviation.UNREAD_COPIES, unread.joinToString())
