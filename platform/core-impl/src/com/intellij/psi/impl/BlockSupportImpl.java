@@ -14,6 +14,7 @@ import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.fileTypes.FileType;
 import com.intellij.openapi.fileTypes.PlainTextLanguage;
 import com.intellij.openapi.progress.ProgressIndicator;
+import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.util.Ref;
 import com.intellij.openapi.util.TextRange;
@@ -33,6 +34,7 @@ import com.intellij.psi.impl.source.tree.ASTShallowComparator;
 import com.intellij.psi.impl.source.tree.ASTStructure;
 import com.intellij.psi.impl.source.tree.CompositeElement;
 import com.intellij.psi.impl.source.tree.FileElement;
+import com.intellij.psi.impl.source.tree.RecursiveTreeElementWalkingVisitor;
 import com.intellij.psi.impl.source.tree.SharedImplUtil;
 import com.intellij.psi.impl.source.tree.TreeElement;
 import com.intellij.psi.impl.source.tree.TreeUtil;
@@ -55,6 +57,7 @@ import com.intellij.util.diff.DiffTree;
 import com.intellij.util.diff.DiffTreeChangeBuilder;
 import com.intellij.util.diff.FlyweightCapableTreeStructure;
 import com.intellij.util.diff.ShallowNodeComparator;
+import it.unimi.dsi.fastutil.ints.IntArrayList;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
@@ -458,6 +461,115 @@ public final class BlockSupportImpl extends BlockSupport {
       fileImpl.putUserData(TREE_DEPTH_LIMIT_EXCEEDED, Boolean.TRUE);
     }
     return childTooDeep;
+  }
+
+  /**
+   * Returns {@code true} if no node of the file tree is deeper than {@link #INCREMENTAL_REPARSE_DEPTH_LIMIT}.
+   * The walk does not parse a collapsed chameleon of the tree.
+   * It makes a dry run instead: it parses a new chameleon with the same type and text, walks it and drops it.
+   * The walk returns {@code false} at the first node deeper than the limit.
+   * It also returns {@code false} for a collapsed root, and for a collapsed chameleon that it cannot create again.
+   * <p>
+   * A builder starts the depth at 0 in a chameleon that it parses alone.
+   * The walk does the same only for a chameleon that it parses itself.
+   * A parsed chameleon of the tree gives no restart, because an outer builder can make a lazy node and parse it inline.
+   * So the walk can count a greater depth than the builders. This only keeps the mark.
+   */
+  @ApiStatus.Internal
+  public static boolean isWithinDepthLimit(@NotNull FileElement fileElement) {
+    return !TreeUtil.isCollapsedChameleon(fileElement) && isWithinDepthLimit(fileElement, true);
+  }
+
+  private static boolean isWithinDepthLimit(@NotNull ASTNode root, boolean live) {
+    DepthLimitVisitor visitor = new DepthLimitVisitor(root, live);
+    ((TreeElement)root).acceptTree(visitor);
+    return !visitor.myTooDeep;
+  }
+
+  /**
+   * Walks the tree without a recursion, so a deep tree cannot overflow the stack.
+   * In the {@code live} tree, it makes a dry run of each collapsed chameleon and does not walk into it.
+   * In a tree of a dry run, it parses each collapsed chameleon, because nothing else uses this tree.
+   */
+  private static final class DepthLimitVisitor extends RecursiveTreeElementWalkingVisitor {
+    private final boolean myLive;
+    /** The depth of the children of each node from the root to the current node. */
+    private final IntArrayList myChildDepths = new IntArrayList();
+    private boolean myTooDeep;
+
+    DepthLimitVisitor(@NotNull ASTNode root, boolean live) {
+      super(root, !live);
+      myLive = live;
+    }
+
+    @Override
+    protected void visitNode(TreeElement element) {
+      ProgressManager.checkCanceled();
+      boolean isRoot = myChildDepths.isEmpty();
+      int depth = isRoot ? 0 : myChildDepths.topInt();
+      boolean collapsed = TreeUtil.isCollapsedChameleon(element);
+      myChildDepths.push(isRoot || collapsed ? 1 : depth + 1);
+      // A builder counts a collapsed marker too, and a collapsed marker gives a leaf. So the walk checks each node.
+      if (depth > INCREMENTAL_REPARSE_DEPTH_LIMIT) {
+        stop();
+      }
+      else if (myLive && !isRoot && collapsed) {
+        if (!isDryRunWithinDepthLimit(element)) {
+          stop();
+        }
+      }
+      else {
+        super.visitNode(element);
+      }
+    }
+
+    /** The walk calls it for each visited node, also for a node whose children it does not walk. */
+    @Override
+    protected void elementFinished(@NotNull ASTNode element) {
+      myChildDepths.popInt();
+    }
+
+    private void stop() {
+      myTooDeep = true;
+      stopWalking();
+    }
+  }
+
+  /**
+   * Parses a new chameleon with the type and the text of the collapsed {@code chameleon}, as {@link #tryReparseNode} does.
+   * The new chameleon goes into a {@link DummyHolder} with the PSI of {@code chameleon} as the context.
+   * So the live chameleon stays collapsed.
+   * Only a type that {@link IReparseableElementTypeBase#isReparseable} accepts for the text gets a dry run.
+   */
+  private static boolean isDryRunWithinDepthLimit(@NotNull ASTNode chameleon) {
+    IElementType type = chameleon.getElementType();
+    CharSequence text = chameleon.getChars();
+    PsiFile file = SharedImplUtil.getContainingFile(chameleon);
+    if (!(type instanceof IReparseableElementTypeBase) || file == null ||
+        !((IReparseableElementTypeBase)type).isReparseable(chameleon, text, file.getViewProvider().getBaseLanguage(), file.getProject())) {
+      return false;
+    }
+    CharTable charTable = SharedImplUtil.findCharTableByTree(chameleon);
+    ASTNode copy;
+    if (type instanceof ICustomParsingType) {
+      copy = ((ICustomParsingType)type).parse(text, charTable);
+    }
+    else if (type instanceof ILazyParseableElementType) {
+      copy = ((ILazyParseableElementType)type).createNode(text);
+    }
+    else {
+      return false;
+    }
+    if (copy == null) {
+      return false;
+    }
+    PsiElement context = chameleon.getPsi();
+    InternalPsiVersioning.runModificationOfVersionedPsi(() -> {
+      DummyHolder holder = DummyHolderFactory.createHolder(context.getManager(), null, context, charTable);
+      holder.getTreeElement().rawAddChildren((TreeElement)copy);
+      return null;
+    });
+    return isWithinDepthLimit(copy, false);
   }
 
   private static final class Reparser {

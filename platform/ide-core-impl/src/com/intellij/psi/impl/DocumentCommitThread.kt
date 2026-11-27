@@ -146,6 +146,7 @@ class DocumentCommitThread : DocumentCommitProcessor, Disposable {
   @Service(Service.Level.PROJECT)
   class PerProjectDocumentCommitRegistry(val scope: CoroutineScope) {
     val publishedDocumentCommitRequests: ConcurrentMap<Document, Job> = ConcurrentCollectionFactory.createConcurrentWeakMap()
+    val treeDepthMarkCheck: TreeDepthMarkCheck = TreeDepthMarkCheck(scope)
   }
 
   private fun commitDocumentWithCoroutines(document: Document, task: CommitTask, documentManager: PsiDocumentManagerEx) {
@@ -531,6 +532,9 @@ class DocumentCommitThread : DocumentCommitProcessor, Disposable {
       }
 
       diffLog.doActualPsiChange(psiFile)
+      if (commitTaskKind !is DocumentCommitKind.Lightweight && BlockSupport.isTooDeep(psiFile)) {
+        task.myProject.service<PerProjectDocumentCommitRegistry>().treeDepthMarkCheck.register(psiFile)
+      }
 
       assertAfterCommit(document, psiFile, oldFileNode) // just to make an impression the field is used
       Reference.reachabilityFence(task.cachedViewProviders)
