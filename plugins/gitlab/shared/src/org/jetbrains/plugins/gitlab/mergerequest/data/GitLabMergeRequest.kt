@@ -80,7 +80,7 @@ interface GitLabMergeRequest : GitLabMergeRequestDiscussionsContainer {
   val url: String
   val author: GitLabUserDTO
 
-  val isLoading: SharedFlow<Boolean>
+  val isLoading: StateFlow<Boolean>
   val mergeRequestReloadSignal: SharedFlow<Unit>
 
   val details: StateFlow<GitLabMergeRequestFullDetails>
@@ -218,7 +218,7 @@ internal class LoadedGitLabMergeRequest(
     BatchesLoader(cs, api.rest.getMergeRequestParticipants(projectId, iid).map { users -> users.map(GitLabUserDTO::fromRestDTO) })
 
   private val _isLoading: MutableStateFlow<Boolean> = MutableStateFlow(false)
-  override val isLoading: SharedFlow<Boolean> = _isLoading.asSharedFlow()
+  override val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
   private val detailsLoadingGuard = Mutex()
 
   override val draftReviewText: MutableStateFlow<String> = MutableStateFlow("")

@@ -370,6 +370,14 @@ fun <T> Flow<T>.modelFlow(cs: CoroutineScope, log: Logger): SharedFlow<T> =
   catch { log.error(it) }.shareIn(cs, SharingStarted.Lazily, 1)
 
 /**
+ * Lazy state flow that logs all exceptions as errors and never throws (beside cancellation).
+ * Its value is [initialValue] until the flow emits. The flow is collected in [cs] after the first subscriber appears.
+ */
+@ApiStatus.Internal
+fun <T> Flow<T>.modelState(cs: CoroutineScope, log: Logger, initialValue: T): StateFlow<T> =
+  catch { log.error(it) }.stateIn(cs, SharingStarted.Lazily, initialValue)
+
+/**
  * Maps each item in the collection from the source flow to a flow and emits the array of the latest values of each mapped flow.
  * Each new emission of the source flow triggers re-subscription to the mapped flows.
  */
@@ -627,6 +635,16 @@ fun <T : Any> ExtensionPointName<T>.extensionListFlow(): Flow<List<T>> =
     })
     send(extensionList)
   }
+
+/**
+ * The extensions of the extension point as a state. The state follows the changes of the extension point while [cs] is active.
+ */
+@ApiStatus.Internal
+fun <T : Any> ExtensionPointName<T>.extensionListIn(cs: CoroutineScope): StateFlow<List<T>> {
+  val extensions = MutableStateFlow(extensionList)
+  addChangeListener(cs) { extensions.value = extensionList }
+  return extensions.asStateFlow()
+}
 
 @ApiStatus.Internal
 fun <T : Any> ExtensionPointName<T>.singleExtensionFlow(): Flow<T?> =

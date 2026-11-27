@@ -2,6 +2,7 @@
 package com.intellij.collaboration.ui.codereview.details
 
 import com.intellij.collaboration.async.combineState
+import com.intellij.collaboration.async.mapState
 import com.intellij.collaboration.messages.CollaborationToolsBundle
 import com.intellij.collaboration.ui.codereview.details.model.CodeReviewBranchesViewModel
 import com.intellij.collaboration.ui.codereview.list.search.ShowDirection
@@ -28,7 +29,6 @@ import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.NamedColorUtil
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.awt.Component
 import java.awt.Container
@@ -56,7 +56,7 @@ object CodeReviewDetailsBranchComponentFactory {
         CollaborationToolsBundle.message("review.details.branch.checkout.remote.ad.label", target, source)
       }
       // the copyable label renders its text as HTML, and a branch name can contain '<' or '&'
-      bindTextIn(scope, branchesText.map(StringUtil::escapeXmlEntities))
+      bindTextIn(scope, branchesText.mapState(StringUtil::escapeXmlEntities))
       bindTooltipTextIn(scope, branchesText)
     }
 
@@ -67,12 +67,12 @@ object CodeReviewDetailsBranchComponentFactory {
   ): JComponent {
     val checkoutLink = AnActionLink("CodeReview.Branch.Checkout", ACTION_LINKS_PLACE).apply {
       autoHideOnDisable = false
-      bindEnabledIn(scope, branchesVm.isCheckoutInProgress.map { !it })
+      bindEnabledIn(scope, branchesVm.isCheckoutInProgress.mapState { !it })
       bindVisibilityIn(scope, branchesVm.hasRemoteBranch)
     }
     val worktreeLink = AnActionLink("CodeReview.Branch.CheckoutInNewWorktree", ACTION_LINKS_PLACE).apply {
       autoHideOnDisable = false
-      bindEnabledIn(scope, branchesVm.isCheckoutInProgress.map { !it })
+      bindEnabledIn(scope, branchesVm.isCheckoutInProgress.mapState { !it })
       bindVisibilityIn(scope, branchesVm.canCheckoutInNewWorktree)
     }
     // one layout for all links aligns them by the baseline. The timeline and More links stay, and the other links hide when they do not fit.

@@ -2,7 +2,9 @@
 package org.jetbrains.plugins.github.pullrequest.ui.details
 
 import com.intellij.collaboration.async.awaitCancelling
+import com.intellij.collaboration.async.combineStates
 import com.intellij.collaboration.async.launchNow
+import com.intellij.collaboration.async.mapState
 import com.intellij.collaboration.messages.CollaborationToolsBundle
 import com.intellij.collaboration.ui.HorizontalListPanel
 import com.intellij.collaboration.ui.codereview.details.CodeReviewDetailsActionsComponentFactory
@@ -22,9 +24,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.plugins.github.i18n.GithubBundle
@@ -49,7 +49,7 @@ object GHPRDetailsActionsComponentFactory {
   fun create(
     scope: CoroutineScope,
     project: Project,
-    reviewRequestState: Flow<ReviewRequestState>,
+    reviewRequestState: StateFlow<ReviewRequestState>,
     reviewFlowVm: GHPRReviewFlowViewModel
   ): JComponent {
     val reviewActions = Actions(
@@ -98,7 +98,7 @@ object GHPRDetailsActionsComponentFactory {
       cs, reviewState, requestedReviewers, reviewActions.reRequestReviewAction
     )
     val mergeReviewButton = createMergeReviewOptionButton(cs, reviewFlowVm, reviewActions,
-                                                          reviewState.map { it == ReviewState.ACCEPTED })
+                                                          reviewState.mapState { it == ReviewState.ACCEPTED })
     val moreActionsGroup = createMoreActionGroup()
     val moreActionsButton = CodeReviewDetailsActionsComponentFactory.createMoreButton(moreActionsGroup)
     cs.launch(start = CoroutineStart.UNDISPATCHED) {
@@ -132,10 +132,10 @@ object GHPRDetailsActionsComponentFactory {
     val cs = this
     val submitReviewButton = JButton().apply {
       isOpaque = false
-      bindTextIn(cs, reviewFlowVm.pendingComments.map { pendingComments ->
+      bindTextIn(cs, reviewFlowVm.pendingComments.mapState { pendingComments ->
         GithubBundle.message("pull.request.review.actions.submit", pendingComments)
       })
-      bindVisibilityIn(cs, reviewFlowVm.currentUserReviewState.map { myState -> myState != GHPRReviewerState.APPROVED })
+      bindVisibilityIn(cs, reviewFlowVm.currentUserReviewState.mapState { myState -> myState != GHPRReviewerState.APPROVED })
     }.also { btn ->
       btn.addActionListener {
         reviewFlowVm.submitReview()
@@ -155,7 +155,7 @@ object GHPRDetailsActionsComponentFactory {
       }
     }
     val mergeReviewButton = createMergeReviewOptionButton(cs, reviewFlowVm, reviewActions,
-      combine(reviewFlowVm.reviewState, reviewFlowVm.currentUserReviewState) { overallState, myState ->
+      combineStates(reviewFlowVm.reviewState, reviewFlowVm.currentUserReviewState) { overallState, myState ->
         overallState == ReviewState.ACCEPTED && myState?.isAwaitingReview != true
       }
     )
@@ -208,7 +208,7 @@ object GHPRDetailsActionsComponentFactory {
     cs: CoroutineScope,
     reviewFlowVm: GHPRReviewFlowViewModel,
     reviewActions: Actions,
-    visibleWhen: Flow<Boolean>,
+    visibleWhen: StateFlow<Boolean>,
   ): JBOptionButton {
     // Usual order: [0] -- "Merge", [1] -- "Squash and Merge", [2] -- "Rebase"
     val actions = mutableListOf(reviewActions.mergeReviewAction, reviewActions.mergeSquashReviewAction, reviewActions.rebaseReviewAction)

@@ -2,6 +2,7 @@
 package org.jetbrains.plugins.github.pullrequest.ui.details.model.impl
 
 import com.intellij.collaboration.async.cancelAndJoin
+import com.intellij.collaboration.async.mapState
 import com.intellij.collaboration.ui.codereview.details.data.ReviewRequestState
 import com.intellij.collaboration.ui.codereview.details.model.CodeReviewDetailsViewModel
 import com.intellij.collaboration.ui.codereview.issues.processIssueIdsHtml
@@ -11,11 +12,10 @@ import com.intellij.openapi.project.Project
 import com.intellij.platform.util.coroutines.childScope
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.shareIn
+import kotlinx.coroutines.flow.stateIn
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequest
 import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestState
@@ -37,6 +37,8 @@ interface GHPRDetailsViewModel : CodeReviewDetailsViewModel {
   val avatarIconsProvider: IconsProvider<String>
 
   val isUpdating: StateFlow<Boolean>
+
+  override val reviewRequestState: StateFlow<ReviewRequestState>
 
   val branchesVm: GHPRBranchesViewModel
   val changesVm: GHPRChangesViewModel
@@ -63,22 +65,22 @@ internal class GHPRDetailsViewModelImpl(
   override val number: String = "#${detailsState.value.number}"
   override val url: String = detailsState.value.url
 
-  override val title: SharedFlow<String> = detailsState.map { it.title }
+  override val title: StateFlow<String> = detailsState.map { it.title }
     .map { title -> title.convertToHtml(project) }
-    .shareIn(cs, SharingStarted.Lazily, 1)
+    .stateIn(cs, SharingStarted.Lazily, "")
 
-  override val description: SharedFlow<String> = detailsState.map { it.body }
+  override val description: StateFlow<String> = detailsState.map { it.body }
     .map { description -> processIssueIdsHtml(project, description) }
-    .shareIn(cs, SharingStarted.Lazily, 1)
+    .stateIn(cs, SharingStarted.Lazily, "")
 
-  override val reviewRequestState: SharedFlow<ReviewRequestState> = detailsState.map { details ->
-    if (details.isDraft) return@map ReviewRequestState.DRAFT
+  override val reviewRequestState: StateFlow<ReviewRequestState> = detailsState.mapState { details ->
+    if (details.isDraft) return@mapState ReviewRequestState.DRAFT
     when (details.state) {
       GHPullRequestState.CLOSED -> ReviewRequestState.CLOSED
       GHPullRequestState.MERGED -> ReviewRequestState.MERGED
       GHPullRequestState.OPEN -> ReviewRequestState.OPENED
     }
-  }.shareIn(cs, SharingStarted.Lazily, 1)
+  }
 
   override val isUpdating = MutableStateFlow(false)
 

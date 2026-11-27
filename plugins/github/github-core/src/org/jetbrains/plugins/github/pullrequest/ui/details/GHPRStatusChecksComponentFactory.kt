@@ -2,6 +2,7 @@
 package org.jetbrains.plugins.github.pullrequest.ui.details
 
 import com.intellij.collaboration.async.childScope
+import com.intellij.collaboration.async.mapState
 import com.intellij.collaboration.messages.CollaborationToolsBundle
 import com.intellij.collaboration.ui.VerticalListPanel
 import com.intellij.collaboration.ui.codereview.avatar.Avatar
@@ -25,7 +26,6 @@ import git4idea.remote.hosting.ui.ResolveConflictsLocallyDialogComponentFactory.
 import git4idea.remote.hosting.ui.ResolveConflictsLocallyViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.plugins.github.ai.GHPRAIReviewExtension
@@ -89,7 +89,7 @@ object GHPRStatusChecksComponentFactory {
         statusIcon = { _, reviewState -> GHPRReviewerStateUIUtil.getStatusIcon(reviewState) },
         actionGroup = { reviewer, reviewState -> createReviewerActionGroup(scope, reviewFlowVm, reviewer, reviewState) },
       ))
-      bindChildIn(scope, GHPRAIReviewExtension.singleFlow) { extension ->
+      bindChildIn(scope, GHPRAIReviewExtension.singleIn(scope)) { extension ->
         if (extension == null) return@bindChildIn null
         extension.createAIReviewAction(project, detailsVm.prId)
       }
@@ -102,7 +102,7 @@ object GHPRStatusChecksComponentFactory {
 
     return Wrapper().apply {
       name = "Status check panel"
-      bindContentIn(scope, reviewStatusVm.mergeabilityState.map { mergeability ->
+      bindContentIn(scope, reviewStatusVm.mergeabilityState.mapState { mergeability ->
         if (mergeability == null) loadingPanel else scrollableStatusesPanel
       })
     }
@@ -131,7 +131,7 @@ object GHPRStatusChecksComponentFactory {
     resolveConflictsVm: ResolveConflictsLocallyViewModel<GHPRResolveConflictsLocallyError>,
   ) = CodeReviewDetailsStatusComponentFactory.createConflictsComponent(
     scope, resolveConflictsVm.hasConflicts,
-    resolveConflictsVm.requestOrError.map { requestOrError ->
+    resolveConflictsVm.requestOrError.mapState { requestOrError ->
       requestOrError.bimap(
         ifLeft = {
           when (it) {
@@ -189,7 +189,7 @@ object GHPRStatusChecksComponentFactory {
     return CodeReviewDetailsStatusComponentFactory.ReviewDetailsStatusLabel("Code review status: access denied").apply {
       border = JBUI.Borders.empty(5, 0)
       icon = if (ExperimentalUI.isNewUI()) AllIcons.General.Error else AllIcons.RunConfigurations.TestError
-      bindTextIn(scope, reviewStatusVm.isDraft.map { isDraft ->
+      bindTextIn(scope, reviewStatusVm.isDraft.mapState { isDraft ->
         when {
           !canClose -> GithubBundle.message("pull.request.repo.access.required")
           !canMarkReadyForReview && isDraft -> GithubBundle.message("pull.request.repo.write.access.required")
@@ -197,7 +197,7 @@ object GHPRStatusChecksComponentFactory {
           mergeForbidden && !isDraft -> GithubBundle.message("pull.request.merge.disabled")
           else -> {
             isVisible = false
-            return@map ""
+            return@mapState ""
           }
         }
       })

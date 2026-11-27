@@ -3,12 +3,11 @@ package org.jetbrains.plugins.gitlab.mergerequest.ui.details.model
 
 import com.intellij.collaboration.async.childScope
 import com.intellij.collaboration.async.launchNow
-import com.intellij.collaboration.async.modelFlow
+import com.intellij.collaboration.async.mapState
 import com.intellij.collaboration.async.stateInNow
 import com.intellij.collaboration.ui.codereview.details.data.CodeReviewCIJob
 import com.intellij.collaboration.ui.codereview.details.data.CodeReviewCIJobState
 import com.intellij.collaboration.ui.codereview.details.model.CodeReviewStatusViewModel
-import com.intellij.openapi.diagnostic.thisLogger
 import com.intellij.openapi.project.Project
 import com.intellij.util.io.URLUtil
 import git4idea.remote.GitRemoteUrlCoordinates
@@ -45,9 +44,9 @@ class GitLabMergeRequestStatusViewModelImpl(
 ) : GitLabMergeRequestStatusViewModel {
   private val cs = parentCs.childScope(this::class)
 
-  private val pipeline: SharedFlow<GitLabPipelineDTO?> = mergeRequest.details.map { it.headPipeline }.modelFlow(cs, thisLogger())
+  private val pipeline: StateFlow<GitLabPipelineDTO?> = mergeRequest.details.mapState { it.headPipeline }
 
-  override val hasConflicts: SharedFlow<Boolean?>
+  override val hasConflicts: StateFlow<Boolean?>
     get() = resolveConflictsVm.hasConflicts
 
   override val hasUnresolvedDiscussionsBlockingMerge: StateFlow<Boolean> =
@@ -67,9 +66,9 @@ class GitLabMergeRequestStatusViewModelImpl(
     it.state == GitLabMergeRequestState.OPENED && it.userPermissions.canMerge && it.ffOnlyMerge && it.shouldBeRebased
   }.stateInNow(cs, false)
 
-  override val ciJobs: SharedFlow<List<CodeReviewCIJob>> = pipeline.map {
+  override val ciJobs: StateFlow<List<CodeReviewCIJob>> = pipeline.mapState {
     it?.jobs?.mapNotNull { job -> job.convert() } ?: emptyList()
-  }.modelFlow(cs, thisLogger())
+  }
 
   private val _showJobsDetailsRequests = MutableSharedFlow<List<CodeReviewCIJob>>()
   override val showJobsDetailsRequests: SharedFlow<List<CodeReviewCIJob>> = _showJobsDetailsRequests

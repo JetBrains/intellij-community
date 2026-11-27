@@ -17,12 +17,12 @@ import com.intellij.collaboration.ui.icon.IconsProvider
 import com.intellij.collaboration.ui.util.bindChildIn
 import com.intellij.collaboration.ui.util.bindDisabledIn
 import com.intellij.collaboration.ui.util.bindTextIn
+import com.intellij.collaboration.ui.util.bindVisibilityIn
 import com.intellij.openapi.project.Project
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import org.jetbrains.annotations.Nls
@@ -68,7 +68,6 @@ internal object GitLabNoteComponentFactory {
     }
   }
 
-  @OptIn(ExperimentalCoroutinesApi::class)
   fun createTitle(
     cs: CoroutineScope, vm: GitLabNoteViewModel,
     project: Project, place: GitLabStatistics.MergeRequestNoteActionPlace,
@@ -76,22 +75,14 @@ internal object GitLabNoteComponentFactory {
     return HorizontalListPanel(CodeReviewCommentUIUtil.Title.HORIZONTAL_GAP).apply {
       add(CodeReviewTimelineUIUtil.createTitleTextPane(vm.author.name, vm.author.webUrl, vm.createdAt))
 
-      val resolvedFlow = vm.discussionState.flatMapLatest { it.resolved }
-      bindChildIn(cs, resolvedFlow) { resolved ->
-        if (resolved) {
-          CollaborationToolsUIUtil.createTagLabel(CollaborationToolsBundle.message("review.thread.resolved.tag"))
-        }
-        else {
-          null
+      bindChildIn(cs, vm.discussionState) { discussionState ->
+        CollaborationToolsUIUtil.createTagLabel(CollaborationToolsBundle.message("review.thread.resolved.tag")).apply {
+          bindVisibilityIn(this@bindChildIn, discussionState.resolved)
         }
       }
-      val outdatedFlow = vm.discussionState.flatMapLatest { it.outdated }
-      bindChildIn(cs, outdatedFlow) { resolved ->
-        if (resolved) {
-          CollaborationToolsUIUtil.createTagLabel(CollaborationToolsBundle.message("review.thread.outdated.tag"))
-        }
-        else {
-          null
+      bindChildIn(cs, vm.discussionState) { discussionState ->
+        CollaborationToolsUIUtil.createTagLabel(CollaborationToolsBundle.message("review.thread.outdated.tag")).apply {
+          bindVisibilityIn(this@bindChildIn, discussionState.outdated)
         }
       }
 
@@ -163,7 +154,7 @@ internal object GitLabNoteComponentFactory {
   }
 
   fun createTextPanel(
-    project: Project, cs: CoroutineScope, textFlow: Flow<@Nls String>, baseUrl: URL,
+    project: Project, cs: CoroutineScope, textFlow: StateFlow<@Nls String>, baseUrl: URL,
     imageLoader: AsyncHtmlImageLoader
   ): JComponent =
     RichTextHtmlPane(baseUrl = baseUrl, addBrowserListener = false, customImageLoader = imageLoader).apply {

@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package org.jetbrains.plugins.github.pullrequest.ui.timeline
 
+import com.intellij.collaboration.async.combineStates
 import com.intellij.collaboration.async.mapState
 import com.intellij.collaboration.ui.CollaborationToolsUIUtil
 import com.intellij.collaboration.ui.ComponentListPanelFactory
@@ -50,8 +51,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -95,7 +94,7 @@ internal class GHPRFileEditorComponentFactory(
       launchOnShow("mergeActionChild") {
         bindContentIn(
           this,
-          combine(timelineVm.detailsVm.isMerged, timelineVm.loadingError, ::Pair).distinctUntilChanged()
+          combineStates(timelineVm.detailsVm.isMerged, timelineVm.loadingError, ::Pair)
         ) { (isMerged, loadingError) ->
           if (isMerged && loadingError == null) createMergedTimelineItem(timelineVm.detailsVm) else null
         }
@@ -129,15 +128,13 @@ internal class GHPRFileEditorComponentFactory(
       add(header)
 
       add(Wrapper().apply {
-        val summaryComponent = combine(
-          projectVm.acquireAISummaryViewModel(loadedDetails.value.id, cs),
-          GHPRAISummaryExtension.singleFlow
-        ) { summaryVm, extension ->
-          summaryVm?.let { extension?.createTimelineComponent(project, it) }
-        }
-        bindVisibilityIn(cs, summaryComponent.map { it != null })
+        val summaryState = combineStates(projectVm.acquireAISummaryViewModel(loadedDetails.value.id, cs),
+                                         GHPRAISummaryExtension.singleIn(cs), ::Pair)
+        bindVisibilityIn(cs, summaryState.mapState { (vm, extension) -> vm != null && extension != null })
         launchOnShow("${javaClass.name}.summaryComponent.content") {
-          bindContentIn(this, summaryComponent)
+          bindContentIn(this, summaryState) { (vm, extension) ->
+            if (vm != null && extension != null) extension.createTimelineComponent(project, vm) else null
+          }
         }
       })
 
@@ -192,7 +189,7 @@ internal class GHPRFileEditorComponentFactory(
     val titlePane = SimpleHtmlPane().apply {
       font = JBFont.h2().asBold()
 
-      bindTextHtmlIn(cs, loadedDetailsState.map { details ->
+      bindTextHtmlIn(cs, loadedDetailsState.mapState { details ->
         CodeReviewTitleUIUtil.createTitleText(
           title = details.titleHtml,
           reviewNumber = "#${details.id.number}",
@@ -277,7 +274,7 @@ internal class GHPRFileEditorComponentFactory(
           launchOnShow("mergedTimelineItem.body.text") {
             bindTextHtmlIn(
               this,
-              combine(detailsVm.canDeleteMergedBranch, detailsVm.headRefName) { canDeleteMergedBranch, headRefName ->
+              combineStates(detailsVm.canDeleteMergedBranch, detailsVm.headRefName) { canDeleteMergedBranch, headRefName ->
                 val branchHtml = headRefName?.let(::branchHTML) ?: "branch"
                 if (canDeleteMergedBranch) {
                   val deleteBranchHtml = GithubBundle.message("pullRequest.timeline.merged.body.delete")
@@ -298,7 +295,7 @@ internal class GHPRFileEditorComponentFactory(
 
         add(JLabel().apply {
           launchOnShow("mergedTimelineItem.body.icon") {
-            bindIconIn(this, detailsVm.canDeleteMergedBranch.map { canDeleteMergedBranch ->
+            bindIconIn(this, detailsVm.canDeleteMergedBranch.mapState { canDeleteMergedBranch ->
               if (!canDeleteMergedBranch) AllIcons.Ide.External_link_arrow else null
             })
           }

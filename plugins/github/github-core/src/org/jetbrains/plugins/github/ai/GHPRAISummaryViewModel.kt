@@ -1,6 +1,8 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.github.ai
 
+import com.intellij.collaboration.async.extensionListIn
+import com.intellij.collaboration.async.mapState
 import com.intellij.collaboration.async.singleExtensionFlow
 import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.openapi.project.Project
@@ -66,6 +68,8 @@ interface GHPRAISummaryExtension {
 
     internal val singleFlow: Flow<GHPRAISummaryExtension?>
       get() = EP.singleExtensionFlow()
+
+    internal fun singleIn(cs: CoroutineScope): StateFlow<GHPRAISummaryExtension?> = EP.extensionListIn(cs).mapState { it.singleOrNull() }
   }
 
   fun provideSummaryVm(

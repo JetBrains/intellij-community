@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.collaboration.ui.codereview.list.search
 
+import com.intellij.collaboration.async.mapState
 import com.intellij.collaboration.ui.HorizontalListPanel
 import com.intellij.collaboration.ui.util.popup.showAndAwaitListSubmission
 import com.intellij.openapi.ui.popup.JBPopupFactory
@@ -11,7 +12,6 @@ import com.intellij.ui.components.GradientViewport
 import com.intellij.ui.components.JBScrollPane
 import com.intellij.ui.components.JBThinOverlappingScrollBar
 import com.intellij.util.ui.JBUI
-import kotlinx.coroutines.flow.map
 import org.jetbrains.annotations.ApiStatus.Internal
 import org.jetbrains.annotations.Nls
 import java.awt.Adjustable
@@ -36,7 +36,7 @@ object ReviewListSearchFiltersPanelFactory {
     getQuickFilterTitle: (Q) -> @Nls String,
     quickFilterListener: ((Q) -> Unit)?,
   ): JComponent {
-    val searchQueryTextState = vm.searchQueryState.map { it.searchQuery }
+    val searchQueryTextState = vm.searchQueryState.mapState { it.searchQuery }
     val searchField = ReviewListSearchFiltersTextFieldFactory
       .create(
         searchQueryTextState,

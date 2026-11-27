@@ -2,7 +2,7 @@
 package org.jetbrains.plugins.github.pullrequest.ui.details.model.impl
 
 import com.intellij.collaboration.async.childScope
-import com.intellij.collaboration.async.modelFlow
+import com.intellij.collaboration.async.combineState
 import com.intellij.collaboration.async.stateInNow
 import com.intellij.collaboration.async.withInitial
 import com.intellij.collaboration.ui.codereview.details.model.CodeReviewChangesContainer
@@ -10,16 +10,13 @@ import com.intellij.collaboration.ui.codereview.details.model.CodeReviewChangesV
 import com.intellij.collaboration.ui.codereview.details.model.CodeReviewChangesViewModelDelegate
 import com.intellij.collaboration.util.ComputedResult
 import com.intellij.collaboration.util.RefComparisonChange
-import com.intellij.openapi.diagnostic.thisLogger
 import com.intellij.openapi.project.Project
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.stateIn
@@ -105,14 +102,14 @@ internal class GHPRChangesViewModelImpl(
     }
   }
 
-  override val selectedCommitIndex: SharedFlow<Int> = reviewCommits.combine(delegate.selectedCommit) { commits, sha ->
+  override val selectedCommitIndex: StateFlow<Int> = reviewCommits.combineState(delegate.selectedCommit) { commits, sha ->
     if (sha == null) -1
     else commits.indexOfFirst { it.oid.startsWith(sha) }
-  }.modelFlow(cs, thisLogger())
+  }
 
-  override val selectedCommit: SharedFlow<GHCommitModel?> = reviewCommits.combine(selectedCommitIndex) { commits, index ->
+  override val selectedCommit: StateFlow<GHCommitModel?> = reviewCommits.combineState(selectedCommitIndex) { commits, index ->
     commits.getOrNull(index)
-  }.modelFlow(cs, thisLogger())
+  }
 
   override val changeListVm: StateFlow<ComputedResult<GHPRChangeListViewModelBase>> = delegate.changeListVm
 

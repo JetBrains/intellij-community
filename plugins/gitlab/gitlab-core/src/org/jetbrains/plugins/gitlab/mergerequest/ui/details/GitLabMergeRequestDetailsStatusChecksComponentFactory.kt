@@ -1,6 +1,7 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gitlab.mergerequest.ui.details
 
+import com.intellij.collaboration.async.mapState
 import com.intellij.collaboration.messages.CollaborationToolsBundle
 import com.intellij.collaboration.ui.VerticalListPanel
 import com.intellij.collaboration.ui.codereview.avatar.Avatar
@@ -17,7 +18,6 @@ import git4idea.remote.hosting.ui.ResolveConflictsLocallyViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import org.jetbrains.plugins.gitlab.api.dto.GitLabUserDTO
 import org.jetbrains.plugins.gitlab.mergerequest.action.GitLabMergeRequestRebaseAction
@@ -99,7 +99,7 @@ internal object GitLabMergeRequestDetailsStatusChecksComponentFactory {
     resolveConflictsVm: ResolveConflictsLocallyViewModel<GitLabResolveConflictsLocallyError>,
   ) = CodeReviewDetailsStatusComponentFactory.createConflictsComponent(
     scope, resolveConflictsVm.hasConflicts,
-    resolveConflictsVm.requestOrError.map { requestOrError ->
+    resolveConflictsVm.requestOrError.mapState { requestOrError ->
       requestOrError.bimap(
         ifLeft = {
           when (it) {

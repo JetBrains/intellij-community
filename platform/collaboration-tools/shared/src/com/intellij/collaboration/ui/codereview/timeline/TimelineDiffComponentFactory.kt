@@ -38,7 +38,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import net.miginfocom.layout.CC
 import net.miginfocom.layout.LC
@@ -224,7 +223,7 @@ object TimelineDiffComponentFactory {
       }
 
       add(cs.createFileNameComponent(filePath, expandCollapseButton, fileNameClickListener))
-      bindChildIn(cs, collapseVm.collapsed.distinctUntilChanged()) { collapsed ->
+      bindChildIn(cs, collapseVm.collapsed) { collapsed ->
         if (collapsed) return@bindChildIn null
         diffComponentFactory().apply {
           border = IdeBorderFactory.createBorder(SideBorder.TOP)

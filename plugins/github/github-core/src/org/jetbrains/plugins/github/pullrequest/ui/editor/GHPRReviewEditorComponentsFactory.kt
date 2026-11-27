@@ -2,7 +2,6 @@
 package org.jetbrains.plugins.github.pullrequest.ui.editor
 
 import com.intellij.CommonBundle
-import com.intellij.collaboration.async.inverted
 import com.intellij.collaboration.async.mapScoped
 import com.intellij.collaboration.async.mapState
 import com.intellij.collaboration.async.stateInNow
@@ -33,7 +32,6 @@ import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.launchOnShow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.map
 import org.jetbrains.plugins.github.i18n.GithubBundle
 import org.jetbrains.plugins.github.pullrequest.ui.comment.GHPRCompactReviewThreadViewModel
 import org.jetbrains.plugins.github.pullrequest.ui.comment.GHPRCompactReviewThreadViewModel.CommentItem
@@ -120,8 +118,8 @@ internal object GHPRReviewEditorComponentsFactory {
     return swingAction(CollaborationToolsBundle.message("review.comments.resolve.action")) {
       resolveVm.changeResolvedState()
     }.apply {
-      bindEnabledIn(cs, resolveVm.isBusy.inverted())
-      bindTextIn(cs, resolveVm.isResolved.map(CodeReviewCommentUIUtil::getResolveToggleActionText))
+      bindEnabledIn(cs, resolveVm.isBusy.mapState { !it })
+      bindTextIn(cs, resolveVm.isResolved.mapState(CodeReviewCommentUIUtil::getResolveToggleActionText))
     }
   }
 

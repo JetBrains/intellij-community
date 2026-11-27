@@ -3,7 +3,8 @@ package org.jetbrains.plugins.gitlab.mergerequest.ui.details.model
 
 import com.intellij.collaboration.async.childScope
 import com.intellij.collaboration.async.launchNow
-import com.intellij.collaboration.async.modelFlow
+import com.intellij.collaboration.async.mapState
+import com.intellij.collaboration.async.modelState
 import com.intellij.collaboration.ui.codereview.details.data.ReviewRequestState
 import com.intellij.collaboration.ui.codereview.details.model.CodeReviewBranchesViewModel
 import com.intellij.collaboration.ui.codereview.details.model.CodeReviewDetailsViewModel
@@ -15,7 +16,7 @@ import git4idea.remote.GitRemoteUrlCoordinates
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -31,7 +32,7 @@ import org.jetbrains.plugins.gitlab.ui.GitLabMarkdownToHtmlConverter
 
 @ApiStatus.Internal
 interface GitLabMergeRequestDetailsViewModel : CodeReviewDetailsViewModel, GitLabMergeRequestViewModel {
-  val isLoading: Flow<Boolean>
+  val isLoading: StateFlow<Boolean>
 
   val detailsReviewFlowVm: GitLabMergeRequestReviewFlowViewModel
   val branchesVm: CodeReviewBranchesViewModel
@@ -65,19 +66,18 @@ internal class GitLabMergeRequestDetailsViewModelImpl(
   override val url: String = mergeRequest.url
   override val author: GitLabUserDTO = mergeRequest.author
 
-  override val title: SharedFlow<String> = mergeRequest.details.map { it.title }.map { title ->
+  override val title: StateFlow<String> = mergeRequest.details.map { it.title }.map { title ->
     htmlConverter.convertToHtml(title)
-  }.modelFlow(cs, LOG)
-  override val description: SharedFlow<String> = mergeRequest.details.map { it.description }.map { description ->
+  }.modelState(cs, LOG, "")
+  override val description: StateFlow<String> = mergeRequest.details.map { it.description }.map { description ->
     processIssueIdsHtml(project, description)
-  }.modelFlow(cs, LOG)
-  override val descriptionHtml: SharedFlow<String> = mergeRequest.details.map { it.description }.map {
+  }.modelState(cs, LOG, "")
+  override val descriptionHtml: StateFlow<String?> = mergeRequest.details.map { it.description }.map {
     if (it.isNotBlank()) htmlConverter.convertToHtml(it) else it
-  }.modelFlow(cs, LOG)
-  override val reviewRequestState: SharedFlow<ReviewRequestState> = mergeRequest.details.map { it.reviewState }
-    .modelFlow(cs, LOG)
+  }.modelState(cs, LOG, null)
+  override val reviewRequestState: StateFlow<ReviewRequestState> = mergeRequest.details.mapState { it.reviewState }
 
-  override val isLoading: Flow<Boolean> = mergeRequest.isLoading
+  override val isLoading: StateFlow<Boolean> = mergeRequest.isLoading
 
   private val _showTimelineRequests = MutableSharedFlow<Unit>()
   override val showTimelineRequests: Flow<Unit> = _showTimelineRequests.asSharedFlow()

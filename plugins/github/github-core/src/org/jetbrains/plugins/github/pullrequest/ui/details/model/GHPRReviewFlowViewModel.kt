@@ -18,8 +18,8 @@ interface GHPRReviewFlowViewModel : CodeReviewFlowViewModel<GHPullRequestRequest
   val reviewerReviewStates: StateFlow<Map<GHPullRequestRequestedReviewer, GHPRReviewerState>>
   val currentUserReviewState: StateFlow<GHPRReviewerState?>
   val reviewState: StateFlow<ReviewState>
-  val role: Flow<ReviewRole>
-  val pendingComments: Flow<Int>
+  val role: StateFlow<ReviewRole>
+  val pendingComments: StateFlow<Int>
 
   /**
    * Represents the repository restrictions for pull requests

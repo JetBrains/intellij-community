@@ -1,7 +1,8 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gitlab.mergerequest.ui.details.model
 
-import com.intellij.collaboration.async.modelFlow
+import com.intellij.collaboration.async.combineState
+import com.intellij.collaboration.async.modelState
 import com.intellij.collaboration.async.stateInNow
 import com.intellij.collaboration.ui.codereview.details.model.CodeReviewChangesContainer
 import com.intellij.collaboration.ui.codereview.details.model.CodeReviewChangesViewModel
@@ -15,9 +16,7 @@ import com.intellij.platform.util.coroutines.childScope
 import git4idea.changes.GitBranchComparisonResult
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
@@ -68,19 +67,19 @@ internal class GitLabMergeRequestChangesViewModelImpl(
     }
   }
 
-  override val reviewCommits: SharedFlow<List<GitLabCommitViewModel>> =
+  override val reviewCommits: StateFlow<List<GitLabCommitViewModel>> =
     mergeRequest.changes
       .map { it.getCommits().map { commit -> GitLabCommitViewModel(commit, htmlConverter) } }
-      .modelFlow(cs, LOG)
+      .modelState(cs, LOG, emptyList())
 
-  override val selectedCommitIndex: SharedFlow<Int> = reviewCommits.combine(delegate.selectedCommit) { commits, sha ->
+  override val selectedCommitIndex: StateFlow<Int> = reviewCommits.combineState(delegate.selectedCommit) { commits, sha ->
     if (sha == null) -1
     else commits.indexOfFirst { it.sha == sha }
-  }.modelFlow(cs, LOG)
+  }
 
-  override val selectedCommit: SharedFlow<GitLabCommitViewModel?> = reviewCommits.combine(selectedCommitIndex) { commits, index ->
-    index.takeIf { it >= 0 }?.let { commits[it] }
-  }.modelFlow(cs, LOG)
+  override val selectedCommit: StateFlow<GitLabCommitViewModel?> = reviewCommits.combineState(selectedCommitIndex) { commits, index ->
+    index.takeIf { it >= 0 }?.let { commits.getOrNull(it) }
+  }
 
   override val changeListVm: StateFlow<ComputedResult<GitLabMergeRequestChangeListViewModelBase>> = delegate.changeListVm
 

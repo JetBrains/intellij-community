@@ -3,7 +3,7 @@ package org.jetbrains.plugins.gitlab.mergerequest.ui.timeline
 
 import com.intellij.collaboration.async.childScope
 import com.intellij.collaboration.async.mapStateInNow
-import com.intellij.collaboration.async.modelFlow
+import com.intellij.collaboration.async.modelState
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.project.Project
 import kotlinx.coroutines.CoroutineScope
@@ -143,9 +143,9 @@ sealed interface GitLabMergeRequestTimelineItemViewModel {
     override val discussionState: StateFlow<GitLabDiscussionStateContainer> =
       MutableStateFlow(GitLabDiscussionStateContainer.DEFAULT)
 
-    val diffVm: Flow<GitLabDiscussionDiffViewModel?> =
+    val diffVm: StateFlow<GitLabDiscussionDiffViewModel?> =
       note.position.map { pos -> pos?.let { GitLabDiscussionDiffViewModelImpl(cs, mr, it) } }
-        .modelFlow(cs, LOG)
+        .modelState(cs, LOG, null)
 
     private val _focusRequestsChannel = Channel<Unit>(1, BufferOverflow.DROP_OLDEST)
     override val focusRequests: Flow<Unit> get() = _focusRequestsChannel.receiveAsFlow()

@@ -2,6 +2,8 @@
 package com.intellij.collaboration.ui.codereview.comment
 
 import com.intellij.CommonBundle
+import com.intellij.collaboration.async.combineState
+import com.intellij.collaboration.async.mapState
 import com.intellij.collaboration.messages.CollaborationToolsBundle
 import com.intellij.collaboration.ui.CollaborationToolsUIUtil
 import com.intellij.collaboration.ui.FocusAwareClippingRoundedPanel
@@ -36,8 +38,6 @@ import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.UIUtil
 import icons.CollaborationToolsIcons
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.map
 import org.jetbrains.annotations.ApiStatus
 import java.awt.BorderLayout
 import java.awt.Color
@@ -170,8 +170,8 @@ object CodeReviewCommentUIUtil {
     avatarIconsProvider: IconsProvider<CodeReviewUser>,
   ): JComponent {
     val authorsLabel = JLabel().apply {
-      bindVisibilityIn(cs, vm.repliesState.map { it.repliesCount > 0 })
-      bindIconIn(cs, vm.repliesState.map {
+      bindVisibilityIn(cs, vm.repliesState.mapState { it.repliesCount > 0 })
+      bindIconIn(cs, vm.repliesState.mapState {
         it.repliesAuthors.map {
           avatarIconsProvider.getIcon(it, CodeReviewChatItemUIUtil.ComponentType.COMPACT.iconSize)
         }.nullize()?.let {
@@ -182,9 +182,9 @@ object CodeReviewCommentUIUtil {
     val repliesLink = ActionLink("") { vm.unfoldReplies() }.apply {
       autoHideOnDisable = false
       isFocusPainted = false
-      bindVisibilityIn(cs, vm.repliesState.combine(vm.canCreateReplies) { state, canReply -> state.repliesCount > 0 || canReply })
+      bindVisibilityIn(cs, vm.repliesState.combineState(vm.canCreateReplies) { state, canReply -> state.repliesCount > 0 || canReply })
       bindDisabledIn(cs, vm.isBusy)
-      bindTextIn(cs, vm.repliesState.map { state ->
+      bindTextIn(cs, vm.repliesState.mapState { state ->
         if (state.repliesCount == 0) {
           CollaborationToolsBundle.message("review.comments.reply.action")
         }
@@ -195,8 +195,8 @@ object CodeReviewCommentUIUtil {
     }
     val lastReplyDateLabel = JLabel().apply {
       foreground = UIUtil.getContextHelpForeground()
-      bindVisibilityIn(cs, vm.repliesState.map { it.lastReplyDate != null })
-      bindTextIn(cs, vm.repliesState.map { it.lastReplyDate?.let { DateFormatUtil.formatPrettyDateTime(it) }.orEmpty() })
+      bindVisibilityIn(cs, vm.repliesState.mapState { it.lastReplyDate != null })
+      bindTextIn(cs, vm.repliesState.mapState { it.lastReplyDate?.let { DateFormatUtil.formatPrettyDateTime(it) }.orEmpty() })
     }
 
     val repliesActions = HorizontalListPanel(CodeReviewTimelineUIUtil.Thread.Replies.ActionsFolded.HORIZONTAL_GAP).apply {
@@ -219,7 +219,7 @@ object CodeReviewCommentUIUtil {
         isFocusPainted = false
         bindVisibilityIn(cs, vm.canChangeResolvedState)
         bindDisabledIn(cs, vm.isBusy)
-        bindTextIn(cs, vm.isResolved.map { getResolveToggleActionText(it) })
+        bindTextIn(cs, vm.isResolved.mapState { getResolveToggleActionText(it) })
       }
       panel.add(unResolveLink)
     }

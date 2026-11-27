@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.collaboration.ui.codereview.details
 
+import com.intellij.collaboration.async.mapState
 import com.intellij.collaboration.messages.CollaborationToolsBundle
 import com.intellij.collaboration.ui.CollaborationToolsUIUtil
 import com.intellij.collaboration.ui.TransparentScrollPane
@@ -13,9 +14,8 @@ import com.intellij.ui.components.ActionLink
 import com.intellij.util.text.DateFormatUtil
 import com.intellij.util.ui.NamedColorUtil
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import java.awt.BorderLayout
 import javax.swing.JComponent
@@ -35,7 +35,7 @@ object CodeReviewDetailsCommitInfoComponentFactory {
    */
   fun <T> create(
     scope: CoroutineScope,
-    commit: Flow<T?>,
+    commit: StateFlow<T?>,
     commitPresentation: (T) -> CommitPresentation,
     htmlPaneFactory: () -> JEditorPane,
     descriptionPaneFactory: () -> JEditorPane = htmlPaneFactory,
@@ -64,7 +64,7 @@ object CodeReviewDetailsCommitInfoComponentFactory {
     val topPanel = createTopPanel(title, detailsAction, titleLayout)
 
     return VerticalListPanel(GAP).apply {
-      bindVisibilityIn(scope, commit.map { it != null })
+      bindVisibilityIn(scope, commit.mapState { it != null })
       add(topPanel)
       add(descriptionPanel)
       add(info)

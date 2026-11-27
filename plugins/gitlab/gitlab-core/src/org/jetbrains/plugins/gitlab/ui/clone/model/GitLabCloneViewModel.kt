@@ -6,9 +6,8 @@ import com.intellij.openapi.vcs.CheckoutProvider
 import com.intellij.platform.util.coroutines.childScope
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
@@ -16,7 +15,7 @@ import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccount
 import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccountManager
 
 internal interface GitLabCloneViewModel {
-  val panelVm: SharedFlow<GitLabClonePanelViewModel>
+  val panelVm: StateFlow<GitLabClonePanelViewModel>
 
   fun switchToEntryLoginPanel(account: GitLabAccount?)
   fun switchToOAuthLoginPanel(account: GitLabAccount?)
@@ -44,7 +43,7 @@ internal class GitLabCloneViewModelImpl(
   private val accounts: StateFlow<Set<GitLabAccount>> = accountManager.accountsState
 
   private val _panelVm: MutableStateFlow<GitLabClonePanelViewModel> = MutableStateFlow(repositoriesVm)
-  override val panelVm: SharedFlow<GitLabClonePanelViewModel> = _panelVm.asSharedFlow()
+  override val panelVm: StateFlow<GitLabClonePanelViewModel> = _panelVm.asStateFlow()
 
   init {
     cs.launch {

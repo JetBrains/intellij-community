@@ -1,8 +1,8 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.github.pullrequest.ui.comment
 
-import com.intellij.collaboration.async.inverted
 import com.intellij.collaboration.async.mapScoped
+import com.intellij.collaboration.async.mapState
 import com.intellij.collaboration.messages.CollaborationToolsBundle
 import com.intellij.collaboration.ui.CollaborationToolsUIUtil
 import com.intellij.collaboration.ui.codereview.CodeReviewChatItemUIUtil
@@ -19,7 +19,6 @@ import com.intellij.util.ui.JBUI
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import javax.swing.JComponent
 
@@ -34,8 +33,8 @@ internal object GHPRReviewThreadComponentFactory {
           add(swingAction(CollaborationToolsBundle.message("review.comments.resolve.action")) {
             vm.changeResolvedState()
           }.apply {
-            bindEnabledIn(currentCs, vm.isBusy.inverted())
-            bindTextIn(currentCs, vm.isResolved.map { CodeReviewCommentUIUtil.getResolveToggleActionText(it) })
+            bindEnabledIn(currentCs, vm.isBusy.mapState { !it })
+            bindTextIn(currentCs, vm.isResolved.mapState { CodeReviewCommentUIUtil.getResolveToggleActionText(it) })
           })
         }
       }

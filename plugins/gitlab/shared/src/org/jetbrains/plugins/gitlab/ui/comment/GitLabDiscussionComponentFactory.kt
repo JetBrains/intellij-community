@@ -2,9 +2,9 @@
 package org.jetbrains.plugins.gitlab.ui.comment
 
 import com.intellij.collaboration.async.collectScoped
-import com.intellij.collaboration.async.inverted
 import com.intellij.collaboration.async.launchNow
 import com.intellij.collaboration.async.mapScoped
+import com.intellij.collaboration.async.mapState
 import com.intellij.collaboration.messages.CollaborationToolsBundle
 import com.intellij.collaboration.ui.CollaborationToolsUIUtil
 import com.intellij.collaboration.ui.ComponentListPanelFactory
@@ -30,7 +30,6 @@ import com.intellij.util.ui.JBUI
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import org.jetbrains.plugins.gitlab.api.dto.GitLabUserDTO
 import org.jetbrains.plugins.gitlab.data.GitLabImageLoader
@@ -162,6 +161,6 @@ private fun CoroutineScope.createResolveAction(
     GitLabStatistics.logMrActionExecuted(project, GitLabStatistics.MergeRequestAction.CHANGE_DISCUSSION_RESOLVE, place)
     resolveVm.changeResolvedState()
   }.apply {
-    bindEnabledIn(this@createResolveAction, resolveVm.isBusy.inverted())
-    bindTextIn(this@createResolveAction, resolveVm.isResolved.map(CodeReviewCommentUIUtil::getResolveToggleActionText))
+    bindEnabledIn(this@createResolveAction, resolveVm.isBusy.mapState { !it })
+    bindTextIn(this@createResolveAction, resolveVm.isResolved.mapState(CodeReviewCommentUIUtil::getResolveToggleActionText))
   }

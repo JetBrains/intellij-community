@@ -47,7 +47,6 @@ import com.intellij.util.ui.update.Activatable
 import com.intellij.util.ui.update.UiNotifyConnector
 import com.intellij.vcs.ui.ProgressStripe
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import org.intellij.lang.annotations.MagicConstant
@@ -166,7 +165,7 @@ object CollaborationToolsUIUtil {
   /**
    * Show progress stripe above [component]
    */
-  fun wrapWithProgressStripe(scope: CoroutineScope, loadingFlow: Flow<Boolean>, component: JComponent): JComponent {
+  fun wrapWithProgressStripe(scope: CoroutineScope, loadingFlow: StateFlow<Boolean>, component: JComponent): JComponent {
     return ProgressStripe(component, scope.nestedDisposable()).apply {
       bindProgressIn(scope, loadingFlow)
     }

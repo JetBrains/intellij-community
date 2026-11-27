@@ -33,7 +33,7 @@ import com.intellij.openapi.ide.CopyPasteManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.registry.Registry
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import org.jetbrains.plugins.gitlab.ui.GitLabViewModelWithTextCompletion
 import org.jetbrains.plugins.gitlab.util.GitLabBundle
@@ -146,7 +146,7 @@ object GitLabCodeReviewCommentTextFieldFactory {
 
 object GitLabEditableComponentFactory {
   fun wrapTextComponent(
-    cs: CoroutineScope, component: JComponent, editVmFlow: Flow<GitLabCodeReviewTextEditingViewModel?>,
+    cs: CoroutineScope, component: JComponent, editVmFlow: StateFlow<GitLabCodeReviewTextEditingViewModel?>,
     afterSave: () -> Unit = {},
   ): JComponent =
     EditableComponentFactory.create(cs, component, editVmFlow) { editVm: GitLabCodeReviewTextEditingViewModel ->

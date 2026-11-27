@@ -3,7 +3,8 @@ package org.jetbrains.plugins.github.pullrequest.ui.toolwindow.create
 
 import com.intellij.collaboration.async.awaitCancelling
 import com.intellij.collaboration.async.collectScoped
-import com.intellij.collaboration.async.extensionListFlow
+import com.intellij.collaboration.async.combineState
+import com.intellij.collaboration.async.extensionListIn
 import com.intellij.collaboration.async.launchNow
 import com.intellij.collaboration.async.mapState
 import com.intellij.collaboration.ui.CollaborationToolsUIUtil
@@ -81,7 +82,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -197,7 +197,7 @@ internal object GHPRCreateComponentFactory {
     val descriptionEditor = CodeReviewTitleDescriptionComponentFactory.createDescriptionEditorIn(vm.project, cs, vm, GithubBundle.message("pull.request.create.description"))
     val textPanel = CodeReviewTitleDescriptionComponentFactory.createIn(cs, vm, titleEditor, descriptionEditor)
     return Wrapper().apply {
-      bindContentIn(cs, GHPRTitleAndDescriptionGeneratorExtension.EP_NAME.extensionListFlow()) { extensions ->
+      bindContentIn(cs, GHPRTitleAndDescriptionGeneratorExtension.EP_NAME.extensionListIn(cs)) { extensions ->
         if (extensions.isEmpty()) {
           return@bindContentIn textPanel
         }
@@ -434,7 +434,7 @@ internal object GHPRCreateComponentFactory {
 
   private fun CoroutineScope.actionsPanel(vm: GHPRCreateViewModel): JComponent {
     val cs = this
-    val creationEnabledFlow = vm.branchesCheckState.combine(vm.creationProgress) { check, progress ->
+    val creationEnabledFlow = vm.branchesCheckState.combineState(vm.creationProgress) { check, progress ->
       check?.getOrNull() == BranchesCheckResult.OK && (progress == null || progress is CreationState.Error)
     }
 

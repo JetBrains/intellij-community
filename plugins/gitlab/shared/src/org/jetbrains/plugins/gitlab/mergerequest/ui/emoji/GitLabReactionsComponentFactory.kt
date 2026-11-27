@@ -9,7 +9,6 @@ import com.intellij.collaboration.ui.codereview.reactions.CodeReviewReactionsUIU
 import com.intellij.collaboration.ui.util.bindVisibilityIn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
 import org.jetbrains.plugins.gitlab.api.dto.GitLabUserDTO
@@ -26,7 +25,7 @@ internal object GitLabReactionsComponentFactory {
       componentFactory = { reaction -> createReactionLabel(this, reaction, reactionsVm) }
     ).apply {
       val reactionPicker = createReactionPickerButton(cs, reactionsVm).apply {
-        bindVisibilityIn(cs, reactionsVm.reactionsWithInfo.map { it.isNotEmpty() })
+        bindVisibilityIn(cs, reactionsVm.reactionsWithInfo.mapState { it.isNotEmpty() })
       }
       add(reactionPicker, -1)
     }

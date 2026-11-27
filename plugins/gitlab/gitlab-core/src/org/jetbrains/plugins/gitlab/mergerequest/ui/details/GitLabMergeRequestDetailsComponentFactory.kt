@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gitlab.mergerequest.ui.details
 
+import com.intellij.collaboration.async.mapState
 import com.intellij.collaboration.messages.CollaborationToolsBundle
 import com.intellij.collaboration.ui.CollaborationToolsUIUtil
 import com.intellij.collaboration.ui.LoadingLabel
@@ -28,10 +29,7 @@ import com.intellij.ui.components.ActionLink
 import com.intellij.ui.components.panels.Wrapper
 import com.intellij.util.ui.UIUtil
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
 import net.miginfocom.layout.CC
 import net.miginfocom.layout.LC
 import net.miginfocom.swing.MigLayout
@@ -74,7 +72,7 @@ object GitLabMergeRequestDetailsComponentFactory {
           is GitLabMergeRequestDetailsLoadingViewModel.LoadingState.Result -> {
             val detailsVm = loadingState.detailsVm
             val detailsPanel = createDetailsComponent(project, detailsVm, avatarIconsProvider, withTitle).apply {
-              setupDetailsComponent(this@bindContentIn, detailsVm)
+              setupDetailsComponent(detailsVm)
             }
 
             CollaborationToolsUIUtil.wrapWithProgressStripe(scope, detailsVm.isLoading, detailsPanel)
@@ -166,14 +164,12 @@ object GitLabMergeRequestDetailsComponentFactory {
   }
 
   private fun JComponent.setupDetailsComponent(
-    cs: CoroutineScope,
     detailsVm: GitLabMergeRequestDetailsViewModel,
   ) {
     val actionGroup = ActionManager.getInstance().getAction("GitLab.Merge.Request.Details.Popup") as ActionGroup
     PopupHandler.installPopupMenu(this, actionGroup, GitLabMergeRequestActionPlaces.DETAILS_POPUP)
 
-    val changesModelState = detailsVm.changesVm.changeListVm.map { it.result?.getOrNull() }
-      .stateIn(cs, SharingStarted.Eagerly, null)
+    val changesModelState = detailsVm.changesVm.changeListVm.mapState { it.result?.getOrNull() }
     DataManager.registerDataProvider(this) { dataId ->
       when {
         GitLabMergeRequestViewModel.DATA_KEY.`is`(dataId) -> detailsVm

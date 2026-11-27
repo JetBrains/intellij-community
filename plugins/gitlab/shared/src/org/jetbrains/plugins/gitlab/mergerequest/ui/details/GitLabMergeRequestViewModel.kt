@@ -2,15 +2,15 @@
 package org.jetbrains.plugins.gitlab.mergerequest.ui.details
 
 import com.intellij.openapi.actionSystem.DataKey
-import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
 import org.jetbrains.annotations.Nls
 import org.jetbrains.plugins.gitlab.api.dto.GitLabUserDTO
 
 interface GitLabMergeRequestViewModel {
   val number: String
   val author: GitLabUserDTO
-  val title: SharedFlow<@Nls String>
-  val descriptionHtml: SharedFlow<@Nls String>
+  val title: StateFlow<@Nls String>
+  val descriptionHtml: StateFlow<@Nls String?>
   val url: String
 
   fun reloadData()

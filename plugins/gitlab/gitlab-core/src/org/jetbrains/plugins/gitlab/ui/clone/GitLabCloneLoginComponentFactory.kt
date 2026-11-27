@@ -1,6 +1,7 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gitlab.ui.clone
 
+import com.intellij.collaboration.async.mapState
 import com.intellij.collaboration.async.nestedDisposable
 import com.intellij.collaboration.auth.ui.AccountsPanelFactory.Companion.addWarningForEnabledCredentialHelper
 import com.intellij.collaboration.auth.ui.AccountsPanelFactory.Companion.addWarningForPersistentCredentials
@@ -21,7 +22,6 @@ import com.intellij.ui.components.labels.LinkLabel
 import com.intellij.util.ui.JBUI
 import git4idea.config.GitVcsApplicationSettings
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.jetbrains.plugins.gitlab.api.GitLabServerPath
 import org.jetbrains.plugins.gitlab.authentication.GitLabLoginErrorStatusPresenter
@@ -87,9 +87,9 @@ internal object GitLabCloneLoginComponentFactory {
     cloneVm: GitLabCloneViewModel,
   ): JComponent {
     val loginModel = loginVm.loginPanelVM
-    val isLoginInProgressFlow = loginModel.loginState.map { it is LoginModel.LoginState.Connecting }
+    val isLoginInProgressFlow = loginModel.loginState.mapState { it is LoginModel.LoginState.Connecting }
     val loginButton = JButton(CollaborationToolsBundle.message("clone.dialog.button.login.mnemonic")).apply {
-      bindVisibilityIn(cs, isLoginInProgressFlow.map { !it })
+      bindVisibilityIn(cs, isLoginInProgressFlow.mapState { !it })
     }
     val loadingLabel = JLabel(CollaborationToolsBundle.message("login.progress"), AnimatedIcon.Default(), SwingConstants.LEFT).apply {
       bindVisibilityIn(cs, isLoginInProgressFlow)
@@ -97,7 +97,7 @@ internal object GitLabCloneLoginComponentFactory {
     val backLink = LinkLabel<Unit>(IdeBundle.message("button.back"), null) { _, _ ->
       cloneVm.switchBackFromLogin(loginVm.selectedAccount)
     }.apply {
-      bindVisibilityIn(cs, loginVm.busyState.map { !it })
+      bindVisibilityIn(cs, loginVm.busyState.mapState { !it })
     }
     val cancelLink = LinkLabel<Unit>(IdeBundle.message("button.cancel"), null) { _, _ -> loginVm.loginPanelVM.cancelLogin() }.apply {
       bindVisibilityIn(cs, loginVm.busyState)
@@ -149,7 +149,7 @@ internal object GitLabCloneLoginComponentFactory {
   ): JComponent {
     val loginModel = loginVm.tokenLoginModel
     val loginButton = JButton(CollaborationToolsBundle.message("clone.dialog.button.login.mnemonic")).apply {
-      bindDisabledIn(cs, loginModel.loginState.map { it is LoginModel.LoginState.Connecting })
+      bindDisabledIn(cs, loginModel.loginState.mapState { it is LoginModel.LoginState.Connecting })
     }
     val backLink = LinkLabel<Unit>(IdeBundle.message("button.back"), null) { _, _ ->
       cloneVm.switchBackFromLogin(loginVm.selectedAccount)

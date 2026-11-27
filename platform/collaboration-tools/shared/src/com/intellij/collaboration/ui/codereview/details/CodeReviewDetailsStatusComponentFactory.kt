@@ -1,7 +1,11 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.collaboration.ui.codereview.details
 
+import com.intellij.collaboration.async.combineState
+import com.intellij.collaboration.async.combineStates
 import com.intellij.collaboration.async.launchNow
+import com.intellij.collaboration.async.mapState
+import com.intellij.collaboration.async.stateFlowOf
 import com.intellij.collaboration.messages.CollaborationToolsBundle
 import com.intellij.collaboration.ui.CollaborationToolsUIUtil
 import com.intellij.collaboration.ui.Either
@@ -30,11 +34,8 @@ import com.intellij.ui.components.ActionLink
 import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.JLabelUtil
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.jetbrains.annotations.Nls
 import java.awt.Point
@@ -85,17 +86,17 @@ object CodeReviewDetailsStatusComponentFactory {
    */
   @JvmOverloads
   fun createConflictsComponent(
-    scope: CoroutineScope, hasConflicts: Flow<Boolean?>,
-    resolveActionFlow: Flow<Either<@Nls String?, ActionListener>> = flowOf(Either.left(null)),
-    isBusyFlow: Flow<Boolean> = flowOf(false),
+    scope: CoroutineScope, hasConflicts: StateFlow<Boolean?>,
+    resolveActionFlow: StateFlow<Either<@Nls String?, ActionListener>> = stateFlowOf(Either.left(null)),
+    isBusyFlow: StateFlow<Boolean> = stateFlowOf(false),
   ): JComponent {
     val title = JLabel().apply {
       JLabelUtil.setTrimOverflow(this, trim = true)
-      bindIconIn(scope, hasConflicts.map {
+      bindIconIn(scope, hasConflicts.mapState {
         if (it == null) CIBuildStatusIcons.pending
         else CIBuildStatusIcons.failed
       })
-      bindTextIn(scope, hasConflicts.map {
+      bindTextIn(scope, hasConflicts.mapState {
         if (it == null) CollaborationToolsBundle.message("review.details.status.conflicts-pending")
         else CollaborationToolsBundle.message("review.details.status.conflicts")
       })
@@ -103,10 +104,10 @@ object CodeReviewDetailsStatusComponentFactory {
 
     val resolveLink = ActionLink(CollaborationToolsBundle.message("review.details.status.conflicts.resolve")).apply {
       bindVisibilityIn(scope,
-                       hasConflicts.combine(resolveActionFlow) { hasConflicts, resolveActionOrText ->
+                       hasConflicts.combineState(resolveActionFlow) { hasConflicts, resolveActionOrText ->
                          hasConflicts == true && resolveActionOrText != Either.left(null)
                        })
-      bindEnabledIn(scope, resolveActionFlow.combine(isBusyFlow) { actionOrText, isBusy ->
+      bindEnabledIn(scope, resolveActionFlow.combineState(isBusyFlow) { actionOrText, isBusy ->
         !isBusy && actionOrText.isRight()
       })
 
@@ -128,14 +129,14 @@ object CodeReviewDetailsStatusComponentFactory {
     return HorizontalListPanel(CI_COMPONENTS_GAP).apply {
       name = "Code review status: review has conflicts"
       border = JBUI.Borders.empty(STATUS_COMPONENT_BORDER, 0)
-      bindVisibilityIn(scope, hasConflicts.map { it ?: true }) // Also show when loading
+      bindVisibilityIn(scope, hasConflicts.mapState { it ?: true }) // Also show when loading
 
       add(title)
       add(resolveLink)
     }
   }
 
-  fun createMergeClarificationComponent(scope: CoroutineScope, clarification: Flow<String>): JComponent {
+  fun createMergeClarificationComponent(scope: CoroutineScope, clarification: StateFlow<String>): JComponent {
     val panel = JTextPane().apply {
       name = "Code review status: merge clarification"
       isOpaque = false
@@ -147,33 +148,33 @@ object CodeReviewDetailsStatusComponentFactory {
     return CollaborationToolsUIUtil.wrapWithLimitedSize(panel, DimensionRestrictions.LinesHeight(panel, 2)).apply {
       border = JBUI.Borders.empty(STATUS_COMPONENT_BORDER, 0)
       isVisible = false
-      bindVisibilityIn(scope, clarification.map { it.isNotEmpty() })
+      bindVisibilityIn(scope, clarification.mapState { it.isNotEmpty() })
     }
   }
 
-  fun <T> createNeedReviewerComponent(scope: CoroutineScope, reviewersReview: Flow<Map<T, ReviewState>>): JComponent {
+  fun <T> createNeedReviewerComponent(scope: CoroutineScope, reviewersReview: StateFlow<Map<T, ReviewState>>): JComponent {
     return ReviewDetailsStatusLabel("Code review status: need reviewer").apply {
       border = JBUI.Borders.empty(STATUS_COMPONENT_BORDER, 0)
       icon = CIBuildStatusIcons.warning
       text = CollaborationToolsBundle.message("review.details.status.reviewer.missing")
-      bindVisibilityIn(scope, reviewersReview.map { it.isEmpty() })
+      bindVisibilityIn(scope, reviewersReview.mapState { it.isEmpty() })
     }
   }
 
-  fun createRequiredReviewsComponent(scope: CoroutineScope, requiredApprovingReviewsCount: Flow<Int>, isDraft: Flow<Boolean>): JComponent {
+  fun createRequiredReviewsComponent(scope: CoroutineScope, requiredApprovingReviewsCount: StateFlow<Int>, isDraft: StateFlow<Boolean>): JComponent {
     return ReviewDetailsStatusLabel("Code review status: required reviews").apply {
       border = JBUI.Borders.empty(STATUS_COMPONENT_BORDER, 0)
       icon = CIBuildStatusIcons.failed
-      bindVisibilityIn(scope, combine(requiredApprovingReviewsCount, isDraft) { requiredApprovingReviewsCount, isDraft ->
+      bindVisibilityIn(scope, combineStates(requiredApprovingReviewsCount, isDraft) { requiredApprovingReviewsCount, isDraft ->
         requiredApprovingReviewsCount > 0 && !isDraft
       })
-      bindTextIn(scope, requiredApprovingReviewsCount.map { requiredApprovingReviewsCount ->
+      bindTextIn(scope, requiredApprovingReviewsCount.mapState { requiredApprovingReviewsCount ->
         CollaborationToolsBundle.message("review.details.status.reviewer.required", requiredApprovingReviewsCount)
       })
     }
   }
 
-  fun createRequiredResolveConversationsComponent(scope: CoroutineScope, hasUnresolvedConversations: Flow<Boolean>): JComponent {
+  fun createRequiredResolveConversationsComponent(scope: CoroutineScope, hasUnresolvedConversations: StateFlow<Boolean>): JComponent {
     return ReviewDetailsStatusLabel("Code review status: required conversations resolved").apply {
       border = JBUI.Borders.empty(STATUS_COMPONENT_BORDER, 0)
       icon = CIBuildStatusIcons.failed
@@ -183,12 +184,12 @@ object CodeReviewDetailsStatusComponentFactory {
     }
   }
 
-  fun createRestrictionComponent(scope: CoroutineScope, isRestricted: Flow<Boolean>, isDraft: Flow<Boolean>): JComponent {
+  fun createRestrictionComponent(scope: CoroutineScope, isRestricted: StateFlow<Boolean>, isDraft: StateFlow<Boolean>): JComponent {
     return ReviewDetailsStatusLabel("Code review status: restricted rights").apply {
       border = JBUI.Borders.empty(STATUS_COMPONENT_BORDER, 0)
       icon = CIBuildStatusIcons.failed
       text = CollaborationToolsBundle.message("review.details.status.not.authorized.to.merge")
-      bindVisibilityIn(scope, combine(isRestricted, isDraft) { isRestricted, isDraft ->
+      bindVisibilityIn(scope, combineStates(isRestricted, isDraft) { isRestricted, isDraft ->
         isRestricted && !isDraft
       })
     }
@@ -199,8 +200,8 @@ object CodeReviewDetailsStatusComponentFactory {
 
     val title = JLabel().apply {
       JLabelUtil.setTrimOverflow(this, trim = true)
-      bindIconIn(scope, ciJobs.map { jobs -> calcPipelineIcon(jobs) })
-      bindTextIn(scope, ciJobs.map { jobs -> calcPipelineText(jobs) })
+      bindIconIn(scope, ciJobs.mapState { jobs -> calcPipelineIcon(jobs) })
+      bindTextIn(scope, ciJobs.mapState { jobs -> calcPipelineText(jobs) })
     }
 
     val detailsLink = ActionLink(CollaborationToolsBundle.message("review.details.status.ci.link.details")) {
@@ -229,7 +230,7 @@ object CodeReviewDetailsStatusComponentFactory {
     return HorizontalListPanel(CI_COMPONENTS_GAP).apply {
       name = "Code review status: CI"
       border = JBUI.Borders.empty(STATUS_COMPONENT_BORDER, 0)
-      bindVisibilityIn(scope, ciJobs.map { it.isNotEmpty() })
+      bindVisibilityIn(scope, ciJobs.mapState { it.isNotEmpty() })
 
       add(title)
       add(detailsLink)
@@ -238,7 +239,7 @@ object CodeReviewDetailsStatusComponentFactory {
 
   fun <Reviewer, ReviewStateType> createReviewersReviewStateComponent(
     scope: CoroutineScope,
-    reviewersReview: Flow<Map<Reviewer, ReviewStateType>>,
+    reviewersReview: StateFlow<Map<Reviewer, ReviewStateType>>,
     statusText: (reviewer: Reviewer, reviewState: ReviewStateType) -> @Nls String,
     avatarIcon: (reviewer: Reviewer, reviewState: ReviewStateType) -> Icon,
     statusIcon: (reviewer: Reviewer, reviewState: ReviewStateType) -> Icon? = { _, _ -> null },
@@ -246,7 +247,7 @@ object CodeReviewDetailsStatusComponentFactory {
   ): JComponent {
     val panel = VerticalListPanel().apply {
       name = "Code review status: reviewers"
-      bindVisibilityIn(scope, reviewersReview.map { it.isNotEmpty() })
+      bindVisibilityIn(scope, reviewersReview.mapState { it.isNotEmpty() })
     }
 
     scope.launch {
@@ -270,7 +271,7 @@ object CodeReviewDetailsStatusComponentFactory {
 
   fun <Reviewer> createReviewersReviewStateComponent(
     scope: CoroutineScope,
-    reviewersReview: Flow<Map<Reviewer, ReviewState>>,
+    reviewersReview: StateFlow<Map<Reviewer, ReviewState>>,
     reviewerName: (reviewer: Reviewer) -> String,
     reviewerAvatar: (reviewer: Reviewer) -> Icon,
     actionGroup: (reviewer: Reviewer, reviewState: ReviewState) -> ActionGroup? = { _, _ -> null },

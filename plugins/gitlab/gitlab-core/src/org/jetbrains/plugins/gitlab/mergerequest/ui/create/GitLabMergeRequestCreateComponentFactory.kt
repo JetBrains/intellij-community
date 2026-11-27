@@ -2,6 +2,7 @@
 package org.jetbrains.plugins.gitlab.mergerequest.ui.create
 
 import com.intellij.collaboration.async.launchNow
+import com.intellij.collaboration.async.mapState
 import com.intellij.collaboration.ui.CollaborationToolsUIUtil
 import com.intellij.collaboration.ui.LabeledListComponentsFactory
 import com.intellij.collaboration.ui.SingleValueModel
@@ -170,7 +171,7 @@ internal object GitLabMergeRequestCreateComponentFactory {
       .setEmptyCommitListText(GitLabBundle.message("merge.request.create.commits.empty.text"))
       .create()
 
-    return CollaborationToolsUIUtil.wrapWithProgressStripe(cs, createVm.commits.map { it == null }, commitsPanel)
+    return CollaborationToolsUIUtil.wrapWithProgressStripe(cs, createVm.commits.mapState { it == null }, commitsPanel)
   }
 
   private fun createMetadataPanel(createVm: GitLabMergeRequestCreateViewModel): JComponent {

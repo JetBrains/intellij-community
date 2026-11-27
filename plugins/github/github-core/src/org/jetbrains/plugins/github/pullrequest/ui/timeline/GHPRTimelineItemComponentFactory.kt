@@ -30,8 +30,8 @@ import com.intellij.openapi.util.text.HtmlChunk
 import com.intellij.openapi.util.text.buildChildren
 import com.intellij.util.text.DateFormatUtil
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import org.jetbrains.annotations.Nls
 import org.jetbrains.plugins.github.api.data.GHActor
 import org.jetbrains.plugins.github.api.data.GHUser
@@ -225,7 +225,7 @@ internal class GHPRTimelineItemComponentFactory(private val project: Project,
     }
   }
 
-  private fun CoroutineScope.createHtmlPane(text: Flow<@Nls String>) =
+  private fun CoroutineScope.createHtmlPane(text: StateFlow<@Nls String>) =
     RichTextHtmlPane(customImageLoader = htmlImageLoader, addBrowserListener = false).apply {
       addGithubHyperlinkListener(timelineVm::openPullRequestInfoAndTimeline)
       bindTextIn(this@createHtmlPane, text)

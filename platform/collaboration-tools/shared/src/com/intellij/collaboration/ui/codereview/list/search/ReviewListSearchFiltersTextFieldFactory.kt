@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.collaboration.ui.codereview.list.search
 
+import com.intellij.collaboration.async.mapState
 import com.intellij.collaboration.ui.util.bindTextIn
 import com.intellij.icons.AllIcons
 import com.intellij.ide.IdeBundle
@@ -13,8 +14,7 @@ import com.intellij.ui.scale.JBUIScale
 import com.intellij.util.text.nullize
 import com.intellij.util.ui.launchOnShow
 import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import java.awt.Point
 import javax.swing.Icon
@@ -22,7 +22,7 @@ import javax.swing.JTextField
 
 internal object ReviewListSearchFiltersTextFieldFactory {
   fun create(
-    searchTextFlow: Flow<String?>,
+    searchTextFlow: StateFlow<String?>,
     setSearchText: ((String) -> Unit)? = null,
     submitSearchText: (String?) -> Unit,
     chooseFromHistory: suspend (RelativePoint) -> Unit
@@ -33,7 +33,7 @@ internal object ReviewListSearchFiltersTextFieldFactory {
       submitSearchText(text)
     }
     searchField.launchOnShow("ReviewListTextField") {
-      searchField.bindTextIn(this, searchTextFlow.map { it.nullize() ?: "" }) {
+      searchField.bindTextIn(this, searchTextFlow.mapState { it.nullize() ?: "" }) {
         setSearchText?.invoke(it)
       }
     }

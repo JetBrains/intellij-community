@@ -9,7 +9,6 @@ import com.intellij.collaboration.ui.codereview.reactions.CodeReviewReactionsUIU
 import com.intellij.collaboration.ui.util.bindVisibilityIn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import org.jetbrains.plugins.github.api.data.GHReactionContent
 import org.jetbrains.plugins.github.api.data.GHUser
@@ -26,7 +25,7 @@ internal object GHReactionsComponentFactory {
       componentFactory = { reaction -> createReactionLabel(this, reactionsVm, reaction) }
     ).apply {
       val reactionPicker = createReactionPickerButton(reactionsVm).apply {
-        bindVisibilityIn(cs, reactionsVm.reactionsWithInfo.map { it.isNotEmpty() })
+        bindVisibilityIn(cs, reactionsVm.reactionsWithInfo.mapState { it.isNotEmpty() })
       }
       add(reactionPicker, -1)
     }

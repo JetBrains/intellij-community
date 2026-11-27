@@ -1,6 +1,8 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.collaboration.ui.codereview.details
 
+import com.intellij.collaboration.async.combineStates
+import com.intellij.collaboration.async.mapState
 import com.intellij.collaboration.messages.CollaborationToolsBundle
 import com.intellij.collaboration.ui.HorizontalListPanel
 import com.intellij.collaboration.ui.codereview.details.model.CodeReviewChangesViewModel
@@ -16,9 +18,7 @@ import com.intellij.util.ui.InlineIconButton
 import com.intellij.util.ui.JBDimension
 import com.intellij.util.ui.JBFont
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.awt.FontMetrics
@@ -35,12 +35,12 @@ object CodeReviewDetailsCommitsComponentFactory {
                  commitPresentation: (commit: T) -> CommitPresentation): JComponent {
     val commitsPopupTitle = JLabel().apply {
       font = JBFont.regular().asBold()
-      bindTextIn(scope, changesVm.reviewCommits.map { commits ->
+      bindTextIn(scope, changesVm.reviewCommits.mapState { commits ->
         CollaborationToolsBundle.message("review.details.commits.title.text", commits.size)
       })
     }
     val commitsPopup = scope.createCommitChooserActionLink(changesVm, commitPresentation)
-    val nextPrevVisibilityFlow = combine(changesVm.selectedCommitIndex, changesVm.reviewCommits) { selectedCommitIndex, commits ->
+    val nextPrevVisibilityFlow = combineStates(changesVm.selectedCommitIndex, changesVm.reviewCommits) { selectedCommitIndex, commits ->
       commits.size > 1 && selectedCommitIndex >= 0
     }
     val nextCommitIcon = InlineIconButton(AllIcons.Chooser.Bottom).apply {
@@ -48,7 +48,7 @@ object CodeReviewDetailsCommitsComponentFactory {
       actionListener = ActionListener { changesVm.selectNextCommit() }
       isVisible = false
       bindVisibilityIn(scope, nextPrevVisibilityFlow)
-      bindDisabledIn(scope, combine(changesVm.selectedCommitIndex, changesVm.reviewCommits) { selectedCommitIndex, commits ->
+      bindDisabledIn(scope, combineStates(changesVm.selectedCommitIndex, changesVm.reviewCommits) { selectedCommitIndex, commits ->
         selectedCommitIndex == commits.size - 1
       })
     }
@@ -57,7 +57,7 @@ object CodeReviewDetailsCommitsComponentFactory {
       actionListener = ActionListener { changesVm.selectPreviousCommit() }
       isVisible = false
       bindVisibilityIn(scope, nextPrevVisibilityFlow)
-      bindDisabledIn(scope, changesVm.selectedCommitIndex.map { it == 0 })
+      bindDisabledIn(scope, changesVm.selectedCommitIndex.mapState { it == 0 })
     }
 
     return HorizontalListPanel(COMPONENTS_GAP).apply {
@@ -76,19 +76,19 @@ object CodeReviewDetailsCommitsComponentFactory {
     return ActionLink().apply {
       horizontalAlignment = SwingConstants.RIGHT
       setDropDownLinkIcon()
-      bindTextIn(scope, combine(changesVm.selectedCommit, changesVm.reviewCommits) { selectedCommit, commits ->
+      bindTextIn(scope, combineStates(changesVm.selectedCommit, changesVm.reviewCommits) { selectedCommit, commits ->
         if (selectedCommit != null && commits.isNotEmpty()) {
           val metrics = getFontMetrics(font)
           val commitHashWidth = calculateCommitHashWidth(metrics, commits, changesVm::commitHash)
           preferredSize = JBDimension(commitHashWidth, preferredSize.height, true)
-          return@combine changesVm.commitHash(selectedCommit)
+          return@combineStates changesVm.commitHash(selectedCommit)
         }
         else {
           preferredSize = null
-          return@combine CollaborationToolsBundle.message("review.details.commits.popup.text", commits.size)
+          return@combineStates CollaborationToolsBundle.message("review.details.commits.popup.text", commits.size)
         }
       })
-      bindDisabledIn(scope, changesVm.reviewCommits.map { commits ->
+      bindDisabledIn(scope, changesVm.reviewCommits.mapState { commits ->
         commits.size <= 1
       })
       addActionListener(scope.createCommitPopupAction(changesVm, commitPresentation))

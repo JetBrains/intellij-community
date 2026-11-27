@@ -2,8 +2,8 @@
 package com.intellij.collaboration.ui.codereview.details.model
 
 import com.intellij.collaboration.ui.codereview.details.data.ReviewState
-import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
 
 interface CodeReviewFlowViewModel<ReviewerDTO> {
-  val reviewerReviews: Flow<Map<ReviewerDTO, ReviewState>>
+  val reviewerReviews: StateFlow<Map<ReviewerDTO, ReviewState>>
 }

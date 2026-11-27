@@ -10,19 +10,19 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.shareIn
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabProject
 import org.jetbrains.plugins.gitlab.mergerequest.data.MutableGitLabNote
 import org.jetbrains.plugins.gitlab.ui.GitLabViewModelWithTextCompletion
 
 interface GitLabNoteAdminActionsViewModel {
-  val busy: Flow<Boolean>
+  val busy: StateFlow<Boolean>
 
-  val editVm: Flow<GitLabCodeReviewTextEditingViewModel?>
+  val editVm: StateFlow<GitLabCodeReviewTextEditingViewModel?>
 
   /**
    * Whether the note can be edited.
@@ -58,10 +58,10 @@ class GitLabNoteAdminActionsViewModelImpl(
 
   private val cs = parentCs.childScope()
   private val taskLauncher = SingleCoroutineLauncher(cs)
-  override val busy: Flow<Boolean> = taskLauncher.busy
+  override val busy: StateFlow<Boolean> = taskLauncher.busy
 
   private val isEditing = MutableStateFlow(false)
-  override val editVm: Flow<GitLabCodeReviewTextEditingViewModel?> = isEditing.transformLatest { editing ->
+  override val editVm: StateFlow<GitLabCodeReviewTextEditingViewModel?> = isEditing.transformLatest { editing ->
     if (editing) {
       coroutineScope {
         val cs = this@coroutineScope
@@ -76,7 +76,7 @@ class GitLabNoteAdminActionsViewModelImpl(
     else {
       emit(null)
     }
-  }.shareIn(cs, SharingStarted.Lazily, 1)
+  }.stateIn(cs, SharingStarted.Lazily, null)
 
   override fun canEdit(): Boolean =
     note.canEdit()

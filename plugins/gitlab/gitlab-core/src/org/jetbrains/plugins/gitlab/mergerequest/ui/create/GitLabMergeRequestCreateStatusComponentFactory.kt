@@ -1,6 +1,9 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gitlab.mergerequest.ui.create
 
+import com.intellij.collaboration.async.combineState
+import com.intellij.collaboration.async.combineStates
+import com.intellij.collaboration.async.mapState
 import com.intellij.collaboration.ui.ExceptionUtil
 import com.intellij.collaboration.ui.HorizontalListPanel
 import com.intellij.collaboration.ui.LoadingLabel
@@ -16,10 +19,6 @@ import com.intellij.ui.components.ActionLink
 import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.JLabelUtil
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import org.jetbrains.plugins.gitlab.mergerequest.ui.create.model.GitLabMergeRequestCreateViewModel
 import org.jetbrains.plugins.gitlab.mergerequest.ui.create.model.MergeRequestRequirementsErrorType
 import org.jetbrains.plugins.gitlab.util.GitLabBundle
@@ -60,7 +59,7 @@ internal object GitLabMergeRequestCreateStatusComponentFactory {
       border = JBUI.Borders.empty(STATUS_COMPONENT_BORDER, 0)
       add(iconLabel)
       add(detailsLink)
-      bindVisibilityIn(cs, createVm.reviewCreatingError.map { it != null })
+      bindVisibilityIn(cs, createVm.reviewCreatingError.mapState { it != null })
     }
   }
 
@@ -70,9 +69,9 @@ internal object GitLabMergeRequestCreateStatusComponentFactory {
       icon = AllIcons.General.Error
       JLabelUtil.setTrimOverflow(this, true)
       val reviewRequirementsErrorFlow = createVm.reviewRequirementsErrorState
-      bindVisibilityIn(cs, reviewRequirementsErrorFlow.map { it != null })
-      bindTextIn(cs, reviewRequirementsErrorFlow.filterNotNull().map { type ->
-        val branchState = createVm.branchState.filterNotNull().first()
+      bindVisibilityIn(cs, reviewRequirementsErrorFlow.mapState { it != null })
+      bindTextIn(cs, reviewRequirementsErrorFlow.combineState(createVm.branchState) { type, branchState ->
+        if (type == null || branchState == null) return@combineState ""
         val headBranch = branchState.headBranch
         val baseBranch = branchState.baseBranch
         when (type) {
@@ -101,7 +100,7 @@ internal object GitLabMergeRequestCreateStatusComponentFactory {
 
     return HorizontalListPanel(gap = 4).apply {
       border = JBUI.Borders.empty(STATUS_COMPONENT_BORDER, 0)
-      bindVisibilityIn(cs, createVm.existingMergeRequest.map { it != null })
+      bindVisibilityIn(cs, createVm.existingMergeRequest.mapState { it != null })
       add(iconLabel)
       add(linkLabel)
     }
@@ -110,8 +109,8 @@ internal object GitLabMergeRequestCreateStatusComponentFactory {
   private fun creatingStatusLabel(cs: CoroutineScope, createVm: GitLabMergeRequestCreateViewModel): JComponent {
     return LoadingLabel().apply {
       border = JBUI.Borders.empty(STATUS_COMPONENT_BORDER, 0)
-      val text = combine(createVm.isBusy, createVm.creatingProgressText) { isBusy, progressText ->
-        if (!isBusy || progressText == null) return@combine GitLabBundle.message("merge.request.create.progress.text")
+      val text = combineStates(createVm.isBusy, createVm.creatingProgressText) { isBusy, progressText ->
+        if (!isBusy || progressText == null) return@combineStates GitLabBundle.message("merge.request.create.progress.text")
         progressText
       }
       bindVisibilityIn(cs, createVm.isBusy)

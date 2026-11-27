@@ -1,7 +1,8 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gitlab.mergerequest.ui.review
 
-import com.intellij.collaboration.async.inverted
+import com.intellij.collaboration.async.combineStates
+import com.intellij.collaboration.async.mapState
 import com.intellij.collaboration.messages.CollaborationToolsBundle
 import com.intellij.collaboration.ui.ExceptionUtil
 import com.intellij.collaboration.ui.HorizontalListPanel
@@ -18,7 +19,6 @@ import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.UIUtil
 import git4idea.i18n.GitBundle
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.combine
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.plugins.gitlab.util.GitLabBundle
 import javax.swing.JButton
@@ -32,7 +32,7 @@ object GitLabMergeRequestSubmitReviewPopup : CodeReviewSubmitPopupHandler<GitLab
     val approveButton = object : InstallButton(GitLabBundle.message("merge.request.approve.action"), true) {
       init {
         toolTipText = GitLabBundle.message("merge.request.approve.action.tooltip")
-        bindVisibilityIn(cs, vm.isApproved.inverted())
+        bindVisibilityIn(cs, vm.isApproved.mapState { !it })
         bindDisabledIn(cs, vm.isBusy)
 
         addActionListener {
@@ -54,7 +54,7 @@ object GitLabMergeRequestSubmitReviewPopup : CodeReviewSubmitPopupHandler<GitLab
     val submitButton = JButton(CollaborationToolsBundle.message("review.submit.action")).apply {
       isOpaque = false
       toolTipText = GitLabBundle.message("merge.request.submit.action.tooltip")
-      bindEnabledIn(cs, combine(vm.isBusy, vm.text, vm.draftCommentsCount) { busy, text, draftComments ->
+      bindEnabledIn(cs, combineStates(vm.isBusy, vm.text, vm.draftCommentsCount) { busy, text, draftComments ->
         // Is enabled when not busy and: the text is not blank, or there are draft comments to submit
         !busy && (text.isNotBlank() || draftComments > 0)
       })

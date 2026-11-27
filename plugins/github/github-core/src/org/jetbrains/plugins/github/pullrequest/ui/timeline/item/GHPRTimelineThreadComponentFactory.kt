@@ -1,9 +1,9 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.github.pullrequest.ui.timeline.item
 
-import com.intellij.collaboration.async.inverted
 import com.intellij.collaboration.async.launchNow
 import com.intellij.collaboration.async.launchNowIn
+import com.intellij.collaboration.async.mapState
 import com.intellij.collaboration.messages.CollaborationToolsBundle
 import com.intellij.collaboration.ui.CollaborationToolsUIUtil
 import com.intellij.collaboration.ui.ComponentListPanelFactory
@@ -219,7 +219,7 @@ internal object GHPRTimelineThreadComponentFactory {
     return VerticalListPanel().apply {
       add(repliesListPanel)
       add(replyComponent)
-      bindVisibilityIn(cs, vm.repliesFolded.inverted())
+      bindVisibilityIn(cs, vm.repliesFolded.mapState { !it })
     }
   }
 }

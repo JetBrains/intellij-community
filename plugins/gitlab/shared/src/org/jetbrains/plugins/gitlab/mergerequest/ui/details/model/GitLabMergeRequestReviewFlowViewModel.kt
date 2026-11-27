@@ -2,6 +2,7 @@
 package org.jetbrains.plugins.gitlab.mergerequest.ui.details.model
 
 import com.intellij.collaboration.async.childScope
+import com.intellij.collaboration.async.combineStates
 import com.intellij.collaboration.async.mapState
 import com.intellij.collaboration.async.modelFlow
 import com.intellij.collaboration.async.stateInNow
@@ -28,7 +29,6 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -63,10 +63,10 @@ interface GitLabMergeRequestReviewFlowViewModel : CodeReviewFlowViewModel<GitLab
   val author: GitLabUserDTO
   val avatarIconsProvider: IconsProvider<GitLabUserDTO>
 
-  val reviewRequestState: SharedFlow<ReviewRequestState>
+  val reviewRequestState: StateFlow<ReviewRequestState>
   val reviewers: StateFlow<List<GitLabReviewerDTO>>
-  val reviewState: SharedFlow<ReviewState>
-  val role: SharedFlow<ReviewRole>
+  val reviewState: StateFlow<ReviewState>
+  val role: StateFlow<ReviewRole>
 
   val userCanApprove: SharedFlow<Boolean>
   val userCanManage: SharedFlow<Boolean>
@@ -159,36 +159,35 @@ internal class GitLabMergeRequestReviewFlowViewModelImpl(
   }.asFlow()
   override val author: GitLabUserDTO = mergeRequest.author
 
-  override val reviewRequestState: SharedFlow<ReviewRequestState> = mergeRequest.details.map { it.reviewState }
-    .modelFlow(scope, LOG)
+  override val reviewRequestState: StateFlow<ReviewRequestState> = mergeRequest.details.mapState { it.reviewState }
   override val reviewers: StateFlow<List<GitLabReviewerDTO>> = mergeRequest.details.mapState(scope) {
     it.reviewers
   }
-  override val reviewerReviews: Flow<Map<GitLabReviewerDTO, ReviewState>> = reviewers.map { reviewers ->
+  override val reviewerReviews: StateFlow<Map<GitLabReviewerDTO, ReviewState>> = reviewers.mapState { reviewers ->
     reviewers.associateWith { it.mergeRequestInteraction.toReviewState() }
   }
 
-  private val isApproved: SharedFlow<Boolean> = combine(mergeRequest.details, reviewerReviews) { details, reviews ->
+  private val isApproved: StateFlow<Boolean> = combineStates(mergeRequest.details, reviewerReviews) { details, reviews ->
     val approvalsRequired = details.approvalsRequired
     val approvedReviews = reviews.count { it.value == ReviewState.ACCEPTED }
-    return@combine if (approvalsRequired == 0) approvedReviews > 0 else approvedReviews >= approvalsRequired
-  }.modelFlow(scope, LOG)
+    return@combineStates if (approvalsRequired == 0) approvedReviews > 0 else approvedReviews >= approvalsRequired
+  }
 
-  override val reviewState: SharedFlow<ReviewState> = combine(reviewerReviews, isApproved) { reviewerReviews, isApproved ->
+  override val reviewState: StateFlow<ReviewState> = combineStates(reviewerReviews, isApproved) { reviewerReviews, isApproved ->
     val reviewStates = reviewerReviews.values
     when {
       isApproved -> ReviewState.ACCEPTED
       reviewStates.any { it == ReviewState.WAIT_FOR_UPDATES } -> ReviewState.WAIT_FOR_UPDATES
       else -> ReviewState.NEED_REVIEW
     }
-  }.modelFlow(scope, LOG)
-  override val role: SharedFlow<ReviewRole> = reviewers.map { reviewers ->
+  }
+  override val role: StateFlow<ReviewRole> = reviewers.mapState { reviewers ->
     when {
       author.username == currentUser.username -> ReviewRole.AUTHOR
       reviewers.any { it.username == currentUser.username } -> ReviewRole.REVIEWER
       else -> ReviewRole.GUEST
     }
-  }.modelFlow(scope, LOG)
+  }
 
   override val userCanApprove: SharedFlow<Boolean> = mergeRequest.details.map { it.userPermissions.canApprove ?: true }
     .modelFlow(scope, LOG)

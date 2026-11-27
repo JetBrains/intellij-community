@@ -6,6 +6,7 @@ import com.intellij.collaboration.async.computationStateFlow
 import com.intellij.collaboration.async.launchNow
 import com.intellij.collaboration.async.mapDataToModel
 import com.intellij.collaboration.async.modelFlow
+import com.intellij.collaboration.async.modelState
 import com.intellij.collaboration.async.transformConsecutiveSuccesses
 import com.intellij.collaboration.async.withInitial
 import com.intellij.collaboration.util.ChangesSelection
@@ -47,7 +48,7 @@ interface GitLabMergeRequestTimelineViewModel : GitLabMergeRequestViewModel {
   val currentUser: GitLabUserDTO
   val showEvents: StateFlow<Boolean>
   val timelineItems: SharedFlow<Result<List<GitLabMergeRequestTimelineItemViewModel>>>
-  val isLoading: SharedFlow<Boolean>
+  val isLoading: StateFlow<Boolean>
 
   val newNoteVm: NewGitLabNoteViewModel?
 
@@ -91,12 +92,12 @@ internal class LoadAllGitLabMergeRequestTimelineViewModel(
 
   override val number: String = "!${mergeRequest.iid}"
   override val author: GitLabUserDTO = mergeRequest.author
-  override val title: SharedFlow<String> = mergeRequest.details.map { it.title }.map { title ->
+  override val title: StateFlow<String> = mergeRequest.details.map { it.title }.map { title ->
     htmlConverter.convertToHtml(title)
-  }.modelFlow(cs, LOG)
-  override val descriptionHtml: SharedFlow<String> = mergeRequest.details.map { it.description }.map { description ->
+  }.modelState(cs, LOG, "")
+  override val descriptionHtml: StateFlow<String?> = mergeRequest.details.map { it.description }.map { description ->
     htmlConverter.convertToHtml(description)
-  }.modelFlow(cs, LOG)
+  }.modelState(cs, LOG, null)
   override val url: String = mergeRequest.url
 
   private val _showEvents = MutableStateFlow(settings.showEventsInTimeline)
@@ -109,12 +110,12 @@ internal class LoadAllGitLabMergeRequestTimelineViewModel(
       }
       .modelFlow(cs, LOG)
 
-  override val isLoading: SharedFlow<Boolean> = combine(
+  override val isLoading: StateFlow<Boolean> = combine(
     mergeRequest.isLoading,
     timelineItems.withInitial(null)
   ) { mrLoading, timelineItemsResult ->
     mrLoading || timelineItemsResult == null
-  }.modelFlow(cs, LOG)
+  }.modelState(cs, LOG, true)
 
   override val newNoteVm: NewGitLabNoteViewModel? =
     if (mergeRequest.canAddNotes) {

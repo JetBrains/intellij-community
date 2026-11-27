@@ -3,6 +3,7 @@ package org.jetbrains.plugins.gitlab.mergerequest.ui.details
 
 import com.intellij.collaboration.async.awaitCancelling
 import com.intellij.collaboration.async.launchNow
+import com.intellij.collaboration.async.mapState
 import com.intellij.collaboration.ui.HorizontalListPanel
 import com.intellij.collaboration.ui.LoadingLabel
 import com.intellij.collaboration.ui.codereview.details.CodeReviewDetailsActionsComponentFactory
@@ -15,8 +16,6 @@ import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.ui.components.panels.Wrapper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.plugins.gitlab.mergerequest.action.GitLabMergeRequestCloseAction
 import org.jetbrains.plugins.gitlab.mergerequest.action.GitLabMergeRequestMergeAction
@@ -53,7 +52,7 @@ object GitLabMergeRequestDetailsActionsComponentFactory {
     )
 
     return Wrapper().apply {
-      bindChildIn(scope, reviewFlowVm.role.distinctUntilChanged(), constraints = BorderLayout.CENTER) { role ->
+      bindChildIn(scope, reviewFlowVm.role, constraints = BorderLayout.CENTER) { role ->
         val mainPanel = when (role) {
           ReviewRole.AUTHOR -> createActionsForAuthor(reviewFlowVm, reviewActions)
           ReviewRole.REVIEWER -> createActionsForReviewer(reviewFlowVm, reviewActions)
@@ -80,7 +79,7 @@ object GitLabMergeRequestDetailsActionsComponentFactory {
   ): JComponent {
     val cs = this
     val reviewState = vm.reviewState
-    val requestedReviewers = vm.reviewers.map { reviewers ->
+    val requestedReviewers = vm.reviewers.mapState { reviewers ->
       reviewers.filter { it.mergeRequestInteraction.toReviewState() == ReviewState.NEED_REVIEW }
     }
     val requestReviewButton = CodeReviewDetailsActionsComponentFactory.createRequestReviewButton(
@@ -90,7 +89,7 @@ object GitLabMergeRequestDetailsActionsComponentFactory {
       cs, reviewState, requestedReviewers, reviewActions.reRequestReviewAction
     )
     val mergeReviewButton = JButton(reviewActions.mergeReviewAction).apply {
-      bindVisibilityIn(cs, reviewState.map { it == ReviewState.ACCEPTED })
+      bindVisibilityIn(cs, reviewState.mapState { it == ReviewState.ACCEPTED })
     }
     val moreActionsGroup = createMoreActionGroup()
     val moreActionsButton = CodeReviewDetailsActionsComponentFactory.createMoreButton(moreActionsGroup)

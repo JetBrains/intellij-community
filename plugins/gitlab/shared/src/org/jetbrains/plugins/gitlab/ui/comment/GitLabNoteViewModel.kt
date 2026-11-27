@@ -1,7 +1,9 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gitlab.ui.comment
 
+import com.intellij.collaboration.async.mapState
 import com.intellij.collaboration.async.mapStateInNow
+import com.intellij.collaboration.async.stateFlowOf
 import com.intellij.collaboration.async.stateInNow
 import com.intellij.collaboration.ui.FocusableViewModel
 import com.intellij.collaboration.ui.codereview.timeline.thread.CodeReviewTrackableItemViewModel
@@ -14,7 +16,6 @@ import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import org.jetbrains.annotations.Nls
@@ -81,10 +82,10 @@ class GitLabNoteViewModelImpl(
 
   override val discussionState: StateFlow<GitLabDiscussionStateContainer> = isMainNote.map {
     if (it) {
-      val outdated = note.asSafely<GitLabMergeRequestNote>()?.positionMapping?.map { mappingResult ->
+      val outdated = note.asSafely<GitLabMergeRequestNote>()?.positionMapping?.mapState { mappingResult ->
         val mapping = mappingResult.getOrNull()
         mapping is GitLabMergeRequestNotePositionMapping.Outdated || mapping is GitLabMergeRequestNotePositionMapping.Obsolete
-      } ?: flowOf(false)
+      } ?: stateFlowOf(false)
       GitLabDiscussionStateContainer(note.resolved, outdated)
     }
     else {

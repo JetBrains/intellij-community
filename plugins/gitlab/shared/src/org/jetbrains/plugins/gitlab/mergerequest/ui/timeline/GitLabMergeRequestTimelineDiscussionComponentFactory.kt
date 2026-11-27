@@ -1,8 +1,10 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gitlab.mergerequest.ui.timeline
 
-import com.intellij.collaboration.async.inverted
-import com.intellij.collaboration.async.mapScoped
+import com.intellij.collaboration.async.combineState
+import com.intellij.collaboration.async.combineStates
+import com.intellij.collaboration.async.mapState
+import com.intellij.collaboration.async.stateFlowOf
 import com.intellij.collaboration.ui.CollaborationToolsUIUtil.wrapWithLimitedSize
 import com.intellij.collaboration.ui.ComponentListPanelFactory
 import com.intellij.collaboration.ui.HorizontalListPanel
@@ -40,12 +42,9 @@ import com.intellij.util.ui.launchOnShow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
 import org.jetbrains.plugins.gitlab.api.dto.GitLabUserDTO
 import org.jetbrains.plugins.gitlab.data.GitLabImageLoader
@@ -55,6 +54,7 @@ import org.jetbrains.plugins.gitlab.mergerequest.util.GitLabThrowableUtil
 import org.jetbrains.plugins.gitlab.ui.comment.GitLabDiscussionComponentFactory
 import org.jetbrains.plugins.gitlab.ui.comment.GitLabEditableComponentFactory
 import org.jetbrains.plugins.gitlab.ui.comment.GitLabNoteComponentFactory
+import org.jetbrains.plugins.gitlab.ui.comment.GitLabNoteViewModel
 import org.jetbrains.plugins.gitlab.util.GitLabBundle
 import org.jetbrains.plugins.gitlab.util.GitLabStatistics
 import java.awt.event.ActionEvent
@@ -113,11 +113,12 @@ internal object GitLabMergeRequestTimelineDiscussionComponentFactory {
 
       val titlePanel = Wrapper().apply {
         bindContentIn(cs, vm.mainNote) { mainNote ->
+          if (mainNote == null) return@bindContentIn null
           GitLabNoteComponentFactory.createTitle(this, mainNote, project, ACTION_PLACE)
         }
       }
 
-      val actionsPanel = GitLabNoteComponentFactory.createActions(cs, vm.mainNote, project, ACTION_PLACE)
+      val actionsPanel = GitLabNoteComponentFactory.createActions(cs, vm.mainNote.filterNotNull(), project, ACTION_PLACE)
       withHeader(titlePanel, actionsPanel)
     }
     return mainItem
@@ -128,31 +129,27 @@ internal object GitLabMergeRequestTimelineDiscussionComponentFactory {
                               vm: GitLabMergeRequestTimelineDiscussionViewModel,
                               avatarIconsProvider: IconsProvider<GitLabUserDTO>,
                               imageLoader: GitLabImageLoader,): JPanel {
-    val mainNoteVm = vm.mainNote
     val repliesActionsPanel = createRepliesActionsPanel(cs, avatarIconsProvider, vm).apply {
       border = JBUI.Borders.empty(Replies.ActionsFolded.VERTICAL_PADDING, 0)
       bindVisibilityIn(cs, vm.repliesFolded)
     }
-    val textPanel = createDiscussionTextPane(project, cs, vm, imageLoader)
 
-    val editVmFlow = mainNoteVm.flatMapLatest { it.actionsVm?.editVm ?: flowOf(null) }
-    val textContentPanel = GitLabEditableComponentFactory.wrapTextComponent(cs, textPanel, editVmFlow) {
-      GitLabStatistics.logMrActionExecuted(project, GitLabStatistics.MergeRequestAction.UPDATE_NOTE,
-                                           ACTION_PLACE)
+    val textContentPanel = Wrapper().apply {
+      bindContentIn(cs, vm.mainNote) { mainNote ->
+        if (mainNote == null) return@bindContentIn null
+        val textPanel = createDiscussionTextPane(project, this, vm, mainNote, imageLoader)
+        GitLabEditableComponentFactory.wrapTextComponent(this, textPanel, mainNote.actionsVm?.editVm ?: stateFlowOf(null)) {
+          GitLabStatistics.logMrActionExecuted(project, GitLabStatistics.MergeRequestAction.UPDATE_NOTE,
+                                               ACTION_PLACE)
+        }
+      }
     }.let {
       wrapWithLimitedSize(it, CodeReviewChatItemUIUtil.TEXT_CONTENT_WIDTH)
     }
 
-    val diffPanelFlow = vm.diffVm.mapScoped { diffVm ->
-      diffVm?.let {
-        val fileNameClickHandler = diffVm.showDiffHandler.asActionHandler()
-        TimelineDiffComponentFactory.createDiffWithHeader(this, vm, diffVm.position.filePath, fileNameClickHandler) {
-          createDiffPanel(project, diffVm)
-        }
-      }
-    }
     val reactions = HorizontalListPanel().apply {
-      bindChildIn(cs, mainNoteVm.mapNotNull { it.reactionsVm }.filterNotNull()) { reactionsVm ->
+      bindChildIn(cs, vm.mainNote.mapState { it?.reactionsVm }) { reactionsVm ->
+        if (reactionsVm == null) return@bindChildIn null
         GitLabReactionsComponentFactory.create(this, reactionsVm)
       }
     }
@@ -162,21 +159,25 @@ internal object GitLabMergeRequestTimelineDiscussionComponentFactory {
       add(repliesActionsPanel)
     }
 
-    contentPanel.bindChildIn(cs, combine(vm.collapsed, diffPanelFlow, ::Pair), index = 0) { (collapsed, diffPanel) ->
-      if (diffPanel != null) {
-        VerticalListPanel(CodeReviewTimelineUIUtil.Thread.DIFF_TEXT_GAP).apply {
-          if (collapsed) {
-            add(textContentPanel)
-            add(diffPanel)
-          }
-          else {
-            add(diffPanel)
-            add(textContentPanel)
+    contentPanel.bindChildIn(cs, vm.diffVm, index = 0) { diffVm ->
+      if (diffVm == null) return@bindChildIn textContentPanel
+      val fileNameClickHandler = diffVm.showDiffHandler.asActionHandler()
+      val diffPanel = TimelineDiffComponentFactory.createDiffWithHeader(this, vm, diffVm.position.filePath, fileNameClickHandler) {
+        createDiffPanel(project, diffVm)
+      }
+      Wrapper().apply {
+        bindContentIn(this@bindChildIn, vm.collapsed) { collapsed ->
+          VerticalListPanel(CodeReviewTimelineUIUtil.Thread.DIFF_TEXT_GAP).apply {
+            if (collapsed) {
+              add(textContentPanel)
+              add(diffPanel)
+            }
+            else {
+              add(diffPanel)
+              add(textContentPanel)
+            }
           }
         }
-      }
-      else {
-        textContentPanel
       }
     }
 
@@ -190,7 +191,7 @@ internal object GitLabMergeRequestTimelineDiscussionComponentFactory {
     val textPanel = GitLabNoteComponentFactory.createTextPanel(project, cs, vm.bodyHtml, vm.serverUrl,
                                                                imageLoader)
 
-    val textContentPanel = GitLabEditableComponentFactory.wrapTextComponent(cs, textPanel, vm.actionsVm?.editVm ?: flowOf(null)) {
+    val textContentPanel = GitLabEditableComponentFactory.wrapTextComponent(cs, textPanel, vm.actionsVm?.editVm ?: stateFlowOf(null)) {
       GitLabStatistics.logMrActionExecuted(project, GitLabStatistics.MergeRequestAction.UPDATE_NOTE,
                                            ACTION_PLACE)
     }.let {
@@ -297,15 +298,15 @@ internal object GitLabMergeRequestTimelineDiscussionComponentFactory {
 
   private fun createDiscussionTextPane(
     project: Project, cs: CoroutineScope, vm: GitLabMergeRequestTimelineDiscussionViewModel,
-    imageLoader: GitLabImageLoader,
+    mainNote: GitLabNoteViewModel, imageLoader: GitLabImageLoader,
   ): JComponent {
-    val collapsedFlow = combine(vm.collapsible, vm.collapsed) { collapsible, collapsed ->
+    val collapsedFlow = vm.collapsible.combineState(vm.collapsed) { collapsible, collapsed ->
       collapsible && collapsed
     }
 
-    val textFlow = combine(collapsedFlow, vm.mainNote) { collapsed, mainNote ->
-      if (collapsed) mainNote.body else mainNote.bodyHtml
-    }.flatMapLatest { it }
+    val textFlow = combineStates(collapsedFlow, mainNote.body, mainNote.bodyHtml) { collapsed, body, bodyHtml ->
+      if (collapsed) body else bodyHtml
+    }
 
     val textPane = GitLabNoteComponentFactory.createTextPanel(project, cs, textFlow, vm.serverUrl, imageLoader)
     val layout = SizeRestrictedSingleComponentLayout()
@@ -352,12 +353,12 @@ internal object GitLabMergeRequestTimelineDiscussionComponentFactory {
                                                             avatarIconsProvider, ACTION_PLACE)
         }
       }
-      bindVisibilityIn(cs, vm.repliesFolded.inverted())
+      bindVisibilityIn(cs, vm.repliesFolded.mapState { !it })
     }
     return repliesPanel
   }
 }
 
-private fun Flow<(() -> Unit)?>.asActionHandler() = map { handler ->
+private fun StateFlow<(() -> Unit)?>.asActionHandler() = mapState { handler ->
   handler?.let { ActionListener { _ -> it() } }
 }

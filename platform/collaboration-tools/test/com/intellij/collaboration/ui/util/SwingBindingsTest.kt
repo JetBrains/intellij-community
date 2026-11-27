@@ -14,8 +14,8 @@ import com.intellij.util.ui.EmptyIcon
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.job
 import kotlinx.coroutines.yield
@@ -339,7 +339,7 @@ class SwingBindingsTest {
    * Checks that the binding that [bind] launches applies [first] before it returns, then follows [second],
    * and stops when its scope is cancelled.
    */
-  private suspend fun <T> CoroutineScope.assertBindingFollows(first: T, second: T, current: () -> Any?, bind: (CoroutineScope, Flow<T>) -> Unit) {
+  private suspend fun <T> CoroutineScope.assertBindingFollows(first: T, second: T, current: () -> Any?, bind: (CoroutineScope, StateFlow<T>) -> Unit) {
     val values = MutableStateFlow(first)
     val bindingScope = childScope("binding")
     bind(bindingScope, values)

@@ -1,6 +1,8 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.collaboration.ui.codereview.details
 
+import com.intellij.collaboration.async.combineStates
+import com.intellij.collaboration.async.mapState
 import com.intellij.collaboration.ui.HorizontalListPanel
 import com.intellij.collaboration.ui.codereview.details.data.ReviewRequestState
 import com.intellij.collaboration.ui.codereview.details.data.ReviewState
@@ -17,9 +19,7 @@ import com.intellij.ui.scale.JBUIScale
 import com.intellij.util.ui.InlineIconButton
 import com.intellij.util.ui.JBUI
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.StateFlow
 import java.awt.event.ActionListener
 import javax.swing.Action
 import javax.swing.JButton
@@ -30,13 +30,13 @@ object CodeReviewDetailsActionsComponentFactory {
 
   fun <Reviewer> createRequestReviewButton(
     scope: CoroutineScope,
-    reviewState: Flow<ReviewState>,
-    requestedReviewers: Flow<List<Reviewer>>,
+    reviewState: StateFlow<ReviewState>,
+    requestedReviewers: StateFlow<List<Reviewer>>,
     requestReviewAction: Action
   ): JComponent {
     return JButton(requestReviewAction).apply {
       isOpaque = false
-      bindVisibilityIn(scope, combine(reviewState, requestedReviewers) { reviewState, requestedReviewers ->
+      bindVisibilityIn(scope, combineStates(reviewState, requestedReviewers) { reviewState, requestedReviewers ->
         reviewState == ReviewState.NEED_REVIEW || (reviewState == ReviewState.WAIT_FOR_UPDATES && requestedReviewers.isNotEmpty())
       })
     }
@@ -44,13 +44,13 @@ object CodeReviewDetailsActionsComponentFactory {
 
   fun <Reviewer> createReRequestReviewButton(
     scope: CoroutineScope,
-    reviewState: Flow<ReviewState>,
-    requestedReviewers: Flow<List<Reviewer>>,
+    reviewState: StateFlow<ReviewState>,
+    requestedReviewers: StateFlow<List<Reviewer>>,
     reRequestReviewAction: Action
   ): JComponent {
     return JButton(reRequestReviewAction).apply {
       isOpaque = false
-      bindVisibilityIn(scope, combine(reviewState, requestedReviewers) { reviewState, requestedReviewers ->
+      bindVisibilityIn(scope, combineStates(reviewState, requestedReviewers) { reviewState, requestedReviewers ->
         reviewState == ReviewState.WAIT_FOR_UPDATES && requestedReviewers.isEmpty()
       })
     }
@@ -81,14 +81,14 @@ object CodeReviewDetailsActionsComponentFactory {
 
   fun createActionsComponent(
     scope: CoroutineScope,
-    reviewRequestState: Flow<ReviewRequestState>,
+    reviewRequestState: StateFlow<ReviewRequestState>,
     openedStatePanel: JComponent,
     mergedStatePanel: JComponent,
     closedStatePanel: JComponent,
     draftedStatePanel: JComponent
   ): JComponent {
     return Wrapper().apply {
-      bindContentIn(scope, reviewRequestState.map { requestState ->
+      bindContentIn(scope, reviewRequestState.mapState { requestState ->
         when (requestState) {
           ReviewRequestState.OPENED -> openedStatePanel
           ReviewRequestState.MERGED -> mergedStatePanel

@@ -7,6 +7,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -17,7 +18,7 @@ import org.jetbrains.plugins.gitlab.mergerequest.ui.details.model.GitLabMergeReq
 @ApiStatus.Internal
 interface GitLabMergeRequestDetailsLoadingViewModel {
   val mergeRequestId: String
-  val mergeRequestLoadingFlow: Flow<LoadingState>
+  val mergeRequestLoadingFlow: StateFlow<LoadingState>
 
   fun reloadData()
   fun refreshData()
@@ -37,7 +38,7 @@ class GitLabMergeRequestDetailsLoadingViewModelImpl(
 ) : GitLabMergeRequestDetailsLoadingViewModel {
   private val scope = parentScope.childScope(this::class, Dispatchers.Default)
 
-  override val mergeRequestLoadingFlow: Flow<LoadingState> = detailsVm.map { vmResult ->
+  override val mergeRequestLoadingFlow: StateFlow<LoadingState> = detailsVm.map { vmResult ->
     vmResult.map { LoadingState.Result(it) }.getOrElse { LoadingState.Error(it) }
   }.stateIn(scope, SharingStarted.Lazily, LoadingState.Loading)
 

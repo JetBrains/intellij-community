@@ -50,7 +50,7 @@ class GHPRNewCommentEditorInlayRenderer internal constructor(
 internal class GHPRAICommentEditorInlayRenderer internal constructor(userIcon: Icon, vm: GHPRAICommentViewModel)
   : CodeReviewComponentInlayRenderer(Wrapper().apply {
   launchOnShow("${javaClass.name}.bindContent") {
-    bindContentIn(this, GHPRAIReviewExtension.singleFlow) { extension ->
+    bindContentIn(this, GHPRAIReviewExtension.singleIn(this)) { extension ->
       if (extension == null) return@bindContentIn null
       extension.createAIThread(userIcon, vm)
     }

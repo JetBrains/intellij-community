@@ -2,6 +2,7 @@
 package com.intellij.collaboration.ui.codereview.details
 
 import com.intellij.collaboration.async.launchNow
+import com.intellij.collaboration.async.mapState
 import com.intellij.collaboration.ui.CollaborationToolsUIUtil
 import com.intellij.collaboration.ui.SingleValueModel
 import com.intellij.collaboration.ui.codereview.CodeReviewTitleUIUtil
@@ -14,7 +15,6 @@ import com.intellij.openapi.actionSystem.ActionGroup
 import com.intellij.ui.PopupHandler
 import com.intellij.util.ui.JBFont
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.map
 import net.miginfocom.layout.AC
 import net.miginfocom.layout.CC
 import net.miginfocom.layout.LC
@@ -35,7 +35,7 @@ object CodeReviewDetailsTitleComponentFactory {
     val titleLabel = htmlPaneFactory().apply {
       name = "Review details title panel"
       font = JBFont.h3().asBold()
-      bindTextHtmlIn(scope, detailsVm.title.map { title ->
+      bindTextHtmlIn(scope, detailsVm.title.mapState { title ->
         CodeReviewTitleUIUtil.createTitleText(
           title = title,
           reviewNumber = detailsVm.number,
@@ -53,7 +53,7 @@ object CodeReviewDetailsTitleComponentFactory {
     }
 
     val stateLabel = CollaborationToolsUIUtil.createTagLabel(stateTextModel).apply {
-      bindVisibilityIn(scope, detailsVm.reviewRequestState.map { it != ReviewRequestState.OPENED })
+      bindVisibilityIn(scope, detailsVm.reviewRequestState.mapState { it != ReviewRequestState.OPENED })
     }
 
     return JPanel(MigLayout(

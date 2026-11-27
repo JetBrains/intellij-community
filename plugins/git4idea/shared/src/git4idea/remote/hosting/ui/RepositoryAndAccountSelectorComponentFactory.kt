@@ -31,7 +31,6 @@ import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.UIUtil
 import git4idea.remote.hosting.HostedGitRemoteMapping
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.map
 import net.miginfocom.layout.CC
 import net.miginfocom.layout.LC
 import net.miginfocom.layout.PlatformDefaults
@@ -114,8 +113,8 @@ class RepositoryAndAccountSelectorComponentFactory<M : HostedGitRemoteMapping, A
         val actionLinkListener = ActionLinkListener(this@htmlPane)
         addHyperlinkListener(actionLinkListener)
 
-        bindTextHtmlIn(scope, vm.errorState.map { error: RepositoryAndAccountSelectorViewModel.Error? ->
-          if (error == null) return@map ""
+        bindTextHtmlIn(scope, vm.errorState.mapState { error: RepositoryAndAccountSelectorViewModel.Error? ->
+          if (error == null) return@mapState ""
           val errorAction = errorPresenter.getErrorAction(error)
           actionLinkListener.action = errorAction
           when (errorPresenter) {
@@ -142,7 +141,7 @@ class RepositoryAndAccountSelectorComponentFactory<M : HostedGitRemoteMapping, A
       add(iconPanel, BorderLayout.WEST)
       add(errorTextPane, BorderLayout.CENTER)
 
-      bindVisibilityIn(scope, vm.errorState.map { it != null })
+      bindVisibilityIn(scope, vm.errorState.mapState { it != null })
     }
     val busyLabel = JLabel(AnimatedIcon.Default()).apply {
       bindVisibilityIn(scope, vm.busyState)

@@ -30,14 +30,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
-import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.withContext
@@ -127,16 +125,16 @@ class GHPRReviewFlowViewModelImpl internal constructor(
     }
   }
 
-  override val role: SharedFlow<ReviewRole> = detailsState.map { details ->
+  override val role: StateFlow<ReviewRole> = detailsState.mapState { details ->
     when {
       details.isAuthor(currentUser) -> ReviewRole.AUTHOR
       details.isReviewer(currentUser) -> ReviewRole.REVIEWER
       else -> ReviewRole.GUEST
     }
-  }.shareIn(cs, SharingStarted.Lazily, 1)
+  }
 
   override val pendingReview: StateFlow<ComputedResult<GHPullRequestPendingReview?>> = reviewVmHelper.pendingReviewState
-  override val pendingComments: Flow<Int> = pendingReview.map { it.result?.getOrNull()?.commentsCount ?: 0 }
+  override val pendingComments: StateFlow<Int> = pendingReview.mapState { it.result?.getOrNull()?.commentsCount ?: 0 }
 
   override val repositoryRestrictions = RepositoryRestrictions(securityService)
 

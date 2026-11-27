@@ -7,11 +7,11 @@ import com.intellij.collaboration.ui.codereview.comment.createEditActionsConfig
 import com.intellij.collaboration.ui.util.bindContentIn
 import com.intellij.ui.components.panels.Wrapper
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
 import javax.swing.JComponent
 
 object EditableComponentFactory {
-  fun <VM : Any> create(cs: CoroutineScope, component: JComponent, editingVm: Flow<VM?>,
+  fun <VM : Any> create(cs: CoroutineScope, component: JComponent, editingVm: StateFlow<VM?>,
                         editorComponentSupplier: CoroutineScope.(VM) -> JComponent): JComponent {
     return Wrapper().apply {
       bindContentIn(cs, editingVm) { vm ->
@@ -20,7 +20,7 @@ object EditableComponentFactory {
     }
   }
 
-  fun wrapTextComponent(cs: CoroutineScope, component: JComponent, editVmFlow: Flow<CodeReviewTextEditingViewModel?>,
+  fun wrapTextComponent(cs: CoroutineScope, component: JComponent, editVmFlow: StateFlow<CodeReviewTextEditingViewModel?>,
                         afterSave: () -> Unit = {}) =
     create(cs, component, editVmFlow) { editVm ->
       val actions = createEditActionsConfig(editVm, afterSave)

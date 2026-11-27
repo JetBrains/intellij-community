@@ -4,6 +4,7 @@ package com.intellij.collaboration.ui.codereview.details.model
 import com.intellij.collaboration.ui.codereview.details.data.CodeReviewCIJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
 
 interface CodeReviewStatusViewModel {
   /**
@@ -12,7 +13,7 @@ interface CodeReviewStatusViewModel {
    * If the value is `null`, there is a check currently in progress or there is something
    * else preventing us from knowing whether there are conflicts.
    */
-  val hasConflicts: SharedFlow<Boolean?>
+  val hasConflicts: StateFlow<Boolean?>
 
   /**
    * A flow or conversation resolution check
@@ -24,7 +25,7 @@ interface CodeReviewStatusViewModel {
   val requiredConversationsResolved: SharedFlow<Boolean>
     get() = MutableStateFlow(false)
 
-  val ciJobs: SharedFlow<List<CodeReviewCIJob>>
+  val ciJobs: StateFlow<List<CodeReviewCIJob>>
 
   val showJobsDetailsRequests: SharedFlow<List<CodeReviewCIJob>>
 
