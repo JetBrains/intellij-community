@@ -1,5 +1,6 @@
 <list>
   <entry value="xray/defaults/codeVision/defaults.xml"/>
+  <entry value="xray/defaults/declarative/defaults_DevKit.xml"/>
   <entry value="xray/defaults/declarative/defaults_Gradle.xml"/>
   <entry value="xray/defaults/declarative/defaults_Java.xml"/>
   <entry value="xray/defaults/declarative/defaults_JS.xml"/>

@@ -55,6 +55,7 @@ jps_module(
     target = "frontend",
     exports = [
         "resources/xray/defaults/codeVision/defaults.xml",
+        "resources/xray/defaults/declarative/defaults_DevKit.xml",
         "resources/xray/defaults/declarative/defaults_Gradle.xml",
         "resources/xray/defaults/declarative/defaults_JS.xml",
         "resources/xray/defaults/declarative/defaults_Java.xml",
