@@ -5,10 +5,7 @@ load("@rules_jvm//:jvm.bzl", "jvm_library")
 jps_test(
     name = "tests_test",
     timeout = "moderate",
-    tags = [
-        "community-aggregator",
-        "gradle-tests",
-    ],
+    tags = ["gradle-tests"],
     runtime_deps = [":tests_test_lib"],
 )
 ### skip generation section `test intellij.gradle.java.toml.tests`

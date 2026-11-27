@@ -7,10 +7,7 @@ load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_mod
 jps_test(
     name = "toolingExtension-tests_test",
     timeout = "long",
-    tags = [
-        "community-aggregator",
-        "gradle-tests",
-    ],
+    tags = ["gradle-tests"],
     runtime_deps = [":toolingExtension-tests_test_lib"],
 )
 ### skip generation section `test intellij.gradle.toolingExtension.tests`
