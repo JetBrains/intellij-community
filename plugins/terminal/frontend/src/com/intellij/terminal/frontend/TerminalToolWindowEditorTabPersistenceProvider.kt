@@ -4,6 +4,7 @@ package com.intellij.terminal.frontend
 import com.intellij.ide.trustedProjects.TrustedProjects
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.wm.impl.tabInEditor.ToolWindowEditorTabPersistenceProvider
+import com.intellij.terminal.frontend.session.terminatePersistentSessionOfClosedTab
 import com.intellij.terminal.frontend.toolwindow.TerminalToolWindowTabsManager
 import com.intellij.terminal.frontend.toolwindow.getTerminalTab
 import com.intellij.terminal.frontend.toolwindow.impl.TerminalToolWindowTabsManagerImpl
@@ -14,6 +15,7 @@ import com.intellij.util.concurrency.annotations.RequiresEdt
 import com.intellij.util.xmlb.XmlSerializer
 import org.jdom.Element
 import org.jetbrains.annotations.ApiStatus
+import org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentSessionId
 import org.jetbrains.plugins.terminal.settings.impl.TerminalSessionPersistedTab
 
 /**
@@ -46,6 +48,14 @@ class TerminalToolWindowEditorTabPersistenceProvider : ToolWindowEditorTabPersis
     val persistedTab = XmlSerializer.deserialize(element, TerminalSessionPersistedTab::class.java)
 
     return terminalTabsManager(project).createDetachedTab(persistedTab).content
+  }
+
+  // The tab has no content, so no terminal session of the tab ends its persistent session.
+  @RequiresEdt
+  override fun releasePendingState(project: Project, element: Element) {
+    val persistedTab = XmlSerializer.deserialize(element, TerminalSessionPersistedTab::class.java)
+    val id = persistedTab.persistentSessionId ?: return
+    terminatePersistentSessionOfClosedTab(project, TerminalPersistentSessionId(id))
   }
 
   private fun terminalTabsManager(project: Project): TerminalToolWindowTabsManagerImpl =
