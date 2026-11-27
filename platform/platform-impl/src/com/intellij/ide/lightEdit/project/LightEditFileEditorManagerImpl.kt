@@ -26,18 +26,11 @@ import com.intellij.platform.util.coroutines.childScope
 import com.intellij.util.containers.toArray
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.flowOf
-import org.jdom.Element
 
 internal class LightEditFileEditorManagerImpl(
   project: Project,
   coroutineScope: CoroutineScope,
 ) : LightEditFileEditorManagerBase(project = project, coroutineScope = coroutineScope) {
-  override fun loadState(state: Element) {
-    // do not open previously opened files
-  }
-
-  override fun getState(): Element? = null
-
   override fun openBlocking(request: EditorOpenRequest): FileEditorComposite {
     val file = request.file
     LightEditService.getInstance().openFile(file)

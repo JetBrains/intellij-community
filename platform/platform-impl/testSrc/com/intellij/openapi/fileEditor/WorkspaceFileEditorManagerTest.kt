@@ -2,11 +2,9 @@
 package com.intellij.openapi.fileEditor
 
 import com.intellij.ide.impl.OpenProjectTask
-import com.intellij.ide.startup.impl.StartupManagerImpl
 import com.intellij.mock.MockProject
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.UiWithModelAccess
-import com.intellij.openapi.components.ComponentManagerEx
 import com.intellij.openapi.fileEditor.impl.EditorComposite
 import com.intellij.openapi.fileEditor.impl.EditorWindow
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
@@ -15,34 +13,24 @@ import com.intellij.openapi.fileEditor.workspace.EditorClosePurpose
 import com.intellij.openapi.fileEditor.workspace.EditorCloseRequest
 import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
 import com.intellij.openapi.fileEditor.workspace.impl.WorkspaceFileEditorManagerImpl
-import com.intellij.openapi.fileEditor.workspace.impl.projectEditorSplitters
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.project.ex.ProjectManagerEx
-import com.intellij.openapi.startup.StartupManager
-import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFilePreCloseCheck
 import com.intellij.openapi.workspace.impl.memberKey
 import com.intellij.openapi.workspace.workspace
 import com.intellij.openapi.wm.ex.WindowManagerEx
-import com.intellij.platform.util.coroutines.childScope
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.fileEditorManagerFixture
 import com.intellij.testFramework.junit5.fixture.projectFixture
-import com.intellij.testFramework.junit5.fixture.tempPathFixture
-import com.intellij.testFramework.replaceService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.isActive
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import java.awt.Color
-import javax.swing.JPanel
 import javax.swing.SwingConstants
-import kotlinx.coroutines.withContext
 
 @TestApplication
 internal class WorkspaceFileEditorManagerTest {
@@ -56,7 +44,6 @@ internal class WorkspaceFileEditorManagerTest {
     openAfterCreation = true,
   )
   private val managerFixture = projectFixture.fileEditorManagerFixture()
-  private val closedProjectPathFixture = tempPathFixture()
 
   private val project: Project
     get() = projectFixture.get()
@@ -75,13 +62,6 @@ internal class WorkspaceFileEditorManagerTest {
   @Test
   fun `the splitters give the workspace of the project`(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
     assertThat(manager.mainSplitters.workspace).isSameAs(project.workspace)
-  }
-
-  @Test
-  fun `the service gives the manager and the tree of the project`(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
-    val implementation = workspaceManager as WorkspaceFileEditorManagerImpl
-    assertThat(implementation.managerOf(project)).isSameAs(manager)
-    assertThat(implementation.treeOf(project)).isSameAs(manager.editorTree)
   }
 
   @Test
@@ -187,19 +167,6 @@ internal class WorkspaceFileEditorManagerTest {
   }
 
   @Test
-  fun `the dispose of the manager ends the tree`(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
-    val splitters = manager.mainSplitters
-    val other = FileEditorManagerImpl(project, (project as ComponentManagerEx).getCoroutineScope().childScope("other manager"))
-    val otherSplitters = other.mainSplitters
-    assertThat(otherSplitters).isNotSameAs(splitters)
-
-    Disposer.dispose(other)
-    assertThat(otherSplitters.coroutineScope.isActive).isFalse()
-
-    assertThat(projectEditorSplitters(project)).isSameAs(manager.mainSplitters).isSameAs(splitters)
-  }
-
-  @Test
   fun `a member with a window uses the tree of the window`(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
     val file = LightVirtualFile("split.txt")
     val (first, second) = openInTwoWindows(file).map { it.second }
@@ -210,63 +177,13 @@ internal class WorkspaceFileEditorManagerTest {
       windowManager.setActiveProject(guest)
       assertThat(windowManager.getActiveProject(project)).isSameAs(guest)
 
-      assertThat(workspaceManager.windows).isEmpty()
+      // the tree of the workspace holds the windows of each project
+      assertThat(workspaceManager.windows).containsExactlyInAnyOrder(first, second)
       assertThat(first.owner.getNextWindow(first)).isSameAs(manager.getNextWindow(first)).isSameAs(second)
       assertThat(second.owner.getPrevWindow(second)).isSameAs(manager.getPrevWindow(second)).isSameAs(first)
     }
     finally {
       windowManager.removeFrameGuest(guest)
-    }
-  }
-
-  @Test
-  fun `the splitters are null when the active project has no tree`(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
-    manager.openFile(LightVirtualFile("live.txt"), true)
-    val component = requireNotNull(manager.currentWindow).component
-    assertThat(workspaceManager.mainSplitters).isSameAs(manager.mainSplitters)
-    assertThat(workspaceManager.getSplittersFor(component)).isSameAs(manager.mainSplitters)
-
-    val windowManager = WindowManagerEx.getInstanceEx()
-    val guest = MockProject(null, disposable)
-    windowManager.addFrameGuest(project, guest)
-    try {
-      windowManager.setActiveProject(guest)
-
-      // the guest has no file editor manager, so there is no tree to answer from
-      assertThat(workspaceManager.mainSplitters).isNull()
-      assertThat(workspaceManager.getSplittersFor(component)).isNull()
-    }
-    finally {
-      windowManager.removeFrameGuest(guest)
-    }
-  }
-
-  @Test
-  fun `the splitters are null after the close of the project`(): Unit = timeoutRunBlocking {
-    val path = closedProjectPathFixture.get()
-    val task = OpenProjectTask {}.prepareForTests(asNewProject = true)
-    val projectManager = ProjectManagerEx.getInstanceEx()
-    val closedProject = projectManager.newProjectAsync(path, task)
-    projectManager.openProjectAsync(path, task.withProject(closedProject))
-    val closedWorkspaceManager = try {
-      closedProject.putUserData(FileEditorManagerKeys.ALLOW_IN_LIGHT_PROJECT, true)
-      val scope = (closedProject as ComponentManagerEx).getCoroutineScope().childScope("the manager of the closed project")
-      val closedManager = FileEditorManagerImpl(closedProject, scope)
-      closedProject.replaceService(FileEditorManager::class.java, closedManager, closedProject)
-      val result = WorkspaceFileEditorManager.getInstance(closedProject)
-      withContext(Dispatchers.UiWithModelAccess) {
-        assertThat(result.mainSplitters).isSameAs(closedManager.mainSplitters)
-      }
-      (StartupManager.getInstance(closedProject) as StartupManagerImpl).allActivitiesPassedFuture.join()
-      result
-    }
-    finally {
-      projectManager.forceCloseProjectAsync(closedProject, save = false)
-    }
-
-    withContext(Dispatchers.UiWithModelAccess) {
-      assertThat(closedWorkspaceManager.mainSplitters).isNull()
-      assertThat(closedWorkspaceManager.getSplittersFor(JPanel())).isNull()
     }
   }
 

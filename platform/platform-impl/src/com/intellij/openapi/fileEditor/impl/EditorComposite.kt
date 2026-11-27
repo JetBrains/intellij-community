@@ -183,7 +183,7 @@ private val INITIAL_EMPTY = object : ArrayList<FileEditorWithProvider>() {
 open class EditorComposite internal constructor(
   val file: VirtualFile,
   model: Flow<EditorCompositeModel>,
-  @JvmField internal val project: Project,
+  @JvmField @Internal val project: Project,
   @JvmField @Internal val coroutineScope: CoroutineScope,
 ) : FileEditorComposite, Disposable {
   internal val clientId: ClientId = ClientId.current

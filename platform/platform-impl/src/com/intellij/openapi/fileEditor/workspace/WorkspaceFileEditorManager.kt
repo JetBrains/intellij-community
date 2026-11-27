@@ -17,8 +17,7 @@ import org.jetbrains.annotations.ApiStatus
 import java.awt.Component
 
 /**
- * The editor tabs of all projects of a workspace. Until the trees join, a member with no window parameter answers for
- * the active project of the frame.
+ * The editor tabs of all projects of a workspace, in one tree. A window can hold tabs of several projects.
  *
  * The [ProjectFileEditorManager] of each project owns its composites and the lookup by file.
  *

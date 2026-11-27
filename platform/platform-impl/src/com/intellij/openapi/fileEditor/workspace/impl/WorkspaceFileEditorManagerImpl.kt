@@ -12,7 +12,6 @@ import com.intellij.openapi.fileEditor.impl.EditorComposite
 import com.intellij.openapi.fileEditor.impl.EditorSplitterState
 import com.intellij.openapi.fileEditor.impl.EditorWindow
 import com.intellij.openapi.fileEditor.impl.EditorsSplitters
-import com.intellij.openapi.fileEditor.impl.EditorsSplittersStartupSkeleton
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
 import com.intellij.openapi.fileEditor.workspace.EditorCloseRequest
 import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
@@ -27,12 +26,17 @@ import com.intellij.platform.fileEditor.FileEntry
 import com.intellij.ui.docking.DockContainer
 import com.intellij.util.concurrency.annotations.RequiresEdt
 import com.intellij.util.messages.MessageBus
+import com.intellij.util.ui.EDT
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jdom.Element
 import java.awt.Component
 
 // FIXME[khb]: per-project workaround, will be removed
@@ -67,28 +71,20 @@ internal class WorkspaceFileEditorManagerImpl(
   internal val tabUiPublisher: EditorTabUiListener?
     get() = if (workspace.isDisposed) null else messageBus.syncPublisher(EditorTabUiListener.TOPIC)
 
-  // FIXME[khb]: per-project workaround, will be removed
-  //  The future form: `tree`, the one tree of the workspace. It needs no project and is never `null`.
-  /** The tree of the manager of [project]. `null`: [project] has no file editor manager. */
-  internal fun treeOf(project: Project): ProjectEditorTree? = managerOf(project)?.editorTree
+  /** The saved layout that [loadState] gave before the tree exists. The tree takes it at its creation. */
+  @Volatile
+  private var loadedState: EditorSplitterState? = null
 
-  private val compositeSelection = WorkspaceTreeSelection<EditorComposite> { it.project }
+  /** `true` when [project] is the host project of the workspace. Only the host restores the saved layout. */
+  @OptIn(LegacyWorkspaceHostApi::class)
+  internal fun isHost(project: Project): Boolean = workspace.hostProject === project
 
-  private val editorSelection = WorkspaceTreeSelection<SelectionState> { it.composite.project }
+  private val compositeSelection = MutableStateFlow<EditorComposite?>(null)
 
-  /** The selected editor of the main splitters that reported last. `null` with no selection. */
-  internal val editorSelectionFlow: StateFlow<SelectionState?>
-    get() = editorSelection.flow
+  private val editorSelection = MutableStateFlow<SelectionState?>(null)
 
-  /** Takes the selected composite of the main splitters of [project]. A `null` clears only a composite of [project]. */
-  internal fun reportComposite(project: Project, composite: EditorComposite?) {
-    compositeSelection.report(project, composite)
-  }
-
-  /** Takes the selected editor of the main splitters of [project]. A `null` clears only a state of [project]. */
-  internal fun reportSelection(project: Project, state: SelectionState?) {
-    editorSelection.report(project, state)
-  }
+  /** The selected editor of the main splitters of the tree. `null` with no selection. */
+  internal val editorSelectionFlow: StateFlow<SelectionState?> = editorSelection.asStateFlow()
 
   /**
    * Takes the selection of the tree that the frame shows now: [composite] and [state]. A `null` [composite] clears the
@@ -104,7 +100,7 @@ internal class WorkspaceFileEditorManagerImpl(
 
   init {
     coroutineScope.launch {
-      collectEditorSelectionChanges(editorSelection.flow, ::publishSelection)
+      collectEditorSelectionChanges(editorSelection, ::publishSelection)
     }
     // the tab selection of a tree does not change when the frame shows another tree, so the selection follows the frame
     ApplicationManager.getApplication().messageBus.connect(coroutineScope).subscribe(WindowManagerListener.TOPIC, object : WindowManagerListener {
@@ -186,38 +182,38 @@ internal class WorkspaceFileEditorManagerImpl(
   private fun treeOf(window: EditorWindow): ProjectEditorTree? = managerOf(window).editorTree
 
   override val mainSplitters: EditorsSplitters?
-    get() = activeTree()?.takeIf { it.initJob.isCompleted }?.mainSplitters
+    get() = tree?.takeIf { it.initJob.isCompleted }?.mainSplitters
 
   /** Waits until the tree has its main splitters. With no tree, it returns at once. */
   internal suspend fun waitInitialization() {
-    activeTree()?.waitInitialization()
+    tree?.waitInitialization()
   }
 
   override val dockContainer: DockContainer?
-    get() = activeTree()?.dockContainer
+    get() = tree?.dockContainer
 
-  override fun getAllSplitters(): Set<EditorsSplitters> = activeTree()?.getAllSplitters() ?: emptySet()
+  override fun getAllSplitters(): Set<EditorsSplitters> = tree?.getAllSplitters() ?: emptySet()
 
   /** The splitters that got the focus last. `null`: no tree, or a call off the EDT. */
-  internal fun getLastFocusedSplitters(): EditorsSplitters? = activeTree()?.getLastFocusedSplitters()
+  internal fun getLastFocusedSplitters(): EditorsSplitters? = tree?.getLastFocusedSplitters()
 
   /**
    * In the EDT, the splitters of the dock container that has the focus. On each other thread, the main splitters.
    * `null`: no tree, or the tree has no main splitters yet.
    */
   internal val activeSplitters: EditorsSplitters?
-    get() = activeTree()?.takeIf { it.initJob.isCompleted }?.splitters
+    get() = tree?.takeIf { it.initJob.isCompleted }?.splitters
 
-  override fun hasSplitOrUndockedWindows(): Boolean = activeTree()?.hasSplitOrUndockedWindows() == true
+  override fun hasSplitOrUndockedWindows(): Boolean = tree?.hasSplitOrUndockedWindows() == true
 
   override val windows: Array<EditorWindow>
-    get() = activeTree()?.windows ?: emptyArray()
+    get() = tree?.windows ?: emptyArray()
 
   override val currentWindow: EditorWindow?
-    get() = activeTree()?.currentWindow
+    get() = tree?.currentWindow
 
   override fun getSplittersFor(component: Component): EditorsSplitters? {
-    return activeTree()?.takeIf { it.initJob.isCompleted }?.getSplittersFor(component)
+    return tree?.takeIf { it.initJob.isCompleted }?.getSplittersFor(component)
   }
 
   /**
@@ -231,13 +227,13 @@ internal class WorkspaceFileEditorManagerImpl(
     request: EditorOpenRequest,
     createComposite: (tree: CoroutineScope, fileEntry: FileEntry?) -> EditorComposite?,
   ): EditorComposite? {
-    return treeOf(project)?.showTab(project, request, createComposite)
+    return tree.showTab(project, request, createComposite)
   }
 
   /**
    * Restores [state] of [project] into [splitters]: the splits, the windows, and one `setTabs` for each window. The manager
-   * of [project] prepares each saved tab with [prepareTab], and the workspace never calls it for a composite.
-   * [skeleton] is the root of the startup skeleton of [splitters], or `null`.
+   * of [project] prepares each saved tab of [project] with [prepareTab], and the workspace never calls it for a composite.
+   * Each saved tab of another member becomes a pending tab of its window.
    */
   internal suspend fun restoreTabs(
     project: Project,
@@ -246,9 +242,8 @@ internal class WorkspaceFileEditorManagerImpl(
     requestFocus: Boolean,
     isLazyComposite: Boolean,
     prepareTab: suspend (FileEntry, windowAdded: Deferred<Unit>) -> RestoredTab?,
-    skeleton: EditorsSplittersStartupSkeleton.Node? = null,
   ) {
-    treeOf(project)?.restoreTabs(splitters, state, requestFocus, isLazyComposite, prepareTab, skeleton)
+    treeOf(project)?.restoreTabs(project, splitters, state, requestFocus, isLazyComposite, prepareTab)
   }
 
   /** The EDT step of the close of a project. It finds the windows of the composites of [project], and holds no rule. */
@@ -287,20 +282,15 @@ internal class WorkspaceFileEditorManagerImpl(
   }
 
   override val selectedComposite: EditorComposite?
-    // FIXME[khb]: per-project workaround, will be removed
-    //  The future form: `tree.currentWindow?.selectedComposite`.
-    get() = activeManager()?.currentWindow?.selectedComposite
+    get() = tree.currentWindow?.selectedComposite
 
-  override val selectedCompositeFlow: StateFlow<EditorComposite?>
-    get() = compositeSelection.flow
+  override val selectedCompositeFlow: StateFlow<EditorComposite?> = compositeSelection.asStateFlow()
 
   override val selectedComposites: List<EditorComposite>
     get() {
-      // FIXME[khb]: per-project workaround, will be removed
-      //  The future form: the same walk over the splitters of `tree`.
-      val manager = activeManager()?.takeIf { it.initJob.isCompleted } ?: return emptyList()
-      val activeSplitters = manager.splitters
-      val allSplitters = listOf(activeSplitters) + manager.getAllSplitters().filter { it !== activeSplitters }
+      val tree = tree.takeIf { it.initJob.isCompleted } ?: return emptyList()
+      val activeSplitters = tree.splitters
+      val allSplitters = listOf(activeSplitters) + tree.getAllSplitters().filter { it !== activeSplitters }
       return allSplitters.flatMap { splitters ->
         val currentWindow = splitters.currentWindow
         listOfNotNull(currentWindow) + splitters.windows().filter { it !== currentWindow }
@@ -308,13 +298,13 @@ internal class WorkspaceFileEditorManagerImpl(
     }
 
   override fun getTabSelectionHistory(): List<kotlin.Pair<EditorWindow, EditorComposite>> {
-    // FIXME[khb]: per-project workaround, will be removed
-    //  It gives the history of the active project only.
-    //  The future form: `tree.getSelectionHistoryList()`, one history of the workspace.
-    val history = activeManager()?.getSelectionHistoryList() ?: return emptyList()
+    val history = tree.getSelectionHistoryList()
     return history.mapNotNull { (file, window) -> window.getComposite(file)?.let { window to it } }
   }
 }
+
+/** The file editor manager of [project]. `null`: the manager of a light test, which has no tabs in the tree. */
+internal fun fileEditorManagerOf(project: Project): FileEditorManagerImpl? = FileEditorManager.getInstance(project) as? FileEditorManagerImpl
 
 /**
  * Publishes a change of the selection on the bus of [workspace]. The manager of the event is the manager of the new side.

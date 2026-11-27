@@ -19,13 +19,13 @@ import org.jetbrains.annotations.ApiStatus
  */
 internal fun projectEditorTree(project: Project): ProjectEditorTree? {
   FileEditorManager.getInstance(project) as? FileEditorManagerImpl ?: return null
-  return (project.workspace.service<WorkspaceFileEditorManager>() as WorkspaceFileEditorManagerImpl).treeOf(project)
+  return (project.workspace.service<WorkspaceFileEditorManager>() as WorkspaceFileEditorManagerImpl).tree
 }
 
 /** The tree of [project] in its workspace manager, when the project has a file editor manager. */
 internal suspend fun projectEditorTreeAsync(project: Project): ProjectEditorTree? {
   FileEditorManager.getInstanceAsync(project) as? FileEditorManagerImpl ?: return null
-  return (project.workspace.serviceAsync<WorkspaceFileEditorManager>() as WorkspaceFileEditorManagerImpl).treeOf(project)
+  return (project.workspace.serviceAsync<WorkspaceFileEditorManager>() as WorkspaceFileEditorManagerImpl).tree
 }
 
 /**

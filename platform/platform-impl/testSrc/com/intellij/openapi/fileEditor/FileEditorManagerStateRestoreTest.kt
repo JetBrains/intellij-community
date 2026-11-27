@@ -23,6 +23,7 @@ import com.intellij.openapi.fileEditor.workspace.EditorClosePurpose
 import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
 import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
 import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
+import com.intellij.openapi.fileEditor.workspace.impl.WorkspaceFileEditorManagerImpl
 import com.intellij.openapi.fileEditor.workspace.impl.projectEditorSplitters
 import com.intellij.openapi.fileTypes.PlainTextFileType
 import com.intellij.openapi.fileTypes.UserBinaryFileType
@@ -75,12 +76,17 @@ import kotlin.time.Duration.Companion.seconds
 @TestApplication
 @Suppress("DEPRECATION")
 class FileEditorManagerStateRestoreTest : FileEditorManagerTestBase() {
+  /** The workspace manager holds the saved layout. */
+  private fun workspaceManagerImpl(): WorkspaceFileEditorManagerImpl {
+    return WorkspaceFileEditorManager.getInstance(project) as WorkspaceFileEditorManagerImpl
+  }
+
   @Test
   @Timeout(30)
   fun testInitFromBackgroundThread(): Unit = timeoutRunBlocking(context = Dispatchers.Default) {
     assertThat(EventQueue.isDispatchThread()).isFalse()
     val fileEditorManager = manager
-    fileEditorManager.loadState(JDOMUtil.load(getXMLText()))
+    workspaceManagerImpl().loadState(JDOMUtil.load(getXMLText()))
 
     val (editorComponent, editorState) = fileEditorManager.init()
     assertThat(editorComponent).isSameAs(fileEditorManager.mainSplitters)
@@ -95,7 +101,7 @@ class FileEditorManagerStateRestoreTest : FileEditorManagerTestBase() {
   fun `getState writes the tree of the workspace manager`(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
     val file = openSourceFile("1.txt")
 
-    val state = assertThatNotNull(manager.getState())
+    val state = assertThatNotNull(workspaceManagerImpl().getState())
     assertThat(JDOMUtil.write(state)).contains(file.url)
 
     val expected = Element("state")

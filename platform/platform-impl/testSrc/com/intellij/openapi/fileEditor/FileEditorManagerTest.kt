@@ -2935,7 +2935,7 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
   }
 
   @Test
-  fun testSelectionOfAnotherProjectIsNull(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+  fun testSelectionStaysWhenAnotherProjectIsActive(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
     val file = openSourceFile("1.txt")
     assertThat(manager.selectedEditor?.file).isEqualTo(file)
 
@@ -2947,10 +2947,10 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
       windowManager.setActiveProject(guest)
       assertThat(windowManager.getActiveProject(project)).isSameAs(guest)
 
-      assertThat(manager.selectedEditor).isNull()
-      assertThat(manager.selectedTextEditor).isNull()
-      assertThat(manager.currentFile).isNull()
-      assertThat(manager.selectedFiles).isEmpty()
+      // the selected tab of the tree of the workspace is a tab of this project
+      assertThat(manager.selectedEditor?.file).isEqualTo(file)
+      assertThat(manager.currentFile).isEqualTo(file)
+      assertThat(manager.selectedFiles).containsExactly(file)
     }
     finally {
       windowManager.removeFrameGuest(guest)

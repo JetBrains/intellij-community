@@ -135,7 +135,7 @@ internal class FileEditorManagerWorkspaceSelectionTest {
   }
 
   @Test
-  fun `a switch of the active project with no tab change gives the selection of the shown tree`(@TestDisposable disposable: Disposable): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+  fun `a switch of the active project with no tab change keeps the selection of the one tree`(@TestDisposable disposable: Disposable): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
     val setup = fixture.get()
     val host = setup.hostProject
     val member = setup.memberProject
@@ -149,26 +149,19 @@ internal class FileEditorManagerWorkspaceSelectionTest {
     })
     setup.hostManager.open(EditorOpenRequest(a, EditorTabActivation.FOCUS))
     setup.memberManager.open(EditorOpenRequest(b, EditorTabActivation.FOCUS))
-    setup.activate(member)
     waitUntil(timeout = 5.seconds) { workspaceSelection.lastOrNull() == "a.txt -> b.txt" }
     workspaceSelection.clear()
 
-    for ((project, file) in listOf(host to a, member to b, host to a)) {
-      val other = if (file == a) b else a
+    for (project in listOf(host, member, host)) {
       setup.activate(project)
-      waitUntil("The workspace selection must follow the active project ${project.name}", timeout = 5.seconds) {
-        workspaceSelection.lastOrNull() == "${other.name} -> ${file.name}"
-      }
-      val manager = setup.managerOf(project)
-      assertThat(setup.workspaceManager.selectedComposite?.file).describedAs("the getter").isEqualTo(file)
-      assertThat(setup.workspaceManager.selectedCompositeFlow.value?.file).describedAs("the flow").isEqualTo(file)
-      assertThat(manager.selectedEditorFlow.value?.file).describedAs("the flow of the project").isEqualTo(file)
-      assertThat(withContext(Dispatchers.Default) { manager.currentFile }).describedAs("the background read").isEqualTo(file)
-      assertThat(withContext(Dispatchers.Default) { setup.managerOf(if (project === host) member else host).currentFile })
-        .describedAs("the background read of the other project")
-        .isNull()
+      withContext(Dispatchers.Default) {}
+      assertThat(setup.workspaceManager.selectedComposite?.file).describedAs("the getter").isEqualTo(b)
+      assertThat(setup.workspaceManager.selectedCompositeFlow.value?.file).describedAs("the flow").isEqualTo(b)
+      assertThat(setup.memberManager.selectedEditorFlow.value?.file).describedAs("the flow of the member").isEqualTo(b)
+      assertThat(withContext(Dispatchers.Default) { setup.memberManager.currentFile }).describedAs("the background read").isEqualTo(b)
+      assertThat(withContext(Dispatchers.Default) { setup.hostManager.currentFile }).describedAs("the background read of the host").isNull()
     }
-    assertThat(workspaceSelection).containsExactly("b.txt -> a.txt", "a.txt -> b.txt", "b.txt -> a.txt")
+    assertThat(workspaceSelection).describedAs("one tree has one selected tab, so a project switch changes no selection").isEmpty()
   }
 
   @Test

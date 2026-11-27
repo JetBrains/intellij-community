@@ -9,10 +9,12 @@ import com.intellij.openapi.fileEditor.impl.EditorComposite
 import com.intellij.openapi.fileEditor.impl.EditorSplitterState
 import com.intellij.openapi.fileEditor.impl.EditorWindow
 import com.intellij.openapi.fileEditor.impl.EditorsSplitters
-import com.intellij.openapi.fileEditor.impl.EditorsSplittersStartupSkeleton
 import com.intellij.openapi.fileEditor.impl.TabToOpenOnStartup
 import com.intellij.openapi.fileEditor.impl.createTabInfo
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.openapi.workspace.impl.memberKey
+import com.intellij.openapi.workspace.workspaceOrNull
 import com.intellij.platform.fileEditor.FileEntry
 import com.intellij.ui.tabs.TabInfo
 import com.intellij.util.concurrency.annotations.RequiresEdt
@@ -22,22 +24,28 @@ import javax.swing.Icon
 private val LOG = logger<ProjectEditorTree>()
 
 /**
- * Restores [state] into [splitters] of this tree: the splits, the windows, and one `setTabs` for each window. [skeleton]
- * is the root of the startup skeleton of [splitters], or `null`.
+ * Restores [state] into [splitters] of this tree: the splits, the windows, and one `setTabs` for each window. [prepareTab]
+ * of [project] prepares each saved tab of [project]. Each saved tab of another member becomes a [PendingTabEntry] of its
+ * window at its saved index.
  */
 internal suspend fun ProjectEditorTree.restoreTabs(
+  project: Project,
   splitters: EditorsSplitters,
   state: EditorSplitterState,
   requestFocus: Boolean,
   isLazyComposite: Boolean,
   prepareTab: suspend (FileEntry, windowAdded: Deferred<Unit>) -> RestoredTab?,
-  skeleton: EditorsSplittersStartupSkeleton.Node? = null,
 ) {
-  UiBuilder(splitters = splitters, tree = this, isLazyComposite = isLazyComposite, prepareTab = prepareTab)
-    .process(state = state, skeleton = skeleton, requestFocus = requestFocus) {
+  UiBuilder(splitters = splitters, tree = this, memberKey = memberKeyOf(project), isLazyComposite = isLazyComposite, prepareTab = prepareTab)
+    .process(state = state, requestFocus = requestFocus) {
       splitters.addEditorComponent(it)
       InternalUICustomization.getInstance()?.installEditorBackground(it)
     }
+}
+
+/** The [memberKey] of [project]. `null` also where the project has no workspace. */
+private fun memberKeyOf(project: Project): String? {
+  return project.workspaceOrNull?.memberKey(project)
 }
 
 /**

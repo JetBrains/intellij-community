@@ -1,13 +1,14 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.platform.editorTabGrouping.impl
 
+import com.intellij.configurationStore.NonPersistentStore
 import com.intellij.mock.MockProjectEx
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.components.impl.stores.IComponentStore
 import com.intellij.openapi.fileEditor.impl.EditorWindow
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
 import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
 import com.intellij.openapi.module.Module
-import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.ContentIterator
 import com.intellij.openapi.roots.OrderEntry
 import com.intellij.openapi.roots.ProjectFileIndex
@@ -102,8 +103,14 @@ internal class StubProjectFileIndex(var contentRootForFile: VirtualFile? = null)
 
 /**
  * Creates an [EditorWindow] of a new [FileEditorManagerImpl] for the [project].
+ *
+ * The workspace manager keeps its state in the store of the host project, and a mock project has no store.
+ * So the function gives the [project] a store that keeps no state.
  */
-internal fun createTestEditorWindow(project: Project, parentDisposable: Disposable): EditorWindow {
+internal fun createTestEditorWindow(project: MockProjectEx, parentDisposable: Disposable): EditorWindow {
+  if (project.getService(IComponentStore::class.java) == null) {
+    project.registerService(IComponentStore::class.java, NonPersistentStore)
+  }
   @Suppress("SSBasedInspection")
   val coroutineScope = CoroutineScope(SupervisorJob())
   Disposer.register(parentDisposable) { coroutineScope.cancel() }

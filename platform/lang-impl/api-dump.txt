@@ -3893,7 +3893,6 @@ f:com.intellij.openapi.editor.richcopy.view.RtfTransferableData
 - <init>(com.intellij.openapi.editor.richcopy.model.SyntaxInfo):V
 c:com.intellij.openapi.fileEditor.impl.PsiAwareFileEditorManagerImpl
 - com.intellij.openapi.Disposable
-- com.intellij.openapi.components.PersistentStateComponent
 - com.intellij.openapi.fileEditor.ex.FileEditorManagerEx
 - getFileTooltipText(com.intellij.openapi.vfs.VirtualFile,com.intellij.openapi.fileEditor.impl.EditorComposite):com.intellij.openapi.util.text.HtmlChunk
 c:com.intellij.openapi.fileEditor.impl.text.PsiAwareTextEditorImpl

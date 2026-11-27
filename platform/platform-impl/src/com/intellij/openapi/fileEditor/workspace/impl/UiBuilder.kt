@@ -34,11 +34,14 @@ import javax.swing.JComponent
 
 /**
  * The tab UI half of the startup restore: the splits, the windows, and one `setTabs` for each window.
- * [prepareTab] of the project manager prepares each saved tab, and the promise of the tab creates its composite.
+ * [prepareTab] of the project manager prepares each saved tab of [memberKey], and the promise of the tab creates its
+ * composite. Each saved tab of another key becomes a [PendingTabEntry] of its window.
  */
 internal class UiBuilder(
   private val splitters: EditorsSplitters,
   private val tree: ProjectEditorTree,
+  /** The member key of the project of [prepareTab]. `null`: the host project, or a project with no workspace. */
+  private val memberKey: String?,
   private val isLazyComposite: Boolean,
   private val prepareTab: suspend (FileEntry, windowAdded: Deferred<Unit>) -> RestoredTab?,
 ) {
@@ -55,8 +58,22 @@ internal class UiBuilder(
     val splitState = state.splitters
     if (splitState == null) {
       val leaf = state.leaf
+      val pendingTabs = ArrayList<PendingTabEntry>()
+      val ownEntries = ArrayList<FileEntry>()
+      if (leaf != null) {
+        for ((index, fileEntry) in leaf.files.withIndex()) {
+          val entryMemberKey = fileEntry.memberKey
+          when {
+            entryMemberKey == memberKey -> ownEntries.add(fileEntry)
+            // a tab of the host in a state that a member restores: only the host restores it
+            entryMemberKey == null -> {}
+            else -> pendingTabs.add(PendingTabEntry(memberKey = entryMemberKey, index = index, element = leaf.fileElements[index], fileEntry = fileEntry))
+          }
+        }
+      }
       processFiles(
-        fileEntries = trimToTabLimit(leaf?.files ?: emptyList()),
+        fileEntries = trimToTabLimit(ownEntries),
+        pendingTabs = pendingTabs,
         tabSizeLimit = leaf?.tabSizeLimit ?: Int.MAX_VALUE,
         addChild = addChild,
         requestFocus = requestFocus,
@@ -92,6 +109,7 @@ internal class UiBuilder(
   @OptIn(ExperimentalCoroutinesApi::class)
   private suspend fun processFiles(
     fileEntries: List<FileEntry>,
+    pendingTabs: List<PendingTabEntry>,
     tabSizeLimit: Int,
     addChild: (child: JComponent) -> Unit,
     requestFocus: Boolean,
@@ -145,6 +163,7 @@ internal class UiBuilder(
             windowAdded = suspend { windowAddedDeferred.await() },
             openedFiles = openedFiles,
           )
+          window.pendingTabs.addAll(pendingTabs)
           window.updateTabsVisibility()
           addChild(window.component)
           splitters.addWindow(window)

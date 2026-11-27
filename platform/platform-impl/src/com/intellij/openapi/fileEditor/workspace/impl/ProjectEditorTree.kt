@@ -12,7 +12,6 @@ import com.intellij.openapi.application.asContextElement
 import com.intellij.openapi.application.impl.InternalUICustomization
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.fileEditor.FileEditor
-import com.intellij.openapi.fileEditor.impl.DockableEditorContainerFactory
 import com.intellij.openapi.fileEditor.impl.DockableEditorTabbedContainer
 import com.intellij.openapi.fileEditor.impl.EditorComposite
 import com.intellij.openapi.fileEditor.impl.EditorSplitterState
@@ -55,13 +54,20 @@ import java.util.concurrent.atomic.AtomicReference
 import javax.swing.JComponent
 import javax.swing.JTabbedPane
 
-// FIXME[khb]: per-project workaround, will be removed
-//  Each project manager has a tree. The tree reads the project, the dock manager and the headless mode of its manager.
-//  The future form: the one tree of a workspace, kept by the workspace manager, with the tabs of each member project:
-//  `ProjectEditorTree(coroutineScope, workspaceManager, hostProject, useUiInHeadlessMode)`. It reads the dock manager of the host project.
-/** The UI tree of one project manager. It lives as long as the scope of the manager. */
+/**
+ * The one UI tree of a workspace, kept by the workspace manager. It holds the tabs of each member project.
+ * A project manager with no workspace keeps a tree of its own.
+ */
 @OptIn(ExperimentalCoroutinesApi::class)
-internal class ProjectEditorTree(val manager: FileEditorManagerImpl, val coroutineScope: CoroutineScope) {
+internal class ProjectEditorTree(
+  val coroutineScope: CoroutineScope,
+  useUiInHeadlessMode: Boolean,
+  /**
+   * The project manager that asked for the tree first. The splitters and the dock reads of this tree use it until the
+   * one tree readers move to the workspace.
+   */
+  private val splittersOwner: FileEditorManagerImpl,
+) {
   // temporarily used during initialization
   val state: AtomicReference<LoadedEditorState?> = AtomicReference<LoadedEditorState?>()
 
@@ -79,8 +85,6 @@ internal class ProjectEditorTree(val manager: FileEditorManagerImpl, val corouti
   }
 
   val selectionHistory: SelectionHistory = SelectionHistory()
-
-  private var contentFactory: DockableEditorContainerFactory? = null
 
   val splitterFlow: MutableSharedFlow<EditorsSplitters> = MutableSharedFlow<EditorsSplitters>(replay = 1, onBufferOverflow = BufferOverflow.DROP_LATEST)
 
@@ -104,14 +108,14 @@ internal class ProjectEditorTree(val manager: FileEditorManagerImpl, val corouti
         }
     }
 
-    if (ApplicationManager.getApplication().isUnitTestMode || manager.forceUseUiInHeadlessMode()) {
+    if (ApplicationManager.getApplication().isUnitTestMode || useUiInHeadlessMode) {
       initJob = CompletableDeferred(value = Unit)
-      mainSplitters = createEditorsSplitters(manager = manager, coroutineScope = coroutineScope)
+      mainSplitters = createEditorsSplitters(manager = splittersOwner, coroutineScope = coroutineScope)
       check(splitterFlow.tryEmit(mainSplitters))
     }
     else {
       initJob = coroutineScope.launch(Dispatchers.UI + ModalityState.any().asContextElement()) {
-        val component = createEditorsSplitters(manager = manager, coroutineScope = coroutineScope)
+        val component = createEditorsSplitters(manager = splittersOwner, coroutineScope = coroutineScope)
         component.isFocusable = false
         InternalUICustomization.getInstance()?.configureEditorsSplitters(component)
         // prepare for toolwindow manager
@@ -131,11 +135,9 @@ internal class ProjectEditorTree(val manager: FileEditorManagerImpl, val corouti
     initJob.join()
   }
 
+  /** Registers the editor dock factory of [splittersOwner]. Each other project manager registers its own factory. */
   fun initDockableContentFactory() {
-    if (contentFactory != null) {
-      return
-    }
-    contentFactory = registerEditorDockFactory(manager, coroutineScope.childScope("DockableEditorContainerFactory"), manager)
+    splittersOwner.initDockableContentFactory()
   }
 
   val component: JComponent?
@@ -146,7 +148,7 @@ internal class ProjectEditorTree(val manager: FileEditorManagerImpl, val corouti
       return emptySet()
     }
 
-    val dockContainers = dockManagerIfCreated(manager.project)?.containers ?: emptyList()
+    val dockContainers = dockManagerIfCreated(splittersOwner.project)?.containers ?: emptyList()
     if (dockContainers.isEmpty() || (dockContainers.singleOrNull() as? DockableEditorTabbedContainer)?.splitters === mainSplitters) {
       return setOf(mainSplitters)
     }
@@ -166,7 +168,7 @@ internal class ProjectEditorTree(val manager: FileEditorManagerImpl, val corouti
     val result = CompletableDeferred<EditorsSplitters?>()
     val focusManager = IdeFocusManager.getGlobalInstance()
     focusManager.doWhenFocusSettlesDown {
-      result.complete(if (manager.project.isDisposed) null else getDockContainer(focusManager.focusOwner)?.splitters ?: mainSplitters)
+      result.complete(if (splittersOwner.project.isDisposed) null else getDockContainer(focusManager.focusOwner)?.splitters ?: mainSplitters)
     }
     return result
   }
@@ -186,21 +188,7 @@ internal class ProjectEditorTree(val manager: FileEditorManagerImpl, val corouti
     return container?.splitters ?: mainSplitters
   }
 
-  private fun getDockContainer(focusOwner: Component?): DockableEditorTabbedContainer? = manager.dockContainerFor(focusOwner)
-
-  @RequiresEdt
-  fun hasPinnedEditorTab(file: VirtualFile): Boolean {
-    return windows.any { window -> window.isFileOpen(file) && window.isFilePinned(file) }
-  }
-
-  @RequiresEdt
-  fun setPinnedEditorTab(file: VirtualFile, pinned: Boolean) {
-    windows.forEach { window ->
-      if (window.isFileOpen(file)) {
-        window.setFilePinned(file, pinned)
-      }
-    }
-  }
+  private fun getDockContainer(focusOwner: Component?): DockableEditorTabbedContainer? = splittersOwner.dockContainerFor(focusOwner)
 
   val windowSplitCount: Int
     get() = getActiveSplitterSync().splitCount
@@ -293,11 +281,17 @@ internal class ProjectEditorTree(val manager: FileEditorManagerImpl, val corouti
     return null
   }
 
-  /** The composites of [file] in each splitters of this tree. The remote branch of a `ClientId` stays in the manager. */
-  fun getAllComposites(file: VirtualFile): List<EditorComposite> = getAllSplitters().flatMap { it.getAllComposites(file) }
+  /**
+   * The composites of [file] in each splitters of this tree, of each project. The remote branch of a `ClientId` stays in
+   * the manager.
+   */
+  fun getAllComposites(file: VirtualFile): List<EditorComposite> {
+    // a window can hold a tab of the file for each project, so the lookup reads each tab
+    return getAllSplitters().flatMap { splitters -> splitters.windows().flatMap { window -> window.composites().filter { it.file == file } } }
+  }
 
   fun getSplittersFor(component: Component): EditorsSplitters {
-    val dockContainer = DockManager.getInstance(manager.project).getContainerFor(component) { it is DockableEditorTabbedContainer }
+    val dockContainer = DockManager.getInstance(splittersOwner.project).getContainerFor(component) { it is DockableEditorTabbedContainer }
     return if (dockContainer is DockableEditorTabbedContainer) dockContainer.splitters else mainSplitters
   }
 
@@ -353,14 +347,14 @@ internal class ProjectEditorTree(val manager: FileEditorManagerImpl, val corouti
     }
   }
 
-  /** Updates the tab placement and the tab limit of this tree. */
-  fun createUiSettingsListener(): UISettingsListener = MyUISettingsListener()
+  /** Updates the tab placement and the tab limit of this tree, and the presentation of the files of [manager]. */
+  fun createUiSettingsListener(manager: FileEditorManagerImpl): UISettingsListener = MyUISettingsListener(manager)
 
   /**
    * Gets notifications from UISetting component to track changes of RECENT_FILES_LIMIT
    * and EDITOR_TAB_LIMIT, etc. values.
    */
-  private inner class MyUISettingsListener : UISettingsListener {
+  private inner class MyUISettingsListener(private val manager: FileEditorManagerImpl) : UISettingsListener {
     @RequiresEdt
     override fun uiSettingsChanged(uiSettings: UISettings) {
       mainSplitters.revalidate()

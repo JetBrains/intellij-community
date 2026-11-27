@@ -62,9 +62,9 @@ internal fun ProjectEditorTree.showTab(
     }
     is EditorTabPlace.NewWindow -> return showTabInNewWindow(project, place, request, createComposite)
     EditorTabPlace.RightSplit -> {
-      rightSplitTargetOf(request.file)?.let { return showTabInWindow(project, it, -1, request, createComposite) }
+      rightSplitTargetOf(project, request.file)?.let { return showTabInWindow(project, it, -1, request, createComposite) }
       val source = splitters.currentWindow
-      if (source != null && FileEditorManagerImpl.canOpenInSplit(manager, request.file, allowSplitCopy = false)) {
+      if (source != null && FileEditorManagerImpl.canOpenInSplit(project.fileEditorManager, request.file, allowSplitCopy = false)) {
         source.createSplitWindow(JSplitPane.HORIZONTAL_SPLIT, fileIsSecondaryComponent = true)?.let {
           return showTabInSplitWindow(project, source, it, request, createComposite)
         }
@@ -72,7 +72,7 @@ internal fun ProjectEditorTree.showTab(
     }
     EditorTabPlace.Default -> {}
   }
-  return showTabInWindow(project, windowToOpen(request), -1, request, createComposite)
+  return showTabInWindow(project, windowToOpen(project.fileEditorManager, request), -1, request, createComposite)
 }
 
 /**
@@ -153,7 +153,7 @@ private fun ProjectEditorTree.showTabInNewWindow(
   }
   val composite = (DockManager.getInstance(project.workspace) as DockManagerImpl).createNewDockContainerFor(
     file = file,
-    fileEditorManager = manager,
+    fileEditorManager = project.fileEditorManager,
     isSingletonEditorInWindow = place.singleEditor,
   ) { window ->
     showTabInWindow(project, window, -1, request, createComposite) ?: FileEditorComposite.EMPTY
@@ -214,7 +214,11 @@ private fun ProjectEditorTree.showTabInSplitWindow(
   return composite
 }
 
-/** The EDT step of the close of a project. It finds the windows of the composites of [project], and holds no rule. */
+/**
+ * The EDT step of the close of a project. It finds the windows of the composites of [project], and holds no rule. A tab of
+ * another project stays. [EditorCloseRequest.All] with [EditorClosePurpose.PROJECT_CLOSED] closes the tabs of [project] in
+ * each splitters, and each other purpose closes them in the active splitters.
+ */
 @RequiresEdt
 internal fun ProjectEditorTree.closeTabsOf(project: Project, request: EditorCloseRequest): Boolean {
   val (requested, moveFocus) = when (request) {
@@ -233,7 +237,7 @@ internal fun ProjectEditorTree.closeTabsOf(project: Project, request: EditorClos
       // the tabs of the main window and of each dock window. All files close, so no window gets a refill.
       getAllSplitters().flatMap { splitters -> splitters.windows().flatMap { it.composites() } } to false
     }
-    is EditorCloseRequest.File -> getAllSplitters().flatMap { it.getAllComposites(request.file) } to request.moveFocus
+    is EditorCloseRequest.File -> getAllComposites(request.file) to request.moveFocus
     is EditorCloseRequest.Composites -> request.composites to request.moveFocus
   }
 
@@ -258,4 +262,28 @@ internal fun ProjectEditorTree.closeTabsOf(project: Project, request: EditorClos
     }
   }
   return closable.size == tabs.toSet().size
+}
+
+/** The close of [EditorCloseRequest.All] of [project]. */
+@RequiresEdt
+private fun ProjectEditorTree.closeAllTabsOf(project: Project, purpose: EditorClosePurpose) {
+  val activeSplitters = getActiveSplitterSync()
+  val allSplitters = if (purpose == EditorClosePurpose.PROJECT_CLOSED) getAllSplitters() else setOf(activeSplitters)
+  if (allSplitters.all { splitters -> splitters.getAllComposites().all { it.project === project } }) {
+    // a refill would open a closing file again, so the splitters dispose their windows first
+    if (purpose == EditorClosePurpose.PROJECT_CLOSED) {
+      allSplitters.forEach { it.closeAllFiles(repaint = false) }
+    }
+    else {
+      runBulkTabChange(activeSplitters) { activeSplitters.closeAllFiles(repaint = true) }
+    }
+    return
+  }
+  // the windows also hold tabs of another project, so they stay
+  for (splitters in allSplitters) {
+    val composites = splitters.getAllComposites().filter { it.project === project }.distinct()
+    if (composites.isNotEmpty()) {
+      runBulkTabChange(splitters) { splitters.closeComposites(composites, purpose, moveFocus = false) }
+    }
+  }
 }

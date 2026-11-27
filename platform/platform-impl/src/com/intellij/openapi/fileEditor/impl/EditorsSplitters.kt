@@ -1392,10 +1392,12 @@ open class EditorsSplitters internal constructor(
   fun getAllComposites(): List<EditorComposite> = windows.flatMap { it.composites() }
 
   /**
-   * The composites of [file] in each window, of any project.
+   * The composites of [file] in each window, of any project. A window can hold one tab of [file] for each project.
    */
   @RequiresEdt
-  fun getAllComposites(file: VirtualFile): List<EditorComposite> = windows().mapNotNull { it.getComposite(file) }.toList()
+  fun getAllComposites(file: VirtualFile): List<EditorComposite> {
+    return windows().flatMap { window -> window.composites().filter { it.file == file } }.toList()
+  }
 
   // FIXME[khb]: per-project workaround, will be removed
   //  It finds only the windows with a tab of the project of the manager that owns the tree.
@@ -1669,9 +1671,12 @@ internal class EditorSplitterStateSplitter(
 }
 
 internal class EditorSplitterStateLeaf(element: Element, storedIdeFingerprint: IdeFingerprint) {
+  /** The `file` elements, in the order of [files]. */
   @JvmField
-  val files: List<FileEntry> = (element.getChildren("file")?.map { parseFileEntry(it, storedIdeFingerprint = storedIdeFingerprint) })
-                               ?: emptyList()
+  val fileElements: List<Element> = element.getChildren("file") ?: emptyList()
+
+  @JvmField
+  val files: List<FileEntry> = fileElements.map { parseFileEntry(it, storedIdeFingerprint = storedIdeFingerprint) }
 
   @JvmField
   val tabSizeLimit: Int = element.getAttributeValue(JBTabsImpl.SIDE_TABS_SIZE_LIMIT_KEY.toString())?.toIntOrNull() ?: -1
