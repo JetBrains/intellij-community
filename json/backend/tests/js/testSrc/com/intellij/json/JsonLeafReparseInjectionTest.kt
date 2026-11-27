@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.json
 
+import com.intellij.json.psi.JsonArray
 import com.intellij.json.psi.JsonStringLiteral
 import com.intellij.lang.injection.InjectedLanguageManager
 import com.intellij.lang.injection.MultiHostInjector
@@ -29,6 +30,7 @@ import org.junit.jupiter.api.Test
  * A JSON string leaf with an injected fragment gets a new text without a reparse of its container.
  * The host of the injected fragment is the parent of the leaf.
  * So the injection update must find the host around the new leaf, and keep the injected file.
+ * An injected file over several hosts must also find the hosts left and right of the leaf.
  */
 @TestApplication
 class JsonLeafReparseInjectionTest {
@@ -38,6 +40,16 @@ class JsonLeafReparseInjectionTest {
   @Test
   fun testTypingInAStringWithAnInjectedFragmentKeepsTheInjectedFile() {
     checkTyping("""{"a": "ab<caret>c", "b": 1}""", "abxxc", ::injectIntoEachString)
+  }
+
+  @Test
+  fun testTypingInTheFirstHostOfAnInjectionKeepsTheInjectedFile() {
+    checkTyping("""{"a": ["ab<caret>c", "def"]}""", "abxxcdef", ::injectIntoEachArray)
+  }
+
+  @Test
+  fun testTypingInTheLastHostOfAnInjectionKeepsTheInjectedFile() {
+    checkTyping("""{"a": ["abc", "de<caret>f"]}""", "abcdexxf", ::injectIntoEachArray)
   }
 
   /**
@@ -83,6 +95,18 @@ class JsonLeafReparseInjectionTest {
     registrar.doneInjecting()
   }
 
+  /** Injects plain text into the texts of all string literals of an array, as one injected file. */
+  private fun injectIntoEachArray(registrar: MultiHostRegistrar, context: PsiElement) {
+    val array = context as? JsonArray ?: return
+    val hosts = array.valueList.filterIsInstance<PsiLanguageInjectionHost>()
+    if (hosts.isEmpty()) return
+    registrar.startInjecting(PlainTextLanguage.INSTANCE)
+    for (host in hosts) {
+      addText(registrar, host)
+    }
+    registrar.doneInjecting()
+  }
+
   private fun addText(registrar: MultiHostRegistrar, host: PsiLanguageInjectionHost) {
     registrar.addPlace(null, null, host, TextRange(1, host.textLength - 1))
   }
@@ -91,7 +115,7 @@ class JsonLeafReparseInjectionTest {
     val injector = object : MultiHostInjector {
       override fun getLanguagesToInject(registrar: MultiHostRegistrar, context: PsiElement) = inject(registrar, context)
 
-      override fun elementsToInjectIn(): List<Class<out PsiElement>> = listOf(JsonStringLiteral::class.java)
+      override fun elementsToInjectIn(): List<Class<out PsiElement>> = listOf(JsonStringLiteral::class.java, JsonArray::class.java)
     }
     InjectedLanguageManager.getInstance(myFixture.project).registerMultiHostInjector(injector, myFixture.testRootDisposable)
   }

@@ -874,7 +874,7 @@ public final class InjectionRegistrarImpl implements MultiHostRegistrar {
   /**
    * Finds the host at {@code newInjectionHostRange} in {@code hostPsiFile} with {@code newRoot} in place of {@code oldRoot}.
    * {@code newInjectionHostRange} is in the new document.
-   * Returns the host and its range shifted by the start offset of {@code oldRoot}, or null if no such host exists.
+   * Returns the host and its range in the new document, or null if no such host exists.
    * A host left or right of {@code oldRoot} is in {@code hostPsiFile}, and a host inside the change is in {@code newRoot}.
    */
   private static @Nullable Pair<PsiLanguageInjectionHost, TextRange> findNewInjectionHost(@NotNull PsiFile hostPsiFile,
@@ -885,7 +885,7 @@ public final class InjectionRegistrarImpl implements MultiHostRegistrar {
     TextRange oldRootRange = oldRoot.getTextRange();
     int lengthDelta = newRoot.getTextLength() - oldRootRange.getLength();
     PsiElement toLookIn;
-    // the shift from the offsets in toLookIn to the offsets in newInjectionHostRange
+    // the shift from the offsets in toLookIn to the offsets in the new document
     int shift;
     if (newInjectionHostRange.getEndOffset() <= oldRootRange.getStartOffset()) {
       // left of the change
@@ -895,7 +895,7 @@ public final class InjectionRegistrarImpl implements MultiHostRegistrar {
     else if (newInjectionHostRange.getStartOffset() >= oldRootRange.getStartOffset() + newRoot.getTextLength()) {
       // right of the change
       toLookIn = hostPsiFile;
-      shift = -lengthDelta;
+      shift = lengthDelta;
     }
     else {
       // inside
@@ -908,10 +908,10 @@ public final class InjectionRegistrarImpl implements MultiHostRegistrar {
     }
     try {
       Identikit.ByType kit = Identikit.fromPsi(oldInjectionHost, hostPsiFile.getLanguage());
-      PsiLanguageInjectionHost host = (PsiLanguageInjectionHost)
+      PsiElement host =
         kit.findInside(toLookIn, newInjectionHostRange.getStartOffset() - shift, newInjectionHostRange.getEndOffset() - shift);
-      if (host == null) return null;
-      return Pair.create(host, host.getTextRange().shiftRight(oldRootRange.getStartOffset()));
+      if (!(host instanceof PsiLanguageInjectionHost injectionHost)) return null;
+      return Pair.create(injectionHost, host.getTextRange().shiftRight(shift));
     }
     // JavaParserDefinition.create() throws this.
     // DO not over-generalize this exception type to avoid swallowing meaningful exceptions
