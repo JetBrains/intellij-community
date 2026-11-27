@@ -1,9 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.diff.merge
 
-import com.intellij.diff.InvalidDiffRequestException
 import com.intellij.diff.comparison.ComparisonMergeUtil
-import com.intellij.diff.comparison.DiffTooBigException
 import com.intellij.diff.contents.DocumentContent
 import com.intellij.diff.fragments.MergeLineFragment
 import com.intellij.diff.tools.util.base.IgnorePolicy
@@ -19,7 +17,6 @@ import com.intellij.openapi.command.UndoConfirmationPolicy
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.diff.DiffBundle
 import com.intellij.openapi.editor.Document
-import com.intellij.openapi.editor.ReadOnlyModificationException
 import com.intellij.openapi.progress.runBlockingCancellable
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
@@ -43,6 +40,8 @@ import java.util.EventListener
  * Doesn't know anything about the UI, merge viewer, editors, etc.
  *
  * Should call [rediff] after construction in order to be properly initialized
+ *
+ * Dispose the model after use. The result model listens to the output document, so until then the document keeps the model and the project.
  */
 @ApiStatus.Internal
 class MergeConflictModel(
@@ -74,42 +73,43 @@ class MergeConflictModel(
   var chosenSide: Side? = null
 
   @RequiresBlockingContext
-  @Throws(DiffTooBigException::class, InvalidDiffRequestException::class)
   fun rediffBlocking(
     ignorePolicy: IgnorePolicy,
     isAutoResolveImportConflicts: Boolean,
-  ): MergeDiffData = runBlockingCancellable {
+  ): MergeRediffResult = runBlockingCancellable {
     rediff(ignorePolicy, isAutoResolveImportConflicts)
   }
 
-  @Throws(DiffTooBigException::class, InvalidDiffRequestException::class)
+  /**
+   * Computes the merge diff data and writes the base into the output. Returns the [MergeRediffResult.Failure] that stopped it,
+   * also when the output is read-only.
+   */
   suspend fun rediff(
     ignorePolicy: IgnorePolicy,
     isAutoResolveImportConflicts: Boolean,
-  ): MergeDiffData = withContext(Dispatchers.EDT) {
+  ): MergeRediffResult = withContext(Dispatchers.EDT) {
     val precalculated = precalculatedData
     if (precalculated != null &&
         precalculated.ignorePolicy == ignorePolicy &&
         precalculated.isAutoResolveImportConflicts == isAutoResolveImportConflicts) {
-      return@withContext precalculated
+      return@withContext MergeRediffResult.Success(precalculated)
     }
 
     precalculatedData = null
-    mergeDiffBuilder.rediff(
-      ignorePolicy = ignorePolicy,
-      isAutoResolveImportConflicts = isAutoResolveImportConflicts).also { mergeDiffData ->
-      val document = mergeRequest.getOutputContent().getDocument()
-      val success = setInitialOutputContent(document, ThreeSide.BASE.select(mergeRequest.contents).document.immutableCharSequence)
+    val result = mergeDiffBuilder.rediff(ignorePolicy = ignorePolicy, isAutoResolveImportConflicts = isAutoResolveImportConflicts)
+    when (result) {
+      is MergeRediffResult.Success -> {
+        val document = mergeRequest.getOutputContent().getDocument()
+        val success = setInitialOutputContent(document, ThreeSide.BASE.select(mergeRequest.contents).document.immutableCharSequence)
+        if (!success) return@withContext MergeRediffResult.ReadOnlyOutput
 
-      if (!success) {
-        throw InvalidDiffRequestException(ReadOnlyModificationException(document, null))
-      }
-      else {
         contentModified = false
-        precalculatedData = mergeDiffData
-        initWithData(mergeDiffData)
+        precalculatedData = result.data
+        initWithData(result.data)
       }
+      is MergeRediffResult.Failure -> Unit
     }
+    result
   }
 
   @RequiresEdt

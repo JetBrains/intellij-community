@@ -114,4 +114,7 @@ internal sealed interface MergeConflictsMessage {
 
   /** A file could not load. The [error] is a [VcsException] or an [InvalidDiffRequestException]. */
   data class LoadError(val error: Exception) : MergeConflictsMessage
+
+  /** The output of a file is read-only, so its merge model cannot write into it. */
+  data object ReadOnlyFile : MergeConflictsMessage
 }

@@ -165,6 +165,11 @@ class MultipleFileMergeDialog @JvmOverloads constructor(
                                  VcsBundle.message("multiple.file.merge.dialog.message.error.saving.merged.data", message.error.message))
       }
       is MergeConflictsMessage.LoadError -> showLoadError(message.error)
+      MergeConflictsMessage.ReadOnlyFile -> {
+        Messages.showErrorDialog(contentPanel,
+                                 DiffBundle.message("error.cant.resolve.conflicts.in.a.read.only.file"),
+                                 VcsBundle.message("multiple.file.merge.dialog.title.can.t.show.merge.dialog"))
+      }
     }
   }
 

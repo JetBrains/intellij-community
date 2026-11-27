@@ -38,11 +38,13 @@ internal class MergeDiffBuilder(
   private val conflictResolver: LangSpecificMergeConflictResolverWrapper,
 ) {
 
-  @Throws(DiffTooBigException::class)
+  /**
+   * Computes the merge diff data. Returns [MergeRediffResult.TooBig] when the comparison stops, because the diff is too big.
+   */
   suspend fun rediff(
     ignorePolicy: IgnorePolicy,
     isAutoResolveImportConflicts: Boolean,
-  ): MergeDiffData = withContext(Dispatchers.Default) {
+  ): MergeRediffResult = withContext(Dispatchers.Default) {
     checkCanceled()
 
     var sequences = emptyList<CharSequence>()
@@ -56,7 +58,12 @@ internal class MergeDiffBuilder(
       if (resolveImportsPossible) MergeImportUtil.getImportMergeRange(project, psiFiles) else null
     }
 
-    val fragmentsWithMetadata = getLineFragments(sequences, importRange, ignorePolicy)
+    val fragmentsWithMetadata = try {
+      getLineFragments(sequences, importRange, ignorePolicy)
+    }
+    catch (_: DiffTooBigException) {
+      return@withContext MergeRediffResult.TooBig
+    }
     val lineOffsets = sequences.map(LineOffsetsUtil::create)
 
     val conflictTypes = fragmentsWithMetadata.fragments.map { fragment: MergeLineFragment ->
@@ -67,12 +74,12 @@ internal class MergeDiffBuilder(
     conflictResolver.init(lineOffsets, fragmentsWithMetadata.fragments, psiFiles)
     patchConflictTypes(conflictTypes, conflictResolver)
 
-    MergeDiffData(fragmentsWithMetadata = fragmentsWithMetadata,
-                  conflictTypes = conflictTypes,
-                  psiFiles = psiFiles,
-                  ignorePolicy = ignorePolicy,
-                  isAutoResolveImportConflicts = isAutoResolveImportConflicts,
-                  isImportResolutionPossible = resolveImportsPossible)
+    MergeRediffResult.Success(MergeDiffData(fragmentsWithMetadata = fragmentsWithMetadata,
+                                            conflictTypes = conflictTypes,
+                                            psiFiles = psiFiles,
+                                            ignorePolicy = ignorePolicy,
+                                            isAutoResolveImportConflicts = isAutoResolveImportConflicts,
+                                            isImportResolutionPossible = resolveImportsPossible))
   }
 
   private suspend fun getLineFragments(

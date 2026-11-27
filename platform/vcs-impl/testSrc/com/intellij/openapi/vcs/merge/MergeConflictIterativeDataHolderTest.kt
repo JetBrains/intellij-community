@@ -4,6 +4,7 @@ package com.intellij.openapi.vcs.merge
 import com.intellij.diff.DiffContentFactory
 import com.intellij.diff.contents.DocumentContent
 import com.intellij.diff.merge.MergeConflictModel
+import com.intellij.diff.merge.MergeRediffResult
 import com.intellij.diff.merge.MergeResult
 import com.intellij.diff.merge.TextMergeRequest
 import com.intellij.openapi.Disposable
@@ -20,7 +21,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
-import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -44,12 +45,12 @@ internal class MergeConflictIterativeDataHolderTest {
     val request = withContext(Dispatchers.EDT) { createTextMergeRequest() }
 
     val holder = MergeConflictIterativeDataHolder(project, disposable)
-    val model = holder.prepareModelIfSupported(file, request)
-    assertNotNull(model, "A built-in text merge request must produce a model")
+    val model = assertInstanceOf(MergeModelPreparation.Prepared::class.java, holder.prepareModelIfSupported(file, request),
+                                 "A built-in text merge request must produce a model").model
 
     // A disposed model disposes its entire Disposer subtree; the probe lets us observe that without touching private state.
     val probe = Disposer.newDisposable()
-    Disposer.register(model!!, probe)
+    Disposer.register(model, probe)
     assertFalse(Disposer.isDisposed(probe))
 
     withContext(Dispatchers.EDT) {
@@ -68,7 +69,8 @@ internal class MergeConflictIterativeDataHolderTest {
     val createdModels = mutableListOf<Pair<VirtualFile, MergeConflictModel>>()
     val holder = MergeConflictIterativeDataHolder(project, disposable, onModelCreated = { file, model -> createdModels.add(file to model) })
 
-    val model = holder.prepareModelIfSupported(file, withContext(Dispatchers.EDT) { createTextMergeRequest() })
+    val model = assertInstanceOf(MergeModelPreparation.Prepared::class.java,
+                                 holder.prepareModelIfSupported(file, withContext(Dispatchers.EDT) { createTextMergeRequest() })).model
     // A second request for the same file gets the same model
     holder.prepareModelIfSupported(file, withContext(Dispatchers.EDT) { createTextMergeRequest() })
 
@@ -77,12 +79,26 @@ internal class MergeConflictIterativeDataHolderTest {
     withContext(Dispatchers.EDT) { holder.removeFiles(listOf(file)) }
   }
 
-  private fun createTextMergeRequest(): TextMergeRequest {
+  @Test
+  fun modelThatCannotWriteItsOutputIsNotKept(@TestDisposable disposable: Disposable): Unit = timeoutRunBlocking {
+    val file = LightVirtualFile("conflicts/sample.txt", "text")
+    val holder = MergeConflictIterativeDataHolder(project, disposable)
+
+    val request = withContext(Dispatchers.EDT) { createTextMergeRequest(isOutputWritable = false) }
+    val preparation = holder.prepareModelIfSupported(file, request)
+
+    assertEquals(MergeModelPreparation.Failed(MergeRediffResult.ReadOnlyOutput), preparation)
+    withContext(Dispatchers.EDT) {
+      assertNull(holder.getMergeConflictModel(file), "The holder must not keep a model that cannot write its output")
+    }
+  }
+
+  private fun createTextMergeRequest(isOutputWritable: Boolean = true): TextMergeRequest {
     val factory = DiffContentFactory.getInstance()
     val left = factory.create("left\n")
     val base = factory.create("base\n")
     val right = factory.create("right\n")
-    val output = factory.create("").apply { document.setReadOnly(false) }
+    val output = factory.create("").apply { document.setReadOnly(!isOutputWritable) }
     return object : TextMergeRequest() {
       override fun getTitle(): String? = null
       override fun applyResult(result: MergeResult) {}

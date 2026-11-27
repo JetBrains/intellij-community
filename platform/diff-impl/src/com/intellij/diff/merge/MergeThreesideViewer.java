@@ -3,10 +3,8 @@ package com.intellij.diff.merge;
 
 import com.intellij.codeInsight.multiverse.EditorContextManager;
 import com.intellij.diff.DiffContext;
-import com.intellij.diff.InvalidDiffRequestException;
 import com.intellij.diff.actions.ProxyUndoRedoAction;
 import com.intellij.diff.comparison.ComparisonPolicy;
-import com.intellij.diff.comparison.DiffTooBigException;
 import com.intellij.diff.fragments.MergeLineFragment;
 import com.intellij.diff.requests.ContentDiffRequest;
 import com.intellij.diff.statistics.MergeAction;
@@ -18,7 +16,6 @@ import com.intellij.diff.statistics.SideAppliedFrom;
 import com.intellij.diff.tools.holders.EditorHolderFactory;
 import com.intellij.diff.tools.holders.TextEditorHolder;
 import com.intellij.diff.tools.simple.ThreesideTextDiffViewerEx;
-import com.intellij.diff.tools.util.DiffNotifications;
 import com.intellij.diff.tools.util.FoldingModelSupport;
 import com.intellij.diff.tools.util.KeyboardModifierListener;
 import com.intellij.diff.tools.util.StatusPanel;
@@ -571,7 +568,11 @@ public class MergeThreesideViewer extends ThreesideTextDiffViewerEx {
 
   protected @NotNull Runnable doPerformRediff() {
     try {
-      MergeDiffData mergeDiffData = model.rediffBlocking(myCurrentIgnorePolicy, myResolveImportConflicts);
+      MergeRediffResult result = model.rediffBlocking(myCurrentIgnorePolicy, myResolveImportConflicts);
+      if (!(result instanceof MergeRediffResult.Success success)) {
+        return applyNotification(MergeRediffResultKt.createRediffFailureNotification((MergeRediffResult.Failure)result));
+      }
+      MergeDiffData mergeDiffData = success.getData();
 
       myPsiFiles = mergeDiffData.getPsiFiles();
       myResolveImportsPossible = mergeDiffData.isImportResolutionPossible();
@@ -581,12 +582,6 @@ public class MergeThreesideViewer extends ThreesideTextDiffViewerEx {
       FoldingModelSupport.Data foldingState = myFoldingModel.createState(fragments, getFoldingModelSettings());
 
       return () -> apply(foldingState);
-    }
-    catch (DiffTooBigException e) {
-      return applyNotification(DiffNotifications.createDiffTooBig());
-    }
-    catch (InvalidDiffRequestException e) {
-      return applyNotification(DiffNotifications.createReadOnlyFile());
     }
     catch (ProcessCanceledException e) {
       throw e;

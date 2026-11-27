@@ -29,6 +29,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
@@ -50,7 +51,7 @@ internal class MultipleFileMergeModelTest {
       val unmergeable = LightVirtualFile("submodule", "")
       val model = createModel(listOf(mergeable, unmergeable), TestMergeProvider(mergeable = setOf(mergeable)), disposable)
 
-      assertNull(model.prepareMergeModel(unmergeable))
+      assertEquals(MergeModelResult.Skipped, model.prepareMergeModel(unmergeable))
       withContext(Dispatchers.EDT) {
         model.showMergeViewers(listOf(unmergeable), FileOpenedFrom.RESOLVE_BUTTON)
       }
@@ -78,7 +79,7 @@ internal class MultipleFileMergeModelTest {
       val model = createModel(listOf(file), TestMergeProvider(mergeable = setOf(file)), disposable)
       assertNull(model.state.value[file]!!.changes)
 
-      val mergeModel = model.prepareMergeModel(file)!!
+      val mergeModel = assertInstanceOf(MergeModelResult.Prepared::class.java, model.prepareMergeModel(file)).model
       assertEquals(MergeChangesState(all = 1, resolved = 0, resolvedConflicts = 0, hasAutoResolvableChanges = false, isReviewed = false),
                    model.state.value[file]!!.changes)
 
@@ -89,7 +90,7 @@ internal class MultipleFileMergeModelTest {
       withContext(Dispatchers.EDT) { model.revertResolution(listOf(file)) }
       assertNull(model.state.value[file]!!.changes)
 
-      model.prepareMergeModel(file)!!
+      assertInstanceOf(MergeModelResult.Prepared::class.java, model.prepareMergeModel(file))
       model.runOperation { acceptSide(listOf(file), Side.LEFT, SideAppliedFrom.BUTTON) }
       assertEquals(MergeChangesState(all = 1, resolved = 1, resolvedConflicts = 1, hasAutoResolvableChanges = false, isReviewed = true),
                    model.state.value[file]!!.changes)
@@ -167,7 +168,7 @@ internal class MultipleFileMergeModelTest {
       val provider =
         TestMergeProvider(mergeable = setOf(file), base = "alpha\n=\nbeta\n", yours = "ALPHA\n=\nbeta\n", theirs = "alpha\n=\nBETA\n")
       val model = createModel(listOf(file), provider, disposable)
-      model.prepareMergeModel(file)!!
+      assertInstanceOf(MergeModelResult.Prepared::class.java, model.prepareMergeModel(file))
       // The user sees the file in the merge viewer, and closes the viewer
       withContext(Dispatchers.EDT) { model.applyViewerResult(file, MergeResult.CANCEL) }
       assertEquals(MergeChangesState(all = 2, resolved = 0, resolvedConflicts = 0, hasAutoResolvableChanges = true, isReviewed = true),
