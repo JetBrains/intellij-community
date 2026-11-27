@@ -37,6 +37,27 @@ Before you plan, edit or review code that reads, sets, stores or tests a Python 
 [`python-sdk/AGENTS.md`](../python-sdk/AGENTS.md). The guide explains the interpreter library flow: how a module
 names its interpreter, where the facts live, and which API to use.
 
+## Never use the module API. Use the Python project facade
+
+This rule is for all teams and all production code in `community/python/` and `python/`, Django and jupyter-py
+included.
+
+JetBrains Light has no `ModuleManager`, no module listeners and no `ModuleRootManager`. Read the Python projects, their
+roots and their changes only through the facade, so that only the facade changes for JetBrains Light:
+
+| Do not use | Use |
+| --- | --- |
+| `ModuleManager.getInstance(project).modules`, `project.modules` | `project.evoPyProjects()` or `EvoPyProjectModel.getInstance(project).snapshot()`. Without suspension: `snapshotOrNull()`, or `project.getPyProjectsWithoutJpsSync()` |
+| `ModuleManager.findModuleByName` | `project.findPyProjectByName(name)` |
+| `ModuleRootManager` content, source, test and excluded roots | `PyProject.contentRoots`, `sourceRoots()`, `testSourceRoots`, `excludeRoots`, `sourceAndContentRoots`, `containsFile()`, in a read action |
+| `ModuleListener`, `ModuleRootListener` | `EvoPyProjectModel.snapshotFlow()`. Below `intellij.python.pyproject`: `project.pyProjectRootsChanges()` |
+
+* A `PyProject` already is a Python module. Do not filter the modules yourself.
+* Take `PyProject.residesOnModule` only at a platform API that needs a `Module`.
+* Code that creates or edits modules can use the module API.
+* `PythonModuleApiUsageTest` in `tests/ideaProjectStructure` fails on a new use. Do not add an entry to its allow list. Add
+  the API that you need to the facade instead.
+
 ## Read a Caffeine `AsyncCache` with `getOrLoad`
 
 This rule is for all teams and all code in this directory.
