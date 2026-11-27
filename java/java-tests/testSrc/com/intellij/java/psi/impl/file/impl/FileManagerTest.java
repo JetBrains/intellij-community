@@ -1,8 +1,12 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.java.psi.impl.file.impl;
 
+import com.intellij.JavaTestUtil;
+import com.intellij.codeInsight.HeavyJavaCodeInsightFixture;
 import com.intellij.ide.highlighter.JavaFileType;
 import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.application.ReadAction;
+import com.intellij.openapi.application.WriteAction;
 import com.intellij.openapi.command.CommandProcessor;
 import com.intellij.openapi.command.WriteCommandAction;
 import com.intellij.openapi.diagnostic.Logger;
@@ -10,6 +14,8 @@ import com.intellij.openapi.fileTypes.ExtensionFileNameMatcher;
 import com.intellij.openapi.fileTypes.FileTypeManager;
 import com.intellij.openapi.fileTypes.FileTypes;
 import com.intellij.openapi.fileTypes.impl.FileTypeManagerImpl;
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.roots.ModuleRootModificationUtil;
 import com.intellij.openapi.util.Comparing;
 import com.intellij.openapi.util.SystemInfo;
@@ -26,14 +32,21 @@ import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiJavaFile;
 import com.intellij.psi.PsiPlainTextFile;
 import com.intellij.psi.codeStyle.CodeStyleManager;
+import com.intellij.psi.impl.JavaPsiFacadeEx;
+import com.intellij.psi.impl.PsiManagerEx;
 import com.intellij.psi.impl.file.impl.FileManagerEx;
 import com.intellij.psi.impl.file.impl.JavaFileManager;
 import com.intellij.psi.impl.source.PostprocessReformattingAspect;
 import com.intellij.psi.search.GlobalSearchScope;
-import com.intellij.testFramework.JavaPsiTestCase;
+import com.intellij.testFramework.EdtTestUtil;
+import com.intellij.testFramework.IndexingTestUtil;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.PsiTestUtil;
 import com.intellij.testFramework.VfsTestUtil;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -43,8 +56,28 @@ import java.util.Collections;
 import java.util.jar.JarOutputStream;
 import java.util.zip.ZipEntry;
 
-public class FileManagerTest extends JavaPsiTestCase {
+import static com.intellij.codeInsight.HeavyJavaCodeInsightFixture.createChildData;
+import static com.intellij.codeInsight.HeavyJavaCodeInsightFixture.createChildDirectory;
+import static com.intellij.codeInsight.HeavyJavaCodeInsightFixture.heavyJavaCodeInsightFixture;
+import static com.intellij.codeInsight.HeavyJavaCodeInsightFixture.setFileText;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.fail;
+
+@TestApplication
+public class FileManagerTest {
   private static final Logger LOG = Logger.getInstance(FileManagerTest.class);
+
+  private final TestFixture<HeavyJavaCodeInsightFixture> heavyFixture = heavyJavaCodeInsightFixture(JavaTestUtil.getJavaTestDataPath());
+
+  private Project myProject;
+  private Module myModule;
+  private PsiManagerEx myPsiManager;
 
   private VirtualFile myPrjDir1;
   private VirtualFile myPrjDir2;
@@ -53,13 +86,15 @@ public class FileManagerTest extends JavaPsiTestCase {
   private VirtualFile myClsDir1;
   private VirtualFile myExcludedDir1;
 
-  @Override
-  protected void setUp() throws Exception {
-    super.setUp();
+  @BeforeEach
+  void setUp() {
+    HeavyJavaCodeInsightFixture fixture = heavyFixture.get();
+    myProject = fixture.getProject();
+    myModule = fixture.getModule();
+    myPsiManager = fixture.getPsiManager();
+    VirtualFile rootVFile = fixture.createTempVirtualDir();
 
-    VirtualFile rootVFile = getTempDir().createVirtualDir();
-
-    ApplicationManager.getApplication().runWriteAction(() -> {
+    WriteAction.runAndWait(() -> {
       VirtualFile found = VirtualFileManager.getInstance().findFileByUrl(rootVFile.getUrl());
       LOG.assertTrue(Comparing.equal(found, rootVFile));
 
@@ -82,6 +117,7 @@ public class FileManagerTest extends JavaPsiTestCase {
     });
   }
 
+  @Test
   public void testFindFile() {
     VirtualFile txtFile = createChildData(myPrjDir1, "a.txt");
     VirtualFile txtFile1 = createChildData(myPrjDir1.getParent(), "a.txt");
@@ -93,29 +129,32 @@ public class FileManagerTest extends JavaPsiTestCase {
 
     FileManagerEx fileManager = myPsiManager.getFileManagerEx();
 
-    PsiFile txtPsiFile = fileManager.findFile(txtFile);
-    assertTrue(txtPsiFile instanceof PsiPlainTextFile);
+    ReadAction.runBlocking(() -> {
+      PsiFile txtPsiFile = fileManager.findFile(txtFile);
+      assertInstanceOf(PsiPlainTextFile.class, txtPsiFile);
 
-    PsiFile txtPsiFile1 = fileManager.findFile(txtFile1);
-    assertTrue(txtPsiFile1 instanceof PsiPlainTextFile);
+      PsiFile txtPsiFile1 = fileManager.findFile(txtFile1);
+      assertInstanceOf(PsiPlainTextFile.class, txtPsiFile1);
 
-    PsiFile javaPsiFile = fileManager.findFile(javaFile);
-    assertTrue(javaPsiFile instanceof PsiJavaFile);
+      PsiFile javaPsiFile = fileManager.findFile(javaFile);
+      assertInstanceOf(PsiJavaFile.class, javaPsiFile);
 
-    PsiFile javaPsiFile1 = fileManager.findFile(javaFile1);
-    assertTrue(javaPsiFile1 instanceof PsiJavaFile);
+      PsiFile javaPsiFile1 = fileManager.findFile(javaFile1);
+      assertInstanceOf(PsiJavaFile.class, javaPsiFile1);
 
-    PsiFile compiledPsiFile = fileManager.findFile(compiledFileInSrc);
-    assertInstanceOf(compiledPsiFile, PsiBinaryFile.class);
+      PsiFile compiledPsiFile = fileManager.findFile(compiledFileInSrc);
+      assertInstanceOf(PsiBinaryFile.class, compiledPsiFile);
 
-    PsiFile compiledPsiFile1 = fileManager.findFile(compiledFileInCls);
-    assertTrue(compiledPsiFile1 instanceof PsiJavaFile);
-    assertTrue(compiledPsiFile1 instanceof PsiCompiledElement);
+      PsiFile compiledPsiFile1 = fileManager.findFile(compiledFileInCls);
+      assertInstanceOf(PsiJavaFile.class, compiledPsiFile1);
+      assertInstanceOf(PsiCompiledElement.class, compiledPsiFile1);
 
-    PsiFile excludedPsiFile = fileManager.findFile(excludedFile);
-    assertNotNull(excludedPsiFile);
+      PsiFile excludedPsiFile = fileManager.findFile(excludedFile);
+      assertNotNull(excludedPsiFile);
+    });
   }
 
+  @Test
   public void testFindDirectory() {
     VirtualFile dir = createChildDirectory(myPrjDir1, "dir");
     VirtualFile dir1 = createChildDirectory(myPrjDir1.getParent(), "dir");
@@ -124,85 +163,95 @@ public class FileManagerTest extends JavaPsiTestCase {
 
     FileManagerEx fileManager = myPsiManager.getFileManagerEx();
 
-    PsiDirectory psiDir = fileManager.findDirectory(dir);
-    assertNotNull(psiDir);
+    ReadAction.runBlocking(() -> {
+      PsiDirectory psiDir = fileManager.findDirectory(dir);
+      assertNotNull(psiDir);
 
-    PsiDirectory psiDir1 = fileManager.findDirectory(dir1);
-    assertNotNull(psiDir1);
+      PsiDirectory psiDir1 = fileManager.findDirectory(dir1);
+      assertNotNull(psiDir1);
 
-    PsiDirectory excludedPsiDir = fileManager.findDirectory(excludedDir);
-    assertNotNull(excludedPsiDir);
+      PsiDirectory excludedPsiDir = fileManager.findDirectory(excludedDir);
+      assertNotNull(excludedPsiDir);
 
-    PsiDirectory ignoredPsiDir = fileManager.findDirectory(ignoredDir);
-    assertNull(ignoredPsiDir);
+      PsiDirectory ignoredPsiDir = fileManager.findDirectory(ignoredDir);
+      assertNull(ignoredPsiDir);
+    });
   }
 
+  @Test
   public void testDeleteFile() {
     final VirtualFile file = createChildData(myPrjDir1, "a.txt");
 
     FileManagerEx fileManager = myPsiManager.getFileManagerEx();
-    fileManager.findFile(file);
+    ReadAction.runBlocking(() -> fileManager.findFile(file));
 
-    WriteCommandAction.writeCommandAction(getProject()).run(() -> delete(file));
+    WriteCommandAction.writeCommandAction(myProject).run(() -> VfsTestUtil.deleteFile(file));
 
 
-    fileManager.checkConsistency();
+    ReadAction.runBlocking(() -> fileManager.checkConsistency());
   }
 
+  @Test
   public void testDeleteDir() {
     final VirtualFile dir = createChildDirectory(myPrjDir1, "dir");
     VirtualFile dir1 = createChildDirectory(dir, "dir1");
     VirtualFile file = createChildData(dir1, "a.txt");
 
     FileManagerEx fileManager = myPsiManager.getFileManagerEx();
-    fileManager.findFile(file);
+    ReadAction.runBlocking(() -> fileManager.findFile(file));
 
-    WriteCommandAction.writeCommandAction(getProject()).run(() -> delete(dir));
+    WriteCommandAction.writeCommandAction(myProject).run(() -> VfsTestUtil.deleteFile(dir));
 
 
-    fileManager.checkConsistency();
+    ReadAction.runBlocking(() -> fileManager.checkConsistency());
   }
 
+  @Test
   public void testChangeFileTypeOnRename() throws IOException {
     final VirtualFile file = createChildData(myPrjDir1, "aaa.txt");
 
     FileManagerEx fileManager = myPsiManager.getFileManagerEx();
-    fileManager.findFile(file);
+    ReadAction.runBlocking(() -> fileManager.findFile(file));
 
-    WriteCommandAction.writeCommandAction(getProject()).run(() -> file.rename(null, "bbb.jsp"));
+    WriteCommandAction.writeCommandAction(myProject).run(() -> file.rename(null, "bbb.jsp"));
 
 
-    fileManager.checkConsistency();
+    ReadAction.runBlocking(() -> fileManager.checkConsistency());
   }
 
+  @Test
   public void testIgnoreFileOnRename() throws IOException {
     final VirtualFile file = createChildData(myPrjDir1, "aaa.txt");
 
     FileManagerEx fileManager = myPsiManager.getFileManagerEx();
-    fileManager.findFile(file);
+    ReadAction.runBlocking(() -> fileManager.findFile(file));
 
-    WriteCommandAction.writeCommandAction(getProject()).run(() -> file.rename(null, "CVS"));
+    WriteCommandAction.writeCommandAction(myProject).run(() -> file.rename(null, "CVS"));
 
 
-    fileManager.checkConsistency();
+    ReadAction.runBlocking(() -> fileManager.checkConsistency());
   }
 
+  @Test
   public void testIgnoreDirOnRename() throws IOException {
     final VirtualFile dir = createChildDirectory(myPrjDir1, "dir");
     VirtualFile dir1 = createChildDirectory(dir, "dir1");
     VirtualFile file = createChildData(dir, "aaa.txt");
 
     FileManagerEx fileManager = myPsiManager.getFileManagerEx();
-    fileManager.findDirectory(dir);
-    fileManager.findDirectory(dir1);
-    fileManager.findFile(file);
+    ReadAction.runBlocking(() -> {
+      fileManager.findDirectory(dir);
+      fileManager.findDirectory(dir1);
+      fileManager.findFile(file);
+    });
 
-    WriteCommandAction.writeCommandAction(getProject()).run(() -> dir.rename(null, "CVS"));
+    WriteCommandAction.writeCommandAction(myProject).run(() -> dir.rename(null, "CVS"));
 
 
-    fileManager.checkConsistency();
+    ReadAction.runBlocking(() -> fileManager.checkConsistency());
   }
 
+  @Test
   public void testMoveUnderExcluded() throws IOException {
     final VirtualFile dir = createChildDirectory(myPrjDir1, "dir");
 
@@ -210,22 +259,25 @@ public class FileManagerTest extends JavaPsiTestCase {
     VirtualFile dir2 = createChildDirectory(myPrjDir2, "dir2");
 
     FileManagerEx fileManager = myPsiManager.getFileManagerEx();
-    assertNotNull(fileManager.findDirectory(dir));
+    ReadAction.runBlocking(() -> assertNotNull(fileManager.findDirectory(dir)));
 
-    PsiFile psiFile2 = fileManager.findFile(file2);
-    PsiDirectory psiDir2 = fileManager.findDirectory(dir2);
+    PsiFile psiFile2 = ReadAction.computeBlocking(() -> fileManager.findFile(file2));
+    PsiDirectory psiDir2 = ReadAction.computeBlocking(() -> fileManager.findDirectory(dir2));
 
-    WriteCommandAction.writeCommandAction(getProject()).run(() -> dir.move(null, myExcludedDir1));
+    WriteCommandAction.writeCommandAction(myProject).run(() -> dir.move(null, myExcludedDir1));
 
 
-    PsiFile _psiFile2 = fileManager.findFile(file2);
-    assertEquals(psiFile2, _psiFile2);
-    PsiDirectory _psiDir2 = fileManager.findDirectory(dir2);
-    assertEquals(psiDir2, _psiDir2);
+    ReadAction.runBlocking(() -> {
+      PsiFile _psiFile2 = fileManager.findFile(file2);
+      assertEquals(psiFile2, _psiFile2);
+      PsiDirectory _psiDir2 = fileManager.findDirectory(dir2);
+      assertEquals(psiDir2, _psiDir2);
 
-    fileManager.checkConsistency();
+      fileManager.checkConsistency();
+    });
   }
 
+  @Test
   public void testAddExcludedDir() {
     VirtualFile dir1 = createChildDirectory(createChildDirectory(myPrjDir1, "dir"), "dir1");
 
@@ -233,25 +285,28 @@ public class FileManagerTest extends JavaPsiTestCase {
     VirtualFile dir2 = createChildDirectory(myPrjDir2, "dir2");
 
     FileManagerEx fileManager = myPsiManager.getFileManagerEx();
-    assertNotNull(fileManager.findDirectory(dir1));
+    ReadAction.runBlocking(() -> assertNotNull(fileManager.findDirectory(dir1)));
 
-    PsiFile psiFile2 = fileManager.findFile(file2);
-    PsiDirectory psiDir2 = fileManager.findDirectory(dir2);
+    PsiFile psiFile2 = ReadAction.computeBlocking(() -> fileManager.findFile(file2));
+    PsiDirectory psiDir2 = ReadAction.computeBlocking(() -> fileManager.findDirectory(dir2));
     assertNotNull(psiDir2);
     PsiTestUtil.addExcludedRoot(myModule, dir1);
-    PsiFile _psiFile2 = fileManager.findFile(file2);
-    assertSame(psiFile2, _psiFile2);
-    PsiDirectory _psiDir2 = fileManager.findDirectory(dir2);
-    assertNotNull(_psiDir2);
-    assertEquals(psiDir2, _psiDir2);
+    ReadAction.runBlocking(() -> {
+      PsiFile _psiFile2 = fileManager.findFile(file2);
+      assertSame(psiFile2, _psiFile2);
+      PsiDirectory _psiDir2 = fileManager.findDirectory(dir2);
+      assertNotNull(_psiDir2);
+      assertEquals(psiDir2, _psiDir2);
 
-    fileManager.checkConsistency();
+      fileManager.checkConsistency();
+    });
   }
 
+  @Test
   public void testChangeFileTypes() {
     final VirtualFile file = createChildData(myPrjDir1, "aaa.txt");
 
-    WriteCommandAction.writeCommandAction(getProject()).run(() -> {
+    WriteCommandAction.writeCommandAction(myProject).run(() -> {
       FileTypeManagerImpl fileTypeManager = (FileTypeManagerImpl)FileTypeManager.getInstance();
       try {
         FileManagerEx fileManager = myPsiManager.getFileManagerEx();
@@ -269,44 +324,49 @@ public class FileManagerTest extends JavaPsiTestCase {
     });
   }
 
+  @Test
   public void testFindClass1() {
     VirtualFile packDir = createChildDirectory(mySrcDir1, "pack");
     final VirtualFile file1 = createChildData(packDir, "A.java");
     final VirtualFile file2 = createChildData(mySrcDir2, "B.java");
-    ApplicationManager.getApplication().runWriteAction(() -> {
+    WriteAction.runAndWait(() -> {
       setFileText(file1, "package pack; class A{ class Inner{ class InnerInner }}");
       setFileText(file2, "class B{ }");
     });
 
 
-    PsiDocumentManager.getInstance(myProject).commitAllDocuments();
+    EdtTestUtil.runInEdtAndWait(() -> PsiDocumentManager.getInstance(myProject).commitAllDocuments());
 
     JavaFileManager fileManager = JavaFileManager.getInstance(myProject);
-    PsiClass aClass1 = fileManager.findClass("pack.A", GlobalSearchScope.allScope(myProject));
-    assertNotNull(aClass1);
-    assertEquals("pack.A", aClass1.getQualifiedName());
+    ReadAction.runBlocking(() -> {
+      PsiClass aClass1 = fileManager.findClass("pack.A", GlobalSearchScope.allScope(myProject));
+      assertNotNull(aClass1);
+      assertEquals("pack.A", aClass1.getQualifiedName());
 
-    PsiClass aClass2 = fileManager.findClass("B", GlobalSearchScope.allScope(myProject));
-    assertNotNull(aClass2);
-    assertEquals("B", aClass2.getQualifiedName());
+      PsiClass aClass2 = fileManager.findClass("B", GlobalSearchScope.allScope(myProject));
+      assertNotNull(aClass2);
+      assertEquals("B", aClass2.getQualifiedName());
 
-    PsiClass aClass3 = fileManager.findClass("pack.A.Inner", GlobalSearchScope.allScope(myProject));
-    assertNotNull(aClass3);
-    assertEquals("pack.A.Inner", aClass3.getQualifiedName());
+      PsiClass aClass3 = fileManager.findClass("pack.A.Inner", GlobalSearchScope.allScope(myProject));
+      assertNotNull(aClass3);
+      assertEquals("pack.A.Inner", aClass3.getQualifiedName());
 
-    PsiClass aClass4 = fileManager.findClass("pack.A.Inner.InnerInner", GlobalSearchScope.allScope(myProject));
-    assertNotNull(aClass4);
-    assertEquals("pack.A.Inner.InnerInner", aClass4.getQualifiedName());
+      PsiClass aClass4 = fileManager.findClass("pack.A.Inner.InnerInner", GlobalSearchScope.allScope(myProject));
+      assertNotNull(aClass4);
+      assertEquals("pack.A.Inner.InnerInner", aClass4.getQualifiedName());
+    });
   }
 
+  @Test
   public void testDeleteRootFile() {
-    WriteCommandAction.writeCommandAction(getProject()).run(() -> delete(myPrjDir1));
+    WriteCommandAction.writeCommandAction(myProject).run(() -> VfsTestUtil.deleteFile(myPrjDir1));
 
 
     FileManagerEx fileManager = myPsiManager.getFileManagerEx();
-    fileManager.checkConsistency();
+    ReadAction.runBlocking(() -> fileManager.checkConsistency());
   }
 
+  @Test
   public void testModifyJar() throws Exception {
     String jarPath = myPrjDir1.getPath().replace('/', File.separatorChar) + File.separatorChar + "test.jar";
     try (JarOutputStream out = new JarOutputStream(new FileOutputStream(jarPath))) {
@@ -321,13 +381,18 @@ public class FileManagerTest extends JavaPsiTestCase {
     FileManagerEx fileManager = myPsiManager.getFileManagerEx();
 
     ModuleRootModificationUtil.addModuleLibrary(myModule, "myLib", Collections.emptyList(), Collections.singletonList(jarVFile.getUrl()));
+    // the dumb mode of the root change must end before the PSI directory of the jar is cached, as on the EDT
+    IndexingTestUtil.waitUntilIndexesAreReady(myProject);
 
-    fileManager.checkConsistency();
+    PsiJavaFile psiFile = ReadAction.computeBlocking(() -> {
+      fileManager.checkConsistency();
 
-    PsiDirectory psiDir = myPsiManager.findDirectory(jarVFile);
-    PsiJavaFile psiFile = (PsiJavaFile)psiDir.findFile("Test.java");
-    PsiClass[] classes = psiFile.getClasses();
-    assertEquals(1, classes.length);
+      PsiDirectory psiDir = myPsiManager.findDirectory(jarVFile);
+      PsiJavaFile result = (PsiJavaFile)psiDir.findFile("Test.java");
+      PsiClass[] classes = result.getClasses();
+      assertEquals(1, classes.length);
+      return result;
+    });
     final long oldTimestamp = new File(jarPath).lastModified();
 
     Thread.sleep(DELAY_FOR_JAR_MODIFICATION);
@@ -338,59 +403,65 @@ public class FileManagerTest extends JavaPsiTestCase {
     }
     final long newTimestamp = new File(jarPath).lastModified();
 
-    assertFalse(oldTimestamp == newTimestamp);
+    assertNotEquals(oldTimestamp, newTimestamp);
 
     VfsTestUtil.syncRefresh();
-    PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+    EdtTestUtil.runInEdtAndWait(() -> PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue());
 
-    fileManager.checkConsistency();
+    ReadAction.runBlocking(() -> fileManager.checkConsistency());
 
-    myJavaFacade.findClass("Test");
-    myJavaFacade.findClass("Test1");
+    JavaPsiFacadeEx myJavaFacade = heavyFixture.get().getJavaFacade();
+    ReadAction.runBlocking(() -> {
+      myJavaFacade.findClass("Test");
+      myJavaFacade.findClass("Test1");
 
-    assertFalse(psiFile.isValid());
+      assertFalse(psiFile.isValid());
 
-    VirtualFile jarVFile1 =
-      JarFileSystem.getInstance().findFileByPath(jarPath.replace(File.separatorChar, '/') + JarFileSystem.JAR_SEPARATOR);
-    PsiDirectory psiDir1 = myPsiManager.findDirectory(jarVFile1);
-    psiDir1.getFiles();
-    PsiFile file1 = psiDir1.findFile("Test1.java");
-    if (!(file1 instanceof PsiJavaFile)) {
-      System.err.println("Wrong file: " + file1);
-      System.err.println("Java ext file type " + FileTypeManager.getInstance().getFileTypeByExtension("java"));
-      System.err.println("Java assocs:" + FileTypeManager.getInstance().getAssociations(JavaFileType.INSTANCE));
-      System.err.println("Plain text assocs" + FileTypeManager.getInstance().getAssociations(FileTypes.PLAIN_TEXT));
-      System.err.println("File path: " + file1.getVirtualFile().getPresentableUrl());
-      fail();
-    }
-    PsiJavaFile psiFile1 = (PsiJavaFile)file1;
-    PsiClass[] classes1 = psiFile1.getClasses();
-    assertEquals(1, classes1.length);
+      VirtualFile jarVFile1 =
+        JarFileSystem.getInstance().findFileByPath(jarPath.replace(File.separatorChar, '/') + JarFileSystem.JAR_SEPARATOR);
+      PsiDirectory psiDir1 = myPsiManager.findDirectory(jarVFile1);
+      psiDir1.getFiles();
+      PsiFile file1 = psiDir1.findFile("Test1.java");
+      if (!(file1 instanceof PsiJavaFile)) {
+        System.err.println("Wrong file: " + file1);
+        System.err.println("Java ext file type " + FileTypeManager.getInstance().getFileTypeByExtension("java"));
+        System.err.println("Java assocs:" + FileTypeManager.getInstance().getAssociations(JavaFileType.INSTANCE));
+        System.err.println("Plain text assocs" + FileTypeManager.getInstance().getAssociations(FileTypes.PLAIN_TEXT));
+        System.err.println("File path: " + file1.getVirtualFile().getPresentableUrl());
+        fail();
+      }
+      PsiJavaFile psiFile1 = (PsiJavaFile)file1;
+      PsiClass[] classes1 = psiFile1.getClasses();
+      assertEquals(1, classes1.length);
+    });
   }
 
-  public void testReloadFromDisk() {
+  @Test
+  public void testReloadFromDisk() throws IOException {
     VirtualFile file = createChildData(mySrcDir1, "file.java");
     final String DISK_CONTENT = "class A{}";
-    setBinaryContent(file, DISK_CONTENT.getBytes(StandardCharsets.UTF_8));
+    WriteAction.runAndWait(() -> file.setBinaryContent(DISK_CONTENT.getBytes(StandardCharsets.UTF_8)));
 
-    final PsiFile psiFile = myPsiManager.findFile(file);
+    final PsiFile psiFile = ReadAction.computeBlocking(() -> myPsiManager.findFile(file));
 
-    CommandProcessor.getInstance().executeCommand(myProject, () -> {
+    EdtTestUtil.runInEdtAndWait(() -> CommandProcessor.getInstance().executeCommand(myProject, () -> {
       try {
         ApplicationManager.getApplication().runWriteAction(() -> {
           CodeStyleManager.getInstance(myProject).reformat(psiFile);
-          PostprocessReformattingAspect.getInstance(getProject()).doPostponedFormatting();
+          PostprocessReformattingAspect.getInstance(myProject).doPostponedFormatting();
           myPsiManager.reloadFromDisk(psiFile);
         });
       }
       catch (Exception e) {
         LOG.error(e);
       }
-    }, "", null);
+    }, "", null));
 
-    PsiDocumentManager.getInstance(getProject()).commitAllDocuments();
-    assertEquals(DISK_CONTENT, psiFile.getText());
-    assertEquals(file.getModificationStamp(), psiFile.getViewProvider().getModificationStamp());
+    EdtTestUtil.runInEdtAndWait(() -> PsiDocumentManager.getInstance(myProject).commitAllDocuments());
+    ReadAction.runBlocking(() -> {
+      assertEquals(DISK_CONTENT, psiFile.getText());
+      assertEquals(file.getModificationStamp(), psiFile.getViewProvider().getModificationStamp());
+    });
   }
 
   // timestamps should differ by at least 2 sec (see JarFileInfo.initZipFile())
