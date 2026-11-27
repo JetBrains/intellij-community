@@ -4,22 +4,23 @@ package com.intellij.psi;
 import com.intellij.psi.tree.IElementType;
 import com.intellij.psi.tree.java.IJavaElementType;
 import com.intellij.psi.tree.java.IKeywordElementType;
+import com.intellij.psi.tree.java.JavaReparseableTokenType;
 
 /**
  * @see com.intellij.java.syntax.element.JavaSyntaxTokenType
  */
 public interface JavaTokenType extends TokenType {
-  IElementType IDENTIFIER = new IJavaElementType("IDENTIFIER");
-  IElementType C_STYLE_COMMENT = new IJavaElementType("C_STYLE_COMMENT");
-  IElementType END_OF_LINE_COMMENT = new IJavaElementType("END_OF_LINE_COMMENT");
+  IElementType IDENTIFIER = new JavaReparseableTokenType("IDENTIFIER");
+  IElementType C_STYLE_COMMENT = new JavaReparseableTokenType("C_STYLE_COMMENT");
+  IElementType END_OF_LINE_COMMENT = new JavaReparseableTokenType("END_OF_LINE_COMMENT");
 
-  IElementType INTEGER_LITERAL = new IJavaElementType("INTEGER_LITERAL");
-  IElementType LONG_LITERAL = new IJavaElementType("LONG_LITERAL");
-  IElementType FLOAT_LITERAL = new IJavaElementType("FLOAT_LITERAL");
-  IElementType DOUBLE_LITERAL = new IJavaElementType("DOUBLE_LITERAL");
-  IElementType CHARACTER_LITERAL = new IJavaElementType("CHARACTER_LITERAL");
-  IElementType STRING_LITERAL = new IJavaElementType("STRING_LITERAL");
-  IElementType TEXT_BLOCK_LITERAL = new IJavaElementType("TEXT_BLOCK_LITERAL");
+  IElementType INTEGER_LITERAL = new JavaReparseableTokenType("INTEGER_LITERAL");
+  IElementType LONG_LITERAL = new JavaReparseableTokenType("LONG_LITERAL");
+  IElementType FLOAT_LITERAL = new JavaReparseableTokenType("FLOAT_LITERAL");
+  IElementType DOUBLE_LITERAL = new JavaReparseableTokenType("DOUBLE_LITERAL");
+  IElementType CHARACTER_LITERAL = new JavaReparseableTokenType("CHARACTER_LITERAL");
+  IElementType STRING_LITERAL = new JavaReparseableTokenType("STRING_LITERAL");
+  IElementType TEXT_BLOCK_LITERAL = new JavaReparseableTokenType("TEXT_BLOCK_LITERAL");
 
   IElementType STRING_TEMPLATE_BEGIN = new IJavaElementType("STRING_TEMPLATE_BEGIN");
   IElementType STRING_TEMPLATE_MID = new IJavaElementType("STRING_TEMPLATE_MID");
