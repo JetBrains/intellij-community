@@ -383,6 +383,20 @@ def _copies(ctx, descriptor_module, content_modules):
             copies[destination] = struct(file = data.file, entry = entry)
     return [copies[destination] for destination in sorted(copies)]
 
+def _placement(plugin_directory, jars, content_jars, copies):
+    files = {plugin_directory + "/" + jar.destination: jar.jar for jar in jars}
+    trees = {}
+    executables = []
+    for copy in copies:
+        destination = plugin_directory + "/" + copy.entry["destination"]
+        if copy.entry.get("tree"):
+            trees[destination] = copy.file
+            continue
+        files[destination] = copy.file
+        if copy.entry.get("mode") == "0755":
+            executables.append(destination)
+    return struct(files = files, trees = trees, executables = sorted(executables), sources = [jar.jar for jar in content_jars])
+
 def _content_jar_members(module):
     return [{"module": module.name}] + [{"library": library.label, "jars": [jar.path for jar in library.jars]} for library in module.libraries]
 
@@ -450,6 +464,9 @@ def _collect(ctx, stem, mode, main_module, plugin_directory, written, jars, cont
     )
     payload = depset([jar.jar for jar in all_jars] + copied_files)
     return struct(
+        # The fields of `DistPlacementInfo`. Only the layout knows the destination of a content module jar, so the
+        # placement names the jar in `sources`, and the component manifest gives its destination.
+        placement = _placement(plugin_directory, jars, content_jars, copies),
         # The fields of `IntellijDevComponentInfo`.
         name = main_module,
         manifest = manifest,
@@ -547,9 +564,10 @@ def ij_plugin_component(target, stamp_class):
     """The component of the `ij_plugin` target `target` in the mode `stamp_class`.
 
     Returns:
-        `struct(name, manifest, payload, plugin_classpath_part, plugin_classpath_prefix, runtime_layout, output_groups,
-        content)`. The first five are the fields of `IntellijDevComponentInfo`, `runtime_layout` has the fields of
-        `DistRuntimeLayoutInfo`, and `content` has the fields of `DistContentInfo`.
+        `struct(name, manifest, payload, plugin_classpath_part, plugin_classpath_prefix, placement, runtime_layout,
+        output_groups, content)`. The first five are the fields of `IntellijDevComponentInfo`, `placement` has the
+        fields of `DistPlacementInfo`, `runtime_layout` has the fields of `DistRuntimeLayoutInfo`, and `content` has the
+        fields of `DistContentInfo`.
     """
     if IjPluginComponentInfo not in target:
         fail("%s is no `ij_plugin` target" % target.label)
@@ -561,6 +579,7 @@ def ij_plugin_component(target, stamp_class):
         payload = component.payload,
         plugin_classpath_part = component.plugin_classpath_part,
         plugin_classpath_prefix = component.plugin_classpath_prefix,
+        placement = component.placement,
         runtime_layout = component.runtime_layout,
         output_groups = component.output_groups,
         content = info.content,

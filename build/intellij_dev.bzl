@@ -145,6 +145,11 @@ def _execroot_path(ctx, path):
     """The absolute path of the exec path `path`."""
     return "%s/execroot/%s/%s" % (OUTPUT_BASE, ctx.workspace_name, path)
 
+def _runfile_path(ctx, file):
+    """The runfile of `file` as the local layout of the composer names it, see `_runfile_path` of `intellij_dist.bzl`."""
+    path = file.short_path
+    return path[3:] if path.startswith("../") else ctx.workspace_name + "/" + path
+
 def _windows_path(label, path):
     """`path` with backslashes, for a line of a `.cmd` file. `cmd.exe` expands `%` and ends a quoted path at `"`, so both fail."""
     if "%" in path or '"' in path:
@@ -291,7 +296,7 @@ def _native_launch(ctx, os, dist, placement, flags, program_args):
     # `bazel run` starts the stub with these variables, and a run handler starts the launcher with them.
     launch_environment = dict(environment)
     launch_environment.update({"BUILD_WORKING_DIRECTORY": WORKSPACE_ROOT, "BUILD_WORKSPACE_DIRECTORY": WORKSPACE_ROOT})
-    ctx.actions.write(spec_file, json.encode({
+    spec = {
         "version": 1,
         "target": str(ctx.label),
         "root": _dev_home_root(),
@@ -310,7 +315,14 @@ def _native_launch(ctx, os, dist, placement, flags, program_args):
             "env": launch_environment,
             "unsetEnv": _BAZEL_RUN_REMOVED_VARIABLES,
         },
-    }))
+    }
+
+    # A placed source has no destination at analysis, so `dev-home` finds it by the runfile that the local layout names.
+    # Absent without one, so such a spec keeps its bytes.
+    sources = getattr(placement, "sources", None) or []
+    if sources:
+        spec["sources"] = {_runfile_path(ctx, file): _execroot_path(ctx, file.path) for file in sources}
+    ctx.actions.write(spec_file, json.encode(spec))
 
     if windows:
         ctx.actions.write(executable, _cmd_stub(ctx.label, tool_path, spec_path, program_args), is_executable = True)
@@ -321,7 +333,7 @@ def _native_launch(ctx, os, dist, placement, flags, program_args):
     # `dev-home` reads each one where Bazel wrote it, through the home spec, not through the runfiles tree.
     runfiles = ctx.runfiles(
         files = [executable, vm_options_file, spec_file],
-        transitive_files = depset(list(home.values()) + [dist.home]),
+        transitive_files = depset(list(home.values()) + sources + [dist.home]),
     ).merge(ctx.attr._dev_home[DefaultInfo].default_runfiles)
     runfiles = _merge_data(ctx, runfiles)
 

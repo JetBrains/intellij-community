@@ -34,6 +34,8 @@ DistPlacementInfo = provider(
         "files": "Dictionary from a file destination to its `File`.",
         "trees": "Dictionary from a directory destination to a directory `File` that holds every entry below it at the same relative path.",
         "executables": "The file destinations that need the executable bit.",
+        "sources": """Optional. The `File` of each file whose destination only the component manifest states. A content
+        module jar of an `ij_plugin` component is one, because only its layout file gives the destination.""",
     },
 )
 
@@ -47,7 +49,7 @@ IntellijDistInfo = provider(
         "home_prefix": "The directory below `home` that holds the home of the IDE: `Contents` for a macOS app, or `\"\"` for `home` itself. `home_prefix` of `dist_product_files.bzl` states the rule.",
         "ide_config": "The config file used by PreBuiltDevMain.",
         "runtime_files": "Component artifacts used directly by a local launch.",
-        "placement": "The merged `DistPlacementInfo` of a local launch as `struct(files, trees, executables)`. None for a full distribution or a component without a placement.",
+        "placement": "The merged `DistPlacementInfo` of a local launch as `struct(files, trees, executables, sources)`. None for a full distribution or a component without a placement.",
         "core_classpath": "The `core-classpath.txt` of a local launch as a file of its own, or None.",
         "plugin_classpath": "The `plugins/plugin-classpath.txt` of a local launch as a file of its own, or None.",
         "sibling_vm_options": "The sibling vmoptions file `<name>.dist.vmoptions` of an export, or None.",
@@ -567,6 +569,7 @@ def _merge_placements(ctx, components):
     files = {}
     trees = {}
     executables = []
+    sources = []
     owners = {}
     for component in components:
         placement = component.placement
@@ -580,14 +583,26 @@ def _merge_placements(ctx, components):
                 owners[destination] = kind
                 into[destination] = file
         executables.extend(placement.executables)
+        sources.extend(getattr(placement, "sources", None) or [])
     for destination in owners:
         for parent in _parents(destination):
             if parent in trees:
                 fail("%s: '%s' of %s is below '%s', which %s links as a whole" % (ctx.label, destination, owners[destination], parent, owners[parent]))
-    return struct(files = files, trees = trees, executables = executables)
+    return struct(files = files, trees = trees, executables = executables, sources = sources)
 
 # The token of a sibling vmoptions line that stands for the absolute path of the home of the export.
 _EXPORT_TOKEN = "${EXPORT}"
+
+def _placement_spec(placement):
+    """The placement of the composition spec. `sources` is absent without a placed source, so such a spec keeps its bytes."""
+    spec = {
+        "files": {destination: file.path for destination, file in placement.files.items()},
+        "trees": {destination: tree.path for destination, tree in placement.trees.items()},
+        "executables": placement.executables,
+    }
+    if placement.sources:
+        spec["sources"] = [source.path for source in placement.sources]
+    return spec
 
 def _sibling_vm_options(ctx, home):
     """Writes the sibling vmoptions file of the export `home`, or returns None when the rule states no line.
@@ -637,12 +652,13 @@ def _component_views(targets):
 def _ij_plugin_views(targets, stamp_class):
     """The component of each `ij_plugin` target in the mode `stamp_class`, as `_component_views` gives it.
 
-    It states no placement: the analysis does not know the place of a content module jar.
+    Its placement names each content module jar in `sources`, because only the component manifest states its
+    destination.
     """
     views = []
     for target in targets:
         component = ij_plugin_component(target, stamp_class)
-        views.append(struct(info = component, placement = None, output_groups = component.output_groups))
+        views.append(struct(info = component, placement = component.placement, output_groups = component.output_groups))
     return views
 
 def _compose(ctx, component_views):
@@ -696,11 +712,7 @@ def _compose(ctx, component_views):
             "sourceRunfiles": {file.path: _runfile_path(ctx, file) for file in runtime_files.to_list()} if local_launch else None,
             "sourceDirectoryRunfiles": {file.path: _runfile_path(ctx, file) for file in component_files.to_list() if file.is_directory},
             "sourceBindings": source_bindings.path if source_bindings else None,
-            "placement": {
-                "files": {destination: file.path for destination, file in placement.files.items()},
-                "trees": {destination: tree.path for destination, tree in placement.trees.items()},
-                "executables": placement.executables,
-            } if placement else None,
+            "placement": _placement_spec(placement) if placement else None,
         }),
     )
 
