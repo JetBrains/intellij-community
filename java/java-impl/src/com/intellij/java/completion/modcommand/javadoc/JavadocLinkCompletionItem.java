@@ -10,8 +10,8 @@ import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.editor.RangeMarker;
 import com.intellij.openapi.util.NlsSafe;
 import com.intellij.openapi.util.TextRange;
-import com.intellij.psi.PsiDocumentManager;
 import com.intellij.psi.PsiField;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Unmodifiable;
 
@@ -20,6 +20,7 @@ import java.util.stream.Collectors;
 
 /// Wrapper that adds a `{@link object }` or `[object]` link around the output of the `delegate` completion item
 @NotNullByDefault
+@ApiStatus.Internal
 public final class JavadocLinkCompletionItem<T> extends PsiUpdateCompletionItem<T> {
   private final PsiUpdateCompletionItem<T> delegate;
   private final JavadocModCompletionItemProvider.LinkFormat linkFormat;
@@ -94,7 +95,7 @@ public final class JavadocLinkCompletionItem<T> extends PsiUpdateCompletionItem<
     actionContext = actionContext.withOffset(startOffset + linkFormat.prefix().length())
       .withSelection(newSelection);
 
-    PsiDocumentManager.getInstance(updater.getProject()).commitDocument(document);
+    updater.commitDocument();
     RangeMarker linkMarker =
       document.createRangeMarker(TextRange.create(qualifierStart, updater.getCaretOffset() + linkFormat.suffix().length()));
 

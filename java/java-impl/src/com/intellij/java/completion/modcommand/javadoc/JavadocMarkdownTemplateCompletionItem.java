@@ -36,7 +36,7 @@ public final class JavadocMarkdownTemplateCompletionItem extends PsiUpdateComple
   public void update(ActionContext actionContext, InsertionContext insertionContext, ModPsiUpdater updater) {
     String docs = "\n" + getTemplate();
     updater.getDocument().replaceString(actionContext.selection().getStartOffset(), actionContext.selection().getEndOffset(), docs);
-    PsiDocumentManager.getInstance(updater.getProject()).commitDocument(updater.getDocument());
+    updater.commitDocument();
 
     PsiComment comment =
       PsiTreeUtil.getParentOfType(updater.getPsiFile().findElementAt(actionContext.selection().getStartOffset() - 1), PsiComment.class);
@@ -44,7 +44,6 @@ public final class JavadocMarkdownTemplateCompletionItem extends PsiUpdateComple
 
     CodeStyleManager codeStyleManager = CodeStyleManager.getInstance(updater.getProject());
     CodeDocumentationUtil.formatComment(updater.getPsiFile(), comment, codeStyleManager);
-
     PsiDocumentManager.getInstance(updater.getProject()).doPostponedOperationsAndUnblockDocument(updater.getDocument());
 
     updater.getDocument().insertString(comment.getTextRange().getStartOffset() + 3, " ");

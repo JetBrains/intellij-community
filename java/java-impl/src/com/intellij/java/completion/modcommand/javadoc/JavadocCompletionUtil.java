@@ -80,7 +80,7 @@ public final class JavadocCompletionUtil {
     return new CommonCompletionItem.InsertionAwareUpdateHandler() {
       @Override
       public void update(int completionStart, ModPsiUpdater updater, ModCompletionItem.InsertionContext insertionContext) {
-        PsiDocumentManager.getInstance(updater.getProject()).commitDocument(updater.getDocument());
+        updater.commitDocument();
 
         Document document = updater.getDocument();
         final CharSequence chars = document.getCharsSequence();
@@ -139,7 +139,7 @@ public final class JavadocCompletionUtil {
         int beforeParenth = signatureOffset + methodName.length();
         RangeMarker paramListMarker = document.createRangeMarker(TextRange.from(beforeParenth, signature.length()));
         updater.moveCaretTo(afterSharp + insertString.length());
-        PsiDocumentManager.getInstance(project).commitDocument(document);
+        updater.commitDocument();
 
         shortenReferences(updater, beforeParenth + 1);
 
@@ -149,7 +149,7 @@ public final class JavadocCompletionUtil {
       }
 
       private static void shortenReferences(ModPsiUpdater updater, int offset) {
-        PsiDocumentManager.getInstance(updater.getProject()).commitDocument(updater.getDocument());
+        updater.commitDocument();
         final PsiElement element = updater.getPsiFile().findElementAt(offset);
         final PsiDocComment docComment = PsiTreeUtil.getParentOfType(element, PsiDocComment.class);
         if (!JavaDocUtil.isInsidePackageInfo(docComment) || PsiUtil.isAvailable(JavaFeature.PACKAGE_INFO_DOC_IMPORTS, docComment)) {
@@ -162,7 +162,7 @@ public final class JavadocCompletionUtil {
               LOG.error(e);
             }
           }
-          PsiDocumentManager.getInstance(updater.getProject()).commitDocument(updater.getDocument());
+          updater.commitDocument();
         }
       }
 

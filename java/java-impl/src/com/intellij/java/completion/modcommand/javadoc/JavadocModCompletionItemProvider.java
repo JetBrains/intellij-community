@@ -46,7 +46,6 @@ import com.intellij.psi.JavaDocTokenType;
 import com.intellij.psi.JavaPsiFacade;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiClassType;
-import com.intellij.psi.PsiDocumentManager;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiField;
 import com.intellij.psi.PsiJavaDocumentedElement;
@@ -113,7 +112,7 @@ public final class JavadocModCompletionItemProvider implements ModCompletionItem
     (completionStart, updater, context) -> {
       if (context.insertionCharacter() != Lookup.REPLACE_SELECT_CHAR) return;
 
-      PsiDocumentManager.getInstance(updater.getProject()).commitDocument(updater.getDocument());
+      updater.commitDocument();
       PsiDocTag docTag = PsiTreeUtil.findElementOfClassAtOffset(updater.getPsiFile(), completionStart, PsiDocTag.class, false);
       if (docTag != null) {
         Document document = updater.getDocument();
@@ -627,7 +626,7 @@ public final class JavadocModCompletionItemProvider implements ModCompletionItem
       }
 
       if (context.insertionCharacter() == Lookup.REPLACE_SELECT_CHAR) {
-        PsiDocumentManager.getInstance(updater.getProject()).commitDocument(updater.getDocument());
+        updater.commitDocument();
 
         final int offset = updater.getCaretOffset();
         final PsiElement element = updater.getPsiFile().findElementAt(offset - 1);
