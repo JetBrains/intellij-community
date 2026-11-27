@@ -246,7 +246,6 @@ jvm_library(
         "//plugins/laf/macos",
         "//plugins/laf/win10",
         "//plugins/search-everywhere-ml",
-        "//plugins/marketplace-ml",
         "//plugins/toml",
         "//platform/tracing-ide",
         "//notebooks/visualization",

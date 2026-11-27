@@ -1853,7 +1853,6 @@ plugins/markdown/test/testFramework intellij.markdown.testFramework
 plugins/markdown/textMate intellij.markdown.fenceInjector.textMate
 plugins/markdown/vcs intellij.markdown.vcs
 plugins/markdown/xml intellij.markdown.xml
-plugins/marketplace-ml intellij.marketplaceMl
 plugins/maven intellij.maven
 plugins/maven-server-api intellij.maven.server
 plugins/maven-server-api/test intellij.maven.server.tests

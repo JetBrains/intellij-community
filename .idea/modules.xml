@@ -1494,7 +1494,6 @@
       <module fileurl="file://$PROJECT_DIR$/plugins/markdown/test/jcef/intellij.markdown.tests.jcef.iml" filepath="$PROJECT_DIR$/plugins/markdown/test/jcef/intellij.markdown.tests.jcef.iml" />
       <module fileurl="file://$PROJECT_DIR$/plugins/markdown/vcs/intellij.markdown.vcs.iml" filepath="$PROJECT_DIR$/plugins/markdown/vcs/intellij.markdown.vcs.iml" />
       <module fileurl="file://$PROJECT_DIR$/plugins/markdown/xml/intellij.markdown.xml.iml" filepath="$PROJECT_DIR$/plugins/markdown/xml/intellij.markdown.xml.iml" />
-      <module fileurl="file://$PROJECT_DIR$/plugins/marketplace-ml/intellij.marketplaceMl.iml" filepath="$PROJECT_DIR$/plugins/marketplace-ml/intellij.marketplaceMl.iml" />
       <module fileurl="file://$PROJECT_DIR$/plugins/maven/intellij.maven.iml" filepath="$PROJECT_DIR$/plugins/maven/intellij.maven.iml" />
       <module fileurl="file://$PROJECT_DIR$/plugins/maven/artifact-resolver/common/intellij.maven.artifactResolver.common.iml" filepath="$PROJECT_DIR$/plugins/maven/artifact-resolver/common/intellij.maven.artifactResolver.common.iml" />
       <module fileurl="file://$PROJECT_DIR$/plugins/maven/artifact-resolver-m31/intellij.maven.artifactResolver.m31.iml" filepath="$PROJECT_DIR$/plugins/maven/artifact-resolver-m31/intellij.maven.artifactResolver.m31.iml" />
