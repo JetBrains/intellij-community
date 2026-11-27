@@ -860,9 +860,9 @@ internal class GhosttyTerminalEmulator private constructor(
     return GhosttyHistoryMark()
   }
 
-  override fun encodeSnapshot(): ByteArray {
+  override fun encodeSnapshot(): ByteArray? {
     ensureOpen()
-    check(!customCommandSniffer.isInsideCommand) { "The last write did not finish an OSC 1341 custom command" }
+    if (customCommandSniffer.isInsideCommand) return null
     return GhosttySnapshot.encode(terminal)
   }
 

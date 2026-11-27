@@ -2,7 +2,6 @@
 package com.intellij.terminal.emulator
 
 import org.assertj.core.api.Assertions.assertThat
-import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 
 /**
@@ -183,33 +182,33 @@ class TerminalEmulatorSnapshotTest {
   }
 
   @Test
-  fun encodeFailsInsideEscapeSequenceWithoutContinuationLimit() = session(10, 3) { session ->
+  fun noSnapshotInsideEscapeSequenceWithoutContinuationLimit() = session(10, 3) { session ->
     session.write(csi("3"))
-    assertThatThrownBy { session.emulator.encodeSnapshot() }.isInstanceOf(IllegalStateException::class.java)
+    assertThat(session.emulator.encodeSnapshot()).isNull()
   }
 
   @Test
-  fun encodeFailsInsideEscapeSequenceLongerThanContinuationLimit() = continuationSession(maxContinuationBytes = 4) { session ->
+  fun noSnapshotInsideEscapeSequenceLongerThanContinuationLimit() = continuationSession(maxContinuationBytes = 4) { session ->
     session.write(ESC_STR + "]2;a long title")
-    assertThatThrownBy { session.emulator.encodeSnapshot() }.isInstanceOf(IllegalStateException::class.java)
+    assertThat(session.emulator.encodeSnapshot()).isNull()
   }
 
   @Test
-  fun encodeFailsInsideCustomCommandUntilItsEnd() = continuationSession(maxContinuationBytes = 64) { session ->
+  fun noSnapshotInsideCustomCommandUntilItsEnd() = continuationSession(maxContinuationBytes = 64) { session ->
     session.customCommandListener = TerminalCustomCommandListener { }
     session.write(ESC_STR + "]1341;prompt_sta")
-    assertThatThrownBy { session.emulator.encodeSnapshot() }.isInstanceOf(IllegalStateException::class.java)
+    assertThat(session.emulator.encodeSnapshot()).isNull()
 
     session.write("rted$BELL_CHAR")
     session.restore().close()
   }
 
   @Test
-  fun encodeFailsAfterTrailingEscapeWithCustomCommandListener() = continuationSession(maxContinuationBytes = 64) { session ->
+  fun noSnapshotAfterTrailingEscapeWithCustomCommandListener() = continuationSession(maxContinuationBytes = 64) { session ->
     session.customCommandListener = TerminalCustomCommandListener { }
     // The ESC can open a custom command.
     session.write("a$ESC_STR")
-    assertThatThrownBy { session.emulator.encodeSnapshot() }.isInstanceOf(IllegalStateException::class.java)
+    assertThat(session.emulator.encodeSnapshot()).isNull()
 
     session.write("[1mX")
     session.restore().use { it.assertScreenLines("aX") }
@@ -221,7 +220,7 @@ class TerminalEmulatorSnapshotTest {
   fun dropsListeners() = session(10, 3) { session ->
     session.customCommandListener = TerminalCustomCommandListener { }
 
-    restoreTerminalEmulator(session.emulator.encodeSnapshot(), CellPixelSize.UNKNOWN).use { restored ->
+    restoreTerminalEmulator(checkNotNull(session.emulator.encodeSnapshot()), CellPixelSize.UNKNOWN).use { restored ->
       assertThat(restored.listener).isNull()
       assertThat(restored.customCommandListener).isNull()
       restored.write(csi("6n")) // DSR

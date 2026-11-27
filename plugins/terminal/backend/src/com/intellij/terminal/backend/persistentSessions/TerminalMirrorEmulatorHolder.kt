@@ -51,14 +51,11 @@ internal class TerminalMirrorEmulatorHolder(geometry: TerminalGridGeometry, maxS
   /**
    * Takes the snapshot of the emulator and the shell integration state at the same point.
    * Returns null when the last write did not finish a sequence that the snapshot cannot carry. Then cut again after the next write.
+   *
+   * @throws IllegalStateException if the emulator fails to encode for another reason.
    */
   fun cut(): TerminalPersistentSessionOutputEvent.Snapshot? {
-    val bytes = try {
-      emulator.encodeSnapshot()
-    }
-    catch (_: IllegalStateException) {
-      return null
-    }
+    val bytes = emulator.encodeSnapshot() ?: return null
     return TerminalPersistentSessionOutputEvent.Snapshot(Blob(bytes), shellIntegration.toState())
   }
 

@@ -25,8 +25,9 @@ interface TerminalPersistentSessionApi : RemoteApi<Unit> {
   /**
    * Attaches to the session when the collection of the flow starts. Returns null for an unknown id.
    *
-   * The flow starts with one [TerminalPersistentSessionOutputEvent.Snapshot] of the session state at the size of [options].
-   * Then it carries the output of the process after the snapshot. [TerminalPersistentSessionOutputEvent.Exited] is the last item.
+   * The flow starts with one [TerminalPersistentSessionOutputEvent.Snapshot] of the session state at the size of [options],
+   * or with [TerminalPersistentSessionOutputEvent.SnapshotFailed]. Then it carries the output of the process after the snapshot.
+   * [TerminalPersistentSessionOutputEvent.Exited] is the last item.
    * A new attach ends the flow of the previous attach with it too.
    * A flow can end with only [TerminalPersistentSessionOutputEvent.Exited], for example when the process exits before the collection.
    * The end of the collection detaches the client, and the process continues to run.
@@ -78,6 +79,10 @@ sealed interface TerminalPersistentSessionOutputEvent {
    */
   @Serializable
   data class Snapshot(val bytes: Blob, val shellIntegration: TerminalShellIntegrationState) : TerminalPersistentSessionOutputEvent
+
+  /** Comes in place of [Snapshot] when the emulator of the session fails to encode. The client keeps its own terminal state. */
+  @Serializable
+  data object SnapshotFailed : TerminalPersistentSessionOutputEvent
 
   @Serializable
   data class Output(val text: String) : TerminalPersistentSessionOutputEvent

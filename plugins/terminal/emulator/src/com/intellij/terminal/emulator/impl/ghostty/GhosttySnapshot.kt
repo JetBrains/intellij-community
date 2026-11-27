@@ -22,22 +22,26 @@ import java.lang.invoke.MethodHandle
 internal object GhosttySnapshot {
   /**
    * Encodes [terminal]. No other call may change [terminal] during the encode.
+   * Returns null when the parser is inside an escape sequence, and the continuation tracking of [terminal] does not hold
+   * the start of that sequence.
    *
-   * @throws IllegalStateException if the library rejects the encode. For example, the parser is inside an escape sequence,
-   *   and the continuation tracking of [terminal] does not hold the start of that sequence.
+   * @throws IllegalStateException if the library fails the encode for another reason, for example out of memory.
    * @throws RuntimeException if a native call fails.
    */
-  fun encode(terminal: MemorySegment): ByteArray {
+  fun encode(terminal: MemorySegment): ByteArray? {
     Arena.ofConfined().use { arena ->
       val outPtr = arena.allocate(C_PTR)
       val outLen = arena.allocate(C_LONG)
-      val result = try {
-        GhosttyResult.of(ENCODE_ALLOC.invokeExact(terminal, MemorySegment.NULL, outPtr, outLen) as Int)
+      val code = try {
+        ENCODE_ALLOC.invokeExact(terminal, MemorySegment.NULL, outPtr, outLen) as Int
       }
       catch (t: Throwable) {
         rethrowControlFlowException(t)
         throw RuntimeException("ghostty_snapshot_encode_alloc failed", t)
       }
+      // `snapshot.h` gives INVALID_VALUE for this state. `GhosttyResult.of` also maps an unknown code to it, so compare the code.
+      if (code == GhosttyResult.INVALID_VALUE.code) return null
+      val result = GhosttyResult.of(code)
       check(result == GhosttyResult.SUCCESS) { "ghostty_snapshot_encode_alloc returned $result" }
       val bytes = outPtr.get(C_PTR, 0L)
       val length = outLen.get(C_LONG, 0L)

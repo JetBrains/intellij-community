@@ -1551,7 +1551,7 @@ internal class TerminalEmulatorOutputProjectorTest {
       }
       else createTerminalEmulator(geometry, maxScrollbackBytes).use { source ->
         source.write(restoredFrom)
-        restoreTerminalEmulator(source.encodeSnapshot(), geometry.cellSize)
+        restoreTerminalEmulator(checkNotNull(source.encodeSnapshot()), geometry.cellSize)
       }
     )
     val projector = TerminalEmulatorOutputProjector(emulator)
