@@ -291,11 +291,14 @@ interface TerminalEmulator : AutoCloseable {
    *
    * The snapshot format belongs to the engine build. So restore a snapshot only with the same build.
    *
-   * @throws IllegalStateException if the last [write] did not finish an escape sequence or a UTF-8 character,
-   *   and `maxContinuationBytes` is zero or less than the length of that input.
-   *   Also if [customCommandListener] is set and the last [write] can end inside an OSC 1341 custom command.
+   * Returns null if the last [write] did not finish an escape sequence or a UTF-8 character,
+   * and `maxContinuationBytes` is zero or less than the length of that input.
+   * Also if [customCommandListener] is set and the last [write] can end inside an OSC 1341 custom command.
+   * Then encode again after the next [write].
+   *
+   * @throws IllegalStateException if the engine fails the encode for another reason, for example out of memory.
    */
-  fun encodeSnapshot(): ByteArray
+  fun encodeSnapshot(): ByteArray?
 
   /**
    * Releases the backend's resources (for the Ghostty backend, the native terminal and its FFM

@@ -33,7 +33,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 /**
  * The [TerminalProcessConnector] of a persistent session. The backend owns the process, and the connector reads and writes it over RPC.
  *
- * Each collection of [output] attaches to the persistent session, and each attach starts with a snapshot.
+ * Each collection of [output] attaches to the persistent session, and each attach starts with a snapshot when the backend can take it.
  * The backend ends the attach of a client that takes no output in time, with no `Exited`. Then the connector attaches again.
  * The end of a collection detaches the client, and the process continues to run. [close] ends the process.
  * A null flow or channel of the API means that the backend has no such session. Then the connector ends as at `Exited`.
@@ -106,14 +106,14 @@ internal class TerminalPersistentProcessConnector(
         remoteOutput.collect { event ->
           when (event) {
             is TerminalPersistentSessionOutputEvent.Snapshot -> {
-              // A resize after the read of the attach size can reach the backend before the attach, and the attach sets the old size.
               LOG.debug { "Got a snapshot of ${event.bytes.bytes.size} bytes of the persistent session $id" }
-              val currentGeometry = geometry
-              if (currentGeometry != attachGeometry) {
-                LOG.debug { "Sending the size ${currentGeometry.gridSize} to the persistent session $id after the snapshot" }
-                input.trySend(TerminalPersistentSessionInputEvent.Resize(currentGeometry))
-              }
+              resizeAfterAttach(attachGeometry)
               emit(TerminalProcessOutput.Snapshot(event.bytes.bytes, event.shellIntegration))
+            }
+            TerminalPersistentSessionOutputEvent.SnapshotFailed -> {
+              // The backend logs the cause.
+              LOG.warn("The backend failed to take a snapshot of the persistent session $id. The terminal keeps its state")
+              resizeAfterAttach(attachGeometry)
             }
             is TerminalPersistentSessionOutputEvent.Output -> emit(TerminalProcessOutput.Text(event.text))
             is TerminalPersistentSessionOutputEvent.Exited -> {
@@ -130,6 +130,15 @@ internal class TerminalPersistentProcessConnector(
       finally {
         forwarding.cancel()
       }
+    }
+  }
+
+  /** A resize after the read of [attachGeometry] can reach the backend before the attach, and the attach sets the old size. */
+  private fun resizeAfterAttach(attachGeometry: TerminalGridGeometryDto) {
+    val currentGeometry = geometry
+    if (currentGeometry != attachGeometry) {
+      LOG.debug { "Sending the size ${currentGeometry.gridSize} to the persistent session $id after the attach" }
+      input.trySend(TerminalPersistentSessionInputEvent.Resize(currentGeometry))
     }
   }
 

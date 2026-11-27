@@ -151,7 +151,7 @@ internal class TerminalPersistentSession private constructor(
    */
   private suspend fun FlowCollector<TerminalPersistentSessionOutputEvent>.emitSnapshot(attach: Attach): Boolean {
     // The cut can wait for the next output. A new attach or the exit can end this attach before it.
-    val snapshot = select<TerminalPersistentSessionOutputEvent.Snapshot?> {
+    val snapshot = select<TerminalPersistentSessionOutputEvent?> {
       attach.snapshot.onReceive { it }
       attach.end.onAwait { null }
     } ?: return false
@@ -224,8 +224,18 @@ internal class TerminalPersistentSession private constructor(
 
   /** Call under [mutex]. Returns false when the mirror is inside a sequence that a snapshot cannot carry. */
   private fun tryCut(attach: Attach): Boolean {
-    val snapshot = mirror.cut() ?: return false
-    LOG.debug { "The persistent session $id took a snapshot of ${snapshot.bytes.bytes.size} bytes" }
+    val snapshot = try {
+      mirror.cut() ?: return false
+    }
+    catch (e: Exception) {
+      rethrowControlFlowException(e)
+      // A cut again can fail the same way. So the attach continues without a snapshot.
+      LOG.error("Failed to take a snapshot of the persistent session $id. The client keeps its terminal state", e)
+      TerminalPersistentSessionOutputEvent.SnapshotFailed
+    }
+    if (snapshot is TerminalPersistentSessionOutputEvent.Snapshot) {
+      LOG.debug { "The persistent session $id took a snapshot of ${snapshot.bytes.bytes.size} bytes" }
+    }
     attach.isCut = true
     attach.snapshot.trySend(snapshot)
     return true
@@ -337,10 +347,12 @@ internal class TerminalPersistentSession private constructor(
 
   /** One collection of [outputFlow]. */
   private class Attach {
-    /** The state of the mirror at the cut. The flow takes it from the channel, so the attach does not keep the bytes. */
-    val snapshot = Channel<TerminalPersistentSessionOutputEvent.Snapshot>(1)
+    /**
+     * The state of the mirror at the cut, or `SnapshotFailed`. The flow takes it from the channel, so the attach does not keep the bytes.
+     */
+    val snapshot = Channel<TerminalPersistentSessionOutputEvent>(1)
 
-    /** True after a successful cut. Guarded by the mutex of the session. */
+    /** True after the cut. Guarded by the mutex of the session. */
     var isCut: Boolean = false
 
     /**

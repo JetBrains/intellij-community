@@ -258,7 +258,7 @@ internal class EmulatorTestSession(val emulator: TerminalEmulator) : AutoCloseab
 
   /** A new session over the emulator that the snapshot of this one restores. The caller closes it. */
   fun restore(cellSize: CellPixelSize = CellPixelSize.UNKNOWN): EmulatorTestSession =
-    EmulatorTestSession(restoreTerminalEmulator(emulator.encodeSnapshot(), cellSize))
+    EmulatorTestSession(restoreTerminalEmulator(checkNotNull(emulator.encodeSnapshot()), cellSize))
 
   fun assertCursorPosition(expectedOneBasedX: Int, expectedOneBasedY: Int) {
     val cursor = emulator.cursor

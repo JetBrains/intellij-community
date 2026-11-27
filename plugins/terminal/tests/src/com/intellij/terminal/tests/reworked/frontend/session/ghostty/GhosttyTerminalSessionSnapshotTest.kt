@@ -413,7 +413,7 @@ private fun snapshotOf(
   createTerminalEmulator(TerminalGridGeometry(SIZE)).use { emulator ->
     emulator.setUp()
     emulator.write(vt)
-    TerminalProcessOutput.Snapshot(emulator.encodeSnapshot(), shellIntegration)
+    TerminalProcessOutput.Snapshot(checkNotNull(emulator.encodeSnapshot()), shellIntegration)
   }
 
 private val ANSI_COLORS: List<TerminalRgbColorDto> = List(16) { TerminalRgbColorDto(it, it, it) }
