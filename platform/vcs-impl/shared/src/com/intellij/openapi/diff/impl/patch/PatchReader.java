@@ -469,14 +469,10 @@ public final class PatchReader {
       PatchLine lastBeforePatchLine = null;
       PatchLine lastAfterPatchLine = null;
       if (beforeLines.isEmpty()) {
-        for (String line : afterLines) {
-          hunk.addLine(parsePatchLine(line, 2, UNKNOWN_PATCH_FILE_LINE_NUMBER));
-        }
+        addOneSideContextDiffLines(hunk, afterLines);
       }
       else if (afterLines.isEmpty()) {
-        for (String line : beforeLines) {
-          hunk.addLine(parsePatchLine(line, 2, UNKNOWN_PATCH_FILE_LINE_NUMBER));
-        }
+        addOneSideContextDiffLines(hunk, beforeLines);
       }
       else {
         while (beforeLineIndex < beforeLines.size() || afterLineIndex < afterLines.size()) {
@@ -558,6 +554,26 @@ public final class PatchReader {
 
     private static boolean startsWith(final @Nullable String line, final String prefix) {
       return line != null && line.startsWith(prefix);
+    }
+
+    /**
+     * Adds the lines of a context hunk with one side only.
+     * A {@code \ No newline at end of file} line marks the line before it.
+     * A {@code ! } line has a pair on the other side, so here it is a syntax error, as any other unknown line.
+     */
+    private static void addOneSideContextDiffLines(@NotNull PatchHunk hunk, @NotNull List<String> lines) throws PatchSyntaxException {
+      PatchLine lastLine = null;
+      for (String line : lines) {
+        if (line.startsWith(NO_NEWLINE_SIGNATURE)) {
+          if (lastLine != null) lastLine.setSuppressNewLine(true);
+          continue;
+        }
+        lastLine = parsePatchLine(line, 2, UNKNOWN_PATCH_FILE_LINE_NUMBER);
+        if (lastLine == null) {
+          throw new PatchSyntaxException(-1, VcsBundle.message("patch.unknown.line.prefix"));
+        }
+        hunk.addLine(lastLine);
+      }
     }
 
     private static PatchLine addContextDiffLine(final PatchHunk hunk, final String line, final PatchLine.Type type, final int originalLineNumber) {

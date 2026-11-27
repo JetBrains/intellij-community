@@ -46,6 +46,25 @@ internal class PatchReaderBrokenPatchTest {
     assertSyntaxError("*** a/x\n--- b/x\n***************\n*** 1,1 ****\n! a\n--- 99999999999,1 ----\n! b\n")
   }
 
+  @Test
+  fun `a changed line of a context hunk without the after side is a syntax error`() {
+    assertSyntaxError("*** a/x\n--- b/x\n***************\n*** 1,2 ****\n  a\n! b\n--- 1,2 ----\n")
+  }
+
+  @Test
+  fun `a changed line of a context hunk without the before side is a syntax error`() {
+    assertSyntaxError("*** a/x\n--- b/x\n***************\n*** 1,2 ****\n--- 1,2 ----\n  a\n! b\n")
+  }
+
+  @Test
+  fun `a no newline marker of a context hunk with one side marks the line before it`() {
+    val hunk = singleHunk("*** a/x\n--- b/x\n***************\n*** 1,1 ****\n--- 1,1 ----\n" +
+                          "+ a\n\\ No newline at end of file\n")
+    assertEquals(listOf("ADD a true"), hunk.lines.map { "${it.type} ${it.text} ${it.isSuppressNewLine}" })
+  }
+
+  private fun singleHunk(text: String): PatchHunk = (readSingle(text) as TextFilePatch).hunks.single()
+
   private fun assertSyntaxError(text: String) {
     assertThrows<PatchSyntaxException> { PatchReader(text).parseAllPatches() }
   }
