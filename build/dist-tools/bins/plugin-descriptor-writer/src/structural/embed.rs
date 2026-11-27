@@ -193,6 +193,7 @@ fn apply_separate_jar(descriptor: &mut Element, module_name: &str, request: &Con
 /// this action does not have. So a miss is an incomplete plan, and the error says so.
 fn resolve_content_module_descriptor(module_name: &str, cache: &Cache) -> Result<Element> {
     let descriptor_filename = content_module_descriptor_file_name(module_name);
+    cache.check_unambiguous(&descriptor_filename)?;
     let Some(text) = cache.get(&descriptor_filename) else {
         bail!(
             "cannot find file {descriptor_filename} of the content module {module_name}: no declared descriptor \

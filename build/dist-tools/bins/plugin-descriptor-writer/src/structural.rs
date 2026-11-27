@@ -44,6 +44,10 @@ pub(crate) const XINCLUDE_NAMESPACE: &str = "http://www.w3.org/2001/XInclude";
 #[derive(Debug, Default)]
 pub(crate) struct Cache {
     content: BTreeMap<String, String>,
+    /// The load paths that two or more bound jars answer, with those jars. The `--bound-modules` mode seeds the cache
+    /// from every descriptor of its jars, so two jars can hold one path. A lookup of such a path fails, and a path that
+    /// no lookup asks for changes nothing.
+    ambiguous: BTreeMap<String, Vec<String>>,
 }
 
 impl Cache {
@@ -57,6 +61,21 @@ impl Cache {
                 Ok(())
             }
             btree_map::Entry::Occupied(entry) => bail!("the load path '{}' is declared twice", entry.key()),
+        }
+    }
+
+    /// Records a load path that the jars `holders` all answer. The path leaves the content, so [`Cache::get`] answers
+    /// nothing for it.
+    pub(crate) fn insert_ambiguous(&mut self, load_path: String, holders: Vec<String>) {
+        self.content.remove(&load_path);
+        self.ambiguous.insert(load_path, holders);
+    }
+
+    /// Fails for a load path that two bound jars answer, and names the jars.
+    pub(crate) fn check_unambiguous(&self, load_path: &str) -> Result<()> {
+        match self.ambiguous.get(load_path) {
+            Some(holders) => bail!("'{load_path}' is in more than one bound jar: {}", holders.join(", ")),
+            None => Ok(()),
         }
     }
 
@@ -78,6 +97,7 @@ impl Cache {
         }
 
         let load_path = to_load_path(relative_path);
+        self.check_unambiguous(&load_path)?;
         if let Some(text) = self.get(&load_path) {
             return descriptorxml::read(text).map(Some);
         }

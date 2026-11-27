@@ -1,12 +1,12 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use pluginlayout::{Layout, Loading, Placement};
-use testkit::{TempDir, require_error};
+use testkit::{TempDir, read_text, require_absent, require_error};
 
 use super::*;
-use crate::test_support::{lines, mode_request, require_refused_request, run_request};
+use crate::test_support::{build_number_file, descriptor_jar, lines, mode_request, path_string, require_refused_request, run_request};
 
 /// The request of the vagrant plugin: one content module with `packed_deps`, two without.
 const REQUEST: [&str; 11] = [
@@ -260,8 +260,265 @@ fn the_binding_is_strict_in_both_directions() {
     }
 }
 
+/// The plugin of the end-to-end cases. `extra.xml` of the descriptor module states the content, and an include of its
+/// own module resolves in it. `core` is embedded, `remoteRun` has packed deps, `legacy` merges into the main jar, and
+/// `ultimate` is unbound.
+const PLUGIN_XML: &str = r#"<idea-plugin xmlns:xi="http://www.w3.org/2001/XInclude">
+  <id>intellij.vagrant</id>
+  <name>Vagrant</name>
+  <description>Vagrant &amp; boxes</description>
+  <product-descriptor code="PVAGRANT" release-date="__DATE__" release-version="__VERSION__"/>
+  <xi:include href="/META-INF/extra.xml"/>
+</idea-plugin>"#;
+
+const EXTRA_XML: &str = r#"<idea-plugin>
+  <content>
+    <module name="intellij.vagrant.core" loading="embedded"/>
+    <module name="intellij.vagrant.legacy" loading="required"/>
+    <module name="intellij.vagrant.ultimate" loading="on-demand"/>
+    <module name="intellij.vagrant.remoteRun"/>
+  </content>
+</idea-plugin>"#;
+
+struct Fixture {
+    dir: TempDir,
+}
+
+impl Fixture {
+    fn new() -> Self {
+        let fixture = Self { dir: TempDir::new() };
+        let dir = fixture.dir.path();
+        descriptor_jar(
+            dir,
+            "vagrant.jar",
+            &[
+                ("META-INF/plugin.xml", PLUGIN_XML),
+                ("META-INF/extra.xml", EXTRA_XML),
+                ("a.txt", "a"),
+            ],
+        );
+        descriptor_jar(
+            dir,
+            "core.jar",
+            &[(
+                "intellij.vagrant.core.xml",
+                r#"<idea-plugin package="com.vagrant.core"><extensions defaultExtensionNs="com.intellij"/></idea-plugin>"#,
+            )],
+        );
+        descriptor_jar(
+            dir,
+            "legacy.jar",
+            &[("intellij.vagrant.legacy.xml", r#"<idea-plugin package="com.vagrant.legacy"/>"#)],
+        );
+        descriptor_jar(
+            dir,
+            "remoteRun.jar",
+            &[(
+                "intellij.vagrant.remoteRun.xml",
+                r#"<idea-plugin package="com.vagrant.remote"><dependencies/></idea-plugin>"#,
+            )],
+        );
+        build_number_file(dir, "263.100.5");
+        fixture
+    }
+
+    fn path(&self, name: &str) -> String {
+        path_string(&self.dir.path().join(name))
+    }
+
+    fn request(&self) -> Vec<String> {
+        let path = |name: &str| self.path(name);
+        vec![
+            "--bound-modules".to_owned(),
+            format!("--out={}", path("out/vagrant.plugin.xml")),
+            format!("--reserialized-output={}", path("out/vagrant.classpath.xml")),
+            format!("--layout={}", path("out/vagrant.layout.json")),
+            format!("--descriptor-module=intellij.vagrant={}", path("vagrant.jar")),
+            format!("--content-module=intellij.vagrant.remoteRun={}", path("remoteRun.jar")),
+            format!("--content-module=intellij.vagrant.legacy={}", path("legacy.jar")),
+            format!("--content-module=intellij.vagrant.core={}", path("core.jar")),
+            "--content-module-with-packed-deps=intellij.vagrant.remoteRun".to_owned(),
+            "--skip-unbound-optional-modules".to_owned(),
+            format!("--build-number-file={}", path("build.txt")),
+            "--compatible-build-range=NEWER_WITH_SAME_BASELINE".to_owned(),
+        ]
+    }
+
+    /// The request of the plugin mode that `dist_plugin_descriptor` states for the same plugin.
+    fn plugin_mode_request(&self, output: &str) -> Vec<String> {
+        let path = |name: &str| self.path(name);
+        vec![
+            format!("--out={output}"),
+            "--main-module=intellij.vagrant".to_owned(),
+            format!("--source-in-jar=META-INF/plugin.xml={}", path("vagrant.jar")),
+            format!("--build-number-file={}", path("build.txt")),
+            "--compatible-build-range=NEWER_WITH_SAME_BASELINE".to_owned(),
+            "--refused-content-module=intellij.vagrant.ultimate".to_owned(),
+            "--separate-jar=intellij.vagrant.core".to_owned(),
+            "--separate-jar=intellij.vagrant.remoteRun".to_owned(),
+            format!("--plugin-descriptor-in-jar=META-INF/extra.xml={}", path("vagrant.jar")),
+            format!("--plugin-descriptor-in-jar=intellij.vagrant.core.xml={}", path("core.jar")),
+            format!("--plugin-descriptor-in-jar=intellij.vagrant.legacy.xml={}", path("legacy.jar")),
+            format!(
+                "--plugin-descriptor-in-jar=intellij.vagrant.remoteRun.xml={}",
+                path("remoteRun.jar")
+            ),
+        ]
+    }
+
+    fn run(&self, request: &[String]) -> u8 {
+        run_request(self.dir.path(), request)
+    }
+}
+
+/// The descriptor has the bytes of the plugin mode for the same plugin, and the layout places each module.
 #[test]
-fn the_mode_does_not_write_yet() {
-    let dir = TempDir::new();
-    assert_eq!(run_request(dir.path(), &lines(&REQUEST)), 1);
+fn the_descriptor_has_the_bytes_of_the_plugin_mode() {
+    let fixture = Fixture::new();
+    assert_eq!(fixture.run(&fixture.request()), 0);
+    let expected = fixture.path("plugin-mode.xml");
+    assert_eq!(fixture.run(&fixture.plugin_mode_request(&expected)), 0);
+    let descriptor = read_text(fixture.path("out/vagrant.plugin.xml"));
+    assert_eq!(descriptor, read_text(&expected));
+    assert!(descriptor.contains("<version>263.100.5</version>"), "{descriptor}");
+    assert!(descriptor.contains(r#"since-build="263.100" until-build="263.*""#), "{descriptor}");
+    assert!(!descriptor.contains("product-descriptor"), "{descriptor}");
+    assert!(!descriptor.contains("intellij.vagrant.ultimate"), "{descriptor}");
+    assert!(
+        descriptor.contains(r#"package="com.vagrant.remote" separate-jar="true""#),
+        "{descriptor}"
+    );
+    assert!(!descriptor.contains(r#"package="com.vagrant.legacy" separate-jar"#), "{descriptor}");
+    assert_eq!(
+        read_text(fixture.path("out/vagrant.classpath.xml")),
+        crate::reserialize(&descriptor).expect("reserializes")
+    );
+
+    let layout = Layout::read(&fixture.dir.path().join("out/vagrant.layout.json")).expect("the layout");
+    let placements: Vec<(&str, Loading, &Placement, bool)> = layout
+        .content_modules
+        .iter()
+        .map(|module| (module.name.as_str(), module.loading, &module.placement, module.separate_jar))
+        .collect();
+    assert_eq!(
+        placements,
+        [
+            (
+                "intellij.vagrant.core",
+                Loading::Embedded,
+                &Placement::Jar("lib/intellij.vagrant.core.jar".to_owned()),
+                true
+            ),
+            ("intellij.vagrant.legacy", Loading::Required, &Placement::MainJar, false),
+            (
+                "intellij.vagrant.remoteRun",
+                Loading::Optional,
+                &Placement::Jar("lib/modules/intellij.vagrant.remoteRun.jar".to_owned()),
+                true
+            ),
+        ]
+    );
+    assert_eq!(layout.skipped_modules, ["intellij.vagrant.ultimate"]);
+}
+
+/// A load path that two bound jars hold fails when a lookup asks for it, and changes nothing when none does.
+#[test]
+fn a_load_path_of_two_bound_jars_is_ambiguous() {
+    let fixture = Fixture::new();
+    let dir = fixture.dir.path();
+    descriptor_jar(
+        dir,
+        "legacy.jar",
+        &[
+            ("intellij.vagrant.legacy.xml", r#"<idea-plugin package="com.vagrant.legacy"/>"#),
+            ("META-INF/unused.xml", "<idea-plugin/>"),
+        ],
+    );
+    descriptor_jar(
+        dir,
+        "core.jar",
+        &[
+            ("intellij.vagrant.core.xml", "<idea-plugin/>"),
+            ("META-INF/unused.xml", "<idea-plugin/>"),
+        ],
+    );
+    assert_eq!(fixture.run(&fixture.request()), 0);
+
+    descriptor_jar(
+        dir,
+        "core.jar",
+        &[
+            ("intellij.vagrant.core.xml", "<idea-plugin/>"),
+            ("META-INF/extra.xml", "<idea-plugin/>"),
+        ],
+    );
+    let output = fixture.path("out/vagrant.plugin.xml");
+    std::fs::remove_file(&output).expect("the first run wrote it");
+    let request = fixture.request();
+    let values: Vec<&str> = request.iter().map(String::as_str).collect();
+    let error = mode_request(&values).and_then(run).expect_err("an ambiguous include");
+    assert!(
+        format!("{error:#}").contains("'META-INF/extra.xml' is in more than one bound jar"),
+        "{error:#}"
+    );
+    require_absent(&output);
+}
+
+#[test]
+fn a_failed_run_writes_no_output() {
+    for (name, change, want) in [
+        (
+            "no plugin.xml",
+            (|dir: &Path| {
+                descriptor_jar(dir, "vagrant.jar", &[("META-INF/extra.xml", EXTRA_XML)]);
+            }) as fn(&Path),
+            "META-INF/plugin.xml is not in",
+        ),
+        (
+            "an unbound required module",
+            |dir| {
+                descriptor_jar(
+                    dir,
+                    "vagrant.jar",
+                    &[
+                        ("META-INF/plugin.xml", PLUGIN_XML),
+                        ("META-INF/extra.xml", &EXTRA_XML.replace("on-demand", "required")),
+                    ],
+                );
+            },
+            "the descriptor names the required content module 'intellij.vagrant.ultimate'",
+        ),
+        (
+            "no module descriptor",
+            |dir| {
+                descriptor_jar(dir, "legacy.jar", &[("other.xml", "<idea-plugin/>")]);
+            },
+            "intellij.vagrant.legacy.xml of the content module intellij.vagrant.legacy is in no bound jar",
+        ),
+        (
+            "an unknown loading",
+            |dir| {
+                descriptor_jar(
+                    dir,
+                    "vagrant.jar",
+                    &[
+                        ("META-INF/plugin.xml", PLUGIN_XML),
+                        ("META-INF/extra.xml", &EXTRA_XML.replace("on-demand", "lazy")),
+                    ],
+                );
+            },
+            "the loading rule 'lazy' is unknown",
+        ),
+    ] {
+        let fixture = Fixture::new();
+        change(fixture.dir.path());
+        let request = fixture.request();
+        let values: Vec<&str> = request.iter().map(String::as_str).collect();
+        let error = mode_request(&values).and_then(run).expect_err(name);
+        assert!(format!("{error:#}").contains(want), "{name}: {error:#}");
+        assert_eq!(fixture.run(&request), 1, "{name}");
+        for output in ["out/vagrant.plugin.xml", "out/vagrant.classpath.xml", "out/vagrant.layout.json"] {
+            require_absent(fixture.path(output));
+        }
+    }
 }
