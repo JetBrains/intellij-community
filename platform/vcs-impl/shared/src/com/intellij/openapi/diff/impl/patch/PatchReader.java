@@ -568,7 +568,7 @@ public final class PatchReader {
       // Git escapes a path only inside double quotes.
       // Keep an unquoted path unchanged, so a Windows path such as C:\Users\... does not fail.
       if (fileName.length() > 1 && fileName.charAt(0) == '"' && fileName.charAt(fileName.length() - 1) == '"') {
-        fileName = PathUnescapeUtil.unescape(fileName);
+        fileName = unescapePath(fileName);
       }
       String newFileName = stripPatchNameIfNeeded(fileName, before);
       if (newFileName == null) return;
@@ -577,6 +577,20 @@ public final class PatchReader {
       }
       else {
         patch.setAfterName(newFileName);
+      }
+    }
+
+    /**
+     * Unescapes a Git path with {@link PathUnescapeUtil#unescape}.
+     * A path with a broken escape sequence keeps its escapes, without the enclosing quotes.
+     */
+    static @NotNull String unescapePath(@NotNull String path) {
+      try {
+        return PathUnescapeUtil.unescape(path);
+      }
+      catch (IllegalArgumentException e) {
+        boolean quoted = path.length() >= 2 && path.startsWith("\"") && path.endsWith("\"");
+        return quoted ? path.substring(1, path.length() - 1) : path;
       }
     }
 

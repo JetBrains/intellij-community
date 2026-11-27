@@ -7,7 +7,6 @@ import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.openapi.vcs.FileStatus;
 import com.intellij.openapi.vcs.VcsBundle;
-import com.intellij.openapi.vcs.util.paths.PathUnescapeUtil;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NonNls;
@@ -20,6 +19,7 @@ import java.util.regex.Pattern;
 
 import static com.intellij.openapi.diff.impl.patch.PatchReader.HASH_PATTERN;
 import static com.intellij.openapi.diff.impl.patch.PatchReader.PatchContentParser.stripPatchNameIfNeeded;
+import static com.intellij.openapi.diff.impl.patch.PatchReader.PatchContentParser.unescapePath;
 
 @ApiStatus.Internal
 public final class GitPatchParser {
@@ -105,8 +105,8 @@ public final class GitPatchParser {
         else if (fileRenameFromMatcher.matches() && iterator.hasNext()) {
           Matcher fileRenameToMatcher = ourRenameToPattern.matcher(iterator.next());
           if (fileRenameToMatcher.matches()) {
-            beforeAfterName = Couple.of(PathUnescapeUtil.unescape(fileRenameFromMatcher.group(1).trim()),
-                                        PathUnescapeUtil.unescape(fileRenameToMatcher.group(1).trim()));
+            beforeAfterName = Couple.of(unescapePath(fileRenameFromMatcher.group(1).trim()),
+                                        unescapePath(fileRenameToMatcher.group(1).trim()));
             preferPatchInfoPaths = true; // this form has non-ambiguous parsing, prefer it to other sources
           }
           else {
@@ -166,7 +166,7 @@ public final class GitPatchParser {
   }
 
   private static @Nullable String getFileNameFromGitHeaderLine(@NotNull String line, boolean before) {
-    return stripPatchNameIfNeeded(PathUnescapeUtil.unescape(line), before);
+    return stripPatchNameIfNeeded(unescapePath(line), before);
   }
 
   private static @NotNull FileStatus parseFileStatus(@NotNull String status) {
