@@ -11,20 +11,18 @@ import com.intellij.openapi.util.io.IoTestUtil;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.testFramework.IdeaTestUtil;
 import com.intellij.testFramework.PlatformTestUtil;
-import com.intellij.testFramework.rules.TempDirectory;
 import com.intellij.util.ArrayUtil;
 import com.intellij.util.ExceptionUtil;
 import com.intellij.util.containers.ContainerUtil;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.org.objectweb.asm.ClassReader;
 import org.jetbrains.org.objectweb.asm.ClassWriter;
-import org.junit.ClassRule;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.rules.ExternalResource;
-import org.junit.rules.TestName;
-import org.junit.runner.Description;
-import org.junit.runners.model.Statement;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.File;
 import java.io.IOException;
@@ -34,16 +32,18 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Member;
 import java.lang.reflect.Method;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 
-import static com.intellij.testFramework.UsefulTestCase.assertInstanceOf;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.fail;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 public abstract class NotNullVerifyingInstrumenterTest {
   @Retention(RetentionPolicy.RUNTIME)
@@ -60,31 +60,36 @@ public abstract class NotNullVerifyingInstrumenterTest {
 
   private static final String TEST_DATA_PATH = "/compiler/notNullVerification/";
 
-  private static class AnnotationCompiler extends ExternalResource {
-    File classes;
+  private static File annotationClasses;
 
-    @Override
-    public Statement apply(Statement base, Description description) {
-      TestDirectory annotation = description.getAnnotation(TestDirectory.class);
-      if (annotation == null) throw new IllegalArgumentException("Class " + description.getTestClass() + " misses @TestDirectory annotation");
-      File source = new File(JavaTestUtil.getJavaTestDataPath() + TEST_DATA_PATH + annotation.value());
-      File[] annotations = source.listFiles();
-      if (annotations == null || annotations.length == 0) throw new IllegalArgumentException("Cannot find annotations at " + source);
-      classes = IoTestUtil.createTestDir("test-notNullInstrumenter-" + annotation.value());
-      for (File file : annotations) IdeaTestUtil.compileFile(file, classes);
-      return super.apply(base, description);
-    }
+  @TempDir Path tempDir;
+  private String testMethodName;
 
-    @Override
-    protected void after() {
-      IoTestUtil.delete(classes);
+  @BeforeAll
+  static void compileAnnotations(TestInfo testInfo) {
+    Class<?> testClass = testInfo.getTestClass().orElseThrow();
+    TestDirectory annotation = testClass.getAnnotation(TestDirectory.class);
+    if (annotation == null) throw new IllegalArgumentException("Class " + testClass.getName() + " misses @TestDirectory annotation");
+    File source = new File(JavaTestUtil.getJavaTestDataPath() + TEST_DATA_PATH + annotation.value());
+    File[] annotations = source.listFiles();
+    if (annotations == null || annotations.length == 0) throw new IllegalArgumentException("Cannot find annotations at " + source);
+    annotationClasses = IoTestUtil.createTestDir("test-notNullInstrumenter-" + annotation.value());
+    for (File file : annotations) IdeaTestUtil.compileFile(file, annotationClasses);
+  }
+
+  @AfterAll
+  static void deleteAnnotationClasses() {
+    if (annotationClasses != null) {
+      IoTestUtil.delete(annotationClasses);
+      annotationClasses = null;
     }
   }
 
-  @ClassRule public static final AnnotationCompiler annotation = new AnnotationCompiler();
-
-  @Rule public TempDirectory tempDir = new TempDirectory();
-  @Rule public TestName testName = new TestName();
+  @BeforeEach
+  void setUp(TestInfo testInfo) throws IOException {
+    tempDir = tempDir.toRealPath();
+    testMethodName = testInfo.getTestMethod().orElseThrow().getName();
+  }
 
   @Test
   public void testSimpleReturn() throws Exception {
@@ -187,7 +192,7 @@ public abstract class NotNullVerifyingInstrumenterTest {
       fail();
     }
     catch (InvocationTargetException e) {
-      assertInstanceOf(e.getCause(), NullPointerException.class);
+      assertInstanceOf(NullPointerException.class, e.getCause());
       assertEquals("Argument 1 for @NotNull parameter of CustomExceptionType.foo must not be null", e.getCause().getMessage());
     }
   }
@@ -234,10 +239,10 @@ public abstract class NotNullVerifyingInstrumenterTest {
       fail();
     }
     catch (InvocationTargetException e) {
-      assertInstanceOf(e.getCause(), IllegalArgumentException.class);
+      assertInstanceOf(IllegalArgumentException.class, e.getCause());
       String trace = ExceptionUtil.getThrowableText(e.getCause());
-      assertEquals("Exception should happen in real, non-bridge method: " + trace,
-                   2, StringUtil.getOccurrenceCount(trace, "B.getObject(SkipBridgeMethods"));
+      assertEquals(2, StringUtil.getOccurrenceCount(trace, "B.getObject(SkipBridgeMethods"),
+                   "Exception should happen in real, non-bridge method: " + trace);
     }
   }
 
@@ -431,10 +436,10 @@ public abstract class NotNullVerifyingInstrumenterTest {
   }
 
   protected Class<?> prepareTest(boolean withDebugInfo, boolean expectInstrumented, String... notNullAnnotations) throws IOException {
-    String testName = PlatformTestUtil.getTestName(this.testName.getMethodName(), false);
+    String testName = PlatformTestUtil.getTestName(testMethodName, false);
     File testFile = IdeaTestUtil.findSourceFile((JavaTestUtil.getJavaTestDataPath() + TEST_DATA_PATH) + testName);
-    File classesDir = tempDir.newDirectory("output");
-    List<String> args = List.of("-cp", annotation.classes.getPath());
+    File classesDir = Files.createDirectory(tempDir.resolve("output")).toFile();
+    List<String> args = List.of("-cp", annotationClasses.getPath());
     if (withDebugInfo) {
       args = ContainerUtil.append(args, "-g");
     }
@@ -458,12 +463,12 @@ public abstract class NotNullVerifyingInstrumenterTest {
       }
     }
     if (expectInstrumented) {
-      assertTrue("Class file not instrumented!", modified);
+      assertTrue(modified, "Class file not instrumented!");
     }
     else {
-      assertFalse("Class file instrumented, but should have not!", modified);
+      assertFalse(modified, "Class file instrumented, but should have not!");
     }
-    assertNotNull("Class " + testName + " not found!", mainClass);
+    assertNotNull(mainClass, "Class " + testName + " not found!");
     return mainClass;
   }
 
