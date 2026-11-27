@@ -25,7 +25,7 @@ import com.intellij.ui.EditorNotifications
 
 private val JupyterAndNotebookPlugins = listOf(
     "intellij.jupyter",
-    "com.intellij.notebooks.core",
+    "intellij.jupyter.basic",
 )
 
 // Universal checker for all notebook languages

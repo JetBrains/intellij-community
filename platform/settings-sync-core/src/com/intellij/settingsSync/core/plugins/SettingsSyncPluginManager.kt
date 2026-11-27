@@ -49,8 +49,8 @@ internal class SettingsSyncPluginManager(private val cs: CoroutineScope) : Dispo
   // * com.intellij.ide.plugins.UpdatePluginsApp
   private val PLUGIN_DEPENDENCIES: Map<PluginId, Set<Pair<PluginId, SettingsCategory>>> = mapOf(
     PluginId.getId("Pythonid") to setOf(PluginId.getId("PythonCore") to SettingsCategory.PLUGINS),
-    PluginId.getId("intellij.jupyter") to setOf(PluginId.getId("com.intellij.notebooks.core") to SettingsCategory.PLUGINS),
-    PluginId.getId("R4Intellij") to setOf(PluginId.getId("com.intellij.notebooks.core") to SettingsCategory.PLUGINS),
+    PluginId.getId("intellij.jupyter") to setOf(PluginId.getId("intellij.jupyter.basic") to SettingsCategory.PLUGINS),
+    PluginId.getId("R4Intellij") to setOf(PluginId.getId("intellij.jupyter.basic") to SettingsCategory.PLUGINS),
   )
 
 

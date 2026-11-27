@@ -8,7 +8,7 @@ ru.adelf.idea.dotenv
 com.anthropic.code.plugin
 intellij.jupyter
 org.jetbrains.completion.full.line
-com.intellij.notebooks.core
+intellij.jupyter.basic
 PythonCore
 com.intellij.spring
 JavaScript

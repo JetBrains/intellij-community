@@ -50,19 +50,19 @@ abstract class JupyterCefHttpHandlerBase(private val absolutePathFiles: Set<Stri
                    ?.toUri()?.toPath()
 
       //Fixme Newest version of hack for split mode.
-      // Frontend files "jupyter-web", is now not under lib folder, but directly under jupyter.
-      if (path != null && path.toCanonicalPath().contains("plugins/jupyter/lib/jupyter-web/")) {
-        path = Path(path.toCanonicalPath().replace("plugins/jupyter/lib/jupyter-web/", "plugins/jupyter/jupyter-web/"))
+      // Frontend files "jupyter-web", is now not under lib folder, but directly under jupyter-basic.
+      if (path != null && path.toCanonicalPath().contains("plugins/jupyter-basic/lib/jupyter-web/")) {
+        path = Path(path.toCanonicalPath().replace("plugins/jupyter-basic/lib/jupyter-web/", "plugins/jupyter-basic/jupyter-web/"))
       }
 
       // In debug when we running remote-front via 'split (dev-build)' run config from IDE, we have:
       // (javaClass.classLoader as PluginClassLoader).getAllParents().mapNotNull{it as? PluginClassLoader}.map() { loader -> loader.pluginDescriptor.pluginPath }
-      // = out/classes/production/intellij.jupyter.plugin or out/classes/production/intellij.notebooks.plugin
+      // = out/classes/production/intellij.jupyter.basic.plugin
       // PathUtil.getJarPathForClass(javaClass) = out/classes/production/intellij.jupyter.core
       // But our resources located not in out/classes but in out/dev-run
-      else if (path != null && path.toCanonicalPath().contains("out/classes/production/intellij.jupyter.plugin")) {
+      else if (path != null && path.toCanonicalPath().contains("out/classes/production/intellij.jupyter.basic.plugin")) {
         path = Path(path.toCanonicalPath()
-                      .replace("out/classes/production/intellij.jupyter.plugin", "out/dev-run/Python/plugins/jupyter"))
+                      .replace("out/classes/production/intellij.jupyter.basic.plugin", "out/dev-run/Python/plugins/jupyter-basic"))
       }
 
       if (path?.exists() == true) {

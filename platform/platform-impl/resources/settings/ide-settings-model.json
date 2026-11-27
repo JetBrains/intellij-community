@@ -5274,7 +5274,7 @@
     {
       "name": "NotebookSettings",
       "scope": "app",
-      "pluginId": "com.intellij.notebooks.core",
+      "pluginId": "intellij.jupyter.basic",
       "classFqn": "com.intellij.notebooks.visualization.settings.NotebookSettings",
       "storage": "notebook-settings.xml",
       "properties": [
@@ -7188,7 +7188,7 @@
     {
       "name": "DSTablesSettingsState",
       "scope": "app",
-      "pluginId": "com.intellij.notebooks.core",
+      "pluginId": "intellij.jupyter.basic",
       "classFqn": "com.intellij.scientific.tables.settings.DSTablesSettingsState",
       "storage": "ds-tables-settings-state.xml",
       "properties": [

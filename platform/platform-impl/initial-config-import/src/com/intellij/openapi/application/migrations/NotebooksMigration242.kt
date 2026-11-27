@@ -6,7 +6,7 @@ private const val JUPYTER_PY_PLUGIN_ID = "intellij.jupyter.py"
 
 private const val KOTLIN_NOTEBOOKS_PLUGIN_ID = "org.jetbrains.plugins.kotlin.jupyter"
 private const val R_PLUGIN_ID = "R4Intellij"
-private const val NOTEBOOKS_CORE_PLUGIN_ID = "com.intellij.notebooks.core"
+private const val JUPYTER_BASIC_PLUGIN_ID = "intellij.jupyter.basic"
 
 internal class NotebooksMigration242 : PluginMigration() {
   override fun migratePlugins(descriptor: PluginMigrationDescriptor) {
@@ -25,7 +25,7 @@ internal class NotebooksMigration242 : PluginMigration() {
         descriptor.currentPluginsToMigrate.contains(pluginId)
         || descriptor.currentPluginsToDownload.contains(pluginId)
       }) {
-      descriptor.addPluginIfNeeded(NOTEBOOKS_CORE_PLUGIN_ID)
+      descriptor.addPluginIfNeeded(JUPYTER_BASIC_PLUGIN_ID)
     }
   }
 }
