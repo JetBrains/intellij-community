@@ -3,6 +3,10 @@
 //! A launch target gets its home from the runfiles tree, and Bazel writes that tree only from paths that analysis
 //! knows. So each component states its placement in Starlark too. The composer checks that the placement names every
 //! entry of the component manifests and nothing else. A difference fails the build, not the launch.
+//!
+//! A component of an `ij_plugin` target knows the destination of a content module jar only when its collector runs.
+//! So its placement names the source of such a jar in `sources`, and the component manifest gives the destination. The
+//! generation writer of `dev-home` finds the source by its runfile. A runfiles tree cannot place such a file.
 
 use std::collections::{BTreeMap, HashSet};
 
@@ -24,6 +28,10 @@ pub(crate) struct Placement {
     pub(crate) trees: BTreeMap<String, String>,
     /// The file destinations that need the executable bit.
     pub(crate) executables: Vec<String>,
+    /// The sources, as the component manifest states them, of the files whose destination only the manifest states.
+    /// Such a file is not executable and has no exact mode.
+    #[serde(default)]
+    pub(crate) sources: Vec<String>,
 }
 
 /// Checks that `placement` states every entry of `manifests` and nothing else.
@@ -34,6 +42,9 @@ pub(crate) struct Placement {
 /// runfiles tree has no empty directory.
 pub(crate) fn check_placement(manifests: &[&ComponentManifest], placement: &Placement) -> Result<()> {
     let executables: HashSet<&str> = placement.executables.iter().map(String::as_str).collect();
+    let mut sources: BTreeMap<&str, usize> = placement.sources.iter().map(|source| (source.as_str(), 0)).collect();
+    // The destinations of the files that a source places, for the check of the directories.
+    let mut sourced_destinations: Vec<&str> = Vec::new();
     let mut problems = Vec::new();
     let mut placed_files = HashSet::new();
     let mut covered_roots = HashSet::new();
@@ -52,6 +63,15 @@ pub(crate) fn check_placement(manifests: &[&ComponentManifest], placement: &Plac
                 continue;
             }
             match entry {
+                ComponentEntry::ComponentFile {
+                    source, executable, mode, ..
+                } if !placement.files.contains_key(path) && sources.contains_key(source.as_str()) => {
+                    *sources.get_mut(source.as_str()).expect("the key is present") += 1;
+                    sourced_destinations.push(path);
+                    if *executable || mode.is_some() {
+                        problems.push(format!("'{path}' comes from the placed source {source}, and it states a mode"));
+                    }
+                }
                 ComponentEntry::ComponentFile {
                     source, executable, mode, ..
                 } => {
@@ -93,6 +113,13 @@ pub(crate) fn check_placement(manifests: &[&ComponentManifest], placement: &Plac
             ));
         }
     }
+    for (source, count) in &sources {
+        if *count != 1 {
+            problems.push(format!(
+                "the placement names the source {source}, and {count} manifest entries come from it"
+            ));
+        }
+    }
     for path in &placement.executables {
         if !placement.files.contains_key(path) {
             problems.push(format!("the placement marks '{path}' executable, and it is no placed file"));
@@ -104,6 +131,8 @@ pub(crate) fn check_placement(manifests: &[&ComponentManifest], placement: &Plac
             .files
             .keys()
             .chain(placement.trees.keys())
+            .map(String::as_str)
+            .chain(sourced_destinations.iter().copied())
             .any(|path| path.starts_with(&prefix));
         if !holds {
             problems.push(format!("'{directory}' is an empty directory, which a runfiles home cannot hold"));

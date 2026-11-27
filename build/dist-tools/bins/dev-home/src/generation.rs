@@ -174,7 +174,7 @@ fn fill(spec: &HomeSpec, store: &Store, layout: &LocalLayout, generation: &Path,
             );
         };
         jobs.push(FileJob {
-            source: spec.source(&file.path)?,
+            source: spec.source(&file.path, file.runfile.as_deref())?,
             destination,
             hash: Some(hash),
             mode: file.mode.unwrap_or_else(|| fscopy::conventional_mode(file.executable)),

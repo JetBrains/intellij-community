@@ -52,6 +52,7 @@ impl Fixture {
             layout: out.join("local-layout.json"),
             files,
             trees: BTreeMap::from([("jbr".to_owned(), out.join("jbr-tree"))]),
+            sources: BTreeMap::new(),
             launcher: "bin/idea".to_owned(),
             vm_options: out.join("idea.vmoptions"),
             vm_options_variable: "IDEA_VM_OPTIONS".to_owned(),
@@ -77,7 +78,7 @@ impl Fixture {
 
     /// The Bazel output of the home file `path`.
     pub(crate) fn source(&self, path: &str) -> PathBuf {
-        self.spec.source(path).unwrap()
+        self.spec.source(path, None).unwrap()
     }
 
     /// Replaces a Bazel output as Bazel does: deletes the file and writes a new one. The layout keeps the old hash.

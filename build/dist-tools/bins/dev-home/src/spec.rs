@@ -36,6 +36,10 @@ pub(crate) struct HomeSpec {
     /// the directory.
     #[serde(default)]
     pub(crate) trees: BTreeMap<String, PathBuf>,
+    /// The source file of a layout file whose destination only its component manifest states, keyed by the runfile
+    /// that the layout names. A content module jar of an `ij_plugin` component is one.
+    #[serde(default)]
+    pub(crate) sources: BTreeMap<String, PathBuf>,
     /// The native launcher, relative to the home.
     pub(crate) launcher: String,
     /// The vmoptions file of the target, with the flags of the row.
@@ -108,6 +112,12 @@ fn validate(spec: &HomeSpec) -> Result<()> {
             bail!("the source of {destination} is not an absolute path: {}", source.display());
         }
     }
+    for (runfile, source) in &spec.sources {
+        distpath::validate_path(runfile).with_context(|| format!("the runfile {runfile:?}"))?;
+        if !source.is_absolute() {
+            bail!("the source of the runfile {runfile} is not an absolute path: {}", source.display());
+        }
+    }
     for name in spec.launch.env.keys().chain(&spec.launch.unset_env) {
         if name.is_empty() || name.contains(['=', '\0']) {
             bail!("`launch` names a variable that is not a variable name: {name:?}");
@@ -117,10 +127,14 @@ fn validate(spec: &HomeSpec) -> Result<()> {
 }
 
 impl HomeSpec {
-    /// The source file of the layout file `destination`: a file of `files`, or a file inside the deepest tree.
-    pub(crate) fn source(&self, destination: &str) -> Result<PathBuf> {
+    /// The source file of the layout file `destination`: a file of `files`, a file inside the deepest tree, or the
+    /// source of its `runfile` in `sources`.
+    pub(crate) fn source(&self, destination: &str, runfile: Option<&str>) -> Result<PathBuf> {
         if let Some(file) = self.files.get(destination) {
             return Ok(file.clone());
+        }
+        if let Some(source) = runfile.and_then(|runfile| self.sources.get(runfile)) {
+            return Ok(source.clone());
         }
         let mut end = destination.len();
         while let Some(slash) = destination[..end].rfind('/') {

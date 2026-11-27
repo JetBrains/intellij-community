@@ -76,12 +76,41 @@ fn a_relative_source_and_a_bad_variable_fail() {
 fn a_file_below_a_tree_has_its_source_in_the_tree() {
     let fixture = Fixture::new("");
     assert_eq!(
-        fixture.spec.source("jbr/bin/java").unwrap(),
+        fixture.spec.source("jbr/bin/java", None).unwrap(),
         fixture.spec.trees["jbr"].join("bin/java")
     );
-    assert_eq!(fixture.spec.source("lib/app.jar").unwrap(), fixture.spec.files["lib/app.jar"]);
-    let error = format!("{:#}", fixture.spec.source("plugins/a/lib/a.jar").unwrap_err());
+    assert_eq!(fixture.spec.source("lib/app.jar", None).unwrap(), fixture.spec.files["lib/app.jar"]);
+    let error = format!("{:#}", fixture.spec.source("plugins/a/lib/a.jar", Some("_main/a.jar")).unwrap_err());
     assert_eq!(error, "the home spec names no source for plugins/a/lib/a.jar");
+}
+
+/// A content module jar of an `ij_plugin` component has its source by its runfile, because the analysis does not know
+/// its destination. A file of `files` wins.
+#[test]
+fn a_file_without_a_destination_has_its_source_by_its_runfile() {
+    let mut fixture = Fixture::new("");
+    let jar = fixture.directory.path().join("bazel-out/a/intellij.a.jar");
+    fixture.spec.sources.insert("_main/a/intellij.a.jar".to_owned(), jar.clone());
+    assert_eq!(
+        fixture
+            .spec
+            .source("plugins/a/lib/modules/intellij.a.jar", Some("_main/a/intellij.a.jar"))
+            .unwrap(),
+        jar
+    );
+    fixture.spec.sources.insert("_main/lib/app.jar".to_owned(), jar);
+    assert_eq!(
+        fixture.spec.source("lib/app.jar", Some("_main/lib/app.jar")).unwrap(),
+        fixture.spec.files["lib/app.jar"]
+    );
+
+    let mut value = spec_json(&fixture);
+    value["sources"] = serde_json::json!({"_main/a.jar": "relative/a.jar"});
+    let error = format!("{:#}", read_spec(&write_spec(&fixture, &value)).unwrap_err());
+    assert!(
+        error.ends_with("the source of the runfile _main/a.jar is not an absolute path: relative/a.jar"),
+        "{error}"
+    );
 }
 
 #[test]

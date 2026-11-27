@@ -15,6 +15,7 @@ fn placement(files: &[(&str, &str)], trees: &[(&str, &str)], executables: &[&str
         files: map(files),
         trees: map(trees),
         executables: executables.iter().map(|path| (*path).to_owned()).collect(),
+        sources: Vec::new(),
     }
 }
 
@@ -169,5 +170,58 @@ fn an_unused_root_fails() {
     assert!(
         message.contains("the placement links 'lib/skiko', and no component manifest names an entry there"),
         "{message}"
+    );
+}
+
+/// The placement of an `ij_plugin` component names the source of its content module jar, and the manifest names the
+/// destination. The directory of that jar holds no other placed file.
+#[test]
+fn a_file_placed_by_its_source_passes() {
+    let manifest = with_entries(
+        test_manifest("intellij.cron"),
+        vec![
+            directory_entry("plugins/cron/lib/modules", 0o755),
+            sourced_entry("plugins/cron/lib/cron.jar", "out/cron.jar"),
+            sourced_entry("plugins/cron/lib/modules/intellij.cron.a.jar", "out/a/intellij.cron.a.jar"),
+        ],
+    );
+    let mut sourced = placement(&[("plugins/cron/lib/cron.jar", "out/cron.jar")], &[], &[]);
+    sourced.sources = vec!["out/a/intellij.cron.a.jar".to_owned()];
+    check_placement(&[&manifest], &sourced).expect("the source places the jar");
+
+    let mut unused = sourced.clone();
+    unused.sources.push("out/b/intellij.cron.b.jar".to_owned());
+    assert!(
+        error(&unused).contains("the placement names the source out/b/intellij.cron.b.jar, and 0 manifest entries come from it"),
+        "{}",
+        error(&unused)
+    );
+
+    let mut twice = manifest;
+    twice
+        .entries
+        .push(sourced_entry("plugins/cron/lib/modules/copy.jar", "out/a/intellij.cron.a.jar"));
+    let message = check_placement(&[&twice], &sourced).expect_err("two entries of one source");
+    assert!(
+        format!("{message:#}").contains("and 2 manifest entries come from it"),
+        "{message:#}"
+    );
+
+    let executable = with_entries(
+        test_manifest("intellij.cron"),
+        vec![
+            sourced_entry("plugins/cron/lib/cron.jar", "out/cron.jar"),
+            file_with_mode(
+                "plugins/cron/lib/modules/intellij.cron.a.jar",
+                "out/a/intellij.cron.a.jar",
+                true,
+                None,
+            ),
+        ],
+    );
+    let message = check_placement(&[&executable], &sourced).expect_err("an executable sourced file");
+    assert!(
+        format!("{message:#}").contains("comes from the placed source out/a/intellij.cron.a.jar, and it states a mode"),
+        "{message:#}"
     );
 }
