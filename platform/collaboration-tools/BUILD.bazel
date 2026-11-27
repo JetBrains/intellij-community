@@ -131,6 +131,7 @@ jvm_library(
         "//platform/vcs-api:vcs",
         "//platform/core-api:core",
         "//platform/core-ui",
+        "//platform/util:util-ui",
         "//platform/editor-ui-ex:editor-ex",
         "//platform/lang-impl",
         "@lib//:kotlin-stdlib",

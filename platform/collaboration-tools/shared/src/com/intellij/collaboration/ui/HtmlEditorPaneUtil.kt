@@ -159,7 +159,7 @@ object HtmlEditorPaneUtil {
 
 private object ContentTooltipExtension : ExtendableHTMLViewFactory.Extension {
   override fun invoke(elem: Element, defaultView: View): View? {
-    if (defaultView !is InlineView) return null
+    if (defaultView.javaClass != InlineView::class.java) return null
 
     return object : InlineView(elem) {
       override fun getToolTipText(x: Float, y: Float, allocation: Shape?): String? {
