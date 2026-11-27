@@ -157,6 +157,10 @@ pub struct MergeSpec {
 /// The rule applies before the entry filter, so the filter of the source sees the new name. `LibraryEntryRenaming.kt`
 /// applies the rules in the same order. A rule of a group of jars states one `id` on each jar of the group. The merge
 /// refuses an `id` whose entry is in none of its jars, as `checkAllRulesApplied` does.
+///
+/// A group spans the jars of one recipe. Each `packed_deps` jar of a descriptor module is a jar of its own, so each one
+/// is a recipe of its own, and a rule must find its entry in each such jar. That is stricter than `ij_plugin`, which
+/// checks the group across every jar of the label.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct EntryRule {
     /// The rule of the group. The recipe writer gives one `id` to the rule on every jar of its group.
