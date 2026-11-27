@@ -84,7 +84,7 @@ public abstract class StubIndexEx extends StubIndex {
   private final StubProcessingHelper myStubProcessingHelper = new StubProcessingHelper();
 
   @ApiStatus.Internal
-  public abstract void initializeStubIndexes(boolean isInitialStubUpdatingIndexBuild);
+  public abstract void initializeStubIndexes(boolean isStubUpdatingIndexUpToDate);
 
   @ApiStatus.Internal
   public abstract void initializationFailed(@NotNull Throwable error);
