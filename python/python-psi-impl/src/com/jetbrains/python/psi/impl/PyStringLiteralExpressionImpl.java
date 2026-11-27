@@ -154,9 +154,11 @@ public class PyStringLiteralExpressionImpl extends PyElementImpl
                                                                           (file != null &&
                                                                            file.hasImportFromFuture(FutureFeature.UNICODE_LITERALS)));
       if (PyTokenTypes.UNICODE_NODES.contains(type)) {
-        return languageLevel.isPython2() || !PyLiteralType.inferLiteralTypeForLiteralExpressions()
-               ? builtinCache.getUnicodeType(languageLevel)
-               : PyLiteralType.stringLiteral(this, getStringValue());
+        if (languageLevel.isPython2() || !PyLiteralType.inferLiteralTypeForLiteralExpressions()) {
+          return builtinCache.getUnicodeType(languageLevel);
+        }
+        final String value = PyEvaluator.evaluateStringLiteral(this);
+        return value != null ? PyLiteralType.stringLiteral(this, value) : builtinCache.getUnicodeType(languageLevel);
       }
     }
     return builtinCache.getStrType();

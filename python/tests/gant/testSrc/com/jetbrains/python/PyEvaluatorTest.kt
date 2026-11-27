@@ -746,19 +746,17 @@ class PyEvaluatorTest : PyCodeInsightTestCase() {
   }
 
   /**
-   * The type of an expression with only literal operands is a literal type with the value of the evaluator, a gap in [EXPECTED_GAPS],
-   * or a difference in [KNOWN_VALUE_DIFFERENCES]. A gap is an expression that the evaluator folds and whose type is not a literal type
-   * with a value. A difference is an expression whose type is a literal type with a value other than the value of the evaluator.
+   * The type of an expression with only literal operands is a literal type with the value of the evaluator, or a gap in [EXPECTED_GAPS].
+   * A gap is an expression that the evaluator folds and whose type is not a literal type with a value. A literal type with a value
+   * other than the value of the evaluator is a failure.
    */
   @Test
   @TestFor(issues = ["PY-94530"], classes = [PyLiteralType::class, PyConstantFolder::class])
   fun `literal type of an expression has the value of the evaluator`() = runInEdtAndWait {
     val gaps = EXPECTED_GAPS.flatMap { (reason, expressions) -> expressions.map { it to reason } }
-    val differences = KNOWN_VALUE_DIFFERENCES.flatMap { (reason, expressions) -> expressions.map { it to reason } }
-    val cases = CASES_WITHOUT_GAP + gaps.map { it.first } + differences.map { it.first }
+    val cases = CASES_WITHOUT_GAP + gaps.map { it.first }
     assertEquals(cases.size, cases.toSet().size, "Each case is in one list once: ${cases.groupBy { it }.filterValues { it.size > 1 }.keys}")
     val gapReasons = gaps.toMap()
-    val differenceReasons = differences.toMap()
     val file = myFixture.configureByText(PythonFileType.INSTANCE, cases.withIndex().joinToString("\n") { (i, case) -> "e$i = $case" })
     val context = TypeEvalContext.codeAnalysis(myFixture.project, file)
     val statements = (file as PyFile).statements
@@ -771,11 +769,8 @@ class PyEvaluatorTest : PyCodeInsightTestCase() {
       val isGap = evaluated != null && typeValue == null
       val isDifference = typeValue != null && typeValue != evaluated
       val gapReason = gapReasons[case]
-      val differenceReason = differenceReasons[case]
       when {
-        isDifference && differenceReason == null ->
-          "$case: a new difference, the type has the value $typeValue, the evaluator gives $evaluated"
-        !isDifference && differenceReason != null -> "$case: the difference '$differenceReason' closed, remove it from the list"
+        isDifference -> "$case: the type has the value $typeValue, the evaluator gives $evaluated"
         isGap && gapReason == null -> "$case: a new gap, the type is ${type?.name}"
         !isGap && gapReason != null ->
           "$case: the gap '$gapReason' closed, because the type folds it now or the evaluator does not fold it now; remove it from the list"
@@ -822,6 +817,7 @@ class PyEvaluatorTest : PyCodeInsightTestCase() {
       "+5", "-7", "~5", "~True", "not False",
       "True and True", "True or False", "0 or 'a'", "'' and 1", "1 and 2",
       "(1, 2, 3)[1]", "7 % 0", "2 ** -1", "1 << -1", "2 ** 100000", "'a' < 1", "'abc'[3]", "'a'.split('')",
+      """'\N{NBSP}'""", "'\\ud83d\\ude00'",
     )
 
     val EXPECTED_GAPS = mapOf(
@@ -834,17 +830,8 @@ class PyEvaluatorTest : PyCodeInsightTestCase() {
       ),
       "a subscript of a str folds only in the evaluator (PY-93849)" to listOf("'abc'[1]", "'abcdef'[1:4]"),
       "calls fold only in the evaluator (PY-93849)" to listOf("'asdf'.upper()", "'abc'.startswith('ab')"),
-      "the type of an f-string is str" to listOf("f'abc'", "f'{1 + 1}x'"),
+      "the type of an f-string is str" to listOf("f'abc'", "f'{1 + 1}x'", "'a' f'{2}'"),
       "the type of a conditional expression is the union of its branches" to listOf("'a' if 1 else 'b'", "'a' if '' else 'b'"),
-    )
-
-    val KNOWN_VALUE_DIFFERENCES = mapOf(
-      "PyStringLiteralExpressionImpl.getBuiltinOrLiteralType takes getStringValue(), which keeps an f-string fragment as text" to
-        listOf("'a' f'{2}'"),
-      "PyStringLiteralExpressionImpl.getBuiltinOrLiteralType takes getStringValue(), which keeps a \\N escape that the JDK does not name" to
-        listOf("""'\N{NBSP}'"""),
-      "PyStringLiteralExpressionImpl.getBuiltinOrLiteralType takes getStringValue(), which joins a surrogate pair into one code point" to
-        listOf("'\\ud83d\\ude00'"),
     )
 
     const val DICT_OF_REFERENCES = """

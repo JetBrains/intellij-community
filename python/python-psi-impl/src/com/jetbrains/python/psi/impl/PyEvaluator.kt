@@ -2,8 +2,6 @@
 package com.jetbrains.python.psi.impl
 
 import com.intellij.openapi.progress.ProgressManager
-import com.intellij.openapi.util.Pair
-import com.intellij.openapi.util.TextRange
 import com.intellij.psi.PsiElement
 import com.intellij.psi.util.QualifiedName
 import com.intellij.util.ArrayUtil
@@ -202,8 +200,8 @@ open class PyEvaluator {
         folded = true
         result.append(evaluateFormattedString(element) ?: return null)
       }
-      else if (!appendDecoded(element, element.decodedFragments, result)) {
-        return null
+      else {
+        element.decodedFragments.forEach { result.append(it.second) }
       }
       if (folded && result.length > PyConstantFolder.MAX_STRING_LENGTH) {
         return null
@@ -218,9 +216,7 @@ open class PyEvaluator {
     var child = element.firstChild
     while (child != null) {
       if (PyTokenTypes.FSTRING_TEXT_TOKENS.contains(child.node.elementType)) {
-        if (!appendDecoded(element, decoder.decodeRange(child.textRangeInParent), result)) {
-          return null
-        }
+        decoder.decodeRange(child.textRangeInParent).forEach { result.append(it.second) }
       }
       else if (child is PyFStringFragment) {
         result.append(evaluateFragment(child) ?: return null)
@@ -631,33 +627,44 @@ open class PyEvaluator {
       return PyTokenTypes.COMPARISON_OPERATIONS.contains(expression.operator)
     }
 
-    private val SURROGATE_ESCAPE = Regex("""\\(u[dD][89a-fA-F]|U0000[dD][89a-fA-F])""")
-
     /**
-     * Appends the decoded [fragments] of [element] to [result]. Returns `false` for a `\N` escape that the decoder keeps as text
-     * in a Python 3 literal that is not raw. Python gives an error or a character that the JDK does not name for such an escape.
-     * A Python 2 `str` literal also keeps `\N` as text, and this check rejects it too.
+     * Returns the value of a string literal [expression], as [evaluate] gives it, or `null` when [evaluate] gives no value
+     * without a replacement field. Each element must be a plain `str` element or an f-string element without a replacement
+     * field, with escapes that [PyStringLiteralDecoder] decodes as Python does. The value is then the cached
+     * [PyStringLiteralExpression.getStringValue]. Needs no resolve and no evaluator.
      */
-    private fun appendDecoded(element: PyStringElement, fragments: List<Pair<TextRange, String>>, result: StringBuilder): Boolean {
-      for (fragment in fragments) {
-        val value = fragment.second
-        if (!element.isRaw && value.contains("\\N") && fragment.first.substring(element.text) == value) {
-          return false
-        }
-        result.append(value)
+    @ApiStatus.Internal
+    @JvmStatic
+    fun evaluateStringLiteral(expression: PyStringLiteralExpression): String? {
+      val folds = expression.stringElements.all { element ->
+        !element.isBytes &&
+        !element.isTemplate &&
+        !(element is PyFormattedStringElement && element.fragments.isNotEmpty()) &&
+        !hasUnsupportedEscape(element)
       }
-      return true
+      return if (folds) expression.stringValue else null
     }
 
     /**
-     * Finds an escape that [PyStringLiteralDecoder] does not decode as Python does. Java joins a surrogate with the next surrogate
-     * into one code point. In a raw f-string, the lexer keeps `\N{name}` as text, but Python reads `{name}` as a replacement field.
+     * Finds an escape that [PyStringLiteralDecoder] does not decode as Python does:
+     * - an escape of a surrogate, because Java joins a surrogate with the next surrogate into one code point;
+     * - a `\N` escape that the decoder keeps as text in a literal that is not raw, because Python gives an error or a character
+     *   that the JDK does not name. A Python 2 `str` literal also keeps `\N` as text, and this check rejects it too;
+     * - `\N{name}` in a raw f-string, because the lexer keeps it as text, but Python reads `{name}` as a replacement field.
      */
     private fun hasUnsupportedEscape(element: PyStringElement): Boolean {
-      if (element.isRaw) {
-        return element.isFormatted && element.text.contains("\\N{")
+      val text = element.text
+      if (!text.contains('\\')) {
+        return false
       }
-      return SURROGATE_ESCAPE.containsMatchIn(element.text)
+      if (element.isRaw) {
+        return element.isFormatted && text.contains("\\N{")
+      }
+      return element.decodedFragments.any { fragment ->
+        val value = fragment.second
+        val source = fragment.first.substring(text)
+        value.length == 1 && Character.isSurrogate(value[0]) && source.startsWith('\\') || value.contains("\\N") && source == value
+      }
     }
 
     private fun isTruthy(value: Any?): Boolean? {

@@ -441,7 +441,18 @@ class PyLiteralType private constructor(
         if (subLiteralType.toStream().all { it is PyLiteralType || it.isNoneType }) return subLiteralType
       }
 
-      return literalType(expression, context, true)
+      return literalType(expression, context, true) ?: unfoldedStringType(expression, context)
+    }
+
+    /**
+     * Returns the type `str` for a `str` literal that a `Literal[...]` subscript accepts, but whose value
+     * [PyEvaluator.evaluateStringLiteral] does not fold, such as `'\N{NBSP}'`. Python accepts such a literal, so the
+     * subscript stays valid, and its member has no value.
+     */
+    private fun unfoldedStringType(expression: PyExpression, context: TypeEvalContext): PyType? {
+      if (expression !is PyStringLiteralExpression) return null
+      val cls = classOfAcceptableLiteral(expression, context, true) ?: return null
+      return if (cls.name == PyNames.TYPE_STR) PyClassTypeImpl(cls, false) else null
     }
 
     @ApiStatus.Internal
@@ -499,12 +510,16 @@ class PyLiteralType private constructor(
 
     /**
      * Returns the value of an [expression] that [classOfAcceptableLiteral] accepts as a literal of [cls].
-     * A string literal keeps its text for the name of the type.
+     * A string literal keeps its text for the name of the type. A `str` literal that [PyEvaluator.evaluateStringLiteral] does
+     * not fold gives `null`.
      */
     private fun extractLiteralValue(expression: PyExpression, cls: PyClass): PyLiteralValue? {
       if (expression is PyStringLiteralExpression) {
-        return if (cls.name == PyNames.TYPE_STR) PyLiteralValue.Constant(PyConstantValue.Str(expression.stringValue), expression.text)
-        else PyLiteralValue.StringValue(expression.stringValue, expression.text)
+        if (cls.name != PyNames.TYPE_STR) {
+          return PyLiteralValue.StringValue(expression.stringValue, expression.text)
+        }
+        val value = PyEvaluator.evaluateStringLiteral(expression) ?: return null
+        return PyLiteralValue.Constant(PyConstantValue.Str(value), expression.text)
       }
       val value = when (expression) {
         is PyNumericLiteralExpression -> integerLiteralValue(expression)

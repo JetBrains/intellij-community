@@ -39,6 +39,23 @@ class PyLiteralTypeTest : PyCodeInsightTestCase() {
   @Nested
   inner class LiteralAnnotationsAndTypeComments {
     @Test
+    @TestFor(issues = ["PY-94530"])
+    fun `Literal of a str without a folded value is a valid str member`() = test("""
+      from typing import Literal
+
+      def f(nbsp: Literal['\N{NBSP}'], surrogates: Literal['\ud83d\ude00'], mixed: Literal['a', '\N{NBSP}'],
+            emoji: Literal['😀']):
+          expr = nbsp
+      #   └ TYPE str
+          expr = surrogates
+      #   └ TYPE str
+          expr = mixed
+      #   └ TYPE Literal['a'] | str
+          expr = emoji
+      #   └ TYPE Literal['😀']
+      """.trimIndent())
+
+    @Test
     @TestFor(issues = ["PY-35235"])
     fun `Literal of bool annotation`() = test("""
       from typing_extensions import Literal
@@ -1057,6 +1074,59 @@ class PyLiteralTypeTest : PyCodeInsightTestCase() {
       expr = "s"
       #└ TYPE Literal["s"]
       """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-94530"])
+    fun `str literal expression has the value of Python`() = test("""
+      expr = '😀'
+      #└ TYPE Literal["😀"]
+      expr = '\U0001F600'
+      #└ TYPE Literal["😀"]
+      expr = '\N{BULLET}'
+      #└ TYPE Literal["•"]
+      expr = 'a' 'b'
+      #└ TYPE Literal["ab"]
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-94530"])
+    fun `str literal expression without a folded value is str`() = test("""
+      expr = '\N{NBSP}'
+      #└ TYPE str
+      expr = '\ud83d\ude00'
+      #└ TYPE str
+      expr = 'a' f'{2}'
+      #└ TYPE str
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-94530"])
+    fun `str literal with an escaped backslash before u has a literal type`() = test("""
+      expr = '\\udacity'
+      #└ TYPE Literal["\udacity"]
+      expr = '[\\ud800-\\udbff]'
+      #└ TYPE Literal["[\ud800-\udbff]"]
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-94530"])
+    fun `imported str literal has the type of its expression`() {
+      test("""
+        from typing import Literal
+        from lib import bullet, nbsp, surrogates
+
+        a: Literal["•"] = bullet
+        b: Literal["x"] = nbsp
+        #                 ^^^^ WARNING Expected type 'Literal["x"]', got 'str' instead
+        c: Literal["x"] = surrogates
+        #                 ^^^^^^^^^^ WARNING Expected type 'Literal["x"]', got 'str' instead
+        """.trimIndent(), "lib.py" to """
+        bullet = '\N{BULLET}'
+        nbsp = '\N{NBSP}'
+        surrogates = '\ud83d\ude00'
+        """.trimIndent())
+      assertFileNotParsed("lib.py")
+    }
 
     @Test
     @TestFor(issues = ["PY-46450"])

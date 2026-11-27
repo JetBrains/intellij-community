@@ -841,8 +841,8 @@ public class PyTargetExpressionImpl extends PyBaseElementImpl<PyTargetExpression
   /**
    * The textual value of a literal assignment used to rebuild a {@link PyLiteralType} without AST, paired with
    * {@link PyLiteralKind#fromExpression}. Returns {@code null} for kinds that don't carry a literal type
-   * ({@code FLOAT}/{@code NONE}) and for non-plain strings (bytes, f-strings, Python 2), so the stub-based and
-   * AST-based type inference stay consistent.
+   * ({@code FLOAT}/{@code NONE}), for non-plain strings (bytes, f-strings, Python 2) and for a string that
+   * {@link PyEvaluator#evaluateStringLiteral} does not fold, so the stub-based and AST-based type inference stay consistent.
    */
   @ApiStatus.Internal
   public static @Nullable String getAssignedLiteralValueText(@Nullable PyExpression value) {
@@ -858,7 +858,7 @@ public class PyTargetExpressionImpl extends PyBaseElementImpl<PyTargetExpression
         && !LanguageLevel.forElement(string).isPython2()
         && !string.getStringElements().isEmpty()
         && ContainerUtil.and(string.getStringElements(), element -> element instanceof PyPlainStringElement && !element.isBytes())) {
-      return string.getStringValue();
+      return PyEvaluator.evaluateStringLiteral(string);
     }
     return null;
   }
