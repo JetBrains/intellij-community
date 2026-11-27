@@ -54,6 +54,7 @@ fn the_repo_streamed_and_detailed_defaults_are_always_overridden() {
     }
 }
 
+/// A filter runs in one JVM, also for a target that declares its own `shard_count`: `disabled`, not `explicit`.
 #[test]
 fn a_single_class_runs_unsharded_and_everything_else_is_forced() {
     let single = build_bazel_args(&base_plan(Resolution {
@@ -61,7 +62,13 @@ fn a_single_class_runs_unsharded_and_everything_else_is_forced() {
         ..labelled("//p:t")
     }));
     assert!(
-        has(&single, "--test_sharding_strategy=explicit") && has(&single, "--test_filter=a.b.C"),
+        has(&single, "--test_sharding_strategy=disabled") && has(&single, "--test_filter=a.b.C"),
+        "{single:?}"
+    );
+    assert!(
+        !single
+            .iter()
+            .any(|argument| argument.starts_with("--test_sharding_strategy=forced")),
         "{single:?}"
     );
     let whole = build_bazel_args(&base_plan(labelled("//p:t")));
@@ -79,23 +86,43 @@ fn an_ide_launching_lane_pins_one_shard() {
             multi_target: spec.is_multi_target(),
             ..labelled(&spec.targets[0])
         };
-        assert_eq!(default_shards(&resolution, Some(spec)), 1, "lane {name}");
+        assert_eq!(default_shards(Some(spec)), 1, "lane {name}");
+        assert!(!uses_shard_plan(&resolution, Some(spec)), "lane {name}");
     }
 }
 
+/// The shard plan gives each target its own count, in a run of many targets and in a run of one.
 #[test]
-fn a_lane_without_its_own_count_forces_the_planned_count() {
+fn a_run_without_a_count_of_its_own_takes_the_shard_plan() {
     let fast = lane("fast");
     assert_eq!(fast.shards, None);
     let broad = Resolution {
         multi_target: true,
         ..labelled(&fast.targets[0])
     };
-    assert_eq!(default_shards(&broad, Some(fast)), PLANNED_SHARDS);
+    assert_eq!(default_shards(Some(fast)), PLANNED_SHARDS);
     assert!(uses_shard_plan(&broad, Some(fast)));
-    assert_eq!(default_shards(&labelled("//p:t"), None), 6);
-    assert!(!uses_shard_plan(&labelled("//p:t"), None));
+    assert_eq!(default_shards(None), PLANNED_SHARDS);
+    assert!(uses_shard_plan(&labelled("//p:t"), None));
     assert!(!uses_shard_plan(&broad, Some(lane("ui"))));
+    // a package filter and the filters of suites keep the plan, and a class filter turns the sharding off
+    let package = Resolution {
+        include_package: Some("com.a".to_owned()),
+        ..labelled("//p:t")
+    };
+    assert!(uses_shard_plan(&package, None));
+    let suites = Resolution {
+        junit5_filters: vec!["include-classname=com.A".to_owned()],
+        ..labelled("//p:t")
+    };
+    assert!(uses_shard_plan(&suites, None));
+    for filter in ["a.b.C", "a.b.C#method"] {
+        let filtered = Resolution {
+            filter: Some(filter.to_owned()),
+            ..labelled("//p:t")
+        };
+        assert!(!uses_shard_plan(&filtered, None), "{filter}");
+    }
 }
 
 #[test]
@@ -256,8 +283,9 @@ fn the_fast_lane_builds_what_it_excludes_from_the_run() {
 }
 
 /// Every IDE-launching lane runs a target the fast lane excludes, so the library of a JUnit target must be in the
-/// build spawn. A lane test runs through the `lane-run` verb and has no library of its own. `AirIntegrationTagTest`
-/// checks the whole list against the BUILD files.
+/// build spawn. A lane test runs through the `lane-run` verb and has no library of its own. The case
+/// `theFastLaneCompilesTheLibraryOfEveryTargetItExcludes` of `air-architecture-model_test` checks the whole list
+/// against the BUILD files.
 #[test]
 fn every_ide_launching_lane_has_its_library_in_the_build_spawn() {
     for name in ["ui", "ui-real", "ui-live", "ui-perf", "jcp", "gui-chat"] {
@@ -428,7 +456,7 @@ fn the_two_tag_axes_are_disjoint_and_every_lane_tag_names_a_real_lane() {
     }
     assert_eq!(
         lanes().integration_lane_names(),
-        ["ui", "ui-real", "ui-live", "ui-perf", "jcp", "gui-chat"]
+        ["ui", "ui-real", "ui-live", "ui-perf", "jcp", "gui-chat", "ui-light"]
     );
 }
 
@@ -550,6 +578,7 @@ fn the_parser_refuses_a_table_whose_lanes_and_tags_disagree() {
             "air-integration-ui-real",
             "air-integration-ui-live",
             "air-integration-ui-perf",
+            "air-integration-ui-light",
             "air-integration-jcp",
         ]
     );
@@ -564,8 +593,8 @@ fn lane_names_cover_every_lane_exactly_once() {
     assert_eq!(
         names,
         [
-            "fast", "property", "ui", "ui-real", "ui-live", "ui-perf", "jcp", "gui-chat", "headless", "all", "claude", "codex", "pi",
-            "opencode", "junie", "acp", "acp-perf"
+            "fast", "property", "ui", "ui-real", "ui-live", "ui-perf", "jcp", "gui-chat", "ui-light", "headless", "all", "claude", "codex",
+            "pi", "opencode", "junie", "acp", "acp-perf"
         ]
     );
 }
@@ -675,7 +704,7 @@ fn the_lane_table_parses_with_the_paths_the_join_reads() {
             flow_text_dir: "plugins/air/docs/flows",
         })
     );
-    assert_eq!(lanes().catalog_lane_names(), ["GUI_CHAT", "UI", "UI_REAL"]);
+    assert_eq!(lanes().catalog_lane_names(), ["GUI_CHAT", "UI", "UI_LIGHT", "UI_REAL"]);
 }
 
 /// A harness directory holds itself and every path under it, but not a sibling that shares its name as a prefix. The

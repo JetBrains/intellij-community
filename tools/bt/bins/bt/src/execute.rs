@@ -12,7 +12,7 @@ use crate::build::execute_build;
 use crate::check::{Check, CheckCommand, record_green_run, tree_before_run};
 use crate::digest::{
     DEFAULT_MAX_FRAMES, RenderOptions, RunTime, failure_detail, failure_message, failure_type, format_duration, render_digest,
-    rerun_selector, tail_lines, trim_frames,
+    rerun_filter, tail_lines, trim_frames,
 };
 use crate::options::{Args, Invocation, parse_args};
 use crate::remote::brd_host::BrdHost;
@@ -22,12 +22,16 @@ use bt_core::evidence::{keep_bazel_output, keep_failed_evidence};
 use bt_core::lanes::{
     BEP_FLAG, LaneSpec, RunPlan, bazel_command, bep_override, build_bazel_args, default_shards, uses_shard_plan, wildcard_guards,
 };
+use bt_core::modules::bt_wrapper;
 use bt_core::os_runtime::command_line;
-use bt_core::result::{FlakyRun, RunResult, RunStatus, ShardTimeout, TargetResult, TargetTiming, collect_results, is_verdict};
+use bt_core::result::{Failure, FlakyRun, RunResult, RunStatus, ShardTimeout, TargetResult, TargetTiming, collect_results, is_verdict};
 use bt_core::runtime::{Runtime, SpawnResult, repo_file};
-use bt_core::selector::{Resolution, Selector, SelectorKind, as_filter_or_package, no_tests_hint, resolve_selector};
+use bt_core::selector::{
+    Resolution, Selector, SelectorKind, apparent_label, as_filter_or_package, canonical_filter, no_tests_hint, resolve_selector,
+};
 use bt_core::shard_plan::{
-    Groups, HEAVY_PROFILE_FILE, HEAVY_SHARDS, PROFILE_FILE, SHARD_PLAN_FILE, SINGLE_PROFILE_FILE, SINGLE_SHARDS, ShardPlan, TreeTargets,
+    Groups, HEAVY_PROFILE_FILE, HEAVY_SHARDS, PLAN_TARGET_TTL_DAYS, PLANNED_SHARDS, PROFILE_FILE, SHARD_PLAN_FILE, SHARED_SHARD_PLAN_FILE,
+    SINGLE_PROFILE_FILE, SINGLE_SHARDS, ShardPlan, TreeTargets,
 };
 use bt_core::suites::resolve_suite_run;
 
@@ -49,6 +53,8 @@ pub(crate) struct Outcome {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct JsonFailure {
+    /// The label of the target that ran the case, as the BEP and `targets` name it.
+    pub(crate) label: String,
     pub(crate) class_name: String,
     pub(crate) name: String,
     #[serde(rename = "type", default, skip_serializing_if = "Option::is_none")]
@@ -101,13 +107,14 @@ pub(crate) fn to_json(result: &RunResult) -> JsonPayload {
         failures: result
             .failures
             .iter()
-            .map(|failure| {
-                let stack = trim_frames(failure_detail(failure), DEFAULT_MAX_FRAMES);
+            .map(|Failure { label, case }| {
+                let stack = trim_frames(failure_detail(case), DEFAULT_MAX_FRAMES);
                 JsonFailure {
-                    class_name: failure.class_name.clone(),
-                    name: failure.name.clone(),
-                    failure_type: failure_type(failure).map(str::to_owned),
-                    message: failure_message(failure).map(str::to_owned),
+                    label: label.clone(),
+                    class_name: case.class_name.clone(),
+                    name: case.name.clone(),
+                    failure_type: failure_type(case).map(str::to_owned),
+                    message: failure_message(case).map(str::to_owned),
                     frames: stack.frames,
                     frames_omitted: stack.omitted,
                 }
@@ -144,9 +151,6 @@ pub(crate) fn infra_payload(message: &str) -> JsonPayload {
 /// run without a build error, and a query without an answer. Enough to carry a stack trace or a startup refusal, and
 /// far short of the progress log the digest exists to suppress.
 pub(crate) const DIGEST_TAIL_LINES: usize = 40;
-
-/// The command a rerun hint names.
-const WRAPPER: &str = "./community/tools/bt.cmd";
 
 /// Runs one command line (without the program name) end to end.
 ///
@@ -227,11 +231,14 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
         ),
         None => None,
     };
-    let explicit_filter = args.filter.as_deref();
+    let inputs = ResolutionInputs::new(runtime, areas);
+    // The runner reads the value at the start of the test JVM, after the build. So bt reads its form first.
+    let filter_form = args.filter.as_deref().map(|raw| canonical_filter(raw, &inputs)).transpose()?;
+    let explicit_filter = filter_form.as_ref().map(|form| form.value.as_str());
 
     let mut lane: Option<(&Area, &LaneSpec)> = None;
     let mut extra: Vec<String> = Vec::new();
-    let resolution = match &selector {
+    let mut resolution = match &selector {
         None => {
             // Checked above: a run without a selector names a lane an area declares.
             let Some((area, spec)) = named_lane else {
@@ -262,7 +269,6 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
                     "--filter is only valid with an explicit label (//pkg:target or @repo//pkg:target) or --module; a name selector already implies a filter",
                 ));
             }
-            let inputs = ResolutionInputs::new(runtime, areas);
             let mut resolution = if selector.kind.names_suites() {
                 resolve_suite_run(runtime, areas.with_catalog()?, selector, lane_name)?
             } else {
@@ -298,12 +304,12 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
             resolution
         }
     };
+    resolution.notes.extend(filter_form.as_ref().and_then(|form| form.note.clone()));
 
     let overridden_bep = bep_override(&args.passthrough);
     let lane_spec = lane.map(|(_, spec)| spec);
-    let shards = args.shards.unwrap_or_else(|| default_shards(&resolution, lane_spec));
+    let shards = args.shards.unwrap_or_else(|| default_shards(lane_spec));
     let planned = args.shards.is_none() && uses_shard_plan(&resolution, lane_spec);
-    let shard_plan_path = repo_file(runtime, SHARD_PLAN_FILE);
     let path_text = |path: &PathBuf| path.to_string_lossy().into_owned();
     let profile = resolution.multi_target.then(|| path_text(&repo_file(runtime, PROFILE_FILE)));
     let class_time_budget_config = if resolution.multi_target {
@@ -322,21 +328,28 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
     });
     let method_filtered = resolution.filter.as_deref().is_some_and(|filter| filter.contains('#'));
     let no_tests_hint = no_tests_hint(explicit_filter);
-    // A BEP path of the caller would take the events of all invocations, so such a run keeps one invocation.
-    let recorded_plan = if planned || class_time_budget_config.is_some() {
-        runtime
-            .read_text_file(&shard_plan_path)
-            .map(|text| ShardPlan::parse(&text))
-            .unwrap_or_default()
-    } else {
-        ShardPlan::default()
-    };
+    let plan_files = (planned || class_time_budget_config.is_some()).then(|| PlanFiles::locate(runtime));
+    let plan_texts = plan_files.as_ref().map(|files| files.read(runtime));
+    let recorded_text = plan_texts.as_ref().and_then(PlanTexts::plan);
+    let recorded_plan = recorded_text.as_deref().map_or_else(ShardPlan::default, ShardPlan::parse);
+    // The tests read the checkout copy, so a planned run writes it before its first bazel command. A run before the
+    // first record splits each target into the default count, by class. A dry run writes nothing.
+    if planned
+        && !args.shared.dry_run
+        && let (Some(files), Some(texts)) = (&plan_files, &plan_texts)
+    {
+        let text = recorded_text.unwrap_or_else(|| ShardPlan::default().render());
+        files.write_copy(runtime, &text, texts);
+    }
     // A green run records this tree only when the files are the same after it. bt reads it before the first bazel
     // command of the run, such as the query of the groups. A dry run records nothing.
     let record_started = runtime.now_ms();
     let tree_before = if args.shared.dry_run { None } else { tree_before_run(runtime) };
     let mut check_record_ms = runtime.now_ms().saturating_sub(record_started);
-    let groups = if !(planned && owns_bep_file) {
+    // A BEP path of the caller would take the events of all invocations, so such a run keeps one invocation. A run of one
+    // target has one invocation anyway.
+    let grouped = planned && (owns_bep_file || !resolution.multi_target);
+    let groups = if !grouped {
         Groups::default()
     } else if args.shared.dry_run {
         // A dry run starts no bazel command, so it waits for the server lock of no other command and starts no server.
@@ -358,11 +371,14 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
     if !groups.gone.is_empty() {
         runtime.write_error(&gone_targets_line(&groups.gone));
     }
-    let Groups {
-        heavy: heavy_targets,
-        single: single_targets,
-        ..
-    } = groups;
+    // A run of one target has one invocation, so the group of the target gives the count of that invocation.
+    let (shards, heavy_targets, single_targets) = if resolution.multi_target {
+        (shards, groups.heavy, groups.single)
+    } else if planned {
+        (group_shards(&groups), Vec::new(), Vec::new())
+    } else {
+        (shards, Vec::new(), Vec::new())
+    };
     let mut plan = RunPlan {
         resolution,
         extra,
@@ -422,7 +438,7 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
     if args.shared.dry_run {
         return Ok(Outcome {
             exit_code: exit::GREEN,
-            text: dry_run_text(runtime, &plan.resolution, &invocations, build_only.as_deref()),
+            text: dry_run_text(runtime, &plan.resolution, &invocations, build_only.as_deref(), grouped),
             json: None,
         });
     }
@@ -441,10 +457,13 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
 
     let class_time_budget_baseline = class_time_budget.map(|budget| budget.load_baseline(runtime)).transpose()?;
 
-    // The directory of the profile, and the plan the tests read. A run before the first record splits each target
-    // into the default count, by class.
-    if plan.profile.is_some() && !runtime.exists(&shard_plan_path) {
-        update_shard_plan(runtime, &shard_plan_path, &[], &[]);
+    // Bazel writes the profile into `out/bt/`. A planned run made the directory when it wrote the plan copy, or found the
+    // copy there.
+    if !planned
+        && let Some(dir) = plan.profile.as_deref().and_then(|profile| Path::new(profile).parent())
+        && let Err(error) = runtime.create_dir_all(dir)
+    {
+        runtime.write_error(&format!("cannot create the directory of the profile {}: {error}", dir.display()));
     }
 
     let BazelRun { spawned, bep, mut result } = run_bazel_invocations(runtime, &invocations);
@@ -452,17 +471,26 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
     // Before anything else reads the run: the next run of a failed target overwrites its logs.
     let kept_run = keep_failed_evidence(runtime, &bep);
 
-    if planned {
-        // A filtered run times only some classes of a target, and they must not replace its record.
-        if runs_all_classes(&plan) {
-            update_shard_plan(runtime, &shard_plan_path, &result.timings, &result.lower_bounds);
+    // A filtered run times only some classes of a target, and they must not replace its record. Each run gives the day
+    // of the run to its targets, so a target that only filtered runs use stays in the plan.
+    if let Some(files) = &plan_files {
+        let (timings, lower_bounds) = if planned && runs_all_classes(&plan) {
+            (result.timings.as_slice(), result.lower_bounds.as_slice())
         } else {
-            update_shard_plan(runtime, &shard_plan_path, &[], &[]);
-        }
+            (&[][..], &[][..])
+        };
+        let run_targets = result
+            .targets
+            .iter()
+            .filter(|target| target.shards > 0)
+            .map(|target| target.label.as_str());
+        update_shard_plan(runtime, files, timings, lower_bounds, run_targets);
     }
 
     let class_time_budget_violations = if let (Some(budget), Some(baseline)) = (class_time_budget, class_time_budget_baseline.as_ref()) {
-        let mut current_plan = recorded_plan;
+        // Only the times of this run count. A failed target has no timing, and its recorded times can name classes that
+        // no longer exist.
+        let mut current_plan = ShardPlan::default();
         for timing in &result.timings {
             current_plan.record(timing);
         }
@@ -510,12 +538,7 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
         analysis_ms: bep.analysis_ms,
     };
 
-    // The rerun selector rather than the test case id, and quoted rather than wrapped in bare single quotes: a
-    // Kotlin backticked name holds apostrophes, and a display name is no selector at all.
-    let rerun_hint = result
-        .failures
-        .first()
-        .map(|failure| format!("{WRAPPER} {}", posix_shell_quote(&rerun_selector(failure))));
+    let rerun_hint = result.failures.first().map(|failure| rerun_command(bt_wrapper(runtime), failure));
     let bazel_log = (result.status == RunStatus::BuildFailed)
         .then(|| keep_bazel_output(runtime, kept_run.as_deref(), &spawned.output))
         .flatten();
@@ -706,26 +729,133 @@ fn runs_all_classes(plan: &RunPlan) -> bool {
             .any(|argument| argument.starts_with("--test_filter") || argument.contains("JB_TEST_JUNIT5_FILTERS"))
 }
 
-/// Records the class times of a run in the shard plan file.
+/// The files of the shard plan: the plan of the repository, and the checkout copy that the tests read.
 ///
-/// A plan that cannot be written is a warning, not a refusal: the plan steers the speed of the next run, and the
-/// verdict of this one is already decided.
-fn update_shard_plan(runtime: &dyn Runtime, path: &Path, timings: &[TargetTiming], lower_bounds: &[TargetTiming]) {
-    let mut plan = runtime.read_text_file(path).map(|text| ShardPlan::parse(&text)).unwrap_or_default();
+/// A file that cannot be written is a warning, not a refusal: the plan steers the speed of a run, never its verdict.
+struct PlanFiles {
+    /// [`SHARED_SHARD_PLAN_FILE`] in the common git directory, or `None` for a checkout outside git.
+    shared: Option<PathBuf>,
+    /// [`SHARD_PLAN_FILE`] of the checkout.
+    copy: PathBuf,
+}
+
+impl PlanFiles {
+    /// A git that names no common git directory is a warning, and the run keeps the plan in the checkout only.
+    fn locate(runtime: &dyn Runtime) -> Self {
+        let shared = runtime.git_common_path(SHARED_SHARD_PLAN_FILE).unwrap_or_else(|error| {
+            runtime.write_error(&format!(
+                "git names no common git directory, so the shard plan stays in the checkout: {error}"
+            ));
+            None
+        });
+        Self {
+            shared,
+            copy: repo_file(runtime, SHARD_PLAN_FILE),
+        }
+    }
+
+    /// The texts of both files as they are on the disk now.
+    fn read(&self, runtime: &dyn Runtime) -> PlanTexts {
+        let copy = runtime.read_text_file(&self.copy).ok();
+        let shared = self.shared.as_ref().and_then(|path| runtime.read_text_file(path).ok());
+        PlanTexts { shared, copy }
+    }
+
+    /// Writes the checkout copy, unless `on_disk` holds this text already.
+    fn write_copy(&self, runtime: &dyn Runtime, text: &str, on_disk: &PlanTexts) {
+        write_plan(runtime, &self.copy, text, on_disk.copy.as_deref());
+    }
+
+    /// Writes the shared file and the checkout copy, each in one step, and each unless `on_disk` holds this text already.
+    fn write_all(&self, runtime: &dyn Runtime, text: &str, on_disk: &PlanTexts) {
+        if let Some(shared) = &self.shared {
+            write_plan(runtime, shared, text, on_disk.shared.as_deref());
+        }
+        self.write_copy(runtime, text, on_disk);
+    }
+}
+
+/// The texts of the files of the shard plan as a run read them, `None` for a file that is not there.
+struct PlanTexts {
+    shared: Option<String>,
+    copy: Option<String>,
+}
+
+impl PlanTexts {
+    /// The text of the plan, or `None` when neither file is there.
+    ///
+    /// It is the text of the shared file, with each target of the checkout copy that the shared file does not name. Such
+    /// a target comes from a checkout that ran before the plan was shared. Without such a target, the text is the text
+    /// of the shared file as it is.
+    fn plan(&self) -> Option<String> {
+        match (&self.shared, &self.copy) {
+            (Some(shared), Some(copy)) => {
+                let mut plan = ShardPlan::parse(shared);
+                if plan.add_missing_targets(&ShardPlan::parse(copy)) {
+                    Some(plan.render())
+                } else {
+                    Some(shared.clone())
+                }
+            }
+            (shared, copy) => shared.clone().or_else(|| copy.clone()),
+        }
+    }
+}
+
+/// The milliseconds of a day, to turn [`Runtime::now_ms`] into the day of a run in the shard plan.
+const MS_PER_DAY: u64 = 86_400_000;
+
+/// Writes the plan file, unless `on_disk` holds this text already.
+fn write_plan(runtime: &dyn Runtime, path: &Path, text: &str, on_disk: Option<&str>) {
+    if on_disk == Some(text) {
+        return;
+    }
+    if let Err(error) = runtime.write_text_file(path, text) {
+        runtime.write_error(&format!("cannot write the shard plan {}: {error}", path.display()));
+    }
+}
+
+/// Records the class times and the lower bounds of a run in the shard plan. A filtered run gives none, because it times
+/// only some classes of a target. Then it gives the day of the run to each
+/// target that ran a shard, `run_targets`, and forgets each target that no run named for [`PLAN_TARGET_TTL_DAYS`] days.
+///
+/// It reads the plan again just before it writes, so an update of a run in another work tree since the start of this
+/// run stays. Two runs that update the plan at the same time can lose one update. That costs only speed.
+fn update_shard_plan<'a>(
+    runtime: &dyn Runtime,
+    files: &PlanFiles,
+    timings: &[TargetTiming],
+    lower_bounds: &[TargetTiming],
+    run_targets: impl IntoIterator<Item = &'a str>,
+) {
+    let on_disk = files.read(runtime);
+    let mut plan = on_disk.plan().map_or_else(ShardPlan::default, |text| ShardPlan::parse(&text));
     for timing in timings {
         plan.record(timing);
     }
     for timing in lower_bounds {
         if plan.record_lower_bound(timing) {
             runtime.write_error(&format!(
-                "{} timed out, so the shard plan now gives it {} shards in the invocation of the heavy targets",
+                "{} timed out, so the shard plan now makes it a heavy target with {} shards",
                 timing.label,
                 plan.shards_of(&timing.label)
             ));
         }
     }
-    if let Err(error) = runtime.write_text_file(path, &plan.render()) {
-        runtime.write_error(&format!("cannot write the shard plan {}: {error}", path.display()));
+    let today = runtime.now_ms() / MS_PER_DAY;
+    plan.mark_seen(run_targets, today);
+    plan.forget_older_than(today, PLAN_TARGET_TTL_DAYS);
+    files.write_all(runtime, &plan.render(), &on_disk);
+}
+
+/// The shard count of the one target of a planned run: the forced count of its group.
+const fn group_shards(groups: &Groups) -> u32 {
+    if !groups.heavy.is_empty() {
+        HEAVY_SHARDS
+    } else if !groups.single.is_empty() {
+        SINGLE_SHARDS
+    } else {
+        PLANNED_SHARDS
     }
 }
 
@@ -747,7 +877,7 @@ fn gone_targets_line(gone: &[String]) -> String {
     )
 }
 
-/// The test targets that the target patterns of a run name in the current tree, by `bazel query`.
+/// The test targets that the target patterns of a run name in the current tree, with the rule kind of each, by `bazel query`.
 ///
 /// The query reads its expression from a file and writes the labels to a file. So no shell quotes the expression, and
 /// no line of bazel mixes with a label. With `--keep_going`, bazel exits 3 and still answers the targets of each
@@ -780,7 +910,7 @@ fn tree_targets(runtime: &dyn Runtime, patterns: &[String]) -> Result<Option<Tre
         "query".to_owned(),
         format!("--query_file={}", query_file.path.to_string_lossy()),
         format!("--output_file={}", answer_file.path.to_string_lossy()),
-        "--output=label".to_owned(),
+        "--output=label_kind".to_owned(),
         "--keep_going".to_owned(),
         "--noshow_progress".to_owned(),
         "--curses=no".to_owned(),
@@ -806,6 +936,20 @@ fn tree_targets(runtime: &dyn Runtime, patterns: &[String]) -> Result<Option<Tre
     }
 }
 
+/// The command that reruns one failure: the target that ran it, and the filter of the case in that target.
+///
+/// The label and the filter come from the run, so the command needs no accio. It finds the one class even when another
+/// class has the same simple name, and it runs a module outside the migrated list as the run did. Each word is quoted,
+/// because a Kotlin backticked name holds apostrophes.
+pub(crate) fn rerun_command(wrapper: &str, failure: &Failure) -> String {
+    let mut words = vec![wrapper.to_owned(), posix_shell_quote(&apparent_label(&failure.label))];
+    if let Some(filter) = rerun_filter(&failure.case) {
+        words.push("--filter".to_owned());
+        words.push(posix_shell_quote(&filter));
+    }
+    words.join(" ")
+}
+
 /// A value quoted for a POSIX shell, so a rerun hint can be pasted as it stands.
 pub(crate) fn posix_shell_quote(value: &str) -> String {
     format!("'{}'", value.replace('\'', r"'\''"))
@@ -824,7 +968,14 @@ impl Drop for TempFile<'_> {
     }
 }
 
-fn dry_run_text(runtime: &dyn Runtime, resolution: &Resolution, invocations: &[BazelInvocation], build_only: Option<&[String]>) -> String {
+/// `grouped` tells whether a real run asks `bazel query` for the groups.
+fn dry_run_text(
+    runtime: &dyn Runtime,
+    resolution: &Resolution,
+    invocations: &[BazelInvocation],
+    build_only: Option<&[String]>,
+    grouped: bool,
+) -> String {
     let first = resolution.labels.first().map_or("", String::as_str);
     let suffix = match resolution.labels.len() {
         0 | 1 => String::new(),
@@ -851,12 +1002,9 @@ fn dry_run_text(runtime: &dyn Runtime, resolution: &Resolution, invocations: &[B
             command_line(&bazel_command(runtime.repo_root(), runtime.platform(), build_only))
         ));
     }
-    if invocations
-        .iter()
-        .any(|invocation| !matches!(invocation.kind, InvocationKind::Planned))
-    {
+    if grouped {
         lines.push(
-            "note    unchecked groups: the run keeps only the heavy and single targets that bazel query finds in the tree".to_owned(),
+            "note    unchecked groups: the run keeps only the heavy and single targets that bazel query finds in the tree, and adds each Rust test target to single".to_owned(),
         );
     }
     lines.join("\n")

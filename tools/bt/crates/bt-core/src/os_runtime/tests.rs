@@ -343,6 +343,31 @@ fn git_in(repo: &Path, args: &[&str], index: Option<&Path>) -> String {
     String::from_utf8(output.stdout).expect("UTF-8").trim_end().to_owned()
 }
 
+/// Makes `main` a repository with one commit of every file in it.
+fn commit_everything(main: &Path) {
+    git_in(main, &["init", "-q"], None);
+    git_in(main, &["add", "-A"], None);
+    git_in(main, &["commit", "-q", "-m", "first"], None);
+}
+
+/// Adds the linked work tree `lease` next to `main`, at the detached HEAD of `main`, and returns its path.
+fn add_lease(main: &Path) -> PathBuf {
+    git_in(main, &["worktree", "add", "-q", "--detach", "../lease"], None);
+    main.parent().expect("a parent of the main checkout").join("lease")
+}
+
+/// The tree of HEAD with the files of the work tree that `add -A` stages for `pathspec`, written through a scratch
+/// index outside the checkout, so `add -A` does not stage the index file itself.
+fn expected_tree(repo: &Path, pathspec: &[&str]) -> String {
+    let scratch = tempfile::tempdir().expect("a temporary directory");
+    let expected_index = scratch.path().join("expected-index");
+    git_in(repo, &["read-tree", "HEAD"], Some(&expected_index));
+    let mut add = vec!["add", "-A"];
+    add.extend_from_slice(pathspec);
+    git_in(repo, &add, Some(&expected_index));
+    git_in(repo, &["write-tree"], Some(&expected_index))
+}
+
 /// The listing is that of `git ls-files`, so the case needs a repository that git makes: a tracked file, an untracked
 /// one, an ignored one, and a tracked file that is gone from the disk. Skipped where no git is installed.
 #[test]
@@ -482,7 +507,9 @@ fn a_directory_that_cannot_be_listed_is_an_error() {
 
 /// Only a linked work tree has a tree: no git, a main checkout and a host slot answer none. The tree of a clean work
 /// tree is the tree of HEAD. With local changes it is the tree that `git add -A` would stage: a changed file, a new
-/// file, a deleted file, and no ignored file. The index of the work tree stays as it was.
+/// file, the files of a new directory, a deleted file, and no ignored file. A nested checkout is left out, both under
+/// a tracked directory and under a new directory. The answer
+/// is the same in each mode of `status.showUntrackedFiles`. The index of the work tree stays as it was.
 #[test]
 fn the_tree_of_a_checkout_holds_its_local_changes_and_leaves_its_index_alone() {
     let Some(dir) = repository_dir() else {
@@ -498,13 +525,11 @@ fn the_tree_of_a_checkout_holds_its_local_changes_and_leaves_its_index_alone() {
         write_in(&main, path, text);
     }
     assert_eq!(main_runtime.checkout_tree().expect("no git is no error"), None);
+    assert_eq!(main_runtime.git_common_path("bt/plan").expect("no git is no error"), None);
 
-    git_in(&main, &["init", "-q"], None);
-    git_in(&main, &["add", "-A"], None);
-    git_in(&main, &["commit", "-q", "-m", "first"], None);
+    commit_everything(&main);
     assert_eq!(main_runtime.checkout_tree().expect("a main checkout is no error"), None);
-    git_in(&main, &["worktree", "add", "-q", "--detach", "../lease"], None);
-    let repo = &dir.path().join("lease");
+    let repo = &add_lease(&main);
     let runtime = OsRuntime::builder(repo).build();
     let head = git_in(repo, &["rev-parse", "HEAD"], None);
     let head_tree = git_in(repo, &["rev-parse", "HEAD^{tree}"], None);
@@ -526,14 +551,37 @@ fn the_tree_of_a_checkout_holds_its_local_changes_and_leaves_its_index_alone() {
     assert_eq!(host_slot.checkout_tree().expect("a host slot is no error"), None);
     let records = runtime.git_path("bd-checks.jsonl").expect("a git path");
     assert!(records.ends_with(".git/worktrees/lease/bd-checks.jsonl"), "{}", records.display());
+    // The main checkout and its linked work tree name one file in the common git directory.
+    let main_plan = main_runtime
+        .git_common_path("bt/plan")
+        .expect("git names the common git directory")
+        .expect("a main checkout");
+    let lease_plan = runtime
+        .git_common_path("bt/plan")
+        .expect("git names the common git directory")
+        .expect("a linked work tree");
+    assert!(main_plan.ends_with(".git/bt/plan"), "{}", main_plan.display());
+    write_in(&main, ".git/bt/plan", "shared");
+    assert_eq!(std::fs::read_to_string(&lease_plan).expect("the same file"), "shared");
 
     for (path, text) in [
         ("src/Changed.kt", "after"),
         ("src/with space.kt", "new"),
         ("out/Built.class", "ignored"),
+        ("added/Top.kt", "new"),
+        ("added/deep/File.kt", "new"),
+        ("glob[1]/File.kt", "new"),
+        ("added/out/Built.class", "ignored"),
+        ("added/nested/Inner.kt", "nested"),
+        ("only-nested/nested/Inner.kt", "nested"),
+        ("only-ignored/out/Built.class", "ignored"),
+        ("src/nested/Inner.kt", "nested"),
     ] {
         write_in(repo, path, text);
     }
+    git_in(&repo.join("src/nested"), &["init", "-q"], None);
+    git_in(&repo.join("added/nested"), &["init", "-q"], None);
+    git_in(&repo.join("only-nested/nested"), &["init", "-q"], None);
     std::fs::remove_file(repo.join("src/Deleted.kt")).expect("remove");
     let status = git_in(repo, &["status", "--porcelain"], None);
 
@@ -542,20 +590,31 @@ fn the_tree_of_a_checkout_holds_its_local_changes_and_leaves_its_index_alone() {
         .expect("git reads a changed checkout")
         .expect("a git checkout");
 
-    // Outside the checkout, so `add -A` does not stage the index file itself.
-    let scratch = tempfile::tempdir().expect("a temporary directory");
-    let expected_index = scratch.path().join("expected-index");
-    git_in(repo, &["read-tree", "HEAD"], Some(&expected_index));
-    git_in(repo, &["add", "-A"], Some(&expected_index));
-    let expected = git_in(repo, &["write-tree"], Some(&expected_index));
+    let expected = expected_tree(
+        repo,
+        &[
+            "--",
+            ".",
+            ":(exclude)src/nested",
+            ":(exclude)added/nested",
+            ":(exclude)only-nested/nested",
+        ],
+    );
     assert_eq!(
         dirty,
         CheckoutTree {
             head,
             tree: expected,
-            changed: ["src/Changed.kt", "src/Deleted.kt", "src/with space.kt"]
-                .map(str::to_owned)
-                .to_vec(),
+            changed: [
+                "added/Top.kt",
+                "added/deep/File.kt",
+                "glob[1]/File.kt",
+                "src/Changed.kt",
+                "src/Deleted.kt",
+                "src/with space.kt",
+            ]
+            .map(str::to_owned)
+            .to_vec(),
         }
     );
     assert_ne!(dirty.tree, head_tree);
@@ -564,6 +623,56 @@ fn the_tree_of_a_checkout_holds_its_local_changes_and_leaves_its_index_alone() {
         status,
         "the index of the checkout changed"
     );
+
+    git_in(repo, &["config", "status.showUntrackedFiles", "all"], None);
+    assert_eq!(
+        runtime
+            .checkout_tree()
+            .expect("git reads a changed checkout")
+            .expect("a git checkout"),
+        dirty,
+        "the mode `all` gives another tree"
+    );
+}
+
+/// The pathspecs of the untracked directories go in parts of at most the limit, one separator byte for each name, in
+/// their order. A name over the limit is a part of its own.
+#[test]
+fn the_pathspecs_go_in_parts_of_at_most_the_limit() {
+    assert_eq!(pathspec_parts(&[], 8), Vec::<&[&str]>::new());
+    let dirs = ["a/", "bb/", "ccc/", "dddddddddd/", "e/"];
+    assert_eq!(pathspec_parts(&dirs, 8), [&["a/", "bb/"][..], &["ccc/"], &["dddddddddd/"], &["e/"]]);
+    assert_eq!(pathspec_parts(&dirs, 1024), [&dirs[..]]);
+}
+
+/// A new directory with a name that is not UTF-8 gives the same tree as `git add -A`: the files come from one status in
+/// the mode `all`. Only Linux makes such a name, because macOS and Windows refuse it.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_new_directory_with_a_name_that_is_not_utf8_is_in_the_tree() {
+    use std::ffi::OsStr;
+    use std::os::unix::ffi::OsStrExt;
+
+    let Some(dir) = repository_dir() else {
+        return;
+    };
+    let main = dir.path().join("main");
+    write_in(&main, "src/Kept.kt", "kept");
+    commit_everything(&main);
+    let repo = &add_lease(&main);
+    let odd = repo.join(OsStr::from_bytes(b"odd-\xff"));
+    std::fs::create_dir_all(odd.join("deep")).expect("mkdir");
+    std::fs::write(odd.join("deep/File.kt"), "new").expect("write");
+    write_in(repo, "added/Top.kt", "new");
+
+    let tree = OsRuntime::builder(repo)
+        .build()
+        .checkout_tree()
+        .expect("git reads a changed checkout")
+        .expect("a linked work tree");
+
+    assert_eq!(tree.tree, expected_tree(repo, &[]));
+    assert_eq!(tree.changed, ["added/Top.kt", "odd-\u{fffd}/deep/File.kt"]);
 }
 
 /// The kept evidence of a run: a copy creates its directories, a copy of a read-only bazel output is a file the
@@ -654,7 +763,8 @@ fn a_checkout_without_an_accio_wrapper_is_refused() {
 }
 
 /// The resolver runtime refuses every spawn, and it still runs accio: in the checkout root, with its stdout as the
-/// answer and the tail of its stderr in the refusal of a failed call.
+/// answer. The refusal of a failed call names the tail of its stderr and the tail of its stdout, where accio writes its
+/// error, and a call without output says so. Each call may wait [`ACCIO_WAIT_SECS`] for the index.
 #[cfg(unix)]
 #[test]
 fn the_resolver_runtime_runs_the_accio_wrapper_in_the_checkout_root() {
@@ -663,7 +773,13 @@ fn the_resolver_runtime_runs_the_accio_wrapper_in_the_checkout_root() {
     std::fs::create_dir_all(wrapper.parent().expect("a parent")).expect("the tools directory");
     std::fs::write(
         &wrapper,
-        "if [ \"$1\" = fail ]; then echo 'no index' >&2; exit 3; fi\npwd -P\nprintf '%s\\n' \"$@\"\n",
+        concat!(
+            "if [ \"$1\" = fail ]; then echo 'no index' >&2; exit 3; fi\n",
+            "if [ \"$1\" = stdout ]; then echo 'Error: --project: No such file'; exit 1; fi\n",
+            "if [ \"$1\" = silent ]; then exit 1; fi\n",
+            "if [ \"$1\" = wait ]; then echo \"$ACCIO_WAIT\"; exit 0; fi\n",
+            "pwd -P\nprintf '%s\\n' \"$@\"\n",
+        ),
     )
     .expect("the wrapper");
     let runtime = OsRuntime::resolver(dir.path(), |_| {});
@@ -687,7 +803,20 @@ fn the_resolver_runtime_runs_the_accio_wrapper_in_the_checkout_root() {
         ]
     );
     let refused = runtime.accio(&["fail"]).expect_err("a refusal");
-    assert!(refused.message.ends_with("exited with 3:\nno index"), "{}", refused.message);
+    assert!(refused.message.ends_with("exited with 3\nstderr:\nno index"), "{}", refused.message);
+    let refused = runtime.accio(&["stdout"]).expect_err("a refusal");
+    assert!(
+        refused.message.ends_with("exited with 1\nstdout:\nError: --project: No such file"),
+        "{}",
+        refused.message
+    );
+    assert_eq!(runtime.accio(&["wait"]).expect("an answer").trim(), ACCIO_WAIT_SECS.to_string());
+    let refused = runtime.accio(&["silent"]).expect_err("a refusal");
+    assert!(
+        refused.message.ends_with("exited with 1, and printed nothing on stdout or stderr"),
+        "{}",
+        refused.message
+    );
 }
 
 /// A parent git, such as `git rebase --exec`, exports the variables that name its repository. A test that runs git

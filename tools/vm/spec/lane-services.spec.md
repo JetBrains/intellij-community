@@ -398,7 +398,7 @@ The model listens on the port 31500. It answers every turn with the reply `Air U
   [@test] ../crates/avl-guest/src/lane/services/codex/tests.rs
 
 - The mock server of the backend tests answers the same golden event stream.
-  [@test] ../../../../plugins/air/backend/cli/tests/codex/MockResponsesServerLaneGoldenTest.kt
+  [@test] ../../../../plugins/air/frontback/cli/tests/codex/MockResponsesServerLaneGoldenTest.kt
 
 - A title request gets the message `{"title":"Mock session"}` and is not a turn.
   [@test] ../crates/avl-guest/src/lane/services/codex/tests.rs
@@ -450,5 +450,5 @@ None.
 
 ## References
 
-- [ADR 0234](../../../../plugins/air/docs/decisions/0234-the-guest-agent-launches-the-lane-ide.md)
+- [The lane IDE runs closed under the guest agent, and the HTTP bridge is the only way in](../../../../plugins/air/openspec/changes/archive/2026-10-09-the-lane-ide-is-a-closed-process-that-the-http-bridge-reaches/design.md)
 - [The UI-lane Controller](lane-controller.spec.md)

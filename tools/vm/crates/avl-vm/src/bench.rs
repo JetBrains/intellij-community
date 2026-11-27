@@ -10,14 +10,16 @@
 //!
 //! - [`options`]: the verbs and their options;
 //! - [`command`]: a `welcome`, an `open-project` or a `project` session from the build to the summary, `replay`, `gc`,
-//!   `trace`, `activities`, `classes`, `triggers`, `compare` and `ls`;
+//!   `trace`, `activities`, `classes`, `triggers`, `causes`, `compare` and `ls`;
 //! - [`timeline`], [`spans`], [`activities`]: the spans of one run in milliseconds from the process start, `trace`,
 //!   which prints the spans of a window, and `activities`, which groups the activities of a window by class and by
 //!   plugin;
 //! - [`classes`]: the loaded classes of one arm by plugin and by module, at an anchor of the run;
 //! - [`triggers`]: the plugin loaders of one run by the frame that triggered each one;
+//! - [`causes`]: the classes of the plugin loaders of one run by the frame that entered each loader;
 //! - [`resolve`], [`stage`], [`gc`]: what Bazel built, the generation, and the removal of old generations;
-//! - [`launch`], [`load`]: the Starter-shaped IDE process and its supervision, and the host load at each run start;
+//! - [`launch`], [`load`], [`memory`]: the Starter-shaped IDE process and its supervision, the host load at each run
+//!   start, and the memory of the IDE at the gate;
 //! - [`binary`]: the age of the controller binary that `AIR_VM_BIN` names, against its sources;
 //! - [`session`], [`record`], [`summary`], [`digest`]: the session layout, one run, the summary and its text;
 //! - [`compare`]: the medians of several sessions against the first one, and the noise of the modal arm;
@@ -29,6 +31,7 @@
 mod activities;
 mod arm;
 mod binary;
+mod causes;
 mod classes;
 mod classload;
 mod command;
@@ -41,6 +44,7 @@ mod idealog;
 mod launch;
 mod load;
 mod ls;
+mod memory;
 mod options;
 mod pluginlog;
 mod profile;
@@ -59,4 +63,4 @@ mod trace;
 mod triggers;
 
 pub(crate) use command::Bench;
-pub(crate) use options::{BenchVerb, EXIT_CODES, LONG_ABOUT};
+pub(crate) use options::{BenchVerb, EXIT_CODES, LONG_ABOUT, after_long_help};

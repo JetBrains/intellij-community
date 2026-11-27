@@ -246,32 +246,58 @@ pub fn accio_command(repo_root: &Path, platform: Platform, wrapper: &str, args: 
     command
 }
 
+/// The seconds that one accio call of bt may wait for the index of the checkout, as `ACCIO_WAIT`.
+///
+/// accio builds a missing index in the background and waits for it up to 90 s by default. That default fits the
+/// shell timeout of a coding agent. bt has no such timeout, and the run after the call takes minutes anyway. A host
+/// slot or a lease without an index under a high load needs more than 90 s, and past the budget accio exits 1.
+pub const ACCIO_WAIT_SECS: u32 = 1800;
+
 /// Runs one accio command line in the checkout root, and answers its stdout.
 ///
-/// A command that cannot start, and a command that exits with another code than 0, is a refusal that names the tail
-/// of its stderr. accio builds or refreshes its index by itself, so the call has no retry.
+/// A command that cannot start, and a command that exits with another code than 0, is a refusal. The refusal names
+/// the tail of the stderr and the tail of the stdout of the command, because accio writes its error to stdout. accio
+/// builds or refreshes its index by itself and waits for it up to [`ACCIO_WAIT_SECS`], so the call has no retry.
 fn run_accio(repo_root: &Path, command: &[OsString]) -> Result<String, Refusal> {
-    const STDERR_LINES: usize = 20;
     let Some((program, args)) = command.split_first() else {
         return Err(accio_failed("nothing to run: the accio command line is empty"));
     };
     let ran = isolated_command(program)
         .args(args)
+        .env("ACCIO_WAIT", ACCIO_WAIT_SECS.to_string())
         .current_dir(repo_root)
         .stdin(Stdio::null())
         .output()
         .map_err(|error| accio_failed(format!("cannot start {}: {error}", command_line(command))))?;
     if !ran.status.success() {
-        let stderr = String::from_utf8_lossy(&ran.stderr);
-        let lines: Vec<&str> = stderr.lines().collect();
-        let tail = lines[lines.len().saturating_sub(STDERR_LINES)..].join("\n");
+        let code = ran.status.code().map_or_else(|| "a signal".to_owned(), |code| code.to_string());
         return Err(accio_failed(format!(
-            "{} exited with {}:\n{tail}",
+            "{} exited with {code}{}",
             command_line(command),
-            ran.status.code().map_or_else(|| "a signal".to_owned(), |code| code.to_string())
+            failed_output(&ran.stdout, &ran.stderr)
         )));
     }
     Ok(String::from_utf8_lossy(&ran.stdout).into_owned())
+}
+
+/// The output of a failed accio call for its refusal: the last lines of the stderr, then the last lines of the stdout.
+/// An empty stream has no section. A call without output says so, so the refusal is never an empty text.
+fn failed_output(stdout: &[u8], stderr: &[u8]) -> String {
+    const TAIL_LINES: usize = 20;
+    let tail = |bytes: &[u8]| {
+        let text = String::from_utf8_lossy(bytes);
+        let lines: Vec<&str> = text.lines().filter(|line| !line.trim().is_empty()).collect();
+        lines[lines.len().saturating_sub(TAIL_LINES)..].join("\n")
+    };
+    let sections: Vec<String> = [("stderr", tail(stderr)), ("stdout", tail(stdout))]
+        .into_iter()
+        .filter(|(_, text)| !text.is_empty())
+        .map(|(stream, text)| format!("\n{stream}:\n{text}"))
+        .collect();
+    if sections.is_empty() {
+        return ", and printed nothing on stdout or stderr".to_owned();
+    }
+    sections.concat()
 }
 
 /// The controller's spawn: exit 127 with the argv it was asked to run.
@@ -512,6 +538,95 @@ struct Git<'a> {
     input: Option<&'a [u8]>,
 }
 
+/// The mode of the untracked files for the `git status` of [`Runtime::checkout_tree`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum UntrackedMode {
+    /// Each file. The status names a nested checkout as `dir/`.
+    All,
+    /// An untracked directory as `dir/`, and each untracked file of a tracked directory.
+    Normal,
+}
+
+impl UntrackedMode {
+    const fn option(self) -> &'static str {
+        match self {
+            Self::All => "--untracked-files=all",
+            Self::Normal => "--untracked-files=normal",
+        }
+    }
+}
+
+/// The mode that `status.showUntrackedFiles` of the checkout sets: `all` for `all`, and `normal` for each other value.
+///
+/// Git uses the untracked cache of the index only for a status in this mode, because it keeps the cache for the mode of
+/// the setting. A status in the other mode walks each directory of the checkout, which takes minutes in the monorepo.
+fn untracked_mode(root: &Path) -> io::Result<UntrackedMode> {
+    let value = git_text(
+        root,
+        &["config", "--default", "normal", "--get", "status.showUntrackedFiles"],
+        &Git::default(),
+    )?;
+    Ok(if value == "all" {
+        UntrackedMode::All
+    } else {
+        UntrackedMode::Normal
+    })
+}
+
+/// The pathspec bytes of one `git ls-files` command of [`untracked_files`]. Windows limits a command line to 32767
+/// characters.
+const MAX_PATHSPEC_BYTES: usize = 16 * 1024;
+
+/// The untracked files under the untracked directories `dirs` of a normal-mode status, NUL-separated, as
+/// `git status --untracked-files=all` names them. A nested checkout is `dir/`.
+///
+/// `git ls-files --others` reads only the named directories. The [`git`] helper takes `&str` arguments, and only the
+/// unix-only `OsStrExt` makes other bytes an argument. So a directory with a name that is not UTF-8 gives one status in
+/// the mode `all`. Only Unix gives such a name, because git on Windows writes UTF-8.
+fn untracked_files(root: &Path, dirs: &[&[u8]]) -> io::Result<Vec<u8>> {
+    let Some(dirs) = dirs.iter().map(|dir| std::str::from_utf8(dir).ok()).collect::<Option<Vec<&str>>>() else {
+        let status = git(
+            root,
+            &["status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames"],
+            &Git::default(),
+        )?;
+        let mut files = Vec::new();
+        for entry in status.split(|byte| *byte == 0).filter(|entry| entry.starts_with(b"?? ")) {
+            files.extend_from_slice(&entry[3..]);
+            files.push(0);
+        }
+        return Ok(files);
+    };
+    let mut files = Vec::new();
+    for part in pathspec_parts(&dirs, MAX_PATHSPEC_BYTES) {
+        let mut args = vec!["--literal-pathspecs", "ls-files", "-z", "--others", "--exclude-standard", "--"];
+        args.extend_from_slice(part);
+        files.extend(git(root, &args, &Git::default())?);
+    }
+    Ok(files)
+}
+
+/// Splits `dirs` into parts in their order. Each part holds at most `limit` bytes, with one separator byte for each
+/// name. A name longer than `limit` is a part of its own.
+fn pathspec_parts<'a>(dirs: &'a [&'a str], limit: usize) -> Vec<&'a [&'a str]> {
+    let mut parts = Vec::new();
+    let mut rest = dirs;
+    while !rest.is_empty() {
+        let mut size = 0;
+        let count = rest
+            .iter()
+            .take_while(|dir| {
+                size += dir.len() + 1;
+                size <= limit
+            })
+            .count()
+            .max(1);
+        parts.push(&rest[..count]);
+        rest = &rest[count..];
+    }
+    parts
+}
+
 /// Runs one git command in `root`, and answers its stdout. An error names the command and gives its stderr.
 ///
 /// `GIT_OPTIONAL_LOCKS=0` keeps `git status` from a refresh of the index, which would take `index.lock` from a commit
@@ -693,8 +808,10 @@ impl Runtime for OsRuntime {
     /// Asks git, not through the injected spawn, for the reason of [`OsRuntime::list_files`].
     ///
     /// A checkout whose `.git` is no file is not a linked work tree, and it costs one stat. A clean linked work tree
-    /// costs one `git status`. With local changes, a copy of the index takes the changed paths that the status names,
-    /// and `git write-tree` writes the tree of the copy. The index of the checkout stays as it was.
+    /// costs one `git status` in the mode of [`untracked_mode`], so git uses the untracked cache of the index. With
+    /// local changes, a copy of the index takes the changed paths, and `git write-tree` writes the tree of the copy.
+    /// The index of the checkout stays as it was. The paths are the paths of `git status --untracked-files=all`:
+    /// [`untracked_files`] lists the files of each untracked directory that the status names.
     ///
     /// Two cases differ from `git add -A`. An untracked nested checkout (`?? dir/`) is left out, where `add -A` would
     /// add a gitlink. A directory replaced by a symbolic link makes `update-index` fail, so the answer is an error.
@@ -712,20 +829,40 @@ impl Runtime for OsRuntime {
                 root.display()
             )));
         };
+        let mode = untracked_mode(root)?;
         let status = git(
             root,
-            &["status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames"],
+            &["status", "--porcelain=v1", "-z", mode.option(), "--no-renames"],
             &Git::default(),
         )?;
-        // Each entry is `XY <path>`. A path that ends with `/` is a nested checkout, which `update-index` refuses.
+        // Each entry is `XY <path>`. A path that ends with `/` is an untracked directory in the normal mode, or a
+        // nested checkout, which `update-index` refuses.
+        let mut paths: Vec<&[u8]> = Vec::new();
+        let mut untracked_dirs = Vec::new();
+        for entry in status.split(|byte| *byte == 0) {
+            let Some(path) = entry.get(3..).filter(|path| !path.is_empty()) else {
+                continue;
+            };
+            if !path.ends_with(b"/") {
+                paths.push(path);
+            } else if mode == UntrackedMode::Normal && entry.starts_with(b"??") {
+                untracked_dirs.push(path);
+            }
+        }
+        let listed = untracked_files(root, &untracked_dirs)?;
+        paths.extend(
+            listed
+                .split(|byte| *byte == 0)
+                .filter(|path| !path.is_empty() && !path.ends_with(b"/")),
+        );
+        paths.sort_unstable();
+        paths.dedup();
         let mut input = Vec::new();
         let mut changed = Vec::new();
-        for entry in status.split(|byte| *byte == 0) {
-            if let Some(path) = entry.get(3..).filter(|path| !path.is_empty() && !path.ends_with(b"/")) {
-                input.extend_from_slice(path);
-                input.push(0);
-                changed.push(String::from_utf8_lossy(path).into_owned());
-            }
+        for path in paths {
+            input.extend_from_slice(path);
+            input.push(0);
+            changed.push(String::from_utf8_lossy(path).into_owned());
         }
         if changed.is_empty() {
             return Ok(Some(CheckoutTree {
@@ -769,6 +906,16 @@ impl Runtime for OsRuntime {
         let path = git_text(&self.repo_root, &["rev-parse", "--git-path", name], &Git::default())?;
         // Relative to the checkout root in a main checkout, absolute in a linked work tree.
         Ok(self.repo_root.join(path))
+    }
+
+    /// A checkout root without `.git` is outside git, and it costs one stat.
+    fn git_common_path(&self, name: &str) -> io::Result<Option<PathBuf>> {
+        if !self.repo_root.join(".git").exists() {
+            return Ok(None);
+        }
+        let dir = git_text(&self.repo_root, &["rev-parse", "--git-common-dir"], &Git::default())?;
+        // Relative to the checkout root in a main checkout, absolute in a linked work tree.
+        Ok(Some(self.repo_root.join(dir).join(name)))
     }
 
     fn spawn(&self, command: &[OsString], heartbeat: Option<Heartbeat<'_>>) -> SpawnResult {
