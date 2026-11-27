@@ -14,7 +14,6 @@ import com.intellij.openapi.project.Project
 import com.intellij.platform.backend.navigation.impl.RawNavigationRequest
 import com.intellij.platform.ide.navigation.NavigationOptions
 import com.intellij.platform.ide.navigation.RequestedEditor
-import com.intellij.util.ReflectionUtil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
@@ -50,14 +49,6 @@ class IdeNavigationServiceExecutor {
       }
     }
   }
-}
-
-/**
- * A subclass that does not override [OpenFileDescriptor.navigate] navigates through [FileNavigator], as the base class does.
- * The suspending `navigate` of the navigator then replaces the blocking one.
- */
-private fun OpenFileDescriptor.keepsBaseNavigation(): Boolean {
-  return ReflectionUtil.getMethodDeclaringClass(javaClass, "navigate", Boolean::class.java) == OpenFileDescriptor::class.java
 }
 
 /**

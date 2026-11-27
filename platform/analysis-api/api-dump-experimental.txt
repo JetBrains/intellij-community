@@ -524,6 +524,7 @@ c:com.intellij.openapi.fileEditor.OpenFileDescriptor
 - com.intellij.openapi.fileEditor.FileEditorNavigatable
 - java.lang.Comparable
 - *:<init>(com.intellij.openapi.project.Project,com.intellij.openapi.vfs.VirtualFile,com.intellij.codeInsight.multiverse.CodeInsightContext,I):V
+- *:requestNavigate(Z):java.util.concurrent.CompletableFuture
 f:com.intellij.openapi.vfs.VfsUtil
 - com.intellij.openapi.vfs.VfsUtilCore
 - *s:findFileByUrlIfCached(java.lang.String):com.intellij.openapi.vfs.VirtualFile

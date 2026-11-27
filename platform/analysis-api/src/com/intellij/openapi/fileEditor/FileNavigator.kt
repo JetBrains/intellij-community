@@ -62,3 +62,15 @@ interface FileNavigator {
   @ApiStatus.Internal
   fun descriptorInHolder(descriptor: OpenFileDescriptor): OpenFileDescriptor = descriptor
 }
+
+/**
+ * Runs the blocking [OpenFileDescriptor.navigate] on the EDT.
+ * It serves [OpenFileDescriptor.requestNavigate] of a subclass that overrides `navigate`.
+ */
+@ApiStatus.Internal
+fun requestBlockingNavigate(descriptor: OpenFileDescriptor, requestFocus: Boolean): CompletableFuture<Void?> {
+  return submitEditorRequest(descriptor.project) {
+    descriptor.navigate(requestFocus)
+    null
+  }
+}

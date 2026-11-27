@@ -16,12 +16,16 @@ import com.intellij.openapi.editor.ScrollType;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.TextRange;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.util.ReflectionUtil;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.ApiStatus.Experimental;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.concurrent.CompletableFuture;
 import java.util.function.IntSupplier;
+
+import static com.intellij.openapi.fileEditor.FileNavigatorKt.requestBlockingNavigate;
 
 /**
  * Allows opening file in editor, optionally at specific line/column position.
@@ -153,6 +157,30 @@ public class OpenFileDescriptor implements FileEditorNavigatable, Comparable<Ope
   @Override
   public void navigate(boolean requestFocus) {
     FileNavigator.getInstance().navigate(this, requestFocus);
+  }
+
+  /**
+   * Submits the navigation and returns at once.
+   * Use it from code that cannot suspend. The future follows the rules of {@link FileNavigator#requestNavigate}.
+   * <p>
+   * A subclass that overrides {@link #navigate(boolean)} keeps its navigation: the request calls it on the EDT.
+   */
+  @Experimental
+  public @NotNull CompletableFuture<Void> requestNavigate(boolean requestFocus) {
+    return keepsBaseNavigation() ?
+           FileNavigator.getInstance().requestNavigate(this, requestFocus)
+           : requestBlockingNavigate(this, requestFocus);
+  }
+
+  /**
+   * @return {@code true} when this descriptor navigates through {@link FileNavigator}, as the base class does;
+   * {@code false} for a subclass that overrides {@link #navigate(boolean)}
+   */
+  @ApiStatus.Internal
+  public final boolean keepsBaseNavigation() {
+    var descriptorClass = getClass();
+    return descriptorClass == OpenFileDescriptor.class ||
+           ReflectionUtil.getMethodDeclaringClass(descriptorClass, "navigate", boolean.class) == OpenFileDescriptor.class;
   }
 
   public boolean navigateInEditor(@NotNull Project project, boolean requestFocus) {

@@ -1066,7 +1066,7 @@ class FileEditorManagerTest {
     val file = LightVirtualFile("request.txt", PlainTextFileType.INSTANCE, "abcdef")
     try {
       val navigation = withContext(Dispatchers.EDT) {
-        FileNavigator.getInstance().requestNavigate(OpenFileDescriptor(project, file, 3), true).also {
+        OpenFileDescriptor(project, file, 3).requestNavigate(true).also {
           // the open needs the EDT, which this block still holds
           assertThat(it.isDone).isFalse()
         }
@@ -1081,6 +1081,23 @@ class FileEditorManagerTest {
     }
     finally {
       withContext(Dispatchers.EDT) { manager.closeFile(file) }
+    }
+  }
+
+  @Test
+  fun testRequestNavigateKeepsNavigationOfDescriptorSubclass(): Unit = timeoutRunBlocking {
+    val file = getSourceFile("1.txt")
+    val navigatedOnEdt = CompletableDeferred<Boolean>()
+    val descriptor = object : OpenFileDescriptor(project, file) {
+      override fun navigate(requestFocus: Boolean) {
+        navigatedOnEdt.complete(ApplicationManager.getApplication().isDispatchThread)
+      }
+    }
+
+    descriptor.requestNavigate(true).await()
+    assertThat(navigatedOnEdt.await()).isTrue()
+    withContext(Dispatchers.EDT) {
+      assertThat(manager.isFileOpen(file)).isFalse()
     }
   }
 
