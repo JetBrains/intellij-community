@@ -84,7 +84,7 @@ internal sealed interface AutoResolveState {
    * @property resolvedChanges the changes that this run resolved.
    * @property unresolvedChanges the changes that stay unresolved after this run.
    * @property canRunAgain true when a new run can resolve more changes, although no merge model has a simple conflict left. This is the
-   *   case after a cancellation or a revert.
+   *   case after a cancellation, a load error or a revert.
    */
   data class Finished(
     val resolvedChanges: Int,

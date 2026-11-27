@@ -189,13 +189,38 @@ internal class MultipleFileMergeModelTest {
     try {
       val file = LightVirtualFile("file.txt", "")
       val error = VcsException("The revisions do not load")
-      val model = createModel(listOf(file), TestMergeProvider(mergeable = setOf(file), loadError = error), disposable)
+      val model = createModel(listOf(file), TestMergeProvider(mergeable = setOf(file), loadErrors = mapOf(file to error)), disposable)
 
       model.runOperation { showMergeViewers(listOf(file), FileOpenedFrom.RESOLVE_BUTTON) }
       assertEquals(MergeConflictsMessage.LoadError(error), model.state.value.message)
 
       withContext(Dispatchers.EDT) { model.dismissMessage() }
       assertNull(model.state.value.message)
+    }
+    finally {
+      withContext(Dispatchers.EDT) { Disposer.dispose(disposable) }
+    }
+  }
+
+  @Test
+  fun resolveSimpleConflictsGoesOnAfterAFileThatDoesNotLoad(): Unit = timeoutRunBlocking {
+    val disposable = Disposer.newDisposable()
+    try {
+      // The table order puts the file that does not load first
+      val failing = LightVirtualFile("a.txt", "")
+      val text = LightVirtualFile("b.txt", "")
+      val error = VcsException("The revisions do not load")
+      val provider = createPartlyResolvableProvider(text, loadErrors = mapOf(failing to error))
+      val model = createModel(listOf(failing, text), provider, disposable)
+
+      model.runOperation { resolveSimpleConflicts() }
+
+      assertEquals(2, model.state.value[text]!!.changes!!.resolved)
+      assertEquals(MergeConflictsMessage.LoadError(error), model.state.value.message)
+      // The action can run again for the file that did not load
+      assertEquals(AutoResolveState.Finished(resolvedChanges = 2, unresolvedChanges = 1, filesWithUnresolvedChanges = 1,
+                                             canRunAgain = true),
+                   model.state.value.autoResolve)
     }
     finally {
       withContext(Dispatchers.EDT) { Disposer.dispose(disposable) }
@@ -344,10 +369,16 @@ internal class MultipleFileMergeModelTest {
 
 /**
  * A provider of two changes without a conflict and one conflict for the [text] file, so Resolve All Simple Conflicts resolves it partly.
+ * The revisions of each file of [loadErrors] do not load.
  */
-private fun createPartlyResolvableProvider(text: VirtualFile, vararg binary: VirtualFile): TestMergeProvider =
-  TestMergeProvider(mergeable = setOf(text),
+private fun createPartlyResolvableProvider(
+  text: VirtualFile,
+  vararg binary: VirtualFile,
+  loadErrors: Map<VirtualFile, VcsException> = emptyMap(),
+): TestMergeProvider =
+  TestMergeProvider(mergeable = setOf(text) + loadErrors.keys,
                     binary = binary.toSet(),
+                    loadErrors = loadErrors,
                     base = "alpha\n=\nbeta\n=\ngamma\n",
                     yours = "ALPHA\n=\nmine\n=\ngamma\n",
                     theirs = "alpha\n=\ntheirs\n=\nGAMMA\n")
@@ -378,12 +409,12 @@ private class TestMergeProvider(
   private val base: String = "base\n",
   private val yours: String = "yours\n",
   private val theirs: String = "theirs\n",
-  private val loadError: VcsException? = null,
+  private val loadErrors: Map<VirtualFile, VcsException> = emptyMap(),
   private val markErrors: Map<VirtualFile, RuntimeException> = emptyMap(),
 ) : MergeProvider2 {
   override fun loadRevisions(file: VirtualFile): MergeData {
     check(file in mergeable) { "A file that cannot be merged must not load revisions: ${file.name}" }
-    loadError?.let { throw it }
+    loadErrors[file]?.let { throw it }
     return MergeData().apply {
       ORIGINAL = base.toByteArray()
       CURRENT = yours.toByteArray()

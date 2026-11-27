@@ -154,6 +154,8 @@ internal class MultipleFileMergeModel(
   /**
    * Resolves each change of the unresolved files that has a simple resolution, in the order of the table.
    * Publishes the result in [MergeConflictsState.autoResolve], also for no file, and after an error or a cancellation.
+   * A file that does not load keeps its conflicts, and the run goes on with the next file. The first load error goes to
+   * [MergeConflictsState.message].
    */
   @RequiresEdt
   fun resolveSimpleConflicts() {
@@ -163,6 +165,7 @@ internal class MultipleFileMergeModel(
       val unresolvedFiles = getUnresolvedFiles().sortedWith(tableOrder)
       val isPrepared = unresolvedFiles.isNotEmpty() && withContext(Dispatchers.EDT) { beforeResolve(unresolvedFiles) }
       val files = if (isPrepared) unresolvedFiles else emptyList()
+      val loadErrors = mutableListOf<Exception>()
       withModalProgress(modalTaskOwner, "", TaskCancellation.cancellable()) {
         val before = state.updateAndGet { it.copy(autoResolve = AutoResolveState.Running) }
         try {
@@ -170,7 +173,17 @@ internal class MultipleFileMergeModel(
             reportSequentialProgress(files.size) { reporter ->
               for ([index, file] in files.withIndex()) {
                 reporter.itemStep(VcsBundle.message("multiple.file.merge.modal.progress.resolving.file", index + 1, files.size)) {
-                  val mergeModel = prepareMergeModel(file) ?: return@itemStep
+                  val mergeModel = try {
+                    prepareMergeModel(file)
+                  }
+                  catch (e: VcsException) {
+                    loadErrors.add(e)
+                    null
+                  }
+                  catch (e: InvalidDiffRequestException) {
+                    loadErrors.add(e)
+                    null
+                  } ?: return@itemStep
                   edtWriteAction {
                     changeModels(listOf(file)) { mergeModel.resolveAllChangesAutomatically() }
                   }
@@ -184,7 +197,10 @@ internal class MultipleFileMergeModel(
           val after = state.value
           logAutoResolve(before, after)
           val isCancelled = !currentCoroutineContext().isActive
-          state.update { it.copy(autoResolve = createFinishedState(before, after, canRunAgain = isCancelled)) }
+          // After a cancellation or a load error, the action can run again
+          val result = createFinishedState(before, after, canRunAgain = isCancelled || loadErrors.isNotEmpty())
+          val message = loadErrors.firstOrNull()?.let(MergeConflictsMessage::LoadError)
+          state.update { it.copy(autoResolve = result, message = message ?: it.message) }
         }
       }
     }
