@@ -1132,7 +1132,9 @@ class EditorWindow internal constructor(
     composite.isPinned = pinned
     if (pinned && composite.isPreview) {
       composite.isPreview = false
-      owner.scheduleUpdateFileColor(composite.file)
+      owner.coroutineScope.launch(ModalityState.any().asContextElement()) {
+        refreshTabPresentation(composite)
+      }
     }
     if (wasPinned != pinned && EDT.isCurrentThreadEdt()) {
       val workspaceManager = owner.workspaceManager

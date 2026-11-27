@@ -21,7 +21,9 @@ class KeepTabOpenAction : DumbAwareAction(), ActionRemoteBehaviorSpecification.F
   override fun actionPerformed(e: AnActionEvent) {
     val (window, composite) = getActionState(e) ?: return
     composite.isPreview = false
-    window.owner.scheduleUpdateFileColor(composite.file)
+    window.owner.coroutineScope.launch(ModalityState.any().asContextElement()) {
+      refreshTabPresentation(composite)
+    }
   }
 
   override fun update(e: AnActionEvent) {

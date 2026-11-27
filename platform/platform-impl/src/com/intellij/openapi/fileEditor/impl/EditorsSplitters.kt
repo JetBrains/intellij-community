@@ -1118,19 +1118,6 @@ open class EditorsSplitters internal constructor(
     return if (editors.isEmpty()) FileEditor.EMPTY_ARRAY else editors.toTypedArray()
   }
 
-  /** Pushes the presentation of each composite of [file] in this splitters. */
-  internal fun scheduleUpdateFileColor(file: VirtualFile) {
-    for (window in windows) {
-      for (composite in window.composites()) {
-        if (composite.file == file) {
-          coroutineScope.launch(ModalityState.any().asContextElement()) {
-            refreshTabPresentation(composite)
-          }
-        }
-      }
-    }
-  }
-
   fun trimToSize() {
     for (window in windows) {
       window.trimToSize(fileToIgnore = window.selectedFile, transferFocus = true)

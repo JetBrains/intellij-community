@@ -398,7 +398,9 @@ private fun doProcessDoubleClick(e: MouseEvent, editorTabs: JBTabsImpl, window: 
     val composite = info.composite
     if (composite.isPreview) {
       composite.isPreview = false
-      window.owner.scheduleUpdateFileColor(composite.file)
+      window.owner.coroutineScope.launch(ModalityState.any().asContextElement()) {
+        refreshTabPresentation(composite)
+      }
       return
     }
   }
