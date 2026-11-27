@@ -506,35 +506,7 @@ open class FileEditorManagerImpl(
       }
       .stateIn(scope = coroutineScope, started = SharingStarted.Eagerly, initialValue = null)
 
-    coroutineScope.launch {
-      // not using collectLatest() to ensure that the listeners miss no selection update
-      selectionFlow
-        .zipWithNext { oldState, state ->
-          val oldEditorWithProvider = oldState?.fileEditorProvider
-          val newEditorWithProvider = state?.fileEditorProvider
-          if (oldEditorWithProvider == newEditorWithProvider) {
-            return@zipWithNext
-          }
-
-          val publisher = project.messageBus.syncPublisher(FileEditorManagerListener.FILE_EDITOR_MANAGER)
-          // expected in EDT
-          withContext(Dispatchers.EDT) {
-            runCatching {
-              fireSelectionChanged(
-                newState = state,
-                oldEditorWithProvider = oldEditorWithProvider,
-                newEditorWithProvider = newEditorWithProvider,
-                publisher = publisher,
-              )
-            }.getOrLogException(LOG)
-          }
-        }
-        .collect()
-    }
-
-    if (selectionWorkspace != null) {
-      reportSelectionToWorkspace(selectionFlow)
-    }
+    reportSelectionToWorkspace(selectionFlow)
 
     // each change of the own selection chooses the source again: the selection of the workspace manager, or the own
     // selection after the end of the workspace
@@ -1798,6 +1770,19 @@ open class FileEditorManagerImpl(
     }
   }
 
+  /**
+   * Gives the selection of the own tree to the workspace manager in place of the selection that reported last.
+   * The workspace manager calls it when the frame makes [project] its active project.
+   */
+  @RequiresEdt
+  internal fun showTreeSelectionInWorkspace() {
+    val workspaceManager = treeWorkspaceManager() ?: return
+    // the flows of the tree can still hold the tab before the last switch, so it reads the tree
+    val composite = if (initJob.isCompleted) editorTree.splitters.currentWindow?.selectedComposite else null
+    val state = composite?.selectedWithProvider?.let { SelectionState(composite = composite, fileEditorProvider = it) }
+    workspaceManager.replaceSelection(composite, state)
+  }
+
   override val selectedEditorFlow: StateFlow<FileEditor?>
     get() {
       return _selectedEditorFlow
@@ -1985,33 +1970,6 @@ open class FileEditorManagerImpl(
   override fun getComposite(editor: FileEditor): EditorComposite? {
     return openedComposites.lastOrNull { it.containsFileEditor(editor) }
            ?: allClientFileEditorManagers.firstNotNullOfOrNull { it.getComposite(editor) }
-  }
-
-  private suspend fun fireSelectionChanged(
-    newState: EditorSelectionState?,
-    oldEditorWithProvider: FileEditorWithProvider?,
-    newEditorWithProvider: FileEditorWithProvider?,
-    publisher: FileEditorManagerListener,
-  ) {
-    EditorHistoryManager.preloadHistory(project) // make sure we preload it out of EDT
-
-    oldEditorWithProvider?.fileEditor?.deselectNotify()
-    val newEditor = newEditorWithProvider?.fileEditor
-    if (newEditor != null) {
-      writeIntentReadAction {
-        newEditor.selectNotify()
-      }
-      FileEditorCollector.logAlternativeFileEditorSelected(project = project, file = newState!!.composite.file, editor = newEditor)
-      (serviceAsync<FileEditorProviderManager>() as FileEditorProviderManagerImpl).providerSelected(newState.composite)
-    }
-
-    writeIntentReadAction {
-      publisher.selectionChanged(FileEditorManagerEvent(
-        manager = this,
-        oldEditorWithProvider = oldEditorWithProvider,
-        newEditorWithProvider = newEditorWithProvider,
-      ))
-    }
   }
 
   override fun isChanged(editor: EditorComposite): Boolean {

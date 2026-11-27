@@ -38,7 +38,7 @@ internal class EditorTabKeyImpl(
   }
 
   override fun setPinned(pinned: Boolean) {
-    window.setFilePinned(composite.file, pinned)
+    window.setFilePinned(composite, pinned)
   }
 
   override fun uiDataSnapshot(sink: DataSink) {

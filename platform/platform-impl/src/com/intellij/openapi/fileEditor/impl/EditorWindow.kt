@@ -1127,7 +1127,7 @@ class EditorWindow internal constructor(
     setFilePinned(composite = requireNotNull(getComposite(file)) { "file is not open: $file" }, pinned = pinned)
   }
 
-  private fun setFilePinned(composite: EditorComposite, pinned: Boolean) {
+  internal fun setFilePinned(composite: EditorComposite, pinned: Boolean) {
     val wasPinned = composite.isPinned
     composite.isPinned = pinned
     if (pinned && composite.isPreview) {
@@ -1135,7 +1135,13 @@ class EditorWindow internal constructor(
       owner.scheduleUpdateFileColor(composite.file)
     }
     if (wasPinned != pinned && EDT.isCurrentThreadEdt()) {
-      owner.tabUiPublisher.tabPinStateChanged(composite)
+      val workspaceManager = owner.workspaceManager
+      if (workspaceManager == null) {
+        owner.tabUiPublisher.tabPinStateChanged(composite)
+      }
+      else {
+        workspaceManager.pinStateChanged(composite)
+      }
       (tabbedPane.tabs as? JBTabsImpl)?.doLayout()
       (tabbedPane.tabs as? EditorTabs)?.tabsChanged()
     }

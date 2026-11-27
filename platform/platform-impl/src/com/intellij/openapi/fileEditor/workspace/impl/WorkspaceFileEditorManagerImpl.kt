@@ -1,8 +1,13 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.fileEditor.workspace.impl
 
+import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.components.serviceIfCreated
 import com.intellij.openapi.components.serviceOrNull
 import com.intellij.openapi.fileEditor.FileEditorManager
+import com.intellij.openapi.fileEditor.FileEditorManagerEvent
+import com.intellij.openapi.fileEditor.FileEditorManagerListener
 import com.intellij.openapi.fileEditor.impl.EditorComposite
 import com.intellij.openapi.fileEditor.impl.EditorSplitterState
 import com.intellij.openapi.fileEditor.impl.EditorWindow
@@ -16,6 +21,7 @@ import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.workspace.LegacyWorkspaceHostApi
 import com.intellij.openapi.workspace.Workspace
+import com.intellij.openapi.wm.ex.WindowManagerListener
 import com.intellij.openapi.wm.impl.IdeFrameGuests
 import com.intellij.platform.fileEditor.FileEntry
 import com.intellij.ui.docking.DockContainer
@@ -23,7 +29,10 @@ import com.intellij.util.concurrency.annotations.RequiresEdt
 import com.intellij.util.messages.MessageBus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.awt.Component
 
 // FIXME[khb]: per-project workaround, will be removed
@@ -36,7 +45,7 @@ import java.awt.Component
 @Suppress("NonDefaultConstructor")
 internal class WorkspaceFileEditorManagerImpl(
   internal val workspace: Workspace,
-  @Suppress("unused") private val coroutineScope: CoroutineScope,
+  private val coroutineScope: CoroutineScope,
 ) : WorkspaceFileEditorManager {
   /**
    * The file editor manager of [project]. It creates the manager when [project] has none yet.
@@ -79,6 +88,80 @@ internal class WorkspaceFileEditorManagerImpl(
   /** Takes the selected editor of the main splitters of [project]. A `null` clears only a state of [project]. */
   internal fun reportSelection(project: Project, state: SelectionState?) {
     editorSelection.report(project, state)
+  }
+
+  /**
+   * Takes the selection of the tree that the frame shows now: [composite] and [state]. A `null` [composite] clears the
+   * selection, also a selection of another project. A [composite] with no [state] yet still loads its editors: its tree
+   * reports the state when they are ready.
+   */
+  internal fun replaceSelection(composite: EditorComposite?, state: SelectionState?) {
+    compositeSelection.replace(composite)
+    if (composite == null || state != null) {
+      editorSelection.replace(state)
+    }
+  }
+
+  init {
+    coroutineScope.launch {
+      collectEditorSelectionChanges(editorSelection.flow, ::publishSelection)
+    }
+    // the tab selection of a tree does not change when the frame shows another tree, so the selection follows the frame
+    ApplicationManager.getApplication().messageBus.connect(coroutineScope).subscribe(WindowManagerListener.TOPIC, object : WindowManagerListener {
+      override fun onFramesChanged() {
+      }
+
+      override fun onActiveProjectChanged(frameOwner: Project, activeProject: Project) {
+        if (!isFrameOfWorkspace(frameOwner)) {
+          return
+        }
+        if (ApplicationManager.getApplication().isDispatchThread) {
+          showSelectionOf(activeProject)
+        }
+        else {
+          coroutineScope.launch(Dispatchers.EDT) {
+            showSelectionOf(activeProject)
+          }
+        }
+      }
+    })
+  }
+
+  /** Takes the selection of the tree of [project]. A project with no file editor manager yet has no selection. */
+  @RequiresEdt
+  private fun showSelectionOf(project: Project) {
+    val manager = if (project.isDisposed) null else project.serviceIfCreated<FileEditorManager>() as? FileEditorManagerImpl
+    if (manager == null) {
+      replaceSelection(composite = null, state = null)
+    }
+    else {
+      manager.showTreeSelectionInWorkspace()
+    }
+  }
+
+  // the frame of the workspace is the frame of the host project
+  @OptIn(LegacyWorkspaceHostApi::class)
+  private fun isFrameOfWorkspace(frameOwner: Project): Boolean = !workspace.isDisposed && frameOwner === workspace.hostProject
+
+  /**
+   * Gives a change of the selection to the tab UI listeners, then to the workspace listeners. Each project manager takes
+   * the side of its project from the change.
+   */
+  @RequiresEdt
+  private fun publishSelection(oldState: SelectionState?, newState: SelectionState?) {
+    tabUiPublisher?.selectionChanged(workspaceSelectionEvent(oldState, newState))
+    if (!workspace.isDisposed) {
+      publishWorkspaceSelection(workspace, oldState, newState)
+    }
+  }
+
+  /** Tells the tab UI listeners and the workspace listeners about a pin change. */
+  @RequiresEdt
+  internal fun pinStateChanged(composite: EditorComposite) {
+    tabUiPublisher?.tabPinStateChanged(composite)
+    if (!workspace.isDisposed) {
+      publishWorkspacePinChange(workspace, composite)
+    }
   }
 
   // FIXME[khb]: per-project workaround, will be removed
@@ -199,7 +282,7 @@ internal class WorkspaceFileEditorManagerImpl(
   }
 
   override fun setTabPinned(composite: EditorComposite, pinned: Boolean) {
-    windowOf(composite)?.setFilePinned(composite.file, pinned)
+    windowOf(composite)?.setFilePinned(composite, pinned)
   }
 
   /** Applies [value] to each tab of [composite]. */
@@ -236,4 +319,28 @@ internal class WorkspaceFileEditorManagerImpl(
     val history = activeManager()?.getSelectionHistoryList() ?: return emptyList()
     return history.mapNotNull { (file, window) -> window.getComposite(file)?.let { window to it } }
   }
+}
+
+/**
+ * Publishes a change of the selection on the bus of [workspace]. The manager of the event is the manager of the new side.
+ * It is the manager of the old side when the new side is empty.
+ */
+private fun publishWorkspaceSelection(workspace: Workspace, oldState: SelectionState?, newState: SelectionState?) {
+  val manager = workspaceEventSource((newState ?: oldState)?.composite?.project) ?: return
+  workspace.messageBus.syncPublisher(FileEditorManagerListener.WORKSPACE_FILE_EDITOR_MANAGER).selectionChanged(FileEditorManagerEvent(
+    manager = manager,
+    oldEditorWithProvider = oldState?.fileEditorProvider,
+    newEditorWithProvider = newState?.fileEditorProvider,
+  ))
+}
+
+/** Publishes a pin change of the tab of [composite] on the bus of [workspace]. */
+private fun publishWorkspacePinChange(workspace: Workspace, composite: EditorComposite) {
+  val manager = workspaceEventSource(composite.project) ?: return
+  workspace.messageBus.syncPublisher(FileEditorManagerListener.WORKSPACE_FILE_EDITOR_MANAGER).filePinStateChanged(manager, composite.file)
+}
+
+/** The source of a workspace event of [project]. `null` for no project or a disposed project: then there is no event. */
+private fun workspaceEventSource(project: Project?): FileEditorManager? {
+  return if (project == null || project.isDisposed) null else FileEditorManager.getInstance(project)
 }

@@ -2939,6 +2939,58 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
     }
   }
 
+  @Test
+  fun testPinChangePublishesBothLevels(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+    val file = openSourceFile("1.txt")
+    val projectEvents = mutableListOf<VirtualFile>()
+    val workspaceEvents = mutableListOf<kotlin.Pair<Project, VirtualFile>>()
+    project.messageBus.connect(disposable).subscribe(FileEditorManagerListener.FILE_EDITOR_MANAGER, object : FileEditorManagerListener {
+      override fun filePinStateChanged(source: FileEditorManager, file: VirtualFile) {
+        projectEvents.add(file)
+      }
+    })
+    workspaceMessageBus().connect(disposable).subscribe(FileEditorManagerListener.WORKSPACE_FILE_EDITOR_MANAGER, object : FileEditorManagerListener {
+      override fun filePinStateChanged(source: FileEditorManager, file: VirtualFile) {
+        workspaceEvents.add(source.project to file)
+      }
+    })
+
+    currentWindow().setFilePinned(file, true)
+
+    assertThat(projectEvents).containsExactly(file)
+    assertThat(workspaceEvents).containsExactly(project to file)
+  }
+
+  @Test
+  fun testOneProjectSelectionGivesOneEventOnEachLevel(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+    val projectEvents = mutableListOf<FileEditorManagerEvent>()
+    val workspaceEvents = mutableListOf<FileEditorManagerEvent>()
+    project.messageBus.connect(disposable).subscribe(FileEditorManagerListener.FILE_EDITOR_MANAGER, object : FileEditorManagerListener {
+      override fun selectionChanged(event: FileEditorManagerEvent) {
+        projectEvents.add(event)
+      }
+    })
+    workspaceMessageBus().connect(disposable).subscribe(FileEditorManagerListener.WORKSPACE_FILE_EDITOR_MANAGER, object : FileEditorManagerListener {
+      override fun selectionChanged(event: FileEditorManagerEvent) {
+        workspaceEvents.add(event)
+      }
+    })
+    val first = openSourceFile("1.txt")
+    val second = openSourceFile("2.txt")
+
+    manager.openFile(first, true)
+
+    waitUntil(timeout = 5.seconds) { workspaceEvents.any { it.oldFile == second && it.newFile == first } }
+    assertThat(projectEvents.filter { it.oldFile == second && it.newFile == first }).hasSize(1)
+    val workspaceEvent = workspaceEvents.single { it.oldFile == second && it.newFile == first }
+    assertThat(workspaceEvent.manager.project).isSameAs(project)
+  }
+
+  private fun workspaceMessageBus(): com.intellij.util.messages.MessageBus {
+    val workspaceManager = com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager.getInstance(project)
+    return (workspaceManager as com.intellij.openapi.fileEditor.workspace.impl.WorkspaceFileEditorManagerImpl).workspace.messageBus
+  }
+
   /**
    * [FileEditorManagerImpl.findWindowToReuse] returns the window where `openBlocking` and `openFile` reuse the editor tab of a file.
    * The query rejects a wrapper of the file.

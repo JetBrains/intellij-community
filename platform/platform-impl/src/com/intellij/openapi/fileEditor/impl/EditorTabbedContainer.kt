@@ -167,9 +167,13 @@ class EditorTabbedContainer internal constructor(
       override fun fileClosed(source: FileEditorManager, file: VirtualFile) {
         editorTabs.updateActive()
       }
+
+      override fun selectionChanged(event: FileEditorManagerEvent) {
+        editorTabs.updateActive()
+      }
     })
     // FIXME[khb]: per-project workaround, will be removed
-    //  The tab row still listens to the bus of the project that owns its tree: for the selection, and for all events with no workspace.
+    //  With no workspace, the tab row still listens to the bus of the project that owns its tree. With a workspace, this listener does nothing.
     //  The future form: the tab row listens only to `WORKSPACE_FILE_EDITOR_MANAGER` on the workspace bus.
     val project = window.manager.project
     project.messageBus.connect(coroutineScope).subscribe(FileEditorManagerListener.FILE_EDITOR_MANAGER, object : FileEditorManagerListener {
@@ -186,7 +190,9 @@ class EditorTabbedContainer internal constructor(
       }
 
       override fun selectionChanged(event: FileEditorManagerEvent) {
-        editorTabs.updateActive()
+        if (workspace == null) {
+          editorTabs.updateActive()
+        }
       }
     })
     editorTabs.addListener(object : TabsListener {

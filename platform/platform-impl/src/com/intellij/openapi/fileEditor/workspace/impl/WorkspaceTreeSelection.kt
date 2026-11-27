@@ -23,4 +23,9 @@ internal class WorkspaceTreeSelection<T : Any>(private val projectOf: (T) -> Pro
       }
     }
   }
+
+  /** Takes [value] of the tree that the frame shows now, also a `null`. */
+  fun replace(value: T?) {
+    state.value = value
+  }
 }
