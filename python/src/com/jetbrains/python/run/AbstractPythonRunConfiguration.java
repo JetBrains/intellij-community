@@ -13,7 +13,6 @@ import com.intellij.execution.configurations.RunProfileWithCompileBeforeLaunchOp
 import com.intellij.execution.configurations.RuntimeConfigurationError;
 import com.intellij.execution.configurations.RuntimeConfigurationException;
 import com.intellij.execution.testframework.sm.runner.GeneralIdBasedToSMTRunnerEventsConvertor;
-import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.module.Module;
 import com.intellij.openapi.options.SettingsEditor;
 import com.intellij.openapi.options.SettingsEditorGroup;
@@ -559,7 +558,7 @@ public abstract class AbstractPythonRunConfiguration<T extends AbstractPythonRun
     if (pyProject == null) {
       return null;
     }
-    final List<VirtualFile> roots = ReadAction.compute(() -> PyProjectRootsKt.getContentRoots(pyProject));
+    final List<VirtualFile> roots = PyProjectRootsKt.getContentRoots(pyProject);
     return !roots.isEmpty() ? roots.getFirst().getPath() : null;
   }
 

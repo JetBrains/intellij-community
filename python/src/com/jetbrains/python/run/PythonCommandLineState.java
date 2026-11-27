@@ -38,7 +38,6 @@ import com.intellij.execution.target.local.LocalTargetEnvironment;
 import com.intellij.execution.target.value.TargetEnvironmentFunctions;
 import com.intellij.execution.ui.ConsoleView;
 import com.intellij.openapi.application.ApplicationManager;
-import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.module.Module;
 import com.intellij.openapi.module.ModuleUtilCore;
 import com.intellij.openapi.progress.EmptyProgressIndicator;
@@ -1050,7 +1049,7 @@ public abstract class PythonCommandLineState extends CommandLineState {
 
       if (addContentRoots) {
         if (pyProject != null) {
-          addRoots(pythonPathList, ReadAction.compute(() -> PyProjectRootsKt.getContentRoots(pyProject)).toArray(VirtualFile.EMPTY_ARRAY));
+          addRoots(pythonPathList, PyProjectRootsKt.getContentRoots(pyProject).toArray(VirtualFile.EMPTY_ARRAY));
         }
         for (Module dependency : dependencies) {
           addRoots(pythonPathList, ModuleRootManager.getInstance(dependency).getContentRoots());
@@ -1058,7 +1057,7 @@ public abstract class PythonCommandLineState extends CommandLineState {
       }
       if (addSourceRoots) {
         if (pyProject != null) {
-          addRoots(pythonPathList, ReadAction.compute(() -> PyProjectRootsKt.sourceRoots(pyProject, true)).toArray(VirtualFile.EMPTY_ARRAY));
+          addRoots(pythonPathList, PyProjectRootsKt.sourceRoots(pyProject, true).toArray(VirtualFile.EMPTY_ARRAY));
         }
         for (Module dependency : dependencies) {
           addRoots(pythonPathList, ModuleRootManager.getInstance(dependency).getSourceRoots());

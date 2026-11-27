@@ -22,7 +22,6 @@ import com.intellij.execution.target.value.TargetValue
 import com.intellij.execution.target.value.constant
 import com.intellij.execution.target.value.getRelativeTargetPath
 import com.intellij.execution.target.value.joinToStringFunction
-import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.diagnostic.fileLogger
 import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.project.Project
@@ -408,7 +407,7 @@ fun TargetEnvironmentRequest.ensureProjectSdkAndModuleDirsAreOnTarget(project: P
     }
   }
   for (pyProject in pyProjects) {
-    runReadAction { pyProject.contentRoots }.forEach {
+    pyProject.contentRoots.forEach {
       try {
         addPathToVolume(it.toNioPath())
       }

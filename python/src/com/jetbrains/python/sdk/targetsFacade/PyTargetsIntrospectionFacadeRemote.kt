@@ -19,7 +19,6 @@ import com.intellij.execution.target.TargetProgressIndicatorAdapter
 import com.intellij.execution.target.value.getRelativeTargetPath
 import com.intellij.execution.target.value.getTargetDownloadPath
 import com.intellij.execution.target.value.getTargetUploadPath
-import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.diagnostic.fileLogger
 import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.vfs.StandardFileSystems
@@ -126,7 +125,7 @@ internal class PyTargetsIntrospectionFacadeRemote private constructor(
       // If the target supports local VFS, there is no reason to copy editable packages to remote_sources
       // since their paths should be available locally (to be edited)
       // Such packages are in user content roots, so we report them to remote_sync script
-      val moduleRoots = runReadAction { project.getPyProjectsWithoutJpsSync().flatMap { it.contentRoots } }.mapNotNull {
+      val moduleRoots = project.getPyProjectsWithoutJpsSync().flatMap { it.contentRoots }.mapNotNull {
         targetWithVfs.getTargetPathFromVfs(it)
       }
       if (moduleRoots.isNotEmpty()) {
@@ -224,7 +223,7 @@ internal class PyTargetsIntrospectionFacadeRemote private constructor(
     val projectPaths = buildList {
       project.basePath?.let { add(Path.of(it)) }
       for (pyProject in project.getPyProjectsWithoutJpsSync()) {
-        for (contentRoot in runReadAction { pyProject.contentRoots }) {
+        for (contentRoot in pyProject.contentRoots) {
           contentRoot.fileSystem.getNioPath(contentRoot)?.let { add(it) }
         }
       }

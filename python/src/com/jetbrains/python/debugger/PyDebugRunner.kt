@@ -33,7 +33,6 @@ import com.intellij.execution.ui.RunContentDescriptor
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.PathManager
-import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.module.Module
@@ -629,7 +628,7 @@ open class PyDebugRunner : AsyncProgramRunner<RunnerSettings>() {
     }
 
     private fun addProjectRootsToEnv(module: Module, environment: EnvironmentController) {
-      val ownContentRoots = runReadAction { module.asPyProjectWithoutJpsSync()?.contentRoots.orEmpty() }
+      val ownContentRoots = module.asPyProjectWithoutJpsSync()?.contentRoots.orEmpty()
       val contentRoots = ownContentRoots.asSequence() + getDependenciesContentRoots(module)
       environment.putTargetPathsValue(IDE_PROJECT_ROOTS, contentRoots.map { it.path }.toList())
     }

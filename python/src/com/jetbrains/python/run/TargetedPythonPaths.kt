@@ -9,7 +9,6 @@ import com.intellij.execution.target.local.LocalTargetEnvironmentRequest
 import com.intellij.execution.target.value.TargetEnvironmentFunction
 import com.intellij.execution.target.value.constant
 import com.intellij.execution.target.value.targetPath
-import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.module.ModuleUtilCore
 import com.intellij.openapi.project.Project
@@ -81,13 +80,13 @@ private fun collectPythonPath(context: Context,
     ModuleUtilCore.getDependencies(module, dependencies)
     val pyProject = module.asPyProjectWithoutJpsSync()
     if (addContentRoots) {
-      addRoots(context, pythonPathList, runReadAction { pyProject?.contentRoots.orEmpty() }.toTypedArray())
+      addRoots(context, pythonPathList, pyProject?.contentRoots.orEmpty().toTypedArray())
       for (dependency in dependencies) {
         addRoots(context, pythonPathList, ModuleRootManager.getInstance(dependency).contentRoots)
       }
     }
     if (addSourceRoots) {
-      addRoots(context, pythonPathList, runReadAction { pyProject?.sourceRoots().orEmpty() }.toTypedArray())
+      addRoots(context, pythonPathList, pyProject?.sourceRoots().orEmpty().toTypedArray())
       for (dependency in dependencies) {
         addRoots(context, pythonPathList, ModuleRootManager.getInstance(dependency).sourceRoots)
       }

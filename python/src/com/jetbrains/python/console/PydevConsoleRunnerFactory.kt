@@ -9,7 +9,6 @@ import com.intellij.execution.target.value.getTargetEnvironmentValueForLocalPath
 import com.intellij.execution.target.value.joinToStringFunction
 import com.intellij.execution.target.value.targetPath
 import com.intellij.openapi.application.readAction
-import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.diagnostic.thisLogger
 import com.intellij.openapi.module.Module
@@ -191,7 +190,7 @@ open class PydevConsoleRunnerFactory : PyConsoleRunnerFactoryAsync() {
       if (workingDirectoryInSettings.isNotEmpty()) {
         return workingDirectoryInSettings
       }
-      val moduleContentRoot = runReadAction { moduleOrProject.moduleIfExists?.asPyProjectWithoutJpsSync()?.contentRoots?.firstOrNull() }
+      val moduleContentRoot = moduleOrProject.moduleIfExists?.asPyProjectWithoutJpsSync()?.contentRoots?.firstOrNull()
       if (moduleContentRoot != null) {
         return moduleContentRoot.path
       }

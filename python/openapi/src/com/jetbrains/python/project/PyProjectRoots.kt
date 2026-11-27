@@ -59,6 +59,10 @@ private fun PyProject.rootManager(): ModuleRootManager? = residesOnModule.takeUn
  * This module as a [PyProject] in the current workspace model, without the wait for the synchronization with the JPS
  * model that [PyProject.Companion.asPyProject] makes. `null` for a module that is no Python project. For a caller that
  * cannot suspend and gets a module from the platform, such as a run configuration or a PSI element.
+ *
+ * While the project opens, the workspace model can be the cache of the last session. Use this function where a stale
+ * answer is corrected by the next call, such as resolve, an inspection or the start of a run configuration. One-time work
+ * that keeps its result, such as a facet setup, uses [PyProject.Companion.asPyProject].
  */
 @ApiStatus.Internal
 fun Module.asPyProjectWithoutJpsSync(): PyProject? = service.getPyProjectWithoutJpsSync(this)

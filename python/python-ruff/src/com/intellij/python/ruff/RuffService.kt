@@ -6,7 +6,6 @@ import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParseException
 import com.google.gson.JsonParser
-import com.intellij.openapi.application.readAction
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.module.Module
@@ -17,7 +16,9 @@ import com.intellij.python.pyproject.model.evolution.evoPyProjects
 import com.intellij.python.pytools.backend.PyTool
 import com.intellij.python.pytools.backend.runtime.executeTool
 import com.jetbrains.python.orLogException
-import com.jetbrains.python.project.findPyProjectByName
+import com.jetbrains.python.project.PyProject
+import com.jetbrains.python.project.PyProject.Companion.getPyProjects
+import com.jetbrains.python.project.name
 import com.jetbrains.python.sdk.ModuleOrProject
 import kotlinx.coroutines.CoroutineScope
 import org.intellij.lang.annotations.Language
@@ -258,8 +259,9 @@ class RuffService(val project: Project, val cs: CoroutineScope) {
     }
   }
 
-  private suspend fun moduleExists(name: String): Boolean =
-    readAction { project.findPyProjectByName(name) } != null
+  private suspend fun moduleExists(name: String): Boolean = findPyProject(name) != null
+
+  private suspend fun findPyProject(name: String): PyProject? = project.getPyProjects().firstOrNull { it.name == name }
 
   /**
    * Where to run Ruff.
@@ -273,7 +275,7 @@ class RuffService(val project: Project, val cs: CoroutineScope) {
   @VisibleForTesting
   suspend fun queryScope(): ModuleOrProject {
     val name = answerSource.get()?.moduleName ?: return guessScope()
-    val pyProject = readAction { project.findPyProjectByName(name) }
+    val pyProject = findPyProject(name)
     if (pyProject == null) {
       LOG.debug("Module $name is gone; guessing the scope of the Ruff query")
       return guessScope()
