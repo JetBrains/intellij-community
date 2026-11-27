@@ -29,6 +29,7 @@ import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.openapi.vfs.VfsUtil;
 import com.intellij.openapi.vfs.VfsUtilCore;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.openapi.vfs.newvfs.NewVirtualFile;
 import com.intellij.platform.eel.provider.EelPathDescriptorKt;
 import com.intellij.platform.eel.provider.LocalEelDescriptor;
 import com.intellij.pom.NavigatableWithText;
@@ -453,6 +454,10 @@ public class PsiDirectoryNode extends BasePsiNode<PsiDirectory> implements Navig
     return true;
   }
 
+  /**
+   * For a remote directory, this method lists no children.
+   * It returns {@code false} only when the VFS already knows that the directory has no children.
+   */
   @Override
   public boolean isAlwaysShowPlus() {
     final VirtualFile file = getVirtualFile();
@@ -475,7 +480,18 @@ public class PsiDirectoryNode extends BasePsiNode<PsiDirectory> implements Navig
       return settings == null || !settings.isFlattenPackages();
     }
     else {
-      return true;
+      return !isKnownToBeEmpty(file);
     }
+  }
+
+  /**
+   * Tells whether the VFS knows that the directory has no children, with no I/O.
+   * It returns {@code false} when the VFS does not know all the children.
+   */
+  private static boolean isKnownToBeEmpty(@NotNull VirtualFile directory) {
+    if (!(directory instanceof NewVirtualFile file)) return false;
+    if (file.allChildrenLoaded()) return file.getCachedChildren().isEmpty();
+    if (file.allChildrenCached()) return !file.iterInDbChildren().iterator().hasNext();
+    return false;
   }
 }

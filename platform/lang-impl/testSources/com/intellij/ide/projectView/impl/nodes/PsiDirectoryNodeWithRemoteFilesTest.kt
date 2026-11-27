@@ -2,9 +2,11 @@
 package com.intellij.ide.projectView.impl.nodes
 
 import com.intellij.ide.projectView.ViewSettings
+import com.intellij.openapi.application.edtWriteAction
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
+import com.intellij.openapi.vfs.newvfs.NewVirtualFile
 import com.intellij.platform.eel.EelPlatform
 import com.intellij.platform.eel.provider.LocalEelDescriptor
 import com.intellij.platform.eel.provider.getEelDescriptor
@@ -19,10 +21,14 @@ import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.intellij.util.io.createDirectories
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import java.nio.file.Path
+import kotlin.io.path.createFile
 
 /**
  * Tests the trade-off in [PsiDirectoryNode.isAlwaysShowPlus]: ideally the project view would always show the exact expand marker state,
  * but computing it for remote directories may require loading children from a remote file system and become too expensive.
+ *
+ * For a remote directory, the node uses only the children that the VFS already knows.
  */
 @TestApplication
 internal class PsiDirectoryNodeWithRemoteFilesTest {
@@ -35,11 +41,40 @@ internal class PsiDirectoryNodeWithRemoteFilesTest {
 
   @Test
   @RegistryKey(key = "ide.project.view.skip.loading.children.for.remote.directories", value = "true")
-  fun `remote directory always shows plus without loading children`(): Unit = timeoutRunBlocking {
-    val (node, directoryFile) = createRemoteDirectoryNode()
+  fun `remote directory with unknown children shows plus without loading them`(): Unit = timeoutRunBlocking {
+    val directoryFile = findRemoteDirectoryWithUnknownChildren("unknown")
 
-    assertThat(node.isAlwaysShowPlus).isTrue()
+    assertThat(createDirectoryNode(directoryFile).first.isAlwaysShowPlus).isTrue()
+    assertThat(directoryFile.areChildrenKnown).describedAs("the children are known after the call").isFalse()
+  }
+
+  @Test
+  @RegistryKey(key = "ide.project.view.skip.loading.children.for.remote.directories", value = "true")
+  fun `remote directory does not show plus after its children are loaded and empty`(): Unit = timeoutRunBlocking {
+    val directoryFile = findRemoteDirectoryWithUnknownChildren("listedEmpty")
     assertThat(directoryFile.children).isEmpty()
+
+    assertThat(createDirectoryNode(directoryFile).first.isAlwaysShowPlus).isFalse()
+  }
+
+  @Test
+  @RegistryKey(key = "ide.project.view.skip.loading.children.for.remote.directories", value = "true")
+  fun `remote directory shows plus after its children are loaded and not empty`(): Unit = timeoutRunBlocking {
+    val directoryFile = findRemoteDirectoryWithUnknownChildren("listedNotEmpty") { directory ->
+      directory.resolve("file.txt").createFile()
+    }
+    assertThat(directoryFile.children).hasSize(1)
+
+    assertThat(createDirectoryNode(directoryFile).first.isAlwaysShowPlus).isTrue()
+  }
+
+  @Test
+  @RegistryKey(key = "ide.project.view.skip.loading.children.for.remote.directories", value = "true")
+  fun `remote directory created in the IDE does not show plus`(): Unit = timeoutRunBlocking {
+    val parent = requireNotNull(VirtualFileManager.getInstance().findFileByNioPath(remoteDirectoryFixture.get()))
+    val directoryFile = edtWriteAction { parent.createChildDirectory(this@PsiDirectoryNodeWithRemoteFilesTest, "created") }
+
+    assertThat(createDirectoryNode(directoryFile).first.isAlwaysShowPlus).isFalse()
   }
 
   @Test
@@ -78,6 +113,24 @@ internal class PsiDirectoryNodeWithRemoteFilesTest {
 
     return createDirectoryNode(directoryFile)
   }
+
+  /**
+   * Creates a remote directory and finds it with no refresh, so the VFS does not list its children.
+   * [fill] creates the content of the directory on the disk.
+   */
+  private fun findRemoteDirectoryWithUnknownChildren(directoryName: String, fill: (Path) -> Unit = {}): VirtualFile {
+    val directoryPath = remoteDirectoryFixture.get().resolve(directoryName)
+    directoryPath.createDirectories()
+    fill(directoryPath)
+    assertThat(directoryPath.getEelDescriptor()).isNotEqualTo(LocalEelDescriptor)
+
+    val directoryFile = requireNotNull(VirtualFileManager.getInstance().findFileByNioPath(directoryPath))
+    assertThat(directoryFile.areChildrenKnown).describedAs("the children are known before the test").isFalse()
+    return directoryFile
+  }
+
+  private val VirtualFile.areChildrenKnown: Boolean
+    get() = this is NewVirtualFile && (allChildrenLoaded() || allChildrenCached())
 
   private suspend fun createLocalDirectoryNode(directoryName: String): Pair<PsiDirectoryNode, VirtualFile> {
     val emptyDirectoryPath = localDirectoryFixture.get().resolve(directoryName)
