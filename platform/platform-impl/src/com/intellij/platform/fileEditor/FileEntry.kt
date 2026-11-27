@@ -135,12 +135,11 @@ private fun writeFileEntry(
 }
 
 private fun writeWindowEntries(window: EditorWindow, delayedStates: Map<EditorComposite, FileEntry>): List<Element> {
-  val project = window.manager.project
   val selectedComposite = window.selectedComposite
 
   return window.tabbedPane.tabs.tabs
     .filter { tab -> FileIdAdapter.getInstance().shouldSaveEditorState(tab.composite.file) }
-    .map { tab -> writeFileEntry(project, tab, tab.composite === selectedComposite, delayedStates) }
+    .map { tab -> writeFileEntry(tab.composite.project, tab, tab.composite === selectedComposite, delayedStates) }
 }
 
 internal fun writeWindow(result: Element, window: EditorWindow, delayedStates: Map<EditorComposite, FileEntry>) {

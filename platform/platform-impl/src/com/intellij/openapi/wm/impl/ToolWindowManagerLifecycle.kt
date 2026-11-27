@@ -17,6 +17,7 @@ import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.serviceAsync
 import com.intellij.openapi.components.serviceIfCreated
 import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx
+import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
 import com.intellij.openapi.keymap.Keymap
 import com.intellij.openapi.keymap.KeymapManagerListener
 import com.intellij.openapi.project.Project
@@ -87,7 +88,9 @@ private fun handleFocusEvent(event: FocusEvent) {
   else if (event.id == FocusEvent.FOCUS_GAINED) {
     val component = event.component ?: return
     for (project in getOpenedProjects()) {
-      for (composite in (FileEditorManagerEx.getInstanceExIfCreated(project) ?: return).activeSplittersComposites) {
+      FileEditorManagerEx.getInstanceExIfCreated(project) ?: return
+      val composites = WorkspaceFileEditorManager.getInstance(project).currentWindow?.owner?.getAllComposites().orEmpty()
+      for (composite in composites.filter { it.project === project }) {
         if (composite.allEditors.any { SwingUtilities.isDescendingFrom(component, it.component) }) {
           (ToolWindowManager.getInstance(project) as? ToolWindowManagerImpl)?.activeStack?.clear()
         }

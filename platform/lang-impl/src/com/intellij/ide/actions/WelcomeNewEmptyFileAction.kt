@@ -38,6 +38,8 @@ import com.intellij.openapi.fileEditor.history.IdeDocumentHistory
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
 import com.intellij.openapi.fileEditor.impl.NonProjectFileWritingAccessExtension
 import com.intellij.openapi.fileEditor.impl.NonProjectFileWritingAccessProvider
+import com.intellij.openapi.fileEditor.workspace.EditorClosePurpose
+import com.intellij.openapi.fileEditor.workspace.EditorCloseRequest
 import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ProjectCloseHandler
@@ -508,7 +510,7 @@ private fun copyFile(manager: FileDocumentManager, file: VirtualFile, source: Do
  */
 private fun closeAllEditors(fileEditorManager: FileEditorManager, file: VirtualFile) {
   if (fileEditorManager is FileEditorManagerImpl) {
-    fileEditorManager.closeFile(file, moveFocus = true, closeAllCopies = true)
+    fileEditorManager.closeBlocking(EditorCloseRequest.File(file, EditorClosePurpose.PROGRAM, moveFocus = true))
   }
   else {
     fileEditorManager.closeFile(file)

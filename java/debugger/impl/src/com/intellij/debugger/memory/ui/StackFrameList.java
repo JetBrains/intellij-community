@@ -10,6 +10,8 @@ import com.intellij.openapi.fileEditor.FileEditor;
 import com.intellij.openapi.fileEditor.FileEditorManager;
 import com.intellij.openapi.fileEditor.OpenFileDescriptor;
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl;
+import com.intellij.openapi.fileEditor.workspace.EditorClosePurpose;
+import com.intellij.openapi.fileEditor.workspace.EditorCloseRequest;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.util.containers.ContainerUtil;
@@ -116,7 +118,7 @@ class StackFrameList extends XDebuggerFramesList {
       VirtualFile lastFile = myEditorState.myLastOpenedFile;
       if (myEditorState.myIsNeedToCloseLastOpenedFile && lastFile != null &&
           manager.isFileOpen(lastFile) && !lastFile.equals(descriptor.getFile())) {
-        manager.closeFile(myEditorState.myLastOpenedFile, false, true);
+        manager.closeBlocking(new EditorCloseRequest.File(lastFile, EditorClosePurpose.PROGRAM, false));
       }
 
       descriptor.setScrollType(ScrollType.CENTER);

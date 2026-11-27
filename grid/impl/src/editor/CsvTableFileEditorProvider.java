@@ -16,6 +16,7 @@ import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx;
 import com.intellij.openapi.fileEditor.ex.FileEditorProviderManager;
 import com.intellij.openapi.fileEditor.impl.EditorComposite;
 import com.intellij.openapi.fileEditor.impl.EditorWindow;
+import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager;
 import com.intellij.openapi.fileTypes.FileTypeRegistry;
 import com.intellij.openapi.progress.util.BackgroundTaskUtil;
 import com.intellij.openapi.project.Project;
@@ -112,8 +113,8 @@ public final class CsvTableFileEditorProvider extends WeighedFileEditorProvider 
 
   public static void openEditor(@NotNull Project project, @NotNull VirtualFile file, @NotNull CsvFormat format) {
     FileEditorManagerEx fileEditorManagerEx = FileEditorManagerEx.getInstanceEx(project);
-    EditorWindow editorWindow = fileEditorManagerEx.getSplitters().getCurrentWindow();
-    EditorComposite composite = editorWindow == null ? null : editorWindow.getComposite(file);
+    EditorWindow editorWindow = WorkspaceFileEditorManager.getInstance(project).getCurrentWindow();
+    EditorComposite composite = editorWindow == null ? null : editorWindow.getComposite(project, file);
     if (composite != null) {
       CsvTableFileEditor tableEditor = ContainerUtil.findInstance(composite.getAllEditors(), CsvTableFileEditor.class);
       if (tableEditor != null) {

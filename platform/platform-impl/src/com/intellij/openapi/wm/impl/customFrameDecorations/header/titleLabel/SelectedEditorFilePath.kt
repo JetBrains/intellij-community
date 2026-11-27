@@ -14,6 +14,8 @@ import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.FileEditorManagerEvent
 import com.intellij.openapi.fileEditor.FileEditorManagerListener
 import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx
+import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
+import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.displayUrlRelativeToProject
 import com.intellij.openapi.util.CheckedDisposable
@@ -303,7 +305,9 @@ internal open class SelectedEditorFilePath(frame: JFrame) {
 
     val fileEditorManager = FileEditorManager.getInstance(project)
     val file = withContext(Dispatchers.EDT) {
-      val file = (fileEditorManager as? FileEditorManagerEx)?.getSplittersFor(view)?.currentFile ?: fileEditorManager?.selectedEditor?.file
+      val workspaceManager = if (fileEditorManager is FileEditorManagerImpl) WorkspaceFileEditorManager.getInstance(project) else null
+      val splitters = if (workspaceManager == null || workspaceManager.getAllSplitters().isEmpty()) null else workspaceManager.getSplittersFor(view)
+      val file = splitters?.currentFile ?: fileEditorManager?.selectedEditor?.file
       if (file == null) {
         classTitle.classPath = ""
         classTitle.longText = ""
