@@ -135,8 +135,66 @@ class PyCodeInsightScalingPerformanceTest : PyCodeInsightTestCase() {
   @TestFor(issues = ["PY-92692"], classes = [ScopeImpl::class])
   fun `module names declared global in functions resolve with linear work`() {
     assertGrowth("nested_globals/scope_visits", NESTED_GLOBALS_SIZES, PyGrowth.LINEAR) { functions ->
-      val (file, reads) = configureNestedGlobals(functions)
+      val code = buildString {
+        for (i in 0 until functions) {
+          appendLine("""
+            def f$i():
+                global g$i
+                g$i = $i
+          """.trimIndent())
+        }
+        for (i in 0 until functions) appendLine("r$i = g$i")
+      }
+      val file = myFixture.configureByText("nested_globals_$functions.py", code) as PyFile
+      val reads = runReadActionBlocking { (0 until functions).map { file.findTopLevelAttribute("r$it")!! } }
       perf.probe.work { inferAll(file, reads) }[Counter.SCOPE_GLOBALS_VISITS]
+    }
+  }
+
+  @Test
+  @TestFor(issues = ["PY-93905"], classes = [ScopeImpl::class])
+  fun `module names that no function declares global resolve with linear work`() {
+    assertGrowth("module_names/scope_visits", NESTED_GLOBALS_SIZES, PyGrowth.LINEAR) { functions ->
+      val code = buildString {
+        for (i in 0 until functions) {
+          appendLine("""
+            def f$i():
+                return $i
+          """.trimIndent())
+        }
+        for (i in 0 until functions) appendLine("r$i = f$i")
+      }
+      val file = myFixture.configureByText("module_names_$functions.py", code) as PyFile
+      val reads = runReadActionBlocking { (0 until functions).map { file.findTopLevelAttribute("r$it")!! } }
+      perf.probe.work { inferAll(file, reads) }[Counter.SCOPE_GLOBALS_VISITS]
+    }
+  }
+
+  @Test
+  @TestFor(issues = ["PY-93905"], classes = [ScopeImpl::class])
+  fun `a scope knows the names that its nested scopes declare global at any depth`() {
+    val file = myFixture.configureByText("a.py", """
+      def f():
+          def inner():
+              global g, only_declared
+              g = 1
+
+      def h():
+          global own
+          own = 1
+          x = 1
+
+      def k():
+          y = 1
+    """.trimIndent()) as PyFile
+    runReadActionBlocking {
+      val (f, h, k) = listOf("f", "h", "k").map { ControlFlowCache.getScope(file.findTopLevelFunction(it)!!) }
+      val module = ControlFlowCache.getScope(file)
+      val names = listOf("g", "only_declared", "own", "x")
+      assertEquals(listOf(true, true, true, false), names.map(module::isGlobal))
+      assertEquals(listOf(true, true, false, false), names.map(f::isGlobal))
+      assertEquals(listOf(false, false, true, false), names.map(h::isGlobal))
+      assertEquals(listOf(true, true, true, false), listOf(module, f, h, k).map { it.hasGlobals() })
     }
   }
 
@@ -300,22 +358,6 @@ class PyCodeInsightScalingPerformanceTest : PyCodeInsightTestCase() {
     }
     block(0)
     appendLine("    return c")
-  }
-
-  /** `N` functions that each declare one module name `global` and assign it, and one module read of each name. */
-  private fun configureNestedGlobals(functions: Int): Pair<PyFile, List<PyTargetExpression>> {
-    val code = buildString {
-      for (i in 0 until functions) {
-        appendLine("""
-          def f$i():
-              global g$i
-              g$i = $i
-        """.trimIndent())
-      }
-      for (i in 0 until functions) appendLine("r$i = g$i")
-    }
-    val file = myFixture.configureByText("nested_globals_$functions.py", code) as PyFile
-    return file to runReadActionBlocking { (0 until functions).map { file.findTopLevelAttribute("r$it")!! } }
   }
 
   /**
