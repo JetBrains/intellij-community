@@ -60,7 +60,7 @@ class ProjectViewPaneStateBuilderImpl(
         }
         is ProjectViewNodeAdded -> {
           val parent = nodeById[update.parentId] ?: return null
-          val newNode = Node(parent, update.model, mutableListOf())
+          val newNode = Node(parent, update.model)
           parent.children?.add(update.index, newNode)
           addNode(newNode.model.id, newNode)
         }
@@ -333,6 +333,7 @@ private class ProjectViewPaneSettingsAccessorImpl(
   }
 }
 
+/** @param children the loaded children, or `null` when the pane has not loaded the children yet */
 private class Node(val parent: Node?, var model: ProjectViewNodeModelImpl<*>, var children: MutableList<Node>? = null) {
   override fun toString(): String {
     return "Node(parentID=${parent?.model?.id}, model=$model, childrenIDs=${children?.joinToString { it.model.id.toString() }})"
