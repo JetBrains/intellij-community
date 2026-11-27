@@ -7,6 +7,7 @@ import com.intellij.openapi.util.toTextRange
 import com.intellij.openapi.vcs.util.paths.PathUnescapeUtil
 import com.intellij.platform.vcs.patch.lang.psi.PatchPathLine
 import com.intellij.platform.vcs.patch.lang.psi.PatchPathLine.PatchPath
+import org.jetbrains.annotations.ApiStatus
 
 private const val INDEX_PREFIX = "Index: "
 private const val GIT_COMMAND_PREFIX = "diff --git "
@@ -25,7 +26,8 @@ internal fun pathsOfLine(text: String): List<PatchPath> = when {
 }
 
 /** Returns [text] with its Git path escapes decoded by [PathUnescapeUtil], or null for a broken escape sequence. */
-private fun unescapeOrNull(text: String): String? =
+@ApiStatus.Internal
+fun unescapeOrNull(text: String): String? =
   try {
     PathUnescapeUtil.unescape(text)
   }

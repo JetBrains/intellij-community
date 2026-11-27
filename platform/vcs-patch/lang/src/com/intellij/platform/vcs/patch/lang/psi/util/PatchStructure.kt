@@ -34,7 +34,7 @@ object PatchStructure {
    * the text order. The paths of a diffstat are not in a section, so they are not in the result.
    * The result is cached on [file].
    */
-  internal fun sectionPathsOf(file: PsiFile): Set<String> = CachedValuesManager.getCachedValue(file) {
+  fun sectionPathsOf(file: PsiFile): Set<String> = CachedValuesManager.getCachedValue(file) {
     val paths = LinkedHashSet<String>()
     for (section in PsiTreeUtil.getChildrenOfTypeAsList(file, PatchFileSection::class.java)) {
       ProgressManager.checkCanceled()
@@ -49,9 +49,33 @@ object PatchStructure {
    * Returns the hunk header leaf of [line]: [line] itself when it is a [PatchTokenTypes.HUNK_HEADER], else the
    * [PatchHunk.header] of the hunk of [line]. Returns null when [line] is not in a hunk with a header.
    */
-  internal fun hunkHeaderOf(line: PsiElement): PsiElement? {
+  fun hunkHeaderOf(line: PsiElement): PsiElement? {
     if (line.node.elementType == PatchTokenTypes.HUNK_HEADER) return line
     return (line.parent as? PatchHunk)?.header
+  }
+
+  /**
+   * Returns the elements after the [header] leaf in its [PatchHunk], in the text order: the hunk lines and the line
+   * break sequences between them. In a context hunk, the range lines are also in the sequence.
+   */
+  fun hunkLinesOf(header: PsiElement): Sequence<PsiElement> {
+    if (header.parent !is PatchHunk) return emptySequence()
+    return header.siblings(withSelf = false)
+  }
+
+  /**
+   * Returns the nearest `+++ ` path line above the hunk of the [header] leaf, in the [PatchFileSection] of the hunk.
+   * For a hunk outside a section, the function reads the file children before the hunk.
+   */
+  fun afterPathLineOf(header: PsiElement): PatchPathLine? = pathLineAbove(hunkOf(header)) { it.text.startsWith("+++ ") }
+
+  /**
+   * Returns the nearest `--- ` path line with a path above the `+++ ` path line of the [header] leaf, in the same
+   * [PatchFileSection]. Returns null when the hunk has no `+++ ` path line.
+   */
+  fun beforePathLineOf(header: PsiElement): PatchPathLine? {
+    val afterPathLine = afterPathLineOf(header) ?: return null
+    return pathLineAbove(afterPathLine) { it.text.startsWith("--- ") && it.paths().isNotEmpty() }
   }
 
   /**
@@ -102,9 +126,15 @@ object PatchStructure {
    *   the run is the result if it matches, else the first match. A path with no match gives null.
    * - A line without a path, as a rename `dir/{old => new}/file`, gives the section at its position in the run.
    */
-  internal fun sectionOfDiffstatLine(line: PatchPathLine): PatchFileSection? = diffstatSectionOf(line)
+  fun sectionOfDiffstatLine(line: PatchPathLine): PatchFileSection? = diffstatSectionOf(line)
 
   private fun hunkOf(header: PsiElement): PsiElement = header.parent as? PatchHunk ?: header
+
+  private inline fun pathLineAbove(element: PsiElement, crossinline condition: (PatchPathLine) -> Boolean): PatchPathLine? =
+    element.siblings(forward = false, withSelf = false)
+      .onEach { ProgressManager.checkCanceled() }
+      .filterIsInstance<PatchPathLine>()
+      .firstOrNull { condition(it) }
 
   /** Returns true when [hunk] starts with a hunk header. The check reads only the text, so [hunk] stays unparsed. */
   private fun startsWithHunkHeader(hunk: PatchHunk): Boolean = HUNK_START_PREFIXES.any { hunk.node.chars.startsWith(it) }

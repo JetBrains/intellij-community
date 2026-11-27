@@ -38,6 +38,7 @@
     <module name="intellij.platform.vcs.impl.backend" required-if-available="intellij.platform.backend"/>
     <module name="intellij.platform.vcs.patch.lang"/>
     <module name="intellij.platform.vcs.patch.shared"/>
+    <module name="intellij.platform.vcs.patch.backend" required-if-available="intellij.platform.backend"/>
 
     <!-- Ultimate-only modules, ignored on CE build -->
     <module name="intellij.platform.vcs.common.split"/>
@@ -46,7 +47,6 @@
     <module name="intellij.platform.vcs.frontend.split"/>
     <module name="intellij.platform.vcs.protocol.split.generated"/>
     <module name="intellij.platform.vcs.patch.frontend" required-if-available="intellij.platform.frontend"/>
-    <module name="intellij.platform.vcs.patch.backend" required-if-available="intellij.platform.backend"/>
   </content>
   <!-- sqlite-native is a private library of this plugin. An unnamed content tag registers it in the implicit
        per-plugin namespace, so a copy in another plugin cannot clash with it. The build extracts its native binaries

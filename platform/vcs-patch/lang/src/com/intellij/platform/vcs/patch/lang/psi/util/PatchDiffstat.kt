@@ -25,14 +25,16 @@ internal val DIFFSTAT_LINE = Regex(""" (.*\S) +\| +(\d+( [+-]*)?|Bin( .*)?)""")
 fun isDiffstatLine(line: CharSequence): Boolean = DIFFSTAT_LINE.matches(line)
 
 /** Returns true when [node] is a [PatchTokenTypes.PATH_LINE] of a diffstat line. */
-private fun isDiffstatPathLine(node: ASTNode): Boolean =
+@ApiStatus.Internal
+fun isDiffstatPathLine(node: ASTNode): Boolean =
   node.elementType == PatchTokenTypes.PATH_LINE && node.firstChildNode?.elementType == PatchTokenTypes.TEXT
 
 /**
  * Returns true when [node] is one line break between two lines, as between the lines of a diffstat run.
  * The run rule of [PatchStructure.sectionOfDiffstatLine] and of `PatchFoldingBuilder` reads it.
  */
-private fun isSingleLineBreak(node: ASTNode): Boolean =
+@ApiStatus.Internal
+fun isSingleLineBreak(node: ASTNode): Boolean =
   node.elementType == TokenType.WHITE_SPACE && StringUtil.countNewLines(node.chars) == 1
 
 /** Returns the [PatchFileSection] that the diffstat [line] counts, by the rules of [PatchStructure.sectionOfDiffstatLine]. */

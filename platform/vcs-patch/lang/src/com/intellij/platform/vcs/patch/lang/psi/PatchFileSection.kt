@@ -3,6 +3,7 @@ package com.intellij.platform.vcs.patch.lang.psi
 
 import com.intellij.lang.ASTNode
 import com.intellij.psi.util.PsiTreeUtil
+import org.jetbrains.annotations.ApiStatus
 
 /**
  * A file section of a patch: the header lines and the [PatchHunk] elements of one file.
@@ -28,7 +29,8 @@ import com.intellij.psi.util.PsiTreeUtil
  * skips the other lines. A [PatchFileSection] also holds the `Index: ` line and the text lines of its header.
  * As in `PatchReader`, a hunk after text lines or `Index: ` lines belongs to the file of the hunk before them.
  */
-internal class PatchFileSection(node: ASTNode) : PatchElement(node)
+@ApiStatus.Internal
+class PatchFileSection(node: ASTNode) : PatchElement(node)
 
 
 /** Returns the [PatchPathLine] children of the section, in the text order. */

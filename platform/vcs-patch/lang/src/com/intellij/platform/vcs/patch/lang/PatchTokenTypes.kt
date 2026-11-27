@@ -78,19 +78,19 @@ object PatchTokenTypes {
    * Its PSI element is [PatchPathLine].
    */
   @JvmField
-  internal val PATH_LINE: IElementType = IElementType("PATH_LINE", PatchLanguage)
+  val PATH_LINE: IElementType = IElementType("PATH_LINE", PatchLanguage)
 
   /**
    * A lazy composite, not a token. It holds the [HUNK_HEADER] leaf and the line leaves of one hunk.
    * Its PSI element is [PatchHunk]. See [PatchHunkType].
    */
   @JvmField
-  internal val HUNK: IElementType = PatchHunkType()
+  val HUNK: IElementType = PatchHunkType()
 
   /**
    * A composite, not a token. It holds the header lines and the [HUNK] composites of one file.
    * Its PSI element is [PatchFileSection].
    */
   @JvmField
-  internal val FILE_SECTION: IElementType = PatchBlockType("FILE_SECTION")
+  val FILE_SECTION: IElementType = PatchBlockType("FILE_SECTION")
 }

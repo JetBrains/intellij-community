@@ -12,6 +12,7 @@
     <orderEntry type="module" module-name="intellij.platform.vcs.log.graph.impl.tests" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.platform.vcs.log.impl.tests" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.platform.vcs.patch.lang.tests" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.platform.vcs.patch.backend.tests" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.platform.vcs.patch.shared.tests" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.platform.vcs.tests" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.tasks.tests.vcs" scope="RUNTIME" />

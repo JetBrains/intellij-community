@@ -2,8 +2,10 @@
 package com.intellij.platform.vcs.patch.lang
 
 import com.intellij.lang.Language
+import org.jetbrains.annotations.ApiStatus
 
 /**
  * The language of a patch file in the unified diff, the context diff or the Git format.
  */
-internal object PatchLanguage : Language("Patch")
+@ApiStatus.Internal
+object PatchLanguage : Language("Patch")

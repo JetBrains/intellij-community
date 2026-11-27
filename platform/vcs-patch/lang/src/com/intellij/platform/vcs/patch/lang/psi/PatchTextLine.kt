@@ -7,11 +7,13 @@ import com.intellij.psi.PsiReference
 import com.intellij.psi.impl.source.resolve.reference.ReferenceProvidersRegistry
 import com.intellij.psi.impl.source.tree.LeafPsiElement
 import com.intellij.psi.tree.IElementType
+import org.jetbrains.annotations.ApiStatus
 
 /**
  * The leaf of a [PatchTokenTypes.TEXT] line, such as a line of a commit message or a Git extended header.
  * The references of the line come from the reference contributors.
  */
-internal class PatchTextLine(type: IElementType, text: CharSequence) : LeafPsiElement(type, text), ContributedReferenceHost {
+@ApiStatus.Internal
+class PatchTextLine(type: IElementType, text: CharSequence) : LeafPsiElement(type, text), ContributedReferenceHost {
   override fun getReferences(): Array<PsiReference> = ReferenceProvidersRegistry.getReferencesFromProviders(this)
 }

@@ -47,10 +47,10 @@ class PatchPathLine internal constructor(node: ASTNode) : PatchElement(node), Co
    * [shortened] is true when [path] is a diffstat path that lost its `.../` prefix. It is then the end of a longer path.
    */
   class PatchPath internal constructor(
-    internal val range: TextRange,
-    internal val path: String,
-    internal val shortened: Boolean = false,
-    internal val writtenPath: String = path,
+    val range: TextRange,
+    val path: String,
+    val shortened: Boolean = false,
+    val writtenPath: String = path,
   ) {
     /**
      * Returns the range of [writtenPath] in [lineText], the text of the line of the path.
@@ -63,13 +63,13 @@ class PatchPathLine internal constructor(node: ASTNode) : PatchElement(node), Co
     }
   }
 
-  internal fun paths(): List<PatchPath> = pathsOf(text)
+  fun paths(): List<PatchPath> = pathsOf(text)
 
   /**
    * Returns the range of the count of a diffstat line, relative to the element: `2 +-` or `Bin 0 -> 12 bytes`.
    * Returns null for another line.
    */
-  internal fun diffstatCountRange(): TextRange? {
+  fun diffstatCountRange(): TextRange? {
     return DIFFSTAT_LINE.matchEntire(text)?.groups?.get(2)?.range?.toTextRange()
   }
 

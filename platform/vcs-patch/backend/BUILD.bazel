@@ -1,4 +1,5 @@
 load("@community//build:jps_module.bzl", "jps_module")
+load("@community//build:tests-options.bzl", "jps_test")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
 
@@ -23,7 +24,7 @@ jvm_library(
         ["resources/**/*"],
     ),
     visibility = ["//visibility:public"],
-    runtime_deps = ["//platform/backend"],
+    runtime_deps = ["//platform/backend/baseline"],
     deps = [
         # do not sort,
         "@lib//:kotlin-stdlib",
@@ -32,10 +33,17 @@ jvm_library(
         "//platform/core-api:core",
         "//platform/core-impl",
         "//platform/util",
+        "//platform/util/base",
         "//platform/editor-ui-api:editor-ui",
         "//platform/editor-ui-ex:editor-ex",
         "//platform/analysis-api:analysis",
         "//platform/analysis-impl",
+        "//platform/platform-api:ide",
+        "//platform/ide-core",
+        "//platform/vcs-api/vcs-api-core:vcs-core",
+        "//platform/vcs-api:vcs",
+        "//platform/vcs-log/impl",
+        "//platform/lang-impl",
     ],
 )
 ### auto-generated section `build intellij.platform.vcs.patch.backend` end
@@ -47,3 +55,63 @@ jps_module(
     target = "backend",
 )
 ### auto-generated section `iml intellij.platform.vcs.patch.backend` end
+
+### auto-generated section `build intellij.platform.vcs.patch.backend.tests` start
+jvm_library(
+    name = "vcs-patch-backend-tests_test_lib",
+    testonly = True,
+    srcs = glob(
+        [
+            "testSrc/**/*.kt",
+            "testSrc/**/*.java",
+            "testSrc/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    associates = ["//platform/vcs-patch/backend"],
+    visibility = ["//visibility:public"],
+    runtime_deps = [
+        # do not sort,
+        "//platform/vcs/plugin",
+        "//platform/main/intellij.platform.monolith.main:monolith-main",
+        "//community-resources:customization",
+    ],
+    deps = [
+        # do not sort,
+        "@lib//:kotlin-stdlib",
+        "//platform/vcs-patch/shared",
+        "//platform/vcs-patch/lang",
+        "//platform/vcs-api/vcs-api-core:vcs-core",
+        "//platform/vcs-api:vcs",
+        "//platform/vcs-impl",
+        "//platform/core-api:core",
+        "//platform/core-ui",
+        "//platform/projectModel-api:projectModel",
+        "//platform/ide-core",
+        "//platform/core-impl",
+        "//platform/util",
+        "//platform/editor-ui-api:editor-ui",
+        "//platform/analysis-api:analysis",
+        "//platform/lang-impl",
+        "//platform/testFramework",
+        "//platform/testFramework/junit5",
+        "//platform/testFramework/junit5/codeInsight",
+        "//libraries/junit6",
+    ],
+)
+### auto-generated section `build intellij.platform.vcs.patch.backend.tests` end
+
+### auto-generated section `iml intellij.platform.vcs.patch.backend.tests` start
+jps_module(
+    name = "intellij.platform.vcs.patch.backend.tests",
+    resources = False,
+    target = "vcs-patch-backend-tests_test_lib",
+)
+### auto-generated section `iml intellij.platform.vcs.patch.backend.tests` end
+
+### auto-generated section `test intellij.platform.vcs.patch.backend.tests` start
+jps_test(
+    name = "vcs-patch-backend-tests_test",
+    runtime_deps = [":vcs-patch-backend-tests_test_lib"],
+)
+### auto-generated section `test intellij.platform.vcs.patch.backend.tests` end
