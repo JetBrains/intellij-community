@@ -58,15 +58,7 @@ import org.jetbrains.annotations.Nls
 import javax.swing.event.HyperlinkEvent
 
 internal class DiffPatchFileEditorProvider : FileEditorProvider, StructureViewFileEditorProvider, DumbAware {
-  /**
-   * See [com.intellij.openapi.fileEditor.impl.text.TextEditorProvider.accept]
-   */
-  override fun accept(project: Project, file: VirtualFile): Boolean {
-    if (!Registry.`is`("enable.patch.file.diff.viewer")) return false
-    return PatchFileType.isPatchFile(file) &&
-           TextEditorProvider.isTextFile(file) &&
-           !SingleRootFileViewProvider.isTooLargeForContentLoading(file)
-  }
+  override fun accept(project: Project, file: VirtualFile): Boolean = isPatchDiffViewAvailable(file)
 
   override fun createEditor(project: Project, file: VirtualFile): FileEditor {
     val document = FileDocumentManager.getInstance().getDocument(file)
@@ -104,7 +96,7 @@ internal class DiffPatchFileEditorProvider : FileEditorProvider, StructureViewFi
   }
 
   override fun getEditorTypeId(): String {
-    return "DiffPatchFileEditorProvider"
+    return PATCH_DIFF_EDITOR_TYPE_ID
   }
 
   override fun getPolicy(): FileEditorPolicy {
@@ -114,6 +106,20 @@ internal class DiffPatchFileEditorProvider : FileEditorProvider, StructureViewFi
   override fun getStructureViewBuilder(project: Project, file: VirtualFile): StructureViewBuilder? {
     return null
   }
+}
+
+/** The editor type id of [DiffPatchFileEditorProvider]. */
+internal const val PATCH_DIFF_EDITOR_TYPE_ID: String = "DiffPatchFileEditorProvider"
+
+/**
+ * Returns true if [DiffPatchFileEditorProvider] opens a diff view of [file].
+ * See [com.intellij.openapi.fileEditor.impl.text.TextEditorProvider.accept]
+ */
+internal fun isPatchDiffViewAvailable(file: VirtualFile): Boolean {
+  if (!Registry.`is`("enable.patch.file.diff.viewer")) return false
+  return PatchFileType.isPatchFile(file) &&
+         TextEditorProvider.isTextFile(file) &&
+         !SingleRootFileViewProvider.isTooLargeForContentLoading(file)
 }
 
 private fun switchToEditableView(project: Project, file: VirtualFile) {
