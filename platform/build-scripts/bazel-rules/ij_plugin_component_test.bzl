@@ -208,26 +208,52 @@ def ij_plugin_component_test_suite(name):
         ],
     )
 
-def _parity_impl(ctx):
-    """Fails unless the bridge refuses the content modules that the generated descriptor leaf of the plugin refuses."""
+_ParityInfo = provider(fields = ["plugin", "bridge", "descriptor", "generated"])
+
+def _parity_probe_impl(ctx):
     bridge = ctx.attr.plugin[0][IjPluginComponentInfo]
     descriptor = ctx.attr.descriptor[0][DistPluginDescriptorInfo]
-    generated = {mode: sorted(modules) for mode, modules in descriptor.mode_refusals.items() if modules}
-    found = {mode: sorted(modules) for mode, modules in bridge.mode_refusals.items()}
-    if generated != found:
-        fail("%s: the bridge refuses %s, and the generated descriptor %s refuses %s" % (ctx.attr.plugin[0].label, found, ctx.attr.descriptor[0].label, generated))
-    if bridge.main_module != descriptor.plugin_main_module:
-        fail("%s describes '%s', and the bridge packs '%s'" % (ctx.attr.descriptor[0].label, descriptor.plugin_main_module, bridge.main_module))
-    marker = ctx.actions.declare_file(ctx.label.name + ".parity")
-    ctx.actions.write(marker, "")
-    return [DefaultInfo(files = depset([marker]))]
+    return [_ParityInfo(
+        plugin = bridge.main_module,
+        bridge = {mode: sorted(modules) for mode, modules in bridge.mode_refusals.items()},
+        descriptor = descriptor.plugin_main_module,
+        generated = {mode: sorted(modules) for mode, modules in descriptor.mode_refusals.items() if modules},
+    )]
 
-# An analysis check: the build of the target fails on a difference. The descriptor leaf is configured in the mode
-# `stamp_class`, so it states the refusals of that mode.
-ij_plugin_mode_refusal_parity = rule(
-    implementation = _parity_impl,
+# The bridge component of an `ij_plugin` target beside the generated descriptor leaf of the same plugin.
+_parity_probe = rule(
+    implementation = _parity_probe_impl,
     attrs = {
         "plugin": IJ_PLUGIN_COMPONENTS_ATTR,
         "descriptor": attr.label_list(cfg = dist_stamp_class_consumer_transition, providers = [DistPluginDescriptorInfo]),
     } | DIST_STAMP_CLASS_CONSUMER_ATTRS,
 )
+
+def _parity_test_impl(ctx):
+    env = analysistest.begin(ctx)
+    info = analysistest.target_under_test(env)[_ParityInfo]
+    asserts.equals(env, info.descriptor, info.plugin, "the main module of the bridge and of the generated descriptor")
+    asserts.equals(env, info.generated, info.bridge, "the mode refusals of the generated descriptor and of the bridge")
+    return analysistest.end(env)
+
+_parity_test = analysistest.make(_parity_test_impl)
+
+def ij_plugin_mode_refusal_parity_test(name, plugin, descriptor, **kwargs):
+    """Fails unless the bridge over `plugin` refuses the content modules that the generated leaf `descriptor` refuses.
+
+    Args:
+        name: the test.
+        plugin: the `ij_plugin` target.
+        descriptor: the `dist_plugin_descriptor` target that the generated `dist_plugin` call of the plugin declares.
+        **kwargs: common attributes of the test.
+    """
+    _parity_probe(
+        name = name + "_probe",
+        plugin = [plugin],
+        descriptor = [descriptor],
+        # Every leaf states the refusals of every mode, so one mode reads all of them.
+        stamp_class = "frontend",
+        tags = ["manual"],
+        testonly = True,
+    )
+    _parity_test(name = name, target_under_test = ":" + name + "_probe", **kwargs)
