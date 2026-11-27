@@ -5,6 +5,7 @@ import com.intellij.execution.target.EelTargetEnvironmentRequest
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
+import com.intellij.platform.eel.EelApi
 import com.intellij.platform.ijent.ParentOfIjentScopes
 import com.intellij.platform.testFramework.junit5.eel.params.api.EelHolder
 import com.intellij.platform.testFramework.junit5.eel.params.api.EelHolderImpl
@@ -23,7 +24,6 @@ import org.jetbrains.annotations.TestOnly
 import org.junit.jupiter.api.condition.OS
 import org.junit.jupiter.api.extension.ExtensionContext
 import org.junit.jupiter.api.extension.ReflectiveInvocationContext
-import org.junit.platform.commons.util.AnnotationUtils
 import org.opentest4j.TestAbortedException
 import java.io.Closeable
 
@@ -39,6 +39,9 @@ internal class EelsManager private constructor(private val eelHolders: List<EelH
   private val scope: ParentOfIjentScopes = ParentOfIjentScopes(
     ApplicationManager.getApplication().service<EelTestService>().scope.childScope("Eel test child scope")
   )
+
+  val primaryEel: EelApi
+    get() = eelHolders.first().eel
 
   companion object {
     fun create(invocationContext: ReflectiveInvocationContext<*>, extensionContext: ExtensionContext): EelsManager? {
@@ -166,4 +169,7 @@ private const val REMOTE_EEL_EXECUTED = "REMOTE_EEL_EXECUTED"
 
 private val ExtensionContext.atLeastOneRemoteEelRequired: Boolean get() = OS.current() !in annotation.osesMayNotHaveRemoteEels
 
-private val ExtensionContext.annotation get() = AnnotationUtils.findAnnotation(testClass.get(), TestApplicationWithEel::class.java).get()
+private val ExtensionContext.annotation: TestApplicationWithEel
+  get() = checkNotNull(findTestApplicationWithEel()) {
+    "No @TestApplicationWithEel annotation found for $displayName"
+  }

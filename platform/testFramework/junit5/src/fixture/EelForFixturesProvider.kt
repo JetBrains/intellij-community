@@ -1,44 +1,56 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.testFramework.junit5.fixture
 
 import com.intellij.platform.eel.EelApi
-import com.intellij.testFramework.junit5.fixture.EelForFixturesProvider.Companion.makeFixturesEelAware
-import com.intellij.testFramework.junit5.impl.TypedStoreKey
-import com.intellij.testFramework.junit5.impl.TypedStoreKey.Companion.get
-import com.intellij.testFramework.junit5.impl.TypedStoreKey.Companion.set
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.TestOnly
 import org.junit.jupiter.api.extension.ExtensionContext
+import org.junit.jupiter.api.extension.InvocationInterceptor
 import org.junit.jupiter.api.extension.ReflectiveInvocationContext
+import java.lang.reflect.Constructor
+import java.lang.reflect.Method
 
 /**
- * If extension provides eel for parametrized tests, it must call [makeFixturesEelAware] and must be registered *before* [TestFixtures].
+ * Integrates an Eel lifecycle provider with [TestFixtureExtension] via [java.util.ServiceLoader].
  *
- * Warning: eel parameterization works for instance-level fixtures only.
+ * [TestFixtureExtension] runs each provider before fixture setup and tears down fixtures before it closes the provider,
+ * regardless of the annotation order on the test class or its superclasses.
  */
 @TestOnly
 @ApiStatus.Internal
-fun interface EelForFixturesProvider {
+interface EelForFixturesProvider {
+  fun beforeAll(context: ExtensionContext)
+
+  fun <T : Any> interceptTestClassConstructor(
+    invocation: InvocationInterceptor.Invocation<T>,
+    invocationContext: ReflectiveInvocationContext<Constructor<T>>,
+    extensionContext: ExtensionContext,
+  ): T
+
   /**
-   * @return eel for the certain [invocationContext] of parametrized test)
+   * Returns the [EelApi] bound to a constructed test instance of [context], or `null` if no constructor started an Eel.
    */
-  fun getEel(invocationContext: ReflectiveInvocationContext<*>): EelApi?
+  fun getConstructorEel(context: ExtensionContext): EelApi?
 
-  companion object {
+  /**
+   * Returns `true` when [context] targets a test template method whose Eel starts in [interceptTestTemplateMethod].
+   * [TestFixtureExtension] then postpones instance fixture setup until [interceptTestTemplateMethod].
+   */
+  fun isEelParameterizedMethod(context: ExtensionContext): Boolean
 
-    @TestOnly
-    @ApiStatus.Internal
-    private val EEL_FOR_FIXTURES_PROVIDER = TypedStoreKey.createKey<EelForFixturesProvider>()
+  fun interceptTestTemplateMethod(
+    invocation: InvocationInterceptor.Invocation<Void?>,
+    invocationContext: ReflectiveInvocationContext<Method>,
+    extensionContext: ExtensionContext,
+  )
 
-    @TestOnly
-    @ApiStatus.Internal
-    fun ExtensionContext.makeFixturesEelAware(eelForFixturesProvider: EelForFixturesProvider): Unit =
-      set(EEL_FOR_FIXTURES_PROVIDER, eelForFixturesProvider)
+  /**
+   * Returns the [EelApi] for the current test template method invocation after [interceptTestTemplateMethod] started it, or `null`.
+   */
+  fun getMethodEel(context: ExtensionContext): EelApi?
 
-    @TestOnly
-    @ApiStatus.Internal
-    internal fun ExtensionContext.getEelForParametrizedTestProvider(): EelForFixturesProvider? =
-      get(EEL_FOR_FIXTURES_PROVIDER)
-  }
+  fun afterEach(context: ExtensionContext)
+
+  fun afterAll(context: ExtensionContext)
 }
 

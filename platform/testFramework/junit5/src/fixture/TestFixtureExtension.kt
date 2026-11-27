@@ -1,15 +1,10 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.testFramework.junit5.fixture
 
+import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.platform.eel.EelApi
 import com.intellij.platform.util.coroutines.childScope
 import com.intellij.testFramework.TestLoggerFactory
-import com.intellij.testFramework.junit5.fixture.EelForFixturesProvider.Companion.getEelForParametrizedTestProvider
-import com.intellij.testFramework.junit5.impl.TypedStoreKey
-import com.intellij.testFramework.junit5.impl.TypedStoreKey.Companion.computeIfAbsent
-import com.intellij.testFramework.junit5.impl.TypedStoreKey.Companion.get
-import com.intellij.testFramework.junit5.impl.TypedStoreKey.Companion.remove
-import com.intellij.testFramework.junit5.impl.TypedStoreKey.Companion.set
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -33,8 +28,7 @@ import org.junit.platform.commons.support.ReflectionSupport
 import java.lang.reflect.Constructor
 import java.lang.reflect.Method
 import java.lang.reflect.Modifier
-import java.util.Collections
-import java.util.IdentityHashMap
+import java.util.ServiceLoader
 import java.util.concurrent.atomic.AtomicReference
 import java.util.function.Predicate
 import kotlin.jvm.optionals.getOrNull
@@ -46,39 +40,35 @@ internal class TestFixtureExtension : BeforeAllCallback,
                                       AfterAllCallback,
                                       InvocationInterceptor {
   private companion object {
-    /**
-     * Eels resolved while test class instances were being constructed (a `@ParameterizedClass` taking an
-     * `EelHolder` constructor parameter).
-     *
-     * The only [ExtensionContext] available at construction time is the *class* one, whose store is shared by every
-     * class-template invocation and which is never paired with a matching `after` callback. So no [CoroutineScope]
-     * is created there; the eel is merely remembered, and [beforeEach]/[beforeAll] do the actual initialization on a
-     * context that [afterEach]/[afterAll] also see.
-     */
-    val ctorEelsKey = TypedStoreKey.createKey<CtorEels>()
+    val eelProviders: List<EelForFixturesProvider> by lazy {
+      ServiceLoader.load(EelForFixturesProvider::class.java).toList()
+    }
   }
 
   override fun beforeAll(context: ExtensionContext) {
+    for (provider in eelProviders) {
+      provider.beforeAll(context)
+    }
     before(context, static = true)
-    if (context.testInstanceLifecycle.getOrNull() == TestInstance.Lifecycle.PER_CLASS) {
+    if (context.isPerClassLifecycle) {
       // The instance already exists here: ClassBasedTestDescriptor.before() creates it before invoking
-      // BeforeAllCallbacks, so an eel supplied through the constructor is available.
-      before(context, static = false, eelApi = context.peekCtorEel()?.eel)
+      // BeforeAllCallbacks, so an Eel supplied through the constructor is available.
+      before(context, static = false, eelApi = context.findConstructorEel())
     }
   }
 
   override fun beforeEach(context: ExtensionContext) {
-    if (context.testInstanceLifecycle.getOrNull() == TestInstance.Lifecycle.PER_CLASS) {
+    if (context.isPerClassLifecycle) {
       return
     }
-    val ctorEel = context.peekCtorEel()
+    val ctorEel = context.findConstructorEel()
     if (ctorEel != null) {
-      // Parametrized class: the eel is already known, so initialize here rather than during interception.
-      before(context, static = false, eelApi = ctorEel.eel)
+      // Parametrized class: the Eel is already known, so initialize here rather than during interception.
+      before(context, static = false, eelApi = ctorEel)
       return
     }
     // Parametrized test method: postpone fixture initialization till interception, we need the invocation context.
-    if (context.getEelForParametrizedTestProvider() == null) {
+    if (!context.isEelParameterizedMethod()) {
       before(context, static = false)
     }
   }
@@ -88,12 +78,12 @@ internal class TestFixtureExtension : BeforeAllCallback,
     invocationContext: ReflectiveInvocationContext<Constructor<T>>,
     extensionContext: ExtensionContext,
   ): T {
-    val instance = super.interceptTestClassConstructor(invocation, invocationContext, extensionContext)
-    val eelForFixturesProvider = extensionContext.getEelForParametrizedTestProvider()
-    if (eelForFixturesProvider != null) {
-      extensionContext.computeIfAbsent(ctorEelsKey) { CtorEels() }[instance] = CtorEel(eelForFixturesProvider.getEel(invocationContext))
+    val chained = eelProviders.asReversed().fold(invocation) { next, provider ->
+      InvocationInterceptor.Invocation {
+        provider.interceptTestClassConstructor(next, invocationContext, extensionContext)
+      }
     }
-    return instance
+    return chained.proceed()
   }
 
   override fun interceptTestTemplateMethod(
@@ -101,25 +91,40 @@ internal class TestFixtureExtension : BeforeAllCallback,
     invocationContext: ReflectiveInvocationContext<Method>,
     extensionContext: ExtensionContext,
   ) {
-    val eelForFixturesProvider = extensionContext.getEelForParametrizedTestProvider()
-    // Do not initialize again when beforeEach already did it for a parametrized class: the fixtures would be handed
-    // back without attaching to this scope, so it would stay empty and merely shadow the real one in the store chain.
-    if (eelForFixturesProvider != null && extensionContext.peekCtorEel() == null) {
-      before(extensionContext, static = false, eelApi = eelForFixturesProvider.getEel(invocationContext))
+    val fixtureInvocation = InvocationInterceptor.Invocation<Void?> {
+      // Do not initialize again when beforeEach already did it for a parametrized class: the fixtures would be handed
+      // back without attaching to this scope, so it would stay empty and merely shadow the real one in the store chain.
+      if (extensionContext.isEelParameterizedMethod() && extensionContext.findConstructorEel() == null) {
+        before(extensionContext, static = false, eelApi = extensionContext.findMethodEel())
+      }
+      invocation.proceed()
     }
-
-    super.interceptTestTemplateMethod(invocation, invocationContext, extensionContext)
+    val chained = eelProviders.asReversed().fold(fixtureInvocation) { next, provider ->
+      InvocationInterceptor.Invocation {
+        provider.interceptTestTemplateMethod(next, invocationContext, extensionContext)
+        null
+      }
+    }
+    chained.proceed()
   }
 
   private fun collectTestInstances(context: ExtensionContext): Map<Class<*>, Any> =
     context.allInstances.associateBy { it.javaClass }
 
-  private fun ExtensionContext.peekCtorEel(): CtorEel? =
-    this[ctorEelsKey]?.find(allInstances)
+  private fun ExtensionContext.findConstructorEel(): EelApi? =
+    eelProviders.firstNotNullOfOrNull { it.getConstructorEel(this) }
 
-  private fun ExtensionContext.forgetCtorEel() {
-    this[ctorEelsKey]?.forget(allInstances)
-  }
+  private fun ExtensionContext.isEelParameterizedMethod(): Boolean =
+    eelProviders.any { it.isEelParameterizedMethod(this) }
+
+  private fun ExtensionContext.findMethodEel(): EelApi? =
+    eelProviders.firstNotNullOfOrNull { it.getMethodEel(this) }
+
+  private val ExtensionContext.isPerClassLifecycle: Boolean
+    get() = when (testInstanceLifecycle.getOrNull()) {
+      TestInstance.Lifecycle.PER_CLASS -> true
+      TestInstance.Lifecycle.PER_METHOD, null -> false
+    }
 
   private val ExtensionContext.allInstances get() = testInstances.getOrNull()?.allInstances.orEmpty()
 
@@ -165,36 +170,71 @@ internal class TestFixtureExtension : BeforeAllCallback,
   }
 
   override fun afterEach(context: ExtensionContext) {
-    if (context.testInstanceLifecycle.getOrNull() == TestInstance.Lifecycle.PER_CLASS) {
-      return
+    var failure: Throwable? = null
+    try {
+      if (!context.isPerClassLifecycle) {
+        failure = after(context, static = false)
+      }
     }
-    val failure = try {
-      after(context, static = false)
+    catch (e: Throwable) {
+      rethrowControlFlowException(e)
+      failure = e
     }
     finally {
-      context.forgetCtorEel()
+      failure = closeEelProviders(failure) { it.afterEach(context) }
     }
     failure?.let { throw it }
   }
 
   override fun afterAll(context: ExtensionContext) {
     var failure: Throwable? = null
-    if (context.testInstanceLifecycle.getOrNull() == TestInstance.Lifecycle.PER_CLASS) {
-      failure = try {
-        after(context, static = false)
+    try {
+      if (context.isPerClassLifecycle) {
+        failure = after(context, static = false)
       }
-      finally {
-        context.forgetCtorEel()
+      val staticFailure = after(context, static = true)
+      if (failure == null) {
+        failure = staticFailure
+      }
+      else if (staticFailure != null) {
+        failure.addSuppressed(staticFailure)
       }
     }
-    val staticFailure = after(context, static = true)
-    if (failure == null) {
-      failure = staticFailure
+    catch (e: Throwable) {
+      rethrowControlFlowException(e)
+      if (failure == null) {
+        failure = e
+      }
+      else {
+        failure.addSuppressed(e)
+      }
     }
-    else if (staticFailure != null) {
-      failure.addSuppressed(staticFailure)
+    finally {
+      failure = closeEelProviders(failure) { it.afterAll(context) }
     }
     failure?.let { throw it }
+  }
+
+  private fun closeEelProviders(
+    initialFailure: Throwable?,
+    closeAction: (EelForFixturesProvider) -> Unit,
+  ): Throwable? {
+    var failure = initialFailure
+    for (provider in eelProviders.asReversed()) {
+      try {
+        closeAction(provider)
+      }
+      catch (closeError: Throwable) {
+        rethrowControlFlowException(closeError)
+        if (failure == null) {
+          failure = closeError
+        }
+        else {
+          failure.addSuppressed(closeError)
+        }
+      }
+    }
+    return failure
   }
 
   /** Tears down the fixtures of [context] and answers the failure of a fixture, which fails the test or the class. */
@@ -251,47 +291,6 @@ private class FixtureFailure {
       if (first !== exception) {
         first?.addSuppressed(exception)
       }
-    }
-  }
-}
-
-/**
- * Eel a test class instance was constructed with, or `null` when the instance was constructed without one.
- *
- * The distinction between "no eel" and "no entry at all" matters: the presence of an entry is what tells
- * [TestFixtureExtension] that the instance comes from an eel-parametrized class, and that fixture initialization
- * must therefore not be postponed until the test method is intercepted.
- */
-private class CtorEel(val eel: EelApi?)
-
-/**
- * Eels remembered per test class instance, by identity.
- *
- * Instances are recorded while the test class is being constructed and dropped once the corresponding test is over.
- * A single registry is shared by all invocations of one class template, hence the identity map: it is keyed by the
- * instance rather than by the extension context, which at construction time is the class-wide one.
- */
-private class CtorEels {
-
-  private val byInstance: MutableMap<Any, CtorEel> = Collections.synchronizedMap(IdentityHashMap())
-
-  operator fun set(instance: Any, ctorEel: CtorEel) {
-    byInstance[instance] = ctorEel
-  }
-
-  /**
-   * Looks up [instances] (outermost first, as [org.junit.jupiter.api.extension.TestInstances.getAllInstances] returns
-   * them), preferring an instance that actually carries an eel: a `@Nested` class is constructed without one, while
-   * its enclosing parametrized class is not.
-   */
-  fun find(instances: List<Any>): CtorEel? {
-    val found = instances.mapNotNull { byInstance[it] }
-    return found.firstOrNull { it.eel != null } ?: found.firstOrNull()
-  }
-
-  fun forget(instances: List<Any>) {
-    for (instance in instances) {
-      byInstance.remove(instance)
     }
   }
 }
