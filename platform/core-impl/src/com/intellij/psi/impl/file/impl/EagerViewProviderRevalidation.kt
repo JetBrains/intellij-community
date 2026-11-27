@@ -31,7 +31,11 @@ object EagerViewProviderRevalidation {
   private const val PROPERTY_NAME: String = "psi.revalidate.view.providers.eagerly"
 
   @Volatile
-  private var enabled: Boolean = java.lang.Boolean.getBoolean(PROPERTY_NAME)
+  private var enabled: Boolean = if (System.getProperty(PROPERTY_NAME) != null) {
+    java.lang.Boolean.getBoolean(PROPERTY_NAME)
+  } else {
+    true
+  }
 
   @JvmStatic
   fun isEnabled(): Boolean = enabled
