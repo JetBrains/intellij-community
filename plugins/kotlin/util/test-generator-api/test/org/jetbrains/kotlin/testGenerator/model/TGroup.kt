@@ -52,11 +52,13 @@ enum class GroupCategory {
     PROJECT_STRUCTURE,
 }
 
+/** Creates a group under [kotlinRoot], which defaults to the Kotlin plugin directory. */
 fun MutableTWorkspace.testGroup(
     modulePath: String,
     testSourcesPath: String = "test",
     testDataPath: String = "testData",
     category: GroupCategory = UNCATEGORIZED,
+    kotlinRoot: File = KotlinRoot.DIR,
     block: MutableTGroup.() -> Unit,
 ) {
     groups += object : MutableTGroup {
@@ -74,7 +76,7 @@ fun MutableTWorkspace.testGroup(
             get() = category
 
         override val kotlinRoot: File
-            get() = KotlinRoot.DIR
+            get() = kotlinRoot
 
         override val moduleRoot: File =
             File(kotlinRoot, modulePath)

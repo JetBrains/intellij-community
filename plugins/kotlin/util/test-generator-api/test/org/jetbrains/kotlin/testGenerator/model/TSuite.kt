@@ -8,18 +8,20 @@ import kotlin.reflect.KClass
 
 /**
  * Opt-in configuration for emitting a JUnit 5 test class instead of the default Java `@RunWith(JUnit3RunnerWithInners)`
- * output. When set on a [TSuite], the generator emits a single top-level Kotlin class annotated with `@TestApplication`
- * (plus [classAnnotations]) and one `@Test` method per test-data entry. See `TestGenerator.writeKotlin`.
+ * output. The generator emits the configured annotations and one `@Test` method per test-data entry.
+ * [useTestApplication] adds `@TestApplication` by default. [classAnnotations] adds other annotations.
  */
 data class Junit5Suite(
     /** Primary-constructor params of the generated class, e.g. `"mavenVersion: String, modelVersion: String"`; empty = no primary constructor. */
     val constructorParams: String = "",
     /** Arguments passed to the abstract base's constructor, e.g. `"mavenVersion, modelVersion"`; empty = `Base()`. */
     val superConstructorArgs: String = "",
-    /** Extra class-level annotations rendered verbatim (without `@`) after `@TestApplication`, e.g. `"ParameterizedClass"`, `"ArgumentsSource(MavenVersionArguments::class)"`. */
+    /** Extra class annotations rendered without the `@` prefix, for example `"ParameterizedClass"`. */
     val classAnnotations: List<String> = emptyList(),
     /** Fully qualified Kotlin imports required by [classAnnotations]. */
     val imports: List<String> = emptyList(),
+    /** Adds `@TestApplication`. Disable it when another annotation controls the application lifecycle. */
+    val useTestApplication: Boolean = true
 )
 
 interface TSuite {
