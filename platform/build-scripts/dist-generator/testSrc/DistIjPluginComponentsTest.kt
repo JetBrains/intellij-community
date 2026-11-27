@@ -8,6 +8,7 @@ import org.jetbrains.intellij.build.impl.BazelTargetsInfo
 import org.jetbrains.jps.model.JpsElementFactory
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Files
 import java.nio.file.Path
 
 /**
@@ -100,20 +101,20 @@ class DistIjPluginComponentsTest {
   }
 
   @Test
-  fun `a product fact of the descriptor leaf does not conform`() {
-    val leaf = leaf(
+  fun `a product fact of the descriptor entry does not conform`() {
+    val entry = descriptorEntry(
       variant = "darwin_aarch64",
       markers = listOf("m"),
       versionSuffix = ".1",
       refusedContentModules = listOf("intellij.c.content"),
       exactVersion = true,
       compatibleBuildRange = "EXACT",
-      embedContentModules = false,
+      embedsContentModules = false,
       retainProductDescriptor = true,
-      libraryDescriptors = mapOf("@lib//:c-utils" to "META-INF/x.xml"),
+      libraryDescriptors = listOf("utils"),
     )
 
-    assertThat(check(packaging(), leaf = leaf).deviations.map { it.deviation }).containsExactly(
+    assertThat(check(packaging(), baseline = entry).deviations.map { it.deviation }).containsExactly(
       IjPluginDeviation.VARIANTS,
       IjPluginDeviation.MARKERS,
       IjPluginDeviation.VERSION_SUFFIX,
@@ -127,23 +128,31 @@ class DistIjPluginComponentsTest {
   }
 
   @Test
-  fun `the mode refusals and the separate jars conform, because the bridge computes them`() {
-    val leaf = leaf(modeRefusedContentModules = mapOf("frontend" to listOf("intellij.c.content")), separateJar = listOf("intellij.c.content"))
+  fun `a refused content module that the half does not place conforms, because the bridge skips an unbound optional module`() {
+    val conformance = check(packaging(), baseline = descriptorEntry(refusedContentModules = listOf("intellij.c.other.half")))
 
-    assertThat(check(packaging(), leaf = leaf, contentModules = listOf("intellij.c.content")).conforming).isTrue()
+    assertThat(conformance.conforming).isTrue()
+  }
+
+  @Test
+  fun `the mode refusals and the separate jars conform, because the bridge computes them`() {
+    val entry = descriptorEntry(modeRefusedContentModules = mapOf("frontend" to listOf("intellij.c.content")), separateJar = listOf("intellij.c.content"))
+
+    assertThat(check(packaging(), baseline = entry, contentModules = listOf("intellij.c.content")).conforming).isTrue()
   }
 
   @Test
   fun `an xi include of a plugin module package conforms, and one of another package does not`() {
-    val own = leaf(descriptors = mapOf(
-      "//plugins/c:resources/META-INF/c-extra.xml" to "META-INF/c-extra.xml",
-      "@community//plugins/c/content:resources/extra.xml" to "extra.xml",
-    ))
-    val foreign = leaf(descriptors = mapOf("//plugins/other:resources/META-INF/other.xml" to "META-INF/other.xml"))
+    for (directory in listOf("plugins/c", "community/plugins/c/content", "plugins/other")) {
+      Files.createDirectories(dir.resolve(directory))
+      Files.writeString(dir.resolve(directory).resolve(BUILD_FILE_NAME), "")
+    }
+    val own = descriptorEntry(includeDescriptors = listOf("plugins/c/resources/META-INF/c-extra.xml", "community/plugins/c/content/resources/extra.xml"))
+    val foreign = descriptorEntry(includeDescriptors = listOf("plugins/other/resources/META-INF/other.xml"))
 
-    assertThat(check(packaging(), leaf = own, contentModules = listOf("intellij.c.content")).conforming).isTrue()
-    assertThat(check(packaging(), leaf = foreign).deviations.map { it.toString() })
-      .containsExactly("an xi:include of a file outside the packages of the plugin modules: //plugins/other:resources/META-INF/other.xml")
+    assertThat(check(packaging(), baseline = own, contentModules = listOf("intellij.c.content")).conforming).isTrue()
+    assertThat(check(packaging(), baseline = foreign).deviations.map { it.toString() })
+      .containsExactly("an xi:include of a file outside the packages of the plugin modules: plugins/other/resources/META-INF/other.xml")
   }
 
   @Test
@@ -153,11 +162,14 @@ class DistIjPluginComponentsTest {
       declaration = null,
       packaging = null,
       section = section(),
+      baseline = descriptorEntry(),
+      foreign = false,
       productPackages = emptyList(),
       index = index,
       libraryJars = { null },
     )
     val crossHalf = check(packaging(crossHalf = true), productPackages = listOf("WebStorm", "Idea"))
+    val noEntry = check(packaging(), baseline = null)
 
     assertThat(complex.deviations.map { it.deviation }).containsExactly(IjPluginDeviation.NO_IJ_PLUGIN_TARGET, IjPluginDeviation.COMPLEX_CHAIN)
     assertThat(complex.ijPluginLabel).isNull()
@@ -165,6 +177,35 @@ class DistIjPluginComponentsTest {
       "a cross-half dev_plugin in the product package",
       "a product reads another descriptor leaf or packs the plugin differently: Idea, WebStorm",
     )
+    assertThat(noEntry.deviations.map { it.deviation }).containsExactly(IjPluginDeviation.NO_DESCRIPTOR_ENTRY)
+  }
+
+  @Test
+  fun `a cross-half packaging of a content module of the other half conforms, because the ij_plugin target binds it through a select`() {
+    val otherHalf = packaging(crossHalfCauses = setOf(DistCrossHalfCause.NO_OWN_DESCRIPTOR, DistCrossHalfCause.OTHER_HALF_REUSE))
+
+    assertThat(check(otherHalf, leafLeftOut = DevSectionLeafLeftOut.OTHER_HALF_CONTENT_MODULE).conforming).isTrue()
+    assertThat(check(otherHalf, leafLeftOut = DevSectionLeafLeftOut.OTHER_HALF_DESCRIPTOR_ROW).deviations.map { it.toString() })
+      .containsExactly("a cross-half dev_plugin in the product package: no own descriptor leaf, OTHER_HALF_DESCRIPTOR_ROW")
+  }
+
+  @Test
+  fun `each other cause of a cross-half packaging names its deviation`() {
+    val packaging = packaging(crossHalfCauses = setOf(
+      DistCrossHalfCause.TEST_MODULES,
+      DistCrossHalfCause.REUSE_DIFFERS,
+      DistCrossHalfCause.RELOCATED_REUSE,
+      DistCrossHalfCause.OTHER_HALF_MODULE,
+    ))
+
+    assertThat(check(packaging).deviations.map { it.toString() }).containsExactly(
+      "a test-only module in a jar",
+      "a cross-half dev_plugin in the product package: REUSE_DIFFERS",
+      "a relocated content_module_jar: reused by a community plugin",
+      "a cross-half dev_plugin in the product package: OTHER_HALF_MODULE",
+    )
+    assertThat(check(packaging(crossHalfCauses = setOf(DistCrossHalfCause.NO_OWN_DESCRIPTOR)), foreign = true).deviations.map { it.toString() })
+      .containsExactly("the half states another leaf or packaging than the community section")
   }
 
   @Test
@@ -343,6 +384,7 @@ class DistIjPluginComponentsTest {
           ),
         ),
         IjPluginConformance(mainModule = "intellij.c", ijPluginLabel = "//plugins/c:c_plugin", deviations = emptyList()),
+        IjPluginConformance(mainModule = "intellij.f", ijPluginLabel = "//plugins/f:f_plugin", deviations = emptyList()),
         IjPluginConformance(
           mainModule = "intellij.e",
           ijPluginLabel = "//plugins/e:e_plugin",
@@ -357,7 +399,9 @@ class DistIjPluginComponentsTest {
       listOf("ij-plugin", "ultimate", "intellij.d", "no", "section", "-",
              "no ij_plugin target, because the plugin.xml has no BUILD_USING_BAZEL_MARKER; a complex chain, because the plugin keeps its plan file"),
       listOf("ij-plugin", "ultimate", "intellij.e", "no", "section", "//plugins/e:e_plugin", "a complex chain, because the plugin keeps its plan file"),
-      listOf("ij-plugin-summary", "ultimate", "1", "conforming plugins of 3"),
+      listOf("ij-plugin", "ultimate", "intellij.f", "yes", "section", "//plugins/f:f_plugin", ""),
+      listOf("ij-plugin-candidate", "ultimate", "intellij.f", "//plugins/f:f_plugin"),
+      listOf("ij-plugin-summary", "ultimate", "2", "conforming plugins of 4"),
       listOf("ij-plugin-summary", "ultimate", "2", "a complex chain, because the plugin keeps its plan file (1 alone)"),
       listOf("ij-plugin-summary", "ultimate", "1", "no ij_plugin target, because the plugin.xml has no BUILD_USING_BAZEL_MARKER (0 alone)"),
     )
@@ -367,22 +411,26 @@ class DistIjPluginComponentsTest {
   private fun check(
     packaging: DistSimplePackaging,
     declaration: IjPluginDeclaration = this.declaration,
-    leaf: PluginDescriptorLeaf = leaf(),
+    baseline: PluginDescriptorEntry? = descriptorEntry(),
     contentModules: List<String> = emptyList(),
     productPackages: List<String> = emptyList(),
+    leafLeftOut: DevSectionLeafLeftOut? = null,
+    foreign: Boolean = false,
   ): IjPluginConformance {
     return checkIjPluginConformance(
       mainModule = "intellij.c",
       declaration = declaration,
       packaging = packaging,
-      section = section(leaf = leaf, contentModules = contentModules),
+      section = section(contentModules = contentModules, leafLeftOut = leafLeftOut),
+      baseline = baseline,
+      foreign = foreign,
       productPackages = productPackages,
       index = index,
       libraryJars = { libraryTokenJarNames(it, libraryJars) },
     )
   }
 
-  private fun section(leaf: PluginDescriptorLeaf = leaf(), contentModules: List<String> = emptyList()): PendingDevSection {
+  private fun section(contentModules: List<String> = emptyList(), leafLeftOut: DevSectionLeafLeftOut? = null): PendingDevSection {
     val context = DevSectionContext(
       mainModule = "intellij.c",
       isCommunity = false,
@@ -393,9 +441,10 @@ class DistIjPluginComponentsTest {
     return PendingDevSection(
       context = context,
       content = PluginContentModules(contentModules),
-      descriptors = listOf(leaf),
+      descriptors = emptyList(),
       record = DevSectionRecord(descriptorTargets = emptyMap()),
       loadStatements = emptyList(),
+      leafLeftOut = leafLeftOut,
     )
   }
 
@@ -404,6 +453,7 @@ class DistIjPluginComponentsTest {
     pluginDirectory: String = "c",
     moduleJarPaths: Map<String, String> = emptyMap(),
     crossHalf: Boolean = false,
+    crossHalfCauses: Set<DistCrossHalfCause> = emptySet(),
     files: Map<String, String> = emptyMap(),
     executables: List<String> = emptyList(),
   ): DistSimplePackaging {
@@ -413,7 +463,7 @@ class DistIjPluginComponentsTest {
       jars = jars,
       moduleJarPaths = moduleJarPaths,
       reusedModules = moduleJarPaths.keys.toList(),
-      crossHalf = crossHalf,
+      crossHalf = crossHalf || crossHalfCauses.isNotEmpty(),
       contentModuleJarLabels = emptyMap(),
       classpathJars = emptyList(),
       files = files,
@@ -421,39 +471,44 @@ class DistIjPluginComponentsTest {
       executables = executables,
       treeFiles = emptyList(),
       testModules = emptyList(),
+      crossHalfCauses = crossHalfCauses,
     )
   }
 
-  private fun leaf(
+  private fun descriptorEntry(
     variant: String = "",
-    descriptors: Map<String, String> = emptyMap(),
-    libraryDescriptors: Map<String, String> = emptyMap(),
+    includeDescriptors: List<String> = emptyList(),
+    libraryDescriptors: List<String> = emptyList(),
     refusedContentModules: List<String> = emptyList(),
     modeRefusedContentModules: Map<String, List<String>> = emptyMap(),
     separateJar: List<String> = emptyList(),
     markers: List<String> = emptyList(),
     versionSuffix: String = "",
     compatibleBuildRange: String? = null,
-    embedContentModules: Boolean = true,
+    embedsContentModules: Boolean = true,
     exactVersion: Boolean = false,
     retainProductDescriptor: Boolean = false,
-  ): PluginDescriptorLeaf {
-    return PluginDescriptorLeaf(
+  ): PluginDescriptorEntry {
+    return PluginDescriptorEntry(
+      mainModule = "intellij.c",
       variant = variant,
+      moduleTarget = "//plugins/c:c",
       descriptor = "resources/META-INF/plugin.xml",
-      descriptors = descriptors,
-      libraryDescriptors = libraryDescriptors,
       refusedContentModules = refusedContentModules,
-      modeRefusedContentModules = modeRefusedContentModules,
       separateJar = separateJar,
+      descriptors = emptyList(),
+      includeDescriptors = includeDescriptors.map { DescriptorPathRow(loadPath = it.substringAfterLast('/'), relativePath = it) },
+      libraryDescriptorRows = libraryDescriptors.map { LibraryDescriptorRow(loadPath = "META-INF/$it.xml", moduleName = "intellij.c", libraryName = it) },
+      libraryDescriptors = libraryDescriptors.map { DeclaredLibraryDescriptor(loadPath = "META-INF/$it.xml", containerLabel = "@lib//:$it") },
       markers = markers,
       versionSuffix = versionSuffix,
       compatibleBuildRange = compatibleBuildRange,
-      directoryName = "",
-      embedContentModules = embedContentModules,
+      derivesOsArchStamps = false,
+      embedsContentModules = embedsContentModules,
       exactVersion = exactVersion,
       retainProductDescriptor = retainProductDescriptor,
-      embeddedProductDescriptor = null,
+      directoryName = null,
+      modeRefusedContentModules = modeRefusedContentModules,
     )
   }
 }

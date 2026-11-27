@@ -54,6 +54,8 @@ internal class PendingDevSection(
   private val descriptors: List<PluginDescriptorLeaf>,
   @JvmField val record: DevSectionRecord,
   @JvmField val loadStatements: List<LoadStatement>,
+  /** Why the section states no descriptor leaf of a plugin of the descriptor population, or `null`. */
+  @JvmField val leafLeftOut: DevSectionLeafLeftOut? = null,
 ) {
   /** The content modules the section states, in order. */
   val contentModuleNames: List<String>
@@ -62,14 +64,6 @@ internal class PendingDevSection(
   /** Content modules the baseline descriptor refuses. The section still lists them; the packer does not ship them. */
   val refusedContentModules: Set<String>
     get() = descriptors.flatMapTo(HashSet()) { it.refusedContentModules }
-
-  /** The descriptor leaf of each variant that the section states, see [PluginDescriptorLeaf]. */
-  val descriptorLeaves: List<PluginDescriptorLeaf>
-    get() = descriptors
-
-  /** Whether the section is in a community package. */
-  val isCommunity: Boolean
-    get() = context.isCommunity
 
   /** The section with the packaging [packaging]. */
   fun render(packaging: DistSimplePackaging?): DevSectionRender {
@@ -108,11 +102,12 @@ internal fun computeDevSection(
   check(entries.map { it.variant }.distinct().size == entries.size) { "Plugin '$mainModule' has two baseline entries of one variant" }
   val contentModuleNames = sectionContentModuleNames(context = context, memberNames = packing.content.memberNames)
   // The leaf takes the conventional row of the main module and of each content module from the module record.
-  val descriptors = computePluginDescriptors(
+  val leaves = computePluginDescriptors(
     context = context,
     entries = entries,
     conventionalModules = setOf(mainModule) + contentModuleNames,
   )
+  val descriptors = leaves.leaves
   // A main module without a production jar gets no section, so the run still repairs every other plugin.
   val hasMainLabel = index.productionModuleLabel(mainModule) != null
   if (!hasMainLabel) {
@@ -130,7 +125,7 @@ internal fun computeDevSection(
   val macroFile = index.respellLibraryLabel(DIST_PLUGIN_RULE, dependentIsCommunity = context.isCommunity)
   val loadStatements = listOf(LoadStatement(bzlFile = macroFile, symbols = listOf("dist_plugin")))
   return DevSectionOutcome(
-    draft = if (statesSection) PendingDevSection(context, content, descriptors, record, loadStatements) else null,
+    draft = if (statesSection) PendingDevSection(context, content, descriptors, record, loadStatements, leaves.leftOut) else null,
     record = record,
   )
 }
@@ -154,6 +149,21 @@ internal class DevSectionContext(
   fun libraryLabel(jpsName: String, owner: String?): String? {
     return index.libraryLabel(jpsName = jpsName, owner = owner, dependentIsCommunity = isCommunity)
   }
+}
+
+/** Why a section states no descriptor leaf for a plugin that has descriptor entries, see [computePluginDescriptors]. */
+internal enum class DevSectionLeafLeftOut {
+  /** The own package holds no `META-INF/plugin.xml` of the main module. */
+  NO_DESCRIPTOR_FILE,
+
+  /** The `<content>` of a community plugin names a module of the other half. */
+  OTHER_HALF_CONTENT_MODULE,
+
+  /** A descriptor row of a community plugin is outside `community/`. */
+  OTHER_HALF_DESCRIPTOR_ROW,
+
+  /** A library descriptor of a community plugin is in a library that a community package cannot name. */
+  OTHER_HALF_LIBRARY_DESCRIPTOR,
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -214,6 +224,11 @@ internal class PluginDescriptorLeaf(
   @JvmField val embeddedProductDescriptor: EmbeddedProductDescriptorPlan?,
 )
 
+/** The leaves of [computePluginDescriptors], and why they are empty for a plugin that has descriptor entries. */
+private class PluginDescriptorLeaves(@JvmField val leaves: List<PluginDescriptorLeaf>, @JvmField val leftOut: DevSectionLeafLeftOut?)
+
+private val NO_LEAVES = PluginDescriptorLeaves(emptyList(), null)
+
 /**
  * One leaf per variant, or an empty list when the plugin gets no descriptor leaf.
  *
@@ -228,17 +243,20 @@ private fun computePluginDescriptors(
   context: DevSectionContext,
   entries: List<PluginDescriptorEntry>,
   conventionalModules: Set<String>,
-): List<PluginDescriptorLeaf> {
+): PluginDescriptorLeaves {
   if (entries.isEmpty()) {
-    return emptyList()
+    return NO_LEAVES
   }
+  fun leftOut(cause: DevSectionLeafLeftOut) = PluginDescriptorLeaves(emptyList(), cause)
   val mainModule = context.jpsModule(context.mainModule)
-  val descriptorPath = descriptorPackagePaths(context = context, module = mainModule, loadPath = PLUGIN_XML_LOAD_PATH).firstOrNull() ?: return emptyList()
+  val descriptorPath = descriptorPackagePaths(context = context, module = mainModule, loadPath = PLUGIN_XML_LOAD_PATH).firstOrNull()
+                       ?: return leftOut(DevSectionLeafLeftOut.NO_DESCRIPTOR_FILE)
   val result = ArrayList<PluginDescriptorLeaf>(entries.size)
   for (entry in entries) {
-    val rowLabels = residueDescriptorLabels(context = context, entry = entry) ?: return emptyList()
-    val contentLabels = contentDescriptorLabels(context = context, mainModule = mainModule, entry = entry) ?: return emptyList()
-    val libraryLabels = libraryDescriptorLabels(context = context, entry = entry) ?: return emptyList()
+    val rowLabels = residueDescriptorLabels(context = context, entry = entry) ?: return leftOut(DevSectionLeafLeftOut.OTHER_HALF_DESCRIPTOR_ROW)
+    val contentLabels = contentDescriptorLabels(context = context, mainModule = mainModule, entry = entry)
+                        ?: return leftOut(DevSectionLeafLeftOut.OTHER_HALF_CONTENT_MODULE)
+    val libraryLabels = libraryDescriptorLabels(context = context, entry = entry) ?: return leftOut(DevSectionLeafLeftOut.OTHER_HALF_LIBRARY_DESCRIPTOR)
     val descriptors = TreeMap(contentLabels + rowLabels)
     descriptors.entries.removeIf { (label, loadPath) ->
       isConventionalDescriptorRow(
@@ -266,7 +284,7 @@ private fun computePluginDescriptors(
       embeddedProductDescriptor = entry.embeddedProductDescriptor,
     ))
   }
-  return result
+  return PluginDescriptorLeaves(result, null)
 }
 
 /** The files at [loadPath] inside the module's Bazel package, in JPS root order. */

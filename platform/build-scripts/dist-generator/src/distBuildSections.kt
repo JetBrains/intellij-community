@@ -120,6 +120,8 @@ internal class DistBuildSections private constructor(
   @JvmField val updatePluginModules: Map<String, List<String>> = emptyMap(),
   /** The plugins whose component is their `ij_plugin` target, see [IJ_PLUGIN_COMPONENT_PLUGINS]. */
   private val ijPluginComponentPlugins: Set<String> = IJ_PLUGIN_COMPONENT_PLUGINS,
+  /** The community plugins whose section this half states differently, see [foreignCommunitySections]. */
+  private val foreignSections: Set<String> = emptySet(),
 ) {
   private val canonicalOwnerIndex = DistCanonicalOwners(verdicts.contentModuleJarLabels.mapValues { it.value.canonicalArtifact }, index)
   private val completedPluginPlans = LinkedHashMap<DistPluginPlanKey, DistPluginPlanRecord>()
@@ -351,6 +353,8 @@ internal class DistBuildSections private constructor(
         declaration = ijPluginDeclaration(mainModule),
         packaging = packaging,
         section = pendingSections.get(mainModule),
+        baseline = residueClasses.get(mainModule)?.baseline,
+        foreign = mainModule in foreignSections,
         productPackages = productPackages,
         index = index,
         libraryJars = { libraryTokenJarNames(it, libraryJars) },
@@ -761,6 +765,7 @@ internal class DistBuildSections private constructor(
           relocatedContentModuleJarCalls = inputs.relocatedContentModuleJarCalls,
           registrySourceTrees = inputs.registrySourceTrees,
           updatePluginModules = inputs.updatePluginModules,
+          foreignSections = foreignSections,
         )
         buildSpan("dev sections: register plugin plans") { span ->
           val reusedGroups = registerGeneratedDistPluginPlans(

@@ -5,6 +5,7 @@ package com.intellij.platform.buildScripts.distGenerator
 
 import org.jetbrains.intellij.build.impl.BazelTargetsInfo
 import org.jetbrains.intellij.build.impl.removeVersionFromJar
+import java.nio.file.Files
 import java.nio.file.Path
 import java.util.TreeMap
 
@@ -87,12 +88,19 @@ private fun generatedSection(buildFile: String, sectionName: String): String? {
  * replaced by `-`. Each jar of a packed library of the main module is its own `lib/` jar without the version. A content
  * module jar is `lib/<module>.jar` or `lib/modules/<module>.jar`. The `package` merge of a content module into the main
  * jar conforms, because the bridge keeps it.
+ *
+ * A community plugin whose `<content>` names a module of the other half conforms, although its packaging is cross-half.
+ * A community section cannot name such a module, and the `ij_plugin` target binds it through a `select`. Outside the
+ * monorepo, the bridge skips the unbound optional module, which the descriptor entry of the community half refuses.
  */
 internal enum class IjPluginDeviation(@JvmField val text: String) {
   NO_IJ_PLUGIN_TARGET("no ij_plugin target, because the plugin.xml has no BUILD_USING_BAZEL_MARKER"),
   COMPLEX_CHAIN("a complex chain, because the plugin keeps its plan file"),
   NO_SECTION("no dist_plugin call, because the plugin states no content module and no descriptor"),
   CROSS_HALF("a cross-half dev_plugin in the product package"),
+  FOREIGN_SECTION("the half states another leaf or packaging than the community section"),
+  TEST_MODULE("a test-only module in a jar"),
+  NO_DESCRIPTOR_ENTRY("no neutral descriptor entry"),
   PRODUCT_PACKAGE("a product reads another descriptor leaf or packs the plugin differently"),
   MAIN_JAR_NAME("a main jar name other than the convention"),
   JAR_IN_SUBDIRECTORY("a jar outside lib/ or in a subdirectory of lib/"),
@@ -141,8 +149,10 @@ internal class IjPluginConformance(
  *
  * [declaration] is the `ij_plugin` target of the plugin, or `null` when it has none. [packaging] is the simple packaging
  * of the plugin, or `null` for a complex chain. [section] is the draft of its `dev` section, or `null` when it states
- * nothing. [productPackages] are the products that read the `dev_plugin` of the plugin from a product package.
- * [libraryJars] gives the jar file names of a library container label, or `null` for an unknown label.
+ * nothing. [baseline] is the descriptor entry of the baseline products, or `null` when the plugin has no neutral one.
+ * [foreign] says that the half states another section than the community half, see [foreignCommunitySections].
+ * [productPackages] are the products that read the `dev_plugin` of the plugin from a product package. [libraryJars]
+ * gives the jar file names of a library container label, or `null` for an unknown label.
  *
  * The check cannot see `packed_deps`. The library jars that the packaging states are only compared with the jar names of
  * the convention. `IjPluginDistributionEquivalenceTest` compares the content of an enrolled plugin.
@@ -152,6 +162,8 @@ internal fun checkIjPluginConformance(
   declaration: IjPluginDeclaration?,
   packaging: DistSimplePackaging?,
   section: PendingDevSection?,
+  baseline: PluginDescriptorEntry?,
+  foreign: Boolean,
   productPackages: Collection<String>,
   index: DistBazelIndex,
   libraryJars: (String) -> List<String>?,
@@ -171,7 +183,7 @@ internal fun checkIjPluginConformance(
     add(IjPluginDeviation.NO_SECTION)
   }
   if (packaging.crossHalf) {
-    add(IjPluginDeviation.CROSS_HALF)
+    checkCrossHalf(packaging = packaging, section = section, foreign = foreign, add = ::add)
   }
   if (productPackages.isNotEmpty()) {
     add(IjPluginDeviation.PRODUCT_PACKAGE, productPackages.sorted().joinToString())
@@ -196,14 +208,42 @@ internal fun checkIjPluginConformance(
   if (packaging.pluginDirectory != directoryName) {
     add(IjPluginDeviation.DIRECTORY_NAME, "${packaging.pluginDirectory}, and the ij_plugin target states $directoryName")
   }
-  if (section != null) {
-    val boundModules = linkedSetOf(mainModule) + section.contentModuleNames + packaging.moduleTokens
+  if (baseline == null) {
+    add(IjPluginDeviation.NO_DESCRIPTOR_ENTRY)
+  }
+  else {
+    val boundModules = linkedSetOf(mainModule) + section?.contentModuleNames.orEmpty() + packaging.moduleTokens +
+                       baseline.contentModules.map { it.name }
     val boundPackages = boundModules.mapNotNullTo(HashSet()) { index.packageDir(it) }
-    for (leaf in section.descriptorLeaves) {
-      checkLeaf(leaf = leaf, isCommunity = section.isCommunity, boundPackages = boundPackages, index = index, add = ::add)
-    }
+    checkEntry(entry = baseline, boundPackages = boundPackages, index = index, add = ::add)
   }
   return IjPluginConformance(mainModule = mainModule, ijPluginLabel = declaration?.label, deviations = deviations.distinctBy { it.toString() })
+}
+
+/**
+ * The deviations of a cross-half packaging, see [DistCrossHalfCause]. A content module of the other half, which a
+ * community section cannot name, is no deviation: the `ij_plugin` target binds it through a `select`.
+ */
+private fun checkCrossHalf(packaging: DistSimplePackaging, section: PendingDevSection?, foreign: Boolean, add: (IjPluginDeviation, String) -> Unit) {
+  if (packaging.crossHalfCauses.isEmpty()) {
+    add(IjPluginDeviation.CROSS_HALF, "")
+  }
+  for (cause in packaging.crossHalfCauses) {
+    when (cause) {
+      DistCrossHalfCause.TEST_MODULES -> add(IjPluginDeviation.TEST_MODULE, packaging.testModules.joinToString())
+      DistCrossHalfCause.NO_OWN_DESCRIPTOR -> when {
+        foreign -> add(IjPluginDeviation.FOREIGN_SECTION, "")
+        section?.leafLeftOut == DevSectionLeafLeftOut.OTHER_HALF_CONTENT_MODULE -> {}
+        else -> add(IjPluginDeviation.CROSS_HALF, "no own descriptor leaf" + (section?.leafLeftOut?.let { ", $it" } ?: ""))
+      }
+      DistCrossHalfCause.OTHER_HALF_REUSE -> {}
+      DistCrossHalfCause.RELOCATED_REUSE -> add(IjPluginDeviation.RELOCATED_CONTENT_MODULE_JAR, "reused by a community plugin")
+      DistCrossHalfCause.REUSE_DIFFERS,
+      DistCrossHalfCause.OTHER_HALF_MODULE,
+      DistCrossHalfCause.OTHER_HALF_LIBRARY,
+      DistCrossHalfCause.OTHER_HALF_FILE -> add(IjPluginDeviation.CROSS_HALF, cause.name)
+    }
+  }
 }
 
 private fun checkJars(
@@ -264,35 +304,41 @@ private fun checkJars(
   }
 }
 
-private fun checkLeaf(
-  leaf: PluginDescriptorLeaf,
-  isCommunity: Boolean,
-  boundPackages: Set<Path>,
-  index: DistBazelIndex,
-  add: (IjPluginDeviation, String) -> Unit,
-) {
-  if (leaf.variant.isNotEmpty()) add(IjPluginDeviation.VARIANTS, leaf.variant)
-  if (leaf.markers.isNotEmpty()) add(IjPluginDeviation.MARKERS, leaf.markers.joinToString())
-  if (leaf.versionSuffix.isNotEmpty()) add(IjPluginDeviation.VERSION_SUFFIX, leaf.versionSuffix)
-  if (leaf.refusedContentModules.isNotEmpty()) add(IjPluginDeviation.REFUSED_CONTENT_MODULES, leaf.refusedContentModules.joinToString())
-  if (leaf.retainProductDescriptor) add(IjPluginDeviation.RETAIN_PRODUCT_DESCRIPTOR, "")
-  if (leaf.exactVersion) add(IjPluginDeviation.EXACT_VERSION, "")
-  leaf.compatibleBuildRange?.let { add(IjPluginDeviation.COMPATIBLE_BUILD_RANGE, it) }
-  if (!leaf.embedContentModules) add(IjPluginDeviation.SCRAMBLE, "")
-  if (leaf.embeddedProductDescriptor != null) add(IjPluginDeviation.EMBEDDED_PRODUCT_DESCRIPTOR, "")
-  if (leaf.libraryDescriptors.isNotEmpty()) add(IjPluginDeviation.LIBRARY_DESCRIPTORS, leaf.libraryDescriptors.keys.joinToString())
-  val foreign = leaf.descriptors.keys.filter { label -> rowPackageDirectory(label, isCommunity, index) !in boundPackages }
+/**
+ * The deviations of the product facts of [entry]. A refused content module that the half does not place is no deviation:
+ * the bridge skips an unbound optional module, as `ij_plugin` does outside the monorepo.
+ */
+private fun checkEntry(entry: PluginDescriptorEntry, boundPackages: Set<Path>, index: DistBazelIndex, add: (IjPluginDeviation, String) -> Unit) {
+  if (entry.variant.isNotEmpty()) add(IjPluginDeviation.VARIANTS, entry.variant)
+  statedMarkers(entry).takeIf { it.isNotEmpty() }?.let { add(IjPluginDeviation.MARKERS, it.joinToString()) }
+  statedVersionSuffix(entry).takeIf { it.isNotEmpty() }?.let { add(IjPluginDeviation.VERSION_SUFFIX, it) }
+  val refused = entry.refusedContentModules.filter { index.location(it) != null }
+  if (refused.isNotEmpty()) add(IjPluginDeviation.REFUSED_CONTENT_MODULES, refused.joinToString())
+  if (entry.retainProductDescriptor) add(IjPluginDeviation.RETAIN_PRODUCT_DESCRIPTOR, "")
+  if (entry.exactVersion) add(IjPluginDeviation.EXACT_VERSION, "")
+  entry.compatibleBuildRange?.let { add(IjPluginDeviation.COMPATIBLE_BUILD_RANGE, it) }
+  if (!entry.embedsContentModules) add(IjPluginDeviation.SCRAMBLE, "")
+  if (entry.embeddedProductDescriptor != null) add(IjPluginDeviation.EMBEDDED_PRODUCT_DESCRIPTOR, "")
+  if (entry.libraryDescriptors.isNotEmpty()) add(IjPluginDeviation.LIBRARY_DESCRIPTORS, entry.libraryDescriptorRows.joinToString { it.libraryName })
+  val foreign = entry.includeDescriptors.map { it.relativePath }.filter { row -> containingPackageDirectory(row, index) !in boundPackages }
   if (foreign.isNotEmpty()) add(IjPluginDeviation.FOREIGN_XI_INCLUDE, foreign.joinToString())
 }
 
 /**
- * The package directory of the descriptor row [label]. A row of a community package is `@community//pkg:path` in an
- * ultimate section and in a content row, and `//pkg:path` in a community section.
+ * The directory of the package that holds the descriptor row [relativePath]: the nearest directory above it with a
+ * `BUILD.bazel`, or `null` when no directory up to the root of its half has one.
  */
-private fun rowPackageDirectory(label: String, isCommunity: Boolean, index: DistBazelIndex): Path {
-  val packagePath = label.substringAfter("//").substringBefore(':')
-  val root = if (label.startsWith(COMMUNITY_REPOSITORY_PREFIX) || isCommunity) index.communityRoot else index.projectRoot
-  return if (packagePath.isEmpty()) root else root.resolve(packagePath)
+private fun containingPackageDirectory(relativePath: String, index: DistBazelIndex): Path? {
+  val communityPath = index.communityRelativePath(relativePath)
+  val root = if (communityPath == null) index.projectRoot else index.communityRoot
+  var directory: Path? = root.resolve(communityPath ?: relativePath).parent
+  while (directory != null && directory.startsWith(root)) {
+    if (Files.exists(directory.resolve(BUILD_FILE_NAME))) {
+      return directory
+    }
+    directory = directory.parent
+  }
+  return null
 }
 
 /**
@@ -362,10 +408,13 @@ internal fun selectIjPluginComponents(
  * The `ij_plugin` conformance report of one half, as tab-separated lines.
  *
  * Each line of a plugin is `ij-plugin`, the half, the main module, `yes` or `no`, `component` for a plugin of [allowlist]
- * or `section` for another one, the `ij_plugin` label or `-`, and the deviations separated by `; `. The plugins are sorted by main module. Each summary line is `ij-plugin-summary`, the
- * half, a count and a text: first the conforming plugins, then each deviation by the number of plugins it stops, most
+ * or `section` for another one, the `ij_plugin` label or `-`, and the deviations separated by `; `. The plugins are
+ * sorted by main module. Each summary line is `ij-plugin-summary`, the half, a count and a text: first the conforming plugins, then each deviation by the number of plugins it stops, most
  * common first. A plugin with several deviations counts under each of them. The `alone` count is the number of plugins
  * with no other deviation. [allowlist] names the plugins whose component is their `ij_plugin` target.
+ *
+ * Each line of a candidate is `ij-plugin-candidate`, the half, the main module and the `ij_plugin` label: a conforming
+ * plugin outside [allowlist]. A community plugin is a candidate only when it is one in both halves.
  */
 internal fun renderIjPluginConformanceReport(halfName: String, conformances: Collection<IjPluginConformance>, allowlist: Set<String>): String {
   val sorted = conformances.sortedBy { it.mainModule }
@@ -376,6 +425,12 @@ internal fun renderIjPluginConformanceReport(halfName: String, conformances: Col
       append(if (conformance.mainModule in allowlist) "component" else "section").append('\t')
       append(conformance.ijPluginLabel ?: "-").append('\t')
       append(conformance.deviations.joinToString(separator = "; ")).append('\n')
+    }
+    for (conformance in sorted) {
+      val label = conformance.ijPluginLabel
+      if (conformance.conforming && label != null && conformance.mainModule !in allowlist) {
+        append("ij-plugin-candidate\t").append(halfName).append('\t').append(conformance.mainModule).append('\t').append(label).append('\n')
+      }
     }
     val conforming = sorted.count { it.conforming }
     append("ij-plugin-summary\t").append(halfName).append('\t').append(conforming).append("\tconforming plugins of ").append(sorted.size).append('\n')

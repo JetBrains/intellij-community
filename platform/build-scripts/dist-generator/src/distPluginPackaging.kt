@@ -86,6 +86,8 @@ internal class DistSimplePackaging(
    * output.
    */
   @JvmField val testModules: List<String>,
+  /** Why the packaging is [crossHalf], sorted. Empty for a packaging that its own section states. */
+  @JvmField val crossHalfCauses: Set<DistCrossHalfCause> = emptySet(),
 ) {
   /** Every module a token names, the main module included. */
   val moduleTokens: List<String>
@@ -97,6 +99,33 @@ internal class DistSimplePackaging(
 }
 
 internal fun isLabelToken(token: String): Boolean = "//" in token
+
+/** Why the own section of a plugin cannot state its packaging, so a product package states it, see [DistSimplePackaging.crossHalf]. */
+internal enum class DistCrossHalfCause {
+  /** A jar merges a test-only module, and the own section states only production labels. */
+  TEST_MODULES,
+
+  /** The own package declares no descriptor leaf, see [PendingDevSection.leafLeftOut]. */
+  NO_OWN_DESCRIPTOR,
+
+  /** The plugin reuses the jar of a content module of the other half, which a community section cannot name. */
+  OTHER_HALF_REUSE,
+
+  /** The reused jars differ from the content modules of the section for another reason. */
+  REUSE_DIFFERS,
+
+  /** A community plugin reuses a jar whose `content_module_jar` call is relocated. */
+  RELOCATED_REUSE,
+
+  /** A jar of a community plugin names a module of the other half. */
+  OTHER_HALF_MODULE,
+
+  /** A jar of a community plugin names a library that a community package cannot name. */
+  OTHER_HALF_LIBRARY,
+
+  /** A community plugin copies a file that a community package cannot name. */
+  OTHER_HALF_FILE,
+}
 
 /** The plugin directory the descriptor rule derives when the layout states none. */
 internal fun derivedPluginDirectoryName(mainModule: String): String {
@@ -239,15 +268,22 @@ internal fun classifySimplePluginPackaging(
   val relocatedReuse = reused.filter { it in relocatedModules }.sorted()
   val declaredTestModules = moduleTokens.filter { it in testModules }
   // The own section states the production label of each module, and a test module has no production jar.
-  val crossHalf = declaredTestModules.isNotEmpty() ||
-                  !ownDescriptorDeclared ||
-                  reusedSet != sectionReuse ||
-                  sectionIsCommunity && (
-                    relocatedReuse.isNotEmpty() ||
-                    moduleTokens.any { index.isCommunity(it) != true } ||
-                    labelTokens.any { !index.canName(it, dependentIsCommunity = true) } ||
-                    files.values.any { !index.canName(it, dependentIsCommunity = true) }
-                  )
+  val crossHalfCauses = java.util.EnumSet.noneOf(DistCrossHalfCause::class.java)
+  if (declaredTestModules.isNotEmpty()) crossHalfCauses.add(DistCrossHalfCause.TEST_MODULES)
+  if (!ownDescriptorDeclared) crossHalfCauses.add(DistCrossHalfCause.NO_OWN_DESCRIPTOR)
+  if (reusedSet != sectionReuse) {
+    // A community section leaves out a content module of the other half, see `sectionContentModuleNames`.
+    val otherHalfOnly = sectionIsCommunity && reusedSet.containsAll(sectionReuse) &&
+                        (reusedSet - sectionReuse).all { index.isCommunity(it) != true }
+    crossHalfCauses.add(if (otherHalfOnly) DistCrossHalfCause.OTHER_HALF_REUSE else DistCrossHalfCause.REUSE_DIFFERS)
+  }
+  if (sectionIsCommunity) {
+    if (relocatedReuse.isNotEmpty()) crossHalfCauses.add(DistCrossHalfCause.RELOCATED_REUSE)
+    if (moduleTokens.any { index.isCommunity(it) != true }) crossHalfCauses.add(DistCrossHalfCause.OTHER_HALF_MODULE)
+    if (labelTokens.any { !index.canName(it, dependentIsCommunity = true) }) crossHalfCauses.add(DistCrossHalfCause.OTHER_HALF_LIBRARY)
+    if (files.values.any { !index.canName(it, dependentIsCommunity = true) }) crossHalfCauses.add(DistCrossHalfCause.OTHER_HALF_FILE)
+  }
+  val crossHalf = crossHalfCauses.isNotEmpty()
   val pluginDirectory = entry.layout("").directoryName
   // The product package lists the reused jars by label, sorted. The own section lists them in content order.
   val declaredReuse = if (crossHalf) {
@@ -281,6 +317,7 @@ internal fun classifySimplePluginPackaging(
     executables = java.util.List.copyOf(executables),
     treeFiles = java.util.List.copyOf(treeFiles),
     testModules = java.util.List.copyOf(declaredTestModules),
+    crossHalfCauses = Collections.unmodifiableSet(crossHalfCauses),
   )
 }
 
