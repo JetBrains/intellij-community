@@ -7,6 +7,7 @@ payload of the packed `lib/` jars of one product.
 
 load(":content_module_jar.bzl", "ContentModuleJarInfo", "DistPlatformJarInfo")
 load(":dist_plugin_descriptor.bzl", "DIST_STAMP_CLASS_CONSUMER_ATTRS", "dist_stamp_class_consumer_transition")
+load(":ij_plugin_component.bzl", "IJ_PLUGIN_COMPONENTS_ATTR", "ij_plugin_component")
 
 DistContentInfo = provider(
     doc = "The module and library jars one slice of the distribution is made of.",
@@ -148,8 +149,9 @@ dist_platform_payload = rule(
 def _dist_plugin_content_impl(ctx):
     module_jars = []
     library_jars = []
-    for target in ctx.attr.plugins + ctx.attr.deps:
-        content = target[DistContentInfo]
+    contents = [target[DistContentInfo] for target in ctx.attr.plugins + ctx.attr.deps]
+    contents.extend([ij_plugin_component(target, ctx.attr.stamp_class).content for target in ctx.attr.ij_plugins])
+    for content in contents:
         module_jars.append(content.module_jars)
         library_jars.append(content.library_jars)
     content = DistContentInfo(
@@ -191,6 +193,7 @@ dist_plugin_content = rule(
             cfg = dist_stamp_class_consumer_transition,
             providers = [DistContentInfo],
         ),
+        "ij_plugins": IJ_PLUGIN_COMPONENTS_ATTR,
         "deps": attr.label_list(
             doc = "Other content targets, merged as they are.",
             providers = [DistContentInfo],
@@ -199,7 +202,9 @@ dist_plugin_content = rule(
 )
 
 def _dist_plugin_components_impl(ctx):
-    return [DefaultInfo(files = depset(transitive = [target[OutputGroupInfo].dist_plugin_outputs for target in ctx.attr.plugins]))]
+    outputs = [target[OutputGroupInfo].dist_plugin_outputs for target in ctx.attr.plugins]
+    outputs.extend([ij_plugin_component(target, ctx.attr.stamp_class).output_groups.dist_plugin_outputs for target in ctx.attr.ij_plugins])
+    return [DefaultInfo(files = depset(transitive = outputs))]
 
 dist_plugin_components = rule(
     doc = """Builds plugin components under one product, every platform variant of each.
@@ -213,8 +218,8 @@ dist_plugin_components = rule(
         "plugins": attr.label_list(
             doc = "The plugin components to build. Each one publishes the `dist_plugin_outputs` output group.",
             cfg = dist_stamp_class_consumer_transition,
-            mandatory = True,
         ),
+        "ij_plugins": IJ_PLUGIN_COMPONENTS_ATTR,
     } | DIST_STAMP_CLASS_CONSUMER_ATTRS,
 )
 
