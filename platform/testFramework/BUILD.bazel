@@ -216,6 +216,7 @@ jvm_library(
         "//platform/workspace/jps",
         "//platform/workspace/storage",
         "//platform/testFramework/bootstrap:tools-testsBootstrap",
+        "//platform/testFramework/planRunner:tools-testsPlanRunner",
         "//platform/execution",
         "//platform/structure-view-impl/frontend",
         "//platform/testFramework",

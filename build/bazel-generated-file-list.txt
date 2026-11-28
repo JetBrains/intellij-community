@@ -1178,6 +1178,7 @@ platform/testFramework/junit5/eel intellij.platform.testFramework.junit5.eel int
 platform/testFramework/junit5/highlighting intellij.platform.testFramework.junit5.highlighting
 platform/testFramework/junit5/projectStructure intellij.platform.testFramework.junit5.projectStructure intellij.platform.testFramework.junit5.projectStructure.tests
 platform/testFramework/monorepo intellij.platform.testFramework.monorepo intellij.platform.testFramework.monorepo.tests
+platform/testFramework/planRunner intellij.tools.testsPlanRunner
 platform/testFramework/selfContainedProjects intellij.platform.testFramework.selfContainedProjects intellij.platform.testFramework.selfContainedProjects.tests
 platform/testFramework/smoke intellij.platform.testFramework.tests.smoke
 platform/testFramework/structureView intellij.platform.testFramework.structureView

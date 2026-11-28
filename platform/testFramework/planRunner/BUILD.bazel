@@ -1,0 +1,34 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+
+### auto-generated section `build intellij.tools.testsPlanRunner` start
+jvm_library(
+    name = "tools-testsPlanRunner",
+    srcs = glob(
+        [
+            "src/**/*.kt",
+            "src/**/*.java",
+            "src/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    module_name = "intellij.tools.testsPlanRunner",
+    visibility = ["//visibility:public"],
+    deps = [
+        # do not sort,
+        "@lib//:kotlin-stdlib",
+        "//platform/testFramework/bootstrap:tools-testsBootstrap",
+        "//libraries/junit6-launcher",
+        "//libraries/junit6",
+        "//platform/bazel-runfiles",
+    ],
+)
+### auto-generated section `build intellij.tools.testsPlanRunner` end
+
+### auto-generated section `iml intellij.tools.testsPlanRunner` start
+jps_module(
+    name = "intellij.tools.testsPlanRunner",
+    resources = False,
+    target = "tools-testsPlanRunner",
+)
+### auto-generated section `iml intellij.tools.testsPlanRunner` end
