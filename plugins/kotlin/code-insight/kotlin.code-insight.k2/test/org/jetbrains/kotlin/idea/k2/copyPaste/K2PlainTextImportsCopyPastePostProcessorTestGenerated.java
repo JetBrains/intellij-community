@@ -23,6 +23,21 @@ public class K2PlainTextImportsCopyPastePostProcessorTestGenerated extends Abstr
         KotlinTestUtils.runTest(this::doTest, this, testDataFilePath);
     }
 
+    @TestMetadata("CommentAfterImports.test")
+    public void testCommentAfterImports() throws Exception {
+        runTest("testData/copyPaste/plainTextImports/CommentAfterImports.test");
+    }
+
+    @TestMetadata("CommentBeforeNonImport.test")
+    public void testCommentBeforeNonImport() throws Exception {
+        runTest("testData/copyPaste/plainTextImports/CommentBeforeNonImport.test");
+    }
+
+    @TestMetadata("CommentBetweenImports.test")
+    public void testCommentBetweenImports() throws Exception {
+        runTest("testData/copyPaste/plainTextImports/CommentBetweenImports.test");
+    }
+
     @TestMetadata("DuplicateImport.test")
     public void testDuplicateImport() throws Exception {
         runTest("testData/copyPaste/plainTextImports/DuplicateImport.test");
@@ -36,6 +51,21 @@ public class K2PlainTextImportsCopyPastePostProcessorTestGenerated extends Abstr
     @TestMetadata("ImportInScript.test")
     public void testImportInScript() throws Exception {
         runTest("testData/copyPaste/plainTextImports/ImportInScript.test");
+    }
+
+    @TestMetadata("LeadingBlockCommentBeforeImport.test")
+    public void testLeadingBlockCommentBeforeImport() throws Exception {
+        runTest("testData/copyPaste/plainTextImports/LeadingBlockCommentBeforeImport.test");
+    }
+
+    @TestMetadata("LeadingCommentBeforeImport.test")
+    public void testLeadingCommentBeforeImport() throws Exception {
+        runTest("testData/copyPaste/plainTextImports/LeadingCommentBeforeImport.test");
+    }
+
+    @TestMetadata("NestedBlockCommentBeforeImport.test")
+    public void testNestedBlockCommentBeforeImport() throws Exception {
+        runTest("testData/copyPaste/plainTextImports/NestedBlockCommentBeforeImport.test");
     }
 
     @TestMetadata("NonLeadingImport.test")

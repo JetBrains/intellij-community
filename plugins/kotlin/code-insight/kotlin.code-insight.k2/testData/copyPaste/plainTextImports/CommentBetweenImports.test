@@ -1,0 +1,20 @@
+// TARGET_FILE_NAME: Target.kt
+// COPIED_TEXT
+import java.util.Properties
+// collections
+import java.util.TreeMap
+
+val vx = TreeMap<String, Properties>()
+// TARGET_TEXT
+package pack
+
+<caret>
+// EXPECTED_TEXT
+package pack
+
+import java.util.Properties
+import java.util.TreeMap
+
+// collections
+
+val vx = TreeMap<String, Properties>()

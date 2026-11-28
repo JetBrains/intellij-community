@@ -102,12 +102,7 @@ internal class KotlinPlainTextImportsCopyPastePostProcessor : CopyPastePostProce
         }
     }
 
-    private fun String.mayStartWithImportBlock(): Boolean {
-        return lineSequence()
-            .firstOrNull { it.isNotBlank() }
-            ?.trimStart()
-            ?.startsWith("import ") == true
-    }
+    private fun String.mayStartWithImportBlock(): Boolean = scanLeadingImportBlock(this) != null
 
     private fun Transferable.hasIdeSourceData(): Boolean =
         transferDataFlavors.any { flavor ->
@@ -121,10 +116,30 @@ internal class KotlinPlainTextImportsCopyPastePostProcessor : CopyPastePostProce
         project: Project,
         pastedText: String
     ): ImportBlock? {
+        val (importLines, textWithoutImports) = scanLeadingImportBlock(pastedText) ?: return null
+
+        val imports = KtPsiFactory(project)
+            .createFile(importLines.joinToString(separator = "\n", postfix = "\nfun __pasteImportBlockSentinel() {}"))
+            .importDirectives
+            .mapNotNull { it.importPath }
+
+        if (imports.size != importLines.size) return null
+
+        return ImportBlock(imports, textWithoutImports)
+    }
+
+    /**
+     * Finds the import lines at the start of [pastedText].
+     * Blank lines and comments can go before, between and after the imports.
+     * The comments stay in the remaining text, in the same order.
+     */
+    private fun scanLeadingImportBlock(pastedText: String): ScannedImportBlock? {
         val importLines = mutableListOf<String>()
+        val keptLines = mutableListOf<String>()
         var blockEndOffset = 0
+        var keptLineCountAtBlockEnd = 0
         var offset = 0
-        var hasImport = false
+        var blockCommentDepth = 0
 
         while (offset < pastedText.length) {
             val nextLineStart = pastedText.indexOf('\n', offset).let {
@@ -134,31 +149,62 @@ internal class KotlinPlainTextImportsCopyPastePostProcessor : CopyPastePostProce
             val trimmedLine = line.trim()
 
             when {
-                trimmedLine.isEmpty() -> {
-                    if (hasImport) blockEndOffset = nextLineStart
+                blockCommentDepth > 0 || trimmedLine.startsWith("/*") -> {
+                    blockCommentDepth = blockCommentDepthAfter(trimmedLine, blockCommentDepth)
+                    if (blockCommentDepth < 0) break
+                    keptLines += line
                 }
-                trimmedLine.startsWith("import ") -> {
-                    hasImport = true
-                    importLines += trimmedLine
-                    blockEndOffset = nextLineStart
-                }
+                trimmedLine.isEmpty() -> keptLines += line
+                trimmedLine.startsWith("import ") -> importLines += trimmedLine
+                trimmedLine.startsWith("//") -> keptLines += line
                 else -> break
             }
 
+            if (blockCommentDepth == 0) {
+                blockEndOffset = nextLineStart
+                keptLineCountAtBlockEnd = keptLines.size
+            }
             offset = nextLineStart
         }
 
-        if (!hasImport) return null
+        if (importLines.isEmpty()) return null
 
-        val imports = KtPsiFactory(project)
-            .createFile(importLines.joinToString(separator = "\n", postfix = "\nfun __pasteImportBlockSentinel() {}"))
-            .importDirectives
-            .mapNotNull { it.importPath }
+        val blockKeptLines = keptLines.subList(0, keptLineCountAtBlockEnd)
+        val keptText = blockKeptLines
+            .filterIndexed { index, line -> line.isNotBlank() || index > 0 && blockKeptLines[index - 1].isNotBlank() }
+            .joinToString(separator = "")
 
-        if (imports.size != importLines.size) return null
-
-        return ImportBlock(imports, pastedText.substring(blockEndOffset))
+        return ScannedImportBlock(importLines, keptText + pastedText.substring(blockEndOffset))
     }
+
+    /**
+     * Returns the depth of nested block comments at the end of [line], which starts at [depth].
+     * Returns -1 when code follows the end of the outermost comment.
+     */
+    private fun blockCommentDepthAfter(line: String, depth: Int): Int {
+        var currentDepth = depth
+        var index = 0
+        while (index < line.length - 1) {
+            when {
+                line.startsWith("/*", index) -> {
+                    currentDepth++
+                    index += 2
+                }
+                line.startsWith("*/", index) -> {
+                    currentDepth--
+                    index += 2
+                    if (currentDepth == 0) return if (line.substring(index).isBlank()) 0 else -1
+                }
+                else -> index++
+            }
+        }
+        return currentDepth
+    }
+
+    private data class ScannedImportBlock(
+        val importLines: List<String>,
+        val textWithoutImports: String,
+    )
 
     private data class ImportBlock(
         val imports: List<ImportPath>,
