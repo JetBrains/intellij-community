@@ -542,7 +542,7 @@ class ModPlanKotlinPropertyRenameProvider :
    * class B : A() { override val first: Int = 2 }   // rename B.first: rename A.first instead?
    * ```
    */
-  override fun substitutionQuestions(subject: SymbolPointer, element: PsiElement): List<ModPlanQuestion> {
+  override fun createQuestionsBeforeSubstitute(subject: SymbolPointer, element: PsiElement): List<ModPlanQuestion> {
     val callableDeclaration = element.namedUnwrappedElement as? KtCallableDeclaration ?: return emptyList()
     if (callableDeclaration is KtProperty && callableDeclaration.isLocal) return emptyList()
     val deepestSuperDeclaration = processor.findDeepestOverriddenDeclaration(callableDeclaration)
@@ -560,7 +560,7 @@ class ModPlanKotlinPropertyRenameProvider :
    * new AP().getFirst();   // rename getFirst to getSecond: rename setFirst as well?
    * ```
    */
-  override fun prepareQuestions(element: PsiElement, newName: String): List<ModPlanQuestion> {
+  override fun createQuestionsBeforePrepare(element: PsiElement, newName: String): List<ModPlanQuestion> {
     if (element !is KtLightMethod || propertyNameByAccessor(newName, element) == null) return emptyList()
     val propertyMethods = when (val namedUnwrappedElement = element.namedUnwrappedElement) {
       is KtProperty -> if (namedUnwrappedElement.isLocal) return emptyList() else LightClassUtil.getLightClassPropertyMethods(namedUnwrappedElement)

@@ -111,7 +111,7 @@ abstract class ModPlanKotlinRenameProvider<P : RenamePsiElementProcessor>(protec
     override fun substituteRequest(chainBuilder: ModPlanChainBuilder, subject: SymbolPointer, newName: String): ModPlanChain<Substitution?> {
         val element = subject.element() ?: return chainBuilder.passValue(null)
         val substitutes = chainBuilder.request.optionValues().get(ModPlanRenameOptions.SUBSTITUTE_TARGET)
-        return chainBuilder.askAll(if (substitutes) substitutionQuestions(subject, element) else emptyList()) { afterBase ->
+        return chainBuilder.askAll(if (substitutes) createQuestionsBeforeSubstitute(subject, element) else emptyList()) { afterBase ->
             val answeredElement = subject.element() ?: return@askAll afterBase.passValue(null)
             val renamed = if (substitutes) {
                 substitute(answeredElement, afterBase.request.optionValues())
@@ -136,7 +136,7 @@ abstract class ModPlanKotlinRenameProvider<P : RenamePsiElementProcessor>(protec
      * @return the question of the legacy rename about a declaration that overrides another one: rename the base declarations instead. The
      * legacy processors ask it in `substituteElementToRename` with a dialog, which the ModPlan path must not show.
      */
-    override fun substitutionQuestions(subject: SymbolPointer, element: PsiElement): List<ModPlanQuestion> {
+    override fun createQuestionsBeforeSubstitute(subject: SymbolPointer, element: PsiElement): List<ModPlanQuestion> {
         val declaration = element.unwrapped as? KtCallableDeclaration
         if (declaration?.hasModifier(KtTokens.OVERRIDE_KEYWORD) != true) return emptyList()
         val baseDeclarations = KotlinSearchUsagesSupport.SearchUtils.findDeepestSuperMethodsNoWrapping(element)

@@ -70,7 +70,7 @@ import java.util.Map;
  *   user did not exclude, and for the target also the conflicts of the new names. The engine calls it again after each exclusion, so it
  *   asks nothing and searches nothing. A provider whose code works with the legacy {@code UsageInfo}s extends
  *   {@link ModPlanRenameProviderBase} and overrides its hooks. A hook never returns a chain. The provider asks the user through the
- *   hooks {@code substitutionQuestions} and {@code prepareQuestions}. The base asks these questions, then calls
+ *   hooks {@code createQuestionsBeforeSubstitute} and {@code createQuestionsBeforePrepare}. The base asks these questions, then calls
  *   the hook that computes the result. A reference that needs another form than the new name is a {@link ModPlanWritableUsageInfo} of its own: the
  *   search decides the form, and the usage gives the edits. A non-code usage is a
  *   {@link com.intellij.refactoring.modplan.ModPlanEdit.ReplaceText}.</li>

@@ -316,8 +316,8 @@ class ModPlanKotlinFunctionRenameProvider :
         processor.substituteElementToRename(element, null, askUser = false, answers.get(ModPlanKotlinRenameOptions.RENAME_BASE_DECLARATION))
 
     /** The base-declaration question with the dialog of the legacy rename; the form of the base provider is its fallback. */
-    override fun substitutionQuestions(subject: SymbolPointer, element: PsiElement): List<ModPlanQuestion> =
-        super.substitutionQuestions(subject, element).map { question ->
+    override fun createQuestionsBeforeSubstitute(subject: SymbolPointer, element: PsiElement): List<ModPlanQuestion> =
+        super.createQuestionsBeforeSubstitute(subject, element).map { question ->
             if (question is ModPlanQuestion.Form) { BaseFunctionQuestion(subject, question) } else { question }
         }
 

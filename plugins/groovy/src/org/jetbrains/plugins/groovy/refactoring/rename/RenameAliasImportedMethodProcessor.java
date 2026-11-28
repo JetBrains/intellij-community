@@ -218,7 +218,7 @@ public class RenameAliasImportedMethodProcessor extends RenameJavaMethodProcesso
     }
 
     @Override
-    protected @NotNull List<ModPlanQuestion> substitutionQuestions(@NotNull SymbolPointer subject, @NotNull PsiElement element) {
+    protected @NotNull List<ModPlanQuestion> createQuestionsBeforeSubstitute(@NotNull SymbolPointer subject, @NotNull PsiElement element) {
       ModPlanQuestion question = element instanceof PsiMethod method ? baseMethodQuestion(subject, method) : null;
       return question == null ? List.of() : List.of(question);
     }

@@ -45,17 +45,18 @@ import java.util.Objects;
  * hooks: what is prepared, how the usages are found, and what the declaration gets.
  * <p>
  * A subclass must override {@link #usagesOf}. It may override {@link #nameConflicts(PsiElement, String, Map)},
- * {@link #substitutionQuestions}, {@link #substitute}, {@link #searchStorage}, {@link #shouldPrepareWith}, {@link #prepareQuestions},
- * {@link #prepareRenaming}, {@link #analyze(PsiElement, String, List, Map)}, {@link #referenceEdits} and {@link #declarationEdits}.
+ * {@link #createQuestionsBeforeSubstitute}, {@link #substitute}, {@link #searchStorage}, {@link #shouldPrepareWith},
+ * {@link #createQuestionsBeforePrepare}, {@link #prepareRenaming}, {@link #analyze(PsiElement, String, List, Map)}, {@link #referenceEdits}
+ * and {@link #declarationEdits}.
  * <p>
- * A hook is synchronous and never returns a chain. A subclass asks the user only through {@link #substitutionQuestions} and
- * {@link #prepareQuestions}. The base asks these questions, then calls the hook that computes the result. The engine asks the
+ * A hook is synchronous and never returns a chain. A subclass asks the user only through {@link #createQuestionsBeforeSubstitute} and
+ * {@link #createQuestionsBeforePrepare}. The base asks these questions, then calls the hook that computes the result. The engine asks the
  * options that {@link #searchStorage} keeps.
  */
 @ApiStatus.Experimental
 public abstract class ModPlanRenameProviderBase implements ModPlanRenameProvider {
   /**
-   * As the legacy rename handler: the target is the value of {@link #substitute} after {@link #substitutionQuestions} if
+   * As the legacy rename handler: the target is the value of {@link #substitute} after {@link #createQuestionsBeforeSubstitute} if
    * {@link ModPlanRenameOptions#SUBSTITUTE_TARGET} is on, else the subject.
    */
   @Override
@@ -65,7 +66,7 @@ public abstract class ModPlanRenameProviderBase implements ModPlanRenameProvider
     PsiElement element = subject.element();
     if (element == null) return chainBuilder.passValue(null);
     boolean substitutes = chainBuilder.getRequest().optionValues().get(ModPlanRenameOptions.SUBSTITUTE_TARGET);
-    List<ModPlanQuestion> substitutionQuestions = substitutes ? substitutionQuestions(subject, element) : List.of();
+    List<ModPlanQuestion> substitutionQuestions = substitutes ? createQuestionsBeforeSubstitute(subject, element) : List.of();
     return chainBuilder.askAll(substitutionQuestions, afterSubstitution -> {
       PsiElement current = subject.element();
       if (current == null) return afterSubstitution.passValue(null);
@@ -78,12 +79,13 @@ public abstract class ModPlanRenameProviderBase implements ModPlanRenameProvider
 
   /** @return the questions to ask before {@link #substitute}, such as the one about the base method of an override */
   @RequiresReadLock
-  protected @NotNull @Unmodifiable List<ModPlanQuestion> substitutionQuestions(@NotNull SymbolPointer subject, @NotNull PsiElement element) {
+  protected @NotNull @Unmodifiable List<ModPlanQuestion> createQuestionsBeforeSubstitute(@NotNull SymbolPointer subject,
+                                                                                         @NotNull PsiElement element) {
     return List.of();
   }
 
   /**
-   * @param answers the answers of the request, with the ones of {@link #substitutionQuestions}
+   * @param answers the answers of the request, with the ones of {@link #createQuestionsBeforeSubstitute}
    * @return the element to rename instead of {@code element}, as {@code substituteElementToRename} of the processor with no editor;
    * null refuses the rename
    */
@@ -106,7 +108,7 @@ public abstract class ModPlanRenameProviderBase implements ModPlanRenameProvider
     PsiElement element = subject.element();
     String newName = elementsForRename.newNameOf(subject);
     if (element == null || newName == null || !shouldPrepareWith(subject)) return chainBuilder.passValue(elementsForRename);
-    return chainBuilder.askAll(prepareQuestions(element, newName), afterQuestions -> {
+    return chainBuilder.askAll(createQuestionsBeforePrepare(element, newName), afterQuestions -> {
       PsiElement current = subject.element();
       if (current == null) return afterQuestions.passValue(elementsForRename);
       ModPlanOptionValues answers = afterQuestions.getRequest().optionValues();
@@ -134,14 +136,15 @@ public abstract class ModPlanRenameProviderBase implements ModPlanRenameProvider
 
   /** @return the questions to ask before {@link #prepareRenaming}, as the dialogs of {@code prepareRenaming} of the processor */
   @RequiresReadLock
-  protected @NotNull @Unmodifiable List<ModPlanQuestion> prepareQuestions(@NotNull PsiElement element, @NotNull String newName) {
+  protected @NotNull @Unmodifiable List<ModPlanQuestion> createQuestionsBeforePrepare(@NotNull PsiElement element,
+                                                                                      @NotNull String newName) {
     return List.of();
   }
 
   /**
    * Adds what {@code prepareRenaming} of the processor renames with {@code element} to {@code renamed}.
    *
-   * @param answers the answers of the request, with the ones of {@link #prepareQuestions}
+   * @param answers the answers of the request, with the ones of {@link #createQuestionsBeforePrepare}
    */
   protected void prepareRenaming(@NotNull PsiElement element,
                                  @NotNull String newName,
