@@ -93,6 +93,21 @@ final class LineBidiRun {
     }
   }
 
+  /**
+   * Returns the largest font families metric of the chunks that were laid out, see {@link LineChunk#getFontFamiliesMetric}.
+   * Returns -1 when no chunk was laid out, also before the run creates its chunks.
+   */
+  int getFontFamiliesMetric(boolean descent) {
+    List<LineChunk> chunks = this.chunks;
+    int max = -1;
+    if (chunks != null) {
+      for (int i = 0; i < chunks.size(); i++) {
+        max = Math.max(max, chunks.get(i).getFontFamiliesMetric(descent));
+      }
+    }
+    return max;
+  }
+
   // text == null && startOffsetInText == 0
   @NotNull List<LineChunk> getChunks(CharSequence text, int startOffsetInText) {
     List<LineChunk> chunks = this.chunks;

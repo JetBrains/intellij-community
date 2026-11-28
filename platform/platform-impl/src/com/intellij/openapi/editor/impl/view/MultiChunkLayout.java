@@ -21,6 +21,15 @@ final class MultiChunkLayout extends DocumentLineLayout {
   }
 
   @Override
+  int getFontFamiliesMetric(boolean descent) {
+    int max = -1;
+    for (LineBidiRun run : runsInLogicalOrder) {
+      max = Math.max(max, run.getFontFamiliesMetric(descent));
+    }
+    return max;
+  }
+
+  @Override
   boolean isLtr() {
     return runsInLogicalOrder.length == 0 ||
            runsInLogicalOrder.length == 1 && !runsInLogicalOrder[0].isRtl();

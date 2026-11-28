@@ -73,19 +73,13 @@ class LineChunk {
   }
 
   /**
-   * Returns the largest ascent of the fonts of the font families in this chunk, or -1 before its first layout.
-   * The editor fonts count as 0. The value stays after {@link #clearFragments()}, and each layout writes it again.
+   * Returns the largest descent of the fonts of the font families in this chunk.
+   * With {@code descent} false, it returns the largest ascent.
+   * It is -1 before the first layout of the chunk. The editor fonts count as 0.
+   * The value stays after {@link #clearFragments()}, and each layout writes it again.
    */
-  int getFontFamiliesAscent() {
-    return fontFamiliesAscent;
-  }
-
-  /**
-   * Returns the largest descent of the fonts of the font families in this chunk, or -1 before its first layout.
-   * The editor fonts count as 0. The value stays after {@link #clearFragments()}, and each layout writes it again.
-   */
-  int getFontFamiliesDescent() {
-    return fontFamiliesDescent;
+  int getFontFamiliesMetric(boolean descent) {
+    return descent ? fontFamiliesDescent : fontFamiliesAscent;
   }
 
   boolean isReal() {

@@ -3,7 +3,6 @@ package com.intellij.openapi.editor.impl.view;
 
 import com.intellij.openapi.editor.ex.DocumentText;
 import com.intellij.openapi.editor.ex.DocumentTextUtil;
-import com.intellij.openapi.util.Ref;
 import com.intellij.util.text.CharArrayUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -41,18 +40,10 @@ sealed abstract class DocumentLineLayout implements DocumentLineState permits Si
 
   /**
    * Returns the largest descent, or with {@code descent} false the largest ascent, of the font families of the chunks
-   * that were laid out, see {@link LineChunk#getFontFamiliesDescent()}.
-   * Returns -1 when no chunk was laid out, and 0 for a line without chunks.
+   * that were laid out, see {@link LineChunk#getFontFamiliesMetric}.
+   * Returns -1 when no chunk was laid out, and 0 for a line without text.
    */
-  final int getFontFamiliesMetric(boolean descent) {
-    Ref<Integer> max = Ref.create(-1);
-    Ref<Boolean> hasChunks = Ref.create(false);
-    forEachChunk(chunk -> {
-      hasChunks.set(true);
-      max.set(Math.max(max.get(), descent ? chunk.getFontFamiliesDescent() : chunk.getFontFamiliesAscent()));
-    });
-    return hasChunks.get() ? max.get() : 0;
-  }
+  abstract int getFontFamiliesMetric(boolean descent);
 
   abstract boolean isLtr();
 

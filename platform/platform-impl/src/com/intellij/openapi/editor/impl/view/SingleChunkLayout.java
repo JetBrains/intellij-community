@@ -23,6 +23,12 @@ final class SingleChunkLayout extends DocumentLineLayout {
   }
 
   @Override
+  int getFontFamiliesMetric(boolean descent) {
+    LineChunk chunk = this.chunk;
+    return chunk == null ? 0 : chunk.getFontFamiliesMetric(descent);
+  }
+
+  @Override
   boolean isLtr() {
     return true;
   }

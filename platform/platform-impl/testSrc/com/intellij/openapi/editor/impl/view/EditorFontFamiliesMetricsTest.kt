@@ -26,6 +26,7 @@ private const val FAMILY_DESCENT = 10
 private const val SHORT_FAMILY_DESCENT = 2
 private const val OTHER_WIDTH = 10
 private const val MISSING_FAMILY = "No Such Font Family"
+private const val LONG_LINE_LENGTH = 1500
 
 /**
  * Checks that the overhangs and the width estimates of the editor cover the resolved font families.
@@ -167,6 +168,32 @@ internal class EditorFontFamiliesMetricsTest {
     editor.view.textLayoutCache.invalidateLines(2, 2)
 
     assertThat(reachedLines(editor, 0..4)).containsExactly(1, 3)
+  }
+
+  @Test
+  fun `a long line with a layout but no laid out chunk reaches the lines next to it`(): Unit =
+    withVisibleEditor("a\nb\n" + "c".repeat(LONG_LINE_LENGTH) + "\nd\ne") { editor ->
+      val view = editor.view
+      view.resolveFontFamilies(listOf(value))
+      layOut(editor, 0..4)
+
+      view.textLayoutCache.invalidateLines(2, 2)
+      // A query such as the bidi check of the caret creates the layout of the line and lays out no chunk of it.
+      view.textLayoutCache.getLineLayout(editor.document.documentText, 2)
+
+      assertThat(reachedLines(editor, 0..4)).containsExactly(1, 3)
+    }
+
+  @Test
+  fun `an empty line with a layout reaches no line`(): Unit = withVisibleEditor("a\n\nc") { editor ->
+    val view = editor.view
+    view.resolveFontFamilies(listOf(value))
+    layOut(editor, 0..2)
+
+    view.textLayoutCache.invalidateLines(1, 1)
+    view.textLayoutCache.getLineLayout(editor.document.documentText, 1)
+
+    assertThat(reachedLines(editor, 0..2)).isEmpty()
   }
 
   @Test
