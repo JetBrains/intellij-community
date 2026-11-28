@@ -83,13 +83,13 @@ object TestPlanRunner {
       System.err.println(outcome.text)
       when (outcome) {
         NoTestOutcome.NO_TESTS -> exitProcess(BazelTestRun.EXIT_CODE_NO_TESTS)
-        NoTestOutcome.SHARDING -> BazelTestRun.xmlReportShardWithoutTests(xmlOutputFile, null)
+        NoTestOutcome.SHARDING -> BazelTestRun.xmlReportShardWithoutTests(xmlOutputFile)
         NoTestOutcome.FILTERED -> BazelTestRun.xmlReportFilteredOut(xmlOutputFile, outcome.text)
       }
       exitProcess(BazelTestRun.EXIT_CODE_SUCCESS)
     }
 
-    BazelTestRun.executeTestPlan(launcher, testPlan, xmlOutputFile, null)
+    BazelTestRun.executeTestPlan(launcher, testPlan, xmlOutputFile)
   }
 
   /** The selectors of `JB_TEST_UNIQUE_IDS`, `JB_TEST_FILTER` and `TESTBRIDGE_TEST_ONLY` of the form `Class#method`. */

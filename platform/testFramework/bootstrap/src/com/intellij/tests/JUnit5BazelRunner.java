@@ -37,7 +37,6 @@ import java.util.stream.Collectors;
 
 import static com.intellij.tests.BazelTestRun.EXIT_CODE_NO_TESTS;
 import static com.intellij.tests.BazelTestRun.EXIT_CODE_SUCCESS;
-import static com.intellij.tests.BazelTestRun.PARALLEL_EXECUTION_ENABLED_PROPERTY;
 import static com.intellij.tests.BazelTestRun.addSelectorsFromJbEnv;
 import static com.intellij.tests.BazelTestRun.bazelEnvSelfLocation;
 import static com.intellij.tests.BazelTestRun.bazelEnvTestBridgeTestOnly;
@@ -47,7 +46,6 @@ import static com.intellij.tests.BazelTestRun.generateFiltersFromJbEnv;
 import static com.intellij.tests.BazelTestRun.getBazelTestMethodSelectors;
 import static com.intellij.tests.BazelTestRun.getClassNameFilter;
 import static com.intellij.tests.BazelTestRun.getXmlOutputFile;
-import static com.intellij.tests.BazelTestRun.jbEnvIdeSmRun;
 import static com.intellij.tests.BazelTestRun.xmlReportBucketingTestsFilteringOut;
 import static com.intellij.tests.BazelTestRun.xmlReportShardWithoutTests;
 
@@ -59,9 +57,6 @@ public final class JUnit5BazelRunner {
   // Test-only escape hatch for runner self-tests: build the real request while ignoring filters inherited from the outer Bazel run.
   private static final String intellijBuildTestRunnerIgnoreInheritedFilters = "intellij.build.test.runner.ignore.inherited.filters";
 
-  // the Jupiter keys of org.junit.jupiter.engine.Constants; the runner does not depend on the Jupiter engine
-  private static final String PARALLEL_CONFIG_STRATEGY_PROPERTY = "junit.jupiter.execution.parallel.config.strategy";
-  private static final String PARALLEL_CONFIG_FIXED_PARALLELISM_PROPERTY = "junit.jupiter.execution.parallel.config.fixed.parallelism";
 
   private static final String intellijBuildTestGroups = "intellij.build.test.groups";
   private static final String intellijBuildTestGroupRoots = "test.group.roots";
@@ -98,27 +93,7 @@ public final class JUnit5BazelRunner {
 
     builder = builder.filters(ignorePostDiscoveryFilter);
 
-    configureParallelExecution(builder);
-
     return builder.build();
-  }
-
-  /**
-   * Gives a parallel run its number of threads, when the JVM flags of the target name none. JUnit reads the other
-   * parallel settings from the system properties, and the explicit parameters of the request take precedence over them.
-   */
-  private static void configureParallelExecution(LauncherDiscoveryRequestBuilder builder) {
-    if (!Boolean.getBoolean(PARALLEL_EXECUTION_ENABLED_PROPERTY) || "true".equals(System.getenv(jbEnvIdeSmRun))) {
-      return;
-    }
-    if (System.getProperty(PARALLEL_CONFIG_STRATEGY_PROPERTY) != null) {
-      return;
-    }
-    int parallelism = ShardFilter.plannedParallelism();
-    System.err.println("Running the test classes in " + parallelism + " parallel threads");
-    builder
-      .configurationParameter(PARALLEL_CONFIG_STRATEGY_PROPERTY, "fixed")
-      .configurationParameter(PARALLEL_CONFIG_FIXED_PARALLELISM_PROPERTY, Integer.toString(parallelism));
   }
 
   private static List<? extends DiscoverySelector> getTestSelectorsByClassPathRoots(ClassLoader classLoader) throws Throwable {
@@ -139,13 +114,6 @@ public final class JUnit5BazelRunner {
 
       ShardFilter.writeShardStatus();
 
-      // before the sandbox setup and the discovery, so a shard the plan leaves idle costs only the JVM start
-      if (shardFilter != null && shardFilter.isIdle()) {
-        System.err.println("No tests executed: the shard plan gives this target fewer shards.");
-        xmlReportShardWithoutTests(getXmlOutputFile(), shardFilter.getPlanDigest());
-        System.exit(EXIT_CODE_SUCCESS);
-      }
-
       BazelTestRun.setUpPaths(tempDir);
 
       System.out.println("Number of test engines: " + ServiceLoader.load(TestEngine.class).stream().count());
@@ -160,7 +128,7 @@ public final class JUnit5BazelRunner {
       if (!testPlan.containsTests()) {
         if (shardFilter != null && shardFilter.hasExcludedTests()) {
           System.err.println("No tests executed: all tests of this target are in other shards.");
-          xmlReportShardWithoutTests(xmlOutputFile, shardFilter.getPlanDigest());
+          xmlReportShardWithoutTests(xmlOutputFile);
           System.exit(EXIT_CODE_SUCCESS);
         }
         if (!bucketingClassNameFilter.hasExcludedClasses() && !bucketingClassNameFilter.hasIncludedClasses()) {
@@ -179,7 +147,7 @@ public final class JUnit5BazelRunner {
         }
       }
 
-      executeTestPlan(launcher, testPlan, xmlOutputFile, shardFilter == null ? null : shardFilter.getPlanDigest());
+      executeTestPlan(launcher, testPlan, xmlOutputFile);
     });
   }
 

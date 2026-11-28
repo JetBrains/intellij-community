@@ -255,7 +255,7 @@ public final class BazelTestRun {
    * Runs {@code testPlan} with the listeners of {@link #getTestExecutionListeners}, the test report and the result
    * interceptor, and exits with 1 when a test failed.
    */
-  public static void executeTestPlan(Launcher launcher, TestPlan testPlan, Path xmlOutputFile, String shardPlanDigest) throws IOException {
+  public static void executeTestPlan(Launcher launcher, TestPlan testPlan, Path xmlOutputFile) throws IOException {
     var testExecutionListeners = getTestExecutionListeners();
     // Add shutdown hook for SM listener to handle interrupts
     IjSmTestExecutionListener smListener = null;
@@ -267,7 +267,7 @@ public final class BazelTestRun {
       Runtime.getRuntime().addShutdownHook(new Thread(() -> finalSmListener.closeForInterrupt(), "IjSmTestExecutionListenerShutdownHook"));
     }
 
-    try (var bazelJUnitOutputListener = new BazelJUnitOutputListener(xmlOutputFile, shardPlanDigest)) {
+    try (var bazelJUnitOutputListener = new BazelJUnitOutputListener(xmlOutputFile)) {
       Runtime.getRuntime()
         .addShutdownHook(
           new Thread(() -> bazelJUnitOutputListener.closeForInterrupt(), "BazelJUnitOutputListenerShutdownHook")
@@ -842,16 +842,12 @@ public final class BazelTestRun {
 
   /**
    * Writes a JUnit XML with a single testsuite named `Sharding` and zero tests, for a shard that runs no test while
-   * other shards of the target run them. Like the `Bucketing` report, it is not "no tests found". The root names the
-   * digest of the shard plan, because the plan decided that this shard runs no test.
+   * other shards of the target run them. Like the `Bucketing` report, it is not "no tests found".
    */
-  public static void xmlReportShardWithoutTests(Path xmlOutputFile, String shardPlanDigest) {
+  public static void xmlReportShardWithoutTests(Path xmlOutputFile) {
     try {
-      String root = shardPlanDigest == null
-                    ? "<testsuites>"
-                    : "<testsuites " + BazelJUnitOutputListener.SHARD_PLAN_ATTRIBUTE + "=\"" + shardPlanDigest + "\">";
       String xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>" +
-                   root +
+                   "<testsuites>" +
                    "<testsuite name=\"Sharding\" tests=\"0\" failures=\"0\" errors=\"0\" skipped=\"0\">" +
                    "<system-out>No tests executed: other shards run the tests of this target.</system-out>" +
                    "</testsuite>" +
