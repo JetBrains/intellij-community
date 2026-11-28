@@ -62,8 +62,6 @@ sealed abstract class DocumentLineLayout implements DocumentLineState permits Si
 
   abstract LineBidiRun @NotNull [] getRunsInLogicalOrder();
 
-  abstract LineBidiRun @NotNull [] getRunsInVisualOrder();
-
   /**
    * If {@code quickEvaluationListener} is provided, quick approximate iteration becomes enabled, listener will be invoked
    * if approximation will in fact be used during width calculation.
@@ -155,9 +153,7 @@ sealed abstract class DocumentLineLayout implements DocumentLineState permits Si
       }
       runArray[i] = run;
     }
-    LineBidiRun[] runsInVisualOrder = runArray.length > 1 ? runArray.clone() : runArray;
-    reorderRunsVisually(runsInVisualOrder);
-    return new MultiChunkLayout(runArray, runsInVisualOrder);
+    return new MultiChunkLayout(runArray);
   }
 
   // runs are supposed to be in logical order initially

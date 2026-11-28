@@ -39,15 +39,6 @@ final class SingleChunkLayout extends DocumentLineLayout {
 
   @Override
   LineBidiRun @NotNull [] getRunsInLogicalOrder() {
-    return createRuns();
-  }
-
-  @Override
-  LineBidiRun @NotNull [] getRunsInVisualOrder() {
-    return createRuns();
-  }
-
-  private LineBidiRun[] createRuns() {
     if (chunk == null) {
       return LineBidiRun.EMPTY_ARRAY;
     }

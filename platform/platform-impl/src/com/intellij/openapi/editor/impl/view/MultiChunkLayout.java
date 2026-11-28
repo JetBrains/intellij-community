@@ -7,11 +7,9 @@ import java.util.function.Consumer;
 
 final class MultiChunkLayout extends DocumentLineLayout {
   private final LineBidiRun[] runsInLogicalOrder;
-  private final LineBidiRun[] runsInVisualOrder;
 
-  MultiChunkLayout(LineBidiRun @NotNull [] runsInLogicalOrder, LineBidiRun @NotNull [] runsInVisualOrder) {
+  MultiChunkLayout(LineBidiRun @NotNull [] runsInLogicalOrder) {
     this.runsInLogicalOrder = runsInLogicalOrder;
-    this.runsInVisualOrder = runsInVisualOrder;
   }
 
   @Override
@@ -73,10 +71,5 @@ final class MultiChunkLayout extends DocumentLineLayout {
   @Override
   LineBidiRun @NotNull [] getRunsInLogicalOrder() {
     return runsInLogicalOrder;
-  }
-
-  @Override
-  LineBidiRun @NotNull [] getRunsInVisualOrder() {
-    return runsInVisualOrder;
   }
 }
