@@ -454,7 +454,15 @@ internal object ChangeTypeQuickFixFactories {
 
                 is KtValueArgument -> createParameterTypeFix(literal, expression)
 
-                is KtReturnExpression -> createReturnTypeFix(literal, parent)
+                is KtReturnExpression -> {
+                    val declaration = parent.resolveSuccessfulSymbol()?.psi as? KtElement ?: return@ModCommandBased emptyList()
+                    createReturnTypeFix(literal, declaration)
+                }
+
+                is KtNamedFunction, is KtPropertyAccessor -> {
+                    if (parent.bodyExpression !== expression) return@ModCommandBased emptyList()
+                    createReturnTypeFix(literal, parent)
+                }
 
                 else -> emptyList()
             }
@@ -463,10 +471,8 @@ internal object ChangeTypeQuickFixFactories {
     context(session: KaSession)
     private fun createReturnTypeFix(
         literal: KtCollectionLiteralExpression,
-        returnExpression: KtReturnExpression,
+        element: KtElement,
     ): List<ModCommandAction> {
-        val element = returnExpression.resolveSuccessfulSymbol()?.psi as? KtElement ?: return emptyList()
-
         val literalType = literal.typeWithoutExpectedType() ?: return emptyList()
         val actualType = getActualType(literalType, element)
         if (actualType is KaErrorType) return emptyList()

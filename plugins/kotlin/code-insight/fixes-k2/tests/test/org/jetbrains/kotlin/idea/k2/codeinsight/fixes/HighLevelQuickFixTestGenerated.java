@@ -18361,6 +18361,26 @@ public abstract class HighLevelQuickFixTestGenerated extends AbstractHighLevelQu
                 runTest("../../../idea/tests/testData/quickfix/typeMismatch/collectionLiteralUnresolvedArgument3.kt");
             }
 
+            @TestMetadata("collectionLiteralUnresolvedExpressionBody.kt")
+            public void testCollectionLiteralUnresolvedExpressionBody() throws Exception {
+                runTest("../../../idea/tests/testData/quickfix/typeMismatch/collectionLiteralUnresolvedExpressionBody.kt");
+            }
+
+            @TestMetadata("collectionLiteralUnresolvedExpressionBodyBranch.kt")
+            public void testCollectionLiteralUnresolvedExpressionBodyBranch() throws Exception {
+                runTest("../../../idea/tests/testData/quickfix/typeMismatch/collectionLiteralUnresolvedExpressionBodyBranch.kt");
+            }
+
+            @TestMetadata("collectionLiteralUnresolvedExpressionBodyParenthesized.kt")
+            public void testCollectionLiteralUnresolvedExpressionBodyParenthesized() throws Exception {
+                runTest("../../../idea/tests/testData/quickfix/typeMismatch/collectionLiteralUnresolvedExpressionBodyParenthesized.kt");
+            }
+
+            @TestMetadata("collectionLiteralUnresolvedGetterExpressionBody.kt")
+            public void testCollectionLiteralUnresolvedGetterExpressionBody() throws Exception {
+                runTest("../../../idea/tests/testData/quickfix/typeMismatch/collectionLiteralUnresolvedGetterExpressionBody.kt");
+            }
+
             @TestMetadata("collectionLiteralUnresolvedInitializer.kt")
             public void testCollectionLiteralUnresolvedInitializer() throws Exception {
                 runTest("../../../idea/tests/testData/quickfix/typeMismatch/collectionLiteralUnresolvedInitializer.kt");
