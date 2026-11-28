@@ -1,0 +1,20 @@
+// TARGET_FILE_NAME: Target.kt
+// COPIED_TEXT
+import java.util.Properties // for config
+import java.util.UUID // ids
+
+val vx = Properties()
+// TARGET_TEXT
+package pack
+
+import java.util.Properties
+import java.util.UUID // existing
+
+<caret>
+// EXPECTED_TEXT
+package pack
+
+import java.util.Properties // for config
+import java.util.UUID // existing
+
+val vx = Properties()

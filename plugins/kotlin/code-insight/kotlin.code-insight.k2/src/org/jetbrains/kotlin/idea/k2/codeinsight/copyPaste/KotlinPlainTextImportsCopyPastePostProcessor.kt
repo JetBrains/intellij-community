@@ -12,11 +12,13 @@ import com.intellij.openapi.util.Ref
 import com.intellij.psi.PsiComment
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiFile
+import com.intellij.psi.PsiWhiteSpace
 import com.intellij.psi.util.PsiTreeUtil
 import org.jetbrains.kotlin.idea.base.codeInsight.copyPaste.ReviewAddedImports.reviewAddedImports
 import org.jetbrains.kotlin.idea.base.psi.imports.addImport
 import org.jetbrains.kotlin.psi.KtCodeFragment
 import org.jetbrains.kotlin.psi.KtFile
+import org.jetbrains.kotlin.psi.KtImportDirective
 import org.jetbrains.kotlin.psi.KtPsiFactory
 import org.jetbrains.kotlin.psi.KtStringTemplateExpression
 import org.jetbrains.kotlin.resolve.ImportPath
@@ -95,11 +97,17 @@ internal class KotlinPlainTextImportsCopyPastePostProcessor : CopyPastePostProce
             document.replaceString(bounds.startOffset, bounds.endOffset, importBlock.textWithoutImports)
             PsiDocumentManager.getInstance(project).commitDocument(document)
 
-            for ((fqName, isAllUnder, alias) in importBlock.imports) {
-                targetFile.addImport(fqName, isAllUnder, alias)
+            for ((importPath, trailingComment) in importBlock.imports) {
+                val directive = targetFile.addImport(importPath.fqName, importPath.isAllUnder, importPath.alias)
+                if (trailingComment != null && directive.trailingComment() == null) {
+                    val importList = directive.parent
+                    importList.addAfter(trailingComment, directive)
+                    importList.addAfter(KtPsiFactory(project).createWhiteSpace(" "), directive)
+                }
             }
 
             val addedImports = importBlock.imports
+                .map { it.path }
                 .filterNot { it in importedBefore }
                 .map { it.fqName.asString() }
                 .toSortedSet()
@@ -140,7 +148,7 @@ internal class KotlinPlainTextImportsCopyPastePostProcessor : CopyPastePostProce
         val imports = KtPsiFactory(project)
             .createFile(importLines.joinToString(separator = "\n", postfix = "\nfun __pasteImportBlockSentinel() {}"))
             .importDirectives
-            .mapNotNull { it.importPath }
+            .mapNotNull { directive -> directive.importPath?.let { PastedImport(it, directive.trailingComment()) } }
 
         if (imports.size != importLines.size) return null
 
@@ -225,8 +233,26 @@ internal class KotlinPlainTextImportsCopyPastePostProcessor : CopyPastePostProce
         val textWithoutImports: String,
     )
 
+    /**
+     * Returns the comment that follows this import on the same line.
+     * The parser can put such a comment inside the directive or after it.
+     */
+    private fun KtImportDirective.trailingComment(): PsiComment? {
+        var leaf = PsiTreeUtil.firstChild(this).takeIf { it !== this } ?: return null
+        while (true) {
+            if (leaf is PsiComment) return leaf
+            if (leaf is PsiWhiteSpace && leaf.textContains('\n')) return null
+            leaf = PsiTreeUtil.nextLeaf(leaf) ?: return null
+        }
+    }
+
+    private data class PastedImport(
+        val path: ImportPath,
+        val trailingComment: PsiComment?,
+    )
+
     private data class ImportBlock(
-        val imports: List<ImportPath>,
+        val imports: List<PastedImport>,
         val textWithoutImports: String,
     )
 }

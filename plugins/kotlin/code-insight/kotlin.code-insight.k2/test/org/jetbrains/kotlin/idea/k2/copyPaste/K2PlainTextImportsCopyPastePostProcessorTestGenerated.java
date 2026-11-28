@@ -92,4 +92,19 @@ public class K2PlainTextImportsCopyPastePostProcessorTestGenerated extends Abstr
     public void testPasteIntoString() throws Exception {
         runTest("testData/copyPaste/plainTextImports/PasteIntoString.test");
     }
+
+    @TestMetadata("TrailingCommentOnDuplicateImport.test")
+    public void testTrailingCommentOnDuplicateImport() throws Exception {
+        runTest("testData/copyPaste/plainTextImports/TrailingCommentOnDuplicateImport.test");
+    }
+
+    @TestMetadata("TrailingCommentOnImport.test")
+    public void testTrailingCommentOnImport() throws Exception {
+        runTest("testData/copyPaste/plainTextImports/TrailingCommentOnImport.test");
+    }
+
+    @TestMetadata("TrailingCommentsOnImportsAmongExistingImports.test")
+    public void testTrailingCommentsOnImportsAmongExistingImports() throws Exception {
+        runTest("testData/copyPaste/plainTextImports/TrailingCommentsOnImportsAmongExistingImports.test");
+    }
 }

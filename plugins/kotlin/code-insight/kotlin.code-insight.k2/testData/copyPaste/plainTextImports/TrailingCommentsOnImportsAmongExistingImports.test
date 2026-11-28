@@ -1,0 +1,24 @@
+// TARGET_FILE_NAME: Target.kt
+// COPIED_TEXT
+import java.util.TreeMap /* sorted */
+import java.util.Properties; // for config
+
+val vx = TreeMap<Date, Properties>()
+// TARGET_TEXT
+package pack
+
+import java.util.Date
+import java.util.UUID
+
+val v1 = UUID.randomUUID()
+<caret>
+// EXPECTED_TEXT
+package pack
+
+import java.util.Date
+import java.util.Properties // for config
+import java.util.TreeMap /* sorted */
+import java.util.UUID
+
+val v1 = UUID.randomUUID()
+val vx = TreeMap<Date, Properties>()
