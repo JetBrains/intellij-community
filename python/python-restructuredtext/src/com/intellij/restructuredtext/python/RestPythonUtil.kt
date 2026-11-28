@@ -27,7 +27,8 @@ object RestPythonUtil {
     val file = e.getData(CommonDataKeys.VIRTUAL_FILE)
     val snapshot = EvoPyProjectModel.getInstance(project).snapshotOrNull()
     val evoPyProject = if (file == null) snapshot?.main else runReadAction { snapshot?.forFile(file) }
-    presentation.isEnabled = evoPyProject != null && isPackageAvailable(evoPyProject.pyProject.residesOnModule, SPHINX_MARKER)
+    val interpreter = evoPyProject?.interpreter
+    presentation.isEnabled = interpreter != null && isPackageAvailable(project, interpreter, SPHINX_MARKER)
     return presentation
   }
 }

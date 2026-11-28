@@ -3,7 +3,8 @@ package com.jetbrains.python.requirements.widget
 
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.FileEditorOpenRequest
-import com.intellij.openapi.module.Module
+import com.jetbrains.python.project.PyProject
+import com.jetbrains.python.project.name
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.wm.IconWidgetPresentation
 import com.intellij.openapi.wm.StatusBarWidgetFactory
@@ -42,7 +43,7 @@ private class PyDependenciesFileWidget(private val context: WidgetPresentationDa
   @Volatile
   private var currentState: State? = null
 
-  private data class State(val module: Module, val file: PyDependenciesFile)
+  private data class State(val pyProject: PyProject, val file: PyDependenciesFile)
 
   override fun icon(): Flow<Icon?> {
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -56,7 +57,7 @@ private class PyDependenciesFileWidget(private val context: WidgetPresentationDa
   override suspend fun getTooltipText(): String? {
     val state = currentState ?: return null
     return PyRequirementsBundle.message("python.requirements.dependencies.file.widget.tooltip.with.module",
-                                        state.module.name,
+                                        state.pyProject.name,
                                         state.file.virtualFile.name)
   }
 
@@ -72,6 +73,6 @@ private class PyDependenciesFileWidget(private val context: WidgetPresentationDa
     val interpreter = evoPyProject.interpreter ?: return null
     val packageManager = PythonPackageManager.forPythonInterpreter(interpreter)
     val depFile = packageManager.getRootDependenciesFile() ?: return null
-    return State(evoPyProject.pyProject.residesOnModule, depFile)
+    return State(evoPyProject.pyProject, depFile)
   }
 }

@@ -294,7 +294,7 @@ class RuffService(val project: Project, val cs: CoroutineScope) {
   private suspend fun guessScope(): ModuleOrProject {
     val entry = project.evoPyProjects().firstOrNull { it.interpreter != null }
                 ?: return ModuleOrProject.ProjectOnly(project)
-    return ModuleOrProject.ModuleAndProject(entry.pyProject.residesOnModule)
+    return ModuleOrProject.ModuleAndProject(entry.pyProject)
   }
 
   companion object {

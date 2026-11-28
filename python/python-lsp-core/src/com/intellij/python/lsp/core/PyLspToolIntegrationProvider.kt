@@ -651,7 +651,7 @@ abstract class PyLspToolDescriptor(
    */
   private suspend fun findExecutable(waitForInterpreters: Boolean): Pair<BinaryToExec, List<String>>? {
     for (served in executableCandidates()) {
-      val moduleOrProject = ModuleOrProject.ModuleAndProject(served.residesOnModule)
+      val moduleOrProject = ModuleOrProject.ModuleAndProject(served)
       val executable = if (waitForInterpreters) moduleOrProject.toolExecutableWithBaseArgs(pyTool, executableName)
       else moduleOrProject.toolExecutableWithBaseArgsIfReady(pyTool, executableName)
       executable.successOrNull?.let { return it }
