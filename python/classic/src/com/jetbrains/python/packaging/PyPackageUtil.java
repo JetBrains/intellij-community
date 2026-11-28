@@ -57,9 +57,7 @@ public final class PyPackageUtil {
   }
 
   @ApiStatus.Internal
-  public static @Nullable VirtualFile findSetupPyFile(@NotNull Module module) {
-    final PyProject pyProject = PyProjectRootsKt.getPyProject(module);
-    if (pyProject == null) return null;
+  public static @Nullable VirtualFile findSetupPyFile(@NotNull PyProject pyProject) {
     for (VirtualFile root : PyProjectRootsKt.getContentRoots(pyProject)) {
       VirtualFile setupPy = VfsUtil.findRelativeFile(root, SETUP_PY);
       if (setupPy != null) {
@@ -72,7 +70,8 @@ public final class PyPackageUtil {
   @RequiresReadLock
   public static @Nullable PyFile findSetupPy(@NotNull Module module) {
     if (PyModuleInterpreterReader.findModuleInterpreterIfReady(module) == null) {
-      return SetupPyHelpers.detectSetupPyInModule(module);
+      final PyProject pyProject = PyProjectRootsKt.getPyProject(module);
+      return pyProject != null ? SetupPyHelpers.detectSetupPy(pyProject) : null;
     }
     else {
       return findSetupPyPsiFileForSdk(module);
@@ -92,7 +91,8 @@ public final class PyPackageUtil {
         return stored;
       }
     }
-    return PythonRequirementTxtSdkUtils.detectRequirementsTxtInModule(module);
+    final PyProject pyProject = PyProjectRootsKt.getPyProject(module);
+    return pyProject != null ? PythonRequirementTxtSdkUtils.detectRequirementsTxt(pyProject) : null;
   }
 
   @RequiresReadLock(generateAssertion = false)
@@ -122,7 +122,9 @@ public final class PyPackageUtil {
   private static @Nullable PyFile findSetupPyPsiFileForSdk(@NotNull Module module) {
     if (!PyModuleInterpreterReader.hasModuleInterpreterIfReady(module)) return null;
 
-    VirtualFile setupPyVFile = findSetupPyFile(module);
+    final PyProject pyProject = PyProjectRootsKt.getPyProject(module);
+    if (pyProject == null) return null;
+    VirtualFile setupPyVFile = findSetupPyFile(pyProject);
     if (setupPyVFile == null) return null;
 
     Project project = module.getProject();

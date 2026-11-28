@@ -51,7 +51,7 @@ internal class PyRequirementVisitor(
     val evoPyProject = packageReferenceExpression.findEvoPyProjectIfReady(mainForOrphans = false) ?: return
     val project = packageReferenceExpression.project
 
-    if (PyPackageManagerModuleHelpers.isLocalModule(packageReferenceExpression, evoPyProject.pyProject.residesOnModule)) {
+    if (PyPackageManagerModuleHelpers.isLocalModule(packageReferenceExpression, evoPyProject.pyProject)) {
       return
     }
 
@@ -93,7 +93,7 @@ internal class PyRequirementVisitor(
     val manager = PythonPackageManager.forPythonInterpreter(interpreter)
 
     val declaredNotInstalledChecker = DeclaredButNotInstalledPackagesChecker(ignoredPackages)
-    val unsatisfied = declaredNotInstalledChecker.findUnsatisfiedRequirements(evoPyProject.pyProject.residesOnModule, manager)
+    val unsatisfied = declaredNotInstalledChecker.findUnsatisfiedRequirements(evoPyProject.pyProject, manager)
     if (unsatisfied.isEmpty())
       return
 

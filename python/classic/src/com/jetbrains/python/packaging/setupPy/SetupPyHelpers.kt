@@ -3,15 +3,15 @@ package com.jetbrains.python.packaging.setupPy
 
 import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.command.WriteCommandAction
-import com.intellij.openapi.module.Module
 import com.intellij.openapi.util.Ref
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiManager
 import com.jetbrains.python.PyBundle
 import com.jetbrains.python.codeInsight.controlflow.ScopeOwner
 import com.jetbrains.python.packaging.PyRequirement
-import com.jetbrains.python.project.pyProject
+import com.jetbrains.python.project.PyProject
 import com.jetbrains.python.project.contentRoots
+import com.jetbrains.python.project.project
 import com.intellij.python.requirements.parser.PyRequirementParser
 import com.jetbrains.python.psi.LanguageLevel
 import com.jetbrains.python.psi.PyCallExpression
@@ -43,13 +43,13 @@ object SetupPyHelpers {
   private val SETUP_PY_REQUIRES_KWARGS_NAMES: Array<String> = arrayOf<String>(REQUIRES, INSTALL_REQUIRES, "setup_requires", "tests_require")
 
   @JvmStatic
-  fun detectSetupPyInModule(module: Module): PyFile? {
-    val file = module.pyProject?.contentRoots.orEmpty().firstNotNullOfOrNull {
+  fun detectSetupPy(pyProject: PyProject): PyFile? {
+    val file = pyProject.contentRoots.firstNotNullOfOrNull {
       it.findChild(SETUP_PY)
     } ?: return null
 
     return runReadAction {
-      PsiManager.getInstance(module.project).findFile(file) as? PyFile
+      PsiManager.getInstance(pyProject.project).findFile(file) as? PyFile
     }
   }
 

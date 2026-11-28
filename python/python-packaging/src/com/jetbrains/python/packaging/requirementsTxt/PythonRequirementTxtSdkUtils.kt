@@ -20,7 +20,7 @@ import com.intellij.python.sdk.backend.PythonInterpreter
 import com.intellij.python.sdk.backend.evolution.EvoPyProject
 import com.jetbrains.python.packaging.PyPackageRequirementsSettings
 import com.jetbrains.python.packaging.utils.PyPackageCoroutine
-import com.jetbrains.python.project.pyProject
+import com.jetbrains.python.project.PyProject
 import com.jetbrains.python.project.contentRoots
 import com.jetbrains.python.project.pyProjects
 import com.jetbrains.python.sdk.PythonSdkAdditionalData
@@ -128,8 +128,8 @@ object PythonRequirementTxtSdkUtils {
    * Should be used if sdk is not setup
    */
   @JvmStatic
-  fun detectRequirementsTxtInModule(module: Module): VirtualFile? {
-    val requirementsPath = module.pyProject?.contentRoots.orEmpty().firstNotNullOfOrNull {
+  fun detectRequirementsTxt(pyProject: PyProject): VirtualFile? {
+    val requirementsPath = pyProject.contentRoots.firstNotNullOfOrNull {
       it.findChild(PythonSdkAdditionalData.REQUIREMENT_TXT_DEFAULT.name)
     }
 
