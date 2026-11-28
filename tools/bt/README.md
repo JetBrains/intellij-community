@@ -112,7 +112,7 @@ code is the code of the run, and at least 3 when a target was refused. A run tha
 as after an interrupt, refuses each target and writes no file.
 
 A class enters at 2.5 % of an even shard: 2.5 / K percent for a run of K shards, about 2 s with shards of 90 s. The
-share of a class varies between runs, and each change of the file reruns every shard of the target. So a write merges
+threshold applies to the share before rounding, so a row can show less, such as 0.31 for 2.5 / 8. The share of a class varies between runs, and each change of the file reruns every shard of the target. So a write merges
 the run with the rows of the file. A row keeps its value while the new share stays within a factor of 1.5 of it. A row
 leaves when its class is not in the run, or when its share is below the entry share divided by 1.5. When the merged
 rows sum to more than 100 %, every row comes from the run, and the line says so. A row of the file above 100.00, a

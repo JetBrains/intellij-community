@@ -39,7 +39,8 @@ use crate::options::ShardsArgs;
 
 /// The least share of a top-level class that enters the file, in percent of an even shard. A class enters at
 /// `ENTRY_SHARE_OF_EVEN_SHARD / K` percent of the target, for a run of K shards. With shards of 90 s this is about 2 s. A
-/// lighter class gets its weight from the test plan.
+/// lighter class gets its weight from the test plan. The threshold applies to the share before rounding, so a row can
+/// show less, such as 0.31 for 2.5 / 8.
 pub(crate) const ENTRY_SHARE_OF_EVEN_SHARD: f64 = 2.5;
 
 /// The factor within which the new share of a class keeps the value of its row, see [`merge_rows`].

@@ -147,7 +147,8 @@ class time of the target in percent with two decimals, a tab and the binary clas
 the name. A share and not seconds, because seconds scale with the load of the machine. Nested
 classes count in their top-level class.
 
-A class enters at 2.5 % of an even shard: 2.5 / K percent for K shards. A row keeps its value while
+A class enters at 2.5 % of an even shard: 2.5 / K percent for K shards. The threshold applies to the
+share before rounding, so a row can show less, such as 0.31 for 2.5 / 8. A row keeps its value while
 the new share stays within a factor of 1.5. A row leaves when its class is gone from the run, or
 when its share falls below the entry share divided by 1.5. When the rows would sum to more than
 100 %, every row comes from the run. An unchanged file is not written again.
