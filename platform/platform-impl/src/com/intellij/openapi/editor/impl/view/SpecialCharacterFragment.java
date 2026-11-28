@@ -56,7 +56,7 @@ final class SpecialCharacterFragment implements LineFragment {
   private static final int BRACKETS_THICKNESS = 1;
 
   static @Nullable SpecialCharacterFragment create(
-    @NotNull EditorViewSnapshot view,
+    @NotNull EditorViewSnapshot viewSnapshot,
     @NotNull Font font,
     int c,
     char @Nullable [] text,
@@ -86,7 +86,7 @@ final class SpecialCharacterFragment implements LineFragment {
         }
       }
     }
-    return new SpecialCharacterFragment(view, font, code);
+    return new SpecialCharacterFragment(viewSnapshot, font, code);
   }
 
   /**
@@ -98,16 +98,24 @@ final class SpecialCharacterFragment implements LineFragment {
     return code == null ? -1 : calculateCodeWidth(font, fontRenderContext, code);
   }
 
-  private final EditorViewSnapshot view;
   private final Font font;
   private final String code;
   private final float width;
+  /**
+   * The distance from the baseline up to the top bracket.
+   */
+  private final int topBracketDistance;
+  /**
+   * The distance from the baseline down to the bottom bracket.
+   */
+  private final int bottomBracketDistance;
 
-  SpecialCharacterFragment(@NotNull EditorViewSnapshot view, @NotNull Font font, @NotNull String code) {
-    this.view = view;
+  SpecialCharacterFragment(@NotNull EditorViewSnapshot viewSnapshot, @NotNull Font font, @NotNull String code) {
     this.font = font;
     this.code = code;
-    this.width = calculateCodeWidth(font, view.fontRenderContext(), code);
+    this.width = calculateCodeWidth(font, viewSnapshot.fontRenderContext(), code);
+    this.topBracketDistance = Math.min(viewSnapshot.ascent(), viewSnapshot.capHeight() + BRACKETS_DISTANCE_TO_TEXT);
+    this.bottomBracketDistance = Math.min(viewSnapshot.descent(), BRACKETS_DISTANCE_TO_TEXT) - 1;
   }
 
   @Override
@@ -174,8 +182,8 @@ final class SpecialCharacterFragment implements LineFragment {
 
   private void drawBrackets(Graphics2D g, float x, float y) {
     float xEnd = x + width - 1;
-    float yTop = y - Math.min(view.ascent(), view.capHeight() + BRACKETS_DISTANCE_TO_TEXT);
-    float yBottom = y + Math.min(view.descent(), BRACKETS_DISTANCE_TO_TEXT) - 1;
+    float yTop = y - topBracketDistance;
+    float yBottom = y + bottomBracketDistance;
     LinePainter2D.paint(g, x, yTop, xEnd, yTop, LinePainter2D.StrokeType.INSIDE, BRACKETS_THICKNESS);
     LinePainter2D.paint(g, x, yTop + BRACKETS_SIZE, x, yTop, LinePainter2D.StrokeType.INSIDE, BRACKETS_THICKNESS);
     LinePainter2D.paint(g, xEnd, yTop + BRACKETS_SIZE, xEnd, yTop, LinePainter2D.StrokeType.INSIDE, BRACKETS_THICKNESS);
