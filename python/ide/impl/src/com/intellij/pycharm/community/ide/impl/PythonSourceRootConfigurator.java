@@ -17,14 +17,14 @@ import com.intellij.platform.DirectoryProjectConfigurator;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFileFactory;
 import com.jetbrains.python.PythonFileType;
-import com.jetbrains.python.psi.PyArgumentList;
-import com.jetbrains.python.psi.PyCallExpression;
-import com.jetbrains.python.psi.PyDictLiteralExpression;
-import com.jetbrains.python.psi.PyExpression;
-import com.jetbrains.python.psi.PyKeyValueExpression;
-import com.jetbrains.python.psi.PyKeywordArgument;
-import com.jetbrains.python.psi.PyRecursiveElementVisitor;
-import com.jetbrains.python.psi.PyStringLiteralExpression;
+import com.jetbrains.python.ast.PyAstArgumentList;
+import com.jetbrains.python.ast.PyAstCallExpression;
+import com.jetbrains.python.ast.PyAstDictLiteralExpression;
+import com.jetbrains.python.ast.PyAstExpression;
+import com.jetbrains.python.ast.PyAstKeyValueExpression;
+import com.jetbrains.python.ast.PyAstKeywordArgument;
+import com.jetbrains.python.ast.PyAstRecursiveElementVisitor;
+import com.jetbrains.python.ast.PyAstStringLiteralExpression;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 
@@ -80,23 +80,23 @@ final class PythonSourceRootConfigurator implements DirectoryProjectConfigurator
     }
   }
 
-  private static class SetupCallVisitor extends PyRecursiveElementVisitor {
+  private static class SetupCallVisitor extends PyAstRecursiveElementVisitor {
     private String myRootPackageDir = null;
 
     @Override
-    public void visitPyCallExpression(@NotNull PyCallExpression node) {
-      final PyArgumentList argList = node.getArgumentList();
+    public void visitPyCallExpression(@NotNull PyAstCallExpression node) {
+      final PyAstArgumentList argList = node.getArgumentList();
       if (node.isCalleeText("setup") && argList != null) {
-        final PyKeywordArgument packageDirArg = argList.getKeywordArgument("package_dir");
+        final PyAstKeywordArgument packageDirArg = argList.getKeywordArgument("package_dir");
         if (packageDirArg != null) {
-          final PyExpression valueExpression = packageDirArg.getValueExpression();
-          if (valueExpression instanceof PyDictLiteralExpression packageDirDict) {
-            for (PyKeyValueExpression keyValue : packageDirDict.getElements()) {
-              final PyExpression keyExpr = keyValue.getKey();
-              final PyExpression valueExpr = keyValue.getValue();
-              if (keyExpr instanceof PyStringLiteralExpression && valueExpr instanceof PyStringLiteralExpression) {
-                String key = ((PyStringLiteralExpression) keyExpr).getStringValue();
-                String value = ((PyStringLiteralExpression)valueExpr).getStringValue();
+          final PyAstExpression valueExpression = packageDirArg.getValueExpression();
+          if (valueExpression instanceof PyAstDictLiteralExpression packageDirDict) {
+            for (PyAstKeyValueExpression keyValue : packageDirDict.getElements()) {
+              final PyAstExpression keyExpr = keyValue.getKey();
+              final PyAstExpression valueExpr = keyValue.getValue();
+              if (keyExpr instanceof PyAstStringLiteralExpression && valueExpr instanceof PyAstStringLiteralExpression) {
+                String key = ((PyAstStringLiteralExpression) keyExpr).getStringValue();
+                String value = ((PyAstStringLiteralExpression)valueExpr).getStringValue();
                 if (key.isEmpty()) {
                   myRootPackageDir = value;
                 }

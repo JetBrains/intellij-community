@@ -47,13 +47,13 @@
     <module name="intellij.platform.whatsNew"/>
     <module name="intellij.platform.workspace.jps"/>
     <module name="intellij.platform.workspace.storage"/>
-    <module name="intellij.python.codeInsight"/>
+    <module name="intellij.python.ast"/>
     <module name="intellij.python.community.common"/>
     <module name="intellij.python.community.execService.python"/>
-    <module name="intellij.python.community.impl.classic"/>
     <module name="intellij.python.community.impl.poetry.common"/>
     <module name="intellij.python.sdk.common"/>
     <module name="intellij.python.sourceRoots"/>
+    <module name="intellij.python.syntax.core"/>
     <module name="intellij.python.uv.common"/>
   </dependencies>
   <!-- endregion -->

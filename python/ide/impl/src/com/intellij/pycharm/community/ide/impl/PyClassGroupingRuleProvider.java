@@ -12,7 +12,7 @@ import com.intellij.usages.impl.FileStructureGroupRuleProvider;
 import com.intellij.usages.rules.PsiElementUsage;
 import com.intellij.usages.rules.SingleParentUsageGroupingRule;
 import com.intellij.usages.rules.UsageGroupingRule;
-import com.jetbrains.python.psi.PyClass;
+import com.jetbrains.python.ast.PyAstClass;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -27,7 +27,7 @@ final class PyClassGroupingRuleProvider implements FileStructureGroupRuleProvide
     protected @Nullable UsageGroup getParentGroupFor(@NotNull Usage usage, UsageTarget @NotNull [] targets) {
       if (!(usage instanceof PsiElementUsage)) return null;
       final PsiElement psiElement = ((PsiElementUsage)usage).getElement();
-      final PyClass pyClass = PsiTreeUtil.getParentOfType(psiElement, PyClass.class);
+      final PyAstClass pyClass = PsiTreeUtil.getParentOfType(psiElement, PyAstClass.class);
       if (pyClass != null) {
         return new PsiNamedElementUsageGroupBase<>(pyClass);
       }
