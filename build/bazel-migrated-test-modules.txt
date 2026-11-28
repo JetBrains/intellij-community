@@ -13,6 +13,7 @@ intellij.completionMlRankingModels.tests
 intellij.configurationScript.test.java
 intellij.configurationScript.tests
 intellij.copyright.tests
+intellij.debuggerMcp.skills.tests
 intellij.dev.leakDetection.tests
 intellij.dev.pluginLoading.tests
 intellij.devkit.apiDump.lang.tests
