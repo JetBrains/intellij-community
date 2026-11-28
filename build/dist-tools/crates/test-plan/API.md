@@ -15,8 +15,13 @@ private. A class with the shape is a unit when one of these holds:
 
 - the class or a supertype in the jars has a method with a runtime-visible annotation or a `test` prefix, a static
   method `suite`, or a non-static inner class: a test method in sight;
-- a supertype is outside the jars and outside `java.`, `javax.`, `kotlin.` and `kotlinx.`, so its methods are unknown;
-- the class has a runtime-visible annotation whose type is outside `java.` and `kotlin.`, such as `@Suite`.
+- a supertype is outside the jars, outside the JDK and outside `kotlin.` and `kotlinx.`, so its methods are unknown;
+- the class has a runtime-visible annotation whose type is outside the JDK and outside `kotlin.`, such as `@Suite`.
+
+The JDK is the packages `java.`, `javax.`, `jdk.`, `sun.`, `com.sun.`, `com.apple.` and `apple.`. No class of them
+declares a JUnit test. A class that extends a class of the JDK of one OS only, such as `com.apple.eawt` or `apple.laf`
+of macOS, cannot load with the JDK of another OS. Thus it must be no unit, because the runner fails the run for a unit
+that cannot load.
 
 The weight of a unit decides only its shard. A row of the class weights file gives the share of a top-level class in
 percent. `bt shards --write` writes the rows: it rounds each share down to two decimals, and its entry threshold applies

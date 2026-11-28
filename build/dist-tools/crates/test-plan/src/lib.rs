@@ -36,11 +36,30 @@ pub const SHARE_FLOOR: u64 = 1_000;
 /// The weight of a unit with no test method in sight and no row, so that such units spread over the shards.
 pub const MINIMAL_WEIGHT: u64 = 1;
 
-/// The prefixes of the supertypes outside the jars that make no class a unit.
-const PLATFORM_PREFIXES: [&str; 4] = ["java.", "javax.", "kotlin.", "kotlinx."];
+/// The package prefixes of the JDK: `java.` and `javax.` of the Java platform, and `jdk.`, `sun.`, `com.sun.`,
+/// `com.apple.` and `apple.` of the JDK implementation. No class of these packages declares a JUnit test method or a
+/// test annotation. Some libraries also use these packages, such as `javax.inject` and `com.sun.jna`, and they declare
+/// no test either.
+///
+/// Thus a supertype or a class annotation of these packages makes no class a unit. This is also necessary for a class
+/// that extends a class of the JDK of one OS only, such as `com.apple.eawt` or `apple.laf` of macOS. Such a class cannot
+/// load with the JDK of another OS, and the runner fails the run for a unit that cannot load.
+const JDK_PREFIXES: [&str; 7] = ["java.", "javax.", "jdk.", "sun.", "com.sun.", "com.apple.", "apple."];
 
-/// The prefixes of the class annotations that make no class a unit.
-const LANGUAGE_ANNOTATION_PREFIXES: [&str; 2] = ["java.", "kotlin."];
+fn is_jdk(name: &str) -> bool {
+    JDK_PREFIXES.iter().any(|prefix| name.starts_with(prefix))
+}
+
+/// Whether the supertype `name` outside the jars makes no class a unit: a class of the JDK or of the Kotlin libraries.
+fn is_platform_supertype(name: &str) -> bool {
+    is_jdk(name) || name.starts_with("kotlin.") || name.starts_with("kotlinx.")
+}
+
+/// Whether the class annotation `name` makes no class a unit: an annotation of the JDK or of the Kotlin standard library,
+/// such as `kotlin.Metadata`.
+fn is_language_annotation(name: &str) -> bool {
+    is_jdk(name) || name.starts_with("kotlin.")
+}
 
 /// Whether the jar entry `name` is a class file that the plan reads. A module descriptor and an entry of a
 /// multi-release version directory are not.
@@ -125,7 +144,7 @@ fn parse_percent(text: &str) -> Option<u64> {
 struct Evidence {
     /// The class or a supertype in the jars has a test method, a static `suite` method, or a non-static inner class.
     test_in_sight: bool,
-    /// A supertype is outside the jars and outside the platform, so the plan cannot see its methods.
+    /// A supertype is outside the jars, the JDK and the Kotlin libraries, so the plan cannot see its methods.
     unknown_supertype: bool,
 }
 
@@ -145,7 +164,7 @@ impl Evidence {
             if let Some(supertype) = by_name.get(name) {
                 evidence.test_in_sight |= own(supertype);
                 pending.extend(supertypes(supertype));
-            } else if !PLATFORM_PREFIXES.iter().any(|prefix| name.starts_with(prefix)) {
+            } else if !is_platform_supertype(name) {
                 evidence.unknown_supertype = true;
             }
         }
@@ -167,9 +186,9 @@ fn supertypes(class: &ClassFile) -> impl Iterator<Item = &str> {
 /// A class is a unit when it has the shape of one ([`ClassFile::has_unit_shape`]) and one of these holds:
 /// - the class or a supertype in `classes` has a method with a runtime-visible annotation or a `test` prefix, a static
 ///   `suite` method, or a non-static inner class: a test method in sight;
-/// - a supertype is outside `classes` and outside the platform (`java.`, `javax.`, `kotlin.`, `kotlinx.`), so its
+/// - a supertype is outside `classes`, outside the JDK ([`JDK_PREFIXES`]) and outside `kotlin.` and `kotlinx.`, so its
 ///   methods are unknown;
-/// - the class has a runtime-visible annotation whose type is outside `java.` and `kotlin.`, such as `@Suite`.
+/// - the class has a runtime-visible annotation whose type is outside the JDK and outside `kotlin.`, such as `@Suite`.
 ///
 /// The weight of a unit is that of its row in `weights`. A row of a class that is no unit goes to its static nested
 /// units in even parts. Each other unit with a test method in sight gets an even part of the percent that the matched
@@ -184,10 +203,7 @@ pub fn units(classes: Vec<ClassFile>, weights: &ClassWeights) -> Vec<Unit> {
     let mut candidates = Vec::new();
     for class in by_name.values().filter(|class| class.has_unit_shape()) {
         let evidence = Evidence::of(class, &by_name);
-        let annotated = class
-            .annotations
-            .iter()
-            .any(|annotation| !LANGUAGE_ANNOTATION_PREFIXES.iter().any(|prefix| annotation.starts_with(prefix)));
+        let annotated = class.annotations.iter().any(|annotation| !is_language_annotation(annotation));
         if evidence.test_in_sight || evidence.unknown_supertype || annotated {
             candidates.push((class.name.clone(), evidence.test_in_sight));
         }

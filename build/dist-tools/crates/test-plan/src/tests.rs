@@ -76,6 +76,18 @@ fn a_unit_has_the_shape_and_a_test_in_sight_an_unknown_supertype_or_a_class_anno
                 .implements("kotlin.jvm.functions.Function0")
                 .method("run"),
             Class::new("pkg.Plain").method("helper"),
+            // no unit: supertypes and class annotations of the JDK, also of the JDK of one OS only
+            Class::new("pkg.Gesture")
+                .extends("apple.laf.JRSUIControl")
+                .implements("com.apple.eawt.event.GesturePhaseListener")
+                .implements("sun.misc.SignalHandler")
+                .method("gestureBegan"),
+            Class::new("pkg.Handler")
+                .extends("jdk.jfr.Event")
+                .implements("com.sun.net.httpserver.HttpHandler")
+                .implements("javax.swing.Action")
+                .annotated("jdk.jfr.Name")
+                .annotated("javax.annotation.processing.Generated"),
         ]),
         &ClassWeights::default(),
     );
