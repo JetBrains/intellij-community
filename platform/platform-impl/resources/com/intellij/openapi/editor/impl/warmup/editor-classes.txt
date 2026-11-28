@@ -355,6 +355,7 @@ com.intellij.openapi.editor.impl.view.GuardedBlocksIndex$DocumentBuilder
 com.intellij.openapi.editor.impl.view.IterationState$HighlighterSweep
 com.intellij.openapi.editor.impl.view.LineBidiRun
 com.intellij.openapi.editor.impl.view.LineChunk
+com.intellij.openapi.editor.impl.view.LineFragmentBuilder
 com.intellij.openapi.editor.impl.view.LogicalColumns
 com.intellij.openapi.editor.impl.view.LogicalLines
 com.intellij.openapi.editor.impl.view.PositionedLineFragment

@@ -5,10 +5,8 @@ import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.editor.ex.DocumentText;
 import com.intellij.openapi.editor.impl.EditorImpl;
 import com.intellij.openapi.editor.impl.FontFallbackIterator;
-import com.intellij.openapi.editor.impl.FontInfo;
 import com.intellij.openapi.editor.markup.FontFamilies;
 import com.intellij.openapi.editor.markup.TextAttributes;
-import com.intellij.util.BitUtil;
 import com.intellij.util.text.CharArrayUtil;
 import com.intellij.util.ui.JdkConstants.FontStyle;
 import org.jetbrains.annotations.NotNull;
@@ -101,7 +99,17 @@ class LineChunk {
     @NotNull EditorViewSnapshot viewSnapshot
   ) {
     fragments = new ArrayList<>();
-    addFragments(chars, getStartOffset(), getEndOffset(), level, null, null, ffi, viewSnapshot);
+    LineFragmentBuilder.addFragments(
+      fragments,
+      chars,
+      getStartOffset(),
+      getEndOffset(),
+      level,
+      null,
+      null,
+      ffi,
+      viewSnapshot
+    );
   }
 
   void ensureLayout(@NotNull EditorView view, @NotNull DocumentText document, int line, byte level) {
@@ -163,7 +171,8 @@ class LineChunk {
       if (fontType != currentFontType || !color.equals(currentColor) || lastFonts != currentFonts) {
         int tokenStart = it.getStartOffset();
         if (tokenStart > currentStart) {
-          addFragments(
+          LineFragmentBuilder.addFragments(
+            fragments,
             chars,
             currentStart - start,
             tokenStart - start,
@@ -184,7 +193,8 @@ class LineChunk {
       it.advance();
     }
     if (end > currentStart) {
-      addFragments(
+      LineFragmentBuilder.addFragments(
+        fragments,
         chars,
         currentStart - start,
         end - start,
@@ -265,136 +275,5 @@ class LineChunk {
       return fontResolver.editorFonts();
     }
     return fonts;
-  }
-
-  private void addFragments(
-    char[] text,
-    int start,
-    int end,
-    byte level,
-    @Nullable Font specialCharacterFont,
-    @Nullable TabFragment tabFragment,
-    @NotNull FontFallbackIterator ffi,
-    @NotNull EditorViewSnapshot viewSnapshot
-  ) {
-    assert start < end;
-    boolean isRtl = BitUtil.isSet(level, 1);
-    int last = start;
-    for (int i = start; i < end; i++) {
-      char c = text[i];
-      LineFragment specialFragment = null;
-      if (c == '\t') {
-        assert level == 0;
-        specialFragment = tabFragment;
-      } else if (specialCharacterFont != null) {
-        // only BMP special chars are supported currently, so there's no need to check for surrogate pairs
-        specialFragment = SpecialCharacterFragment.create(viewSnapshot, specialCharacterFont, c, text, i);
-      }
-      if (specialFragment != null) {
-        addFragmentsNoTabs(text, last, i, isRtl, ffi, viewSnapshot);
-        fragments.add(specialFragment);
-        last = i + 1;
-      }
-    }
-    addFragmentsNoTabs(text, last, end, isRtl, ffi, viewSnapshot);
-    assert fragmentCount() > 0;
-  }
-
-  private void addFragmentsNoTabs(
-    char[] text,
-    int start,
-    int end,
-    boolean isRtl,
-    FontFallbackIterator ffi,
-    EditorViewSnapshot viewSnapshot
-  ) {
-    if (start >= end) {
-      return;
-    }
-    for (ffi.start(text, start, end); !ffi.atEnd(); ffi.advance()) {
-      int start0 = ffi.getStart();
-      int end0 = ffi.getEnd();
-      FontInfo fontInfo = ffi.getFontInfo();
-      if (start0 < end0) {
-        assert fontInfo != null;
-        createGlyphFragments(text, start0, end0, isRtl, fontInfo, viewSnapshot);
-      }
-    }
-  }
-
-  private void createGlyphFragments(
-    char[] lineChars,
-    int start,
-    int end,
-    boolean isRtl,
-    FontInfo fontInfo,
-    EditorViewSnapshot viewSnapshot
-  ) {
-    CharacterGridSpec gridSpec = viewSnapshot.gridSpec();
-    if (gridSpec != null) {
-      // The grid owns the geometry of the text, so one fragment covers each run, also a run of plain ASCII
-      fragments.add(new GridGlyphFragment(lineChars, start, end, isRtl, fontInfo, gridSpec, viewSnapshot.gridCellWidth()));
-      return;
-    }
-    boolean needsLayout = isRtl || fontInfo.getFont().hasLayoutAttributes();
-    boolean nonLatinText = false;
-    if (!needsLayout) {
-      if (containsSurrogatePairs(lineChars, start, end - 1) || // no need to check last character for high surrogate
-          Font.textRequiresLayout(lineChars, start, end)) {
-        needsLayout = true;
-        nonLatinText = true;
-      }
-    }
-    if (!needsLayout) {
-      LineFragment fragment = new SimpleGlyphFragment(lineChars, start, end, fontInfo);
-      fragments.add(fragment);
-      return;
-    }
-    int lastOffset = start;
-    if (nonLatinText || containsNonLatinText(lineChars, start, end)) {
-      // Split text by scripts. JDK does this as well inside 'Font.layoutGlyphVector',
-      // but doing it here effectively disables brace matching logic in 'layoutGlyphVector',
-      // which breaks ligatures in some cases (see JBR-10).
-      Character.UnicodeScript lastScript = Character.UnicodeScript.COMMON;
-      for (int i = start; i < end; i++) {
-        int c = Character.codePointAt(lineChars, i, end);
-        if (Character.isSupplementaryCodePoint(c)) {
-          //noinspection AssignmentToForLoopParameter
-          i++;
-        }
-        Character.UnicodeScript script = Character.UnicodeScript.of(c);
-        if (script != Character.UnicodeScript.COMMON &&
-            script != Character.UnicodeScript.INHERITED &&
-            script != Character.UnicodeScript.UNKNOWN) {
-          if (lastScript != script && lastScript != Character.UnicodeScript.COMMON) {
-            LineFragment fragment = new ComplexGlyphFragment(lineChars, lastOffset, i, isRtl, fontInfo);
-            fragments.add(fragment);
-            lastOffset = i;
-          }
-          lastScript = script;
-        }
-      }
-    }
-    LineFragment fragment = new ComplexGlyphFragment(lineChars, lastOffset, end, isRtl, fontInfo);
-    fragments.add(fragment);
-  }
-
-  private static boolean containsSurrogatePairs(char[] chars, int start, int end) {
-    for (int i = start; i < end; i++) {
-      if (Character.isHighSurrogate(chars[i]) &&
-          Character.isLowSurrogate(chars[i + 1])) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  private static boolean containsNonLatinText(char[] chars, int start, int end) {
-    for (int i = start; i < end; i++) {
-      if (chars[i] >= 0x2ea /* first non-Latin code point */) {
-        return true;
-      }
-    }
-    return false;
   }
 }
