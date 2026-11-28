@@ -3,13 +3,13 @@ package com.jetbrains.python.sdk.configuration
 
 import com.jetbrains.python.project.PyProject
 import com.jetbrains.python.project.eelDescriptor
+import com.jetbrains.python.project.name
 import com.intellij.python.sdk.common.PyInterpreterRef
 import com.intellij.python.sdk.backend.tool
 import com.intellij.python.sdk.backend.PySdkBundle
 import com.intellij.python.sdk.backend.PIP_MANAGER
 import com.intellij.python.pytools.backend.PyExecutableCache
 import com.intellij.codeInspection.util.IntentionName
-import com.intellij.openapi.module.Module
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.python.sdk.backend.PythonInterpreter
 import com.jetbrains.python.PythonInfo
@@ -127,8 +127,8 @@ suspend fun prepareSdkCreator(
   }
 }
 
-fun CreateInterpreterInfoWithInterpreterCreator.getInterpreterCreator(module: Module): InterpreterCreator =
-  getInterpreterCreator(module.name)
+fun CreateInterpreterInfoWithInterpreterCreator.getInterpreterCreator(pyProject: PyProject): InterpreterCreator =
+  getInterpreterCreator(pyProject.name)
 
 /**
  * The suggestion to install the tool that manages the environment of [ref], when the machine of [pyProject] does not

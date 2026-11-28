@@ -105,11 +105,10 @@ import com.jetbrains.python.errorProcessing.PyError
 import com.jetbrains.python.errorProcessing.PyResult
 import com.jetbrains.python.errorProcessing.emit
 import com.jetbrains.python.getOrNull
-import com.jetbrains.python.impl.getRootModuleOrNull
+import com.jetbrains.python.impl.getToolRootPyProject
 import com.jetbrains.python.packaging.PyVersionSpecifiers
 import com.jetbrains.python.packaging.management.PythonPackageManager
 import com.jetbrains.python.project.PyProject
-import com.jetbrains.python.project.PyProject.Companion.asPyProject
 import com.jetbrains.python.project.contentRoots
 import com.jetbrains.python.project.eelDescriptor
 import com.jetbrains.python.project.name
@@ -1081,11 +1080,11 @@ private object PyEvoSdkApiImpl : PyEvoSdkApi {
    * result at all (PY-92192).
    */
   private suspend fun EvoWorkspace.applyAutoconfigOption(option: CreateSdkInfoWithTool): PyResult<Unit> {
-    // [EvoWorkspace.module] is the root's, as everything on this path uses. The creator resolves its own working
-    // directory from the module it is handed, so handing it a member built the environment in the member's directory.
+    // [EvoWorkspace.pyProject] is the root's, as everything on this path uses. The creator resolves its own working
+    // directory from the project it is handed, so handing it a member built the environment in the member's directory.
     val sdk = when (val info = option.createSdkInfo) {
       // Both carry a creator (smart-cast to CreateSdkInfoWithSdkCreator in this branch); a not-yet-installed tool has none.
-      is CreateInterpreterInfo.ExistingEnv, is CreateInterpreterInfo.WillCreateEnv -> info.getInterpreterCreator(module).createInterpreter()
+      is CreateInterpreterInfo.ExistingEnv, is CreateInterpreterInfo.WillCreateEnv -> info.getInterpreterCreator(pyProject).createInterpreter()
         .getOr { return it }
       // Never taken: every caller checks the option kind first. Stated as an error rather than a silent `false`.
       is CreateInterpreterInfo.WillInstallTool -> return PyResult.localizedError(PySdkBundle.message("evolution.error.select.failed"))
@@ -1093,7 +1092,7 @@ private object PyEvoSdkApiImpl : PyEvoSdkApi {
     // A tool root outside the widget's own workspace (a differently-scoped tool) still gets the SDK, as before. The
     // widget's workspace is tool-agnostic, so a tool that declares another root is not covered by [EvoWorkspace].
     val applied = applySdk(sdk).getOr { return it }
-    module.getRootModuleOrNull(option.toolId)?.asPyProject()?.setPythonInterpreter(applied, waitForSnapshot = false)?.getOr { return it }
+    pyProject.getToolRootPyProject(option.toolId)?.setPythonInterpreter(applied, waitForSnapshot = false)?.getOr { return it }
     // Same continuity argument as in doSelectInterpreter: a "Shortcuts" row configures an interpreter too, and the
     // `python.sdk.configuration` events these options already emit describe the env creation, not the SDK that landed.
     PythonNewInterpreterAddedCollector.logPythonNewInterpreterAdded(applied, isPreviouslyConfigured = false)

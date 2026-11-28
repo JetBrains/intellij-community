@@ -144,7 +144,7 @@ class PoetryInProjectSdkConfigurationTest {
   ) {
     var interpreter: PythonInterpreter? = null
     try {
-      interpreter = info.getInterpreterCreator(pyProject.residesOnModule)
+      interpreter = info.getInterpreterCreator(pyProject)
         .createInterpreter()
         .getOrThrow()
       assertions(Path(interpreter.binaryPathString))

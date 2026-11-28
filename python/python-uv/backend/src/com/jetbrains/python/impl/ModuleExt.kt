@@ -19,13 +19,20 @@ import org.jetbrains.annotations.ApiStatus
  */
 @ApiStatus.Internal
 suspend fun PyProject.getSdkAssociatedPyProject(toolId: ToolId): PyProject? {
-  val rootModule = residesOnModule.getRootModuleOrNull(toolId) ?: return this
+  val rootModule = getToolRootModule(toolId) ?: return this
   return rootModule.asPyProject()
 }
 
+/**
+ * The root of the workspace of [toolId] that this project takes part in. `null` when it takes part in none, or when
+ * the root is no Python project.
+ */
 @ApiStatus.Internal
-suspend fun Module.getRootModuleOrNull(toolId: ToolId): Module? =
-  when (val r = suggestSdk()) {
+suspend fun PyProject.getToolRootPyProject(toolId: ToolId): PyProject? = getToolRootModule(toolId)?.asPyProject()
+
+@Suppress("DEPRECATION") // The SDK suggestion reads the module.
+private suspend fun PyProject.getToolRootModule(toolId: ToolId): Module? =
+  when (val r = residesOnModule.suggestSdk()) {
     // Workspace suggested by uv
     is SuggestedSdk.SameAs -> if (r.accordingTo == toolId) r.parentModule else null
     null, is SuggestedSdk.PyProjectIndependent -> null

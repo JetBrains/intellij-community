@@ -116,7 +116,7 @@ private suspend fun <T : Any> SdkForModuleConfigInstruction.autoConfigureSdkImpl
           when (val sdkSetup = controller.onSdkSetupRequired(CreateSdkInfoWithToolBase(r, toolId))) {
             is SdkSetupCallBack.Accepted -> {
               // Allowed by a controller
-              when (val createSdk = r.getInterpreterCreator(module).createInterpreter()) {
+              when (val createSdk = r.getInterpreterCreator(pyProject).createInterpreter()) {
                 // Creation failed
                 is Result.Failure -> ConfigOutcome.Failed(InterpreterConfigurationResult.NotConfigured(sdkSetup.sdkResultMapper(createSdk.error)))
                 is Result.Success -> {
