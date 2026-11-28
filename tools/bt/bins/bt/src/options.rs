@@ -50,6 +50,8 @@ A run covering several targets (a directory or a //pkg/... pattern) gets
 pass "-- --test_tag_filters=..." to override. The digest's cost line reports what actually ran.
 
 Each target runs in the shards of the shard_count of its BUILD.bazel, or in one shard without it.
+After a run of all classes, a `shards` line names each target whose class times want more shards,
+and the shard_count to set.
 
 {lanes}
 A flow or a suite selector runs one lane. When the flow's suites span two lanes it refuses and

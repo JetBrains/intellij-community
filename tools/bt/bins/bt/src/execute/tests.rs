@@ -334,6 +334,92 @@ fn only_one_shard_is_an_explicit_shard_count() {
     }
 }
 
+/// The test.xml of three top-level classes of 100 s each, which want three shards.
+const HEAVY_TEST_XML: &str = concat!(
+    r#"<testsuites><testsuite name="com.A" tests="1" time="100"/><testsuite name="com.B" tests="1" time="100"/>"#,
+    r#"<testsuite name="com.C" tests="1" time="100"/></testsuites>"#
+);
+
+/// A target whose class times of the run want more shards than it ran gets a line of the digest and an entry of the
+/// payload. bt changes no count and writes no file of its own for it.
+#[test]
+fn a_run_names_the_shard_count_that_the_class_times_want() {
+    let fake = fake_air_tree();
+    one_attempt(&fake, "PASSED", HEAVY_TEST_XML);
+    let files_before: Vec<String> = fake.state().files.keys().cloned().collect();
+    let outcome = run(&["--lane", "fast", "--json"], &fake);
+
+    assert_eq!(outcome.exit_code, exit::GREEN, "{}", outcome.text);
+    assert_mentions(
+        &outcome.text,
+        &[&format!(
+            "shards {CORE_LABEL} ran 300 s of test classes in 1 shard: set shard_count = 3 in its BUILD.bazel"
+        )],
+    );
+    let payload = outcome.json.expect("--json builds a payload");
+    assert_eq!(
+        payload.shard_advice,
+        [ShardAdvice {
+            label: CORE_LABEL.to_owned(),
+            shards: 1,
+            seconds: 300,
+            shard_count: Some(3),
+            timed_out: false,
+        }]
+    );
+    let written: Vec<String> = fake
+        .state()
+        .files
+        .keys()
+        .filter(|path| !files_before.contains(path))
+        .cloned()
+        .collect();
+    assert!(written.iter().all(|path| !path.contains("shard-plan")), "{written:?}");
+}
+
+/// A target with a shard timeout gets advice, because its times are lower bounds. One class cannot use a second shard,
+/// so its line names no count.
+#[test]
+fn a_shard_timeout_names_a_higher_shard_count_while_a_shard_can_help() {
+    for (xml, fix) in [
+        (
+            r#"<testsuites><testsuite name="com.A" tests="1" time="250"/></testsuites>"#,
+            "ran 250 s of test classes in 1 shard, and a shard timed out: more shards cannot help, so raise its timeout or split the class",
+        ),
+        (
+            r#"<testsuites><testsuite name="com.A" tests="1" time="150"/><testsuite name="com.B" tests="1" time="100"/></testsuites>"#,
+            "ran 250 s of test classes in 1 shard, and a shard timed out: set shard_count = 2 in its BUILD.bazel",
+        ),
+    ] {
+        let fake = fake_air_tree();
+        one_attempt(&fake, "TIMEOUT", xml);
+        spawn_answers(&fake, 3, "");
+        let outcome = run(&[CORE_LABEL], &fake);
+
+        assert_eq!(outcome.exit_code, exit::TEST_FAILED, "{}", outcome.text);
+        assert_mentions(&outcome.text, &[&format!("shards {CORE_LABEL} {fix}")]);
+    }
+}
+
+/// A run with a test filter times only some classes of a target, so it gives no advice. An unsharded run gives each
+/// target one shard on purpose, and a strategy of the caller gives each target other shards, so they give none either.
+#[test]
+fn a_filtered_or_an_unsharded_run_gives_no_shard_advice() {
+    for argv in [
+        &[CORE_LABEL, "--filter", "com.intellij.air.shared.core", "--json"][..],
+        &[CORE_LABEL, "--shards", "1", "--json"][..],
+        &[CORE_LABEL, "--json", "--", "--test_sharding_strategy=disabled"][..],
+    ] {
+        let fake = fake_air_tree();
+        one_attempt(&fake, "PASSED", HEAVY_TEST_XML);
+        let outcome = run(argv, &fake);
+
+        assert_eq!(outcome.exit_code, exit::GREEN, "{argv:?}: {}", outcome.text);
+        assert!(!outcome.text.contains("shard_count"), "{argv:?}: {}", outcome.text);
+        assert_eq!(outcome.json.map(|payload| payload.shard_advice), Some(Vec::new()), "{argv:?}");
+    }
+}
+
 /// A filtered run times only some classes of a target, so its times judge no budget and give no shard advice.
 #[test]
 fn only_a_run_of_all_classes_records_the_class_times() {
@@ -712,6 +798,7 @@ fn json_returns_a_structured_payload_alongside_the_digest() {
     assert_eq!(decoded["flaky"], json!([]));
     assert_eq!(decoded["errors"], json!([]));
     assert_eq!(decoded["shardTimeouts"], json!([]));
+    assert_eq!(decoded["shardAdvice"], json!([]));
     // Every key of the published contract, in its published order, so a rename cannot pass unnoticed.
     let mut keys: Vec<&str> = decoded.as_object().expect("an object").keys().map(String::as_str).collect();
     keys.sort_unstable();
@@ -726,6 +813,7 @@ fn json_returns_a_structured_payload_alongside_the_digest() {
         "flaky",
         "shardTimeouts",
         "errors",
+        "shardAdvice",
         "degraded",
     ];
     sorted_contract.sort_unstable();

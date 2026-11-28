@@ -26,6 +26,7 @@ use bt_core::runtime::{Runtime, SpawnResult, repo_file};
 use bt_core::selector::{
     Resolution, Selector, SelectorKind, apparent_label, as_filter_or_package, canonical_filter, no_tests_hint, resolve_selector,
 };
+use bt_core::shard_advice::{ShardAdvice, shard_advice};
 use bt_core::suites::resolve_suite_run;
 
 /// The Bazel profile of the last run over many targets, relative to the checkout root. It shows the compile and the
@@ -88,6 +89,10 @@ pub(crate) struct JsonPayload {
     /// Full-lane classes over their configured time budget and outside its baseline.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) class_time_budget_violations: Vec<String>,
+    /// The test targets whose class times of the run want more shards than the run gave them, see
+    /// [`bt_core::shard_advice`]. A run with a test filter or with one shard for each target gives none.
+    #[serde(default)]
+    pub(crate) shard_advice: Vec<ShardAdvice>,
     pub(crate) degraded: bool,
 }
 
@@ -121,6 +126,7 @@ pub(crate) fn to_json(result: &RunResult) -> JsonPayload {
         shard_timeouts: result.timeouts.clone(),
         errors: result.build_errors.clone(),
         class_time_budget_violations: Vec::new(),
+        shard_advice: Vec::new(),
         degraded: result.degraded,
     }
 }
@@ -140,6 +146,7 @@ pub(crate) fn infra_payload(message: &str) -> JsonPayload {
         shard_timeouts: Vec::new(),
         errors: vec![message.to_owned()],
         class_time_budget_violations: Vec::new(),
+        shard_advice: Vec::new(),
         degraded: false,
     }
 }
@@ -397,6 +404,14 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
         result.exit_code = exit::TEST_FAILED;
     }
 
+    // A filtered run times only some classes of a target, so its times want too few shards. An unsharded run, also one
+    // with a strategy of the caller, does not give each target the shards of its `shard_count`.
+    let shard_advice = if all_classes && !plan.unsharded && !names_a_sharding_strategy(&plan.passthrough) {
+        shard_advice(&result)
+    } else {
+        Vec::new()
+    };
+
     // The words of bazel are the only evidence when bt reads nothing structural from the run: an INFRA run, and a
     // failed build without a build error. `--verbose` shows all of them already.
     if args.shared.verbose {
@@ -429,6 +444,7 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
     let json = args.shared.json.then(|| {
         let mut payload = to_json(&result);
         payload.class_time_budget_violations = class_time_budget_violations.clone();
+        payload.shard_advice = shard_advice.clone();
         payload
     });
     let text = render_digest(
@@ -440,6 +456,7 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
             no_tests_hint,
             kept_run,
             class_time_budget_violations,
+            shard_advice,
             time: Some(time),
             bazel_log,
         },
@@ -509,6 +526,11 @@ fn spawn_bazel(runtime: &dyn Runtime, command: &[OsString], bazel_args: &[String
     let spawned = runtime.spawn(command, Some(&heartbeat));
     let bep = parse_bep(runtime.read_lines(Path::new(bep_path)), runtime.platform());
     (spawned, bep)
+}
+
+/// Whether the bazel arguments of the caller name a sharding strategy, which wins over the one of bt.
+fn names_a_sharding_strategy(passthrough: &[String]) -> bool {
+    passthrough.iter().any(|argument| argument.starts_with("--test_sharding_strategy"))
 }
 
 /// Whether the run gives each target all its classes: no test filter of bt, of a suite or of the passthrough.

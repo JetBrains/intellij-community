@@ -838,6 +838,41 @@ fn a_discovery_failure_names_the_method_filter() {
     }
 }
 
+/// The advice names the label, the shards and the seconds of the run, and the `shard_count` to set. A target with a shard
+/// timeout that more shards cannot help gets another fix.
+#[test]
+fn the_shard_advice_names_the_count_to_set_in_the_build_file() {
+    let advice = |shards: u32, shard_count: Option<u32>, timed_out: bool| ShardAdvice {
+        label: "//p:t".to_owned(),
+        shards,
+        seconds: 226,
+        shard_count,
+        timed_out,
+    };
+    assert_eq!(
+        render_shard_advice(&advice(1, Some(3), false)),
+        "shards //p:t ran 226 s of test classes in 1 shard: set shard_count = 3 in its BUILD.bazel"
+    );
+    assert_eq!(
+        render_shard_advice(&advice(2, Some(3), true)),
+        "shards //p:t ran 226 s of test classes in 2 shards, and a shard timed out: set shard_count = 3 in its BUILD.bazel"
+    );
+    assert_eq!(
+        render_shard_advice(&advice(8, None, true)),
+        "shards //p:t ran 226 s of test classes in 8 shards, and a shard timed out: more shards cannot help, so raise its timeout or split the class"
+    );
+    let options = RenderOptions {
+        shard_advice: vec![advice(1, Some(3), false)],
+        ..RenderOptions::default()
+    };
+    let text = render_digest(&digest_result(|result| result.targets = vec![digest_target(|_| {})]), &options);
+    assert_eq!(
+        text.lines().nth(1),
+        Some(render_shard_advice(&advice(1, Some(3), false)).as_str()),
+        "{text}"
+    );
+}
+
 /// `//pkg:all --filter a.b.FooTest` is a label, so bt takes the filter. The target without the class exits 42 and
 /// makes the run NO TESTS, but the filter matched in the other target. The hint must not blame the filter.
 #[test]

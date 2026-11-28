@@ -5,6 +5,7 @@ use bt_junit::TestCase;
 
 use bt_core::result::{RunResult, RunStatus, ShardTimeout, TargetResult, filter_matched_no_class, totals_of};
 use bt_core::selector::{is_method_name, is_target_pattern};
+use bt_core::shard_advice::ShardAdvice;
 
 /// Everything a stack trace carries that is not the test.
 ///
@@ -257,6 +258,22 @@ pub(crate) fn render_timeout(timeout: &ShardTimeout) -> String {
     )
 }
 
+/// The line of one target that wants more shards: the label, the shards and the seconds of the run, and the
+/// `shard_count` to set. A target with a shard timeout that more shards cannot help gets another fix.
+pub(crate) fn render_shard_advice(advice: &ShardAdvice) -> String {
+    let timed_out = if advice.timed_out { ", and a shard timed out" } else { "" };
+    let ran = format!(
+        "shards {} ran {} s of test classes in {}{timed_out}",
+        advice.label,
+        advice.seconds,
+        plural(advice.shards, "shard")
+    );
+    match advice.shard_count {
+        Some(count) => format!("{ran}: set shard_count = {count} in its BUILD.bazel"),
+        None => format!("{ran}: more shards cannot help, so raise its timeout or split the class"),
+    }
+}
+
 /// A duration the way the digest shows it: `420ms`, `12.3s`, `4m12s`.
 ///
 /// Tenths are rounded half up in integer arithmetic, so 3750 ms is `3.8s`: the exact decimal value, with no binary
@@ -290,6 +307,8 @@ pub(crate) struct RenderOptions {
     pub(crate) kept_run: Option<String>,
     /// Full-lane classes over their time limit and outside the baseline.
     pub(crate) class_time_budget_violations: Vec<String>,
+    /// The test targets whose class times of the run want more shards than the run gave them.
+    pub(crate) shard_advice: Vec<ShardAdvice>,
     /// Where the time of the run went: the `time` line, and a `note` for a part that is slow for a known reason.
     pub(crate) time: Option<RunTime>,
     /// The repo-relative file that keeps the output of bazel of a run whose build failed.
@@ -371,6 +390,7 @@ impl Default for RenderOptions {
             no_tests_hint: None,
             kept_run: None,
             class_time_budget_violations: Vec::new(),
+            shard_advice: Vec::new(),
             time: None,
             bazel_log: None,
         }
@@ -613,6 +633,7 @@ pub(crate) fn render_digest(result: &RunResult, options: &RenderOptions) -> Stri
     if !options.class_time_budget_violations.is_empty() {
         out.push(format!("class-time budget  {}", options.class_time_budget_violations.join("; ")));
     }
+    out.extend(options.shard_advice.iter().map(render_shard_advice));
 
     while out.last().is_some_and(String::is_empty) {
         out.pop();

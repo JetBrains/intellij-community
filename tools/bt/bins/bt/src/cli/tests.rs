@@ -70,6 +70,7 @@ fn payload() -> JsonPayload {
         shard_timeouts: Vec::new(),
         errors: Vec::new(),
         class_time_budget_violations: Vec::new(),
+        shard_advice: Vec::new(),
         degraded: false,
     }
 }

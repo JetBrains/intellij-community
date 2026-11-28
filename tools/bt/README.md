@@ -11,7 +11,7 @@ Run a test target from the ultimate root. From `community/`, drop the `@communit
 
 | Crate | Content | Bazel test target |
 |---|---|---|
-| `crates/bt-core` | The areas of `bt.json` and their lane tables, selector resolution through accio, the suite catalog, the bazel command line, BEP and `test.xml` reading, and the exit codes of `bt`. `fake` is the in-memory runtime the tests share. | `@community//tools/bt/crates/bt-core:bt-core_test` |
+| `crates/bt-core` | The areas of `bt.json` and their lane tables, selector resolution through accio, the suite catalog, the bazel command line, the shard advice, BEP and `test.xml` reading, and the exit codes of `bt`. `fake` is the in-memory runtime the tests share. | `@community//tools/bt/crates/bt-core:bt-core_test` |
 | `crates/bt-junit` | The JUnit XML reader: a scanner that keeps the cases of a truncated `test.xml`, and the simple-name class pattern. | `@community//tools/bt/crates/bt-junit:bt-junit_test` |
 | `crates/refusal` | The refusal of a person- or agent-facing CLI: a stable code, a message, the exit code, and the details as JSON text. It has no dependency, and each tool keeps its own exit codes. | `@community//tools/bt/crates/refusal:refusal_test` |
 | `bins/bt` | The binary: the command line and the help, one invocation end to end, the text digest, the `--json` payload, and the process boundary. | `@community//tools/bt/bins/bt:bt_test` |
@@ -72,11 +72,24 @@ filter runs its target in one JVM (`--test_sharding_strategy=disabled`), also wh
 a lane table that names one. A `--test_sharding_strategy` after `--` wins over bt. With `forced=N` Bazel also shards
 each Rust clippy target, whose runner does not report sharding, and fails it.
 
+The JUnit runner never splits a top-level class. After a run without a test filter, a `shards` line of the digest names
+each target whose class times of the run want more shards than it ran. A target wants one shard per 90 s, or per the
+seconds of its heaviest top-level class when that class takes more, at most 8. The line names the shards and the
+seconds of the run, and the `shard_count` to set in the `BUILD.bazel`. A target that passed gets the line only when
+its seconds exceed 1.5 times 90 s per shard, so a target near the edge, or a loaded host, gives no line in each run.
+The advice never names a lower count. bt changes no file for it. The `--json` payload lists the same targets in
+`shardAdvice`. A run with a test filter gives no advice, because it times only some classes. An unsharded run, also
+one with a `--test_sharding_strategy` after `--`, gives none either. `crates/bt-core/src/shard_advice.rs` gives the
+rule.
+
 A run over many targets writes the Bazel profile `out/bt/profile.json.gz`. A run of one target writes no profile, so
 the profile of the last run over many targets stays.
 
 A shard that hits the Bazel timeout of its target is a shard timeout. The digest names the shard and the test where it
-stopped, and that test is not a failure. The `--json` payload lists the shard in `shardTimeouts`.
+stopped, and that test is not a failure. The `--json` payload lists the shard in `shardTimeouts`. Such a target also
+gets a `shards` line, without the margin, because its times are lower bounds: it wants one shard more than it ran, but
+no more shards than its top-level classes. When one more shard cannot help, because the classes are no more than the
+shards or one class fills a shard alone, the line says to raise the timeout or to split the class.
 
 The digest of a test run ends with a `time` line: the build of bt by `bt.cmd` (`BT_SELF_BUILD_MS`, from the build
 metrics of its `bazel build`), the two reads of the check record, and the bazel commands with the analysis phase that
