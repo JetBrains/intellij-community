@@ -8,8 +8,11 @@ import java.awt.font.FontRenderContext
  * A getter of a metric, or of a value that the metrics give, fails when the snapshot has no metrics yet.
  * [EditorView.getSnapshotWithMetrics] and [EditorView.getSnapshot] return a snapshot with metrics.
  * Without metrics, [metrics] returns [EditorViewMetrics.UNINITIALIZED] and does not fail.
+ *
+ * A copy keeps the instance of the text layout inputs while their values stay equal, see [textLayoutInputs].
  */
-internal data class EditorViewSnapshot(
+@ConsistentCopyVisibility
+internal data class EditorViewSnapshot private constructor(
   private val fontRenderContext: FontRenderContext,
   private val metrics: EditorViewMetrics,
   private val fontResolver: EditorFontResolver,
@@ -21,6 +24,7 @@ internal data class EditorViewSnapshot(
   private val paintCallback: Runnable?,
   private val gridSpec: CharacterGridSpec?,
   private val insets: EditorInsets,
+  private val textLayoutInputs: TextLayoutInputs,
 ) {
   constructor(
     fontRenderContext: FontRenderContext,
@@ -40,19 +44,16 @@ internal data class EditorViewSnapshot(
     paintCallback = null,
     gridSpec = null,
     insets = insets,
-  )
-
-  private val tabFragment = TabFragment(tabSize, metrics.plainSpaceWidth, caretInsideTabs)
-
-  private val textLayoutInputs = TextLayoutInputs(
-    fontRenderContext = fontRenderContext,
-    editorFonts = fontResolver.editorFonts(),
-    specialCharacterFont = fontResolver.specialCharacterFont(),
-    metrics = metrics,
-    tabFragment = tabFragment,
-    rtlEnabled = rtlEnabled,
-    bidiFlags = bidiFlags,
-    gridSpec = gridSpec,
+    textLayoutInputs = createTextLayoutInputs(
+      fontRenderContext = fontRenderContext,
+      metrics = EditorViewMetrics.UNINITIALIZED,
+      fontResolver = EditorFontResolver.UNINITIALIZED,
+      tabSize = tabSize,
+      bidiFlags = 0,
+      rtlEnabled = rtlEnabled,
+      caretInsideTabs = caretInsideTabs,
+      gridSpec = null,
+    ),
   )
 
   fun fontRenderContext(): FontRenderContext = fontRenderContext
@@ -99,7 +100,7 @@ internal data class EditorViewSnapshot(
    */
   fun tabFragment(): TabFragment {
     requireMetrics()
-    return tabFragment
+    return textLayoutInputs.tabFragment
   }
 
   /**
@@ -128,6 +129,7 @@ internal data class EditorViewSnapshot(
 
   /**
    * Returns the values of this snapshot that a text layout reads.
+   * The instance changes only when a value changes, so a cache of layouts can compare the instances.
    * The snapshot must have metrics and a font resolver, see [EditorView.getSnapshotForTextLayout].
    */
   fun textLayoutInputs(): TextLayoutInputs {
@@ -149,7 +151,7 @@ internal data class EditorViewSnapshot(
     return if (fontRenderContext === this.fontRenderContext) {
       this
     } else {
-      copy(fontRenderContext = fontRenderContext)
+      copy(fontRenderContext = fontRenderContext).withDerivedTextLayoutInputs()
     }
   }
 
@@ -157,7 +159,7 @@ internal data class EditorViewSnapshot(
     return if (metrics === this.metrics) {
       this
     } else {
-      copy(metrics = metrics)
+      copy(metrics = metrics).withDerivedTextLayoutInputs()
     }
   }
 
@@ -165,7 +167,7 @@ internal data class EditorViewSnapshot(
     return if (fontResolver === this.fontResolver) {
       this
     } else {
-      copy(fontResolver = fontResolver)
+      copy(fontResolver = fontResolver).withDerivedTextLayoutInputs()
     }
   }
 
@@ -173,7 +175,7 @@ internal data class EditorViewSnapshot(
     return if (tabSize == this.tabSize) {
       this
     } else {
-      copy(tabSize = tabSize)
+      copy(tabSize = tabSize).withDerivedTextLayoutInputs()
     }
   }
 
@@ -181,7 +183,7 @@ internal data class EditorViewSnapshot(
     return if (bidiFlags == this.bidiFlags) {
       this
     } else {
-      copy(bidiFlags = bidiFlags)
+      copy(bidiFlags = bidiFlags).withDerivedTextLayoutInputs()
     }
   }
 
@@ -189,7 +191,7 @@ internal data class EditorViewSnapshot(
     return if (rtlEnabled == this.rtlEnabled) {
       this
     } else {
-      copy(rtlEnabled = rtlEnabled)
+      copy(rtlEnabled = rtlEnabled).withDerivedTextLayoutInputs()
     }
   }
 
@@ -197,7 +199,7 @@ internal data class EditorViewSnapshot(
     return if (caretInsideTabs == this.caretInsideTabs) {
       this
     } else {
-      copy(caretInsideTabs = caretInsideTabs)
+      copy(caretInsideTabs = caretInsideTabs).withDerivedTextLayoutInputs()
     }
   }
 
@@ -225,7 +227,7 @@ internal data class EditorViewSnapshot(
     return if (gridSpec == this.gridSpec) {
       this
     } else {
-      copy(gridSpec = gridSpec)
+      copy(gridSpec = gridSpec).withDerivedTextLayoutInputs()
     }
   }
 
@@ -236,4 +238,48 @@ internal data class EditorViewSnapshot(
       copy(insets = insets)
     }
   }
+
+  /**
+   * Derives the text layout inputs from the values of this snapshot.
+   * It keeps the instance of the inputs when their values are equal.
+   */
+  private fun withDerivedTextLayoutInputs(): EditorViewSnapshot {
+    val inputs = createTextLayoutInputs(
+      fontRenderContext = fontRenderContext,
+      metrics = metrics,
+      fontResolver = fontResolver,
+      tabSize = tabSize,
+      bidiFlags = bidiFlags,
+      rtlEnabled = rtlEnabled,
+      caretInsideTabs = caretInsideTabs,
+      gridSpec = gridSpec,
+    )
+    return if (inputs == textLayoutInputs) {
+      this
+    } else {
+      copy(textLayoutInputs = inputs)
+    }
+  }
+}
+
+private fun createTextLayoutInputs(
+  fontRenderContext: FontRenderContext,
+  metrics: EditorViewMetrics,
+  fontResolver: EditorFontResolver,
+  tabSize: Int,
+  bidiFlags: Int,
+  rtlEnabled: Boolean,
+  caretInsideTabs: Boolean,
+  gridSpec: CharacterGridSpec?,
+): TextLayoutInputs {
+  return TextLayoutInputs(
+    fontRenderContext = fontRenderContext,
+    editorFonts = fontResolver.editorFonts(),
+    specialCharacterFont = fontResolver.specialCharacterFont(),
+    metrics = metrics,
+    tabFragment = TabFragment(tabSize, metrics.plainSpaceWidth, caretInsideTabs),
+    rtlEnabled = rtlEnabled,
+    bidiFlags = bidiFlags,
+    gridSpec = gridSpec,
+  )
 }

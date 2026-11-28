@@ -6,6 +6,7 @@ import com.intellij.openapi.editor.markup.FontFamilies
 import com.intellij.openapi.editor.markup.TextAttributes
 import com.intellij.testFramework.junit5.TestApplication
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -30,20 +31,32 @@ internal class EditorViewSnapshotTextLayoutTest {
   }
 
   @Test
-  fun `values outside the text layout give no mismatch`() {
+  fun `values outside the text layout keep the inputs`() {
     val viewSnapshot = layoutSnapshot()
     val other = viewSnapshot
       .withInsets(EditorInsets(1, 2, 3, 4))
       .withPaintCallback {}
       .withPrefix(EditorPrefix("prompt> ", TextAttributes(), null))
-    assertNoMismatch(viewSnapshot, other)
+    assertSame(viewSnapshot.textLayoutInputs(), other.textLayoutInputs())
   }
 
   @Test
-  fun `new resolved font families give no mismatch`() {
+  fun `new resolved font families keep the inputs`() {
     val viewSnapshot = layoutSnapshot()
     val other = viewSnapshot.withFontResolver(fontResolver.withFontFamilies(listOf(FontFamilies.of(MISSING_FAMILY))))
-    assertNoMismatch(viewSnapshot, other)
+    assertSame(viewSnapshot.textLayoutInputs(), other.textLayoutInputs())
+  }
+
+  @Test
+  fun `new metrics with equal values keep the inputs`() {
+    val viewSnapshot = layoutSnapshot()
+    assertSame(viewSnapshot.textLayoutInputs(), viewSnapshot.withMetrics(metrics(ascent = 10)).textLayoutInputs())
+  }
+
+  @Test
+  fun `the tab fragment is the one of the inputs`() {
+    val other = layoutSnapshot().withTabSize(8)
+    assertSame(other.textLayoutInputs().tabFragment, other.tabFragment())
   }
 
   @Test

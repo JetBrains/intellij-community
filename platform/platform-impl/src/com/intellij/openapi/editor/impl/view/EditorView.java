@@ -11,7 +11,6 @@ import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.editor.CustomFoldRegion;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.editor.EditorSettings;
-import com.intellij.openapi.editor.EditorThreading;
 import com.intellij.openapi.editor.FoldRegion;
 import com.intellij.openapi.editor.LogicalPosition;
 import com.intellij.openapi.editor.ScrollingModel;
@@ -50,6 +49,7 @@ import com.intellij.openapi.util.Key;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.util.DocumentInternalUtil;
 import com.intellij.util.concurrency.annotations.RequiresEdt;
+import com.intellij.util.ui.JdkConstants.FontStyle;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -78,7 +78,6 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReferenceFieldUpdater;
 
 /**
@@ -99,7 +98,6 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
 
   private volatile EditorViewSnapshot mySnapshot;
   private final PropertyChangeListener myInsetsListener = _ -> updateInsets();
-  private final AtomicInteger myFoldRegionLayoutGeneration = new AtomicInteger();
   private final EditorImpl myEditor;
   private final EditorModel myEditorModel;
   private final DocumentEx myDocument;
@@ -471,7 +469,6 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
     });
     myLogicalPositionCache.reset(false, getTabSize());
     myTextLayoutCache.resetToDocumentSize(false);
-    invalidateFoldRegionLayouts();
     mySizeManager.reset();
   }
 
@@ -654,23 +651,38 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
     return myMapper.getRightAlignmentMarginX();
   }
 
+  /**
+   * Returns the layout of the placeholder of a collapsed fold region.
+   * A cached layout is valid while the text layout inputs and the font style of the placeholder stay the same.
+   * A change of the placeholder text drops it, see {@link #invalidateFoldRegionLayout}.
+   */
   @NotNull LineLayout getFoldRegionLayout(@NotNull FoldRegion foldRegion) {
-    int generation = myFoldRegionLayoutGeneration.get();
+    EditorViewSnapshot viewSnapshot = getSnapshotForTextLayout();
+    TextLayoutInputs inputs = viewSnapshot.textLayoutInputs();
+    TextAttributes placeholderAttributes = getFoldingModel().getPlaceholderAttributes();
+    @FontStyle int fontStyle = placeholderAttributes == null ? Font.PLAIN : placeholderAttributes.getFontType();
     FoldRegionTextLayout cached = foldRegion.getUserData(FOLD_REGION_TEXT_LAYOUT);
-    if (cached == null || cached.generation() != generation) {
-      TextAttributes placeholderAttributes = getFoldingModel().getPlaceholderAttributes();
+    if (cached == null || cached.inputs() != inputs || cached.fontStyle() != fontStyle) {
       LineLayout layout = LineLayout.createForStandaloneText(
         this,
+        viewSnapshot,
         StringUtil.replace(foldRegion.getPlaceholderText(), "\n", " "),
-        placeholderAttributes == null ? Font.PLAIN : placeholderAttributes.getFontType()
+        fontStyle
       );
-      cached = new FoldRegionTextLayout(generation, layout);
+      cached = new FoldRegionTextLayout(inputs, fontStyle, layout);
       foldRegion.putUserData(FOLD_REGION_TEXT_LAYOUT, cached);
     }
     return cached.layout();
   }
 
-  private record FoldRegionTextLayout(int generation, @NotNull LineLayout layout) {}
+  /**
+   * The layout of a fold placeholder, with the text layout inputs and the font style that it was laid out with.
+   */
+  private record FoldRegionTextLayout(
+    @NotNull TextLayoutInputs inputs,
+    @FontStyle int fontStyle,
+    @NotNull LineLayout layout
+  ) {}
 
   /**
    * Returns the font resolver of the current font settings.
@@ -859,10 +871,6 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
     }
   }
 
-  private void invalidateFoldRegionLayouts() {
-    EditorThreading.run(() -> myFoldRegionLayoutGeneration.incrementAndGet());
-  }
-
   public float getPlainSpaceWidth() {
     return getSnapshotWithMetrics().plainSpaceWidth();
   }
@@ -1015,10 +1023,8 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
    * Returns the prefix layout, and computes it when the snapshot holds {@link #NOT_INITIALIZED_PREFIX}.
    */
   private @Nullable LineLayout getOrComputePrefixLayout() {
-    // force the metrics and font resolver calculations to avoid nested CAS loop in createForStandaloneText
-    getSnapshotForTextLayout();
     while (true) {
-      EditorViewSnapshot snapshot = mySnapshot;
+      EditorViewSnapshot snapshot = getSnapshotForTextLayout();
       LineLayout layout = snapshot.prefixLayout();
       if (layout != NOT_INITIALIZED_PREFIX) {
         return layout;
@@ -1028,7 +1034,7 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
       // setPrefix rejects a text without attributes, so the last test only makes the null safety local.
       LineLayout newPrefixLayout = prefixText == null || prefixText.isEmpty() || attributes == null
                                    ? null
-                                   : LineLayout.createForStandaloneText(this, prefixText, attributes.getFontType());
+                                   : LineLayout.createForStandaloneText(this, snapshot, prefixText, attributes.getFontType());
       EditorViewSnapshot newSnapshot = snapshot.withPrefixLayout(newPrefixLayout);
       if (SNAPSHOT_UPDATER.compareAndSet(this, snapshot, newSnapshot)) {
         return newPrefixLayout;
@@ -1235,7 +1241,6 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
     }
     invalidateAnimationCaches(null);
     myTextLayoutCache.resetToDocumentSize(false);
-    invalidateFoldRegionLayouts();
     getSoftWrapModel().onTextWidthsChanged();
     getFoldingModel().updateCachedOffsets();
     // TODO IJPL-255731: also invalidate the cached visual line widths of mySizeManager.

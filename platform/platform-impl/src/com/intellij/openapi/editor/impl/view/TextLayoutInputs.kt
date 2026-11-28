@@ -7,6 +7,7 @@ import java.awt.font.FontRenderContext
 /**
  * The values of a view snapshot that a text layout reads, see [EditorViewSnapshot.textLayoutInputs].
  * A text layout with equal inputs gives the same result.
+ * A view snapshot keeps the same instance while the values stay equal, so a cache can compare the instances.
  * The editor fonts are equal only as the same instance, so a new font resolver gives new inputs.
  * The resolved font families do not count, see [EditorFontResolver.withFontFamilies].
  */

@@ -70,12 +70,13 @@ public final class EditorLineExtensions {
 
   @NotNull List<LineExtensionLayout> getLayout(int logicalLine) {
     ArrayList<LineExtensionLayout> layout = null;
+    EditorViewSnapshot viewSnapshot = view.getSnapshotForTextLayout();
     for (var extension : extensions) {
       for (LineExtensionInfo info : extension.apply(logicalLine)) {
         if (layout == null) {
           layout = new ArrayList<>();
         }
-        LineLayout text = LineLayout.createForStandaloneText(view, info.getText(), info.getFontType());
+        LineLayout text = LineLayout.createForStandaloneText(view, viewSnapshot, info.getText(), info.getFontType());
         layout.add(new LineExtensionLayout(info, text));
       }
     }
@@ -90,7 +91,7 @@ public final class EditorLineExtensions {
             if (layout == null) {
               layout = new ArrayList<>();
             }
-            LineLayout text = LineLayout.createForStandaloneText(view, info.getText(), info.getFontType());
+            LineLayout text = LineLayout.createForStandaloneText(view, viewSnapshot, info.getText(), info.getFontType());
             layout.add(new LineExtensionLayout(info, text));
           }
         }

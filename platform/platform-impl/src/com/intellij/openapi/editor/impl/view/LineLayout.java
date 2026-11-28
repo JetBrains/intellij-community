@@ -45,13 +45,19 @@ sealed abstract class LineLayout permits SingleChunkLayout, MultiChunkLayout, Li
   /**
    * Creates a layout for an arbitrary piece of text (using a common font style).
    * <p>
-   * Lays out supplied text eagerly with one font style, performs bidi independently of document highlighting, and precomputes width
+   * Lays out supplied text eagerly with one font style, performs bidi independently of document highlighting, and precomputes width.
+   * It takes the view values from {@code viewSnapshot}.
+   * The snapshot must have metrics and a font resolver, see {@link EditorView#getSnapshotForTextLayout}.
    */
-  static @NotNull LineLayout createForStandaloneText(@NotNull EditorView view, @NotNull CharSequence text, @FontStyle int fontStyle) {
+  static @NotNull LineLayout createForStandaloneText(
+    @NotNull EditorView view,
+    @NotNull EditorViewSnapshot viewSnapshot,
+    @NotNull CharSequence text,
+    @FontStyle int fontStyle
+  ) {
     if (text.isEmpty()) {
       return new LineLayoutWithSize(new SingleChunkLayout(null));
     }
-    EditorViewSnapshot viewSnapshot = view.getSnapshotForTextLayout();
     List<LineBidiRun> runs = createRunsForStandaloneText(view, viewSnapshot, text, fontStyle);
     EndColumnSource endColumnSource = (run, startColumn) -> DocumentInternalUtil.calcLogicalColumn(
       text,
