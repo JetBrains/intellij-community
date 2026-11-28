@@ -14,6 +14,7 @@ import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.ModalityState;
 import com.intellij.openapi.module.Module;
 import com.intellij.python.pyproject.model.evolution.EvoPyProjectModelKt;
+import com.intellij.python.pyproject.model.api.PyProjectDataKeys;
 import com.jetbrains.python.project.PyProject;
 import com.jetbrains.python.project.PyProjectRootsKt;
 import com.intellij.openapi.project.Project;
@@ -68,8 +69,7 @@ public class SetupTaskChooserAction extends AnAction {
 
   @Override
   public void update(@NotNull AnActionEvent e) {
-    final Module module = e.getData(PlatformCoreDataKeys.MODULE);
-    final PyProject pyProject = module != null ? PyProjectRootsKt.getPyProject(module) : null;
+    final PyProject pyProject = e.getData(PyProjectDataKeys.PY_PROJECT);
     e.getPresentation().setEnabled(pyProject != null && PyPackageUtil.hasSetupPy(pyProject) && EvoPyProjectModelKt.getInterpreterIfReady(pyProject) != null);
   }
 

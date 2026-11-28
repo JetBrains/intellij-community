@@ -1,0 +1,17 @@
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+package com.intellij.python.pyproject.model.api
+
+import com.intellij.openapi.actionSystem.DataKey
+import com.jetbrains.python.project.PyProject
+import org.jetbrains.annotations.ApiStatus
+
+@ApiStatus.Internal
+object PyProjectDataKeys {
+  /**
+   * The [PyProject] of the context, as it is now. A data rule gives it from the module of the context. The value is
+   * lazy, so read it in a background `update`, see [com.intellij.openapi.actionSystem.ActionUpdateThread.BGT]. The EDT
+   * gets no value.
+   */
+  @JvmField
+  val PY_PROJECT: DataKey<PyProject> = DataKey.create("python.pyProject")
+}

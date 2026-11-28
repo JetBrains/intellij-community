@@ -3,6 +3,9 @@
 
 package com.intellij.python.junit5Tests.unit
 
+import com.intellij.openapi.actionSystem.CustomizedDataContext
+import com.intellij.openapi.actionSystem.DataContext
+import com.intellij.openapi.actionSystem.PlatformCoreDataKeys
 import com.intellij.openapi.application.edtWriteAction
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.module.ModuleManager
@@ -10,6 +13,7 @@ import com.intellij.openapi.roots.ModuleRootModificationUtil
 import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.python.junit5Tests.framework.pyProjectFixture
+import com.intellij.python.pyproject.model.api.PyProjectDataKeys
 import com.intellij.python.pyproject.model.evolution.EvoPyProjectModel
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.util.PlatformUtils
@@ -172,6 +176,16 @@ internal class PyProjectRootsTest {
   fun `only the Python project at the base dir of the project is main`() {
     assertThat(mainPyProjectFixture.get().isMain).isTrue()
     assertThat(pyProject.isMain).isFalse()
+  }
+
+  @Test
+  fun `the data context gives the Python project of its module in a background thread`(): Unit = timeoutRunBlocking {
+    val module = pyProject.residesOnModule
+    val context = CustomizedDataContext.withSnapshot(DataContext.EMPTY_CONTEXT) { sink -> sink[PlatformCoreDataKeys.MODULE] = module }
+
+    val fromContext = withContext(Dispatchers.Default) { readAction { context.getData(PyProjectDataKeys.PY_PROJECT) } }
+
+    assertThat(fromContext).isEqualTo(pyProject)
   }
 
   @Test

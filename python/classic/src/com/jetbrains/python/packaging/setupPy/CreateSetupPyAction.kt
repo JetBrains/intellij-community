@@ -6,6 +6,7 @@ import com.intellij.ide.fileTemplates.FileTemplateManager
 import com.intellij.ide.fileTemplates.actions.AttributesDefaults
 import com.intellij.ide.fileTemplates.actions.CreateFromTemplateAction
 import com.intellij.ide.fileTemplates.ui.CreateFromTemplateDialog
+import com.intellij.python.pyproject.model.api.PyProjectDataKeys
 import com.intellij.ide.util.PropertiesComponent
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.CommonDataKeys
@@ -41,9 +42,8 @@ class CreateSetupPyAction : CreateFromTemplateAction(
   }
 
   override fun update(e: AnActionEvent) {
-    val module = e.getData<Module?>(PlatformCoreDataKeys.MODULE)
-    val pyProject = module?.pyProject
-    e.presentation.setEnabled(module != null && (pyProject == null || !PyPackageUtil.hasSetupPy(pyProject)))
+    val pyProject = e.getData(PyProjectDataKeys.PY_PROJECT)
+    e.presentation.setEnabled(pyProject != null && !PyPackageUtil.hasSetupPy(pyProject))
   }
 
   public override fun getAttributesDefaults(dataContext: DataContext): AttributesDefaults {
