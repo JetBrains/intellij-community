@@ -22,6 +22,13 @@ For intentions, completion, and other code insight, read the other sections of [
 Before you write test data for an inspection, a quick fix, or an intention, read [Test data coverage](docs/fir-ide/architecture/code-insights.md#test-data-coverage).
 Plan the cases first. Reuse the Kotlin compiler tests for the same diagnostic.
 
+## Generated tests
+
+Generate the test classes only with the "Generate Kotlin Tests" run configuration, through the IDE MCP server.
+If the MCP server is not available, or the run configuration does not start, stop the task.
+Tell the user the error. The user must fix the MCP problem before the work continues.
+Do not edit a generated test class by hand, and do not use a script instead.
+
 ## Commit messages
 
 These rules override the `commits` skill for a change in the Kotlin plugin.

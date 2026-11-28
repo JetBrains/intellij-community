@@ -451,6 +451,7 @@ Put the test data in `idea/tests/testData/quickfix/<group>/`. Use an existing gr
 - Add `<case>.kt`. Put `<caret>` on the element that has the diagnostic.
 - Put the action hint on the first line: `// "<action text>" "true"`.
   Use `"false"` for a negative test. The test then checks that the action is not available.
+  A negative test also checks the errors. If the diagnostic stays, add a `K2_AFTER_ERROR` line equal to each `K2_ERROR` line.
 - Add `<case>.kt.after` for each `"true"` case. Copy the `.kt` file and change the code to the expected result.
   The `.after` file keeps all the directives.
 - Add a `"false"` test for each case where the factory returns no fix.
@@ -514,12 +515,15 @@ For a new group, add `model("$idea/quickfix/<group>", ...)` to each applicable `
 
 Run the "Generate Kotlin Tests" run configuration, and commit each changed generated class.
 
-Run the tests from the `community` directory:
+Run the tests from the repository root:
 
 ```shell
-./tests.cmd --module intellij.kotlin.codeInsight.fixes.tests \
-  --test 'org.jetbrains.kotlin.idea.k2.codeinsight.fixes.HighLevelQuickFixTestGenerated$Nullables'
+./community/tools/bt.cmd '@community//plugins/kotlin/code-insight/fixes-k2/tests:tests_test' \
+  --filter 'org.jetbrains.kotlin.idea.k2.codeinsight.fixes.HighLevelQuickFixTestGenerated$Nullables'
 ```
+
+The runner finds a nested class only through its outer class.
+So this command runs all the tests of `HighLevelQuickFixTestGenerated`. It takes about 8 minutes.
 
 ### Quality checklist
 
@@ -529,7 +533,8 @@ For each category that applies, add a negative test, a fix, or both.
 | Category | What to check |
 |---|---|
 | Fix does not help | The fix must remove the diagnostic and add no new error. Check error types, existing modifiers, enum entries, generated members such as `copy`, `Unit` and `Unit?`, and smart casts. Use `KaSubtypingErrorTypePolicy.STRICT` for subtype checks. |
-| PSI forms | Test the plain, qualified, safe call, infix, nested, type reference, `when` subject, destructuring, constructor, and local forms. |
+| Type changes | The fix must keep the type of the changed expression, or change the declaration type with it. A diagnostic parameter can list more candidates than the safe ones. For example, RECEIVER_SHADOWED_BY_CONTEXT_PARAMETER matches with the star-projected receiver type, so `Box<Int>` is a candidate for `Box<String>`. Test a generic type with other type arguments. Check that a new call such as `contextOf<T>()` is not ambiguous. |
+| PSI forms | Test the plain, qualified, safe call, infix, nested, type reference, `when` subject, destructuring, constructor, and local forms. For a return value, test the `return` expression, the expression body of a function and of a getter, and an expression in parentheses. |
 | Diagnostic changes | The compiler can move or split a diagnostic. Register every diagnostic class, and pin `LANGUAGE_VERSION` in tests that depend on it. |
 | Action text | The text names the real change. It is specific enough for the Fix All label. Names with backticks render correctly. |
 | Priority and duplicates | Set the priority through `Presentation`. Do not offer the same fix from two factories. Remove duplicate targets. |
@@ -652,6 +657,9 @@ For each case:
 | `// FILE: A.java` and `// FILE: B.kt` | A multi-file test, or a Java file next to the test |
 | Other errors in the code | `// K2_ERROR:` lines, or remove the code |
 | `// RUN_PIPELINE_TILL`, `// ISSUE`, `GENERATED_FIR_TAGS` | Remove |
+
+The compiler test data can have no case for a form, for example an expression body.
+Then take the case from the issue or from a related form, and write in the commit message that the compiler test data has no such case.
 
 A compiler case can be wrong for the IDE action. The diagnostic can be correct, but the fix can make it worse.
 Then make it a negative case, or leave it out and write the reason in the commit message.
