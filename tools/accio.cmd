@@ -30,8 +30,8 @@ GOTO :CMDSCRIPT
 
 set -eu
 
-TOOL_VERSION="0.51.0-45b45d9"
-ACCIO_ARCHIVE_VERSION="v0.51.0"
+TOOL_VERSION="0.52.1-e431a42"
+ACCIO_ARCHIVE_VERSION="v0.52.1"
 
 # Exit code 0 when version $1 is at or above version $2 (major.minor.patch). An unparsable version is older.
 accio_at_least() {
@@ -95,12 +95,12 @@ export TOOL_NAME="accio"
 export TOOL_VERSION
 
 # SHA-256 checksums for each platform
-export TOOL_CHECKSUM_LINUX_X64="f6b3e4bdc826059587f4fed8d38efacd0306518d1863e343458344c30cf44be0"
-export TOOL_CHECKSUM_LINUX_ARM64="334581aaec747f6934bbb35b549737b5808c8f97e8bda89e1ff24cca59a16ca3"
-export TOOL_CHECKSUM_WINDOWS_X64="b78ff1778009d2a339393c60906e336015295ef023f00a2d938fb077a89d3b4f"
-export TOOL_CHECKSUM_WINDOWS_ARM64="528fc3c30d95ea238116b5d6d9f0a0ef31f627642185174e0bd805e7fd4b31b6"
-export TOOL_CHECKSUM_MACOS_X64="578d28aa08b6efd082bb1d9f439a7de58ec24571623446e6add0dcfbc5b2b85a"
-export TOOL_CHECKSUM_MACOS_ARM64="7b9a8e344ef82570eebfb6e3dd2c97b147273071fa540ba675ac8d9fd692874a"
+export TOOL_CHECKSUM_LINUX_X64="67661a68ca946761408781d5054b1ba6facdb941eb7d864ba9c5457c09c9bc1b"
+export TOOL_CHECKSUM_LINUX_ARM64="786555fddc8b5cd62f48ccd4baa361b720e16d68a389ba217554dcc233c08e87"
+export TOOL_CHECKSUM_WINDOWS_X64="0c2335715e1889d3b93a74b945a286c61a142c053b48f4c6e0ebfd514ed5d574"
+export TOOL_CHECKSUM_WINDOWS_ARM64="f137fef90d3eeffaba6561590a52a89b130550409e9528d07bc731f8866916da"
+export TOOL_CHECKSUM_MACOS_X64="78535f9f33131663a8beff12ba4ce83c00d572aef12985da013fbcd82fece990"
+export TOOL_CHECKSUM_MACOS_ARM64="ede9832237fa05ce431bdbe10de5ba5e8af0a8ddeb212abd01a5eb0640d903d0"
 
 # Download URLs (intellij-build-dependencies through the cache redirector)
 base="https://cache-redirector.jetbrains.com/files/p/ij/intellij-build-dependencies/accio/${TOOL_VERSION}/accio-${ACCIO_ARCHIVE_VERSION}"
@@ -130,8 +130,8 @@ REM IMPORTANT: After updating TOOL_VERSION or checksums, you MUST run:
 REM   set TOOL_VERIFY_ALL_PLATFORMS=1 && community\tools\accio.cmd
 REM to verify all platform checksums before committing.
 
-set "TOOL_VERSION=0.51.0-45b45d9"
-set "ACCIO_ARCHIVE_VERSION=v0.51.0"
+set "TOOL_VERSION=0.52.1-e431a42"
+set "ACCIO_ARCHIVE_VERSION=v0.52.1"
 
 REM An accio.exe on the PATH wins over the pin when its version is at or above the pin.
 REM A cache file holds its version by path, size and time, so a normal call starts no extra process.
@@ -187,12 +187,12 @@ REM accio configuration
 set "TOOL_NAME=accio"
 
 REM SHA-256 checksums for each platform
-set "TOOL_CHECKSUM_LINUX_X64=f6b3e4bdc826059587f4fed8d38efacd0306518d1863e343458344c30cf44be0"
-set "TOOL_CHECKSUM_LINUX_ARM64=334581aaec747f6934bbb35b549737b5808c8f97e8bda89e1ff24cca59a16ca3"
-set "TOOL_CHECKSUM_WINDOWS_X64=b78ff1778009d2a339393c60906e336015295ef023f00a2d938fb077a89d3b4f"
-set "TOOL_CHECKSUM_WINDOWS_ARM64=528fc3c30d95ea238116b5d6d9f0a0ef31f627642185174e0bd805e7fd4b31b6"
-set "TOOL_CHECKSUM_MACOS_X64=578d28aa08b6efd082bb1d9f439a7de58ec24571623446e6add0dcfbc5b2b85a"
-set "TOOL_CHECKSUM_MACOS_ARM64=7b9a8e344ef82570eebfb6e3dd2c97b147273071fa540ba675ac8d9fd692874a"
+set "TOOL_CHECKSUM_LINUX_X64=67661a68ca946761408781d5054b1ba6facdb941eb7d864ba9c5457c09c9bc1b"
+set "TOOL_CHECKSUM_LINUX_ARM64=786555fddc8b5cd62f48ccd4baa361b720e16d68a389ba217554dcc233c08e87"
+set "TOOL_CHECKSUM_WINDOWS_X64=0c2335715e1889d3b93a74b945a286c61a142c053b48f4c6e0ebfd514ed5d574"
+set "TOOL_CHECKSUM_WINDOWS_ARM64=f137fef90d3eeffaba6561590a52a89b130550409e9528d07bc731f8866916da"
+set "TOOL_CHECKSUM_MACOS_X64=78535f9f33131663a8beff12ba4ce83c00d572aef12985da013fbcd82fece990"
+set "TOOL_CHECKSUM_MACOS_ARM64=ede9832237fa05ce431bdbe10de5ba5e8af0a8ddeb212abd01a5eb0640d903d0"
 
 REM Download URLs (intellij-build-dependencies through the cache redirector)
 set "ACCIO_BASE_URL=https://cache-redirector.jetbrains.com/files/p/ij/intellij-build-dependencies/accio/%TOOL_VERSION%/accio-%ACCIO_ARCHIVE_VERSION%"
