@@ -159,6 +159,26 @@ internal class FoldRegionTextLayoutTest {
     }
   }
 
+  @Test
+  fun `a tab in a placeholder takes one column`(): Unit = timeoutRunBlocking {
+    withEditor { editor ->
+      editor.settings.setTabSize(4)
+      val region = addFoldRegion(editor, 0, 5, "a\tb")
+      editor.foldingModel.runBatchFoldingOperation { region.isExpanded = false }
+      val view = editor.view
+      assertEquals(
+        listOf(0, 1, 2, 3),
+        (0..3).map { view.offsetToVisualColumnInFoldRegion(region, it, false) },
+        "The placeholder lays out its tab as a glyph, so the tab takes one column",
+      )
+      assertEquals(
+        listOf(0, 1, 2, 3),
+        (0..3).map { view.visualColumnToOffsetInFoldRegion(region, it, true) },
+        "Each column of the placeholder maps back to the offset of its character",
+      )
+    }
+  }
+
   private fun addFoldRegion(editor: EditorImpl, start: Int, end: Int, placeholder: String): FoldRegion {
     lateinit var region: FoldRegion
     editor.foldingModel.runBatchFoldingOperation {

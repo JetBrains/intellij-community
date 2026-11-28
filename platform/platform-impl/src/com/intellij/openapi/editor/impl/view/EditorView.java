@@ -47,7 +47,6 @@ import com.intellij.openapi.editor.registry.EditorRegistry;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.util.Key;
 import com.intellij.openapi.util.text.StringUtil;
-import com.intellij.util.DocumentInternalUtil;
 import com.intellij.util.concurrency.annotations.RequiresEdt;
 import com.intellij.util.ui.JdkConstants.FontStyle;
 import org.jetbrains.annotations.ApiStatus;
@@ -372,7 +371,7 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
       leanTowardsLargerOffsets = true;
     }
     int maxColumn = 0;
-    int logicalColumn = DocumentInternalUtil.calcLogicalColumn(text, 0, 0, offset, getTabSize());
+    int logicalColumn = StandaloneTextLayout.logicalColumn(text, offset);
     for (PositionedLineFragment fragment : getFoldRegionLayout(region).getFragmentsInVisualOrder(0)) {
       int minLogicalColumn = fragment.getMinLogicalColumn();
       int maxLogicalColumn = fragment.getMaxLogicalColumn();
@@ -396,7 +395,7 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
           visualColumn == startVC && leansRight ||
           visualColumn == endVC && !leansRight) {
         int logicalColumn = fragment.visualToLogicalColumn(visualColumn);
-        return DocumentInternalUtil.calcLogicalOffset(text, logicalColumn, 0, 0, text.length(), getTabSize());
+        return StandaloneTextLayout.logicalOffset(text, logicalColumn);
       }
     }
     return text.length();

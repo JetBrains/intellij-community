@@ -26,6 +26,11 @@ final class StandaloneTextLayout {
 
   private static final StandaloneTextLayout EMPTY = new StandaloneTextLayout(new Run[0]);
 
+  /**
+   * A tab is a glyph in a standalone text, so it takes one logical column.
+   */
+  private static final int TAB_SIZE = 1;
+
   private final Run @NotNull [] runsInVisualOrder;
   private final float width;
 
@@ -71,7 +76,7 @@ final class StandaloneTextLayout {
         bidiRun.getStartOffset(),
         startColumn,
         bidiRun.getEndOffset(),
-        viewSnapshot.tabSize()
+        TAB_SIZE
       );
       List<LineFragment> fragments = new ArrayList<>();
       for (LineChunk chunk : bidiRun.getChunks(text, 0)) {
@@ -102,6 +107,20 @@ final class StandaloneTextLayout {
 
   float getWidth() {
     return width;
+  }
+
+  /**
+   * Returns the logical column at {@code offset} of a text in this layout. A tab takes one column, because it is a glyph here.
+   */
+  static int logicalColumn(@NotNull CharSequence text, int offset) {
+    return DocumentInternalUtil.calcLogicalColumn(text, 0, 0, offset, TAB_SIZE);
+  }
+
+  /**
+   * Returns the offset at {@code column} of a text in this layout, see {@link #logicalColumn}.
+   */
+  static int logicalOffset(@NotNull CharSequence text, int column) {
+    return DocumentInternalUtil.calcLogicalOffset(text, column, 0, 0, text.length(), TAB_SIZE);
   }
 
   /**
