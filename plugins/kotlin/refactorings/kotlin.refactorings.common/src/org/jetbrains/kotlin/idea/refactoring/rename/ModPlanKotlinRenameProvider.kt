@@ -2,7 +2,6 @@
 package org.jetbrains.kotlin.idea.refactoring.rename
 
 import com.intellij.model.SymbolPointer
-import com.intellij.psi.ElementManipulators
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFileSystemItem
 import com.intellij.psi.PsiMember
@@ -83,7 +82,7 @@ import org.jetbrains.kotlin.resolve.ImportPath
 abstract class ModPlanKotlinRenameProvider<P : RenamePsiElementProcessor>(protected val processor: P) :
     ModPlanBridgeRenameProvider(processor.javaClass) {
     /** @return true if `canProcessElement` of the legacy processor of this provider accepts [element] */
-    open fun processorAccepts(element: PsiElement): Boolean = processor.canProcessElement(element)
+    internal open fun processorAccepts(element: PsiElement): Boolean = processor.canProcessElement(element)
 
     /** The legacy rename gives [subject] to the processor. */
     override fun isOwner(subject: SymbolPointer): Boolean {
@@ -173,8 +172,8 @@ abstract class ModPlanKotlinRenameProvider<P : RenamePsiElementProcessor>(protec
             is RenameKotlinPropertyProcessor.PropertyMethodWrapper -> emptyList()
             // The facade class of a renamed file gets its name with the file: only its usages are renamed.
             is RenameKotlinFileProcessor.FileRenamingPsiClassWrapper -> emptyList()
-            is KtLightClassForFacade -> facadeEdits(element, newName)
-            is KtLightMethod -> listOfNotNull(lightMethodEdit(element, newName))
+            is KtLightClassForFacade -> RenameLightElementsHelper.facadeEdits(element, newName)
+            is KtLightMethod -> listOfNotNull(RenameLightElementsHelper.lightMethodEdit(element, newName))
             else -> listOf(ModPlanRenameUtil.declarationEdit(declaration, newName))
         }
     }
@@ -266,36 +265,6 @@ abstract class ModPlanKotlinRenameProvider<P : RenamePsiElementProcessor>(protec
         if (declaration !is KtProperty && declaration !is KtParameter || declaration is KtProperty && declaration.isLocal) return null
         val name = (declaration as KtNamedDeclaration).name ?: return null
         return AccessorNames(JvmAbi.getterName(name), JvmAbi.setterName(name))
-    }
-
-    /** The edit of the declaration of a light method, as [RenameLightElementsHelper.renameLightMethod] writes it. */
-    private fun lightMethodEdit(method: KtLightMethod, newName: String): ModPlanEdit? {
-        return when (val rename = RenameLightElementsHelper.lightMethodRename(method, newName)) {
-            is RenameLightElementsHelper.LightMethodRename.DeleteJvmName -> ModPlanEdit.delete(rename.annotation.unwrapped ?: rename.annotation)
-            is RenameLightElementsHelper.LightMethodRename.ReplaceJvmName -> ModPlanEdit.update(rename.nameExpression) { copy ->
-                copy.replace(KtPsiFactory(copy.project).createStringTemplate(rename.name))
-            }
-            is RenameLightElementsHelper.LightMethodRename.RenameOrigin -> ModPlanRenameUtil.declarationEdit(rename.origin, rename.name)
-            null -> null
-        }
-    }
-
-    /** The edits of the files of a facade class, as [RenameLightElementsHelper.renameFacadeLightClass] writes them. */
-    private fun facadeEdits(facade: KtLightClassForFacade, newName: String): List<ModPlanEdit> {
-        return facade.files.mapNotNull { file -> RenameLightElementsHelper.facadeFileRename(file, newName) }.map { rename ->
-            when (rename) {
-                is RenameLightElementsHelper.FacadeFileRename.DeleteJvmName -> ModPlanEdit.delete(rename.annotation)
-                is RenameLightElementsHelper.FacadeFileRename.RenameFile -> ModPlanRenameUtil.declarationEdit(rename.file, rename.newFileName)
-                is RenameLightElementsHelper.FacadeFileRename.AddJvmName -> {
-                    val name = rename.name
-                    ModPlanEdit.update(rename.file) { copy -> RenameLightElementsHelper.addJvmName(copy, name) }
-                }
-                is RenameLightElementsHelper.FacadeFileRename.ReplaceJvmName -> {
-                    val name = rename.name
-                    ModPlanEdit.update(rename.nameExpression) { copy -> ElementManipulators.handleContentChange(copy, name) }
-                }
-            }
-        }
     }
 
     /**
