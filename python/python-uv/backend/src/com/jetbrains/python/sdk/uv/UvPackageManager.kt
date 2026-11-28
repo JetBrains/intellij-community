@@ -38,7 +38,11 @@ import com.jetbrains.python.packaging.packageRequirements.cachedDependencyTree
 import com.jetbrains.python.packaging.packageRequirements.collectAllNames
 import com.jetbrains.python.packaging.packageRequirements.extractDeclaredDependencies
 import com.jetbrains.python.packaging.packageRequirements.packagesUnavailable
+import com.jetbrains.python.project.PyProject
 import com.jetbrains.python.project.PyProject.Companion.asPyProject
+import com.jetbrains.python.project.asPyProjectOrCandidate
+import com.jetbrains.python.project.name
+import com.jetbrains.python.project.project
 import com.jetbrains.python.psi.LanguageLevel
 import com.jetbrains.python.requirements.PyDependenciesFile
 import com.jetbrains.python.uv.UV_LOCK
@@ -88,12 +92,12 @@ class UvPackageManager internal constructor(
   override suspend fun installPackageCommand(
     installRequest: PythonPackageInstallRequest,
     options: List<String>,
-    module: Module?,
+    pyProject: PyProject?,
     dependencyGroup: PyDependencyGroup?,
   ): PyResult<Unit> {
     return withUv { uv ->
-      if (module != null) {
-        val packageName = resolvePackageName(module)
+      if (pyProject != null) {
+        val packageName = resolvePackageName(pyProject)
         uv.addDependency(installRequest, options, PyWorkspaceMember(packageName), dependencyGroup)
       }
       else {
@@ -262,10 +266,9 @@ class UvPackageManager internal constructor(
 
   override fun updateLockedActionName(): @Nls String = message("python.uv.update.lock")
 
-  private suspend fun resolvePackageName(module: Module): String {
-    val pyProject = module.asPyProject() ?: return module.name
-    val pyProjectFile = PyProjectToml.findPyProjectTomlFile(pyProject) ?: return module.name
-    return PyProjectToml.parseCached(module.project, pyProjectFile.virtualFile)?.project?.name ?: module.name
+  private suspend fun resolvePackageName(pyProject: PyProject): String {
+    val pyProjectFile = PyProjectToml.findPyProjectTomlFile(pyProject) ?: return pyProject.name
+    return PyProjectToml.parseCached(pyProject.project, pyProjectFile.virtualFile)?.project?.name ?: pyProject.name
   }
 
   override suspend fun resolveDependencyFilesTree(): List<PyDependenciesFile> {
@@ -340,8 +343,8 @@ private class UvWorkspaceSupport(private val project: Project, private val inter
     return result
   }
 
-  override suspend fun resolveModule(member: PyWorkspaceMember): Module? {
-    return getProjectModules().firstOrNull { module ->
+  override suspend fun resolvePyProject(member: PyWorkspaceMember): PyProject? {
+    val module = getProjectModules().firstOrNull { module ->
       val tomlVf = readAction {
         ModuleRootManager.getInstance(module).contentRoots
           .firstNotNullOfOrNull { it.findFileByRelativePath(PY_PROJECT_TOML) }
@@ -349,7 +352,9 @@ private class UvWorkspaceSupport(private val project: Project, private val inter
       val name = if (tomlVf != null) PyProjectToml.parseCached(project, tomlVf)?.project?.name ?: module.name
       else module.name
       name == member.name
-    }
+    } ?: return null
+    // A member can have no interpreter yet. It is still the target of the install.
+    return module.asPyProjectOrCandidate()
   }
 
   private suspend fun getProjectModules(): List<Module> {

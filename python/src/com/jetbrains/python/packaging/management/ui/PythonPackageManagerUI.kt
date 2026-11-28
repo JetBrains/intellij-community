@@ -2,7 +2,6 @@
 package com.jetbrains.python.packaging.management.ui
 
 import com.intellij.openapi.fileEditor.FileDocumentManager
-import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.projectRoots.Sdk
 import com.intellij.platform.ide.progress.runWithModalProgressBlocking
@@ -24,6 +23,7 @@ import com.jetbrains.python.packaging.management.PyWorkspaceMember
 import com.jetbrains.python.packaging.management.PythonPackageInstallRequest
 import com.jetbrains.python.packaging.management.PythonPackageManager
 import com.jetbrains.python.packaging.management.findPackageSpecification
+import com.jetbrains.python.project.PyProject
 import com.jetbrains.python.statistics.PyPackagesUsageCollector
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.Nls
@@ -63,22 +63,22 @@ class PythonPackageManagerUI private constructor(
   }
 
   @ApiStatus.Internal
-  suspend fun installWithConfirmation(packages: List<String>, module: Module? = null): List<PythonPackage>? {
+  suspend fun installWithConfirmation(packages: List<String>, pyProject: PyProject? = null): List<PythonPackage>? {
     val requirements = packages.map { pyRequirement(it) }
-    return installPyRequirementsWithConfirmation(requirements, module)
+    return installPyRequirementsWithConfirmation(requirements, pyProject)
   }
 
   @ApiStatus.Internal
   suspend fun installPyRequirementsWithConfirmation(
     packages: List<PyRequirement>,
-    module: Module? = null,
+    pyProject: PyProject? = null,
   ): List<PythonPackage>? {
     val confirmed = PyPackageManagerUiConfirmationHelpers.getConfirmedPackages(packages, project)
     if (confirmed.isEmpty())
       return null
 
     PyPackagesUsageCollector.installAllEvent.log(confirmed.size)
-    return installPyRequirementsBackground(confirmed, module = module)
+    return installPyRequirementsBackground(confirmed, pyProject = pyProject)
   }
 
   /**
@@ -88,11 +88,11 @@ class PythonPackageManagerUI private constructor(
   internal suspend fun installPackagesRequestBackground(
     installRequest: PythonPackageInstallRequest,
     options: List<String> = emptyList(),
-    module: Module? = null,
+    pyProject: PyProject? = null,
     dependencyGroup: PyDependencyGroup? = null,
   ): List<PythonPackage>? {
     return executeCommand(getProgressTitle(installRequest)) {
-      manager.installPackage(installRequest, options, module, dependencyGroup)
+      manager.installPackage(installRequest, options, pyProject, dependencyGroup)
     }
   }
 

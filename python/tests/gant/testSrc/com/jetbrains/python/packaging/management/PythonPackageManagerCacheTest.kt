@@ -4,7 +4,6 @@ package com.jetbrains.python.packaging.management
 import com.intellij.openapi.application.WriteAction
 import com.intellij.python.sdk.backend.PythonInterpreter
 import com.intellij.openapi.application.readAction
-import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.projectRoots.impl.ProjectJdkImpl
 import com.intellij.openapi.util.Disposer
@@ -28,6 +27,7 @@ import com.jetbrains.python.errorProcessing.PyResult
 import com.jetbrains.python.packaging.common.PythonOutdatedPackage
 import com.jetbrains.python.packaging.common.PythonPackage
 import com.jetbrains.python.packaging.common.PythonRepositoryPackageSpecification
+import com.jetbrains.python.project.PyProject
 import com.jetbrains.python.sdk.PythonSdkAdditionalData
 import com.jetbrains.python.sdk.PythonSdkType
 import com.jetbrains.python.sdk.flavors.PyFlavorAndData
@@ -173,7 +173,7 @@ internal class PythonPackageManagerCacheTest {
     override suspend fun installPackageCommand(
       installRequest: PythonPackageInstallRequest,
       options: List<String>,
-      module: Module?,
+      pyProject: PyProject?,
       dependencyGroup: PyDependencyGroup?,
     ): PyResult<Unit> = PyResult.success(Unit)
 

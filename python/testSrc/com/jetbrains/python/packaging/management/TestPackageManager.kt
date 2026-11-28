@@ -3,7 +3,6 @@ package com.jetbrains.python.packaging.management
 
 import com.intellij.openapi.application.readAction
 import com.intellij.python.sdk.backend.PythonInterpreter
-import com.intellij.openapi.module.Module
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiFile
@@ -22,6 +21,7 @@ import com.jetbrains.python.packaging.common.toPythonPackage
 import com.jetbrains.python.packaging.common.toPythonPackages
 import com.jetbrains.python.packaging.setupPy.SetupPyHelpers
 import com.jetbrains.python.pipenv.getPipFileDependenciesMap
+import com.jetbrains.python.project.PyProject
 import com.jetbrains.python.psi.PyFile
 import org.jetbrains.annotations.TestOnly
 import org.toml.lang.psi.TomlFile
@@ -64,7 +64,7 @@ class TestPythonPackageManager(interpreter: PythonInterpreter) :
   override suspend fun installPackageCommand(
     installRequest: PythonPackageInstallRequest,
     options: List<String>,
-    module: Module?,
+    pyProject: PyProject?,
     dependencyGroup: PyDependencyGroup?,
   ): PyResult<Unit> {
     if (installRequest !is PythonPackageInstallRequest.ByRepositoryPythonPackageSpecifications) {

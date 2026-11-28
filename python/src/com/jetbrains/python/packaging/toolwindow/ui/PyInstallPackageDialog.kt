@@ -11,7 +11,6 @@ import com.intellij.openapi.components.service
 import com.intellij.openapi.fileChooser.FileChooser
 import com.intellij.openapi.fileChooser.FileChooserDescriptor
 import com.intellij.openapi.fileChooser.FileChooserDescriptorFactory
-import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.popup.JBPopup
 import com.intellij.openapi.ui.popup.JBPopupFactory
@@ -43,6 +42,7 @@ import com.jetbrains.python.PyBundle.message
 import com.jetbrains.python.packaging.PyPackageName
 import com.jetbrains.python.packaging.statistics.PythonPackagesToolwindowStatisticsCollector
 import com.jetbrains.python.packaging.toolwindow.PyPackagingToolWindowService
+import com.jetbrains.python.project.PyProject
 import com.jetbrains.python.sdk.ModuleOrProject
 import com.intellij.python.pyproject.model.evolution.evoPyProjects
 import kotlinx.coroutines.Dispatchers
@@ -731,9 +731,9 @@ internal class PyInstallPackageDialog(private val project: Project) : BigPopupUI
     val versionToInstall = versionPanel.selectedVersion
       .takeUnless { it == message("python.packaging.install.dialog.version.latest") }
       ?.let { PyPackageVersionNormalizer.normalize(it) }
-    val selectedModule = workspaceSelector.selectedIJModule
+    val selectedPyProject = workspaceSelector.selectedPyProject
     runWithTrace(message("python.packaging.installing.package", rawPackageName)) {
-      val moduleOrProject = resolveModuleOrProject(selectedModule)
+      val moduleOrProject = resolveModuleOrProject(selectedPyProject)
       runInstall {
         installPackageFromRepository(
           service = packagingService,
@@ -752,9 +752,9 @@ internal class PyInstallPackageDialog(private val project: Project) : BigPopupUI
   private fun performDirectInstall() {
     val interpreter = packagingService.currentInterpreter ?: return
 
-    val selectedModule = workspaceSelector.selectedIJModule
+    val selectedPyProject = workspaceSelector.selectedPyProject
     runWithTrace(message("python.packaging.installing.package", directInstallText)) {
-      val moduleOrProject = resolveModuleOrProject(selectedModule)
+      val moduleOrProject = resolveModuleOrProject(selectedPyProject)
       runInstall {
         val uri = if (isPackageUrl(directInstallText)) URI(directInstallText) else Path.of(directInstallText).toUri()
         installPackageFromLocation(
@@ -782,13 +782,13 @@ internal class PyInstallPackageDialog(private val project: Project) : BigPopupUI
     if (command.isBlank()) return
     packagingService.currentInterpreter ?: return
     val parsed = parseCliCommand(command) ?: return
-    val selectedModule = workspaceSelector.selectedIJModule
+    val selectedPyProject = workspaceSelector.selectedPyProject
     runWithTrace(command) {
       // Only registered PyTools are runnable from the command mode — [PyTool.executeOn] handles
       // Windows `.exe`, remote / target-based SDKs consistently with the rest of the tools UI.
       // Non-PyTool tool names (e.g. raw `pip`, `uv`) fall through to ExecutableNotFound; register
       // a matching [PyTool] extension to make them invokable here.
-      val moduleOrProject = resolveModuleOrProject(selectedModule)
+      val moduleOrProject = resolveModuleOrProject(selectedPyProject)
       val pyTool = PyTool.findByPackageName(parsed.toolName)
       val result = if (pyTool != null) {
         runCliCommand(
@@ -817,12 +817,12 @@ internal class PyInstallPackageDialog(private val project: Project) : BigPopupUI
     }
   }
 
-  /** [selectedModule] is the module the user picked, read on the EDT when the install was pressed. */
-  private suspend fun resolveModule(selectedModule: Module?): Module? =
-    selectedModule ?: packagingService.findCurrentInterpreterModule()
+  /** [selectedPyProject] is the Python project the user picked, read on the EDT when the install was pressed. */
+  private suspend fun resolvePyProject(selectedPyProject: PyProject?): PyProject? =
+    selectedPyProject ?: packagingService.findCurrentInterpreterPyProject()
 
-  private suspend fun resolveModuleOrProject(selectedModule: Module?): ModuleOrProject =
-    resolveModule(selectedModule)?.let { ModuleOrProject.ModuleAndProject(it) } ?: ModuleOrProject.ProjectOnly(project)
+  private suspend fun resolveModuleOrProject(selectedPyProject: PyProject?): ModuleOrProject =
+    resolvePyProject(selectedPyProject)?.let { ModuleOrProject.ModuleAndProject(it) } ?: ModuleOrProject.ProjectOnly(project)
 
 }
 

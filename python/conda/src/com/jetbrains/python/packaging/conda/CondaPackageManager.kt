@@ -4,7 +4,6 @@ package com.jetbrains.python.packaging.conda
 import com.intellij.openapi.application.edtWriteAction
 import com.intellij.python.sdk.backend.PythonInterpreter
 import com.intellij.openapi.fileEditor.FileDocumentManager
-import com.intellij.openapi.module.Module
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.writeText
@@ -40,6 +39,7 @@ import com.jetbrains.python.packaging.management.PythonRepositoryManager
 import com.jetbrains.python.packaging.management.runSynchronized
 import com.jetbrains.python.packaging.pip.PipPackageManagerEngine
 import com.jetbrains.python.packaging.utils.PyPackageCoroutine
+import com.jetbrains.python.project.PyProject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -138,7 +138,7 @@ class CondaPackageManager(interpreter: PythonInterpreter) : PythonPackageManager
   override suspend fun installPackageCommand(
     installRequest: PythonPackageInstallRequest,
     options: List<String>,
-    module: Module?,
+    pyProject: PyProject?,
     dependencyGroup: PyDependencyGroup?,
   ): PyResult<Unit> = when (installRequest) {
     is PythonPackageInstallRequest.ByLocation -> pipPackageEngine.installPackageCommand(installRequest, options)

@@ -28,7 +28,7 @@ class InstallRequirementQuickFix(val requirement: PyRequirement) : LocalQuickFix
       val evoPyProject = project.findEvoPyProject(file, mainForOrphans = false) ?: return@launch
       val interpreter = evoPyProject.interpreter ?: return@launch
       PythonPackageManagerUI.forPythonInterpreter(interpreter)
-        .installPyRequirementsWithConfirmation(listOf(requirement), evoPyProject.pyProject.residesOnModule)
+        .installPyRequirementsWithConfirmation(listOf(requirement), evoPyProject.pyProject)
     }
   }
 

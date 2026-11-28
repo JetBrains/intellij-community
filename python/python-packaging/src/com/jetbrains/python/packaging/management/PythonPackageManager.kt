@@ -11,7 +11,6 @@ import com.intellij.openapi.application.asContextElement
 import com.intellij.openapi.application.isModalAwareContext
 import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.thisLogger
-import com.intellij.openapi.module.Module
 import com.intellij.openapi.progress.runBlockingMaybeCancellable
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.UserDataHolderBase
@@ -59,6 +58,7 @@ import com.jetbrains.python.packaging.packageRequirements.DependencyTreeProvider
 import com.jetbrains.python.packaging.packageRequirements.FlatPackageStructureNode
 import com.jetbrains.python.packaging.packageRequirements.PackageStructureNode
 import com.jetbrains.python.packaging.utils.PyPackageCoroutine
+import com.jetbrains.python.project.PyProject
 import com.jetbrains.python.requirements.PyDependenciesFile
 import com.jetbrains.python.requirements.PyDependenciesFileProvider
 import kotlinx.coroutines.CompletableDeferred
@@ -218,14 +218,14 @@ abstract class PythonPackageManager @ApiStatus.Internal constructor(
   suspend fun installPackage(
     installRequest: PythonPackageInstallRequest,
     options: List<String> = emptyList(),
-    module: Module? = null,
+    pyProject: PyProject? = null,
     dependencyGroup: PyDependencyGroup? = null,
   ): PyResult<List<PythonPackage>> {
     if (interpreter.isReadOnly) {
       return PyResult.localizedError(interpreter.readOnlyErrorMessage)
     }
     waitForInit()
-    installPackageCommand(installRequest, options, module, dependencyGroup).getOr { return it }
+    installPackageCommand(installRequest, options, pyProject, dependencyGroup).getOr { return it }
 
     return reloadPackages()
   }
@@ -507,16 +507,16 @@ abstract class PythonPackageManager @ApiStatus.Internal constructor(
   open fun updateLockedActionName(): @Nls String? = null
 
   /**
-   * @param module the target workspace member module for workspace-aware package managers (e.g., UV).
-   *   When provided, the package is added as a dependency of this specific workspace member
-   *   rather than the root project. Package managers that do not support workspaces ignore this parameter.
+   * @param pyProject the Python project of the target workspace member for workspace-aware package managers (e.g., UV).
+   *   When provided, the package is added as a dependency of this workspace member, not of the root project.
+   *   Package managers that do not support workspaces ignore this parameter.
    */
   @ApiStatus.Internal
   @CheckReturnValue
   abstract suspend fun installPackageCommand(
     installRequest: PythonPackageInstallRequest,
     options: List<String>,
-    module: Module? = null,
+    pyProject: PyProject? = null,
     dependencyGroup: PyDependencyGroup? = null,
   ): PyResult<Unit>
 
@@ -889,10 +889,10 @@ interface PythonWorkspaceSupport {
   suspend fun getDependencyGroups(projectName: ProjectName): Map<PyWorkspaceMember, List<PyDependencyGroup>> = emptyMap()
 
   /**
-   * Resolves the IntelliJ [Module] that corresponds to the given workspace member.
+   * Resolves the [PyProject] that corresponds to the given workspace member.
    * Returns null if the mapping cannot be determined (e.g. single-project managers).
    */
-  suspend fun resolveModule(member: PyWorkspaceMember): Module? = null
+  suspend fun resolvePyProject(member: PyWorkspaceMember): PyProject? = null
 }
 
 private fun PythonPackage.toInstalledPackage(): InstalledPackage =

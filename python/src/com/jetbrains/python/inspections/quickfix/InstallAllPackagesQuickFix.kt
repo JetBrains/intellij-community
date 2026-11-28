@@ -25,7 +25,7 @@ class InstallAllPackagesQuickFix(private val packageNames: List<String>) : Local
       val evoPyProject = project.findEvoPyProject(file, mainForOrphans = false) ?: return@launch
       val interpreter = evoPyProject.interpreter ?: return@launch
       PythonPackageManagerUI.forPythonInterpreter(interpreter)
-        .installWithConfirmation(normalizedPackageNames, evoPyProject.pyProject.residesOnModule)
+        .installWithConfirmation(normalizedPackageNames, evoPyProject.pyProject)
     }
   }
 

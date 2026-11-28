@@ -1,7 +1,6 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.sdk.uv
 
-import com.intellij.openapi.module.Module
 import com.intellij.python.sdk.backend.PythonInterpreter
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
@@ -21,6 +20,7 @@ import com.jetbrains.python.packaging.packageRequirements.newNodeSet
 import com.jetbrains.python.packaging.packageRequirements.packagesUnavailable
 import com.jetbrains.python.packaging.requirementsTxt.addRequirement
 import com.jetbrains.python.packaging.requirementsTxt.readDeclaredPackages
+import com.jetbrains.python.project.PyProject
 import com.jetbrains.python.sdk.PythonSdkAdditionalData
 import kotlinx.coroutines.Deferred
 import org.jetbrains.annotations.ApiStatus
@@ -55,7 +55,7 @@ class UvPipPackageManager internal constructor(
   override suspend fun installPackageCommand(
     installRequest: PythonPackageInstallRequest,
     options: List<String>,
-    module: Module?,
+    pyProject: PyProject?,
     dependencyGroup: PyDependencyGroup?,
   ): PyResult<Unit> = withUv { uv -> uv.installPackage(installRequest, options) }
 
