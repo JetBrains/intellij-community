@@ -2,7 +2,6 @@ package com.intellij.python.sdkConfigurator.backend.impl
 
 import com.intellij.openapi.diagnostic.debug
 import com.intellij.openapi.diagnostic.fileLogger
-import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.python.pyproject.model.api.CreateSdkNotFilesResult
@@ -13,8 +12,10 @@ import com.intellij.python.pyproject.model.evolution.EvoPyProjectModel
 import com.intellij.python.pyproject.model.evolution.setOnWorkspace
 import com.intellij.python.sdk.backend.PythonInterpreter
 import com.intellij.python.sdk.backend.evolution.EvoWorkspace
+import com.jetbrains.python.project.PyProject
 import com.jetbrains.python.project.PyProject.Companion.asPyProject
 import com.jetbrains.python.project.PyProject.Companion.getPyProjects
+import com.jetbrains.python.project.name
 import com.jetbrains.python.onFailure
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -47,7 +48,7 @@ suspend fun configureSdkAutomatically(project: Project): Unit = withContext(Disp
       // If module is disposed, the coroutine gets cancelled, but we still need to configure other workspaces
       launch {
         val result = workspace.pyProject.configureSdkIfNeeded { autoConfigureSdkDoNotCreateFiles() } ?: return@launch
-        result.log(workspace.module) { error ->
+        result.log(workspace.pyProject) { error ->
           when (error) {
             is CreateSdkNotFilesResult.NoFiles -> "No files found on disk"
             is CreateSdkNotFilesResult.SdkCreationError -> "SDK creation error ${error.error}"
@@ -65,7 +66,7 @@ private suspend fun EvoWorkspace.followRoot(interpreter: PythonInterpreter) {
   setOnWorkspace(interpreter).onFailure { logger.warn("Cannot give the members of $baseDir the interpreter of their root: $it") }
 }
 
-private fun <T : Any> InterpreterConfigurationResult<T>.log(module: Module, logForConfigError: (err: T) -> @NlsSafe String) {
+private fun <T : Any> InterpreterConfigurationResult<T>.log(pyProject: PyProject, logForConfigError: (err: T) -> @NlsSafe String) {
   val (success, message) = when (this) {
     is InterpreterConfigurationResult.Configured -> {
       Pair(true, "configured with $interpreter")
@@ -80,7 +81,7 @@ private fun <T : Any> InterpreterConfigurationResult<T>.log(module: Module, logF
       Pair(false, "no required tool installed: ${this.tool.toolToInstall}")
     }
   }
-  logger.debug { "module $module config:${if (success) "success" else "error"}: $message" }
+  logger.debug { "Python project ${pyProject.name} config:${if (success) "success" else "error"}: $message" }
 }
 
 private val logger = fileLogger()

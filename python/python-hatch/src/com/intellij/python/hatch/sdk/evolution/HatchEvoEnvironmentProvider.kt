@@ -61,7 +61,7 @@ internal class HatchEvoEnvironmentProvider : PyEvoEnvironmentProvider {
   override val stepDescription: String get() = PySdkBundle.message("evolution.node.step.hatch")
 
   override suspend fun loadSections(context: EvoToolContext, discovered: List<DiscoveredVenv>): EvoLoadResultDto {
-    val hatchService = context.pyProject.pyProject.residesOnModule.getHatchService(context.fileSystem).getOrNull()
+    val hatchService = context.pyProject.pyProject.baseDir.getHatchService(context.fileSystem).getOrNull()
                        ?: return evoWarning(PyHatchBundle.message("evolution.hatch.executable.is.not.found"))
     val environments = hatchService.listEnvironments().takeIf { it.isNotEmpty() } ?: return EvoLoadResultDto.Ok(emptyList())
     val leaves = environments.map { env ->
@@ -102,7 +102,7 @@ internal class HatchEvoEnvironmentProvider : PyEvoEnvironmentProvider {
    */
   override suspend fun createSdkForNewEnv(context: EvoToolContext, ref: EvoRowAction.CreateEnv): PyResult<PythonInterpreter> {
     val envName = ref.folder ?: ref.token
-    val hatchService = context.pyProject.pyProject.residesOnModule.getHatchService(context.fileSystem).getOr { return it }
+    val hatchService = context.pyProject.pyProject.baseDir.getHatchService(context.fileSystem).getOr { return it }
     val hatchEnv = hatchService.findVirtualEnvironments().getOr { return it }
                      .firstOrNull { it.hatchEnvironment.name == envName }?.hatchEnvironment
                    ?: return PyResult.localizedError(PySdkBundle.message("evolution.error.env.not.found", envName))
@@ -150,7 +150,7 @@ internal class HatchEvoEnvironmentProvider : PyEvoEnvironmentProvider {
    * was already gone, which is exactly the state the create step wants.
    */
   override suspend fun recreateEnv(context: EvoToolContext, ref: PyInterpreterRef, spec: EvoRecreateSpec): PyResult<PythonInterpreter> {
-    val hatchService = context.pyProject.pyProject.residesOnModule.getHatchService(context.fileSystem).getOr { return it }
+    val hatchService = context.pyProject.pyProject.baseDir.getHatchService(context.fileSystem).getOr { return it }
     val env = envFor(context, ref.envRef.value)
               ?: return PyResult.localizedError(PySdkBundle.message("evolution.error.env.not.found", ref.envRef))
     val envName = env.hatchEnvironment.name
@@ -173,7 +173,7 @@ internal class HatchEvoEnvironmentProvider : PyEvoEnvironmentProvider {
     envFor(context.pyProject.pyProject, context.fileSystem, envName)
 
   private suspend fun envFor(pyProject: PyProject, fileSystem: FileSystem<PathHolder.Eel>, envName: String): HatchVirtualEnvironment<PathHolder.Eel>? {
-    val hatchService = pyProject.residesOnModule.getHatchService(fileSystem).getOrNull() ?: return null
+    val hatchService = pyProject.baseDir.getHatchService(fileSystem).getOrNull() ?: return null
     return hatchService.listEnvironments().firstOrNull { it.hatchEnvironment.name == envName }
   }
 
