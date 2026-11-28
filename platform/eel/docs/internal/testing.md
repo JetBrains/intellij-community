@@ -7,10 +7,12 @@
 | `intellij.platform.eel.tests` | `community/platform/eel/tests/` | Unit tests for the API module: paths, channels, class loaders, `SafeDeferred`. |
 | `intellij.platform.eel.testFramework` | `community/platform/eel/testFramework/src/` | Coroutine test helpers for Eel tests. |
 | `intellij.platform.eel.codegen` | `community/platform/eel/codegen/` | `BuildersGeneratorTest`. It regenerates the builders in `gen-builders/`. See [Module Layout](module-layout.md). |
-| `intellij.platform.testFramework.junit5.eel` | `community/platform/testFramework/junit5/eel/src/` | The framework for Eel API users, with `@TestApplicationWithEel` and `@EelSource` in `params/api/`. The deprecated `eelFixture()` and `IsolatedFileSystem` also live here. |
+| `intellij.platform.testFramework.junit5.eel` | `community/platform/testFramework/junit5/eel/src/` | The Eel API test framework. It provides `@TestApplicationWithEel`, `@EelSource`, and `@SshTest` in `params/api/`. Deprecated `eelFixture()` and `IsolatedFileSystem` also live here. |
 | `intellij.platform.testFramework.junit5.eel.tests` | `community/platform/testFramework/junit5/eel/test/` | The tests of `@TestApplicationWithEel` and `@EelSource`. |
 | `intellij.platform.ijent.testFramework` | `platform/ijent/testFramework/src/` (ultimate) | `EelFixture`, `eelTestFactory`, and the fixture factories. The remote Eel providers for `@TestApplicationWithEel`, registered via SPI. |
 | `intellij.platform.ijent.testFramework.tests` | `platform/ijent/testFramework/tests/` (ultimate) | The tests of the test framework. |
+| `intellij.platform.ijent.ssh.testFramework` | `platform/ijent/ssh/testFramework/src/` and `resources/` (ultimate) | The SSH Eel provider for `@TestApplicationWithEel`, registered via SPI. |
+| `intellij.platform.ijent.ssh.testFramework.tests` | `platform/ijent/ssh/testFramework/tests/` and `testResources/` (ultimate) | Tests of the SSH Eel provider. |
 
 ## Run a Test
 
@@ -39,6 +41,8 @@ Mark the test class with `@TestApplicationWithEel` and take an `EelHolder` param
 
 - The test needs the VM option `-Djava.nio.file.spi.DefaultFileSystemProvider=com.intellij.platform.core.nio.fs.MultiRoutingFileSystemProvider`. A failed run reports the option name.
 - The remote providers come from `intellij.platform.ijent.testFramework`. Put it on the test classpath.
+
+The SSH environment runs IJent over OpenSSH through the JetBrains daemon in a Docker container with sshd. Its provider is in `intellij.platform.ijent.ssh.testFramework`. Add that module to the test classpath with `TEST` scope. Other provider modules do not depend on SSH, because many test plugins use them. Only the `ssh` label turns on this environment. For example, run `./tests.cmd -Dpass.eel.test.fixtures=local,ssh`. The client needs Unix and Docker. The test receives `EelType.Ssh`. Mark a test with `@SshTest` when it must run on SSH. The test fails when the environment is unavailable.
 
 ### `EelFixture`: Test Eel and IJent Themselves
 

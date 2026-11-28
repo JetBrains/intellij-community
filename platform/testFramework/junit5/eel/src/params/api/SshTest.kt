@@ -8,7 +8,7 @@ import org.jetbrains.annotations.TestOnly
  *
  * The `ssh` label of [com.intellij.testFramework.junit5.eel.EelFixtureFilter] turns this environment on.
  * A test marked with [mandatory] fails when the environment is not available.
- * The provider is in `intellij.platform.ijent.ssh.testFramework.tests`. Without that module on the classpath, no test
+ * The provider is in `intellij.platform.ijent.ssh.testFramework`. Without that module on the classpath, no test
  * gets this environment.
  *
  * The framework reads the annotations of a provider as repeatable. Each [SshTest] gives one SSH environment.
