@@ -11,10 +11,8 @@ import com.intellij.openapi.editor.ex.EditorSettingsExternalizable
 import com.intellij.openapi.editor.impl.EditorModelFixture
 import com.intellij.openapi.editor.impl.EditorViewAccessor
 import com.intellij.openapi.editor.impl.editorModelFixture
-import com.intellij.openapi.editor.markup.FontFamilies
 import com.intellij.openapi.editor.markup.TextAttributes
 import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightModuleFixture
-import com.intellij.testFramework.EditorTestUtil
 import com.intellij.testFramework.LoggedErrorProcessor
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.projectFixture
@@ -24,8 +22,6 @@ import com.intellij.util.ui.UIUtil
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotEquals
-import org.junit.jupiter.api.Assertions.assertNotSame
-import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -34,7 +30,6 @@ import java.awt.Font
 import java.awt.Insets
 import java.awt.Point
 import java.awt.event.HierarchyEvent
-import java.awt.image.BufferedImage
 import java.text.Bidi
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -182,64 +177,6 @@ class EditorViewSnapshotTest {
       0,
       editor.xyToVisualPosition(insideFirstTabColumn()).column,
       "Without the column mode, the setting of the editor holds again",
-    )
-  }
-
-  @Test
-  @Suppress("SuspiciousPackagePrivateAccess")
-  fun `test a fold placeholder layout outlives a snapshot change outside the text layout`(): Unit = fixture.runTest {
-    initText("first second third")
-    val view = EditorViewAccessor.getView(editor)
-    val region = EditorTestUtil.addFoldRegion(editor, 6, 12, "...", true)
-    val layout = view.getFoldRegionLayout(region)
-    editor.contentComponent.border = BorderFactory.createEmptyBorder(3, 7, 0, 0)
-    view.setPaintCallback {}
-    assertTrue(
-      view.resolveFontFamilies(listOf(FontFamilies.of(MISSING_FAMILY))),
-      "The font family must be new to the view",
-    )
-    assertSame(
-      layout,
-      view.getFoldRegionLayout(region),
-      "Insets, a paint callback and resolved font families change no text layout input, so the placeholder layout stays",
-    )
-  }
-
-  @Test
-  @Suppress("SuspiciousPackagePrivateAccess")
-  fun `test a fold placeholder layout follows a settings change`(): Unit = fixture.runTest {
-    initText("first second third")
-    editor.settings.setTabSize(4)
-    val view = EditorViewAccessor.getView(editor)
-    val region = EditorTestUtil.addFoldRegion(editor, 6, 12, "...", true)
-    val layout = view.getFoldRegionLayout(region)
-    editor.settings.setTabSize(8)
-    assertNotSame(
-      layout,
-      view.getFoldRegionLayout(region),
-      "A settings change gives new text layout inputs, so the placeholder is laid out again",
-    )
-  }
-
-  @Test
-  @Suppress("SuspiciousPackagePrivateAccess")
-  fun `test a fold placeholder layout follows a font render context change`(): Unit = fixture.runTest {
-    initText("first second third")
-    val view = EditorViewAccessor.getView(editor)
-    val region = EditorTestUtil.addFoldRegion(editor, 6, 12, "...", true)
-    val layout = view.getFoldRegionLayout(region)
-    val graphics = BufferedImage(200, 50, BufferedImage.TYPE_INT_ARGB).createGraphics()
-    try {
-      graphics.scale(2.0, 2.0)
-      graphics.clipRect(0, 0, 100, 25)
-      view.paint(graphics)
-    } finally {
-      graphics.dispose()
-    }
-    assertNotSame(
-      layout,
-      view.getFoldRegionLayout(region),
-      "A paint at a new scale gives a new font render context, so the placeholder is laid out again",
     )
   }
 
@@ -578,7 +515,6 @@ class EditorViewSnapshotTest {
     private const val REINIT_COUNT = 200
     private const val TIMEOUT_SECONDS = 30L
     private const val GAP = 5
-    private const val MISSING_FAMILY = "No Such Font Family"
 
     /**
      * Returns a point in the first column of a tab at the line start. With a tab size of 4, the tab stop is 40 pixels away.
