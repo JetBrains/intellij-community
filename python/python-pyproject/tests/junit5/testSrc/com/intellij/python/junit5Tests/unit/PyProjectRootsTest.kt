@@ -24,6 +24,7 @@ import com.jetbrains.python.project.containsFile
 import com.jetbrains.python.project.contentRoots
 import com.jetbrains.python.project.excludeRoots
 import com.jetbrains.python.project.findPyProjectByName
+import com.jetbrains.python.project.isMain
 import com.jetbrains.python.project.name
 import com.jetbrains.python.project.sourceAndContentRoots
 import com.jetbrains.python.project.sourceRoots
@@ -45,7 +46,7 @@ import kotlin.time.Duration.Companion.seconds
  * The roots, the module lookup and the name lookup of a [com.jetbrains.python.project.PyProject], and the new snapshot
  * after a root change.
  * The Python project has its base dir as the content root and the production source root. Most tests add a test
- * source root `tests` and an excluded root `build`.
+ * source root `tests` and an excluded root `build`. The main Python project is at the base dir of the project.
  */
 @Subsystems.IDE
 @Layers.Functional
@@ -59,6 +60,7 @@ internal class PyProjectRootsTest {
   private val pyProjectFixture = projectFixture.pyProjectFixture(rootFixture)
   private val otherRootFixture = tempPathFixture()
   private val otherModuleFixture = projectFixture.moduleFixture(otherRootFixture, addPathToSourceRoot = true)
+  private val mainPyProjectFixture = projectFixture.pyProjectFixture()
 
   private val pyProject get() = pyProjectFixture.get()
 
@@ -164,6 +166,12 @@ internal class PyProjectRootsTest {
   fun `a module of another type without an interpreter is a Python project only in PyCharm`() {
     // In PyCharm every module with a content root is a Python project.
     assertThat(otherModuleFixture.get().pyProject != null).isEqualTo(PlatformUtils.isPyCharm())
+  }
+
+  @Test
+  fun `only the Python project at the base dir of the project is main`() {
+    assertThat(mainPyProjectFixture.get().isMain).isTrue()
+    assertThat(pyProject.isMain).isFalse()
   }
 
   @Test

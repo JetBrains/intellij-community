@@ -50,7 +50,7 @@ final class PyDefaultProjectAwareServiceConfigurator implements DirectoryProject
       return;
     }
 
-    final PyProject pyProject = ContainerUtil.getFirstItem(PyProjectKt.getPyProjects(project));
+    final PyProject pyProject = ContainerUtil.find(PyProjectKt.getPyProjects(project), PyProjectKt::isMain);
     if (pyProject != null) {
       updateServices(pyProject.getResidesOnModule(), isProjectCreatedWithWizard);
     }

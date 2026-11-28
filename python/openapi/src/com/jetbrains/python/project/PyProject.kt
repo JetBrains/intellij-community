@@ -6,6 +6,7 @@ import com.intellij.openapi.components.service
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.NlsSafe
+import com.intellij.openapi.util.io.FileUtil
 import com.intellij.platform.eel.EelApi
 import com.intellij.platform.eel.EelDescriptor
 import com.intellij.platform.eel.provider.getEelDescriptor
@@ -68,6 +69,14 @@ interface PyProject {
 @get:ApiStatus.Internal
 val Project.pyProjects: List<PyProject>
   get() = ApplicationManager.getApplication().service<PyProjectService>().getPyProjectsWithoutJpsSync(this)
+
+/**
+ * Whether this project is at the base dir of its IDE project. The main Python project makes the IDE project a Python
+ * project. A project has one main Python project at most.
+ */
+@get:ApiStatus.Internal
+val PyProject.isMain: Boolean
+  get() = project.basePath?.let(FileUtil::toSystemIndependentName) == FileUtil.toSystemIndependentName(baseDir.toString())
 
 /**
  * This module as a [PyProject] at its content root, also when it is no Python project yet: [PyProject.asPyProject] is
