@@ -37,7 +37,9 @@ sealed abstract class LineLayout permits SingleChunkLayout, MultiChunkLayout, Li
     boolean skipBidiLayout
   ) {
     List<LineBidiRun> runs = createRunsForDocumentLine(view, document, line, skipBidiLayout);
-    return createLayout(view, runs, null, line);
+    LogicalPositionCache logicalPositionCache = view.getLogicalPositionCache();
+    EndColumnSource endColumnSource = (run, _) -> logicalPositionCache.offsetToLogicalColumn(line, run.getEndOffset());
+    return createLayout(runs, endColumnSource);
   }
 
   /**
@@ -46,8 +48,19 @@ sealed abstract class LineLayout permits SingleChunkLayout, MultiChunkLayout, Li
    * Lays out supplied text eagerly with one font style, performs bidi independently of document highlighting, and precomputes width
    */
   static @NotNull LineLayout createForStandaloneText(@NotNull EditorView view, @NotNull CharSequence text, @FontStyle int fontStyle) {
-    List<LineBidiRun> runs = createRunsForStandaloneText(view, text, fontStyle);
-    LineLayout delegate = createLayout(view, runs, text, 0);
+    if (text.isEmpty()) {
+      return new LineLayoutWithSize(new SingleChunkLayout(null));
+    }
+    EditorViewSnapshot viewSnapshot = view.getSnapshotForTextLayout();
+    List<LineBidiRun> runs = createRunsForStandaloneText(view, viewSnapshot, text, fontStyle);
+    EndColumnSource endColumnSource = (run, startColumn) -> DocumentInternalUtil.calcLogicalColumn(
+      text,
+      run.getStartOffset(),
+      startColumn,
+      run.getEndOffset(),
+      viewSnapshot.tabSize()
+    );
+    LineLayout delegate = createLayout(runs, endColumnSource);
     return new LineLayoutWithSize(delegate);
   }
 
@@ -143,11 +156,12 @@ sealed abstract class LineLayout permits SingleChunkLayout, MultiChunkLayout, Li
     return BidiRunUtil.createRuns(view, chars, lineStartOffset);
   }
 
-  private static List<LineBidiRun> createRunsForStandaloneText(@NotNull EditorView view, @NotNull CharSequence text, @FontStyle int fontStyle) {
-    if (text.isEmpty()) {
-      return Collections.emptyList();
-    }
-    EditorViewSnapshot viewSnapshot = view.getSnapshotForTextLayout();
+  private static List<LineBidiRun> createRunsForStandaloneText(
+    @NotNull EditorView view,
+    @NotNull EditorViewSnapshot viewSnapshot,
+    @NotNull CharSequence text,
+    @FontStyle int fontStyle
+  ) {
     EditorFontResolver fontResolver = viewSnapshot.fontResolver();
     FontFallbackIterator ffi = new FontFallbackIterator(
       fontResolver.editorFonts(),
@@ -164,12 +178,10 @@ sealed abstract class LineLayout permits SingleChunkLayout, MultiChunkLayout, Li
     return runs;
   }
 
-  private static @NotNull LineLayout createLayout(
-    @NotNull EditorView view,
-    @NotNull List<LineBidiRun> runs,
-    @Nullable CharSequence text, // if null, use line
-    int line
-  ) {
+  /**
+   * Creates the layout of the runs of a text. {@code endColumnSource} gives the logical column at the end of a run.
+   */
+  private static @NotNull LineLayout createLayout(@NotNull List<LineBidiRun> runs, @NotNull EndColumnSource endColumnSource) {
     if (runs.isEmpty()) {
       return new SingleChunkLayout(null);
     }
@@ -180,16 +192,18 @@ sealed abstract class LineLayout permits SingleChunkLayout, MultiChunkLayout, Li
       }
     }
     LineBidiRun[] runArray = new LineBidiRun[runs.size()];
-    int prevColumn = 0;
+    int startColumn = 0;
     for (int i = 0; i < runs.size(); i++) {
       LineBidiRun run = runs.get(i);
       assert i == 0 || run.getStartOffset() == runs.get(i - 1).getEndOffset();
-      int startColumn = prevColumn;
-      int endColumn = text == null
-                      ? view.offsetToLogicalColumn(line, run.getEndOffset())
-                      : DocumentInternalUtil.calcLogicalColumn(text, run.getStartOffset(), prevColumn, run.getEndOffset(), view.getTabSize());
-      run.setVisualStartLogicalColumn(run.isRtl() ? endColumn : startColumn);
-      prevColumn = endColumn;
+      boolean endColumnNeeded = run.isRtl() || i < runs.size() - 1;
+      if (endColumnNeeded) {
+        int endColumn = endColumnSource.endColumn(run, startColumn);
+        run.setVisualStartLogicalColumn(run.isRtl() ? endColumn : startColumn);
+        startColumn = endColumn;
+      } else {
+        run.setVisualStartLogicalColumn(startColumn);
+      }
       runArray[i] = run;
     }
     LineBidiRun[] runsInVisualOrder = runArray.length > 1 ? runArray.clone() : runArray;
@@ -207,5 +221,13 @@ sealed abstract class LineLayout permits SingleChunkLayout, MultiChunkLayout, Li
       levels[i] = bidiRuns[i].getLevel();
     }
     Bidi.reorderVisually(levels, 0, bidiRuns, 0, levels.length);
+  }
+
+  /**
+   * Gives the logical column at the end of a run, from the logical column at its start.
+   */
+  @FunctionalInterface
+  private interface EndColumnSource {
+    int endColumn(@NotNull LineBidiRun run, int startColumn);
   }
 }

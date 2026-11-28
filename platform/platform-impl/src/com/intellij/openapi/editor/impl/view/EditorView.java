@@ -53,7 +53,6 @@ import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.TestOnly;
-import org.jetbrains.annotations.VisibleForTesting;
 
 import javax.swing.border.Border;
 import javax.swing.border.CompoundBorder;
@@ -552,7 +551,6 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
            "]";
   }
 
-  @VisibleForTesting
   public LogicalPositionCache getLogicalPositionCache() {
     return myLogicalPositionCache;
   }
