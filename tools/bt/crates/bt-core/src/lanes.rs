@@ -15,7 +15,6 @@ use crate::class_time_budget::ClassTimeBudget;
 use crate::exit::fail_infra;
 use crate::runtime::{Platform, Runtime, repo_file};
 use crate::selector::Resolution;
-use crate::shard_plan::{PLANNED_SHARDS, SHARD_PLAN_ENV};
 
 /// One lane table, a flat object. Only `lanes` is required:
 ///
@@ -106,14 +105,14 @@ pub struct LaneSpec {
     /// The class-time guard for a full, unfiltered run of this lane.
     #[serde(default)]
     pub class_time_budget: Option<ClassTimeBudget>,
-    /// The count this lane must run with when the throughput default is wrong for it. `None` is "no opinion",
-    /// which is different from 1.
+    /// Whether the lane runs each target in one shard, whatever its `shard_count`: `"shards": 1` in the table. The
+    /// table takes no other count, because the `shard_count` of the `BUILD.bazel` of a target gives its shards.
     ///
     /// An IDE-launching lane is one execution slot: each shard is another test JVM and another IDE. Flow lanes
     /// rely on one shared IDE, while GUI-chat may also own the physical pointer. A VM lease serialises *callers*
     /// and cannot see a shard split inside one invocation, so these lanes pin one shard explicitly.
-    #[serde(default)]
-    pub shards: Option<u32>,
+    #[serde(default, rename = "shards", deserialize_with = "one_shard")]
+    pub unsharded: bool,
     /// The Bazel tag that marks this lane's one target, for an IDE-launching lane. The module holding a lane's
     /// test classes *is* the lane, so a lane tag plus `--test_tag_filters` is the whole mechanism, with no
     /// `JB_TEST_JUNIT5_FILTERS` anywhere.
@@ -175,6 +174,16 @@ pub enum BroadRunExclusion {
     /// Only the lanes that name the tag exclude the targets, for their cost. A multi-target run that the caller spelled
     /// out and the CI configurations run them, so a directory selector still runs what the default loop leaves out.
     FastLane,
+}
+
+/// The `shards` of a lane: only 1, which is an unsharded lane.
+fn one_shard<'de, D: Deserializer<'de>>(deserializer: D) -> Result<bool, D::Error> {
+    match u32::deserialize(deserializer)? {
+        1 => Ok(true),
+        shards => Err(serde::de::Error::custom(format!(
+            "a lane names {shards} shards; a lane names only 1, and the shard_count of the BUILD.bazel of a target gives its shards"
+        ))),
+    }
 }
 
 /// A string or an array of strings, as a list.
@@ -564,44 +573,16 @@ pub struct RunPlan {
     pub resolution: Resolution,
     /// The lane's own flags, or [`wildcard_guards`] for a multi-target run spelled out by hand.
     pub extra: Vec<String>,
-    pub shards: u32,
+    /// Whether the run turns sharding off, so each target runs in one shard. A run with a filter turns it off anyway.
+    pub unsharded: bool,
     pub bep_path: String,
     /// False when `bep_path` came from the caller's passthrough, and so is not ours to delete.
     pub owns_bep_file: bool,
     pub no_cache: bool,
     pub test_env: Vec<String>,
     pub passthrough: Vec<String>,
-    /// The shard plan file of a planned run; see [`uses_shard_plan`].
-    pub shard_plan: Option<String>,
-    /// The labels that the patterns of the run cover and another invocation runs: the heavy targets of a planned run.
-    /// See [`crate::shard_plan`].
-    pub excluded: Vec<String>,
     /// Where bazel writes its profile, for a multi-target run.
     pub profile: Option<String>,
-}
-
-/// The shard count for a run.
-///
-/// Sharding splits one target across N test JVMs. Each JVM pays ~10 s to bootstrap the IntelliJ test framework
-/// before it runs anything, so shards are only worth buying where they are the sole source of parallelism.
-///
-/// A run covering many targets already saturates the machine across targets, and there the fixed cost dominates:
-/// measured on `--lane fast` (63 targets, 6221 tests, warm server, nothing to compile), forced=6 by test spends 3m24s
-/// against 1m55s for forced=2. One count for all targets is still wrong for most of them, so a planned run forces
-/// [`PLANNED_SHARDS`] and the shard plan gives each target its own count. The heavy and the single-shard targets of the
-/// plan run in an invocation of their own, and a run of one target forces the count of its group; see
-/// [`crate::shard_plan`].
-pub fn default_shards(lane: Option<&LaneSpec>) -> u32 {
-    // A lane that names its own count owns the decision: for IDE-launching lanes the cost and isolation unit is
-    // the IDE, not JVM bootstrap, and the flow lanes rely on one shared instance.
-    lane.and_then(|lane| lane.shards).unwrap_or(PLANNED_SHARDS)
-}
-
-/// Whether a run without an explicit shard count takes the shard plan: each run, unless its lane names its own count or
-/// a class filter turns its sharding off. A package filter or a filter of suites keeps the plan, and such a run records
-/// no class time.
-pub fn uses_shard_plan(resolution: &Resolution, lane: Option<&LaneSpec>) -> bool {
-    resolution.filter.is_none() && lane.and_then(|lane| lane.shards).is_none()
 }
 
 pub const BEP_FLAG: &str = "--build_event_json_file";
@@ -634,19 +615,15 @@ pub fn bep_override(passthrough: &[String]) -> Option<String> {
 /// test.xml, so streaming whole logs into our pipe would only cost memory. The UI flags exist purely to keep
 /// bazel's progress chatter out of an agent's context.
 ///
-/// `--noincompatible_check_sharding_support` is for the `rust_clippy_test` targets of the vm-lane crates. Their
-/// runner reads the markers of clippy actions that ran at build time, and it never touches
-/// `TEST_SHARD_STATUS_FILE`. With the check on, a forced shard count fails every one of them with "Sharding
-/// requested, but the test runner did not advertise support" (measured 2026-09-29, 19 targets). With the check
-/// off, each shard reads the same markers, which costs nothing. The check is never reached under `streamed`
-/// output, which is why a plain `bazel test` of the same targets passes.
+/// A run without a filter passes no `--test_sharding_strategy`, so Bazel takes `explicit`: each target runs in the
+/// shards of its `shard_count`, and a target without it runs in one shard. A filter and an unsharded run pass
+/// `disabled`, which runs each target in one shard whatever its `shard_count`.
 pub fn build_bazel_args(plan: &RunPlan) -> Vec<String> {
     let resolution = &plan.resolution;
     let mut args: Vec<String> = [
         "test",
         "--test_output=summary",
         "--test_summary=terse",
-        "--noincompatible_check_sharding_support",
         "--noshow_progress",
         "--curses=no",
         "--color=no",
@@ -658,12 +635,11 @@ pub fn build_bazel_args(plan: &RunPlan) -> Vec<String> {
 
     // A filter pins one class or one method, and the runner never splits a class across JVMs. `disabled` runs it in one
     // JVM, also for a target that declares its own `shard_count`.
-    match &resolution.filter {
-        Some(filter) => {
-            args.push("--test_sharding_strategy=disabled".to_owned());
-            args.push(format!("--test_filter={filter}"));
-        }
-        None => args.push(format!("--test_sharding_strategy=forced={}", plan.shards)),
+    if resolution.filter.is_some() || plan.unsharded {
+        args.push("--test_sharding_strategy=disabled".to_owned());
+    }
+    if let Some(filter) = &resolution.filter {
+        args.push(format!("--test_filter={filter}"));
     }
     // One variable for every entry: a second `--test_env` of the same name would replace the first.
     let junit_filters: Vec<String> = resolution
@@ -674,9 +650,6 @@ pub fn build_bazel_args(plan: &RunPlan) -> Vec<String> {
         .collect();
     if !junit_filters.is_empty() {
         args.push(format!("--test_env=JB_TEST_JUNIT5_FILTERS={}", junit_filters.join(";")));
-    }
-    if let Some(shard_plan) = &plan.shard_plan {
-        args.push(format!("--test_env={SHARD_PLAN_ENV}={shard_plan}"));
     }
     if let Some(profile) = &plan.profile {
         args.push(format!("--profile={profile}"));
@@ -693,14 +666,6 @@ pub fn build_bazel_args(plan: &RunPlan) -> Vec<String> {
     args.extend(resolution.labels.iter().cloned());
     // Caller args land last so they win over anything above.
     args.extend(plan.passthrough.iter().cloned());
-    // A negative pattern needs the `--` of bazel, or bazel reads it as an option. Each word after `--` is a pattern,
-    // so the exclusions come after the caller args.
-    if !plan.excluded.is_empty() {
-        if !plan.passthrough.iter().any(|argument| argument == "--") {
-            args.push("--".to_owned());
-        }
-        args.extend(plan.excluded.iter().map(|label| format!("-{label}")));
-    }
     args
 }
 

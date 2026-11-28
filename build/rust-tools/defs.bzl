@@ -317,7 +317,6 @@ def rust_tool_crate(
         test_data = [],
         compile_data = [],
         native_deps = [],
-        test_sharding = False,
         testdata_env = None,
         closure = False,
         closure_platform = None,
@@ -380,7 +379,6 @@ def rust_tool_crate(
         run-time data too.
       native_deps: the C libraries that the crate links, which a `build.rs` of the crate builds under cargo. Bazel runs
         no build script of a crate of the workspace.
-      test_sharding: lets the rules_rust wrapper split the libtest cases across the shards of the unit test.
       testdata_env: the environment variable that gives a test the path of `testdata/`. The test also gets
         `testdata/` as compile data and as run-time data.
       closure: pins the crate closure of an action tool in `closure.txt`. Only a binary crate, or a library crate
@@ -461,7 +459,6 @@ def rust_tool_crate(
         integration_test_deps = integration_test_deps,
         compile_data = compile_data,
         test_data = test_data,
-        test_sharding = test_sharding,
         testdata_env = testdata_env,
         closure = closure,
         closure_platform = closure_platform,
@@ -521,7 +518,6 @@ def rust_tool_binary(name, deps, lints, edition, test_deps = [], testdata_env = 
         integration_test_deps = [],
         compile_data = [],
         test_data = [],
-        test_sharding = False,
         testdata_env = testdata_env,
         closure = False,
         integration_tests = False,
@@ -537,7 +533,6 @@ def _rust_tool_targets(
         integration_test_deps,
         compile_data,
         test_data,
-        test_sharding,
         testdata_env,
         closure,
         integration_tests,
@@ -641,9 +636,7 @@ def _rust_tool_targets(
         native.filegroup(name = name + "_testdata", srcs = testdata, visibility = ["//visibility:public"])
         env = {testdata_env: ("../{}/".format(repo) if repo else "") + package + "/testdata"}
 
-    # A `rust_test` does not take `lint_config` from its `crate`, so it is passed again. With `test_sharding`, the
-    # rules_rust wrapper splits the libtest cases across the shards. A lane that runs a test with
-    # `--test_sharding_strategy=forced=2` fails a runner that does not report sharding.
+    # A `rust_test` does not take `lint_config` from its `crate`, so it is passed again.
     test_extra = dict(clippy_attrs)
     if test_env_inherit != None:
         test_extra["env_inherit"] = test_env_inherit
@@ -661,7 +654,6 @@ def _rust_tool_targets(
         data = compile_data + testdata + test_data,
         deps = test_deps,
         env = env | test_env,
-        experimental_enable_sharding = test_sharding,
         lint_config = lints,
         **test_extra
     )

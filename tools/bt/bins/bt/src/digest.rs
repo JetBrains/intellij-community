@@ -540,8 +540,8 @@ pub(crate) fn render_digest(result: &RunResult, options: &RenderOptions) -> Stri
             }
         }
         RunStatus::BuildFailed => {
-            // A target that failed to build reported no shard, see `collect_results`. The other invocations of a lane
-            // still ran their tests, and the count says so.
+            // A target that failed to build reported no shard, see `collect_results`. The other targets of a lane still
+            // ran their tests, and the count says so.
             let unbuilt: Vec<&str> = result
                 .targets
                 .iter()
@@ -607,12 +607,6 @@ pub(crate) fn render_digest(result: &RunResult, options: &RenderOptions) -> Stri
         }
         RunStatus::Infra => {
             out.push(format!("INFRA  the bazel run did not produce usable results{single}"));
-            for label in &result.mixed_shard_plans {
-                out.push(format!(
-                    "cause  the shards of {label} read different shard plans, so a class can have run in no shard; \
-                     rerun with --no-cache"
-                ));
-            }
         }
     }
 

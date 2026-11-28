@@ -47,8 +47,9 @@ cached instead of running it again.
 
 A run covering several targets (a directory or a //pkg/... pattern) gets
 --build_tests_only and the integration tag exclusions of the areas, so it cannot accidentally launch a real IDE;
-pass "-- --test_tag_filters=..." to override. It also shards each target less, because bazel already
-parallelises across them; the digest's cost line reports what actually ran.
+pass "-- --test_tag_filters=..." to override. The digest's cost line reports what actually ran.
+
+Each target runs in the shards of the shard_count of its BUILD.bazel, or in one shard without it.
 
 {lanes}
 A flow or a suite selector runs one lane. When the flow's suites span two lanes it refuses and
@@ -59,9 +60,8 @@ Options:
                            filter for an explicit label or --module (not valid with a wildcard pattern);
                            a dotted value whose segments start with a lower-case letter runs that
                            whole package; no wildcard, no regex, no list
-  --shards <n>             shard count per target (default: the shard plan gives each target its
-                           count by its recorded class times; ignored when a filter pins one
-                           class, which always runs unsharded)
+  --shards 1               run each target in one shard, whatever its shard_count; no other count
+                           is taken (a filter that pins one class always runs unsharded)
   --max-failures <n>       failures rendered in full before collapsing to one-liners (default 3)
   --test-env <NAME>        forward a host env var into the test sandbox (repeatable)
   --no-cache               --cache_test_results=no
@@ -200,8 +200,8 @@ pub(crate) struct Args {
     /// `--filter ''` is a caller asking for an empty filter, a different invocation from no `--filter`.
     #[arg(long, allow_hyphen_values = true, value_parser = flag_value)]
     pub(crate) filter: Option<String>,
-    /// Defaulted later, from the resolution's breadth and the lane.
-    #[arg(long, allow_hyphen_values = true, value_parser = count_parser(50))]
+    /// Only 1, see [`one_shard`].
+    #[arg(long, allow_hyphen_values = true, value_parser = one_shard)]
     pub(crate) shards: Option<u32>,
     #[arg(long, default_value_t = 3, allow_hyphen_values = true, value_parser = count_parser(100))]
     pub(crate) max_failures: u32,
@@ -276,6 +276,19 @@ fn count_parser(max: u32) -> impl Fn(&str) -> Result<u32, String> + Clone + Send
             Ok(count) if count <= max => Ok(count),
             _ => Err(format!("must be at most {max}")),
         }
+    }
+}
+
+/// The value of `--shards`: only 1, which runs each target in one shard. The `shard_count` of the `BUILD.bazel` of a
+/// target gives each other count, so the refusal names it. clap checks the value before a run starts, also before a
+/// `--host` run.
+fn one_shard(value: &str) -> Result<u32, String> {
+    if value == "1" {
+        Ok(1)
+    } else {
+        Err(format!(
+            "--shards takes only 1, which runs each target in one shard; for {value} shards, set shard_count = {value} in the BUILD.bazel of the target"
+        ))
     }
 }
 

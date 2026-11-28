@@ -16,11 +16,9 @@ fn with_areas(fake: FakeRuntime) -> FakeRuntime {
     fake
 }
 
-/// The Air tree, where `bazel query` finds no test target until a test names some with [`tree_has`].
+/// The Air tree with `bt.json` and the fixture lane table.
 fn fake_air_tree() -> FakeRuntime {
-    let fake = with_areas(bt_core::fake::fake_air_tree());
-    tree_has(&fake, &[]);
-    fake
+    with_areas(bt_core::fake::fake_air_tree())
 }
 
 const CLASS_TIME_BUDGET_FILE: &str = "plugins/air/tests/integration/class-time-budget.tsv";
@@ -44,8 +42,6 @@ fn class_time_budget_tree(baseline: &str) -> FakeRuntime {
 const CORE_LABEL: &str = "//plugins/air/shared/core:ai-agent-core-tests_test";
 const BEP_PATH: &str = "/tmp/air-bazel-test-bep.json";
 const XML_PATH: &str = "/exec/testlogs/p/t/test.xml";
-const SINGLE_LABEL: &str = "//plugins/air/single:single_test";
-const SINGLE_BEP_PATH: &str = "/tmp/air-bazel-test-bep-single.json";
 
 fn run(argv: &[&str], fake: &FakeRuntime) -> Outcome {
     execute(argv, fake).unwrap_or_else(|failure| panic!("{argv:?} refused: {failure:?}"))
@@ -81,16 +77,6 @@ fn run_with_a_failed_excluded_build() -> FakeRuntime {
     let outcome = run(&["--lane", "fast"], &fake);
     assert_eq!(outcome.exit_code, exit::BUILD_FAILED, "{}", outcome.text);
     fake
-}
-
-/// Checks that the run asked no `bazel query` and ran one test invocation, and returns that invocation.
-#[track_caller]
-fn single_test_command_without_query(fake: &FakeRuntime) -> String {
-    let spawned: Vec<String> = fake.spawned().iter().map(|argv| argv.join(" ")).collect();
-    assert!(!spawned.iter().any(|command| command.contains(" query ")), "{spawned:#?}");
-    let mut tests = test_commands(fake);
-    assert_eq!(tests.len(), 1, "{tests:#?}");
-    tests.remove(0)
 }
 
 /// A run of the core target whose BEP names one attempt with this status, reading the given test.xml.
@@ -145,23 +131,21 @@ fn dry_run_on_a_lane_prints_the_lane_flags() {
     );
 }
 
-/// The excluded targets are compiled after the query of the groups and before the first test, in their own spawn, so
-/// `--lane fast` still answers whether they build. Order matters: a compile break must not cost a whole lane run first.
+/// The excluded targets are compiled before the test invocation, in their own spawn, so `--lane fast` still answers
+/// whether they build. Order matters: a compile break must not cost a whole lane run first.
 #[test]
 fn the_fast_lane_builds_the_excluded_targets_before_it_runs_anything() {
     let fake = fake_air_tree();
     run(&["--lane", "fast"], &fake);
     let spawned = fake.spawned();
-    assert_eq!(spawned.len(), 4, "{spawned:?}");
-    assert!(spawned[0].join(" ").contains(" query "), "{:?}", spawned[0]);
-    assert!(spawned[1].join(" ").contains(" query "), "{:?}", spawned[1]);
-    let build = spawned[2].join(" ");
+    assert_eq!(spawned.len(), 2, "{spawned:?}");
+    let build = spawned[0].join(" ");
     assert!(build.contains(" build "), "{build}");
     assert!(
         build.contains("//plugins/air/frontend/llm:air-frontend-llm-tests_test_lib"),
         "{build}"
     );
-    assert!(spawned[3].join(" ").contains(" test "), "{:?}", spawned[3]);
+    assert!(spawned[1].join(" ").contains(" test "), "{:?}", spawned[1]);
 }
 
 /// A target that does not compile is the answer, not a footnote after a green lane.
@@ -266,318 +250,91 @@ fn the_bep_file_is_deleted_after_a_dry_run_and_after_a_failed_excluded_build() {
     assert!(fake.state().removed.contains(&BEP_PATH.to_owned()), "after a failed excluded build");
 }
 
-/// A lane parallelises across its targets already, so the shard plan gives each target its own count. A run of one
-/// target without a record takes the plan with the planned count too, and writes no profile.
-#[test]
-fn a_lane_and_a_single_target_force_the_planned_count_with_the_plan() {
-    assert_mentions(
-        &dry_run(&["--lane", "fast"]),
-        &[
-            "--test_sharding_strategy=forced=2",
-            "--test_env=JB_TEST_SHARD_PLAN=out/bt/shard-plan.tsv",
-            "--profile=/repo/out/bt/profile.json.gz",
-        ],
-    );
-    let single = dry_run(&[CORE_LABEL]);
-    assert_mentions(
-        &single,
-        &[
-            "--test_sharding_strategy=forced=2",
-            "--test_env=JB_TEST_SHARD_PLAN=out/bt/shard-plan.tsv",
-        ],
-    );
-    assert!(!single.contains("--profile") && !single.contains(" -k "), "{single}");
+/// The `bazel test` command lines of a run, in their order.
+fn test_commands(fake: &FakeRuntime) -> Vec<String> {
+    fake.spawned()
+        .iter()
+        .map(|argv| argv.join(" "))
+        .filter(|command| command.contains(" test "))
+        .collect()
 }
 
-/// Runs one target over a tree whose plan is `plan` and whose query answers `tree`, and answers its one `bazel test`
-/// command line after it checks that the query ran first.
+/// Checks that the run started one test invocation, and returns it.
 #[track_caller]
-fn single_target_command(plan: &str, tree: &[&str], label: &str) -> String {
-    let fake = fake_air_tree();
-    fake.put_absolute(SHARD_PLAN, plan);
-    tree_has(&fake, tree);
-    run(&[label], &fake);
-    let spawned: Vec<String> = fake.spawned().iter().map(|argv| argv.join(" ")).collect();
-    assert!(spawned[0].contains(" query "), "the query runs first: {spawned:#?}");
-    let mut tests = test_commands(&fake);
+fn single_test_command(fake: &FakeRuntime) -> String {
+    let mut tests = test_commands(fake);
     assert_eq!(tests.len(), 1, "{tests:#?}");
-    let test = tests.remove(0);
-    assert!(test.ends_with(&format!(" {label}")) && !test.contains(" -- "), "{test}");
-    assert!(!test.contains("--profile") && !test.contains(" -k "), "{test}");
-    assert_mentions(&test, &["--test_env=JB_TEST_SHARD_PLAN=out/bt/shard-plan.tsv"]);
-    test
+    tests.remove(0)
 }
 
-/// A run of one target has one invocation, and the group of the target in the plan gives its count. Before, the target
-/// of a group was excluded from the invocation of its own pattern, which left `bazel test L -- -L`.
+/// A run without a filter names no sharding strategy, so each target runs in the shards of its `shard_count`. The run
+/// passes no shard plan, and it has one invocation, also for a lane.
 #[test]
-fn a_single_target_runs_in_one_invocation_with_the_count_of_its_group() {
-    let single = single_target_command(
-        &format!("default\t2\nclass\t{SINGLE_LABEL}\tcom.S\t7.000\n"),
-        &[SINGLE_LABEL],
-        SINGLE_LABEL,
-    );
-    assert_mentions(&single, &["--test_sharding_strategy=forced=1"]);
-
-    let heavy = single_target_command(&heavy_plan_text(), &[CORE_LABEL], CORE_LABEL);
-    assert_mentions(&heavy, &["--test_sharding_strategy=forced=8"]);
-
-    let planned = single_target_command(&heavy_plan_text(), &[OTHER_LABEL], OTHER_LABEL);
-    assert_mentions(&planned, &["--test_sharding_strategy=forced=2"]);
-
-    // one heavy class runs whole on one shard
-    let one_class = single_target_command(
-        &format!("default\t2\nclass\t{CORE_LABEL}\tcom.A\t530.000\n"),
-        &[CORE_LABEL],
-        CORE_LABEL,
-    );
-    assert_mentions(&one_class, &["--test_sharding_strategy=forced=1"]);
+fn a_run_without_a_filter_takes_the_shard_count_of_each_target() {
+    let lane = dry_run(&["--lane", "fast"]);
+    assert_mentions(&lane, &["--profile=/repo/out/bt/profile.json.gz"]);
+    let single = dry_run(&[CORE_LABEL]);
+    assert!(!single.contains("--profile") && !single.contains(" -k "), "{single}");
+    for text in [&lane, &single] {
+        assert_eq!(text.lines().filter(|line| line.starts_with("argv    ")).count(), 1, "{text}");
+        for forbidden in [
+            "--test_sharding_strategy",
+            "JB_TEST_SHARD_PLAN",
+            "--noincompatible_check_sharding_support",
+            " -- -",
+        ] {
+            assert!(!text.contains(forbidden), "{forbidden} in:\n{text}");
+        }
+    }
 }
 
-/// `bazel test` runs a `manual` target that the run names by its label, so the query keeps it. After its first record,
-/// the target takes the count of its group and is no gone target.
+/// A class or a method filter runs in one JVM, also for a target that declares its own `shard_count`.
 #[test]
-fn a_single_manual_target_takes_the_count_of_its_group() {
-    const MANUAL_LABEL: &str = "//build/tests/smoke:all-products-packaging_test";
-    let fake = fake_air_tree();
-    fake.put_absolute(SHARD_PLAN, &format!("default\t2\nclass\t{MANUAL_LABEL}\tcom.A\t400.000\n"));
-    tree_has(&fake, &[&format!("java_test rule {MANUAL_LABEL}")]);
-    run(&[MANUAL_LABEL], &fake);
-    assert_eq!(
-        fake.state().files.get(TREE_QUERY_PATH).map(String::as_str),
-        Some(&*format!(r#"tests(set() + "{MANUAL_LABEL}")"#))
-    );
-    let tests = test_commands(&fake);
-    assert_eq!(tests.len(), 1, "{tests:#?}");
-    assert_mentions(&tests[0], &["--test_sharding_strategy=forced=1"]);
-    let stderr = fake.state().stderr.join("\n");
-    assert!(!stderr.contains("the shard plan names targets"), "{stderr}");
-}
-
-/// The query of a single-target run finds a Rust test target, which runs with one shard whatever its record says.
-#[test]
-fn a_single_rust_test_target_runs_with_one_shard() {
-    const RUST_LABEL: &str = "//plugins/air/tests/architecture-gate:air-docs-model_test";
-    let rust = single_target_command(
-        &format!("default\t2\n{}", six_shard_lines(RUST_LABEL)),
-        &[&format!("_rust_test_junit_test rule {RUST_LABEL}")],
-        RUST_LABEL,
-    );
-    assert_mentions(&rust, &["--test_sharding_strategy=forced=1"]);
-}
-
-/// A class or a method filter runs in one JVM without the plan, and the run asks no query.
-#[test]
-fn a_filtered_single_target_runs_unsharded_without_the_plan() {
+fn a_filtered_single_target_runs_unsharded() {
     for filter in [
         "com.intellij.air.shared.core.AgentThreadIdentityTest",
         "com.intellij.air.shared.core.AgentThreadIdentityTest#one",
     ] {
         let fake = fake_air_tree();
-        fake.put_absolute(SHARD_PLAN, &heavy_plan_text());
         run(&[CORE_LABEL, "--filter", filter], &fake);
-        let test = single_test_command_without_query(&fake);
+        let test = single_test_command(&fake);
         assert_mentions(&test, &["--test_sharding_strategy=disabled", &format!("--test_filter={filter}")]);
-        assert!(!test.contains("forced=") && !test.contains("JB_TEST_SHARD_PLAN"), "{test}");
-        assert_eq!(fake.state().files.get(SHARD_PLAN), Some(&heavy_plan_text()), "{filter}");
     }
 }
 
-/// A package filter takes the plan and the count of the group of the target. It records no class time, because it times
-/// only some classes of the target. It still gives the day of the run to the target, so the target stays in the plan.
+/// A package filter keeps the `shard_count` of the target, because it can select many classes.
 #[test]
-fn a_package_filter_takes_the_plan_and_gives_only_the_day() {
+fn a_package_filter_keeps_the_shard_count_of_the_target() {
     let fake = fake_air_tree();
-    let plan_text = format!("{}seen\t{CORE_LABEL}\t1\nseen\t{OTHER_LABEL}\t1\n", heavy_plan_text());
-    fake.put_absolute(SHARD_PLAN, &plan_text);
-    tree_has(&fake, &[CORE_LABEL]);
-    one_attempt(
-        &fake,
-        "PASSED",
-        r#"<testsuites><testsuite name="com.intellij.air.shared.core.ATest" tests="1" time="1.0"/></testsuites>"#,
-    );
-    fake.state().clock = 5 * MS_PER_DAY;
-    let outcome = run(&[CORE_LABEL, "--filter", "com.intellij.air.shared.core"], &fake);
-    assert_eq!(outcome.exit_code, exit::GREEN, "{}", outcome.text);
-    let tests = test_commands(&fake);
-    assert_eq!(tests.len(), 1, "{tests:#?}");
+    run(&[CORE_LABEL, "--filter", "com.intellij.air.shared.core"], &fake);
+    let test = single_test_command(&fake);
     assert_mentions(
-        &tests[0],
-        &[
-            "--test_sharding_strategy=forced=8",
-            "--test_env=JB_TEST_JUNIT5_FILTERS=include-package=com.intellij.air.shared.core",
-            "--test_env=JB_TEST_SHARD_PLAN=out/bt/shard-plan.tsv",
-        ],
+        &test,
+        &["--test_env=JB_TEST_JUNIT5_FILTERS=include-package=com.intellij.air.shared.core"],
     );
-    let written = fake.state().files.get(SHARD_PLAN).cloned().unwrap_or_default();
-    let before = ShardPlan::parse(&plan_text);
-    let after = ShardPlan::parse(&written);
-    assert_eq!(after.class_times().collect::<Vec<_>>(), before.class_times().collect::<Vec<_>>());
+    assert!(!test.contains("--test_sharding_strategy"), "{test}");
+}
+
+/// `--shards 1` and a lane that names one shard turn the sharding off. A count above one is a usage refusal that names
+/// the `shard_count` of the BUILD file, and the run starts nothing.
+#[test]
+fn only_one_shard_is_an_explicit_shard_count() {
     assert_mentions(
-        &written,
-        &[&format!("seen\t{CORE_LABEL}\t5\n"), &format!("seen\t{OTHER_LABEL}\t1\n")],
+        &dry_run(&["--lane", "fast", "--shards", "1"]),
+        &["--test_sharding_strategy=disabled"],
     );
+    assert_mentions(&dry_run(&[CORE_LABEL, "--shards", "1"]), &["--test_sharding_strategy=disabled"]);
+    assert_mentions(&dry_run(&["--lane", "ui"]), &["--test_sharding_strategy=disabled"]);
+    for argv in [&["--lane", "fast", "--shards", "3"][..], &[CORE_LABEL, "--shards", "2"][..]] {
+        let fake = fake_air_tree();
+        let failure = refusal(execute(argv, &fake));
+        assert_eq!(failure.exit, exit::USAGE, "{argv:?}");
+        assert!(failure.message.contains("shard_count"), "{argv:?}: {}", failure.message);
+        assert!(fake.spawned().is_empty(), "{argv:?} spawned before refusing");
+    }
 }
 
-/// A green run of one target records its class times. A run whose times are the times on disk, such as a cached run,
-/// writes neither plan file: the shared plan has about 1 MB.
-#[test]
-fn a_run_writes_no_plan_file_whose_text_stays_the_same() {
-    let fake = work_tree(fake_air_tree());
-    tree_has(&fake, &[CORE_LABEL]);
-    one_attempt(&fake, "PASSED", RECORDED_TEST_XML);
-    let outcome = run(&[CORE_LABEL], &fake);
-    assert_eq!(outcome.exit_code, exit::GREEN, "{}", outcome.text);
-    let recorded = fake.state().files.get(SHARED_PLAN).cloned().unwrap_or_default();
-    assert_mentions(
-        &recorded,
-        &[
-            &format!("target\t{CORE_LABEL}\t1\n"),
-            &format!("class\t{CORE_LABEL}\tcom.air.RecordedTest\t40.000\n"),
-        ],
-    );
-    assert_eq!(fake.state().files.get(SHARD_PLAN), Some(&recorded));
-
-    // a write of either file now fails loudly, so a run that writes one shows on the stderr
-    fake.state().write_failures.extend([SHARED_PLAN.to_owned(), SHARD_PLAN.to_owned()]);
-    fake.state().stderr.clear();
-    let outcome = run(&[CORE_LABEL], &fake);
-    assert_eq!(outcome.exit_code, exit::GREEN, "{}", outcome.text);
-    let stderr = fake.state().stderr.join("\n");
-    assert!(!stderr.contains("cannot write the shard plan"), "{stderr}");
-    assert_eq!(fake.state().files.get(SHARED_PLAN), Some(&recorded));
-}
-
-#[test]
-fn an_explicit_shard_count_wins_over_the_breadth_derived_default() {
-    let explicit = dry_run(&["--lane", "fast", "--shards", "9"]);
-    assert_mentions(&explicit, &["--test_sharding_strategy=forced=9"]);
-    // the plan gives a target at most the planned count, so an explicit count runs without it
-    assert!(!explicit.contains("JB_TEST_SHARD_PLAN"), "{explicit}");
-}
-
-const SHARD_PLAN: &str = "/repo/out/bt/shard-plan.tsv";
-const OTHER_LABEL: &str = "//plugins/air/other:other_test";
-const RECORDED_TEST_XML: &str = r#"<testsuites><testsuite name="com.air.RecordedTest" tests="1" time="40.0"/></testsuites>"#;
-
-/// Checks that the shared plan and the checkout copy both hold the header line of the plan and then these lines.
-#[track_caller]
-fn assert_both_plan_files_hold(fake: &FakeRuntime, lines: &[&str]) {
-    let expected = std::iter::once("# The shard plan of bt. bt rewrites this file after each planned run.")
-        .chain(lines.iter().copied())
-        .chain([""])
-        .collect::<Vec<_>>()
-        .join("\n");
-    let state = fake.state();
-    assert_eq!(state.files.get(SHARED_PLAN), Some(&expected));
-    assert_eq!(state.files.get(SHARD_PLAN), Some(&expected));
-}
-
-/// Runs the fast lane with these extra arguments on this day since the Unix epoch, and checks that the run is green.
-#[track_caller]
-fn run_the_fast_lane_on_day(fake: &FakeRuntime, day: u64, extra: &[&str]) {
-    fake.state().clock = day * MS_PER_DAY;
-    let mut argv = vec!["--lane", "fast"];
-    argv.extend_from_slice(extra);
-    let outcome = run(&argv, fake);
-    assert_eq!(outcome.exit_code, exit::GREEN, "{}", outcome.text);
-}
-
-/// A passed attempt of the core target in the BEP file `bep_path`, whose test.xml names the class `com.A`.
-fn class_a_attempt(fake: &FakeRuntime, bep_path: &str, cached: bool) {
-    fake.put_absolute(
-        XML_PATH,
-        r#"<testsuites><testsuite name="com.A" tests="1" time="9.0"/></testsuites>"#,
-    );
-    fake.put_absolute(
-        bep_path,
-        &bep_lines(&[test_result_event(&AttemptSpec {
-            cached,
-            xml: XML_PATH,
-            ..attempt(CORE_LABEL)
-        })]),
-    );
-}
-
-/// The class times of a target whose shards all passed replace its lines. A failed target keeps its old lines, so a
-/// rerun of its failed shard splits the classes as its cached shards did.
-#[test]
-fn a_lane_run_records_the_class_times_of_the_targets_that_passed() {
-    let fake = fake_air_tree();
-    fake.put_absolute(
-        SHARD_PLAN,
-        &format!("default\t2\nclass\t{OTHER_LABEL}\tcom.Old\t7.000\nclass\t{CORE_LABEL}\tcom.Stale\t1.000\n"),
-    );
-    tree_has(&fake, &[OTHER_LABEL, CORE_LABEL]);
-    let xml = |suites: &str| format!("<testsuites>{suites}</testsuites>");
-    fake.put_absolute(
-        "/exec/testlogs/core/shard_1/test.xml",
-        &xml(r#"<testsuite name="com.A" tests="1" time="70.5"/><testsuite name="com.A$Inner" tests="1" time="2"/>"#),
-    );
-    fake.put_absolute(
-        "/exec/testlogs/core/shard_2/test.xml",
-        &xml(r#"<testsuite name="com.B" tests="1" time="30"/><testsuite name="com.A" tests="1" time="1.5"/>"#),
-    );
-    fake.put_absolute(
-        "/exec/testlogs/core/shard_3/test.xml",
-        &xml(r#"<testsuite name="Sharding" tests="0"/>"#),
-    );
-    fake.put_absolute(
-        "/exec/testlogs/other/test.xml",
-        &xml(r#"<testsuite name="com.New" tests="1" time="3"/>"#),
-    );
-    fake.put_absolute(
-        BEP_PATH,
-        &bep_lines(&[
-            test_result_event(&AttemptSpec {
-                shard: 1,
-                xml: "/exec/testlogs/core/shard_1/test.xml",
-                ..attempt(CORE_LABEL)
-            }),
-            test_result_event(&AttemptSpec {
-                shard: 2,
-                xml: "/exec/testlogs/core/shard_2/test.xml",
-                ..attempt(CORE_LABEL)
-            }),
-            test_result_event(&AttemptSpec {
-                shard: 3,
-                xml: "/exec/testlogs/core/shard_3/test.xml",
-                ..attempt(CORE_LABEL)
-            }),
-            test_result_event(&AttemptSpec {
-                status: "FAILED",
-                xml: "/exec/testlogs/other/test.xml",
-                ..attempt(OTHER_LABEL)
-            }),
-        ]),
-    );
-    run(&["--lane", "fast"], &fake);
-
-    assert_eq!(
-        fake.state().files.get(SHARD_PLAN).map(String::as_str),
-        Some(
-            &*[
-                "# The shard plan of bt. bt rewrites this file after each planned run.",
-                "default\t2",
-                &format!("target\t{OTHER_LABEL}\t1"),
-                &format!("class\t{OTHER_LABEL}\tcom.Old\t7.000"),
-                // the failed target ran, so it gets the day of the run too
-                &format!("seen\t{OTHER_LABEL}\t0"),
-                &format!("target\t{CORE_LABEL}\t2"),
-                &format!("class\t{CORE_LABEL}\tcom.A\t72.000"),
-                &format!("class\t{CORE_LABEL}\tcom.A$Inner\t2.000"),
-                &format!("class\t{CORE_LABEL}\tcom.B\t30.000"),
-                // the fake shards report no wall time, so their class seconds leave no fixed seconds
-                &format!("fixed\t{CORE_LABEL}\t0.000"),
-                &format!("seen\t{CORE_LABEL}\t0"),
-                "",
-            ]
-            .join("\n")
-        )
-    );
-}
-
-/// A filtered run times only some classes of a target, so it keeps the record of each target.
+/// A filtered run times only some classes of a target, so its times judge no budget and give no shard advice.
 #[test]
 fn only_a_run_of_all_classes_records_the_class_times() {
     let resolution = Resolution {
@@ -651,9 +408,8 @@ fn a_full_lane_allows_a_class_over_the_budget_when_the_baseline_has_a_reason() {
 }
 
 #[test]
-fn a_failed_target_is_not_judged_by_its_recorded_class_times() {
+fn a_failed_target_is_not_judged_by_its_class_times() {
     let fake = class_time_budget_tree("");
-    fake.put_absolute(SHARD_PLAN, &format!("default\t2\nclass\t{CORE_LABEL}\tcom.air.GoneTest\t120.000\n"));
     one_attempt(
         &fake,
         "FAILED",
@@ -667,7 +423,7 @@ fn a_failed_target_is_not_judged_by_its_recorded_class_times() {
 }
 
 #[test]
-fn a_full_lane_with_explicit_shards_still_enforces_its_class_time_budget() {
+fn a_full_lane_with_one_shard_still_enforces_its_class_time_budget() {
     let fake = class_time_budget_tree("");
     one_attempt(
         &fake,
@@ -675,7 +431,7 @@ fn a_full_lane_with_explicit_shards_still_enforces_its_class_time_budget() {
         r#"<testsuites><testsuite name="com.air.NewTest" tests="1" time="31.0"/></testsuites>"#,
     );
 
-    let outcome = run(&["--lane", "fast", "--shards", "2"], &fake);
+    let outcome = run(&["--lane", "fast", "--shards", "1"], &fake);
 
     assert_eq!(outcome.exit_code, exit::TEST_FAILED, "{}", outcome.text);
     assert!(outcome.text.contains("class-time budget  com.air.NewTest"), "{}", outcome.text);
@@ -696,332 +452,12 @@ fn a_filtered_lane_skips_the_class_time_budget_baseline() {
     assert!(!outcome.text.contains("class-time budget"), "{}", outcome.text);
 }
 
-const HEAVY_BEP_PATH: &str = "/tmp/air-bazel-test-bep-heavy.json";
-
-/// The query file and the answer file of the query of the current test targets.
-const TREE_QUERY_PATH: &str = "/tmp/bt-tree-query.json";
-const TREE_TARGETS_PATH: &str = "/tmp/bt-tree-targets.json";
-
-/// The query file and the answer file of the query of the test targets with the tag `junit-parallel`.
-const PARALLEL_QUERY_PATH: &str = "/tmp/bt-tree-parallel-query.json";
-const PARALLEL_TARGETS_PATH: &str = "/tmp/bt-tree-parallel-targets.json";
-
-/// The current tree has these test targets: `bazel query` answers them for the patterns of the run.
-fn tree_has(fake: &FakeRuntime, labels: &[&str]) {
-    query_answers(fake, 0, labels);
-}
-
-/// `bazel query` exits with `exit_code` and writes these labels, in place of an answer that the test gave before.
-fn query_answers(fake: &FakeRuntime, exit_code: i32, labels: &[&str]) {
-    fake.state().spawn_rules.retain(|(text, _)| text != " query ");
-    fake.state().spawn_rules.push((
-        " query ".to_owned(),
-        SpawnResult {
-            exit_code,
-            output: String::new(),
-        },
-    ));
-    fake.put_absolute(TREE_TARGETS_PATH, &labels.join("\n"));
-}
-
-/// The `bazel test` command lines of a run, in their order.
-fn test_commands(fake: &FakeRuntime) -> Vec<String> {
-    fake.spawned()
-        .iter()
-        .map(|argv| argv.join(" "))
-        .filter(|command| command.contains(" test "))
-        .collect()
-}
-
-/// The plan lines of a target whose classes `com.<name>` take these seconds.
-fn class_lines(label: &str, classes: &[(&str, u32)]) -> String {
-    classes
-        .iter()
-        .map(|(class, seconds)| format!("class\t{label}\tcom.{class}\t{seconds}.000\n"))
-        .collect()
-}
-
-/// The plan lines of a target that wants six shards: 530 s in six classes.
-fn six_shard_lines(label: &str) -> String {
-    class_lines(label, &[("A", 90), ("B", 90), ("C", 90), ("D", 90), ("E", 90), ("F", 80)])
-}
-
-/// The plan lines of a target that wants two shards: 120 s in two classes.
-fn two_shard_lines(label: &str) -> String {
-    class_lines(label, &[("B", 60), ("B2", 60)])
-}
-
-/// A plan where the core target wants six shards and the other target two.
-fn heavy_plan_tree() -> FakeRuntime {
-    let fake = fake_air_tree();
-    fake.put_absolute(SHARD_PLAN, &heavy_plan_text());
-    tree_has(&fake, &[CORE_LABEL, OTHER_LABEL]);
-    fake
-}
-
-fn three_group_plan_tree() -> FakeRuntime {
-    let fake = fake_air_tree();
-    fake.put_absolute(SHARD_PLAN, &format!("{}class\t{SINGLE_LABEL}\tcom.S\t7.000\n", heavy_plan_text()));
-    tree_has(&fake, &[CORE_LABEL, OTHER_LABEL, SINGLE_LABEL]);
-    fake
-}
-
-/// The line of a dry run that starts with `prefix`, such as `heavy   ` or `argv    `.
-fn line_of(text: &str, prefix: &str) -> String {
-    text.lines()
-        .find(|line| line.starts_with(prefix))
-        .unwrap_or_else(|| panic!("no {prefix:?} in:\n{text}"))
-        .to_owned()
-}
-
-/// A heavy target with the tag `junit-parallel` runs its classes in parallel threads of one JVM, so it runs with the
-/// single-shard targets and the run has no heavy invocation.
-#[test]
-fn a_parallel_heavy_target_runs_in_the_single_shard_invocation() {
-    let fake = heavy_plan_tree();
-    fake.put_absolute(PARALLEL_TARGETS_PATH, CORE_LABEL);
-    run(&["--lane", "fast"], &fake);
-
-    let queries: Vec<String> = fake
-        .spawned()
-        .iter()
-        .map(|argv| argv.join(" "))
-        .filter(|command| command.contains(" query "))
-        .collect();
-    assert_eq!(queries.len(), 2, "{queries:#?}");
-    assert_mentions(
-        &queries[1],
-        &[
-            &format!("--query_file={PARALLEL_QUERY_PATH}"),
-            &format!("--output_file={PARALLEL_TARGETS_PATH}"),
-            "--output=label",
-        ],
-    );
-    let parallel_query = fake.state().files.get(PARALLEL_QUERY_PATH).cloned().unwrap_or_default();
-    assert!(
-        parallel_query.starts_with(r#"attr(tags, "\bjunit-parallel\b", tests("#),
-        "{parallel_query}"
-    );
-    let tests = test_commands(&fake);
-    assert_eq!(tests.len(), 2, "{tests:#?}");
-    assert!(!tests.iter().any(|command| command.contains("forced=8")), "{tests:#?}");
-    assert!(tests[0].ends_with(&format!("-- -{CORE_LABEL}")), "{}", tests[0]);
-    assert!(tests[1].contains("forced=1") && tests[1].ends_with(CORE_LABEL), "{}", tests[1]);
-}
-
-/// One forced count for a whole invocation: the heavy targets get an invocation of their own with the heavy count,
-/// and the invocation of the lane leaves them out.
-#[test]
-fn a_heavy_target_runs_in_an_invocation_of_its_own_with_the_heavy_count() {
-    let text = run(&["--lane", "fast", "--dry-run"], &heavy_plan_tree()).text;
-    let heavy = line_of(&text, "heavy   ");
-    assert_mentions(
-        &heavy,
-        &[
-            "--test_sharding_strategy=forced=8",
-            "--test_env=JB_TEST_SHARD_PLAN=out/bt/shard-plan.tsv",
-            "--profile=/repo/out/bt/profile-heavy.json.gz",
-            "--test_tag_filters=-air-integration-ui,-air-integration-headless,-air-property,-air-slow",
-            CORE_LABEL,
-        ],
-    );
-    assert!(!heavy.contains("//plugins/air/..."), "{heavy}");
-    let main = line_of(&text, "argv    ");
-    assert_mentions(
-        &main,
-        &[
-            "--test_sharding_strategy=forced=2",
-            "--profile=/repo/out/bt/profile.json.gz",
-            "//plugins/air/...",
-            &format!(" -- -{CORE_LABEL}"),
-        ],
-    );
-    assert!(!main.contains(OTHER_LABEL), "{main}");
-
-    // an explicit count or a BEP file of the caller keeps one invocation
-    for argv in [
-        &["--lane", "fast", "--shards", "3", "--dry-run"][..],
-        &["--lane", "fast", "--dry-run", "--", "--build_event_json_file=/tmp/mine.json"][..],
-    ] {
-        let text = run(argv, &heavy_plan_tree()).text;
-        assert!(!text.contains("heavy   ") && !text.contains(" -- -"), "{argv:?}:\n{text}");
-    }
-}
-
-#[test]
-fn a_single_shard_target_runs_in_an_invocation_of_its_own() {
-    let text = run(&["--lane", "fast", "--dry-run"], &three_group_plan_tree()).text;
-    let heavy = line_of(&text, "heavy   ");
-    assert_mentions(&heavy, &["--test_sharding_strategy=forced=8", CORE_LABEL]);
-
-    let main = line_of(&text, "argv    ");
-    assert_mentions(
-        &main,
-        &["--test_sharding_strategy=forced=2", &format!("-- -{CORE_LABEL} -{SINGLE_LABEL}")],
-    );
-    assert!(!main.contains(&format!("-{OTHER_LABEL}")), "{main}");
-
-    let single = line_of(&text, "single  ");
-    assert_mentions(
-        &single,
-        &[
-            "--test_sharding_strategy=forced=1",
-            "--test_env=JB_TEST_SHARD_PLAN=out/bt/shard-plan.tsv",
-            "--profile=/repo/out/bt/profile-single.json.gz",
-            SINGLE_LABEL,
-        ],
-    );
-    assert!(!single.contains(OTHER_LABEL), "{single}");
-}
-
-const GONE_HEAVY_LABEL: &str = "//plugins/air/gone:gone_test";
-const GONE_SINGLE_LABEL: &str = "@@community+//tools/bt/gone:gone_test";
-/// A single-shard target of another repository, which the plan names by the canonical name of the repository.
-const COMMUNITY_SINGLE_LABEL: &str = "@@community+//tools/bt/crates/bt-core:bt-core_test";
-
-/// A plan with a heavy and two single-shard targets that the current tree has, and one of each that another branch
-/// recorded.
-fn stale_plan_tree() -> FakeRuntime {
-    let fake = fake_air_tree();
-    fake.put_absolute(
-        SHARD_PLAN,
-        &format!(
-            "default\t2\n{}{}class\t{SINGLE_LABEL}\tcom.S\t7.000\nclass\t{GONE_SINGLE_LABEL}\tcom.H\t3.000\n\
-             class\t{COMMUNITY_SINGLE_LABEL}\tcom.C\t2.000\n",
-            six_shard_lines(CORE_LABEL),
-            six_shard_lines(GONE_HEAVY_LABEL),
-        ),
-    );
-    fake
-}
-
-/// The plan keeps the targets of each branch that ran in the checkout. Bazel fails each invocation that names a target
-/// that the tree does not have, also as a negative pattern. So the run names only the targets that the query finds.
-#[test]
-fn a_plan_target_that_the_tree_does_not_have_runs_in_no_invocation() {
-    let fake = stale_plan_tree();
-    // a query names a target of another repository by the apparent name of the repository
-    tree_has(
-        &fake,
-        &[CORE_LABEL, SINGLE_LABEL, "@community//tools/bt/crates/bt-core:bt-core_test"],
-    );
-    run(&["--lane", "fast"], &fake);
-
-    let spawned: Vec<String> = fake.spawned().iter().map(|argv| argv.join(" ")).collect();
-    assert!(spawned[0].contains(" query "), "the query runs first: {spawned:#?}");
-    assert_mentions(
-        &spawned[0],
-        &[
-            &format!("--query_file={TREE_QUERY_PATH}"),
-            &format!("--output_file={TREE_TARGETS_PATH}"),
-            "--output=label_kind",
-            "--keep_going",
-        ],
-    );
-    assert_eq!(
-        fake.state().files.get(TREE_QUERY_PATH).map(String::as_str),
-        Some(
-            r#"tests(set() + (tests("//plugins/air/...") except attr(tags, "\bmanual\b", tests("//plugins/air/..."))) + (tests("@community//tools/bt/...") except attr(tags, "\bmanual\b", tests("@community//tools/bt/..."))) + (tests("@community//tools/vm/...") except attr(tags, "\bmanual\b", tests("@community//tools/vm/..."))))"#
-        )
-    );
-    let tests = test_commands(&fake);
-    assert_eq!(tests.len(), 3, "{tests:#?}");
-    assert!(!tests.iter().any(|command| command.contains("/gone:")), "{tests:#?}");
-    assert!(tests[0].contains("forced=8") && tests[0].ends_with(CORE_LABEL), "{}", tests[0]);
-    assert!(
-        tests[1].ends_with(&format!("-- -{CORE_LABEL} -{SINGLE_LABEL} -{COMMUNITY_SINGLE_LABEL}")),
-        "{}",
-        tests[1]
-    );
-    assert!(
-        tests[2].contains("forced=1") && tests[2].ends_with(&format!("{SINGLE_LABEL} {COMMUNITY_SINGLE_LABEL}")),
-        "{}",
-        tests[2]
-    );
-    let removed = fake.state().removed.clone();
-    assert!(
-        removed.contains(&TREE_QUERY_PATH.to_owned()) && removed.contains(&TREE_TARGETS_PATH.to_owned()),
-        "{removed:?}"
-    );
-    assert_mentions(
-        &fake.state().stderr.join("\n"),
-        &[&format!(
-            "the shard plan names targets that bazel query does not find, so no invocation names them: {GONE_HEAVY_LABEL} \
-             {GONE_SINGLE_LABEL}"
-        )],
-    );
-    // the check record compares the tree after the run with the tree before the first bazel command
-    let order = fake.state().order.clone();
-    assert!(order[0] == "tree" && order[1].contains(" query "), "{order:#?}");
-}
-
 /// Exit codes of bazel that are no verdict: an interrupt (8), a refused command line (2), an analysis failure without
 /// `--keep_going` (7), no memory (33), a failure of the local machine (36), an internal error (37), no wrapper (127),
 /// and a signal (-1 from the runtime, 130 from a shell).
 const NO_VERDICT_CODES: [i32; 9] = [8, 2, 7, 33, 36, 37, 127, -1, 130];
 
-/// A query whose exit code is no verdict ends the run before the next bazel command, as an invocation does.
-#[test]
-fn a_query_without_a_verdict_starts_no_other_bazel_command() {
-    for code in NO_VERDICT_CODES {
-        let fake = stale_plan_tree();
-        query_answers(&fake, code, &[]);
-        let outcome = run(&["--lane", "fast", "--json"], &fake);
-        let message = format!("bazel query exited with {code}, so the run started no test");
-        assert_eq!(outcome.exit_code, exit::INFRA, "{code}: {}", outcome.text);
-        assert_eq!(outcome.text, format!("INFRA  {message}"));
-        let payload = outcome.json.expect("--json builds a payload");
-        assert_eq!(payload.status, RunStatus::Infra);
-        assert_eq!(payload.errors, [message]);
-        assert_eq!(fake.spawned().len(), 1, "{code}: {:#?}", fake.spawned());
-    }
-}
-
-/// The query of the parallel targets answers in place of the query of the tree, for its own file names.
-fn parallel_query_answers(fake: &FakeRuntime, exit_code: i32) {
-    fake.state().spawn_rules.insert(
-        0,
-        (
-            PARALLEL_QUERY_PATH.to_owned(),
-            SpawnResult {
-                exit_code,
-                output: String::new(),
-            },
-        ),
-    );
-}
-
-/// A verdict of the query of the parallel targets that is no answer leaves each target with the shards of its record.
-#[test]
-fn a_parallel_query_without_an_answer_keeps_the_shards_of_the_record() {
-    let fake = heavy_plan_tree();
-    fake.put_absolute(PARALLEL_TARGETS_PATH, CORE_LABEL);
-    parallel_query_answers(&fake, 1);
-    run(&["--lane", "fast"], &fake);
-
-    let tests = test_commands(&fake);
-    assert!(tests[0].contains("forced=8") && tests[0].ends_with(CORE_LABEL), "{tests:#?}");
-    assert_mentions(
-        &fake.state().stderr.join("\n"),
-        &["bazel query exited with 1, so each target with the tag junit-parallel runs with the shards of its record"],
-    );
-}
-
-/// The query of the parallel targets ends the run on an exit code that is no verdict, as the query of the tree does: an
-/// interrupt stops the run.
-#[test]
-fn a_parallel_query_without_a_verdict_starts_no_test() {
-    for code in NO_VERDICT_CODES {
-        let fake = heavy_plan_tree();
-        parallel_query_answers(&fake, code);
-        let outcome = run(&["--lane", "fast"], &fake);
-        assert_eq!(outcome.exit_code, exit::INFRA, "{code}: {}", outcome.text);
-        assert!(test_commands(&fake).is_empty(), "{code}: {:#?}", fake.spawned());
-        assert_eq!(fake.spawned().len(), 2, "{code}: {:#?}", fake.spawned());
-    }
-}
-
-/// A test invocation whose exit code is no verdict is INFRA, with the tail of bazel on the stderr, as the query is.
+/// A test invocation whose exit code is no verdict is INFRA, with the tail of bazel on the stderr.
 #[test]
 fn a_test_invocation_without_a_verdict_is_infra_with_the_tail_of_bazel() {
     for code in NO_VERDICT_CODES {
@@ -1036,538 +472,6 @@ fn a_test_invocation_without_a_verdict_is_infra_with_the_tail_of_bazel() {
         assert_eq!(outcome.exit_code, exit::INFRA, "{code}: {}", outcome.text);
         assert_mentions(&fake.state().stderr.join("\n"), &["ERROR: the server crashed"]);
     }
-}
-
-/// The fake panics for a query without a script, so no test reads it as a tree without targets.
-#[test]
-#[should_panic(expected = "a bazel query without a spawn rule")]
-fn an_unscripted_query_fails_the_test() {
-    let fake = stale_plan_tree();
-    fake.state().spawn_rules.retain(|(text, _)| text != " query ");
-    run(&["--lane", "fast"], &fake);
-}
-
-/// A plan whose heavy and single-shard targets are all gone from the tree leaves one invocation, with no exclusion.
-#[test]
-fn a_plan_of_gone_targets_only_leaves_one_invocation() {
-    let fake = stale_plan_tree();
-    tree_has(&fake, &[OTHER_LABEL]);
-    run(&["--lane", "fast"], &fake);
-    let tests = test_commands(&fake);
-    assert_eq!(tests.len(), 1, "{tests:#?}");
-    assert!(tests[0].contains("forced=2") && !tests[0].contains(" -- -"), "{}", tests[0]);
-}
-
-/// With `--keep_going`, a package that does not load makes the query exit 3, and the labels of the other packages are
-/// still the answer.
-#[test]
-fn a_partial_answer_of_the_query_still_gives_the_groups() {
-    let fake = stale_plan_tree();
-    query_answers(&fake, 3, &[CORE_LABEL]);
-    run(&["--lane", "fast"], &fake);
-    let tests = test_commands(&fake);
-    assert_eq!(tests.len(), 2, "{tests:#?}");
-    assert!(tests[0].contains("forced=8") && tests[0].ends_with(CORE_LABEL), "{}", tests[0]);
-    assert!(tests[1].ends_with(&format!("-- -{CORE_LABEL}")), "{}", tests[1]);
-}
-
-/// A query file that bt cannot write is no answer, and bt says why on the stderr. The run puts each target in the
-/// invocation of the patterns, which is slower and still correct.
-#[test]
-fn a_query_without_an_answer_leaves_each_target_in_the_invocation_of_the_patterns() {
-    let fake = stale_plan_tree();
-    fake.state().write_failures.insert(TREE_QUERY_PATH.to_owned());
-    run(&["--lane", "fast"], &fake);
-    let test = single_test_command_without_query(&fake);
-    assert!(!test.contains(" -- -"), "{test}");
-    let stderr = fake.state().stderr.join("\n");
-    assert_mentions(
-        &stderr,
-        &[&format!(
-            "cannot write the query file {TREE_QUERY_PATH}: EACCES: {TREE_QUERY_PATH}, so no target of the shard plan runs \
-             in an invocation of its own"
-        )],
-    );
-    // a query without an answer says nothing about the targets of the plan
-    assert!(!stderr.contains("the shard plan names targets"), "{stderr}");
-}
-
-/// The stderr line of the gone targets names three and counts the rest.
-#[test]
-fn the_line_of_the_gone_targets_names_three_and_counts_the_rest() {
-    let gone: Vec<String> = (1..=5).map(|index| format!("//p:t{index}")).collect();
-    assert_eq!(
-        gone_targets_line(&gone),
-        "the shard plan names targets that bazel query does not find, so no invocation names them: //p:t1 //p:t2 //p:t3 (+2 more)"
-    );
-    assert_eq!(
-        gone_targets_line(&gone[..1]),
-        "the shard plan names targets that bazel query does not find, so no invocation names them: //p:t1"
-    );
-}
-
-/// A dry run starts no bazel command: it waits for the server lock of no other command and starts no server. So it
-/// shows the groups of the plan unchecked, and says so.
-#[test]
-fn a_dry_run_runs_no_query_and_marks_its_groups_unchecked() {
-    let fake = stale_plan_tree();
-    let text = run(&["--lane", "fast", "--dry-run"], &fake).text;
-    assert!(fake.spawned().is_empty(), "{:#?}", fake.spawned());
-    assert_mentions(&line_of(&text, "heavy   "), &[CORE_LABEL, GONE_HEAVY_LABEL]);
-    assert_mentions(&line_of(&text, "single  "), &[SINGLE_LABEL, GONE_SINGLE_LABEL]);
-    assert_eq!(
-        line_of(&text, "note    "),
-        "note    unchecked groups: the run keeps only the heavy and single targets that bazel query finds in the tree, and adds each Rust test target to single"
-    );
-    assert!(
-        !dry_run(&["--lane", "fast", "--shards", "3"]).contains("note    "),
-        "a run without groups has no note"
-    );
-}
-
-/// A Rust test target runs with one shard, also when the plan records it as heavy or has no record of it.
-#[test]
-fn a_rust_test_target_runs_in_the_single_shard_invocation() {
-    const RUST_LABEL: &str = "//plugins/air/tests/architecture-gate:air-docs-model_test";
-    const NEW_RUST_LABEL: &str = "@community//tools/bt/crates/bt-core:bt-core_test";
-    let fake = fake_air_tree();
-    fake.put_absolute(
-        SHARD_PLAN,
-        &format!("default\t2\n{}{}", six_shard_lines(RUST_LABEL), two_shard_lines(OTHER_LABEL)),
-    );
-    tree_has(
-        &fake,
-        &[
-            &format!("_rust_test_junit_test rule {RUST_LABEL}"),
-            &format!("rust_test rule {NEW_RUST_LABEL}"),
-            &format!("java_test rule {OTHER_LABEL}"),
-        ],
-    );
-    run(&["--lane", "fast"], &fake);
-    let tests = test_commands(&fake);
-    assert_eq!(tests.len(), 2, "{tests:#?}");
-    assert!(
-        tests[0].contains("forced=2") && tests[0].ends_with(&format!("-- -{RUST_LABEL} -{NEW_RUST_LABEL}")),
-        "{}",
-        tests[0]
-    );
-    assert!(
-        tests[1].contains("forced=1") && tests[1].ends_with(&format!("{RUST_LABEL} {NEW_RUST_LABEL}")),
-        "{}",
-        tests[1]
-    );
-}
-
-/// An explicit shard count wins: the run asks no query and keeps one invocation for the Rust test targets too.
-#[test]
-fn an_explicit_shard_count_runs_no_query() {
-    let fake = fake_air_tree();
-    run(&["--lane", "fast", "--shards", "3"], &fake);
-    let test = single_test_command_without_query(&fake);
-    assert!(test.contains("forced=3"), "{test}");
-}
-
-/// The invocations read as one run: disjoint targets, one verdict, one plan update.
-#[test]
-fn the_heavy_planned_and_single_invocations_read_as_one_run() {
-    let fake = three_group_plan_tree();
-    let xml = |suite: &str, seconds: u32| format!(r#"<testsuites><testsuite name="{suite}" tests="1" time="{seconds}"/></testsuites>"#);
-    let mut heavy_events = Vec::new();
-    for (shard, path) in [
-        (1, "/exec/testlogs/core/shard_1/test.xml"),
-        (2, "/exec/testlogs/core/shard_2/test.xml"),
-    ] {
-        fake.put_absolute(path, &xml(&format!("com.A{shard}"), 260 + shard));
-        heavy_events.push(test_result_event(&AttemptSpec {
-            shard: i64::from(shard),
-            xml: path,
-            ..attempt(CORE_LABEL)
-        }));
-    }
-    fake.put_absolute(HEAVY_BEP_PATH, &bep_lines(&heavy_events));
-    fake.put_absolute("/exec/testlogs/other/test.xml", &xml("com.B", 5));
-    fake.put_absolute("/exec/testlogs/single/test.xml", &xml("com.S", 1));
-    fake.put_absolute(
-        BEP_PATH,
-        &bep_lines(&[test_result_event(&AttemptSpec {
-            xml: "/exec/testlogs/other/test.xml",
-            ..attempt(OTHER_LABEL)
-        })]),
-    );
-    fake.put_absolute(
-        SINGLE_BEP_PATH,
-        &bep_lines(&[test_result_event(&AttemptSpec {
-            label: SINGLE_LABEL,
-            xml: "/exec/testlogs/single/test.xml",
-            ..attempt(SINGLE_LABEL)
-        })]),
-    );
-    let outcome = run(&["--lane", "fast"], &fake);
-
-    assert_eq!(outcome.exit_code, exit::GREEN, "{}", outcome.text);
-    assert_mentions(&outcome.text, &["PASS  4 tests  3 targets"]);
-    let spawned: Vec<String> = fake.spawned().iter().map(|argv| argv.join(" ")).collect();
-    // the two queries of the current test targets, the build of the excluded targets, and the three invocations
-    assert_eq!(spawned.len(), 6, "{spawned:#?}");
-    assert!(spawned[0].contains(" query ") && spawned[1].contains(" query "), "{spawned:#?}");
-    assert!(
-        spawned[3].contains("forced=8") && spawned[3].ends_with(CORE_LABEL),
-        "{}",
-        spawned[3]
-    );
-    assert!(
-        spawned[4].contains("forced=2") && spawned[4].ends_with(&format!("-- -{CORE_LABEL} -{SINGLE_LABEL}")),
-        "{}",
-        spawned[4]
-    );
-    assert!(
-        spawned[5].contains("forced=1") && spawned[5].ends_with(SINGLE_LABEL),
-        "{}",
-        spawned[5]
-    );
-    let plan = fake.state().files.get(SHARD_PLAN).cloned().unwrap_or_default();
-    assert_mentions(
-        &plan,
-        &[
-            // two classes of about 260 s want two shards
-            &format!("target\t{CORE_LABEL}\t2\n"),
-            &format!("class\t{CORE_LABEL}\tcom.A1\t261.000\n"),
-            &format!("class\t{CORE_LABEL}\tcom.A2\t262.000\n"),
-            &format!("class\t{OTHER_LABEL}\tcom.B\t5.000\n"),
-            &format!("class\t{SINGLE_LABEL}\tcom.S\t1.000\n"),
-        ],
-    );
-    let removed = fake.state().removed.clone();
-    assert!(
-        removed.contains(&HEAVY_BEP_PATH.to_owned())
-            && removed.contains(&BEP_PATH.to_owned())
-            && removed.contains(&SINGLE_BEP_PATH.to_owned()),
-        "{removed:?}"
-    );
-}
-
-/// A command that is not a verdict, such as 8 for an interrupted bazel, ends the run: the lane must not start after
-/// a Ctrl+C.
-#[test]
-fn an_interrupted_heavy_invocation_starts_no_lane_invocation() {
-    let fake = heavy_plan_tree();
-    fake.put_absolute(HEAVY_BEP_PATH, "");
-    let answer = |exit_code| SpawnResult {
-        exit_code,
-        output: String::new(),
-    };
-    fake.state().spawn_results = [answer(0), answer(8)].into();
-    let outcome = run(&["--lane", "fast"], &fake);
-    assert_eq!(outcome.exit_code, exit::INFRA, "{}", outcome.text);
-    // the two queries, the build of the excluded targets, and the heavy invocation
-    assert_eq!(fake.spawned().len(), 4, "{:#?}", fake.spawned());
-}
-
-/// The tag filters of a lane can leave out every heavy target, and then the heavy invocation exits 4 with no test.
-/// The lane invocation still gives the answer.
-#[test]
-fn a_heavy_invocation_without_a_test_leaves_the_answer_to_the_lane_invocation() {
-    let fake = heavy_plan_tree();
-    fake.put_absolute(HEAVY_BEP_PATH, &bep_lines(&[json!({"id": {"progress": {}}, "progress": {}})]));
-    fake.put_absolute(XML_PATH, &suite_xml(&suite("com.B", vec![case("b")])));
-    fake.put_absolute(
-        BEP_PATH,
-        &bep_lines(&[test_result_event(&AttemptSpec {
-            xml: XML_PATH,
-            ..attempt(OTHER_LABEL)
-        })]),
-    );
-    let answer = |exit_code| SpawnResult {
-        exit_code,
-        output: String::new(),
-    };
-    fake.state().spawn_results = [answer(0), answer(4), answer(0)].into();
-    let outcome = run(&["--lane", "fast"], &fake);
-    assert_eq!(outcome.exit_code, exit::GREEN, "{}", outcome.text);
-}
-
-#[test]
-fn the_worse_exit_of_two_invocations_is_the_exit_of_the_run() {
-    for (first, second, worse) in [
-        (4, 0, 0),
-        (0, 4, 0),
-        (4, 4, 4),
-        (0, 3, 3),
-        (3, 1, 1),
-        (1, 3, 1),
-        (3, 8, 8),
-        (2, 0, 2),
-    ] {
-        assert_eq!(worse_exit(first, second), worse, "{first} and {second}");
-    }
-}
-
-#[test]
-fn a_dry_run_writes_no_shard_plan() {
-    let fake = fake_air_tree();
-    run(&["--lane", "fast", "--dry-run"], &fake);
-    assert!(!fake.state().files.contains_key(SHARD_PLAN));
-
-    let fake = heavy_work_tree(SHARED_PLAN);
-    let text = run(&["--lane", "fast", "--dry-run"], &fake).text;
-    assert_mentions(&line_of(&text, "heavy   "), &["--test_sharding_strategy=forced=8", CORE_LABEL]);
-    assert!(!fake.state().files.contains_key(SHARD_PLAN));
-}
-
-/// A target that only the plan of a checkout from before the shared plan names.
-const OLD_LABEL: &str = "//plugins/air/stale:stale_test";
-
-/// The common git directory of a linked work tree in the fake.
-const COMMON_GIT_DIR: &str = "/main/.git";
-/// The plan of the repository in [`COMMON_GIT_DIR`].
-const SHARED_PLAN: &str = "/main/.git/bt/shard-plan.tsv";
-
-/// Makes the fake checkout a linked work tree of git with the common git directory [`COMMON_GIT_DIR`].
-fn work_tree(fake: FakeRuntime) -> FakeRuntime {
-    fake.state().git_common_dir = Some(COMMON_GIT_DIR.to_owned());
-    fake
-}
-
-/// The text of a plan where the core target wants six shards and the other target two.
-fn heavy_plan_text() -> String {
-    format!("default\t2\n{}{}", six_shard_lines(CORE_LABEL), two_shard_lines(OTHER_LABEL))
-}
-
-/// A linked work tree whose plan file `plan` holds [`heavy_plan_text`], and whose tree has the core and the other target.
-fn heavy_work_tree(plan: &str) -> FakeRuntime {
-    let fake = work_tree(fake_air_tree());
-    fake.put_absolute(plan, &heavy_plan_text());
-    tree_has(&fake, &[CORE_LABEL, OTHER_LABEL]);
-    fake
-}
-
-/// Runs the fast lane, checks that its first `bazel test` invocation runs the core target with the heavy count, and
-/// answers the `bazel test` command lines.
-#[track_caller]
-fn run_with_heavy_core(fake: &FakeRuntime) -> Vec<String> {
-    run(&["--lane", "fast"], fake);
-    let tests = test_commands(fake);
-    assert!(tests[0].contains("forced=8") && tests[0].ends_with(CORE_LABEL), "{tests:#?}");
-    tests
-}
-
-/// A new lease has no `out/`, so it has no checkout copy. The plan of the repository still gives the heavy count.
-#[test]
-fn a_work_tree_without_a_checkout_copy_takes_the_heavy_count_from_the_shared_plan() {
-    let tests = run_with_heavy_core(&heavy_work_tree(SHARED_PLAN));
-    assert_mentions(&tests[0], &["--test_env=JB_TEST_SHARD_PLAN=out/bt/shard-plan.tsv"]);
-    assert!(
-        tests[1].contains("forced=2") && tests[1].ends_with(&format!("-- -{CORE_LABEL}")),
-        "{tests:#?}"
-    );
-}
-
-/// The tests read the checkout copy, so a planned run writes the text of the shared plan there before it starts bazel. A
-/// filtered run records no class times, so the copy keeps the class lines of that text after the run. For a target
-/// that both files name, the shared plan wins.
-#[test]
-fn a_planned_run_copies_the_shared_plan_into_the_checkout() {
-    let fake = heavy_work_tree(SHARED_PLAN);
-    fake.put_absolute(SHARD_PLAN, &format!("default\t2\nclass\t{CORE_LABEL}\tcom.Old\t1.000\n"));
-    run(&["--lane", "fast", "--", "--test_filter=com.A"], &fake);
-
-    assert_both_plan_files_hold(
-        &fake,
-        &[
-            "default\t2",
-            &format!("target\t{OTHER_LABEL}\t2"),
-            two_shard_lines(OTHER_LABEL).trim_end(),
-            &format!("seen\t{OTHER_LABEL}\t0"),
-            &format!("target\t{CORE_LABEL}\t6"),
-            six_shard_lines(CORE_LABEL).trim_end(),
-            &format!("seen\t{CORE_LABEL}\t0"),
-        ],
-    );
-}
-
-/// A filtered run records no class times, but it gives the day of the run to each target that ran a shard. So a target
-/// that only filtered runs use keeps its heavy count.
-#[test]
-fn a_filtered_run_gives_the_day_of_the_run_and_keeps_the_class_times() {
-    let fake = work_tree(fake_air_tree());
-    fake.put_absolute(
-        SHARED_PLAN,
-        &format!(
-            "default\t2\n{}seen\t{CORE_LABEL}\t10\n{}seen\t{OTHER_LABEL}\t10\n",
-            six_shard_lines(CORE_LABEL),
-            two_shard_lines(OTHER_LABEL)
-        ),
-    );
-    tree_has(&fake, &[CORE_LABEL, OTHER_LABEL]);
-    class_a_attempt(&fake, HEAVY_BEP_PATH, false);
-    run_the_fast_lane_on_day(&fake, 24, &["--", "--test_filter=com.A"]);
-
-    assert_both_plan_files_hold(
-        &fake,
-        &[
-            "default\t2",
-            &format!("target\t{OTHER_LABEL}\t2"),
-            two_shard_lines(OTHER_LABEL).trim_end(),
-            &format!("seen\t{OTHER_LABEL}\t10"),
-            &format!("target\t{CORE_LABEL}\t6"),
-            six_shard_lines(CORE_LABEL).trim_end(),
-            &format!("seen\t{CORE_LABEL}\t24"),
-        ],
-    );
-}
-
-/// The update reads the shared plan again, and it writes the shared plan and the checkout copy. A target that only the
-/// checkout copy names joins the shared plan. For a target that both files name, the shared plan wins.
-#[test]
-fn a_run_records_the_class_times_in_the_shared_plan_and_in_the_checkout_copy() {
-    let fake = work_tree(fake_air_tree());
-    fake.put_absolute(SHARED_PLAN, &format!("default\t2\nclass\t{OTHER_LABEL}\tcom.B\t120.000\n"));
-    fake.put_absolute(
-        SHARD_PLAN,
-        &format!("default\t2\nclass\t{OTHER_LABEL}\tcom.B\t5.000\nclass\t{OLD_LABEL}\tcom.Old\t7.000\nseen\t{OLD_LABEL}\t0\n"),
-    );
-    // The old target is a single-shard target that the current tree does not have.
-    tree_has(&fake, &[CORE_LABEL, OTHER_LABEL]);
-    one_attempt(&fake, "PASSED", RECORDED_TEST_XML);
-    run_the_fast_lane_on_day(&fake, 0, &[]);
-
-    assert_both_plan_files_hold(
-        &fake,
-        &[
-            "default\t2",
-            &format!("target\t{OTHER_LABEL}\t1"),
-            &format!("class\t{OTHER_LABEL}\tcom.B\t120.000"),
-            // a target without a day counts as seen on the day of the update
-            &format!("seen\t{OTHER_LABEL}\t0"),
-            &format!("target\t{CORE_LABEL}\t1"),
-            &format!("class\t{CORE_LABEL}\tcom.air.RecordedTest\t40.000"),
-            &format!("fixed\t{CORE_LABEL}\t0.000"),
-            &format!("seen\t{CORE_LABEL}\t0"),
-            &format!("target\t{OLD_LABEL}\t1"),
-            &format!("class\t{OLD_LABEL}\tcom.Old\t7.000"),
-            &format!("seen\t{OLD_LABEL}\t0"),
-        ],
-    );
-}
-
-/// A target that a run takes from the cache ran no class, so its class times stay. It still gets the day of the run, so
-/// a target that each run takes from the cache stays in the plan.
-#[test]
-fn a_cached_target_gets_the_day_of_the_run() {
-    let fake = work_tree(fake_air_tree());
-    fake.put_absolute(
-        SHARED_PLAN,
-        &format!("default\t2\nclass\t{CORE_LABEL}\tcom.A\t3.000\nseen\t{CORE_LABEL}\t3\nclass\t{OTHER_LABEL}\tcom.B\t5.000\nseen\t{OTHER_LABEL}\t3\n"),
-    );
-    tree_has(&fake, &[CORE_LABEL, OTHER_LABEL]);
-    class_a_attempt(&fake, BEP_PATH, true);
-    run_the_fast_lane_on_day(&fake, 10, &[]);
-
-    assert_both_plan_files_hold(
-        &fake,
-        &[
-            "default\t2",
-            &format!("target\t{OTHER_LABEL}\t1"),
-            &format!("class\t{OTHER_LABEL}\tcom.B\t5.000"),
-            &format!("seen\t{OTHER_LABEL}\t3"),
-            &format!("target\t{CORE_LABEL}\t1"),
-            &format!("class\t{CORE_LABEL}\tcom.A\t3.000"),
-            &format!("seen\t{CORE_LABEL}\t10"),
-        ],
-    );
-}
-
-/// A target that no run named for [`PLAN_TARGET_TTL_DAYS`] days leaves the shared plan and the checkout copy, also when
-/// the checkout copy still names it. A target of exactly that age stays.
-#[test]
-fn a_target_that_no_run_named_for_the_ttl_leaves_both_plan_files() {
-    let fake = work_tree(fake_air_tree());
-    fake.put_absolute(
-        SHARED_PLAN,
-        &format!(
-            "default\t2\nclass\t{OLD_LABEL}\tcom.Old\t7.000\nfixed\t{OLD_LABEL}\t2.000\nseen\t{OLD_LABEL}\t5\nclass\t{OTHER_LABEL}\tcom.B\t5.000\nseen\t{OTHER_LABEL}\t6\n"
-        ),
-    );
-    fake.put_absolute(
-        SHARD_PLAN,
-        &format!("default\t2\nclass\t{OLD_LABEL}\tcom.Old\t7.000\nseen\t{OLD_LABEL}\t4\n"),
-    );
-    tree_has(&fake, &[CORE_LABEL, OTHER_LABEL]);
-    one_attempt(&fake, "PASSED", RECORDED_TEST_XML);
-    run_the_fast_lane_on_day(&fake, 20, &[]);
-
-    assert_both_plan_files_hold(
-        &fake,
-        &[
-            "default\t2",
-            &format!("target\t{OTHER_LABEL}\t1"),
-            &format!("class\t{OTHER_LABEL}\tcom.B\t5.000"),
-            &format!("seen\t{OTHER_LABEL}\t6"),
-            &format!("target\t{CORE_LABEL}\t1"),
-            &format!("class\t{CORE_LABEL}\tcom.air.RecordedTest\t40.000"),
-            &format!("fixed\t{CORE_LABEL}\t0.000"),
-            &format!("seen\t{CORE_LABEL}\t20"),
-        ],
-    );
-}
-
-/// A checkout copy from before the `seen` line names a target without a day. The shared plan forgot the target, so the
-/// copy brings it back with no claim to the day of the run, and the update forgets it again.
-#[test]
-fn an_undated_target_of_the_checkout_copy_does_not_come_back() {
-    let fake = work_tree(fake_air_tree());
-    fake.put_absolute(
-        SHARED_PLAN,
-        &format!("default\t2\nclass\t{OTHER_LABEL}\tcom.B\t5.000\nseen\t{OTHER_LABEL}\t20\n"),
-    );
-    fake.put_absolute(SHARD_PLAN, &format!("default\t2\nclass\t{OLD_LABEL}\tcom.Old\t7.000\n"));
-    tree_has(&fake, &[CORE_LABEL, OTHER_LABEL]);
-    one_attempt(&fake, "PASSED", RECORDED_TEST_XML);
-    run_the_fast_lane_on_day(&fake, 20, &[]);
-
-    let state = fake.state();
-    for path in [SHARED_PLAN, SHARD_PLAN] {
-        let plan = state.files.get(path).cloned().unwrap_or_default();
-        assert!(!plan.contains(OLD_LABEL), "{path}:\n{plan}");
-        assert_mentions(
-            &plan,
-            &[&format!("seen\t{OTHER_LABEL}\t20\n"), &format!("seen\t{CORE_LABEL}\t20\n")],
-        );
-    }
-}
-
-/// A checkout outside git reads and writes only the checkout copy.
-#[test]
-fn a_checkout_outside_git_keeps_the_plan_in_the_checkout_only() {
-    let fake = heavy_plan_tree();
-    run_with_heavy_core(&fake);
-    let plans: Vec<String> = fake
-        .state()
-        .files
-        .keys()
-        .filter(|path| path.ends_with("shard-plan.tsv"))
-        .cloned()
-        .collect();
-    assert_eq!(plans, [SHARD_PLAN]);
-    let reads: Vec<String> = fake.reads().into_iter().filter(|read| read.ends_with("shard-plan.tsv")).collect();
-    assert_eq!(reads, [format!("read {SHARD_PLAN}"), format!("read {SHARD_PLAN}")]);
-}
-
-/// The checkout copy of a checkout that ran before the plan was shared gives the plan when the shared plan is missing.
-/// The run then writes the shared plan.
-#[test]
-fn a_work_tree_without_a_shared_plan_reads_its_checkout_copy_and_shares_it() {
-    let fake = heavy_work_tree(SHARD_PLAN);
-    run_with_heavy_core(&fake);
-    let shared = fake.state().files.get(SHARED_PLAN).cloned().unwrap_or_default();
-    assert_mentions(
-        &shared,
-        &[
-            &format!("target\t{CORE_LABEL}\t6\n"),
-            &format!("class\t{CORE_LABEL}\tcom.F\t80.000\n"),
-        ],
-    );
-    assert_eq!(fake.state().files.get(SHARD_PLAN), Some(&shared));
 }
 
 #[test]
@@ -1630,7 +534,7 @@ fn a_flow_selector_dry_runs_as_its_lane_and_lane_settles_it() {
             "label   //plugins/air/tests/integration/ui:ui_lane_test",
             "suite   AirManageLaunchPresetQuickStartGeneratedFlowUiTest (manage-launch-preset-quick-start, lane ui)",
             r"filter  include-classname=(^|.*\.)AirManageLaunchPresetQuickStartGeneratedFlowUiTest$",
-            "--test_sharding_strategy=forced=1",
+            "--test_sharding_strategy=disabled",
         ],
     );
     assert!(!settled.text.contains("--test_filter"), "{}", settled.text);
@@ -1954,9 +858,6 @@ fn the_bep_file_is_deleted_even_when_the_run_blows_up() {
         }
         fn git_path(&self, name: &str) -> std::io::Result<PathBuf> {
             self.0.git_path(name)
-        }
-        fn git_common_path(&self, name: &str) -> std::io::Result<Option<PathBuf>> {
-            self.0.git_common_path(name)
         }
         fn spawn(&self, command: &[OsString], heartbeat: Option<bt_core::runtime::Heartbeat<'_>>) -> SpawnResult {
             self.0.spawn(command, heartbeat)
@@ -2406,9 +1307,9 @@ fn the_note_of_a_nested_class_is_in_the_dry_run_and_on_the_stderr() {
     );
     let note = "com.intellij.air.shared.core.AgentIdTest$Parsing is a nested class, so the filter is its outer class \
                 com.intellij.air.shared.core.AgentIdTest: the runner finds an @Nested class only through its outer class";
-    let planned = run(&["Parsing", "--dry-run"], &fake);
+    let dry = run(&["Parsing", "--dry-run"], &fake);
     assert_mentions(
-        &planned.text,
+        &dry.text,
         &["filter  com.intellij.air.shared.core.AgentIdTest", &format!("note    {note}")],
     );
     spawn_answers(&fake, 0, "");

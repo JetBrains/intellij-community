@@ -201,7 +201,6 @@ fn digest_result(apply: impl FnOnce(&mut RunResult)) -> RunResult {
         degraded: false,
         timings: Vec::new(),
         lower_bounds: Vec::new(),
-        mixed_shard_plans: Vec::new(),
         timeouts: Vec::new(),
     };
     apply(&mut result);
@@ -837,19 +836,6 @@ fn a_discovery_failure_names_the_method_filter() {
             "wrapper code {wrapper_code}:\n{digest}"
         );
     }
-}
-
-#[test]
-fn a_run_with_mixed_shard_plans_names_the_target_and_the_rerun() {
-    let text = render(&digest_result(|result| {
-        result.status = RunStatus::Infra;
-        result.targets = vec![digest_target(|_| {})];
-        result.mixed_shard_plans = vec!["//p:t".to_owned()];
-    }));
-    assert!(
-        text.contains("the shards of //p:t read different shard plans") && text.contains("--no-cache"),
-        "{text}"
-    );
 }
 
 /// `//pkg:all --filter a.b.FooTest` is a label, so bt takes the filter. The target without the class exits 42 and

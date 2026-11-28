@@ -3,7 +3,7 @@ use pretty_assertions::assert_eq;
 use super::*;
 use crate::exit;
 use crate::fake::{FakeRuntime, area, areas, classes_of, flow_catalog_tree, lanes, reaching, refusal};
-use crate::lanes::{RunPlan, build_bazel_args, default_shards};
+use crate::lanes::{RunPlan, build_bazel_args};
 use crate::selector::{ResolutionInputs, resolve_selector};
 
 fn catalog() -> FakeRuntime {
@@ -20,7 +20,7 @@ fn argv_of(resolution: &Resolution) -> Vec<String> {
     build_bazel_args(&RunPlan {
         resolution: resolution.clone(),
         extra: lane.map(|lane| lane.extra.clone()).unwrap_or_default(),
-        shards: default_shards(lane),
+        unsharded: lane.is_some_and(|lane| lane.unsharded),
         bep_path: "/tmp/bep.json".to_owned(),
         ..RunPlan::default()
     })
@@ -63,7 +63,7 @@ fn a_flow_selector_runs_its_lane_narrowed_to_its_suites_classes() {
     );
     let argv = argv_of(&resolution);
     for expected in [
-        "--test_sharding_strategy=forced=1",
+        "--test_sharding_strategy=disabled",
         r"--test_env=JB_TEST_JUNIT5_FILTERS=include-classname=(^|.*\.)AirNewSessionTerminalGeneratedFlowUiTest$",
     ] {
         assert!(

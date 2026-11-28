@@ -15,7 +15,6 @@ fn lane(name: &str) -> &'static LaneSpec {
 fn base_plan(resolution: Resolution) -> RunPlan {
     RunPlan {
         resolution,
-        shards: 6,
         bep_path: "/tmp/bep.json".to_owned(),
         owns_bep_file: true,
         ..RunPlan::default()
@@ -33,17 +32,22 @@ fn has(args: &[String], wanted: &str) -> bool {
     args.iter().any(|argument| argument == wanted)
 }
 
+fn strategies(args: &[String]) -> Vec<&str> {
+    args.iter()
+        .map(String::as_str)
+        .filter(|argument| argument.starts_with("--test_sharding_strategy"))
+        .collect()
+}
+
 #[test]
 fn the_repo_streamed_and_detailed_defaults_are_always_overridden() {
     let args = build_bazel_args(&base_plan(labelled("//p:t")));
     assert_eq!(args[0], "test");
     // `--test_output=streamed` is the repository default and it silently disables local sharding, so a run that
-    // did not override it would ignore every shard count below. The sharding-support check is off, because the
-    // clippy runner of a vm-lane crate never touches the shard status file.
+    // did not override it would ignore the `shard_count` of each target.
     for expected in [
         "--test_output=summary",
         "--test_summary=terse",
-        "--noincompatible_check_sharding_support",
         "--noshow_progress",
         "--curses=no",
         "--color=no",
@@ -52,28 +56,32 @@ fn the_repo_streamed_and_detailed_defaults_are_always_overridden() {
     ] {
         assert!(has(&args, expected), "{expected} is missing from {args:?}");
     }
+    assert!(!has(&args, "--noincompatible_check_sharding_support"), "{args:?}");
 }
 
-/// A filter runs in one JVM, also for a target that declares its own `shard_count`: `disabled`, not `explicit`.
+/// A run without a filter names no strategy, so each target runs in the shards of its `shard_count`. A filter runs in
+/// one JVM, also for a target that declares its own `shard_count`: `disabled`, not `explicit`.
 #[test]
-fn a_single_class_runs_unsharded_and_everything_else_is_forced() {
+fn a_filter_runs_unsharded_and_a_run_without_one_takes_the_shard_count_of_each_target() {
     let single = build_bazel_args(&base_plan(Resolution {
         filter: Some("a.b.C".to_owned()),
         ..labelled("//p:t")
     }));
-    assert!(
-        has(&single, "--test_sharding_strategy=disabled") && has(&single, "--test_filter=a.b.C"),
-        "{single:?}"
-    );
-    assert!(
-        !single
-            .iter()
-            .any(|argument| argument.starts_with("--test_sharding_strategy=forced")),
-        "{single:?}"
-    );
+    assert_eq!(strategies(&single), ["--test_sharding_strategy=disabled"], "{single:?}");
+    assert!(has(&single, "--test_filter=a.b.C"), "{single:?}");
     let whole = build_bazel_args(&base_plan(labelled("//p:t")));
-    assert!(has(&whole, "--test_sharding_strategy=forced=6"), "{whole:?}");
+    assert_eq!(strategies(&whole), Vec::<&str>::new(), "{whole:?}");
     assert!(!whole.iter().any(|argument| argument.starts_with("--test_filter")), "{whole:?}");
+}
+
+/// An unsharded run, such as `--shards 1` or a lane that names one shard, turns the sharding off.
+#[test]
+fn an_unsharded_run_turns_the_sharding_off() {
+    let plan = RunPlan {
+        unsharded: true,
+        ..base_plan(labelled("//p/..."))
+    };
+    assert_eq!(strategies(&build_bazel_args(&plan)), ["--test_sharding_strategy=disabled"]);
 }
 
 /// Each shard is another test JVM and another IDE, and the flow lanes rely on one shared instance.
@@ -81,48 +89,23 @@ fn a_single_class_runs_unsharded_and_everything_else_is_forced() {
 fn an_ide_launching_lane_pins_one_shard() {
     for name in ["ui", "ui-real", "ui-live", "ui-perf", "jcp", "gui-chat"] {
         let spec = lane(name);
-        assert_eq!(spec.shards, Some(1), "lane {name}");
-        let resolution = Resolution {
-            multi_target: spec.is_multi_target(),
-            ..labelled(&spec.targets[0])
-        };
-        assert_eq!(default_shards(Some(spec)), 1, "lane {name}");
-        assert!(!uses_shard_plan(&resolution, Some(spec)), "lane {name}");
+        assert!(spec.unsharded, "lane {name}");
     }
+    assert!(!lane("fast").unsharded);
 }
 
-/// The shard plan gives each target its own count, in a run of many targets and in a run of one.
+/// The `shard_count` of a target gives its shards, so a lane names no other count than one.
 #[test]
-fn a_run_without_a_count_of_its_own_takes_the_shard_plan() {
-    let fast = lane("fast");
-    assert_eq!(fast.shards, None);
-    let broad = Resolution {
-        multi_target: true,
-        ..labelled(&fast.targets[0])
-    };
-    assert_eq!(default_shards(Some(fast)), PLANNED_SHARDS);
-    assert!(uses_shard_plan(&broad, Some(fast)));
-    assert_eq!(default_shards(None), PLANNED_SHARDS);
-    assert!(uses_shard_plan(&labelled("//p:t"), None));
-    assert!(!uses_shard_plan(&broad, Some(lane("ui"))));
-    // a package filter and the filters of suites keep the plan, and a class filter turns the sharding off
-    let package = Resolution {
-        include_package: Some("com.a".to_owned()),
-        ..labelled("//p:t")
-    };
-    assert!(uses_shard_plan(&package, None));
-    let suites = Resolution {
-        junit5_filters: vec!["include-classname=com.A".to_owned()],
-        ..labelled("//p:t")
-    };
-    assert!(uses_shard_plan(&suites, None));
-    for filter in ["a.b.C", "a.b.C#method"] {
-        let filtered = Resolution {
-            filter: Some(filter.to_owned()),
-            ..labelled("//p:t")
-        };
-        assert!(!uses_shard_plan(&filtered, None), "{filter}");
-    }
+fn a_lane_with_more_than_one_shard_is_refused() {
+    let text = crate::fake::lanes_text_with_fast_lane(|fast| {
+        fast.insert("shards".to_owned(), serde_json::Value::from(4));
+    });
+    let error = Lanes::parse(&text).expect_err("a lane of four shards");
+    assert!(
+        error
+            .starts_with("a lane names 4 shards; a lane names only 1, and the shard_count of the BUILD.bazel of a target gives its shards"),
+        "{error}"
+    );
 }
 
 #[test]
@@ -134,31 +117,15 @@ fn the_fast_lane_has_a_class_time_budget() {
 }
 
 #[test]
-fn a_planned_run_names_the_plan_file_and_the_profile() {
-    let planned = build_bazel_args(&RunPlan {
-        shard_plan: Some("out/bt/shard-plan.tsv".to_owned()),
+fn a_run_over_many_targets_names_the_profile() {
+    let broad = build_bazel_args(&RunPlan {
         profile: Some("/repo/out/bt/profile.json.gz".to_owned()),
         ..base_plan(labelled("//p/..."))
     });
-    assert!(has(&planned, "--test_env=JB_TEST_SHARD_PLAN=out/bt/shard-plan.tsv"), "{planned:?}");
-    assert!(has(&planned, "--profile=/repo/out/bt/profile.json.gz"), "{planned:?}");
+    assert!(has(&broad, "--profile=/repo/out/bt/profile.json.gz"), "{broad:?}");
 
     let plain = build_bazel_args(&base_plan(labelled("//p:t")));
-    assert!(
-        !plain
-            .iter()
-            .any(|argument| argument.contains(SHARD_PLAN_ENV) || argument.starts_with("--profile")),
-        "{plain:?}"
-    );
-}
-
-#[test]
-fn an_explicit_shard_count_is_honoured() {
-    let plan = RunPlan {
-        shards: 12,
-        ..base_plan(labelled("//p:t"))
-    };
-    assert!(has(&build_bazel_args(&plan), "--test_sharding_strategy=forced=12"));
+    assert!(!plain.iter().any(|argument| argument.starts_with("--profile")), "{plain:?}");
 }
 
 #[test]
@@ -171,6 +138,7 @@ fn a_package_runs_through_the_junit_filter_environment_variable() {
         has(&args, "--test_env=JB_TEST_JUNIT5_FILTERS=include-package=com.intellij.air.threads"),
         "{args:?}"
     );
+    assert_eq!(strategies(&args), Vec::<&str>::new(), "{args:?}");
 }
 
 /// One failing target must not hide the rest when the run covers many; on a single target `-k` would only delay
@@ -202,32 +170,6 @@ fn the_target_precedes_caller_passthrough() {
     };
     let args = build_bazel_args(&plan);
     assert_eq!(args[args.len() - 2..], ["//p:t", "--test_arg=--jvm_flag=-Dfoo=bar"]);
-}
-
-/// Bazel reads a word that starts with `-` as an option before `--`, so the negative patterns come after one `--`.
-#[test]
-fn the_excluded_targets_are_negative_patterns_after_the_caller_args() {
-    let plan = RunPlan {
-        passthrough: vec!["--test_output=all".to_owned()],
-        excluded: vec!["//p/a:heavy_test".to_owned(), "//p/b:heavy_test".to_owned()],
-        ..base_plan(labelled("//p/..."))
-    };
-    let args = build_bazel_args(&plan);
-    assert_eq!(
-        args[args.len() - 5..],
-        ["//p/...", "--test_output=all", "--", "-//p/a:heavy_test", "-//p/b:heavy_test"]
-    );
-
-    let separated = RunPlan {
-        passthrough: vec!["--".to_owned(), "//q:t".to_owned()],
-        ..plan
-    };
-    let args = build_bazel_args(&separated);
-    assert_eq!(args.iter().filter(|argument| *argument == "--").count(), 1, "{args:?}");
-    assert_eq!(args[args.len() - 4..], ["--", "//q:t", "-//p/a:heavy_test", "-//p/b:heavy_test"]);
-
-    let plain = build_bazel_args(&base_plan(labelled("//p/...")));
-    assert!(!has(&plain, "--"), "{plain:?}");
 }
 
 /// About forwarding, not about the flags themselves: the lane's own extras are the expectation, so the exclusion
@@ -374,7 +316,7 @@ fn the_property_lane_selects_its_tag_across_the_whole_subtree() {
     assert!(has(&property.extra, &format!("--test_tag_filters={tag}")), "{:?}", property.extra);
     // Nothing about a property target makes JVM bootstrap the wrong thing to amortise, so it keeps the throughput
     // default rather than the IDE lanes' one-shard pin.
-    assert_eq!(property.shards, None);
+    assert!(!property.unsharded);
     assert_eq!(spec.axis, TagAxis::Category);
     assert_eq!(spec.excluded_from_broad_runs, Some(BroadRunExclusion::DedicatedSuite));
     assert!(!lanes().iter().any(|spec| spec.integration_tag.as_deref() == Some(tag)));

@@ -32,8 +32,7 @@ def bt_rust_crate(name, compile_data = []):
 
     The targets are the library or the binary, `<name>_test` and `<name>-clippy`. A crate under `bins/` is a binary.
     A crate of another workspace, such as `distpath`, comes from its target in this module (`_CROSS_MODULE_CRATES`).
-    Every crate builds and tests on Windows too, because BT runs there. The Air fast lane runs the unit tests with a
-    forced shard count, so the rules_rust wrapper splits the libtest cases across the shards.
+    Every crate builds and tests on Windows too, because BT runs there.
 
     Args:
       name: the directory name. `@bt` names a local crate by its package label.
@@ -46,5 +45,4 @@ def bt_rust_crate(name, compile_data = []):
         bins_prefix = "tools/bt/bins/",
         cross_module_crates = _CROSS_MODULE_CRATES,
         compile_data = compile_data,
-        test_sharding = True,
     )
