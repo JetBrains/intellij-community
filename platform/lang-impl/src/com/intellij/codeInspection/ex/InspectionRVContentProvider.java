@@ -245,7 +245,8 @@ public abstract class InspectionRVContentProvider {
   protected abstract void appendDescriptor(@NotNull GlobalInspectionContextImpl context,
                                            @NotNull InspectionToolWrapper toolWrapper,
                                            @NotNull RefEntityContainer container,
-                                           @NotNull InspectionTreeNode parent);
+                                           @NotNull InspectionTreeNode parent,
+                                           @NotNull InspectionTreeModel model);
 
   public boolean isContentLoaded() {
     return true;
@@ -285,7 +286,7 @@ public abstract class InspectionRVContentProvider {
                                                    showStructure
                                                    || HighlightInfoType.getUnusedSymbolDisplayName().equals(toolWrapper.getDisplayName())
                                                    || presentation.isDummy());
-        appendDescriptor(context, toolWrapper, container, node);
+        appendDescriptor(context, toolWrapper, container, node, model);
       }
     }
   }

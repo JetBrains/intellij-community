@@ -88,6 +88,7 @@ public final class InspectionRVContentProviderImpl extends InspectionRVContentPr
                                     @NotNull Function<? super RefEntity, CommonProblemDescriptor[]> problems) {
 
     InspectionResultsView view = context.getView();
+    if (view == null) return;
 
     buildTree(context,
               contents,
@@ -102,9 +103,9 @@ public final class InspectionRVContentProviderImpl extends InspectionRVContentPr
   protected void appendDescriptor(@NotNull GlobalInspectionContextImpl context,
                                   @NotNull InspectionToolWrapper toolWrapper,
                                   @NotNull RefEntityContainer container,
-                                  @NotNull InspectionTreeNode parent) {
+                                  @NotNull InspectionTreeNode parent,
+                                  @NotNull InspectionTreeModel model) {
     RefEntity refElement = container.getRefEntity();
-    InspectionTreeModel model = context.getView().getTree().getInspectionTreeModel();
     InspectionToolPresentation presentation = context.getPresentation(toolWrapper);
     CommonProblemDescriptor[] problems = ((RefEntityContainer<CommonProblemDescriptor>)container).getDescriptors();
     if (problems != null) {

@@ -78,7 +78,7 @@ public final class OfflineInspectionRVContentProvider extends InspectionRVConten
                                     @NotNull Function<? super RefEntity, CommonProblemDescriptor[]> problems) {
     Map<String, Set<OfflineProblemDescriptor>> filteredContent = getFilteredContent(context, wrapper);
     InspectionResultsView view = context.getView();
-    if (filteredContent != null && !filteredContent.isEmpty()) {
+    if (view != null && filteredContent != null && !filteredContent.isEmpty()) {
       buildTree(context, filteredContent, wrapper, descriptor -> {
                   RefEntity element = descriptor.getRefElement(context.getRefManager());
                   return new RefEntityContainer<OfflineProblemDescriptor>(element, new OfflineProblemDescriptor[] {descriptor}) {
@@ -144,9 +144,9 @@ public final class OfflineInspectionRVContentProvider extends InspectionRVConten
   protected void appendDescriptor(@NotNull GlobalInspectionContextImpl context,
                                   @NotNull InspectionToolWrapper toolWrapper,
                                   @NotNull RefEntityContainer container,
-                                  @NotNull InspectionTreeNode parent) {
+                                  @NotNull InspectionTreeNode parent,
+                                  @NotNull InspectionTreeModel model) {
     InspectionToolPresentation presentation = context.getPresentation(toolWrapper);
-    InspectionTreeModel model = context.getView().getTree().getInspectionTreeModel();
     for (OfflineProblemDescriptor descriptor : ((RefEntityContainer<OfflineProblemDescriptor>)container).getDescriptors()) {
       OfflineDescriptorResolveResult resolveResult = myResolvedDescriptor.get(toolWrapper.getShortName())
         .computeIfAbsent(descriptor, d -> OfflineDescriptorResolveResult.resolve(d, toolWrapper, presentation));
