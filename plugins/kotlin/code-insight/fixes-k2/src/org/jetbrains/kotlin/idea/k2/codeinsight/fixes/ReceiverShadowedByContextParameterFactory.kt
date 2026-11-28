@@ -7,8 +7,12 @@ import com.intellij.modcommand.ModPsiUpdater
 import com.intellij.modcommand.Presentation
 import com.intellij.psi.PsiElement
 import com.intellij.psi.util.parents
+import org.jetbrains.kotlin.analysis.api.KaExperimentalApi
 import org.jetbrains.kotlin.analysis.api.KaSession
 import org.jetbrains.kotlin.analysis.api.components.KaImplicitReceiver
+import org.jetbrains.kotlin.analysis.api.components.KaScopeImplicitArgumentValue
+import org.jetbrains.kotlin.analysis.api.components.KaScopeImplicitReceiverValue
+import org.jetbrains.kotlin.analysis.api.components.KaScopeImplicitValue
 import org.jetbrains.kotlin.analysis.api.components.scopeContext
 import org.jetbrains.kotlin.analysis.api.fir.diagnostics.KaFirDiagnostic
 import org.jetbrains.kotlin.analysis.api.rendering.KaRenderer
@@ -18,10 +22,13 @@ import org.jetbrains.kotlin.analysis.api.symbols.KaCallableSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaClassSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaContextParameterSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaNamedFunctionSymbol
+import org.jetbrains.kotlin.analysis.api.symbols.KaSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.containingDeclaration
 import org.jetbrains.kotlin.analysis.api.symbols.isSubClassOf
 import org.jetbrains.kotlin.analysis.api.types.KaClassType
+import org.jetbrains.kotlin.analysis.api.types.KaType
 import org.jetbrains.kotlin.analysis.api.types.approximateToDenotableSupertypeOrSelf
+import org.jetbrains.kotlin.analysis.api.types.isSubtypeOf
 import org.jetbrains.kotlin.idea.base.resources.KotlinBundle
 import org.jetbrains.kotlin.idea.codeinsight.api.applicable.intentions.KotlinPsiUpdateModCommandAction
 import org.jetbrains.kotlin.idea.codeinsight.api.applicators.fixes.KotlinQuickFixFactory
@@ -75,6 +82,7 @@ internal object ReceiverShadowedByContextParameterFactory {
                 if (symbol is KaContextParameterSymbol) {
                     val nameOrContextOfCall = if (symbol.name.isSpecial) {
                         val approximatedType = symbol.returnType.approximateToDenotableSupertypeOrSelf(allowLocalDenotableTypes = true)
+                        if (!hasSingleContextArgument(expression, approximatedType)) continue
                         val renderedType = KaRenderer.withShortNames.renderToString(approximatedType)
                         "contextOf<$renderedType>()"
                     } else {
@@ -85,6 +93,30 @@ internal object ReceiverShadowedByContextParameterFactory {
             }
         }
     }
+}
+
+/**
+ * Whether `contextOf<type>()` at [position] gets exactly one context argument, so that it compiles.
+ * As the compiler does, this groups the implicit values by their declaration, takes the closest group with a match,
+ * and requires one match in it.
+ */
+@OptIn(KaExperimentalApi::class)
+context(_: KaSession)
+private fun hasSingleContextArgument(position: KtElement, type: KaType): Boolean {
+    val closestMatches = position.containingKtFile.scopeContext(position).implicitValues
+        .groupBy { it.declarationSymbol() }
+        .values
+        .sortedBy { values -> values.minOf { it.scopeIndexInTower } }
+        .map { values -> values.filter { it.type.isSubtypeOf(type) } }
+        .firstOrNull { it.isNotEmpty() }
+    return closestMatches?.size == 1
+}
+
+@OptIn(KaExperimentalApi::class)
+context(_: KaSession)
+private fun KaScopeImplicitValue.declarationSymbol(): KaSymbol? = when (this) {
+    is KaScopeImplicitReceiverValue -> ownerSymbol
+    is KaScopeImplicitArgumentValue -> symbol.containingDeclaration
 }
 
 /**

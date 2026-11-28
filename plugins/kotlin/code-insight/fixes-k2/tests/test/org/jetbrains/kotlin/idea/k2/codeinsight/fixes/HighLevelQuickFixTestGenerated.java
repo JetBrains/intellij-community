@@ -13066,6 +13066,11 @@ public abstract class HighLevelQuickFixTestGenerated extends AbstractHighLevelQu
             runTest("../../../idea/tests/testData/quickfix/receiverShadowedByContextParameter/callableReferenceAddThis.kt");
         }
 
+        @TestMetadata("callableReferenceContextOfAmbiguous.kt")
+        public void testCallableReferenceContextOfAmbiguous() throws Exception {
+            runTest("../../../idea/tests/testData/quickfix/receiverShadowedByContextParameter/callableReferenceContextOfAmbiguous.kt");
+        }
+
         @TestMetadata("callableReferenceContextOfGenericType.kt")
         public void testCallableReferenceContextOfGenericType() throws Exception {
             runTest("../../../idea/tests/testData/quickfix/receiverShadowedByContextParameter/callableReferenceContextOfGenericType.kt");
@@ -13084,6 +13089,66 @@ public abstract class HighLevelQuickFixTestGenerated extends AbstractHighLevelQu
         @TestMetadata("callableReferenceToProperty.kt")
         public void testCallableReferenceToProperty() throws Exception {
             runTest("../../../idea/tests/testData/quickfix/receiverShadowedByContextParameter/callableReferenceToProperty.kt");
+        }
+
+        @TestMetadata("contextOfAmbiguousLambdaContextParameters.kt")
+        public void testContextOfAmbiguousLambdaContextParameters() throws Exception {
+            runTest("../../../idea/tests/testData/quickfix/receiverShadowedByContextParameter/contextOfAmbiguousLambdaContextParameters.kt");
+        }
+
+        @TestMetadata("contextOfAmbiguousSameType.kt")
+        public void testContextOfAmbiguousSameType() throws Exception {
+            runTest("../../../idea/tests/testData/quickfix/receiverShadowedByContextParameter/contextOfAmbiguousSameType.kt");
+        }
+
+        @TestMetadata("contextOfAmbiguousSubtype.kt")
+        public void testContextOfAmbiguousSubtype() throws Exception {
+            runTest("../../../idea/tests/testData/quickfix/receiverShadowedByContextParameter/contextOfAmbiguousSubtype.kt");
+        }
+
+        @TestMetadata("contextOfAmbiguousTypeAlias.kt")
+        public void testContextOfAmbiguousTypeAlias() throws Exception {
+            runTest("../../../idea/tests/testData/quickfix/receiverShadowedByContextParameter/contextOfAmbiguousTypeAlias.kt");
+        }
+
+        @TestMetadata("contextOfAmbiguousTypeAliasAddThis.kt")
+        public void testContextOfAmbiguousTypeAliasAddThis() throws Exception {
+            runTest("../../../idea/tests/testData/quickfix/receiverShadowedByContextParameter/contextOfAmbiguousTypeAliasAddThis.kt");
+        }
+
+        @TestMetadata("contextOfAmbiguousWithLambdaReceiver.kt")
+        public void testContextOfAmbiguousWithLambdaReceiver() throws Exception {
+            runTest("../../../idea/tests/testData/quickfix/receiverShadowedByContextParameter/contextOfAmbiguousWithLambdaReceiver.kt");
+        }
+
+        @TestMetadata("contextOfAmbiguousWithReceiverOfSameFunction.kt")
+        public void testContextOfAmbiguousWithReceiverOfSameFunction() throws Exception {
+            runTest("../../../idea/tests/testData/quickfix/receiverShadowedByContextParameter/contextOfAmbiguousWithReceiverOfSameFunction.kt");
+        }
+
+        @TestMetadata("contextOfAmbiguousWithReceiverOfSameProperty.kt")
+        public void testContextOfAmbiguousWithReceiverOfSameProperty() throws Exception {
+            runTest("../../../idea/tests/testData/quickfix/receiverShadowedByContextParameter/contextOfAmbiguousWithReceiverOfSameProperty.kt");
+        }
+
+        @TestMetadata("contextOfClosestDeclaration.kt")
+        public void testContextOfClosestDeclaration() throws Exception {
+            runTest("../../../idea/tests/testData/quickfix/receiverShadowedByContextParameter/contextOfClosestDeclaration.kt");
+        }
+
+        @TestMetadata("contextOfGenericTypeArgumentsDiffer.kt")
+        public void testContextOfGenericTypeArgumentsDiffer() throws Exception {
+            runTest("../../../idea/tests/testData/quickfix/receiverShadowedByContextParameter/contextOfGenericTypeArgumentsDiffer.kt");
+        }
+
+        @TestMetadata("contextOfOverDispatchReceiver.kt")
+        public void testContextOfOverDispatchReceiver() throws Exception {
+            runTest("../../../idea/tests/testData/quickfix/receiverShadowedByContextParameter/contextOfOverDispatchReceiver.kt");
+        }
+
+        @TestMetadata("contextOfSubtypeAmongRelatedTypes.kt")
+        public void testContextOfSubtypeAmongRelatedTypes() throws Exception {
+            runTest("../../../idea/tests/testData/quickfix/receiverShadowedByContextParameter/contextOfSubtypeAmongRelatedTypes.kt");
         }
 
         @TestMetadata("destructuringDeclaration.kt")
@@ -13139,6 +13204,11 @@ public abstract class HighLevelQuickFixTestGenerated extends AbstractHighLevelQu
         @TestMetadata("memberExtensionAddThis.kt")
         public void testMemberExtensionAddThis() throws Exception {
             runTest("../../../idea/tests/testData/quickfix/receiverShadowedByContextParameter/memberExtensionAddThis.kt");
+        }
+
+        @TestMetadata("memberExtensionContextOfAmbiguous.kt")
+        public void testMemberExtensionContextOfAmbiguous() throws Exception {
+            runTest("../../../idea/tests/testData/quickfix/receiverShadowedByContextParameter/memberExtensionContextOfAmbiguous.kt");
         }
 
         @TestMetadata("memberExtensionLabeledThis.kt")
