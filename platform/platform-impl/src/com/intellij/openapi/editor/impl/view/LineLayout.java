@@ -153,7 +153,7 @@ sealed abstract class LineLayout permits SingleChunkLayout, MultiChunkLayout, Li
       return Collections.singletonList(new LineBidiRun(lineEndOffset - lineStartOffset));
     }
     char[] chars = CharArrayUtil.fromSequence(document.chars(), lineStartOffset, lineEndOffset);
-    return BidiRunUtil.createRuns(view, chars, lineStartOffset);
+    return BidiRunUtil.createRuns(view, view.isRtlEnabled(), view.getBidiFlags(), chars, lineStartOffset);
   }
 
   private static List<LineBidiRun> createRunsForStandaloneText(
@@ -169,7 +169,7 @@ sealed abstract class LineLayout permits SingleChunkLayout, MultiChunkLayout, Li
       fontStyle
     );
     char[] chars = CharArrayUtil.fromSequence(text);
-    List<LineBidiRun> runs = BidiRunUtil.createRuns(view, chars, -1);
+    List<LineBidiRun> runs = BidiRunUtil.createRuns(view, viewSnapshot.rtlEnabled(), viewSnapshot.bidiFlags(), chars, -1);
     for (LineBidiRun run : runs) {
       for (LineChunk chunk : run.getChunks(text, 0)) {
         chunk.addFragments(chars, run.getLevel(), ffi, viewSnapshot);

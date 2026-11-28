@@ -23,16 +23,27 @@ import java.util.List;
 final class BidiRunUtil {
   private static final String WHITESPACE_CHARS = " \t";
 
-  static List<LineBidiRun> createRuns(@NotNull EditorView view, char @NotNull [] chars, int startOffsetInEditor) {
+  /**
+   * Splits the text into bidi runs. With {@code rtlEnabled} false, the text is one left-to-right run.
+   * {@code bidiFlags} are the flags of {@link Bidi}, see {@link EditorView#getBidiFlags()}.
+   */
+  static List<LineBidiRun> createRuns(
+    @NotNull EditorView view,
+    boolean rtlEnabled,
+    int bidiFlags,
+    char @NotNull [] chars,
+    int startOffsetInEditor
+  ) {
     int textLength = chars.length;
-    if (view.isRtlEnabled() && Bidi.requiresBidi(chars, 0, textLength)) {
-      return createRunsBidi(view, chars, startOffsetInEditor, textLength);
+    if (rtlEnabled && Bidi.requiresBidi(chars, 0, textLength)) {
+      return createRunsBidi(view, bidiFlags, chars, startOffsetInEditor, textLength);
     }
     return Collections.singletonList(new LineBidiRun(textLength));
   }
 
   private static @NotNull List<LineBidiRun> createRunsBidi(
     @NotNull EditorView view,
+    int flags,
     char[] chars,
     int startOffsetInEditor,
     int textLength
@@ -40,7 +51,6 @@ final class BidiRunUtil {
     view.getEditor().bidiTextFound();
 
     List<LineBidiRun> runs = new ArrayList<>();
-    int flags = view.getBidiFlags();
     if (startOffsetInEditor < 0) {
       addRuns(runs, chars, 0, textLength, flags);
     } else {
