@@ -34,11 +34,6 @@ f:com.jetbrains.python.run.configuration.PySdkComboBox
 - isRemoteSelected():Z
 - f:moduleChanged():V
 - f:reset(com.jetbrains.python.run.AbstractPythonRunConfigurationParams):V
-f:com.jetbrains.python.sdk.PySdkPopupFactory
-- sf:Companion:com.jetbrains.python.sdk.PySdkPopupFactory$Companion
-- <init>(com.intellij.openapi.module.Module):V
-- f:getModule():com.intellij.openapi.module.Module
-f:com.jetbrains.python.sdk.PySdkPopupFactory$Companion
 a:com.jetbrains.python.testing.AbstractPythonLegacyTestRunConfiguration
 - com.jetbrains.python.testing.AbstractPythonTestRunConfiguration
 - com.intellij.execution.configurations.RefactoringListenerProvider

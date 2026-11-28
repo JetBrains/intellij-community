@@ -945,6 +945,11 @@ f:com.jetbrains.python.sdk.PreferredSdkComparator
 - compare(com.intellij.openapi.projectRoots.Sdk,com.intellij.openapi.projectRoots.Sdk):I
 f:com.jetbrains.python.sdk.PySdkExtKt
 - sf:getPythonSdk(com.intellij.openapi.project.Project):com.intellij.openapi.projectRoots.Sdk
+f:com.jetbrains.python.sdk.PySdkPopupFactory
+- sf:Companion:com.jetbrains.python.sdk.PySdkPopupFactory$Companion
+- <init>(com.intellij.openapi.module.Module):V
+- f:getModule():com.intellij.openapi.module.Module
+f:com.jetbrains.python.sdk.PySdkPopupFactory$Companion
 f:com.jetbrains.python.sdk.PySdkRenderingKt
 - sf:getNoInterpreterMarker():java.lang.String
 f:com.jetbrains.python.sdk.PythonSdkType

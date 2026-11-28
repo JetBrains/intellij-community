@@ -132,12 +132,6 @@
   <resource-bundle>messages.PyBundle</resource-bundle>
 
   <extensions defaultExtensionNs="com.intellij">
-    <projectConfigurable groupId="python.group.settings"
-                         id="com.intellij.pycharm.community.ide.impl.configuration.interpreter.PyAllInterpretersConfigurable"
-                         bundle="messages.PyBundle"
-                         key="configurable.PyAllInterpretersConfigurable.display.name"
-                         instance="com.jetbrains.python.configuration.interpreter.PyAllInterpretersConfigurable"
-                         groupWeight="199"/>
     <localInspection language="" shortName="DependenciesInspection" suppressId="Dependencies" bundle="messages.PyBundle"
                      key="INSP.dependencies.name" groupKey="INSP.GROUP.dependencies" enabledByDefault="true" level="WARNING"
                      implementationClass="com.jetbrains.python.inspections.dependencies.DependenciesInspection"/>
@@ -149,13 +143,6 @@
     <pluginSuggestionProvider order="first" implementation="com.jetbrains.python.suggestions.PycharmProSuggestionProvider"/>
     <pluginSuggestionProvider implementation="com.jetbrains.python.suggestions.MarimoSuggestionProvider"/>
     <applicationSettings service="com.jetbrains.python.testing.TestRunnerService$AppService"/>
-    <projectConfigurable groupId="python.group.settings"
-                         id="com.intellij.pycharm.community.ide.impl.configuration.interpreter.PyWorkspaceStructureConfigurable"
-                         bundle="messages.PyBundle"
-                         key="configurable.PyWorkspaceStructureConfigurable.display.name"
-                         instance="com.jetbrains.python.configuration.interpreter.PyWorkspaceStructureConfigurable"
-                         groupWeight="200"
-                         nonDefaultProject="true"/>
     <postStartupActivity implementation="com.jetbrains.python.psi.resolve.PyPartialStubMarkersInvalidatorActivity"/>
     <postStartupActivity implementation="com.jetbrains.python.psi.resolve.PyResolveCachesInvalidatorActivity"/>
     <applicationService serviceInterface="com.jetbrains.python.psi.types.TypeEvalContextFactory"

@@ -104,6 +104,7 @@
     <module name="intellij.python.requirements.backend"/>
     <module name="intellij.python.sdk.backend"/>
     <module name="intellij.python.sdk.common"/>
+    <module name="intellij.python.sourceRoots"/>
     <module name="intellij.python.syntax"/>
     <module name="intellij.python.syntax.core"/>
     <module name="intellij.python.uv.backend"/>
@@ -201,6 +202,19 @@
     <!-- The interpreter settings of every IDE with the Python plugin (PY-89840). PyCharm moves the Workspace page to the
       top level, see PyCharmProjectConfigurableStartupActivity. The ids keep their old names, so saved settings and
       links still find the pages. -->
+    <projectConfigurable groupId="python.group.settings"
+                         id="com.intellij.pycharm.community.ide.impl.configuration.interpreter.PyAllInterpretersConfigurable"
+                         bundle="messages.PyBundle"
+                         key="configurable.PyAllInterpretersConfigurable.display.name"
+                         instance="com.jetbrains.python.configuration.interpreter.PyAllInterpretersConfigurable"
+                         groupWeight="199"/>
+    <projectConfigurable groupId="python.group.settings"
+                         id="com.intellij.pycharm.community.ide.impl.configuration.interpreter.PyWorkspaceStructureConfigurable"
+                         bundle="messages.PyBundle"
+                         key="configurable.PyWorkspaceStructureConfigurable.display.name"
+                         instance="com.jetbrains.python.configuration.interpreter.PyWorkspaceStructureConfigurable"
+                         groupWeight="200"
+                         nonDefaultProject="true"/>
     <!-- "Auto-configure project workspace from pyproject.toml" checkbox + cleanup on the Workspace Structure page. -->
     <registryKey defaultValue="true"
                  description="Show the 'Auto-configure project workspace from pyproject.toml' checkbox on the Workspace Structure page. When off, the checkbox and the cleanup it triggers are hidden entirely."

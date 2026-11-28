@@ -460,6 +460,7 @@ jvm_library(
         "//platform/eel-nioFs",
         "//platform/util/annotations",
         "//python/python-packaging:packaging",
+        "//python/python-source-roots:sourceRoots",
     ],
 )
 ### auto-generated section `build intellij.python.community.impl` end

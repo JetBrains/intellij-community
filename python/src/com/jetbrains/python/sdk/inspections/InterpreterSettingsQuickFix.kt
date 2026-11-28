@@ -121,7 +121,8 @@ class InterpreterSettingsQuickFix(private val myModule: Module?) : LocalQuickFix
   }
 }
 
-internal fun createInterpreterCacheLoader(): suspend (Module) -> InspectionRunnerResult = { module ->
+@ApiStatus.Internal
+fun createInterpreterCacheLoader(): suspend (Module) -> InspectionRunnerResult = { module ->
   val fixes = when (val r = module.getQuickFixBySdkSuggestion()) {
     is FindQuickFixResult.SdkAppliedAutomatically -> emptyList()
     is FindQuickFixResult.ShowUserFix -> buildList {
