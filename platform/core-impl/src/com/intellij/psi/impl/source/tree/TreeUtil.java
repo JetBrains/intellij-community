@@ -110,7 +110,7 @@ public final class TreeUtil {
       return element;
     }
     for (ASTNode child = element.getLastChildNode(); child != null; child = child.getTreePrev()) {
-      ASTNode leaf = findLastLeaf(child);
+      ASTNode leaf = findLastLeaf(child, expandChameleons);
       if (leaf != null) return leaf;
     }
     return null;
