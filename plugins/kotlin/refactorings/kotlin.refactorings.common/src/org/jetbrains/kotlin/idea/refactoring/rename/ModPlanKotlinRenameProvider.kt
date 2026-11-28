@@ -220,8 +220,6 @@ abstract class ModPlanKotlinRenameProvider<P : RenamePsiElementProcessor>(protec
         renamed: MutableMap<PsiElement, String>,
     ): List<ModPlanEdit>? {
         val declaration = (element as? KtLightElement<*, *>)?.kotlinOrigin ?: element
-        // As the legacy rename of a light accessor, which renames its usages as they are.
-        val accessors = computeAccessorNames(element)
         val importUsages = ArrayList<UsageInfo>()
         val usagesByNewName = LinkedHashMap<String, MutableList<UsageInfo>>()
         val importDirectiveEdits = ArrayList<ModPlanEdit>()
@@ -233,7 +231,7 @@ abstract class ModPlanKotlinRenameProvider<P : RenamePsiElementProcessor>(protec
             val reference = usage.reference
             // A bindable reference, which the legacy rename binds after the write, such as a reference of a framework to a class.
             if (reference == null || !ModPlanRenameUtil.isRenamedByName(reference)) return null
-            val newReferenceName = computeNewReferenceName(element, usage, newName, accessors)
+            val newReferenceName = computeNewReferenceName(element, usage, newName)
             when {
                 // `new AP().getFirst()` in Java gets `getSecond()` when the property first is renamed to second.
                 // See computeNewReferenceName.
@@ -282,15 +280,6 @@ abstract class ModPlanKotlinRenameProvider<P : RenamePsiElementProcessor>(protec
         return with(kotlinProcessor) { usage.importState() }
     }
 
-    /** The old names of the getter and the setter of a property, whose usages in Java get the names of the new ones. */
-    private class AccessorNames(val oldGetter: String, val oldSetter: String)
-
-    private fun computeAccessorNames(declaration: PsiElement): AccessorNames? {
-        if (declaration !is KtProperty && declaration !is KtParameter || declaration is KtProperty && declaration.isLocal) return null
-        val name = (declaration as KtNamedDeclaration).name ?: return null
-        return AccessorNames(JvmAbi.getterName(name), JvmAbi.setterName(name))
-    }
-
     /**
      * @return the new name of the reference of [usage], if it is not [newName]: the one of an accessor, as
      * `RenameKotlinPropertyProcessor.renameElement` renames them, the mangled one of a usage in Java of an internal declaration, and the
@@ -304,13 +293,15 @@ abstract class ModPlanKotlinRenameProvider<P : RenamePsiElementProcessor>(protec
      * public int newOverridableMethod$light_idea_test_case(int x) { ... }
      * ```
      */
-    private fun computeNewReferenceName(element: PsiElement, usage: UsageInfo, newName: String, accessors: AccessorNames?): String? {
+    private fun computeNewReferenceName(element: PsiElement, usage: UsageInfo, newName: String): String? {
         if (element is KtLightMethod && element.isMangled && usage.reference is KtReference) {
             return KotlinRenameRefactoringSupport.getInstance().demangleInternalName(newName)
         }
         val unquoted = newName.unquoteKotlinIdentifier()
-        val propertyProcessor = processor as? RenameKotlinPropertyProcessor
-        val usageKind = accessors?.let { propertyProcessor?.getUsageKind(usage, it.oldGetter, it.oldSetter) }
+        val propertyName = (element as? KtProperty)?.takeUnless { it.isLocal }?.name ?: (element as? KtParameter)?.name
+        val usageKind = propertyName?.let {
+            (processor as? RenameKotlinPropertyProcessor)?.getUsageKind(usage, JvmAbi.getterName(it), JvmAbi.setterName(it))
+        }
         val accessorName = when (usageKind) {
             RenameKotlinPropertyProcessor.UsageKind.GETTER_USAGE -> JvmAbi.getterName(unquoted).quoteIfNeeded()
             RenameKotlinPropertyProcessor.UsageKind.SETTER_USAGE -> JvmAbi.setterName(unquoted).quoteIfNeeded()
