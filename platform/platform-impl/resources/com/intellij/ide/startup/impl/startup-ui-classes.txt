@@ -687,6 +687,8 @@ com.intellij.openapi.editor.impl.view.EditorPainter
 com.intellij.openapi.editor.impl.view.EditorCoordinateMapper
 com.intellij.openapi.editor.impl.view.EditorSizeManager
 com.intellij.openapi.editor.impl.view.TextLayoutCache
+com.intellij.openapi.editor.impl.view.DocumentLineState
+com.intellij.openapi.editor.impl.view.DocumentLineState$LeftToRightText
 com.intellij.openapi.editor.impl.view.LogicalPositionCache
 com.intellij.openapi.editor.impl.view.CharWidthCache
 com.intellij.openapi.editor.impl.view.TabFragment

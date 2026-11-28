@@ -20,7 +20,7 @@ import java.util.function.Consumer;
  * LineFragments within BidiRun are grouped into Chunks for performance reasons, glyph layout is performed per-Chunk, and only
  * for required Chunks.
  */
-sealed abstract class DocumentLineLayout permits SingleChunkLayout, MultiChunkLayout {
+sealed abstract class DocumentLineLayout implements DocumentLineState permits SingleChunkLayout, MultiChunkLayout {
 
   /**
    * Creates the layout of a logical line of {@code document}.

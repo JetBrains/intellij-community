@@ -31,12 +31,14 @@ final class TextLayoutCache implements PrioritizedDocumentListener, Disposable {
 
   private static final int MAX_CHUNKS_IN_ACTIVE_EDITOR = 1000;
   private static final int MAX_CHUNKS_IN_INACTIVE_EDITOR = 10;
-  private static final DocumentLineLayout BIDI_NOT_REQUIRED_MARKER = new SingleChunkLayout(null);
 
   private final EditorView myView;
   private final DocumentEx myDocument;
   private final ComponentVisibilityTracker myVisibilityTracker;
-  private ArrayList<DocumentLineLayout> myLines;
+  /**
+   * What the cache knows about each line, see {@link DocumentLineState}.
+   */
+  private ArrayList<DocumentLineState> myLines;
 
   /**
    * The text that {@link #myLines} describes. The list has one element for each line of this text.
@@ -69,12 +71,17 @@ final class TextLayoutCache implements PrioritizedDocumentListener, Disposable {
         new Attachment("editorState.txt", myView.getEditor().dumpState())
       );
     }
-    DocumentLineLayout result = myLines.get(line);
-    if (result == null || result == BIDI_NOT_REQUIRED_MARKER) {
-      result = DocumentLineLayout.create(myView, document, line, result == BIDI_NOT_REQUIRED_MARKER);
-      myLines.set(line, result);
-    }
-    return result;
+    return switch (myLines.get(line)) {
+      case DocumentLineLayout cached -> cached;
+      case DocumentLineState.LeftToRightText _ -> createLineLayout(document, line, true);
+      case null -> createLineLayout(document, line, false);
+    };
+  }
+
+  private @NotNull DocumentLineLayout createLineLayout(@NotNull DocumentText document, int line, boolean skipBidiLayout) {
+    DocumentLineLayout layout = DocumentLineLayout.create(myView, document, line, skipBidiLayout);
+    myLines.set(line, layout);
+    return layout;
   }
 
   boolean hasCachedLayoutFor(int line) {
@@ -89,8 +96,11 @@ final class TextLayoutCache implements PrioritizedDocumentListener, Disposable {
     if (myLines == null || line < 0 || line >= myLines.size()) {
       return null;
     }
-    DocumentLineLayout layout = myLines.get(line);
-    return layout == BIDI_NOT_REQUIRED_MARKER ? null : layout;
+    return switch (myLines.get(line)) {
+      case DocumentLineLayout layout -> layout;
+      case DocumentLineState.LeftToRightText _ -> null;
+      case null -> null;
+    };
   }
 
   void onChunkAccess(@NotNull LineChunk chunk) {
@@ -205,35 +215,51 @@ final class TextLayoutCache implements PrioritizedDocumentListener, Disposable {
   ) {
     checkDisposed();
     if (textChanged) {
-      DocumentLineLayout firstOldLine = startLine >= 0 && startLine < myLines.size() ? myLines.get(startLine) : null;
-      DocumentLineLayout lastOldLine = oldEndLine >= 0 && oldEndLine < myLines.size() ? myLines.get(oldEndLine) : null;
-      if (firstOldLine == null || lastOldLine == null || !firstOldLine.isLtr() || !lastOldLine.isLtr()) {
+      DocumentLineState firstOldLine = startLine >= 0 && startLine < myLines.size() ? myLines.get(startLine) : null;
+      DocumentLineState lastOldLine = oldEndLine >= 0 && oldEndLine < myLines.size() ? myLines.get(oldEndLine) : null;
+      if (!isLeftToRight(firstOldLine) || !isLeftToRight(lastOldLine)) {
         bidiRequiredForNewText = true;
       }
     }
     int endLine = Math.min(oldEndLine, newEndLine);
     for (int line = startLine; line <= endLine; line++) {
-      DocumentLineLayout lineLayout = myLines.get(line);
-      if (lineLayout != null) {
-        removeChunksFromCache(lineLayout);
-        myLines.set(line, (textChanged && bidiRequiredForNewText) || !lineLayout.isLtr() ? null : BIDI_NOT_REQUIRED_MARKER);
+      DocumentLineState state = myLines.get(line);
+      if (state != null) {
+        removeChunksFromCache(state);
+        boolean leftToRight = !(textChanged && bidiRequiredForNewText) && isLeftToRight(state);
+        myLines.set(line, leftToRight ? DocumentLineState.LEFT_TO_RIGHT_TEXT : null);
       }
     }
     if (oldEndLine < newEndLine) {
       myLines.addAll(oldEndLine + 1, Collections.nCopies(newEndLine - oldEndLine, null));
     } else if (oldEndLine > newEndLine) {
-      List<DocumentLineLayout> layouts = myLines.subList(newEndLine + 1, oldEndLine + 1);
-      for (DocumentLineLayout layout : layouts) {
-        if (layout != null) {
-          removeChunksFromCache(layout);
-        }
+      List<DocumentLineState> states = myLines.subList(newEndLine + 1, oldEndLine + 1);
+      for (DocumentLineState state : states) {
+        removeChunksFromCache(state);
       }
-      layouts.clear();
+      states.clear();
     }
   }
 
-  private void removeChunksFromCache(DocumentLineLayout layout) {
-    layout.forEachChunk(removeLaidOutChunk);
+  private void removeChunksFromCache(@Nullable DocumentLineState state) {
+    switch (state) {
+      case DocumentLineLayout layout -> layout.forEachChunk(removeLaidOutChunk);
+      case DocumentLineState.LeftToRightText _ -> {
+      }
+      case null -> {
+      }
+    }
+  }
+
+  /**
+   * Says whether the cache knows that the text of the line needs no bidi analysis. A line without a state is not known.
+   */
+  private static boolean isLeftToRight(@Nullable DocumentLineState state) {
+    return switch (state) {
+      case DocumentLineLayout layout -> layout.isLtr();
+      case DocumentLineState.LeftToRightText _ -> true;
+      case null -> false;
+    };
   }
 
   private void trimChunkCache() {
