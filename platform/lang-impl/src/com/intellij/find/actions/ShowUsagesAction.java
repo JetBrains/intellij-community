@@ -724,8 +724,7 @@ public final class ShowUsagesAction extends AnAction implements PopupAction, Hin
 
       // show popup only if find usages takes more than 300ms, otherwise it would flicker needlessly
       EdtScheduler.getInstance().schedule(ourPopupDelayTimeout, () -> {
-        if (!usageView.isDisposed()) {
-          showPopupIfNeedTo(popup, parameters.popupPosition, popupShownTimeRef);
+        if (!usageView.isDisposed() && showPopupIfNeedTo(popup, parameters.popupPosition, popupShownTimeRef)) {
           popupSpan.end();
         }
       });
@@ -741,8 +740,11 @@ public final class ShowUsagesAction extends AnAction implements PopupAction, Hin
       List<Usage> copy;
       synchronized (usages) {
         // open up popup as soon as the first usage has been found
-        if (!popup.isVisible() && (usages.isEmpty() || !showPopupIfNeedTo(popup, parameters.popupPosition, popupShownTimeRef))) {
-          return;
+        if (!popup.isVisible()) {
+          if (usages.isEmpty() || !showPopupIfNeedTo(popup, parameters.popupPosition, popupShownTimeRef)) {
+            return;
+          }
+          popupSpan.end();
         }
         addUsageNodes(usageView.getRoot(), nodes);
         copy = new ArrayList<>(usages);
