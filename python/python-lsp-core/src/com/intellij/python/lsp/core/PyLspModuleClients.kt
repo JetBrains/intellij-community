@@ -26,7 +26,6 @@ import com.intellij.python.sdk.backend.isReadOnly
 import com.intellij.util.messages.Topic
 import com.jetbrains.python.packaging.management.PythonPackageManager
 import com.jetbrains.python.project.PyProject
-import com.jetbrains.python.project.asPyProjectCandidate
 import com.jetbrains.python.project.contentRoots
 import com.jetbrains.python.project.project
 import kotlinx.coroutines.CoroutineScope
@@ -410,7 +409,7 @@ private fun List<PyProject>.withFallback(pyProject: PyProject, value: (PyProject
 }
 
 /**
- * The workspace [module] belongs to, as a path, or `null` when it has no content root.
+ * The workspace that [pyProject] belongs to, as a path, or `null` when it has no content root.
  *
  * A module whose content root shares a tree with the project directory belongs to the project's own
  * workspace. That holds for a root inside the project directory and for a root that contains it.
@@ -427,10 +426,6 @@ private fun List<PyProject>.withFallback(pyProject: PyProject, value: (PyProject
  * The project directory is the same test the platform makes to find the primary module, see
  * `PrimaryModuleManager`.
  */
-@ApiStatus.Internal
-fun pyLspWorkspaceRootOf(module: Module): String? = module.asPyProjectCandidate()?.let(::pyLspWorkspaceRootOf)
-
-/** The workspace of the module of [pyProject], see [pyLspWorkspaceRootOf]. */
 @ApiStatus.Internal
 fun pyLspWorkspaceRootOf(pyProject: PyProject): String? {
   val roots = pyProject.contentRoots

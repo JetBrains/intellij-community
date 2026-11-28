@@ -2,7 +2,7 @@
 package com.intellij.python.ruff
 
 import com.intellij.openapi.diagnostic.fileLogger
-import com.intellij.openapi.module.Module
+import com.jetbrains.python.project.PyProject
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VfsUtilCore
@@ -71,7 +71,7 @@ internal fun ruffFallbackConfig(directory: VirtualFile, projectDir: VirtualFile?
 }
 
 /**
- * Whether a file of [module] can get the project config, see [ruffFallbackConfig].
+ * Whether a file of [pyProject] can get the project config, see [ruffFallbackConfig].
  *
  * Only a module of the workspace of the project can, see [pyLspWorkspaceRootOf]. A project that "Attach to project"
  * loads as a module is a workspace of its own, and so is a module with every content root outside the project
@@ -79,8 +79,8 @@ internal fun ruffFallbackConfig(directory: VirtualFile, projectDir: VirtualFile?
  * counts as a file of the project.
  */
 @RequiresReadLock
-internal fun ruffGetsProjectConfig(module: Module?, project: Project): Boolean =
-  module == null || pyLspWorkspaceRootOf(module) == project.basePath
+internal fun ruffGetsProjectConfig(pyProject: PyProject?, project: Project): Boolean =
+  pyProject == null || pyLspWorkspaceRootOf(pyProject) == project.basePath
 
 /** [ruffFallbackConfig] for the project directory of [project]. */
 internal fun ruffFallbackConfig(directory: VirtualFile, project: Project): RuffConfigFile? =

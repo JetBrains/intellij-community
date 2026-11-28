@@ -8,7 +8,6 @@ import com.google.gson.JsonParseException
 import com.google.gson.JsonParser
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.diagnostic.logger
-import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.python.community.execService.Args
@@ -217,8 +216,8 @@ class RuffService(val project: Project, val cs: CoroutineScope) {
    * no answer, because a restarted server is a new chance for that query. A sibling module on another
    * Ruff also renews the budget. [RuffSharedQuery] still waits its retry delay between two attempts.
    */
-  suspend fun gatherInformation(module: Module, version: String?) {
-    if (!adoptSource(module.name, version)) {
+  suspend fun gatherInformation(pyProject: PyProject, version: String?) {
+    if (!adoptSource(pyProject.name, version)) {
       configOptionQuery.renewAttempts()
       ruleQuery.renewAttempts()
     }

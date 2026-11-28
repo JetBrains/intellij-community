@@ -552,9 +552,6 @@ abstract class PyLspToolDescriptor(
   val servedProjects: List<PyProject> = listOf(pyProject),
   presentableName: @NlsSafe String = pyTool.lspServerName,
 ) : LspClientDescriptor(pyProject.project, presentableName, *pyLspContentRootsOf(servedProjects)) {
-  /** The module of [pyProject], for the platform API that takes a module. */
-  val module: Module get() = pyProject.residesOnModule
-
   /**
    * Whether this python LSP tool can serve Jupyter notebooks. Defaults to `true` because all current Python LSP tools support notebooks.
    */
@@ -626,7 +623,7 @@ abstract class PyLspToolDescriptor(
     val scopeUri = item.scopeUri
     if (scopeUri == null) {
       thisLogger().debug("$presentableName asked for the configuration of its default workspace. " +
-                         "The primary module '${module.name}' answers for it.")
+                         "The primary module '${pyProject.name}' answers for it.")
       return null
     }
     val scopeFile = findFileByUri(scopeUri)
@@ -635,7 +632,7 @@ abstract class PyLspToolDescriptor(
     }
     if (served == null) {
       thisLogger().warn("$presentableName asked for the configuration of '$scopeUri', which is no served content root. " +
-                        "The primary module '${module.name}' answers instead, so this folder may get the wrong interpreter.")
+                        "The primary module '${pyProject.name}' answers instead, so this folder may get the wrong interpreter.")
     }
     return served
   }

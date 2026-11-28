@@ -111,7 +111,7 @@ class RuffLspClientDescriptor(
   private class StartedWith(val fallback: RuffFolderFallback?)
 
   /** Whether the folders of this server can get the project config. The modules of one server share a workspace. */
-  private val getsProjectConfig: Boolean = runReadActionBlocking { ruffGetsProjectConfig(module, project) }
+  private val getsProjectConfig: Boolean = runReadActionBlocking { ruffGetsProjectConfig(pyProject, project) }
 
   private fun computeFallback(): RuffFolderFallback? =
     if (getsProjectConfig) ruffFolderFallback(roots.toList(), ruffProjectDir(project)) else null
@@ -235,9 +235,9 @@ class RuffLspClientDescriptor(
       // The server reports which Ruff it is, so the cache can tell a sibling module's server apart
       // from a Ruff that was replaced, without spending a process to find out.
       val version = params.serverInfo?.version
-      val module = this@RuffLspClientDescriptor.module
+      val pyProject = this@RuffLspClientDescriptor.pyProject
       project.service<PyLspService>().cs.launch(NON_INTERACTIVE_ROOT_TRACE_CONTEXT) {
-        service.gatherInformation(module, version)
+        service.gatherInformation(pyProject, version)
       }
     }
   }

@@ -24,6 +24,7 @@ import com.intellij.python.pyrefly.PyreflyExecutableProvider
 import com.intellij.python.pyrefly.PyreflyPyTool
 import com.intellij.python.pyrefly.PyreflyUsageCollector
 import com.jetbrains.python.project.PyProject
+import com.jetbrains.python.project.name
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.eclipse.lsp4j.ConfigurationItem
@@ -194,7 +195,7 @@ class PyreflyLspClientDescriptor(
 
   override fun startServerProcess(): BaseProcessHandler<*> {
     // Pyrefly always runs against the module interpreter (discovery mode is no longer selectable).
-    val interpreter = currentInterpreterOf(pyProject) ?: error("Cannot find the Python interpreter of module " + module.name)
+    val interpreter = currentInterpreterOf(pyProject) ?: error("Cannot find the Python interpreter of module " + pyProject.name)
     // The Pyrefly tool runs against any native, non-read-only interpreter, including in multi-module projects (PY-89705).
     if (!isServedInterpreter(interpreter)) {
       error("Pyrefly is available only for native, non read-only interpreters. Current: $interpreter")

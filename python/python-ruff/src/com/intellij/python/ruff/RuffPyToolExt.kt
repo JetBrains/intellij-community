@@ -4,6 +4,7 @@ package com.intellij.python.ruff
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.fileTypes.FileType
 import com.intellij.openapi.module.ModuleUtilCore
+import com.jetbrains.python.project.asPyProjectCandidate
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.eel.path.EelPathException
@@ -62,7 +63,7 @@ internal class RuffStdinCommand(val arguments: List<String>, val workingDir: Pat
  * keeps the defaults of Ruff. See [ruffFallbackConfig] and [ruffGetsProjectConfig].
  */
 internal suspend fun ruffStdinFallback(file: VirtualFile, project: Project): RuffConfigFile? {
-  if (!readAction { ruffGetsProjectConfig(ModuleUtilCore.findModuleForFile(file, project), project) }) return null
+  if (!readAction { ruffGetsProjectConfig(ModuleUtilCore.findModuleForFile(file, project)?.asPyProjectCandidate(), project) }) return null
   return file.parent?.let { ruffFallbackConfig(it, project) }
 }
 
