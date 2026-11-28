@@ -9,9 +9,12 @@ import com.intellij.openapi.diagnostic.logger
 import com.intellij.util.concurrency.ThreadingAssertions
 import com.intellij.util.ui.UnixDesktopEnv
 import org.jetbrains.annotations.ApiStatus
+import org.jetbrains.annotations.VisibleForTesting
+import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.io.path.Path
 import kotlin.io.path.name
+import kotlin.io.path.readText
 
 @ApiStatus.Internal
 sealed interface ExecResult {
@@ -95,27 +98,10 @@ object LinuxUiUtil {
 
   @JvmStatic
   fun isOrcaProcessRunning(): Boolean {
-    val orcaProcessName = "orca"
-
-    fun baseName(path: String?): String? =
-      path?.let { runCatching { Path(it).name }.getOrNull() }
-
-    fun isPythonExecutable(name: String?): Boolean =
-      name == "python" || name?.startsWith("python3") == true
-
     return try {
       ProcessHandle.allProcesses().anyMatch { processHandle ->
         val info = processHandle.info()
-
-        val commandName = baseName(info.command().orElse(null))
-        if (commandName == orcaProcessName) {
-          return@anyMatch true
-        }
-
-        val args = info.arguments().orElse(null)
-        return@anyMatch args != null && args.isNotEmpty() &&
-                        isPythonExecutable(commandName) &&
-                        baseName(args[0]) == orcaProcessName
+        isOrcaProcess(info.command().orElse(null), info.arguments().orElse(null)) { readProcessTitle(processHandle.pid()) }
       }
     }
     catch (e: UnsupportedOperationException) {
@@ -125,6 +111,48 @@ object LinuxUiUtil {
     catch (e: SecurityException) {
       LOG.debug("Failed to make snapshot of processes: access denied", e)
       return false
+    }
+  }
+
+  /**
+   * Orca is a Python script. The command of its process is the Python executable, and the first argument is the script.
+   * When the `setproctitle` module is present, Orca replaces its command line with `orca`.
+   * [ProcessHandle.Info] then gives no argument, and only the process title names Orca.
+   *
+   * @param processTitle gives the first string of the command line of the process
+   */
+  @VisibleForTesting
+  fun isOrcaProcess(command: String?, arguments: Array<String>?, processTitle: () -> String?): Boolean {
+    val orcaProcessName = "orca"
+
+    fun baseName(path: String?): String? =
+      path?.let { runCatching { Path(it).name }.getOrNull() }
+
+    fun isPythonExecutable(name: String?): Boolean =
+      name == "python" || name?.startsWith("python3") == true
+
+    val commandName = baseName(command)
+    if (commandName == orcaProcessName) {
+      return true
+    }
+    if (!isPythonExecutable(commandName)) {
+      return false
+    }
+
+    val script = if (arguments.isNullOrEmpty()) processTitle() else arguments[0]
+    return baseName(script) == orcaProcessName
+  }
+
+  /**
+   * Returns the first string of `/proc/<pid>/cmdline`, or `null` when the file is not readable.
+   */
+  private fun readProcessTitle(pid: Long): String? {
+    return try {
+      Path("/proc/$pid/cmdline").readText().substringBefore('\u0000')
+    }
+    catch (e: IOException) {
+      LOG.debug("Failed to read the command line of the process $pid", e)
+      null
     }
   }
 
