@@ -44,6 +44,17 @@ internal data class EditorViewSnapshot(
 
   private val tabFragment = TabFragment(tabSize, metrics.plainSpaceWidth, caretInsideTabs)
 
+  private val textLayoutInputs = TextLayoutInputs(
+    fontRenderContext = fontRenderContext,
+    editorFonts = fontResolver.editorFonts(),
+    specialCharacterFont = fontResolver.specialCharacterFont(),
+    metrics = metrics,
+    tabFragment = tabFragment,
+    rtlEnabled = rtlEnabled,
+    bidiFlags = bidiFlags,
+    gridSpec = gridSpec,
+  )
+
   fun fontRenderContext(): FontRenderContext = fontRenderContext
   fun plainSpaceWidth(): Float = requireMetrics().plainSpaceWidth
   fun lineHeight(): Int = requireMetrics().lineHeight
@@ -113,6 +124,20 @@ internal data class EditorViewSnapshot(
    */
   fun maxCharWidth(): Float {
     return maxOf(requireMetrics().maxCharWidth, fontResolver.fontFamiliesMaxCharWidth())
+  }
+
+  /**
+   * Returns the values of this snapshot that a text layout reads.
+   * The snapshot must have metrics and a font resolver, see [EditorView.getSnapshotForTextLayout].
+   */
+  fun textLayoutInputs(): TextLayoutInputs {
+    requireMetrics()
+    requireFontResolver()
+    return textLayoutInputs
+  }
+
+  private fun requireFontResolver() {
+    check(fontResolver !== EditorFontResolver.UNINITIALIZED) { "The snapshot must have a font resolver, see EditorView.getSnapshotForTextLayout" }
   }
 
   private fun requireMetrics(): EditorViewMetrics {

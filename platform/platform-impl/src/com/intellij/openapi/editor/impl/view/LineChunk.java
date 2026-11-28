@@ -112,6 +112,8 @@ class LineChunk {
       return;
     }
     assert isReal();
+    EditorViewSnapshot viewSnapshot = view.getSnapshotForTextLayout();
+    view.getTextLayoutCache().checkLayoutInputs(viewSnapshot.textLayoutInputs());
     fragments = new ArrayList<>();
     EditorImpl editor = view.getEditor();
     int lineStartOffset = document.lineStartOffset(line);
@@ -130,7 +132,6 @@ class LineChunk {
       false,
       false
     );
-    EditorViewSnapshot viewSnapshot = view.getSnapshotForTextLayout();
     EditorFontResolver fontResolver = viewSnapshot.fontResolver();
     FontFallbackIterator ffi = new FontFallbackIterator(
       fontResolver.editorFonts(),

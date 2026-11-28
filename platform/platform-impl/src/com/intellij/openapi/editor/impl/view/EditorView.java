@@ -6,6 +6,7 @@ import com.intellij.ide.ui.UISettings;
 import com.intellij.openapi.Disposable;
 import com.intellij.openapi.application.Application;
 import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.diagnostic.Attachment;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.editor.CustomFoldRegion;
 import com.intellij.openapi.editor.Editor;
@@ -823,11 +824,19 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
     if (mismatch == null) {
       return;
     }
+    reportContractViolation(mismatch);
+  }
+
+  /**
+   * Reports a broken contract of the view snapshot or of a cache that reads it.
+   * It is an error with the attachments in tests and in the internal mode, and a warning elsewhere.
+   */
+  static void reportContractViolation(@NotNull String message, Attachment @NotNull ... attachments) {
     Application application = ApplicationManager.getApplication();
     if (application.isUnitTestMode() || application.isInternal()) {
-      LOG.error(mismatch);
+      LOG.error(message, new Throwable(message), attachments);
     } else {
-      LOG.warn(mismatch);
+      LOG.warn(message);
     }
   }
 

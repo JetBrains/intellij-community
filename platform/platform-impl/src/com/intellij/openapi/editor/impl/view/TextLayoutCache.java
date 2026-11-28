@@ -44,6 +44,11 @@ final class TextLayoutCache implements PrioritizedDocumentListener, Disposable {
   private DocumentText myDocumentText;
 
   private final ObjectLinkedOpenHashSet<LineChunk> laidOutChunks = new ObjectLinkedOpenHashSet<>(MAX_CHUNKS_IN_ACTIVE_EDITOR);
+
+  /**
+   * The text layout inputs of the layouts that the cache holds, or null before the first chunk layout after a reset.
+   */
+  private @Nullable TextLayoutInputs layoutInputs;
   private final Consumer<LineChunk> removeLaidOutChunk = laidOutChunks::remove;
 
   TextLayoutCache(EditorView view, ComponentVisibilityTracker visibilityTracker) {
@@ -95,12 +100,33 @@ final class TextLayoutCache implements PrioritizedDocumentListener, Disposable {
     }
   }
 
+  /**
+   * Checks that a chunk layout reads the same text layout inputs as the layouts that the cache holds.
+   * A change of an input must reset the cache first, see {@link #resetToDocumentSize}.
+   * The check reports a missed reset, and it changes no layout.
+   */
+  void checkLayoutInputs(@NotNull TextLayoutInputs inputs) {
+    TextLayoutInputs previousInputs = layoutInputs;
+    layoutInputs = inputs;
+    if (previousInputs == null || previousInputs == inputs) {
+      return;
+    }
+    String mismatch = previousInputs.findMismatch(inputs);
+    if (mismatch != null) {
+      EditorView.reportContractViolation(
+        "The text layout inputs changed without a reset of the text layout cache: " + mismatch,
+        new Attachment("editorState.txt", myView.getEditor().dumpState())
+      );
+    }
+  }
+
   void invalidateLines(int startLine, int endLine) {
     invalidateLines(startLine, endLine, endLine, false, false);
   }
 
   void resetToDocumentSize(boolean documentChangedWithoutNotification) {
     checkDisposed();
+    layoutInputs = null;
     if (documentChangedWithoutNotification) {
       myDocumentText = myDocument.getDocumentText();
     }
@@ -161,6 +187,7 @@ final class TextLayoutCache implements PrioritizedDocumentListener, Disposable {
   public void dispose() {
     myLines = null;
     laidOutChunks.clear();
+    layoutInputs = null;
   }
 
   private int getChunkCacheSizeLimit() {

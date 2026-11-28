@@ -30,6 +30,7 @@ internal class EditorViewSnapshotMetricsTest {
       "maxCharWidth" to snapshot::maxCharWidth,
       "gridCellWidth" to snapshot::gridCellWidth,
       "tabFragment" to snapshot::tabFragment,
+      "textLayoutInputs" to snapshot::textLayoutInputs,
     )
     for ([name, getter] in getters) {
       val failure = assertThrows<IllegalStateException>(name) {
