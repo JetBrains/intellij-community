@@ -11,8 +11,6 @@ import com.intellij.lang.ASTNode;
 import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.module.Module;
 import com.intellij.openapi.project.Project;
-import com.intellij.openapi.roots.ProjectFileIndex;
-import com.intellij.openapi.util.Comparing;
 import com.intellij.openapi.util.Key;
 import com.intellij.openapi.util.RecursionGuard;
 import com.intellij.openapi.util.RecursionManager;
@@ -39,6 +37,7 @@ import com.intellij.psi.util.ParameterizedCachedValueProvider;
 import com.intellij.psi.util.PsiModificationTracker;
 import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.psi.util.QualifiedName;
+import com.intellij.python.community.PyPackageRootUtil;
 import com.intellij.ui.IconManager;
 import com.intellij.util.ArrayUtilRt;
 import com.intellij.util.Consumer;
@@ -779,14 +778,7 @@ public final class PyUtil {
     VirtualFile vFile = directory.getVirtualFile();
     if (vFile == null) return true;
     Project project = directory.getProject();
-    return isRoot(vFile, project);
-  }
-
-  public static boolean isRoot(@NotNull VirtualFile directory, @NotNull Project project) {
-    ProjectFileIndex fileIndex = ProjectFileIndex.getInstance(project);
-    return Comparing.equal(fileIndex.getClassRootForFile(directory), directory) ||
-           Comparing.equal(fileIndex.getContentRootForFile(directory), directory) ||
-           Comparing.equal(fileIndex.getSourceRootForFile(directory), directory);
+    return PyPackageRootUtil.isRoot(vFile, project);
   }
 
   /**
@@ -943,7 +935,7 @@ public final class PyUtil {
    * @see PyNames#isIdentifier(String)
    */
   public static boolean isPackage(@NotNull PsiDirectory directory, boolean checkSetupToolsPackages, @Nullable PsiElement anchor) {
-    if (isExplicitPackage(directory)) return true;
+    if (PyPackageRootUtil.isExplicitPackage(directory)) return true;
     @NotNull PsiElement element = anchor != null ? anchor : directory;
     final LanguageLevel level = LanguageLevel.forElement(element);
     if (!level.isPython2()) {
@@ -964,19 +956,6 @@ public final class PyUtil {
   public static boolean isPackage(@NotNull PsiFileSystemItem anchor, @Nullable PsiElement location) {
     return anchor instanceof PsiFile ? isPackage((PsiFile)anchor) :
            anchor instanceof PsiDirectory && isPackage((PsiDirectory)anchor, location);
-  }
-
-  public static boolean isCustomPackage(@NotNull PsiDirectory directory) {
-    for (PyCustomPackageIdentifier customPackageIdentifier : PyCustomPackageIdentifier.EP_NAME.getExtensions()) {
-      if (customPackageIdentifier.isPackage(directory)) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  public static boolean isExplicitPackage(@NotNull PsiDirectory directory) {
-    return isOrdinaryPackage(directory) || isCustomPackage(directory);
   }
 
   private static boolean isSetuptoolsNamespacePackage(@NotNull PsiDirectory directory) {
@@ -1524,10 +1503,6 @@ public final class PyUtil {
     else {
       function.addBefore(newDecorators, function.getFirstChild());
     }
-  }
-
-  public static boolean isOrdinaryPackage(@NotNull PsiDirectory directory) {
-    return directory.findFile(PyNames.INIT_DOT_PY) != null;
   }
 
   public static boolean isNoinspectionComment(@NotNull PsiComment comment) {

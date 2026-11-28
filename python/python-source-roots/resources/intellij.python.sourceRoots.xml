@@ -1,6 +1,7 @@
 <idea-plugin visibility="public">
   <!-- region Generated dependencies - run `Generate Product Layouts` to regenerate -->
   <dependencies>
+    <module name="intellij.libraries.fastutil"/>
     <module name="intellij.libraries.jetbrains.annotations"/>
     <module name="intellij.libraries.kotlinx.coroutines.core"/>
     <module name="intellij.platform.analysis"/>
@@ -21,11 +22,10 @@
     <module name="intellij.platform.workspace.jps"/>
     <module name="intellij.platform.workspace.storage"/>
     <module name="intellij.python.ast"/>
+    <module name="intellij.python.community"/>
     <module name="intellij.python.parser"/>
-    <module name="intellij.python.psi"/>
-    <module name="intellij.python.psi.impl"/>
     <module name="intellij.python.pyproject"/>
-    <module name="intellij.python.refactoring"/>
+    <module name="intellij.python.syntax.core"/>
   </dependencies>
   <!-- endregion -->
 
@@ -37,12 +37,10 @@
 
   <extensions defaultExtensionNs="com.intellij">
     <projectSettings service="com.jetbrains.python.module.PySourceRootDetectionService"/>
-    <localInspection language="Python" shortName="PyRelativeImportInspection" suppressId="PyPackages"
-                     bundle="messages.PyPsiBundle" key="INSP.NAME.relative.import"
-                     groupPathKey="INSP.GROUP.python" groupKey="INSP.GROUP.python.general"
-                     enabledByDefault="true" level="WEAK WARNING"
-                     implementationClass="com.jetbrains.python.inspections.PyRelativeImportInspection"/>
     <iconProvider implementation="com.jetbrains.python.PyDirectoryIconProvider" id="pyDirectoryDefault"/>
+    <internalFileTemplate name="Python Script"/>
+    <internalFileTemplate name="Python Stub"/>
+    <internalFileTemplate name="Python Unit Test"/>
 
     <!-- Namespace packages -->
     <registryKey key="python.create.namespace.package.action" defaultValue="false"
@@ -65,6 +63,9 @@
   </extensions>
 
   <actions resource-bundle="messages.PySourceRootsBundle">
+    <action id="NewPythonFile" class="com.jetbrains.python.actions.CreatePythonFileAction">
+      <add-to-group group-id="NewGroup" anchor="before" relative-to-action="NewFile"/>
+    </action>
     <action id="NewPythonPackage" class="com.jetbrains.python.actions.CreatePackageAction"
             icon="AllIcons.Nodes.Package">
       <add-to-group group-id="NewGroup" anchor="after" relative-to-action="NewDir"/>

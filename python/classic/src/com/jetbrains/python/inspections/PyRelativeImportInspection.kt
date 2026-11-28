@@ -19,6 +19,7 @@ import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiElementVisitor
 import com.intellij.psi.util.PsiTreeUtil
+import com.intellij.python.community.PyPackageRootUtil
 import com.jetbrains.python.PyPsiBundle
 import com.jetbrains.python.PyTokenTypes
 import com.jetbrains.python.namespacePackages.PyNamespacePackagesService
@@ -45,7 +46,7 @@ class PyRelativeImportInspection : PyInspection() {
   private class Visitor(holder: ProblemsHolder, context: TypeEvalContext) : PyInspectionVisitor(holder, context) {
     override fun visitPyFromImportStatement(node: PyFromImportStatement) {
       val directory = node.containingFile?.containingDirectory ?: return
-      if (node.relativeLevel > 0 && !PyUtil.isExplicitPackage(directory) && !isInsideOrdinaryPackage(directory)) {
+      if (node.relativeLevel > 0 && !PyPackageRootUtil.isExplicitPackage(directory) && !isInsideOrdinaryPackage(directory)) {
         handleRelativeImportNotInsidePackage(node, directory)
       }
     }
@@ -53,7 +54,7 @@ class PyRelativeImportInspection : PyInspection() {
     private fun isInsideOrdinaryPackage(directory: PsiDirectory): Boolean {
       var curDir: PsiDirectory? = directory
       while (curDir != null) {
-        if (PyUtil.isOrdinaryPackage(curDir)) return true
+        if (PyPackageRootUtil.isOrdinaryPackage(curDir)) return true
         curDir = curDir.parentDirectory
       }
       return false
@@ -78,7 +79,7 @@ class PyRelativeImportInspection : PyInspection() {
         if (PyUtil.isRoot(curDir)) return null
 
         val parentDir = curDir.parentDirectory
-        if (parentDir != null && (PyUtil.isRoot(parentDir) || PyUtil.isOrdinaryPackage(parentDir))) {
+        if (parentDir != null && (PyUtil.isRoot(parentDir) || PyPackageRootUtil.isOrdinaryPackage(parentDir))) {
           return PyMarkAsNamespacePackageQuickFix(module, virtualFile)
         }
 

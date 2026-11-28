@@ -7,9 +7,9 @@ import com.intellij.ide.projectView.impl.ProjectRootsUtil
 import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.psi.PsiDirectory
 import com.intellij.psi.PsiElement
+import com.intellij.python.community.PyPackageRootUtil
 import com.intellij.python.pyproject.icons.PythonPyprojectIcons
 import com.intellij.python.pyproject.model.api.isPyProjectTomlBased
-import com.jetbrains.python.psi.PyUtil
 import javax.swing.Icon
 
 internal class PyDirectoryIconProvider : IconProvider() {
@@ -32,7 +32,7 @@ internal class PyDirectoryIconProvider : IconProvider() {
     // Preserve original icons for excluded directories and source roots
     if (fileIndex.isExcluded(vFile) || isSpecialDirectory(directory)) return null
 
-    if (PyUtil.isExplicitPackage(directory)) {
+    if (PyPackageRootUtil.isExplicitPackage(directory)) {
       return AllIcons.Nodes.Package
     }
     return null

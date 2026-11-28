@@ -125,3 +125,7 @@ com.jetbrains.python.packaging.requirement.PyRequirementVersionSpec
 - a:getRelation():com.jetbrains.python.packaging.requirement.PyRequirementRelation
 - a:getVersion():java.lang.String
 - a:matches(java.lang.String):Z
+com.jetbrains.python.psi.PyCustomPackageIdentifier
+- sf:EP_NAME:com.intellij.openapi.extensions.ExtensionPointName
+- a:isPackage(com.intellij.psi.PsiDirectory):Z
+- a:isPackageFile(com.intellij.psi.PsiFile):Z

@@ -17,8 +17,15 @@
     <module name="intellij.python.processOutput.common"/>
   </dependencies>
   <!-- endregion -->
+  <extensionPoints>
+    <extensionPoint qualifiedName="Pythonid.customPackageIdentifier"
+                    interface="com.jetbrains.python.psi.PyCustomPackageIdentifier"
+                    dynamic="true"/>
+  </extensionPoints>
   <extensions defaultExtensionNs="com.intellij">
     <iconMapper mappingFile="PythonIconMappings.json"/>
     <registryKey defaultValue="true" description="Support eel for local SDK" key="python.eel.native"/>
+    <registryKey key="python.explicit.namespace.packages" defaultValue="true" restartRequired="true"
+                 description="Require marking namespace packages explicitly, treat regular directories as implicit source roots"/>
   </extensions>
 </idea-plugin>

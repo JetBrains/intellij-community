@@ -56,6 +56,7 @@
     <orderEntry type="module" module-name="intellij.python.parser" />
     <orderEntry type="module" module-name="intellij.python.psi" />
     <orderEntry type="module" module-name="intellij.python.psi.impl" />
+    <orderEntry type="module" module-name="intellij.python.sourceRoots" />
     <orderEntry type="module" module-name="intellij.python.syntax.core" />
   </component>
 </module>

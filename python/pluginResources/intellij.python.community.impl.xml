@@ -599,6 +599,7 @@
   </extensions>
 
   <extensions defaultExtensionNs="Pythonid">
+    <customPackageIdentifier implementation="com.intellij.python.community.impl.PyiCustomPackageIdentifier"/>
     <pyRunToolProvider implementation="com.jetbrains.python.sdk.uv.run.UvRunToolProvider"/>
     <pythonDebugBackendRunner implementation="com.jetbrains.python.debugger.PydevdDebugBackendRunner"/>
     <pythonAttachToProcessBackend implementation="com.jetbrains.python.debugger.attach.PydevdAttachToProcessBackend"/>

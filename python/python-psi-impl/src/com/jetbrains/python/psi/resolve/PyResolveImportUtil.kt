@@ -21,6 +21,7 @@ import com.intellij.psi.PsiFileSystemItem
 import com.intellij.psi.PsiManager
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.psi.util.QualifiedName
+import com.intellij.python.community.PyPackageRootUtil
 import com.intellij.util.concurrency.annotations.RequiresBackgroundThread
 import com.intellij.util.concurrency.annotations.RequiresReadLock
 import com.jetbrains.python.codeInsight.typing.PyTypeShed
@@ -85,7 +86,7 @@ fun resolveQualifiedName(name: QualifiedName, context: PyQualifiedNameResolveCon
     }
   }
 
-  val allResults = if (relativeDirectory != null && PyUtil.isExplicitPackage(relativeDirectory)) {
+  val allResults = if (relativeDirectory != null && PyPackageRootUtil.isExplicitPackage(relativeDirectory)) {
     filterTopPriorityResultsWithFallback(notSameDirectoryPython3Results, sameDirectoryPython3Results, foreignResults, name, context)
   }
   else {

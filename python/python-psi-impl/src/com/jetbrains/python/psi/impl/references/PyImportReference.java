@@ -19,6 +19,7 @@ import com.intellij.psi.ResolveResult;
 import com.intellij.psi.tree.IElementType;
 import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.psi.util.QualifiedName;
+import com.intellij.python.community.PyPackageRootUtil;
 import com.intellij.util.ArrayUtil;
 import com.intellij.util.ArrayUtilRt;
 import com.intellij.util.ProcessingContext;
@@ -34,7 +35,6 @@ import com.jetbrains.python.psi.PyImportStatement;
 import com.jetbrains.python.psi.PyImportStatementBase;
 import com.jetbrains.python.psi.PyReferenceExpression;
 import com.jetbrains.python.psi.PyTypedElement;
-import com.jetbrains.python.psi.PyUtil;
 import com.jetbrains.python.psi.impl.PyPsiUtils;
 import com.jetbrains.python.psi.impl.PyReferenceExpressionImpl;
 import com.jetbrains.python.psi.resolve.PyResolveContext;
@@ -259,7 +259,7 @@ public class PyImportReference extends PyReferenceImpl {
         final PsiDirectory containingDirectory = myCurrentFile.getContainingDirectory();
         // look at dir by level
         if (LanguageLevel.forElement(myCurrentFile).isPy3K() && containingDirectory != null &&
-            PyUtil.isExplicitPackage(containingDirectory)) {
+            PyPackageRootUtil.isExplicitPackage(containingDirectory)) {
           fillFromRootsIfNotRelative(relativeLevel, insertHandler);
           fillFromSameDirectoryOrRelative(relativeLevel, insertHandler);
         }

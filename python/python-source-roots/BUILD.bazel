@@ -31,10 +31,10 @@ jvm_library(
         ["resources/**/*"],
     ),
     visibility = ["//visibility:public"],
-    runtime_deps = ["//platform/ide-core-impl"],
     deps = [
         # do not sort,
         "@lib//:kotlin-stdlib",
+        "//libraries/fastutil",
         "//libraries/jetbrains/annotations",
         "//libraries/kotlinx/coroutines/core",
         "//platform/analysis-api:analysis",
@@ -46,6 +46,7 @@ jvm_library(
         "//platform/extensions",
         "//platform/platform-api:ide",
         "//platform/ide-core",
+        "//platform/ide-core-impl",
         "//jps/model-api:model",
         "//platform/lang-api:lang",
         "//platform/lang-core",
@@ -57,11 +58,10 @@ jvm_library(
         "//platform/workspace/jps",
         "//platform/workspace/storage",
         "//python/python-ast:ast",
+        "//python/openapi:community",
         "//python/python-parser:parser",
-        "//python/python-psi-api:psi",
-        "//python/python-psi-impl:psi-impl",
         "//python/python-pyproject:pyproject",
-        "//python/python-refactoring:refactoring",
+        "//python/python-syntax-core:syntax-core",
     ],
 )
 ### auto-generated section `build intellij.python.sourceRoots` end

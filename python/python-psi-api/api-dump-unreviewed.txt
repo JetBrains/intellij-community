@@ -285,10 +285,6 @@ com.jetbrains.python.psi.PyContinueStatement
 - com.jetbrains.python.ast.PyAstContinueStatement
 - com.jetbrains.python.psi.PyStatement
 - getLoopStatement():com.jetbrains.python.psi.PyLoopStatement
-com.jetbrains.python.psi.PyCustomPackageIdentifier
-- sf:EP_NAME:com.intellij.openapi.extensions.ExtensionPointName
-- a:isPackage(com.intellij.psi.PsiDirectory):Z
-- a:isPackageFile(com.intellij.psi.PsiFile):Z
 com.jetbrains.python.psi.PyDecoratable
 - com.jetbrains.python.ast.PyAstDecoratable
 - com.jetbrains.python.psi.PyElement

@@ -12,8 +12,8 @@ import com.intellij.openapi.util.Iconable
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
-import com.jetbrains.python.PyPsiBundle
 import com.jetbrains.python.module.PySourceRootDetectionService
+import com.jetbrains.python.sourceRoots.PySourceRootsBundle
 import org.jetbrains.annotations.ApiStatus
 import java.io.File
 import javax.swing.Icon
@@ -26,11 +26,11 @@ class PyMarkDirectoryAsSourceRootQuickFix(
   override fun startInWriteAction(): Boolean = true
 
   override fun getFamilyName(): @IntentionFamilyName String {
-    return PyPsiBundle.message("QFIX.add.source.root.for.unresolved.import.family.name")
+    return PySourceRootsBundle.message("QFIX.add.source.root.for.unresolved.import.family.name")
   }
 
   override fun getName(): @IntentionName String {
-    return PyPsiBundle.message("QFIX.add.source.root.for.unresolved.import.name", getPathName())
+    return PySourceRootsBundle.message("QFIX.add.source.root.for.unresolved.import.name", getPathName())
   }
 
   private fun getPathName(): @NlsSafe String {

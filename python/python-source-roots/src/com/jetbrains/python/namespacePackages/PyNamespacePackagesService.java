@@ -11,10 +11,10 @@ import com.intellij.openapi.util.registry.Registry;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiDirectory;
 import com.intellij.psi.PsiManager;
+import com.intellij.python.community.PyPackageRootUtil;
 import com.jetbrains.python.FoldersComponentTools;
 import com.jetbrains.python.PyLanguageFacade;
 import com.jetbrains.python.psi.LanguageLevel;
-import com.jetbrains.python.psi.PyUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.TestOnly;
 
@@ -71,18 +71,18 @@ public final class PyNamespacePackagesService {
     Project project = myModule.getProject();
 
     if (PyLanguageFacade.getINSTANCE().getEffectiveLanguageLevel(project, virtualFile).isOlderThan(LanguageLevel.PYTHON34)) return false;
-    if (PyUtil.isRoot(virtualFile, project)) return false;
+    if (PyPackageRootUtil.isRoot(virtualFile, project)) return false;
     if (!isInProject(virtualFile, project)) return false;
     PsiDirectory psiDirectory = PsiManager.getInstance(project).findDirectory(virtualFile);
-    if (psiDirectory != null && PyUtil.isOrdinaryPackage(psiDirectory)) return false;
+    if (psiDirectory != null && PyPackageRootUtil.isOrdinaryPackage(psiDirectory)) return false;
 
     VirtualFile curDir = virtualFile;
     while (curDir != null) {
       if (!curDir.isDirectory()) return false;
       if (myNamespacePackageFolders.contains(curDir)) return false;
-      if (PyUtil.isRoot(curDir, project)) break;
+      if (PyPackageRootUtil.isRoot(curDir, project)) break;
       psiDirectory = PsiManager.getInstance(myModule.getProject()).findDirectory(curDir);
-      if (psiDirectory != null && PyUtil.isOrdinaryPackage(psiDirectory)) break;
+      if (psiDirectory != null && PyPackageRootUtil.isOrdinaryPackage(psiDirectory)) break;
       curDir = curDir.getParent();
     }
 
@@ -95,13 +95,13 @@ public final class PyNamespacePackagesService {
 
   public boolean isNamespacePackage(VirtualFile directory) {
     PsiDirectory psiDirectory = PsiManager.getInstance(myModule.getProject()).findDirectory(directory);
-    if (psiDirectory != null && PyUtil.isOrdinaryPackage(psiDirectory)) return false;
+    if (psiDirectory != null && PyPackageRootUtil.isOrdinaryPackage(psiDirectory)) return false;
     VirtualFile curDir = directory;
     while (curDir != null) {
       if (isMarked(curDir)) return true;
-      if (PyUtil.isRoot(directory, myModule.getProject())) break;
+      if (PyPackageRootUtil.isRoot(directory, myModule.getProject())) break;
       psiDirectory = PsiManager.getInstance(myModule.getProject()).findDirectory(curDir);
-      if (psiDirectory != null && PyUtil.isOrdinaryPackage(psiDirectory)) break;
+      if (psiDirectory != null && PyPackageRootUtil.isOrdinaryPackage(psiDirectory)) break;
       curDir = curDir.getParent();
     }
     return false;
