@@ -31,6 +31,8 @@ import com.jetbrains.python.allure.Layers;
 import com.jetbrains.python.allure.Subsystems;
 import com.jetbrains.python.fixtures.PyProjectStructureTestUtilKt;
 import com.jetbrains.python.fixtures.PyTestFixture;
+import com.jetbrains.python.project.PyProject;
+import com.jetbrains.python.project.PyProjectRootsKt;
 import com.jetbrains.python.psi.LanguageLevel;
 import com.jetbrains.python.psi.PyCallExpression;
 import com.jetbrains.python.psi.PyExpression;
@@ -150,47 +152,47 @@ public class PyPackageUtilTest {
   @Test
   public void testRequirementsTxtUpdating() {
     CodeInsightTestFixture myFixture = py.get().getFixture();
-    final Module module = myFixture.getModule();
+    final PyProject pyProject = getPyProject();
 
-    checkRequirements(PyPackageUtil.getRequirementsFromTxt(module), 1);
+    checkRequirements(PyPackageUtil.getRequirementsFromTxt(pyProject), 1);
 
     WriteCommandAction.runWriteCommandAction(myFixture.getProject(),
-                                             () -> PyPackageUtil.addRequirementToTxtOrSetupPy(module, "Markdown", LanguageLevel.PYTHON34));
+                                             () -> PyPackageUtil.addRequirementToTxtOrSetupPy(pyProject, "Markdown", LanguageLevel.PYTHON34));
 
-    checkRequirements(PyPackageUtil.getRequirementsFromTxt(module));
+    checkRequirements(PyPackageUtil.getRequirementsFromTxt(pyProject));
   }
 
   private void doTestSetupPyReading(boolean hasFile, boolean hasCall, boolean requires, boolean extrasRequire) {
-    final Module module = py.get().getFixture().getModule();
+    final PyProject pyProject = getPyProject();
 
     if (hasFile) {
-      ReadAction.runBlocking(() -> assertTrue(PyPackageUtil.hasSetupPy(module)));
+      ReadAction.runBlocking(() -> assertTrue(PyPackageUtil.hasSetupPy(pyProject)));
 
-      final PyFile setupPy = ReadAction.computeBlocking(() -> PyPackageUtil.findSetupPy(module));
+      final PyFile setupPy = ReadAction.computeBlocking(() -> PyPackageUtil.findSetupPy(pyProject));
       assertNotNull(setupPy);
 
       if (hasCall) {
-        ReadAction.runBlocking(() -> assertNotNull(PyPackageUtil.findSetupCall(module)));
+        ReadAction.runBlocking(() -> assertNotNull(PyPackageUtil.findSetupCall(pyProject)));
 
         if (requires) {
           if (extrasRequire) {
             ReadAction.runBlocking(() -> {
-              checkRequirements(PyPackageUtil.findSetupPyRequires(module), 0,
+              checkRequirements(PyPackageUtil.findSetupPyRequires(pyProject), 0,
                                 PyRequirementParser.fromText("Markdown\nNewDjango==1.3.1\nnumpy\nmynose\nr1\nr2\nr3\nr4"));
             });
           }
           else {
-            ReadAction.runBlocking(() -> checkRequirements(PyPackageUtil.findSetupPyRequires(module)));
+            ReadAction.runBlocking(() -> checkRequirements(PyPackageUtil.findSetupPyRequires(pyProject)));
           }
         }
         else {
-          final List<PyRequirement> requirements = ReadAction.computeBlocking(() -> PyPackageUtil.findSetupPyRequires(module));
+          final List<PyRequirement> requirements = ReadAction.computeBlocking(() -> PyPackageUtil.findSetupPyRequires(pyProject));
           assertNotNull(requirements);
           assertThat(requirements).isEmpty();
         }
 
         if (extrasRequire) {
-          final Map<String, List<PyRequirement>> extrasRequirements = ReadAction.computeBlocking(() -> PyPackageUtil.findSetupPyExtrasRequire(module));
+          final Map<String, List<PyRequirement>> extrasRequirements = ReadAction.computeBlocking(() -> PyPackageUtil.findSetupPyExtrasRequire(pyProject));
 
           final ImmutableMap<String, List<PyRequirement>> expected = ImmutableMap.of(
             "e1", Collections.singletonList(PyRequirementsKt.pyRequirement("r1", null)),
@@ -201,57 +203,57 @@ public class PyPackageUtilTest {
           assertEquals(expected, extrasRequirements);
         }
         else {
-          ReadAction.runBlocking(() -> assertNull(PyPackageUtil.findSetupPyExtrasRequire(module)));
+          ReadAction.runBlocking(() -> assertNull(PyPackageUtil.findSetupPyExtrasRequire(pyProject)));
         }
       }
       else {
-        ReadAction.runBlocking(() -> assertNull(PyPackageUtil.findSetupCall(module)));
-        ReadAction.runBlocking(() -> assertNull(PyPackageUtil.findSetupPyRequires(module)));
+        ReadAction.runBlocking(() -> assertNull(PyPackageUtil.findSetupCall(pyProject)));
+        ReadAction.runBlocking(() -> assertNull(PyPackageUtil.findSetupPyRequires(pyProject)));
       }
     }
     else {
       ReadAction.runBlocking(() -> {
-        assertFalse(PyPackageUtil.hasSetupPy(module));
-        assertNull(PyPackageUtil.findSetupPy(module));
-        assertNull(PyPackageUtil.findSetupCall(module));
-        assertNull(PyPackageUtil.findSetupPyRequires(module));
+        assertFalse(PyPackageUtil.hasSetupPy(pyProject));
+        assertNull(PyPackageUtil.findSetupPy(pyProject));
+        assertNull(PyPackageUtil.findSetupCall(pyProject));
+        assertNull(PyPackageUtil.findSetupPyRequires(pyProject));
       });
     }
   }
 
   private void doTestRequirementsTxtReading(boolean hasFile, boolean hasRequirements) {
-    final Module module = py.get().getFixture().getModule();
+    final PyProject pyProject = getPyProject();
 
     if (hasFile) {
-      assertTrue(PyPackageUtil.hasRequirementsTxt(module));
-      assertNotNull(PyPackageUtil.findRequirementsTxt(module));
+      assertTrue(PyPackageUtil.hasRequirementsTxt(pyProject));
+      assertNotNull(PyPackageUtil.findRequirementsTxt(pyProject));
 
       if (hasRequirements) {
-        checkRequirements(PyPackageUtil.getRequirementsFromTxt(module));
+        checkRequirements(PyPackageUtil.getRequirementsFromTxt(pyProject));
       }
       else {
-        final List<PyRequirement> requirements = PyPackageUtil.getRequirementsFromTxt(module);
+        final List<PyRequirement> requirements = PyPackageUtil.getRequirementsFromTxt(pyProject);
         assertNotNull(requirements);
         assertThat(requirements).isEmpty();
       }
     }
     else {
-      assertFalse(PyPackageUtil.hasRequirementsTxt(module));
-      assertNull(PyPackageUtil.findRequirementsTxt(module));
-      assertNull(PyPackageUtil.getRequirementsFromTxt(module));
+      assertFalse(PyPackageUtil.hasRequirementsTxt(pyProject));
+      assertNull(PyPackageUtil.findRequirementsTxt(pyProject));
+      assertNull(PyPackageUtil.getRequirementsFromTxt(pyProject));
     }
   }
 
   private void doTestUselessRequirementsTxtOrSetupPyUpdating(boolean isRequirementsTxt) {
     CodeInsightTestFixture myFixture = py.get().getFixture();
-    final Module module = myFixture.getModule();
+    final PyProject pyProject = getPyProject();
 
-    ReadAction.runBlocking(() -> assertNull(isRequirementsTxt ? PyPackageUtil.getRequirementsFromTxt(module) : PyPackageUtil.findSetupPyRequires(module)));
+    ReadAction.runBlocking(() -> assertNull(isRequirementsTxt ? PyPackageUtil.getRequirementsFromTxt(pyProject) : PyPackageUtil.findSetupPyRequires(pyProject)));
 
     WriteCommandAction.runWriteCommandAction(myFixture.getProject(),
-                                             () -> PyPackageUtil.addRequirementToTxtOrSetupPy(module, "Markdown", LanguageLevel.PYTHON34));
+                                             () -> PyPackageUtil.addRequirementToTxtOrSetupPy(pyProject, "Markdown", LanguageLevel.PYTHON34));
 
-    ReadAction.runBlocking(() -> assertNull(isRequirementsTxt ? PyPackageUtil.getRequirementsFromTxt(module) : PyPackageUtil.findSetupPyRequires(module)));
+    ReadAction.runBlocking(() -> assertNull(isRequirementsTxt ? PyPackageUtil.getRequirementsFromTxt(pyProject) : PyPackageUtil.findSetupPyRequires(pyProject)));
   }
 
   private static void checkRequirements(@Nullable List<PyRequirement> actual) {
@@ -269,46 +271,52 @@ public class PyPackageUtilTest {
 
   private void doTestSetupPyRequiresIntroduction(@NotNull String keyword) {
     CodeInsightTestFixture myFixture = py.get().getFixture();
-    final Module module = myFixture.getModule();
+    final PyProject pyProject = getPyProject();
 
-    checkSetupArgumentText(module, keyword, null);
-    ReadAction.runBlocking(() -> checkRequirements(PyPackageUtil.findSetupPyRequires(module), 2));
+    checkSetupArgumentText(pyProject, keyword, null);
+    ReadAction.runBlocking(() -> checkRequirements(PyPackageUtil.findSetupPyRequires(pyProject), 2));
 
-    final Runnable introduceRequires = () -> PyPackageUtil.addRequirementToTxtOrSetupPy(module, "NewDjango==1.3.1", LanguageLevel.PYTHON34);
+    final Runnable introduceRequires = () -> PyPackageUtil.addRequirementToTxtOrSetupPy(pyProject, "NewDjango==1.3.1", LanguageLevel.PYTHON34);
     WriteCommandAction.runWriteCommandAction(myFixture.getProject(), introduceRequires);
 
-    checkSetupArgumentText(module, keyword, "['NewDjango==1.3.1']");
-    ReadAction.runBlocking(() -> checkRequirements(PyPackageUtil.findSetupPyRequires(module), 1));
+    checkSetupArgumentText(pyProject, keyword, "['NewDjango==1.3.1']");
+    ReadAction.runBlocking(() -> checkRequirements(PyPackageUtil.findSetupPyRequires(pyProject), 1));
 
-    final Runnable updateRequires = () -> PyPackageUtil.addRequirementToTxtOrSetupPy(module, "Markdown", LanguageLevel.PYTHON34);
+    final Runnable updateRequires = () -> PyPackageUtil.addRequirementToTxtOrSetupPy(pyProject, "Markdown", LanguageLevel.PYTHON34);
     WriteCommandAction.runWriteCommandAction(myFixture.getProject(), updateRequires);
 
-    checkSetupArgumentText(module, keyword, "['NewDjango==1.3.1', 'Markdown']");
+    checkSetupArgumentText(pyProject, keyword, "['NewDjango==1.3.1', 'Markdown']");
 
-    final List<PyRequirement> actual = ReadAction.computeBlocking(() -> PyPackageUtil.findSetupPyRequires(module));
+    final List<PyRequirement> actual = ReadAction.computeBlocking(() -> PyPackageUtil.findSetupPyRequires(pyProject));
     final List<PyRequirement> expected = PyRequirementParser.fromText("NewDjango==1.3.1\nMarkdown\nnumpy\nmynose");
     assertEquals(expected, actual);
   }
 
   private void doTestSetupPyRequiresAppending(@NotNull String argumentBefore, @NotNull String argumentAfter) {
     CodeInsightTestFixture myFixture = py.get().getFixture();
-    final Module module = myFixture.getModule();
+    final PyProject pyProject = getPyProject();
 
-    checkSetupArgumentText(module, "install_requires", argumentBefore);
-    ReadAction.runBlocking(() -> checkRequirements(PyPackageUtil.findSetupPyRequires(module), 1));
+    checkSetupArgumentText(pyProject, "install_requires", argumentBefore);
+    ReadAction.runBlocking(() -> checkRequirements(PyPackageUtil.findSetupPyRequires(pyProject), 1));
 
-    final Runnable appendToRequires = () -> PyPackageUtil.addRequirementToTxtOrSetupPy(module, "Markdown", LanguageLevel.PYTHON34);
+    final Runnable appendToRequires = () -> PyPackageUtil.addRequirementToTxtOrSetupPy(pyProject, "Markdown", LanguageLevel.PYTHON34);
     WriteCommandAction.runWriteCommandAction(myFixture.getProject(), appendToRequires);
 
-    checkSetupArgumentText(module, "install_requires", argumentAfter);
+    checkSetupArgumentText(pyProject, "install_requires", argumentAfter);
 
-    final List<PyRequirement> actual = ReadAction.computeBlocking(() -> PyPackageUtil.findSetupPyRequires(module));
+    final List<PyRequirement> actual = ReadAction.computeBlocking(() -> PyPackageUtil.findSetupPyRequires(pyProject));
     final List<PyRequirement> expected = PyRequirementParser.fromText("NewDjango==1.3.1\nMarkdown\nnumpy\nmynose");
     assertThat(expected).containsExactlyInAnyOrderElementsOf(actual);
   }
 
-  private static void checkSetupArgumentText(@NotNull Module module, @NotNull String keyword, @Nullable String text) {
-    final PyCallExpression setupCall = ReadAction.computeBlocking(() -> PyPackageUtil.findSetupCall(module));
+  private static @NotNull PyProject getPyProject() {
+    final PyProject pyProject = PyProjectRootsKt.getPyProject(moduleFixture.get());
+    assertNotNull(pyProject, "The module of the fixture is no Python project");
+    return pyProject;
+  }
+
+  private static void checkSetupArgumentText(@NotNull PyProject pyProject, @NotNull String keyword, @Nullable String text) {
+    final PyCallExpression setupCall = ReadAction.computeBlocking(() -> PyPackageUtil.findSetupCall(pyProject));
     assertNotNull(setupCall);
 
     final PyExpression argument = ReadAction.computeBlocking(() -> setupCall.getKeywordArgument(keyword));
@@ -329,7 +337,7 @@ public class PyPackageUtilTest {
     py.get().addExcludedRoot("env");
     final VirtualFile sdkRoot = myFixture.findFileInTempDir("env/site-packages");
     py.get().runWithAdditionalClassEntryInSdkRoots(sdkRoot, () -> {
-      final List<String> collected = ReadAction.computeBlocking(() -> PyPackageUtil.getPackageNames(myFixture.getModule()));
+      final List<String> collected = ReadAction.computeBlocking(() -> PyPackageUtil.getPackageNames(getPyProject()));
       assertThat(collected).containsExactlyInAnyOrder("project", "project.pkg");
     });
   }
@@ -337,7 +345,7 @@ public class PyPackageUtilTest {
   // PY-17241
   @Test
   public void testCollectingPackageNamesIgnoresChildrenOfDirectoriesWithoutInitPy() {
-    final List<String> collected = ReadAction.computeBlocking(() -> PyPackageUtil.getPackageNames(py.get().getFixture().getModule()));
+    final List<String> collected = ReadAction.computeBlocking(() -> PyPackageUtil.getPackageNames(getPyProject()));
     assertThat(collected).containsExactlyInAnyOrder("project", "project.pkg");
   }
 }

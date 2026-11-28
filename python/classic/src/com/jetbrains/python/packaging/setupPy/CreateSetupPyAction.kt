@@ -42,7 +42,8 @@ class CreateSetupPyAction : CreateFromTemplateAction(
 
   override fun update(e: AnActionEvent) {
     val module = e.getData<Module?>(PlatformCoreDataKeys.MODULE)
-    e.presentation.setEnabled(module != null && !PyPackageUtil.hasSetupPy(module))
+    val pyProject = module?.pyProject
+    e.presentation.setEnabled(module != null && (pyProject == null || !PyPackageUtil.hasSetupPy(pyProject)))
   }
 
   public override fun getAttributesDefaults(dataContext: DataContext): AttributesDefaults {
@@ -121,7 +122,8 @@ private fun hasSetuptoolsPackage(module: Module?): Boolean {
 private fun getPackageList(dataContext: DataContext): String {
   val module = PlatformCoreDataKeys.MODULE.getData(dataContext)
   if (module != null) {
-    return "['" + StringUtil.join(PyPackageUtil.getPackageNames(module), "', '") + "']"
+    val packageNames = module.pyProject?.let(PyPackageUtil::getPackageNames).orEmpty()
+    return "['" + StringUtil.join(packageNames, "', '") + "']"
   }
   return "[]"
 }

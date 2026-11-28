@@ -4,7 +4,6 @@ package com.jetbrains.python.venv.sdk.configuration
 import com.intellij.openapi.application.readAction
 import com.intellij.python.sdk.backend.writeRequirementsPath
 import com.intellij.openapi.diagnostic.thisLogger
-import com.intellij.openapi.module.Module
 import com.intellij.python.community.common.tools.ToolId
 import com.intellij.python.sdk.backend.PythonInterpreter
 import com.intellij.python.venv.PY_REQ_TOOL_ID
@@ -41,7 +40,7 @@ internal class PyRequirementsTxtOrSetupPySdkConfiguration : PyProjectSdkConfigur
   override fun asPyProjectTomlSdkConfigurationExtension(): PyProjectTomlConfigurationExtension? = null
 
   private suspend fun checkManageableEnv(pyProject: PyProject): EnvCheckerResult {
-    val configFile = readAction { getRequirementsTxtOrSetupPy(pyProject.residesOnModule) } ?: return EnvCheckerResult.CannotConfigure
+    val configFile = readAction { getRequirementsTxtOrSetupPy(pyProject) } ?: return EnvCheckerResult.CannotConfigure
     return EnvCheckerResult.EnvNotFound(PyBundle.message("sdk.create.venv.suggestion", configFile.name))
   }
 
@@ -50,7 +49,7 @@ internal class PyRequirementsTxtOrSetupPySdkConfiguration : PyProjectSdkConfigur
     val pythonInterpreter = createVenvAndSdk(ModuleOrProject.ModuleAndProject(pyProject)).getOr { return it }
     PySdkConfigurationCollector.logVirtualEnv(project, VirtualEnvResult.CREATED)
 
-    val requirementsTxtOrSetupPyFile = readAction { getRequirementsTxtOrSetupPy(pyProject.residesOnModule) }
+    val requirementsTxtOrSetupPyFile = readAction { getRequirementsTxtOrSetupPy(pyProject) }
     if (requirementsTxtOrSetupPyFile == null) {
       PySdkConfigurationCollector.logVirtualEnv(project, VirtualEnvResult.DEPS_NOT_FOUND)
       thisLogger().warn("File with dependencies is not found")
@@ -66,7 +65,6 @@ internal class PyRequirementsTxtOrSetupPySdkConfiguration : PyProjectSdkConfigur
     return PythonPackageManager.forPythonInterpreter(pythonInterpreter).syncLocked().mapSuccess { pythonInterpreter }
   }
 
-  // Reads the module and not the project: both finders walk the module's source roots, which a base dir does not state.
-  private fun getRequirementsTxtOrSetupPy(module: Module) =
-    PyPackageUtil.findRequirementsTxt(module) ?: PyPackageUtil.findSetupPy(module)?.virtualFile
+  private fun getRequirementsTxtOrSetupPy(pyProject: PyProject) =
+    PyPackageUtil.findRequirementsTxt(pyProject) ?: PyPackageUtil.findSetupPy(pyProject)?.virtualFile
 }

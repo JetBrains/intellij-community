@@ -580,3 +580,11 @@ suspend fun Project.findPythonInterpreter(file: VirtualFile, mainForOrphans: Boo
 suspend fun PyProject.getInterpreter(): PythonInterpreter? =
   EvoPyProjectModel.getInstance(project).snapshot().forPyProject(this)?.interpreter
 
+/**
+ * [getInterpreter] without the wait. `null` before the first snapshot. For code that cannot suspend and holds a
+ * [PyProject], such as an action `update` or an inspection.
+ */
+@ApiStatus.Internal
+fun PyProject.getInterpreterIfReady(): PythonInterpreter? =
+  EvoPyProjectModel.getInstance(project).snapshotOrNull()?.forPyProject(this)?.interpreter
+

@@ -5,6 +5,8 @@ import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.module.Module;
+import com.jetbrains.python.project.PyProject;
+import com.jetbrains.python.project.PyProjectRootsKt;
 import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiFile;
@@ -104,7 +106,8 @@ final class TestRunnerDetector implements Function<Pair<Module, Collection<Virtu
   }
 
   private static @NotNull String detectTestRunnerFromSetupPy(@NotNull Module module) {
-    final PyCallExpression setupCall = PyPackageUtil.findSetupCall(module);
+    final PyProject pyProject = PyProjectRootsKt.getPyProject(module);
+    final PyCallExpression setupCall = pyProject != null ? PyPackageUtil.findSetupCall(pyProject) : null;
     if (setupCall == null) return "";
     for (String argumentName : Arrays.asList("test_loader", "test_suite")) {
       final PyExpression argumentValue = setupCall.getKeywordArgument(argumentName);

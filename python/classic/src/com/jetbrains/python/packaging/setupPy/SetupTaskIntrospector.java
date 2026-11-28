@@ -4,6 +4,8 @@ package com.jetbrains.python.packaging.setupPy;
 import com.google.common.collect.ImmutableSet;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.module.Module;
+import com.jetbrains.python.project.PyProject;
+import com.jetbrains.python.project.PyProjectRootsKt;
 import com.intellij.openapi.util.NlsSafe;
 import com.intellij.openapi.util.io.FileUtilRt;
 import com.intellij.openapi.util.text.StringUtil;
@@ -54,7 +56,8 @@ public final class SetupTaskIntrospector {
   }
 
   public static @NotNull List<SetupTask> getTaskList(Module module) {
-    final PyFile setupPy = PyPackageUtil.findSetupPy(module);
+    final PyProject pyProject = PyProjectRootsKt.getPyProject(module);
+    final PyFile setupPy = pyProject != null ? PyPackageUtil.findSetupPy(pyProject) : null;
     return getTaskList(module, setupPy != null && PyPsiUtils.containsImport(setupPy, "setuptools"));
   }
 

@@ -13,13 +13,15 @@ import com.intellij.openapi.actionSystem.PlatformCoreDataKeys;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.ModalityState;
 import com.intellij.openapi.module.Module;
+import com.intellij.python.pyproject.model.evolution.EvoPyProjectModelKt;
+import com.jetbrains.python.project.PyProject;
+import com.jetbrains.python.project.PyProjectRootsKt;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.Messages;
 import com.intellij.openapi.util.NlsSafe;
 import com.intellij.openapi.vfs.StandardFileSystems;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.jetbrains.python.PyBundle;
-import com.jetbrains.python.configuration.PyModuleInterpreterReader;
 import com.jetbrains.python.packaging.PyPackageUtil;
 import com.jetbrains.python.psi.PyFile;
 import com.jetbrains.python.run.PythonTask;
@@ -67,7 +69,8 @@ public class SetupTaskChooserAction extends AnAction {
   @Override
   public void update(@NotNull AnActionEvent e) {
     final Module module = e.getData(PlatformCoreDataKeys.MODULE);
-    e.getPresentation().setEnabled(module != null && PyPackageUtil.hasSetupPy(module) && PyModuleInterpreterReader.findModuleInterpreterIfReady(module) != null);
+    final PyProject pyProject = module != null ? PyProjectRootsKt.getPyProject(module) : null;
+    e.getPresentation().setEnabled(pyProject != null && PyPackageUtil.hasSetupPy(pyProject) && EvoPyProjectModelKt.getInterpreterIfReady(pyProject) != null);
   }
 
   private static void runSetupTask(@NlsSafe String taskName, @NotNull Module module) {
@@ -86,7 +89,8 @@ public class SetupTaskChooserAction extends AnAction {
 
   public static void runSetupTask(@NlsSafe String taskName, @NotNull Module module, List<String> parameters) {
     try {
-      final PyFile setupPy = PyPackageUtil.findSetupPy(module);
+      final PyProject pyProject = PyProjectRootsKt.getPyProject(module);
+      final PyFile setupPy = pyProject != null ? PyPackageUtil.findSetupPy(pyProject) : null;
       if (setupPy == null) return;
       final PythonTask task = new PythonTask(module, taskName);
       final VirtualFile virtualFile = setupPy.getVirtualFile();
