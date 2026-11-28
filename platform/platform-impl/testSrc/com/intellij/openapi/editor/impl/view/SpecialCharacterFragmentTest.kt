@@ -27,14 +27,14 @@ internal class SpecialCharacterFragmentTest {
   fun `the brackets keep a distance to the text`() {
     val rows = paintedRows(specialCharacterFragment(metrics(ascent = 13, descent = 3)))
     assertEquals(BASELINE - 9, rows.first, "the top bracket is 4 pixels above the cap height")
-    assertEquals(BASELINE + 2, rows.last, "the bottom bracket is 3 pixels below the baseline")
+    assertEquals(BASELINE + 2, rows.last, "the bottom bracket is in the last row of the descent")
   }
 
   @Test
   fun `the brackets stay inside the ascent and the descent`() {
     val rows = paintedRows(specialCharacterFragment(metrics(ascent = 7, descent = 1)))
-    assertEquals(BASELINE - 7, rows.first, "the top bracket stays at the ascent")
-    assertEquals(BASELINE, rows.last, "the bottom bracket stays at the descent")
+    assertEquals(BASELINE - 7, rows.first, "the top bracket is in the first row of the ascent")
+    assertEquals(BASELINE, rows.last, "the bottom bracket is in the only row of the descent")
   }
 }
 
