@@ -108,7 +108,6 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
   private final EditorSizeManager mySizeManager;
   private final TextLayoutCache myTextLayoutCache;
   private final LogicalPositionCache myLogicalPositionCache;
-  private final TabFragment myTabFragment;
 
   public EditorView(
     @NotNull EditorImpl editor,
@@ -121,6 +120,7 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
       normalizeFontRenderContext(readFontRenderContext(), true),
       readTabSize(settings),
       settings.isRtlEnabled(),
+      settings.isCaretInsideTabs(),
       readInsets()
     );
     myEditorModel = editorModel;
@@ -130,7 +130,6 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
     myMapper = new EditorCoordinateMapper(this, myLogicalPositionCache);
     mySizeManager = new EditorSizeManager(this);
     myTextLayoutCache = new TextLayoutCache(this, new ComponentVisibilityTracker(myEditor.getContentComponent()));
-    myTabFragment = new TabFragment(this);
 
     myEditor.getContentComponent().addHierarchyListener(this);
     myEditor.getContentComponent().addPropertyChangeListener(BORDER_PROPERTY, myInsetsListener);
@@ -466,6 +465,7 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
         .withTabSize(newTabSize)
         .withBidiFlags(newBidiFlags)
         .withRtlEnabled(settings.isRtlEnabled())
+        .withCaretInsideTabs(settings.isCaretInsideTabs())
         .withPrefixLayout(NOT_INITIALIZED_PREFIX)
         .withGridSpec(newGridSpec);
     });
@@ -645,10 +645,6 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
 
   TextLayoutCache getTextLayoutCache() {
     return myTextLayoutCache;
-  }
-
-  TabFragment getTabFragment() {
-    return myTabFragment;
   }
 
   float getRightAlignmentLineStartX(int visualLine) {

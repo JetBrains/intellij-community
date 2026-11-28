@@ -137,6 +137,7 @@ class LineChunk {
       Font.PLAIN
     );
     Font specialCharacterFont = fontResolver.specialCharacterFont();
+    TabFragment tabFragment = view.getSnapshotWithMetrics().tabFragment();
     char[] chars = CharArrayUtil.fromSequence(document.chars(), start, end);
     @FontStyle int currentFontType = Font.PLAIN;
     Color currentColor = null;
@@ -166,7 +167,7 @@ class LineChunk {
             tokenStart - start,
             level,
             specialCharacterFont,
-            view.getTabFragment(),
+            tabFragment,
             ffi,
             view
           );
@@ -187,7 +188,7 @@ class LineChunk {
         end - start,
         level,
         specialCharacterFont,
-        view.getTabFragment(),
+        tabFragment,
         ffi,
         view
       );

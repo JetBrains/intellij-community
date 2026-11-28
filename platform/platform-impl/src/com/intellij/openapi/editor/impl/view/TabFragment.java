@@ -1,7 +1,6 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.editor.impl.view;
 
-import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.editor.ex.util.EditorUtil;
 import org.jetbrains.annotations.NotNull;
 
@@ -11,16 +10,14 @@ import java.util.function.Consumer;
 /**
  * A single tab character.
  * Its x coordinates are relative to the text origin of the line, so its tab stops are multiples of the tab width.
+ * The view snapshot gives the values, see {@link EditorViewSnapshot#tabFragment()}.
+ *
+ * @param tabSize         the number of columns between two tab stops
+ * @param plainSpaceWidth the width of one column
+ * @param caretInsideTabs whether an x inside the tab maps to a column inside it, see
+ *                        {@link com.intellij.openapi.editor.EditorSettings#isCaretInsideTabs()}
  */
-final class TabFragment implements LineFragment {
-  private final EditorView myView;
-  private final Editor myEditor;
-
-  TabFragment(@NotNull EditorView view) {
-    myView = view;
-    myEditor = view.getEditor();
-  }
-
+record TabFragment(int tabSize, float plainSpaceWidth, boolean caretInsideTabs) implements LineFragment {
   @Override
   public int getLength() {
     return 1;
@@ -28,14 +25,13 @@ final class TabFragment implements LineFragment {
 
   @Override
   public int getLogicalColumnCount(int startColumn) {
-    int tabSize = view().tabSize();
     return tabSize - startColumn % tabSize;
   }
 
   @Override
   public int getVisualColumnCount(float startX) {
     float x = getNextTabStop(startX);
-    return EditorUtil.columnsNumber(x - startX, view().plainSpaceWidth());
+    return EditorUtil.columnsNumber(x - startX, plainSpaceWidth);
   }
 
   @Override
@@ -84,8 +80,7 @@ final class TabFragment implements LineFragment {
     }
     int column;
     boolean leansRight;
-    if (myEditor.getSettings().isCaretInsideTabs()) {
-      float plainSpaceWidth = view().plainSpaceWidth();
+    if (caretInsideTabs) {
       column = Math.round((x - startX)/plainSpaceWidth);
       leansRight = (x - startX) > (column * plainSpaceWidth);
     } else {
@@ -103,16 +98,11 @@ final class TabFragment implements LineFragment {
     if (column >= getVisualColumnCount(startX)) {
       return getNextTabStop(startX);
     }
-    return startX + view().plainSpaceWidth() * column;
+    return startX + plainSpaceWidth * column;
   }
 
   private float getNextTabStop(float x) {
-    EditorViewSnapshot view = view();
-    return EditorUtil.nextTabStop(x, view.plainSpaceWidth(), view.tabSize());
-  }
-
-  private @NotNull EditorViewSnapshot view() {
-    return myView.getSnapshot();
+    return EditorUtil.nextTabStop(x, plainSpaceWidth, tabSize);
   }
 
   private static int trimOffset(int offset) {

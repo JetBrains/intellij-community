@@ -11,6 +11,7 @@ internal data class EditorViewSnapshot(
   private val tabSize: Int,
   private val bidiFlags: Int,
   private val rtlEnabled: Boolean,
+  private val caretInsideTabs: Boolean,
   private val prefix: EditorPrefix?,
   private val paintCallback: Runnable?,
   private val gridSpec: CharacterGridSpec?,
@@ -20,6 +21,7 @@ internal data class EditorViewSnapshot(
     fontRenderContext: FontRenderContext,
     tabSize: Int,
     rtlEnabled: Boolean,
+    caretInsideTabs: Boolean,
     insets: EditorInsets,
   ) : this(
     fontRenderContext = fontRenderContext,
@@ -28,11 +30,14 @@ internal data class EditorViewSnapshot(
     tabSize = tabSize,
     bidiFlags = 0,
     rtlEnabled = rtlEnabled,
+    caretInsideTabs = caretInsideTabs,
     prefix = null,
     paintCallback = null,
     gridSpec = null,
     insets = insets,
   )
+
+  private val tabFragment = TabFragment(tabSize, metrics.plainSpaceWidth, caretInsideTabs)
 
   fun fontRenderContext(): FontRenderContext = fontRenderContext
   fun plainSpaceWidth(): Float = metrics.plainSpaceWidth
@@ -70,6 +75,20 @@ internal data class EditorViewSnapshot(
 
   private fun requireGridSpec(): CharacterGridSpec {
     return checkNotNull(gridSpec) { "The editor must be in the grid mode to read a grid width" }
+  }
+
+  /**
+   * Returns the fragment of a tab character.
+   * Its values come from this snapshot: the tab size, the plain space width and the caret-inside-tabs setting.
+   * The snapshot must have metrics, see [EditorView.getSnapshotWithMetrics].
+   */
+  fun tabFragment(): TabFragment {
+    requireMetrics()
+    return tabFragment
+  }
+
+  private fun requireMetrics() {
+    check(metrics !== EditorViewMetrics.UNINITIALIZED) { "The snapshot must have metrics to give the fragment of a tab character" }
   }
 
   /**
@@ -139,6 +158,14 @@ internal data class EditorViewSnapshot(
       this
     } else {
       copy(rtlEnabled = rtlEnabled)
+    }
+  }
+
+  fun withCaretInsideTabs(caretInsideTabs: Boolean): EditorViewSnapshot {
+    return if (caretInsideTabs == this.caretInsideTabs) {
+      this
+    } else {
+      copy(caretInsideTabs = caretInsideTabs)
     }
   }
 
