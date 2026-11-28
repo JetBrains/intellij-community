@@ -1466,7 +1466,7 @@ public class PyClassImpl extends PyBaseElementImpl<PyClassStub> implements PyCla
   private static boolean hasNewStyleMetaClass(PyClass pyClass) {
     final PsiFile containingFile = pyClass.getContainingFile();
     if (containingFile instanceof PyFile pyFile) {
-      final PsiElement element = pyFile.getElementNamed(PyNames.DUNDER_METACLASS);
+      final PsiElement element = findFileLevelMetaclass(pyFile);
       if (element instanceof PyTargetExpression targetExpression) {
         final QualifiedName qName = targetExpression.getAssignedQName();
         if (qName != null && qName.matches("type")) {
@@ -1741,6 +1741,10 @@ public class PyClassImpl extends PyBaseElementImpl<PyClassStub> implements PyCla
 
   @Override
   public @Nullable PyType getMetaClassType(@NotNull TypeEvalContext context) {
+    return getOwnMetaClassType(context);
+  }
+
+  private @Nullable PyType getOwnMetaClassType(@NotNull TypeEvalContext context) {
     PyPsiUtils.assertValid(this);
     if (context.maySwitchToAST(this)) {
       final PyExpression expression = getMetaClassExpression();
@@ -1764,7 +1768,7 @@ public class PyClassImpl extends PyBaseElementImpl<PyClassStub> implements PyCla
     if (level.isPython2()) {
       final PsiFile file = getContainingFile();
       if (file instanceof PyFile pyFile) {
-        final PsiElement element = pyFile.getElementNamed(PyNames.DUNDER_METACLASS);
+        final PsiElement element = findFileLevelMetaclass(pyFile);
         if (element instanceof PyTypedElement typedElement) {
           return context.getType(typedElement);
         }
@@ -1773,10 +1777,14 @@ public class PyClassImpl extends PyBaseElementImpl<PyClassStub> implements PyCla
     return null;
   }
 
+  private static @Nullable PsiElement findFileLevelMetaclass(@NotNull PyFile file) {
+    return ContainerUtil.getLastItem(PyUtil.filterTopPriorityElements(file.multiResolveName(PyNames.DUNDER_METACLASS)));
+  }
+
   @Override
   public @Nullable PyClassLikeType getMetaClassType(boolean inherited, @NotNull TypeEvalContext context) {
     if (!inherited) {
-      return as(getMetaClassType(context), PyClassLikeType.class);
+      return as(getOwnMetaClassType(context), PyClassLikeType.class);
     }
     final List<PyClassLikeType> metaClassTypes = getAllPossibleMetaClassTypes(context);
     final PyClassLikeType mostDerivedMeta = getMostDerivedClassType(metaClassTypes, context);
@@ -1992,7 +2000,7 @@ public class PyClassImpl extends PyBaseElementImpl<PyClassStub> implements PyCla
     final PyClass typeClass = PyBuiltinCache.getInstance(this).getClass("type");
 
     for (PyClass cls : classes) {
-      final PyType metaClassType = cls.getMetaClassType(context);
+      final PyType metaClassType = cls.getMetaClassType(false, context);
       if (metaClassType instanceof PyClassType classType) {
         final PyClass metaClass = classType.getPyClass();
         if (cls == metaClass) {
@@ -2069,7 +2077,7 @@ public class PyClassImpl extends PyBaseElementImpl<PyClassStub> implements PyCla
   @ApiStatus.Experimental
   public static boolean canHaveAbstractMethods(@NotNull PyClass pyClass, @NotNull TypeEvalContext context) {
     PyClassLikeType metaClassType = pyClass.getMetaClassType(true, context);
-    if (metaClassType != null && PyNames.ABC_META.equals(metaClassType.getClassQName())) {
+    if (metaClassType != null && PyNames.FQN.ABC_META.equals(metaClassType.getClassQName())) {
       return true;
     }
     return pyClass.getAncestorTypes(context).stream()

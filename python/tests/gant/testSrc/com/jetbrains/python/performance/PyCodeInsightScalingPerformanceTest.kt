@@ -489,7 +489,7 @@ class PyCodeInsightScalingPerformanceTest : PyCodeInsightTestCase() {
       runReadActionBlocking {
         val cls = file.findTopLevelClass("A")!!
         val context = TypeEvalContext.codeAnalysis(file.project, file)
-        repeat(50) { assertEquals(null, cls.getMetaClassType(context)) }
+        repeat(50) { assertEquals(null, cls.getMetaClassType(false, context)) }
       }
     }
     assertEquals(1, work[Counter.CLASS_DECORATOR_METACLASS_RESOLVES])
@@ -508,7 +508,7 @@ class PyCodeInsightScalingPerformanceTest : PyCodeInsightTestCase() {
     """.trimIndent()) as PyFile
 
     fun metaClass(): String? = runReadActionBlocking {
-      file.findTopLevelClass("A")!!.getMetaClassType(TypeEvalContext.codeAnalysis(file.project, file))?.name
+      file.findTopLevelClass("A")!!.getMetaClassType(false, TypeEvalContext.codeAnalysis(file.project, file))?.name
     }
 
     assertEquals("Meta", metaClass())
