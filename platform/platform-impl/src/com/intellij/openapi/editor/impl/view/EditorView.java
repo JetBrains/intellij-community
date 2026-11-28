@@ -98,7 +98,7 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
   private static final String UI_PROPERTY = "UI";
 
   private volatile EditorViewSnapshot mySnapshot;
-  private final PropertyChangeListener myInsetsListener = e -> updateInsets();
+  private final PropertyChangeListener myInsetsListener = _ -> updateInsets();
   private final AtomicInteger myFoldRegionLayoutGeneration = new AtomicInteger();
   private final EditorImpl myEditor;
   private final EditorModel myEditorModel;
