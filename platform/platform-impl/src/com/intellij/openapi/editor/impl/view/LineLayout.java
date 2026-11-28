@@ -147,7 +147,8 @@ sealed abstract class LineLayout permits SingleChunkLayout, MultiChunkLayout, Li
     if (text.isEmpty()) {
       return Collections.emptyList();
     }
-    EditorFontResolver fontResolver = view.getFontResolver();
+    EditorViewSnapshot viewSnapshot = view.getSnapshotForTextLayout();
+    EditorFontResolver fontResolver = viewSnapshot.fontResolver();
     FontFallbackIterator ffi = new FontFallbackIterator(
       fontResolver.editorFonts(),
       fontResolver.fontRenderContext(),
@@ -157,7 +158,7 @@ sealed abstract class LineLayout permits SingleChunkLayout, MultiChunkLayout, Li
     List<LineBidiRun> runs = BidiRunUtil.createRuns(view, chars, -1);
     for (LineBidiRun run : runs) {
       for (LineChunk chunk : run.getChunks(text, 0)) {
-        chunk.addFragments(chars, run.getLevel(), ffi, view);
+        chunk.addFragments(chars, run.getLevel(), ffi, viewSnapshot);
       }
     }
     return runs;

@@ -98,10 +98,10 @@ class LineChunk {
     char[] chars,
     byte level,
     @NotNull FontFallbackIterator ffi,
-    @NotNull EditorView view
+    @NotNull EditorViewSnapshot viewSnapshot
   ) {
     fragments = new ArrayList<>();
-    addFragments(chars, getStartOffset(), getEndOffset(), level, null, null, ffi, view);
+    addFragments(chars, getStartOffset(), getEndOffset(), level, null, null, ffi, viewSnapshot);
   }
 
   void ensureLayout(@NotNull EditorView view, @NotNull DocumentText document, int line, byte level) {
@@ -130,14 +130,15 @@ class LineChunk {
       false,
       false
     );
-    EditorFontResolver fontResolver = view.getFontResolver();
+    EditorViewSnapshot viewSnapshot = view.getSnapshotForTextLayout();
+    EditorFontResolver fontResolver = viewSnapshot.fontResolver();
     FontFallbackIterator ffi = new FontFallbackIterator(
       fontResolver.editorFonts(),
       fontResolver.fontRenderContext(),
       Font.PLAIN
     );
     Font specialCharacterFont = fontResolver.specialCharacterFont();
-    TabFragment tabFragment = view.getSnapshotWithMetrics().tabFragment();
+    TabFragment tabFragment = viewSnapshot.tabFragment();
     char[] chars = CharArrayUtil.fromSequence(document.chars(), start, end);
     @FontStyle int currentFontType = Font.PLAIN;
     Color currentColor = null;
@@ -169,7 +170,7 @@ class LineChunk {
             specialCharacterFont,
             tabFragment,
             ffi,
-            view
+            viewSnapshot
           );
         }
         currentStart = tokenStart;
@@ -190,7 +191,7 @@ class LineChunk {
         specialCharacterFont,
         tabFragment,
         ffi,
-        view
+        viewSnapshot
       );
     }
     fontFamiliesAscent = maxAscent;
@@ -273,9 +274,8 @@ class LineChunk {
     @Nullable Font specialCharacterFont,
     @Nullable TabFragment tabFragment,
     @NotNull FontFallbackIterator ffi,
-    @NotNull EditorView view
+    @NotNull EditorViewSnapshot viewSnapshot
   ) {
-    EditorViewSnapshot viewSnapshot = null;
     assert start < end;
     boolean isRtl = BitUtil.isSet(level, 1);
     int last = start;
@@ -286,19 +286,16 @@ class LineChunk {
         assert level == 0;
         specialFragment = tabFragment;
       } else if (specialCharacterFont != null) {
-        if (viewSnapshot == null) {
-          viewSnapshot = view.getSnapshot();
-        }
         // only BMP special chars are supported currently, so there's no need to check for surrogate pairs
         specialFragment = SpecialCharacterFragment.create(viewSnapshot, specialCharacterFont, c, text, i);
       }
       if (specialFragment != null) {
-        addFragmentsNoTabs(text, last, i, isRtl, ffi, view);
+        addFragmentsNoTabs(text, last, i, isRtl, ffi, viewSnapshot);
         fragments.add(specialFragment);
         last = i + 1;
       }
     }
-    addFragmentsNoTabs(text, last, end, isRtl, ffi, view);
+    addFragmentsNoTabs(text, last, end, isRtl, ffi, viewSnapshot);
     assert fragmentCount() > 0;
   }
 
@@ -308,7 +305,7 @@ class LineChunk {
     int end,
     boolean isRtl,
     FontFallbackIterator ffi,
-    EditorView view
+    EditorViewSnapshot viewSnapshot
   ) {
     if (start >= end) {
       return;
@@ -319,7 +316,7 @@ class LineChunk {
       FontInfo fontInfo = ffi.getFontInfo();
       if (start0 < end0) {
         assert fontInfo != null;
-        createGlyphFragments(text, start0, end0, isRtl, fontInfo, view);
+        createGlyphFragments(text, start0, end0, isRtl, fontInfo, viewSnapshot);
       }
     }
   }
@@ -330,9 +327,8 @@ class LineChunk {
     int end,
     boolean isRtl,
     FontInfo fontInfo,
-    EditorView view
+    EditorViewSnapshot viewSnapshot
   ) {
-    EditorViewSnapshot viewSnapshot = view.getSnapshotWithMetrics();
     CharacterGridSpec gridSpec = viewSnapshot.gridSpec();
     if (gridSpec != null) {
       // The grid owns the geometry of the text, so one fragment covers each run, also a run of plain ASCII

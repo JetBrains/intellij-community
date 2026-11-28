@@ -1009,8 +1009,7 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
    */
   private @Nullable LineLayout getOrComputePrefixLayout() {
     // force the metrics and font resolver calculations to avoid nested CAS loop in createForStandaloneText
-    getSnapshotWithMetrics();
-    getFontResolver();
+    getSnapshotForTextLayout();
     while (true) {
       EditorViewSnapshot snapshot = mySnapshot;
       LineLayout layout = snapshot.prefixLayout();
@@ -1054,7 +1053,7 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
 
   /**
    * Returns the current snapshot with its metrics, and measures them when the snapshot has none.
-   * It leaves the font resolver and the prefix layout alone, so a text layout can call it.
+   * It leaves the font resolver and the prefix layout alone.
    */
   @NotNull EditorViewSnapshot getSnapshotWithMetrics() {
     while (true) {
@@ -1068,6 +1067,23 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
       if (SNAPSHOT_UPDATER.compareAndSet(this, snapshot, newSnapshot)) {
         return newSnapshot;
       }
+    }
+  }
+
+  /**
+   * Returns the current snapshot with its metrics and its font resolver, the values that a text layout reads.
+   * It computes the values that the snapshot does not have yet, but not the prefix layout.
+   * A text layout can call it, also the layout of the prefix.
+   */
+  @NotNull EditorViewSnapshot getSnapshotForTextLayout() {
+    while (true) {
+      EditorViewSnapshot snapshot = mySnapshot;
+      if (snapshot.metrics() != EditorViewMetrics.UNINITIALIZED &&
+          snapshot.fontResolver() != EditorFontResolver.UNINITIALIZED) {
+        return snapshot;
+      }
+      getSnapshotWithMetrics();
+      getFontResolver();
     }
   }
 
