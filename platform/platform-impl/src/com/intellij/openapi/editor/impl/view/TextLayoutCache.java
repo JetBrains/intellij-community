@@ -131,22 +131,20 @@ final class TextLayoutCache implements PrioritizedDocumentListener, Disposable {
   }
 
   void invalidateLines(int startLine, int endLine) {
-    invalidateLines(startLine, endLine, endLine, false, false);
+    invalidateLines(startLine, endLine, endLine, false);
   }
 
+  /**
+   * Drops the layouts of all lines, and what the cache knows about the bidi text of each line.
+   * The next layout of a line analyzes its text again.
+   */
   void resetToDocumentSize(boolean documentChangedWithoutNotification) {
     checkDisposed();
     layoutInputs = null;
     if (documentChangedWithoutNotification) {
       myDocumentText = myDocument.getDocumentText();
     }
-    invalidateLines(
-      0,
-      myLines.size() - 1,
-      myDocumentText.lineCount() - 1,
-      documentChangedWithoutNotification,
-      documentChangedWithoutNotification
-    );
+    invalidateLines(0, myLines.size() - 1, myDocumentText.lineCount() - 1, true);
     if (myLines.size() != myDocumentText.lineCount()) {
       LOG.error(
         "Error resetting text layout cache",
@@ -176,14 +174,11 @@ final class TextLayoutCache implements PrioritizedDocumentListener, Disposable {
     int oldEndLine = getAdjustedLineNumber(oldDocument, event.getOffset() + event.getOldLength());
     int newEndLine = getAdjustedLineNumber(newDocument, event.getOffset() + event.getNewLength());
     int startLine = newDocument.lineNumber(event.getOffset());
+    boolean bidiRequired = !isLeftToRight(stateOf(startLine)) ||
+                           !isLeftToRight(stateOf(oldEndLine)) ||
+                           isBidiLayoutRequired(event.getNewFragment());
     myDocumentText = newDocument;
-    invalidateLines(
-      startLine,
-      oldEndLine,
-      newEndLine,
-      true,
-      isBidiLayoutRequired(event.getNewFragment())
-    );
+    invalidateLines(startLine, oldEndLine, newEndLine, bidiRequired);
     if (myLines.size() != newDocument.lineCount()) {
       LOG.error(
         "Error updating text layout cache after " + event,
@@ -206,27 +201,18 @@ final class TextLayoutCache implements PrioritizedDocumentListener, Disposable {
            : MAX_CHUNKS_IN_INACTIVE_EDITOR;
   }
 
-  private void invalidateLines(
-    int startLine,
-    int oldEndLine,
-    int newEndLine,
-    boolean textChanged,
-    boolean bidiRequiredForNewText
-  ) {
+  /**
+   * Drops the layouts of the lines from {@code startLine} to {@code oldEndLine}, which become the lines to {@code newEndLine}.
+   * A line that the cache knew as left-to-right stays known as such, unless {@code dropLeftToRightStates} is true.
+   */
+  private void invalidateLines(int startLine, int oldEndLine, int newEndLine, boolean dropLeftToRightStates) {
     checkDisposed();
-    if (textChanged) {
-      DocumentLineState firstOldLine = startLine >= 0 && startLine < myLines.size() ? myLines.get(startLine) : null;
-      DocumentLineState lastOldLine = oldEndLine >= 0 && oldEndLine < myLines.size() ? myLines.get(oldEndLine) : null;
-      if (!isLeftToRight(firstOldLine) || !isLeftToRight(lastOldLine)) {
-        bidiRequiredForNewText = true;
-      }
-    }
     int endLine = Math.min(oldEndLine, newEndLine);
     for (int line = startLine; line <= endLine; line++) {
       DocumentLineState state = myLines.get(line);
       if (state != null) {
         removeChunksFromCache(state);
-        boolean leftToRight = !(textChanged && bidiRequiredForNewText) && isLeftToRight(state);
+        boolean leftToRight = !dropLeftToRightStates && isLeftToRight(state);
         myLines.set(line, leftToRight ? DocumentLineState.LEFT_TO_RIGHT_TEXT : null);
       }
     }
@@ -239,6 +225,13 @@ final class TextLayoutCache implements PrioritizedDocumentListener, Disposable {
       }
       states.clear();
     }
+  }
+
+  /**
+   * Returns the state of the line, or null for a line outside the cache and after the disposal.
+   */
+  private @Nullable DocumentLineState stateOf(int line) {
+    return myLines != null && line >= 0 && line < myLines.size() ? myLines.get(line) : null;
   }
 
   private void removeChunksFromCache(@Nullable DocumentLineState state) {

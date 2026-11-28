@@ -144,6 +144,23 @@ class EditorViewSnapshotTest {
   }
 
   @Test
+  fun `test turning RTL on reverses the right-to-left text of a laid out line`(): Unit = fixture.runTest {
+    initText("abc \u05d0\u05d1\u05d2 def\n")
+    editor.settings.isRtlEnabled = false
+    assertEquals(
+      5,
+      editor.offsetToVisualPosition(5).column,
+      "Without RTL, the Hebrew letters keep their logical order",
+    )
+    editor.settings.isRtlEnabled = true
+    assertEquals(
+      6,
+      editor.offsetToVisualPosition(5).column,
+      "With RTL, the line is laid out again, and the Hebrew letters go from right to left",
+    )
+  }
+
+  @Test
   fun `test the caret-inside-tabs setting of one editor reaches its tabs`(): Unit = fixture.runTest {
     initText("\tb")
     editor.settings.setTabSize(4)
